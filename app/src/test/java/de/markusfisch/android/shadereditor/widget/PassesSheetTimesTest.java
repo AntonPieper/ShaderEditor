@@ -19,6 +19,8 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -275,10 +277,16 @@ public class PassesSheetTimesTest {
 		open(files);
 		tell(new PassTimes(true, Map.of(path("p0.frag"), 9 * MS), 9 * MS));
 		layout();
+		// Pulled up; low, the sheet does not have the bar.
 		View scroll = activity.findViewById(R.id.passes_scroll);
+		BottomSheetBehavior.from((View) scroll.getParent()).setState(
+				BottomSheetBehavior.STATE_EXPANDED);
+		ShadowLooper.idleMainLooper();
+		layout();
 		for (int tap = 0; tap < 2; ++tap) {
-			scroll.scrollTo(0, row(15).getTop());
-			assertTrue(scroll.getScrollY() > row(0).getBottom());
+			scroll.scrollTo(0, rows().getTop() + row(15).getTop());
+			assertTrue(scroll.getScrollY() > rows().getTop() +
+					row(0).getBottom());
 			float x = bar().bar().left + 20 * density();
 			touch(bar(), MotionEvent.ACTION_DOWN, x);
 			touch(bar(), MotionEvent.ACTION_UP, x);
@@ -287,7 +295,7 @@ public class PassesSheetTimesTest {
 			ShadowLooper.idleMainLooper();
 			assertTrue(row(0).isActivated());
 			// Of a row taller than the list, its end with the actions.
-			assertTrue("tap " + tap, scroll.getScrollY() <
+			assertTrue("tap " + tap, scroll.getScrollY() < rows().getTop() +
 					row(0).getBottom());
 		}
 	}

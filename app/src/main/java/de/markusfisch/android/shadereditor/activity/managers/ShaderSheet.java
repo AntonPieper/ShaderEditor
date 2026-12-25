@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.graphics.Bitmap;
-import android.text.TextUtils;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
@@ -31,6 +30,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
+import de.markusfisch.android.shadereditor.widget.RateText;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 
@@ -108,7 +108,7 @@ final class ShaderSheet {
 	private final BottomSheetBehavior<View> behavior;
 	private final View bar;
 	private final FileNameView barName;
-	private final TextView barLine;
+	private final RateText barLine;
 	private final NestedScrollView scroll;
 	private final ViewGroup rest;
 	private final View list;
@@ -116,7 +116,7 @@ final class ShaderSheet {
 	private final View more;
 	private final View close;
 	private final TextView name;
-	private final TextView line;
+	private final RateText line;
 	private final View over;
 	private final SheetContent content;
 	private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
@@ -503,12 +503,10 @@ final class ShaderSheet {
 	}
 
 	/** Take the second line, in its colour. */
-	void setLine(@Nullable CharSequence text, int color) {
-		for (TextView view : new TextView[]{barLine, line,
+	void setLine(@Nullable CharSequence text, int color, boolean rate) {
+		for (RateText view : new RateText[]{barLine, line,
 				list.findViewById(R.id.list_line)}) {
-			if (!TextUtils.equals(text == null ? "" : text, view.getText())) {
-				view.setText(text);
-			}
+			view.say(text, rate);
 			view.setTextColor(color);
 		}
 	}

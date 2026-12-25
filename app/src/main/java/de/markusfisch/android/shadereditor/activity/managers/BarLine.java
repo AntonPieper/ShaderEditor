@@ -84,6 +84,6 @@ final class BarLine {
 		sheet.setLine(line, (fails || stuck) && !says
 				? ContextCompat.getColor(view.getContext(), R.color.se_warning)
 				: MaterialColors.getColor(view, com.google.android.material
-						.R.attr.colorOnSurfaceVariant));
+						.R.attr.colorOnSurfaceVariant), line == rate);
 	}
 }

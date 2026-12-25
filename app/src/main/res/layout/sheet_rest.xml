@@ -22,7 +22,7 @@
 		android:textFontWeight="500"
 		android:textSize="30sp" />
 
-	<TextView
+	<de.markusfisch.android.shadereditor.widget.RateText
 		android:id="@+id/sheet_line"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"

@@ -778,6 +778,7 @@
 	<string name="passes_on_change">bei Änderung</string>
 	<string name="passes_showing">Zeigt %1$s</string>
 	<string name="passes_back_to_output">Ausgabe zeigen</string>
+	<string name="passes_outputs">Ausgaben</string>
 	<string name="passes_error_line">Fehler in Zeile %1$d</string>
 	<string name="passes_warning_line">Warnung in Zeile %1$d</string>
 	<string name="passes_every_pixel">jedes Pixel %1$s</string>
@@ -791,7 +792,6 @@
 	<string name="passes_also_reads_all">Alle %1$d zeigen</string>
 	<string name="passes_open_line">In Zeile %1$d öffnen</string>
 	<string name="passes_quality_label">Qualität</string>
-	<string name="passes_quality_spoken">Qualität, %1$s, %2$d mal %3$d</string>
 	<string name="passes_gpu_label">GPU-Zeit</string>
 	<string name="passes_gpu_of">%1$s von %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s von %2$s Millisekunden</string>
@@ -820,12 +820,10 @@
 	<string name="passes_last_chip">%1$s, letzter Frame</string>
 	<string name="passes_fit">Einpassen</string>
 	<string name="passes_name_fit">%1$s · eingepasst</string>
-	<string name="passes_no_limit">Keine fps-Grenze</string>
 	<plurals name="passes_not_running">
 		<item quantity="one">Läuft nicht: %d Fehler</item>
 		<item quantity="other">Läuft nicht: %d Fehler</item>
 	</plurals>
-	<string name="passes_limit">Höchstens %1$d fps</string>
 	<string name="passes_limit_none">Keine</string>
 	<string name="passes_limit_menu">Bildratenbegrenzung</string>
 	<string name="passes_size_title">Größe</string>

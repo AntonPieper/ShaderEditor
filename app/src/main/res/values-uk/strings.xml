@@ -822,6 +822,7 @@
 	<string name="passes_on_change">при зміні</string>
 	<string name="passes_showing">Показано %1$s</string>
 	<string name="passes_back_to_output">Показати результат</string>
+	<string name="passes_outputs">Результати</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
 	<string name="passes_warning_line">попередження в рядку %1$d</string>
 	<string name="passes_every_pixel">усі пікселі %1$s</string>
@@ -835,7 +836,6 @@
 	<string name="passes_also_reads_all">Показати всі %1$d</string>
 	<string name="passes_open_line">Відкрити в рядку %1$d</string>
 	<string name="passes_quality_label">Якість</string>
-	<string name="passes_quality_spoken">Якість, %1$s, %2$d на %3$d</string>
 	<string name="passes_gpu_label">Час GPU</string>
 	<string name="passes_gpu_of">%1$s із %2$s мс</string>
 	<string name="passes_gpu_of_spoken">%1$s із %2$s мілісекунди</string>
@@ -864,14 +864,12 @@
 	<string name="passes_last_chip">%1$s, попередній кадр</string>
 	<string name="passes_fit">Вписати</string>
 	<string name="passes_name_fit">%1$s · вписано</string>
-	<string name="passes_no_limit">Без ліміту fps</string>
 	<plurals name="passes_not_running">
 		<item quantity="one">Не працює: %d помилка</item>
 		<item quantity="few">Не працює: %d помилки</item>
 		<item quantity="many">Не працює: %d помилок</item>
 		<item quantity="other">Не працює: %d помилки</item>
 	</plurals>
-	<string name="passes_limit">Не більше %1$d fps</string>
 	<string name="passes_limit_none">Без ліміту</string>
 	<string name="passes_limit_menu">Ліміт частоти кадрів</string>
 	<string name="passes_size_title">Розмір</string>

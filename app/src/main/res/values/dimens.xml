@@ -59,6 +59,8 @@
 	<dimen name="tool_width">44dp</dimen>
 	<!-- With the name of an output, which is cut there -->
 	<dimen name="picture_key_max_width">84dp</dimen>
+	<!-- A picture of the strip of outputs in the passes sheet -->
+	<dimen name="output_picture">56dp</dimen>
 	<dimen name="typing_list_gap">8dp</dimen>
 	<dimen name="typing_list_elevation">6dp</dimen>
 	<!-- The narrowest a key of the strip is: a letter key on a 360 dp phone. -->
