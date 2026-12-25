@@ -1261,11 +1261,70 @@ public class OverviewPageTest {
 			assertTrue(at[1] + message.getHeight() + " over " +
 					at(R.id.navigation_new)[1], at[1] > 0 && at[1] +
 					message.getHeight() <= at(R.id.navigation_new)[1]);
+			// New comes back under a message that is still read.
+			rows().scrollBy(0, down == 0 ? 0 : -dp(20));
+			settle();
+			assertTrue(reads(R.id.navigation_new));
+			int bottom = at[1] + message.getHeight();
+			message.getLocationInWindow(at);
+			assertEquals("it jumps", bottom, at[1] + message.getHeight());
+			assertTrue(bottom + " over " + at(R.id.navigation_new)[1],
+					bottom <= at(R.id.navigation_new)[1]);
 			undo().performClick();
 			Screens.until("back", file::exists);
 			settle();
 			assertAtList("undone");
 		}
+	}
+
+	// The row of the open shader is short then, and the closed page is seen
+	// down to the window's edge.
+	@Test
+	public void withoutAFileNoRowOfTheListIsSeenUnderTheBar()
+			throws IOException {
+		start(0);
+		listTop();
+		// The one the start made; another loose one would come in its place.
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		browser().folder().at(browser().level()).act(
+				row(files.file().getPath().toString()),
+				Row.Action.DELETE);
+		settle();
+		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+				DialogInterface.BUTTON_POSITIVE).performClick();
+		Screens.until("no file open", () ->
+				view(R.id.no_file).getVisibility() == View.VISIBLE);
+		settle();
+		back();
+		settle();
+		assertClosed();
+		assertRowsUnseen();
+		openShader();
+		assertEquals(1, view(R.id.navigation_lists).getAlpha(), 0);
+		back();
+		settle();
+		assertClosed();
+		assertRowsUnseen();
+	}
+
+	private void assertRowsUnseen() {
+		int tiles = 0;
+		for (int i = 1; i < rows().getChildCount(); ++i) {
+			View tile = rows().getChildAt(i);
+			int[] at = new int[2];
+			tile.getLocationInWindow(at);
+			tiles += at[1] < window() ? 1 : 0;
+			boolean seen = true;
+			for (View up = tile; up != null; up = up.getParent()
+					instanceof View parent ? parent : null) {
+				seen &= up.getAlpha() > 0;
+			}
+			assertFalse(i + " at " + at[1] + " of " + window(),
+					seen && at[1] < window());
+		}
+		assertTrue("none stands there: " + state(), tiles > 0);
+		assertFalse(reads(R.id.navigation_lists));
 	}
 
 	private View undo() {

@@ -575,6 +575,7 @@
 	<string name="a11y_look_up">查詢 %1$s</string>
 	<string name="a11y_code_line">第 %1$d 行，共 %2$d 行</string>
 	<string name="a11y_code_line_error">第 %1$d 行，共 %2$d 行，有錯誤</string>
+	<string name="a11y_code_line_warning">第 %1$d 行，共 %2$d 行，有警告</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">內建函式</string>
 	<string name="docs_builtin_type">內建型別</string>
@@ -726,7 +727,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">錯誤</string>
 	<string name="passes_warning">警告</string>
-	<string name="unset_global">沒有任何地方給 %1$s 賦值，它的內容不確定；請寫 = %2$s</string>
+	<string name="unset_global">%1$s 沒有值：請寫 = %2$s；其內容不確定</string>
 	<string name="passes_starts_from">起始自</string>
 	<string name="passes_reads">讀取</string>
 	<string name="passes_microphone">麥克風</string>

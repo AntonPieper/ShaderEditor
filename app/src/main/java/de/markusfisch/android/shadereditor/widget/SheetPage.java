@@ -576,6 +576,11 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		tone.getBackground().setAlpha(alpha);
 	}
 
+	/** Take how much of the list is there, with the shader's part in it. */
+	public void setListAlpha(float alpha) {
+		lists.setAlpha(alpha);
+	}
+
 	/** Put the ground where the first screen begins now. */
 	public void layGround() {
 		int left = getRoomLeft();
