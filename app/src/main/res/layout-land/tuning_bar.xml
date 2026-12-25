@@ -185,7 +185,6 @@
 				android:digits="0123456789.-eE"
 				android:inputType="numberDecimal|numberSigned"
 				android:minHeight="48dp"
-				android:minWidth="112dp"
 				android:paddingHorizontal="8dp"
 				android:selectAllOnFocus="true"
 				android:singleLine="true"

@@ -81,6 +81,8 @@ public class TuningBar extends LinearLayout {
 	public static final String STEP_FIELD = "tuning_step";
 	// The narrowest the ruler shares the landscape row.
 	private static final int MIN_RULER_DP = 160;
+	// As long a number as the landscape row keeps room for.
+	private static final String LONG_VALUE = "-0000.000";
 	private static final String[] XYZW = {"x", "y", "z", "w"};
 	private static final String[] RGBA = {"r", "g", "b", "a"};
 
@@ -497,8 +499,20 @@ public class TuningBar extends LinearLayout {
 		LinearLayout row = findViewById(R.id.tuning_numbers);
 		View revert = findViewById(R.id.tuning_revert);
 		View before = findViewById(R.id.tuning_before);
-		int kept = 0;
-		for (int id : new int[]{R.id.tuning_decrease, R.id.tuning_value,
+		// By a width of the field that no drag changes: the ruler must not
+		// change rows under the finger.
+		int field = Math.max(Math.round(112 *
+						getResources().getDisplayMetrics().density),
+				(int) Math.ceil(valueView.getPaint().measureText(LONG_VALUE)) +
+						valueView.getPaddingLeft() +
+						valueView.getPaddingRight());
+		if (valueView.getMinWidth() != field) {
+			valueView.setMinWidth(field);
+		}
+		LayoutParams typed = (LayoutParams) valueView.getLayoutParams();
+		int kept = valueView.getVisibility() == GONE ? 0
+				: field + typed.leftMargin + typed.rightMargin;
+		for (int id : new int[]{R.id.tuning_decrease,
 				R.id.tuning_increase, R.id.tuning_done}) {
 			kept += naturalWidth(findViewById(id));
 		}
