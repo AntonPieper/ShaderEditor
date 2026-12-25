@@ -97,7 +97,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	}
 
 	boolean hovers(MotionEvent event) {
-		return pages.dispatchHoverEvent(event);
+		return pages.hovers(event);
 	}
 
 	void pagesChanged() {

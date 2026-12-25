@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 
 import org.junit.After;
 import org.junit.Before;
@@ -35,12 +37,13 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 // Another file is shown once its pages are made: until then the file before
-// is on screen, and has the keys.
+// is on screen, and keys go nowhere, as they are meant for the one asked for.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35})
 public class SwitchWithPagesTest {
@@ -90,11 +93,47 @@ public class SwitchWithPagesTest {
 		open("docs.frag");
 		open("docs.frag");
 		idle();
-		assertTheKeysGoToTheFileBefore();
+		assertTheKeysGoNowhere();
 		assertTrue(isShown("main.frag"));
 		pages.countDown();
 		until("shown", () -> isShown("docs.frag"));
 		assertTrue(isHidden(1));
+		assertEquals(DOCS, view.getDocument().text().toString());
+		assertTheKeysGoTo(view.getDocument());
+	}
+
+	// Also while it is read, before its pages can be asked for.
+	@Test
+	public void keysTypedRightAfterTheTapReachNoOtherFile() {
+		open("docs.frag");
+		assertTheKeysGoNowhere();
+		until("shown", () -> isShown("docs.frag"));
+		assertTheKeysGoTo(view.getDocument());
+		Document docs = view.getDocument();
+		// One in memory comes without reading.
+		CountDownLatch pages = block("soon");
+		open("main.frag");
+		until("shown", () -> isShown("main.frag"));
+		files().switchTo(path("docs.frag"));
+		assertTheKeysGoNowhere();
+		pages.countDown();
+		until("shown", () -> isShown("docs.frag"));
+		assertTheKeysGoTo(docs);
+	}
+
+	@Test
+	public void aFileThatCannotBeOpenedLeavesTheKeysToTheOneShown() {
+		open("gone.frag");
+		assertTheKeysGoNowhere();
+		until("failed", () -> !view.drops());
+		assertTheKeysGoTo(before);
+	}
+
+	@Test
+	public void aTapOnTheFileShownKeepsItsKeys() {
+		open("docs.frag");
+		open("main.frag");
+		assertTheKeysGoTo(before);
 	}
 
 	@Test
@@ -106,7 +145,7 @@ public class SwitchWithPagesTest {
 		CountDownLatch pages = block("soon");
 		shaders.selectShader(id);
 		idle();
-		assertTheKeysGoToTheFileBefore();
+		assertTheKeysGoNowhere();
 		assertFalse(shaders.getSelectedShaderId() == id);
 		pages.countDown();
 		until("shown", () -> shaders.getSelectedShaderId() == id);
@@ -188,14 +227,47 @@ public class SwitchWithPagesTest {
 		all.countDown();
 	}
 
-	private void assertTheKeysGoToTheFileBefore() {
+	// They are typed for the file asked for, which one does not see yet.
+	private void assertTheKeysGoNowhere() {
 		assertSame(before, view.getDocument());
 		String text = before.text().toString();
-		view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
+		type();
+		assertEquals(text, before.text().toString());
+	}
+
+	// A key, what a keyboard commits, composes and erases, and the row's
+	// keys.
+	private void type() {
+		press(KeyEvent.KEYCODE_X);
+		press(KeyEvent.KEYCODE_ENTER);
+		InputConnection keyboard = view.onCreateInputConnection(
+				new EditorInfo());
+		keyboard.beginBatchEdit();
+		keyboard.commitText("y", 1);
+		keyboard.commitText("\n", 1);
+		keyboard.setComposingText("z", 1);
+		keyboard.finishComposingText();
+		keyboard.endBatchEdit();
+		keyboard.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
 				KeyEvent.KEYCODE_X));
-		view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
-				KeyEvent.KEYCODE_X));
-		assertEquals(text.length() + 1, before.text().length());
+		view.tab();
+		EditorFragment editor = field(files(), "editor");
+		editor.complete(";", 0);
+	}
+
+	private void press(int key) {
+		view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+		view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+	}
+
+	private void assertTheKeysGoTo(Document document) {
+		assertSame(document, view.getDocument());
+		// Below the page: before it a line of its own is made for a key.
+		int length = document.text().length();
+		document.select(length, length);
+		press(KeyEvent.KEYCODE_X);
+		view.onCreateInputConnection(new EditorInfo()).commitText("y", 1);
+		assertEquals(length + 2, document.text().length());
 	}
 
 	private boolean isHidden(int line) {

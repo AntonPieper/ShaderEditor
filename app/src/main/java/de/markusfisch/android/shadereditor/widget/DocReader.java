@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeProvider;
 
@@ -20,12 +21,19 @@ import de.markusfisch.android.shadereditor.R;
 // paragraph, item and row in view is a node in the code's, read as its words; a
 // double tap opens the source there. The code's own node stays what
 // CodeAccessibility makes of it.
+//
+// A service goes from node to node, only to those in view, and scrolls by
+// itself only lists and the like, no text field. So the one before and the one
+// after the one with its focus are always there, at the view's edge while they
+// are beyond it, and what gets the focus scrolls into view.
 final class DocReader extends ExploreByTouchHelper {
 	// An id is the index of the comment and, in these bits, of the stop.
 	private static final int STOP_BITS = 12;
 
 	private final CodeView view;
 	private final AccessibilityNodeProvider provider;
+	// While a finger explores nothing moves under it.
+	private boolean explored;
 
 	DocReader(CodeView view) {
 		super(view);
@@ -41,7 +49,22 @@ final class DocReader extends ExploreByTouchHelper {
 			@Override
 			public boolean performAction(int id, int action,
 					Bundle arguments) {
-				return pages.performAction(id, action, arguments);
+				DocPage.Stop stop = action ==
+						AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS &&
+						id != HOST_VIEW_ID && !explored ? stop(id) : null;
+				if (stop != null) {
+					Rect bounds = bounds(id, stop);
+					view.scrollIntoView(bounds.top, bounds.bottom);
+				}
+				boolean done = pages.performAction(id, action, arguments);
+				if (id != HOST_VIEW_ID && (action == AccessibilityNodeInfo
+						.ACTION_ACCESSIBILITY_FOCUS || action ==
+						AccessibilityNodeInfo
+								.ACTION_CLEAR_ACCESSIBILITY_FOCUS)) {
+					// Others are beside it now.
+					invalidateRoot();
+				}
+				return done;
 			}
 
 			@Override
@@ -65,6 +88,46 @@ final class DocReader extends ExploreByTouchHelper {
 
 	AccessibilityNodeProvider provider() {
 		return provider;
+	}
+
+	boolean hovers(MotionEvent event) {
+		explored = event.getActionMasked() != MotionEvent.ACTION_HOVER_EXIT;
+		return dispatchHoverEvent(event);
+	}
+
+	private int stops(int doc) {
+		LineBlocks.Block block = view.docs().rendered(doc);
+		return block == null ? 0 : Math.min(1 << STOP_BITS,
+				RenderedDocs.page(block).stops().size());
+	}
+
+	// The stop a step of 1 or -1 from id, in its page or another.
+	private int beside(int id, int step) {
+		int doc = id >> STOP_BITS;
+		int stop = (id & (1 << STOP_BITS) - 1) + step;
+		if (stop >= 0 && stop < stops(doc)) {
+			return id + step;
+		}
+		for (doc += step; doc >= 0 && doc < view.docs().size(); doc += step) {
+			int count = stops(doc);
+			if (count > 0) {
+				return doc << STOP_BITS | (step > 0 ? 0 : count - 1);
+			}
+		}
+		return INVALID_ID;
+	}
+
+	// Beside the one with the focus, which is in view.
+	private boolean isBesideFocus(int id) {
+		int focused = getAccessibilityFocusedVirtualViewId();
+		DocPage.Stop stop = focused != INVALID_ID ? stop(focused) : null;
+		return stop != null && isInView(bounds(focused, stop)) &&
+				(id == beside(focused, 1) || id == beside(focused, -1));
+	}
+
+	private boolean isInView(Rect bounds) {
+		return bounds.bottom > view.shownTop() &&
+				bounds.top < view.shownBottom();
 	}
 
 	// Null for one that is gone.
@@ -108,21 +171,27 @@ final class DocReader extends ExploreByTouchHelper {
 
 	@Override
 	protected void getVisibleVirtualViews(List<Integer> ids) {
-		int top = view.getScrollY();
 		RenderedDocs docs = view.docs();
 		for (int i = docs.firstInView(), last = docs.lastInView(); i <= last;
 				++i) {
-			LineBlocks.Block doc = docs.rendered(i);
-			int count = doc != null ? Math.min(1 << STOP_BITS,
-					RenderedDocs.page(doc).stops().size()) : 0;
-			for (int k = 0; k < count; ++k) {
+			for (int k = 0, count = stops(i); k < count; ++k) {
 				int id = i << STOP_BITS | k;
-				Rect bounds = bounds(id, stop(id));
-				if (bounds.bottom > top &&
-						bounds.top < top + view.getHeight()) {
+				if (isInView(bounds(id, stop(id)))) {
 					ids.add(id);
 				}
 			}
+		}
+		int focused = ids.indexOf(getAccessibilityFocusedVirtualViewId());
+		if (focused < 0) {
+			return;
+		}
+		int before = beside(ids.get(focused), -1);
+		int after = beside(ids.get(focused), 1);
+		if (focused == ids.size() - 1 && after != INVALID_ID) {
+			ids.add(after);
+		}
+		if (focused == 0 && before != INVALID_ID) {
+			ids.add(0, before);
 		}
 	}
 
@@ -131,7 +200,15 @@ final class DocReader extends ExploreByTouchHelper {
 			@NonNull AccessibilityNodeInfoCompat node) {
 		DocPage.Stop stop = stop(id);
 		node.setText(stop != null ? stop.said() : "");
-		node.setBoundsInParent(stop != null ? bounds(id, stop) : new Rect());
+		Rect bounds = stop != null ? bounds(id, stop) : new Rect();
+		if (stop != null && !isInView(bounds) && isBesideFocus(id)) {
+			int line = view.getLineHeight();
+			boolean above = bounds.top < view.shownTop();
+			bounds.offsetTo(bounds.left, above ? view.shownTop()
+					: view.shownBottom() - line);
+			bounds.bottom = bounds.top + line;
+		}
+		node.setBoundsInParent(bounds);
 		if (stop == null) {
 			return;
 		}

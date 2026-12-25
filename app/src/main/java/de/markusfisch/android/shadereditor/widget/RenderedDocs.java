@@ -172,8 +172,18 @@ final class RenderedDocs implements Document.Folds {
 	}
 
 	int lastInView() {
-		return blocks == null ? -1 : blocks.from(view.lineAt(
-				view.getScrollY() + view.getHeight()) + 1) - 1;
+		if (blocks == null) {
+			return -1;
+		}
+		int line = view.lineAt(view.getScrollY() + view.getHeight());
+		int last = blocks.from(line);
+		// One that goes on below the view ends behind line.
+		return last < blocks.size() && blocks.get(last).from() <= line
+				? last : last - 1;
+	}
+
+	int size() {
+		return blocks == null ? 0 : blocks.size();
 	}
 
 	int indexOf(LineBlocks.Block block) {

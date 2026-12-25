@@ -890,6 +890,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.getView().arriving(arriving);
 	}
 
+	/** See CodeView.setAwaiting. */
+	public void setAwaiting(boolean awaiting) {
+		if (editor != null) {
+			editor.getView().setAwaiting(awaiting);
+		}
+	}
+
 
 	public String getText() {
 		// Before the view is made, the text it will show.

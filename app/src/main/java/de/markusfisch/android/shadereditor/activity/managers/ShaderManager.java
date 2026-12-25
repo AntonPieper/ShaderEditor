@@ -87,6 +87,8 @@ public class ShaderManager implements OpenItem {
 	private long selectedShaderId = NO_SHADER;
 	// Counts the shaders asked for: only the last is shown.
 	private int asked;
+	// Whether the last is still to be shown.
+	private boolean awaited;
 	// The source of the selected shader in the database, as the editor
 	// shows it: without trailing white space, ShaderToy code converted.
 	@Nullable
@@ -354,6 +356,15 @@ public class ShaderManager implements OpenItem {
 	/** A shader asked for that is not shown yet no longer comes. */
 	public void cancelAsked() {
 		++asked;
+		arrived();
+	}
+
+	// What was asked for last is there, or does not come.
+	private void arrived() {
+		if (awaited) {
+			awaited = false;
+			editorFragment.setAwaiting(false);
+		}
 	}
 
 	public long getSelectedShaderId() {
@@ -876,7 +887,12 @@ public class ShaderManager implements OpenItem {
 		int ask = ++asked;
 		Document document = new Document(Text.of(text));
 		// The shader before stays selected as long as the editor shows it.
+		awaited = true;
+		editorFragment.setAwaiting(true);
 		editorFragment.prepare(document, GlslSyntax.INSTANCE, null, -1, () -> {
+			if (ask == asked) {
+				arrived();
+			}
 			if (ask == asked && !activity.isDestroyed() &&
 					(!isModified() || saveShader())) {
 				showShader(shaderId, document, quality, toolbarTitle,

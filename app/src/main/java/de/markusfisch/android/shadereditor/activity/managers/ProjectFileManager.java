@@ -310,8 +310,12 @@ public final class ProjectFileManager {
 		arrived();
 		// show() lets go of the file left, which is of the same project.
 		holds.hold(project);
+		editor.setAwaiting(true);
 		prepare(project, path, () -> {
 			if (ask != asked || destroyed || project.document(path) == null) {
+				if (ask == asked) {
+					arrived();
+				}
 				holds.release(project);
 				return;
 			}
@@ -433,6 +437,9 @@ public final class ProjectFileManager {
 		line = 0;
 		arrived();
 		coming = tapped ? path : null;
+		// What is typed is for path, also while it is still read.
+		editor.setAwaiting(file != null && !(path.equals(file.getPath()) &&
+				key.equals(this.key)));
 		if (file == null) {
 			// Of any size until it is read. Beside another file, that one is
 			// what takes the memory until this one is shown.
@@ -594,6 +601,7 @@ public final class ProjectFileManager {
 	// What was asked for last is there, or does not come.
 	private void arrived() {
 		coming = null;
+		editor.setAwaiting(false);
 		if (loading != null) {
 			loading.dismiss();
 			loading = null;

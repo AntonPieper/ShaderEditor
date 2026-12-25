@@ -598,6 +598,9 @@ final class CodeViewSourceEditor {
 	 * already before the caret.
 	 */
 	public void complete(@NonNull String word, int typed) {
+		if (view.drops()) {
+			return;
+		}
 		HostCompletion.Offer offer = hostOffer;
 		HostCompletion.Choice choice = offer != null &&
 				hostRevision == document.revision() &&
