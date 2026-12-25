@@ -155,9 +155,25 @@ public final class Naming {
 	 * ending has a letter and no space, as "v1.5" or "Dr. No" have none.
 	 */
 	public static String shader(String name) {
+		return ending(name, ShaderLanguage.PASS);
+	}
+
+	/**
+	 * The new name of the file called old, typed as name: who renames a
+	 * shader names the shader, so its ending stays unless name has one.
+	 */
+	public static String renamed(String old, String name) {
+		String lower = old.toLowerCase(Locale.ROOT);
+		return ShaderLanguage.listed(old) == ShaderLanguage.GLSL ||
+				lower.endsWith(ShaderLanguage.VERTEX)
+				? ending(name, old.substring(old.lastIndexOf('.')))
+				: name;
+	}
+
+	private static String ending(String name, String ending) {
 		return name.isEmpty() || ENDING.matcher(name).matches()
 				? name
-				: name + ShaderLanguage.PASS;
+				: name + ending;
 	}
 
 	public void take(String name) {

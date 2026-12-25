@@ -159,4 +159,23 @@ public class NamingTest {
 		assertEquals("Blur.FRAG", naming.passNamed("blur.vert"));
 		assertEquals("other.frag", naming.passNamed("other.vert"));
 	}
+
+	@Test
+	public void aRenamedShaderKeepsItsEndingUnlessOneIsWritten() {
+		assertEquals("s04984z.frag",
+				Naming.renamed("s04984.frag", "s04984z"));
+		assertEquals("ink.frag", Naming.renamed("main.frag", "ink"));
+		assertEquals("t.vert", Naming.renamed("s.vert", "t"));
+		assertEquals("noise.glsl", Naming.renamed("lib.glsl", "noise"));
+		assertEquals("b.FS", Naming.renamed("a.FS", "b"));
+		assertEquals("v1.5.frag", Naming.renamed("a.frag", "v1.5"));
+		assertEquals("Dr. No.frag", Naming.renamed("a.b.frag", "Dr. No"));
+		assertEquals("a.glsl", Naming.renamed("a.frag", "a.glsl"));
+		assertEquals("notes.txt", Naming.renamed("a.frag", "notes.txt"));
+		assertEquals("", Naming.renamed("a.frag", ""));
+		// No shader: the name is as typed.
+		assertEquals("noise", Naming.renamed("noise.png", "noise"));
+		assertEquals("read", Naming.renamed("README.md", "read"));
+		assertEquals("ink", Naming.renamed("Water", "ink"));
+	}
 }
