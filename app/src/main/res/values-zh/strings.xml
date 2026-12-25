@@ -500,6 +500,20 @@
 	<string name="nav_moved_back">已将 %1$s 移回</string>
 	<string name="nav_move_not_undone">无法撤销对 %1$s 的移动：%2$s 之后已被更改</string>
 	<string name="nav_cannot_delete">无法删除 %1$s：%2$s</string>
+	<string name="nav_reading_by_several">正在查找哪些文件使用这些文件…</string>
+	<string name="nav_read_by_nothing_several">没有其他地方使用它们。</string>
+	<string name="nav_read_by_unknown_several">文件夹太大，无法查找哪些文件使用了这些文件</string>
+	<string name="nav_delete_folders">文件夹中的所有内容也会被删除。</string>
+	<string name="delete_has_wallpaper">其中之一是你的壁纸。主屏幕仍会继续显示它。</string>
+	<string name="nav_moves_not_undone">无法撤销移动：%1$s 之后已被更改</string>
+	<string name="nav_moves_gone">无法撤销移动：%1$s 已不存在</string>
+	<string name="nav_moves_taken">无法撤销移动：现在已有另一个 %1$s</string>
+	<string name="nav_moving">正在移动…</string>
+	<string name="nav_moved_libraries_several">%1$s 已移至 %2$s。其中的 &lt;…> 行现在指向那个项目的库</string>
+	<string name="nav_copies_saved">已保存副本：%d</string>
+	<plurals name="nav_items">
+		<item quantity="other">%d 项</item>
+	</plurals>
 	<string name="nav_deleted">已删除 %1$s</string>
 	<string name="nav_not_put_back">无法恢复 %1$s：%2$s</string>
 	<string name="nav_remove_title">从列表中移除 %s？</string>

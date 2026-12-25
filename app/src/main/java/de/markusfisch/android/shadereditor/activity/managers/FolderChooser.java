@@ -94,9 +94,8 @@ final class FolderChooser {
 	/**
 	 * Opens at level, or as it was saved in state if that is not null.
 	 *
-	 * @param moving the folder of the file to move, or null when
-	 *               something is created
-	 * @param moved  the name of the file to move, or null
+	 * @param moving what moves, or null when something is created
+	 * @param moved  what that is called, or null
 	 */
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -104,7 +103,7 @@ final class FolderChooser {
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull StorageRoot storageRoot,
 			@NonNull LibraryRoot libraryRoot, @NonNull Level level,
-			@Nullable Level moving, @Nullable String moved,
+			@Nullable FolderChoice.Moving moving, @Nullable String moved,
 			@Nullable Bundle state, @NonNull Host host) {
 		this.holds = holds;
 		this.host = host;
@@ -159,7 +158,9 @@ final class FolderChooser {
 					@Override
 					public void onGo(@NonNull Level to) {
 						if (gone != null && !to.equals(asked)) {
-							refused.setVisibility(View.GONE);
+							if (!busy) {
+								refused.setVisibility(View.GONE);
+							}
 							end();
 						}
 					}
@@ -332,6 +333,15 @@ final class FolderChooser {
 	String name(@NonNull Level level) {
 		List<String> names = Crumb.names(browser.path(level));
 		return names.get(names.size() - 1);
+	}
+
+	/** The names in the folder shown, as far as it was read. */
+	@NonNull
+	List<String> names() {
+		FolderSource folder = browser.folder();
+		String at = browser.level().path();
+		return folder == null ? List.of() : folder.namesBeside(
+				ProjectPath.of(at != null ? at + "/-" : "-"));
 	}
 
 	/** Say why the folder shown cannot be used after all. */

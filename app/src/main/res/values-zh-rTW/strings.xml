@@ -500,6 +500,20 @@
 	<string name="nav_moved_back">已將 %1$s 移回</string>
 	<string name="nav_move_not_undone">無法復原 %1$s 的移動：%2$s 之後已被變更</string>
 	<string name="nav_cannot_delete">無法刪除 %1$s：%2$s</string>
+	<string name="nav_reading_by_several">正在查詢哪些檔案使用這些檔案…</string>
+	<string name="nav_read_by_nothing_several">沒有其他地方使用它們。</string>
+	<string name="nav_read_by_unknown_several">資料夾太大，無法查找哪些檔案使用了這些檔案</string>
+	<string name="nav_delete_folders">資料夾中的所有內容也會被刪除。</string>
+	<string name="delete_has_wallpaper">其中之一是你的桌布。主畫面仍會繼續顯示它。</string>
+	<string name="nav_moves_not_undone">無法復原移動：%1$s 之後已被變更</string>
+	<string name="nav_moves_gone">無法復原移動：%1$s 已不存在</string>
+	<string name="nav_moves_taken">無法復原移動：現在已有另一個 %1$s</string>
+	<string name="nav_moving">正在移動…</string>
+	<string name="nav_moved_libraries_several">%1$s 已移至 %2$s。其中的 &lt;…> 行現在指向那個專案的函式庫</string>
+	<string name="nav_copies_saved">已儲存副本：%d</string>
+	<plurals name="nav_items">
+		<item quantity="other">%d 項</item>
+	</plurals>
 	<string name="nav_deleted">已刪除 %1$s</string>
 	<string name="nav_not_put_back">無法復原 %1$s：%2$s</string>
 	<string name="nav_remove_title">從清單中移除 %s？</string>
