@@ -119,6 +119,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	protected void onFinishInflate() {
 		super.onFinishInflate();
 		pull = findViewById(R.id.page_pull);
+		// A mouse that rests on the picture is told of no handle.
+		ViewCompat.setTooltipText(pull, null);
 		plain = findViewById(R.id.page_plain);
 		tone = findViewById(R.id.page_tone);
 		foot = findViewById(R.id.page_foot);

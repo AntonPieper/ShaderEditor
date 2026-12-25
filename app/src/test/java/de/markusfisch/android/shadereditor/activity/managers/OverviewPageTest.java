@@ -111,6 +111,14 @@ public class OverviewPageTest {
 				StandardCharsets.UTF_8));
 	}
 
+	@Test
+	@Config(sdk = 35)
+	public void thePictureHasNoTooltip() throws IOException {
+		start(5);
+		openShader();
+		assertNull(view(R.id.page_pull).getTooltipText());
+	}
+
 	// The head of the raised page takes a pull wherever it begins.
 	@Test
 	public void aPullFromAnywhereOnTheHeadLeadsToTheList() throws IOException {
