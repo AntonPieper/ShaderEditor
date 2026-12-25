@@ -11,12 +11,15 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
 
 public class PreviewsTest {
 	@Rule
@@ -127,6 +130,25 @@ public class PreviewsTest {
 		previews().put(path("a.frag"), "r", Pictures.png(2));
 		assertNotEquals(before, previews().shot(path("a.frag")));
 		assertEquals(other, previews().shot(path("b.frag")));
+	}
+
+	// b.frag was deleted and a.frag renamed to it, and the pictures could
+	// not follow yet.
+	@Test
+	public void aFileRenamedOverADeletedOneShowsItsOwnPicture() {
+		File folder = new File(temp.getRoot(), "previews");
+		previews().put(path("a.frag"), "r", Pictures.png(1));
+		previews().put(path("b.frag"), "r", Pictures.png(2));
+		// Kept before this start of the app.
+		ReflectionHelpers.<Map<?, ?>>getStaticField(Previews.class,
+				"CHANGES").clear();
+		Shot before = previews().shot(path("b.frag"));
+		Shot now = new Previews(folder, new Following(null, List.of(
+				new Journal.Move(path("b.frag"), null),
+				new Journal.Move(path("a.frag"), path("b.frag")))))
+				.shot(path("b.frag"));
+		assertArrayEquals(Pictures.png(1), now.read());
+		assertNotEquals(before, now);
 	}
 
 	// A picture that says nothing goes once, not at each list.

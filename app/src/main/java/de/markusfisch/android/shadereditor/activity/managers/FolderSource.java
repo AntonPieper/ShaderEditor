@@ -953,7 +953,9 @@ final class FolderSource {
 				: Latest.FIRST);
 		LOOKS.execute(() -> {
 			// For a few it is asked of each.
-			Looks listed = only != null ? looks : looks.listed();
+			Looks listed = only != null && wanted.size() <= Latest.FIRST
+					? looks
+					: looks.listed();
 			Map<String, Holdings.Held> held = held(known, in, listed,
 					paths);
 			Map<String, Shot> shots = new HashMap<>();

@@ -37,8 +37,8 @@ public final class Previews implements PictureStore.Follower {
 		}
 	}
 
-	/** The picture kept for path, read when it is asked for. */
-	private record Kept(Previews previews, File folder, ProjectPath path,
+	/** The picture kept for path, in file, read when it is asked for. */
+	private record Kept(Previews previews, File file, ProjectPath path,
 			long change) implements Shot {
 		@Override
 		public byte[] read() {
@@ -49,7 +49,7 @@ public final class Previews implements PictureStore.Follower {
 		@Override
 		public boolean equals(Object other) {
 			return other instanceof Kept kept && change == kept.change &&
-					path.equals(kept.path) && folder.equals(kept.folder);
+					path.equals(kept.path) && file.equals(kept.file);
 		}
 
 		@Override
@@ -171,7 +171,7 @@ public final class Previews implements PictureStore.Follower {
 
 	/**
 	 * Which picture is kept for path, or null when there is none. Nothing of
-	 * it is read, so one that turns out to be cut short shows as empty.
+	 * it is read, so one cut short shows as none only once it was.
 	 */
 	public Shot shot(ProjectPath path) {
 		ProjectPath stored = stored(path);
@@ -181,7 +181,7 @@ public final class Previews implements PictureStore.Follower {
 		}
 		Long change = CHANGES.get(file);
 		// Not these as they are listed: it may be read when they have moved.
-		return new Kept(origin, folder, path, change != null ? change : 0);
+		return new Kept(origin, file, path, change != null ? change : 0);
 	}
 
 	/** Return the picture kept for path, or null when there is none. */
