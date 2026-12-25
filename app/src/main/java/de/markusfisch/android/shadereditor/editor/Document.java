@@ -70,8 +70,19 @@ public final class Document {
 			return null;
 		}
 
-		// Before a line break or several lines come in at the selection.
-		default void breaks() {
+		// Does what Enter does there; false for elsewhere.
+		default boolean enter() {
+			return false;
+		}
+
+		// What text becomes that someone brings in the place of what is
+		// from from to to.
+		default Text incoming(int from, int to, Text text) {
+			return text;
+		}
+
+		// At the end of a step, for what it needs besides, as a part of it.
+		default void finish() {
 		}
 	}
 
@@ -143,6 +154,9 @@ public final class Document {
 	private int saved;
 	private Selection selection = new Selection(0, 0);
 	private int batches;
+	// Whether the folds add to the step that ends.
+	private boolean finishing;
+	private boolean finishes;
 	private boolean updated;
 	// Becomes a step of the history when the batch ends.
 	private Step batchStep;
@@ -363,8 +377,10 @@ public final class Document {
 			beginBatch();
 			selection = new Selection(anchor, head);
 			updated = true;
-			typing = null;
-			moved = true;
+			if (!finishing) {
+				typing = null;
+				moved = true;
+			}
 			endBatch();
 		}
 	}
@@ -430,11 +446,9 @@ public final class Document {
 		return folds != null && from < to && folds.guards(text, from, to);
 	}
 
-	// Before a line break comes in at the selection.
-	void breaks() {
-		if (folds != null) {
-			folds.breaks();
-		}
+	// Whether Enter was for lines that are written in as something else.
+	boolean entered() {
+		return folds != null && !readOnly && folds.enter();
 	}
 
 	// Before text comes in at a caret that stands outside of hidden lines the
@@ -457,6 +471,27 @@ public final class Document {
 		return made;
 	}
 
+	// What text, brought by someone in the place of what is from from to to,
+	// is to be there: lines get what a comment has them begin with. An edit
+	// of a tool is not asked about.
+	public Text incoming(int from, int to, Text text) {
+		return folds == null || readOnly || text.lineCount() == 1 ? text
+				: folds.incoming(from, to, text);
+	}
+
+	// Has the folds add what they need at the end of this batch, also if it
+	// changes nothing: a word is whole now.
+	void finishes() {
+		finishes = true;
+	}
+
+	// Has them add it now.
+	public void finish() {
+		beginBatch();
+		finishes = true;
+		endBatch();
+	}
+
 	// Replacing a range by the text it holds only moves the selection. Returns
 	// false, and tells the listeners why, when the text would grow past
 	// MAX_BYTES; false too when the document is read-only.
@@ -475,9 +510,6 @@ public final class Document {
 		try {
 			if (from == to && from == selection.head() && makeRoom(text)) {
 				from = to = selection.head();
-			}
-			if (text.lineCount() > 1) {
-				breaks();
 			}
 			return edit(from, to, text, bytes, typed);
 		} finally {
@@ -525,6 +557,16 @@ public final class Document {
 	public void endBatch() {
 		if (batches == 0) {
 			throw new IllegalStateException("No batch to end");
+		}
+		if (batches == 1 && folds != null &&
+				(batchStep != null || finishes)) {
+			finishes = false;
+			finishing = true;
+			try {
+				folds.finish();
+			} finally {
+				finishing = false;
+			}
 		}
 		if (--batches > 0) {
 			return;
@@ -711,14 +753,16 @@ public final class Document {
 		long now = clock.millis();
 		if (batchStep == null) {
 			batchStep = new Step(selection, state);
-			continued = typed && typing != null &&
-					now - typing.time < TYPING_PAUSE ? typing : null;
+			// What the folds add alone is for what was typed last.
+			continued = finishing ? undo.peekLast()
+					: typed && typing != null &&
+							now - typing.time < TYPING_PAUSE ? typing : null;
 			for (Step dropped : redo) {
 				historyChars -= dropped.chars;
 			}
 			redo.clear();
 		}
-		batchStep.add(change, typed);
+		batchStep.add(change, typed, finishing);
 		batchStep.grown += grown;
 		batchStep.time = now;
 		moved = false;
@@ -735,8 +779,9 @@ public final class Document {
 		batchStep = null;
 		step.selectionAfter = selection;
 		step.stateAfter = state;
-		if (continued != null && step.typed &&
-				touches(continued.changes.get(0), step.changes.get(0))) {
+		boolean goesOn = !step.follows || typing != null;
+		if (continued != null && continued.typed && step.typed &&
+				continued.goesOnWith(step)) {
 			historyChars -= continued.chars;
 			continued.join(step);
 			step = continued;
@@ -745,7 +790,7 @@ public final class Document {
 		}
 		historyChars += step.chars;
 		continued = null;
-		typing = step.typed && !moved ? step : null;
+		typing = step.typed && !moved && goesOn ? step : null;
 		while (undo.size() > 1 && (undo.size() > MAX_STEPS ||
 				historyChars > MAX_CHARS)) {
 			historyChars -= undo.removeFirst().chars;
@@ -820,8 +865,10 @@ public final class Document {
 		private final int stateBefore;
 		private Selection selectionAfter;
 		private int stateAfter;
-		// Whether this step is one typed change that typing may continue.
+		// Whether this step is typed, so that typing may continue it. What the
+		// folds added at its end is a part of that.
 		private boolean typed = true;
+		private boolean follows;
 		private Link link;
 		private long time;
 		private int chars;
@@ -832,24 +879,48 @@ public final class Document {
 			this.stateBefore = stateBefore;
 		}
 
-		private void add(Change change, boolean typed) {
-			int last = changes.size() - 1;
-			if (typed && this.typed && last == 0 &&
-					touches(changes.get(0), change)) {
-				chars -= size(changes.get(0));
-				changes.set(0, compose(changes.get(0), change));
-				chars += size(changes.get(0));
+		private void add(Change change, boolean typed, boolean follows) {
+			if (!changes.isEmpty() && (follows || typed && this.typed &&
+					changes.size() == 1 && touches(last(), change))) {
+				append(change);
 				return;
+			}
+			// One of the folds alone is a part of the typing before it.
+			this.follows = follows;
+			this.typed = (typed || follows) && changes.isEmpty();
+			changes.add(change);
+			chars += size(change);
+		}
+
+		private Change last() {
+			return changes.get(changes.size() - 1);
+		}
+
+		// Also where the folds changed something elsewhere last.
+		private boolean goesOnWith(Step next) {
+			Change change = next.changes.get(0);
+			int caret = selectionAfter.head();
+			return next.follows || touches(last(), change) ||
+					change.start() <= caret && caret <=
+							change.start() + change.removed().length();
+		}
+
+		// One that touches the last becomes one with it.
+		private void append(Change change) {
+			Change last = last();
+			if (touches(last, change)) {
+				changes.remove(changes.size() - 1);
+				chars -= size(last);
+				change = compose(last, change);
 			}
 			changes.add(change);
 			chars += size(change);
-			this.typed = typed && last < 0;
 		}
 
 		private void join(Step next) {
-			Change change = compose(changes.get(0), next.changes.get(0));
-			changes.set(0, change);
-			chars = size(change);
+			for (Change change : next.changes) {
+				append(change);
+			}
 			grown += next.grown;
 			selectionAfter = next.selectionAfter;
 			stateAfter = next.stateAfter;

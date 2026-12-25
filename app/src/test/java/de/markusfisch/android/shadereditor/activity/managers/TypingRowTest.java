@@ -288,7 +288,9 @@ public class TypingRowTest {
 		COMMENT {
 			@Override
 			void go(TypingRowTest at) {
-				at.type("/// eins");
+				// It shows its lines until the caret has left.
+				at.type("/** eins *");
+				at.connection().commitText("/", 1);
 				at.until(() -> at.shows(R.id.comment_lines) &&
 						!at.words());
 			}
@@ -371,7 +373,6 @@ public class TypingRowTest {
 		start();
 		State.COMMENT.go(this);
 		int line = code().getDocument().text().lineOf(EMPTY);
-		// Just typed it shows its lines until the caret has left.
 		caret(0);
 		until(() -> isSet(line) && !shows(R.id.comment_lines));
 		caret(EMPTY + 6);

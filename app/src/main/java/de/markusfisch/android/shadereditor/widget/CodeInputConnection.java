@@ -205,7 +205,7 @@ final class CodeInputConnection extends BaseInputConnection {
 
 	@Override
 	public int getCursorCapsMode(int reqModes) {
-		return 0;
+		return closed ? 0 : view.capsMode(reqModes);
 	}
 
 	@RequiresApi(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
