@@ -356,12 +356,19 @@ public final class SheetContent {
 		((FittingLinearLayout) row.findViewById(R.id.act_words))
 				.setFits(SheetContent::fitWords);
 		row.setBackground(ground(top, bottom));
-		row.setOnClickListener(v -> {
-			Act now = offered.get(group).get(index);
-			close.run();
-			now.run().run();
-		});
-		asButton(row);
+		if (act.run() != null) {
+			row.setOnClickListener(v -> {
+				Act now = offered.get(group).get(index);
+				close.run();
+				now.run().run();
+			});
+			asButton(row);
+		} else {
+			// Read out whole, but nothing to press.
+			row.setClickable(false);
+			row.setFocusable(false);
+			ViewCompat.setScreenReaderFocusable(row, true);
+		}
 		float density = activity.getResources().getDisplayMetrics().density;
 		((ViewGroup.MarginLayoutParams) row.getLayoutParams()).topMargin =
 				Math.round(gap * density);

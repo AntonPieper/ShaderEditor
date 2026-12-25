@@ -153,16 +153,10 @@ public class NavigationDrawer implements ShaderList {
 		void onSettings();
 
 		/**
-		 * Save a copy of the shader open, of what the editor shows, as
-		 * About's Save a copy of it.
+		 * Make whole the wallpaper, save a copy of it or share it, never
+		 * the shader open.
 		 */
-		void onSaveCopyOfOpen();
-
-		/**
-		 * Do entry of About, Set as wallpaper, Save a copy or Share, with
-		 * whole, never with the shader open.
-		 */
-		void onWhole(@NonNull AboutMenu.Entry entry,
+		void onWhole(@NonNull OpenItem.Action action,
 				@NonNull Projects.Whole whole);
 	}
 
@@ -170,8 +164,6 @@ public class NavigationDrawer implements ShaderList {
 	public record Closed(@NonNull String key, @NonNull ProjectPath path) {
 	}
 
-	// What the site calls an example of the app before its name.
-	private static final String EXAMPLE = "shadereditor/";
 	private static final String STATE = "navigation_drawer";
 	private boolean destroyed;
 	private static final String NEW = "new";
@@ -190,6 +182,7 @@ public class NavigationDrawer implements ShaderList {
 	private final PagePanel panel;
 	private final FolderBrowser browser;
 	private final Choosing choosing;
+	private final AboutShader about;
 	@Nullable
 	private final GitDrawer git;
 	private final StorageRoot storageRoot;
@@ -467,6 +460,7 @@ public class NavigationDrawer implements ShaderList {
 		browser.setGit(git);
 		choosing = new Choosing(activity, panel, browser, holds, folderActions,
 				others, git, choosingHost());
+		about = new AboutShader(activity, others, aboutHost());
 
 		Bundle state = activity.getSavedStateRegistry()
 				.consumeRestoredStateForKey(STATE);
@@ -516,6 +510,12 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	FolderBrowser browser() {
 		return browser;
+	}
+
+	/** What is offered of the open shader where it is not one's own. */
+	@NonNull
+	AboutShader about() {
+		return about;
 	}
 
 	@NonNull
@@ -1081,12 +1081,38 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	@NonNull
+	private AboutShader.Host aboutHost() {
+		return new AboutShader.Host() {
+			@Override
+			public void opened(@NonNull Projects.Shown shown) {
+				NavigationDrawer.this.opened(shown, null);
+			}
+
+			@Override
+			public void remove(@NonNull CommunityShaders.Versions versions) {
+				NavigationDrawer.this.remove(versions);
+			}
+
+			@Override
+			public void hidden() {
+				browser.searchAgain();
+			}
+
+			@Override
+			public void tell(@NonNull String message,
+					@Nullable Runnable undo) {
+				NavigationDrawer.this.tell(message, undo, null);
+			}
+		};
+	}
+
+	@NonNull
 	private Choosing.Host choosingHost() {
 		return new Choosing.Host() {
 			@Override
-			public void whole(@NonNull AboutMenu.Entry entry,
+			public void whole(@NonNull OpenItem.Action action,
 					@NonNull Projects.Whole whole) {
-				host.onWhole(entry, whole);
+				host.onWhole(action, whole);
 			}
 
 			@Override
@@ -2352,166 +2378,6 @@ public class NavigationDrawer implements ShaderList {
 		return true;
 	}
 
-	/**
-	 * The menu of the shader open, which the site knows by id: an example
-	 * of the app's own at example, else one of somebody else; version is
-	 * the checksum of its ZIP, whose licence is the list's only where its
-	 * entry is of that ZIP, else null. Save a copy is the editor's, of
-	 * what it shows. An id without its author is no shader of the site.
-	 */
-	void about(@Nullable String id, @Nullable Item.Place example,
-			@Nullable String version, boolean ofOpen) {
-		if (id == null || id.indexOf('/') < 1) {
-			return;
-		} else if (others == null) {
-			showAbout(id, example, version, ofOpen, null);
-		} else {
-			others.read(() -> {
-				if (destroyed) {
-					return;
-				} else if (example != null) {
-					showAbout(id, example, version, ofOpen, null);
-					return;
-				}
-				others.versions(id, versions -> {
-					if (!destroyed) {
-						showAbout(id, null, version, ofOpen, versions);
-					}
-				});
-			});
-		}
-	}
-
-	private void showAbout(@NonNull String asked,
-			@Nullable Item.Place example, @Nullable String version,
-			boolean ofOpen, @Nullable CommunityShaders.Versions versions) {
-		Index.Shader shader = others != null ? others.find(asked) : null;
-		// What the list says it is now, also after its author was renamed.
-		String id = shader != null ? shader.id() : asked;
-		String licence = shader != null && (version == null ||
-				version.equals(shader.zip().sha256()))
-				? shader.licence()
-				: "";
-		String author = shader != null
-				? shader.author()
-				: id.substring(0, id.indexOf('/'));
-		// Taken off the site: only the phone has it.
-		Index.Shader dropped = shader == null && example == null &&
-				others != null ? others.dropped(id) : null;
-		String name = shader != null
-				? shader.name()
-				: dropped != null
-				? dropped.name()
-				: id.substring(id.indexOf('/') + 1);
-		String report = others != null && example == null
-				? others.report(id)
-				: null;
-		AboutMenu.Chosen chosen = (entry, answer) -> {
-			switch (entry) {
-				case WALLPAPER, COPY, SHARE, FILES ->
-						act(id, example, name, entry, answer);
-				default -> {
-					answer.answered();
-					switch (entry) {
-						case UPDATE -> others.openUpdate(id,
-								shown -> opened(shown, null));
-						case PREVIOUS -> others.openPrevious(versions.older(),
-								shown -> opened(shown, null));
-						case REMOVE -> remove(versions);
-						case LIKE -> browse(shader.talk());
-						case REPORT -> browse(report);
-						case HIDE -> hide(id, name, R.string.about_hidden,
-								R.string.about_not_hidden);
-						case HIDE_AUTHOR -> hide(author, author,
-								R.string.about_hidden_author,
-								R.string.about_not_hidden_author);
-						default -> {
-						}
-					}
-				}
-			}
-		};
-		AboutMenu.show(activity, name, author, shader, licence,
-				example != null, dropped != null, report != null, versions,
-				versions != null && others.isRemovable(versions),
-				ofOpen || isOpen(example,
-						shader)
-						? AboutMenu.ofOpen(host::onSaveCopyOfOpen, chosen)
-						: chosen);
-	}
-
-	// Whether the row of About is the file in the editor.
-	private boolean isOpen(@Nullable Item.Place example,
-			@Nullable Index.Shader shader) {
-		if (shown == null || (example == null && shader == null)) {
-			return false;
-		}
-		return shown.is(example, shader != null ? shader.ids() : List.of(),
-				shader != null ? shader.zip().sha256() : null);
-	}
-
-	/**
-	 * Do entry of About with the shader the site knows by id as one
-	 * answer, never with the one open: an example at example is its own
-	 * folder, one of somebody else is what is kept or fetched of it,
-	 * which the menu says it loads until it is there. Where there is no
-	 * answer, nothing is done, and why is told; where the menu was closed
-	 * meanwhile, nothing.
-	 */
-	private void act(@NonNull String id, @Nullable Item.Place example,
-			@NonNull String name, @NonNull AboutMenu.Entry entry,
-			@NonNull AboutMenu.Answer answer) {
-		if (example != null) {
-			answer.answered();
-			act(new Projects.Whole(example.level().key(), null,
-					ProjectPath.parse(example.key()).value(), name, null),
-					entry);
-		} else if (others != null) {
-			answer.loading();
-			others.take(id, entry == AboutMenu.Entry.FILES, (whole, why) -> {
-				if (destroyed || !answer.answered()) {
-					return;
-				} else if (whole == null) {
-					tell(why);
-				} else {
-					act(whole, entry);
-				}
-			});
-		}
-	}
-
-	private void act(@NonNull Projects.Whole whole,
-			@NonNull AboutMenu.Entry entry) {
-		if (entry == AboutMenu.Entry.FILES) {
-			showFolderOf(whole.key(), whole.entry());
-		} else {
-			host.onWhole(entry, whole);
-		}
-	}
-
-	// Gone from every list, the search too, once the disk took it; Undo
-	// takes back only what this Hide added.
-	private void hide(@NonNull String what, @NonNull String name,
-			@StringRes int hidden, @StringRes int notHidden) {
-		others.hide(what, true, (taken, changed) -> {
-			if (destroyed) {
-				return;
-			}
-			browser.searchAgain();
-			if (!taken) {
-				tell(activity.getString(notHidden, name));
-				return;
-			}
-			tell(activity.getString(hidden, name),
-					!changed ? null : () -> others.hide(what, false,
-							(back, again) -> {
-						if (!destroyed) {
-							browser.searchAgain();
-						}
-					}), null);
-		});
-	}
-
 	// Asked only where something of one's own goes with it.
 	private void remove(@NonNull CommunityShaders.Versions held) {
 		String name = held.shader().name();
@@ -2621,16 +2487,6 @@ public class NavigationDrawer implements ShaderList {
 					browser.go(level.up());
 				}
 			});
-		}
-	}
-
-	// Only https leaves the app, as the list was read.
-	private void browse(@NonNull String address) {
-		try {
-			activity.startActivity(new Intent(Intent.ACTION_VIEW,
-					Uri.parse(address)).addCategory(Intent.CATEGORY_BROWSABLE));
-		} catch (ActivityNotFoundException e) {
-			tell(activity.getString(R.string.about_no_browser));
 		}
 	}
 

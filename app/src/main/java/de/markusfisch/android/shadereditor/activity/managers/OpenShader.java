@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
@@ -170,6 +169,14 @@ public final class OpenShader implements SheetContent.Subject {
 		add(groups, theFile());
 		add(groups, theText());
 		add(groups, thePicture());
+		ProjectFile file = file();
+		String id = screen.aboutOpen();
+		if (id != null && file != null) {
+			for (List<Act> group : drawer.about().acts(id,
+					screen.isExampleOpen(), file.getProject().version())) {
+				add(groups, group);
+			}
+		}
 		if (offers(OpenItem.Action.DELETE)) {
 			add(groups, List.of(new Act(activity.getString(
 					R.string.nav_delete), R.drawable.ic_delete, null, true,
@@ -254,27 +261,16 @@ public final class OpenShader implements SheetContent.Subject {
 			acts.add(new Act(activity.getString(R.string.state_open),
 					R.drawable.ic_history, states::open));
 		}
-		String about = screen.aboutName();
-		if (about != null) {
-			acts.add(new Act(activity.getString(R.string.about_shader, about),
-					R.drawable.ic_info, licence(), false, screen::about));
-		}
 		return acts;
-	}
-
-	@Nullable
-	private String licence() {
-		String id = screen.aboutOpen();
-		Index.Shader shader = id != null && drawer.others() != null
-				? drawer.others().find(id)
-				: null;
-		return shader == null || shader.licence().isEmpty() ||
-				shader.licence().equals("other") ? null : shader.licence();
 	}
 
 	@Override
 	public void opens(@NonNull Runnable changed) {
 		screen.states().look(changed);
+		String id = screen.aboutOpen();
+		if (id != null) {
+			drawer.about().look(id, screen.isExampleOpen(), changed);
+		}
 	}
 
 	@Override

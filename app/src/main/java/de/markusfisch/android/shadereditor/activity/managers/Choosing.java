@@ -50,8 +50,8 @@ import de.markusfisch.android.shadereditor.widget.SheetPage;
  */
 final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	interface Host {
-		/** Do entry, the wallpaper, a copy or sharing, with whole. */
-		void whole(@NonNull AboutMenu.Entry entry,
+		/** Do action, the wallpaper, a copy or sharing, with whole. */
+		void whole(@NonNull OpenItem.Action action,
 				@NonNull Projects.Whole whole);
 
 		/** Choose what to share of folder of key, null for all of it. */
@@ -439,7 +439,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		switch (button) {
 			case WALLPAPER -> fetch(all, wholes -> {
 				end();
-				host.whole(AboutMenu.Entry.WALLPAPER, wholes.get(0));
+				host.whole(OpenItem.Action.WALLPAPER, wholes.get(0));
 			});
 			case SHARE -> {
 				if (one == null) {
@@ -454,7 +454,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 				} else if (isForeign(one)) {
 					fetch(all, wholes -> {
 						end();
-						host.whole(AboutMenu.Entry.SHARE, wholes.get(0));
+						host.whole(OpenItem.Action.SHARE, wholes.get(0));
 					});
 				} else {
 					end();
@@ -473,7 +473,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 				fetch(all, wholes -> {
 					end();
 					if (one != null) {
-						host.whole(AboutMenu.Entry.COPY, wholes.get(0));
+						host.whole(OpenItem.Action.SAVE_COPY, wholes.get(0));
 					} else {
 						copy(wholes, 0, 0, null);
 					}
@@ -610,7 +610,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		}
 		Chosen.Entry entry = entries.get(i);
 		if (entry.isOther() && others != null) {
-			others.take(entry.path(), false, (whole, why) -> {
+			others.take(entry.path(), (whole, why) -> {
 				if (ask != asked) {
 					return;
 				} else if (whole == null) {

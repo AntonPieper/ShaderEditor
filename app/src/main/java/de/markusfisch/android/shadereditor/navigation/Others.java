@@ -39,27 +39,6 @@ public final class Others {
 		public boolean isOf(Collection<String> ids) {
 			return id != null && ids.contains(id);
 		}
-
-		/**
-		 * Whether the row of About is the shader open, whichever of its
-		 * files this is, so its copy is of what the editor shows: the
-		 * example that runs at example where this is in its folder; one
-		 * of somebody else under one of ids, of the ZIP with sha256. A
-		 * newer version on the site is another shader: nothing is
-		 * guessed.
-		 */
-		public boolean is(Item.Place example, Collection<String> ids,
-				String sha256) {
-			if (example != null) {
-				String runs = example.key();
-				return place != null && place.level().key() != null &&
-						place.level().key().equals(example.level().key()) &&
-						place.key().startsWith(runs.substring(0,
-								runs.lastIndexOf('/') + 1));
-			}
-			return id != null && ids.contains(id) && version != null &&
-					version.equals(sha256);
-		}
 	}
 
 	/**
