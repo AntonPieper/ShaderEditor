@@ -27,6 +27,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -163,6 +164,43 @@ public class WarningRowTest {
 		code().openRow(0);
 		assertTrue(rowText(), rowText().contains("did you mean time?"));
 		assertEquals("Use date", code().fixesOf(0).get(0).labels().get(0));
+	}
+
+	// Without line numbers there is no mark to close it.
+	@Test
+	public void theBarsLineClosesItWhereNoMarkDoes() throws IOException {
+		start(UNSET);
+		code().setShowLineNumbers(false);
+		report();
+		settle();
+		bar();
+		bar();
+		assertEquals(-1, marks().open());
+		bar();
+		assertEquals(0, marks().open());
+		// From elsewhere it goes to the line first.
+		int away = code().getDocument().text().lineStart(1);
+		code().getDocument().select(away, away);
+		bar();
+		assertEquals(0, marks().open());
+		assertEquals(0, code().getDocument().selection().head());
+		// The list only opens.
+		editor().onErrorChosen(ProjectPath.of("Grey/main.frag"), 1);
+		assertEquals(0, marks().open());
+	}
+
+	@Test
+	public void theBarsLineLeavesItOpenWhereAMarkCloses() throws IOException {
+		start(UNSET);
+		report();
+		settle();
+		bar();
+		bar();
+		assertEquals(0, marks().open());
+	}
+
+	private EditorFragment editor() {
+		return StateWorld.field(world.activity(), "editorFragment");
 	}
 
 	@Test

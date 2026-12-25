@@ -3310,6 +3310,20 @@ public class CodeView extends View {
 		}
 	}
 
+	/**
+	 * Close the row of line, from 0, where no mark is there to close it
+	 * and the caret is where a jump to it goes; whether it did.
+	 */
+	public boolean closeRow(int line) {
+		int[] wave = marks.waveOf(line);
+		if (showLineNumbers || marks.open() != marks.rowOf(line) ||
+				caretLine() != (wave != null ? wave[0] : line)) {
+			return false;
+		}
+		toggleRow(line);
+		return true;
+	}
+
 	// Opens or closes the row of line and keeps that choice while the
 	// lines with errors stay the same.
 	private void toggleRow(int line) {

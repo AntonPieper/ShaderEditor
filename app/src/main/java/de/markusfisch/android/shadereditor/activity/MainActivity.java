@@ -258,8 +258,11 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public void goToError(@NonNull ProjectDiagnostic problem) {
-				files.showCode();
-				editorFragment.onErrorChosen(problem.file(), problem.line());
+				if (!editorFragment.closeRowOf(problem)) {
+					files.showCode();
+					editorFragment.onErrorChosen(problem.file(),
+							problem.line());
+				}
 			}
 
 			@Override
