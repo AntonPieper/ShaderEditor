@@ -98,6 +98,9 @@ final class Describing {
 	@Nullable
 	private Read read;
 	private int asked;
+	// What the last read was to run once it is another.
+	private Runnable changed = () -> {
+	};
 	// Which comment each block of the sheet is of.
 	private volatile Map<MarkdownRender.Block, Integer> blockOf = Map.of();
 	// The sheet shown, on what it was made, and whether it is the README.
@@ -131,6 +134,7 @@ final class Describing {
 
 	/** Read it again; changed runs once it is another. */
 	void read(@NonNull Runnable changed) {
+		this.changed = changed;
 		int ask = ++asked;
 		Of of = host.described();
 		if (of == null) {
@@ -459,7 +463,7 @@ final class Describing {
 				() -> closed(writing));
 		writingSheet = shown;
 		offerFiles(shown, writing, of.file());
-		shown.show();
+		shown.show(writing.keyboard);
 	}
 
 	private static List<String> controls(String source) {
@@ -507,6 +511,20 @@ final class Describing {
 		}
 		end();
 		writingSheet = null;
+		// A README is not the open file, whose changes are read by
+		// themselves: the sheet that shows it and the line under the name.
+		if (writing.whole) {
+			reload();
+			read(changed);
+		}
+	}
+
+	/** The screen is left: the keyboard may be gone by the time it goes. */
+	void pause() {
+		Writing writing = model.writing();
+		if (writing != null && writingSheet != null) {
+			writing.keyboard = writingSheet.hasKeyboard();
+		}
 	}
 
 	// What is written is kept a last time.
