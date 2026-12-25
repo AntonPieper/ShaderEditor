@@ -27,26 +27,26 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Level;
 
-// The drawer's header as it is laid out, at the font sizes of Android.
+// The path in the folder chooser as it is laid out, at the font sizes of Android.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
-public class SearchPathTest {
+public class PathLinesTest {
 	private static final float[] FONTS = {.85f, 1, 1.15f, 1.3f, 1.5f, 1.8f, 2};
 
-	private FitColumn drawer;
+	private ViewGroup header;
 	private Breadcrumbs path;
 	private ViewGroup parts;
 
-	private void drawer(float font, String... names) {
+	private void header(float font, String... names) {
 		Context app = RuntimeEnvironment.getApplication();
 		Configuration to = new Configuration(app.getResources()
 				.getConfiguration());
 		to.fontScale = font;
-		drawer = (FitColumn) LayoutInflater.from(new ContextThemeWrapper(
+		header = (ViewGroup) LayoutInflater.from(new ContextThemeWrapper(
 				app.createConfigurationContext(to),
 				R.style.Theme_ShaderEditor)).inflate(
-				R.layout.navigation_drawer, null, false);
-		path = drawer.findViewById(R.id.navigation_path);
+				R.layout.navigation_path, null, false);
+		path = header.findViewById(R.id.navigation_path);
 		List<Crumb> crumbs = new ArrayList<>();
 		for (String name : names) {
 			crumbs.add(new Crumb(name, Level.TOP));
@@ -57,41 +57,16 @@ public class SearchPathTest {
 	}
 
 	private void lay() {
-		drawer.measure(View.MeasureSpec.makeMeasureSpec(320,
+		header.measure(View.MeasureSpec.makeMeasureSpec(320,
 				View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(
 				700, View.MeasureSpec.EXACTLY));
-		drawer.layout(0, 0, 320, 700);
-	}
-
-	private void assertOnlyTheLastLine(String... names) {
-		for (float font : FONTS) {
-			drawer(font, names);
-			drawer.setSearching(true);
-			lay();
-			View shown = parts.getChildAt(names.length - 1);
-			int line = parts.getHeight() - path.getHeight();
-			assertEquals("scrolled at " + font, line, path.getScrollY());
-			for (int i = 0; i < names.length; ++i) {
-				View part = parts.getChildAt(i);
-				assertTrue(names[i] + " at " + font,
-						part.getBottom() <= line || part.getTop() >= line);
-			}
-			assertTrue("the level at " + font, shown.getTop() >= line);
-		}
-	}
-
-	@Test
-	public void aSearchShowsTheLastLineAndNothingOfAnother() {
-		assertOnlyTheLastLine("ShaderEditor", "A folder", "Aaa", "Bbb", "Ccc");
-		assertOnlyTheLastLine("Aaa", "Bbb");
-		assertOnlyTheLastLine("ShaderEditor", "Aaa",
-				"A name that does not fit into one line of the drawer");
+		header.layout(0, 0, 320, 700);
 	}
 
 	// It keeps its size, so nothing else draws it anew.
 	@Test
 	public void aPartWhoseTextMovedInItIsDrawnAnew() {
-		drawer(1, "ShaderEditor", "A folder", "Aaa", "Bbb", "Ccc");
+		header(1, "ShaderEditor", "A folder", "Aaa", "Bbb", "Ccc");
 		lay();
 		TextView part = (TextView) parts.getChildAt(1);
 		int text = part.getCompoundPaddingTop();
@@ -105,8 +80,8 @@ public class SearchPathTest {
 	@Test
 	public void theLineUnderThePathIsWhole() {
 		for (float font : FONTS) {
-			drawer(font, "Aaa");
-			TextView line = drawer.findViewById(R.id.navigation_subtitle);
+			header(font, "Aaa");
+			TextView line = header.findViewById(R.id.navigation_subtitle);
 			line.setText(R.string.nav_community_line_kept);
 			lay();
 			Layout text = line.getLayout();

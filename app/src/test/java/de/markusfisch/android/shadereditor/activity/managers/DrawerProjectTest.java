@@ -713,7 +713,7 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		assertFalse(shaders().isShown());
 	}
 
-	private ListHolder shaders() {
+	private PagePanel shaders() {
 		return ReflectionHelpers.<BarFrame>getField(screen, "frame")
 				.shaders();
 	}

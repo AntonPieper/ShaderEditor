@@ -130,7 +130,7 @@
 	<string name="inputs_none">Erstelle in %1$s einen weiteren Shader, um ihn hier zu lesen</string>
 	<string name="inputs_single_file">Öffne den Ordner von %1$s, um seine anderen Shader zu lesen</string>
 	<string name="inputs_not_shader">Öffne statt %1$s einen Shader, um darin andere zu lesen</string>
-	<string name="inputs_unread">Dieser Ordner ist nicht lesbar: Öffne ihn erneut in der Seitenleiste</string>
+	<string name="inputs_unread">Dieser Ordner ist nicht lesbar: Öffne ihn erneut unter „Shader“</string>
 	<string name="inputs_reads_already">%1$s liest das bereits</string>
 	<string name="inputs_last_frame">Letzter Frame, da er %1$s liest</string>
 	<string name="search">Suchen</string>

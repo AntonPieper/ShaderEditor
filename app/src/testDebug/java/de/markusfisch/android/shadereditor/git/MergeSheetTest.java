@@ -453,7 +453,7 @@ public class MergeSheetTest {
 
 	private TextView line() {
 		return LayoutInflater.from(activity)
-				.inflate(R.layout.navigation_drawer, null)
+				.inflate(R.layout.navigation_path, null)
 				.findViewById(R.id.navigation_line_action);
 	}
 
