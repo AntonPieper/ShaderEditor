@@ -88,6 +88,11 @@ public class MicInputListener extends AbstractListener {
 		return true;
 	}
 
+	// Any thread.
+	public boolean isAllowed() {
+		return opener.allowed();
+	}
+
 	// Rests: the microphone is released, the samples stay.
 	@Override
 	public synchronized void unregister() {
