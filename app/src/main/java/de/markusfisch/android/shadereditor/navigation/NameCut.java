@@ -95,9 +95,10 @@ public final class NameCut {
 	 * name for a place of two lines, as a tile has: whole when it fits
 	 * on one; else broken at the last space where both lines fit; else
 	 * the stem on the first line and the ending alone on the second
-	 * ("Quartz", ".frag"); else cut on one line as {@link #cut} says.
-	 * Never inside a word or an ending. The lines are parted by a
-	 * newline.
+	 * ("Quartz", ".frag"); else both lines are used: the start, up to
+	 * a space that is not far back, else as much as the line holds, and
+	 * the rest on the second, cut there as {@link #cut} says. Never
+	 * inside an ending. The lines are parted by a newline.
 	 */
 	public static String wrapped(String name, Fits fits) {
 		if (name == null || name.isEmpty() || fits.fits(name)) {
@@ -118,7 +119,22 @@ public final class NameCut {
 				&& fits.fits(ending)) {
 			return stem + "\n" + ending;
 		}
-		return cut(name, fits);
+		List<Integer> bounds = characters(name);
+		int at = 0;
+		for (int i = 1; i < bounds.size() - 1 &&
+				bounds.get(i) < stem.length() &&
+				fits.fits(name.substring(0, bounds.get(i))); ++i) {
+			at = bounds.get(i);
+		}
+		if (at == 0) {
+			return cut(name, fits);
+		}
+		int space = name.lastIndexOf(' ', at);
+		if (space > at / 2) {
+			at = space;
+		}
+		return name.substring(0, at).trim() + "\n" +
+				cut(name.substring(at).trim(), fits);
 	}
 
 	/**

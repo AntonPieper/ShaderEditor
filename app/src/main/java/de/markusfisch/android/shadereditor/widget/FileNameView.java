@@ -25,7 +25,8 @@ import de.markusfisch.android.shadereditor.navigation.NameCut;
  * shows it. TalkBack hears the whole name, and where
  * {@link #setWholeOnLongPress} asks for it, a long press shows it.
  * On two lines, a name of one word that is a little too wide for them is
- * set just small enough, as by {@link WholeWordsTextView}.
+ * set just small enough, as by {@link WholeWordsTextView}; one that is
+ * far too wide takes both lines and is cut in the second.
  */
 public class FileNameView extends AppCompatTextView {
 	@Nullable
@@ -185,11 +186,14 @@ public class FileNameView extends AppCompatTextView {
 	private float fitting(String whole, float room) {
 		if (whole.indexOf(' ') < 0) {
 			TextPaint paint = new TextPaint(getPaint());
+			String ending = NameCut.ending(whole);
+			String parted = whole.substring(0,
+					whole.length() - ending.length()) + "\n" + ending;
 			for (float at = size; at >= size * 3 / 4; --at) {
 				paint.setTextSize(at);
 				NameCut.Fits fits = text -> paint.measureText(text) <= room;
-				if (NameCut.wrapped(whole, fits).replace("\n", "")
-						.equals(whole)) {
+				String shown = NameCut.wrapped(whole, fits);
+				if (shown.equals(whole) || shown.equals(parted)) {
 					return at;
 				}
 			}
