@@ -984,6 +984,65 @@ public class BarFrameTest {
 		assertEquals(List.of("Gone"), messages());
 	}
 
+	// A second message, and no touch after it.
+	@Test
+	public void aSecondHeldOneDoesNotKeepTheErrorFromAScreenReader() {
+		AccessibilityManager manager = screen.get().getSystemService(
+				AccessibilityManager.class);
+		Shadows.shadowOf(manager).setEnabled(true);
+		Shadows.shadowOf(manager).setTouchExplorationEnabled(true);
+		held("a");
+		report(Severity.ERROR, "Gone");
+		held("b");
+		boolean told = false;
+		for (int second = 0; second < 30; ++second) {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofSeconds(1));
+			told |= messages().equals(List.of("Gone"));
+		}
+		assertTrue(told);
+	}
+
+	// It would be over the screen in front.
+	@Test
+	public void aStoppedScreenTellsNoError() {
+		Snackbar bar = held("a");
+		report(Severity.ERROR, "Gone");
+		screen.pause().stop();
+		bar.dismiss();
+		settle();
+		assertEquals(List.of(), messages());
+	}
+
+	// Another file was opened while it waited.
+	@Test
+	public void aWaitingErrorIsNotToldOverAnotherFile() {
+		Snackbar bar = held("a");
+		listener().onInfoLog(List.of(new ProjectDiagnostic(Severity.ERROR,
+				"Gone", ProjectPath.parse("plain.frag").value(), 0)));
+		settle();
+		open("other.frag");
+		bar.dismiss();
+		settle();
+		assertEquals(List.of(), messages());
+	}
+
+	// Full screen has no bar for it.
+	@Test
+	public void aWarningWithoutABarIsToldByALaterReport() {
+		view(R.id.bar_code).performClick();
+		settle();
+		report(Severity.WARNING, "Careful");
+		settle();
+		assertEquals(List.of(), messages());
+		view(R.id.bar_code).performClick();
+		settle();
+		report(Severity.WARNING, "Careful");
+		settle();
+		assertEquals(1, messages().size());
+		assertTrue(messages().get(0).contains("Careful"));
+	}
+
 	private static void tapAction(Snackbar bar) {
 		bar.getView().findViewById(com.google.android.material.R.id
 				.snackbar_action).performClick();
