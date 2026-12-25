@@ -584,7 +584,7 @@ final class FolderActions {
 				}
 			}
 			left.add(new OpenProject.Readers(readers.lines(), users,
-					readers.givenUp(), readers.unknown(), readers.beside(),
+					readers.givenUp(), readers.unchecked(), readers.beside(),
 					readers.besideLines(), readers.leaving()));
 		}
 		return left;
@@ -596,12 +596,16 @@ final class FolderActions {
 	// file; null when none does.
 	private Runnable settle;
 	private String settles;
-	// Of the last Delete that asks, which goes on when another is asked.
-	private Reading forced;
+	// Of the Deletes that ask, which go on when something else is asked.
+	private final List<Reading> forced = new ArrayList<>();
 	private boolean destroyed;
 
 	// Only what was asked last is acted on.
 	void last(@Nullable Reading next) {
+		// A Delete that still waits is not lost to what is asked next.
+		if (settle != null) {
+			settle.run();
+		}
 		if (chosen != null) {
 			chosen.end();
 		}
@@ -612,8 +616,8 @@ final class FolderActions {
 	void destroy() {
 		destroyed = true;
 		settle = null;
-		if (forced != null) {
-			forced.end();
+		for (Reading asking : forced) {
+			asking.end();
 		}
 		last(null);
 	}
@@ -621,10 +625,6 @@ final class FolderActions {
 	@NonNull
 	Reading read(@NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths) {
-		// A Delete that still waits is not lost to what is asked next.
-		if (settle != null) {
-			settle.run();
-		}
 		Reading asked = new Reading(project, paths);
 		last(asked);
 		return asked;
@@ -662,6 +662,11 @@ final class FolderActions {
 			} else if (Boolean.FALSE.equals(asked.there)) {
 				// It went before; the list did not show that yet.
 				asked.end();
+				if (project.unsaved().contains(path)) {
+					host.tell(activity.getString(R.string.nav_cannot_delete,
+							path.getFileName(), SaidWords.of(activity,
+									Said.of(Said.Kind.IS_GONE))));
+				}
 				host.changed(key, path);
 			} else if (asked.answered() && asked.undoable &&
 					// The app reads the manifest.
@@ -677,7 +682,7 @@ final class FolderActions {
 				// The dialog follows its answers, whatever is asked next.
 				if (chosen == asked) {
 					chosen = null;
-					forced = asked;
+					forced.add(asked);
 				}
 				question(key, project, paths, name, false, this::readers,
 						asked);
@@ -747,11 +752,9 @@ final class FolderActions {
 			}
 			String included = activity.getString(R.string.library_included,
 					RenameReferences.lines(activity, lines));
+			CharSequence missing = notChecked(all);
 			// There may be more lines than those read.
-			return told.givenUp() || told.unknown()
-					? join(included, activity.getString(
-							R.string.nav_read_by_unknown))
-					: included;
+			return missing != null ? join(included, missing) : included;
 		}, read(project, List.of(path)));
 	}
 
@@ -936,22 +939,32 @@ final class FolderActions {
 		});
 	}
 
+	// Why who reads them may not be all that is told, or null.
+	@Nullable
+	private CharSequence notChecked(@NonNull List<OpenProject.Readers> told) {
+		boolean givenUp = false;
+		for (OpenProject.Readers readers : told) {
+			if (readers.unchecked() != null) {
+				return activity.getString(R.string.nav_not_checked,
+						readers.unchecked());
+			}
+			givenUp |= readers.givenUp();
+		}
+		return givenUp ? say(told.size(), R.string.nav_read_by_unknown,
+				R.string.nav_read_by_unknown_several) : null;
+	}
+
 	// The shaders that read it, the running one first, two named; nothing
 	// where none does.
 	@Nullable
 	CharSequence readers(@NonNull List<OpenProject.Readers> told) {
-		boolean givenUp = false;
 		Set<ProjectPath> all = new LinkedHashSet<>();
 		for (OpenProject.Readers readers : told) {
-			givenUp |= readers.givenUp() || readers.unknown();
 			all.addAll(readers.users());
 		}
 		List<ProjectPath> users = new ArrayList<>(all);
 		if (users.isEmpty()) {
-			return givenUp
-					? say(told.size(), R.string.nav_read_by_unknown,
-							R.string.nav_read_by_unknown_several)
-					: null;
+			return notChecked(told);
 		}
 		String named = users.get(0).getFileName() + (users.size() > 1
 				? ", " + users.get(1).getFileName() : "");

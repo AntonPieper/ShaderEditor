@@ -521,6 +521,7 @@
 	<string name="nav_read_by_more">Verwendet von %1$s und %2$d weiteren</string>
 	<string name="nav_reading_by">Es wird gesucht, welche Dateien diese verwenden…</string>
 	<string name="nav_read_by_nothing">Wird sonst nirgends verwendet.</string>
+	<string name="nav_not_checked">%s konnte nicht geprüft werden</string>
 	<string name="nav_read_by_unknown">Der Ordner ist zu groß, um die Nutzer dieser Datei zu suchen</string>
 	<string name="nav_cannot_rename">%1$s lässt sich nicht umbenennen: %2$s</string>
 	<string name="nav_cannot_move">%1$s lässt sich nicht verschieben: %2$s</string>

@@ -147,9 +147,8 @@ public final class EditorLanguage {
 			if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
 					HostDirective.readsAsHost(argument) &&
 					(!HostDirective.isHostPragma(argument) ||
-							HostDirective.parse(argument, new SourceLocation(
-									file, directive.line(), null))
-									.command() == null)) {
+							!HostDirective.knows(argument, new SourceLocation(
+									file, directive.line(), null)))) {
 				return true;
 			}
 		}
