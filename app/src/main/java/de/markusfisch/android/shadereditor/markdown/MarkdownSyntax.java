@@ -17,7 +17,9 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 /**
  * Markdown as the editor colours it: what {@link MarkdownRender} renders,
  * read with its patterns, one line at a time. So emphasis or a link that
- * goes on over a line end has no colour. Only fences cross lines; the
+ * goes on over a line end has no colour. In a file of its own the marks of
+ * headings and emphasis are pale beside their words; in a comment both have
+ * one colour. Only fences cross lines; the
  * state of a line says which one is open.
  */
 public final class MarkdownSyntax implements Syntax {
@@ -99,8 +101,13 @@ public final class MarkdownSyntax implements Syntax {
 			}
 			return 1 + (fence.charAt(0) == '~' ? 1 : 0) +
 					2 * (Math.min(LONGEST_FENCE, fence.length()) - 3);
-		} else if (MarkdownRender.HEADING.matcher(t).matches()) {
-			inline(s, from, HEADING, true, base == Style.DOC, out);
+		} else if ((m = MarkdownRender.HEADING.matcher(t)).matches()) {
+			boolean comment = base == Style.DOC;
+			int words = comment ? from : m.start(2) < 0 ? n
+					: from + m.start(2);
+			add(out, from, words, Style.MARKUP);
+			inline(s, words, comment ? HEADING : Style.HEADING, true,
+					comment, out);
 		} else if (n <= LONG && MarkdownRender.RULE.matcher(t).matches()) {
 			add(out, from, n, MARK);
 		} else if ((m = MarkdownRender.QUOTE.matcher(t)).matches()) {
@@ -113,7 +120,7 @@ public final class MarkdownSyntax implements Syntax {
 			while (end < n && s.charAt(end) != ' ' && s.charAt(end) != '\t') {
 				++end;
 			}
-			add(out, marker, end, MARK);
+			add(out, marker, end, base == Style.DOC ? MARK : Style.BULLET);
 			inline(s, end, base, false, base == Style.DOC, out);
 		} else {
 			inline(s, from, base, false, base == Style.DOC, out);
@@ -185,13 +192,15 @@ public final class MarkdownSyntax implements Syntax {
 							!Character.isLetterOrDigit(s.charAt(i - 1))) &&
 					(close = MarkdownRender.closer(s, run, c, run - i,
 							comment)) > -1) {
-				Style style = fixed ? base : STRESS;
+				Style style = fixed ? base
+						: comment || run - i == 1 ? STRESS : Style.STRONG;
+				Style mark = comment ? style : Style.MARKUP;
 				add(out, offset + done, offset + i, base);
-				add(out, offset + i, offset + run, style);
+				add(out, offset + i, offset + run, mark);
 				scan(s.substring(run, close), offset + run, style, fixed,
 						comment, out);
 				int end = close + run - i;
-				add(out, offset + close, offset + end, style);
+				add(out, offset + close, offset + end, mark);
 				done = i = end;
 			} else {
 				i = c == '*' || c == '_' || c == '`' ? run : i + 1;
@@ -211,6 +220,11 @@ public final class MarkdownSyntax implements Syntax {
 			Knowledge known, boolean current, List<String> extraWords,
 			Offer offer) {
 		offer.offer(Collections.emptyList(), 0);
+	}
+
+	@Override
+	public boolean wraps() {
+		return true;
 	}
 
 	@Override

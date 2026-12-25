@@ -39,6 +39,14 @@ public interface Syntax {
 	}
 
 	/**
+	 * Whether its lines are paragraphs of prose, which wrap where the view
+	 * ends.
+	 */
+	default boolean wraps() {
+		return false;
+	}
+
+	/**
 	 * The first and last line of each comment that starts in the lines from
 	 * from to to of text and may show rendered, in order. No comment may
 	 * be open at from.

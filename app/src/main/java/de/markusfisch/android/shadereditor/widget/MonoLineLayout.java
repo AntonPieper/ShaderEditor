@@ -67,6 +67,16 @@ final class MonoLineLayout implements LineLayout {
 	}
 
 	@Override
+	public int height() {
+		return appearance.lineHeight;
+	}
+
+	@Override
+	public float baseline() {
+		return appearance.baseline;
+	}
+
+	@Override
 	public boolean isWhole() {
 		return text.length() <= LONG;
 	}

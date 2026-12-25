@@ -10,30 +10,36 @@ import android.text.TextDirectionHeuristics;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.TabStopSpan;
 
-import java.text.Bidi;
-
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 
 // A StaticLayout of one line with colour spans: for any character but printable
 // ASCII, and for every line in a font whose characters differ in width. It
 // brings font fallback, emoji, combining marks, right-to-left runs and offsets
 // by grapheme cluster.
-final class PlatformLineLayout implements LineLayout {
+final class PlatformLineLayout extends DirectedLineLayout {
 	// Wide enough that a line of LONG characters never wraps.
 	private static final int WIDTH = 1 << 24;
 	private static final int MAX_TAB_STOPS = 1024;
 
-	private final StaticLayout layout;
 	private final CodeAppearance appearance;
-	private final CharSequence text;
 	// Moves the layout's baseline onto the line's.
 	private final float dy;
 
 	PlatformLineLayout(String text, LineStyles.Runs runs,
 			CodeAppearance appearance) {
+		super(StaticLayout.Builder.obtain(styled(text, runs, appearance), 0,
+						text.length(), appearance.paint, WIDTH)
+				.setIncludePad(false)
+				.setTextDirection(TextDirectionHeuristics.LTR)
+				.build());
 		this.appearance = appearance;
-		this.text = oneLine(text);
-		SpannableString spannable = new SpannableString(this.text);
+		dy = appearance.baseline - layout.getLineBaseline(0);
+	}
+
+	// With its colours and tab stops, and nothing that breaks it.
+	static SpannableString styled(String text, LineStyles.Runs runs,
+			CodeAppearance appearance) {
+		SpannableString spannable = new SpannableString(oneLine(text));
 		for (int i = 0, n = runs == null ? 0 : runs.size(); i < n; ++i) {
 			int color = appearance.styleColors[runs.style(i).ordinal()];
 			if (color != appearance.textColor) {
@@ -42,13 +48,8 @@ final class PlatformLineLayout implements LineLayout {
 						Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			}
 		}
-		addTabStops(spannable, text);
-		layout = StaticLayout.Builder.obtain(spannable, 0, text.length(),
-						appearance.paint, WIDTH)
-				.setIncludePad(false)
-				.setTextDirection(TextDirectionHeuristics.LTR)
-				.build();
-		dy = appearance.baseline - layout.getLineBaseline(0);
+		addTabStops(spannable, text, appearance);
+		return spannable;
 	}
 
 	@Override
@@ -60,10 +61,9 @@ final class PlatformLineLayout implements LineLayout {
 	// direction without tab stops; any other asks the layout for each.
 	@Override
 	public void xsOf(int from, int to, float[] xs) {
-		String s = text.toString();
-		if (s.indexOf('\t') > -1 ||
-				Bidi.requiresBidi(s.toCharArray(), 0, s.length())) {
-			LineLayout.super.xsOf(from, to, xs);
+		String s = layout.getText().toString();
+		if (s.indexOf('\t') > -1 || !isLeftToRight()) {
+			super.xsOf(from, to, xs);
 			return;
 		}
 		float[] advances = new float[s.length()];
@@ -87,6 +87,16 @@ final class PlatformLineLayout implements LineLayout {
 	@Override
 	public float width() {
 		return layout.getLineWidth(0);
+	}
+
+	@Override
+	public int height() {
+		return appearance.lineHeight;
+	}
+
+	@Override
+	public float baseline() {
+		return appearance.baseline;
 	}
 
 	@Override
@@ -115,7 +125,8 @@ final class PlatformLineLayout implements LineLayout {
 
 	// Tabs reach the next multiple of the tab width, as many stops as the
 	// last tab can need.
-	private void addTabStops(SpannableString spannable, String text) {
+	private static void addTabStops(SpannableString spannable, String text,
+			CodeAppearance appearance) {
 		int last = text.lastIndexOf('\t');
 		if (last < 0) {
 			return;
