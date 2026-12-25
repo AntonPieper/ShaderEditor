@@ -1482,6 +1482,12 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			Bitmap bitmap = stored(row, place != null, missing);
 			boolean none = bitmap == null && isLost(picture);
 			List<Bitmap> held = held(item, picture, missing);
+			Set<String> keys = new HashSet<>();
+			keys.add(row.key());
+			for (Row file : NavigationAdapter.held(picture)) {
+				keys.add(file.key());
+			}
+			shown.keySet().retainAll(keys);
 			decode(missing);
 			String spoken = spoken(picture.spoken());
 			if (picture.own() && images != null) {

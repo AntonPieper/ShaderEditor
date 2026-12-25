@@ -441,6 +441,40 @@ public class NavigationAdapterToldTest {
 		assertNull(folderShows().get(1));
 	}
 
+	// Its files change, as after new ones: what it showed before is the
+	// cache's to keep or not.
+	@Test
+	public void aFolderTileHoldsOnlyThePicturesItShows() throws Exception {
+		show(List.of(folder(png(1), png(2))));
+		awaitDecoders(decoders());
+
+		for (int n = 0; n < 3; ++n) {
+			adapter.setItems(List.of(folderOf(List.of(
+					item("n" + n, "n" + n, png(n + 3)).row()))), true, null);
+			idle();
+			awaitDecoders(decoders());
+		}
+
+		assertEquals(1, held().size());
+	}
+
+	@Test
+	public void aRecycledTileHoldsNoPicture() throws Exception {
+		show(List.of(item("s", "s", png(1))));
+		awaitDecoders(decoders());
+		Map<?, ?> held = held();
+		assertEquals(1, held.size());
+
+		adapter.onViewRecycled(list.getChildViewHolder(list.getChildAt(0)));
+
+		assertEquals(0, held.size());
+	}
+
+	private Map<?, ?> held() {
+		return ReflectionHelpers.getField(
+				list.getChildViewHolder(list.getChildAt(0)), "shown");
+	}
+
 	@Nullable
 	private Bitmap shown(int at) {
 		ImageView picture = list.getChildAt(at)
@@ -461,6 +495,10 @@ public class NavigationAdapterToldTest {
 		for (int i = 0; i < pngs.length; ++i) {
 			files.add(item("s" + i, "s" + i, pngs[i]).row());
 		}
+		return folderOf(files);
+	}
+
+	private static Item folderOf(List<Row> files) {
 		return new Item(null, -1, false, new Row("folder", Row.Kind.FOLDER,
 				new Row.Picture(Row.Picture.Icon.FOLDER, null, 0, false,
 						false, false, Row.Picture.Spoken.FOLDER, "2 shaders",
