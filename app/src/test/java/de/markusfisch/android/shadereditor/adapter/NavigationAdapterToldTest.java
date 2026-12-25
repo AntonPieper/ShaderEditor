@@ -36,7 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -288,15 +288,18 @@ public class NavigationAdapterToldTest {
 	@Test
 	public void aPictureThatArrivesLaysNothingOut() throws Exception {
 		CountDownLatch held = new CountDownLatch(1);
-		ExecutorService decoder = (ExecutorService) ReflectionHelpers
-				.<Object>getStaticField(NavigationAdapter.class, "DECODER");
-		decoder.execute(() -> {
-			try {
-				held.await();
-			} catch (InterruptedException e) {
-				throw new AssertionError(e);
-			}
-		});
+		ThreadPoolExecutor decoders = ReflectionHelpers.getStaticField(
+				NavigationAdapter.class, "DECODERS");
+		int threads = decoders.getCorePoolSize();
+		for (int i = 0; i < threads; ++i) {
+			decoders.execute(() -> {
+				try {
+					held.await();
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
+			});
+		}
 		List<Item> items = new ArrayList<>();
 		for (int i = 0; i < 12; ++i) {
 			items.add(item("s" + i, "s" + i, png(i)));
@@ -309,9 +312,7 @@ public class NavigationAdapterToldTest {
 		before = layouts;
 
 		held.countDown();
-		decoder.submit(() -> {
-		}).get();
-		shadowOf(Looper.getMainLooper()).idle();
+		awaitDecoders(decoders);
 
 		ImageView picture = list.getChildAt(0)
 				.findViewById(R.id.navigation_picture);
@@ -335,16 +336,33 @@ public class NavigationAdapterToldTest {
 		assertEquals("untouched", name.getText().toString());
 	}
 
+	private static void awaitDecoders(ThreadPoolExecutor decoders)
+			throws InterruptedException {
+		int threads = decoders.getCorePoolSize();
+		CountDownLatch done = new CountDownLatch(threads);
+		for (int i = 0; i < threads; ++i) {
+			// Each thread is at its own: all before them is done.
+			decoders.execute(() -> {
+				done.countDown();
+				try {
+					done.await();
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
+			});
+		}
+		done.await();
+		shadowOf(Looper.getMainLooper()).idle();
+	}
+
 	// Its file was cut short: it is as if the shader had not run.
 	@Test
 	public void aPictureThatIsNoneShowsTheEmptyFrame() throws Exception {
 		show(List.of(new Item(null, -1, false, new Row("s", Row.Kind.SHADER,
 				Row.Picture.png(() -> null), "s", null, 0, null, Set.of(),
 				Set.of()), true, false, Set.of(), Tap.ENTER, null)));
-		((ExecutorService) ReflectionHelpers.<Object>getStaticField(
-				NavigationAdapter.class, "DECODER")).submit(() -> {
-		}).get();
-		idle();
+		awaitDecoders(ReflectionHelpers.getStaticField(
+				NavigationAdapter.class, "DECODERS"));
 
 		View row = list.getChildAt(0);
 		assertEquals(R.drawable.picture_empty_frame,
