@@ -58,6 +58,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -1209,7 +1210,7 @@ public class OverviewPageTest {
 		ViewGroup parts = (ViewGroup) line.getChildAt(0);
 		TextView last = (TextView) parts.getChildAt(
 				parts.getChildCount() - 1);
-		assertEquals(name, last.getText().toString().trim());
+		assertEquals(PathText.part(name, false), last.getText().toString());
 		assertEquals(1, last.getLineCount());
 		assertTrue(last.getLeft() >= line.getScrollX());
 		assertTrue(last.getRight() <= line.getScrollX() + line.getWidth());
