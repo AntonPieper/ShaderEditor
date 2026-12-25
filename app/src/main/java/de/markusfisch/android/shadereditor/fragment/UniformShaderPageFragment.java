@@ -244,10 +244,6 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 	}
 
 	@Override
-	public void onLongPress(@NonNull Item item, @NonNull View view) {
-	}
-
-	@Override
 	public void onNewShader() {
 	}
 

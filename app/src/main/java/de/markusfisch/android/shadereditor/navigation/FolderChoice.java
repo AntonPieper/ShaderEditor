@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * What a level lists while a folder is chosen to create in or to move a
@@ -22,6 +23,33 @@ public final class FolderChoice {
 		Recent find(String key);
 	}
 
+	/** The files and folders at paths of the project key, to be moved. */
+	public record Moving(String key, List<ProjectPath> paths) {
+		// They stay in their project, and no folder goes into itself.
+		private boolean goesTo(Level to) {
+			if (!key.equals(to.key())) {
+				return false;
+			}
+			for (ProjectPath path : paths) {
+				if (to.path() != null && Moves.within(to.path(),
+						path.toString())) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private boolean allIn(Level level) {
+			String at = level.path() != null ? level.path() : "";
+			for (ProjectPath path : paths) {
+				if (!path.getFolder().equals(at)) {
+					return false;
+				}
+			}
+			return true;
+		}
+	}
+
 	/** Whether the folder shown can be chosen. */
 	public enum Use {
 		OFFERED,
@@ -29,7 +57,7 @@ public final class FolderChoice {
 		UNKNOWN,
 		/** Nothing can be created in it. */
 		REFUSED,
-		/** The file to move is in it, or it is outside of its project. */
+		/** What moves is in it, or it is no place for that to go to. */
 		NOT_HERE
 	}
 
@@ -44,13 +72,12 @@ public final class FolderChoice {
 	 *
 	 * @param elsewhere the name of the last row, which chooses a folder
 	 *                  the app was not granted yet, or null for none
-	 * @param moving    the folder of the file to move, which stays in its
-	 *                  project, or null when something is created
+	 * @param moving    what moves, or null when something is created
 	 * @param stays     what stands under main.frag while a library is
 	 *                  chosen, its files shown plain, else null
 	 */
 	public static List<Item> items(Listing listing, Level level,
-			Places places, String elsewhere, Level moving, String stays) {
+			Places places, String elsewhere, Moving moving, String stays) {
 		List<Item> items = new ArrayList<>();
 		for (Item item : Item.of(listing, level, null, null, Set.of())) {
 			// Nothing can be moved into Explore, nor made there.
@@ -88,7 +115,7 @@ public final class FolderChoice {
 
 	// readOnly: nothing of the folder listed can be changed.
 	private static Item choosing(Item item, boolean readOnly,
-			Places places, Level moving, String stays) {
+			Places places, Moving moving, String stays) {
 		Row row = item.row();
 		Level into = row.enters();
 		Recent place = into != null && into.path() == null
@@ -97,7 +124,7 @@ public final class FolderChoice {
 		boolean goes = into != null && !readOnly &&
 				!row.marks().contains(Row.Mark.READ_ONLY) &&
 				(place == null || !place.file()) &&
-				(moving == null || moving.key().equals(into.key()));
+				(moving == null || moving.goesTo(into));
 		boolean comes = stays != null && row.kind() != Row.Kind.FOLDER;
 		return new Item(null, new Row(row.key(), row.kind(),
 				comes || goes && (place == null || !place.lost())
@@ -114,7 +141,7 @@ public final class FolderChoice {
 	 * What stands under the rows for notice: nothing is made or removed
 	 * here, only read or, unless a file moves, chosen again.
 	 */
-	public static Notice notice(Notice notice, Level moving) {
+	public static Notice notice(Notice notice, Moving moving) {
 		if (notice == null) {
 			return null;
 		}
@@ -135,9 +162,9 @@ public final class FolderChoice {
 	 * @param moving  as for {@link #items}
 	 */
 	public static Use use(Notice notice, boolean creates, Level level,
-			Level moving) {
-		if (moving != null && (moving.equals(level) ||
-				!moving.key().equals(level.key()))) {
+			Moving moving) {
+		if (moving != null &&
+				(!moving.goesTo(level) || moving.allIn(level))) {
 			return Use.NOT_HERE;
 		}
 		return notice != null && notice.kind() != Notice.Kind.EMPTY &&

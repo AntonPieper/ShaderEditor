@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp", sdk = 23)
@@ -52,7 +53,7 @@ public class HeaderSlideTest {
 	@Test
 	public void theHeaderGrowsWithTheSlide() {
 		open();
-		View below = drawer.findViewById(R.id.navigation_refresh);
+		View below = drawer.findViewById(R.id.navigation_lists);
 		int before = below.getTop();
 
 		// Frames that take their time, so that there is one in between.
@@ -86,7 +87,7 @@ public class HeaderSlideTest {
 	@Test
 	public void aLevelBesideAmidTheSlideEndsIt() {
 		open();
-		View below = drawer.findViewById(R.id.navigation_refresh);
+		View below = drawer.findViewById(R.id.navigation_lists);
 		ShadowChoreographer.setPaused(true);
 		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
 		browser.go(Level.root("sky"));
@@ -103,14 +104,36 @@ public class HeaderSlideTest {
 				.getClipBounds());
 	}
 
-	// The drawer, at its top.
+	// The page, in the list at its top.
 	private void open() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		drawer = LayoutInflater.from(activity)
-				.inflate(R.layout.navigation_drawer, null);
+				.inflate(R.layout.shader_sheet, null);
 		activity.setContentView(drawer);
+		((SheetPage) drawer).setListener(new SheetPage.Listener() {
+			@Override
+			public void onScrolled() {
+			}
+
+			@Override
+			public void onStands() {
+			}
+
+			@Override
+			public void onScrolling(boolean scrolling) {
+			}
+
+			@Override
+			public void onLetGo() {
+			}
+
+			@Override
+			public void onBegins(int left) {
+			}
+		});
+		((SheetPage) drawer).setRaised(true, Integer.MAX_VALUE);
 		Projects projects = new Projects(activity);
 		StorageRoot storage = new StorageRoot(activity);
 		Handler handler = new Handler(Looper.getMainLooper());
@@ -118,7 +141,7 @@ public class HeaderSlideTest {
 				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
 				Runnable::run, handler, storage, new LibraryRoot(activity,
 				storage, Runnable::run, handler, () -> {
-		}), null, null, new FolderBrowser.Host() {
+		}), null, new FolderBrowser.Host() {
 			@Override
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
@@ -130,10 +153,6 @@ public class HeaderSlideTest {
 
 			@Override
 			public void onTap(@NonNull Item item) {
-			}
-
-			@Override
-			public void onLongPress(@NonNull Item item, @NonNull View view) {
 			}
 
 			@Override
@@ -171,6 +190,7 @@ public class HeaderSlideTest {
 			}
 		});
 		browser.go(Level.TOP);
+		((SheetPage) drawer).toList(false);
 		shadowOf(Looper.getMainLooper()).idle();
 	}
 }

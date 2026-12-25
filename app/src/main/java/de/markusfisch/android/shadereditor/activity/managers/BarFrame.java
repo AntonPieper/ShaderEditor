@@ -1,7 +1,11 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.os.Build;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -49,8 +53,7 @@ public final class BarFrame implements Frame {
 	private final EditorFragment editorFragment;
 	private final ExtraKeysManager extraKeysManager;
 	private final ShaderViewManager shaderViewManager;
-	private final TouchThruDrawerLayout drawerLayout;
-	private final ListHolder shaders;
+	private final PagePanel shaders;
 	private final ShaderSheet sheet;
 	private final CodeLayer code;
 	private final BarFoot foot;
@@ -82,8 +85,7 @@ public final class BarFrame implements Frame {
 		this.editorFragment = editorFragment;
 		this.extraKeysManager = extraKeysManager;
 		this.shaderViewManager = shaderViewManager;
-		DrawerPanel.holdScreen(activity);
-		drawerLayout = activity.findViewById(R.id.drawer_layout);
+		TouchThruDrawerLayout screen = holdScreen(activity);
 		statusbar = activity.findViewById(R.id.statusbar);
 		activity.findViewById(R.id.toolbar).setVisibility(View.GONE);
 		statusbar.setVisibility(View.VISIBLE);
@@ -91,10 +93,6 @@ public final class BarFrame implements Frame {
 			@Override
 			public void onOpen(boolean open) {
 				if (open) {
-					activity.findViewById(R.id.sheet_shader)
-							.setContentDescription(activity.getText(
-									fullScreen.isActive() ? R.string.look_close
-											: R.string.hide_code));
 					sheet.atRest(() -> sheet.content().readSeen(
 							sheet::atRest));
 					sheet.content().opens(BarFrame.this::changed);
@@ -104,9 +102,6 @@ public final class BarFrame implements Frame {
 			@Override
 			public void onFront(boolean sheet) {
 				code.setUnder(sheet);
-				if (sheet) {
-					shaders.giveWay();
-				}
 			}
 
 			@Override
@@ -132,10 +127,15 @@ public final class BarFrame implements Frame {
 					actions.fullScreen();
 				}
 			}
+
+			@NonNull
+			@Override
+			public CharSequence sayShader() {
+				return activity.getText(fullScreen.isActive()
+						? R.string.look_close : R.string.hide_code);
+			}
 		});
-		shaders = sheet.page() != null
-				? new PagePanel(activity, sheet)
-				: new DrawerPanel(activity);
+		shaders = new PagePanel(activity, sheet);
 		codeSwitch = sheet.bar().findViewById(R.id.bar_code);
 		line = new BarLine(sheet, statusbar);
 		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
@@ -152,11 +152,11 @@ public final class BarFrame implements Frame {
 		keysSwitch.setOnClickListener(v -> tapCode());
 		sheet.bar().findViewById(R.id.bar_shaders).setOnClickListener(
 				v -> openShaders());
-		drawerLayout.setTouchThru(() -> editorFragment.isPictureBare() ||
+		screen.setTouchThru(() -> editorFragment.isPictureBare() ||
 				fullScreen.isActive());
 		shaderViewManager.setOnPictureListener(this::showSwitch);
 		editorFragment.setOnCodeShownListener(shown -> {
-			code.limit(!shown && Motion.animates(drawerLayout));
+			code.limit(!shown && Motion.animates(statusbar));
 			foot.update();
 		});
 	}
@@ -206,7 +206,7 @@ public final class BarFrame implements Frame {
 
 	/** Return what holds the list of all shaders. */
 	@NonNull
-	ListHolder shaders() {
+	PagePanel shaders() {
 		return shaders;
 	}
 
@@ -419,7 +419,6 @@ public final class BarFrame implements Frame {
 	@Override
 	public void closeTop() {
 		sheet.close();
-		shaders.giveWay();
 	}
 
 	@Override
@@ -434,12 +433,49 @@ public final class BarFrame implements Frame {
 		return fullScreen;
 	}
 
-	// The drawer lies over the code, not over the picture alone.
 	private void fullScreenChanged() {
-		drawerLayout.setDrawerLockMode(fullScreen.isActive()
-				? DrawerLayout.LOCK_MODE_LOCKED_CLOSED
-				: DrawerLayout.LOCK_MODE_UNLOCKED);
 		foot.update();
 		showSwitch();
+	}
+
+	// The layout that holds the old drawer moves out from under the toolbar
+	// and holds the whole screen but the picture behind it: what nobody takes
+	// ends there, or goes through to the shader.
+	@NonNull
+	private static TouchThruDrawerLayout holdScreen(
+			@NonNull AppCompatActivity activity) {
+		TouchThruDrawerLayout holder = activity.findViewById(
+				R.id.drawer_layout);
+		View content = activity.findViewById(R.id.content_frame);
+		ViewGroup column = (ViewGroup) holder.getParent();
+		int index = column.indexOfChild(holder);
+		holder.removeAllViews();
+		column.removeView(holder);
+		column.addView(content, index, holder.getLayoutParams());
+		View screen = activity.findViewById(R.id.main_coordinator);
+		ViewGroup root = (ViewGroup) screen.getParent();
+		ViewGroup.LayoutParams params = screen.getLayoutParams();
+		index = root.indexOfChild(screen);
+		root.removeView(screen);
+		holder.addView(screen, new DrawerLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT,
+				ViewGroup.LayoutParams.MATCH_PARENT));
+		root.addView(holder, index, params);
+		clearSystemBars(activity);
+		return holder;
+	}
+
+	// Nothing translucent of the system's may lie over the page, so the app
+	// draws the bars' backgrounds itself, as from Android 15.
+	private static void clearSystemBars(@NonNull AppCompatActivity activity) {
+		Window window = activity.getWindow();
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+			window.setStatusBarColor(Color.TRANSPARENT);
+			window.setNavigationBarColor(Color.TRANSPARENT);
+			activity.findViewById(R.id.navbar).setVisibility(View.VISIBLE);
+		}
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+			window.setNavigationBarContrastEnforced(false);
+		}
 	}
 }

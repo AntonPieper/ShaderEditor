@@ -1,9 +1,11 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.GestureDetector;
@@ -28,18 +30,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Tiles;
 
 /**
- * The sheet of the bar where it is upright: one page, a grid whose first row
- * is the open shader with its buttons and Last opened, and then the list of
- * all shaders. It stands in one of two places, at the shader or in the list
+ * The sheet of the bar: one page, a grid whose first row is the open shader
+ * with its buttons and Last opened, and then the list of all shaders. It
+ * stands in one of two places, at the shader or in the list
  * ({@link PageRows}); between them everything only moves and fades. Raised
  * it is as high as the window, with room above for the shader; else as high
- * as what it shows of that, which is what a finger pulls up. Main thread
+ * as what it shows of that, which is what a finger pulls up. In a window
+ * wider than tall, and wide enough for both, it stands beside the shader
+ * instead, over three fifths of the width, and is always as high as that;
+ * the bar has the foot of the rest. Main thread
  * only. It is one class because its box, its touches and its place in the
  * list are laid out from the same measures.
  */
-public final class SheetPage extends FrameLayout implements SearchColumn {
+public final class SheetPage extends FrameLayout {
 	/** The rows that stand before those of the list. */
 	public static final int HEADS = 1;
 
@@ -55,9 +61,19 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 
 		/** No finger is on it any more. */
 		void onLetGo();
+
+		/** Beside the shader it begins there; told before that is laid. */
+		void onBegins(int left);
 	}
 
+	// From here on, in dp, there is room for both.
+	private static final int BESIDE = 600;
+	private static final float PART = .6f;
+
 	private final Rect clip = new Rect();
+	private final boolean beside;
+	// What stands over the shader, and beside it over the page.
+	private final int signs;
 	private final List<PageRows> sides = new ArrayList<>();
 	// How much of the list is seen under the shader's part.
 	private final int peek;
@@ -74,6 +90,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	private View top;
 	private PageNew make;
 	private View bar;
+	// In the bar's place while shaders are chosen in the list.
+	private View choosing;
 	private View handle;
 	private View edge;
 	private ViewGroup shader;
@@ -107,11 +125,19 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	// Where the list was left, as PageRows knows a place.
 	private int leftAt;
 	private int leftTop;
+	private int wide;
+	private int perLine;
 	// The shader comes back by a tap, which keeps that.
 	private boolean keeps;
 
 	public SheetPage(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
+		Configuration window = getResources().getConfiguration();
+		beside = window.screenWidthDp >= BESIDE &&
+				window.screenWidthDp > window.screenHeightDp;
+		signs = dp(56);
+		perLine = Tiles.perLine(window.screenWidthDp * (beside ? PART : 1),
+				window.fontScale);
 		peek = getResources().getDimensionPixelSize(R.dimen.sheet_page_peek);
 		plainColor = MaterialColors.getColor(
 				this, com.google.android.material.R.attr
@@ -145,6 +171,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		top = findViewById(R.id.page_top);
 		make = new PageNew(findViewById(R.id.navigation_new));
 		bar = findViewById(R.id.shader_bar);
+		choosing = findViewById(R.id.choosing_foot);
 		handle = findViewById(R.id.sheet_handle);
 		edge = findViewById(R.id.sheet_edge);
 		shader = findViewById(R.id.sheet_rest);
@@ -181,18 +208,50 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		for (View over : new View[]{top, strip}) {
 			over.setOnTouchListener((v, event) -> true);
 		}
+		if (beside) {
+			raised = true;
+			// It comes from behind the page, and is not under its edge.
+			removeView(bar);
+			addView(bar, 0);
+			removeView(edge);
+			addView(edge, 0);
+		}
+	}
+
+	/** Whether it stands beside the shader, not under it. */
+	public boolean isBeside() {
+		return beside;
+	}
+
+	/** How wide it is. */
+	public int getWide() {
+		return wide;
+	}
+
+	/** What Android has at its left. */
+	public int getInsetLeft() {
+		return bars.left;
+	}
+
+	/** How many tiles are side by side in it. */
+	public int perLine() {
+		return perLine;
+	}
+
+	/** Beside the shader: move it so far to its end, but not the bar. */
+	public void slide(float by) {
+		for (int i = getChildCount(); i-- > 0; ) {
+			View child = getChildAt(i);
+			if (child != bar) {
+				child.setTranslationX(by);
+			}
+		}
 	}
 
 	/** The view with id, also in the first row while that is scrolled away. */
 	public <T extends View> T find(int id) {
 		T found = column.findViewById(id);
 		return found != null ? found : findViewById(id);
-	}
-
-	/** The view with id in sheet, which is a page or, sideways, none. */
-	public static <T extends View> T find(@NonNull View sheet, int id) {
-		return sheet instanceof SheetPage page ? page.find(id)
-				: sheet.findViewById(id);
 	}
 
 	/** The ground under the bar at the list. */
@@ -203,7 +262,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 
 	/** Take how much of "New" is there, and where the bar begins. */
 	public void placeNew(float there, int floor) {
-		make.place(searching ? 0 : there, floor);
+		make.place(searching || isChoosing() ? 0 : there, floor);
 	}
 
 	/** What stands over the list: its level, search and the menu. */
@@ -251,8 +310,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			one.list.setNestedScrollingEnabled(one.list == list);
 			side = one.list == list ? one : side;
 		}
-		this.isTop = isTop;
-		blockHead();
+		setTop(isTop);
 		this.slides = slides;
 		if (isTop || !slides) {
 			// Else it is seen where it was until that is gone.
@@ -263,6 +321,15 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		side.begin();
 		make.setAway(false);
 		requestLayout();
+	}
+
+	/** Take whether the level is the first, over which Last opened stands. */
+	public void setTop(boolean isTop) {
+		if (isTop != this.isTop) {
+			this.isTop = isTop;
+			blockHead();
+			requestLayout();
+		}
 	}
 
 	/** The list that came in stands. */
@@ -290,7 +357,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 
 	/** Whether a pull or a throw that begins now may not leave the list. */
 	boolean keepsList() {
-		return slides || scrolled() > rest();
+		return slides || isChoosing() || scrolled() > rest();
 	}
 
 	boolean is(@NonNull PageRows rows) {
@@ -423,8 +490,6 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		listener.onStands();
 	}
 
-	// No key goes to the shader's buttons while they are scrolled away: the
-	// list would follow it there.
 	private void setAtList(boolean atList) {
 		this.atList = atList;
 		blockHead();
@@ -443,6 +508,38 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		part.setImportantForAccessibility(blocks
 				? IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
 				: IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+	}
+
+	// Tab goes round in what the list has, as it is read. Before Android 8
+	// it would go by upper edges alone: by those the bar and New stand among
+	// the rows and are not found, as the list has a next row for each of its
+	// own.
+	@Override
+	public View focusSearch(View focused, int direction) {
+		boolean on = direction == FOCUS_FORWARD;
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && atList &&
+				(on || direction == FOCUS_BACKWARD)) {
+			ArrayList<View> stops = new ArrayList<>();
+			for (int i = 0; i < getChildCount(); ++i) {
+				View part = getChildAt(i);
+				if (part.getVisibility() == VISIBLE) {
+					part.addFocusables(stops, direction);
+				}
+			}
+			// A message lies over the page, on New: its action is before that.
+			View action = getRootView().findViewById(
+					com.google.android.material.R.id.snackbar_action);
+			if (action != null && action.isShown()) {
+				stops.add(Math.max(0, stops.indexOf(
+						findViewById(R.id.navigation_new))), action);
+			}
+			int at = stops.indexOf(focused);
+			int count = stops.size();
+			if (at >= 0 && count > 1) {
+				return stops.get((at + (on ? 1 : count - 1)) % count);
+			}
+		}
+		return super.focusSearch(focused, direction);
 	}
 
 	/** Stop what scrolls, and what was told of it. */
@@ -478,7 +575,10 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		if (!bars.equals(this.bars) || barHeight != this.barHeight) {
 			this.bars = bars;
 			this.barHeight = barHeight;
-			top.setPadding(bars.left, bars.top, bars.right, 0);
+			top.setPadding(beside ? 0 : bars.left, bars.top, bars.right, 0);
+			int edge = dp(12);
+			choosing.setPadding(edge + (beside ? 0 : bars.left), edge,
+					edge + bars.right, edge + bars.bottom);
 			requestLayout();
 		}
 	}
@@ -491,13 +591,23 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		}
 	}
 
-	@Override
 	public void setSearching(boolean searching) {
 		if (searching != this.searching) {
 			this.searching = searching;
 			blockHead();
 			requestLayout();
 		}
+	}
+
+	/** Take whether shaders are chosen: what can be done is at the foot. */
+	public void setChoosing(boolean on) {
+		choosing.setVisibility(on ? VISIBLE : INVISIBLE);
+		listener.onScrolled();
+		requestLayout();
+	}
+
+	public boolean isChoosing() {
+		return choosing.getVisibility() == VISIBLE;
 	}
 
 	/** Whether the field with its keyboard stands where the bar was. */
@@ -507,7 +617,13 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 
 	/** How high what stands at the foot of the list is, bars and all. */
 	int covered() {
-		return (searching ? 0 : make.height()) + footHeight();
+		return isChoosing() ? choosing.getMeasuredHeight()
+				: (searching ? 0 : make.height()) + under();
+	}
+
+	/** How much of its lower end has the bar, a keyboard, or Android. */
+	public int under() {
+		return beside && !isTyping() ? bars.bottom : footHeight();
 	}
 
 	/** How high the bar is with what Android has below it. */
@@ -522,6 +638,10 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	/** Take the ground, which ends in the plain colour. */
 	public void setGround(@NonNull Drawable ground) {
 		tone.setBackground(ground);
+		if (beside) {
+			// Its colours change across, not down to the plain one.
+			strip.setBackground(ground.getConstantState().newDrawable());
+		}
 	}
 
 	public void setGroundAlpha(int alpha) {
@@ -553,41 +673,61 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	protected void onMeasure(int widthSpec, int heightSpec) {
 		int width = MeasureSpec.getSize(widthSpec);
 		int height = MeasureSpec.getSize(heightSpec);
-		int across = exactly(width);
+		int all = exactly(width);
 		int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-		bar.measure(across, free);
-		make.measure(width - bars.left - bars.right);
+		int before = beside ? 0 : bars.left;
+		if (beside) {
+			// Of what neither a camera nor Android's bar takes at a side.
+			width = bars.right + Math.round(
+					(width - bars.left - bars.right) * PART);
+		}
+		if (wide != width) {
+			wide = width;
+			if (beside) {
+				listener.onBegins(MeasureSpec.getSize(widthSpec) - wide);
+			}
+		}
+		int across = exactly(width);
+		int within = width - before - bars.right;
+		bar.measure(all, free);
+		choosing.measure(across, free);
+		make.measure(within);
 		int whole;
 		if (acts) {
 			scroll.measure(across, MeasureSpec.makeMeasureSpec(height,
-					MeasureSpec.AT_MOST));
+					beside ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST));
 			whole = scroll.getMeasuredHeight();
 			room = 0;
 			tone.measure(across, exactly(whole));
 		} else {
 			top.measure(across, free);
 			int begins = top.getMeasuredHeight();
-			int inside = exactly(width - bars.left - bars.right);
+			int inside = exactly(within);
 			column.measure(inside, free);
+			perLine = Tiles.perLine(within / getResources()
+							.getDisplayMetrics().density,
+					getResources().getConfiguration().fontScale);
 			// Under the path there is room for the shader's part always.
 			int window = getResources().getDisplayMetrics().heightPixels;
 			int first = Math.min(Math.min(most, window - begins),
 					column.getMeasuredHeight() + peek + bars.bottom);
 			whole = raised ? height : first;
-			room = Math.max(0, whole - first);
+			room = beside ? 0 : Math.max(0, whole - first);
 			// Lying, it is the same but for the room above.
 			begins = raised ? begins : 0;
+			int above = beside ? bars.top + signs : room;
 			for (PageRows one : sides) {
-				one.setTall(Math.max(0, room - begins) +
+				one.setTall(Math.max(0, above - begins) +
 						column.getMeasuredHeight(), whole - begins);
+				one.setPerLine(perLine);
 			}
 			lists.measure(inside, exactly(whole - begins));
-			clip.set(-bars.left, 0, width, whole - begins);
+			clip.set(-before, 0, width, whole - begins);
 			if (clipped) {
 				// It took a copy, before a turn's first measuring an empty one.
 				lists.setClipBounds(clip);
 			}
-			tone.measure(across, exactly(first));
+			tone.measure(across, exactly(beside ? whole : first));
 		}
 		pull.measure(across, exactly(Math.max(0,
 				room - top.getMeasuredHeight())));
@@ -595,17 +735,19 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		foot.measure(across, exactly(footHeight()));
 		strip.measure(across, exactly(bars.bottom));
 		for (View one : new View[]{handle, edge}) {
-			one.measure(one == edge ? across
-							: exactly(one.getLayoutParams().width),
-					exactly(one.getLayoutParams().height));
+			one.measure(one != edge ? exactly(one.getLayoutParams().width)
+							: beside ? exactly(dp(64)) : across,
+					exactly(one == edge && beside ? whole
+							: one.getLayoutParams().height));
 		}
-		setMeasuredDimension(width, whole);
+		setMeasuredDimension(MeasureSpec.getSize(widthSpec), whole);
 	}
 
 	@Override
 	protected void onLayout(boolean changed, int l, int t, int r, int b) {
+		int left = getMeasuredWidth() - wide;
 		for (View view : new View[]{plain, tone, top, foot, scroll}) {
-			view.layout(0, 0, view.getMeasuredWidth(),
+			view.layout(left, 0, left + view.getMeasuredWidth(),
 					view.getMeasuredHeight());
 		}
 		int height = getMeasuredHeight();
@@ -614,19 +756,32 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		int floor = raised ? height - footHeight() : 0;
 		bar.layout(0, floor, bar.getMeasuredWidth(),
 				floor + bar.getMeasuredHeight());
-		make.layout(getMeasuredWidth() - bars.right, floor);
-		strip.layout(0, height - strip.getMeasuredHeight(),
-				strip.getMeasuredWidth(), height);
-		edge.layout(0, -edge.getMeasuredHeight(), edge.getMeasuredWidth(), 0);
+		make.layout(getMeasuredWidth() - bars.right,
+				raised ? height - under() : 0);
+		for (View view : new View[]{strip, choosing}) {
+			view.layout(left, height - view.getMeasuredHeight(),
+					left + view.getMeasuredWidth(), height);
+		}
+		if (beside) {
+			edge.layout(left - edge.getMeasuredWidth(), 0, left, height);
+		} else {
+			edge.layout(0, -edge.getMeasuredHeight(),
+					edge.getMeasuredWidth(), 0);
+		}
 		int middle = (getMeasuredWidth() - handle.getMeasuredWidth()) / 2;
 		int under = ((MarginLayoutParams) handle.getLayoutParams()).topMargin;
 		handle.layout(middle, under, middle + handle.getMeasuredWidth(),
 				under + handle.getMeasuredHeight());
 		int begins = raised && !acts ? top.getMeasuredHeight() : 0;
-		lists.layout(bars.left, begins, bars.left + lists.getMeasuredWidth(),
+		int first = beside ? left : bars.left;
+		lists.layout(first, begins, first + lists.getMeasuredWidth(),
 				begins + lists.getMeasuredHeight());
 		pull.layout(0, begins, pull.getMeasuredWidth(),
 				begins + pull.getMeasuredHeight());
+	}
+
+	private int dp(int value) {
+		return Math.round(value * getResources().getDisplayMetrics().density);
 	}
 
 	private static int exactly(int size) {
@@ -652,7 +807,14 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		stoodAt = goes ? Long.MAX_VALUE : SystemClock.uptimeMillis();
 	}
 
-	// Above what it shows lies the shader, which gets what is meant for it.
+	// The shader is seen there, above the page or beside it.
+	private boolean isShaders(float x, float y) {
+		return beside ? x < plain.getX() &&
+				(bar.getVisibility() != VISIBLE || y < bar.getY())
+				: !acts && y < getRoomLeft();
+	}
+
+	// The shader gets what is meant for it.
 	@Override
 	public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
 		int action = event.getActionMasked();
@@ -660,7 +822,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			// By its own time: it may have waited for a busy app.
 			dropped = event.getEventTime() < quietUntil;
 			went = event.getEventTime() < stoodAt;
-			if (!dropped && !went && !acts && event.getY() < getRoomLeft()) {
+			if (!dropped && !went && isShaders(event.getX(), event.getY())) {
 				return false;
 			}
 			held = !dropped;

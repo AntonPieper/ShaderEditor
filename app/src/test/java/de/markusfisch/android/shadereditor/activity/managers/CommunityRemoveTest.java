@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
@@ -23,6 +25,7 @@ import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -171,5 +174,58 @@ public class CommunityRemoveTest {
 		String size = Formatter.formatShortFileSize(screen.get(), 2048);
 		assertNotNull(text(said -> said.startsWith("1 shader removed.") &&
 				said.contains(size)));
+	}
+
+	private List<List<String>> offered(String id, boolean example) {
+		List<List<String>> titles = new ArrayList<>();
+		for (List<Act> group : drawer().about().acts(id, example, null)) {
+			titles.add(group.stream().map(act -> act.title().toString())
+					.toList());
+		}
+		return titles;
+	}
+
+	// What About's menu had stands in the sheet's list of the open one.
+	@Test
+	public void theOpenShaderOffersWhatTheSiteAndThePhoneHaveOfIt() {
+		String who = "Community · by mira";
+		List<String> hides = List.of("Hide Tide", "Hide everything by mira");
+		assertEquals(List.of(List.of(who), hides),
+				offered("mira/Tide", false));
+		// Of an example nothing is known without the list.
+		assertEquals(List.of(List.of()),
+				offered("shadereditor/Blobs", true));
+		// It only tells: nothing to press.
+		Act told = drawer().about().acts("mira/Tide", false, null).get(0)
+				.get(0);
+		assertNull(told.run());
+
+		ReflectionHelpers.setField(drawer().about(), "asked", "mira/Tide");
+		ReflectionHelpers.setField(drawer().about(), "versions", tide());
+		List<List<Act>> groups = drawer().about().acts("mira/Tide", false,
+				null);
+		Act remove = groups.get(groups.size() - 1).get(0);
+		assertEquals("Remove from this phone", remove.title().toString());
+		assertTrue(remove.danger());
+		assertEquals(Formatter.formatShortFileSize(screen.get(), 2048),
+				String.valueOf(remove.value()));
+		// What is known of one is not told of another.
+		assertEquals(2, drawer().about().acts("ada/Dunes", false, null)
+				.size());
+	}
+
+	@Test
+	public void hidingTheOpenShaderSaysSoWithUndo() {
+		boolean[] read = {false};
+		drawer().others().read(() -> read[0] = true);
+		until("the site's list", () -> read[0]);
+		drawer().about().acts("mira/Tide", false, null).get(1).get(0).run()
+				.run();
+		String said = screen.get().getString(R.string.about_hidden, "Tide");
+		until("the message", () -> text(said::equals) != null);
+		assertTrue(drawer().others().isHidden("mira/Tide"));
+		text(screen.get().getString(R.string.undo)::equalsIgnoreCase)
+				.performClick();
+		until("it is back", () -> !drawer().others().isHidden("mira/Tide"));
 	}
 }

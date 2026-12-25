@@ -71,7 +71,7 @@ public class MoveFileTest {
 		open();
 		move("blur.frag", "fx/blur.frag");
 
-		assertNull(RenameReferences.changedSince(rename));
+		assertNull(RenameReferences.changedSince(List.of(rename)));
 		takeBack();
 
 		assertTrue(disk.has("blur.frag"));
@@ -88,9 +88,9 @@ public class MoveFileTest {
 		Document blur = project.document(path("fx/blur.frag"));
 		blur.replace(0, 0, Text.of("// mine\n"));
 		assertEquals(path("fx/blur.frag"),
-				RenameReferences.changedSince(rename));
+				RenameReferences.changedSince(List.of(rename)));
 		blur.undo();
-		assertNull(RenameReferences.changedSince(rename));
+		assertNull(RenameReferences.changedSince(List.of(rename)));
 	}
 
 	// Neither a picture nor a text without such lines is changed; its move

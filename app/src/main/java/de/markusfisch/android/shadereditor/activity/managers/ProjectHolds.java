@@ -9,6 +9,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileTexts;
@@ -35,7 +36,7 @@ public final class ProjectHolds {
 		// The one drawn last at the end; their projects may be closed.
 		private final List<Picture> pictures = new ArrayList<>();
 		private final long mostBytes;
-		// The deletion that can be undone, held while its message is told:
+		// What can be undone, held while its message is told:
 		// a screen made again tells it anew.
 		private Offer offer;
 		// Tells it on the screen there is now.
@@ -57,7 +58,7 @@ public final class ProjectHolds {
 		public void clear() {
 			cleared = true;
 			if (offer != null) {
-				offer.project().letGo(offer.undo());
+				offer.letGo();
 				--held.get(offer.project()).count;
 				offer = null;
 			}
@@ -96,9 +97,24 @@ public final class ProjectHolds {
 		}
 	}
 
-	/** A deletion in project, of key, that said offers to undo. */
+	/**
+	 * What one deletion took in project, of key, in that order, or what was
+	 * moved there, see MovingFiles.undo, which said offers to undo.
+	 */
 	record Offer(@NonNull String key, @NonNull OpenProject project,
-			@NonNull OpenProject.Undo undo, @NonNull String said) {
+			@NonNull List<OpenProject.Undo> undos,
+			@Nullable Document.Link moves, @NonNull String said) {
+		Offer(@NonNull String key, @NonNull OpenProject project,
+				@NonNull List<OpenProject.Undo> undos, @NonNull String said) {
+			this(key, project, undos, null, said);
+		}
+
+		// Nobody undoes it anymore.
+		private void letGo() {
+			for (OpenProject.Undo undo : undos) {
+				project.letGo(undo);
+			}
+		}
 	}
 
 	// What the screen keeps of a project while it is open.
@@ -158,7 +174,7 @@ public final class ProjectHolds {
 	void offer(@NonNull Offer offer) {
 		if (shared.cleared) {
 			// Nobody is left to undo it.
-			offer.project().letGo(offer.undo());
+			offer.letGo();
 			return;
 		}
 		hold(offer.project());
@@ -169,10 +185,9 @@ public final class ProjectHolds {
 		shared.teller.run();
 	}
 
-	// Nobody undoes it anymore.
 	void end(@NonNull Offer offer) {
 		if (take(offer)) {
-			offer.project().letGo(offer.undo());
+			offer.letGo();
 			release(offer.project());
 		}
 	}
