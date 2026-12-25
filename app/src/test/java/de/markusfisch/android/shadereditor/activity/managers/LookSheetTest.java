@@ -17,10 +17,12 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 
 import androidx.preference.PreferenceManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.After;
 import org.junit.Before;
@@ -689,17 +691,20 @@ public class LookSheetTest {
 	public void severalDefinitionsAreListedAndARowGoesOn()
 			throws IOException {
 		chain();
-		write(LIB, "float f(float x) { return x; }\n" +
-				"float f(vec2 x) { return x.x; }\n" +
-				"#define G f(1.0)\n#define H(a) f(a)\n" +
-				"#ifdef GL_ES\nint z = 1;\n#else\nint z = 2;\n#endif\n" +
-				"int y = z;\n");
-		links().look(LIB, 1, 0, null);
-		until("the sheet shown", this::isShown);
-		LookSheet sheet = sheet();
-		tap("H(a) f");
-		sheet.say("");
-		assertTrue(isShown());
+		look();
+		tap("g(a)\n");
+		Dialog before = ShadowDialog.getLatestDialog();
+		dialog().findViewById(R.id.look_definition).performClick();
+		until("the list", () -> ShadowDialog.getLatestDialog() != before);
+		Dialog list = ShadowDialog.getLatestDialog();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		frame(list.getWindow().getDecorView());
+		row(rows, "vec2 v").performClick();
+		until("deep.glsl shown",
+				() -> "deep.glsl".equals(text(R.id.look_name)));
+		assertEquals(lineOf("float g(vec2"), marked()[0]);
+		backKey();
+		assertEquals("noise.glsl", text(R.id.look_name));
 	}
 
 	@Test
@@ -848,6 +853,29 @@ public class LookSheetTest {
 		assertTrue(sheetCode().getHeight() > 200);
 	}
 
+	private static View row(RecyclerView rows, String code) {
+		for (int i = 0; i < rows.getChildCount(); ++i) {
+			View child = rows.getChildAt(i);
+			if (says(child, code)) {
+				return child;
+			}
+		}
+		throw new AssertionError("no row says " + code);
+	}
+
+	private static boolean says(View view, String code) {
+		if (view instanceof TextView text) {
+			return text.getText().toString().contains(code);
+		} else if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				if (says(group.getChildAt(i), code)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	// noise.glsl -> sub.glsl -> deep.glsl -> noise.glsl, each long enough
 	// to scroll.
 	private void chain() throws IOException {
@@ -857,7 +885,9 @@ public class LookSheetTest {
 				"Chain");
 		write(MAIN, CODE);
 		write(LIB, "// top\n".repeat(50) + "#include \"sub.glsl\"\n" +
-				"// noise\n".repeat(148) +
+				"#define G(a) g(a)\n" +
+				"float both() { return G(1.0) + G(vec2(1.0)); }\n" +
+				"// noise\n".repeat(146) +
 				"float twice(float x) { return x; }\n" +
 				"float noise(float x) { return hash(x) + twice(x); }\n" +
 				pad + pad);
@@ -865,6 +895,8 @@ public class LookSheetTest {
 				"#include \"deep.glsl\"\n" + pad +
 						"float hash(float x) { return deep(x); }\n" + pad);
 		write(ProjectPath.of("lib/noise/deep.glsl"), pad +
+				"float g(float x) { return x; }\n" +
+				"float g(vec2 v) { return v.x; }\n" +
 						"float deep(float x) { return x; }\n" + pad);
 		open(before);
 		until("sub.glsl read", () -> !project().declared(
