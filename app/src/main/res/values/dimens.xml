@@ -103,6 +103,9 @@
 	<dimen name="navigation_heading_height">36dp</dimen>
 	<!-- Half of what a tap target is higher than a heading -->
 	<dimen name="navigation_order_over">6dp</dimen>
+	<!-- Where a tile begins, which its picture stands 4 dp inside of: what
+		is selected reaches out of the edge that headings and pictures share -->
+	<dimen name="tile_edge">12dp</dimen>
 	<!-- Between two tiles, and around the picture in a folder's frame -->
 	<dimen name="tile_gap">4dp</dimen>
 	<dimen name="tile_frame">4dp</dimen>

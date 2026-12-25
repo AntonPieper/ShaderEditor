@@ -5,7 +5,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.DialogInterface;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Looper;
@@ -19,6 +22,7 @@ import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -38,6 +42,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowChoreographer;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
@@ -917,9 +922,11 @@ public class OverviewPageTest {
 		CodeSwitch code = (CodeSwitch) view(R.id.bar_code);
 		assertTrue(code.isChecked());
 		assertFalse(view(R.id.bar_shaders).isSelected());
+		assertOnlyTile(R.id.bar_code, R.id.bar_shaders);
 		list();
 		assertFalse(code.isChecked());
 		assertTrue(view(R.id.bar_shaders).isSelected());
+		assertOnlyTile(R.id.bar_shaders, R.id.bar_code);
 		code.performClick();
 		settle();
 		assertTrue(code.isChecked());
@@ -932,6 +939,86 @@ public class OverviewPageTest {
 		assertTrue(view(R.id.bar_shaders).isSelected());
 		turn(false);
 		assertTrue(view(R.id.bar_shaders).isSelected());
+	}
+
+	// Only what is lit has anything behind its sign, no outline either.
+	private void assertOnlyTile(int lit, int other) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			// Before, nothing is drawn here.
+			assertTrue(Color.alpha(edgeOfTile(lit)) > 0);
+			assertEquals(0, Color.alpha(edgeOfTile(other)));
+		}
+	}
+
+	private int edgeOfTile(int id) {
+		View sign = ((ViewGroup) view(id)).getChildAt(0);
+		Bitmap drawn = Bitmap.createBitmap(sign.getWidth(), sign.getHeight(),
+				Bitmap.Config.ARGB_8888);
+		sign.draw(new Canvas(drawn));
+		return drawn.getPixel(1, sign.getHeight() / 2);
+	}
+
+	// One left edge, and one right, for all of the page's pictures and words.
+	@Test
+	public void theTilesBeginUnderTheirHeading() throws IOException {
+		start(60);
+		listTop();
+		int left = across(R.id.sheet_seen_title);
+		assertEquals(dp(16), left);
+		assertEquals(left, across(R.id.seen_picture));
+		int first = Integer.MAX_VALUE;
+		int last = 0;
+		for (int i = 0; i < rows().getChildCount(); ++i) {
+			View tile = rows().getChildAt(i).findViewById(
+					R.id.navigation_tile);
+			if (tile != null) {
+				int[] at = new int[2];
+				tile.getLocationInWindow(at);
+				first = Math.min(first, at[0]);
+				last = Math.max(last, at[0] + tile.getWidth());
+			}
+		}
+		assertEquals(left, first);
+		assertEquals(page().getWidth() - left, last, 2);
+	}
+
+	// Also while "New" has given way, which it does not come back over.
+	@Test
+	public void theMessageWithUndoStandsAboveNew() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start(200);
+		for (int down : new int[]{0, dp(600)}) {
+			listTop();
+			rows().scrollBy(0, down);
+			settle();
+			assertEquals(down == 0, reads(R.id.navigation_new));
+			Row row = seen();
+			File file = new File(library, row.key());
+			assertTrue(row.key(), file.exists());
+			browser().folder().at(browser().level()).act(row,
+					Row.Action.DELETE);
+			settle();
+			((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+					DialogInterface.BUTTON_POSITIVE).performClick();
+			Screens.until("Undo", () -> !file.exists() && undo() != null);
+			settle();
+			View message = (View) undo().getParent();
+			int[] at = new int[2];
+			message.getLocationInWindow(at);
+			assertTrue(undo().isShown());
+			assertTrue(at[1] + message.getHeight() + " over " +
+					at(R.id.navigation_new)[1], at[1] > 0 && at[1] +
+					message.getHeight() <= at(R.id.navigation_new)[1]);
+			undo().performClick();
+			Screens.until("back", file::exists);
+			settle();
+			assertAtList("undone");
+		}
+	}
+
+	private View undo() {
+		return screen.get().getWindow().getDecorView().findViewById(
+				com.google.android.material.R.id.snackbar_action);
 	}
 
 	// The name in the bar begins behind the picture, and closed at its place.

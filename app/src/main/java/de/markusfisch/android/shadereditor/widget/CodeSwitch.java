@@ -16,7 +16,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Accessibilit
 import de.markusfisch.android.shadereditor.R;
 
 /**
- * Whether the code is shown over the shader: lit while it is, hollow while
+ * Whether the code is shown over the shader: lit while it is, not lit while
  * it is away or the list of all shaders lies over it. Who has it says what a
  * tap does.
  */
@@ -45,11 +45,6 @@ public final class CodeSwitch extends BarSign {
 			}
 		});
 		super.setLit(1);
-	}
-
-	@Override
-	int outline() {
-		return color(com.google.android.material.R.attr.colorOutline);
 	}
 
 	/** Take whether the code is shown, as it is said. */

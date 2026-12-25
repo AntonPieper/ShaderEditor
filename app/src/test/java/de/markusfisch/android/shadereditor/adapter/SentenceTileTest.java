@@ -74,7 +74,7 @@ public class SentenceTileTest {
 				dimens.getDimensionPixelSize(
 						R.dimen.navigation_drawer_screen_margin));
 		int[] sides = Tiles.sides(0, count, dimens.getDimensionPixelSize(
-				R.dimen.navigation_row_inset), dimens.getDimensionPixelSize(
+				R.dimen.tile_edge), dimens.getDimensionPixelSize(
 				R.dimen.tile_gap));
 		width = drawer / count - sides[0] - sides[1];
 	}

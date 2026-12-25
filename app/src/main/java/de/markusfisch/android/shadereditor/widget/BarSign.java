@@ -27,14 +27,14 @@ import com.google.android.material.color.MaterialColors;
 import de.markusfisch.android.shadereditor.R;
 
 /**
- * A place the bar leads to: its sign with its word, lit while one is there.
+ * A place the bar leads to: its sign with its word, lit while one is there
+ * and with nothing around it else.
  * The sign is the layout's android:src, the word its android:text: without
  * one, as at the keyboard, the sign stands alone.
  */
 public class BarSign extends LinearLayout {
 	private final GradientDrawable tile = new GradientDrawable();
 	private final ImageView sign;
-	private final int stroke;
 	private final int lit;
 	private final int onLit;
 	private final int onBar;
@@ -46,7 +46,6 @@ public class BarSign extends LinearLayout {
 		setGravity(Gravity.CENTER);
 		setFocusable(true);
 		float dp = getResources().getDisplayMetrics().density;
-		stroke = Math.round(1.5f * dp);
 		lit = color(com.google.android.material.R.attr.colorPrimaryContainer);
 		onLit = color(com.google.android.material.R.attr
 				.colorOnPrimaryContainer);
@@ -107,12 +106,6 @@ public class BarSign extends LinearLayout {
 				11 * 1.3f * metrics.density);
 	}
 
-	/** What the tile has around it while it is not lit, 0 for nothing. */
-	@ColorInt
-	int outline() {
-		return Color.TRANSPARENT;
-	}
-
 	/** Take how far one is there, 0 to 1, as it is seen. */
 	public void setLit(float part) {
 		if (part == this.part) {
@@ -120,7 +113,6 @@ public class BarSign extends LinearLayout {
 		}
 		this.part = part;
 		tile.setColor(fade(lit, part));
-		tile.setStroke(stroke, fade(outline(), 1 - part));
 		sign.setImageTintList(ColorStateList.valueOf(
 				ColorUtils.blendARGB(onBar, onLit, part)));
 	}
@@ -146,7 +138,7 @@ public class BarSign extends LinearLayout {
 	}
 
 	@ColorInt
-	final int color(@AttrRes int attribute) {
+	private int color(@AttrRes int attribute) {
 		return MaterialColors.getColor(this, attribute);
 	}
 }
