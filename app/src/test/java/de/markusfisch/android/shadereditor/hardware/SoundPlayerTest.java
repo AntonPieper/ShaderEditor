@@ -316,10 +316,10 @@ public class SoundPlayerTest {
 		start();
 		play(4);
 		make(2);
-		speaker.lost.accept(Loss.HEADPHONES);
 		speaker.lost.accept(Loss.APP);
+		speaker.lost.accept(Loss.FAILED);
 		silenced.acquireUninterruptibly();
-		assertEquals(Loss.HEADPHONES, why);
+		assertEquals(Loss.APP, why);
 		for (int i = 0; i < 4; ++i) {
 			speaker.step();
 		}

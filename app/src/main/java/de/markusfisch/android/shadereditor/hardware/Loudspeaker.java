@@ -1,9 +1,6 @@
 package de.markusfisch.android.shadereditor.hardware;
 
-import android.content.BroadcastReceiver;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
@@ -15,7 +12,6 @@ import android.os.Process;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.core.util.Consumer;
 
 // The phone's loudspeaker or headphones, at the rate the phone mixes at
@@ -104,8 +100,7 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		}
 	}
 
-	private final class Track extends BroadcastReceiver
-			implements SoundPlayer.Speaker,
+	private final class Track implements SoundPlayer.Speaker,
 			AudioManager.OnAudioFocusChangeListener {
 		private static final long STAMP_NANOS = 100000000L;
 		private final AudioTrack track;
@@ -118,7 +113,6 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		private long asked;
 		private long played;
 		private int gaps;
-		private boolean registered;
 		private boolean closed;
 
 		Track(AudioTrack track, Consumer<SoundPlayer.Loss> lost) {
@@ -134,10 +128,6 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 				lost.accept(SoundPlayer.Loss.APP);
 				return false;
 			}
-			ContextCompat.registerReceiver(context, this, new IntentFilter(
-							AudioManager.ACTION_AUDIO_BECOMING_NOISY),
-					ContextCompat.RECEIVER_NOT_EXPORTED);
-			registered = true;
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 				track.setBufferSizeInFrames(2 * burst);
 			}
@@ -185,21 +175,13 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		public synchronized void close() {
 			closed = true;
 			track.release();
-			if (registered) {
-				context.unregisterReceiver(this);
-			}
 			manager.abandonAudioFocus(this);
-		}
-
-		// Headphones out.
-		@Override
-		public void onReceive(Context context, Intent intent) {
-			lost.accept(SoundPlayer.Loss.HEADPHONES);
 		}
 
 		@Override
 		public void onAudioFocusChange(int change) {
-			// Where others may play over it, Android makes it quieter.
+			// Where others may play over it, Android 8 and later make it
+			// quieter; before, both are as loud.
 			if (change == AudioManager.AUDIOFOCUS_LOSS ||
 					change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
 				lost.accept(SoundPlayer.Loss.APP);

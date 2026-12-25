@@ -48,6 +48,7 @@ final class SoundMaker {
 	private final UniformSources sources;
 	private final int rate;
 	private final Runnable told;
+	private final Consumer<SoundPlayer.Loss> silenced;
 	private final AtomicBoolean tuned = new AtomicBoolean();
 	// Guarded by this.
 	@Nullable
@@ -96,6 +97,7 @@ final class SoundMaker {
 		this.inputs = inputs;
 		this.context = context;
 		this.told = told;
+		this.silenced = silenced;
 		device = context.device();
 		sources = new UniformSources(host);
 		var speaker = host.speaker();
@@ -375,6 +377,7 @@ final class SoundMaker {
 		var problem = current.drawBlock(builtins, frame, again, pixels);
 		if (problem != null) {
 			stop();
+			silenced.accept(SoundPlayer.Loss.FAILED);
 			tell(List.of(atLine("The sound stopped: " + problem)));
 			return false;
 		}

@@ -208,6 +208,8 @@ public class SoundMakerTest {
 			holds.remove(target());
 		}
 
+		volatile boolean breaks;
+
 		@Nullable
 		@Override
 		String readFloats(int width, int height,
@@ -225,7 +227,7 @@ public class SoundMakerTest {
 			holds.put(draw.target(), sample);
 			blocks.add(draw);
 			read.release();
-			return message;
+			return breaks ? "GL error" : message;
 		}
 
 		int sample(int block) {
@@ -885,15 +887,12 @@ public class SoundMakerTest {
 	}
 
 	@Test
-	public void aLostContextEndsItAndTellsTheHostOnce() {
+	public void aLostContextEndsItAndIsNotTold() {
 		show("uniform vec2 touch;");
 		sound.setAudible(true);
 		until(3);
 		sound.lost();
-		assertEquals(1, silenced.availablePermits());
-		assertEquals(Loss.GONE, why);
-		sound.lost();
-		assertEquals(1, silenced.availablePermits());
+		assertEquals(0, silenced.availablePermits());
 		host.take.release(100);
 		host.closed.acquireUninterruptibly();
 		contextClosed.acquireUninterruptibly();
@@ -912,6 +911,21 @@ public class SoundMakerTest {
 		silenced.acquireUninterruptibly();
 		assertEquals(Loss.APP, why);
 		assertFalse(sound.hearsTouch());
+	}
+
+	// The GPU fails while it is heard.
+	@Test
+	public void aSoundThatStopsIsToldAsSilenced() {
+		show("");
+		sound.setAudible(true);
+		until(3);
+		device.breaks = true;
+		host.take.release(100);
+		told.acquireUninterruptibly();
+		assertTrue(sound.problems().get(0).message()
+				.contains("The sound stopped"));
+		assertEquals(1, silenced.availablePermits());
+		assertEquals(Loss.FAILED, why);
 	}
 
 	@Test

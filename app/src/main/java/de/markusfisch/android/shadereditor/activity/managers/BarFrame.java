@@ -145,7 +145,7 @@ public final class BarFrame implements Frame {
 		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
 				activity.findViewById(R.id.main_layout), statusbar,
 				activity.findViewById(R.id.navbar),
-				covers -> line.setUnseen(covers));
+				this::pictureCovered);
 		foot = new BarFoot(activity, editorFragment, extraKeysManager, sheet,
 				code, this::tapState, () -> toggleAdjust.run());
 		fullScreen = new FullScreen(activity, editorFragment, foot,
@@ -218,6 +218,11 @@ public final class BarFrame implements Frame {
 	@NonNull
 	ListHolder shaders() {
 		return shaders;
+	}
+
+	private void pictureCovered(boolean covered) {
+		line.setUnseen(covered);
+		sound.setCovered(covered);
 	}
 
 	/** The screen goes out of sight, or is made again where it turns. */

@@ -4,9 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
-import android.content.Intent;
 import android.media.AudioManager;
-import android.os.Looper;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -43,13 +41,8 @@ public class LoudspeakerTest {
 
 	// For a moment, as for a call, or for good; not where both may sound.
 	@Test
-	public void anotherAppAndHeadphonesAreToldApart() {
-		// As the manifest of androidx.core gives it before Android 13.
-		var app = RuntimeEnvironment.getApplication();
-		Shadows.shadowOf(app).grantPermissions(app.getPackageName() +
-				".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION");
-		var speaker = loudspeaker.open(lost::add);
-		assertNotNull(speaker);
+	public void anotherAppThatTakesTheSoundIsTold() {
+		assertNotNull(loudspeaker.open(lost::add));
 		var focus = audio.getLastAudioFocusRequest().listener;
 		focus.onAudioFocusChange(
 				AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK);
@@ -57,16 +50,6 @@ public class LoudspeakerTest {
 		assertEquals(List.of(), lost);
 		focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
 		focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS);
-		unplug();
-		assertEquals(List.of(Loss.APP, Loss.APP, Loss.HEADPHONES), lost);
-		speaker.close();
-		unplug();
-		assertEquals(3, lost.size());
-	}
-
-	private static void unplug() {
-		RuntimeEnvironment.getApplication().sendBroadcast(new Intent(
-				AudioManager.ACTION_AUDIO_BECOMING_NOISY));
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertEquals(List.of(Loss.APP, Loss.APP), lost);
 	}
 }

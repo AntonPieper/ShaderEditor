@@ -34,11 +34,8 @@ public final class SoundPlayer {
 	public enum Loss {
 		// Another app sounds, or a call does.
 		APP,
-		HEADPHONES,
-		// The loudspeaker does not open or take anything.
-		FAILED,
-		// The context is gone, as when the app is out of sight.
-		GONE
+		// The loudspeaker does not open or take anything, or the GPU fails.
+		FAILED
 	}
 
 	// Only the thread that opened it writes and closes it.
@@ -60,7 +57,7 @@ public final class SoundPlayer {
 		int rate();
 
 		// Null when it cannot sound now. lost is called on any thread when
-		// another app or the person takes the sound away, or has it already.
+		// another app takes the sound away, or has it already.
 		@Nullable
 		Speaker open(@NonNull Consumer<Loss> lost);
 	}

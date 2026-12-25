@@ -1,5 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.app.Application;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -9,8 +14,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
-import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -23,21 +29,55 @@ import de.markusfisch.android.shadereditor.widget.SoundSign;
 /**
  * Whether the shader that runs is heard: the switch in the bar, for one with
  * a sound that this device can make, and beside the keys while it is heard.
- * Each shader starts silent, and so does one that was out of sight. What
- * else silences it is said, with the way back. Main thread, but for
+ * Each shader starts silent, and so does one that was out of sight or
+ * covered. What else silences it is said, with the way back. Main thread, but for
  * {@link #onSilenced}.
  */
 final class SoundSwitch implements ShaderViewManager.SoundListener {
 	/** What a turn keeps; the end of the process does not. */
-	public static final class State extends ViewModel {
+	public static final class State extends AndroidViewModel {
 		// What runs, equal for the edits and the other files of a shader.
 		@Nullable
 		private Object picture;
 		private boolean has;
 		private boolean on;
-		// What took the sound and is not said yet.
-		@Nullable
-		private volatile Loss loss;
+		// What took the sound and is not said yet, or 0.
+		@StringRes
+		private volatile int loss;
+		// The newest screen's, to say it.
+		private Runnable tell;
+		// Also while nothing sounds, as paused, or no screen is there.
+		private final BroadcastReceiver headphones = new BroadcastReceiver() {
+			@Override
+			public void onReceive(Context context, Intent intent) {
+				loss = R.string.sound_off_headphones;
+				tell.run();
+			}
+		};
+
+		public State(@NonNull Application app) {
+			super(app);
+		}
+
+		private void turn(boolean on) {
+			if (on == this.on) {
+				return;
+			}
+			this.on = on;
+			if (on) {
+				ContextCompat.registerReceiver(getApplication(), headphones,
+						new IntentFilter(
+								AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+						ContextCompat.RECEIVER_NOT_EXPORTED);
+			} else {
+				getApplication().unregisterReceiver(headphones);
+			}
+		}
+
+		@Override
+		protected void onCleared() {
+			turn(false);
+		}
 	}
 
 	private final AppCompatActivity activity;
@@ -54,6 +94,7 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 	private boolean turned;
 	// Before the first plan of a screen nothing ran on it yet.
 	private boolean ran;
+	private boolean covered;
 	// The action of the picture, while it is alone, and what it says.
 	private int action;
 	@StringRes
@@ -70,20 +111,21 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		inKeys = activity.findViewById(R.id.tool_sound);
 		picture = activity.findViewById(R.id.preview);
 		state = new ViewModelProvider(activity).get(State.class);
+		state.tell = this::tellLoss;
 		// Also before anything sounds.
 		activity.setVolumeControlStream(AudioManager.STREAM_MUSIC);
 		inBar.setOnClickListener(v -> set(!state.on));
 		inKeys.setOnClickListener(v -> set(!state.on));
 		shaders.setSoundListener(this);
 		// The engine of a screen made again is a new one.
-		shaders.setAudible(state.on);
+		shaders.setAudible(state.on && state.loss == 0);
 		main.post(this::tellLoss);
 		update();
 	}
 
 	private void set(boolean on) {
-		state.loss = null;
-		state.on = on;
+		state.loss = 0;
+		state.turn(on);
 		shaders.setAudible(on);
 		if (said != null) {
 			Message.dismiss(said);
@@ -127,24 +169,23 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 	// Kept, not posted alone: a turn may come before it is said.
 	@Override
 	public void onSilenced(@NonNull Loss why) {
-		// Out of sight: leave() says what that means.
-		if (why != Loss.GONE) {
-			state.loss = why;
-			main.post(this::tellLoss);
-		}
+		state.loss = why == Loss.APP
+				? R.string.sound_off_app
+				: R.string.sound_off_failed;
+		main.post(this::tellLoss);
 	}
 
 	private void tellLoss() {
-		Loss why = state.loss;
-		if (why == null || turned) {
+		int why = state.loss;
+		if (why == 0 || turned) {
 			return;
 		}
+		boolean was = state.on;
 		set(false);
-		said = say(switch (why) {
-			case APP -> R.string.sound_off_app;
-			case HEADPHONES -> R.string.sound_off_headphones;
-			default -> R.string.sound_off_failed;
-		});
+		if (!was) {
+			return;
+		}
+		said = say(why);
 		Message.hold(said.setAction(R.string.turn_on, v -> set(true)));
 	}
 
@@ -156,9 +197,20 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		}
 	}
 
+	/** The shader is hidden, and rests, or is seen again: then silent. */
+	void setCovered(boolean covered) {
+		this.covered = covered;
+		if (covered) {
+			set(false);
+		} else {
+			update();
+		}
+	}
+
 	/** Show what holds now, as when a picture or Full screen came or went. */
 	void update() {
-		boolean there = state.has && shaders.showsPicture();
+		boolean there = state.has && !covered &&
+				shaders.showsPicture();
 		show(inBar, there);
 		show(inKeys, there && state.on);
 		inBar.setChecked(state.on);

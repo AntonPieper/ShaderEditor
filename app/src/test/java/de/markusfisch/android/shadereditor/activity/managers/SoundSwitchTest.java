@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Intent;
 import android.media.AudioManager;
 import android.os.Looper;
 import android.view.View;
@@ -99,6 +100,10 @@ public class SoundSwitchTest {
 		write(new File(folder, "other.frag"), "void main() {}\n");
 		write(new File(folder, "notes.md"), "# Notes\n");
 		volume(5);
+		// As the manifest of androidx.core gives it before Android 13.
+		var app = RuntimeEnvironment.getApplication();
+		Shadows.shadowOf(app).grantPermissions(app.getPackageName() +
+				".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION");
 		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
@@ -173,13 +178,48 @@ public class SoundSwitchTest {
 		sounds(true);
 		assertSilent();
 		tap();
-		open("notes.md");
-		// Its picture runs on beside a note, and so does the sound.
-		assertTrue(pictures().showsPicture());
-		assertHeard();
 		pictures().showNothing();
 		assertFalse(audible());
 		assertFalse(shows(R.id.bar_sound));
+	}
+
+	// A note hides the shader, which rests there.
+	@Test
+	public void underANoteItIsSilentAndStaysSo() {
+		sounds(true);
+		tap();
+		assertTrue(plays());
+		open("notes.md");
+		assertTrue(pictures().showsPicture());
+		assertFalse(audible());
+		assertFalse(shows(R.id.bar_sound));
+		open("Harp/main.frag");
+		assertTrue(shows(R.id.bar_sound));
+		assertSilent();
+		assertNull(message());
+	}
+
+	@Test
+	public void underTheListItIsSilentAndStaysSo() {
+		sounds(true);
+		tap();
+		listener().onSilenced(Loss.APP);
+		settle();
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		for (int i = 0; i < 2; ++i) {
+			frame.openShaders();
+			settle();
+			assertFalse(audible());
+			assertFalse(shows(R.id.bar_sound));
+			// Its way back would let out what is not seen.
+			assertNull(message());
+			screen.get().getOnBackPressedDispatcher().onBackPressed();
+			settle();
+			assertTrue(shows(R.id.bar_sound));
+			assertSilent();
+			tap();
+			assertTrue(plays());
+		}
 	}
 
 	@Test
@@ -202,8 +242,6 @@ public class SoundSwitchTest {
 	public void outOfSightItFallsSilentAndSaysNothing() {
 		sounds(true);
 		tap();
-		// The engine tells it before the screen knows.
-		listener().onSilenced(Loss.GONE);
 		screen.pause().stop();
 		assertFalse(audible());
 		screen.start().resume();
@@ -233,14 +271,13 @@ public class SoundSwitchTest {
 	@Test
 	public void whatTakesTheSoundIsSaidWithTheWayBack() {
 		sounds(true);
-		for (Loss why : new Loss[]{Loss.APP, Loss.HEADPHONES, Loss.FAILED}) {
+		for (Loss why : new Loss[]{Loss.APP, Loss.FAILED}) {
 			tap();
 			listener().onSilenced(why);
 			settle();
 			assertSilent();
 			Snackbar said = message();
 			assertEquals(text(why == Loss.APP ? R.string.sound_off_app
-					: why == Loss.HEADPHONES ? R.string.sound_off_headphones
 					: R.string.sound_off_failed), words(said));
 			// Once, at once, whatever the screen reader reads.
 			assertEquals(View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE,
@@ -284,11 +321,46 @@ public class SoundSwitchTest {
 		sounds(true);
 		tap();
 		ReflectionHelpers.setField(sound(), "turned", true);
-		listener().onSilenced(Loss.HEADPHONES);
+		unplug();
 		screen.recreate();
 		awaitOpen("Harp/main.frag");
 		assertEquals(text(R.string.sound_off_headphones), words(message()));
 		assertFalse(audible());
+	}
+
+	// Paused, no loudspeaker is open; Play must not open the phone's own.
+	@Test
+	public void headphonesPulledOutWhileItIsPausedSilenceIt() {
+		sounds(true);
+		tap();
+		pictures().setPaused(true);
+		screen.recreate();
+		awaitOpen("Harp/main.frag");
+		sounds(true);
+		assertTrue(audible());
+		unplug();
+		settle();
+		assertSilent();
+		assertEquals(text(R.string.sound_off_headphones), words(message()));
+		pictures().setPaused(false);
+		settle();
+		assertSilent();
+	}
+
+	@Test
+	public void headphonesMatterOnlyWhileItIsOn() {
+		sounds(true);
+		unplug();
+		settle();
+		assertNull(message());
+		assertEquals(0, listening());
+		tap();
+		assertEquals(1, listening());
+		tap();
+		assertEquals(0, listening());
+		tap();
+		screen.pause().stop().destroy();
+		assertEquals(0, listening());
 	}
 
 	@Test
@@ -392,6 +464,26 @@ public class SoundSwitchTest {
 	private void assertHeard() {
 		assertTrue(audible());
 		assertTrue(isChecked());
+	}
+
+	// Whether a sound the engine has is heard: not where it rests.
+	private boolean plays() {
+		return audible() && !(boolean) ReflectionHelpers.getField(
+				ReflectionHelpers.getField(engine(), "sound"), "paused");
+	}
+
+	private static void unplug() {
+		RuntimeEnvironment.getApplication().sendBroadcast(new Intent(
+				AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	private static long listening() {
+		return Shadows.shadowOf(RuntimeEnvironment.getApplication())
+				.getRegisteredReceivers().stream()
+				.filter(r -> r.intentFilter.hasAction(
+						AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+				.count();
 	}
 
 	private boolean isChecked() {

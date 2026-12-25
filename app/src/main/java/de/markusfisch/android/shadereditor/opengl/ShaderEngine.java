@@ -68,8 +68,8 @@ public final class ShaderEngine {
 		}
 
 		// Called on any thread: the sound setAudible() let out is silent,
-		// as why says. After a lost context too, a host has to let it out
-		// again.
+		// as why says, until a host lets it out again. Not told for a lost
+		// context, after which it is silent too.
 		default void onSilenced(@NonNull SoundPlayer.Loss why) {
 		}
 
@@ -432,8 +432,8 @@ public final class ShaderEngine {
 	}
 
 	// Any thread. Whether the sound of what runs, if it has one, is heard.
-	// Silent until a host says so, and again when the context is lost: see
-	// Listener.onSilenced().
+	// Silent until a host says so, and again when the context is lost or
+	// something else silences it: see Listener.onSilenced().
 	public void setAudible(boolean audible) {
 		sound.setAudible(audible);
 	}

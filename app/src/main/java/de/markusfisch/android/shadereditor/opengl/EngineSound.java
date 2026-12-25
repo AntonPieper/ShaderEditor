@@ -31,7 +31,7 @@ final class EngineSound implements SoundTexture.Samples {
 	private boolean sourcesPaused;
 
 	// told and silenced are run on any thread: when problems() or
-	// runs() has news, and when it is silent other than by setAudible().
+	// runs() has news, and when something else silences it.
 	EngineSound(@NonNull EngineHost host, @NonNull EngineInputs inputs,
 			@NonNull SoundContext.Factory contexts, @NonNull Runnable told,
 			@NonNull Consumer<SoundPlayer.Loss> silenced) {
@@ -115,11 +115,9 @@ final class EngineSound implements SoundTexture.Samples {
 
 	// The context is gone, as when the app is out of sight: silent until
 	// the host says so again.
-	void lost() {
-		synchronized (this) {
-			end();
-		}
-		silence(SoundPlayer.Loss.GONE);
+	synchronized void lost() {
+		end();
+		audible = false;
 	}
 
 	synchronized void restart() {
