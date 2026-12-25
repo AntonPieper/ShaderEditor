@@ -41,6 +41,58 @@ public class PreparationTest {
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
 
+	// A .txt that is no shader is words to draw, read as a picture is; a
+	// pass of that name is not one any more.
+	@Test
+	public void aTextFileIsAPictureOfItsWords() {
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines(
+						"#version 300 es",
+						"#pragma se input \"words.txt\"",
+						"uniform sampler2D words;",
+						MAIN))
+				.put("words.txt", "Sand\nWater\n"));
+		assertTrue(preparation.diagnostics().isEmpty());
+		RenderPlan.Input input = preparation.plan().passes().get(0).inputs()
+				.get(0);
+		assertEquals(Source.image(path("words.txt")), input.source());
+		assertEquals(RenderPlan.Sampling.IMAGE, input.sampling());
+		assertEquals(1, preparation.plan().passes().size());
+	}
+
+	// The name says it, in any case of letters; bytes that are no text are
+	// an error as before.
+	@Test
+	public void whatATxtHoldsDoesNotMakeItAPass() {
+		Preparation shader = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines(
+						"#pragma se input \"W.TXT\"",
+						"uniform sampler2D words;",
+						MAIN))
+				.put("W.TXT", MAIN));
+		assertTrue(shader.diagnostics().isEmpty());
+		assertEquals(1, shader.plan().passes().size());
+		Preparation binary = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines(
+						"#pragma se input \"w.txt\"",
+						"uniform sampler2D words;",
+						MAIN))
+				.put("w.txt", new byte[]{0, (byte) 0xff, 0}));
+		assertNull(binary.plan());
+	}
+
+	@Test
+	public void aMissingTextFileIsSaid() {
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines(
+						"#pragma se input \"words.txt\"",
+						"uniform sampler2D words;",
+						MAIN)));
+		assertNull(preparation.plan());
+		assertTrue(preparation.diagnostics().get(0).message()
+				.contains("words.txt"));
+	}
+
 	@Test
 	public void plansDiamondWithResolvedInputs() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
