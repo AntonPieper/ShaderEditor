@@ -16,8 +16,6 @@ import android.view.ViewGroup;
 import android.widget.ListView;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import org.junit.Test;
@@ -49,6 +47,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // A folder with a main shader is that shader, on the real screen.
 @RunWith(RobolectricTestRunner.class)
@@ -596,7 +595,9 @@ public class DrawerProjectTest extends DrawerOnScreen {
 			before[0] = first();
 			shut();
 		});
-		assertTrue(before[0] > 0);
+		// Closed, the page stands at the shader.
+		openDrawer();
+		assertTrue(before[0] > SheetPage.HEADS);
 		assertEquals(before[0], first());
 	}
 
@@ -605,15 +606,19 @@ public class DrawerProjectTest extends DrawerOnScreen {
 				.findFirstVisibleItemPosition();
 	}
 
-	// The slide needs drawn frames.
 	private void openAtOnce() {
-		screen.<DrawerLayout>findViewById(R.id.drawer_layout)
-				.openDrawer(GravityCompat.START, false);
+		shaders().open();
 	}
 
 	private void shut() {
-		screen.<DrawerLayout>findViewById(R.id.drawer_layout)
-				.closeDrawer(GravityCompat.START, false);
+		shaders().close();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertFalse(shaders().isShown());
+	}
+
+	private ListHolder shaders() {
+		return ReflectionHelpers.<BarFrame>getField(screen, "frame")
+				.shaders();
 	}
 
 	// The app starts on a project's file after its process ended; before
