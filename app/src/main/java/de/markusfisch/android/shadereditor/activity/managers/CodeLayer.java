@@ -126,12 +126,6 @@ final class CodeLayer {
 		View focus = layout.findFocus();
 		if (!front) {
 			focused = editorFragment.hasCodeFocus();
-			// A finger on it lets go, or its long press comes over the sheet.
-			long now = SystemClock.uptimeMillis();
-			MotionEvent cancel = MotionEvent.obtain(now, now,
-					MotionEvent.ACTION_CANCEL, 0, 0, 0);
-			layout.dispatchTouchEvent(cancel);
-			cancel.recycle();
 		}
 		layout.setDescendantFocusability(front
 				? ViewGroup.FOCUS_BEFORE_DESCENDANTS
@@ -143,6 +137,15 @@ final class CodeLayer {
 			editorFragment.focusCode();
 		} else if (focus != null) {
 			focus.clearFocus();
+		}
+		if (!front) {
+			// A finger on it lets go, or its long press comes over the sheet.
+			// After the focus: a word held would ask for the keyboard.
+			long now = SystemClock.uptimeMillis();
+			MotionEvent cancel = MotionEvent.obtain(now, now,
+					MotionEvent.ACTION_CANCEL, 0, 0, 0);
+			layout.dispatchTouchEvent(cancel);
+			cancel.recycle();
 		}
 	}
 

@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,7 +20,6 @@ import com.google.android.material.button.MaterialButton;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
-import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 
@@ -77,9 +75,6 @@ final class BarFoot implements FullScreenBar {
 				screen, false);
 		screen.addView(over);
 		((FittingLinearLayout) over).setFits(BarFoot::fitHint);
-		((TextView) sheet.bar().findViewById(R.id.bar_shaders)).setTextSize(
-				TypedValue.COMPLEX_UNIT_PX,
-				CodeSwitch.wordSize(activity.getResources()));
 		hint = over.findViewById(R.id.full_screen_foot_hint);
 		adjust = over.findViewById(R.id.full_screen_foot_adjust);
 		adjust.setOnClickListener(v -> tapAdjust.run());

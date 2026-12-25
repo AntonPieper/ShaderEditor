@@ -41,6 +41,8 @@ public class ExampleCoverageTest {
 				+ "has it, and the notes library Add input writes reads it; "
 				+ "no example does yet");
 		EXEMPT.put("soundSample", "where a sound is, which no example has yet");
+		EXEMPT.put("canSave", "a game with its own Save and Open buttons, which "
+				+ "no example has yet");
 		EXEMPT.put("runtime", "new from upstream; a wallpaper example follows separately");
 	}
 

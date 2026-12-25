@@ -46,6 +46,11 @@ interface ListHolder {
 	/** Shows around the list what listing lets one do. */
 	void show(@NonNull Listing listing);
 
+	/** Whether Open has a button of its own; else the menu has it. */
+	default boolean hasOpen() {
+		return true;
+	}
+
 	/** Whether Last opened stands there already, above the list. */
 	default boolean hasRecent() {
 		return false;

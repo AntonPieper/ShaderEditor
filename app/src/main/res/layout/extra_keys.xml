@@ -255,7 +255,8 @@
 			<de.markusfisch.android.shadereditor.widget.CodeSwitch
 				android:id="@+id/tool_code_switch"
 				android:layout_width="@dimen/typing_row"
-				android:layout_height="match_parent" />
+				android:layout_height="match_parent"
+				android:src="@drawable/ic_code" />
 		</LinearLayout>
 	</LinearLayout>
 </de.markusfisch.android.shadereditor.widget.KeysLayout>

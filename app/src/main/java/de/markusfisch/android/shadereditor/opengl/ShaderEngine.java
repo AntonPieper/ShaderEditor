@@ -70,6 +70,12 @@ public final class ShaderEngine {
 		// as another app or the person took it, or the context is gone.
 		default void onSilenced() {
 		}
+
+		// Called on the GL thread when a finger left a place for which the
+		// se ask pass says Save (save) or Open. The app does it; the shader
+		// learns nothing of it.
+		default void onAsk(boolean save) {
+		}
 	}
 
 	public interface PassWatcher {
@@ -379,7 +385,12 @@ public final class ShaderEngine {
 	private final FrameRateReport rate = new FrameRateReport();
 	private boolean wasPaused;
 	// The request drawn last in this context, and the one told settled.
-	private int framed;
+	private volatile int framed;
+	// How far the finger of a tap may move, in pixels; 0 where the app
+	// cannot save and open.
+	private volatile float tapSlop;
+	// Whether the build that draws has an se ask pass to read.
+	private volatile boolean asking;
 	private int settled;
 	@NonNull
 	private volatile Limit limit = new Limit(1f, false);
@@ -820,6 +831,8 @@ public final class ShaderEngine {
 		}
 		// Time and frame number start again with the histories.
 		if (renderSizeChanged) {
+			// What the finger went down on is elsewhere now.
+			inputs.cancelTap();
 			thumbnails.onFramesLost();
 			timer.restart();
 			if (createCurrentTargets(goesOn) && !goesOn) {
@@ -883,6 +896,8 @@ public final class ShaderEngine {
 				builtins == null ||
 				!renderPipeline.hasSurfaceProgram() ||
 				!build.hasTargets()) {
+			asking = false;
+			inputs.cancelTap();
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			if (watching.get() == null) {
 				stopWatching();
@@ -899,6 +914,10 @@ public final class ShaderEngine {
 		boolean rests = rests();
 		boolean paused = this.paused;
 		inputs.setPaused(paused, now);
+		asking = canSave() && build.asks();
+		if (paused) {
+			inputs.release();
+		}
 		boolean pauseChanged = paused != wasPaused;
 		wasPaused = paused;
 		if (pauseChanged && !paused) {
@@ -990,6 +1009,7 @@ public final class ShaderEngine {
 		}
 		var frame = inputs.capture(draw, now, fTimeMax);
 		frame.soundSample = sound.heard(draw, soundSeconds(frame));
+		frame.canSave = canSave();
 		// Once for every program the frame draws.
 		sources.update(now);
 		// Watched, the pictures are read from the textures: drawing to the
@@ -1007,6 +1027,9 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
+		if (frame.tap >= 0) {
+			answerTap(build, revision.number(), frame);
+		}
 		if (timed) {
 			timer.finish();
 		}
@@ -1168,6 +1191,7 @@ public final class ShaderEngine {
 		inputs.goOn(state.clock, revision.shader().origin(), now);
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
 		frame.soundSample = state.sample;
+		frame.canSave = canSave();
 		sources.update(now);
 		if (!build.resume(renderPipeline, builtins, frame, state, paused)) {
 			drop();
@@ -1218,8 +1242,44 @@ public final class ShaderEngine {
 	}
 
 	public void pointer(@NonNull Touch touch) {
-		inputs.post(touch);
+		// A picture that stands does not see a touch, so it asks nothing.
+		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
+				framed);
 		changed(Change.TOUCH);
+		if (waits) {
+			// Also where nothing else would draw the frame.
+			requestRender();
+		}
+	}
+
+	// Any thread, for a host that can save and open the state of what
+	// runs: canSave is 1 for a shader with a past, and a tap asks its
+	// se ask pass. slop: how far the finger of a tap may move, in pixels.
+	public void setTapSlop(float slop) {
+		tapSlop = slop;
+		requestRender();
+	}
+
+	private boolean canSave() {
+		return tapSlop > 0 && passes.remembers();
+	}
+
+	// GL thread, after a frame was drawn with the finger of a tap still
+	// down: reads what se ask says of that place, once, and lets it go.
+	private void answerTap(@NonNull PlanRuntime build, int revision,
+			@NonNull FrameInputs frame) {
+		inputs.release(frame.touches);
+		// The frame without it.
+		requestRender();
+		var listener = this.listener;
+		if (frame.tap != revision || !canSave() || listener == null) {
+			return;
+		}
+		int pixel = build.readAsk();
+		boolean save = (pixel & 0xff) > 127;
+		if (save || (pixel >> 8 & 0xff) > 127) {
+			listener.onAsk(save);
+		}
 	}
 
 	public void offset(float x, float y) {
@@ -1714,6 +1774,8 @@ public final class ShaderEngine {
 	private void discardContextResources() {
 		clearConfiguration();
 		passes = RunningPasses.NONE;
+		asking = false;
+		inputs.cancelTap();
 		shaders.contextLost();
 		took = false;
 		captured = null;

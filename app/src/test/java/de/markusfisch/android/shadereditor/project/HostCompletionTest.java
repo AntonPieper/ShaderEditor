@@ -121,6 +121,16 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void theAskPassIsAShaderAndHasNoOptions() {
+		assertEquals(List.of("Blur.frag", "bright.frag", "ink.frag",
+				"seed.frag", "textures/", "../"), words("#pragma se ask \"|"));
+		assertEquals(List.of(), words("#pragma se ask \"seed.frag\" |"));
+		assertEquals(path("fx/seed.frag"), HostCompletion.namedOn(
+				"#pragma se ask \"seed.frag\"", INK,
+				HostCompletionTest::list).path());
+	}
+
+	@Test
 	public void aLoopNamesTheOtherShaders() {
 		assertEquals("#pragma se loop 8 \"|", choose("#pragma se loop |", "8"));
 		assertEquals(List.of("Blur.frag", "bright.frag", "seed.frag",
@@ -358,7 +368,7 @@ public class HostCompletionTest {
 	@Test
 	public void offersTheCommands() {
 		assertEquals(List.of("input", "pass", "output", "loop",
-						"control", "sound"),
+						"control", "sound", "ask"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));

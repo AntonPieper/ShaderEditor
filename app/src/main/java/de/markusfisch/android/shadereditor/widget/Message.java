@@ -6,6 +6,7 @@ import android.content.ContextWrapper;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
@@ -227,12 +228,14 @@ public final class Message {
 	 * tablet). Only text that would fill more than half of the screen
 	 * is cut, so that the code stays to be seen and the action stays
 	 * on the screen. Every message of an action passes here, which also
-	 * has it {@link #touchable read when touched} and as it appears.
+	 * has it {@link #touchable read when touched} and as it appears, and
+	 * {@link #uncover to be seen} over the picture alone.
 	 */
 	@NonNull
 	public static Snackbar whole(@NonNull Snackbar bar) {
 		touchable(bar);
 		keep(bar);
+		uncover(bar);
 		// Polite, as Material has it, it waits until TalkBack has read all
 		// the code, focused as the screen comes back, and any touch before
 		// that drops it.
@@ -243,6 +246,23 @@ public final class Message {
 		int half = bar.getContext().getResources()
 				.getDisplayMetrics().heightPixels / 2;
 		return bar.setTextMaxLines(Math.max(2, half / text.getLineHeight()));
+	}
+
+	// Android composes no part of the window where only the SurfaceView of
+	// the picture is, and finds those parts while it lays out. Material
+	// shows a bar after that, so over a screen with nothing else it is
+	// there, takes touches, and is not seen: have it looked at again.
+	private static void uncover(@NonNull Snackbar bar) {
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onShown(Snackbar shown) {
+				View view = shown.getView();
+				ViewParent parent = view.getParent();
+				if (parent != null) {
+					parent.requestTransparentRegion(view);
+				}
+			}
+		});
 	}
 
 	/**
@@ -259,9 +279,9 @@ public final class Message {
 
 	@NonNull
 	private static View root(@NonNull Activity activity) {
-		// The open drawer lies over the screen, the message over both.
-		View bar = activity.findViewById(R.id.navigation_bar);
-		View root = activity.findViewById(bar != null && bar.isShown()
+		// The list of all shaders lies over the screen, the message over
+		// both.
+		View root = activity.findViewById(listFoot(activity) != null
 				? android.R.id.content
 				: R.id.main_coordinator);
 		if (root == null) {
@@ -272,14 +292,34 @@ public final class Message {
 				: activity.findViewById(android.R.id.content);
 	}
 
+	// What stands at the foot of the list of all shaders while that is in
+	// front: the drawer's buttons; in the page "New", also while it has given
+	// way to a scroll, or the ground of the bar and the keyboard.
+	@Nullable
+	private static View listFoot(@NonNull Activity activity) {
+		View bar = activity.findViewById(R.id.navigation_bar);
+		if (bar != null) {
+			return bar.isShown() ? bar : null;
+		}
+		View top = activity.findViewById(R.id.page_top);
+		if (top == null || !top.isShown()) {
+			return null;
+		}
+		View make = activity.findViewById(R.id.navigation_new);
+		View field = activity.findViewById(R.id.navigation_search_bar);
+		return make.getVisibility() != View.GONE &&
+				field.getVisibility() != View.VISIBLE
+				? make
+				: activity.findViewById(R.id.page_foot);
+	}
+
 	// The strip behind the navigation bar grows with the keyboard, so
 	// a message is above both; the extra keys are above that strip.
 	@Nullable
 	private static View anchor(@NonNull Activity activity) {
-		// New and Open of the drawer, while they are to be seen.
-		View bar = activity.findViewById(R.id.navigation_bar);
-		if (bar != null && bar.isShown()) {
-			return bar;
+		View list = listFoot(activity);
+		if (list != null) {
+			return list;
 		}
 		// The uppermost at the foot: tuning, Find, the row of the keys, the
 		// bar.

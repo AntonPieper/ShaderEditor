@@ -178,6 +178,7 @@
 	<string name="date_time">Jahr, Monat, Tag und Zeit in Sekunden</string>
 	<string name="daytime">Stunde, Minute und Sekunden</string>
 	<string name="start_random">Zufallswert von 0.0 bis 1.0, beim Laden gesetzt</string>
+	<string name="can_save">Ob hier Zustände gespeichert und geöffnet werden: 1 oder 0</string>
 	<string name="media_volume_level">Medienlautstärke von 0.0 bis 1.0</string>
 	<string name="microphone_amplitude">Pegel am Mikrofon von 0.0 bis 1.0</string>
 	<string name="sound_sample">In einem Ton-Shader das erste Sample des gerechneten Blocks, in einem Bild das gerade hörbare</string>
@@ -395,6 +396,7 @@
 	<string name="nav_untitled">Unbenannt</string>
 	<string name="nav_open_folder">Ordner öffnen</string>
 	<string name="nav_open">Öffnen</string>
+	<string name="nav_up">Einen Ordner höher</string>
 	<string name="nav_open_folder_more">Ordner öffnen…</string>
 	<string name="nav_open_file_more">Datei öffnen…</string>
 	<string name="nav_import_zip">Zip importieren…</string>
@@ -1188,6 +1190,7 @@
 	<string name="state_unsaved">Nicht gespeichert · %s</string>
 	<string name="state_opened">%s geöffnet</string>
 	<string name="state_saved_from">%1$s, gespeichert aus %2$s</string>
+	<string name="state_nothing_saved">Noch keine gespeicherten Zustände</string>
 	<string name="state_not_from_title">Nicht von diesem Shader</string>
 	<string name="state_not_from">„%1$s“ wurde aus %2$s gespeichert und kann hier nicht laufen.</string>
 	<string name="state_no_fit_title">%s passt nicht</string>
@@ -1235,6 +1238,8 @@
 	<string name="said_snapshot_not_copied">%1$s lässt sich nicht kopieren: %2$s</string>
 	<string name="said_snapshot_not_published">die Kopie fürs Hintergrundbild lässt sich nicht speichern</string>
 	<string name="said_snapshot_not_removed">die Kopie fürs Hintergrundbild lässt sich nicht entfernen</string>
+	<string name="said_ask_no_pass">%1$s ist kein lesbarer Shader, deshalb speichert und öffnet ein Tippen hier nichts</string>
+	<string name="said_ask_size">%1$s muss in jedem Bild genau ein Pixel zeichnen, deshalb speichert und öffnet ein Tippen hier nichts; schreib darin nur #pragma se pass size=1x1</string>
 	<string name="said_no_listing">dieser Speicher kann keine Ordner auflisten</string>
 	<string name="said_read_only_storage">dieser Speicher ist schreibgeschützt</string>
 	<string name="said_read_only_folder">dieser Ordner ist schreibgeschützt</string>

@@ -292,7 +292,7 @@ How it is applied: one switch, at activity creation. The theme is always `Theme.
 
 **Menus take their surface explicitly.** The library's menu default, `colorSurfaceContainer`, is `se_surface_1`, the drawer panel's own colour, so a menu opened over the drawer would not stand out. Every menu therefore draws `colorSurfaceContainerHigh` itself: the main menu through `background_menu`; the drawer's row and order menus and every spinner list through `background_popup` (the theme's `popupMenuBackground` and the spinner style), which adds a hairline in `colorOutlineVariant`. Both have 16 dp corners.
 
-Fixed colours exist because of the picture: a surface that takes the device's colour would be a third colour source over it. `colorTertiary` and its container are set to the neutral values too, so that no component falls back to a tint. Pressed and focused states are the library's ripple (`?selectableItemBackground`), never a colour of ours.
+Fixed colours exist because of the picture: a surface that takes the device's colour would be a third colour source over it. `colorTertiary` and its container are set to the neutral values too, so that no component falls back to a tint. Pressed and focused states are the library's ripple (`?selectableItemBackground`), never a colour of ours, but for the focus in the bar and the page's top row: a ring of 2 dp in `colorPrimary` (`focus_ring`), as the ripple's shade cannot be told from the bar.
 
 ### 6.2 Translucency levels
 
@@ -380,7 +380,7 @@ Never colour alone: every state has an icon or a shape, and a spoken text.
 | Changed outside | `ic_sync_problem` in `se_warning` | changed |
 | Read-only | `ic_lock`, 16 dp, dim; the word "Read-only" where there is a second line | read-only |
 | Disabled | Content at 38 %, nothing else | (the platform's) |
-| Pressed, focused | The library's ripple and focus ring | – |
+| Pressed, focused | The library's ripple and focus ring; in the bar and the page's top row a ring of 2 dp in the accent | – |
 
 ### 6.7 Motion
 
@@ -404,7 +404,7 @@ Every changed string changes in all five languages (AGENTS 15); a rule about Eng
 ### 6.9 System bars and insets
 
 - Edge to edge on every screen, with the current API (`EdgeToEdge.enable`), not the deprecated flags in `SystemBarMetrics`.
-- **`Code` in the bar** is a tile of 52 × 32 dp (48 × 28 in landscape) with 10 dp corners over its word in 11 sp, which grows by at most 1.3, as does Shaders', so that the name keeps its room. Lit it is `colorPrimaryContainer`; hollow it has a 1.5 dp `colorOutline` and no fill, as the fill alone differs too little from the bar.
+- **`Code` in the bar** is a tile of 52 × 32 dp (48 × 28 in landscape) with 10 dp corners over its word in 11 sp, which grows by at most 1.3, as does Shaders', so that the name keeps its room. `Code` and `Shaders` look the same in the same state: lit the tile is `colorPrimaryContainer`, else the sign stands alone, with no outline: with one, what is not lit stood out as much as what is.
 - The code reaches up to the status bar, whose area keeps no level of its own over dimmed code; without code before the picture it gets `se_bars_ground`. Status bar icons are always light.
 - The gesture bar has no background of its own. With three-button navigation, or under the extra keys, the strip is the bar level.
 - On screens without a picture the bars are `colorSurface` with a hairline under the toolbar.
