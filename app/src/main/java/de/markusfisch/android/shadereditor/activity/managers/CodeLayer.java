@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
-import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
@@ -18,6 +17,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.opengl.PictureLimit;
+import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 
 /**
@@ -80,7 +80,7 @@ final class CodeLayer {
 		}
 		reach();
 		float to = shown ? 1 : 0;
-		if (!animates(layout) || !layout.isLaidOut()) {
+		if (!Motion.animates(layout) || !layout.isLaidOut()) {
 			setThere(to);
 			return;
 		}
@@ -215,12 +215,5 @@ final class CodeLayer {
 				? Color.TRANSPARENT
 				: ContextCompat.getColor(statusbar.getContext(),
 						R.color.se_bars_ground));
-	}
-
-	/** Whether the user lets things move. */
-	static boolean animates(@NonNull View view) {
-		return Settings.Global.getFloat(view.getContext()
-						.getContentResolver(),
-				Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
 	}
 }

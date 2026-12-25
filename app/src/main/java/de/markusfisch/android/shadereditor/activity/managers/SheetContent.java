@@ -29,6 +29,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.PathName;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
@@ -111,10 +112,8 @@ public final class SheetContent {
 		setSeen(List.of());
 	}
 
-	// The first row of the page can be scrolled away.
 	private <T extends View> T find(int id) {
-		return sheet instanceof SheetPage page ? page.find(id)
-				: sheet.findViewById(id);
+		return SheetPage.find(sheet, id);
 	}
 
 	// What shows the list of all shaders: the page goes there itself.
@@ -199,8 +198,11 @@ public final class SheetContent {
 		for (Projects.Seen one : shown) {
 			View tile = inflater.inflate(R.layout.sheet_seen_tile, seen, false);
 			FileNameView name = tile.findViewById(R.id.seen_name);
-			// The library, which has no kind, is no name of a shader.
-			name.setName(nameOf(one));
+			// As the list's pictures: a shader without its ending, and the
+			// whole name to hear.
+			name.setTwoLines(true);
+			name.setName(Naming.shown(nameOf(one)));
+			tile.setContentDescription(nameOf(one));
 			byte[] png = one.png();
 			if (png != null) {
 				((ImageView) tile.findViewById(R.id.seen_picture))

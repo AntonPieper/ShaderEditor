@@ -17,6 +17,8 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.TextView;
 
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -574,6 +576,10 @@ public class OverviewPageTest {
 			before = at;
 		}
 		assertFalse(reads(R.id.sheet_close));
+		// Else it is met before the path, as large as the screen.
+		assertFalse(reads(R.id.sheet_shader));
+		openShader();
+		assertTrue(reads(R.id.sheet_shader));
 	}
 
 	@Test
@@ -741,6 +747,92 @@ public class OverviewPageTest {
 		assertTrue(state(), page().find(R.id.sheet_seen_head).isShown());
 		assertTrue(state(), bottom(R.id.page_top) <=
 				at(R.id.sheet_seen_head)[1] + 1);
+	}
+
+	// A picture is a shader without its ending, there as in the list.
+	@Test
+	public void lastOpenedCallsAShaderAsTheListDoes() throws IOException {
+		start(5);
+		list();
+		View tile = ((ViewGroup) view(R.id.sheet_seen)).getChildAt(0);
+		assertEquals("s0", String.valueOf(((TextView) tile.findViewById(
+				R.id.seen_name)).getText()));
+		assertEquals("s0.frag", String.valueOf(
+				tile.getContentDescription()));
+	}
+
+	// What stands over the rows and the shader hides them from a finger too.
+	@Test
+	public void aTapBesideTheButtonsOfTheListDoesNothing()
+			throws IOException {
+		start(60);
+		listTop();
+		int[] open = at(R.id.navigation_open);
+		List<float[]> places = new ArrayList<>();
+		places.add(new float[]{(open[0] +
+				view(R.id.navigation_open).getWidth() +
+				at(R.id.navigation_search)[0]) / 2f,
+				at(R.id.navigation_bar)[1] +
+						view(R.id.navigation_bar).getHeight() / 2f});
+		for (int x : new int[]{60, 200, 350}) {
+			places.add(new float[]{dp(x), window() - dp(10)});
+		}
+		int[] path = at(R.id.navigation_header);
+		for (float across : new float[]{.5f, .8f, .99f}) {
+			for (float down : new float[]{.1f, .5f, .9f}) {
+				places.add(new float[]{path[0] + across *
+						view(R.id.navigation_header).getWidth(), path[1] +
+						down * view(R.id.navigation_header).getHeight()});
+			}
+		}
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		ProjectPath before = files.file().getPath();
+		for (float[] place : places) {
+			tap(place[0], place[1]);
+			settle();
+			String is = place[0] + ", " + place[1];
+			assertAtList(is);
+			assertEquals(is, before, files.file().getPath());
+			assertFalse(is, page().isHeld());
+		}
+	}
+
+	// Sideways the drawer can come over the open sheet.
+	@Test
+	public void theSheetUnderTheDrawerIsKeptOverATurn() throws IOException {
+		start(60);
+		turn(true);
+		openShader();
+		drawer(true);
+		assertTrue(sheet().isOpen());
+		drawer(false);
+		turn(true);
+		assertTrue(sheet().isOpen());
+		// With what else can be done in it: the list was in front.
+		view(R.id.sheet_more).performClick();
+		settle();
+		drawer(true);
+		turn(false);
+		assertAtList("turned");
+		assertFalse(view(R.id.sheet_list).isShown());
+		back();
+		assertClosed();
+	}
+
+	private void drawer(boolean open) {
+		DrawerLayout layout = screen.get().findViewById(R.id.drawer_layout);
+		if (open) {
+			layout.openDrawer(GravityCompat.START);
+		} else {
+			layout.closeDrawer(GravityCompat.START);
+		}
+		for (int i = 0; i < 60; ++i) {
+			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+					Duration.ofMillis(16));
+			layout.computeScroll();
+		}
+		settle();
 	}
 
 	private static boolean says(View view, String text) {

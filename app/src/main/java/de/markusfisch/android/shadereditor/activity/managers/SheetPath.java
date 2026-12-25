@@ -83,8 +83,7 @@ final class SheetPath {
 		scroll = sheet.findViewById(R.id.sheet_scroll);
 		page = sheet instanceof SheetPage upright ? upright : null;
 		handle = sheet.findViewById(R.id.sheet_handle);
-		rest = page != null ? page.find(R.id.sheet_rest)
-				: sheet.findViewById(R.id.sheet_rest);
+		rest = SheetPage.find(sheet, R.id.sheet_rest);
 		name = new Grown(bar.findViewById(R.id.bar_name),
 				rest.findViewById(R.id.sheet_name));
 		line = new Grown(bar.findViewById(R.id.bar_line),

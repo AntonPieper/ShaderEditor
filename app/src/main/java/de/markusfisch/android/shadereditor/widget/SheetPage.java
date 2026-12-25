@@ -35,7 +35,8 @@ import de.markusfisch.android.shadereditor.R;
  * ({@link PageRows}); between them everything only moves and fades. Raised
  * it is as high as the window, with room above for the shader; else as high
  * as what it shows of that, which is what a finger pulls up. Main thread
- * only.
+ * only. It is one class because its box, its touches and its place in the
+ * list are laid out from the same measures.
  */
 public final class SheetPage extends FrameLayout implements SearchColumn {
 	/** The rows that stand before those of the list. */
@@ -156,6 +157,11 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		for (View ground : new View[]{plain, foot, strip}) {
 			ground.setBackground(new ColorDrawable(plainColor));
 		}
+		// Rows lie behind these too, and get no touch that is meant for
+		// none. Not clickable: a screen reader would stop there.
+		for (View over : new View[]{top, tools, strip}) {
+			over.setOnTouchListener((v, event) -> true);
+		}
 		// Rows go on under it.
 		tools.setBackground(new LayerDrawable(new Drawable[]{
 				new ColorDrawable(plainColor), tools.getBackground()}));
@@ -165,6 +171,12 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	public <T extends View> T find(int id) {
 		T found = column.findViewById(id);
 		return found != null ? found : findViewById(id);
+	}
+
+	/** The view with id in sheet, which is a page or, sideways, none. */
+	public static <T extends View> T find(@NonNull View sheet, int id) {
+		return sheet instanceof SheetPage page ? page.find(id)
+				: sheet.findViewById(id);
 	}
 
 	/** What stands under the bar at the list: the ground, and the buttons. */

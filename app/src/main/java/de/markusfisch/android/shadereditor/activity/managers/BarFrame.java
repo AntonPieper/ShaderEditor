@@ -17,6 +17,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
@@ -154,7 +155,7 @@ public final class BarFrame implements Frame {
 				fullScreen.isActive());
 		shaderViewManager.setOnPictureListener(this::showSwitch);
 		editorFragment.setOnCodeShownListener(shown -> {
-			code.limit(!shown && CodeLayer.animates(drawerLayout));
+			code.limit(!shown && Motion.animates(drawerLayout));
 			foot.update();
 		});
 	}

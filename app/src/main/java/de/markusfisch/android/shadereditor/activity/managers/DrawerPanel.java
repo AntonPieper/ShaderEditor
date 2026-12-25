@@ -111,13 +111,13 @@ final class DrawerPanel implements ListHolder {
 				}
 				focusBeforeOpening = null;
 				back.setEnabled(true);
-				kept.open = kept.all = true;
+				kept.all = true;
 			}
 
 			@Override
 			public void onDrawerClosed(@NonNull View view) {
 				back.setEnabled(false);
-				kept.open = kept.all = false;
+				kept.all = false;
 				list.gone();
 			}
 		});
@@ -127,7 +127,6 @@ final class DrawerPanel implements ListHolder {
 			boolean open = drawerLayout.isDrawerOpen(drawer);
 			back.setEnabled(open);
 			kept.all = open;
-			kept.open |= open;
 			codeIsDefaultFocus(!open);
 			if (open) {
 				list.shownAgain();

@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.os.SystemClock;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -13,6 +12,8 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
+
+import de.markusfisch.android.shadereditor.view.Motion;
 
 /**
  * The rows of one list of the {@link SheetPage}: the open shader, the list's
@@ -134,18 +135,12 @@ public final class PageRows extends KeptFocusLayout {
 	}
 
 	private void go(int by) {
-		if (animates()) {
+		if (Motion.animates(list)) {
 			list.smoothScrollBy(0, by);
 		} else {
 			list.scrollBy(0, by);
 			changed(RecyclerView.SCROLL_STATE_IDLE);
 		}
-	}
-
-	private boolean animates() {
-		return Settings.Global.getFloat(list.getContext()
-						.getContentResolver(),
-				Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
 	}
 
 	// Between the shader and the list it ends at one of them.
