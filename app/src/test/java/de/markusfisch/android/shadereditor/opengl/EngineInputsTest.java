@@ -107,6 +107,23 @@ public class EngineInputsTest {
 		assertEquals(7.5f, inputs.capture(6500000000L, 3f).runtime, EPSILON);
 	}
 
+	// A touch handed on only as it lifted, as one held at the side of the
+	// screen: one frame still has its finger.
+	@Test
+	public void aLiftHandedOnLateIsSeenByAFrame() {
+		var inputs = new EngineInputs();
+		inputs.resize(100, 100);
+		inputs.restart(1f, 0L);
+		inputs.capture(0L, 3f);
+		inputs.post(touch(MotionEvent.ACTION_DOWN, 5f, 25f, 5f));
+		inputs.post(touch(MotionEvent.ACTION_UP, 5f, 25f, 5f), 0, 1, true);
+		var frame = inputs.capture(0L, 3f);
+		assertEquals(1, frame.pointerCount);
+		assertTrue(frame.touchBegan);
+		inputs.release(frame.touches);
+		assertEquals(0, inputs.capture(0L, 3f).pointerCount);
+	}
+
 	// A touch stays where it was on the surface when the quality or the
 	// size changes without another touch event, and so does a pass's
 	// pixel coordinate of it: (50, 25) on a 100x100 surface is
