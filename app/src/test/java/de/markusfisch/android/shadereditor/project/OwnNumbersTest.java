@@ -192,7 +192,7 @@ public class OwnNumbersTest {
 		OpenProject.Moment moment = disk.project.moment();
 		MemoryProjectFiles copy = new MemoryProjectFiles();
 		copy.writable = true;
-		String[] problem = {"not answered"};
+		Object[] problem = {"not answered"};
 		moment.copyTo(copy, List.of(path("main.frag")), moment.numbers(
 				(read, entry) -> of(read, true, disk.project.unsaved()),
 				path("main.frag")),
@@ -333,7 +333,8 @@ public class OwnNumbersTest {
 		};
 		String[] problem = {null};
 		disk.project.moment().copyTo(full, List.of(path("main.frag")),
-				problems -> problem[0] = problems.get(path("main.frag")));
+				problems -> problem[0] = problems.get(path("main.frag"))
+						.english());
 		disk.settle();
 
 		assertEquals("it does not fit into memory", problem[0]);

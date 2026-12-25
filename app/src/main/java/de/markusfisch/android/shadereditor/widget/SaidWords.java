@@ -29,9 +29,11 @@ public final class SaidWords {
 
 	@NonNull
 	public static String of(@NonNull Context context, @NonNull Said said) {
-		List<Object> args = new ArrayList<>(said.values());
-		if (said.then() != null) {
-			args.add(of(context, said.then()));
+		List<Object> args = new ArrayList<>();
+		for (Object value : said.values()) {
+			args.add(value instanceof Said inner
+					? of(context, inner)
+					: value);
 		}
 		return context.getString(id(said.kind()), args.toArray());
 	}
@@ -147,6 +149,32 @@ public final class SaidWords {
 			case TEXT_DAMAGED -> R.string.said_text_damaged;
 			case TEXT_TOO_LARGE -> R.string.said_text_too_large;
 			case NOT_A_JOURNAL -> R.string.said_not_a_journal;
+			case ONLY_FOLDERS -> R.string.said_only_folders;
+			case FOLDER_UNAVAILABLE -> R.string.said_folder_unavailable;
+			case SHADER_GONE -> R.string.said_shader_gone;
+			case CANNOT_OPEN -> R.string.said_cannot_open;
+			case UNKNOWN_PROJECT -> R.string.said_unknown_project;
+			case NOT_OPENABLE -> R.string.said_not_openable;
+			case NOT_TEXT -> R.string.said_not_text;
+			case ONE_FILE -> R.string.said_one_file;
+			case ONTO_ITSELF -> R.string.said_onto_itself;
+			case OPEN_OR_UNSAVED -> R.string.said_open_or_unsaved;
+			case ALREADY_THERE -> R.string.said_already_there;
+			case NOT_FOLLOWED -> R.string.said_not_followed;
+			case FOLDER_CLOSED -> R.string.said_folder_closed;
+			case OUT_OF_MEMORY -> R.string.said_out_of_memory;
+			case NOTHING_CREATED -> R.string.said_nothing_created;
+			case NO_ROOM_TO_COPY -> R.string.said_no_room_to_copy;
+			case NOT_LISTED_NAME -> R.string.said_not_listed_name;
+			case NAME_NOT_COPIED -> R.string.said_name_not_copied;
+			case NAMED -> R.string.said_named;
+			case ALSO -> R.string.said_also;
+			case NO_LIBRARY_LISTING -> R.string.said_no_library_listing;
+			case NOT_OPENED_FILE -> R.string.said_not_opened_file;
+			case NOT_READ_FILE -> R.string.said_not_read_file;
+			case NOT_OPEN_FOLDER -> R.string.said_not_open_folder;
+			case NO_FILES_TO_SEND -> R.string.said_no_files_to_send;
+			case WAS_CLOSED -> R.string.said_was_closed;
 			case REASON -> R.string.said_reason;
 		};
 	}

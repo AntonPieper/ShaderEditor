@@ -23,6 +23,7 @@ import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -214,7 +215,7 @@ final class LibraryPicking {
 		holds.look(from, opened -> {
 			OpenProject looked = opened.project();
 			if (looked == null) {
-				fail(name, String.valueOf(opened.problem()));
+				fail(name, SaidWords.of(activity, opened.problem()));
 				sheet.forget();
 				return;
 			}
@@ -266,7 +267,8 @@ final class LibraryPicking {
 			LibraryAdding.Look found = look[0];
 			// No sheet over another file than the one it is about.
 			if (!shows(file)) {
-				fail(source.name(), file.getPath() + " was closed");
+				fail(source.name(), SaidWords.of(activity, Said.of(
+					Said.Kind.WAS_CLOSED, file.getPath().toString())));
 				sheet.forget();
 				return;
 			}
@@ -305,7 +307,8 @@ final class LibraryPicking {
 			adding.add(key, now.getProject(), now.getPath(), home, source,
 					chosen, null);
 		} else {
-			fail(source.name(), file.getPath() + " was closed");
+			fail(source.name(), SaidWords.of(activity, Said.of(
+					Said.Kind.WAS_CLOSED, file.getPath().toString())));
 		}
 	}
 

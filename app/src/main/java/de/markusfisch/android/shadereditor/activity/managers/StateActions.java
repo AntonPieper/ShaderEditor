@@ -400,7 +400,7 @@ public final class StateActions {
 		} catch (OutOfMemoryError e) {
 			// A folder elsewhere takes the bytes only as a whole.
 			return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-					ProjectFiles.NO_MEMORY);
+					Said.of(Said.Kind.TOO_LARGE_FOR_DEVICE));
 		}
 	}
 
@@ -500,7 +500,8 @@ public final class StateActions {
 			OpenProject project = opened.project();
 			if (project == null) {
 				done.accept(activity.getString(R.string.nav_cannot_rename,
-						name(file), opened.problem()));
+						name(file),
+						SaidWords.of(activity, opened.problem())));
 				return;
 			}
 			project.rename(file, to, moved -> {

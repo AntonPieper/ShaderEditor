@@ -722,7 +722,7 @@ public class OpenProjectTest {
 		destination.writable = true;
 
 		Preparation preparation = prepare(project);
-		Map<ProjectPath, String> problems = await(done -> project.copyTo(
+		Map<ProjectPath, Said> problems = await(done -> project.copyTo(
 				destination, List.of(big, path("main.frag")), done));
 
 		assertNull(preparation.plan());
@@ -730,7 +730,7 @@ public class OpenProjectTest {
 				preparation.diagnostics().get(0).message().contains(
 						"big.glsl: it is too large"));
 		assertEquals("Could not read big.glsl: it is too large",
-				problems.get(big));
+				problems.get(big).english());
 		assertNull(problems.get(path("main.frag")));
 		assertNull(destination.text("big.glsl"));
 	}
@@ -753,7 +753,7 @@ public class OpenProjectTest {
 		assertTrue(new File(root, "swirl/lib/gone.glsl").delete());
 
 		boolean[] opened = {false};
-		String[] told = {"nothing"};
+		Object[] told = {"nothing"};
 		project.moment().copyBeside(() -> {
 			opened[0] = true;
 			return new DirectoryProjectFiles(root);
@@ -898,8 +898,9 @@ public class OpenProjectTest {
 
 	private String copyFolder(ProjectStore destination, String to) {
 		OpenProject project = open();
-		return await(done -> project.moment().copyBeside(() -> destination,
-				path("swirl"), path(to), true, noNumbers(), note(), done));
+		return english(await(done -> project.moment().copyBeside(
+				() -> destination, path("swirl"), path(to), true,
+				noNumbers(), note(), done)));
 	}
 
 	// What a list of the root shows.
@@ -992,7 +993,7 @@ public class OpenProjectTest {
 		Set<ProjectPath> paths = reads(moment, "main.frag");
 		MemoryProjectFiles copy = new MemoryProjectFiles();
 		copy.writable = true;
-		this.<Map<ProjectPath, String>>await(done ->
+		this.<Map<ProjectPath, Said>>await(done ->
 				moment.copyTo(copy, paths, done));
 		// It closes, as when the copy is shown, once all are read.
 		Boolean[] left = {null};
@@ -1889,7 +1890,7 @@ public class OpenProjectTest {
 		assertEquals(edited, journaled("main.frag"));
 		MemoryProjectFiles copy = new MemoryProjectFiles();
 		copy.writable = true;
-		Map<ProjectPath, String> copied = await(done -> project.copyTo(copy,
+		Map<ProjectPath, Said> copied = await(done -> project.copyTo(copy,
 				List.of(path("main.frag")), done));
 		assertNull(copied.get(path("main.frag")));
 		assertEquals(edited, new String(copy.read(path("main.frag")).bytes(),
@@ -1970,7 +1971,7 @@ public class OpenProjectTest {
 		assertEquals(tried, built(run.preparation(), "main.frag"));
 		MemoryProjectFiles copy = new MemoryProjectFiles();
 		copy.writable = true;
-		Map<ProjectPath, String> copied = await(done -> project.copyTo(copy,
+		Map<ProjectPath, Said> copied = await(done -> project.copyTo(copy,
 				List.of(path("main.frag")), done));
 		assertNull(copied.get(path("main.frag")));
 		save(project, true);
@@ -2344,12 +2345,12 @@ public class OpenProjectTest {
 		MemoryProjectFiles destination = new MemoryProjectFiles();
 		destination.writable = true;
 
-		Map<ProjectPath, String> problems = await(done -> restarted.copyTo(
+		Map<ProjectPath, Said> problems = await(done -> restarted.copyTo(
 				destination, List.of(a), done));
 		Preparation preparation = prepare(restarted);
 
 		// Not the stored text in place of the unsaved one.
-		assertTrue(problems.get(a), problems.get(a).contains(
+		assertTrue(problems.get(a).english(), problems.get(a).english().contains(
 				"cannot be recovered"));
 		assertNull(destination.text("a.glsl"));
 		assertNull(preparation.plan());
@@ -2647,7 +2648,7 @@ public class OpenProjectTest {
 		MemoryProjectFiles destination = new MemoryProjectFiles();
 		destination.writable = true;
 
-		Map<ProjectPath, String> problems = await(done -> {
+		Map<ProjectPath, Said> problems = await(done -> {
 			project.copyTo(destination, List.of(path("a.glsl")), done);
 			project.close();
 		});
@@ -2667,7 +2668,7 @@ public class OpenProjectTest {
 		MemoryProjectFiles destination = new MemoryProjectFiles();
 		destination.writable = true;
 
-		Map<ProjectPath, String> problems = await(done -> project.copyTo(
+		Map<ProjectPath, Said> problems = await(done -> project.copyTo(
 				destination, List.of(path("a.glsl")), done));
 
 		assertNotNull(problems.get(path("a.glsl")));
@@ -3091,10 +3092,11 @@ public class OpenProjectTest {
 		flush(project);
 
 		OpenProject gone = open(live(), locator ->
-				new SafProjects.Opened(null, null, "the folder is gone"));
+				new SafProjects.Opened(null, null,
+						Said.of(Said.Kind.FOLDER_GONE)));
 
 		assertEquals(new OpenProject.Storage(OpenProject.Access.UNAVAILABLE,
-				"the folder is gone"), gone.storage());
+				Said.of(Said.Kind.FOLDER_GONE)), gone.storage());
 		assertEquals(Set.of(path("a.glsl")), gone.unsaved());
 		assertEquals("mine", text(gone, "a.glsl"));
 	}
@@ -4205,7 +4207,7 @@ public class OpenProjectTest {
 		destination.writable = true;
 		destination.put("c.glsl", "taken");
 
-		Map<ProjectPath, String> problems = await(done -> project.copyTo(
+		Map<ProjectPath, Said> problems = await(done -> project.copyTo(
 				destination, List.of(path("a.glsl"), path("b.glsl"),
 						path("c.glsl"), path("gone.glsl")), done));
 
@@ -4229,11 +4231,12 @@ public class OpenProjectTest {
 		edit(project, document(project, "a.glsl", "stored"), "mine");
 		flush(project);
 		OpenProject gone = open(live(), locator ->
-				new SafProjects.Opened(null, null, "the folder is gone"));
+				new SafProjects.Opened(null, null,
+						Said.of(Said.Kind.FOLDER_GONE)));
 		MemoryProjectFiles destination = new MemoryProjectFiles();
 		destination.writable = true;
 
-		Map<ProjectPath, String> problems = await(done -> gone.copyTo(
+		Map<ProjectPath, Said> problems = await(done -> gone.copyTo(
 				destination, List.of(path("a.glsl")), done));
 
 		assertNull(problems.get(path("a.glsl")));
@@ -4733,7 +4736,7 @@ public class OpenProjectTest {
 		assertTrue(document.isModified());
 		MemoryProjectFiles copy = new MemoryProjectFiles();
 		copy.writable = true;
-		Map<ProjectPath, String> problems = await(done -> project.copyTo(
+		Map<ProjectPath, Said> problems = await(done -> project.copyTo(
 				copy, List.of(a), done));
 		assertNotNull(problems.get(a));
 		assertNull(copy.text("a.glsl"));
@@ -5403,7 +5406,7 @@ public class OpenProjectTest {
 				((OpenProject.Unsaved) asked).texts(), done));
 
 		assertEquals(new OpenProject.Refused(ProjectStore.Refusal.PARTIAL,
-				"half"), half);
+				Said.reason("half")), half);
 		assertEquals(FileTexts.Found.MISSING,
 				project.found(path("lib/a.glsl")));
 		assertEquals(Set.of(path("lib/b.glsl")), project.unsaved());
@@ -6555,14 +6558,14 @@ public class OpenProjectTest {
 		OpenProject project = open();
 		MemoryProjectFiles copy = new MemoryProjectFiles();
 		copy.writable = true;
-		Map<ProjectPath, String> problems = new HashMap<>();
+		Map<ProjectPath, Said> problems = new HashMap<>();
 
 		RoomKept.none(() -> {
 			project.copyTo(copy, List.of(path("a.glsl")), problems::putAll);
 			steps.settle();
 		});
 
-		assertTrue("" + problems, problems.get(path("a.glsl")).contains(
+		assertTrue("" + problems, problems.get(path("a.glsl")).english().contains(
 				"it is too large for this device"));
 		assertNull(copy.read(path("a.glsl")));
 	}

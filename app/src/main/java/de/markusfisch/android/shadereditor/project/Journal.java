@@ -1170,8 +1170,8 @@ final class Journal {
 	private static Recovered problem(ProjectPath path, Said problem,
 			boolean damaged) {
 		return new Recovered(null, null, -1,
-				Said.around(Said.Kind.NOT_RECOVERED, problem,
-						path.toString()), false, damaged);
+				Said.of(Said.Kind.NOT_RECOVERED, path.toString(), problem),
+				false, damaged);
 	}
 
 	private record Replayed(int revision, Text text) {

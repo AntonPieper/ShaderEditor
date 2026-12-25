@@ -59,7 +59,7 @@ public final class OpenProject {
 	}
 
 	// reason says why the storage is not available, else null.
-	public record Storage(Access access, String reason) {
+	public record Storage(Access access, Said reason) {
 	}
 
 	public static final class Build {
@@ -243,15 +243,6 @@ public final class OpenProject {
 			ProjectPath taken) implements Moved {
 		Refused(ProjectStore.Refusal refusal, Said said) {
 			this(refusal, said, null);
-		}
-
-		Refused(ProjectStore.Refusal refusal, String reason) {
-			this(refusal, Said.reason(reason), null);
-		}
-
-		Refused(ProjectStore.Refusal refusal, String reason,
-				ProjectPath taken) {
-			this(refusal, Said.reason(reason), taken);
 		}
 
 		public String reason() {
@@ -460,7 +451,7 @@ public final class OpenProject {
 	 * null.
 	 */
 	static OpenProject open(String id, ProjectStore store, ProjectPath lone,
-			String problem, ProjectSessions sessions, Executor worker,
+			Said problem, ProjectSessions sessions, Executor worker,
 			Executor main, Later later, long budget, FileTexts.Kept kept) {
 		Journal journal = sessions.journal(id);
 		if (journal == null) {
@@ -479,7 +470,7 @@ public final class OpenProject {
 			store = new ProjectStore() {
 				@Override
 				public Read read(ProjectPath path) {
-					return new Failed(problem);
+					return new Failed(problem.english());
 				}
 
 				@Override
@@ -793,9 +784,9 @@ public final class OpenProject {
 				? SourceText.decode(content.bytes()) : null;
 	}
 
-	public record Manifest(ProjectPath entry, String problem) {
+	public record Manifest(ProjectPath entry, Said problem) {
 		private static final Manifest NO_MEMORY = new Manifest(null,
-				ProjectFiles.NO_MEMORY);
+				Said.of(Said.Kind.TOO_LARGE_FOR_DEVICE));
 	}
 
 	/**
@@ -819,7 +810,7 @@ public final class OpenProject {
 	private static Manifest manifest(String folder, Content content) {
 		String text = SourceText.decode(content.bytes());
 		if (text == null) {
-			return new Manifest(null, "it is not text");
+			return new Manifest(null, Said.of(Said.Kind.NOT_TEXT));
 		}
 		ProjectParseResult<ProjectManifest> manifest =
 				ProjectManifest.parse(text);
@@ -827,7 +818,8 @@ public final class OpenProject {
 				? new Manifest(folder.isEmpty() ? manifest.value().entry()
 						: ProjectPath.of(folder + "/" +
 								manifest.value().entry()), null)
-				: new Manifest(null, manifest.diagnostic().message());
+				: new Manifest(null,
+						Said.reason(manifest.diagnostic().message()));
 	}
 
 	// The manifest of a folder completes the names of the files in the root
@@ -1155,8 +1147,8 @@ public final class OpenProject {
 	public Said unprotected() {
 		for (FileRecord record : records.values()) {
 			if (record.failure() != null) {
-				return Said.around(Said.Kind.UNPROTECTED, record.failure(),
-						record.path.toString());
+				return Said.of(Said.Kind.UNPROTECTED, record.path.toString(),
+						record.failure());
 			}
 		}
 		return unsynced != null ? unsynced : unscanned
@@ -1507,11 +1499,11 @@ public final class OpenProject {
 	 * when the project closes meanwhile.
 	 */
 	public void copyTo(ProjectStore destination, Collection<ProjectPath> paths,
-			Callback<Map<ProjectPath, String>> done) {
+			Callback<Map<ProjectPath, Said>> done) {
 		if (closed) {
-			Map<ProjectPath, String> problems = new LinkedHashMap<>();
+			Map<ProjectPath, Said> problems = new LinkedHashMap<>();
 			for (ProjectPath path : paths) {
-				problems.put(path, "the folder was closed");
+				problems.put(path, Said.of(Said.Kind.FOLDER_CLOSED));
 			}
 			anyMain.execute(() -> done.done(problems));
 			return;
@@ -1628,12 +1620,12 @@ public final class OpenProject {
 		 */
 		void copyBeside(Callable<ProjectStore> opening, ProjectPath from,
 				ProjectPath to, boolean folder, OwnNumbers.Source source,
-				Unzip.Unfinished note, Callback<String> done) {
+				Unzip.Unfinished note, Callback<Said> done) {
 			Edited current = new Edited(Map.of(), journaled, true,
 					store.walk());
 			Set<ProjectPath> unsaved = unsaved();
 			anyWorker.execute(() -> {
-				String problem;
+				Said problem;
 				try {
 					ProjectStore destination = opening.call();
 					OwnNumbers numbers = numbers(source, folder
@@ -1645,23 +1637,24 @@ public final class OpenProject {
 							: copy(from, to, null, current, numbers,
 									destination);
 				} catch (OutOfMemoryError e) {
-					problem = "it does not fit into memory";
+					problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 				} catch (Exception e) {
-					problem = e.getMessage();
+					problem = e.getMessage() != null
+							? Said.reason(e.getMessage()) : null;
 				}
-				String result = problem;
+				Said result = problem;
 				anyMain.execute(() -> done.done(result));
 			});
 		}
 
-		private String copyFolder(ProjectStore destination, ProjectPath from,
+		private Said copyFolder(ProjectStore destination, ProjectPath from,
 				ProjectPath to, Set<ProjectPath> unsaved, Edited current,
 				OwnNumbers numbers, Unzip.Unfinished note) {
 			// All of it is known first: nothing is made of what cannot be
 			// copied whole.
 			Set<ProjectPath> files = new LinkedHashSet<>();
 			List<ProjectPath> folders = new ArrayList<>();
-			String problem = find(store.walk(), from, files, folders);
+			Said problem = find(store.walk(), from, files, folders);
 			if (problem != null) {
 				return problem;
 			}
@@ -1673,22 +1666,22 @@ public final class OpenProject {
 			}
 			ProjectStore.NewFolder made = destination.newFolder(to);
 			if (made == null) {
-				return "nothing can be created in this folder";
+				return Said.of(Said.Kind.NOTHING_CREATED);
 			}
 			ProjectStore.Change change = made.begin();
 			if (change instanceof ProjectStore.Refused refused) {
-				return refused.reason();
+				return refused.said();
 			}
 			boolean whole = false;
 			try {
 				problem = note.note(made.at())
 						? fill(made, from, files, folders, current, numbers)
-						: "there is no room to copy it";
+						: Said.of(Said.Kind.NO_ROOM_TO_COPY);
 				whole = problem == null;
 			} finally {
 				if (!whole && made.undo()
 						instanceof ProjectStore.Refused left) {
-					problem += "; " + left.reason();
+					problem = Said.of(Said.Kind.ALSO, problem, left.said());
 				}
 				note.forget();
 			}
@@ -1696,11 +1689,12 @@ public final class OpenProject {
 		}
 
 		// Return why not everything in the folder is listed, or null.
-		private String find(ProjectStore read, ProjectPath folder,
+		private Said find(ProjectStore read, ProjectPath folder,
 				Set<ProjectPath> files, List<ProjectPath> folders) {
 			ProjectStore.Listing listing = read.list(folder);
 			if (!(listing instanceof ProjectStore.Entries entries)) {
-				return folder.getFileName() + " cannot be listed";
+				return Said.of(Said.Kind.NOT_LISTED_NAME,
+						folder.getFileName());
 			}
 			for (ProjectStore.Entry entry : entries.entries()) {
 				ProjectParseResult<ProjectPath> path = ProjectPath.parse(
@@ -1711,11 +1705,11 @@ public final class OpenProject {
 					if (entry.name().equals(".git")) {
 						continue;
 					}
-					return entry.name() + ": its name cannot be copied";
+					return Said.of(Said.Kind.NAME_NOT_COPIED, entry.name());
 				}
 				if (entry.folder()) {
 					folders.add(path.value());
-					String problem = find(read, path.value(), files, folders);
+					Said problem = find(read, path.value(), files, folders);
 					if (problem != null) {
 						return problem;
 					}
@@ -1727,7 +1721,7 @@ public final class OpenProject {
 		}
 
 		// Return why not all of it is in made and that has its name, or null.
-		private String fill(ProjectStore.NewFolder made, ProjectPath from,
+		private Said fill(ProjectStore.NewFolder made, ProjectPath from,
 				Set<ProjectPath> files, List<ProjectPath> folders,
 				Edited current, OwnNumbers numbers) {
 			ProjectStore into = new ProjectStore() {
@@ -1750,46 +1744,49 @@ public final class OpenProject {
 			};
 			int start = from.toString().length() + 1;
 			for (ProjectPath path : files) {
-				String problem = copy(path, ProjectPath.of(
+				Said problem = copy(path, ProjectPath.of(
 						path.toString().substring(start)), null, current,
 						numbers, into);
 				if (problem != null) {
-					return path.getFileName() + ": " + problem;
+					return Said.of(Said.Kind.NAMED, path.getFileName(),
+							problem);
 				}
 			}
 			for (ProjectPath folder : folders) {
 				if (made.createFolder(ProjectPath.of(folder.toString()
 						.substring(start))) instanceof
 						ProjectStore.Refused refused) {
-					return folder.getFileName() + ": " + refused.reason();
+					return Said.of(Said.Kind.NAMED, folder.getFileName(),
+							refused.said());
 				}
 			}
 			return made.end() instanceof ProjectStore.Refused refused
-					? refused.reason() : null;
+					? refused.said() : null;
 		}
 
 		/** See {@link OpenProject#copyTo}. */
 		public void copyTo(ProjectStore destination,
 				Collection<ProjectPath> paths,
-				Callback<Map<ProjectPath, String>> done) {
+				Callback<Map<ProjectPath, Said>> done) {
 			copyTo(destination, paths, OwnNumbers.NONE, done);
 		}
 
 		void copyTo(ProjectStore destination,
 				Collection<ProjectPath> paths, OwnNumbers numbers,
-				Callback<Map<ProjectPath, String>> done) {
+				Callback<Map<ProjectPath, Said>> done) {
 			List<ProjectPath> copied = new ArrayList<>(paths);
 			Edited current = new Edited(Map.of(), journaled, true,
 					store);
 			Map<ProjectPath, byte[]> made = new HashMap<>(manifests);
 			anyWorker.execute(() -> {
-				Map<ProjectPath, String> problems = new LinkedHashMap<>();
+				Map<ProjectPath, Said> problems = new LinkedHashMap<>();
 				for (ProjectPath path : copied) {
 					try {
 						problems.put(path, copy(path, path, made.get(path),
 								current, numbers, destination));
 					} catch (OutOfMemoryError e) {
-						problems.put(path, "it does not fit into memory");
+						problems.put(path,
+								Said.of(Said.Kind.OUT_OF_MEMORY));
 					}
 				}
 				anyMain.execute(() -> done.done(problems));
@@ -1798,14 +1795,14 @@ public final class OpenProject {
 
 		// Return why path is not written to destination, or null. manifest:
 		// what a copy has in its place, null for any other file.
-		private String copy(ProjectPath path, ProjectPath to, byte[] manifest,
+		private Said copy(ProjectPath path, ProjectPath to, byte[] manifest,
 				Edited current, OwnNumbers numbers,
 				ProjectStore destination) {
 			Text text = manifest == null ? texts.get(path) : null;
 			Said unstorable = text != null
 					? FileTexts.unstorable(text) : null;
 			if (unstorable != null) {
-				return unstorable.english();
+				return unstorable;
 			}
 			ProjectStore.Change change;
 			if (numbers.touches(path)) {
@@ -1817,12 +1814,12 @@ public final class OpenProject {
 				Read read = manifest != null ? new Content(manifest, "")
 						: current.readAlone(path);
 				if (!(read instanceof Content content)) {
-					return CapturedFiles.problem(path, read);
+					return Said.reason(CapturedFiles.problem(path, read));
 				}
 				change = destination.write(to, content.bytes(), null);
 			}
 			return change instanceof ProjectStore.Refused refused
-					? refused.reason() : null;
+					? refused.said() : null;
 		}
 
 		/**
@@ -1987,7 +1984,7 @@ public final class OpenProject {
 		Refused open = refusal(new Journal.Move(beside, besideTo));
 		if (open != null) {
 			main.execute(() -> done.done(new Refused(open.refusal(),
-					open.reason(), besideTo)));
+					open.said(), besideTo)));
 			return;
 		}
 		worker.execute(() -> {
@@ -1997,7 +1994,8 @@ public final class OpenProject {
 			main.execute(() -> {
 				if (taken) {
 					done.done(new Refused(ProjectStore.Refusal.EXISTS,
-							"there is already a " + besideTo, besideTo));
+							Said.of(Said.Kind.ALREADY_THERE,
+									besideTo.toString()), besideTo));
 					return;
 				}
 				// Nobody builds while one of the two has its new name.
@@ -2020,10 +2018,11 @@ public final class OpenProject {
 						rename(to, from, back -> both.done(
 								back instanceof Refused stuck
 										? new Refused(ProjectStore.Refusal.PARTIAL,
-										from + " is " + to + " now, but " +
-												beside + " could not follow (" +
-												refused.reason() + ") nor " + to +
-												" go back: " + stuck.reason())
+										Said.of(Said.Kind.NOT_FOLLOWED,
+												from.toString(), to.toString(),
+												beside.toString(),
+												refused.said(),
+												stuck.said()))
 										: naming(refused, besideTo)));
 					});
 				});
@@ -2282,18 +2281,19 @@ public final class OpenProject {
 		ProjectPath to = move.to();
 		if (lone != null) {
 			return new Refused(ProjectStore.Refusal.UNSUPPORTED,
-					"the project is this one file");
+					Said.of(Said.Kind.ONE_FILE));
 		} else if (to == null) {
 			return null;
 		} else if (move.touches(to)) {
 			return new Refused(ProjectStore.Refusal.FAILED,
-					"a file cannot move to where it is");
+					Said.of(Said.Kind.ONTO_ITSELF));
 		}
 		Journal.Move target = new Journal.Move(to, null);
 		for (FileRecord record : records.values()) {
 			if (target.touches(record.path)) {
 				return new Refused(ProjectStore.Refusal.EXISTS,
-						record.path + " is open or has unsaved text");
+						Said.of(Said.Kind.OPEN_OR_UNSAVED,
+								record.path.toString()));
 			}
 		}
 		return null;
