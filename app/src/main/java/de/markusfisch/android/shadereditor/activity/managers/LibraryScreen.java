@@ -82,6 +82,7 @@ import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 /**
@@ -1455,7 +1456,7 @@ public final class LibraryScreen implements ShaderScreen {
 		keyboardBeforeTuning = false;
 		if (!errors.isEmpty()) {
 			Message.show(activity, activity.getString(R.string.tuning_failed,
-					errors.get(0).message()));
+					SaidWords.of(activity, errors.get(0))));
 		}
 	}
 
@@ -2339,6 +2340,12 @@ public final class LibraryScreen implements ShaderScreen {
 				tuningEnded(errors);
 			}
 
+			// The shader is saved from the text the editor has.
+			@Override
+			public void onShowing() {
+				leaveNotMoved();
+			}
+
 			@Override
 			public void onShown(@NonNull ProjectFile file) {
 				states.shown(file);
@@ -2352,7 +2359,6 @@ public final class LibraryScreen implements ShaderScreen {
 						? opening : null;
 				opening = null;
 				drawer.setCameFrom(listFrom);
-				leaveNotMoved();
 				open = file;
 				file.setDrawing(drawing);
 				changedSinceRun = false;
@@ -2664,7 +2670,9 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// As when another shader is chosen: what was typed is saved first.
+	// One asked for before no longer comes.
 	private void leaveNotMoved() {
+		shaderManager.cancelAsked();
 		if (open == shaderManager) {
 			if (shaderManager.isModified()) {
 				shaderManager.saveShader();
@@ -2678,7 +2686,7 @@ public final class LibraryScreen implements ShaderScreen {
 		extraKeysManager.showFiles(
 				edited != null ? edited.getProject() : null,
 				edited != null ? edited.getPath() : null,
-				drawer.rowFiles(files::switchTo));
+				drawer.rowFiles(files.rowOpener));
 		if (!open.hasText()) {
 			frame.showOpen(open.getTitle(),
 					open instanceof NothingOpen none &&

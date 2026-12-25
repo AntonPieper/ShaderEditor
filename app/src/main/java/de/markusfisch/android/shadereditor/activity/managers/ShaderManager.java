@@ -33,7 +33,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.activity.LoadSampleActivity;
 import de.markusfisch.android.shadereditor.activity.PreviewActivity;
@@ -44,6 +46,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.io.ShaderSourceReader;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 // A database shader open in the editor, or text that becomes one when
@@ -82,6 +85,10 @@ public class ShaderManager implements OpenItem {
 	private final Runnable savedListener;
 
 	private long selectedShaderId = NO_SHADER;
+	// Counts the shaders asked for: only the last is shown.
+	private int asked;
+	// Whether the last is still to be shown.
+	private boolean awaited;
 	// The source of the selected shader in the database, as the editor
 	// shows it: without trailing white space, ShaderToy code converted.
 	@Nullable
@@ -338,11 +345,26 @@ public class ShaderManager implements OpenItem {
 
 	/** Another item is in the editor now: no shader is selected. */
 	public void deselect() {
+		cancelAsked();
 		selectedShaderId = NO_SHADER;
 		title = "";
 		isModified = false;
 		shaderListManager.setSelectedShaderId(NO_SHADER);
 		updatePendingCrashShaderId();
+	}
+
+	/** A shader asked for that is not shown yet no longer comes. */
+	public void cancelAsked() {
+		++asked;
+		arrived();
+	}
+
+	// What was asked for last is there, or does not come.
+	private void arrived() {
+		if (awaited) {
+			awaited = false;
+			editorFragment.setAwaiting(null);
+		}
 	}
 
 	public long getSelectedShaderId() {
@@ -498,7 +520,8 @@ public class ShaderManager implements OpenItem {
 					NO_SHADER,
 					activity.getString(R.string.new_shader_template),
 					1f,
-					activity.getString(R.string.add_shader));
+					activity.getString(R.string.add_shader),
+					false);
 			return;
 		}
 
@@ -506,7 +529,8 @@ public class ShaderManager implements OpenItem {
 		applyShader(id,
 				shader.fragmentShader(),
 				shader.quality(),
-				getTitle(shader));
+				getTitle(shader),
+				false);
 	}
 
 	@Override
@@ -726,8 +750,7 @@ public class ShaderManager implements OpenItem {
 		}
 		PreviewActivity.renderStatus.reset();
 		applyShader(NO_SHADER, shared.text(), 1f,
-				shared.name() != null ? shared.name() : DEFAULT_TITLE);
-		setModified(true);
+				shared.name() != null ? shared.name() : DEFAULT_TITLE, true);
 	}
 
 	private void showImportError() {
@@ -859,7 +882,29 @@ public class ShaderManager implements OpenItem {
 	private void applyShader(long shaderId,
 			@NonNull String text,
 			float quality,
-			@NonNull String toolbarTitle) {
+			@NonNull String toolbarTitle,
+			boolean unsaved) {
+		int ask = ++asked;
+		Document document = new Document(Text.of(text));
+		// The shader before stays selected as long as the editor shows it.
+		awaited = true;
+		// Its text is here: only its pages are made.
+		editorFragment.setAwaiting(() -> {
+		});
+		editorFragment.prepare(document, GlslSyntax.INSTANCE, null, -1, () -> {
+			if (ask == asked) {
+				arrived();
+			}
+			if (ask == asked && !activity.isDestroyed() &&
+					(!isModified() || saveShader())) {
+				showShader(shaderId, document, quality, toolbarTitle,
+						unsaved);
+			}
+		});
+	}
+
+	private void showShader(long shaderId, @NonNull Document text,
+			float quality, @NonNull String toolbarTitle, boolean unsaved) {
 		if (shownListener != null) {
 			shownListener.run();
 		}
@@ -873,7 +918,7 @@ public class ShaderManager implements OpenItem {
 		// The editor converts a text in ShaderToy's form as it shows it.
 		savedSource = editorFragment.getText();
 		shaderViewManager.setShader(savedSource, quality);
-		setModified(false);
+		setModified(unsaved);
 	}
 
 	// Only a shader stored in the database can be copied, deleted or be

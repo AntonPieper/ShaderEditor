@@ -32,6 +32,7 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
@@ -346,6 +347,12 @@ final class CodeViewSourceEditor {
 				return links;
 			}
 
+			@Nullable
+			@Override
+			public Said said(@NonNull String message) {
+				return view.said(message);
+			}
+
 			@NonNull
 			@Override
 			public Document document() {
@@ -467,8 +474,8 @@ final class CodeViewSourceEditor {
 	}
 
 	/** Show text in place of the old one, without history and errors. */
-	public void setText(@NonNull String text) {
-		show(new Document(Text.of(text)), GLSL);
+	public void setText(@NonNull Document text) {
+		show(text, GLSL);
 		view.setVersion(scope.version());
 		convert = true;
 		inserted.add(document.text());
@@ -512,6 +519,12 @@ final class CodeViewSourceEditor {
 		} else {
 			view.bringCaretIntoView();
 		}
+	}
+
+	/** Run shown once what showDocument will show is made: CodeView.prepare. */
+	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
+			@Nullable int[] scroll, int line, @NonNull Runnable shown) {
+		view.prepare(document, syntax, scroll, line, shown);
 	}
 
 	// What is in the document now is as it was written; only what is
@@ -599,6 +612,9 @@ final class CodeViewSourceEditor {
 	 * already before the caret.
 	 */
 	public void complete(@NonNull String word, int typed) {
+		if (view.drops()) {
+			return;
+		}
 		HostCompletion.Offer offer = hostOffer;
 		HostCompletion.Choice choice = offer != null &&
 				hostRevision == document.revision() &&
@@ -935,6 +951,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void undo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_undone, document::undo);
 		view.bringCaretIntoView();
 	}
@@ -944,6 +963,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void redo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_redone, document::redo);
 		view.bringCaretIntoView();
 	}

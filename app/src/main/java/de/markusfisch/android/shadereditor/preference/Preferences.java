@@ -50,6 +50,7 @@ public class Preferences {
 	public static final String IMPORT_DATABASE = "import_database";
 	public static final String EXPORT_DATABASE = "export_database";
 	public static final String SHOW_LINE_NUMBERS = "show_line_numbers";
+	public static final String RENDER_DOC_COMMENTS = "render_doc_comments";
 	public static final String MOVE_DATABASE = "move_database";
 	public static final String SHOW_EXTRA_KEYS = "show_extra_keys";
 	public static final String AUTO_HIDE_EXTRA_KEYS = "auto_hide_extra_keys";
@@ -110,6 +111,7 @@ public class Preferences {
 	private long lastOpenedShaderId = 0;
 	private boolean autoSave = true;
 	private boolean showLineNumbers = true;
+	private boolean renderDocComments;
 	private boolean showExtraKeys = true;
 	private boolean autoHideExtraKeys = true;
 	private boolean hideNativeSuggestions = true;
@@ -241,6 +243,9 @@ public class Preferences {
 		showLineNumbers = preferences.getBoolean(
 				SHOW_LINE_NUMBERS,
 				showLineNumbers);
+		renderDocComments = preferences.getBoolean(
+				RENDER_DOC_COMMENTS,
+				projectMode);
 		showExtraKeys = preferences.getBoolean(
 				SHOW_EXTRA_KEYS,
 				showExtraKeys);
@@ -577,6 +582,10 @@ public class Preferences {
 
 	public boolean showLineNumbers() {
 		return showLineNumbers;
+	}
+
+	public boolean renderDocComments() {
+		return renderDocComments;
 	}
 
 	// The shader a new install's database was made with, while it has no
