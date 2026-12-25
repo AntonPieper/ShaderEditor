@@ -91,8 +91,6 @@ import de.markusfisch.android.shadereditor.widget.TuningBar;
  * the database that was not moved, or nothing.
  */
 public final class LibraryScreen implements ShaderScreen {
-	// The message with the first steps stays long enough to be tapped.
-	private static final int GUIDE_MILLIS = 10_000;
 	// Reads which file of the library follows one that went.
 	private final ExecutorService newest =
 			Executors.newSingleThreadExecutor();
@@ -188,9 +186,12 @@ public final class LibraryScreen implements ShaderScreen {
 	private String writes;
 	// Text another app shared is being made a file.
 	private boolean shares;
-	// The file the person asked for, by key and path, until it is noted.
+	// The file the person asked for, by key and path, until it is shown.
 	@Nullable
 	private String opening;
+	// That file once it is shown, until it is known whether it runs.
+	@Nullable
+	private String opened;
 	// Keeps a file the app ended on from running by itself, and the message
 	// that says so while it shows.
 	private RunGuard guard;
@@ -1085,10 +1086,16 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
+		if (shareMore(intent)) {
+			return;
+		}
+		if (intent != null && !Intent.ACTION_MAIN.equals(intent.getAction())) {
+			// The app's icon asks for nothing else.
+			drawer.forgetTap();
+		}
 		if (asksFirstSteps(intent)) {
 			openFirstSteps();
-		} else if (!shareMore(intent) && !openZip(intent) &&
-				!openLinked(intent)) {
+		} else if (!openZip(intent) && !openLinked(intent)) {
 			shaderManager.handleSendText(intent);
 		}
 	}
@@ -1942,7 +1949,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (!movedGuide) {
 			Message.show(activity, movedMessage);
 		} else if (!Message.isHeld()) {
-			movedBar = Message.make(activity, movedMessage, GUIDE_MILLIS)
+			movedBar = Message.make(activity, movedMessage, Snackbar.LENGTH_LONG)
 					.setAction(R.string.first_steps, v -> openFirstSteps());
 			movedBar.addCallback(new Snackbar.Callback() {
 				@Override
@@ -1954,7 +1961,7 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				}
 			});
-			movedBar.show();
+			Message.hold(movedBar);
 		}
 	}
 
@@ -2314,9 +2321,9 @@ public final class LibraryScreen implements ShaderScreen {
 				listAsked = null;
 				listAskedFor = null;
 				// Another file came first: what was asked for no longer does.
-				if (!(files.key() + "/" + file.getPath()).equals(opening)) {
-					opening = null;
-				}
+				opened = (files.key() + "/" + file.getPath()).equals(opening)
+						? opening : null;
+				opening = null;
 				drawer.setCameFrom(listFrom);
 				leaveNotMoved();
 				open = file;
@@ -2404,17 +2411,26 @@ public final class LibraryScreen implements ShaderScreen {
 			public void onTapDecided(@NonNull ProjectFile file,
 					boolean runs) {
 				// The person asked for it and it runs: that is an opening.
-				if ((files.key() + "/" + file.getPath()).equals(opening)) {
-					if (runs) {
-						holds.projects().noteOpened(files.key(),
-								file.getPath());
-						drawer.loadRecent();
-					}
-					opening = null;
+				if (opened != null && runs) {
+					holds.projects().noteOpened(files.key(), file.getPath(),
+							null);
+					drawer.loadRecent();
 				}
+				opened = null;
 				if (!runs && open == file && !editorFragment.hasPage() &&
 						!editorFragment.isCodeVisible()) {
 					frame.toggleCodeVisibility();
+				}
+			}
+
+			// Before the next one asks for the way back to it.
+			@Override
+			public void onTapLeft(@NonNull ProjectFile file,
+					@NonNull Text text) {
+				if (opened != null) {
+					holds.projects().noteOpened(files.key(), file.getPath(),
+							text);
+					drawer.loadRecent();
 				}
 			}
 

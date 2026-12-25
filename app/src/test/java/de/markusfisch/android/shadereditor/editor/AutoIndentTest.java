@@ -43,6 +43,20 @@ public class AutoIndentTest {
 		assertEquals("\t\t", indentAt("x\n\ta /|\n"));
 	}
 
+	// What a comment says is no code, however it ends.
+	@Test
+	public void aCommentOpensNoLevel() {
+		for (String s : new String[]{"//", "// ", "////", "// ---- //",
+				"// a =", "// if (x) {", "// see (a", "a; // f(", "a; //",
+				"/* a ( */ b;", "/* a = */"}) {
+			assertEquals(s, "\t", indentAt("x\n\t" + s + "|\n"));
+		}
+		for (String s : new String[]{"if (a) { //", "a = // b", "f(a, // )",
+				"f( /* ) */"}) {
+			assertEquals(s, "\t\t", indentAt("x\n\t" + s + "|\n"));
+		}
+	}
+
 	@Test
 	public void aClosingBraceKeepsTheIndentation() {
 		assertEquals("\t\t", indentAt("x\n\t\t}|\n"));

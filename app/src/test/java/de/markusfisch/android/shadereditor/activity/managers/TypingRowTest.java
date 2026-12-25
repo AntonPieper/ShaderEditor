@@ -318,6 +318,21 @@ public class TypingRowTest {
 				files().file().getPath().toString()));
 	}
 
+	// Whether a file runs is read on a thread: here the next is opened as a
+	// rule before that is known of the one before.
+	@Test
+	public void theWayBackIsToTheShaderLeftAtOnceToo() throws Exception {
+		start();
+		drawer().openFile(files().key(), ProjectPath.of("other.frag"), null);
+		Screens.untilJust("other.frag is shown", () -> "other.frag".equals(
+				files().file().getPath().toString()));
+		tapped("glow.frag");
+		String back = screen.get().getString(R.string.a11y_back_to,
+				"other.frag");
+		until(() -> ReflectionHelpers.getField(keys().tools(), "back")
+				instanceof Act act && back.contentEquals(act.title()));
+	}
+
 	@Test
 	public void theMissingSemicolonIsOneTouch() throws Exception {
 		start();
@@ -348,16 +363,63 @@ public class TypingRowTest {
 	@Test
 	public void theSettingOffTakesTheSignsAlone() throws Exception {
 		start();
-		PreferenceManager.getDefaultSharedPreferences(screen.get()).edit()
-				.putBoolean(Preferences.SHOW_EXTRA_KEYS, false).commit();
-		ShaderEditorApp.preferences.update(screen.get());
-		keys().updateVisibility();
+		signsOff();
 		type("");
 		assertTrue(shows(R.id.tool_undo) && shows(R.id.tool_more) &&
 				shows(R.id.tool_code));
 		until(() -> items().getAdapter().getItemCount() == 0);
 		type("s");
 		until(() -> words() && "smoothstep(".equals(said(0)));
+	}
+
+	@Test
+	@Config(qualifiers = "+qwerty")
+	public void theSettingOffLeavesTune() throws Exception {
+		start();
+		signsOff();
+		for (boolean onScreen : new boolean[]{true, false}) {
+			view(R.id.extra_keys).getResources().getConfiguration()
+					.hardKeyboardHidden = onScreen
+					? Configuration.HARDKEYBOARDHIDDEN_YES
+					: Configuration.HARDKEYBOARDHIDDEN_NO;
+			keyboard(onScreen);
+			State.NUMBER.go(this);
+			tapAt(middle(R.id.tune));
+			assertTrue(shows(R.id.tuning_bar));
+			view(R.id.tuning_done).performClick();
+			settle();
+		}
+	}
+
+	@Test
+	public void aMessageLeavesTheTuningBarFree() throws Exception {
+		messageAboveTuning();
+	}
+
+	@Test
+	@Config(qualifiers = "w823dp-h411dp-land-xhdpi")
+	public void aMessageLeavesTheTuningBarFreeInLandscape() throws Exception {
+		messageAboveTuning();
+	}
+
+	private void messageAboveTuning() throws Exception {
+		start();
+		State.NUMBER.go(this);
+		view(R.id.tune).performClick();
+		settle();
+		assertTrue(shows(R.id.tuning_bar));
+		Message.letGo();
+		Snackbar message = Message.make(screen.get(), "Moved",
+				Snackbar.LENGTH_INDEFINITE).setAction("Undo", v -> {
+				});
+		message.show();
+		until(() -> message.isShown() && message.getView().getHeight() > 0);
+		settle();
+		int[] at = new int[2];
+		message.getView().getLocationOnScreen(at);
+		assertTrue(at[1] >= 0 && at[1] + message.getView().getHeight() <=
+				place(R.id.tuning_bar)[1]);
+		message.dismiss();
 	}
 
 	@Test
@@ -1180,11 +1242,13 @@ public class TypingRowTest {
 		frame();
 	}
 
+	private NavigationDrawer drawer() {
+		return ReflectionHelpers.getField(library(), "drawer");
+	}
+
 	private void tapped(String name) {
-		NavigationDrawer drawer = ReflectionHelpers.getField(library(),
-				"drawer");
 		ProjectPath path = ProjectPath.of(name);
-		drawer.openFile(files().key(), path, null);
+		drawer().openFile(files().key(), path, null);
 		Screens.until(name + " is open", () -> path.equals(
 				files().file().getPath()));
 		settle();
@@ -1206,6 +1270,13 @@ public class TypingRowTest {
 			frame();
 			return shown.getAsBoolean();
 		});
+	}
+
+	private void signsOff() {
+		PreferenceManager.getDefaultSharedPreferences(screen.get()).edit()
+				.putBoolean(Preferences.SHOW_EXTRA_KEYS, false).commit();
+		ShaderEditorApp.preferences.update(screen.get());
+		keys().updateVisibility();
 	}
 
 	private void keyboard(boolean open) {
