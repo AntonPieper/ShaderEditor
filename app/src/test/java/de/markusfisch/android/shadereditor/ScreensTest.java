@@ -3,6 +3,9 @@ package de.markusfisch.android.shadereditor;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import org.junit.FixMethodOrder;
 import org.junit.Rule;
 import org.junit.Test;
@@ -37,6 +40,23 @@ public class ScreensTest {
 		screen.close();
 		add.addShared("ebb.frag", "void main() {}\n");
 		assertTrue(add.awaits());
+	}
+
+	// What moves on the clock alone, one step after the other, as a slide:
+	// no message comes from elsewhere that would move the clock.
+	@Test
+	public void theClockGoesOnWhileNothingElseHappens() {
+		Handler main = new Handler(Looper.getMainLooper());
+		int[] steps = {0};
+		main.postDelayed(new Runnable() {
+			@Override
+			public void run() {
+				if (++steps[0] < 3) {
+					main.postDelayed(this, 100);
+				}
+			}
+		}, 100);
+		Screens.untilOnClock("three steps", () -> steps[0] == 3);
 	}
 
 	@Test

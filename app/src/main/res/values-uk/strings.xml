@@ -923,6 +923,15 @@
 	<string name="code">Код</string>
 	<string name="show_code">Показати код</string>
 	<string name="hide_code">Приховати код</string>
+	<string name="sound_turn_on">Увімкнути звук</string>
+	<string name="sound_turn_off">Вимкнути звук</string>
+	<string name="state_on">Увімкнено</string>
+	<string name="state_off">Вимкнено</string>
+	<string name="sound_off_app">Звук вимкнено: грає інший застосунок</string>
+	<string name="sound_off_headphones">Звук вимкнено: навушники від\'єднано</string>
+	<string name="sound_off_failed">Звук вимкнено: телефон зараз не може його відтворити</string>
+	<string name="sound_volume_zero">Гучність медіа: 0</string>
+	<string name="turn_on">Увімкнути</string>
 	<string name="tuning_building">Збирання</string>
 	<string name="fix_add_uniform_name">Додати uniform %1$s</string>
 	<string name="fix_add_uniform_short">Додати uniform</string>
@@ -1063,6 +1072,8 @@
 		<item quantity="other">Перейменовано %1$d місця · шейдер більше не збирається</item>
 	</plurals>
 	<string name="open_as_text">Відкрити як текст</string>
+	<string name="description_more">ще</string>
+	<string name="description_in_code">У коді</string>
 	<string name="markdown_cut">Показано лише перші 64 КБ.</string>
 	<string name="markdown_empty">Цей файл порожній.</string>
 	<string name="markdown_picture">Зображення</string>
@@ -1270,6 +1281,8 @@
 	<string name="first_steps_size">Розмір</string>
 	<string name="bar_fails">Помилка</string>
 	<string name="resolution">Роздільність</string>
+	<string name="picture">Зображення</string>
+	<string name="a11y_resolution">роздільність %1$s</string>
 	<string name="sheet_files">Файли</string>
 	<string name="last_opened_all">Усі</string>
 	<string name="full_screen_foot_hint">Торкайтеся картинки. «Назад» поверне цю панель.</string>

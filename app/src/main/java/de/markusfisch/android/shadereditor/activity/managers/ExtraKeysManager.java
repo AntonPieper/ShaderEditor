@@ -43,6 +43,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.KeysLayout;
 import de.markusfisch.android.shadereditor.widget.NameView;
+import de.markusfisch.android.shadereditor.widget.PictureKey;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 
 public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeListener {
@@ -101,6 +102,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	// What the released app has not: the tools and how all share the row.
 	@NonNull
 	private final TypingTools tools;
+	@NonNull
+	private final PictureKey picture;
 	// The items the strip was scrolled for.
 	private List<String> stoodFor = List.of();
 	@Nullable
@@ -194,6 +197,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		addLibrary = extraKeysView.findViewById(R.id.add_library);
 		semicolon = extraKeysView.findViewById(R.id.insert_semicolon);
 		tools = new TypingTools(extraKeysView);
+		picture = extraKeysView.findViewById(R.id.tool_picture);
 		nameForm = extraKeysView.findViewById(R.id.name_form);
 		nameForm.setOnClickListener(v -> {
 			if (name != null) {
@@ -657,6 +661,12 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		tools.setHost(edits, add, focus);
 	}
 
+	/** The key of the picture, for whom its values are known. */
+	@NonNull
+	PictureKey picture() {
+		return picture;
+	}
+
 	/** The tools, for what the bar at the foot has too. */
 	@NonNull
 	TypingTools tools() {
@@ -709,7 +719,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 						!ShaderEditorApp.preferences.autoHideExtraKeys());
 		boolean changed = shown !=
 				(extraKeysView.getVisibility() == View.VISIBLE);
-		extraKeysView.setVisibility(getVisibility(shown));
+		// Under what sends the keyboard away for a while the row keeps its
+		// room as the keyboard does, or the code would move.
+		boolean kept = projectMode && code && over && keyboard;
+		extraKeysView.setVisibility(kept ? View.INVISIBLE
+				: getVisibility(shown));
 		if (!shown) {
 			tools.closeList();
 		}

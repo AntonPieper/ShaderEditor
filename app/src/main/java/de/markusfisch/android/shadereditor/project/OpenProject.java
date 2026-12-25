@@ -376,6 +376,9 @@ public final class OpenProject {
 	private State announced;
 	private Executor executor;
 	private Runnable listener;
+	// Those under way, and what waits for the last of them.
+	private int refreshing;
+	private final List<Runnable> refreshed = new ArrayList<>();
 	private Runnable beforeReading;
 	private Runnable paused;
 	private boolean pausing;
@@ -777,6 +780,12 @@ public final class OpenProject {
 	// Changes go through the project.
 	public ProjectStore files() {
 		return store;
+	}
+
+	// Its files with what is unsaved, as they are now, to read off the main
+	// thread.
+	public ProjectFiles edited() {
+		return new Edited(snapshot(), journaled());
 	}
 
 	// The stored text of a small file, or null. Off the main thread.
@@ -1295,6 +1304,7 @@ public final class OpenProject {
 	public void refresh(Callback<Set<ProjectPath>> done) {
 		persist();
 		++generation;
+		++refreshing;
 		worker.execute(store::forgetListings);
 		Set<ProjectPath> reread = new HashSet<>();
 		// What runs is found once every check was taken.
@@ -1304,7 +1314,16 @@ public final class OpenProject {
 				++generation;
 				// What was found gone leaves memory.
 				trim();
-				updateRunning(() -> done.done(reread));
+				updateRunning(() -> {
+					done.done(reread);
+					if (--refreshing == 0) {
+						List<Runnable> waited = new ArrayList<>(refreshed);
+						refreshed.clear();
+						for (Runnable then : waited) {
+							then.run();
+						}
+					}
+				});
 			}
 		};
 		for (FileRecord record : new ArrayList<>(records.values())) {
@@ -2492,6 +2511,19 @@ public final class OpenProject {
 		changed();
 		persist();
 		reading.run();
+	}
+
+	/**
+	 * Run then once no {@link #refresh} is under way, as one is after the
+	 * app came back: what runs may still be of the files from before, and
+	 * {@link #prepare} drops a build unanswered when the new ones arrive.
+	 */
+	public void whenRefreshed(Runnable then) {
+		if (refreshing == 0) {
+			then.run();
+		} else {
+			refreshed.add(then);
+		}
 	}
 
 	// Reads no file beyond the largest text a document may have. done gets

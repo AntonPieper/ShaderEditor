@@ -57,19 +57,37 @@ public class SoftKeyboard {
 			show.run();
 			return;
 		}
-		view.getViewTreeObserver().addOnWindowFocusChangeListener(
-				new ViewTreeObserver.OnWindowFocusChangeListener() {
-					@Override
-					public void onWindowFocusChanged(boolean hasFocus) {
-						if (hasFocus) {
-							view.getViewTreeObserver()
-									.removeOnWindowFocusChangeListener(this);
-							if (view.isShown()) {
-								show.run();
-							}
-						}
+		class Wait implements ViewTreeObserver.OnWindowFocusChangeListener,
+				View.OnAttachStateChangeListener {
+			@Override
+			public void onWindowFocusChanged(boolean hasFocus) {
+				if (hasFocus) {
+					end();
+					if (view.isShown()) {
+						show.run();
 					}
-				});
+				}
+			}
+
+			@Override
+			public void onViewAttachedToWindow(@NonNull View v) {
+			}
+
+			@Override
+			public void onViewDetachedFromWindow(@NonNull View v) {
+				end();
+			}
+
+			// While attached, view's observer is the window's.
+			private void end() {
+				view.getViewTreeObserver()
+						.removeOnWindowFocusChangeListener(this);
+				view.removeOnAttachStateChangeListener(this);
+			}
+		}
+		Wait wait = new Wait();
+		view.addOnAttachStateChangeListener(wait);
+		view.getViewTreeObserver().addOnWindowFocusChangeListener(wait);
 	}
 
 	/**
@@ -97,7 +115,8 @@ public class SoftKeyboard {
 		int usual = window.getAttributes().softInputMode;
 		window.setSoftInputMode(usual |
 				WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-		View view = window.getDecorView();
+		// Not the decor view, which a screen made again keeps.
+		View view = window.findViewById(R.id.main_layout);
 		// Posted: the input method manager is told of the focus after the
 		// views are.
 		whenWindowFocused(view, () -> view.post(() -> {
@@ -171,7 +190,8 @@ public class SoftKeyboard {
 	/**
 	 * Show the keyboard for view, which has the focus, again after a sheet,
 	 * once the window has the focus. The room held for it is released when
-	 * it is there, or when it does not come.
+	 * it is there, or when it does not come: refused, or the window loses
+	 * the focus first, as when another screen comes over it.
 	 */
 	public static void showAgain(@NonNull View view) {
 		if (room(view) != null) {
@@ -179,27 +199,44 @@ public class SoftKeyboard {
 		}
 		// Posted, as in restore(). The root, as view may be hidden by then.
 		View root = view.getRootView();
-		whenWindowFocused(root, () -> root.post(() -> {
-			InputMethodManager imm = (InputMethodManager) view.getContext()
-					.getSystemService(Context.INPUT_METHOD_SERVICE);
-			boolean asked = view.isShown() && imm != null &&
-					imm.showSoftInput(view, 0, new ResultReceiver(
-							new Handler(Looper.getMainLooper())) {
-						@Override
-						protected void onReceiveResult(int result,
-								Bundle data) {
-							if (result != InputMethodManager.RESULT_SHOWN &&
-									result != InputMethodManager
-											.RESULT_UNCHANGED_SHOWN) {
-								notReturning(root);
+		whenWindowFocused(root, () -> {
+			releaseOnFocusLoss(root);
+			root.post(() -> {
+				InputMethodManager imm = (InputMethodManager) view.getContext()
+						.getSystemService(Context.INPUT_METHOD_SERVICE);
+				boolean asked = view.isShown() && imm != null &&
+						imm.showSoftInput(view, 0, new ResultReceiver(
+								new Handler(Looper.getMainLooper())) {
+							@Override
+							protected void onReceiveResult(int result,
+									Bundle data) {
+								if (result != InputMethodManager.RESULT_SHOWN &&
+										result != InputMethodManager
+												.RESULT_UNCHANGED_SHOWN) {
+									notReturning(root);
+								}
 							}
+						});
+				// Open already, it sends no insets anymore.
+				if (!asked || isOpen(root)) {
+					notReturning(root);
+				}
+			});
+		});
+	}
+
+	private static void releaseOnFocusLoss(@NonNull View root) {
+		root.getViewTreeObserver().addOnWindowFocusChangeListener(
+				new ViewTreeObserver.OnWindowFocusChangeListener() {
+					@Override
+					public void onWindowFocusChanged(boolean hasFocus) {
+						if (!hasFocus) {
+							root.getViewTreeObserver()
+									.removeOnWindowFocusChangeListener(this);
+							notReturning(root);
 						}
-					});
-			// Open already, it sends no insets anymore.
-			if (!asked || isOpen(root)) {
-				notReturning(root);
-			}
-		}));
+					}
+				});
 	}
 
 	// Another sheet that came meanwhile holds the room on.

@@ -47,6 +47,9 @@ public final class BarFrame implements Frame {
 		void toggleCode();
 
 		void fullScreen();
+
+		/** The sheet with the picture's rate, resolution and passes. */
+		void showPicture();
 	}
 
 	private final AppCompatActivity activity;
@@ -58,6 +61,7 @@ public final class BarFrame implements Frame {
 	private final CodeLayer code;
 	private final BarFoot foot;
 	private final FullScreen fullScreen;
+	private final SoundSwitch sound;
 	private final CodeSwitch codeSwitch;
 	// The same at the end of the row at the keyboard.
 	private final CodeSwitch keysSwitch;
@@ -76,6 +80,9 @@ public final class BarFrame implements Frame {
 	private List<ProjectDiagnostic> problems = List.of();
 	@NonNull
 	private BarState state = BarState.NONE;
+
+	private static final long TYPING_RESTS_MS = 500;
+	private final Runnable readLater = this::readDescription;
 
 	public BarFrame(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
@@ -96,6 +103,7 @@ public final class BarFrame implements Frame {
 					sheet.atRest(() -> sheet.content().readSeen(
 							sheet::atRest));
 					sheet.content().opens(BarFrame.this::changed);
+					sheet.content().describe(BarFrame.this::refresh);
 				}
 			}
 
@@ -141,12 +149,13 @@ public final class BarFrame implements Frame {
 		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
 				activity.findViewById(R.id.main_layout), statusbar,
 				activity.findViewById(R.id.navbar),
-				covers -> line.setUnseen(covers));
+				this::pictureCovered);
 		foot = new BarFoot(activity, editorFragment, extraKeysManager, sheet,
 				code, this::tapState, () -> toggleAdjust.run());
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, () -> toggleAdjust.run());
 		foot.setFullScreen(fullScreen);
+		sound = new SoundSwitch(activity, shaderViewManager, fullScreen);
 		extraKeysManager.setName(sheet.bar().findViewById(R.id.bar_names));
 		codeSwitch.setOnClickListener(v -> tapCode());
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
@@ -156,6 +165,8 @@ public final class BarFrame implements Frame {
 		screen.setTouchThru(() -> editorFragment.isPictureBare() ||
 				fullScreen.isActive());
 		shaderViewManager.setOnPictureListener(this::showSwitch);
+		shaderViewManager.setOnQualityListener(
+				extraKeysManager.picture()::setResolution);
 		editorFragment.setOnCodeShownListener(shown -> {
 			code.limit(!shown && Motion.animates(statusbar));
 			foot.update();
@@ -167,6 +178,9 @@ public final class BarFrame implements Frame {
 			@NonNull MainMenuManager.EditorActions edits,
 			@NonNull Runnable add, @NonNull SheetContent.Subject subject) {
 		this.actions = actions;
+		extraKeysManager.picture().keepPlace();
+		extraKeysManager.picture().setOnClickListener(
+				v -> actions.showPicture());
 		extraKeysManager.setHost(edits, add, code::hasFocus);
 		sheet.content().setSubject(subject);
 		sheet.content().setOnSeen(before -> extraKeysManager.showLast(
@@ -189,7 +203,19 @@ public final class BarFrame implements Frame {
 
 	@Override
 	public void changed() {
+		refresh();
+		describe();
+	}
+
+	private void refresh() {
 		sheet.atRest(() -> sheet.content().refresh());
+	}
+
+	// Only while it is seen: a file that changes is read again.
+	private void describe() {
+		if (sheet.isOpen()) {
+			readDescription();
+		}
 	}
 
 	@Override
@@ -205,15 +231,37 @@ public final class BarFrame implements Frame {
 		}
 	}
 
+	private void readDescription() {
+		sheet.content().describe(this::refresh);
+	}
+
 	@Override
 	public void textChanged() {
 		extraKeysManager.tools().textChanged();
+		// Unseen, once the typing rests: the line has its place when the
+		// sheet opens.
+		statusbar.removeCallbacks(readLater);
+		if (sheet.isOpen()) {
+			readDescription();
+		} else {
+			statusbar.postDelayed(readLater, TYPING_RESTS_MS);
+		}
 	}
 
 	/** Return what holds the list of all shaders. */
 	@NonNull
 	PagePanel shaders() {
 		return shaders;
+	}
+
+	private void pictureCovered(boolean covered) {
+		line.setUnseen(covered);
+		sound.setCovered(covered);
+	}
+
+	/** The screen goes out of sight, or is made again where it turns. */
+	void leave(boolean turns) {
+		sound.leave(turns);
 	}
 
 	/** Open the list of all shaders. */
@@ -225,6 +273,15 @@ public final class BarFrame implements Frame {
 	public void overCode(@NonNull Runnable shows) {
 		fullScreen.end();
 		shows.run();
+	}
+
+	/** Close the open sheet. */
+	public void closeSheet() {
+		sheet.close();
+	}
+
+	public boolean isSheetOpen() {
+		return sheet.isOpen();
 	}
 
 	@Override
@@ -286,8 +343,11 @@ public final class BarFrame implements Frame {
 	}
 
 	private void showSwitch() {
+		sound.update();
 		codeSwitch.setEnabled(fullScreen.isActive() || canFullScreen());
 		keysSwitch.setEnabled(codeSwitch.isEnabled());
+		extraKeysManager.picture().setWanted(canFullScreen() &&
+				!editorFragment.hasPage());
 	}
 
 	@Override
@@ -305,6 +365,10 @@ public final class BarFrame implements Frame {
 			shown = id;
 			extraKeysManager.tools().textChanged();
 			sheet.content().readSeen(sheet::atRest);
+			// Before the sheet opens, so that nothing on it moves then.
+			// Another file's line goes at once.
+			refresh();
+			readDescription();
 		}
 		showState();
 	}
@@ -314,6 +378,7 @@ public final class BarFrame implements Frame {
 		statusbar.post(() -> {
 			boolean ran = line.hasRate();
 			line.setRate(frameRate);
+			extraKeysManager.picture().setRate(frameRate);
 			if (ran != (frameRate != null)) {
 				showState();
 			}
@@ -370,9 +435,15 @@ public final class BarFrame implements Frame {
 	@Override
 	public void setPicture(boolean passShown, int passes, boolean paused) {
 		this.paused = paused;
+		extraKeysManager.picture().setPaused(paused);
 		shaderViewManager.setPasses(passes > 1 ? passes : 0, true);
 		showState();
 		changed();
+	}
+
+	@Override
+	public void setShown(@Nullable String output) {
+		extraKeysManager.picture().setShown(output);
 	}
 
 	@Override
