@@ -126,12 +126,12 @@ final class PagePanel implements ShaderSheet.PageHost {
 	}
 
 	@Override
-	public void onList() {
+	public void onList(boolean again) {
 		RecyclerView rows = list.browser().list();
 		keyboard = SoftKeyboard.isOpen(rows);
 		// Before the keys come here: the end of tuning can give them, and
 		// the keyboard, to the code.
-		list.opening();
+		list.opening(again);
 		if (!list.browser().typeOn()) {
 			if (!rows.isInTouchMode()) {
 				((KeptFocusLayout) rows.getLayoutManager()).enter();

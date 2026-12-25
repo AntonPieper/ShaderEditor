@@ -345,11 +345,10 @@ public class TuningBar extends LinearLayout {
 			}
 		});
 		ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
-			// Above the keyboard while a value is typed.
-			Insets bars = insets.getInsets(
+			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.navigationBars() |
-							WindowInsetsCompat.Type.displayCutout() |
-							WindowInsetsCompat.Type.ime());
+							WindowInsetsCompat.Type.displayCutout());
+			// Above the keyboard while a value is typed.
 			bottomInset = SystemBarMetrics.bottomInset(v, insets);
 			setPadding(bars.left, 0, bars.right, bottomInset);
 			return insets;

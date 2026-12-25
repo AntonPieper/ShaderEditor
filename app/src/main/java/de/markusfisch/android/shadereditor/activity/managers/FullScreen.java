@@ -14,27 +14,20 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-import androidx.core.view.insets.ColorProtection;
-import androidx.core.view.insets.Protection;
-import androidx.core.view.insets.ProtectionLayout;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.BarsGround;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 
@@ -74,7 +67,7 @@ public final class FullScreen {
 	private final EditorFragment editorFragment;
 	private final View picture;
 	private final FullScreenBar bar;
-	private final View barsGround;
+	private final BarsGround barsGround;
 	private final State state;
 	private final WindowInsetsControllerCompat bars;
 	private final Runnable limitPicture;
@@ -108,7 +101,8 @@ public final class FullScreen {
 		this.limitPicture = limitPicture;
 		this.toggleAdjust = toggleAdjust;
 		picture = activity.findViewById(R.id.preview);
-		barsGround = groundBars();
+		barsGround = activity.findViewById(R.id.full_screen_bars_ground);
+		barsGround.setBelow(bar.needsGroundBelow());
 		bar.setActions(this::end, toggleAdjust, () -> {
 			end();
 			// Once the code is laid out again.
@@ -134,25 +128,6 @@ public final class FullScreen {
 		bars = WindowCompat.getInsetsController(window, window.getDecorView());
 		bars.setSystemBarsBehavior(WindowInsetsControllerCompat
 				.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-	}
-
-	// androidx's strips, only as far as a system bar is: none behind a
-	// gesture line or a cutout. A bar at the side goes before the status
-	// bar in the corner they share, as Android's own do.
-	private ProtectionLayout groundBars() {
-		ProtectionLayout ground =
-				activity.findViewById(R.id.full_screen_bars_ground);
-		int grey = ContextCompat.getColor(activity, R.color.se_bars_ground);
-		List<Protection> sides = new ArrayList<>(Arrays.asList(
-				new ColorProtection(WindowInsetsCompat.Side.TOP, grey),
-				new ColorProtection(WindowInsetsCompat.Side.LEFT, grey),
-				new ColorProtection(WindowInsetsCompat.Side.RIGHT, grey)));
-		if (bar.needsGroundBelow()) {
-			sides.add(new ColorProtection(WindowInsetsCompat.Side.BOTTOM,
-					grey));
-		}
-		ground.setProtections(sides);
-		return ground;
 	}
 
 	// The shader's view gets every touch whole; this only looks on.
@@ -453,7 +428,6 @@ public final class FullScreen {
 	// Ours and Android's come and go together.
 	private void showBar() {
 		bar.show(state.bar.isShown(), state.bar.hasHint());
-		// Never gone, see its layout.
 		barsGround.setVisibility(
 				state.bar.isShown() ? View.VISIBLE : View.INVISIBLE);
 		showStatus();

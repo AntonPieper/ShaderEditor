@@ -123,9 +123,7 @@ public final class LegacyShaderConverter {
 					original.add(diagnostic);
 				} else if (line > 0 || diagnostic.severity() ==
 						ProjectDiagnostic.Severity.ERROR) {
-					original.add(new ProjectDiagnostic(diagnostic.severity(),
-							diagnostic.message(), null, Math.abs(line),
-							diagnostic.raw()));
+					original.add(diagnostic.at(null, Math.abs(line)));
 				}
 			}
 			original.addAll(diagnostics);

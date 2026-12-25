@@ -91,6 +91,8 @@
 	<string name="export_database">匯出資料庫</string>
 	<string name="export_database_summary">將所有著色器匯出至 SQLite 資料庫</string>
 	<string name="show_line_numbers">顯示行號</string>
+	<string name="render_doc_comments">以排版顯示文件註解</string>
+	<string name="render_doc_comments_summary">點一下註解即可編輯其原始文字</string>
 	<string name="enable_notification_listener">若要使用 notificationCount 或 lastNotificationTime 變數，請在設定中啟用「通知接聽服務」。</string>
 	<string name="go_to_settings">前往設定</string>
 	<string name="enable_notification_listener_title">啟用通知接聽</string>
@@ -573,6 +575,7 @@
 	<string name="library_database_in_settings">這是舊版本的資料庫備份：請在設定中匯入</string>
 	<string name="look_up">查詢</string>
 	<string name="a11y_look_up">查詢 %1$s</string>
+	<string name="a11y_doc_source">顯示原始文字</string>
 	<string name="a11y_code_line">第 %1$d 行，共 %2$d 行</string>
 	<string name="a11y_code_line_error">第 %1$d 行，共 %2$d 行，有錯誤</string>
 	<string name="a11y_code_line_warning">第 %1$d 行，共 %2$d 行，有警告</string>
@@ -1152,4 +1155,30 @@
 	<string name="state_overtaken">在此狀態開啟之前，已開啟了其他內容。</string>
 	<string name="state_no_shader">此著色器無法執行，因此無法開啟該狀態。</string>
 	<string name="state_started_anew">本裝置無法還原該狀態。著色器已重新開始。</string>
+	<!-- SaidWords: what the app finds in a shader or cannot give it -->
+	<string name="said_unset_type">%1$s 的型別不對，所以沒有設定值；內建的是 %2$s</string>
+	<string name="said_reads_zero">沒有任何東西給 %1$s 設定值，所以它是 0</string>
+	<string name="said_meant_zero">沒有任何東西給 %1$s 設定值，所以它是 0；是不是想寫 %2$s？</string>
+	<string name="said_reads_black">%1$s 沒有圖片來源，所以是黑色的</string>
+	<string name="said_meant_black">%1$s 沒有圖片來源，所以是黑色的；是不是想寫 %2$s？</string>
+	<string name="said_attach_input">%1$s 沒有圖片來源，所以是黑色的；可以用 #pragma se input \"path\" 給它指定一張圖片</string>
+	<string name="said_move_input">%1$s 沒有圖片，是黑色的；請將宣告移到 %2$s：#pragma se input \"path\"</string>
+	<string name="said_add_texture">%1$s 沒有圖片來源，所以是黑色的；請新增一個名為 %1$s 的紋理</string>
+	<string name="said_missing_semicolon">「%1$s」後面少了一個「;」</string>
+	<string name="said_shadertoy_form">這是 Shadertoy 的寫法：這裡定義了 mainImage，卻沒有 main</string>
+	<string name="said_shadertoy_pass">這是 Shadertoy 的寫法：這個通道定義了 mainImage，卻沒有 main</string>
+	<string name="said_camera_permission">應用程式沒有相機權限</string>
+	<string name="said_camera_ask">應用程式沒有相機權限；在應用程式裡執行一次這個著色器即可授權</string>
+	<string name="said_no_camera">這裡無法使用相機</string>
+	<string name="said_front_camera">前置鏡頭打不開%1$s</string>
+	<string name="said_back_camera">後置鏡頭打不開%1$s</string>
+	<string name="said_notifications_off">應用程式沒有通知存取權；在應用程式裡執行一次這個著色器即可開啟</string>
+	<string name="said_microphone_ask">應用程式還不能錄音；在應用程式裡執行一次這個著色器即可授權</string>
+	<string name="said_microphone_permission">應用程式沒有麥克風權限</string>
+	<string name="said_snapshot_has_errors">著色器有錯誤；請先修正</string>
+	<string name="said_snapshot_tuning">正在微調一個數值；請先完成</string>
+	<string name="said_snapshot_not_made">無法建立桌布用的副本</string>
+	<string name="said_snapshot_not_copied">無法複製 %1$s：%2$s</string>
+	<string name="said_snapshot_not_published">無法儲存桌布用的副本</string>
+	<string name="said_snapshot_not_removed">無法刪除桌布用的副本</string>
 </resources>

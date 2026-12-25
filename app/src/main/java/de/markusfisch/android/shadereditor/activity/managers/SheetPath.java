@@ -140,7 +140,8 @@ final class SheetPath {
 		padBar();
 		signs.setPadding(bars.left + dp(4), bars.top + dp(4),
 				bars.right + dp(4), 0);
-		// Beside the shader it begins under the signs.
+		// Beside the shader it begins under the signs. The same for the same
+		// insets, so that nobody asks for a layout then.
 		scroll.setPadding(beside ? 0 : bars.left,
 				beside ? signs.getPaddingTop() + dp(56) : 0,
 				bars.right, bars.bottom);
@@ -174,8 +175,12 @@ final class SheetPath {
 		View frame = (View) folder().getParent();
 		var params = (LinearLayout.LayoutParams) frame.getLayoutParams();
 		int close = bars.left + dp(4 + 48);
-		params.leftMargin = Math.max(dp(8), left + dp(12) - close);
-		frame.setLayoutParams(params);
+		int margin = Math.max(dp(8), left + dp(12) - close);
+		// Not for the same insets, see SystemBarMetrics.setHeight.
+		if (params.leftMargin != margin) {
+			params.leftMargin = margin;
+			frame.setLayoutParams(params);
+		}
 	}
 
 	private void place() {

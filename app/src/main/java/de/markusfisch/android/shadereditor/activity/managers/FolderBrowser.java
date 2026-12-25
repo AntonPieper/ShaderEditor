@@ -1199,6 +1199,14 @@ final class FolderBrowser {
 				}
 			}
 
+			// Community counts who waits and asks again by itself.
+			@Override
+			public void again(@NonNull Row row, @NonNull Runnable ready) {
+				if (!isOther(row)) {
+					want(row, ready);
+				}
+			}
+
 			@Override
 			public void unwant(@NonNull Row row) {
 				if (isOther(row)) {

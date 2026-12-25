@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -31,6 +32,7 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
@@ -57,6 +59,8 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
  * marks, made again for every new text.
  */
 final class CodeViewSourceEditor {
+	// The edit of a text in which there was none.
+	static final long NEVER = Long.MIN_VALUE / 2;
 	/** What hears the editor. */
 	interface Listener {
 		/** Called after every edit and after a new text. */
@@ -193,10 +197,12 @@ final class CodeViewSourceEditor {
 	private int revision;
 	// While a change is made that starts no run: its maker runs it.
 	private boolean withoutRun;
+	// When an edit of the text shown last asked for a run.
+	private long editedAt = NEVER;
 	// The number the strip offers to tune, or null.
 	@Nullable
 	private String tunable;
-	private int updateDelay = 1000;
+	private int updateDelay = 400;
 	private int inputType = -1;
 	// The text converted from ShaderToy's form last.
 	@Nullable
@@ -341,6 +347,12 @@ final class CodeViewSourceEditor {
 				return links;
 			}
 
+			@Nullable
+			@Override
+			public Said said(@NonNull String message) {
+				return view.said(message);
+			}
+
 			@NonNull
 			@Override
 			public Document document() {
@@ -462,8 +474,8 @@ final class CodeViewSourceEditor {
 	}
 
 	/** Show text in place of the old one, without history and errors. */
-	public void setText(@NonNull String text) {
-		show(new Document(Text.of(text)), GLSL);
+	public void setText(@NonNull Document text) {
+		show(text, GLSL);
 		view.setVersion(scope.version());
 		convert = true;
 		inserted.add(document.text());
@@ -507,6 +519,12 @@ final class CodeViewSourceEditor {
 		} else {
 			view.bringCaretIntoView();
 		}
+	}
+
+	/** Run shown once what showDocument will show is made: CodeView.prepare. */
+	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
+			@Nullable int[] scroll, int line, @NonNull Runnable shown) {
+		view.prepare(document, syntax, scroll, line, shown);
 	}
 
 	// What is in the document now is as it was written; only what is
@@ -594,6 +612,9 @@ final class CodeViewSourceEditor {
 	 * already before the caret.
 	 */
 	public void complete(@NonNull String word, int typed) {
+		if (view.drops()) {
+			return;
+		}
 		HostCompletion.Offer offer = hostOffer;
 		HostCompletion.Choice choice = offer != null &&
 				hostRevision == document.revision() &&
@@ -930,6 +951,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void undo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_undone, document::undo);
 		view.bringCaretIntoView();
 	}
@@ -939,6 +963,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void redo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_redone, document::redo);
 		view.bringCaretIntoView();
 	}
@@ -995,6 +1022,7 @@ final class CodeViewSourceEditor {
 		revision = document.revision();
 		seenRevision = -1;
 		typing = false;
+		editedAt = NEVER;
 		errors = Collections.emptyList();
 		// The name of the file before is not under the caret.
 		if (listener != null) {
@@ -1048,8 +1076,17 @@ final class CodeViewSourceEditor {
 		if (withoutRun) {
 			return;
 		}
+		editedAt = SystemClock.uptimeMillis();
 		view.removeCallbacks(editPaused);
 		view.postDelayed(editPaused, updateDelay);
+	}
+
+	/**
+	 * When the text shown was last edited so that it runs after a pause,
+	 * in uptime milliseconds; NEVER for a text just shown.
+	 */
+	public long editedAt() {
+		return editedAt;
 	}
 
 	/**

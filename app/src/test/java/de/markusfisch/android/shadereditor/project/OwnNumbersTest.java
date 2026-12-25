@@ -277,7 +277,7 @@ public class OwnNumbersTest {
 				StandardCharsets.UTF_8));
 	}
 
-	private String install(WallpaperSnapshots wallpaper, OwnNumbers numbers) {
+	private Said install(WallpaperSnapshots wallpaper, OwnNumbers numbers) {
 		return wallpaper.install(Preparation.prepare(files, path("main.frag"),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL), path("main.frag"),
 				1f, 0, null, null, numbers);
