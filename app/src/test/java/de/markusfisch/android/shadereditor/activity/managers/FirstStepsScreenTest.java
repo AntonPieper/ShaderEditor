@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -41,6 +42,7 @@ import de.markusfisch.android.shadereditor.activity.PreferencesActivity;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.MoveNote;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -115,6 +117,34 @@ public class FirstStepsScreenTest {
 		await(NAME);
 		assertEquals(shaders + 1, folder.listFiles(
 				file -> file.getName().endsWith(".frag")).length);
+	}
+
+	// An error waits for the offer, as for every message with an action.
+	@Test
+	public void anErrorDoesNotTakeTheOffersPlace() {
+		hadTheApp(1);
+		start();
+		String moved = said(com.google.android.material.R.id.snackbar_text);
+		ShaderViewManager.Listener listener = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "shaderViewManager"),
+				"listener");
+		listener.onInfoLog(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, "Wrong", null, 0)));
+		// The bar slides.
+		for (int i = 0; i < 12; ++i) {
+			Shadows.shadowOf(android.os.Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(60));
+		}
+		assertEquals(moved,
+				said(com.google.android.material.R.id.snackbar_text));
+		assertNotNull(offer());
+		// Past the offer's ten seconds, and the slide after them.
+		for (int second = 0; second < 12; ++second) {
+			Shadows.shadowOf(android.os.Looper.getMainLooper())
+					.idleFor(Duration.ofSeconds(1));
+		}
+		assertTrue(said(com.google.android.material.R.id.snackbar_text)
+				.contains("Wrong"));
 	}
 
 	@Test

@@ -232,7 +232,8 @@ public class ScreensFitTest {
 					.startsWith("ShaderEditor, "));
 			// A tile cuts the name; what is said of it is whole.
 			at.longTap(v -> String.valueOf(v.getContentDescription())
-					.contains("First steps.frag"));
+					.contains(at.string(R.string.first_steps) +
+							".frag"));
 			// Chosen in the menu, then confirmed.
 			at.tap(R.string.nav_delete);
 			at.tap(R.string.nav_delete);
@@ -341,7 +342,7 @@ public class ScreensFitTest {
 	// The names of files, and of a shader as the row over the code shows
 	// it; these may be cut.
 	private static final String[] NAMES = {"Sunset", "main.frag",
-			"fbm.glsl", "glow.frag", "fbm", "quarter", "First steps.frag",
+			"fbm.glsl", "glow.frag", "fbm", "quarter",
 			"README.md", LONG, Naming.shown(LONG)};
 
 	private final State state;
@@ -856,6 +857,10 @@ public class ScreensFitTest {
 			if (words.contains(name)) {
 				return;
 			}
+		}
+		// The file a new install has, named in its language.
+		if (words.contains(string(R.string.first_steps) + ".frag")) {
+			return;
 		}
 		String cut = null;
 		int lines = text.getLineCount();

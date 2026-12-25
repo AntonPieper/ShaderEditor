@@ -33,15 +33,35 @@
 			android:textAppearance="?attr/textAppearanceBodyMedium"
 			android:textColor="?attr/colorOnSurfaceVariant" />
 
-		<!-- What can be done with a name, as peers; a column where the
-			row does not fit, see DocsSheet. -->
-		<LinearLayout
+		<TextView
+			android:id="@+id/docs_code"
+			style="@style/DocsCode"
+			android:layout_marginTop="@dimen/se_margin_screen" />
+
+		<TextView
+			android:id="@+id/docs_text"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="12dp"
+			android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+		<TextView
+			android:id="@+id/docs_detail"
+			style="@style/DocsNote" />
+
+		<TextView
+			android:id="@+id/docs_note"
+			style="@style/DocsNote" />
+
+		<!-- What can be done with a name, as peers, after what one came
+			for; on as many lines as they need. -->
+		<de.markusfisch.android.shadereditor.widget.FlowLayout
 			android:id="@+id/docs_actions"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="@dimen/se_margin_sheet"
 			android:layout_marginTop="12dp"
-			android:orientation="horizontal"
 			android:visibility="gone">
 
 			<Button
@@ -65,28 +85,7 @@
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:text="@string/nav_rename" />
-		</LinearLayout>
-
-		<TextView
-			android:id="@+id/docs_text"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:layout_marginHorizontal="@dimen/se_margin_sheet"
-			android:layout_marginTop="@dimen/se_margin_screen"
-			android:textAppearance="?attr/textAppearanceBodyLarge" />
-
-		<TextView
-			android:id="@+id/docs_code"
-			style="@style/DocsCode"
-			android:layout_marginTop="12dp" />
-
-		<TextView
-			android:id="@+id/docs_detail"
-			style="@style/DocsNote" />
-
-		<TextView
-			android:id="@+id/docs_note"
-			style="@style/DocsNote" />
+		</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
 		<TextView
 			android:id="@+id/docs_example_heading"

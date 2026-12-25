@@ -663,15 +663,15 @@ public class SoundMakerTest {
 		sound.setAudible(true);
 		until(5);
 		sound.restart();
+		// Only a block under way may still be one of those before. Each is
+		// looked at: made on, sample 0 is soon not the last one any more.
+		int latest = device.blocks.size() + 1;
 		int at = 5;
-		while (device.sample(device.blocks.size() - 1) >= 4 * BLOCK) {
-			until(++at);
+		until(at + 1);
+		while (device.sample(at) != 0) {
+			assertTrue("no block began at sample 0", at < latest);
+			until(++at + 1);
 		}
-		boolean again = false;
-		for (int i = 5; i < device.blocks.size(); ++i) {
-			again |= device.sample(i) == 0;
-		}
-		assertTrue(again);
 	}
 
 	@Test

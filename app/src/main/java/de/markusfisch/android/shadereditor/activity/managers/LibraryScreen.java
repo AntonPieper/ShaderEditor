@@ -91,8 +91,6 @@ import de.markusfisch.android.shadereditor.widget.TuningBar;
  * the database that was not moved, or nothing.
  */
 public final class LibraryScreen implements ShaderScreen {
-	// The message with the first steps stays long enough to be tapped.
-	private static final int GUIDE_MILLIS = 10_000;
 	// Reads which file of the library follows one that went.
 	private final ExecutorService newest =
 			Executors.newSingleThreadExecutor();
@@ -1926,7 +1924,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (!movedGuide) {
 			Message.show(activity, movedMessage);
 		} else if (!Message.isHeld()) {
-			movedBar = Message.make(activity, movedMessage, GUIDE_MILLIS)
+			movedBar = Message.make(activity, movedMessage, Snackbar.LENGTH_LONG)
 					.setAction(R.string.first_steps, v -> openFirstSteps());
 			movedBar.addCallback(new Snackbar.Callback() {
 				@Override
@@ -1938,7 +1936,7 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				}
 			});
-			movedBar.show();
+			Message.hold(movedBar);
 		}
 	}
 

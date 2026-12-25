@@ -943,7 +943,6 @@
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">经典</string>
 	<!-- What a screen reader says of a row's place among those shown -->
-	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
 	<string name="adjust">调整</string>
 	<string name="adjust_changed">调整 · 已更改</string>
 	<string name="controls_reset_all">全部重置</string>
