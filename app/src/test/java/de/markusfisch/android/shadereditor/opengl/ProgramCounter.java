@@ -41,13 +41,14 @@ final class ProgramCounter extends FakeGlDevice {
 			@NonNull String vertexSource,
 			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource,
-			@Nullable SourceMap fragmentSourceMap) {
+			@Nullable SourceMap fragmentSourceMap,
+			@NonNull List<String> caught) {
 		// As a compiler refuses it.
 		var result = fragmentSource.contains("not_compiled")
 				? GlProgramBuildResult.failure(List.of(
 						ProjectDiagnostic.error("not_compiled")))
 				: super.createProgram(vertexSource, vertexSourceMap,
-						fragmentSource, fragmentSourceMap);
+						fragmentSource, fragmentSourceMap, caught);
 		compiled.add(fragmentSource);
 		if (result.getProgram() != null) {
 			there.put(result.getProgram().getId(), fragmentSource);

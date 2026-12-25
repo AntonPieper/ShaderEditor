@@ -107,7 +107,8 @@ public class TypingCalmTest {
 		GlProgramBuildResult createProgram(@NonNull String vertexSource,
 				@Nullable SourceMap vertexSourceMap,
 				@NonNull String fragmentSource,
-				@Nullable SourceMap fragmentSourceMap) {
+				@Nullable SourceMap fragmentSourceMap,
+				@NonNull List<String> caught) {
 			Matcher typed = Pattern.compile(
 					"resolution;\n\t([^\n]*)\n").matcher(fragmentSource);
 			String line = typed.find() ? typed.group(1).trim() : "";
@@ -117,7 +118,7 @@ public class TypingCalmTest {
 			built = line;
 			if (line.isEmpty() || line.endsWith(";") && open == 0) {
 				return super.createProgram(vertexSource, vertexSourceMap,
-						fragmentSource, fragmentSourceMap);
+						fragmentSource, fragmentSourceMap, caught);
 			}
 			Matcher word = Pattern.compile("[A-Za-z_]+$").matcher(line);
 			boolean unknown = word.find() && !word.group().matches(

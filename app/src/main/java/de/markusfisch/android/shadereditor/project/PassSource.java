@@ -64,6 +64,16 @@ record PassSource(
 		said = Collections.unmodifiableMap(new TreeMap<>(said));
 	}
 
+	/** Whether an out variable is a struct, as only a rule file has. */
+	boolean writesStruct() {
+		for (PassOutputs.Output output : outputs) {
+			if (output.isStruct()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** What the target holds at location; gl_FragColor is at 0. */
 	HostDirective.Format format(int location) {
 		HostDirective.Output own = said.get(location);

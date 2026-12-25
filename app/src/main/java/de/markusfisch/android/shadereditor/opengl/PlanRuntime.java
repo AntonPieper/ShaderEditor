@@ -245,7 +245,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		sleep = Sleep.of(device, plan.passes(), passes, clocks);
 		until = new int[passes.size()][];
 		for (int i = 0; i < until.length; ++i) {
-			until[i] = still[i] || sleep != null && sleep.watches(i) ? null
+			until[i] = still[i] || passes.get(i).vectors > 0 || sleep != null && sleep.watches(i) ? null
 					: schedule.until(i);
 		}
 		int output = plan.output();
@@ -777,6 +777,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (target != null && masks[pass] != null) {
 			target.setTiled();
 		}
+		var problem = target != null && passes.get(pass).vectors > 0
+				? target.makeValues() : null;
+		if (problem != null) {
+			target.release();
+			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+					"Cannot keep what " + fileOf(pass) + " writes: " + problem,
+					fileOf(pass), 0));
+			return null;
+		}
 		return target;
 	}
 
@@ -1026,6 +1035,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			texture = takesTurns(shown) ? null : targets[shown].drawn(
 					targets[shown].orFirst(shownLocation));
 			if (texture != null) {
+				device.showValues(texture);
 				device.applySampling(texture, Sampling.PASS);
 			}
 		}
@@ -1579,9 +1589,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 				takesTurns(pass)) {
 			return null;
 		}
-		return passes.get(pass).pass.perFrame()
+		var texture = passes.get(pass).pass.perFrame()
 				? target.completed(location)
 				: target.drawn(location);
+		device.showValues(texture);
+		return texture;
 	}
 
 	@NonNull
@@ -1795,12 +1807,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 		// Null where all is drawn.
 		var mask = masks[pass] == null || initializing ||
 				targets[pass].tiles().all() ? null : Tiles.Mask.of(mask(pass));
-		if (mask == null) {
+		boolean rule = linked.vectors > 0;
+		if (rule) {
+			// It writes all of them.
+		} else if (mask == null) {
 			clear(pass, false, screen);
 		} else {
 			target.openTiles(mask, copiers.get(kind(pass)), linked.discards);
 		}
-		passFrame.scale(frame, target.width(), target.height());
+		// A rule file has no size of its own: it knows that of the picture.
+		passFrame.scale(frame, rule ? (int) frame.width : target.width(),
+				rule ? (int) frame.height : target.height());
 		passFrame.level = target.level();
 		passFrame.fTimeMax = linked.fTimeMax;
 		if (initializing) {
@@ -1812,7 +1829,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		builtins.write(pass, passFrame);
 		linked.bind(textures, camera, sounds, outputs);
 		var draw = linked.pass.draw();
-		if (masks[pass] != null) {
+		if (rule) {
+			target.catchValues();
+		} else if (masks[pass] != null) {
 			// All runs of a frame draw the same tiles.
 			boolean asks = mask != null && sleep != null && !asked &&
 					sleep.ask(pass);

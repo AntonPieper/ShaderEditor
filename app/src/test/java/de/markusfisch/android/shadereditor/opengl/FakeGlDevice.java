@@ -94,6 +94,20 @@ class FakeGlDevice extends GlDevice {
 	final List<Integer> touched = new ArrayList<>();
 	private int failAfter;
 	private int[] viewport;
+	// The members of the struct of every rule file, as "se_value.x".
+	List<GlUniform> shape = List.of();
+	// What each program was made of, by its name.
+	final Map<Integer, String> sources = new HashMap<>();
+	// What a rule was run with: the program, the buffer it filled, from how
+	// many points, and the buffer each block it read had, 0 for zeros.
+	record Run(int program, int into, int points,
+			Map<Integer, Integer> blocks, Map<String, float[]> uniforms) {
+	}
+
+	final List<Run> runs = new ArrayList<>();
+	// The buffer on each block, and what was put into a buffer last.
+	final Map<Integer, Integer> blocks = new HashMap<>();
+	final Map<Integer, byte[]> put = new HashMap<>();
 	private final List<Cell> cells = new ArrayList<>();
 	private final Map<Integer, Integer> units = new HashMap<>();
 	private final Map<Integer, Map<String, float[]>> values = new HashMap<>();
@@ -658,6 +672,53 @@ class FakeGlDevice extends GlDevice {
 	// The window's framebuffer is complete, so a failed attachment would
 	// pass this check if it did not look at what is bound.
 	@Override
+	String makeValues(@NonNull GlTexture2D texture, int size) {
+		texture.setValues(nextName++);
+		return fails("makeValues") ? "no room" : null;
+	}
+
+	@Override
+	void catchValues(@NonNull GlTexture2D into, int points) {
+		if (blocks.containsValue(into.values())) {
+			throw new AssertionError("It reads what it writes");
+		}
+		var written = values.get(program);
+		runs.add(new Run(program, into.values(), points,
+				new HashMap<>(blocks), written != null
+				? new HashMap<>(written) : Map.of()));
+	}
+
+	@Override
+	void bindBlock(@NonNull GlProgram program, @NonNull String name,
+			int unit) {
+		calls.add("bindBlock " + name + " " + unit);
+	}
+
+	@Override
+	void bindValues(int unit, @Nullable GlTexture2D from) {
+		blocks.put(unit, from != null ? from.values() : 0);
+	}
+
+	@Override
+	void unbindValues(int unit) {
+		blocks.remove(unit);
+	}
+
+	@Override
+	void showValues(@NonNull GlTexture2D texture) {
+		if (texture.values() != 0) {
+			calls.add("showValues " + texture.values());
+		}
+	}
+
+	@Override
+	void setValues(@NonNull GlTexture2D texture, @Nullable byte[] texels) {
+		if (texture.values() != 0) {
+			put.put(texture.values(), texels);
+		}
+	}
+
+	@Override
 	int checkFramebufferStatus(@NonNull GlFramebuffer framebuffer) {
 		if (!framebuffer.isValid()) {
 			return 0;
@@ -681,7 +742,8 @@ class FakeGlDevice extends GlDevice {
 			@NonNull String vertexSource,
 			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource,
-			@Nullable SourceMap fragmentSourceMap) {
+			@Nullable SourceMap fragmentSourceMap,
+			@NonNull List<String> caught) {
 		if (fails("createProgram")) {
 			return GlProgramBuildResult.failure(List.of(
 					ProjectDiagnostic.error("link failed")));
@@ -724,7 +786,11 @@ class FakeGlDevice extends GlDevice {
 					ProjectDiagnostic.error("L0010 too many samplers in " +
 							"the vertex shader: " + samplers)));
 		}
+		if (vertexSource.contains("uniform se_shape")) {
+			uniforms.addAll(shape);
+		}
 		var program = new GlProgram(nextName++, uniforms);
+		sources.put(nextName - 1, vertexSource + fragmentSource);
 		var tooMany = program.checkTextureUnits(vertexSourceMap != null
 				? maxCombinedTextureUnits : maxTextureUnits);
 		if (tooMany != null) {

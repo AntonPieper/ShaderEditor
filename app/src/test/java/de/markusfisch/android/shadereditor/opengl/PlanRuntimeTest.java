@@ -475,7 +475,7 @@ public class PlanRuntimeTest {
 			boolean history) {
 		var plan = preparation.plan();
 		var warnings = new ArrayList<>(preparation.diagnostics());
-		var linked = plan.linked(new boolean[]{history, false});
+		var linked = plan.linked(new boolean[]{history, false}, new int[2]);
 		PlanRuntime.checkInitial(linked,
 				PassSchedule.of(linked), warnings);
 		return warnings;

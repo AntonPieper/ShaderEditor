@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
@@ -32,6 +33,9 @@ final class PlanLink {
 	// Null when there is nothing to compile.
 	@Nullable
 	private final RenderPlan plan;
+	// Null with it.
+	@Nullable
+	private final Rules rules;
 	// What draws, held until end() so that none is deleted meanwhile. A
 	// pass that takes the program of one removes that, and the hold is its.
 	private final List<PlanPass> before = new ArrayList<>();
@@ -66,6 +70,7 @@ final class PlanLink {
 				: List.<ProjectDiagnostic>of();
 		reasons.addAll(refusals);
 		this.plan = refusals.isEmpty() ? plan : null;
+		rules = rules();
 		if (this.plan != null && before != null) {
 			for (var pass : before.passes()) {
 				if (!pass.tuned) {
@@ -83,7 +88,15 @@ final class PlanLink {
 		formats = of.formats;
 		replaced = of::stops;
 		plan = of.plan;
+		rules = rules();
 		before.addAll(of.before);
+	}
+
+	@Nullable
+	private Rules rules() {
+		return plan != null ? new Rules(device, plan, CompiledSource.language(
+				formats.glesVersion(), device.minorVersion()),
+				shader.tunings(), before) : null;
 	}
 
 	// Else run() needs no context and is over at once.
@@ -175,7 +188,7 @@ final class PlanLink {
 	private void link(int index) {
 		PlanPass pass = null;
 		try {
-			pass = PlanPass.link(device, plan, index, formats.glesVersion(),
+			pass = PlanPass.link(device, rules, plan, index, formats.glesVersion(),
 					shader.textureFix(), shader.tunings(), before, reasons);
 		} catch (OutOfMemoryError e) {
 			reasons.add(ProjectDiagnostic.error(
@@ -204,10 +217,12 @@ final class PlanLink {
 	private static RenderPlan linked(@NonNull RenderPlan plan,
 			@NonNull List<PlanPass> passes) {
 		var backbuffer = new boolean[passes.size()];
+		var vectors = new int[passes.size()];
 		for (int i = 0; i < backbuffer.length; ++i) {
 			backbuffer[i] = passes.get(i).bindings.readsBackbuffer();
+			vectors[i] = passes.get(i).vectors;
 		}
-		return plan.linked(backbuffer);
+		return plan.linked(backbuffer, vectors);
 	}
 
 	// What each pass, all of them linked, draws into.

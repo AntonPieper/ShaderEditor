@@ -68,6 +68,8 @@ public record HostDirectives(
 			"[A-Za-z_][A-Za-z0-9_]*|\\S");
 	private static final String SHAPE =
 			"write it as: uniform sampler2D name;";
+	/** How what a rule writes is read, as messages show it. */
+	static final String BLOCK = "uniform Now { Hero hero; };";
 
 	public HostDirectives {
 		lines = List.copyOf(lines);
@@ -374,6 +376,9 @@ public record HostDirectives(
 			String name = declaration.name;
 			ProjectPath source = parsed.source();
 			String word = parsed.word();
+			if (type.isEmpty()) {
+				return values(parsed, name, at);
+			}
 			if (parsed.wrapS() != null && type.equals("samplerCube")) {
 				error(at, "wrap= does not apply to samplerCube, remove it");
 			}
@@ -426,6 +431,31 @@ public record HostDirectives(
 			return true;
 		}
 
+		// name is that of the struct in a block.
+		private boolean values(Input parsed, String name, SourceLocation at) {
+			String word = parsed.word();
+			if (word != null && !HostDirective.SELF.equals(word)) {
+				error(at, "The " + word + " is read as sampler2D, " + SHAPE);
+			} else if (word == null && parsed.source() == null) {
+				error(at, "Say which rule file writes " + name + ": " +
+						"#pragma se input \"hero.vert\"");
+			} else if (parsed.min() != null || parsed.mag() != null ||
+					parsed.mipmap() != null || parsed.wrapS() != null ||
+					parsed.wrapT() != null || parsed.output() != null) {
+				error(at, "What a rule file writes is read as it is, only " +
+						"frame=previous applies to it; remove the rest");
+			} else if (builtins.names().contains(name)) {
+				error(at, name + " is a uniform of the engine, give the " +
+						"values another name");
+			} else {
+				inputs.add(new Input(parsed.file(), parsed.line(), name,
+						TextureKind.VALUES, parsed.source(), word,
+						parsed.frame(), null, null, null, null, null, null));
+				return true;
+			}
+			return false;
+		}
+
 		// The code that follows the pragma of command, where only comments
 		// and blank lines may stand between: up to the ';' of an input's
 		// declaration, or the first line of code when single. Null after
@@ -462,8 +492,10 @@ public record HostDirectives(
 				String code = next.code();
 				found = single && !code.isBlank() && found == 0 ? l : found;
 				text.append(code).append('\n');
-				if (single ? found > 0 : code.indexOf(';') > -1 ||
-						code.indexOf('{') > -1) {
+				// A block goes on to its closing brace.
+				if (single ? found > 0 : text.indexOf("{") > -1
+						? text.indexOf("}") > -1
+						: code.indexOf(';') > -1) {
 					break;
 				}
 			}
@@ -475,7 +507,7 @@ public record HostDirectives(
 			for (Matcher m = TOKEN.matcher(text); m.find(); ) {
 				tokens.add(m.group());
 			}
-			tokens.addAll(Collections.nCopies(4, ""));
+			tokens.addAll(Collections.nCopies(8, ""));
 			int i = 0;
 			String first = tokens.get(0);
 			if (first.isEmpty()) {
@@ -497,6 +529,17 @@ public record HostDirectives(
 				++i;
 			}
 			String type = tokens.get(i++);
+			if (tokens.get(i).equals("{")) {
+				// uniform Now { Hero hero; };
+				if (tokens.get(i + 3).equals(";") &&
+						tokens.get(i + 4).equals("}") &&
+						tokens.get(i + 5).equals(";")) {
+					return new Declaration("", tokens.get(i + 2));
+				}
+				error(at, "A block that is an input holds what one rule " +
+						"file writes and nothing else, write it as: " + BLOCK);
+				return null;
+			}
 			if (type.equals("struct")) {
 				error(at, "Struct uniforms cannot be inputs, " + SHAPE);
 				return null;

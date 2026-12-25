@@ -55,6 +55,9 @@ class GlDevice {
 	// Of both stages together; a unit below it can be bound.
 	private int maxCombinedTextureUnits;
 	private float maxPointSize = 1f;
+	// A buffer of zeros, as large as a block can be, for one with nothing
+	// to read; 0 before OpenGL ES 3.0.
+	private int noValues;
 	// Names by EmptyTexture, 0 where the context has none.
 	private final int[] empties = new int[EmptyTexture.values().length];
 	@Nullable
@@ -96,6 +99,8 @@ class GlDevice {
 			maxOutputs = Math.min(outputs[0], outputs[1]);
 		}
 
+		noValues = glesVersion >= 3
+				? createBuffer(16 * Rules.MAX_VECTORS) : 0;
 		for (var kind : EmptyTexture.values()) {
 			empties[kind.ordinal()] = glesVersion >= kind.glesVersion
 					? createEmpty(kind)
@@ -265,6 +270,9 @@ class GlDevice {
 			return;
 		}
 		GLES20.glDeleteTextures(1, new int[]{texture.getId()}, 0);
+		if (texture instanceof GlTexture2D values && values.values() != 0) {
+			GLES20.glDeleteBuffers(1, new int[]{values.values()}, 0);
+		}
 		texture.invalidate();
 	}
 
@@ -605,6 +613,92 @@ class GlDevice {
 		return result[0] != 0 ? 1 : 0;
 	}
 
+	// GLES3. Of size bytes, all zero; 0 when no name could be made.
+	private static int createBuffer(int size) {
+		int[] buffer = new int[1];
+		GLES20.glGenBuffers(1, buffer, 0);
+		GLES20.glBindBuffer(GLES30.GL_UNIFORM_BUFFER, buffer[0]);
+		GLES20.glBufferData(GLES30.GL_UNIFORM_BUFFER, size,
+				ByteBuffer.allocateDirect(size), GLES30.GL_DYNAMIC_COPY);
+		GLES20.glBindBuffer(GLES30.GL_UNIFORM_BUFFER, 0);
+		return buffer[0];
+	}
+
+	// GLES3. Gives texture, a target of a rule file, a buffer of size bytes
+	// for what the rule writes. Returns why it could not, or null.
+	@Nullable
+	String makeValues(@NonNull GlTexture2D texture, int size) {
+		clearGlErrors();
+		texture.setValues(createBuffer(size));
+		return texture.values() == 0 ? NO_NAME : takeError("glBufferData");
+	}
+
+	// GLES3. Runs the rule in use at points points and keeps what each
+	// writes, one behind the other, in the buffer of into. Nothing is drawn,
+	// but a complete framebuffer has to be bound.
+	void catchValues(@NonNull GlTexture2D into, int points) {
+		GLES20.glDisableVertexAttribArray(FullScreenQuad.POSITION_LOCATION);
+		GLES20.glEnable(GLES30.GL_RASTERIZER_DISCARD);
+		GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0,
+				into.values());
+		GLES30.glBeginTransformFeedback(GLES20.GL_POINTS);
+		GLES20.glDrawArrays(GLES20.GL_POINTS, 0, points);
+		GLES30.glEndTransformFeedback();
+		GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0);
+		GLES20.glDisable(GLES30.GL_RASTERIZER_DISCARD);
+	}
+
+	// GLES3. The block name of program reads what bindValues() binds to
+	// unit.
+	void bindBlock(@NonNull GlProgram program, @NonNull String name,
+			int unit) {
+		int index = GLES30.glGetUniformBlockIndex(program.getId(), name);
+		if (index != GLES30.GL_INVALID_INDEX) {
+			GLES30.glUniformBlockBinding(program.getId(), index, unit);
+		}
+	}
+
+	// GLES3. What a rule wrote into from, zeros for null.
+	void bindValues(int unit, @Nullable GlTexture2D from) {
+		GLES30.glBindBufferBase(GLES30.GL_UNIFORM_BUFFER, unit,
+				from != null && from.values() != 0 ? from.values() : noValues);
+	}
+
+	void unbindValues(int unit) {
+		GLES30.glBindBufferBase(GLES30.GL_UNIFORM_BUFFER, unit, 0);
+	}
+
+	// Puts what a rule wrote into the pixels of its target, for who reads
+	// those: a picture of the passes, a state. Nothing for any other target.
+	void showValues(@NonNull GlTexture2D texture) {
+		if (texture.values() == 0) {
+			return;
+		}
+		bindTexture(0, texture);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_UNPACK_BUFFER, texture.values());
+		// No pixels are the buffer's, from its start.
+		GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0,
+				texture.getWidth(), 1, GLES30.GL_RGBA_INTEGER,
+				GLES20.GL_UNSIGNED_INT, null);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_UNPACK_BUFFER, 0);
+	}
+
+	// What the pixels of the target of a rule file were set to goes into its
+	// buffer too, zeros for null. Nothing for any other target.
+	void setValues(@NonNull GlTexture2D texture, @Nullable byte[] texels) {
+		if (texture.values() == 0) {
+			return;
+		}
+		var values = ByteBuffer.allocateDirect(16 * texture.getWidth());
+		if (texels != null) {
+			values.put(texels).flip();
+		}
+		GLES20.glBindBuffer(GLES30.GL_UNIFORM_BUFFER, texture.values());
+		GLES20.glBufferSubData(GLES30.GL_UNIFORM_BUFFER, 0, values.limit(),
+				values);
+		GLES20.glBindBuffer(GLES30.GL_UNIFORM_BUFFER, 0);
+	}
+
 	private static int glMode(@NonNull Mode mode) {
 		return switch (mode) {
 			case POINTS -> GLES20.GL_POINTS;
@@ -743,16 +837,18 @@ class GlDevice {
 			@NonNull String fragmentSource,
 			@Nullable SourceMap fragmentSourceMap) {
 		return createProgram(vertexSource, null, fragmentSource,
-				fragmentSourceMap);
+				fragmentSourceMap, List.of());
 	}
 
 	// A vertexSourceMap maps the messages of the pass's own vertex shader.
+	// caught are its out variables that catchValues() keeps, in this order.
 	@NonNull
 	GlProgramBuildResult createProgram(
 			@NonNull String vertexSource,
 			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource,
-			@Nullable SourceMap fragmentSourceMap) {
+			@Nullable SourceMap fragmentSourceMap,
+			@NonNull List<String> caught) {
 		ShaderCompileResult vertexCompile = compileShader(
 				GLES20.GL_VERTEX_SHADER,
 				vertexSource,
@@ -784,6 +880,11 @@ class GlDevice {
 				programId,
 				FullScreenQuad.POSITION_LOCATION,
 				FullScreenQuad.POSITION);
+		if (!caught.isEmpty()) {
+			GLES30.glTransformFeedbackVaryings(programId,
+					caught.toArray(new String[0]),
+					GLES30.GL_INTERLEAVED_ATTRIBS);
+		}
 		GLES20.glLinkProgram(programId);
 
 		deleteShader(vertexCompile.shader);

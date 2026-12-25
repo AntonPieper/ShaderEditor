@@ -43,9 +43,11 @@ public record RenderPlan(
 
 	/**
 	 * What is left once linking knows which passes read a backbuffer that
-	 * no line says: the others only seemed to.
+	 * no line says: the others only seemed to. And how many uvec4 the
+	 * struct of a rule file takes, a pixel of its target each; 0 for any
+	 * other pass.
 	 */
-	public RenderPlan linked(boolean[] backbuffer) {
+	public RenderPlan linked(boolean[] backbuffer, int[] vectors) {
 		List<Pass> linked = new ArrayList<>();
 		for (int i = 0; i < passes.size(); ++i) {
 			Pass pass = passes.get(i);
@@ -55,7 +57,8 @@ public record RenderPlan(
 					inputs.add(input);
 				}
 			}
-			linked.add(new Pass(pass.program(), inputs, pass.target(),
+			linked.add(new Pass(pass.program(), inputs, vectors[i] > 0
+					? pass.target().ofVectors(vectors[i]) : pass.target(),
 					pass.starts(), pass.history(), pass.perFrame(),
 					pass.draw(), pass.loop()));
 		}
@@ -144,6 +147,14 @@ public record RenderPlan(
 
 		public String text() {
 			return lines.isEmpty() ? "" : String.join("\n", lines) + "\n";
+		}
+
+		/**
+		 * Whether file is a rule file: its text is the vertex shader, and
+		 * the struct it writes the only output.
+		 */
+		public boolean isRule() {
+			return vertex != null && vertex.file.equals(file);
 		}
 	}
 
@@ -443,6 +454,12 @@ public record RenderPlan(
 					target.order() != null ? target.order()
 							: HostDirective.Order.DOWN,
 					target.file(), target.line(), sized);
+		}
+
+		/** Of a rule file: how often it runs, and room for its struct. */
+		Target ofVectors(int vectors) {
+			return new Target(1, vectors, 1, Format.RGBA32UI, 0,
+					Filter.NEAREST, fps, steps, 1, order, file, line);
 		}
 
 		/** Whether it is the same on every screen. */

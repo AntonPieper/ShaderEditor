@@ -183,6 +183,18 @@ public record Preparation(
 	private static RenderPlan.Program program(PassGraph.Node node) {
 		PassSource source = node.source;
 		PassSource vertex = node.vertex;
+		if (node.rule) {
+			// GL links no vertex shader alone.
+			List<String> none = new ArrayList<>(source.lines().subList(0,
+					source.head()));
+			none.add("void main() {}");
+			return new RenderPlan.Program(node.file, none, new SourceMap(
+					Collections.nCopies(none.size(), SourceLocation.GENERATED)),
+					source.head(), lacks(source, node.file), source.outputs(),
+					new RenderPlan.Vertex(node.file, source.lines(),
+							source.sourceMap(), source.head(),
+							lacks(source, node.file)));
+		}
 		return new RenderPlan.Program(node.file, source.lines(),
 				source.sourceMap(), source.head(), lacks(source, node.file),
 				source.outputs(), vertex != null
@@ -401,6 +413,11 @@ public record Preparation(
 
 	private static RenderPlan.Target target(PassGraph.Node node) {
 		HostDirective.Output said = node.source.said().get(0);
+		if (node.rule) {
+			return RenderPlan.Target.of(node.source.target(),
+					HostDirective.Format.RGBA32UI, 0, node.file)
+					.ofVectors(1);
+		}
 		return RenderPlan.Target.of(node.source.target(),
 				node.source.outputs().isEmpty()
 						? node.source.format(0)

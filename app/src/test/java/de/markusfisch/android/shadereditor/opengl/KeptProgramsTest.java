@@ -210,8 +210,9 @@ public class KeptProgramsTest {
 	private PlanPass linkWith(@NonNull List<Tuning> tunings,
 			@NonNull RenderPlan plan, @NonNull List<PlanPass> held) {
 		try {
-			return PlanPass.link(device, plan, 0, 3, "fix", tunings,
-					held, new ArrayList<>());
+			return PlanPass.link(device,
+					new Rules(device, plan, 300, tunings, held), plan, 0, 3,
+					"fix", tunings, held, new ArrayList<>());
 		} catch (OutOfMemoryError e) {
 			return null;
 		}
