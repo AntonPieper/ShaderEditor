@@ -63,6 +63,11 @@ public class FunctionDocTest {
 				"/**|\n */\nfloat f() {}\n");
 		describes("/**\n * Eins\n */ float f() {}\n",
 				"/**\n * |Eins\n */ float f() {}\n");
+		for (String between : new String[]{"// Plain\n", "/* Plain */\n",
+				"// a\n/*\n * b\n */\n", "/* Plain */ "}) {
+			describes("/// Eins\n" + between + "float f() {}\n",
+					"/// |Eins\n" + between + "float f() {}\n");
+		}
 		String words = "wort ".repeat(1_000);
 		describes("/**\n * " + words + "\n */\nfloat f() {}\n",
 				"/**\n * |" + words + "\n */\nfloat f() {}\n");
@@ -72,7 +77,8 @@ public class FunctionDocTest {
 	public void whatIsNoDescriptionIsLeftAbove() {
 		for (String above : new String[]{"/* Plain */\n", "/***/\n",
 				"/* a\n * b\n */\n", "// a */\n", "/** a */ float b;\n",
-				"/** a */ /* b */\n", " */\n"}) {
+				"/** a */ /* b */\n", " */\n",
+				"/// a\n\n// b\n", "/// a\nfloat b; // c\n"}) {
 			describes(above + "float f() {}\n",
 					above + "/// |\nfloat f() {}\n");
 		}
