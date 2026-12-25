@@ -359,24 +359,24 @@ public class DrawerProjectTest extends DrawerOnScreen {
 			ReflectionHelpers.callInstanceMethod(browser.folder(), "read",
 					ReflectionHelpers.ClassParameter.from(String.class,
 							"Water"));
-			listed();
+			work();
 			browser.refresh();
 			assertEquals(List.of("Glow", "Lost", "Pond", "Studies"), names());
 			for (Row row : rows()) {
 				assertNull(row.name(), row.main());
 			}
 			shown("Studies").performClick();
-			listed();
+			work();
 			assertEquals("Water/Studies", browser.level().path());
 			browser.go(browser.level().up());
-			listed();
+			work();
 			walk = List.copyOf(held);
 			held.clear();
 			// The last tap counts.
 			shown("Glow").performClick();
-			listed();
+			work();
 			shown("Pond").performClick();
-			listed();
+			work();
 		} finally {
 			ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
 					looks);
@@ -558,10 +558,10 @@ public class DrawerProjectTest extends DrawerOnScreen {
 				(Executor) held::add);
 		try {
 			tap.run();
-			listed();
+			work();
 			assertFalse(held.isEmpty());
 			then.run();
-			listed();
+			work();
 		} finally {
 			ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
 					looks);
@@ -611,12 +611,12 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		startedAgain(() -> {
 			controller.recreate();
 			on(controller);
-			listed();
+			work();
 			openAtOnce();
-			listed();
+			work();
 			browser.list().scrollToPosition(FolderBrowser.adapter(
 					browser.list()).getItemCount() - 1);
-			listed();
+			work();
 			before[0] = first();
 			shut();
 		});
@@ -647,7 +647,7 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		many("More", 40);
 		enter("More");
 		browser.list().scrollToPosition(20);
-		listed();
+		work();
 		int before = first();
 		assertTrue(before > 0);
 		shut();
@@ -690,7 +690,7 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		work();
 		browser.list().scrollToPosition(FolderBrowser.adapter(
 				browser.list()).getItemCount() - 1);
-		listed();
+		work();
 		assertTrue(first() > 0);
 	}
 
@@ -759,9 +759,9 @@ public class DrawerProjectTest extends DrawerOnScreen {
 						.clear();
 			}
 			on(screens.build(MainActivity.class).setup());
-			listed();
+			work();
 			before.run();
-			listed();
+			work();
 		} finally {
 			ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
 					looks);
@@ -769,11 +769,5 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		held.forEach(Runnable::run);
 		work();
 		assertNotNull(kept.known);
-	}
-
-	private void listed() {
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
-		Screens.finish(ReflectionHelpers.getField(drawer, "listings"));
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 }
