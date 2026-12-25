@@ -156,9 +156,11 @@ final class CommentScan {
 	 */
 	List<int[]> free(BitSet off) {
 		List<int[]> found = new ArrayList<>();
+		Boolean[] answers = new Boolean[comments.size() + 1];
 		for (int k = 0; k < comments.size(); ++k) {
 			Comment c = comments.get(k);
-			if (!c.alone || c.depth > 0 || off.get(c.line) || !isDoc(c)) {
+			if (!c.alone || c.depth > 0 || off.get(c.line) || !isDoc(c) ||
+					!isLine(c) && !isClosed(c)) {
 				continue;
 			}
 			int end = c.end;
@@ -166,7 +168,7 @@ final class CommentScan {
 					goesOn(end, comments.get(k + 1))) {
 				end = comments.get(++k).end;
 			}
-			if (standsFree(end, k + 1) && !DocComment.words(
+			if (standsFree(end, k + 1, answers) && !DocComment.words(
 					text.substring(c.start, end)).isEmpty()) {
 				found.add(new int[]{c.start, end});
 			}
@@ -176,6 +178,12 @@ final class CommentScan {
 
 	private boolean isDoc(Comment c) {
 		return DocComment.is(text, c.start, c.end);
+	}
+
+	// Whether a block has its end: one that is being typed has the code
+	// below in it.
+	private boolean isClosed(Comment c) {
+		return c.end - c.start > 3 && text.startsWith("*/", c.end - 2);
 	}
 
 	private boolean isLine(Comment c) {
@@ -191,21 +199,29 @@ final class CommentScan {
 	}
 
 	// Whether no declaration stands below a comment that ends at i, comment
-	// next the one behind it: what GlslKnowledge reads upward.
-	private boolean standsFree(int i, int next) {
+	// next the one behind it: what GlslKnowledge reads upward. What follows
+	// a comment on the way is the same from wherever one came, so answers
+	// keeps it: no comment is walked over twice.
+	private boolean standsFree(int i, int next, Boolean[] answers) {
+		int first = next;
 		int breaks = 0;
+		boolean free = true;
 		while (i < text.length()) {
 			char c = text.charAt(i);
 			Skipped line;
 			if (c == '\n') {
 				if (++breaks == 2) {
-					return true;
+					break;
 				}
 				++i;
 			} else if (c <= ' ') {
 				++i;
 			} else if (next < comments.size() &&
 					comments.get(next).start == i) {
+				if (answers[next] != null) {
+					free = answers[next];
+					break;
+				}
 				i = comments.get(next++).end;
 				breaks = 0;
 			} else if (c == '#' && (line = skippedAt(i)) != null) {
@@ -215,14 +231,16 @@ final class CommentScan {
 					++next;
 				}
 			} else {
-				return c == '#'
+				free = c == '#'
 						? !DEFINE.matcher(text).region(i, text.length())
 								.lookingAt()
 						: PRECISION.matcher(text).region(i, text.length())
 								.lookingAt();
+				break;
 			}
 		}
-		return true;
+		Arrays.fill(answers, first, next, free);
+		return free;
 	}
 
 	private Skipped skippedAt(int i) {

@@ -94,6 +94,14 @@ public class DocDescriptionsTest {
 		free("#if 0\n#else\n/// a\n\n#endif\n", "/// a");
 	}
 
+	// While one types "/**" above the code, all of it is one comment.
+	@Test
+	public void aBlockWithoutAnEndIsNoDescription() {
+		free("/** a\n\nuniform float x;\n" + MAIN);
+		free("/*! a");
+		free("/**/ x\n/** a *");
+	}
+
 	@Test
 	public void onlyDocCommentsWithWordsCount() {
 		free("// a\n\n/* b */\n\n//// c\n\n/*** d */\n\n");
@@ -164,6 +172,15 @@ public class DocDescriptionsTest {
 				"\n\nuniform float x;\n"));
 		assertEquals(null, documentation("/// a\n#pragma se pass scale=1\n" +
 				"uniform float x;\n"));
+	}
+
+	// What stands above the "#pragma se" line may describe the file.
+	@Test
+	public void behindTheDeclarationWinsOverAPragmaLine() {
+		assertEquals("b", documentation("// a\n#pragma se control slider\n" +
+				"uniform float x; // b\n"));
+		assertEquals("a", documentation("#pragma se control slider\n" +
+				"// a\nuniform float x; // b\n"));
 	}
 
 	private static String documentation(String text) {

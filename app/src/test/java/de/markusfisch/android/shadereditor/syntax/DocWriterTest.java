@@ -127,6 +127,59 @@ public class DocWriterTest {
 	}
 
 	@Test
+	public void keptLinesStayByteForByte() {
+		for (String comment : new String[]{"/// a\n/// \n/// b",
+				"/**\n * a\n * \n * b\n */", "///*bold* a\n///\n/// b",
+				"/// # H \\\nmore\n///\n/// b"}) {
+			String text = comment + "\n\n" + MAIN;
+			String markdown = read(text);
+			int[] range = only(text);
+			assertNull(comment,
+					DocWriter.write(text, range[0], range[1], markdown));
+			writes(text, markdown.substring(0, markdown.length() - 1) + "c",
+					text.replaceFirst("b(?=\n(?: \\*/\n)?\n)", "c"));
+		}
+	}
+
+	@Test
+	public void aNewOneGoesBehindACommentOfTheVersionLine() {
+		creates("#version 300 es /* a\n b */\nx;\n", "d */ e",
+				"#version 300 es /* a\n b */\n/// d */ e\n\nx;\n");
+		creates("#version 300 es // a \\\n b\nx;\n", "d",
+				"#version 300 es // a \\\n b\n/// d\n\nx;\n");
+		assertNull(DocWriter.create("#version 300 es /* a\nx;\n", "d"));
+	}
+
+	@Test
+	public void removingOneJoinsNoCodeLines() {
+		writes("#define B 1 \\\n/// a\n#ifdef X\n", "",
+				"#define B 1 \\\n\n#ifdef X\n");
+		writes("#define B 1 \\\r\n/// a\r\n\r\nx;", "",
+				"#define B 1 \\\r\n\r\nx;");
+	}
+
+	// Timed with much room: each took seconds, or ran out of memory.
+	@Test(timeout = 5_000)
+	public void largeCommentsTakeNoSquareOfTheirSize() {
+		for (String text : new String[]{
+				"/** a" + " ".repeat(1 << 18) + "b */\n\n",
+				"/** a " + "*".repeat(1 << 16) + " b */\n\n",
+				"/// w a b\n///\n".repeat(20_000) + "\n",
+				"/// > w a b\n".repeat(20_000) + "\n"}) {
+			int[] range = only(text);
+			String markdown = DocWriter.read(text, range[0], range[1]);
+			DocWriter.write(text, range[0], range[1],
+					"new\n\n" + markdown + "\n\nnew");
+		}
+		for (String comment : new String[]{"/** a */\n", "/** a */\n// b\n"}) {
+			for (String end : new String[]{"x;\n", "\nx;\n"}) {
+				String text = comment.repeat(20_000) + end;
+				GlslKnowledge.descriptions(ShaderTree.read(text), text);
+			}
+		}
+	}
+
+	@Test
 	public void umlautsAndCrlfAndTabsAndNoNewlineAtTheEnd() {
 		writes("/// Über 😀\r\n\r\n" + MAIN, "Über 😀\n\nÄ",
 				"/// Über 😀\r\n///\r\n/// Ä\r\n\r\n" + MAIN);
@@ -250,8 +303,11 @@ public class DocWriterTest {
 			assertTrue(file.toString(), !found.isEmpty());
 			int[] range = found.get(0);
 			assertEquals("a\n\nb", DocWriter.read(created, range[0], range[1]));
-			assertEquals(file.toString(), text, apply(created,
-					DocWriter.write(created, range[0], range[1], "")));
+			String removed = apply(created,
+					DocWriter.write(created, range[0], range[1], ""));
+			// Right under "#version" the new empty line stays.
+			assertEquals(file.toString(), text, removed.equals(text) ? removed
+					: removed.replaceFirst("(#version 300 es\n)\n", "$1"));
 		}
 		assertTrue(files + " " + comments, files > 30 && comments > 100);
 	}

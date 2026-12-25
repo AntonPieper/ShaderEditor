@@ -501,9 +501,9 @@ What follows is the model as it was written before the code, corrected where bui
 
 The Markdown of a doc comment (EDITOR 4.3) is read as `MarkdownRender` does: its words without their marks, a line for each block and each tag (`DocComment.words`).
 
-A `#pragma se control` or `input` line between does not part them: the comment belongs to the declaration below it.
+A `#pragma se control` or `input` line between does not part them: the comment belongs to the declaration below it, unless one stands behind the declaration on its line, which then wins: what stands above such a line may be about the file.
 
-A doc comment at file level that no declaration has by this rule describes the file (`GlslKnowledge.descriptions`): one with an empty line below, or directly above a directive other than `#define`, or above `precision`. One inside a function or struct, behind code or in code that is off does not. `DocWriter` puts its Markdown back with its marks and indentation, and breaks only changed paragraphs anew; a new one goes on the first line or below `#version`.
+A doc comment at file level that no declaration has by this rule describes the file (`GlslKnowledge.descriptions`): one with an empty line below, or directly above a directive other than `#define`, or above `precision`. One inside a function or struct, behind code, in code that is off or without its `*/` does not. `DocWriter` puts its Markdown back with its marks and indentation, and breaks only changed paragraphs anew; a new one goes on the first line or below `#version`.
 
 A comment separated by an empty line is about the file or a section. This is what the bundled examples already do: functions have their lines above, uniforms their words behind.
 

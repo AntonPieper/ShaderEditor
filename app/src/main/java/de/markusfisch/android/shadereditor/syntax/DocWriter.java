@@ -23,8 +23,9 @@ public final class DocWriter {
 
 	// The characters of Markdown in a line that is broken anew.
 	private static final int WIDTH = 36;
+	// The most pairs of units compared: a table of 4 MB.
+	private static final int MOST_COMPARED = 1 << 20;
 	private static final Pattern OPENER = Pattern.compile("^/\\*[*!]*<?");
-	private static final Pattern CLOSER = Pattern.compile("[ \\t]*\\*+/$");
 	private static final Pattern SLASHES = Pattern.compile(
 			"^//[/!]*<?[ ]?");
 	private static final Pattern STAR = Pattern.compile(
@@ -45,7 +46,7 @@ public final class DocWriter {
 	// A line of a comment in its parts; indent null for the line that
 	// starts behind what opens the comment; end its line break.
 	private record Line(String indent, String mark, String words,
-			String tail, String end) {
+			String tail, String end, boolean kept) {
 		private boolean isBlank() {
 			return words.trim().isEmpty();
 		}
@@ -108,7 +109,15 @@ public final class DocWriter {
 			// A comment that had no words stays as it is.
 			return parts.body.isEmpty() ? null : removal(text, start, end);
 		}
-		keep(units(parts.body), units);
+		List<Unit> old = units(parts.body);
+		boolean same = old.size() == units.size();
+		for (int i = 0; same && i < units.size(); ++i) {
+			same = old.get(i).is(units.get(i));
+		}
+		if (same) {
+			return null;
+		}
+		keep(old, units);
 		String written = join(parts, units, newline(text));
 		return written.equals(text.substring(start, end))
 				? null : new Edit(start, end, written);
@@ -125,7 +134,8 @@ public final class DocWriter {
 		}
 		int at = text.startsWith("\uFEFF") ? 1 : 0;
 		int code = at;
-		for (CommentScan.Comment comment : new CommentScan(text).comments) {
+		List<CommentScan.Comment> comments = new CommentScan(text).comments;
+		for (CommentScan.Comment comment : comments) {
 			if (!text.substring(code, comment.start).trim().isEmpty()) {
 				break;
 			}
@@ -137,8 +147,21 @@ public final class DocWriter {
 		Matcher version = VERSION.matcher(text).region(code, text.length());
 		if (version.lookingAt()) {
 			at = version.end();
+			// Not into a comment that goes on from that line.
+			for (CommentScan.Comment comment : comments) {
+				if (comment.start < at && comment.end > at) {
+					if (text.startsWith("/*", comment.start) &&
+							!text.startsWith("*/", comment.end - 2)) {
+						return null;
+					}
+					int next = text.indexOf('\n', comment.end);
+					at = next < 0 ? text.length() : next + 1;
+				}
+			}
 		}
 		String newline = newline(text);
+		// None of the typed lines is one of a comment.
+		keep(new ArrayList<>(), units);
 		Parts parts = new Parts();
 		parts.indent = "";
 		parts.mark = "/// ";
@@ -175,7 +198,14 @@ public final class DocWriter {
 				text.substring(to, next).trim().isEmpty()) {
 			to = next + 1;
 		}
-		return new Edit(from, to, "");
+		// A line that goes on must not take in the code below.
+		int above = from - 2;
+		above -= above > 0 && text.charAt(above) == '\r' ? 1 : 0;
+		int below = text.indexOf('\n', to);
+		boolean joins = above >= 0 && text.charAt(above) == '\\' &&
+				to < text.length() && !text.substring(to,
+				below < 0 ? text.length() : below).trim().isEmpty();
+		return new Edit(from, to, joins ? newline(text) : "");
 	}
 
 	private static String newline(String text) {
@@ -191,11 +221,8 @@ public final class DocWriter {
 		int to = comment.length();
 		if (parts.block) {
 			from = opener.end();
-			Matcher closer = CLOSER.matcher(comment).region(from, to);
-			if (closer.find()) {
-				to = closer.start();
-				parts.closer = comment.substring(to);
-			}
+			to = closer(comment, from);
+			parts.closer = comment.substring(to);
 		}
 		List<String> lines = new ArrayList<>();
 		for (int at = from, next; at <= to; at = next) {
@@ -249,6 +276,27 @@ public final class DocWriter {
 		begin(parts, indent(text.substring(
 				text.lastIndexOf('\n', start - 1) + 1, start)), stars, base);
 		return parts;
+	}
+
+	// Where the stars that end the comment and the blanks before them
+	// start, else its length. Searched from the end: a pattern takes the
+	// square of a long run.
+	private static int closer(String comment, int from) {
+		int i = comment.length() - 1;
+		if (i < from || comment.charAt(i) != '/') {
+			return comment.length();
+		}
+		while (i > from && comment.charAt(i - 1) == '*') {
+			--i;
+		}
+		if (i == comment.length() - 1) {
+			return comment.length();
+		}
+		while (i > from && (comment.charAt(i - 1) == ' ' ||
+				comment.charAt(i - 1) == '\t')) {
+			--i;
+		}
+		return i;
 	}
 
 	// What a new line begins with: as the first further line with words,
@@ -306,7 +354,7 @@ public final class DocWriter {
 		int words = !(block && first) && mark.find() ? mark.end() : 0;
 		int to = withoutBackslashes(s, words);
 		return new Line(first ? null : indent, s.substring(0, words),
-				s.substring(words, to), s.substring(to), end);
+				s.substring(words, to), s.substring(to), end, true);
 	}
 
 	// Where s ends without the blanks and backslashes behind from.
@@ -322,8 +370,8 @@ public final class DocWriter {
 	// The units of what was typed, without empty lines around them.
 	private static List<Unit> units(String markdown) {
 		List<Line> lines = new ArrayList<>();
-		for (String line : markdown.split("\r?\n")) {
-			lines.add(new Line("", "", line, "", ""));
+		for (String line : markdown.split("\r\n?|\n")) {
+			lines.add(new Line("", "", line, "", "", false));
 		}
 		List<Unit> units = units(lines);
 		while (!units.isEmpty() && units.get(0).kind == Kind.BLANK) {
@@ -374,8 +422,8 @@ public final class DocWriter {
 			} else if (quote.find()) {
 				String quoted = s.substring(quote.end()).trim();
 				if (last != null && last.kind == Kind.QUOTE &&
-						!quoted.isEmpty() &&
-						!last.text.toString().trim().equals(">")) {
+						!quoted.isEmpty() && (last.lines.size() > 1 ||
+						!last.text.toString().trim().equals(">"))) {
 					last.text.append(' ').append(quoted);
 					last.lines.add(line);
 					continue;
@@ -420,6 +468,10 @@ public final class DocWriter {
 		}
 		old = old.subList(from, i);
 		units = units.subList(from, k);
+		if ((long) old.size() * units.size() > MOST_COMPARED) {
+			// Too many to compare: only those at the ends are kept.
+			return;
+		}
 		int[][] same = new int[old.size() + 1][units.size() + 1];
 		for (i = old.size() - 1; i >= 0; --i) {
 			for (k = units.size() - 1; k >= 0; --k) {
@@ -441,11 +493,9 @@ public final class DocWriter {
 
 	private static String join(Parts parts, List<Unit> units,
 			String newline) {
-		// A unit read from typed lines, not kept, has lines of no mark.
 		List<Line> lines = new ArrayList<>(parts.head);
 		for (Unit unit : units) {
-			if (unit.lines.isEmpty() || unit.lines.get(0).mark().isEmpty() &&
-					!parts.block) {
+			if (unit.lines.isEmpty()) {
 				broken(parts, unit, lines);
 			} else {
 				lines.addAll(unit.lines);
@@ -462,12 +512,22 @@ public final class DocWriter {
 			String mark = first && parts.block ? ""
 					: moved && parts.block ? parts.mark : line.mark();
 			String words = line.words();
-			if (words.isEmpty() && line.tail().isEmpty()) {
+			// A continued line needs no slashes; after another one it does,
+			// but for an empty one at the end.
+			if (!parts.block && mark.isEmpty() && i > 0 &&
+					(!words.isEmpty() || i < lines.size() - 1) &&
+					!lines.get(i - 1).tail().contains("\\")) {
+				indent = parts.indent;
+				mark = parts.mark;
+			}
+			// A line kept in its place stays as it was.
+			boolean asItWas = line.kept() && first == (line.indent() == null);
+			if (!asItWas && words.isEmpty() && line.tail().isEmpty()) {
 				mark = mark.trim();
 				indent = mark.isEmpty() ? "" : indent;
 			}
 			// No mark may run into the words.
-			boolean space = !words.isEmpty() &&
+			boolean space = !asItWas && !words.isEmpty() &&
 					"/*!<".indexOf(words.charAt(0)) > -1 && (first && parts.block
 					? !parts.opener.endsWith(" ")
 					: !mark.isEmpty() && !mark.endsWith(" ") &&
@@ -535,7 +595,8 @@ public final class DocWriter {
 		for (String words : broken) {
 			String kept = words.substring(0, withoutBackslashes(words, 0));
 			if (!kept.isEmpty() || unit.kind == Kind.BLANK) {
-				lines.add(new Line(parts.indent, parts.mark, kept, "", ""));
+				lines.add(new Line(parts.indent, parts.mark, kept, "", "",
+						false));
 			}
 		}
 	}
