@@ -1,7 +1,7 @@
 package de.markusfisch.android.shadereditor.fragment;
 
-import android.os.SystemClock;
 import android.os.Bundle;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -58,6 +58,8 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
  * marks, made again for every new text.
  */
 final class CodeViewSourceEditor {
+	// The edit of a text in which there was none.
+	static final long NEVER = Long.MIN_VALUE / 2;
 	/** What hears the editor. */
 	interface Listener {
 		/** Called after every edit and after a new text. */
@@ -193,8 +195,6 @@ final class CodeViewSourceEditor {
 	private Text builtText;
 	private int revision;
 	// While a change is made that starts no run: its maker runs it.
-	/** Long ago: no edit yet. */
-	static final long NEVER = Long.MIN_VALUE / 2;
 	private boolean withoutRun;
 	// When an edit of the text shown last asked for a run.
 	private long editedAt = NEVER;
