@@ -47,7 +47,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 // A view that asked for a layout and did not get it stops what is asked for
-// below it: the screen stands still from then on. Android 6 to 10 hand on the
+// below it: the screen stands still from then on. Android 6 and 9 hand on the
 // insets after measuring as the system bars come or go, so nobody may ask
 // there for insets that are the same.
 @RunWith(RobolectricTestRunner.class)

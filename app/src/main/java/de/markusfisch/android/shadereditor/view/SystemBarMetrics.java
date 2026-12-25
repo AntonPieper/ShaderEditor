@@ -69,10 +69,18 @@ public class SystemBarMetrics {
 			@Nullable final View navbar,
 			@Nullable final View content,
 			@Nullable final Rect windowInsets) {
+		boolean[] tookRoom = {false};
 		ViewCompat.setOnApplyWindowInsetsListener(mainLayout, (v, insets) -> {
 			if (SoftKeyboard.holdsRoom(v, insets)) {
 				// Nor do the views in it hear of them.
 				return WindowInsetsCompat.CONSUMED;
+			}
+			// What steps aside for a keyboard is decided as this is
+			// measured, and one that floats changes no inset.
+			boolean takesRoom = SoftKeyboard.takesRoom(v);
+			if (takesRoom != tookRoom[0]) {
+				tookRoom[0] = takesRoom;
+				v.requestLayout();
 			}
 			// Bars that are hidden, as in Full screen, count as well: the
 			// screen is laid out for them while it is gone, so that it
@@ -134,7 +142,7 @@ public class SystemBarMetrics {
 		}
 	}
 
-	// Asks for a layout only for another height: Android 6 to 10 hand on
+	// Asks for a layout only for another height: Android 6 and 9 hand on
 	// the same insets as the bars come or go, after measuring, and what a
 	// view asks for then is lost, with all that is asked for below it.
 	private static void setHeight(@NonNull View view, int height) {
