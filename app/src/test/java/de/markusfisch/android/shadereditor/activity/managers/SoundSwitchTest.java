@@ -250,6 +250,28 @@ public class SoundSwitchTest {
 		assertEquals(0, view(R.id.bar_sound).getTranslationX(), 0);
 	}
 
+	// Every opening and closing of the list cut it for half a second.
+	@Test
+	public void aSlowPictureThatStandsWhileTheSheetMovesIsHeardOn() {
+		sounds(true);
+		tap();
+		ReflectionHelpers.setField(pictures(), "rate", 10);
+		pictures().yieldTo(true);
+		assertTrue(ReflectionHelpers.<Boolean>getField(engine(), "paused"));
+		assertTrue(plays());
+		// A pause is still one, before and after the sheet stands.
+		pictures().setPaused(true);
+		assertFalse(plays());
+		pictures().yieldTo(false);
+		assertFalse(plays());
+		pictures().yieldTo(true);
+		assertFalse(plays());
+		pictures().setPaused(false);
+		assertTrue(plays());
+		pictures().yieldTo(false);
+		assertTrue(plays());
+	}
+
 	// The bar beside the list has no width for a state, it and the name.
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land-xhdpi")

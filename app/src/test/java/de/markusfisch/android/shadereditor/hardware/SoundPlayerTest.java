@@ -340,6 +340,21 @@ public class SoundPlayerTest {
 		assertEquals(4800, player.heard(.1));
 	}
 
+	// Nobody shows it as heard where Play finds no loudspeaker any more.
+	@Test
+	public void withoutALoudspeakerAfterAPauseItSaysSoToo() {
+		start();
+		player.setPlaying(false);
+		speaker.take.release(100);
+		speaker.closed.acquireUninterruptibly();
+		assertEquals(0, silenced.availablePermits());
+		speaker.free = false;
+		player.setPlaying(true);
+		silenced.acquireUninterruptibly();
+		assertEquals(Loss.FAILED, why);
+		assertEquals(2, speaker.opened.get());
+	}
+
 	// The reason it gave stays: that it has no speaker then says less.
 	@Test
 	public void anotherAppThatKeepsTheSoundIsToldOnce() {

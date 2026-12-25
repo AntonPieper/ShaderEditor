@@ -677,8 +677,14 @@ public final class ShaderEngine {
 
 	// Any thread. See Playback. The host draws only on demand while paused.
 	public void setPaused(boolean paused) {
+		setPaused(paused, paused);
+	}
+
+	// Any thread. As above; without silent, a sound that is heard goes on
+	// while the picture stands.
+	public void setPaused(boolean paused, boolean silent) {
 		this.paused = paused;
-		sound.setPaused(paused);
+		sound.setPaused(silent);
 		if (!paused) {
 			steps.set(0);
 		}
