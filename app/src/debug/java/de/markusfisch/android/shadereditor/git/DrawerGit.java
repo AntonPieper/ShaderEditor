@@ -112,7 +112,7 @@ final class DrawerGit implements GitDrawer {
 			add(menu, path != null, listed
 							? R.string.git_community_mine
 							: R.string.git_community_new,
-					R.drawable.ic_place_community,
+					R.drawable.ic_git_community,
 					() -> community.open(repository, gitHub, listed));
 		}
 	}
