@@ -214,6 +214,11 @@ final class Sleep {
 		return asleep[pass];
 	}
 
+	// The same, where nothing is to be drawn.
+	boolean sleeps(int pass) {
+		return asleep[pass];
+	}
+
 	// Around the draw of the tiles of pass, once a frame. True when end()
 	// has to follow.
 	boolean ask(int pass) {

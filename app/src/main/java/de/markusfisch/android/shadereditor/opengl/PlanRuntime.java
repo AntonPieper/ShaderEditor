@@ -1131,8 +1131,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var costs = new HashMap<ProjectPath, Long>();
 		long sum = 0;
 		for (int pass : schedule.frame) {
-			// One that stands is not drawn again.
-			long cost = still[pass] ? 0 : found[pass];
+			// One that stands or sleeps is not drawn again.
+			long cost = still[pass] || sleep != null &&
+					sleep.sleeps(pass) ? 0 : found[pass];
 			if (cost == PassTimer.PENDING) {
 				return PassTimes.NONE;
 			}
@@ -1206,6 +1207,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 					passFrame.scale(frame, targets[pass].width(),
 							targets[pass].height());
 					passFrame.level = 0;
+					passFrame.fTimeMax = passes.get(pass).fTimeMax;
 					builtins.write(pass, passFrame, sleep.values(pass));
 				}
 			}
