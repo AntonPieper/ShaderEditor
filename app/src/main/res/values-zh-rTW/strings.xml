@@ -478,6 +478,8 @@
 	<string name="nav_name_hidden">以點開頭的名稱不會顯示</string>
 	<string name="nav_name_taken">此處已有 %s</string>
 	<string name="nav_name_no_pass">頂點著色器應與其通道 %s 放在一起</string>
+	<string name="nav_name_becomes">將變為 %s</string>
+	<string name="nav_name_not_listed">將不再列為著色器</string>
 	<string name="nav_cannot_create">無法建立 %1$s：%2$s</string>
 	<string name="nav_cannot_change_folder">無法在此資料夾中建立內容</string>
 	<string name="nav_run_this_file">執行此檔案</string>

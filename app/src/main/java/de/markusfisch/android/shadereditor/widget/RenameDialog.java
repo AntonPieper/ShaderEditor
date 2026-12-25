@@ -35,6 +35,13 @@ public final class RenameDialog {
 		/** Say why the name was not taken; the dialog stays open. */
 		void fail(@NonNull String reason);
 
+		/**
+		 * Say line, of name, quietly under the field, or nothing for 0.
+		 * A screen reader reads it when it appears, not again while only
+		 * the name in it changes.
+		 */
+		void note(@StringRes int line, @NonNull String name);
+
 		/** Show also in the check box, hidden when null. */
 		void tells(@Nullable CharSequence also);
 
@@ -145,12 +152,31 @@ public final class RenameDialog {
 		TextView told = dialog.findViewById(android.R.id.message);
 		Shown shown = new Shown() {
 			private boolean room;
+			private int noted;
 
 			@Override
 			public void fail(@NonNull String reason) {
 				nameView.setEnabled(true);
 				nameLayout.setError(reason);
 				rename.setEnabled(false);
+			}
+
+			@Override
+			public void note(@StringRes int line, @NonNull String name) {
+				// The view first, so that it is announced as said here
+				// once the text is set.
+				nameLayout.setHelperTextEnabled(line != 0);
+				View view = nameLayout.findViewById(com.google.android
+						.material.R.id.textinput_helper_text);
+				if (view != null) {
+					view.setAccessibilityLiveRegion(line == noted
+							? View.ACCESSIBILITY_LIVE_REGION_NONE
+							: View.ACCESSIBILITY_LIVE_REGION_POLITE);
+				}
+				noted = line;
+				nameLayout.setHelperText(line != 0
+						? context.getString(line, name)
+						: null);
 			}
 
 			@Override

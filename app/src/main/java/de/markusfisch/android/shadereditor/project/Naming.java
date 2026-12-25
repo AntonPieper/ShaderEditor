@@ -5,6 +5,7 @@ import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * What a new name of a file or folder may be. Names are compared
@@ -24,12 +25,23 @@ public final class Naming {
 		NO_PASS
 	}
 
+	/** What a rename does that is not plain from the typed name. */
+	public enum Note {
+		NONE,
+		ENDING_ADDED,
+		// A shader gets a name the list of shaders does not take.
+		NOT_LISTED
+	}
+
 	private static final String INVALID = "/\\\":*?<>|";
 	// The longest stem made from a title.
 	private static final int LONGEST = 100;
 	// And the most bytes of it in UTF-8: phone storage takes names of 255
 	// bytes, and an ending and a number come behind it.
 	private static final int LONGEST_BYTES = 200;
+
+	private static final Pattern ENDING = Pattern.compile(
+			".*\\.\\p{L}[\\p{L}\\p{Nd}]*");
 
 	private final Set<String> taken = new HashSet<>();
 	// As they are spelled.
@@ -151,34 +163,50 @@ public final class Naming {
 	 * an ending the app knows counts as one: "plasma.v2" has none.
 	 */
 	public static String shader(String name) {
-		return ending(name, ShaderLanguage.PASS);
-	}
-
-	/**
-	 * The new name of the file called old, typed as name: who renames a
-	 * shader names the shader, so its ending stays unless name has one
-	 * the app knows. The name of any other file is as typed.
-	 */
-	public static String renamed(String old, String name) {
-		String lower = old.toLowerCase(Locale.ROOT);
-		return ShaderLanguage.listed(old) == ShaderLanguage.GLSL ||
-				lower.endsWith(ShaderLanguage.VERTEX)
-				? ending(name, old.substring(old.lastIndexOf('.')))
-				: name;
-	}
-
-	// Dots and spaces at the end go first: "ink." is "ink.frag".
-	private static String ending(String name, String ending) {
-		int end = name.length();
-		while (end > 0 && ". ".indexOf(name.charAt(end - 1)) > -1) {
-			--end;
-		}
-		String bare = name.substring(0, end);
+		String bare = bare(name);
 		String lower = bare.toLowerCase(Locale.ROOT);
 		return bare.isEmpty() || ShaderLanguage.listed(bare) != null ||
 				lower.endsWith(ShaderLanguage.VERTEX) || lower.endsWith(".txt")
 				? bare
-				: bare + ending;
+				: bare + ShaderLanguage.PASS;
+	}
+
+	/**
+	 * The new name of the file called old, typed as name. A typed ending
+	 * is taken, whichever it is: the letters and digits after the last
+	 * dot, a letter first. Without one a shader keeps its own, as who
+	 * renames it names the shader. The name of any other file is as typed.
+	 */
+	public static String renamed(String old, String name) {
+		if (ShaderLanguage.listed(old) != ShaderLanguage.GLSL &&
+				!old.toLowerCase(Locale.ROOT).endsWith(
+						ShaderLanguage.VERTEX)) {
+			return name;
+		}
+		String bare = bare(name);
+		return bare.isEmpty() || ENDING.matcher(bare).matches()
+				? bare
+				: bare + old.substring(old.lastIndexOf('.'));
+	}
+
+	public static Note note(String old, String typed) {
+		String name = renamed(old, typed);
+		// What was added is not what was typed, dots at the end aside.
+		if (!typed.startsWith(name)) {
+			return Note.ENDING_ADDED;
+		}
+		return !name.isEmpty() && namesShader(old) && !namesShader(name)
+				? Note.NOT_LISTED
+				: Note.NONE;
+	}
+
+	// Dots and spaces at the end go: "ink." is "ink".
+	private static String bare(String name) {
+		int end = name.length();
+		while (end > 0 && ". ".indexOf(name.charAt(end - 1)) > -1) {
+			--end;
+		}
+		return name.substring(0, end);
 	}
 
 	public void take(String name) {

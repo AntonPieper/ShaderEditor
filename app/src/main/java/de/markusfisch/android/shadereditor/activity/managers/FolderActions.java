@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -188,7 +189,13 @@ final class FolderActions {
 								RenameReferences.Rename.follows(path, to)
 										? 0 : 1]);
 					}
-					return NewSheet.describe(activity, naming.check(name), name);
+					Naming.Problem problem = naming.check(name);
+					if (shown[0] != null) {
+						// An error wins over the line.
+						shown[0].note(folder || problem != Naming.Problem.NONE
+								? 0 : line(Naming.note(old, typed)), name);
+					}
+					return NewSheet.describe(activity, problem, name);
 				},
 				under(called, activity.getString(R.string.nav_reading_by)),
 				null, typed -> {
@@ -271,6 +278,16 @@ final class FolderActions {
 				shown[0].confirm();
 			}
 		});
+	}
+
+	// What the line under the name says, or 0 for none.
+	@StringRes
+	private static int line(@NonNull Naming.Note note) {
+		return switch (note) {
+			case NONE -> 0;
+			case ENDING_ADDED -> R.string.nav_name_becomes;
+			case NOT_LISTED -> R.string.nav_name_not_listed;
+		};
 	}
 
 	// What the rename dialog says above the name.
