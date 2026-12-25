@@ -20,6 +20,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,6 +36,7 @@ import de.markusfisch.android.shadereditor.project.Said;
 
 // Which of camera and microphone a paused engine keeps open.
 @RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35})
 public class PausedSourcesTest {
 	private static final String CAMERA = lines(
 			"#extension GL_OES_EGL_image_external : require",
