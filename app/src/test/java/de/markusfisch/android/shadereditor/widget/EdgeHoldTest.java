@@ -30,6 +30,8 @@ public class EdgeHoldTest {
 		// Three buttons: no strips.
 		assertFalse(EdgeHold.inStrip(0, 1000, 0, 0));
 		assertFalse(EdgeHold.inStrip(999, 1000, 0, 0));
+		// A picture that was not laid out yet.
+		assertFalse(EdgeHold.inStrip(0, 0, 0, 0));
 	}
 
 	@Test

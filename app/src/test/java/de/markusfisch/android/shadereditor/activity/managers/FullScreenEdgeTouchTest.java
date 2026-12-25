@@ -115,6 +115,9 @@ public class FullScreenEdgeTouchTest {
 		idle();
 		assertTrue(barShown());
 		picture = screen.get().findViewById(R.id.preview);
+		// The strips are at its sides.
+		Screens.until("the picture has its size",
+				() -> picture.getWidth() > 0);
 	}
 
 	private boolean barShown() {

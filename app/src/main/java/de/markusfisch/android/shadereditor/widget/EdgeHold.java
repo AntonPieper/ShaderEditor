@@ -31,9 +31,9 @@ final class EdgeHold {
 	private float downX;
 	private float downY;
 
-	/** Whether x is in a strip of the width left or right of width. */
+	/** Whether x is in the strip left or right wide at a side of width. */
 	static boolean inStrip(float x, int width, int left, int right) {
-		return x < left || x >= width - right;
+		return x < left || right > 0 && x >= width - right;
 	}
 
 	/**

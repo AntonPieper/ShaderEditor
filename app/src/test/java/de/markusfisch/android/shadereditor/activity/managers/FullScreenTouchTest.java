@@ -39,6 +39,10 @@ public class FullScreenTouchTest {
 		// The first start may have it already.
 		fullScreen.end();
 		fullScreen.start();
+		// The preview has no size until what it shows is there.
+		View picture = screen.get().findViewById(R.id.preview);
+		Screens.until("the picture has its size",
+				() -> picture.getWidth() > 0);
 		fullScreen.setOnTouched(() -> ++touched);
 		bar(fullScreen);
 		tap();
