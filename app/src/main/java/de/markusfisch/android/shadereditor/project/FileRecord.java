@@ -123,6 +123,10 @@ final class FileRecord {
 	// -1 without a document; else KEPT.
 	private static final int KEPT = Integer.MIN_VALUE;
 	private int discarding = KEPT;
+	// How the journal was before that.
+	private long lineageBefore;
+	private int atBefore;
+	private int writesBefore;
 	// The replaced texts undo or redo still lead to, oldest first; the
 	// revision the document was opened at.
 	private final List<Replaced> replaced = new ArrayList<>();
@@ -153,8 +157,21 @@ final class FileRecord {
 		if (deleting) {
 			// The journal as it is goes with the file. What is typed from now on is
 			// another text, written whole.
+			lineageBefore = lineage;
+			atBefore = at;
+			writesBefore = writes;
 			lineage = Journal.identity();
 			at = -1;
+		}
+	}
+
+	// Nothing was asked of storage: the journal is still the one of this
+	// text, unless what was typed since was written for itself.
+	void stays() {
+		discarding = KEPT;
+		if (writes == writesBefore) {
+			lineage = lineageBefore;
+			at = atBefore;
 		}
 	}
 
@@ -613,6 +630,7 @@ final class FileRecord {
 			return;
 		}
 		at = -1;
+		atBefore = -1;
 		if (flush.removes() && journal == Journaled.NONE) {
 			// It is still there, with the text it had.
 			journal = Journaled.TEXT;

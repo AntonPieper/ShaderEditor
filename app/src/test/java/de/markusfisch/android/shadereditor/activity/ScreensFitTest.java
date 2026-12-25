@@ -258,12 +258,14 @@ public class ScreensFitTest {
 			at.longTap(v -> String.valueOf(v.getContentDescription())
 					.contains(at.string(R.string.first_steps) +
 							".frag"));
-			at.await(() -> at.find(v -> v.getId() == R.id.choosing_delete &&
-					v.isEnabled()));
-			at.tapId(R.id.choosing_delete);
-			// The question stands over the button of the same word.
-			at.tapId(android.R.id.button1);
-			at.await(() -> at.find(at.saying(at.string(R.string.undo))));
+			View delete = at.await(() -> at.find(v ->
+					v.getId() == R.id.choosing_delete && v.isEnabled()));
+			// Not tapView, which lets time pass: an answer that takes half
+			// a second brings a question, and the file is to go without one
+			// however fast the machine is.
+			delete.performClick();
+			Screens.until("the message", () ->
+					at.find(at.saying(at.string(R.string.undo))) != null);
 		}),
 		CHOOSING(at -> {
 			at.drawer();

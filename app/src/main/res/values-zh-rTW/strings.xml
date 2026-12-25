@@ -494,6 +494,7 @@
 	<string name="nav_read_by_more">被 %1$s 及另外 %2$d 個使用</string>
 	<string name="nav_reading_by">正在查詢哪些檔案使用此檔案…</string>
 	<string name="nav_read_by_nothing">沒有其他地方使用它。</string>
+	<string name="nav_not_checked">無法檢查 %s</string>
 	<string name="nav_read_by_unknown">資料夾太大，無法查找哪些檔案使用了此檔案</string>
 	<string name="nav_cannot_rename">無法重新命名 %1$s：%2$s</string>
 	<string name="nav_cannot_move">無法移動 %1$s：%2$s</string>

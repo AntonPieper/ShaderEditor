@@ -35,6 +35,7 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -99,8 +100,8 @@ public class AsksAtOnceTest {
 	@Test(timeout = 60000)
 	public void aFileIsAskedAboutAtOnceAndMayBeDeletedBeforeItIsRead() {
 		drawer.delete(key, project, COMMON);
-		AlertDialog question = latest();
 		hold();
+		AlertDialog question = questioned();
 		assertEquals(text(R.string.nav_reading_by), said(question).trim());
 
 		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
@@ -114,9 +115,9 @@ public class AsksAtOnceTest {
 
 	@Test(timeout = 60000)
 	public void theAnswerComesInTheSameDialog() {
-		drawer.delete(key, project, COMMON);
-		AlertDialog question = latest();
 		hold();
+		drawer.delete(key, project, COMMON);
+		AlertDialog question = questioned();
 		held.countDown();
 
 		String used = activity(R.string.nav_read_by, "main.frag");
@@ -130,9 +131,9 @@ public class AsksAtOnceTest {
 	@Test(timeout = 60000)
 	public void whereNothingUsesItThatIsSaidAndNoRoomIsLeft() {
 		write("Sun/alone.glsl", "float two;\n");
-		drawer.delete(key, project, path("Sun/alone.glsl"));
-		AlertDialog question = latest();
 		hold();
+		drawer.delete(key, project, path("Sun/alone.glsl"));
+		AlertDialog question = questioned();
 		assertEquals(3, said(question).split("\n", -1).length);
 		held.countDown();
 
@@ -140,16 +141,44 @@ public class AsksAtOnceTest {
 	}
 
 	@Test(timeout = 60000)
+	public void whatNothingUsesGoesWithoutAQuestionAndUndoBringsItBack() {
+		write("Sun/alone.glsl", "float two;\n");
+
+		drawer.delete(key, project, path("Sun/alone.glsl"));
+		awaitOffer();
+
+		assertNull(ShadowDialog.getLatestDialog());
+		assertNull(read("Sun/alone.glsl"));
+		undo().performClick();
+		awaitStored("Sun/alone.glsl", true);
+	}
+
+	@Test(timeout = 60000)
+	public void aTurnBeforeTheAnswersDeletesNothing() {
+		write("Sun/alone.glsl", "float two;\n");
+		hold();
+		drawer.delete(key, project, path("Sun/alone.glsl"));
+
+		drawer.destroy();
+		held.countDown();
+		drain();
+		waited();
+
+		assertNull(ShadowDialog.getLatestDialog());
+		assertNotNull(read("Sun/alone.glsl"));
+	}
+
+	@Test(timeout = 60000)
 	public void aTapBesideTheQuestionKeepsIt() {
 		drawer.delete(key, project, COMMON);
 
-		assertFalse(Shadows.shadowOf((Dialog) latest())
+		assertFalse(Shadows.shadowOf((Dialog) questioned())
 				.isCancelableOnTouchOutside());
 	}
 
 	@Test(timeout = 60000)
 	public void aFolderMayBeDeletedBeforeWhoUsesItIsTold() {
-		drawer.delete(key, project, path("Sun"));
+		deleteFolder("Sun");
 		AlertDialog question = latest();
 		hold();
 		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
@@ -165,7 +194,7 @@ public class AsksAtOnceTest {
 		File sun = new File(root(), "Sun");
 		assertTrue(sun.setWritable(false));
 		try {
-			drawer.delete(key, project, path("Sun/in"));
+			deleteFolder("Sun/in");
 			AlertDialog question = latest();
 			hold();
 			View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
@@ -196,7 +225,7 @@ public class AsksAtOnceTest {
 	public void aSecondDeletionEndsTheUndoOfTheFirst() {
 		write("Moon/x.glsl", "float x;\n");
 		deleteSun();
-		drawer.delete(key, project, path("Moon"));
+		deleteFolder("Moon");
 		confirm();
 		until("x.glsl gone", () -> read("Moon/x.glsl") == null);
 
@@ -273,7 +302,8 @@ public class AsksAtOnceTest {
 		ProjectHolds holds = ReflectionHelpers.getField(drawer, "holds");
 		holds.look(linked, it -> opened[0] = it.project());
 		until("the project opened", () -> opened[0] != null);
-		drawer.delete(linked, opened[0], path("old"));
+		actions.delete(linked, opened[0], List.of(path("old")), "old",
+				true);
 		confirm();
 		awaitOffer();
 		assertEquals(1, folder.list().length);
@@ -288,8 +318,14 @@ public class AsksAtOnceTest {
 		assertNull(projects.sessions().locator(linked));
 	}
 
+	// As choose does with a folder: it is always asked about.
+	private void deleteFolder(String folder) {
+		actions.delete(key, project, List.of(path(folder)),
+				path(folder).getFileName(), true);
+	}
+
 	private void deleteSunWhileHeld() {
-		drawer.delete(key, project, path("Sun"));
+		deleteFolder("Sun");
 		View delete = latest().getButton(DialogInterface.BUTTON_POSITIVE);
 		until("Delete enabled", delete::isEnabled);
 		hold();
@@ -298,7 +334,7 @@ public class AsksAtOnceTest {
 	}
 
 	private void deleteSun() {
-		drawer.delete(key, project, path("Sun"));
+		deleteFolder("Sun");
 		confirm();
 		awaitOffer();
 		assertNull(read("Sun/common.glsl"));
@@ -353,9 +389,9 @@ public class AsksAtOnceTest {
 
 	@Test(timeout = 60000)
 	public void aTurnEndsWhatWasAsked() {
-		drawer.delete(key, project, COMMON);
-		AlertDialog question = latest();
 		hold();
+		drawer.delete(key, project, COMMON);
+		AlertDialog question = questioned();
 		String reading = said(question);
 
 		drawer.destroy();
@@ -558,6 +594,16 @@ public class AsksAtOnceTest {
 	private static ShadowPausedLooper main() {
 		return (ShadowPausedLooper)
 				Shadows.shadowOf(Looper.getMainLooper());
+	}
+
+	private static void waited() {
+		main().idleFor(Duration.ofMillis(FolderActions.ANSWERS_MS));
+	}
+
+	// The question of a Delete, there by now with or without the answers.
+	private static AlertDialog questioned() {
+		waited();
+		return latest();
 	}
 
 	private static AlertDialog latest() {

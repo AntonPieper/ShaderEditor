@@ -236,6 +236,11 @@ public final class OpenProject {
 			implements Moved {
 	}
 
+	// Nothing was deleted: storage cannot set it aside now, so no Undo would
+	// bring it back. See deleteForGood.
+	public record NoUndo(ProjectPath path) implements Moved {
+	}
+
 	// After PARTIAL, look again, see refresh. taken is the name that stopped
 	// a rename of two files, else null.
 	public record Refused(ProjectStore.Refusal refusal, Said said,
@@ -852,6 +857,14 @@ public final class OpenProject {
 			main.execute(() -> syntax.setFiles(names));
 		});
 		return syntax;
+	}
+
+	/** Tell done whether there is a file or folder at path. */
+	public void exists(ProjectPath path, Callback<Boolean> done) {
+		worker.execute(() -> {
+			boolean there = store.exists(path);
+			main.execute(() -> done.done(there));
+		});
 	}
 
 	/** The storage to ask about many files, see {@link ProjectStore#walk}. */
@@ -2153,10 +2166,25 @@ public final class OpenProject {
 	 * stored files in the same task, or are set aside with them, and the documents are closed; one typed
 	 * in after the call stays, as unsaved text of a file that is not there.
 	 * Everyone else learns of a deletion through the listener and
-	 * {@link #events}.
+	 * {@link #events}. Where it cannot be set aside nothing is deleted either
+	 * and done gets {@link NoUndo}.
 	 */
 	public void delete(ProjectPath path, Map<ProjectPath, Integer> discard,
 			Callback<Moved> done) {
+		delete(path, discard, false, done);
+	}
+
+	/**
+	 * As {@link #delete}, once the user was told that Undo may not bring it
+	 * back: what cannot be set aside goes all the same.
+	 */
+	public void deleteForGood(ProjectPath path,
+			Map<ProjectPath, Integer> discard, Callback<Moved> done) {
+		delete(path, discard, true, done);
+	}
+
+	private void delete(ProjectPath path, Map<ProjectPath, Integer> discard,
+			boolean forGood, Callback<Moved> done) {
 		Journal.Move move = new Journal.Move(path, null);
 		Refused refused = refusal(move);
 		if (refused != null) {
@@ -2188,8 +2216,19 @@ public final class OpenProject {
 					? shown : null;
 			ProjectPath ran = shows != null || running != null &&
 					move.touches(running) ? running : null;
-			texts.delete(path, deletion -> {
-				if (deletion.change() instanceof ProjectStore.Refused failed) {
+			texts.delete(path, forGood, deletion -> {
+				if (deletion.change() == null) {
+					for (FileRecord record : held.keySet()) {
+						record.stays();
+					}
+					release(held, null);
+					// What a timer left out meanwhile.
+					for (FileRecord record : held.keySet()) {
+						flush(record);
+					}
+					done.done(new NoUndo(path));
+				} else if (deletion.change()
+						instanceof ProjectStore.Refused failed) {
 					for (FileRecord record : held.keySet()) {
 						record.discard(false);
 					}
@@ -2897,11 +2936,18 @@ public final class OpenProject {
 	}
 
 	// names: the files each names as its language reads them; unread: files
-	// or folders not read; tooLarge: the first of them this device has not
-	// the memory for, or null.
+	// or folders not read; failed: those of unread that may be text all the
+	// same, as they could not be read; tooLarge: the first of them this
+	// device has not the memory for, or null.
 	public record FolderTexts(Map<ProjectPath, Text> texts,
 			Map<ProjectPath, List<ProjectPath>> names, List<String> unread,
-			ProjectPath tooLarge, ProjectStore files) {
+			List<String> failed, ProjectPath tooLarge, ProjectStore files) {
+		// Where nobody tells them apart, what is unread may be text.
+		public FolderTexts(Map<ProjectPath, Text> texts,
+				Map<ProjectPath, List<ProjectPath>> names, List<String> unread,
+				ProjectPath tooLarge, ProjectStore files) {
+			this(texts, names, unread, unread, tooLarge, files);
+		}
 	}
 
 	/**
@@ -2938,6 +2984,7 @@ public final class OpenProject {
 			List<ProjectPath> paths = new ArrayList<>();
 			List<String> unread = new ArrayList<>();
 			ProjectPath tooLarge = null;
+			List<String> failed = new ArrayList<>();
 			// Of all that is kept: many small texts take what a large one does.
 			Room room = new Room();
 			boolean full = false;
@@ -2949,6 +2996,7 @@ public final class OpenProject {
 				paths.add(lone);
 			} else {
 				collect(wanted, walk, null, paths, unread);
+				failed.addAll(unread);
 			}
 			int walked = paths.size();
 			Set<ProjectPath> seen = new HashSet<>(paths);
@@ -2965,6 +3013,7 @@ public final class OpenProject {
 					// Each would be refused after a collection of its own.
 					if (i < walked || walking.exists(path)) {
 						unread.add(path.toString());
+						failed.add(path.toString());
 					}
 					continue;
 				}
@@ -3018,6 +3067,10 @@ public final class OpenProject {
 					}
 				} else if (i < walked || got != null) {
 					unread.add(path.toString());
+					// What was read and is no text names nothing.
+					if (!(got instanceof Content)) {
+						failed.add(path.toString());
+					}
 					if (tooLarge == null && ProjectFiles.isNoMemory(got)) {
 						tooLarge = path;
 					}
@@ -3025,9 +3078,9 @@ public final class OpenProject {
 			}
 			ProjectPath first = tooLarge;
 			main.execute(() -> done.done(new FolderTexts(texts, names,
-					unread, first, files)));
+					unread, failed, first, files)));
 		}, () -> main.execute(() -> done.done(new FolderTexts(Map.of(),
-				Map.of(), List.of("/"), null, files)))));
+				Map.of(), List.of("/"), List.of(), null, files)))));
 	}
 
 	// Null where it is no text.
@@ -3049,8 +3102,12 @@ public final class OpenProject {
 	// it too; givenUp: this device has not the memory for every text, so who
 	// else reads it is not known; leaving: the lines of a folder's own files
 	// that name what is outside of it, which change as it moves elsewhere.
+	// unchecked: the name of a file or folder that could not be read, or
+	// says what this version does not understand, so that empty users do
+	// not say that nobody reads it; else null.
 	public record Readers(List<HostDirectives.Reference> lines,
-			List<ProjectPath> users, boolean givenUp, ProjectPath beside,
+			List<ProjectPath> users, boolean givenUp, String unchecked,
+			ProjectPath beside,
 			List<HostDirectives.Reference> besideLines,
 			List<HostDirectives.Reference> leaving) {
 		// Also those of beside, which change when it follows.
@@ -3088,6 +3145,8 @@ public final class OpenProject {
 		ProjectPath entry = running;
 		folderTexts(wanted, true, beyond, folder -> worker.execute(() -> {
 			List<Readers> all = new ArrayList<>();
+			String[] unchecked = {null};
+			boolean[] looked = {false};
 			for (ProjectPath path : paths) {
 				if (!wanted.wanted()) {
 					return;
@@ -3098,13 +3157,19 @@ public final class OpenProject {
 				ProjectPath beside = other != null && store.exists(other)
 						? other : null;
 				orElse(() -> {
+					if (!looked[0]) {
+						unchecked[0] = unchecked(folder);
+						looked[0] = true;
+					}
 					Readers told = readers(folder, path, entry);
 					all.add(new Readers(told.lines(), told.users(),
-							told.givenUp(), beside, beside == null ? List.of()
+							told.givenUp(), unchecked[0] != null
+							? unchecked[0] : told.unchecked(),
+							beside, beside == null ? List.of()
 							: readers(folder, beside, entry).lines(),
 							told.leaving()));
 				}, () -> all.add(new Readers(List.of(), List.of(), true,
-						beside, List.of(), List.of()))).run();
+						null, beside, List.of(), List.of()))).run();
 			}
 			if (wanted.wanted()) {
 				main.execute(() -> done.done(all));
@@ -3159,6 +3224,7 @@ public final class OpenProject {
 			}
 		}
 		direct.remove(path);
+		String unchecked = byName(folder, path, direct);
 		if (isMain(path) || isManifest(path)) {
 			for (Map.Entry<ProjectPath, Text> text :
 					folder.texts().entrySet()) {
@@ -3187,8 +3253,91 @@ public final class OpenProject {
 			told.add(0, entry);
 		}
 		return new Readers(lines, told, folder.tooLarge() != null ||
-				folder.texts().isEmpty() && !folder.unread().isEmpty(), null,
-				List.of(), leaving(folder, path));
+				folder.texts().isEmpty() && (!folder.failed().isEmpty() ||
+						// Nothing at all, for want of memory.
+						folder.unread().contains("/")),
+				unchecked, null, List.of(), leaving(folder, path));
+	}
+
+	// Add to readers who reads path, or what is below it, other than by
+	// naming it: the pass a vertex shader is named after, those that name a
+	// pass by its vertex shader, and a manifest above whose entry it is.
+	// Return the name of a manifest that could not be understood, or null.
+	private static String byName(FolderTexts folder, ProjectPath path,
+			Set<ProjectPath> readers) {
+		Journal.Move at = new Journal.Move(path, null);
+		String pass = ShaderLanguage.passOf(path.toString());
+		if (pass != null) {
+			ProjectPath of = ProjectPath.of(pass);
+			if (!at.touches(of) && folder.files().exists(of)) {
+				readers.add(of);
+			}
+		}
+		String vertex = ShaderLanguage.vertexOf(path.toString());
+		if (vertex != null) {
+			// The vertex shader of a pass stands for it in a line.
+			ProjectPath of = ProjectPath.of(vertex);
+			if (folder.files().exists(of)) {
+				for (Map.Entry<ProjectPath, List<ProjectPath>> named :
+						folder.names().entrySet()) {
+					if (!at.touches(named.getKey()) &&
+							named.getValue().contains(of)) {
+						readers.add(named.getKey());
+					}
+				}
+			}
+		}
+		if (folder.files().noProject() != null &&
+				path.toString().indexOf('/') < 0) {
+			return null;
+		}
+		String unchecked = null;
+		for (String above = path.getFolder(); ; ) {
+			String below = above.isEmpty() ? "" : above + "/";
+			ProjectPath manifest = ProjectPath.of(below + ProjectManifest.FILE);
+			// Looked for first: a manifest that is not there is not opened.
+			ProjectFiles.Read read = at.touches(manifest) ||
+					!folder.files().exists(manifest) ? null
+					: folder.files().read(manifest, Document.MAX_BYTES);
+			Manifest says = read instanceof Content content
+					? manifest(above, content) : null;
+			if (read != null && (says == null || says.problem() != null)) {
+				unchecked = manifest.getFileName();
+			} else if (says != null && at.touches(says.entry()) &&
+					// The main.frag beside a manifest is the folder's shader
+					// with or without being named.
+					!says.entry().toString().equals(
+							below + ProjectManifest.MAIN)) {
+				readers.add(manifest);
+			}
+			if (above.isEmpty()) {
+				return unchecked;
+			}
+			int slash = above.lastIndexOf('/');
+			above = slash < 0 ? "" : above.substring(0, slash);
+		}
+	}
+
+	// The name of what keeps the reading of the folder from being complete,
+	// or null; null also where it is too large for this device, which is
+	// told as such.
+	private static String unchecked(FolderTexts folder) {
+		if (folder.tooLarge() != null) {
+			return null;
+		} else if (!folder.failed().isEmpty()) {
+			String path = folder.failed().get(0);
+			int end = path.endsWith("/") ? path.length() - 1 : path.length();
+			int slash = path.lastIndexOf('/', end - 1);
+			return end > 0 ? path.substring(slash + 1, end) : path;
+		}
+		for (Map.Entry<ProjectPath, Text> text : folder.texts().entrySet()) {
+			if (EditorLanguage.saysUnknown(ShaderLanguage.of(
+					text.getKey().toString()), text.getKey(),
+					text.getValue())) {
+				return text.getKey().getFileName();
+			}
+		}
+		return null;
 	}
 
 	private static List<HostDirectives.Reference> leaving(FolderTexts folder,

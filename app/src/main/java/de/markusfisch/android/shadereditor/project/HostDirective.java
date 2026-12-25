@@ -346,6 +346,13 @@ public record HostDirective(
 				reader.named, reader.diagnostics);
 	}
 
+	// Whether the command of the line and its keys are ones this version
+	// knows; another could name a file.
+	static boolean knows(String text, SourceLocation at) {
+		Reader reader = new Reader(at);
+		return reader.parse(text) != null && !reader.foreign;
+	}
+
 	private static ProjectDiagnostic error(SourceLocation at, String message) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
 				message, at.file(), at.line());
@@ -360,6 +367,8 @@ public record HostDirective(
 		private Output output;
 		private Draw draw;
 		private Loop loop;
+		// A key that this version does not know.
+		private boolean foreign;
 		private final List<ProjectPath> named = new ArrayList<>();
 
 		private Reader(SourceLocation at) {
@@ -689,6 +698,7 @@ public record HostDirective(
 			for (String token : tokens.subList(2, tokens.size())) {
 				String key = token.split("=", 2)[0];
 				if (LATER_DRAW_KEYS.contains(key)) {
+					foreign = true;
 					error(key + "= comes in a later version, this one " +
 							"draws vertices=N");
 					return;
@@ -954,6 +964,7 @@ public record HostDirective(
 					error("Unexpected '" + token + "' in #pragma se " +
 							command + ", write options as key=value");
 				} else if (!keys.contains(token.substring(0, equals))) {
+					foreign = true;
 					error("Unknown key '" + token.substring(0, equals) +
 							"' for #pragma se " + command + ", use one of " +
 							String.join(", ", keys));

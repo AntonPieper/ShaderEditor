@@ -5439,7 +5439,7 @@ public class OpenProjectTest {
 		OpenProject.Moved asked = await(done -> project.delete(a, Map.of(),
 				done));
 
-		OpenProject.Moved refused = await(done -> project.delete(a,
+		OpenProject.Moved refused = await(done -> project.deleteForGood(a,
 				((OpenProject.Unsaved) asked).texts(), done));
 
 		assertEquals(ProjectStore.Refusal.UNSUPPORTED,
@@ -5479,8 +5479,8 @@ public class OpenProjectTest {
 		OpenProject.Moved asked = await(done -> project.delete(path("lib"),
 				Map.of(), done));
 
-		OpenProject.Moved half = await(done -> project.delete(path("lib"),
-				((OpenProject.Unsaved) asked).texts(), done));
+		OpenProject.Moved half = await(done -> project.deleteForGood(
+				path("lib"), ((OpenProject.Unsaved) asked).texts(), done));
 
 		assertEquals(new OpenProject.Refused(ProjectStore.Refusal.PARTIAL,
 				Said.reason("half")), half);

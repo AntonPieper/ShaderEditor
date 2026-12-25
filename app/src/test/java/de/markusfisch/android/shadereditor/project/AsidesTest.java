@@ -91,6 +91,24 @@ public class AsidesTest {
 		return moved[0];
 	}
 
+	// Unasked nothing is deleted that would have no Undo.
+	private void goesOnlyForGood() throws IOException {
+		Map<String, Long> before = there();
+		assertEquals(new OpenProject.NoUndo(path("lib/noise")),
+				delete("lib/noise", Map.of()));
+		assertEquals(before, there());
+
+		assertEquals(new OpenProject.Deleted(path("lib/noise"), null),
+				deleteForGood("lib/noise"));
+	}
+
+	private OpenProject.Moved deleteForGood(String path) {
+		OpenProject.Moved[] moved = {null};
+		project.deleteForGood(path(path), Map.of(), done -> moved[0] = done);
+		steps.settle();
+		return moved[0];
+	}
+
 	private OpenProject.Undo deleted(String path) {
 		OpenProject.Undo undo = ((OpenProject.Deleted) delete(path,
 				Map.of())).undo();
@@ -389,9 +407,10 @@ public class AsidesTest {
 		documents.failRename = 3;
 		assertTrue(delete("lib/noise", Map.of())
 				instanceof OpenProject.Refused);
-		// Nothing changes while storage does not answer.
-		assertTrue(delete("lib/glow", Map.of())
-				instanceof OpenProject.Refused);
+		// Nothing changes while storage does not answer, asked or not.
+		assertEquals(new OpenProject.NoUndo(path("lib/glow")),
+				delete("lib/glow", Map.of()));
+		assertTrue(deleteForGood("lib/glow") instanceof OpenProject.Refused);
 		documents.failure = null;
 
 		restore(deleted("lib/glow"));
@@ -401,8 +420,10 @@ public class AsidesTest {
 		assertTrue(delete("lib/noise", Map.of())
 				instanceof OpenProject.Refused);
 		documents.failure = null;
-		assertTrue(delete("lib/noise", Map.of())
-				instanceof OpenProject.Deleted);
+		// It went back first, so it has an Undo like any other.
+		restore(deleted("lib/noise"));
+		assertEquals(before, there());
+		deleted("lib/noise");
 		Asides.forgetAll();
 		open();
 		assertNothingOf("noise");
@@ -423,8 +444,7 @@ public class AsidesTest {
 		assertEquals(before, there());
 
 		assertEquals(false, undoable());
-		assertEquals(new OpenProject.Deleted(path("lib/noise"), null),
-				delete("lib/noise", Map.of()));
+		goesOnlyForGood();
 
 		assertNothingOf("noise");
 	}
@@ -528,9 +548,7 @@ public class AsidesTest {
 				~android.provider.DocumentsContract.Document
 						.FLAG_SUPPORTS_RENAME);
 		assertEquals(false, undoable());
-
-		assertEquals(new OpenProject.Deleted(path("lib/noise"), null),
-				delete("lib/noise", Map.of()));
+		goesOnlyForGood();
 
 		assertNothingOf("noise");
 	}
