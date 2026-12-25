@@ -363,7 +363,7 @@ public class ShaderManager implements OpenItem {
 	private void arrived() {
 		if (awaited) {
 			awaited = false;
-			editorFragment.setAwaiting(false);
+			editorFragment.setAwaiting(null);
 		}
 	}
 
@@ -888,7 +888,9 @@ public class ShaderManager implements OpenItem {
 		Document document = new Document(Text.of(text));
 		// The shader before stays selected as long as the editor shows it.
 		awaited = true;
-		editorFragment.setAwaiting(true);
+		// Its text is here: only its pages are made.
+		editorFragment.setAwaiting(() -> {
+		});
 		editorFragment.prepare(document, GlslSyntax.INSTANCE, null, -1, () -> {
 			if (ask == asked) {
 				arrived();

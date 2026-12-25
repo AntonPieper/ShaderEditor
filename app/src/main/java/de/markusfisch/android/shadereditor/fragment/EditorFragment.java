@@ -891,7 +891,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	/** See CodeView.setAwaiting. */
-	public void setAwaiting(boolean awaiting) {
+	public void setAwaiting(@Nullable Runnable awaiting) {
 		if (editor != null) {
 			editor.getView().setAwaiting(awaiting);
 		}

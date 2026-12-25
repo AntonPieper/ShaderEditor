@@ -932,6 +932,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void undo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_undone, document::undo);
 		view.bringCaretIntoView();
 	}
@@ -941,6 +944,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void redo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_redone, document::redo);
 		view.bringCaretIntoView();
 	}

@@ -383,9 +383,10 @@ public class CodeView extends View {
 	private final EdgeEffect edgeLeft;
 	private final EdgeEffect edgeRight;
 	private Insets insets = Insets.NONE;
-	// Whether another text was asked for, and something typed meanwhile
-	// went nowhere.
-	private boolean awaiting;
+	// While another text was asked for, and whether something typed
+	// meanwhile went nowhere.
+	@Nullable
+	private Runnable awaiting;
 	private boolean dropped;
 	// The insets given, and what a bar over the code takes at its bottom.
 	private Insets given = Insets.NONE;
@@ -841,12 +842,13 @@ public class CodeView extends View {
 	}
 
 	/**
-	 * Whether another text was asked for: until it is shown, or does not
-	 * come, what is typed goes nowhere, as it is meant for that one.
+	 * Another text was asked for: until it is shown, or does not come,
+	 * which null tells, what is typed goes nowhere, as it is meant for that
+	 * one. Each time awaiting runs.
 	 */
-	public void setAwaiting(boolean awaiting) {
+	public void setAwaiting(@Nullable Runnable awaiting) {
 		this.awaiting = awaiting;
-		if (!awaiting && dropped) {
+		if (awaiting == null && dropped) {
 			dropped = false;
 			// The keyboard thinks the text has what it typed.
 			restartInput();
@@ -855,8 +857,12 @@ public class CodeView extends View {
 
 	// Whether something typed now goes nowhere.
 	public boolean drops() {
-		dropped |= awaiting;
-		return awaiting;
+		if (awaiting == null) {
+			return false;
+		}
+		dropped = true;
+		awaiting.run();
+		return true;
 	}
 
 	/** Keep bottom pixels clear, as for the keyboard: a bar over the code. */
@@ -1643,7 +1649,7 @@ public class CodeView extends View {
 			return super.onKeyDown(keyCode, event);
 		}
 		int meta = event.getMetaState();
-		if (awaiting) {
+		if (awaiting != null) {
 			return takes(keyCode, event) && drops() ||
 					super.onKeyDown(keyCode, event);
 		}
