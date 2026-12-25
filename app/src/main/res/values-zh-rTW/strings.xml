@@ -1375,4 +1375,15 @@
 	<string name="said_not_removed_now">無法刪除 %1$s：%2$s</string>
 	<string name="said_of_library_not_read">無法讀取著色器庫中的 %1$s：%2$s</string>
 	<string name="said_case_clash">著色器庫中已有僅大小寫不同的 %1$s，手機無法區分</string>
+	<string name="describe">新增說明</string>
+	<string name="description_change">修改說明</string>
+	<string name="description_hint">這個著色器做什麼？</string>
+	<string name="write_done">完成</string>
+	<string name="write_heading">標題</string>
+	<string name="write_bold">粗體</string>
+	<string name="write_list">清單</string>
+	<string name="write_link">連結</string>
+	<string name="write_code">程式碼</string>
+	<string name="description_beside">說明在此期間已被修改。你寫的內容已加在它上方。</string>
+	<string name="readme_beside">README 在此期間已被修改。你寫的內容已加到末尾。</string>
 </resources>

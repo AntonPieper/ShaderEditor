@@ -560,7 +560,8 @@ public class MainActivity extends AppCompatActivity {
 		super.onPostCreate(state);
 		screen.onPostCreate();
 		if (state != null && !keyboardOpen) {
-			SoftKeyboard.keepClosed(getWindow());
+			SoftKeyboard.keepClosed(getWindow(),
+					findViewById(R.id.main_layout));
 		}
 		frame.onPostCreate();
 		// What was typed into Find stays over a recreation, once the

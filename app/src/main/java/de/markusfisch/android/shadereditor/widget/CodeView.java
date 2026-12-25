@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RecordingCanvas;
@@ -550,6 +551,7 @@ public class CodeView extends View {
 	// to the caret, by touchDx and touchDy.
 	private float exploredX = Float.NaN;
 	private float exploredY;
+	private boolean keepsScrolled;
 	private float touchDx;
 	private float touchDy;
 	private boolean caretHandle;
@@ -825,6 +827,22 @@ public class CodeView extends View {
 		if (documentShown != null) {
 			documentShown.run();
 		}
+	}
+
+	/** What Enter does in the document just set, not the editor's own. */
+	// For one in a sheet: a drag that scrolls back is not the sheet's.
+	void keepScrollBack() {
+		keepsScrolled = true;
+	}
+
+	void setEnter(@NonNull Runnable enter) {
+		commands.setEnter(enter);
+	}
+
+	// Where the first character of the first line stands in the view.
+	Point textOrigin() {
+		return new Point(Math.round(textLeft(document.text().lineCount())),
+				Math.round(textTop()));
 	}
 
 	/** Whether doc comments stand rendered in the place of their lines. */
@@ -1818,7 +1836,8 @@ public class CodeView extends View {
 		}
 		if (action == MotionEvent.ACTION_DOWN) {
 			touchDx = touchDy = 0;
-			if (isReadOnly() && getParent() != null) {
+			if ((isReadOnly() || keepsScrolled && canScrollVertically(-1)) &&
+					getParent() != null) {
 				// Of a sheet, which a drag on its code does not move.
 				getParent().requestDisallowInterceptTouchEvent(true);
 			}

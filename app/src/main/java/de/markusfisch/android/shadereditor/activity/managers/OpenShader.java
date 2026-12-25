@@ -90,6 +90,16 @@ public final class OpenShader implements SheetContent.Subject {
 	}
 
 	@Override
+	public boolean canDescribe() {
+		return describing.canDescribe() && screen.open().hasText();
+	}
+
+	@Override
+	public void write(@NonNull String title) {
+		describing.change(title);
+	}
+
+	@Override
 	public void describe(@NonNull Runnable changed) {
 		describing.read(changed);
 		// The list of Community may say what its file does not.
@@ -241,6 +251,14 @@ public final class OpenShader implements SheetContent.Subject {
 		}
 		if (offers(OpenItem.Action.SAVE_COPY)) {
 			acts.add(Act.saveCopy(activity, actions::copy));
+		}
+		// Not by what was read of it: a row that comes and goes would have
+		// all of the list made again at every file.
+		if (describing.offersDescribing() && file != null) {
+			acts.add(new Act(activity.getString(!describing.wasDescribed()
+					? R.string.describe : R.string.description_change),
+					R.drawable.ic_edit, () -> describing.change(
+							file.getPath().getFileName())));
 		}
 		if (own) {
 			acts.add(Act.move(activity, in(), () -> drawer.move(key(file),

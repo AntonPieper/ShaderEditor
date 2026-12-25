@@ -7,6 +7,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
 
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
@@ -40,6 +41,11 @@ public class LeaveKeepsPlaceTest {
 		set(ProjectFileManager.class, files, "tuner", allocate(Tuner.class));
 		set(ProjectFileManager.class, files, "holds",
 				new ProjectHolds(new ProjectHolds.Shared(null, 0)));
+
+		set(ProjectFileManager.class, files, "listener", Proxy.newProxyInstance(
+				getClass().getClassLoader(),
+				new Class<?>[]{ProjectFileManager.Listener.class},
+				(proxy, method, args) -> null));
 
 		files.leave();
 

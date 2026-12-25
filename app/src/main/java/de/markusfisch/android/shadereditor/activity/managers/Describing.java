@@ -11,21 +11,29 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.ScreenModel;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.navigation.Readme;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -33,7 +41,10 @@ import de.markusfisch.android.shadereditor.syntax.DocComment;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.ReadmeSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
+import de.markusfisch.android.shadereditor.widget.WritingSheet;
 
 /**
  * What the open file says of itself, read off the main thread, and the
@@ -52,6 +63,9 @@ final class Describing {
 
 		/** As a link on a page of the open file does. */
 		void openLinked(@NonNull ProjectPath path);
+
+		/** What was written is in the file at path, as of its state. */
+		void written(@NonNull ProjectPath path, int state);
 	}
 
 	// What was read: line is that of the first comment, from 1.
@@ -63,17 +77,32 @@ final class Describing {
 	private static final String SHEET = "sheet";
 	private static final String FILE = "file";
 
+	// A declaration that "#pragma se control" makes adjustable.
+	private static final Pattern CONTROL = Pattern.compile(
+			"(?m)^[ \\t]*#[ \\t]*pragma[ \\t]+se[ \\t]+control\\b.*\\n" +
+					"\\s*(?:\\w+[ \\t]+)+(\\w+)\\s*[=;\\[]");
+
 	private static final ExecutorService READING =
 			Executors.newSingleThreadExecutor();
 
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final AppCompatActivity activity;
 	private final Host host;
+	private final ScreenModel model;
 	@Nullable
 	private OpenShader.Actions actions;
+	// What the writing is in, and whether the screen goes.
+	@Nullable
+	private WritingSheet writingSheet;
+	private boolean gone;
 	@Nullable
 	private Read read;
 	private int asked;
+	// What the last read was to run once it is another.
+	private Runnable changed = () -> {
+	};
+	// Which comment each block of the sheet is of.
+	private volatile Map<MarkdownRender.Block, Integer> blockOf = Map.of();
 	// The sheet shown, on what it was made, and whether it is the README.
 	@Nullable
 	private ReadmeSheet sheet;
@@ -83,8 +112,10 @@ final class Describing {
 	@Nullable
 	private Bundle pending;
 
-	Describing(@NonNull AppCompatActivity activity, @NonNull Host host) {
+	Describing(@NonNull AppCompatActivity activity,
+			@NonNull ScreenModel model, @NonNull Host host) {
 		this.activity = activity;
+		this.model = model;
 		this.host = host;
 	}
 
@@ -103,6 +134,7 @@ final class Describing {
 
 	/** Read it again; changed runs once it is another. */
 	void read(@NonNull Runnable changed) {
+		this.changed = changed;
 		int ask = ++asked;
 		Of of = host.described();
 		if (of == null) {
@@ -115,6 +147,15 @@ final class Describing {
 		}
 		ProjectFile file = of.file();
 		ProjectPath path = file.getPath();
+		// Another file came over what was written: keep it and close.
+		Writing writing = model.writing();
+		if (writing != null && !writing.id.equals(of.id())) {
+			end();
+			if (writingSheet != null) {
+				writingSheet.dismiss();
+				writingSheet = null;
+			}
+		}
 		Document document = file.getProject().document(path);
 		if (document == null || ShaderLanguage.of(path.getFileName()) !=
 				ShaderLanguage.GLSL) {
@@ -137,6 +178,10 @@ final class Describing {
 					reload();
 				}
 				showPending();
+				Writing left = model.writing();
+				if (left != null && writingSheet == null) {
+					open(left);
+				}
 			});
 		});
 	}
@@ -270,7 +315,243 @@ final class Describing {
 		if (!readme) {
 			sheet.wrapName();
 		}
+		if (!of.file().isReadOnly() && (readme || toCode)) {
+			sheet.setOnWords(activity.getString(R.string.description_change),
+					(block, at) -> {
+				if (readme) {
+					writeReadme(beside, at);
+				} else {
+					Integer index = blockOf.get(block);
+					if (index != null) {
+						writeTapped(index, at);
+					}
+				}
+			});
+		}
 		sheet.show();
+	}
+
+	/** Whether the open file is one to describe. */
+	boolean offersDescribing() {
+		Of of = host.described();
+		return of != null && !of.file().isReadOnly() &&
+				ShaderLanguage.of(of.file().getPath().getFileName()) ==
+						ShaderLanguage.GLSL;
+	}
+
+	/** Whether it is, and it was read what it says. */
+	boolean canDescribe() {
+		Of of = host.described();
+		return offersDescribing() && read != null && of != null &&
+				read.id().equals(of.id());
+	}
+
+	/**
+	 * Whether the file read last has a description: until the open one is
+	 * read, what was offered before stays.
+	 */
+	boolean wasDescribed() {
+		return read != null && read.description() != null &&
+				!read.description().comments().isEmpty();
+	}
+
+	/**
+	 * Write the open file's description, title on top: of several the
+	 * reader picks one in the sheet that shows them.
+	 */
+	void change(@NonNull String title) {
+		this.title = title;
+		Document document = document();
+		if (document == null) {
+			return;
+		}
+		// Of the text as it is now; what was read may be of one before.
+		int comments = Writing.ranges(document.text().toString()).size();
+		if (comments > 1) {
+			showSheet(false);
+		} else {
+			write(comments - 1, -1);
+		}
+	}
+
+	// Of the open file, while it is in memory.
+	@Nullable
+	private Document document() {
+		Of of = host.described();
+		return of == null ? null : of.file().getProject()
+				.document(of.file().getPath());
+	}
+
+	// Write the comment tapped in the sheet, wherever the text has it now.
+	private void writeTapped(int index, int offset) {
+		Description description = about();
+		Document document = document();
+		if (description == null || document == null ||
+				index >= description.comments().size()) {
+			return;
+		}
+		String text = document.text().toString();
+		// One too long to be read whole is known by its start.
+		String comment = description.comments().get(index);
+		List<int[]> ranges = Writing.ranges(text);
+		int at = -1;
+		for (int i = 0; i < ranges.size(); ++i) {
+			if ((at < 0 || i <= index) && text.startsWith(comment,
+					ranges.get(i)[0])) {
+				at = i;
+			}
+		}
+		if (at >= 0) {
+			write(at, offset);
+		}
+	}
+
+	private void write(int index, int offset) {
+		Of of = host.described();
+		if (of == null) {
+			return;
+		}
+		OpenProject project = of.file().getProject();
+		ProjectPath path = of.file().getPath();
+		Document document = project.document(path);
+		if (document != null) {
+			start(Writing.comment(of.id(), project, path, title,
+					document.text().toString(), index, offset));
+		}
+	}
+
+	private void writeReadme(ProjectPath path, int offset) {
+		Of of = host.described();
+		if (of == null) {
+			return;
+		}
+		OpenProject project = of.file().getProject();
+		project.load(path, ProjectStore.UNKNOWN, problem -> {
+			Document document = project.document(path);
+			if (activity.isDestroyed() || model.writing() != null) {
+				return;
+			} else if (problem != null || document == null) {
+				if (problem != null) {
+					Message.show(activity, SaidWords.of(activity, problem));
+				}
+				return;
+			}
+			String text = document.text().toString();
+			start(Writing.readme(of.id(), project, path, path.getFileName(),
+					text, offset < 0 || !text.startsWith("\uFEFF")
+							? offset : offset + 1));
+		});
+	}
+
+	private void start(Writing writing) {
+		if (model.writing() == null) {
+			model.setWriting(writing);
+			open(writing);
+		}
+	}
+
+	private void open(Writing writing) {
+		Of of = host.described();
+		if (of == null || !writing.id.equals(of.id())) {
+			return;
+		}
+		Document source = writing.project.document(of.file().getPath());
+		WritingSheet shown = new WritingSheet(activity, writing.title,
+				writing.markdown, source != null
+						? controls(source.text().toString())
+						: List.of(),
+				() -> closed(writing));
+		writingSheet = shown;
+		offerFiles(shown, writing, of.file());
+		shown.show(writing.keyboard);
+	}
+
+	private static List<String> controls(String source) {
+		List<String> names = new ArrayList<>();
+		Matcher matcher = CONTROL.matcher(source);
+		while (matcher.find()) {
+			names.add(matcher.group(1));
+		}
+		return names;
+	}
+
+	// The other files of the folder, which a link can lead to.
+	private void offerFiles(WritingSheet shown, Writing writing,
+			ProjectFile file) {
+		// Shaders at the top of a root are not each other's files.
+		if (file.isSingle() || writing.path.getFolder().isEmpty()) {
+			return;
+		}
+		ProjectStore files = writing.project.files();
+		String folder = writing.path.getFolder();
+		String self = writing.path.getFileName();
+		READING.execute(() -> {
+			List<String> names = new ArrayList<>();
+			if (files.list(folder.isEmpty()
+					? null : ProjectPath.of(folder))
+					instanceof ProjectStore.Entries entries) {
+				for (ProjectStore.Entry entry : entries.entries()) {
+					String name = entry.name();
+					if (!entry.folder() && !name.equals(self) &&
+							!name.startsWith(".") &&
+							!name.equals(ProjectManifest.FILE.getFileName()) &&
+							!name.matches("(?i)readme.*\\.md")) {
+						names.add(name);
+					}
+				}
+			}
+			Collections.sort(names);
+			main.post(() -> shown.offerFiles(names));
+		});
+	}
+
+	private void closed(Writing writing) {
+		if (gone || model.writing() != writing) {
+			return;
+		}
+		end();
+		writingSheet = null;
+		// A README is not the open file, whose changes are read by
+		// themselves: the sheet that shows it and the line under the name.
+		if (writing.whole) {
+			reload();
+			read(changed);
+		}
+	}
+
+	/** The screen is left: the keyboard may be gone by the time it goes. */
+	void pause() {
+		Writing writing = model.writing();
+		if (writing != null && writingSheet != null) {
+			writing.keyboard = writingSheet.hasKeyboard();
+		}
+	}
+
+	// What is written is kept a last time.
+	private void end() {
+		Writing writing = model.writing();
+		if (writing != null) {
+			keep();
+			writing.end();
+			model.setWriting(null);
+		}
+	}
+
+	/** Put what is being written into its file. */
+	void keep() {
+		Writing writing = model.writing();
+		if (writing == null) {
+			return;
+		}
+		Writing.Kept kept = writing.keep();
+		if (kept != Writing.Kept.NOTHING) {
+			host.written(writing.path, writing.state());
+		}
+		if (kept == Writing.Kept.BESIDE) {
+			Message.show(activity, writing.path.getFileName().endsWith(".md")
+					? R.string.readme_beside
+					: R.string.description_beside);
+		}
 	}
 
 	// The sheet of the bar makes way for what shows next.
@@ -298,7 +579,10 @@ final class Describing {
 				if (bytes == null) {
 					throw new IOException(file.toString());
 				}
-				return MarkdownRender.read(bytes, file);
+				// As the document counts its characters.
+				return MarkdownRender.read(new String(bytes,
+						StandardCharsets.UTF_8).replace("\r\n", "\n")
+						.getBytes(StandardCharsets.UTF_8), file);
 			};
 		}
 		String link = description.readme() != null
@@ -307,9 +591,17 @@ final class Describing {
 				: null;
 		return () -> {
 			List<MarkdownRender.Block> blocks = new ArrayList<>();
+			Map<MarkdownRender.Block, Integer> comments = new IdentityHashMap<>();
+			int index = 0;
 			for (String comment : description.comments()) {
-				blocks.addAll(DocComment.blocks(comment, file));
+				for (MarkdownRender.Block block :
+						DocComment.blocks(comment, file)) {
+					comments.put(block, index);
+					blocks.add(block);
+				}
+				++index;
 			}
+			blockOf = comments;
 			if (description.comments().isEmpty()) {
 				// The sentence of a list is no Markdown.
 				String line = description.line();
@@ -414,8 +706,12 @@ final class Describing {
 	/** The screen goes: no window is left behind. */
 	void close() {
 		++asked;
+		gone = true;
 		if (sheet != null) {
 			sheet.dismiss();
+		}
+		if (writingSheet != null) {
+			writingSheet.dismiss();
 		}
 	}
 }

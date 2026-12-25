@@ -1431,4 +1431,15 @@
 	<string name="said_not_removed_now">%1$s lässt sich nicht entfernen: %2$s</string>
 	<string name="said_of_library_not_read">%1$s aus der Bibliothek lässt sich nicht lesen: %2$s</string>
 	<string name="said_case_clash">in der Bibliothek gibt es %1$s schon mit anderer Groß- und Kleinschreibung, das kann ein Handy nicht auseinanderhalten</string>
+	<string name="describe">Beschreiben</string>
+	<string name="description_change">Beschreibung ändern</string>
+	<string name="description_hint">Was macht dieser Shader?</string>
+	<string name="write_done">Fertig</string>
+	<string name="write_heading">Überschrift</string>
+	<string name="write_bold">Fett</string>
+	<string name="write_list">Liste</string>
+	<string name="write_link">Link</string>
+	<string name="write_code">Code</string>
+	<string name="description_beside">Die Beschreibung wurde inzwischen geändert. Deine steht jetzt darüber.</string>
+	<string name="readme_beside">Die README wurde inzwischen geändert. Dein Text steht jetzt am Ende.</string>
 </resources>

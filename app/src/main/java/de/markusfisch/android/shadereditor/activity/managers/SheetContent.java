@@ -86,6 +86,12 @@ public final class SheetContent {
 		/** Show all of it, title on top. */
 		void showAbout(@NonNull String title);
 
+		/** Whether the open file can be described. */
+		boolean canDescribe();
+
+		/** Write its description, title on top. */
+		void write(@NonNull String title);
+
 		/** The sheet opens; changed runs once more is known to offer. */
 		void opens(@NonNull Runnable changed);
 
@@ -227,9 +233,16 @@ public final class SheetContent {
 		text.setVisibility(about != null ? View.VISIBLE : View.GONE);
 		if (about != null) {
 			text.show(about.line(), about.more(), v -> subject.showAbout(
-					((TextView) find(R.id.sheet_name)).getText()
-							.toString()));
+					name()));
 		}
+		View describe = find(R.id.sheet_describe);
+		describe.setVisibility(about == null && subject.canDescribe()
+				? View.VISIBLE : View.GONE);
+		describe.setOnClickListener(v -> subject.write(name()));
+	}
+
+	private String name() {
+		return ((TextView) find(R.id.sheet_name)).getText().toString();
 	}
 
 	/** Ask what was opened last; told says when it may be shown. */

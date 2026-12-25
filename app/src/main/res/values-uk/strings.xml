@@ -1505,4 +1505,15 @@
 	<string name="said_not_removed_now">не вдається видалити %1$s: %2$s</string>
 	<string name="said_of_library_not_read">не читається %1$s з бібліотеки: %2$s</string>
 	<string name="said_case_clash">у бібліотеці %1$s вже є, але з іншим регістром літер, а телефон їх не розрізняє</string>
+	<string name="describe">Описати</string>
+	<string name="description_change">Змінити опис</string>
+	<string name="description_hint">Що робить цей шейдер?</string>
+	<string name="write_done">Готово</string>
+	<string name="write_heading">Заголовок</string>
+	<string name="write_bold">Жирний</string>
+	<string name="write_list">Список</string>
+	<string name="write_link">Посилання</string>
+	<string name="write_code">Код</string>
+	<string name="description_beside">Опис тим часом змінився. Ваш додано над ним.</string>
+	<string name="readme_beside">README тим часом змінився. Ваш текст додано в кінець.</string>
 </resources>

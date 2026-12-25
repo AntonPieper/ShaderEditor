@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
 
+import de.markusfisch.android.shadereditor.activity.managers.Writing;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.LookSheet;
@@ -37,6 +38,8 @@ public final class ScreenModel extends ViewModel {
 	private String untold;
 	@Nullable
 	private LookSheet.Place looked;
+	@Nullable
+	private Writing writing;
 
 	public ScreenModel(@NonNull ProjectHolds.Shared holds) {
 		this.holds = holds;
@@ -83,6 +86,16 @@ public final class ScreenModel extends ViewModel {
 
 	public void setLooked(@Nullable LookSheet.Place looked) {
 		this.looked = looked;
+	}
+
+	/** The description or README being written, or null. */
+	@Nullable
+	public Writing writing() {
+		return writing;
+	}
+
+	public void setWriting(@Nullable Writing writing) {
+		this.writing = writing;
 	}
 
 	@Override
