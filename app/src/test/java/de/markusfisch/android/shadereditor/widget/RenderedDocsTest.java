@@ -1332,6 +1332,45 @@ public class RenderedDocsTest {
 		assertTrue(view.getScrollY() > 0);
 	}
 
+	// The edit menu takes the screen reader's focus, so the next touch goes
+	// to the caret, which is in the selection.
+	@Test
+	@Config(sdk = 35, shadows = NoMagnifier.class)
+	public void aLongPressUnderExplorationStartsNoDragOfTheSelection() {
+		explore();
+		show("float a; \nfloat b;\n");
+		view.selectForAccessibility(8, 9, true);
+		view.forgetExplored();
+		press(400, 700);
+		touch(MotionEvent.ACTION_UP, 400, 700);
+		// As without a selection: past the end of a line, the caret.
+		assertEquals(9, document.selection().start());
+		assertEquals(9, document.selection().end());
+	}
+
+	// The handles hang over the line below the selection.
+	@Test
+	@Config(sdk = 35, shadows = NoMagnifier.class)
+	public void aLongPressUnderExplorationByAHandleSelectsThatWord() {
+		explore();
+		show("float a;\nfloat b;\nfloat c;\n");
+		view.requestFocus();
+		longPressExplored(at(0, "a;"));
+		assertEquals("a", selected());
+		frame();
+		longPressExplored(at(1, "b;"));
+		assertEquals("b", selected());
+	}
+
+	private void longPressExplored(float[] at) {
+		MotionEvent hover = MotionEvent.obtain(0, 0,
+				MotionEvent.ACTION_HOVER_MOVE, at[0], at[1], 0);
+		view.onHoverEvent(hover);
+		hover.recycle();
+		press(300, 400);
+		touch(MotionEvent.ACTION_UP, 300, 400);
+	}
+
 	private static MotionEvent hover(int action) {
 		return MotionEvent.obtain(0, 0, action, 100, 790, 0);
 	}

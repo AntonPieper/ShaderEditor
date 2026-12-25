@@ -742,7 +742,10 @@ public class CodeView extends View {
 							// row, which is not the code.
 							return;
 						}
-						if (toolbar.isShown() && inSelection(e.getX(), e.getY())) {
+						// Under touch exploration the finger is not where the
+						// press is, and a drag would carry text off unseen.
+						if (toolbar.isShown() && !accessibility.exploresByTouch()
+								&& inSelection(e.getX(), e.getY())) {
 							dragText();
 						} else if (onText(e.getX(), e.getY())) {
 							dragWords(e.getX(), e.getY(), true);
@@ -1862,7 +1865,11 @@ public class CodeView extends View {
 			moved = false;
 			downX = event.getX();
 			downY = event.getY();
-			grabHandle(downX, downY);
+			// Nor is it on a handle: an explored press beside one is
+			// for the word there.
+			if (!accessibility.exploresByTouch()) {
+				grabHandle(downX, downY);
+			}
 			fixPressed = fixAt(downX, downY);
 			if (fixPressed >= 0) {
 				invalidate();
