@@ -11,6 +11,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Said;
 
 // A kind without words does not compile; this holds the words to it.
@@ -43,6 +44,21 @@ public class SaidWordsTest {
 									words.contains(value));
 				}
 			}
+		}
+	}
+
+	// A lost folder's notice has a title and this reason under it.
+	@Test
+	public void aLostFolderDoesNotSayItsTitleAgain() {
+		for (var language : new String[]{"de", "ru", "uk", "zh-rCN",
+				"zh-rTW"}) {
+			RuntimeEnvironment.setQualifiers(language);
+			assertTrue(language, !SaidWords.of(context(),
+					Said.of(Said.Kind.LOST_FOLDER)).startsWith(
+					context().getString(R.string.nav_lost_folder)));
+			assertTrue(language, !SaidWords.of(context(),
+					Said.of(Said.Kind.LOST_FILE)).startsWith(
+					context().getString(R.string.nav_lost_file)));
 		}
 	}
 

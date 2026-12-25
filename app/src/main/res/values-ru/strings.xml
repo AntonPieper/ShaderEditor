@@ -1325,15 +1325,15 @@
 	<string name="said_file_changed">файл изменился</string>
 	<string name="said_file_deleted">файл был удалён</string>
 	<string name="said_changed_while_written">файл изменился во время записи</string>
-	<string name="said_into_itself">папку нельзя переместить в неё саму</string>
+	<string name="said_into_itself">папку нельзя переместить в саму себя</string>
 	<string name="said_two_named">два элемента называются %1$s</string>
 	<string name="said_is_a_link">%1$s — это ссылка</string>
 	<string name="said_name_taken_alike">хранилище не отличает %1$s от уже существующего имени</string>
 	<string name="said_stored_as">хранилище сохранило %1$s под именем %2$s</string>
 	<string name="said_cannot_list">не удаётся показать содержимое %1$s</string>
 	<string name="said_cannot_replace">не удаётся заменить %1$s</string>
-	<string name="said_cannot_rename">не удаётся переименовать %1$s</string>
-	<string name="said_cannot_delete">не удаётся удалить %1$s</string>
+	<string name="said_cannot_rename">ошибка при переименовании %1$s</string>
+	<string name="said_cannot_delete">ошибка при удалении %1$s</string>
 	<string name="said_cannot_create_folder">не удаётся создать папку %1$s</string>
 	<string name="said_storage_cannot_change">хранилище не может изменить %1$s</string>
 	<string name="said_storage_cannot_move">хранилище не может переместить %1$s</string>
@@ -1348,8 +1348,8 @@
 	<string name="said_io_error">ошибка ввода-вывода</string>
 	<string name="said_storage_failed_says">сбой хранилища: %1$s</string>
 	<string name="said_storage_failed">сбой хранилища</string>
-	<string name="said_lost_folder">Shader Editor больше не может открыть эту папку, выберите её снова</string>
-	<string name="said_lost_file">Shader Editor больше не может открыть этот файл, откройте его снова</string>
+	<string name="said_lost_folder">Shader Editor потерял доступ к этой папке, выберите её снова</string>
+	<string name="said_lost_file">Shader Editor потерял доступ к этому файлу, откройте его снова</string>
 	<string name="said_open_folder_to_load">Откройте папку этого шейдера, чтобы загрузить остальные его файлы</string>
 	<string name="said_open_folder_to_change">Откройте папку этого шейдера, чтобы изменять его файлы</string>
 </resources>

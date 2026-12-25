@@ -14,9 +14,9 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
-
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+
 
 // Why a change to a file was refused is said in the reader's language.
 @RunWith(RobolectricTestRunner.class)

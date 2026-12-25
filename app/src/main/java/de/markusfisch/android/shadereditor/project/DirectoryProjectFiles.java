@@ -501,7 +501,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		String entry = byName.get(name);
 		if (TWICE.equals(entry)) {
 			throw new StoreProblem(Refusal.FAILED,
-							Said.Kind.TWO_NAMED, name);
+					Said.Kind.TWO_NAMED, name);
 		}
 		File found = entry != null ? new File(folder, entry) : null;
 		if (found != null && isLink(found)) {

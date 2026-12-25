@@ -170,7 +170,6 @@ public final class OpenProject {
 		public String reason() {
 			return said.english();
 		}
-
 	}
 
 	// The text stays unsaved for a retry.
@@ -182,7 +181,6 @@ public final class OpenProject {
 		public String reason() {
 			return said.english();
 		}
-
 	}
 
 	// The file shown had no unsaved text and was gone: it was written again.
@@ -281,7 +279,6 @@ public final class OpenProject {
 		public String problem() {
 			return said != null ? said.english() : null;
 		}
-
 	}
 
 	// role is null when not known.

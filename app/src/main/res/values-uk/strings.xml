@@ -1325,15 +1325,15 @@
 	<string name="said_file_changed">файл змінився</string>
 	<string name="said_file_deleted">файл було видалено</string>
 	<string name="said_changed_while_written">файл змінився під час запису</string>
-	<string name="said_into_itself">папку не можна перемістити в неї саму</string>
+	<string name="said_into_itself">папку не можна перемістити у саму себе</string>
 	<string name="said_two_named">два елементи мають назву %1$s</string>
 	<string name="said_is_a_link">%1$s — це посилання</string>
 	<string name="said_name_taken_alike">сховище не відрізняє %1$s від наявної назви</string>
 	<string name="said_stored_as">сховище зберегло %1$s під назвою %2$s</string>
 	<string name="said_cannot_list">не вдається показати вміст %1$s</string>
 	<string name="said_cannot_replace">не вдається замінити %1$s</string>
-	<string name="said_cannot_rename">не вдається перейменувати %1$s</string>
-	<string name="said_cannot_delete">не вдається видалити %1$s</string>
+	<string name="said_cannot_rename">помилка під час перейменування %1$s</string>
+	<string name="said_cannot_delete">помилка під час видалення %1$s</string>
 	<string name="said_cannot_create_folder">не вдається створити папку %1$s</string>
 	<string name="said_storage_cannot_change">сховище не може змінити %1$s</string>
 	<string name="said_storage_cannot_move">сховище не може перемістити %1$s</string>
@@ -1348,8 +1348,8 @@
 	<string name="said_io_error">помилка вводу-виводу</string>
 	<string name="said_storage_failed_says">збій сховища: %1$s</string>
 	<string name="said_storage_failed">збій сховища</string>
-	<string name="said_lost_folder">Shader Editor більше не може відкрити цю папку, виберіть її знову</string>
-	<string name="said_lost_file">Shader Editor більше не може відкрити цей файл, відкрийте його знову</string>
+	<string name="said_lost_folder">Shader Editor втратив доступ до цієї папки, виберіть її знову</string>
+	<string name="said_lost_file">Shader Editor втратив доступ до цього файлу, відкрийте його знову</string>
 	<string name="said_open_folder_to_load">Відкрийте папку цього шейдера, щоб завантажити інші його файли</string>
 	<string name="said_open_folder_to_change">Відкрийте папку цього шейдера, щоб змінювати його файли</string>
 </resources>

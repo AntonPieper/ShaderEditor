@@ -1260,8 +1260,8 @@
 	<string name="said_stored_as">der Speicher hat %1$s als %2$s abgelegt</string>
 	<string name="said_cannot_list">%1$s lässt sich nicht auflisten</string>
 	<string name="said_cannot_replace">%1$s lässt sich nicht ersetzen</string>
-	<string name="said_cannot_rename">%1$s lässt sich nicht umbenennen</string>
-	<string name="said_cannot_delete">%1$s lässt sich nicht löschen</string>
+	<string name="said_cannot_rename">das Umbenennen von %1$s ist fehlgeschlagen</string>
+	<string name="said_cannot_delete">das Löschen von %1$s ist fehlgeschlagen</string>
 	<string name="said_cannot_create_folder">der Ordner %1$s lässt sich nicht erstellen</string>
 	<string name="said_storage_cannot_change">der Speicher kann %1$s nicht ändern</string>
 	<string name="said_storage_cannot_move">der Speicher kann %1$s nicht verschieben</string>
@@ -1272,12 +1272,12 @@
 	<string name="said_part_may_be_gone">ein Teil davon ist vielleicht schon weg, %1$s</string>
 	<string name="said_part_is_gone">ein Teil davon ist schon weg, %1$s</string>
 	<string name="said_no_longer_there">es ist nicht mehr verfügbar</string>
-	<string name="said_io_error_says">E/A-Fehler: %1$s</string>
-	<string name="said_io_error">E/A-Fehler</string>
-	<string name="said_storage_failed_says">der Speicher hat versagt: %1$s</string>
-	<string name="said_storage_failed">der Speicher hat versagt</string>
-	<string name="said_lost_folder">Shader Editor kann diesen Ordner nicht mehr öffnen; wähle ihn neu aus</string>
-	<string name="said_lost_file">Shader Editor kann diese Datei nicht mehr öffnen; öffne sie neu</string>
+	<string name="said_io_error_says">Lese- oder Schreibfehler: %1$s</string>
+	<string name="said_io_error">Lese- oder Schreibfehler</string>
+	<string name="said_storage_failed_says">Fehler am Speicherort: %1$s</string>
+	<string name="said_storage_failed">Fehler am Speicherort</string>
+	<string name="said_lost_folder">Shader Editor hat keinen Zugriff mehr auf diesen Ordner; wähle ihn neu aus</string>
+	<string name="said_lost_file">Shader Editor hat keinen Zugriff mehr auf diese Datei; öffne sie neu</string>
 	<string name="said_open_folder_to_load">Öffne den Ordner dieses Shaders, um seine anderen Dateien zu laden</string>
 	<string name="said_open_folder_to_change">Öffne den Ordner dieses Shaders, um seine Dateien zu ändern</string>
 </resources>

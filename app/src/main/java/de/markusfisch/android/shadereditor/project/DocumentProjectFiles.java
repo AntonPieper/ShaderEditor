@@ -126,8 +126,8 @@ public final class DocumentProjectFiles implements ProjectStore {
 						Said.of(Said.Kind.READ_ONLY_FILE));
 			} else if (!SafProjectFiles.isAt(resolver, id, expectedRevision)) {
 				return new Refused(Refusal.CONFLICT, Said.of(expectedRevision == null
-							? Said.Kind.FILE_EXISTS
-							: Said.Kind.FILE_CHANGED));
+						? Said.Kind.FILE_EXISTS
+						: Said.Kind.FILE_CHANGED));
 			}
 			SafProjectFiles.write(resolver, id, bytes, LOST);
 			return new Done(ProjectFiles.revision(bytes));

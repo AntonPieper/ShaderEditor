@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
-import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.NewPass;
@@ -30,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Creates a shader, an empty file or a folder in a folder opened
@@ -416,7 +416,7 @@ final class NewFile {
 		if (ask != asked || sheet == null) {
 			return;
 		} else if (items.problem() != null) {
-			sheet.fail(items.problem());
+			sheet.fail(SaidWords.of(context, items.said()));
 			return;
 		} else if (!creates) {
 			sheet.fail(context.getString(R.string.nav_cannot_change_folder));
