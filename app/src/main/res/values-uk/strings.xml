@@ -920,6 +920,8 @@
 	<string name="hide_code">Приховати код</string>
 	<string name="sound_turn_on">Увімкнути звук</string>
 	<string name="sound_turn_off">Вимкнути звук</string>
+	<string name="state_on">Увімкнено</string>
+	<string name="state_off">Вимкнено</string>
 	<string name="sound_off_app">Звук вимкнено: грає інший застосунок</string>
 	<string name="sound_off_headphones">Звук вимкнено: навушники від\'єднано</string>
 	<string name="sound_off_failed">Звук вимкнено: телефон зараз не може його відтворити</string>

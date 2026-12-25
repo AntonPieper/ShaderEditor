@@ -210,17 +210,13 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 	/** Show what holds now, as when a picture or Full screen came or went. */
 	void update() {
 		boolean there = state.has && !covered && shaders.showsPicture();
-		show(inBar, there);
-		show(inKeys, there && state.on);
+		inBar.setWanted(there);
+		inKeys.setWanted(there && state.on);
 		inBar.setChecked(state.on);
 		inKeys.setChecked(state.on);
 		describe(!there || !fullScreen.isActive() ? 0
 				: state.on ? R.string.sound_turn_off
 				: R.string.sound_turn_on);
-	}
-
-	private static void show(@NonNull View view, boolean shown) {
-		view.setVisibility(shown ? View.VISIBLE : View.GONE);
 	}
 
 	// A screen reader reaches the bar only once it is called.

@@ -23,13 +23,13 @@ public final class CodeSwitch extends BarSwitch {
 		super(context, attrs, R.string.code, R.string.show_code,
 				R.string.hide_code);
 		super.setLit(1);
+		tell();
 	}
 
 	/** Take whether the code is shown, as it is said. */
 	public void setChecked(boolean checked) {
-		boolean said = isChecked();
 		this.checked = checked;
-		tell(said);
+		tell();
 	}
 
 	/** Whether the code is what one sees. */
@@ -47,9 +47,8 @@ public final class CodeSwitch extends BarSwitch {
 
 	/** Take how far the list of all shaders lies over it, 0 to 1. */
 	public void setUnder(float under) {
-		boolean said = isChecked();
 		this.under = under;
 		super.setLit(there * (1 - under));
-		tell(said);
+		tell();
 	}
 }

@@ -14,6 +14,7 @@ import com.google.android.material.color.MaterialColors;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
+import de.markusfisch.android.shadereditor.widget.SoundSign;
 
 /**
  * What the shader needs, on the button in the bar and on the one in the row
@@ -22,11 +23,14 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
 final class StateButtons {
 	// What the name keeps, in dp.
 	private static final int NAME = 88;
+	// The bar has room for a state, the speaker and a name from here, in dp.
+	private static final int ALL = 320;
 
 	private final Context context;
 	private final MaterialButton inBar;
 	private final MaterialButton inKeys;
 	private final View names;
+	private final SoundSign sound;
 	@NonNull
 	private BarState state = BarState.NONE;
 	@NonNull
@@ -37,10 +41,11 @@ final class StateButtons {
 		context = bar.getContext();
 		inBar = bar.findViewById(R.id.bar_state);
 		names = bar.findViewById(R.id.bar_names);
+		sound = bar.findViewById(R.id.bar_sound);
 		inKeys = keys.findViewById(R.id.tool_state);
 		inBar.setOnClickListener(v -> tap.run());
 		inKeys.setOnClickListener(v -> tap.run());
-		bar.setFits(this::fit);
+		bar.setFits(this::fitSound, this::fit);
 	}
 
 	void show(@NonNull BarState state) {
@@ -64,6 +69,15 @@ final class StateButtons {
 	private boolean isWrong() {
 		return state.kind() == BarState.Kind.FAILS ||
 				state.kind() == BarState.Kind.WARNS;
+	}
+
+	// Beside the page the bar may be narrower than any phone upright.
+	private boolean fitSound(@NonNull FittingLinearLayout bar) {
+		int width = bar.getMeasuredWidth() - bar.getPaddingLeft() -
+				bar.getPaddingRight();
+		return sound.setGivesWay(inBar.getVisibility() == View.VISIBLE &&
+				width < ALL * context.getResources()
+						.getDisplayMetrics().density);
 	}
 
 	// Decided from what the words need, not from what stands there now.

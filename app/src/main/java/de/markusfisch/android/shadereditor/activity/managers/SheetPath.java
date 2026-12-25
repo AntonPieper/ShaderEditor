@@ -359,6 +359,7 @@ final class SheetPath {
 		float pushed = (narrow ? 1 - p : -p) * pushes();
 		shaders.setTranslationX(pushed);
 		state.setTranslationX(pushed);
+		sound.setTranslationX(pushed);
 		handle.setAlpha(0);
 		shader.setTranslationX(-shift * p);
 	}

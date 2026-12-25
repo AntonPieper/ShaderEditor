@@ -175,6 +175,12 @@ public class ScreensFitTest {
 			at.sound().onSilenced(SoundPlayer.Loss.FAILED);
 			at.await(() -> at.find(at.saying(at.string(R.string.turn_on))));
 		}),
+		// Upright the list covers the shader, else the bar stands beside it.
+		SOUND_AND_LIST(at -> {
+			at.sound(true);
+			at.drawer();
+			at.settle();
+		}),
 		SOUND_AND_TYPING(at -> {
 			State.TYPING.way.go(at);
 			at.sound(true);

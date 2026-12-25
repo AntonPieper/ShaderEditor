@@ -10,9 +10,15 @@ import android.content.Intent;
 import android.media.AudioManager;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Switch;
 import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -222,6 +228,51 @@ public class SoundSwitchTest {
 		}
 	}
 
+	// There the shader runs on, and the page pushes what ends the bar.
+	@Test
+	@Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+	public void besideTheListItIsHeardAndGoesAlongWithTheBarsEnd() {
+		sounds(true);
+		tap();
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		frame.openShaders();
+		settle();
+		assertTrue(plays());
+		assertHeard();
+		assertTrue(shows(R.id.bar_sound));
+		SheetPath path = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(frame, "sheet"), "path");
+		path.lay(.5f);
+		assertTrue(view(R.id.bar_shaders).getTranslationX() > 0);
+		assertEquals(view(R.id.bar_shaders).getTranslationX(),
+				view(R.id.bar_sound).getTranslationX(), 0);
+		path.lay(1);
+		assertEquals(0, view(R.id.bar_sound).getTranslationX(), 0);
+	}
+
+	// The bar beside the list has no width for a state, it and the name.
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+	public void besideTheListItGivesWayToAnError() {
+		sounds(true);
+		tap();
+		listener().onDiagnostics(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, "Wrong", null, 2)));
+		settle();
+		assertTrue(shows(R.id.bar_state));
+		assertTrue(shows(R.id.bar_sound));
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		frame.openShaders();
+		settle();
+		assertTrue(shows(R.id.bar_state));
+		assertFalse(shows(R.id.bar_sound));
+		assertTrue(plays());
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		settle();
+		assertTrue(shows(R.id.bar_sound));
+		assertHeard();
+	}
+
 	@Test
 	public void aBrokenBuildPauseAndRestartLeaveItOn() {
 		sounds(true);
@@ -396,8 +447,48 @@ public class SoundSwitchTest {
 			assertEquals(turnsTo == R.string.sound_turn_off,
 					info.isChecked());
 			assertEquals(text(turnsTo), click(info));
+			assertEquals(text(turnsTo == R.string.sound_turn_off
+					? R.string.state_on : R.string.state_off), state(sign));
 			tap();
 		}
+	}
+
+	// A screen reader speaks the new state of what it stands on only where
+	// the change is told as one of the state. Before Android 11 the parent
+	// tells it, out of this test's sight.
+	@Test
+	@Config(sdk = 35)
+	public void aScreenReaderIsToldTheNewStateAfterEachTap() {
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getSystemService(AccessibilityManager.class))
+				.setEnabled(true);
+		sounds(true);
+		View sign = view(R.id.bar_sound);
+		var told = new ArrayList<String>();
+		((ViewGroup) sign.getParent()).setAccessibilityDelegate(
+				new View.AccessibilityDelegate() {
+			@Override
+			public boolean onRequestSendAccessibilityEvent(
+					@NonNull ViewGroup host, @NonNull View child,
+					@NonNull AccessibilityEvent event) {
+				if (child == sign && (event.getContentChangeTypes() &
+						AccessibilityEvent
+								.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION) != 0) {
+					told.add(state(sign));
+				}
+				return true;
+			}
+		});
+		assertEquals(text(R.string.state_off), state(sign));
+		tap();
+		tap();
+		assertEquals(List.of(text(R.string.state_on),
+				text(R.string.state_off)), told);
+	}
+
+	private static String state(View view) {
+		return String.valueOf(AccessibilityNodeInfoCompat.wrap(
+				view.createAccessibilityNodeInfo()).getStateDescription());
 	}
 
 	@Test

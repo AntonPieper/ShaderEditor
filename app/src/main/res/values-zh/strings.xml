@@ -832,6 +832,8 @@
 	<string name="hide_code">隐藏代码</string>
 	<string name="sound_turn_on">打开声音</string>
 	<string name="sound_turn_off">关闭声音</string>
+	<string name="state_on">开启</string>
+	<string name="state_off">关闭</string>
 	<string name="sound_off_app">声音已关闭：其他应用正在播放</string>
 	<string name="sound_off_headphones">声音已关闭：耳机已拔出</string>
 	<string name="sound_off_failed">声音已关闭：手机目前无法播放</string>
