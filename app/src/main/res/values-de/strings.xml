@@ -765,6 +765,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">Fehler</string>
 	<string name="passes_warning">Warnung</string>
+	<string name="unset_global">%1$s bekommt nirgends einen Wert, sein Inhalt ist also offen; schreibe = %2$s</string>
 	<string name="passes_starts_from">Startet mit</string>
 	<string name="passes_reads">Liest</string>
 	<string name="passes_microphone">Mikrofon</string>

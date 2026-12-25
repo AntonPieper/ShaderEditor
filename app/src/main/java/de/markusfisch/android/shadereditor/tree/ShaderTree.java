@@ -408,6 +408,19 @@ public final class ShaderTree {
 		return off;
 	}
 
+	/** A global nothing gives a value; at: where its declaration names it. */
+	public record Unset(String name, String zero, int at) {
+	}
+
+	/**
+	 * The globals the text reads and nothing gives a value
+	 * (UnsetGlobals). None where anything is broken or in doubt.
+	 */
+	public List<Unset> unsetGlobals() {
+		return isBroken() || readInDoubt() ? List.of()
+				: UnsetGlobals.of(pieces, starts);
+	}
+
 	/**
 	 * Where the first ERROR or MISSING node stands: the first token an
 	 * ERROR skips, or the empty range behind the token before a MISSING

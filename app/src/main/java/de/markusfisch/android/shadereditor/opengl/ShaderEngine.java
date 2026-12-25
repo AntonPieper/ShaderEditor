@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -272,6 +273,7 @@ public final class ShaderEngine {
 	private static final long SIZE_NS = 1000000000L;
 
 	private final GlDevice device;
+	private final UniformWarnings.Sentence unsetGlobal;
 	// Of the newest context; any size before there is one.
 	private volatile int maxTextureSize = Integer.MAX_VALUE;
 	private final ShaderRenderPipeline renderPipeline;
@@ -395,6 +397,7 @@ public final class ShaderEngine {
 	ShaderEngine(@NonNull EngineHost host, @NonNull GlDevice device) {
 		this.host = host;
 		this.device = device;
+		unsetGlobal = () -> host.context().getString(R.string.unset_global);
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
 		timer = new PassTimer(device);
 		sources = new UniformSources(host);
@@ -461,7 +464,8 @@ public final class ShaderEngine {
 			kept = state;
 		}
 		shaders.offer(new Offer(
-				new PlanShader(preparation, quality, AS_PREPARED.textureFix()),
+				new PlanShader(preparation, quality, AS_PREPARED.textureFix())
+						.warningOfUnset(unsetGlobal),
 				preparation, 0, AS_PREPARED, picture, world),
 				earlier != null ? earlier.offer : null);
 	}
@@ -590,7 +594,8 @@ public final class ShaderEngine {
 			long runtimeNanos,
 			@NonNull Object picture) {
 		return shaders.offer(request, new Offer(
-				new PlanShader(preparation, quality, reporting.textureFix()),
+				new PlanShader(preparation, quality, reporting.textureFix())
+						.warningOfUnset(unsetGlobal),
 				owner, runtimeNanos, reporting, picture, new Object()));
 	}
 
@@ -609,7 +614,7 @@ public final class ShaderEngine {
 		var before = shaders.latest();
 		shaders.offer(request(), new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix(),
-						tunings, heard),
+						tunings, heard).warningOfUnset(unsetGlobal),
 				preparation, 0, AS_PREPARED, picture,
 				before != null && before.picture().equals(picture)
 						? before.world() : new Object()));
