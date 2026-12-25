@@ -120,6 +120,15 @@ public final class GlslKnowledge implements Knowledge {
 		return most.substring(0, end).trim() + "…";
 	}
 
+	/**
+	 * Where each doc comment that describes the file starts and ends, in
+	 * the order of the text: those that stand free, so that no declaration
+	 * has them. Read by the rule of a declaration's comment.
+	 */
+	public static List<int[]> descriptions(ShaderTree tree, String text) {
+		return new CommentScan(text).free(tree.offLines());
+	}
+
 	// The symbols alone, of a text put together of parts that start at
 	// parts: a comment of one part belongs to no declaration of the next.
 	public static List<Symbol> outline(ShaderTree tree, CharSequence text,
@@ -303,6 +312,9 @@ public final class GlslKnowledge implements Knowledge {
 	// which a piece tells first.
 	private static final class Reader implements ShaderTree.Declarations {
 		final String text;
+		// Where the lines a comment may go over are blank in text; null
+		// with no "pragma".
+		private final CommentScan scan;
 		final int[] parts;
 		final List<Draft> drafts = new ArrayList<>();
 		final List<Symbol> links = new ArrayList<>();
@@ -327,7 +339,8 @@ public final class GlslKnowledge implements Knowledge {
 		private int declarator;
 
 		Reader(String text, int[] parts) {
-			this.text = text;
+			scan = text.contains("pragma") ? new CommentScan(text) : null;
+			this.text = scan == null ? text : scan.masked();
 			this.parts = parts;
 		}
 
@@ -578,8 +591,13 @@ public final class GlslKnowledge implements Knowledge {
 		}
 
 		// The comments on the lines right above the declaration, up to an
-		// empty line; else one behind it on the line it ends in.
+		// empty line, over "#pragma se control" and "input" lines; else one
+		// behind it on the line it ends in.
 		private String documentation(int gap, int from, int to) {
+			// Where the line before the declaration ends; further up where
+			// lines are skipped.
+			int last = gap;
+			gap = scan == null ? gap : scan.before(gap);
 			// Where its first line starts, and the first line of the gap
 			// that has nothing of the code before.
 			// Read no further than the gap: many declarations may share a
@@ -596,6 +614,9 @@ public final class GlslKnowledge implements Knowledge {
 			part = part >= 0 ? part : -part - 2;
 			top = Math.max(top, part >= 0 ? parts[part] : 0);
 			StringBuilder sb = new StringBuilder();
+			// Whether the comments above stand over a skipped line: they may
+			// be of the file, so one behind the declaration wins.
+			boolean over = false;
 			if (top <= line && text.substring(line, from).trim().isEmpty()) {
 				List<int[]> comments = new ArrayList<>();
 				for (int i = gap; i < line; ++i) {
@@ -612,6 +633,8 @@ public final class GlslKnowledge implements Knowledge {
 					below = comments.get(first - 1)[0];
 				}
 				comments = comments.subList(first, comments.size());
+				over = gap < last && !comments.isEmpty() &&
+						comments.get(comments.size() - 1)[1] <= last;
 				for (int[] c : comments) {
 					if (DocComment.is(text, c[0], c[1])) {
 						sb.append(DocComment.words(text.substring(
@@ -625,24 +648,33 @@ public final class GlslKnowledge implements Knowledge {
 					append(sb, c[0], c[1]);
 				}
 			}
-			if (sb.length() == 0) {
-				int i = to;
-				while (i < text.length() && (text.charAt(i) == ' ' || text.charAt(i) == '\t')) {
-					++i;
-				}
-				int end = text.startsWith("/", i) && i + 1 < text.length()
-						? comment(i, text.length()) : i;
-				int eol = i;
-				while (eol < end && text.charAt(eol) != '\n') {
-					++eol;
-				}
-				if (DocComment.is(text, i, eol)) {
-					sb.append(DocComment.words(text.substring(i, eol)));
-				} else {
-					append(sb, i, eol);
-				}
+			if (sb.length() == 0 || over) {
+				StringBuilder behind = behind(to);
+				sb = behind.length() > 0 ? behind : sb;
 			}
 			return sb.length() > 0 ? whole(sb.toString()) : null;
+		}
+
+		// The words of the comment behind a declaration that ends at to.
+		private StringBuilder behind(int to) {
+			StringBuilder sb = new StringBuilder();
+			int i = to;
+			while (i < text.length() &&
+					(text.charAt(i) == ' ' || text.charAt(i) == '\t')) {
+				++i;
+			}
+			int end = text.startsWith("/", i) && i + 1 < text.length()
+					? comment(i, text.length()) : i;
+			int eol = i;
+			while (eol < end && text.charAt(eol) != '\n') {
+				++eol;
+			}
+			if (DocComment.is(text, i, eol)) {
+				sb.append(DocComment.words(text.substring(i, eol)));
+			} else {
+				append(sb, i, eol);
+			}
+			return sb;
 		}
 
 		// Appends the text of the comment from from to to without its

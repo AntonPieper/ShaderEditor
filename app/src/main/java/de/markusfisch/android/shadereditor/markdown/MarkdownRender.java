@@ -460,8 +460,8 @@ public final class MarkdownRender {
 				fence.charAt(0), ' ').trim().isEmpty();
 	}
 
-	// A line that goes on the list item before it.
-	private static boolean goesOn(String line) {
+	/** Whether a line goes on the paragraph or list item before it. */
+	public static boolean goesOn(String line) {
 		return !line.trim().isEmpty() && !ITEM.matcher(line).matches() &&
 				!HEADING.matcher(line).matches() &&
 				!RULE.matcher(line).matches() &&
