@@ -878,7 +878,7 @@ public final class ShaderEngine {
 			answerDueThumbnails();
 		}
 		var swap = swapInNewestShader();
-		if (swap != Playback.Swap.NONE) {
+		if (swap == Playback.Swap.NEW) {
 			// Not the build a picture was put back into.
 			putBack = false;
 		}
@@ -956,6 +956,9 @@ public final class ShaderEngine {
 			wasSourcesPaused = paused;
 			sources.rest(stands, paused);
 			sound.rest(stands, paused);
+		}
+		if (swap == Playback.Swap.CONTINUED && paused && !build.needsFrame()) {
+			putBack |= cameraGave && sources.cameraUnseen();
 		}
 		// A shader that starts anew under a pause is drawn once the camera
 		// gives it a picture; what was put back stands without it.

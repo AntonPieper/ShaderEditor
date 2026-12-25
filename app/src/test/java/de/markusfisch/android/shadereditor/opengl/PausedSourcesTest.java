@@ -613,6 +613,50 @@ public class PausedSourcesTest {
 		assertEquals(1, cameraDraws(from));
 	}
 
+	// A camera that cannot be had may say so late.
+	@Test
+	public void aCameraThatFailsLateIsDrawnThen() {
+		pause(true);
+		var thumbnails = new ArrayList<byte[]>();
+		int from = device.draws.size();
+		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", null);
+		engine.requestThumbnail(thumbnails::add);
+		engine.drawFrame();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		assertEquals(0, thumbnails.size());
+
+		answers = false;
+		cameras.get(0).onPicture.run();
+		engine.drawFrame();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+		assertEquals(1, thumbnails.size());
+		engine.step();
+		engine.drawFrame();
+		assertEquals(2, cameraDraws(from));
+	}
+
+	// Tuned values wait for Play: a new frame of the camera would replace
+	// the picture the person paused on.
+	@Test
+	public void tuningUnderAPauseKeepsTheCameraPicture() {
+		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.drawFrame();
+		pause(true);
+		int from = device.draws.size();
+		for (int i = 1; i < 3; ++i) {
+			engine.continuePlan(prepare("main.frag",
+					CAMERA.replace("vec2(0.0)", "vec2(0." + i + ")")), 1f,
+					"main.frag", List.of(), null);
+			engine.drawFrame();
+		}
+		assertEquals(0, open());
+		assertEquals(0, cameraDraws(from));
+	}
+
 	private int shown() {
 		return device.draws.stream()
 				.filter(draw -> draw.framebuffer() == 0)

@@ -13,12 +13,15 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
+import androidx.camera.core.CameraState;
 import androidx.camera.core.Preview;
 import androidx.camera.core.SurfaceRequest;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.Observer;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -65,6 +68,10 @@ public class CameraListener {
 	private ProcessCameraProvider cameraProvider;
 	@Nullable
 	private Preview preview;
+	// The state of the camera bound last, watched while it is bound.
+	@Nullable
+	private LiveData<CameraState> state;
+	private final Observer<CameraState> watcher = this::heard;
 	private boolean held;
 	private int sensorDegrees;
 
@@ -182,11 +189,14 @@ public class CameraListener {
 			return;
 		}
 		ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
-				ProcessCameraProvider.getInstance(context);
+				startCameraX();
 		cameraProviderFuture.addListener(() -> {
 			try {
 				cameraProvider = cameraProviderFuture.get();
 			} catch (ExecutionException | InterruptedException e) {
+				if (held) {
+					giveUp(e);
+				}
 				return;
 			}
 			// A stop or a newer renderer may have taken the camera meanwhile.
@@ -194,6 +204,12 @@ public class CameraListener {
 				bind(cameraProvider);
 			}
 		}, ContextCompat.getMainExecutor(context));
+	}
+
+	// Apart for a test, where it does not start.
+	@NonNull
+	ListenableFuture<ProcessCameraProvider> startCameraX() {
+		return ProcessCameraProvider.getInstance(context);
 	}
 
 	private void bind(@NonNull ProcessCameraProvider cameraProvider) {
@@ -215,27 +231,48 @@ public class CameraListener {
 		} catch (IllegalArgumentException | IllegalStateException |
 				SecurityException e) {
 			// No such lens, no permission any more, or the owner cannot
-			// take the use case. The client it displaced gets the camera
-			// back.
-			synchronized (this) {
-				failure = Said.of(facing == CameraSelector.LENS_FACING_FRONT
-						? Said.Kind.FRONT_CAMERA
-						: Said.Kind.BACK_CAMERA,
-						e.getMessage() != null ? ": " + e.getMessage() : "");
-			}
-			allowed = false;
-			arbiter.withdraw(client);
-			onPicture.run();
+			// take the use case.
+			giveUp(e);
 			return;
 		}
 		this.preview = preview;
 		sensorDegrees = camera.getCameraInfo().getSensorRotationDegrees();
+		state = camera.getCameraInfo().getCameraState();
+		state.observe(owner, watcher);
+	}
+
+	// The camera is not to be had; the client it displaced gets it back.
+	private void giveUp(@NonNull Exception e) {
+		allowed = false;
+		arbiter.withdraw(client);
+		fail(cannotOpen(e.getMessage()));
+	}
+
+	// An error of the camera, such as one in use elsewhere or switched off
+	// by a policy. CameraX goes on trying, so it is kept.
+	void heard(@NonNull CameraState state) {
+		var error = state.getError();
+		if (error != null) {
+			fail(cannotOpen("error " + error.getCode()));
+		}
+	}
+
+	@NonNull
+	private Said cannotOpen(@Nullable String why) {
+		return Said.of(facing == CameraSelector.LENS_FACING_FRONT
+				? Said.Kind.FRONT_CAMERA
+				: Said.Kind.BACK_CAMERA,
+				why != null ? ": " + why : "");
 	}
 
 	private void release() {
 		held = false;
 		synchronized (this) {
 			bound = false;
+		}
+		if (state != null) {
+			state.removeObserver(watcher);
+			state = null;
 		}
 		if (preview != null && cameraProvider != null) {
 			cameraProvider.unbind(preview);
