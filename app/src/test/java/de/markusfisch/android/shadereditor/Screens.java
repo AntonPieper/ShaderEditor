@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import androidx.core.content.FileProvider;
 
@@ -15,6 +16,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -123,6 +125,29 @@ public final class Screens extends ExternalResource {
 						what.get());
 			}
 			main.poll(left);
+		}
+	}
+
+	/**
+	 * As {@link #until}, where what is waited for also needs the clock, as a
+	 * slide does: the clock goes to each thing due, and only with nothing
+	 * due a thread is waited for. In {@link #until} the clock stands.
+	 */
+	public static void untilOnClock(String what, BooleanSupplier done) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				Shadows.shadowOf(Looper.getMainLooper());
+		long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(2);
+		for (main.idle(); !done.getAsBoolean(); main.idle()) {
+			long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
+			if (left <= 0) {
+				throw new AssertionError("not after two minutes: " + what);
+			}
+			Duration next = main.getNextScheduledTaskTime();
+			if (next.isZero()) {
+				main.poll(left);
+			} else {
+				main.idleFor(next.minusMillis(SystemClock.uptimeMillis()));
+			}
 		}
 	}
 

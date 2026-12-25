@@ -341,9 +341,17 @@ public final class HostCompletion {
 	// named: the file a <...> line meant before; null leaves such a line.
 	public static Choice retarget(String line, ProjectPath file,
 			ProjectPath from, ProjectPath to, ProjectPath named) {
+		return retarget(line, file, from, to, named, false);
+	}
+
+	// anew: the line's paths are not as the user wrote them, so one that
+	// names its file by a longer way than needed is written again.
+	public static Choice retarget(String line, ProjectPath file,
+			ProjectPath from, ProjectPath to, ProjectPath named,
+			boolean anew) {
 		Choice all = null;
 		for (Path at : pathsOf(line)) {
-			Choice next = retarget(line, at, file, from, to, named);
+			Choice next = retarget(line, at, file, from, to, named, anew);
 			if (all != null && next != null) {
 				next = replace(all.start, next.end, all.text +
 						line.substring(all.end, next.start) + next.text);
@@ -354,7 +362,8 @@ public final class HostCompletion {
 	}
 
 	private static Choice retarget(String line, Path at, ProjectPath file,
-			ProjectPath from, ProjectPath to, ProjectPath named) {
+			ProjectPath from, ProjectPath to, ProjectPath named,
+			boolean anew) {
 		boolean library = at.library(line);
 		ProjectParseResult<ProjectPath> below = library
 				? ProjectPath.parse(at.text(line))
@@ -369,7 +378,8 @@ public final class HostCompletion {
 		}
 		named = below.value();
 		ProjectPath now = move.moved(named);
-		if (now.equals(ProjectPath.resolve(in, at.text(line)).value())) {
+		if (now.equals(ProjectPath.resolve(in, at.text(line)).value()) &&
+				(!anew || at.text(line).equals(in.relative(now)))) {
 			return null;
 		} else if (named.equals(from) &&
 				from.getFolder().equals(to.getFolder())) {

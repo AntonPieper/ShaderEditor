@@ -879,6 +879,15 @@
 	<string name="code">Code</string>
 	<string name="show_code">Code zeigen</string>
 	<string name="hide_code">Code ausblenden</string>
+	<string name="sound_turn_on">Ton einschalten</string>
+	<string name="sound_turn_off">Ton ausschalten</string>
+	<string name="state_on">An</string>
+	<string name="state_off">Aus</string>
+	<string name="sound_off_app">Ton aus: Eine andere App spielt</string>
+	<string name="sound_off_headphones">Ton aus: Kopfhörer getrennt</string>
+	<string name="sound_off_failed">Ton aus: Das Telefon kann ihn gerade nicht abspielen</string>
+	<string name="sound_volume_zero">Medienlautstärke ist 0</string>
+	<string name="turn_on">Einschalten</string>
 	<string name="tuning_building">Wird gebaut</string>
 	<string name="fix_add_uniform_name">Uniform %1$s hinzufügen</string>
 	<string name="fix_add_uniform_short">Uniform ergänzen</string>
@@ -1003,6 +1012,8 @@
 		<item quantity="other">%1$d Stellen umbenannt · der Shader baut nicht mehr</item>
 	</plurals>
 	<string name="open_as_text">Als Text öffnen</string>
+	<string name="description_more">mehr</string>
+	<string name="description_in_code">Im Code</string>
 	<string name="markdown_cut">Nur die ersten 64 KB werden gezeigt.</string>
 	<string name="markdown_empty">Diese Datei ist leer.</string>
 	<string name="markdown_picture">Bild</string>
@@ -1200,6 +1211,8 @@
 	<string name="first_steps_size">Größe</string>
 	<string name="bar_fails">Fehler</string>
 	<string name="resolution">Auflösung</string>
+	<string name="picture">Bild</string>
+	<string name="a11y_resolution">Auflösung %1$s</string>
 	<string name="sheet_files">Dateien</string>
 	<string name="last_opened_all">Alle</string>
 	<string name="full_screen_foot_hint">Berühren zum Spielen. Zurück holt diese Leiste wieder.</string>

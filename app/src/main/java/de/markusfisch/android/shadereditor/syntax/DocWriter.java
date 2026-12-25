@@ -170,7 +170,12 @@ public final class DocWriter {
 				text.charAt(at - 1) != '\uFEFF') {
 			comment.append(newline);
 		}
-		comment.append(join(parts, units, newline)).append(newline);
+		String joined = join(parts, units, newline);
+		// A rule alone says nothing, and no description would be found.
+		if (DocComment.words(joined).isEmpty()) {
+			return null;
+		}
+		comment.append(joined).append(newline);
 		// An empty line below, so that it stands free.
 		int end = text.indexOf('\n', at);
 		if (at < text.length() &&

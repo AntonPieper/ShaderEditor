@@ -145,13 +145,15 @@ final class EngineInputs {
 	}
 
 	void post(@NonNull Touch touch) {
-		post(touch, 0, 0);
+		post(touch, 0, 0, false);
 	}
 
 	// slop: how far the finger of a tap may move, 0 where a tap asks for
 	// nothing; build: the number of the build drawn last. Returns whether
-	// the lift of a tap now waits for a frame.
-	boolean post(@NonNull Touch touch, float slop, int build) {
+	// the lift now waits for a frame: that of a tap, and a late one, whose
+	// finger no frame may have seen yet.
+	boolean post(@NonNull Touch touch, float slop, int build,
+			boolean late) {
 		synchronized (lock) {
 			float[] p = touch.pointers();
 			if (touch.count() > 1 || touch.count() == 1 && tapping &&
@@ -176,7 +178,12 @@ final class EngineInputs {
 					touches += touched ? 1 : 0;
 					break;
 				case Touch.UP:
-					if (tapping && slop > 0) {
+					boolean tap = tapping && slop > 0;
+					if (tap || late) {
+						if (!tap) {
+							// No build's number: it asks nothing.
+							downBuild = Integer.MAX_VALUE;
+						}
 						tapping = false;
 						lifting = true;
 						pointerCount = 1;

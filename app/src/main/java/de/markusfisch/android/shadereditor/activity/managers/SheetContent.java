@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import de.markusfisch.android.shadereditor.navigation.Description;
+import de.markusfisch.android.shadereditor.widget.ShortText;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -73,6 +75,16 @@ public final class SheetContent {
 		/** The other things, in groups that belong together. */
 		@NonNull
 		List<List<Act>> acts();
+
+		/** What the open file says of itself; null where nothing does. */
+		@Nullable
+		Description about();
+
+		/** Read that again; changed runs once it is another. */
+		void describe(@NonNull Runnable changed);
+
+		/** Show all of it, title on top. */
+		void showAbout(@NonNull String title);
 
 		/** The sheet opens; changed runs once more is known to offer. */
 		void opens(@NonNull Runnable changed);
@@ -183,6 +195,7 @@ public final class SheetContent {
 		chip.setText(folder);
 		chip.setVisibility(folder != null ? View.VISIBLE : View.GONE);
 		chip.setOnClickListener(v -> subject.showFolder());
+		showAbout();
 		large(R.id.sheet_wallpaper, subject.wallpaper());
 		large(R.id.sheet_share, subject.share());
 		CharSequence of = subject.wallpaperOf();
@@ -198,6 +211,24 @@ public final class SheetContent {
 	void opens(@NonNull Runnable changed) {
 		if (subject != null) {
 			subject.opens(changed);
+		}
+	}
+
+	/** The open file may say something else of itself. */
+	void describe(@NonNull Runnable changed) {
+		if (subject != null) {
+			subject.describe(changed);
+		}
+	}
+
+	private void showAbout() {
+		Description about = subject.about();
+		ShortText text = find(R.id.sheet_about);
+		text.setVisibility(about != null ? View.VISIBLE : View.GONE);
+		if (about != null) {
+			text.show(about.line(), about.more(), v -> subject.showAbout(
+					((TextView) find(R.id.sheet_name)).getText()
+							.toString()));
 		}
 	}
 

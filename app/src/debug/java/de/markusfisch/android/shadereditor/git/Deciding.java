@@ -5,9 +5,11 @@ import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.widget.PopupMenu;
@@ -268,6 +270,24 @@ final class Deciding {
 				show();
 			}
 		});
+		// It goes with the code when only the picture is looked at, and
+		// while something lies over it. The window's observer outlives this
+		// screen: only as long as the bar is in it.
+		ViewTreeObserver.OnGlobalLayoutListener follow = this::place;
+		bar.addOnAttachStateChangeListener(
+				new View.OnAttachStateChangeListener() {
+					@Override
+					public void onViewAttachedToWindow(@NonNull View v) {
+						v.getViewTreeObserver()
+								.addOnGlobalLayoutListener(follow);
+					}
+
+					@Override
+					public void onViewDetachedFromWindow(@NonNull View v) {
+						v.getViewTreeObserver()
+								.removeOnGlobalLayoutListener(follow);
+					}
+				});
 		main.addView(bar, main.indexOfChild(main.findViewById(
 				R.id.content_frame)) + 1);
 		ViewCompat.setOnApplyWindowInsetsListener(bar, (v, insets) -> {
@@ -276,9 +296,6 @@ final class Deciding {
 			return insets;
 		});
 		ViewCompat.requestApplyInsets(bar);
-		// It goes with the code when only the picture is looked at, and
-		// while something lies over it.
-		main.getViewTreeObserver().addOnGlobalLayoutListener(this::place);
 		on(R.id.git_bar_phone, () -> keep(Conflicts.Side.OURS));
 		on(R.id.git_bar_there, () -> keep(Conflicts.Side.THEIRS));
 		on(R.id.git_bar_both, () -> {

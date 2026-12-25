@@ -925,6 +925,15 @@
 	<string name="code">Код</string>
 	<string name="show_code">Показать код</string>
 	<string name="hide_code">Скрыть код</string>
+	<string name="sound_turn_on">Включить звук</string>
+	<string name="sound_turn_off">Выключить звук</string>
+	<string name="state_on">Включено</string>
+	<string name="state_off">Выключено</string>
+	<string name="sound_off_app">Звук выключен: играет другое приложение</string>
+	<string name="sound_off_headphones">Звук выключен: наушники отключены</string>
+	<string name="sound_off_failed">Звук выключен: телефон сейчас не может его воспроизвести</string>
+	<string name="sound_volume_zero">Громкость мультимедиа: 0</string>
+	<string name="turn_on">Включить</string>
 	<string name="tuning_building">Сборка</string>
 	<string name="fix_add_uniform_name">Добавить uniform %1$s</string>
 	<string name="fix_add_uniform_short">Добавить uniform</string>
@@ -1065,6 +1074,8 @@
 		<item quantity="other">Переименовано %1$d места · шейдер больше не собирается</item>
 	</plurals>
 	<string name="open_as_text">Открыть как текст</string>
+	<string name="description_more">ещё</string>
+	<string name="description_in_code">В коде</string>
 	<string name="markdown_cut">Показаны только первые 64 КБ.</string>
 	<string name="markdown_empty">Этот файл пуст.</string>
 	<string name="markdown_picture">Изображение</string>
@@ -1272,6 +1283,8 @@
 	<string name="first_steps_size">Размер</string>
 	<string name="bar_fails">Ошибка</string>
 	<string name="resolution">Разрешение</string>
+	<string name="picture">Изображение</string>
+	<string name="a11y_resolution">разрешение %1$s</string>
 	<string name="sheet_files">Файлы</string>
 	<string name="last_opened_all">Все</string>
 	<string name="full_screen_foot_hint">Касайтесь картинки. «Назад» вернёт эту панель.</string>

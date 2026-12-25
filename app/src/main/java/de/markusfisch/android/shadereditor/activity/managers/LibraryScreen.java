@@ -109,6 +109,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private static final String OPEN = "open";
 	private static final String PAGE_BACK = "page_back";
+	private static final String DESCRIPTION = "description";
 	private static final String PAGE_KEY = "page_key";
 	private static final String PAGE_PATH = "page_path";
 	private static final String PAGE_SINGLE = "page_single";
@@ -160,6 +161,7 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	private UpdatingLibrary.Dialogs updateDialogs;
 	private final LibraryShare share;
+	private final Describing describing;
 	private final StateActions states;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
@@ -500,6 +502,19 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 					}
 				});
+		describing = new Describing(activity, new Describing.Host() {
+			@Override
+			public Describing.Of described() {
+				return LibraryScreen.this.described();
+			}
+
+			@Override
+			public void openLinked(@NonNull ProjectPath path) {
+				if (open instanceof ProjectFile file && files != null) {
+					openLink(file, files.key(), path, null);
+				}
+			}
+		});
 		share = new LibraryShare(activity, holds, navigationManager,
 				() -> files.file());
 		shaderViewManager.offerStates();
@@ -873,6 +888,7 @@ public final class LibraryScreen implements ShaderScreen {
 		updateDialogs = UpdatingLibrary.Dialogs.restore(activity, drawer,
 				updatingLibrary, state);
 		share.restore(state, true);
+		describing.restore(state.getBundle(DESCRIPTION));
 		// Before the file is read: from here on the sheet has the keys.
 		movingToLibrary.sheet.restore(state);
 		libraryPicking.sheet.restore(state);
@@ -946,6 +962,7 @@ public final class LibraryScreen implements ShaderScreen {
 				left.pass() != null ? left.pass().toString() : null);
 		shaderManager.savePendingImport(state);
 		share.save(state);
+		state.putBundle(DESCRIPTION, describing.save());
 		if (movingToLibrary != null) {
 			movingToLibrary.sheet.save(state);
 			libraryPicking.sheet.save(state);
@@ -1025,11 +1042,15 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setResumed(false);
 		pausedTuning = files.isTuning();
 		guard.setDraws(false);
+		frame.leave(activity.isChangingConfigurations());
 	}
 
 	@Override
 	public void onDestroy() {
-		model.setLooked(look != null ? look.place() : null);
+		// One still being read, as after a quick second turn, goes on too.
+		LookSheet.Place coming = links.coming();
+		model.setLooked(coming != null || look == null
+				? coming : look.place());
 		closeLook();
 		Bundle left = new Bundle();
 		onSaveInstanceState(left);
@@ -1037,6 +1058,7 @@ public final class LibraryScreen implements ShaderScreen {
 		holds.end();
 		destroyed = true;
 		share.close();
+		describing.close();
 		if (libraryPicking != null) {
 			libraryPicking.sheet.close();
 			movingToLibrary.sheet.close();
@@ -2750,6 +2772,13 @@ public final class LibraryScreen implements ShaderScreen {
 	// The snackbar's action, some time after it was offered: what runs may
 	// be another file by now, which must not become the wallpaper.
 	private void updateRunningWallpaper(@NonNull ProjectPath offered) {
+		if (open instanceof ProjectFile file) {
+			// What runs is known once the files are read.
+			file.getProject().whenRefreshed(() -> updateIfRuns(offered));
+		}
+	}
+
+	private void updateIfRuns(@NonNull ProjectPath offered) {
 		ProjectPath running = open instanceof ProjectFile file
 				? file.getProject().running()
 				: null;
@@ -2919,17 +2948,7 @@ public final class LibraryScreen implements ShaderScreen {
 						from.putBoolean(PAGE_SINGLE, file.isSingle());
 						from.putParcelable(PAGE_STATE,
 								editorFragment.pageState());
-						if (FileKind.hint(path.toString(), null) ==
-								FileKind.PICTURE) {
-							drawer.showImage(path);
-						} else if (!file.isSingle()) {
-							drawer.enterFolder(key, file.getProject().files(),
-									path, () -> open == file,
-									() -> openFile(key, path, false, from,
-											null));
-						} else {
-							openFile(key, path, true, from, null);
-						}
+						openLink(file, key, path, from);
 					}
 
 					@Override
@@ -2937,6 +2956,21 @@ public final class LibraryScreen implements ShaderScreen {
 						toggleCode();
 					}
 				}));
+	}
+
+	// A link of the open file, in its page or its description; from: what
+	// leads back to the page.
+	private void openLink(@NonNull ProjectFile file, @NonNull String key,
+			@NonNull ProjectPath path, @Nullable Bundle from) {
+		if (FileKind.hint(path.toString(), null) == FileKind.PICTURE) {
+			drawer.showImage(path);
+		} else if (!file.isSingle()) {
+			drawer.enterFolder(key, file.getProject().files(), path,
+					() -> open == file,
+					() -> openFile(key, path, false, from, null));
+		} else {
+			openFile(key, path, true, from, null);
+		}
 	}
 
 	// The one thing kept of it when the screen is made again.
@@ -2989,6 +3023,7 @@ public final class LibraryScreen implements ShaderScreen {
 			passes.restore(left.open(), left.pass(), left.paused(),
 					runs != null ? holds.picture(project, runs) : null);
 		}
+		editorFragment.forgetTypedAside();
 	}
 
 	// If the start showed nothing, the screen says that nothing is open.
@@ -3086,12 +3121,29 @@ public final class LibraryScreen implements ShaderScreen {
 		passes.play();
 	}
 
+	/** Open the sheet of the picture, or close it. */
+	public void showPicture() {
+		passes.toggle();
+	}
+
 	/** What the sheet of the bar shows of what is open. */
 	@NonNull
 	public SheetContent.Subject subject(
 			@NonNull OpenShader.Actions actions) {
 		return new OpenShader(activity, this, drawer, holds.projects(),
-				shaderViewManager, passes::toggle, actions);
+				shaderViewManager, this::showPicture, actions, describing);
+	}
+
+	// What the sheet of the bar says of the open file.
+	private Describing.Of described() {
+		if (!(open instanceof ProjectFile file) || files == null) {
+			return null;
+		}
+		String id = aboutOpen();
+		boolean example = isExampleOpen();
+		return new Describing.Of(List.of(file.getProject().id(),
+				file.getPath()), file, example,
+				id != null && !example ? drawer.about().line(id) : null);
 	}
 
 	// The picture is of what runs, and of what is shown where nothing does.

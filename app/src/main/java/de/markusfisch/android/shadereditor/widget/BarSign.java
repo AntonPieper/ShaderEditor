@@ -18,6 +18,7 @@ import android.widget.TextView;
 
 import androidx.annotation.AttrRes;
 import androidx.annotation.ColorInt;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
@@ -74,6 +75,11 @@ public class BarSign extends LinearLayout {
 			addWord(context, text, dp);
 		}
 		setLit(0);
+	}
+
+	/** Take another sign for the same place. */
+	void setSign(@DrawableRes int picture) {
+		sign.setImageResource(picture);
 	}
 
 	private void addWord(@NonNull Context context,

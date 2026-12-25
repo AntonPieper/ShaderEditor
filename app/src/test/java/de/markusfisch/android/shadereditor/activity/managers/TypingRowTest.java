@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -60,6 +61,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.PictureKey;
 
 // The one row at the keyboard, on the real screen: what stands in it in each
 // state, at each width, text size and language.
@@ -120,6 +122,25 @@ public class TypingRowTest {
 	@Test
 	public void everyStateFitsInRussian() throws Exception {
 		everyStateFits("ru");
+	}
+
+	// It comes once the engine has it, whatever one types meanwhile.
+	@Test
+	@Config(qualifiers = "w360dp-h823dp-port-xhdpi")
+	public void noSignChangesItsWidthAsThePictureComesAndGoes()
+			throws Exception {
+		start();
+		type("");
+		until(() -> !words() && items().getChildCount() > 0);
+		PictureKey key = (PictureKey) view(R.id.tool_picture);
+		boolean wanted = key.isWanted();
+		int wide = signWidth();
+		for (boolean next : new boolean[]{!wanted, wanted}) {
+			key.setWanted(next);
+			settle();
+			assertEquals(next, shows(R.id.tool_picture));
+			assertEquals(wide, signWidth());
+		}
 	}
 
 	private void everyStateFits(String language) throws Exception {
@@ -520,6 +541,65 @@ public class TypingRowTest {
 		assertTrue(shows(R.id.tool_undo) && shows(R.id.tool_more));
 		assertTrue(view(R.id.tool_undo).isEnabled());
 		assertFits("example");
+	}
+
+	// The rate is told twice a second.
+	@Test
+	public void aNewRateLaysNothingOut() throws Exception {
+		start();
+		type("");
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		PictureKey key = (PictureKey) view(R.id.tool_picture);
+		assertTrue(shows(R.id.tool_picture));
+		int width = key.getWidth();
+		for (String rate : new String[]{"58 fps", "9 fps", "120 fps",
+				text(R.string.passes_on_change), null}) {
+			key.setRate(rate);
+			assertFalse(rate, view(R.id.extra_keys).isLayoutRequested());
+			frame.setFrameRate(rate);
+			settle();
+			assertEquals(rate, width, key.getWidth());
+		}
+	}
+
+	// The key draws its ground itself: a press and the focus of a
+	// hardware keyboard are seen over it.
+	@Test
+	public void aPressIsSeenOverTheKeysGround() throws Exception {
+		start();
+		type("");
+		View key = view(R.id.tool_picture);
+		assertTrue(key.getForeground() != null &&
+				key.getForeground().isStateful());
+		assertNull(key.getBackground());
+	}
+
+	@Test
+	public void theKeySaysThePicturesValues() throws Exception {
+		start();
+		type("");
+		PictureKey key = (PictureKey) view(R.id.tool_picture);
+		ShaderViewManager shader = ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager");
+		shader.setQuality(.5f);
+		key.setRate("58 fps");
+		assertEquals("Picture, 58 frames a second, resolution 1/2",
+				key.spoken());
+		shader.setQuality(.4f);
+		key.setRate(null);
+		key.setShown("ink");
+		assertEquals("Picture, resolution 0.4, Showing ink", key.spoken());
+	}
+
+	@Test
+	public void aTextThatRunsNothingHasNoKeyOfAPicture() throws Exception {
+		start();
+		files("notes.md");
+		drawer().openFile(files().key(), ProjectPath.of("notes.md"), null);
+		Screens.until("the notes are open", () -> "notes.md".equals(
+				files().file().getPath().toString()));
+		settle();
+		assertFalse(((PictureKey) view(R.id.tool_picture)).isWanted());
 	}
 
 	@Test
@@ -1298,15 +1378,7 @@ public class TypingRowTest {
 	// comes too, as the next analysis: after a slow one it waits, on a clock
 	// that nothing else moves here.
 	private void until(java.util.function.BooleanSupplier shown) {
-		var main = Shadows.shadowOf(Looper.getMainLooper());
-		Screens.until("the row shows it", () -> {
-			frame();
-			if (shown.getAsBoolean()) {
-				return true;
-			}
-			main.idleFor(java.time.Duration.ofMillis(Math.max(0,
-					main.getLastScheduledTaskTime().toMillis() -
-							SystemClock.uptimeMillis())));
+		Screens.untilOnClock("the row shows it", () -> {
 			frame();
 			return shown.getAsBoolean();
 		});

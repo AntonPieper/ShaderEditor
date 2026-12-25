@@ -82,6 +82,13 @@ final class AboutShader {
 		});
 	}
 
+	/** The sentence of the site's list about id, or null. */
+	@Nullable
+	String line(@NonNull String id) {
+		Index.Shader shader = others != null ? others.find(id) : null;
+		return shader != null ? shader.line() : null;
+	}
+
 	/**
 	 * What there is to do with the shader the site knows by asked, in
 	 * groups; version is the checksum of the ZIP open, or null: a licence

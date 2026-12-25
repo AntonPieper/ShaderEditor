@@ -2042,8 +2042,21 @@ public class CodeView extends View {
 
 	@Override
 	public boolean onKeyDown(int keyCode, KeyEvent event) {
+		// The toolbar is what is open here, and goes first.
+		if (keyCode == KeyEvent.KEYCODE_ESCAPE && toolbar.isShown()) {
+			toolbar.dismiss();
+			return true;
+		}
 		if (escapeTab.leaves(event)) {
 			return super.onKeyDown(keyCode, event);
+		}
+		// The editor takes Escape: left over, Android 6 makes Back of it
+		// and leaves the app. A view to look at, in a dialog, passes it on.
+		// With Ctrl or Alt it is left over: Android makes Menu or Home of it.
+		if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() &&
+				(tabIndents ||
+						document != null && !document.isReadOnly())) {
+			return true;
 		}
 		if (keys == null ||
 				(keyCode == KeyEvent.KEYCODE_TAB && !tabIndents)) {
