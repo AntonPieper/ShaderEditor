@@ -160,6 +160,12 @@ public class NavigationDrawer implements ShaderList {
 		void onSaveCopyOfOpen();
 
 		/**
+		 * Save a copy of the open shader, with the file at path, among
+		 * the own shaders.
+		 */
+		void onCopyElsewhere(@NonNull ProjectPath path);
+
+		/**
 		 * Make whole the wallpaper, save a copy of it or share it, never
 		 * the shader open.
 		 */
@@ -923,8 +929,11 @@ public class NavigationDrawer implements ShaderList {
 		List<Act> file = new ArrayList<>();
 		List<List<Act>> groups = new ArrayList<>();
 		if (!can.write()) {
+			// Nothing can be written beside it: the shader it is part of
+			// goes to the own shaders, the file with it.
 			if (can.own() || isOpen) {
-				file.add(Act.saveCopy(activity, host::onSaveCopyOfOpen));
+				file.add(Act.saveCopy(activity,
+						() -> host.onCopyElsewhere(path)));
 				groups.add(file);
 			}
 			return groups;

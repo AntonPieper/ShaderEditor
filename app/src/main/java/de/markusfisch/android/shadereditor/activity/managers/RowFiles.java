@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 
 /**
  * What the row over the code lists: every file of the project folder of
@@ -412,18 +413,20 @@ final class RowFiles {
 	private static Map<ProjectPath, Can> cans(@NonNull OpenProject project,
 			@Nullable String folder, @NonNull Iterable<ProjectPath> paths) {
 		Map<String, Boolean> writes = new HashMap<>();
+		// Lists each folder once, however many of its files are asked about.
+		ProjectStore walk = project.walk();
 		Map<ProjectPath, Can> cans = new HashMap<>();
 		for (ProjectPath path : paths) {
 			String parent = path.getFolder();
 			Boolean write = writes.get(parent);
 			if (write == null) {
-				write = project.offers(parent.isEmpty()
+				write = walk.offers(parent.isEmpty()
 						? null
 						: ProjectPath.of(parent)).create();
 				writes.put(parent, write);
 			}
 			cans.put(path, new Can(write, Choosing.movable(write, path,
-					() -> project.offers(path)), isIn(folder, path)));
+					() -> walk.offers(path)), isIn(folder, path)));
 		}
 		return cans;
 	}

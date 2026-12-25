@@ -282,8 +282,47 @@ public class FileMenuTest extends DrawerOnScreen {
 			work();
 			tab("waves.frag").performLongClick();
 			assertEquals(List.of("Save a copy"), entries());
+			int before = filesIn(library);
+			pick(R.drawable.ic_content_copy);
+			assertTrue("no copy made", filesIn(library) > before);
 		} finally {
 			assertTrue(folder.setWritable(true));
 		}
+	}
+
+	// The open file can be changed, the held one lies in a locked folder
+	// and nothing reads it.
+	@Test
+	public void theCopyOfAFileInALockedFolderGoesToTheOwnShaders()
+			throws IOException {
+		start();
+		file("Water/Pond/shader-project.json",
+				"{\"entry\": \"wide.frag\"}", 3);
+		file("Water/Pond/wide.frag", TEXT, 3);
+		file("Water/Pond/lib/glow.glsl", "float g;\n", 2);
+		File lib = new File(library, "Water/Pond/lib");
+		assertTrue(lib.setWritable(false));
+		try {
+			enter("Water");
+			shown("Pond").performClick();
+			work();
+			int before = filesIn(library);
+			tab("glow.glsl").performLongClick();
+			assertEquals(List.of("Save a copy"), entries());
+			pick(R.drawable.ic_content_copy);
+			// What runs and the held file.
+			assertTrue("the copy lacks files: " + filesIn(library),
+					filesIn(library) >= before + 2);
+		} finally {
+			assertTrue(lib.setWritable(true));
+		}
+	}
+
+	private static int filesIn(File folder) {
+		int count = 0;
+		for (File file : folder.listFiles()) {
+			count += file.isDirectory() ? filesIn(file) : 1;
+		}
+		return count;
 	}
 }

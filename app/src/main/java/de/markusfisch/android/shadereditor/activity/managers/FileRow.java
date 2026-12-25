@@ -25,6 +25,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
@@ -57,6 +58,7 @@ final class FileRow {
 	private boolean adds;
 	// Whether the code is read, with nothing else in its place.
 	private boolean reading;
+	private OpenProject project;
 	// The menu up.
 	@Nullable
 	private ListPopupWindow menu;
@@ -95,7 +97,11 @@ final class FileRow {
 	// In the order of the row, the shader first.
 	void show(@NonNull List<Entry> entries, @NonNull RowFiles files) {
 		List<Entry> was = this.entries;
-		boolean same = adds == files.adds() && was.size() == entries.size();
+		// Another project may have files of the same names.
+		OpenProject in = files.project();
+		boolean same = in == project && adds == files.adds() &&
+				was.size() == entries.size();
+		project = in;
 		this.files = files;
 		this.entries = entries;
 		adds = files.adds();
