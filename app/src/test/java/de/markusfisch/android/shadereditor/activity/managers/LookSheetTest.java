@@ -167,6 +167,41 @@ public class LookSheetTest {
 	}
 
 	@Test
+	public void itRendersDocCommentsAsTheEditorDoes() throws IOException {
+		ProjectPath docs = ProjectPath.of("lib/docs.glsl");
+		write(docs, "/**\n * # Name\n * Some words.\n */\nfloat a;\n");
+		assertTrue(ShaderEditorApp.preferences.renderDocComments());
+		assertTrue(rendersIn(docs));
+		dialog().findViewById(R.id.look_close).performClick();
+		idle();
+		var app = RuntimeEnvironment.getApplication();
+		var stored = PreferenceManager.getDefaultSharedPreferences(app);
+		stored.edit().putBoolean(Preferences.RENDER_DOC_COMMENTS, false)
+				.commit();
+		ShaderEditorApp.preferences.update(app);
+		try {
+			assertFalse(rendersIn(docs));
+		} finally {
+			stored.edit().remove(Preferences.RENDER_DOC_COMMENTS).commit();
+			ShaderEditorApp.preferences.update(app);
+		}
+	}
+
+	private boolean rendersIn(ProjectPath path) {
+		links().look(path, 5, 0, null);
+		until("the sheet shown", this::isShown);
+		CodeView code = sheetCode();
+		frame(dialog().getWindow().getDecorView());
+		code.computeScroll();
+		Object pages = field(code, "docs");
+		until("its pages made", () -> !ReflectionHelpers
+				.<Boolean>callInstanceMethod(pages, "isWaiting"));
+		assertFalse("keys are not held", code().drops());
+		return ReflectionHelpers.callInstanceMethod(CodeView.class, code,
+				"hides", ReflectionHelpers.ClassParameter.from(int.class, 1));
+	}
+
+	@Test
 	public void openAtAnIncludeShowsItsTop() {
 		// The strip stands over the keyboard.
 		code().requestFocus();
