@@ -1703,7 +1703,11 @@ public class CodeView extends View {
 			moved = false;
 			downX = event.getX();
 			downY = event.getY();
-			grabHandle(downX, downY);
+			// Nor is it on a handle: an explored press beside one is
+			// for the word there.
+			if (!accessibility.exploresByTouch()) {
+				grabHandle(downX, downY);
+			}
 			fixPressed = fixAt(downX, downY);
 			if (fixPressed >= 0) {
 				invalidate();
