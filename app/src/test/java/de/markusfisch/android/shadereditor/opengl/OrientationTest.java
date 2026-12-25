@@ -80,7 +80,7 @@ public class OrientationTest {
 	@Test
 	public void aLostContextSaysNothing() {
 		run(shader("portrait"), picture);
-		engine.onContextLost();
+		engine.onHidden();
 		assertTold(Orientation.PORTRAIT);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(4, 8);

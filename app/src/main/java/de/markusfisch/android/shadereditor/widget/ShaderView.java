@@ -156,7 +156,7 @@ public class ShaderView extends GLSurfaceView {
 		queueEvent(engine::answerThumbnails);
 		keepState();
 		super.onPause();
-		engine.onContextLost();
+		engine.onHidden();
 		resumed = false;
 		applyRenderMode();
 	}
@@ -660,6 +660,9 @@ public class ShaderView extends GLSurfaceView {
 		// Nothing on the screen is hidden behind anything: no depth buffer.
 		setEGLConfigChooser(false);
 		setEGLContextFactory(new ContextFactory());
+		// Programs take seconds to compile: they stay while the view is
+		// paused, unless the system takes the context (onContextCreated).
+		setPreserveEGLContextOnPause(true);
 		setRenderer(new Renderer() {
 			@Override
 			public void onSurfaceCreated(GL10 gl, EGLConfig config) {
