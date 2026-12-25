@@ -124,7 +124,7 @@
 	<string name="inputs_none">在 %1$s 中再新建一个着色器，即可在此读取</string>
 	<string name="inputs_single_file">打开 %1$s 所在的文件夹以读取其中的其他着色器</string>
 	<string name="inputs_not_shader">请改为打开着色器而非 %1$s，以便在其中读取其他着色器</string>
-	<string name="inputs_unread">无法读取此文件夹：请在侧边栏中重新打开</string>
+	<string name="inputs_unread">无法读取此文件夹：请在“着色器”中重新打开</string>
 	<string name="inputs_reads_already">%1$s 已在读取它</string>
 	<string name="inputs_last_frame">上一帧，因为它读取 %1$s</string>
 	<string name="search">搜索</string>
@@ -398,7 +398,6 @@
 	<string name="nav_holds_nothing">空</string>
 	<string name="nav_main_shader">主着色器</string>
 	<string name="nav_no_main_shader">没有主着色器</string>
-	<string name="nav_show_files">显示文件</string>
 	<string name="nav_runs">运行 %1$s</string>
 	<string name="nav_manifest_invalid">无效：%1$s</string>
 	<string name="nav_cannot_open_size">无法在此打开 · %1$s</string>
@@ -480,6 +479,9 @@
 	<string name="nav_name_hidden">以点开头的名称不会显示</string>
 	<string name="nav_name_taken">此处已有 %s</string>
 	<string name="nav_name_no_pass">顶点着色器应与其通道 %s 放在一起</string>
+	<string name="nav_name_becomes">将变为 %s</string>
+	<string name="nav_name_not_listed">将不再列为着色器</string>
+	<string name="nav_name_vertex_left">%s 将不再属于它</string>
 	<string name="nav_cannot_create">无法创建 %1$s：%2$s</string>
 	<string name="nav_cannot_change_folder">无法在此文件夹中创建内容</string>
 	<string name="nav_run_this_file">运行此文件</string>
@@ -500,6 +502,34 @@
 	<string name="nav_moved_back">已将 %1$s 移回</string>
 	<string name="nav_move_not_undone">无法撤销对 %1$s 的移动：%2$s 之后已被更改</string>
 	<string name="nav_cannot_delete">无法删除 %1$s：%2$s</string>
+	<string name="nav_chosen">已选择 %d 项</string>
+	<string name="nav_choose">选择</string>
+	<string name="nav_hide">隐藏</string>
+	<string name="nav_why_none">请先选择一个着色器</string>
+	<string name="nav_why_one">一次只能对一个使用</string>
+	<string name="nav_why_mixed">它们位于不同的位置</string>
+	<string name="nav_why_runs">只有着色器可以设为壁纸</string>
+	<string name="nav_why_open">请先打开它</string>
+	<string name="nav_why_own">只能移动或删除自己的内容</string>
+	<string name="nav_why_read_only">无法更改此文件夹中的内容</string>
+	<string name="nav_why_stays">此文件必须留在原处</string>
+	<string name="nav_why_not_kept">它不在这台设备上</string>
+	<string name="nav_choose_end">结束选择</string>
+	<string name="nav_move_chosen">移动</string>
+	<string name="nav_reading_by_several">正在查找哪些文件使用这些文件…</string>
+	<string name="nav_read_by_nothing_several">没有其他地方使用它们。</string>
+	<string name="nav_read_by_unknown_several">文件夹太大，无法查找哪些文件使用了这些文件</string>
+	<string name="nav_delete_folders">文件夹中的所有内容也会被删除。</string>
+	<string name="delete_has_wallpaper">其中之一是你的壁纸。主屏幕仍会继续显示它。</string>
+	<string name="nav_moves_not_undone">无法撤销移动：%1$s 之后已被更改</string>
+	<string name="nav_moves_gone">无法撤销移动：%1$s 已不存在</string>
+	<string name="nav_moves_taken">无法撤销移动：现在已有另一个 %1$s</string>
+	<string name="nav_moving">正在移动…</string>
+	<string name="nav_moved_libraries_several">%1$s 已移至 %2$s。其中的 &lt;…> 行现在指向那个项目的库</string>
+	<string name="nav_copies_saved">已保存副本：%d</string>
+	<plurals name="nav_items">
+		<item quantity="other">%d 项</item>
+	</plurals>
 	<string name="nav_deleted">已删除 %1$s</string>
 	<string name="nav_not_put_back">无法恢复 %1$s：%2$s</string>
 	<string name="nav_remove_title">从列表中移除 %s？</string>
@@ -926,7 +956,6 @@
 	<string name="share_missing_message">缺失或无法发送：\n\n%s</string>
 	<string name="share_unticked_message">未勾选，但已勾选的着色器会读取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
-	<string name="nav_share_more">分享…</string>
 	<string name="share_more_files">添加更多文件</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的文件</string>
@@ -958,16 +987,12 @@
 	<string name="controls_strength">饱和度</string>
 	<string name="controls_brightness">亮度</string>
 	<string name="controls_kept">%1$s 在这部手机上会保持这样。你分享的副本也是这样。</string>
-	<string name="about_shader">关于 %s</string>
 	<string name="about_licence">%s 许可证</string>
 	<string name="about_licence_other">自有许可证</string>
-	<string name="about_files">显示其文件</string>
 	<string name="about_like">点赞或评论</string>
-	<string name="about_apart">隐藏或举报…</string>
 	<string name="about_report">在 GitHub 上举报着色器 %s</string>
 	<string name="about_hide">隐藏 %s</string>
 	<string name="about_hide_author">隐藏 %s 的全部作品</string>
-	<string name="about_back">恢复方法：设置 → 在“探索”中隐藏的内容</string>
 	<string name="about_hidden">已隐藏 %s</string>
 	<string name="about_hidden_author">已隐藏 %s 的全部作品</string>
 	<string name="about_not_hidden">现在无法隐藏 %s</string>
@@ -1081,7 +1106,6 @@
 		<item quantity="other">%d 个更新</item>
 	</plurals>
 	<string name="about_remove">从本机删除</string>
-	<string name="about_remove_size">%1$s · 打开时会重新下载</string>
 	<string name="nav_remove_all">全部删除</string>
 	<string name="nav_frees">将释放 %1$s。</string>
 	<string name="nav_removed_phone">已从本机删除“%1$s”</string>

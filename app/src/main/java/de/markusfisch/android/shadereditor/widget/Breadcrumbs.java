@@ -59,7 +59,6 @@ public class Breadcrumbs extends ScrollView {
 	private final FlowLayout row;
 	private List<Crumb> shown = List.of();
 	private boolean toEnd;
-	private boolean compact;
 	// Scrolls the one line, null where there can be more.
 	@Nullable
 	private HorizontalScrollView line;
@@ -97,17 +96,6 @@ public class Breadcrumbs extends ScrollView {
 				LayoutParams.WRAP_CONTENT));
 		addView(line, new LayoutParams(LayoutParams.MATCH_PARENT,
 				LayoutParams.WRAP_CONTENT));
-	}
-
-	/** Whether the path is one line, its beginning scrolled away. */
-	public void setCompact(boolean compact) {
-		if (this.compact != compact) {
-			this.compact = compact;
-			toEnd = true;
-			// The one line in sight holds all of the end that fits.
-			row.setFromEnd(compact);
-			requestLayout();
-		}
 	}
 
 	/** Shows crumbs, scrolled to the end when they changed. */
@@ -175,11 +163,6 @@ public class Breadcrumbs extends ScrollView {
 					MeasureSpec.AT_MOST);
 		}
 		super.onMeasure(widthSpec, heightSpec);
-		if (compact) {
-			// The last line and nothing of the one above it.
-			setMeasuredDimension(getMeasuredWidth(),
-					Math.min(getMeasuredHeight(), row.lastLine()));
-		}
 	}
 
 	@Override

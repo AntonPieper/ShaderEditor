@@ -138,7 +138,8 @@ final class DocPage {
 		from.append(block.text().from());
 		if (block.kind() == MarkdownRender.Kind.HEADING) {
 			span(new StyleSpan(Typeface.BOLD), start);
-			span(new RelativeSizeSpan(1.5f - .15f * block.level()), start);
+			span(new RelativeSizeSpan(CodeAppearance.headingScale(
+					block.level())), start);
 			span(new ForegroundColorSpan(look.colors.textColor), start);
 		} else if (block.kind() == MarkdownRender.Kind.CODE) {
 			code(start, text.length());

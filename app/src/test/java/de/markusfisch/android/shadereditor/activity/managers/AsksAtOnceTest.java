@@ -371,7 +371,7 @@ public class AsksAtOnceTest {
 		View rename = asked.getButton(DialogInterface.BUTTON_POSITIVE);
 		assertFalse(rename.isEnabled());
 		assertEquals(text(R.string.nav_reading_by), ((TextView)
-				asked.findViewById(android.R.id.message)).getText()
+				asked.findViewById(R.id.name_message)).getText()
 				.toString());
 
 		held.countDown();
@@ -498,7 +498,7 @@ public class AsksAtOnceTest {
 		ReflectionHelpers.callInstanceMethod(actions, "move",
 				ClassParameter.from(String.class, key),
 				ClassParameter.from(OpenProject.class, project),
-				ClassParameter.from(ProjectPath.class, COMMON),
+				ClassParameter.from(List.class, List.of(COMMON)),
 				ClassParameter.from(Level.class, Level.folder(key, "Sun")));
 		FolderChooser chooser = ReflectionHelpers.getField(drawer, "chooser");
 		View use = use(chooser);

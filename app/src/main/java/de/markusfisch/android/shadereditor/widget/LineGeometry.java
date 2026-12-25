@@ -6,13 +6,16 @@ import androidx.annotation.Nullable;
 // same height, and at most one row of another height may follow a line and move
 // the lines after it down. So the top of a line and the line at a place stay
 // one multiplication and one division, besides a search in the LineBlocks of a
-// text that has some.
+// text that has some. Where lines wrap, RowHeights says how high each is
+// instead; such a text has no blocks.
 final class LineGeometry {
 	private int lineHeight = 1;
 	private int rowLine = -1;
 	private int rowHeight;
 	@Nullable
 	private LineBlocks blocks;
+	@Nullable
+	private RowHeights wrapped;
 
 	void setLineHeight(int lineHeight) {
 		this.lineHeight = Math.max(1, lineHeight);
@@ -24,6 +27,21 @@ final class LineGeometry {
 	// Null for none. The line of the row is never hidden in one.
 	void setBlocks(@Nullable LineBlocks blocks) {
 		this.blocks = blocks;
+	}
+
+	// Null where no line wraps.
+	void setWrapped(@Nullable RowHeights wrapped) {
+		this.wrapped = wrapped;
+	}
+
+	@Nullable
+	RowHeights wrapped() {
+		return wrapped;
+	}
+
+	// Of line n without its row.
+	int heightOf(int n) {
+		return wrapped != null ? wrapped.height(n) : lineHeight;
 	}
 
 	// None for line -1.
@@ -42,13 +60,13 @@ final class LineGeometry {
 	}
 
 	float top(int n) {
-		return n * (float) lineHeight +
+		return (wrapped != null ? wrapped.top(n) : n * (float) lineHeight) +
 				(blocks != null ? blocks.offset(n) : 0) +
 				offset(n, rowLine, rowHeight);
 	}
 
 	float rowTop() {
-		return top(rowLine) + lineHeight;
+		return top(rowLine) + heightOf(rowLine);
 	}
 
 	// The row's line on the row; the first line above all lines, the last below
@@ -62,22 +80,28 @@ final class LineGeometry {
 				return Math.min(rowLine, lineCount - 1);
 			}
 		}
-		int line = blocks != null
+		int line = wrapped != null ? wrapped.lineAt(y) : blocks != null
 				? blocks.lineAt(y)
 				: (int) Math.floor(y / lineHeight);
 		return Math.max(0, Math.min(lineCount - 1, line));
 	}
 
 	float height(int lineCount) {
-		return lineCount * (float) lineHeight +
+		return (wrapped != null ? wrapped.top(lineCount)
+				: lineCount * (float) lineHeight) +
 				(blocks != null ? blocks.total() : 0) +
 				(rowLine >= 0 && rowLine < lineCount ? rowHeight : 0);
 	}
 
-	// Where scrollY would be with every block open: a place that holds over
-	// other heights of the blocks, to be put back by placed.
+	// Where scrollY would be with every block open and every line one row: a
+	// place that holds over other heights of them, to be put back by placed.
 	int plain(int scrollY) {
-		if (blocks == null) {
+		if (wrapped != null) {
+			int row = underRow(scrollY) ? rowHeight : 0;
+			int line = wrapped.lineAt(scrollY - row);
+			return Math.round((line + (scrollY - row - wrapped.top(line)) /
+					(float) wrapped.height(line)) * lineHeight) + row;
+		} else if (blocks == null) {
 			return scrollY;
 		}
 		int row = underRow(scrollY) ? rowHeight : 0;
@@ -85,13 +109,27 @@ final class LineGeometry {
 	}
 
 	int placed(int plain) {
-		if (blocks == null) {
+		if (blocks == null && wrapped == null) {
 			return plain;
 		}
 		int row = rowLine >= 0 &&
 				plain >= (rowLine + 1) * (float) lineHeight + rowHeight
 				? rowHeight : 0;
+		if (wrapped != null) {
+			int line = lineOfPlain(plain);
+			return Math.round(wrapped.top(line) + ((plain - row) /
+					(float) lineHeight - line) * wrapped.height(line)) + row;
+		}
 		return Math.round(blocks.placed(plain - row)) + row;
+	}
+
+	// The line that plain is in where lines wrap.
+	int lineOfPlain(int plain) {
+		int row = rowLine >= 0 &&
+				plain >= (rowLine + 1) * (float) lineHeight + rowHeight
+				? rowHeight : 0;
+		return Math.max(0, Math.min(wrapped.text().lineCount() - 1,
+				(plain - row) / lineHeight));
 	}
 
 	private boolean underRow(float y) {
@@ -105,20 +143,27 @@ final class LineGeometry {
 				offset(anchor, oldLine, oldHeight);
 	}
 
-	// Whether any of line n is between visibleTop and visibleBottom from the
+	// What follows is of the part of line n from from to to, from its top:
+	// a row of a line that wraps, else all of it.
+
+	// Whether any of it is between visibleTop and visibleBottom from the
 	// view's top at scrollY.
-	boolean shows(int scrollY, int n, float visibleTop, float visibleBottom) {
+	boolean shows(int scrollY, int n, int from, int to, float visibleTop,
+			float visibleBottom) {
 		float top = top(n);
-		return top + lineHeight > scrollY + visibleTop &&
-				top < scrollY + visibleBottom;
+		return top + to > scrollY + visibleTop &&
+				top + from < scrollY + visibleBottom;
 	}
 
-	// Nearest scrollY that shows line n, with its row, between visibleTop and
-	// visibleBottom from the view's top; the line itself wins when both do not
-	// fit.
-	int reveal(int scrollY, int n, float visibleTop, float visibleBottom) {
+	// Nearest scrollY that shows it, with the line's row behind the last
+	// part, between visibleTop and visibleBottom from the view's top; the
+	// part itself wins when both do not fit.
+	int reveal(int scrollY, int n, int from, int to, float visibleTop,
+			float visibleBottom) {
 		float top = top(n);
-		float bottom = top + lineHeight + (n == rowLine ? rowHeight : 0);
+		float bottom = top + to +
+				(n == rowLine && to >= heightOf(n) ? rowHeight : 0);
+		top += from;
 		if (bottom > scrollY + visibleBottom) {
 			scrollY = (int) Math.ceil(bottom - visibleBottom);
 		}
@@ -128,13 +173,15 @@ final class LineGeometry {
 		return scrollY;
 	}
 
-	// Where scrollY stays or goes to show line n as a jump shows it: where it
-	// is when all of the line is between visibleTop and visibleBottom, else
-	// with a third of the space above it.
-	int landing(int scrollY, int n, float visibleTop, float visibleBottom) {
-		float top = top(n);
+	// Where scrollY stays or goes to show it as a jump shows it: where it is
+	// when all of it is between visibleTop and visibleBottom, else with a
+	// third of the space above it.
+	int landing(int scrollY, int n, int from, int to, float visibleTop,
+			float visibleBottom) {
+		float bottom = top(n) + to;
+		float top = top(n) + from;
 		if (top >= scrollY + visibleTop &&
-				top + lineHeight <= scrollY + visibleBottom) {
+				bottom <= scrollY + visibleBottom) {
 			return scrollY;
 		}
 		return Math.round(top - visibleTop - (visibleBottom - visibleTop) / 3f);

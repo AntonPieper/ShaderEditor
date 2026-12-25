@@ -131,7 +131,7 @@
 	<string name="inputs_none">Create another shader in %1$s to read it here</string>
 	<string name="inputs_single_file">Open the folder of %1$s to read its other shaders</string>
 	<string name="inputs_not_shader">Open a shader instead of %1$s to read others in it</string>
-	<string name="inputs_unread">This folder cannot be read: open it again in the drawer</string>
+	<string name="inputs_unread">This folder cannot be read: open it again under Shaders</string>
 	<string name="inputs_reads_already">%1$s reads it already</string>
 	<string name="inputs_last_frame">Last frame, as it reads %1$s</string>
 	<string name="search">Search</string>
@@ -427,7 +427,6 @@
 	<string name="nav_holds_nothing">Empty</string>
 	<string name="nav_main_shader">Main shader</string>
 	<string name="nav_no_main_shader">No main shader</string>
-	<string name="nav_show_files">Show files</string>
 	<string name="nav_runs">Runs %1$s</string>
 	<string name="nav_manifest_invalid">Not valid: %1$s</string>
 	<string name="nav_cannot_open_size">Cannot be opened here · %1$s</string>
@@ -513,6 +512,9 @@
 	<string name="nav_name_hidden">A name that starts with a dot is not shown</string>
 	<string name="nav_name_taken">%s is already here</string>
 	<string name="nav_name_no_pass">A vertex shader belongs beside its pass, %s</string>
+	<string name="nav_name_becomes">Becomes %s</string>
+	<string name="nav_name_not_listed">No longer listed as a shader</string>
+	<string name="nav_name_vertex_left">%s no longer belongs to it</string>
 	<string name="nav_cannot_create">%1$s cannot be created: %2$s</string>
 	<string name="nav_cannot_change_folder">Nothing can be created in this folder</string>
 	<string name="nav_run_this_file">Run this file</string>
@@ -533,8 +535,38 @@
 	<string name="nav_moved_back">%1$s moved back</string>
 	<string name="nav_move_not_undone">The move of %1$s is not undone: %2$s was changed since</string>
 	<string name="nav_cannot_delete">%1$s cannot be deleted: %2$s</string>
+	<string name="nav_chosen">%d chosen</string>
+	<string name="nav_choose">Choose</string>
+	<string name="nav_hide">Hide</string>
+	<string name="nav_why_none">Mark a shader first</string>
+	<string name="nav_why_one">Only for one at a time</string>
+	<string name="nav_why_mixed">These lie in different places</string>
+	<string name="nav_why_runs">Only a shader can be the wallpaper</string>
+	<string name="nav_why_open">Open it first</string>
+	<string name="nav_why_own">Only your own can be moved or deleted</string>
+	<string name="nav_why_read_only">Nothing can be changed in this folder</string>
+	<string name="nav_why_stays">This file has to stay where it is</string>
+	<string name="nav_why_not_kept">It is not on this phone</string>
+	<string name="nav_choose_end">Stop choosing</string>
+	<string name="nav_move_chosen">Move</string>
+	<string name="nav_git_hub" translatable="false">GitHub</string>
+	<string name="nav_reading_by_several">Looking up which files use these…</string>
+	<string name="nav_read_by_nothing_several">Nothing else uses them.</string>
+	<string name="nav_read_by_unknown_several">The folder is too large to look up which files use these</string>
+	<string name="nav_delete_folders">Everything in the folders is deleted too.</string>
+	<string name="delete_has_wallpaper">One of them is your wallpaper. The home screen keeps showing it.</string>
+	<string name="nav_moves_not_undone">The move is not undone: %1$s was changed since</string>
+	<string name="nav_moves_gone">The move is not undone: %1$s is gone</string>
+	<string name="nav_moves_taken">The move is not undone: there is another %1$s now</string>
+	<string name="nav_moving">Moving…</string>
+	<string name="nav_moved_libraries_several">%1$s moved to %2$s. Their &lt;…> lines now mean that project\'s libraries</string>
+	<string name="nav_copies_saved">Copies saved: %d</string>
+	<plurals name="nav_items">
+		<item quantity="one">%d item</item>
+		<item quantity="other">%d items</item>
+	</plurals>
 	<string name="nav_deleted">%1$s deleted</string>
-	<string name="nav_not_put_back">%1$s is not put back: %2$s</string>
+	<string name="nav_not_put_back">%1$s not put back: %2$s</string>
 	<string name="nav_remove_title">Remove %s from the list?</string>
 	<string name="nav_remove">Remove</string>
 	<plurals name="nav_remove_unsaved">
@@ -979,7 +1011,6 @@
 	<string name="share_missing_message">Missing, or cannot be sent:\n\n%s</string>
 	<string name="share_unticked_message">Not ticked, but a ticked shader reads it:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>
-	<string name="nav_share_more">Share…</string>
 	<string name="share_more_files">Include more files</string>
 	<string name="share_named">Share %1$s</string>
 	<string name="share_needed">Needed by %1$s</string>
@@ -1012,17 +1043,13 @@
 	<string name="controls_strength">Strength</string>
 	<string name="controls_brightness">Brightness</string>
 	<string name="controls_kept">%1$s stays like this on this phone. A copy you share looks like this, too.</string>
-	<string name="about_shader">About %s</string>
 	<string name="about_licence">%s licence</string>
 	<string name="about_licence_other">its own licence</string>
-	<string name="about_files">Show its files</string>
 	<string name="about_like">Like or comment</string>
-	<string name="about_apart">Hide or report…</string>
 	<string name="about_report">Report the shader %s on GitHub</string>
 	<string name="about_hide">Hide %s</string>
 	<string name="about_hide_author">Hide everything by %s</string>
-	<string name="about_back">You can undo this in Settings, under Hidden in Explore</string>
-	<string name="about_hidden">%s is hidden</string>
+	<string name="about_hidden">%s hidden</string>
 	<string name="about_hidden_author">Shaders by %s are hidden</string>
 	<string name="about_not_hidden">%s cannot be hidden now</string>
 	<string name="about_not_hidden_author">Shaders by %s cannot be hidden now</string>
@@ -1137,7 +1164,6 @@
 		<item quantity="other">%d updates</item>
 	</plurals>
 	<string name="about_remove">Remove from this phone</string>
-	<string name="about_remove_size">%1$s · loads again when you open it</string>
 	<string name="nav_remove_all">Remove all</string>
 	<string name="nav_frees">Frees %1$s.</string>
 	<string name="nav_removed_phone">%1$s removed from this phone</string>

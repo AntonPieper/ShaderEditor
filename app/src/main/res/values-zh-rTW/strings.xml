@@ -124,7 +124,7 @@
 	<string name="inputs_none">在 %1$s 中再新增一個著色器，即可在此讀取</string>
 	<string name="inputs_single_file">開啟 %1$s 所在的資料夾以讀取其中的其他著色器</string>
 	<string name="inputs_not_shader">請改為開啟著色器而非 %1$s，以便在其中讀取其他著色器</string>
-	<string name="inputs_unread">無法讀取此資料夾：請在側邊欄中重新開啟</string>
+	<string name="inputs_unread">無法讀取此資料夾：請在「著色器」中重新開啟</string>
 	<string name="inputs_reads_already">%1$s 已在讀取它</string>
 	<string name="inputs_last_frame">上一個影格，因為它讀取 %1$s</string>
 	<string name="search">搜尋</string>
@@ -398,7 +398,6 @@
 	<string name="nav_holds_nothing">空</string>
 	<string name="nav_main_shader">主著色器</string>
 	<string name="nav_no_main_shader">沒有主著色器</string>
-	<string name="nav_show_files">顯示檔案</string>
 	<string name="nav_runs">執行 %1$s</string>
 	<string name="nav_manifest_invalid">無效：%1$s</string>
 	<string name="nav_cannot_open_size">無法在此開啟 · %1$s</string>
@@ -480,6 +479,9 @@
 	<string name="nav_name_hidden">以點開頭的名稱不會顯示</string>
 	<string name="nav_name_taken">此處已有 %s</string>
 	<string name="nav_name_no_pass">頂點著色器應與其通道 %s 放在一起</string>
+	<string name="nav_name_becomes">將變為 %s</string>
+	<string name="nav_name_not_listed">將不再列為著色器</string>
+	<string name="nav_name_vertex_left">%s 將不再屬於它</string>
 	<string name="nav_cannot_create">無法建立 %1$s：%2$s</string>
 	<string name="nav_cannot_change_folder">無法在此資料夾中建立內容</string>
 	<string name="nav_run_this_file">執行此檔案</string>
@@ -500,6 +502,34 @@
 	<string name="nav_moved_back">已將 %1$s 移回</string>
 	<string name="nav_move_not_undone">無法復原 %1$s 的移動：%2$s 之後已被變更</string>
 	<string name="nav_cannot_delete">無法刪除 %1$s：%2$s</string>
+	<string name="nav_chosen">已選取 %d 項</string>
+	<string name="nav_choose">選取</string>
+	<string name="nav_hide">隱藏</string>
+	<string name="nav_why_none">請先選取一個著色器</string>
+	<string name="nav_why_one">一次只能對一個使用</string>
+	<string name="nav_why_mixed">它們位於不同的位置</string>
+	<string name="nav_why_runs">只有著色器可以設為桌布</string>
+	<string name="nav_why_open">請先開啟它</string>
+	<string name="nav_why_own">只能移動或刪除自己的內容</string>
+	<string name="nav_why_read_only">無法變更此資料夾中的內容</string>
+	<string name="nav_why_stays">此檔案必須留在原處</string>
+	<string name="nav_why_not_kept">它不在這部裝置上</string>
+	<string name="nav_choose_end">結束選取</string>
+	<string name="nav_move_chosen">移動</string>
+	<string name="nav_reading_by_several">正在查詢哪些檔案使用這些檔案…</string>
+	<string name="nav_read_by_nothing_several">沒有其他地方使用它們。</string>
+	<string name="nav_read_by_unknown_several">資料夾太大，無法查找哪些檔案使用了這些檔案</string>
+	<string name="nav_delete_folders">資料夾中的所有內容也會被刪除。</string>
+	<string name="delete_has_wallpaper">其中之一是你的桌布。主畫面仍會繼續顯示它。</string>
+	<string name="nav_moves_not_undone">無法復原移動：%1$s 之後已被變更</string>
+	<string name="nav_moves_gone">無法復原移動：%1$s 已不存在</string>
+	<string name="nav_moves_taken">無法復原移動：現在已有另一個 %1$s</string>
+	<string name="nav_moving">正在移動…</string>
+	<string name="nav_moved_libraries_several">%1$s 已移至 %2$s。其中的 &lt;…> 行現在指向那個專案的函式庫</string>
+	<string name="nav_copies_saved">已儲存副本：%d</string>
+	<plurals name="nav_items">
+		<item quantity="other">%d 項</item>
+	</plurals>
 	<string name="nav_deleted">已刪除 %1$s</string>
 	<string name="nav_not_put_back">無法復原 %1$s：%2$s</string>
 	<string name="nav_remove_title">從清單中移除 %s？</string>
@@ -926,7 +956,6 @@
 	<string name="share_missing_message">缺少或無法傳送：\n\n%s</string>
 	<string name="share_unticked_message">未勾選，但已勾選的著色器會讀取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
-	<string name="nav_share_more">分享…</string>
 	<string name="share_more_files">新增更多檔案</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的檔案</string>
@@ -958,16 +987,12 @@
 	<string name="controls_strength">飽和度</string>
 	<string name="controls_brightness">亮度</string>
 	<string name="controls_kept">%1$s 在這支手機上會保持這樣。你分享的副本也是這樣。</string>
-	<string name="about_shader">關於 %s</string>
 	<string name="about_licence">%s 授權</string>
 	<string name="about_licence_other">自有授權</string>
-	<string name="about_files">顯示其檔案</string>
 	<string name="about_like">按讚或留言</string>
-	<string name="about_apart">隱藏或檢舉…</string>
 	<string name="about_report">在 GitHub 上檢舉著色器 %s</string>
 	<string name="about_hide">隱藏 %s</string>
 	<string name="about_hide_author">隱藏 %s 的所有作品</string>
-	<string name="about_back">復原方式：設定 → 在「探索」中隱藏的內容</string>
 	<string name="about_hidden">已隱藏 %s</string>
 	<string name="about_hidden_author">已隱藏 %s 的所有作品</string>
 	<string name="about_not_hidden">現在無法隱藏 %s</string>
@@ -1081,7 +1106,6 @@
 		<item quantity="other">%d 個更新</item>
 	</plurals>
 	<string name="about_remove">從此裝置移除</string>
-	<string name="about_remove_size">%1$s · 開啟時會重新下載</string>
 	<string name="nav_remove_all">全部移除</string>
 	<string name="nav_frees">將釋放 %1$s。</string>
 	<string name="nav_removed_phone">已從此裝置移除「%1$s」</string>

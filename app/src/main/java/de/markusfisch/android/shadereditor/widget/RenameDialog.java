@@ -35,6 +35,13 @@ public final class RenameDialog {
 		/** Say why the name was not taken; the dialog stays open. */
 		void fail(@NonNull String reason);
 
+		/**
+		 * Say line, of name, quietly under the field, or nothing for 0.
+		 * A screen reader reads it when it appears, not again while only
+		 * the name in it changes.
+		 */
+		void note(@StringRes int line, @NonNull String name);
+
 		/** Show also in the check box, hidden when null. */
 		void tells(@Nullable CharSequence also);
 
@@ -102,6 +109,9 @@ public final class RenameDialog {
 		TextInputLayout nameLayout = view.findViewById(R.id.name_layout);
 		EditText nameView = view.findViewById(R.id.name);
 		CompoundButton alsoView = view.findViewById(R.id.also);
+		TextView told = view.findViewById(R.id.name_message);
+		told.setText(message);
+		told.setVisibility(message != null ? View.VISIBLE : View.GONE);
 		nameView.setText(name);
 		int dot = checker != null ? name.lastIndexOf('.') : -1;
 		nameView.setSelection(0, dot > 0 ? dot : name.length());
@@ -113,7 +123,6 @@ public final class RenameDialog {
 				.setBackgroundInsetTop(inset)
 				.setBackgroundInsetBottom(inset)
 				.setTitle(title)
-				.setMessage(message)
 				.setView(view)
 				.setPositiveButton(confirm, (d, which) -> {
 					SoftKeyboard.hide(context, nameView);
@@ -142,15 +151,36 @@ public final class RenameDialog {
 				.setOnClickListener(v -> dialog.dismiss());
 		nameView.requestFocus();
 		View rename = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
-		TextView told = dialog.findViewById(android.R.id.message);
 		Shown shown = new Shown() {
 			private boolean room;
+			private int noted;
 
 			@Override
 			public void fail(@NonNull String reason) {
 				nameView.setEnabled(true);
 				nameLayout.setError(reason);
 				rename.setEnabled(false);
+			}
+
+			@Override
+			public void note(@StringRes int line, @NonNull String name) {
+				// The view first, so that it is announced as said here
+				// once the text is set.
+				nameLayout.setHelperTextEnabled(line != 0);
+				View view = nameLayout.findViewById(com.google.android
+						.material.R.id.textinput_helper_text);
+				if (view != null) {
+					// Material hides the line from screen readers.
+					view.setImportantForAccessibility(
+							View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+					view.setAccessibilityLiveRegion(line == noted
+							? View.ACCESSIBILITY_LIVE_REGION_NONE
+							: View.ACCESSIBILITY_LIVE_REGION_POLITE);
+				}
+				noted = line;
+				nameLayout.setHelperText(line != 0
+						? context.getString(line, name)
+						: null);
 			}
 
 			@Override
@@ -162,22 +192,18 @@ public final class RenameDialog {
 
 			@Override
 			public void say(@Nullable CharSequence message) {
-				if (told != null) {
-					told.setText(message);
-					if (message == null && !room) {
-						told.setVisibility(View.GONE);
-					}
+				told.setText(message);
+				if (message == null && !room) {
+					told.setVisibility(View.GONE);
 				}
 			}
 
 			@Override
 			public void holdRoom() {
 				room = true;
-				if (told != null) {
-					told.setMinLines(3);
-					told.setAccessibilityLiveRegion(
-							View.ACCESSIBILITY_LIVE_REGION_POLITE);
-				}
+				told.setMinLines(3);
+				told.setAccessibilityLiveRegion(
+						View.ACCESSIBILITY_LIVE_REGION_POLITE);
 				alsoView.setMinLines(2);
 				alsoView.setVisibility(View.INVISIBLE);
 			}

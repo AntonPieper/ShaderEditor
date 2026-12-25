@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What can be done with the shaders chosen, in the place of the bar. -->
+<de.markusfisch.android.shadereditor.widget.ChoosingFoot
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/choosing_foot"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:background="@drawable/choosing_foot"
+	android:clickable="true"
+	android:focusable="false"
+	android:paddingHorizontal="12dp"
+	android:paddingVertical="12dp"
+	android:visibility="invisible">
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/choosing_wallpaper"
+		style="@style/Widget.ShaderEditor.Button.Choosing"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/wallpaper"
+		android:textColor="?attr/colorOnSecondaryContainer"
+		app:backgroundTint="@color/choosing_tonal"
+		app:icon="@drawable/ic_wallpaper"
+		app:iconTint="?attr/colorOnSecondaryContainer" />
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/choosing_share"
+		style="@style/Widget.ShaderEditor.Button.Choosing"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/share_shader"
+		android:textColor="?attr/colorOnPrimary"
+		app:backgroundTint="?attr/colorPrimary"
+		app:icon="@drawable/ic_share"
+		app:iconTint="?attr/colorOnPrimary" />
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/choosing_copy"
+		style="@style/Widget.ShaderEditor.Button.Choosing"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/duplicate_shader"
+		android:textColor="?attr/colorOnSecondaryContainer"
+		app:backgroundTint="@color/choosing_tonal"
+		app:icon="@drawable/ic_content_copy"
+		app:iconTint="?attr/colorOnSecondaryContainer" />
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/choosing_move"
+		style="@style/Widget.ShaderEditor.Button.Choosing"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/nav_move_chosen"
+		android:textColor="?attr/colorOnSecondaryContainer"
+		app:backgroundTint="@color/choosing_tonal"
+		app:icon="@drawable/ic_file_move"
+		app:iconTint="?attr/colorOnSecondaryContainer" />
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/choosing_git"
+		style="@style/Widget.ShaderEditor.Button.Choosing"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/nav_git_hub"
+		android:textColor="?attr/colorOnSecondaryContainer"
+		app:backgroundTint="@color/choosing_tonal"
+		app:icon="@drawable/ic_git_hub"
+		app:iconTint="?attr/colorOnSecondaryContainer" />
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/choosing_hide"
+		style="@style/Widget.ShaderEditor.Button.Choosing"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/nav_hide"
+		android:visibility="gone"
+		android:textColor="?attr/colorOnSecondaryContainer"
+		app:backgroundTint="@color/choosing_tonal"
+		app:icon="@drawable/ic_hide"
+		app:iconTint="?attr/colorOnSecondaryContainer" />
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/choosing_delete"
+		style="@style/Widget.ShaderEditor.Button.Choosing"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/nav_delete"
+		android:textColor="?attr/colorError"
+		app:backgroundTint="@color/choosing_delete"
+		app:icon="@drawable/ic_delete"
+		app:iconTint="?attr/colorError" />
+</de.markusfisch.android.shadereditor.widget.ChoosingFoot>

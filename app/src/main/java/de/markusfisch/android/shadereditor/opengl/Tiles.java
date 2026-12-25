@@ -257,6 +257,15 @@ final class Tiles {
 		}
 	}
 
+	// Draws with a program of a pass by each kind of primitive that its
+	// frames are drawn by: all of it first, then points or strips.
+	static void warmUp(@NonNull GlDevice device,
+			@NonNull GlProgram program) {
+		draw(device, program, 1, 1, 0, null);
+		device.drawArrays(GLES20.GL_POINTS, 1, 1);
+		device.drawArrays(GLES20.GL_TRIANGLE_STRIP, 4, 1);
+	}
+
 	// draws as copies() says, with BLANK for a shader that may leave out
 	// pixels. from is by location; before may be null without RESTED.
 	static void copy(@NonNull GlDevice device, @NonNull GlProgram program,

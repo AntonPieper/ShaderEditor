@@ -30,6 +30,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -153,7 +154,8 @@ public class StoreListingRefusalTest extends DrawerOnScreen {
 			FolderSource source = browser.folder();
 			ReflectionHelpers.<FolderActions>getField(drawer, "folderActions")
 					.delete(source.key(), source.project(),
-							ProjectPath.of("Locked/" + name), name, isFolder);
+							List.of(ProjectPath.of("Locked/" + name)), name,
+							isFolder);
 			work();
 			AlertDialog asked =
 					(AlertDialog) ShadowDialog.getLatestDialog();
