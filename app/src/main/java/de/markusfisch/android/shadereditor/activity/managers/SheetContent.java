@@ -85,7 +85,7 @@ public final class SheetContent {
 	}
 
 	private final AppCompatActivity activity;
-	private final View sheet;
+	private final SheetPage sheet;
 	private final View signs;
 	private final Runnable close;
 	private final ViewGroup seen;
@@ -102,7 +102,7 @@ public final class SheetContent {
 	// list that looks different, as it is asked for with every key typed.
 	private List<List<Act>> offered = List.of();
 
-	SheetContent(@NonNull AppCompatActivity activity, @NonNull View sheet,
+	SheetContent(@NonNull AppCompatActivity activity, @NonNull SheetPage sheet,
 			@NonNull View signs, @NonNull Runnable close) {
 		this.activity = activity;
 		this.sheet = sheet;
@@ -118,15 +118,7 @@ public final class SheetContent {
 	}
 
 	private <T extends View> T find(int id) {
-		return SheetPage.find(sheet, id);
-	}
-
-	// What shows the list of all shaders: the page goes there itself.
-	private void toList(@NonNull Runnable shows) {
-		if (!(sheet instanceof SheetPage)) {
-			close.run();
-		}
-		shows.run();
+		return sheet.find(id);
 	}
 
 	void setSubject(@NonNull Subject subject) {
@@ -151,7 +143,7 @@ public final class SheetContent {
 		MaterialButton chip = signs.findViewById(R.id.sheet_folder);
 		chip.setText(folder);
 		chip.setVisibility(folder != null ? View.VISIBLE : View.GONE);
-		chip.setOnClickListener(v -> toList(subject::showFolder));
+		chip.setOnClickListener(v -> subject.showFolder());
 		large(R.id.sheet_wallpaper, subject.wallpaper());
 		large(R.id.sheet_share, subject.share());
 		CharSequence of = subject.wallpaperOf();
@@ -159,7 +151,7 @@ public final class SheetContent {
 		note.setText(of);
 		note.setVisibility(of != null ? View.VISIBLE : View.GONE);
 		find(R.id.sheet_all).setOnClickListener(
-				v -> toList(subject::showAll));
+				v -> subject.showAll());
 		showActs();
 	}
 

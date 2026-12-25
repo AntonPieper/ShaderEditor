@@ -142,10 +142,12 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 		// Before the keys come here: the end of tuning can give them, and
 		// the keyboard, to the code.
 		list.opening(again);
-		if (!rows.isInTouchMode()) {
-			((KeptFocusLayout) rows.getLayoutManager()).enter();
+		if (!list.browser().typeOn()) {
+			if (!rows.isInTouchMode()) {
+				((KeptFocusLayout) rows.getLayoutManager()).enter();
+			}
+			SoftKeyboard.hide(activity, rows);
 		}
-		SoftKeyboard.hide(activity, rows);
 		list.arrives();
 		// Before the rows are laid out, so that it is done once.
 		list.bindAnew();

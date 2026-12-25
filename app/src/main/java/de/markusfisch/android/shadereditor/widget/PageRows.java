@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.os.SystemClock;
@@ -27,6 +28,7 @@ import de.markusfisch.android.shadereditor.view.Motion;
 public final class PageRows extends KeptFocusLayout {
 	// So much of the way between the shader and the list goes on.
 	private static final float GOES_ON = .15f;
+	private static final String PER_LINE = "per_line";
 
 	final RecyclerView list;
 	final Slot head;
@@ -45,6 +47,8 @@ public final class PageRows extends KeptFocusLayout {
 	private int rest;
 	// A finger or a throw moves it.
 	private boolean moves;
+	// The row it was put at last, by its id: rows can come before it.
+	private long put = RecyclerView.NO_ID;
 	// Told to be somewhere else with the next layout.
 	private boolean pending;
 
@@ -92,6 +96,13 @@ public final class PageRows extends KeptFocusLayout {
 			// is as high as before with more of it for Last opened.
 			rest = now;
 			list.requestLayout();
+		}
+	}
+
+	/** Take how many tiles are side by side; a list of rows has one. */
+	void setPerLine(int perLine) {
+		if (getSpanCount() > 1) {
+			setSpanCount(perLine);
 		}
 	}
 
@@ -197,6 +208,8 @@ public final class PageRows extends KeptFocusLayout {
 
 	/** Put it at a place of the list. */
 	void put(int at, int top) {
+		put = at < getItemCount()
+				? list.getAdapter().getItemId(at) : RecyclerView.NO_ID;
 		if (at == SheetPage.HEADS && top == 0) {
 			begin();
 		} else if (rows() > 0 && at > rows()) {
@@ -209,7 +222,15 @@ public final class PageRows extends KeptFocusLayout {
 
 	/** The place, for put(): a row, and where it begins. */
 	int placeAt() {
-		return begins ? SheetPage.HEADS : getPosition(list.getChildAt(0));
+		View first = list.getChildAt(0);
+		// Another width has other tiles in a line: the one put there stays
+		// the first, else each turn would lead a little further up.
+		RecyclerView.ViewHolder asked = put == RecyclerView.NO_ID
+				? null : list.findViewHolderForItemId(put);
+		return begins ? SheetPage.HEADS : getPosition(asked != null &&
+				asked.itemView.getParent() == list &&
+				getDecoratedTop(asked.itemView) == getDecoratedTop(first)
+				? asked.itemView : first);
 	}
 
 	int placeTop() {
@@ -274,6 +295,7 @@ public final class PageRows extends KeptFocusLayout {
 		boolean begins = at == SheetPage.HEADS && top == 0;
 		state.putInt(FIRST, at - SheetPage.HEADS);
 		state.putInt(TOP, top);
+		state.putInt(PER_LINE, getSpanCount());
 		if (!page.isAtList()) {
 			// What is in sight is not that place.
 			state.putInt(LAST, at - SheetPage.HEADS);
@@ -296,8 +318,13 @@ public final class PageRows extends KeptFocusLayout {
 	@Override
 	void putBack(@NonNull Bundle place) {
 		int first = firstOf(place);
-		page.restore(Math.max(0, first) + SheetPage.HEADS,
-				first < 0 ? 0 : place.getInt(TOP));
+		int at = Math.max(0, first) + SheetPage.HEADS;
+		// With other tiles in a line they are of another height, too: then
+		// the line begins in sight, else each turn would lead further on. A
+		// heading is as high as it was.
+		boolean same = place.getInt(PER_LINE) == getSpanCount() ||
+				getSpanSizeLookup().getSpanSize(at) == getSpanCount();
+		page.restore(at, first < 0 || !same ? 0 : place.getInt(TOP));
 	}
 
 	// What stands over its lower end counts as if it were not there.
@@ -419,6 +446,23 @@ public final class PageRows extends KeptFocusLayout {
 		}
 		return super.performAccessibilityAction(recycler, state, action,
 				args);
+	}
+
+	// What is asked for in the first row, by the focus or a screen reader,
+	// leads to the list's beginning at most. Android 16.1 asks for a focused
+	// view a second time, by what is seen of it: while that is scrolled away
+	// it is some place over it, and the page went to the shader.
+	@Override
+	public boolean requestChildRectangleOnScreen(@NonNull RecyclerView parent,
+			@NonNull View child, @NonNull Rect rect, boolean immediate,
+			boolean focusedChildVisible) {
+		if (child == head && page.isRaised() && page.isAtList()) {
+			int rest = page.rest();
+			rect.set(rect.left, Math.max(rest, rect.top), rect.right,
+					Math.max(rest, rect.bottom));
+		}
+		return super.requestChildRectangleOnScreen(parent, child, rect,
+				immediate, focusedChildVisible);
 	}
 
 	// Up from the first row nothing is to be scrolled to.

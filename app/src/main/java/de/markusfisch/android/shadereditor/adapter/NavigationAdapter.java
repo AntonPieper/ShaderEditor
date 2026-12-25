@@ -15,6 +15,7 @@ import android.text.SpannableString;
 import android.text.TextUtils;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
+import android.util.DisplayMetrics;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -36,6 +37,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.ListUpdateCallback;
 import androidx.recyclerview.widget.RecyclerView;
@@ -413,12 +415,12 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	// have their pictures read: read only as their rows are bound, they are
 	// empty for some frames of its way up.
 	private void readAhead() {
-		if (cameIntoSight || !tiles || list == null) {
+		if (cameIntoSight || !tiles || list == null ||
+				!(list.getLayoutManager() instanceof GridLayoutManager lines)) {
 			return;
 		}
 		List<Decoded> first = new ArrayList<>();
-		int left = AHEAD_LINES * Tiles.perLine(
-				list.getResources().getConfiguration().fontScale);
+		int left = AHEAD_LINES * lines.getSpanCount();
 		for (int i = 0; i < getItemCount() && left > 0; ++i) {
 			if (getItemViewType(i) != TILE) {
 				continue;
@@ -904,8 +906,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			for (ImageView picture : shown) {
 				picture.setClipToOutline(true);
 			}
-			large = Tiles.perLine(view.getResources().getConfiguration()
-					.fontScale) < 3;
+			large = Tiles.isLarge(view.getResources().getConfiguration()
+					.fontScale);
 		}
 
 		@Override
@@ -1918,13 +1920,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		return row.kind() == Row.Kind.FOLDER && row.main() == null;
 	}
 
-	// How wide a tile's picture is shown: its part of the drawer, less the
-	// 4 dp the tile keeps free at both sides.
+	// How wide a tile's picture is shown where the list has the window; in a
+	// part of that it is nearly the same, with fewer of them.
 	private static int tileWidth(@NonNull Resources resources) {
-		int drawer = Math.min(resources.getDisplayMetrics().widthPixels,
-				resources.getDimensionPixelSize(R.dimen.se_drawer_max_width));
-		return drawer / Tiles.perLine(resources.getConfiguration().fontScale) -
-				Math.round(8 * resources.getDisplayMetrics().density);
+		DisplayMetrics metrics = resources.getDisplayMetrics();
+		return Math.round(metrics.density * Tiles.picture(
+				metrics.widthPixels / metrics.density,
+				resources.getConfiguration().fontScale));
 	}
 
 	private static int visibleIf(@NonNull Item item, @NonNull Row.Mark mark) {

@@ -404,7 +404,7 @@ Every changed string changes in all five languages (AGENTS 15); a rule about Eng
 ### 6.9 System bars and insets
 
 - Edge to edge on every screen, with the current API (`EdgeToEdge.enable`), not the deprecated flags in `SystemBarMetrics`.
-- **`Code` in the bar** is a tile of 52 × 32 dp (48 × 28 in landscape) with 10 dp corners over its word in 11 sp, which grows by at most 1.3, as does Shaders', so that the name keeps its room. `Code` and `Shaders` look the same in the same state: lit the tile is `colorPrimaryContainer`, else the sign stands alone, with no outline: with one, what is not lit stood out as much as what is.
+- **`Code` in the bar** is a tile of 52 × 32 dp (48 × 28 in a window under 480 dp high) with 10 dp corners over its word in 11 sp, which grows by at most 1.3, as does Shaders', so that the name keeps its room. `Code` and `Shaders` look the same in the same state: lit the tile is `colorPrimaryContainer`, else the sign stands alone, with no outline: with one, what is not lit stood out as much as what is.
 - The code reaches up to the status bar, whose area keeps no level of its own over dimmed code; without code before the picture it gets `se_bars_ground`. Status bar icons are always light.
 - The gesture bar has no background of its own. With three-button navigation, or under the extra keys, the strip is the bar level.
 - On screens without a picture the bars are `colorSurface` with a hairline under the toolbar.

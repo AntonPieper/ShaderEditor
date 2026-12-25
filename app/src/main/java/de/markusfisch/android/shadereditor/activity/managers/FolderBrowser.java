@@ -359,6 +359,11 @@ final class FolderBrowser {
 		return search != null && search.isOpen();
 	}
 
+	/** Whether one goes on typing in the field after a turn. */
+	boolean typeOn() {
+		return search != null && search.typeOn();
+	}
+
 	/** Searches once more, as what may be listed changed. */
 	void searchAgain() {
 		if (isSearching()) {
@@ -940,6 +945,10 @@ final class FolderBrowser {
 	}
 
 	private void show() {
+		if (page != null) {
+			// Also of a level put back, before the list goes to its place.
+			page.setTop(isTop());
+		}
 		path.show(path(level), this::visit);
 		// Explore says Example, not the lock.
 		readOnly.setVisibility(listing.readOnly() &&
@@ -964,10 +973,8 @@ final class FolderBrowser {
 		adapter(list).setOrder(tiles && hasLine
 				? context.getString(OtherShaders.title(others.order(level)))
 				: null);
-		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
-				? Tiles.perLine(context.getResources().getConfiguration()
-						.fontScale)
-				: 1);
+		((GridLayoutManager) list.getLayoutManager()).setSpanCount(
+				tiles && page != null ? page.perLine() : 1);
 		View row = list.getFocusedChild();
 		host.onListed(adapter(list), level, listing);
 		// A place put back, as after a turn, goes before it.

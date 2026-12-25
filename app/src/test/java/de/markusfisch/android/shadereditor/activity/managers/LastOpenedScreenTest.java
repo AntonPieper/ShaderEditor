@@ -15,7 +15,6 @@ import android.widget.EditText;
 
 import androidx.appcompat.app.AlertDialog;
 
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.preference.PreferenceManager;
 
 import org.junit.After;
@@ -403,9 +402,8 @@ public class LastOpenedScreenTest {
 		work();
 		tap("a.frag");
 		tap("b.frag");
-		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
-				.openDrawer(screen.get().findViewById(
-						R.id.navigation_drawer), false);
+		ReflectionHelpers.<BarFrame>getField(screen.get(), "frame")
+				.shaders().open();
 		work();
 		boolean[] done = {false};
 		files().file().getProject().rename(ProjectPath.of("a.frag"),
@@ -514,7 +512,7 @@ public class LastOpenedScreenTest {
 				ProjectPath.of("theirs.glsl"), null);
 		drawer().loadRecent();
 		listed();
-		assertEquals("theirs.glsl", seen().get(0));
+		assertEquals("theirs.glsl", first().get(0));
 	}
 
 	// Last opened has main.frag, b.frag and a.frag, and the drawer shows it.
@@ -527,9 +525,8 @@ public class LastOpenedScreenTest {
 		asTapped(libraryKey(), ProjectPath.of("a.frag"));
 		asTapped(libraryKey(), ProjectPath.of("b.frag"));
 		asTapped(libraryKey(), ProjectPath.of("main.frag"));
-		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
-				.openDrawer(screen.get().findViewById(
-						R.id.navigation_drawer), false);
+		ReflectionHelpers.<BarFrame>getField(screen.get(), "frame")
+				.shaders().open();
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer(), "browser");
 		browser.go(Level.root(libraryKey()));
@@ -564,30 +561,14 @@ public class LastOpenedScreenTest {
 		asTapped(libraryKey(), ProjectPath.of("kit/sub/main.frag"));
 		asTapped(libraryKey(), ProjectPath.of("kit/one.frag"));
 		asTapped(libraryKey(), ProjectPath.of("a.frag"));
-		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
-				.openDrawer(screen.get().findViewById(
-						R.id.navigation_drawer), false);
+		ReflectionHelpers.<BarFrame>getField(screen.get(), "frame")
+				.shaders().open();
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer(), "browser");
 		browser.go(Level.root(libraryKey()));
 		listed();
 		assertEquals(List.of("a.frag", "kit/one.frag", "kit/sub/main.frag"),
 				keys());
-	}
-
-	// The first names under Last opened as the pictures show them.
-	private List<String> seen() {
-		FolderBrowser browser =
-				ReflectionHelpers.getField(drawer(), "browser");
-		List<Item> items = ReflectionHelpers.getField(
-				browser.list().getAdapter(), "items");
-		List<String> names = new ArrayList<>();
-		for (Item item : items) {
-			if (item.row() != null && first().contains(item.row().name())) {
-				names.add(item.row().name());
-			}
-		}
-		return names;
 	}
 
 	// As the menu of the row does: a folder's, else that of Last opened.
@@ -737,9 +718,8 @@ public class LastOpenedScreenTest {
 		Projects projects = new Projects(screen.get());
 		until("the library", () -> projects.libraryKey() != null);
 		Level root = Level.root(projects.libraryKey());
-		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
-				.openDrawer(screen.get().findViewById(
-						R.id.navigation_drawer), false);
+		ReflectionHelpers.<BarFrame>getField(screen.get(), "frame")
+				.shaders().open();
 		browser.go(root);
 		Item[] found = {null};
 		until("the row in the drawer", () -> {

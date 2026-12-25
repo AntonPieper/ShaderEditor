@@ -5,8 +5,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.net.Uri;
 
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 
 import org.junit.After;
 import org.junit.Before;
@@ -68,15 +66,10 @@ public class OpenDrawerTest extends DrawerOnScreen {
 	}
 
 	private void reopen() {
-		DrawerLayout layout = screen.findViewById(R.id.drawer_layout);
-		layout.closeDrawer(GravityCompat.START, false);
+		ReflectionHelpers.<BarFrame>getField(screen, "frame").shaders()
+				.close();
 		work();
-		// Opened without its way, it does not say that it begins to.
-		ReflectionHelpers.<List<DrawerLayout.DrawerListener>>getField(layout,
-				"mListeners").forEach(told -> told.onDrawerStateChanged(
-				DrawerLayout.STATE_SETTLING));
-		layout.openDrawer(GravityCompat.START, false);
-		work();
+		openDrawer();
 	}
 
 	private Listing.Section section(String heading) {
