@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
@@ -644,6 +645,20 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			misses = insert != null;
 			render();
 		}
+	}
+
+	/** Offer the lines of the comment the caret is in, or it set again. */
+	public void setComment(boolean in, boolean bare,
+			@NonNull Runnable toggle) {
+		MaterialButton key = extraKeysView.findViewById(R.id.comment_lines);
+		key.setOnClickListener(v -> toggle.run());
+		key.setContentDescription(key.getContext().getString(bare
+				? R.string.a11y_comment_set : R.string.a11y_comment_lines));
+		// Lit while the lines show.
+		key.setBackgroundTintList(ColorStateList.valueOf(bare
+				? MaterialColors.getColor(key, com.google.android.material.R
+						.attr.colorPrimaryContainer) : 0));
+		key.setVisibility(getVisibility(projectMode && in));
 	}
 
 	/** Offer to add a library, doing add; not when null. */

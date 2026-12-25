@@ -672,6 +672,9 @@
 	<string name="look_up">Инфо</string>
 	<string name="a11y_look_up">Справка о %1$s</string>
 	<string name="a11y_doc_source">показать исходный текст</string>
+	<string name="a11y_doc_write">писать здесь</string>
+	<string name="a11y_comment_lines">Показать комментарий, как он записан в файле</string>
+	<string name="a11y_comment_set">Показать комментарий оформленным</string>
 	<string name="a11y_code_line">Строка %1$d из %2$d</string>
 	<string name="a11y_code_line_error">Строка %1$d из %2$d, ошибка</string>
 	<string name="a11y_code_line_warning">Строка %1$d из %2$d, предупреждение</string>
