@@ -6,6 +6,7 @@ import android.content.ContextWrapper;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
@@ -227,12 +228,14 @@ public final class Message {
 	 * tablet). Only text that would fill more than half of the screen
 	 * is cut, so that the code stays to be seen and the action stays
 	 * on the screen. Every message of an action passes here, which also
-	 * has it {@link #touchable read when touched} and as it appears.
+	 * has it {@link #touchable read when touched} and as it appears, and
+	 * {@link #uncover to be seen} over the picture alone.
 	 */
 	@NonNull
 	public static Snackbar whole(@NonNull Snackbar bar) {
 		touchable(bar);
 		keep(bar);
+		uncover(bar);
 		// Polite, as Material has it, it waits until TalkBack has read all
 		// the code, focused as the screen comes back, and any touch before
 		// that drops it.
@@ -243,6 +246,23 @@ public final class Message {
 		int half = bar.getContext().getResources()
 				.getDisplayMetrics().heightPixels / 2;
 		return bar.setTextMaxLines(Math.max(2, half / text.getLineHeight()));
+	}
+
+	// Android composes no part of the window where only the SurfaceView of
+	// the picture is, and finds those parts while it lays out. Material
+	// shows a bar after that, so over a screen with nothing else it is
+	// there, takes touches, and is not seen: have it looked at again.
+	private static void uncover(@NonNull Snackbar bar) {
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onShown(Snackbar shown) {
+				View view = shown.getView();
+				ViewParent parent = view.getParent();
+				if (parent != null) {
+					parent.requestTransparentRegion(view);
+				}
+			}
+		});
 	}
 
 	/**
