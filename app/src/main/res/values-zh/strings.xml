@@ -479,10 +479,14 @@
 	<string name="nav_name_hidden">以点开头的名称不会显示</string>
 	<string name="nav_name_taken">此处已有 %s</string>
 	<string name="nav_name_no_pass">顶点着色器应与其通道 %s 放在一起</string>
+	<string name="nav_name_becomes">将变为 %s</string>
+	<string name="nav_name_not_listed">将不再列为着色器</string>
+	<string name="nav_name_vertex_left">%s 将不再属于它</string>
 	<string name="nav_cannot_create">无法创建 %1$s：%2$s</string>
 	<string name="nav_cannot_change_folder">无法在此文件夹中创建内容</string>
 	<string name="nav_run_this_file">运行此文件</string>
 	<string name="nav_new_file_here">在此新建文件</string>
+	<string name="nav_file_created">已创建 %1$s</string>
 	<string name="nav_delete_folder">其中的所有内容也会被删除。</string>
 	<string name="nav_delete_no_undo">此操作无法撤销。</string>
 	<string name="nav_used_by">正在运行的 %s 使用此文件。</string>
@@ -955,6 +959,8 @@
 		<item quantity="other">已重命名 %1$d 处 · 着色器无法再编译</item>
 	</plurals>
 	<string name="open_as_text">以文本打开</string>
+	<string name="description_more">更多</string>
+	<string name="description_in_code">查看代码</string>
 	<string name="markdown_cut">仅显示前 64 KB。</string>
 	<string name="markdown_empty">此文件为空。</string>
 	<string name="markdown_picture">图片</string>

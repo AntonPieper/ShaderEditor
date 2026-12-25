@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.util.Consumer;
 
@@ -38,6 +39,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
@@ -50,6 +52,8 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  * thread.
  */
 final class FolderActions {
+	// The files a copy is being saved of, and whether to tell it.
+	private final Map<String, Boolean> copying = new HashMap<>();
 	/** What the drawer does for the actions. */
 	interface Host {
 		/** The folder that holds path changed. */
@@ -158,8 +162,26 @@ final class FolderActions {
 				new ArrayList<>(), new HashMap<>());
 	}
 
+	/**
+	 * As {@link #saveCopies} for the file at path, one copy at a time.
+	 * Tell says that the copy is told also where it was saved: nothing on
+	 * the screen may show it.
+	 */
+	void saveCopyOf(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, boolean tell) {
+		String id = key + "/" + path;
+		if (!copying.containsKey(id)) {
+			copying.put(id, tell);
+			saveCopies(key, project, List.of(path));
+		}
+	}
+
 	/** Tell how many copies were saved, and why one was not, or null. */
 	void copied(int copies, @Nullable String failed) {
+		if (copies == 0 && failed == null) {
+			// The file went meanwhile: there is nothing to say.
+			return;
+		}
 		String said = copies > 0 ? activity.getString(
 				R.string.nav_copies_saved, copies) : "";
 		host.tell(failed == null ? said : said.isEmpty() ? failed
@@ -172,7 +194,9 @@ final class FolderActions {
 			@NonNull Map<String, Map<String, Boolean>> folders) {
 		if (i == paths.size()) {
 			changed(key, copies);
-			if (!failed.isEmpty() || paths.size() > 1) {
+			boolean tell = Boolean.TRUE.equals(
+					copying.remove(key + "/" + paths.get(0)));
+			if (tell || !failed.isEmpty() || paths.size() > 1) {
 				copied(copies.size(), failed.isEmpty() ? null
 						: failed.get(0));
 			}
@@ -235,6 +259,22 @@ final class FolderActions {
 		}, listed -> save.accept(names));
 	}
 
+	/** The names in the folder of path, as storage has them now. */
+	void namesBeside(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull Consumer<List<String>> done) {
+		List<String> names = new ArrayList<>();
+		String folder = path.getFolder();
+		projects.change(key, store -> {
+			if (store.list(folder.isEmpty() ? null : ProjectPath.of(folder))
+					instanceof ProjectStore.Entries listed) {
+				for (ProjectStore.Entry entry : listed.entries()) {
+					names.add(entry.name());
+				}
+			}
+			return new ProjectStore.Done(null);
+		}, listed -> done.accept(names));
+	}
+
 	void rename(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull List<String> names,
 			@Nullable String shownAs) {
@@ -263,7 +303,17 @@ final class FolderActions {
 								RenameReferences.Rename.follows(path, to)
 										? 0 : 1]);
 					}
-					return NewSheet.describe(activity, naming.check(name), name);
+					Naming.Problem problem = naming.check(name);
+					if (shown[0] != null) {
+						// An error wins over the line.
+						Naming.Note note = folder ||
+								problem != Naming.Problem.NONE
+								? Naming.Note.NONE : naming.note(old, typed);
+						shown[0].note(line(note),
+								note == Naming.Note.VERTEX_LEFT
+										? ShaderLanguage.vertexOf(old) : name);
+					}
+					return NewSheet.describe(activity, problem, name);
 				},
 				under(called, activity.getString(R.string.nav_reading_by)),
 				null, typed -> {
@@ -346,6 +396,17 @@ final class FolderActions {
 				shown[0].confirm();
 			}
 		});
+	}
+
+	// What the line under the name says, or 0 for none.
+	@StringRes
+	private static int line(@NonNull Naming.Note note) {
+		return switch (note) {
+			case NONE -> 0;
+			case ENDING_ADDED -> R.string.nav_name_becomes;
+			case NOT_LISTED -> R.string.nav_name_not_listed;
+			case VERTEX_LEFT -> R.string.nav_name_vertex_left;
+		};
 	}
 
 	// What the rename dialog says above the name.

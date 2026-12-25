@@ -329,6 +329,22 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public boolean isSheetOpen() {
+				return bar.isSheetOpen();
+			}
+
+			@Override
+			public void closeSheet() {
+				bar.closeSheet();
+			}
+
+			@Override
+			public void goToLine(int line) {
+				screen.showCode();
+				editorFragment.navigateToLine(line);
+			}
+
+			@Override
 			public boolean canFind() {
 				return edits.canFind();
 			}
@@ -414,6 +430,9 @@ public class MainActivity extends AppCompatActivity {
 				screen.toFileBefore()) ||
 				escape && screen.closeAdjust() ||
 				escape && !screen.isTuning() && closeTopmost() ||
+				event.getKeyCode() == KeyEvent.KEYCODE_MENU &&
+						frame.isCodeInFront() &&
+						extraKeysManager.fileMenuKey(event) ||
 				super.dispatchKeyEvent(event);
 	}
 

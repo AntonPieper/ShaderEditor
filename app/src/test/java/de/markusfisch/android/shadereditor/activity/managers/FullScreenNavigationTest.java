@@ -32,15 +32,23 @@ public class FullScreenNavigationTest {
 			isInAndroidSdk = false)
 	public static class Root extends ShadowViewRootImpl {
 		static boolean buttons;
+		// Buttons at the right side, as on a phone turned to its side.
+		static boolean aside;
 
 		// The status bar and the navigation bar; only buttons can be
 		// tapped, the line of the gestures cannot.
 		@Implementation
 		protected WindowInsets getWindowInsets(boolean force) {
 			Insets status = Insets.of(0, 36, 0, 0);
-			Insets navigation = Insets.of(0, 0, 0, buttons ? 96 : 48);
-			Insets tappable = Insets.of(0, 36, 0, buttons ? 96 : 0);
+			Insets navigation = aside ? Insets.of(0, 0, 96, 0)
+					: Insets.of(0, 0, 0, buttons ? 96 : 48);
+			Insets tappable = aside ? Insets.of(0, 36, 96, 0)
+					: Insets.of(0, 36, 0, buttons ? 96 : 0);
+			// Where a stroke is Back; buttons count as such a place too.
+			Insets gestures = aside ? Insets.of(0, 36, 96, 0) : buttons
+					? Insets.of(0, 36, 0, 96) : Insets.of(40, 36, 40, 48);
 			return new WindowInsets.Builder()
+					.setInsets(WindowInsets.Type.systemGestures(), gestures)
 					.setInsets(WindowInsets.Type.statusBars(), status)
 					.setInsetsIgnoringVisibility(
 							WindowInsets.Type.statusBars(), status)
@@ -98,6 +106,7 @@ public class FullScreenNavigationTest {
 
 	private void start(boolean buttons) {
 		Root.buttons = buttons;
+		Root.aside = false;
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		fullScreen = frame().fullScreen();

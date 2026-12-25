@@ -754,6 +754,12 @@ final class FolderSource {
 	// file in memory does; of any other file it is told when it runs.
 	@Nullable
 	private OpenProject.Runs runs(@NonNull String key, @NonNull String name) {
+		return runs(project, key, name);
+	}
+
+	@Nullable
+	static OpenProject.Runs runs(@Nullable OpenProject project,
+			@NonNull String key, @NonNull String name) {
 		ShaderLanguage language = ShaderLanguage.listed(name);
 		var path = ProjectPath.parse(key);
 		if (language != null && !language.runs()) {

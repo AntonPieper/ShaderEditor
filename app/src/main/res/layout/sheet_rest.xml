@@ -31,6 +31,18 @@
 		android:textAppearance="?attr/textAppearanceBodyMedium"
 		android:textColor="?attr/colorOnSurfaceVariant" />
 
+	<!-- What the file says of itself, see Describing. -->
+	<de.markusfisch.android.shadereditor.widget.ShortText
+		android:id="@+id/sheet_about"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="16dp"
+		android:layout_marginTop="8dp"
+		android:background="?attr/selectableItemBackground"
+		android:textAppearance="?attr/textAppearanceBodyLarge"
+		android:textColor="?attr/colorOnSurface"
+		android:visibility="gone" />
+
 	<de.markusfisch.android.shadereditor.widget.FittingLinearLayout
 		android:id="@+id/sheet_large"
 		android:layout_width="match_parent"

@@ -8,8 +8,11 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -19,6 +22,7 @@ import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 
 /**
  * What the row over the code lists: every file of the project folder of
@@ -41,6 +45,25 @@ final class RowFiles {
 
 		/** Asks for a new file in the folder at path, "" for the root. */
 		void add(@NonNull String path);
+
+		/**
+		 * What can be done with the file at path, in groups; alone where
+		 * there is no row, and so no "+" for a new one.
+		 */
+		@NonNull
+		default List<List<Act>> acts(@NonNull OpenProject project,
+				@NonNull ProjectPath path, @NonNull Can can, boolean open,
+				boolean alone) {
+			return List.of();
+		}
+	}
+
+	/**
+	 * What storage says of a file: whether its folder takes changes,
+	 * whether it can be moved, and whether it is one of the shader's own
+	 * folder.
+	 */
+	record Can(boolean write, boolean movable, boolean own) {
 	}
 
 	/** Shows a file of the project in the editor; what runs stays. */
@@ -76,6 +99,9 @@ final class RowFiles {
 	// Files and those from elsewhere, and what they are called.
 	private List<ProjectPath> row = List.of();
 	private List<String> names = List.of();
+	// For each file listed, once storage was asked.
+	private Map<ProjectPath, Can> cans = Map.of();
+	private final Set<ProjectPath> asking = new HashSet<>();
 	@Nullable
 	private Runnable changed;
 	private int event;
@@ -122,16 +148,34 @@ final class RowFiles {
 			}
 			name(all);
 		}
+		if (!reading) {
+			ask(project);
+		}
 		Set<ProjectPath> unsaved = row.size() > 1
 				? project.stuck()
 				: Collections.emptySet();
 		List<FileRow.Entry> entries = new ArrayList<>(row.size());
 		for (int i = 0; i < row.size(); ++i) {
 			ProjectPath one = row.get(i);
-			entries.add(new FileRow.Entry(one, names.get(i),
-					one.equals(path), unsaved.contains(one)));
+			boolean selected = one.equals(path);
+			Can can = cans.get(one);
+			entries.add(new FileRow.Entry(one, names.get(i), selected,
+					unsaved.contains(one),
+					can != null && (can.write() || can.own() || selected)));
 		}
 		return entries;
+	}
+
+	/**
+	 * What can be done with the file at path, none until storage was
+	 * asked about it.
+	 */
+	@NonNull
+	List<List<Act>> acts(@NonNull ProjectPath path, boolean alone) {
+		Can can = cans.get(path);
+		return project != null && can != null
+				? host.acts(project, path, can, path.equals(shown), alone)
+				: List.of();
 	}
 
 	/** The project whose files are listed, if there is one. */
@@ -164,8 +208,7 @@ final class RowFiles {
 	 * its name; any other file opens.
 	 */
 	void open(@NonNull ProjectPath path) {
-		host.onTap();
-		forgetTap();
+		stay();
 		int tap = tapped;
 		OpenProject in = project;
 		if (in == null) {
@@ -193,6 +236,12 @@ final class RowFiles {
 		});
 	}
 
+	/** A tap that opens nothing, and ends what was asked for before. */
+	void stay() {
+		host.onTap();
+		forgetTap();
+	}
+
 	/** What was tapped before does not open anymore. */
 	void forgetTap() {
 		++tapped;
@@ -210,6 +259,8 @@ final class RowFiles {
 
 	private void forget() {
 		++asked;
+		asking.clear();
+		cans = Map.of();
 		project = null;
 		of = null;
 		shown = null;
@@ -281,10 +332,14 @@ final class RowFiles {
 
 	private void read(@NonNull OpenProject project, @NonNull ProjectPath of) {
 		int read = asked;
+		// Those opened here from elsewhere are in the row as well.
+		List<ProjectPath> opened = new ArrayList<>(project.row());
 		FolderSource.LOOKS.execute(() -> {
 			String folder = project.projectFolder(of);
 			if (folder == null) {
-				handler.post(() -> take(read, of, null, false, List.of()));
+				Map<ProjectPath, Can> cans = cans(project, null, opened);
+				handler.post(() -> take(read, of, null, false, List.of(),
+						cans));
 				return;
 			}
 			ProjectPath at = folder.isEmpty()
@@ -321,22 +376,80 @@ final class RowFiles {
 							? manifest.entry()
 							: null, there::contains));
 			boolean creates = project.offers(at).create();
-			handler.post(() -> take(read, of, folder, creates, ordered));
+			Set<ProjectPath> all = new LinkedHashSet<>(ordered);
+			all.addAll(opened);
+			Map<ProjectPath, Can> cans = cans(project, folder, all);
+			handler.post(() -> take(read, of, folder, creates, ordered, cans));
 		});
+	}
+
+	// About a file of the row that the reading of the folder did not have,
+	// as one opened from elsewhere since: the folder is not read for it.
+	private void ask(@NonNull OpenProject project) {
+		List<ProjectPath> missing = new ArrayList<>();
+		for (ProjectPath one : row) {
+			if (!cans.containsKey(one) && asking.add(one)) {
+				missing.add(one);
+			}
+		}
+		if (missing.isEmpty()) {
+			return;
+		}
+		int read = asked;
+		String in = folder;
+		FolderSource.LOOKS.execute(() -> {
+			Map<ProjectPath, Can> found = cans(project, in, missing);
+			handler.post(() -> {
+				if (read != asked || changed == null) {
+					return;
+				}
+				asking.removeAll(missing);
+				Map<ProjectPath, Can> all = new HashMap<>(cans);
+				all.putAll(found);
+				cans = all;
+				changed.run();
+			});
+		});
+	}
+
+	// Off the main thread. Each folder is asked once.
+	@NonNull
+	private static Map<ProjectPath, Can> cans(@NonNull OpenProject project,
+			@Nullable String folder, @NonNull Iterable<ProjectPath> paths) {
+		Map<String, Boolean> writes = new HashMap<>();
+		// Lists each folder once, however many of its files are asked about.
+		ProjectStore walk = project.walk();
+		Map<ProjectPath, Can> cans = new HashMap<>();
+		for (ProjectPath path : paths) {
+			String parent = path.getFolder();
+			Boolean write = writes.get(parent);
+			if (write == null) {
+				write = walk.offers(parent.isEmpty()
+						? null
+						: ProjectPath.of(parent)).create();
+				writes.put(parent, write);
+			}
+			cans.put(path, new Can(write, Choosing.movable(write, path,
+					() -> walk.offers(path)), isIn(folder, path)));
+		}
+		return cans;
 	}
 
 	// What was found for the file at first, unless another project's file
 	// runs by now.
 	private void take(int read, @NonNull ProjectPath first,
 			@Nullable String folder, boolean adds,
-			@NonNull List<ProjectPath> files) {
+			@NonNull List<ProjectPath> files,
+			@NonNull Map<ProjectPath, Can> cans) {
 		if (read != asked || changed == null) {
 			return;
 		}
 		reading = false;
 		boolean same = true;
 		if (first.equals(of) || isIn(folder, of)) {
-			same = this.adds == adds && files.equals(this.files);
+			same = this.adds == adds && files.equals(this.files) &&
+					cans.equals(this.cans);
+			this.cans = cans;
 			this.folder = folder;
 			this.adds = adds;
 			this.files = files;

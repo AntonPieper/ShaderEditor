@@ -112,10 +112,20 @@ android {
 			// The screens of every language stand in one JVM; Gradle's
 			// 512 MB are too few beside them.
 			it.maxHeapSize = "1g"
+			// On CI one JVM per physical core, two threads each there. More
+			// make every test slower. Locally one, since several builds
+			// share a machine there.
+			if (providers.environmentVariable("CI").isPresent) {
+				it.maxParallelForks =
+					maxOf(1, Runtime.getRuntime().availableProcessors() / 2)
+			}
 			// A failure says why in the log: CI keeps no report.
 			it.testLogging {
-				// A run stopped by the job's limit ends with the test it hung in.
+				// In a run stopped by the job's limit, the tests it hung in
+				// are those that started and neither passed nor failed.
 				events(org.gradle.api.tasks.testing.logging.TestLogEvent.STARTED,
+					org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED,
+					org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED,
 					org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED)
 				exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 			}
@@ -124,14 +134,16 @@ android {
 			it.systemProperty("robolectric.offline", "true")
 			it.systemProperty("robolectric.dependency.dir",
 				layout.buildDirectory.dir("robolectric").get().asFile.path)
-			// CI runs the tests on two machines: the screens of the app on
-			// one, all else on the other. Without it, all of them run.
-			val screens = "de/markusfisch/android/shadereditor/activity/**"
-			when (val shard = providers.gradleProperty("testShard").orNull) {
-				null -> {}
-				"screens" -> it.include(screens)
-				"rest" -> it.exclude(screens)
-				else -> error("testShard is screens or rest, not $shard")
+			// CI shares the tests among machines: "1/2" runs the classes whose
+			// path hashes to the first of two. Every class is in exactly one,
+			// new ones too. Without it, all of them run.
+			providers.gradleProperty("testShard").orNull?.let { shard ->
+				val (number, count) = shard.split("/").map(String::toInt)
+				require(number in 1..count) { "testShard is like 1/2, not $shard" }
+				it.exclude { file ->
+					!file.isDirectory && file.path.substringBefore('$')
+						.removeSuffix(".class").hashCode().mod(count) != number - 1
+				}
 			}
 		}
 	}

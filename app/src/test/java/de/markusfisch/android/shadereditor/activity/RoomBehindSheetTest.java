@@ -379,6 +379,30 @@ public class RoomBehindSheetTest {
 		assertFalse(SoftKeyboard.takesRoom(code));
 	}
 
+	// As with "Add to shader": the sheet of the picture closes and another
+	// screen comes over this one before the keyboard is back, and Back
+	// from there brings none.
+	@Test
+	public void aScreenThatComesOverGivesTheRoom() throws Exception {
+		int height = code.getHeight();
+		caretAt(1);
+		var sheet = (PassesSheet) ReflectionHelpers.getField(field("screen"),
+				"passes");
+		screen.get().findViewById(R.id.tool_picture).performClick();
+		ShadowLooper.idleMainLooper();
+		keyboard(0);
+		sheet.close();
+		ShadowLooper.idleMainLooper();
+		assertEquals(1, Input.asked);
+		screen.windowFocusChanged(false);
+		screen.pause().stop();
+		screen.restart().start().resume();
+		screen.windowFocusChanged(true);
+		keyboard(0);
+		assertFalse(SoftKeyboard.takesRoom(code));
+		assertTrue(code.getHeight() > height);
+	}
+
 	// The sheet goes with the turn, and the screen made again has no room
 	// for a keyboard that is not there.
 	@Test

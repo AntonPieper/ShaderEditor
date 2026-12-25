@@ -184,11 +184,20 @@ public class KeptProgramsTest {
 		var plan = project().plan();
 		int failed = 0;
 		for (int uses = 0; ; ++uses) {
-			var pass = linkWith(new ScarceMemory(uses), plan, older);
+			var held = new ArrayList<>(older.passes());
+			for (var pass : held) {
+				pass.program.share();
+			}
+			var pass = linkWith(new ScarceMemory(uses), plan, held);
+			for (var left : held) {
+				assertFalse(left.program.release());
+			}
 			if (pass != null) {
+				assertEquals(3, held.size());
 				pass.release();
 				break;
 			}
+			assertEquals(4, held.size());
 			++failed;
 		}
 		assertTrue(failed > 1);
@@ -199,10 +208,10 @@ public class KeptProgramsTest {
 
 	@Nullable
 	private PlanPass linkWith(@NonNull List<Tuning> tunings,
-			@NonNull RenderPlan plan, @NonNull PlanRuntime older) {
+			@NonNull RenderPlan plan, @NonNull List<PlanPass> held) {
 		try {
 			return PlanPass.link(device, plan, 0, 3, "fix", tunings,
-					new ArrayList<>(older.passes()), new ArrayList<>());
+					held, new ArrayList<>());
 		} catch (OutOfMemoryError e) {
 			return null;
 		}

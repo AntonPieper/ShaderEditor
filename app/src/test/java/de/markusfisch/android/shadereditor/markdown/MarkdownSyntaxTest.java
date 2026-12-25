@@ -17,24 +17,28 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 public class MarkdownSyntaxTest {
 	private static final Syntax SYNTAX = MarkdownSyntax.INSTANCE;
 
-	// One letter a character: keyword (headings and marks), stress
-	// (control flow), string (code), builtin (link words), grey
-	// (comment), number, type, "." none.
+	// One letter a character: heading, m its marks and those of strong words
+	// (w), l the mark of an item, keyword (rules), stress (control flow),
+	// string (code), builtin (link words), grey (comment), number, type,
+	// "." none.
 	@Test
 	public void coloursWhatThePageRenders() {
-		line("# A `b` *c* #", "kkkksssk" + "kkkkk");
-		line("a **bo** _i_ *** x", "..ffffff.fff......");
+		line("# A `b` *c* #", "mmhhsssh" + "mhmhh");
+		line("a **bo** _i_ *** x", "..mmwwmm.mfm......");
 		line("x `co*de` \\*no*", "..sssssss......");
 		line("[go](a.md) [no](#x)", "cbbccccccc.........");
 		line("![alt](p.png)", "ccbbbcccccccc");
-		line("- item `c`", "k......sss");
-		line("  12. *n*", "..kkk.fff");
+		line("- item `c`", "l......sss");
+		line("  12. *n*", "..lll.mfm");
 		line("> q `c`", "ccccsss");
 		line("* * *", "kkkkk");
+		line("## #1 **a** b", "mmmhhhmmhmmhh");
+		line("#", "m");
+		line("***a***", "mmmwmmm");
 		line("snake_case_name and a * b", ".........................");
-		line("\uFEFF## h", ".kkkk");
-		line("## h\r", "kkkk.");
-		line("שלום **עולם**", ".....ffffffff");
+		line("\uFEFF## h", ".mmmh");
+		line("## h\r", "mmmh.");
+		line("שלום **עולם**", ".....mmwwwwmm");
 	}
 
 	@Test
@@ -87,7 +91,7 @@ public class MarkdownSyntaxTest {
 		assertEquals(Style.STRING, styles.runs(line + 1).style(0));
 		document.replace(at, at + 4, Text.of(""));
 		styles.show(line, line + 40);
-		assertEquals(Style.KEYWORD, styles.runs(line).style(0));
+		assertEquals(Style.MARKUP, styles.runs(line).style(0));
 	}
 
 	@Test
@@ -104,11 +108,11 @@ public class MarkdownSyntaxTest {
 
 	@Test
 	public void plainWordsBetweenTwoOfAKindStayPlain() {
-		drawn("a **b** that *i* z", "**b**", "*i*");
+		drawn("a **b** that *i* z", "**", "b", "**", "*", "i", "*");
 		drawn("`a` and `b`", "`a`", "`b`");
 		drawn("[a](b) or [c](d)", "[", "a", "](b)", "[", "c", "](d)");
 		// Blanks alone, or nothing, still join.
-		drawn("*a* *b*", "*a* *b*");
+		drawn("*a* *b*", "*", "a", "* *", "b", "*");
 		drawn("`a``b` `c`", "`a``b` `c`");
 	}
 
@@ -167,6 +171,10 @@ public class MarkdownSyntaxTest {
 				case BUILTIN_FUNCTION -> 'b';
 				case COMMENT -> 'c';
 				case NUMBER -> 'n';
+				case HEADING -> 'h';
+				case MARKUP -> 'm';
+				case STRONG -> 'w';
+				case BULLET -> 'l';
 				default -> 't';
 			};
 			Arrays.fill(letters, tokens.start(i), end, letter);

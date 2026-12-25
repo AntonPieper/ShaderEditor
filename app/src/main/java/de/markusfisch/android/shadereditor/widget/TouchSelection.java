@@ -58,7 +58,8 @@ final class TouchSelection {
 		if (after == i) {
 			return start + i;
 		}
-		return start + (x - layout.xOf(before) <= layout.xOf(after) - x
+		return start + (Math.abs(x - layout.xOf(before)) <=
+				Math.abs(layout.xOf(after) - x)
 				? before
 				: after);
 	}
@@ -72,6 +73,13 @@ final class TouchSelection {
 		dragChars(anchor, head);
 		unit = anchor == head ? CARET : HANDLE;
 		delta = 0;
+	}
+
+	// The finger took the handle where offset is found, which can be another
+	// than the head: where the direction changes, two share a place. Nothing
+	// moves until the finger finds the next.
+	void takenAt(int offset) {
+		reached = offset;
 	}
 
 	void dragChars(int anchor, int head) {
