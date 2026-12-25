@@ -46,6 +46,13 @@ public class PausedSourcesTest {
 			"void main() { gl_FragColor = texture2D(cameraBack, vec2(0.0)) *",
 			"		micAmplitude; }");
 
+	private static final String COUNTED = lines(
+			"#extension GL_OES_EGL_image_external : require",
+			"uniform samplerExternalOES cameraBack;",
+			"uniform int frame;",
+			"void main() { gl_FragColor = texture2D(cameraBack, vec2(0.0)) *",
+			"		float(frame); }");
+
 	private final List<Camera> cameras = new ArrayList<>();
 	// False for no permission, or no such camera.
 	private boolean answers = true;
@@ -328,6 +335,123 @@ public class PausedSourcesTest {
 		engine.keepState();
 		engine.onContextLost();
 		assertNotNull(engine.drawn("main.frag"));
+	}
+
+	// Restart would draw from the closed camera's empty texture: the last
+	// picture stands, and the shader starts again with Play.
+	@Test
+	public void aRestartUnderAPauseKeepsTheCameraPictureUntilPlay() {
+		run(COUNTED);
+		engine.drawFrame();
+		pause(true);
+		int from = device.draws.size();
+		engine.restart();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		assertEquals(0, open());
+		pause(false);
+		assertEquals(1, cameraDraws(from));
+		assertEquals(0, lastFrame());
+		engine.drawFrame();
+		assertEquals(1, lastFrame());
+	}
+
+	@Test
+	public void aRestartUnderAPauseKeepsTheCameraPictureOverHome() {
+		run(COUNTED);
+		engine.drawFrame();
+		pause(true);
+		engine.restart();
+		engine.drawFrame();
+
+		engine.keepState();
+		engine.onContextLost();
+		start();
+		int from = device.draws.size();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		pause(false);
+		assertEquals(0, lastFrame());
+	}
+
+	@Test
+	public void aRestartUnderAPauseKeepsTheCameraPictureOverATurn() {
+		var shader = prepare("main.frag", COUNTED);
+		engine.setPlan(shader, 1f, "main.frag", null);
+		engine.drawFrame();
+		engine.drawFrame();
+		pause(true);
+		engine.restart();
+		engine.drawFrame();
+
+		int from = device.draws.size();
+		turn(shader);
+		assertEquals(0, cameraDraws(from));
+		pause(false);
+		assertEquals(0, lastFrame());
+	}
+
+	// A Step would draw the old run from the closed camera.
+	@Test
+	public void aStepWhileARestartWaitsDrawsNothing() {
+		run(COUNTED);
+		engine.drawFrame();
+		pause(true);
+		engine.restart();
+		engine.drawFrame();
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		pause(false);
+		assertEquals(0, lastFrame());
+	}
+
+	// Its picture is from no camera: it starts again at once, as any.
+	@Test
+	public void aRestartWithoutACameraDrawsAtOnce() {
+		answers = false;
+		run(COUNTED);
+		engine.drawFrame();
+		pause(true);
+		int from = device.draws.size();
+		engine.restart();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+		assertEquals(0, lastFrame());
+	}
+
+	// What is opened is newer than the Restart that still waits.
+	@Test
+	public void aStateOpenedAfterARestartStaysWithPlay() throws StateRefused {
+		var shader = prepare("main.frag", lines(
+						"#extension GL_OES_EGL_image_external : require",
+						"uniform samplerExternalOES cameraBack;",
+						"uniform sampler2D backbuffer;",
+						"uniform int frame;",
+						"void main() { gl_FragColor = texture2D(cameraBack, " +
+								"vec2(0.0)) + texture2D(backbuffer, " +
+								"vec2(0.0)) * float(frame); }"));
+		engine.setPlan(shader, 1f, "main.frag", null);
+		engine.drawFrame();
+		engine.drawFrame();
+		pause(true);
+		var state = Objects.requireNonNull(engine.state());
+		engine.restart();
+		engine.drawFrame();
+		assertNull(startFrom(state));
+		pause(false);
+		assertEquals(2, lastFrame());
+	}
+
+	private int lastFrame() {
+		for (int i = device.draws.size() - 1; i >= 0; --i) {
+			var frame = device.draws.get(i).uniforms().get("frame");
+			if (frame != null) {
+				return (int) frame[0];
+			}
+		}
+		throw new AssertionError("No frame was drawn");
 	}
 
 	// A camera beside a simulation, which alone has a past.

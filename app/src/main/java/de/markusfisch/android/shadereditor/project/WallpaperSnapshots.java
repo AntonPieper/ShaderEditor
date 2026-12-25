@@ -224,15 +224,15 @@ public final class WallpaperSnapshots {
 	 * frameRateLimit: as fast as the screen for 0. numbers: what was chosen
 	 * for its controls, which the snapshot has from then on as its own.
 	 */
-	String install(Preparation preparation, ProjectPath entry,
+	Said install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, OwnNumbers numbers) {
 		if (preparation == null || preparation.plan() == null) {
-			return "the shader has errors; fix them first";
+			return Said.of(Said.Kind.SNAPSHOT_HAS_ERRORS);
 		}
 		// What runs while a number is tuned is not what the files say.
 		if (preparation.temporary()) {
-			return "a number is being tuned; finish tuning first";
+			return Said.of(Said.Kind.SNAPSHOT_TUNING);
 		}
 		Snapshot before = current();
 		int number = 1;
@@ -246,7 +246,7 @@ public final class WallpaperSnapshots {
 		}
 		File folder = new File(root, String.valueOf(number));
 		if (!folder.mkdirs()) {
-			return "the snapshot cannot be made";
+			return Said.of(Said.Kind.SNAPSHOT_NOT_MADE);
 		}
 		ProjectStore files = new DirectoryProjectFiles(folder);
 		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
@@ -261,7 +261,8 @@ public final class WallpaperSnapshots {
 					instanceof ProjectStore.Refused refused &&
 					refused.refusal() != ProjectStore.Refusal.CONFLICT) {
 				delete(folder);
-				return path + " cannot be copied: " + refused.reason();
+				return Said.of(Said.Kind.SNAPSHOT_NOT_COPIED,
+						path.toString(), refused.reason());
 			}
 		}
 		// Published in one rename; whoever reads sees the old one or the new one
@@ -284,7 +285,7 @@ public final class WallpaperSnapshots {
 							numbers.speed() + "\n").getBytes(
 							StandardCharsets.UTF_8))) {
 				delete(folder);
-				return "the snapshot cannot be published";
+				return Said.of(Said.Kind.SNAPSHOT_NOT_PUBLISHED);
 			}
 		}
 		// The one installed until now stays for who is reading it; those before
@@ -329,11 +330,11 @@ public final class WallpaperSnapshots {
 	// The wallpaper shows the database shader again. The files of the one
 	// installed stay for who reads them, until the next install. Returns why
 	// it is still installed, or null.
-	public String uninstall() {
+	public Said uninstall() {
 		File current = new File(root, CURRENT);
 		return !current.exists() || current.delete()
 				? null
-				: "the snapshot of the wallpaper cannot be removed";
+				: Said.of(Said.Kind.SNAPSHOT_NOT_REMOVED);
 	}
 
 	private static byte[] readOrNull(File file) {

@@ -1301,4 +1301,10 @@
 	<string name="said_notifications_off">У приложения нет доступа к уведомлениям; запустите этот шейдер один раз в приложении, чтобы разрешить доступ</string>
 	<string name="said_microphone_ask">Приложению не разрешено записывать звук; запустите этот шейдер один раз в приложении, чтобы разрешить запись</string>
 	<string name="said_microphone_permission">У приложения нет доступа к микрофону</string>
+	<string name="said_snapshot_has_errors">в шейдере есть ошибки; сначала исправьте их</string>
+	<string name="said_snapshot_tuning">сейчас подбирается число; сначала закончите</string>
+	<string name="said_snapshot_not_made">не удаётся создать копию для обоев</string>
+	<string name="said_snapshot_not_copied">не удаётся скопировать %1$s: %2$s</string>
+	<string name="said_snapshot_not_published">не удаётся сохранить копию для обоев</string>
+	<string name="said_snapshot_not_removed">не удаётся удалить копию для обоев</string>
 </resources>

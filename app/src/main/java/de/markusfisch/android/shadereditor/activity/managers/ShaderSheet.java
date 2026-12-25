@@ -67,8 +67,11 @@ final class ShaderSheet {
 		/** It is open at the shader, under which the list begins. */
 		void onShader();
 
-		/** It goes to the list, or stands there; told once an opening. */
-		void onList();
+		/**
+		 * It goes to the list, or stands there; told once an opening.
+		 * again: it only stands there as before the screen was made anew.
+		 */
+		void onList(boolean again);
 
 		/** The list is laid out and about to be seen, by no finger. */
 		void onListShown();
@@ -138,6 +141,8 @@ final class ShaderSheet {
 	private boolean scrolling;
 	// The page told its host of the list since it opened.
 	private boolean listed;
+	// While the screen made anew is brought back to where it stood.
+	private boolean restoring;
 
 	ShaderSheet(@NonNull AppCompatActivity activity, @NonNull Host host) {
 		this.activity = activity;
@@ -346,7 +351,7 @@ final class ShaderSheet {
 			blockWhenClosed();
 			if (!listed) {
 				listed = true;
-				pageHost.onList();
+				pageHost.onList(restoring);
 			}
 		}
 	}
@@ -379,6 +384,7 @@ final class ShaderSheet {
 		// Sideways the drawer has the list.
 		boolean all = page != null && kept.all;
 		if (kept.open || all) {
+			restoring = true;
 			if (all) {
 				showList(false, false);
 				page.toList(false);
@@ -394,6 +400,7 @@ final class ShaderSheet {
 					pageHost.onShader();
 				}
 			}
+			restoring = false;
 		} else {
 			behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
 		}
@@ -694,6 +701,9 @@ final class ShaderSheet {
 		if (behavior.getMaxHeight() != most) {
 			behavior.setMaxHeight(most);
 		}
-		scroll.setMinimumHeight(kept.list ? most : 0);
+		int least = kept.list ? most : 0;
+		if (scroll.getMinimumHeight() != least) {
+			scroll.setMinimumHeight(least);
+		}
 	}
 }

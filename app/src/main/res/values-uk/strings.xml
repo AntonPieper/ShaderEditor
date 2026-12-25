@@ -1301,4 +1301,10 @@
 	<string name="said_notifications_off">Застосунок не має доступу до сповіщень; запустіть цей шейдер один раз у застосунку, щоб дозволити доступ</string>
 	<string name="said_microphone_ask">Застосунку не дозволено записувати звук; запустіть цей шейдер один раз у застосунку, щоб дозволити запис</string>
 	<string name="said_microphone_permission">Застосунок не має доступу до мікрофона</string>
+	<string name="said_snapshot_has_errors">у шейдері є помилки; спочатку виправте їх</string>
+	<string name="said_snapshot_tuning">зараз підбирається число; спочатку завершіть</string>
+	<string name="said_snapshot_not_made">не вдається створити копію для шпалер</string>
+	<string name="said_snapshot_not_copied">не вдається скопіювати %1$s: %2$s</string>
+	<string name="said_snapshot_not_published">не вдається зберегти копію для шпалер</string>
+	<string name="said_snapshot_not_removed">не вдається видалити копію для шпалер</string>
 </resources>
