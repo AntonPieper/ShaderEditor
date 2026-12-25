@@ -416,10 +416,10 @@ final class NewFile {
 		if (ask != asked || sheet == null) {
 			return;
 		} else if (items.problem() != null) {
-			sheet.fail(SaidWords.of(context, items.said()));
+			sheet.refuseFolder(SaidWords.of(context, items.said()));
 			return;
 		} else if (!creates) {
-			sheet.fail(context.getString(R.string.nav_cannot_change_folder));
+			sheet.refuseFolder(context.getString(R.string.nav_cannot_change_folder));
 			return;
 		}
 		List<String> names = new ArrayList<>();
@@ -444,7 +444,7 @@ final class NewFile {
 
 	private void fail(int ask, @Nullable String problem) {
 		if (ask == asked && sheet != null) {
-			sheet.fail(problem != null ? problem : "");
+			sheet.refuseFolder(problem != null ? problem : "");
 		}
 	}
 

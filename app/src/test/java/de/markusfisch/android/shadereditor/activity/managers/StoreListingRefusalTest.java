@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -9,12 +10,16 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.TextView;
+
+import com.google.android.material.chip.Chip;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 
 import java.io.File;
@@ -28,6 +33,7 @@ import de.markusfisch.android.shadereditor.widget.NewSheet;
 
 // Why a folder was not listed is said in the reader's language.
 @RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35})
 public class StoreListingRefusalTest extends DrawerOnScreen {
 	@Test
 	public void aFolderThatCannotBeListedIsSaidInGerman() throws IOException {
@@ -63,13 +69,28 @@ public class StoreListingRefusalTest extends DrawerOnScreen {
 					new ProjectHolds.Shared(projects, 0)), Runnable::run,
 					new Handler(Looper.getMainLooper()),
 					silent(NewFile.Created.class));
-			made.show(new NewSheet(screen, NewSheet.Kind.FOLDER,
-							silent(NewSheet.Listener.class)),
+			NewSheet asking = new NewSheet(screen, NewSheet.Kind.SHADER,
+					silent(NewSheet.Listener.class));
+			made.show(asking,
 					Level.folder(projects.libraryKey(), "Locked"));
 			View sheet = ShadowDialog.getLatestDialog().getWindow()
 					.getDecorView();
-			until("the refusal", () -> said(sheet).contains("Locked"
-					+ " lässt sich nicht auflisten"));
+			String refusal = "Locked lässt sich nicht auflisten";
+			until("the refusal", () -> said(sheet).contains(refusal));
+			// It stands whatever is chosen or typed there.
+			for (int kind : new int[]{R.id.new_folder, R.id.new_empty,
+					R.id.new_library, R.id.new_shader}) {
+				sheet.<Chip>findViewById(kind).performClick();
+				assertTrue(said(sheet), said(sheet).contains(refusal));
+			}
+			sheet.<EditText>findViewById(R.id.new_name).setText("Reeds");
+			assertTrue(said(sheet), said(sheet).contains(refusal));
+			assertFalse(sheet.findViewById(R.id.new_create).isEnabled());
+			// Another folder is chosen: that one is not locked.
+			made.show(asking, Level.root(projects.libraryKey()));
+			until("its names", () -> sheet.findViewById(R.id.new_create)
+					.isEnabled());
+			assertFalse(said(sheet), said(sheet).contains(refusal));
 		} finally {
 			assertTrue(folder.setReadable(true));
 		}
