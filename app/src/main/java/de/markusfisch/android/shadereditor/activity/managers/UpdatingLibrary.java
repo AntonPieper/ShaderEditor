@@ -337,7 +337,7 @@ final class UpdatingLibrary {
 		});
 	}
 
-	private void cannot(@NonNull ProjectPath copy, @NonNull String why,
+	private void cannot(@NonNull ProjectPath copy, @NonNull Object why,
 			@NonNull AtomicBoolean wanted, @NonNull Asker asker) {
 		if (wanted.get()) {
 			asker.ended();
@@ -415,7 +415,7 @@ final class UpdatingLibrary {
 			}
 			busy &= !wanted.get();
 			if (change instanceof ProjectStore.Refused refused) {
-				cannot(copy, refused.reason(), wanted, asker);
+				cannot(copy, refused.said(), wanted, asker);
 			} else if (wanted.get() && gone[0] != null) {
 				asker.whereIs(copy, shown(copy, gone[0]));
 			} else if (wanted.get()) {
@@ -565,7 +565,7 @@ final class UpdatingLibrary {
 				if (change instanceof ProjectStore.Refused refused) {
 					host.tell(half[0] ? R.string.library_half
 							: R.string.library_not_updated, null, name,
-							refused.reason());
+							refused.said());
 					project.refresh(read -> {
 						host.changed(key);
 						host.release(project);

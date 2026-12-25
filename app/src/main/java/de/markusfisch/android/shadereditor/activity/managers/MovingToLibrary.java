@@ -23,6 +23,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * To library: from the functions selected in the editor to a library of
@@ -153,7 +154,7 @@ final class MovingToLibrary {
 			if (problem != null) {
 				Message.show(activity, problem);
 			} else if (change instanceof ProjectStore.Refused refused) {
-				fail(name(cut[0]), refused.reason());
+				fail(name(cut[0]), SaidWords.of(activity, refused.said()));
 			} else if (document.revision() != revision) {
 				// Typed meanwhile: what was chosen is not there to move.
 				fail(name(cut[0]), path + " was changed");

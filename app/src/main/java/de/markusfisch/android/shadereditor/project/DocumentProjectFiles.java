@@ -14,9 +14,10 @@ import de.markusfisch.android.shadereditor.project.DocumentResolver.Document;
  */
 public final class DocumentProjectFiles implements ProjectStore {
 	public static final String OPEN_FOLDER =
-			"Open this shader's folder to load its other files";
+			Said.of(Said.Kind.OPEN_FOLDER_TO_LOAD).english();
 	static final String LOST_FILE =
-			"ShaderEditor lost access to this file, open it again";
+			Said.of(Said.Kind.LOST_FILE).english();
+	private static final Said LOST = Said.of(Said.Kind.LOST_FILE);
 
 	private final DocumentResolver resolver;
 	private final String id;
@@ -99,7 +100,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 					? new Content(bytes, ProjectFiles.revision(bytes))
 					: new Failed(TOO_LARGE);
 		} catch (IOException | RuntimeException e) {
-			return new Failed(SafProjectFiles.reason(e, LOST_FILE));
+			return new Failed(SafProjectFiles.said(e, LOST).english());
 		} catch (OutOfMemoryError e) {
 			return new Failed(NO_MEMORY);
 		}
@@ -109,7 +110,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 	public Listing list(ProjectPath folder) {
 		return folder == null
 				? new Entries(List.of(new Entry(path.toString(), false)))
-				: new Unlisted(OPEN_FOLDER);
+				: new Unlisted(Said.of(Said.Kind.OPEN_FOLDER_TO_LOAD));
 	}
 
 	@Override
@@ -122,16 +123,16 @@ public final class DocumentProjectFiles implements ProjectStore {
 			Document document = resolver.document(id);
 			if (!SafProjectFiles.offers(document, writable).write()) {
 				return new Refused(Refusal.UNSUPPORTED,
-						"this file is read-only");
+						Said.of(Said.Kind.READ_ONLY_FILE));
 			} else if (!SafProjectFiles.isAt(resolver, id, expectedRevision)) {
-				return new Refused(Refusal.CONFLICT, expectedRevision == null
-						? "the file exists"
-						: "the file has changed");
+				return new Refused(Refusal.CONFLICT, Said.of(expectedRevision == null
+						? Said.Kind.FILE_EXISTS
+						: Said.Kind.FILE_CHANGED));
 			}
-			SafProjectFiles.write(resolver, id, bytes, LOST_FILE);
+			SafProjectFiles.write(resolver, id, bytes, LOST);
 			return new Done(ProjectFiles.revision(bytes));
 		} catch (IOException | RuntimeException e) {
-			return SafProjectFiles.refused(e, LOST_FILE);
+			return SafProjectFiles.refused(e, LOST);
 		}
 	}
 
@@ -152,6 +153,6 @@ public final class DocumentProjectFiles implements ProjectStore {
 
 	private static Change openFolder() {
 		return new Refused(Refusal.UNSUPPORTED,
-				"Open this shader's folder to change its files");
+				Said.of(Said.Kind.OPEN_FOLDER_TO_CHANGE));
 	}
 }

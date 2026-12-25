@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Creates a shader, an empty file or a folder in a folder opened
@@ -220,7 +221,7 @@ final class NewFile {
 			boolean waiting = sheet == asking;
 			if (change instanceof ProjectStore.Refused refused) {
 				failed(waiting ? asking : null, context.getString(
-						R.string.nav_cannot_create, name, refused.reason()));
+						R.string.nav_cannot_create, name, SaidWords.of(context, refused.said())));
 				return;
 			}
 			if (waiting) {
@@ -415,7 +416,7 @@ final class NewFile {
 		if (ask != asked || sheet == null) {
 			return;
 		} else if (items.problem() != null) {
-			sheet.fail(items.problem());
+			sheet.fail(SaidWords.of(context, items.said()));
 			return;
 		} else if (!creates) {
 			sheet.fail(context.getString(R.string.nav_cannot_change_folder));

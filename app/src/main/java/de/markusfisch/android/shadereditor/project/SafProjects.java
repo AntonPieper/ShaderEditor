@@ -210,8 +210,8 @@ public final class SafProjects {
 					resolver.document(id).name(), granted(context, uri, WRITE));
 			return new Opened(files, files.getPath(), null);
 		} catch (IOException | RuntimeException e) {
-			return closed(SafProjectFiles.reason(e,
-					DocumentProjectFiles.LOST_FILE));
+			return closed(SafProjectFiles.said(e,
+					Said.of(Said.Kind.LOST_FILE)).english());
 		}
 	}
 
