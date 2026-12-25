@@ -52,7 +52,9 @@ public class ExampleCopyPlaceTest extends DrawerOnScreen {
 				.<Object>getField(world, "open") instanceof ProjectFile file &&
 				(key == null || file.getProject().id().equals(key)) &&
 				file.getPath().equals(path) &&
-				(key == null || file.can(OpenItem.Action.SAVE_COPY)));
+				(key == null || file.can(OpenItem.Action.SAVE_COPY) &&
+						// What a copy takes is what runs.
+						path.equals(file.getProject().running())));
 	}
 
 	private interface Way {

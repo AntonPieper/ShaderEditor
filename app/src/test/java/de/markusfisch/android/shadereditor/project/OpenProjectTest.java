@@ -1052,6 +1052,22 @@ public class OpenProjectTest {
 				reads(project.moment(), "main.frag"));
 	}
 
+	// The last build may be of what ran before: a slow one, or none until
+	// Run is tapped.
+	@Test
+	public void aCopyTakesNothingOfAnotherShadersBuild() throws IOException {
+		write("main.frag", "#include \"lib/a.glsl\"\n" + SHADER);
+		write("lib/a.glsl", "float a;\n");
+		write("other.frag", SHADER);
+		OpenProject project = open();
+		prepare(project);
+		project.runThisFile(path("other.frag"));
+
+		assertEquals(List.of(path("other.frag")), this.<List<ProjectPath>>await(
+				done -> project.moment().reads(BuiltinNames.ALL,
+						path("other.frag"), path("other.frag"), done)));
+	}
+
 	// What is typed while a copy is made is not in it, nor is what that
 	// reads, and it stays in the editor; the rest leaves it.
 	@Test

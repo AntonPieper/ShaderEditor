@@ -1559,7 +1559,8 @@ public final class OpenProject {
 				}
 			}
 			journaled = journaled();
-			if (running != null) {
+			// A build of what ran before says nothing of what runs now.
+			if (running != null && running.equals(usedFor)) {
 				for (Used use : used) {
 					built.add(use.path());
 				}
