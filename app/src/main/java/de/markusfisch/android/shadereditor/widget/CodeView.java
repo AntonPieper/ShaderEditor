@@ -1889,8 +1889,10 @@ public class CodeView extends View {
 		}
 		// The editor takes Escape: left over, Android 6 makes Back of it
 		// and leaves the app. A view to look at, in a dialog, passes it on.
-		if (keyCode == KeyEvent.KEYCODE_ESCAPE && (tabIndents ||
-				document != null && !document.isReadOnly())) {
+		// With Ctrl or Alt it is left over: Android makes Menu or Home of it.
+		if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() &&
+				(tabIndents ||
+						document != null && !document.isReadOnly())) {
 			return true;
 		}
 		if (keys == null ||

@@ -54,6 +54,14 @@ public class EscapeInCodeTest {
 		assertFalse(activity.isFinishing());
 	}
 
+	// Android makes Menu of it where nobody takes it.
+	@Test
+	public void ctrlEscapeIsLeftToAndroid() {
+		assertFalse(code.onKeyDown(KeyEvent.KEYCODE_ESCAPE,
+				new KeyEvent(0, 0, KeyEvent.ACTION_DOWN,
+						KeyEvent.KEYCODE_ESCAPE, 0, KeyEvent.META_CTRL_ON)));
+	}
+
 	@Test
 	public void escapeThenTabStillLeavesTheCode() {
 		String before = code.getDocument().text().toString();
