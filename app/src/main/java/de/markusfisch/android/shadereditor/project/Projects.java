@@ -635,7 +635,7 @@ public final class Projects {
 			Said[] why = {Said.of(Said.Kind.NO_LIBRARY_LISTING)};
 			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
 					problem -> {
-						why[0] = Said.reason(problem);
+						why[0] = Said.told(problem);
 						return null;
 					});
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
@@ -750,7 +750,7 @@ public final class Projects {
 					: Said.Kind.SHADER_GONE)};
 			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
 					problem -> {
-						why[0] = Said.reason(problem);
+						why[0] = Said.told(problem);
 						return null;
 					});
 			main.post(() -> {

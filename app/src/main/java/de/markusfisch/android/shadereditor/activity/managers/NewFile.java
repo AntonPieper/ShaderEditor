@@ -234,7 +234,7 @@ final class NewFile {
 					if (problem != null) {
 						failed(null, context.getString(
 								R.string.library_not_kept,
-										SaidWords.of(context, problem)));
+								SaidWords.of(context, problem)));
 					}
 				});
 			}

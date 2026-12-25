@@ -1373,7 +1373,7 @@
 	<string name="said_both_lost">Qualität und Bild von %1$s ließen sich nicht speichern</string>
 	<string name="said_not_a_file_path">%1$s ist kein Dateipfad</string>
 	<string name="said_not_moved_in">Verschieben in die Bibliothek ist fehlgeschlagen</string>
-	<string name="said_not_removed">%1$s ließ sich nicht entfernen</string>
+	<string name="said_not_removed">nicht entfernt: %1$s</string>
 	<string name="said_no_unused_name">für %1$s wurde kein freier Name gefunden</string>
 	<string name="said_texture_gone">die Textur „%1$s“ ist nicht mehr da</string>
 	<string name="said_other_file_read">%1$s ist eine andere Datei als die, die dieser Shader liest; benenne sie um und versuch es noch einmal</string>

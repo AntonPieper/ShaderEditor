@@ -1092,7 +1092,7 @@ public final class Library {
 			ProjectParseResult<ProjectPath> path = ProjectPath.parse(name);
 			if (!path.isSuccess()) {
 				return new Created(null,
-					Said.of(Said.Kind.NOT_A_FILE_NAME, name));
+						Said.of(Said.Kind.NOT_A_FILE_NAME, name));
 			}
 			ProjectStore.Change change = files.write(path.value(), bytes,
 					null);

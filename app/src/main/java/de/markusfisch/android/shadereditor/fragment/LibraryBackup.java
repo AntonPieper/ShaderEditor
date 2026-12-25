@@ -520,8 +520,10 @@ public final class LibraryBackup {
 						: new Library.Exported(0, 0,
 								Said.of(Said.Kind.NOT_OPENED_FILE));
 			} catch (IOException e) {
-				written = new Library.Exported(0, 0, Said.of(
-						Said.Kind.FILE_NOT_WRITTEN_SAYS, e.getMessage()));
+				written = new Library.Exported(0, 0, e.getMessage() != null
+						? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS,
+								e.getMessage())
+						: Said.of(Said.Kind.FILE_NOT_WRITTEN));
 			}
 			if (written.problem() != null) {
 				return new Exported(written, 0, 0);
@@ -562,8 +564,9 @@ public final class LibraryBackup {
 			} catch (IOException e) {
 				// What was read whole is not undone by its close.
 				if (taken == null) {
-					taken = Library.Imported.refused(Said.of(
-							Said.Kind.NOT_READ_FILE, e.getMessage()));
+					taken = Library.Imported.refused(e.getMessage() != null
+							? Said.of(Said.Kind.NOT_READ_FILE, e.getMessage())
+							: Said.of(Said.Kind.CANNOT_BE_READ));
 				}
 			}
 			return taken;
