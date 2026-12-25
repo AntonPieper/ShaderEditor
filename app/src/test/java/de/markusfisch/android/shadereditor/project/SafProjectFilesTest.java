@@ -164,7 +164,7 @@ public class SafProjectFilesTest {
 				names(null));
 		assertEquals(Set.of("noise.png"), names("assets"));
 		assertNull(files.list(path("missing")));
-		assertEquals(new Unlisted("it is not a folder"),
+		assertEquals(new Unlisted(Said.of(Said.Kind.NOT_A_FOLDER)),
 				files.list(path("main.frag")));
 		assertFalse(ProjectPath.parse(".git/config").isSuccess());
 	}
@@ -218,7 +218,7 @@ public class SafProjectFilesTest {
 		documents.failure = new SecurityException("revoked");
 		Failed lost = new Failed(SafProjectFiles.LOST_FOLDER);
 		assertEquals(lost, files.read(path("main.frag")));
-		assertEquals(new Unlisted(SafProjectFiles.LOST_FOLDER),
+		assertEquals(new Unlisted(Said.of(Said.Kind.LOST_FOLDER)),
 				files.list(null));
 		assertEquals(SafProjectFiles.LOST_FOLDER, files.check());
 	}
@@ -231,7 +231,7 @@ public class SafProjectFilesTest {
 		documents.nodes.remove(documents.root.id);
 		Failed gone = new Failed("it is no longer available");
 		assertEquals(gone, files.read(path("main.frag")));
-		assertEquals(new Unlisted("it is no longer available"),
+		assertEquals(new Unlisted(Said.of(Said.Kind.NO_LONGER_THERE)),
 				files.list(null));
 		assertEquals("it is no longer available", files.check());
 		documents.failure = new FileNotFoundException("doc1");
@@ -241,12 +241,13 @@ public class SafProjectFilesTest {
 	@Test
 	public void providerExceptionsFail() {
 		documents.failure = new IOException("disk");
-		assertEquals(new Unlisted("I/O error: disk"), files.list(null));
+		assertEquals(new Unlisted(Said.of(Said.Kind.IO_ERROR_SAYS, "disk")),
+				files.list(null));
 		documents.failure = new IllegalStateException("crashed");
 		assertEquals(new Failed("the storage failed: crashed"),
 				files.read(path("main.frag")));
 		documents.failure = new UnsupportedOperationException();
-		assertEquals(new Unlisted("the storage failed"), files.list(null));
+		assertEquals(new Unlisted(Said.of(Said.Kind.STORAGE_FAILED)), files.list(null));
 	}
 
 	@Test

@@ -55,9 +55,11 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.project.SafProjects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The levels of one folder or file opened before. Its project opens
@@ -1130,7 +1132,8 @@ final class FolderSource {
 						: null;
 				OpenProject.Folder items = listed != null
 						? byName(listed.list(folder))
-						: new OpenProject.Folder(List.of(), closedFor);
+						: new OpenProject.Folder(List.of(), closedFor != null
+								? Said.reason(closedFor) : null);
 				Access access = items.problem() != null ? access() : null;
 				boolean changes = listed != null && reachable &&
 						listed.offers(folder).create();
@@ -1383,7 +1386,15 @@ final class FolderSource {
 	private static OpenProject.Folder byName(
 			@NonNull OpenProject.Folder folder) {
 		return new OpenProject.Folder(NameOrder.sort(folder.items(),
-				item -> item.path().getFileName()), folder.problem());
+				item -> item.path().getFileName()), folder.said());
+	}
+
+	// Null when all of it was listed.
+	@Nullable
+	private String words(@NonNull OpenProject.Folder folder) {
+		return folder.said() != null
+				? SaidWords.of(context, folder.said())
+				: null;
 	}
 
 	private void listed(@NonNull String path,
@@ -1395,7 +1406,7 @@ final class FolderSource {
 		} else if (access != null) {
 			file = access.file();
 			uri = access.uri();
-			reading = reading.failed(folder.problem(), reachable,
+			reading = reading.failed(words(folder), reachable,
 					access.granted(), file, generation);
 			folders.setLost(key, reading.isLost());
 			put(path, reading);

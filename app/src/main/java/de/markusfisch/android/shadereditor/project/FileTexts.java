@@ -795,8 +795,9 @@ public final class FileTexts {
 		try {
 			end = base != null && store.endsWithCr(path) ? "\r\n" : "\n";
 		} catch (IOException e) {
-			return new Save(state, new OpenProject.Failed(e.getMessage()),
-					null);
+			return new Save(state, new OpenProject.Failed(
+					e instanceof StoreProblem stored ? stored.said()
+							: Said.reason(e.getMessage())), null);
 		}
 		ProjectStore.Change change = store.write(path,
 				out -> TextBytes.write(bytes, end, out), base);
@@ -806,10 +807,10 @@ public final class FileTexts {
 		}
 		ProjectStore.Refused refused = (ProjectStore.Refused) change;
 		if (refused.refusal() != ProjectStore.Refusal.CONFLICT) {
-			return new Save(state, new OpenProject.Failed(refused.reason()),
+			return new Save(state, new OpenProject.Failed(refused.said()),
 					null);
 		}
-		return new Save(state, new OpenProject.Conflict(refused.reason()),
+		return new Save(state, new OpenProject.Conflict(refused.said()),
 				check(path, base, null, false));
 	}
 

@@ -59,6 +59,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
 import de.markusfisch.android.shadereditor.widget.LookSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The files around the file of a folder in the editor. A folder is
@@ -655,7 +656,7 @@ final class ProjectLinks implements FileLinks {
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
 				host.failed(context.getString(R.string.nav_cannot_create,
-						path.getFileName(), refused.reason()));
+						path.getFileName(), SaidWords.of(context, refused.said())));
 			} else if (open == project) {
 				forget();
 				open.refresh(read -> host.made());
