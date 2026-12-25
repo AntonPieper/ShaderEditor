@@ -41,9 +41,10 @@ float wordWidth(int line) {
 float word(int line, vec2 place) {
 	float px = fwidth(place.y) * 64.0;
 	float wide = wordWidth(line);
-	if (place.x < -0.1 || place.x > wide + 0.1 || place.y < 0.0 || place.y >= 1.0
-			|| wide <= 0.0) return 0.0;
-	return entryInk(line, place * 64.0, px);
+	// No early return: a driver may then work fwidth out only for some of the
+	// pixels side by side, and lines show at the ends of the word.
+	bool here = wide > 0.0 && place.x > -0.1 && place.x < wide + 0.1 && place.y >= 0.0 && place.y < 1.0;
+	return float(here) * entryInk(max(line, 0), place * 64.0, px);
 }
 
 // Glyphs of a number, the minus sign included.
@@ -64,8 +65,8 @@ float number(int value, vec2 place) {
 	float advance = float(wordTexel(0).y - 16);
 	float x = place.x * 64.0;
 	int length = numberLength(value);
-	int at = int(floor(x / advance));
-	if (x < 0.0 || at >= length || place.y < 0.0 || place.y >= 1.0) return 0.0;
+	int at = clamp(int(floor(x / advance)), 0, length - 1);
+	bool here = x >= 0.0 && x < float(length) * advance && place.y >= 0.0 && place.y < 1.0;
 	int glyph = 10;
 	if (value >= 0 || at > 0) {
 		int rest = value;
@@ -73,7 +74,7 @@ float number(int value, vec2 place) {
 		glyph = abs(rest - rest / 10 * 10);
 	}
 	vec2 pixels = vec2(float(glyph) * (advance + 16.0) + x - float(at) * advance, place.y * 64.0);
-	return entryInk(wordLines(), pixels, px);
+	return float(here) * entryInk(wordLines(), pixels, px);
 }
 
 #endif
