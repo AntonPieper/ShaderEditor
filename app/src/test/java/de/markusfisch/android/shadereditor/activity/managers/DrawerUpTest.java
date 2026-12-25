@@ -279,6 +279,8 @@ public class DrawerUpTest {
 			for (String reader : new String[]{"listings", "executor"}) {
 				Screens.finish(ReflectionHelpers.getField(drawer, reader));
 			}
+			// Also what the folders hold, after which the list is made anew.
+			Screens.finish((ExecutorService) FolderSource.LOOKS);
 			InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 			ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
 		}

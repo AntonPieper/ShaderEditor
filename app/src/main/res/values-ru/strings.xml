@@ -441,7 +441,6 @@
 	<string name="nav_holds_nothing">Пусто</string>
 	<string name="nav_main_shader">Главный шейдер</string>
 	<string name="nav_no_main_shader">Нет главного шейдера</string>
-	<string name="nav_show_files">Показать файлы</string>
 	<string name="nav_runs">Запускает %1$s</string>
 	<string name="nav_manifest_invalid">Ошибка: %1$s</string>
 	<string name="nav_cannot_open_size">Здесь не открыть · %1$s</string>
@@ -552,6 +551,20 @@
 	<string name="nav_moved_back">%1$s возвращено на место</string>
 	<string name="nav_move_not_undone">Перемещение %1$s не отменено: %2$s с тех пор изменился</string>
 	<string name="nav_cannot_delete">Не удалось удалить %1$s: %2$s</string>
+	<string name="nav_chosen">Выбрано: %d</string>
+	<string name="nav_choose">Выбрать</string>
+	<string name="nav_hide">Скрыть</string>
+	<string name="nav_why_none">Сначала выберите шейдер</string>
+	<string name="nav_why_one">Только для одного за раз</string>
+	<string name="nav_why_mixed">Они лежат в разных местах</string>
+	<string name="nav_why_runs">Обоями может быть только шейдер</string>
+	<string name="nav_why_open">Сначала откройте его</string>
+	<string name="nav_why_own">Перемещать и удалять можно только свои</string>
+	<string name="nav_why_read_only">В этой папке ничего нельзя изменить</string>
+	<string name="nav_why_stays">Этот файл должен остаться на месте</string>
+	<string name="nav_why_not_kept">Его нет на этом устройстве</string>
+	<string name="nav_choose_end">Завершить выбор</string>
+	<string name="nav_move_chosen">Переместить</string>
 	<string name="nav_reading_by_several">Выясняется, какие файлы используют эти…</string>
 	<string name="nav_read_by_nothing_several">Больше нигде не используются.</string>
 	<string name="nav_read_by_unknown_several">Папка слишком большая, чтобы узнать, какие файлы используют эти</string>
@@ -1054,7 +1067,6 @@
 	<string name="share_missing_message">Не хватает или нельзя отправить:\n\n%s</string>
 	<string name="share_unticked_message">Не отмечено, но нужно отмеченному шейдеру:\n\n%s</string>
 	<string name="share_anyway">Всё равно поделиться</string>
-	<string name="nav_share_more">Поделиться…</string>
 	<string name="share_more_files">Добавить ещё файлы</string>
 	<string name="share_named">Поделиться: %1$s</string>
 	<string name="share_needed">Нужно для %1$s</string>
@@ -1099,7 +1111,7 @@
 	<string name="about_hide">Скрыть %s</string>
 	<string name="about_hide_author">Скрыть всё от %s</string>
 	<string name="about_back">Вернуть можно: Настройки → Скрытое в «Обзоре»</string>
-	<string name="about_hidden">%s скрыт</string>
+	<string name="about_hidden">Скрыто: %s</string>
 	<string name="about_hidden_author">Шейдеры автора %s скрыты</string>
 	<string name="about_not_hidden">%s сейчас нельзя скрыть</string>
 	<string name="about_not_hidden_author">Шейдеры автора %s сейчас нельзя скрыть</string>

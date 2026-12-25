@@ -309,13 +309,17 @@ public final class Message {
 	}
 
 	// What stands at the foot of the list of all shaders while that is in
-	// front: "New", also while it has given way to a scroll, or the ground of
-	// the bar and the keyboard.
+	// front: "New", also while it has given way to a scroll, what can be done
+	// with those chosen, or the ground of the bar and the keyboard.
 	@Nullable
 	private static View listFoot(@NonNull Activity activity) {
 		View top = activity.findViewById(R.id.page_top);
 		if (top == null || !top.isShown()) {
 			return null;
+		}
+		View choosing = activity.findViewById(R.id.choosing_foot);
+		if (choosing.isShown()) {
+			return choosing;
 		}
 		View make = activity.findViewById(R.id.navigation_new);
 		View field = activity.findViewById(R.id.navigation_search_bar);

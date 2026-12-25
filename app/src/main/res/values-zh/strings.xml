@@ -398,7 +398,6 @@
 	<string name="nav_holds_nothing">空</string>
 	<string name="nav_main_shader">主着色器</string>
 	<string name="nav_no_main_shader">没有主着色器</string>
-	<string name="nav_show_files">显示文件</string>
 	<string name="nav_runs">运行 %1$s</string>
 	<string name="nav_manifest_invalid">无效：%1$s</string>
 	<string name="nav_cannot_open_size">无法在此打开 · %1$s</string>
@@ -500,6 +499,20 @@
 	<string name="nav_moved_back">已将 %1$s 移回</string>
 	<string name="nav_move_not_undone">无法撤销对 %1$s 的移动：%2$s 之后已被更改</string>
 	<string name="nav_cannot_delete">无法删除 %1$s：%2$s</string>
+	<string name="nav_chosen">已选择 %d 项</string>
+	<string name="nav_choose">选择</string>
+	<string name="nav_hide">隐藏</string>
+	<string name="nav_why_none">请先选择一个着色器</string>
+	<string name="nav_why_one">一次只能对一个使用</string>
+	<string name="nav_why_mixed">它们位于不同的位置</string>
+	<string name="nav_why_runs">只有着色器可以设为壁纸</string>
+	<string name="nav_why_open">请先打开它</string>
+	<string name="nav_why_own">只能移动或删除自己的内容</string>
+	<string name="nav_why_read_only">无法更改此文件夹中的内容</string>
+	<string name="nav_why_stays">此文件必须留在原处</string>
+	<string name="nav_why_not_kept">它不在这台设备上</string>
+	<string name="nav_choose_end">结束选择</string>
+	<string name="nav_move_chosen">移动</string>
 	<string name="nav_reading_by_several">正在查找哪些文件使用这些文件…</string>
 	<string name="nav_read_by_nothing_several">没有其他地方使用它们。</string>
 	<string name="nav_read_by_unknown_several">文件夹太大，无法查找哪些文件使用了这些文件</string>
@@ -942,7 +955,6 @@
 	<string name="share_missing_message">缺失或无法发送：\n\n%s</string>
 	<string name="share_unticked_message">未勾选，但已勾选的着色器会读取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
-	<string name="nav_share_more">分享…</string>
 	<string name="share_more_files">添加更多文件</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的文件</string>

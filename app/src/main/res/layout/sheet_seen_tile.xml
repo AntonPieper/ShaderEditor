@@ -9,14 +9,34 @@
 	android:orientation="vertical"
 	android:padding="6dp">
 
-	<com.google.android.material.imageview.ShapeableImageView
-		android:id="@+id/seen_picture"
-		android:layout_width="97dp"
-		android:layout_height="82dp"
-		android:background="@color/se_picture_mat"
-		android:importantForAccessibility="no"
-		android:scaleType="centerCrop"
-		app:shapeAppearance="?attr/shapeAppearanceCornerMedium" />
+	<FrameLayout
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content">
+
+		<de.markusfisch.android.shadereditor.widget.TilePlace
+			android:id="@+id/seen_tile"
+			android:layout_width="97dp"
+			android:layout_height="82dp">
+
+			<com.google.android.material.imageview.ShapeableImageView
+				android:id="@+id/seen_picture"
+				android:layout_width="match_parent"
+				android:layout_height="match_parent"
+				android:background="@color/se_picture_mat"
+				android:importantForAccessibility="no"
+				android:scaleType="centerCrop"
+				app:shapeAppearance="?attr/shapeAppearanceCornerMedium" />
+		</de.markusfisch.android.shadereditor.widget.TilePlace>
+
+		<ImageView
+			android:id="@+id/seen_chosen"
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:layout_margin="10dp"
+			android:importantForAccessibility="no"
+			android:src="@drawable/tile_chosen"
+			android:visibility="gone" />
+	</FrameLayout>
 
 	<de.markusfisch.android.shadereditor.widget.FileNameView
 		android:id="@+id/seen_name"

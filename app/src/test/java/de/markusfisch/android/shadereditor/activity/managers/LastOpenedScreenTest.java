@@ -421,7 +421,7 @@ public class LastOpenedScreenTest {
 	public void aShaderRenamedByItsMenuShowsAtOnce()
 			throws IOException {
 		threeInTheDrawer();
-		act("b.frag", Row.Action.RENAME);
+		act("b.frag", R.id.choosing_rename);
 		until("the dialog", () -> dialog() != null);
 		((EditText) find(dialog().getWindow().getDecorView(),
 				EditText.class)).setText("renamed.frag");
@@ -438,7 +438,7 @@ public class LastOpenedScreenTest {
 	public void aDeletedShaderGoesAtOnceAndUndoBringsItBackToItsPlace()
 			throws IOException {
 		threeInTheDrawer();
-		act("b.frag", Row.Action.DELETE);
+		act("b.frag", R.id.choosing_delete);
 		until("the dialog", () -> dialog() != null);
 		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
 				.performClick();
@@ -458,7 +458,7 @@ public class LastOpenedScreenTest {
 	@Config(sdk = {23, 35})
 	public void aRenamedFolderShowsAtOnceWithAllInIt() throws IOException {
 		folderInTheDrawer();
-		act("kit", Row.Action.RENAME);
+		act("kit", R.id.choosing_rename);
 		until("the dialog", () -> dialog() != null);
 		((EditText) find(dialog().getWindow().getDecorView(),
 				EditText.class)).setText("box");
@@ -475,7 +475,7 @@ public class LastOpenedScreenTest {
 	@Config(sdk = {23, 35})
 	public void aDeletedFolderLeavesTheListUntilUndo() throws IOException {
 		folderInTheDrawer();
-		act("kit", Row.Action.DELETE);
+		act("kit", R.id.choosing_delete);
 		until("the dialog with OK enabled", () -> dialog() != null &&
 				((AlertDialog) dialog()).getButton(
 						AlertDialog.BUTTON_POSITIVE).isEnabled());
@@ -571,16 +571,16 @@ public class LastOpenedScreenTest {
 				keys());
 	}
 
-	// As the menu of the row does: a folder's, else that of Last opened.
-	private void act(String name, Row.Action action) {
+	// As its button does once it is held: a folder's, else that of Last
+	// opened.
+	private void act(String name, int button) {
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer(), "browser");
 		for (var section : browser.listing().sections()) {
 			for (Row row : section.rows()) {
 				if ((section.leadsToAll() || row.kind() == Row.Kind.FOLDER) &&
 						row.name().equals(name)) {
-					browser.folder().at(Level.root(libraryKey()))
-							.act(row, action);
+					Marking.press(screen.get(), drawer(), row, button);
 					return;
 				}
 			}

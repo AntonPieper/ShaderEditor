@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.res.ColorStateList;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.RippleDrawable;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -35,6 +36,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
+import de.markusfisch.android.shadereditor.widget.TilePlace;
 
 /**
  * What the open sheet offers of the shader: the wallpaper, sharing, its
@@ -84,6 +86,15 @@ public final class SheetContent {
 		void showAll();
 	}
 
+	/** Which of Last opened are chosen, as the list has them. */
+	interface Choice {
+		boolean isOn();
+
+		boolean has(@NonNull Projects.Seen seen);
+
+		void toggle(@NonNull Projects.Seen seen);
+	}
+
 	private final AppCompatActivity activity;
 	private final SheetPage sheet;
 	private final View signs;
@@ -98,6 +109,8 @@ public final class SheetContent {
 	};
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
+	@Nullable
+	private Choice choice;
 	// What the rows of the list offer now. They are made again only for a
 	// list that looks different, as it is asked for with every key typed.
 	private List<List<Act>> offered = List.of();
@@ -127,6 +140,32 @@ public final class SheetContent {
 
 	void setOnSeen(@NonNull Consumer<Projects.Seen> seen) {
 		onSeen = seen;
+	}
+
+	void setChoice(@NonNull Choice choice) {
+		this.choice = choice;
+		choiceChanged();
+	}
+
+	/** Others are chosen now. */
+	void choiceChanged() {
+		boolean on = choice != null && choice.isOn();
+		// It leads away from them.
+		find(R.id.sheet_all).setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+		for (int i = 0; i < seen.getChildCount(); ++i) {
+			View tile = seen.getChildAt(i);
+			boolean has = on && choice.has(shown.get(i));
+			View mark = tile.findViewById(R.id.seen_chosen);
+			mark.setVisibility(on ? View.VISIBLE : View.GONE);
+			mark.setActivated(has);
+			((TilePlace) tile.findViewById(R.id.seen_tile)).setChosen(has);
+		}
+	}
+
+	private void choose(@NonNull Projects.Seen one) {
+		if (choice != null) {
+			choice.toggle(one);
+		}
 	}
 
 	@Nullable
@@ -206,15 +245,47 @@ public final class SheetContent {
 						.setImageBitmap(BitmapFactory.decodeByteArray(png, 0,
 								png.length));
 			}
+			tile.setOnLongClickListener(v -> {
+				choose(one);
+				return true;
+			});
+			tile.setOnKeyListener((v, code, event) -> {
+				if (code == KeyEvent.KEYCODE_SPACE && event.getAction() ==
+						KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+					choose(one);
+				}
+				return code == KeyEvent.KEYCODE_SPACE;
+			});
 			tile.setOnClickListener(v -> {
+				if (choice != null && choice.isOn()) {
+					choose(one);
+					return;
+				}
 				close.run();
 				if (subject != null) {
 					subject.open(one);
 				}
 			});
-			asButton(tile);
+			ViewCompat.setAccessibilityDelegate(tile,
+					new AccessibilityDelegateCompat() {
+				@Override
+				public void onInitializeAccessibilityNodeInfo(
+						@NonNull View host,
+						@NonNull AccessibilityNodeInfoCompat info) {
+					super.onInitializeAccessibilityNodeInfo(host, info);
+					info.setClassName(android.widget.Button.class.getName());
+					info.addAction(new AccessibilityNodeInfoCompat
+							.AccessibilityActionCompat(
+							AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+							activity.getString(R.string.nav_choose)));
+					boolean on = choice != null && choice.isOn();
+					info.setCheckable(on);
+					info.setChecked(on && choice.has(one));
+				}
+			});
 			seen.addView(tile);
 		}
+		choiceChanged();
 	}
 
 	/** What the sheet calls it. */

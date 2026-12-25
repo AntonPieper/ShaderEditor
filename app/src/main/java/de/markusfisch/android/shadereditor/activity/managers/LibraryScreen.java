@@ -2180,6 +2180,13 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onShare(@NonNull String key,
+							@NonNull List<ProjectPath> paths,
+							@NonNull String name) {
+						share.share(key, paths, name);
+					}
+
+					@Override
 					public void onSettings() {
 						navigationManager.goToPreferences();
 					}

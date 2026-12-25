@@ -78,8 +78,6 @@ final class FolderBrowser {
 		/** A row was tapped that neither goes in nor shows more. */
 		void onTap(@NonNull Item item);
 
-		void onLongPress(@NonNull Item item, @NonNull View view);
-
 		/** What the folders of the folder opened hold was read anew. */
 		default void onContents() {
 		}
@@ -119,8 +117,6 @@ final class FolderBrowser {
 	private GitDrawer git;
 	@Nullable
 	private final FolderSource.Opener opener;
-	@Nullable
-	private final FolderSource.Actor actor;
 	private final Host host;
 	private final Breadcrumbs path;
 	private final View readOnly;
@@ -179,14 +175,13 @@ final class FolderBrowser {
 	/**
 	 * @param view   holds the path and the lists
 	 * @param opener opens the files of the folders in the editor, or null
-	 * @param actor  does what the menus of the rows offer, or null
 	 */
 	FolderBrowser(@NonNull View view, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull StorageRoot storageRoot,
 			@NonNull LibraryRoot libraryRoot,
 			@Nullable FolderSource.Opener opener,
-			@Nullable FolderSource.Actor actor, @NonNull Host host) {
+			@NonNull Host host) {
 		header = view.findViewById(R.id.navigation_header);
 		hairline = view.findViewById(R.id.navigation_hairline);
 		context = view.getContext();
@@ -197,7 +192,6 @@ final class FolderBrowser {
 		this.storageRoot = storageRoot;
 		this.libraryRoot = libraryRoot;
 		this.opener = opener;
-		this.actor = actor;
 		this.host = host;
 		imageFaces = new ImageFaces(context, projects.sessions());
 		path = view.findViewById(R.id.navigation_path);
@@ -343,6 +337,17 @@ final class FolderBrowser {
 		finding = found != null;
 		listing = finding ? found : list(level);
 		show();
+	}
+
+	/** Takes what knows which rows are chosen. */
+	void setChoice(@NonNull NavigationAdapter.Choice choice) {
+		adapter(list).setChoice(choice);
+		adapter(nextList).setChoice(choice);
+	}
+
+	/** Other rows are chosen now. */
+	void choiceChanged() {
+		adapter(list).choiceChanged();
 	}
 
 	/** Whether the field to search with is in the header's place. */
@@ -826,7 +831,7 @@ final class FolderBrowser {
 	@NonNull
 	FolderSource beside(@NonNull String key, @NonNull OpenProject project) {
 		FolderSource beside = new FolderSource(context, holds, listings,
-				handler, key, storageRoot, null, null, looks(key), null,
+				handler, key, storageRoot, null, looks(key), null,
 				() -> {
 		});
 		beside.adopt(project, null, false);
@@ -839,7 +844,7 @@ final class FolderBrowser {
 				? new ContentsReader(key, host::onContents)
 				: null;
 		FolderSource made = new FolderSource(context, holds, listings,
-				handler, key, storageRoot, opener, actor,
+				handler, key, storageRoot, opener,
 				// Asked where it is known, not of what the drawer
 				// was told so far: a level listed before the start
 				// told it is the library's all the same.
@@ -1034,12 +1039,6 @@ final class FolderBrowser {
 								}
 							}
 						}
-					}
-
-					@Override
-					public void onLongPress(@NonNull Item item,
-							@NonNull View view) {
-						host.onLongPress(item, view);
 					}
 
 					@Override

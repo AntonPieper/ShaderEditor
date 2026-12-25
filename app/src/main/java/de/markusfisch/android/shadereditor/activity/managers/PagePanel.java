@@ -65,6 +65,12 @@ final class PagePanel implements ShaderSheet.PageHost {
 		return page;
 	}
 
+	/** Has Last opened, which stands over the list. */
+	@NonNull
+	SheetContent strip() {
+		return sheet.content();
+	}
+
 	/** What the menu of the level hangs on. */
 	@NonNull
 	View menu() {
@@ -154,6 +160,11 @@ final class PagePanel implements ShaderSheet.PageHost {
 	}
 
 	@Override
+	public void onLeaves() {
+		list.choosing().end();
+	}
+
+	@Override
 	public void onClosed() {
 		list.gone();
 		if (keyboard && activity.getCurrentFocus() instanceof CodeView code) {
@@ -164,6 +175,7 @@ final class PagePanel implements ShaderSheet.PageHost {
 
 	@Override
 	public boolean back() {
-		return list.browser().endSearch() || list.browser().goUp();
+		return list.choosing().end() || list.browser().endSearch() ||
+				list.browser().goUp();
 	}
 }

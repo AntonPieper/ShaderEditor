@@ -141,7 +141,7 @@ public class HeaderSlideTest {
 				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
 				Runnable::run, handler, storage, new LibraryRoot(activity,
 				storage, Runnable::run, handler, () -> {
-		}), null, null, new FolderBrowser.Host() {
+		}), null, new FolderBrowser.Host() {
 			@Override
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
@@ -153,10 +153,6 @@ public class HeaderSlideTest {
 
 			@Override
 			public void onTap(@NonNull Item item) {
-			}
-
-			@Override
-			public void onLongPress(@NonNull Item item, @NonNull View view) {
 			}
 
 			@Override

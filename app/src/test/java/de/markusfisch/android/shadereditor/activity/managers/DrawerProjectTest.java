@@ -6,16 +6,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import android.app.Application;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Looper;
-import android.view.MenuItem;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.ListView;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import org.junit.Test;
@@ -24,7 +19,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -72,41 +66,6 @@ public class DrawerProjectTest extends DrawerOnScreen {
 	private String open() {
 		Item.Place open = ReflectionHelpers.getField(drawer, "open");
 		return open != null ? open.key() : null;
-	}
-
-	// What a long press on the tile named name offers.
-	private ListView menu(String name) {
-		shown(name).performLongClick();
-		return list(Shadows.shadowOf((Application) screen
-				.getApplicationContext()).getLatestPopupWindow()
-				.getContentView());
-	}
-
-	private static ListView list(View in) {
-		if (in instanceof ListView list) {
-			return list;
-		}
-		ViewGroup group = (ViewGroup) in;
-		for (int i = 0; i < group.getChildCount(); ++i) {
-			ListView list = group.getChildAt(i) instanceof ViewGroup
-					? list(group.getChildAt(i))
-					: null;
-			if (list != null) {
-				return list;
-			}
-		}
-		return null;
-	}
-
-	private static CharSequence title(ListView menu, int at) {
-		return ((MenuItem) menu.getAdapter().getItem(at)).getTitle();
-	}
-
-	private void showFiles(String name) {
-		ListView menu = menu(name);
-		assertEquals("Show files", title(menu, 0));
-		menu.performItemClick(null, 0, 0);
-		work();
 	}
 
 	private List<String> row() {
@@ -176,16 +135,18 @@ public class DrawerProjectTest extends DrawerOnScreen {
 
 	// To rename one, or to delete it.
 	@Test
-	public void itsFolderIsALongPressAway() throws IOException {
+	public void itsFolderIsChosenAsOne() throws IOException {
 		start();
 		water();
 		enter("Water");
-		showFiles("Pond");
-		assertEquals("Water/Pond", browser.level().path());
+		browser.go(browser.level().enter("Pond"));
+		work();
 		assertEquals(Set.of("wide.frag", "waves.frag",
 				"shader-project.json"), new HashSet<>(names()));
 		enter("Water");
-		assertEquals("Rename", title(menu("Studies"), 0));
+		shown("Studies").performLongClick();
+		work();
+		assertTrue(screen.findViewById(R.id.choosing_rename).isShown());
 	}
 
 	// The drawer opens where the project's picture is, whichever of its
@@ -474,11 +435,8 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		work();
 		openDrawer();
 		enter("Water");
-		browser.folder().at(browser.level()).act(rows().get(
-				names().indexOf("Loose.frag")), Row.Action.DELETE);
-		work();
-		((AlertDialog) ShadowDialog.getLatestDialog())
-				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		Marking.delete(screen, drawer, rows().get(
+				names().indexOf("Loose.frag"))).getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		Screens.until("Undo", () -> !loose.exists() && undo() != null);
 		work();
 		afterPond(() -> {

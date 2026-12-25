@@ -83,6 +83,9 @@ final class ShaderSheet {
 		/** It stands at the list, wherever it came from. */
 		void onListStands();
 
+		/** It goes from the list to the shader, or closes. */
+		void onLeaves();
+
 		/** It is closed. */
 		void onClosed();
 
@@ -374,6 +377,7 @@ final class ShaderSheet {
 
 	// The page is at the shader, or in the list: what follows from that.
 	private void stood() {
+		boolean leaves = kept.all && !isAtList();
 		kept.all = isAtList();
 		kept.open = open && !kept.all;
 		sayWhatTheNameOpens(kept.all ? R.string.shader : R.string.menu_btn);
@@ -383,6 +387,9 @@ final class ShaderSheet {
 		// In the list no pull but the list's own closes it.
 		behavior.setDraggable(!isAtList());
 		cover();
+		if (leaves) {
+			pageHost.onLeaves();
+		}
 		if (kept.all) {
 			blockWhenClosed();
 			if (!listed) {
