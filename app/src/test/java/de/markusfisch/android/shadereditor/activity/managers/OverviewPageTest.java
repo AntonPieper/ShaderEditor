@@ -1079,6 +1079,142 @@ public class OverviewPageTest {
 		assertTrue(reads(R.id.navigation_new));
 	}
 
+	// It gets to its beginning, or its end, by no scroll.
+	@Test
+	public void newIsThereWhereTheListBeginsHoweverOneCame()
+			throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start(200);
+		scrolledAway();
+		list();
+		assertEquals(rest(), page().scrolled());
+		assertTrue("Shaders tapped again", reads(R.id.navigation_new));
+		view(R.id.navigation_search).performClick();
+		settle();
+		((TextView) view(R.id.navigation_search_field)).setText("s");
+		settle();
+		rows().scrollBy(0, dp(900));
+		settle();
+		back();
+		assertAtList("the search ended");
+		assertTrue("the search ended", reads(R.id.navigation_new));
+		scrolledAway();
+		for (int i = 3; i < 200; ++i) {
+			assertTrue(new File(library, "s" + i + ".frag").delete());
+		}
+		ReflectionHelpers.<NavigationDrawer>getField(field(screen.get(),
+				"screen"), "drawer").reload();
+		settle();
+		settle();
+		assertFalse(rows().canScrollVertically(1));
+		assertTrue("few are left", reads(R.id.navigation_new));
+	}
+
+	// Who takes the keys, or a screen reader, finds it at once.
+	@Test
+	public void newComesBackForKeysAndForAScreenReader() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start(200);
+		scrolledAway();
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		// As Android tells the window, which Robolectric does not.
+		ReflectionHelpers.callInstanceMethod(page().getViewTreeObserver(),
+				"dispatchOnTouchModeChanged",
+				ClassParameter.from(boolean.class, false));
+		settle();
+		assertTrue("keys", reads(R.id.navigation_new));
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		scrolledAway();
+		Shadows.shadowOf(screen.get().getSystemService(
+				AccessibilityManager.class)).setTouchExplorationEnabled(true);
+		settle();
+		assertTrue("a screen reader", reads(R.id.navigation_new));
+	}
+
+	private void scrolledAway() {
+		listTop();
+		rows().scrollBy(0, dp(900));
+		settle();
+		assertFalse(reads(R.id.navigation_new));
+	}
+
+	// The arrow is gone on the first level.
+	@Test
+	public void enterOnTheArrowLeadsBackToTheFoldersRow()
+			throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(60);
+		list();
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		assertTrue(view(R.id.page_up).requestFocus());
+		view(R.id.page_up).performClick();
+		settle();
+		assertTrue(browser().isTop());
+		assertAtList("up");
+		View row = rows().getFocusedChild();
+		assertTrue(row != null && says(row, "Many"));
+	}
+
+	@Test
+	@Config(sdk = 35, qualifiers = "w320dp-h568dp-xhdpi")
+	public void aDeepPathIsOneLineAtItsEnd() throws IOException {
+		deep(350);
+	}
+
+	@Test
+	@Config(sdk = 35, qualifiers = "w320dp-h568dp-xhdpi", fontScale = 2f)
+	public void aDeepPathIsOneLineAtALargeFont() throws IOException {
+		shaderIn("Lighthousekeeper");
+		deep(350);
+		// Not to be seen whole between the signs: below them.
+		browser().go(Level.folder(browser().level().key(),
+				"Lighthousekeeper"));
+		settle();
+		assertShownWhole("Lighthousekeeper");
+		assertTrue(at(R.id.navigation_path)[1] >=
+				bottom(R.id.navigation_search) - dp(1));
+	}
+
+	// Eight folders deep the head is as high as on the first level.
+	private void deep(int least) throws IOException {
+		String path = "Studies/Weather/Lighthouse/Water/Storms/Winter/" +
+				"Harbour/Night";
+		File folder = new File(library, path);
+		assertTrue(folder.mkdirs());
+		shader(new File(folder, "a.frag"));
+		start(3);
+		list();
+		int first = bottom(R.id.page_top) - dp(24);
+		browser().go(Level.folder(browser().level().key(), path));
+		settle();
+		int head = bottom(R.id.page_top) - dp(24);
+		int seen = at(R.id.shader_bar)[1] - bottom(R.id.page_top);
+		String is = "head " + head / dp(1) + ", list " + seen / dp(1);
+		assertTrue(is, head == first && seen >= dp(least));
+		assertShownWhole("Night");
+		// The first part is there too, a scroll away.
+		ViewGroup line = (ViewGroup) ((ViewGroup) view(
+				R.id.navigation_path)).getChildAt(0);
+		assertTrue(line.canScrollHorizontally(-1));
+		assertFalse(line.canScrollHorizontally(1));
+		((ViewGroup) line.getChildAt(0)).getChildAt(0).performClick();
+		settle();
+		assertTrue(browser().isTop());
+	}
+
+	private void assertShownWhole(String name) {
+		ViewGroup line = (ViewGroup) ((ViewGroup) view(
+				R.id.navigation_path)).getChildAt(0);
+		ViewGroup parts = (ViewGroup) line.getChildAt(0);
+		TextView last = (TextView) parts.getChildAt(
+				parts.getChildCount() - 1);
+		assertEquals(name, last.getText().toString().trim());
+		assertEquals(1, last.getLineCount());
+		assertTrue(last.getLeft() >= line.getScrollX());
+		assertTrue(last.getRight() <= line.getScrollX() + line.getWidth());
+	}
+
 	@Test
 	public void theArrowLeadsOneFolderUp() throws IOException {
 		start(60);

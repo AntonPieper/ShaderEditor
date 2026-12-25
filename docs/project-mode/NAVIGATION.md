@@ -277,8 +277,8 @@ The file in the editor has the selected background and is announced as selected.
 
 **Upright the sheet is one page with the list of all shaders** (`SheetPage`, `PageRows`; variant C, the owner, 2026-12-24). It stands in one of two places. At **the shader** it is as said above, and under Last opened the first of the list is seen. Scrolled on it is at **the list**, the same one the drawer has (6.2), with its path on top and Last opened above it on the first level, there once. The bar stands at the foot again, now with the picture of the open shader (not at large fonts), "Shaders" lit and "Code" not. Only one thing is lit: where one is.
 
-- **The top row** has the arrow one folder up (not on the first level), the path, search and ⋮. Open has no button there: its entries stand in ⋮, first after Git's, as one opens seldom. A path whose part would break inside itself, as at large fonts, stands below the arrow and the signs. While one searches, the field has the whole row.
-- **New** floats above the bar at the end, where the thumb is, as the only filled button (`PageNew`). It gives way while one scrolls down and comes back on the way up and at both ends, where the list keeps room for it; for a screen reader and for keys it stays. It is not there while one searches and where nothing can be made, as in Explore.
+- **The top row** has the arrow one folder up (not on the first level), the path, search and ⋮. Open has no button there: its entries stand in ⋮, first after Git's, as one opens seldom. The path is one line, however deep, scrolled to its end and faded where it goes on, so that the list keeps its height; where the level shown does not fit between the arrow and the signs, as at large fonts, the path stands below them. While one searches, the field has the whole row.
+- **New** floats above the bar at the end, where the thumb is, as the only filled button (`PageNew`). It gives way while one scrolls down and comes back on the way up and at both ends, where the list keeps room for it; for a screen reader and for keys it stays, and comes back as they take over. It is not there while one searches and where nothing can be made, as in Explore.
 - Examples and Community are reached by Explore's rows as before.
 - **Ways:** "Shaders" in the bar goes to the list, where it was left; there it goes to its beginning. The name goes to the shader, Code to the code. In the sheet, "All" goes to All shaders and the folder to that folder, on the same page. Back ends the search, goes one folder up, then leads to the code.
 - **One stop:** a pull or a throw down within the list ends where that begins, and only the next one goes on to the shader. One that is let go between the two goes on, unless it was hardly begun; it may begin anywhere on the shader's part. One that begins while a folder slides in stays in the list.
@@ -412,7 +412,7 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 
 | Action | Place | Notes |
 | --- | --- | --- |
-| New | Drawer bar | The sheet of UX 2 (`r-22`): name, location, Create. From the drawer the location is the folder shown, at the top the root of the app's own storage, and there is a choice **Shader** or **Empty file**; a shader has `main` and therefore runs, an empty file opens beside what runs. That is UX 2's "New" and "New file" as one sheet |
+| New | Drawer bar; on the page (6.1) the button above the bar | The sheet of UX 2 (`r-22`): name, location, Create. From the drawer the location is the folder shown, at the top the root of the app's own storage, and there is a choice **Shader** or **Empty file**; a shader has `main` and therefore runs, an empty file opens beside what runs. That is UX 2's "New" and "New file" as one sheet |
 | Change, where New creates | The New sheet, beside the location, which is the whole path ("ShaderEditor › Aurora") | The drawer's own list in a sheet over it (6.6.1) |
 | Open folder, Open file | Drawer bar, **Open**; on the page (6.1) ⋮ | Android's picker. What is picked in the app's own storage opens where it is (6.2.1). A ZIP is unpacked into a new folder, chosen in the chooser of 6.6.1 (UX 7) |
 | Run this file | Long press; the sheet's list, only when the file in the editor is not the running one and can run | Mostly replaced by the tap |
@@ -716,8 +716,8 @@ The library's root ends with a section **Not moved (N)**, only while there are a
 | --- | --- |
 | The drawer's **New**, with a library file, a "not moved" shader or nothing open | The New sheet (6.6) at the library's root, Shader chosen. Create makes the file from the shader chosen as the default for new ones, or the built-in template (UX 8), and opens and runs it |
 | The drawer's New, with a file of another folder | The New sheet at that file's folder, as before |
-| Drawer bar, **New**, at the library's root | The same sheet at the root, Shader chosen; Empty file and Folder as in any folder |
-| Drawer bar, New, in a folder of the library or of another folder | The sheet at that folder; Shader there writes the built-in template |
+| **New** (drawer bar, or the page's button), at the library's root | The same sheet at the root, Shader chosen; Empty file and Folder as in any folder |
+| New, in a folder of the library or of another folder | The sheet at that folder; Shader there writes the built-in template |
 | Passes sheet, **Add pass** | The sheet at the folder of the shader that runs, titled Add pass, with the name only: no kinds and no Change, as it reads that shader beside it. Create writes a shader that draws that one unchanged, also at the library's root, and opens and runs it (UX 3) |
 
 The sheet's name check (`Naming`) refuses at the library's root the names `textures` and `presets` for a folder or a file without an ending, which the library keeps for itself, so it never suggests them.

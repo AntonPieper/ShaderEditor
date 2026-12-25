@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityManager;
 
 import androidx.annotation.NonNull;
@@ -32,6 +33,28 @@ final class PageNew {
 		this.button = button;
 		margin = Math.round(16 * button.getResources().getDisplayMetrics()
 				.density);
+		// Who takes the keys, or a screen reader, now has not scrolled yet.
+		button.addOnAttachStateChangeListener(
+				new View.OnAttachStateChangeListener() {
+			private final ViewTreeObserver.OnTouchModeChangeListener keys =
+					touches -> stay(!touches);
+			private final AccessibilityManager
+					.TouchExplorationStateChangeListener reader =
+					PageNew.this::stay;
+
+			@Override
+			public void onViewAttachedToWindow(@NonNull View view) {
+				view.getViewTreeObserver().addOnTouchModeChangeListener(keys);
+				manager().addTouchExplorationStateChangeListener(reader);
+			}
+
+			@Override
+			public void onViewDetachedFromWindow(@NonNull View view) {
+				view.getViewTreeObserver().removeOnTouchModeChangeListener(
+						keys);
+				manager().removeTouchExplorationStateChangeListener(reader);
+			}
+		});
 		moving.setDuration(MOVES_MILLIS);
 		moving.addUpdateListener(at -> {
 			gone = (float) at.getAnimatedValue();
@@ -95,10 +118,19 @@ final class PageNew {
 		}
 	}
 
+	private void stay(boolean stays) {
+		if (stays) {
+			setAway(false);
+		}
+	}
+
 	private boolean isExplored() {
-		AccessibilityManager manager = (AccessibilityManager) button
-				.getContext().getSystemService(
-						Context.ACCESSIBILITY_SERVICE);
-		return manager.isTouchExplorationEnabled();
+		return manager().isTouchExplorationEnabled();
+	}
+
+	@NonNull
+	private AccessibilityManager manager() {
+		return (AccessibilityManager) button.getContext().getSystemService(
+				Context.ACCESSIBILITY_SERVICE);
 	}
 }

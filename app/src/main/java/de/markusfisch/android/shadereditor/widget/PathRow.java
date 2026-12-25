@@ -11,8 +11,9 @@ import androidx.annotation.Nullable;
 import de.markusfisch.android.shadereditor.R;
 
 /**
- * The way up, the path, and signs at the end, in a row. Where a part of the
- * path would break inside itself between them, as at large fonts, the path
+ * The way up, the path, and signs at the end, in a row. The path is one line,
+ * however deep, so that the list keeps its height. Where the last part, which
+ * says where one is, does not fit between them, as at large fonts, the path
  * has the whole width below them.
  */
 public final class PathRow extends ViewGroup {
@@ -27,6 +28,7 @@ public final class PathRow extends ViewGroup {
 	protected void onFinishInflate() {
 		super.onFinishInflate();
 		crumbs = findViewById(R.id.navigation_path);
+		crumbs.setOneLine();
 	}
 
 	// The child that is no sign: the crumbs, and the line under them.
@@ -49,14 +51,10 @@ public final class PathRow extends ViewGroup {
 		}
 		View path = (View) crumbs.getParent();
 		int margin = start(path);
-		below = crumbs.widestPart() > width - signs - margin;
+		below = crumbs.lastPart() > width - signs - margin;
 		path.measure(MeasureSpec.makeMeasureSpec(Math.max(0, width - margin -
 						(below ? 0 : signs)), MeasureSpec.EXACTLY),
-				MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(heightSpec),
-						MeasureSpec.getMode(heightSpec) ==
-								MeasureSpec.UNSPECIFIED
-								? MeasureSpec.UNSPECIFIED
-								: MeasureSpec.AT_MOST));
+				MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
 		int tall = path.getMeasuredHeight();
 		setMeasuredDimension(width, below ? high + tall
 				: Math.max(high, tall));

@@ -46,7 +46,15 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 	@Override
 	public void hold(@NonNull NavigationDrawer list) {
 		this.list = list;
-		up.setOnClickListener(v -> list.browser().goUp());
+		up.setOnClickListener(v -> {
+			if (v.isFocused()) {
+				// It is gone on the first level: the keys go on in the list,
+				// at the folder one came from.
+				((KeptFocusLayout) list.browser().list().getLayoutManager())
+						.hold();
+			}
+			list.browser().goUp();
+		});
 		menu.setOnClickListener(v -> list.showLevelMenu());
 		make.setOnClickListener(v -> list.tapNew());
 	}

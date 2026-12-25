@@ -370,6 +370,9 @@ public final class PageRows extends KeptFocusLayout {
 				page.scrolledTo();
 			}
 		}
+		if (page.is(this)) {
+			page.laidOut();
+		}
 	}
 
 	// Nothing below the last of the list's rows is there to scroll to: also

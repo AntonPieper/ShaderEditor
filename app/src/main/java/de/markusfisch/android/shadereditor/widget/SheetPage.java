@@ -373,6 +373,14 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		}
 	}
 
+	// It can come to its beginning or its end without being scrolled: told
+	// to be there, or as it got shorter.
+	void laidOut() {
+		if (scrolled() <= rest() || !side.list.canScrollVertically(1)) {
+			make.setAway(false);
+		}
+	}
+
 	void scrolling(boolean scrolling) {
 		listener.onScrolling(scrolling);
 	}

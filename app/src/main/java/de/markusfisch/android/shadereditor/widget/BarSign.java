@@ -99,7 +99,7 @@ public class BarSign extends LinearLayout {
 	 * Return the size of a word under a sign of the bar, in pixels: it grows
 	 * with the font only so far, as the name needs the width.
 	 */
-	public static float wordSize(@NonNull Resources resources) {
+	private static float wordSize(@NonNull Resources resources) {
 		DisplayMetrics metrics = resources.getDisplayMetrics();
 		return Math.min(TypedValue.applyDimension(
 				TypedValue.COMPLEX_UNIT_SP, 11, metrics),

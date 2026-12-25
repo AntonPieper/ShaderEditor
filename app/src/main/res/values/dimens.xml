@@ -94,6 +94,9 @@
 		the list's padding -->
 	<dimen name="navigation_path_line">36dp</dimen>
 	<dimen name="navigation_path_reserve">216dp</dimen>
+	<!-- Where a path of one line goes on: no wider than what a part has
+		beside its name, so that the name shown does not fade -->
+	<dimen name="navigation_path_fade">8dp</dimen>
 	<!-- The selected row is inset by this, its content by twice this -->
 	<dimen name="navigation_row_inset">8dp</dimen>
 	<dimen name="navigation_state_mark">16dp</dimen>

@@ -92,7 +92,7 @@ final class GoToFile {
 	private final FolderBrowser browser;
 	// The buttons, which the field takes the place of.
 	private final View buttons;
-	// What holds the list, which lets the path give way to the field.
+	// What holds the list, and makes room for the field.
 	private final SearchColumn column;
 	private final View search;
 	private final EditText field;
@@ -111,7 +111,7 @@ final class GoToFile {
 	@Nullable
 	private String said;
 
-	/** @param view holds the bar, with its buttons and the field */
+	/** @param view holds the list, the buttons and the field */
 	GoToFile(@NonNull View view, @NonNull ProjectHolds holds,
 			@NonNull Handler handler, @NonNull FolderBrowser browser) {
 		context = view.getContext();
