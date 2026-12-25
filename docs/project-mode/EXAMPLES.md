@@ -23,7 +23,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 **Kitchen sinks.** A shader that reads everything is the wrong kind. The unmerged branch `origin/feat/uniform-showcase-shaders` shows why: its Sensorium declares 22 uniforms in 245 lines and mixes them into terms like `rot(gyroscope.z * 0.14 + magnetic.z * 0.012)`. A reader cannot learn what `magnetic` does from it and a tester cannot tell whether it works. Loading it starts every sensor and asks for notification access, because the notification source requests the permission when it starts. Do not merge that branch; its ideas (time-of-day skyline, front camera) are reused below. The right kitchen sink combines techniques with a purpose: a complete wallpaper. The set has one now and one multi-file one later.
 
-**Coverage.** "Every builtin uniform and every project feature appears in some example" is worth having, as a tested property of the set and not as a design principle for single shaders. One JVM test asserts that each table name is declared by at least one bundled example, with an exemption list that needs a reason per entry. Two uniforms are hard to show legibly on their own (`rotationVector`, `inclinationMatrix`); they get an alternative code path behind a `#define` or an exemption. Formats of floats stay out where 8 bits do: a device without float targets refuses them. `Shoal` needs them, because a place that moves slowly stands still in fewer bits.
+**Coverage.** "Every builtin uniform and every project feature appears in some example" is worth having, as a tested property of the set and not as a design principle for single shaders. One JVM test asserts that each table name is declared by at least one bundled example, with an exemption list that needs a reason per entry. Two uniforms are hard to show legibly on their own (`rotationVector`, `inclinationMatrix`); they get an alternative code path behind a `#define` or an exemption. Formats of floats stay out where 8 bits do: a device without float targets refuses them. `Shoal` needs them, because a place that moves slowly stands still in fewer bits, and so does every sound.
 
 ## 2. Structure
 
@@ -124,6 +124,7 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | 34 | Touch & tilt | Zen garden | A state worth keeping, and buttons of its own that keep it; light from slopes, not heights | `se ask`, `canSave`, `orientation`, `format=rg8` | N |
 | 35 | 3D | Planet | An expensive map drawn once, a cheap picture of it in every frame; sliders for its climate | `se control`, `mipmap` of a pass | N |
 | 36 | Simulations | Shoal | A thousand fish that feel each other through a coarse map, drawn by a vertex shader | `se draw` with `points` and `triangle_strip`, `copies`, `blend`, two outputs, `format=` | N |
+| 37 | Touch & tilt | Harp | A sound with a memory, and a picture that listens to it for one note a string | `se sound`, `input sound`, `soundSample`, `soundRate`, `pointers` | N |
 
 Built: Blobs (X11); Skybox, whose strip `3D/Skybox/textures/sky.png` is drawn by `tools/examples/sky.py`, and Texture's floor in perspective with `filter`, `mipmap` and `wrap` (X12). Texture keeps its list picture and line, which release builds share. Bloom (X13): five passes in `Bloom/` (lanterns over a lake, a bright pass and a blur along x and then y at `scale=0.0625`, the composite); the small pictures hold square roots, because 8 bits are coarse in the dark; every target is `rgba8`, so it runs the same on every device, and the threshold lies below 1 because a pixel cannot be brighter. Game of Life and Ink (X14): `Game of Life/` keeps the board in `life.frag` at `scale=0.125`, the one place the cell size is written, which reads its own previous frame and starts from `seed.frag` (drawn at full size and stretched over the board), and `main.frag` draws it large with cell borders, the board's size read with `textureSize`; `Ink/` moves ink in `ink.frag` at `scale=0.5` along a curl-noise flow and downhill with `gravity`, starts from `seed.frag` and is laid on paper grain from `textures/noise.png` by `main.frag`. In 8 bits a fade of a fraction per frame rounds back to the same value, so Ink fades one step 15 times a second, which is every fourth frame at 60 frames a second: the number of frames between two steps comes from `frameRate`, and the ink moves by `timeDelta`, so both look the same at any frame rate. Game of Life keeps its list picture, which release builds share.
 
@@ -135,13 +136,13 @@ Quiet wallpapers, rows 31 to 33, each saving in its own way: `Night city` (every
 
 `Rain`, `Silk`, `Ink`, `Contours` and `Sand` have controls (SPEC 3.3), so a newcomer meets Adjust: up to three each, on what is seen at once, in ranges where the picture stays good and the work bounded. Left alone, each draws what the constants alone drew.
 
-Rows 34 to 36 (2026-12-25) show what the format learned since: a shader's own Save and Open, vertex shaders, several outputs. Arm's compiler counts for a Mali-G68, on the longest path of the pass that fills the screen, 25 cycles a pixel (Zen garden), 9 (Planet) and 18 (Shoal), and no pass spills. Planet's map costs 179 at 2048 x 1024, once.
+Rows 34 to 37 (2026-12-25) show what the format learned since: a shader's own Save and Open, sound, vertex shaders, several outputs. Arm's compiler counts for a Mali-G68, on the longest path of the pass that fills the screen, 25 cycles a pixel (Zen garden), 14 (Harp), 9 (Planet) and 18 (Shoal), and no pass spills. Planet's map costs 179 at 2048 x 1024, once.
 
 Tools and techniques the set lacked, beyond the table: `Plot` (the graph of the function at the top of the file) under First steps, `Still life` (ray marching) under 3D and `Julia` under Patterns. They bring `digits.glsl` to the library, numbers as distances to strokes; their passes of one to three pixels (`size=`) keep a mean, an angle or a place from frame to frame in `pack.glsl`.
 
 Where the other twelve live: `AntonPieper/pocket-shaders`. They were made to be looked at, or are a tool of their own. The app keeps what teaches one thing, and six wallpapers for the first day without a network.
 
-Rows 1 to 20 declare all 39 builtin names. No example shows yet: sound, `se loop`, `levels`, `where`, `size=` of another pass, whole numbers and the samples of the microphone.
+Rows 1 to 20 declare all 39 builtin names. No example shows yet: `se loop`, `levels`, `where`, `size=` of another pass, whole numbers and the samples of the microphone.
 
 ## 5. Quality bar
 
@@ -152,7 +153,7 @@ A reviewer checks each example against this list.
 3. **Three marked steps** in input examples: read, shape, draw. Comments give the unit and range of each uniform used and nothing that restates the code.
 4. **Works without its input.** A missing sensor or a denied permission leaves the uniform at zero (or NaN for `lastNotificationTime`); the example must still draw something sensible, not a black screen.
 5. **Permissions**: at most one permission per example, named in its description. No example outside its group reads those uniforms.
-6. **Cost**: holds the refresh rate on a mid-range phone at the quality it ships with; no loop over 32 iterations; no raymarching at full resolution. A Wallpapers example must be something one would leave on a home screen: calm, readable behind icons, correct in portrait and landscape.
+6. **Cost**: holds the refresh rate on a mid-range phone at the quality it ships with; no loop over 32 iterations, but in a pass of at most 16 pixels; no raymarching at full resolution. A Wallpapers example must be something one would leave on a home screen: calm, readable behind icons, correct in portrait and landscape.
 7. **Both language versions matter**: GLSL ES 1.00 unless the example is about 3.00. Use the `GL_FRAGMENT_PRECISION_HIGH` guard the current samples use.
 8. **Own thumbnail**, captured from the running example, 288 x 360 (the middle of the screen, 4:5; a run on the phone replaces it with the app's own of 576 x 720). No reused default thumbnail. It lies beside the tree, by path (`example-pictures/Touch & tilt/Bloom/main.webp` for `examples/Touch & tilt/Bloom/main.frag`), and `ExamplePictures` puts it into the store. An example without one there shows the picture release builds have for it in `Samples`; one that looks different in the tree (Touch, Electric Fade) has its own. Nothing else (no entry in `Samples`, no string) is needed for an example in the tree.
 9. **Original** code and images, or a licence stated in the file. Bundled images are generated by a script kept in the repository.
@@ -204,7 +205,7 @@ Changes to the documents:
 | --- | --- |
 | How an example reaches the user in project mode | Opened in place from a read-only project inside the app; kept with Save a copy |
 | Coverage | A JVM test with a justified exemption list: every builtin name is declared by some bundled example |
-| Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more, and the set is 35; twelve more shaders live in `AntonPieper/pocket-shaders`. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
+| Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more, and the set is 36; twelve more shaders live in `AntonPieper/pocket-shaders`. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
 | Include library | A few small files; every function is used by a bundled example |
 | Timing | Phase one (X1 to X8) now, beside the engine track |
 | Languages | Titles and descriptions are written in English. The app has no German locale and none is added. The Russian, Ukrainian and Chinese files receive the English text until translators replace it |

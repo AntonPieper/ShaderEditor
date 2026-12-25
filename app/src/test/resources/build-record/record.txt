@@ -20,6 +20,7 @@ examples/Touch & tilt/Battery/main.frag 75233b6fb0c10f6a
 examples/Touch & tilt/Bloom/main.frag f8f81de4413bc5d8
 examples/Touch & tilt/Clock/main.frag f7581b26beaad9f4
 examples/Touch & tilt/Compass/main.frag fc84642aa2dda817
+examples/Touch & tilt/Harp/main.frag 3a22b1202211e4d0
 examples/Touch & tilt/Meters/main.frag 2d7b40966d341dcf
 examples/Touch & tilt/Mirror/main.frag 8f7cfc6e3a92778e
 examples/Touch & tilt/Notifications/main.frag 89c89fd2b36e1c9b
@@ -69,6 +70,10 @@ examples/Touch & tilt/Bloom/blur.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/bright.frag 464639decb642c70
 examples/Touch & tilt/Bloom/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/scene.frag 4dbe9ec43f1f9075
+examples/Touch & tilt/Harp/harp.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Harp/heard.frag 714e4ae60d2cea9a
+examples/Touch & tilt/Harp/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Harp/strings.frag 714e4ae60d2cea9a
 examples/Touch & tilt/Zen garden/ask.frag b3ce9edb492d14f2
 examples/Touch & tilt/Zen garden/garden.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Zen garden/lib/noise/noise.glsl 4dbe9ec43f1f9075
