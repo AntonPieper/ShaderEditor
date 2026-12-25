@@ -179,6 +179,7 @@
 	<string name="date_time">Рік, місяць, день і час у секундах</string>
 	<string name="daytime">Година, хвилина і секунди</string>
 	<string name="start_random">Випадкове значення від 0,0 до 1,0, ініціалізується під час завантаження</string>
+	<string name="can_save">Чи можна тут зберігати й відкривати стани: 1 або 0</string>
 	<string name="media_volume_level">Рівень гучності медіа від 0,0 до 1,0</string>
 	<string name="microphone_amplitude">Амплітуда вхідного сигналу мікрофона від 0,0 до 1,0</string>
 	<string name="sound_sample">У звуці перший відлік блока, що малюється, у картинці той, що чути зараз</string>
@@ -1261,6 +1262,7 @@
 	<string name="state_unsaved">Не збережено · %s</string>
 	<string name="state_opened">%s відкрито</string>
 	<string name="state_saved_from">%1$s, збережено з %2$s</string>
+	<string name="state_nothing_saved">Збережених станів поки немає</string>
 	<string name="state_not_from_title">Не від цього шейдера</string>
 	<string name="state_not_from">«%1$s» збережено з %2$s, і тут воно не може працювати.</string>
 	<string name="state_no_fit_title">%s не підходить</string>
@@ -1308,6 +1310,8 @@
 	<string name="said_snapshot_not_copied">не вдається скопіювати %1$s: %2$s</string>
 	<string name="said_snapshot_not_published">не вдається зберегти копію для шпалер</string>
 	<string name="said_snapshot_not_removed">не вдається видалити копію для шпалер</string>
+	<string name="said_ask_no_pass">%1$s не є шейдером, який можна прочитати, тому дотик тут нічого не зберігає й не відкриває</string>
+	<string name="said_ask_size">%1$s має малювати один піксель у кожному кадрі, тому дотик тут нічого не зберігає й не відкриває; напишіть у ньому лише #pragma se pass size=1x1</string>
 	<string name="said_no_listing">це сховище не вміє показувати вміст папок</string>
 	<string name="said_read_only_storage">це сховище доступне лише для читання</string>
 	<string name="said_read_only_folder">ця папка доступна лише для читання</string>

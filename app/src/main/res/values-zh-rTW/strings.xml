@@ -171,6 +171,7 @@
 	<string name="date_time">年、月、日和目前秒數</string>
 	<string name="daytime">時、分、秒</string>
 	<string name="start_random">載入時生成的 0.0 到 1.0 之間的隨機值</string>
+	<string name="can_save">此處能否儲存和開啟狀態：1 或 0</string>
 	<string name="media_volume_level">媒體音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麥克風輸入振幅 (0.0 到 1.0)</string>
 	<string name="sound_sample">在聲音著色器中是所繪區塊的第一個取樣，在畫面中是此刻聽到的取樣</string>
@@ -1134,6 +1135,7 @@
 	<string name="state_unsaved">未儲存 · %s</string>
 	<string name="state_opened">已開啟 %s</string>
 	<string name="state_saved_from">%1$s，儲存自 %2$s</string>
+	<string name="state_nothing_saved">還沒有已儲存的狀態</string>
 	<string name="state_not_from_title">不屬於此著色器</string>
 	<string name="state_not_from">「%1$s」儲存自 %2$s，無法在此執行。</string>
 	<string name="state_no_fit_title">%s 不相符</string>
@@ -1181,6 +1183,8 @@
 	<string name="said_snapshot_not_copied">無法複製 %1$s：%2$s</string>
 	<string name="said_snapshot_not_published">無法儲存桌布用的副本</string>
 	<string name="said_snapshot_not_removed">無法刪除桌布用的副本</string>
+	<string name="said_ask_no_pass">%1$s 不是可讀取的著色器，因此在此點按不會儲存或開啟任何內容</string>
+	<string name="said_ask_size">%1$s 必須在每一幀只繪製一個像素，因此在此點按不會儲存或開啟任何內容；請在其中只寫 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此儲存空間無法列出資料夾內容</string>
 	<string name="said_read_only_storage">此儲存空間為唯讀</string>
 	<string name="said_read_only_folder">此資料夾為唯讀</string>
