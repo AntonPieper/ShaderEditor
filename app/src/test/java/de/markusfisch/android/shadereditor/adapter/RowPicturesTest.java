@@ -98,6 +98,8 @@ public class RowPicturesTest {
 
 		assertTrue(read.toString(), read.size() >= seen.size());
 		assertEquals(seen, new HashSet<>(read.subList(0, seen.size())));
+		// The one that came last leaves last.
+		assertEquals(Collections.max(seen), read.get(0));
 		// Beyond them only what the list made ahead.
 		assertTrue(read.toString(), rows(false).containsAll(read));
 		assertPictured();
