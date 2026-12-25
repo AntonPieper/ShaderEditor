@@ -121,6 +121,12 @@ public final class ReadmeSheet {
 		load(content);
 	}
 
+	/** Let a tap on the words be heard, which does does; before load. */
+	public void setOnWords(@NonNull String does,
+			@NonNull MarkdownView.OnWords onWords) {
+		page.setOnWords(does, onWords);
+	}
+
 	/** Let the name on top go on over a second line. */
 	public void wrapName() {
 		FileNameView name = dialog.findViewById(R.id.readme_name);

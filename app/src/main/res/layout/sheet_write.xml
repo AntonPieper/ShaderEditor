@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A text written in the editor: its name on top, the row of tools at
+	the keyboard; see WritingSheet. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:orientation="vertical">
+
+	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+		android:id="@+id/write_handle"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content" />
+
+	<de.markusfisch.android.shadereditor.widget.FileNameView
+		android:id="@+id/write_name"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="-8dp"
+		android:accessibilityHeading="true"
+		android:paddingHorizontal="@dimen/se_margin_sheet"
+		android:paddingBottom="8dp"
+		android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+	<FrameLayout
+		android:layout_width="match_parent"
+		android:layout_height="0dp"
+		android:layout_weight="1">
+
+		<!-- With the editor's own padding the text stands under the
+			name. -->
+		<de.markusfisch.android.shadereditor.widget.CodeView
+			android:id="@+id/write_text"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:layout_marginHorizontal="12dp" />
+
+		<TextView
+			android:id="@+id/write_hint"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="12dp"
+			android:importantForAccessibility="no"
+			android:text="@string/description_hint"
+			android:textColor="?attr/colorOnSurfaceVariant"
+			android:textSize="16sp" />
+	</FrameLayout>
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="48dp"
+		android:orientation="horizontal">
+
+		<ImageButton
+			android:id="@+id/write_undo"
+			android:layout_width="48dp"
+			android:layout_height="48dp"
+			android:background="?attr/selectableItemBackgroundBorderless"
+			android:contentDescription="@string/undo"
+			android:src="@drawable/ic_undo" />
+
+		<View
+			android:layout_width="1dp"
+			android:layout_height="24dp"
+			android:layout_gravity="center_vertical"
+			android:background="?attr/colorOutlineVariant" />
+
+		<HorizontalScrollView
+			android:id="@+id/write_scroll"
+			android:layout_width="0dp"
+			android:layout_height="48dp"
+			android:layout_weight="1"
+			android:scrollbars="none">
+
+			<LinearLayout
+				android:id="@+id/write_tools"
+				android:layout_width="wrap_content"
+				android:layout_height="48dp"
+				android:orientation="horizontal" />
+		</HorizontalScrollView>
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/write_done"
+			style="?attr/borderlessButtonStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="48dp"
+			android:insetTop="0dp"
+			android:insetBottom="0dp"
+			android:minWidth="48dp"
+			android:paddingHorizontal="12dp"
+			android:text="@string/write_done" />
+	</LinearLayout>
+</LinearLayout>

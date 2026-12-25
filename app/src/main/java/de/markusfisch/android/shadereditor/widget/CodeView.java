@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RecordingCanvas;
@@ -737,6 +738,17 @@ public class CodeView extends View {
 		if (documentShown != null) {
 			documentShown.run();
 		}
+	}
+
+	/** What Enter does in the document just set, not the editor's own. */
+	void setEnter(@NonNull Runnable enter) {
+		commands.setEnter(enter);
+	}
+
+	// Where the first character of the first line stands in the view.
+	Point textOrigin() {
+		return new Point(Math.round(textLeft(document.text().lineCount())),
+				Math.round(textTop()));
 	}
 
 	/** Whether doc comments stand rendered in the place of their lines. */

@@ -1362,4 +1362,15 @@
 	<string name="said_not_removed_now">无法删除 %1$s：%2$s</string>
 	<string name="said_of_library_not_read">无法读取库中的 %1$s：%2$s</string>
 	<string name="said_case_clash">库中已有仅大小写不同的 %1$s，手机无法区分</string>
+	<string name="describe">添加说明</string>
+	<string name="description_change">修改说明</string>
+	<string name="description_hint">这个着色器做什么？</string>
+	<string name="write_done">完成</string>
+	<string name="write_heading">标题</string>
+	<string name="write_bold">加粗</string>
+	<string name="write_list">列表</string>
+	<string name="write_link">链接</string>
+	<string name="write_code">代码</string>
+	<string name="description_beside">说明在此期间已被修改。你写的内容已添加在它上方。</string>
+	<string name="readme_beside">README 在此期间已被修改。你写的内容已添加到末尾。</string>
 </resources>

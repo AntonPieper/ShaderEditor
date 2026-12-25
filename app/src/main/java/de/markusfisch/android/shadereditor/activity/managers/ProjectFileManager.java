@@ -198,6 +198,9 @@ public final class ProjectFileManager {
 	// What runs.
 	@Nullable
 	private Chosen ran;
+	@Nullable
+	private Document describedDocument;
+	private int describedState;
 	// The open panel's build, whose uniforms take a value without a build,
 	// and the values set since it was asked for; an answer for a panel
 	// asked before is void.
@@ -698,6 +701,15 @@ public final class ProjectFileManager {
 		run(true);
 	}
 
+	/**
+	 * The edit that left document in state changed comments only: its run
+	 * goes on from the picture.
+	 */
+	public void goesOn(@Nullable Document document, int state) {
+		describedDocument = document;
+		describedState = state;
+	}
+
 	private void run(boolean edit) {
 		ProjectFile shown = file;
 		if (shown == null) {
@@ -713,7 +725,9 @@ public final class ProjectFileManager {
 			tunedDocument = null;
 			tunedStates = null;
 		}
-		boolean goesOn = edit && tuned;
+		boolean goesOn = edit && (tuned || document != null &&
+				document == describedDocument &&
+				document.state() == describedState);
 		built = project;
 		builtEntry = project.running();
 		setPicture(builtEntry != null

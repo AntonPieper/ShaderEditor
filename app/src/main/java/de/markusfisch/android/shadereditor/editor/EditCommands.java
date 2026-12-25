@@ -13,6 +13,8 @@ public final class EditCommands {
 	private final Motion motion;
 	private int tabWidth = 4;
 	private Indentation indentation = Indentation.C;
+	// Null but where something else is done.
+	private Runnable enter;
 	// The column of a run of vertical moves, while the selection is the
 	// one the last of them made. The document makes a new selection for
 	// every change, and undo, which restores an old one, a new revision.
@@ -172,7 +174,16 @@ public final class EditCommands {
 		}
 	}
 
+	/** What Enter does in place of this, as in a text of prose. */
+	public void setEnter(Runnable enter) {
+		this.enter = enter;
+	}
+
 	public void enter() {
+		if (enter != null) {
+			enter.run();
+			return;
+		}
 		if (document.makeRoom(Text.of("\n"))) {
 			return;
 		}

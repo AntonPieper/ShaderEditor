@@ -1,0 +1,545 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.os.Bundle;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.widget.TextView;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+
+// The description and the README written in the sheet, on the real screen.
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+// Typed on 35 only: the text layout of 23 never ends here, as in
+// WrappedLinesTest.
+@Config(sdk = 35, qualifiers = "w360dp-h800dp-xhdpi")
+public class WritingSheetTest {
+	private static final String CODE = "void main() {}\n";
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	private ActivityController<MainActivity> screen;
+	private File library;
+
+	@Before
+	public void start() throws IOException {
+		library = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		new File(library, "Rain").mkdirs();
+		write("none.frag", CODE);
+		write("one.frag", "#version 100\n// code\n\n/// Waves that rise\n" +
+				"/// with the battery.\n///\n///   - kept  as it is\n\n" + CODE);
+		write("two.frag", "/// First.\n\n" + CODE + "\n/// Second one.\n\n" +
+				"int i;\n");
+		write("crlf.frag", "/// Old.\r\n///\r\n///  Kept  so.\r\n\r\n" +
+				"void main() {}\r\n");
+		write("block.frag", "/**\n * Old.\n */\n\n" + CODE);
+		write("Rain/main.frag", CODE);
+		write("Rain/solids.glsl", "");
+		write("Rain/the eye.frag", CODE);
+		write("Rain/README.md", "# Rain\r\n\r\nA window at night.\r\n\r\n" +
+				"By somebody.\r\n");
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+	}
+
+	@Test
+	public void aNewDescriptionIsTypedAndOneUndoTakesItBack()
+			throws IOException {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		type("Green waves.");
+		enter();
+		type("Best at night.");
+		done();
+		assertEquals("/// Green waves.\n///\n/// Best at night.\n\n" + CODE,
+				code());
+		assertEquals("Green waves. " + more(), shown());
+		assertEquals(View.GONE, describe().getVisibility());
+		assertStored(code(), "none.frag");
+		document().undo();
+		assertEquals(CODE, code());
+	}
+
+	@Test
+	public void nothingTypedWritesNothing() {
+		openSheetOf("one.frag");
+		String before = code();
+		change();
+		done();
+		assertEquals(before, code());
+		assertFalse(document().canUndo());
+	}
+
+	@Test
+	public void onlyTheChangedParagraphIsBrokenAnew() {
+		openSheetOf("one.frag");
+		String before = code();
+		change();
+		Document written = written();
+		assertEquals("Waves that rise with the battery.\n\n  - kept  as it is",
+				written.text().toString());
+		written.select(5, 5);
+		type(" all");
+		done();
+		assertEquals(before.replace("/// Waves that rise\n" +
+						"/// with the battery.\n",
+				"/// Waves all that rise with the\n/// battery.\n"), code());
+	}
+
+	@Test
+	public void undoInTheSheetGoesStepByStep() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		type("One");
+		enter();
+		type("Two");
+		View undo = writing().findViewById(R.id.write_undo);
+		undo.performClick();
+		assertEquals("One\n\n", written().text().toString());
+		undo.performClick();
+		assertEquals("One", written().text().toString());
+		done();
+		assertEquals("/// One\n\n" + CODE, code());
+	}
+
+	@Test
+	public void emptiedTheCommentGoes() {
+		openSheetOf("block.frag");
+		change();
+		written().replace(0, written().text().length(),
+				de.markusfisch.android.shadereditor.editor.Text.EMPTY);
+		done();
+		assertEquals(CODE, code());
+	}
+
+	@Test
+	public void aTapInTheSheetOfSeveralWritesThatOne() {
+		openSheetOf("two.frag");
+		change();
+		// The sheet that reads, to choose from.
+		TextView second = row("Second one.");
+		assertNotNull(second);
+		touch(second, second.getPaint().measureText("Second one.") + 4);
+		settle();
+		assertEquals("Second one.", written().text().toString());
+		type("!");
+		done();
+		assertEquals("/// First.\n\n" + CODE + "\n/// Second one.!\n\n" +
+				"int i;\n", code());
+		// Back where it was chosen, which says it anew.
+		assertNotNull(row("Second one.!"));
+	}
+
+	@Test
+	public void leavingTheAppKeepsTheTextAsOneStep() throws IOException {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		type("Half");
+		screen.pause().stop();
+		settle();
+		assertStored("/// Half\n\n" + CODE, "none.frag");
+		screen.restart().resume();
+		settle();
+		type(" done");
+		done();
+		assertEquals("/// Half done\n\n" + CODE, code());
+		document().undo();
+		assertEquals(CODE, code());
+	}
+
+	@Test
+	public void theProcessEndedWhileWritingAndNothingIsLost()
+			throws IOException {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		type("Kept.");
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state).destroy();
+		settle();
+		assertStored("/// Kept.\n\n" + CODE, "none.frag");
+	}
+
+	@Test
+	public void aTurnKeepsTheSheetItsTextAndItsUndo() {
+		openSheetOf("one.frag");
+		change();
+		type(" Turned.");
+		BottomSheetDialog before = writing();
+		screen.recreate();
+		settle();
+		assertFalse(before.isShowing());
+		assertTrue(writing() != before && writing().isShowing());
+		assertTrue(written().text().toString().endsWith("as it is Turned."));
+		writing().findViewById(R.id.write_undo).performClick();
+		assertTrue(written().text().toString().endsWith("as it is"));
+		type(" Again.");
+		done();
+		assertTrue(code(), code().contains("it is Again."));
+		document().undo();
+		assertTrue(code(), code().contains("///   - kept  as it is\n"));
+	}
+
+	@Test
+	public void aCommentChangedMeanwhileIsNotOverwritten() {
+		openSheetOf("block.frag");
+		change();
+		type(" Mine.");
+		Document file = document();
+		file.replace(0, file.text().length(), de.markusfisch.android
+				.shadereditor.editor.Text.of("/**\n * Theirs.\n */\n\n" +
+						CODE));
+		done();
+		assertEquals("/// Old. Mine.\n\n/**\n * Theirs.\n */\n\n" + CODE,
+				code());
+	}
+
+	@Test
+	public void theEndOfACommentDoesNotEndTheComment() {
+		openSheetOf("block.frag");
+		change();
+		type(" a*/b");
+		done();
+		assertEquals("/**\n * Old. a* /b\n */\n\n" + CODE, code());
+	}
+
+	@Test
+	public void aFileWithCrLfKeepsIt() throws IOException {
+		openSheetOf("crlf.frag");
+		change();
+		written().select(0, 4);
+		type("New.");
+		done();
+		assertStored("/// New.\r\n///\r\n///  Kept  so.\r\n\r\n" +
+				"void main() {}\r\n", "crlf.frag");
+	}
+
+	@Test
+	public void aLongOneIsWritten() {
+		String words = "drops run down the window ".repeat(200).trim();
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		type(words);
+		done();
+		assertTrue(words.length() > 5000);
+		assertEquals("/// ", code().substring(0, 4));
+		change();
+		assertEquals(words, written().text().toString());
+	}
+
+	@Test
+	public void theReadmeIsWrittenInItsFileAndATapPutsTheCaret()
+			throws IOException {
+		openSheetOf("Rain/main.frag");
+		about().performClick();
+		settle();
+		touch(row("By somebody."), 1);
+		Screens.until("the README loaded", () -> {
+			settle();
+			return writing() != null;
+		});
+		Document written = written();
+		assertEquals("# Rain\n\nA window at night.\n\nBy somebody.\n",
+				written.text().toString());
+		assertEquals(written.text().toString().indexOf("By"),
+				written.selection().head());
+		type("Made ");
+		done();
+		assertStored("# Rain\r\n\r\nA window at night.\r\n\r\n" +
+				"Made By somebody.\r\n", "Rain/README.md");
+	}
+
+	@Test
+	public void theRowOffersTheShadersFilesForALink() {
+		openSheetOf("Rain/main.frag");
+		openRowsMenu();
+		type("solids");
+		written().select(0, 6);
+		tool(R.string.write_link).performClick();
+		settle();
+		ViewGroup tools = writing().findViewById(R.id.write_tools);
+		assertEquals("solids.glsl",
+				((TextView) tools.getChildAt(0)).getText().toString());
+		assertEquals("the eye.frag",
+				((TextView) tools.getChildAt(1)).getText().toString());
+		tools.getChildAt(1).performClick();
+		assertEquals("[solids](the%20eye.frag)",
+				written().text().toString());
+	}
+
+	@Test
+	public void theToolsSayTheirNameAndWhetherTheyAreOn() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		View bold = tool(R.string.write_bold);
+		assertFalse(info(bold).isChecked());
+		bold.performClick();
+		assertEquals("****", written().text().toString());
+		assertTrue(info(bold).isCheckable());
+		assertTrue(info(bold).isChecked());
+		assertEquals("Bold", bold.getContentDescription().toString());
+	}
+
+	@Test
+	@Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+	public void atLargeTextDoneIsASignAndTheRowStaysWhole() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		TextView done = writing().findViewById(R.id.write_done);
+		assertEquals("", done.getText().toString());
+		assertEquals("Done", done.getContentDescription().toString());
+		View decor = writing().getWindow().getDecorView();
+		assertTrue(done.getRight() <= decor.getWidth());
+		int[] at = new int[2];
+		done.getLocationInWindow(at);
+		assertTrue("the row is below the window",
+				at[1] + done.getHeight() <= decor.getHeight());
+		assertEquals(96, writing().findViewById(R.id.write_undo).getHeight());
+		assertEquals(96, done.getHeight());
+		CodeView text = writing().findViewById(R.id.write_text);
+		assertTrue(text.getHeight() > 0);
+	}
+
+	@Test
+	public void theKeyboardGetsAnEditorThatCapitalizes() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		CodeView text = writing().findViewById(R.id.write_text);
+		EditorInfo info = new EditorInfo();
+		assertNotNull(text.onCreateInputConnection(info));
+		assertTrue((info.inputType &
+				android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0);
+	}
+
+	@Test
+	public void aReadOnlyShaderIsOnlyRead() {
+		NavigationDrawer drawer = field(field(screen.get(), "screen"),
+				"drawer");
+		Screens.until("the examples' key", () -> ReflectionHelpers.getField(
+				drawer, "examplesKey") != null);
+		openSheetOf(ReflectionHelpers.getField(drawer, "examplesKey"),
+				"Patterns/Julia/main.frag");
+		assertEquals(View.GONE, describe().getVisibility());
+	}
+
+	// A tap x into the first line of a row, as a finger makes it.
+	private void touch(TextView row, float x) {
+		long now = android.os.SystemClock.uptimeMillis();
+		for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN,
+				android.view.MotionEvent.ACTION_UP}) {
+			android.view.MotionEvent event = android.view.MotionEvent.obtain(
+					now, now, action, x, row.getLineHeight() / 2f, 0);
+			row.dispatchTouchEvent(event);
+			event.recycle();
+		}
+	}
+
+	private void openRowsMenu() {
+		describe().performClick();
+		if (writing() == null || !writing().isShowing()) {
+			// The README says something: from the menu.
+			Describing describing = field(field(screen.get(), "screen"),
+					"describing");
+			describing.change("main.frag");
+		}
+		settle();
+	}
+
+	private AccessibilityNodeInfo info(View view) {
+		AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
+		view.onInitializeAccessibilityNodeInfo(info);
+		return info;
+	}
+
+	private View tool(int name) {
+		ViewGroup tools = writing().findViewById(R.id.write_tools);
+		for (int i = 0; i < tools.getChildCount(); ++i) {
+			View tool = tools.getChildAt(i);
+			if (screen.get().getString(name).contentEquals(
+					tool.getContentDescription())) {
+				return tool;
+			}
+		}
+		throw new AssertionError("no tool");
+	}
+
+	// The description's line under the name: "Change" for one that has one.
+	private void change() {
+		Describing describing = field(field(screen.get(), "screen"),
+				"describing");
+		describing.change("name");
+		settle();
+	}
+
+	private TextView row(String words) {
+		for (android.app.Dialog dialog : ShadowDialog.getShownDialogs()) {
+			ViewGroup page = dialog.findViewById(R.id.readme_page);
+			for (int i = 0; dialog.isShowing() && page != null &&
+					i < page.getChildCount(); ++i) {
+				if (page.getChildAt(i) instanceof TextView text &&
+						text.getText().toString().equals(words)) {
+					return text;
+				}
+			}
+		}
+		return null;
+	}
+
+	private BottomSheetDialog writing() {
+		android.app.Dialog latest = ShadowDialog.getLatestDialog();
+		return latest != null && latest.findViewById(R.id.write_text) != null
+				? (BottomSheetDialog) latest : null;
+	}
+
+	private Document written() {
+		return ((CodeView) writing().findViewById(R.id.write_text))
+				.getDocument();
+	}
+
+	private void type(String text) {
+		CodeView view = writing().findViewById(R.id.write_text);
+		InputConnection keyboard = view.onCreateInputConnection(
+				new EditorInfo());
+		keyboard.commitText(text, 1);
+		settle();
+	}
+
+	private void enter() {
+		type("\n");
+	}
+
+	private void done() {
+		writing().findViewById(R.id.write_done).performClick();
+		settle();
+	}
+
+	private Document document() {
+		return editor().findableCode().getDocument();
+	}
+
+	private String code() {
+		return document().text().toString();
+	}
+
+	// Once it is saved, which a worker does.
+	private void assertStored(String text, String name) {
+		Screens.until(name + " saved", () -> {
+			settle();
+			try {
+				return text.equals(new String(Files.readAllBytes(
+						new File(library, name).toPath()),
+						StandardCharsets.UTF_8));
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	private void write(String name, String text) throws IOException {
+		Files.write(new File(library, name).toPath(),
+				text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void openSheetOf(String name) {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		openSheetOf(files.key(), name);
+	}
+
+	private void openSheetOf(String key, String name) {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		ProjectPath path = ProjectPath.parse(name).value();
+		files.open(key, path, false);
+		Screens.until("the file opened", () -> key.equals(files.key()) &&
+				path.equals(files.file().getPath()));
+		settle();
+		screen.get().findViewById(R.id.bar_names).performClick();
+		settle();
+	}
+
+	private void settle() {
+		for (int i = 0; i < 4; ++i) {
+			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+					Duration.ofSeconds(1));
+			Screens.finish(ReflectionHelpers.<ExecutorService>getStaticField(
+					Describing.class, "READING"));
+			Screens.finish(ReflectionHelpers.<ExecutorService>getStaticField(
+					de.markusfisch.android.shadereditor.widget.MarkdownView
+							.class, "PARSING"));
+		}
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	private TextView describe() {
+		return screen.get().findViewById(R.id.sheet_describe);
+	}
+
+	private TextView about() {
+		return screen.get().findViewById(R.id.sheet_about);
+	}
+
+	private String shown() {
+		return about().getText().toString()
+				.replaceAll("[\u200e\u200f\u202a-\u202e\u2066-\u2069]", "");
+	}
+
+	private String more() {
+		return screen.get().getString(R.string.description_more);
+	}
+
+	private EditorFragment editor() {
+		return field(screen.get(), "editorFragment");
+	}
+
+	private static <T> T field(Object of, String name) {
+		return ReflectionHelpers.getField(of, name);
+	}
+}

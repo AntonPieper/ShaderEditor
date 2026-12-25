@@ -1415,4 +1415,15 @@
 	<string name="said_of_library_not_read">%1$s of the library cannot be read: %2$s</string>
 	<string name="said_case_clash">the library has %1$s under a name that differs only by case, which a phone cannot keep apart</string>
 	<string name="said_reason" translatable="false">%1$s</string>
+	<string name="describe">Describe</string>
+	<string name="description_change">Change the description</string>
+	<string name="description_hint">What does this shader do?</string>
+	<string name="write_done">Done</string>
+	<string name="write_heading">Heading</string>
+	<string name="write_bold">Bold</string>
+	<string name="write_list">List</string>
+	<string name="write_link">Link</string>
+	<string name="write_code">Code</string>
+	<string name="description_beside">The description was changed meanwhile. Yours was added above it.</string>
+	<string name="readme_beside">The README was changed meanwhile. Your text was added at its end.</string>
 </resources>

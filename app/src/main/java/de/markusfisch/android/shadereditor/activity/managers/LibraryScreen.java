@@ -502,7 +502,7 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 					}
 				});
-		describing = new Describing(activity, new Describing.Host() {
+		describing = new Describing(activity, model, new Describing.Host() {
 			@Override
 			public Describing.Of described() {
 				return LibraryScreen.this.described();
@@ -512,6 +512,14 @@ public final class LibraryScreen implements ShaderScreen {
 			public void openLinked(@NonNull ProjectPath path) {
 				if (open instanceof ProjectFile file && files != null) {
 					openLink(file, files.key(), path, null);
+				}
+			}
+
+			@Override
+			public void written(@NonNull ProjectPath path, int state) {
+				if (open instanceof ProjectFile file && files != null) {
+					files.goesOn(file.getProject().document(path), state);
+					file.save(false);
 				}
 			}
 		});
@@ -999,6 +1007,7 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onStop() {
 		leaveTuning();
 		closeAdjust();
+		describing.keep();
 		passes.onStop();
 		files.onStop();
 	}

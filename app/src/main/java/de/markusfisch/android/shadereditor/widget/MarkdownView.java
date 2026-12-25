@@ -42,6 +42,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -65,6 +66,7 @@ import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Block;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Kind;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Target;
+import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.navigation.ImageDecode;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -87,6 +89,12 @@ public final class MarkdownView extends RecyclerView {
 
 		/** Opens the file or folder, as its row does. */
 		void open(@NonNull String path);
+	}
+
+	/** Hears a tap on the words of a block, beside its links. */
+	public interface OnWords {
+		/** at is the character tapped in the source block was read from. */
+		void onWords(@NonNull Block block, int at);
 	}
 
 	/** Reads and parses a page; called off the main thread. */
@@ -116,6 +124,10 @@ public final class MarkdownView extends RecyclerView {
 	private final Rows rows = new Rows();
 	private List<Block> blocks = new ArrayList<>();
 	private Files files;
+	@Nullable
+	private OnWords onWords;
+	// Said to a screen reader for a tap on words.
+	private String does = "";
 	private Runnable openAsText;
 	private boolean cut;
 	// A page that comes after a later one was asked for is not shown.
@@ -138,6 +150,12 @@ public final class MarkdownView extends RecyclerView {
 		rows.setStateRestorationPolicy(
 				Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
 		setAdapter(rows);
+	}
+
+	/** Let a tap on words be heard, which does does; set before load. */
+	public void setOnWords(@NonNull String does, @NonNull OnWords onWords) {
+		this.does = does;
+		this.onWords = onWords;
 	}
 
 	@Override
@@ -341,6 +359,38 @@ public final class MarkdownView extends RecyclerView {
 			text = quote;
 		}
 		view.setText(text);
+		if (onWords != null) {
+			hearWords(view, block, kind == Kind.ITEM
+					? text.length() - block.text().text().length() : 0);
+		}
+	}
+
+	// lead: the characters before the block's own, its bullet or number.
+	@SuppressLint("ClickableViewAccessibility")
+	private void hearWords(@NonNull TextView view, @NonNull Block block,
+			int lead) {
+		float[] touch = {-1, -1};
+		view.setOnTouchListener((v, event) -> {
+			touch[0] = event.getX();
+			touch[1] = event.getY();
+			return false;
+		});
+		view.setOnClickListener(v -> {
+			// Without a touch, as from a screen reader: at its start.
+			int offset = touch[0] < 0 ? 0
+					: view.getOffsetForPosition(touch[0], touch[1]);
+			touch[0] = -1;
+			CharSequence shown = view.getText();
+			if (shown instanceof Spanned spanned && spanned.getSpans(offset,
+					offset, ClickableSpan.class).length > 0) {
+				return;
+			}
+			Traced from = block.text().from();
+			onWords.onWords(block, from.at(Math.max(0,
+					Math.min(from.length(), offset - lead))));
+		});
+		ViewCompat.replaceAccessibilityAction(view, AccessibilityNodeInfoCompat
+				.AccessibilityActionCompat.ACTION_CLICK, does, null);
 	}
 
 	// Code with tabs at the editor's width, each line wrapped two
