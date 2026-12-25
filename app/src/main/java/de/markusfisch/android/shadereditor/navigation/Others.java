@@ -41,24 +41,15 @@ public final class Others {
 		}
 
 		/**
-		 * Whether a tile is of the shader open, whichever of its files
-		 * this is, so its copy is of what the editor shows: the
-		 * example that runs at example where this is in its folder; one
-		 * of somebody else under one of ids, of the ZIP with sha256. A
-		 * newer version on the site is another shader: nothing is
-		 * guessed.
+		 * Whether this is a file of the example that runs at example, one
+		 * in its folder, so its copy is of what the editor shows.
 		 */
-		public boolean is(Item.Place example, Collection<String> ids,
-				String sha256) {
-			if (example != null) {
-				String runs = example.key();
-				return place != null && place.level().key() != null &&
-						place.level().key().equals(example.level().key()) &&
-						place.key().startsWith(runs.substring(0,
-								runs.lastIndexOf('/') + 1));
-			}
-			return id != null && ids.contains(id) && version != null &&
-					version.equals(sha256);
+		public boolean is(Item.Place example) {
+			String runs = example.key();
+			return place != null && place.level().key() != null &&
+					place.level().key().equals(example.level().key()) &&
+					place.key().startsWith(runs.substring(0,
+							runs.lastIndexOf('/') + 1));
 		}
 	}
 

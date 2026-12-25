@@ -131,7 +131,7 @@
 	<string name="inputs_none">Create another shader in %1$s to read it here</string>
 	<string name="inputs_single_file">Open the folder of %1$s to read its other shaders</string>
 	<string name="inputs_not_shader">Open a shader instead of %1$s to read others in it</string>
-	<string name="inputs_unread">This folder cannot be read: open it again in the drawer</string>
+	<string name="inputs_unread">This folder cannot be read: open it again under Shaders</string>
 	<string name="inputs_reads_already">%1$s reads it already</string>
 	<string name="inputs_last_frame">Last frame, as it reads %1$s</string>
 	<string name="search">Search</string>
@@ -563,7 +563,7 @@
 		<item quantity="other">%d items</item>
 	</plurals>
 	<string name="nav_deleted">%1$s deleted</string>
-	<string name="nav_not_put_back">%1$s is not put back: %2$s</string>
+	<string name="nav_not_put_back">%1$s not put back: %2$s</string>
 	<string name="nav_remove_title">Remove %s from the list?</string>
 	<string name="nav_remove">Remove</string>
 	<plurals name="nav_remove_unsaved">
@@ -1050,7 +1050,7 @@
 	<string name="about_report">Report the shader %s on GitHub</string>
 	<string name="about_hide">Hide %s</string>
 	<string name="about_hide_author">Hide everything by %s</string>
-	<string name="about_hidden">%s is hidden</string>
+	<string name="about_hidden">%s hidden</string>
 	<string name="about_hidden_author">Shaders by %s are hidden</string>
 	<string name="about_not_hidden">%s cannot be hidden now</string>
 	<string name="about_not_hidden_author">Shaders by %s cannot be hidden now</string>

@@ -1159,10 +1159,16 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public boolean isOpen(@NonNull Chosen.Entry entry) {
-				return NavigationDrawer.this.isOpen(entry.isOther() ? null
-								: Item.Place.file(entry.key(), entry.path()),
-						entry.isOther() && others != null
-								? others.find(entry.path()) : null);
+				if (!entry.isOther()) {
+					return shown != null && shown.is(Item.Place.file(
+							entry.key(), entry.path()));
+				}
+				// Also where the site has a newer one, or none anymore; its
+				// author may be called otherwise now.
+				Index.Shader shader = others != null
+						? others.find(entry.path()) : null;
+				return shown != null && shown.isOf(List.of(entry.path())) ||
+						shader != null && isOpenVersion(shader);
 			}
 
 			@Override
@@ -2409,16 +2415,6 @@ public class NavigationDrawer implements ShaderList {
 			return false;
 		}
 		return true;
-	}
-
-	// Whether a tile is the file in the editor.
-	private boolean isOpen(@Nullable Item.Place example,
-			@Nullable Index.Shader shader) {
-		if (shown == null || (example == null && shader == null)) {
-			return false;
-		}
-		return shown.is(example, shader != null ? shader.ids() : List.of(),
-				shader != null ? shader.zip().sha256() : null);
 	}
 
 	// Asked only where something of one's own goes with it.

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.os.Looper;
 import android.view.View;
@@ -216,5 +217,51 @@ public class MoveSeveralTest extends DrawerOnScreen {
 		});
 		assertFalse(second[0]);
 		assertEquals(Set.of("o.frag"), on("Other"));
+	}
+
+	// As another app or a card may make it. The one that went back is not
+	// asked for again.
+	@Test
+	public void aSecondUndoTakesWhatStorageRefused() throws IOException {
+		files("Box/a.frag", "Side/z.frag", "Target/t.frag");
+		press(choose("Box/a.frag", "Side/z.frag"));
+		File box = new File(library, "Box");
+		assertTrue(box.setWritable(false));
+		try {
+			assumeTrue(!box.canWrite());
+			String said = undo();
+			assertTrue(said, said.contains("a.frag"));
+			assertEquals(Set.of("a.frag", "t.frag"), on("Target"));
+			assertEquals(Set.of("z.frag"), on("Side"));
+		} finally {
+			assertTrue(box.setWritable(true));
+		}
+		assertEquals(screen.getString(R.string.nav_moved_back,
+				screen.getResources().getQuantityString(R.plurals.nav_items,
+						2, 2)), undo());
+		assertEquals(Set.of("a.frag"), on("Box"));
+		assertEquals(Set.of("t.frag"), on("Target"));
+	}
+
+	@Test
+	public void theScreenMadeAgainOffersUndoOfWhatStillMoved()
+			throws IOException {
+		String[] names = new String[13];
+		for (int i = 0; i < 12; ++i) {
+			names[i] = "Box/s" + i + ".frag";
+		}
+		names[12] = "Target/t.frag";
+		files(names);
+		FolderChooser chooser = choose(names);
+		Screens.until("Move here", use(chooser)::isEnabled);
+		use(chooser).performClick();
+		Screens.untilJust("the first moved", () -> on("Target").size() > 2);
+		assertTrue(on("Target").size() < 13);
+		screen.recreate();
+		on(controller);
+		Screens.until("it is told", () -> said() != null);
+		counts(12, said());
+		undo();
+		assertEquals(12, on("Box").size());
 	}
 }

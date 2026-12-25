@@ -131,7 +131,7 @@
 	<string name="inputs_none">Создайте в %1$s ещё один шейдер, чтобы читать его здесь</string>
 	<string name="inputs_single_file">Откройте папку файла %1$s, чтобы читать другие её шейдеры</string>
 	<string name="inputs_not_shader">Откройте вместо %1$s шейдер, чтобы читать в нём другие</string>
-	<string name="inputs_unread">Не удаётся прочитать эту папку: откройте её снова в боковой панели</string>
+	<string name="inputs_unread">Не удаётся прочитать эту папку: откройте её снова в разделе «Шейдеры»</string>
 	<string name="inputs_reads_already">%1$s уже читает его</string>
 	<string name="inputs_last_frame">Последний кадр, так как он читает %1$s</string>
 	<string name="search">Поиск</string>
@@ -1109,7 +1109,7 @@
 	<string name="about_report">Пожаловаться на шейдер %s через GitHub</string>
 	<string name="about_hide">Скрыть %s</string>
 	<string name="about_hide_author">Скрыть всё от %s</string>
-	<string name="about_hidden">%s скрыт</string>
+	<string name="about_hidden">Скрыто: %s</string>
 	<string name="about_hidden_author">Шейдеры автора %s скрыты</string>
 	<string name="about_not_hidden">%s сейчас нельзя скрыть</string>
 	<string name="about_not_hidden_author">Шейдеры автора %s сейчас нельзя скрыть</string>
