@@ -3,9 +3,9 @@ case examples/3D/Shadow_box/main.frag#0 8043f18b00bbec54 0d31db8bb9549730 agrees
 rename agrees
 case examples/3D/Skybox/main.frag#0 33fc59c59e292d54 3f14de1840aea777 agrees
 rename agrees
-case examples/3D/Still_life/main.frag#0 78230c82f62985c5 d943cbca30a70cc4 agrees
+case examples/3D/Still_life/main.frag#0 e41f76d818c9d31e f3c9079b2ecce8dc agrees
 rename agrees
-case examples/3D/Still_life/main.frag#1 d45601a7d6201631 65f0dea987ab34a7 agrees
+case examples/3D/Still_life/main.frag#1 72499a9970c37770 7ed9d2b7c920e93e agrees
 rename agrees
 case examples/First_steps/GLES_3/main.frag#0 885e087f1324037d c1a3a6459adca224 agrees
 rename agrees

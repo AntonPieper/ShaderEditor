@@ -13,19 +13,19 @@ inactive 4
 off 0 0 0
 on 43 1
 end
-case examples/3D/Still_life/main.frag#0 78230c82f62985c5
+case examples/3D/Still_life/main.frag#0 e41f76d818c9d31e
 clean
-active 0-2,6-39,41-65
+active 0-2,6-41,43-73
 inactive 4
 off 0 0 0
-on 63 1
+on 71 1
 end
-case examples/3D/Still_life/main.frag#1 d45601a7d6201631
+case examples/3D/Still_life/main.frag#1 72499a9970c37770
 clean
-active 0-2,6-45,48-62,64-88,90-129,131-150,152-233
+active 0-2,6-47,50-64,66-90,92-131,133-152,154-235
 inactive 4
 off 0 0 0
-on 226 1
+on 228 1
 end
 case examples/First_steps/GLES_3/main.frag#0 885e087f1324037d
 clean

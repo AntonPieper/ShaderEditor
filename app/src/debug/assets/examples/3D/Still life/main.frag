@@ -4,10 +4,12 @@ precision highp float;
 precision mediump float;
 #endif
 
-// Three solids on a table, ray marched. solids.glsl says
-// how far any point in space is from the nearest surface and how a ray
-// finds it; this file asks only that, for the light and the shadows too.
-// Change solids() there first: move one, add one.
+/// Three solids on a table, in the light of a window.
+///
+/// Drag to walk round them. They are ray marched: solids.glsl says how far
+/// any point in space is from the nearest surface and how a ray finds it;
+/// this file asks only that, for the light and the shadows too. Change
+/// solids() there first: move one, add one.
 
 // Half size: marching is work for every pixel, and soft light hides it.
 #pragma se pass scale=0.5 present=linear
@@ -58,7 +60,7 @@ void main(void) {
 	vec2 p = (gl_FragCoord.xy - 0.5 * resolution) / min(resolution.x, resolution.y);
 
 	// The eye, on a sphere around the middle of the group.
-	vec4 c = texture2D(eye, vec2(0.25, 0.5));
+	vec4 c = texture2D(eye, vec2(0.5 / 3.0, 0.5));
 	float round = 6.2831853 * (unpack(c.rg) - 0.5);
 	float up = mix(0.06, 1.2, unpack(c.ba));
 	vec3 back = vec3(sin(round) * cos(up), sin(up), cos(round) * cos(up));

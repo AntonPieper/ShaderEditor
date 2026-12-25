@@ -1,6 +1,6 @@
 examples/3D/Shadow box/main.frag 80d957f4d27f59ef
 examples/3D/Skybox/main.frag 97053b7ae040a8c8
-examples/3D/Still life/main.frag 90c10b5e37d7a614
+examples/3D/Still life/main.frag 8f7a31db81f52533
 examples/First steps/GLES 3/main.frag 125adcb94ab561a7
 examples/First steps/Loop/main.frag c442afac7f1d5c62
 examples/First steps/Plot/main.frag b53e654b4e325a4c
