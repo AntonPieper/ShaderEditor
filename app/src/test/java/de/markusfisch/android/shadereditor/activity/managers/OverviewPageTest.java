@@ -60,6 +60,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -2693,39 +2694,70 @@ public class OverviewPageTest {
 		bar.dismiss();
 	}
 
-	// A keyboard with keys goes round in the list and its bar.
+	// A keyboard with keys goes round in the list and its bar, and to the
+	// action of a message over them.
 	@Test
 	@Config(qualifiers = BESIDE)
 	public void besideTheShaderKeysReachThePageAndTheBar()
 			throws IOException {
-		assertKeysGoRound();
+		assertKeysGoRound(false);
 	}
 
 	@Test
 	public void keysReachThePageAndTheBar() throws IOException {
-		assertKeysGoRound();
+		assertKeysGoRound(false);
 	}
 
-	private void assertKeysGoRound() throws IOException {
+	@Test
+	@Config(qualifiers = BESIDE)
+	public void besideTheShaderKeysReachUndo() throws IOException {
+		assertKeysGoRound(true);
+	}
+
+	@Test
+	public void keysReachUndo() throws IOException {
+		assertKeysGoRound(true);
+	}
+
+	private void assertKeysGoRound(boolean said) throws IOException {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
 		start(12);
 		list();
 		assertTrue(rows().hasFocus());
+		List<Integer> stops = new ArrayList<>(List.of(
+				R.id.navigation_search, R.id.navigation_menu,
+				R.id.bar_code, R.id.bar_shaders, R.id.navigation_new));
+		if (said) {
+			Message.make(screen.get(), "Deleted",
+					Snackbar.LENGTH_INDEFINITE).setAction("Undo", v -> {
+			}).show();
+			settle();
+			stops.add(com.google.android.material.R.id.snackbar_action);
+		}
 		for (int way : new int[]{View.FOCUS_BACKWARD, View.FOCUS_FORWARD}) {
 			List<Integer> met = new ArrayList<>();
+			assertTrue(rows().requestFocus());
 			View at = screen.get().getWindow().getDecorView().findFocus();
-			for (int i = 0; i < 40; ++i) {
+			for (int i = 0; i < 60; ++i) {
 				met.add(at.getId());
 				at = at.focusSearch(way);
 				settle();
 				assertNotNull(way + ": " + met, at);
-				assertTrue(way + " to " + at,
-						isIn(at, view(R.id.shader_sheet)));
+				assertTrue(way + " to " + at, at.getId() != R.id.code_view);
 				at.requestFocus();
 			}
-			assertTrue(way + ": " + met, met.containsAll(List.of(
-					R.id.navigation_search, R.id.navigation_menu,
-					R.id.bar_code, R.id.bar_shaders, R.id.navigation_new)));
+			List<Integer> missed = new ArrayList<>(stops);
+			missed.removeAll(met);
+			assertEquals(way + ": " + met, List.of(), missed);
+			// Round, not to and fro: each of them as often as the others.
+			int least = Integer.MAX_VALUE;
+			int most = 0;
+			for (int stop : stops) {
+				int times = Collections.frequency(met, stop);
+				least = Math.min(least, times);
+				most = Math.max(most, times);
+			}
+			assertTrue(way + ": " + met, most <= least + 1);
 		}
 	}
 
