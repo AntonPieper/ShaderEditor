@@ -503,7 +503,7 @@ public final class OpenProject {
 		project.kept = new Selection(project.shown, null, 0,
 				project.openedFiles.version());
 		project.running = project.findRunning(Map.of(),
-				project.journaled(), null);
+				project.journaled(), null, null);
 		return project;
 	}
 
@@ -4085,9 +4085,10 @@ public final class OpenProject {
 		Map<ProjectPath, Text> snapshot = snapshot();
 		Set<ProjectPath> journaled = journaled();
 		ProjectPath now = running;
+		ProjectPath chosen = this.chosen;
 		worker.execute(() -> {
 			ProjectPath found = Room.orElse(() ->
-					findRunning(snapshot, journaled, now), now);
+					findRunning(snapshot, journaled, chosen, now), now);
 			main.execute(() -> {
 				if (choice != this.choice) {
 					then.run();
@@ -4113,15 +4114,17 @@ public final class OpenProject {
 	// The one rule: the file last chosen with Run this file if it still
 	// exists, else the entry of a valid manifest, else main.frag, else
 	// nothing. It asks only whether a file exists, never what is in it; now
-	// where this device has not the memory to read the manifest. On the
-	// worker.
+	// where this device has not the memory to read the manifest. The session
+	// is asked only where nothing was chosen since the project was opened:
+	// it gets a choice later while it still writes. On the worker.
 	private ProjectPath findRunning(Map<ProjectPath, Text> snapshot,
-			Set<ProjectPath> journaled, ProjectPath now) {
+			Set<ProjectPath> journaled, ProjectPath chosen,
+			ProjectPath now) {
 		if (lone != null) {
 			return lone;
 		}
 		Edited files = new Edited(snapshot, journaled);
-		ProjectPath found = sessions.running(id);
+		ProjectPath found = chosen != null ? chosen : sessions.running(id);
 		if (found == null || !files.has(found)) {
 			found = null;
 			ProjectParseResult<ProjectManifest> manifest = null;

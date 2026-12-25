@@ -3247,6 +3247,28 @@ public class OpenProjectTest {
 				new ProjectSessions(sessionsDir).running(id));
 	}
 
+	// The session writes one thing at a time: it still names the shader
+	// before when the end of the rename looks for what runs.
+	@Test
+	public void aShaderChosenWhileItIsRenamedStillRuns()
+			throws IOException {
+		write("a.frag", SHADER);
+		write("b.frag", SHADER);
+		OpenProject project = open();
+		project.runThisFile(path("a.frag"));
+		settle();
+
+		project.rename(path("b.frag"), path("c.frag"), done -> {
+		});
+		project.remember();
+		project.runThisFile(path("b.frag"));
+		settle();
+
+		assertEquals(path("c.frag"), project.running());
+		assertEquals(path("c.frag"),
+				new ProjectSessions(sessionsDir).running(id));
+	}
+
 	@Test
 	public void buildAskedBeforeAnotherEntryIsNotDelivered()
 			throws IOException {
