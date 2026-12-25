@@ -56,6 +56,22 @@ public class MarkdownToolTest {
 	}
 
 	@Test
+	public void onePairGoesAroundWhatPartlyHasIt() {
+		assertApply(MarkdownTool.BOLD, "|a **b** c|", "**|a b c|**");
+		assertApply(MarkdownTool.BOLD, "|**a** b|", "**|a b|**");
+		assertApply(MarkdownTool.CODE, "|a `b` c|", "`|a b c|`");
+		assertApply(MarkdownTool.BOLD, "a **b|b** c|", "a **b|b c|**");
+	}
+
+	@Test
+	public void codeRulesAndBlankLinesTakeNoMarks() {
+		assertApply(MarkdownTool.BOLD,
+				"|a\n  \n```\nx;\n```\n---\nb|",
+				"**|a**\n  \n```\nx;\n```\n---\n**b|**");
+		assertApply(MarkdownTool.BOLD, "|> - one|", "|> - **one|**");
+	}
+
+	@Test
 	public void listGoesOnAndOffForAllLinesSelected() {
 		assertApply(MarkdownTool.LIST, "Us|e", "- Us|e");
 		assertApply(MarkdownTool.LIST, "- Us|e", "Us|e");

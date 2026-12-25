@@ -22,6 +22,8 @@ public enum MarkdownTool {
 	private static final Pattern ITEM = Pattern.compile(
 			"^([ \\t]*)([-*+]|(\\d{1,9})([.)]))(?:[ \\t]+|$)");
 	private static final Pattern QUOTE = Pattern.compile("^ {0,3}>[ \\t]?");
+	private static final Pattern RULE = Pattern.compile(
+			"^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$");
 
 	// What it finds where it is on in a line, and what it puts around.
 	private final Pattern span;
@@ -301,12 +303,21 @@ public enum MarkdownTool {
 			parts.add(words);
 			return parts;
 		}
-		for (int n = text.lineOf(words[0]); n <= text.lineOf(words[1]); ++n) {
+		int first = text.lineOf(words[0]);
+		boolean fenced = isFenced(text, first);
+		for (int n = first; n <= text.lineOf(words[1]); ++n) {
 			String line = text.line(n);
+			// Code and rules take no marks.
+			boolean fence = isFence(line);
+			boolean bare = fenced || fence || RULE.matcher(line).find();
+			fenced ^= fence;
+			if (bare) {
+				continue;
+			}
 			int from = Math.max(words[0],
 					text.lineStart(n) + marksLength(line));
 			int to = Math.min(words[1], text.lineStart(n) + line.length());
-			if (to > from) {
+			if (to > from && !text.substring(from, to).trim().isEmpty()) {
 				parts.add(new int[]{from, to});
 				if (this == LINK) {
 					break;
@@ -316,21 +327,55 @@ public enum MarkdownTool {
 		return parts;
 	}
 
+	// Of all the marks a line starts with, one behind the other.
 	private static int marksLength(String line) {
-		for (Pattern marks : new Pattern[]{MARKS, ITEM, QUOTE}) {
-			Matcher m = marks.matcher(line);
-			if (m.find()) {
-				return m.end();
+		int length = 0;
+		for (boolean found = true; found; ) {
+			found = false;
+			for (Pattern marks : new Pattern[]{MARKS, ITEM, QUOTE}) {
+				Matcher m = marks.matcher(line.substring(length));
+				if (m.find() && m.end() > 0) {
+					length += m.end();
+					found = true;
+				}
 			}
 		}
-		return 0;
+		return length;
+	}
+
+	// Takes the marks of the spans out of each part, which grows to hold
+	// those it only cuts into, so that one pair goes around it all.
+	private void clear(Document document, List<int[]> parts) {
+		for (int i = parts.size(); i-- > 0; ) {
+			int[] part = parts.get(i);
+			Text text = document.text();
+			int n = text.lineOf(part[0]);
+			int start = text.lineStart(n);
+			List<int[]> inner = new ArrayList<>();
+			Matcher m = span.matcher(text.line(n));
+			while (m.find()) {
+				if (start + m.start() < part[1] &&
+						start + m.end() > part[0]) {
+					part[0] = Math.min(part[0], start + m.start());
+					part[1] = Math.max(part[1], start + m.end());
+					inner.add(new int[]{start + m.start(), start + m.end(),
+							start + m.start(1), start + m.end(1)});
+				}
+			}
+			if (!inner.isEmpty()) {
+				int removed = document.text().length();
+				takeOff(document, inner);
+				removed -= document.text().length();
+				part[1] -= removed;
+				for (int k = i + 1; k < parts.size(); ++k) {
+					parts.get(k)[0] -= removed;
+					parts.get(k)[1] -= removed;
+				}
+			}
+		}
 	}
 
 	private void wrap(Document document, List<int[]> parts) {
-		Document.Selection selection = document.selection();
-		int anchor = selection.anchor();
-		int head = selection.head();
-		int length = around.length();
 		// Those that have it already keep the one.
 		List<int[]> bare = new ArrayList<>();
 		for (int[] part : parts) {
@@ -338,6 +383,13 @@ public enum MarkdownTool {
 				bare.add(part);
 			}
 		}
+		if (!document.selection().isEmpty()) {
+			clear(document, bare);
+		}
+		Document.Selection selection = document.selection();
+		int anchor = selection.anchor();
+		int head = selection.head();
+		int length = around.length();
 		for (int i = bare.size(); i-- > 0; ) {
 			int[] part = bare.get(i);
 			document.replace(part[1], part[1], Text.of(around));
