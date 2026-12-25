@@ -227,12 +227,16 @@ final class CloneScreen {
 					? git.activity.getString(R.string.git_unreachable, clone.host)
 					: git.activity.getString(R.string.git_no_connection);
 			case BROKEN -> git.activity.getString(R.string.git_broken);
+			case HOST_ED25519 -> git.activity.getString(
+					R.string.git_host_ed25519, clone.host);
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
 			case OTHER -> git.activity.getString(R.string.git_not_cloned,
 					clone.reason);
-			// Said elsewhere, or of Pull and Commit alone.
-			case NO_REPOSITORY, CANCELLED, MERGE_OPEN, CHANGED, KEY_NEW,
-					KEY_UNKNOWN, HOST_UNKNOWN, HOST_CHANGED -> null;
+			// Said elsewhere, or not of a clone.
+			case NO_REPOSITORY, CANCELLED, MERGE_OPEN, CHANGED, UNSAVED,
+					FILE_AND_FOLDER, SUBMODULE, IN_PLACE_OF_FOLDER, UNRELATED,
+					BEHIND, PARTED, KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY,
+					HOST_UNKNOWN, HOST_CHANGED -> null;
 		};
 	}
 

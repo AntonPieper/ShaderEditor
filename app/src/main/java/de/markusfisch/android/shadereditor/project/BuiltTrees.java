@@ -6,6 +6,7 @@ import java.util.BitSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -233,6 +234,31 @@ public final class BuiltTrees implements BuiltLines {
 		return built;
 	}
 
+	// A warning for every global a program reads that nothing gives a value
+	// (ShaderTree.unsetGlobals), at its declaration and each once; sentence
+	// takes its name and its zero. Null once not wanted, which is asked
+	// before every program.
+	List<ProjectDiagnostic> unsetGlobals(String sentence,
+			OpenProject.Wanted wanted) {
+		List<ProjectDiagnostic> found = new ArrayList<>();
+		for (Program program : programs) {
+			if (!wanted.wanted()) {
+				return null;
+			}
+			for (ShaderTree.Unset global : program.tree.unsetGlobals()) {
+				Place at = program.place(global.at(), global.at());
+				if (at != null) {
+					found.add(new ProjectDiagnostic(
+							ProjectDiagnostic.Severity.WARNING,
+							String.format(Locale.ROOT, sentence,
+									global.name(), global.zero()),
+							at.file(), at.line() + 1));
+				}
+			}
+		}
+		return ProjectDiagnostic.distinct(found);
+	}
+
 	// Without the trees, so that what keeps it does not keep them.
 	public BuiltLines lines() {
 		BuiltTrees lines = new BuiltTrees();
@@ -251,12 +277,12 @@ public final class BuiltTrees implements BuiltLines {
 	 * not compiled.
 	 */
 	@Override
-	public List<Integer> off(ProjectPath file, int glesVersion) {
+	public List<Integer> off(ProjectPath file, int language) {
 		Set<Integer> off = null;
 		for (Program program : programs) {
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();
 			boolean compiles = CompiledSource.compiles(
-					program.compiled.version(), glesVersion);
+					program.compiled.version(), language);
 			Set<Integer> lines = new TreeSet<>();
 			boolean has = false;
 			for (int n = 0; n < origins.size(); ++n) {
@@ -292,12 +318,12 @@ public final class BuiltTrees implements BuiltLines {
 	 * twice, as a file included twice, cannot tell which the driver meant.
 	 */
 	@Override
-	public Place located(ProjectPath file, int line, int glesVersion,
+	public Place located(ProjectPath file, int line, int language,
 			boolean semicolon) {
 		Place found = null;
 		for (Program program : programs) {
 			if (!CompiledSource.compiles(program.compiled.version(),
-					glesVersion)) {
+					language)) {
 				continue;
 			}
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();

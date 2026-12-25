@@ -16,6 +16,7 @@
 	<string name="git_no_repository">%s 在此地址上没有公开仓库</string>
 	<string name="git_no_connection">无网络连接</string>
 	<string name="git_unreachable">无法访问 %s</string>
+	<string name="git_host_ed25519">%s 只提供 Ed25519 主机密钥，此应用无法验证</string>
 	<string name="git_broken">连接中断。未保留任何内容</string>
 	<string name="git_no_storage">存储空间不足。未保留任何内容</string>
 	<string name="git_not_cloned">克隆失败：%s</string>
@@ -83,4 +84,88 @@
 	<plurals name="git_more_files">
 		<item quantity="other">还有 %d 个文件</item>
 	</plurals>
+	<string name="git_push">推送</string>
+	<string name="git_pushing">正在推送 %s…</string>
+	<string name="git_not_pushed_offline">推送失败：无网络连接</string>
+	<string name="git_not_pushed">推送失败：%s</string>
+	<string name="git_behind">%s 上有更新的提交</string>
+	<string name="git_parted">%s 和本机都有新的提交。你的提交保留在本机。</string>
+	<string name="git_pushed_branch">已推送：%s</string>
+	<string name="git_key_write_push">推送需要写入权限：请在那里允许。</string>
+	<string name="git_key_read_only">%s 不允许使用此密钥推送</string>
+	<string name="git_key_write_again">此密钥需要写入权限。如果那里已有此密钥但没有该权限，请将其删除后重新添加。</string>
+	<plurals name="git_pushed">
+		<item quantity="other">已推送：%d 个提交</item>
+	</plurals>
+	<string name="git_merge">合并</string>
+	<string name="git_merge_more">合并…</string>
+	<string name="git_continue_merge">继续合并</string>
+	<string name="git_abort_merge">中止合并</string>
+	<string name="git_abort_ask">中止合并？</string>
+	<string name="git_abort_what">此次合并涉及的文件将恢复到你最近一次提交的状态。你已做的选择会丢失。你的提交和其他改动会保留。</string>
+	<string name="git_merge_aborted">合并已中止</string>
+	<string name="git_this_phone">这部手机</string>
+	<string name="git_decide">待选择</string>
+	<string name="git_decided">已选择</string>
+	<string name="git_merged">已合并</string>
+	<string name="git_keep_it">保留</string>
+	<string name="git_delete_it">删除</string>
+	<string name="git_changed_phone">在这部手机上有改动</string>
+	<string name="git_changed_at">在 %s 上有改动</string>
+	<string name="git_deleted_phone">在这部手机上已删除</string>
+	<string name="git_deleted_at">在 %s 上已删除</string>
+	<string name="git_commit_push">提交并推送</string>
+	<string name="git_pull_push">拉取并推送</string>
+	<string name="git_merged_pushed">已合并并推送</string>
+	<string name="git_merged_offline">已合并，推送失败：无网络连接</string>
+	<string name="git_merged_not_pushed">已合并，推送失败：%s</string>
+	<string name="git_not_merged">合并失败：%s</string>
+	<string name="git_has_unsaved">%s 有未保存的文本</string>
+	<string name="git_unrelated">那里的历史与这里的没有共同的提交</string>
+	<string name="git_overwrite_ask">%s 与两边的版本都不同</string>
+	<string name="git_overwrite_what">文件中现在的内容将会丢失。</string>
+	<string name="git_overwrite">覆盖</string>
+	<string name="git_leave_it">保持原样</string>
+	<string name="git_file_and_folder">%s 在一边是文件，在另一边是文件夹。请重命名你这边的，提交后再次拉取</string>
+	<string name="git_submodule">两边都改动了子模块 %s。请在电脑上用 Git 合并它，然后再次拉取</string>
+	<string name="git_in_place_of_folder">文件 %s 占用了文件夹应在的位置。请重命名它，然后重试</string>
+	<plurals name="git_pulled_merged">
+		<item quantity="other">已拉取并合并：%d 个文件有改动</item>
+	</plurals>
+	<plurals name="git_merged_files">
+		<item quantity="other">另外 %d 个文件，由 Git 合并</item>
+	</plurals>
+	<plurals name="git_merged_waiting">
+		<item quantity="other">已合并：%d 个提交待推送</item>
+	</plurals>
+	<string name="git_next_conflict">下一处冲突</string>
+	<string name="git_previous_conflict">上一处冲突</string>
+	<string name="git_conflict_of">冲突 %1$d / %2$d</string>
+	<string name="git_no_conflicts">没有冲突了</string>
+	<string name="git_mark_left">第 %d 行还留有 Git 的标记</string>
+	<string name="git_go_there">转到该行</string>
+	<string name="git_save_next">保存，下一个文件</string>
+	<string name="git_save_commit">保存，提交…</string>
+	<string name="git_both">两者</string>
+	<string name="git_combine">组合</string>
+	<string name="git_combined">已组合</string>
+	<string name="git_keep">保留：%s</string>
+	<string name="git_kept">已保留：%s</string>
+	<string name="git_band_drawn">画面所用</string>
+	<string name="git_band_before">双方更改之前</string>
+	<string name="git_end_of_conflict">冲突结束</string>
+	<string name="git_rest">文件其余部分：%s</string>
+	<string name="git_bring_back">恢复此文件的冲突</string>
+	<string name="git_all_files_more">所有文件…</string>
+	<plurals name="git_conflicts">
+		<item quantity="other">%d 处冲突</item>
+	</plurals>
+	<plurals name="git_more_conflicts">
+		<item quantity="other">还有 %d 处冲突</item>
+	</plurals>
+	<string name="git_marks_are_text">这些标记属于正文</string>
+	<string name="git_community_new">在 GitHub 上新建 Community 条目</string>
+	<string name="git_community_mine">我在 GitHub 上的 Community 条目</string>
+	<string name="git_community_never_pushed">尚未推送任何内容，其他人什么也看不到。</string>
+	<string name="git_community_not_pushed">还有内容未推送，其他人看到的是旧版本。</string>
 </resources>

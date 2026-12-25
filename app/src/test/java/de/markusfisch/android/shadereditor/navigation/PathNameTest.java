@@ -31,4 +31,14 @@ public class PathNameTest {
 	private static String telling(String path) {
 		return path.substring(PathName.start(path), PathName.end(path));
 	}
+
+	@Test
+	public void aMainFileIsCalledAsWhatItIsTheMainFileOf() {
+		assertEquals("Sand", PathName.called("Toys/Sand/main.frag", "Mine"));
+		assertEquals("grain.frag",
+				PathName.called("Toys/Sand/grain.frag", "Mine"));
+		assertEquals("Mine", PathName.called("main.frag", "Mine"));
+		assertEquals("main.frag", PathName.called("main.frag", null));
+		assertEquals("plain.frag", PathName.called("plain.frag", "Mine"));
+	}
 }

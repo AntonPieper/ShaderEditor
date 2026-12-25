@@ -34,7 +34,7 @@ public final class InsertTexture {
 	}
 
 	/**
-	 * The file in the editor, as Insert as texture asks: its path from
+	 * The file in the editor, as Add to shader asks: its path from
 	 * the root, its text, its language, whether its text defines what
 	 * it starts at as its project knows (null while that is not
 	 * known), and whether the running shader includes it. Whether its
@@ -119,7 +119,7 @@ public final class InsertTexture {
 			"texture2DLod", "textureCube", "textureLod", "textureSize",
 			"texelFetch", "main");
 
-	/** Whether Insert as texture is offered, and else why not. */
+	/** Whether Add to shader is offered, and else why not. */
 	public enum Offer {
 		/** The two lines can be added to the file in the editor. */
 		OFFERED,
@@ -178,7 +178,7 @@ public final class InsertTexture {
 		return offer(now, image);
 	}
 
-	/** What Add input does with the lines it chose. */
+	/** What Add to shader does with the lines it chose. */
 	public enum Bringing {
 		/** They go in as they are: they read a word and need no file. */
 		PLACE,
@@ -189,7 +189,7 @@ public final class InsertTexture {
 	}
 
 	/**
-	 * What Add input does with statement, for a file that may be read-only:
+	 * What Add to shader does with statement, for a file that may be read-only:
 	 * only Notes writes files whatever the folder holds.
 	 */
 	public static Bringing bringing(String statement, boolean readOnly) {
@@ -298,6 +298,10 @@ public final class InsertTexture {
 					directive.input() != null && directive.input().frame() ==
 					HostDirective.Frame.PREVIOUS)) {
 				inputs.addAll(directive.paths());
+			} else if (sameFrame && directive.target() != null &&
+					directive.target().tiles() != null) {
+				// Drawn before it as well.
+				inputs.add(directive.target().tiles());
 			}
 		}
 		return inputs;

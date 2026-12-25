@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -29,7 +30,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -38,7 +38,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -78,15 +77,6 @@ public class LibraryRemoveTest {
 		field.set(null, null);
 	}
 
-	// Runs what the queue of the projects posts until done.
-	private static void until(BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(0);
-		}
-	}
-
 	private <T> T queued(java.util.function.Function<ProjectStore, T> task) {
 		List<T> made = new ArrayList<>();
 		projects.change(projects.libraryKey(), store -> {
@@ -94,7 +84,7 @@ public class LibraryRemoveTest {
 			return new ProjectStore.Done(null);
 		}, done -> {
 		});
-		until(() -> !made.isEmpty());
+		until("the shader made", () -> !made.isEmpty());
 		return made.get(0);
 	}
 
@@ -129,25 +119,20 @@ public class LibraryRemoveTest {
 			holds.hold(opened);
 			holds.release(opened);
 		});
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 		write("Sun/main.frag", MAIN);
 		write("Sun/lib/noise/noise.glsl", "float changed;\n");
 		write("Sun/lib/noise/.notes", "mine\n");
 		write("Sun/lib/noise/deep/more.glsl", "float more;\n");
 		write("Sun/lib/glow/glow.glsl", "#include <noise/noise.glsl>\n");
 		holds.look(projects.libraryKey(), it -> project = it.project());
-		until(() -> project != null);
+		until("the project opened", () -> project != null);
 
 		actions = new FolderActions(activity, holds,
 				new FolderActions.Host() {
 					@Override
 					public void open(@NonNull String key,
 							@NonNull ProjectPath path) {
-					}
-
-					@Override
-					public void showNew(@NonNull String key,
-							@NonNull ProjectPath folder) {
 					}
 
 					@Override
@@ -186,9 +171,9 @@ public class LibraryRemoveTest {
 		actions.remove(projects.libraryKey(), project, NOISE);
 		AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
 		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
-		until(delete::isEnabled);
+		until("Delete enabled", delete::isEnabled);
 		// The wallpaper is asked first.
-		until(() -> message(question).contains("main.frag"));
+		until("that main.frag is named", () -> message(question).contains("main.frag"));
 		return question;
 	}
 
@@ -212,7 +197,7 @@ public class LibraryRemoveTest {
 	public void aTapBesideTheDeleteQuestionLeavesItStanding() {
 		open();
 		actions.delete(projects.libraryKey(), project, NOISE, "noise", true);
-		until(() -> ShadowDialog.getLatestDialog() != null);
+		until("the dialog", () -> ShadowDialog.getLatestDialog() != null);
 
 		assertFalse(Shadows.shadowOf(ShadowDialog.getLatestDialog())
 				.isCancelableOnTouchOutside());
@@ -228,7 +213,7 @@ public class LibraryRemoveTest {
 				asked.contains("line 1 of main.frag") &&
 				asked.contains("line 1 of glow.glsl"));
 		question.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-		until(() -> changed[0]);
+		until("the change", () -> changed[0]);
 		assertEquals(List.of("noise deleted"), told);
 		assertNull(read("Sun/lib/noise/noise.glsl"));
 		assertNull(read("Sun/lib/noise/.notes"));
@@ -264,7 +249,7 @@ public class LibraryRemoveTest {
 		open();
 		project.close();
 		actions.remove(projects.libraryKey(), project, NOISE);
-		until(() -> true);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		assertEquals(List.of(
 				"noise cannot be deleted: the folder was closed"), told);
 		assertNull(ShadowDialog.getLatestDialog());
@@ -280,7 +265,7 @@ public class LibraryRemoveTest {
 					"", "main.frag", new LibraryAdding.Look(null,
 							List.of(new LibraryAdding.Include("noise.glsl",
 									List.of())), "noise.glsl", List.of(), null,
-							null, there), files -> {
+							null, there, List.of()), files -> {
 					}, () -> {
 					});
 			assertEquals(there != null ? View.VISIBLE : View.GONE,
@@ -297,7 +282,7 @@ public class LibraryRemoveTest {
 		LibraryAdding.Look look = new LibraryAdding.Look(null,
 				List.of(new LibraryAdding.Include("noise.glsl", List.of())),
 				"noise.glsl", List.of(), null, null,
-				ProjectPath.of("lib/noise"));
+				ProjectPath.of("lib/noise"), List.of());
 		for (int id : new int[]{R.id.library_remove, R.id.library_add}) {
 			int[] asked = {0};
 			BottomSheetDialog dialog = LibrarySheet.show(activity, "noise",

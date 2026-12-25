@@ -13,19 +13,19 @@ inactive 4
 off 0 0 0
 on 43 1
 end
-case examples/3D/Still_life/main.frag#0 91d4ab9d23b30a6d
+case examples/3D/Still_life/main.frag#0 78230c82f62985c5
 clean
-active 0-2,6-38,40-64
+active 0-2,6-39,41-65
 inactive 4
 off 0 0 0
-on 62 1
+on 63 1
 end
-case examples/3D/Still_life/main.frag#1 8cc61dadfa15830e
+case examples/3D/Still_life/main.frag#1 d78758d4291b7a57
 clean
-active 0-2,6-40,43-57,59-82,84-123,125-144,146-227
+active 0-2,6-41,44-58,60-84,86-125,127-146,148-229
 inactive 4
 off 0 0 0
-on 220 1
+on 222 1
 end
 case examples/First_steps/GLES_3/main.frag#0 885e087f1324037d
 clean
@@ -41,12 +41,12 @@ inactive 4
 off 0 0 0
 on 55 1
 end
-case examples/First_steps/Plot/main.frag#0 ca663febeb1579a0
+case examples/First_steps/Plot/main.frag#0 3374fa49d4055bab
 clean
-active 0-2,6-56,58,61,63,66,69,71,73,75,77-80,84-87,90,92,94-132,134-238,240-250
+active 0-2,6-59,61,64,66,69,72,74,76,78,80-83,87-90,93,95,97-136,138-242,244-254
 inactive 4
 off 0 0 0
-on 228 1
+on 232 1
 end
 case examples/First_steps/Shapes/main.frag#0 44f6c384aa539fab
 clean
@@ -69,26 +69,26 @@ inactive 4
 off 0 0 0
 on 57 1
 end
-case examples/Patterns/Blobs/main.frag#0 28cd5f50844b0ed2
+case examples/Patterns/Blobs/main.frag#0 c97192a8292d2217
 clean
-active 0-2,6-39,41-64,67-81,83-98,100-133,135-140
+active 0-2,6-41,43-67,70-84,86-104,106-139,141-146
 inactive 4
 off 0 0 0
-on 133 1
+on 139 1
 end
-case examples/Patterns/Julia/main.frag#0 ab1e165a9624aa0b
+case examples/Patterns/Julia/main.frag#0 c47b534cbe41e1d3
 clean
-active 0-2,6-37,39-56,58-76
+active 0-2,6-38,40-57,59-77
 inactive 4
 off 0 0 0
-on 73 1
+on 74 1
 end
-case examples/Patterns/Julia/main.frag#1 338c93c49287f0e3
+case examples/Patterns/Julia/main.frag#1 2e17dc196b5aa8e0
 clean
-active 0-2,6-36,39-53,55-78,80-97,99-155
+active 0-2,6-37,40-54,56-80,82-99,101-157
 inactive 4
 off 0 0 0
-on 149 1
+on 151 1
 end
 case examples/Patterns/Swirl/main.frag#0 957e948a41c50ca8
 clean
@@ -97,12 +97,12 @@ inactive 4
 off 0 0 0
 on 48 1
 end
-case examples/Simulations/Electric_Fade/main.frag#0 6ae33af8147c4f87
+case examples/Simulations/Electric_Fade/main.frag#0 81ca3341ea8b1a45
 clean
-active 0-2,6-33,36-50,52-141
+active 0-2,6-34,37-51,53-142
 inactive 4
 off 0 0 0
-on 137 1
+on 138 1
 end
 case examples/Simulations/Game_of_Life/main.frag#0 5092435d4f0dbf2e
 clean
@@ -118,33 +118,33 @@ inactive 6
 off 1 1 0
 on 33 0
 end
-case examples/Simulations/Game_of_Life/main.frag#2 7ef7f74a8d07d269
+case examples/Simulations/Game_of_Life/main.frag#2 e7f5519190329852
 clean
-active 0-2,6-34,37-51,53-58
+active 0-2,6-35,38-52,54-59
 inactive 4
 off 0 0 0
-on 54 1
+on 55 1
 end
-case examples/Simulations/Sand/main.frag#0 99d352bb3291de57
+case examples/Simulations/Sand/main.frag#0 d73ce5f3cca50ff5
 clean
-active 0-3,7-50,53-67,69-188
+active 0-3,7-51,54-68,70-193
 inactive 5
 off 0 0 0
-on 184 1
+on 189 1
 end
-case examples/Simulations/Sand/main.frag#1 12e91ff0f9e672f9
+case examples/Simulations/Sand/main.frag#1 f19ee7bf496742a5
 clean
-active 0-2,6-36,39-53,55-89
+active 0-2,6-37,40-54,56-91
 inactive 4
 off 0 0 0
-on 85 1
+on 87 1
 end
-case examples/Simulations/Sand/main.frag#2 f6572a194618e004
+case examples/Simulations/Sand/main.frag#2 193adf2253ec223b
 clean
-active 0-2,6-33,36-50,52-62
+active 0-2,6-34,37-51,53-63
 inactive 4
 off 0 0 0
-on 58 1
+on 59 1
 end
 case examples/Touch_&_tilt/Back_camera/main.frag#0 21090adc61afbeb8
 clean
@@ -160,12 +160,12 @@ inactive 4
 off 0 0 0
 on 52 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#0 01b8ad75a43228cd
+case examples/Touch_&_tilt/Bloom/main.frag#0 4e3b6a92c4065a71
 clean
-active 0-2,6-32,35-49,51-144
+active 0-2,6-33,36-50,52-145
 inactive 4
 off 0 0 0
-on 140 1
+on 141 1
 end
 case examples/Touch_&_tilt/Bloom/main.frag#1 d879b5c16d7f2915
 clean
@@ -188,12 +188,12 @@ inactive 4
 off 0 0 0
 on 45 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#4 13a9ae013bc0f201
+case examples/Touch_&_tilt/Bloom/main.frag#4 adf459fda437c2f4
 clean
-active 0-2,6-39,42-56,58-78
+active 0-2,6-40,43-57,59-79
 inactive 4
 off 0 0 0
-on 74 1
+on 75 1
 end
 case examples/Touch_&_tilt/Clock/main.frag#0 4a4c0d0f80af2a4b
 clean
@@ -251,12 +251,12 @@ inactive 4
 off 0 0 0
 on 48 1
 end
-case examples/Wallpapers/Contours/main.frag#0 b6564bceb05e132c
+case examples/Wallpapers/Contours/main.frag#0 a531de2730fdd34f
 clean
-active 0-2,6-36,39-53,55-94,97-141
+active 0-2,6-37,40-54,56-101,104-148
 inactive 4
 off 0 0 0
-on 135 1
+on 142 1
 end
 case examples/Wallpapers/Horizon/main.frag#0 39a4d53035477e5c
 clean
@@ -265,12 +265,12 @@ inactive 4
 off 0 0 0
 on 97 1
 end
-case examples/Wallpapers/Ink/main.frag#0 3924da7898891e65
+case examples/Wallpapers/Ink/main.frag#0 ba35d4b812b6cbdc
 clean
-active 0-2,6-41,44-58,60-75,77-121,123-125,127-138
+active 0-2,6-42,45-59,61-79,81-133,135-137,139-150
 inactive 4
 off 0 0 0
-on 131 1
+on 143 1
 end
 case examples/Wallpapers/Ink/main.frag#1 6b1eb7dfc1e34e79
 clean
@@ -279,54 +279,54 @@ inactive 4
 off 0 0 0
 on 24 1
 end
-case examples/Wallpapers/Ink/main.frag#2 8ee41b28cfa70902
+case examples/Wallpapers/Ink/main.frag#2 d5f50b57bcc317e4
 clean
-active 0-2,6-34,37-51,53-68,70-76,78-80
-inactive 4
-off 0 0 0
-on 74 1
-end
-case examples/Wallpapers/Night_city/main.frag#0 570ae2b39816ca4a
-clean
-active 0-2,6-37,40-54,56-79,81-197
-inactive 4
-off 0 0 0
-on 192 1
-end
-case examples/Wallpapers/Rain/main.frag#0 c51a6326131c54fe
-clean
-active 0-2,6-34,37-51,53-104
-inactive 4
-off 0 0 0
-on 100 1
-end
-case examples/Wallpapers/Rain/main.frag#1 ac3799163ebc881c
-clean
-active 0-2,6-39,42-56,58-141
-inactive 4
-off 0 0 0
-on 137 1
-end
-case examples/Wallpapers/Rain/main.frag#2 4d5080ffe9645092
-clean
-active 0-2,6-41,44-58,60-94
-inactive 4
-off 0 0 0
-on 90 1
-end
-case examples/Wallpapers/Silk/main.frag#0 d0b50901f61d2886
-clean
-active 0-2,6-45
-inactive 4
-off 0 0 0
-on 44 1
-end
-case examples/Wallpapers/Silk/main.frag#1 ef3591cd225ac29c
-clean
-active 0-2,6-37,40-54,56-82
+active 0-2,6-35,38-52,54-72,74-80,82-84
 inactive 4
 off 0 0 0
 on 78 1
+end
+case examples/Wallpapers/Night_city/main.frag#0 4370c492606df226
+clean
+active 0-2,6-38,41-55,57-80,82-198
+inactive 4
+off 0 0 0
+on 193 1
+end
+case examples/Wallpapers/Rain/main.frag#0 3e97b8df232f0c43
+clean
+active 0-2,6-35,38-52,54-105
+inactive 4
+off 0 0 0
+on 101 1
+end
+case examples/Wallpapers/Rain/main.frag#1 735605d9b788947b
+clean
+active 0-2,6-40,43-57,59-148
+inactive 4
+off 0 0 0
+on 144 1
+end
+case examples/Wallpapers/Rain/main.frag#2 08490ebbc02f25cb
+clean
+active 0-2,6-42,45-59,61-96
+inactive 4
+off 0 0 0
+on 92 1
+end
+case examples/Wallpapers/Silk/main.frag#0 315cd2d3dd925169
+clean
+active 0-2,6-50
+inactive 4
+off 0 0 0
+on 49 1
+end
+case examples/Wallpapers/Silk/main.frag#1 46d433748b18afdc
+clean
+active 0-2,6-38,41-55,57-84
+inactive 4
+off 0 0 0
+on 80 1
 end
 case raw/default_shader.glsl#0 687e5ac042456316
 clean
@@ -334,6 +334,13 @@ active 0-2,6-15,18-20,23-29
 inactive 4
 off 0 0 0
 on 24 1
+end
+case raw/first_steps.glsl#0 60433ede587cc9f7
+clean
+active 0-3,7-20,22-24,26-36,38-39
+inactive 5
+off 0 0 0
+on 35 1
 end
 case raw/new_shader.glsl#0 4a6ad421ac385937
 clean

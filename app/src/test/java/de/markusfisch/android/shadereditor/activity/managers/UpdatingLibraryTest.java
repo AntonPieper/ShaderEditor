@@ -14,19 +14,27 @@ import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.Index;
+import de.markusfisch.android.shadereditor.community.PublishedLibrary;
+import de.markusfisch.android.shadereditor.community.Site;
+import de.markusfisch.android.shadereditor.community.SiteLibrary;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
 
 public class UpdatingLibraryTest {
@@ -52,10 +60,16 @@ public class UpdatingLibraryTest {
 	private File root;
 	private Runnable undo;
 	private boolean full;
+	private boolean half;
 	private int held;
 	private LibraryUpdate.Compared compared;
 	private LibraryUpdateSheet.Chosen chosen;
 	private UpdatingLibrary updating;
+	// What the site was asked for, what it answers, and when.
+	private final List<String> asked = new ArrayList<>();
+	private PublishedLibrary site;
+	private Site.Failure down;
+	private Runnable waits;
 
 	private final UpdatingLibrary.Asker asker = new UpdatingLibrary.Asker() {
 		@Override
@@ -74,6 +88,11 @@ public class UpdatingLibraryTest {
 			told.add("show " + project);
 			compared = found;
 			chosen = then;
+		}
+
+		@Override
+		public boolean isHalf() {
+			return half;
 		}
 
 		@Override
@@ -119,6 +138,12 @@ public class UpdatingLibraryTest {
 			}
 
 			@Override
+			public void unsaved(String key,
+					FileTexts.Callback<Set<ProjectPath>> done) {
+				done.done(Set.of());
+			}
+
+			@Override
 			public void changed(String key) {
 			}
 
@@ -128,6 +153,12 @@ public class UpdatingLibraryTest {
 						: message == R.string.library_same ? "same "
 						: message == R.string.library_not_put_back
 								? "not undone "
+						: message == R.string.library_is_version
+								? "version " + args[1] + " "
+						: message == R.string.library_up_to_date ? "current "
+						: message == R.string.library_renamed
+								? "now " + args[1] + " "
+						: message == R.string.library_gone ? "gone "
 						: message == R.string.library_half ? "half "
 						: message == R.string.library_not_updated
 								? "not updated " : "cannot compare ") + args[0]);
@@ -150,6 +181,10 @@ public class UpdatingLibraryTest {
 			public void main(Runnable task) {
 				queue.add(task);
 			}
+		}, (id, above, done) -> {
+			asked.add(id + " above " + above);
+			waits = () -> done.done(site, down);
+			return () -> asked.add("ended");
 		});
 	}
 
@@ -164,6 +199,10 @@ public class UpdatingLibraryTest {
 	}
 
 	private void run() {
+		run(false);
+	}
+
+	private void run(boolean busy) {
 		disk.settle();
 		while (!queue.isEmpty() || working > 0) {
 			try {
@@ -174,7 +213,7 @@ public class UpdatingLibraryTest {
 			disk.settle();
 		}
 		assertEquals("holds left", 0, held);
-		assertFalse(updating.isBusy());
+		assertEquals(busy, updating.isBusy());
 	}
 
 	private void compare() {
@@ -307,6 +346,173 @@ public class UpdatingLibraryTest {
 		assertEquals(List.of("same glow"), told);
 		assertEquals(MANIFEST.replace("../glow", "../light"),
 				load(manifest).text().toString());
+	}
+
+	// The copy is of version 3 of a published library, which is files now.
+	private void publish(String id, int version, String... files)
+			throws IOException {
+		disk.write(manifest.toString(),
+				"{\"libraries\": {\"glow\": \"mira/glow@3\"}}\n");
+		site = published(id, version, files);
+	}
+
+	private PublishedLibrary published(String id, int version,
+			String... files) throws IOException {
+		var library = new SiteLibrary(id, version, Map.of(), files);
+		String name = id.substring(id.indexOf('/') + 1);
+		ZipProjectFiles zip;
+		try {
+			zip = ZipProjectFiles.of(library.files.get(library.zip));
+		} catch (ZipProjectFiles.Unusable e) {
+			throw new AssertionError(e);
+		}
+		String value = id + "@" + version;
+		return new PublishedLibrary(new Index.Library(id, name, "mira",
+				"MIT", version, null, Map.of()), version <= 3 && !half
+				? null
+				: new LibraryAdding.Source(zip, ProjectPath.of(name), name,
+				value, false, Set.of()));
+	}
+
+	// The comparison, up to what the site answers and then the rest.
+	private void update() {
+		updating.compare("key", copy, asker);
+		run(true);
+		waits.run();
+		run();
+	}
+
+	@Test
+	public void aNewerVersionTakesThePlaceOfTheCopyAndUndoBringsItBack()
+			throws Exception {
+		publish("mira/glow", 5, "glow.glsl", NEW, "rain.glsl", NEW);
+		disk.write("Sunset/lib/glow/fog.glsl", OLD);
+		Document document = load(file);
+		update();
+		assertEquals(List.of("mira/glow above 3"), asked);
+		assertEquals(List.of("show Sunset"), told);
+		assertEquals(Map.of("glow.glsl", LibraryUpdate.State.CHANGES,
+				"rain.glsl", LibraryUpdate.State.NEW,
+				"fog.glsl", LibraryUpdate.State.GOES),
+				compared.take().files());
+		// Nothing was changed by asking.
+		assertEquals(OLD, disk.stored(file.toString()));
+		chosen.apply(compared.take(), true);
+		run();
+		assertEquals("version 5 glow", told.get(1));
+		assertEquals(NEW, document.text().toString());
+		assertEquals(OLD, disk.stored("Sunset/lib/glow 2/fog.glsl"));
+		assertFalse(new File(root, "Sunset/lib/glow/fog.glsl").exists());
+		assertTrue(load(manifest).text().toString()
+				.contains("\"mira/glow@5\""));
+		undo.run();
+		run();
+		assertEquals(OLD, disk.stored(file.toString()));
+		assertEquals(OLD, disk.stored("Sunset/lib/glow/fog.glsl"));
+		assertFalse(new File(root, "Sunset/lib/glow/rain.glsl").exists());
+		assertTrue(load(manifest).text().toString()
+				.contains("\"mira/glow@3\""));
+	}
+
+	@Test
+	public void ofAPublishedOneUnsavedTextComesBackToo() throws Exception {
+		publish("mira/glow", 5, "glow.glsl", NEW);
+		Document document = load(file);
+		document.replace(0, 0, Text.of("// mine\n"));
+		update();
+		chosen.apply(compared.take(), true);
+		run();
+		assertEquals("// mine\n" + OLD,
+				disk.stored("Sunset/lib/glow 2/glow.glsl"));
+		undo.run();
+		run();
+		assertEquals("// mine\n" + OLD, document.text().toString());
+	}
+
+	@Test
+	public void withNothingNewerItSaysSoAndAsksNothing() throws Exception {
+		publish("mira/glow", 3, "glow.glsl", NEW);
+		update();
+		assertEquals(List.of("current glow"), told);
+		assertEquals(OLD, disk.stored(file.toString()));
+	}
+
+	// The user deleted one file and changed the other: that one is named
+	// before anything takes its place, though the version is the same.
+	@Test
+	public void aHalfCopyIsComparedInItsOwnVersion() throws Exception {
+		half = true;
+		publish("mira/glow", 3, "glow.glsl", NEW, "fog.glsl", NEW);
+		update();
+		assertEquals(List.of("mira/glow above 0"), asked);
+		assertEquals(Map.of("glow.glsl", LibraryUpdate.State.CHANGES,
+				"fog.glsl", LibraryUpdate.State.NEW),
+				compared.take().files());
+		assertEquals(OLD, disk.stored(file.toString()));
+		chosen.apply(compared.take(), true);
+		run();
+		assertEquals(NEW, disk.stored("Sunset/lib/glow/fog.glsl"));
+		assertEquals(OLD, disk.stored("Sunset/lib/glow 2/glow.glsl"));
+	}
+
+	@Test
+	public void aVersionWithTheSameFilesIsOnlyNamed() throws Exception {
+		publish("mira/glow", 5, "glow.glsl", OLD);
+		update();
+		assertEquals(List.of("version 5 glow"), told);
+		assertTrue(load(manifest).text().toString()
+				.contains("\"mira/glow@5\""));
+	}
+
+	@Test
+	public void renamedAndTakenDownLeaveTheCopy() throws Exception {
+		publish("mira/light", 5, "light.glsl", NEW);
+		update();
+		site = null;
+		down = new Site.Failure(Site.Failure.Why.GONE, "gone", null);
+		update();
+		assertEquals(List.of("now light glow", "gone glow"), told);
+		assertEquals(OLD, disk.stored(file.toString()));
+		assertEquals("{\"libraries\": {\"glow\": \"mira/glow@3\"}}\n",
+				load(manifest).text().toString());
+	}
+
+	// The files are of two versions, whatever the manifest says: also the
+	// version it names is fetched whole.
+	@Test
+	public void oneThatWasCutOffIsAskedForWhole() throws Exception {
+		publish("mira/glow", 5, "glow.glsl", NEW);
+		disk.write("Sunset/lib/glow/.updating", "mira/glow@5");
+		update();
+		assertEquals(List.of("mira/glow above 0"), asked);
+		assertTrue(compared.cut());
+		chosen.apply(compared.take(), true);
+		run();
+		assertFalse(new File(root, "Sunset/lib/glow/.updating").exists());
+	}
+
+	@Test
+	public void cancelWhileTheSiteIsAskedEndsThatToo() throws Exception {
+		publish("mira/glow", 5, "glow.glsl", NEW);
+		updating.compare("key", copy, asker);
+		run(true);
+		assertTrue(updating.isBusy());
+		cancel.run();
+		assertFalse(updating.isBusy());
+		assertEquals("ended", asked.get(1));
+		waits.run();
+		run();
+		assertEquals(List.of(), told);
+	}
+
+	// One that the app brings is on no site.
+	@Test
+	public void oneOfTheAppIsNotAskedFor() throws Exception {
+		disk.write(manifest.toString(),
+				"{\"libraries\": {\"glow\": \"shadereditor/glow@1\"}}\n");
+		compare();
+		assertEquals(List.of("cannot compare glow"), told);
+		assertEquals(List.of(), asked);
 	}
 
 	// What others ask of the queue is done while calls are looked at, and

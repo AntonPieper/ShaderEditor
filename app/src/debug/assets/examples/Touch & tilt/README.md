@@ -5,8 +5,8 @@
 - [Meters](Meters/) Cover the phone's top; the left and right bars drop
 - [Battery](Battery/) Plug in the charger; the level rises in pulses
 - [Clock](Clock/) Compare with the status bar; the hands agree
-- [Sound](Sound/) Make a sound; the ring swells (microphone)
-- [Notifications](Notifications/) Get a notification; a dot appears (notifications)
+- [Sound](Sound/) Make a sound; the ring swells (mic)
+- [Notifications](Notifications/) Get a message; a dot appears (needs access)
 - [Back camera](Back%20camera/) Turn the phone; the view stays upright (camera)
 - [Mirror](Mirror/) Raise your right hand; it is on the right (camera)
 - [Trails](Trails/) Draw with a finger; the stroke fades behind it

@@ -153,7 +153,7 @@ final class PassFactLine {
 		return name > beside && (name <= whole || 2 * beside < whole);
 	}
 
-	// Add input: the row grown of several passes, or once at the end for
+	// Add to shader: the row grown of several passes, or once at the end for
 	// one; in a project that can be changed.
 	static boolean hasAddInput(int passes, boolean grown, boolean writable) {
 		return writable && passes > 1 && grown;
@@ -228,6 +228,24 @@ final class PassFactLine {
 			}
 		}
 		return parts.isEmpty() ? null : String.join(" · ", parts);
+	}
+
+	/**
+	 * Nanoseconds as milliseconds, with one decimal; less than one of them
+	 * is said to be so, as 0 is only what did not run.
+	 */
+	@NonNull
+	static String millis(long nanos) {
+		if (nanos == 0) {
+			return "0";
+		}
+		return nanos < 100_000 ? "< 0.1"
+				: String.format(Locale.ROOT, "%.1f", nanos / 1e6);
+	}
+
+	/** The time for a frame at the lower of the limit, 0 for none, and rate. */
+	static long frameNanos(int limit, float rate) {
+		return Math.round(1e9 / (limit > 0 ? Math.min(limit, rate) : rate));
 	}
 
 	/** The build's first error in the pass's file, else its first warning. */

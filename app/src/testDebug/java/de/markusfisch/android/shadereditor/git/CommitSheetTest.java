@@ -1,15 +1,14 @@
 package de.markusfisch.android.shadereditor.git;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.graphics.Rect;
-import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
@@ -27,14 +26,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -45,6 +42,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -102,13 +100,31 @@ public class CommitSheetTest {
 			@Override
 			public void readAgain() {
 			}
+
+			@Override
+			public void edit(ProjectPath path) {
+			}
+
+			@Override
+			public boolean isCodeCovered() {
+				return false;
+			}
+
+			@Override
+			public void buildAgain() {
+			}
+
+			@Override
+			public CodeView code() {
+				return null;
+			}
 		});
 		// As the editor holds it.
 		projects.openLibrary(library -> {
 			holds.hold(library.project());
 			project = library.project();
 		});
-		until(() -> project != null);
+		until("the project opened", () -> project != null);
 	}
 
 	@Test
@@ -130,7 +146,7 @@ public class CommitSheetTest {
 		assertFalse("nothing is chosen", commit.isEnabled());
 		box(1).performClick();
 		commit.performClick();
-		until(() -> git.commit.dialog == null);
+		until("the sheet closed", () -> git.commit.dialog == null);
 		assertEquals(1, relisted);
 		assertEquals("Warmer sky\n", last().getFullMessage());
 		assertEquals("anna", last().getAuthorIdent().getName());
@@ -148,13 +164,13 @@ public class CommitSheetTest {
 	public void unsavedTextIsLeftOutOrSaved() throws Exception {
 		boolean[] loaded = {false};
 		project.load(SUN, 15, problem -> loaded[0] = true);
-		until(() -> loaded[0]);
+		until("the file loaded", () -> loaded[0]);
 		project.document(SUN).replace(0, 0, Text.of("// warm\n"));
 		ProjectPath other = ProjectPath.of("else.frag");
 		write("../else.frag", "else");
 		loaded[0] = false;
 		project.load(other, 4, problem -> loaded[0] = true);
-		until(() -> loaded[0]);
+		until("the file loaded", () -> loaded[0]);
 		project.document(other).replace(0, 0, Text.of("x"));
 
 		start();
@@ -166,7 +182,7 @@ public class CommitSheetTest {
 		type(R.id.git_mail, "anna@example.org");
 		assertFalse(view(R.id.git_commit).isEnabled());
 		files().getChildAt(0).findViewById(R.id.git_save).performClick();
-		until(() -> "Sun.frag, changed".contentEquals(
+		until("Sun.frag saved", () -> "Sun.frag, changed".contentEquals(
 				box(0).getContentDescription()));
 		assertTrue(view(R.id.git_commit).isEnabled());
 		assertEquals("// warm\nvoid main() {}\n",
@@ -176,7 +192,7 @@ public class CommitSheetTest {
 		assertFalse(project.closed());
 		cancel();
 		project.save(true, saved -> loaded[0] = false);
-		until(() -> !loaded[0]);
+		until("the save", () -> !loaded[0]);
 	}
 
 	@Test
@@ -210,11 +226,11 @@ public class CommitSheetTest {
 		type(R.id.git_mail, "anna@example.org");
 		write("Waves.frag", "other waves");
 		view(R.id.git_commit).performClick();
-		until(() -> view(R.id.git_commit_problem).getVisibility() ==
+		until("the problem shown", () -> view(R.id.git_commit_problem).getVisibility() ==
 				View.VISIBLE);
 		assertEquals("first", last().getFullMessage());
 		view(R.id.git_commit).performClick();
-		until(() -> git.commit.dialog == null);
+		until("the sheet closed", () -> git.commit.dialog == null);
 		assertEquals("Waves\n", last().getFullMessage());
 	}
 
@@ -230,9 +246,9 @@ public class CommitSheetTest {
 		cancel();
 		assertEquals("Committing…", bar());
 		wait.countDown();
-		until(() -> relisted > 0);
+		until("the commit ended", () -> relisted > 0);
 		assertNull(git.commit.bar);
-		until(() -> shows("Not committed: files changed meanwhile. " +
+		until("why it was not committed", () -> shows("Not committed: files changed meanwhile. " +
 				"Look at the list again"));
 	}
 
@@ -251,10 +267,10 @@ public class CommitSheetTest {
 		// The keyboard may have sent it before the field closed.
 		type(R.id.git_message, "Waves.");
 		wait.countDown();
-		until(() -> git.commit.dialog == null);
+		until("the sheet closed", () -> git.commit.dialog == null);
 		boolean[] done = {false};
 		git.projects.onLibrary(files -> null, p -> null, x -> done[0] = true);
-		until(() -> done[0]);
+		until("the queue of the projects", () -> done[0]);
 		assertEquals("", Changes.draft(here));
 	}
 
@@ -263,7 +279,7 @@ public class CommitSheetTest {
 	public void aDeletedFileWithUnsavedTextSaysDeleted() throws Exception {
 		boolean[] loaded = {false};
 		project.load(SUN, 15, problem -> loaded[0] = true);
-		until(() -> loaded[0]);
+		until("the file loaded", () -> loaded[0]);
 		project.document(SUN).replace(0, 0, Text.of("// warm\n"));
 		Files.delete(new File(here, "Sun.frag").toPath());
 		write("Waves.frag", "waves");
@@ -276,12 +292,12 @@ public class CommitSheetTest {
 		box(0).performClick();
 		write("Waves.frag", "other waves");
 		view(R.id.git_commit).performClick();
-		until(() -> view(R.id.git_commit_problem).getVisibility() ==
+		until("the problem shown", () -> view(R.id.git_commit_problem).getVisibility() ==
 				View.VISIBLE);
 		assertTrue(box(0).isChecked());
 		box(0).performClick();
 		view(R.id.git_commit).performClick();
-		until(() -> git.commit.dialog == null);
+		until("the sheet closed", () -> git.commit.dialog == null);
 		try (Git repository = Git.open(here)) {
 			assertNotNull(repository.getRepository()
 					.resolve("HEAD:Sun.frag"));
@@ -294,12 +310,12 @@ public class CommitSheetTest {
 	public void nothingChangedOpensNoSheet() {
 		git.commit.start("sky");
 		assertEquals("Looking for changes in sky…", bar());
-		until(() -> relisted > 0);
+		until("nothing to commit", () -> relisted > 0);
 		assertNull(git.commit.bar);
 		assertNull(git.commit.dialog);
 		// And it can be asked again.
 		git.commit.start("sky");
-		until(() -> relisted > 1);
+		until("nothing to commit again", () -> relisted > 1);
 	}
 
 	@Test
@@ -427,14 +443,14 @@ public class CommitSheetTest {
 
 	private void start() {
 		git.commit.start("sky");
-		until(() -> git.commit.dialog != null);
+		until("the sheet open", () -> git.commit.dialog != null);
 		assertNull(git.commit.bar);
 	}
 
 	// Told by a message to the main thread.
 	private void cancel() {
 		git.commit.dialog.cancel();
-		until(() -> git.commit.dialog == null);
+		until("the sheet closed", () -> git.commit.dialog == null);
 	}
 
 	private View view(int id) {
@@ -467,16 +483,5 @@ public class CommitSheetTest {
 		File file = new File(here, path);
 		file.getParentFile().mkdirs();
 		Files.writeString(file.toPath(), text);
-	}
-
-	// Runs what is posted to the main thread, as it comes.
-	private static void until(BooleanSupplier happened) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		while (!happened.getAsBoolean()) {
-			main.poll(20_000);
-			assertFalse("nothing comes any more", main.isIdle());
-			main.runOneTask();
-		}
 	}
 }

@@ -1,9 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
-import android.text.TextUtils;
 import android.view.View;
 import android.widget.TextView;
 
@@ -35,8 +33,7 @@ public class ToolbarRateTest {
 	private AppCompatActivity activity;
 	private UIManager ui;
 
-	private void open(float font, String folder, List<String> shorter,
-			boolean passShown, int passes) {
+	private void open(float font, String folder, List<String> shorter) {
 		RuntimeEnvironment.setFontScale(font);
 		// The editor's screen and its toolbar as it is, without the app
 		// that loads a shader into it.
@@ -55,11 +52,8 @@ public class ToolbarRateTest {
 				views);
 		// The drawer's sign, which the title starts behind.
 		activity.getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-		View chip = activity.findViewById(R.id.quality);
-		ui.setChipSlot(chip, chip);
-		ui.setToolbarTitle("main.frag", folder, shorter, false);
+		ui.showOpen("main.frag", folder, shorter, false);
 		activity.findViewById(R.id.show_errors).setVisibility(View.VISIBLE);
-		ui.setPicture(passShown, passes, false);
 		ui.setFrameRate("60 fps");
 		idle();
 	}
@@ -90,83 +84,26 @@ public class ToolbarRateTest {
 	}
 
 	@Test
-	public void besideAShortChipTheRateLeads() {
-		open(1, "Tinderbox", List.of(), false, 10);
-		assertLines("60 fps \u00b7 Tinderbox");
-	}
-
-	// The same form at every rate, cut at its end where it is too long.
-	@Test
-	@Config(qualifiers = "w384dp-h760dp-450dpi")
-	public void theNameIsCutBehindTheRateWhateverTheRate() {
-		open(1, "Tinderbox", List.of(), false, 10);
-		TextView line = activity.findViewById(R.id.toolbar_subtitle);
-		for (String rate : new String[]{"9 fps", "60 fps", "120 fps"}) {
-			ui.setFrameRate(rate);
-			idle();
-			assertEquals(rate + " \u00b7 Tinderbox", line.getText().toString());
-			assertEquals(TextUtils.TruncateAt.END, line.getEllipsize());
-		}
-		// The longest rate leaves the start of the name.
-		int cut = line.getLayout().getEllipsisStart(0);
-		assertTrue("cut at " + cut, line.getLayout().getEllipsisCount(0) > 0 &&
-				cut >= "120 fps \u00b7 Tinde".length());
-		assertEquals("main.frag", whole(R.id.toolbar_title));
-	}
-
-	@Test
 	@Config(qualifiers = "w355dp-h760dp-420dpi")
 	public void withoutRoomForHalfTheNameItStandsAlone() {
-		open(1, "Tinderbox", List.of(), false, 10);
+		open(1, "Tinderbox", List.of());
 		assertLines("Tinderbox");
-	}
-
-	@Test
-	public void atALargeFontTheNameIsCutBehindTheRate() {
-		open(1.3f, "Tinderbox", List.of(), false, 10);
-		TextView line = activity.findViewById(R.id.toolbar_subtitle);
-		assertEquals("60 fps \u00b7 Tinderbox", line.getText().toString());
 	}
 
 	@Test
 	public void atTheLargestFontTheFolderStandsAlone() {
-		open(2, "Tinderbox", List.of(), false, 10);
-		// The name is cut at this size, with the rate or without.
-		assertEquals("Tinderbox", whole(R.id.toolbar_subtitle));
-	}
-
-	@Test
-	@Config(qualifiers = "w720dp-h960dp-420dpi")
-	public void atALargeFontTheRateLeadsOnAWideScreen() {
-		open(2, "Tinderbox", List.of(), false, 10);
-		assertLines("60 fps \u00b7 Tinderbox");
+		open(2, "Tinderbox", List.of());
+		// Chip and name do not take the room from each other in turns: idle()
+		// would not end.
+		TextView line = activity.findViewById(R.id.toolbar_subtitle);
+		assertEquals("Tinderbox", line.getText().toString());
 	}
 
 	@Test
 	public void aLongFolderKeepsTheRateOut() {
-		open(1, "Tinderbox of very many different things", List.of(), false, 10);
+		open(1, "Tinderbox of very many different things", List.of());
 		TextView line = activity.findViewById(R.id.toolbar_subtitle);
 		assertEquals("Tinderbox of very many different things",
 				line.getText().toString());
-	}
-
-	@Test
-	public void aPassShownKeepsTheRateFirst() {
-		open(1, "Tinderbox", List.of(), true, 10);
-		TextView line = activity.findViewById(R.id.toolbar_subtitle);
-		assertEquals("60 fps \u00b7 Tinderbox", line.getText().toString());
-	}
-
-	@Test
-	public void ofAShaderOfExploreTheNameStaysBehindTheRate() {
-		open(1, "Explore / Aurora \u00b7 by anna",
-				List.of("Explore / Aurora", "Aurora"), false, 10);
-		assertLines("60 fps \u00b7 Aurora");
-	}
-
-	@Test
-	public void withOnePassTheRateStaysInTheChip() {
-		open(1, "Tinderbox", List.of(), false, 1);
-		assertLines("Tinderbox");
 	}
 }

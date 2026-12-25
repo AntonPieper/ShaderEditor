@@ -11,17 +11,18 @@ import android.widget.EditText;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
@@ -34,11 +35,14 @@ import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
-import de.markusfisch.android.shadereditor.widget.FitColumn;
+import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
+import de.markusfisch.android.shadereditor.widget.SearchColumn;
 
 /**
- * Search: a field in the place of the bar's buttons, above the keyboard,
+ * Search: a field in the place of the buttons beside it, as the layout has it,
  * that finds what is mine and what is in Explore by the words typed, from
  * whichever level; the place shown, where it lies elsewhere, is searched
  * too, and first. The first key begins one walk through the folders, off
@@ -87,10 +91,10 @@ final class GoToFile {
 	private final ProjectHolds holds;
 	private final Handler handler;
 	private final FolderBrowser browser;
-	// The buttons of the bar, which the field takes the place of.
+	// The buttons, which the field takes the place of.
 	private final View buttons;
-	// The drawer's column, which lets the path give way to the field.
-	private final FitColumn column;
+	// What holds the list, and makes room for the field.
+	private final SearchColumn column;
 	private final View search;
 	private final EditText field;
 
@@ -108,14 +112,14 @@ final class GoToFile {
 	@Nullable
 	private String said;
 
-	/** @param view holds the bar, with its buttons and the field */
+	/** @param view holds the list, the buttons and the field */
 	GoToFile(@NonNull View view, @NonNull ProjectHolds holds,
 			@NonNull Handler handler, @NonNull FolderBrowser browser) {
 		context = view.getContext();
 		this.holds = holds;
 		this.handler = handler;
 		this.browser = browser;
-		column = (FitColumn) view;
+		column = (SearchColumn) view;
 		buttons = view.findViewById(R.id.navigation_actions);
 		search = view.findViewById(R.id.navigation_search_bar);
 		field = view.findViewById(R.id.navigation_search_field);
@@ -125,8 +129,10 @@ final class GoToFile {
 			SoftKeyboard.show(context, field);
 		};
 		view.findViewById(R.id.navigation_search).setOnClickListener(opens);
-		view.findViewById(R.id.navigation_search_hint)
-				.setOnClickListener(opens);
+		View hint = view.findViewById(R.id.navigation_search_hint);
+		if (hint != null) {
+			hint.setOnClickListener(opens);
+		}
 		view.findViewById(R.id.navigation_search_close).setOnClickListener(
 				v -> browser.endSearch());
 		field.addTextChangedListener(new TextWatcher() {
@@ -287,7 +293,8 @@ final class GoToFile {
 		buttons.setVisibility(View.VISIBLE);
 		column.setSearching(false);
 		if (browser.list().isShown()) {
-			browser.list().requestFocus();
+			// Its first row, scrolled away, would take them into sight.
+			((KeptFocusLayout) browser.list().getLayoutManager()).hold();
 		}
 		SoftKeyboard.hide(context, field);
 		search.setVisibility(View.GONE);
@@ -430,7 +437,7 @@ final class GoToFile {
 				holds.release(before);
 			}
 			FolderSource.Looks looks = browser.looks(id);
-			Set<String> unsaved = FolderSource.paths(project.unsaved());
+			Set<String> unsaved = FolderSource.paths(project.stuck());
 			Set<String> outside = FolderSource.paths(
 					project.conflicts().keySet());
 			Set<String> passes = FolderListing.passes(
@@ -438,6 +445,10 @@ final class GoToFile {
 			// What the drawer read already, taken here: Kept is the main
 			// thread's. It counts, as what a walk reads does.
 			List<OpenProject.Item> kept = Kept.of(id).items;
+			Map<String, String> known = Kept.of(id).called;
+			Map<String, Kept.Named> named = Kept.of(id).named;
+			// The drawer does not read through a provider of the system.
+			boolean reads = !(project.files() instanceof SafProjectFiles);
 			if (kept != null) {
 				walk.read.addAndGet(kept.size());
 			}
@@ -447,24 +458,46 @@ final class GoToFile {
 						passes, wallpaper != null ? wallpaper.toString() : null,
 						item -> FolderSource.picture(looks, item), explore,
 						here, project.noProject() == null);
-				Set<String> names = new HashSet<>();
+				List<OpenProject.Item> items = new ArrayList<>();
 				if (kept != null) {
-					handler.post(() -> take(walk, root, kept, null));
-					names(kept, names);
+					Map<String, ProjectPath> entries =
+							ContentsReader.named(project, kept, named);
+					handler.post(() -> take(walk, root, kept, entries, null));
+					items.addAll(kept);
 				} else {
 					project.walk(null, folder -> {
+						Map<String, ProjectPath> entries = reads
+								? ContentsReader.named(project,
+										folder.items(), named)
+								: Map.of();
 						handler.post(() -> take(walk, root, folder.items(),
-								folder.problem()));
-						names(folder.items(), names);
+								entries, folder.said() != null
+								? SaidWords.of(context, folder.said())
+								: null));
+						items.addAll(folder.items());
 						return walk.read.addAndGet(folder.items().size()) <=
 								MOST && !walk.stopped;
 					});
 				}
-				if (explore) {
-					Map<String, String> said = sentences(project, names);
+				// As the drawer calls them, which reads no names through a
+				// provider of the system.
+				Map<String, String> called = kept != null
+						? known
+						: !reads || items.size() > MOST
+						? Map.of()
+						: ContentsReader.called(project, items,
+								new Contents("", items, ContentsReader.named(
+										project, items, named)));
+				Map<String, String> said = explore
+						? sentences(project, items)
+						: Map.of();
+				if (!called.isEmpty() || explore) {
 					handler.post(() -> {
-						walk.found.add(() -> walk.finding.say(root, said));
-						if (browser.others() != null) {
+						walk.found.add(() -> {
+							walk.finding.say(root, said);
+							walk.finding.call(root, called);
+						});
+						if (explore && browser.others() != null) {
 							walk.found.add(browser.others().into(
 									walk.finding, root));
 						}
@@ -480,31 +513,28 @@ final class GoToFile {
 		});
 	}
 
-	private static void names(@NonNull List<OpenProject.Item> items,
-			@NonNull Set<String> names) {
-		for (OpenProject.Item item : items) {
-			names.add(item.path().getFileName());
-		}
-	}
-
 	// What the README of each subject of Explore says of its examples, by
 	// their paths: the line after the link to one.
 	@NonNull
 	private static Map<String, String> sentences(
-			@NonNull OpenProject project, @NonNull Set<String> names) {
+			@NonNull OpenProject project,
+			@NonNull List<OpenProject.Item> items) {
+		Set<String> names = new HashSet<>();
+		for (OpenProject.Item item : items) {
+			names.add(item.path().getFileName());
+		}
 		Map<String, String> said = new HashMap<>();
+		List<String> readmes = Readme.of(names, Locale.getDefault());
 		for (String subject : Explore.SUBJECTS) {
-			byte[] head = project.files().head(ProjectPath.parse(
-					subject + "/README.md").value(), Readme.HEAD);
-			if (head == null) {
+			Readme.Page page = Readme.page(readmes, names, name ->
+					project.files().head(ProjectPath.parse(
+							subject + "/" + name).value(), Readme.HEAD));
+			if (page == null) {
 				continue;
 			}
-			for (Readme.Section section : Readme.sections(new String(head,
-					StandardCharsets.UTF_8), names)) {
-				for (Readme.Linked linked : section.entries()) {
-					if (linked.line() != null && !linked.line().isEmpty()) {
-						said.put(subject + "/" + linked.name(), linked.line());
-					}
+			for (Readme.Linked linked : page.linked()) {
+				if (linked.line() != null) {
+					said.put(subject + "/" + linked.name(), linked.line());
 				}
 			}
 		}
@@ -512,10 +542,12 @@ final class GoToFile {
 	}
 
 	private void take(@NonNull Walk walk, @NonNull Finding.Root root,
-			@NonNull List<OpenProject.Item> items, @Nullable String problem) {
+			@NonNull List<OpenProject.Item> items,
+			@NonNull Map<String, ProjectPath> entries,
+			@Nullable String problem) {
 		if (!walk.stopped) {
 			walk.unread += problem != null ? 1 : 0;
-			walk.found.add(() -> walk.finding.add(root, items));
+			walk.found.add(() -> walk.finding.add(root, items, entries));
 			ask();
 		}
 	}

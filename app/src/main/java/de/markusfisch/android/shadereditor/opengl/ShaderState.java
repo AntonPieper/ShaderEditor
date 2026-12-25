@@ -8,29 +8,46 @@ import androidx.annotation.Nullable;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
-// What a shader with a past needs to go on once its context is gone: the
-// pixels of the passes whose previous frame is read, and the clocks. It
-// goes back into a build of the same world (ShaderEngine.Offer), and only
+// What a shader needs to go on once its context is gone: the pixels of the
+// passes whose previous frame is read, or of all while it is paused, and
+// the clocks. It goes back into a build of the same world (ShaderEngine.Offer), and only
 // when every such pass has the size it had. Taken back once: spend().
-final class ShaderState {
+// Or it goes through a file (ShaderStateFile) into any build it fits
+// (ShaderEngine.startFrom), as often as one likes.
+public final class ShaderState {
 	// The pixels of a pass, by out variable read and level: the frame
 	// completed last, and for a pass with fps=, which may be held, the one
 	// before.
-	// Every texel as the format holds it, rows from the bottom.
+	// Every texel as the format holds it, rows from the bottom. carried:
+	// the frames after go on from it; else only its picture is kept.
 	record Past(
-			int pass,
 			@NonNull ProjectPath file,
 			@NonNull RenderPlan.Size size,
 			@NonNull List<Format> formats,
 			int locations,
 			@NonNull byte[][] completed,
-			@Nullable byte[][] older) {
+			@Nullable byte[][] older,
+			boolean carried) {
+		int levels() {
+			return completed.length / formats.size();
+		}
+
+		// Each frame kept, as completed.
+		@NonNull
+		List<byte[][]> frames() {
+			return older != null ? List.of(completed, older)
+					: List.<byte[][]>of(completed);
+		}
 	}
 
 	// GL_HALF_FLOAT_OES and GL_HALF_FLOAT have these bytes a number.
@@ -38,35 +55,106 @@ final class ShaderState {
 	// Pixels read or written at once, so a large picture needs no copy of
 	// four floats a pixel beside it.
 	private static final int STRIP = 1 << 16;
+	// The file that ran, as seenFrom() names it.
+	private static final ProjectPath ITSELF = ProjectPath.of(".");
 
-	@NonNull
+	// Null from a file, as what drew it.
+	@Nullable
 	final Object world;
-	// What drew it.
-	@NonNull
+	@Nullable
 	final PlanShader shader;
 	@NonNull
 	final EngineInputs.Clock clock;
 	// The sample of the sound heard last.
 	final int sample;
-	// By pass; null for one without a clock.
+	// Whether what a camera's shader showed came from a camera. Set before
+	// the state is handed on; no file says it.
+	boolean ofCamera;
+	// Of the passes that have one.
 	@NonNull
-	final PassClock[] clocks;
+	final Map<ProjectPath, PassClock> clocks;
+	// From a file: what the host said it was saved from.
+	@Nullable
+	private final String savedFrom;
 	@Nullable
 	private volatile List<Past> pasts;
 
 	ShaderState(
-			@NonNull Object world,
-			@NonNull PlanShader shader,
+			@Nullable Object world,
+			@Nullable PlanShader shader,
 			@NonNull List<Past> pasts,
-			@NonNull PassClock[] clocks,
+			@NonNull Map<ProjectPath, PassClock> clocks,
 			@NonNull EngineInputs.Clock clock,
-			int sample) {
+			int sample,
+			@Nullable String savedFrom) {
 		this.world = world;
 		this.shader = shader;
 		this.pasts = List.copyOf(pasts);
 		this.clocks = clocks;
 		this.clock = clock;
 		this.sample = sample;
+		this.savedFrom = savedFrom;
+	}
+
+	// Such as "Tinderbox/main.frag", to be shown: a shader may have been
+	// renamed since, so nothing is refused by it. Null where no file is.
+	@Nullable
+	public String savedFrom() {
+		return savedFrom;
+	}
+
+	// With the pictures of passes without a past.
+	@NonNull
+	ShaderState with(@NonNull List<Past> pictures, boolean ofCamera) {
+		var all = new ArrayList<>(Objects.requireNonNull(pasts));
+		all.addAll(pictures);
+		var state = new ShaderState(world, shader, all, clocks, clock, sample,
+				savedFrom);
+		state.ofCamera = ofCamera;
+		return state;
+	}
+
+	// Its files named as entry, the file that ran, sees them, so that it
+	// fits also once the shader has another name, folder or copy.
+	@NonNull
+	public ShaderState seenFrom(@NonNull ProjectPath entry) {
+		return named(file -> file.equals(entry)
+				? ITSELF
+				: ProjectPath.of(entry.relative(file)));
+	}
+
+	// One of seenFrom() for the shader whose running file is entry.
+	@NonNull
+	public ShaderState runBy(@NonNull ProjectPath entry) {
+		return named(file -> {
+			if (file.equals(ITSELF)) {
+				return entry;
+			}
+			var there = ProjectPath.resolve(entry, file.toString());
+			// Outside of the folder: no pass has it, which refuses it.
+			return there.isSuccess() ? there.value() : file;
+		});
+	}
+
+	private interface Naming {
+		@NonNull
+		ProjectPath name(@NonNull ProjectPath file);
+	}
+
+	@NonNull
+	private ShaderState named(@NonNull Naming naming) {
+		var named = new ArrayList<Past>();
+		for (var past : Objects.requireNonNull(pasts)) {
+			named.add(new Past(naming.name(past.file), past.size,
+					past.formats, past.locations, past.completed, past.older,
+					past.carried));
+		}
+		var paced = new HashMap<ProjectPath, PassClock>();
+		for (var entry : clocks.entrySet()) {
+			paced.put(naming.name(entry.getKey()), entry.getValue());
+		}
+		return new ShaderState(null, null, named, paced, clock, sample,
+				savedFrom);
 	}
 
 	// Null once it was taken back.
@@ -83,10 +171,10 @@ final class ShaderState {
 		var pasts = this.pasts;
 		long bytes = 0;
 		for (int i = 0; pasts != null && i < pasts.size(); ++i) {
-			var past = pasts.get(i);
-			for (int slot = 0; slot < past.completed.length; ++slot) {
-				bytes += past.completed[slot].length;
-				bytes += past.older != null ? past.older[slot].length : 0;
+			for (var frame : pasts.get(i).frames()) {
+				for (var texels : frame) {
+					bytes += texels.length;
+				}
 			}
 		}
 		return bytes;
@@ -121,6 +209,12 @@ final class ShaderState {
 			strip.clear();
 			read = device.readTexels(width, y, count, layout, type,
 					strip) == null;
+			if (format.channels * channel == 4 * step) {
+				// As it was read.
+				strip.limit(width * count * 4 * step);
+				out.put(strip);
+				continue;
+			}
 			for (int pixel = 0; read && pixel < width * count; ++pixel) {
 				for (int c = 0; c < format.channels; ++c) {
 					int at = (pixel * 4 + c) * step;
@@ -166,7 +260,7 @@ final class ShaderState {
 		return true;
 	}
 
-	private static int channelBytes(@NonNull Format format) {
+	static int channelBytes(@NonNull Format format) {
 		return format.bits == 8 ? 1 : format.bits == 16 ? HALF : 4;
 	}
 

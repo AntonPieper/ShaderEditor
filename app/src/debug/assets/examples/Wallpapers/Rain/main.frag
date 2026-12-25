@@ -8,7 +8,7 @@ precision mediump float;
 // 1. city.frag  the street behind the glass, out of focus, at 1/4;
 // 2. glass.frag the water and the mist on the glass, at 1/2;
 // 3. this file  looks through 2 at 1. Wipe the mist with a finger.
-// Change first: RUNNING in glass.frag, LAMPS in city.frag.
+// Change first: Adjust, then RUNNING in glass.frag, LAMPS in city.frag.
 #pragma se pass fps=30
 #pragma se input "city.frag" filter=linear
 uniform sampler2D city;
@@ -19,7 +19,8 @@ uniform sampler2D glass;
 
 uniform vec2 resolution; // size of the screen in pixels
 
-const vec3 MIST = vec3(0.12, 0.15, 0.20); // colour of the mist
+#pragma se control "Mist colour"
+const vec3 MIST = vec3(0.12, 0.15, 0.20);
 const float STREET = 0.4; // height of the lamps, 0..1
 const float WIDE = 0.28; // how far into the street a drop looks, in widths
 

@@ -38,8 +38,20 @@ public class MenuWidthTest {
 		var screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
-		MainMenuManager menu =
-				ReflectionHelpers.getField(activity, "mainMenuManager");
+		// Only the release's frame opens it: made here as MainActivity does.
+		ExtraKeysManager keys =
+				ReflectionHelpers.getField(activity, "extraKeysManager");
+		MainMenuManager menu = new MainMenuManager(activity,
+				ReflectionHelpers.callInstanceMethod(activity,
+						"createEditorActions"),
+				ReflectionHelpers.callInstanceMethod(activity,
+						"createShaderActions",
+						ReflectionHelpers.ClassParameter.from(
+								ExtraKeysManager.class, keys)),
+				ReflectionHelpers.callInstanceMethod(activity,
+						"createNavigationActions"),
+				ReflectionHelpers.createNullProxy(
+						MainMenuManager.Away.class));
 		menu.show(activity.findViewById(R.id.menu_btn));
 		PopupWindow popup = ReflectionHelpers.getField(menu, "popupWindow");
 		View content = popup.getContentView();

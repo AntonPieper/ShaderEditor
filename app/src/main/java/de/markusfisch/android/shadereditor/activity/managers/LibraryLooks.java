@@ -9,13 +9,16 @@ import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -24,8 +27,12 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SourceAssembly;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * What the app keeps of files besides their text, as the database
@@ -33,7 +40,8 @@ import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
  * for the library's files the quality each runs at and whether the
  * wallpaper shows it. A picture is kept with the revision of the text
  * it shows. A file that runs without a picture of the text it has in
- * storage gets one of its first frame, and a file written one of what
+ * storage gets one of its first frame, as do the pass files it runs
+ * through, and a file written one of what
  * it draws, while that is made of the texts written. Call it on the
  * main thread; nothing it hears after it was destroyed does anything.
  */
@@ -215,6 +223,8 @@ public final class LibraryLooks {
 		int given = ranGiven = view.given();
 		String stored = build.isCurrent(project, path)
 				? project.stored(path) : null;
+		// The pass files it runs through have no other time to get one.
+		Map<ProjectPath, String> passes = passes(path, project, build);
 		Runnable ask = undecided = () -> {
 			// Not of what took over meanwhile.
 			if (!destroyed && view.given() == given) {
@@ -223,14 +233,15 @@ public final class LibraryLooks {
 		};
 		execute(() -> {
 			Previews previews = projects.previews(key);
-			Previews.Picture picture = previews != null
-					? previews.get(path)
-					: null;
-			// The database's grey square is no picture either, and one
-			// that came with the app is replaced by what it draws here.
-			boolean missing = previews != null && (picture == null ||
-					!picture.shows(stored) ||
-					OldPlaceholder.real(context, picture.png()) == null);
+			boolean missing = previews != null &&
+					missing(previews, path, stored);
+			Map<ProjectPath, String> without = new LinkedHashMap<>();
+			for (Map.Entry<ProjectPath, String> pass : passes.entrySet()) {
+				if (previews != null &&
+						missing(previews, pass.getKey(), pass.getValue())) {
+					without.put(pass.getKey(), pass.getValue());
+				}
+			}
 			handler.post(() -> {
 				if (undecided != ask) {
 					return;
@@ -239,8 +250,50 @@ public final class LibraryLooks {
 				if (missing) {
 					ask.run();
 				}
+				if (!destroyed && view.given() == given) {
+					for (Map.Entry<ProjectPath, String> pass :
+							without.entrySet()) {
+						capture(key, pass.getKey(), pass.getKey(),
+								pass.getValue());
+					}
+				}
 			});
 		});
+	}
+
+	// One that came with the app is replaced by what it draws here.
+	private static boolean missing(@NonNull Previews previews,
+			@NonNull ProjectPath path, @Nullable String stored) {
+		Previews.Picture picture = previews.get(path);
+		return picture == null || !picture.shows(stored);
+	}
+
+	// The pass files of build beside path, each with the revision of its
+	// text in storage; not one whose text is not written.
+	@NonNull
+	private static Map<ProjectPath, String> passes(@NonNull ProjectPath path,
+			@NonNull OpenProject project, @NonNull OpenProject.Build build) {
+		Map<ProjectPath, String> passes = new LinkedHashMap<>();
+		Preparation preparation = build.preparation();
+		if (preparation == null || preparation.plan() == null ||
+				!build.holds(project, path)) {
+			return passes;
+		}
+		Map<ProjectPath, String> read = new HashMap<>();
+		for (SourceAssembly.Dependency used : preparation.uses()) {
+			read.put(used.path(), used.revision());
+		}
+		for (RenderPlan.Program program : preparation.plan().programs()) {
+			ProjectPath file = program.file();
+			Document document = project.document(file);
+			String revision = document == null ? read.get(file)
+					: document.text() == build.texts().get(file)
+					? project.stored(file) : null;
+			if (!file.equals(path) && revision != null) {
+				passes.put(file, revision);
+			}
+		}
+		return passes;
 	}
 
 	/**
@@ -343,7 +396,7 @@ public final class LibraryLooks {
 							showsInstalled();
 							kept.run();
 						}
-						done.done(problem);
+						done.done(words(problem));
 					}));
 		});
 	}
@@ -363,7 +416,7 @@ public final class LibraryLooks {
 				showsInstalled();
 				kept.run();
 			}
-			done.done(problem);
+			done.done(words(problem));
 		});
 	}
 
@@ -384,8 +437,14 @@ public final class LibraryLooks {
 				wallpaper = null;
 				kept.run();
 			}
-			done.done(problem);
+			done.done(words(problem));
 		});
+	}
+
+	// Why not, in the reader's words; null stays null.
+	@Nullable
+	private String words(@Nullable Said problem) {
+		return problem == null ? null : SaidWords.of(context, problem);
 	}
 
 	public void destroy() {

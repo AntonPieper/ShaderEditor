@@ -36,6 +36,11 @@ public record Item(String heading, int count, boolean ordered, Row row,
 				tap, link);
 	}
 
+	/** The same without its pictures: whether two differ in more. */
+	public Item unpictured() {
+		return row == null ? this : with(row.unpictured());
+	}
+
 	/**
 	 * The position of the selected row to show, or -1: the file in the
 	 * editor, else a folder that holds it. A folder tile of Explore's
@@ -80,6 +85,10 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		 * shader of somebody else is in a place of its own.
 		 */
 		public static Place of(Level level, String key, List<Row> mounts) {
+			Place seen = LastOpened.place(key);
+			if (seen != null) {
+				return seen;
+			}
 			String other = Others.id(key);
 			if (other != null) {
 				return Others.place(other);
@@ -117,7 +126,8 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		List<Item> items = new ArrayList<>();
 		if (listing.intro() != null) {
 			items.add(new Item(listing.intro().text(), null, false,
-					EnumSet.noneOf(Row.Mark.class), listing.intro().library() ? Tap.COMPARE
+					EnumSet.noneOf(Row.Mark.class), listing.intro().published() ? Tap.UPDATE
+							: listing.intro().library() ? Tap.COMPARE
 							: Tap.READ_README));
 		}
 		for (Listing.Section section : listing.sections()) {
@@ -132,7 +142,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 				// A row of a folder opened before is its file, wherever
 				// it is listed: in its folder or not in this folder.
 				Place place = row.kind() != Row.Kind.MORE
-						? Place.of(level, row.key(), mounts)
+						? Place.of(level, row.file(), mounts)
 						: new Place(level, row.key());
 				boolean runs = place.equals(running);
 				Set<Row.Mark> marks = row.marks().isEmpty()
@@ -151,7 +161,10 @@ public record Item(String heading, int count, boolean ordered, Row row,
 								: row.kind() == Row.Kind.SHADER &&
 								row.key().isEmpty()
 								? Tap.NOTHING
-								: Tap.of(row.kind(),
+								: Tap.of(row.main() != null
+										// One shader, for all it holds.
+										? Row.Kind.SHADER
+										: row.kind(),
 										runs || used.contains(place)),
 						section.link()));
 			}

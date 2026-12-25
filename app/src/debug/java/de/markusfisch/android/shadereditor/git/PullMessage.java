@@ -11,20 +11,28 @@ import com.google.android.material.snackbar.Snackbar;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.Message;
 
-/** A pull, told by the messages at the bottom. */
+/** A pull or a push, told by the messages at the bottom; one at a time. */
 @RequiresApi(26)
 final class PullMessage {
+	// What was asked for; MERGED pushes a merge just made.
+	private enum Task { PULL, PUSH, PULL_AND_PUSH, MERGED }
+
 	private static final class Pulling {
 		final String path;
+		final Task task;
+		final boolean push;
 		final AtomicBoolean cancelled = new AtomicBoolean();
 		// The files are being changed: there is no Cancel any more.
 		boolean merging;
 		// What to tell once it ended.
 		Repo.Pulled pulled;
+		Repo.Pushed pushed;
 		Repo.Failure failure;
 
-		Pulling(String path) {
+		Pulling(String path, Task task) {
 			this.path = path;
+			this.task = task;
+			push = task == Task.PUSH || task == Task.MERGED;
 		}
 
 		String name() {
@@ -32,7 +40,7 @@ final class PullMessage {
 		}
 
 		boolean runs() {
-			return pulled == null && failure == null;
+			return pulled == null && pushed == null && failure == null;
 		}
 	}
 
@@ -52,34 +60,68 @@ final class PullMessage {
 	/** The screen goes. */
 	void destroy() {
 		if (bar != null) {
-			bar.dismiss();
+			Message.dismiss(bar);
 			bar = null;
 		}
 	}
 
 	void start(String repository) {
+		start(repository, Task.PULL);
+	}
+
+	void push(String repository) {
+		start(repository, Task.PUSH);
+	}
+
+	/** A merge was committed: push it, or say how many commits wait. */
+	void merged(String repository, int commits, boolean push) {
+		if (push) {
+			start(repository, Task.MERGED);
+			return;
+		}
+		Message.letGo();
+		Message.make(git.activity, git.activity.getResources()
+						.getQuantityString(R.plurals.git_merged_waiting,
+								commits, commits), Snackbar.LENGTH_LONG)
+				.setAction(R.string.git_push,
+						v -> start(repository, Task.MERGED)).show();
+	}
+
+	private void start(String repository, Task task) {
 		if (pulling != null && pulling.runs()) {
 			return;
 		}
-		Pulling pull = new Pulling(repository);
+		Pulling pull = new Pulling(repository, task);
 		pulling = pull;
 		show();
 		File folder = new File(git.library, repository);
+		Repo.Progress progress = new Repo.Progress() {
+			@Override
+			public void step(Repo.Step step, int done, int total) {
+			}
+
+			@Override
+			public boolean cancelled() {
+				return pull.cancelled.get();
+			}
+		};
 		DrawerGit.NETWORK.execute(() -> {
 			try {
-				Repo.fetch(folder, new Repo.Progress() {
-					@Override
-					public void step(Repo.Step step, int done, int total) {
-					}
-
-					@Override
-					public boolean cancelled() {
-						return pull.cancelled.get();
-					}
-				});
-				DrawerGit.MAIN.post(() -> merge(pull, folder));
+				if (pull.push) {
+					Repo.Pushed done = Repo.push(folder, progress);
+					DrawerGit.MAIN.post(() -> {
+						pull.pushed = done;
+						ended(pull);
+					});
+				} else {
+					Repo.fetch(folder, progress);
+					DrawerGit.MAIN.post(() -> merge(pull, folder));
+				}
 			} catch (Repo.Failure e) {
-				DrawerGit.MAIN.post(() -> pulled(pull, null, e));
+				DrawerGit.MAIN.post(() -> {
+					pull.failure = e;
+					ended(pull);
+				});
 			}
 		});
 	}
@@ -90,47 +132,50 @@ final class PullMessage {
 		}
 		pull.merging = true;
 		PullMessage on = shownBy();
-		if (on != null) {
-			on.show();
+		if (on != null && on.bar != null) {
+			// Too late to cancel. The same bar: another one would wait for
+			// this one to go, and the merge may be done before.
+			on.bar.setAction(null, null);
 		}
-		git.projects.<Object>onLibrary(files -> {
-			try {
-				return Repo.merge(folder);
-			} catch (Repo.Failure e) {
-				return e;
-			}
-		}, problem -> new Repo.Failure(Repo.Problem.OTHER,
-				new IllegalStateException(problem)), result -> {
-			if (result instanceof Repo.Pulled done) {
-				pulled(pull, done, null);
-			} else {
-				pulled(pull, null, (Repo.Failure) result);
-			}
-		});
+		git.unsaved(pull.path, unsaved ->
+				git.projects.<Object>onLibrary(files -> {
+					try {
+						return Repo.merge(folder, unsaved);
+					} catch (Repo.Failure e) {
+						return e;
+					}
+				}, CommitSheet::failure, result -> {
+					if (result instanceof Repo.Pulled done) {
+						pull.pulled = done;
+					} else {
+						pull.failure = (Repo.Failure) result;
+					}
+					ended(pull);
+				}));
 	}
 
-	private static void pulled(Pulling pull, Repo.Pulled done,
-			Repo.Failure failure) {
+	private static void ended(Pulling pull) {
+		PullMessage on = shownBy();
+		if (pull.push && on != null) {
+			// Cancelled too late, too: what waits is counted again.
+			on.git.host.relist();
+		}
 		if (pulling != pull || pull.cancelled.get()) {
 			return;
 		}
-		pull.pulled = done;
-		pull.failure = failure;
+		Repo.Failure failure = pull.failure;
 		if (failure != null && failure.ssh != null) {
 			pulling = null;
-			AccessScreen.ask(failure, R.string.git_pull, git -> {
-				git.pull.start(pull.path);
+			AccessScreen.ask(failure, pull.push
+					? R.string.git_push
+					: R.string.git_pull, git -> {
+				git.pull.start(pull.path, pull.task);
 				git.clone.showClone();
 			});
 			return;
 		}
-		PullMessage on = shownBy();
 		if (on == null) {
 			return;
-		}
-		// A merge that failed half way changed files too.
-		if (pull.merging) {
-			on.git.lookAgain(null);
 		}
 		on.show();
 	}
@@ -138,7 +183,7 @@ final class PullMessage {
 	void show() {
 		Pulling pull = pulling;
 		if (bar != null) {
-			bar.dismiss();
+			Message.dismiss(bar);
 			bar = null;
 		}
 		if (pull == null) {
@@ -147,27 +192,56 @@ final class PullMessage {
 		Message.letGo();
 		if (pull.runs()) {
 			bar = Message.make(git.activity, git.activity.getString(
-					R.string.git_pulling, pull.name()),
+					pull.push ? R.string.git_pushing : R.string.git_pulling,
+					pull.name()),
 					Snackbar.LENGTH_INDEFINITE);
 			if (!pull.merging) {
 				bar.setAction(android.R.string.cancel, v -> {
-					// The bar takes clicks while it goes away, too.
-					if (!pull.merging) {
-						pull.cancelled.set(true);
-						pulling = null;
-					}
+					pull.cancelled.set(true);
+					pulling = null;
 				});
 			}
 			Message.hold(bar);
 			return;
 		}
-		// Told once.
+		// Told once, by the screen there is, which may have come since.
 		pulling = null;
+		// A merge that failed half way changed files too.
+		if (pull.merging) {
+			git.lookAgain(null);
+		}
+		Repo.Pulled pulled = pull.pulled;
+		if (pulled != null && pulled.open()) {
+			git.merge.start(pull.path, true);
+			return;
+		} else if (pulled != null && pulled.changed().isEmpty() &&
+				pull.task == Task.PULL_AND_PUSH) {
+			start(pull.path, pulled.merged() ? Task.MERGED : Task.PUSH);
+			return;
+		}
 		Snackbar told = Message.make(git.activity, outcome(pull),
 				Snackbar.LENGTH_LONG);
-		if (pull.failure != null && offline(pull.failure.problem)) {
-			told.setAction(R.string.nav_try_again, v -> start(pull.path));
-		} else if (pull.failure == null && !pull.pulled.changed().isEmpty()) {
+		Repo.Problem problem = pull.failure != null
+				? pull.failure.problem
+				: null;
+		if (offline(problem)) {
+			told.setAction(pull.task == Task.MERGED
+							? R.string.git_push
+							: R.string.nav_try_again,
+					v -> start(pull.path, pull.task));
+		} else if (problem == Repo.Problem.BEHIND) {
+			told.setAction(R.string.git_pull,
+					v -> start(pull.path, Task.PULL));
+		} else if (problem == Repo.Problem.PARTED) {
+			told.setAction(R.string.git_pull_push,
+					v -> start(pull.path, Task.PULL_AND_PUSH));
+		} else if (problem == Repo.Problem.MERGE_OPEN) {
+			told.setAction(R.string.git_merge_more,
+					v -> git.merge.start(pull.path));
+		} else if (problem == Repo.Problem.UNSAVED) {
+			told.setAction(R.string.git_commit_more,
+					v -> git.commit.start(pull.path));
+		} else if (pull.pulled != null && !pull.pulled.changed().isEmpty()) {
 			told.setAction(R.string.git_commit_more,
 					v -> git.commit.start(pull.path));
 		}
@@ -183,18 +257,45 @@ final class PullMessage {
 		Repo.Failure failure = pull.failure;
 		if (failure != null) {
 			if (offline(failure.problem)) {
-				return git.activity.getString(R.string.git_not_pulled_offline);
+				return git.activity.getString(pull.task == Task.MERGED
+						? R.string.git_merged_offline
+						: pull.push
+						? R.string.git_not_pushed_offline
+						: R.string.git_not_pulled_offline);
 			}
-			return git.activity.getString(R.string.git_not_pulled,
+			return git.activity.getString(pull.task == Task.MERGED
+							? R.string.git_merged_not_pushed
+							: pull.push
+							? R.string.git_not_pushed
+							: R.string.git_not_pulled,
 					switch (failure.problem) {
-						case NO_STORAGE -> git.activity.getString(
-								R.string.git_storage_full);
 						case NO_REPOSITORY -> git.activity.getString(
 								R.string.git_none_there);
 						case MERGE_OPEN -> git.activity.getString(
 								R.string.git_merge_open);
-						default -> failure.getMessage();
+						case BEHIND -> git.activity.getString(
+								R.string.git_behind, failure.getMessage());
+						case PARTED -> git.activity.getString(
+								R.string.git_parted, failure.getMessage());
+						case HOST_ED25519 -> git.activity.getString(
+								R.string.git_host_ed25519, failure.getMessage());
+						case UNRELATED -> git.activity.getString(
+								R.string.git_unrelated);
+						default -> MergeSheet.reason(git.activity, failure);
 					});
+		}
+		if (pull.push) {
+			int commits = pull.pushed.commits();
+			return !pull.pushed.moved()
+					? git.activity.getString(R.string.git_up_to_date)
+					: pull.task == Task.MERGED
+					? git.activity.getString(R.string.git_merged_pushed)
+					: commits > 0
+					? git.activity.getResources().getQuantityString(
+							R.plurals.git_pushed, commits, commits)
+					// Another branch there had them all.
+					: git.activity.getString(R.string.git_pushed_branch,
+							pull.pushed.branch());
 		}
 		List<String> changed = pull.pulled.changed();
 		if (changed.size() == 1) {
@@ -209,6 +310,8 @@ final class PullMessage {
 		return files == 0
 				? git.activity.getString(R.string.git_up_to_date)
 				: git.activity.getResources().getQuantityString(
-						R.plurals.git_pulled, files, files);
+						pull.pulled.merged()
+								? R.plurals.git_pulled_merged
+								: R.plurals.git_pulled, files, files);
 	}
 }

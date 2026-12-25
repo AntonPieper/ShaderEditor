@@ -22,7 +22,7 @@ import de.markusfisch.android.shadereditor.editor.TextInput;
 
 // Every call goes to one TextInput, except a line break committed on its own
 // while nothing composes, which is the view's Enter command because keyboards
-// send Enter so; a shader committed into the untouched template, which is a
+// send Enter so, as is one that ends what composes; a shader committed into the untouched template, which is a
 // paste because a keyboard's clipboard commits what it pastes; replaceText,
 // made of the other calls; and context menu
 // actions, which are the view's. A keyboard may use a connection after it was
@@ -88,7 +88,7 @@ final class CodeInputConnection extends BaseInputConnection {
 
 	@Override
 	public boolean commitText(CharSequence text, int newCursorPosition) {
-		return edit(() -> {
+		return write(() -> {
 			boolean whole = !closed && input().composingStart() < 0 &&
 					text != null;
 			if (whole && text.length() == 1 && text.charAt(0) == '\n') {
@@ -99,15 +99,24 @@ final class CodeInputConnection extends BaseInputConnection {
 				view.note("commitText", true, text, newCursorPosition);
 				view.paste(text);
 				return true;
+			} else if (!closed && !whole && endsInItsOnlyBreak(text)) {
+				input().commitText(text.subSequence(0, text.length() - 1), 1);
+				view.enter();
+				return true;
 			}
 			return input().commitText(text, newCursorPosition);
 		});
 	}
 
+	private static boolean endsInItsOnlyBreak(CharSequence text) {
+		return text != null && text.length() > 0 &&
+				text.toString().indexOf('\n') == text.length() - 1;
+	}
+
 	@Override
 	public boolean setComposingText(CharSequence text,
 			int newCursorPosition) {
-		return edit(() -> input().setComposingText(text, newCursorPosition));
+		return write(() -> input().setComposingText(text, newCursorPosition));
 	}
 
 	@Override
@@ -123,14 +132,14 @@ final class CodeInputConnection extends BaseInputConnection {
 	@Override
 	public boolean deleteSurroundingText(int beforeLength,
 			int afterLength) {
-		return edit(() -> input().deleteSurroundingText(beforeLength,
+		return write(() -> input().deleteSurroundingText(beforeLength,
 				afterLength));
 	}
 
 	@Override
 	public boolean deleteSurroundingTextInCodePoints(int beforeLength,
 			int afterLength) {
-		return edit(() -> input().deleteSurroundingTextInCodePoints(
+		return write(() -> input().deleteSurroundingTextInCodePoints(
 				beforeLength, afterLength));
 	}
 
@@ -203,7 +212,7 @@ final class CodeInputConnection extends BaseInputConnection {
 	@Override
 	public boolean replaceText(int start, int end, @NonNull CharSequence text,
 			int newCursorPosition, @Nullable TextAttribute textAttribute) {
-		return edit(() -> {
+		return write(() -> {
 			int from = Math.min(start, end);
 			int to = Math.max(start, end);
 			if (closed || from < 0 || to > document.text().length()) {
@@ -272,6 +281,11 @@ final class CodeInputConnection extends BaseInputConnection {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 			super.closeConnection();
 		}
+	}
+
+	// What a keyboard writes goes to the text one sees or is to see next.
+	private boolean write(Call call) {
+		return view.drops() || edit(call);
 	}
 
 	// A keyboard's edit. When it changed the text or the selection, the

@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -8,16 +9,24 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Dialog;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.preference.PreferenceManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.After;
 import org.junit.Before;
@@ -33,6 +42,7 @@ import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
@@ -40,9 +50,7 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -69,7 +77,6 @@ import de.markusfisch.android.shadereditor.widget.LookSheet;
 public class LookSheetTest {
 	static final String UPRIGHT = "w411dp-h923dp-port-420dpi";
 	private static final String LYING = "w923dp-h411dp-land-420dpi";
-	private static final int ROUNDS = 100;
 	private static final ProjectPath MAIN = ProjectPath.of("main.frag");
 	private static final ProjectPath LIB =
 			ProjectPath.of("lib/noise/noise.glsl");
@@ -106,16 +113,21 @@ public class LookSheetTest {
 		folder = new File(app.getFilesDir(), "Sunset");
 		write(MAIN, CODE);
 		write(LIB, NOISE);
-		Projects projects = new Projects(app);
-		projects.openDirectory(folder, opened -> {
-			files().open(opened.id(), MAIN, false);
-			opened.project().close();
-		});
-		until(() -> !library.equals(files().key()));
+		open(library);
 		if (!editor().isCodeVisible()) {
 			library().toggleCode();
 		}
 		keyboard(0);
+	}
+
+	// Open folder, and wait for its file in place of the one of before.
+	private void open(String before) {
+		new Projects(RuntimeEnvironment.getApplication()).openDirectory(folder,
+				opened -> {
+					files().open(opened.id(), MAIN, false);
+					opened.project().close();
+				});
+		until("another project", () -> !before.equals(files().key()));
 	}
 
 	@After
@@ -155,16 +167,51 @@ public class LookSheetTest {
 	}
 
 	@Test
+	public void itRendersDocCommentsAsTheEditorDoes() throws IOException {
+		ProjectPath docs = ProjectPath.of("lib/docs.glsl");
+		write(docs, "/**\n * # Name\n * Some words.\n */\nfloat a;\n");
+		assertTrue(ShaderEditorApp.preferences.renderDocComments());
+		assertTrue(rendersIn(docs));
+		dialog().findViewById(R.id.look_close).performClick();
+		idle();
+		var app = RuntimeEnvironment.getApplication();
+		var stored = PreferenceManager.getDefaultSharedPreferences(app);
+		stored.edit().putBoolean(Preferences.RENDER_DOC_COMMENTS, false)
+				.commit();
+		ShaderEditorApp.preferences.update(app);
+		try {
+			assertFalse(rendersIn(docs));
+		} finally {
+			stored.edit().remove(Preferences.RENDER_DOC_COMMENTS).commit();
+			ShaderEditorApp.preferences.update(app);
+		}
+	}
+
+	private boolean rendersIn(ProjectPath path) {
+		links().look(path, 5, 0, null);
+		until("the sheet shown", this::isShown);
+		CodeView code = sheetCode();
+		frame(dialog().getWindow().getDecorView());
+		code.computeScroll();
+		Object pages = field(code, "docs");
+		until("its pages made", () -> !ReflectionHelpers
+				.<Boolean>callInstanceMethod(pages, "isWaiting"));
+		assertFalse("keys are not held", code().drops());
+		return ReflectionHelpers.callInstanceMethod(CodeView.class, code,
+				"hides", ReflectionHelpers.ClassParameter.from(int.class, 1));
+	}
+
+	@Test
 	public void openAtAnIncludeShowsItsTop() {
 		// The strip stands over the keyboard.
 		code().requestFocus();
-		until(LIB);
+		loaded(LIB);
 		keyboard(883);
 		document(MAIN).select(15, 15);
 		View open = screen.get().findViewById(R.id.reference_open);
-		until(open::isShown);
+		until("the sheet shown", open::isShown);
 		open.performClick();
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		assertEquals(0, sheetCode().getScrollY());
 		assertEquals(0, line(sheetCode()));
 		int[] marked = ReflectionHelpers.getField(sheetCode(),
@@ -258,12 +305,12 @@ public class LookSheetTest {
 	public void editOpensItAtTheLineWithTheWayBack() {
 		look();
 		edit();
-		until(() -> LIB.equals(files().file().getPath()));
+		until("lib open", () -> LIB.equals(files().file().getPath()));
 		assertClosed();
 		assertEquals(LINE - 1, line(code()));
 		assertFalse(code().getDocument().isReadOnly());
 		assertTrue(library().toFileBefore());
-		until(() -> MAIN.equals(files().file().getPath()));
+		until("main open", () -> MAIN.equals(files().file().getPath()));
 	}
 
 	@Test
@@ -271,13 +318,13 @@ public class LookSheetTest {
 		look();
 		sheetCode().getDocument().select(12, 12);
 		edit();
-		until(() -> LIB.equals(files().file().getPath()));
+		until("lib open", () -> LIB.equals(files().file().getPath()));
 		assertEquals(12, document(LIB).selection().head());
 	}
 
 	@Test
 	public void unsavedTextIsShownWithTheMark() {
-		until(LIB);
+		loaded(LIB);
 		document(LIB).replace(0, 0, Text.of("// typed\n"));
 		look();
 		assertEquals("// typed\n" + NOISE,
@@ -289,7 +336,7 @@ public class LookSheetTest {
 	public void aFileThatIsNotThereIsSaid() {
 		ProjectPath gone = ProjectPath.of("lib/gone.glsl");
 		links().look(gone, 1, 0, null);
-		until(() -> says("lib/gone.glsl"));
+		until("that lib/gone.glsl is named", () -> says("lib/gone.glsl"));
 		assertNull(sheet());
 		assertEquals(MAIN, files().file().getPath());
 	}
@@ -301,7 +348,7 @@ public class LookSheetTest {
 		assertTrue(new File(folder, LIB.toString()).delete());
 		assertEquals(NOISE, sheetCode().getDocument().text().toString());
 		edit();
-		until(() -> says("noise.glsl"));
+		until("that noise.glsl is named", () -> says("noise.glsl"));
 		assertClosed();
 		assertEquals(MAIN, files().file().getPath());
 		assertSame(yours, code().getDocument());
@@ -314,7 +361,7 @@ public class LookSheetTest {
 		write(other, CODE);
 		links().look(LIB, LINE, COLUMN, null);
 		files().open(files().key(), other, false);
-		until(() -> other.equals(files().file().getPath()));
+		until("the other file open", () -> other.equals(files().file().getPath()));
 		idle();
 		assertNull(sheet());
 	}
@@ -330,7 +377,7 @@ public class LookSheetTest {
 			RuntimeEnvironment.setQualifiers("+" + way);
 			screen.recreate();
 			assertFalse(before.isShowing());
-			until(this::isShown);
+			until("the sheet shown", this::isShown);
 			frame(dialog().getWindow().getDecorView());
 			assertEquals(900, sheetCode().getScrollY());
 			assertEquals(12, sheetCode().getDocument().selection().head());
@@ -354,7 +401,7 @@ public class LookSheetTest {
 		screen.windowFocusChanged(false);
 		keyboard(0);
 		screen.recreate();
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		assertFalse(SoftKeyboard.takesRoom(code()));
 		int asked = RoomBehindSheetTest.Input.asked;
 		dialog().dismiss();
@@ -386,13 +433,13 @@ public class LookSheetTest {
 		int lines = (16 << 20) / line.length();
 		write(LIB, line.repeat(lines));
 		links().look(LIB, 200_000, 0, null);
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		for (int turn = 0; turn < 2; ++turn) {
 			assertEquals(lines * line.length(),
 					sheetCode().getDocument().text().length());
 			assertEquals(199_999, line(sheetCode()));
 			screen.recreate();
-			until(this::isShown);
+			until("the sheet shown", this::isShown);
 		}
 		dialog().dismiss();
 		idle();
@@ -415,7 +462,7 @@ public class LookSheetTest {
 		look();
 		screen.recreate();
 		screen.recreate();
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 	}
 
 	@Test
@@ -439,7 +486,7 @@ public class LookSheetTest {
 		keyboard(0);
 		LookSheet first = sheet();
 		links().look(LIB, LINE, COLUMN, null);
-		until(() -> sheet() != first && isShown());
+		until("another sheet shown", () -> sheet() != first && isShown());
 		keyboard(0);
 		assertEquals(height, code().getHeight());
 		int asked = RoomBehindSheetTest.Input.asked;
@@ -453,36 +500,36 @@ public class LookSheetTest {
 	public void anotherFileOpenedAfterEditStays() throws IOException {
 		ProjectPath other = ProjectPath.of("other.frag");
 		write(other, CODE);
-		until(other);
+		loaded(other);
 		look();
 		edit();
 		files().open(files().key(), other, false);
 		for (int i = 0; i < 10; ++i) {
-			until(LIB);
+			loaded(LIB);
 		}
 		assertEquals(other, files().file().getPath());
 	}
 
 	@Test
 	public void editAfterOpenGoesWhereTheFileWasLeft() {
-		until(LIB);
+		loaded(LIB);
 		document(LIB).select(700, 700);
 		links().look(LIB, 0, 0, null);
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		edit();
-		until(() -> LIB.equals(files().file().getPath()));
+		until("lib open", () -> LIB.equals(files().file().getPath()));
 		assertEquals(700, code().getDocument().selection().head());
 	}
 
 	@Test
 	public void editAfterOpenGoesWhereTheUserTapped() {
-		until(LIB);
+		loaded(LIB);
 		document(LIB).select(700, 700);
 		links().look(LIB, 0, 0, null);
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		sheetCode().getDocument().select(12, 12);
 		edit();
-		until(() -> LIB.equals(files().file().getPath()));
+		until("lib open", () -> LIB.equals(files().file().getPath()));
 		assertEquals(12, code().getDocument().selection().head());
 	}
 
@@ -494,7 +541,11 @@ public class LookSheetTest {
 			frame(dialog().getWindow().getDecorView());
 			kept.add(new WeakReference<>(sheetCode()));
 			kept.add(new WeakReference<>(sheetCode().getDocument()));
+			ExecutorService thread = field(field(sheetCode(), "work"),
+					"thread");
 			dialog().dismiss();
+			// What is still to be analysed holds the code until it is done.
+			Screens.finish(thread);
 			idle();
 			assertClosed();
 			Shadows.shadowOf(Looper.getMainLooper())
@@ -509,6 +560,666 @@ public class LookSheetTest {
 		}
 		// The last one may still be on its way out.
 		assertTrue(alive + " alive", alive <= 2);
+	}
+
+	@Test
+	public void threeFilesDeepAndBackEachWhereItWas() throws IOException {
+		chain();
+		look();
+		CodeView code = sheetCode();
+		frame(dialog().getWindow().getDecorView());
+		assertEquals(View.GONE, back().getVisibility());
+		int[] first = openScrolled("\"sub.glsl\"", "sub.glsl", 700);
+		frame(dialog().getWindow().getDecorView());
+		assertEquals(0, sheetCode().getScrollY());
+		assertEquals("noise.glsl", ((TextView) back()).getText().toString());
+		assertEquals("Back to noise.glsl",
+				back().getContentDescription().toString());
+		int[] second = openScrolled("\"deep.glsl\"", "deep.glsl", 500);
+		frame(dialog().getWindow().getDecorView());
+		sheetCode().scrollTo(0, 300);
+		backKey();
+		assertEquals("sub.glsl", text(R.id.look_name));
+		frame(dialog().getWindow().getDecorView());
+		assertEquals(second[1], sheetCode().getScrollY());
+		back().performClick();
+		assertEquals("noise.glsl", text(R.id.look_name));
+		frame(dialog().getWindow().getDecorView());
+		assertEquals(first[1], sheetCode().getScrollY());
+		assertEquals(View.GONE, back().getVisibility());
+		assertEquals(LINE - 1, marked()[0]);
+		backKey();
+		assertClosed();
+		assertFalse(screen.get().isFinishing());
+	}
+
+	@Test
+	public void fromAnyDepthClosingLeavesYoursAndTheKeyboard()
+			throws IOException {
+		chain();
+		for (int height : new int[]{0, 883}) {
+			CodeView code = code();
+			code.requestFocus();
+			keyboard(height);
+			code.getDocument().select(3000, 3000);
+			code.bringCaretIntoView();
+			int viewHeight = code.getHeight();
+			int y = code.getScrollY();
+			List<ProjectPath> row = project().row();
+			int asked = RoomBehindSheetTest.Input.asked;
+			look();
+			screen.windowFocusChanged(false);
+			keyboard(0);
+			open("\"sub.glsl\"", "sub.glsl");
+			open("\"deep.glsl\"", "deep.glsl");
+			dialog().findViewById(R.id.look_close).performClick();
+			screen.windowFocusChanged(true);
+			idle();
+			assertClosed();
+			assertEquals(asked + (height > 0 ? 1 : 0),
+					RoomBehindSheetTest.Input.asked);
+			keyboard(height);
+			assertEquals(viewHeight, code.getHeight());
+			assertEquals(y, code.getScrollY());
+			assertEquals(3000, code.getDocument().selection().head());
+			assertEquals(row, project().row());
+		}
+	}
+
+	@Test
+	public void backStepByStepBringsTheKeyboardAtTheEnd() throws IOException {
+		chain();
+		code().requestFocus();
+		keyboard(883);
+		look();
+		screen.windowFocusChanged(false);
+		keyboard(0);
+		open("\"sub.glsl\"", "sub.glsl");
+		int asked = RoomBehindSheetTest.Input.asked;
+		backKey();
+		assertTrue(isShown());
+		assertEquals(asked, RoomBehindSheetTest.Input.asked);
+		backKey();
+		screen.windowFocusChanged(true);
+		idle();
+		assertClosed();
+		assertEquals(asked + 1, RoomBehindSheetTest.Input.asked);
+	}
+
+	// Before API 26 Robolectric's text is a pixel a letter: there is no
+	// place to tap.
+	@Test
+	@Config(sdk = 35)
+	public void aRealTapTintsTheWordAndBringsTheStrip() throws IOException {
+		chain();
+		look();
+		CodeView code = sheetCode();
+		View root = dialog().getWindow().getDecorView();
+		frame(root);
+		code.scrollTo(0, 0);
+		int at = code.getDocument().text().toString().indexOf("\"sub.glsl");
+		code.getDocument().select(at + 3, at + 3);
+		code.scrollTo(0, 45 * code.getLineHeight());
+		Rect rect = new Rect();
+		ReflectionHelpers.callInstanceMethod(code, "selectionRect",
+				ReflectionHelpers.ClassParameter.from(Rect.class, rect));
+		code.getDocument().select(0, 0);
+		int[] where = new int[2];
+		code.getLocationInWindow(where);
+		long now = SystemClock.uptimeMillis();
+		for (int action : new int[]{MotionEvent.ACTION_DOWN,
+				MotionEvent.ACTION_UP}) {
+			MotionEvent event = MotionEvent.obtain(now, now, action,
+					where[0] + rect.left + 1,
+					where[1] + rect.top + code.getLineHeight() / 2, 0);
+			root.dispatchTouchEvent(event);
+			event.recycle();
+		}
+		until("the strip", () -> strip().getVisibility() == View.VISIBLE);
+		Document.Selection selection = code.getDocument().selection();
+		assertEquals("sub.glsl", code.getDocument().text().substring(
+				selection.start(), selection.end()));
+		assertTrue(dialog().findViewById(R.id.look_open).getVisibility() ==
+				View.VISIBLE);
+		// Elsewhere, on nothing: the strip goes.
+		tapAt(0);
+		assertEquals(View.GONE, strip().getVisibility());
+	}
+
+	@Test
+	public void aDefinitionInTheFileShownMovesTheTint() throws IOException {
+		chain();
+		look();
+		frame(dialog().getWindow().getDecorView());
+		int[] scroll = sheetCode().scroll();
+		tap("twice(x);");
+		assertEquals("twice", text(R.id.look_words));
+		assertEquals(View.GONE,
+				dialog().findViewById(R.id.look_open).getVisibility());
+		dialog().findViewById(R.id.look_definition).performClick();
+		int to = lineOf("float twice");
+		until("the tint moved", () -> marked().length == 1 &&
+				marked()[0] == to);
+		assertEquals("noise.glsl", text(R.id.look_name));
+		assertEquals("noise.glsl", ((TextView) back()).getText().toString());
+		assertEquals(to, line(sheetCode()));
+		back().performClick();
+		assertEquals(LINE - 1, marked()[0]);
+		frame(dialog().getWindow().getDecorView());
+		assertEquals(scroll[1], sheetCode().getScrollY());
+		assertEquals(View.GONE, back().getVisibility());
+	}
+
+	@Test
+	public void aDefinitionElsewhereGoesOnAndEditOpensItThere()
+			throws IOException {
+		chain();
+		look();
+		tap("hash(x)");
+		dialog().findViewById(R.id.look_definition).performClick();
+		until("sub.glsl shown", () -> "sub.glsl".equals(text(R.id.look_name)));
+		assertEquals(lineOf("float hash"), marked()[0]);
+		edit();
+		ProjectPath sub = ProjectPath.of("lib/noise/sub.glsl");
+		until("sub open", () -> sub.equals(files().file().getPath()));
+		assertClosed();
+		assertEquals(lineOfMain(code(), "float hash"), line(code()));
+	}
+
+	@Test
+	public void severalDefinitionsAreListedAndARowGoesOn()
+			throws IOException {
+		chain();
+		look();
+		tap("g(a)\n");
+		Dialog before = ShadowDialog.getLatestDialog();
+		dialog().findViewById(R.id.look_definition).performClick();
+		until("the list", () -> ShadowDialog.getLatestDialog() != before);
+		Dialog list = ShadowDialog.getLatestDialog();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		frame(list.getWindow().getDecorView());
+		row(rows, "vec2 v").performClick();
+		until("deep.glsl shown",
+				() -> "deep.glsl".equals(text(R.id.look_name)));
+		assertEquals(lineOf("float g(vec2"), marked()[0]);
+		backKey();
+		assertEquals("noise.glsl", text(R.id.look_name));
+	}
+
+	@Test
+	public void anIncludeOffersWhatItHoldsAndAnImageItsPicture()
+			throws IOException {
+		chain();
+		look();
+		tap("\"sub.glsl\"");
+		offered(R.id.look_up_file);
+		assertEquals("hash", text(R.id.look_words));
+		assertEquals(View.VISIBLE,
+				dialog().findViewById(R.id.look_up_file).getVisibility());
+		dialog().findViewById(R.id.look_up_file).performClick();
+		idle();
+		Dialog over = ShadowDialog.getLatestDialog();
+		assertTrue(over != dialog() && over.isShowing());
+		over.dismiss();
+		dialog().findViewById(R.id.look_close).performClick();
+		idle();
+		write(ProjectPath.of("lib/noise/pic.png"), "");
+		Bitmap bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
+		try (var out = new FileOutputStream(new File(folder,
+				"lib/noise/pic.png"))) {
+			bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+		}
+		write(LIB, "#pragma se input \"pic.png\"\nuniform sampler2D p;\n");
+		loaded(LIB);
+		links().look(LIB, 1, 0, null);
+		until("the sheet shown", this::isShown);
+		tap("pic.png");
+		until("the picture", () -> strip().getVisibility() == View.VISIBLE &&
+				dialog().findViewById(R.id.look_picture)
+						.getVisibility() == View.VISIBLE);
+		assertEquals(View.GONE,
+				dialog().findViewById(R.id.look_open).getVisibility());
+	}
+
+	@Test
+	public void aCycleLeadsBackThroughEachStep() throws IOException {
+		chain();
+		write(ProjectPath.of("lib/noise/deep.glsl"),
+				"#include \"noise.glsl\"\n");
+		look();
+		open("\"sub.glsl\"", "sub.glsl");
+		open("\"deep.glsl\"", "deep.glsl");
+		open("\"noise.glsl\"", "noise.glsl");
+		for (String name : new String[]{"deep.glsl", "sub.glsl",
+				"noise.glsl"}) {
+			backKey();
+			assertEquals(name, text(R.id.look_name));
+		}
+		assertEquals(View.GONE, back().getVisibility());
+	}
+
+	@Test
+	public void unsavedTextDeeperInIsShownAndAFileThatGoesStaysReadable()
+			throws IOException {
+		chain();
+		ProjectPath sub = ProjectPath.of("lib/noise/sub.glsl");
+		loaded(sub);
+		document(sub).replace(0, 0, Text.of("// typed\n"));
+		look();
+		assertNull(mark());
+		open("\"sub.glsl\"", "sub.glsl");
+		assertTrue(sheetCode().getDocument().text().toString()
+				.startsWith("// typed"));
+		assertNotNull(mark());
+		assertTrue(new File(folder, LIB.toString()).delete());
+		backKey();
+		assertEquals("noise.glsl", text(R.id.look_name));
+		assertNull(mark());
+		assertTrue(sheetCode().getDocument().text().length() > 100);
+		assertTrue(new File(folder, "lib/noise/deep.glsl").delete());
+		open("\"sub.glsl\"", "sub.glsl");
+		tap("\"deep.glsl\"");
+		View open = dialog().findViewById(R.id.look_open);
+		if (strip().getVisibility() == View.VISIBLE && open.isShown()) {
+			open.performClick();
+			idle();
+		}
+		assertEquals("sub.glsl", text(R.id.look_name));
+	}
+
+	@Test
+	public void aTurnKeepsTheStepsBack() throws IOException {
+		chain();
+		look();
+		open("\"sub.glsl\"", "sub.glsl");
+		screen.recreate();
+		until("the sheet shown", this::isShown);
+		assertEquals("sub.glsl", text(R.id.look_name));
+		backKey();
+		assertEquals("noise.glsl", text(R.id.look_name));
+	}
+
+	@Test
+	@Config(qualifiers = LYING)
+	public void lyingWithTheKeyboardTheStepsWork() throws IOException {
+		chain();
+		code().requestFocus();
+		keyboard(500);
+		int height = code().getHeight();
+		look();
+		screen.windowFocusChanged(false);
+		keyboard(0);
+		open("\"sub.glsl\"", "sub.glsl");
+		backKey();
+		assertEquals("noise.glsl", text(R.id.look_name));
+		backKey();
+		screen.windowFocusChanged(true);
+		idle();
+		assertClosed();
+		keyboard(500);
+		assertEquals(height, code().getHeight());
+	}
+
+	@Test
+	@Config(qualifiers = "w360dp-h640dp-port-xhdpi", fontScale = 2f)
+	public void atLargeTextTheArrowStandsAloneAndAllFits() throws IOException {
+		chain();
+		look();
+		open("\"sub.glsl\"", "sub.glsl");
+		tap("\"deep.glsl\"");
+		offered(R.id.look_open);
+		View root = dialog().getWindow().getDecorView();
+		frame(root);
+		idle();
+		frame(root);
+		assertEquals("", ((TextView) back()).getText().toString());
+		assertEquals("Back to noise.glsl",
+				back().getContentDescription().toString());
+		int width = root.getWidth();
+		for (int id : new int[]{R.id.look_back, R.id.look_edit,
+				R.id.look_close, R.id.look_open}) {
+			View button = dialog().findViewById(id);
+			int[] at = new int[2];
+			button.getLocationInWindow(at);
+			assertTrue(button.getWidth() >= 48 * 2);
+			assertTrue(at[0] >= 0 && at[0] + button.getWidth() <= width);
+		}
+		// The name has its room, whole.
+		TextView title = dialog().findViewById(R.id.look_name);
+		assertEquals("sub.glsl", title.getText().toString());
+		assertTrue(title.getWidth() >=
+				title.getPaint().measureText("sub.glsl"));
+		assertTrue(sheetCode().getHeight() > 200);
+	}
+
+	@Test
+	public void aRowOfUsesInAnotherFileShowsItAndTheArrowLeadsBack()
+			throws IOException {
+		Dialog list = usesOfNoise();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		((LinearLayoutManager) rows.getLayoutManager())
+				.scrollToPositionWithOffset(150, 0);
+		frame(list.getWindow().getDecorView());
+		int at = first(rows);
+		row(rows, "noise(1.0)").performClick();
+		until("the sheet shown", this::isShown);
+		assertFalse(list.isShowing());
+		assertEquals("main.frag", text(R.id.look_name));
+		assertEquals("Uses", ((TextView) back()).getText().toString());
+		assertEquals("Back to Uses",
+				back().getContentDescription().toString());
+		assertEquals(LIB, files().file().getPath());
+		backKey();
+		until("the list again", list::isShowing);
+		assertClosed();
+		frame(list.getWindow().getDecorView());
+		assertEquals(at, first(rows));
+		row(rows, "noise(1.0)").performClick();
+		until("the sheet shown", this::isShown);
+		back().performClick();
+		until("the list again", list::isShowing);
+		row(rows, "noise(1.0)").performClick();
+		until("the sheet shown", this::isShown);
+		dialog().findViewById(R.id.look_close).performClick();
+		idle();
+		assertClosed();
+		assertFalse(list.isShowing());
+		assertEquals(LIB, files().file().getPath());
+	}
+
+	@Test
+	public void afterEditTheKeyBackShowsUsesAgain() throws IOException {
+		Dialog list = usesOfNoise();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		frame(list.getWindow().getDecorView());
+		rows.scrollToPosition(20);
+		frame(list.getWindow().getDecorView());
+		row(rows, "noise(1.0)").performClick();
+		until("the sheet shown", this::isShown);
+		edit();
+		until("main open", () -> MAIN.equals(files().file().getPath()));
+		assertClosed();
+		assertEquals("Back to Uses", links().wayBack());
+		assertTrue(links().back());
+		until("lib open", () -> LIB.equals(files().file().getPath()));
+		until("the list again", list::isShowing);
+	}
+
+	@Test
+	public void aRowInTheSameFileGoesThereAsBefore() throws IOException {
+		Dialog list = usesOfNoise();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		frame(list.getWindow().getDecorView());
+		row(rows, "float noise").performClick();
+		idle();
+		assertClosed();
+		assertEquals(LINE - 1, line(code()));
+		assertEquals(LIB, files().file().getPath());
+	}
+
+	@Test
+	public void theUsesArrowStaysBehindAStepDeeper() throws IOException {
+		Dialog list = usesOfNoise();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		frame(list.getWindow().getDecorView());
+		rows.scrollToPosition(1);
+		frame(list.getWindow().getDecorView());
+		row(rows, "noise(1.0)").performClick();
+		until("the sheet shown", this::isShown);
+		open("\"lib/noise/noise.glsl\"", "noise.glsl");
+		assertEquals("main.frag", ((TextView) back()).getText().toString());
+		backKey();
+		assertEquals("Uses", ((TextView) back()).getText().toString());
+		backKey();
+		until("the list again", list::isShowing);
+		assertClosed();
+	}
+
+	// The list of uses of noise, asked in the file that declares it.
+	private Dialog usesOfNoise() {
+		files().open(files().key(), LIB, false);
+		until("lib open", () -> LIB.equals(files().file().getPath()) &&
+				code().getDocument() == document(LIB));
+		int at = NOISE.indexOf("noise(float");
+		code().requestFocus();
+		code().getDocument().select(at + 1, at + 1);
+		Dialog before = ShadowDialog.getLatestDialog();
+		until("Uses", () -> {
+			code().dispatchKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN,
+					KeyEvent.KEYCODE_F12, 0, KeyEvent.META_SHIFT_ON |
+					KeyEvent.META_SHIFT_LEFT_ON));
+			return ShadowDialog.getLatestDialog() != before;
+		});
+		Dialog list = ShadowDialog.getLatestDialog();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		until("the places", () -> rows.getAdapter().getItemCount() > 100);
+		return list;
+	}
+
+	private static int first(RecyclerView rows) {
+		return ((LinearLayoutManager) rows.getLayoutManager())
+				.findFirstVisibleItemPosition();
+	}
+
+	// Why there is nowhere to go, over the sheet and not behind it.
+	@Test
+	public void whyThereIsNoDefinitionIsSaidOverTheSheet() throws IOException {
+		looked("float t() { return gone(1.0); }\n");
+		tap("gone(1.0)");
+		define();
+		assertTrue(said(), said().contains("gone"));
+	}
+
+	@Test
+	public void aNameOfTheLanguageIsSaidToBeBuiltIn() throws IOException {
+		looked("int v() { return __VERSION__; }\n");
+		tap("__VERSION__");
+		define();
+		assertEquals(screen.get().getString(R.string.definition_builtin,
+				"__VERSION__"), said());
+	}
+
+	// Two lines alike, and one put above them while the sheet is up.
+	@Test
+	public void afterTheTextChangedUnderItTheNewOneIsShownFirst()
+			throws IOException {
+		looked("float aaa(float x) { return x; }\n" +
+				"float bbb(float x) { return x; }\n" +
+				"float p() { return aaa(1.0); }\n" +
+				"float q() { return bbb(1.0); }\n");
+		document(LIB).replace(0, 0, Text.of("// new\n"));
+		tap("bbb(1.0)");
+		dialog().findViewById(R.id.look_definition).performClick();
+		idle();
+		assertTrue(sheetCode().getDocument().text().toString()
+				.startsWith("// new\n"));
+		assertEquals(View.GONE, back().getVisibility());
+		tap("bbb(1.0)");
+		dialog().findViewById(R.id.look_definition).performClick();
+		until("the definition", () -> back().getVisibility() == View.VISIBLE);
+		assertEquals(lineOf("float bbb"), marked()[0]);
+	}
+
+	// Robolectric decodes any bytes on Android 6.
+	@Test
+	@Config(sdk = 35)
+	public void aBrokenImageOffersItsName() throws IOException {
+		looked("#pragma se input \"pic.png\"\nuniform sampler2D p;\n");
+		write(ProjectPath.of("lib/noise/pic.png"), "not an image");
+		tap("pic.png");
+		until("offered", () -> strip().getVisibility() == View.VISIBLE);
+		assertEquals("pic.png", text(R.id.look_words));
+		assertEquals(View.GONE, dialog().findViewById(R.id.look_picture)
+				.getVisibility());
+	}
+
+	// A screen reader hears the line a step lands on, on and back.
+	@Test
+	@Config(sdk = 35)
+	public void aStepIsHeard() throws IOException {
+		chain();
+		look();
+		AccessibilityManager manager = (AccessibilityManager) screen.get()
+				.getSystemService(Context.ACCESSIBILITY_SERVICE);
+		Shadows.shadowOf(manager).setEnabled(true);
+		Shadows.shadowOf(manager).setTouchExplorationEnabled(true);
+		open("\"sub.glsl\"", "sub.glsl");
+		assertLanded("#include \"deep.glsl\"");
+		back().performClick();
+		idle();
+		assertLanded("#include \"sub.glsl\"");
+	}
+
+	// What the focus on the code reads after a jump, not after a tap.
+	private void assertLanded(String line) {
+		String said = String.valueOf(AccessibilityNodeInfoCompat.wrap(
+				sheetCode().createAccessibilityNodeInfo())
+				.getStateDescription());
+		assertTrue(said, said.contains(line));
+	}
+
+	// The sheet of a lib/noise/noise.glsl that holds text.
+	private void looked(String text) throws IOException {
+		String before = files().key();
+		folder = new File(RuntimeEnvironment.getApplication().getFilesDir(),
+				"Looked");
+		write(MAIN, "#include \"lib/noise/noise.glsl\"\nvoid main() {}\n");
+		write(LIB, text);
+		open(before);
+		until("noise.glsl read", () -> !project().declared(LIB).isEmpty() ||
+				!text.contains("float"));
+		loaded(LIB);
+		links().look(LIB, 1, 0, null);
+		until("the sheet shown", this::isShown);
+	}
+
+	private void define() {
+		offered(R.id.look_definition);
+		dialog().findViewById(R.id.look_definition).performClick();
+		until("a message", () -> dialog().findViewById(
+				com.google.android.material.R.id.snackbar_text) != null);
+	}
+
+	private String said() {
+		return text(com.google.android.material.R.id.snackbar_text);
+	}
+
+	private static View row(RecyclerView rows, String code) {
+		for (int i = 0; i < rows.getChildCount(); ++i) {
+			View child = rows.getChildAt(i);
+			if (says(child, code)) {
+				return child;
+			}
+		}
+		throw new AssertionError("no row says " + code);
+	}
+
+	private static boolean says(View view, String code) {
+		if (view instanceof TextView text) {
+			return text.getText().toString().contains(code);
+		} else if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				if (says(group.getChildAt(i), code)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	// noise.glsl -> sub.glsl -> deep.glsl -> noise.glsl, each long enough
+	// to scroll.
+	private void chain() throws IOException {
+		String pad = "// pad\n".repeat(100);
+		String before = files().key();
+		folder = new File(RuntimeEnvironment.getApplication().getFilesDir(),
+				"Chain");
+		write(MAIN, CODE);
+		write(LIB, "// top\n".repeat(50) + "#include \"sub.glsl\"\n" +
+				"#define G(a) g(a)\n" +
+				"float both() { return G(1.0) + G(vec2(1.0)); }\n" +
+				"// noise\n".repeat(146) +
+				"float twice(float x) { return x; }\n" +
+				"float noise(float x) { return hash(x) + twice(x); }\n" +
+				pad + pad);
+		write(ProjectPath.of("lib/noise/sub.glsl"),
+				"#include \"deep.glsl\"\n" + pad +
+						"float hash(float x) { return deep(x); }\n" + pad);
+		write(ProjectPath.of("lib/noise/deep.glsl"), pad +
+				"float g(float x) { return x; }\n" +
+				"float g(vec2 v) { return v.x; }\n" +
+						"float deep(float x) { return x; }\n" + pad);
+		open(before);
+		until("sub.glsl read", () -> !project().declared(
+				ProjectPath.of("lib/noise/sub.glsl")).isEmpty());
+		loaded(LIB);
+	}
+
+	// As a tap does, on what is written where text is.
+	private void tap(String text) {
+		int at = sheetCode().getDocument().text().toString().indexOf(text);
+		assertTrue(text, at >= 0);
+		tapAt(at + 1);
+	}
+
+	private void tapAt(int offset) {
+		sheetCode().getDocument().select(offset, offset);
+		sheetCode().performClick();
+		idle();
+	}
+
+	private void open(String path, String name) {
+		openScrolled(path, name, -1);
+	}
+
+	// The user scrolls to y after the tap; returns where the file was left.
+	private int[] openScrolled(String path, String name, int y) {
+		tap(path);
+		offered(R.id.look_open);
+		frame(dialog().getWindow().getDecorView());
+		if (y >= 0) {
+			sheetCode().scrollTo(0, y);
+		}
+		int[] left = sheetCode().scroll();
+		dialog().findViewById(R.id.look_open).performClick();
+		until(name + " shown", () -> name.equals(text(R.id.look_name)));
+		return left;
+	}
+
+	private void offered(int action) {
+		View button = dialog().findViewById(action);
+		until("offered", () -> strip().getVisibility() == View.VISIBLE &&
+				button.getVisibility() == View.VISIBLE);
+	}
+
+	private void backKey() {
+		for (int action : new int[]{KeyEvent.ACTION_DOWN,
+				KeyEvent.ACTION_UP}) {
+			dialog().dispatchKeyEvent(new KeyEvent(action,
+					KeyEvent.KEYCODE_BACK));
+		}
+		idle();
+	}
+
+	private View back() {
+		return dialog().findViewById(R.id.look_back);
+	}
+
+	private View strip() {
+		return dialog().findViewById(R.id.look_strip);
+	}
+
+	private int[] marked() {
+		return ReflectionHelpers.getField(sheetCode(), "markedLines");
+	}
+
+	private int lineOf(String text) {
+		return lineOfMain(sheetCode(), text);
+	}
+
+	private static int lineOfMain(CodeView code, String text) {
+		Text all = code.getDocument().text();
+		return all.lineOf(all.toString().indexOf(text));
 	}
 
 	private void assertDrags(int dx, int dy) {
@@ -556,7 +1267,7 @@ public class LookSheetTest {
 
 	private void look() {
 		links().look(LIB, LINE, COLUMN, null);
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 	}
 
 	private void edit() {
@@ -606,31 +1317,10 @@ public class LookSheetTest {
 	}
 
 	// Until path is in memory.
-	private void until(ProjectPath path) {
+	private void loaded(ProjectPath path) {
 		boolean[] done = {false};
 		links().load(List.of(path), problem -> done[0] = true);
-		until(() -> done[0]);
-	}
-
-	// Looked for after each round of the app's work, for more rounds than any
-	// chain of it is long.
-	private void until(BooleanSupplier done) {
-		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
-			Shadows.shadowOf(Looper.getMainLooper())
-					.idleFor(Duration.ofMillis(100));
-			for (ExecutorService thread : List.<ExecutorService>of(
-					ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
-					field(links(), "listings"))) {
-				try {
-					thread.submit(() -> {
-					}).get();
-				} catch (InterruptedException | ExecutionException e) {
-					throw new AssertionError(e);
-				}
-			}
-			idle();
-		}
-		assertTrue(done.getAsBoolean());
+		until("the files loaded", () -> done[0]);
 	}
 
 	private static void idle() {

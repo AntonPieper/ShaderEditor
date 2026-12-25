@@ -14,8 +14,16 @@ public interface ProjectStore extends ProjectFiles {
 	interface Listing {
 	}
 
-	// For example because permission was lost; reason tells the user why.
-	record Unlisted(String reason) implements Listing {
+	// For example because permission was lost; said tells the user why.
+	record Unlisted(Said said) implements Listing {
+		public Unlisted(String reason) {
+			this(Said.reason(reason));
+		}
+
+		// In English, for logs and for what is said around it.
+		public String reason() {
+			return said.english();
+		}
 	}
 
 	// In no particular order, without what was set aside (Asides).
@@ -56,8 +64,15 @@ public interface ProjectStore extends ProjectFiles {
 	record Done(String revision) implements Change {
 	}
 
-	// reason tells the user why. It changed nothing, unless PARTIAL.
-	record Refused(Refusal refusal, String reason) implements Change {
+	// said tells the user why. It changed nothing, unless PARTIAL.
+	record Refused(Refusal refusal, Said said) implements Change {
+		public Refused(Refusal refusal, String reason) {
+			this(refusal, Said.reason(reason));
+		}
+
+		public String reason() {
+			return said.english();
+		}
 	}
 
 	// Produced into a stream, so that a store that can stream never holds
@@ -83,7 +98,7 @@ public interface ProjectStore extends ProjectFiles {
 
 	// The root when null; null when there is no such folder.
 	default Listing list(ProjectPath folder) {
-		return new Unlisted("this storage cannot list folders");
+		return new Unlisted(Said.of(Said.Kind.NO_LISTING));
 	}
 
 	// The root when null; none when there is no such file or folder. A
@@ -128,6 +143,26 @@ public interface ProjectStore extends ProjectFiles {
 			return new Refused(Refusal.FAILED, e.getMessage());
 		}
 		return write(path, out.toByteArray(), expectedRevision);
+	}
+
+	/**
+	 * Which conflicts in the text of path are open, in a merge that is, as
+	 * {@code Conflicts.of} takes it: "" for all, or null outside of one.
+	 */
+	default String undecided(ProjectPath path) {
+		return null;
+	}
+
+	/** Whether the file at path is one of "\r\n", as {@link LineEnds} says. */
+	default boolean endsWithCr(ProjectPath path) throws IOException {
+		LineEnds ends = new LineEnds();
+		Read read = read(path);
+		if (read instanceof Failed failed) {
+			throw new IOException(failed.reason());
+		} else if (read instanceof Content content) {
+			ends.write(content.bytes());
+		}
+		return ends.withCr();
 	}
 
 	// And any missing folders above it.
@@ -186,6 +221,7 @@ public interface ProjectStore extends ProjectFiles {
 	}
 
 	private static Change unsupported() {
-		return new Refused(Refusal.UNSUPPORTED, "this storage is read-only");
+		return new Refused(Refusal.UNSUPPORTED,
+				Said.of(Said.Kind.READ_ONLY_STORAGE));
 	}
 }

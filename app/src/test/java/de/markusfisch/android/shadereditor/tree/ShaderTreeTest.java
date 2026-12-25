@@ -762,9 +762,15 @@ public class ShaderTreeTest {
 				"#endif\n\tgl_FragColor = vec4(1.0));\n}\n"));
 		assertEquals("none", error(head + "void main() { color = vec4(" +
 				"(".repeat(60) + "1.0" + ")".repeat(60) + "); color = ; }\n"));
-		// Nor GLSL ES 3.10, whose image qualifiers the parser does not read.
-		assertEquals("none", error(head.replace("300", "310") +
-				"uniform highp readonly image2D im;\nvoid main() { color = ; }\n"));
+		// GLSL ES 3.10 as 3.00, with its images; not 3.20.
+		String images = "uniform highp readonly image2D im;\n" +
+				"layout(std430) coherent buffer B { uint n[]; };\n";
+		assertEquals("none", error(head.replace("300", "310") + "#if 1\n" +
+				images + "#endif\nvoid main() { color = vec4(1.0); }\n"));
+		assertEquals("void main() { color =[] ; }", error(head.replace("300",
+				"310") + images + "void main() { color = ; }\n"));
+		assertEquals("none", error(head.replace("300", "320") +
+				"void main() { color = ; }\n"));
 		// Declarations of nothing that a compiler takes have no node.
 		assertEquals("none", error(head + "struct S { float x; };\nS[2];\n" +
 				"void main() { float[2]; }\n"));
@@ -857,10 +863,12 @@ public class ShaderTreeTest {
 				"\tcolor.x = 1.0\n\tcolor.y = 2.0;\n}\n"));
 		assertEquals("\tvec2 v = vec2(0.0[)]", semicolon(head + main +
 				"\tvec2 v = vec2(0.0)\n\tv = vec2(1.0);\n\tcolor = vec4(v, v);\n}\n"));
-		// A name a backslash goes on in, and GLSL ES 3.10.
+		// A name a backslash goes on in, and GLSL ES 3.20.
 		assertEquals("none", semicolon(head + main +
 				"\tfloat value = 1.0;\n\tfloat a = val\\\nue\n\tfloat b = a;\n}\n"));
-		assertEquals("none", semicolon(head.replace("300", "310") + main +
+		assertEquals("\tfloat a = [1.0]", semicolon(head.replace("300", "310") +
+				main + "\tfloat a = 1.0\n\tfloat b = a;\n}\n"));
+		assertEquals("none", semicolon(head.replace("300", "320") + main +
 				"\tfloat a = 1.0\n\tfloat b = a;\n}\n"));
 	}
 

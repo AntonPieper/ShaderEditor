@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import de.markusfisch.android.shadereditor.syntax.DocComment;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
@@ -182,9 +183,11 @@ public final class IncludedNames {
 	 */
 	public static String comment(List<String> lines) {
 		StringBuilder text = new StringBuilder();
+		StringBuilder written = new StringBuilder();
 		boolean block = false;
-		for (String written : lines) {
-			String line = written.trim();
+		boolean doc = false;
+		for (String whole : lines) {
+			String line = whole.trim();
 			boolean opens = !block && line.startsWith("/*");
 			if (!block && !opens && !line.startsWith("//")) {
 				if (line.isEmpty() && text.length() == 0) {
@@ -192,6 +195,7 @@ public final class IncludedNames {
 				}
 				break;
 			}
+			doc |= !block && DocComment.is(line, 0, line.length());
 			int end = line.indexOf("*/", opens ? 2 : 0);
 			boolean closes = (block || opens) && end > -1;
 			block = (block || opens) && !closes;
@@ -201,13 +205,16 @@ public final class IncludedNames {
 				break;
 			} else if (!words.isEmpty()) {
 				text.append(text.length() > 0 ? " " : "").append(words);
+				written.append(closes ? line.substring(0, end + 2) : line)
+						.append('\n');
 			}
 			if (closes) {
 				break;
 			}
 		}
-		return text.length() > 0 ? GlslKnowledge.whole(text.toString())
-				: null;
+		String words = doc ? DocComment.words(written.toString())
+				: text.toString();
+		return words.isEmpty() ? null : GlslKnowledge.whole(words);
 	}
 
 	// A function gathers its forms from every file; of anything else the

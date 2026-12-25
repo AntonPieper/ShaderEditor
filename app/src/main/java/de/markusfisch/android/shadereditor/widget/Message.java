@@ -3,7 +3,10 @@ package de.markusfisch.android.shadereditor.widget;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
+import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
@@ -22,30 +25,111 @@ import de.markusfisch.android.shadereditor.R;
  * Reports the result of what the user did in a screen of the app: a
  * snackbar at the bottom, above the drawer's buttons, the extra keys
  * or the navigation bar.
- * One that is {@link #hold held} is replaced by no other until the user
- * does something: what comes by itself before that is not told.
+ * One that offers to undo or do something is {@link #hold held}: until
+ * the user does something it is replaced by no other, and what a build
+ * reports waits {@link #after} it even then.
  */
 public final class Message {
+	// Long enough to be read, and to see what it did.
+	private static final int HOLD_MILLIS = 10_000;
+
 	// Weakly, as what its action holds is to go with it.
 	private static WeakReference<Snackbar> held = new WeakReference<>(null);
+	// The user did something since.
+	private static boolean letGo;
+	// What a build reported last, while it waits for the messages before it
+	// to go, or null. Only a newer report takes its place.
+	@Nullable
+	private static Runnable waits;
+	private static final Runnable END = Message::tellWaiting;
+	// No view: a bar that waits for the one before has no window yet.
+	private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
 	private Message() {
 	}
 
-	/** Show bar, and no other by itself until it goes or the user acts. */
+	/**
+	 * Show bar, which has an action, for ten seconds, and no other by
+	 * itself until it goes or the user acts.
+	 */
 	public static void hold(@NonNull Snackbar bar) {
 		held = new WeakReference<>(bar);
-		bar.show();
+		letGo = false;
+		bar.setDuration(HOLD_MILLIS).show();
+		endWait();
 	}
 
 	public static boolean isHeld() {
+		return !letGo && stands();
+	}
+
+	private static boolean stands() {
 		Snackbar bar = held.get();
-		return bar != null && bar.isShownOrQueued();
+		if (bar == null || !bar.isShownOrQueued()) {
+			return false;
+		}
+		// Material keeps the one of a screen that was turned away for a
+		// while yet.
+		Activity activity = activity(bar.getContext());
+		return activity == null || !activity.isDestroyed();
+	}
+
+	/**
+	 * Run tell, which tells what a build reported if that still holds, now
+	 * or once the held message and those that follow it are gone, also by
+	 * its action, which may build nothing. Only the last one waits.
+	 */
+	public static void after(@Nullable Runnable tell) {
+		waits = tell;
+		if (stands()) {
+			endWait();
+		} else {
+			tellWaiting();
+		}
+	}
+
+	private static void tellWaiting() {
+		Runnable tell = waits;
+		waits = null;
+		if (tell != null) {
+			tell.run();
+		}
+	}
+
+	// Before Android 10 a message with an action never goes by itself for a
+	// screen reader: what waits comes some time after the last touch.
+	private static void endWait() {
+		Snackbar bar = held.get();
+		if (waits != null && bar != null &&
+				bar.getDuration() == Snackbar.LENGTH_INDEFINITE) {
+			MAIN.removeCallbacks(END);
+			MAIN.postDelayed(END, HOLD_MILLIS);
+		}
 	}
 
 	/** The user did something: what follows may answer that. */
 	public static void letGo() {
-		held.clear();
+		letGo = true;
+		endWait();
+	}
+
+	/**
+	 * Take bar away. One that waits for the one before to go is not
+	 * dismissed until it has come: Material has it come all the same, and
+	 * may have forgotten it by then, so that nothing takes it down. It does
+	 * not come where another one is shown meanwhile.
+	 */
+	public static void dismiss(@NonNull Snackbar bar) {
+		if (!bar.isShownOrQueued() || bar.isShown()) {
+			bar.dismiss();
+			return;
+		}
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onShown(Snackbar shown) {
+				shown.dismiss();
+			}
+		});
 	}
 
 	public static void show(@NonNull Activity activity, @StringRes int text) {
@@ -100,7 +184,9 @@ public final class Message {
 			@Override
 			public void onDismissed(Snackbar dismissed, int event) {
 				if (screen.getTag(R.id.message_kept) == dismissed) {
+					MAIN.removeCallbacks(END);
 					screen.setTag(R.id.message_kept, null);
+					tellWaiting();
 				}
 			}
 		});
@@ -142,12 +228,14 @@ public final class Message {
 	 * tablet). Only text that would fill more than half of the screen
 	 * is cut, so that the code stays to be seen and the action stays
 	 * on the screen. Every message of an action passes here, which also
-	 * has it {@link #touchable read when touched} and as it appears.
+	 * has it {@link #touchable read when touched} and as it appears, and
+	 * {@link #uncover to be seen} over the picture alone.
 	 */
 	@NonNull
 	public static Snackbar whole(@NonNull Snackbar bar) {
 		touchable(bar);
 		keep(bar);
+		uncover(bar);
 		// Polite, as Material has it, it waits until TalkBack has read all
 		// the code, focused as the screen comes back, and any touch before
 		// that drops it.
@@ -158,6 +246,23 @@ public final class Message {
 		int half = bar.getContext().getResources()
 				.getDisplayMetrics().heightPixels / 2;
 		return bar.setTextMaxLines(Math.max(2, half / text.getLineHeight()));
+	}
+
+	// Android composes no part of the window where only the SurfaceView of
+	// the picture is, and finds those parts while it lays out. Material
+	// shows a bar after that, so over a screen with nothing else it is
+	// there, takes touches, and is not seen: have it looked at again.
+	private static void uncover(@NonNull Snackbar bar) {
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onShown(Snackbar shown) {
+				View view = shown.getView();
+				ViewParent parent = view.getParent();
+				if (parent != null) {
+					parent.requestTransparentRegion(view);
+				}
+			}
+		});
 	}
 
 	/**
@@ -174,9 +279,9 @@ public final class Message {
 
 	@NonNull
 	private static View root(@NonNull Activity activity) {
-		// The open drawer lies over the screen, the message over both.
-		View bar = activity.findViewById(R.id.navigation_bar);
-		View root = activity.findViewById(bar != null && bar.isShown()
+		// The list of all shaders lies over the screen, the message over
+		// both.
+		View root = activity.findViewById(listFoot(activity) != null
 				? android.R.id.content
 				: R.id.main_coordinator);
 		if (root == null) {
@@ -187,22 +292,44 @@ public final class Message {
 				: activity.findViewById(android.R.id.content);
 	}
 
+	// What stands at the foot of the list of all shaders while that is in
+	// front: the drawer's buttons; in the page "New", also while it has given
+	// way to a scroll, or the ground of the bar and the keyboard.
+	@Nullable
+	private static View listFoot(@NonNull Activity activity) {
+		View bar = activity.findViewById(R.id.navigation_bar);
+		if (bar != null) {
+			return bar.isShown() ? bar : null;
+		}
+		View top = activity.findViewById(R.id.page_top);
+		if (top == null || !top.isShown()) {
+			return null;
+		}
+		View make = activity.findViewById(R.id.navigation_new);
+		View field = activity.findViewById(R.id.navigation_search_bar);
+		return make.getVisibility() != View.GONE &&
+				field.getVisibility() != View.VISIBLE
+				? make
+				: activity.findViewById(R.id.page_foot);
+	}
+
 	// The strip behind the navigation bar grows with the keyboard, so
 	// a message is above both; the extra keys are above that strip.
 	@Nullable
 	private static View anchor(@NonNull Activity activity) {
-		// New and Open of the drawer, while they are to be seen.
-		View bar = activity.findViewById(R.id.navigation_bar);
-		if (bar != null && bar.isShown()) {
-			return bar;
+		View list = listFoot(activity);
+		if (list != null) {
+			return list;
 		}
-		View keys = activity.findViewById(R.id.extra_keys);
-		if (keys != null && keys.getVisibility() == View.VISIBLE) {
-			return keys;
+		// The uppermost at the foot: tuning, Find, the row of the keys, the
+		// bar.
+		for (int id : new int[]{R.id.tuning_bar, R.id.find_bar,
+				R.id.extra_keys, R.id.bar_room, R.id.navbar}) {
+			View foot = activity.findViewById(id);
+			if (foot != null && foot.getVisibility() == View.VISIBLE) {
+				return foot;
+			}
 		}
-		View navbar = activity.findViewById(R.id.navbar);
-		return navbar != null && navbar.getVisibility() == View.VISIBLE
-				? navbar
-				: null;
+		return null;
 	}
 }

@@ -11,8 +11,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One #pragma se input, se pass or se sound line parsed into values. Only
- * the directive's own text is checked here; a null option was not written.
+ * One #pragma se input, se pass, se sound or se ask line parsed into values.
+ * Only the directive's own text is checked here; a null option was not written.
  *
  * @param command null when it could not be read
  * @param input   the input options when the line could be read, also when
@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
  * @param target  null unless valid
  * @param output  null unless valid
  * @param draw    null unless valid
- * @param path    the file the line names as a source, initial, size or sound,
+ * @param path    the file the line names as a source, initial, size, where or sound,
  *                also when other parts are invalid; null when it names
  *                none or the path itself is invalid
  */
@@ -38,11 +38,14 @@ public record HostDirective(
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
 	public static final String SOUND = "sound";
+	static final String WHERE_KEY = "where";
+	/** The uniform in which a pass reads what where= names. */
+	public static final String TILES = "se_tiles";
 	// The sources a word names.
 	/** The pass itself: what its own runs drew. */
 	public static final String SELF = "self";
 	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND);
-	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND}
+	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND, ASK}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	// Which way up the screen is held while the picture is alone on it.
@@ -183,7 +186,8 @@ public record HostDirective(
 	 * width and height are set together by size=, or of, the pass whose
 	 * size it takes, scale a share of that; fps is the most often
 	 * it is drawn a second, steps how many times it runs when it is,
-	 * levels how many mip levels of it are drawn, in order.
+	 * levels how many mip levels of it are drawn, in order. tiles is the
+	 * pass that says where it is drawn at all, null for everywhere.
 	 */
 	public record Target(
 			ProjectPath file,
@@ -197,12 +201,13 @@ public record HostDirective(
 			Integer levels,
 			Order order,
 			Orientation orientation,
-			ProjectPath of) {
+			ProjectPath of,
+			ProjectPath tiles) {
 		public Target(ProjectPath file, int line, Double scale, Integer width,
 				Integer height, Filter present, Integer fps, Integer steps,
 				Integer levels, Order order, Orientation orientation) {
 			this(file, line, scale, width, height, present, fps, steps, levels,
-					order, orientation, null);
+					order, orientation, null, null);
 		}
 	}
 
@@ -246,7 +251,7 @@ public record HostDirective(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
 	static final List<String> PASS_KEYS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
-			"orientation");
+			WHERE_KEY, "orientation");
 	static final List<String> OUTPUT_KEYS = List.of("format", "initial");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
@@ -264,11 +269,12 @@ public record HostDirective(
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b.*", Pattern.DOTALL);
-	// se input, pass, output, loop, control, draw or sound behind other text: the
-	// compiler would ignore the line.
+			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b.*",
+			Pattern.DOTALL);
+	// se input, pass, output, loop, control, draw, sound or ask behind other
+	// text: the compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -366,7 +372,7 @@ public record HostDirective(
 				return null;
 			} else if (tokens.size() < 2) {
 				error("#pragma se needs a command, write #pragma se " +
-						"input, pass, output, loop, control, draw or sound");
+						"input, pass, output, loop, control, draw, sound or ask");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
@@ -377,6 +383,7 @@ public record HostDirective(
 				case "control" -> Command.CONTROL;
 				case "draw" -> Command.DRAW;
 				case "sound" -> Command.SOUND;
+				case "ask" -> Command.ASK;
 				default -> null;
 			};
 			if (command == Command.INPUT) {
@@ -393,12 +400,14 @@ public record HostDirective(
 				draw(tokens);
 			} else if (command == Command.SOUND) {
 				sound(tokens);
+			} else if (command == Command.ASK) {
+				ask(tokens);
 			} else if (tokens.get(1).equals("target")) {
 				formerPass(tokens);
 			} else {
 				error("Unknown command se " + tokens.get(1) + ", only " +
 						"#pragma se input, pass, output, loop, control, " +
-						"draw and sound exist");
+						"draw, sound and ask exist");
 			}
 			return command;
 		}
@@ -545,13 +554,21 @@ public record HostDirective(
 				error("order= says how levels= are drawn, write both, " +
 						"for example levels=7 order=up");
 			}
+			String busy = options.get(WHERE_KEY);
+			ProjectPath tiles = busy != null ? path(busy) : null;
+			name(tiles);
+			if (tiles != null && levels != null && levels > 1) {
+				error("where= draws parts of one picture and levels= " +
+						"several pictures, write one of them");
+			}
 			Orientation orientation = choice(options, "orientation",
 					Orientation.values());
 			if (diagnostics.size() == errors) {
 				target = new Target(at.file(), at.line(), scale,
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
-						present, fps, steps, levels, order, orientation, of);
+						present, fps, steps, levels, order, orientation, of,
+						tiles);
 			}
 		}
 
@@ -649,6 +666,20 @@ public record HostDirective(
 			name(path(tokens.get(2)));
 			if (tokens.size() > 3) {
 				error("#pragma se sound takes only a path, remove " +
+						tokens.get(3));
+			}
+		}
+
+		private void ask(List<String> tokens) {
+			if (tokens.size() < 3) {
+				error("#pragma se ask needs the pass of one pixel that " +
+						"says what is under the finger, for example " +
+						"#pragma se ask \"ask.frag\"");
+				return;
+			}
+			name(path(tokens.get(2)));
+			if (tokens.size() > 3) {
+				error("#pragma se ask takes only a path, remove " +
 						tokens.get(3));
 			}
 		}

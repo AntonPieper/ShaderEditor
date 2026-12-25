@@ -1,13 +1,12 @@
 package de.markusfisch.android.shadereditor.git;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.graphics.Rect;
-import android.os.Looper;
 import android.text.Layout;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -17,6 +16,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.transport.URIish;
 import org.junit.Rule;
 import org.junit.Test;
@@ -25,14 +25,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -40,7 +38,9 @@ import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -68,7 +68,7 @@ public class RepoLineTest {
 			library.project().close();
 			opened = true;
 		});
-		until(() -> opened);
+		until("the library", () -> opened);
 		View drawer = LayoutInflater.from(activity)
 				.inflate(R.layout.navigation_drawer, null);
 		TextView line = drawer.findViewById(R.id.navigation_subtitle);
@@ -120,7 +120,8 @@ public class RepoLineTest {
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		Projects projects = new Projects(activity);
-		int[] relisted = {0};
+		Runnable[] lists = {() -> {
+		}};
 		DrawerGit git = DrawerGit.attach(activity,
 				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
 				new GitDrawer.Host() {
@@ -130,11 +131,29 @@ public class RepoLineTest {
 
 					@Override
 					public void relist() {
-						++relisted[0];
+						lists[0].run();
 					}
 
 					@Override
 					public void readAgain() {
+					}
+
+					@Override
+					public void edit(ProjectPath path) {
+					}
+
+					@Override
+					public boolean isCodeCovered() {
+						return false;
+					}
+
+					@Override
+					public void buildAgain() {
+					}
+
+					@Override
+					public CodeView code() {
+						return null;
 					}
 				});
 		ChangesTest.home(temporary.newFolder("home"));
@@ -143,7 +162,7 @@ public class RepoLineTest {
 			library.project().close();
 			opened = true;
 		});
-		until(() -> opened);
+		until("the library", () -> opened);
 		File here = new File(git.library, name);
 		Repo.delete(here);
 		String url = "https://" + address;
@@ -169,6 +188,8 @@ public class RepoLineTest {
 		Level level = Level.folder(projects.libraryKey(), name);
 		Listing empty = new Listing(name, null, false, false,
 				Listing.Bar.NEW, null, List.of(), null);
+		// As the drawer does when it is told to list again.
+		lists[0] = () -> git.decorate(level, empty, line, action);
 		git.decorate(level, empty, line, action);
 		assertEquals("its room is kept", View.INVISIBLE,
 				action.getVisibility());
@@ -184,7 +205,8 @@ public class RepoLineTest {
 			return null;
 		}, problem -> null, done -> {
 		});
-		until(() -> relisted[0] > 0);
+		// Listing again alone says nothing: a push that ends asks for it too.
+		until("the count of one file", () -> "Commit 1 file".contentEquals(action.getText()));
 		wait.countDown();
 		assertEquals(address,
 				git.decorate(level, empty, line, action).subtitle());
@@ -196,16 +218,30 @@ public class RepoLineTest {
 				topOf(action, drawer) + action.getPaddingTop());
 
 		Files.writeString(new File(here, "a.frag").toPath(), "a");
-		int before = relisted[0];
 		git.decorate(level, empty, line, action);
-		until(() -> relisted[0] > before);
+		until("the count of one commit to push", () -> "Push".contentEquals(action.getText()));
 		assertEquals(address,
 				git.decorate(level, empty, line, action).subtitle());
-		assertEquals("Repository, " + address + ", 1 commit not pushed",
-				line.getContentDescription());
-		assertEquals("1 commit not pushed", action.getText().toString());
-		assertFalse(action.isClickable());
+		assertEquals("Repository, " + address, line.getContentDescription());
+		assertEquals("Push", action.getText().toString());
+		assertEquals(View.VISIBLE, action.getVisibility());
 		assertEquals("the list moves", room, roomOf(action, drawer, activity));
+		// A button, for TalkBack too.
+		assertTrue(action.isClickable() && action.isFocusable());
+		assertTrue(action.isImportantForAccessibility());
+		assertEquals("Push, 1 commit not pushed",
+				action.getContentDescription());
+		// To where nothing is, not to the host; and it ends here, not in
+		// the next test.
+		try (Git repository = Git.open(here)) {
+			StoredConfig config = repository.getRepository().getConfig();
+			config.setString("remote", "origin", "url",
+					new File(temporary.getRoot(), "gone").getPath());
+			config.save();
+		}
+		action.performClick();
+		assertNotNull(git.pull.bar);
+		until("the push ended", () -> git.pull.bar == null);
 
 		git.decorate(Level.TOP, empty, line, action);
 		assertEquals(View.GONE, action.getVisibility());
@@ -234,15 +270,5 @@ public class RepoLineTest {
 		Rect at = new Rect();
 		((ViewGroup) drawer).offsetDescendantRectToMyCoords(view, at);
 		return at.top;
-	}
-
-	private static void until(BooleanSupplier happened) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		while (!happened.getAsBoolean()) {
-			main.poll(20_000);
-			assertFalse("nothing comes any more", main.isIdle());
-			main.runOneTask();
-		}
 	}
 }

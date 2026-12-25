@@ -8,6 +8,7 @@ import org.junit.Test;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile.Outside;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile.Outside.Kind;
 import de.markusfisch.android.shadereditor.project.FileTexts.Found;
+import de.markusfisch.android.shadereditor.project.Said;
 
 /** The row of the bar for each state of a file's storage. */
 public class OutsideTest {
@@ -21,8 +22,7 @@ public class OutsideTest {
 				Found.MISSING, null, false, true, null, true));
 		assertEquals(new Outside(Kind.GONE, null), Outside.of(
 				Found.MISSING, null, false, false, null, false));
-		// Kept over no file, or typed after the app deleted it: unsaved
-		// text of no file, which a save creates.
+		// Kept over no file: a save creates it.
 		assertNull(Outside.of(Found.MISSING, null, false, false, null,
 				true));
 	}
@@ -43,13 +43,15 @@ public class OutsideTest {
 
 	@Test
 	public void aJournalThatMayBeWholeIsReadAgainNotDiscarded() {
-		assertEquals(Kind.JOURNAL, Outside.of(Found.SAME, "damaged", true,
+		assertEquals(Kind.JOURNAL, Outside.of(Found.SAME,
+				Said.of(Said.Kind.TEXT_DAMAGED), true,
 				false, null, false).kind());
 		assertEquals(Kind.JOURNAL_UNREAD, Outside.of(Found.SAME,
-				"too large for this device", false, false, null, false)
+				Said.of(Said.Kind.TOO_LARGE_FOR_DEVICE), false, false, null,
+				false)
 				.kind());
 		// Before anything else that holds for the file.
-		assertEquals(Kind.JOURNAL, Outside.of(Found.MISSING, "damaged",
-				true, false, null, false).kind());
+		assertEquals(Kind.JOURNAL, Outside.of(Found.MISSING,
+				Said.of(Said.Kind.TEXT_DAMAGED), true, false, null, false).kind());
 	}
 }

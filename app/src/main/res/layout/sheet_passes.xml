@@ -75,49 +75,47 @@
 	</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
 	<!-- The render size at the quality chosen, which the passes' sizes
-		are shares of; the chip on a line of its own where the largest
+		are shares of, and at the end of the line the quality in the box of
+		the frame limit; the size goes below its name where the largest
 		text leaves it no room. -->
-	<de.markusfisch.android.shadereditor.widget.FlowLayout
-		android:id="@+id/passes_render"
+	<LinearLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
+		android:gravity="center_vertical"
+		android:minHeight="48dp"
 		android:paddingHorizontal="@dimen/se_margin_screen">
 
-		<TextView
-			android:layout_width="wrap_content"
+		<de.markusfisch.android.shadereditor.widget.FlowLayout
+			android:layout_width="0dp"
 			android:layout_height="wrap_content"
-			android:text="@string/passes_quality_label"
-			android:textAppearance="?attr/textAppearanceBodyMedium"
-			android:textColor="?attr/colorOnSurfaceVariant" />
+			android:layout_weight="1">
 
-		<TextView
-			android:id="@+id/passes_render_size"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:layout_marginStart="8dp"
-			android:fontFeatureSettings="tnum"
-			android:textAppearance="?attr/textAppearanceBodyMedium"
-			android:textColor="?attr/colorOnSurface" />
+			<TextView
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginEnd="8dp"
+				android:importantForAccessibility="no"
+				android:text="@string/passes_quality_label"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:textColor="?attr/colorOnSurfaceVariant" />
+
+			<TextView
+				android:id="@+id/passes_render_size"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:fontFeatureSettings="tnum"
+				android:importantForAccessibility="no"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:textColor="?attr/colorOnSurface" />
+		</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
 		<com.google.android.material.chip.Chip
-			android:id="@+id/passes_own_quality"
-			style="@style/Widget.ShaderEditor.Chip.Quality"
+			android:id="@+id/passes_quality"
+			style="@style/Widget.ShaderEditor.Chip.Limit"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:layout_gravity="end" />
-	</de.markusfisch.android.shadereditor.widget.FlowLayout>
-
-	<!-- Seven chips spread over the width, or on two lines when they do
-		not fit, as with the largest text. -->
-	<com.google.android.material.chip.ChipGroup
-		android:id="@+id/passes_quality"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:minHeight="48dp"
-		android:paddingHorizontal="@dimen/se_margin_screen"
-		app:chipSpacingVertical="0dp"
-		app:selectionRequired="false"
-		app:singleSelection="false" />
+			android:layout_marginStart="8dp" />
+	</LinearLayout>
 
 	<!-- While nothing runs because the build failed: why, and the way to
 		the list of errors. -->
@@ -130,14 +128,42 @@
 		android:minHeight="48dp"
 		android:visibility="gone" />
 
-	<!-- The passes, then what the shader also reads: not shown for a
-		shader of one pass that reads nothing else. -->
-	<View
-		android:id="@+id/passes_divider"
+	<!-- What all passes cost the GPU, of the time there is for a frame. -->
+	<de.markusfisch.android.shadereditor.widget.FlowLayout
+		android:id="@+id/passes_gpu"
 		android:layout_width="match_parent"
-		android:layout_height="@dimen/se_hairline"
-		android:layout_marginVertical="8dp"
-		android:background="?attr/colorOutlineVariant" />
+		android:layout_height="wrap_content"
+		android:paddingHorizontal="@dimen/se_margin_screen"
+		android:paddingVertical="4dp">
+
+		<TextView
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginEnd="8dp"
+			android:text="@string/passes_gpu_label"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<TextView
+			android:id="@+id/passes_gpu_time"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:fontFeatureSettings="tnum"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurface" />
+	</de.markusfisch.android.shadereditor.widget.FlowLayout>
+
+	<!-- What each pass takes of a frame, in the place of the line between
+		the time of all and the rows, which it is where no time is known:
+		12 dp from 4 dp below the text. Then the passes and what the shader
+		also reads: not shown for a shader of one pass that reads nothing
+		else. The rows say the same, so it is not spoken. -->
+	<de.markusfisch.android.shadereditor.widget.FrameBar
+		android:id="@+id/passes_bar"
+		android:layout_width="match_parent"
+		android:layout_height="21dp"
+		android:layout_marginTop="-4dp"
+		android:importantForAccessibility="no" />
 
 	<androidx.core.widget.NestedScrollView
 		android:id="@+id/passes_scroll"
@@ -189,7 +215,7 @@
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:minHeight="48dp"
-			android:text="@string/passes_add_input"
+			android:text="@string/add_uniform"
 			android:textColor="?attr/colorOnSurfaceVariant"
 			android:visibility="gone" />
 

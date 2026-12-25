@@ -2,7 +2,9 @@ package de.markusfisch.android.shadereditor.git;
 
 import androidx.annotation.RequiresApi;
 
+import com.jcraft.jsch.ChannelExec;
 import com.jcraft.jsch.JSch;
+import com.jcraft.jsch.JSchAlgoNegoFailException;
 import com.jcraft.jsch.JSchChangedHostKeyException;
 import com.jcraft.jsch.JSchException;
 import com.jcraft.jsch.JSchUnknownHostKeyException;
@@ -12,12 +14,20 @@ import com.jcraft.jsch.Session;
 import org.eclipse.jgit.api.TransportConfigCallback;
 import org.eclipse.jgit.transport.JschConfigSessionFactory;
 import org.eclipse.jgit.transport.OpenSshConfig;
+import org.eclipse.jgit.transport.RemoteSession;
 import org.eclipse.jgit.transport.SshTransport;
 import org.eclipse.jgit.transport.Transport;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
+import org.eclipse.jgit.util.QuotedString;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 
 /** How this phone signs in to one repository over ssh: with its key only. */
@@ -29,6 +39,8 @@ final class Ssh extends JschConfigSessionFactory
 	final HostKeys hosts;
 	// The connection broke while signing in.
 	private volatile boolean lost;
+	// The last one asked for.
+	private Session signedIn;
 
 	private Ssh(Address address, PhoneKey key) {
 		this.address = address;
@@ -69,6 +81,9 @@ final class Ssh extends JschConfigSessionFactory
 				return Repo.Problem.HOST_UNKNOWN;
 			} else if (cause instanceof JSchChangedHostKeyException) {
 				return Repo.Problem.HOST_CHANGED;
+			} else if (cause instanceof JSchAlgoNegoFailException refused &&
+					onlyEd25519(refused)) {
+				return Repo.Problem.HOST_ED25519;
 			} else if (cause instanceof JSchException &&
 					String.valueOf(cause.getMessage())
 							.startsWith("Auth fail")) {
@@ -76,6 +91,75 @@ final class Ssh extends JschConfigSessionFactory
 			}
 		}
 		return null;
+	}
+
+	// JSch checks such a key with Java 15 or BouncyCastle, and Android
+	// reads neither JSch's classes for the one nor has the app the other.
+	private static boolean onlyEd25519(JSchAlgoNegoFailException e) {
+		if (!"server_host_key".equals(e.getAlgorithmName())) {
+			return false;
+		}
+		for (String kind : e.getServerProposal().split(",")) {
+			if (!kind.startsWith("ssh-ed25519")) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * What the host says to a push to this repository, "" where it says
+	 * nothing. JGit does not tell where the host ends the command at once.
+	 * Nothing is pushed.
+	 */
+	String refusal(int seconds) throws IOException {
+		int millis = seconds * 1000;
+		RemoteSession session = null;
+		try {
+			URIish uri = new URIish(address.url());
+			session = getSession(uri, null, FS.DETECTED, millis);
+			signedIn.setTimeout(millis);
+			String path = uri.getPath();
+			ChannelExec command = (ChannelExec) signedIn.openChannel("exec");
+			command.setCommand("git-receive-pack " +
+					QuotedString.BOURNE.quote(uri.getScheme() != null &&
+							path.startsWith("/~") ? path.substring(1) : path));
+			// To Git: that was all.
+			command.setInputStream(new ByteArrayInputStream(
+					"0000".getBytes(StandardCharsets.US_ASCII)));
+			command.setOutputStream(new ByteArrayOutputStream());
+			InputStream says = command.getExtInputStream();
+			command.connect(millis);
+			ByteArrayOutputStream words = new ByteArrayOutputStream();
+			byte[] part = new byte[1024];
+			// Ends with the command or the connection.
+			for (int read; (read = says.read(part)) >= 0; ) {
+				words.write(part, 0, read);
+			}
+			return reason(new String(words.toByteArray(),
+					StandardCharsets.UTF_8));
+		} catch (JSchException | URISyntaxException e) {
+			throw new IOException(e);
+		} finally {
+			if (session != null) {
+				session.disconnect();
+			}
+		}
+	}
+
+	// The line that gives the reason: forges mark it, some amid others.
+	private static String reason(String words) {
+		String mark = "ERROR: ";
+		String first = "";
+		for (String line : words.split("\\R")) {
+			int at = line.indexOf(mark);
+			if (at >= 0) {
+				return line.substring(at + mark.length()).trim();
+			} else if (first.isEmpty()) {
+				first = line.trim();
+			}
+		}
+		return first;
 	}
 
 	@Override
@@ -113,5 +197,6 @@ final class Ssh extends JschConfigSessionFactory
 	@Override
 	protected void configure(OpenSshConfig.Host host, Session session) {
 		session.setConfig("PreferredAuthentications", "publickey");
+		signedIn = session;
 	}
 }

@@ -14,11 +14,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
 import androidx.core.view.OneShotPreDrawListener;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -28,7 +31,6 @@ import java.util.concurrent.Executor;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Item;
@@ -36,7 +38,6 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
-import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -46,10 +47,13 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
 import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
+import de.markusfisch.android.shadereditor.widget.PageRows;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
  * One column of levels, the path to the level shown on top: folders go
@@ -61,6 +65,10 @@ final class FolderBrowser {
 	interface Host {
 		/** The level shown from now on is to. */
 		default void onGo(@NonNull Level to) {
+		}
+
+		/** What was tapped before does not open anymore. */
+		default void onForgetTap() {
 		}
 
 		/** Show listing, what level lists now, through adapter. */
@@ -80,14 +88,14 @@ final class FolderBrowser {
 		}
 
 		/**
-		 * Whether its levels are shown as chosen, in pictures or as a
-		 * list, and the order is chosen at their headings: the drawer's.
+		 * Whether its levels are shown in pictures, with what the folders
+		 * hold: the drawer's.
 		 */
-		default boolean choosesLook() {
+		default boolean showsPictures() {
 			return false;
 		}
 
-		/** The order was tapped at view. */
+		/** The order of a level of Explore was tapped at view. */
 		default void onOrder(@NonNull View view) {
 		}
 
@@ -125,6 +133,9 @@ final class FolderBrowser {
 	private final View header;
 	private final View hairline;
 	private final View lists;
+	// What the lists are part of in the open sheet, or null.
+	@Nullable
+	private final SheetPage page;
 	// What stands under the header and moves as that grows: the lists, or
 	// the frame around them that reads them again when pulled down.
 	private final View below;
@@ -166,6 +177,7 @@ final class FolderBrowser {
 	// open.
 	@Nullable
 	private Item tapped;
+	private int taps;
 	// The search the tapped row was found by, until it is taken.
 	@Nullable
 	private OpenedFrom foundIn;
@@ -202,6 +214,7 @@ final class FolderBrowser {
 		below = lists.getParent() instanceof SwipeRefreshLayout frame
 				? frame
 				: lists;
+		page = view instanceof SheetPage sheet ? sheet : null;
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
 		search = view.findViewById(R.id.navigation_search) != null
@@ -316,6 +329,8 @@ final class FolderBrowser {
 	/** The drawer was opened: the place from before the turn was shown. */
 	void arrived() {
 		restored = false;
+		adapter(list).cameIntoSight();
+		adapter(nextList).cameIntoSight();
 	}
 
 	/** Whether the place it was scrolled to is still to come. */
@@ -398,9 +413,50 @@ final class FolderBrowser {
 				EnumSet.noneOf(Row.Action.class));
 	}
 
+	/** Run shows, which opens a menu at a row, with the list as it is. */
+	void stay(@NonNull Runnable shows) {
+		((KeptFocusLayout) list.getLayoutManager()).stay(shows);
+	}
+
+	/**
+	 * Scroll as far as needed to show the selected row, with its heading
+	 * when both fit, and not at all when the row is in view: pinned a third
+	 * down, a short list lost the heading above it off the top.
+	 */
+	void scrollToSelected() {
+		NavigationAdapter adapter = adapter(list);
+		int position = adapter.getSelectedPosition();
+		if (position < 0 || page != null && !page.takesRows()) {
+			return;
+		}
+		int heads = page != null ? SheetPage.HEADS : 0;
+		LinearLayoutManager layout =
+				(LinearLayoutManager) list.getLayoutManager();
+		int first = layout.findFirstCompletelyVisibleItemPosition();
+		int last = layout.findLastCompletelyVisibleItemPosition();
+		int heading = adapter.getHeadingPosition(position) + heads;
+		position += heads;
+		if (first != RecyclerView.NO_POSITION && position < first &&
+				position - heading <= last - first) {
+			layout.scrollToPositionWithOffset(heading, 0);
+		} else if (position < first || position > last) {
+			// Aligned to the nearer edge, as much as it takes.
+			layout.scrollToPosition(position);
+		}
+	}
+
 	void toTop() {
 		pendingScroll = null;
-		list.scrollToPosition(0);
+		begin(false);
+	}
+
+	// Where a level begins, and which list shows it.
+	private void begin(boolean slides) {
+		if (page != null) {
+			page.show(list, isTop(), slides);
+		} else {
+			list.scrollToPosition(0);
+		}
 	}
 
 	/**
@@ -468,6 +524,43 @@ final class FolderBrowser {
 		return outer(level).equals(Level.TOP);
 	}
 
+	// Goes into the folder of row, or runs it where it is a project that is
+	// not known to be one yet, unless another tap or level came meanwhile.
+	private void enter(@NonNull Row row) {
+		FolderSource in = folder;
+		Row.Inside inside = row.picture().inside();
+		if (in == null || inside == null || inside.known()) {
+			visit(row.enters());
+			return;
+		}
+		Level from = level;
+		int tap = taps;
+		in.findMain(row.key(), () -> {
+			if (tap != taps || !level.equals(from)) {
+				return;
+			}
+			refresh();
+			for (Row now : rows()) {
+				if (now.key().equals(row.key()) && now.main() != null) {
+					host.onTap(new Item(null, now, false, now.marks(),
+							Tap.of(Row.Kind.SHADER, false)));
+					return;
+				}
+			}
+			visit(row.enters());
+		});
+	}
+
+	/** The last tap counts: what was tapped before does not open anymore. */
+	void forgetTap() {
+		++taps;
+		tapped = null;
+		if (folder != null) {
+			folder.forgetTap();
+		}
+		host.onForgetTap();
+	}
+
 	/** Goes to a level somebody tapped: what it lists may be asked for. */
 	void visit(@NonNull Level to) {
 		if (others != null && others.isIn(to.key())) {
@@ -476,6 +569,16 @@ final class FolderBrowser {
 					shown(to).path())));
 		}
 		go(to);
+	}
+
+	/** Goes one folder up; whether there was one. */
+	boolean goUp() {
+		Level up = isTop() ? null : level.up();
+		if (up == null) {
+			return false;
+		}
+		visit(up);
+		return true;
 	}
 
 	// Slides the next level in from the side it lies on; a level
@@ -497,7 +600,7 @@ final class FolderBrowser {
 		// which gives its own to the list.
 		boolean focused = list.hasFocus() || path.hasFocus();
 		finding = false;
-		tapped = null;
+		forgetTap();
 		int direction = to.isBelow(from) ? 1 : from.isBelow(to) ? -1 : 0;
 		if (to.equals(Level.TOP)) {
 			if (!from.equals(to)) {
@@ -533,7 +636,8 @@ final class FolderBrowser {
 		list.setTranslationX(0);
 		nextList.setTranslationX(0);
 		nextList.setVisibility(View.GONE);
-		boolean slides = direction != 0 && lists.isShown();
+		boolean slides = direction != 0 && lists.isShown() &&
+				(page == null || page.isAtList());
 		RecyclerView out = list;
 		if (slides) {
 			list = nextList;
@@ -547,7 +651,7 @@ final class FolderBrowser {
 			((KeptFocusLayout) list.getLayoutManager()).hold();
 		}
 		show();
-		list.scrollToPosition(0);
+		begin(slides);
 		if (!slides) {
 			return;
 		}
@@ -559,6 +663,9 @@ final class FolderBrowser {
 				.withEndAction(() -> {
 					out.setVisibility(View.GONE);
 					out.setTranslationX(0);
+					if (page != null) {
+						page.stands();
+					}
 				});
 	}
 
@@ -633,6 +740,14 @@ final class FolderBrowser {
 						? null
 						: name(key),
 				context.getString(R.string.nav_all_shaders));
+		for (int i = 0; folder != null && folder.key().equals(key) &&
+				i < crumbs.size(); ++i) {
+			Level at = crumbs.get(i).level();
+			String called = folder.called(at.path());
+			if (called != null) {
+				crumbs.set(i, new Crumb(called, at));
+			}
+		}
 		if (others != null && others.isIn(key)) {
 			for (int i = 0; i < crumbs.size(); ++i) {
 				Crumb crumb = crumbs.get(i);
@@ -708,9 +823,23 @@ final class FolderBrowser {
 		return folder;
 	}
 
+	/**
+	 * The folder with key, open as project, for one thing done in it while
+	 * another may be shown: close it after.
+	 */
+	@NonNull
+	FolderSource beside(@NonNull String key, @NonNull OpenProject project) {
+		FolderSource beside = new FolderSource(context, holds, listings,
+				handler, key, storageRoot, null, null, looks(key), null,
+				() -> {
+		});
+		beside.adopt(project, null, false);
+		return beside;
+	}
+
 	@NonNull
 	private FolderSource make(@NonNull String key, @NonNull Level at) {
-		ContentsReader holdings = host.choosesLook()
+		ContentsReader holdings = host.showsPictures()
 				? new ContentsReader(key, host::onContents)
 				: null;
 		FolderSource made = new FolderSource(context, holds, listings,
@@ -777,7 +906,10 @@ final class FolderBrowser {
 
 	@NonNull
 	static NavigationAdapter adapter(@NonNull RecyclerView list) {
-		return (NavigationAdapter) list.getAdapter();
+		return (NavigationAdapter) (list.getAdapter() instanceof
+				ConcatAdapter all
+				? all.getAdapters().get(SheetPage.HEADS)
+				: list.getAdapter());
 	}
 
 	/** Where level is shown: the examples' files in their place. */
@@ -801,10 +933,7 @@ final class FolderBrowser {
 	private Listing list(@NonNull Level level) {
 		Listing listed = level.key() == null
 				? storageRoot.list()
-				: source(level.key()).at(level).list(ShaderEditorApp
-						.preferences.sortByLastModification()
-						? Order.CHANGED
-						: Order.BY_NAME);
+				: source(level.key()).at(level).list();
 		return git != null
 				? git.decorate(level, listed, subtitle, lineAction)
 				: listed;
@@ -827,19 +956,13 @@ final class FolderBrowser {
 				listing.subtitle() != null
 						? View.VISIBLE
 						: hasLine ? View.INVISIBLE : View.GONE);
+		adapter(list).setOf(Arrays.asList(folder, level));
 		adapter(list).setQuery(finding ? search.query() : null);
-		// What is found has an order of its own, which is not chosen.
-		boolean chosen = host.choosesLook();
-		boolean tiles = chosen && ShaderEditorApp.preferences.drawerPictures();
+		adapter(list).setPlaceComes(pendingScroll != null);
+		boolean tiles = host.showsPictures();
 		adapter(list).setTiles(tiles);
-		adapter(list).setOrder(chosen && listing.sortable()
-				? hasLine
-						? context.getString(OtherShaders.title(
-								others.order(level)))
-						: context.getString(ShaderEditorApp.preferences
-								.sortByLastModification()
-								? R.string.nav_order_changed
-								: R.string.nav_order_name)
+		adapter(list).setOrder(tiles && hasLine
+				? context.getString(OtherShaders.title(others.order(level)))
 				: null);
 		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
 				? Tiles.perLine(context.getResources().getConfiguration()
@@ -894,8 +1017,9 @@ final class FolderBrowser {
 				new NavigationAdapter.Listener() {
 					@Override
 					public void onTap(@NonNull Item item) {
+						forgetTap();
 						switch (item.tap()) {
-							case ENTER -> visit(item.row().enters());
+							case ENTER -> enter(item.row());
 							case MORE -> {
 								if (finding) {
 									search.more(item.row().key());
@@ -976,12 +1100,17 @@ final class FolderBrowser {
 		adapter.setHasStableIds(true);
 		recyclerView.setItemAnimator(null);
 		// A grid of one is the list.
-		GridLayoutManager layout = new KeptFocusLayout(recyclerView);
+		GridLayoutManager layout = page != null
+				? new PageRows(recyclerView, page)
+				: new KeptFocusLayout(recyclerView);
+		int heads = page != null ? SheetPage.HEADS : 0;
 		GridLayoutManager.SpanSizeLookup spans =
 				new GridLayoutManager.SpanSizeLookup() {
 					@Override
 					public int getSpanSize(int position) {
-						return adapter.isTile(position)
+						int at = position - heads;
+						return at >= 0 && at < adapter.getItemCount() &&
+								adapter.isTile(at)
 								? 1
 								: layout.getSpanCount();
 					}
@@ -992,12 +1121,17 @@ final class FolderBrowser {
 		layout.setSpanSizeLookup(spans);
 		recyclerView.setLayoutManager(layout);
 		recyclerView.addItemDecoration(new TileGaps());
-		recyclerView.setAdapter(adapter);
+		if (page != null) {
+			page.take(recyclerView, adapter);
+			NavigationAdapter.keepRows(recyclerView);
+		} else {
+			recyclerView.setAdapter(adapter);
+		}
 		return recyclerView;
 	}
 
-	// Tiles begin and end where the rows do, a gap between two of them,
-	// each as wide as the others.
+	// The pictures of tiles begin and end where the words of rows do, a gap
+	// between two tiles, each as wide as the others.
 	private static final class TileGaps extends RecyclerView.ItemDecoration {
 		@Override
 		public void getItemOffsets(@NonNull Rect out, @NonNull View view,
@@ -1011,7 +1145,7 @@ final class FolderBrowser {
 				return;
 			}
 			int edge = parent.getResources().getDimensionPixelSize(
-					R.dimen.navigation_row_inset);
+					R.dimen.tile_edge);
 			int gap = parent.getResources().getDimensionPixelSize(
 					R.dimen.tile_gap);
 			int[] sides = Tiles.sides(at.getSpanIndex(), count, edge, gap);
@@ -1073,6 +1207,14 @@ final class FolderBrowser {
 				}
 			}
 
+			// Community counts who waits and asks again by itself.
+			@Override
+			public void again(@NonNull Row row, @NonNull Runnable ready) {
+				if (!isOther(row)) {
+					want(row, ready);
+				}
+			}
+
 			@Override
 			public void unwant(@NonNull Row row) {
 				if (isOther(row)) {
@@ -1120,16 +1262,11 @@ final class FolderBrowser {
 		return new FolderSource.Looks() {
 			@Nullable
 			@Override
-			public byte[] picture(@NonNull ProjectPath path) {
+			public Shot picture(@NonNull ProjectPath path) {
 				Previews previews = listed != null
 						? listed
 						: projects.previews(key);
-				Previews.Picture picture = previews != null
-						? previews.get(path)
-						: null;
-				return picture != null
-						? OldPlaceholder.real(app, picture.png())
-						: null;
+				return previews != null ? previews.shot(path) : null;
 			}
 
 			@NonNull

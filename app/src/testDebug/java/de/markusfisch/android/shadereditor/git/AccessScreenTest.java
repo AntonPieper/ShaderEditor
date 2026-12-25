@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -18,6 +19,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.RefUpdate;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
 import org.junit.After;
 import org.junit.Before;
@@ -35,17 +38,21 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.function.BooleanSupplier;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -58,6 +65,17 @@ public class AccessScreenTest {
 
 	@Rule
 	public final FakeKeyStore keys = new FakeKeyStore();
+
+	private static final Repo.Progress QUIET = new Repo.Progress() {
+		@Override
+		public void step(Repo.Step step, int done, int total) {
+		}
+
+		@Override
+		public boolean cancelled() {
+			return false;
+		}
+	};
 
 	private boolean opened;
 	private Level shown;
@@ -81,7 +99,7 @@ public class AccessScreenTest {
 			library.project().close();
 			opened = true;
 		});
-		until(() -> opened);
+		until("the library", () -> opened);
 	}
 
 	@After
@@ -99,7 +117,7 @@ public class AccessScreenTest {
 			assertEquals(View.GONE, dialog().getButton(
 					AlertDialog.BUTTON_NEUTRAL).getVisibility());
 			confirm().performClick();
-			until(() -> find(R.id.git_key) != null);
+			until("the key asked for", () -> find(R.id.git_key) != null);
 			assertEquals(View.GONE,
 					find(R.id.git_key_problem).getVisibility());
 
@@ -107,7 +125,7 @@ public class AccessScreenTest {
 			first.destroy();
 			assertFalse(dialog().isShowing());
 			DrawerGit git = attach(activity, projects);
-			until(() -> dialog().isShowing());
+			until("the dialog shown again", () -> dialog().isShowing());
 			PhoneKey key = PhoneKey.of(Address.of(url).repository());
 			find(R.id.git_key_copy).performClick();
 			assertEquals(key.line(), activity.getSystemService(
@@ -119,21 +137,21 @@ public class AccessScreenTest {
 
 			// Back to what was typed, then on without having added the key.
 			dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
-			until(() -> find(R.id.git_address) != null &&
+			until("the address with OK enabled", () -> find(R.id.git_address) != null &&
 					confirm().isEnabled());
 			assertEquals(url, this.<TextView>find(R.id.git_address)
 					.getText().toString());
 			confirm().performClick();
-			until(() -> message().contains("SHA256:"));
+			until("the host's key shown", () -> message().contains("SHA256:"));
 			assertTrue(message(), message().contains("ECDSA"));
 			confirm().performClick();
-			until(() -> find(R.id.git_key) != null);
+			until("the key asked for", () -> find(R.id.git_key) != null);
 			assertEquals(View.VISIBLE,
 					find(R.id.git_key_problem).getVisibility());
 
 			server.allow(key);
 			confirm().performClick();
-			until(() -> shown != null);
+			until("the clone shown", () -> shown != null);
 			assertEquals("sky", shown.path());
 			assertTrue(new File(git.library, "sky/.git").isDirectory());
 			assertFalse(dialog().isShowing());
@@ -148,9 +166,9 @@ public class AccessScreenTest {
 			server.allow(PhoneKey.of(Address.of(url).repository()));
 			type(url);
 			confirm().performClick();
-			until(() -> message().contains("SHA256:"));
+			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
-			until(() -> find(R.id.git_key) != null || find(R.id.git_address)
+			until("the key or the address asked for", () -> find(R.id.git_key) != null || find(R.id.git_address)
 					!= null);
 			assertEquals(activity.getString(R.string.git_no_repository_key,
 					"127.0.0.1"), this.<TextView>find(R.id.git_key_problem)
@@ -176,9 +194,154 @@ public class AccessScreenTest {
 					new File(served, "gone.git")));
 			first.pull.start("sky");
 			String pulling = activity.getString(R.string.git_pulling, "sky");
-			until(() -> !told().isEmpty() && !told().equals(pulling));
+			until("the failure told", () -> !told().isEmpty() && !told().equals(pulling));
 			// Not what JGit says, which is English and names the address.
 			assertFalse(told(), told().contains("127.0.0.1"));
+		}
+	}
+
+	// The key comes with the first push, and says what a push needs.
+	@Test
+	public void aPushLeadsToTheKeyAndGoesOnWithIt() throws Exception {
+		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
+			File sea = new File(first.library, "sea");
+			Repo.delete(sea);
+			try (Git git = Git.init().setDirectory(sea).call()) {
+				git.getRepository().getConfig().setString("remote", "origin",
+						"url", server.url("sky.git"));
+				git.getRepository().getConfig().save();
+			}
+			Files.writeString(new File(sea, "a.frag").toPath(), "a");
+			Changes.commit(sea, Changes.look(sea, Set.of()).files(), "First",
+					new Changes.Author("anna", "anna@example.org"));
+			first.pull.push("sea");
+			until("the key asked for", () -> find(R.id.git_key) != null);
+			String how = this.<TextView>find(R.id.git_key_how).getText()
+					.toString();
+			assertTrue(how, how.endsWith(activity.getString(
+					R.string.git_key_write_push)));
+			assertEquals(activity.getString(R.string.git_push),
+					((TextView) confirm()).getText().toString());
+
+			// Added, but only to read.
+			PhoneKey key = PhoneKey.of(Address.of(server.url("sky.git"))
+					.repository());
+			server.allow(key);
+			server.refusal = SshGitServer.READ_ONLY;
+			confirm().performClick();
+			until("the host's key shown", () -> message().contains("SHA256:"));
+			confirm().performClick();
+			until("the key asked for", () -> find(R.id.git_key) != null);
+			assertEquals(activity.getString(R.string.git_key_read_only,
+					"127.0.0.1"), this.<TextView>find(R.id.git_key_problem)
+					.getText().toString());
+
+			server.refusal = null;
+			confirm().performClick();
+			untilTold("Pushed: 1 commit");
+		}
+	}
+
+	// Pull alone where the phone has no commits of its own.
+	@Test
+	public void aPushThatIsBehindOffersWhatHelps() throws Exception {
+		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
+			String url = server.url("sky.git");
+			for (String name : new String[]{"one", "two"}) {
+				File folder = new File(first.library, name);
+				Repo.delete(folder);
+				try (Git git = Git.init().setDirectory(folder).call()) {
+					git.remoteAdd().setName("origin").setUri(new URIish(url))
+							.call();
+				}
+				commit(folder, name);
+			}
+			server.allow(PhoneKey.of(Address.of(url).repository()));
+			first.pull.push("one");
+			until("the host's key shown", () -> message().contains("SHA256:"));
+			confirm().performClick();
+			untilTold("Pushed");
+			first.pull.push("two");
+			untilTold("Not pushed");
+			assertEquals("Not pushed: 127.0.0.1 and this phone both have new " +
+					"commits. Your commits stay here.", told());
+			assertEquals("Pull and push", action().getText().toString());
+			action().performClick();
+			untilTold("Not pulled");
+			assertEquals("Not pulled: the history there has no commit in " +
+					"common with the one here", told());
+
+			// Without any of its own.
+			File one = new File(first.library, "one");
+			try (Git git = Git.open(one)) {
+				String branch = git.getRepository().getFullBranch();
+				commit(one, "more");
+				Repo.push(one, QUIET);
+				RefUpdate back = git.getRepository().updateRef(branch);
+				back.setNewObjectId(git.getRepository().resolve("HEAD~1"));
+				back.setForceUpdate(true);
+				back.update();
+			}
+			first.pull.push("one");
+			untilTold("Not pushed");
+			assertEquals("Not pushed: 127.0.0.1 has newer commits", told());
+			assertEquals("Pull", action().getText().toString());
+		}
+	}
+
+	@Test
+	public void onlyAPushThatMovedNothingIsUpToDate() throws Exception {
+		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
+			String url = server.url("sky.git");
+			File folder = new File(first.library, "tide");
+			Repo.delete(folder);
+			String branch;
+			try (Git git = Git.init().setDirectory(folder).call()) {
+				git.remoteAdd().setName("origin").setUri(new URIish(url))
+						.call();
+				commit(folder, "a.frag");
+				branch = git.getRepository().getBranch();
+				// Another branch there had it.
+				RefUpdate other = git.getRepository().updateRef(
+						"refs/remotes/origin/other");
+				other.setNewObjectId(git.getRepository().resolve("HEAD"));
+				other.update();
+			}
+			server.allow(PhoneKey.of(Address.of(url).repository()));
+			first.pull.push("tide");
+			until("the host's key shown", () -> message().contains("SHA256:"));
+			confirm().performClick();
+			untilTold("Pushed");
+			assertEquals("Pushed: " + branch, told());
+			first.pull.push("tide");
+			untilTold("Already");
+		}
+	}
+
+	private static void commit(File folder, String name) throws Exception {
+		Files.writeString(new File(folder, name).toPath(), name);
+		Changes.commit(folder, Changes.look(folder, Set.of()).files(), name,
+				new Changes.Author("anna", "anna@example.org"));
+	}
+
+	private TextView action() {
+		return activity.findViewById(
+				com.google.android.material.R.id.snackbar_action);
+	}
+
+	// A message comes once the one before has gone, which takes time of the
+	// looper's clock: it goes on where nothing else is to be done.
+	private void untilTold(String start) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				shadowOf(Looper.getMainLooper());
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+		while (!told().startsWith(start)) {
+			assertTrue("told: " + told(), System.nanoTime() < end);
+			main.poll(20);
+			if (!main.isIdle() ||
+					!main.getNextScheduledTaskTime().isZero()) {
+				main.runOneTask();
+			}
 		}
 	}
 
@@ -195,7 +358,7 @@ public class AccessScreenTest {
 		type(url);
 		this.<TextView>find(R.id.git_folder).setText("mine");
 		confirm().performClick();
-		until(() -> find(R.id.git_key) != null);
+		until("the key asked for", () -> find(R.id.git_key) != null);
 		Bundle state = new Bundle();
 		controller.saveInstanceState(state);
 		first.destroy();
@@ -203,7 +366,7 @@ public class AccessScreenTest {
 
 		screen(state);
 		attach(activity, projects);
-		until(() -> dialog().isShowing());
+		until("the dialog shown", () -> dialog().isShowing());
 		assertEquals(url, this.<TextView>find(R.id.git_address).getText()
 				.toString());
 		assertEquals("mine", this.<TextView>find(R.id.git_folder).getText()
@@ -222,11 +385,11 @@ public class AccessScreenTest {
 			}
 		}
 		confirm().performClick();
-		until(() -> went.size() == 1);
+		until("the first went", () -> went.size() == 1);
 		confirm().performClick();
-		until(() -> went.size() == 2);
+		until("the second went", () -> went.size() == 2);
 		assertEquals(List.of("one", "two"), went);
-		until(() -> !dialog().isShowing());
+		until("the dialog closed", () -> !dialog().isShowing());
 	}
 
 	private void type(String url) {
@@ -234,7 +397,7 @@ public class AccessScreenTest {
 		first.addClone(menu);
 		menu.performIdentifierAction(R.string.git_clone_more, 0);
 		this.<TextView>find(R.id.git_address).setText(url);
-		until(() -> confirm().isEnabled());
+		until("OK enabled", () -> confirm().isEnabled());
 	}
 
 	private void screen(Bundle state) {
@@ -247,7 +410,7 @@ public class AccessScreenTest {
 	// What a class holds is gone with the process.
 	private static void endProcess() {
 		for (Class<?> type : new Class<?>[]{CloneScreen.class,
-				AccessScreen.class}) {
+				AccessScreen.class, PullMessage.class}) {
 			for (Field field : type.getDeclaredFields()) {
 				if (!Modifier.isStatic(field.getModifiers())) {
 					continue;
@@ -280,6 +443,24 @@ public class AccessScreenTest {
 					@Override
 					public void readAgain() {
 					}
+
+					@Override
+					public void edit(ProjectPath path) {
+					}
+
+					@Override
+					public boolean isCodeCovered() {
+						return false;
+					}
+
+					@Override
+					public void buildAgain() {
+					}
+
+					@Override
+					public CodeView code() {
+						return null;
+					}
 				});
 		FS.DETECTED.setUserHome(temporary.getRoot());
 		return git;
@@ -290,7 +471,7 @@ public class AccessScreenTest {
 	}
 
 	private <T extends View> T find(int id) {
-		return dialog().findViewById(id);
+		return dialog() != null ? dialog().findViewById(id) : null;
 	}
 
 	private static View confirm() {
@@ -300,16 +481,5 @@ public class AccessScreenTest {
 	private String message() {
 		TextView message = find(android.R.id.message);
 		return message != null ? message.getText().toString() : "";
-	}
-
-	// Runs what is posted to the main thread, as it comes.
-	private static void until(BooleanSupplier happened) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		while (!happened.getAsBoolean()) {
-			main.poll(20_000);
-			assertFalse("nothing comes any more", main.isIdle());
-			main.runOneTask();
-		}
 	}
 }

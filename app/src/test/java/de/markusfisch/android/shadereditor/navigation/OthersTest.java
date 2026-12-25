@@ -16,6 +16,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 public class OthersTest {
 	private static final Set<String> APP = Set.of("Aurora", "Rain",
@@ -105,11 +106,11 @@ public class OthersTest {
 	// of somebody else is there.
 	@Test
 	public void aFolderShowsTheFirstThatAreInIt() {
-		byte[][] png = {{1}, {2}};
+		Shot[] png = {Shot.of(new byte[]{1}), Shot.of(new byte[]{2})};
 		String says = "To leave on the home screen";
 		Row folder = new Row("Wallpapers", Row.Kind.FOLDER, Face.of(
 				Row.Kind.FOLDER, "Wallpapers", null).with(says, new Row.Inside(
-				true, true, false, List.of(example("Rain", png[0]),
+				true, true, null, List.of(example("Rain", png[0]),
 				example("Aurora", png[1])))), "Wallpapers", says, 0, null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
@@ -122,9 +123,9 @@ public class OthersTest {
 				Others.row("a/Five", "Five", "by a", true, false)));
 		List<Row> shown = now.picture().inside().shown();
 		assertEquals(List.of("One", "Rain", "Two", "Aurora"), names(shown));
-		assertEquals(png[0], shown.get(0).picture().png());
+		assertEquals(png[0], shown.get(0).picture().shot());
 		assertTrue(shown.get(0).picture().own());
-		assertNull(shown.get(2).picture().png());
+		assertNull(shown.get(2).picture().shot());
 		// What the subject says of itself stays.
 		assertEquals(says, now.picture().under());
 		assertEquals(says, now.detail());
@@ -227,7 +228,7 @@ public class OthersTest {
 				site.subList(stand, site.size()), APP);
 	}
 
-	private static Row example(String name, byte[] png) {
+	private static Row example(String name, Shot png) {
 		return Latest.row(new Contents.Entry("Wallpapers/" + name +
 				"/main.frag", false, 0), png, "Example");
 	}

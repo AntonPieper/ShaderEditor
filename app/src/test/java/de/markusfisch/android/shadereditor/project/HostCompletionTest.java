@@ -121,6 +121,16 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void theAskPassIsAShaderAndHasNoOptions() {
+		assertEquals(List.of("Blur.frag", "bright.frag", "ink.frag",
+				"seed.frag", "textures/", "../"), words("#pragma se ask \"|"));
+		assertEquals(List.of(), words("#pragma se ask \"seed.frag\" |"));
+		assertEquals(path("fx/seed.frag"), HostCompletion.namedOn(
+				"#pragma se ask \"seed.frag\"", INK,
+				HostCompletionTest::list).path());
+	}
+
+	@Test
 	public void aLoopNamesTheOtherShaders() {
 		assertEquals("#pragma se loop 8 \"|", choose("#pragma se loop |", "8"));
 		assertEquals(List.of("Blur.frag", "bright.frag", "seed.frag",
@@ -239,8 +249,16 @@ public class HostCompletionTest {
 		assertEquals(List.of("frame=", "output=", "wrap=", "mipmap="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
 		assertEquals(List.of("present=", "fps=", "steps=", "levels=",
-						"orientation="),
+						"where=", "orientation="),
 				words("#pragma se pass size=64x64 |"));
+		// Parts of one picture, or several pictures.
+		assertFalse(words("#pragma se pass levels=7 |").contains("where="));
+		assertFalse(words("#pragma se pass where=\"blur.frag\" |")
+				.contains("levels="));
+		assertEquals("#pragma se pass where=\"|",
+				choose("#pragma se pass w|", "where="));
+		assertEquals(words("#pragma se pass size=\"|"),
+				words("#pragma se pass where=\"|"));
 		// A share may be of a file's size, not of pixels.
 		assertTrue(words("#pragma se pass size=\"blur.frag\" |")
 				.contains("scale="));
@@ -350,7 +368,7 @@ public class HostCompletionTest {
 	@Test
 	public void offersTheCommands() {
 		assertEquals(List.of("input", "pass", "output", "loop",
-						"control", "sound"),
+						"control", "sound", "ask"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));

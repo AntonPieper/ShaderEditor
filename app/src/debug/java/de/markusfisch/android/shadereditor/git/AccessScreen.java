@@ -14,13 +14,13 @@ import android.widget.TextView;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.util.Consumer;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Queue;
-import java.util.function.Consumer;
 
 import de.markusfisch.android.shadereditor.R;
 
@@ -108,7 +108,8 @@ final class AccessScreen {
 			default -> builder
 					.setTitle(git.activity.getString(R.string.git_key_title,
 							ssh.address.folder()))
-					.setView(keyPage(ssh, forge, ask.failure.problem))
+					.setView(keyPage(ssh, forge, ask.failure.problem,
+							ask.go == R.string.git_push))
 					.setPositiveButton(ask.go,
 							(d, which) -> answer(ask.then));
 		}
@@ -126,20 +127,25 @@ final class AccessScreen {
 		}
 	}
 
-	private View keyPage(Ssh ssh, String forge, Repo.Problem at) {
+	private View keyPage(Ssh ssh, String forge, Repo.Problem at,
+			boolean push) {
 		View view = LayoutInflater.from(git.activity).inflate(
 				R.layout.dialog_git_key, null);
 		TextView problem = view.findViewById(R.id.git_key_problem);
-		problem.setText(git.activity.getString(
-				at == Repo.Problem.NO_REPOSITORY
-						? R.string.git_no_repository_key
-						: R.string.git_key_unknown, forge));
+		problem.setText(git.activity.getString(switch (at) {
+			case NO_REPOSITORY -> R.string.git_no_repository_key;
+			case KEY_READ_ONLY -> R.string.git_key_read_only;
+			default -> R.string.git_key_unknown;
+		}, forge));
 		problem.setVisibility(at != Repo.Problem.KEY_NEW
 				? View.VISIBLE : View.GONE);
 		TextView how = view.findViewById(R.id.git_key_how);
 		how.setText(git.activity.getString(R.string.git_key_add, forge) +
-				" " + git.activity.getString(ssh.address.gitHub()
-				? R.string.git_key_write_now : R.string.git_key_write));
+				" " + git.activity.getString(at == Repo.Problem.KEY_READ_ONLY
+				? R.string.git_key_write_again
+				: push ? R.string.git_key_write_push
+				: ssh.address.gitHub() ? R.string.git_key_write_now
+				: R.string.git_key_write));
 		TextView key = view.findViewById(R.id.git_key);
 		key.setText(ssh.key.line());
 		// Nobody wants to hear all of it.
@@ -158,7 +164,9 @@ final class AccessScreen {
 		open.setOnClickListener(v -> {
 			try {
 				git.activity.startActivity(new Intent(Intent.ACTION_VIEW,
-						Uri.parse(ssh.address.keyPage())));
+						Uri.parse(at == Repo.Problem.KEY_READ_ONLY
+								? ssh.address.keysPage()
+								: ssh.address.keyPage())));
 			} catch (ActivityNotFoundException e) {
 				open.setText(R.string.about_no_browser);
 			}

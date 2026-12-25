@@ -5,6 +5,7 @@ import android.opengl.EGLConfig;
 import android.opengl.EGLContext;
 import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
+import android.opengl.GLES20;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -13,10 +14,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 // Compiles beside the thread that draws, in a context that shares its
-// objects. A call of the compiler cannot be ended: when the context that
-// draws goes meanwhile, this one keeps the programs until the call returns,
-// and they go with it. There is one thread for all engines, as a compiler
-// can take hundreds of megabytes: a second build waits.
+// objects. ANGLE, which some phones have for a driver, lets no context draw
+// while one that shares with it compiles: there the context shares nothing,
+// and the programs come from the driver's memory after (PlanLink.next).
+// Not so elsewhere, as others compile much of it again.
+//
+// A call of the compiler cannot be ended: when the context that draws goes
+// meanwhile, this one keeps the programs until the call returns, and they
+// go with it. There is one thread for all engines, as a compiler can take
+// hundreds of megabytes: a second build waits.
 final class BuildThread implements Builder {
 	private static final int OPENGL_ES3_BIT = 0x40;
 	private static final ExecutorService COMPILER =
@@ -29,17 +35,24 @@ final class BuildThread implements Builder {
 	@Override
 	public void build(@NonNull PlanLink link, int glesVersion,
 			@NonNull Runnable told) {
-		var context = Shared.make(glesVersion);
+		var renderer = GLES20.glGetString(GLES20.GL_RENDERER);
+		boolean apart = renderer != null && renderer.startsWith("ANGLE");
+		var context = Beside.make(glesVersion, apart);
 		if (context == null) {
 			IN_PLACE.build(link, glesVersion, told);
 			return;
 		}
 		COMPILER.execute(() -> {
 			try {
-				if (context.enter()) {
-					link.run(true);
-				} else {
+				if (!context.enter()) {
 					link.refuse("Cannot build: the device gave no context");
+				} else if (apart) {
+					// A device knows the empty textures of one context.
+					var device = new GlDevice();
+					device.createContextResources(glesVersion);
+					link.rehearse(device);
+				} else {
+					link.run(true);
 				}
 			} finally {
 				context.leave();
@@ -48,11 +61,11 @@ final class BuildThread implements Builder {
 		});
 	}
 
-	private record Shared(@NonNull EGLDisplay display,
+	private record Beside(@NonNull EGLDisplay display,
 			@NonNull EGLContext context, @NonNull EGLSurface surface) {
 		// Null where the device makes no second context.
 		@Nullable
-		static Shared make(int glesVersion) {
+		static Beside make(int glesVersion, boolean apart) {
 			var display = EGL14.eglGetCurrentDisplay();
 			var configs = new EGLConfig[1];
 			var count = new int[1];
@@ -66,7 +79,8 @@ final class BuildThread implements Builder {
 				return null;
 			}
 			var context = EGL14.eglCreateContext(display, configs[0],
-					EGL14.eglGetCurrentContext(), new int[]{
+					apart ? EGL14.EGL_NO_CONTEXT : EGL14.eglGetCurrentContext(),
+					new int[]{
 							EGL14.EGL_CONTEXT_CLIENT_VERSION, glesVersion,
 							EGL14.EGL_NONE}, 0);
 			if (EGL14.EGL_NO_CONTEXT.equals(context)) {
@@ -80,7 +94,7 @@ final class BuildThread implements Builder {
 				EGL14.eglDestroyContext(display, context);
 				return null;
 			}
-			return new Shared(display, context, surface);
+			return new Beside(display, context, surface);
 		}
 
 		boolean enter() {

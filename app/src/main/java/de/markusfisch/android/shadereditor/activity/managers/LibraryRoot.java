@@ -17,14 +17,15 @@ import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Face;
+import de.markusfisch.android.shadereditor.navigation.LastOpened;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
  * What the library's root, the top level, lists besides its files, which
@@ -47,7 +48,7 @@ final class LibraryRoot implements FolderSource.Decoration {
 	@NonNull
 	private List<LibraryMove.Failed> notMoved = Collections.emptyList();
 	@NonNull
-	private Map<Long, byte[]> pictures = Collections.emptyMap();
+	private Map<Long, Shot> pictures = Collections.emptyMap();
 
 	/** @param changed called when what it adds changed */
 	LibraryRoot(@NonNull Context context, @NonNull StorageRoot folders,
@@ -91,20 +92,18 @@ final class LibraryRoot implements FolderSource.Decoration {
 			return;
 		}
 		Context app = context.getApplicationContext();
-		Map<Long, byte[]> had = pictures;
 		try {
 			executor.execute(() -> {
-				Map<Long, byte[]> read = new HashMap<>();
+				Map<Long, Shot> read = new HashMap<>();
 				DataSource database = Database.getInstance(app)
 						.getDataSource();
 				for (LibraryMove.Failed shader : failed) {
-					byte[] png = OldPlaceholder.real(app,
-							database.shader.getThumbnail(shader.id()));
-					if (png != null) {
-						read.put(shader.id(), png);
+					Shot shot = Shot.of(
+							database.shader.getPicture(shader.id()));
+					if (shot != null) {
+						read.put(shader.id(), shot);
 					}
 				}
-				FolderSource.keep(read, had);
 				handler.post(() -> {
 					if (notMoved == failed) {
 						pictures = read;
@@ -158,7 +157,8 @@ final class LibraryRoot implements FolderSource.Decoration {
 		}
 		for (Listing.Section section : listing.sections()) {
 			for (Row row : section.rows()) {
-				if (row.kind() != Row.Kind.FOLDER) {
+				if (row.kind() != Row.Kind.FOLDER &&
+						LastOpened.place(row.key()) == null) {
 					return listing;
 				}
 			}

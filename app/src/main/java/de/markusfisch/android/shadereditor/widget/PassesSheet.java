@@ -10,13 +10,13 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.transition.AutoTransition;
-import android.transition.Fade;
 import android.transition.TransitionManager;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -26,6 +26,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.Interpolator;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -35,7 +36,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
-import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.content.ContextCompat;
 import androidx.core.util.Consumer;
@@ -72,10 +72,10 @@ import java.util.Objects;
 import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.navigation.NameCut;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.PassFacts;
 import de.markusfisch.android.shadereditor.opengl.PassPicture;
+import de.markusfisch.android.shadereditor.opengl.PassTimes;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileRole;
@@ -89,7 +89,7 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 /**
  * The passes sheet, opened from the frame-rate chip where the shaders
  * are files: what the running shader is made of, and its controls.
- * Pause, Step and Restart act on the picture; quality is one tap. While
+ * Pause, Step and Restart act on the picture; quality is a menu. While
  * the sheet is open the code is set aside, so that the picture is seen
  * as it is.
  *
@@ -149,35 +149,19 @@ public final class PassesSheet {
 		void setAside(boolean aside, boolean animate);
 	}
 
-	/** The toolbar's second line. */
+	/** What of the sheet the frame of the screen says. */
 	public interface Line {
 		/**
-		 * Take whether a pass is shown, so that the frame rate leads the
-		 * line, how many rows the sheet has to name in the chip (0 while
+		 * Take whether a pass is shown, how many passes there are (0 while
 		 * nothing can run), and whether the picture is paused.
 		 */
-		void setPicture(boolean passShown, int passes, boolean paused);
+		default void setPicture(boolean passShown, int passes,
+				boolean paused) {
+		}
 
-		/**
-		 * Take which of chips stands in the chip's place, or null for
-		 * none; the others are not shown.
-		 */
-		void setChipSlot(@Nullable View chip, @NonNull View... chips);
-
-		/** The least room of the title, cut at its end. */
-		int titleLeast();
-
-		/**
-		 * Return the width from the title's start to where the chip of
-		 * pass may end, or 0 before it is known.
-		 */
-		int passChipRoom(@NonNull String pass);
-
-		/**
-		 * Take the pass shown, "" for none, and whether the line under
-		 * the toolbar names it, so that no chip of its own stands there.
-		 */
-		void setShown(@NonNull String pass, boolean lined);
+		/** Take whether the sheet is open, over the foot of the screen. */
+		default void setSheet(boolean open) {
+		}
 	}
 
 	/** Where the sheet goes to the code and to what is kept of it. */
@@ -253,6 +237,7 @@ public final class PassesSheet {
 	 * @param quality   the quality chosen
 	 * @param pictures  the latest small picture of each pass that draws
 	 * @param facts     the latest facts of each pass
+	 * @param times     what the passes cost the GPU
 	 * @param fit       the range the pass shown is fitted from, or null
 	 * @param limit     the most frames a second, 0 for none
 	 * @param frame     the number of the frame drawn last
@@ -272,12 +257,13 @@ public final class PassesSheet {
 	record State(boolean open, boolean available, boolean paused,
 			@NonNull RunningPasses passes, @Nullable ProjectPath shown,
 			int location, float quality, @NonNull Map<PictureKey, Bitmap> pictures,
-			@NonNull Map<ProjectPath, PassFacts> facts, @Nullable Fit fit,
+			@NonNull Map<ProjectPath, PassFacts> facts,
+			@NonNull PassTimes times, @Nullable Fit fit,
 			int limit, int frame, @NonNull List<ProjectDiagnostic> problems,
 			boolean tapped, boolean restoring) {
 		static final State CLOSED = new State(false, false, false,
-				RunningPasses.NONE, null, 0, 1f, Map.of(), Map.of(), null, 0, 0,
-				List.of(), false, false);
+				RunningPasses.NONE, null, 0, 1f, Map.of(), Map.of(),
+				PassTimes.NONE, null, 0, 0, List.of(), false, false);
 
 		boolean runs() {
 			return !passes.rows().isEmpty();
@@ -322,22 +308,22 @@ public final class PassesSheet {
 
 		State withOpen(boolean open) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withAvailable(boolean available) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withPaused(boolean paused) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withPasses(@NonNull RunningPasses passes) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withShown(@Nullable ProjectPath shown) {
@@ -347,14 +333,14 @@ public final class PassesSheet {
 		// Of a pass with several out variables, the one at location.
 		State withShown(@Nullable ProjectPath shown, int location) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, false);
+					pictures, facts, times, fit, limit, frame, problems, tapped, false);
 		}
 
 		// What a rotation left: the sheet open or not, the pass that was
 		// shown (null for none) shown from now on, until the rows say.
 		State withRestored(boolean open, @Nullable ProjectPath shown) {
 			return new State(open, available, paused, passes, shown, 0, quality,
-					pictures, facts, fit, limit, frame, problems, tapped,
+					pictures, facts, times, fit, limit, frame, problems, tapped,
 					shown != null);
 		}
 
@@ -377,22 +363,27 @@ public final class PassesSheet {
 
 		State withQuality(float quality) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withPictures(@NonNull Map<PictureKey, Bitmap> pictures) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withFacts(@NonNull Map<ProjectPath, PassFacts> facts) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
+		}
+
+		State withTimes(@NonNull PassTimes times) {
+			return new State(open, available, paused, passes, shown, location, quality,
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withFit(@Nullable Fit fit) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		/** The limit chosen, else the running file's own; 0 for none. */
@@ -402,22 +393,22 @@ public final class PassesSheet {
 
 		State withLimit(int limit) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withFrame(int frame) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withProblems(@NonNull List<ProjectDiagnostic> problems) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withTapped(boolean tapped) {
 			return new State(open, available, paused, passes, shown, location, quality,
-					pictures, facts, fit, limit, frame, problems, tapped, restoring);
+					pictures, facts, times, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		// Whether row shows its actions: the pass shown, or the output
@@ -476,18 +467,20 @@ public final class PassesSheet {
 	private Object running;
 	private final View restart;
 	private final TextView frame;
-	private final Chip[] qualities;
-	// The render size at the quality chosen.
-	private final View renderLine;
+	// The render size at the quality chosen, and the quality.
 	private final TextView renderText;
+	private final Chip quality;
 	private final Chip limit;
 	private final Button notRunning;
+	// What all passes cost the GPU, of the time there is for a frame.
+	private final View gpuLine;
+	private final TextView gpuText;
 	private final float[] qualityValues;
-	// Other…, or the quality of one's own that is chosen.
-	private final Chip ownQuality;
+	// What the menu calls them.
+	private final String[] qualityNames;
 	// The quality typed last, "" for none yet.
 	private String typedQuality = "";
-	private final View divider;
+	private final FrameBar bar;
 	private final View scroll;
 	private final PassList list;
 	private final TextView key;
@@ -504,19 +497,7 @@ public final class PassesSheet {
 	private State state = State.CLOSED;
 	// The limit typed last, 0 for none yet: the field offers it again.
 	private int typedLimit;
-	// The pass's name as its chip shows it, cut where it has to be.
-	@NonNull
-	private String shownCut = "";
-	// Whether the line under the toolbar names the pass shown, not a chip.
-	private boolean lined;
 	private final FittingLinearLayout shownLine;
-	private final View qualityChip;
-	private final Chip shownChip;
-	private final FileNameView title;
-	private final TextView subtitle;
-	// The room for the name of the pass shown in its chip, which gives
-	// way in a crowded toolbar before the title does.
-	private float nameRoom;
 	// What hears the passes, while the sheet is open or a pass is
 	// shown, and what watches their pictures, while it is open; each
 	// drops what it heard after it was replaced.
@@ -533,6 +514,7 @@ public final class PassesSheet {
 	// Whether the rail shows only the selected row's lines, so that
 	// another selection lays the rows out again.
 	private boolean collapsed;
+	private final FrameParts.Colors colors = new FrameParts.Colors();
 	// What the rows show, which keep up only while the sheet is open.
 	private State listedState = State.CLOSED;
 	// Whether the sheet was open when the screen stopped.
@@ -576,7 +558,7 @@ public final class PassesSheet {
 			// Its background goes behind the bar and the cutout at its
 			// side, its content does not.
 			ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
-				Insets bars = insets.getInsets(
+				Insets bars = insets.getInsetsIgnoringVisibility(
 						WindowInsetsCompat.Type.systemBars() |
 								WindowInsetsCompat.Type.displayCutout());
 				v.setPadding(0, 0, bars.right, bars.bottom);
@@ -656,6 +638,10 @@ public final class PassesSheet {
 		ViewCompat.setTooltipText(restart, restart.getContentDescription());
 		notRunning = sheet.findViewById(R.id.passes_not_running);
 		notRunning.setOnClickListener(v -> files.showErrors());
+		gpuLine = sheet.findViewById(R.id.passes_gpu);
+		// One stop for a screen reader, as the quality's line.
+		ViewCompat.setScreenReaderFocusable(gpuLine, true);
+		gpuText = sheet.findViewById(R.id.passes_gpu_time);
 		limit = sheet.findViewById(R.id.passes_limit);
 		limit.setOnClickListener(this::chooseLimit);
 		limit.setOnCloseIconClickListener(this::chooseLimit);
@@ -665,9 +651,11 @@ public final class PassesSheet {
 		// reader, not a second one for the chip's close icon.
 		ViewCompat.setAccessibilityDelegate(limit, null);
 
-		renderLine = sheet.findViewById(R.id.passes_render);
-		// One stop for a screen reader: "Quality, 1080 by 2424".
-		ViewCompat.setScreenReaderFocusable(renderLine, true);
+		quality = sheet.findViewById(R.id.passes_quality);
+		quality.setOnClickListener(this::chooseQuality);
+		quality.setOnCloseIconClickListener(this::chooseQuality);
+		// One stop for a screen reader, as the limit's box.
+		ViewCompat.setAccessibilityDelegate(quality, null);
 		renderText = sheet.findViewById(R.id.passes_render_size);
 		// The picture is smaller while the keyboard is up. Posted, as a text
 		// set during a layout keeps the width of the one before.
@@ -676,69 +664,28 @@ public final class PassesSheet {
 						oldBottom) -> {
 					if (state.open && (right - left != oldRight - oldLeft ||
 							bottom - top != oldBottom - oldTop)) {
-						v.post(this::renderRenderSize);
+						v.post(this::renderQuality);
 					}
 				});
-		var names = activity.getResources().getStringArray(R.array.quality_names);
+		qualityNames = activity.getResources()
+				.getStringArray(R.array.quality_names);
 		var values = activity.getResources().getStringArray(R.array.quality_values);
-		qualities = new Chip[names.length];
 		qualityValues = new float[values.length];
-		ChipGroup row = sheet.findViewById(R.id.passes_quality);
-		var inflater = LayoutInflater.from(activity);
-		for (int i = 0; i < names.length; ++i) {
-			float quality = Float.parseFloat(values[i]);
-			qualityValues[i] = quality;
-			Chip chip = (Chip) inflater.inflate(R.layout.chip_quality, row,
-					false);
-			chip.setText(names[i]);
-			pad(chip, names[i], 4);
-			chip.setContentDescription(activity.getString(
-					R.string.passes_quality, names[i]));
-			chip.setOnClickListener(v -> chooseQuality(quality));
-			row.addView(chip);
-			qualities[i] = chip;
+		for (int i = 0; i < values.length; ++i) {
+			qualityValues[i] = Float.parseFloat(values[i]);
 		}
-		ownQuality = sheet.findViewById(R.id.passes_own_quality);
-		ownQuality.setOnClickListener(v -> typeQuality());
-		// Spread over the width while they fit on one line; otherwise,
-		// as with the largest text, four to a line, sharing its width.
-		row.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-				spreadQualities(row));
-		divider = sheet.findViewById(R.id.passes_divider);
+		var inflater = LayoutInflater.from(activity);
+		bar = sheet.findViewById(R.id.passes_bar);
+		bar.setOnPass(this::showRow);
+		// As wide as the bar right under it.
+		gpuLine.setOnTouchListener((v, event) -> bar.onTouchEvent(event));
 		scroll = sheet.findViewById(R.id.passes_scroll);
 		list = sheet.findViewById(R.id.passes_list);
 		addInput = sheet.findViewById(R.id.passes_add_input);
 		addPass = sheet.findViewById(R.id.passes_add_pass);
 		key = sheet.findViewById(R.id.passes_key);
 		also = sheet.findViewById(R.id.passes_also);
-		// In the frame-rate chip's place while a pass is shown.
-		Toolbar toolbar = activity.findViewById(R.id.toolbar);
-		qualityChip = toolbar.findViewById(R.id.quality);
-		shownChip = (Chip) inflater.inflate(R.layout.chip_shown_pass, toolbar,
-				false);
-		var chipParams = new Toolbar.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT,
-				ViewGroup.LayoutParams.WRAP_CONTENT,
-				Gravity.END | Gravity.CENTER_VERTICAL);
-		// What fitShownChip() keeps free before it.
-		chipParams.setMarginStart(Math.round(4 *
-				activity.getResources().getDisplayMetrics().density));
-		chipParams.setMarginEnd(((ViewGroup.MarginLayoutParams)
-				qualityChip.getLayoutParams()).getMarginEnd());
-		toolbar.addView(shownChip, toolbar.indexOfChild(qualityChip) + 1,
-				chipParams);
-		title = toolbar.findViewById(R.id.toolbar_title);
-		subtitle = toolbar.findViewById(R.id.toolbar_subtitle);
-		nameRoom = 120 * activity.getResources().getDisplayMetrics().density;
-		// Of what holds the toolbar: it is laid out also while Find has
-		// taken the toolbar's place.
-		((View) toolbar.getParent()).addOnLayoutChangeListener(
-				(v, l, t, r, b, ol, ot, or, ob) -> fitShownChip());
-		shownChip.setOnClickListener(v -> toggle());
-		shownChip.setOnCloseIconClickListener(v -> show(null));
-		shownChip.setCloseIconContentDescription(activity.getText(
-				R.string.passes_show_output));
-		// Under the toolbar, where the chip has no room for the name.
+		// Over the code: which pass is shown, and the way back.
 		shownLine = activity.findViewById(R.id.shown_line);
 		shownLine.setFits(PassesSheet::fitShownLine);
 		shownLine.findViewById(R.id.shown_line_output)
@@ -844,12 +791,23 @@ public final class PassesSheet {
 		return state.shown;
 	}
 
+	public boolean isPaused() {
+		return state.paused;
+	}
+
 	/**
 	 * Show again what a rotation left, once the file it was left in is
-	 * shown: the sheet open, a pass shown from the first frame on.
+	 * shown: the sheet open, a pass shown from the first frame on, the
+	 * picture paused: that of pausedOf, as {@link #runs} gets it, or null
+	 * for one not known.
 	 */
-	public void restore(boolean open, @Nullable ProjectPath pass) {
+	public void restore(boolean open, @Nullable ProjectPath pass,
+			boolean paused, @Nullable Object pausedOf) {
 		view.showPass(pass);
+		if (paused) {
+			setPaused(true);
+			running = pausedOf;
+		}
 		if (open) {
 			// Placed again by the layout listener, as the layout is not
 			// measured yet when a screen comes back.
@@ -885,7 +843,9 @@ public final class PassesSheet {
 	private void open() {
 		files.opening();
 		place();
+		colors.clear();
 		set(state.withOpen(true).withTapped(false).withPasses(view.passes())
+				.withTimes(PassTimes.NONE)
 				.withQuality(view.getQuality())
 				.withLimit(view.getFrameRateLimit()));
 	}
@@ -1194,6 +1154,15 @@ public final class PassesSheet {
 				}
 
 				@Override
+				public void onTimes(@NonNull PassTimes times) {
+					handler.post(() -> {
+						if (watching == token) {
+							set(state.withTimes(times));
+						}
+					});
+				}
+
+				@Override
 				public void onFacts(@NonNull List<PassFacts> facts) {
 					var kept = new HashMap<ProjectPath, PassFacts>();
 					for (var f : facts) {
@@ -1214,10 +1183,17 @@ public final class PassesSheet {
 	 * than the one paused plays, or it would stand black in its first frame.
 	 */
 	public void runs(@NonNull Object shader) {
-		if (state.paused && !shader.equals(running)) {
+		if (state.paused && running != null && !shader.equals(running)) {
 			setPaused(false);
 		}
 		running = shader;
+	}
+
+	/** Let the picture go on, where it is paused. */
+	public void play() {
+		if (state.paused) {
+			setPaused(false);
+		}
 	}
 
 	private void setPaused(boolean paused) {
@@ -1230,21 +1206,48 @@ public final class PassesSheet {
 		set(state.withQuality(quality));
 	}
 
-	private boolean isListed(float quality) {
-		for (float listed : qualityValues) {
-			if (listed == quality) {
-				return true;
+	// The qualities, in a menu at the box.
+	private void chooseQuality(@NonNull View anchor) {
+		var menu = new PopupMenu(activity, anchor);
+		var items = menu.getMenu();
+		// An item's id is its place in the list, or own for one's own.
+		int own = qualityValues.length;
+		int chosen = listed(state.quality);
+		for (int i = 0; i < own; ++i) {
+			items.add(1, i, 0, qualityNames[i]).setChecked(i == chosen);
+		}
+		float ownValue = state.quality;
+		if (chosen < 0) {
+			items.add(1, own, 0, ShareRules.label(ownValue)).setChecked(true);
+		}
+		items.setGroupCheckable(1, true, true);
+		items.add(2, -1, 0, R.string.number_other);
+		menu.setOnMenuItemClickListener(item -> {
+			int id = item.getItemId();
+			if (id < 0) {
+				typeQuality();
+			} else {
+				chooseQuality(id < own ? qualityValues[id] : ownValue);
+			}
+			return true;
+		});
+		menu.show();
+	}
+
+	// Its place in the list, -1 for one of one's own.
+	private int listed(float quality) {
+		for (int i = 0; i < qualityValues.length; ++i) {
+			if (qualityValues[i] == quality) {
+				return i;
 			}
 		}
-		return false;
+		return -1;
 	}
 
 	private void typeQuality() {
-		// A tap checked it: it is checked only for a quality of one's own.
-		renderOwnQuality();
 		// The one chosen as it was typed, else as it reads.
 		var typed = ShareRules.parse(typedQuality);
-		if (!isListed(state.quality) &&
+		if (listed(state.quality) < 0 &&
 				(typed == null || typed.floatValue() != state.quality)) {
 			typedQuality = ShareRules.label(state.quality);
 		}
@@ -1253,28 +1256,6 @@ public final class PassesSheet {
 				typedQuality, InputType.TYPE_CLASS_TEXT |
 						InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
 				new ShareRules.Quality(view.maxTextureSize()));
-	}
-
-	// 48 dp wide, or as wide as label with the largest text and at least
-	// least dp at its sides, so that the gaps between chips are even.
-	private void pad(@NonNull Chip chip, @NonNull String label, int least) {
-		float dp = activity.getResources().getDisplayMetrics().density;
-		float pad = Math.max(least * dp,
-				(48 * dp - chip.getPaint().measureText(label)) / 2);
-		chip.setChipStartPadding(pad);
-		chip.setChipEndPadding(pad);
-	}
-
-	private void renderOwnQuality() {
-		boolean own = !isListed(state.quality);
-		String name = own
-				? ShareRules.label(state.quality)
-				: activity.getString(R.string.number_other);
-		ownQuality.setChecked(own);
-		ownQuality.setText(name);
-		pad(ownQuality, name, 12);
-		ownQuality.setContentDescription(activity.getString(
-				R.string.passes_quality, name));
 	}
 
 	private void set(@NonNull State next) {
@@ -1300,6 +1281,7 @@ public final class PassesSheet {
 	private void render(@NonNull State was) {
 		boolean animates = animates(activity);
 		if (state.open != was.open) {
+			ui.setSheet(state.open);
 			back.setEnabled(state.open);
 			blockFocusWhenClosed();
 			editor.setAside(state.open, animates);
@@ -1354,12 +1336,8 @@ public final class PassesSheet {
 					? activity.getString(R.string.passes_limit, most)
 					: activity.getString(R.string.passes_no_limit));
 		}
-		for (int i = 0; i < qualities.length; ++i) {
-			qualities[i].setChecked(qualityValues[i] == state.quality);
-		}
-		renderOwnQuality();
 		if (state.quality != was.quality || state.open && !was.open) {
-			renderRenderSize();
+			renderQuality();
 		}
 		// Nothing runs because the build failed: say so, with the way
 		// to its errors.
@@ -1368,23 +1346,6 @@ public final class PassesSheet {
 		if (errors > 0) {
 			notRunning.setText(activity.getResources().getQuantityString(
 					R.plurals.passes_not_running, errors, errors));
-		}
-		if (animates && (state.shown == null) != (was.shown == null)) {
-			// The chip fades through to the other one.
-			TransitionManager.beginDelayedTransition(
-					(ViewGroup) shownChip.getParent(),
-					new Fade().setDuration(150));
-		}
-		if (state.shown == null) {
-			lined = false;
-			// The next pass shown starts with the room for its name.
-			nameRoom = 120 * activity.getResources().getDisplayMetrics().density;
-		} else {
-			renderShownChip();
-			// The toolbar is laid out: no frame shows the wrong place.
-			if (state.shown != was.shown) {
-				fitShownChip();
-			}
 		}
 		placeShown();
 		int named = named(state);
@@ -1397,6 +1358,11 @@ public final class PassesSheet {
 		}
 		State seen = listedState;
 		listedState = state;
+		if (!was.open || !state.times.equals(seen.times) ||
+				runs != seen.runs() ||
+				state.mostFrames() != seen.mostFrames()) {
+			renderGpuTime();
+		}
 		// A build makes a new list, so that most frames compare nothing.
 		boolean read = false;
 		List<OpenProject.Used> used = files.reads();
@@ -1437,6 +1403,8 @@ public final class PassesSheet {
 			renderFacts();
 		} else if (!was.open || state.passes != seen.passes ||
 				state.facts != seen.facts ||
+				!state.times.equals(seen.times) ||
+				state.mostFrames() != seen.mostFrames() ||
 				state.paused != seen.paused ||
 				state.problems != seen.problems || state.fit != seen.fit) {
 			renderFacts();
@@ -1478,14 +1446,25 @@ public final class PassesSheet {
 						!rows.get(0).outputs().isEmpty());
 	}
 
-	// "Quality 1080 × 2424": the render size the passes' sizes are
-	// shares of.
-	private void renderRenderSize() {
+	// "Quality 1080 × 2424   1/1": the render size the passes' sizes are
+	// shares of, and the box of the quality.
+	private void renderQuality() {
 		var size = renderSize();
 		renderText.setText(activity.getString(R.string.passes_size, size.width(),
 				size.height()));
-		renderLine.setContentDescription(activity.getString(
-				R.string.passes_quality_spoken, size.width(), size.height()));
+		int listed = listed(state.quality);
+		String name = listed < 0 ? ShareRules.label(state.quality)
+				: qualityNames[listed];
+		// Filled while the picture is made smaller, as the limit's box
+		// is while it holds frames back.
+		quality.setChipBackgroundColor(ColorStateList.valueOf(state.quality < 1
+				? MaterialColors.getColor(quality,
+						com.google.android.material.R.attr.colorSecondaryContainer)
+				: Color.TRANSPARENT));
+		quality.setText(name);
+		quality.setContentDescription(activity.getString(
+				R.string.passes_quality_spoken, name, size.width(),
+				size.height()));
 	}
 
 	// The picture at the quality chosen, as the engine sizes it.
@@ -1497,11 +1476,141 @@ public final class PassesSheet {
 				Integer.MAX_VALUE).value();
 	}
 
+	// "GPU time 13.1 of 16.7 ms": of all passes, and what the limit, or the
+	// screen where that is slower, leaves for a frame.
+	private void renderGpuTime() {
+		gpuLine.setVisibility(state.runs() ? View.VISIBLE : View.GONE);
+		var times = state.times;
+		String text;
+		String spoken;
+		if (!times.available()) {
+			text = spoken = activity.getString(R.string.passes_gpu_unavailable);
+		} else {
+			String of = PassFactLine.millis(frameNanos());
+			String sum = PassFactLine.millis(Math.max(0, times.sum()));
+			text = activity.getString(R.string.passes_gpu_of, sum, of);
+			spoken = activity.getString(R.string.passes_gpu_of_spoken, sum,
+					of);
+		}
+		boolean known = !times.available() ||
+				times.sum() != PassTimes.UNKNOWN;
+		// Its place is kept until it is known.
+		say(gpuText, text);
+		gpuText.setVisibility(known ? View.VISIBLE : View.INVISIBLE);
+		String label = activity.getString(R.string.passes_gpu_label);
+		gpuLine.setContentDescription(known ? label + ", " + spoken : label);
+	}
+
+	// What the limit, or the screen where that is slower, leaves a frame.
+	private long frameNanos() {
+		return PassFactLine.frameNanos(state.mostFrames(),
+				ContextCompat.getDisplayOrDefault(activity).getRefreshRate());
+	}
+
+	// The passes as parts of the bar above them; null where this device
+	// cannot tell. Before the first times there are none.
+	@Nullable
+	private FrameParts frameParts() {
+		if (!state.times.available()) {
+			return null;
+		}
+		var files = new ArrayList<ProjectPath>();
+		var rows = state.passes.rows();
+		var costs = new long[rows.size()];
+		for (int r = 0; r < costs.length; ++r) {
+			var row = rows.get(r);
+			files.add(row.file());
+			Long cost = row.kind() == RunningPasses.Kind.FIRST_FRAME ? null
+					: state.times.costs().get(row.file());
+			costs[r] = cost != null ? cost : 0;
+		}
+		return FrameParts.of(files, costs, frameNanos(), colors);
+	}
+
+	// A tap on the part of a row is one on the row, which may be out of
+	// view, also when it is the one chosen already.
+	private void showRow(int r) {
+		var rows = state.passes.rows();
+		if (r < rows.size() && rows.get(r).drawn()) {
+			var row = rows.get(r);
+			show(row.output() ? null : row.file(), true);
+			OneShotPreDrawListener.add(list, this::revealGrown);
+			list.invalidate();
+		}
+	}
+
+	// The mark in front of the time, in the colour of the pass's part. No
+	// grey on the blue of the row chosen: there it has the colour of its
+	// text.
+	private void markTime(@NonNull View row, int slot) {
+		TextView time = row.findViewById(R.id.pass_time);
+		var mark = (GradientDrawable) time.getCompoundDrawablesRelative()[0];
+		if (slot == FrameParts.NONE) {
+			if (mark != null) {
+				time.setCompoundDrawablesRelative(null, null, null, null);
+			}
+			return;
+		}
+		if (mark == null) {
+			float dp = activity.getResources().getDisplayMetrics().density;
+			mark = new GradientDrawable();
+			mark.setShape(GradientDrawable.OVAL);
+			mark.setSize(Math.round(8 * dp), Math.round(8 * dp));
+			time.setCompoundDrawablesRelativeWithIntrinsicBounds(mark, null,
+					null, null);
+		}
+		mark.setColor(slot == FrameParts.SMALL && row.isActivated()
+				? MaterialColors.getColor(time, com.google.android.material.R
+						.attr.colorOnSecondaryContainer)
+				: bar.color(slot));
+	}
+
+	// A text that stays is not set again, which would lay the sheet out each
+	// time the times are told.
+	private static void say(@NonNull TextView view, @Nullable String text) {
+		if (!TextUtils.equals(text != null ? text : "", view.getText())) {
+			view.setText(text);
+		}
+	}
+
+	// What the pass costs a frame, under its size; returns how it is spoken,
+	// or null while nothing is known. No time on a first frame, nor on any
+	// row where this device cannot tell; a dash for a pass that was drawn
+	// and that it cannot tell of.
+	@Nullable
+	private String renderTime(@NonNull View row, @NonNull ProjectPath file,
+			boolean firstFrame) {
+		TextView time = row.findViewById(R.id.pass_time);
+		View size = row.findViewById(R.id.pass_size);
+		boolean timed = state.times.available() && !firstFrame;
+		float dp = activity.getResources().getDisplayMetrics().density;
+		// The size makes room for it; alone it is level with the name.
+		int gap = timed ? Math.round(4 * dp) : 0;
+		size.setPadding(0, gap, 0, timed ? time.getLineHeight() + gap : 0);
+		Long cost = state.times.costs().get(file);
+		time.setVisibility(!timed ? View.GONE
+				: cost != null ? View.VISIBLE : View.INVISIBLE);
+		long nanos = cost != null ? cost : 0;
+		boolean unknown = nanos == PassTimes.UNKNOWN;
+		String text = unknown ? "\u2013" : PassFactLine.millis(nanos);
+		say(time, unknown ? text
+				: activity.getString(R.string.passes_time, text));
+		row.findViewById(R.id.pass_end).setVisibility(
+				timed || size.getVisibility() != View.GONE
+						? View.VISIBLE : View.GONE);
+		time.setTextColor(activity.getColorStateList(nanos > 0
+				? R.color.pass_name : R.color.pass_line));
+		return !timed || cost == null ? null
+				: unknown ? activity.getString(R.string.passes_time_unknown)
+				: nanos == 0 ? activity.getString(R.string.passes_time_none)
+				: activity.getString(R.string.passes_time_spoken, text);
+	}
+
 	// The rows of what draws, and the rail beside them.
 	private void renderRows() {
 		var rows = state.passes.rows();
 		boolean visible = lists(state.passes, !alsoFiles.isEmpty());
-		divider.setVisibility(visible ? View.VISIBLE : View.GONE);
+		bar.setVisibility(visible ? View.VISIBLE : View.GONE);
 		scroll.setVisibility(visible ? View.VISIBLE : View.GONE);
 		list.removeAllViews();
 		if (!visible) {
@@ -1569,7 +1678,12 @@ public final class PassesSheet {
 			more.setVisibility(more.getChildCount() > 0 ? View.VISIBLE
 					: View.GONE);
 			if (rail.collapsed() && r != selected && !rail.touches(r)) {
-				view.setAlpha(.38f);
+				// Its time stays strong: all rows may be pale.
+				for (int id : new int[]{R.id.pass_picture, R.id.pass_name,
+						R.id.pass_line, R.id.pass_size, R.id.pass_outputs,
+						R.id.pass_runs}) {
+					view.findViewById(id).setAlpha(.38f);
+				}
 			}
 			if (row.drawn()) {
 				var tapped = row.output() ? null : file;
@@ -1865,6 +1979,11 @@ public final class PassesSheet {
 		if (list.getChildCount() != rows.size()) {
 			return;
 		}
+		var parts = frameParts();
+		// Only a pass someone chose stands out, not the one that is shown
+		// as long as nobody does.
+		bar.setParts(parts, state.shown != null || state.tapped
+				? state.selected() : -1);
 		boolean writable = files.canResize();
 		for (int r = 0; r < rows.size(); ++r) {
 			var row = rows.get(r);
@@ -1892,14 +2011,17 @@ public final class PassesSheet {
 				}
 			}
 			TextView line = view.findViewById(R.id.pass_line);
-			line.setText(more);
+			say(line, more);
 			line.setVisibility(more != null ? View.VISIBLE : View.GONE);
 			boolean error = problem != null &&
 					problem.severity() == ProjectDiagnostic.Severity.ERROR;
-			line.setCompoundDrawablesRelativeWithIntrinsicBounds(problem == null
-					? 0
-					: error ? R.drawable.ic_error_small : R.drawable.ic_warning_small,
-					0, 0, 0);
+			// Setting none again would lay it out again.
+			if (problem != null || line.getCompoundDrawablesRelative()[0] != null) {
+				line.setCompoundDrawablesRelativeWithIntrinsicBounds(
+						problem == null ? 0
+								: error ? R.drawable.ic_error_small
+								: R.drawable.ic_warning_small, 0, 0, 0);
+			}
 			// A row kept over builds loses the red once its error is fixed.
 			if (error) {
 				line.setTextColor(MaterialColors.getColor(line,
@@ -1912,14 +2034,14 @@ public final class PassesSheet {
 					? PassFactLine.shown(facts, state.paused, words)
 					: null;
 			TextView factsLine = view.findViewById(R.id.pass_facts);
-			factsLine.setText(shown);
+			say(factsLine, shown);
 			factsLine.setVisibility(shown != null ? View.VISIBLE : View.GONE);
 			view.findViewById(R.id.pass_actions).setVisibility(grown
 					? View.VISIBLE
 					: View.GONE);
 			Button open = view.findViewById(R.id.pass_open);
 			int at = problem != null ? problem.line() : 0;
-			open.setText(error && at > 0
+			say(open, error && at > 0
 					? activity.getString(R.string.passes_open_line, at)
 					: activity.getString(R.string.passes_open));
 			var file = row.file();
@@ -1938,6 +2060,9 @@ public final class PassesSheet {
 			renderSizeChip(view.findViewById(R.id.pass_size), row, size,
 					PassFactLine.hasSizeChip(writable, error,
 							row.kind() == RunningPasses.Kind.FIRST_FRAME));
+			String time = renderTime(view, file,
+					row.kind() == RunningPasses.Kind.FIRST_FRAME);
+			markTime(view, parts != null ? parts.slots()[r] : FrameParts.NONE);
 			boolean fitted = state.fit != null && state.fit.file().equals(file);
 			Chip fit = view.findViewById(R.id.pass_fit);
 			fit.setVisibility(!error && (fitted ||
@@ -1946,7 +2071,7 @@ public final class PassesSheet {
 					: View.GONE);
 			fit.setChecked(fitted);
 			fit.setOnClickListener(v -> fit(fitted ? null : facts));
-			view.setContentDescription(spoken(r, more, shown));
+			view.setContentDescription(spoken(r, more, time, shown));
 		}
 	}
 
@@ -1972,7 +2097,7 @@ public final class PassesSheet {
 				? activity.getString(R.string.passes_size_fixed)
 				: activity.getString(R.string.passes_size_chip,
 				PassFactLine.scale(line.scale(), line.of()));
-		view.setText(pixels != null ? pixels : name);
+		say(view, pixels != null ? pixels : name);
 		// With the pass it is of and what it is, a menu button.
 		String spoken = pixels != null
 				? activity.getString(R.string.passes_size_chip_spoken, name,
@@ -1983,36 +2108,64 @@ public final class PassesSheet {
 		view.setOnClickListener(v -> chooseSize(view, row));
 	}
 
-	// Put the size below the name or beside it, as PassFactLine.sizeBelow
-	// says; returns whether that moved it.
+	// Put the size and the time below the name or beside it, as
+	// PassFactLine.sizeBelow says; returns whether that changed anything.
 	private static boolean fitSize(@NonNull FittingLinearLayout column) {
-		TextView size = column.findViewById(R.id.pass_size);
+		View end = column.findViewById(R.id.pass_end);
+		View size = column.findViewById(R.id.pass_size);
+		View time = column.findViewById(R.id.pass_time);
 		FileNameView name = column.findViewById(R.id.pass_name);
 		ViewGroup header = column.findViewById(R.id.pass_header);
 		String whole = name.getName();
-		if (size.getVisibility() == View.GONE || whole == null) {
+		boolean sized = size.getVisibility() != View.GONE;
+		if (whole == null || !sized && time.getVisibility() == View.GONE) {
 			return false;
 		}
-		boolean below = size.getParent() == column;
-		if (!below && size.getTag(R.id.pass_size) == null) {
-			size.setTag(R.id.pass_size, size.getLayoutParams());
+		boolean below = end.getParent() == column;
+		if (!below && end.getTag(R.id.pass_end) == null) {
+			end.setTag(R.id.pass_end, end.getLayoutParams());
 		}
-		var beside = (LinearLayout.LayoutParams) size.getTag(R.id.pass_size);
-		float own = size.getMeasuredWidth() + beside.getMarginStart();
+		var beside = (LinearLayout.LayoutParams) end.getTag(R.id.pass_end);
+		float own = end.getMeasuredWidth() + beside.getMarginStart();
 		float room = name.getMeasuredWidth() + (below ? 0 : own);
 		float needed = name.getPaint().measureText(whole) +
 				name.getCompoundPaddingLeft() + name.getCompoundPaddingRight();
-		if (PassFactLine.sizeBelow(needed, room - own, room) == below) {
-			return false;
+		boolean goesBelow = PassFactLine.sizeBelow(needed, room - own, room);
+		boolean placed = placeTime(size, time, sized, goesBelow);
+		if (goesBelow == below) {
+			return placed;
 		}
 		if (below) {
-			column.removeView(size);
-			header.addView(size, 1, beside);
+			column.removeView(end);
+			header.addView(end, 1, beside);
 		} else {
-			header.removeView(size);
-			column.addView(size, 1,
+			header.removeView(end);
+			column.addView(end, 1,
 					new LinearLayout.LayoutParams(beside.width, beside.height));
 		}
+		return true;
+	}
+
+	// The time ends with the digits of the size, before its arrow, and below
+	// the name starts with them; alone it is in the middle of the line.
+	private static boolean placeTime(@NonNull View size, @NonNull View time,
+			boolean sized, boolean below) {
+		var params = (FrameLayout.LayoutParams) time.getLayoutParams();
+		int gravity = (below ? Gravity.START : Gravity.END) |
+				(sized ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
+		int margin = sized && !below
+				? ((TextView) size).getCompoundPaddingEnd() : 0;
+		if (params.gravity == gravity && params.getMarginEnd() == margin) {
+			return false;
+		}
+		// Where the time is wider, the size still ends with those of the
+		// other rows.
+		var sizeParams = (FrameLayout.LayoutParams) size.getLayoutParams();
+		sizeParams.gravity = below ? Gravity.START : Gravity.END;
+		size.setLayoutParams(sizeParams);
+		params.gravity = gravity;
+		params.setMarginEnd(margin);
+		time.setLayoutParams(params);
 		return true;
 	}
 
@@ -2106,11 +2259,11 @@ public final class PassesSheet {
 	// row is, never as they change.
 	@NonNull
 	private String spoken(int r, @Nullable String second,
-			@Nullable String shown) {
+			@Nullable String time, @Nullable String shown) {
 		var rows = state.passes.rows();
 		var row = rows.get(r);
 		var text = new StringBuilder(row.file().getFileName());
-		for (String part : new String[]{second, shown}) {
+		for (String part : new String[]{second, time, shown}) {
 			if (part != null) {
 				text.append(", ").append(part);
 			}
@@ -2249,16 +2402,10 @@ public final class PassesSheet {
 		};
 	}
 
-	// The pass shown, named by its chip or, without room there, by the
-	// line under the toolbar.
+	// The pass shown is named by the line over the code.
 	private void placeShown() {
-		String name = state.shown == null ? "" : state.shown.getFileName();
-		ui.setShown(name, lined);
-		ui.setChipSlot(!state.available
-				? null
-				: state.shown == null || lined ? qualityChip : shownChip,
-				qualityChip, shownChip);
-		if (lined) {
+		if (state.shown != null) {
+			String name = state.shown.getFileName();
 			String text = activity.getString(R.string.passes_showing,
 					state.fit == null
 							? name
@@ -2271,7 +2418,9 @@ public final class PassesSheet {
 				ViewCompat.setAccessibilityPaneTitle(shownLine, text);
 			}
 		}
-		shownLine.setVisibility(lined ? View.VISIBLE : View.GONE);
+		shownLine.setVisibility(state.shown != null
+				? View.VISIBLE
+				: View.GONE);
 	}
 
 	// The button goes below the words where both do not fit one line.
@@ -2302,74 +2451,6 @@ public final class PassesSheet {
 		return true;
 	}
 
-	// The name of the pass shown, cut in the middle at 120 dp; a pause
-	// mark before it while paused.
-	private void renderShownChip() {
-		String name = state.shown.getFileName();
-		var paint = shownChip.getPaint();
-		float most = nameRoom;
-		String cut = NameCut.cut(name, t -> paint.measureText(t) <= most);
-		shownChip.setText(state.fit != null
-				? activity.getString(R.string.passes_name_fit, cut)
-				: cut);
-		shownCut = cut;
-		shownChip.setContentDescription(activity.getString(
-				R.string.passes_showing, name));
-	}
-
-	// Where the toolbar is crowded, things give way in this order: the
-	// second line at its end; then the pass's name in the chip, in its
-	// middle, down to three characters and its ending; then the chip, to
-	// the line under the toolbar; only then the title, at its end. Room is
-	// kept for a rate of three digits before the second line gives way;
-	// what stands there longer, as "on change", a long name may cut into.
-	// Whether the chip goes does not hang from what changes as one types:
-	// not the rate shown, a notice or the unsaved mark. The mark does
-	// count for how much of the name the chip shows.
-	private void fitShownChip() {
-		if (state.shown == null) {
-			return;
-		}
-		String name = state.shown.getFileName();
-		int most = ui.passChipRoom(name);
-		if (most <= 0) {
-			return;
-		}
-		float dp = activity.getResources().getDisplayMetrics().density;
-		var paint = shownChip.getPaint();
-		// Measured also while the line stands in its place.
-		int any = View.MeasureSpec.makeMeasureSpec(0,
-				View.MeasureSpec.UNSPECIFIED);
-		shownChip.measure(any, any);
-		// Everything of the chip but the name: padding, sign, ✕.
-		float chrome = shownChip.getMeasuredWidth() -
-				paint.measureText(shownCut);
-		String whole = title.getName();
-		float titleNeeds = whole == null ? 0 : title.getPaint()
-				.measureText(whole) + title.getCompoundPaddingLeft() +
-				title.getCompoundPaddingRight() + 1;
-		float rateNeeds = subtitle.getPaint().measureText(
-				"000 fps \u00b7 ") + 1;
-		float room = most - Math.max(titleNeeds, rateNeeds) - chrome - 4 * dp;
-		String least = NameCut.least(name);
-		// Only the title's start kept, not even the least of the name fits.
-		boolean without = most - Math.max(ui.titleLeast(), rateNeeds) -
-				chrome - 4 * dp < paint.measureText(least);
-		room = Math.max(paint.measureText(least), Math.min(120 * dp, room));
-		if (without != lined) {
-			lined = without;
-			shownChip.post(this::placeShown);
-		}
-		if (Math.abs(room - nameRoom) > 1) {
-			nameRoom = room;
-			shownChip.post(() -> {
-				if (state.shown != null) {
-					renderShownChip();
-				}
-			});
-		}
-	}
-
 	// The picture's pixels as the screen shows them, without alpha; a copy,
 	// as the engine fills its pixels again for the next round.
 	@NonNull
@@ -2380,57 +2461,6 @@ public final class PassesSheet {
 			argb[i] |= 0xff000000;
 		}
 		return argb;
-	}
-
-	private void spreadQualities(@NonNull ChipGroup row) {
-		float dp = activity.getResources().getDisplayMetrics().density;
-		int space = row.getWidth() - row.getPaddingLeft() -
-				row.getPaddingRight();
-		if (space <= 0) {
-			return;
-		}
-		// Each chip's own width: 48 dp, or its label with 4 dp a side.
-		int natural = 0;
-		for (var chip : qualities) {
-			natural += Math.max(Math.round(48 * dp), Math.round(
-					chip.getPaint().measureText(chip.getText().toString()) +
-							8 * dp));
-		}
-		int least = Math.round(4 * dp);
-		int gaps = qualities.length - 1;
-		int gap;
-		int width;
-		if (natural + gaps * least <= space) {
-			gap = (space - natural) / gaps;
-			width = ViewGroup.LayoutParams.WRAP_CONTENT;
-		} else {
-			int perLine = (qualities.length + 1) / 2;
-			gap = Math.round(8 * dp);
-			width = (space - (perLine - 1) * gap) / perLine;
-		}
-		boolean changed = Math.abs(gap - row.getChipSpacingHorizontal()) > 1;
-		for (var chip : qualities) {
-			changed |= chip.getLayoutParams().width != width;
-		}
-		if (!changed) {
-			return;
-		}
-		row.post(() -> {
-			row.setChipSpacingHorizontal(gap);
-			for (var chip : qualities) {
-				// The label in the middle of the width it has.
-				float label = chip.getPaint().measureText(
-						chip.getText().toString());
-				float own = width > 0
-						? width
-						: Math.max(48 * dp, label + 8 * dp);
-				float pad = Math.max(0, (own - label) / 2);
-				chip.setChipStartPadding(pad);
-				chip.setChipEndPadding(pad);
-				chip.getLayoutParams().width = width;
-				chip.requestLayout();
-			}
-		});
 	}
 
 	// Whether the system plays animations.

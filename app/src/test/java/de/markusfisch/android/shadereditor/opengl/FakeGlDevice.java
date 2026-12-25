@@ -53,6 +53,8 @@ class FakeGlDevice extends GlDevice {
 	// Calls by name, in order, for tests that count them.
 	final List<String> calls = new ArrayList<>();
 	final Map<Integer, GlProgram> programs = new HashMap<>();
+	// The context's minor version, as of OpenGL ES 3.1.
+	int minor;
 	int maxTextureSize = 4096;
 	int maxTextureUnits = 16;
 	int maxOutputs = 4;
@@ -77,6 +79,8 @@ class FakeGlDevice extends GlDevice {
 	// it more; draws change nothing of it.
 	static final int LEVEL = 1 << 20;
 	final Map<Integer, float[]> texels = new HashMap<>();
+	// Calls of readTexels().
+	int reads;
 	// The size of the texture of each framebuffer attachment.
 	private final Map<Integer, Integer> widths = new HashMap<>();
 	// Whether reading pixels back fails.
@@ -96,11 +100,16 @@ class FakeGlDevice extends GlDevice {
 	private int nextName = 1;
 	private int program;
 	@Nullable
-	private GlFramebuffer framebuffer;
+	GlFramebuffer framebuffer;
 
 	@Override
 	void createContextResources(int glesVersion) {
 		calls.add("createContextResources");
+	}
+
+	@Override
+	int minorVersion() {
+		return minor;
 	}
 
 	@Override
@@ -190,6 +199,16 @@ class FakeGlDevice extends GlDevice {
 		viewport = new int[]{x, y, width, height};
 	}
 
+	// How often pixels were read, and what a read of a single one answers,
+	// of the texture that is bound, if a test says.
+	int pixelReads;
+	interface OnePixel {
+		int of(int target);
+	}
+
+	@Nullable
+	OnePixel onePixel;
+
 	// What readPixels() answers: at every pixel of the bound target, the
 	// texture the last draw over it read at the unit of the program's
 	// "frame" sampler, as red, with 0x80 green and the pixel's row in
@@ -199,6 +218,11 @@ class FakeGlDevice extends GlDevice {
 	void readPixels(int x, int y, int width, int height,
 			@NonNull java.nio.Buffer buffer) {
 		var out = (java.nio.IntBuffer) buffer;
+		++pixelReads;
+		if (onePixel != null && width == 1 && height == 1) {
+			out.put(0, onePixel.of(target()));
+			return;
+		}
 		for (int row = y; row < y + height; ++row) {
 			for (int column = x; column < x + width; ++column) {
 				int value = 0;
@@ -279,7 +303,7 @@ class FakeGlDevice extends GlDevice {
 	// one setting of the texture, whatever unit it is on.
 	private final Map<Integer, String> read = new HashMap<>();
 	// The level of its texture each framebuffer has.
-	private final Map<Integer, Integer> levels = new HashMap<>();
+	final Map<Integer, Integer> levels = new HashMap<>();
 
 	@Override
 	void readLevels(int unit, @NonNull GlTexture2D texture, int first,
@@ -425,6 +449,17 @@ class FakeGlDevice extends GlDevice {
 		calls.add("drawVertices " + target());
 	}
 
+	// drawn says what it was told, of the engine's own vertices.
+	@Override
+	void drawArrays(int mode, int count, int copies) {
+		record(new HostDirective.Draw(null, 0, switch (mode) {
+			case GLES20.GL_POINTS -> HostDirective.Mode.POINTS;
+			case GLES20.GL_TRIANGLES -> HostDirective.Mode.TRIANGLES;
+			default -> HostDirective.Mode.TRIANGLE_STRIP;
+		}, count, copies, null));
+		calls.add("drawArrays " + target());
+	}
+
 	private Map<String, float[]> record(@Nullable HostDirective.Draw drawn) {
 		var uniforms = new HashMap<String, float[]>();
 		var written = values.get(program);
@@ -442,6 +477,9 @@ class FakeGlDevice extends GlDevice {
 		return uniforms;
 	}
 
+	// What happens on another thread while the next draw is made.
+	Runnable whileDrawing;
+
 	@Override
 	void draw(@NonNull FullScreenQuad quad) {
 		var uniforms = record(null);
@@ -453,6 +491,11 @@ class FakeGlDevice extends GlDevice {
 			float[] scale = uniforms.get("scale");
 			cells.add(new Cell(target(), viewport.clone(), texture,
 					scale != null && scale[0] != 0));
+		}
+		Runnable meanwhile = whileDrawing;
+		whileDrawing = null;
+		if (meanwhile != null) {
+			meanwhile.run();
 		}
 	}
 
@@ -525,6 +568,7 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	String readTexels(int width, int y, int rows, int layout, int type,
 			@NonNull Buffer buffer) {
+		++reads;
 		if (!readsBack) {
 			return "glReadPixels failed";
 		}
@@ -625,10 +669,10 @@ class FakeGlDevice extends GlDevice {
 					null));
 		}
 		var uniforms = new ArrayList<GlUniform>();
-		// A pass's own vertex shader declares uniforms too, once a name.
+		// A vertex shader declares uniforms too, once a name.
 		var names = new java.util.HashSet<String>();
 		var matcher = UNIFORM.matcher(defined(COMMENT.matcher(fragmentSource +
-				(vertexSourceMap != null ? "\n" + vertexSource : ""))
+				"\n" + vertexSource)
 				.replaceAll(" ")));
 		int location = 0;
 		while (matcher.find()) {

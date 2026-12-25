@@ -43,6 +43,15 @@ public final class Naming {
 						ShaderLanguage.INCLUDE);
 	}
 
+	// As a picture or the row of files calls it: a shader is told by where
+	// it stands, any other file by its ending.
+	public static String shown(String name) {
+		int stem = name.length() - ".frag".length();
+		return stem > 0 && name.regionMatches(true, stem, ".frag", 0, 5)
+				? name.substring(0, stem)
+				: name;
+	}
+
 	// names: those in the folder now.
 	public Naming(Iterable<String> names) {
 		for (String name : names) {
@@ -136,6 +145,42 @@ public final class Naming {
 		return stem.isEmpty() ? fallback : stem;
 	}
 
+	/**
+	 * The name of a new shader typed as name: without an ending it gets
+	 * {@link ShaderLanguage#PASS}, which the drawer lists as a shader. Only
+	 * an ending the app knows counts as one: "plasma.v2" has none.
+	 */
+	public static String shader(String name) {
+		return ending(name, ShaderLanguage.PASS);
+	}
+
+	/**
+	 * The new name of the file called old, typed as name: who renames a
+	 * shader names the shader, so its ending stays unless name has one
+	 * the app knows. The name of any other file is as typed.
+	 */
+	public static String renamed(String old, String name) {
+		String lower = old.toLowerCase(Locale.ROOT);
+		return ShaderLanguage.listed(old) == ShaderLanguage.GLSL ||
+				lower.endsWith(ShaderLanguage.VERTEX)
+				? ending(name, old.substring(old.lastIndexOf('.')))
+				: name;
+	}
+
+	// Dots and spaces at the end go first: "ink." is "ink.frag".
+	private static String ending(String name, String ending) {
+		int end = name.length();
+		while (end > 0 && ". ".indexOf(name.charAt(end - 1)) > -1) {
+			--end;
+		}
+		String bare = name.substring(0, end);
+		String lower = bare.toLowerCase(Locale.ROOT);
+		return bare.isEmpty() || ShaderLanguage.listed(bare) != null ||
+				lower.endsWith(ShaderLanguage.VERTEX) || lower.endsWith(".txt")
+				? bare
+				: bare + ending;
+	}
+
 	public void take(String name) {
 		taken.add(fold(name));
 	}
@@ -148,6 +193,15 @@ public final class Naming {
 			name = stem + " " + n + extension;
 		}
 		return name;
+	}
+
+	// The first of "stem 1.ext", "stem 2.ext" and so on that is not taken.
+	public String numbered(String stem, String extension) {
+		int n = 1;
+		while (taken.contains(fold(stem + " " + n + extension))) {
+			++n;
+		}
+		return stem + " " + n + extension;
 	}
 
 	// "name copy.ext", or the first of "name copy 2.ext" and on that is not

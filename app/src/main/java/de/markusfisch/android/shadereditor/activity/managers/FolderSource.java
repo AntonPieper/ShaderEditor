@@ -13,7 +13,6 @@ import androidx.annotation.Nullable;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -33,12 +32,13 @@ import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Holdings;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
-import de.markusfisch.android.shadereditor.navigation.Order;
+import de.markusfisch.android.shadereditor.navigation.NameOrder;
 import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Readme;
@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.navigation.Rereads;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
@@ -54,8 +55,11 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.project.SafProjects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The levels of one folder or file opened before. Its project opens
@@ -91,9 +95,9 @@ final class FolderSource {
 	 * main thread.
 	 */
 	interface Looks {
-		/** Return the picture of the file at path, or null. */
+		/** Say which picture is kept of the file at path, or null. */
 		@Nullable
-		byte[] picture(@NonNull ProjectPath path);
+		Shot picture(@NonNull ProjectPath path);
 
 		/** To ask for the pictures of many files, off the main thread. */
 		@NonNull
@@ -134,8 +138,9 @@ final class FolderSource {
 	}
 
 	// Where a tapped file's first bytes are read: never on the queue
-	// projects save on, nor behind the listings or the images.
-	static final Executor LOOKS = Executors.newCachedThreadPool(
+	// projects save on, nor behind the listings or the images. A test holds
+	// them back.
+	static Executor LOOKS = Executors.newCachedThreadPool(
 			job -> {
 				Thread thread = new Thread(job, "looks");
 				thread.setDaemon(true);
@@ -159,11 +164,13 @@ final class FolderSource {
 	@Nullable
 	private Decoration decoration;
 	// The pictures of the files read, by path, and the wallpaper's file.
-	private final Map<String, byte[]> pictures = new HashMap<>();
+	private final Map<String, Shot> pictures = new HashMap<>();
 	private String wallpaper;
-	// What the manifest at the root says, or null without one.
-	@Nullable
-	private OpenProject.Manifest manifest;
+	// The shader each folder is, if it is one, by the folder's path.
+	private final Map<String, String> mains = new HashMap<>();
+	// What the manifests of the folders say, by the folder's path.
+	private final Map<String, OpenProject.Manifest> manifests =
+			new HashMap<>();
 	// How far each folder is read, by its path; the root is "".
 	private final Map<String, Reading> readings = new HashMap<>();
 	// Whether nothing of it can be changed, as the examples', once its
@@ -172,9 +179,11 @@ final class FolderSource {
 	// Where the libraries in a lib/ were copied from, by their folder.
 	private final Map<String, Listing.Intro> origins = new HashMap<>();
 	// How each folder's README orders it and what it says first, by the
-	// folder's path, with the time the README was changed when it was read.
-	private record Ordered(long modified, Listing.Intro intro,
-			List<Readme.Section> sections) {
+	// folder's path, with the files it was read from and when each was
+	// changed. Null for a folder read without one.
+	private record Ordered(List<OpenProject.Item> files,
+			Listing.Intro intro, List<Readme.Linked> linked,
+			String key) {
 	}
 
 	// Reads what its folders hold, or null where that is not shown.
@@ -196,9 +205,12 @@ final class FolderSource {
 	private String name;
 	private String location;
 	private OpenProject project;
-	private String problem;
+	private Said problem;
 	private boolean opening;
 	private boolean closed;
+	// Counts the taps, on its rows and elsewhere: a file read for one before
+	// the last does not open.
+	private int taps;
 	// Whether it lists the examples, assets of the app: nothing of them
 	// changes, so what was read of them stands, and reading them is not
 	// something to stop.
@@ -239,16 +251,17 @@ final class FolderSource {
 		this.changed = changed;
 		words = words(context);
 		Recent known = folders.find(key);
-		if (known != null) {
+		if (examples) {
+			// In the language of now, where a project opened before a
+			// change of it has the old name. And no recent place may say it
+			// yet: the path must not wait.
+			name = context.getString(R.string.nav_explore);
+		} else if (known != null) {
 			name = known.name();
 			location = known.location();
 			file = known.file();
 		} else if (holds.projects().isLibrary(key)) {
 			name = UserFilesProvider.TITLE;
-		} else if (examples) {
-			// No recent place may say it yet, and no level of Community
-			// reads it: the path must not wait for either.
-			name = context.getString(R.string.nav_explore);
 		}
 	}
 
@@ -296,13 +309,57 @@ final class FolderSource {
 		return names;
 	}
 
-	/** The name of the folder of level, with its path from the root. */
+	/**
+	 * What the README of its reader's language calls the folder, or null:
+	 * for a shader, a library, and what is not known to be neither.
+	 */
+	@Nullable
+	String called(@Nullable String path) {
+		return path == null
+				? null
+				: Kept.of(key).called.get(examples
+						? Explore.below(path)
+						: path);
+	}
+
+	/**
+	 * The page a tap on the README with key shows: its reader's, but its
+	 * own where it has unsaved text.
+	 */
+	@NonNull
+	String page(@NonNull String key) {
+		Ordered ordered = readmes.get(parent(key));
+		return ordered != null && Readme.isPlain(
+				key.substring(key.lastIndexOf('/') + 1)) &&
+				!(project != null && paths(project.unsaved()).contains(key))
+				? ordered.key()
+				: key;
+	}
+
+	@NonNull
+	private static String parent(@NonNull String path) {
+		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
+	}
+
+	/**
+	 * The name of the folder of level, with its path from the root but in
+	 * Explore.
+	 */
 	@NonNull
 	String title(@NonNull Level level) {
-		String title = name != null ? name : "";
-		return level.path() != null
-				? PathText.join((title + "/" + level.path()).split("/"))
-				: title;
+		List<String> names = new ArrayList<>();
+		names.add(name != null ? name : "");
+		String path = level.path() != null ? level.path() : "";
+		for (int end = path.isEmpty() ? -1 : 0; end > -1; ) {
+			int from = end > 0 ? end + 1 : 0;
+			end = path.indexOf('/', from);
+			String called = called(end < 0 ? path : path.substring(0, end));
+			names.add(called != null ? called : path.substring(from,
+					end < 0 ? path.length() : end));
+		}
+		return examples || names.size() == 1
+				? names.get(names.size() - 1)
+				: PathText.join(names.toArray(new String[0]));
 	}
 
 	/** Where it was, to start choosing it again from, or null. */
@@ -315,7 +372,7 @@ final class FolderSource {
 	 * Takes the project the picker just opened, or why it is not, and
 	 * whether it is a single file.
 	 */
-	void adopt(@Nullable OpenProject project, @Nullable String problem,
+	void adopt(@Nullable OpenProject project, @Nullable Said problem,
 			boolean file) {
 		this.file = file;
 		if (project != null) {
@@ -330,14 +387,14 @@ final class FolderSource {
 	Source at(@NonNull Level level) {
 		return new Source() {
 			@Override
-			public Listing list(Order order) {
-				return FolderSource.this.list(level, order);
+			public Listing list() {
+				return FolderSource.this.list(level);
 			}
 
 			@Override
 			public boolean open(Row row, boolean run) {
 				// Whether it runs is decided once its text is known.
-				var path = ProjectPath.parse(row.key());
+				var path = ProjectPath.parse(row.file());
 				OpenProject in = project;
 				if (!path.isSuccess()) {
 					return false;
@@ -346,11 +403,12 @@ final class FolderSource {
 				}
 				// What it is comes from its bytes; its name only chose the
 				// icon.
+				int tap = taps;
 				Tap.of(row.kind(), false).read(in, path.value(), LOOKS,
-						handler::post, tap -> {
-					if (closed) {
+						handler::post, does -> {
+					if (closed || tap != taps) {
 						return;
-					} else if (tap == Tap.SHOW_IMAGE) {
+					} else if (does == Tap.SHOW_IMAGE) {
 						opener.image(level, row);
 					} else {
 						opener.open(path.value(), file);
@@ -369,6 +427,11 @@ final class FolderSource {
 						action);
 			}
 		};
+	}
+
+	/** What was tapped before does not open anymore. */
+	void forgetTap() {
+		++taps;
 	}
 
 	void more(@NonNull Level level) {
@@ -436,19 +499,19 @@ final class FolderSource {
 
 	/**
 	 * Takes the picture kept for the file at path, and for its folder
-	 * when it is that folder's main.frag; its rows change, and nothing
-	 * is read again.
+	 * when it is that folder's main.frag; its rows change, and what the
+	 * folders above it show.
 	 */
-	void setPicture(@NonNull ProjectPath path, @NonNull byte[] png) {
+	void setPicture(@NonNull ProjectPath path, @NonNull Shot shot) {
 		String file = path.toString();
-		pictures.put(file, png);
+		pictures.put(file, shot);
 		if (path.getFileName().equals(ProjectManifest.MAIN.toString())) {
 			int slash = file.lastIndexOf('/');
 			if (slash > 0) {
-				pictures.put(file.substring(0, slash), png);
+				pictures.put(file.substring(0, slash), shot);
 			}
 		}
-		hold();
+		hold(above(file), false);
 	}
 
 	/** Takes what its listings add that is no file of it, or null. */
@@ -579,13 +642,13 @@ final class FolderSource {
 	}
 
 	@NonNull
-	private Listing list(@NonNull Level level, @NonNull Order order) {
+	private Listing list(@NonNull Level level) {
 		if (level.isAll()) {
 			return listAll(level);
 		} else if (examples &&
 				Explore.COMMUNITY.equals(Explore.place(level.path()))) {
 			// Nothing of it is a folder here.
-			Listing none = new Listing("", null, false, false,
+			Listing none = new Listing(title(level), null, false, false,
 					Listing.Bar.SEARCH, List.of(), null);
 			return decoration != null
 					? decoration.decorate(level, none)
@@ -603,30 +666,27 @@ final class FolderSource {
 		}
 		// The level as FolderListing builds it from what is known.
 		Ordered ordered = readmes.get(path);
-		ProjectPath runs = project != null ? project.defaultShader() : null;
 		List<OpenProject.Used> used = used(project);
-		// What the root's manifest says: what it runs, or why not.
+		// What the manifest says: what it runs, or why not.
+		OpenProject.Manifest manifest = manifests.get(path);
 		String manifestLine = manifest == null
 				? null
 				: manifest.entry() != null
-				? words.runs(manifest.entry().toString())
+				? words.runs(manifest.entry().toString().substring(
+						path.isEmpty() ? 0 : path.length() + 1))
 				: context.getString(R.string.nav_manifest_invalid,
-						manifest.problem());
-		// What runs by the rule of SPEC 1 before it was built here: the
-		// root offers it as its default shader. A file that was tapped
-		// is none: its rows would come and go, and the list with them.
-		String defaultShader = opener != null && path.isEmpty() &&
-				runs != null &&
-				project.used().isEmpty() && !project.reads(runs)
-				? runs.toString()
-				: null;
+						SaidWords.of(context, manifest.problem()));
+		if (readsBelow()) {
+			holdings.setOpened(folders.opened());
+		}
 		List<Listing.Section> sections = FolderListing.sections(
-				new FolderListing.Facts(in, order, reading, pictures,
-						wallpaper, manifestLine, defaultShader, ordered != null
-								? ordered.sections()
+				new FolderListing.Facts(in, reading.called(path,
+						Kept.of(key).called), pictures,
+						wallpaper, manifestLine, mains.get(path), ordered != null
+								? ordered.linked()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
-						writableRead(), movable, unsaved(), outside(), gone(),
+						writableRead(), movable, stuck(), outside(), gone(),
 						failed(),
 						decoration != null ? decoration.mounts() : List.of(),
 						decoration != null ? decoration.places() : List.of(),
@@ -637,7 +697,7 @@ final class FolderSource {
 		if (exploring()) {
 			// Its examples are shaders here, and its root lists them all.
 			Latest read = readsBelow() ? holdings.latest() : null;
-			Map<String, byte[]> shots = new HashMap<>(holdings.pictures());
+			Map<String, Shot> shots = new HashMap<>(holdings.pictures());
 			shots.putAll(pictures);
 			sections = Explore.level(sections, path.isEmpty(),
 					read != null ? read.all() : null, shots,
@@ -697,9 +757,9 @@ final class FolderSource {
 		List<Listing.Section> sections = new ArrayList<>();
 		if (latest != null) {
 			FolderListing.Facts facts = new FolderListing.Facts(level,
-					Order.CHANGED, Reading.started(), pictures, wallpaper,
+					Reading.started(), pictures, wallpaper,
 					null, null, List.of(), List.of(), running(), this::runs,
-					false, writableRead(), movable, unsaved(), outside(),
+					false, writableRead(), movable, stuck(), outside(),
 					gone(), failed(), List.of(), List.of(), holdings);
 			for (Listing.Section section : latest.sections(
 					holdings.shown(), 0, holdings.pictures(), words,
@@ -774,7 +834,7 @@ final class FolderSource {
 
 	// The picture a row of item shows: a folder its default shader's.
 	@Nullable
-	static byte[] picture(@NonNull Looks looks,
+	static Shot picture(@NonNull Looks looks,
 			@NonNull OpenProject.Item item) {
 		ProjectPath shows = item.folder()
 				? ProjectPath.parse(item.path() + "/" + ProjectManifest.MAIN)
@@ -786,36 +846,23 @@ final class FolderSource {
 	// The pictures of items by path, and that of runs, the file that runs,
 	// when it is in a folder below them.
 	@NonNull
-	static Map<String, byte[]> pictures(@NonNull Looks looks,
+	static Map<String, Shot> pictures(@NonNull Looks looks,
 			@NonNull List<OpenProject.Item> items,
 			@Nullable ProjectPath runs) {
-		Map<String, byte[]> read = new HashMap<>();
+		Map<String, Shot> read = new HashMap<>();
 		for (OpenProject.Item item : items) {
-			byte[] png = picture(looks, item);
-			if (png != null) {
-				read.put(item.path().toString(), png);
+			Shot shot = picture(looks, item);
+			if (shot != null) {
+				read.put(item.path().toString(), shot);
 			}
 		}
-		byte[] png = runs != null && runs.toString().indexOf('/') >= 0
+		Shot shot = runs != null && runs.toString().indexOf('/') >= 0
 				? looks.picture(runs)
 				: null;
-		if (png != null) {
-			read.put(runs.toString(), png);
+		if (shot != null) {
+			read.put(runs.toString(), shot);
 		}
 		return read;
-	}
-
-	// Keeps in read what had holds already, as what is decoded is known by
-	// the bytes it was decoded from: read again, no picture flickers. Off
-	// the main thread.
-	static <K> void keep(@NonNull Map<K, byte[]> read,
-			@NonNull Map<K, byte[]> had) {
-		for (Map.Entry<K, byte[]> entry : read.entrySet()) {
-			byte[] old = had.get(entry.getKey());
-			if (Arrays.equals(old, entry.getValue())) {
-				entry.setValue(old);
-			}
-		}
 	}
 
 	/**
@@ -856,7 +903,7 @@ final class FolderSource {
 	@NonNull
 	private static Map<String, Holdings.Held> held(@Nullable Contents known,
 			@NonNull OpenProject project, @NonNull Looks looks,
-			@NonNull List<String> paths, @NonNull Map<String, byte[]> had) {
+			@NonNull List<String> paths) {
 		Map<String, Holdings.Held> held = new HashMap<>();
 		for (String path : known != null ? paths : List.<String>of()) {
 			Contents.Folder folder = ContentsReader.folder(known, project,
@@ -864,10 +911,7 @@ final class FolderSource {
 			if (folder != null) {
 				held.put(path, Holdings.hold(folder, file -> {
 					ProjectPath at = ProjectPath.parse(file).value();
-					byte[] png = at != null ? looks.picture(at) : null;
-					byte[] old = had.get(file);
-					// The same one, as keep says.
-					return Arrays.equals(old, png) ? old : png;
+					return at != null ? looks.picture(at) : null;
 				}));
 			}
 		}
@@ -900,7 +944,6 @@ final class FolderSource {
 		}
 		OpenProject in = project;
 		Looks looks = this.looks;
-		Map<String, byte[]> had = holdings.pictures();
 		Latest read = Latest.of(known);
 		// Pictures and menus for what stands and for what comes to, as
 		// many as are shown.
@@ -911,17 +954,20 @@ final class FolderSource {
 				? read.all().size()
 				: Latest.FIRST);
 		LOOKS.execute(() -> {
-			Looks listed = looks.listed();
+			// For a few it is asked of each.
+			Looks listed = only != null && wanted.size() <= Latest.FIRST
+					? looks
+					: looks.listed();
 			Map<String, Holdings.Held> held = held(known, in, listed,
-					paths, had);
-			Map<String, byte[]> shots = new HashMap<>();
+					paths);
+			Map<String, Shot> shots = new HashMap<>();
 			Set<String> write = new HashSet<>();
 			Set<String> move = new HashSet<>();
 			for (Contents.Entry entry : wanted) {
 				ProjectPath at = ProjectPath.parse(entry.path()).value();
-				byte[] png = at != null ? listed.picture(at) : null;
-				if (png != null) {
-					shots.put(entry.path(), png);
+				Shot shot = at != null ? listed.picture(at) : null;
+				if (shot != null) {
+					shots.put(entry.path(), shot);
 				}
 				// Where its menu may change it.
 				String folder = at != null && at.toString().indexOf('/') > 0
@@ -941,7 +987,6 @@ final class FolderSource {
 					}
 				}
 			}
-			keep(shots, had);
 			handler.post(() -> {
 				if (!closed) {
 					holdings.put(held);
@@ -962,13 +1007,20 @@ final class FolderSource {
 		if (!readsBelow()) {
 			return;
 		}
+		Set<String> above = above(path.toString());
+		contents.touch(project, path.toString(), System.currentTimeMillis(),
+				() -> hold(above, false));
+	}
+
+	// The folders the file at path is in.
+	@NonNull
+	private static Set<String> above(@NonNull String path) {
 		Set<String> above = new HashSet<>();
-		for (String at = path.toString(); at.indexOf('/') > 0; ) {
+		for (String at = path; at.indexOf('/') > 0; ) {
 			at = at.substring(0, at.lastIndexOf('/'));
 			above.add(at);
 		}
-		contents.touch(path.toString(), System.currentTimeMillis(),
-				() -> hold(above, false));
+		return above;
 	}
 
 	/**
@@ -987,9 +1039,10 @@ final class FolderSource {
 	}
 
 	private void readBelow() {
-		Boolean follows = rereads.due(readsBelow());
-		if (follows != null) {
-			contents.read(project, () -> hold(null, follows));
+		Integer walk = rereads.due(readsBelow());
+		if (walk != null) {
+			contents.read(project,
+					() -> hold(null, rereads.follows(walk)));
 		}
 	}
 
@@ -999,10 +1052,10 @@ final class FolderSource {
 		return project != null ? paths(project.failed()) : Set.of();
 	}
 
-	// The files with unsaved text, by their paths.
+	// The files whose unsaved text no save takes by itself.
 	@NonNull
-	Set<String> unsaved() {
-		return project != null ? paths(project.unsaved()) : Set.of();
+	private Set<String> stuck() {
+		return project != null ? paths(project.stuck()) : Set.of();
 	}
 
 	@NonNull
@@ -1049,25 +1102,18 @@ final class FolderSource {
 			return;
 		}
 		OpenProject listed = project;
-		String closedFor = problem;
+		Said closedFor = problem;
 		boolean reachable = listed != null && listed.storage().access() !=
 				OpenProject.Access.UNAVAILABLE;
 		// What was read of its README before, from here: the cache is
 		// written on this thread only.
 		Ordered was = readmes.get(path);
-		Map<String, byte[]> had = new HashMap<>(pictures);
 		Contents known = readsBelow() ? contents.known() : null;
-		Map<String, byte[]> hadBelow = holdings.pictures();
 		// Which read this is: one asked for later replaces it.
 		int generation = reading.generation();
 		ProjectPath folder = path.isEmpty()
 				? null
 				: ProjectPath.parse(path).value();
-		// The root offers what runs as its default shader until it has a
-		// picture, also from a folder below: that picture is read too.
-		ProjectPath runs = folder == null && listed != null
-				? listed.running()
-				: null;
 		// The text the editor has, which may not be saved yet.
 		ProjectPath namedIn = folder != null && listed != null
 				? LibraryUpdate.manifestOf(folder) : null;
@@ -1076,12 +1122,16 @@ final class FolderSource {
 		Text naming = named != null ? named.text() : null;
 		try {
 			listings.execute(() -> {
-				String origin = namedIn != null ? LibraryUpdate.origin(
-						naming != null ? naming.toString()
-								: listed.text(namedIn), folder.getFileName())
+				String says = namedIn == null ? null : naming != null
+						? naming.toString() : listed.text(namedIn);
+				String origin = namedIn != null ? LibraryUpdate.origin(says,
+						folder.getFileName()) : null;
+				String published = namedIn != null &&
+						CommunityHold.isOffered(context)
+						? LibraryUpdate.published(says, folder.getFileName())
 						: null;
 				OpenProject.Folder items = listed != null
-						? listed.list(folder)
+						? byName(listed.list(folder))
 						: new OpenProject.Folder(List.of(), closedFor);
 				Access access = items.problem() != null ? access() : null;
 				boolean changes = listed != null && reachable &&
@@ -1091,8 +1141,20 @@ final class FolderSource {
 				boolean fixed = folder == null && listed != null &&
 						reachable && !listed.offers(null).any();
 				Looks looks = this.looks.listed();
-				Map<String, byte[]> read = pictures(looks, items.items(), runs);
-				keep(read, had);
+				OpenProject.Manifest said = listed != null && has(items,
+						ProjectManifest.FILE.toString())
+						? listed.manifest(path)
+						: null;
+				// The folder shows it first, also from a folder below: that
+				// picture is read too.
+				ProjectPath main = listed != null
+						? ProjectManifest.mainShader(path, said != null
+								? said.entry()
+								: null, at -> at.getFolder().equals(path)
+								? has(items, at.getFileName())
+								: listed.files().exists(at))
+						: null;
+				Map<String, Shot> read = pictures(looks, items.items(), main);
 				List<String> folders = new ArrayList<>();
 				for (OpenProject.Item item : items.items()) {
 					if (item.folder()) {
@@ -1100,41 +1162,34 @@ final class FolderSource {
 					}
 				}
 				Map<String, Holdings.Held> held = held(known, listed, looks,
-						folders, hadBelow);
+						folders);
 				ProjectPath wallpaperFile = looks.wallpaper();
-				OpenProject.Manifest said = folder == null && listed != null
-						? listed.manifest()
-						: null;
 				// The README, read again only when it was changed.
-				Ordered ordered = null;
+				Map<String, OpenProject.Item> files = new HashMap<>();
+				Set<String> names = new HashSet<>();
 				for (OpenProject.Item item : items.items()) {
 					String name = item.path().getFileName();
-					if (item.folder() || !Readme.is(name)) {
-						continue;
+					names.add(name);
+					if (!item.folder() && Readme.is(name)) {
+						files.put(name, item);
 					}
-					if (was != null && was.modified() == item.modified() &&
-							item.modified() != 0) {
-						ordered = was;
-						break;
-					}
-					byte[] head = listed != null
-							? listed.files().head(item.path(), Readme.HEAD)
-							: null;
-					if (head != null) {
-						Set<String> names = new HashSet<>();
-						for (OpenProject.Item entry : items.items()) {
-							names.add(entry.path().getFileName());
-						}
-						String text = new String(head, StandardCharsets.UTF_8);
-						String intro = Readme.intro(text);
-						ordered = new Ordered(item.modified(), intro != null
-								? new Listing.Intro(intro,
-										item.path().toString())
-								: null, Readme.sections(text, names));
-					}
-					break;
 				}
-				Ordered readme = ordered;
+				List<OpenProject.Item> from = new ArrayList<>();
+				boolean timed = true;
+				List<String> readmeNames = Readme.of(files.keySet(),
+						words.locale());
+				for (String name : readmeNames) {
+					from.add(files.get(name));
+					timed &= files.get(name).modified() != 0;
+				}
+				Readme.Page page = null;
+				boolean same = was != null && timed && was.files().equals(from);
+				if (!same && listed != null) {
+					page = Readme.page(readmeNames, names, name ->
+							listed.files().head(files.get(name).path(),
+									Readme.HEAD));
+				}
+				Ordered readme = same ? was : ordered(from, page, files);
 				handler.post(() -> {
 					Reading now = readings.get(path);
 					if (now == null || !now.awaits(generation)) {
@@ -1147,22 +1202,23 @@ final class FolderSource {
 					forgetPictures(path);
 					pictures.putAll(read);
 					holdings.put(held);
-					if (readme != null) {
-						readmes.put(path, readme);
-					} else {
-						readmes.remove(path);
-					}
+					readmes.put(path, readme);
 					if (origin != null) {
 						origins.put(path, new Listing.Intro(context.getString(
 								R.string.library_copied_from,
 								UpdatingLibrary.shown(folder, origin)), path,
+								true, false));
+					} else if (published != null && changes) {
+						origins.put(path, new Listing.Intro(context.getString(
+								R.string.library_by_version,
+								published.substring(0, published.indexOf('/')),
+								LibraryAdding.version(published)), path, true,
 								true));
 					} else {
 						origins.remove(path);
 					}
-					if (folder == null) {
-						manifest = said;
-					}
+					manifests.put(path, said);
+					mains.put(path, main != null ? main.toString() : null);
 					wallpaper = wallpaperFile != null
 							? wallpaperFile.toString()
 							: null;
@@ -1189,6 +1245,59 @@ final class FolderSource {
 		} catch (RejectedExecutionException e) {
 			// Closed.
 		}
+	}
+
+	/**
+	 * Asks for the main shader of the folder at path alone, as a tap may
+	 * come before the walk told what the folders hold; its row has it, if
+	 * there is one, when done is called.
+	 */
+	void findMain(@NonNull String path, @NonNull Runnable done) {
+		OpenProject in = project;
+		if (in == null) {
+			return;
+		}
+		try {
+			listings.execute(() -> {
+				OpenProject.Manifest manifest = in.manifest(path);
+				ProjectPath main = ProjectManifest.mainShader(path,
+						manifest != null ? manifest.entry() : null,
+						in.files()::exists);
+				handler.post(() -> {
+					if (!closed) {
+						holdings.putMain(path, main != null
+								? main.toString()
+								: null);
+						done.run();
+					}
+				});
+			});
+		} catch (RejectedExecutionException e) {
+			// Closed.
+		}
+	}
+
+	private static boolean has(@NonNull OpenProject.Folder folder,
+			@NonNull String name) {
+		for (OpenProject.Item item : folder.items()) {
+			if (!item.folder() && item.path().getFileName().equals(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Nullable
+	private Ordered ordered(@NonNull List<OpenProject.Item> from,
+			@Nullable Readme.Page page,
+			@NonNull Map<String, OpenProject.Item> files) {
+		if (page == null) {
+			return null;
+		}
+		String key = files.get(page.name()).path().toString();
+		return new Ordered(from, page.intro() != null
+				? new Listing.Intro(page.intro(), key)
+				: null, examples ? page.linked() : List.of(), key);
 	}
 
 	// Asked of one file: a storage moves all of a folder's or none.
@@ -1244,7 +1353,7 @@ final class FolderSource {
 	}
 
 	private void opened(@Nullable OpenProject project,
-			@Nullable String problem) {
+			@Nullable Said problem) {
 		opening = false;
 		if (closed) {
 			if (project != null) {
@@ -1258,8 +1367,10 @@ final class FolderSource {
 		this.project = project;
 		this.problem = project != null
 				? null
-				: problem != null ? problem : "it cannot be opened";
-		if (project != null && project.name() != null) {
+				: problem != null
+						? problem
+						: Said.of(Said.Kind.CANNOT_OPEN);
+		if (project != null && project.name() != null && !examples) {
 			name = project.name();
 			location = project.location();
 		}
@@ -1272,6 +1383,21 @@ final class FolderSource {
 		changed.run();
 	}
 
+	@NonNull
+	private static OpenProject.Folder byName(
+			@NonNull OpenProject.Folder folder) {
+		return new OpenProject.Folder(NameOrder.sort(folder.items(),
+				item -> item.path().getFileName()), folder.said());
+	}
+
+	// Null when all of it was listed.
+	@Nullable
+	private String words(@NonNull OpenProject.Folder folder) {
+		return folder.said() != null
+				? SaidWords.of(context, folder.said())
+				: null;
+	}
+
 	private void listed(@NonNull String path,
 			@NonNull OpenProject.Folder folder, boolean reachable,
 			@Nullable Access access, int generation) {
@@ -1281,7 +1407,7 @@ final class FolderSource {
 		} else if (access != null) {
 			file = access.file();
 			uri = access.uri();
-			reading = reading.failed(folder.problem(), reachable,
+			reading = reading.failed(words(folder), reachable,
 					access.granted(), file, generation);
 			folders.setLost(key, reading.isLost());
 			put(path, reading);
@@ -1371,11 +1497,6 @@ final class FolderSource {
 			}
 
 			@Override
-			public String readmeOrders() {
-				return context.getString(R.string.nav_readme_orders);
-			}
-
-			@Override
 			public String showMore() {
 				return context.getString(R.string.nav_show_more);
 			}
@@ -1392,18 +1513,13 @@ final class FolderSource {
 			}
 
 			@Override
+			public String noMainShader() {
+				return context.getString(R.string.nav_no_main_shader);
+			}
+
+			@Override
 			public String runs(String entry) {
 				return context.getString(R.string.nav_runs, entry);
-			}
-
-			@Override
-			public String defaultShader() {
-				return context.getString(R.string.nav_default_shader);
-			}
-
-			@Override
-			public String defaultShaderLine() {
-				return context.getString(R.string.nav_default_shader_line);
 			}
 
 			@Override
@@ -1418,16 +1534,6 @@ final class FolderSource {
 			}
 
 			@Override
-			public String myFolders() {
-				return context.getString(R.string.nav_my_folders);
-			}
-
-			@Override
-			public String inNoFolder() {
-				return context.getString(R.string.nav_in_no_folder);
-			}
-
-			@Override
 			public String myShaders() {
 				return context.getString(R.string.nav_my_shaders);
 			}
@@ -1435,11 +1541,6 @@ final class FolderSource {
 			@Override
 			public String folders() {
 				return context.getString(R.string.nav_search_folders);
-			}
-
-			@Override
-			public String shaders() {
-				return context.getString(R.string.shaders);
 			}
 
 			@Override

@@ -27,15 +27,6 @@
 				android:background="@color/se_level_bar"
 				android:visibility="gone" />
 
-			<!-- Find, in the toolbar's place while it is open; made only
-				where shaders are files. Outside the top bars: it stays
-				while they step aside, as what is typed into it. -->
-			<ViewStub
-				android:id="@+id/find_bar_stub"
-				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
-				android:layout="@layout/find_bar" />
-
 			<!-- The toolbar and what hangs from it: they step aside
 				together while a keyboard leaves the code too little
 				room (UIManager). -->
@@ -89,8 +80,6 @@
 						android:textColor="?attr/colorOnSurfaceVariant"
 						android:visibility="gone" />
 
-					<!-- The row of the shader's name, over what is below -->
-					<include layout="@layout/step_row" />
 
 				</androidx.coordinatorlayout.widget.CoordinatorLayout>
 
@@ -102,11 +91,26 @@
 			<!-- The files of the shader, while the code is read -->
 			<include layout="@layout/file_row" />
 
-			<!-- Extra keys row at the bottom -->
+			<!-- Find, over the keyboard while it is open; made, as the
+				room and the sheet below, only where shaders are files. -->
+			<ViewStub
+				android:id="@+id/find_bar_stub"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout="@layout/find_bar" />
+
+			<!-- The row at the keyboard -->
 			<include
 				layout="@layout/extra_keys"
 				android:layout_width="match_parent"
 				android:layout_height="@dimen/se_key_height" />
+
+			<!-- The room of the bar, which lies over it. -->
+			<View
+				android:id="@+id/bar_room"
+				android:layout_width="match_parent"
+				android:layout_height="0dp"
+				android:visibility="gone" />
 
 		</de.markusfisch.android.shadereditor.widget.FittingLinearLayout>
 
@@ -134,9 +138,8 @@
 	</androidx.coordinatorlayout.widget.CoordinatorLayout>
 
 	<!-- Behind Android's bars while Full screen's bar is up; takes no
-		touch. Never gone: Android 6 hands on the bars' insets after
-		measuring, and its strips would miss that pass. -->
-	<androidx.core.view.insets.ProtectionLayout
+		touch. -->
+	<de.markusfisch.android.shadereditor.widget.BarsGround
 		android:id="@+id/full_screen_bars_ground"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"

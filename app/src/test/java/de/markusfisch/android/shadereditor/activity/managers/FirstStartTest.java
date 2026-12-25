@@ -5,7 +5,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
 import android.view.MotionEvent;
-import android.view.View;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -85,13 +84,12 @@ public class FirstStartTest {
 	}
 
 	private boolean isBarShown() {
-		return screen.get().findViewById(R.id.full_screen_bar)
-				.getVisibility() == View.VISIBLE;
+		return screen.get().findViewById(R.id.bar_code).isShown();
 	}
 
 	private FullScreen fullScreen() {
-		return ReflectionHelpers.<UIManager>getField(screen.get(),
-				"uiManager").fullScreen();
+		return ReflectionHelpers.<Frame>getField(screen.get(),
+				"frame").fullScreen();
 	}
 
 	private EditorFragment editor() {

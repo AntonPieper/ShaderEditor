@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.git;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -127,7 +128,7 @@ final class CommitSheet {
 
 	private void dismissBar() {
 		if (bar != null) {
-			bar.dismiss();
+			Message.dismiss(bar);
 			bar = null;
 		}
 	}
@@ -167,30 +168,21 @@ final class CommitSheet {
 
 	private void look(Committing commit, String problem) {
 		File folder = new File(git.library, commit.path);
-		git.withLibrary(project -> {
-			Set<String> unsaved = new HashSet<>();
-			String inside = commit.path + "/";
-			for (ProjectPath path : project != null
-					? project.unsaved()
-					: Set.<ProjectPath>of()) {
-				if (path.toString().startsWith(inside)) {
-					unsaved.add(path.toString().substring(inside.length()));
-				}
-			}
-			git.projects.<Object>onLibrary(files -> {
-				try {
-					boolean finished = Repo.finish(folder);
-					return new Read(Changes.look(folder, unsaved),
-							Changes.author(), Changes.draft(folder), finished);
-				} catch (Repo.Failure e) {
-					return e;
-				}
-			}, CommitSheet::failure, result -> wasRead(commit, problem,
-					result));
-		});
+		git.unsaved(commit.path, unsaved ->
+				git.projects.<Object>onLibrary(files -> {
+					try {
+						boolean finished = Repo.finish(folder);
+						return new Read(Changes.look(folder, unsaved),
+								Changes.author(), Changes.draft(folder),
+								finished);
+					} catch (Repo.Failure e) {
+						return e;
+					}
+				}, CommitSheet::failure, result -> wasRead(commit, problem,
+						result)));
 	}
 
-	private static Repo.Failure failure(String problem) {
+	static Repo.Failure failure(String problem) {
 		return new Repo.Failure(Repo.Problem.OTHER,
 				new IllegalStateException(problem));
 	}
@@ -206,6 +198,12 @@ final class CommitSheet {
 			return;
 		}
 		if (result instanceof Repo.Failure failure) {
+			if (failure.problem == Repo.Problem.MERGE_OPEN && on != null) {
+				// Its commit is made there.
+				end(commit, null);
+				on.git.merge.start(commit.path);
+				return;
+			}
 			end(commit, reason(failure));
 			return;
 		}
@@ -217,7 +215,7 @@ final class CommitSheet {
 			commit.message = read.draft();
 			commit.name = read.author().name();
 			commit.mail = read.author().mail();
-			commit.asksWho = commit.name.isBlank() || commit.mail.isBlank();
+			commit.asksWho = !read.author().known();
 		}
 		commit.rows = rows(read.look());
 		Set<String> open = new HashSet<>();
@@ -266,7 +264,7 @@ final class CommitSheet {
 		return rows;
 	}
 
-	// The sheet goes, and message says why.
+	// The sheet goes, and message, unless it is null, says why.
 	private static void end(Committing commit, String message) {
 		commit.busy = false;
 		if (committing == commit) {
@@ -281,8 +279,11 @@ final class CommitSheet {
 			on.dialog = null;
 		}
 		on.dismissBar();
-		Message.letGo();
-		Message.make(on.git.activity, message, Snackbar.LENGTH_LONG).show();
+		if (message != null) {
+			Message.letGo();
+			Message.make(on.git.activity, message, Snackbar.LENGTH_LONG)
+					.show();
+		}
 		on.git.host.relist();
 	}
 
@@ -301,8 +302,23 @@ final class CommitSheet {
 				});
 	}
 
-	/** Show the commit being prepared or made, where there is one. */
+	/** A sheet of layout, all of it open, not shown yet. */
 	@SuppressLint("InflateParams")
+	static BottomSheetDialog sheet(Activity activity, int layout, int title) {
+		BottomSheetDialog dialog = new BottomSheetDialog(activity);
+		dialog.setTitle(title);
+		dialog.setContentView(LayoutInflater.from(activity).inflate(layout,
+				null));
+		dialog.getBehavior().setSkipCollapsed(true);
+		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+		if (dialog.getWindow() != null) {
+			dialog.getWindow().setSoftInputMode(
+					WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+		}
+		return dialog;
+	}
+
+	/** Show the commit being prepared or made, where there is one. */
 	void show() {
 		Committing commit = committing;
 		dismissBar();
@@ -318,38 +334,29 @@ final class CommitSheet {
 			return;
 		}
 		if (dialog == null) {
-			View view = LayoutInflater.from(git.activity).inflate(
-					R.layout.sheet_git_commit, null);
-			dialog = new BottomSheetDialog(git.activity);
-			dialog.setTitle(R.string.git_commit);
-			dialog.setContentView(view);
-			dialog.getBehavior().setSkipCollapsed(true);
-			dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
-			if (dialog.getWindow() != null) {
-				dialog.getWindow().setSoftInputMode(
-						WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-			}
+			dialog = sheet(git.activity, R.layout.sheet_git_commit,
+					R.string.git_commit);
 			dialog.setOnCancelListener(d -> {
 				dialog = null;
 				close(commit);
 			});
-			bind(commit, view);
+			bind(commit);
 			dialog.show();
 		}
 		list(commit);
 		update(commit);
 	}
 
-	private void bind(Committing commit, View view) {
+	private void bind(Committing commit) {
 		String name = commit.folder();
 		String address = git.lines.address(commit.path);
-		((TextView) view.findViewById(R.id.git_commit_to)).setText(
+		((TextView) dialog.findViewById(R.id.git_commit_to)).setText(
 				address != null
 						? git.activity.getString(R.string.git_commit_to, name,
 								address)
 						: name);
 		File folder = new File(git.library, commit.path);
-		type(view.findViewById(R.id.git_message), commit.message, text -> {
+		type(dialog.findViewById(R.id.git_message), commit.message, text -> {
 			commit.message = text;
 			// The newest text is written, however many came. What is being
 			// committed is no draft any more.
@@ -363,25 +370,25 @@ final class CommitSheet {
 			}
 			update(commit);
 		});
-		type(view.findViewById(R.id.git_name), commit.name, text -> {
+		type(dialog.findViewById(R.id.git_name), commit.name, text -> {
 			commit.name = text;
 			update(commit);
 		});
-		type(view.findViewById(R.id.git_mail), commit.mail, text -> {
+		type(dialog.findViewById(R.id.git_mail), commit.mail, text -> {
 			commit.mail = text;
 			update(commit);
 		});
-		view.findViewById(R.id.git_change).setOnClickListener(v -> {
+		dialog.findViewById(R.id.git_change).setOnClickListener(v -> {
 			commit.asksWho = true;
 			update(commit);
 			dialog.findViewById(R.id.git_name).requestFocus();
 		});
-		view.findViewById(R.id.git_more).setOnClickListener(v -> {
+		dialog.findViewById(R.id.git_more).setOnClickListener(v -> {
 			commit.shown += MORE;
 			list(commit);
 			update(commit);
 		});
-		view.findViewById(R.id.git_all).setOnClickListener(v -> {
+		dialog.findViewById(R.id.git_all).setOnClickListener(v -> {
 			boolean all = ((CompoundButton) v).isChecked();
 			commit.out.clear();
 			for (Row row : commit.rows) {
@@ -392,18 +399,18 @@ final class CommitSheet {
 			list(commit);
 			update(commit);
 		});
-		view.findViewById(R.id.git_commit).setOnClickListener(v -> {
+		dialog.findViewById(R.id.git_commit).setOnClickListener(v -> {
 			if (commit.ready()) {
 				commit(commit);
 			}
 		});
 	}
 
-	private interface Typed {
+	interface Typed {
 		void to(String text);
 	}
 
-	private static void type(EditText field, String text, Typed typed) {
+	static void type(EditText field, String text, Typed typed) {
 		field.setText(text);
 		field.setSelection(field.length());
 		field.addTextChangedListener(new TextWatcher() {

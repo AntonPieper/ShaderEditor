@@ -26,7 +26,7 @@
 			android:paddingTop="8dp"
 			android:paddingBottom="0dp" />
 
-		<LinearLayout
+		<de.markusfisch.android.shadereditor.widget.LookHeadRow
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:gravity="center_vertical"
@@ -35,7 +35,24 @@
 			android:paddingStart="@dimen/se_margin_screen"
 			android:paddingEnd="4dp">
 
+			<!-- To what was shown before, once something was. -->
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/look_back"
+				style="@style/Widget.ShaderEditor.Button.TonalButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginEnd="12dp"
+				android:ellipsize="middle"
+				android:maxWidth="140dp"
+				android:minWidth="@dimen/se_tap_target"
+				android:paddingHorizontal="12dp"
+				android:singleLine="true"
+				android:visibility="gone"
+				app:icon="@drawable/ic_arrow_back"
+				app:iconSize="@dimen/se_mark" />
+
 			<LinearLayout
+				android:id="@+id/look_title"
 				android:layout_width="0dp"
 				android:layout_height="wrap_content"
 				android:layout_weight="1"
@@ -47,6 +64,7 @@
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:accessibilityHeading="true"
+					android:breakStrategy="simple"
 					android:drawablePadding="@dimen/se_unsaved_gap"
 					android:maxLines="1"
 					android:textAppearance="?attr/textAppearanceTitleMedium"
@@ -62,7 +80,7 @@
 					android:textColor="?attr/colorOnSurfaceVariant" />
 			</LinearLayout>
 
-			<Button
+			<com.google.android.material.button.MaterialButton
 				android:id="@+id/look_edit"
 				style="@style/Widget.ShaderEditor.Button.TextButton"
 				android:layout_width="wrap_content"
@@ -72,7 +90,7 @@
 				app:icon="@drawable/ic_edit"
 				app:iconSize="@dimen/se_mark" />
 
-			<Button
+			<com.google.android.material.button.MaterialButton
 				android:id="@+id/look_close"
 				style="@style/IconButton"
 				android:layout_width="@dimen/se_tap_target"
@@ -80,7 +98,7 @@
 				android:contentDescription="@string/look_close"
 				app:icon="@drawable/ic_close"
 				app:iconSize="@dimen/se_icon" />
-		</LinearLayout>
+		</de.markusfisch.android.shadereditor.widget.LookHeadRow>
 
 		<View
 			android:layout_width="match_parent"
@@ -99,4 +117,69 @@
 
 		<requestFocus />
 	</de.markusfisch.android.shadereditor.widget.CodeView>
+
+	<!-- What the tapped name or path offers, as the strip of the editor. -->
+	<LinearLayout
+		android:id="@+id/look_strip"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="@drawable/extra_keys_background"
+		android:orientation="vertical"
+		android:visibility="gone">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/se_key_height"
+			android:baselineAligned="false"
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingHorizontal="4dp">
+
+			<com.google.android.material.imageview.ShapeableImageView
+				android:id="@+id/look_picture"
+				android:visibility="gone"
+				android:layout_width="@dimen/strip_picture"
+				android:layout_height="@dimen/strip_picture"
+				android:layout_marginStart="8dp"
+				android:scaleType="centerCrop"
+				app:shapeAppearance="?attr/shapeAppearanceCornerSmall" />
+
+			<TextView
+				android:id="@+id/look_words"
+				style="@style/StripInfo"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:ellipsize="end"
+				android:paddingHorizontal="12dp"
+				android:singleLine="true" />
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/look_up_file"
+				android:visibility="gone"
+				style="@style/BarButton.Action"
+				android:layout_width="wrap_content"
+				android:layout_height="match_parent"
+				android:text="@string/look_up"
+				app:icon="@drawable/ic_info" />
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/look_definition"
+				android:visibility="gone"
+				style="@style/BarButton.Action"
+				android:layout_width="wrap_content"
+				android:layout_height="match_parent"
+				android:text="@string/definition"
+				app:icon="@drawable/ic_arrow_forward" />
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/look_open"
+				android:visibility="gone"
+				style="@style/BarButton.Action"
+				android:layout_width="wrap_content"
+				android:layout_height="match_parent"
+				android:text="@string/reference_open"
+				app:icon="@drawable/ic_arrow_forward" />
+		</LinearLayout>
+	</LinearLayout>
 </LinearLayout>

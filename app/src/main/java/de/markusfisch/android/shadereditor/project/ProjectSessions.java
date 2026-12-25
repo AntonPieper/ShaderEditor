@@ -379,12 +379,14 @@ public final class ProjectSessions {
 			return false;
 		}
 		// Its pictures go with it: they show it among the recent ones. So
-		// does what was chosen for its controls.
+		// does what was chosen for its controls, and what ran in it.
 		try {
 			File resolved = resolved(id);
 			delete(new File(resolved, PREVIEWS));
 			delete(new File(resolved, ChosenValues.FILE));
+			delete(new File(resolved, BeforeStates.FOLDER));
 			delete(new File(resolved, FOLLOWING));
+			delete(new File(resolved, OpenTimes.FILE));
 		} catch (IOException e) {
 			// They stay; it is no longer listed all the same.
 		}

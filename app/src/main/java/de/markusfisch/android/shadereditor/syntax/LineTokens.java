@@ -59,7 +59,7 @@ public final class LineTokens {
 		return high >= 0 && offset < ends[high] ? high : -1;
 	}
 
-	void clear() {
+	public void clear() {
 		size = 0;
 		commentGoesOn = false;
 		directiveGoesOn = false;
@@ -77,7 +77,7 @@ public final class LineTokens {
 		}
 	}
 
-	void add(int start, int end, Style style) {
+	public void add(int start, int end, Style style) {
 		if (size == starts.length) {
 			int capacity = size * 2;
 			starts = Arrays.copyOf(starts, capacity);
@@ -88,6 +88,23 @@ public final class LineTokens {
 		ends[size] = end;
 		kinds[size] = style.ordinal();
 		++size;
+	}
+
+	// Moves the tokens to start at from, between a token of style from
+	// start on and one from to to end.
+	void enclose(int start, int from, int to, int end, Style style) {
+		add(0, 0, style);
+		for (int i = size - 1; i > 0; --i) {
+			starts[i] = starts[i - 1] + from;
+			ends[i] = ends[i - 1] + from;
+			kinds[i] = kinds[i - 1];
+		}
+		starts[0] = start;
+		ends[0] = from;
+		kinds[0] = style.ordinal();
+		if (to < end) {
+			add(to, end, style);
+		}
 	}
 
 	void set(int[] starts, int[] ends, int[] kinds, int size) {

@@ -10,6 +10,10 @@ The Project Mode contract is [SPEC.md](SPEC.md). This glossary follows it; where
 A folder used as a bounded file tree: shader files, images, and an optional manifest. A file belongs to the nearest folder upwards that holds a Shader Project Manifest or a `main.frag`, the Project Folder.
 _Avoid_: Sketch, folder shader, workspace
 
+**Last opened** (de Zuletzt geöffnet, ru Недавно открытые, uk Нещодавно відкриті, zh 最近打开, zh-rTW 最近開啟):
+The shaders the person opened, newest first; a shader is opened when it runs because the person opened it.
+_Avoid_: Recent, history
+
 **Root**:
 The top folder the app may read: its own storage or a folder Android granted. It bounds every path and is no word for the user.
 _Avoid_: Project root, opened folder
@@ -65,12 +69,20 @@ _Avoid_: Parameter, tweakable
 **Kind**, **Role**, **Language**:
 What a file is (picture, text, other) comes from its bytes; what it does (running shader, pass, texture, include) from who refers to it; what it is written in from its name.
 
+**GLSL Version**:
+The version of GLSL ES a program says in its `#version`: 1.00 without one, 3.00, 3.10 or 3.20. It asks for that much OpenGL ES of the device. Each pass has its own; the two files of a pass with a vertex shader share one.
+_Avoid_: Language level, language (which is GLSL itself, from a file's name)
+
 **Target**:
 The output texture of a Pass File, configured by `#pragma se pass`: scale or size, the mip levels it draws, and how the Running Shader is scaled to the screen.
 _Avoid_: Render target when you mean the Running Shader
 
 **Loop**, **Turn**:
 Pass files that are drawn one after the other several times in a frame, said by `se loop` in one of them; each time through is a turn. One pass alone has `steps`, its runs.
+
+**Tile**:
+A part of a target that is drawn or rests as a whole, said by a pixel of the small pass that `where=` names, the target's **mask**.
+_Avoid_: Block, chunk
 
 **History**:
 A pass's picture before, that of the last run, turn or frame (SPEC 5), read with `frame=previous`: another pass's by its file, its own as `self`, or as `backbuffer`.
@@ -114,7 +126,7 @@ The June 2026 design used these. They do not exist in the current contract: Pass
 
 ## Words in the app's languages
 
-One word per thing in every translation. German says "du"; words of GLSL and Git that developers use in English stay as they are (Shader, Uniform, Pass, Commit, Pull).
+One word per thing in every translation. German says "du"; words of GLSL and Git that developers use in English stay as they are (Shader, Uniform, Pass, Commit, Pull, Push, Merge).
 
 | English | de | ru | uk | zh | zh-rTW |
 |---|---|---|---|---|---|
@@ -152,9 +164,12 @@ One word per thing in every translation. German says "du"; words of GLSL and Git
 | Community | Community | Сообщество | Спільнота | 社区 | 社群 |
 | drawer | Seitenleiste | боковая панель | бічна панель | 侧边栏 | 側邊欄 |
 | line | Zeile | строка | рядок | 行 | 行 |
+| GPU time (what the passes cost) | GPU-Zeit | время GPU | час GPU | GPU 时间 | GPU 時間 |
 | quality | Qualität | качество | якість | 画质 | 畫質 |
 | read-only | schreibgeschützt | только для чтения | лише для читання | 只读 | 唯讀 |
 | Adjust (the author's controls) | Anpassen | Настроить | Налаштувати | 调整 | 調整 |
 | Tune (a number in the code) | justieren | подобрать | підібрати | 微调 | 微調 |
 | uses (of a name) | Verwendungen (button: Nutzung) | использования (button: Ссылки) | використання (button: Посилання) | 使用处 | 使用處 |
+| merge (Git) | Merge | слияние | злиття | 合并 | 合併 |
+| conflict (Git) | Konflikt | конфликт | конфлікт | 冲突 | 衝突 |
 | phone, device | Gerät | телефон, устройство | телефон, пристрій | 手机、设备 | 手機、裝置 |

@@ -22,12 +22,17 @@ import androidx.lifecycle.LifecycleOwner;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
+import de.markusfisch.android.shadereditor.project.Said;
+
 import java.util.concurrent.ExecutionException;
 
 public class CameraListener {
 	private static final CameraArbiter ARBITER = new CameraArbiter();
 
 	public final int facing;
+
+	@NonNull
+	private final CameraArbiter arbiter;
 
 	private final int cameraTextureId;
 	private final int deviceRotation;
@@ -47,13 +52,11 @@ public class CameraListener {
 			CameraListener.this.release();
 		}
 	};
-	private final Retry waitForPermission = new Retry(() -> {
-		if (!hasPermission()) {
-			return false;
-		}
-		ARBITER.request(client);
-		return true;
-	});
+	private final Retry waitForPermission = new Retry(this::takeIfAllowed);
+	// Main thread only, as below.
+	private boolean resting;
+	// The permission is there, and the camera has not failed to open.
+	private boolean allowed;
 
 	// Main thread only.
 	@Nullable
@@ -72,7 +75,7 @@ public class CameraListener {
 	private boolean bound;
 	// Why the camera cannot be used, until it was taken.
 	@Nullable
-	private String failure;
+	private Said failure;
 
 	// Every use of a SurfaceTexture holds surfaceLock. The main thread
 	// creates one for each surface request and releases it when CameraX is
@@ -82,6 +85,12 @@ public class CameraListener {
 	@Nullable
 	private SurfaceTexture surfaceTexture;
 	private boolean stopped;
+	// Guarded by surfaceLock: a frame came, and one is in the texture.
+	private boolean arrived;
+	private boolean pictured;
+	// Main thread, once, when the first frame came.
+	private Runnable onPicture = () -> {
+	};
 
 	public CameraListener(
 			int cameraTextureId,
@@ -90,11 +99,36 @@ public class CameraListener {
 			int height,
 			int deviceRotation,
 			@NonNull Context context) {
+		this(cameraTextureId, facing, width, height, deviceRotation, context,
+				ARBITER);
+	}
+
+	// With a test's arbiter.
+	CameraListener(int cameraTextureId, int facing, int width, int height,
+			int deviceRotation, @NonNull Context context,
+			@NonNull CameraArbiter arbiter) {
+		this.arbiter = arbiter;
 		this.cameraTextureId = cameraTextureId;
 		this.facing = facing;
 		this.context = context;
 		this.frameSize = new Size(width, height);
 		this.deviceRotation = deviceRotation;
+	}
+
+	// Before register().
+	public void setOnPicture(@NonNull Runnable onPicture) {
+		this.onPicture = onPicture;
+	}
+
+	private boolean takeIfAllowed() {
+		if (!hasPermission()) {
+			return false;
+		}
+		allowed = true;
+		if (!resting) {
+			arbiter.request(client);
+		}
+		return true;
 	}
 
 	// Without the permission, it runs requestPermission on the main
@@ -115,10 +149,24 @@ public class CameraListener {
 		waitForPermission.again();
 	}
 
+	// Any thread. Resting, the camera is given back; after it, taken again
+	// if it was allowed before, so nothing is asked anew.
+	public void setResting(boolean rest) {
+		mainHandler.post(() -> {
+			resting = rest;
+			if (rest) {
+				arbiter.withdraw(client);
+			} else if (allowed) {
+				arbiter.request(client);
+			}
+		});
+	}
+
 	public void unregister() {
 		mainHandler.post(() -> {
 			waitForPermission.stop();
-			ARBITER.withdraw(client);
+			allowed = false;
+			arbiter.withdraw(client);
 			synchronized (surfaceLock) {
 				stopped = true;
 				surfaceTexture = null;
@@ -169,12 +217,13 @@ public class CameraListener {
 			// take the use case. The client it displaced gets the camera
 			// back.
 			synchronized (this) {
-				failure = (facing == CameraSelector.LENS_FACING_FRONT
-						? "The front camera"
-						: "The back camera") + " cannot be opened" +
-						(e.getMessage() != null ? ": " + e.getMessage() : "");
+				failure = Said.of(facing == CameraSelector.LENS_FACING_FRONT
+						? Said.Kind.FRONT_CAMERA
+						: Said.Kind.BACK_CAMERA,
+						e.getMessage() != null ? ": " + e.getMessage() : "");
 			}
-			ARBITER.withdraw(client);
+			allowed = false;
+			arbiter.withdraw(client);
 			return;
 		}
 		this.preview = preview;
@@ -208,6 +257,7 @@ public class CameraListener {
 			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surface = new Surface(texture);
 			surfaceTexture = texture;
+			texture.setOnFrameAvailableListener(ignored -> arrive(), mainHandler);
 			// Only now the buffer's size is known, and it may change with
 			// the next request.
 			synchronized (this) {
@@ -237,6 +287,16 @@ public class CameraListener {
 				});
 	}
 
+	private void arrive() {
+		synchronized (surfaceLock) {
+			if (arrived || stopped) {
+				return;
+			}
+			arrived = true;
+		}
+		onPicture.run();
+	}
+
 	private boolean hasPermission() {
 		return ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
 				PackageManager.PERMISSION_GRANTED;
@@ -256,22 +316,25 @@ public class CameraListener {
 	}
 
 	// Any thread.
-	public synchronized void fail(@NonNull String message) {
-		failure = message;
+	public synchronized void fail(@NonNull Said said) {
+		failure = said;
 	}
 
 	@Nullable
-	public synchronized String takeFailure() {
-		String message = failure;
+	public synchronized Said takeFailure() {
+		Said said = failure;
 		failure = null;
-		return message;
+		return said;
 	}
 
-	public void update() {
+	// GL thread. True once the texture has a picture.
+	public boolean update() {
 		synchronized (surfaceLock) {
 			if (surfaceTexture != null) {
 				surfaceTexture.updateTexImage();
+				pictured |= arrived;
 			}
+			return pictured;
 		}
 	}
 }

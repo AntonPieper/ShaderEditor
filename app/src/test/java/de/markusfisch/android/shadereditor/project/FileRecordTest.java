@@ -179,7 +179,7 @@ public class FileRecordTest {
 
 		// The first failed; whether the second held is not known yet.
 		record.acknowledge(first, false);
-		assertEquals("the journal cannot be written", record.failure());
+		assertEquals(Said.of(Said.Kind.NO_JOURNAL), record.failure());
 		assertFalse(record.settled());
 
 		record.acknowledge(again, true);
@@ -198,7 +198,7 @@ public class FileRecordTest {
 		assertNull(record.conflict());
 
 		document.replace(0, 6, Text.of("mine"));
-		assertEquals("the file has changed", record.conflict());
+		assertEquals(Said.of(Said.Kind.FILE_CHANGED), record.conflict());
 		assertEquals("r2", record.seen);
 
 		record.consent("r2");
@@ -208,14 +208,14 @@ public class FileRecordTest {
 		record.observe(check, FileTexts.Found.CHANGED, "r3");
 		record.end(check);
 		assertEquals("r3", record.seen);
-		assertEquals("the file has changed", record.conflict());
+		assertEquals(Said.of(Said.Kind.FILE_CHANGED), record.conflict());
 
 		check = record.start(Kind.CHECK);
 		record.observe(check, FileTexts.Found.MISSING, null);
 		record.end(check);
 		// What a request that is over found is not seen.
 		assertFalse(record.observe(check, FileTexts.Found.SAME, "r2"));
-		assertEquals("the file was deleted", record.conflict());
+		assertEquals(Said.of(Said.Kind.FILE_DELETED), record.conflict());
 		assertNull(record.seen);
 	}
 
@@ -311,9 +311,9 @@ public class FileRecordTest {
 	@Test
 	public void aJournalThatCannotBeReadStaysUntilGivenUpOrTypedOver() {
 		open("stored", "r1");
-		record.unread("its text is damaged", true);
+		record.unread(Said.of(Said.Kind.TEXT_DAMAGED), true);
 
-		assertEquals("its text is damaged", record.unreadable());
+		assertEquals(Said.of(Said.Kind.TEXT_DAMAGED), record.unreadable());
 		assertTrue(record.damaged());
 		assertTrue(record.unsaved());
 		assertFalse(record.edited());
@@ -328,7 +328,7 @@ public class FileRecordTest {
 		assertNull(record.unreadable());
 
 		// One the device had no memory for is not given up.
-		record.unread("too large for this device", false);
+		record.unread(Said.of(Said.Kind.TOO_LARGE_FOR_DEVICE), false);
 		assertFalse(record.damaged());
 		record.dismissed();
 		assertNull(record.unreadable());
@@ -339,7 +339,6 @@ public class FileRecordTest {
 		record.recover(new Journal.Header(record.path, "r1", true, "r1"),
 				FileTexts.Found.SAME, "r1");
 		assertTrue(record.edited());
-		assertTrue(record.kept());
 		assertTrue(record.journaled());
 		assertNull(record.flush());
 
@@ -348,7 +347,6 @@ public class FileRecordTest {
 		record.end(check);
 
 		assertFalse(record.edited());
-		assertFalse(record.kept());
 		assertTrue(record.needed());
 		FileRecord.Flush remove = record.flush();
 		assertTrue(remove.removes());
@@ -366,10 +364,13 @@ public class FileRecordTest {
 
 		record.orphan();
 
-		// Not deleted elsewhere: nothing to consent to, a save makes it.
-		assertNull(record.conflict());
+		// No save makes the file again until the user keeps the text.
+		assertEquals(Said.of(Said.Kind.FILE_DELETED), record.conflict());
+		assertTrue(record.decides());
 		assertNull(record.base());
 		assertEquals("typed stored", record.flush().text().toString());
+		record.consent(null);
+		assertNull(record.conflict());
 	}
 
 	private void open(String text, String revision) {

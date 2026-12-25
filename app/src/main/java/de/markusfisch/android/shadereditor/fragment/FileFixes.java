@@ -14,14 +14,17 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.UseBuiltin;
 import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The fixes of the error row: for a file a line names that is not
- * there, Use the nearest name in its folder and Create it; then what
- * else offers a fix.
+ * there, Use the nearest name in its folder and Create it, or Add the
+ * library that the manifest names and lib/ lacks; then what else offers a
+ * fix.
  */
 final class FileFixes implements CodeView.RowFix {
 	/** What the fixes are of. */
@@ -29,6 +32,12 @@ final class FileFixes implements CodeView.RowFix {
 		/** Return the files around the file shown, or null. */
 		@Nullable
 		FileLinks links();
+
+		/** Return what a marked message says, or null. */
+		@Nullable
+		default Said said(@NonNull String message) {
+			return null;
+		}
 
 		/** Return the document shown. */
 		@NonNull
@@ -53,17 +62,34 @@ final class FileFixes implements CodeView.RowFix {
 	@Override
 	public List<CodeView.Fix> fixes(int line,
 			@NonNull List<String> messages) {
+		String warning = mendable(messages);
+		if (warning != null) {
+			return ofWarning(warning);
+		}
 		List<CodeView.Fix> fixes = new ArrayList<>();
 		HostCompletion.Missing missing = missing(line, messages);
 		if (missing != null && missing.near() != null) {
 			fixes.add(use(context.getString(R.string.fix_use,
 					missing.use().text()), missing.use().text()));
 		}
-		if (missing != null && missing.creatable()) {
+		String library = library(missing);
+		if (library != null) {
+			fixes.add(CodeView.Fix.of(context.getString(
+					R.string.library_add_named, library)));
+		} else if (missing != null && missing.creatable()) {
 			fixes.add(CodeView.Fix.of(context.getString(R.string.fix_create)));
 		}
 		fixes.addAll(other.fixes(line, messages));
 		return fixes;
+	}
+
+	// The library to add in place of one file of it.
+	@Nullable
+	private String library(@Nullable HostCompletion.Missing missing) {
+		FileLinks links = host.links();
+		return missing != null && links != null &&
+				missing.kind() == HostCompletion.Kind.INCLUDE
+				? links.missingLibrary(missing.path()) : null;
 	}
 
 	// "Use name": where it does not fit, the name is cut in the middle,
@@ -82,6 +108,11 @@ final class FileFixes implements CodeView.RowFix {
 
 	@Override
 	public void apply(int line, @NonNull List<String> messages, int index) {
+		String warning = mendable(messages);
+		if (warning != null) {
+			applyToWarning(warning);
+			return;
+		}
 		HostCompletion.Missing missing = missing(line, messages);
 		FileLinks links = host.links();
 		if (missing != null && missing.near() != null && index-- == 0) {
@@ -90,8 +121,10 @@ final class FileFixes implements CodeView.RowFix {
 			HostCompletion.Choice use = missing.use();
 			document.replace(start + use.start(), start + use.end(),
 					Text.of(use.text()));
-		} else if (missing != null && missing.creatable() &&
-				index-- == 0) {
+		} else if (library(missing) != null && index-- == 0) {
+			links.bringLibrary(missing.path());
+		} else if (library(missing) == null && missing != null &&
+				missing.creatable() && index-- == 0) {
 			if (links != null) {
 				links.create(missing.path(),
 						missing.kind() == HostCompletion.Kind.INCLUDE);
@@ -104,6 +137,17 @@ final class FileFixes implements CodeView.RowFix {
 	@NonNull
 	@Override
 	public List<String> shown(int line, @NonNull List<String> messages) {
+		// The button says what the end of such a warning says.
+		String warning = mendable(messages);
+		if (warning != null) {
+			List<String> said = new ArrayList<>(messages);
+			Said what = host.said(warning);
+			if (what != null) {
+				said.set(said.indexOf(warning),
+						SaidWords.of(context, what.withoutFix()));
+			}
+			return said;
+		}
 		FileLinks links = host.links();
 		if (links == null) {
 			return messages;
@@ -120,19 +164,30 @@ final class FileFixes implements CodeView.RowFix {
 		return shown;
 	}
 
-	// What the list of errors offers for a warning, which has no row.
+	// The first of a row's messages that is a warning with a fix.
+	@Nullable
+	private String mendable(@NonNull List<String> messages) {
+		for (String message : messages) {
+			if (!ofWarning(message).isEmpty()) {
+				return message;
+			}
+		}
+		return null;
+	}
+
+	// What the row and the list of errors offer for a warning.
 	@NonNull
 	List<CodeView.Fix> ofWarning(@NonNull String message) {
 		return attachable(message) != null
 				? List.of(CodeView.Fix.of(
-				context.getString(R.string.passes_add_input)))
+				context.getString(R.string.add_uniform)))
 				: renaming(message) != null
 				? List.of(CodeView.Fix.of(context.getString(R.string.fix_use,
 				UniformWarnings.misnamed(message)[1])))
 				: List.of();
 	}
 
-	// Returns whether the text was changed; Add input opens a screen.
+	// Returns whether the text was changed; Add to shader opens a screen.
 	boolean applyToWarning(@NonNull String message) {
 		String sampler = attachable(message);
 		if (sampler != null) {
@@ -149,7 +204,7 @@ final class FileFixes implements CodeView.RowFix {
 	}
 
 	// The rename for a likely typo, where the file is a shader of a folder
-	// that can be changed (as for Add input) or one of the database.
+	// that can be changed (as for Add to shader) or one of the database.
 	@Nullable
 	private UseBuiltin.Edit renaming(@NonNull String message) {
 		String[] names = UniformWarnings.misnamed(message);

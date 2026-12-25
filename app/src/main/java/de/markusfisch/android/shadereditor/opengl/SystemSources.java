@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
@@ -83,8 +84,7 @@ final class SystemSources {
 			this.host = host;
 			if (NotificationService.isPermissionRequired(host.context()) &&
 					!host.onNotificationAccessNeeded()) {
-				sources.warn("Notification access is off; run this shader " +
-						"in the app once to turn it on");
+				sources.warn(Said.Kind.NOTIFICATIONS_OFF);
 			}
 			changed = sources::changed;
 			NotificationService.addListener(changed);
@@ -286,8 +286,7 @@ final class SystemSources {
 					android.Manifest.permission.RECORD_AUDIO,
 					listener::register,
 					() -> denied = true)) {
-				sources.warn("The microphone may not record; run this " +
-						"shader in the app once to allow it");
+				sources.warn(Said.Kind.MICROPHONE_ASK);
 			}
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 				waitForRecordingEnd(host.context(), listener);
@@ -346,7 +345,7 @@ final class SystemSources {
 		public void update(long now) {
 			if (denied) {
 				denied = false;
-				sources.warn("The microphone permission is missing");
+				sources.warn(Said.Kind.MICROPHONE_PERMISSION);
 			}
 			recording = listener != null && listener.isRecording();
 			if (recording) {

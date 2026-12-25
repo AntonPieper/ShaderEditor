@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -71,6 +72,9 @@ final class PassTarget {
 	// Whether every frame has to end in the first texture, as the second
 	// serves the next pass.
 	private boolean lent;
+	// What is kept of its textures where only some of it is drawn, else null.
+	@Nullable
+	private Tiles tiles;
 	// The builds that draw into it: the one it was made for, and the
 	// build that goes on from that one, until either is released.
 	private int owners = 1;
@@ -218,6 +222,53 @@ final class PassTarget {
 		return size;
 	}
 
+	// From now on only the tiles of it are drawn that its pass says.
+	void setTiled() {
+		tiles = new Tiles(framebuffers.length);
+	}
+
+	@Nullable
+	Tiles tiles() {
+		return tiles;
+	}
+
+	// The next frame draws all of it.
+	void drawAll() {
+		if (tiles != null) {
+			tiles.drawAll();
+		}
+	}
+
+	// Before the frame drawn last is drawn again.
+	void again() {
+		if (tiles != null) {
+			tiles.again(previous);
+		}
+	}
+
+	// Of one drawn in tiles, before those of mask are drawn: binds what is
+	// drawn into as it is, and gives it with copier what it lacks. With
+	// blank, the tiles are black first.
+	void openTiles(@NonNull Tiles.Mask mask, @NonNull GlProgram copier,
+			boolean blank) {
+		var tiles = Objects.requireNonNull(this.tiles);
+		var framebuffer = framebuffers[current][level];
+		device.bindFramebuffer(framebuffer);
+		device.setViewport(0, 0, framebuffer.getWidth(),
+				framebuffer.getHeight());
+		int copies = tiles.copies(current, mask) + (blank ? Tiles.BLANK : 0);
+		if (copies == 0) {
+			return;
+		}
+		var from = new GlTexture2D[textures.length];
+		for (int slot = 0; slot < from.length; ++slot) {
+			from[slot] = textures[slot][tiles.last()];
+		}
+		Tiles.copy(device, copier, width(), height(), copies,
+				Objects.requireNonNull(mask.texture()),
+				tiles.before(current), from);
+	}
+
 	@NonNull
 	HostDirective.Format format(int location) {
 		return formats[slot(location)];
@@ -341,13 +392,21 @@ final class PassTarget {
 		return textures[slot(location)][previous];
 	}
 
+	@NonNull
+	GlFramebuffer completedFramebuffer() {
+		return framebuffers[previous][0];
+	}
+
 	int levels() {
 		return framebuffers[0].length;
 	}
 
-	// Before the first turn of a frame.
-	void begin() {
+	// Before the first turn of a frame, which draws it or not.
+	void begin(boolean draws) {
 		turn = -1;
+		if (draws && tiles != null) {
+			tiles.begin();
+		}
 	}
 
 	// Before each turn of a frame, the only one of a pass in no loop. keeps:
@@ -504,8 +563,19 @@ final class PassTarget {
 		bind(framebuffers[current][level]);
 	}
 
-	// After the pass drew into drawn().
-	void updateMipmaps() {
+	// After the pass drew into drawn(): all of it or, not null, the tiles
+	// of mask.
+	void drew(@Nullable Tiles.Mask mask) {
+		for (var slot : textures) {
+			slot[current].newPicture();
+		}
+		if (tiles != null) {
+			tiles.drew(current, mask);
+		}
+		updateMipmaps();
+	}
+
+	private void updateMipmaps() {
 		for (int i = 0; mipmaps != 0 && i < locations.length; ++i) {
 			if (mipmapped(i)) {
 				device.updateMipmap(textures[i][current]);

@@ -252,7 +252,8 @@ public class FolderChoiceTest {
 		}
 		List<Row> rows = new ArrayList<>();
 		for (Row row : Reading.started().listed(entries).rows(level, "More",
-				"%1$d of %2$d")) {
+				"%1$d of %2$d",
+				null, Set.of())) {
 			rows.add(new Row(row.key(), row.kind(), row.picture(), row.name(),
 					null, 1, row.enters(), row.marks(),
 					EnumSet.of(Row.Action.RENAME)));
@@ -264,7 +265,7 @@ public class FolderChoiceTest {
 		return new Row(name, Row.Kind.FOLDER,
 				Face.of(Row.Kind.FOLDER, name, null), name, null, 0,
 				session != null ? Level.root(session) : null, Set.of(marks),
-				Set.of(Row.Action.NEW_HERE));
+				Set.of(Row.Action.RENAME));
 	}
 
 	private static Listing listing(boolean readOnly, Notice notice,

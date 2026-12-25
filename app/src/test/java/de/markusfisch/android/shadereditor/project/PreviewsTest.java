@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -9,10 +11,15 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
 
 public class PreviewsTest {
 	@Rule
@@ -96,6 +103,81 @@ public class PreviewsTest {
 	}
 
 	// A hash of a path alone could not find the files of a folder.
+	// A list of thousands asks which there are, and reads none.
+	@Test
+	public void aShotIsKnownWithoutItsPictureBeingRead() throws IOException {
+		previews().put(path("a.frag"), "r", Pictures.png(1));
+		File kept = new File(temp.getRoot(), "previews").listFiles()[0];
+		byte[] whole = Files.readAllBytes(kept.toPath());
+		Files.write(kept.toPath(), new byte[]{1});
+		Shot shot = previews().listed().shot(path("a.frag"));
+		assertNotNull(shot);
+		assertNull(shot.read());
+		Files.write(kept.toPath(), whole);
+		assertArrayEquals(Pictures.png(1), shot.read());
+		assertNull(previews().listed().shot(path("b.frag")));
+		assertNull(previews().shot(path("b.frag")));
+	}
+
+	@Test
+	public void aShotIsAnotherOnceAnotherPictureIsKept() {
+		previews().put(path("a.frag"), "r", Pictures.png(1));
+		previews().put(path("b.frag"), "r", Pictures.png(1));
+		Shot before = previews().shot(path("a.frag"));
+		Shot other = previews().shot(path("b.frag"));
+		assertEquals(before, previews().listed().shot(path("a.frag")));
+		assertNotEquals(before, other);
+		previews().put(path("a.frag"), "r", Pictures.png(2));
+		assertNotEquals(before, previews().shot(path("a.frag")));
+		assertEquals(other, previews().shot(path("b.frag")));
+	}
+
+	// b.frag was deleted and a.frag renamed to it, and the pictures could
+	// not follow yet.
+	@Test
+	public void aFileRenamedOverADeletedOneShowsItsOwnPicture() {
+		File folder = new File(temp.getRoot(), "previews");
+		previews().put(path("a.frag"), "r", Pictures.png(1));
+		previews().put(path("b.frag"), "r", Pictures.png(2));
+		// Kept before this start of the app.
+		ReflectionHelpers.<Map<?, ?>>getStaticField(Previews.class,
+				"CHANGES").clear();
+		Shot before = previews().shot(path("b.frag"));
+		Shot now = new Previews(folder, new Following(null, List.of(
+				new Journal.Move(path("b.frag"), null),
+				new Journal.Move(path("a.frag"), path("b.frag")))))
+				.shot(path("b.frag"));
+		assertArrayEquals(Pictures.png(1), now.read());
+		assertNotEquals(before, now);
+	}
+
+	// A picture that says nothing goes once, not at each list.
+	@Test
+	public void blankPicturesGoOnce() {
+		previews().put(path("blank.frag"), "r", Pictures.png(1));
+		previews().put(path("real.frag"), "r", Pictures.png(2));
+		int[] asked = {0};
+		Previews.Blank blank = png -> {
+			++asked[0];
+			return Arrays.equals(png, Pictures.png(1));
+		};
+		previews().settle(blank);
+		assertNull(previews().shot(path("blank.frag")));
+		assertNotNull(previews().shot(path("real.frag")));
+		assertEquals(2, asked[0]);
+		previews().settle(blank);
+		assertEquals(2, asked[0]);
+	}
+
+	@Test
+	public void aLargePictureIsNotReadToTellABlankOne() {
+		previews().put(path("a.frag"), "r", new byte[9000]);
+		previews().settle(png -> {
+			throw new AssertionError("read");
+		});
+		assertNotNull(previews().shot(path("a.frag")));
+	}
+
 	@Test
 	public void aRenamedFolderTakesThePicturesOfItsFilesAlong() {
 		Previews previews = previews();

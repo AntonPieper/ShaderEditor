@@ -16,6 +16,8 @@ import androidx.core.util.Consumer;
 import org.eclipse.jgit.util.FS;
 
 import java.io.File;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -25,6 +27,7 @@ import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
@@ -48,8 +51,11 @@ final class DrawerGit implements GitDrawer {
 	final AccessScreen access;
 	final CloneScreen clone;
 	final CommitSheet commit;
+	final MergeSheet merge;
+	final Deciding deciding;
 	final PullMessage pull;
 	final RepoLines lines;
+	final CommunityEntry community;
 
 	static DrawerGit attach(Activity activity, ProjectHolds holds,
 			Host host) {
@@ -72,8 +78,11 @@ final class DrawerGit implements GitDrawer {
 		access = new AccessScreen(this);
 		clone = new CloneScreen(this);
 		commit = new CommitSheet(this);
+		merge = new MergeSheet(this);
+		deciding = new Deciding(this);
 		pull = new PullMessage(this);
 		lines = new RepoLines(this);
+		community = new CommunityEntry(this);
 	}
 
 	@Override
@@ -90,8 +99,22 @@ final class DrawerGit implements GitDrawer {
 		}
 		add(menu, path != null, R.string.git_commit_more,
 				R.drawable.ic_git_commit, () -> commit.start(repository));
+		// Without a remote there is nowhere to push to.
+		if (lines.address(repository) != null) {
+			add(menu, path != null, R.string.git_push, R.drawable.ic_git_push,
+					() -> pull.push(repository));
+		}
 		add(menu, path != null, R.string.git_pull, R.drawable.ic_git_pull,
 				() -> pull.start(repository));
+		String gitHub = CommunityEntry.gitHubOf(lines.address(repository));
+		if (gitHub != null) {
+			boolean listed = community.isListed(gitHub);
+			add(menu, path != null, listed
+							? R.string.git_community_mine
+							: R.string.git_community_new,
+					R.drawable.ic_git_community,
+					() -> community.open(repository, gitHub, listed));
+		}
 	}
 
 	// Above a choice, in a group of its own, and there without a picture.
@@ -116,6 +139,11 @@ final class DrawerGit implements GitDrawer {
 	}
 
 	@Override
+	public void setShown(@Nullable ProjectPath path, boolean drawn) {
+		deciding.setShown(path, drawn);
+	}
+
+	@Override
 	public void destroy() {
 		if (screen == this) {
 			screen = null;
@@ -123,7 +151,10 @@ final class DrawerGit implements GitDrawer {
 		access.destroy();
 		clone.destroy();
 		commit.destroy();
+		merge.destroy();
+		deciding.setShown(null, false);
 		pull.destroy();
+		community.destroy();
 	}
 
 	// What the screen shows of what runs.
@@ -133,6 +164,7 @@ final class DrawerGit implements GitDrawer {
 			access.show();
 			clone.showClone();
 			commit.show();
+			merge.show();
 			pull.show();
 		}
 	}
@@ -140,6 +172,12 @@ final class DrawerGit implements GitDrawer {
 	// The library's project reads its files again, open ones follow as they
 	// do when changed elsewhere, then the drawer lists them.
 	void lookAgain(@Nullable Runnable then) {
+		lookAgain(Set.of(), then);
+	}
+
+	// Undo of the files at anew, paths in the library, ends at what they
+	// hold then.
+	void lookAgain(Set<ProjectPath> anew, @Nullable Runnable then) {
 		withLibrary(project -> {
 			if (project == null) {
 				return;
@@ -147,6 +185,7 @@ final class DrawerGit implements GitDrawer {
 			// Held until it has: nothing else may hold it.
 			holds.hold(project);
 			project.refresh(read -> {
+				project.forgetHistory(anew);
 				holds.release(project);
 				DrawerGit on = screen;
 				if (on != null) {
@@ -159,19 +198,42 @@ final class DrawerGit implements GitDrawer {
 		});
 	}
 
+	// The files of the repository at path with text that is not saved, by
+	// their paths in it.
+	void unsaved(String path, Consumer<Set<String>> then) {
+		withLibrary(project -> {
+			Set<String> unsaved = new HashSet<>();
+			String inside = path + "/";
+			for (ProjectPath file : project != null
+					? project.unsaved()
+					: Set.<ProjectPath>of()) {
+				if (file.toString().startsWith(inside)) {
+					unsaved.add(file.toString().substring(inside.length()));
+				}
+			}
+			then.accept(unsaved);
+		});
+	}
+
 	// The library's project, which the editor may have open as well, or
-	// null where it cannot be opened. Held while work runs.
+	// null where it cannot be opened. Held while work runs, by the screen
+	// there is then: this one may be gone, and work comes all the same.
 	void withLibrary(Consumer<OpenProject> work) {
 		String key = projects.libraryKey();
 		if (key == null) {
 			work.accept(null);
 			return;
 		}
-		holds.look(key, opened -> {
-			work.accept(opened.project());
-			if (opened.project() != null) {
-				holds.release(opened.project());
+		projects.look(key, opened -> {
+			OpenProject project = opened.project();
+			if (project == null) {
+				work.accept(null);
+				return;
 			}
+			ProjectHolds by = (screen != null ? screen : this).holds;
+			by.hold(project);
+			work.accept(project);
+			by.release(project);
 		});
 	}
 }

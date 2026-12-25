@@ -80,6 +80,8 @@ public class FileSeamTest {
 					" each a small file replaced in one rename",
 			"MoveNote", "the note of the move of the database shaders",
 			"Previews", "the pictures of shaders, made again from them",
+			"BeforeStates", "what ran before a saved state was opened," +
+					" beside the pictures",
 			"Sharing", "the archives handed to other apps, in the app's" +
 					" cache");
 

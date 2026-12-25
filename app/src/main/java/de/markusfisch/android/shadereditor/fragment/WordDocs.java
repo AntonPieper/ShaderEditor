@@ -359,7 +359,9 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		Context context = view.getContext();
 		String kind = context.getString(R.string.docs_kind_versions,
 				context.getString(kindName(entry.kind())),
-				context.getString(entry.es100()
+				context.getString(entry.es310()
+						? R.string.docs_es_310
+						: entry.es100()
 						? entry.es300()
 						? R.string.docs_es_both
 						: R.string.docs_es_100
@@ -541,22 +543,27 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return first != null ? first : longest;
 	}
 
-	// The parameter names of every form of name; null while the docs
-	// are still being read.
+	// The parameter names of every form of name, the file's own first;
+	// null while the docs are still being read.
 	@Nullable
 	private List<Form> forms(@NonNull String name) {
 		List<Form> found = new ArrayList<>();
-		if (GlslWords.style(name, 0, name.length()) == Style.IDENTIFIER) {
-			for (Knowledge.Symbol form : declared(name)) {
-				List<String> names = names(form);
-				List<String> types = new ArrayList<>();
-				for (Knowledge.Symbol part : form.parts()) {
-					types.add(part.type());
-				}
-				if (!names.isEmpty()) {
-					found.add(new Form(names, types));
-				}
+		List<Knowledge.Symbol> own = declared(name);
+		boolean functions = true;
+		for (Knowledge.Symbol form : own) {
+			functions &= form.kind() == Knowledge.Kind.FUNCTION;
+			List<String> names = names(form);
+			List<String> types = new ArrayList<>();
+			for (Knowledge.Symbol part : form.parts()) {
+				types.add(part.type());
 			}
+			if (!names.isEmpty()) {
+				found.add(new Form(names, types));
+			}
+		}
+		// A variable of the name hides the built-in.
+		if (GlslWords.style(name, 0, name.length()) == Style.IDENTIFIER ||
+				!functions) {
 			return found;
 		}
 		if (docs == null) {
@@ -564,12 +571,20 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			return null;
 		}
 		GlslDocs.Entry entry = docs.lookup(name);
-		if (entry != null && entry.kind() == GlslDocs.Kind.FUNCTION) {
+		// Only GLSL ES 1.00 lets a file add forms to a built-in, so one of
+		// a later version's name is the file's alone.
+		if (entry != null && entry.kind() == GlslDocs.Kind.FUNCTION &&
+				(own.isEmpty() || entry.es100())) {
+			int owned = found.size();
 			for (String form : entry.forms()) {
 				List<String> names = GlslDocs.parameterNames(form);
-				if (!names.isEmpty()) {
-					found.add(new Form(names,
-							GlslDocs.parameterTypes(form)));
+				List<String> types = GlslDocs.parameterTypes(form);
+				boolean redefined = false;
+				for (int i = 0; i < owned; ++i) {
+					redefined |= found.get(i).types().equals(types);
+				}
+				if (!names.isEmpty() && !redefined) {
+					found.add(new Form(names, types));
 				}
 			}
 		}
@@ -629,6 +644,8 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	// that neither "0..1" nor "e.g. this" ends one.
 	@NonNull
 	static String sentence(@NonNull String text) {
+		// A doc comment has a line for each block of its Markdown.
+		text = text.split("\n", 2)[0];
 		Matcher end = SENTENCE_END.matcher(text);
 		return end.find() ? text.substring(0, end.end()) : text;
 	}

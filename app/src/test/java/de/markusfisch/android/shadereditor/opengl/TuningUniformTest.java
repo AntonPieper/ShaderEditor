@@ -17,6 +17,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 
@@ -231,7 +232,7 @@ public class TuningUniformTest {
 	private PlanSource source(@NonNull String text, int glesVersion) {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var source = PlanSource.of(plan("main.frag", text).programs().get(0),
-				glesVersion, List.of(tuning(Tuning.Type.FLOAT, 0.0)), errors);
+				CompiledSource.language(glesVersion, 0), List.of(tuning(Tuning.Type.FLOAT, 0.0)), errors);
 		assertEquals(List.of(), errors);
 		return source;
 	}
@@ -313,7 +314,7 @@ public class TuningUniformTest {
 				"	gl_FragColor = vec4(se_tune1, se_tune0, se_tune1, 1.0);",
 				"}")).programs().get(0);
 		var errors = new ArrayList<ProjectDiagnostic>();
-		var source = PlanSource.of(program, 2, List.of(
+		var source = PlanSource.of(program, 100, List.of(
 				new Tuning("se_tune0", Tuning.Type.FLOAT, 0),
 				new Tuning("se_tune1", Tuning.Type.FLOAT, 0),
 				new Tuning("se_tune2", Tuning.Type.FLOAT, 0)), errors);

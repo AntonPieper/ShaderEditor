@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -16,6 +18,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
@@ -41,6 +44,29 @@ public class MessageKeptTest {
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 
 		assertTrue(shown.get());
+	}
+
+	// As "Pulling" behind what a push said, when the pull ends at once.
+	@Test
+	public void theOneDismissedWhileItWaitsDoesNotStay() {
+		ActivityController<Activity> controller =
+				Robolectric.buildActivity(Activity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		Activity activity = controller.setup().get();
+		Message.make(activity, "Up to date", Snackbar.LENGTH_INDEFINITE)
+				.show();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+		Snackbar second = Message.make(activity, "Pulling",
+				Snackbar.LENGTH_INDEFINITE);
+		Message.hold(second);
+		assertTrue(second.isShownOrQueued() && !second.isShown());
+		Message.dismiss(second);
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofSeconds(5));
+
+		assertFalse(second.isShownOrQueued());
+		assertNull(second.getView().getParent());
 	}
 
 	// In a method of its own, so that the test holds nothing of it.

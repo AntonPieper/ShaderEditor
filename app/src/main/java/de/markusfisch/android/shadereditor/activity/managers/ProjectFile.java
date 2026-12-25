@@ -15,10 +15,13 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.FileLine;
+import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * A file of a folder, or a single file, open in the editor. Its text is
@@ -78,7 +81,7 @@ public final class ProjectFile implements OpenItem {
 		 */
 		@Nullable
 		public static Outside of(@Nullable FileTexts.Found found,
-				@Nullable String journal, boolean damaged, boolean conflict,
+				@Nullable Said journal, boolean damaged, boolean conflict,
 				@Nullable String seen, boolean modified) {
 			if (journal != null) {
 				return new Outside(damaged
@@ -161,6 +164,13 @@ public final class ProjectFile implements OpenItem {
 		return path.getFileName();
 	}
 
+	/** What a file of its project is called, as the drawer calls it. */
+	@NonNull
+	String called(@NonNull ProjectPath file) {
+		return PathName.called(file.toString(),
+				library.is() ? null : project.name());
+	}
+
 	@Nullable
 	@Override
 	public String getSubtitle() {
@@ -216,6 +226,11 @@ public final class ProjectFile implements OpenItem {
 		return project.unsaved().contains(path);
 	}
 
+	// Unsaved, and no save by itself will change that.
+	public boolean isStuck() {
+		return project.stuck().contains(path);
+	}
+
 	@Override
 	public void onTextModified() {
 		listener.onChanged();
@@ -252,11 +267,17 @@ public final class ProjectFile implements OpenItem {
 	// to change again since.
 	public void resolve(@NonNull Outside outside,
 			@NonNull OpenProject.Choice choice, @Nullable Runnable done) {
-		Callback<String> told = problem -> {
+		Callback<Said> told = problem -> {
 			if (problem != null) {
 				listener.onFailed(context.getString(R.string.file_problem,
-						path.toString(), problem));
-			} else if (done != null) {
+						path.toString(), SaidWords.of(context, problem)));
+				return;
+			}
+			if (choice == OpenProject.Choice.KEEP) {
+				// Kept is written: nothing else asks for it.
+				save(true);
+			}
+			if (done != null) {
 				done.run();
 			}
 		};
@@ -309,6 +330,17 @@ public final class ProjectFile implements OpenItem {
 				action == Action.DELETE || action == Action.SHARE ||
 				action == Action.WALLPAPER ||
 				action == Action.RUN_THIS_FILE) && can(action);
+	}
+
+	/**
+	 * Save after a pause in typing, where a write replaces the file in one
+	 * step: the library. Another app's storage is written in place, may
+	 * send each write over the network, and waits until the file is left.
+	 */
+	public void savePaused() {
+		if (library.is()) {
+			save(false);
+		}
 	}
 
 	// Unsaved text of a read-only file stays journaled until it is copied
@@ -392,13 +424,13 @@ public final class ProjectFile implements OpenItem {
 	// For the file in the editor the bar above the code says what can be
 	// done.
 	@Nullable
-	private static String reason(@Nullable OpenProject.Outcome outcome) {
+	private String reason(@Nullable OpenProject.Outcome outcome) {
 		if (outcome instanceof OpenProject.Conflict conflict) {
-			return conflict.reason();
+			return SaidWords.of(context, conflict.said());
 		} else if (outcome instanceof OpenProject.Failed failed) {
-			return failed.reason();
+			return SaidWords.of(context, failed.said());
 		} else if (outcome instanceof OpenProject.Unreadable unreadable) {
-			return unreadable.reason();
+			return SaidWords.of(context, unreadable.said());
 		}
 		return null;
 	}
@@ -408,6 +440,11 @@ public final class ProjectFile implements OpenItem {
 		if (can(Action.SAVE_COPY)) {
 			listener.onSaveCopy(this);
 		}
+	}
+
+	/** Save a copy also where the file itself could be saved. */
+	void copyElsewhere() {
+		listener.onSaveCopy(this);
 	}
 
 	@Override

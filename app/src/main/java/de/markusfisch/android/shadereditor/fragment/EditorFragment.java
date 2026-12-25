@@ -96,7 +96,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** Hears the words to offer at the caret. */
 	public interface CodeCompletionListener {
-		void onCodeCompletions(@NonNull List<String> completions, int position);
+		void onCodeCompletions(@NonNull List<String> completions, int position,
+				boolean signs);
 	}
 
 	@Nullable
@@ -109,6 +110,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	private OnSignatureListener signatureListener;
 	@Nullable
 	private OnNameListener nameListener;
+	@Nullable
+	private OnMissingListener missingListener;
 	@Nullable
 	private OnShaderToyShaderListener shaderToyShaderListener;
 	/** Hears the number the caret is on that can be tuned. */
@@ -181,6 +184,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 					return insets;
 				});
 		editor.setFileLinks(fileLinks);
+		editor.setToLibrary(toLibrary);
 		editor.setListener(new CodeViewSourceEditor.Listener() {
 			@Override
 			public void onTextModified() {
@@ -202,9 +206,17 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 			@Override
 			public void onCompletions(@NonNull List<String> words,
-					int position) {
+					int position, boolean signs) {
 				if (codeCompletionListener != null) {
-					codeCompletionListener.onCodeCompletions(words, position);
+					codeCompletionListener.onCodeCompletions(words, position,
+							signs);
+				}
+			}
+
+			@Override
+			public void onMissing(@Nullable Runnable insert) {
+				if (missingListener != null) {
+					missingListener.onMissing(insert);
 				}
 			}
 
@@ -254,6 +266,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			}
 		});
 		setShowLineNumbers(ShaderEditorApp.preferences.showLineNumbers());
+		// Before the text: what it shows is made for them from here on.
+		editor.applySettings(ShaderEditorApp.preferences);
 		DraftHolder holder = getDraftHolder();
 		boolean inMemory = state != null &&
 				holder.key != null &&
@@ -398,9 +412,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * passes sheet.
 	 */
 	public boolean canFind() {
-		// No editor yet: the activity can ask before the view is made,
-		// when the fragment may not be attached either.
-		return editor != null &&
+		// The activity can ask before the view is made, and once more after
+		// a turn took it down, when what it asked of the storage is there.
+		return editor != null && isAdded() &&
 				getResources().getBoolean(R.bool.project_mode) &&
 				!codeShown.covered();
 	}
@@ -453,6 +467,24 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		SoftKeyboard.restore(view, true);
 	}
 
+	/**
+	 * While held, the code takes no focus, so that neither a key nor the
+	 * keyboard reaches it; it has the focus again after.
+	 */
+	public void holdCode(boolean held) {
+		View view = editor.getView();
+		if (held == view.isFocusable()) {
+			view.setFocusable(!held);
+			view.setFocusableInTouchMode(!held);
+			if (held) {
+				// Before its first layout that alone leaves it the focus.
+				view.clearFocus();
+			} else {
+				focusCode();
+			}
+		}
+	}
+
 	/** Give the code the input focus, without the keyboard. */
 	public void focusCode() {
 		editor.getView().requestFocus();
@@ -465,6 +497,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	public boolean hasCodeFocus() {
 		return editor != null && (editor.getView().isFocused() ||
 				refocusCode && !codeShown.hidden());
+	}
+
+	public long editedAt() {
+		return editor != null
+				? editor.editedAt() : CodeViewSourceEditor.NEVER;
 	}
 
 	/** Make edit, a change of the text that starts no run of its own. */
@@ -493,6 +530,15 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public void setOnNameListener(@Nullable OnNameListener listener) {
 		nameListener = listener;
+	}
+
+	/** Hears of a ';' to put in, see CodeViewSourceEditor.Listener. */
+	public interface OnMissingListener {
+		void onMissing(@Nullable Runnable insert);
+	}
+
+	public void setOnMissingListener(@Nullable OnMissingListener listener) {
+		missingListener = listener;
 	}
 
 	/** Hears when the text has become a shader from ShaderToy as JSON. */
@@ -612,6 +658,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return editor.canRedo();
 	}
 
+	/** Whether {@link #showErrors} has anything to show. */
+	public boolean hasProblems() {
+		return !(allErrors != null ? allErrors : editor.getErrors()).isEmpty();
+	}
+
 	public boolean hasErrors() {
 		return ProjectDiagnostic.anyError(allErrors != null
 				? allErrors
@@ -642,9 +693,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** See CodeViewSourceEditor.setBuilt. */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			int glesVersion, @Nullable BuiltTrees.Located located) {
+			int language, @Nullable BuiltTrees.Located located) {
 		if (editor != null) {
-			editor.setBuilt(off, text, glesVersion, located);
+			editor.setBuilt(off, text, language, located);
 		}
 	}
 
@@ -653,6 +704,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		if (editor != null) {
 			editor.forgetBuilt();
 		}
+	}
+
+	/** See LineMarks.awaits. */
+	public void awaitsWarnings(boolean warnings) {
+		editor.awaitsWarnings(warnings);
 	}
 
 	/** A build reported errors, perhaps none. */
@@ -785,6 +841,12 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				editor.applyFix(error, index);
 	}
 
+	/** A second tap on the bar's line, see CodeView.closeRow. */
+	public boolean closeRowOf(@NonNull ProjectDiagnostic problem) {
+		return isCodeVisible() && isOfTextShown(problem) &&
+				editor.getView().closeRow(problem.line() - 1);
+	}
+
 	// Whether error is of the text the editor shows, whose lines it
 	// marks.
 	private boolean isOfTextShown(@NonNull ProjectDiagnostic error) {
@@ -844,6 +906,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.getView().arriving(arriving);
 	}
 
+	/** See CodeView.setAwaiting. */
+	public void setAwaiting(@Nullable Runnable awaiting) {
+		if (editor != null) {
+			editor.getView().setAwaiting(awaiting);
+		}
+	}
+
 
 	public String getText() {
 		// Before the view is made, the text it will show.
@@ -851,13 +920,18 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	public void setText(String text) {
+		setText(new Document(Text.of(text == null ? "" : text)));
+	}
+
+	/** Show text as a shader of the database, once prepare has made it. */
+	public void setText(@NonNull Document text) {
 		if (editor == null) {
-			pendingText = text;
+			pendingText = text.text().toString();
 			pendingDocument = null;
 			return;
 		}
 		clearError();
-		editor.setText(text == null ? "" : text);
+		editor.setText(text);
 	}
 
 	/**
@@ -881,6 +955,21 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			return;
 		}
 		editor.showDocument(document, syntax, scope, scroll, shaderToy);
+	}
+
+	/**
+	 * Run shown, which shows document, once what is seen of it first is made;
+	 * at once where nothing is to be made. The text before stays until then,
+	 * and shown always runs, also after others that were asked for later.
+	 * line is where a jump goes to in it, or -1.
+	 */
+	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
+			@Nullable int[] scroll, int line, @NonNull Runnable shown) {
+		if (editor == null) {
+			shown.run();
+		} else {
+			editor.prepare(document, syntax, scroll, line, shown);
+		}
 	}
 
 	/**
@@ -914,12 +1003,22 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** What To library does with the functions selected; null: no such entry. */
+	public void setToLibrary(@Nullable Runnable toLibrary) {
+		this.toLibrary = toLibrary;
+		if (editor != null) {
+			editor.setToLibrary(toLibrary);
+		}
+	}
+
 	public void tab() {
 		editor.tab();
 	}
 
 	@Nullable
 	private FileLinks fileLinks;
+	@Nullable
+	private Runnable toLibrary;
 
 	public void addUniform(@Nullable String statement) {
 		if (statement != null) {

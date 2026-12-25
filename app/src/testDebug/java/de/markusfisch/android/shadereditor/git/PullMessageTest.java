@@ -1,11 +1,11 @@
 package de.markusfisch.android.shadereditor.git;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.robolectric.Shadows.shadowOf;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 
 import android.app.Application;
-import android.os.Looper;
 import android.view.View;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -19,19 +19,19 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.util.concurrent.Semaphore;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -45,7 +45,6 @@ public class PullMessageTest {
 	private boolean opened;
 	private boolean readAgain;
 
-	// The bar with Cancel is still going away when the files are changed.
 	@Test
 	public void aCancelTooLateDoesNotKeepTheOldTextOnScreen()
 			throws Exception {
@@ -68,13 +67,31 @@ public class PullMessageTest {
 					public void readAgain() {
 						readAgain = true;
 					}
+
+					@Override
+					public void edit(ProjectPath path) {
+					}
+
+					@Override
+					public boolean isCodeCovered() {
+						return false;
+					}
+
+					@Override
+					public void buildAgain() {
+					}
+
+					@Override
+					public CodeView code() {
+						return null;
+					}
 				});
 		ChangesTest.home(temporary.newFolder("home"));
 		projects.openLibrary(library -> {
 			library.project().close();
 			opened = true;
 		});
-		until(() -> opened);
+		until("the library", () -> opened);
 
 		File there = temporary.newFolder("there");
 		File here = new File(git.library, "sky");
@@ -94,23 +111,14 @@ public class PullMessageTest {
 		Snackbar going = git.pull.bar;
 		View cancel = going.getView().findViewById(
 				com.google.android.material.R.id.snackbar_action);
-		until(() -> git.pull.bar != going);
+		until("no Cancel", () -> cancel.getVisibility() == View.GONE);
+		assertSame("a second one would wait for it", going, git.pull.bar);
 		cancel.performClick();
 		cancelled.release();
-		until(() -> readAgain);
+		until("the files read again", () -> readAgain);
 		assertEquals("a there", Files.readString(
 				new File(here, "a.frag").toPath()));
-	}
-
-	// Runs what is posted to the main thread, as it comes.
-	private static void until(BooleanSupplier happened) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		while (!happened.getAsBoolean()) {
-			main.poll(20_000);
-			assertFalse("nothing comes any more", main.isIdle());
-			main.runOneTask();
-		}
+		assertNotSame(going, git.pull.bar);
 	}
 
 	private static void commit(Git author, File folder, String text)

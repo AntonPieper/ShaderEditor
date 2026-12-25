@@ -1,9 +1,13 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.text.Layout;
 import android.text.SpannableStringBuilder;
+import android.text.StaticLayout;
+import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.NonNull;
@@ -20,6 +24,8 @@ import de.markusfisch.android.shadereditor.navigation.NameCut;
  * with {@link #setName}; text set otherwise is shown as a text view
  * shows it. TalkBack hears the whole name, and where
  * {@link #setWholeOnLongPress} asks for it, a long press shows it.
+ * On two lines, a name of one word that is a little too wide for them is
+ * set just small enough, as by {@link WholeWordsTextView}.
  */
 public class FileNameView extends AppCompatTextView {
 	@Nullable
@@ -31,6 +37,10 @@ public class FileNameView extends AppCompatTextView {
 	private boolean cutsAtEnd;
 	// On two lines where one does not hold it, parted before the ending.
 	private boolean twoLines;
+	// Whole on the lines the view may have, as Android breaks them.
+	private boolean wraps;
+	// The text size asked for, where the name may be set smaller.
+	private float size;
 
 	public FileNameView(@NonNull Context context) {
 		super(context);
@@ -80,6 +90,20 @@ public class FileNameView extends AppCompatTextView {
 	public void setTwoLines(boolean two) {
 		if (twoLines != two) {
 			twoLines = two;
+			if (two) {
+				size = getTextSize();
+			}
+			requestLayout();
+		}
+	}
+
+	/**
+	 * Let the name run on over the view's lines, broken anywhere, and cut
+	 * it in its middle only where they do not hold it.
+	 */
+	public void setWraps(boolean wraps) {
+		if (this.wraps != wraps) {
+			this.wraps = wraps;
 			requestLayout();
 		}
 	}
@@ -121,7 +145,15 @@ public class FileNameView extends AppCompatTextView {
 			// cut once more by the view's own ellipsis.
 			float room = width -
 					getCompoundPaddingLeft() - getCompoundPaddingRight() - 1;
-			NameCut.Fits fits = text -> getPaint().measureText(text) <= room;
+			NameCut.Fits fits = wraps
+					? text -> lines(text, (int) room) <= getMaxLines()
+					: text -> getPaint().measureText(text) <= room;
+			if (twoLines) {
+				float wanted = fitting(whole, room);
+				if (wanted != getTextSize()) {
+					setTextSize(TypedValue.COMPLEX_UNIT_PX, wanted);
+				}
+			}
 			String shown = cutsAtEnd
 					? whole
 					: twoLines
@@ -133,13 +165,36 @@ public class FileNameView extends AppCompatTextView {
 			}
 			if (wholeOnLongPress) {
 				TooltipCompat.setTooltipText(this,
-						shown.equals(whole) &&
-								getPaint().measureText(whole) <= room
+						shown.equals(whole) && fits.fits(whole)
 								? null
 								: whole);
 			}
 		}
 		super.onMeasure(widthSpec, heightSpec);
+	}
+
+	@SuppressWarnings("deprecation")
+	private int lines(String text, int room) {
+		return new StaticLayout(text, getPaint(), Math.max(1, room),
+				Layout.Alignment.ALIGN_NORMAL, 1, 0, false).getLineCount();
+	}
+
+	// The largest size, down to three quarters, at which a name without a
+	// space, which has no second line to go to, is not cut; else the size
+	// asked for, and it is cut as ever.
+	private float fitting(String whole, float room) {
+		if (whole.indexOf(' ') < 0) {
+			TextPaint paint = new TextPaint(getPaint());
+			for (float at = size; at >= size * 3 / 4; --at) {
+				paint.setTextSize(at);
+				NameCut.Fits fits = text -> paint.measureText(text) <= room;
+				if (NameCut.wrapped(whole, fits).replace("\n", "")
+						.equals(whole)) {
+					return at;
+				}
+			}
+		}
+		return size;
 	}
 
 	// shown with the marks of the name given, which it is whole or on two

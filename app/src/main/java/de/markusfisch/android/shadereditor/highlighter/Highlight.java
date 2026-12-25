@@ -53,6 +53,8 @@ public final class Highlight {
 				return R.color.syntax_type_qualifier;
 			case STRING:
 				return R.color.syntax_string;
+			case DOC:
+				return R.color.syntax_doc;
 			default:
 				return R.color.syntax_invalid;
 		}

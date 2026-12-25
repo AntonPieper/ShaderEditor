@@ -124,10 +124,21 @@ public interface ShaderScreen {
 	// What runs drew its first frame.
 	void onFrame();
 
+	/** The shader's own button: see {@link ShaderViewManager.Listener#onAsk}. */
+	default void onAsk(boolean save) {
+	}
+
+	// A report of the engine without errors was told.
+	default void onReported() {
+	}
+
 	// What runs will draw no frame.
 	void onFailed();
 
 	void showErrors(@NonNull List<ProjectDiagnostic> infoLog);
+
+	/** Whether warnings are read after the picture, beside the report. */
+	boolean awaitsLateWarnings();
 
 	// What a run reported is gone, and what the next reports is not known.
 	void forgetErrors();
@@ -163,7 +174,6 @@ public interface ShaderScreen {
 	}
 
 	// A touch on the window, before the views get it.
-	default void onTouch(@NonNull android.view.MotionEvent event,
-			boolean codeShown) {
+	default void onTouch(@NonNull android.view.MotionEvent event) {
 	}
 }

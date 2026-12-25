@@ -1,7 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,7 +8,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.util.Consumer;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -33,6 +30,7 @@ import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -65,10 +63,6 @@ final class OtherShaders implements FolderSource.Decoration,
 	private Runnable linkedMissing;
 	// Whether somebody sees what is listed: the drawer is open.
 	private boolean seen;
-	// Whether the site was asked for since somebody last looked.
-	private boolean asked;
-	// What the last reload found, until somebody looks anew.
-	private String answered;
 
 	/**
 	 * Those of activity, or null where nothing may be loaded.
@@ -81,9 +75,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	static OtherShaders of(@NonNull AppCompatActivity activity,
 			@NonNull Projects projects, @NonNull Consumer<String> tell,
 			@NonNull Offer offer, @NonNull Runnable changed) {
-		return ContextCompat.checkSelfPermission(activity,
-				Manifest.permission.INTERNET) ==
-				PackageManager.PERMISSION_GRANTED
+		return CommunityHold.isOffered(activity)
 				? new OtherShaders(activity, projects, tell, offer, changed)
 				: null;
 	}
@@ -202,6 +194,7 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** The drawer is opened. */
 	void opening() {
+		hold.pictures.shown(true);
 		catalog.reopen();
 		look(false);
 	}
@@ -209,8 +202,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	/** Somebody looks anew, having gone into one of the levels or not. */
 	void look(boolean entered) {
 		seen = true;
-		asked = entered;
-		answered = null;
+		hold.asked = entered;
+		hold.answered = null;
 		hold.allNew &= entered;
 		catalog.look(entered);
 	}
@@ -221,25 +214,39 @@ final class OtherShaders implements FolderSource.Decoration,
 	 */
 	void reload(@NonNull Consumer<String> done) {
 		seen = true;
-		asked = true;
-		answered = null;
+		hold.asked = true;
+		hold.answered = null;
 		catalog.reload((fresh, updates) -> {
 			if (fresh != null) {
-				answered = came(fresh, updates);
+				hold.answered = came(fresh, updates);
 				changed.run();
 			}
-			done.accept(answered);
+			done.accept(answered());
 		});
 	}
 
 	@NonNull
-	private String came(@NonNull List<Index.Shader> fresh, int updates) {
-		List<String> parts = new ArrayList<>();
+	private CommunityHold.Came came(@NonNull List<Index.Shader> fresh,
+			int updates) {
 		// An example of the app's own is not listed as new.
 		int listed = 0;
 		for (Index.Shader shader : fresh) {
 			listed += Others.comes(shader.id(), hold.names) ? 0 : 1;
 		}
+		return new CommunityHold.Came(listed, updates);
+	}
+
+	// Said in the words of this screen, which may be of another language
+	// than the one that asked.
+	@Nullable
+	private String answered() {
+		CommunityHold.Came came = hold.answered;
+		if (came == null) {
+			return null;
+		}
+		int listed = came.listed();
+		int updates = came.updates();
+		List<String> parts = new ArrayList<>();
 		if (listed > 0) {
 			parts.add(activity.getString(R.string.nav_new_count, listed));
 		}
@@ -254,13 +261,14 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** The drawer is open without having been opened, as after a turn. */
 	void seen() {
+		hold.pictures.shown(true);
 		seen = true;
 		wake();
 	}
 
 	/** They are shown without the drawer having been opened. */
 	void wake() {
-		if (!catalog.isKnown()) {
+		if (!catalog.isLooked()) {
 			catalog.look(false);
 		}
 	}
@@ -273,6 +281,7 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** The drawer closed: what is listed from now on nobody sees. */
 	void leave() {
+		hold.pictures.shown(false);
 		seen = false;
 	}
 
@@ -398,6 +407,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		// Nothing is listed anymore.
 		changed = () -> {
 		};
+		hold.pictures.forget();
 		opening.cancel();
 		link.leave();
 		catalog.setListener(null);
@@ -846,7 +856,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		if (url != null) {
 			hold.pictures.want(kept ? catalog.site().stored() : catalog.site(),
 					url, activity.getResources()
-					.getDisplayMetrics().widthPixels / 4, ready);
+					.getDisplayMetrics().widthPixels / 4, !kept, ready);
 		}
 	}
 
@@ -873,7 +883,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		String place = Explore.place(level.path());
 		// The examples are on the phone. Everywhere else of Explore asks,
 		// also where nobody went in: at a first start, after a restart.
-		if (seen && !asked && !Explore.EXAMPLES.equals(place)) {
+		if (seen && !hold.asked && !Explore.EXAMPLES.equals(place)) {
 			look(true);
 		}
 		if (place == null) {
@@ -951,7 +961,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		}
 		return new Listing(subject.isEmpty()
 				? activity.getString(R.string.nav_examples)
-				: subject, activity.getString(R.string.nav_examples_line),
+				: listing.title(), activity.getString(R.string.nav_examples_line),
 				listing.readOnly(), listing.sortable(), listing.bar(),
 				listing.intro(), sections, listing.notice());
 	}
@@ -1016,8 +1026,12 @@ final class OtherShaders implements FolderSource.Decoration,
 			for (String name : Explore.SUBJECTS) {
 				List<Row> in = community(order, Others.subject(name));
 				if (!in.isEmpty()) {
-					folders.add(Others.folder(Others.subjectFolder(level, name,
-							holds(in.size())), in));
+					Row folder = Others.subjectFolder(level, name,
+							holds(in.size()));
+					String called = Kept.of(level.key()).called.get(name);
+					folders.add(Others.folder(called != null
+							? folder.called(called)
+							: folder, in));
 				}
 			}
 			if (!folders.isEmpty()) {
@@ -1046,7 +1060,8 @@ final class OtherShaders implements FolderSource.Decoration,
 		String line = line();
 		return new Listing(root
 				? activity.getString(R.string.nav_community)
-				: onPhone ? activity.getString(R.string.nav_kept) : below,
+				: onPhone ? activity.getString(R.string.nav_kept)
+				: listing.title(),
 				line != null
 						? line
 						: activity.getString(communityLine(onPhone,
@@ -1212,6 +1227,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		boolean others = catalog.isKnown();
 		Site.Failure failure = catalog.failure();
 		String loading = loading();
+		String answered = answered();
 		if (loading != null) {
 			return loading;
 		} else if (answered != null) {

@@ -69,10 +69,18 @@ public class SystemBarMetrics {
 			@Nullable final View navbar,
 			@Nullable final View content,
 			@Nullable final Rect windowInsets) {
+		boolean[] tookRoom = {false};
 		ViewCompat.setOnApplyWindowInsetsListener(mainLayout, (v, insets) -> {
 			if (SoftKeyboard.holdsRoom(v, insets)) {
 				// Nor do the views in it hear of them.
 				return WindowInsetsCompat.CONSUMED;
+			}
+			// What steps aside for a keyboard is decided as this is
+			// measured, and one that floats changes no inset.
+			boolean takesRoom = SoftKeyboard.takesRoom(v);
+			if (takesRoom != tookRoom[0]) {
+				tookRoom[0] = takesRoom;
+				v.requestLayout();
 			}
 			// Bars that are hidden, as in Full screen, count as well: the
 			// screen is laid out for them while it is gone, so that it
@@ -99,17 +107,10 @@ public class SystemBarMetrics {
 				toolbar.setPadding(cutout.left, bars.top,
 						cutout.right, toolbar.getPaddingBottom());
 			}
-			// Find, in the toolbar's place, once it was made.
-			View find = mainLayout.findViewById(R.id.find_bar);
-			if (find != null) {
-				find.setPadding(cutout.left, bars.top,
-						cutout.right, find.getPaddingBottom());
-			}
-			// The row of the shader's name keeps out of the cutout as the
-			// toolbar does, its ground reaching the edge.
+			// They keep out of the cutout, their grounds reaching the edge.
 			for (View view : new View[]{content,
+					mainLayout.findViewById(R.id.find_bar),
 					mainLayout.findViewById(R.id.conflict_bar),
-					mainLayout.findViewById(R.id.step_row),
 					mainLayout.findViewById(R.id.shown_line)}) {
 				if (view != null) {
 					view.setPadding(cutout.left, 0, cutout.right, 0);
@@ -122,13 +123,11 @@ public class SystemBarMetrics {
 			}
 			// Behind the status bar while the toolbar is not there.
 			if (statusbar != null) {
-				statusbar.getLayoutParams().height = bars.top;
-				statusbar.requestLayout();
+				setHeight(statusbar, bars.top);
 			}
 
 			if (navbar != null) {
-				navbar.getLayoutParams().height = bottom;
-				navbar.requestLayout();
+				setHeight(navbar, bottom);
 			}
 
 			return insets;
@@ -143,14 +142,27 @@ public class SystemBarMetrics {
 		}
 	}
 
+	// Asks for a layout only for another height: Android 6 and 9 hand on
+	// the same insets as the bars come or go, after measuring, and what a
+	// view asks for then is lost, with all that is asked for below it.
+	private static void setHeight(@NonNull View view, int height) {
+		ViewGroup.LayoutParams params = view.getLayoutParams();
+		if (params.height != height) {
+			params.height = height;
+			view.setLayoutParams(params);
+		}
+	}
+
 	/**
 	 * The camera cutout at the sides beyond the system bars: in
 	 * landscape it is at a side, outside them. Views keep their content
-	 * out of it, but not their backgrounds.
+	 * out of it, but not their backgrounds. Bars that Full screen hides
+	 * count as well, so that nothing is laid out anew for them.
 	 */
 	@NonNull
 	public static Insets cutoutBesideBars(@NonNull WindowInsetsCompat insets) {
-		Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+		Insets bars = insets.getInsetsIgnoringVisibility(
+				WindowInsetsCompat.Type.systemBars());
 		Insets cutout = insets.getInsets(
 				WindowInsetsCompat.Type.displayCutout());
 		return Insets.of(Math.max(0, cutout.left - bars.left), 0,
@@ -172,6 +184,17 @@ public class SystemBarMetrics {
 				? insets.getSystemWindowInsetBottom()
 				: insets.getInsets(WindowInsetsCompat.Type.systemBars() |
 						WindowInsetsCompat.Type.ime()).bottom;
+	}
+
+	/**
+	 * Return what the navigation bar takes at the bottom of a sheet: nothing
+	 * where a keyboard covers it, as one that floats does not.
+	 */
+	public static int navigationInset(@NonNull WindowInsetsCompat insets) {
+		return insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > 0
+				? 0
+				: insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+						.bottom;
 	}
 
 	private static boolean resizes(@NonNull View view) {

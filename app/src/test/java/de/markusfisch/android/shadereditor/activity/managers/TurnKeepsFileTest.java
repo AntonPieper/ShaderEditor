@@ -1,20 +1,22 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
 import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
-
-import androidx.preference.PreferenceManager;
 
 import org.junit.After;
 import org.junit.Before;
@@ -36,18 +38,16 @@ import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
+import de.markusfisch.android.shadereditor.widget.ShaderView;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
-import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
-import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FindBar;
@@ -71,7 +71,6 @@ public class TurnKeepsFileTest {
 
 	@Before
 	public void start() throws IOException {
-		autoSave(false);
 		// There is a file for the start to open, whatever the database has.
 		folder = ReflectionHelpers.callInstanceMethod(new Projects(
 				RuntimeEnvironment.getApplication()).library(), "folder");
@@ -86,11 +85,11 @@ public class TurnKeepsFileTest {
 	@After
 	public void end() {
 		letGo();
-		autoSave(true);
 	}
 
 	@Test
-	public void theFileIsThereWithWhatWasTypedAndItsQuality() {
+	public void theFileIsThereWithWhatWasTypedAndItsQuality()
+			throws IOException {
 		Document document = document();
 		document.replace(0, 0, Text.of("// typed\n"));
 		file().setQuality(.5f);
@@ -110,8 +109,11 @@ public class TurnKeepsFileTest {
 		letGo();
 		work();
 		assertShows(document);
-		document.undo();
+		// The turn saved it, and Undo leads back over that.
 		assertFalse(file().isModified());
+		assertEquals("// typed\n" + CODE, read(onDisk()));
+		document.undo();
+		assertEquals(CODE, document.text().toString());
 	}
 
 	@Test
@@ -140,7 +142,7 @@ public class TurnKeepsFileTest {
 		screen = screens.build(MainActivity.class).create(state).start()
 				.restoreInstanceState(state).postCreate(state).resume()
 				.visible();
-		until(() -> file() != null);
+		until("a file open", () -> file() != null);
 		work();
 		assertTrue(editor().isCodeVisible());
 	}
@@ -230,7 +232,7 @@ public class TurnKeepsFileTest {
 		assertTrue(onDisk().delete());
 		screen.recreate();
 		assertShows(document);
-		until(() -> {
+		until("the bar of the deleted file", () -> {
 			TextView bar = screen.get().findViewById(R.id.conflict_text);
 			return bar != null && gone.contentEquals(bar.getText());
 		});
@@ -247,7 +249,7 @@ public class TurnKeepsFileTest {
 		screen.recreate();
 		assertShows(document);
 		letGo();
-		until(() -> written.equals(document.text().toString()));
+		until("the text written", () -> written.equals(document.text().toString()));
 		assertFalse(file().isModified());
 	}
 
@@ -289,10 +291,46 @@ public class TurnKeepsFileTest {
 		assertEquals(.5f, ((NothingOpen) library().open()).state().quality(),
 				0f);
 		letGo();
-		until(() -> file() != null);
+		until("a file open", () -> file() != null);
 		assertEquals(path, file().getPath());
 		assertEquals(text, document().text().toString());
-		assertTrue(file().isModified());
+		assertFalse(file().isModified());
+	}
+
+	// A file whose doc comments stand as pages is given to the editor once
+	// those are made: what is asked for last is what shows.
+	@Test
+	public void aFileWithPagesShowsWithThemAlsoAfterATurn()
+			throws IOException {
+		String docs = "/**\n * # Name\n * Some words.\n */\n" + CODE;
+		write(new File(folder, "a.frag"), docs + "// a\n");
+		write(new File(folder, "b.frag"), docs + "// b\n");
+		open("a.frag");
+		assertTrue(hidesFirstLine());
+		open("b.frag");
+		hold();
+		screen.recreate();
+		assertEquals("b.frag", file().getPath().toString());
+		until("its page", this::hidesFirstLine);
+		letGo();
+		work();
+		// Both are in memory or not: the last one wins.
+		files().switchTo(ProjectPath.parse("a.frag").value());
+		files().switchTo(ProjectPath.parse("main.frag").value());
+		until("main.frag", () ->
+				file().getPath().toString().equals("main.frag"));
+		work();
+		assertEquals("main.frag", file().getPath().toString());
+		assertEquals(CODE, document().text().toString());
+		assertFalse(hidesFirstLine());
+	}
+
+	private boolean hidesFirstLine() {
+		View view = screen.get().findViewById(R.id.code_view);
+		// As before each frame, which is when the pages come in.
+		view.computeScroll();
+		return ReflectionHelpers.<Boolean>callInstanceMethod(view, "hides",
+				ClassParameter.from(int.class, 0));
 	}
 
 	// The folder of a tap that a turn cut was open already, its file not.
@@ -309,12 +347,8 @@ public class TurnKeepsFileTest {
 		ProjectHolds holds = field(library(), "holds");
 		assertNull(holds.held(other));
 		files().open(other, ProjectPath.parse("theirs.frag").value(), false);
-		for (int i = 0; i < 500 && holds.held(other) == null; ++i) {
-			storage().submit(() -> {
-			}).get();
-			Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
-		}
-		assertTrue(holds.held(other) != null);
+		Screens.untilJust("the other folder held",
+				() -> holds.held(other) != null);
 		assertEquals("main.frag", file().getPath().toString());
 		hold();
 		screen.recreate();
@@ -325,7 +359,7 @@ public class TurnKeepsFileTest {
 		screen.pause().stop().destroy();
 		work();
 		screen = screens.build(MainActivity.class).setup();
-		until(() -> file() != null);
+		until("a file open", () -> file() != null);
 		work();
 		assertEquals("main.frag", file().getPath().toString());
 	}
@@ -344,7 +378,7 @@ public class TurnKeepsFileTest {
 		from.putString("page_key", key);
 		from.putString("page_path", "a.md");
 		tap("b.md", from);
-		until(() -> file().getPath().toString().equals("b.md"));
+		until("b.md open", () -> file().getPath().toString().equals("b.md"));
 		work();
 		assertFalse(editor().isCodeVisible());
 		assertFalse(wayBack().isEmpty());
@@ -366,6 +400,81 @@ public class TurnKeepsFileTest {
 		assertEquals("main.frag", file().getPath().toString());
 		assertTrue(editor().isCodeVisible());
 		assertTrue(wayBack().isEmpty());
+	}
+
+	// Behind a text that cannot change the picture there is none.
+	@Test
+	public void onlyTextThatMakesThePictureStandsOverIt()
+			throws IOException {
+		write(new File(folder, "a.md"), "# A\n");
+		write(new File(folder, "b.wgsl"), "// b\n");
+		for (int i = 0; i < 2; ++i) {
+			open("a.md");
+			assertGround(true);
+			// Its page.
+			library().toggleCode();
+			assertGround(true);
+			library().toggleCode();
+			open("b.wgsl");
+			assertGround(true);
+			// Hidden, as under the controls, the picture is in sight.
+			library().toggleCode();
+			assertGround(false);
+			library().toggleCode();
+			assertGround(true);
+			open("main.frag");
+			assertGround(false);
+			open("a.md");
+			fullScreen().start();
+			work();
+			assertGround(false);
+			fullScreen().end();
+			work();
+			assertGround(true);
+			screen.recreate();
+			work();
+			assertGround(true);
+			open("main.frag");
+		}
+	}
+
+	private FullScreen fullScreen() {
+		Frame frame = field(library(), "frame");
+		return frame.fullScreen();
+	}
+
+	@Test
+	public void noRateIsClaimedWhileThePictureRests() throws IOException {
+		write(new File(folder, "a.md"), "# A\n");
+		Frame ui = field(library(), "frame");
+		ui.setFrameRate("60 fps");
+		work();
+		TextView line = screen.get().findViewById(R.id.bar_line);
+		assertEquals("60 fps", String.valueOf(line.getText()));
+		open("a.md");
+		ui.setFrameRate("60 fps");
+		work();
+		assertNotEquals("60 fps", String.valueOf(line.getText()));
+		open("main.frag");
+		ui.setFrameRate("60 fps");
+		work();
+		assertEquals("60 fps", String.valueOf(line.getText()));
+	}
+
+	private void assertGround(boolean opaque) {
+		ShaderView picture = screen.get().findViewById(R.id.preview);
+		assertEquals(opaque, (boolean) ReflectionHelpers.getField(picture,
+				"unseen"));
+		Drawable ground = screen.get().findViewById(R.id.main_layout)
+				.getBackground();
+		if (opaque) {
+			assertEquals(255, ((ColorDrawable) ground).getAlpha());
+		} else {
+			// Not a clear one, which would still be drawn over the picture;
+			// it goes with the code it stands under.
+			assertTrue(ground == null ||
+					!screen.get().findViewById(R.id.main_layout).isShown());
+		}
 	}
 
 	private Back<?> wayBack() {
@@ -391,7 +500,7 @@ public class TurnKeepsFileTest {
 		Projects.Opened[] got = {null};
 		new Projects(RuntimeEnvironment.getApplication()).openDirectory(dir,
 				opened -> got[0] = opened);
-		until(() -> got[0] != null);
+		until("the project of the folder", () -> got[0] != null);
 		String id = got[0].project().id();
 		got[0].project().close();
 		work();
@@ -433,13 +542,6 @@ public class TurnKeepsFileTest {
 		}
 	}
 
-	private void until(BooleanSupplier done) {
-		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
-			round();
-		}
-		assertTrue(done.getAsBoolean());
-	}
-
 	private static void round() {
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		try {
@@ -453,13 +555,6 @@ public class TurnKeepsFileTest {
 
 	private static ExecutorService storage() {
 		return ReflectionHelpers.getStaticField(Projects.class, "QUEUE");
-	}
-
-	private static void autoSave(boolean on) {
-		var app = RuntimeEnvironment.getApplication();
-		PreferenceManager.getDefaultSharedPreferences(app).edit()
-				.putBoolean(Preferences.AUTO_SAVE, on).commit();
-		ShaderEditorApp.preferences.update(app);
 	}
 
 	private static <T> T field(Object of, String name) {
@@ -501,7 +596,7 @@ public class TurnKeepsFileTest {
 	private void open(String key, String name) {
 		ProjectPath path = ProjectPath.parse(name).value();
 		files().open(key, path, false);
-		until(() -> key.equals(files().key()) &&
+		until("the file opened", () -> key.equals(files().key()) &&
 				path.equals(file().getPath()));
 	}
 

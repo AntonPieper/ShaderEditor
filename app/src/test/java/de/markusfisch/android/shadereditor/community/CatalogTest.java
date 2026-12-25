@@ -757,6 +757,28 @@ public class CatalogTest {
 		assertTrue(catalog.isKept(catalog.find("anna/A")));
 	}
 
+	@Test
+	public void aLibraryOfSomebodyHiddenIsNotListed() throws Exception {
+		String libraries = ",\"libraries\":[" + String.join(",",
+				library("anna/noise", ""), library("carl/fog", ""),
+				library("dora/sdf", "\"carl/sdf\"")) + "]}";
+		String list = all("anna/A 1");
+		server.on(ALL, list.substring(0, list.length() - 1) + libraries);
+		shelf.hide("carl");
+		assertEquals(List.of(), catalog.libraries());
+		look(true);
+		List<String> ids = new ArrayList<>();
+		for (Index.ListedLibrary one : catalog.libraries()) {
+			ids.add(one.id());
+		}
+		assertEquals(List.of("anna/noise"), ids);
+	}
+
+	private static String library(String id, String was) {
+		return "{\"id\":\"" + id + "\",\"line\":\"\",\"author\":\"x\"," +
+				"\"was\":[" + was + "]}";
+	}
+
 	// One shader or all of an author are gone from every list at once and
 	// come back as they went; the address to report one names it.
 	@Test

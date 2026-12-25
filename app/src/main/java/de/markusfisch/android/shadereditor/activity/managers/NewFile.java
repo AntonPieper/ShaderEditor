@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Creates a shader, an empty file or a folder in a folder opened
@@ -150,7 +151,8 @@ final class NewFile {
 		holds.look(key, opened -> {
 			OpenProject looked = opened.project();
 			if (looked == null) {
-				fail(ask, opened.problem());
+				fail(ask, opened.problem() != null
+						? SaidWords.of(context, opened.problem()) : null);
 				return;
 			} else if (ask != asked || sheet == null) {
 				holds.release(looked);
@@ -173,9 +175,10 @@ final class NewFile {
 		}
 		// One at a time: Create waits until this is made or failed.
 		asking.setBusy(true);
-		// A vertex shader is part of a pass, no shader of the library.
+		// The library names its copy of the template .frag: another ending,
+		// as of a vertex shader or of code to include, is written as typed.
 		if (kind == NewSheet.Kind.SHADER && folder == null && reads == null &&
-				ShaderLanguage.passOf(name) == null &&
+				name.endsWith(ShaderLanguage.PASS) &&
 				holds.projects().isLibrary(at)) {
 			newShader(asking, in, at, name);
 			return;
@@ -196,7 +199,8 @@ final class NewFile {
 					return LibraryAdding.create(files, path,
 							Resources.loadRawResource(app, R.raw.new_library),
 							Resources.loadRawResource(app,
-									R.raw.new_library_main));
+									R.raw.new_library_main).replace("%s",
+									path.getFileName()));
 				} catch (IOException e) {
 					return new ProjectStore.Refused(
 							ProjectStore.Refusal.FAILED, e.getMessage());
@@ -218,7 +222,7 @@ final class NewFile {
 			boolean waiting = sheet == asking;
 			if (change instanceof ProjectStore.Refused refused) {
 				failed(waiting ? asking : null, context.getString(
-						R.string.nav_cannot_create, name, refused.reason()));
+						R.string.nav_cannot_create, name, SaidWords.of(context, refused.said())));
 				return;
 			}
 			if (waiting) {
@@ -299,7 +303,8 @@ final class NewFile {
 			boolean waiting = sheet == asking;
 			if (made.path() == null) {
 				failed(waiting ? asking : null, context.getString(
-						R.string.nav_cannot_create, name, made.problem()));
+						R.string.nav_cannot_create, name,
+						SaidWords.of(context, made.problem())));
 				return;
 			} else if (made.problem() != null) {
 				// Its quality and picture once more; the file is there.
@@ -355,7 +360,8 @@ final class NewFile {
 			OpenProject looked = opened.project();
 			if (looked == null) {
 				failed(null, context.getString(R.string.nav_cannot_create,
-						made.path().getFileName(), opened.problem()));
+						made.path().getFileName(),
+						SaidWords.of(context, opened.problem())));
 				return;
 			}
 			looked.refresh(reread -> {
@@ -413,10 +419,10 @@ final class NewFile {
 		if (ask != asked || sheet == null) {
 			return;
 		} else if (items.problem() != null) {
-			sheet.fail(items.problem());
+			sheet.refuseFolder(SaidWords.of(context, items.said()));
 			return;
 		} else if (!creates) {
-			sheet.fail(context.getString(R.string.nav_cannot_change_folder));
+			sheet.refuseFolder(context.getString(R.string.nav_cannot_change_folder));
 			return;
 		}
 		List<String> names = new ArrayList<>();
@@ -441,7 +447,7 @@ final class NewFile {
 
 	private void fail(int ask, @Nullable String problem) {
 		if (ask == asked && sheet != null) {
-			sheet.fail(problem != null ? problem : "");
+			sheet.refuseFolder(problem != null ? problem : "");
 		}
 	}
 

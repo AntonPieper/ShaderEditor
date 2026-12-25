@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * What was read of all the folders of a place, by its key, and what the
@@ -21,12 +22,23 @@ public final class Kept {
 	public volatile Contents known;
 	/** What the last walk listed, or null. */
 	public volatile List<OpenProject.Item> items;
+	/**
+	 * What folders are called in the reader's language, by their paths, as
+	 * the last walk read it.
+	 */
+	public Map<String, String> called = Map.of();
 	/** The files saved here since, by time. */
 	public final Map<String, Long> touched = new ConcurrentHashMap<>();
+	/** What each manifest named when it was read, by its path. */
+	public final Map<String, Named> named = new ConcurrentHashMap<>();
 	/** Whether there was more than it reads: nothing is known then. */
 	public boolean tooMuch;
 	/** What the folders hold and what the first level says of it. */
 	public final Holdings holdings = new Holdings();
+
+	/** The shader the manifest at file names, null where it is not valid. */
+	public record Named(OpenProject.Item file, ProjectPath entry) {
+	}
 
 	private Kept() {
 	}

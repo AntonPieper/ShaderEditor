@@ -19,7 +19,6 @@ import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
-import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.storage.file.FileBasedConfig;
@@ -73,6 +72,9 @@ final class Changes {
 	}
 
 	record Author(String name, String mail) {
+		boolean known() {
+			return !name.isBlank() && !mail.isBlank();
+		}
 	}
 
 	// What a file held when it was read, by its size and time.
@@ -89,8 +91,10 @@ final class Changes {
 
 	/** The changes in folder; unsaved are paths in it, in NFC. */
 	static Look look(File folder, Set<String> unsaved) throws Repo.Failure {
-		try (Git git = open(folder)) {
+		try (Git git = repository(folder)) {
 			Repository repository = git.getRepository();
+			// The line under the path looks beside the queue.
+			Merge.over(repository);
 			ObjectId head = repository.resolve(Constants.HEAD);
 			Set<String> here = new HashSet<>();
 			return new Look(files(repository, head, unsaved, here,
@@ -115,14 +119,7 @@ final class Changes {
 				wanted.put(change.path(), change);
 			}
 			PersonIdent author = new PersonIdent(by.name(), by.mail());
-			// On the disk before the branch names it, or an empty battery
-			// leaves a branch without its commit. Not saved, so nothing
-			// else is slower for it.
-			StoredConfig config = repository.getConfig();
-			for (String files : List.of("fsyncObjectFiles", "fsyncRefFiles")) {
-				config.setBoolean(ConfigConstants.CONFIG_CORE_SECTION, null,
-						files, true);
-			}
+			keepWhole(repository);
 			Map<String, Seen> read = new HashMap<>();
 			DirCache tree;
 			ObjectId id;
@@ -195,16 +192,35 @@ final class Changes {
 
 	/** The repository in folder, where no merge is open. */
 	static Git open(File folder) throws IOException, Repo.Failure {
+		Git git = repository(folder);
+		try {
+			Merge.refuse(git.getRepository());
+			return git;
+		} catch (IOException | RuntimeException | Repo.Failure e) {
+			git.close();
+			throw e;
+		}
+	}
+
+	/**
+	 * What is written through repository from now on is on the disk before
+	 * the branch names it, or an empty battery leaves a branch without its
+	 * commit. Not saved, so nothing else is slower for it.
+	 */
+	static void keepWhole(Repository repository) {
+		StoredConfig config = repository.getConfig();
+		for (String files : List.of("fsyncObjectFiles", "fsyncRefFiles")) {
+			config.setBoolean(ConfigConstants.CONFIG_CORE_SECTION, null, files,
+					true);
+		}
+	}
+
+	/** The repository in folder. */
+	static Git repository(File folder) throws IOException, Repo.Failure {
 		if (!new File(folder, Constants.DOT_GIT).isDirectory()) {
 			throw new Repo.Failure(Repo.Problem.NO_REPOSITORY, null);
 		}
-		Git git = Git.open(folder);
-		if (git.getRepository().getRepositoryState() !=
-				RepositoryState.SAFE) {
-			git.close();
-			throw new Repo.Failure(Repo.Problem.MERGE_OPEN, null);
-		}
-		return git;
+		return Git.open(folder);
 	}
 
 	private static void edit(DirCacheEditor editor, Change change) {
@@ -225,7 +241,7 @@ final class Changes {
 		}
 	}
 
-	private static void advance(Repository repository, ObjectId head,
+	static void advance(Repository repository, ObjectId head,
 			ObjectId to, PersonIdent author, String title)
 			throws IOException {
 		RefUpdate update = repository.updateRef(Constants.HEAD);
@@ -409,7 +425,7 @@ final class Changes {
 		return free;
 	}
 
-	private static void insert(FileTreeIterator disk, ObjectId id,
+	static void insert(FileTreeIterator disk, ObjectId id,
 			ObjectInserter into) throws IOException, Repo.Failure {
 		try (InputStream in = disk.openEntryStream()) {
 			if (!into.insert(Constants.OBJ_BLOB, disk.getEntryContentLength(),
@@ -420,7 +436,7 @@ final class Changes {
 	}
 
 	// The commits of head that no branch of a remote has.
-	private static int waiting(Repository repository, ObjectId head)
+	static int waiting(Repository repository, ObjectId head)
 			throws IOException {
 		if (head == null || repository.getRemoteNames().isEmpty()) {
 			return 0;

@@ -205,7 +205,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 				member + text.substring(last.value.end);
 	}
 
-	private static String quoted(String text) {
+	static String quoted(String text) {
 		return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
 	}
 
@@ -317,6 +317,18 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 				!ProjectPath.isHidden(name) ? name : null;
 	}
 
+	/**
+	 * The main shader of folder, "" for the root, by the rule of SPEC 1:
+	 * entry, which a valid manifest in it names, else its main.frag; null
+	 * where that file is not there.
+	 */
+	public static ProjectPath mainShader(String folder, ProjectPath entry,
+			There there) {
+		ProjectPath main = entry != null ? entry
+				: folder.isEmpty() ? MAIN : ProjectPath.of(folder + "/" + MAIN);
+		return there.at(main) ? main : null;
+	}
+
 	/** The manifest of the folder that marker marks. */
 	static ProjectPath beside(ProjectPath marker) {
 		String folder = marker.getFolder();
@@ -334,8 +346,8 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 				: "{}\n").getBytes(StandardCharsets.UTF_8);
 	}
 
-	// Whether a file is at path, as the one who searches knows it.
-	interface There {
+	/** Whether a file is at path, as the one who searches knows it. */
+	public interface There {
 		boolean at(ProjectPath path);
 	}
 

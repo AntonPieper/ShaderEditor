@@ -8,8 +8,11 @@
 #ifndef LIB_COLOR_GLSL
 #define LIB_COLOR_GLSL
 
-// A colour for t that cycles once per 1.0: a + b * cos(2 pi (c t + d)),
-// per channel. Small changes of the four vectors give whole palettes.
+/// A colour for `t`: `a + b * cos(2 pi (c t + d))`, per channel.
+/// @param a the colour in the middle
+/// @param b how far it swings to each side
+/// @param c how often it repeats while `t` grows by 1
+/// @param d where in the swing each channel starts, 1 is a whole turn
 vec3 palette(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
 	return a + b * cos(6.2831853 * (c * t + d));
 }

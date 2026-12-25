@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -18,14 +19,12 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import de.markusfisch.android.shadereditor.R;
@@ -57,15 +56,6 @@ public class CommunityRemoveTest {
 
 	private static void idle() {
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
-	}
-
-	// Runs what the queues post until done.
-	private static void until(BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(0);
-		}
 	}
 
 	private Object library() {
@@ -127,20 +117,20 @@ public class CommunityRemoveTest {
 	// A file of the library, open as a version of the shader.
 	private void openTide() {
 		Projects projects = new Projects(screen.get());
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 		boolean[] written = {false};
 		projects.change(projects.libraryKey(), store -> {
 			store.write(ProjectPath.of("added.frag"), "void main() {}\n"
 					.getBytes(StandardCharsets.UTF_8), null);
 			return new ProjectStore.Done(null);
 		}, done -> written[0] = true);
-		until(() -> written[0]);
+		until("the files", () -> written[0]);
 		NavigationDrawer.Host host =
 				ReflectionHelpers.getField(drawer(), "host");
 		host.onOpenFile(projects.libraryKey(), ProjectPath.of("added.frag"),
 				false, null, null);
 		// The drawer hears of the file too: what it is told stays.
-		until(() -> isFileOpen() && ((ProjectFile) ReflectionHelpers
+		until("added.frag open", () -> isFileOpen() && ((ProjectFile) ReflectionHelpers
 				.getField(library(), "open")).getPath().toString()
 				.equals("added.frag"));
 		idle();
@@ -165,12 +155,12 @@ public class CommunityRemoveTest {
 
 		String undo = screen.get().getString(R.string.undo);
 		text(undo::equalsIgnoreCase).performClick();
-		until(this::isFileOpen);
+		until("a file open", this::isFileOpen);
 	}
 
 	@Test
 	public void removeAllSaysTheSizeAfterwardsNotInTheMenu() {
-		ReflectionHelpers.callInstanceMethod(drawer(), "showLookMenu",
+		ReflectionHelpers.callInstanceMethod(drawer(), "showLevelMenu",
 				ClassParameter.from(List.class, List.of(tide())));
 		idle();
 		assertNotNull(text("Remove all"::equals));

@@ -106,7 +106,7 @@ public final class LargeTextRun {
 		String[] problem = {null};
 		Document[] shown = {null};
 		project.load(path, ProjectStore.UNKNOWN, told -> {
-			problem[0] = told;
+			problem[0] = told == null ? null : told.english();
 			shown[0] = told == null ? project.show(path) : null;
 		});
 		disk.settle();
@@ -147,7 +147,7 @@ public final class LargeTextRun {
 			} else {
 				step("link " + round);
 				try {
-					PlanSource.of(made.plan().programs().get(0), 3,
+					PlanSource.of(made.plan().programs().get(0), 300,
 							new ArrayList<>());
 					drawn = built[0];
 				} catch (OutOfMemoryError e) {

@@ -22,9 +22,12 @@ import java.util.List;
 import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DatabaseContract.ShaderColumns;
 import de.markusfisch.android.shadereditor.database.DatabaseTable;
+import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
+import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.resource.Resources;
 
 public class ShaderDao {
@@ -153,6 +156,12 @@ public class ShaderDao {
 			}
 		}
 		return null;
+	}
+
+	/** The thumbnail of a shader that ran, or null: no placeholder. */
+	@Nullable
+	public byte[] getPicture(long id) {
+		return OldPlaceholder.real(appContext, getThumbnail(id));
 	}
 
 	public long getFirstShaderId() {
@@ -330,16 +339,23 @@ public class ShaderDao {
 			}
 
 			private void insertInitialShaders(SQLiteDatabase db) {
+				// Where shaders are files, the first one is the guide.
+				boolean guide = context.getResources()
+						.getBoolean(R.bool.project_mode);
 				try {
-					String defaultShader = Resources.loadRawResource(context,
-							R.raw.default_shader);
-					var defaultThumb = Resources.loadBitmapResource(context,
-							R.drawable.thumbnail_default);
-					insertShader(db,
-							defaultShader,
-							context.getString(R.string.default_shader),
-							defaultThumb,
+					long id = insertShader(db,
+							guide ? FirstSteps.text(context)
+									: Resources.loadRawResource(context,
+											R.raw.default_shader),
+							guide ? FirstSteps.title(context)
+									: context.getString(R.string.default_shader),
+							Resources.loadBitmapResource(context, guide
+									? R.drawable.thumbnail_first_steps
+									: R.drawable.thumbnail_default),
 							1f);
+					if (guide) {
+						ShaderEditorApp.preferences.setFirstStepsRow(id);
+					}
 				} catch (IOException e) {
 					// This should not happen with packaged resources.
 					Toast.makeText(context, "Failed to load initial shaders", Toast.LENGTH_SHORT).show();

@@ -8,8 +8,8 @@ interface Builder {
 	Builder IN_PLACE = (link, glesVersion, told) -> link.run(false);
 
 	// GL thread, whose context, of this OpenGL ES major version, is
-	// current. Has link run, here or on another thread; told is run there
-	// once it is done, not when it is done on return.
+	// current. Has link run, here or on another thread, or rehearsed on
+	// another; told is run there after, not when it is done on return.
 	void build(@NonNull PlanLink link, int glesVersion,
 			@NonNull Runnable told);
 }

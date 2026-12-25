@@ -13,8 +13,10 @@ import org.junit.Test;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -29,8 +31,16 @@ public class BuildBesideTest {
 	// What waits for the compiler, of all engines.
 	private final ArrayDeque<Runnable> compiler = new ArrayDeque<>();
 	private final List<String> told = new ArrayList<>();
+	// Of a context that shares nothing.
+	private final ProgramCounter apart = new ProgramCounter();
+	private Way way = link -> link.run(true);
 	private ShaderEngine engine;
 	private int asked;
+	private int warmedBefore;
+
+	private interface Way {
+		void make(@NonNull PlanLink link);
+	}
 
 	@Before
 	public void show() {
@@ -43,13 +53,14 @@ public class BuildBesideTest {
 		assertShows("1");
 		device.compiled.clear();
 		asked = 0;
+		warmedBefore = warmed();
 	}
 
 	@NonNull
 	private ShaderEngine engine() {
 		var engine = new ShaderEngine(UniformSourcesTest.HOST, device,
 				(link, glesVersion, done) -> compiler.add(() -> {
-					link.run(true);
+					way.make(link);
 					done.run();
 				}));
 		engine.setRenderRequester(() -> ++asked);
@@ -313,6 +324,141 @@ public class BuildBesideTest {
 		assertEquals(HostDirective.Blend.ADD, draw.blend());
 	}
 
+	// ANGLE: made apart first, then where it is drawn, one a frame.
+	@Test
+	public void apartItIsRehearsedAndThenMadeOneAFrame() {
+		rehearses();
+		set("2");
+		assertShows("1");
+		compile();
+		assertEquals(0, compiled());
+		assertEquals(PASSES, count(apart.compiled));
+		assertEquals(PASSES, apart.draws.size());
+		// All it made is gone, and none of it is taken for one of here.
+		assertEquals(0, apart.there.size());
+		assertEquals(Set.of(), apart.live);
+		for (int i = 1; i < PASSES; ++i) {
+			asked = 0;
+			assertShows("1");
+			assertEquals(i, compiled());
+			assertEquals(i, warmed());
+			assertTrue(asked > 0);
+		}
+		assertShows("2");
+		assertEquals(PASSES, compiled());
+		assertEquals(PASSES, warmed());
+		assertEquals(PASSES, there());
+		assertEquals(PASSES, count(apart.compiled));
+	}
+
+	@Test
+	public void apartAnEditMakesOnlyWhatItChanged() {
+		rehearses();
+		engine.setPlan(project("1", "// edited"), 1f, "", null);
+		engine.drawFrame();
+		compile();
+		assertEquals(1, count(apart.compiled));
+		assertEquals(1, apart.draws.size());
+		assertShows("1");
+		assertEquals(1, compiled());
+		assertEquals(1, warmed());
+		assertEquals(PASSES, there());
+	}
+
+	// Replaced while it is rehearsed, and after each program made here.
+	@Test
+	public void apartANewerEditStopsIt() {
+		rehearses();
+		set("2");
+		engine.drawFrame();
+		apart.meanwhile = () -> set("3");
+		compile();
+		apart.meanwhile = () -> {
+		};
+		assertEquals(1, count(apart.compiled));
+		for (int at = 1; at < PASSES; ++at) {
+			assertShows("1");
+			compile();
+			device.compiled.clear();
+			for (int i = 0; i < at; ++i) {
+				assertShows("1");
+			}
+			assertEquals(at, compiled());
+			set("" + (3 + at));
+		}
+		assertShows("1");
+		assertEquals(PASSES, there());
+		compile();
+		for (int i = 1; i < PASSES; ++i) {
+			assertShows("1");
+		}
+		assertShows("" + (2 + PASSES));
+		assertEquals(PASSES, there());
+		assertEquals(List.of(), told);
+	}
+
+	@Test
+	public void apartABuildThatFailsIsToldOnceForEachPass() {
+		rehearses();
+		set("not_compiled");
+		engine.drawFrame();
+		compile();
+		assertEquals(List.of(), told);
+		for (int i = 0; i < PASSES; ++i) {
+			assertShows("1");
+		}
+		assertEquals("not_compiled", told.get(0));
+		assertEquals(PASSES, Collections.frequency(told, "not_compiled"));
+		assertEquals(PASSES, there());
+	}
+
+	// Home while it is rehearsed, and between two programs made here.
+	@Test
+	public void apartTheContextIsLostMeanwhile() {
+		rehearses();
+		for (int made = 0; made < PASSES; ++made) {
+			var name = "a" + made;
+			set(name);
+			engine.drawFrame();
+			if (made == 0) {
+				apart.meanwhile = this::lose;
+			}
+			compile();
+			apart.meanwhile = () -> {
+			};
+			for (int i = 0; i < made; ++i) {
+				engine.drawFrame();
+			}
+			if (made > 0) {
+				lose();
+			}
+			device.there.clear();
+			engine.onContextCreated(3);
+			engine.onSurfaceChanged(8, 4);
+			engine.drawFrame();
+			compile();
+			for (int i = 1; i < PASSES; ++i) {
+				engine.drawFrame();
+			}
+			assertShows(name);
+			assertEquals(PASSES, there());
+		}
+		assertEquals(List.of(), told);
+	}
+
+	private void rehearses() {
+		way = link -> link.rehearse(apart);
+	}
+
+	// Draws nobody sees, where the picture is drawn.
+	private int warmed() {
+		int count = 0;
+		for (var draw : device.draws) {
+			count += draw.viewport().equals("1x1") ? 1 : 0;
+		}
+		return count - warmedBefore;
+	}
+
 	// Of the picture: the surface's own program comes with the context.
 	private int compiled() {
 		return count(device.compiled);
@@ -362,7 +508,8 @@ public class BuildBesideTest {
 		var programs = new HashSet<Integer>();
 		for (var draw : device.draws.subList(from, device.draws.size())) {
 			var text = device.there.get(draw.program());
-			if (text != null && text.contains("NAME")) {
+			if (text != null && text.contains("NAME") &&
+					!draw.viewport().equals("1x1")) {
 				assertTrue(name, text.contains("/" + name + "/"));
 				programs.add(draw.program());
 			}

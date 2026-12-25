@@ -12,14 +12,14 @@ import de.markusfisch.android.shadereditor.syntax.ShaderStage;
  * What the editor offers in the lines that name files to the host: the
  * files of a folder in the path of {@code #pragma se input "},
  * {@code #pragma se sound "},
- * {@code #include "}, {@code initial="} and {@code size="}, then the options the line
- * can take and their values. Only the caret's line is read, and the
+ * {@code #include "}, {@code initial="}, {@code size="} and {@code where="}, then the
+ * options the line can take and their values. Only the caret's line is read, and the
  * folder's names as a listing has them; no file is read. The keys and
  * values are those {@link HostDirective} reads.
  */
 public final class HostCompletion {
 	public enum Kind {
-		INPUT, INCLUDE, INITIAL, SOUND, LOOP, SIZE;
+		INPUT, INCLUDE, INITIAL, SOUND, ASK, LOOP, SIZE, WHERE;
 
 		// Whether what it names is a picture, or draws one.
 		public boolean isPicture() {
@@ -101,17 +101,18 @@ public final class HostCompletion {
 			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> PASS_OPTIONS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
-			"orientation");
+			HostDirective.WHERE_KEY, "orientation");
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "pass",
-			"output", "loop", "control", "draw", "sound");
+			"output", "loop", "control", "draw", "sound", "ask");
 	// What a pass reads of itself, in most of them.
 	private static final String BEFORE = HostDirective.SELF +
 			" frame=previous";
 	private static final List<String> TURNS = List.of("2", "4", "8", "16");
 	private static final String INITIAL = "initial=\"";
 	private static final String SIZE = "size=\"";
+	private static final String WHERE = HostDirective.WHERE_KEY + "=\"";
 	private static final String UP = "../";
 
 	private HostCompletion() {
@@ -144,6 +145,7 @@ public final class HostCompletion {
 				commands.remove("output");
 				commands.remove("loop");
 				commands.remove("sound");
+				commands.remove("ask");
 			}
 			if (stage != ShaderStage.VERTEX) {
 				commands.remove("draw");
@@ -518,12 +520,12 @@ public final class HostCompletion {
 			ProjectParseResult<ProjectPath> named = ProjectPath.parse(
 					folder != null ? folder + "/" + n : n);
 			if ((path.kind == Kind.INPUT || path.kind == Kind.LOOP ||
-					path.kind == Kind.SIZE) &&
+					path.kind == Kind.SIZE || path.kind == Kind.WHERE) &&
 					named.isSuccess() &&
 					ShaderLanguage.passFile(named.value())
 							.equals(ShaderLanguage.passFile(file))) {
 				// A pass reads itself as self, its vertex shader too, and
-				// has no size of its own to take.
+				// has neither a size nor tiles of its own to take.
 				continue;
 			}
 			// The options are offered after the closing quote.
@@ -556,8 +558,9 @@ public final class HostCompletion {
 					? -1
 					: name.toLowerCase(Locale.ROOT).endsWith(
 					ShaderLanguage.INCLUDE) ? 0 : 1;
-		} else if (picture && (kind == Kind.SOUND || kind == Kind.LOOP ||
-				kind == Kind.SIZE)) {
+		} else if (picture && (kind == Kind.SOUND || kind == Kind.ASK ||
+				kind == Kind.LOOP ||
+				kind == Kind.SIZE || kind == Kind.WHERE)) {
 			return -1;
 		}
 		return Naming.namesShader(name) ? 0 : picture ? 1 : -1;
@@ -565,7 +568,7 @@ public final class HostCompletion {
 
 	private static Offer options(String line, int column, Token at,
 			Tokens tokens) {
-		if (tokens.command.equals("sound")) {
+		if (tokens.command.equals("sound") || tokens.command.equals("ask")) {
 			return new Offer(List.of(), 0);
 		}
 		if (tokens.command.equals("loop")) {
@@ -587,7 +590,8 @@ public final class HostCompletion {
 			if (fits(key, tokens)) {
 				// Beside a share, a size is the one of a file.
 				keys.add(key + (key.equals("initial") || key.equals("choices")
-						|| key.equals("size") && tokens.has("scale")
+						|| key.equals(HostDirective.WHERE_KEY) ||
+						key.equals("size") && tokens.has("scale")
 						? "=\"" : "="));
 			}
 		}
@@ -614,6 +618,8 @@ public final class HostCompletion {
 				case "scale" -> !tokens.has("size") ||
 						tokens.path != null && tokens.path.kind == Kind.SIZE;
 				case "order" -> tokens.has("levels");
+				case "levels" -> !tokens.has(HostDirective.WHERE_KEY);
+				case HostDirective.WHERE_KEY -> !tokens.has("levels");
 				default -> true;
 			};
 		}
@@ -658,7 +664,7 @@ public final class HostCompletion {
 			case "scale" -> List.of("1", "0.5", "0.25", "0.125", "0.0625",
 					"0.03125");
 			// Pixels are typed; the quote starts the name of a pass.
-			case "size" -> List.of("\"");
+			case "size", HostDirective.WHERE_KEY -> List.of("\"");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
 			case "steps" -> List.of("32", "16", "8", "4", "2");
 			case "levels" -> List.of("10", "8", "6", "4", "2");
@@ -845,6 +851,9 @@ public final class HostCompletion {
 			} else if (index == 2 && quote == start &&
 					"sound".equals(word(1))) {
 				path = new Path(Kind.SOUND, quote + 1, end, close >= 0);
+			} else if (index == 2 && quote == start &&
+					"ask".equals(word(1))) {
+				path = new Path(Kind.ASK, quote + 1, end, close >= 0);
 			} else if (index > 2 && quote == start &&
 					"loop".equals(word(1))) {
 				path = new Path(Kind.LOOP, quote + 1, end, close >= 0);
@@ -855,6 +864,10 @@ public final class HostCompletion {
 					quote == start + SIZE.length() - 1 &&
 					"pass".equals(word(1))) {
 				path = new Path(Kind.SIZE, quote + 1, end, close >= 0);
+			} else if (index >= 2 && line.startsWith(WHERE, start) &&
+					quote == start + WHERE.length() - 1 &&
+					"pass".equals(word(1))) {
+				path = new Path(Kind.WHERE, quote + 1, end, close >= 0);
 			}
 		}
 

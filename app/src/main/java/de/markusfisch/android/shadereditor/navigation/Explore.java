@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
  * Explore, two places that are built alike: the examples that come with
@@ -133,7 +134,7 @@ public final class Explore {
 						: KEPT.equals(place) ? Row.Picture.Icon.KEPT
 						: Row.Picture.Icon.COMMUNITY,
 				null, 0, false, false, false, Row.Picture.Spoken.FOLDER,
-				trailing, new Row.Inside(false, true, false, pictures)),
+				trailing, new Row.Inside(false, true, null, pictures)),
 				name, detail, 0, root != null ? root.enter(place) : null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
@@ -164,7 +165,7 @@ public final class Explore {
 	/**
 	 * The sections of the root of Explore or of one subject as the
 	 * folders list them, with each example one shader called by its
-	 * folder, saying example under its name. The root gets its subjects
+	 * folder and saying its README's sentence. The root gets its subjects
 	 * under folders and, after them, all: every example once, by name.
 	 *
 	 * @param all      the shaders read below the root, or null while
@@ -173,7 +174,7 @@ public final class Explore {
 	 */
 	public static List<Listing.Section> level(List<Listing.Section> sections,
 			boolean root, List<Contents.Entry> all,
-			Map<String, byte[]> pictures, String folders, String every) {
+			Map<String, Shot> pictures, String folders, String every) {
 		List<Listing.Section> made = new ArrayList<>();
 		for (Listing.Section section : sections) {
 			List<Row> rows = new ArrayList<>();
@@ -217,13 +218,15 @@ public final class Explore {
 				SUBJECTS.contains(row.key().substring(0, slash));
 	}
 
-	private static Row example(Row folder, Map<String, byte[]> pictures) {
-		String main = folder.key() + "/" + ProjectManifest.MAIN;
-		byte[] png = pictures.get(main);
-		Row.Inside inside = folder.picture().inside();
-		if (png == null && inside != null && !inside.shown().isEmpty()) {
-			png = inside.shown().get(0).picture().png();
-		}
-		return Latest.row(new Contents.Entry(main, false, 0), png, null);
+	private static Row example(Row folder, Map<String, Shot> pictures) {
+		String main = folder.main() != null
+				? folder.main()
+				: folder.key() + "/" + ProjectManifest.MAIN;
+		Shot shot = pictures.get(main);
+		Row row = Latest.row(new Contents.Entry(main, false, 0, folder.key()),
+				shot != null ? shot : folder.picture().shot(), null);
+		return folder.picture().said()
+				? row.says(folder.detail())
+				: row;
 	}
 }

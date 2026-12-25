@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
@@ -58,7 +59,7 @@ public final class OpenProject {
 	}
 
 	// reason says why the storage is not available, else null.
-	public record Storage(Access access, String reason) {
+	public record Storage(Access access, Said reason) {
 	}
 
 	public static final class Build {
@@ -161,11 +162,21 @@ public final class OpenProject {
 
 	// The stored file changed or vanished since the text was based on it.
 	// Nothing was written.
-	public record Conflict(String reason) implements Outcome {
+	public record Conflict(Said said) implements Outcome {
+		public String reason() {
+			return said.english();
+		}
 	}
 
 	// The text stays unsaved for a retry.
-	public record Failed(String reason) implements Outcome {
+	public record Failed(Said said) implements Outcome {
+		public Failed(String reason) {
+			this(Said.reason(reason));
+		}
+
+		public String reason() {
+			return said.english();
+		}
 	}
 
 	// The file shown had no unsaved text and was gone: it was written again.
@@ -179,8 +190,11 @@ public final class OpenProject {
 
 	// Nothing was written, and the journal stays until dismiss, which gives
 	// it up only when it is damaged.
-	public record Unreadable(String reason, boolean damaged)
+	public record Unreadable(Said said, boolean damaged)
 			implements Outcome {
+		public String reason() {
+			return said.english();
+		}
 	}
 
 	public interface Moved {
@@ -225,10 +239,14 @@ public final class OpenProject {
 
 	// After PARTIAL, look again, see refresh. taken is the name that stopped
 	// a rename of two files, else null.
-	public record Refused(ProjectStore.Refusal refusal, String reason,
+	public record Refused(ProjectStore.Refusal refusal, Said said,
 			ProjectPath taken) implements Moved {
-		Refused(ProjectStore.Refusal refusal, String reason) {
-			this(refusal, reason, null);
+		Refused(ProjectStore.Refusal refusal, Said said) {
+			this(refusal, said, null);
+		}
+
+		public String reason() {
+			return said.english();
 		}
 	}
 
@@ -246,7 +264,11 @@ public final class OpenProject {
 			long modified) {
 	}
 
-	public record Folder(List<Item> items, String problem) {
+	public record Folder(List<Item> items, Said said) {
+		// In English; null when all of it was listed.
+		public String problem() {
+			return said != null ? said.english() : null;
+		}
 	}
 
 	// role is null when not known.
@@ -263,13 +285,13 @@ public final class OpenProject {
 			long opened, int files) {
 	}
 
-	private record State(Set<ProjectPath> unsaved,
+	private record State(Set<ProjectPath> unsaved, Set<ProjectPath> stuck,
 			Map<ProjectPath, String> conflicts,
 			ProjectPath running, List<Used> used,
-			List<ProjectDiagnostic> diagnostics, String unprotected,
+			List<ProjectDiagnostic> diagnostics, Said unprotected,
 			String unkept,
 			Map<ProjectPath, FileTexts.Found> found,
-			Map<ProjectPath, Runs> runs, Map<ProjectPath, String> unreadable,
+			Map<ProjectPath, Runs> runs, Map<ProjectPath, Said> unreadable,
 			int moves) {
 	}
 
@@ -282,7 +304,7 @@ public final class OpenProject {
 
 	private final Map<ProjectPath, Closed> left = new HashMap<>();
 	// The callbacks of the opens in flight, which later ones join.
-	private final Map<ProjectPath, List<Callback<String>>> opening =
+	private final Map<ProjectPath, List<Callback<Said>>> opening =
 			new HashMap<>();
 	// Opened or shown most recently last.
 	private final Set<ProjectPath> recent = new LinkedHashSet<>();
@@ -312,7 +334,7 @@ public final class OpenProject {
 	private final boolean fromElsewhere;
 	private final long budget;
 	private Runnable release;
-	private String unsynced;
+	private Said unsynced;
 	// Whether the journals could not all be read, so a file may have
 	// unsaved text that no record tells of.
 	private boolean unscanned;
@@ -356,13 +378,17 @@ public final class OpenProject {
 	private Executor executor;
 	private Runnable listener;
 	private Runnable beforeReading;
+	private Runnable paused;
+	private boolean pausing;
+	private int edits;
 	private final List<Event> events = new ArrayList<>();
 	private int moves;
 	private boolean pending;
 	private boolean closed;
 	// Counts the changes of text and of what runs, and the choices of what
 	// runs alone; a result asked for before is stale.
-	private int generation;
+	// Read on the worker too, by a reading that stops once it moved on.
+	private volatile int generation;
 	// -1 before the first.
 	private int diagnosed = -1;
 	private int choice;
@@ -425,7 +451,7 @@ public final class OpenProject {
 	 * null.
 	 */
 	static OpenProject open(String id, ProjectStore store, ProjectPath lone,
-			String problem, ProjectSessions sessions, Executor worker,
+			Said problem, ProjectSessions sessions, Executor worker,
 			Executor main, Later later, long budget, FileTexts.Kept kept) {
 		Journal journal = sessions.journal(id);
 		if (journal == null) {
@@ -444,7 +470,7 @@ public final class OpenProject {
 			store = new ProjectStore() {
 				@Override
 				public Read read(ProjectPath path) {
-					return new Failed(problem);
+					return new Failed(problem.english());
 				}
 
 				@Override
@@ -620,6 +646,33 @@ public final class OpenProject {
 		this.beforeReading = beforeReading;
 	}
 
+	/**
+	 * Run paused on the main thread once no text changed for {@link
+	 * #FLUSH_DELAY}, at most twice as long after the last change; null
+	 * stops it.
+	 */
+	public void setPaused(Runnable paused) {
+		this.paused = paused;
+	}
+
+	// Not with the journal's timer: every build sends the text there and
+	// ends it. One waits at a time, as there.
+	private void awaitPause() {
+		if (paused == null || pausing) {
+			return;
+		}
+		pausing = true;
+		int at = edits;
+		later.post(() -> {
+			pausing = false;
+			if (at != edits) {
+				awaitPause();
+			} else if (paused != null) {
+				paused.run();
+			}
+		}, FLUSH_DELAY);
+	}
+
 	private void beforeReading() {
 		if (beforeReading != null) {
 			beforeReading.run();
@@ -635,8 +688,8 @@ public final class OpenProject {
 		ProjectStore.Listing listing = store.list(folder);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new Folder(List.of(), listing == null
-					? "the folder does not exist anymore"
-					: ((ProjectStore.Unlisted) listing).reason());
+					? Said.of(Said.Kind.FOLDER_GONE_SINCE)
+					: ((ProjectStore.Unlisted) listing).said());
 		}
 		List<Item> items = new ArrayList<>();
 		for (ProjectStore.Entry entry : entries.entries()) {
@@ -711,7 +764,7 @@ public final class OpenProject {
 					}
 				}
 			}
-			if (!walker.take(new Folder(items, listed.problem()))) {
+			if (!walker.take(new Folder(items, listed.said()))) {
 				return false;
 			}
 		}
@@ -731,33 +784,42 @@ public final class OpenProject {
 				? SourceText.decode(content.bytes()) : null;
 	}
 
-	public record Manifest(ProjectPath entry, String problem) {
+	public record Manifest(ProjectPath entry, Said problem) {
 		private static final Manifest NO_MEMORY = new Manifest(null,
-				ProjectFiles.NO_MEMORY);
+				Said.of(Said.Kind.TOO_LARGE_FOR_DEVICE));
 	}
 
-	// Null where there is none. Off the main thread.
-	public Manifest manifest() {
+	/**
+	 * The manifest in folder, "" for the root, with its entry as a path
+	 * from the root; null where there is none. Off the main thread.
+	 */
+	public Manifest manifest(String folder) {
 		if (lone != null) {
 			return null;
 		}
-		Read read = store.read(ProjectManifest.FILE, Document.MAX_BYTES);
+		ProjectPath path = folder.isEmpty() ? ProjectManifest.FILE
+				: ProjectPath.of(folder + "/" + ProjectManifest.FILE);
+		Read read = store.read(path, Document.MAX_BYTES);
 		return ProjectFiles.isNoMemory(read) ? Manifest.NO_MEMORY
 				: read instanceof Content content
-				? Room.orElse(() -> manifest(content), Manifest.NO_MEMORY)
+				? Room.orElse(() -> manifest(folder, content),
+						Manifest.NO_MEMORY)
 				: null;
 	}
 
-	private static Manifest manifest(Content content) {
+	private static Manifest manifest(String folder, Content content) {
 		String text = SourceText.decode(content.bytes());
 		if (text == null) {
-			return new Manifest(null, "it is not text");
+			return new Manifest(null, Said.of(Said.Kind.NOT_TEXT));
 		}
 		ProjectParseResult<ProjectManifest> manifest =
 				ProjectManifest.parse(text);
 		return manifest.isSuccess()
-				? new Manifest(manifest.value().entry(), null)
-				: new Manifest(null, manifest.diagnostic().message());
+				? new Manifest(folder.isEmpty() ? manifest.value().entry()
+						: ProjectPath.of(folder + "/" +
+								manifest.value().entry()), null)
+				: new Manifest(null,
+						Said.reason(manifest.diagnostic().message()));
 	}
 
 	// The manifest of a folder completes the names of the files in the root
@@ -799,7 +861,7 @@ public final class OpenProject {
 	 * one gone elsewhere without unsaved text is opened as any file that is
 	 * gone.
 	 */
-	public void load(ProjectPath path, long size, Callback<String> done) {
+	public void load(ProjectPath path, long size, Callback<Said> done) {
 		FileRecord kept = loaded(path);
 		if (kept != null) {
 			kept.whenIdle(() -> check(kept, new HashSet<>(), () -> {
@@ -812,7 +874,7 @@ public final class OpenProject {
 		opened(path, size, done);
 	}
 
-	private void opened(ProjectPath path, long size, Callback<String> done) {
+	private void opened(ProjectPath path, long size, Callback<Said> done) {
 		FileRecord present = loaded(path);
 		if (present != null) {
 			recent.remove(path);
@@ -825,7 +887,7 @@ public final class OpenProject {
 			});
 			return;
 		}
-		List<Callback<String>> joined = opening.get(path);
+		List<Callback<Said>> joined = opening.get(path);
 		if (joined != null) {
 			joined.add(done);
 			return;
@@ -841,6 +903,17 @@ public final class OpenProject {
 	public Document document(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null ? record.document() : null;
+	}
+
+	// The document of path, which is in memory, stays there until what is
+	// returned runs, as while load's callback does.
+	public Runnable keep(ProjectPath path) {
+		FileRecord record = loaded(path);
+		++record.awaited;
+		return () -> {
+			--record.awaited;
+			trim();
+		};
 	}
 
 	// Where path was left: what CodeView.scroll() returned, or null.
@@ -1037,6 +1110,22 @@ public final class OpenProject {
 	}
 
 	/**
+	 * The files whose unsaved text no save takes by itself: they cannot be
+	 * written, are in conflict, or their last save failed. Any other goes to
+	 * its file without being asked for.
+	 */
+	public Set<ProjectPath> stuck() {
+		boolean writable = storage().access() == Access.AVAILABLE;
+		Set<ProjectPath> stuck = new HashSet<>();
+		for (FileRecord record : records.values()) {
+			if (writable ? record.stuck() : record.unsaved()) {
+				stuck.add(record.path);
+			}
+		}
+		return stuck;
+	}
+
+	/**
 	 * {@link #persist}, and call done once the journal acknowledged every
 	 * text as it is now and it is durable, or {@link #unprotected} tells
 	 * why not. For when the app goes to the background.
@@ -1044,7 +1133,7 @@ public final class OpenProject {
 	public void flush(Runnable done) {
 		persist(true);
 		texts.sync(synced -> {
-			unsynced = synced ? null : "the journal cannot be synced";
+			unsynced = synced ? null : Said.of(Said.Kind.NO_SYNC);
 			changed();
 			done.run();
 		});
@@ -1055,16 +1144,15 @@ public final class OpenProject {
 	 * journals could not all be read: a file may then have unsaved text that
 	 * nothing shows, until {@link #refresh} could read them.
 	 */
-	public String unprotected() {
+	public Said unprotected() {
 		for (FileRecord record : records.values()) {
 			if (record.failure() != null) {
-				return "the unsaved text of " + record.path +
-						" is not protected: " + record.failure();
+				return Said.of(Said.Kind.UNPROTECTED, record.path.toString(),
+						record.failure());
 			}
 		}
 		return unsynced != null ? unsynced : unscanned
-				? "unsaved text may be missing: the journal cannot be " +
-						"read now"
+				? Said.of(Said.Kind.MAY_BE_MISSING)
 				: null;
 	}
 
@@ -1082,7 +1170,7 @@ public final class OpenProject {
 	/**
 	 * Save every file with unsaved text, and mark each document saved as it
 	 * was when its text was taken. A file changed elsewhere is saved only
-	 * when explicit and the user chose to keep their edits. A text no file
+	 * when the user chose to keep their edits. A text no file
 	 * can hold, as one with half of a surrogate pair, fails with the place
 	 * of the character and stays unsaved. What is done with each file is
 	 * decided when its save can start, after whatever else worked on it. A
@@ -1090,7 +1178,8 @@ public final class OpenProject {
 	 * explicit, the file shown is looked at first; gone, it is written again
 	 * ({@link Created}); changed, its document takes the stored text
 	 * ({@link Reread}); unreadable, that fails. Other files without unsaved
-	 * text are left as storage has them: no save brings one back.
+	 * text are left as storage has them: no save brings one back. When not
+	 * explicit, why a file could not be saved is told once.
 	 */
 	public void save(boolean explicit, Callback<Map<ProjectPath, Outcome>> done) {
 		beforeReading();
@@ -1111,7 +1200,11 @@ public final class OpenProject {
 			// another operation, which may have found the file changed, or behind
 			// an undo.
 			record.whenIdle(() -> save(record, explicit, false, outcome -> {
-				if (outcome != null) {
+				boolean news = record.refuse(outcome instanceof Failed failed
+						? failed.said()
+						: outcome instanceof Unreadable unread
+								? unread.said() : null);
+				if (outcome != null && (explicit || news)) {
 					outcomes.put(path, outcome);
 				}
 				finished.run();
@@ -1140,10 +1233,10 @@ public final class OpenProject {
 	}
 
 	// Only the files the user has not decided about yet.
-	public Map<ProjectPath, String> conflicts() {
-		Map<ProjectPath, String> conflicts = new HashMap<>();
+	public Map<ProjectPath, Said> conflicts() {
+		Map<ProjectPath, Said> conflicts = new HashMap<>();
 		for (FileRecord record : records.values()) {
-			String conflict = record.conflict();
+			Said conflict = record.conflict();
 			if (conflict != null) {
 				conflicts.put(record.path, conflict);
 			}
@@ -1152,7 +1245,7 @@ public final class OpenProject {
 	}
 
 	// What was found in its place is found(path).
-	public String conflict(ProjectPath path) {
+	public Said conflict(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null ? record.conflict() : null;
 	}
@@ -1218,6 +1311,26 @@ public final class OpenProject {
 	}
 
 	/**
+	 * Undo leads no further back than to what paths hold now, also where
+	 * they are opened again. Unsaved text in conflict with storage keeps its
+	 * history: what it was typed over is not in the file any more.
+	 */
+	public void forgetHistory(Collection<ProjectPath> paths) {
+		for (ProjectPath path : paths) {
+			FileRecord record = records.get(path);
+			Document document = record != null ? record.document() : null;
+			if (document == null) {
+				// Opening would make steps of what reloads replaced, too.
+				texts.forgetAll(path);
+			} else if (conflict(path) == null) {
+				document.forgetHistory();
+				record.historyAt = -1;
+				flush(record);
+			}
+		}
+	}
+
+	/**
 	 * Read path again from storage into its document, as one change that
 	 * can be undone; text typed after the call is kept instead, also when
 	 * the read waits for a save or a check. Unsaved text not in memory is
@@ -1228,12 +1341,12 @@ public final class OpenProject {
 	 * the text first, nothing is replaced. done gets null, or why the text
 	 * is as it was.
 	 */
-	public void reload(ProjectPath path, Callback<String> done) {
+	public void reload(ProjectPath path, Callback<Said> done) {
 		reload(path, false, null, done);
 	}
 
 	private void reload(ProjectPath path, boolean expect, String seen,
-			Callback<String> done) {
+			Callback<Said> done) {
 		FileRecord record = record(path);
 		if (record.document() == null && record.edited()) {
 			// The user consents to losing the unsaved text as the journal has it:
@@ -1261,8 +1374,8 @@ public final class OpenProject {
 
 	/**
 	 * Resolve the conflict of path as the user saw it at revision seen:
-	 * reload the stored text, or keep the unsaved text so the next explicit
-	 * save overwrites that revision. Nothing happens when the file is not in
+	 * reload the stored text, or keep the unsaved text so the next save
+	 * overwrites that revision. Nothing happens when the file is not in
 	 * conflict at seen anymore, or when what storage holds in its place is
 	 * no text: a picture, or a file too large, is neither reloaded nor
 	 * written over by consent.
@@ -1274,7 +1387,7 @@ public final class OpenProject {
 
 	// done gets why a reload changed nothing, else null.
 	public void resolve(ProjectPath path, Choice choice, String seen,
-			Callback<String> done) {
+			Callback<Said> done) {
 		FileRecord record = records.get(path);
 		// Only what the user can have seen and can decide: a text at the
 		// revision named, or no file. Never a revision of what is no text,
@@ -1287,7 +1400,6 @@ public final class OpenProject {
 			reload(path, true, seen, done);
 			return;
 		}
-		done.done(null);
 		record.consent(seen);
 		if (record.document() != null) {
 			flush(record);
@@ -1299,6 +1411,7 @@ public final class OpenProject {
 					});
 		}
 		changed();
+		done.done(null);
 	}
 
 	/**
@@ -1308,7 +1421,7 @@ public final class OpenProject {
 	 * edited, that journal is put aside before the new text is kept under
 	 * its name: undo leads to it once it can be read.
 	 */
-	public String unreadable(ProjectPath path) {
+	public Said unreadable(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null ? record.unreadable() : null;
 	}
@@ -1329,7 +1442,7 @@ public final class OpenProject {
 	 * and the file is opened again. done gets what {@link #load} tells;
 	 * nothing happens to a document that was edited since.
 	 */
-	public void reread(ProjectPath path, Callback<String> done) {
+	public void reread(ProjectPath path, Callback<Said> done) {
 		FileRecord record = records.get(path);
 		if (record == null || record.unreadable() == null ||
 				record.edited() || record.pending() != null) {
@@ -1386,11 +1499,11 @@ public final class OpenProject {
 	 * when the project closes meanwhile.
 	 */
 	public void copyTo(ProjectStore destination, Collection<ProjectPath> paths,
-			Callback<Map<ProjectPath, String>> done) {
+			Callback<Map<ProjectPath, Said>> done) {
 		if (closed) {
-			Map<ProjectPath, String> problems = new LinkedHashMap<>();
+			Map<ProjectPath, Said> problems = new LinkedHashMap<>();
 			for (ProjectPath path : paths) {
-				problems.put(path, "the folder was closed");
+				problems.put(path, Said.of(Said.Kind.FOLDER_CLOSED));
 			}
 			anyMain.execute(() -> done.done(problems));
 			return;
@@ -1497,28 +1610,184 @@ public final class OpenProject {
 			return new ArrayList<>(paths);
 		}
 
+		/**
+		 * Copy the file or folder at from to to beside it, in the store
+		 * opening makes on the queue: its texts as they were at this moment,
+		 * with the numbers source chose for it, or a folder's main.frag. A
+		 * folder appears whole or not at all, see
+		 * {@link ProjectStore#newFolder}; note names it until then. done
+		 * gets null, else why nothing was copied.
+		 */
+		void copyBeside(Callable<ProjectStore> opening, ProjectPath from,
+				ProjectPath to, boolean folder, OwnNumbers.Source source,
+				Unzip.Unfinished note, Callback<Said> done) {
+			Edited current = new Edited(Map.of(), journaled, true,
+					store.walk());
+			Set<ProjectPath> unsaved = unsaved();
+			anyWorker.execute(() -> {
+				Said problem;
+				try {
+					ProjectStore destination = opening.call();
+					OwnNumbers numbers = numbers(source, folder
+							? ProjectPath.of(from + "/" + ProjectManifest.MAIN)
+							: from);
+					problem = folder
+							? copyFolder(destination, from, to, unsaved,
+									current, numbers, note)
+							: copy(from, to, null, current, numbers,
+									destination);
+				} catch (OutOfMemoryError e) {
+					problem = Said.of(Said.Kind.OUT_OF_MEMORY);
+				} catch (Exception e) {
+					problem = SafProjectFiles.said(e,
+							Said.of(Said.Kind.LOST_FOLDER));
+				}
+				Said result = problem;
+				anyMain.execute(() -> done.done(result));
+			});
+		}
+
+		private Said copyFolder(ProjectStore destination, ProjectPath from,
+				ProjectPath to, Set<ProjectPath> unsaved, Edited current,
+				OwnNumbers numbers, Unzip.Unfinished note) {
+			// All of it is known first: nothing is made of what cannot be
+			// copied whole.
+			Set<ProjectPath> files = new LinkedHashSet<>();
+			List<ProjectPath> folders = new ArrayList<>();
+			Said problem = find(store.walk(), from, files, folders);
+			if (problem != null) {
+				return problem;
+			}
+			// Also the unsaved text of a file storage no longer has.
+			for (ProjectPath path : unsaved) {
+				if (path.toString().startsWith(from + "/")) {
+					files.add(path);
+				}
+			}
+			ProjectStore.NewFolder made = destination.newFolder(to);
+			if (made == null) {
+				return Said.of(Said.Kind.NOTHING_CREATED);
+			}
+			ProjectStore.Change change = made.begin();
+			if (change instanceof ProjectStore.Refused refused) {
+				return refused.said();
+			}
+			boolean whole = false;
+			try {
+				problem = note.note(made.at())
+						? fill(made, from, files, folders, current, numbers)
+						: Said.of(Said.Kind.NO_ROOM_TO_COPY);
+				whole = problem == null;
+			} finally {
+				if (!whole && made.undo()
+						instanceof ProjectStore.Refused left) {
+					problem = problem == null ? left.said()
+							: Said.of(Said.Kind.ALSO, problem, left.said());
+				}
+				note.forget();
+			}
+			return problem;
+		}
+
+		// Return why not everything in the folder is listed, or null.
+		private Said find(ProjectStore read, ProjectPath folder,
+				Set<ProjectPath> files, List<ProjectPath> folders) {
+			ProjectStore.Listing listing = read.list(folder);
+			if (!(listing instanceof ProjectStore.Entries entries)) {
+				return Said.of(Said.Kind.NOT_LISTED_NAME,
+						folder.getFileName());
+			}
+			for (ProjectStore.Entry entry : entries.entries()) {
+				ProjectParseResult<ProjectPath> path = ProjectPath.parse(
+						folder + "/" + entry.name());
+				if (!path.isSuccess() || !entry.name().equals(
+						path.value().getFileName())) {
+					// Of a clone: the copy is a folder of its own.
+					if (entry.name().equals(".git")) {
+						continue;
+					}
+					return Said.of(Said.Kind.NAME_NOT_COPIED, entry.name());
+				}
+				if (entry.folder()) {
+					folders.add(path.value());
+					Said problem = find(read, path.value(), files, folders);
+					if (problem != null) {
+						return problem;
+					}
+				} else {
+					files.add(path.value());
+				}
+			}
+			return null;
+		}
+
+		// Return why not all of it is in made and that has its name, or null.
+		private Said fill(ProjectStore.NewFolder made, ProjectPath from,
+				Set<ProjectPath> files, List<ProjectPath> folders,
+				Edited current, OwnNumbers numbers) {
+			ProjectStore into = new ProjectStore() {
+				@Override
+				public Read read(ProjectPath path) {
+					return null;
+				}
+
+				@Override
+				public Change write(ProjectPath path, Source source,
+						String expected) {
+					return made.write(path, source, UNKNOWN);
+				}
+
+				@Override
+				public Change write(ProjectPath path, byte[] bytes,
+						String expected) {
+					return made.write(path, out -> out.write(bytes), UNKNOWN);
+				}
+			};
+			int start = from.toString().length() + 1;
+			for (ProjectPath path : files) {
+				Said problem = copy(path, ProjectPath.of(
+						path.toString().substring(start)), null, current,
+						numbers, into);
+				if (problem != null) {
+					return Said.of(Said.Kind.NAMED, path.getFileName(),
+							problem);
+				}
+			}
+			for (ProjectPath folder : folders) {
+				if (made.createFolder(ProjectPath.of(folder.toString()
+						.substring(start))) instanceof
+						ProjectStore.Refused refused) {
+					return Said.of(Said.Kind.NAMED, folder.getFileName(),
+							refused.said());
+				}
+			}
+			return made.end() instanceof ProjectStore.Refused refused
+					? refused.said() : null;
+		}
+
 		/** See {@link OpenProject#copyTo}. */
 		public void copyTo(ProjectStore destination,
 				Collection<ProjectPath> paths,
-				Callback<Map<ProjectPath, String>> done) {
+				Callback<Map<ProjectPath, Said>> done) {
 			copyTo(destination, paths, OwnNumbers.NONE, done);
 		}
 
 		void copyTo(ProjectStore destination,
 				Collection<ProjectPath> paths, OwnNumbers numbers,
-				Callback<Map<ProjectPath, String>> done) {
+				Callback<Map<ProjectPath, Said>> done) {
 			List<ProjectPath> copied = new ArrayList<>(paths);
 			Edited current = new Edited(Map.of(), journaled, true,
 					store);
 			Map<ProjectPath, byte[]> made = new HashMap<>(manifests);
 			anyWorker.execute(() -> {
-				Map<ProjectPath, String> problems = new LinkedHashMap<>();
+				Map<ProjectPath, Said> problems = new LinkedHashMap<>();
 				for (ProjectPath path : copied) {
 					try {
-						problems.put(path, copy(path, made.get(path), current,
-								numbers, destination));
+						problems.put(path, copy(path, path, made.get(path),
+								current, numbers, destination));
 					} catch (OutOfMemoryError e) {
-						problems.put(path, "it does not fit into memory");
+						problems.put(path,
+								Said.of(Said.Kind.OUT_OF_MEMORY));
 					}
 				}
 				anyMain.execute(() -> done.done(problems));
@@ -1527,30 +1796,31 @@ public final class OpenProject {
 
 		// Return why path is not written to destination, or null. manifest:
 		// what a copy has in its place, null for any other file.
-		private String copy(ProjectPath path, byte[] manifest,
+		private Said copy(ProjectPath path, ProjectPath to, byte[] manifest,
 				Edited current, OwnNumbers numbers,
 				ProjectStore destination) {
 			Text text = manifest == null ? texts.get(path) : null;
-			String unstorable = text != null ? FileTexts.unstorable(text) : null;
+			Said unstorable = text != null
+					? FileTexts.unstorable(text) : null;
 			if (unstorable != null) {
 				return unstorable;
 			}
 			ProjectStore.Change change;
 			if (numbers.touches(path)) {
-				change = destination.write(path, numbers.into(path, null), null);
+				change = destination.write(to, numbers.into(path, null), null);
 			} else if (text != null) {
-				change = destination.write(path,
+				change = destination.write(to,
 						out -> TextBytes.write(text, out), null);
 			} else {
 				Read read = manifest != null ? new Content(manifest, "")
 						: current.readAlone(path);
 				if (!(read instanceof Content content)) {
-					return CapturedFiles.problem(path, read);
+					return Said.reason(CapturedFiles.problem(path, read));
 				}
-				change = destination.write(path, content.bytes(), null);
+				change = destination.write(to, content.bytes(), null);
 			}
 			return change instanceof ProjectStore.Refused refused
-					? refused.reason() : null;
+					? refused.said() : null;
 		}
 
 		/**
@@ -1559,7 +1829,7 @@ public final class OpenProject {
 		 */
 		public void reread(Collection<ProjectPath> copied, Runnable done) {
 			int[] waits = {1};
-			Callback<String> one = problem -> {
+			Callback<Said> one = problem -> {
 				if (--waits[0] == 0) {
 					done.run();
 				}
@@ -1682,7 +1952,7 @@ public final class OpenProject {
 				if (change instanceof ProjectStore.Refused failed) {
 					release(held, failed.refusal());
 					done.done(new Refused(failed.refusal(),
-							failed.reason()));
+							failed.said()));
 				} else {
 					if (from.getFolder().equals(to.getFolder())) {
 						worker.execute(() -> keepProject(from, to));
@@ -1715,7 +1985,7 @@ public final class OpenProject {
 		Refused open = refusal(new Journal.Move(beside, besideTo));
 		if (open != null) {
 			main.execute(() -> done.done(new Refused(open.refusal(),
-					open.reason(), besideTo)));
+					open.said(), besideTo)));
 			return;
 		}
 		worker.execute(() -> {
@@ -1725,7 +1995,8 @@ public final class OpenProject {
 			main.execute(() -> {
 				if (taken) {
 					done.done(new Refused(ProjectStore.Refusal.EXISTS,
-							"there is already a " + besideTo, besideTo));
+							Said.of(Said.Kind.ALREADY_THERE,
+									besideTo.toString()), besideTo));
 					return;
 				}
 				// Nobody builds while one of the two has its new name.
@@ -1748,10 +2019,11 @@ public final class OpenProject {
 						rename(to, from, back -> both.done(
 								back instanceof Refused stuck
 										? new Refused(ProjectStore.Refusal.PARTIAL,
-										from + " is " + to + " now, but " +
-												beside + " could not follow (" +
-												refused.reason() + ") nor " + to +
-												" go back: " + stuck.reason())
+										Said.of(Said.Kind.NOT_FOLLOWED,
+												from.toString(), to.toString(),
+												beside.toString(),
+												refused.said(),
+												stuck.said()))
 										: naming(refused, besideTo)));
 					});
 				});
@@ -1763,7 +2035,7 @@ public final class OpenProject {
 	private static Moved naming(Moved moved, ProjectPath to) {
 		return moved instanceof Refused refused &&
 				refused.refusal() == ProjectStore.Refusal.EXISTS
-				? new Refused(refused.refusal(), refused.reason(), to)
+				? new Refused(refused.refusal(), refused.said(), to)
 				: moved;
 	}
 
@@ -1886,7 +2158,7 @@ public final class OpenProject {
 						});
 					}
 					done.done(new Refused(failed.refusal(),
-							failed.reason()));
+							failed.said()));
 				} else {
 					deleted(move, held, deletion.aside() == null ? null
 							: new Undo(path, deletion.aside(), shows, ran,
@@ -1913,7 +2185,7 @@ public final class OpenProject {
 	public void restore(Undo undo, Callback<Moved> done) {
 		texts.putBack(undo.aside(), new HashSet<>(records.keySet()), back -> {
 			if (back.change() instanceof ProjectStore.Refused refused) {
-				done.done(new Refused(refused.refusal(), refused.reason()));
+				done.done(new Refused(refused.refusal(), refused.said()));
 				return;
 			}
 			take(back.journals());
@@ -2010,18 +2282,19 @@ public final class OpenProject {
 		ProjectPath to = move.to();
 		if (lone != null) {
 			return new Refused(ProjectStore.Refusal.UNSUPPORTED,
-					"the project is this one file");
+					Said.of(Said.Kind.ONE_FILE));
 		} else if (to == null) {
 			return null;
 		} else if (move.touches(to)) {
 			return new Refused(ProjectStore.Refusal.FAILED,
-					"a file cannot move to where it is");
+					Said.of(Said.Kind.ONTO_ITSELF));
 		}
 		Journal.Move target = new Journal.Move(to, null);
 		for (FileRecord record : records.values()) {
 			if (target.touches(record.path)) {
 				return new Refused(ProjectStore.Refusal.EXISTS,
-						record.path + " is open or has unsaved text");
+						Said.of(Said.Kind.OPEN_OR_UNSAVED,
+								record.path.toString()));
 			}
 		}
 		return null;
@@ -2197,7 +2470,7 @@ public final class OpenProject {
 		}
 		persist();
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot, journaled());
+		Edited edited = new Edited(snapshot, journaled()).running();
 		boolean temporary = !texts.isEmpty();
 		worker.execute(() -> {
 			forgetOthers(entry);
@@ -2276,7 +2549,7 @@ public final class OpenProject {
 			int column, Callback<BuiltTrees.Definition> done) {
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
 			BuiltTrees read = trees(builtins, entry, edited, generation);
 			if (!read.compiles(path)) {
@@ -2392,6 +2665,31 @@ public final class OpenProject {
 		return false;
 	}
 
+	/**
+	 * Tell done the warnings for the globals that what runs reads and
+	 * nothing gives a value, worded by sentence, which takes a name and a
+	 * zero. Read on the worker from the trees of build, to be asked once its
+	 * picture is there. Nothing is told, and the reading ends between two
+	 * programs, once the texts or what runs moved on.
+	 */
+	public void unsetGlobals(Build build, String sentence,
+			Callback<List<ProjectDiagnostic>> done) {
+		Wanted wanted = () -> build.generation == generation;
+		worker.execute(orElse(() -> {
+			List<ProjectDiagnostic> found = wanted.wanted() && trees != null &&
+					treesAt == build.generation
+					? trees.unsetGlobals(sentence, wanted) : null;
+			if (found != null) {
+				main.execute(() -> {
+					if (wanted.wanted()) {
+						done.done(found);
+					}
+				});
+			}
+		}, () -> {
+		}));
+	}
+
 	// Read again on the worker when the trees are not of generation.
 	private BuiltTrees trees(Builtins builtins, ProjectPath entry,
 			Edited edited, int generation) {
@@ -2483,16 +2781,16 @@ public final class OpenProject {
 
 	/**
 	 * Tell done the 0-based lines of path that what runs does not compile on
-	 * OpenGL ES glesVersion, read from the texts as a build reads them, none
-	 * where it cannot tell. It reads on the worker into the trees the scope
+	 * a context of this language (CompiledSource.language), read from the
+	 * texts as a build reads them, none where it cannot tell. It reads on the worker into the trees the scope
 	 * and Go to definition read; a later ask ends this one before it reads.
 	 */
 	public void offLines(Builtins builtins, ProjectPath path,
-			int glesVersion, Callback<List<Integer>> done) {
+			int language, Callback<List<Integer>> done) {
 		int asked = ++offAsks;
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(() -> {
 			if (asked != offAsks) {
 				return;
@@ -2501,7 +2799,7 @@ public final class OpenProject {
 					Preparation.prepare(edited, entry, ProjectLimits.DEFAULT,
 							builtins), edited, entry, builtins, generation);
 			List<Integer> off = read != null
-					? read.off(path, glesVersion) : List.of();
+					? read.off(path, language) : List.of();
 			main.execute(() -> done.done(off));
 		});
 	}
@@ -2646,7 +2944,7 @@ public final class OpenProject {
 	}
 
 	// Null where it is no text.
-	private static Text textOf(ProjectFiles.Read read) {
+	static Text textOf(ProjectFiles.Read read) {
 		if (!(read instanceof Content content)) {
 			return null;
 		} else if (content.text() != null) {
@@ -2824,6 +3122,14 @@ public final class OpenProject {
 		return marker != null ? marker.getFolder() : null;
 	}
 
+	/**
+	 * The project folder file is in (SPEC 1), "" for the root, or null
+	 * where it is in none. Off the main thread.
+	 */
+	public String projectFolder(ProjectPath file) {
+		return lone != null ? null : libraries(store, file, null);
+	}
+
 	// Why the root is no project folder, or null.
 	public String noProject() {
 		return store.noProject();
@@ -2848,7 +3154,8 @@ public final class OpenProject {
 		}, () -> main.execute(() -> done.done(false))));
 	}
 
-	// The root for null; the folders that could not be listed go to unlisted.
+	// The root for null; the folders that could not be listed go to unlisted,
+	// with a / behind them.
 	static void collect(Wanted wanted, ProjectStore store,
 			ProjectPath folder, List<ProjectPath> paths,
 			List<String> unlisted) {
@@ -2857,7 +3164,7 @@ public final class OpenProject {
 		}
 		Folder listed = list(store, folder);
 		if (listed.problem() != null) {
-			unlisted.add(folder != null ? folder.toString() : "/");
+			unlisted.add(folder != null ? folder + "/" : "/");
 		}
 		for (Item item : listed.items()) {
 			if (ProjectPath.isHidden(item.path().getFileName())) {
@@ -2967,8 +3274,8 @@ public final class OpenProject {
 			}
 
 			@Override
-			public boolean off(int glesVersion, Knowledge.Lines heard) {
-				offLines(builtins, path(), glesVersion, heard::heard);
+			public boolean off(int language, Knowledge.Lines heard) {
+				offLines(builtins, path(), language, heard::heard);
 				return true;
 			}
 
@@ -2990,7 +3297,7 @@ public final class OpenProject {
 		int asked = ++readings;
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
 			if (asked != readings) {
 				return;
@@ -3101,7 +3408,7 @@ public final class OpenProject {
 
 	// Of a text this device has not the memory to look through, a build
 	// tells more.
-	private static Runs runs(ProjectPath path, Text text) {
+	static Runs runs(ProjectPath path, Text text) {
 		try {
 			return EditorLanguage.runnable(ShaderLanguage.of(
 					path.toString()), text) ? Runs.YES : Runs.NO;
@@ -3202,7 +3509,7 @@ public final class OpenProject {
 		FileRecord.Request request = record.start(FileRecord.Kind.OPEN);
 		ProjectPath path = record.path;
 		texts.open(path, size, opened -> {
-			String problem = null;
+			Said problem = null;
 			if (opened instanceof FileTexts.Unopened unopened) {
 				problem = unopened.reason();
 			} else {
@@ -3215,7 +3522,7 @@ public final class OpenProject {
 					opened.unreadable() != null) {
 				record.unread(opened.unreadable(), opened.damaged());
 			}
-			List<Callback<String>> joined = opening.remove(path);
+			List<Callback<Said>> joined = opening.remove(path);
 			end(record, request);
 			changed();
 			// The document stays until everyone who asked for it was told.
@@ -3224,7 +3531,7 @@ public final class OpenProject {
 				++told.awaited;
 			}
 			if (joined != null) {
-				for (Callback<String> done : joined) {
+				for (Callback<Said> done : joined) {
 					done.done(problem);
 				}
 			}
@@ -3267,6 +3574,7 @@ public final class OpenProject {
 					}
 					// Clean again, it is dropped first; not while its listeners are called.
 					if (!document.isModified()) {
+						record.refuse(null);
 						main.execute(OpenProject.this::trim);
 					}
 				}
@@ -3298,7 +3606,7 @@ public final class OpenProject {
 					} else if (save.outcome() instanceof Saved saved) {
 						record.adoptSaved(request, saved.revision());
 					} else if (save.outcome() instanceof Unreadable damage) {
-						record.unread(damage.reason(), damage.damaged());
+						record.unread(damage.said(), damage.damaged());
 					} else if (save.found() != null) {
 						record.observe(request, save.found().found(),
 								save.found().revision());
@@ -3342,14 +3650,13 @@ public final class OpenProject {
 								? new Created(saved.revision())
 								: save.outcome()));
 			} else if (record.found != FileTexts.Found.SAME) {
-				done.done(new Failed("it cannot be read"));
+				done.done(new Failed(
+						Said.of(Said.Kind.CANNOT_BE_READ)));
 			} else {
 				done.done(null);
 			}
 		} else if (record.conflict() != null) {
 			done.done(new Conflict(record.conflict()));
-		} else if (!explicit && record.kept()) {
-			done.done(new Conflict("the file changed elsewhere"));
 		} else {
 			write(record, false, save -> done.done(save.outcome()));
 		}
@@ -3393,7 +3700,7 @@ public final class OpenProject {
 	// Only while its document is still asked at revision at; when expect,
 	// only if storage is still at seen.
 	private void reload(FileRecord record, Document asked, int at,
-			boolean expect, String seen, Callback<String> done) {
+			boolean expect, String seen, Callback<Said> done) {
 		FileRecord.Request request = record.start(FileRecord.Kind.RELOAD);
 		ProjectPath path = record.path;
 		// Unsaved text is held before it is replaced: its journal is written
@@ -3409,7 +3716,7 @@ public final class OpenProject {
 		texts.reload(path, held, expect, seen, reloaded -> {
 			FileTexts.Opening opening = reloaded.opening();
 			boolean took = false;
-			String problem = null;
+			Said problem = null;
 			if (records.get(path) != record) {
 				// Closed since.
 			} else if (opening instanceof FileTexts.Unopened unopened) {
@@ -3418,11 +3725,11 @@ public final class OpenProject {
 				record.observe(request, unopened.found(),
 						unopened.revision());
 			} else if (!(opening instanceof FileTexts.Opened opened)) {
-				problem = "it cannot be read";
+				problem = Said.of(Said.Kind.CANNOT_BE_READ);
 			} else if (expect && !Objects.equals(seen, opened.revision())) {
-				problem = "the file changed again";
+				problem = Said.of(Said.Kind.CHANGED_AGAIN);
 			} else if (typed && reloaded.aside() < 0) {
-				problem = "its unsaved text cannot be kept first";
+				problem = Said.of(Said.Kind.NOT_KEPT_FIRST);
 			} else {
 				// Typing that came after the request stays, with its journal.
 				took = asked == null && record.document() == null &&
@@ -3548,6 +3855,8 @@ public final class OpenProject {
 	// since the first one not flushed. A key posts no timer: one waits at a
 	// time, and posts the next when a change came meanwhile.
 	private void schedule(FileRecord record) {
+		++edits;
+		awaitPause();
 		int timer = ++record.timer;
 		if (record.limit == 0) {
 			int limit = record.limit = timer;
@@ -3715,7 +4024,7 @@ public final class OpenProject {
 			}
 		}
 		Map<ProjectPath, Runs> runs = new HashMap<>();
-		Map<ProjectPath, String> unreadable = new HashMap<>();
+		Map<ProjectPath, Said> unreadable = new HashMap<>();
 		for (FileRecord record : records.values()) {
 			// A key does not change what is known until it is known.
 			if (record.document() != null && record.runs != Runs.UNKNOWN) {
@@ -3729,7 +4038,7 @@ public final class OpenProject {
 		for (ProjectPath path : conflicts().keySet()) {
 			conflicts.put(path, seen(path));
 		}
-		return new State(unsaved(), conflicts, running, used,
+		return new State(unsaved(), stuck(), conflicts, running, used,
 				diagnostics, unprotected(), unkept, found, runs, unreadable,
 				moves);
 	}
@@ -3773,6 +4082,7 @@ public final class OpenProject {
 		// bytes written for it.
 		private final boolean exact;
 		private final ProjectStore stored;
+		private boolean runs;
 
 		private Edited(Map<ProjectPath, Text> snapshot,
 				Set<ProjectPath> journaled) {
@@ -3786,6 +4096,12 @@ public final class OpenProject {
 			this.journaled = journaled;
 			this.exact = exact;
 			this.stored = stored;
+		}
+
+		// Read as what runs, see SideThatRuns.
+		private Edited running() {
+			runs = true;
+			return this;
 		}
 
 		@Override
@@ -3822,23 +4138,32 @@ public final class OpenProject {
 
 		@Override
 		public Read read(ProjectPath path, long limit) {
+			Read read = readAll(path, limit);
+			return runs ? SideThatRuns.of(stored, path, read) : read;
+		}
+
+		private Read readAll(ProjectPath path, long limit) {
 			Text text = snapshot.get(path);
 			if (text == null && journaled.contains(path)) {
 				Journal.Recovered recovered = journal.read(path);
 				// Not the stored text in its place: that is older than what the file
 				// is marked unsaved for.
 				if (recovered != null && recovered.text() == null) {
-					return new Failed(recovered.problem());
+					return new Failed(recovered.problem().english());
 				}
 				text = recovered != null ? recovered.text() : null;
 			}
 			if (text == null) {
 				return stored.read(path, limit);
 			}
-			String unstorable = exact ? FileTexts.unstorable(text) : null;
+			Said unstorable = exact ? FileTexts.unstorable(text) : null;
 			if (unstorable != null) {
-				return new Failed(unstorable);
+				return new Failed(unstorable.english());
 			}
+			return content(text, limit);
+		}
+
+		private Read content(Text text, long limit) {
 			byte[] bytes = TextBytes.of(text, limit);
 			if (bytes == null) {
 				return new Failed(TOO_LARGE);
@@ -3854,7 +4179,10 @@ public final class OpenProject {
 
 		@Override
 		public ProjectStore walk() {
-			return new Edited(snapshot, journaled, exact, stored.walk());
+			Edited walk = new Edited(snapshot, journaled, exact,
+					stored.walk());
+			walk.runs = runs;
+			return walk;
 		}
 	}
 }

@@ -1,16 +1,17 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -18,40 +19,30 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.Shadows;
-import org.robolectric.shadows.ShadowPausedLooper;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
-import java.util.function.BooleanSupplier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // Up by the path: the list stands on the folder that was left.
 @RunWith(RobolectricTestRunner.class)
 public class DrawerUpTest {
-	private static final int STEPS = 3000;
 
 	@Rule
 	public final Screens screens = new Screens();
-
-	// Ends by steps of the looper, naming what never came.
-	private static void until(String what, BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		main.idle();
-		for (int step = 0; !done.getAsBoolean(); ++step) {
-			assertTrue("never came: " + what, step < STEPS);
-			main.poll(10);
-			main.idle();
-		}
-	}
 
 	// The part of the path before the last.
 	private static View above(ViewGroup path) {
@@ -114,6 +105,7 @@ public class DrawerUpTest {
 	public void theFolderLeftIsInSightAndHasTheFocusOfKeys() {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
 		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
 		Projects projects = new Projects(activity);
 		until("the library", () -> projects.libraryKey() != null);
@@ -132,9 +124,8 @@ public class DrawerUpTest {
 				ReflectionHelpers.getField(library, "drawer");
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer, "browser");
-		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
-		layout.openDrawer(activity.findViewById(R.id.navigation_drawer),
-				false);
+		ReflectionHelpers.<BarFrame>getField(activity, "frame").shaders()
+				.open();
 		drawer.reread(projects.libraryKey());
 		until("the list of the top", () -> lists(browser, "f49"));
 		browser.go(Level.folder(projects.libraryKey(), "f40"));
@@ -153,6 +144,7 @@ public class DrawerUpTest {
 	@Test
 	public void aFolderThatWasNotThereDoesNotMoveTheListLater() {
 		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
 		Projects projects = new Projects(activity);
 		until("the library", () -> projects.libraryKey() != null);
@@ -166,9 +158,8 @@ public class DrawerUpTest {
 				ReflectionHelpers.getField(library, "drawer");
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer, "browser");
-		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
-		layout.openDrawer(activity.findViewById(R.id.navigation_drawer),
-				false);
+		ReflectionHelpers.<BarFrame>getField(activity, "frame").shaders()
+				.open();
 		drawer.reread(projects.libraryKey());
 		until("the list of the top", () -> lists(browser, "f49"));
 		browser.go(Level.folder(projects.libraryKey(), "zz"));
@@ -182,6 +173,133 @@ public class DrawerUpTest {
 		until("its row", () -> lists(browser, "zz"));
 
 		assertNull("the list jumped", row(browser.list(), "zz"));
+	}
+
+	// Its list is not made again for a file nobody sees it come for.
+	@Test
+	public void theClosedDrawerKeepsItsListForAFileInIt() {
+		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		MainActivity activity = screen.get();
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		String key = projects.libraryKey();
+		int[] written = {0};
+		for (int i = 0; i < 40; ++i) {
+			write(projects, "f" + (10 + i) + ".frag", written);
+		}
+		until("the files", () -> written[0] == 40);
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		NavigationDrawer drawer =
+				ReflectionHelpers.getField(library, "drawer");
+		NavigationDrawer.Host host =
+				ReflectionHelpers.getField(drawer, "host");
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer, "browser");
+		drawer.reread(key);
+		until("the files in the list", () -> lists(browser, "f49.frag"));
+		openFile(library, host, key, "f10.frag");
+		// The first time after a start it stands at its beginning.
+		shaders(activity).open();
+		settle(drawer);
+		assertNull(row(browser.list(), "f49"));
+		shaders(activity).close();
+		settle(drawer);
+		// What the reading still has to tell lists anew, and a list made
+		// after f49 is open asks whether that runs.
+		finishWalks(drawer);
+		Listing listed = browser.listing();
+
+		openFile(library, host, key, "f49.frag");
+		assertSame(listed, browser.listing());
+
+		shaders(activity).open();
+		until("the open file in sight", () ->
+				row(browser.list(), "f49") != null);
+		NavigationAdapter adapter = FolderBrowser.adapter(browser.list());
+		assertEquals(SheetPage.HEADS + adapter.getSelectedPosition(),
+				browser.list()
+						.getChildAdapterPosition(row(browser.list(), "f49")));
+	}
+
+	@Test
+	public void theListKeepsItsPlaceAfterTheOpenFileWent() {
+		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		MainActivity activity = screen.get();
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		String key = projects.libraryKey();
+		int[] written = {0};
+		for (int i = 0; i < 60; ++i) {
+			write(projects, "f" + (10 + i) + ".frag", written);
+		}
+		until("the files", () -> written[0] == 60);
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		NavigationDrawer drawer =
+				ReflectionHelpers.getField(library, "drawer");
+		NavigationDrawer.Host host =
+				ReflectionHelpers.getField(drawer, "host");
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer, "browser");
+		drawer.reread(key);
+		until("the files in the list", () -> lists(browser, "f69.frag"));
+		openFile(library, host, key, "f40.frag");
+		shaders(activity).open();
+		settle(drawer);
+		browser.list().scrollToPosition(browser.list().getAdapter()
+				.getItemCount() - 1);
+		settle(drawer);
+		// As Delete of the open file's row does first.
+		host.onCloseOpen();
+		settle(drawer);
+		int before = first(browser);
+		shaders(activity).close();
+		settle(drawer);
+		shaders(activity).open();
+		settle(drawer);
+		assertEquals(before, first(browser));
+	}
+
+	private static ListHolder shaders(MainActivity activity) {
+		return ReflectionHelpers.<BarFrame>getField(activity, "frame")
+				.shaders();
+	}
+
+	// What is read for the list is there too: under load it came later, and
+	// the list was made again in the middle of the test.
+	private static void settle(NavigationDrawer drawer) {
+		for (int i = 0; i < 20; ++i) {
+			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+					"QUEUE"));
+			Screens.finish(ReflectionHelpers.getField(drawer, "listings"));
+			InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+			ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+		}
+	}
+
+	private static int first(FolderBrowser browser) {
+		return ((LinearLayoutManager) browser.list().getLayoutManager())
+				.findFirstVisibleItemPosition();
+	}
+
+	private static void openFile(Object library, NavigationDrawer.Host host,
+			String key, String name) {
+		host.onOpenFile(key, ProjectPath.of(name), false, null, null);
+		until(name, () -> ReflectionHelpers.getField(library, "open")
+				instanceof ProjectFile file &&
+				file.getPath().toString().equals(name));
+	}
+
+	// Ends what may still ask for a walk and then the walks asked for.
+	private static void finishWalks(NavigationDrawer drawer) {
+		for (ExecutorService threads : new ExecutorService[]{
+				ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
+				ReflectionHelpers.getField(drawer, "listings"),
+				(ExecutorService) FolderSource.LOOKS}) {
+			Screens.finish(threads);
+			ShadowLooper.idleMainLooper();
+		}
 	}
 
 	private static void write(Projects projects, String path, int[] written) {

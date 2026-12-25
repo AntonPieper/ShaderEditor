@@ -78,6 +78,9 @@ public final class NewSheet {
 	private boolean keyboard = true;
 	// Whether it makes a pass beside the shader it reads.
 	private boolean pass;
+	// Why nothing can be created in the folder, or null.
+	@Nullable
+	private String refused;
 
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -99,34 +102,13 @@ public final class NewSheet {
 			suggest();
 		});
 		check(kind);
-		nameView.addTextChangedListener(new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence s, int start,
-					int count, int after) {
+		follow(nameView, create, () -> {
+			if (!filling) {
+				suggested = false;
 			}
-
-			@Override
-			public void onTextChanged(CharSequence s, int start, int before,
-					int count) {
-			}
-
-			@Override
-			public void afterTextChanged(Editable s) {
-				if (!filling) {
-					suggested = false;
-				}
-				check();
-			}
+			check();
 		});
-		nameView.setOnEditorActionListener((v, actionId, event) -> {
-			if (actionId == EditorInfo.IME_ACTION_DONE && create.isEnabled()) {
-				create.performClick();
-				return true;
-			}
-			return false;
-		});
-		create.setOnClickListener(v -> listener.onCreate(kind(),
-				nameView.getText().toString().trim()));
+		create.setOnClickListener(v -> listener.onCreate(kind(), name()));
 		view.findViewById(R.id.new_change).setOnClickListener(v -> {
 			setKeyboard(SoftKeyboard.isOpen(nameView));
 			listener.onChangeLocation();
@@ -201,6 +183,7 @@ public final class NewSheet {
 	public void showFolder() {
 		busy = false;
 		naming = null;
+		refused = null;
 		ready = false;
 		check();
 		show();
@@ -233,6 +216,15 @@ public final class NewSheet {
 		check();
 	}
 
+	/**
+	 * Says why nothing can be created in the folder, until another one is
+	 * shown.
+	 */
+	public void refuseFolder(@NonNull String reason) {
+		refused = reason;
+		check();
+	}
+
 	/** Says why creating failed; the sheet stays open. */
 	public void fail(@NonNull String reason) {
 		nameLayout.setError(reason);
@@ -240,6 +232,30 @@ public final class NewSheet {
 
 	public void dismiss() {
 		dialog.dismiss();
+	}
+
+	/** Runs changed for each change of field, whose Done taps button. */
+	static void follow(@NonNull EditText field, @NonNull View button,
+			@NonNull Runnable changed) {
+		field.addTextChangedListener(new TextWatcher() {
+			@Override
+			public void beforeTextChanged(CharSequence s, int start,
+					int count, int after) {
+			}
+
+			@Override
+			public void onTextChanged(CharSequence s, int start, int before,
+					int count) {
+			}
+
+			@Override
+			public void afterTextChanged(Editable s) {
+				changed.run();
+			}
+		});
+		field.setOnEditorActionListener((v, action, event) ->
+				action == EditorInfo.IME_ACTION_DONE && button.isEnabled() &&
+						button.performClick());
 	}
 
 	private void show() {
@@ -251,9 +267,17 @@ public final class NewSheet {
 
 	private void setKeyboard(boolean open) {
 		keyboard = open;
+		keyboard(dialog, open);
+	}
+
+	/**
+	 * Say before dialog is shown whether the keyboard is open for its
+	 * focused field.
+	 */
+	public static void keyboard(@NonNull BottomSheetDialog dialog, boolean open) {
 		if (dialog.getWindow() != null) {
-			// The sheet stands on the keyboard, so that where it creates
-			// and its buttons stay in view.
+			// The sheet stands on the keyboard, so that its buttons stay
+			// in view.
 			dialog.getWindow().setSoftInputMode((open
 					? WindowManager.LayoutParams
 							.SOFT_INPUT_STATE_ALWAYS_VISIBLE
@@ -326,15 +350,23 @@ public final class NewSheet {
 		};
 	}
 
-	private void check() {
+	// What would be made.
+	@NonNull
+	private String name() {
 		String name = nameView.getText().toString().trim();
+		return kind() == Kind.SHADER ? Naming.shader(name) : name;
+	}
+
+	private void check() {
+		String name = name();
 		Naming.Problem problem = naming == null
 				? Naming.Problem.NONE
 				: pass ? naming.checkPass(name) : naming.check(name);
 		String says = describe(context, problem,
 				problem == Naming.Problem.NO_PASS
 						? naming.passNamed(name) : name);
-		nameLayout.setError(says != null && !says.isEmpty() ? says : null);
+		nameLayout.setError(refused != null ? refused
+				: says != null && !says.isEmpty() ? says : null);
 		create.setEnabled(!busy && ready && problem == Naming.Problem.NONE &&
 				!name.isEmpty());
 	}

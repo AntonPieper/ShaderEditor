@@ -12,6 +12,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.hardware.AbstractListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 
 final class UniformSources {
 	private final Map<UniformSource.Key<?>, UniformSource> byKey = new HashMap<>();
@@ -32,8 +33,15 @@ final class UniformSources {
 	private volatile Runnable onChange;
 	// The motion sensors, which rest while the host draws on demand.
 	private final ArrayList<AbstractListener> motion = new ArrayList<>();
-	// The microphone, which rests then too, and while the picture is paused.
+	// The microphone, which rests then too, and while the picture is paused,
+	// as the camera does in both.
 	private final ArrayList<AbstractListener> listening = new ArrayList<>();
+	// What rest() was told last, for what starts later.
+	boolean stands;
+	boolean paused;
+	// A camera has its first picture, on the main thread: a frame shows it.
+	Runnable onPicture = () -> {
+	};
 	private int deviceRotation;
 	private int renderWidth;
 	private int renderHeight;
@@ -74,14 +82,19 @@ final class UniformSources {
 		return key.cast(source);
 	}
 
-	void warn(@NonNull String message) {
+	void warn(@NonNull Said.Kind kind) {
+		warn(Said.of(kind));
+	}
+
+	void warn(@NonNull Said said) {
+		String message = said.english();
 		for (var warning : warnings) {
 			if (warning.message().equals(message)) {
 				return;
 			}
 		}
 		warnings.add(new ProjectDiagnostic(
-				ProjectDiagnostic.Severity.WARNING, message, null, 0));
+				ProjectDiagnostic.Severity.WARNING, said, null, 0));
 		warned = true;
 	}
 
@@ -112,16 +125,41 @@ final class UniformSources {
 	// The microphone's listener, which Android shows the person.
 	void listening(@NonNull AbstractListener listener) {
 		listening.add(listener);
+		if (stands || paused) {
+			listener.unregister();
+		}
 	}
 
 	// GL thread. Where the host draws only on demand to save power, no
-	// motion sensor and no microphone is registered; while the picture is
-	// paused, no microphone. The values stay the last ones. Otherwise the
-	// listeners are registered again, off the GL thread, and the first
-	// frame has the last values until the first reading comes.
+	// motion sensor, microphone or camera is registered; while the picture
+	// is paused, no microphone and no camera. Motion goes on then, so that a
+	// Step has fresh values. The values stay the last ones. Otherwise all
+	// run again, off the GL thread, and the first frame has the last
+	// values until the first reading comes.
 	void rest(boolean stands, boolean paused) {
+		this.stands = stands;
+		this.paused = paused;
 		rest(motion, stands);
 		rest(listening, stands || paused);
+		var camera = get(CameraSource.KEY);
+		if (camera != null) {
+			camera.rest();
+		}
+	}
+
+	boolean paused() {
+		return paused;
+	}
+
+	// Whether a camera is read that gave nothing yet.
+	boolean cameraSeen() {
+		var camera = get(CameraSource.KEY);
+		return camera != null && camera.seen;
+	}
+
+	boolean cameraUnseen() {
+		var camera = get(CameraSource.KEY);
+		return camera != null && !camera.seen;
 	}
 
 	private static void rest(@NonNull ArrayList<AbstractListener> listeners,

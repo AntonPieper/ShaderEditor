@@ -13,9 +13,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
+import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Word;
@@ -55,6 +57,11 @@ final class PlanPass {
 	// What program was compiled from, but for the declarations of tunings.
 	@NonNull
 	private final RenderPlan.Program compiled;
+	// The kind of its mask, null without where=, and whether its shader may
+	// leave out pixels, which are black then.
+	@Nullable
+	private final TextureKind tiles;
+	final boolean discards;
 	// Whether its text names a tuning, whose value it holds.
 	final boolean tuned;
 	// Until every warning is told.
@@ -82,6 +89,8 @@ final class PlanPass {
 		this.device = device;
 		this.compiled = compiled;
 		this.tuned = tuned;
+		tiles = tiles(pass);
+		discards = Word.find(source.code(), "discard", 0) >= 0;
 		this.pass = pass;
 		this.program = program;
 		this.bindings = bindings;
@@ -90,6 +99,12 @@ final class PlanPass {
 		this.source = source;
 		fTimeMax = source.fTimeMax();
 		changes = changes(uniforms, bindings, code(source));
+	}
+
+	@Nullable
+	private static TextureKind tiles(@NonNull RenderPlan.Pass pass) {
+		var mask = Tiles.of(pass);
+		return mask != null ? mask.texture() : null;
 	}
 
 	// Both its shaders' code, where it has a vertex shader of its own.
@@ -125,11 +140,11 @@ final class PlanPass {
 	}
 
 	// Any thread with the context. Returns null and adds why when it does
-	// not link. textureFix is the fix its warnings name for a sampler without an image. before
-	// are untuned passes of the build that draws, whose programs are held
-	// for this one: that of one with the same text is taken over with its
-	// hold, and that pass removed, so that no two passes of a build write
-	// into one program.
+	// not link. textureFix is the fix its warnings name for a sampler
+	// without an image. before are untuned passes of the build that draws,
+	// whose programs are held for this one: that of one with the same text
+	// is taken over with its hold, and that pass removed, so that no two
+	// passes of a build write into one program.
 	@Nullable
 	static PlanPass link(
 			@NonNull GlDevice device,
@@ -142,12 +157,14 @@ final class PlanPass {
 			@NonNull List<ProjectDiagnostic> errors) {
 		var pass = plan.passes().get(index);
 		var compiled = plan.programs().get(pass.program());
-		var source = PlanSource.of(compiled, glesVersion, tunings, errors);
+		var source = PlanSource.of(compiled, CompiledSource.language(
+				glesVersion, device.minorVersion()), tunings,
+				Tiles.of(pass), errors);
 		if (source == null) {
 			return null;
 		}
 		boolean tuned = names(code(source), tunings);
-		var same = tuned ? null : findSame(before, compiled);
+		var same = tuned ? null : findSame(before, compiled, tiles(pass));
 		var program = same != null
 				? same.program
 				: create(device, source, compiled, errors);
@@ -163,6 +180,7 @@ final class PlanPass {
 		for (var input : pass.inputs()) {
 			inputs.add(input.uniform());
 		}
+		inputs.add(Tiles.AREA);
 		// What the host sets is provided.
 		for (var tuning : tunings) {
 			inputs.add(tuning.name);
@@ -231,9 +249,10 @@ final class PlanPass {
 	// Without tunings, equal lines are compiled to the same text.
 	@Nullable
 	private static PlanPass findSame(@NonNull List<PlanPass> before,
-			@NonNull RenderPlan.Program compiled) {
+			@NonNull RenderPlan.Program compiled,
+			@Nullable TextureKind tiles) {
 		for (var pass : before) {
-			if (sameText(pass.compiled, compiled)) {
+			if (pass.tiles == tiles && sameText(pass.compiled, compiled)) {
 				return pass;
 			}
 		}
@@ -285,7 +304,9 @@ final class PlanPass {
 				device.bindEmptyTextures(bindings.samplers);
 				device.useProgram(program);
 				var draw = pass.draw();
-				if (draw != null) {
+				if (tiles != null) {
+					Tiles.draw(device, program, 1, 1, 0, null);
+				} else if (draw != null) {
 					device.drawVertices(new HostDirective.Draw(draw.file(),
 							draw.line(), draw.mode(),
 							Math.min(draw.vertices(), 3), 1, draw.blend()));

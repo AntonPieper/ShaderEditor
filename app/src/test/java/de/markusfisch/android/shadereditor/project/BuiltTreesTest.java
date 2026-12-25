@@ -6,11 +6,14 @@ import static de.markusfisch.android.shadereditor.project.OneFileUsesTest.rename
 import static de.markusfisch.android.shadereditor.project.OneFileUsesTest.said;
 import static de.markusfisch.android.shadereditor.project.OneFileUsesTest.uses;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 
@@ -34,6 +37,34 @@ public class BuiltTreesTest {
 			"float circle(vec2 p, float r) {\n" +
 			"\treturn length(p) - r;\n" +
 			"}\n";
+
+	// A program of one file that reads a global nothing gives a value.
+	private static RenderPlan.Program program(String name, String value) {
+		ProjectFiles.Content content = new ProjectFiles.Content(("float g;\n" +
+				"void main() { gl_FragColor = vec4(g, " + value + ", 0, 1); }\n")
+				.getBytes(StandardCharsets.UTF_8), "1");
+		return Preparation.prepare(file -> file.equals(path(name))
+						? content : null, path(name), ProjectLimits.DEFAULT,
+				BuiltinNames.ALL).plan().programs().get(0);
+	}
+
+	// A text that did not change keeps its tree, which keeps what was read.
+	@Test
+	public void anEditReadsOnlyTheChangedProgramAgain() {
+		BuiltTrees before = BuiltTrees.of(List.of(program("a.frag", "1.0"),
+				program("b.frag", "1.0")), null);
+		assertEquals(2, before.unsetGlobals("%1$s", () -> true).size());
+		BuiltTrees after = BuiltTrees.of(List.of(program("a.frag", "1.0"),
+				program("b.frag", "2.0")), before);
+		assertSame(before.programs.get(0).tree().unsetGlobals(),
+				after.programs.get(0).tree().unsetGlobals());
+		assertNotSame(before.programs.get(1).tree().unsetGlobals(),
+				after.programs.get(1).tree().unsetGlobals());
+		// Asked before each program.
+		int[] asked = {0};
+		assertNull(after.unsetGlobals("%1$s", () -> ++asked[0] < 2));
+		assertEquals(2, asked[0]);
+	}
 
 	@Test
 	public void aNameMeansItsDeclarationInWhateverFileThatIs() {
@@ -280,9 +311,9 @@ public class BuiltTreesTest {
 	// error as they do.
 	private static String located(BuiltTrees trees, String file, int line,
 			boolean semicolon) {
-		BuiltTrees.Place place = trees.located(path(file), line, 3, semicolon);
+		BuiltTrees.Place place = trees.located(path(file), line, 300, semicolon);
 		BuiltTrees lines = (BuiltTrees) trees.lines();
-		assertEquals(place, lines.located(path(file), line, 3, semicolon));
+		assertEquals(place, lines.located(path(file), line, 300, semicolon));
 		for (BuiltTrees.Program program : lines.programs) {
 			assertNull(program.tree());
 		}
@@ -298,7 +329,7 @@ public class BuiltTreesTest {
 	public void aProgramTooLargeForATreeHasNoneAndBuildsAsBefore() {
 		BuiltTrees under = build(MAIN, SHAPES + lines(30_000), null);
 		assertEquals("lib/shapes.glsl:1:6-12", at(under, "main.frag", MAIN, "circle("));
-		assertEquals(List.of(7), under.off(path("main.frag"), 3));
+		assertEquals(List.of(7), under.off(path("main.frag"), 300));
 		String large = SHAPES + lines(34_000);
 		MemoryProjectFiles files = new MemoryProjectFiles();
 		files.put("main.frag", MAIN);
@@ -309,7 +340,7 @@ public class BuiltTreesTest {
 		assertTrue(built.plan().programs().get(0).lines().size() > 34_000);
 		BuiltTrees over = BuiltTrees.of(built.plan(), under);
 		assertEquals("NO_NAME", at(over, "main.frag", MAIN, "circle("));
-		assertEquals(List.of(), over.off(path("main.frag"), 3));
+		assertEquals(List.of(), over.off(path("main.frag"), 300));
 		assertTrue(over.compiles(path("main.frag")));
 		assertEquals("lib/shapes.glsl:1:6-12",
 				at(build(MAIN, SHAPES, over), "main.frag", MAIN, "circle("));

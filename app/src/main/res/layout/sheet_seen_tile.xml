@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="wrap_content"
+	android:layout_height="wrap_content"
+	android:background="?attr/selectableItemBackground"
+	android:clickable="true"
+	android:focusable="true"
+	android:orientation="vertical"
+	android:padding="6dp">
+
+	<com.google.android.material.imageview.ShapeableImageView
+		android:id="@+id/seen_picture"
+		android:layout_width="97dp"
+		android:layout_height="82dp"
+		android:background="@color/se_picture_mat"
+		android:importantForAccessibility="no"
+		android:scaleType="centerCrop"
+		app:shapeAppearance="?attr/shapeAppearanceCornerMedium" />
+
+	<de.markusfisch.android.shadereditor.widget.FileNameView
+		android:id="@+id/seen_name"
+		android:layout_width="97dp"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="6dp"
+		android:maxLines="2"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		android:textColor="?attr/colorOnSurface" />
+</LinearLayout>
