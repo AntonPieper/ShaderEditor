@@ -18,12 +18,10 @@ import androidx.core.util.Consumer;
 // and with the shortest way its Android has. While one is open, the app
 // has the audio focus: other music stops.
 public final class Loudspeaker implements SoundPlayer.Opener {
-	private final Context context;
 	private final AudioManager manager;
 	private final int rate;
 
 	public Loudspeaker(@NonNull Context context) {
-		this.context = context.getApplicationContext();
 		manager = (AudioManager) context.getSystemService(
 				Context.AUDIO_SERVICE);
 		rate = rate(context);

@@ -30,8 +30,8 @@ import de.markusfisch.android.shadereditor.widget.SoundSign;
  * Whether the shader that runs is heard: the switch in the bar, for one with
  * a sound that this device can make, and beside the keys while it is heard.
  * Each shader starts silent, and so does one that was out of sight or
- * covered. What else silences it is said, with the way back. Main thread, but for
- * {@link #onSilenced}.
+ * covered. What else silences it is said, with the way back. Main thread,
+ * but for {@link #onSilenced}.
  */
 final class SoundSwitch implements ShaderViewManager.SoundListener {
 	/** What a turn keeps; the end of the process does not. */
@@ -209,8 +209,7 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 
 	/** Show what holds now, as when a picture or Full screen came or went. */
 	void update() {
-		boolean there = state.has && !covered &&
-				shaders.showsPicture();
+		boolean there = state.has && !covered && shaders.showsPicture();
 		show(inBar, there);
 		show(inKeys, there && state.on);
 		inBar.setChecked(state.on);
