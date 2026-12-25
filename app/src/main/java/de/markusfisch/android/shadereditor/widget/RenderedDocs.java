@@ -9,10 +9,13 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
@@ -188,6 +191,107 @@ final class RenderedDocs implements Document.Folds {
 		keeping(() -> blocks.open(i, lines));
 		write();
 		view.tellComment();
+	}
+
+	// What the tools do where the caret is, or null where it is in no page.
+	@Nullable
+	CodeView.Comment tools(List<String> targets) {
+		Document.Selection selection = document.selection();
+		if (writing == null || writing != docOf(selection.anchor(),
+				selection.head())) {
+			return null;
+		}
+		int start = document.text().lineStart(writing.from());
+		DocEdit lines = linesOf(writing);
+		Document prose = proseOf(lines.prose(), start);
+		Set<MarkdownTool> on = EnumSet.noneOf(MarkdownTool.class);
+		Set<MarkdownTool> usable = EnumSet.noneOf(MarkdownTool.class);
+		for (MarkdownTool tool : MarkdownTool.values()) {
+			if (tool.isOn(prose)) {
+				on.add(tool);
+			}
+			if (isUsable(tool, lines, start)) {
+				usable.add(tool);
+			}
+		}
+		int below = writing.to() + 1;
+		return new CodeView.Comment(false, below >= document.text()
+				.lineCount() || document.text().line(below).trim().isEmpty(),
+				on, usable, MarkdownTool.asksTarget(document) ? targets
+						: List.of());
+	}
+
+	private boolean isUsable(MarkdownTool tool, DocEdit lines, int start) {
+		int from = document.selection().start() - start;
+		return lines.isWords(from, document.selection().end() - start) &&
+				(!lines.isOfTag(from) || tool != MarkdownTool.HEADING &&
+						tool != MarkdownTool.LIST);
+	}
+
+	// With the selection where it is in the comment that begins at start.
+	private Document proseOf(DocEdit.Prose prose, int start) {
+		Document words = new Document(Text.of(prose.text()));
+		Document.Selection selection = document.selection();
+		words.select(prose.of(selection.anchor() - start),
+				prose.of(selection.head() - start));
+		return words;
+	}
+
+	// Has tool do in the comment what it does in its Markdown, as one step.
+	void use(MarkdownTool tool) {
+		Document.Selection selection = document.selection();
+		if (writing == null || writing != docOf(selection.anchor(),
+				selection.head())) {
+			return;
+		}
+		int start = document.text().lineStart(writing.from());
+		DocEdit lines = linesOf(writing);
+		if (!isUsable(tool, lines, start)) {
+			return;
+		}
+		DocEdit.Prose prose = lines.prose();
+		Document words = proseOf(prose, start);
+		List<Document.Change> changes = new ArrayList<>();
+		words.addListener(new Document.Listener() {
+			@Override
+			public void onChange(Document.Change change, Text before) {
+				changes.add(change);
+			}
+		});
+		tool.apply(words);
+		if (changes.isEmpty()) {
+			return;
+		}
+		document.beginBatch();
+		// It is no typing: no line is mended or broken after it.
+		own = true;
+		before = null;
+		try {
+			int[] at = prose.at();
+			for (Document.Change change : changes) {
+				int first = change.start();
+				int removed = change.removed().length();
+				int added = change.inserted().length();
+				int from = at[first];
+				int to = removed > 0 ? at[first + removed - 1] + 1 : from;
+				if (!document.replace(start + from, start + to,
+						change.inserted())) {
+					return;
+				}
+				int[] now = new int[at.length + added - removed];
+				for (int i = 0; i < now.length; ++i) {
+					now[i] = i < first ? at[i] : i < first + added
+							? from + i - first
+							: at[i - added + removed] + added - (to - from);
+				}
+				at = now;
+			}
+			Document.Selection now = words.selection();
+			document.select(start + at[now.anchor()], start + at[now.head()]);
+		} finally {
+			own = false;
+			document.endBatch();
+		}
 	}
 
 	// The one written in shows its lines: its next page is a plain one.

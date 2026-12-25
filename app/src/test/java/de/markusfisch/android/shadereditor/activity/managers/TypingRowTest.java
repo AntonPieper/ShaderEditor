@@ -10,12 +10,14 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.res.Configuration;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.PopupWindow;
@@ -161,6 +163,11 @@ public class TypingRowTest {
 				int[] undo = place(R.id.tool_undo);
 				int key = signWidth();
 				for (State state : State.values()) {
+					if (Build.VERSION.SDK_INT < 28 &&
+							state.compareTo(State.COMMENT) > 0) {
+						// No page is laid out there, see below.
+						continue;
+					}
 					state.go(this);
 					// The strip has them a thread later.
 					until(() -> words() == (state == State.WORD));
@@ -294,6 +301,25 @@ public class TypingRowTest {
 				at.until(() -> at.shows(R.id.comment_lines) &&
 						!at.words());
 			}
+		},
+		COMMENT_SET {
+			@Override
+			void go(TypingRowTest at) {
+				COMMENT.go(at);
+				at.view(R.id.comment_lines).performClick();
+				at.until(() -> at.shows(R.id.comment_tools));
+				assertFalse(at.shows(R.id.completions));
+			}
+		},
+		COMMENT_LINK {
+			@Override
+			void go(TypingRowTest at) {
+				COMMENT_SET.go(at);
+				at.inComment(R.string.write_link).performClick();
+				at.settle();
+				assertEquals("https://\u2026", at.commentKeys().get(at
+						.commentKeys().size() - 1));
+			}
 		};
 
 		abstract void go(TypingRowTest at);
@@ -385,6 +411,59 @@ public class TypingRowTest {
 		until(() -> shows(R.id.comment_lines));
 		view(R.id.comment_lines).performClick();
 		assertTrue(isSet(line));
+	}
+
+	@Test
+	@Config(sdk = 35)
+	public void inASetCommentTheRowHasTheToolsOfAText() throws Exception {
+		start();
+		State.COMMENT.go(this);
+		assertFalse(shows(R.id.comment_tools));
+		int height = view(R.id.extra_keys).getHeight();
+		int[] undo = place(R.id.tool_undo);
+		int[] lines = place(R.id.comment_lines);
+		view(R.id.comment_lines).performClick();
+		until(() -> shows(R.id.comment_tools));
+		frame();
+		assertEquals(height, view(R.id.extra_keys).getHeight());
+		assertArrayEquals(undo, place(R.id.tool_undo));
+		assertArrayEquals(lines, place(R.id.comment_lines));
+		View bold = inComment(R.string.write_bold);
+		assertFalse(info(bold).isChecked());
+		caret(EMPTY + 6);
+		bold.performClick();
+		settle();
+		assertTrue(now(), now().contains("/** **eins** */"));
+		assertTrue(info(bold).isCheckable() && info(bold).isChecked());
+		assertEquals("android.widget.ToggleButton", info(bold)
+				.getClassName().toString());
+		// Below the border the keys of the code are back.
+		caret(0);
+		until(() -> !shows(R.id.comment_tools) && shows(R.id.completions));
+		assertFalse(shows(R.id.comment_lines));
+	}
+
+	private AccessibilityNodeInfo info(View view) {
+		AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
+		view.onInitializeAccessibilityNodeInfo(info);
+		return info;
+	}
+
+	private View inComment(int name) {
+		ViewGroup keys = (ViewGroup) view(R.id.comment_tools_row);
+		return keys.getChildAt(commentKeys().indexOf(text(name)));
+	}
+
+	private List<String> commentKeys() {
+		ViewGroup keys = (ViewGroup) view(R.id.comment_tools_row);
+		List<String> names = new ArrayList<>();
+		for (int i = 0; i < keys.getChildCount(); ++i) {
+			View key = keys.getChildAt(i);
+			names.add(String.valueOf(key.getContentDescription() != null
+					? key.getContentDescription()
+					: ((TextView) key).getText()));
+		}
+		return names;
 	}
 
 	@Test

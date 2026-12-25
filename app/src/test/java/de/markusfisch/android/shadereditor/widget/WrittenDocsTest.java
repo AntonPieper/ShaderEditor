@@ -29,8 +29,10 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 import java.time.Duration;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
@@ -39,6 +41,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.EditCommands;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
@@ -60,6 +63,7 @@ public class WrittenDocsTest {
 	private LineMarks marks;
 	// What the key at the keyboard was told last.
 	private String key = "";
+	private CodeView.Comment told;
 
 	@Before
 	public void screen() {
@@ -89,7 +93,10 @@ public class WrittenDocsTest {
 		marks = new LineMarks(document);
 		view.setDocument(document, new LineStyles(document,
 				GlslSyntax.INSTANCE, LineStyles.BUDGET), marks);
-		view.setOnComment((in, bare) -> key = !in ? "" : bare ? "lines" : "set");
+		view.setOnComment((from, comment) -> {
+			told = comment;
+			key = comment == null ? "" : comment.bare() ? "lines" : "set";
+		});
 	}
 
 	private void layout(int width, int height) {
@@ -1174,6 +1181,147 @@ public class WrittenDocsTest {
 				document.undo();
 			}
 			assertEquals(did.toString(), before, text());
+		}
+	}
+
+	private void use(MarkdownTool tool, String words) {
+		int at = text().indexOf(words);
+		document.select(at, at + words.length());
+		view.useTool(tool);
+	}
+
+	@Test
+	public void theToolsMarkTheWordsOfAComment() {
+		write(SHORT);
+		String before = text();
+		// Over the end of a line of the file, which is none of the text.
+		use(MarkdownTool.CODE, "Der\n/// Rand");
+		is(SHORT.replace("Der\n/// Rand", "`Der\n/// Rand`"));
+		assertEquals(Set.of(MarkdownTool.CODE), told.on());
+		assertEquals("Der\n/// Rand", text().substring(
+				document.selection().start(), document.selection().end()));
+		view.useTool(MarkdownTool.CODE);
+		assertEquals(before, text());
+		assertEquals(Set.of(), told.on());
+		// At a caret: the word, and the whole paragraph as an item.
+		put("Fin");
+		view.useTool(MarkdownTool.BOLD);
+		view.useTool(MarkdownTool.LIST);
+		is(SHORT.replace("Am Finger", "- Am **Finger**"));
+		assertEquals(Set.of(MarkdownTool.BOLD, MarkdownTool.LIST), told.on());
+		document.undo();
+		document.undo();
+		assertEquals(before, text());
+		put("eich");
+		view.useTool(MarkdownTool.LIST);
+		is("/// - " + SHORT.substring(4));
+		assertEquals("set", key);
+	}
+
+	@Test
+	public void theToolsKeepABlocksStarsAndWhatIsAroundIt() {
+		for (String[] pair : new String[][]{
+				{"/**\n * Ein Kreis.\n */\n", "/**\n * Ein **Kreis**.\n */\n"},
+				{"/** Ein Kreis. */\n", "/** Ein **Kreis**. */\n"},
+				{"/**\n\tEin Kreis\n*/\n", "/**\n\tEin **Kreis**\n*/\n"},
+				{"///\tEin Kreis\n", "///\tEin **Kreis**\n"},
+				{"//! Ein Kreis\n", "//! Ein **Kreis**\n"}}) {
+			write(pair[0]);
+			use(MarkdownTool.BOLD, "Kreis");
+			is(pair[1]);
+			view.useTool(MarkdownTool.BOLD);
+			is(pair[0]);
+		}
+	}
+
+	@Test
+	public void noMarkEndsABlock() {
+		write("/** Breite/Höhe */\n");
+		use(MarkdownTool.BOLD, "Breite");
+		is("/** **Breite** /Höhe */\n");
+	}
+
+	@Test
+	public void aLinkAsksForWhatItLeadsTo() {
+		write(SHORT);
+		view.setTargets(() -> List.of("the eye.frag", MarkdownTool.ADDRESS));
+		use(MarkdownTool.LINK, "Finger");
+		is(SHORT.replace("Finger", "[Finger]()"));
+		assertEquals(List.of("the eye.frag", MarkdownTool.ADDRESS),
+				told.targets());
+		view.putTarget("the eye.frag");
+		// The line is too long then, as after a word that is typed.
+		isAt(SHORT.replace("Finger", "[Finger](the%20eye.frag)|")
+				.replace("der Uhr", "der\n/// Uhr"));
+		assertEquals(List.of(), told.targets());
+	}
+
+	@Test
+	public void aToolThatCanDoNothingThereIsNotOffered() {
+		write("/// Ein Kreis\n///\n/// ```\n/// a = b\n/// ```\n///\n" +
+				"/// @param p der Punkt,\n///   um den es geht\n");
+		Set<MarkdownTool> spans = Set.of(MarkdownTool.BOLD,
+				MarkdownTool.LINK, MarkdownTool.CODE);
+		put("Ein Kr");
+		assertEquals(EnumSet.allOf(MarkdownTool.class), told.usable());
+		put("a =");
+		assertEquals(Set.of(), told.usable());
+		put("@par");
+		assertEquals(Set.of(), told.usable());
+		put("der Pu");
+		assertEquals(spans, told.usable());
+		put("um d");
+		assertEquals(spans, told.usable());
+		document.select(text().indexOf("Kreis"), text().indexOf("Punkt"));
+		assertEquals(Set.of(), told.usable());
+		String before = text();
+		view.useTool(MarkdownTool.BOLD);
+		assertEquals(before, text());
+	}
+
+	@Test
+	public void noToolReachesTheCodeOrTakesALetter() {
+		String[] comments = {SHORT, LIST, "/** Ein Kreis, weich. */\n",
+				"/**\n * Ein Kreis,\n * der weich ist.\n *\n * - eins\n" +
+						" *   zwei\n * @param p der **Punkt**\n */\n",
+				"/// > Ein Zitat\n/// > geht weiter\n///\n/// 1. eins\n",
+				"///\tmit Tab\n///ohne\n/// `a\n/// b` c\n"};
+		MarkdownTool[] tools = MarkdownTool.values();
+		for (int seed = 0; seed < 300; ++seed) {
+			Random random = new Random(seed);
+			String comment = comments[seed % comments.length];
+			if (seed < comments.length) {
+				write(comment);
+			} else {
+				document.select(0, 0);
+				document.replace(0, document.text().length(),
+						Text.of(HEAD + comment + CODE));
+				frame();
+			}
+			String before = text();
+			int from = HEAD.length() + 3 + random.nextInt(
+					comment.length() - 3);
+			int to = random.nextBoolean() ? from : HEAD.length() + 3 +
+					random.nextInt(comment.length() - 3);
+			document.select(from, to);
+			if (!view.docs().isWriting()) {
+				continue;
+			}
+			MarkdownTool tool = tools[random.nextInt(tools.length)];
+			String did = seed + " " + tool + " " + from + " " + to;
+			view.useTool(tool);
+			String now = text();
+			assertTrue(did + "\n" + now, now.startsWith(HEAD) &&
+					now.endsWith(CODE));
+			String is = now.substring(HEAD.length(), now.length() -
+					CODE.length());
+			assertTrue(did + "\n" + is, DocEdit.is(is.trim()));
+			assertEquals(did, comment.replaceAll("[^\\p{L}\n]", ""),
+					is.replaceAll("[^\\p{L}\n]", ""));
+			if (!now.equals(before)) {
+				document.undo();
+			}
+			assertEquals(did, before, text());
 		}
 	}
 }

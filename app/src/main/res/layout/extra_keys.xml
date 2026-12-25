@@ -83,6 +83,23 @@
 			android:orientation="horizontal" />
 	</HorizontalScrollView>
 
+	<!-- In place of all that is for code, in a set comment: the tools of a
+		text, or what a link can lead to (MarkdownKeys). -->
+	<HorizontalScrollView
+		android:id="@+id/comment_tools"
+		android:layout_width="0dp"
+		android:layout_height="match_parent"
+		android:layout_weight="1"
+		android:scrollbars="none"
+		android:visibility="gone">
+
+		<LinearLayout
+			android:id="@+id/comment_tools_row"
+			android:layout_width="wrap_content"
+			android:layout_height="match_parent"
+			android:orientation="horizontal" />
+	</HorizontalScrollView>
+
 	<!-- The call being written, behind the keys; in the released app it
 		ends at the edge of the screen, in the strip's own padding -->
 	<de.markusfisch.android.shadereditor.widget.SignatureView

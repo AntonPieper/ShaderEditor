@@ -61,6 +61,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Supplier;
 import androidx.core.view.SoftwareKeyboardControllerCompat;
 import androidx.core.view.ViewConfigurationCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -71,6 +72,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.R;
@@ -84,6 +86,7 @@ import de.markusfisch.android.shadereditor.editor.KeyboardSession;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Motion;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Pages;
 import de.markusfisch.android.shadereditor.editor.Rows;
 import de.markusfisch.android.shadereditor.editor.Search;
@@ -315,8 +318,9 @@ public class CodeView extends View {
 	@Nullable
 	private OnComment onComment;
 	// What it heard last.
-	private boolean toldComment;
-	private boolean toldBare;
+	@Nullable
+	private Comment toldComment;
+	private Supplier<List<String>> targets = List::of;
 	// Whether a finger or a button of the mouse is down.
 	private boolean held;
 	// What a comment is for a keyboard.
@@ -854,15 +858,32 @@ public class CodeView extends View {
 		docs.setInPlace(writesDocs);
 	}
 
-	/** Hears whether the caret is in one, and whether its lines show. */
+	/**
+	 * The doc comment the caret is in: whether its lines show, and else what
+	 * the tools of a text do there. ofFile says that it describes no
+	 * declaration; targets is what a link that has none yet can lead to.
+	 */
+	public record Comment(boolean bare, boolean ofFile,
+			@NonNull Set<MarkdownTool> on, @NonNull Set<MarkdownTool> usable,
+			@NonNull List<String> targets) {
+		private static final Comment BARE = new Comment(true, false,
+				Set.of(), Set.of(), List.of());
+	}
+
+	/** Hears of the comment the caret of view is in, null for none. */
 	public interface OnComment {
-		void onComment(boolean in, boolean bare);
+		void onComment(@NonNull CodeView view, @Nullable Comment comment);
 	}
 
 	public void setOnComment(@Nullable OnComment onComment) {
 		this.onComment = onComment;
-		toldComment = toldBare = false;
+		toldComment = null;
 		tellComment();
+	}
+
+	/** What a link in a comment can lead to, asked when one has no target. */
+	public void setTargets(@NonNull Supplier<List<String>> targets) {
+		this.targets = targets;
 	}
 
 	/** Shows the lines of the one with the caret, or it set again. */
@@ -871,14 +892,35 @@ public class CodeView extends View {
 		bringCaretIntoView();
 	}
 
-	void tellComment() {
+	/** Has tool mark what is selected in the comment. */
+	public void useTool(@NonNull MarkdownTool tool) {
+		if (!drops()) {
+			docs.use(tool);
+			bringCaretIntoView();
+		}
+	}
+
+	/** Puts target in the link at the caret. */
+	public void putTarget(@NonNull String target) {
+		if (!drops() && MarkdownTool.asksTarget(document)) {
+			MarkdownTool.putTarget(document, target);
+			bringCaretIntoView();
+		}
+	}
+
+	/** To be told again, as what a link can lead to is another now. */
+	public void tellComment() {
 		tellKeyboard();
-		boolean in = document != null && docs.isAtComment();
-		boolean bare = in && docs.isBare();
-		if (onComment != null && (in != toldComment || bare != toldBare)) {
-			toldComment = in;
-			toldBare = bare;
-			onComment.onComment(in, bare);
+		if (onComment == null) {
+			return;
+		}
+		Comment comment = document == null || !docs.isAtComment() ? null
+				: docs.isBare() ? Comment.BARE
+				: docs.tools(MarkdownTool.asksTarget(document)
+						? targets.get() : List.of());
+		if (!Objects.equals(comment, toldComment)) {
+			toldComment = comment;
+			onComment.onComment(this, comment);
 		}
 	}
 

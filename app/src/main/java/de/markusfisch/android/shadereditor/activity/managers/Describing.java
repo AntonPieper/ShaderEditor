@@ -27,13 +27,13 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -488,10 +488,7 @@ final class Describing {
 					instanceof ProjectStore.Entries entries) {
 				for (ProjectStore.Entry entry : entries.entries()) {
 					String name = entry.name();
-					if (!entry.folder() && !name.equals(self) &&
-							!name.startsWith(".") &&
-							!name.equals(ProjectManifest.FILE.getFileName()) &&
-							!name.matches("(?i)readme.*\\.md")) {
+					if (!entry.folder() && FileLinks.isTarget(name, self)) {
 						names.add(name);
 					}
 				}

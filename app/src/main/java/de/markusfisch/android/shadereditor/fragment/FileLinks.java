@@ -3,7 +3,9 @@ package de.markusfisch.android.shadereditor.fragment;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +17,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.LookSheet;
 
@@ -27,6 +30,33 @@ import de.markusfisch.android.shadereditor.widget.LookSheet;
 public interface FileLinks extends HostCompletion.Listing {
 	@NonNull
 	ProjectPath file();
+
+	// Whether a link in a description of self is offered name beside it.
+	static boolean isTarget(@NonNull String name, @NonNull String self) {
+		return !name.equals(self) && !name.startsWith(".") &&
+				!name.equals(ProjectManifest.FILE.getFileName()) &&
+				!name.matches("(?i)readme.*\\.md");
+	}
+
+	// What a link in the file shown is offered, as far as it is listed.
+	@NonNull
+	default List<String> targets() {
+		List<String> targets = new ArrayList<>();
+		String folder = file().getFolder();
+		// Shaders at the top of a root are not each other's files.
+		List<HostCompletion.Entry> entries = folder.isEmpty() ? null
+				: list(ProjectPath.of(folder));
+		if (entries != null) {
+			for (HostCompletion.Entry entry : entries) {
+				if (!entry.folder() && isTarget(entry.name(),
+						file().getFileName())) {
+					targets.add(entry.name());
+				}
+			}
+			Collections.sort(targets);
+		}
+		return targets;
+	}
 
 	// The formats the picture's context draws into.
 	Set<HostDirective.Format> drawnFormats();

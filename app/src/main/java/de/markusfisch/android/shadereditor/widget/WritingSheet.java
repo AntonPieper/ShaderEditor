@@ -2,41 +2,31 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Point;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.text.InputType;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.Insets;
-import androidx.core.graphics.drawable.DrawableCompat;
-import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
-import androidx.core.widget.ImageViewCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.color.MaterialColors;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -52,6 +42,8 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
  * reads the text from its document.
  */
 public final class WritingSheet {
+	private static final Set<MarkdownTool> ALL =
+			EnumSet.allOf(MarkdownTool.class);
 	private static final float TEXT_SP = 16;
 	// From this font scale on the row's last button is a sign.
 	private static final float LARGE_TEXT = 1.3f;
@@ -67,7 +59,7 @@ public final class WritingSheet {
 	private final CodeView code;
 	private final View hint;
 	private final ImageButton undo;
-	private final LinearLayout tools;
+	private final MarkdownKeys tools;
 	private final List<String> files = new ArrayList<>();
 	private final List<String> names;
 	private final Document.Listener listener = new Document.Listener() {
@@ -126,7 +118,8 @@ public final class WritingSheet {
 
 		undo = view.findViewById(R.id.write_undo);
 		undo.setOnClickListener(v -> document.undo());
-		tools = view.findViewById(R.id.write_tools);
+		tools = new MarkdownKeys(view.findViewById(R.id.write_tools), false,
+				this::use);
 		MaterialButton done = view.findViewById(R.id.write_done);
 		if (configuration.fontScale > LARGE_TEXT) {
 			done.setText(null);
@@ -214,19 +207,19 @@ public final class WritingSheet {
 		List<String> row = link ? targets() : naming ? names : List.of();
 		if (!row.equals(offered)) {
 			offered = row;
-			tools.removeAllViews();
 			if (row.isEmpty()) {
-				addTools();
+				tools.showTools(ALL);
 			} else {
-				for (String word : row) {
-					addWord(word, link);
-				}
+				tools.showWords(row, word -> put(word, link));
 			}
 		}
-		for (int i = 0; row.isEmpty() && i < tools.getChildCount(); ++i) {
-			View tool = tools.getChildAt(i);
-			tool.setActivated(((MarkdownTool) tool.getTag()).isOn(document));
+		Set<MarkdownTool> on = EnumSet.noneOf(MarkdownTool.class);
+		for (MarkdownTool tool : ALL) {
+			if (tool.isOn(document)) {
+				on.add(tool);
+			}
 		}
+		tools.setOn(on, ALL);
 	}
 
 	private boolean atNoWord() {
@@ -239,44 +232,8 @@ public final class WritingSheet {
 
 	private List<String> targets() {
 		List<String> targets = new ArrayList<>(files);
-		targets.add("https://");
+		targets.add(MarkdownTool.ADDRESS);
 		return targets;
-	}
-
-	private void addTools() {
-		for (MarkdownTool tool : MarkdownTool.values()) {
-			View button = switch (tool) {
-				case HEADING -> letter("H");
-				case BOLD -> letter("B");
-				case LIST -> sign(R.drawable.ic_list);
-				case LINK -> sign(R.drawable.ic_link);
-				case CODE -> sign(R.drawable.ic_code);
-			};
-			button.setContentDescription(context.getString(switch (tool) {
-				case HEADING -> R.string.write_heading;
-				case BOLD -> R.string.write_bold;
-				case LIST -> R.string.write_list;
-				case LINK -> R.string.write_link;
-				case CODE -> R.string.write_code;
-			}));
-			button.setTag(tool);
-			button.setOnClickListener(v -> use(tool));
-			// Said as on or off.
-			ViewCompat.setAccessibilityDelegate(button,
-					new AccessibilityDelegateCompat() {
-				@Override
-				public void onInitializeAccessibilityNodeInfo(
-						@NonNull View host,
-						@NonNull AccessibilityNodeInfoCompat info) {
-					super.onInitializeAccessibilityNodeInfo(host, info);
-					info.setClassName(android.widget.ToggleButton.class
-							.getName());
-					info.setCheckable(true);
-					info.setChecked(host.isActivated());
-				}
-			});
-			add(button, 48);
-		}
 	}
 
 	private void use(MarkdownTool tool) {
@@ -290,88 +247,15 @@ public final class WritingSheet {
 		}
 	}
 
-	private void addWord(String word, boolean link) {
-		TextView button = button(new TextView(context));
-		button.setText(word.equals("https://") ? "https://\u2026" : word);
-		int side = Math.round(12 * context.getResources()
-				.getDisplayMetrics().density);
-		button.setPadding(side, 0, side, 0);
-		button.setOnClickListener(v -> {
-			int caret = document.selection().head();
-			// A file as a link writes it.
-			String put = !link ? "`" + word + "`"
-					: word.equals("https://") ? word
-					: word.replace("%", "%25").replace(" ", "%20")
-							.replace("(", "%28").replace(")", "%29");
-			naming = false;
-			document.replace(caret, caret, Text.of(put));
-			// Behind the link, but where an address is still to be typed.
-			int behind = caret + put.length() +
-					(link && !word.equals("https://") ? 1 : 0);
-			document.select(behind, behind);
-		});
-		add(button, ViewGroup.LayoutParams.WRAP_CONTENT);
-	}
-
-	private TextView letter(String letter) {
-		TextView button = button(new TextView(context));
-		button.setText(letter);
-		button.setTypeface(Typeface.DEFAULT_BOLD);
-		// A sign, as large as the others at every font size.
-		button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
-		return button;
-	}
-
-	private ImageButton sign(int icon) {
-		ImageButton button = new ImageButton(context);
-		button.setImageResource(icon);
-		ImageViewCompat.setImageTintList(button, colors());
-		button.setBackground(ground());
-		return button;
-	}
-
-	private TextView button(TextView button) {
-		button.setGravity(Gravity.CENTER);
-		button.setTextColor(colors());
-		button.setBackground(ground());
-		button.setClickable(true);
-		button.setFocusable(true);
-		return button;
-	}
-
-	private void add(View button, int widthDp) {
-		float density = context.getResources().getDisplayMetrics().density;
-		tools.addView(button, new LinearLayout.LayoutParams(widthDp > 0
-				? Math.round(widthDp * density) : widthDp,
-				ViewGroup.LayoutParams.MATCH_PARENT));
-	}
-
-	private ColorStateList colors() {
-		return new ColorStateList(new int[][]{
-				{android.R.attr.state_activated}, {}}, new int[]{
-				color(com.google.android.material.R.attr.colorOnPrimary),
-				color(com.google.android.material.R.attr.colorOnSurface)});
-	}
-
-	// Filled where the tool is on, and seen to be pressed or focused.
-	private android.graphics.drawable.Drawable ground() {
-		float density = context.getResources().getDisplayMetrics().density;
-		GradientDrawable on = new GradientDrawable();
-		on.setColor(color(androidx.appcompat.R.attr.colorPrimary));
-		on.setCornerRadius(12 * density);
-		on.setStroke(Math.round(4 * density), 0);
-		GradientDrawable focused = new GradientDrawable();
-		focused.setColor(color(
-				androidx.appcompat.R.attr.colorControlHighlight));
-		focused.setCornerRadius(12 * density);
-		StateListDrawable ground = new StateListDrawable();
-		ground.addState(new int[]{android.R.attr.state_activated}, on);
-		ground.addState(new int[]{android.R.attr.state_pressed}, focused);
-		ground.addState(new int[]{android.R.attr.state_focused}, focused);
-		return DrawableCompat.wrap(ground);
-	}
-
-	private int color(int attribute) {
-		return MaterialColors.getColor(dialog.getContext(), attribute, 0);
+	private void put(String word, boolean link) {
+		naming = false;
+		if (link) {
+			MarkdownTool.putTarget(document, word);
+			return;
+		}
+		int caret = document.selection().head();
+		String code = "`" + word + "`";
+		document.replace(caret, caret, Text.of(code));
+		document.select(caret + code.length(), caret + code.length());
 	}
 }

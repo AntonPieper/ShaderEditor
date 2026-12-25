@@ -23,6 +23,7 @@ import de.markusfisch.android.shadereditor.editor.DimmedLines;
 import de.markusfisch.android.shadereditor.editor.EditCommands;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.NameFilter;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
@@ -672,8 +673,15 @@ final class CodeViewSourceEditor {
 			links.setListener(() -> {
 				complete();
 				view.fixesChanged();
+				view.tellComment();
 			});
 		}
+		view.setTargets(() -> {
+			List<String> targets = new ArrayList<>(links != null
+					? links.targets() : List.of());
+			targets.add(MarkdownTool.ADDRESS);
+			return targets;
+		});
 		view.fixesChanged();
 	}
 

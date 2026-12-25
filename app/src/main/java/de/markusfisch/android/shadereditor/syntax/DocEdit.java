@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -545,30 +546,85 @@ public final class DocEdit {
 	}
 
 	/**
-	 * What is from from to to as Markdown, without the marks of the comment:
-	 * a paragraph is one line, wherever the comment breaks it.
+	 * What it says as Markdown without the marks of the comment, a paragraph
+	 * one line wherever the comment breaks it, and of each character where it
+	 * is in the comment; the last is where the text ends.
 	 */
-	public String copied(int from, int to) {
+	public record Prose(String text, int[] at) {
+		/** Where at of the comment is in text. */
+		public int of(int at) {
+			int i = 0;
+			while (i < text.length() && this.at[i] < at) {
+				++i;
+			}
+			return i;
+		}
+	}
+
+	public Prose prose() {
+		return prose(0, s.length());
+	}
+
+	private Prose prose(int from, int to) {
 		StringBuilder sb = new StringBuilder();
+		int[] at = new int[s.length() + 1];
 		int begin = Math.max(first, lineOf(from));
+		int until = Math.max(from, words[begin]);
 		for (int n = begin; n <= last && start[n] <= to; ++n) {
 			int a = Math.max(from, words[n]);
-			int b = Math.min(to, end[n]);
-			String piece = b > a ? s.substring(a, b) : "";
+			int b = Math.max(a, Math.min(to, end[n]));
 			boolean quote = n > begin && kinds[n] == Kind.QUOTE &&
 					kinds[n - 1] == Kind.QUOTE;
+			String between = "";
 			if (n > begin && (quote || units[n] < n)) {
-				piece = quote ? QUOTE.matcher(piece).replaceFirst("") : piece;
-				piece = piece.substring(skip(piece));
-				int length = sb.length();
-				sb.append(piece.isEmpty() || length == 0 ||
-						sb.charAt(length - 1) <= ' ' ? "" : " ");
+				if (quote) {
+					Matcher mark = QUOTE.matcher(s.substring(a, b));
+					a += mark.find() ? mark.end() : 0;
+				}
+				a = Math.min(b, a + skip(s.substring(a, b)));
+				between = a == b || sb.length() == 0 ||
+						sb.charAt(sb.length() - 1) <= ' ' ? "" : " ";
 			} else if (n > begin) {
-				sb.append('\n');
+				between = "\n";
 			}
-			sb.append(piece);
+			if (!between.isEmpty()) {
+				at[sb.length()] = until;
+				sb.append(between);
+			}
+			for (int i = a; i < b; ++i) {
+				at[sb.length()] = i;
+				sb.append(s.charAt(i));
+			}
+			until = b;
 		}
-		return sb.toString();
+		at[sb.length()] = until;
+		return new Prose(sb.toString(), Arrays.copyOf(at, sb.length() + 1));
+	}
+
+	/** What is from from to to as prose() has it. */
+	public String copied(int from, int to) {
+		return prose(from, to).text();
+	}
+
+	/**
+	 * Whether from to to is of words that can be marked: no code, and of a
+	 * tag, such as a parameter, only what stands behind its name.
+	 */
+	public boolean isWords(int from, int to) {
+		int begin = lineOf(from);
+		for (int n = begin; n <= lineOf(to); ++n) {
+			if (n < first || n > last || kinds[n] == Kind.CODE ||
+					kinds[n] == Kind.TAG && units[n] == n && (n > begin ||
+							from < words[n] + lead(n).least)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Whether at is in what a tag says. */
+	public boolean isOfTag(int at) {
+		return kinds[lineOf(at)] == Kind.TAG;
 	}
 
 	private static int skip(String line) {
