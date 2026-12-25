@@ -832,6 +832,15 @@
 	<string name="code">程式碼</string>
 	<string name="show_code">顯示程式碼</string>
 	<string name="hide_code">隱藏程式碼</string>
+	<string name="sound_turn_on">開啟聲音</string>
+	<string name="sound_turn_off">關閉聲音</string>
+	<string name="state_on">開啟</string>
+	<string name="state_off">關閉</string>
+	<string name="sound_off_app">聲音已關閉：其他應用程式正在播放</string>
+	<string name="sound_off_headphones">聲音已關閉：耳機已拔除</string>
+	<string name="sound_off_failed">聲音已關閉：手機目前無法播放</string>
+	<string name="sound_volume_zero">媒體音量為 0</string>
+	<string name="turn_on">開啟</string>
 	<string name="tuning_building">正在編譯</string>
 	<string name="fix_add_uniform_name">新增 uniform %1$s</string>
 	<string name="fix_add_uniform_short">新增 uniform</string>

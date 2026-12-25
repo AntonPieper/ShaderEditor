@@ -50,6 +50,8 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
@@ -457,11 +459,27 @@ public class LookSheetTest {
 		assertDrags(1, 0);
 	}
 
+	// The second turn comes while the file of the sheet is still being read
+	// for the screen of the first: the test holds the thread that reads.
 	@Test
 	public void twoQuickTurnsKeepIt() {
 		look();
-		screen.recreate();
-		screen.recreate();
+		CountDownLatch turned = new CountDownLatch(1);
+		ReflectionHelpers.<ExecutorService>getStaticField(Projects.class,
+				"QUEUE").execute(() -> {
+			try {
+				turned.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
+		try {
+			screen.recreate();
+			assertNull(sheet());
+			screen.recreate();
+		} finally {
+			turned.countDown();
+		}
 		until("the sheet shown", this::isShown);
 	}
 
