@@ -301,6 +301,63 @@ public class DocEditTest {
 		assertEquals("/// a\n/// b|", after("/// |", "a\\\nb\\"));
 	}
 
+	@Test
+	public void joiningLinesOfABlockMakesNoItem() {
+		String two = "/**\n * a\n * b\n */";
+		assertEquals("/**\n * a|b\n */",
+				after(two.replace("b", "|b"), ""));
+		assertEquals("/**\n * a|b\n */",
+				after(two.replace("a", "a|"), DELETE));
+		assertEquals("/**\n * a|\n */",
+				after("/**\n * a\n *\n * |\n */", ""));
+		assertEquals("/**\n * |b\n */",
+				after("/**\n * |\n *\n * b\n */", DELETE));
+		// But a star that was a word does not become the mark.
+		assertEquals("/*! a\n   * |* b */",
+				after("/*! a\n   x|* b */", ""));
+	}
+
+	@Test
+	public void aFencePastedBesideCodeIsClosed() {
+		String fence = "```\ny\n```";
+		assertEquals("/// ```\n/// y\n/// ```\n/// |<b>h</b>\n///\n/// z",
+				after("/// |<b>h</b>\n///\n/// z", fence));
+		String row = "/// ! q |!";
+		assertEquals(row.replace("|!", "\n/// ```\n/// y\n/// ```\n/// |!"),
+				after(row, fence));
+		assertEquals("/// ```\n/// x\n/// ```\n/// ```\n/// y\n/// ```|",
+				after("/// ```\n/// x\n/// ```|", fence));
+	}
+
+	@Test
+	public void aQuoteHasOneMark() {
+		assertEquals("/// >> aaaaaaa bbbbbbbbb ccccccccccccc\n/// >ddddddd|",
+				after("/// >> aaaaaaa bbbbbbbbb ccccccccccccc dddddd|", "d"));
+		assertEquals(">> a > b", new DocEdit("/// >> a\n/// >> b")
+				.copied(0, 20));
+	}
+
+	@Test
+	public void aRuleHasItsLineForItself() {
+		String rule = "/// a|\n/// ---\n/// b";
+		assertEquals(rule, after(rule, DELETE));
+		assertEquals(rule.replace("|", "").replace("---", "---|"),
+				after(rule.replace("|", "").replace("b", "|b"), ""));
+	}
+
+	@Test
+	public void noLineEndsWithABackslash() {
+		assertEquals("/// aaaaaaaaaaaaa bbbbbbbbbbbbbbb\n/// ccc\\ dddddd|",
+				after("/// aaaaaaaaaaaaa bbbbbbbbbbbbbbb ccc\\ ddddd|",
+						"d"));
+	}
+
+	@Test
+	public void whatPartsTwoParagraphsEndsWithNoBlank() {
+		assertEquals("/** - d e\n * - \n *\n * |\n *\n * <b> */",
+				after("/** - d e\n * - \n * |<b> */", "\n"));
+	}
+
 	private static void check(StringBuilder did, boolean holds) {
 		if (!holds) {
 			throw new AssertionError(did);

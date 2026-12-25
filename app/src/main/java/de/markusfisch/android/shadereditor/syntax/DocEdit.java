@@ -26,7 +26,7 @@ public final class DocEdit {
 			"^([ \\t]*(?:[-*+]|(\\d{1,9})([.)]))(?:[ \\t]+|$))(.*)$");
 
 	private static final Pattern MARKS = Pattern.compile("^[ \\t]*//[/!] ?");
-	private static final Pattern QUOTE = Pattern.compile("^ {0,3}(?:> ?)+");
+	private static final Pattern QUOTE = Pattern.compile("^ {0,3}> ?");
 	private static final Pattern TABLE_RULE = Pattern.compile(
 			"^[ \\t]*\\|[ \\t|:-]*-[ \\t|:-]*$");
 	// A tag that was just named.
@@ -378,6 +378,13 @@ public final class DocEdit {
 		return at == words[lineOf(at)] && at > 0 && s.charAt(at - 1) > ' ';
 	}
 
+	// Where the words of line n start, or the blank before them, which does
+	// not stay at the end of a line without any.
+	private int beforeBlank(int n) {
+		return words[n] - (words[n] > start[n] &&
+				s.charAt(words[n] - 1) <= ' ' ? 1 : 0);
+	}
+
 	private static String bare(String prefix) {
 		return prefix.substring(0, prefix.length() - (prefix.endsWith(" ") ||
 				prefix.endsWith("\t") ? 1 : 0));
@@ -398,7 +405,8 @@ public final class DocEdit {
 		String[] all = text.split("\n", -1);
 		int width = widest();
 		// Whether the lines are code, and what ends it.
-		boolean code = kinds[n] == Kind.CODE;
+		boolean code = n > first && fenced[n - 1]
+				? fenced[n] || at == words[n] : fenced[n] && at > words[n];
 		String fence = null;
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < all.length; ++i) {
@@ -563,10 +571,7 @@ public final class DocEdit {
 						? "\n" + prefix : "";
 				String below = n < last && kinds[n + 1] != Kind.BLANK
 						? "\n" + bare : apart(n);
-				// No blank stays at the end of the line that parts them.
-				int cut = words[n] - (!empty.isEmpty() &&
-						words[n] > start[n] &&
-						s.charAt(words[n] - 1) <= ' ' ? 1 : 0);
+				int cut = empty.isEmpty() ? words[n] : beforeBlank(n);
 				return new Edit(cut, end[n], empty + below,
 						cut + empty.length());
 			}
@@ -600,8 +605,9 @@ public final class DocEdit {
 				if (block && n == 0 || n > first &&
 						kinds[n - 1] != Kind.BLANK) {
 					// Apart from what opens a block or stands above.
-					return new Edit(words[n], words[n], "\n" + prefix + empty,
-							words[n] + 1 + prefix.length());
+					int cut = beforeBlank(n);
+					return new Edit(cut, words[n], "\n" + prefix + empty,
+							cut + 1 + prefix.length());
 				}
 				return new Edit(words[n], words[n], empty, words[n]);
 			}
@@ -797,7 +803,7 @@ public final class DocEdit {
 			return new Edit(mark, mark, " ", at < mark ? at : at + 1);
 		} else if (block && n > 0 && hasStar(n) && (at < mark ||
 				s.length() < before.s.length()) &&
-				!(before.count == count && before.hasStar(n))) {
+				!before.isMark(before.placeOf(mark - 1, this))) {
 			// Nor is one that leads the line now, as what was beside it went.
 			return new Edit(mark - 1, mark - 1, "* ", at + 2);
 		}
@@ -831,6 +837,27 @@ public final class DocEdit {
 		return new Edit(start[n], end[n], above +
 				s.substring(start[n], end[n]) + below,
 				words[n] + above.length());
+	}
+
+	// Where at of now, which one edit made of this, was in this.
+	private int placeOf(int at, DocEdit now) {
+		int same = 0;
+		while (same < at && same < s.length() &&
+				s.charAt(same) == now.s.charAt(same)) {
+			++same;
+		}
+		return same == at && at < s.length() &&
+				s.charAt(at) == now.s.charAt(at) ? at
+				: at + s.length() - now.s.length();
+	}
+
+	// Whether the star at at is the mark of its line.
+	private boolean isMark(int at) {
+		if (at < 0 || at >= s.length()) {
+			return false;
+		}
+		int n = lineOf(at);
+		return n > 0 && at < words[n] && s.charAt(at) == '*';
 	}
 
 	/** What keeps a comment apart from the code after any key, or null. */
@@ -915,7 +942,8 @@ public final class DocEdit {
 		return trimmed.isEmpty() ? Kind.BLANK
 				: Character.isLetter(trimmed.charAt(0)) ? Kind.PARAGRAPH
 				: trimmed.startsWith("|") || trimmed.startsWith("<") ||
-						MarkdownRender.fence(line) != null ? Kind.CODE
+						MarkdownRender.fence(line) != null ||
+						MarkdownRender.isRule(line) ? Kind.CODE
 				: trimmed.startsWith(">") ? Kind.QUOTE
 				: ITEM.matcher(line).matches() ? Kind.ITEM
 				: DocComment.TAG.matcher(trimmed).lookingAt() ? Kind.TAG
@@ -952,7 +980,8 @@ public final class DocEdit {
 		}
 		int gap = -1;
 		for (int i = least + 1; trimmed > width && i < trimmed; ++i) {
-			if (line.charAt(i) != ' ' || line.charAt(i - 1) == ' ') {
+			if (line.charAt(i) != ' ' || line.charAt(i - 1) == ' ' ||
+					line.charAt(i - 1) == '\\') {
 				continue;
 			} else if (i > width && gap > -1) {
 				break;

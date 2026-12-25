@@ -467,6 +467,11 @@ public final class MarkdownRender {
 				fence.charAt(0), ' ').trim().isEmpty();
 	}
 
+	/** Whether line is a rule across the page. */
+	public static boolean isRule(String line) {
+		return RULE.matcher(line).matches();
+	}
+
 	/** Whether a line goes on the paragraph or list item before it. */
 	public static boolean goesOn(String line) {
 		return !line.trim().isEmpty() && !ITEM.matcher(line).matches() &&
