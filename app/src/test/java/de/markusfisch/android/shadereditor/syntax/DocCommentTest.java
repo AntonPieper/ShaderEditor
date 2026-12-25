@@ -6,11 +6,14 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 
 public class DocCommentTest {
@@ -29,6 +32,21 @@ public class DocCommentTest {
 	public void theStarThatLeadsALineIsAMark() {
 		colours("/**\n * # A\n * - b\n *\n *c* d\n **e**\n */",
 				"ccc\n c k k\n c k d\n c\n fff d\n fffff\n cc");
+	}
+
+	// In a comment of code; in a file of Markdown it is emphasis.
+	@Test
+	public void aStarInsideAWordMultiplies() {
+		for (String code : new String[]{"2*3*4", "a*b*c", "a**b**c",
+				"(a*b)*c*d", "2.*x*3."}) {
+			colours("/// " + code, "ccc " + code.replaceAll(".", "d"));
+			assertEquals(code, DocComment.words("/// " + code));
+			assertTrue(MarkdownRender.blocks(DocComment.page("/// " + code))
+					.get(0).text().marks().isEmpty());
+		}
+		assertEquals("a b, c d",
+				DocComment.words("/// *a* **b**, *c* ***d***"));
+		assertEquals("234", MarkdownRender.inline("2*3*4", null).text());
 	}
 
 	@Test
@@ -224,6 +242,111 @@ public class DocCommentTest {
 	public void onlyTheFirstCharactersAreRead() {
 		String words = DocComment.words("/// " + "a ".repeat(30_000));
 		assertTrue(words.length() > 3_900 && words.length() <= 4_000);
+	}
+
+	@Test
+	public void findsThoseThatHaveTheirLinesForThemselves() {
+		found("/** a */\nx;\n /**\n  * b\n  */\n", "0-0 2-4");
+		found("/// a\n/// b\n\n//! c\n  /// d\nx; /// e", "0-1 3-4");
+		found("/** a */ x;\nx; /** b\n */\n/** c\n*/ x;", "");
+		found("// a\n/* b */\n/*** c ***/\n//// d", "");
+		found("/// a \\\nb\n/// c", "0-2");
+		found("/** a\n */\n/** b */\n/// c", "0-1 2-2 3-3");
+	}
+
+	@Test
+	public void findsNoneWithoutAnEndOrWordsOrFarTooLong() {
+		found("/** a\nb", "");
+		found("/** a", "");
+		found("/** */\n///\n/// ---", "");
+		found("/** " + "word\n".repeat(700) + "*/\n/// a", "0-700 701-701");
+		found("/** " + "word\n".repeat(900) + "*/\n/// a", "901-901");
+	}
+
+	@Test
+	public void readsOnlyTheLinesAskedForAndTheEndOfTheLast() {
+		Text text = Text.of("/// a\n" + "x;\n".repeat(5) +
+				"/** b\n\n\n */\n/// c\n");
+		assertEquals("6-9", lines(DocComment.find(text, 1, 7)));
+		assertEquals("0-0", lines(DocComment.find(text, 0, 6)));
+	}
+
+	// Code taken out, longer than what is read above the screen.
+	@Test
+	public void findsNoneInACommentThatIsOpenWhereItStarts() {
+		String out = "/*\n" + "x;\n/// a\n".repeat(300) + "*/\n/// b\n";
+		assertEquals("602-602", lines(DocComment.find(Text.of(out), 400, 603)));
+		assertEquals("400-400 402-402", lines(DocComment.find(Text.of(
+				"/* a */\n" + out.substring(3)), 400, 403)));
+		assertEquals("0-3", lines(DocComment.find(Text.of(
+				"/** a\n\n\n*/\n"), 2, 4)));
+	}
+
+	@Test
+	public void noPlaceOfAPageIsBeyondTheComment() {
+		for (String comment : new String[]{"/// a\n/// ```\n/// b",
+				"/** a\n * ```\n * b\n */", "/// a", "/// @return a"}) {
+			Traced page = DocComment.page(comment);
+			for (int i = 0; i <= page.length(); ++i) {
+				assertTrue(comment, page.at(i) <= comment.length());
+			}
+		}
+	}
+
+	private static void found(String text, String expected) {
+		assertEquals(expected, lines(DocComment.find(Text.of(text), 0,
+				Text.of(text).lineCount())));
+	}
+
+	private static String lines(List<int[]> found) {
+		StringBuilder sb = new StringBuilder();
+		for (int[] f : found) {
+			sb.append(sb.length() > 0 ? " " : "").append(f[0]).append('-')
+					.append(f[1]);
+		}
+		return sb.toString();
+	}
+
+	@Test
+	public void aPageMarksTheRowsOfParameters() {
+		page("/** @param uv the\tplace\n * @return x\n * @brief y */",
+				"\n`uv`^the\tplace\n\n`return`^x\n\ny");
+		page("/// ```\n/// @param\ta\n/// ```", " ```\n @param\ta\n ```");
+	}
+
+	// What a page shows is where it says in the comment.
+	@Test
+	public void everyWordOfAPageKnowsItsPlace() {
+		String comment = "/**\n * # A *head* #\n * a a `a` **b a** _c_\n" +
+				" * goes \\* on [a](https://a.b) ![](x/a.png)\n *\n" +
+				" * 1. one\n *    more\n * - two\n * > q\n * > r\n" +
+				" * @param a the a\n * @return a\n * ```\n *  a = 1;\n" +
+				" * ```\n * | t | u |\n */";
+		int letters = 0;
+		for (MarkdownRender.Block block : MarkdownRender.blocks(
+				DocComment.page(comment))) {
+			String text = block.text().text();
+			int last = -1;
+			for (int i = 0; i < text.length(); ++i) {
+				int at = block.text().from().at(i);
+				assertTrue(at >= last);
+				last = at;
+				if (Character.isLetterOrDigit(text.charAt(i)) &&
+						!text.startsWith("return") &&
+						!(text.contains("(a.b)") &&
+								i >= text.indexOf("(a.b)") &&
+								i < text.indexOf("(a.b)") + 5)) {
+					assertEquals(text, text.charAt(i), comment.charAt(at));
+					++letters;
+				}
+			}
+		}
+		assertTrue(letters > 40);
+	}
+
+	private static void page(String comment, String expected) {
+		assertEquals(expected.replace('^', DocComment.ROW),
+				DocComment.page(comment).text());
 	}
 
 	private static String documentation(String comment) {
