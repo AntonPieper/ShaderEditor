@@ -73,6 +73,9 @@ final class ShaderSheet {
 		/** The list is laid out and about to be seen, by no finger. */
 		void onListShown();
 
+		/** It stands at the list, wherever it came from. */
+		void onListStands();
+
 		/** It is closed. */
 		void onClosed();
 
@@ -258,6 +261,9 @@ final class ShaderSheet {
 			public void onStands() {
 				path.stands();
 				stood();
+				if (isAtList()) {
+					pageHost.onListStands();
+				}
 			}
 
 			@Override

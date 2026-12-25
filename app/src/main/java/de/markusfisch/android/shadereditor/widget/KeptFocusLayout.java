@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.view.View;
@@ -43,6 +44,7 @@ public class KeptFocusLayout extends GridLayoutManager {
 	private boolean restoring;
 	// The last row that was in sight in that place, of the list's own.
 	private int last = RecyclerView.NO_POSITION;
+	private boolean stays;
 
 	public KeptFocusLayout(@NonNull RecyclerView list) {
 		this(list, 0);
@@ -62,6 +64,24 @@ public class KeptFocusLayout extends GridLayoutManager {
 	/** Whether it stays where it is by itself as rows come and go. */
 	public boolean keepsPlace() {
 		return false;
+	}
+
+	/**
+	 * Run shows, which opens a menu at a row. Android scrolls the row for
+	 * it and never back; the menu finds its room without that.
+	 */
+	public void stay(@NonNull Runnable shows) {
+		stays = true;
+		shows.run();
+		stays = false;
+	}
+
+	@Override
+	public boolean requestChildRectangleOnScreen(@NonNull RecyclerView parent,
+			@NonNull View child, @NonNull Rect rect, boolean immediate,
+			boolean focusedChildVisible) {
+		return !stays && super.requestChildRectangleOnScreen(parent, child,
+				rect, immediate, focusedChildVisible);
 	}
 
 	/** The list takes the focus, whatever rows it has until its layout. */
