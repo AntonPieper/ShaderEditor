@@ -54,6 +54,7 @@ public record Said(Kind kind, List<String> values, Said then) {
 		READ_ONLY_STORAGE("this storage is read-only"),
 		READ_ONLY_FOLDER("this folder is read-only"),
 		READ_ONLY_FILE("this file is read-only"),
+		NAME_READ_ONLY_FOLDER("the folder %1$s is read-only"),
 		NOT_A_FOLDER("it is not a folder"),
 		IS_A_FOLDER("it is a folder"),
 		NAME_NOT_A_FOLDER("%1$s is not a folder"),

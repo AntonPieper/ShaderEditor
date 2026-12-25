@@ -1311,6 +1311,7 @@
 	<string name="said_read_only_storage">это хранилище доступно только для чтения</string>
 	<string name="said_read_only_folder">эта папка доступна только для чтения</string>
 	<string name="said_read_only_file">этот файл доступен только для чтения</string>
+	<string name="said_name_read_only_folder">папка %1$s доступна только для чтения</string>
 	<string name="said_not_a_folder">это не папка</string>
 	<string name="said_is_a_folder">это папка</string>
 	<string name="said_name_not_a_folder">%1$s — не папка</string>

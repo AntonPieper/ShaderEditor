@@ -1184,6 +1184,7 @@
 	<string name="said_read_only_storage">此存储为只读</string>
 	<string name="said_read_only_folder">此文件夹为只读</string>
 	<string name="said_read_only_file">此文件为只读</string>
+	<string name="said_name_read_only_folder">文件夹 %1$s 为只读</string>
 	<string name="said_not_a_folder">这不是文件夹</string>
 	<string name="said_is_a_folder">这是一个文件夹</string>
 	<string name="said_name_not_a_folder">%1$s 不是文件夹</string>

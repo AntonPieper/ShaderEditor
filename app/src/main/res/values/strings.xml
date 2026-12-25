@@ -1232,6 +1232,7 @@
 	<string name="said_read_only_storage">this storage is read-only</string>
 	<string name="said_read_only_folder">this folder is read-only</string>
 	<string name="said_read_only_file">this file is read-only</string>
+	<string name="said_name_read_only_folder">the folder %1$s is read-only</string>
 	<string name="said_not_a_folder">it is not a folder</string>
 	<string name="said_is_a_folder">it is a folder</string>
 	<string name="said_name_not_a_folder">%1$s is not a folder</string>

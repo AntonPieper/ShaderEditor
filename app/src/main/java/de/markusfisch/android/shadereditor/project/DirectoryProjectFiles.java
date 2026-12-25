@@ -415,8 +415,12 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			tree(file, tree);
 			for (File each : tree) {
 				if (!each.delete()) {
-					Said problem = Said.of(Said.Kind.CANNOT_DELETE,
-							each.getName());
+					// What keeps it, where that is a folder of the project.
+					File parent = each.getParentFile();
+					Said problem = !parent.canWrite() && !parent.equals(root())
+							? Said.of(Said.Kind.NAME_READ_ONLY_FOLDER,
+									parent.getName())
+							: Said.of(Said.Kind.CANNOT_DELETE, each.getName());
 					throw each == tree.get(0)
 							? new StoreProblem(Refusal.FAILED, problem)
 							: new StoreProblem(Refusal.PARTIAL,

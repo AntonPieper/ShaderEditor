@@ -6,12 +6,16 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import android.content.DialogInterface;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.chip.Chip;
 
@@ -21,12 +25,14 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 
@@ -93,6 +99,60 @@ public class StoreListingRefusalTest extends DrawerOnScreen {
 			assertFalse(said(sheet), said(sheet).contains(refusal));
 		} finally {
 			assertTrue(folder.setReadable(true));
+		}
+	}
+
+	// Delete names the folder that keeps it from deleting.
+	@Test
+	public void aDeleteInAReadOnlyFolderNamesItInGerman() throws IOException {
+		assertEquals("main.frag lässt sich nicht löschen: " +
+						"der Ordner Locked ist schreibgeschützt",
+				deletedInLocked("main.frag", false));
+	}
+
+	@Test
+	public void aFolderDeletedInPartNamesTheReadOnlyOneInGerman()
+			throws IOException {
+		assertEquals("In lässt sich nicht löschen: ein Teil davon ist " +
+						"schon weg, der Ordner Locked ist schreibgeschützt",
+				deletedInLocked("In", true));
+	}
+
+	// What is told when name, in the read-only folder Locked, is deleted.
+	private String deletedInLocked(String name, boolean isFolder)
+			throws IOException {
+		RuntimeEnvironment.setQualifiers("+de");
+		start();
+		file("Locked/main.frag", "void main() { }\n", 1);
+		file("Locked/In/a.frag", "void main() { }\n", 1);
+		File folder = new File(library, "Locked");
+		assertTrue(folder.setWritable(false));
+		try {
+			assumeTrue(!folder.canWrite());
+			enter("Locked");
+			FolderSource source = browser.folder();
+			ReflectionHelpers.<FolderActions>getField(drawer, "folderActions")
+					.delete(source.key(), source.project(),
+							ProjectPath.of("Locked/" + name), name, isFolder);
+			work();
+			AlertDialog asked =
+					(AlertDialog) ShadowDialog.getLatestDialog();
+			Button delete = asked.getButton(DialogInterface.BUTTON_POSITIVE);
+			until("the question", delete::isEnabled);
+			delete.performClick();
+			String[] told = new String[1];
+			until("the refusal", () -> {
+				work();
+				TextView message = screen.findViewById(
+						com.google.android.material.R.id.snackbar_text);
+				told[0] = message != null
+						? message.getText().toString()
+						: null;
+				return told[0] != null;
+			});
+			return told[0];
+		} finally {
+			assertTrue(folder.setWritable(true));
 		}
 	}
 

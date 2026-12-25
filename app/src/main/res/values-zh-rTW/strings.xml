@@ -1184,6 +1184,7 @@
 	<string name="said_read_only_storage">此儲存空間為唯讀</string>
 	<string name="said_read_only_folder">此資料夾為唯讀</string>
 	<string name="said_read_only_file">此檔案為唯讀</string>
+	<string name="said_name_read_only_folder">資料夾 %1$s 為唯讀</string>
 	<string name="said_not_a_folder">這不是資料夾</string>
 	<string name="said_is_a_folder">這是一個資料夾</string>
 	<string name="said_name_not_a_folder">%1$s 不是資料夾</string>
