@@ -23,6 +23,7 @@ import androidx.core.widget.ImageViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -57,7 +58,7 @@ public final class MarkdownKeys {
 		width = Math.round(48 * density);
 	}
 
-	public void showTools(@NonNull Set<MarkdownTool> tools) {
+	public void showTools(@NonNull Collection<MarkdownTool> tools) {
 		row.removeAllViews();
 		for (MarkdownTool tool : tools) {
 			View button = switch (tool) {
@@ -119,6 +120,9 @@ public final class MarkdownKeys {
 			TextView button = button(new TextView(context));
 			button.setText(word.equals(MarkdownTool.ADDRESS)
 					? word + "\u2026" : word);
+			if (besideCode) {
+				button.setTypeface(Typeface.MONOSPACE);
+			}
 			button.setPadding(side, 0, side, 0);
 			button.setOnClickListener(v -> put.accept(word));
 			add(button, ViewGroup.LayoutParams.WRAP_CONTENT);
