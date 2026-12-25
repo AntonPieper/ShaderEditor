@@ -19,6 +19,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Unzip;
@@ -80,6 +81,9 @@ final class ZipOpening {
 
 	@Nullable
 	private static Job job;
+	// Ended, but what it left could not be removed: still to be said.
+	@Nullable
+	private static Job left;
 	// The one of the screen in front.
 	@Nullable
 	private static ZipOpening front;
@@ -245,11 +249,21 @@ final class ZipOpening {
 				}, result -> {
 					ProjectPath folder = result.folder();
 					if (job != of) {
-						// Cancelled between its last step and this.
+						// Cancelled: before its last step, or between that
+						// and this.
 						if (folder != null) {
 							projects.change(key, files ->
 									files.delete(folder), gone -> {
+								if (gone instanceof
+										ProjectStore.Refused refused) {
+									leave(of, Said.of(
+											Said.Kind.NOT_REMOVED_SAYS,
+											folder.toString(),
+											refused.said()));
+								}
 							});
+						} else if (result.problem() != null) {
+							leave(of, result.problem());
 						}
 						return;
 					} else if (folder == null) {
@@ -262,6 +276,12 @@ final class ZipOpening {
 					}
 					shown();
 				});
+	}
+
+	private static void leave(@NonNull Job of, @NonNull Said why) {
+		of.refused = why;
+		left = of;
+		shown();
 	}
 
 	// Ends it; what it made goes.
@@ -285,17 +305,21 @@ final class ZipOpening {
 	}
 
 	private void show() {
+		if (destroyed || !activity.getLifecycle().getCurrentState()
+				.isAtLeast(Lifecycle.State.STARTED)) {
+			return;
+		}
+		if (left != null && left.refused != null) {
+			say(refusal(left, left.refused));
+			left = null;
+		}
 		Job of = job;
-		if (of == null || destroyed || !activity.getLifecycle()
-				.getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+		if (of == null) {
 			return;
 		} else if (of.unusable != null) {
 			drop();
 			close();
-			new MaterialAlertDialogBuilder(activity)
-					.setMessage(refusal(of, of.unusable))
-					.setPositiveButton(android.R.string.ok, null)
-					.show();
+			say(refusal(of, of.unusable));
 			return;
 		} else if (of.done != null && of.into != null) {
 			if (!ready) {
@@ -336,6 +360,13 @@ final class ZipOpening {
 							of.written, of.zip.files())
 					: activity.getString(R.string.nav_unpacking));
 		}
+	}
+
+	private void say(@NonNull String message) {
+		new MaterialAlertDialogBuilder(activity)
+				.setMessage(message)
+				.setPositiveButton(android.R.string.ok, null)
+				.show();
 	}
 
 	@NonNull

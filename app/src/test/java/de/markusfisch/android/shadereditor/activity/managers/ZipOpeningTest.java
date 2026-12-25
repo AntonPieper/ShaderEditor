@@ -34,14 +34,17 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Zips;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
@@ -58,6 +61,17 @@ public class ZipOpeningTest {
 	public void start() {
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
+	}
+
+	// Holds the storage's queue until what it returns is counted down.
+	private static CountDownLatch holdStorage() {
+		CountDownLatch go = new CountDownLatch(1);
+		storage().execute(() -> await(go));
+		return go;
+	}
+
+	private static Executor storage() {
+		return ReflectionHelpers.getStaticField(Projects.class, "QUEUE");
 	}
 
 	private static void await(CountDownLatch latch) {
@@ -108,8 +122,98 @@ public class ZipOpeningTest {
 		}
 	}
 
+	// A folder of the new one that takes nothing and gives nothing up.
+	private static File stuck(File in) {
+		File stuck = new File(in, "stuck");
+		assertTrue(stuck.mkdirs());
+		try {
+			assertTrue(new File(stuck, "file").createNewFile());
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+		assertTrue(stuck.setWritable(false));
+		return stuck;
+	}
+
+	private static String said() {
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		TextView message = dialog != null && dialog.isShowing()
+				? dialog.findViewById(android.R.id.message)
+				: null;
+		return message != null ? message.getText().toString() : null;
+	}
+
+	@Test
+	public void cancelledItSaysThatAHalfFolderStays() {
+		share(tide());
+		awaitChooser();
+		until("the ZIP is read", () -> ReflectionHelpers.getField(job(),
+				"read"));
+		CountDownLatch before = holdStorage();
+		CountDownLatch between = null;
+		File stuck = null;
+		try {
+			inChooser(R.id.chooser_use).performClick();
+			// Held again after the first step, which makes the folder.
+			between = holdStorage();
+			before.countDown();
+			until("the folder is begun", () -> half() != null);
+			stuck = stuck(half());
+			inChooser(R.id.chooser_cancel).performClick();
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			between.countDown();
+			until("it is said", () -> said() != null);
+			assertTrue(said(), said().startsWith(
+					"tide.zip was not unpacked: .shadereditor-unpacking-"));
+		} finally {
+			before.countDown();
+			if (between != null) {
+				between.countDown();
+			}
+			if (stuck != null) {
+				assertTrue(stuck.setWritable(true));
+			}
+		}
+	}
+
+	private static File half() {
+		File[] files = library().listFiles(file -> file.getName()
+				.startsWith(".shadereditor-unpacking-"));
+		return files != null && files.length > 0 ? files[0] : null;
+	}
+
+	private static Object job() {
+		return ReflectionHelpers.getStaticField(ZipOpening.class, "job");
+	}
+
+	// Cancelled after its last step, before that is heard of.
+	@Test
+	public void cancelledLateItSaysThatTheFolderStays() {
+		share(tide());
+		awaitChooser();
+		until("the ZIP is read", () -> ReflectionHelpers.getField(job(),
+				"read"));
+		inChooser(R.id.chooser_use).performClick();
+		while (!new File(library(), "Low tide").exists()) {
+			Thread.yield();
+		}
+		CountDownLatch done = new CountDownLatch(1);
+		storage().execute(done::countDown);
+		await(done);
+		File stuck = stuck(new File(library(), "Low tide"));
+		try {
+			ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+			until("it is said", () -> said() != null);
+			assertTrue(said(), said().startsWith(
+					"tide.zip was not unpacked: Low tide "));
+		} finally {
+			assertTrue(stuck.setWritable(true));
+		}
+	}
+
 	@After
 	public void forget() {
+		ReflectionHelpers.setStaticField(ZipOpening.class, "left", null);
 		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
 	}
 

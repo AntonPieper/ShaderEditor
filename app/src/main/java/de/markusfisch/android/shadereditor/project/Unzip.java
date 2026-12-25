@@ -296,7 +296,8 @@ public final class Unzip {
 			} catch (Refused e) {
 				return failed(cancelled ? null : e.said());
 			} catch (RuntimeException | OutOfMemoryError e) {
-				return failed(e instanceof OutOfMemoryError
+				return failed(cancelled ? null
+						: e instanceof OutOfMemoryError
 						? Said.of(Said.Kind.OUT_OF_MEMORY)
 						: Said.reason(e.getMessage()));
 			}
