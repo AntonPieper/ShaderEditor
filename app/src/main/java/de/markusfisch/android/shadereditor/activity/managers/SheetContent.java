@@ -192,8 +192,7 @@ public final class SheetContent {
 			FileNameView name = tile.findViewById(R.id.seen_name);
 			// The library, which has no kind, is no name of a shader.
 			name.setName(nameOf(one));
-			// In memory already, see OpenShader.
-			byte[] png = one.shot() != null ? one.shot().read() : null;
+			byte[] png = one.png();
 			if (png != null) {
 				((ImageView) tile.findViewById(R.id.seen_picture))
 						.setImageBitmap(BitmapFactory.decodeByteArray(png, 0,
