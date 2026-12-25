@@ -641,7 +641,7 @@ public final class DocEdit {
 	}
 
 	/** Whether it can stand set and takes in nothing of the code. */
-	boolean isWhole() {
+	public boolean isWhole() {
 		return s.length() <= DocComment.LONGEST && is(s) &&
 				!s.endsWith("\\");
 	}
@@ -783,7 +783,8 @@ public final class DocEdit {
 		}
 		int n = lineOf(at);
 		if (above < 0 && n == last && isBlank(n)) {
-			return new Edit(words[n], end[n], tag, words[n] + tag.length());
+			String put = (joins(words[n]) ? " " : "") + tag;
+			return new Edit(words[n], end[n], put, words[n] + put.length());
 		}
 		int behind = above;
 		int to = above;

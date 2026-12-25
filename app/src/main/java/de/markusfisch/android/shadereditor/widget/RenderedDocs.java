@@ -302,7 +302,7 @@ final class RenderedDocs implements Document.Folds {
 		Knowledge.Symbol symbol = described(writing);
 		List<String> words = targets;
 		boolean more = false;
-		if (symbol != null) {
+		if (symbol != null && lines.isWhole()) {
 			DocTags tags = new DocTags(lines, symbol);
 			List<String> missing = tags.missing();
 			more = selection.isEmpty() && !missing.isEmpty();

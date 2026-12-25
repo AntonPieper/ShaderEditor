@@ -301,7 +301,8 @@ public class WordUsesTest {
 				renamed(local, "{ float "));
 		String f = "float f(float r) { return r; }\n";
 		for (String above : new String[]{"/// @param r a\n///\n",
-				"/** @param r a */ ", "/**\n * @param r a\n */ "}) {
+				"/** @param r a */ ",
+				"/// @param r a\n// Plain\n", "/**\n * @param r a\n */ "}) {
 			assertEquals(above.replace("r a", "q a") +
 							"float f(float q) { return q; }\n",
 					renamed(above + f, "f(float "));

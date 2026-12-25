@@ -92,6 +92,8 @@ public class DocTagsTest {
 
 	@Test
 	public void aNameGoesInPlaceOfTheWrongOne() {
+		puts("p", "/**\n * Eins\n *\n *|\n */",
+				"/**\n * Eins\n *\n * @param p |\n */");
 		puts("center", "/// @param cent|re  a", "/// @param center  |a");
 		puts("p", "/// @param x|", "/// @param p |");
 		puts("p", "/// @param |", "/// @param p |");
