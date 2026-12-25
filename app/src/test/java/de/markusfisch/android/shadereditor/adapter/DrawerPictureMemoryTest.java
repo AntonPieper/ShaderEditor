@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
  * What the drawer's pictures take of the heap (Java's on Android 6): the
@@ -151,7 +152,7 @@ public class DrawerPictureMemoryTest {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
 		return new Item(null, 0, false, new Row("s" + i, Row.Kind.SHADER,
-				Row.Picture.png(out.toByteArray()), "s" + i, null, 0, null,
+				Row.Picture.png(Shot.of(out.toByteArray())), "s" + i, null, 0, null,
 				Set.of(), Set.of()), true, false, Set.of(), Tap.ENTER, null);
 	}
 }

@@ -22,7 +22,6 @@ import de.markusfisch.android.shadereditor.activity.managers.LibraryLooks;
 import de.markusfisch.android.shadereditor.adapter.ShaderAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.NameOrder;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
@@ -232,7 +231,7 @@ final class LibraryChoice {
 			Previews.Picture picture = previews.get(path);
 			rows.add(new DataRecords.ShaderInfo(paths.size(),
 					file.name(), null, picture != null
-							? OldPlaceholder.real(context, picture.png())
+							? picture.png()
 							: null));
 			paths.add(path);
 		}
