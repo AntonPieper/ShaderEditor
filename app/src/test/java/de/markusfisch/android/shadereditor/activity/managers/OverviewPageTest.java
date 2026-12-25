@@ -2648,24 +2648,35 @@ public class OverviewPageTest {
 	@Config(qualifiers = BESIDE)
 	public void besideTheShaderKeysReachThePageAndTheBar()
 			throws IOException {
+		assertKeysGoRound();
+	}
+
+	@Test
+	public void keysReachThePageAndTheBar() throws IOException {
+		assertKeysGoRound();
+	}
+
+	private void assertKeysGoRound() throws IOException {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
-		start(60);
+		start(12);
 		list();
 		assertTrue(rows().hasFocus());
-		View root = screen.get().getWindow().getDecorView();
-		List<Integer> met = new ArrayList<>();
-		View at = root.findFocus();
-		for (int i = 0; i < 80 && at != null; ++i) {
-			met.add(at.getId());
-			at = at.focusSearch(View.FOCUS_BACKWARD);
-			assertFalse(at != null && at.getId() == R.id.code_view);
-			if (at != null) {
+		for (int way : new int[]{View.FOCUS_BACKWARD, View.FOCUS_FORWARD}) {
+			List<Integer> met = new ArrayList<>();
+			View at = screen.get().getWindow().getDecorView().findFocus();
+			for (int i = 0; i < 40; ++i) {
+				met.add(at.getId());
+				at = at.focusSearch(way);
+				settle();
+				assertNotNull(way + ": " + met, at);
+				assertTrue(way + " to " + at,
+						isIn(at, view(R.id.shader_sheet)));
 				at.requestFocus();
 			}
+			assertTrue(way + ": " + met, met.containsAll(List.of(
+					R.id.navigation_search, R.id.navigation_menu,
+					R.id.bar_code, R.id.bar_shaders, R.id.navigation_new)));
 		}
-		assertTrue(met.containsAll(List.of(R.id.navigation_search,
-				R.id.navigation_menu, R.id.bar_code, R.id.bar_shaders,
-				R.id.navigation_new)));
 	}
 
 	// The time of a double tap, in which a second one is dropped.

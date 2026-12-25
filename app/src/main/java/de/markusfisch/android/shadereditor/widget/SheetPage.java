@@ -506,6 +506,29 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 				: IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 	}
 
+	// Tab goes round in what the list has, as it is read. By their places
+	// the bar and New stand among the rows, and Android 6 finds neither:
+	// the list has a next row for each of its own.
+	@Override
+	public View focusSearch(View focused, int direction) {
+		boolean on = direction == FOCUS_FORWARD;
+		if (atList && (on || direction == FOCUS_BACKWARD)) {
+			ArrayList<View> stops = new ArrayList<>();
+			for (int i = 0; i < getChildCount(); ++i) {
+				View part = getChildAt(i);
+				if (part.getVisibility() == VISIBLE) {
+					part.addFocusables(stops, direction);
+				}
+			}
+			int at = stops.indexOf(focused);
+			int count = stops.size();
+			if (at >= 0 && count > 1) {
+				return stops.get((at + (on ? 1 : count - 1)) % count);
+			}
+		}
+		return super.focusSearch(focused, direction);
+	}
+
 	/** Stop what scrolls, and what was told of it. */
 	public void stopScroll() {
 		for (int type : new int[]{ViewCompat.TYPE_TOUCH,
