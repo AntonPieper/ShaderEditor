@@ -1239,7 +1239,11 @@ public class TypingRowTest {
 				.getChildAt(0)).getChildAt(acts(list).indexOf(text(title)));
 	}
 
+	// The engine reports a picture only once it has it. Until then a run,
+	// as typing asks for, clears what the bar says of errors.
 	private void fails() {
+		Screens.until("what was asked to be built is", () -> ReflectionHelpers
+				.getField(library(), "warned") == files().picture());
 		listener().onInfoLog(List.of(new ProjectDiagnostic(
 				ProjectDiagnostic.Severity.ERROR, "Wrong", null, 3)));
 		frame();

@@ -61,6 +61,13 @@ public final class SaidWords {
 			case NOTIFICATIONS_OFF -> R.string.said_notifications_off;
 			case MICROPHONE_ASK -> R.string.said_microphone_ask;
 			case MICROPHONE_PERMISSION -> R.string.said_microphone_permission;
+			case SNAPSHOT_HAS_ERRORS -> R.string.said_snapshot_has_errors;
+			case SNAPSHOT_TUNING -> R.string.said_snapshot_tuning;
+			case SNAPSHOT_NOT_MADE -> R.string.said_snapshot_not_made;
+			case SNAPSHOT_NOT_COPIED -> R.string.said_snapshot_not_copied;
+			case SNAPSHOT_NOT_PUBLISHED -> R.string.said_snapshot_not_published;
+			case SNAPSHOT_NOT_REMOVED -> R.string.said_snapshot_not_removed;
+			case REASON -> R.string.said_reason;
 		};
 	}
 }

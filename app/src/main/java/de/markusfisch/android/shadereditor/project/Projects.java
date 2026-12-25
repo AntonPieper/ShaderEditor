@@ -813,10 +813,10 @@ public final class Projects {
 
 	/** Make whole what the wallpaper shows; done gets why not, or null. */
 	public void setWallpaper(Whole whole, Builtins builtins,
-			Callback<String> done) {
+			Callback<Said> done) {
 		OwnNumbers.Source numbers = (files, entry) ->
 				numbers(whole, builtins).of(files, entry);
-		change(() -> install(Preparation.prepare(store(whole), whole.entry(),
+		changeWallpaper(() -> install(Preparation.prepare(store(whole), whole.entry(),
 				ProjectLimits.DEFAULT, builtins), whole.entry(), 1f, 0, null,
 				whole.name(), numbers), done);
 	}
@@ -1190,13 +1190,13 @@ public final class Projects {
 	// when the preference of the wallpaper shader changes.
 	public void setWallpaper(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
-			String source, OwnNumbers.Source numbers, Callback<String> done) {
-		change(() -> install(preparation, entry, quality, frameRateLimit,
+			String source, OwnNumbers.Source numbers, Callback<Said> done) {
+		changeWallpaper(() -> install(preparation, entry, quality, frameRateLimit,
 				origin, source, numbers), done);
 	}
 
 	// On the queue.
-	private String install(Preparation preparation, ProjectPath entry,
+	private Said install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, OwnNumbers.Source numbers) {
 		return wallpaper().install(preparation, entry, quality,
@@ -1214,8 +1214,8 @@ public final class Projects {
 
 	// See WallpaperSnapshots.uninstall; done gets why a snapshot is still
 	// installed, or null.
-	public void clearWallpaper(Callback<String> done) {
-		change(() -> wallpaper().uninstall(), done);
+	public void clearWallpaper(Callback<Said> done) {
+		changeWallpaper(() -> wallpaper().uninstall(), done);
 	}
 
 	// Nothing it throws leaves the queue.
@@ -1238,6 +1238,14 @@ public final class Projects {
 	private void change(Task<String> task, Callback<String> done) {
 		QUEUE.execute(() -> {
 			String problem = guarded(task, reason -> reason);
+			main.post(() -> done.done(problem));
+		});
+	}
+
+	private void changeWallpaper(Task<Said> task, Callback<Said> done) {
+		QUEUE.execute(() -> {
+			Said problem = guarded(task,
+					reason -> Said.of(Said.Kind.REASON, reason));
 			main.post(() -> done.done(problem));
 		});
 	}

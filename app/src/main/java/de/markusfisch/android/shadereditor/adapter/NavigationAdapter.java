@@ -120,6 +120,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		/** Read the image of row small; ready is called when it is. */
 		void want(@NonNull Row row, @NonNull Runnable ready);
 
+		/**
+		 * Read it once more for a row that waits already, where the first
+		 * read may have been dropped; not where reads are counted.
+		 */
+		default void again(@NonNull Row row, @NonNull Runnable ready) {
+			want(row, ready);
+		}
+
 		/** The row is not shown anymore. */
 		void unwant(@NonNull Row row);
 	}
@@ -258,17 +266,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			synchronized (wanted) {
 				wanted.remove(row);
 			}
-			if (images != null) {
-				Row.Picture picture = row.item.row().picture();
-				if (picture.own()) {
-					images.unwant(row.item.row());
-				}
-				for (Row held : held(picture)) {
-					if (held.picture().own()) {
-						images.unwant(held);
-					}
-				}
-			}
+			row.letGo();
 		}
 	}
 
@@ -1181,6 +1179,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		@Nullable
 		private final ImageView enters;
 		private Item item;
+		// The rows whose pictures were asked for and are not there yet.
+		private final Map<String, Row> asked = new HashMap<>();
 		// Whether it is on screen, not only made ahead of that.
 		private boolean inView;
 		// Whether it left the screen still waiting for a picture.
@@ -1215,14 +1215,30 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		// Reads the image row stands for, which this line shows. Bound again
 		// meanwhile, it may be the same line: only the first that asked is
-		// told.
+		// told. It is waited for once, and let go once.
 		private void ask(@NonNull Row row) {
 			String line = item.row().key();
-			images.want(row, () -> {
+			Runnable ready = () -> {
 				if (item.row().key().equals(line)) {
+					asked.remove(row.key());
 					arrived();
 				}
-			});
+			};
+			if (asked.containsKey(row.key())) {
+				images.again(row, ready);
+			} else {
+				asked.put(row.key(), row);
+				images.want(row, ready);
+			}
+		}
+
+		private void letGo() {
+			if (images != null) {
+				for (Row row : asked.values()) {
+					images.unwant(row);
+				}
+			}
+			asked.clear();
 		}
 
 		@Override
@@ -1242,6 +1258,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 
 		private void bind(@NonNull Item item) {
+			if (this.item != null &&
+					!this.item.row().key().equals(item.row().key())) {
+				letGo();
+			}
 			bound.add(this);
 			this.item = item;
 			Row row = item.row();

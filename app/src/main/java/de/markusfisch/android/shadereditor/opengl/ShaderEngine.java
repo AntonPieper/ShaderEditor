@@ -177,12 +177,15 @@ public final class ShaderEngine {
 		// Moves into the engine it is handed to.
 		@Nullable
 		private volatile ShaderState state;
+		// A Restart that waits for Play goes with the state.
+		private final boolean restarts;
 
 		private Drawn(@NonNull Offer offer, @NonNull Offer last,
-				@Nullable ShaderState state) {
+				@Nullable ShaderState state, boolean restarts) {
 			this.offer = offer;
 			this.last = last;
 			this.state = state;
+			this.restarts = restarts;
 		}
 
 		// About what it holds: its state, the files, and the lines of the
@@ -459,6 +462,9 @@ public final class ShaderEngine {
 		}
 		if (state != null) {
 			kept = state;
+			if (earlier.restarts) {
+				restartAsked.set(true);
+			}
 		}
 		shaders.offer(new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix()),
@@ -476,12 +482,14 @@ public final class ShaderEngine {
 		}
 		var last = shaders.latest();
 		var state = kept;
-		boolean goesOn = state != null && !restartAsked.get() &&
+		boolean restarts = restartAsked.get();
+		// A Restart drops the state, unless it waits for Play.
+		boolean goesOn = state != null && (!restarts || state.ofCamera) &&
 				state.world == offer.world() &&
 				last != null && last.picture().equals(picture);
 		offer = offer.unheard();
 		return new Drawn(offer, goesOn ? last.unheard() : offer,
-				goesOn ? state : null);
+				goesOn ? state : null, restarts);
 	}
 
 	// GL thread, before the context goes, as when the view pauses: takes
@@ -683,7 +691,8 @@ public final class ShaderEngine {
 		paceChanged.set(true);
 	}
 
-	// Any thread. Clears the histories and the clock, without a build.
+	// Any thread. Clears the histories and the clock, without a build;
+	// under a pause of a camera's picture, with Play.
 	public void restart() {
 		restartAsked.set(true);
 		requestRender();
@@ -903,7 +912,11 @@ public final class ShaderEngine {
 			rate.start();
 			inputs.setFps(frameLimit);
 		}
-		if (restartAsked.getAndSet(false)) {
+		// Under a pause the camera is closed, and what it gave cannot be
+		// drawn again: that picture stands, and Restart waits for Play.
+		boolean showsCamera = ofCamera() ||
+				kept != null && kept.ofCamera;
+		if (!(paused && showsCamera) && restartAsked.getAndSet(false)) {
 			drop();
 			build.restart();
 			inputs.restart(now);
@@ -921,6 +934,10 @@ public final class ShaderEngine {
 		if (start != null && startFrom(start, build, revision, builtins, now)) {
 			// Paused, it is shown as it was.
 			swap = Playback.Swap.NONE;
+		}
+		// Nor does a Step draw while Restart waits.
+		if (paused && restartAsked.get()) {
+			steps.set(0);
 		}
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false), inputs.restarted(),
@@ -1128,6 +1145,8 @@ public final class ShaderEngine {
 			return false;
 		}
 		drop();
+		// Opened after a Restart that still waits, it is what is wanted.
+		restartAsked.set(false);
 		// The state holds no camera picture: paused after a turn, the passes
 		// that read it keep what they show.
 		var state = paused && sources.cameraUnseen()
