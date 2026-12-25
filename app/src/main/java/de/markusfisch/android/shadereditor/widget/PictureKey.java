@@ -51,6 +51,7 @@ public final class PictureKey extends View {
 	private String shown;
 	private boolean paused;
 	private boolean wanted;
+	private boolean place;
 
 	public PictureKey(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
@@ -70,6 +71,19 @@ public final class PictureKey extends View {
 						.colorSurfaceContainerHighest));
 		setBackgroundResource(R.drawable.ripple_button_wide);
 		ViewCompat.setTooltipText(this, context.getText(R.string.picture));
+	}
+
+	/**
+	 * Count its place also while it is not there, so that nothing beside it
+	 * changes its width when a picture comes or goes.
+	 */
+	public void keepPlace() {
+		place = true;
+	}
+
+	/** The width that is its own, 0 where it never comes. */
+	public int place() {
+		return place ? usualWidth() : 0;
 	}
 
 	/** Take whether a picture runs that the key can be of. */

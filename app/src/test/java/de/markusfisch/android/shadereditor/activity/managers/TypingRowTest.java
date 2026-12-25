@@ -123,6 +123,25 @@ public class TypingRowTest {
 		everyStateFits("ru");
 	}
 
+	// It comes once the engine has it, whatever one types meanwhile.
+	@Test
+	@Config(qualifiers = "w360dp-h823dp-port-xhdpi")
+	public void noSignChangesItsWidthAsThePictureComesAndGoes()
+			throws Exception {
+		start();
+		type("");
+		until(() -> !words() && items().getChildCount() > 0);
+		PictureKey key = (PictureKey) view(R.id.tool_picture);
+		boolean wanted = key.isWanted();
+		int wide = signWidth();
+		for (boolean next : new boolean[]{!wanted, wanted}) {
+			key.setWanted(next);
+			settle();
+			assertEquals(next, shows(R.id.tool_picture));
+			assertEquals(wide, signWidth());
+		}
+	}
+
 	private void everyStateFits(String language) throws Exception {
 		RuntimeEnvironment.setQualifiers("+" + language);
 		start();

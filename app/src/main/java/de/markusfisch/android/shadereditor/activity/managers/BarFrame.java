@@ -171,6 +171,7 @@ public final class BarFrame implements Frame {
 			@NonNull MainMenuManager.EditorActions edits,
 			@NonNull Runnable add, @NonNull SheetContent.Subject subject) {
 		this.actions = actions;
+		extraKeysManager.picture().keepPlace();
 		extraKeysManager.picture().setOnClickListener(
 				v -> actions.showPicture());
 		extraKeysManager.setHost(edits, add, code::hasFocus);

@@ -134,8 +134,8 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		}
 		// From the row with its tools alone, so that no sign changes its
 		// width as other things come and go.
-		int key = StripKeys.width(width - tools - (pictureKey.isWanted()
-				? pictureKey.usualWidth() : 0), signs, min, max);
+		int key = StripKeys.width(width - tools - pictureKey.place(), signs,
+				min, max);
 		adapter.setKeyWidth(key);
 		int room = width;
 		for (int id : new int[]{R.id.tool_undo, R.id.tool_more,
