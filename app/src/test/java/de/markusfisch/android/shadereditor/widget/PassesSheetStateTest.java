@@ -110,6 +110,34 @@ public class PassesSheetStateTest {
 		assertFalse(shown.withTapped(true).grown(main));
 	}
 
+	// The engine draws the out variable at that location on.
+	@Test
+	public void theOutputShownStaysAfterABuildThatChangesThePasses() {
+		var ink = twoOutputs("ink.frag");
+		var main = row("main.frag", true);
+		var state = PassesSheet.State.CLOSED
+				.withPasses(new RunningPasses(List.of(ink, main)))
+				.withShown(ink.file(), 1)
+				.heard(new RunningPasses(List.of(
+						row("blur.frag", false), ink, main)));
+
+		assertEquals(ink.file(), state.shown());
+		assertEquals(1, state.chosen(ink));
+
+		// The next pass shown starts at its first.
+		state = state.heard(new RunningPasses(List.of(main)));
+		assertEquals(null, state.shown());
+		assertEquals(0, state.location());
+	}
+
+	private static RunningPasses.Row twoOutputs(String file) {
+		var path = ProjectPath.parse(file).value();
+		return new RunningPasses.Row(path, RunningPasses.Kind.PASS, false,
+				true, List.of(), List.of(), List.of(), null, List.of(),
+				new RunningPasses.SizeLine(path, 1, false, 1, 0, 0), 0, 1,
+				List.of(output("color", 0), output("speed", 1)));
+	}
+
 	private static PassesSheet.State restored(String pass) {
 		return PassesSheet.State.CLOSED
 				.withRestored(true, ProjectPath.parse(pass).value());
