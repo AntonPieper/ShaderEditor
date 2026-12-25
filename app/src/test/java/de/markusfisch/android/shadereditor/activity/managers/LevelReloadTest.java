@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.app.Application;
 import android.content.Context;
+import android.content.Intent;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
@@ -116,6 +117,23 @@ public class LevelReloadTest extends DrawerOnScreen {
 		int at = at(menu, "Reload");
 		assertTrue("no Reload", at >= 0);
 		menu.performItemClick(null, at, at);
+	}
+
+	// Open has no button on the page: its entries stand here, together.
+	@Test
+	public void opensWhatLiesElsewhere() throws IOException {
+		gitFolder();
+		ListView menu = menu();
+		int at = at(menu, "Open folder\u2026");
+		assertTrue(at >= 0);
+		assertEquals(at + 1, at(menu, "Open file\u2026"));
+		assertEquals(at + 2, at(menu, "Import a zip\u2026"));
+		assertTrue(at(menu, "Reload") > at + 2);
+		menu.performItemClick(null, at, at);
+		assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, Shadows.shadowOf(
+				screen).getNextStartedActivityForResult().intent
+				.getAction());
+		assertFalse(isReloading());
 	}
 
 	@Test

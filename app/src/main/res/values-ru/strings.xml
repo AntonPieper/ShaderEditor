@@ -179,6 +179,7 @@
 	<string name="date_time">Год, месяц, день и время в секундах</string>
 	<string name="daytime">Часы, минуты и секунды</string>
 	<string name="start_random">Случайное число от 0.0 до 1.0, задаётся при запуске</string>
+	<string name="can_save">Можно ли здесь сохранять и открывать состояния: 1 или 0</string>
 	<string name="media_volume_level">Громкость мультимедиа от 0.0 до 1.0</string>
 	<string name="microphone_amplitude">Амплитуда сигнала микрофона от 0.0 до 1.0</string>
 	<string name="sound_sample">В звуке первый отсчёт рисуемого блока, в картинке тот, что слышен сейчас</string>
@@ -407,9 +408,10 @@
 	<string name="nav_untitled">Без названия</string>
 	<string name="nav_open_folder">Открыть папку</string>
 	<string name="nav_open">Открыть</string>
+	<string name="nav_up">На папку выше</string>
 	<string name="nav_open_folder_more">Открыть папку…</string>
 	<string name="nav_open_file_more">Открыть файл…</string>
-	<string name="nav_import_zip">Импортировать zip…</string>
+	<string name="nav_import_zip">Импорт zip…</string>
 	<string name="nav_unpack">Распаковать %1$s</string>
 	<string name="nav_unpack_here">Распаковать сюда</string>
 	<string name="nav_unpacking">Распаковка…</string>
@@ -1262,6 +1264,7 @@
 	<string name="state_unsaved">Не сохранено · %s</string>
 	<string name="state_opened">%s открыто</string>
 	<string name="state_saved_from">%1$s, сохранено из %2$s</string>
+	<string name="state_nothing_saved">Сохранённых состояний пока нет</string>
 	<string name="state_not_from_title">Не от этого шейдера</string>
 	<string name="state_not_from">«%1$s» сохранено из %2$s и не может работать здесь.</string>
 	<string name="state_no_fit_title">%s не подходит</string>
@@ -1309,6 +1312,8 @@
 	<string name="said_snapshot_not_copied">не удаётся скопировать %1$s: %2$s</string>
 	<string name="said_snapshot_not_published">не удаётся сохранить копию для обоев</string>
 	<string name="said_snapshot_not_removed">не удаётся удалить копию для обоев</string>
+	<string name="said_ask_no_pass">%1$s — не читаемый шейдер, поэтому нажатие здесь ничего не сохраняет и не открывает</string>
+	<string name="said_ask_size">%1$s должен рисовать один пиксель в каждом кадре, поэтому нажатие здесь ничего не сохраняет и не открывает; напишите в нём только #pragma se pass size=1x1</string>
 	<string name="said_no_listing">это хранилище не умеет показывать содержимое папок</string>
 	<string name="said_read_only_storage">это хранилище доступно только для чтения</string>
 	<string name="said_read_only_folder">эта папка доступна только для чтения</string>

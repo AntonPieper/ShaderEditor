@@ -55,6 +55,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
+import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Others;
@@ -173,6 +174,11 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
+	// What the bar's picture is of, once read, and how often one was asked
+	// for.
+	@Nullable
+	private OpenedFrom.Entry storedOf;
+	private int storedAsked;
 	// What the move told in this start, to be read after that.
 	@Nullable
 	private String movedMessage;
@@ -498,6 +504,7 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 		share = new LibraryShare(activity, holds, navigationManager,
 				() -> files.file());
+		shaderViewManager.offerStates();
 		states = new StateActions(activity, holds, shaderViewManager,
 				() -> open instanceof ProjectFile file
 						? file : null, key -> {
@@ -1739,6 +1746,11 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
+	public void onAsk(boolean save) {
+		states.asked(save);
+	}
+
+	@Override
 	public void onFrame() {
 		guard.ran();
 		if (firstPicture && open instanceof ProjectFile) {
@@ -2325,6 +2337,8 @@ public final class LibraryScreen implements ShaderScreen {
 			// which may take seconds to build.
 			@Override
 			public void onBuilds() {
+				// A file tapped is chosen to run only after it is shown.
+				showPictured();
 				if (files.picture() != warned) {
 					shaderViewListener.onOtherShader();
 					passes.setProblems(List.of());
@@ -2371,7 +2385,6 @@ public final class LibraryScreen implements ShaderScreen {
 				open = file;
 				file.setDrawing(drawing);
 				changedSinceRun = false;
-				readStored();
 				showOpen();
 				settlePasses(file);
 				LookSheet.Place looked = model.takeLooked();
@@ -2395,6 +2408,21 @@ public final class LibraryScreen implements ShaderScreen {
 			public void onRenamed(@NonNull String key,
 					@NonNull ProjectPath from, @NonNull ProjectPath to,
 					@NonNull ProjectPath now) {
+				// The picture stays: where it is kept may follow later.
+				if (storedOf != null && storedOf.key().equals(key)) {
+					storedOf = new OpenedFrom.Entry(key, Moves.renamed(
+							storedOf.path(), from.toString(), to.toString()));
+				}
+				// One still being read may be found under neither name: read once
+				// the kept pictures have followed, on the storage thread.
+				if (!Objects.equals(storedOf, pictured())) {
+					holds.projects().onLibrary(library -> null,
+							problem -> null, done -> {
+								if (!destroyed) {
+									readStored();
+								}
+							});
+				}
 				if (listFrom == null || !(open instanceof ProjectFile shown)) {
 					return;
 				}
@@ -2775,6 +2803,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// cover is empty: nothing is typed into nowhere, and nothing runs.
 	private void showOpen() {
 		closeLook();
+		showPictured();
 		boolean text = open.hasText();
 		if (open instanceof ProjectFile file) {
 			links.show(file.getProject(), file.getPath());
@@ -3066,41 +3095,58 @@ public final class LibraryScreen implements ShaderScreen {
 
 	// The picture is of what runs, and of what is shown where nothing does.
 	@Nullable
-	private ProjectPath pictured() {
-		ProjectFile file = files.file();
-		if (file == null) {
+	private OpenedFrom.Entry pictured() {
+		String key = files.key();
+		if (key == null || !(open instanceof ProjectFile file)) {
 			return null;
 		}
 		ProjectPath running = file.getProject().running();
-		return running != null ? running : file.getPath();
+		return new OpenedFrom.Entry(key, (running != null
+				? running : file.getPath()).toString());
 	}
 
 	private void showStored(@NonNull String key, @NonNull ProjectPath path,
 			@NonNull byte[] png) {
-		if (key.equals(files.key()) && path.equals(pictured())) {
+		var of = new OpenedFrom.Entry(key, path.toString());
+		if (of.equals(pictured())) {
+			// What is still read is older.
+			++storedAsked;
+			storedOf = of;
 			frame.setStoredPicture(BitmapFactory.decodeByteArray(png, 0,
 					png.length));
 		}
 	}
 
-	// Read for the file shown now, unless another one is by then.
+	private void showPictured() {
+		if (!Objects.equals(storedOf, pictured())) {
+			readStored();
+		} else {
+			// What is still read is of another.
+			++storedAsked;
+		}
+	}
+
+	// Read for what is pictured now, unless something else is by then.
 	private void readStored() {
-		String key = files.key();
-		ProjectPath path = pictured();
-		if (key == null || path == null) {
+		int asked = ++storedAsked;
+		OpenedFrom.Entry of = pictured();
+		if (of == null) {
+			storedOf = null;
+			frame.setStoredPicture(null);
 			return;
 		}
 		try {
 			newest.execute(() -> {
-				Previews.Picture kept = holds.projects().previews(key)
-						.get(path);
+				Previews previews = holds.projects().previews(of.key());
+				Previews.Picture kept = previews != null ? previews.get(
+						ProjectPath.parse(of.path()).value()) : null;
 				byte[] png = kept != null ? kept.png() : null;
 				Bitmap picture = png != null
 						? BitmapFactory.decodeByteArray(png, 0, png.length)
 						: null;
 				handler.post(() -> {
-					if (key.equals(files.key()) &&
-							path.equals(pictured())) {
+					if (asked == storedAsked) {
+						storedOf = of;
 						frame.setStoredPicture(picture);
 					}
 				});

@@ -19,7 +19,7 @@ import de.markusfisch.android.shadereditor.syntax.ShaderStage;
  */
 public final class HostCompletion {
 	public enum Kind {
-		INPUT, INCLUDE, INITIAL, SOUND, LOOP, SIZE, WHERE;
+		INPUT, INCLUDE, INITIAL, SOUND, ASK, LOOP, SIZE, WHERE;
 
 		// Whether what it names is a picture, or draws one.
 		public boolean isPicture() {
@@ -105,7 +105,7 @@ public final class HostCompletion {
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "pass",
-			"output", "loop", "control", "draw", "sound");
+			"output", "loop", "control", "draw", "sound", "ask");
 	// What a pass reads of itself, in most of them.
 	private static final String BEFORE = HostDirective.SELF +
 			" frame=previous";
@@ -145,6 +145,7 @@ public final class HostCompletion {
 				commands.remove("output");
 				commands.remove("loop");
 				commands.remove("sound");
+				commands.remove("ask");
 			}
 			if (stage != ShaderStage.VERTEX) {
 				commands.remove("draw");
@@ -557,7 +558,8 @@ public final class HostCompletion {
 					? -1
 					: name.toLowerCase(Locale.ROOT).endsWith(
 					ShaderLanguage.INCLUDE) ? 0 : 1;
-		} else if (picture && (kind == Kind.SOUND || kind == Kind.LOOP ||
+		} else if (picture && (kind == Kind.SOUND || kind == Kind.ASK ||
+				kind == Kind.LOOP ||
 				kind == Kind.SIZE || kind == Kind.WHERE)) {
 			return -1;
 		}
@@ -566,7 +568,7 @@ public final class HostCompletion {
 
 	private static Offer options(String line, int column, Token at,
 			Tokens tokens) {
-		if (tokens.command.equals("sound")) {
+		if (tokens.command.equals("sound") || tokens.command.equals("ask")) {
 			return new Offer(List.of(), 0);
 		}
 		if (tokens.command.equals("loop")) {
@@ -849,6 +851,9 @@ public final class HostCompletion {
 			} else if (index == 2 && quote == start &&
 					"sound".equals(word(1))) {
 				path = new Path(Kind.SOUND, quote + 1, end, close >= 0);
+			} else if (index == 2 && quote == start &&
+					"ask".equals(word(1))) {
+				path = new Path(Kind.ASK, quote + 1, end, close >= 0);
 			} else if (index > 2 && quote == start &&
 					"loop".equals(word(1))) {
 				path = new Path(Kind.LOOP, quote + 1, end, close >= 0);

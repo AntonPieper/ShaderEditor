@@ -76,6 +76,8 @@ public final class SaidWords {
 			case SNAPSHOT_NOT_COPIED -> R.string.said_snapshot_not_copied;
 			case SNAPSHOT_NOT_PUBLISHED -> R.string.said_snapshot_not_published;
 			case SNAPSHOT_NOT_REMOVED -> R.string.said_snapshot_not_removed;
+			case ASK_NO_PASS -> R.string.said_ask_no_pass;
+			case ASK_SIZE -> R.string.said_ask_size;
 			case NO_LISTING -> R.string.said_no_listing;
 			case READ_ONLY_STORAGE -> R.string.said_read_only_storage;
 			case READ_ONLY_FOLDER -> R.string.said_read_only_folder;

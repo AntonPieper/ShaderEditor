@@ -114,6 +114,7 @@ public final class BarsGround extends View {
 
 	// Of the window, not those handed on: a view before this one may keep
 	// them, as the code does under a sheet while the keyboard is away.
+	// Before Android 11 these miss hidden bars; FullScreen hides the ground too.
 	private Insets standing() {
 		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
 		return insets == null ? Insets.NONE : bars(insets);
