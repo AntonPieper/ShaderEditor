@@ -1043,6 +1043,10 @@ public final class Projects {
 	/** A shader opened before, with its folder's name and kind. */
 	public record Seen(String id, ProjectPath path, long opened,
 			long order, Kind kind, String name, Shot shot) {
+		/** Its picture where lastOpened was asked to read it, or null. */
+		public byte[] png() {
+			return shot instanceof Shot.Bytes bytes ? bytes.png() : null;
+		}
 	}
 
 	/** The shaders opened, the one opened last first, of every folder. */
