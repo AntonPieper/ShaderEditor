@@ -137,7 +137,7 @@ final class WallpaperSnapshotLoader {
 					// is set to.
 					String text = left != null
 							? context.getString(R.string.wallpaper_old, left)
-							: WallpaperDiagnostics.text(
+							: WallpaperDiagnostics.text(context,
 									preparation.diagnostics());
 					Log.e(TAG, "snapshot: " + text);
 					if (!text.isEmpty()) {
