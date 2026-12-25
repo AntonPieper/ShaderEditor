@@ -47,8 +47,8 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
  * buttons, a stroke from the screen's edge shows Android's bars over the
  * picture for a moment (developer.android.com/develop/ui/views/layout/
  * immersive); the shader gets the first such stroke whole. With gestures,
- * a stroke from a side is Back at once, and the preview holds such a touch
- * back from the shader while Android may take it (ShaderView). A turn
+ * a stroke from a side is Back at once, and the preview, only here, holds
+ * such a touch back from the shader while Android may take it. A turn
  * keeps it, by a view model, the end of the process does not. Main thread
  * only.
  */
@@ -120,14 +120,6 @@ public final class FullScreen {
 		});
 		watchTouches();
 		state = new ViewModelProvider(activity).get(State.class);
-		// A touch held at a side counts as it goes on to the shader, but not
-		// one that went the way of Back: Android, when busy, may send Back
-		// after it, which then finds the bar and leaves.
-		picture.setOnHandedOn(sideways -> {
-			if (state.active && !sideways && state.bar.touchUp()) {
-				showBar();
-			}
-		});
 		// The user may change the kind of navigation at any time. Posted:
 		// the insets are still being handed on.
 		barsGround.setOnInsets(() -> picture.post(() -> {
@@ -171,16 +163,32 @@ public final class FullScreen {
 			}
 			took[0] |= state.active && touchBar(event);
 			// A tap for the bar, or a stroke for Back, was not meant for the
-			// shader, though it gets them.
+			// shader, though it gets them. Of a touch held back from it, only
+			// a second finger says so before it goes on.
 			if (action != MotionEvent.ACTION_CANCEL &&
-					(event.getEventTime() - event.getDownTime() >=
-							ViewConfiguration.getLongPressTimeout() ||
-							action == MotionEvent.ACTION_POINTER_DOWN ||
-							!took[0] && (!atEdge[0] ||
-									action == MotionEvent.ACTION_UP))) {
+					(action == MotionEvent.ACTION_POINTER_DOWN ||
+							!picture.holdsTouch() &&
+							(event.getEventTime() - event.getDownTime() >=
+									ViewConfiguration.getLongPressTimeout() ||
+									!took[0] && (!atEdge[0] || action ==
+											MotionEvent.ACTION_UP)))) {
 				onTouched.run();
 			}
 			return false;
+		});
+		// A touch held at a side counts as it goes on to the shader, but not
+		// one that went the way of Back: Android, when busy, may send Back
+		// after it, which then finds the bar and leaves.
+		picture.setOnHandedOn((sideways, lifted) -> {
+			if (sideways) {
+				return;
+			}
+			if (state.active && state.bar.touchUp()) {
+				took[0] = true;
+				showBar();
+			} else if (lifted) {
+				onTouched.run();
+			}
 		});
 	}
 
@@ -374,6 +382,7 @@ public final class FullScreen {
 			toggleAdjust.run();
 		}
 		state.active = false;
+		picture.holdAtSides(false);
 		holdOrientation();
 		back.setEnabled(false);
 		bar.end();
@@ -466,6 +475,8 @@ public final class FullScreen {
 
 	private void showSystemBars() {
 		readNavigation();
+		// Only with the picture alone does a Back stroke leave no mark.
+		picture.holdAtSides(state.active && state.gestures);
 		if (state.bar.isShown()) {
 			bars.show(WindowInsetsCompat.Type.systemBars());
 		} else if (state.gestures) {

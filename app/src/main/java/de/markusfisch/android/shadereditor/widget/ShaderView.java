@@ -66,7 +66,7 @@ public class ShaderView extends GLSurfaceView {
 
 	/** Hears that a touch held back from the shader goes on to it. */
 	public interface HandedOn {
-		void heard(boolean sideways);
+		void heard(boolean sideways, boolean lifted);
 	}
 
 	// What shaders set as text, and plans set without a picture, are
@@ -112,7 +112,10 @@ public class ShaderView extends GLSurfaceView {
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final Runnable frameDue = this::drawOnChange;
 	private final EdgeHold edge = new EdgeHold();
-	private final Runnable edgeTimeUp = () -> handOn(edge.timeUp());
+	private final Runnable edgeTimeUp =
+			() -> handOn(edge.timeUp(), false);
+	// Only where the host asks for it, see holdAtSides().
+	private boolean holdsSides;
 	@Nullable
 	private HandedOn handedOn;
 	// Asks for the next frame on the first display frame after a frame
@@ -274,8 +277,16 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	/**
+	 * Whether a touch that begins where Android takes Back waits until it
+	 * is clear that it is none. A touch held already goes on as before.
+	 */
+	public void holdAtSides(boolean hold) {
+		holdsSides = hold;
+	}
+
+	/**
 	 * Say when a touch held back from the shader goes on to it; sideways
-	 * where it moved as Android's Back does.
+	 * where it moved as Android's Back does, lifted where the finger is up.
 	 */
 	public void setOnHandedOn(@Nullable HandedOn heard) {
 		handedOn = heard;
@@ -309,31 +320,35 @@ public class ShaderView extends GLSurfaceView {
 				ViewConfiguration.getLongPressTimeout());
 		if (touch.action() == Touch.DOWN) {
 			main.removeCallbacks(edgeTimeUp);
-			if (isInBackStrip(event.getX())) {
+			if (holdsSides && isInBackStrip(event.getX(), event.getY())) {
 				edge.down(touch, EdgeHold.SLOP_SHARE *
 						ViewConfiguration.get(getContext())
 								.getScaledTouchSlop());
-				// Android gives up only after that time.
-				main.postAtTime(edgeTimeUp,
-						event.getDownTime() + timeout + 1);
+				awaitAndroid(event.getDownTime(), timeout);
 				return;
 			}
 			edge.drop();
 		}
-		boolean held = edge.isHolding();
+		if (!edge.isHolding()) {
+			engine.pointer(touch);
+			return;
+		}
+		main.removeCallbacks(edgeTimeUp);
 		List<Touch> touches = edge.next(touch,
 				event.getEventTime() - event.getDownTime(), timeout);
-		if (!edge.isHolding()) {
-			main.removeCallbacks(edgeTimeUp);
-		}
-		if (held) {
-			handOn(touches);
+		if (edge.isHolding()) {
+			awaitAndroid(event.getDownTime(), timeout);
 		} else {
-			engine.pointer(touch);
+			handOn(touches, touch.action() == Touch.UP);
 		}
 	}
 
-	private void handOn(@NonNull List<Touch> touches) {
+	// Hands the held touch on once Android's time for it is over.
+	private void awaitAndroid(long downTime, long timeout) {
+		main.postAtTime(edgeTimeUp, downTime + edge.until(timeout) + 1);
+	}
+
+	private void handOn(@NonNull List<Touch> touches, boolean lifted) {
 		if (touches.isEmpty()) {
 			return;
 		}
@@ -345,19 +360,20 @@ public class ShaderView extends GLSurfaceView {
 			}
 		}
 		if (handedOn != null) {
-			handedOn.heard(edge.isSideways());
+			handedOn.heard(edge.isSideways(), lifted);
 		}
 	}
 
-	// Only gesture navigation has strips at the sides, from Android 10 on.
-	private boolean isInBackStrip(float x) {
+	// Only gesture navigation has strips to speak of, from Android 10 on.
+	private boolean isInBackStrip(float x, float y) {
 		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || insets == null) {
 			return false;
 		}
 		Insets strips = insets.getInsets(
 				WindowInsetsCompat.Type.systemGestures());
-		return EdgeHold.inStrip(x, getWidth(), strips.left, strips.right);
+		return EdgeHold.inStrip(x, y, getWidth(), getHeight(),
+				strips.left, strips.right, strips.bottom);
 	}
 
 	// A finger that lifts beside others is reported one last time, and then

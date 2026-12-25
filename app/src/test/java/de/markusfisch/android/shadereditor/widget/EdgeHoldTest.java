@@ -21,24 +21,30 @@ public class EdgeHoldTest {
 	private final EdgeHold hold = new EdgeHold();
 
 	@Test
-	public void theStripsAreAtTheSides() {
-		assertTrue(EdgeHold.inStrip(0, 1000, 80, 80));
-		assertTrue(EdgeHold.inStrip(79, 1000, 80, 80));
-		assertFalse(EdgeHold.inStrip(80, 1000, 80, 80));
-		assertFalse(EdgeHold.inStrip(919, 1000, 80, 80));
-		assertTrue(EdgeHold.inStrip(920, 1000, 80, 80));
-		// Three buttons: no strips.
-		assertFalse(EdgeHold.inStrip(0, 1000, 0, 0));
-		assertFalse(EdgeHold.inStrip(999, 1000, 0, 0));
+	public void theStripsAreAtTheSidesAboveTheBottom() {
+		assertTrue(strip(0, 0, 80, 80));
+		assertTrue(strip(79, 0, 80, 80));
+		assertFalse(strip(80, 0, 80, 80));
+		assertFalse(strip(919, 0, 80, 80));
+		assertTrue(strip(920, 0, 80, 80));
+		assertTrue(strip(0, 1949, 80, 80));
+		assertFalse(strip(0, 1950, 80, 80));
+		// No strips.
+		assertFalse(strip(0, 0, 0, 0));
+		assertFalse(strip(999, 0, 0, 0));
 		// A picture that was not laid out yet.
-		assertFalse(EdgeHold.inStrip(0, 0, 0, 0));
+		assertFalse(EdgeHold.inStrip(0, 0, 0, 0, 0, 0, 0));
+	}
+
+	private static boolean strip(float x, float y, int left, int right) {
+		return EdgeHold.inStrip(x, y, 1000, 2000, left, right, 50);
 	}
 
 	@Test
 	public void aTapIsHandedOnWholeAsTheFingerLifts() {
 		Touch down = one(Touch.DOWN, 5, 100);
 		Touch up = one(Touch.UP, 6, 101);
-		assertEquals(Collections.emptyList(), hold.down(down, SLOP));
+		hold.down(down, SLOP);
 		assertTrue(hold.isHolding());
 		assertEquals(Arrays.asList(down, up), hold.next(up, 80, TIMEOUT));
 		assertFalse(hold.isHolding());
@@ -66,9 +72,7 @@ public class EdgeHoldTest {
 		assertEquals(Arrays.asList(down, near, past),
 				hold.next(past, 16, TIMEOUT));
 		assertFalse(hold.isSideways());
-		Touch on = move(7, 400);
-		assertEquals(Collections.singletonList(on),
-				hold.next(on, 24, TIMEOUT));
+		assertFalse(hold.isHolding());
 	}
 
 	@Test
@@ -125,6 +129,29 @@ public class EdgeHoldTest {
 		hold.next(move(60, 100), 16, TIMEOUT);
 		assertEquals(2, hold.timeUp().size());
 		assertTrue(hold.isSideways());
+	}
+
+	// Back is Android's once it went sideways in time; its cancel comes a
+	// little later.
+	@Test
+	public void aStrokeSidewaysJustInTimeWaitsForTheCancel() {
+		hold.down(one(Touch.DOWN, 5, 100), SLOP);
+		assertNothing(hold.next(move(60, 100), 240, TIMEOUT));
+		assertEquals(340, hold.until(TIMEOUT));
+		assertNothing(hold.next(move(70, 100), 340, TIMEOUT));
+		assertEquals(4, hold.next(move(80, 100), 341, TIMEOUT).size());
+		// An early one waits no longer than any.
+		hold.down(one(Touch.DOWN, 5, 100), SLOP);
+		hold.next(move(60, 100), 16, TIMEOUT);
+		assertEquals(TIMEOUT, hold.until(TIMEOUT));
+	}
+
+	@Test
+	public void sidewaysAfterThatTimeIsNoBack() {
+		hold.down(one(Touch.DOWN, 5, 100), SLOP);
+		assertEquals(2,
+				hold.next(move(60, 100), TIMEOUT + 1, TIMEOUT).size());
+		assertFalse(hold.isSideways());
 	}
 
 	private static void assertNothing(List<Touch> touches) {
