@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.text.TextUtils;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -74,6 +76,9 @@ final class ShaderSheet {
 		/** The list is laid out and about to be seen, by no finger. */
 		void onListShown();
 
+		/** It stands at the list, wherever it came from. */
+		void onListStands();
+
 		/** It is closed. */
 		void onClosed();
 
@@ -119,6 +124,8 @@ final class ShaderSheet {
 	private final SheetPath path;
 	// Not at rest closed.
 	private boolean open;
+	// The finger on the shader above came when the page stood.
+	private boolean met;
 	// Nothing in it changes its size on the way: that waits for the end.
 	private boolean moving;
 	private final List<Runnable> waiting = new ArrayList<>();
@@ -147,7 +154,8 @@ final class ShaderSheet {
 		ViewGroup screen = activity.findViewById(R.id.main_coordinator);
 		over = new View(activity);
 		over.setId(R.id.sheet_shader);
-		over.setVisibility(View.GONE);
+		// With a size at once when it comes, or a finger is through it.
+		over.setVisibility(View.INVISIBLE);
 		int at = screen.indexOfChild(
 				activity.findViewById(R.id.main_layout)) + 1;
 		screen.addView(over, at, new ViewGroup.LayoutParams(
@@ -207,6 +215,24 @@ final class ShaderSheet {
 		more.setOnClickListener(v -> showList(true));
 		ViewCompat.setTooltipText(more, more.getContentDescription());
 		over.setOnClickListener(v -> host.onShader());
+		// Only a tap is one: a pull that ends on it is none.
+		var taps = new GestureDetector(activity,
+				new GestureDetector.SimpleOnGestureListener() {
+			@Override
+			public boolean onSingleTapUp(@NonNull MotionEvent event) {
+				return over.performClick();
+			}
+		});
+		taps.setIsLongpressEnabled(false);
+		over.setOnTouchListener((v, event) -> {
+			if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+				met = page == null || page.stoodAt(event.getEventTime());
+			}
+			if (met) {
+				taps.onTouchEvent(event);
+			}
+			return true;
+		});
 		ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
 			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.systemBars() |
@@ -248,6 +274,9 @@ final class ShaderSheet {
 			public void onStands() {
 				path.stands();
 				stood();
+				if (isAtList()) {
+					pageHost.onListStands();
+				}
 			}
 
 			@Override
@@ -296,6 +325,7 @@ final class ShaderSheet {
 		if (open) {
 			page.toList(Motion.animates(sheet) && !moving);
 			stood();
+			pageHost.onListStands();
 			return;
 		}
 		page.toList(false);
@@ -303,11 +333,14 @@ final class ShaderSheet {
 		raised = true;
 		limitHeight();
 		stood();
+		page.setGoes(true);
 		// Once it is as high as it will be.
 		OneShotPreDrawListener.add(sheet, () -> {
 			if (isAtList()) {
 				pageHost.onListShown();
 				to(BottomSheetBehavior.STATE_EXPANDED);
+			} else {
+				page.setGoes(false);
 			}
 		});
 	}
@@ -526,6 +559,9 @@ final class ShaderSheet {
 			ViewCompat.offsetTopAndBottom(sheet, top - sheet.getTop());
 			lay(opens ? 1 : 0);
 		}
+		if (page != null && page.isLaidOut() && behavior.getState() != state) {
+			page.setGoes(true);
+		}
 		behavior.setState(state);
 	}
 
@@ -533,6 +569,9 @@ final class ShaderSheet {
 		moving = state == BottomSheetBehavior.STATE_DRAGGING ||
 				state == BottomSheetBehavior.STATE_SETTLING;
 		tellMoves();
+		if (page != null) {
+			page.setGoes(state == BottomSheetBehavior.STATE_SETTLING);
+		}
 		if (state == BottomSheetBehavior.STATE_EXPANDED) {
 			lay(1);
 			opened(true);
@@ -562,8 +601,7 @@ final class ShaderSheet {
 	// Nobody finds the shader's own button while the list hides it.
 	private void cover() {
 		boolean covers = path.covers();
-		over.setVisibility(!open ? View.GONE
-				: covers ? View.INVISIBLE : View.VISIBLE);
+		over.setVisibility(open && !covers ? View.VISIBLE : View.INVISIBLE);
 		host.onCovered(covers);
 	}
 

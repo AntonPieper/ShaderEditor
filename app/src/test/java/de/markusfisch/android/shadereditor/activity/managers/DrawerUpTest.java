@@ -198,6 +198,12 @@ public class DrawerUpTest {
 		drawer.reread(key);
 		until("the files in the list", () -> lists(browser, "f49.frag"));
 		openFile(library, host, key, "f10.frag");
+		// The first time after a start it stands at its beginning.
+		shaders(activity).open();
+		settle();
+		assertNull(row(browser.list(), "f49"));
+		shaders(activity).close();
+		settle();
 		Listing listed = browser.listing();
 
 		openFile(library, host, key, "f49.frag");

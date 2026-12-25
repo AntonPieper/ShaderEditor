@@ -20,6 +20,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * A file of a folder, or a single file, open in the editor. Its text is
@@ -422,11 +423,11 @@ public final class ProjectFile implements OpenItem {
 	// For the file in the editor the bar above the code says what can be
 	// done.
 	@Nullable
-	private static String reason(@Nullable OpenProject.Outcome outcome) {
+	private String reason(@Nullable OpenProject.Outcome outcome) {
 		if (outcome instanceof OpenProject.Conflict conflict) {
-			return conflict.reason();
+			return SaidWords.of(context, conflict.said());
 		} else if (outcome instanceof OpenProject.Failed failed) {
-			return failed.reason();
+			return SaidWords.of(context, failed.said());
 		} else if (outcome instanceof OpenProject.Unreadable unreadable) {
 			return unreadable.reason();
 		}

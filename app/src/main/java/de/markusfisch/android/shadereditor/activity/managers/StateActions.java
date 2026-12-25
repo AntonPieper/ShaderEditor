@@ -1,6 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.content.res.Resources;
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -30,9 +30,11 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Saves the state of what runs as a file beside it, under a free name,
@@ -45,20 +47,21 @@ public final class StateActions {
 	public static final String SUFFIX = FileKind.STATE;
 
 	/** What became of Save or Open, in the words of the screen that shows it. */
-	record Answer(@StringRes int said, @Nullable String word,
+	record Answer(@StringRes int said, @Nullable Object word,
 			@Nullable String other, @Nullable StateRefused refused,
 			@StringRes int action, @NonNull String key,
 			@Nullable ProjectPath file) {
-		Answer(@StringRes int said, @Nullable String word,
+		Answer(@StringRes int said, @Nullable Object word,
 				@Nullable StateRefused refused, @StringRes int action,
 				@NonNull String key, @Nullable ProjectPath file) {
 			this(said, word, null, refused, action, key, file);
 		}
 
 		@NonNull
-		String text(@NonNull Resources resources) {
-			return refused != null ? refused.say(resources)
-					: resources.getString(said, word, other);
+		String text(@NonNull Context context) {
+			return refused != null ? refused.say(context.getResources())
+					: context.getString(said, word instanceof Said why
+							? SaidWords.of(context, why) : word, other);
 		}
 
 		static Answer saved(@NonNull String key, @NonNull ProjectPath file) {
@@ -66,8 +69,9 @@ public final class StateActions {
 					R.string.nav_rename, key, file);
 		}
 
-		static Answer failed(@NonNull String key, @NonNull String reason) {
-			return isFull(reason)
+		// Worded when a screen tells it.
+		static Answer failed(@NonNull String key, @NonNull Said reason) {
+			return isFull(reason.english())
 					? new Answer(R.string.state_phone_full, null, null, 0, key,
 							null)
 					: new Answer(R.string.state_not_saved, reason, null, 0,
@@ -381,7 +385,7 @@ public final class StateActions {
 						: Answer.saved(key, made[0]));
 			} else {
 				model.answer(Answer.failed(key,
-						((ProjectStore.Refused) change).reason()));
+						((ProjectStore.Refused) change).said()));
 			}
 		});
 	}
@@ -399,8 +403,8 @@ public final class StateActions {
 		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 					listing instanceof ProjectStore.Unlisted unlisted
-							? unlisted.reason()
-							: "the folder is gone");
+							? unlisted.said()
+							: Said.of(Said.Kind.FOLDER_GONE));
 		}
 		List<String> names = new ArrayList<>();
 		for (ProjectStore.Entry entry : entries.entries()) {
@@ -445,7 +449,7 @@ public final class StateActions {
 
 	private void tell(@NonNull Answer answer) {
 		Snackbar bar = Message.make(activity,
-				answer.text(activity.getResources()), Snackbar.LENGTH_LONG);
+				answer.text(activity), Snackbar.LENGTH_LONG);
 		said = bar;
 		if (answer.action() != 0) {
 			Message.hold(bar.setAction(answer.action(), v -> act(answer)));
@@ -457,7 +461,7 @@ public final class StateActions {
 	@NonNull
 	String answer() {
 		return model.answer != null
-				? model.answer.text(activity.getResources()) : "";
+				? model.answer.text(activity) : "";
 	}
 
 	int action() {
@@ -522,7 +526,8 @@ public final class StateActions {
 							? activity.getString(R.string.nav_name_taken,
 									name(to))
 							: activity.getString(R.string.nav_cannot_rename,
-									name(file), refused.reason()));
+									name(file),
+									SaidWords.of(activity, refused.said())));
 					return;
 				}
 				done.accept(null);

@@ -14,15 +14,26 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
 final class StoreProblem extends IOException {
 	private final Refusal refusal;
 
-	StoreProblem(Refusal refusal, String reason) {
-		super(reason);
+	private final Said said;
+
+	StoreProblem(Refusal refusal, Said said) {
+		super(said.english());
 		this.refusal = refusal;
+		this.said = said;
 	}
 
-	static Change refused(Exception e, String reason) {
+	StoreProblem(Refusal refusal, Said.Kind kind, String... values) {
+		this(refusal, Said.of(kind, values));
+	}
+
+	Said said() {
+		return said;
+	}
+
+	static Change refused(Exception e, Said said) {
 		return new Refused(e instanceof StoreProblem problem
 				? problem.refusal
-				: Refusal.FAILED, reason);
+				: Refusal.FAILED, said);
 	}
 
 	static String nfc(String name) {
