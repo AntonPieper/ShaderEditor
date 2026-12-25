@@ -660,7 +660,10 @@ public class CodeView extends View {
 							// row, which is not the code.
 							return;
 						}
-						if (toolbar.isShown() && inSelection(e.getX(), e.getY())) {
+						// Under touch exploration the finger is not where the
+						// press is, and a drag would carry text off unseen.
+						if (toolbar.isShown() && !accessibility.exploresByTouch()
+								&& inSelection(e.getX(), e.getY())) {
 							dragText();
 						} else if (onText(e.getX(), e.getY())) {
 							dragWords(e.getX(), e.getY(), true);

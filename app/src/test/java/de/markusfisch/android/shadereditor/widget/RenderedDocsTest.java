@@ -1332,6 +1332,22 @@ public class RenderedDocsTest {
 		assertTrue(view.getScrollY() > 0);
 	}
 
+	// The edit menu takes the screen reader's focus, so the next touch goes
+	// to the caret, which is in the selection.
+	@Test
+	@Config(sdk = 35, shadows = NoMagnifier.class)
+	public void aLongPressUnderExplorationStartsNoDragOfTheSelection() {
+		explore();
+		show("float a; \nfloat b;\n");
+		view.selectForAccessibility(8, 9, true);
+		view.forgetExplored();
+		press(400, 700);
+		touch(MotionEvent.ACTION_UP, 400, 700);
+		// As without a selection: past the end of a line, the caret.
+		assertEquals(9, document.selection().start());
+		assertEquals(9, document.selection().end());
+	}
+
 	private static MotionEvent hover(int action) {
 		return MotionEvent.obtain(0, 0, action, 100, 790, 0);
 	}
