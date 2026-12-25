@@ -131,7 +131,7 @@
 	<string name="inputs_none">Створіть у %1$s ще один шейдер, щоб читати його тут</string>
 	<string name="inputs_single_file">Відкрийте папку файлу %1$s, щоб читати інші її шейдери</string>
 	<string name="inputs_not_shader">Відкрийте замість %1$s шейдер, щоб читати в ньому інші</string>
-	<string name="inputs_unread">Не вдається прочитати цю папку: відкрийте її знову в бічній панелі</string>
+	<string name="inputs_unread">Не вдається прочитати цю папку: відкрийте її знову в розділі «Шейдери»</string>
 	<string name="inputs_reads_already">%1$s уже читає його</string>
 	<string name="inputs_last_frame">Останній кадр, бо він читає %1$s</string>
 	<string name="search">Пошук</string>

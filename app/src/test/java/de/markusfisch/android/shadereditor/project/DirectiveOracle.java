@@ -175,7 +175,8 @@ public final class DirectiveOracle {
 
 	private static String mesa(File work, String text, int version)
 			throws IOException, InterruptedException {
-		File file = File.createTempFile("case", ".frag", work);
+		File file = File.createTempFile("case", DirectiveCases
+				.ending(text), work);
 		Files.writeString(file.toPath(), text);
 		ProcessBuilder builder = new ProcessBuilder(MESA, "--version",
 				String.valueOf(version), file.getPath());

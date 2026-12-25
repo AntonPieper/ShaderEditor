@@ -1,3 +1,4 @@
+examples/3D/Planet/main.frag 0e4dd6d5ef2e2a40
 examples/3D/Shadow box/main.frag 80d957f4d27f59ef
 examples/3D/Skybox/main.frag 97053b7ae040a8c8
 examples/3D/Still life/main.frag f9c0385963c65f8f
@@ -13,6 +14,7 @@ examples/Patterns/Swirl/main.frag dd809a4f873b5c10
 examples/Simulations/Electric Fade/main.frag 108e26370a56d473
 examples/Simulations/Game of Life/main.frag 6dc2120ef46d2372
 examples/Simulations/Sand/main.frag 9513d3ab1c02b22d
+examples/Simulations/Shoal/main.frag 8971fdd723921841
 examples/Touch & tilt/Back camera/main.frag a6f0c19e45f86fff
 examples/Touch & tilt/Battery/main.frag 75233b6fb0c10f6a
 examples/Touch & tilt/Bloom/main.frag f8f81de4413bc5d8
@@ -24,6 +26,7 @@ examples/Touch & tilt/Notifications/main.frag 89c89fd2b36e1c9b
 examples/Touch & tilt/Sound/main.frag a6847cc0c839d4d7
 examples/Touch & tilt/Tilt/main.frag 459a79f640e81403
 examples/Touch & tilt/Trails/main.frag d3148e59923f758d
+examples/Touch & tilt/Zen garden/main.frag 620b07a62c92606d
 examples/Wallpapers/Contours/main.frag dfa1f203c34e8160
 examples/Wallpapers/Horizon/main.frag 219aa85421cb8820
 examples/Wallpapers/Ink/main.frag 478e015614266632
@@ -32,6 +35,10 @@ examples/Wallpapers/Rain/main.frag 84de3ac217a15e74
 examples/Wallpapers/Silk/main.frag 4a09faafe8d7ebe5
 raw/default_shader.glsl@project 68e2326d24fcdb12
 raw/default_shader.glsl@database 87045818109a94f6
+examples/3D/Planet/hand.frag 4dbe9ec43f1f9075
+examples/3D/Planet/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/3D/Planet/lib/pack/pack.glsl 4dbe9ec43f1f9075
+examples/3D/Planet/map.frag 4dbe9ec43f1f9075
 examples/3D/Still life/eye.frag 4dbe9ec43f1f9075
 examples/3D/Still life/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/3D/Still life/lib/pack/pack.glsl 4dbe9ec43f1f9075
@@ -51,12 +58,24 @@ examples/Simulations/Game of Life/seed.frag 4dbe9ec43f1f9075
 examples/Simulations/Sand/fall.frag 238e89e38aecef8f
 examples/Simulations/Sand/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Simulations/Sand/seed.frag 4dbe9ec43f1f9075
+examples/Simulations/Shoal/crowd.frag 4dbe9ec43f1f9075
+examples/Simulations/Shoal/fish.frag 4dbe9ec43f1f9075
+examples/Simulations/Shoal/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Simulations/Shoal/shoal.glsl 4dbe9ec43f1f9075
+examples/Simulations/Shoal/swim.frag cd0bcd8ebbeb2750
 examples/Touch & tilt/Bloom/blur-x.frag bc8be40ea5a3424e
 examples/Touch & tilt/Bloom/blur-y.frag 4c601fda3c8f6066
 examples/Touch & tilt/Bloom/blur.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/bright.frag 464639decb642c70
 examples/Touch & tilt/Bloom/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/scene.frag 4dbe9ec43f1f9075
+examples/Touch & tilt/Zen garden/ask.frag b3ce9edb492d14f2
+examples/Touch & tilt/Zen garden/garden.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Zen garden/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Zen garden/lib/pack/pack.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Zen garden/rake.frag b3ce9edb492d14f2
+examples/Touch & tilt/Zen garden/sand.frag 8da4a04874154d44
+examples/Touch & tilt/Zen garden/seed.frag 13c28ce1e2da7726
 examples/Wallpapers/Contours/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Ink/ink.frag 3031bc0b6e5a5e93
 examples/Wallpapers/Ink/lib/color/color.glsl 4dbe9ec43f1f9075
