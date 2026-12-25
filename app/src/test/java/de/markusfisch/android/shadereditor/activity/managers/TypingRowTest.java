@@ -318,6 +318,21 @@ public class TypingRowTest {
 				files().file().getPath().toString()));
 	}
 
+	// Whether a file runs is read on a thread: here the next is opened as a
+	// rule before that is known of the one before.
+	@Test
+	public void theWayBackIsToTheShaderLeftAtOnceToo() throws Exception {
+		start();
+		drawer().openFile(files().key(), ProjectPath.of("other.frag"), null);
+		Screens.untilJust("other.frag is shown", () -> "other.frag".equals(
+				files().file().getPath().toString()));
+		tapped("glow.frag");
+		String back = screen.get().getString(R.string.a11y_back_to,
+				"other.frag");
+		until(() -> ReflectionHelpers.getField(keys().tools(), "back")
+				instanceof Act act && back.contentEquals(act.title()));
+	}
+
 	@Test
 	public void theMissingSemicolonIsOneTouch() throws Exception {
 		start();
@@ -1227,11 +1242,13 @@ public class TypingRowTest {
 		frame();
 	}
 
+	private NavigationDrawer drawer() {
+		return ReflectionHelpers.getField(library(), "drawer");
+	}
+
 	private void tapped(String name) {
-		NavigationDrawer drawer = ReflectionHelpers.getField(library(),
-				"drawer");
 		ProjectPath path = ProjectPath.of(name);
-		drawer.openFile(files().key(), path, null);
+		drawer().openFile(files().key(), path, null);
 		Screens.until(name + " is open", () -> path.equals(
 				files().file().getPath()));
 		settle();
