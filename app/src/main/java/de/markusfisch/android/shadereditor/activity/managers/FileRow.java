@@ -33,7 +33,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * while the code is read: the shader first, the one in the editor marked,
  * and "+" for a new one at the end, see {@link RowFiles}. With one file
  * and nothing to add there is no row. A file held, or the open one
- * tapped, shows its menu.
+ * tapped, shows its menu; without a row, holding the name in the bar does.
  */
 final class FileRow {
 	/**
@@ -59,9 +59,13 @@ final class FileRow {
 	// Whether the code is read, with nothing else in its place.
 	private boolean reading;
 	private OpenProject project;
-	// The menu up.
+	// The menu up, and whether it is by the name in the bar.
 	@Nullable
 	private ListPopupWindow menu;
+	private boolean atName;
+	// The name in the bar, which has the menu where there is no row.
+	@Nullable
+	private View name;
 
 	FileRow(@NonNull View root) {
 		row = root.findViewById(R.id.file_row);
@@ -85,13 +89,87 @@ final class FileRow {
 		row.setVisibility(reading && entries.size() + (adds ? 1 : 0) > 1
 				? View.VISIBLE
 				: View.GONE);
-		if (!shows()) {
+		if (!shows() && !atName) {
 			dismissMenu();
 		}
 	}
 
 	boolean shows() {
 		return row.getVisibility() == View.VISIBLE;
+	}
+
+	/** Take the name in the bar, to hold where there is no row. */
+	void setName(@NonNull View name) {
+		this.name = name;
+		name.setOnLongClickListener(v -> {
+			if (!alone() || !showMenu(v, entries.get(0).path())) {
+				return false;
+			}
+			// The finger still down does not pull the sheet.
+			v.getParent().requestDisallowInterceptTouchEvent(true);
+			return true;
+		});
+		name.setLongClickable(false);
+		ViewCompat.setAccessibilityDelegate(name,
+				new AccessibilityDelegateCompat() {
+					@Override
+					public void onInitializeAccessibilityNodeInfo(
+							@NonNull View host,
+							@NonNull AccessibilityNodeInfoCompat info) {
+						super.onInitializeAccessibilityNodeInfo(host, info);
+						addActions(info, nameActs());
+					}
+
+					@Override
+					public boolean performAccessibilityAction(
+							@NonNull View host, int action,
+							@Nullable Bundle args) {
+						return run(nameActs(), action) || super
+								.performAccessibilityAction(host, action, args);
+					}
+				});
+	}
+
+	// One file and nothing to add: there is no row for it.
+	private boolean alone() {
+		return entries.size() == 1 && !adds;
+	}
+
+	@NonNull
+	private List<Act> nameActs() {
+		return alone() ? flat(entries.get(0).path()) : List.of();
+	}
+
+	@NonNull
+	private List<Act> flat(@NonNull ProjectPath path) {
+		List<Act> all = new ArrayList<>();
+		if (files != null) {
+			for (List<Act> group : files.acts(path, alone())) {
+				all.addAll(group);
+			}
+		}
+		return all;
+	}
+
+	private static void addActions(@NonNull AccessibilityNodeInfoCompat info,
+			@NonNull List<Act> acts) {
+		for (Act act : acts) {
+			info.addAction(new AccessibilityNodeInfoCompat
+					.AccessibilityActionCompat(act.icon(), act.title()));
+		}
+	}
+
+	private boolean run(@NonNull List<Act> acts, int action) {
+		for (Act act : acts) {
+			if (act.icon() == action && act.run() != null) {
+				if (files != null) {
+					files.stay();
+				}
+				act.run().run();
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// In the order of the row, the shader first.
@@ -121,6 +199,9 @@ final class FileRow {
 				}
 			}
 		}
+		if (name != null) {
+			name.setLongClickable(alone() && entries.get(0).menu());
+		}
 		if (selected > -1 && (!same || selected != selected(was))) {
 			// Also one that scrolled out of the row.
 			list.scrollToPosition(selected);
@@ -133,6 +214,7 @@ final class FileRow {
 			menu.dismiss();
 			menu = null;
 		}
+		atName = false;
 	}
 
 	/**
@@ -141,13 +223,15 @@ final class FileRow {
 	 */
 	boolean menuKey(@NonNull KeyEvent event) {
 		int at = selected(entries);
-		if (!shows() || at < 0 || !entries.get(at).menu()) {
+		// Find and the keyboard hide the name.
+		boolean alone = alone() && name != null && name.isShown();
+		if (!shows() && !alone || at < 0 || !entries.get(at).menu()) {
 			return false;
 		}
 		if (event.getAction() == KeyEvent.ACTION_UP) {
 			RecyclerView.ViewHolder holder =
 					list.findViewHolderForAdapterPosition(at);
-			showMenu(holder != null ? holder.itemView : row,
+			showMenu(alone ? name : holder != null ? holder.itemView : row,
 					entries.get(at).path());
 		}
 		return true;
@@ -157,7 +241,7 @@ final class FileRow {
 		if (files == null) {
 			return false;
 		}
-		List<List<Act>> acts = files.acts(path);
+		List<List<Act>> acts = files.acts(path, alone());
 		if (acts.isEmpty()) {
 			return false;
 		}
@@ -170,6 +254,7 @@ final class FileRow {
 			}
 		});
 		menu = shown;
+		atName = anchor == name;
 		return true;
 	}
 
@@ -200,13 +285,9 @@ final class FileRow {
 	@NonNull
 	private List<Act> acts(@NonNull Holder holder) {
 		int at = holder.getBindingAdapterPosition();
-		List<Act> all = new ArrayList<>();
-		if (files != null && at >= 0 && at < entries.size()) {
-			for (List<Act> group : files.acts(entries.get(at).path())) {
-				all.addAll(group);
-			}
-		}
-		return all;
+		return at >= 0 && at < entries.size()
+				? flat(entries.get(at).path())
+				: List.of();
 	}
 
 	private final class Files extends RecyclerView.Adapter<Holder> {
@@ -264,27 +345,16 @@ final class FileRow {
 											0, 1, holder
 													.getBindingAdapterPosition(),
 											1, false, host.isSelected()));
-							for (Act act : acts(holder)) {
-								info.addAction(new AccessibilityNodeInfoCompat
-										.AccessibilityActionCompat(act.icon(),
-												act.title()));
-							}
+							addActions(info, acts(holder));
 						}
 
 						@Override
 						public boolean performAccessibilityAction(
 								@NonNull View host, int action,
 								@Nullable Bundle args) {
-							for (Act act : acts(holder)) {
-								if (act.icon() == action &&
-										act.run() != null) {
-									files.stay();
-									act.run().run();
-									return true;
-								}
-							}
-							return super.performAccessibilityAction(host,
-									action, args);
+							return run(acts(holder), action) || super
+									.performAccessibilityAction(host, action,
+											args);
 						}
 					});
 			return holder;

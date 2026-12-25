@@ -31,6 +31,12 @@ public record Act(@NonNull CharSequence title, @DrawableRes int icon,
 	}
 
 	@NonNull
+	static Act newFileHere(@NonNull Context context, @NonNull Runnable run) {
+		return new Act(context.getString(R.string.nav_new_file_here),
+				R.drawable.ic_add, run);
+	}
+
+	@NonNull
 	static Act saveCopy(@NonNull Context context, @NonNull Runnable run) {
 		return new Act(context.getString(R.string.duplicate_shader),
 				R.drawable.ic_content_copy, run);
