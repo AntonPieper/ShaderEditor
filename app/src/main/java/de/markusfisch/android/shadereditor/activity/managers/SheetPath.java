@@ -36,8 +36,9 @@ import de.markusfisch.android.shadereditor.widget.SheetPage;
  * Where everything is while the sheet is open so far. The running shader
  * itself moves to the middle of what the sheet leaves free; the name grows
  * out of the bar. Where the page stands beside the shader it comes from the
- * end, and its edge pushes what ends the bar along. Moving and fading alone, so that nothing is laid out on
- * the way and the shader's surface keeps its size.
+ * end, and its edge pushes what ends the bar along. Moving and fading alone,
+ * so that nothing is laid out on the way and the shader's surface keeps its
+ * size.
  */
 final class SheetPath {
 	private final Resources resources;
@@ -258,7 +259,7 @@ final class SheetPath {
 		int floor = ((View) sheet.getParent()).getHeight() -
 				(beside ? 0 : sheet.getTop());
 		int foot = floor - page.footHeight();
-		bar.setTranslationY(grows ? page.getRoom() : foot);
+		bar.setTranslationY(grows && !beside ? page.getRoom() : foot);
 		page.foot().setTranslationY(foot);
 		page.foot().setAlpha(beside ? 0 : there);
 		page.placeNew(there * between(.5f, 1, p), floor - page.under());
