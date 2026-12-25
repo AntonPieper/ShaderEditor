@@ -299,7 +299,7 @@ public final class SheetPage extends FrameLayout {
 			side = one.list == list ? one : side;
 		}
 		this.isTop = isTop;
-		takeKeys();
+		blockHead();
 		this.slides = slides;
 		if (isTop || !slides) {
 			// Else it is seen where it was until that is gone.
@@ -472,16 +472,44 @@ public final class SheetPage extends FrameLayout {
 
 	private void setAtList(boolean atList) {
 		this.atList = atList;
-		takeKeys();
+		blockHead();
 	}
 
-	// No key goes to buttons that are scrolled away, the shader's and in a
-	// folder or a search those of Last opened: the list would follow there.
-	private void takeKeys() {
-		shader.setDescendantFocusability(atList
+	// Neither a key nor a screen reader goes to what is scrolled away over
+	// the list: the list would follow it there.
+	private void blockHead() {
+		block(shader, atList);
+		block(seen, atList && (!isTop || searching));
+	}
+
+	private static void block(@NonNull ViewGroup part, boolean blocks) {
+		part.setDescendantFocusability(blocks
 				? FOCUS_BLOCK_DESCENDANTS : FOCUS_AFTER_DESCENDANTS);
-		seen.setDescendantFocusability(atList && (!isTop || searching)
-				? FOCUS_BLOCK_DESCENDANTS : FOCUS_AFTER_DESCENDANTS);
+		part.setImportantForAccessibility(blocks
+				? IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+				: IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+	}
+
+	// By where they are seen: New and the bar are laid out at the top and
+	// moved to the foot, so Android would have them read before the list.
+	@Override
+	public void addChildrenForAccessibility(ArrayList<View> children) {
+		super.addChildrenForAccessibility(children);
+		for (View foot : new View[]{make.view(), bar}) {
+			List<View> last = new ArrayList<>();
+			for (View child : children) {
+				if (isIn(child, foot)) {
+					last.add(child);
+				}
+			}
+			children.removeAll(last);
+			children.addAll(last);
+		}
+	}
+
+	private static boolean isIn(@NonNull View view, @NonNull View part) {
+		return view == part || view.getParent() instanceof View parent &&
+				isIn(parent, part);
 	}
 
 	/** Stop what scrolls, and what was told of it. */
@@ -533,7 +561,7 @@ public final class SheetPage extends FrameLayout {
 	public void setSearching(boolean searching) {
 		if (searching != this.searching) {
 			this.searching = searching;
-			takeKeys();
+			blockHead();
 			requestLayout();
 		}
 	}

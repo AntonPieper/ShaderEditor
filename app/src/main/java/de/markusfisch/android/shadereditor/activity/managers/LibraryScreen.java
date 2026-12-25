@@ -170,6 +170,10 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
+	// What the bar's picture was asked for last, and how often one was.
+	@Nullable
+	private OpenedFrom.Entry storedOf;
+	private int storedAsked;
 	// What the move told in this start, to be read after that.
 	@Nullable
 	private String movedMessage;
@@ -2316,6 +2320,10 @@ public final class LibraryScreen implements ShaderScreen {
 			// which may take seconds to build.
 			@Override
 			public void onBuilds() {
+				// A file tapped is chosen to run only after it is shown.
+				if (!Objects.equals(storedOf, pictured())) {
+					readStored();
+				}
 				if (files.picture() != warned) {
 					shaderViewListener.onOtherShader();
 					passes.setProblems(List.of());
@@ -2357,7 +2365,6 @@ public final class LibraryScreen implements ShaderScreen {
 				open = file;
 				file.setDrawing(drawing);
 				changedSinceRun = false;
-				readStored();
 				showOpen();
 				settlePasses(file);
 				LookSheet.Place looked = model.takeLooked();
@@ -2758,6 +2765,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// cover is empty: nothing is typed into nowhere, and nothing runs.
 	private void showOpen() {
 		closeLook();
+		readStored();
 		boolean text = open.hasText();
 		if (open instanceof ProjectFile file) {
 			links.show(file.getProject(), file.getPath());
@@ -3049,41 +3057,45 @@ public final class LibraryScreen implements ShaderScreen {
 
 	// The picture is of what runs, and of what is shown where nothing does.
 	@Nullable
-	private ProjectPath pictured() {
-		ProjectFile file = files.file();
-		if (file == null) {
+	private OpenedFrom.Entry pictured() {
+		String key = files.key();
+		if (key == null || !(open instanceof ProjectFile file)) {
 			return null;
 		}
 		ProjectPath running = file.getProject().running();
-		return running != null ? running : file.getPath();
+		return new OpenedFrom.Entry(key, (running != null
+				? running : file.getPath()).toString());
 	}
 
 	private void showStored(@NonNull String key, @NonNull ProjectPath path,
 			@NonNull byte[] png) {
-		if (key.equals(files.key()) && path.equals(pictured())) {
+		if (new OpenedFrom.Entry(key, path.toString()).equals(pictured())) {
+			// What is still read is older.
+			++storedAsked;
 			frame.setStoredPicture(BitmapFactory.decodeByteArray(png, 0,
 					png.length));
 		}
 	}
 
-	// Read for the file shown now, unless another one is by then.
+	// Read for what is pictured now, unless something else is by then.
 	private void readStored() {
-		String key = files.key();
-		ProjectPath path = pictured();
-		if (key == null || path == null) {
+		int asked = ++storedAsked;
+		OpenedFrom.Entry of = storedOf = pictured();
+		if (of == null) {
+			frame.setStoredPicture(null);
 			return;
 		}
 		try {
 			newest.execute(() -> {
-				Previews.Picture kept = holds.projects().previews(key)
-						.get(path);
+				Previews previews = holds.projects().previews(of.key());
+				Previews.Picture kept = previews != null ? previews.get(
+						ProjectPath.parse(of.path()).value()) : null;
 				byte[] png = kept != null ? kept.png() : null;
 				Bitmap picture = png != null
 						? BitmapFactory.decodeByteArray(png, 0, png.length)
 						: null;
 				handler.post(() -> {
-					if (key.equals(files.key()) &&
-							path.equals(pictured())) {
+					if (asked == storedAsked) {
 						frame.setStoredPicture(picture);
 					}
 				});
