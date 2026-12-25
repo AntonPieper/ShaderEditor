@@ -410,9 +410,10 @@ public class ScreensFitTest {
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
 		insets();
-		// The shader of the folder Sunset, chosen as anyone would.
+		// The shader of the folder Sunset, chosen as anyone would: in the
+		// page by its tile, as Last opened has only what was opened there.
 		drawer();
-		tap("main.frag");
+		tap(portrait ? "Sunset" : "main.frag");
 		await(() -> find(v -> v instanceof CodeView &&
 				text((CodeView) v).contains("WEATHER")));
 		state.way.go(this);
@@ -769,8 +770,13 @@ public class ScreensFitTest {
 		// A control, not a bar that only takes the touches beside its own.
 		if (view.isClickable() && !scrolls && !hasControls(view)) {
 			Rect seen = new Rect();
+			// Where it is drawn: the page moves its bars without a layout.
+			int[] in = new int[2];
+			int[] of = new int[2];
+			view.getLocationInWindow(in);
+			root.getLocationInWindow(of);
 			Rect at = new Rect(0, 0, view.getWidth(), view.getHeight());
-			((ViewGroup) root).offsetDescendantRectToMyCoords(view, at);
+			at.offset(in[0] - of[0], in[1] - of[1]);
 			// The shader above the sheet reaches behind Android's bars.
 			Rect room = view.getId() == R.id.sheet_shader
 					? new Rect(0, 0, root.getWidth(), root.getHeight())
