@@ -18,6 +18,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
@@ -66,7 +67,8 @@ public class WindowLetsGoTest {
 		int before = waiting(observer);
 		SoftKeyboard.whenWindowFocused(view, () -> {
 		});
-		SoftKeyboard.keepClosed(activity.getWindow());
+		SoftKeyboard.keepClosed(activity.getWindow(),
+				activity.findViewById(R.id.main_layout));
 		assertEquals(before + 2, waiting(observer));
 
 		// As the window kept for the next screen is cleared by it, after

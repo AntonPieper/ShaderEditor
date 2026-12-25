@@ -110,13 +110,14 @@ public class SoftKeyboard {
 	 * Let a window made again get the focus without a keyboard, where it
 	 * had none before: by itself Android may show one for the focused
 	 * text field. Only that first focus; later ones are Android's again.
+	 *
+	 * @param view one of the window's that goes with the screen: not the
+	 *             decor view, which a screen made again keeps
 	 */
-	public static void keepClosed(Window window) {
+	public static void keepClosed(Window window, View view) {
 		int usual = window.getAttributes().softInputMode;
 		window.setSoftInputMode(usual |
 				WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-		// Not the decor view, which a screen made again keeps.
-		View view = window.findViewById(R.id.main_layout);
 		// Posted: the input method manager is told of the focus after the
 		// views are.
 		whenWindowFocused(view, () -> view.post(() -> {

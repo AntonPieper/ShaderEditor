@@ -200,23 +200,31 @@ public final class WritingSheet {
 	 */
 	public void show(@Nullable Boolean keyboard) {
 		Window window = Objects.requireNonNull(dialog.getWindow());
-		if (keyboard != null && !keyboard) {
+		boolean closed = keyboard != null && !keyboard;
+		if (closed) {
 			window.setSoftInputMode(
 					WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-			SoftKeyboard.keepClosed(window);
+			SoftKeyboard.keepClosed(window, code);
 		}
 		dialog.show();
 		code.requestFocus();
+		if (closed) {
+			return;
+		}
+		// On its way until it is seen, so that a turn asks for it too.
+		SoftKeyboard.setReturning(window, true);
+		// Without the focus it may still be the one of the window before.
+		Runnable seen = () -> {
+			if (code.hasWindowFocus() && SoftKeyboard.isOpen(code)) {
+				SoftKeyboard.setReturning(window, false);
+			}
+		};
+		code.getViewTreeObserver().addOnGlobalLayoutListener(seen::run);
+		code.getViewTreeObserver().addOnWindowFocusChangeListener(
+				focused -> seen.run());
 		if (keyboard == null) {
 			SoftKeyboard.show(context, code);
-		} else if (keyboard) {
-			// Until it is seen, so that a second turn asks for it too.
-			SoftKeyboard.setReturning(window, true);
-			code.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-				if (SoftKeyboard.isOpen(code)) {
-					SoftKeyboard.setReturning(window, false);
-				}
-			});
+		} else {
 			// Asked at once, it is dropped: the window has no focus yet.
 			SoftKeyboard.restore(code, true);
 		}
