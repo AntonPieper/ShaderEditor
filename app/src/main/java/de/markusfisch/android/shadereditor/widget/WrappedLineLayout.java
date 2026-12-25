@@ -141,7 +141,11 @@ final class WrappedLineLayout implements LineLayout {
 		return new TouchSelection.Line() {
 			@Override
 			public float xOf(int offset) {
-				return WrappedLineLayout.this.xOf(offset);
+				// A place of the next row is not near: Android 6 has a tap
+				// behind a row in its last character, whose end that is.
+				return row + 1 < rows() && offset >= rowStart(row + 1)
+						? Float.MAX_VALUE
+						: WrappedLineLayout.this.xOf(offset);
 			}
 
 			@Override

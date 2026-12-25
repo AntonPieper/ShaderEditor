@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -9,13 +10,16 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Insets;
 import android.graphics.RectF;
+import android.graphics.RenderNode;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -31,6 +35,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowSystemClock;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.time.Duration;
 
@@ -38,10 +43,12 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
+import de.markusfisch.android.shadereditor.editor.Motion;
 import de.markusfisch.android.shadereditor.editor.Search;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.markdown.MarkdownSyntax;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
+import de.markusfisch.android.shadereditor.syntax.PlainSyntax;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // Prose wraps in a real CodeView, with the platform's own text layout.
@@ -629,5 +636,141 @@ public class WrappedLinesTest {
 		assertSettled();
 		draw();
 		assertTrue(view.canScrollHorizontally(1));
+	}
+
+	// Android 10 on draws a recording of the numbers again while the lines
+	// in view are the same ones; here each had its height before.
+	@Test
+	public void theNumbersFollowALineTakenOut() {
+		show("a\n\n" + PROSE + "\n" + "c\n".repeat(200));
+		for (int y = 0; y < 2000; y += 300) {
+			view.scrollTo(0, y);
+		}
+		view.scrollTo(0, 0);
+		RenderNode frame = new RenderNode("frame");
+		frame.setPosition(0, 0, WIDTH, HEIGHT);
+		view.draw(frame.beginRecording());
+		frame.endRecording();
+		int recorded = ReflectionHelpers.getField(view, "gutterLast");
+		assertTrue(recorded > 0);
+		float before = view.lineTop(2);
+		caret(2);
+		key(KeyEvent.KEYCODE_DEL);
+		assertTrue(view.lineTop(2) != before);
+		assertEquals("recorded anew", -1,
+				(int) ReflectionHelpers.getField(view, "gutterLast"));
+	}
+
+	@Test
+	public void aViewWithoutASizeComesBack() {
+		show(README);
+		caret(PROSE.length());
+		draw();
+		layout(0, HEIGHT);
+		layout(WIDTH, HEIGHT);
+		assertSettled();
+		assertTrue(isSeen(head()));
+		layout(WIDTH, 0);
+		layout(WIDTH, HEIGHT);
+		assertSettled();
+		assertTrue(isSeen(head()));
+	}
+
+	@Test
+	public void insetsAtTheSidesWrapAnew() {
+		show(README);
+		int rows = rows(2);
+		view.onApplyWindowInsets(new WindowInsets.Builder().setInsets(
+				WindowInsets.Type.systemBars(), Insets.of(60, 0, 40, 0))
+				.build());
+		assertTrue(rows(2) > rows);
+		assertSettled();
+		assertNoSidewaysScroll();
+	}
+
+	// Android 6 has a tap behind a row that another follows in the row's last
+	// character, here inside an emoji, whose end is the next row's start.
+	@Test
+	public void behindARowOfEmojiOnAndroid6() {
+		show("\uD83D\uDE00".repeat(60));
+		TouchSelection.Line row = view.layoutOf(0).row(0);
+		int end = view.layoutOf(0).rowStart(1);
+		int at = new TouchSelection(new Motion()).offsetAt(document.text(), 0,
+				WIDTH, new TouchSelection.Line() {
+					@Override
+					public float xOf(int offset) {
+						return row.xOf(offset);
+					}
+
+					@Override
+					public int offsetAt(float x) {
+						return end - 1;
+					}
+				});
+		assertEquals(end - 2, at);
+	}
+
+	@Test
+	public void typingBesideAVeryLongLineDoesNotScrollSideways() {
+		show(PROSE + "\n" + "x".repeat(LineLayout.LONG + 50));
+		caret(document.text().length());
+		view.bringCaretIntoView();
+		assertTrue(view.getScrollX() > 0);
+		for (int i = 0; i < PROSE.length(); ++i) {
+			caret(i);
+			view.bringCaretIntoView();
+			assertEquals("at " + i, 0, view.getScrollX());
+		}
+	}
+
+	// Headings seen before are code now, and lower.
+	@Test
+	public void scrollingUpAfterAFenceDoesNotJump() {
+		show("a\n" + "# Heading\ntext\n".repeat(100));
+		for (int y = 0; y < 3000; y += 300) {
+			view.scrollTo(0, y);
+		}
+		document.replace(1, 1, Text.of("\n```"));
+		draw();
+		while (view.getScrollY() > 20) {
+			int line = view.lineAt(view.getScrollY()) + 1;
+			float before = view.lineTop(line) - view.getScrollY();
+			view.scrollTo(0, view.getScrollY() - 20);
+			if (view.getScrollY() > 0) {
+				assertEquals(before + 20, view.lineTop(line) -
+						view.getScrollY(), 0);
+			}
+		}
+	}
+
+	// Colour alone tells a shader from plain text, its comments too, and
+	// nothing stays of the prose that was in the view before.
+	@Test
+	public void codeIsDrawnAsPlainTextIs() {
+		String code = "/// # Heading **bold** `c`\n/// - " + PROSE +
+				"\nvoid main() {\n\tint a = 1; // שלום \uD83D\uDE00\n}\n";
+		show(code.repeat(20), PlainSyntax.INSTANCE);
+		boolean[] plain = ink(draw());
+		show(README);
+		view.scrollTo(0, 3000);
+		draw();
+		show(code.repeat(20), GlslSyntax.INSTANCE);
+		assertArrayEquals(plain, ink(draw()));
+		for (int n = 0; n < 100; ++n) {
+			assertEquals(n * view.getLineHeight(), view.lineTop(n) -
+					view.lineTop(0), 0);
+		}
+	}
+
+	private static boolean[] ink(Bitmap bitmap) {
+		int[] pixels = new int[bitmap.getWidth() * bitmap.getHeight()];
+		bitmap.getPixels(pixels, 0, bitmap.getWidth(), 0, 0,
+				bitmap.getWidth(), bitmap.getHeight());
+		int ground = pixels[bitmap.getWidth() - 1];
+		boolean[] ink = new boolean[pixels.length];
+		for (int i = 0; i < pixels.length; ++i) {
+			ink[i] = pixels[i] != ground;
+		}
+		return ink;
 	}
 }

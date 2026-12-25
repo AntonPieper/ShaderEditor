@@ -322,9 +322,11 @@ public class CodeView extends View {
 				lines.wrapped().change(change, document.text());
 			}
 			docs.changed(change, before);
-			if (!docs.isEmpty() && change.removed().lineCount() !=
-					change.inserted().lineCount()) {
-				// The gutter leaves out the lines of a page.
+			if ((!docs.isEmpty() || lines.wrapped() != null) &&
+					change.removed().lineCount() !=
+							change.inserted().lineCount()) {
+				// The gutter leaves out the lines of a page, and the lines
+				// that wrap are not all of one height.
 				gutterLast = -1;
 			}
 			invalidate();
@@ -1282,7 +1284,11 @@ public class CodeView extends View {
 		int scrollY = getScrollY();
 		float visibleLeft = scrollX + textLeft(text.lineCount());
 		float visibleRight = scrollX + getWidth() - insets.right;
-		if (x - margin < visibleLeft) {
+		if (lines.wrapped() != null &&
+				text.line(n).length() <= LineLayout.LONG) {
+			// All of it is there; only a line too long to wrap goes on.
+			scrollX = 0;
+		} else if (x - margin < visibleLeft) {
 			scrollX -= (int) Math.ceil(visibleLeft - x + margin);
 		} else if (x + margin > visibleRight) {
 			scrollX += (int) Math.ceil(x + margin - visibleRight);
@@ -1492,8 +1498,8 @@ public class CodeView extends View {
 			return;
 		}
 		int caret = document.selection().head();
-		boolean seen = before != null && before.text() == text &&
-				caretInSight(height);
+		boolean seen = width > 0 && before != null &&
+				before.text() == text && caretInSight(height);
 		float at = seen ? lineTop(caretLine()) + rowTop(caret) - getScrollY()
 				: 0;
 		int plain = lines.plain(getScrollY());
@@ -1535,16 +1541,23 @@ public class CodeView extends View {
 
 	// Has line n the height it takes; whether that is new.
 	private boolean know(int n) {
-		return lines.wrapped().set(n, layoutOf(n).height());
+		boolean isNew = lines.wrapped().set(n, layoutOf(n).height());
+		if (isNew) {
+			// The numbers below it move.
+			gutterLast = -1;
+		}
+		return isNew;
 	}
 
 	// Lays out the lines in view at y and returns the y that leaves line
-	// still where it was then, or for -1 the first that was known.
+	// still where it was then, or for -1 the first that was in view before,
+	// else the first that was known.
 	private int settle(int y, int still) {
 		RowHeights heights = lines.wrapped();
 		if (heights == null) {
 			return y;
 		}
+		int seen = lineAt(getScrollY());
 		for (boolean moved = true; moved; ) {
 			moved = false;
 			int first = lineAt(y);
@@ -1552,7 +1565,8 @@ public class CodeView extends View {
 			// Its heading may turn out to be code.
 			styles.show(first, last + 1);
 			int anchor = still;
-			for (int n = first; anchor < 0 && n <= last; ++n) {
+			for (int n = seen > first && seen <= last ? seen : first;
+					anchor < 0 && n <= last; ++n) {
 				if (heights.knows(n)) {
 					anchor = n;
 				}
@@ -1563,7 +1577,6 @@ public class CodeView extends View {
 				moved |= know(n);
 			}
 			if (moved) {
-				gutterLast = -1;
 				y += Math.round(lines.top(anchor) - top);
 			}
 		}
@@ -2011,6 +2024,8 @@ public class CodeView extends View {
 	private void fitInsets(boolean reveal) {
 		int bottom = insets.bottom;
 		insets = Insets.of(given.left, given.top, given.right, Math.max(given.bottom, cover));
+		// Those at the sides take width from the rows.
+		wrapAnew(getHeight());
 		if (insets.bottom > bottom && reveal) {
 			bringCaretIntoView();
 		} else {
@@ -2273,9 +2288,10 @@ public class CodeView extends View {
 					// The line break.
 					float x = layout.xOf(s.length());
 					int row = layout.rows() - 1;
-					canvas.drawRect(x, layout.rowTop(row),
-							layout.isRightToLeft(row) ? x - a.charWidth
-									: x + a.charWidth, lineHeight, fill);
+					float breakLeft = layout.isRightToLeft(row)
+							? x - a.charWidth : x;
+					canvas.drawRect(breakLeft, layout.rowTop(row),
+							breakLeft + a.charWidth, lineHeight, fill);
 				}
 			}
 			if (!s.isEmpty() && !band) {
@@ -2299,8 +2315,8 @@ public class CodeView extends View {
 				eachRow(layout, Math.max(composingStart, lineStart) -
 								lineStart,
 						Math.min(composingEnd, lineEnd) - lineStart,
-						(l, t, r, b) -> canvas.drawRect(l, b - a.underline,
-								r, b, fill));
+						(l, t, r, b) -> canvas.drawRect(Math.min(l, r),
+								b - a.underline, Math.max(l, r), b, fill));
 			}
 			if (selStart == selEnd && selStart >= lineStart &&
 					selStart <= lineEnd) {
