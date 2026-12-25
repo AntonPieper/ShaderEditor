@@ -17,6 +17,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
@@ -83,7 +84,6 @@ public final class BarFrame implements Frame {
 		this.shaderViewManager = shaderViewManager;
 		DrawerPanel.holdScreen(activity);
 		drawerLayout = activity.findViewById(R.id.drawer_layout);
-		shaders = new DrawerPanel(activity);
 		statusbar = activity.findViewById(R.id.statusbar);
 		activity.findViewById(R.id.toolbar).setVisibility(View.GONE);
 		statusbar.setVisibility(View.VISIBLE);
@@ -121,6 +121,11 @@ public final class BarFrame implements Frame {
 			}
 
 			@Override
+			public void onCovered(boolean covered) {
+				code.setSheetCovers(covered);
+			}
+
+			@Override
 			public void onShader() {
 				sheet.close();
 				if (!fullScreen.isActive() && canFullScreen()) {
@@ -128,6 +133,9 @@ public final class BarFrame implements Frame {
 				}
 			}
 		});
+		shaders = sheet.page() != null
+				? new PagePanel(activity, sheet)
+				: new DrawerPanel(activity);
 		codeSwitch = sheet.bar().findViewById(R.id.bar_code);
 		line = new BarLine(sheet, statusbar);
 		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
@@ -147,7 +155,7 @@ public final class BarFrame implements Frame {
 				fullScreen.isActive());
 		shaderViewManager.setOnPictureListener(this::showSwitch);
 		editorFragment.setOnCodeShownListener(shown -> {
-			code.limit(!shown && CodeLayer.animates(drawerLayout));
+			code.limit(!shown && Motion.animates(drawerLayout));
 			foot.update();
 		});
 	}
@@ -223,7 +231,10 @@ public final class BarFrame implements Frame {
 	}
 
 	private void tapCode() {
-		if (fullScreen.isActive()) {
+		if (sheet.isOpen()) {
+			// From the list: to the code, or the shader as it was.
+			sheet.close();
+		} else if (fullScreen.isActive()) {
 			fullScreen.end();
 		} else {
 			actions.fullScreen();
@@ -232,6 +243,9 @@ public final class BarFrame implements Frame {
 
 	private void tapState() {
 		BarState now = state;
+		if (sheet.isOpen()) {
+			sheet.close();
+		}
 		if (fullScreen.isActive() && (now.kind() == BarState.Kind.FAILS ||
 				now.kind() == BarState.Kind.WARNS)) {
 			fullScreen.end();

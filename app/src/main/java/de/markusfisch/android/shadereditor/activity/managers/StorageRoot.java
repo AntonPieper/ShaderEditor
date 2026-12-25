@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,7 @@ import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /**
@@ -36,7 +38,7 @@ final class StorageRoot {
 	private List<ProjectSessions.Recent> places = List.of();
 	private List<LastOpened> opened = List.of();
 	// The picture of what runs in each place, by its session.
-	private Map<String, byte[]> pictures = Map.of();
+	private Map<String, Shot> pictures = Map.of();
 	@Nullable
 	private OtherShaders others;
 	// The session of the examples, which Explore leads into, or null while
@@ -71,14 +73,30 @@ final class StorageRoot {
 				Listing.Bar.OPEN, sections, waiting);
 	}
 
-	@NonNull
-	Map<String, byte[]> pictures() {
-		return pictures;
+	/** Takes the picture of what runs in each place, by its session. */
+	void setPictures(@NonNull Map<String, Shot> pictures) {
+		this.pictures = pictures;
 	}
 
-	/** Takes the picture of what runs in each place, by its session. */
-	void setPictures(@NonNull Map<String, byte[]> pictures) {
-		this.pictures = pictures;
+	/**
+	 * Takes the picture kept for the file at path of the folder opened
+	 * before with key, which runs there or not: the rows that show it.
+	 */
+	void setPicture(@NonNull String key, @NonNull String path,
+			@NonNull Shot shot, boolean runs) {
+		if (runs) {
+			pictures = new HashMap<>(pictures);
+			pictures.put(key, shot);
+		}
+		List<LastOpened> pictured = new ArrayList<>(opened);
+		for (int i = 0; i < pictured.size(); ++i) {
+			LastOpened one = pictured.get(i);
+			if (one.key().equals(key) && one.path().equals(path)) {
+				pictured.set(i, new LastOpened(key, path, one.from(),
+						one.name(), shot, one.opened()));
+			}
+		}
+		opened = pictured;
 	}
 
 	/** Takes the shaders of other people, which Explore says are new. */
@@ -120,7 +138,7 @@ final class StorageRoot {
 					kind == ProjectSessions.Kind.COMMUNITY ||
 							kind == ProjectSessions.Kind.DOCUMENT
 							? one.name() : null,
-					one.png(), one.opened()));
+					one.shot(), one.opened()));
 		}
 		this.opened = opened;
 	}

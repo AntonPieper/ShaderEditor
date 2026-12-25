@@ -18,7 +18,10 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.lang.reflect.Proxy;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
@@ -35,13 +38,59 @@ public class ReboundPicturesTest {
 	@Rule
 	public final Screens screens = new Screens();
 
+	private AppCompatActivity activity;
 	private int waiting;
+	// What each row's picture is waited for with, and told it by.
+	private final Map<String, Runnable> ready = new HashMap<>();
+	private final Set<String> there = new HashSet<>();
 
 	@Test
 	public void aRowBoundTwiceAndRecycledWaitsForNothing() {
+		NavigationAdapter adapter = adapter();
+		adapter.setItems(List.of(item(row("s", null))), false, null);
+		RecyclerView.ViewHolder holder = holder(adapter);
+		adapter.bindViewHolder(holder, 0);
+		adapter.bindViewHolder(holder, 0);
+		assertEquals(1, waiting);
+		adapter.onViewRecycled(holder);
+		assertEquals(0, waiting);
+	}
+
+	@Test
+	public void aRowBoundToAnotherLineLetsTheFirstGo() {
+		NavigationAdapter adapter = adapter();
+		adapter.setItems(List.of(item(row("s", null)), item(row("t", null))),
+				false, null);
+		RecyclerView.ViewHolder holder = holder(adapter);
+		adapter.bindViewHolder(holder, 0);
+		adapter.bindViewHolder(holder, 1);
+		assertEquals(1, waiting);
+		adapter.onViewRecycled(holder);
+		assertEquals(0, waiting);
+	}
+
+	// The row asks again for the other when one of a folder's two comes.
+	@Test
+	public void theOtherPictureOfAFolderIsWaitedForOnce() {
+		NavigationAdapter adapter = adapter();
+		adapter.setItems(List.of(item(row("f", new Row.Inside(false, true,
+				null, List.of(row("f/a", null), row("f/b", null)))))),
+				false, null);
+		RecyclerView.ViewHolder holder = holder(adapter);
+		adapter.bindViewHolder(holder, 0);
+		int asked = waiting;
+		there.add("f/a");
+		--waiting;
+		ready.get("f/a").run();
+		assertEquals(asked - 1, waiting);
+		adapter.onViewRecycled(holder);
+		assertEquals(0, waiting);
+	}
+
+	private NavigationAdapter adapter() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
-		AppCompatActivity activity = controller.setup().get();
+		activity = controller.setup().get();
 		NavigationAdapter adapter = new NavigationAdapter(
 				NavigationAdapter.bitmaps(),
 				(NavigationAdapter.Listener) Proxy.newProxyInstance(
@@ -52,7 +101,9 @@ public class ReboundPicturesTest {
 			@Nullable
 			@Override
 			public Bitmap image(@NonNull Row row) {
-				return null;
+				return there.contains(row.key())
+						? Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+						: null;
 			}
 
 			@Nullable
@@ -68,7 +119,8 @@ public class ReboundPicturesTest {
 			}
 
 			@Override
-			public void want(@NonNull Row row, @NonNull Runnable ready) {
+			public void want(@NonNull Row row, @NonNull Runnable done) {
+				ready.put(row.key(), done);
 				++waiting;
 			}
 
@@ -82,17 +134,23 @@ public class ReboundPicturesTest {
 				--waiting;
 			}
 		});
-		adapter.setItems(List.of(new Item(null, 0, false, new Row("s",
-				Row.Kind.SHADER, new Row.Picture(Row.Picture.Icon.FILE, null, 0, true, false,
-				false, Row.Picture.Spoken.NONE), "s", null, 0, null,
-				Set.of(), Set.of()), true, false, Set.of(), Tap.ENTER,
-				null)), false, null);
-		RecyclerView.ViewHolder holder = adapter.createViewHolder(
-				new FrameLayout(activity), adapter.getItemViewType(0));
-		adapter.bindViewHolder(holder, 0);
-		adapter.bindViewHolder(holder, 0);
-		assertEquals(1, waiting);
-		adapter.onViewRecycled(holder);
-		assertEquals(0, waiting);
+		return adapter;
+	}
+
+	private static Row row(@NonNull String key, @Nullable Row.Inside inside) {
+		return new Row(key, inside == null ? Row.Kind.SHADER : Row.Kind.FOLDER,
+				new Row.Picture(Row.Picture.Icon.FILE, null, 0, true, false,
+						false, Row.Picture.Spoken.NONE, null, inside),
+				key, null, 0, null, Set.of(), Set.of());
+	}
+
+	private static Item item(@NonNull Row row) {
+		return new Item(null, 0, false, row, true, false, Set.of(), Tap.ENTER,
+				null);
+	}
+
+	private RecyclerView.ViewHolder holder(@NonNull NavigationAdapter adapter) {
+		return adapter.createViewHolder(new FrameLayout(activity),
+				adapter.getItemViewType(0));
 	}
 }

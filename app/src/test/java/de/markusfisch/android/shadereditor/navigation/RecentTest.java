@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.Shot;
+
 public class RecentTest {
 	@Test
 	public void theOneOpenedLastComesFirst() {
@@ -69,14 +71,14 @@ public class RecentTest {
 	// there, once it ran; else what it is.
 	@Test
 	public void showsThePictureOfWhatRunsThere() {
-		byte[] png = {1, 2};
+		Shot png = Shot.of(new byte[]{1, 2});
 		List<Row> rows = Recent.rows(List.of(folder("a", "Sketches", 2, false),
 				new Recent("b", true, "wave.glsl", "", 1, false, false),
 				folder("c", "Never ran", 0, false)),
 				Map.of("a", png, "b", png), "single file", "Cannot be opened");
-		assertEquals(png, rows.get(0).picture().png());
-		assertEquals(png, rows.get(1).picture().png());
-		assertNull(rows.get(2).picture().png());
+		assertEquals(png, rows.get(0).picture().shot());
+		assertEquals(png, rows.get(1).picture().shot());
+		assertNull(rows.get(2).picture().shot());
 		assertEquals(Row.Picture.Icon.FOLDER, rows.get(2).picture().icon());
 	}
 

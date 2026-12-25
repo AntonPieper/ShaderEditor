@@ -13,7 +13,6 @@ import androidx.annotation.Nullable;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -57,6 +56,7 @@ import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /**
@@ -93,9 +93,9 @@ final class FolderSource {
 	 * main thread.
 	 */
 	interface Looks {
-		/** Return the picture of the file at path, or null. */
+		/** Say which picture is kept of the file at path, or null. */
 		@Nullable
-		byte[] picture(@NonNull ProjectPath path);
+		Shot picture(@NonNull ProjectPath path);
 
 		/** To ask for the pictures of many files, off the main thread. */
 		@NonNull
@@ -162,7 +162,7 @@ final class FolderSource {
 	@Nullable
 	private Decoration decoration;
 	// The pictures of the files read, by path, and the wallpaper's file.
-	private final Map<String, byte[]> pictures = new HashMap<>();
+	private final Map<String, Shot> pictures = new HashMap<>();
 	private String wallpaper;
 	// The shader each folder is, if it is one, by the folder's path.
 	private final Map<String, String> mains = new HashMap<>();
@@ -497,19 +497,19 @@ final class FolderSource {
 
 	/**
 	 * Takes the picture kept for the file at path, and for its folder
-	 * when it is that folder's main.frag; its rows change, and nothing
-	 * is read again.
+	 * when it is that folder's main.frag; its rows change, and what the
+	 * folders above it show.
 	 */
-	void setPicture(@NonNull ProjectPath path, @NonNull byte[] png) {
+	void setPicture(@NonNull ProjectPath path, @NonNull Shot shot) {
 		String file = path.toString();
-		pictures.put(file, png);
+		pictures.put(file, shot);
 		if (path.getFileName().equals(ProjectManifest.MAIN.toString())) {
 			int slash = file.lastIndexOf('/');
 			if (slash > 0) {
-				pictures.put(file.substring(0, slash), png);
+				pictures.put(file.substring(0, slash), shot);
 			}
 		}
-		hold();
+		hold(above(file), false);
 	}
 
 	/** Takes what its listings add that is no file of it, or null. */
@@ -695,7 +695,7 @@ final class FolderSource {
 		if (exploring()) {
 			// Its examples are shaders here, and its root lists them all.
 			Latest read = readsBelow() ? holdings.latest() : null;
-			Map<String, byte[]> shots = new HashMap<>(holdings.pictures());
+			Map<String, Shot> shots = new HashMap<>(holdings.pictures());
 			shots.putAll(pictures);
 			sections = Explore.level(sections, path.isEmpty(),
 					read != null ? read.all() : null, shots,
@@ -832,7 +832,7 @@ final class FolderSource {
 
 	// The picture a row of item shows: a folder its default shader's.
 	@Nullable
-	static byte[] picture(@NonNull Looks looks,
+	static Shot picture(@NonNull Looks looks,
 			@NonNull OpenProject.Item item) {
 		ProjectPath shows = item.folder()
 				? ProjectPath.parse(item.path() + "/" + ProjectManifest.MAIN)
@@ -844,36 +844,23 @@ final class FolderSource {
 	// The pictures of items by path, and that of runs, the file that runs,
 	// when it is in a folder below them.
 	@NonNull
-	static Map<String, byte[]> pictures(@NonNull Looks looks,
+	static Map<String, Shot> pictures(@NonNull Looks looks,
 			@NonNull List<OpenProject.Item> items,
 			@Nullable ProjectPath runs) {
-		Map<String, byte[]> read = new HashMap<>();
+		Map<String, Shot> read = new HashMap<>();
 		for (OpenProject.Item item : items) {
-			byte[] png = picture(looks, item);
-			if (png != null) {
-				read.put(item.path().toString(), png);
+			Shot shot = picture(looks, item);
+			if (shot != null) {
+				read.put(item.path().toString(), shot);
 			}
 		}
-		byte[] png = runs != null && runs.toString().indexOf('/') >= 0
+		Shot shot = runs != null && runs.toString().indexOf('/') >= 0
 				? looks.picture(runs)
 				: null;
-		if (png != null) {
-			read.put(runs.toString(), png);
+		if (shot != null) {
+			read.put(runs.toString(), shot);
 		}
 		return read;
-	}
-
-	// Keeps in read what had holds already, as what is decoded is known by
-	// the bytes it was decoded from: read again, no picture flickers. Off
-	// the main thread.
-	static <K> void keep(@NonNull Map<K, byte[]> read,
-			@NonNull Map<K, byte[]> had) {
-		for (Map.Entry<K, byte[]> entry : read.entrySet()) {
-			byte[] old = had.get(entry.getKey());
-			if (Arrays.equals(old, entry.getValue())) {
-				entry.setValue(old);
-			}
-		}
 	}
 
 	/**
@@ -914,7 +901,7 @@ final class FolderSource {
 	@NonNull
 	private static Map<String, Holdings.Held> held(@Nullable Contents known,
 			@NonNull OpenProject project, @NonNull Looks looks,
-			@NonNull List<String> paths, @NonNull Map<String, byte[]> had) {
+			@NonNull List<String> paths) {
 		Map<String, Holdings.Held> held = new HashMap<>();
 		for (String path : known != null ? paths : List.<String>of()) {
 			Contents.Folder folder = ContentsReader.folder(known, project,
@@ -922,10 +909,7 @@ final class FolderSource {
 			if (folder != null) {
 				held.put(path, Holdings.hold(folder, file -> {
 					ProjectPath at = ProjectPath.parse(file).value();
-					byte[] png = at != null ? looks.picture(at) : null;
-					byte[] old = had.get(file);
-					// The same one, as keep says.
-					return Arrays.equals(old, png) ? old : png;
+					return at != null ? looks.picture(at) : null;
 				}));
 			}
 		}
@@ -958,7 +942,6 @@ final class FolderSource {
 		}
 		OpenProject in = project;
 		Looks looks = this.looks;
-		Map<String, byte[]> had = holdings.pictures();
 		Latest read = Latest.of(known);
 		// Pictures and menus for what stands and for what comes to, as
 		// many as are shown.
@@ -969,17 +952,20 @@ final class FolderSource {
 				? read.all().size()
 				: Latest.FIRST);
 		LOOKS.execute(() -> {
-			Looks listed = looks.listed();
+			// For a few it is asked of each.
+			Looks listed = only != null && wanted.size() <= Latest.FIRST
+					? looks
+					: looks.listed();
 			Map<String, Holdings.Held> held = held(known, in, listed,
-					paths, had);
-			Map<String, byte[]> shots = new HashMap<>();
+					paths);
+			Map<String, Shot> shots = new HashMap<>();
 			Set<String> write = new HashSet<>();
 			Set<String> move = new HashSet<>();
 			for (Contents.Entry entry : wanted) {
 				ProjectPath at = ProjectPath.parse(entry.path()).value();
-				byte[] png = at != null ? listed.picture(at) : null;
-				if (png != null) {
-					shots.put(entry.path(), png);
+				Shot shot = at != null ? listed.picture(at) : null;
+				if (shot != null) {
+					shots.put(entry.path(), shot);
 				}
 				// Where its menu may change it.
 				String folder = at != null && at.toString().indexOf('/') > 0
@@ -999,7 +985,6 @@ final class FolderSource {
 					}
 				}
 			}
-			keep(shots, had);
 			handler.post(() -> {
 				if (!closed) {
 					holdings.put(held);
@@ -1020,13 +1005,20 @@ final class FolderSource {
 		if (!readsBelow()) {
 			return;
 		}
+		Set<String> above = above(path.toString());
+		contents.touch(project, path.toString(), System.currentTimeMillis(),
+				() -> hold(above, false));
+	}
+
+	// The folders the file at path is in.
+	@NonNull
+	private static Set<String> above(@NonNull String path) {
 		Set<String> above = new HashSet<>();
-		for (String at = path.toString(); at.indexOf('/') > 0; ) {
+		for (String at = path; at.indexOf('/') > 0; ) {
 			at = at.substring(0, at.lastIndexOf('/'));
 			above.add(at);
 		}
-		contents.touch(project, path.toString(), System.currentTimeMillis(),
-				() -> hold(above, false));
+		return above;
 	}
 
 	/**
@@ -1114,9 +1106,7 @@ final class FolderSource {
 		// What was read of its README before, from here: the cache is
 		// written on this thread only.
 		Ordered was = readmes.get(path);
-		Map<String, byte[]> had = new HashMap<>(pictures);
 		Contents known = readsBelow() ? contents.known() : null;
-		Map<String, byte[]> hadBelow = holdings.pictures();
 		// Which read this is: one asked for later replaces it.
 		int generation = reading.generation();
 		ProjectPath folder = path.isEmpty()
@@ -1162,8 +1152,7 @@ final class FolderSource {
 								? has(items, at.getFileName())
 								: listed.files().exists(at))
 						: null;
-				Map<String, byte[]> read = pictures(looks, items.items(), main);
-				keep(read, had);
+				Map<String, Shot> read = pictures(looks, items.items(), main);
 				List<String> folders = new ArrayList<>();
 				for (OpenProject.Item item : items.items()) {
 					if (item.folder()) {
@@ -1171,7 +1160,7 @@ final class FolderSource {
 					}
 				}
 				Map<String, Holdings.Held> held = held(known, listed, looks,
-						folders, hadBelow);
+						folders);
 				ProjectPath wallpaperFile = looks.wallpaper();
 				// The README, read again only when it was changed.
 				Map<String, OpenProject.Item> files = new HashMap<>();

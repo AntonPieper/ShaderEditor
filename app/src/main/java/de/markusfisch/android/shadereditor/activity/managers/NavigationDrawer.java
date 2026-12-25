@@ -52,7 +52,6 @@ import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.git.GitFeature;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -88,6 +87,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -537,6 +537,7 @@ public class NavigationDrawer implements ShaderList {
 			others.opening();
 			unlisted = true;
 		}
+		browser.arrived();
 	}
 
 	/** It comes into sight, and what it shows is made and read. */
@@ -552,19 +553,21 @@ public class NavigationDrawer implements ShaderList {
 			browser.folder().keep(browser.level());
 		}
 		reread();
-		browser.arrived();
 		loadRecent();
 	}
 
-	/**
-	 * The file in the editor comes into sight, once, and faces let go when
-	 * the list went are asked for again. Not under a finger: both move or
-	 * make its rows anew.
-	 */
+	/** The file in the editor comes into sight, once. Not under a finger. */
 	void showSelected() {
 		if (aligned.scrolls()) {
 			browser.scrollToSelected();
 		}
+	}
+
+	/**
+	 * Faces let go when the list went are asked for again. Not under a
+	 * finger: it makes the rows anew.
+	 */
+	void bindAnew() {
 		RecyclerView.Adapter<?> rows = browser.list().getAdapter();
 		if (rows != null) {
 			rows.notifyDataSetChanged();
@@ -680,17 +683,35 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	/**
-	 * Takes the picture kept for the file at path of the folder opened
-	 * before with key: the rows that show it change, and nothing is
-	 * read again.
+	 * A picture was kept for the file at path of the folder opened before
+	 * with key: the rows that show it change, and nothing else is read
+	 * again.
 	 */
-	public void setPicture(@NonNull String key, @NonNull ProjectPath path,
-			@NonNull byte[] png) {
-		FolderSource folder = folder(key);
-		if (folder != null) {
-			folder.setPicture(path, png);
+	public void setPicture(@NonNull String key, @NonNull ProjectPath path) {
+		try {
+			executor.execute(() -> {
+				Previews previews = projects.previews(key);
+				Shot shot = previews != null ? previews.shot(path) : null;
+				boolean runs = path.equals(runningPath(key));
+				handler.post(() -> {
+					if (shot == null || !isActivityAlive()) {
+						return;
+					}
+					storageRoot.setPicture(key, path.toString(), shot, runs);
+					FolderSource folder = folder(key);
+					if (folder != null) {
+						folder.setPicture(path, shot);
+					} else if (browser.isTop()) {
+						browser.refresh();
+					}
+					if (chooser != null && chooser.browser().isTop()) {
+						chooser.browser().refresh();
+					}
+				});
+			});
+		} catch (RejectedExecutionException e) {
+			// Destroyed.
 		}
-		loadRecent();
 	}
 
 	// Something kept changed: the folder shown and the places are read
@@ -1066,7 +1087,9 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				panel.show(listing);
-				List<Item> items = Item.of(listing, level, browser.mounts(),
+				List<Item> items = Item.of(panel.hasRecent() &&
+						browser.isTop() ? listing.withoutRecent() : listing,
+						level, browser.mounts(),
 						listed(open), listed(running), used);
 				adapter.setItems(items, true, listing.notice());
 				restoreReadme();
@@ -1176,23 +1199,25 @@ public class NavigationDrawer implements ShaderList {
 				}
 			}
 		});
-		Map<String, byte[]> had = storageRoot.pictures();
 		try {
 			executor.execute(() -> {
 				List<ProjectSessions.Recent> places = projects.places();
 				// Each place shows the picture of what runs there.
-				Map<String, byte[]> pictures = new HashMap<>();
+				Map<String, Shot> pictures = new HashMap<>();
 				List<String> keys = new ArrayList<>();
 				for (ProjectSessions.Recent place : places) {
 					keys.add(place.id());
 				}
 				for (String key : keys) {
-					byte[] png = runningPicture(key);
-					if (png != null) {
-						pictures.put(key, png);
+					ProjectPath path = runningPath(key);
+					Previews previews = path != null
+							? projects.previews(key)
+							: null;
+					Shot shot = previews != null ? previews.shot(path) : null;
+					if (shot != null) {
+						pictures.put(key, shot);
 					}
 				}
-				FolderSource.keep(pictures, had);
 				handler.post(() -> {
 					storageRoot.setPlaces(places);
 					storageRoot.setPictures(pictures);
@@ -1257,26 +1282,13 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
-	// The picture of the file that runs in session key, else of the
-	// one shown last there, or null. Off the main thread.
+	// The file that runs in session key, whose picture its place shows,
+	// else the one shown last there, or null. Off the main thread.
 	@Nullable
-	private byte[] runningPicture(@Nullable String key) {
-		if (key == null) {
-			return null;
-		}
+	private ProjectPath runningPath(@NonNull String key) {
 		ProjectSessions sessions = projects.sessions();
 		ProjectPath path = sessions.running(key);
-		if (path == null) {
-			path = sessions.shown(key);
-		}
-		Previews previews = path != null ? projects.previews(key) : null;
-		Previews.Picture picture = previews != null
-				? previews.get(path)
-				: null;
-		return picture != null
-				? OldPlaceholder.real(activity.getApplicationContext(),
-						picture.png())
-				: null;
+		return path != null ? path : sessions.shown(key);
 	}
 
 	private void pick(boolean folder) {
@@ -2624,6 +2636,14 @@ public class NavigationDrawer implements ShaderList {
 		} catch (ActivityNotFoundException e) {
 			tell(activity.getString(R.string.about_no_browser));
 		}
+	}
+
+	/** Shows all shaders: where Last opened stands above them, by that. */
+	void showAll() {
+		if (panel.hasRecent() && libraryKey != null) {
+			browser.go(Level.root(libraryKey).enter(Level.ALL));
+		}
+		panel.open();
 	}
 
 	/** Shows the folder the file at path of key lies in. */

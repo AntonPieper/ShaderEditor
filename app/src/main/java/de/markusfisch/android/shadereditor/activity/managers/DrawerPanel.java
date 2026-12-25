@@ -16,6 +16,7 @@ import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
@@ -32,6 +33,8 @@ final class DrawerPanel implements ListHolder {
 	private final DrawerLayout drawerLayout;
 	private final View drawer;
 	private final SwipeRefreshLayout refresh;
+	// A turn upright opens the page where this stands.
+	private final ShaderSheet.Kept kept;
 	private NavigationDrawer list;
 	private ListBar bar;
 
@@ -48,6 +51,11 @@ final class DrawerPanel implements ListHolder {
 				R.layout.navigation_drawer, drawerLayout, false);
 		drawer.getLayoutParams().width = getDrawerWidth(0);
 		drawerLayout.addView(drawer);
+		kept = new ViewModelProvider(activity).get(ShaderSheet.Kept.class);
+		if (kept.all) {
+			// Upright it was the page.
+			drawerLayout.openDrawer(drawer, false);
+		}
 		refresh = drawer.findViewById(R.id.navigation_refresh);
 	}
 
@@ -103,11 +111,13 @@ final class DrawerPanel implements ListHolder {
 				}
 				focusBeforeOpening = null;
 				back.setEnabled(true);
+				kept.all = true;
 			}
 
 			@Override
 			public void onDrawerClosed(@NonNull View view) {
 				back.setEnabled(false);
+				kept.all = false;
 				list.gone();
 			}
 		});
@@ -116,6 +126,7 @@ final class DrawerPanel implements ListHolder {
 		drawer.post(() -> {
 			boolean open = drawerLayout.isDrawerOpen(drawer);
 			back.setEnabled(open);
+			kept.all = open;
 			codeIsDefaultFocus(!open);
 			if (open) {
 				list.shownAgain();
@@ -190,6 +201,7 @@ final class DrawerPanel implements ListHolder {
 		SoftKeyboard.hide(activity, rows);
 		list.arrives();
 		list.showSelected();
+		list.bindAnew();
 	}
 
 	// Android gives the focus to the code whenever none is set; while the

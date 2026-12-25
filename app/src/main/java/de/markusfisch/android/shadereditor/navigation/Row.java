@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
  * One entry of a level as its source lists it: a key the source knows
@@ -184,19 +185,19 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	 * and inside what the folder it is of holds, or null where that is not
 	 * shown.
 	 */
-	public record Picture(Icon icon, byte[] png, int resource, boolean own,
+	public record Picture(Icon icon, Shot shot, int resource, boolean own,
 			boolean frame, boolean dim, Spoken spoken, String under,
 			boolean said, Inside inside) {
-		public Picture(Icon icon, byte[] png, int resource, boolean own,
+		public Picture(Icon icon, Shot shot, int resource, boolean own,
 				boolean frame, boolean dim, Spoken spoken) {
-			this(icon, png, resource, own, frame, dim, spoken, null, null);
+			this(icon, shot, resource, own, frame, dim, spoken, null, null);
 		}
 
 		/** One that says no sentence. */
-		public Picture(Icon icon, byte[] png, int resource, boolean own,
+		public Picture(Icon icon, Shot shot, int resource, boolean own,
 				boolean frame, boolean dim, Spoken spoken, String under,
 				Inside inside) {
-			this(icon, png, resource, own, frame, dim, spoken, under, false,
+			this(icon, shot, resource, own, frame, dim, spoken, under, false,
 					inside);
 		}
 
@@ -251,25 +252,25 @@ public record Row(String key, Kind kind, Picture picture, String name,
 
 		/** The same, dimmed. */
 		public Picture dimmed() {
-			return new Picture(icon, png, resource, own, frame, true, spoken,
+			return new Picture(icon, shot, resource, own, frame, true, spoken,
 					under, said, inside);
 		}
 
 		/** The same, with what stands under a tile's name. */
 		public Picture with(String under, Inside inside) {
-			return new Picture(icon, png, resource, own, frame, dim, spoken,
+			return new Picture(icon, shot, resource, own, frame, dim, spoken,
 					under, inside);
 		}
 
 		/** The same, with a sentence there. */
 		public Picture says(String sentence) {
-			return new Picture(icon, png, resource, own, frame, dim, spoken,
+			return new Picture(icon, shot, resource, own, frame, dim, spoken,
 					sentence, true, inside);
 		}
 
 		/** The same, of a folder that is a library. */
 		Picture ofLibrary() {
-			return new Picture(Icon.LIBRARY, png, resource, own, frame, dim,
+			return new Picture(Icon.LIBRARY, shot, resource, own, frame, dim,
 					spoken, under, said, inside);
 		}
 
@@ -279,8 +280,8 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		}
 
 		/** A PNG image; a shader without one shows the file icon. */
-		public static Picture png(byte[] png) {
-			return new Picture(Icon.FILE, png, 0, false, false, false,
+		public static Picture png(Shot shot) {
+			return new Picture(Icon.FILE, shot, 0, false, false, false,
 					Spoken.SHADER);
 		}
 
