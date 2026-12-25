@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
 import de.markusfisch.android.shadereditor.syntax.DocTags;
+import de.markusfisch.android.shadereditor.syntax.DocTool;
 import de.markusfisch.android.shadereditor.syntax.FunctionDoc;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
@@ -286,14 +287,14 @@ final class RenderedDocs implements Document.Folds {
 		}
 		int start = document.text().lineStart(writing.from());
 		DocEdit lines = linesOf(writing);
-		Document prose = proseOf(lines.prose(), start);
+		Document prose = DocTool.prose(lines, inComment(start));
 		Set<MarkdownTool> on = EnumSet.noneOf(MarkdownTool.class);
 		Set<MarkdownTool> usable = EnumSet.noneOf(MarkdownTool.class);
 		for (MarkdownTool tool : MarkdownTool.values()) {
 			if (tool.isOn(prose)) {
 				on.add(tool);
 			}
-			if (isUsable(tool, lines, start)) {
+			if (DocTool.isUsable(tool, lines, inComment(start))) {
 				usable.add(tool);
 			}
 		}
@@ -316,22 +317,6 @@ final class RenderedDocs implements Document.Folds {
 				symbol != null, more, on, usable, words);
 	}
 
-	private boolean isUsable(MarkdownTool tool, DocEdit lines, int start) {
-		int from = document.selection().start() - start;
-		return lines.isWords(from, document.selection().end() - start) &&
-				(lines.takesMark(from) || tool != MarkdownTool.HEADING &&
-						tool != MarkdownTool.LIST);
-	}
-
-	// With the selection where it is in the comment that begins at start.
-	private Document proseOf(DocEdit.Prose prose, int start) {
-		Document words = new Document(Text.of(prose.text()));
-		Document.Selection selection = document.selection();
-		words.select(prose.of(selection.anchor() - start),
-				prose.of(selection.head() - start));
-		return words;
-	}
-
 	// Has tool do in the comment what it does in its Markdown, as one step.
 	void use(MarkdownTool tool) {
 		Document.Selection selection = document.selection();
@@ -340,8 +325,9 @@ final class RenderedDocs implements Document.Folds {
 			return;
 		}
 		int start = document.text().lineStart(writing.from());
-		DocEdit lines = linesOf(writing);
-		if (!isUsable(tool, lines, start)) {
+		DocTool used = DocTool.of(tool, comment(writing.from(), writing.to()),
+				inComment(start));
+		if (used == null) {
 			return;
 		}
 		document.beginBatch();
@@ -349,81 +335,26 @@ final class RenderedDocs implements Document.Folds {
 		own = true;
 		before = null;
 		try {
-			ready(tool, lines, start);
-			apply(tool, start);
+			for (Document.Change change : used.changes()) {
+				int from = start + change.start();
+				if (!document.replace(from, from + change.removed().length(),
+						change.inserted())) {
+					return;
+				}
+			}
+			document.select(start + used.selection().anchor(),
+					start + used.selection().head());
 		} finally {
 			own = false;
 			document.endBatch();
 		}
 	}
 
-	// Changes the lines so that they mean the same without the marks that
-	// tool takes off, or have room for those it puts.
-	private void ready(MarkdownTool tool, DocEdit lines, int start) {
+	// The selection as offsets of the comment that begins at start.
+	private Document.Selection inComment(int start) {
 		Document.Selection selection = document.selection();
-		int from = selection.start() - start;
-		int to = selection.end() - start;
-		DocEdit.Edit room = lines.room(from);
-		List<DocEdit.Edit> edits = List.of();
-		if (room != null) {
-			edits = List.of(room);
-		} else if (tool == MarkdownTool.HEADING) {
-			edits = tool.isOn(proseOf(lines.prose(), start))
-					? lines.parted(from, from) : lines.inOneLine(from);
-		} else if (tool == MarkdownTool.LIST && lines.isItems(from, to)) {
-			edits = lines.parted(from, to);
-		}
-		int anchor = selection.anchor() - start;
-		int head = selection.head() - start;
-		for (DocEdit.Edit edit : edits) {
-			document.replace(start + edit.from(), start + edit.to(),
-					Text.of(edit.text()));
-			anchor = moved(anchor, edit);
-			head = moved(head, edit);
-		}
-		document.select(start + anchor, start + head);
-	}
-
-	private static int moved(int at, DocEdit.Edit edit) {
-		return at < edit.from() ? at
-				: at < edit.to() ? edit.from()
-				: at == edit.to() ? edit.caret()
-				: at + edit.text().length() - edit.to() + edit.from();
-	}
-
-	// What tool does in the Markdown of the comment that starts at start.
-	private void apply(MarkdownTool tool, int start) {
-		DocEdit.Prose prose = linesOf(writing).prose();
-		Document words = proseOf(prose, start);
-		List<Document.Change> changes = new ArrayList<>();
-		words.addListener(new Document.Listener() {
-			@Override
-			public void onChange(Document.Change change, Text before) {
-				changes.add(change);
-			}
-		});
-		tool.apply(words);
-		int[] at = prose.at();
-		for (Document.Change change : changes) {
-			int first = change.start();
-			int removed = change.removed().length();
-			int added = change.inserted().length();
-			int from = at[first];
-			int to = removed > 0 ? at[first + removed - 1] + 1 : from;
-			if (!document.replace(start + from, start + to,
-					change.inserted())) {
-				return;
-			}
-			int[] now = new int[at.length + added - removed];
-			for (int i = 0; i < now.length; ++i) {
-				now[i] = i < first ? at[i] : i < first + added
-						? from + i - first
-						: at[i - added + removed] + added - (to - from);
-			}
-			at = now;
-		}
-		Document.Selection now = words.selection();
-		document.select(start + at[now.anchor()], start + at[now.head()]);
+		return new Document.Selection(selection.anchor() - start,
+				selection.head() - start);
 	}
 
 	// The one written in shows its lines: its next page is a plain one.

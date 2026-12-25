@@ -63,14 +63,18 @@ public record FunctionDoc(int at, String before) {
 				: "\n" + MARK);
 	}
 
-	// Where the first line of the doc comment right before the declaration
-	// at at starts, and where the comment ends, or null: also of one that
-	// cannot stand set, as it is too long or has no words.
+	// Where the first line of the doc comment before the declaration at at
+	// starts, and where the comment ends, or null: also of one that cannot
+	// stand set, as it is too long or has no words. Plain comments between
+	// part it from the declaration as little as they do for head().
 	private static int[] comment(Text text, int at) {
 		int n = text.lineOf(at);
 		String line = text.substring(text.lineStart(n), at);
-		if (n > 0 && line.trim().isEmpty()) {
-			line = text.line(--n);
+		if (line.trim().isEmpty()) {
+			line = n > 0 ? text.line(--n) : "";
+		}
+		while (true) {
+			String words = line.trim();
 			if (DocEdit.isLine(line)) {
 				int first = n;
 				while (first > 0 && DocEdit.isLine(text.line(first - 1))) {
@@ -78,25 +82,32 @@ public record FunctionDoc(int at, String before) {
 				}
 				return new int[]{text.lineStart(first),
 						text.lineStart(n) + line.length()};
+			} else if (!words.startsWith("//")) {
+				if (!words.endsWith("*/")) {
+					return null;
+				}
+				int close = line.lastIndexOf("*/");
+				int end = text.lineStart(n) + close + 2;
+				line = line.substring(0, close);
+				while (!line.trim().startsWith("/*")) {
+					if (n == 0 || line.contains("*/")) {
+						return null;
+					}
+					line = text.line(--n);
+				}
+				int start = text.lineStart(n);
+				String all = text.substring(start, end).trim();
+				if (all.indexOf("*/", 2) != all.length() - 2) {
+					return null;
+				} else if (DocComment.is(all, 0, all.length())) {
+					return new int[]{start, end};
+				}
 			}
-		}
-		if (!line.trim().endsWith("*/")) {
-			return null;
-		}
-		int close = line.lastIndexOf("*/");
-		int end = text.lineStart(n) + close + 2;
-		line = line.substring(0, close);
-		while (!line.trim().startsWith("/*")) {
-			if (n == 0 || line.contains("*/")) {
+			if (n == 0) {
 				return null;
 			}
 			line = text.line(--n);
 		}
-		int start = text.lineStart(n);
-		String all = text.substring(start, end).trim();
-		return DocComment.is(all, 0, all.length()) &&
-				all.indexOf("*/", 2) == all.length() - 2
-				? new int[]{start, end} : null;
 	}
 
 	/** Do it, as one step of Undo. */

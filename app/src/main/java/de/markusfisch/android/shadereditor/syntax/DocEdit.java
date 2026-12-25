@@ -624,20 +624,36 @@ public final class DocEdit {
 		return true;
 	}
 
-	/** Whether the line of at can be made an item or a heading. */
-	public boolean takesMark(int at) {
+	/** Whether the line of at can be made a heading. */
+	boolean takesHeading(int at) {
 		Kind kind = kinds[lineOf(at)];
 		return kind != Kind.TAG && kind != Kind.QUOTE;
 	}
 
+	/** Whether the lines from from to to can be made items. */
+	boolean takesItems(int from, int to) {
+		for (int n = lineOf(from); n <= lineOf(to); ++n) {
+			if (!takesHeading(start[n]) || kinds[n] == Kind.HEADING) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Whether it can stand set and takes in nothing of the code. */
+	boolean isWhole() {
+		return s.length() <= DocComment.LONGEST && is(s) &&
+				!s.endsWith("\\");
+	}
+
 	/** The blank an empty line lacks before a mark is put at at, or null. */
-	public Edit room(int at) {
+	Edit room(int at) {
 		return joins(at) && isBlank(lineOf(at))
 				? new Edit(at, at, " ", at + 1) : null;
 	}
 
 	/** Whether what is from from to to is all of items. */
-	public boolean isItems(int from, int to) {
+	boolean isItems(int from, int to) {
 		for (int n = units[lineOf(from)]; n <= lineOf(to); ++n) {
 			if (kinds[n] != Kind.ITEM && !isBlank(n)) {
 				return false;
@@ -650,7 +666,7 @@ public final class DocEdit {
 	 * Empty lines, the last first, between what is from from to to and
 	 * beside it: without its marks it would run together.
 	 */
-	public List<Edit> parted(int from, int to) {
+	List<Edit> parted(int from, int to) {
 		List<Edit> edits = new ArrayList<>();
 		int below = lineOf(to) + 1;
 		while (below <= last && units[below] < below) {
@@ -661,14 +677,15 @@ public final class DocEdit {
 			if (units[n] == n && kinds[n] != Kind.TAG && !isBlank(n) &&
 					!isBlank(n - 1)) {
 				edits.add(new Edit(end[n - 1], end[n - 1],
-						"\n" + bare(prefix(n)), end[n - 1]));
+						"\n" + (prefix(n).trim().isEmpty() ? ""
+								: bare(prefix(n))), end[n - 1]));
 			}
 		}
 		return edits;
 	}
 
 	/** The paragraph of at in one line, as a heading is; the last first. */
-	public List<Edit> inOneLine(int at) {
+	List<Edit> inOneLine(int at) {
 		List<Edit> edits = new ArrayList<>();
 		int unit = units[lineOf(at)];
 		int n = lineOf(at);
