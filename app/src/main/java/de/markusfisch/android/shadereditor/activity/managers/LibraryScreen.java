@@ -1777,7 +1777,6 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		// Its code shows, with the error.
 		firstPicture = false;
-		shaderViewListener.onLateWarnings(List.of());
 	}
 
 	@Override

@@ -123,7 +123,7 @@ This document captures how the app is structured today so you can change it conf
 - Preference keys/constants live in `Preferences` (`preference/Preferences.java:1`). Important toggles:
   - Run mode (auto vs manual vs manual-with-preview activity).
   - Update delay/debounce for shader recompiles.
-  - Project mode has one setting `run` in place of the two above, and no `export_tabs` or `use_tab_for_indent` (`Preferences.readOldRun` reads the old ones).
+  - Project mode has one setting `run_after` in place of the two above, and no `export_tabs` or `use_tab_for_indent` (`Preferences.readOldRun` reads the old ones).
   - Editor styling (font, tab width, ligatures, extra keys, line numbers).
   - Auto-save and save-on-run (the release only; project mode always saves, UX 5), default shader template ID, default wallpaper shader, "show extra keys".
   - Hide native IME suggestions.
