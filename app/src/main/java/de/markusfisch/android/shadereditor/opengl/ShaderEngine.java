@@ -935,6 +935,10 @@ public final class ShaderEngine {
 			// Paused, it is shown as it was.
 			swap = Playback.Swap.NONE;
 		}
+		// Nor does a Step draw while Restart waits.
+		if (paused && restartAsked.get()) {
+			steps.set(0);
+		}
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false), inputs.restarted(),
 				build.needsFrame(), swap);

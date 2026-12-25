@@ -391,6 +391,22 @@ public class PausedSourcesTest {
 		assertEquals(0, lastFrame());
 	}
 
+	// A Step would draw the old run from the closed camera.
+	@Test
+	public void aStepWhileARestartWaitsDrawsNothing() {
+		run(COUNTED);
+		engine.drawFrame();
+		pause(true);
+		engine.restart();
+		engine.drawFrame();
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		pause(false);
+		assertEquals(0, lastFrame());
+	}
+
 	// Its picture is from no camera: it starts again at once, as any.
 	@Test
 	public void aRestartWithoutACameraDrawsAtOnce() {
