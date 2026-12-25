@@ -34,6 +34,8 @@ final class Deleting {
 	private final ProjectHolds holds;
 	private final OpenProject project;
 	private final String name;
+	// How many are called name.
+	private final int count;
 	// The user was told that Undo may not bring them back.
 	private final boolean forGood;
 	private final Consumer<Map<ProjectPath, OpenProject.Moved>> done;
@@ -43,13 +45,14 @@ final class Deleting {
 	private final List<ProjectPath> stayed = new ArrayList<>();
 
 	private Deleting(@NonNull Context context, @NonNull ProjectHolds holds,
-			@NonNull OpenProject project, @NonNull String name,
+			@NonNull OpenProject project, @NonNull String name, int count,
 			boolean forGood,
 			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
 		this.context = context;
 		this.holds = holds;
 		this.project = project;
 		this.name = name;
+		this.count = count;
 		this.forGood = forGood;
 		this.done = done;
 	}
@@ -64,8 +67,8 @@ final class Deleting {
 			@NonNull OpenProject project, @NonNull List<ProjectPath> paths,
 			@NonNull String name, boolean forGood,
 			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
-		new Deleting(context, holds, project, name, forGood, done)
-				.ask(paths, Map.of());
+		new Deleting(context, holds, project, name, paths.size(), forGood,
+				done).ask(paths, Map.of());
 	}
 
 	// left: what is still to go; discard: the unsaved text that may.
@@ -80,12 +83,9 @@ final class Deleting {
 			}
 			holds.release(project);
 			question(name, unsavedText(unsaved),
-					() -> ask(left, unsaved.texts()), () -> {
-						// Typed while the others went, which can come back.
-						if (!results.isEmpty()) {
-							done.accept(results);
-						}
-					});
+					() -> ask(left, unsaved.texts()),
+					// Typed while the others went, which can come back.
+					() -> end(discard));
 		});
 	}
 
@@ -93,12 +93,7 @@ final class Deleting {
 			@NonNull Map<ProjectPath, Integer> discard) {
 		if (i == paths.size()) {
 			// Before the project may close: done may let its Undo go.
-			if (!results.isEmpty()) {
-				done.accept(results);
-			}
-			if (!stayed.isEmpty()) {
-				askForGood(discard);
-			}
+			end(discard);
 			holds.release(project);
 			return;
 		}
@@ -122,16 +117,23 @@ final class Deleting {
 		}
 	}
 
-	// It could be undone when it was asked for, and not anymore.
-	private void askForGood(@NonNull Map<ProjectPath, Integer> discard) {
-		int count = stayed.size();
-		String called = results.isEmpty() ? name
-				: count == 1 ? stayed.get(0).getFileName()
+	// Tell what became of them, and ask about those that could be undone
+	// when they were asked for, and not anymore.
+	private void end(@NonNull Map<ProjectPath, Integer> discard) {
+		if (!results.isEmpty()) {
+			done.accept(results);
+		}
+		if (stayed.isEmpty()) {
+			return;
+		}
+		int left = stayed.size();
+		String called = left == count ? name
+				: left == 1 ? stayed.get(0).getFileName()
 				: context.getResources().getQuantityString(
-						R.plurals.nav_items, count, count);
+						R.plurals.nav_items, left, left);
 		question(called, context.getString(R.string.nav_delete_no_undo),
-				() -> new Deleting(context, holds, project, called, true, done)
-						.ask(stayed, discard), () -> {
+				() -> new Deleting(context, holds, project, called, left, true,
+						done).ask(stayed, discard), () -> {
 				});
 	}
 

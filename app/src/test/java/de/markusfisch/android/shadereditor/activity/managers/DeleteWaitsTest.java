@@ -437,6 +437,37 @@ public class DeleteWaitsTest {
 		assertNotNull(read("Sun/b.glsl"));
 	}
 
+	// a.glsl has no Undo anymore, and b.glsl is typed in before it goes.
+	@Test(timeout = 60000)
+	public void keepingTheTextOfOneStillAsksAboutTheOther() {
+		write("Sun/a.glsl", "float a;\n");
+		write("Sun/b.glsl", "float b;\n");
+		boolean[] loaded = {false};
+		project.load(path("Sun/b.glsl"), 0, said -> loaded[0] = true);
+		until("loaded", () -> loaded[0]);
+		actions.delete(key, project, List.of(path("Sun/a.glsl"),
+				path("Sun/b.glsl")), "", false);
+		AlertDialog first = latest();
+		View delete = first.getButton(DialogInterface.BUTTON_POSITIVE);
+		until("who uses them", delete::isEnabled);
+		endUndo();
+		CountDownLatch storage = block();
+		delete.performClick();
+		main().idle();
+		project.document(path("Sun/b.glsl")).replace(0, 0,
+				de.markusfisch.android.shadereditor.editor.Text.of("// "));
+		storage.countDown();
+		until("the text", () -> latest() != first);
+		AlertDialog text = latest();
+		press(text, DialogInterface.BUTTON_NEGATIVE);
+		until("asked about a", () -> latest() != text);
+		assertTrue(title(latest()).contains("a.glsl"));
+		assertEquals(text(R.string.nav_delete_no_undo), said(latest()));
+		press(latest(), DialogInterface.BUTTON_POSITIVE);
+		awaitStored("Sun/a.glsl", false);
+		assertNotNull(read("Sun/b.glsl"));
+	}
+
 	private void awaitOffer() {
 		ProjectHolds holds = ReflectionHelpers.getField(drawer, "holds");
 		until("Undo", () -> holds.offered() != null && undo() != null);

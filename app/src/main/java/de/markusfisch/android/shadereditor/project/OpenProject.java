@@ -2223,7 +2223,8 @@ public final class OpenProject {
 					}
 					release(held, null);
 					done.done(new NoUndo(path));
-				} else if (deletion.change() instanceof ProjectStore.Refused failed) {
+				} else if (deletion.change()
+						instanceof ProjectStore.Refused failed) {
 					for (FileRecord record : held.keySet()) {
 						record.discard(false);
 					}
