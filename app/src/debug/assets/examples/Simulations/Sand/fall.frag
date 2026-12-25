@@ -82,8 +82,9 @@ bool empty(vec4 c) {
 // What this cell holds after step number n since the start.
 vec4 fall(float n) {
 	vec2 cell = floor(gl_FragCoord.xy);
-	// Up and down by one cell in every step, so that nothing stops a fall;
-	// sideways in every second: (0, 0), (1, 1), (1, 0), (0, 1).
+	// Up and down by one cell in every step, so that nothing stops a
+	// fall straight down; sideways in every second: (0, 0), (1, 1), (1, 0),
+	// (0, 1).
 	vec2 shift = vec2(step(0.5, mod(n, 4.0)) - step(2.5, mod(n, 4.0)), mod(n, 2.0));
 	vec2 block = floor((cell + shift) / 2.0);
 	vec2 dice = vec2(hash21(block + 37.0 * mod(n, 97.0)), hash21(block + 500.0 + 41.0 * mod(n, 89.0)));

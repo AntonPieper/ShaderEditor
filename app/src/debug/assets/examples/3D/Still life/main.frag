@@ -6,10 +6,10 @@ precision mediump float;
 
 /// Three solids on a table, in the light of a window.
 ///
-/// Drag to walk round them. They are ray marched: solids.glsl says how far
-/// any point in space is from the nearest surface and how a ray finds it;
-/// this file asks only that, for the light and the shadows too. Change
-/// solids() there first: move one, add one.
+/// Drag to walk round them. They are ray marched: `solids.glsl` says how
+/// far any point in space is from the nearest surface and how a ray finds
+/// it; this file asks only that, for the light and the shadows too. Change
+/// `solids()` there first: move one, add one.
 
 // Half size: marching is work for every pixel, and soft light hides it.
 #pragma se pass scale=0.5 present=linear
