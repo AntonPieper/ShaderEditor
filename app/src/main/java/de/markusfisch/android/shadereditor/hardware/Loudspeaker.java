@@ -1,9 +1,6 @@
 package de.markusfisch.android.shadereditor.hardware;
 
-import android.content.BroadcastReceiver;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
@@ -15,18 +12,16 @@ import android.os.Process;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
+import androidx.core.util.Consumer;
 
 // The phone's loudspeaker or headphones, at the rate the phone mixes at
 // and with the shortest way its Android has. While one is open, the app
 // has the audio focus: other music stops.
 public final class Loudspeaker implements SoundPlayer.Opener {
-	private final Context context;
 	private final AudioManager manager;
 	private final int rate;
 
 	public Loudspeaker(@NonNull Context context) {
-		this.context = context.getApplicationContext();
 		manager = (AudioManager) context.getSystemService(
 				Context.AUDIO_SERVICE);
 		rate = rate(context);
@@ -51,7 +46,8 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 	// On the thread that writes.
 	@Nullable
 	@Override
-	public SoundPlayer.Speaker open(@NonNull Runnable lost) {
+	public SoundPlayer.Speaker open(
+			@NonNull Consumer<SoundPlayer.Loss> lost) {
 		Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
 		AudioTrack track;
 		try {
@@ -102,12 +98,11 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		}
 	}
 
-	private final class Track extends BroadcastReceiver
-			implements SoundPlayer.Speaker,
+	private final class Track implements SoundPlayer.Speaker,
 			AudioManager.OnAudioFocusChangeListener {
 		private static final long STAMP_NANOS = 100000000L;
 		private final AudioTrack track;
-		private final Runnable lost;
+		private final Consumer<SoundPlayer.Loss> lost;
 		private final AudioTimestamp stamp = new AudioTimestamp();
 		// What the phone takes at once.
 		private final int burst = property(manager,
@@ -116,10 +111,9 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		private long asked;
 		private long played;
 		private int gaps;
-		private boolean registered;
 		private boolean closed;
 
-		Track(AudioTrack track, Runnable lost) {
+		Track(AudioTrack track, Consumer<SoundPlayer.Loss> lost) {
 			this.track = track;
 			this.lost = lost;
 		}
@@ -129,12 +123,9 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 			if (manager.requestAudioFocus(this, AudioManager.STREAM_MUSIC,
 					AudioManager.AUDIOFOCUS_GAIN) !=
 					AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+				lost.accept(SoundPlayer.Loss.APP);
 				return false;
 			}
-			ContextCompat.registerReceiver(context, this, new IntentFilter(
-							AudioManager.ACTION_AUDIO_BECOMING_NOISY),
-					ContextCompat.RECEIVER_NOT_EXPORTED);
-			registered = true;
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 				track.setBufferSizeInFrames(2 * burst);
 			}
@@ -182,24 +173,16 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		public synchronized void close() {
 			closed = true;
 			track.release();
-			if (registered) {
-				context.unregisterReceiver(this);
-			}
 			manager.abandonAudioFocus(this);
-		}
-
-		// Headphones out.
-		@Override
-		public void onReceive(Context context, Intent intent) {
-			lost.run();
 		}
 
 		@Override
 		public void onAudioFocusChange(int change) {
-			// Where others may play over it, Android makes it quieter.
+			// Where others may play over it, Android 8 and later make it
+			// quieter; before, both are as loud.
 			if (change == AudioManager.AUDIOFOCUS_LOSS ||
 					change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-				lost.run();
+				lost.accept(SoundPlayer.Loss.APP);
 			}
 		}
 	}

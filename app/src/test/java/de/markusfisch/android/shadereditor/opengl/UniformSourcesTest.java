@@ -12,6 +12,7 @@ import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
 
 import androidx.annotation.NonNull;
+import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.Test;
@@ -111,7 +112,8 @@ public class UniformSourcesTest {
 				}
 
 				@Override
-				public SoundPlayer.Speaker open(@NonNull Runnable lost) {
+				public SoundPlayer.Speaker open(
+						@NonNull Consumer<SoundPlayer.Loss> lost) {
 					return null;
 				}
 			};

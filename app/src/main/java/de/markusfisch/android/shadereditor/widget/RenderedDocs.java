@@ -14,6 +14,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.syntax.DocEdit;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // The doc comments of the document a CodeView shows that stand rendered in the
@@ -42,9 +43,13 @@ final class RenderedDocs implements Document.Folds {
 	// The comments behind these show their source, as each page takes memory:
 	// far more than files have.
 	private static final int MOST = 1000;
+	// Of an edit that brings more lines the comments are read as of a file.
+	private static final int BROUGHT = 200;
 
 	private static final class Doc extends LineBlocks.Block {
-		private final DocPage page;
+		private DocPage page;
+		// Whether page is of lines that were edited since.
+		private boolean stale;
 
 		Doc(int from, int to, DocPage page) {
 			super(from, to, page.height());
@@ -88,6 +93,28 @@ final class RenderedDocs implements Document.Folds {
 	private DocPage.Look look;
 	// Where the finger is that selects, else NaN.
 	private float finger = Float.NaN;
+	// Whether one is written in as it stands, instead of being opened.
+	private boolean inPlace;
+	// The one that is, or null: it has the caret, at caret, or a selection
+	// inside.
+	@Nullable
+	private Doc writing;
+	private int caret = -1;
+	// Its lines before the word a keyboard composes, and how wide the widest
+	// was when the caret came.
+	private DocEdit before;
+	private int wide;
+	// Whether the change being made is of a rule here, and whether one of
+	// this step typed something.
+	private boolean own;
+	private boolean grew;
+	// The one a word was composed in when finish was asked last, and that if
+	// the caret has gone since.
+	private Doc unlooked;
+	private Doc left;
+	// The lines that came in with whole comments; none while the first is -1.
+	private int broughtFrom = -1;
+	private int broughtTo;
 
 	RenderedDocs(CodeView view, CodeAppearance appearance,
 			LineGeometry lines, DocumentWork work) {
@@ -97,11 +124,549 @@ final class RenderedDocs implements Document.Folds {
 		this.work = work;
 	}
 
+	void setInPlace(boolean inPlace) {
+		this.inPlace = inPlace;
+	}
+
+	// Whether they are written in as they stand.
+	boolean writes() {
+		return blocks != null && mayWrite();
+	}
+
+	private boolean mayWrite() {
+		return inPlace && on && document != null && !document.isReadOnly();
+	}
+
+	boolean isWriting() {
+		return writing != null;
+	}
+
+	DocPage writtenPage() {
+		return writing.page;
+	}
+
+	boolean isWritten(@Nullable LineBlocks.Block doc) {
+		return doc != null && doc == writing;
+	}
+
+	// Whether the caret is in a comment, and whether that shows its lines.
+	boolean isAtComment() {
+		return withCaret() != null;
+	}
+
+	boolean isBare() {
+		return withCaret() != writing;
+	}
+
+	@Nullable
+	private Doc withCaret() {
+		if (!writes()) {
+			return null;
+		}
+		int line = document.text().lineOf(document.selection().head());
+		int i = blocks.from(line);
+		// Above all of the text is outside of a page.
+		return i < blocks.size() && blocks.get(i).from() <= line &&
+				!blocks.get(i).isFailing() &&
+				(document.selection().head() > 0 || blocks.get(i).isOpen())
+				? (Doc) blocks.get(i) : null;
+	}
+
+	// Shows the lines of the one with the caret as the file has them, or the
+	// page again.
+	void toggleBare() {
+		Doc doc = withCaret();
+		if (doc == null) {
+			return;
+		}
+		int i = indexOf(doc);
+		boolean lines = doc == writing;
+		if (lines) {
+			leave();
+			open = true;
+		}
+		keeping(() -> blocks.open(i, lines));
+		write();
+		view.tellComment();
+	}
+
+	// The one written in shows its lines: its next page is a plain one.
+	private void leave() {
+		lookAtLeft();
+		if (writing != null) {
+			writing.stale = true;
+			writing = null;
+		}
+	}
+
+	private String comment(int from, int to) {
+		Text text = document.text();
+		return text.substring(text.lineStart(from), text.lineStart(to) +
+				text.line(to).length());
+	}
+
+	// The comment that stands as a page and has both places, or null.
+	@Nullable
+	private Doc docOf(int anchor, int head) {
+		if (!writes()) {
+			return null;
+		}
+		Text text = document.text();
+		Doc doc = (Doc) hiding(text.lineOf(head));
+		if (doc == null || anchor != head &&
+				hiding(text.lineOf(anchor)) != doc) {
+			return null;
+		}
+		// Above all of the text is outside.
+		return head == 0 || anchor == 0 ? null : doc;
+	}
+
+	// The comment with the selection gets a page to write in, the one before
+	// it a plain one. What is above stays where it is on screen.
+	private void write() {
+		Document.Selection selection = document.selection();
+		if (writing != null && docOf(selection.anchor(),
+				selection.head()) != writing) {
+			lookAtLeft();
+			selection = document.selection();
+		}
+		Doc now = docOf(selection.anchor(), selection.head());
+		int at = now == null || !selection.isEmpty() ? -1
+				: selection.head() - document.text().lineStart(now.from());
+		if (now == writing && (now == null || at == caret && !now.stale &&
+				now.page.fits(width, look))) {
+			return;
+		}
+		Doc left = writing != now ? writing : null;
+		int line = now != null ? now.from() : view.caretLineInSight();
+		float y = line < 0 ? 0 : view.lineTop(line) - view.getScrollY();
+		if (now != null && now != writing) {
+			before = linesOf(now);
+			wide = before.widest();
+		}
+		writing = now;
+		caret = at;
+		for (Doc doc : new Doc[]{left, now}) {
+			if (doc != null) {
+				lay(doc);
+			}
+		}
+		if (line > -1) {
+			view.moveTo(Math.round(view.lineTop(line) - y), true);
+		}
+		view.drawAnew();
+		view.tellComment();
+		if (left != null && complete) {
+			readLater(0);
+		}
+	}
+
+	// Gives doc the page its lines make, to write in if it is the one.
+	private void lay(Doc doc) {
+		String s = comment(doc.from(), doc.to());
+		DocEdit lines = doc == writing ? new DocEdit(s) : null;
+		doc.page = new DocPage(s, syntax.docPage(s), width, look, lines,
+				lines == null || caret < 0 ? -1 : lines.near(caret), doc.page);
+		doc.stale = false;
+		if (lines != null && !view.isComposing()) {
+			before = lines;
+		}
+		blocks.setHeight(indexOf(doc), doc.page.height());
+	}
+
+	@Override
+	@Nullable
+	public Document.Selection inside(int anchor, int head, boolean forward) {
+		Doc doc = docOf(anchor, head);
+		if (doc == null) {
+			return null;
+		}
+		int start = document.text().lineStart(doc.from());
+		DocEdit lines = new DocEdit(comment(doc.from(), doc.to()));
+		int to = lines.stop(head - start, forward);
+		if (anchor != head) {
+			// One that leaves it takes it whole.
+			return to < 0 ? null : new Document.Selection(
+					start + lines.near(anchor - start), start + to);
+		} else if (to > -1) {
+			return new Document.Selection(start + to, start + to);
+		}
+		int out = forward ? doc.to() + 1 : doc.from() - 1;
+		Text text = document.text();
+		if (out >= text.lineCount()) {
+			to = start + lines.near(head - start);
+		} else {
+			to = out < 0 ? 0 : text.lineStart(out) +
+					(forward ? 0 : text.line(out).length());
+			if (out >= 0 && docOf(to, to) != null) {
+				return inside(to, to, forward);
+			}
+		}
+		return new Document.Selection(to, to);
+	}
+
+	// Makes edit, of the comment that starts at start, with its caret.
+	// Returns whether the document took it.
+	private boolean make(int start, DocEdit.Edit edit) {
+		document.beginBatch();
+		try {
+			int from = start + edit.from();
+			int to = start + edit.to();
+			int length = document.text().length();
+			if (to > length) {
+				// The text ends with the comment.
+				to = length;
+				from = Math.max(0, edit.text().isEmpty() ? from - 1 : from);
+			}
+			if (!put(from, to, edit.text())) {
+				return false;
+			}
+			int at = Math.min(document.text().length(),
+					start + edit.caret());
+			document.move(at, at, true);
+			return true;
+		} finally {
+			document.endBatch();
+		}
+	}
+
+	// Returns whether the document took it.
+	private boolean put(int from, int to, String text) {
+		own = true;
+		try {
+			return document.replace(from, to, Text.of(text));
+		} finally {
+			own = false;
+		}
+	}
+
+	private DocEdit linesOf(Doc doc) {
+		return new DocEdit(comment(doc.from(), doc.to()));
+	}
+
+	@Override
+	public boolean enter() {
+		Document.Selection selection = document.selection();
+		if (docOf(selection.anchor(), selection.head()) == null) {
+			return false;
+		}
+		document.beginBatch();
+		try {
+			put(selection.start(), selection.end(), "");
+			int head = document.selection().head();
+			Doc doc = docOf(head, head);
+			if (doc == null) {
+				return true;
+			}
+			int start = document.text().lineStart(doc.from());
+			DocEdit.Edit edit = linesOf(doc).enter(head - start);
+			if (edit.caret() > -1) {
+				make(start, edit);
+				return true;
+			}
+			make(start, new DocEdit.Edit(edit.from(), edit.to(), edit.text(),
+					edit.from()));
+			if (doc.to() == document.text().lineCount() - 1) {
+				// Nothing is below it yet.
+				int length = document.text().length();
+				put(length, length, "\n");
+			}
+			int below = document.text().lineStart(doc.to() + 1);
+			document.move(below, below, true);
+		} finally {
+			document.endBatch();
+		}
+		return true;
+	}
+
+	@Override
+	public Text incoming(int from, int to, Text text) {
+		Doc doc = docOf(from, to);
+		if (doc == null) {
+			return text;
+		}
+		int start = document.text().lineStart(doc.from());
+		DocEdit lines = linesOf(doc);
+		// Only among its words, not where a line starts or the whole goes.
+		return from - start < lines.wordsAt(from - start) ||
+				to - start < lines.wordsAt(to - start) ? text
+				: Text.of(lines.inserted(text.toString(), from - start));
+	}
+
+	// What is copied from from to to without the comment's marks, or null
+	// for elsewhere.
+	@Nullable
+	String copied(int from, int to) {
+		Doc doc = docOf(from, to);
+		if (doc == null) {
+			return null;
+		}
+		int start = document.text().lineStart(doc.from());
+		return linesOf(doc).copied(from - start, to - start);
+	}
+
+	@Override
+	public boolean guards(Text text, int from, int to) {
+		Doc first = writes() ? (Doc) hiding(text.lineOf(from)) : null;
+		Doc last = writes() ? (Doc) hiding(text.lineOf(to)) : null;
+		boolean backward = document.selection().head() >= to;
+		if (first != null && first == last) {
+			int start = text.lineStart(first.from());
+			if (from == 0 && document.selection().isEmpty() &&
+					document.selection().head() == 0) {
+				// From above all of the text into it.
+				int at = linesOf(first).near(0);
+				document.select(at, at);
+				return true;
+			}
+			DocEdit.Edit edit = linesOf(first).erase(from - start, to - start,
+					backward);
+			if (edit != null) {
+				make(start, edit);
+			}
+			return edit != null;
+		}
+		Doc into = backward ? first : last;
+		if (into == null) {
+			return open(text.lineOf(from), text.lineOf(to));
+		}
+		// From code beside one: into it, and nothing is erased.
+		int at = backward ? text.lineStart(into.to()) +
+				text.line(into.to()).length() : text.lineStart(into.from());
+		document.select(at, at);
+		return true;
+	}
+
+	// Of a step that is typed, once its word is whole: while a keyboard
+	// composes one nothing changes under it.
+	@Override
+	public void finish() {
+		if (!mayWrite() || own) {
+			return;
+		}
+		if (left != null) {
+			int i = blocks != null ? indexOf(left) : 0;
+			// What came since may have taken it away.
+			if (blocks != null && i < blocks.size() && blocks.get(i) == left) {
+				keepApart(left);
+			}
+			left = null;
+		}
+		if (view.isComposing()) {
+			unlooked = writing;
+			return;
+		}
+		unlooked = null;
+		if (writing != null) {
+			finishWriting();
+			before = writing != null ? linesOf(writing) : null;
+		} else if (grew && document.selection().isEmpty()) {
+			// "///" begins one, and wants a blank before the words.
+			Text text = document.text();
+			int head = document.selection().head();
+			int line = text.lineOf(head);
+			String s = text.line(line);
+			if (s.trim().equals("///") &&
+					head == text.lineStart(line) + s.length() &&
+					withoutBlock(line) && begun(line) != null) {
+				put(head, head, " ");
+			}
+		}
+	}
+
+	private void finishWriting() {
+		DocEdit before = this.before;
+		while (writing != null) {
+			int start = document.text().lineStart(writing.from());
+			int head = document.selection().head();
+			if (grew && comment(writing.from(), writing.to()).trim()
+					.equals("/// /")) {
+				// A line of slashes is no comment.
+				put(head - 2, head - 1, "");
+				return;
+			}
+			if (!keepApart(writing)) {
+				return;
+			}
+			start = document.text().lineStart(writing.from());
+			head = document.selection().head();
+			DocEdit now = linesOf(writing);
+			DocEdit.Edit edit;
+			if (docOf(document.selection().anchor(), head) != writing ||
+					!document.selection().isEmpty()) {
+				return;
+			}
+			if (before == null && !grew) {
+				return;
+			}
+			edit = before != null ? now.mend(before, head - start) : null;
+			before = null;
+			if (edit == null && grew) {
+				edit = now.tidy(head - start, wide);
+				if (edit == null) {
+					return;
+				}
+			}
+			if (edit != null && !make(start, edit)) {
+				return;
+			}
+		}
+	}
+
+	// Nothing in doc ends it early or takes in the code below. Returns false
+	// if the document refused what that needs.
+	private boolean keepApart(Doc doc) {
+		int start = document.text().lineStart(doc.from());
+		for (DocEdit.Edit edit; (edit = linesOf(doc).guard(0)) != null; ) {
+			if (!put(start + edit.from(), start + edit.to(), edit.text())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// Before the one written in is left: a word still composed in it is whole
+	// then, whatever the keyboard says later.
+	private void lookAtLeft() {
+		left = unlooked == writing ? unlooked : null;
+		unlooked = null;
+		if (left != null) {
+			document.finish();
+		}
+	}
+
+	// Whether line is of no comment that is known.
+	private boolean withoutBlock(int line) {
+		int i = blocks != null ? blocks.from(line) : 0;
+		return blocks == null || i == blocks.size() ||
+				blocks.get(i).from() > line;
+	}
+
+	// The lines of the comment of slashes that the caret, in line, has just
+	// begun, which may have no words yet; null for none.
+	@Nullable
+	private int[] begun(int line) {
+		if (!DocEdit.isLine(document.text().line(line))) {
+			return null;
+		}
+		int end = document.text().lineStart(line) +
+				document.text().line(line).length();
+		Text words = document.text().replace(end, end, Text.of(" x"));
+		for (int[] doc : syntax.docs(words, line, line + 1)) {
+			if (doc[0] <= line && doc[1] >= line) {
+				return doc;
+			}
+		}
+		return null;
+	}
+
+	// Sets the comments that this step brought at once: one begun with
+	// slashes, and those that came in whole, by Undo or a paste.
+	private void bring() {
+		Text text = document.text();
+		List<int[]> found = new ArrayList<>();
+		if (broughtFrom > -1 && syntax.mayHaveDocs(text, broughtFrom,
+				broughtTo + 1)) {
+			for (int[] doc : syntax.docs(text, broughtFrom, broughtTo + 1)) {
+				// A block that ends elsewhere is one that is being typed.
+				if (doc[0] >= broughtFrom && doc[1] <= broughtTo ||
+						DocEdit.isLine(text.line(doc[0]))) {
+					found.add(doc);
+				}
+			}
+		} else if (document.selection().isEmpty()) {
+			int line = text.lineOf(document.selection().head());
+			int[] doc = withoutBlock(line) ? begun(line) : null;
+			if (doc != null) {
+				found.add(doc);
+			}
+		}
+		if (found.isEmpty()) {
+			return;
+		}
+		List<Doc> all = new ArrayList<>();
+		for (int i = 0; blocks != null && i < blocks.size(); ++i) {
+			all.add((Doc) blocks.get(i));
+		}
+		boolean more = false;
+		for (int[] doc : found) {
+			int i = 0;
+			while (i < all.size() && all.get(i).to() < doc[0]) {
+				++i;
+			}
+			if (i < all.size() && all.get(i).from() == doc[0] &&
+					all.get(i).to() == doc[1]) {
+				continue;
+			}
+			while (i < all.size() && all.get(i).from() <= doc[1]) {
+				all.remove(i);
+			}
+			String s = comment(doc[0], doc[1]);
+			all.add(i, new Doc(doc[0], doc[1], new DocPage(s,
+					syntax.docPage(s), width, look)));
+			more = true;
+		}
+		if (more) {
+			writing = null;
+			keeping(() -> {
+				set(new LineBlocks(all, appearance.lineHeight));
+				fail();
+			});
+		}
+	}
+
+	// Notes what change brings that may be whole comments.
+	private void note(Document.Change change, Text before) {
+		int lines = change.inserted().lineCount();
+		int line = before.lineOf(change.start());
+		if (broughtFrom > -1) {
+			broughtFrom = Math.min(broughtFrom, line);
+			broughtTo += lines - change.removed().lineCount();
+		}
+		if (lines > BROUGHT || lines == 1 &&
+				!DocEdit.begins(change.inserted().line(0))) {
+			return;
+		}
+		broughtTo = broughtFrom < 0 ? line + lines - 1
+				: Math.max(broughtTo, line + lines - 1);
+		broughtFrom = broughtFrom < 0 ? line : broughtFrom;
+	}
+
+	// The comment change is in, before it, if it is still one after it: it
+	// goes on, set or as its lines.
+	@Nullable
+	private Doc kept(Document.Change change, Text before) {
+		int i = writes() ? blocks.from(before.lineOf(change.start())) : 0;
+		if (blocks == null || i >= blocks.size() || !writes()) {
+			return null;
+		}
+		Doc doc = (Doc) blocks.get(i);
+		int last = doc.to() + change.inserted().lineCount() -
+				change.removed().lineCount();
+		return change.start() >= before.lineStart(doc.from()) &&
+				change.start() + change.removed().length() <=
+						before.lineStart(doc.to()) +
+								before.line(doc.to()).length() &&
+				last >= doc.from() && last < document.text().lineCount() &&
+				// An empty line before or after it is none of it.
+				!document.text().line(doc.from()).trim().isEmpty() &&
+				!document.text().line(last).trim().isEmpty() &&
+				is(comment(doc.from(), last), doc == writing) ? doc : null;
+	}
+
+	// What is typed in the one written in may still be parted from the code.
+	private static boolean is(String comment, boolean written) {
+		return comment.length() <= DocEdit.LONGEST && (written
+				? DocEdit.isNearly(comment) : DocEdit.is(comment));
+	}
+
 	void setOn(boolean on) {
 		if (on == this.on) {
 			return;
 		}
+		lookAtLeft();
 		this.on = on;
+		writing = null;
 		forget();
 		if (blocks != null) {
 			keeping(() -> set(null));
@@ -119,6 +684,7 @@ final class RenderedDocs implements Document.Folds {
 		}
 		forget();
 		atCaret = false;
+		writing = null;
 		set(null);
 	}
 
@@ -220,6 +786,7 @@ final class RenderedDocs implements Document.Folds {
 	public boolean open(int from, int to) {
 		boolean hidden = hides(from, to);
 		if (hidden) {
+			leave();
 			open = true;
 			keeping(() -> {
 				for (int i = blocks.from(from); i < blocks.size() &&
@@ -254,6 +821,35 @@ final class RenderedDocs implements Document.Folds {
 		if (blocks == null || selection.isEmpty() && (selection.head() == 0 ||
 				selection.head() == text.length())) {
 			return;
+		}
+		Doc in = docOf(selection.anchor(), selection.head());
+		if (in != null) {
+			int start = text.lineStart(in.from());
+			if (selection.isEmpty()) {
+				// Not into the marks of a line, which do not show.
+				int at = start + new DocEdit(comment(in.from(), in.to()))
+						.near(selection.head() - start);
+				if (at != selection.head()) {
+					document.move(at, at, true);
+				}
+				return;
+			} else if (!whole) {
+				if (!selects(in)) {
+					// None of the marks of a line, which do not show.
+					DocEdit lines = new DocEdit(comment(in.from(), in.to()));
+					int anchor = start + lines.near(
+							selection.anchor() - start);
+					int head = start + lines.near(selection.head() - start);
+					if (anchor != selection.anchor() ||
+							head != selection.head()) {
+						document.move(anchor, head, true);
+					}
+				}
+				return;
+			} else if (in.page.shows(selection.start() - start,
+					selection.end() - start)) {
+				return;
+			}
 		}
 		for (int end : new int[]{selection.start(), selection.end()}) {
 			int line = text.lineOf(end);
@@ -311,12 +907,29 @@ final class RenderedDocs implements Document.Folds {
 			keeping(() -> {
 				for (int i : left) {
 					blocks.open(i, false);
+					if (((Doc) blocks.get(i)).stale) {
+						lay((Doc) blocks.get(i));
+					}
 				}
 			});
 		}
 	}
 
 	void changed(Document.Change change, Text before) {
+		grew |= !own && change.inserted().length() >
+				change.removed().length();
+		Doc doc = kept(change, before);
+		if (doc != null) {
+			blocks.grow(indexOf(doc), change.inserted().lineCount() -
+					change.removed().lineCount());
+			doc.stale = true;
+			return;
+		}
+		note(change, before);
+		if (writing != null && blocks.uncovers(change, before,
+				document.text())) {
+			writing = null;
+		}
 		if (blocks == null) {
 			return;
 		}
@@ -332,6 +945,15 @@ final class RenderedDocs implements Document.Folds {
 	}
 
 	void updated(boolean edited) {
+		if (look != null) {
+			if (edited && mayWrite()) {
+				bring();
+			}
+			write();
+		}
+		broughtFrom = -1;
+		// A word that is composed is looked at once it is whole.
+		grew &= view.isComposing();
 		if (edited && complete) {
 			readLater(REST);
 		}
@@ -344,6 +966,7 @@ final class RenderedDocs implements Document.Folds {
 				fail();
 				openSelected(false);
 			});
+			write();
 		}
 	}
 
@@ -497,7 +1120,9 @@ final class RenderedDocs implements Document.Folds {
 	private void read() {
 		posted = false;
 		long left = due - SystemClock.uptimeMillis();
-		if (!on) {
+		if (!on || writing != null && complete &&
+				writing.page.fits(width, look)) {
+			// The one written in is read once it is left.
 			return;
 		} else if (left > 0) {
 			posted = handler.postDelayed(read, left);
@@ -508,15 +1133,16 @@ final class RenderedDocs implements Document.Folds {
 		List<Doc> there = new ArrayList<>();
 		for (int i = 0; blocks != null && i < blocks.size(); ++i) {
 			Doc doc = (Doc) blocks.get(i);
-			there.add(new Doc(doc.from(), doc.to(), doc.page));
+			if (doc != writing && !doc.stale) {
+				there.add(new Doc(doc.from(), doc.to(), doc.page));
+			}
 		}
 		work.run(() -> {
 			List<Doc> laid = lay.run(there);
 			handler.post(() -> {
 				// A newer text or size is read in its turn.
 				if (lay.isCurrent()) {
-					take(laid, view.caretLineInSight(), true);
-					complete = true;
+					complete = take(laid, view.caretLineInSight(), true);
 				} else if (lay.of == document && !complete) {
 					readLater(0);
 				}
@@ -596,16 +1222,19 @@ final class RenderedDocs implements Document.Folds {
 				DocPage page = same != null && same.from() == doc[0] &&
 						same.to() == doc[1] && same.page.fits(width, look)
 						? same.page
-						: new DocPage(syntax.docPage(text.substring(
-								text.lineStart(doc[0]), text.lineStart(doc[1]) +
-										text.line(doc[1]).length())),
-								width, look);
+						: page(text.substring(text.lineStart(doc[0]),
+								text.lineStart(doc[1]) +
+										text.line(doc[1]).length()));
 				// One that says nothing, but maybe a tag, stays source.
 				if (!page.isEmpty()) {
 					laid.add(new Doc(doc[0], doc[1], page));
 				}
 			}
 			return laid;
+		}
+
+		private DocPage page(String comment) {
+			return new DocPage(comment, syntax.docPage(comment), width, look);
 		}
 
 		boolean isCurrent() {
@@ -617,7 +1246,36 @@ final class RenderedDocs implements Document.Folds {
 
 	// One that is new in a text read before was just written: it closes as
 	// any other.
-	private void take(List<Doc> docs, int line, boolean rests) {
+	// Returns false if they came too late: they are read once more.
+	private boolean take(List<Doc> docs, int line, boolean rests) {
+		int revision = document.revision();
+		lookAtLeft();
+		if (document.revision() != revision) {
+			// They are of the text before.
+			complete = false;
+			readLater(0);
+			return false;
+		}
+		Doc kept = writing;
+		if (kept != null) {
+			// Also one that has no words yet.
+			docs = new ArrayList<>(docs);
+			int i = 0;
+			while (i < docs.size() && docs.get(i).from() < kept.from()) {
+				++i;
+			}
+			if (i == docs.size() || docs.get(i).from() > kept.to()) {
+				docs.add(i, new Doc(kept.from(), kept.to(), kept.page));
+			}
+			writing = null;
+		}
+		taken(docs, line, rests);
+		write();
+		view.tellComment();
+		return true;
+	}
+
+	private void taken(List<Doc> docs, int line, boolean rests) {
 		LineBlocks before = blocks;
 		int was = before != null ? before.size() : 0;
 		boolean same = docs.size() == was;

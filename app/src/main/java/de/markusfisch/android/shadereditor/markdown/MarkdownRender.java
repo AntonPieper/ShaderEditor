@@ -354,7 +354,8 @@ public final class MarkdownRender {
 				if (target != null && target.web()) {
 					Matcher site = SITE.matcher(target.path());
 					if (site.find() && !label.text().contains(site.group(1))) {
-						int at = from.at(m.start(1));
+						// All of it is what ends the link.
+						int at = from.at(m.end() - 1);
 						sb.append(" (", at);
 						int start = sb.length();
 						sb.append(site.group(1).toLowerCase(Locale.ROOT), at);
@@ -499,10 +500,22 @@ public final class MarkdownRender {
 				: trimmed;
 	}
 
-	static boolean closes(String line, String fence) {
+	/** The ticks or tildes of a line that opens a fence, else null. */
+	public static String fence(String line) {
+		Matcher m = FENCE.matcher(line);
+		return m.matches() ? m.group(2) : null;
+	}
+
+	/** Whether line ends the one that fence opened. */
+	public static boolean closes(String line, String fence) {
 		String trimmed = line.trim();
 		return trimmed.startsWith(fence) && trimmed.replace(
 				fence.charAt(0), ' ').trim().isEmpty();
+	}
+
+	/** Whether line is a rule across the page. */
+	public static boolean isRule(String line) {
+		return RULE.matcher(line).matches();
 	}
 
 	/** Whether a line goes on the paragraph or list item before it. */
@@ -556,7 +569,7 @@ public final class MarkdownRender {
 			boolean broken = sb.isLineStart();
 			sb.append(text.isEmpty() || !broken && (own || ownLine)
 					? "\n"
-					: broken ? "" : " ", line.at(0)).append(trimmed);
+					: broken ? "" : " ", trimmed.at(0)).append(trimmed);
 			own = ownLine;
 		}
 		return sb.build().trim();

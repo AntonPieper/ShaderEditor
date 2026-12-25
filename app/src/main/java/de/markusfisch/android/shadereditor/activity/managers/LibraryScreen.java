@@ -1051,6 +1051,7 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setResumed(false);
 		pausedTuning = files.isTuning();
 		guard.setDraws(false);
+		frame.leave(activity.isChangingConfigurations());
 	}
 
 	@Override
@@ -2786,6 +2787,13 @@ public final class LibraryScreen implements ShaderScreen {
 	// The snackbar's action, some time after it was offered: what runs may
 	// be another file by now, which must not become the wallpaper.
 	private void updateRunningWallpaper(@NonNull ProjectPath offered) {
+		if (open instanceof ProjectFile file) {
+			// What runs is known once the files are read.
+			file.getProject().whenRefreshed(() -> updateIfRuns(offered));
+		}
+	}
+
+	private void updateIfRuns(@NonNull ProjectPath offered) {
 		ProjectPath running = open instanceof ProjectFile file
 				? file.getProject().running()
 				: null;

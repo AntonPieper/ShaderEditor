@@ -6,6 +6,7 @@
 <de.markusfisch.android.shadereditor.widget.KeysLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
 	android:id="@+id/extra_keys"
 	android:layout_width="match_parent"
 	android:layout_height="@dimen/se_key_height"
@@ -218,6 +219,19 @@
 		android:visibility="gone"
 		app:icon="@drawable/ic_add" />
 
+	<!-- In a doc comment: its lines as the file has them, and back. A sign
+		of the language, the same in all of ours. -->
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/comment_lines"
+		style="@style/BarButton.Action"
+		android:layout_width="wrap_content"
+		android:layout_height="match_parent"
+		android:layout_weight="0"
+		android:contentDescription="@string/a11y_comment_lines"
+		android:text="///"
+		android:visibility="gone"
+		tools:ignore="HardcodedText" />
+
 	<Button
 		android:id="@+id/tool_redo"
 		style="@style/IconButton"
@@ -226,6 +240,13 @@
 		android:contentDescription="@string/redo"
 		android:visibility="gone"
 		app:icon="@drawable/ic_redo" />
+
+	<!-- Silences the shader, while it is heard. -->
+	<de.markusfisch.android.shadereditor.widget.SoundSign
+		android:id="@+id/tool_sound"
+		android:layout_width="@dimen/typing_row"
+		android:layout_height="match_parent"
+		android:visibility="gone" />
 
 	<!-- The picture's rate and resolution; opens the passes sheet. -->
 	<de.markusfisch.android.shadereditor.widget.PictureKey

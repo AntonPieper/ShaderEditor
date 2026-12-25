@@ -51,6 +51,7 @@ final class SheetPath {
 	private final ImageView picture;
 	private final View names;
 	private final View state;
+	private final View sound;
 	private final BarSign shaders;
 	private final View edge;
 	private final NestedScrollView scroll;
@@ -89,6 +90,7 @@ final class SheetPath {
 		picture = bar.findViewById(R.id.bar_picture);
 		names = bar.findViewById(R.id.bar_names);
 		state = bar.findViewById(R.id.bar_state);
+		sound = bar.findViewById(R.id.bar_sound);
 		shaders = bar.findViewById(R.id.bar_shaders);
 		edge = sheet.findViewById(R.id.sheet_edge);
 		scroll = sheet.findViewById(R.id.sheet_scroll);
@@ -256,6 +258,7 @@ final class SheetPath {
 		code.setAlpha(grows ? 1 - between(0, .3f, p) : 1);
 		shaders.setAlpha(grows ? 1 - between(0, .2f, p) : 1);
 		state.setAlpha(grows ? 1 - between(0, .3f, p) : 1);
+		sound.setAlpha(grows ? 1 - between(0, .3f, p) : 1);
 		float there = between(.7f, 1, q);
 		// The keyboard stands in its place while one searches.
 		boolean bars = grows ? p < .4f : there > 0 && !page.isTyping() &&
@@ -356,6 +359,7 @@ final class SheetPath {
 		float pushed = (narrow ? 1 - p : -p) * pushes();
 		shaders.setTranslationX(pushed);
 		state.setTranslationX(pushed);
+		sound.setTranslationX(pushed);
 		handle.setAlpha(0);
 		shader.setTranslationX(-shift * p);
 	}
