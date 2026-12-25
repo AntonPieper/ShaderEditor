@@ -133,6 +133,9 @@ public interface ShaderScreen {
 
 	void showErrors(@NonNull List<ProjectDiagnostic> infoLog);
 
+	/** Whether warnings are read after the picture, beside the report. */
+	boolean awaitsLateWarnings();
+
 	// What a run reported is gone, and what the next reports is not known.
 	void forgetErrors();
 

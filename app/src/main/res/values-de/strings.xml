@@ -608,6 +608,7 @@
 	<string name="a11y_look_up">Doku zu %1$s</string>
 	<string name="a11y_code_line">Zeile %1$d von %2$d</string>
 	<string name="a11y_code_line_error">Zeile %1$d von %2$d, Fehler</string>
+	<string name="a11y_code_line_warning">Zeile %1$d von %2$d, Warnung</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">Eingebaute Funktion</string>
 	<string name="docs_builtin_type">Eingebauter Typ</string>
@@ -766,7 +767,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">Fehler</string>
 	<string name="passes_warning">Warnung</string>
-	<string name="unset_global">%1$s bekommt nirgends einen Wert, also ist sein Inhalt unbestimmt; schreibe = %2$s</string>
+	<string name="unset_global">%1$s hat keinen Wert: schreibe = %2$s; sein Inhalt ist unbestimmt</string>
 	<string name="passes_starts_from">Startet mit</string>
 	<string name="passes_reads">Liest</string>
 	<string name="passes_microphone">Mikrofon</string>
