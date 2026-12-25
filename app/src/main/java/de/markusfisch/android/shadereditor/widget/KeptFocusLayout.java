@@ -17,12 +17,14 @@ import androidx.recyclerview.widget.RecyclerView;
  * has the focus gives it to its first row. But the row that goes gives it
  * to the window: here the list takes it before, for the nearest row. The
  * place that is saved holds the row with the focus too. Whatever row gets
- * the focus here is wholly in sight.
+ * the focus here is wholly in sight. A place put back among fewer rows than
+ * it was saved among is the end of the list.
  */
 public class KeptFocusLayout extends GridLayoutManager {
 	private static final String PLACE = "place";
 	private static final String FOCUSED = "focused";
 	private static final String FOCUSED_AT = "focused_at";
+	private static final String LAST = "last";
 
 	private final RecyclerView list;
 	// Where the row was that went with the focus, until the rows stand.
@@ -32,6 +34,8 @@ public class KeptFocusLayout extends GridLayoutManager {
 	private long wanted = RecyclerView.NO_ID;
 	// Whether a place was put back that is not laid out yet.
 	private boolean restoring;
+	// The last row that was in sight in that place.
+	private int last = RecyclerView.NO_POSITION;
 
 	public KeptFocusLayout(@NonNull RecyclerView list) {
 		super(list.getContext(), 1);
@@ -78,6 +82,7 @@ public class KeptFocusLayout extends GridLayoutManager {
 		boolean has = wanted == RecyclerView.NO_ID && row != null;
 		state.putLong(FOCUSED, has ? list.getChildItemId(row) : wanted);
 		state.putInt(FOCUSED_AT, has ? getPosition(row) : gone);
+		state.putInt(LAST, restoring ? last : findLastVisibleItemPosition());
 		return state;
 	}
 
@@ -90,6 +95,7 @@ public class KeptFocusLayout extends GridLayoutManager {
 		saved.setClassLoader(RecyclerView.class.getClassLoader());
 		wanted = saved.getLong(FOCUSED);
 		gone = saved.getInt(FOCUSED_AT);
+		last = saved.getInt(LAST, RecyclerView.NO_POSITION);
 		restoring = true;
 		super.onRestoreInstanceState(BundleCompat.getParcelable(saved, PLACE,
 				Parcelable.class));
@@ -100,6 +106,10 @@ public class KeptFocusLayout extends GridLayoutManager {
 			RecyclerView.State state) {
 		View row = getFocusedChild();
 		int at = row != null ? getPosition(row) : RecyclerView.NO_POSITION;
+		// Else a place beyond the rows is the top.
+		if (restoring && getItemCount() > 0 && last >= getItemCount()) {
+			scrollToPosition(getItemCount() - 1);
+		}
 		super.onLayoutChildren(recycler, state);
 		// Not laid out again, or without what had the focus in it.
 		if (row != null && (row.getParent() == null || !row.hasFocus())) {
@@ -156,6 +166,7 @@ public class KeptFocusLayout extends GridLayoutManager {
 		super.onLayoutCompleted(state);
 		View next = next();
 		restoring = false;
+		last = RecyclerView.NO_POSITION;
 		if (next != null && list.hasFocus()) {
 			next.requestFocus();
 		}
