@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
@@ -14,6 +15,9 @@ import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.view.View;
 import android.widget.TextView;
+
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import org.junit.After;
 import org.junit.Before;
@@ -54,6 +58,54 @@ public class ZipOpeningTest {
 	public void start() {
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			latch.await();
+		} catch (InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static BottomSheetDialog chooser() {
+		return (BottomSheetDialog) ShadowDialog.getLatestDialog();
+	}
+
+	private static void backAndSwipe() {
+		chooser().onBackPressed();
+		chooser().getBehavior().setState(BottomSheetBehavior.STATE_HIDDEN);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	@Test
+	public void onlyCancelEndsARunningUnpack() {
+		CountDownLatch go = new CountDownLatch(1);
+		byte[] zip = tide();
+		try {
+			// Chosen before the ZIP is read, so that it stays busy.
+			share(uri, () -> {
+				await(go);
+				return new ByteArrayInputStream(zip);
+			});
+			awaitChooser();
+			inChooser(R.id.chooser_use).performClick();
+			backAndSwipe();
+			assertTrue(chooser().isShowing());
+			// Collapsed it would be where it is.
+			assertEquals(chooser().getBehavior().getMaxHeight(),
+					chooser().getBehavior().getPeekHeight());
+			screen.recreate();
+			until("the chooser is back",
+					() -> inChooser(R.id.chooser_cancel) != null);
+			backAndSwipe();
+			assertTrue(chooser().isShowing());
+			inChooser(R.id.chooser_cancel).performClick();
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			assertNull(inChooser(R.id.chooser_use));
+		} finally {
+			go.countDown();
+		}
 	}
 
 	@After
@@ -228,6 +280,27 @@ public class ZipOpeningTest {
 		until("the ZIP is forgotten", () -> ReflectionHelpers.getStaticField(
 				ZipOpening.class, "job") == null);
 		assertFalse(new File(library(), "Low tide").exists());
+	}
+
+	@Test
+	public void aRefusalAfterATapOnTheHandleStaysInSight() {
+		share(tide());
+		awaitChooser();
+		assertTrue(library().setWritable(false));
+		try {
+			inChooser(R.id.chooser_use).performClick();
+			// What the handle does where it cannot hide the sheet.
+			chooser().getBehavior().setState(
+					BottomSheetBehavior.STATE_COLLAPSED);
+			until("the unpack is refused", () -> {
+				TextView why = inChooser(R.id.chooser_refused);
+				return why.getText().toString().contains("was not unpacked");
+			});
+			assertEquals(BottomSheetBehavior.STATE_EXPANDED,
+					chooser().getBehavior().getState());
+		} finally {
+			assertTrue(library().setWritable(true));
+		}
 	}
 
 	@Test

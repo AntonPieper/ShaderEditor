@@ -317,7 +317,11 @@ final class FolderChooser {
 				? ViewCompat.ACCESSIBILITY_LIVE_REGION_NONE
 				: ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
 		busy = true;
-		dialog.setCanceledOnTouchOutside(false);
+		// Neither Back, nor a touch outside, nor a swipe.
+		dialog.setCancelable(false);
+		// Collapsed where it is expanded: without a swipe or the handle
+		// taking Cancel out of sight.
+		dialog.getBehavior().setPeekHeight(dialog.getBehavior().getMaxHeight());
 		use.setEnabled(false);
 		refused.setText(says);
 		refused.setVisibility(View.VISIBLE);
@@ -342,7 +346,11 @@ final class FolderChooser {
 	/** Say why the folder shown cannot be used after all. */
 	void refuse(@NonNull String why) {
 		busy = false;
-		dialog.setCanceledOnTouchOutside(true);
+		dialog.setCancelable(true);
+		// Collapsed by the handle while busy, it would slide down now.
+		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+		dialog.getBehavior().setPeekHeight(
+				BottomSheetBehavior.PEEK_HEIGHT_AUTO);
 		ViewCompat.setAccessibilityLiveRegion(refused,
 				ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
 		use.setEnabled(false);
