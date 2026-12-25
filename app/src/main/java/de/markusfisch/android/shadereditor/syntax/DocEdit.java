@@ -416,6 +416,9 @@ public final class DocEdit {
 		String[] all = (code ? withoutFences(text, n, at) : text)
 				.split("\n", -1);
 		int width = widest();
+		// Whether n has the ticks of a fence, which keep their line.
+		boolean edge = !code && all.length > 1 &&
+				fenced[n] != (n > first && fenced[n - 1]);
 		String fence = null;
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < all.length; ++i) {
@@ -425,7 +428,8 @@ public final class DocEdit {
 			String ticks = code || all.length == 1 ? null : fence != null
 					? MarkdownRender.closes(line, fence) ? fence : null
 					: MarkdownRender.fence(line);
-			if (i == 0 && ticks != null && at > words[n]) {
+			if (i == 0 && (ticks != null || edge && !line.isEmpty()) &&
+					at > words[n]) {
 				// A fence has a line of its own.
 				sb.append('\n').append(prefix);
 			} else if (i == 0 && !line.isEmpty() && joins(at)) {
@@ -449,7 +453,8 @@ public final class DocEdit {
 			} else {
 				sb.append(line);
 			}
-			if (ticks != null && i == all.length - 1 && at < end[n]) {
+			if (i == all.length - 1 && at < end[n] && (ticks != null ||
+					edge && at == words[n] && !line.isEmpty())) {
 				sb.append('\n').append(prefix);
 			}
 		}

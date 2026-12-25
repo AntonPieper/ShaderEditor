@@ -357,6 +357,16 @@ public class DocEditTest {
 	}
 
 	@Test
+	public void ticksKeepTheirLine() {
+		String code = "/// ```\n/// a\n/// ```\n///\n/// z";
+		assertEquals("/// b\n/// c\n/// |" + code.substring(4),
+				after("/// |" + code.substring(4), "b\nc"));
+		assertEquals(code.replace("a\n/// ```",
+				"a\n/// ```\n/// b\n/// c|"),
+				after(code.replace("a\n/// ```", "a\n/// ```|"), "b\nc"));
+	}
+
+	@Test
 	public void aBlockWithoutStarsGetsNone() {
 		assertEquals("/**\n  a\n\n  - b\n  - c|\n*/",
 				after("/**\n  a\n\n  |\n*/", "- b\n- c"));
