@@ -1229,4 +1229,10 @@
 	<string name="said_notifications_off">Die App hat keinen Zugriff auf Benachrichtigungen; starte den Shader einmal in der App, um den Zugriff zu erlauben</string>
 	<string name="said_microphone_ask">Die App darf nicht mit dem Mikrofon aufnehmen; starte den Shader einmal in der App, um es zu erlauben</string>
 	<string name="said_microphone_permission">Die App darf das Mikrofon nicht benutzen</string>
+	<string name="said_snapshot_has_errors">der Shader hat Fehler; behebe sie zuerst</string>
+	<string name="said_snapshot_tuning">eine Zahl wird gerade justiert; schließe das zuerst ab</string>
+	<string name="said_snapshot_not_made">die Kopie fürs Hintergrundbild lässt sich nicht anlegen</string>
+	<string name="said_snapshot_not_copied">%1$s lässt sich nicht kopieren: %2$s</string>
+	<string name="said_snapshot_not_published">die Kopie fürs Hintergrundbild lässt sich nicht speichern</string>
+	<string name="said_snapshot_not_removed">die Kopie fürs Hintergrundbild lässt sich nicht entfernen</string>
 </resources>

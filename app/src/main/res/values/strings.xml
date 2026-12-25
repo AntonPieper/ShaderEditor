@@ -1222,4 +1222,11 @@
 	<string name="said_notifications_off">Notification access is off; run this shader in the app once to turn it on</string>
 	<string name="said_microphone_ask">The microphone may not record; run this shader in the app once to allow it</string>
 	<string name="said_microphone_permission">The microphone permission is missing</string>
+	<string name="said_snapshot_has_errors">the shader has errors; fix them first</string>
+	<string name="said_snapshot_tuning">a number is being tuned; finish tuning first</string>
+	<string name="said_snapshot_not_made">the snapshot cannot be made</string>
+	<string name="said_snapshot_not_copied">%1$s cannot be copied: %2$s</string>
+	<string name="said_snapshot_not_published">the snapshot cannot be published</string>
+	<string name="said_snapshot_not_removed">the snapshot of the wallpaper cannot be removed</string>
+	<string name="said_reason" translatable="false">%1$s</string>
 </resources>

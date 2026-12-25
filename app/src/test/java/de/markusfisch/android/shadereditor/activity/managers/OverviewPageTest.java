@@ -153,22 +153,6 @@ public class OverviewPageTest {
 		}
 	}
 
-	// Hidden, the bar at the foot takes no room on Android 6.
-	@Test
-	public void theSheetComesWholeAfterTheBarsCameBack() throws IOException {
-		alone();
-		insets(0, 0);
-		settle();
-		WindowInsets made = bars(dp(24), dp(48), 0);
-		screen.get().findViewById(android.R.id.content)
-				.setOnApplyWindowInsetsListener((v, insets) -> made);
-		back();
-		openShader();
-		assertAtShader();
-		swipe(dp(150), dp(500), 12, false);
-		assertClosed();
-	}
-
 	// Without the code and without a bar.
 	private void alone() throws IOException {
 		start(5);

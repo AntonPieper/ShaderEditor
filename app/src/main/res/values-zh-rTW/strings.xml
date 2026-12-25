@@ -1174,4 +1174,10 @@
 	<string name="said_notifications_off">應用程式沒有通知存取權；在應用程式裡執行一次這個著色器即可開啟</string>
 	<string name="said_microphone_ask">應用程式還不能錄音；在應用程式裡執行一次這個著色器即可授權</string>
 	<string name="said_microphone_permission">應用程式沒有麥克風權限</string>
+	<string name="said_snapshot_has_errors">著色器有錯誤；請先修正</string>
+	<string name="said_snapshot_tuning">正在微調一個數值；請先完成</string>
+	<string name="said_snapshot_not_made">無法建立桌布用的副本</string>
+	<string name="said_snapshot_not_copied">無法複製 %1$s：%2$s</string>
+	<string name="said_snapshot_not_published">無法儲存桌布用的副本</string>
+	<string name="said_snapshot_not_removed">無法刪除桌布用的副本</string>
 </resources>

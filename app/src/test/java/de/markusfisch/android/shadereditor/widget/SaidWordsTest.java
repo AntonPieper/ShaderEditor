@@ -30,6 +30,10 @@ public class SaidWordsTest {
 				"zh-rTW"}) {
 			RuntimeEnvironment.setQualifiers(language);
 			for (var kind : Said.Kind.values()) {
+				if (kind == Said.Kind.REASON) {
+					// Passed on as it was given.
+					continue;
+				}
 				var said = Said.of(kind, "Q1x", "Q2x");
 				String words = SaidWords.of(context(), said);
 				assertNotEquals(language + " " + kind, said.english(), words);

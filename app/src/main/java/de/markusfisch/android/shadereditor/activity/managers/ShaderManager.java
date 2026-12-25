@@ -910,6 +910,7 @@ public class ShaderManager implements OpenItem {
 		}
 		selectedShaderId = shaderId;
 		this.quality = quality;
+		shaderViewManager.forgetWaiting();
 		editorFragment.setText(text);
 		title = toolbarTitle;
 		titleListener.run();
