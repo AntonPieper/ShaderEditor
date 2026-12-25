@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
@@ -339,6 +340,12 @@ final class CodeViewSourceEditor {
 			@Override
 			public FileLinks links() {
 				return links;
+			}
+
+			@Nullable
+			@Override
+			public Said said(@NonNull String message) {
+				return view.said(message);
 			}
 
 			@NonNull

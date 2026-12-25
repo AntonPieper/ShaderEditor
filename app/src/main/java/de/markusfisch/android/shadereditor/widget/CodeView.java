@@ -84,6 +84,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.TextInput;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.resource.Resources;
 
 // Shows a Document: the lines on screen in the colours of its LineStyles, their
@@ -940,6 +941,12 @@ public class CodeView extends View {
 		List<String> said = worded(messages);
 		said.set(0, withLocated(line, said.get(0)));
 		return TextUtils.join("\n", said);
+	}
+
+	/** What a marked message says, or null for one without a kind. */
+	@Nullable
+	public Said said(@NonNull String message) {
+		return marks == null ? null : marks.said(message);
 	}
 
 	// The reader's words; the marks and their fixes go by the messages.

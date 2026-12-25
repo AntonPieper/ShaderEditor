@@ -137,7 +137,7 @@ public final class LineMarks {
 		List<ProjectDiagnostic> all = new ArrayList<>(diagnostics);
 		for (String message : missing) {
 			all.add(new ProjectDiagnostic(Severity.WARNING, message, null,
-					open + 1));
+					open + 1, message, said.get(message)));
 		}
 		return all;
 	}

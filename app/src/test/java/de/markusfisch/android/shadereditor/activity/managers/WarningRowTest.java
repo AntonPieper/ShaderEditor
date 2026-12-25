@@ -16,6 +16,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
@@ -30,6 +31,7 @@ import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -40,8 +42,9 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 public class WarningRowTest {
 	private static final String UNSET = "float open_;\n" +
 			"void main() { gl_FragColor = vec4(open_); }\n";
-	private static final String TIM =
-			"Nothing provides tim, so it reads zero; did you mean time?";
+	// As the engine says it, whose button takes the end of the message.
+	private static final Said TIM =
+			Said.of(Said.Kind.MEANT_ZERO, "tim", "time");
 
 	@Rule
 	public final StateWorld world = new StateWorld();
@@ -86,6 +89,22 @@ public class WarningRowTest {
 		settle();
 		assertEquals(0, marks().open());
 		assertEquals(below, secondLine(), 0);
+	}
+
+	// Held over from its message alone, it would be English again.
+	@Test
+	public void aHeldOverWarningStaysGerman() throws IOException {
+		RuntimeEnvironment.setQualifiers("+de");
+		start("uniform float tim;\nvoid main() { gl_FragColor=vec4(tim); }\n");
+		report(warns(TIM, 1));
+		settle();
+		code().openRow(0);
+		String german = rowText();
+		assertTrue(german, german.startsWith("Nichts liefert tim"));
+		// The early report, which leaves the late warnings out.
+		screen().onInfoLog(List.of());
+		assertEquals(0, marks().open());
+		assertEquals(german, rowText());
 	}
 
 	@Test
@@ -159,8 +178,7 @@ public class WarningRowTest {
 	@Test
 	public void theSecondWarningOfALineKeepsItsAdvice() throws IOException {
 		start("uniform float tim, dat;\nvoid main() { }\n");
-		report(warns("Nothing provides dat, so it reads zero; " +
-				"did you mean date?", 1), warns(TIM, 1));
+		report(warns(Said.of(Said.Kind.MEANT_ZERO, "dat", "date"), 1), warns(TIM, 1));
 		code().openRow(0);
 		assertTrue(rowText(), rowText().contains("did you mean time?"));
 		assertEquals("Use date", code().fixesOf(0).get(0).labels().get(0));
@@ -229,9 +247,9 @@ public class WarningRowTest {
 		return StateWorld.field(world.activity(), "shaderViewManager");
 	}
 
-	private static ProjectDiagnostic warns(String message, int line) {
+	private static ProjectDiagnostic warns(Said said, int line) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
-				message, ProjectPath.of("Grey/main.frag"), line);
+				said, ProjectPath.of("Grey/main.frag"), line);
 	}
 
 	private static ProjectDiagnostic error(String message, int line) {
