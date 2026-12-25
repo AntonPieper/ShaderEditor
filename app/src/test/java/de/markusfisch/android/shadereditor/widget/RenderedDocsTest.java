@@ -424,6 +424,50 @@ public class RenderedDocsTest {
 		}
 	}
 
+	// Below the text there is room, which belongs to its last line.
+	@Test
+	@Config(sdk = {23, 35}, shadows = NoMagnifier.class)
+	public void aTouchBelowACommentThatEndsTheTextOpensIt() {
+		for (String text : new String[]{"float a;\n/** One\n * two\n */",
+				"float a;\n/// One\n///\n/// two", "/// One\n/// two"}) {
+			for (int way = 0; way < 4; ++way) {
+				int scroll = 0;
+				for (float below : new float[]{2, 50, 400}) {
+					show(text);
+					int last = document.text().lineCount() - 1;
+					var page = view.docs().hiding(last);
+					int first = page.from();
+					float end = y(first) + page.height();
+					float y = end + below;
+					switch (way) {
+						case 0 -> tap(300, y);
+						case 1 -> {
+							tap(300, y);
+							tap(300, y);
+						}
+						case 2 -> {
+							press(300, y);
+							touch(MotionEvent.ACTION_MOVE, 200, y - 30);
+							touch(MotionEvent.ACTION_UP, 200, y - 30);
+						}
+						default -> {
+							mouse(MotionEvent.ACTION_DOWN, 300, y);
+							mouse(MotionEvent.ACTION_MOVE, 200, y - 30);
+							mouse(MotionEvent.ACTION_UP, 200, y - 30);
+						}
+					}
+					assertFalse(text + " " + way, isHidden(last));
+					int at = document.text().lineOf(
+							document.selection().anchor());
+					assertTrue(at >= first && at <= last);
+					scroll = below == 2 ? view.getScrollY() : scroll;
+					assertEquals("however far below", scroll,
+							view.getScrollY());
+				}
+			}
+		}
+	}
+
 	@Test
 	public void anEditMeanwhileLaysThemOutAgain() {
 		show("float a;\n");
