@@ -262,7 +262,7 @@ public final class WallpaperSnapshots {
 					refused.refusal() != ProjectStore.Refusal.CONFLICT) {
 				delete(folder);
 				return Said.of(Said.Kind.SNAPSHOT_NOT_COPIED,
-						path.toString(), refused.reason());
+						path.toString(), refused.said());
 			}
 		}
 		// Published in one rename; whoever reads sees the old one or the new one

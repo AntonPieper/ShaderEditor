@@ -46,8 +46,8 @@ public class DuplicateKeepsLooksTest {
 		}, done -> written[0] = true);
 		until("the file", () -> written[0]);
 		String[] kept = {"?", "?"};
-		projects.setQuality(path, .5f, problem -> kept[0] = problem);
-		projects.setFrameRateLimit(path, 9, problem -> kept[1] = problem);
+		projects.setQuality(path, .5f, problem -> kept[0] = problem == null ? null : problem.english());
+		projects.setFrameRateLimit(path, 9, problem -> kept[1] = problem == null ? null : problem.english());
 		until("the looks", () -> kept[0] == null && kept[1] == null);
 
 		NavigationDrawer drawer =

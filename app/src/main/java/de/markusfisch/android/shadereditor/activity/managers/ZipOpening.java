@@ -255,7 +255,7 @@ final class ZipOpening {
 					} else if (folder == null) {
 						// It can go into another folder.
 						of.into = null;
-						of.refused = Said.reason(result.problem());
+						of.refused = result.problem();
 					} else {
 						of.done = result;
 						projects.discard(of.zip);

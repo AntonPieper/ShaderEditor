@@ -191,7 +191,7 @@ public class AppTexturesTest {
 				folder, BARE);
 		assertNull(brought.text());
 		assertEquals("noise", brought.name());
-		assertEquals("the folder is read-only", brought.problem());
+		assertEquals("the folder is read-only", brought.problem().english());
 		assertTrue(folder.files.isEmpty());
 	}
 
@@ -203,7 +203,7 @@ public class AppTexturesTest {
 				path -> new ProjectFiles.Failed("it was removed"), folder,
 				BARE);
 		assertNull(brought.text());
-		assertEquals("it was removed", brought.problem());
+		assertEquals("it was removed", brought.problem().english());
 		assertTrue(folder.files.isEmpty());
 	}
 
@@ -223,7 +223,7 @@ public class AppTexturesTest {
 		AppTextures.Brought brought = bring("uniform sampler2D noise;",
 				folder, BARE);
 		assertNull(brought.text());
-		assertEquals("it cannot be opened", brought.problem());
+		assertEquals("it cannot be opened", brought.problem().english());
 	}
 
 	@Test
@@ -233,7 +233,7 @@ public class AppTexturesTest {
 		AppTextures.Brought brought = bring("uniform sampler2D noise;",
 				folder, BARE);
 		assertNull(brought.text());
-		assertEquals("permission was lost", brought.problem());
+		assertEquals("permission was lost", brought.problem().english());
 		assertTrue(folder.written.isEmpty());
 	}
 

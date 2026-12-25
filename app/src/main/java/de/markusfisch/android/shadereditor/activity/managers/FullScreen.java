@@ -82,6 +82,8 @@ public final class FullScreen {
 	};
 	private Runnable onTouched = () -> {
 	};
+	private Runnable onDown = () -> {
+	};
 	// Over everything else, which cannot be open while the picture is
 	// alone but for a page to go back to: registered last, see registerBack.
 	private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
@@ -155,6 +157,7 @@ public final class FullScreen {
 			if (action == MotionEvent.ACTION_DOWN) {
 				took[0] = false;
 				atEdge[0] = isAtEdge(event);
+				onDown.run();
 			}
 			took[0] |= state.active && touchBar(event);
 			// A tap for the bar, or a stroke for Back, was not meant for the
@@ -207,8 +210,12 @@ public final class FullScreen {
 				y >= picture.getHeight() - edges.bottom;
 	}
 
-	/** Take what hears that a finger did something in the shader. */
-	void setOnTouched(@NonNull Runnable touched) {
+	/**
+	 * Take what hears that a finger came down on the shader, and that it
+	 * did something there.
+	 */
+	void setOnTouched(@NonNull Runnable down, @NonNull Runnable touched) {
+		onDown = down;
 		onTouched = touched;
 	}
 

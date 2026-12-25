@@ -61,7 +61,7 @@ public final class OwnNumbers {
 		for (SourceAssembly.Dependency used : read.dependencies()) {
 			if (!used.marks() &&
 					ProjectFiles.isNoMemory(read.read(used.path()))) {
-				throw new OutOfMemoryError(ProjectFiles.NO_MEMORY);
+				throw new OutOfMemoryError(ProjectFiles.NO_MEMORY.english());
 			}
 		}
 		// Not the pictures, which would be held until a copy is written.
