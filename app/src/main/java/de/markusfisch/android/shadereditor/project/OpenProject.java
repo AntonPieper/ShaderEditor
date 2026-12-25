@@ -2223,7 +2223,9 @@ public final class OpenProject {
 					}
 					release(held, null);
 					// What a timer left out meanwhile.
-					held.keySet().forEach(this::flush);
+					for (FileRecord record : held.keySet()) {
+						flush(record);
+					}
 					done.done(new NoUndo(path));
 				} else if (deletion.change()
 						instanceof ProjectStore.Refused failed) {
