@@ -6,6 +6,7 @@ import java.util.BitSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -231,6 +232,31 @@ public final class BuiltTrees implements BuiltLines {
 					new AtomicReference<>()));
 		}
 		return built;
+	}
+
+	// A warning for every global a program reads that nothing gives a value
+	// (ShaderTree.unsetGlobals), at its declaration and each once; sentence
+	// takes its name and its zero. Null once not wanted, which is asked
+	// before every program.
+	List<ProjectDiagnostic> unsetGlobals(String sentence,
+			OpenProject.Wanted wanted) {
+		List<ProjectDiagnostic> found = new ArrayList<>();
+		for (Program program : programs) {
+			if (!wanted.wanted()) {
+				return null;
+			}
+			for (ShaderTree.Unset global : program.tree.unsetGlobals()) {
+				Place at = program.place(global.at(), global.at());
+				if (at != null) {
+					found.add(new ProjectDiagnostic(
+							ProjectDiagnostic.Severity.WARNING,
+							String.format(Locale.ROOT, sentence,
+									global.name(), global.zero()),
+							at.file(), at.line() + 1));
+				}
+			}
+		}
+		return ProjectDiagnostic.distinct(found);
 	}
 
 	// Without the trees, so that what keeps it does not keep them.

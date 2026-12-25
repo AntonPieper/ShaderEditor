@@ -91,6 +91,11 @@ public final class ProjectFileManager {
 		default void onTapLeft(@NonNull ProjectFile file, @NonNull Text text) {
 		}
 
+		// What the engine has stands for the build just made: no picture
+		// of it follows.
+		default void onStands() {
+		}
+
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
 
@@ -685,6 +690,7 @@ public final class ProjectFileManager {
 		editor.setBuilt(lines != null ? lines.off(at, language) : null,
 				prepared.texts().get(at), language, located);
 		if (stands) {
+			listener.onStands();
 			return;
 		}
 		int number = ++handed;
@@ -802,6 +808,23 @@ public final class ProjectFileManager {
 		}
 		int gles = manager.getDeviceConfigurationInfo().reqGlEsVersion;
 		return CompiledSource.language(gles >> 16, gles & 0xffff);
+	}
+
+	// Once the picture of a build is there: what its texts tell that the
+	// engine does not. done hears nothing of a build that moved on.
+	public void readWarnings(
+			@NonNull FileTexts.Callback<List<ProjectDiagnostic>> done) {
+		ProjectFile shown = file;
+		if (shown == null || build == null) {
+			return;
+		}
+		shown.getProject().unsetGlobals(build,
+				activity.getString(R.string.unset_global), found -> {
+					if (file != null &&
+							file.getProject() == shown.getProject()) {
+						done.done(found);
+					}
+				});
 	}
 
 	public void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics) {

@@ -72,6 +72,11 @@ public class ReboundPicturesTest {
 				++waiting;
 			}
 
+			// Who counts is not told twice.
+			@Override
+			public void again(@NonNull Row row, @NonNull Runnable ready) {
+			}
+
 			@Override
 			public void unwant(@NonNull Row row) {
 				--waiting;

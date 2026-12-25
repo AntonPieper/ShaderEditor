@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -913,7 +914,9 @@ final class FolderBrowser {
 				listing.subtitle() != null
 						? View.VISIBLE
 						: hasLine ? View.INVISIBLE : View.GONE);
+		adapter(list).setOf(Arrays.asList(folder, level));
 		adapter(list).setQuery(finding ? search.query() : null);
+		adapter(list).setPlaceComes(pendingScroll != null);
 		boolean tiles = host.showsPictures();
 		adapter(list).setTiles(tiles);
 		adapter(list).setOrder(tiles && hasLine
@@ -1149,6 +1152,14 @@ final class FolderBrowser {
 				var path = ProjectPath.parse(at.key());
 				if (id != null && project != null && path.isSuccess()) {
 					imageFaces.want(id, project, path.value(), ready);
+				}
+			}
+
+			// Community counts who waits and asks again by itself.
+			@Override
+			public void again(@NonNull Row row, @NonNull Runnable ready) {
+				if (!isOther(row)) {
+					want(row, ready);
 				}
 			}
 

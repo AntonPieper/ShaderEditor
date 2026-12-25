@@ -176,4 +176,8 @@
 		<item quantity="other">%d more conflicts</item>
 	</plurals>
 	<string name="git_marks_are_text">These marks belong to the text</string>
+	<string name="git_community_new">New Community entry on GitHub</string>
+	<string name="git_community_mine">My Community entry on GitHub</string>
+	<string name="git_community_never_pushed">Nothing is pushed yet, so others will see nothing.</string>
+	<string name="git_community_not_pushed">Not everything is pushed, so others will see the old version.</string>
 </resources>

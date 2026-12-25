@@ -1463,9 +1463,10 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// Whether the drawer is out of sight and opens at home the next time. One
-	// just told to open on an unpacked folder is not seen yet.
+	// just told to open on an unpacked folder is not seen yet, and one made
+	// again after a turn keeps its place until it is opened.
 	private boolean startsAtHome() {
-		return !showsUnpacked && !panel.isShown();
+		return !showsUnpacked && !panel.isShown() && !browser.wasRestored();
 	}
 
 	// Goes to where the file in the editor is, or where it was tapped on.
