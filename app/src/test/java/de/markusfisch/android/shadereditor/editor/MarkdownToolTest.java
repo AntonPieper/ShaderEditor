@@ -145,6 +145,39 @@ public class MarkdownToolTest {
 		assertEquals(after, shown(document));
 	}
 
+	@Test
+	public void theEmptyItemAtTheEndGoes() {
+		assertDropped("- one\n- ", "", "- one");
+		assertDropped("- one\n- \n", "", "- one\n");
+		assertDropped("2. a\n3. ", "", "2. a");
+		assertDropped("text\n\n- ", "text", "text");
+		// The one filled and the new one behind it.
+		assertDropped("- a\n- b\n- \n", "- a\n- \n", "- a\n- b\n");
+		// Added on an empty last line, which stays.
+		assertDropped("A\n\n- ", "A\n\n", "A\n\n");
+	}
+
+	@Test
+	public void whatOnlyLooksLikeAnEmptyItemStays() {
+		assertStays("Made in\n\n2024. ", "");
+		assertStays("```\nfoo\n- ", "");
+		assertStays("Title\n-", "");
+		assertStays("- - - ", "");
+		// The text came with it.
+		assertStays("- a\n- ", "- a\n- \nTail\n");
+	}
+
+	private static void assertDropped(String typed, String before,
+			String left) {
+		Document document = new Document(Text.of(typed));
+		MarkdownTool.dropEmptyItem(document, before);
+		assertEquals(left, document.text().toString());
+	}
+
+	private static void assertStays(String typed, String before) {
+		assertDropped(typed, before, typed);
+	}
+
 	private static void assertApply(MarkdownTool tool, String before,
 			String after) {
 		Document document = at(before);

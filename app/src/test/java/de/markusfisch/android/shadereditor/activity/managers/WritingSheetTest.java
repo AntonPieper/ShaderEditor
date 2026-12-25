@@ -560,6 +560,23 @@ public class WritingSheetTest {
 	}
 
 	@Test
+	public void doneWithNothingTypedSinceAddsNoSecondCopy() {
+		openReadme();
+		Document file = readme();
+		written().select(written().text().length(), written().text().length());
+		type("- one");
+		enter();
+		screen.pause().stop();
+		file.replace(file.text().length(), file.text().length(),
+				Text.of("theirs\n"));
+		String theirs = file.text().toString();
+		screen.restart().resume();
+		settle();
+		done();
+		assertEquals(theirs, file.text().toString());
+	}
+
+	@Test
 	public void typingOnTheLastLineOfAReadmeKeepsItsLineEnd()
 			throws IOException {
 		openReadme();

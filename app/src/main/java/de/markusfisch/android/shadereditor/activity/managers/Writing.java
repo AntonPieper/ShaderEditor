@@ -4,10 +4,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -57,10 +56,6 @@ public final class Writing {
 	private final int index;
 	// Lets the file leave memory again.
 	private final Runnable release;
-	// An item without words at the end, as Enter leaves it for the next.
-	private static final Pattern EMPTY_ITEM = Pattern.compile(
-			"(?:^|\\n)[ \\t]*(?:[-*+]|\\d{1,9}[.)])[ \\t]+(?=\\s*$)");
-
 	// The file's state once this wrote it, or -1.
 	private int state = -1;
 
@@ -114,12 +109,21 @@ public final class Writing {
 				offset < 0 ? text.length() : offset);
 	}
 
-	/** Done: the item that got no words goes, unless it came with the text. */
+	/** Done: an item at the end that got no words goes. */
 	void done() {
-		Matcher item = EMPTY_ITEM.matcher(markdown.text().toString());
-		if (item.find() && !EMPTY_ITEM.matcher(opened).find()) {
-			markdown.replace(item.start(), item.end(), Text.EMPTY);
+		Document file = project.document(path);
+		// With nothing typed since it was kept, what somebody else made of
+		// it meanwhile stays as it is.
+		if (file != null && (!markdown.text().toString().equals(seen) ||
+				holds(file.text().toString()))) {
+			MarkdownTool.dropEmptyItem(markdown, opened);
 		}
+	}
+
+	// Whether the file still has what was written last.
+	private boolean holds(String text) {
+		return whole ? text.equals(standing)
+				: standing == null || find(text) != null;
 	}
 
 	/** Nothing more will be kept. */
@@ -167,8 +171,7 @@ public final class Writing {
 		// Where the file still has what was written last, that is all there
 		// is to compare with. Where somebody else changed that, only what
 		// was typed is added.
-		boolean holds = whole ? text.equals(standing)
-				: standing == null || find(text) != null;
+		boolean holds = holds(text);
 		if (now.equals(holds ? written : opened) ||
 				!holds && now.trim().isEmpty()) {
 			seen = typed;
