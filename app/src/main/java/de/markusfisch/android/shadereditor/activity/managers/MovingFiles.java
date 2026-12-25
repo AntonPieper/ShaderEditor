@@ -6,8 +6,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
@@ -33,6 +35,7 @@ final class MovingFiles {
 		// Those chosen that moved, as they were called: fewer than chosen
 		// where one went, and two for one rename of X.frag and X.vert.
 		final List<ProjectPath> moved = new ArrayList<>();
+		final Map<Document, Set<Integer>> rewritten = new HashMap<>();
 	}
 
 	/** Several moves under way to the folder of level, called name. */
@@ -158,6 +161,7 @@ final class MovingFiles {
 		var rename = new RenameReferences.Rename(job.key, project, path, to,
 				beside != null ? job.now(beside) : null);
 		rename.of = job.paths.size() > 1 ? job.moves : null;
+		rename.rewritten = job.moves.rewritten;
 		RenameReferences.load(project, named, rename, () ->
 				rename.run(change -> {
 			if (change instanceof OpenProject.Renamed) {

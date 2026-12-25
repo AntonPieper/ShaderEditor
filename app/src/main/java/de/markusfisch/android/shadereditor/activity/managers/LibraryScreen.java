@@ -1047,7 +1047,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onDestroy() {
-		model.setLooked(look != null ? look.place() : null);
+		// One still being read, as after a quick second turn, goes on too.
+		LookSheet.Place coming = links.coming();
+		model.setLooked(coming != null || look == null
+				? coming : look.place());
 		closeLook();
 		Bundle left = new Bundle();
 		onSaveInstanceState(left);
@@ -2769,6 +2772,13 @@ public final class LibraryScreen implements ShaderScreen {
 	// The snackbar's action, some time after it was offered: what runs may
 	// be another file by now, which must not become the wallpaper.
 	private void updateRunningWallpaper(@NonNull ProjectPath offered) {
+		if (open instanceof ProjectFile file) {
+			// What runs is known once the files are read.
+			file.getProject().whenRefreshed(() -> updateIfRuns(offered));
+		}
+	}
+
+	private void updateIfRuns(@NonNull ProjectPath offered) {
 		ProjectPath running = open instanceof ProjectFile file
 				? file.getProject().running()
 				: null;

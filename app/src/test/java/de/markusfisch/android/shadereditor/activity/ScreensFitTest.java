@@ -30,6 +30,7 @@ import androidx.preference.PreferenceManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.snackbar.Snackbar;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -47,6 +48,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -676,15 +678,76 @@ public class ScreensFitTest {
 	// Looked for after each round of the app's work, for as many rounds as no
 	// chain of it is long; then it is never there.
 	private <T> T await(Supplier<T> look) {
+		// Each state of the messages in turn: one that came and went has left
+		// none at the end.
+		List<String> messages = new ArrayList<>();
 		for (int round = 0; round < ROUNDS; ++round) {
 			idle();
 			T found = look.get();
 			if (found != null) {
 				return found;
 			}
+			String now = messages();
+			if (messages.isEmpty() ||
+					!messages.get(messages.size() - 1).endsWith(now)) {
+				messages.add("round " + round + ": " + now);
+			}
 			work();
 		}
-		throw new AssertionError("never there: " + dump());
+		throw new AssertionError("never there, " + messages + ": " + dump());
+	}
+
+	// What tells why a message with Undo does not show: it was made and
+	// waits behind another or is not shown, or it was not made; and whether
+	// what was deleted is set aside, so that Undo could be had.
+	private String messages() {
+		Object manager = ReflectionHelpers.callStaticMethod(
+				ReflectionHelpers.loadClass(getClass().getClassLoader(),
+						"com.google.android.material.snackbar.SnackbarManager"),
+				"getInstance");
+		List<String> aside = new ArrayList<>();
+		aside(screen.get().getFilesDir().getParentFile(), aside);
+		return "message kept " + message(screen.get().getWindow()
+				.getDecorView().getTag(R.id.message_kept)) +
+				", current " + record(manager, "currentSnackbar") +
+				", next " + record(manager, "nextSnackbar") +
+				"; set aside: " + aside;
+	}
+
+	private static String record(Object manager, String name) {
+		Object record = ReflectionHelpers.getField(manager, name);
+		if (record == null) {
+			return "none";
+		}
+		Object callback = ReflectionHelpers.<WeakReference<?>>getField(record,
+				"callback").get();
+		return callback == null ? "forgotten" : message(
+				ReflectionHelpers.getField(callback, "this$0"));
+	}
+
+	private static String message(Object bar) {
+		if (!(bar instanceof Snackbar snackbar)) {
+			return "none";
+		}
+		View view = snackbar.getView();
+		TextView text = view.findViewById(
+				com.google.android.material.R.id.snackbar_text);
+		return "'" + text.getText() + "' visibility " + view.getVisibility() +
+				(view.isAttachedToWindow() ? " attached" : " detached") +
+				(view.isLaidOut() ? " laid out" : " not laid out");
+	}
+
+	private static void aside(File folder, List<String> found) {
+		File[] files = folder.listFiles();
+		if (files == null) {
+			return;
+		}
+		for (File file : files) {
+			if (file.getName().startsWith(".shadereditor-deleted-")) {
+				found.add(file.getName());
+			}
+			aside(file, found);
+		}
 	}
 
 	// Until what the app's threads had to do is done and on the screen.

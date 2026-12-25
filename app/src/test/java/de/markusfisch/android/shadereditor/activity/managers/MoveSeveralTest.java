@@ -5,20 +5,17 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -91,16 +88,13 @@ public class MoveSeveralTest extends DrawerOnScreen {
 	private String undo() {
 		String before = said();
 		bar(com.google.android.material.R.id.snackbar_action).performClick();
-		for (int i = 0; i < 100; ++i) {
-			work();
+		Screens.until("something else than " + before, () -> {
 			String now = said();
-			if (now != null && !now.equals(before)) {
-				return now;
-			}
-			Shadows.shadowOf(Looper.getMainLooper())
-					.idleFor(Duration.ofMillis(50));
-		}
-		throw new AssertionError("nothing is told");
+			return now != null && !now.equals(before);
+		});
+		String told = said();
+		work();
+		return told;
 	}
 
 	private Set<String> on(String folder) {

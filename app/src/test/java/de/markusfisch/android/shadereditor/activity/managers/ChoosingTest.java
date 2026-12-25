@@ -237,21 +237,15 @@ public class ChoosingTest extends DrawerOnScreen {
 				undo() != null);
 		work();
 		assertFalse(isChoosing());
-		// A changed line is written after a pause in typing, by timers whose
-		// number depends on when each change came. The save they end in is
-		// asked for here; each one answers, so the wait goes on.
-		OpenProject project = ReflectionHelpers.<ProjectFile>getField(
+		// What the move changed is in the files once a save has answered.
+		// The line is read only then: before, the file has its old text.
+		boolean[] saved = {false};
+		ReflectionHelpers.<ProjectFile>getField(
 				ReflectionHelpers.getField(screen, "screen"), "open")
-				.getProject();
-		Screens.until("the line is written", () -> {
-			project.save(false, outcomes -> {
-			});
-			try {
-				return text("Target/uses.frag").contains("\"noise.glsl\"");
-			} catch (IOException e) {
-				throw new AssertionError(e);
-			}
-		});
+				.getProject().save(false, outcomes -> saved[0] = true);
+		Screens.until("saved", () -> saved[0]);
+		assertEquals("#include \"noise.glsl\"\n" + TEXT,
+				text("Target/uses.frag"));
 		assertFalse(there("Box/Reef"));
 		undo().performClick();
 		Screens.until("they are back", () -> there("Box/Reef/one.frag") &&
