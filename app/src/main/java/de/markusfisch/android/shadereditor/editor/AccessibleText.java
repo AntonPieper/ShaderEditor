@@ -224,6 +224,41 @@ public final class AccessibleText {
 		return null;
 	}
 
+	// The same for a line and a page of a text that shows in rows, where a
+	// line is a row.
+	public static Segment following(Rows rows, Text text, Unit unit,
+			int offset, int pageLines) {
+		if (offset >= text.length()) {
+			return null;
+		} else if (unit == Unit.PAGE) {
+			int next = rows.row(offset, Math.max(1, pageLines));
+			return new Segment(offset, next < 0 ? text.length() : next);
+		}
+		int start = rows.row(offset, 0) == offset ? offset
+				: rows.row(offset, 1);
+		return start < 0 ? null : row(rows, text, start);
+	}
+
+	public static Segment preceding(Rows rows, Text text, Unit unit,
+			int offset, int pageLines) {
+		if (offset <= 0) {
+			return null;
+		}
+		int start = rows.row(offset, 0);
+		if (unit == Unit.PAGE) {
+			return new Segment(Math.max(0, rows.row(offset,
+					-Math.max(1, pageLines))), offset);
+		} else if (offset < text.length() || start == offset) {
+			start = rows.row(offset, -1);
+		}
+		return start < 0 ? null : row(rows, text, start);
+	}
+
+	private static Segment row(Rows rows, Text text, int start) {
+		int next = rows.row(start, 1);
+		return new Segment(start, next < 0 ? text.length() : next);
+	}
+
 	// Line n with its line break.
 	private static Segment line(Text text, int n) {
 		return new Segment(text.lineStart(n), n + 1 < text.lineCount()

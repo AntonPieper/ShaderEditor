@@ -88,6 +88,8 @@ final class CodeAppearance {
 	final float underline;
 	final float padding;
 	int tabWidth = 4;
+	// Where the rows of a line end that wraps; 0 where none does.
+	int wrapWidth;
 	float charWidth;
 	float digitWidth;
 	int lineHeight;
@@ -206,8 +208,16 @@ final class CodeAppearance {
 				fixHeight + 2 * rowPaddingVertical);
 	}
 
+	// How much larger than the text a heading of so many marks is.
+	static float headingScale(int level) {
+		return 1.5f - .15f * Math.min(3, level);
+	}
+
 	// runs may be null for no colours.
 	LineLayout layout(String text, LineStyles.Runs runs) {
+		if (wrapWidth > 0 && text.length() <= LineLayout.LONG) {
+			return new WrappedLineLayout(text, runs, this);
+		}
 		return text.length() > LineLayout.LONG ||
 				(monospace && Columns.isSimple(text))
 				? new MonoLineLayout(text, runs, this)

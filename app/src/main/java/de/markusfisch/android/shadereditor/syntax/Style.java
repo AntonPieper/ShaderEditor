@@ -24,5 +24,11 @@ public enum Style {
 	TYPE_QUALIFIER,
 	STRING,
 	// The words of a comment that is written to be read.
-	DOC
+	DOC,
+	// Of Markdown in a file of its own: the marks beside words that show
+	// what they mean, such words, and the mark of a list's item.
+	MARKUP,
+	HEADING,
+	STRONG,
+	BULLET
 }

@@ -32,8 +32,20 @@ final class PlatformLineLayout implements LineLayout {
 	PlatformLineLayout(String text, LineStyles.Runs runs,
 			CodeAppearance appearance) {
 		this.appearance = appearance;
-		this.text = oneLine(text);
-		SpannableString spannable = new SpannableString(this.text);
+		SpannableString spannable = styled(text, runs, appearance);
+		this.text = spannable;
+		layout = StaticLayout.Builder.obtain(spannable, 0, text.length(),
+						appearance.paint, WIDTH)
+				.setIncludePad(false)
+				.setTextDirection(TextDirectionHeuristics.LTR)
+				.build();
+		dy = appearance.baseline - layout.getLineBaseline(0);
+	}
+
+	// With its colours and tab stops, and nothing that breaks it.
+	static SpannableString styled(String text, LineStyles.Runs runs,
+			CodeAppearance appearance) {
+		SpannableString spannable = new SpannableString(oneLine(text));
 		for (int i = 0, n = runs == null ? 0 : runs.size(); i < n; ++i) {
 			int color = appearance.styleColors[runs.style(i).ordinal()];
 			if (color != appearance.textColor) {
@@ -42,13 +54,8 @@ final class PlatformLineLayout implements LineLayout {
 						Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			}
 		}
-		addTabStops(spannable, text);
-		layout = StaticLayout.Builder.obtain(spannable, 0, text.length(),
-						appearance.paint, WIDTH)
-				.setIncludePad(false)
-				.setTextDirection(TextDirectionHeuristics.LTR)
-				.build();
-		dy = appearance.baseline - layout.getLineBaseline(0);
+		addTabStops(spannable, text, appearance);
+		return spannable;
 	}
 
 	@Override
@@ -90,6 +97,16 @@ final class PlatformLineLayout implements LineLayout {
 	}
 
 	@Override
+	public int height() {
+		return appearance.lineHeight;
+	}
+
+	@Override
+	public float baseline() {
+		return appearance.baseline;
+	}
+
+	@Override
 	public boolean isWhole() {
 		return true;
 	}
@@ -115,7 +132,8 @@ final class PlatformLineLayout implements LineLayout {
 
 	// Tabs reach the next multiple of the tab width, as many stops as the
 	// last tab can need.
-	private void addTabStops(SpannableString spannable, String text) {
+	private static void addTabStops(SpannableString spannable, String text,
+			CodeAppearance appearance) {
 		int last = text.lastIndexOf('\t');
 		if (last < 0) {
 			return;

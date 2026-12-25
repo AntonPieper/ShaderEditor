@@ -17,7 +17,10 @@ public final class EditCommands {
 	// one the last of them made. The document makes a new selection for
 	// every change, and undo, which restores an old one, a new revision.
 	private int wantedColumn;
+	private float wantedX;
 	private Selection wantedSelection;
+	// Null where each line is one row.
+	private Rows rows;
 	private int wantedRevision;
 
 	public EditCommands(Document document) {
@@ -31,6 +34,11 @@ public final class EditCommands {
 
 	public void setTabWidth(int tabWidth) {
 		this.tabWidth = tabWidth;
+		wantedSelection = null;
+	}
+
+	public void setRows(Rows rows) {
+		this.rows = rows;
 		wantedSelection = null;
 	}
 
@@ -66,8 +74,19 @@ public final class EditCommands {
 	public void moveLines(int count, boolean extend) {
 		Text text = document.text();
 		int head = head();
-		int column = document.selection() == wantedSelection &&
-				document.revision() == wantedRevision
+		boolean goesOn = document.selection() == wantedSelection &&
+				document.revision() == wantedRevision;
+		if (rows != null) {
+			float x = goesOn ? wantedX : rows.x(head);
+			int row = rows.row(head, count);
+			moveTo(row > -1 ? rows.at(row, x) : count < 0 ? 0
+					: text.length(), extend, count > 0);
+			wantedX = x;
+			wantedSelection = document.selection();
+			wantedRevision = document.revision();
+			return;
+		}
+		int column = goesOn
 				? wantedColumn
 				: motion.column(text, head, tabWidth);
 		int line = document.lineAfter(text.lineOf(head), count);
@@ -86,11 +105,17 @@ public final class EditCommands {
 	}
 
 	public void moveToLineStart(boolean extend) {
-		moveTo(motion.lineStart(document.text(), head()), extend, false);
+		moveTo(rows != null ? rows.row(head(), 0)
+				: motion.lineStart(document.text(), head()), extend, false);
 	}
 
+	// In a row that another of its line follows, before its last character,
+	// as in the platform's text fields: behind it is the next row.
 	public void moveToLineEnd(boolean extend) {
-		moveTo(motion.lineEnd(document.text(), head()), extend, true);
+		Text text = document.text();
+		int next = rows != null ? rows.row(head(), 1) : -1;
+		moveTo(next > -1 ? motion.previousChar(text, next)
+				: motion.lineEnd(text, head()), extend, true);
 	}
 
 	public void moveToStart(boolean extend) {

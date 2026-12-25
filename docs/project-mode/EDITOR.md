@@ -155,7 +155,7 @@ Already separate:
 - `SelectionHandles`, `SelectionToolbar`, `DragMagnifier`: one widget each.
 - `CodeAccessibility` and `AccessibleText`: what a screen reader is told; `AccessibleText` is JVM-tested.
 - `TextInput`, `KeyCommands`, `EditCommands`: what a keyboard does; JVM-tested. `CodeInputConnection` hands the keyboard's calls to `TextInput`.
-- `LineCache`, `LineLayout` (`MonoLineLayout`, `PlatformLineLayout`), `CodeAppearance`, `LineGeometry`: how a line is laid out and drawn.
+- `LineCache`, `LineLayout` (`MonoLineLayout`, `PlatformLineLayout`, `WrappedLineLayout`), `CodeAppearance`, `LineGeometry`, `RowHeights`: how a line is laid out and drawn.
 
 ### 4.1 The document model
 
@@ -242,7 +242,11 @@ The whole-text types `Tokens` and `GlslCompletion` stay as they are; `Outline` i
 
 ### 4.4 Layout and drawing
 
-**No line wrapping; horizontal scrolling.** This is what the editor does today, so nothing changes for users. It is also the right default for code on a phone: indentation carries meaning, wrapped code hides it, and people who write shaders on a phone keep lines short or scroll. It makes layout trivial and exact: every line has the same height, so line n is at `n × lineHeight` and the line at a y position is a division. The one exception is the message row of a compile error (section 14): at most one row of its own height under one line, which moves the lines after it down by that height, so both stay one multiplication and one division plus a comparison. Every place of a line in the view (drawing, the gutter, touch, handles, the magnifier, the toolbar, scrolling to the caret, character bounds for services) comes from one class, `LineGeometry`. Soft wrap is not built. It could be added later without changing the modules (it needs a per-line count of visual rows, summed in the same tree as the line counts), and it would roughly double the layout code, so it should wait for someone to ask (decision D3).
+**Code never wraps; it scrolls sideways. Prose wraps** (below). For code this is what the editor does today, so nothing changes for users. It is also the right default for code on a phone: indentation carries meaning, wrapped code hides it, and people who write shaders on a phone keep lines short or scroll. It makes layout trivial and exact: every line has the same height, so line n is at `n × lineHeight` and the line at a y position is a division. The one exception is the message row of a compile error (section 14): at most one row of its own height under one line, which moves the lines after it down by that height, so both stay one multiplication and one division plus a comparison. Every place of a line in the view (drawing, the gutter, touch, handles, the magnifier, the toolbar, scrolling to the caret, character bounds for services) comes from one class, `LineGeometry`. Soft wrap is not built. It could be added later without changing the modules (it needs a per-line count of visual rows, summed in the same tree as the line counts), and it would roughly double the layout code, so it should wait for someone to ask (decision D3).
+
+**A Markdown file wraps** (2026-12-25; a description and a README are written in this editor). `Syntax.wraps` says so, and only `MarkdownSyntax` does. Each line takes the rows it needs (`WrappedLineLayout`, the platform's `StaticLayout`), in the direction of its first letter; the rows of a list's item stand under its words. What is strong is bold, a heading is bold and larger by its level as on the rendered page, and the marks (`#`, `*`, `**`) are pale beside them; in a doc comment of a shader all of this stays as it was. A fence of code in such a file wraps too. A line of more than 10,000 characters stays one row and scrolls sideways, since the platform's layout costs its whole length with each key.
+	- **Heights** (`RowHeights`): a line has its height once it was laid out, and only lines that come into view are. The others are taken for a row and what their characters fill of more, which the text's tree adds up, so opening costs nothing for a long file. Before the view goes anywhere it lays out what it will show there (`CodeView.settle`), and what was in view, or the line of a jump, stays where it was. The scroll bar may therefore move a little in a part never seen.
+	- **By row go** Up, Down, Page up and down, Home, End (`Rows`; a place between two rows is the start of the lower one, and End stops before the last character, both as in the platform's text fields), the handles, the magnifier, the scroll that shows the caret, and a screen reader's lines; its paragraphs are the lines. The number of a line stands at its first row.
 
 **One line, one layout.** `LineLayout` is the unit: for a line's text and colour runs it answers `xOf(column)`, `columnAt(x)`, `width()` and `draw(canvas)`. It has two implementations behind that interface:
 
@@ -379,7 +383,7 @@ The main thread owns every `Document`, `LineStyles`, `TextInput` and view; nothi
 
 ### 4.10 What is deliberately not built
 
-Multiple cursors. Code folding. Soft line wrap. A minimap. Bracket matching and auto-closing brackets (neither exists today). Find and replace (it does not exist today; the document makes it easy to add, and it is the first thing I would add afterwards). Rectangular selection. (Drag and drop of text was on this list; the owner asked for it on 2026-11-14 and it is built: a long press picks the selection up.) Spell checking. Inline squiggles under error ranges (errors mark whole lines, as today). Variable line heights, images or widgets between lines. Right-to-left paragraphs. A general marker or span API on the document. A plug-in interface for languages beyond `Syntax`. Stylus handwriting gestures, cursor anchor updates for keyboards, content commit (images). The "process text" entries (Translate and the like) that the platform adds to an `EditText`'s toolbar. Autofill and smart text selection, which are switched off or useless for code today.
+Multiple cursors. Code folding. Soft line wrap of code. A minimap. Bracket matching and auto-closing brackets (neither exists today). Find and replace (it does not exist today; the document makes it easy to add, and it is the first thing I would add afterwards). Rectangular selection. (Drag and drop of text was on this list; the owner asked for it on 2026-11-14 and it is built: a long press picks the selection up.) Spell checking. Inline squiggles under error ranges (errors mark whole lines, as today). Variable line heights, images or widgets between lines. Right-to-left paragraphs. A general marker or span API on the document. A plug-in interface for languages beyond `Syntax`. Stylus handwriting gestures, cursor anchor updates for keyboards, content commit (images). The "process text" entries (Translate and the like) that the platform adds to an `EditText`'s toolbar. Autofill and smart text selection, which are switched off or useless for code today.
 
 ### 4.11 Every behaviour of today's editor, and what becomes of it
 
@@ -392,7 +396,7 @@ From `ShaderEditor`, `LineNumberEditText`, `LineNumberGutter`, `IndentTabs`, `Sh
 | Update delay: after a pause, `onEditPaused(text)` triggers the compile | Kept, same setting (in project mode the delay of **Run**), same callback. The text is handed over as a `Text` once the receiver takes one; a `String` until then |
 | `onTextModified` after each user edit; "modified" state | Kept, from the document. Also true again/false again through undo |
 | Line numbers, optional, gutter as wide as the digit count | Kept. The gutter stays in place during horizontal scrolling (D5) |
-| Horizontal scrolling, no wrap, padding around the text | Kept |
+| Horizontal scrolling, no wrap, padding around the text | Kept for code; a Markdown file wraps (4.4) |
 | Font, text size, ligatures on or off | Kept |
 | Tab width setting; every tab is that many columns wide | Kept exactly (D4) |
 | Tab key inserts a tab when "tab for indent" is on, else moves focus | Kept; in project mode it always types a tab, and Escape, then Tab moves the focus |
@@ -627,7 +631,7 @@ Each has a recommendation; they are independent unless noted.
 | --- | --- | --- | --- |
 | D1 | Which way | (a) Tune `EditText` only, accept slow open and paste. (c) Build the editor of section 4. (d) Adopt Sora Editor | **(c)** |
 | D2 | Default keyboard mode | Keep "hide native suggestions" on by default, so keyboards get `TYPE_NULL` as today. Or default to ordinary text input with suggestions off | **Keep today's default.** It is also the simplest keyboard path, which lowers the risk of the switch |
-| D3 | Line wrap | None, as today. Or plan a "wrap lines" setting | **None now.** Revisit when a user asks |
+| D3 | Line wrap | None, as today. Or plan a "wrap lines" setting | **None now.** Revisit when a user asks (2026-12-25: Markdown files wrap, 4.4) |
 | D4 | Tabs after text | Every tab is one tab width wide, as today. Or real tab stops (a tab advances to the next multiple of the tab width), as other editors do | **As today at the switch**, so that nothing moves on screen; real tab stops as a separate small change afterwards if wanted |
 | D5 | Line numbers during horizontal scrolling | Stay in place. Or scroll away with the text, as today | **Stay in place.** Errors are reported by line number |
 | D6 | Accessibility before the switch | The minimum of 4.6 before the default changes. Or full parity with `EditText` first. Or switch first and follow up | **The minimum first**, and keep the old editor selectable for TalkBack users until explore-by-touch works |
@@ -684,7 +688,7 @@ The owner decided the open decisions of section 7. Where a decision differs from
 | --- | --- | --- |
 | D1 | Which way | Build the editor of section 4 (option c) |
 | D2 | Default keyboard mode | Keep today's default: native suggestions hidden |
-| D3 | Line wrap | None for now |
+| D3 | Line wrap | None for now; since 2026-12-25 Markdown files wrap, code never does |
 | D4 | Tabs after text | **Real tab stops from the start**: a tab advances to the next multiple of the tab width. Shaders with tabs after code look slightly different from the switch on; say so in the change that switches |
 | D5 | Line numbers during horizontal scrolling | Stay in place |
 | D6 | Accessibility before the switch | **Full parity with `EditText` first.** T13 grows from "the minimum" to parity (explore by touch, granular navigation, text selection and editing through the accessibility actions, announcements), is checked with TalkBack on a phone, and gates T17 |
