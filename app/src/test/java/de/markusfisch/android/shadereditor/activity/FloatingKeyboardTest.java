@@ -12,6 +12,7 @@ import android.view.View;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.ExternalResource;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
@@ -52,7 +53,18 @@ public class FloatingKeyboardTest {
 		}
 	}
 
-	@Rule
+	// The settings are the process's: the first start of a later test would
+	// take the shader opened here for one of somebody who updates. Around the
+	// screens, as one that still loads its shader notes it until it ended.
+	@Rule(order = 0)
+	public final ExternalResource settings = new ExternalResource() {
+		@Override
+		protected void after() {
+			ShaderEditorApp.preferences.setLastOpenedShader(0);
+			showExtraKeys(true);
+		}
+	};
+	@Rule(order = 1)
 	public final Screens screens = new Screens();
 
 	private ActivityController<MainActivity> screen;
@@ -74,9 +86,7 @@ public class FloatingKeyboardTest {
 
 	private void check(boolean extraKeys) {
 		screen = screens.build(MainActivity.class).setup();
-		if (ShaderEditorApp.preferences.showExtraKeys() != extraKeys) {
-			ShaderEditorApp.preferences.toggleShowExtraKeys();
-		}
+		showExtraKeys(extraKeys);
 		screen.pause().resume();
 		CodeView code = screen.get().findViewById(R.id.code_view);
 		code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 60);
@@ -87,6 +97,12 @@ public class FloatingKeyboardTest {
 			assertEquals(View.GONE, topBars());
 			keyboard(false);
 			assertEquals(View.VISIBLE, topBars());
+		}
+	}
+
+	private static void showExtraKeys(boolean show) {
+		if (ShaderEditorApp.preferences.showExtraKeys() != show) {
+			ShaderEditorApp.preferences.toggleShowExtraKeys();
 		}
 	}
 
