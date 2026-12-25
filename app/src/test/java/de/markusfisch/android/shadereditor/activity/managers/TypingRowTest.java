@@ -300,6 +300,11 @@ public class TypingRowTest {
 				at.connection().commitText("/", 1);
 				at.until(() -> at.shows(R.id.comment_lines) &&
 						!at.words());
+				// Typed before the text was read, it stands set at once.
+				if (at.shows(R.id.comment_tools)) {
+					at.view(R.id.comment_lines).performClick();
+					at.until(() -> !at.shows(R.id.comment_tools));
+				}
 			}
 		},
 		COMMENT_SET {
@@ -334,6 +339,8 @@ public class TypingRowTest {
 	public void theThingsOfTheListOpenBelowTheRow() throws Exception {
 		start();
 		type("s");
+		// In a function there is one more, once the text is read.
+		caret(0);
 		view(R.id.tool_more).performClick();
 		settle();
 		PopupWindow list = list();
