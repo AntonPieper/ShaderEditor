@@ -24,7 +24,8 @@ public class DocEditTest {
 			"@", "#", "wort ", "\ud83d\ude00", "\u05d0", "\t", "@param "};
 	private static final String[] PASTED = {"b\nc", "/// b\n///\n/// c",
 			"*/ b\n*/", "b\\\n\\", "/", "\n", "- b\n- c\n", "```\nb\n```",
-			"wort ".repeat(30) + "\n\n> " + "wort ".repeat(30)};
+			"wort ".repeat(30) + "\n\n> " + "wort ".repeat(30),
+			"```\n```", "b\n```\nc"};
 
 	private static String apply(String s, DocEdit.Edit edit) {
 		int to = Math.min(s.length(), edit.to());
@@ -322,11 +323,33 @@ public class DocEditTest {
 		String fence = "```\ny\n```";
 		assertEquals("/// ```\n/// y\n/// ```\n/// |<b>h</b>\n///\n/// z",
 				after("/// |<b>h</b>\n///\n/// z", fence));
-		String row = "/// ! q |!";
-		assertEquals(row.replace("|!", "\n/// ```\n/// y\n/// ```\n/// |!"),
-				after(row, fence));
+		// At the bar that ends a row.
+		String row = "/// | q |";
+		assertEquals("\n/// ```\n/// y\n/// ```\n/// ",
+				new DocEdit(row).inserted(fence, row.length() - 1));
 		assertEquals("/// ```\n/// x\n/// ```\n/// ```\n/// y\n/// ```|",
 				after("/// ```\n/// x\n/// ```|", fence));
+	}
+
+	@Test
+	public void aFencePastedInAFenceIsItsCode() {
+		String fence = "```glsl\ny\n```";
+		String code = "/// ```\n/// a\n/// ```\n///\n/// z";
+		assertEquals(code.replace("a", "a\n/// y|"),
+				after(code.replace("a", "a|"), fence));
+		assertEquals(code.replace("a", "y\n/// |a"),
+				after(code.replace("a", "|a"), fence));
+		assertEquals(code.replaceFirst("```", "```\n/// y|"),
+				after(code.replaceFirst("```", "```|"), fence));
+		String four = "/// ````\n/// a\n/// |\n/// ````";
+		assertEquals("one that closes nothing stays", four.replace("|",
+				"```glsl\n/// y\n/// ```|"), after(four, fence));
+	}
+
+	@Test
+	public void aBlockWithoutStarsGetsNone() {
+		assertEquals("/**\n  a\n\n  - b\n  - c|\n*/",
+				after("/**\n  a\n\n  |\n*/", "- b\n- c"));
 	}
 
 	@Test

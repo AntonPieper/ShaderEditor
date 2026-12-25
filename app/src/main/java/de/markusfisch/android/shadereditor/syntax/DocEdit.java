@@ -354,7 +354,15 @@ public final class DocEdit {
 				return s.substring(start[k], skip(start[k], words[k])) + "* ";
 			}
 		}
-		return n > 0 && !isBlank(n) ? s.substring(start[n], words[n])
+		// Without stars as the nearest words are.
+		int near = n;
+		while (near > 0 && isBlank(near)) {
+			--near;
+		}
+		for (int k = n + 1; near == 0 && k <= last; ++k) {
+			near = isBlank(k) ? 0 : k;
+		}
+		return near > 0 ? s.substring(start[near], words[near])
 				: s.substring(0, skip(0, s.length())) + " * ";
 	}
 
@@ -402,11 +410,12 @@ public final class DocEdit {
 		if (text.indexOf('\n') > -1 && is(text.trim())) {
 			text = new DocEdit(text.trim()).unmarked();
 		}
-		String[] all = text.split("\n", -1);
-		int width = widest();
 		// Whether the lines are code, and what ends it.
 		boolean code = n > first && fenced[n - 1]
 				? fenced[n] || at == words[n] : fenced[n] && at > words[n];
+		String[] all = (code ? withoutFences(text, n, at) : text)
+				.split("\n", -1);
+		int width = widest();
 		String fence = null;
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < all.length; ++i) {
@@ -451,6 +460,37 @@ public final class DocEdit {
 			sb.append(n > first ? "\n" : "").append(line(n));
 		}
 		return sb.toString();
+	}
+
+	// text without the lines that open and close a fence in it, where they
+	// would close the one around at, in line n, or run into its ticks.
+	private String withoutFences(String text, int n, int at) {
+		int opens = n;
+		while (opens > first && fenced[opens - 1]) {
+			--opens;
+		}
+		String around = MarkdownRender.fence(line(opens));
+		String fence = null;
+		boolean closes = false;
+		StringBuilder sb = new StringBuilder();
+		String[] all = text.split("\n", -1);
+		for (int i = 0; i < all.length && all.length > 1; ++i) {
+			String line = MARKS.matcher(all[i]).replaceFirst("");
+			String ticks = fence != null
+					? MarkdownRender.closes(line, fence) ? fence : null
+					: MarkdownRender.fence(line);
+			closes |= MarkdownRender.closes(line, around) ||
+					i == 0 && ticks != null && opens == n;
+			if (ticks == null) {
+				sb.append(i > 0 && sb.length() == 0 && at > words[n]
+						? "\n" : "").append(all[i]).append('\n');
+			} else {
+				fence = fence == null ? ticks : null;
+			}
+		}
+		// Words behind at begin a line of their own.
+		int length = sb.length() - (at < end[n] ? 0 : 1);
+		return closes ? sb.substring(0, Math.max(0, length)) : text;
 	}
 
 	private static String withoutBackslashes(String line) {
