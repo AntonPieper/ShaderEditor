@@ -8,6 +8,7 @@ import android.net.Uri;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,7 +35,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 
 // What comes into the library while the drawer is shown stands in it.
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = {23, 35}, qualifiers = "en-rUS-w360dp-h640dp")
+@Config(sdk = {23, 35}, qualifiers = "en-rUS-w640dp-h360dp-land")
 public class OpenDrawerTest extends DrawerOnScreen {
 	private static final String TEXT = "void main() {}\n";
 
@@ -45,6 +46,13 @@ public class OpenDrawerTest extends DrawerOnScreen {
 	public void forget() {
 		ReflectionHelpers.setStaticField(LibraryBackup.class, "projects",
 				null);
+	}
+
+	// An import's result not answered is the process's: the next screen
+	// would be told it.
+	@After
+	public void answered() {
+		ReflectionHelpers.setStaticField(LibraryBackup.class, "untold", null);
 	}
 
 	// The drawer open at the first level, with a shader in a folder.

@@ -4,12 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 
 /**
@@ -269,45 +265,6 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		return place.level().key() != null
 				? new Entry(place.level().key(), place.key())
 				: null;
-	}
-
-	/**
-	 * The entries that are still there, in their order: where a place was
-	 * read, those it lists as shaders now, by its key and their paths;
-	 * a place that was not read stands as it was. The shader open is
-	 * always left, as it is in the editor whatever the files say.
-	 */
-	@NonNull
-	public List<Entry> left(@NonNull Map<String, Set<String>> there,
-			@NonNull Entry open) {
-		List<Entry> left = new ArrayList<>();
-		for (Entry entry : entries) {
-			Set<String> paths = there.get(entry.key());
-			if (paths == null || entry.equals(open) ||
-					paths.contains(entry.path())) {
-				left.add(entry);
-			}
-		}
-		return left;
-	}
-
-	/** The paths of the shaders of the places read, by their keys. */
-	@NonNull
-	public Map<String, Set<String>> read(
-			@NonNull Map<String, Contents> known) {
-		Map<String, Set<String>> there = new HashMap<>();
-		for (Entry entry : entries) {
-			Contents contents = known.get(entry.key());
-			Latest latest = contents != null ? Latest.of(contents) : null;
-			if (latest != null && !there.containsKey(entry.key())) {
-				Set<String> paths = new HashSet<>();
-				for (Contents.Entry shader : latest.all()) {
-					paths.add(shader.path());
-				}
-				there.put(entry.key(), paths);
-			}
-		}
-		return there;
 	}
 
 	/** The text to keep it as, or the empty text for none. */

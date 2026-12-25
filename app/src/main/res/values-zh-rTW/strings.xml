@@ -725,6 +725,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">錯誤</string>
 	<string name="passes_warning">警告</string>
+	<string name="unset_global">沒有任何地方給 %1$s 賦值，它的內容不確定；請寫 = %2$s</string>
 	<string name="passes_starts_from">起始自</string>
 	<string name="passes_reads">讀取</string>
 	<string name="passes_microphone">麥克風</string>
@@ -943,7 +944,6 @@
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">經典</string>
 	<!-- What a screen reader says of a row's place among those shown -->
-	<string name="step_position">第 %1$d 個，共 %2$d 個</string>
 	<string name="adjust">調整</string>
 	<string name="adjust_changed">調整 · 已變更</string>
 	<string name="controls_reset_all">全部重設</string>

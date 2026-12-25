@@ -90,6 +90,32 @@ public class OpenProjectTest {
 				new Locator(Kind.DIRECTORY, root.getPath()));
 	}
 
+	// The warnings that are read after the picture, from the build's trees.
+	@Test
+	public void anUnsetGlobalIsReadAfterItsBuildAndNotOnceItMovedOn()
+			throws IOException {
+		String unset = "float open_;\n" +
+				"void main() { gl_FragColor = vec4(open_); }\n";
+		write("lib/a.glsl", unset);
+		write("main.frag", "#include \"lib/a.glsl\"\n");
+		OpenProject project = open();
+		document(project, "main.frag");
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		assertEquals(List.of(), build.preparation().diagnostics());
+
+		assertEquals("[lib/a.glsl:1: open_ 0.0]", await(
+				(Consumer<Callback<List<ProjectDiagnostic>>>) done ->
+						project.unsetGlobals(build, "%1$s %2$s", done))
+				.toString());
+
+		List<Object> told = new ArrayList<>();
+		project.unsetGlobals(build, "%1$s %2$s", told::add);
+		edit(project, "main.frag", "#include \"lib/a.glsl\"\n\n");
+		settle();
+		assertEquals(List.of(), told);
+	}
+
 	@Test
 	public void runsNothingWithoutChoiceManifestOrMainU10() throws IOException {
 		assertNull(open().running());

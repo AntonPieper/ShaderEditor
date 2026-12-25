@@ -14,9 +14,12 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.States;
 
@@ -76,6 +79,20 @@ public class StateRowsTest {
 				.onShaderSettled(true);
 		world.work();
 		assertTrue(titles().contains(text(R.string.state_save)));
+	}
+
+	@Test
+	public void anUnsetGlobalIsToldOnceThePictureIsThere() throws IOException {
+		world.write("Grey/main.frag", "float open_;\n" +
+				"void main() { gl_FragColor = vec4(open_); }\n");
+		world.start("Grey/main.frag");
+		ShaderViewManager.Listener screen = StateWorld.field(StateWorld.field(
+				world.activity(), "shaderViewManager"), "listener");
+		assertEquals(List.of(), world.file().getProject().diagnostics());
+		screen.onShaderSettled(true);
+		world.work();
+		assertEquals(List.of(1), world.file().getProject().diagnostics().stream()
+				.map(ProjectDiagnostic::line).collect(Collectors.toList()));
 	}
 
 	// Of the sheet, opened.

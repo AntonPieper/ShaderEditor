@@ -276,7 +276,7 @@ public class MainActivity extends AppCompatActivity {
 			public void fullScreen() {
 				shader.onFullScreen();
 			}
-		}, edits, files::addUniform, files.subject(bar::openShaders,
+		}, edits, files::addUniform, files.subject(
 				new OpenShader.Actions() {
 			@Override
 			public void copy() {
@@ -543,8 +543,6 @@ public class MainActivity extends AppCompatActivity {
 	private ShaderViewManager.Listener createShaderViewListener() {
 		return new ShaderViewManager.Listener() {
 			private final View mainCoordinator = findViewById(R.id.main_coordinator);
-			// The last report.
-			private List<ProjectDiagnostic> reports = List.of();
 			// Warnings show once, not again on every run.
 			private List<ProjectDiagnostic> shownWarnings = List.of();
 			// The bar telling the first of them, while it may be up.
@@ -588,75 +586,130 @@ public class MainActivity extends AppCompatActivity {
 					screen.forgetErrors();
 					frame.fullScreen().setErrors(0);
 					frame.setProblems(List.of());
-					reports = List.of();
+					Message.after(null);
 					shownWarnings = List.of();
 					lastError = null;
 					errorBanner.hide();
 				});
 			}
 
+			// The engine's last report, and what was read after its
+			// picture; on the main thread.
+			private List<ProjectDiagnostic> engineReport = List.of();
+			private List<ProjectDiagnostic> lateWarnings = List.of();
+			// Whether they are of the build before the last report, until
+			// they are read again: not listed, but neither gone nor new.
+			private boolean awaited;
+
 			@Override
-			public void onInfoLog(@NonNull List<ProjectDiagnostic> reported) {
+			public void onLateWarnings(
+					@NonNull List<ProjectDiagnostic> warnings) {
+				if (warnings.equals(lateWarnings) && !awaited) {
+					return;
+				}
+				lateWarnings = warnings;
+				awaited = false;
+				tell(true);
+			}
+
+			@Override
+			public void onOtherShader() {
+				engineReport = List.of();
+				lateWarnings = List.of();
+				awaited = false;
+			}
+
+			@Override
+			public void onInfoLog(@NonNull List<ProjectDiagnostic> report) {
 				runOnUiThread(() -> {
-					// A report of a build of what was open before is
-					// not told, nor does it clear what is open now.
-					List<ProjectDiagnostic> infoLog = new ArrayList<>();
-					for (var diagnostic : reported) {
-						if (screen.isAbout(diagnostic)) {
-							infoLog.add(diagnostic);
-						}
+					// Those of the build before may not be of this one.
+					boolean failed = ProjectDiagnostic.errorCount(report) > 0;
+					if (failed) {
+						lateWarnings = List.of();
 					}
-					if (infoLog.isEmpty() && !reported.isEmpty()) {
-						return;
-					}
-					reports = infoLog;
-					screen.showErrors(infoLog);
-					frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
-					ProjectDiagnostic before = lastError;
-					lastError = null;
-					frame.setProblems(infoLog);
-					if (editorFragment.hasErrors()) {
-						shownWarnings = List.of();
-						for (var diagnostic : infoLog) {
-							if (diagnostic.severity() ==
-									ProjectDiagnostic.Severity.ERROR) {
-								lastError = diagnostic;
-								break;
-							}
-						}
-						// The build of another file is not of the error
-						// the bar tells, whatever time it has left.
-						errorBanner.reported(lastError);
-						if (lastError != null &&
-								!editorFragment.showsErrorMessage(lastError) &&
-								!(screen.isTuning() &&
-										lastError.equals(before))) {
-							ProjectDiagnostic error = lastError;
-							Message.after(() -> tellError(error));
-						}
-					} else {
-						errorBanner.reported(null);
-						// One that no longer holds goes at once, as when
-						// the permission was allowed while the app was
-						// away: hidden, it is not animated out over the
-						// picture that runs now.
-						if (warningBar != null &&
-								!infoLog.contains(barWarning)) {
-							warningBar.getView().setVisibility(View.GONE);
-							warningBar.dismiss();
-							warningBar = null;
-						}
-						ProjectDiagnostic tell =
-								ProjectDiagnostic.firstToTell(infoLog,
-										shownWarnings,
-										editorFragment::showsErrorMessage);
-						if (tell != null) {
-							Message.after(() -> tellWarning(tell));
-						} else {
-							shownWarnings = infoLog;
-						}
+					awaited = !lateWarnings.isEmpty();
+					engineReport = report;
+					tell(false);
+					if (!failed) {
+						screen.onReported();
 					}
 				});
+			}
+
+			// The engine's report and what was read after its picture.
+			private void tell(boolean late) {
+				var reported = new ArrayList<>(engineReport);
+				if (!awaited) {
+					reported.addAll(lateWarnings);
+				}
+				// A report of a build of what was open before is
+				// not told, nor does it clear what is open now.
+				List<ProjectDiagnostic> infoLog = new ArrayList<>();
+				for (var diagnostic : reported) {
+					if (screen.isAbout(diagnostic)) {
+						infoLog.add(diagnostic);
+					}
+				}
+				if (infoLog.isEmpty() && !reported.isEmpty()) {
+					return;
+				}
+				screen.showErrors(infoLog);
+				frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
+				ProjectDiagnostic before = lastError;
+				lastError = null;
+				Runnable tells = null;
+				frame.setProblems(infoLog);
+				if (editorFragment.hasErrors()) {
+					shownWarnings = List.of();
+					for (var diagnostic : infoLog) {
+						if (diagnostic.severity() ==
+								ProjectDiagnostic.Severity.ERROR) {
+							lastError = diagnostic;
+							break;
+						}
+					}
+					// The build of another file is not of the error
+					// the bar tells, whatever time it has left.
+					errorBanner.reported(lastError);
+					if (lastError != null && (late || screen.isTuning()) &&
+							lastError.equals(before)) {
+						return;
+					}
+					ProjectDiagnostic error = lastError;
+					tells = error == null ? null : () -> tellError(error);
+				} else {
+					errorBanner.reported(null);
+					// One that no longer holds goes at once, as when
+					// the permission was allowed while the app was
+					// away: hidden, it is not animated out over the
+					// picture that runs now.
+					if (warningBar != null &&
+							!infoLog.contains(barWarning) &&
+							!(awaited && lateWarnings.contains(barWarning))) {
+						warningBar.getView().setVisibility(View.GONE);
+						warningBar.dismiss();
+						warningBar = null;
+					}
+					var shown = new ArrayList<>(infoLog);
+					for (var warning : lateWarnings) {
+						if (awaited && shownWarnings.contains(warning)) {
+							shown.add(warning);
+						}
+					}
+					// One read late does not take the bar of one that
+					// still holds.
+					ProjectDiagnostic tell = late && warningBar != null &&
+							warningBar.isShownOrQueued() &&
+							infoLog.contains(barWarning) ? null
+							: ProjectDiagnostic.firstToTell(infoLog, shownWarnings,
+									editorFragment::showsErrorMessage);
+					if (tell != null) {
+						tells = () -> tellWarning(tell, shown);
+					} else {
+						shownWarnings = shown;
+					}
+				}
+				Message.after(tells);
 			}
 
 			@Override
@@ -679,10 +732,17 @@ public class MainActivity extends AppCompatActivity {
 				screen.onShaderLoading(source);
 			}
 
-			// Unless it was cured, or marked, while it waited.
+			// Marked by now, of another file or seen by nobody: the next
+			// report tells.
+			private boolean isUntold(@NonNull ProjectDiagnostic problem) {
+				return getLifecycle().getCurrentState().isAtLeast(
+						Lifecycle.State.STARTED) &&
+						!editorFragment.showsErrorMessage(problem) &&
+						screen.isAbout(problem);
+			}
+
 			private void tellError(@NonNull ProjectDiagnostic error) {
-				if (!error.equals(lastError) ||
-						editorFragment.showsErrorMessage(error)) {
+				if (!isUntold(error)) {
 					return;
 				}
 				Snackbar bar = showError(error.toString());
@@ -692,14 +752,9 @@ public class MainActivity extends AppCompatActivity {
 				});
 			}
 
-			private void tellWarning(@NonNull ProjectDiagnostic warning) {
-				// Nobody sees it on a stopped screen: the next report tells.
-				if (!reports.contains(warning) || !getLifecycle()
-						.getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
-					return;
-				}
-				shownWarnings = reports;
-				if (editorFragment.showsErrorMessage(warning)) {
+			private void tellWarning(@NonNull ProjectDiagnostic warning,
+					@NonNull List<ProjectDiagnostic> report) {
+				if (!isUntold(warning)) {
 					return;
 				}
 				if (warningBar != null) {
@@ -708,12 +763,16 @@ public class MainActivity extends AppCompatActivity {
 				barWarning = warning;
 				warningBar = showError(getString(R.string.warning_message,
 						warning.toString()));
+				// Without a bar it is not shown: a later report tells.
+				if (warningBar != null) {
+					shownWarnings = report;
+				}
 			}
 
 			@Nullable
 			private Snackbar showError(String error) {
 				// Not over the picture alone, which no touch is taken from.
-				if (isDestroyed() || frame.fullScreen().isActive()) {
+				if (frame.fullScreen().isActive()) {
 					return null;
 				}
 				Snackbar snackbar = Snackbar.make(mainCoordinator,

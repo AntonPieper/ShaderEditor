@@ -14,12 +14,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
 import androidx.core.view.OneShotPreDrawListener;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -50,6 +52,8 @@ import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
 import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
+import de.markusfisch.android.shadereditor.widget.PageRows;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
  * One column of levels, the path to the level shown on top: folders go
@@ -61,6 +65,10 @@ final class FolderBrowser {
 	interface Host {
 		/** The level shown from now on is to. */
 		default void onGo(@NonNull Level to) {
+		}
+
+		/** What was tapped before does not open anymore. */
+		default void onForgetTap() {
 		}
 
 		/** Show listing, what level lists now, through adapter. */
@@ -125,6 +133,9 @@ final class FolderBrowser {
 	private final View header;
 	private final View hairline;
 	private final View lists;
+	// What the lists are part of in the open sheet, or null.
+	@Nullable
+	private final SheetPage page;
 	// What stands under the header and moves as that grows: the lists, or
 	// the frame around them that reads them again when pulled down.
 	private final View below;
@@ -203,6 +214,7 @@ final class FolderBrowser {
 		below = lists.getParent() instanceof SwipeRefreshLayout frame
 				? frame
 				: lists;
+		page = view instanceof SheetPage sheet ? sheet : null;
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
 		search = view.findViewById(R.id.navigation_search) != null
@@ -407,14 +419,16 @@ final class FolderBrowser {
 	void scrollToSelected() {
 		NavigationAdapter adapter = adapter(list);
 		int position = adapter.getSelectedPosition();
-		if (position < 0) {
+		if (position < 0 || page != null && !page.takesRows()) {
 			return;
 		}
+		int heads = page != null ? SheetPage.HEADS : 0;
 		LinearLayoutManager layout =
 				(LinearLayoutManager) list.getLayoutManager();
 		int first = layout.findFirstCompletelyVisibleItemPosition();
 		int last = layout.findLastCompletelyVisibleItemPosition();
-		int heading = adapter.getHeadingPosition(position);
+		int heading = adapter.getHeadingPosition(position) + heads;
+		position += heads;
 		if (first != RecyclerView.NO_POSITION && position < first &&
 				position - heading <= last - first) {
 			layout.scrollToPositionWithOffset(heading, 0);
@@ -426,7 +440,16 @@ final class FolderBrowser {
 
 	void toTop() {
 		pendingScroll = null;
-		list.scrollToPosition(0);
+		begin(false);
+	}
+
+	// Where a level begins, and which list shows it.
+	private void begin(boolean slides) {
+		if (page != null) {
+			page.show(list, isTop(), slides);
+		} else {
+			list.scrollToPosition(0);
+		}
 	}
 
 	/**
@@ -521,6 +544,16 @@ final class FolderBrowser {
 		});
 	}
 
+	/** The last tap counts: what was tapped before does not open anymore. */
+	void forgetTap() {
+		++taps;
+		tapped = null;
+		if (folder != null) {
+			folder.forgetTap();
+		}
+		host.onForgetTap();
+	}
+
 	/** Goes to a level somebody tapped: what it lists may be asked for. */
 	void visit(@NonNull Level to) {
 		if (others != null && others.isIn(to.key())) {
@@ -529,6 +562,16 @@ final class FolderBrowser {
 					shown(to).path())));
 		}
 		go(to);
+	}
+
+	/** Goes one folder up; whether there was one. */
+	boolean goUp() {
+		Level up = isTop() ? null : level.up();
+		if (up == null) {
+			return false;
+		}
+		visit(up);
+		return true;
 	}
 
 	// Slides the next level in from the side it lies on; a level
@@ -550,7 +593,7 @@ final class FolderBrowser {
 		// which gives its own to the list.
 		boolean focused = list.hasFocus() || path.hasFocus();
 		finding = false;
-		tapped = null;
+		forgetTap();
 		int direction = to.isBelow(from) ? 1 : from.isBelow(to) ? -1 : 0;
 		if (to.equals(Level.TOP)) {
 			if (!from.equals(to)) {
@@ -586,7 +629,8 @@ final class FolderBrowser {
 		list.setTranslationX(0);
 		nextList.setTranslationX(0);
 		nextList.setVisibility(View.GONE);
-		boolean slides = direction != 0 && lists.isShown();
+		boolean slides = direction != 0 && lists.isShown() &&
+				(page == null || page.isAtList());
 		RecyclerView out = list;
 		if (slides) {
 			list = nextList;
@@ -600,7 +644,7 @@ final class FolderBrowser {
 			((KeptFocusLayout) list.getLayoutManager()).hold();
 		}
 		show();
-		list.scrollToPosition(0);
+		begin(slides);
 		if (!slides) {
 			return;
 		}
@@ -612,6 +656,9 @@ final class FolderBrowser {
 				.withEndAction(() -> {
 					out.setVisibility(View.GONE);
 					out.setTranslationX(0);
+					if (page != null) {
+						page.stands();
+					}
 				});
 	}
 
@@ -852,7 +899,10 @@ final class FolderBrowser {
 
 	@NonNull
 	static NavigationAdapter adapter(@NonNull RecyclerView list) {
-		return (NavigationAdapter) list.getAdapter();
+		return (NavigationAdapter) (list.getAdapter() instanceof
+				ConcatAdapter all
+				? all.getAdapters().get(SheetPage.HEADS)
+				: list.getAdapter());
 	}
 
 	/** Where level is shown: the examples' files in their place. */
@@ -899,7 +949,9 @@ final class FolderBrowser {
 				listing.subtitle() != null
 						? View.VISIBLE
 						: hasLine ? View.INVISIBLE : View.GONE);
+		adapter(list).setOf(Arrays.asList(folder, level));
 		adapter(list).setQuery(finding ? search.query() : null);
+		adapter(list).setPlaceComes(pendingScroll != null);
 		boolean tiles = host.showsPictures();
 		adapter(list).setTiles(tiles);
 		adapter(list).setOrder(tiles && hasLine
@@ -958,11 +1010,7 @@ final class FolderBrowser {
 				new NavigationAdapter.Listener() {
 					@Override
 					public void onTap(@NonNull Item item) {
-						// The last tap is the one that counts.
-						++taps;
-						if (folder != null) {
-							folder.tapped();
-						}
+						forgetTap();
 						switch (item.tap()) {
 							case ENTER -> enter(item.row());
 							case MORE -> {
@@ -1045,12 +1093,17 @@ final class FolderBrowser {
 		adapter.setHasStableIds(true);
 		recyclerView.setItemAnimator(null);
 		// A grid of one is the list.
-		GridLayoutManager layout = new KeptFocusLayout(recyclerView);
+		GridLayoutManager layout = page != null
+				? new PageRows(recyclerView, page)
+				: new KeptFocusLayout(recyclerView);
+		int heads = page != null ? SheetPage.HEADS : 0;
 		GridLayoutManager.SpanSizeLookup spans =
 				new GridLayoutManager.SpanSizeLookup() {
 					@Override
 					public int getSpanSize(int position) {
-						return adapter.isTile(position)
+						int at = position - heads;
+						return at >= 0 && at < adapter.getItemCount() &&
+								adapter.isTile(at)
 								? 1
 								: layout.getSpanCount();
 					}
@@ -1061,7 +1114,12 @@ final class FolderBrowser {
 		layout.setSpanSizeLookup(spans);
 		recyclerView.setLayoutManager(layout);
 		recyclerView.addItemDecoration(new TileGaps());
-		recyclerView.setAdapter(adapter);
+		if (page != null) {
+			page.take(recyclerView, adapter);
+			NavigationAdapter.keepRows(recyclerView);
+		} else {
+			recyclerView.setAdapter(adapter);
+		}
 		return recyclerView;
 	}
 

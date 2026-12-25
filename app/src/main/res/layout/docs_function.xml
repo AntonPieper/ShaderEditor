@@ -1,4 +1,4 @@
-<!-- A function of a file in Look up: what it does, over how it is called. -->
+<!-- A function of a file in Look up: how it is called, over what it does. -->
 <LinearLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	android:layout_width="match_parent"
@@ -7,14 +7,14 @@
 	android:orientation="vertical">
 
 	<TextView
+		android:id="@+id/docs_function_code"
+		style="@style/DocsCode" />
+
+	<TextView
 		android:id="@+id/docs_function_text"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="@dimen/se_margin_sheet"
-		android:layout_marginBottom="8dp"
+		android:layout_marginTop="8dp"
 		android:textAppearance="?attr/textAppearanceBodyLarge" />
-
-	<TextView
-		android:id="@+id/docs_function_code"
-		style="@style/DocsCode" />
 </LinearLayout>

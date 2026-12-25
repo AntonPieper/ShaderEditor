@@ -6,12 +6,11 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Rule;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -31,8 +30,9 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
-// The drawer of the real screen over real files, with all the app's
+// The list of all shaders on the real screen over real files, with all the app's
 // threads had to do done.
 abstract class DrawerOnScreen {
 	// More than any chain of the app's work is long.
@@ -42,6 +42,7 @@ abstract class DrawerOnScreen {
 	@Rule
 	public final Screens screens = new Screens();
 
+	ActivityController<MainActivity> controller;
 	MainActivity screen;
 	NavigationDrawer drawer;
 	FolderBrowser browser;
@@ -49,22 +50,25 @@ abstract class DrawerOnScreen {
 	private long now;
 
 	void start() {
-		var controller = screens.build(MainActivity.class).setup();
-		Screens.awaitFirstFile(controller);
-		screen = controller.get();
-		drawer = ReflectionHelpers.getField(
-				ReflectionHelpers.<Object>getField(screen, "screen"),
-				"drawer");
-		browser = ReflectionHelpers.getField(drawer, "browser");
+		on(screens.build(MainActivity.class).setup());
 		library = UserFilesProvider.getUserFilesDir(screen);
 		now = System.currentTimeMillis();
 		work();
 	}
 
-	// At once: the slide needs drawn frames, which there are none of here.
+	void on(ActivityController<MainActivity> shown) {
+		Screens.awaitFirstFile(shown);
+		controller = shown;
+		screen = shown.get();
+		drawer = ReflectionHelpers.getField(
+				ReflectionHelpers.<Object>getField(screen, "screen"),
+				"drawer");
+		browser = ReflectionHelpers.getField(drawer, "browser");
+	}
+
 	void openDrawer() {
-		screen.<DrawerLayout>findViewById(R.id.drawer_layout)
-				.openDrawer(GravityCompat.START, false);
+		ReflectionHelpers.<BarFrame>getField(screen, "frame").shaders()
+				.open();
 		work();
 	}
 
@@ -93,6 +97,12 @@ abstract class DrawerOnScreen {
 	}
 
 	void enter(String folder) {
+		// A tap on a shader closed it: one goes into folders where it is
+		// open.
+		if (!ReflectionHelpers.<BarFrame>getField(screen, "frame").shaders()
+				.isShown()) {
+			openDrawer();
+		}
 		Level level = Level.root(new Projects(screen).libraryKey());
 		browser.go(level);
 		browser.folder().forget();
@@ -114,8 +124,7 @@ abstract class DrawerOnScreen {
 	}
 
 	String line() {
-		TextView line = screen.findViewById(R.id.navigation_drawer)
-				.findViewById(R.id.navigation_subtitle);
+		TextView line = screen.findViewById(R.id.navigation_subtitle);
 		return line.getText().toString();
 	}
 
@@ -124,10 +133,13 @@ abstract class DrawerOnScreen {
 		RecyclerView list = ReflectionHelpers.getField(browser, "list");
 		NavigationAdapter adapter = FolderBrowser.adapter(list);
 		for (int i = 0; i < adapter.getItemCount(); ++i) {
-			list.scrollToPosition(i);
+			// In the page the open shader stands before them.
+			int at = i + (list.getAdapter() == adapter
+					? 0 : SheetPage.HEADS);
+			list.scrollToPosition(at);
 			Shadows.shadowOf(Looper.getMainLooper()).idle();
 			RecyclerView.ViewHolder holder =
-					list.findViewHolderForAdapterPosition(i);
+					list.findViewHolderForAdapterPosition(at);
 			TextView said = holder != null
 					? holder.itemView.findViewById(R.id.navigation_name)
 					: null;

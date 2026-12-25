@@ -169,10 +169,24 @@ public final class Screens extends ExternalResource {
 	protected void before() {
 		forgetProjects();
 		forgetAdded();
+		forgetMessages();
+		// Else the database of the test before stays, whose shader makes
+		// the screen one of somebody who updates, with a held message.
+		ReflectionHelpers.setStaticField(Database.class, "instance", null);
 		// It keeps the folders of the first test that shared a file.
 		ReflectionHelpers.<Map<?, ?>>getStaticField(FileProvider.class,
 				"sCache").clear();
 		forgetAndroid6Frame();
+	}
+
+	// Material's one queue of snackbars is the process's. A screen ended
+	// here leaves its bar in it, as the post that takes it out goes with the
+	// test: the next test's bar would wait behind it.
+	private static void forgetMessages() {
+		ReflectionHelpers.setStaticField(ReflectionHelpers.loadClass(
+						Screens.class.getClassLoader(),
+						"com.google.android.material.snackbar.SnackbarManager"),
+				"snackbarManager", null);
 	}
 
 	@Override

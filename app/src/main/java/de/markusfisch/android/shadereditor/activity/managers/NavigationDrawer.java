@@ -232,6 +232,9 @@ public class NavigationDrawer implements ShaderList {
 	// The file the level shown was last set for: the drawer opens where it
 	// was left, until another file comes into the editor.
 	private final Aligned aligned = new Aligned();
+	// Whether the level shown was set for that file before it was known
+	// which folders are projects, and nobody has gone elsewhere since.
+	private boolean guessed;
 	// What Community knows the one in the editor by, or null when it is
 	// not somebody else's: its row and its way back are in Explore.
 	@Nullable
@@ -316,7 +319,7 @@ public class NavigationDrawer implements ShaderList {
 				new ActivityResultContracts.StartActivityForResult(),
 				this::onLocationPicked);
 		// The same import as the settings', which may end after they closed.
-		LibraryBackup.setOnImported(onImported);
+		LibraryBackup.setOnImported(activity, onImported);
 		pickZip = activity.registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(),
 				result -> {
@@ -402,6 +405,11 @@ public class NavigationDrawer implements ShaderList {
 				});
 
 		rowFiles = new RowFiles(new RowFiles.Host() {
+			@Override
+			public void onTap() {
+				browser.forgetTap();
+			}
+
 			@Override
 			public void showImage(@NonNull ProjectPath path) {
 				NavigationDrawer.this.showImage(path);
@@ -529,6 +537,7 @@ public class NavigationDrawer implements ShaderList {
 			others.opening();
 			unlisted = true;
 		}
+		browser.arrived();
 	}
 
 	/** It comes into sight, and what it shows is made and read. */
@@ -544,19 +553,21 @@ public class NavigationDrawer implements ShaderList {
 			browser.folder().keep(browser.level());
 		}
 		reread();
-		browser.arrived();
 		loadRecent();
 	}
 
-	/**
-	 * The file in the editor comes into sight, once, and faces let go when
-	 * the list went are asked for again. Not under a finger: both move or
-	 * make its rows anew.
-	 */
+	/** The file in the editor comes into sight, once. Not under a finger. */
 	void showSelected() {
 		if (aligned.scrolls()) {
 			browser.scrollToSelected();
 		}
+	}
+
+	/**
+	 * Faces let go when the list went are asked for again. Not under a
+	 * finger: it makes the rows anew.
+	 */
+	void bindAnew() {
 		RecyclerView.Adapter<?> rows = browser.list().getAdapter();
 		if (rows != null) {
 			rows.notifyDataSetChanged();
@@ -579,6 +590,7 @@ public class NavigationDrawer implements ShaderList {
 	void gone() {
 		showsUnpacked = false;
 		pendingReadme = null;
+		browser.forgetTap();
 		if (others != null) {
 			others.leave();
 		}
@@ -1057,10 +1069,31 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				panel.show(listing);
-				List<Item> items = Item.of(listing, level, browser.mounts(),
+				List<Item> items = Item.of(panel.hasRecent() &&
+						browser.isTop() ? listing.withoutRecent() : listing,
+						level, browser.mounts(),
 						listed(open), listed(running), used);
 				adapter.setItems(items, true, listing.notice());
 				restoreReadme();
+			}
+
+			@Override
+			public void onGo(@NonNull Level to) {
+				guessed = false;
+			}
+
+			// Out of sight it moves by itself: the row over the code is what
+			// the person taps then.
+			@Override
+			public void onForgetTap() {
+				if (panel.isShown()) {
+					rowFiles.forgetTap();
+				}
+			}
+
+			@Override
+			public void onContents() {
+				settle();
 			}
 
 			@Override
@@ -1435,15 +1468,35 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// Whether the drawer is out of sight and opens at home the next time. One
-	// just told to open on an unpacked folder is not seen yet.
+	// just told to open on an unpacked folder is not seen yet, and one made
+	// again after a turn keeps its place until it is opened.
 	private boolean startsAtHome() {
-		return !showsUnpacked && !panel.isShown();
+		return !showsUnpacked && !panel.isShown() && !browser.wasRestored();
 	}
 
 	// Goes to where the file in the editor is, or where it was tapped on.
 	private void goHome() {
 		browser.go(home());
 		aligned.set(open);
+		guessed = isUnread(open);
+	}
+
+	// Folders were read: where they are those round the file in the editor,
+	// a level guessed before is put right, unless it is in sight.
+	private void settle() {
+		if (!guessed || isUnread(open)) {
+			return;
+		}
+		guessed = false;
+		// Both as shown: the library's root is the top.
+		if (startsAtHome() && !browser.shown(home()).equals(
+				browser.shown(browser.level()))) {
+			goHome();
+		}
+	}
+
+	private static boolean isUnread(@Nullable Item.Place file) {
+		return file != null && Kept.of(file.level().key()).known == null;
 	}
 
 	// Goes there only if another file came into the editor and its level
@@ -1457,7 +1510,7 @@ public class NavigationDrawer implements ShaderList {
 		// Both as shown: the library's root is the top.
 		if (aligned.goes(open, browser.shown(browser.level()),
 				browser.shown(home()))) {
-			browser.go(home());
+			goHome();
 		}
 	}
 
@@ -1870,6 +1923,7 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void showNew(@NonNull Level in, @NonNull NewSheet.Kind kind) {
+		forgetTap();
 		if (sheet != null) {
 			sheet.dismiss();
 		}
@@ -2577,6 +2631,14 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
+	/** Shows all shaders: where Last opened stands above them, by that. */
+	void showAll() {
+		if (panel.hasRecent() && libraryKey != null) {
+			browser.go(Level.root(libraryKey).enter(Level.ALL));
+		}
+		panel.open();
+	}
+
 	/** Shows the folder the file at path of key lies in. */
 	void showFolderOf(@NonNull String key, @NonNull ProjectPath path) {
 		String folder = path.getFolder();
@@ -2615,7 +2677,10 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		Snackbar bar = Message.make(activity, message, Snackbar.LENGTH_LONG)
-				.setAction(R.string.undo, v -> undo.run());
+				.setAction(R.string.undo, v -> {
+					forgetTap();
+					undo.run();
+				});
 		if (gone != null) {
 			bar.addCallback(new Snackbar.Callback() {
 				@Override
@@ -2631,6 +2696,16 @@ public class NavigationDrawer implements ShaderList {
 
 	void close() {
 		panel.close();
+	}
+
+	/**
+	 * Something else is asked for: a file tapped before, here or in the row
+	 * over the code, does not open anymore. Call it at the asking, as what
+	 * was asked for may come after a newer tap.
+	 */
+	void forgetTap() {
+		browser.forgetTap();
+		rowFiles.forgetTap();
 	}
 
 	// It opens again where it was left.
