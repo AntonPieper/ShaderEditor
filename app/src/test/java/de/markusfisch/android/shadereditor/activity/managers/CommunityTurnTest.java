@@ -10,6 +10,10 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.os.Bundle;
+import android.view.View;
+
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -23,6 +27,7 @@ import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -39,6 +44,9 @@ import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // A screen made anew, as by a turn, is not a look (NAVIGATION 6.2.2).
 @RunWith(RobolectricTestRunner.class)
@@ -113,6 +121,129 @@ public class CommunityTurnTest extends DrawerOnScreen {
 		turn();
 		assertNull(browser.listing().notice());
 		assertEquals(names, names());
+	}
+
+	// Last opened stands above the first level only.
+	@Test
+	public void aTurnBringsNoLastOpenedIntoAFolder() throws IOException {
+		lastOpenedStaysAbove("+port", "+land");
+	}
+
+	@Test
+	public void norDoesATurnUpright() throws IOException {
+		lastOpenedStaysAbove("+land", "+port");
+	}
+
+	private void lastOpenedStaysAbove(String first, String then)
+			throws IOException {
+		RuntimeEnvironment.setQualifiers(first);
+		open(Explore.COMMUNITY);
+		openTwo();
+		openDrawer();
+		visit(Explore.COMMUNITY);
+		enteredAgain();
+		seen();
+		assertEquals(0, aboveTheList());
+		for (String side : new String[]{then, first}) {
+			RuntimeEnvironment.setQualifiers(side);
+			turn();
+			seen();
+			assertEquals(Explore.COMMUNITY, browser.level().path());
+			assertEquals(side, 0, aboveTheList());
+		}
+		browser.go(Level.root(new Projects(screen).libraryKey()));
+		work();
+		assertTrue(aboveTheList() > 0);
+		turn();
+		seen();
+		assertTrue(aboveTheList() > 0);
+	}
+
+	private void openTwo() throws IOException {
+		// As a tap on a shader does.
+		ReflectionHelpers.<BarFrame>getField(screen, "frame").shaders()
+				.close();
+		work();
+		String key = new Projects(screen).libraryKey();
+		for (String name : new String[]{"one.frag", "two.frag"}) {
+			file(name, "void main() {}", 1);
+			drawer.openFile(key, ProjectPath.of(name), null);
+			work();
+		}
+	}
+
+	// What was opened last is read, and shown.
+	private void seen() {
+		Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+				"READER"));
+		work();
+	}
+
+	// How much stands between the path and the first row of the list.
+	private int aboveTheList() {
+		RecyclerView list = browser.list();
+		RecyclerView.ViewHolder first = list.findViewHolderForAdapterPosition(
+				SheetPage.HEADS);
+		assertNotNull(first);
+		return list.getLayoutManager().getDecoratedTop(first.itemView);
+	}
+
+	@Test
+	@Config(qualifiers = "w411dp-h891dp")
+	public void aListScrolledALittleStandsThereAfterATurn()
+			throws IOException {
+		List<String> many = new ArrayList<>(listed);
+		for (int i = 0; i < 60; ++i) {
+			many.add("Many" + i);
+		}
+		listed = many;
+		RuntimeEnvironment.setQualifiers("+port");
+		open(Explore.COMMUNITY);
+		openTwo();
+		openDrawer();
+		visit(Explore.COMMUNITY);
+		enteredAgain();
+		seen();
+		// Within the first heading, which is as high with any tiles.
+		browser.list().scrollBy(0, 20);
+		work();
+		int perLine = perLine();
+		String place = place();
+		for (String side : new String[]{"+port", "+land", "+port"}) {
+			RuntimeEnvironment.setQualifiers(side);
+			turn();
+			seen();
+			assertEquals(side.equals("+port"), perLine == perLine());
+			assertEquals(side, place, place());
+		}
+		// Within a line of tiles, which begins in sight with others in it.
+		browser.list().scrollBy(0, 1500);
+		work();
+		place = place();
+		turn();
+		seen();
+		assertEquals(place, place());
+		RuntimeEnvironment.setQualifiers("+land");
+		turn();
+		seen();
+		assertTrue(place(), place().endsWith(" at 0"));
+		RuntimeEnvironment.setQualifiers("+port");
+		turn();
+		seen();
+		assertEquals(place.replaceAll(" .*", " at 0"), place());
+	}
+
+	private int perLine() {
+		return ((GridLayoutManager) browser.list().getLayoutManager())
+				.getSpanCount();
+	}
+
+	// The first row in sight, and where it begins.
+	private String place() {
+		RecyclerView list = browser.list();
+		View first = list.getChildAt(0);
+		return list.getChildAdapterPosition(first) + " at " +
+				list.getLayoutManager().getDecoratedTop(first);
 	}
 
 	@Test

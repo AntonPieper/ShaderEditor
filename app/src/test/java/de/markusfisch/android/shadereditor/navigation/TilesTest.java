@@ -79,13 +79,24 @@ public class TilesTest {
 		}
 	}
 
+	// By width, in dp: phones upright, the page beside the shader on one that
+	// lies and on a small one, unfolded, split.
 	@Test
-	public void threeToALineAndTwoAtLargeText() {
+	public void asManyToALineAsFit() {
 		for (float small : new float[]{0.85f, 1f, 1.15f, 1.3f}) {
-			assertEquals(3, Tiles.perLine(small));
+			int[][] fits = {{320, 3}, {360, 3}, {411, 3}, {431, 4}, {468, 4},
+					{384, 3}, {840, 8}, {540, 5}, {200, 2}};
+			for (int[] fit : fits) {
+				assertEquals(fit[1], Tiles.perLine(fit[0], small));
+				assertTrue(fit[0] < 320 ||
+						Tiles.picture(fit[0], small) >= 88);
+			}
 		}
 		for (float large : new float[]{1.5f, 1.8f, 2f}) {
-			assertEquals(2, Tiles.perLine(large));
+			assertEquals(2, Tiles.perLine(320, large));
+			assertEquals(2, Tiles.perLine(411, large));
+			assertEquals(3, Tiles.perLine(480, large));
+			assertEquals(5, Tiles.perLine(840, large));
 		}
 	}
 

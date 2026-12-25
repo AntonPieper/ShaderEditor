@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewStub;
-import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
@@ -59,6 +58,7 @@ import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.Window;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
@@ -590,11 +590,7 @@ public final class ProjectFileManager {
 				shown.savePaused();
 			}
 		});
-		editor.showDocument(document, project.syntax(path),
-				project.scope(path, UniformTable.builtins()),
-				project.scroll(path),
-				holds.projects().isLibrary(key) &&
-						Library.convertsShaderToy(path));
+		showInEditor(project, path, document, project.scroll(path));
 		listener.onShown(shown);
 		listener.onOpened();
 		showOutside();
@@ -613,6 +609,15 @@ public final class ProjectFileManager {
 		// Also for a file of the same project: an edit may still wait, and
 		// the editor has to be told the lines.
 		run();
+	}
+
+	private void showInEditor(@NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Document document,
+			@Nullable int[] scroll) {
+		editor.showDocument(document, project.syntax(path),
+				project.scope(path, UniformTable.builtins()), scroll,
+				holds.projects().isLibrary(key) &&
+						Library.convertsShaderToy(path));
 	}
 
 	// Of the file in the editor, while its document is in memory.
@@ -1373,21 +1378,7 @@ public final class ProjectFileManager {
 						AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 			}
 		};
-		if (view.hasWindowFocus()) {
-			view.post(go);
-			return;
-		}
-		view.getViewTreeObserver().addOnWindowFocusChangeListener(
-				new ViewTreeObserver.OnWindowFocusChangeListener() {
-					@Override
-					public void onWindowFocusChanged(boolean hasFocus) {
-						if (hasFocus) {
-							view.getViewTreeObserver()
-									.removeOnWindowFocusChangeListener(this);
-							view.post(go);
-						}
-					}
-				});
+		SoftKeyboard.whenWindowFocused(view, () -> view.post(go));
 	}
 
 	// Unsaved text that is given up is gone for good: only after a yes.
@@ -1473,6 +1464,14 @@ public final class ProjectFileManager {
 			file = new ProjectFile(activity, project, now, shown.isSingle(),
 					() -> holds.projects().isLibrary(key), listener);
 			file.setQuality(shown.getQuality());
+			Document document = project.document(now);
+			if (document != null && ShaderLanguage.of(now.toString()) !=
+					ShaderLanguage.of(shown.getPath().toString())) {
+				// Its ending says how it is coloured and whether it wraps.
+				endTuning(true);
+				showInEditor(project, now, document,
+						editor.getDocumentState());
+			}
 			noteOpen();
 			// A file moved to or from the library's root.
 			onLibrary();

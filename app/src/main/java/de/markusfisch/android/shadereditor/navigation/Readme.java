@@ -296,17 +296,20 @@ public final class Readme {
 		return entries;
 	}
 
-	/**
-	 * The first paragraph of text, a folder's README, before its first
-	 * list or heading below the title, as plain text without its
-	 * pictures; null when there is none. Code, quotes, HTML and tables
-	 * are no paragraph.
-	 */
-	public static String intro(String text) {
-		// A byte order mark is not text, nor is half a character at the
-		// end of what was read.
-		Matcher heading = UNDERLINED.matcher(PICTURE.matcher(
-				text.replaceAll("[\uFEFF\uFFFD]", "")).replaceAll(""));
+	// Text as its intro is read: without pictures, underlined headings
+	// as others.
+	static String clean(String text) {
+		return headed(PICTURE.matcher(unmarked(text)).replaceAll(""));
+	}
+
+	// A byte order mark is not text, nor is half a character at the end of
+	// what was read.
+	private static String unmarked(String text) {
+		return text.replaceAll("[\uFEFF\uFFFD]", "");
+	}
+
+	private static String headed(String text) {
+		Matcher heading = UNDERLINED.matcher(text);
 		StringBuffer sb = new StringBuffer();
 		while (heading.find()) {
 			heading.appendReplacement(sb, heading.group(1).startsWith("=")
@@ -314,8 +317,37 @@ public final class Readme {
 					: "## ");
 		}
 		heading.appendTail(sb);
+		return sb.toString();
+	}
+
+	// Whether a picture stands in or below the first paragraph of text:
+	// those above, as badges do, are passed over with its intro.
+	static boolean hasPictureBelow(String text) {
+		boolean reached = false;
+		for (String line : headed(unmarked(text)).split("\n")) {
+			if (!reached) {
+				for (MarkdownRender.Block block : MarkdownRender.blocks(
+						PICTURE.matcher(line).replaceAll(""), null)) {
+					reached |= block.kind() == MarkdownRender.Kind.PARAGRAPH &&
+							!words(block.text()).isEmpty();
+				}
+			}
+			if (reached && PICTURE.matcher(line).find()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The first paragraph of text, a folder's README, before its first
+	 * list or heading below the title, as plain text without its
+	 * pictures; null when there is none. Code, quotes, HTML and tables
+	 * are no paragraph.
+	 */
+	public static String intro(String text) {
 		for (MarkdownRender.Block block :
-				MarkdownRender.blocks(sb.toString(), null)) {
+				MarkdownRender.blocks(clean(text), null)) {
 			if (block.kind() == MarkdownRender.Kind.ITEM ||
 					block.kind() == MarkdownRender.Kind.HEADING &&
 							block.level() > 1) {
@@ -332,7 +364,7 @@ public final class Readme {
 	}
 
 	// The text on one line, without the sites named after web links.
-	private static String words(MarkdownRender.Text text) {
+	static String words(MarkdownRender.Text text) {
 		StringBuilder sb = new StringBuilder(text.text());
 		for (int i = text.marks().size(); i-- > 0; ) {
 			MarkdownRender.Mark mark = text.marks().get(i);

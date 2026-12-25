@@ -64,23 +64,6 @@ public class PathLayoutTest {
 		assertEquals(0, PathLayout.lines(new int[0], ROOM).length);
 	}
 
-	// While a file is searched for one line is in sight, the last: it
-	// holds as much of the end as fits, not what wrapping left over.
-	@Test
-	public void filledFromTheEndTheLastLineIsFull() {
-		// ShaderEditor / Explore / Community / Wallpapers
-		int[] widths = {130, 90, 110, 100};
-		assertArrayEquals(new int[]{0, 1, 1, 1},
-				PathLayout.linesFromEnd(widths, ROOM));
-		assertArrayEquals(new int[]{0, 0, 1, 1},
-				PathLayout.linesFromEnd(widths, 280));
-		assertArrayEquals(new int[]{0, 0},
-				PathLayout.linesFromEnd(new int[]{120, 60}, ROOM));
-		assertArrayEquals(new int[]{0, 1},
-				PathLayout.linesFromEnd(new int[]{ROOM, ROOM}, ROOM));
-		assertEquals(0, PathLayout.linesFromEnd(new int[0], ROOM).length);
-	}
-
 	@Test
 	public void aPathMayTakeHalfOfTheHeight() {
 		assertEquals(400, PathLayout.maxHeight(800, 216, 36));
@@ -109,24 +92,5 @@ public class PathLayoutTest {
 		assertArrayEquals(new int[]{6, 0}, PathLayout.edges(0, 2, 6));
 		assertArrayEquals(new int[]{0, 0}, PathLayout.edges(1, 2, 6));
 		assertArrayEquals(new int[]{0, 6}, PathLayout.edges(2, 2, 6));
-	}
-
-	@Test
-	public void theFieldIsWholeWhereThePathGivesWay() {
-		// Landscape, 411 dp, the keyboard up: what is left of the height
-		// is 160 dp less the status bar, a header of 56 dp, a row of 48
-		// and the bar of 60 do not fit.
-		assertFalse(PathLayout.pathFits(136, 56, 48, 60));
-		// Portrait with the keyboard: they do.
-		assertTrue(PathLayout.pathFits(476, 92, 48, 60));
-		// Just enough.
-		assertTrue(PathLayout.pathFits(164, 56, 48, 60));
-		assertFalse(PathLayout.pathFits(163, 56, 48, 60));
-	}
-
-	@Test
-	public void aTallerPathGivesWayEarlier() {
-		assertTrue(PathLayout.pathFits(250, 92, 48, 60));
-		assertFalse(PathLayout.pathFits(250, 150, 48, 60));
 	}
 }

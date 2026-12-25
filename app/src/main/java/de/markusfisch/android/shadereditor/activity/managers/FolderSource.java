@@ -11,7 +11,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -131,12 +130,6 @@ final class FolderSource {
 		Listing decorate(@NonNull Level level, @NonNull Listing listing);
 	}
 
-	/** Does what the menu of a row offers. */
-	interface Actor {
-		void act(@NonNull FolderSource source, @NonNull Level level,
-				@NonNull Row row, @NonNull Row.Action action);
-	}
-
 	// Where a tapped file's first bytes are read: never on the queue
 	// projects save on, nor behind the listings or the images. A test holds
 	// them back.
@@ -150,8 +143,6 @@ final class FolderSource {
 	private final ProjectHolds holds;
 	@Nullable
 	private final Opener opener;
-	@Nullable
-	private final Actor actor;
 	private final Executor listings;
 	private final Handler handler;
 	private final String key;
@@ -223,8 +214,6 @@ final class FolderSource {
 	 *                and told when it is lost
 	 * @param opener  opens its files in the editor, or null where none is
 	 *                opened, as no default shader is offered then
-	 * @param actor   does what the menus of its rows offer, or null where
-	 *                they have none
 	 * @param looks   what its rows show besides names
 	 * @param contents reads what its folders hold, or null where they do
 	 *                not say it
@@ -233,16 +222,14 @@ final class FolderSource {
 	FolderSource(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull String key, @NonNull StorageRoot folders,
-			@Nullable Opener opener, @Nullable Actor actor,
-			@NonNull Looks looks, @Nullable ContentsReader contents,
-			@NonNull Runnable changed) {
+			@Nullable Opener opener, @NonNull Looks looks,
+			@Nullable ContentsReader contents, @NonNull Runnable changed) {
 		this.contents = contents;
 		holdings = contents != null ? contents.holdings() : new Holdings();
 		this.looks = looks;
 		this.context = context;
 		this.holds = holds;
 		this.opener = opener;
-		this.actor = actor;
 		this.listings = listings;
 		this.handler = handler;
 		this.key = key;
@@ -415,16 +402,6 @@ final class FolderSource {
 					}
 				});
 				return false;
-			}
-
-			// A row acts in its own folder, which is another for a file
-			// not in this folder.
-			@Override
-			public void act(Row row, Row.Action action) {
-				actor.act(FolderSource.this, row.kind() == Row.Kind.MORE
-						? level
-						: Item.Place.file(key, row.key()).level(), row,
-						action);
 			}
 		};
 	}
@@ -777,6 +754,12 @@ final class FolderSource {
 	// file in memory does; of any other file it is told when it runs.
 	@Nullable
 	private OpenProject.Runs runs(@NonNull String key, @NonNull String name) {
+		return runs(project, key, name);
+	}
+
+	@Nullable
+	static OpenProject.Runs runs(@Nullable OpenProject project,
+			@NonNull String key, @NonNull String name) {
 		ShaderLanguage language = ShaderLanguage.listed(name);
 		var path = ProjectPath.parse(key);
 		if (language != null && !language.runs()) {

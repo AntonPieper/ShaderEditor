@@ -25,6 +25,7 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.resource.Resources;
@@ -45,6 +46,11 @@ final class NewFile {
 		/** A file was written; open it as a tap does. */
 		void onFile(@NonNull String key, @NonNull ProjectPath path);
 
+		/** A file was made without the sheet and is open: offer a name. */
+		default void onHere(@NonNull String key, @NonNull ProjectPath path,
+				@Nullable String unkept) {
+		}
+
 		/** A folder was made; show it. */
 		void onFolder(@NonNull String key, @NonNull ProjectPath path);
 
@@ -56,7 +62,12 @@ final class NewFile {
 	// of it as of a file made elsewhere, and what runs then, null for what
 	// opening the file decides.
 	private record Made(@NonNull String key, @NonNull ProjectPath path,
-			boolean folder, boolean learn, @Nullable ProjectPath runs) {
+			boolean folder, boolean learn, @Nullable ProjectPath runs,
+			boolean here, @Nullable String unkept) {
+		private Made(@NonNull String key, @NonNull ProjectPath path,
+				boolean folder, boolean learn, @Nullable ProjectPath runs) {
+			this(key, path, folder, learn, runs, false, null);
+		}
 	}
 
 	/** What the library's root keeps for itself. */
@@ -163,6 +174,65 @@ final class NewFile {
 		});
 	}
 
+	/**
+	 * Make a new shader in folder of key at once, under a free name, as
+	 * New does but without its sheet.
+	 */
+	void here(@NonNull String key, @Nullable ProjectPath folder) {
+		Context app = context.getApplicationContext();
+		String untitled = context.getString(R.string.nav_untitled);
+		String template;
+		try {
+			template = Resources.loadRawResource(app, R.raw.new_shader);
+		} catch (IOException e) {
+			return;
+		}
+		// The library's root copies the template chosen for new shaders.
+		if (folder == null && holds.projects().isLibrary(key)) {
+			holds.projects().newShader(null, untitled,
+					template.getBytes(StandardCharsets.UTF_8), null, made -> {
+				if (made.path() == null) {
+					cannotHere(untitled, made.problem());
+					return;
+				}
+				// One message: a second would take its place.
+				made(new Made(key, made.path(), false, true, null, true,
+						made.problem() == null ? null : context.getString(
+								R.string.library_not_kept, SaidWords.of(
+										context, made.problem()))));
+			});
+			return;
+		}
+		ProjectPath[] made = {null};
+		holds.projects().change(key, files -> {
+			if (!(files.list(folder) instanceof ProjectStore.Entries listed)) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						context.getString(R.string.nav_cannot_open_file));
+			}
+			List<String> names = new ArrayList<>();
+			for (ProjectStore.Entry entry : listed.entries()) {
+				names.add(entry.name());
+			}
+			String name = new Naming(names).unused(untitled,
+					ShaderLanguage.PASS);
+			made[0] = ProjectPath.of(folder != null
+					? folder + "/" + name : name);
+			return files.write(made[0], template.getBytes(
+					StandardCharsets.UTF_8), null);
+		}, change -> {
+			if (change instanceof ProjectStore.Refused refused) {
+				cannotHere(untitled, refused.said());
+			} else {
+				made(new Made(key, made[0], false, false, null, true, null));
+			}
+		});
+	}
+
+	private void cannotHere(@NonNull String name, @Nullable Said why) {
+		failed(null, context.getString(R.string.nav_cannot_create, name,
+				SaidWords.of(context, why)));
+	}
+
 	void create(@NonNull NewSheet.Kind kind, @NonNull String name) {
 		OpenProject in = project;
 		String at = key;
@@ -233,7 +303,8 @@ final class NewFile {
 				holds.projects().copyLooks(pass, path, problem -> {
 					if (problem != null) {
 						failed(null, context.getString(
-								R.string.library_not_kept, problem));
+								R.string.library_not_kept,
+								SaidWords.of(context, problem)));
 					}
 				});
 			}
@@ -312,7 +383,8 @@ final class NewFile {
 						picture, problem -> {
 							if (problem != null) {
 								failed(null, context.getString(
-										R.string.library_not_kept, problem));
+										R.string.library_not_kept,
+										SaidWords.of(context, problem)));
 							}
 						});
 			}
@@ -353,7 +425,7 @@ final class NewFile {
 			created.onFolder(made.key(), made.path());
 			return;
 		} else if (!made.learn()) {
-			created.onFile(made.key(), made.path());
+			opened(made);
 			return;
 		}
 		holds.look(made.key(), opened -> {
@@ -371,11 +443,18 @@ final class NewFile {
 					if (made.runs() != null) {
 						looked.runThisFile(made.runs());
 					}
-					created.onFile(made.key(), made.path());
+					opened(made);
 				}
 				holds.release(looked);
 			});
 		});
+	}
+
+	private void opened(@NonNull Made made) {
+		created.onFile(made.key(), made.path());
+		if (made.here()) {
+			created.onHere(made.key(), made.path(), made.unkept());
+		}
 	}
 
 	// Never dropped: the sheet says it while it waits; else the screen

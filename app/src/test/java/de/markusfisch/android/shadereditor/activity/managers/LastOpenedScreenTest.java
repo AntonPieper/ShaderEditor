@@ -15,7 +15,6 @@ import android.widget.EditText;
 
 import androidx.appcompat.app.AlertDialog;
 
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.preference.PreferenceManager;
 
 import org.junit.After;
@@ -403,9 +402,8 @@ public class LastOpenedScreenTest {
 		work();
 		tap("a.frag");
 		tap("b.frag");
-		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
-				.openDrawer(screen.get().findViewById(
-						R.id.navigation_drawer), false);
+		ReflectionHelpers.<BarFrame>getField(screen.get(), "frame")
+				.shaders().open();
 		work();
 		boolean[] done = {false};
 		files().file().getProject().rename(ProjectPath.of("a.frag"),
@@ -423,7 +421,7 @@ public class LastOpenedScreenTest {
 	public void aShaderRenamedByItsMenuShowsAtOnce()
 			throws IOException {
 		threeInTheDrawer();
-		act("b.frag", Row.Action.RENAME);
+		act("b.frag", R.id.choosing_rename);
 		until("the dialog", () -> dialog() != null);
 		((EditText) find(dialog().getWindow().getDecorView(),
 				EditText.class)).setText("renamed.frag");
@@ -440,7 +438,7 @@ public class LastOpenedScreenTest {
 	public void aDeletedShaderGoesAtOnceAndUndoBringsItBackToItsPlace()
 			throws IOException {
 		threeInTheDrawer();
-		act("b.frag", Row.Action.DELETE);
+		act("b.frag", R.id.choosing_delete);
 		until("the dialog", () -> dialog() != null);
 		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
 				.performClick();
@@ -460,7 +458,7 @@ public class LastOpenedScreenTest {
 	@Config(sdk = {23, 35})
 	public void aRenamedFolderShowsAtOnceWithAllInIt() throws IOException {
 		folderInTheDrawer();
-		act("kit", Row.Action.RENAME);
+		act("kit", R.id.choosing_rename);
 		until("the dialog", () -> dialog() != null);
 		((EditText) find(dialog().getWindow().getDecorView(),
 				EditText.class)).setText("box");
@@ -477,7 +475,7 @@ public class LastOpenedScreenTest {
 	@Config(sdk = {23, 35})
 	public void aDeletedFolderLeavesTheListUntilUndo() throws IOException {
 		folderInTheDrawer();
-		act("kit", Row.Action.DELETE);
+		act("kit", R.id.choosing_delete);
 		until("the dialog with OK enabled", () -> dialog() != null &&
 				((AlertDialog) dialog()).getButton(
 						AlertDialog.BUTTON_POSITIVE).isEnabled());
@@ -514,7 +512,7 @@ public class LastOpenedScreenTest {
 				ProjectPath.of("theirs.glsl"), null);
 		drawer().loadRecent();
 		listed();
-		assertEquals("theirs.glsl", seen().get(0));
+		assertEquals("theirs.glsl", first().get(0));
 	}
 
 	// Last opened has main.frag, b.frag and a.frag, and the drawer shows it.
@@ -527,9 +525,8 @@ public class LastOpenedScreenTest {
 		asTapped(libraryKey(), ProjectPath.of("a.frag"));
 		asTapped(libraryKey(), ProjectPath.of("b.frag"));
 		asTapped(libraryKey(), ProjectPath.of("main.frag"));
-		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
-				.openDrawer(screen.get().findViewById(
-						R.id.navigation_drawer), false);
+		ReflectionHelpers.<BarFrame>getField(screen.get(), "frame")
+				.shaders().open();
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer(), "browser");
 		browser.go(Level.root(libraryKey()));
@@ -564,9 +561,8 @@ public class LastOpenedScreenTest {
 		asTapped(libraryKey(), ProjectPath.of("kit/sub/main.frag"));
 		asTapped(libraryKey(), ProjectPath.of("kit/one.frag"));
 		asTapped(libraryKey(), ProjectPath.of("a.frag"));
-		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
-				.openDrawer(screen.get().findViewById(
-						R.id.navigation_drawer), false);
+		ReflectionHelpers.<BarFrame>getField(screen.get(), "frame")
+				.shaders().open();
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer(), "browser");
 		browser.go(Level.root(libraryKey()));
@@ -575,31 +571,16 @@ public class LastOpenedScreenTest {
 				keys());
 	}
 
-	// The first names under Last opened as the pictures show them.
-	private List<String> seen() {
-		FolderBrowser browser =
-				ReflectionHelpers.getField(drawer(), "browser");
-		List<Item> items = ReflectionHelpers.getField(
-				browser.list().getAdapter(), "items");
-		List<String> names = new ArrayList<>();
-		for (Item item : items) {
-			if (item.row() != null && first().contains(item.row().name())) {
-				names.add(item.row().name());
-			}
-		}
-		return names;
-	}
-
-	// As the menu of the row does: a folder's, else that of Last opened.
-	private void act(String name, Row.Action action) {
+	// As its button does once it is held: a folder's, else that of Last
+	// opened.
+	private void act(String name, int button) {
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer(), "browser");
 		for (var section : browser.listing().sections()) {
 			for (Row row : section.rows()) {
 				if ((section.leadsToAll() || row.kind() == Row.Kind.FOLDER) &&
 						row.name().equals(name)) {
-					browser.folder().at(Level.root(libraryKey()))
-							.act(row, action);
+					Marking.press(screen.get(), drawer(), row, button);
 					return;
 				}
 			}
@@ -737,9 +718,8 @@ public class LastOpenedScreenTest {
 		Projects projects = new Projects(screen.get());
 		until("the library", () -> projects.libraryKey() != null);
 		Level root = Level.root(projects.libraryKey());
-		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
-				.openDrawer(screen.get().findViewById(
-						R.id.navigation_drawer), false);
+		ReflectionHelpers.<BarFrame>getField(screen.get(), "frame")
+				.shaders().open();
 		browser.go(root);
 		Item[] found = {null};
 		until("the row in the drawer", () -> {

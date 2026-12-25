@@ -18,14 +18,11 @@ import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
@@ -81,8 +78,6 @@ final class FolderBrowser {
 		/** A row was tapped that neither goes in nor shows more. */
 		void onTap(@NonNull Item item);
 
-		void onLongPress(@NonNull Item item, @NonNull View view);
-
 		/** What the folders of the folder opened hold was read anew. */
 		default void onContents() {
 		}
@@ -122,8 +117,6 @@ final class FolderBrowser {
 	private GitDrawer git;
 	@Nullable
 	private final FolderSource.Opener opener;
-	@Nullable
-	private final FolderSource.Actor actor;
 	private final Host host;
 	private final Breadcrumbs path;
 	private final View readOnly;
@@ -136,9 +129,6 @@ final class FolderBrowser {
 	// What the lists are part of in the open sheet, or null.
 	@Nullable
 	private final SheetPage page;
-	// What stands under the header and moves as that grows: the lists, or
-	// the frame around them that reads them again when pulled down.
-	private final View below;
 	// The images of the folder shown, read small for its rows.
 	private final ImageFaces imageFaces;
 	private final LruCache<NavigationAdapter.Decoded, Bitmap> bitmaps =
@@ -185,14 +175,13 @@ final class FolderBrowser {
 	/**
 	 * @param view   holds the path and the lists
 	 * @param opener opens the files of the folders in the editor, or null
-	 * @param actor  does what the menus of the rows offer, or null
 	 */
 	FolderBrowser(@NonNull View view, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull StorageRoot storageRoot,
 			@NonNull LibraryRoot libraryRoot,
 			@Nullable FolderSource.Opener opener,
-			@Nullable FolderSource.Actor actor, @NonNull Host host) {
+			@NonNull Host host) {
 		header = view.findViewById(R.id.navigation_header);
 		hairline = view.findViewById(R.id.navigation_hairline);
 		context = view.getContext();
@@ -203,7 +192,6 @@ final class FolderBrowser {
 		this.storageRoot = storageRoot;
 		this.libraryRoot = libraryRoot;
 		this.opener = opener;
-		this.actor = actor;
 		this.host = host;
 		imageFaces = new ImageFaces(context, projects.sessions());
 		path = view.findViewById(R.id.navigation_path);
@@ -211,14 +199,11 @@ final class FolderBrowser {
 		subtitle = view.findViewById(R.id.navigation_subtitle);
 		lineAction = view.findViewById(R.id.navigation_line_action);
 		lists = view.findViewById(R.id.navigation_lists);
-		below = lists.getParent() instanceof SwipeRefreshLayout frame
-				? frame
-				: lists;
 		page = view instanceof SheetPage sheet ? sheet : null;
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
-		search = view.findViewById(R.id.navigation_search) != null
-				? new GoToFile(view, holds, handler, this)
+		search = page != null
+				? new GoToFile(page, holds, handler, this)
 				: null;
 	}
 
@@ -354,9 +339,25 @@ final class FolderBrowser {
 		show();
 	}
 
+	/** Takes what knows which rows are chosen. */
+	void setChoice(@NonNull NavigationAdapter.Choice choice) {
+		adapter(list).setChoice(choice);
+		adapter(nextList).setChoice(choice);
+	}
+
+	/** Other rows are chosen now. */
+	void choiceChanged() {
+		adapter(list).choiceChanged();
+	}
+
 	/** Whether the field to search with is in the header's place. */
 	boolean isSearching() {
 		return search != null && search.isOpen();
+	}
+
+	/** Whether one goes on typing in the field after a turn. */
+	boolean typeOn() {
+		return search != null && search.typeOn();
 	}
 
 	/** Searches once more, as what may be listed changed. */
@@ -627,10 +628,10 @@ final class FolderBrowser {
 		list.animate().cancel();
 		nextList.animate().cancel();
 		// Where it shows now, also amid the last slide.
-		int stood = below.getTop() + Math.round(below.getTranslationY());
+		int stood = lists.getTop() + Math.round(lists.getTranslationY());
 		if (header != null) {
-			below.animate().cancel();
-			below.setTranslationY(0);
+			lists.animate().cancel();
+			lists.setTranslationY(0);
 			cut();
 		}
 		list.setTranslationX(0);
@@ -715,16 +716,16 @@ final class FolderBrowser {
 	// takes from it comes with the slide: what is under the header goes from
 	// where it stood, and the header is cut there.
 	private void grow(int from) {
-		OneShotPreDrawListener.add(below, () -> {
-			below.setTranslationY(from - below.getTop());
-			below.animate().translationY(0).setDuration(SLIDE_MILLIS)
+		OneShotPreDrawListener.add(lists, () -> {
+			lists.setTranslationY(from - lists.getTop());
+			lists.animate().translationY(0).setDuration(SLIDE_MILLIS)
 					.setUpdateListener(at -> cut());
 			cut();
 		});
 	}
 
 	private void cut() {
-		int by = Math.round(below.getTranslationY());
+		int by = Math.round(lists.getTranslationY());
 		hairline.setTranslationY(by);
 		header.setClipBounds(by < 0
 				? new Rect(0, 0, header.getWidth(), header.getHeight() + by)
@@ -830,7 +831,7 @@ final class FolderBrowser {
 	@NonNull
 	FolderSource beside(@NonNull String key, @NonNull OpenProject project) {
 		FolderSource beside = new FolderSource(context, holds, listings,
-				handler, key, storageRoot, null, null, looks(key), null,
+				handler, key, storageRoot, null, looks(key), null,
 				() -> {
 		});
 		beside.adopt(project, null, false);
@@ -843,7 +844,7 @@ final class FolderBrowser {
 				? new ContentsReader(key, host::onContents)
 				: null;
 		FolderSource made = new FolderSource(context, holds, listings,
-				handler, key, storageRoot, opener, actor,
+				handler, key, storageRoot, opener,
 				// Asked where it is known, not of what the drawer
 				// was told so far: a level listed before the start
 				// told it is the library's all the same.
@@ -940,6 +941,10 @@ final class FolderBrowser {
 	}
 
 	private void show() {
+		if (page != null) {
+			// Also of a level put back, before the list goes to its place.
+			page.setTop(isTop());
+		}
 		path.show(path(level), this::visit);
 		// Explore says Example, not the lock.
 		readOnly.setVisibility(listing.readOnly() &&
@@ -964,10 +969,8 @@ final class FolderBrowser {
 		adapter(list).setOrder(tiles && hasLine
 				? context.getString(OtherShaders.title(others.order(level)))
 				: null);
-		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
-				? Tiles.perLine(context.getResources().getConfiguration()
-						.fontScale)
-				: 1);
+		((GridLayoutManager) list.getLayoutManager()).setSpanCount(
+				tiles && page != null ? page.perLine() : 1);
 		View row = list.getFocusedChild();
 		host.onListed(adapter(list), level, listing);
 		// A place put back, as after a turn, goes before it.
@@ -1036,12 +1039,6 @@ final class FolderBrowser {
 								}
 							}
 						}
-					}
-
-					@Override
-					public void onLongPress(@NonNull Item item,
-							@NonNull View view) {
-						host.onLongPress(item, view);
 					}
 
 					@Override

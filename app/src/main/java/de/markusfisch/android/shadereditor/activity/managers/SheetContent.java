@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.res.ColorStateList;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.RippleDrawable;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,6 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import de.markusfisch.android.shadereditor.navigation.Description;
+import de.markusfisch.android.shadereditor.widget.ShortText;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -35,6 +38,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
+import de.markusfisch.android.shadereditor.widget.TilePlace;
 
 /**
  * What the open sheet offers of the shader: the wallpaper, sharing, its
@@ -72,6 +76,16 @@ public final class SheetContent {
 		@NonNull
 		List<List<Act>> acts();
 
+		/** What the open file says of itself; null where nothing does. */
+		@Nullable
+		Description about();
+
+		/** Read that again; changed runs once it is another. */
+		void describe(@NonNull Runnable changed);
+
+		/** Show all of it, title on top. */
+		void showAbout(@NonNull String title);
+
 		/** The sheet opens; changed runs once more is known to offer. */
 		void opens(@NonNull Runnable changed);
 
@@ -84,8 +98,17 @@ public final class SheetContent {
 		void showAll();
 	}
 
+	/** Which of Last opened are chosen, as the list has them. */
+	interface Choice {
+		boolean isOn();
+
+		boolean has(@NonNull Projects.Seen seen);
+
+		void toggle(@NonNull Projects.Seen seen);
+	}
+
 	private final AppCompatActivity activity;
-	private final View sheet;
+	private final SheetPage sheet;
 	private final View signs;
 	private final Runnable close;
 	private final ViewGroup seen;
@@ -98,11 +121,13 @@ public final class SheetContent {
 	};
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
+	@Nullable
+	private Choice choice;
 	// What the rows of the list offer now. They are made again only for a
 	// list that looks different, as it is asked for with every key typed.
 	private List<List<Act>> offered = List.of();
 
-	SheetContent(@NonNull AppCompatActivity activity, @NonNull View sheet,
+	SheetContent(@NonNull AppCompatActivity activity, @NonNull SheetPage sheet,
 			@NonNull View signs, @NonNull Runnable close) {
 		this.activity = activity;
 		this.sheet = sheet;
@@ -118,15 +143,7 @@ public final class SheetContent {
 	}
 
 	private <T extends View> T find(int id) {
-		return SheetPage.find(sheet, id);
-	}
-
-	// What shows the list of all shaders: the page goes there itself.
-	private void toList(@NonNull Runnable shows) {
-		if (!(sheet instanceof SheetPage)) {
-			close.run();
-		}
-		shows.run();
+		return sheet.find(id);
 	}
 
 	void setSubject(@NonNull Subject subject) {
@@ -135,6 +152,32 @@ public final class SheetContent {
 
 	void setOnSeen(@NonNull Consumer<Projects.Seen> seen) {
 		onSeen = seen;
+	}
+
+	void setChoice(@NonNull Choice choice) {
+		this.choice = choice;
+		choiceChanged();
+	}
+
+	/** Others are chosen now. */
+	void choiceChanged() {
+		boolean on = choice != null && choice.isOn();
+		// It leads away from them.
+		find(R.id.sheet_all).setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+		for (int i = 0; i < seen.getChildCount(); ++i) {
+			View tile = seen.getChildAt(i);
+			boolean has = on && choice.has(shown.get(i));
+			View mark = tile.findViewById(R.id.seen_chosen);
+			mark.setVisibility(on ? View.VISIBLE : View.GONE);
+			mark.setActivated(has);
+			((TilePlace) tile.findViewById(R.id.seen_tile)).setChosen(has);
+		}
+	}
+
+	private void choose(@NonNull Projects.Seen one) {
+		if (choice != null) {
+			choice.toggle(one);
+		}
 	}
 
 	@Nullable
@@ -151,7 +194,8 @@ public final class SheetContent {
 		MaterialButton chip = signs.findViewById(R.id.sheet_folder);
 		chip.setText(folder);
 		chip.setVisibility(folder != null ? View.VISIBLE : View.GONE);
-		chip.setOnClickListener(v -> toList(subject::showFolder));
+		chip.setOnClickListener(v -> subject.showFolder());
+		showAbout();
 		large(R.id.sheet_wallpaper, subject.wallpaper());
 		large(R.id.sheet_share, subject.share());
 		CharSequence of = subject.wallpaperOf();
@@ -159,7 +203,7 @@ public final class SheetContent {
 		note.setText(of);
 		note.setVisibility(of != null ? View.VISIBLE : View.GONE);
 		find(R.id.sheet_all).setOnClickListener(
-				v -> toList(subject::showAll));
+				v -> subject.showAll());
 		showActs();
 	}
 
@@ -167,6 +211,24 @@ public final class SheetContent {
 	void opens(@NonNull Runnable changed) {
 		if (subject != null) {
 			subject.opens(changed);
+		}
+	}
+
+	/** The open file may say something else of itself. */
+	void describe(@NonNull Runnable changed) {
+		if (subject != null) {
+			subject.describe(changed);
+		}
+	}
+
+	private void showAbout() {
+		Description about = subject.about();
+		ShortText text = find(R.id.sheet_about);
+		text.setVisibility(about != null ? View.VISIBLE : View.GONE);
+		if (about != null) {
+			text.show(about.line(), about.more(), v -> subject.showAbout(
+					((TextView) find(R.id.sheet_name)).getText()
+							.toString()));
 		}
 	}
 
@@ -214,15 +276,47 @@ public final class SheetContent {
 						.setImageBitmap(BitmapFactory.decodeByteArray(png, 0,
 								png.length));
 			}
+			tile.setOnLongClickListener(v -> {
+				choose(one);
+				return true;
+			});
+			tile.setOnKeyListener((v, code, event) -> {
+				if (code == KeyEvent.KEYCODE_SPACE && event.getAction() ==
+						KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+					choose(one);
+				}
+				return code == KeyEvent.KEYCODE_SPACE;
+			});
 			tile.setOnClickListener(v -> {
+				if (choice != null && choice.isOn()) {
+					choose(one);
+					return;
+				}
 				close.run();
 				if (subject != null) {
 					subject.open(one);
 				}
 			});
-			asButton(tile);
+			ViewCompat.setAccessibilityDelegate(tile,
+					new AccessibilityDelegateCompat() {
+				@Override
+				public void onInitializeAccessibilityNodeInfo(
+						@NonNull View host,
+						@NonNull AccessibilityNodeInfoCompat info) {
+					super.onInitializeAccessibilityNodeInfo(host, info);
+					info.setClassName(android.widget.Button.class.getName());
+					info.addAction(new AccessibilityNodeInfoCompat
+							.AccessibilityActionCompat(
+							AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+							activity.getString(R.string.nav_choose)));
+					boolean on = choice != null && choice.isOn();
+					info.setCheckable(on);
+					info.setChecked(on && choice.has(one));
+				}
+			});
 			seen.addView(tile);
 		}
+		choiceChanged();
 	}
 
 	/** What the sheet calls it. */
@@ -293,12 +387,19 @@ public final class SheetContent {
 		((FittingLinearLayout) row.findViewById(R.id.act_words))
 				.setFits(SheetContent::fitWords);
 		row.setBackground(ground(top, bottom));
-		row.setOnClickListener(v -> {
-			Act now = offered.get(group).get(index);
-			close.run();
-			now.run().run();
-		});
-		asButton(row);
+		if (act.run() != null) {
+			row.setOnClickListener(v -> {
+				Act now = offered.get(group).get(index);
+				close.run();
+				now.run().run();
+			});
+			asButton(row);
+		} else {
+			// Read out whole, but nothing to press.
+			row.setClickable(false);
+			row.setFocusable(false);
+			ViewCompat.setScreenReaderFocusable(row, true);
+		}
 		float density = activity.getResources().getDisplayMetrics().density;
 		((ViewGroup.MarginLayoutParams) row.getLayoutParams()).topMargin =
 				Math.round(gap * density);

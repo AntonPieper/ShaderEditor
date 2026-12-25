@@ -118,7 +118,7 @@ public class RenameFolderTest {
 		open();
 		rename("bits", "pieces", true);
 
-		assertNull(RenameReferences.changedSince(rename));
+		assertNull(RenameReferences.changedSince(List.of(rename)));
 		takeBack();
 
 		assertTrue(disk.has("bits/other.frag"));
@@ -135,7 +135,7 @@ public class RenameFolderTest {
 		project.document(path("pieces/other.frag")).replace(0, 0,
 				Text.of("// mine\n"));
 		assertEquals(path("pieces/other.frag"),
-				RenameReferences.changedSince(rename));
+				RenameReferences.changedSince(List.of(rename)));
 	}
 
 	// Neither a file that names nothing nor a text no build read is changed.

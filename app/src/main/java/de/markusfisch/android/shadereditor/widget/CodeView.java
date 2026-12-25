@@ -83,6 +83,8 @@ import de.markusfisch.android.shadereditor.editor.KeyboardSession;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Motion;
+import de.markusfisch.android.shadereditor.editor.Pages;
+import de.markusfisch.android.shadereditor.editor.Rows;
 import de.markusfisch.android.shadereditor.editor.Search;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.TextInput;
@@ -90,6 +92,7 @@ import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.resource.Resources;
+import de.markusfisch.android.shadereditor.syntax.DocEdit;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // Shows a Document: the lines on screen in the colours of its LineStyles, their
@@ -98,6 +101,11 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 // owns no text. Under the open line of the marks a row shows the messages of
 // its errors; opening, closing or resizing it keeps the caret's line where it
 // is on screen.
+//
+// The lines of a syntax that wraps, which is prose, take as many rows as they
+// need (WrappedLineLayout), so a line's height is known once it was laid out.
+// Those that come into view are, before the view is where it goes to
+// (settle), and what was in view stays where it was.
 //
 // Keys become KeyCommands, and the soft keyboard edits through one TextInput
 // per connection. Touch, handles, the floating toolbar, drag and drop and the
@@ -296,11 +304,18 @@ public class CodeView extends View {
 	private final DocumentWork work = new DocumentWork();
 	private final CodeAccessibility accessibility = new CodeAccessibility(this);
 	private final RenderedDocs docs;
-	// How far docs moved the view during a fling, which knows nothing of it.
+	// How far docs, or lines that turned out higher or lower than thought,
+	// moved the view during a fling, which knows nothing of it.
 	private int flingShift;
 	// Beyond an end of the text, the y at which docs left the view so that
 	// the caret's line could stay; until the user scrolls. Else 0.
 	private int resting;
+	private boolean writesDocs;
+	@Nullable
+	private OnComment onComment;
+	// What it heard last.
+	private boolean toldComment;
+	private boolean toldBare;
 	// Whether a finger or a button of the mouse is down.
 	private boolean held;
 	private final Document.Listener listener = new Document.Listener() {
@@ -311,10 +326,15 @@ public class CodeView extends View {
 			touch.map(change);
 			edited = true;
 			markedLines = NO_LINES;
+			if (lines.wrapped() != null) {
+				lines.wrapped().change(change, document.text());
+			}
 			docs.changed(change, before);
-			if (!docs.isEmpty() && change.removed().lineCount() !=
-					change.inserted().lineCount()) {
-				// The gutter leaves out the lines of a page.
+			if ((!docs.isEmpty() || lines.wrapped() != null) &&
+					change.removed().lineCount() !=
+							change.inserted().lineCount()) {
+				// The gutter leaves out the lines of a page, and the lines
+				// that wrap are not all of one height.
 				gutterLast = -1;
 			}
 			invalidate();
@@ -323,6 +343,7 @@ public class CodeView extends View {
 		@Override
 		public void onUpdate() {
 			docs.updated(edited);
+			tellComment();
 			if (!selecting && touched != null &&
 					touched != document.selection()) {
 				touched = null;
@@ -332,6 +353,8 @@ public class CodeView extends View {
 				// The caret's line has its number.
 				gutterLast = -1;
 			}
+			// The gutter may be wider now.
+			wrapAnew(getHeight());
 			placeRow();
 			edited = false;
 			toolbar.moved();
@@ -375,6 +398,105 @@ public class CodeView extends View {
 					return false;
 				}
 			};
+	private final Pages pages = new Pages() {
+		@Override
+		public int beside(int head, int count, float x) {
+			if (!docs.writes()) {
+				return -1;
+			}
+			Text text = document.text();
+			int n = text.lineOf(head);
+			LineBlocks.Block doc = docs.hiding(n);
+			int row = doc == null ? 0
+					: RenderedDocs.page(doc).rowOf(head -
+							text.lineStart(doc.from()));
+			boolean met = doc != null;
+			int step = count < 0 ? -1 : 1;
+			for (int i = Math.abs(count); i > 0; --i) {
+				if (doc != null && row + step >= 0 &&
+						row + step < RenderedDocs.page(doc).rows()) {
+					row += step;
+					continue;
+				}
+				n = doc == null ? n + step
+						: step > 0 ? doc.to() + 1 : doc.from() - 1;
+				if (n < 0 || n >= text.lineCount()) {
+					return !met ? -1 : n < 0 ? 0 : text.length();
+				}
+				doc = docs.hiding(n);
+				if (doc != null) {
+					met = true;
+					row = step > 0 ? 0 : RenderedDocs.page(doc).rows() - 1;
+				}
+			}
+			return !met ? -1 : doc != null
+					? text.lineStart(doc.from()) +
+							RenderedDocs.page(doc).caretIn(row, x)
+					: touch.offsetAt(text, n, x, layoutOf(n));
+		}
+
+		@Override
+		public int edge(int head, boolean end) {
+			LineBlocks.Block doc = docs.hiding(document.text().lineOf(head));
+			if (doc == null || !docs.writes() || head == 0 && !end) {
+				return -1;
+			}
+			DocPage page = RenderedDocs.page(doc);
+			int start = document.text().lineStart(doc.from());
+			return start + page.edge(page.rowOf(head - start), end);
+		}
+
+		@Override
+		public float x(int offset) {
+			Text text = document.text();
+			int n = text.lineOf(offset);
+			LineBlocks.Block doc = docs.hiding(n);
+			return doc != null ? RenderedDocs.page(doc)
+					.xOf(offset - text.lineStart(doc.from()))
+					: layoutOf(n).xOf(offset - text.lineStart(n));
+		}
+
+		@Override
+		public int column(float x) {
+			return Math.round(x / appearance.charWidth);
+		}
+	};
+	private final Rows rows = new Rows() {
+		@Override
+		public int row(int offset, int count) {
+			Text text = document.text();
+			int n = text.lineOf(offset);
+			int row = layoutOf(n).rowOf(offset - text.lineStart(n)) + count;
+			while (row < 0) {
+				if (--n < 0) {
+					return -1;
+				}
+				row += layoutOf(n).rows();
+			}
+			for (int there; row >= (there = layoutOf(n).rows()); row -= there) {
+				if (++n == text.lineCount()) {
+					return -1;
+				}
+			}
+			return text.lineStart(n) + layoutOf(n).rowStart(row);
+		}
+
+		@Override
+		public float x(int offset) {
+			Text text = document.text();
+			int n = text.lineOf(offset);
+			return layoutOf(n).xOf(offset - text.lineStart(n));
+		}
+
+		@Override
+		public int at(int start, float x) {
+			Text text = document.text();
+			int n = text.lineOf(start);
+			LineLayout layout = layoutOf(n);
+			return touch.offsetAt(text, n, x, layout.row(layout.rowOf(
+					start - text.lineStart(n))));
+		}
+	};
 	private final SelectionToolbar toolbar = new SelectionToolbar(this);
 	private final OverScroller scroller;
 	private final GestureDetector gestures;
@@ -490,6 +612,7 @@ public class CodeView extends View {
 	private boolean caretShown;
 	private float caretX;
 	private float caretTop;
+	private int caretHeight;
 	private float caretClipLeft;
 	// From Android 10 on, the drawing of everything but the caret,
 	// replayed when only the caret blinked. Typed Object, as gutter, so
@@ -663,6 +786,11 @@ public class CodeView extends View {
 		dragging = 0;
 		forgetLines();
 		lines.setRow(-1, 0);
+		lines.setWrapped(null);
+		appearance.wrapWidth = 0;
+		commands.setRows(styles.syntax().wraps() ? rows : null);
+		commands.setPages(writesDocs && !styles.syntax().wraps() ? pages
+				: null);
 		docs.setDocument(document, styles.syntax(), marks);
 		row = Row.NONE;
 		fixPressed = -1;
@@ -672,6 +800,7 @@ public class CodeView extends View {
 		// The gutter's recording keys on the count of its marks' changes,
 		// which starts again with each document.
 		gutterLast = -1;
+		wrapAnew(getHeight());
 		scrollTo(0, 0);
 		if (isAttachedToWindow()) {
 			connect();
@@ -687,6 +816,40 @@ public class CodeView extends View {
 	/** Whether doc comments stand rendered in the place of their lines. */
 	public void setRendersDocs(boolean rendersDocs) {
 		docs.setOn(rendersDocs);
+		tellComment();
+	}
+
+	/** Whether one is written in as it stands, for the next document. */
+	public void setWritesDocs(boolean writesDocs) {
+		this.writesDocs = writesDocs;
+		docs.setInPlace(writesDocs);
+	}
+
+	/** Hears whether the caret is in one, and whether its lines show. */
+	public interface OnComment {
+		void onComment(boolean in, boolean bare);
+	}
+
+	public void setOnComment(@Nullable OnComment onComment) {
+		this.onComment = onComment;
+		toldComment = toldBare = false;
+		tellComment();
+	}
+
+	/** Shows the lines of the one with the caret, or it set again. */
+	public void toggleCommentLines() {
+		docs.toggleBare();
+		bringCaretIntoView();
+	}
+
+	void tellComment() {
+		boolean in = document != null && docs.isAtComment();
+		boolean bare = in && docs.isBare();
+		if (onComment != null && (in != toldComment || bare != toldBare)) {
+			toldComment = in;
+			toldBare = bare;
+			onComment.onComment(in, bare);
+		}
 	}
 
 	// Whether line is one of a page, which shows in the place of its lines.
@@ -741,7 +904,7 @@ public class CodeView extends View {
 	// The line of the caret if any of it is on screen, else -1.
 	int caretLineInSight() {
 		int caret = caretLine();
-		return inSight(caret, getHeight()) ? caret : -1;
+		return caretInSight(getHeight()) ? caret : -1;
 	}
 
 	// As a tap at y on what a page shows of offset, for a service.
@@ -944,6 +1107,7 @@ public class CodeView extends View {
 
 	public void setShowLineNumbers(boolean showLineNumbers) {
 		this.showLineNumbers = showLineNumbers;
+		wrapAnew(getHeight());
 		placeRow();
 		invalidate();
 	}
@@ -1166,10 +1330,19 @@ public class CodeView extends View {
 	// character wide behind start where nothing is between them.
 	private void drawWave(Canvas canvas, LineLayout layout, int length,
 			int start, int end) {
+		if (Math.min(end, length) > start) {
+			layout.eachPart(canvas, start, Math.min(end, length),
+					(left, top, right, bottom) ->
+							drawWave(canvas, left, right));
+		} else {
+			float from = layout.xOf(Math.min(start, length));
+			drawWave(canvas, from, start < end ? from
+					: from + appearance.charWidth);
+		}
+	}
+
+	private void drawWave(Canvas canvas, float from, float to) {
 		CodeAppearance a = appearance;
-		float from = layout.xOf(Math.min(start, length));
-		float to = start < end ? layout.xOf(Math.min(end, length))
-				: from + a.charWidth;
 		int n = Math.max(2, Math.round((to - from) / a.wave));
 		float bottom = a.lineHeight - a.underline / 2;
 		wave.rewind();
@@ -1228,14 +1401,21 @@ public class CodeView extends View {
 		int scrollY = getScrollY();
 		float visibleLeft = scrollX + textLeft(text.lineCount());
 		float visibleRight = scrollX + getWidth() - insets.right;
-		if (x - margin < visibleLeft) {
+		if (docs.isWritten(docs.hiding(n))) {
+			// A page stays where it is.
+			scrollX = getScrollX();
+		} else if (lines.wrapped() != null &&
+				text.line(n).length() <= LineLayout.LONG) {
+			// All of it is there; only a line too long to wrap goes on.
+			scrollX = 0;
+		} else if (x - margin < visibleLeft) {
 			scrollX -= (int) Math.ceil(visibleLeft - x + margin);
 		} else if (x + margin > visibleRight) {
 			scrollX += (int) Math.ceil(x + margin - visibleRight);
 		}
-		scrollY = revealLine(scrollY, n);
+		scrollY = revealCaret(scrollY);
 		scroller.forceFinished(true);
-		scrollInside(scrollX, scrollY);
+		scrollInside(scrollX, scrollY, false, n);
 		docs.arrived();
 	}
 
@@ -1251,13 +1431,19 @@ public class CodeView extends View {
 		}
 		showWhenLaidOut = false;
 		docs.openSelected(true);
-		int n = document.text().lineOf(document.selection().start());
+		int found = document.selection().start();
+		int n = document.text().lineOf(found);
 		float textTop = textTop();
-		int scrollY = lines.landing(getScrollY(), n, insets.top - textTop,
+		int scrollY = lines.landing(getScrollY(), n, rowTop(found),
+				rowBottom(found), insets.top - textTop,
 				getHeight() - insets.bottom - textTop);
 		scroller.forceFinished(true);
-		scrollInside(fitsFromTheLineStart(n) ? 0 : getScrollX(), scrollY);
+		scrollInside(fitsFromTheLineStart(n) ? 0 : getScrollX(), scrollY,
+				false, n);
 		bringCaretIntoView();
+		if (hides(n)) {
+			return;
+		}
 		// Its start too, which a long line can leave beside the screen.
 		Text text = document.text();
 		int start = document.selection().start();
@@ -1273,6 +1459,9 @@ public class CodeView extends View {
 	// no sideways scroll. A jump then shows the line from its start: the
 	// scroll the file was left with would cut its first letters.
 	private boolean fitsFromTheLineStart(int n) {
+		if (hides(n)) {
+			return true;
+		}
 		Text text = document.text();
 		int lineStart = text.lineStart(n);
 		String line = text.line(n);
@@ -1293,7 +1482,8 @@ public class CodeView extends View {
 	// In pixels per second.
 	public void fling(int velocityX, int velocityY) {
 		// Pages above may turn out higher or lower on the way.
-		int slack = docs.isEmpty() ? 0 : maxScrollY();
+		int slack = docs.isEmpty() && lines.wrapped() == null ? 0
+				: maxScrollY();
 		flingShift = 0;
 		scroller.fling(getScrollX(), getScrollY(), velocityX, velocityY,
 				0, keptMaxScrollX(), lowest() - slack, highest() + slack);
@@ -1310,7 +1500,8 @@ public class CodeView extends View {
 		int[] to = {Math.round(scroll[0] * scale),
 				Math.round(scroll[1] * scale),
 				scroll[2] & 1 | appearance.lineHeight << 1};
-		scrollTo(to[0], lines.placed(to[1]));
+		scrollWhenLaidOut = null;
+		scrollToPlain(to[0], to[1]);
 		if (getWidth() == 0 || getHeight() == 0) {
 			scrollWhenLaidOut = to;
 			docs.ahead(document, styles.syntax(),
@@ -1329,8 +1520,7 @@ public class CodeView extends View {
 			return scrollWhenLaidOut.clone();
 		}
 		boolean seen = caretIntoViewWhenLaidOut || document != null &&
-				inSight(document.text().lineOf(document.selection().head()),
-						getHeight());
+				caretInSight(getHeight());
 		return new int[]{getScrollX(),
 				lines.plain(Math.max(0, getScrollY())),
 				(seen ? 1 : 0) | appearance.lineHeight << 1};
@@ -1347,6 +1537,7 @@ public class CodeView extends View {
 	@Override
 	protected void onSizeChanged(int w, int h, int oldw, int oldh) {
 		super.onSizeChanged(w, h, oldw, oldh);
+		wrapAnew(oldh);
 		// Marks set before the first size, as after a rotation, saw no
 		// line on screen.
 		if (oldh == 0 && document != null && marks != null &&
@@ -1355,8 +1546,7 @@ public class CodeView extends View {
 		}
 		placeRow();
 		if (scrollWhenLaidOut != null && w > 0 && h > 0) {
-			scrollInside(scrollWhenLaidOut[0],
-					lines.placed(scrollWhenLaidOut[1]));
+			scrollToPlain(scrollWhenLaidOut[0], scrollWhenLaidOut[1]);
 			scrollWhenLaidOut = null;
 		} else if (h < oldh && !isFocused() && !found.isEmpty()) {
 			// The keyboard came up for Find's field after the jump: the
@@ -1377,20 +1567,161 @@ public class CodeView extends View {
 				// and down only: a keyboard takes no width.
 				int caret = document.text().lineOf(document.selection().head());
 				if ((isFocused() || caret == lines.rowLine()) &&
-						inSight(caret, oldh)) {
-					scrollY = revealLine(scrollY, caret);
+						caretInSight(oldh)) {
+					scrollY = revealCaret(scrollY);
 				}
 			}
 			scrollInside(getScrollX(), scrollY);
 		}
+		// Who hears of a comment changes the row of keys, and that is laid
+		// out in this same pass: what it asks for now would be lost.
+		OnComment told = onComment;
+		onComment = null;
 		docs.prepare();
+		onComment = told;
+		post(this::tellComment);
 	}
 
-	// Whether any of line n is on screen in a view of this height.
-	private boolean inSight(int n, int height) {
+	// Whether any of the caret's row is on screen in a view of this height.
+	private boolean caretInSight(int height) {
 		float textTop = textTop();
-		return lines.shows(getScrollY(), n, insets.top - textTop,
+		int caret = document.selection().head();
+		return lines.shows(getScrollY(), caretLine(), rowTop(caret),
+				rowBottom(caret), insets.top - textTop,
 				height - insets.bottom - textTop);
+	}
+
+	// Where the row of offset begins and ends, from the top of its line.
+	private int rowTop(int offset) {
+		return edgeOfRow(offset, 0);
+	}
+
+	private int rowBottom(int offset) {
+		return edgeOfRow(offset, 1);
+	}
+
+	private int edgeOfRow(int offset, int edge) {
+		LineBlocks.Block doc = docs.isEmpty() ? null
+				: docs.hiding(document.text().lineOf(offset));
+		if (docs.isWritten(doc)) {
+			DocPage page = RenderedDocs.page(doc);
+			int at = offset - document.text().lineStart(doc.from());
+			return Math.round(lines.top(doc.from()) - lines.top(
+					document.text().lineOf(offset))) +
+					(edge == 0 ? page.rowTop(at) : page.rowBottom(at));
+		}
+		if (lines.wrapped() == null) {
+			return edge * appearance.lineHeight;
+		}
+		Text text = document.text();
+		int n = text.lineOf(offset);
+		LineLayout layout = layoutOf(n);
+		return layout.rowTop(layout.rowOf(offset - text.lineStart(n)) + edge);
+	}
+
+	// Breaks the lines where the view ends now, if that is another place than
+	// before, or all of them if they are of a text or a font that is gone.
+	// height is the one the view had. The row of the caret stays where it is
+	// on screen, else what is at the top.
+	private void wrapAnew(int height) {
+		if (document == null) {
+			return;
+		}
+		CodeAppearance a = appearance;
+		Text text = document.text();
+		RowHeights before = lines.wrapped();
+		int width = getWidth() == 0 || !styles.syntax().wraps() ? 0
+				: Math.max((int) (4 * a.charWidth), (int) (getWidth() -
+						insets.right - getPaddingRight() - a.charWidth -
+						textLeft(text.lineCount())));
+		if (width == a.wrapWidth && (width == 0 ||
+				before != null && before.text() == text)) {
+			return;
+		}
+		int caret = document.selection().head();
+		boolean seen = width > 0 && before != null &&
+				before.text() == text && caretInSight(height);
+		float at = seen ? lineTop(caretLine()) + rowTop(caret) - getScrollY()
+				: 0;
+		int plain = lines.plain(getScrollY());
+		setWrapWidth(width);
+		if (seen) {
+			keepCaretAt(at);
+		} else {
+			scrollToPlain(getScrollX(), plain);
+		}
+	}
+
+	private void setWrapWidth(int width) {
+		appearance.wrapWidth = width;
+		forgetLines();
+		shownWidest = 0;
+		gutterLast = -1;
+		lines.setWrapped(width == 0 ? null : new RowHeights(document.text(),
+				appearance.lineHeight, width / appearance.charWidth));
+		invalidate();
+	}
+
+	private void keepCaretAt(float y) {
+		int n = caretLine();
+		know(n);
+		scrollInside(getScrollX(), Math.round(lineTop(n) +
+				rowTop(document.selection().head()) - y), false, n);
+	}
+
+	// To where y is plain, see LineGeometry.
+	private void scrollToPlain(int x, int plain) {
+		if (lines.wrapped() == null) {
+			scrollInside(x, lines.placed(plain));
+			return;
+		}
+		int n = lines.lineOfPlain(plain);
+		know(n);
+		scrollInside(x, lines.placed(plain), false, n);
+	}
+
+	// Has line n the height it takes; whether that is new.
+	private boolean know(int n) {
+		boolean isNew = lines.wrapped().set(n, layoutOf(n).height());
+		if (isNew) {
+			// The numbers below it move.
+			gutterLast = -1;
+		}
+		return isNew;
+	}
+
+	// Lays out the lines in view at y and returns the y that leaves line
+	// still where it was then, or for -1 the first that was in view before,
+	// else the first that was known.
+	private int settle(int y, int still) {
+		RowHeights heights = lines.wrapped();
+		if (heights == null) {
+			return y;
+		}
+		int seen = lineAt(getScrollY());
+		for (boolean moved = true; moved; ) {
+			moved = false;
+			int first = lineAt(y);
+			int last = lineAt(y + getHeight());
+			// Its heading may turn out to be code.
+			styles.show(first, last + 1);
+			int anchor = still;
+			for (int n = seen > first && seen <= last ? seen : first;
+					anchor < 0 && n <= last; ++n) {
+				if (heights.knows(n)) {
+					anchor = n;
+				}
+			}
+			anchor = anchor < 0 ? first : anchor;
+			float top = lines.top(anchor);
+			for (int n = first; n <= last; ++n) {
+				moved |= know(n);
+			}
+			if (moved) {
+				y += Math.round(lines.top(anchor) - top);
+			}
+		}
+		return y;
 	}
 
 	@Override
@@ -1413,10 +1744,13 @@ public class CodeView extends View {
 			edgeBottom.onAbsorb(velocity);
 		}
 		caretIntoViewWhenLaidOut = false;
-		if (y < lowest() || y > highest()) {
+		boolean ends = y < lowest() || y > highest();
+		int shift = flingShift;
+		scrollInside(scroller.getCurrX(), y, true, -1);
+		y += flingShift - shift;
+		if (ends && (y < lowest() || y > highest())) {
 			scroller.forceFinished(true);
 		}
-		scrollInside(scroller.getCurrX(), y, true);
 		postInvalidateOnAnimation();
 	}
 
@@ -1479,7 +1813,7 @@ public class CodeView extends View {
 			touchDx = textLeft(text.lineCount()) +
 					layoutOf(n).xOf(head - text.lineStart(n)) -
 					getScrollX() - x;
-			touchDy = lineTop(n) + appearance.lineHeight / 2f -
+			touchDy = lineTop(n) + (rowTop(head) + rowBottom(head)) / 2f -
 					getScrollY() - y;
 		} else {
 			touchDx = exploredX - x;
@@ -1677,8 +2011,21 @@ public class CodeView extends View {
 
 	@Override
 	public boolean onKeyDown(int keyCode, KeyEvent event) {
+		// The toolbar is what is open here, and goes first.
+		if (keyCode == KeyEvent.KEYCODE_ESCAPE && toolbar.isShown()) {
+			toolbar.dismiss();
+			return true;
+		}
 		if (escapeTab.leaves(event)) {
 			return super.onKeyDown(keyCode, event);
+		}
+		// The editor takes Escape: left over, Android 6 makes Back of it
+		// and leaves the app. A view to look at, in a dialog, passes it on.
+		// With Ctrl or Alt it is left over: Android makes Menu or Home of it.
+		if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() &&
+				(tabIndents ||
+						document != null && !document.isReadOnly())) {
+			return true;
 		}
 		if (keys == null ||
 				(keyCode == KeyEvent.KEYCODE_TAB && !tabIndents)) {
@@ -1831,6 +2178,8 @@ public class CodeView extends View {
 	private void fitInsets(boolean reveal) {
 		int bottom = insets.bottom;
 		insets = Insets.of(given.left, given.top, given.right, Math.max(given.bottom, cover));
+		// Those at the sides take width from the rows.
+		wrapAnew(getHeight());
 		if (insets.bottom > bottom && reveal) {
 			bringCaretIntoView();
 		} else {
@@ -1983,7 +2332,7 @@ public class CodeView extends View {
 				scrollY + getHeight());
 		fill.setColor(a.caretColor);
 		canvas.drawRect(caretX - a.caretWidth / 2, caretTop,
-				caretX + a.caretWidth / 2, caretTop + a.lineHeight, fill);
+				caretX + a.caretWidth / 2, caretTop + caretHeight, fill);
 		canvas.restoreToCount(save);
 	}
 
@@ -1993,7 +2342,6 @@ public class CodeView extends View {
 		CodeAppearance a = appearance;
 		Text text = document.text();
 		int lineCount = text.lineCount();
-		int lineHeight = a.lineHeight;
 		int scrollX = getScrollX();
 		int scrollY = getScrollY();
 		// The text keeps out of the insets at the sides.
@@ -2032,13 +2380,37 @@ public class CodeView extends View {
 							fill);
 				}
 				canvas.translate(scrollX + textLeft, top);
-				RenderedDocs.page(doc).draw(canvas);
+				DocPage page = RenderedDocs.page(doc);
+				if (!found.isEmpty()) {
+					drawFound(canvas, text, doc, page, selStart, selEnd);
+				}
+				int start = text.lineStart(doc.from());
+				if (docs.isWritten(doc) && !selection.isEmpty()) {
+					fill.setColor(a.selectionColor);
+					page.drawSelection(canvas, selStart - start,
+							selEnd - start, fill);
+				}
+				page.draw(canvas);
+				if (docs.isWritten(doc) && composingStart >= start &&
+						composingStart < composingEnd) {
+					fill.setColor(a.textColor);
+					page.eachPart(canvas, composingStart - start,
+							composingEnd - start, (l, t, r, b) -> canvas
+									.drawRect(l, b - a.underline, r, b, fill));
+				}
 				canvas.translate(-scrollX - textLeft, -top);
-				if (selection.isEmpty() && text.lineOf(selStart) >= n &&
+				if (docs.isWritten(doc) && selection.isEmpty()) {
+					caretShown = true;
+					caretX = xOf(selStart);
+					caretTop = lineTop(text.lineOf(selStart)) +
+							rowTop(selStart);
+					caretHeight = rowBottom(selStart) - rowTop(selStart);
+				} else if (selection.isEmpty() && text.lineOf(selStart) >= n &&
 						text.lineOf(selStart) <= doc.to()) {
 					caretShown = true;
 					caretX = xOf(selStart);
 					caretTop = textTop + lines.top(text.lineOf(selStart));
+					caretHeight = a.lineHeight;
 				}
 				Arrays.fill(shown, n - first,
 						Math.min(doc.to(), last) - first + 1, null);
@@ -2050,6 +2422,7 @@ public class CodeView extends View {
 					styles != null ? styles.runs(n) : null, true);
 			shown[n - first] = line;
 			LineLayout layout = line.layout();
+			int lineHeight = layout.height();
 			shownWidest = Math.max(shownWidest, layout.width());
 			float top = textTop + lines.top(n);
 			int lineEnd = lineStart + s.length();
@@ -2072,12 +2445,13 @@ public class CodeView extends View {
 			canvas.translate(textLeft, top);
 			if (bands != null && !band) {
 				drawWords(canvas, n, layout, s.length(), clipLeft - textLeft,
-						right - textLeft);
+						right - textLeft, scrollY - top);
 			}
 			if (!found.isEmpty()) {
 				drawFound(canvas, text, lineStart, s, layout,
 						selStart - lineStart, selEnd - lineStart,
-						clipLeft - textLeft, right - textLeft);
+						clipLeft - textLeft, right - textLeft,
+						scrollY - top);
 			}
 			if (selStart < selEnd && selStart <= lineEnd &&
 					selEnd > lineStart) {
@@ -2090,7 +2464,11 @@ public class CodeView extends View {
 				if (selEnd > lineEnd) {
 					// The line break.
 					float x = layout.xOf(s.length());
-					canvas.drawRect(x, 0, x + a.charWidth, lineHeight, fill);
+					int row = layout.rows() - 1;
+					float breakLeft = layout.isRightToLeft(row)
+							? x - a.charWidth : x;
+					canvas.drawRect(breakLeft, layout.rowTop(row),
+							breakLeft + a.charWidth, lineHeight, fill);
 				}
 			}
 			if (!s.isEmpty() && !band) {
@@ -2111,19 +2489,19 @@ public class CodeView extends View {
 			if (composingStart < composingEnd &&
 					composingStart <= lineEnd && composingEnd > lineStart) {
 				fill.setColor(a.textColor);
-				canvas.drawRect(
-						layout.xOf(Math.max(composingStart, lineStart) -
-								lineStart),
-						lineHeight - a.underline,
-						layout.xOf(Math.min(composingEnd, lineEnd) -
-								lineStart),
-						lineHeight, fill);
+				layout.eachPart(canvas, Math.max(composingStart, lineStart) -
+								lineStart,
+						Math.min(composingEnd, lineEnd) - lineStart,
+						(l, t, r, b) -> canvas.drawRect(l, b - a.underline,
+								r, b, fill));
 			}
 			if (selStart == selEnd && selStart >= lineStart &&
 					selStart <= lineEnd) {
 				caretShown = true;
 				caretX = textLeft + layout.xOf(selStart - lineStart);
-				caretTop = top;
+				int row = layout.rowOf(selStart - lineStart);
+				caretTop = top + layout.rowTop(row);
+				caretHeight = layout.rowTop(row + 1) - layout.rowTop(row);
 			}
 			canvas.translate(-textLeft, -top);
 			lineStart = lineEnd + 1;
@@ -2140,15 +2518,31 @@ public class CodeView extends View {
 		}
 	}
 
+	// The offsets in view: of a line in one row those from left to right,
+	// else those of the rows from top on.
+	private int seenFrom(LineLayout layout, float left, float top) {
+		return layout.rows() == 1 ? layout.offsetAt(left)
+				: layout.rowStart(layout.rowAt(top));
+	}
+
+	private int seenTo(LineLayout layout, int length, float right,
+			float top) {
+		if (layout.rows() == 1) {
+			return layout.offsetAt(right);
+		}
+		int row = layout.rowAt(top + getHeight()) + 1;
+		return row < layout.rows() ? layout.rowStart(row) : length;
+	}
+
 	// Those of the bands, of which a long line has many more than show.
 	private void drawWords(Canvas canvas, int n, LineLayout layout,
-			int length, float left, float right) {
+			int length, float left, float right, float top) {
 		int[] words = bands.words(n);
 		if (words == null) {
 			return;
 		}
-		int from = layout.offsetAt(left);
-		int to = layout.offsetAt(right) + 1;
+		int from = seenFrom(layout, left, top);
+		int to = seenTo(layout, length, right, top) + 1;
 		int low = 0;
 		int high = words.length / 2;
 		while (low < high) {
@@ -2160,10 +2554,12 @@ public class CodeView extends View {
 			}
 		}
 		for (int i = 2 * low; i < words.length && words[i] <= to; i += 2) {
-			float a = layout.xOf(Math.min(words[i], length));
-			float b = layout.xOf(Math.min(words[i + 1], length));
-			bands.drawWord(canvas, n, Math.min(a, b), Math.max(a, b),
-					appearance.lineHeight);
+			layout.eachPart(canvas, Math.min(words[i], length),
+					Math.min(words[i + 1], length), (a, rowTop, b, bottom) -> {
+						canvas.translate(0, rowTop);
+						bands.drawWord(canvas, n, a, b, bottom - rowTop);
+						canvas.translate(0, -rowTop);
+					});
 		}
 	}
 
@@ -2173,10 +2569,11 @@ public class CodeView extends View {
 	// that does not tell, the count does, if it is there.
 	private void drawFound(Canvas canvas, Text text, int lineStart, String s,
 			LineLayout layout, int selStart, int selEnd, float left,
-			float right) {
+			float right, float top) {
 		int length = found.text().length();
-		int from = Columns.markFrom(layout.offsetAt(left), length);
-		int to = Columns.markTo(layout.offsetAt(right), s.length());
+		int from = Columns.markFrom(seenFrom(layout, left, top), length);
+		int to = Columns.markTo(seenTo(layout, s.length(), right, top),
+				s.length());
 		if (from >= to) {
 			return;
 		}
@@ -2196,6 +2593,28 @@ public class CodeView extends View {
 		for (int i = matches.after(first); i < matches.count() &&
 				matches.start(i) < lineStart + to; ++i) {
 			foundMarks.at(matches.start(i) - lineStart);
+		}
+	}
+
+	// The same on a page: the matches that can be read there. Those in what is
+	// hidden show with the lines, once Find is at one.
+	private void drawFound(Canvas canvas, Text text, LineBlocks.Block doc,
+			DocPage page, int selStart, int selEnd) {
+		int length = found.text().length();
+		int start = text.lineStart(doc.from());
+		for (int n = doc.from(); n <= doc.to(); ++n) {
+			String s = text.line(n);
+			int line = text.lineStart(n);
+			marksBudget.reset(Search.marksBudget(0, s.length(), length));
+			Search.marks(s, 0, s.length(), found, marksBudget, at -> {
+				int from = line + at;
+				if ((from != selStart || from + length != selEnd) &&
+						page.shows(from - start, from - start + length)) {
+					fill.setColor(appearance.foundColor);
+					page.drawSelection(canvas, from - start,
+							from - start + length, fill);
+				}
+			});
 		}
 	}
 
@@ -2260,8 +2679,16 @@ public class CodeView extends View {
 	// A line on screen may be wider than its characters, for a tab or a
 	// wide character; only those count, so the width shrinks with the text.
 	float textWidth() {
-		return Math.max(shownWidest,
-				document.text().longestLineLength() * appearance.charWidth);
+		int longest = document.text().longestLineLength();
+		return Math.max(shownWidest, lines.wrapped() != null &&
+				longest <= LineLayout.LONG ? 0
+				: longest * appearance.charWidth);
+	}
+
+	// Null where each line is one.
+	@Nullable
+	Rows rows() {
+		return lines.wrapped() != null ? rows : null;
 	}
 
 	LineLayout layoutOf(int n) {
@@ -2676,15 +3103,25 @@ public class CodeView extends View {
 		float visibleLeft = textLeft(lineCount);
 		float left = visibleLeft;
 		float right = getWidth() - insets.right;
-		if (first == last) {
-			LineLayout layout = layoutOf(first);
-			int start = text.lineStart(first);
-			left += layout.xOf(selection.start() - start) - scrollX;
-			right = visibleLeft + layout.xOf(selection.end() - start) -
-					scrollX;
+		if (first == last && rowTop(selection.start()) ==
+				rowTop(selection.end())) {
+			float[] span = new float[2];
+			LineBlocks.Block doc = docs.hiding(first);
+			int start = text.lineStart(doc != null ? doc.from() : first);
+			if (doc != null) {
+				RenderedDocs.page(doc).spanOf(selection.start() - start,
+						selection.end() - start, span);
+				right = visibleLeft + span[1];
+				left += span[0];
+			} else {
+				layoutOf(first).spanOf(selection.start() - start,
+						selection.end() - start, span);
+				left += span[0] - scrollX;
+				right = visibleLeft + span[1] - scrollX;
+			}
 		}
-		float top = lineTop(first) - scrollY;
-		float bottom = lineTop(last) + appearance.lineHeight - scrollY +
+		float top = lineTop(first) + rowTop(selection.start()) - scrollY;
+		float bottom = lineTop(last) + rowBottom(selection.end()) - scrollY +
 				handles.height();
 		left = Math.max(left, visibleLeft);
 		right = Math.min(right, getWidth() - insets.right);
@@ -2716,11 +3153,25 @@ public class CodeView extends View {
 			int from = offset + i - text.lineStart(n);
 			int length = text.line(n).length();
 			int count = Math.min(out.length - i, length - from + 1);
+			LineBlocks.Block doc = docs.hiding(n);
+			if (docs.isWritten(doc)) {
+				boundsOnPage(doc, offset + i, count, left + location[0],
+						dy, i, out);
+				i += count;
+				continue;
+			}
+			LineLayout layout = layoutOf(n);
+			if (layout.rows() > 1 || !layout.isLeftToRight()) {
+				boundsInRows(layout, from, count, length, left + dx,
+						lineTop(n) + dy, dy, i, out);
+				i += count;
+				continue;
+			}
 			int to = Math.min(from + count, length);
 			float[] xs = new float[to - from + 1];
-			layoutOf(n).xsOf(from, to, xs);
+			layout.xsOf(from, to, xs);
 			float top = lineTop(n);
-			float bottom = top + appearance.lineHeight;
+			float bottom = top + layout.height();
 			boolean shown = bottom > getScrollY() + insets.top &&
 					top < getScrollY() + getHeight() - insets.bottom;
 			for (int column = from; column < from + count; ++column, ++i) {
@@ -2730,6 +3181,49 @@ public class CodeView extends View {
 						? new RectF(x + dx, top + dy, right + dx, bottom + dy)
 						: null;
 			}
+		}
+	}
+
+	// The same for count characters from offset on of the page of doc, which is
+	// at left. What is hidden there has no width.
+	private void boundsOnPage(LineBlocks.Block doc, int offset, int count,
+			float left, float dy, int i, RectF[] out) {
+		DocPage page = RenderedDocs.page(doc);
+		int start = document.text().lineStart(doc.from());
+		float top = lineTop(doc.from()) + dy;
+		float seenTop = getScrollY() + insets.top + dy;
+		float seenBottom = getScrollY() + getHeight() - insets.bottom + dy;
+		float[] span = new float[2];
+		for (int at = offset - start, end = at + count; at < end; ++at, ++i) {
+			float rowTop = top + page.rowTop(at);
+			float rowBottom = top + page.rowBottom(at);
+			page.spanOf(at, at + 1, span);
+			out[i] = rowBottom <= seenTop || rowTop >= seenBottom ? null
+					: new RectF(left + span[0], rowTop, left + span[1],
+							rowBottom);
+		}
+	}
+
+	// The same for count characters of a line of several rows, or of two
+	// directions, from column from on, into out from i on. The line is at left
+	// and top on the screen, and what is at 0 without scrolling at dy.
+	private void boundsInRows(LineLayout layout, int from, int count,
+			int length, float left, float top, float dy, int i,
+			RectF[] out) {
+		float seenTop = getScrollY() + insets.top + dy;
+		float seenBottom = getScrollY() + getHeight() - insets.bottom + dy;
+		float[] span = new float[2];
+		for (int column = from; column < from + count; ++column, ++i) {
+			int row = layout.rowOf(column);
+			float rowTop = top + layout.rowTop(row);
+			float rowBottom = top + layout.rowTop(row + 1);
+			if (rowBottom <= seenTop || rowTop >= seenBottom) {
+				out[i] = null;
+				continue;
+			}
+			layout.spanOf(column, Math.min(column + 1, length), span);
+			out[i] = new RectF(left + span[0], rowTop, left + span[1],
+					rowBottom);
 		}
 	}
 
@@ -3044,6 +3538,11 @@ public class CodeView extends View {
 		pointDx = handles.x(which) - getScrollX() - x;
 		pointDy = handles.y(which) - getScrollY() -
 				appearance.lineHeight / 2f - y;
+		int n = document.text().lineOf(head);
+		if (!shown.isEmpty() && docs.hiding(n) == null &&
+				!layoutOf(n).isLeftToRight()) {
+			touch.takenAt(draggedTo(x + pointDx, y + pointDy));
+		}
 		handler.removeCallbacks(hideCaretHandle);
 		startDrag(DRAG_HANDLE, x, y);
 	}
@@ -3137,11 +3636,28 @@ public class CodeView extends View {
 		int anchor = touch.anchor();
 		int n = text.lineOf(head);
 		int start = text.lineStart(n);
-		LineLayout layout = layoutOf(n);
 		float visibleLeft = textLeft(text.lineCount());
+		if (docs.isWritten(docs.hiding(n))) {
+			int top = rowTop(head);
+			int bottom = rowBottom(head);
+			float mid = lineTop(n) + (top + bottom) / 2f - getScrollY();
+			float at = TouchSelection.magnifierX(dragX, visibleLeft,
+					getWidth() - insets.right, m.halfWidth());
+			if (Float.isNaN(at) || !m.fits(bottom - top) ||
+					mid < insets.top || mid > getHeight() - insets.bottom) {
+				m.dismiss();
+			} else {
+				m.show(at, mid);
+			}
+			return;
+		}
+		LineLayout layout = layoutOf(n);
 		float left = visibleLeft - getScrollX();
+		int row = layout.rowOf(head - start);
 		float right = left + layout.width();
-		if (anchor != head && text.lineOf(anchor) == n) {
+		if (anchor != head && layout.isLeftToRight() &&
+				text.lineOf(anchor) == n &&
+				layout.rowOf(anchor - start) == row) {
 			float x = left + layout.xOf(anchor - start);
 			if (head > anchor) {
 				left = x;
@@ -3151,8 +3667,10 @@ public class CodeView extends View {
 		}
 		float x = TouchSelection.magnifierX(dragX, Math.max(left,
 				visibleLeft), right, m.halfWidth());
-		float y = lineTop(n) + appearance.lineHeight / 2f - getScrollY();
-		if (Float.isNaN(x) || !m.fits(appearance.lineHeight) ||
+		int rowTop = layout.rowTop(row);
+		int rowBottom = layout.rowTop(row + 1);
+		float y = lineTop(n) + (rowTop + rowBottom) / 2f - getScrollY();
+		if (Float.isNaN(x) || !m.fits(rowBottom - rowTop) ||
 				y < insets.top || y > getHeight() - insets.bottom) {
 			m.dismiss();
 		} else {
@@ -3316,6 +3834,9 @@ public class CodeView extends View {
 	}
 
 	private int edgeStepX() {
+		if (docs.isWriting()) {
+			return 0;
+		}
 		return edgeStep(dragX, textLeft(document.text().lineCount()),
 				getWidth() - insets.right);
 	}
@@ -3350,11 +3871,15 @@ public class CodeView extends View {
 		Document.Selection shown = touch.shadowOf(all, start, end);
 		int n = all.lineOf(shown.start());
 		int lineStart = all.lineStart(n);
-		LineLayout layout = layoutOf(n);
-		DragShadowBuilder builder = new TextShadow(layout,
-				layout.xOf(shown.start() - lineStart),
-				layout.xOf(shown.end() - lineStart), appearance.lineHeight,
-				appearance);
+		// In one row, also what wraps.
+		LineLayout layout = lines.wrapped() == null ? layoutOf(n)
+				: new PlatformLineLayout(all.line(n), styles.runs(n),
+						appearance);
+		float[] span = new float[2];
+		layout.spanOf(shown.start() - lineStart, shown.end() - lineStart,
+				span);
+		DragShadowBuilder builder = new TextShadow(layout, span[0], span[1],
+				appearance.lineHeight, appearance);
 		toolbar.close();
 		ClipData clip = ClipData.newPlainText(null, text);
 		TextDrag drag = new TextDrag(document.text(), start, end);
@@ -3429,10 +3954,16 @@ public class CodeView extends View {
 	private boolean onText(float x, float y) {
 		Text text = document.text();
 		int n = lineAt(y + getScrollY());
-		return docs.hiding(n) != null ||
-				y + getScrollY() < lineTop(n) + appearance.lineHeight &&
-						x + getScrollX() - textLeft(text.lineCount()) <
-								layoutOf(n).width();
+		if (docs.hiding(n) != null) {
+			return true;
+		}
+		LineLayout layout = layoutOf(n);
+		float into = y + getScrollY() - lineTop(n);
+		int row = layout.rowAt(into);
+		float at = x + getScrollX() - textLeft(text.lineCount());
+		return into < layout.height() && (layout.isRightToLeft(row)
+				? at > layout.rowEnd(row)
+				: at < layout.rowEnd(row));
 	}
 
 	int offsetAt(float x, float y) {
@@ -3440,13 +3971,24 @@ public class CodeView extends View {
 		int n = lineAt(y + getScrollY());
 		LineBlocks.Block doc = docs.hiding(n);
 		if (doc != null) {
+			if (docs.writes()) {
+				String s = text.substring(text.lineStart(doc.from()),
+						text.lineStart(doc.to()) +
+								text.line(doc.to()).length());
+				return text.lineStart(doc.from()) + new DocEdit(s).near(
+						RenderedDocs.page(doc).caretAt(
+								x - textLeft(text.lineCount()),
+								y + getScrollY() - lineTop(doc.from())));
+			}
 			// Below a page that ends the text, n is its last line.
 			return text.lineStart(doc.from()) + RenderedDocs.page(doc)
 					.sourceAt(x - textLeft(text.lineCount()),
 							y + getScrollY() - lineTop(doc.from()));
 		}
+		LineLayout layout = layoutOf(n);
 		return touch.offsetAt(text, n,
-				x + getScrollX() - textLeft(text.lineCount()), layoutOf(n));
+				x + getScrollX() - textLeft(text.lineCount()),
+				layout.row(layout.rowAt(y + getScrollY() - lineTop(n))));
 	}
 
 	private boolean isPageAt(float y) {
@@ -3459,6 +4001,10 @@ public class CodeView extends View {
 		int n = text.lineOf(offset);
 		float left = textLeft(text.lineCount());
 		LineBlocks.Block doc = docs.hiding(n);
+		if (docs.isWritten(doc)) {
+			return left + getScrollX() + RenderedDocs.page(doc)
+					.xOf(offset - text.lineStart(doc.from()));
+		}
 		if (doc != null) {
 			return left + getScrollX() + (offset == text.lineStart(doc.from())
 					? 0 : RenderedDocs.page(doc).end());
@@ -3471,7 +4017,9 @@ public class CodeView extends View {
 	private int draggedTo(float x, float y) {
 		float at = y + getScrollY();
 		LineBlocks.Block doc = docs.hiding(lineAt(at));
-		if (doc == null) {
+		if (doc == null || docs.writes() && (touch.anchor() == touch.head() ||
+				doc == docs.hiding(document.text().lineOf(
+						touch.anchor())))) {
 			return offsetAt(x, y);
 		}
 		Text text = document.text();
@@ -3495,7 +4043,7 @@ public class CodeView extends View {
 				doc.height() - getScrollY()) : y);
 		try {
 			select(anchor, head);
-			if (page) {
+			if (page && !docs.writes()) {
 				docs.open(n, n);
 			}
 		} finally {
@@ -3558,12 +4106,24 @@ public class CodeView extends View {
 		int scrollX = getScrollX();
 		int scrollY = getScrollY();
 		float textLeft = textLeft(text.lineCount());
-		float bottom = lineTop(n) + appearance.lineHeight;
+		float bottom = lineTop(n) + rowBottom(offset);
 		if (bottom <= scrollY + insets.top ||
 				bottom > scrollY + getHeight() - insets.bottom) {
 			return;
 		}
 		float x = xOf(offset);
+		LineBlocks.Block doc = docs.hiding(n);
+		if (which >= 0 && docs.isWritten(doc)) {
+			DocPage page = RenderedDocs.page(doc);
+			int at = offset - text.lineStart(doc.from());
+			x = scrollX + textLeft + (which == SelectionHandles.START
+					? page.startOf(at) : page.endOf(at));
+		} else if (which >= 0 && doc == null) {
+			LineLayout layout = layoutOf(n);
+			int i = offset - text.lineStart(n);
+			x = textLeft + (which == SelectionHandles.START
+					? layout.startOf(i) : layout.endOf(i));
+		}
 		// Not under the line numbers.
 		if (x < scrollX + textLeft - 1 ||
 				x > scrollX + getWidth() - insets.right) {
@@ -3580,9 +4140,20 @@ public class CodeView extends View {
 		scrollInside(x, y, false);
 	}
 
-	// kept for a scroll of the user, see keptMaxScrollX.
 	private void scrollInside(int x, int y, boolean kept) {
+		scrollInside(x, y, kept, -1);
+	}
+
+	// kept for a scroll of the user, see keptMaxScrollX; still as for settle.
+	private void scrollInside(int x, int y, boolean kept, int still) {
 		y = document == null ? 0 : inside(y);
+		if (lines.wrapped() != null) {
+			int asked = y;
+			for (int to; (to = inside(settle(y, still))) != y; ) {
+				y = to;
+			}
+			flingShift += y - asked;
+		}
 		super.scrollTo(document == null ? 0 : clamp(x, kept
 				? keptMaxScrollX()
 				: maxScrollX()), y);
@@ -3607,7 +4178,8 @@ public class CodeView extends View {
 		int digitCount = CodeGeometry.digits(lineCount);
 		boolean recorded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
 				canvas.isHardwareAccelerated();
-		if (recorded) {
+		// Lines out of view have no height yet where they wrap.
+		if (recorded && lines.wrapped() == null) {
 			first = CodeGeometry.numbersFrom(first);
 			last = CodeGeometry.numbersTo(last, lineCount);
 		}
@@ -3643,7 +4215,7 @@ public class CodeView extends View {
 			node.setPosition(0, 0,
 					(int) Math.ceil(digitCount * appearance.digitWidth) + 1,
 					(int) Math.ceil(lines.top(last) - lines.top(first)) +
-							appearance.lineHeight);
+							lines.heightOf(last));
 			node.setClipToBounds(false);
 			RecordingCanvas recording = node.beginRecording();
 			try {
@@ -3689,7 +4261,7 @@ public class CodeView extends View {
 				fill.setColor(color);
 				float top = lines.top(n) - firstTop;
 				canvas.drawRect(edge, top, edge + a.markWidth,
-						top + a.lineHeight +
+						top + lines.heightOf(n) +
 								(n == lines.rowLine() ? lines.rowHeight() : 0),
 						fill);
 			}
@@ -3701,7 +4273,8 @@ public class CodeView extends View {
 			int count = digits.length - start;
 			canvas.drawText(digits, start, count,
 					right - count * a.digitWidth,
-					lines.top(n) - firstTop + a.baseline, paint);
+					lines.top(n) - firstTop + (lines.wrapped() == null
+							? a.baseline : layoutOf(n).baseline()), paint);
 		}
 	}
 
@@ -3770,18 +4343,20 @@ public class CodeView extends View {
 		// The row of the caret's line belongs to it: both stay in view.
 		int caret = document.text().lineOf(document.selection().head());
 		if (line == caret && anchor == caret) {
-			scrollY = revealLine(scrollY, caret);
+			scrollY = revealCaret(scrollY);
 		}
 		scrollInside(getScrollX(), scrollY);
 		gutterLast = -1;
 		invalidate();
 	}
 
-	// Returns the scroll position nearest scrollY that shows line n, with
-	// its row, between the insets.
-	private int revealLine(int scrollY, int n) {
+	// Returns the scroll position nearest scrollY that shows the caret's row,
+	// or its line with what is said of it, between the insets.
+	private int revealCaret(int scrollY) {
 		float textTop = textTop();
-		return lines.reveal(scrollY, n, insets.top - textTop,
+		int caret = document.selection().head();
+		return lines.reveal(scrollY, caretLine(), rowTop(caret),
+				rowBottom(caret), insets.top - textTop,
 				getHeight() - insets.bottom - textTop);
 	}
 
@@ -3825,7 +4400,7 @@ public class CodeView extends View {
 			return;
 		}
 		CodeAppearance a = appearance;
-		float top = lineTop(line) + a.lineHeight;
+		float top = lineTop(line) + lines.heightOf(line);
 		float bottom = top + lines.rowHeight();
 		int scrollY = getScrollY();
 		if (bottom <= scrollY || top >= scrollY + getHeight()) {
@@ -3902,7 +4477,7 @@ public class CodeView extends View {
 			return -1;
 		}
 		CodeAppearance a = appearance;
-		float top = lineTop(line) + a.lineHeight;
+		float top = lineTop(line) + lines.heightOf(line);
 		float left = getScrollX() + textLeft(document.text().lineCount());
 		x += getScrollX();
 		y += getScrollY();
@@ -4045,7 +4620,7 @@ public class CodeView extends View {
 	private int lastShown() {
 		int bottom = getScrollY() + getHeight() - insets.bottom;
 		int n = lineAt(bottom);
-		return lineTop(n) + appearance.lineHeight > bottom ? n - 1 : n;
+		return lineTop(n) + lines.heightOf(n) > bottom ? n - 1 : n;
 	}
 
 	private void connect() {
@@ -4058,6 +4633,8 @@ public class CodeView extends View {
 			}
 		});
 		connected = true;
+		// It may have changed meanwhile.
+		wrapAnew(getHeight());
 		docs.connect();
 		restartBlink();
 	}
@@ -4087,6 +4664,8 @@ public class CodeView extends View {
 			}
 			if (n >= text.lineCount() ||
 					!shown[i].shows(text.line(n), styles.runs(n))) {
+				// A heading may be code now, or code a heading.
+				scrollInside(getScrollX(), getScrollY());
 				invalidate();
 				return;
 			}
@@ -4095,6 +4674,10 @@ public class CodeView extends View {
 
 	// The line one reads stays where it is on screen.
 	private void appearanceChanged() {
+		if (lines.wrapped() != null) {
+			wrappedAppearanceChanged();
+			return;
+		}
 		boolean shown = document != null && getHeight() > 0;
 		int anchor = shown ? anchorLine() : -1;
 		float anchorTop = shown ? lineTop(anchor) - getScrollY() : 0;
@@ -4120,6 +4703,27 @@ public class CodeView extends View {
 		}
 		gutterLast = -1;
 		invalidate();
+	}
+
+	// The row of the caret stays where it is, else what is at the top.
+	private void wrappedAppearanceChanged() {
+		int caret = document.selection().head();
+		boolean seen = caretInSight(getHeight());
+		float at = lineTop(caretLine()) + rowTop(caret) - getScrollY();
+		float plain = lines.plain(getScrollY()) /
+				(float) appearance.lineHeight;
+		appearance.measure();
+		lines.setLineHeight(appearance.lineHeight);
+		setWrapWidth(0);
+		wrapAnew(getHeight());
+		row = Row.NONE;
+		placeRow();
+		if (seen) {
+			keepCaretAt(at);
+		} else {
+			scrollToPlain(getScrollX(), Math.round(plain *
+					appearance.lineHeight));
+		}
 	}
 
 	// Remembers which lines this frame draws, so restyled can tell

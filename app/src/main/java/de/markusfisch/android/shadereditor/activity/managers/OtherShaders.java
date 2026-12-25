@@ -672,11 +672,10 @@ final class OtherShaders implements FolderSource.Decoration,
 	/**
 	 * The shader the site knows by id as one answer, kept or fetched, and
 	 * what the site has under that id now where no list has it; nothing
-	 * is opened. Only to look at its files has it a session, see
-	 * {@link Projects#communityFiles}. done gets it on the main thread,
-	 * or why there is none; nothing is told here.
+	 * is opened. done gets it on the main thread, or why there is none;
+	 * nothing is told here.
 	 */
-	void take(@NonNull String id, boolean files, @NonNull Taken done) {
+	void take(@NonNull String id, @NonNull Taken done) {
 		catalog.read(() -> {
 			Index.Shader shader = catalog.latest(id);
 			String name = shader != null ? shader.name() : nameOf(id);
@@ -685,7 +684,7 @@ final class OtherShaders implements FolderSource.Decoration,
 			Site.ShaderDone fetched = (got, failure) -> {
 				Projects.Whole whole = null;
 				Site.Failure why = failure;
-				if (why == null && !files) {
+				if (why == null) {
 					try {
 						whole = CommunityShaders.whole(got,
 								site.root().toString());
@@ -696,10 +695,8 @@ final class OtherShaders implements FolderSource.Decoration,
 				Projects.Whole answer = whole;
 				Site.Failure refused = why;
 				main.execute(() -> {
-					if (!files) {
-						// Also one refused: its ZIP may be kept.
-						projects.trimCommunity();
-					}
+					// Also one refused: its ZIP may be kept.
+					projects.trimCommunity();
 					if (refused == null && shader != null) {
 						catalog.keep(shader);
 						changed.run();
@@ -707,13 +704,6 @@ final class OtherShaders implements FolderSource.Decoration,
 					if (refused != null) {
 						done.taken(null, activity.getString(why(refused),
 								name));
-					} else if (files) {
-						projects.communityFiles(got, (shown, problem) ->
-								done.taken(problem != null ? null
-										: new Projects.Whole(shown.id(), null,
-												shown.path(), name, null),
-										problem != null ? activity.getString(
-												why(problem), name) : null));
 					} else {
 						done.taken(answer, null);
 					}

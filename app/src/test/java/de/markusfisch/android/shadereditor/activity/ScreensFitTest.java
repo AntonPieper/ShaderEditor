@@ -30,6 +30,7 @@ import androidx.preference.PreferenceManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.snackbar.Snackbar;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -47,6 +48,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -72,6 +74,7 @@ import de.markusfisch.android.shadereditor.activity.managers.NavigationDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
 import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -165,6 +168,26 @@ public class ScreensFitTest {
 			at.typing();
 			at.await(() -> at.find(v -> v.getId() == R.id.tool_undo));
 		}),
+		SOUND_AND_LONG_NAME(at -> {
+			State.LONG_NAME.way.go(at);
+			at.sound(false);
+		}),
+		SOUND_LOST(at -> {
+			at.sound(true);
+			at.sound().onSilenced(SoundPlayer.Loss.FAILED);
+			at.await(() -> at.find(at.saying(at.string(R.string.turn_on))));
+		}),
+		// Upright the list covers the shader, else the bar stands beside it.
+		SOUND_AND_LIST(at -> {
+			at.sound(true);
+			at.drawer();
+			at.settle();
+		}),
+		SOUND_AND_TYPING(at -> {
+			State.TYPING.way.go(at);
+			at.sound(true);
+			at.await(() -> at.find(v -> v.getId() == R.id.tool_sound));
+		}),
 		FULL_SCREEN(at -> {
 			// Its bar asks the window for Android's bars, of which
 			// Robolectric knows none: there are none, then.
@@ -235,10 +258,18 @@ public class ScreensFitTest {
 			at.longTap(v -> String.valueOf(v.getContentDescription())
 					.contains(at.string(R.string.first_steps) +
 							".frag"));
-			// Chosen in the menu, then confirmed.
-			at.tap(R.string.nav_delete);
-			at.tap(R.string.nav_delete);
+			at.await(() -> at.find(v -> v.getId() == R.id.choosing_delete &&
+					v.isEnabled()));
+			at.tapId(R.id.choosing_delete);
+			// The question stands over the button of the same word.
+			at.tapId(android.R.id.button1);
 			at.await(() -> at.find(at.saying(at.string(R.string.undo))));
+		}),
+		CHOOSING(at -> {
+			at.drawer();
+			at.longTap(at.folder());
+			at.await(() -> at.find(v -> v.getId() == R.id.choosing_copy &&
+					v.isEnabled()));
 		}),
 		FIND_WITH_KEYBOARD(at -> {
 			at.typing();
@@ -322,7 +353,10 @@ public class ScreensFitTest {
 		LIST_MENU(at -> {
 			at.drawer();
 			at.tapId(R.id.navigation_menu);
-			at.await(() -> at.find(at.saying(at.string(R.string.settings))));
+			at.await(() -> at.listed(at.saying(at.string(R.string.settings))));
+			// Back at its top, from where it is checked.
+			at.await(() -> at.listed(at.saying(at.string(
+					R.string.nav_choose))));
 		}),
 		LIST_SEARCH(at -> {
 			at.drawer();
@@ -355,6 +389,21 @@ public class ScreensFitTest {
 		State(Way way) {
 			this.way = way;
 		}
+	}
+
+	private ShaderViewManager.SoundListener sound() {
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "shaderViewManager"), "soundListener");
+	}
+
+	private void sound(boolean heard) {
+		sound().onSound(true);
+		View sign = screen.get().findViewById(R.id.bar_sound);
+		assertEquals(View.VISIBLE, sign.getVisibility());
+		if (heard) {
+			sign.performClick();
+		}
+		settle();
 	}
 
 	private static final int ROUNDS = 20;
@@ -449,15 +498,29 @@ public class ScreensFitTest {
 		// The shader of the folder Sunset, chosen as anyone would: in the
 		// page by its tile, as Last opened has only what was opened there.
 		drawer();
-		tap(portrait ? "Sunset" : "main.frag");
+		tap("Sunset");
 		await(() -> find(v -> v instanceof CodeView &&
 				text((CodeView) v).contains("WEATHER")));
+		awaitRunning("Sunset/main.frag");
 		state.way.go(this);
 		settle();
 		insets();
 		Set<String> faults = new LinkedHashSet<>();
 		checkEverything(faults);
 		assertEquals("", String.join("\n", faults));
+	}
+
+	// The editor has a file's text before its picture is built. Until then
+	// Adjust offers the controls of the shader before, here First steps',
+	// whose panel the new build closes.
+	private void awaitRunning(String path) {
+		Object files = ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(screen.get(), "screen"), "files");
+		Screens.until(path + " runs", () -> {
+			Object ran = ReflectionHelpers.getField(files, "ran");
+			return ran != null && path.equals(String.valueOf(
+					ReflectionHelpers.<Object>getField(ran, "entry")));
+		});
 	}
 
 	private static void write(String name, String text) throws IOException {
@@ -515,10 +578,14 @@ public class ScreensFitTest {
 	// The drawer, in the folder of the four files.
 	private void intoFolder() {
 		drawer();
-		tapView(await(() -> listed(v -> {
+		tapView(await(() -> listed(folder())));
+	}
+
+	private Predicate<View> folder() {
+		return v -> {
 			String said = String.valueOf(v.getContentDescription());
 			return said.contains("Sunset") && said.contains("4");
-		})));
+		};
 	}
 
 	// As the keyboard reads it.
@@ -611,15 +678,76 @@ public class ScreensFitTest {
 	// Looked for after each round of the app's work, for as many rounds as no
 	// chain of it is long; then it is never there.
 	private <T> T await(Supplier<T> look) {
+		// Each state of the messages in turn: one that came and went has left
+		// none at the end.
+		List<String> messages = new ArrayList<>();
 		for (int round = 0; round < ROUNDS; ++round) {
 			idle();
 			T found = look.get();
 			if (found != null) {
 				return found;
 			}
+			String now = messages();
+			if (messages.isEmpty() ||
+					!messages.get(messages.size() - 1).endsWith(now)) {
+				messages.add("round " + round + ": " + now);
+			}
 			work();
 		}
-		throw new AssertionError("never there: " + dump());
+		throw new AssertionError("never there, " + messages + ": " + dump());
+	}
+
+	// What tells why a message with Undo does not show: it was made and
+	// waits behind another or is not shown, or it was not made; and whether
+	// what was deleted is set aside, so that Undo could be had.
+	private String messages() {
+		Object manager = ReflectionHelpers.callStaticMethod(
+				ReflectionHelpers.loadClass(getClass().getClassLoader(),
+						"com.google.android.material.snackbar.SnackbarManager"),
+				"getInstance");
+		List<String> aside = new ArrayList<>();
+		aside(screen.get().getFilesDir().getParentFile(), aside);
+		return "message kept " + message(screen.get().getWindow()
+				.getDecorView().getTag(R.id.message_kept)) +
+				", current " + record(manager, "currentSnackbar") +
+				", next " + record(manager, "nextSnackbar") +
+				"; set aside: " + aside;
+	}
+
+	private static String record(Object manager, String name) {
+		Object record = ReflectionHelpers.getField(manager, name);
+		if (record == null) {
+			return "none";
+		}
+		Object callback = ReflectionHelpers.<WeakReference<?>>getField(record,
+				"callback").get();
+		return callback == null ? "forgotten" : message(
+				ReflectionHelpers.getField(callback, "this$0"));
+	}
+
+	private static String message(Object bar) {
+		if (!(bar instanceof Snackbar snackbar)) {
+			return "none";
+		}
+		View view = snackbar.getView();
+		TextView text = view.findViewById(
+				com.google.android.material.R.id.snackbar_text);
+		return "'" + text.getText() + "' visibility " + view.getVisibility() +
+				(view.isAttachedToWindow() ? " attached" : " detached") +
+				(view.isLaidOut() ? " laid out" : " not laid out");
+	}
+
+	private static void aside(File folder, List<String> found) {
+		File[] files = folder.listFiles();
+		if (files == null) {
+			return;
+		}
+		for (File file : files) {
+			if (file.getName().startsWith(".shadereditor-deleted-")) {
+				found.add(file.getName());
+			}
+			aside(file, found);
+		}
 	}
 
 	// Until what the app's threads had to do is done and on the screen.

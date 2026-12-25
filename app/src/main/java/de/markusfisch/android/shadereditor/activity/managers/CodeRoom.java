@@ -52,7 +52,7 @@ final class CodeRoom {
 	// The height the extra keys take where they are shown, also while
 	// they stand aside: what comes first is decided as with them there.
 	private int extraKeysHeight() {
-		return extraKeys.getVisibility() == View.VISIBLE ? keysHeight : 0;
+		return extraKeys.getVisibility() != View.GONE ? keysHeight : 0;
 	}
 
 	// The height of a bar of layout, measured on its own while it is
@@ -85,9 +85,11 @@ final class CodeRoom {
 	// be left, the extra keys do. They keep their visibility, which is
 	// ExtraKeysManager's, and take no height.
 	boolean fitExtraKeys(@NonNull FittingLinearLayout layout) {
+		// Also while the row only keeps its room (ExtraKeysManager).
+		boolean code = editorFragment.isCodeShown() ||
+				extraKeys.getVisibility() == View.INVISIBLE;
 		int height = ToolbarSpace.keysStepAside(
-				editorFragment.isCodeShown() &&
-						SoftKeyboard.takesRoom(extraKeys),
+				code && SoftKeyboard.takesRoom(extraKeys),
 				beside(layout), editorFragment.getLineHeight())
 				? 0
 				: keysHeight;

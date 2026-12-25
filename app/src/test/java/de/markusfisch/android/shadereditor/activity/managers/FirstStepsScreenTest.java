@@ -319,10 +319,8 @@ public class FirstStepsScreenTest {
 				R.id.bar_name)).getText().toString());
 		activity.findViewById(R.id.bar_names).performClick();
 		String wallpaper = activity.getString(R.string.wallpaper);
-		Screens.until(wallpaper + " is shown", () -> {
-			// The sheet slides.
-			Shadows.shadowOf(android.os.Looper.getMainLooper())
-					.idleFor(Duration.ofMillis(60));
+		// The sheet slides.
+		Screens.untilOnClock(wallpaper + " is shown", () -> {
 			ArrayList<View> found = new ArrayList<>();
 			activity.getWindow().getDecorView().findViewsWithText(found,
 					wallpaper, View.FIND_VIEWS_WITH_TEXT);

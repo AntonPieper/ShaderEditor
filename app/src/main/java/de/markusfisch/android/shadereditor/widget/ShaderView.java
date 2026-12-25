@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.opengl.GLSurfaceView;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
@@ -13,6 +14,9 @@ import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import java.util.List;
 import java.util.Map;
@@ -60,6 +64,11 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
+	/** Hears that a touch held back from the shader goes on to it. */
+	public interface HandedOn {
+		void heard(boolean sideways, boolean lifted);
+	}
+
 	// What shaders set as text, and plans set without a picture, are
 	// revisions of: one that fails keeps what is shown.
 	private static final Object ONE_PICTURE = new Object();
@@ -102,6 +111,13 @@ public class ShaderView extends GLSurfaceView {
 	// Not post(): the wallpaper's view is never in a window.
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final Runnable frameDue = this::drawOnChange;
+	private final EdgeHold edge = new EdgeHold();
+	private final Runnable edgeTimeUp =
+			() -> handOn(edge.timeUp(), false);
+	// Only where the host asks for it, see holdAtSides().
+	private boolean holdsSides;
+	@Nullable
+	private HandedOn handedOn;
 	// Asks for the next frame on the first display frame after a frame
 	// of the limit is over: the GL thread draws only then. A picture that
 	// rests goes on when the next frame is due.
@@ -251,6 +267,8 @@ public class ShaderView extends GLSurfaceView {
 	protected void onDetachedFromWindow() {
 		super.onDetachedFromWindow();
 		waiting.set(null);
+		main.removeCallbacks(edgeTimeUp);
+		edge.drop();
 		engine.onDetached();
 		// A detached view asks for no frames, nor keeps its callback,
 		// which would keep the view.
@@ -258,11 +276,32 @@ public class ShaderView extends GLSurfaceView {
 		applyRenderMode();
 	}
 
+	/**
+	 * Whether a touch that begins where Android takes Back waits until it
+	 * is clear that it is none. A touch held already goes on as before.
+	 */
+	public void holdAtSides(boolean hold) {
+		holdsSides = hold;
+	}
+
+	/**
+	 * Say when a touch held back from the shader goes on to it; sideways
+	 * where it moved as Android's Back does, lifted where the finger is up.
+	 */
+	public void setOnHandedOn(@Nullable HandedOn heard) {
+		handedOn = heard;
+	}
+
+	/** Whether the touch under way is still held back from the shader. */
+	public boolean holdsTouch() {
+		return edge.isHolding();
+	}
+
 	// Click handling is implemented in the engine.
 	@SuppressLint("ClickableViewAccessibility")
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		pointer(event);
+		touched(event);
 		if (event.getActionMasked() == MotionEvent.ACTION_DOWN &&
 				engine.hearsTouch()) {
 			requestUnbufferedDispatch(event);
@@ -272,6 +311,69 @@ public class ShaderView extends GLSurfaceView {
 
 	public void pointer(@NonNull MotionEvent event) {
 		engine.pointer(touch(event));
+	}
+
+	// Where Android may take a stroke for Back, it waits (EdgeHold).
+	private void touched(@NonNull MotionEvent event) {
+		Touch touch = touch(event);
+		long timeout = Math.min(EdgeHold.BACK_TIMEOUT,
+				ViewConfiguration.getLongPressTimeout());
+		if (touch.action() == Touch.DOWN) {
+			main.removeCallbacks(edgeTimeUp);
+			if (holdsSides && isInBackStrip(event.getX(), event.getY())) {
+				edge.down(touch, EdgeHold.SLOP_SHARE *
+						ViewConfiguration.get(getContext())
+								.getScaledTouchSlop());
+				awaitAndroid(event.getDownTime(), timeout);
+				return;
+			}
+			edge.drop();
+		}
+		if (!edge.isHolding()) {
+			engine.pointer(touch);
+			return;
+		}
+		main.removeCallbacks(edgeTimeUp);
+		List<Touch> touches = edge.next(touch,
+				event.getEventTime() - event.getDownTime(), timeout);
+		if (edge.isHolding()) {
+			awaitAndroid(event.getDownTime(), timeout);
+		} else {
+			handOn(touches, touch.action() == Touch.UP);
+		}
+	}
+
+	// Hands the held touch on once Android's time for it is over.
+	private void awaitAndroid(long downTime, long timeout) {
+		main.postAtTime(edgeTimeUp, downTime + edge.until(timeout) + 1);
+	}
+
+	private void handOn(@NonNull List<Touch> touches, boolean lifted) {
+		if (touches.isEmpty()) {
+			return;
+		}
+		for (Touch touch : touches) {
+			if (touch.action() == Touch.UP) {
+				engine.lifted(touch);
+			} else {
+				engine.pointer(touch);
+			}
+		}
+		if (handedOn != null) {
+			handedOn.heard(edge.isSideways(), lifted);
+		}
+	}
+
+	// Only gesture navigation has strips to speak of, from Android 10 on.
+	private boolean isInBackStrip(float x, float y) {
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || insets == null) {
+			return false;
+		}
+		Insets strips = insets.getInsets(
+				WindowInsetsCompat.Type.systemGestures());
+		return EdgeHold.inStrip(x, y, getWidth(), getHeight(),
+				strips.left, strips.right, strips.bottom);
 	}
 
 	// A finger that lifts beside others is reported one last time, and then
@@ -352,8 +454,7 @@ public class ShaderView extends GLSurfaceView {
 	// Paused, the picture stays at the frame drawn last.
 	public void setPaused(boolean paused) {
 		this.paused = paused;
-		applyRenderMode();
-		engine.setPaused(stopped());
+		applyStop();
 	}
 
 	// Whether something opaque hides the whole picture: it does not run
@@ -361,22 +462,21 @@ public class ShaderView extends GLSurfaceView {
 	public void setUnseen(boolean unseen) {
 		if (this.unseen != unseen) {
 			this.unseen = unseen;
-			applyRenderMode();
-			engine.setPaused(stopped());
+			applyStop();
 		}
 	}
 
 	/**
 	 * While something moves over a picture that draws at fps, one that is
-	 * too slow to share the GPU with it stands, and goes on from there.
+	 * too slow to share the GPU with it stands, and goes on from there. Its
+	 * sound costs next to nothing and goes on.
 	 */
 	public void yieldTo(boolean moves, int fps) {
 		boolean yields = moves && (this.yields ||
 				isSlow(fps, limit(frameRateLimit, fileLimit)));
 		if (this.yields != yields) {
 			this.yields = yields;
-			applyRenderMode();
-			engine.setPaused(stopped());
+			applyStop();
 		}
 	}
 
@@ -384,6 +484,11 @@ public class ShaderView extends GLSurfaceView {
 	// rate of 0 is none.
 	static boolean isSlow(int fps, int limit) {
 		return fps > 0 && fps < 40 && (limit == 0 || fps < limit * .9f);
+	}
+
+	private void applyStop() {
+		applyRenderMode();
+		engine.setPaused(stopped(), paused || unseen);
 	}
 
 	private boolean stopped() {

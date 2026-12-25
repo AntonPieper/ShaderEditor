@@ -2,10 +2,12 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -42,6 +44,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.KeysLayout;
 import de.markusfisch.android.shadereditor.widget.NameView;
+import de.markusfisch.android.shadereditor.widget.PictureKey;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 
 public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeListener {
@@ -100,6 +103,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	// What the released app has not: the tools and how all share the row.
 	@NonNull
 	private final TypingTools tools;
+	@NonNull
+	private final PictureKey picture;
 	// The items the strip was scrolled for.
 	private List<String> stoodFor = List.of();
 	@Nullable
@@ -193,6 +198,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		addLibrary = extraKeysView.findViewById(R.id.add_library);
 		semicolon = extraKeysView.findViewById(R.id.insert_semicolon);
 		tools = new TypingTools(extraKeysView);
+		picture = extraKeysView.findViewById(R.id.tool_picture);
 		nameForm = extraKeysView.findViewById(R.id.name_form);
 		nameForm.setOnClickListener(v -> {
 			if (name != null) {
@@ -300,6 +306,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			observer.removeOnGlobalFocusChangeListener(this);
 		}
 		tools.closeList();
+		files.dismissMenu();
 	}
 
 	/**
@@ -569,6 +576,16 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		showKeys();
 	}
 
+	/** Take the name in the bar, held for a file that has no row. */
+	void setName(@NonNull View name) {
+		files.setName(name);
+	}
+
+	/** The Menu key, for the open file; whether it was taken. */
+	public boolean fileMenuKey(@NonNull KeyEvent event) {
+		return files.menuKey(event);
+	}
+
 	/** Lead back to the shader called name, or nowhere for null. */
 	void showLast(@Nullable String name, @NonNull Runnable open) {
 		last = name == null ? null : backTo(extraKeysView.getContext()
@@ -630,6 +647,20 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		}
 	}
 
+	/** Offer the lines of the comment the caret is in, or it set again. */
+	public void setComment(boolean in, boolean bare,
+			@NonNull Runnable toggle) {
+		MaterialButton key = extraKeysView.findViewById(R.id.comment_lines);
+		key.setOnClickListener(v -> toggle.run());
+		key.setContentDescription(key.getContext().getString(bare
+				? R.string.a11y_comment_set : R.string.a11y_comment_lines));
+		// Lit while the lines show.
+		key.setBackgroundTintList(ColorStateList.valueOf(bare
+				? MaterialColors.getColor(key, com.google.android.material.R
+						.attr.colorPrimaryContainer) : 0));
+		key.setVisibility(getVisibility(projectMode && in));
+	}
+
 	/** Offer to add a library, doing add; not when null. */
 	public void showAddLibrary(@Nullable Runnable add) {
 		onTap(addLibrary, add);
@@ -643,6 +674,12 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	void setHost(@NonNull MainMenuManager.EditorActions edits,
 			@NonNull Runnable add, @NonNull Supplier<Boolean> focus) {
 		tools.setHost(edits, add, focus);
+	}
+
+	/** The key of the picture, for whom its values are known. */
+	@NonNull
+	PictureKey picture() {
+		return picture;
 	}
 
 	/** The tools, for what the bar at the foot has too. */
@@ -697,7 +734,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 						!ShaderEditorApp.preferences.autoHideExtraKeys());
 		boolean changed = shown !=
 				(extraKeysView.getVisibility() == View.VISIBLE);
-		extraKeysView.setVisibility(getVisibility(shown));
+		// Under what sends the keyboard away for a while the row keeps its
+		// room as the keyboard does, or the code would move.
+		boolean kept = projectMode && code && over && keyboard;
+		extraKeysView.setVisibility(kept ? View.INVISIBLE
+				: getVisibility(shown));
 		if (!shown) {
 			tools.closeList();
 		}

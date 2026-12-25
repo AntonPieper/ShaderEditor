@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -67,8 +68,15 @@ public final class ShaderEngine {
 		}
 
 		// Called on any thread: the sound setAudible() let out is silent,
-		// as another app or the person took it, or the context is gone.
-		default void onSilenced() {
+		// as why says, until a host lets it out again. Not told for a lost
+		// context, after which it is silent too.
+		default void onSilenced(@NonNull SoundPlayer.Loss why) {
+		}
+
+		// Called on the GL thread for every build that starts to draw, once
+		// it is known, and when nothing draws any more, but not for a lost
+		// context: whether it has a sound that this device can make.
+		default void onSound(boolean has) {
 		}
 
 		// Called on the GL thread when a finger left a place for which the
@@ -290,6 +298,10 @@ public final class ShaderEngine {
 	private final UniformSources sources;
 	private final EngineHost host;
 	private final EngineSound sound;
+	private final Builder builder;
+	// GL thread: the build whose programs are being made, one at a time.
+	@Nullable
+	private Making making;
 	// file: the pass of that file is what the picture is of, else the
 	// running one.
 	private record Thumbnail(@Nullable ProjectPath file,
@@ -375,6 +387,12 @@ public final class ShaderEngine {
 	private boolean putBack;
 	// A source replaced since the last new frame had answered.
 	private boolean cameraGave;
+	// GL thread. The picture drawn last under a pause, shown while the build
+	// that replaced its own waits for the camera.
+	@Nullable
+	private PassTarget standing;
+	// GL thread. The camera was waited for, so a frame is to be drawn.
+	private boolean awaited;
 	// The state the host asked to start from.
 	private final AtomicReference<Start> start = new AtomicReference<>();
 	// The formats that formats says are drawn into, for any thread.
@@ -402,11 +420,22 @@ public final class ShaderEngine {
 	private float limitCeiling = 1f;
 	private long limitSince;
 
-	public ShaderEngine(@NonNull EngineHost host) {
-		this(host, new GlDevice());
+	private record Making(@NonNull ShaderSwap.Revision<Offer> revision,
+			@NonNull PlanLink link) {
 	}
 
+	public ShaderEngine(@NonNull EngineHost host) {
+		this(host, new GlDevice(), new BuildThread());
+	}
+
+	// Builds in place, for a host that has no threads.
 	ShaderEngine(@NonNull EngineHost host, @NonNull GlDevice device) {
+		this(host, device, Builder.IN_PLACE);
+	}
+
+	ShaderEngine(@NonNull EngineHost host, @NonNull GlDevice device,
+			@NonNull Builder builder) {
+		this.builder = builder;
 		this.host = host;
 		this.device = device;
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
@@ -415,17 +444,17 @@ public final class ShaderEngine {
 		sources.setOnChange(() -> changed(Change.TOLD));
 		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
-				this::requestRender, () -> {
+				this::requestRender, why -> {
 			var listener = this.listener;
 			if (listener != null) {
-				listener.onSilenced();
+				listener.onSilenced(why);
 			}
 		});
 	}
 
 	// Any thread. Whether the sound of what runs, if it has one, is heard.
-	// Silent until a host says so, and again when the context is lost: see
-	// Listener.onSilenced().
+	// Silent until a host says so, and again when the context is lost or
+	// something else silences it: see Listener.onSilenced().
 	public void setAudible(boolean audible) {
 		sound.setAudible(audible);
 	}
@@ -663,8 +692,14 @@ public final class ShaderEngine {
 
 	// Any thread. See Playback. The host draws only on demand while paused.
 	public void setPaused(boolean paused) {
+		setPaused(paused, paused);
+	}
+
+	// Any thread. As above; without silent, a sound that is heard goes on
+	// while the picture stands.
+	public void setPaused(boolean paused, boolean silent) {
 		this.paused = paused;
-		sound.setPaused(paused);
+		sound.setPaused(silent);
 		if (!paused) {
 			steps.set(0);
 		}
@@ -885,6 +920,10 @@ public final class ShaderEngine {
 			answerDueThumbnails();
 		}
 		var swap = swapInNewestShader();
+		if (swap == Playback.Swap.NEW) {
+			// Not the build a picture was put back into.
+			putBack = false;
+		}
 		answerThumbnails(thumbnails.drop(drawable), null);
 		settle();
 		refuseStart();
@@ -902,6 +941,8 @@ public final class ShaderEngine {
 			if (watching.get() == null) {
 				stopWatching();
 			}
+			releaseStanding();
+			awaited = false;
 			// No picture runs, as after a build that failed: the rate
 			// of the one before is not this one's.
 			tellRate(rate.none());
@@ -942,6 +983,9 @@ public final class ShaderEngine {
 			sound.restart();
 			thumbnails.onFramesLost();
 		}
+		if (sound.takeOpened()) {
+			tellSound();
+		}
 		if (sound.takeFresh()) {
 			report(revision, diagnostics());
 		}
@@ -958,9 +1002,6 @@ public final class ShaderEngine {
 		if (paused && restartAsked.get()) {
 			steps.set(0);
 		}
-		var draw = Playback.decide(paused, steps.get() > 0,
-				againAsked.getAndSet(false), inputs.restarted(),
-				build.needsFrame(), swap);
 		if (stands != wasStands || paused != wasSourcesPaused) {
 			wasStands = stands;
 			wasSourcesPaused = paused;
@@ -970,6 +1011,25 @@ public final class ShaderEngine {
 		if (swap == Playback.Swap.CONTINUED && paused && !build.needsFrame()) {
 			putBack |= cameraGave && sources.cameraUnseen();
 		}
+		// A shader that starts anew under a pause is drawn once the camera
+		// gives it a picture; what was put back stands without it.
+		if (paused && !putBack &&
+				(swap != Playback.Swap.NONE || build.needsFrame())) {
+			sources.awaitPicture();
+		}
+		if (sources.awaitsPicture(now)) {
+			awaited = true;
+			steps.set(0);
+			presentStanding(build);
+			tellRate(rests ? rate.rests() : rate.paused(inputs.frameRate()));
+			return;
+		}
+		// The picture that was waited for is drawn like a tuned value.
+		var draw = Playback.decide(paused, steps.get() > 0,
+				againAsked.getAndSet(false) || awaited,
+				inputs.restarted(), build.needsFrame(), swap);
+		awaited = false;
+		releaseStanding();
 		if (draw == Playback.Draw.FIRST || draw == Playback.Draw.FRAME ||
 				draw == Playback.Draw.STEP && !putBack) {
 			cameraGave = false;
@@ -1080,6 +1140,26 @@ public final class ShaderEngine {
 		// Steps asked for faster than frames come are drawn one a frame.
 		if (paused && steps.get() > 0) {
 			requestRender();
+		}
+	}
+
+	private void presentStanding(@NonNull PlanRuntime build) {
+		if (standing != null) {
+			build.presentKept(renderPipeline, standing,
+					inputs.getSurfaceWidth(), inputs.getSurfaceHeight());
+		} else if (!build.needsFrame()) {
+			build.present(renderPipeline, inputs.getSurfaceWidth(),
+					inputs.getSurfaceHeight(), build.shown(shown));
+		} else {
+			device.bindFramebuffer(null);
+			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+		}
+	}
+
+	private void releaseStanding() {
+		if (standing != null) {
+			standing.release();
+			standing = null;
 		}
 	}
 
@@ -1242,9 +1322,19 @@ public final class ShaderEngine {
 	}
 
 	public void pointer(@NonNull Touch touch) {
+		post(touch, false);
+	}
+
+	// Any thread. The lift of a touch that was handed on only as it
+	// lifted: a frame still sees its finger.
+	public void lifted(@NonNull Touch touch) {
+		post(touch, true);
+	}
+
+	private void post(@NonNull Touch touch, boolean late) {
 		// A picture that stands does not see a touch, so it asks nothing.
 		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
-				framed);
+				framed, late);
 		changed(Change.TOUCH);
 		if (waits) {
 			// Also where nothing else would draw the frame.
@@ -1397,6 +1487,8 @@ public final class ShaderEngine {
 		boolean drew = request == framed;
 		if (drew) {
 			device.finish();
+		} else if (shaders.current() == null && shaders.next() == null) {
+			tellSound();
 		}
 		var listener = this.listener;
 		if (listener != null) {
@@ -1406,11 +1498,7 @@ public final class ShaderEngine {
 
 	@NonNull
 	private Playback.Swap swapInNewestShader() {
-		for (var revision = shaders.take();
-				revision != null;
-				revision = shaders.take()) {
-			build(revision);
-		}
+		buildNewest();
 		// A next build that a newer request superseded is gone.
 		var next = shaders.next();
 		if (next == null) {
@@ -1460,6 +1548,11 @@ public final class ShaderEngine {
 			return Playback.Swap.NONE;
 		}
 		boolean samePicture = shaders.nextIsSamePicture();
+		// Its targets go with it: what it showed stays for the next one.
+		if (paused && drawing != null && !drawing.needsFrame()) {
+			releaseStanding();
+			standing = drawing.keepOutput();
+		}
 		// Unless a newer request superseded it while it uploaded.
 		if (shaders.swapIfComplete() == null) {
 			endCurrentWithoutTargets();
@@ -1489,6 +1582,7 @@ public final class ShaderEngine {
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
 		sound.show(shown.shader().shader(), samePicture);
+		tellSound();
 		built = errors;
 		sources.takeWarned();
 		rate.start();
@@ -1534,16 +1628,48 @@ public final class ShaderEngine {
 		}
 	}
 
+	// The newest waits while programs are made, for a frame that comes
+	// once they are; what it replaces stops by itself.
+	private void buildNewest() {
+		if (making != null && making.link().next()) {
+			requestRender();
+		}
+		while (making == null || making.link().isDone()) {
+			if (making != null) {
+				var made = making;
+				making = null;
+				built(made.revision(), made.link());
+			}
+			var revision = shaders.take();
+			if (revision == null) {
+				return;
+			}
+			build(revision);
+		}
+	}
+
 	private void build(@NonNull ShaderSwap.Revision<Offer> revision) {
-		var errors = new ArrayList<ProjectDiagnostic>();
 		var plan = revision.shader().shader().preparation().plan();
 		if (plan != null) {
 			formats = device.tried(formats, PlanSupport.formats(plan));
 			drawn = formats.drawn();
 		}
-		var build = PlanRuntime.link(device, revision.shader().shader(),
+		var link = new PlanLink(device, revision.shader().shader(),
 				shaders.current(), formats,
-				() -> shaders.isSuperseded(revision), errors);
+				() -> shaders.isSuperseded(revision));
+		making = new Making(revision, link);
+		if (link.compiles()) {
+			builder.build(link, glesVersion, this::requestRender);
+		} else {
+			// Not behind a build of another engine.
+			link.run(false);
+		}
+	}
+
+	private void built(@NonNull ShaderSwap.Revision<Offer> revision,
+			@NonNull PlanLink link) {
+		var errors = new ArrayList<ProjectDiagnostic>();
+		var build = link.end(errors);
 		if (build == null) {
 			if (shaders.isSuperseded(revision)) {
 				// Like one replaced while its images load: nobody hears.
@@ -1641,6 +1767,16 @@ public final class ShaderEngine {
 		clearConfiguration();
 		showPasses(RunningPasses.NONE);
 		tellOrientation(null);
+		tellSound();
+	}
+
+	// GL thread.
+	private void tellSound() {
+		var listener = this.listener;
+		var runs = sound.runs();
+		if (listener != null && runs != null) {
+			listener.onSound(runs);
+		}
 	}
 
 	// GL thread.
@@ -1774,6 +1910,10 @@ public final class ShaderEngine {
 	private void discardContextResources() {
 		clearConfiguration();
 		passes = RunningPasses.NONE;
+		if (making != null) {
+			making.link().drop();
+			making = null;
+		}
 		asking = false;
 		inputs.cancelTap();
 		shaders.contextLost();
@@ -1782,6 +1922,10 @@ public final class ShaderEngine {
 		framed = 0;
 		settled = 0;
 		renderPipeline.discardContextResources();
+		if (standing != null) {
+			standing.discard();
+			standing = null;
+		}
 		thumbnails.onFramesLost();
 		if (inspector != null) {
 			inspector.discard();

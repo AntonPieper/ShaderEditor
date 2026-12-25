@@ -4,6 +4,7 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -86,8 +87,8 @@ public final class MarkdownRender {
 	static final Pattern ITEM = Pattern.compile(
 			"^([ \\t]*)(?:[-*+]|(\\d{1,9})[.)])(?:[ \\t]+(.*))?$");
 	private static final String DESTINATION =
-			"\\(\\s*(<[^>]*>|(?:[^()\\s]++|\\([^()\\s]*\\))*+)" +
-					"(?:\\s+\"[^\"]*\")?\\s*\\)";
+			"\\(\\s*+(<[^<>]*>|(?:[^()\\s]++|\\([^()\\s]*\\))*+)" +
+					"(?:\\s++\"[^\"]*+\")?+\\s*+\\)";
 	static final Pattern LINK_END = Pattern.compile(DESTINATION);
 	// A paragraph that is one picture, maybe in a link.
 	private static final Pattern PICTURE = Pattern.compile(
@@ -97,6 +98,8 @@ public final class MarkdownRender {
 			"^(?:https?://|mailto:).*", Pattern.CASE_INSENSITIVE);
 	private static final Pattern SITE = Pattern.compile(
 			"^https?://(?:[^@/]*@)?([^/:?#]+)", Pattern.CASE_INSENSITIVE);
+	// Deeper nesting is read as text: each level reads its text again.
+	private static final int DEEPEST = 16;
 	static final String PUNCTUATION =
 			"!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 
@@ -140,6 +143,11 @@ public final class MarkdownRender {
 	 */
 	public static List<Block> blocks(Traced comment) {
 		return blocks(comment, null, true);
+	}
+
+	/** As above, of a comment in file, whose links to files are some. */
+	public static List<Block> blocks(Traced comment, ProjectPath file) {
+		return blocks(comment, file, true);
 	}
 
 	private static List<Block> blocks(Traced markdown, ProjectPath file,
@@ -286,7 +294,19 @@ public final class MarkdownRender {
 
 	private static Text inline(Traced from, ProjectPath file,
 			boolean comment) {
+		return inline(from, file, comment, 0);
+	}
+
+	private static Text inline(Traced from, ProjectPath file,
+			boolean comment, int depth) {
+		if (depth > DEEPEST) {
+			return new Text(from, new ArrayList<>());
+		}
 		String s = from.text();
+		// Found once: each search alone would go to the end.
+		int[] brackets = null;
+		// Of each mark and count: no closer from where one was not found.
+		boolean[] unclosed = new boolean[8];
 		Traced.Builder sb = new Traced.Builder();
 		List<Mark> marks = new ArrayList<>();
 		int n = s.length();
@@ -299,6 +319,7 @@ public final class MarkdownRender {
 			}
 			int close;
 			Matcher m;
+			int kind = (c == '*' ? 0 : 4) + Math.min(run - i, 3);
 			if (c == '\\' && i + 1 < n &&
 					PUNCTUATION.indexOf(s.charAt(i + 1)) > -1) {
 				sb.append(from, i + 1, i + 2);
@@ -312,13 +333,15 @@ public final class MarkdownRender {
 				i = close + run - i;
 			} else if ((c == '[' || c == '!' && i + 1 < n &&
 					s.charAt(i + 1) == '[') &&
-					(close = bracket(s, c == '!' ? i + 1 : i)) > -1 &&
+					(close = (brackets != null ? brackets
+							: (brackets = brackets(s)))[c == '!'
+							? i + 1 : i]) > -1 &&
 					(m = LINK_END.matcher(s).region(close + 1, n))
 							.lookingAt()) {
 				// A picture in a line of text is its alt text, or its
 				// file's name, linked.
 				Text label = inline(from.sub(c == '!' ? i + 2 : i + 1,
-						close), file, comment);
+						close), file, comment, depth + 1);
 				String to = m.group(1);
 				if (c == '!' && label.text().isEmpty()) {
 					label = new Text(from.sub(m.start(1) + to.lastIndexOf('/',
@@ -331,7 +354,8 @@ public final class MarkdownRender {
 				if (target != null && target.web()) {
 					Matcher site = SITE.matcher(target.path());
 					if (site.find() && !label.text().contains(site.group(1))) {
-						int at = from.at(m.start(1));
+						// All of it is what ends the link.
+						int at = from.at(m.end() - 1);
 						sb.append(" (", at);
 						int start = sb.length();
 						sb.append(site.group(1).toLowerCase(Locale.ROOT), at);
@@ -345,9 +369,12 @@ public final class MarkdownRender {
 					!Character.isWhitespace(s.charAt(run)) &&
 					(c == '*' && !comment || i == 0 ||
 							!Character.isLetterOrDigit(s.charAt(i - 1))) &&
-					(close = closer(s, run, c, run - i, comment)) > -1) {
+					!unclosed[kind] &&
+					((close = closer(s, run, c, run - i, comment)) > -1 ||
+							!(unclosed[kind] = true))) {
 				int start = sb.length();
-				add(sb, marks, inline(from.sub(run, close), file, comment),
+				add(sb, marks, inline(from.sub(run, close), file, comment,
+						depth + 1),
 						run - i == 1 ? Style.EMPHASIS : Style.STRONG, null);
 				if (run - i == 3) {
 					marks.add(new Mark(start, sb.length(), Style.EMPHASIS,
@@ -375,6 +402,25 @@ public final class MarkdownRender {
 		if (style != null) {
 			marks.add(new Mark(start, sb.length(), style, target));
 		}
+	}
+
+	// For each "[" of s the index of its "]", as bracket finds it.
+	private static int[] brackets(String s) {
+		int[] closes = new int[s.length()];
+		Arrays.fill(closes, -1);
+		int[] open = new int[s.length()];
+		int depth = 0;
+		for (int j = 0; j < s.length(); ++j) {
+			char c = s.charAt(j);
+			if (c == '\\') {
+				++j;
+			} else if (c == '[') {
+				open[depth++] = j;
+			} else if (c == ']' && depth > 0) {
+				closes[open[--depth]] = j;
+			}
+		}
+		return closes;
 	}
 
 	// The index of the "]" that closes the "[" at open, or -1.
@@ -454,14 +500,26 @@ public final class MarkdownRender {
 				: trimmed;
 	}
 
-	static boolean closes(String line, String fence) {
+	/** The ticks or tildes of a line that opens a fence, else null. */
+	public static String fence(String line) {
+		Matcher m = FENCE.matcher(line);
+		return m.matches() ? m.group(2) : null;
+	}
+
+	/** Whether line ends the one that fence opened. */
+	public static boolean closes(String line, String fence) {
 		String trimmed = line.trim();
 		return trimmed.startsWith(fence) && trimmed.replace(
 				fence.charAt(0), ' ').trim().isEmpty();
 	}
 
-	// A line that goes on the list item before it.
-	private static boolean goesOn(String line) {
+	/** Whether line is a rule across the page. */
+	public static boolean isRule(String line) {
+		return RULE.matcher(line).matches();
+	}
+
+	/** Whether a line goes on the paragraph or list item before it. */
+	public static boolean goesOn(String line) {
 		return !line.trim().isEmpty() && !ITEM.matcher(line).matches() &&
 				!HEADING.matcher(line).matches() &&
 				!RULE.matcher(line).matches() &&
@@ -511,7 +569,7 @@ public final class MarkdownRender {
 			boolean broken = sb.isLineStart();
 			sb.append(text.isEmpty() || !broken && (own || ownLine)
 					? "\n"
-					: broken ? "" : " ", line.at(0)).append(trimmed);
+					: broken ? "" : " ", trimmed.at(0)).append(trimmed);
 			own = ownLine;
 		}
 		return sb.build().trim();

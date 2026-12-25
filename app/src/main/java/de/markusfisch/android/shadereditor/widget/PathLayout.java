@@ -26,23 +26,6 @@ final class PathLayout {
 	}
 
 	/**
-	 * As {@link #lines}, but filled from the last child back, so that the
-	 * last line holds as many as fit and the first what is left.
-	 */
-	static int[] linesFromEnd(int[] widths, int room) {
-		int[] back = new int[widths.length];
-		for (int i = 0; i < widths.length; ++i) {
-			back[i] = widths[widths.length - 1 - i];
-		}
-		int[] filled = lines(back, room);
-		int[] lines = new int[widths.length];
-		for (int i = 0; i < widths.length; ++i) {
-			lines[i] = filled[widths.length - 1] - filled[widths.length - 1 - i];
-		}
-		return lines;
-	}
-
-	/**
 	 * How tall a path may be: half of what there is, less where the list
 	 * under it and the bar would then keep less than reserve, and never
 	 * less than one line. Beyond it the path scrolls.
@@ -58,16 +41,5 @@ final class PathLayout {
 	 */
 	static int[] edges(int line, int last, int edge) {
 		return new int[]{line == 0 ? edge : 0, line == last ? edge : 0};
-	}
-
-	/**
-	 * Whether the path may stay above the field while a file is searched
-	 * for: it, the line under the list's first row, and the bar with the
-	 * field have to fit in what is left of the height, the keyboard
-	 * taken off. If not, the path gives way; the line "In ... and its
-	 * folders" says where is searched.
-	 */
-	static boolean pathFits(int available, int header, int row, int bar) {
-		return header + row + bar <= available;
 	}
 }

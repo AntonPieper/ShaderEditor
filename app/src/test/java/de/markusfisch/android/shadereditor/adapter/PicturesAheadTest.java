@@ -13,6 +13,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Rule;
@@ -130,7 +131,9 @@ public class PicturesAheadTest {
 						(proxy, method, args) -> null));
 		adapter.setTiles(true);
 		// In no window: no row is bound.
-		new RecyclerView(activity).setAdapter(adapter);
+		RecyclerView list = new RecyclerView(activity);
+		list.setLayoutManager(new GridLayoutManager(activity, 3));
+		list.setAdapter(adapter);
 		for (int i = 0; i < 40; ++i) {
 			items.add(item(i));
 		}

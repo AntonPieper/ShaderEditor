@@ -237,42 +237,33 @@ public class OthersTest {
 		return rows.stream().map(Row::name).toList();
 	}
 
-	// The row whose copy is of what the editor shows is the shader open,
-	// whichever of its files is: a newer version on the site is another.
+	// Its copy is of what the editor shows, whichever of its files that is.
 	@Test
-	public void theRowOfTheShaderOpenIsTheOneOpenOnly() {
+	public void theExampleOpenIsTheOneOpenOnly() {
 		Item.Place blobs = Item.Place.file("ex", "Patterns/Blobs/main.frag");
 		Others.Shown example = new Others.Shown(blobs, null, null);
-		assertTrue(example.is(Item.Place.file("ex",
-				"Patterns/Blobs/main.frag"), List.of(), null));
+		assertTrue(example.is(blobs));
 		assertTrue(new Others.Shown(Item.Place.file("ex",
-				"Patterns/Blobs/blob.glsl"), null, null).is(blobs, List.of(),
-				null));
+				"Patterns/Blobs/blob.glsl"), null, null).is(blobs));
 		assertFalse(example.is(Item.Place.file("ex",
-				"Patterns/Rings/main.frag"), List.of(), null));
+				"Patterns/Rings/main.frag")));
 		// What it reads from outside its folder is no file of it.
 		assertFalse(new Others.Shown(Item.Place.file("ex", "lib/noise.glsl"),
-				null, null).is(blobs, List.of(), null));
+				null, null).is(blobs));
 		// The same path of another folder is another file.
 		assertFalse(example.is(Item.Place.file("lib",
-				"Patterns/Blobs/main.frag"), List.of(), null));
+				"Patterns/Blobs/main.frag")));
+	}
 
+	// Its author renamed: the list's entry names the id it had. A file of
+	// nobody else is no shader of the site.
+	@Test
+	public void theShaderOfTheSiteOpenIsKnownByItsIds() {
 		Others.Shown ink = new Others.Shown(Item.Place.file("s1",
-				"Ink/main.frag"), "mira/Ink", "aa");
-		assertTrue(ink.is(null, List.of("mira/Ink"), "aa"));
-		// Any file of it open is the shader open.
-		assertTrue(new Others.Shown(Item.Place.file("s1", "lib/noise.glsl"),
-				"mira/Ink", "aa").is(null, List.of("mira/Ink"), "aa"));
-		// Its author renamed: the list's entry names the id it had.
-		assertTrue(ink.is(null, List.of("anna/Ink", "mira/Ink"), "aa"));
-		assertFalse(ink.is(null, List.of("mira/Ink"), "bb"));
-		assertFalse(ink.is(null, List.of("ben/Ink"), "aa"));
-		assertFalse(ink.is(blobs, List.of("mira/Ink"), "aa"));
-		// A file of nobody else is no shader of the site.
+				"lib/noise.glsl"), "mira/Ink", "aa");
+		assertTrue(ink.isOf(List.of("anna/Ink", "mira/Ink")));
+		assertFalse(ink.isOf(List.of("ben/Ink")));
 		assertFalse(new Others.Shown(Item.Place.file("lib", "Ink/main.frag"),
-				null, null).is(null, List.of("mira/Ink"), "aa"));
-		// An older session that does not know its ZIP guesses nothing.
-		assertFalse(new Others.Shown(Item.Place.file("s1", "Ink/main.frag"),
-				"mira/Ink", null).is(null, List.of("mira/Ink"), "aa"));
+				null, null).isOf(List.of("mira/Ink")));
 	}
 }

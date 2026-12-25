@@ -37,12 +37,6 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 // it owns its GL objects, its targets among them, and is built again
 // from the plan in a new context.
 final class PlanRuntime implements ShaderSwap.Build {
-	// Whether a newer request replaced the build being made. Not
-	// BooleanSupplier, which Android 6 does not have.
-	interface Replaced {
-		boolean now();
-	}
-
 	private final float quality;
 	@NonNull
 	private final List<Tuning> tunings;
@@ -81,6 +75,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// The turn of its loop it is drawn in, 0 in none.
 	private int turn;
 	private boolean initializing;
+	// Whether a query is round a run of the pass that is drawn.
+	private boolean asked;
 	@Nullable
 	private final CameraSource.Binding camera;
 	// The samples each word that a pass reads names.
@@ -122,6 +118,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	private final RenderPlan.Input[] masks;
 	private final Map<List<Object>, GlProgram> copiers = new HashMap<>();
+	// Which of them are not drawn at all; null when none can rest so.
+	@Nullable
+	private final Sleep sleep;
 	// Whether each has its own after all, as somebody looks at them.
 	private boolean apart;
 	// Times the passes of the frames drawn, while somebody watches them.
@@ -167,7 +166,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private boolean complete;
 	private boolean failed;
 
-	private PlanRuntime(
+	PlanRuntime(
 			@NonNull GlDevice device,
 			@NonNull PlanShader shader,
 			@NonNull RenderPlan plan,
@@ -243,9 +242,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int i = 0; i < masks.length; ++i) {
 			masks[i] = Tiles.of(plan.passes().get(i));
 		}
+		sleep = Sleep.of(device, plan.passes(), passes, clocks);
 		until = new int[passes.size()][];
 		for (int i = 0; i < until.length; ++i) {
-			until[i] = still[i] ? null : schedule.until(i);
+			until[i] = still[i] || sleep != null && sleep.watches(i) ? null
+					: schedule.until(i);
 		}
 		int output = plan.output();
 		// Location 0, the one the screen is, is always among them.
@@ -351,71 +352,18 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// GL thread. Returns null and adds why, with the preparation's
-	// diagnostics, when it cannot draw. The driver takes its time for each
-	// pass, so replaced is asked after each: then it returns null, says
-	// nothing and leaves nothing. before draws in this context until this
-	// one does: the programs an edit left as they were are taken over.
+	// PlanLink at once, on this thread.
 	@Nullable
 	static PlanRuntime link(
 			@NonNull GlDevice device,
 			@NonNull PlanShader shader,
 			@Nullable PlanRuntime before,
 			@NonNull TargetFormats formats,
-			@NonNull Replaced replaced,
+			@NonNull PlanLink.Replaced replaced,
 			@NonNull List<ProjectDiagnostic> errors) {
-		var preparation = shader.preparation();
-		var plan = preparation.plan();
-		var reasons = new ArrayList<>(preparation.diagnostics());
-		var refusals = plan != null
-				? PlanSupport.refusals(plan, formats, device.getMaxOutputs())
-				: List.<ProjectDiagnostic>of();
-		if (plan == null || !refusals.isEmpty()) {
-			errors.addAll(reasons);
-			errors.addAll(refusals);
-			return null;
-		}
-		var passes = new ArrayList<PlanPass>();
-		var untaken = new ArrayList<PlanPass>(before != null
-				? before.passes : List.of());
-		boolean linked = true;
-		boolean stopped = false;
-		for (int i = 0; i < plan.passes().size() && !stopped; ++i) {
-			PlanPass pass = null;
-			try {
-				pass = PlanPass.link(device, plan, i, formats.glesVersion(),
-						shader.textureFix(), shader.tunings(),
-						untaken, reasons);
-			} catch (OutOfMemoryError e) {
-				reasons.add(ProjectDiagnostic.error(
-						"too large to run on this device"));
-			}
-			var wrong = pass != null ? pass.wrongBackbuffer(
-					plan.format(i, 0).whole) : null;
-			if (wrong != null) {
-				reasons.add(wrong);
-			}
-			linked &= pass != null && wrong == null;
-			passes.add(pass);
-			stopped = replaced.now();
-		}
-		if (stopped || !linked) {
-			for (var pass : passes) {
-				if (pass != null) {
-					pass.release();
-				}
-			}
-			if (!stopped) {
-				errors.addAll(reasons);
-			}
-			return null;
-		}
-		var backbuffer = new boolean[passes.size()];
-		for (int i = 0; i < backbuffer.length; ++i) {
-			backbuffer[i] = passes.get(i).bindings.readsBackbuffer();
-		}
-		return new PlanRuntime(device, shader, plan.linked(backbuffer),
-				passes, formats);
+		var link = new PlanLink(device, shader, before, formats, replaced);
+		link.run(false);
+		return link.end(errors);
 	}
 
 	// Once every error and warning that needs a source line is told.
@@ -449,6 +397,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// What is quiet in a pass drawn in tiles was drawn by other numbers, by
 	// another build or before a reset.
 	private void drawAll() {
+		if (sleep != null) {
+			sleep.wake();
+		}
 		for (var target : targets) {
 			if (target != null) {
 				target.drawAll();
@@ -1121,8 +1072,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var costs = new HashMap<ProjectPath, Long>();
 		long sum = 0;
 		for (int pass : schedule.frame) {
-			// One that stands is not drawn again.
-			long cost = still[pass] ? 0 : found[pass];
+			// One that stands or sleeps is not drawn again.
+			long cost = still[pass] || sleep != null &&
+					sleep.sleeps(pass) ? 0 : found[pass];
 			if (cost == PassTimer.PENDING) {
 				return PassTimes.NONE;
 			}
@@ -1186,6 +1138,22 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		holds = false;
 		Arrays.fill(held, false);
+		if (sleep != null) {
+			if (again) {
+				sleep.wake();
+			}
+			sleep.begin();
+			for (int pass : schedule.frame) {
+				if (sleep.watches(pass)) {
+					passFrame.scale(frame, targets[pass].width(),
+							targets[pass].height());
+					passFrame.level = 0;
+					passFrame.fTimeMax = passes.get(pass).fTimeMax;
+					builtins.write(pass, passFrame, sleep.values(pass));
+				}
+			}
+			sleep.decide();
+		}
 		var order = schedule.frame;
 		for (int from = 0, to; from < order.length; from = to) {
 			// The files of a loop are side by side; any other is alone.
@@ -1224,8 +1192,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (redraws) {
 				targets[pass].again();
 			}
+			// A pass that sleeps is alone here, in no loop.
+			boolean sleeps = due && sleep != null && sleep.isAsleep(pass);
+			due &= !sleeps;
 			targets[pass].begin(due);
-			if (!due) {
+			if (sleeps) {
+				targets[pass].swap();
+				held[pass] = true;
+			} else if (!due) {
 				// Held: who reads it gets the picture it drew last, and as
 				// its previous one the picture before that.
 				targets[pass].swap();
@@ -1301,6 +1275,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		pipeline.present(texture, picture, surfaceWidth, surfaceHeight);
+	}
+
+	// GL thread. The target with the picture drawn last, which stays after
+	// this build is released, until the caller releases it.
+	@NonNull
+	PassTarget keepOutput() {
+		keepPicture();
+		return targets[plan.output()].share();
+	}
+
+	// GL thread. Presents what keepOutput() gave.
+	void presentKept(
+			@NonNull ShaderRenderPipeline pipeline,
+			@NonNull PassTarget kept,
+			int surfaceWidth,
+			int surfaceHeight) {
+		var picture = kept.completed(0);
+		device.applySampling(picture, presentSampling);
+		pipeline.present(picture, picture, surfaceWidth, surfaceHeight);
 	}
 
 	// GL thread. In the order of running()'s rows, for pictures of them.
@@ -1660,6 +1653,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			device.deleteProgram(copier);
 		}
 		copiers.clear();
+		if (sleep != null) {
+			sleep.release();
+		}
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
@@ -1680,6 +1676,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		textures.clear();
 		copiers.clear();
+		if (sleep != null) {
+			sleep.discard();
+		}
 		if (camera != null) {
 			camera.texture().invalidate();
 		}
@@ -1763,6 +1762,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		int runs = initializing || still[pass] && schedule.textures(pass) == 1
 				? 1 : plan.passes().get(pass).target().steps();
 		drawing = pass;
+		asked = false;
 		this.turn = turn;
 		target.turn(turn, schedule.keepsTurn(pass),
 				schedule.alternates(pass) && !initializing);
@@ -1813,9 +1813,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 		linked.bind(textures, camera, sounds, outputs);
 		var draw = linked.pass.draw();
 		if (masks[pass] != null) {
+			// All runs of a frame draw the same tiles.
+			boolean asks = mask != null && sleep != null && !asked &&
+					sleep.ask(pass);
+			asked = true;
+			if (mask == null && sleep != null) {
+				sleep.moved(pass);
+			}
 			Tiles.draw(device, linked.program, target.width(),
 					target.height(), mask != null ? 1 : 0,
 					mask != null ? mask.texture() : null);
+			if (asks) {
+				sleep.end();
+			}
 		} else if (draw != null) {
 			device.drawVertices(draw);
 		} else {

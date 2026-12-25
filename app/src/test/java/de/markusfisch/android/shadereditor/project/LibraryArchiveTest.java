@@ -66,12 +66,12 @@ public class LibraryArchiveTest {
 					path("Sky.frag"))));
 			ByteArrayOutputStream out = new ByteArrayOutputStream();
 			assertTrue(library.export("1", 1000, out).problem()
-					.startsWith("what is kept about the files"));
+					.english().startsWith("what is kept about the files"));
 			assertEquals(0, out.size());
 			assertTrue(library.take(new ByteArrayInputStream(new Zips()
 					.add("New.frag", "new").end()), new File(
 					temp.getRoot(), "staging")).problem()
-					.startsWith("what is kept about the files"));
+					.english().startsWith("what is kept about the files"));
 			assertFalse(new File(library.folder(), "New.frag").exists());
 		} finally {
 			settings.setReadable(true);
@@ -88,7 +88,7 @@ public class LibraryArchiveTest {
 						.add("../evil.frag", "evil").end()), staging);
 
 		assertEquals("\"../evil.frag\" is not a name inside a library",
-				imported.problem());
+				imported.problem().english());
 		assertEquals(0, library.folder().list().length);
 		assertFalse(new File(temp.getRoot(), "a/user-files/evil.frag")
 				.exists());

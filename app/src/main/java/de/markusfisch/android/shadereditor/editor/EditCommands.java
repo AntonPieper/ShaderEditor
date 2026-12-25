@@ -17,7 +17,12 @@ public final class EditCommands {
 	// one the last of them made. The document makes a new selection for
 	// every change, and undo, which restores an old one, a new revision.
 	private int wantedColumn;
+	private float wantedX;
 	private Selection wantedSelection;
+	// Null where each line is one row.
+	private Rows rows;
+	// Null where nothing is written in as something else.
+	private Pages pages;
 	private int wantedRevision;
 
 	public EditCommands(Document document) {
@@ -32,6 +37,15 @@ public final class EditCommands {
 	public void setTabWidth(int tabWidth) {
 		this.tabWidth = tabWidth;
 		wantedSelection = null;
+	}
+
+	public void setRows(Rows rows) {
+		this.rows = rows;
+		wantedSelection = null;
+	}
+
+	public void setPages(Pages pages) {
+		this.pages = pages;
 	}
 
 	public void setIndentation(Indentation indentation) {
@@ -66,10 +80,32 @@ public final class EditCommands {
 	public void moveLines(int count, boolean extend) {
 		Text text = document.text();
 		int head = head();
-		int column = document.selection() == wantedSelection &&
-				document.revision() == wantedRevision
+		boolean goesOn = document.selection() == wantedSelection &&
+				document.revision() == wantedRevision;
+		if (rows != null) {
+			float x = goesOn ? wantedX : rows.x(head);
+			int row = rows.row(head, count);
+			moveTo(row > -1 ? rows.at(row, x) : count < 0 ? 0
+					: text.length(), extend, count > 0);
+			wantedX = x;
+			wantedSelection = document.selection();
+			wantedRevision = document.revision();
+			return;
+		}
+		int column = goesOn
 				? wantedColumn
 				: motion.column(text, head, tabWidth);
+		if (pages != null) {
+			wantedX = goesOn ? wantedX : pages.x(head);
+			int to = pages.beside(head, count, wantedX);
+			if (to > -1) {
+				wantedColumn = goesOn ? wantedColumn : pages.column(wantedX);
+				moveTo(to, extend, count > 0);
+				wantedSelection = document.selection();
+				wantedRevision = document.revision();
+				return;
+			}
+		}
 		int line = document.lineAfter(text.lineOf(head), count);
 		int target;
 		if (line < 0) {
@@ -86,11 +122,27 @@ public final class EditCommands {
 	}
 
 	public void moveToLineStart(boolean extend) {
-		moveTo(motion.lineStart(document.text(), head()), extend, false);
+		int edge = pages != null ? pages.edge(head(), false) : -1;
+		if (edge > -1) {
+			moveTo(edge, extend, false);
+			return;
+		}
+		moveTo(rows != null ? rows.row(head(), 0)
+				: motion.lineStart(document.text(), head()), extend, false);
 	}
 
+	// In a row that another of its line follows, before its last character,
+	// as in the platform's text fields: behind it is the next row.
 	public void moveToLineEnd(boolean extend) {
-		moveTo(motion.lineEnd(document.text(), head()), extend, true);
+		Text text = document.text();
+		int edge = pages != null ? pages.edge(head(), true) : -1;
+		if (edge > -1) {
+			moveTo(edge, extend, true);
+			return;
+		}
+		int next = rows != null ? rows.row(head(), 1) : -1;
+		moveTo(next > -1 ? motion.previousChar(text, next)
+				: motion.lineEnd(text, head()), extend, true);
 	}
 
 	public void moveToStart(boolean extend) {
@@ -148,6 +200,7 @@ public final class EditCommands {
 	}
 
 	public void enter() {
+		document.breaks();
 		if (document.makeRoom(Text.of("\n"))) {
 			return;
 		}

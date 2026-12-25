@@ -56,7 +56,7 @@ public final class LibraryLooks {
 	private final ShaderViewManager view;
 	private final Runnable kept;
 	private final Pictured pictured;
-	private final Consumer<String> told;
+	private final Consumer<Said> told;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final ExecutorService reading = Executors.newSingleThreadExecutor();
 	// The file of the library the wallpaper shows, once read.
@@ -112,7 +112,7 @@ public final class LibraryLooks {
 	 */
 	public LibraryLooks(@NonNull Context context, @NonNull Projects projects,
 			@NonNull ShaderViewManager view, @NonNull Runnable kept,
-			@NonNull Pictured pictured, @NonNull Consumer<String> told) {
+			@NonNull Pictured pictured, @NonNull Consumer<Said> told) {
 		this.context = context.getApplicationContext();
 		this.projects = projects;
 		this.view = view;
@@ -363,6 +363,15 @@ public final class LibraryLooks {
 	public void setWallpaper(@Nullable String key,
 			@NonNull OpenProject project, float fallback,
 			@NonNull FileTexts.Callback<String> done) {
+		// A tap right after the app came back waits for the files.
+		project.whenRefreshed(() -> install(key, project, fallback, done));
+	}
+
+	private void install(@Nullable String key, @NonNull OpenProject project,
+			float fallback, @NonNull FileTexts.Callback<String> done) {
+		if (destroyed) {
+			return;
+		}
 		ProjectPath entry = project.running();
 		if (entry == null) {
 			done.done(context.getString(R.string.nothing_runs_here));
@@ -402,22 +411,24 @@ public final class LibraryLooks {
 	}
 
 	/**
-	 * Make whole, a shader somebody else made or an example, what the
-	 * wallpaper shows, as it is; done gets why it does not, or null.
+	 * Make whole, a shader of any folder or somebody else's, what the
+	 * wallpaper shows, as it is stored; done gets why it does not, or null.
 	 */
 	public void setWallpaper(@NonNull Projects.Whole whole,
 			@NonNull FileTexts.Callback<String> done) {
-		projects.setWallpaper(whole, UniformTable.builtins(), problem -> {
+		String key = whole.zip() == null ? whole.key() : null;
+		read(key, whole.entry(), 1f, (quality, limit) -> projects.setWallpaper(
+				whole, quality, limit, UniformTable.builtins(), problem -> {
 			if (destroyed) {
 				return;
 			}
 			if (problem == null) {
-				wallpaper = null;
+				wallpaper = inLibrary(key) ? whole.entry() : null;
 				showsInstalled();
 				kept.run();
 			}
 			done.done(words(problem));
-		});
+		}));
 	}
 
 	/**
@@ -497,7 +508,7 @@ public final class LibraryLooks {
 		});
 	}
 
-	private void tell(@Nullable String problem) {
+	private void tell(@Nullable Said problem) {
 		if (problem != null && !destroyed) {
 			told.accept(problem);
 		}

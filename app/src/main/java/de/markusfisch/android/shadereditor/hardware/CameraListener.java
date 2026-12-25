@@ -13,12 +13,15 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
+import androidx.camera.core.CameraState;
 import androidx.camera.core.Preview;
 import androidx.camera.core.SurfaceRequest;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.Observer;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -65,6 +68,10 @@ public class CameraListener {
 	private ProcessCameraProvider cameraProvider;
 	@Nullable
 	private Preview preview;
+	// The state of the camera bound last, watched while it is bound.
+	@Nullable
+	private LiveData<CameraState> state;
+	private final Observer<CameraState> watcher = this::heard;
 	private boolean held;
 	private int sensorDegrees;
 
@@ -73,14 +80,18 @@ public class CameraListener {
 	private final float[] orientation = new float[4];
 	private final float[] addent = new float[2];
 	private boolean bound;
-	// Why the camera cannot be used, until it was taken.
+	// Why the camera cannot be used, or that it is open after all, until
+	// taken; the later one holds.
 	@Nullable
 	private Said failure;
+	private boolean opened;
 
 	// Every use of a SurfaceTexture holds surfaceLock. The main thread
 	// creates one for each surface request and releases it when CameraX is
 	// done with its surface, so the camera never draws into a released one.
-	// The GL thread only updates the newest, and stops when the listener does.
+	// The GL thread only updates the newest, and stops before CameraX is
+	// told to close the camera: updateTexImage() may throw for a frame that
+	// was still queued when the camera took its buffers back.
 	private final Object surfaceLock = new Object();
 	@Nullable
 	private SurfaceTexture surfaceTexture;
@@ -88,7 +99,8 @@ public class CameraListener {
 	// Guarded by surfaceLock: a frame came, and one is in the texture.
 	private boolean arrived;
 	private boolean pictured;
-	// Main thread, once, when the first frame came.
+	// When the first frame came, and when the camera failed or opened: the
+	// host has something new to draw.
 	private Runnable onPicture = () -> {
 	};
 
@@ -181,11 +193,14 @@ public class CameraListener {
 			return;
 		}
 		ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
-				ProcessCameraProvider.getInstance(context);
+				startCameraX();
 		cameraProviderFuture.addListener(() -> {
 			try {
 				cameraProvider = cameraProviderFuture.get();
 			} catch (ExecutionException | InterruptedException e) {
+				if (held) {
+					giveUp(e);
+				}
 				return;
 			}
 			// A stop or a newer renderer may have taken the camera meanwhile.
@@ -193,6 +208,12 @@ public class CameraListener {
 				bind(cameraProvider);
 			}
 		}, ContextCompat.getMainExecutor(context));
+	}
+
+	// Apart for a test, where it does not start.
+	@NonNull
+	ListenableFuture<ProcessCameraProvider> startCameraX() {
+		return ProcessCameraProvider.getInstance(context);
 	}
 
 	private void bind(@NonNull ProcessCameraProvider cameraProvider) {
@@ -214,26 +235,58 @@ public class CameraListener {
 		} catch (IllegalArgumentException | IllegalStateException |
 				SecurityException e) {
 			// No such lens, no permission any more, or the owner cannot
-			// take the use case. The client it displaced gets the camera
-			// back.
-			synchronized (this) {
-				failure = Said.of(facing == CameraSelector.LENS_FACING_FRONT
-						? Said.Kind.FRONT_CAMERA
-						: Said.Kind.BACK_CAMERA,
-						e.getMessage() != null ? ": " + e.getMessage() : "");
-			}
-			allowed = false;
-			arbiter.withdraw(client);
+			// take the use case.
+			giveUp(e);
 			return;
 		}
 		this.preview = preview;
 		sensorDegrees = camera.getCameraInfo().getSensorRotationDegrees();
+		state = camera.getCameraInfo().getCameraState();
+		state.observe(owner, watcher);
+	}
+
+	// The camera is not to be had; the client it displaced gets it back.
+	private void giveUp(@NonNull Exception e) {
+		allowed = false;
+		arbiter.withdraw(client);
+		fail(cannotOpen(e.getMessage()));
+	}
+
+	// An error of the camera, such as one in use elsewhere or switched off
+	// by a policy, or that it is open. CameraX goes on trying, so it is
+	// kept.
+	void heard(@NonNull CameraState state) {
+		var error = state.getError();
+		if (error != null) {
+			fail(cannotOpen("error " + error.getCode()));
+		} else if (state.getType() == CameraState.Type.OPEN) {
+			synchronized (this) {
+				failure = null;
+				opened = true;
+			}
+			onPicture.run();
+		}
+	}
+
+	@NonNull
+	private Said cannotOpen(@Nullable String why) {
+		return Said.of(facing == CameraSelector.LENS_FACING_FRONT
+				? Said.Kind.FRONT_CAMERA
+				: Said.Kind.BACK_CAMERA,
+				why != null ? ": " + why : "");
 	}
 
 	private void release() {
 		held = false;
 		synchronized (this) {
 			bound = false;
+		}
+		synchronized (surfaceLock) {
+			surfaceTexture = null;
+		}
+		if (state != null) {
+			state.removeObserver(watcher);
+			state = null;
 		}
 		if (preview != null && cameraProvider != null) {
 			cameraProvider.unbind(preview);
@@ -253,11 +306,30 @@ public class CameraListener {
 				return;
 			}
 			texture = new SurfaceTexture(cameraTextureId);
-			Size size = surfaceRequest.getResolution();
-			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surface = new Surface(texture);
+			follow(texture, surfaceRequest.getResolution());
+		}
+		surfaceRequest.provideSurface(surface,
+				ContextCompat.getMainExecutor(context),
+				result -> {
+					surface.release();
+					synchronized (surfaceLock) {
+						if (surfaceTexture == texture) {
+							surfaceTexture = null;
+						}
+						texture.release();
+					}
+				});
+	}
+
+	// Apart for a test, which has no camera.
+	void follow(@NonNull SurfaceTexture texture, @NonNull Size size) {
+		synchronized (surfaceLock) {
+			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surfaceTexture = texture;
-			texture.setOnFrameAvailableListener(ignored -> arrive(), mainHandler);
+			// A frame of the one before that was not taken is gone.
+			arrived = pictured;
+			texture.setOnFrameAvailableListener(this::arrive, mainHandler);
 			// Only now the buffer's size is known, and it may change with
 			// the next request.
 			synchronized (this) {
@@ -274,22 +346,12 @@ public class CameraListener {
 				bound = true;
 			}
 		}
-		surfaceRequest.provideSurface(surface,
-				ContextCompat.getMainExecutor(context),
-				result -> {
-					surface.release();
-					synchronized (surfaceLock) {
-						if (surfaceTexture == texture) {
-							surfaceTexture = null;
-						}
-						texture.release();
-					}
-				});
 	}
 
-	private void arrive() {
+	private void arrive(@NonNull SurfaceTexture texture) {
 		synchronized (surfaceLock) {
-			if (arrived || stopped) {
+			// Also one told late, of a camera given back since.
+			if (arrived || texture != surfaceTexture) {
 				return;
 			}
 			arrived = true;
@@ -316,8 +378,12 @@ public class CameraListener {
 	}
 
 	// Any thread.
-	public synchronized void fail(@NonNull Said said) {
-		failure = said;
+	public void fail(@NonNull Said said) {
+		synchronized (this) {
+			failure = said;
+			opened = false;
+		}
+		onPicture.run();
 	}
 
 	@Nullable
@@ -325,6 +391,12 @@ public class CameraListener {
 		Said said = failure;
 		failure = null;
 		return said;
+	}
+
+	public synchronized boolean takeOpened() {
+		boolean result = opened;
+		opened = false;
+		return result;
 	}
 
 	// GL thread. True once the texture has a picture.
