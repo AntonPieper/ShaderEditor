@@ -608,6 +608,9 @@
 	<string name="look_up">查阅</string>
 	<string name="a11y_look_up">查阅 %1$s</string>
 	<string name="a11y_doc_source">显示源文本</string>
+	<string name="a11y_doc_write">在此书写</string>
+	<string name="a11y_comment_lines">按文件原文显示注释</string>
+	<string name="a11y_comment_set">显示排版后的注释</string>
 	<string name="a11y_code_line">第 %1$d 行，共 %2$d 行</string>
 	<string name="a11y_code_line_error">第 %1$d 行，共 %2$d 行，有错误</string>
 	<string name="a11y_code_line_warning">第 %1$d 行，共 %2$d 行，有警告</string>
@@ -834,6 +837,15 @@
 	<string name="code">代码</string>
 	<string name="show_code">显示代码</string>
 	<string name="hide_code">隐藏代码</string>
+	<string name="sound_turn_on">打开声音</string>
+	<string name="sound_turn_off">关闭声音</string>
+	<string name="state_on">开启</string>
+	<string name="state_off">关闭</string>
+	<string name="sound_off_app">声音已关闭：其他应用正在播放</string>
+	<string name="sound_off_headphones">声音已关闭：耳机已拔出</string>
+	<string name="sound_off_failed">声音已关闭：手机目前无法播放</string>
+	<string name="sound_volume_zero">媒体音量为 0</string>
+	<string name="turn_on">打开</string>
 	<string name="tuning_building">正在编译</string>
 	<string name="fix_add_uniform_name">添加 uniform %1$s</string>
 	<string name="fix_add_uniform_short">添加 uniform</string>

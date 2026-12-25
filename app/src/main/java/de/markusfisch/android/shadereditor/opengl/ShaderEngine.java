@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -67,8 +68,15 @@ public final class ShaderEngine {
 		}
 
 		// Called on any thread: the sound setAudible() let out is silent,
-		// as another app or the person took it, or the context is gone.
-		default void onSilenced() {
+		// as why says, until a host lets it out again. Not told for a lost
+		// context, after which it is silent too.
+		default void onSilenced(@NonNull SoundPlayer.Loss why) {
+		}
+
+		// Called on the GL thread for every build that starts to draw, once
+		// it is known, and when nothing draws any more, but not for a lost
+		// context: whether it has a sound that this device can make.
+		default void onSound(boolean has) {
 		}
 
 		// Called on the GL thread when a finger left a place for which the
@@ -249,7 +257,7 @@ public final class ShaderEngine {
 		void onFrameDue(long at);
 	}
 
-	private record Reported(@NonNull Object origin,
+	private record Reported(@NonNull ShaderSwap.Revision<Offer> revision,
 			@NonNull List<ProjectDiagnostic> diagnostics) {
 	}
 
@@ -394,6 +402,13 @@ public final class ShaderEngine {
 	// GL thread only.
 	private final FrameRateReport rate = new FrameRateReport();
 	private boolean wasPaused;
+	// From onHidden() until the next frame: the context may be there, but
+	// is not current. Written while the GL thread is paused, and by it.
+	private volatile boolean hidden;
+	// GL thread. The first frame after onHidden() is the last one drawn.
+	private boolean cameBack;
+	// GL thread. A tuned value changed since onHidden().
+	private boolean tunedHidden;
 	// The request drawn last in this context, and the one told settled.
 	private volatile int framed;
 	// How far the finger of a tap may move, in pixels; 0 where the app
@@ -436,17 +451,17 @@ public final class ShaderEngine {
 		sources.setOnChange(() -> changed(Change.TOLD));
 		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
-				this::requestRender, () -> {
+				this::requestRender, why -> {
 			var listener = this.listener;
 			if (listener != null) {
-				listener.onSilenced();
+				listener.onSilenced(why);
 			}
 		});
 	}
 
 	// Any thread. Whether the sound of what runs, if it has one, is heard.
-	// Silent until a host says so, and again when the context is lost: see
-	// Listener.onSilenced().
+	// Silent until a host says so, and again when the context is lost or
+	// something else silences it: see Listener.onSilenced().
 	public void setAudible(boolean audible) {
 		sound.setAudible(audible);
 	}
@@ -529,7 +544,8 @@ public final class ShaderEngine {
 	// in the next context.
 	public void keepState() {
 		var build = shaders.current();
-		if (build == null || build.needsFrame()) {
+		// Hidden, it was taken already.
+		if (hidden || build == null || build.needsFrame()) {
 			return;
 		}
 		ShaderState state = null;
@@ -561,7 +577,8 @@ public final class ShaderEngine {
 			throws StateRefused {
 		var build = shaders.current();
 		var revision = shaders.currentRevision();
-		if (build == null || revision == null || build.needsFrame()) {
+		if (hidden || build == null || revision == null ||
+				build.needsFrame()) {
 			return null;
 		}
 		try {
@@ -658,7 +675,9 @@ public final class ShaderEngine {
 	// GL thread, after a tuned value changed; it costs nothing per frame.
 	public void applyTuning() {
 		var build = shaders.current();
-		if (build != null) {
+		if (hidden) {
+			tunedHidden = true;
+		} else if (build != null) {
 			build.applyTuning();
 			sound.applyTuning();
 			// Paused, the frame drawn last shows the value, also when the
@@ -684,8 +703,14 @@ public final class ShaderEngine {
 
 	// Any thread. See Playback. The host draws only on demand while paused.
 	public void setPaused(boolean paused) {
+		setPaused(paused, paused);
+	}
+
+	// Any thread. As above; without silent, a sound that is heard goes on
+	// while the picture stands.
+	public void setPaused(boolean paused, boolean silent) {
 		this.paused = paused;
-		sound.setPaused(paused);
+		sound.setPaused(silent);
 		if (!paused) {
 			steps.set(0);
 		}
@@ -817,6 +842,7 @@ public final class ShaderEngine {
 		device.disable(GLES20.GL_DEPTH_TEST);
 		device.setClearColor(0f, 0f, 0f, 1f);
 
+		cameBack = false;
 		discardContextResources();
 		device.createContextResources(version);
 		language = CompiledSource.language(version, device.minorVersion());
@@ -844,10 +870,13 @@ public final class ShaderEngine {
 			inputs.stretchTouches(width, height);
 		}
 		boolean renderSizeChanged = inputs.resize(width, height);
-		sources.setDeviceRotation(host.screenTurn());
+		int turn = host.screenTurn();
+		boolean turned = turn != sources.getDeviceRotation();
+		sources.setDeviceRotation(turn);
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
 		var camera = sources.get(CameraSource.KEY);
-		if (camera != null) {
+		// At the same size it goes on with the picture it gave last.
+		if (camera != null && (renderSizeChanged || turned)) {
 			camera.reopen();
 		}
 		// Time and frame number start again with the histories.
@@ -892,6 +921,18 @@ public final class ShaderEngine {
 	}
 
 	private void drawNextFrame() {
+		if (hidden) {
+			hidden = false;
+			cameBack = true;
+			comeBack();
+		} else if (cameBack) {
+			cameBack = false;
+			var build = shaders.current();
+			if (build != null && !build.needsFrame() && !waits) {
+				// The context stayed, and the picture in it.
+				drop();
+			}
+		}
 		float speed = this.speed;
 		if (speed != pacedSpeed) {
 			// A picture of the clock rests at 0 and runs at any other.
@@ -968,6 +1009,9 @@ public final class ShaderEngine {
 			inputs.restart(now);
 			sound.restart();
 			thumbnails.onFramesLost();
+		}
+		if (sound.takeOpened()) {
+			tellSound();
 		}
 		if (sound.takeFresh()) {
 			report(revision, diagnostics());
@@ -1165,7 +1209,7 @@ public final class ShaderEngine {
 		if (!build.needsFrame()) {
 			// A second of the picture that started anew: no size that
 			// came in two steps.
-			if (!waits && inputs.lastTime() > 1) {
+			if (!waits && !cameBack && inputs.lastTime() > 1) {
 				drop();
 			}
 			return false;
@@ -1272,16 +1316,73 @@ public final class ShaderEngine {
 		return putBack || cameraGave || sources.cameraSeen();
 	}
 
-	// After the host released the context, when its view was detached
-	// or paused; the GL thread is not running.
-	public void onContextLost() {
+	// After the host's view paused; the GL thread is not running. What
+	// draws stands at its frame and holds no sensor, camera or sound until
+	// the next one. The state taken before is for when the context goes
+	// meanwhile, which onContextCreated() or onDetached() tells.
+	public void onHidden() {
 		keepTaken();
-		sound.lost();
-		discardContextResources();
+		hidden = true;
+		sound.setHidden(true);
+		sources.hide();
+		inputs.setPaused(true, host.nanoTime());
+		wasPaused = true;
+		asking = false;
+		inputs.cancelTap();
 	}
 
-	// Like onContextLost(), when the view was detached. A plan still being
-	// prepared is dropped once set; thumbnails get null until onAttached().
+	// GL thread, before the first frame after onHidden(). The host may have
+	// dropped what it was told last, so it is told again.
+	private void comeBack() {
+		boolean stands = this.stands;
+		boolean paused = this.paused;
+		inputs.setPaused(paused, host.nanoTime());
+		wasStands = stands;
+		wasSourcesPaused = paused;
+		sources.comeBack(stands, paused);
+		sound.rest(stands, paused);
+		sound.setHidden(false);
+		settled = 0;
+		var last = reported;
+		var build = shaders.current();
+		boolean tuned = tunedHidden;
+		tunedHidden = false;
+		if (build == null) {
+			// One that failed; else the build on its way tells.
+			if (last != null && glesVersion > 0 && shaders.settled(0) != 0 &&
+					!shaders.isSuperseded(last.revision())) {
+				submitErrors(last.diagnostics());
+			}
+			return;
+		}
+		// GLSurfaceView hears that the context is lost only after a frame:
+		// the kept state is dropped with the next one, which comes also
+		// where the picture rests.
+		requestRender();
+		// The time away is no frame's.
+		timer.pause();
+		if (tuned) {
+			applyTuning();
+		}
+		var listener = this.listener;
+		if (listener != null) {
+			listener.onPasses(passes);
+		}
+		tellOrientation(build.orientation());
+		tellSound();
+		if (sources.takeWarned()) {
+			report(shaders.currentRevision(), diagnostics());
+		}
+		// Unless that was told now, or another shader is on its way.
+		if (last != null && last == reported &&
+				!shaders.isSuperseded(last.revision())) {
+			submitErrors(last.diagnostics(), shaders.showsEarlier());
+		}
+	}
+
+	// After the host's view was detached and the context released; the GL
+	// thread is not running. A plan still being prepared is dropped once
+	// set; thumbnails get null until onAttached().
 	public void onDetached() {
 		keepTaken();
 		sound.lost();
@@ -1410,6 +1511,10 @@ public final class ShaderEngine {
 	// the frame as it is then. No picture runs on that could stutter, so
 	// it is encoded right here, before the screen goes on.
 	public void answerThumbnails() {
+		if (hidden) {
+			answerThumbnails(thumbnails.take(), null);
+			return;
+		}
 		encodeThumbnails(Runnable::run);
 		if (endLost()) {
 			requestRender();
@@ -1470,6 +1575,8 @@ public final class ShaderEngine {
 		boolean drew = request == framed;
 		if (drew) {
 			device.finish();
+		} else if (shaders.current() == null && shaders.next() == null) {
+			tellSound();
 		}
 		var listener = this.listener;
 		if (listener != null) {
@@ -1563,6 +1670,7 @@ public final class ShaderEngine {
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
 		sound.show(shown.shader().shader(), samePicture);
+		tellSound();
 		built = errors;
 		sources.takeWarned();
 		rate.start();
@@ -1682,7 +1790,7 @@ public final class ShaderEngine {
 		if (revision != null && shaders.report(revision)) {
 			var located = ProjectDiagnostic.distinct(
 					revision.shader().reporting().locate(errors));
-			reported = new Reported(revision.shader().origin(), located);
+			reported = new Reported(revision, located);
 			submitErrors(located, shaders.showsEarlier(revision));
 		}
 	}
@@ -1691,7 +1799,7 @@ public final class ShaderEngine {
 	public boolean reported(@Nullable Object owner,
 			@NonNull ProjectDiagnostic diagnostic) {
 		var last = reported;
-		return last != null && last.origin() == owner &&
+		return last != null && last.revision().shader().origin() == owner &&
 				last.diagnostics().contains(diagnostic);
 	}
 
@@ -1747,6 +1855,16 @@ public final class ShaderEngine {
 		clearConfiguration();
 		showPasses(RunningPasses.NONE);
 		tellOrientation(null);
+		tellSound();
+	}
+
+	// GL thread.
+	private void tellSound() {
+		var listener = this.listener;
+		var runs = sound.runs();
+		if (listener != null && runs != null) {
+			listener.onSound(runs);
+		}
 	}
 
 	// GL thread.
@@ -1838,8 +1956,8 @@ public final class ShaderEngine {
 		}
 	}
 
-	// The sources the current shader reads, or none. A lost context, a
-	// detached view and a host in the background all end the shader.
+	// The sources the current shader reads, or none. A lost context and a
+	// detached view end the shader.
 	private void runSources(@Nullable PlanRuntime build) {
 		if (build == null) {
 			activeBuiltins = null;

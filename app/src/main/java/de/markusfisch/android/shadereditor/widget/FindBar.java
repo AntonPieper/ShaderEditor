@@ -356,6 +356,11 @@ public class FindBar extends LinearLayout {
 		++counts;
 		++behind;
 		listen(null);
+		// The window's observer outlives this screen.
+		if (menuWaits != null) {
+			getViewTreeObserver().removeOnGlobalLayoutListener(menuWaits);
+			menuWaits = null;
+		}
 		super.onDetachedFromWindow();
 	}
 

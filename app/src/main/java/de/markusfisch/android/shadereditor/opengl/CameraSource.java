@@ -115,6 +115,17 @@ final class CameraSource implements UniformSource {
 		}
 	}
 
+	// Woken, the listener tries again by itself. Under a pause it rests, so
+	// it is opened for the picture that it could not give before.
+	@Override
+	public void retry() {
+		if (failed && sources.paused && listener != null &&
+				listener.hasPermission()) {
+			failed = false;
+			awaitPicture();
+		}
+	}
+
 	boolean awaited() {
 		return wanted && awaitable();
 	}
@@ -129,8 +140,9 @@ final class CameraSource implements UniformSource {
 	void rest() {
 		wanted &= sources.paused;
 		if (listener != null) {
-			listener.setResting(!wanted && (sources.paused ||
-					sources.stands && listener.update()));
+			// Hidden first: update() needs the context to be current.
+			listener.setResting(sources.hidden || !wanted &&
+					(sources.paused || sources.stands && listener.update()));
 		}
 	}
 

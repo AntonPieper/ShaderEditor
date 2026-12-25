@@ -140,11 +140,11 @@ public final class TextInput {
 		if (!begin()) {
 			return false;
 		}
-		Text committed = KeyCommands.withoutMark(
-				Text.of(text != null ? text : ""));
+		Text committed = brought(KeyCommands.withoutMark(
+				Text.of(text != null ? text : "")));
 		if (replace(committed, position, composingStart > -1 ||
 				committed.lineCount() == 1 || committed.length() == 1) > -1) {
-			composingStart = composingEnd = -1;
+			endComposing();
 		}
 		return done("commitText", text, position);
 	}
@@ -153,7 +153,7 @@ public final class TextInput {
 		if (!begin()) {
 			return false;
 		}
-		Text composed = Text.of(text != null ? text : "");
+		Text composed = brought(Text.of(text != null ? text : ""));
 		int start = replace(composed, position, true);
 		if (start > -1) {
 			setComposing(start, start + composed.length());
@@ -167,14 +167,19 @@ public final class TextInput {
 			return false;
 		}
 		int length = document.text().length();
-		setComposing(clamp(Math.min(start, end), length),
-				clamp(Math.max(start, end), length));
+		int from = clamp(Math.min(start, end), length);
+		int to = clamp(Math.max(start, end), length);
+		if (from == to) {
+			endComposing();
+		} else {
+			setComposing(from, to);
+		}
 		return done("setComposingRegion", start, end);
 	}
 
 	public boolean finishComposingText() {
 		if (begin()) {
-			composingStart = composingEnd = -1;
+			endComposing();
 			done("finishComposingText");
 		}
 		return true;
@@ -320,11 +325,27 @@ public final class TextInput {
 		noteSelection();
 		closed = true;
 		document.removeListener(changes);
-		composingStart = composingEnd = -1;
+		document.beginBatch();
+		endComposing();
+		document.endBatch();
 		for (; batches > 0; --batches) {
 			document.endBatch();
 		}
 		session.close(id, document.text(), document.selection());
+	}
+
+	private void endComposing() {
+		if (composingStart > -1) {
+			document.finishes();
+		}
+		composingStart = composingEnd = -1;
+	}
+
+	private Text brought(Text text) {
+		Selection selection = document.selection();
+		return composingStart > -1
+				? document.incoming(composingStart, composingEnd, text)
+				: document.incoming(selection.start(), selection.end(), text);
 	}
 
 	private boolean begin() {
