@@ -509,6 +509,9 @@
 	<string name="nav_name_hidden">Namen mit Punkt am Anfang werden nicht angezeigt</string>
 	<string name="nav_name_taken">%s gibt es hier schon</string>
 	<string name="nav_name_no_pass">Ein Vertex-Shader gehört neben seinen Pass, %s</string>
+	<string name="nav_name_becomes">Wird zu %s</string>
+	<string name="nav_name_not_listed">Wird nicht mehr als Shader aufgeführt</string>
+	<string name="nav_name_vertex_left">%s gehört dann nicht mehr dazu</string>
 	<string name="nav_cannot_create">%1$s lässt sich nicht erstellen: %2$s</string>
 	<string name="nav_cannot_change_folder">In diesem Ordner lässt sich nichts erstellen</string>
 	<string name="nav_run_this_file">Diese Datei ausführen</string>

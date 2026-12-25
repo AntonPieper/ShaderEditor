@@ -479,6 +479,9 @@
 	<string name="nav_name_hidden">以点开头的名称不会显示</string>
 	<string name="nav_name_taken">此处已有 %s</string>
 	<string name="nav_name_no_pass">顶点着色器应与其通道 %s 放在一起</string>
+	<string name="nav_name_becomes">将变为 %s</string>
+	<string name="nav_name_not_listed">将不再列为着色器</string>
+	<string name="nav_name_vertex_left">%s 将不再属于它</string>
 	<string name="nav_cannot_create">无法创建 %1$s：%2$s</string>
 	<string name="nav_cannot_change_folder">无法在此文件夹中创建内容</string>
 	<string name="nav_run_this_file">运行此文件</string>
