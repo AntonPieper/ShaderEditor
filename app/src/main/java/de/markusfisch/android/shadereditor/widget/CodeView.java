@@ -570,6 +570,10 @@ public class CodeView extends View {
 	// At the first size; once there is one, when the view next gets lower: a
 	// place put back had the caret in sight, and the keyboard may follow.
 	private boolean caretIntoViewWhenLaidOut;
+	// The sideways scroll from before the caret was shown far in a line, which
+	// that line needs no more once it is set in a page; -1 where the view is
+	// where the user or a restore put it.
+	private int sidewaysBefore = -1;
 	private int[] scrollWhenLaidOut;
 	// With it, a place is shown as a jump shows it, not just in view.
 	private boolean showWhenLaidOut;
@@ -1466,8 +1470,20 @@ public class CodeView extends View {
 		}
 		scrollY = revealCaret(scrollY);
 		scroller.forceFinished(true);
+		if (scrollX != getScrollX() && sidewaysBefore < 0) {
+			sidewaysBefore = getScrollX();
+		}
 		scrollInside(scrollX, scrollY, false, n);
 		docs.arrived();
+	}
+
+	// The caret's line was set in a page, which is all in view at any sideways
+	// scroll: what was scrolled to show the caret there hides the code.
+	void caretLineSet() {
+		if (sidewaysBefore >= 0) {
+			scrollInside(Math.min(getScrollX(), sidewaysBefore), getScrollY());
+			sidewaysBefore = -1;
+		}
 	}
 
 	// As Find shows a match, and Go to a place: its line stays where it is
@@ -1536,6 +1552,9 @@ public class CodeView extends View {
 		int slack = docs.isEmpty() && lines.wrapped() == null ? 0
 				: maxScrollY();
 		flingShift = 0;
+		if (velocityX != 0) {
+			sidewaysBefore = -1;
+		}
 		scroller.fling(getScrollX(), getScrollY(), velocityX, velocityY,
 				0, keptMaxScrollX(), lowest() - slack, highest() + slack);
 		postInvalidateOnAnimation();
@@ -1552,6 +1571,7 @@ public class CodeView extends View {
 				Math.round(scroll[1] * scale),
 				scroll[2] & 1 | appearance.lineHeight << 1};
 		scrollWhenLaidOut = null;
+		sidewaysBefore = -1;
 		scrollToPlain(to[0], to[1]);
 		if (getWidth() == 0 || getHeight() == 0) {
 			scrollWhenLaidOut = to;
@@ -1572,7 +1592,12 @@ public class CodeView extends View {
 		}
 		boolean seen = caretIntoViewWhenLaidOut || document != null &&
 				caretInSight(getHeight());
-		return new int[]{getScrollX(),
+		// Opened again, a comment that shows its lines now is set.
+		int x = sidewaysBefore >= 0 && document != null &&
+				docs.isInComment(document.text().lineOf(
+						document.selection().head()))
+				? Math.min(getScrollX(), sidewaysBefore) : getScrollX();
+		return new int[]{x,
 				lines.plain(Math.max(0, getScrollY())),
 				(seen ? 1 : 0) | appearance.lineHeight << 1};
 	}
@@ -1582,6 +1607,7 @@ public class CodeView extends View {
 	public void scrollTo(int x, int y) {
 		scrollWhenLaidOut = null;
 		caretIntoViewWhenLaidOut = false;
+		sidewaysBefore = -1;
 		scrollInside(x, y);
 	}
 
@@ -2803,6 +2829,9 @@ public class CodeView extends View {
 			edgeRight.onPull((x - maxX) / w, e.getY() / h);
 		}
 		caretIntoViewWhenLaidOut = false;
+		if (dx != 0) {
+			sidewaysBefore = -1;
+		}
 		scrollInside(Math.round(x), Math.round(y), true);
 		postInvalidateOnAnimation();
 	}

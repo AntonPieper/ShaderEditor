@@ -726,6 +726,13 @@ final class RenderedDocs implements Document.Folds {
 		return blocks != null ? blocks.hiding(line) : null;
 	}
 
+	// Whether line is of a comment, set or showing its source.
+	boolean isInComment(int line) {
+		int i = blocks != null ? blocks.from(line) : 0;
+		return blocks != null && i < blocks.size() &&
+				blocks.get(i).from() <= line;
+	}
+
 	@NonNull
 	static DocPage page(@NonNull LineBlocks.Block block) {
 		return ((Doc) block).page;
@@ -1321,9 +1328,14 @@ final class RenderedDocs implements Document.Folds {
 				? finger - appearance.lineHeight / 2f
 				: view.lineTop(line) - scrollY;
 		List<Object> before = inSight();
+		int caret = document.text().lineOf(document.selection().head());
+		boolean wasSet = hiding(caret) != null;
 		change.run();
 		view.moveTo(line < 0 ? lines.placed(plain)
 				: Math.round(view.lineTop(line) - at), rests);
+		if (!wasSet && hiding(caret) != null) {
+			view.caretLineSet();
+		}
 		// Most often what changed is further down.
 		if (!before.equals(inSight())) {
 			view.drawAnew();
