@@ -540,7 +540,7 @@ public class BarFrameTest {
 		close();
 		assertEquals(0, shader.getTranslationX(), 0);
 		assertEquals(0, page.getTranslationY(), 0);
-		assertEquals(0, view(R.id.shader_bar).getTranslationY(), 0);
+		assertEquals(0, view(R.id.shader_bar).getY(), 0);
 		assertTrue(view(R.id.navigation_lists).getX() >= shader.getWidth());
 	}
 
