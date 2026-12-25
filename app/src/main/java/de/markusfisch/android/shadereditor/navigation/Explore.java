@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
  * Explore, two places that are built alike: the examples that come with
@@ -173,7 +174,7 @@ public final class Explore {
 	 */
 	public static List<Listing.Section> level(List<Listing.Section> sections,
 			boolean root, List<Contents.Entry> all,
-			Map<String, byte[]> pictures, String folders, String every) {
+			Map<String, Shot> pictures, String folders, String every) {
 		List<Listing.Section> made = new ArrayList<>();
 		for (Listing.Section section : sections) {
 			List<Row> rows = new ArrayList<>();
@@ -217,13 +218,13 @@ public final class Explore {
 				SUBJECTS.contains(row.key().substring(0, slash));
 	}
 
-	private static Row example(Row folder, Map<String, byte[]> pictures) {
+	private static Row example(Row folder, Map<String, Shot> pictures) {
 		String main = folder.main() != null
 				? folder.main()
 				: folder.key() + "/" + ProjectManifest.MAIN;
-		byte[] png = pictures.get(main);
+		Shot shot = pictures.get(main);
 		Row row = Latest.row(new Contents.Entry(main, false, 0, folder.key()),
-				png != null ? png : folder.picture().png(), null);
+				shot != null ? shot : folder.picture().shot(), null);
 		return folder.picture().said()
 				? row.says(folder.detail())
 				: row;

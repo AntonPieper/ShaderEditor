@@ -340,18 +340,23 @@ final class RenderedDocs implements Document.Folds {
 
 	void marksChanged() {
 		if (blocks != null) {
-			keeping(this::fail);
+			keeping(() -> {
+				fail();
+				openSelected(false);
+			});
 		}
 	}
 
-	// A comment with an error, or with any line of an open conflict, shows
-	// its source.
+	// A comment with an error, with the line of the message that is open, or
+	// with any line of an open conflict, shows its source.
 	private void fail() {
 		int[] errors = marks != null ? marks.errorLines() : new int[0];
+		int row = marks != null ? marks.open() : -1;
 		blocks.fail((from, to) -> {
 			int i = Arrays.binarySearch(errors, from);
 			i = i < 0 ? -i - 1 : i;
 			return i < errors.length && errors[i] <= to ||
+					row >= from && row <= to ||
 					view.isInBands(from, to);
 		});
 	}

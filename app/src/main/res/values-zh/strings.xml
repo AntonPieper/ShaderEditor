@@ -577,6 +577,7 @@
 	<string name="a11y_doc_source">显示源文本</string>
 	<string name="a11y_code_line">第 %1$d 行，共 %2$d 行</string>
 	<string name="a11y_code_line_error">第 %1$d 行，共 %2$d 行，有错误</string>
+	<string name="a11y_code_line_warning">第 %1$d 行，共 %2$d 行，有警告</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">内置函数</string>
 	<string name="docs_builtin_type">内置类型</string>
@@ -728,7 +729,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">错误</string>
 	<string name="passes_warning">警告</string>
-	<string name="unset_global">没有任何地方给 %1$s 赋值，它的内容不确定；请写 = %2$s</string>
+	<string name="unset_global">%1$s 没有值：请写 = %2$s；其内容不确定</string>
 	<string name="passes_starts_from">起始自</string>
 	<string name="passes_reads">读取</string>
 	<string name="passes_microphone">麦克风</string>

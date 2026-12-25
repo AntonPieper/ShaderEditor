@@ -19,7 +19,6 @@ import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -260,13 +259,11 @@ public final class LibraryLooks {
 		});
 	}
 
-	// The database's grey square is no picture either, and one that came
-	// with the app is replaced by what it draws here.
-	private boolean missing(@NonNull Previews previews,
+	// One that came with the app is replaced by what it draws here.
+	private static boolean missing(@NonNull Previews previews,
 			@NonNull ProjectPath path, @Nullable String stored) {
 		Previews.Picture picture = previews.get(path);
-		return picture == null || !picture.shows(stored) ||
-				OldPlaceholder.real(context, picture.png()) == null;
+		return picture == null || !picture.shows(stored);
 	}
 
 	// The pass files of build beside path, each with the revision of its

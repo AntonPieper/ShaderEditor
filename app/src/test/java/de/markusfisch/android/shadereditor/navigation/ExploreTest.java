@@ -10,6 +10,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.Shot;
+
 // How Explore stands on the first level and lists its examples: which
 // level a tap leads to, the order, what All holds, lib at the end.
 public class ExploreTest {
@@ -91,7 +93,7 @@ public class ExploreTest {
 	public void anExampleInASubjectIsOneShaderThatRuns() {
 		Row shapes = folder("First steps/Shapes");
 		Row loop = folder("First steps/Loop");
-		byte[] png = {1};
+		Shot png = Shot.of(new byte[]{1});
 		List<Listing.Section> sections = Explore.level(List.of(
 				new Listing.Section(null, List.of(shapes, loop))), false,
 				null, Map.of("First steps/Loop/main.frag", png), "Folders",
@@ -102,7 +104,7 @@ public class ExploreTest {
 		assertEquals("First steps/Shapes/main.frag", rows.get(0).key());
 		assertEquals(Row.Kind.SHADER, rows.get(0).kind());
 		assertNull(rows.get(0).picture().under());
-		assertEquals(png, rows.get(1).picture().png());
+		assertEquals(png, rows.get(1).picture().shot());
 		assertEquals(Tap.OPEN_AND_RUN, Item.of(new Listing("Explore", null,
 				true, true, Listing.Bar.NEW_SHADER, sections, null),
 				ROOT.enter("First steps"), null, null, java.util.Set.of())
