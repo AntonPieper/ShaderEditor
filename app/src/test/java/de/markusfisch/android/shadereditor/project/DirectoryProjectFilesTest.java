@@ -395,10 +395,12 @@ public class DirectoryProjectFilesTest {
 		try {
 			assertEquals(new Refused(Refusal.PARTIAL,
 							Said.of(Said.Kind.PART_IS_GONE,
-									Said.of(Said.Kind.CANNOT_DELETE, "deep"))),
+									Said.of(Said.Kind.NAME_READ_ONLY_FOLDER,
+									"lib"))),
 					files.delete(path("lib")));
 			assertEquals(new Refused(Refusal.FAILED,
-							Said.of(Said.Kind.CANNOT_DELETE, "deep")),
+							Said.of(Said.Kind.NAME_READ_ONLY_FOLDER,
+									"lib")),
 					files.delete(path("lib")));
 		} finally {
 			assertTrue(lib.setWritable(true));

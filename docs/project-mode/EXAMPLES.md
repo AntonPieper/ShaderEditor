@@ -23,7 +23,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 **Kitchen sinks.** A shader that reads everything is the wrong kind. The unmerged branch `origin/feat/uniform-showcase-shaders` shows why: its Sensorium declares 22 uniforms in 245 lines and mixes them into terms like `rot(gyroscope.z * 0.14 + magnetic.z * 0.012)`. A reader cannot learn what `magnetic` does from it and a tester cannot tell whether it works. Loading it starts every sensor and asks for notification access, because the notification source requests the permission when it starts. Do not merge that branch; its ideas (time-of-day skyline, front camera) are reused below. The right kitchen sink combines techniques with a purpose: a complete wallpaper. The set has one now and one multi-file one later.
 
-**Coverage.** "Every builtin uniform and every project feature appears in some example" is worth having, as a tested property of the set and not as a design principle for single shaders. One JVM test asserts that each table name is declared by at least one bundled example, with an exemption list that needs a reason per entry. Two uniforms are hard to show legibly on their own (`rotationVector`, `inclinationMatrix`); they get an alternative code path behind a `#define` or an exemption. `format=rgba16f` stays out of bundled examples, because it fails by design on devices without float targets.
+**Coverage.** "Every builtin uniform and every project feature appears in some example" is worth having, as a tested property of the set and not as a design principle for single shaders. One JVM test asserts that each table name is declared by at least one bundled example, with an exemption list that needs a reason per entry. Two uniforms are hard to show legibly on their own (`rotationVector`, `inclinationMatrix`); they get an alternative code path behind a `#define` or an exemption. Formats of floats stay out where 8 bits do: a device without float targets refuses them. `Shoal` needs them, because a place that moves slowly stands still in fewer bits.
 
 ## 2. Structure
 
@@ -121,6 +121,9 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | 31 | Wallpapers | Night city | A picture from the clock alone; a hash that gives each window its own evening | `daytime`, `offset` | N |
 | 32 | Wallpapers | Silk | A soft picture at an eighth of the size, coloured and dithered at full size | `time`, `se pass scale`, `filter=linear` | N |
 | 33 | Wallpapers | Contours | Lines equally thin on any slope, from an analytic gradient | `time` | N |
+| 34 | Touch & tilt | Zen garden | A state worth keeping, and buttons of its own that keep it; light from slopes, not heights | `se ask`, `canSave`, `orientation`, `format=rg8` | N |
+| 35 | 3D | Planet | An expensive map drawn once, a cheap picture of it in every frame; sliders for its climate | `se control`, `mipmap` of a pass | N |
+| 36 | Simulations | Shoal | A thousand fish that feel each other through a coarse map, drawn by a vertex shader | `se draw` with `points` and `triangle_strip`, `copies`, `blend`, two outputs, `format=` | N |
 
 Built: Blobs (X11); Skybox, whose strip `3D/Skybox/textures/sky.png` is drawn by `tools/examples/sky.py`, and Texture's floor in perspective with `filter`, `mipmap` and `wrap` (X12). Texture keeps its list picture and line, which release builds share. Bloom (X13): five passes in `Bloom/` (lanterns over a lake, a bright pass and a blur along x and then y at `scale=0.0625`, the composite); the small pictures hold square roots, because 8 bits are coarse in the dark; every target is `rgba8`, so it runs the same on every device, and the threshold lies below 1 because a pixel cannot be brighter. Game of Life and Ink (X14): `Game of Life/` keeps the board in `life.frag` at `scale=0.125`, the one place the cell size is written, which reads its own previous frame and starts from `seed.frag` (drawn at full size and stretched over the board), and `main.frag` draws it large with cell borders, the board's size read with `textureSize`; `Ink/` works out a curl-noise flow, with `gravity` in it, in `flow.frag` at `scale=0.0625`, moves ink along it in `ink.frag` at `scale=0.5`, starts from `seed.frag` and is laid on paper grain from `textures/noise.png` by `main.frag`. Colour and amount are kept apart, the amount in alpha: faded together, the weakest channel dies first and every ink ends in pure red or blue. In 8 bits a fade of a fraction per frame rounds back to the same value, so Ink fades one step in every fourth of its 30 frames a second. Game of Life keeps its list picture, which release builds share.
 
@@ -132,11 +135,13 @@ Quiet wallpapers, rows 31 to 33, each saving in its own way: `Night city` (every
 
 `Rain`, `Silk`, `Ink`, `Contours` and `Sand` have controls (SPEC 3.3), so a newcomer meets Adjust: up to three each, on what is seen at once, in ranges where the picture stays good and the work bounded. Left alone, each draws what the constants alone drew.
 
+Rows 34 to 36 (2026-12-25) show what the format learned since: a shader's own Save and Open, vertex shaders, several outputs. Arm's compiler counts for a Mali-G68, on the longest path of the pass that fills the screen, 25 cycles a pixel (Zen garden), 9 (Planet) and 18 (Shoal), and no pass spills. Planet's map costs 179 at 2048 x 1024, once.
+
 Tools and techniques the set lacked, beyond the table: `Plot` (the graph of the function at the top of the file) under First steps, `Still life` (ray marching) under 3D and `Julia` under Patterns. They bring `digits.glsl` to the library, numbers as distances to strokes; their passes of one to three pixels (`size=`) keep a mean, an angle or a place from frame to frame in `pack.glsl`.
 
 Where the other twelve live: `AntonPieper/pocket-shaders`. They were made to be looked at, or are a tool of their own. The app keeps what teaches one thing, and six wallpapers for the first day without a network.
 
-Rows 1 to 20 declare all 39 builtin names. With rows 21 to 33 and `Plot` the set uses every project feature except the manifest and `format=rgba16f`; those two stay with the tests.
+Rows 1 to 20 declare all 39 builtin names. No example shows yet: sound, `se loop`, `levels`, `where`, `size=` of another pass, whole numbers and the samples of the microphone.
 
 ## 5. Quality bar
 
@@ -199,7 +204,7 @@ Changes to the documents:
 | --- | --- |
 | How an example reaches the user in project mode | Opened in place from a read-only project inside the app; kept with Save a copy |
 | Coverage | A JVM test with a justified exemption list: every builtin name is declared by some bundled example |
-| Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more, and the set is 32; twelve more shaders live in `AntonPieper/pocket-shaders`. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
+| Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more, and the set is 35; twelve more shaders live in `AntonPieper/pocket-shaders`. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
 | Include library | A few small files; every function is used by a bundled example |
 | Timing | Phase one (X1 to X8) now, beside the engine track |
 | Languages | Titles and descriptions are written in English. The app has no German locale and none is added. The Russian, Ukrainian and Chinese files receive the English text until translators replace it |

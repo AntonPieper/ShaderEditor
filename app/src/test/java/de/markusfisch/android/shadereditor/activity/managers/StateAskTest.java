@@ -52,32 +52,34 @@ public class StateAskTest {
 	}
 
 	@Test
-	public void noSecondFileWhileTheMessageOfTheLastShows() {
+	public void aNewTapSavesAgainWhileTheMessageShows() {
 		world.start("Pond/main.frag");
 		ask(true);
 		world.view.gives(States.of(5));
 		world.work();
-		for (int i = 0; i < 20; ++i) {
-			ask(true);
-		}
-		assertEquals(1, world.view.asked.size());
-		ShadowLooper.idleMainLooper(30, TimeUnit.SECONDS);
+		assertEquals("Pond 1 saved", message());
 		ask(true);
 		world.view.gives(States.of(6));
 		world.work();
 		assertEquals(List.of("Pond 1.state", "Pond 2.state"),
 				world.named("Pond", STATE));
+		// The newest has the message, and with it Rename.
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		assertEquals("Pond 2 saved", message());
+		assertEquals("Pond 2 saved", world.said());
+		assertEquals(R.string.nav_rename, world.states().action());
 	}
 
-	// The app's own Save is not held back by the shader's.
 	@Test
-	public void theAppsSaveSavesWhileTheMessageShows() {
+	public void noSecondFileUntilTheSaveBeforeIsDone() {
 		world.start("Pond/main.frag");
-		ask(true);
+		for (int i = 0; i < 20; ++i) {
+			ask(true);
+		}
+		assertEquals(1, world.view.asked.size());
 		world.view.gives(States.of(5));
 		world.work();
-		world.states().save();
-		assertEquals(2, world.view.asked.size());
+		assertEquals(List.of("Pond 1.state"), world.named("Pond", STATE));
 	}
 
 	@Test
