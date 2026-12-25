@@ -89,7 +89,9 @@ public class CameraListener {
 	// Every use of a SurfaceTexture holds surfaceLock. The main thread
 	// creates one for each surface request and releases it when CameraX is
 	// done with its surface, so the camera never draws into a released one.
-	// The GL thread only updates the newest, and stops when the listener does.
+	// The GL thread only updates the newest, and stops before CameraX is
+	// told to close the camera: updateTexImage() may throw for a frame that
+	// was still queued when the camera took its buffers back.
 	private final Object surfaceLock = new Object();
 	@Nullable
 	private SurfaceTexture surfaceTexture;
@@ -279,6 +281,11 @@ public class CameraListener {
 		synchronized (this) {
 			bound = false;
 		}
+		synchronized (surfaceLock) {
+			surfaceTexture = null;
+			// A frame not taken yet is gone.
+			arrived = pictured;
+		}
 		if (state != null) {
 			state.removeObserver(watcher);
 			state = null;
@@ -301,11 +308,28 @@ public class CameraListener {
 				return;
 			}
 			texture = new SurfaceTexture(cameraTextureId);
-			Size size = surfaceRequest.getResolution();
-			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surface = new Surface(texture);
+			follow(texture, surfaceRequest.getResolution());
+		}
+		surfaceRequest.provideSurface(surface,
+				ContextCompat.getMainExecutor(context),
+				result -> {
+					surface.release();
+					synchronized (surfaceLock) {
+						if (surfaceTexture == texture) {
+							surfaceTexture = null;
+						}
+						texture.release();
+					}
+				});
+	}
+
+	// Apart for a test, which has no camera.
+	void follow(@NonNull SurfaceTexture texture, @NonNull Size size) {
+		synchronized (surfaceLock) {
+			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surfaceTexture = texture;
-			texture.setOnFrameAvailableListener(ignored -> arrive(), mainHandler);
+			texture.setOnFrameAvailableListener(this::arrive, mainHandler);
 			// Only now the buffer's size is known, and it may change with
 			// the next request.
 			synchronized (this) {
@@ -322,22 +346,12 @@ public class CameraListener {
 				bound = true;
 			}
 		}
-		surfaceRequest.provideSurface(surface,
-				ContextCompat.getMainExecutor(context),
-				result -> {
-					surface.release();
-					synchronized (surfaceLock) {
-						if (surfaceTexture == texture) {
-							surfaceTexture = null;
-						}
-						texture.release();
-					}
-				});
 	}
 
-	private void arrive() {
+	private void arrive(@NonNull SurfaceTexture texture) {
 		synchronized (surfaceLock) {
-			if (arrived || stopped) {
+			// Also one told late, of a camera given back since.
+			if (arrived || texture != surfaceTexture) {
 				return;
 			}
 			arrived = true;
