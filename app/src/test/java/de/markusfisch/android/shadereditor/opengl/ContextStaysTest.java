@@ -113,6 +113,55 @@ public class ContextStaysTest extends StateFixture {
 		assertEquals(0f, last("state")[2], 0f);
 	}
 
+	// GLSurfaceView hears of a lost context from the swap after a frame,
+	// and a picture that rests is drawn no second time by itself.
+	@Test
+	public void aContextFoundLostAfterTheFirstFrameGoesOn() {
+		int[] asked = {0};
+		engine.setRenderRequester(() -> ++asked[0]);
+		show(sim(""), 3);
+		hide();
+		asked[0] = 0;
+		back();
+		assertTrue(asked[0] > 0);
+		assertEquals(3f, last("state")[2], 0f);
+		engine.onContextCreated(glesVersion);
+		back();
+		assertEquals(3f, last("state")[2], 0f);
+	}
+
+	// Another shader is set while away: nothing of the one before is told.
+	@Test
+	public void theErrorOfAShaderThatWasReplacedIsNotToldAgain() {
+		var told = new ArrayList<Integer>();
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(
+					@NonNull List<ProjectDiagnostic> diagnostics) {
+				told.add(diagnostics.size());
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+			}
+		});
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		// Alone, and over a picture that still draws.
+		for (int i = 0; i < 2; ++i) {
+			engine.setPlan(prepare("main.frag", "#include \"gone\"\n"), 1f,
+					"main.frag", null);
+			frame();
+			hide();
+			told.clear();
+			engine.setPlan(prepare("main.frag",
+					"void main() { gl_FragColor = vec4(1.0); }"), 1f,
+					"main.frag", null);
+			back();
+			assertEquals(List.of(0), told);
+		}
+	}
+
 	@Test
 	public void aTurnWhileAwayGoesOn() {
 		show(sim("#pragma se pass size=4x2"), 3);

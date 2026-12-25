@@ -141,6 +141,47 @@ public class ShaderEngineTest {
 		assertEquals(2, sounds.size());
 	}
 
+	// The host drops what it was told right before it went, and where the
+	// context stays, no build tells it.
+	@Test
+	public void saysAgainInSightWhetherItHasASound() {
+		run(TIME);
+		engine.onHidden();
+		sounds.clear();
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		assertEquals(List.of(false), sounds);
+		engine.drawFrame();
+		assertEquals(1, sounds.size());
+		// Nothing draws.
+		engine.setPlan(prepare("other.frag", "#include \"gone\"\n"), 1f,
+				"other.frag", null);
+		engine.drawFrame();
+		engine.onHidden();
+		sounds.clear();
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		assertEquals(List.of(false), sounds);
+	}
+
+	// Battery saver came on, or it was paused, while it was covered.
+	@Test
+	public void whatRestsNowDoesNotWakeInSight() {
+		run(GRAVITY);
+		engine.onHidden();
+		engine.setStands(true);
+		sensors.events.clear();
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		assertFalse(sensors.events.toString(), sensors.events.contains("on"));
+		// And the other way round.
+		engine.onHidden();
+		engine.setStands(false);
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		assertEquals("on", sensors.events.get(sensors.events.size() - 1));
+	}
+
 	@Test
 	public void timeIsTheHostsClock() {
 		run(TIME);

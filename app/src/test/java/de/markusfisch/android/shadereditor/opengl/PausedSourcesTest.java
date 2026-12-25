@@ -7,8 +7,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
+import android.Manifest;
+import android.content.ComponentName;
 import android.content.Context;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -34,6 +38,7 @@ import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.service.NotificationService;
 
 // Which of camera and microphone a paused engine keeps open.
 @RunWith(RobolectricTestRunner.class)
@@ -358,6 +363,66 @@ public class PausedSourcesTest {
 		engine.drawFrame();
 		assertEquals(2, cameras.size());
 		assertEquals(1, open());
+	}
+
+	// The permissions are given in the settings, or for a wallpaper in the
+	// app: what was said of them goes, and the microphone is heard.
+	@Test
+	public void whatWasAllowedOutOfSightWorksInSight()
+			throws InterruptedException {
+		var told = listen();
+		microphone.allowed = false;
+		run(lines("uniform float micAmplitude;",
+				"uniform int notificationCount;",
+				"void main() { gl_FragColor = vec4(micAmplitude +",
+				"		float(notificationCount)); }"));
+		assertEquals(2, told.get(told.size() - 1).size());
+		// Nothing was allowed: it is told as before.
+		home();
+		assertEquals(2, told.get(told.size() - 1).size());
+		assertEquals(0, microphone.opened);
+		engine.onHidden();
+		microphone.allowed = true;
+		var context = RuntimeEnvironment.getApplication();
+		Settings.Secure.putString(context.getContentResolver(),
+				"enabled_notification_listeners", new ComponentName(context,
+						NotificationService.class).flattenToString());
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		microphone.awaitRead();
+		assertEquals(1, microphone.opened);
+		assertEquals(List.of(), told.get(told.size() - 1));
+	}
+
+	// Under a pause the camera opens for the picture it could not give.
+	@Test
+	public void aCameraAllowedOutOfSightGivesAPausedPicture() {
+		var told = listen();
+		run(CAMERA);
+		cameras.get(0).fail();
+		engine.drawFrame();
+		pause(true);
+		home();
+		assertEquals(0, open());
+		shadowOf(RuntimeEnvironment.getApplication())
+				.grantPermissions(Manifest.permission.CAMERA);
+		home();
+		assertEquals(1, open());
+		cameras.get(0).opens();
+		cameras.get(0).arrive();
+		int from = device.draws.size();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+		assertEquals(0, open());
+		assertEquals(1, cameras.size());
+		assertEquals(List.of(), told.get(told.size() - 1));
+	}
+
+	private void home() {
+		engine.keepState();
+		engine.onHidden();
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
 	}
 
 	@Test
@@ -883,9 +948,11 @@ public class PausedSourcesTest {
 			assertTrue(reading.tryAcquire(10, TimeUnit.SECONDS));
 		}
 
+		boolean allowed = true;
+
 		@Override
 		public boolean allowed() {
-			return true;
+			return allowed;
 		}
 
 		@Nullable

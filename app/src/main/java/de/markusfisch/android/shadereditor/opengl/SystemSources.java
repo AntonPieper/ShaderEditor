@@ -78,10 +78,12 @@ final class SystemSources {
 		float secondsSinceLast = Float.NaN;
 		private Runnable changed;
 		private EngineHost host;
+		private UniformSources sources;
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			this.host = host;
+			this.sources = sources;
 			if (NotificationService.isPermissionRequired(host.context()) &&
 					!host.onNotificationAccessNeeded()) {
 				sources.warn(Said.Kind.NOTIFICATIONS_OFF);
@@ -93,6 +95,13 @@ final class SystemSources {
 		@Override
 		public void stop() {
 			NotificationService.removeListener(changed);
+		}
+
+		@Override
+		public void retry() {
+			if (!NotificationService.isPermissionRequired(host.context())) {
+				sources.takeBack(Said.of(Said.Kind.NOTIFICATIONS_OFF));
+			}
 		}
 
 		@Override
@@ -325,6 +334,15 @@ final class SystemSources {
 				listener = null;
 			}
 			recording = false;
+		}
+
+		@Override
+		public void retry() {
+			if (listener != null && listener.register()) {
+				denied = false;
+				sources.takeBack(Said.of(Said.Kind.MICROPHONE_ASK));
+				sources.takeBack(Said.of(Said.Kind.MICROPHONE_PERMISSION));
+			}
 		}
 
 		// From -1 to 1, the same left and right; silence where there is no

@@ -149,11 +149,21 @@ final class UniformSources {
 		readings.add(listener);
 	}
 
-	// GL thread, or while it is paused. Out of sight, no sensor, microphone
-	// or camera is registered; the values stay, the camera's picture too.
-	void setHidden(boolean hidden) {
-		this.hidden = hidden;
+	// While the GL thread is paused. Out of sight, no sensor, microphone or
+	// camera is registered; the values stay, the camera's picture too.
+	void hide() {
+		hidden = true;
 		rest(stands, paused);
+	}
+
+	// GL thread. In sight again, all wake but what rests now, and what was
+	// refused is tried again.
+	void comeBack(boolean stands, boolean paused) {
+		hidden = false;
+		rest(stands, paused);
+		for (int i = 0, size = running.size(); i < size; ++i) {
+			running.get(i).retry();
+		}
 	}
 
 	// GL thread. Where the host draws only on demand to save power, no

@@ -137,6 +137,26 @@ public class CameraRestTest {
 		assertEquals(1, asked);
 	}
 
+	// Allowed in the settings, or for a wallpaper in the app: nothing but
+	// the return tells of it.
+	@Test
+	public void aCameraAllowedWhileAwayIsTakenOnTheReturn() {
+		register();
+		listener.setResting(true);
+		idle();
+		allow();
+		idle();
+		assertGivenBack();
+		listener.setResting(false);
+		idle();
+		assertTaken();
+		assertEquals(1, asked);
+		listener.unregister();
+		listener.setResting(false);
+		idle();
+		assertGivenBack();
+	}
+
 	@Test
 	public void aCameraXThatDoesNotStartIsSaid() {
 		arbiter.withdraw(other);
@@ -170,6 +190,12 @@ public class CameraRestTest {
 		assertEquals(1, told[0]);
 		assertNotNull(listener.takeFailure());
 		assertNull(arbiter.getHolder());
+		// Tried again on the return.
+		listener.setResting(true);
+		listener.setResting(false);
+		idle();
+		assertEquals(2, told[0]);
+		assertNotNull(listener.takeFailure());
 	}
 
 	// A start that failed.

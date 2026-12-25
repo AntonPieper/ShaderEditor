@@ -257,7 +257,7 @@ public final class ShaderEngine {
 		void onFrameDue(long at);
 	}
 
-	private record Reported(@NonNull Object origin,
+	private record Reported(@NonNull ShaderSwap.Revision<Offer> revision,
 			@NonNull List<ProjectDiagnostic> diagnostics) {
 	}
 
@@ -405,6 +405,8 @@ public final class ShaderEngine {
 	// From onHidden() until the next frame: the context may be there, but
 	// is not current. Written while the GL thread is paused, and by it.
 	private volatile boolean hidden;
+	// GL thread. The first frame after onHidden() is the last one drawn.
+	private boolean cameBack;
 	// GL thread. A tuned value changed since onHidden().
 	private boolean tunedHidden;
 	// The request drawn last in this context, and the one told settled.
@@ -840,6 +842,7 @@ public final class ShaderEngine {
 		device.disable(GLES20.GL_DEPTH_TEST);
 		device.setClearColor(0f, 0f, 0f, 1f);
 
+		cameBack = false;
 		discardContextResources();
 		device.createContextResources(version);
 		language = CompiledSource.language(version, device.minorVersion());
@@ -920,7 +923,15 @@ public final class ShaderEngine {
 	private void drawNextFrame() {
 		if (hidden) {
 			hidden = false;
+			cameBack = true;
 			comeBack();
+		} else if (cameBack) {
+			cameBack = false;
+			var build = shaders.current();
+			if (build != null && !build.needsFrame() && !waits) {
+				// The context stayed, and the picture in it.
+				drop();
+			}
 		}
 		float speed = this.speed;
 		if (speed != pacedSpeed) {
@@ -1198,7 +1209,7 @@ public final class ShaderEngine {
 		if (!build.needsFrame()) {
 			// A second of the picture that started anew: no size that
 			// came in two steps.
-			if (!waits && inputs.lastTime() > 1) {
+			if (!waits && !cameBack && inputs.lastTime() > 1) {
 				drop();
 			}
 			return false;
@@ -1313,7 +1324,7 @@ public final class ShaderEngine {
 		keepTaken();
 		hidden = true;
 		sound.setHidden(true);
-		sources.setHidden(true);
+		sources.hide();
 		inputs.setPaused(true, host.nanoTime());
 		wasPaused = true;
 		asking = false;
@@ -1323,8 +1334,13 @@ public final class ShaderEngine {
 	// GL thread, before the first frame after onHidden(). The host may have
 	// dropped what it was told last, so it is told again.
 	private void comeBack() {
+		boolean stands = this.stands;
+		boolean paused = this.paused;
 		inputs.setPaused(paused, host.nanoTime());
-		sources.setHidden(false);
+		wasStands = stands;
+		wasSourcesPaused = paused;
+		sources.comeBack(stands, paused);
+		sound.rest(stands, paused);
 		sound.setHidden(false);
 		settled = 0;
 		var last = reported;
@@ -1333,15 +1349,18 @@ public final class ShaderEngine {
 		tunedHidden = false;
 		if (build == null) {
 			// One that failed; else the build on its way tells.
-			if (last != null && glesVersion > 0 && shaders.settled(0) != 0) {
+			if (last != null && glesVersion > 0 && shaders.settled(0) != 0 &&
+					!shaders.isSuperseded(last.revision())) {
 				submitErrors(last.diagnostics());
 			}
 			return;
 		}
-		if (!build.needsFrame() && !waits) {
-			// The context stayed, and the picture in it.
-			drop();
-		}
+		// GLSurfaceView hears that the context is lost only after a frame:
+		// the kept state is dropped with the next one, which comes also
+		// where the picture rests.
+		requestRender();
+		// The time away is no frame's.
+		timer.pause();
 		if (tuned) {
 			applyTuning();
 		}
@@ -1350,7 +1369,13 @@ public final class ShaderEngine {
 			listener.onPasses(passes);
 		}
 		tellOrientation(build.orientation());
-		if (last != null) {
+		tellSound();
+		if (sources.takeWarned()) {
+			report(shaders.currentRevision(), diagnostics());
+		}
+		// Unless that was told now, or another shader is on its way.
+		if (last != null && last == reported &&
+				!shaders.isSuperseded(last.revision())) {
 			submitErrors(last.diagnostics(), shaders.showsEarlier());
 		}
 	}
@@ -1755,7 +1780,7 @@ public final class ShaderEngine {
 		if (revision != null && shaders.report(revision)) {
 			var located = ProjectDiagnostic.distinct(
 					revision.shader().reporting().locate(errors));
-			reported = new Reported(revision.shader().origin(), located);
+			reported = new Reported(revision, located);
 			submitErrors(located, shaders.showsEarlier(revision));
 		}
 	}
@@ -1764,7 +1789,7 @@ public final class ShaderEngine {
 	public boolean reported(@Nullable Object owner,
 			@NonNull ProjectDiagnostic diagnostic) {
 		var last = reported;
-		return last != null && last.origin() == owner &&
+		return last != null && last.revision().shader().origin() == owner &&
 				last.diagnostics().contains(diagnostic);
 	}
 
