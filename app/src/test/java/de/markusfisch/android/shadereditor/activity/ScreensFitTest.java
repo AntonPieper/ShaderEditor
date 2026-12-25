@@ -292,6 +292,11 @@ public class ScreensFitTest {
 			at.open(AddUniformActivity.class);
 			at.await(() -> at.find(v -> v instanceof AbsListView));
 		}),
+		// The folder of the open file, with the buttons at the foot.
+		DRAWER(at -> {
+			at.drawer();
+			at.await(() -> at.find(v -> v.getId() == R.id.navigation_open));
+		}),
 		EXPLORE_PLACES(at -> {
 			// The top of the drawer, where Explore's places stand. One of
 			// Community is the same row; it needs the site.
@@ -872,11 +877,6 @@ public class ScreensFitTest {
 					Character.isLetter(text.getText().charAt(end))) {
 				cut = "a word broken";
 			}
-		}
-		// Not proven: the drawer's bar is being designed anew.
-		if ("a word broken".equals(cut) &&
-				view.getId() == R.id.navigation_open) {
-			cut = null;
 		}
 		if (view.getMaxLines() >= 0 && lines > view.getMaxLines()) {
 			cut = lines + " lines of " + view.getMaxLines();
