@@ -93,6 +93,8 @@
 	<string name="export_database">Datenbank exportieren</string>
 	<string name="export_database_summary">Alle Shader in eine SQLite-Datenbank exportieren</string>
 	<string name="show_line_numbers">Zeilennummern zeigen</string>
+	<string name="render_doc_comments">Doku gerendert zeigen</string>
+	<string name="render_doc_comments_summary">Tippe einen Kommentar an, um seinen Quelltext zu bearbeiten</string>
 	<string name="enable_notification_listener">Für die Uniforms notificationCount und lastNotificationTime aktiviere den Benachrichtigungszugriff in den Einstellungen.</string>
 	<string name="go_to_settings">Zu den Einstellungen</string>
 	<string name="enable_notification_listener_title">Benachrichtigungszugriff aktivieren</string>
@@ -605,6 +607,7 @@
 	<string name="library_database_in_settings">Das ist eine Datenbanksicherung einer älteren Version: Importiere sie in den Einstellungen</string>
 	<string name="look_up">Doku</string>
 	<string name="a11y_look_up">Doku zu %1$s</string>
+	<string name="a11y_doc_source">Quelltext zeigen</string>
 	<string name="a11y_code_line">Zeile %1$d von %2$d</string>
 	<string name="a11y_code_line_error">Zeile %1$d von %2$d, Fehler</string>
 	<string name="a11y_code_line_warning">Zeile %1$d von %2$d, Warnung</string>
@@ -1222,8 +1225,8 @@
 	<string name="said_camera_ask">Die App darf die Kamera nicht benutzen; starte den Shader einmal in der App, um es zu erlauben</string>
 	<string name="said_no_camera">Hier kann die Kamera nicht benutzt werden</string>
 	<string name="said_front_camera">Die Frontkamera lässt sich nicht öffnen%1$s</string>
-	<string name="said_back_camera">Die hintere Kamera lässt sich nicht öffnen%1$s</string>
-	<string name="said_notifications_off">Die App hat keinen Zugriff auf Benachrichtigungen; starte den Shader einmal in der App, um ihn zu erlauben</string>
+	<string name="said_back_camera">Die Rückkamera lässt sich nicht öffnen%1$s</string>
+	<string name="said_notifications_off">Die App hat keinen Zugriff auf Benachrichtigungen; starte den Shader einmal in der App, um den Zugriff zu erlauben</string>
 	<string name="said_microphone_ask">Die App darf nicht mit dem Mikrofon aufnehmen; starte den Shader einmal in der App, um es zu erlauben</string>
 	<string name="said_microphone_permission">Die App darf das Mikrofon nicht benutzen</string>
 	<string name="said_snapshot_has_errors">der Shader hat Fehler; behebe sie zuerst</string>

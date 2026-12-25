@@ -91,6 +91,8 @@
 	<string name="export_database">导出数据库</string>
 	<string name="export_database_summary">将所有着色器导出到 SQLite 数据库</string>
 	<string name="show_line_numbers">显示行号</string>
+	<string name="render_doc_comments">渲染显示文档注释</string>
+	<string name="render_doc_comments_summary">点按注释即可编辑其源文本</string>
 	<string name="enable_notification_listener">使用 \"notificationCount\" 和 \"lastNotificationTime\" 变量前，请在设置中开启通知监听权限。</string>
 	<string name="go_to_settings">前往设置</string>
 	<string name="enable_notification_listener_title">启用通知监听</string>
@@ -572,6 +574,7 @@
 	<string name="library_database_in_settings">这是旧版本的数据库备份：请在设置中导入</string>
 	<string name="look_up">查阅</string>
 	<string name="a11y_look_up">查阅 %1$s</string>
+	<string name="a11y_doc_source">显示源文本</string>
 	<string name="a11y_code_line">第 %1$d 行，共 %2$d 行</string>
 	<string name="a11y_code_line_error">第 %1$d 行，共 %2$d 行，有错误</string>
 	<string name="a11y_code_line_warning">第 %1$d 行，共 %2$d 行，有警告</string>
@@ -1158,7 +1161,7 @@
 	<string name="said_reads_black">%1$s 没有图像来源，所以是黑色的</string>
 	<string name="said_meant_black">%1$s 没有图像来源，所以是黑色的；是不是想写 %2$s？</string>
 	<string name="said_attach_input">%1$s 没有图像来源，所以是黑色的；可以用 #pragma se input \"path\" 给它指定一张图片</string>
-	<string name="said_move_input">%1$s 没有图像来源，所以是黑色的；请把它的声明移到 %2$s，并在那里用 #pragma se input \"path\" 指定图片</string>
+	<string name="said_move_input">%1$s 没有图像，是黑色的；请将声明移到 %2$s：#pragma se input \"path\"</string>
 	<string name="said_add_texture">%1$s 没有图像来源，所以是黑色的；请添加一个名为 %1$s 的纹理</string>
 	<string name="said_missing_semicolon">“%1$s”后面少了一个“;”</string>
 	<string name="said_shadertoy_form">这是 Shadertoy 的写法：这里定义了 mainImage，却没有 main</string>
