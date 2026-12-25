@@ -141,6 +141,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private static final int PLACE = 6;
 
 	// The line that says there is nothing.
+	// As many lines of tiles as a phone held upright shows of the list.
+	private static final int AHEAD_LINES = 4;
+
 	private static final Object NOTHING = new Object();
 	// What of a line that stays is new: its pictures alone, more than
 	// that, or a notice that what was awaited has ended.
@@ -384,6 +387,61 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 			}
 		}
+		readAhead();
+	}
+
+	// The tiles of a first screen have their pictures read before the list
+	// comes into sight: read only as their rows are bound, they are empty
+	// for some frames of its way up.
+	private void readAhead() {
+		if (!tiles || list == null) {
+			return;
+		}
+		Resources resources = list.getResources();
+		int left = AHEAD_LINES * Tiles.perLine(
+				resources.getConfiguration().fontScale);
+		for (int i = 0; i < getItemCount() && left > 0; ++i) {
+			if (getItemViewType(i) != TILE) {
+				continue;
+			}
+			--left;
+			Row.Picture picture = item(i).row().picture();
+			readAhead(picture.shot(), true, resources);
+			for (Row file : held(picture)) {
+				readAhead(file.picture().shot(), false, resources);
+			}
+		}
+	}
+
+	private void readAhead(@Nullable Shot shot, boolean tile,
+			@NonNull Resources resources) {
+		if (shot == null || lost.contains(shot)) {
+			return;
+		}
+		Decoded picture = new Decoded(shot, tile);
+		if (bitmaps.get(picture) != null) {
+			return;
+		}
+		synchronized (wanted) {
+			if (!taken.add(picture)) {
+				return;
+			}
+		}
+		int width = width(tile, resources);
+		DECODERS.execute(() -> read(picture, width));
+	}
+
+	// How wide a picture is decoded: for a tile, else small.
+	private static int width(boolean tile, @NonNull Resources resources) {
+		return tile ? tileWidth(resources)
+				: resources.getDimensionPixelSize(R.dimen.se_thumbnail);
+	}
+
+	// On a decoder's thread.
+	private void read(@NonNull Decoded picture, int width) {
+		byte[] png = picture.shot().read();
+		Bitmap bitmap = png != null ? PictureSize.decode(png, width) : null;
+		handler.post(() -> decoded(picture, bitmap));
 	}
 
 	// What stands in each line.
@@ -1746,20 +1804,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				wanted.put(this, pictures);
 			}
 			Resources resources = itemView.getResources();
-			int tile = tileWidth(resources);
-			int small = resources.getDimensionPixelSize(R.dimen.se_thumbnail);
+			int tile = width(true, resources);
+			int small = width(false, resources);
 			for (int i = 0; i < pictures.size(); ++i) {
 				DECODERS.execute(() -> {
 					Decoded picture = next();
 					if (picture == null) {
 						return;
 					}
-					byte[] png = picture.shot().read();
-					Bitmap bitmap = png != null
-							? PictureSize.decode(png, picture.tile() ? tile
-									: small)
-							: null;
-					handler.post(() -> decoded(picture, bitmap));
+					read(picture, picture.tile() ? tile : small);
 				});
 			}
 		}
