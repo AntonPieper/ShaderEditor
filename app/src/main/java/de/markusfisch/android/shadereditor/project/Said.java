@@ -55,7 +55,9 @@ public record Said(Kind kind, List<String> values) {
 	/** What message says, if it is a kind that has no values; else null. */
 	static Said fixed(String message) {
 		for (Kind kind : Kind.values()) {
-			if (message.equals(kind.english)) {
+			// A template is not what a kind with values says.
+			if (kind.english.indexOf('%') < 0 &&
+					message.equals(kind.english)) {
 				return of(kind);
 			}
 		}

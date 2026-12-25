@@ -1158,7 +1158,7 @@
 	<string name="said_reads_black">%1$s 沒有圖片來源，所以是黑色的</string>
 	<string name="said_meant_black">%1$s 沒有圖片來源，所以是黑色的；是不是想寫 %2$s？</string>
 	<string name="said_attach_input">%1$s 沒有圖片來源，所以是黑色的；可以用 #pragma se input \"path\" 給它指定一張圖片</string>
-	<string name="said_move_input">%1$s 沒有圖片來源，所以是黑色的；請把它的宣告移到 %2$s，並在那裡用 #pragma se input \"path\" 指定圖片</string>
+	<string name="said_move_input">%1$s 沒有圖片，是黑色的；請將宣告移到 %2$s：#pragma se input \"path\"</string>
 	<string name="said_add_texture">%1$s 沒有圖片來源，所以是黑色的；請新增一個名為 %1$s 的紋理</string>
 	<string name="said_missing_semicolon">「%1$s」後面少了一個「;」</string>
 	<string name="said_shadertoy_form">這是 Shadertoy 的寫法：這裡定義了 mainImage，卻沒有 main</string>
@@ -1166,8 +1166,8 @@
 	<string name="said_camera_permission">應用程式沒有相機權限</string>
 	<string name="said_camera_ask">應用程式沒有相機權限；在應用程式裡執行一次這個著色器即可授權</string>
 	<string name="said_no_camera">這裡無法使用相機</string>
-	<string name="said_front_camera">前置相機打不開%1$s</string>
-	<string name="said_back_camera">後置相機打不開%1$s</string>
+	<string name="said_front_camera">前置鏡頭打不開%1$s</string>
+	<string name="said_back_camera">後置鏡頭打不開%1$s</string>
 	<string name="said_notifications_off">應用程式沒有通知存取權；在應用程式裡執行一次這個著色器即可開啟</string>
 	<string name="said_microphone_ask">應用程式還不能錄音；在應用程式裡執行一次這個著色器即可授權</string>
 	<string name="said_microphone_permission">應用程式沒有麥克風權限</string>

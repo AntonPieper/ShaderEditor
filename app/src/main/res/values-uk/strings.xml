@@ -1285,7 +1285,7 @@
 	<string name="said_reads_black">Текстура %1$s нічим не задана, тому вона чорна</string>
 	<string name="said_meant_black">Текстура %1$s нічим не задана, тому вона чорна; можливо, потрібно %2$s?</string>
 	<string name="said_attach_input">Текстура %1$s нічим не задана, тому вона чорна; підключіть зображення рядком #pragma se input \"path\"</string>
-	<string name="said_move_input">Текстура %1$s нічим не задана, тому вона чорна; перенесіть оголошення в %2$s і там підключіть зображення рядком #pragma se input \"path\"</string>
+	<string name="said_move_input">%1$s не задана і чорна; перенесіть оголошення в %2$s: #pragma se input \"path\"</string>
 	<string name="said_add_texture">Текстура %1$s нічим не задана, тому вона чорна; додайте текстуру з назвою %1$s</string>
 	<string name="said_missing_semicolon">Після «%1$s» бракує «;»</string>
 	<string name="said_shadertoy_form">Це код для Shadertoy: тут є mainImage, але немає main</string>
@@ -1294,7 +1294,7 @@
 	<string name="said_camera_ask">Застосунок не має доступу до камери; запустіть цей шейдер один раз у застосунку, щоб дозволити доступ</string>
 	<string name="said_no_camera">Тут камера недоступна</string>
 	<string name="said_front_camera">Не вдається відкрити фронтальну камеру%1$s</string>
-	<string name="said_back_camera">Не вдається відкрити основну камеру%1$s</string>
+	<string name="said_back_camera">Не вдається відкрити задню камеру%1$s</string>
 	<string name="said_notifications_off">Застосунок не має доступу до сповіщень; запустіть цей шейдер один раз у застосунку, щоб дозволити доступ</string>
 	<string name="said_microphone_ask">Застосунку не дозволено записувати звук; запустіть цей шейдер один раз у застосунку, щоб дозволити запис</string>
 	<string name="said_microphone_permission">Застосунок не має доступу до мікрофона</string>

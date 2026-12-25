@@ -1222,8 +1222,8 @@
 	<string name="said_camera_ask">Die App darf die Kamera nicht benutzen; starte den Shader einmal in der App, um es zu erlauben</string>
 	<string name="said_no_camera">Hier kann die Kamera nicht benutzt werden</string>
 	<string name="said_front_camera">Die Frontkamera lässt sich nicht öffnen%1$s</string>
-	<string name="said_back_camera">Die hintere Kamera lässt sich nicht öffnen%1$s</string>
-	<string name="said_notifications_off">Die App hat keinen Zugriff auf Benachrichtigungen; starte den Shader einmal in der App, um ihn zu erlauben</string>
+	<string name="said_back_camera">Die Rückkamera lässt sich nicht öffnen%1$s</string>
+	<string name="said_notifications_off">Die App hat keinen Zugriff auf Benachrichtigungen; starte den Shader einmal in der App, um den Zugriff zu erlauben</string>
 	<string name="said_microphone_ask">Die App darf nicht mit dem Mikrofon aufnehmen; starte den Shader einmal in der App, um es zu erlauben</string>
 	<string name="said_microphone_permission">Die App darf das Mikrofon nicht benutzen</string>
 </resources>

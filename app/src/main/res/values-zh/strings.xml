@@ -1158,7 +1158,7 @@
 	<string name="said_reads_black">%1$s 没有图像来源，所以是黑色的</string>
 	<string name="said_meant_black">%1$s 没有图像来源，所以是黑色的；是不是想写 %2$s？</string>
 	<string name="said_attach_input">%1$s 没有图像来源，所以是黑色的；可以用 #pragma se input \"path\" 给它指定一张图片</string>
-	<string name="said_move_input">%1$s 没有图像来源，所以是黑色的；请把它的声明移到 %2$s，并在那里用 #pragma se input \"path\" 指定图片</string>
+	<string name="said_move_input">%1$s 没有图像，是黑色的；请将声明移到 %2$s：#pragma se input \"path\"</string>
 	<string name="said_add_texture">%1$s 没有图像来源，所以是黑色的；请添加一个名为 %1$s 的纹理</string>
 	<string name="said_missing_semicolon">“%1$s”后面少了一个“;”</string>
 	<string name="said_shadertoy_form">这是 Shadertoy 的写法：这里定义了 mainImage，却没有 main</string>

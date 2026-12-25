@@ -139,7 +139,10 @@ final class WallpaperSnapshotLoader {
 							? context.getString(R.string.wallpaper_old, left)
 							: WallpaperDiagnostics.text(context,
 									preparation.diagnostics());
-					Log.e(TAG, "snapshot: " + text);
+					// The log stays English.
+					Log.e(TAG, "snapshot: " + (left != null
+							? left
+							: preparation.diagnostics()));
 					if (!text.isEmpty()) {
 						Toast.makeText(context, text, Toast.LENGTH_LONG)
 								.show();

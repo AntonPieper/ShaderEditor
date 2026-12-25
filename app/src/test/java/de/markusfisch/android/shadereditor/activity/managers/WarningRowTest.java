@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 import android.view.accessibility.AccessibilityManager;
 
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -20,6 +21,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -105,6 +107,29 @@ public class WarningRowTest {
 		screen().onInfoLog(List.of());
 		assertEquals(0, marks().open());
 		assertEquals(german, rowText());
+	}
+
+	@Test
+	public void theListSaysAWarningWithAFixInGerman() throws IOException {
+		RuntimeEnvironment.setQualifiers("+de");
+		start("uniform float tim;\nvoid main() { gl_FragColor=vec4(tim); }\n");
+		report(warns(TIM, 1));
+		settle();
+		editor().showErrors();
+		ShadowLooper.idleMainLooper();
+		TextView message = ShadowDialog.getLatestDialog()
+				.findViewById(R.id.error_message);
+		assertEquals("Nichts liefert tim, deshalb ist es 0",
+				message.getText().toString());
+	}
+
+	@Test
+	public void theRowSaysAMissingSemicolonInGerman() throws IOException {
+		RuntimeEnvironment.setQualifiers("+de");
+		start("float a = 1.0\nfloat b;\nvoid main() { }\n");
+		report(error("syntax error", 2), ProjectDiagnostic.missingSemicolon(
+				ProjectPath.of("Grey/main.frag"), 1, "1.0"));
+		assertTrue(rowText(), rowText().contains("fehlt ein ';'"));
 	}
 
 	@Test
