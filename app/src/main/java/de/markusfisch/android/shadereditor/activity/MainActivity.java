@@ -281,6 +281,11 @@ public class MainActivity extends AppCompatActivity {
 			public void fullScreen() {
 				shader.onFullScreen();
 			}
+
+			@Override
+			public void showPicture() {
+				files.showPicture();
+			}
 		}, edits, files::addUniform, files.subject(
 				new OpenShader.Actions() {
 			@Override

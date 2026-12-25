@@ -159,6 +159,10 @@ public final class PassesSheet {
 				boolean paused) {
 		}
 
+		/** Take the name of the output shown, null for the result. */
+		default void setShown(@Nullable String output) {
+		}
+
 		/** Take whether the sheet is open, over the foot of the screen. */
 		default void setSheet(boolean open) {
 		}
@@ -1353,6 +1357,11 @@ public final class PassesSheet {
 				named != named(was)) {
 			ui.setPicture(state.shown != null, named, state.paused);
 		}
+		if (!Objects.equals(state.shown, was.shown) ||
+				state.location != was.location ||
+				state.passes != was.passes) {
+			ui.setShown(shownOutput());
+		}
 		if (!state.open) {
 			return;
 		}
@@ -1934,6 +1943,22 @@ public final class PassesSheet {
 			@NonNull RunningPasses.Row row) {
 		OutputChips.choose(view.findViewById(R.id.pass_outputs),
 				state.chosen(row));
+	}
+
+	// What is shown, as briefly as can be: "ink", "blur", null for the result.
+	@Nullable
+	private String shownOutput() {
+		if (state.shown == null) {
+			return null;
+		}
+		int at = state.passes.indexOf(state.shown);
+		String out = at < 0 ? null : shownName(state.passes.rows().get(at));
+		if (out != null) {
+			return out;
+		}
+		String file = state.shown.getFileName();
+		int end = file.lastIndexOf('.');
+		return end > 0 ? file.substring(0, end) : file;
 	}
 
 	// The name of the out variable of row chosen, null where it has no

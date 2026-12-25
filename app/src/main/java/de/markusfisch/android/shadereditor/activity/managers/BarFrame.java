@@ -43,6 +43,9 @@ public final class BarFrame implements Frame {
 		void toggleCode();
 
 		void fullScreen();
+
+		/** The sheet with the picture's rate, resolution and passes. */
+		void showPicture();
 	}
 
 	private final AppCompatActivity activity;
@@ -155,6 +158,8 @@ public final class BarFrame implements Frame {
 		drawerLayout.setTouchThru(() -> editorFragment.isPictureBare() ||
 				fullScreen.isActive());
 		shaderViewManager.setOnPictureListener(this::showSwitch);
+		shaderViewManager.setOnQualityListener(
+				extraKeysManager.picture()::setResolution);
 		editorFragment.setOnCodeShownListener(shown -> {
 			code.limit(!shown && Motion.animates(drawerLayout));
 			foot.update();
@@ -166,6 +171,8 @@ public final class BarFrame implements Frame {
 			@NonNull MainMenuManager.EditorActions edits,
 			@NonNull Runnable add, @NonNull SheetContent.Subject subject) {
 		this.actions = actions;
+		extraKeysManager.picture().setOnClickListener(
+				v -> actions.showPicture());
 		extraKeysManager.setHost(edits, add, code::hasFocus);
 		sheet.content().setSubject(subject);
 		sheet.content().setOnSeen(before -> extraKeysManager.showLast(
@@ -282,6 +289,8 @@ public final class BarFrame implements Frame {
 	private void showSwitch() {
 		codeSwitch.setEnabled(fullScreen.isActive() || canFullScreen());
 		keysSwitch.setEnabled(codeSwitch.isEnabled());
+		extraKeysManager.picture().setWanted(canFullScreen() &&
+				!editorFragment.hasPage());
 	}
 
 	@Override
@@ -308,6 +317,7 @@ public final class BarFrame implements Frame {
 		statusbar.post(() -> {
 			boolean ran = line.hasRate();
 			line.setRate(frameRate);
+			extraKeysManager.picture().setRate(frameRate);
 			if (ran != (frameRate != null)) {
 				showState();
 			}
@@ -364,9 +374,15 @@ public final class BarFrame implements Frame {
 	@Override
 	public void setPicture(boolean passShown, int passes, boolean paused) {
 		this.paused = paused;
+		extraKeysManager.picture().setPaused(paused);
 		shaderViewManager.setPasses(passes > 1 ? passes : 0, true);
 		showState();
 		changed();
+	}
+
+	@Override
+	public void setShown(@Nullable String output) {
+		extraKeysManager.picture().setShown(output);
 	}
 
 	@Override

@@ -60,6 +60,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.PictureKey;
 
 // The one row at the keyboard, on the real screen: what stands in it in each
 // state, at each width, text size and language.
@@ -487,6 +488,53 @@ public class TypingRowTest {
 		assertTrue(shows(R.id.tool_undo) && shows(R.id.tool_more));
 		assertTrue(view(R.id.tool_undo).isEnabled());
 		assertFits("example");
+	}
+
+	// The rate is told twice a second.
+	@Test
+	public void aNewRateLaysNothingOut() throws Exception {
+		start();
+		type("");
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		PictureKey key = (PictureKey) view(R.id.tool_picture);
+		assertTrue(shows(R.id.tool_picture));
+		int width = key.getWidth();
+		for (String rate : new String[]{"58 fps", "9 fps", "120 fps",
+				text(R.string.passes_on_change), null}) {
+			key.setRate(rate);
+			assertFalse(rate, view(R.id.extra_keys).isLayoutRequested());
+			frame.setFrameRate(rate);
+			settle();
+			assertEquals(rate, width, key.getWidth());
+		}
+	}
+
+	@Test
+	public void theKeySaysThePicturesValues() throws Exception {
+		start();
+		type("");
+		PictureKey key = (PictureKey) view(R.id.tool_picture);
+		ShaderViewManager shader = ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager");
+		shader.setQuality(.5f);
+		key.setRate("58 fps");
+		assertEquals("Picture, 58 frames a second, resolution 1/2",
+				key.spoken());
+		shader.setQuality(.4f);
+		key.setRate(null);
+		key.setShown("ink");
+		assertEquals("Picture, resolution 0.4, Showing ink", key.spoken());
+	}
+
+	@Test
+	public void aTextThatRunsNothingHasNoKeyOfAPicture() throws Exception {
+		start();
+		files("notes.md");
+		drawer().openFile(files().key(), ProjectPath.of("notes.md"), null);
+		Screens.until("the notes are open", () -> "notes.md".equals(
+				files().file().getPath().toString()));
+		settle();
+		assertFalse(((PictureKey) view(R.id.tool_picture)).isWanted());
 	}
 
 	@Test

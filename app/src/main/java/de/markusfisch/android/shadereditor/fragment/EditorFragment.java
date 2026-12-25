@@ -132,6 +132,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	// when the code button hid it: what covers it then takes the
 	// platform's one try to give it back, and showing it gives it back.
 	private boolean refocusCode;
+	// Whether the code had the focus, and the keyboard, as it was set aside.
+	private boolean typedBeforeAside;
+	private boolean keyboardBeforeAside;
 	private boolean placed;
 	// The diagnostics of every file while the editor shows a file of a
 	// folder, else null: then all are of the text shown.
@@ -1130,12 +1133,22 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * Set the code aside while the passes sheet is open, so that the
 	 * pictures are seen as they are and nothing is typed into what
 	 * cannot be seen, or give it back: it fades out in 100 ms and back
-	 * in 150 ms, at once without animations.
+	 * in 150 ms, at once without animations. Code that was typed into has
+	 * the focus and the keyboard again then, and stays where it is while
+	 * the keyboard is away: its room is held.
 	 */
 	@Override
 	public void setAside(boolean aside, boolean animate) {
-		codeShown.setAside(aside);
 		View view = getView();
+		if (view != null && aside && !codeShown.aside()) {
+			typedBeforeAside = editor.getView().isFocused();
+			keyboardBeforeAside = typedBeforeAside &&
+					SoftKeyboard.takesRoom(view);
+			if (keyboardBeforeAside) {
+				SoftKeyboard.holdRoom(view);
+			}
+		}
+		codeShown.setAside(aside);
 		if (view == null) {
 			return;
 		}
@@ -1145,7 +1158,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		} else if (view.getVisibility() == View.INVISIBLE) {
 			view.setVisibility(View.VISIBLE);
 		}
-		if (!aside && !view.isInTouchMode() && !codeShown.hidden()) {
+		if (!aside && typedBeforeAside) {
+			typedBeforeAside = false;
+			SoftKeyboard.refocus(editor.getView(), keyboardBeforeAside);
+		} else if (!aside && !view.isInTouchMode() && !codeShown.hidden()) {
 			// Keys are in use: the next one types into the code.
 			focusCode();
 		}

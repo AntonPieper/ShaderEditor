@@ -38,6 +38,7 @@ final class BarFoot implements FullScreenBar {
 	private final View topBars;
 	private final ExtraKeysManager keys;
 	private final View room;
+	private final View navbar;
 	private final View over;
 	private final View hint;
 	private final MaterialButton adjust;
@@ -67,6 +68,7 @@ final class BarFoot implements FullScreenBar {
 		topBars = activity.findViewById(R.id.top_bars);
 		this.keys = keys;
 		room = activity.findViewById(R.id.bar_room);
+		navbar = activity.findViewById(R.id.navbar);
 		states = new StateButtons((FittingLinearLayout) sheet.bar(),
 				activity.findViewById(R.id.extra_keys), tapState);
 		CoordinatorLayout screen = activity.findViewById(
@@ -146,6 +148,7 @@ final class BarFoot implements FullScreenBar {
 		boolean alone = fullScreen != null && fullScreen.isActive();
 		boolean keyboard = SoftKeyboard.takesRoom(layout);
 		keys.setOver(covered());
+		layNavbar(keyboard);
 		set(room, !keyboard && !finds());
 		sheet.setShown(alone
 				? shownAlone && !adjusting
@@ -154,6 +157,16 @@ final class BarFoot implements FullScreenBar {
 				(says() || adjust.getVisibility() == View.VISIBLE);
 		over.setVisibility(!belongs ? View.GONE
 				: over.getAlpha() == 0 ? View.INVISIBLE : View.VISIBLE);
+	}
+
+	// The strip behind the keyboard goes with it, and leaves that behind
+	// Android's bar: under the passes the shader is seen there.
+	private void layNavbar(boolean keyboard) {
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(layout);
+		int bar = insets == null ? 0 : insets.getInsetsIgnoringVisibility(
+				WindowInsetsCompat.Type.navigationBars()).bottom;
+		navbar.setTranslationY(passes && keyboard
+				? Math.max(0, navbar.getLayoutParams().height - bar) : 0);
 	}
 
 	/** Take how far the sheet is open: what stands on the shader goes. */
@@ -178,7 +191,9 @@ final class BarFoot implements FullScreenBar {
 		int left = codeRoom.beside(layout, topBars) -
 				CodeRoom.heightOf(topBars, layout);
 		// Too little room for the code: what hangs over it goes.
-		boolean aside = ToolbarSpace.stepsAside(editorFragment.isCodeShown() &&
+		// The passes keep the room of the keyboard, and all as it was in it.
+		boolean code = editorFragment.isCodeShown() || passes;
+		boolean aside = ToolbarSpace.stepsAside(code &&
 						SoftKeyboard.takesRoom(layout) && !finds(),
 				left, editorFragment.getLineHeight());
 		set(topBars, !aside);
