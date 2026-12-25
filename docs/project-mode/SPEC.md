@@ -128,7 +128,7 @@ Keep ordinary GLSL declarations, precision statements, functions, and version di
 
 The engine generates only the source lines it generates today: `#define SHADER_EDITOR 1`, and the external-image extension that a camera sampler needs. Both follow `#version` and map to the generated-source origin of section 8. `#define FTIME_PERIOD` keeps its existing meaning for `ftime` and is read from each pass's assembled source: the first `#define FTIME_PERIOD` directive whose value is digits and dots counts, and comments mean nothing there, as for the compiler (`#define FTIME_PERIOD 4.0 // seconds` is 4; a definition inside a comment is none).
 
-Seven host directives exist in v1; `se draw` belongs in the vertex shader of a pass (section 5):
+Eight host directives exist in v1; `se draw` belongs in the vertex shader of a pass (section 5):
 
 ```glsl
 #pragma se input "assets/noise.png" filter=nearest wrap=repeat
@@ -147,13 +147,15 @@ const float DROPS = 0.5;
 #pragma se draw points vertices=3000 blend=add
 
 #pragma se sound "Tone.frag"
+
+#pragma se ask "ask.frag"
 ```
 
-Every option has a default, so the short forms above are the common case. Sections 3.1, 3.3, 4.1 and 5 list all options.
+Every option has a default, so the short forms above are the common case. Sections 3.1, 3.3, 3.4, 4.1 and 5 list all options.
 
-The canonical spelling is `#pragma se input`, `#pragma se pass`, `#pragma se output`, `#pragma se loop`, `#pragma se control`, `#pragma se draw` or `#pragma se sound`: `se` is a complete namespace token, followed by a whitespace-separated command. `se.input`, `se::input`, and `se_input` are not aliases. Diagnose these recognizable unsupported ShaderEditor spellings with the canonical replacement. Match namespace boundaries: unrelated pragmas such as `sequence` must not be captured.
+The canonical spelling is `#pragma se input`, `#pragma se pass`, `#pragma se output`, `#pragma se loop`, `#pragma se control`, `#pragma se draw`, `#pragma se sound` or `#pragma se ask`: `se` is a complete namespace token, followed by a whitespace-separated command. `se.input`, `se::input`, and `se_input` are not aliases. Diagnose these recognizable unsupported ShaderEditor spellings with the canonical replacement. Match namespace boundaries: unrelated pragmas such as `sequence` must not be captured.
 
-Whitespace may precede `#`, appear between `#` and `pragma`, and separate tokens as in preprocessing directives. Each host directive occupies one physical line. The quoted path follows the literal rule of section 2. Spaces/tabs separate arguments. Permit trailing `//` comments after the final argument. A line that holds a host directive or an `#include` is consumed whole, so it may carry one trailing `//` comment and no other comment: a block comment that starts, ends or lies anywhere on such a line is an error that says so. Nothing may stand between `pragma` and `se`: a `#pragma` with `se input`, `se pass`, `se output`, `se loop`, `se control`, `se draw` or `se sound` behind other text, a comment included, is an error that says to write the host directive right after `#pragma` (the compiler would read the line as an unknown pragma). Do not support macro expansion or line continuation in host directives: a `#pragma` line that ends in a backslash and would continue into a `se` directive is an error, never silently ordinary GLSL. Whitespace/comments between a completed annotation and its declaration are allowed.
+Whitespace may precede `#`, appear between `#` and `pragma`, and separate tokens as in preprocessing directives. Each host directive occupies one physical line. The quoted path follows the literal rule of section 2. Spaces/tabs separate arguments. Permit trailing `//` comments after the final argument. A line that holds a host directive or an `#include` is consumed whole, so it may carry one trailing `//` comment and no other comment: a block comment that starts, ends or lies anywhere on such a line is an error that says so. Nothing may stand between `pragma` and `se`: a `#pragma` with `se input`, `se pass`, `se output`, `se loop`, `se control`, `se draw`, `se sound` or `se ask` behind other text, a comment included, is an error that says to write the host directive right after `#pragma` (the compiler would read the line as an unknown pragma). Do not support macro expansion or line continuation in host directives: a `#pragma` line that ends in a backslash and would continue into a `se` directive is an error, never silently ordinary GLSL. Whitespace/comments between a completed annotation and its declaration are allowed.
 
 Line continuation follows GLSL ES 3.00 in every file, whatever its `#version`: a backslash directly before a line end joins the next line to the current one before comments and directives are recognised. So a `//` comment or a `#define` that ends in a backslash continues on the next line, and a `#` on that next line starts no directive, no `#include` and no host directive. The editor colours text by the same rule, because both read the same tokenizer. A GLSL ES 1.00 compiler without continuation may read such a line as code; the app does not try to guess that.
 
@@ -249,6 +251,20 @@ declaration       := const [lowp|mediump|highp] float|int|vec3 identifier = valu
 7. **What leaves has them as its own numbers**, so others see what was seen: Save a copy, Share, as text or ZIP, and Set or Update wallpaper write each chosen value that a build would use into the place of the author's, by rule 4, and change no other byte. The original, and what is kept beside it, stay. A value the author's number was typed over since goes along nowhere. Where Save a copy would use a file the library has and a value goes into it, the whole copy goes into a folder of its own. The speed has no number in the text, so a copy and what is shared have the author's; the wallpaper's snapshot keeps it beside its files. From then on the wallpaper has its own: what is chosen in the app does not move it. Held by `OwnNumbersTest`.
 
 Held by `ControlLineTest`. `projectVersion` stays 1: a build of an app from before this section reports the line as an unknown command; one that never read `se` ignores it.
+
+### 3.4 A shader's own Save and Open
+
+```
+ask-directive := #pragma se ask quoted-path
+```
+
+A game drawn by a shader has its Save and Open buttons where it draws them. The line stands in the running file; in another file it is kept for when that one runs, and in a vertex shader or a sound it is an error, as is a second line. The named file is a pass like any other: it is drawn in every frame, reads what it declares, and nothing has to read it. It must draw one pixel, `#pragma se pass size=1x1`, in `rgba8` and in every frame (no `fps`, no `levels`). It answers for the place of the finger: **red above one half is Save, green above one half is Open**, red first. In a pass of one pixel `touch / resolution` is the place as a share of the screen. A file that is missing, no shader or not such a pass is a warning on the line, in the reader's language, and then nothing is asked.
+
+**A tap asks, and nothing else does.** One finger went down and up again without moving farther than Android's touch slop, and no second finger came. Then the frame after the lift still has the finger at the place it left (so a tap that no frame saw is not lost, and a finger that slid off a button answers for where it is), the app reads that one pixel once, and the frame after has no finger. Nothing is read in any other frame. A tap asks nothing where the picture is paused, where another build drew than the one the finger went down on, where the size of the picture changed under it, or where a new finger came before that frame.
+
+**What the app does** is what its **Save state** and **Open state…** do: it saves at once, as a file beside the shader under a free name, with a message and Rename, or shows the sheet of the shader's states; where there is none it says "No saved states yet". In an example it says what Save state says there. A shader can never write, name, replace or read a file, and learns nothing of what happened. So that a shader that says Save everywhere fills no folder, one tap saves one file at most; each new tap saves again as soon as the save before is done, and its message takes the place of the last one.
+
+**`uniform int canSave`** is 1 where a tap can ask: on the screen of the app, for a shader with a past (a state to save). It is 0 as a wallpaper, in the preview activity and in the release's screen of database shaders; a shader hides its buttons there.
 
 ## 4. Image and sampler semantics
 
@@ -408,11 +424,11 @@ Restart, successful activation of a new project revision, changed render-target 
 - in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, the motion sensors, `lastNotificationTime`, and any read of a previous picture;
 - when a second turns: `second` with `time`; `daytime` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
 - when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`;
-- never while it runs: `resolution`, `level`, `startRandom`.
+- never while it runs: `resolution`, `level`, `startRandom`, `canSave`.
 
 The limit, the user's else the running file's `fps`, holds for these frames too. A pass with `fps` that was not due when something changed gets another frame when it is. Where the battery is low and *Save battery* is on, a wallpaper that moves by itself stands, also when it is touched or swiped, and one that rests goes on. Held by `ChangeTest` and `RestingPictureTest`.
 
-A pass that reads only `resolution`, `level`, `startRandom`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
+A pass that reads only `resolution`, `level`, `startRandom`, `canSave`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
 
 ## 8. Includes and source maps
 

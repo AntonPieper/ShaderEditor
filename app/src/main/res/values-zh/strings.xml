@@ -171,6 +171,7 @@
 	<string name="date_time">年、月、日和当前秒数</string>
 	<string name="daytime">时、分、秒</string>
 	<string name="start_random">加载时生成的 0.0 到 1.0 之间的随机值</string>
+	<string name="can_save">此处能否保存和打开状态：1 或 0</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>
 	<string name="sound_sample">在声音着色器中是所绘块的第一个采样，在画面中是此刻听到的采样</string>
@@ -1134,6 +1135,7 @@
 	<string name="state_unsaved">未保存 · %s</string>
 	<string name="state_opened">已打开 %s</string>
 	<string name="state_saved_from">%1$s，保存自 %2$s</string>
+	<string name="state_nothing_saved">还没有已保存的状态</string>
 	<string name="state_not_from_title">不属于此着色器</string>
 	<string name="state_not_from">“%1$s”保存自 %2$s，无法在此运行。</string>
 	<string name="state_no_fit_title">%s 不匹配</string>
@@ -1181,10 +1183,13 @@
 	<string name="said_snapshot_not_copied">无法复制 %1$s：%2$s</string>
 	<string name="said_snapshot_not_published">无法保存壁纸用的副本</string>
 	<string name="said_snapshot_not_removed">无法删除壁纸用的副本</string>
+	<string name="said_ask_no_pass">%1$s 不是可读取的着色器，因此在此点按不会保存或打开任何内容</string>
+	<string name="said_ask_size">%1$s 必须在每一帧只绘制一个像素，因此在此点按不会保存或打开任何内容；请在其中只写 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此存储无法列出文件夹内容</string>
 	<string name="said_read_only_storage">此存储为只读</string>
 	<string name="said_read_only_folder">此文件夹为只读</string>
 	<string name="said_read_only_file">此文件为只读</string>
+	<string name="said_name_read_only_folder">文件夹 %1$s 为只读</string>
 	<string name="said_not_a_folder">这不是文件夹</string>
 	<string name="said_is_a_folder">这是一个文件夹</string>
 	<string name="said_name_not_a_folder">%1$s 不是文件夹</string>

@@ -819,6 +819,56 @@ public class OverviewPageTest {
 		assertTrue("a menu", shown);
 	}
 
+	// A word held in the code and the name tapped with another finger: the
+	// cancel the code gets must not end the hold, which asks for the
+	// keyboard behind the sheet. Android 6 selects no word here.
+	@Test
+	@Config(sdk = 35)
+	public void aWordHeldAsTheSheetOpensAsksForNoKeyboard()
+			throws IOException {
+		start(1);
+		CodeView code = (CodeView) editor().findableCode();
+		var input = screen.get().getSystemService(
+				android.view.inputmethod.InputMethodManager.class);
+		input.hideSoftInputFromWindow(code.getWindowToken(), 0);
+		var keyboard = Shadows.shadowOf(input);
+		int[] at = new int[2];
+		code.getLocationInWindow(at);
+		View root = screen.get().getWindow().getDecorView();
+		long down = SystemClock.uptimeMillis();
+		touch(root, down, MotionEvent.ACTION_DOWN, at[0] + dp(30),
+				at[1] + dp(12));
+		frames(70);
+		Object selection = ReflectionHelpers.callInstanceMethod(
+				field(code, "document"), "selection");
+		assertFalse("no word held", ReflectionHelpers.<Boolean>
+				callInstanceMethod(selection, "isEmpty"));
+		view(R.id.bar_names).performClick();
+		assertFalse(keyboard.isSoftInputVisible());
+		settle();
+		touch(root, down, MotionEvent.ACTION_UP, at[0] + dp(30),
+				at[1] + dp(12));
+		settle();
+		assertFalse(keyboard.isSoftInputVisible());
+	}
+
+	// No finger is that fast without animations, TalkBack or keys might be.
+	@Test
+	public void theNameRightAfterShadersStandsTheSheetUp()
+			throws IOException {
+		start(60);
+		Settings.Global.putFloat(screen.get().getContentResolver(),
+				Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+		// No frame is drawn between the two.
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+		view(R.id.bar_shaders).performClick();
+		view(R.id.bar_names).performClick();
+		frames(100);
+		settle();
+		assertAtShader();
+	}
+
 	@Test
 	public void theCodeIsAsBefore() throws IOException {
 		start(5);

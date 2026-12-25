@@ -329,6 +329,8 @@ final class FolderBrowser {
 	/** The drawer was opened: the place from before the turn was shown. */
 	void arrived() {
 		restored = false;
+		adapter(list).cameIntoSight();
+		adapter(nextList).cameIntoSight();
 	}
 
 	/** Whether the place it was scrolled to is still to come. */

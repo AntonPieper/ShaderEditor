@@ -49,11 +49,18 @@ public record Said(Kind kind, List<Object> values) {
 		SNAPSHOT_NOT_COPIED("%1$s cannot be copied: %2$s"),
 		SNAPSHOT_NOT_PUBLISHED("the snapshot cannot be published"),
 		SNAPSHOT_NOT_REMOVED("the snapshot of the wallpaper cannot be removed"),
+		// The file se ask names, which is then not asked.
+		ASK_NO_PASS("%1$s is not a shader that can be read, so a tap here " +
+				"saves and opens nothing"),
+		ASK_SIZE("%1$s must draw one pixel in every frame, so a tap here " +
+				"saves and opens nothing; write only #pragma se pass " +
+				"size=1x1 in it"),
 		// Why a folder was not listed or a change refused (ProjectStore).
 		NO_LISTING("this storage cannot list folders"),
 		READ_ONLY_STORAGE("this storage is read-only"),
 		READ_ONLY_FOLDER("this folder is read-only"),
 		READ_ONLY_FILE("this file is read-only"),
+		NAME_READ_ONLY_FOLDER("the folder %1$s is read-only"),
 		NOT_A_FOLDER("it is not a folder"),
 		IS_A_FOLDER("it is a folder"),
 		NAME_NOT_A_FOLDER("%1$s is not a folder"),

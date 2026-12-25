@@ -586,6 +586,11 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void onAsk(boolean save) {
+				screen.onAsk(save);
+			}
+
+			@Override
 			public void onNothingReported() {
 				runOnUiThread(() -> {
 					screen.forgetErrors();

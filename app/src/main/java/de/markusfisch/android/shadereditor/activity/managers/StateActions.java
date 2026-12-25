@@ -227,7 +227,23 @@ public final class StateActions {
 
 	void open() {
 		if (model.wish == null) {
-			opening.choose();
+			opening.choose(false);
+		}
+	}
+
+	/**
+	 * The shader's own button, Save or Open. Each tap saves a file at most,
+	 * and none while the message of the last still shows: a shader that
+	 * says Save everywhere fills no folder.
+	 */
+	void asked(boolean save) {
+		if (!save) {
+			if (model.wish == null && canSave()) {
+				opening.choose(true);
+			}
+		} else {
+			// Once for each tap, and none until the save before is done.
+			save();
 		}
 	}
 

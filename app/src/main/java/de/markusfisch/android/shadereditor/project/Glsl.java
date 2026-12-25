@@ -110,7 +110,7 @@ final class Glsl {
 		return new PassSource(directives.lines(), code,
 				directives.sourceMap(), assembly.versionLine(),
 				directives.inputs(), directives.controls(), directives.target(),
-				said, directives.sound(),
+				said, directives.sound(), directives.ask(),
 				directives.references(), diagnostics,
 				assembly.unread(), main,
 				main ? 0 : mainImageLine(code, directives.sourceMap(), file),
