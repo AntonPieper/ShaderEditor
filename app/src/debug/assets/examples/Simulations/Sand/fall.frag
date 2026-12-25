@@ -5,21 +5,25 @@ precision highp int; // frame counts every run: in 16 bits it would wrap in two 
 precision mediump float;
 #endif
 
-// The sand, one pixel per cell, a fifth of the screen each way. This is one
-// step of falling sand, and `steps=4` draws it four times a frame: each run
-// goes on from what the run before drew, and the first from the last run of
-// the frame before. `frame` counts the runs, not the frames, so it is the
-// number of the step, and the same file does a different step each time.
-//
-// The picture is cut into blocks of 2 x 2 cells, and grains only change
-// places within their block. All four cells of a block look at the same
-// four cells and throw the same dice, so they agree on who goes where,
-// and no grain is ever lost or doubled. Every other step the blocks lie
-// one cell further, so a grain finds its way from block to block. This is
-// called a Margolus neighbourhood.
-//
-// Before the first frame the sand is the heap that seed.frag draws.
-#pragma se pass scale=0.2 fps=60 steps=4
+/// One step of falling sand, with one pixel for each cell.
+///
+/// `steps=8` draws this file eight times a frame: each run goes on from what
+/// the run before drew, and the first from the last run of the frame before.
+/// `frame` counts the runs, not the frames, so it is the number of the step.
+///
+/// The picture is cut into blocks of 2 x 2 cells, and grains only change
+/// places within their block. All four cells of a block look at the same
+/// four cells and throw the same dice, so they agree on who goes where, and
+/// **no grain is ever lost or doubled**. This is called a Margolus
+/// neighbourhood.
+///
+/// The blocks lie elsewhere in each of four steps, so that a grain is in
+/// every corner of a block once. Only then can it slide to either side:
+/// with two places instead of four, sand piles up into needles.
+///
+/// Before the first frame the sand is the heap that `seed.frag` draws.
+
+#pragma se pass scale=0.2 fps=60 steps=8
 #pragma se output initial="seed.frag"
 #pragma se input self frame=previous
 uniform sampler2D grains;
@@ -32,7 +36,7 @@ const float FRICTION = 0.3; // how much steeper than 0 a tilt must be to move sa
 const float POUR = 0.035;
 // The share of the empty cells there that get a grain each frame.
 #pragma se control "Pour speed" min=0.005 max=0.2
-const float FLOW = 0.04;
+const float FLOW = 0.05;
 const float BAND = 20.0; // seconds in which the poured sand goes through all its colours
 
 // `grains`, declared above, is the sand one step before.
@@ -78,7 +82,9 @@ bool empty(vec4 c) {
 // What this cell holds after step number n since the start.
 vec4 fall(float n) {
 	vec2 cell = floor(gl_FragCoord.xy);
-	float shift = mod(n, 2.0);
+	// Up and down by one cell in every step, so that nothing stops a fall;
+	// sideways in every second: (0, 0), (1, 1), (1, 0), (0, 1).
+	vec2 shift = vec2(step(0.5, mod(n, 4.0)) - step(2.5, mod(n, 4.0)), mod(n, 2.0));
 	vec2 block = floor((cell + shift) / 2.0);
 	vec2 dice = vec2(hash21(block + 37.0 * mod(n, 97.0)), hash21(block + 500.0 + 41.0 * mod(n, 89.0)));
 
@@ -102,7 +108,7 @@ vec4 fall(float n) {
 	if (dice.y > 3.0 * total || dice.y > 0.85) {
 		return here;
 	}
-	bool slides = dice.y < 0.6;
+	bool slides = dice.y < 0.8;
 	if (isLow && empty(here)) {
 		if (grain(other)) {
 			return other; // it falls in from above,
@@ -126,7 +132,7 @@ vec4 fall(float n) {
 // its first run.
 vec4 pour(vec4 here) {
 	float reach = POUR * min(resolution.x, resolution.y);
-	int frames = frame / 4; // a frame is four runs
+	int frames = frame / 8; // a frame is eight runs
 	float luck = hash21(gl_FragCoord.xy + 7.0 * mod(float(frames), 83.0));
 	for (int i = 0; i < 10; ++i) {
 		if (i >= pointerCount) {
@@ -145,6 +151,6 @@ void main(void) {
 	// the dice small.
 	int n = frame - frame / 40000 * 40000;
 	vec4 sand = fall(float(n));
-	// The first run of a frame has the steps 0, 4, 8 ... for its number.
-	gl_FragColor = n - n / 4 * 4 == 0 ? pour(sand) : sand;
+	// The first run of a frame has the steps 0, 8, 16 ... for its number.
+	gl_FragColor = n - n / 8 * 8 == 0 ? pour(sand) : sand;
 }

@@ -4,9 +4,15 @@ precision highp float;
 precision mediump float;
 #endif
 
-// Ink drifting on dark paper, in two passes. ink.frag moves the ink:
-// it reads its own picture of the frame before and draws it a little
-// further along the flow. This file lays that ink on the paper.
+/// Ink that drifts and curls on dark paper; a finger adds more.
+///
+/// 1. `flow.frag`: how the water moves, in a very small picture
+/// 2. `ink.frag`: moves its own picture of the frame before along it
+/// 3. this file: lays that ink on the paper
+///
+/// Tilt the phone and the ink runs down. Change first: Adjust.
+
+#pragma se pass fps=30
 #pragma se input "ink.frag" filter=linear
 uniform sampler2D ink;
 // The paper's grain, one texel per pixel, tiled.
@@ -16,9 +22,11 @@ uniform sampler2D paper;
 uniform vec2 resolution; // size of the screen in pixels
 
 void main(void) {
-	vec3 color = texture2D(ink, gl_FragCoord.xy / resolution).rgb;
+	vec4 here = texture2D(ink, gl_FragCoord.xy / resolution);
 	float grain = texture2D(paper, gl_FragCoord.xy / 256.0).r - 0.5;
 	vec3 base = vec3(0.04, 0.05, 0.08) + 0.03 * grain;
+	// Thin ink lets the paper through; rough paper takes a little more.
 	// Toned down, so icons stay readable on top of it.
-	gl_FragColor = vec4(base + color * (0.6 + 0.2 * grain), 1.0);
+	float covers = 1.0 - exp(-(2.2 + 0.8 * grain) * here.a * here.a);
+	gl_FragColor = vec4(mix(base, 0.75 * here.rgb, covers), 1.0);
 }

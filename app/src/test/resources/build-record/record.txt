@@ -12,7 +12,7 @@ examples/Patterns/Julia/main.frag 150260e56cb58200
 examples/Patterns/Swirl/main.frag dd809a4f873b5c10
 examples/Simulations/Electric Fade/main.frag 108e26370a56d473
 examples/Simulations/Game of Life/main.frag 6dc2120ef46d2372
-examples/Simulations/Sand/main.frag 9513d3ab1c02b22d
+examples/Simulations/Sand/main.frag 9d49ac0fa2d0adcd
 examples/Touch & tilt/Back camera/main.frag a6f0c19e45f86fff
 examples/Touch & tilt/Battery/main.frag 75233b6fb0c10f6a
 examples/Touch & tilt/Bloom/main.frag f8f81de4413bc5d8
@@ -26,7 +26,7 @@ examples/Touch & tilt/Tilt/main.frag 459a79f640e81403
 examples/Touch & tilt/Trails/main.frag d3148e59923f758d
 examples/Wallpapers/Contours/main.frag dfa1f203c34e8160
 examples/Wallpapers/Horizon/main.frag 219aa85421cb8820
-examples/Wallpapers/Ink/main.frag 478e015614266632
+examples/Wallpapers/Ink/main.frag ad36ab14833476a9
 examples/Wallpapers/Night city/main.frag 212258e0fe8fe43a
 examples/Wallpapers/Rain/main.frag 84de3ac217a15e74
 examples/Wallpapers/Silk/main.frag 4a09faafe8d7ebe5
@@ -58,7 +58,8 @@ examples/Touch & tilt/Bloom/bright.frag 464639decb642c70
 examples/Touch & tilt/Bloom/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/scene.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Contours/lib/noise/noise.glsl 4dbe9ec43f1f9075
-examples/Wallpapers/Ink/ink.frag 3031bc0b6e5a5e93
+examples/Wallpapers/Ink/flow.frag 4dbe9ec43f1f9075
+examples/Wallpapers/Ink/ink.frag 375857db79c82d7f
 examples/Wallpapers/Ink/lib/color/color.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Ink/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Ink/seed.frag 4dbe9ec43f1f9075

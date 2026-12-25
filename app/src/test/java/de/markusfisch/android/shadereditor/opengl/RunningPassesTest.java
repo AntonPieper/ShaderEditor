@@ -39,24 +39,26 @@ public class RunningPassesTest {
 			"	gl_FragColor = vec4(1.0);",
 			"}");
 
-	// Ink: ink.frag reads itself and starts as seed.frag's one frame;
-	// main.frag reads ink.frag and a picture.
+	// Ink: ink.frag reads itself and flow.frag, and starts as seed.frag's
+	// one frame; main.frag reads ink.frag and a picture.
 	@Test
 	public void ink() {
 		var rows = example("Wallpapers/Ink/main.frag").rows();
-		assertEquals(List.of("Wallpapers/Ink/seed.frag", "Wallpapers/Ink/ink.frag",
-				"Wallpapers/Ink/main.frag"), files(rows));
+		assertEquals(List.of("Wallpapers/Ink/seed.frag", "Wallpapers/Ink/flow.frag",
+				"Wallpapers/Ink/ink.frag", "Wallpapers/Ink/main.frag"),
+				files(rows));
 		var seed = rows.get(0);
 		assertEquals(Kind.FIRST_FRAME, seed.kind());
 		assertTrue(seed.drawn());
-		var ink = rows.get(1);
+		var ink = rows.get(2);
 		assertEquals(Kind.PASS, ink.kind());
-		assertEquals(List.of(new Read(1, ReadKind.LAST_FRAME),
+		assertEquals(List.of(new Read(2, ReadKind.LAST_FRAME),
+				new Read(1, ReadKind.THIS_FRAME),
 				new Read(0, ReadKind.FIRST_FRAME)), ink.reads());
-		var main = rows.get(2);
+		var main = rows.get(3);
 		assertTrue(main.output());
 		assertFalse(ink.output());
-		assertEquals(List.of(new Read(1, ReadKind.THIS_FRAME)), main.reads());
+		assertEquals(List.of(new Read(2, ReadKind.THIS_FRAME)), main.reads());
 		assertEquals(List.of(path("Wallpapers/Ink/textures/noise.png")),
 				main.pictures());
 	}
@@ -114,13 +116,14 @@ public class RunningPassesTest {
 	@Test
 	public void everyRowSaysWhereItsSizeIsWritten() {
 		var ink = example("Wallpapers/Ink/main.frag").rows();
-		// ink.frag: "#pragma se pass scale=0.5" on line 11.
-		assertEquals(new RunningPasses.SizeLine(path("Wallpapers/Ink/ink.frag"), 11,
+		// ink.frag: "#pragma se pass scale=0.5" on line 17.
+		assertEquals(new RunningPasses.SizeLine(path("Wallpapers/Ink/ink.frag"), 17,
 						true, 0.5, 0, 0),
-				ink.get(1).sizeLine());
-		// main.frag has none and no #version: a new one goes first.
-		assertEquals(new RunningPasses.SizeLine(path("Wallpapers/Ink/main.frag"), 1,
-				false, 1, 0, 0), ink.get(2).sizeLine());
+				ink.get(2).sizeLine());
+		// Horizon has none and no #version: a new one goes first.
+		assertEquals(new RunningPasses.SizeLine(path("Wallpapers/Horizon/main.frag"), 1,
+				false, 1, 0, 0),
+				example("Wallpapers/Horizon/main.frag").rows().get(0).sizeLine());
 		// With #version on line 1, it goes on line 2.
 		var engine = new FakeEngine(prepare("main.frag", lines(
 				"#version 300 es", "precision mediump float;",

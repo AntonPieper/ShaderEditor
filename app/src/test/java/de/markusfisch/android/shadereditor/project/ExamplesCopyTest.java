@@ -88,7 +88,8 @@ public class ExamplesCopyTest {
 				copy(library, examples, ink).places().get(ink));
 		Set<String> expected = new HashSet<>();
 		for (String folder : List.of("Ink/", "Ink 2/")) {
-			for (String file : List.of("main.frag", "ink.frag", "seed.frag",
+			for (String file : List.of("main.frag", "ink.frag", "flow.frag",
+					"seed.frag",
 					"shader-project.json", "textures/noise.png",
 					"lib/noise/noise.glsl", "lib/noise/LICENSE",
 					"lib/color/color.glsl", "lib/color/LICENSE")) {
