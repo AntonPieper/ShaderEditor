@@ -1193,6 +1193,8 @@
 	<string name="first_steps_size">Size</string>
 	<string name="bar_fails">Fails</string>
 	<string name="resolution">Resolution</string>
+	<string name="picture">Picture</string>
+	<string name="a11y_resolution">resolution %1$s</string>
 	<string name="sheet_files">Files</string>
 	<string name="last_opened_all">All</string>
 	<string name="full_screen_foot_hint">Touch to play. Back brings this bar back.</string>

@@ -209,6 +209,10 @@ final class ProjectLinks implements FileLinks {
 	private int generation;
 	// Counts what was asked to be shown over the file: the last one is.
 	private int looks;
+	// The last one asked to be shown and not read yet, and when.
+	private LookSheet.Place coming;
+	private int comingLook;
+	private int comingFiles;
 
 	ProjectLinks(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Host host) {
@@ -921,7 +925,11 @@ final class ProjectLinks implements FileLinks {
 	// A file that cannot be read is said to be so, and nothing is shown.
 	void look(@NonNull LookSheet.Place place, @Nullable String note,
 			@Nullable LookSheet.Origin from) {
+		coming = place;
+		comingLook = looks + 1;
+		comingFiles = host.asked();
 		loadToShow(place.path(), problem -> {
+			coming = null;
 			Document document = document(place.path());
 			if (document != null) {
 				host.look(place, project, document, note, from);
@@ -929,6 +937,13 @@ final class ProjectLinks implements FileLinks {
 				host.failed(problem);
 			}
 		});
+	}
+
+	// What is still to be shown over the file, or null.
+	@Nullable
+	LookSheet.Place coming() {
+		return comingLook == looks && comingFiles == host.asked()
+				? coming : null;
 	}
 
 	// done runs only if path is still the last asked for, over the same file,
