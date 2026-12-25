@@ -382,4 +382,3 @@ public class FileMenuTest extends DrawerOnScreen {
 				"Move…", "Delete"), entries());
 	}
 }
-
