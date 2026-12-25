@@ -21,6 +21,7 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import org.junit.Before;
@@ -283,6 +284,53 @@ public class WritingSheetTest {
 		settle();
 		focusSheet();
 		assertTrue(Shadows.shadowOf(imm()).isSoftInputVisible());
+	}
+
+	// Made anew, the window behind has the focus before the sheet is back:
+	// it would tell the keyboard of a field with no type and no flags.
+	@Test
+	@Config(sdk = {23, 35})
+	public void theWindowBehindTheWritingSheetTakesNoKeyboard() {
+		openSheetOf("none.frag");
+		assertTrue(behindTakesKeyboard());
+		describe().performClick();
+		settle();
+		assertFalse(behindTakesKeyboard());
+		screen.recreate();
+		assertFalse(behindTakesKeyboard());
+		settle();
+		assertFalse(behindTakesKeyboard());
+		done();
+		assertTrue(behindTakesKeyboard());
+		screen.recreate();
+		settle();
+		assertTrue(behindTakesKeyboard());
+	}
+
+	@Test
+	public void backGivesTheCodeItsKeyboardAgain() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		writing().onBackPressed();
+		settle();
+		assertTrue(behindTakesKeyboard());
+	}
+
+	@Test
+	public void aSwipeGivesTheCodeItsKeyboardAgain() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		writing().getBehavior().setState(BottomSheetBehavior.STATE_HIDDEN);
+		layoutSheet();
+		settle();
+		assertTrue(behindTakesKeyboard());
+	}
+
+	private boolean behindTakesKeyboard() {
+		return (screen.get().getWindow().getAttributes().flags &
+				WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) == 0;
 	}
 
 	@Test
@@ -584,6 +632,7 @@ public class WritingSheetTest {
 		Screens.until("back", () -> own.equals(files.key()));
 		settle();
 		assertEquals("/// Half\n\n" + CODE, code());
+		assertTrue(behindTakesKeyboard());
 	}
 
 	@Test

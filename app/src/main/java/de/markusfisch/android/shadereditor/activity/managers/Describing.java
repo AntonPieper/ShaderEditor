@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Window;
+import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -117,6 +119,23 @@ final class Describing {
 		this.activity = activity;
 		this.model = model;
 		this.host = host;
+		keepKeyboardFromBehind(model.writing() != null);
+	}
+
+	// While something is written, its sheet stands over this window, which
+	// is to start no input: made anew, as by a turn, it has the focus before
+	// the sheet is back, with no field focused. In landscape the keyboard
+	// takes that for one that fills the screen, and hides when the sheet's
+	// window shows it.
+	private void keepKeyboardFromBehind(boolean writing) {
+		Window window = activity.getWindow();
+		if (writing) {
+			window.addFlags(
+					WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+		} else {
+			window.clearFlags(
+					WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+		}
 	}
 
 	void setActions(@NonNull OpenShader.Actions actions) {
@@ -446,6 +465,7 @@ final class Describing {
 	private void start(Writing writing) {
 		if (model.writing() == null) {
 			model.setWriting(writing);
+			keepKeyboardFromBehind(true);
 			open(writing);
 		}
 	}
@@ -534,6 +554,7 @@ final class Describing {
 			keep();
 			writing.end();
 			model.setWriting(null);
+			keepKeyboardFromBehind(false);
 		}
 	}
 
