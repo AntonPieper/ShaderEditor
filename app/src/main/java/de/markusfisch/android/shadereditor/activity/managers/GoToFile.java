@@ -54,6 +54,7 @@ final class GoToFile {
 	private static final String QUERY = "query";
 	private static final String SHOWN = "shown";
 	private static final String KEYBOARD = "keyboard";
+	private static final String TYPED = "typed";
 	private static final String OPENED = "opened";
 	// After so many files and folders, each some 200 bytes kept, no other
 	// folder is read: 90,000 were more than a heap of 48 MB holds.
@@ -110,6 +111,8 @@ final class GoToFile {
 	private boolean entered;
 	@Nullable
 	private String said;
+	// One typed in the field before a turn.
+	private boolean typed;
 
 	/** @param view holds the list, the buttons and the field */
 	GoToFile(@NonNull View view, @NonNull ProjectHolds holds,
@@ -305,6 +308,7 @@ final class GoToFile {
 			state.putString(QUERY, field.getText().toString());
 			state.putInt(SHOWN, shown);
 			state.putSerializable(OPENED, new HashMap<>(opened));
+			state.putBoolean(TYPED, field.hasFocus());
 			state.putBoolean(KEYBOARD,
 					SoftKeyboard.isOpenOrReturning(field));
 		}
@@ -320,7 +324,18 @@ final class GoToFile {
 		field.setSelection(typed.length());
 		shown = state.getInt(SHOWN);
 		opened = opened(state);
+		this.typed = state.getBoolean(TYPED);
 		SoftKeyboard.restore(field, state.getBoolean(KEYBOARD));
+	}
+
+	/**
+	 * The list is there again after a turn: the field has the focus again
+	 * if it had it, whatever the code took meanwhile; whether it had.
+	 */
+	boolean typeOn() {
+		boolean on = typed && isOpen();
+		typed = false;
+		return on && field.requestFocus();
 	}
 
 	@SuppressWarnings("unchecked")

@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.DialogInterface;
@@ -1777,6 +1778,8 @@ public class OverviewPageTest {
 	// Between the two forms, as after a turn or as a split screen is pulled.
 	@Test
 	public void aTurnKeepsTheSearch() throws IOException {
+		// With keys the list takes the focus as it opens, but not here.
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
 		start(60);
 		list();
 		view(R.id.navigation_search).performClick();

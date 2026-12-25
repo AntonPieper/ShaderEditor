@@ -299,6 +299,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			side = one.list == list ? one : side;
 		}
 		this.isTop = isTop;
+		takeKeys();
 		this.slides = slides;
 		if (isTop || !slides) {
 			// Else it is seen where it was until that is gone.
@@ -469,11 +470,17 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		listener.onStands();
 	}
 
-	// No key goes to the shader's buttons while they are scrolled away: the
-	// list would follow it there.
 	private void setAtList(boolean atList) {
 		this.atList = atList;
+		takeKeys();
+	}
+
+	// No key goes to buttons that are scrolled away, the shader's and in a
+	// folder or a search those of Last opened: the list would follow there.
+	private void takeKeys() {
 		shader.setDescendantFocusability(atList
+				? FOCUS_BLOCK_DESCENDANTS : FOCUS_AFTER_DESCENDANTS);
+		seen.setDescendantFocusability(atList && (!isTop || searching)
 				? FOCUS_BLOCK_DESCENDANTS : FOCUS_AFTER_DESCENDANTS);
 	}
 
@@ -527,6 +534,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	public void setSearching(boolean searching) {
 		if (searching != this.searching) {
 			this.searching = searching;
+			takeKeys();
 			requestLayout();
 		}
 	}

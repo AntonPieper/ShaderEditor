@@ -357,6 +357,11 @@ final class FolderBrowser {
 		return search != null && search.isOpen();
 	}
 
+	/** Whether one goes on typing in the field after a turn. */
+	boolean typeOn() {
+		return search != null && search.typeOn();
+	}
+
 	/** Searches once more, as what may be listed changed. */
 	void searchAgain() {
 		if (isSearching()) {
