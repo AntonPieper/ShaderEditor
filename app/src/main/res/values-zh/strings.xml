@@ -726,6 +726,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">错误</string>
 	<string name="passes_warning">警告</string>
+	<string name="unset_global">没有任何地方给 %1$s 赋值，它的内容不确定；请写 = %2$s</string>
 	<string name="passes_starts_from">起始自</string>
 	<string name="passes_reads">读取</string>
 	<string name="passes_microphone">麦克风</string>

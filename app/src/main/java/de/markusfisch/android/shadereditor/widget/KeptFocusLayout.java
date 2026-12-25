@@ -54,6 +54,16 @@ public class KeptFocusLayout extends GridLayoutManager {
 		this.heads = heads;
 	}
 
+	/** How many rows stand before the list's own, and after them. */
+	public int heads() {
+		return heads;
+	}
+
+	/** Whether it stays where it is by itself as rows come and go. */
+	public boolean keepsPlace() {
+		return false;
+	}
+
 	/** The list takes the focus, whatever rows it has until its layout. */
 	public void hold() {
 		list.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
@@ -74,6 +84,10 @@ public class KeptFocusLayout extends GridLayoutManager {
 	 * goes before it.
 	 */
 	public void follow(@NonNull View row) {
+		if (!list.hasPendingAdapterUpdates()) {
+			// Nothing was told: it stands where it did.
+			return;
+		}
 		int at = positionOf(list.getChildItemId(row));
 		if (at != RecyclerView.NO_POSITION && !restoring) {
 			scrollToPositionWithOffset(at,

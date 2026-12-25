@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -41,6 +42,24 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	Row with(Picture picture, String detail) {
 		return new Row(key, kind, picture, name, detail, changed, enters,
 				marks, actions);
+	}
+
+	/** The same without the pictures it and its files have. */
+	Row unpictured() {
+		Inside inside = picture.inside();
+		if (inside != null) {
+			List<Row> shown = new ArrayList<>(inside.shown().size());
+			for (Row file : inside.shown()) {
+				shown.add(file.unpictured());
+			}
+			inside = new Inside(inside.tile(), inside.known(), inside.main(),
+					shown);
+		}
+		return new Row(key, kind, new Picture(picture.icon(), null,
+				picture.resource(), picture.own(), picture.frame(),
+				picture.dim(), picture.spoken(), picture.under(),
+				picture.said(), inside), name, detail, changed, enters, marks,
+				actions, placeAt);
 	}
 
 	/** The same with that menu. */

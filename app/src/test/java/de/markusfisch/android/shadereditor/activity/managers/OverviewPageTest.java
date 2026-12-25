@@ -53,6 +53,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
@@ -646,6 +647,44 @@ public class OverviewPageTest {
 				row.name().equals("new.frag")));
 	}
 
+	// Under the page's own first row the list's rows are not counted alike.
+	@Test
+	public void rowsThatComeAreSeenAtTheBeginningAndMoveNoneBelow()
+			throws IOException {
+		start(60);
+		listTop();
+		shader(new File(library, "a.frag"));
+		browser().folder().forgetBut(browser().level());
+		settle();
+		assertAtList("at its beginning");
+		assertEquals(state(), rest(), page().scrolled());
+		assertTrue(rowsOnScreen().contains(row("a.frag").key()));
+		rows().scrollBy(0, dp(1500));
+		settle();
+		Row seen = seen();
+		int top = topOf(seen);
+		// As many as stand in a line: each tile stays in its column.
+		for (int i = Tiles.perLine(1); i > 0; --i) {
+			shader(new File(library, "b" + i + ".frag"));
+		}
+		browser().folder().forgetBut(browser().level());
+		settle();
+		assertAtList("deep");
+		row("b1.frag");
+		assertEquals(top, topOf(seen));
+	}
+
+	private Row row(String name) {
+		return browser().rows().stream().filter(row ->
+				row.name().equals(name)).findFirst().orElseThrow();
+	}
+
+	private int topOf(Row row) {
+		int at = FolderBrowser.adapter(rows()).positionOf(row.key());
+		return rows().getLayoutManager().findViewByPosition(
+				at + SheetPage.HEADS).getTop();
+	}
+
 	// The first row the keys come to is one of the list in sight, and not
 	// the shader's buttons, which the list would follow.
 	@Test
@@ -737,24 +776,51 @@ public class OverviewPageTest {
 	@Test
 	public void lastOpenedComesToAListThatStandsWithoutIt()
 			throws IOException {
+		lastOpenedComes(false);
+	}
+
+	// A row changes at the same time, and the list keeps the one with the keys
+	// where it is on the screen.
+	@Test
+	public void lastOpenedComesInTheFrameARowChanges()
+			throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		lastOpenedComes(true);
+	}
+
+	private void lastOpenedComes(boolean rowChanges) throws IOException {
 		start(60);
-		for (int id : new int[]{R.id.sheet_seen_head,
-				R.id.sheet_seen_scroll}) {
-			view(id).setVisibility(View.GONE);
-		}
-		settle();
+		// Opened, the list reads what was opened last, and shows it.
 		list();
+		showLastOpened(View.GONE);
 		settle();
-		for (int id : new int[]{R.id.sheet_seen_head,
-				R.id.sheet_seen_scroll}) {
-			page().find(id).setVisibility(View.VISIBLE);
+		assertAtList("without");
+		assertEquals(state(), rest(), page().scrolled());
+		assertFalse(state(), page().find(R.id.sheet_seen_head).isShown());
+		if (rowChanges) {
+			assertTrue(rows().getFocusedChild() != null);
+			ProjectFileManager files = field(field(screen.get(), "screen"),
+					"files");
+			ReflectionHelpers.<NavigationDrawer>getField(field(screen.get(),
+					"screen"), "drawer").setPicture(files.key(),
+					ProjectPath.of("s5.frag"), new byte[]{1});
+			Screens.untilJust("a row changes",
+					rows()::hasPendingAdapterUpdates);
 		}
+		showLastOpened(View.VISIBLE);
 		settle();
 		assertAtList("filled");
 		assertEquals(state(), rest(), page().scrolled());
 		assertTrue(state(), page().find(R.id.sheet_seen_head).isShown());
 		assertTrue(state(), bottom(R.id.page_top) <=
 				at(R.id.sheet_seen_head)[1] + 1);
+	}
+
+	private void showLastOpened(int visibility) {
+		for (int id : new int[]{R.id.sheet_seen_head,
+				R.id.sheet_seen_scroll}) {
+			page().find(id).setVisibility(visibility);
+		}
 	}
 
 	// A picture is a shader without its ending, there as in the list.
@@ -949,6 +1015,73 @@ public class OverviewPageTest {
 		assertAtList("shorter");
 		assertTrue(state(), first() > SheetPage.HEADS);
 		assertTrue(state(), lastRow() != null);
+	}
+
+	// Closed, made anew upright or sideways, and opened again.
+	@Test
+	public void aClosedListOpensAtItsPlaceWhereverItIsMadeAnew()
+			throws IOException {
+		for (boolean from : new boolean[]{false, true}) {
+			for (boolean to : new boolean[]{false, true}) {
+				if (screen != null) {
+					screen.close();
+					Screens.forgetProjects();
+					RuntimeEnvironment.setQualifiers("+port");
+				}
+				start(60);
+				if (from) {
+					turn(true);
+				}
+				shaders();
+				String key = deep();
+				if (from) {
+					drawer(false);
+				} else {
+					view(R.id.bar_code).performClick();
+					settle();
+				}
+				turn(to);
+				shaders();
+				assertPlace("sideways " + from + " to " + to, key);
+			}
+		}
+	}
+
+	// The page is open at the shader then, and the list not seen yet.
+	@Test
+	public void theListKeepsItsPlaceWhenMadeAnewAtTheShader()
+			throws IOException {
+		start(60);
+		list();
+		String key = deep();
+		openShader();
+		turn(false);
+		assertAtShader();
+		list();
+		assertPlace("made anew at the shader", key);
+	}
+
+	private void shaders() {
+		list();
+		if (page() == null) {
+			drawer(true);
+		}
+	}
+
+	// Leaves the list deep in a folder where the open file is not.
+	private String deep() {
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		rows().scrollBy(0, dp(500));
+		settle();
+		assertTrue(first() > 0);
+		return seen().key();
+	}
+
+	private void assertPlace(String what, String key) {
+		assertEquals(what, "Many", browser().level().path());
+		assertTrue(what + ": " + rowsOnScreen(),
+				rowsOnScreen().contains(key));
 	}
 
 	// Sideways the drawer can come over the open sheet.

@@ -36,6 +36,9 @@ public final class PageRows extends KeptFocusLayout {
 	private long heldAt;
 	// It stands where the list begins, wherever that is.
 	private boolean begins;
+	// How high Last opened was as a row was told to stay in a list that
+	// stood at its beginning, else -1.
+	private int followed = -1;
 	// How far that was from the shader when it was measured last.
 	private int rest;
 	// A finger or a throw moves it.
@@ -214,6 +217,7 @@ public final class PageRows extends KeptFocusLayout {
 	@Override
 	public void scrollToPositionWithOffset(int position, int offset) {
 		begins = false;
+		followed = -1;
 		pending = true;
 		super.scrollToPositionWithOffset(position, offset);
 	}
@@ -225,6 +229,7 @@ public final class PageRows extends KeptFocusLayout {
 			return;
 		}
 		begins = false;
+		followed = -1;
 		pending = true;
 		super.scrollToPosition(position);
 	}
@@ -232,8 +237,22 @@ public final class PageRows extends KeptFocusLayout {
 	@Override
 	public void follow(@NonNull View row) {
 		if (page.takesRows()) {
+			int above = begins ? seen() : followed;
 			super.follow(row);
+			// Where no row changed it was told nothing, and still begins.
+			followed = begins ? -1 : above;
 		}
+	}
+
+	// Where the list begins, and at the shader, or on the way there.
+	@Override
+	public boolean keepsPlace() {
+		return begins || !page.takesRows();
+	}
+
+	// How high Last opened is over a list that stands at its beginning.
+	private int seen() {
+		return head.tall - page.rest();
 	}
 
 	@Override
@@ -320,6 +339,10 @@ public final class PageRows extends KeptFocusLayout {
 				state.isPreLayout()) {
 			return;
 		}
+		if (followed >= 0 && page.isAtList() && followed != seen()) {
+			// The row stays under Last opened, which came or went.
+			super.scrollVerticallyBy(followed - seen(), recycler, state);
+		}
 		int at = scrolled();
 		boolean far = at == Integer.MAX_VALUE;
 		int by = far ? page.isAtList() ? over(1) : 0
@@ -336,6 +359,7 @@ public final class PageRows extends KeptFocusLayout {
 	@Override
 	public void onLayoutCompleted(RecyclerView.State state) {
 		super.onLayoutCompleted(state);
+		followed = -1;
 		if (pending) {
 			pending = false;
 			if (page.isRaised() && page.isAtList() && !moves) {

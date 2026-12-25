@@ -32,6 +32,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -437,6 +438,27 @@ public class DrawerProjectTest extends DrawerOnScreen {
 			shut();
 		});
 		assertEquals(before[0], open());
+	}
+
+	// Sideways it closes the drawer.
+	@Test
+	public void backThatClosesTheDrawerLetsTheFileTappedGo()
+			throws IOException {
+		RuntimeEnvironment.setQualifiers("+land");
+		inWater();
+		openAtOnce();
+		String before = open();
+		afterPond(() -> {
+			screen.getOnBackPressedDispatcher().onBackPressed();
+			// Its slide needs drawn frames.
+			for (int i = 0; i < 60; ++i) {
+				Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+						Duration.ofMillis(16));
+				screen.findViewById(R.id.drawer_layout).computeScroll();
+			}
+			assertFalse(shaders().isShown());
+		});
+		assertEquals(before, open());
 	}
 
 	// As the app's settings ask for it. The drawer stays open.

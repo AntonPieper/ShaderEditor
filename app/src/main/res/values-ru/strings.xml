@@ -808,6 +808,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">ошибка</string>
 	<string name="passes_warning">предупреждение</string>
+	<string name="unset_global">%1$s нигде не получает значения, поэтому его содержимое не определено; напишите = %2$s</string>
 	<string name="passes_starts_from">Начинает с</string>
 	<string name="passes_reads">Читает</string>
 	<string name="passes_microphone">Микрофон</string>

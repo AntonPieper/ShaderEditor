@@ -537,6 +537,7 @@ public class NavigationDrawer implements ShaderList {
 			others.opening();
 			unlisted = true;
 		}
+		browser.arrived();
 	}
 
 	/** It comes into sight, and what it shows is made and read. */
@@ -552,7 +553,6 @@ public class NavigationDrawer implements ShaderList {
 			browser.folder().keep(browser.level());
 		}
 		reread();
-		browser.arrived();
 		loadRecent();
 	}
 
