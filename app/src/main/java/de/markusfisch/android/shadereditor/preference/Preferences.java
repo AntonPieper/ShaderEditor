@@ -26,10 +26,10 @@ public class Preferences {
 	public static final String SORT_BY_LAST_MODIFICATION = "sort_by_last_modification";
 	static final String EXPLORE_ORDER = "explore_order";
 	public static final String RUN_MODE = "run_mode";
-	public static final String UPDATE_DELAY = "update_delay";
+	public static final String UPDATE_DELAY = "update_delay_ms";
 	// Project mode's one setting for both of the above: the delay after
 	// typing in milliseconds, or ONLY_WITH_RUN.
-	public static final String RUN = "run";
+	public static final String RUN = "run_after";
 	public static final String ONLY_WITH_RUN = "manual";
 	public static final String TEXT_SIZE = "text_size";
 	private static final String FIRST_STEPS_ROW = "first_steps_row";
@@ -90,7 +90,7 @@ public class Preferences {
 	private boolean saveBattery = true;
 	private boolean sortByLastModification = true;
 	private int runMode = RUN_AUTO;
-	private int updateDelay = 1000;
+	private int updateDelay = 400;
 	private int textSize = 12;
 	private @NonNull Typeface font = Typeface.MONOSPACE;
 	private boolean useLigatures = false;
@@ -131,11 +131,27 @@ public class Preferences {
 
 		defaultFont = context.getString(R.string.default_font_value);
 
+		moveDelay(preferences, "update_delay", UPDATE_DELAY);
+		moveDelay(preferences, "run", RUN);
 		if (context.getResources().getBoolean(R.bool.project_mode)) {
 			readOldRun(preferences);
 		}
 
 		update(context);
+	}
+
+	// Until 2026-12 the delay was 1000 ms and written without a choice, so
+	// that value gives way to today's; any other was chosen and stays. The
+	// new key is never converted, so a 1000 chosen there stays too.
+	static void moveDelay(@NonNull SharedPreferences stored,
+			@NonNull String old, @NonNull String key) {
+		String delay = stored.getString(old, null);
+		if (delay != null) {
+			stored.edit()
+					.remove(old)
+					.putString(key, "1000".equals(delay) ? "400" : delay)
+					.apply();
+		}
 	}
 
 	/**
@@ -152,7 +168,7 @@ public class Preferences {
 				.equals(stored.getString(RUN_MODE, String.valueOf(RUN_AUTO)));
 		stored.edit()
 				.putString(RUN, byItself
-						? stored.getString(UPDATE_DELAY, "1000")
+						? stored.getString(UPDATE_DELAY, "400")
 						: ONLY_WITH_RUN)
 				.apply();
 	}
@@ -176,7 +192,7 @@ public class Preferences {
 		if (projectMode) {
 			String run = preferences.getString(RUN, null);
 			runMode = ONLY_WITH_RUN.equals(run) ? RUN_MANUALLY : RUN_AUTO;
-			updateDelay = parseInt(run, 1000);
+			updateDelay = parseInt(run, 400);
 		} else {
 			runMode = parseInt(
 					preferences.getString(RUN_MODE, null),

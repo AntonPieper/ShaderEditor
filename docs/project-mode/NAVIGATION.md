@@ -862,7 +862,7 @@ D1, D2 and D3 change sentences of UX.md; UX.md is to be edited accordingly befor
 
 Anton: "Vielleicht gibt es noch andere Stellen, die sich kombinieren und somit reduzieren und vereinfachen lassen". These change project mode only; the release's database mode keeps what it has.
 
-- One setting **Run**: after 0.5, 1, 1.5, 2, 3 or 5 s, or "Only with Run". It replaces Run mode and Update delay, which older builds stored: "on change" keeps its delay, the three other modes become "Only with Run". Running in an extra activity or a new task ran no file of a folder.
+- One setting **Run**: after 0.4 (the default), 0.5, 1, 1.5, 2, 3 or 5 s, or "Only with Run". It replaces Run mode and Update delay, which older builds stored: "on change" keeps its delay, the three other modes become "Only with Run". Running in an extra activity or a new task ran no file of a folder.
 - **Save a copy** is the one name for a copy, also on long press (it was Duplicate there), also for a folder that is one shader.
 - A folder's menu has no **New file here**: New inside the folder is the same.
 - **Add to shader** is the one name (it was also Add input and Insert as texture). The long press on a picture or a shader no longer inserts it.

@@ -196,7 +196,7 @@ final class CodeViewSourceEditor {
 	// The number the strip offers to tune, or null.
 	@Nullable
 	private String tunable;
-	private int updateDelay = 1000;
+	private int updateDelay = 400;
 	private int inputType = -1;
 	// The text converted from ShaderToy's form last.
 	@Nullable

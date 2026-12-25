@@ -200,6 +200,7 @@ public class MainActivity extends AppCompatActivity {
 			screen.onTextModified();
 			screen.open().onTextModified();
 			frame.textChanged();
+			shaderViewManager.typed();
 		});
 		editorFragment.setCodeCompletionListener(extraKeysManager::setCompletions);
 		editorFragment.setOnSignatureListener(extraKeysManager::setSignature);
