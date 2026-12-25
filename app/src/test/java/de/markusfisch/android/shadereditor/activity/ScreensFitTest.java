@@ -80,6 +80,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
+import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 // Every screen in a real state: the app's own words are whole, every control
 // is in the window or in something that scrolls, and the code keeps a line.
@@ -288,6 +289,26 @@ public class ScreensFitTest {
 			at.await(() -> at.find(v -> v instanceof RecyclerView &&
 					v.getId() == androidx.preference.R.id.recycler_view));
 		}),
+		// The tuning bar on a number, and with its value being typed.
+		TUNING(at -> {
+			CodeView code = at.code();
+			at.typing();
+			int caret = text(code).indexOf("0.50") + 1;
+			code.onCreateInputConnection(new EditorInfo())
+					.setSelection(caret, caret);
+			at.settle();
+			at.tapId(R.id.tune);
+			Keyboard.height = 0;
+			at.insets();
+			at.await(() -> at.find(v -> v.getId() == R.id.tuning_done));
+		}),
+		TUNING_TYPED(at -> {
+			State.TUNING.way.go(at);
+			View value = at.find(v -> v.getId() == R.id.tuning_value);
+			value.requestFocus();
+			Keyboard.height = at.portrait ? 280 : 180;
+			at.insets();
+		}),
 		ADD_UNIFORM(at -> {
 			at.open(AddUniformActivity.class);
 			at.await(() -> at.find(v -> v instanceof AbsListView));
@@ -382,7 +403,8 @@ public class ScreensFitTest {
 				const int WEATHER = 0;
 				uniform vec2 resolution;
 				void main() {
-					gl_FragColor = texture2D(glow, gl_FragCoord.xy /
+					float a = 0.50;
+					gl_FragColor = a * texture2D(glow, gl_FragCoord.xy /
 							resolution) * fbm(float(WEATHER));
 				}
 				""");
@@ -767,6 +789,15 @@ public class ScreensFitTest {
 								field.getCompoundPaddingRight() + 1) {
 			faults.add("cut (hint): \"" + field.getHint() + "\"");
 		}
+		if (view.getId() == R.id.tuning_value) {
+			checkNumber((EditText) view, faults);
+			if (state == State.TUNING && view.isFocused()) {
+				faults.add("the number is focused unasked");
+			}
+		}
+		if (view.isClickable() && isTuning(view) && !hasControls(view)) {
+			checkTuningControl(root, view, faults);
+		}
 		// A control, not a bar that only takes the touches beside its own.
 		if (view.isClickable() && !scrolls && !hasControls(view)) {
 			Rect seen = new Rect();
@@ -797,6 +828,47 @@ public class ScreensFitTest {
 			for (int i = 0; i < group.getChildCount(); ++i) {
 				check(root, group.getChildAt(i), scrolls, faults);
 			}
+		}
+	}
+
+	// A number that wraps reads as two.
+	private static void checkNumber(EditText field, List<String> faults) {
+		Layout text = field.getLayout();
+		if (text != null && (text.getLineCount() > 1 || text.getLineMax(0) >
+				field.getWidth() - field.getCompoundPaddingLeft() -
+						field.getCompoundPaddingRight() + 1)) {
+			faults.add("the number " + field.getText() + " is not whole on " +
+					"one line");
+		}
+	}
+
+	private static boolean isTuning(View view) {
+		for (ViewParent up = view.getParent(); up != null;
+				up = up.getParent()) {
+			if (up instanceof TuningBar) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The bar scrolls up and down only, so what is past a side is lost; and
+	// every control of it is large enough for a finger (mdpi: a px is a dp).
+	private void checkTuningControl(View root, View view,
+			List<String> faults) {
+		Rect at = new Rect(0, 0, view.getWidth(), view.getHeight());
+		// A field of one line is scrolled within itself.
+		at.offset(view.getScrollX(), view.getScrollY());
+		((ViewGroup) root).offsetDescendantRectToMyCoords(view, at);
+		if (view.getWidth() <= 0 || at.left < 0 || at.right > root.getWidth()) {
+			faults.add("cut at a side: " + name(view) + " at " + at);
+		}
+		if (view.getId() == R.id.tuning_ruler && view.getWidth() < 160) {
+			faults.add("too narrow to drag: the ruler has " + view.getWidth());
+		}
+		if (view.getHeight() < 48) {
+			faults.add("lower than 48 dp: " + name(view) + " has " +
+					view.getHeight());
 		}
 	}
 
