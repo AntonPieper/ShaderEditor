@@ -10,10 +10,10 @@ import java.util.List;
 import java.util.Set;
 
 // The globals a program reads, in code main comes to, that nothing gives a
-// value: GLSL ES leaves open what they hold. Only of numbers and booleans and their vectors and
-// matrices, without a qualifier but a precision, an initializer or brackets,
-// that no place assigns or hands to an out or inout parameter. Macros are
-// expanded and locals resolved already (Meanings).
+// value: GLSL ES leaves open what they hold. Only of numbers and booleans
+// and their vectors and matrices, without a qualifier but a precision, an
+// initializer or brackets, that no place assigns or hands to an out or inout
+// parameter. Macros are expanded and locals resolved already (Meanings).
 final class UnsetGlobals {
 	private static final Set<String> NUMBERS = new HashSet<>(Arrays.asList(
 			("float int uint bool vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 " +
@@ -119,20 +119,27 @@ final class UnsetGlobals {
 			never[k] = new BitSet();
 			Names names = piece.names;
 			Nodes nodes = piece.nodes;
-			for (int s = 0; s < names.size; ++s) {
-				for (int n = 0; names.step[s] == Names.FUNCTION && n < nodes.size; ++n) {
-					int name = names.a[s];
-					if (nodes.kind[n] == Nodes.FUNCTION &&
-							nodes.first[n] <= name && name < nodes.end[n]) {
-						var same = bodies.get(piece.spelling(name));
-						if (same == null) {
-							same = new ArrayList<>();
-							bodies.put(piece.spelling(name), same);
-						}
-						same.add(new int[]{k, nodes.first[n], nodes.end[n]});
-						never[k].set(nodes.first[n], nodes.end[n]);
-					}
+			// Functions do not nest: their nodes and the steps of their
+			// names follow each other.
+			for (int n = 0, s = 0; n < nodes.size; ++n) {
+				if (nodes.kind[n] != Nodes.FUNCTION) {
+					continue;
 				}
+				while (s < names.size && (names.step[s] != Names.FUNCTION ||
+						names.a[s] < nodes.first[n])) {
+					++s;
+				}
+				if (s == names.size) {
+					break;
+				}
+				String name = piece.spelling(names.a[s]);
+				var same = bodies.get(name);
+				if (same == null) {
+					same = new ArrayList<>();
+					bodies.put(name, same);
+				}
+				same.add(new int[]{k, nodes.first[n], nodes.end[n]});
+				never[k].set(nodes.first[n], nodes.end[n]);
 			}
 		}
 		var called = new ArrayList<>(List.of("main"));

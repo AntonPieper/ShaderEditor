@@ -125,6 +125,8 @@ public final class LibraryScreen implements ShaderScreen {
 	private final BarFrame frame;
 	private final ShaderViewManager shaderViewManager;
 	private final ShaderViewManager.Listener shaderViewListener;
+	// The picture the warnings read after a build are of.
+	private ProjectHolds.Picture warned;
 	private final ExtraKeysManager extraKeysManager;
 	private final NavigationManager navigationManager;
 	private final DataSource dataSource;
@@ -582,6 +584,11 @@ public final class LibraryScreen implements ShaderScreen {
 										return;
 									}
 									runs(picture);
+									// Those of another shader go.
+									if (picture != warned) {
+										warned = picture;
+										forgetLateWarnings();
+									}
 									shaderViewManager.setSpeed(speed);
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
@@ -599,6 +606,7 @@ public final class LibraryScreen implements ShaderScreen {
 						// No build reports, so only the manifest can be wrong.
 						forgetHeldMessage();
 						showNothing();
+						forgetLateWarnings();
 						shaderViewListener.onInfoLog(nothingRuns);
 						given.run();
 					}
@@ -1710,6 +1718,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (source != null) {
 			// A shader of the database takes the file's place.
 			guard.none();
+			forgetLateWarnings();
 		}
 	}
 
@@ -1731,6 +1740,8 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		states.drawn();
 		frame.drawn();
+		// The picture is there: now what the engine does not tell.
+		files.readWarnings(shaderViewListener::onLateWarnings);
 	}
 
 	@Override
@@ -1738,6 +1749,11 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		// Its code shows, with the error.
 		firstPicture = false;
+		forgetLateWarnings();
+	}
+
+	private void forgetLateWarnings() {
+		shaderViewListener.onLateWarnings(List.of());
 	}
 
 	@Override

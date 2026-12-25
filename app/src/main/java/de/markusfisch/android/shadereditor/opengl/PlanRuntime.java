@@ -383,8 +383,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			PlanPass pass = null;
 			try {
 				pass = PlanPass.link(device, plan, i, formats.glesVersion(),
-						shader.textureFix(), shader.unsetGlobal(),
-						shader.tunings(),
+						shader.textureFix(), shader.tunings(),
 						untaken, reasons);
 			} catch (OutOfMemoryError e) {
 				reasons.add(ProjectDiagnostic.error(

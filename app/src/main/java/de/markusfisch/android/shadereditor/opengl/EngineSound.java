@@ -96,8 +96,7 @@ final class EngineSound implements SoundTexture.Samples {
 		}
 		maker.offer(new SoundMaker.Offer(new PlanShader(new Preparation(
 				sound.plan(), List.of(), List.of(), preparation.files()),
-				1f, shader.textureFix(), shader.tunings(), null,
-				shader.unsetGlobal()), sound,
+				1f, shader.textureFix(), shader.tunings(), null), sound,
 				restarts));
 		if (starts) {
 			maker.start();

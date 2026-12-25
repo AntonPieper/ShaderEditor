@@ -63,6 +63,9 @@ public final class ShaderTree {
 	private final int[] left;
 	// What its names mean, read when first asked for.
 	private Meanings means;
+	// Read when first asked for, so that a text that did not change, which
+	// keeps its tree, is not looked through again.
+	private List<Unset> unset;
 
 	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
 			int reused, int openConditionals, int minimum, boolean large) {
@@ -417,8 +420,11 @@ public final class ShaderTree {
 	 * (UnsetGlobals). None where anything is broken or in doubt.
 	 */
 	public List<Unset> unsetGlobals() {
-		return isBroken() || readInDoubt() ? List.of()
-				: UnsetGlobals.of(pieces, starts);
+		if (unset == null) {
+			unset = isBroken() || readInDoubt() ? List.of()
+					: UnsetGlobals.of(pieces, starts);
+		}
+		return unset;
 	}
 
 	/**

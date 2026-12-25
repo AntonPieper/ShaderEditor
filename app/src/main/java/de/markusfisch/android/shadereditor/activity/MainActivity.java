@@ -595,9 +595,26 @@ public class MainActivity extends AppCompatActivity {
 				});
 			}
 
+			// The engine's last report, and what was read after its
+			// picture; on the main thread.
+			private List<ProjectDiagnostic> engineReport = List.of();
+			private List<ProjectDiagnostic> lateWarnings = List.of();
+
 			@Override
-			public void onInfoLog(@NonNull List<ProjectDiagnostic> reported) {
+			public void onLateWarnings(
+					@NonNull List<ProjectDiagnostic> warnings) {
+				if (!warnings.equals(lateWarnings)) {
+					lateWarnings = warnings;
+					onInfoLog(engineReport);
+				}
+			}
+
+			@Override
+			public void onInfoLog(@NonNull List<ProjectDiagnostic> report) {
 				runOnUiThread(() -> {
+					engineReport = report;
+					var reported = new ArrayList<>(report);
+					reported.addAll(lateWarnings);
 					// A report of a build of what was open before is
 					// not told, nor does it clear what is open now.
 					List<ProjectDiagnostic> infoLog = new ArrayList<>();

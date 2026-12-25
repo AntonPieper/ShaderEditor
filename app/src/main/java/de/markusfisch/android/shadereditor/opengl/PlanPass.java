@@ -65,9 +65,6 @@ final class PlanPass {
 	// Until every warning is told.
 	@Nullable
 	private PlanSource source;
-	// ShaderTree.unsetGlobals of the fragment and the vertex shader.
-	private List<ShaderTree.Unset> unset;
-	private List<ShaderTree.Unset> vertexUnset;
 	// Per image and per pass binding on a GLES3 context, else null.
 	@Nullable
 	private int[] samplers;
@@ -152,7 +149,6 @@ final class PlanPass {
 			int index,
 			int glesVersion,
 			@NonNull String textureFix,
-			@Nullable UniformWarnings.Sentence unsetGlobal,
 			@NonNull List<Tuning> tunings,
 			@NonNull List<PlanPass> before,
 			@NonNull List<ProjectDiagnostic> errors) {
@@ -201,21 +197,8 @@ final class PlanPass {
 				textureFix, source.code(), source.sourceMap()));
 		warnings.addAll(UniformWarnings.check(vertex, inputs,
 				textureFix, source.vertexCode(), source.vertexSourceMap()));
-		// A program taken over has the same text: it is not read again.
-		var unset = same != null ? same.unset
-				: ShaderTree.read(source.code()).unsetGlobals();
-		var vertexUnset = same != null ? same.vertexUnset
-				: ShaderTree.read(source.vertexCode()).unsetGlobals();
-		if (unsetGlobal != null) {
-			warnings.addAll(UniformWarnings.unset(unsetGlobal, unset,
-					source.code(), source.sourceMap()));
-			warnings.addAll(UniformWarnings.unset(unsetGlobal, vertexUnset,
-					source.vertexCode(), source.vertexSourceMap()));
-		}
 		var linked = new PlanPass(device, pass, program, bindings, uniforms,
 				warnings, source, compiled, tuned);
-		linked.unset = unset;
-		linked.vertexUnset = vertexUnset;
 		if (same != null) {
 			// Once there is who releases it: memory may run out before.
 			program.share();

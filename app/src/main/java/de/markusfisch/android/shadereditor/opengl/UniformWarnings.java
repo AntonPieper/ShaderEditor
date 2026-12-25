@@ -19,7 +19,6 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.project.Word;
-import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // What a linked program reads that the engine does not set: an active
 // uniform that nothing provides, and a builtin declared with a type that
@@ -64,39 +63,6 @@ public final class UniformWarnings {
 									: textureFix.replace("%s", finding.name())),
 					line,
 					sourceMap));
-		}
-		return warnings;
-	}
-
-	// With %1$s for the name of a global and %2$s for its zero; asked only
-	// when there is one to tell of.
-	interface Sentence {
-		@NonNull
-		String format();
-	}
-
-	// Warnings for unset, the globals of code that nothing gives a value
-	// (ShaderTree.unsetGlobals), at their declarations. No map: the engine's
-	// own vertex shader, which has none.
-	@NonNull
-	static List<ProjectDiagnostic> unset(
-			@NonNull Sentence sentence,
-			@NonNull List<ShaderTree.Unset> unset,
-			@NonNull String code,
-			@Nullable SourceMap sourceMap) {
-		var warnings = new ArrayList<ProjectDiagnostic>();
-		if (sourceMap == null) {
-			return warnings;
-		}
-		for (var global : unset) {
-			int line = 1;
-			for (int i = global.at(); i-- > 0; ) {
-				if (code.charAt(i) == '\n') {
-					++line;
-				}
-			}
-			warnings.add(locate(String.format(Locale.ROOT, sentence.format(),
-					global.name(), global.zero()), line, sourceMap));
 		}
 		return warnings;
 	}

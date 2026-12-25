@@ -800,6 +800,23 @@ public final class ProjectFileManager {
 		return CompiledSource.language(gles >> 16, gles & 0xffff);
 	}
 
+	// Once the picture of a build is there: what its texts tell that the
+	// engine does not. done hears nothing of a build that moved on.
+	public void readWarnings(
+			@NonNull FileTexts.Callback<List<ProjectDiagnostic>> done) {
+		ProjectFile shown = file;
+		if (shown == null || build == null) {
+			return;
+		}
+		shown.getProject().unsetGlobals(build,
+				activity.getString(R.string.unset_global), found -> {
+					if (file != null &&
+							file.getProject() == shown.getProject()) {
+						done.done(found);
+					}
+				});
+	}
+
 	public void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics) {
 		if (file != null && build != null &&
 				file.getProject() == built) {
