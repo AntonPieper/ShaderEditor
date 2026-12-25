@@ -1,0 +1,143 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.view.MotionEvent;
+import android.view.View;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.util.concurrent.TimeUnit;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.widget.ShaderView;
+
+// A touch from where a stroke is Back reaches the shader and takes the bar
+// only once it is clear that it is not Back.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35, shadows = FullScreenNavigationTest.Root.class)
+public class FullScreenEdgeTouchTest {
+	@Rule
+	public final Screens screens = new Screens();
+
+	private ActivityController<MainActivity> screen;
+	private FullScreen fullScreen;
+	private ShaderView picture;
+	// The finger's place from the left and from the middle.
+	private float x = 5;
+
+	@Test
+	public void aBackStrokeLeavesNoTouchAndTheBar() {
+		start(false);
+		int before = touches();
+		touch(MotionEvent.ACTION_DOWN, 0, 0, 0);
+		touch(MotionEvent.ACTION_MOVE, 100, 0, 30);
+		touch(MotionEvent.ACTION_CANCEL, 200, 0, 40);
+		idle();
+		assertEquals(before, touches());
+		assertTrue(barShown());
+	}
+
+	@Test
+	public void aTapReachesTheShaderAndTakesTheBar() {
+		start(false);
+		int before = touches();
+		touch(MotionEvent.ACTION_DOWN, 0, 0, 0);
+		assertEquals(before, touches());
+		assertTrue(barShown());
+		touch(MotionEvent.ACTION_UP, 50, 0, 0);
+		assertEquals(before + 1, touches());
+		assertFalse(barShown());
+	}
+
+	@Test
+	public void aVerticalSliderGoesOnAtOnce() {
+		start(false);
+		int before = touches();
+		touch(MotionEvent.ACTION_DOWN, 0, 0, 0);
+		touch(MotionEvent.ACTION_MOVE, 16, 40, 0);
+		assertEquals(before + 1, touches());
+		assertFalse(barShown());
+	}
+
+	@Test
+	public void aFingerThatRestsGoesOnAfterAndroidsTime() {
+		start(false);
+		int before = touches();
+		touch(MotionEvent.ACTION_DOWN, 0, 0, 0);
+		ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+		assertEquals(before + 1, touches());
+		assertFalse(barShown());
+	}
+
+	// Android may still send Back after such a stroke, when it is busy.
+	@Test
+	public void backAfterASidewaysStrokeEndsFullScreen() {
+		start(false);
+		touch(MotionEvent.ACTION_DOWN, 0, 0, 0);
+		touch(MotionEvent.ACTION_UP, 100, 0, 60);
+		assertTrue(barShown());
+		fullScreen.back(false);
+		assertFalse(fullScreen.isActive());
+	}
+
+	@Test
+	public void withButtonsNothingIsHeld() {
+		start(true);
+		int before = touches();
+		touch(MotionEvent.ACTION_DOWN, 0, 0, 0);
+		assertEquals(before + 1, touches());
+	}
+
+	private void start(boolean buttons) {
+		FullScreenNavigationTest.Root.buttons = buttons;
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		fullScreen = ReflectionHelpers.<Frame>getField(
+				screen.get(), "frame").fullScreen();
+		ShaderEditorApp.preferences.setFullScreenBarCalled();
+		fullScreen.end();
+		fullScreen.start();
+		idle();
+		fullScreen.back(false);
+		idle();
+		assertTrue(barShown());
+		picture = screen.get().findViewById(R.id.preview);
+	}
+
+	private boolean barShown() {
+		return screen.get().findViewById(R.id.shader_bar).isShown();
+	}
+
+	// How many touches the shader has seen begin.
+	private int touches() {
+		Object inputs = ReflectionHelpers.getField(
+				picture.getEngine(), "inputs");
+		return ReflectionHelpers.getField(inputs, "touches");
+	}
+
+	// dy and dx from where it went down.
+	private void touch(int action, long time, float dy, float dx) {
+		View view = picture;
+		var event = MotionEvent.obtain(0, time, action,
+				x + dx, view.getHeight() / 2f + dy, 0);
+		view.dispatchTouchEvent(event);
+		event.recycle();
+	}
+
+	private static void idle() {
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+	}
+}

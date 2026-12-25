@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.BarsGround;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
+import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 /**
  * Every point of the picture belongs to the shader: the toolbar, code,
@@ -46,9 +47,10 @@ import de.markusfisch.android.shadereditor.widget.ControlPanel;
  * buttons, a stroke from the screen's edge shows Android's bars over the
  * picture for a moment (developer.android.com/develop/ui/views/layout/
  * immersive); the shader gets the first such stroke whole. With gestures,
- * a stroke from a side is Back at once. Of one that Android takes the
- * shader gets nothing, or a short movement from the edge. A turn keeps it, by a view model, the end
- * of the process does not. Main thread only.
+ * a stroke from a side is Back at once, and the preview holds such a touch
+ * back from the shader while Android may take it (ShaderView). A turn
+ * keeps it, by a view model, the end of the process does not. Main thread
+ * only.
  */
 public final class FullScreen {
 	/** What a turn keeps. */
@@ -71,7 +73,7 @@ public final class FullScreen {
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
-	private final View picture;
+	private final ShaderView picture;
 	private final FullScreenBar bar;
 	private final BarsGround barsGround;
 	private final State state;
@@ -116,6 +118,14 @@ public final class FullScreen {
 		});
 		watchTouches();
 		state = new ViewModelProvider(activity).get(State.class);
+		// A touch held at a side counts as it goes on to the shader, but not
+		// one that went the way of Back: Android, when busy, may send Back
+		// after it, which then finds the bar and leaves.
+		picture.setOnHandedOn(sideways -> {
+			if (state.active && !sideways && state.bar.touchUp()) {
+				showBar();
+			}
+		});
 		// The user may change the kind of navigation at any time. Posted:
 		// the insets are still being handed on.
 		barsGround.setOnInsets(() -> picture.post(() -> {
@@ -182,7 +192,7 @@ public final class FullScreen {
 			// Also while a first finger rests at an edge.
 			changed = state.bar.touchDown(false);
 		} else if (action == MotionEvent.ACTION_UP) {
-			changed = state.bar.touchUp();
+			changed = !picture.holdsTouch() && state.bar.touchUp();
 		}
 		// Only for a change: Android's bars that a first stroke showed
 		// stay for the second, which is then Back.

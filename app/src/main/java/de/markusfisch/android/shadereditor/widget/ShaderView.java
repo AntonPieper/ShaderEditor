@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.opengl.GLSurfaceView;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
@@ -13,6 +14,9 @@ import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import java.util.List;
 import java.util.Map;
@@ -60,6 +64,11 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
+	/** Hears that a touch held back from the shader goes on to it. */
+	public interface HandedOn {
+		void heard(boolean sideways);
+	}
+
 	// What shaders set as text, and plans set without a picture, are
 	// revisions of: one that fails keeps what is shown.
 	private static final Object ONE_PICTURE = new Object();
@@ -102,6 +111,10 @@ public class ShaderView extends GLSurfaceView {
 	// Not post(): the wallpaper's view is never in a window.
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final Runnable frameDue = this::drawOnChange;
+	private final EdgeHold edge = new EdgeHold();
+	private final Runnable edgeTimeUp = () -> handOn(edge.timeUp());
+	@Nullable
+	private HandedOn handedOn;
 	// Asks for the next frame on the first display frame after a frame
 	// of the limit is over: the GL thread draws only then. A picture that
 	// rests goes on when the next frame is due.
@@ -251,6 +264,8 @@ public class ShaderView extends GLSurfaceView {
 	protected void onDetachedFromWindow() {
 		super.onDetachedFromWindow();
 		waiting.set(null);
+		main.removeCallbacks(edgeTimeUp);
+		edge.drop();
 		engine.onDetached();
 		// A detached view asks for no frames, nor keeps its callback,
 		// which would keep the view.
@@ -258,11 +273,24 @@ public class ShaderView extends GLSurfaceView {
 		applyRenderMode();
 	}
 
+	/**
+	 * Say when a touch held back from the shader goes on to it; sideways
+	 * where it moved as Android's Back does.
+	 */
+	public void setOnHandedOn(@Nullable HandedOn heard) {
+		handedOn = heard;
+	}
+
+	/** Whether the touch under way is still held back from the shader. */
+	public boolean holdsTouch() {
+		return edge.isHolding();
+	}
+
 	// Click handling is implemented in the engine.
 	@SuppressLint("ClickableViewAccessibility")
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		pointer(event);
+		touched(event);
 		if (event.getActionMasked() == MotionEvent.ACTION_DOWN &&
 				engine.hearsTouch()) {
 			requestUnbufferedDispatch(event);
@@ -271,6 +299,69 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	public void pointer(@NonNull MotionEvent event) {
+		engine.pointer(touch(event));
+	}
+
+	// Where Android may take a stroke for Back, it waits (EdgeHold).
+	private void touched(@NonNull MotionEvent event) {
+		Touch touch = touch(event);
+		long timeout = Math.min(EdgeHold.BACK_TIMEOUT,
+				ViewConfiguration.getLongPressTimeout());
+		if (touch.action() == Touch.DOWN) {
+			main.removeCallbacks(edgeTimeUp);
+			if (isInBackStrip(event.getX())) {
+				edge.down(touch, EdgeHold.SLOP_SHARE *
+						ViewConfiguration.get(getContext())
+								.getScaledTouchSlop());
+				// Android gives up only after that time.
+				main.postAtTime(edgeTimeUp,
+						event.getDownTime() + timeout + 1);
+				return;
+			}
+			edge.drop();
+		}
+		boolean held = edge.isHolding();
+		List<Touch> touches = edge.next(touch,
+				event.getEventTime() - event.getDownTime(), timeout);
+		if (!edge.isHolding()) {
+			main.removeCallbacks(edgeTimeUp);
+		}
+		if (held) {
+			handOn(touches);
+		} else {
+			engine.pointer(touch);
+		}
+	}
+
+	private void handOn(@NonNull List<Touch> touches) {
+		if (touches.isEmpty()) {
+			return;
+		}
+		for (Touch touch : touches) {
+			if (touch.action() == Touch.UP) {
+				engine.lifted(touch);
+			} else {
+				engine.pointer(touch);
+			}
+		}
+		if (handedOn != null) {
+			handedOn.heard(edge.isSideways());
+		}
+	}
+
+	// Only gesture navigation has strips at the sides, from Android 10 on.
+	private boolean isInBackStrip(float x) {
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || insets == null) {
+			return false;
+		}
+		Insets strips = insets.getInsets(
+				WindowInsetsCompat.Type.systemGestures());
+		return EdgeHold.inStrip(x, getWidth(), strips.left, strips.right);
+	}
+
+	@NonNull
+	private static Touch touch(@NonNull MotionEvent event) {
 		int count = Math.min(event.getPointerCount(), Touch.MAX_POINTERS);
 		float[] pointers = new float[count * 3];
 		for (int i = 0, p = 0; i < count; ++i) {
@@ -278,7 +369,7 @@ public class ShaderView extends GLSurfaceView {
 			pointers[p++] = event.getY(i);
 			pointers[p++] = event.getTouchMajor(i);
 		}
-		engine.pointer(new Touch(event.getActionMasked(), pointers, count));
+		return new Touch(event.getActionMasked(), pointers, count);
 	}
 
 	// The screen can save and open the state of what runs: canSave is 1,

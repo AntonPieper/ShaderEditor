@@ -40,7 +40,11 @@ public class FullScreenNavigationTest {
 			Insets status = Insets.of(0, 36, 0, 0);
 			Insets navigation = Insets.of(0, 0, 0, buttons ? 96 : 48);
 			Insets tappable = Insets.of(0, 36, 0, buttons ? 96 : 0);
+			// Where a stroke is Back.
+			Insets gestures = buttons
+					? Insets.of(0, 36, 0, 96) : Insets.of(40, 36, 40, 48);
 			return new WindowInsets.Builder()
+					.setInsets(WindowInsets.Type.systemGestures(), gestures)
 					.setInsets(WindowInsets.Type.statusBars(), status)
 					.setInsetsIgnoringVisibility(
 							WindowInsets.Type.statusBars(), status)
