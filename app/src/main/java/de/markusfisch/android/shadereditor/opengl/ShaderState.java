@@ -191,11 +191,7 @@ public final class ShaderState {
 		var texels = new byte[Math.multiplyExact(width * height,
 				format.channels * channel)];
 		int rows = Math.max(1, STRIP / width);
-		int layout = format.whole ? GLES30.GL_RGBA_INTEGER : GLES20.GL_RGBA;
-		int type = format.whole ? GLES20.GL_UNSIGNED_INT
-				: format.bits == 8 ? GLES20.GL_UNSIGNED_BYTE : GLES20.GL_FLOAT;
-		// Read as RGBA, bytes of 8 bits, floats of more and whole numbers.
-		int step = format.bits == 8 ? 1 : 4;
+		int step = step(format);
 		var strip = ByteBuffer.allocateDirect(width * Math.min(rows, height) *
 				4 * step).order(ByteOrder.nativeOrder());
 		var out = ByteBuffer.wrap(texels).order(ByteOrder.nativeOrder());
@@ -207,30 +203,56 @@ public final class ShaderState {
 		for (int y = 0; read && y < height; y += rows) {
 			int count = Math.min(rows, height - y);
 			strip.clear();
-			read = device.readTexels(width, y, count, layout, type,
-					strip) == null;
-			if (format.channels * channel == 4 * step) {
-				// As it was read.
-				strip.limit(width * count * 4 * step);
-				out.put(strip);
-				continue;
-			}
-			for (int pixel = 0; read && pixel < width * count; ++pixel) {
-				for (int c = 0; c < format.channels; ++c) {
-					int at = (pixel * 4 + c) * step;
-					if (format.bits == 8) {
-						out.put(strip.get(at));
-					} else if (format.bits == 16) {
-						out.putShort(half(strip.getInt(at)));
-					} else {
-						out.putInt(strip.getInt(at));
-					}
-				}
+			read = device.readTexels(width, y, count, layout(format),
+					type(format), strip) == null;
+			if (read) {
+				pack(strip, width * count, format, out);
 			}
 		}
 		device.bindFramebuffer(null);
 		device.deleteFramebuffer(framebuffer);
 		return read ? texels : null;
+	}
+
+	// Of four numbers a pixel, as GL gives them from the position of from
+	// on, those the format has.
+	static void pack(@NonNull ByteBuffer from, int pixels,
+			@NonNull Format format, @NonNull ByteBuffer out) {
+		int step = step(format);
+		int start = from.position();
+		if (format.channels * channelBytes(format) == 4 * step) {
+			// As it was read.
+			from.limit(start + pixels * 4 * step);
+			out.put(from);
+			return;
+		}
+		for (int pixel = 0; pixel < pixels; ++pixel) {
+			for (int c = 0; c < format.channels; ++c) {
+				int at = start + (pixel * 4 + c) * step;
+				if (format.bits == 8) {
+					out.put(from.get(at));
+				} else if (format.bits == 16) {
+					out.putShort(half(from.getInt(at)));
+				} else {
+					out.putInt(from.getInt(at));
+				}
+			}
+		}
+	}
+
+	// How GL is asked for the four numbers: bytes of 8 bits, floats of more
+	// and whole numbers.
+	static int layout(@NonNull Format format) {
+		return format.whole ? GLES30.GL_RGBA_INTEGER : GLES20.GL_RGBA;
+	}
+
+	static int type(@NonNull Format format) {
+		return format.whole ? GLES20.GL_UNSIGNED_INT
+				: format.bits == 8 ? GLES20.GL_UNSIGNED_BYTE : GLES20.GL_FLOAT;
+	}
+
+	static int step(@NonNull Format format) {
+		return format.bits == 8 ? 1 : 4;
 	}
 
 	// GL thread. Puts texels of read() into the level, which has their size

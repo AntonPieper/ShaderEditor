@@ -101,6 +101,15 @@ final class Tiles {
 		allNext = true;
 	}
 
+	// What was kept was put into previous: the next frame draws only the
+	// tiles of its mask over it.
+	void goOn(int previous) {
+		allNext = false;
+		Arrays.fill(lacks, Mask.LOST);
+		lacks[previous] = null;
+		last = previous;
+	}
+
 	// Before a frame that draws the pass.
 	void begin() {
 		all = allNext;

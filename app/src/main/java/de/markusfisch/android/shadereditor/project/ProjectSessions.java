@@ -385,6 +385,7 @@ public final class ProjectSessions {
 			delete(new File(resolved, PREVIEWS));
 			delete(new File(resolved, ChosenValues.FILE));
 			delete(new File(resolved, BeforeStates.FOLDER));
+			delete(new File(resolved, KeptStore.FOLDER));
 			delete(new File(resolved, FOLLOWING));
 			delete(new File(resolved, OpenTimes.FILE));
 		} catch (IOException e) {

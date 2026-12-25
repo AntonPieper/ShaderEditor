@@ -60,7 +60,7 @@ public record RenderPlan(
 			linked.add(new Pass(pass.program(), inputs, vectors[i] > 0
 					? pass.target().ofVectors(vectors[i]) : pass.target(),
 					pass.starts(), pass.history(), pass.perFrame(),
-					pass.draw(), pass.loop()));
+					pass.draw(), pass.loop(), pass.keep()));
 		}
 		return new RenderPlan(programs, linked, output, reset, controls,
 				orientation, sound, ask);
@@ -210,6 +210,7 @@ public record RenderPlan(
 	 *                 its target
 	 * @param loop     the loop it takes turns in, null for none; the passes
 	 *                 of one stand side by side
+	 * @param keep     which of its outputs outlive the app, null for none
 	 */
 	public record Pass(
 			int program,
@@ -219,7 +220,8 @@ public record RenderPlan(
 			boolean history,
 			boolean perFrame,
 			HostDirective.Draw draw,
-			Loop loop) {
+			Loop loop,
+			Keep keep) {
 		public Pass {
 			inputs = List.copyOf(inputs);
 			starts = List.copyOf(starts);
@@ -227,7 +229,8 @@ public record RenderPlan(
 
 		public Pass(int program, List<Input> inputs, Target target,
 				List<Start> starts, boolean history, boolean perFrame) {
-			this(program, inputs, target, starts, history, perFrame, null, null);
+			this(program, inputs, target, starts, history, perFrame, null, null,
+					null);
 		}
 
 		// One that covers its target reads as a plan always said.
@@ -237,7 +240,8 @@ public record RenderPlan(
 					", target=" + target + ", starts=" + starts +
 					", history=" + history + ", perFrame=" + perFrame +
 					(draw != null ? ", draw=" + draw : "") +
-					(loop != null ? ", loop=" + loop : "") + "]";
+					(loop != null ? ", loop=" + loop : "") +
+					(keep != null ? ", keep=" + keep : "") + "]";
 		}
 
 		/** Whether both take turns in one loop. */
@@ -252,6 +256,32 @@ public record RenderPlan(
 		/** How often it is drawn at a level when it is due. */
 		public int runs() {
 			return turns() * target.steps();
+		}
+	}
+
+	/** The outputs a pass keeps, as bits, and the first line that says so. */
+	public record Keep(int locations, ProjectPath file, int line) {
+		/** Most bytes one pass keeps: they are read back and written whole. */
+		static final int MOST = 1 << 24;
+
+		// Why what the pass draws cannot be kept, or null.
+		String problem(Target target, PassSource source) {
+			if (!target.isFixed()) {
+				return "What is kept has to have the same size on every " +
+						"screen: write #pragma se pass size=WIDTHxHEIGHT";
+			}
+			Size size = target.size(new Size(1, 1));
+			long bytes = 0;
+			for (int at = 0; at < Integer.SIZE; ++at) {
+				if ((locations & 1 << at) != 0) {
+					Format format = source.format(at);
+					bytes += (long) size.width * size.height *
+							format.channels * format.bits / 8;
+				}
+			}
+			return bytes > MOST ? "This pass would keep " + (bytes >> 20) +
+					" MB, and one keeps at most " + (MOST >> 20) +
+					"; make it smaller" : null;
 		}
 	}
 

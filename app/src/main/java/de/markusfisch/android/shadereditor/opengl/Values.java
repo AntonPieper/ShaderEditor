@@ -4,11 +4,14 @@ import android.opengl.GLES20;
 import android.opengl.GLES30;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 // The numbers of the struct a rule file writes and where each stands in
 // the uvec4s that hold them, as the driver names them: it alone knows what
@@ -95,6 +98,37 @@ record Values(@NonNull List<Item> items, int vectors) {
 			default -> throw new IllegalArgumentException(
 					path.replaceFirst("^\\.", ""));
 		});
+	}
+
+	// What each number is kept under: the file, its name and its type, so
+	// that one that moves in the struct, or stands beside others, is found
+	// again, and one of another type is another.
+	@NonNull
+	private static String key(@NonNull String file, @NonNull Item item) {
+		return file + "\n" + item.path + " " + item.kind + item.size;
+	}
+
+	// Of the uvec4s words, as the device orders their bytes.
+	void save(@NonNull String file, @NonNull byte[] words,
+			@NonNull Map<String, byte[]> into) {
+		for (var item : items) {
+			into.put(key(file, item), Arrays.copyOfRange(words, item.at * 4,
+					(item.at + item.size) * 4));
+		}
+	}
+
+	// The uvec4s again, zeros for what was not kept; null for nothing.
+	@Nullable
+	byte[] load(@NonNull String file, @NonNull Map<String, byte[]> kept) {
+		byte[] words = null;
+		for (var item : items) {
+			var bytes = kept.get(key(file, item));
+			if (bytes != null && bytes.length == item.size * 4) {
+				words = words != null ? words : new byte[vectors * 16];
+				System.arraycopy(bytes, 0, words, item.at * 4, bytes.length);
+			}
+		}
+		return words;
 	}
 
 	// Statements that fill the variable name from the uvec4s of the array

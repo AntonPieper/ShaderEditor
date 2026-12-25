@@ -708,7 +708,80 @@ class FakeGlDevice extends GlDevice {
 	void showValues(@NonNull GlTexture2D texture) {
 		if (texture.values() != 0) {
 			calls.add("showValues " + texture.values());
+			var bytes = written.get(texture.values());
+			if (bytes != null) {
+				var numbers = new float[bytes.length / 4];
+				java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder
+						.nativeOrder()).asFloatBuffer().get(numbers);
+				texels.put(texture.getId(), numbers);
+			}
 		}
+	}
+
+	// What rules wrote, by buffer, as a test says; zeros where it does not.
+	final Map<Integer, byte[]> written = new HashMap<>();
+	// The buffers that are read back.
+	final Map<Integer, byte[]> readBuffers = new HashMap<>();
+	// Whether the GPU did what it was asked.
+	boolean fencesPass = true;
+	boolean copiesTexels = true;
+
+	@Override
+	int createReadBuffer(int size) {
+		readBuffers.put(nextName, new byte[size]);
+		return nextName++;
+	}
+
+	@Override
+	void deleteReadBuffer(int buffer) {
+		readBuffers.remove(buffer);
+	}
+
+	@Override
+	boolean copiesTexels() {
+		return copiesTexels;
+	}
+
+	@Override
+	void copyTexels(@NonNull GlTexture2D texture, int level, int width,
+			int height, int layout, int type, int buffer, int offset) {
+		var into = java.nio.ByteBuffer.wrap(readBuffers.get(buffer));
+		into.position(offset);
+		var framebuffer = createFramebuffer();
+		attachColor(framebuffer, texture, 0, level);
+		readTexels(width, 0, height, layout, type, into.slice()
+				.order(java.nio.ByteOrder.nativeOrder()));
+		bindFramebuffer(null);
+		deleteFramebuffer(framebuffer);
+	}
+
+	@Override
+	void copyValues(@NonNull GlTexture2D from, int size, int buffer,
+			int offset) {
+		var bytes = written.get(from.values());
+		if (bytes != null) {
+			System.arraycopy(bytes, 0, readBuffers.get(buffer), offset, size);
+		}
+	}
+
+	@Override
+	long createFence() {
+		return nextName++;
+	}
+
+	@Override
+	boolean hasPassed(long fence) {
+		return fencesPass;
+	}
+
+	@Override
+	void deleteFence(long fence) {
+	}
+
+	@Override
+	boolean readBuffer(int buffer, int at, int size, @NonNull byte[] into) {
+		System.arraycopy(readBuffers.get(buffer), at, into, at, size);
+		return true;
 	}
 
 	@Override

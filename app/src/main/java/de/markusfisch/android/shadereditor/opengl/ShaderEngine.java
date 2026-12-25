@@ -363,6 +363,12 @@ public final class ShaderEngine {
 	private long lastPictures;
 	private long lastFacts;
 	private final PassTimer timer;
+	// GL thread: reads what the shader keeps (keep=yes), when it began to
+	// last, and whether anything came since that may have changed it, so a
+	// picture that rests is not drawn for looking alone.
+	private final KeepLook look;
+	private long looked;
+	private volatile boolean stirred;
 	// Whether nothing of a picture that rests asks for the next frame, only
 	// who watches its passes.
 	private volatile boolean forTimes;
@@ -447,6 +453,7 @@ public final class ShaderEngine {
 		this.device = device;
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
 		timer = new PassTimer(device);
+		look = new KeepLook(device);
 		sources = new UniformSources(host);
 		sources.setOnChange(() -> changed(Change.TOLD));
 		sources.onPicture = this::requestRender;
@@ -544,6 +551,9 @@ public final class ShaderEngine {
 	// in the next context.
 	public void keepState() {
 		var build = shaders.current();
+		if (!hidden) {
+			lookNow(build);
+		}
 		// Hidden, it was taken already.
 		if (hidden || build == null || build.needsFrame()) {
 			return;
@@ -885,6 +895,7 @@ public final class ShaderEngine {
 			inputs.cancelTap();
 			thumbnails.onFramesLost();
 			timer.restart();
+			lookNow(build);
 			if (createCurrentTargets(goesOn) && !goesOn) {
 				inputs.restart(now);
 			}
@@ -993,6 +1004,7 @@ public final class ShaderEngine {
 			rate.start();
 		} else if (pauseChanged) {
 			timer.pause();
+			lookNow(build);
 		}
 		if (paceChanged.getAndSet(false)) {
 			// A new limit: no sample is of the pace before.
@@ -1006,6 +1018,11 @@ public final class ShaderEngine {
 		if (!(paused && showsCamera) && restartAsked.getAndSet(false)) {
 			drop();
 			build.restart();
+			// Back to how it was the first time.
+			if (build.keep() != null) {
+				look.drop();
+				build.keep().forget();
+			}
 			inputs.restart(now);
 			sound.restart();
 			thumbnails.onFramesLost();
@@ -1142,6 +1159,7 @@ public final class ShaderEngine {
 				requestRender();
 			}
 		}
+		look(build, now);
 		long unseen = watch(build, now, draw != Playback.Draw.FRAME ||
 				swap != Playback.Swap.NONE || pauseChanged);
 
@@ -1159,7 +1177,9 @@ public final class ShaderEngine {
 			// GPU cannot tell.
 			boolean again = first || build.holds() ||
 					frame.touchBegan && reads.contains(Change.TOUCH);
-			long next = Change.next(reads, now, frame.time, wall, speed);
+			again |= look.isBusy();
+			long next = Math.min(nextLook(build),
+					Change.next(reads, now, frame.time, wall, speed));
 			boolean waiting = timer.isWaiting();
 			forTimes = !again && (waiting || unseen < next);
 			pacer.onFrameDue(again || waiting ? now : Math.min(unseen, next));
@@ -1167,6 +1187,47 @@ public final class ShaderEngine {
 		// Steps asked for faster than frames come are drawn one a frame.
 		if (paused && steps.get() > 0) {
 			requestRender();
+		}
+	}
+
+	// Reads what build keeps and hands it on, a step a frame, so that no
+	// frame waits for it; the pause between two looks is Keep's.
+	private void look(@NonNull PlanRuntime build, long now) {
+		var keep = build.keep();
+		if (keep == null) {
+			return;
+		} else if (look.isBusy()) {
+			look.step();
+		} else if (build.drewKept() && now - looked >= keep.pause() &&
+				canLook(build)) {
+			looked = now;
+			stirred = false;
+			look.begin(build.looksAt(), keep);
+		}
+	}
+
+	// Whether it can be read without a frame waiting; else only lookNow().
+	private boolean canLook(@NonNull PlanRuntime build) {
+		return glesVersion >= 3 &&
+				(device.copiesTexels() || !build.keepsPictures());
+	}
+
+	// When a picture that rests is drawn next for what it keeps.
+	private long nextLook(@NonNull PlanRuntime build) {
+		var keep = build.keep();
+		return keep != null && build.drewKept() &&
+				(stirred || keep.isChanging()) && canLook(build)
+				? looked + keep.pause() : Long.MAX_VALUE;
+	}
+
+	// What the frame drawn last kept, at once: before its textures go or
+	// the app leaves, where no next frame is waited for.
+	private void lookNow(@Nullable PlanRuntime build) {
+		var keep = build != null ? build.keep() : null;
+		if (keep != null && (build.drewKept() || look.isBusy()) &&
+				build.hasTargets()) {
+			look.drop();
+			look.now(build.looksAt(), keep);
 		}
 	}
 
@@ -1467,6 +1528,7 @@ public final class ShaderEngine {
 
 	// Any thread. Paused, the next frame played has the new value.
 	private void changed(@NonNull Change change) {
+		stirred = true;
 		var pacer = this.pacer;
 		if (pacer != null && !paused && rests() && reads.contains(change)) {
 			forTimes = false;
@@ -1602,8 +1664,12 @@ public final class ShaderEngine {
 		// Its targets come before the current build goes, so a build
 		// that cannot draw leaves the current one drawing.
 		var targetErrors = new ArrayList<ProjectDiagnostic>();
-		boolean ready = !next.hasFailed() && next.isComplete() &&
-				shaders.makeNextTargets(new ShaderSwap.Targets<>() {
+		boolean made = !next.hasFailed() && next.isComplete();
+		if (made && drawing != null) {
+			// What is made of the edit starts as that.
+			lookNow(drawing);
+		}
+		boolean ready = made && shaders.makeNextTargets(new ShaderSwap.Targets<>() {
 					@NonNull
 					@Override
 					public ShaderSwap.Allocation make(@NonNull PlanRuntime build) {
@@ -1645,6 +1711,10 @@ public final class ShaderEngine {
 		if (shaders.swapIfComplete() == null) {
 			endCurrentWithoutTargets();
 			return Playback.Swap.NONE;
+		}
+		if (drawing != null && drawing.keep() != null &&
+				drawing.keep() != next.keep()) {
+			drawing.keep().letGo();
 		}
 		thumbnails.onFramesLost();
 		timer.restart();
@@ -1770,6 +1840,9 @@ public final class ShaderEngine {
 			return;
 		}
 		build.forgetSources();
+		if (revision.shader().picture() instanceof Keep.Holder holder) {
+			build.setKeep(holder.keep());
+		}
 		shaders.built(revision, build);
 		build.loadTextures(renderRequester);
 	}
@@ -2020,6 +2093,7 @@ public final class ShaderEngine {
 			inspector = null;
 		}
 		timer.discard();
+		look.discard();
 		told = null;
 	}
 
