@@ -36,18 +36,26 @@ public final class BarsGround extends View {
 			new ArrayList<>();
 	private Insets moved = Insets.NONE;
 	private boolean below;
+	private Runnable onInsets = () -> {
+	};
 
 	public BarsGround(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
 		paint.setColor(ContextCompat.getColor(context, R.color.se_bars_ground));
 		ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
 			invalidate();
+			onInsets.run();
 			return insets;
 		});
 		// Before, the bars are there or gone at once.
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			followBars();
 		}
+	}
+
+	/** Take what hears that the window has insets to hand on. */
+	public void setOnInsets(@NonNull Runnable heard) {
+		onInsets = heard;
 	}
 
 	/** Take whether the bar at the foot has a ground as well. */
