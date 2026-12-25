@@ -1265,15 +1265,7 @@ public class TypingRowTest {
 	// comes too, as the next analysis: after a slow one it waits, on a clock
 	// that nothing else moves here.
 	private void until(java.util.function.BooleanSupplier shown) {
-		var main = Shadows.shadowOf(Looper.getMainLooper());
-		Screens.until("the row shows it", () -> {
-			frame();
-			if (shown.getAsBoolean()) {
-				return true;
-			}
-			main.idleFor(java.time.Duration.ofMillis(Math.max(0,
-					main.getLastScheduledTaskTime().toMillis() -
-							SystemClock.uptimeMillis())));
+		Screens.untilOnClock("the row shows it", () -> {
 			frame();
 			return shown.getAsBoolean();
 		});
