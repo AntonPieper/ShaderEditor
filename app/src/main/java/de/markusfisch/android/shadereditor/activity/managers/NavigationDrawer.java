@@ -483,6 +483,7 @@ public class NavigationDrawer implements ShaderList {
 		Bundle state = activity.getSavedStateRegistry()
 				.consumeRestoredStateForKey(STATE);
 		if (state != null) {
+			seen = true;
 			browser.restore(state);
 			Level in = Level.of(state.getString(ALIGNED_IN));
 			String file = state.getString(ALIGNED);

@@ -146,12 +146,16 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			}
 		});
 		taps.setOnDoubleTapListener(null);
+		// Held it is a tap as well.
+		taps.setIsLongpressEnabled(false);
 	}
 
 	@Override
 	protected void onFinishInflate() {
 		super.onFinishInflate();
 		pull = findViewById(R.id.page_pull);
+		// A mouse that rests on the picture is told of no handle.
+		ViewCompat.setTooltipText(pull, null);
 		plain = findViewById(R.id.page_plain);
 		tone = findViewById(R.id.page_tone);
 		foot = findViewById(R.id.page_foot);
@@ -398,6 +402,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			make.setAway(false);
 			setAtList(true);
 			side.put(leftAt, leftTop);
+		} else if (raised) {
+			side.begin();
 		}
 	}
 
@@ -698,7 +704,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 				ViewConfiguration.getDoubleTapTimeout();
 	}
 
-	/** Take whether it goes by itself: a finger can catch it, not tap it. */
+	/** Take whether it goes by itself: then a tap on it is none. */
 	public void setGoes(boolean goes) {
 		stoodAt = goes ? Long.MAX_VALUE : SystemClock.uptimeMillis();
 	}

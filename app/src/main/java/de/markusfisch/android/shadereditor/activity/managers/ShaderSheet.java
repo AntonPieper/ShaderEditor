@@ -321,6 +321,7 @@ final class ShaderSheet {
 		if (open) {
 			page.toList(Motion.animates(sheet) && !moving);
 			stood();
+			pageHost.onListStands();
 			return;
 		}
 		page.toList(false);

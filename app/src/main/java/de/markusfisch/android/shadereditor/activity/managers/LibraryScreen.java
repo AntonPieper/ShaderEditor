@@ -364,8 +364,9 @@ public final class LibraryScreen implements ShaderScreen {
 					public void look(@NonNull LookSheet.Place place,
 							@NonNull OpenProject project,
 							@NonNull Document document,
-							@Nullable String note) {
-						showLook(place, project, document, note);
+							@Nullable String note,
+							@Nullable LookSheet.Origin from) {
+						showLook(place, project, document, note, from);
 					}
 
 					@Override
@@ -2345,7 +2346,7 @@ public final class LibraryScreen implements ShaderScreen {
 				settlePasses(file);
 				LookSheet.Place looked = model.takeLooked();
 				if (looked != null) {
-					links.look(looked, null);
+					links.look(looked, null, null);
 				}
 				// The last build's, until the next one reports.
 				editorFragment.keepErrors(file.getProject().diagnostics(),
@@ -2788,14 +2789,12 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private void showLook(@NonNull LookSheet.Place place,
 			@NonNull OpenProject project, @NonNull Document document,
-			@Nullable String note) {
+			@Nullable String note, @Nullable LookSheet.Origin from) {
 		CodeView code = editorFragment.findableCode();
 		if (code == null) {
 			return;
 		}
 		ProjectPath path = place.path();
-		String folder = path.getFolder();
-		String name = project.name();
 		boolean keyboard = place.keyboard() || SoftKeyboard.takesRoom(code);
 		if (look != null) {
 			// Asked twice: this one takes over its keyboard and the room.
@@ -2803,15 +2802,23 @@ public final class LibraryScreen implements ShaderScreen {
 			look.close();
 		}
 		boolean returns = keyboard;
-		look = new LookSheet(activity, new LookSheet.Place(path,
+		LookTaps taps = new LookTaps(activity, links, project,
+				from != null ? from.back() : null);
+		look = new LookSheet(activity, taps.page(new LookSheet.Place(path,
 				place.marked(), place.line(), place.column(), place.scroll(),
-				returns), document.text(), project.syntax(path),
-				folder.isEmpty() && name != null ? name : folder,
-				project.unsaved().contains(path), links::edit);
+				returns, place.before()), document), taps);
 		look.setOnDismiss(() -> {
 			look = null;
 			code.post(() -> SoftKeyboard.refocus(code, returns));
 		});
+		if (from != null) {
+			// The list takes over the room held, and the keyboard.
+			look.setOrigin(new LookSheet.Origin(from.name(), () -> {
+				look.close();
+				look = null;
+				from.back().run();
+			}));
+		}
 		SoftKeyboard.holdRoom(code);
 		look.show(note);
 	}
