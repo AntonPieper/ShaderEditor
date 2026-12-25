@@ -263,6 +263,14 @@ public class TypingRowTest {
 				at.until(() -> at.shows(R.id.tune) &&
 						!at.words());
 			}
+		},
+		COMMENT {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("/// eins");
+				at.until(() -> at.shows(R.id.comment_lines) &&
+						!at.words());
+			}
 		};
 
 		abstract void go(TypingRowTest at);
@@ -331,6 +339,30 @@ public class TypingRowTest {
 				"other.frag");
 		until(() -> ReflectionHelpers.getField(keys().tools(), "back")
 				instanceof Act act && back.contentEquals(act.title()));
+	}
+
+	// What stands in for the layout of Android 6 here breaks no lines, and
+	// the real one asked for a place behind the end of one never answers.
+	@Test
+	@Config(sdk = 35)
+	public void theLinesOfACommentAreOneTouchAlsoAfterATurn()
+			throws Exception {
+		start();
+		State.COMMENT.go(this);
+		int line = code().getDocument().text().lineOf(EMPTY);
+		// Just typed it shows its lines until the caret has left.
+		caret(0);
+		until(() -> isSet(line) && !shows(R.id.comment_lines));
+		caret(EMPTY + 6);
+		until(() -> shows(R.id.comment_lines));
+		assertTrue(isSet(line));
+		turn();
+		until(() -> isSet(line) && shows(R.id.comment_lines));
+		view(R.id.comment_lines).performClick();
+		assertFalse(isSet(line));
+		until(() -> shows(R.id.comment_lines));
+		view(R.id.comment_lines).performClick();
+		assertTrue(isSet(line));
 	}
 
 	@Test
@@ -1336,6 +1368,13 @@ public class TypingRowTest {
 		EditorFragment editor = ReflectionHelpers.getField(screen.get(),
 				"editorFragment");
 		return editor.findableCode();
+	}
+
+	// Whether a comment stands there without its lines.
+	private boolean isSet(int line) {
+		return ReflectionHelpers.callInstanceMethod(CodeView.class, code(),
+				"hides", ReflectionHelpers.ClassParameter.from(int.class,
+						line));
 	}
 
 	private Object editor() {

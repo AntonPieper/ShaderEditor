@@ -331,7 +331,8 @@ public final class MarkdownRender {
 				if (target != null && target.web()) {
 					Matcher site = SITE.matcher(target.path());
 					if (site.find() && !label.text().contains(site.group(1))) {
-						int at = from.at(m.start(1));
+						// All of it is what ends the link.
+						int at = from.at(m.end() - 1);
 						sb.append(" (", at);
 						int start = sb.length();
 						sb.append(site.group(1).toLowerCase(Locale.ROOT), at);
@@ -523,7 +524,7 @@ public final class MarkdownRender {
 			boolean broken = sb.isLineStart();
 			sb.append(text.isEmpty() || !broken && (own || ownLine)
 					? "\n"
-					: broken ? "" : " ", line.at(0)).append(trimmed);
+					: broken ? "" : " ", trimmed.at(0)).append(trimmed);
 			own = ownLine;
 		}
 		return sb.build().trim();

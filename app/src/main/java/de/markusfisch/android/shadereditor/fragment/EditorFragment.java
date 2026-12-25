@@ -113,6 +113,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	@Nullable
 	private OnMissingListener missingListener;
 	@Nullable
+	private OnComment commentListener;
+	@Nullable
 	private OnShaderToyShaderListener shaderToyShaderListener;
 	/** Hears the number the caret is on that can be tuned. */
 	public interface OnTunableListener {
@@ -172,7 +174,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle state) {
 		View view = inflater.inflate(R.layout.fragment_code_view, container,
 				false);
-		editor = new CodeViewSourceEditor(view.findViewById(R.id.code_view));
+		CodeView code = view.findViewById(R.id.code_view);
+		code.setWritesDocs(true);
+		code.setOnComment((in, bare) -> {
+			if (commentListener != null) {
+				commentListener.onComment(in, bare, code::toggleCommentLines);
+			}
+		});
+		editor = new CodeViewSourceEditor(code);
 		pageView = view.findViewById(R.id.markdown_page);
 		int side = pageView.getPaddingLeft();
 		ViewCompat.setOnApplyWindowInsetsListener(pageView,
@@ -530,6 +539,15 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public void setOnNameListener(@Nullable OnNameListener listener) {
 		nameListener = listener;
+	}
+
+	/** Hears whether the caret is in a comment, and what its key does. */
+	public interface OnComment {
+		void onComment(boolean in, boolean bare, @NonNull Runnable toggle);
+	}
+
+	public void setOnComment(@NonNull OnComment listener) {
+		commentListener = listener;
 	}
 
 	/** Hears of a ';' to put in, see CodeViewSourceEditor.Listener. */

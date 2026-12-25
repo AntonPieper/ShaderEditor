@@ -81,7 +81,8 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		open = row.findViewById(R.id.reference_open);
 		for (int id : new int[]{R.id.reference_replace, R.id.reference_show,
 				R.id.reference_look_up, R.id.reference_open, R.id.name_action,
-				R.id.insert_semicolon, R.id.tune, R.id.add_library}) {
+				R.id.insert_semicolon, R.id.tune, R.id.add_library,
+				R.id.comment_lines}) {
 			MaterialButton button = row.findViewById(id);
 			// Not the 320dp of the theme: the room of the row says it.
 			button.setMaxWidth(Integer.MAX_VALUE);
@@ -90,6 +91,9 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		// The sign itself says it where the words have no room.
 		MaterialButton semicolon = row.findViewById(R.id.insert_semicolon);
 		actions.put(semicolon, new Face(semicolon.getText(), null, "+ ;", 0));
+		MaterialButton lines = row.findViewById(R.id.comment_lines);
+		actions.put(lines, new Face(lines.getText(), null, lines.getText(),
+				0));
 		row.setFits(this);
 	}
 

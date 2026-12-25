@@ -48,6 +48,11 @@ final class LineBlocks {
 			return opened;
 		}
 
+		// Whether a line of it must be seen.
+		boolean isFailing() {
+			return failing;
+		}
+
 		private int lines() {
 			return to - from + 1;
 		}
@@ -181,6 +186,21 @@ final class LineBlocks {
 	// How much higher all is than lines alone.
 	int total() {
 		return shift[size];
+	}
+
+	// One that is written in has lines more now.
+	void grow(int index, int lines) {
+		blocks[index].to += lines;
+		for (int i = index + 1; i < size; ++i) {
+			blocks[i].from += lines;
+			blocks[i].to += lines;
+		}
+		sum(index);
+	}
+
+	void setHeight(int index, int height) {
+		blocks[index].height = height;
+		sum(index);
 	}
 
 	void open(int index, boolean open) {
