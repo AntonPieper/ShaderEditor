@@ -549,7 +549,7 @@
 		<item quantity="other">%d items</item>
 	</plurals>
 	<string name="nav_deleted">%1$s deleted</string>
-	<string name="nav_not_put_back">%1$s is not put back: %2$s</string>
+	<string name="nav_not_put_back">%1$s not put back: %2$s</string>
 	<string name="nav_remove_title">Remove %s from the list?</string>
 	<string name="nav_remove">Remove</string>
 	<plurals name="nav_remove_unsaved">
