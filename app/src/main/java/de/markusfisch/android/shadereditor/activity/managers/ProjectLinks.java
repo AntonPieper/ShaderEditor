@@ -9,6 +9,7 @@ import android.util.LruCache;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -93,7 +94,8 @@ final class ProjectLinks implements FileLinks {
 
 		// Show document, of the file at place, over the file shown.
 		void look(@NonNull LookSheet.Place place, @NonNull OpenProject project,
-				@NonNull Document document, @Nullable String note);
+				@NonNull Document document, @Nullable String note,
+				@Nullable LookSheet.Origin from);
 
 		// Say what an include file holds, in the sheet of Look up.
 		void lookUp(@NonNull DocsSheet.Content content);
@@ -163,6 +165,8 @@ final class ProjectLinks implements FileLinks {
 	private ProjectPath file;
 	@Nullable
 	private Runnable changed;
+	@Nullable
+	private Runnable relisted;
 	@Nullable
 	private HostCompletion.Named pointed;
 	private int pointedLine;
@@ -439,12 +443,41 @@ final class ProjectLinks implements FileLinks {
 				}
 				listing.remove(key);
 				fresh.add(key);
-				if (!read.equals(listed.put(key, read)) && changed != null) {
-					changed.run();
+				if (!read.equals(listed.put(key, read))) {
+					if (changed != null) {
+						changed.run();
+					}
+					if (relisted != null) {
+						relisted.run();
+					}
 				}
 			});
 		});
 		return entries;
+	}
+
+	// Asked again about a path once a folder is listed; see LookTaps.
+	void whenListed(@Nullable Runnable listed) {
+		relisted = listed;
+	}
+
+	// Off the main thread, then done on it, with null for one that cannot be
+	// read; dropped where the files changed.
+	void picture(@NonNull ProjectPath path,
+			@NonNull Consumer<Bitmap> done) {
+		OpenProject open = project;
+		if (open == null) {
+			return;
+		}
+		int asked = generation;
+		listings.execute(() -> {
+			Bitmap picture = image(open.files(), path);
+			handler.post(() -> {
+				if (asked == generation) {
+					done.accept(picture);
+				}
+			});
+		});
 	}
 
 	@NonNull
@@ -871,21 +904,22 @@ final class ProjectLinks implements FileLinks {
 
 	@Override
 	public void look(@NonNull ProjectPath path, int line, int column,
-			@Nullable String note) {
+			@Nullable String note, @Nullable LookSheet.Origin from) {
 		if (path.equals(file)) {
 			open(path, line);
 		} else {
 			look(new LookSheet.Place(path, line - 1, Math.max(0, line - 1),
-					column, null, false), note);
+					column, null, false, null), note, from);
 		}
 	}
 
 	// A file that cannot be read is said to be so, and nothing is shown.
-	void look(@NonNull LookSheet.Place place, @Nullable String note) {
+	void look(@NonNull LookSheet.Place place, @Nullable String note,
+			@Nullable LookSheet.Origin from) {
 		loadToShow(place.path(), problem -> {
 			Document document = document(place.path());
 			if (document != null) {
-				host.look(place, project, document, note);
+				host.look(place, project, document, note, from);
 			} else if (problem != null) {
 				host.failed(problem);
 			}
@@ -911,7 +945,7 @@ final class ProjectLinks implements FileLinks {
 	// Edit in the sheet: opened only once it can be, so that one that went
 	// meanwhile leaves the file shown where it is. Asked for as a whole and
 	// not tapped, it opens where the user left it.
-	void edit(@NonNull LookSheet.Place place) {
+	void edit(@NonNull LookSheet.Place place, @Nullable Runnable then) {
 		boolean whole = place.marked() < 0 && place.line() == 0 &&
 				place.column() == 0;
 		loadToShow(place.path(), problem -> {
@@ -919,7 +953,7 @@ final class ProjectLinks implements FileLinks {
 				host.failed(problem);
 			} else {
 				open(place.path(), whole ? 0 : place.line() + 1,
-						place.column(), null);
+						place.column(), then);
 			}
 		});
 	}

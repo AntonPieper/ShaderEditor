@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
@@ -76,7 +77,7 @@ final class WordUses {
 
 		// As jump, to another file, shown over this one: see FileLinks.look.
 		void look(@NonNull String file, int line, int column,
-				@Nullable String note);
+				@Nullable String note, @Nullable LookSheet.Origin from);
 
 		void refocus(boolean keyboard);
 
@@ -688,18 +689,25 @@ final class WordUses {
 		return places;
 	}
 
-	// The key back shows the sheet again, in a folder.
+	// The key back shows the sheet again, in a folder; another file is shown
+	// over this one, with the list behind its arrow.
 	private void go(@NonNull WordPlaces.Place place) {
 		FileLinks links = host.links();
 		UsesSheet was = sheet;
 		String shown = links != null ? links.file().toString() : ONE;
-		host.jump(place.file().equals(shown) ? null : place.file(),
-				place.line() + 1, place.column(), () -> {
+		Runnable again = () -> {
 			if (sheet == was) {
 				back = this::find;
 				shown(host.document());
 			}
-		});
+		};
+		if (links != null && !place.file().equals(shown)) {
+			host.look(place.file(), place.line() + 1, place.column(), null,
+					new LookSheet.Origin(context().getString(R.string.uses),
+							again));
+		} else {
+			host.jump(null, place.line() + 1, place.column(), again);
+		}
 	}
 
 	private void used(@NonNull String name, @NonNull UsesSheet.Warn warn) {
