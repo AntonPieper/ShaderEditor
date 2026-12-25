@@ -395,6 +395,7 @@
 	<string name="nav_untitled">Unbenannt</string>
 	<string name="nav_open_folder">Ordner öffnen</string>
 	<string name="nav_open">Öffnen</string>
+	<string name="nav_up">Einen Ordner höher</string>
 	<string name="nav_open_folder_more">Ordner öffnen…</string>
 	<string name="nav_open_file_more">Datei öffnen…</string>
 	<string name="nav_import_zip">Zip importieren…</string>

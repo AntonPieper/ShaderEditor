@@ -200,10 +200,10 @@ public class DrawerUpTest {
 		openFile(library, host, key, "f10.frag");
 		// The first time after a start it stands at its beginning.
 		shaders(activity).open();
-		settle();
+		settle(drawer);
 		assertNull(row(browser.list(), "f49"));
 		shaders(activity).close();
-		settle();
+		settle(drawer);
 		Listing listed = browser.listing();
 
 		openFile(library, host, key, "f49.frag");
@@ -242,18 +242,18 @@ public class DrawerUpTest {
 		until("the files in the list", () -> lists(browser, "f69.frag"));
 		openFile(library, host, key, "f40.frag");
 		shaders(activity).open();
-		settle();
+		settle(drawer);
 		browser.list().scrollToPosition(browser.list().getAdapter()
 				.getItemCount() - 1);
-		settle();
+		settle(drawer);
 		// As Delete of the open file's row does first.
 		host.onCloseOpen();
-		settle();
+		settle(drawer);
 		int before = first(browser);
 		shaders(activity).close();
-		settle();
+		settle(drawer);
 		shaders(activity).open();
-		settle();
+		settle(drawer);
 		assertEquals(before, first(browser));
 	}
 
@@ -262,8 +262,13 @@ public class DrawerUpTest {
 				.shaders();
 	}
 
-	private static void settle() {
+	// What is read for the list is there too: under load it came later, and
+	// the list was made again in the middle of the test.
+	private static void settle(NavigationDrawer drawer) {
 		for (int i = 0; i < 20; ++i) {
+			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+					"QUEUE"));
+			Screens.finish(ReflectionHelpers.getField(drawer, "listings"));
 			InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 			ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
 		}

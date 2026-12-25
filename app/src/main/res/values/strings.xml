@@ -397,6 +397,7 @@
 	<string name="nav_unsaved_mark" translatable="false">•</string>
 	<string name="nav_open_folder">Open folder</string>
 	<string name="nav_open">Open</string>
+	<string name="nav_up">One folder up</string>
 	<string name="nav_open_folder_more">Open folder…</string>
 	<string name="nav_open_file_more">Open file…</string>
 	<string name="nav_import_zip">Import a zip…</string>

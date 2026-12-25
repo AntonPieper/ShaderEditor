@@ -1,0 +1,40 @@
+<!-- The field, in the buttons' place while a file is searched for -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/navigation_search_bar"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_gravity="center_vertical"
+	android:gravity="center_vertical"
+	android:orientation="horizontal"
+	android:visibility="gone">
+
+	<ImageButton
+		android:id="@+id/navigation_search_close"
+		android:layout_width="@dimen/se_tap_target"
+		android:layout_height="@dimen/se_tap_target"
+		android:background="@drawable/ripple_button"
+		android:contentDescription="@string/nav_search_close"
+		android:src="@drawable/ic_close"
+		app:tint="?attr/colorOnSurface" />
+
+	<EditText
+		android:id="@+id/navigation_search_field"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_marginVertical="4dp"
+		android:layout_marginEnd="4dp"
+		android:layout_weight="1"
+		android:background="@drawable/navigation_search_field"
+		android:hint="@string/nav_search_hint"
+		android:imeOptions="actionGo|flagNoExtractUi"
+		android:importantForAutofill="no"
+		android:inputType="text|textNoSuggestions|textVisiblePassword"
+		android:minHeight="@dimen/se_tap_target"
+		android:paddingHorizontal="12dp"
+		android:singleLine="true"
+		android:textAppearance="?attr/textAppearanceBodyLarge"
+		android:textColor="?attr/colorOnSurface"
+		android:textColorHint="?attr/colorOnSurfaceVariant" />
+</LinearLayout>
