@@ -56,8 +56,8 @@ public class OthersTest {
 				names.add(name);
 			}
 		}
-		assertEquals(32, names.size());
-		assertEquals(32, new HashSet<>(names).size());
+		assertEquals(36, names.size());
+		assertEquals(36, new HashSet<>(names).size());
 	}
 
 	// What stood when one came: likes decide, whoever made it.

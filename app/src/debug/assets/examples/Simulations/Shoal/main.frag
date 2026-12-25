@@ -3,8 +3,9 @@ precision highp float;
 
 /// A shoal of fish in shallow water.
 ///
-/// Put a finger in: the fish part around it and close behind it again. swim.frag moves them, crowd.vert lets them feel
-/// each other, fish.vert draws them; here is the water.
+/// Put a finger in: the fish part around it and close behind it again.
+/// swim.frag moves them, crowd.vert lets them feel each other, fish.vert
+/// draws them; here is the water.
 
 #pragma se input "fish.frag" filter=linear
 uniform sampler2D fish; // the fish alone; alpha is 0 between them
