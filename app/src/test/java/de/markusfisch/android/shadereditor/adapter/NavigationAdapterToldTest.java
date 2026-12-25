@@ -1,6 +1,9 @@
 package de.markusfisch.android.shadereditor.adapter;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -10,16 +13,19 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.os.Looper;
+import android.util.LruCache;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -53,6 +59,7 @@ public class NavigationAdapterToldTest {
 	public final Screens screens = new Screens();
 
 	private final List<String> told = new ArrayList<>();
+	private final List<CountDownLatch> held = new ArrayList<>();
 	private NavigationAdapter adapter;
 	private RecyclerView list;
 	private int layouts;
@@ -287,19 +294,8 @@ public class NavigationAdapterToldTest {
 	// and its name is not set again.
 	@Test
 	public void aPictureThatArrivesLaysNothingOut() throws Exception {
-		CountDownLatch held = new CountDownLatch(1);
-		ThreadPoolExecutor decoders = ReflectionHelpers.getStaticField(
-				NavigationAdapter.class, "DECODERS");
-		int threads = decoders.getCorePoolSize();
-		for (int i = 0; i < threads; ++i) {
-			decoders.execute(() -> {
-				try {
-					held.await();
-				} catch (InterruptedException e) {
-					throw new AssertionError(e);
-				}
-			});
-		}
+		ThreadPoolExecutor decoders = decoders();
+		CountDownLatch held = hold();
 		List<Item> items = new ArrayList<>();
 		for (int i = 0; i < 12; ++i) {
 			items.add(item("s" + i, "s" + i, png(i)));
@@ -334,6 +330,171 @@ public class NavigationAdapterToldTest {
 
 		assertEquals(List.of("changed 0+1"), told);
 		assertEquals("untouched", name.getText().toString());
+	}
+
+	// As after a shader ran: the one it had stands while the new one is
+	// decoded.
+	@Test
+	public void aTileKeepsItsPictureUntilTheNewOneIsThere() throws Exception {
+		show(List.of(item("s", "s", png(1))));
+		awaitDecoders(decoders());
+		Bitmap old = shown(0);
+		CountDownLatch held = hold();
+
+		adapter.setItems(List.of(item("s", "s", png(2))), true, null);
+		idle();
+
+		assertSame(old, shown(0));
+		held.countDown();
+		awaitDecoders(decoders());
+		assertNotSame(old, shown(0));
+	}
+
+	// As one that left the cache for others.
+	@Test
+	public void aTileBoundAgainKeepsThePictureTheCacheLost() throws Exception {
+		show(List.of(item("s", "s", png(1))));
+		awaitDecoders(decoders());
+		Bitmap old = shown(0);
+		CountDownLatch held = hold();
+		bitmaps.evictAll();
+
+		adapter.notifyItemChanged(0, "again");
+		idle();
+
+		assertSame(old, shown(0));
+		held.countDown();
+		awaitDecoders(decoders());
+	}
+
+	@Test
+	public void aTileWhoseNewPictureIsNoneShowsTheEmptyFrame()
+			throws Exception {
+		show(List.of(item("s", "s", png(1))));
+		awaitDecoders(decoders());
+
+		adapter.setItems(List.of(item("s", "s", new byte[]{1, 2, 3})), true,
+				null);
+		idle();
+		awaitDecoders(decoders());
+
+		assertNull(shown(0));
+	}
+
+	@Test
+	public void aTileThatLosesItsPictureShowsNone() throws Exception {
+		show(List.of(item("s", "s", png(1))));
+		awaitDecoders(decoders());
+
+		adapter.setItems(List.of(item("s", "s", null)), true, null);
+		idle();
+
+		assertNull(shown(0));
+	}
+
+	// Two folders may each have a file of one name.
+	@Test
+	public void aTileOfSomethingElseShowsNoOldPicture() throws Exception {
+		show(List.of(item("s", "s", png(1))));
+		awaitDecoders(decoders());
+		CountDownLatch held = hold();
+
+		adapter.setOf("another folder");
+		adapter.setItems(List.of(item("s", "s", png(2))), true, null);
+		idle();
+
+		assertNull(shown(0));
+		held.countDown();
+		awaitDecoders(decoders());
+	}
+
+	@Test
+	public void aFolderTileKeepsThePictureThatIsReplaced() throws Exception {
+		show(List.of(folder(png(1), png(2))));
+		awaitDecoders(decoders());
+		List<Bitmap> old = folderShows();
+		CountDownLatch held = hold();
+
+		adapter.setItems(List.of(folder(png(1), png(3))), true, null);
+		idle();
+
+		assertEquals(old, folderShows());
+		held.countDown();
+		awaitDecoders(decoders());
+		assertSame(old.get(0), folderShows().get(0));
+		assertNotSame(old.get(1), folderShows().get(1));
+	}
+
+	// One of them cannot be read: the others show, and its place is free.
+	@Test
+	public void aFolderTileLeavesThePlaceOfAPictureThatIsNoneFree()
+			throws Exception {
+		show(List.of(folder(png(1), png(2))));
+		awaitDecoders(decoders());
+
+		adapter.setItems(List.of(folder(png(1), new byte[]{1, 2, 3})), true,
+				null);
+		idle();
+		awaitDecoders(decoders());
+
+		assertNotNull(folderShows().get(0));
+		assertNull(folderShows().get(1));
+	}
+
+	@Nullable
+	private Bitmap shown(int at) {
+		ImageView picture = list.getChildAt(at)
+				.findViewById(R.id.navigation_picture);
+		return picture.getDrawable() instanceof BitmapDrawable drawable
+				? drawable.getBitmap()
+				: null;
+	}
+
+	private List<Bitmap> folderShows() {
+		ImageView picture = list.getChildAt(0)
+				.findViewById(R.id.navigation_picture);
+		return ReflectionHelpers.getField(picture.getDrawable(), "pictures");
+	}
+
+	private static Item folder(byte[]... pngs) {
+		List<Row> files = new ArrayList<>();
+		for (int i = 0; i < pngs.length; ++i) {
+			files.add(item("s" + i, "s" + i, pngs[i]).row());
+		}
+		return new Item(null, -1, false, new Row("folder", Row.Kind.FOLDER,
+				new Row.Picture(Row.Picture.Icon.FOLDER, null, 0, false,
+						false, false, Row.Picture.Spoken.FOLDER, "2 shaders",
+						new Row.Inside(true, true, null, files)),
+				"folder", "2 shaders", 0, null, Set.of(), Set.of()), true,
+				false, Set.of(), Tap.ENTER, null);
+	}
+
+	private static ThreadPoolExecutor decoders() {
+		return ReflectionHelpers.getStaticField(NavigationAdapter.class,
+				"DECODERS");
+	}
+
+	// Also where a test failed: the decoders are all tests'.
+	@After
+	public void letGo() {
+		held.forEach(CountDownLatch::countDown);
+	}
+
+	// Keeps every decoder busy until the latch is counted down.
+	private CountDownLatch hold() {
+		CountDownLatch latch = new CountDownLatch(1);
+		held.add(latch);
+		ThreadPoolExecutor decoders = decoders();
+		for (int i = 0; i < decoders.getCorePoolSize(); ++i) {
+			decoders.execute(() -> {
+				try {
+					latch.await();
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
+			});
+		}
+		return latch;
 	}
 
 	private static void awaitDecoders(ThreadPoolExecutor decoders)
@@ -373,12 +534,14 @@ public class NavigationAdapterToldTest {
 	}
 
 	private NavigationAdapter.Images images;
+	private LruCache<NavigationAdapter.Decoded, Bitmap> bitmaps;
 
 	private void show(List<Item> items) {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
-		adapter = new NavigationAdapter(NavigationAdapter.bitmaps(),
+		bitmaps = NavigationAdapter.bitmaps();
+		adapter = new NavigationAdapter(bitmaps,
 				(NavigationAdapter.Listener) Proxy.newProxyInstance(
 						getClass().getClassLoader(),
 						new Class<?>[]{NavigationAdapter.Listener.class},
