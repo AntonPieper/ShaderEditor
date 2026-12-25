@@ -58,6 +58,21 @@ public final class Document {
 		// Shows what hides any of the lines from from to to; false if
 		// nothing does.
 		boolean open(int from, int to);
+
+		// Whether erasing from from to to is not for the document to do.
+		default boolean guards(Text text, int from, int to) {
+			return open(text.lineOf(from), text.lineOf(to));
+		}
+
+		// Where a move to anchor and head goes in lines that are written
+		// in as something else; null for elsewhere.
+		default Selection inside(int anchor, int head, boolean forward) {
+			return null;
+		}
+
+		// Before a line break or several lines come in at the selection.
+		default void breaks() {
+		}
 	}
 
 	public interface Listener {
@@ -363,7 +378,12 @@ public final class Document {
 	// or back: over lines that are hidden, to the side it moves to, which may
 	// be an end of the text. A selection takes such lines whole.
 	public void move(int anchor, int head, boolean forward) {
-		if (folds != null) {
+		Selection inside = folds == null ? null
+				: folds.inside(anchor, head, forward);
+		if (inside != null) {
+			anchor = inside.anchor();
+			head = inside.head();
+		} else if (folds != null) {
 			boolean caret = anchor == head;
 			head = shown(head, forward);
 			anchor = caret ? head : whole(anchor, anchor > head);
@@ -407,8 +427,14 @@ public final class Document {
 	// Whether erasing from from to to would take what is hidden, unseen: it
 	// is shown instead.
 	public boolean hides(int from, int to) {
-		return folds != null && from < to &&
-				folds.open(text.lineOf(from), text.lineOf(to));
+		return folds != null && from < to && folds.guards(text, from, to);
+	}
+
+	// Before a line break comes in at the selection.
+	void breaks() {
+		if (folds != null) {
+			folds.breaks();
+		}
 	}
 
 	// Before text comes in at a caret that stands outside of hidden lines the
@@ -418,7 +444,8 @@ public final class Document {
 		int at = selection.head();
 		int line = this.text.lineOf(at);
 		if (folds == null || !selection.isEmpty() || text.length() == 0 ||
-				folds.shown(line, true) == line) {
+				folds.shown(line, true) == line ||
+				folds.inside(at, at, true) != null) {
 			return false;
 		}
 		beginBatch();
@@ -448,6 +475,9 @@ public final class Document {
 		try {
 			if (from == to && from == selection.head() && makeRoom(text)) {
 				from = to = selection.head();
+			}
+			if (text.lineCount() > 1) {
+				breaks();
 			}
 			return edit(from, to, text, bytes, typed);
 		} finally {

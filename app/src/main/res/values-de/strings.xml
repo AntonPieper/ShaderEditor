@@ -643,6 +643,9 @@
 	<string name="look_up">Doku</string>
 	<string name="a11y_look_up">Doku zu %1$s</string>
 	<string name="a11y_doc_source">Quelltext zeigen</string>
+	<string name="a11y_doc_write">hier schreiben</string>
+	<string name="a11y_comment_lines">Kommentar zeigen, wie er in der Datei steht</string>
+	<string name="a11y_comment_set">Kommentar gesetzt zeigen</string>
 	<string name="a11y_code_line">Zeile %1$d von %2$d</string>
 	<string name="a11y_code_line_error">Zeile %1$d von %2$d, Fehler</string>
 	<string name="a11y_code_line_warning">Zeile %1$d von %2$d, Warnung</string>

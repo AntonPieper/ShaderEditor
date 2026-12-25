@@ -11,7 +11,10 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Application;
+import android.graphics.SurfaceTexture;
+import android.os.Handler;
 import android.os.Looper;
+import android.util.Size;
 
 import androidx.annotation.NonNull;
 import androidx.camera.core.CameraSelector;
@@ -219,6 +222,100 @@ public class CameraRestTest {
 		listener.heard(error);
 		assertFalse(listener.takeOpened());
 		assertNotNull(listener.takeFailure());
+	}
+
+	// The picture that asked for the camera takes it at once, while the one
+	// that had it, such as the wallpaper, still draws.
+	@Test
+	public void aDisplacedCameraIsNotReadAnyMore() {
+		var listener = new CameraListener(1,
+				CameraSelector.LENS_FACING_BACK, 8, 4, 0, application,
+				arbiter) {
+			@NonNull
+			@Override
+			ListenableFuture<ProcessCameraProvider> startCameraX() {
+				return new NoAnswer();
+			}
+		};
+		allow();
+		listener.register(owner, () -> ++asked);
+		idle();
+		assertTaken();
+		var texture = new Stream();
+		listener.follow(texture, new Size(8, 4));
+		texture.announce();
+		assertTrue(listener.update());
+		assertEquals(1, texture.updates);
+		arbiter.request(new CameraArbiter.Client() {
+			@Override
+			public void acquire() {
+			}
+
+			@Override
+			public void release() {
+			}
+		});
+		// Its last picture stands.
+		assertTrue(listener.update());
+		assertEquals(1, texture.updates);
+	}
+
+	@Test
+	public void aFrameNotTakenIsNoPictureOfTheNextStream() {
+		int[] told = new int[1];
+		listener.setOnPicture(() -> ++told[0]);
+		var first = new Stream();
+		listener.follow(first, new Size(8, 4));
+		first.announce();
+		assertEquals(1, told[0]);
+		var second = new Stream();
+		listener.follow(second, new Size(8, 4));
+		assertFalse(listener.update());
+		// Announced before the change, told after it.
+		first.announce();
+		assertEquals(1, told[0]);
+		assertFalse(listener.update());
+		second.announce();
+		assertEquals(2, told[0]);
+		assertTrue(listener.update());
+	}
+
+	// CameraX that is still starting.
+	private static final class NoAnswer
+			extends FutureTask<ProcessCameraProvider>
+			implements ListenableFuture<ProcessCameraProvider> {
+		NoAnswer() {
+			super(() -> null);
+		}
+
+		@Override
+		public void addListener(@NonNull Runnable listener,
+				@NonNull Executor executor) {
+		}
+	}
+
+	private static final class Stream extends SurfaceTexture {
+		int updates;
+		private OnFrameAvailableListener listener;
+
+		Stream() {
+			super(1);
+		}
+
+		void announce() {
+			listener.onFrameAvailable(this);
+		}
+
+		@Override
+		public void setOnFrameAvailableListener(
+				OnFrameAvailableListener listener, Handler handler) {
+			this.listener = listener;
+		}
+
+		@Override
+		public void updateTexImage() {
+			++updates;
+		}
 	}
 
 	private void allow() {

@@ -647,6 +647,9 @@
 	<string name="look_up">Look up</string>
 	<string name="a11y_look_up">Look up %1$s</string>
 	<string name="a11y_doc_source">show the source</string>
+	<string name="a11y_doc_write">write here</string>
+	<string name="a11y_comment_lines">Show the comment as it is in the file</string>
+	<string name="a11y_comment_set">Show the comment set as a page</string>
 	<string name="a11y_code_line">Line %1$d of %2$d</string>
 	<string name="a11y_code_line_error">Line %1$d of %2$d, error</string>
 	<string name="a11y_code_line_warning">Line %1$d of %2$d, warning</string>
