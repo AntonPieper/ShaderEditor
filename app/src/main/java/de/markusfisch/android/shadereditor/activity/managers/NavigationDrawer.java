@@ -2688,6 +2688,9 @@ public class NavigationDrawer implements ShaderList {
 		Snackbar bar = Message.make(activity, message, Snackbar.LENGTH_LONG)
 				.setAction(R.string.undo, v -> {
 					forgetTap();
+					// A screen reader's tap is no touch: what Undo tells is
+					// an answer all the same.
+					Message.letGo();
 					undo.run();
 				});
 		if (gone != null) {

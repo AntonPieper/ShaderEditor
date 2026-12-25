@@ -157,7 +157,9 @@ final class FolderChooser {
 					@Override
 					public void onGo(@NonNull Level to) {
 						if (gone != null && !to.equals(asked)) {
-							refused.setVisibility(View.GONE);
+							if (!busy) {
+								refused.setVisibility(View.GONE);
+							}
 							end();
 						}
 					}
