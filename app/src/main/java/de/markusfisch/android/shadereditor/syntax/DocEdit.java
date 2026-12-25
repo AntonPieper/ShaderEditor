@@ -943,17 +943,19 @@ public final class DocEdit {
 	}
 
 	/**
-	 * What typing at at still needs once a word is whole, else null: a line
-	 * wider than any other, and than wide, is broken before a word of it.
-	 * wide is what widest said before anything was typed.
+	 * What typing at at in was, or null, still needs once a word is whole,
+	 * else null. A line wider than any other, and than wide, hands what is
+	 * too much on to the next line of its paragraph, that one to the next,
+	 * until one has room; the last begins a new one, with two words at least.
+	 * For one word alone see fill. wide is what widest said before anything
+	 * was typed.
 	 */
-	public Edit tidy(int at, int wide) {
+	public Edit tidy(int at, int wide, DocEdit was) {
 		int n = lineOf(at);
 		if (n < first || n > last || at < words[n] || at > end[n]) {
 			return null;
 		}
 		String line = line(n);
-		int inLine = at - words[n];
 		if (isEmpty() && !block) {
 			// The blank behind the slashes is there already.
 			return line.length() == 1 && count == 1
@@ -973,21 +975,157 @@ public final class DocEdit {
 				kinds[n] == Kind.BLANK) {
 			return null;
 		}
-		Lead lead = lead(line, kinds[n], units[n] == n);
-		int gap = gap(line, lead.least, Math.max(wide,
-				width(n)));
-		if (gap < 0) {
+		// Lines that came whole stay as they came.
+		Edit edit = was != null && was.count == count ? fill(at, wide, was)
+				: null;
+		return edit != null ? edit
+				: filled(n, false, at, Math.max(wide, width(n)));
+	}
+
+	/**
+	 * What an edit at at of was still needs once a word is whole, else null:
+	 * a line it left with one word takes in those of the next, or goes on the
+	 * one above if it is the last. wide is as for tidy.
+	 */
+	public Edit fill(int at, int wide, DocEdit was) {
+		int n = lineOf(at);
+		if (n < first || n > last || at < words[n] || at > end[n] ||
+				NEW_TAG.matcher(line(n)).matches() || !isOneWord(n) ||
+				was.hadOneWord(n, this)) {
 			return null;
 		}
-		int next = gap;
-		while (line.charAt(next) == ' ') {
-			++next;
+		int width = Math.max(wide, width(n));
+		return flows(n) ? filled(n, true, at, width)
+				: n > first && flows(n - 1)
+				? filled(n - 1, true, at, width) : null;
+	}
+
+	private boolean isOneWord(int n) {
+		return kinds[n] != null && kinds[n] != Kind.CODE &&
+				kinds[n] != Kind.HEADING &&
+				countWords(line(n), lead(n).least) == 1;
+	}
+
+	// Whether line n of now was one word already, or is one that was there,
+	// above or below what was edited.
+	private boolean hadOneWord(int n, DocEdit now) {
+		String line = now.line(n).trim();
+		int below = n + count - now.count;
+		return n < count && line(n).trim().equals(line) ||
+				below > -1 && below < count &&
+						line(below).trim().equals(line) ||
+				below == n && isOneWord(n);
+	}
+
+	private static int countWords(String line, int from) {
+		String words = line.substring(Math.min(from, line.length())).trim();
+		return words.isEmpty() ? 0 : words.split("\\s+").length;
+	}
+
+	private Lead lead(int n) {
+		return lead(line(n), kinds[n], units[n] == n);
+	}
+
+	// Whether the text of line n goes on in the next line.
+	private boolean flows(int n) {
+		return n < last && (kinds[n].goesOn() && units[n + 1] == units[n] ||
+				kinds[n] == Kind.QUOTE && kinds[n + 1] == Kind.QUOTE &&
+						isQuoted(n) && isQuoted(n + 1));
+	}
+
+	// Whether there is only text behind the mark of a quote.
+	private boolean isQuoted(int n) {
+		return kindOf(line(n).substring(lead(n).least)) == Kind.PARAGRAPH;
+	}
+
+	// The lines from n on with no more in each than width has room for; with
+	// joins the words of the one below come up to n first. Null for no change.
+	private Edit filled(int n, boolean joins, int at, int width) {
+		StringBuilder sb = new StringBuilder();
+		String line = line(n);
+		Lead lead = lead(n);
+		int own = lineOf(at);
+		int column = own == n ? at - words[n] : -1;
+		int caret = at;
+		int k = n;
+		if (joins) {
+			String below = line(++k).substring(lead(k).least);
+			String above = joined(line, column, below);
+			if (own == k) {
+				column = above.length() - below.length() +
+						Math.max(0, at - words[k] - lead(k).least);
+			}
+			line = above;
 		}
-		String text = "\n" + prefix(n) + lead.further;
-		int shift = text.length() - (next - gap);
-		return new Edit(words[n] + gap, words[n] + next, text,
-				inLine <= gap ? at : inLine < next
-						? words[n] + gap + text.length() : at + shift);
+		for (int gap; (gap = gap(line, lead.least, width)) > -1; ) {
+			boolean flows = flows(k);
+			gap = flows ? gap : withTwoWords(line, lead, gap, width);
+			int next = gap;
+			while (line.charAt(next) == ' ') {
+				++next;
+			}
+			if (column > -1 && column <= gap) {
+				caret = words[n] + sb.length() + column;
+				column = -1;
+			}
+			String rest = line.substring(next);
+			column = column < 0 ? -1 : Math.max(0, column - next);
+			sb.append(line, 0, gap);
+			String further = lead.further;
+			if (flows) {
+				String mark = s.substring(end[k], words[k + 1]);
+				sb.append(mark).append(mark.endsWith(" ") ||
+						mark.endsWith("\t") ? "" : " ");
+				lead = lead(++k);
+				further = line(k).substring(0, lead.least);
+				rest = joined(rest, column, line(k).substring(lead.least));
+			} else {
+				sb.append("\n").append(prefix(n));
+				lead = new Lead(further.length(), further);
+			}
+			line = further + rest;
+			column += column < 0 ? 0 : further.length();
+		}
+		caret = column < 0 ? caret : words[n] + sb.length() + column;
+		sb.append(line);
+		return changed(words[n], end[k], sb.toString(), caret);
+	}
+
+	// Two lines as one. A caret behind a blank at the end of the first stays
+	// behind it, and the next word typed there is still one by itself.
+	private static String joined(String line, int column, String below) {
+		boolean apart = !line.isEmpty() && line.charAt(line.length() - 1) <= ' ' &&
+				column != line.length();
+		return line + (apart || below.isEmpty() ? "" : " ") + below;
+	}
+
+	// gap, or the one before it where only one word would be behind.
+	private static int withTwoWords(String line, Lead lead, int gap,
+			int width) {
+		int before = countWords(line, gap) > 1 ? -1
+				: gap(line, lead.least, gap - 1);
+		return before > -1 && before < gap &&
+				countWords(line.substring(0, before), lead.least) > 1 &&
+				lead.further.length() + line.substring(before).trim()
+						.length() <= width ? before : gap;
+	}
+
+	// Only what differs of text in the place of what is from from to to.
+	private Edit changed(int from, int to, String text, int caret) {
+		int length = text.length();
+		int head = 0;
+		while (head < length && from + head < to &&
+				s.charAt(from + head) == text.charAt(head)) {
+			++head;
+		}
+		int tail = 0;
+		while (tail < length - head && to - tail > from + head &&
+				s.charAt(to - tail - 1) == text.charAt(length - tail - 1)) {
+			++tail;
+		}
+		return head + tail == length && from + head == to - tail ? null
+				: new Edit(from + head, to - tail,
+						text.substring(head, length - tail), caret);
 	}
 
 	/** How wide a line may be: as the widest one is, and at least WIDTH. */
@@ -999,7 +1137,7 @@ public final class DocEdit {
 	private int width(int n) {
 		int width = WIDTH;
 		for (int k = first; k <= last; ++k) {
-			width = k == n ? width : Math.max(width, end[k] - words[k]);
+			width = k == n ? width : Math.max(width, trimmed(line(k)));
 		}
 		return width;
 	}
@@ -1038,14 +1176,19 @@ public final class DocEdit {
 		return new Lead(0, "");
 	}
 
+	private static int trimmed(String line) {
+		int length = line.length();
+		while (length > 0 && line.charAt(length - 1) <= ' ') {
+			--length;
+		}
+		return length;
+	}
+
 	// Where line is broken so that what is before is at most width wide, or
 	// else as early as it can be; behind least and before a word that begins
 	// nothing else. -1 where it is not too wide or has no such place.
 	private static int gap(String line, int least, int width) {
-		int trimmed = line.length();
-		while (trimmed > 0 && line.charAt(trimmed - 1) <= ' ') {
-			--trimmed;
-		}
+		int trimmed = trimmed(line);
 		int gap = -1;
 		for (int i = least + 1; trimmed > width && i < trimmed; ++i) {
 			if (line.charAt(i) != ' ' || line.charAt(i - 1) == ' ' ||

@@ -427,8 +427,7 @@ public class WrittenDocsTest {
 		type(keyboard, " Saum und noch vielen Worten");
 		String[] lines = text().split("\n");
 		assertEquals("/// Ein Kreis mit weichem Saum und noch", lines[2]);
-		assertEquals("/// vielen Worten", lines[3]);
-		assertEquals("/// Rand", lines[4]);
+		assertEquals("/// vielen Worten Rand", lines[3]);
 		assertEquals(text().indexOf("Worten") + 6,
 				document.selection().head());
 	}
@@ -672,7 +671,8 @@ public class WrittenDocsTest {
 		int last = start(5);
 		document.select(last, last + 3);
 		keyboard().commitText("x", 1);
-		is("/// a\n///\n/// b\n/// x\n");
+		// No line of its own for one word.
+		is("/// a\n///\n/// b x\n");
 	}
 
 	@Test
@@ -803,7 +803,7 @@ public class WrittenDocsTest {
 		}
 		keyboard.commitText("herumgelegt", 1);
 		keyboard.commitText(" ", 1);
-		isAt("/// Ein Kreis mit weichem Saum um ihn\n/// herumgelegt |\n");
+		isAt("/// Ein Kreis mit weichem Saum um\n/// ihn herumgelegt |\n");
 	}
 
 	@Test
