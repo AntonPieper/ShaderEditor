@@ -610,6 +610,7 @@
 	<string name="a11y_look_up">Look up %1$s</string>
 	<string name="a11y_code_line">Line %1$d of %2$d</string>
 	<string name="a11y_code_line_error">Line %1$d of %2$d, error</string>
+	<string name="a11y_code_line_warning">Line %1$d of %2$d, warning</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">Built-in function</string>
 	<string name="docs_builtin_type">Built-in type</string>
@@ -768,7 +769,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">error</string>
 	<string name="passes_warning">warning</string>
-	<string name="unset_global">Nothing gives %1$s a value, so what it holds is open; write = %2$s</string>
+	<string name="unset_global">%1$s has no value: write = %2$s; its content is undefined</string>
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
 	<string name="passes_microphone">Microphone</string>

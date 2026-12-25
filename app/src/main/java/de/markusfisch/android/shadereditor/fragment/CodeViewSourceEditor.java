@@ -813,6 +813,11 @@ final class CodeViewSourceEditor {
 		this.errors = errors;
 	}
 
+	/** See LineMarks.awaits. */
+	public void awaitsWarnings(boolean warnings) {
+		marks.awaits(warnings);
+	}
+
 	/** Mark the lines of the errors last set, and no others. */
 	public void markErrors() {
 		marks.set(document.revision(), errors);
@@ -897,7 +902,7 @@ final class CodeViewSourceEditor {
 	/** Return the fixes the row of the line of error, of those last set, offers. */
 	@NonNull
 	public List<CodeView.Fix> fixes(@NonNull ProjectDiagnostic error) {
-		// The marks keep no message of a warning.
+		// By the message: an error on its line leaves it no row.
 		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
 			return fixes.ofWarning(error.message());
 		}
