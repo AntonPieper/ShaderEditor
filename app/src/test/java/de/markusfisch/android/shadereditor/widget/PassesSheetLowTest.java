@@ -39,12 +39,14 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.RateEvents;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.PassPicture;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
@@ -545,6 +547,35 @@ public class PassesSheetLowTest {
 				? Bitmap.createBitmap(all, seen.left, seen.top,
 				seen.width(), seen.height())
 				: all;
+	}
+
+	// The rate changes about every second: a screen reader on it is not
+	// told of each, and reads it anew when it comes to it.
+	@Test
+	public void theRateIsNotSpokenAsItChanges() {
+		open(rows(0, List.of(), "main.frag"));
+		TextView says = activity.findViewById(R.id.passes_frame);
+		var events = RateEvents.of(says);
+		say("58 fps");
+		assertTrue(events.told(says));
+		assertTrue(says.performAccessibilityAction(
+				AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+		events.count = 0;
+		for (int i = 0; i < 5; ++i) {
+			say((50 + i) + " fps");
+		}
+		assertEquals("54 fps", says.getText().toString());
+		assertEquals(0, events.count);
+		assertFalse(events.told(says));
+		// The frame it rests at is told.
+		activity.findViewById(R.id.passes_pause).performClick();
+		ShadowLooper.shadowMainLooper().idleFor(Duration.ofSeconds(1));
+		assertTrue(events.told(says));
+	}
+
+	private void say(String next) {
+		rate.accept(next);
+		ShadowLooper.shadowMainLooper().idleFor(Duration.ofSeconds(1));
 	}
 
 	@Test

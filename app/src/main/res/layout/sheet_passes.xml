@@ -45,7 +45,7 @@
 			<!-- The frame rate now, while paused the frame drawn last. As
 				wide as the word or a high number of a frame, so that a new one
 				lays nothing out. -->
-			<TextView
+			<de.markusfisch.android.shadereditor.widget.RateText
 				android:id="@+id/passes_frame"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"

@@ -61,7 +61,7 @@ of the end it goes to, and what is still on the way stands in it. -->
 			android:textFontWeight="500"
 			android:textSize="19sp" />
 
-		<TextView
+		<de.markusfisch.android.shadereditor.widget.RateText
 			android:id="@+id/bar_line"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"

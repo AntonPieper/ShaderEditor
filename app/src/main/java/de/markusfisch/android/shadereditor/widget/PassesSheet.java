@@ -489,7 +489,7 @@ public final class PassesSheet {
 	// What runs, for a pause to be of it alone.
 	private Object running;
 	private final View restart;
-	private final TextView frame;
+	private final RateText frame;
 	// The render size at the quality chosen, and the steps of both.
 	private final TextView renderText;
 	private final StepRow qualities;
@@ -1556,9 +1556,10 @@ public final class PassesSheet {
 
 	// "58 fps", or while paused, where Step changes it, the frame.
 	private void renderFrame() {
-		say(frame, state.runs() && state.paused
+		frame.say(state.runs() && state.paused
 				? activity.getString(R.string.passes_frame, state.frame)
-				: state.runs() && rate != null ? rate.toString() : "\u2013");
+				: state.runs() && rate != null ? rate : "\u2013",
+				state.runs() && !state.paused && rate != null);
 	}
 
 	// The render size the passes' sizes are shares of, and the steps of it.

@@ -18,7 +18,7 @@
 		android:textAppearance="?attr/textAppearanceTitleLarge"
 		android:textColor="?attr/colorOnSurface" />
 
-	<TextView
+	<de.markusfisch.android.shadereditor.widget.RateText
 		android:id="@+id/list_line"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
