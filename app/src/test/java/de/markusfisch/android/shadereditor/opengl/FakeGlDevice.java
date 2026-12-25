@@ -460,6 +460,33 @@ class FakeGlDevice extends GlDevice {
 		calls.add("drawArrays " + target());
 	}
 
+	// Draws no samples, so a query says what a test wants: that some were.
+	int samples = 1;
+
+	@Override
+	int createQuery() {
+		return liveName("createQuery");
+	}
+
+	@Override
+	void beginQuery(int query) {
+		calls.add("beginQuery");
+	}
+
+	@Override
+	void endQuery() {
+	}
+
+	@Override
+	int queryResult(int query) {
+		return samples;
+	}
+
+	@Override
+	void deleteQuery(int query) {
+		live.remove(query);
+	}
+
 	private Map<String, float[]> record(@Nullable HostDirective.Draw drawn) {
 		var uniforms = new HashMap<String, float[]>();
 		var written = values.get(program);
