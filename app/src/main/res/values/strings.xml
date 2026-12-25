@@ -1052,7 +1052,7 @@
 	<string name="about_hide">Hide %s</string>
 	<string name="about_hide_author">Hide everything by %s</string>
 	<string name="about_back">You can undo this in Settings, under Hidden in Explore</string>
-	<string name="about_hidden">%s is hidden</string>
+	<string name="about_hidden">%s hidden</string>
 	<string name="about_hidden_author">Shaders by %s are hidden</string>
 	<string name="about_not_hidden">%s cannot be hidden now</string>
 	<string name="about_not_hidden_author">Shaders by %s cannot be hidden now</string>

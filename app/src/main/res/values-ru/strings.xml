@@ -1111,7 +1111,7 @@
 	<string name="about_hide">Скрыть %s</string>
 	<string name="about_hide_author">Скрыть всё от %s</string>
 	<string name="about_back">Вернуть можно: Настройки → Скрытое в «Обзоре»</string>
-	<string name="about_hidden">%s скрыт</string>
+	<string name="about_hidden">Скрыто: %s</string>
 	<string name="about_hidden_author">Шейдеры автора %s скрыты</string>
 	<string name="about_not_hidden">%s сейчас нельзя скрыть</string>
 	<string name="about_not_hidden_author">Шейдеры автора %s сейчас нельзя скрыть</string>
