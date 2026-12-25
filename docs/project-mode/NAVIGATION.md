@@ -895,3 +895,12 @@ Anton: "Vielleicht gibt es noch andere Stellen, die sich kombinieren und somit r
 - **Add to shader** is the one name (it was also Add input and Insert as texture). The long press on a picture or a shader no longer inserts it.
 - No **Save** in the menu and no settings **Auto save** and **Save on run**: it always saves by itself (UX 5).
 - No settings **Export tabs** and **Use tab key**: a text is shared as it is, and Tab types a tab (Escape, then Tab moves the focus).
+
+## Decisions of 2026-12-25: the menu of a file
+
+Anton's "Ja" to holding a file where one works, so that renaming another file takes 3 taps, not 5.
+
+- In the row over the code, **holding any file** shows its menu; so does a tap on the open file, which has a small arrow for it. A finger that moves first scrolls the row. The Menu key of a keyboard shows that of the open file, and a screen reader has the entries as actions of each file.
+- The entries, words and signs are choose's: **Run this file** (only for one that can run and does not), **Rename**, **Save a copy** (beside the file), **Move…**, and apart from them **Delete**. Where nothing can be changed, as with an example or a shader of somebody else, there is only **Save a copy**, of the whole shader.
+- A hold opens a menu for one file here, while in the lists it marks many: the row has no choosing.
+

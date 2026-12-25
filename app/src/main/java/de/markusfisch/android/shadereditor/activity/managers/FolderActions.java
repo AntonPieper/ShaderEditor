@@ -235,6 +235,22 @@ final class FolderActions {
 		}, listed -> save.accept(names));
 	}
 
+	/** The names in the folder of path, as storage has them now. */
+	void namesBeside(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull Consumer<List<String>> done) {
+		List<String> names = new ArrayList<>();
+		String folder = path.getFolder();
+		projects.change(key, store -> {
+			if (store.list(folder.isEmpty() ? null : ProjectPath.of(folder))
+					instanceof ProjectStore.Entries listed) {
+				for (ProjectStore.Entry entry : listed.entries()) {
+					names.add(entry.name());
+				}
+			}
+			return new ProjectStore.Done(null);
+		}, listed -> done.accept(names));
+	}
+
 	void rename(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull List<String> names,
 			@Nullable String shownAs) {

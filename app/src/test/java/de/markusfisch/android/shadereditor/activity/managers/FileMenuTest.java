@@ -1,0 +1,276 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.DialogInterface;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.Menu;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.PopupMenu;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.button.MaterialButton;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
+// A file held in the row of files, or the open one tapped, on the real screen.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35}, qualifiers = "en-rUS-w360dp-h640dp")
+public class FileMenuTest extends DrawerOnScreen {
+	private static final String TEXT = "void main() {\n" +
+			"\tgl_FragColor = vec4(1.0);\n}\n";
+
+	// Pond is open with its main shader, wide.frag, which runs.
+	private void pond() throws IOException {
+		start();
+		file("Water/Pond/shader-project.json",
+				"{\"entry\": \"wide.frag\"}", 3);
+		file("Water/Pond/wide.frag", TEXT, 3);
+		file("Water/Pond/waves.frag", TEXT, 2);
+		enter("Water");
+		shown("Pond").performClick();
+		work();
+	}
+
+	private Object extraKeys() {
+		return ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(screen, "screen"), "extraKeysManager");
+	}
+
+	private FileRow fileRow() {
+		return ReflectionHelpers.getField(extraKeys(), "files");
+	}
+
+	private View tab(String name) {
+		List<FileRow.Entry> entries = ReflectionHelpers.getField(fileRow(),
+				"entries");
+		RecyclerView list = ReflectionHelpers.getField(fileRow(), "list");
+		for (int i = 0; i < entries.size(); ++i) {
+			if (entries.get(i).name().equals(name)) {
+				list.scrollToPosition(i);
+				work();
+				RecyclerView.ViewHolder holder =
+						list.findViewHolderForAdapterPosition(i);
+				assertNotNull(holder);
+				return holder.itemView;
+			}
+		}
+		throw new AssertionError(name + " is not in the row: " + entries);
+	}
+
+	private PopupMenu menu() {
+		return ReflectionHelpers.getField(fileRow(), "menu");
+	}
+
+	private List<String> entries() {
+		Menu items = menu().getMenu();
+		List<String> titles = new ArrayList<>();
+		for (int i = 0; i < items.size(); ++i) {
+			titles.add(items.getItem(i).getTitle().toString());
+		}
+		return titles;
+	}
+
+	private void pick(int icon) {
+		PopupMenu menu = menu();
+		assertTrue(menu.getMenu().performIdentifierAction(icon, 0));
+		menu.dismiss();
+		work();
+	}
+
+	private String text(String path) throws IOException {
+		return new String(Files.readAllBytes(
+				new File(library, path).toPath()), StandardCharsets.UTF_8);
+	}
+
+	private void confirm() {
+		((AlertDialog) ShadowDialog.getLatestDialog())
+				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		work();
+	}
+
+	@Test
+	public void aHeldFileOffersWhatChooseDoesWithItAndRunningIt()
+			throws IOException {
+		pond();
+		assertTrue(tab("waves.frag").performLongClick());
+		assertEquals(List.of("Run this file", "Rename", "Save a copy",
+				"Move…", "Delete"), entries());
+		menu().dismiss();
+		// The one that runs cannot be run again.
+		assertTrue(tab("wide.frag").performLongClick());
+		assertEquals(List.of("Rename", "Save a copy", "Move…", "Delete"),
+				entries());
+		menu().dismiss();
+		// The manifest stays with its folder.
+		assertTrue(tab("shader-project.json").performLongClick());
+		assertEquals(List.of("Rename", "Save a copy", "Delete"), entries());
+	}
+
+	@Test
+	public void aTapOnTheOpenFileShowsItsMenuAndOnAnotherOpensIt()
+			throws IOException {
+		pond();
+		assertNotNull(((MaterialButton) tab("wide.frag")).getIcon());
+		assertNull(((MaterialButton) tab("waves.frag")).getIcon());
+		tab("wide.frag").performClick();
+		assertEquals(List.of("Rename", "Save a copy", "Move…", "Delete"),
+				entries());
+		menu().dismiss();
+		work();
+		tab("waves.frag").performClick();
+		work();
+		assertNull(menu());
+		assertNotNull(((MaterialButton) tab("waves.frag")).getIcon());
+		assertNull(((MaterialButton) tab("wide.frag")).getIcon());
+	}
+
+	@Test
+	public void aFingerThatMovesOpensNoMenu() throws IOException {
+		pond();
+		View tab = tab("waves.frag");
+		long down = SystemClock.uptimeMillis();
+		float x = tab.getWidth() / 2f;
+		float y = tab.getHeight() / 2f;
+		tab.dispatchTouchEvent(MotionEvent.obtain(down, down,
+				MotionEvent.ACTION_DOWN, x, y, 0));
+		float far = tab.getWidth() + 4 * ViewConfiguration.get(screen)
+				.getScaledTouchSlop();
+		tab.dispatchTouchEvent(MotionEvent.obtain(down, down + 10,
+				MotionEvent.ACTION_MOVE, far, y, 0));
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(2));
+		assertNull(menu());
+	}
+
+	@Test
+	public void aCopyHasTheTextAsItIsInTheEditor() throws IOException {
+		pond();
+		tab("waves.frag").performClick();
+		work();
+		((de.markusfisch.android.shadereditor.widget.CodeView) screen
+				.findViewById(R.id.code_view)).getDocument().replace(0, 0, de.markusfisch.android.shadereditor.editor.Text
+						.of("// typed\n"));
+		work();
+		tab("waves.frag").performLongClick();
+		pick(R.drawable.ic_content_copy);
+		assertEquals("// typed\n" + TEXT, text("Water/Pond/waves copy.frag"));
+		assertNotNull(tab("waves copy.frag"));
+	}
+
+	@Test
+	public void renameAsksForTheNameAndDeleteAsksFirst() throws IOException {
+		pond();
+		tab("waves.frag").performLongClick();
+		pick(R.drawable.ic_edit);
+		assertTrue(ShadowDialog.getLatestDialog().isShowing());
+		ShadowDialog.getLatestDialog().dismiss();
+		tab("waves.frag").performLongClick();
+		pick(R.drawable.ic_delete);
+		confirm();
+		assertTrue(!new File(library, "Water/Pond/waves.frag").exists());
+		assertEquals(2, ReflectionHelpers.<List<?>>getField(fileRow(),
+				"entries").size());
+	}
+
+	@Test
+	public void runThisFileRunsItAndStaysInTheFileThatIsOpen()
+			throws IOException {
+		pond();
+		tab("waves.frag").performLongClick();
+		pick(R.drawable.ic_play_arrow);
+		RowFiles files = ReflectionHelpers.getField(drawer, "rowFiles");
+		assertEquals(ProjectPath.of("Water/Pond/waves.frag"),
+				files.project().running());
+		assertNotNull(((MaterialButton) tab("wide.frag")).getIcon());
+	}
+
+	@Test
+	public void theMenuGoesWithItsFile() throws IOException {
+		pond();
+		tab("waves.frag").performLongClick();
+		assertNotNull(menu());
+		assertTrue(new File(library, "Water/Pond/waves.frag").delete());
+		((RowFiles) ReflectionHelpers.getField(drawer, "rowFiles")).reread();
+		work();
+		assertNull(menu());
+	}
+
+	@Test
+	public void aScreenReaderHasTheEntriesAsActions() throws IOException {
+		pond();
+		View tab = tab("waves.frag");
+		AccessibilityNodeInfo node = tab.createAccessibilityNodeInfo();
+		List<String> labels = new ArrayList<>();
+		for (AccessibilityNodeInfo.AccessibilityAction action :
+				node.getActionList()) {
+			if (action.getLabel() != null) {
+				labels.add(action.getLabel().toString());
+			}
+		}
+		assertEquals(List.of("Run this file", "Rename", "Save a copy",
+				"Move…", "Delete"), labels);
+		assertTrue(tab.performAccessibilityAction(R.drawable.ic_content_copy,
+				null));
+		work();
+		assertEquals(TEXT, text("Water/Pond/waves copy.frag"));
+	}
+
+	@Test
+	public void theMenuKeyShowsThatOfTheOpenFile() throws IOException {
+		pond();
+		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
+				KeyEvent.KEYCODE_MENU));
+		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
+				KeyEvent.KEYCODE_MENU));
+		work();
+		assertEquals(List.of("Rename", "Save a copy", "Move…", "Delete"),
+				entries());
+	}
+
+	@Test
+	public void whereNothingCanBeChangedThereIsOnlyTheCopy()
+			throws IOException {
+		start();
+		file("Water/Fixed/main.frag", TEXT, 1);
+		file("Water/Fixed/waves.frag", TEXT, 2);
+		File folder = new File(library, "Water/Fixed");
+		assertTrue(folder.setWritable(false));
+		try {
+			enter("Water");
+			shown("Fixed").performClick();
+			work();
+			tab("waves.frag").performLongClick();
+			assertEquals(List.of("Save a copy"), entries());
+		} finally {
+			assertTrue(folder.setWritable(true));
+		}
+	}
+}
