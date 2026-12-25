@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.syntax;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -87,6 +88,7 @@ public class DocEditTest {
 				}
 				int caret = edit.caret();
 				DocEdit before = lines;
+				DocEdit was = before;
 				int wide = lines.widest();
 				for (int k = 0; k < 60; ++k) {
 					lines = new DocEdit(next);
@@ -94,8 +96,12 @@ public class DocEditTest {
 							? lines.mend(before, caret) : null;
 					more = more == null && caret > -1 ? lines.guard(caret)
 							: more;
-					more = more == null && what > 1
-							? lines.tidy(caret, wide) : more;
+					if (more == null && caret > -1) {
+						more = what > 1 ? lines.tidy(caret, wide, was)
+								: was == null ? null
+								: lines.fill(caret, wide, was);
+						was = null;
+					}
 					if (more == null) {
 						break;
 					}
@@ -136,14 +142,19 @@ public class DocEditTest {
 		edit = edit != null ? edit : new DocEdit.Edit(erased, erased + 1, "",
 				erased);
 		int wide = lines.widest();
+		DocEdit was = lines;
 		for (boolean begins = true; edit != null; begins = false) {
 			s = apply(s, edit);
 			at = edit.caret();
 			DocEdit now = new DocEdit(s);
 			edit = begins ? now.mend(lines, at) : null;
 			edit = edit == null ? now.guard(at) : edit;
-			edit = edit == null && key.trim().length() > 0
-					? now.tidy(at, wide) : edit;
+			if (edit == null && at > -1) {
+				edit = key.trim().length() > 0 && !key.equals(DELETE)
+						? now.tidy(at, wide, was)
+						: was == null ? null : now.fill(at, wide, was);
+				was = null;
+			}
 		}
 		return at < 0 ? s + "|" : s.substring(0, at) + "|" + s.substring(at);
 	}
@@ -234,9 +245,136 @@ public class DocEditTest {
 		assertEquals(line + "n|", new StringBuilder(after(
 				line + "n|", "")).insert(line.length(), "n").toString());
 		DocEdit before = new DocEdit(line + "n");
-		assertEquals(null, before.tidy(line.length() + 1, before.widest()));
-		assertEquals(line.replace("the origi", "the\n/// originx|"),
+		assertEquals(null, before.tidy(line.length() + 1, before.widest(),
+				before));
+		assertEquals(line.replace(" the origi", "\n/// the originx|"),
 				after(line + "n|", "x"));
+	}
+
+	// The examples of EDITOR.md, 4.3.
+	@Test
+	public void aWordTooManyGoesOnToTheNextLine() {
+		assertEquals("the last line takes it",
+				"/// A circle with a very soft| edge that\n" +
+						"/// fades out to all sides.\n///\n/// More.",
+				after("/// A circle with a very| edge that fades\n" +
+						"/// out to all sides.\n///\n/// More.", " soft"));
+		assertEquals("as far down as there is no room, and no further",
+				"/// one two three four| five six seven eight\n" +
+						"/// nine ten eleven twelve thirteen fourteen\n" +
+						"/// fifteen sixteen\n/// end of it",
+				after("/// one two three| five six seven eight nine\n" +
+						"/// ten eleven twelve thirteen fourteen\n" +
+						"/// fifteen sixteen\n/// end of it", " four"));
+		assertEquals("a new last line has two words",
+				"/// one two three four five six seven\n" +
+						"/// eight nine|",
+				after("/// one two three four five six seven eight|",
+						" nine"));
+		assertEquals("in the marks of an item",
+				"/// - one two three four| five six seven\n" +
+						"///   eight nine ten\n/// - b",
+				after("/// - one two three| five six seven eight\n" +
+						"///   nine ten\n/// - b", " four"));
+		assertEquals("in the indent of a parameter's text",
+				"/// @param p one two three four| five six\n" +
+						"///   sevens eight",
+				after("/// @param p one two three| five six sevens\n" +
+						"///   eight", " four"));
+		assertEquals("a backslash stays at the end of its line",
+				"/// one two three four| five six seven\n" +
+						"/// eight nine\\\n/// ten",
+				after("/// one two three| five six seven eight nine\\\n" +
+						"/// ten", " four"));
+		assertEquals("a line left with one word is filled",
+				"/// one two three\n/// four| six seven\n/// eight nine",
+				after("/// one two three\n/// four 5|\n/// six seven\n" +
+						"/// eight nine", "").replace("four |", "four|"));
+	}
+
+	@Test
+	public void aLineLeftWithOneWordIsFilledFromBesideIt() {
+		assertEquals("the last goes on the one above",
+				"/// one two three |four", after(
+						"/// one two three\n/// x| four", "").replace(
+						"| four", "|four"));
+		assertEquals("behind Enter", "/// a\n///\n/// |b c d",
+				after("/// a| b\n/// c d", "\n"));
+		assertEquals("one that was there stays",
+				"/// Title:|\n/// the text of it",
+				after("/// Title|\n/// the text of it", ":"));
+		assertEquals("one too long has no other way",
+				"/// one two\n/// " + "x".repeat(50) + "|", after(
+						"/// one two\n/// " + "x".repeat(49) + "|", "x"));
+	}
+
+	// Words typed, taken and parted anywhere in a paragraph, against a list
+	// of them: none is lost or joined, no line is too wide and none has one
+	// word, and what is above the line written in stays.
+	@Test
+	public void aParagraphStaysFilled() {
+		String[][] marks = {{"/// ", "/// "}, {"/**\n * ", " * "},
+				{"\t//! ", "\t//! "}, {"/// - ", "///   "},
+				{"/// @param p ", "/// "}, {"/// > ", "/// > "}};
+		for (int seed = 0; seed < 3_000; ++seed) {
+			Random random = new Random(seed);
+			String[] mark = marks[seed % marks.length];
+			StringBuilder sb = new StringBuilder(mark[0]);
+			for (int i = 0, n = 8 + random.nextInt(40), width = 0; i < n;
+					++i) {
+				String word = "abcdefghij".substring(random.nextInt(9));
+				boolean breaks = width > 0 && width + word.length() > 36 &&
+						i < n - 1;
+				sb.append(i == 0 ? "" : breaks ? "\n" + mark[1] : " ")
+						.append(word);
+				width = (breaks ? 0 : width + 1) + word.length();
+			}
+			String s = sb + (mark[0].startsWith("/**") ? "\n */" : "");
+			int widest = new DocEdit(s).widest();
+			for (int i = 0; i < 30; ++i) {
+				DocEdit lines = new DocEdit(s);
+				int at = lines.near(random.nextInt(s.length() + 1));
+				if (lines.itemAt(at) > at || at < mark[0].length()) {
+					continue;
+				}
+				boolean types = random.nextInt(3) > 0;
+				String key = types ? new String[]{" new ", "x", " an other"}
+						[random.nextInt(3)] : "";
+				String marked = s.substring(0, at) + "|" + s.substring(at);
+				if (!types && s.charAt(at - 1) <= ' ') {
+					continue;
+				}
+				String next = after(marked, key);
+				String did = "seed " + seed + "\n" + marked + "\n[" + key +
+						"] ->\n" + next;
+				String plain = types ? marked.replace("|", key + "|")
+						: s.substring(0, at - 1) + "|" + s.substring(at);
+				assertEquals(did, read(plain), read(next));
+				int line = s.substring(0, at).split("\n", -1).length - 1;
+				String[] before = s.split("\n");
+				s = next.replace("|", "");
+				String[] all = s.split("\n");
+				for (int n = 0; n < Math.min(line - 1, all.length); ++n) {
+					assertEquals(did, before[n], all[n]);
+				}
+				DocEdit now = new DocEdit(s);
+				for (String one : all) {
+					String words = one.replaceFirst(
+							"^\\s*(//[/!]|/\\*\\*|\\*/?)\\s*[->]?", "").trim();
+					assertTrue(did, one.length() < 60 && (words.isEmpty() ||
+							words.contains(" ") || read(s).length() < 24));
+				}
+				assertTrue(did, now.widest() <=
+						Math.max(40, widest));
+			}
+		}
+	}
+
+	// Its words, with the caret between them where it is.
+	private static String read(String s) {
+		return s.replaceAll("(?m)^[\\t ]*(//[/!]|/\\*\\*|\\*/|\\*)[ \\t]*>?",
+				" ").replaceAll("\\s+", " ").replace(" |", "|")
+				.replace("| ", "|").trim();
 	}
 
 	@Test
@@ -377,13 +515,13 @@ public class DocEditTest {
 	@Test
 	public void aBlankTypedAtTheEndMarkIsOfTheWords() {
 		assertEquals("/** a | */", after("/** a|*/", " "));
-		assertEquals("/**\n * a\n * b | */",
+		assertEquals("/**\n * a b | */",
 				after("/**\n * a\n * |*/", "b "));
 	}
 
 	@Test
 	public void aQuoteHasOneMark() {
-		assertEquals("/// >> aaaaaaa bbbbbbbbb ccccccccccccc\n/// >ddddddd|",
+		assertEquals("/// >> aaaaaaa bbbbbbbbb\n/// >ccccccccccccc ddddddd|",
 				after("/// >> aaaaaaa bbbbbbbbb ccccccccccccc dddddd|", "d"));
 		assertEquals(">> a > b", new DocEdit("/// >> a\n/// >> b")
 				.copied(0, 20));

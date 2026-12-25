@@ -71,7 +71,14 @@ public class MoveSeveralTest extends DrawerOnScreen {
 	private void press(FolderChooser chooser) {
 		Screens.until("Move here", use(chooser)::isEnabled);
 		use(chooser).performClick();
-		Screens.until("it is told", () -> said() != null);
+		told();
+	}
+
+	// Looked for after each thing the main thread does: while something on
+	// the screen moves, the clock goes on with each frame, and a message
+	// comes and goes before there is nothing left to do.
+	private void told() {
+		Screens.untilJust("it is told", () -> said() != null);
 	}
 
 	private View bar(int id) {
@@ -88,13 +95,11 @@ public class MoveSeveralTest extends DrawerOnScreen {
 	private String undo() {
 		String before = said();
 		bar(com.google.android.material.R.id.snackbar_action).performClick();
-		Screens.until("something else than " + before, () -> {
+		Screens.untilJust("something else than " + before, () -> {
 			String now = said();
 			return now != null && !now.equals(before);
 		});
-		String told = said();
-		work();
-		return told;
+		return said();
 	}
 
 	private Set<String> on(String folder) {
@@ -251,9 +256,9 @@ public class MoveSeveralTest extends DrawerOnScreen {
 		use(chooser).performClick();
 		Screens.untilJust("the first moved", () -> on("Target").size() > 2);
 		assertTrue(on("Target").size() < 13);
-		screen.recreate();
-		on(controller);
-		Screens.until("it is told", () -> said() != null);
+		controller.recreate();
+		screen = controller.get();
+		told();
 		counts(12, said());
 		undo();
 		assertEquals(12, on("Box").size());

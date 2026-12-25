@@ -2469,9 +2469,11 @@ public final class LibraryScreen implements ShaderScreen {
 					storedOf = new OpenedFrom.Entry(key, Moves.renamed(
 							storedOf.path(), from.toString(), to.toString()));
 				}
-				// One still being read may be found under neither name: read once
-				// the kept pictures have followed, on the storage thread.
-				if (!Objects.equals(storedOf, pictured())) {
+				// One still being read may be found under neither name, as may
+				// that of the file shown, which may run only from now on: read
+				// once the kept pictures have followed, on the storage thread.
+				if (!Objects.equals(storedOf, pictured()) || !Objects.equals(
+						storedOf, new OpenedFrom.Entry(key, now.toString()))) {
 					holds.projects().onLibrary(library -> null,
 							problem -> null, done -> {
 								if (!destroyed) {

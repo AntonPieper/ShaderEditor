@@ -131,6 +131,65 @@ public enum MarkdownTool {
 				: Long.parseLong(number) + 1 + item.group(4)) + " ";
 	}
 
+	/**
+	 * Takes away the item without words at the end, as Enter leaves it for
+	 * the next; one that before had, under the same line, stays.
+	 */
+	public static void dropEmptyItem(Document document, String before) {
+		Text text = document.text();
+		int n = text.lineCount() - 1;
+		while (n >= 0 && text.line(n).trim().isEmpty()) {
+			--n;
+		}
+		if (n < 0) {
+			return;
+		}
+		String line = text.line(n);
+		Matcher item = ITEM.matcher(line);
+		// A "-" with no space behind it underlines a heading.
+		if (!item.find() || item.end() != line.length() ||
+				!line.endsWith(" ") && !line.endsWith("\t") ||
+				isFenced(text, n)) {
+			return;
+		}
+		String above = n > 0 ? text.line(n - 1) : null;
+		String number = item.group(3);
+		// A year at the end of a sentence is no item: a number is one only
+		// where a list starts or goes on.
+		if (number != null && !number.equals("1")) {
+			Matcher last = ITEM.matcher(above != null ? above : "");
+			if (!last.find() || last.group(3) == null ||
+					!next(last).trim().equals(line.trim())) {
+				return;
+			}
+		}
+		String[] lines = before.split("\n", -1);
+		for (int i = 0; i < lines.length; ++i) {
+			if (lines[i].equals(line) && (i == 0
+					? above == null : lines[i - 1].equals(above))) {
+				return;
+			}
+		}
+		int from = n > 0 ? text.lineStart(n) - 1 : 0;
+		int to = text.lineStart(n) + line.length();
+		String left = text.substring(0, from) +
+				text.substring(to, text.length());
+		// Where only the item was added, the lines at the end stay too.
+		if (withoutBreaks(left).equals(withoutBreaks(before))) {
+			document.replace(0, text.length(), Text.of(before));
+		} else {
+			document.replace(from, to, Text.EMPTY);
+		}
+	}
+
+	private static String withoutBreaks(String s) {
+		int end = s.length();
+		while (end > 0 && s.charAt(end - 1) == '\n') {
+			--end;
+		}
+		return s.substring(0, end);
+	}
+
 	private static boolean isFenced(Text text, int line) {
 		boolean fenced = false;
 		for (int n = 0; n < line; ++n) {

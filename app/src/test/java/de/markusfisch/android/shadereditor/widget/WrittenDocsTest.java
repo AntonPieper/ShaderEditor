@@ -427,8 +427,7 @@ public class WrittenDocsTest {
 		type(keyboard, " Saum und noch vielen Worten");
 		String[] lines = text().split("\n");
 		assertEquals("/// Ein Kreis mit weichem Saum und noch", lines[2]);
-		assertEquals("/// vielen Worten", lines[3]);
-		assertEquals("/// Rand", lines[4]);
+		assertEquals("/// vielen Worten Rand", lines[3]);
 		assertEquals(text().indexOf("Worten") + 6,
 				document.selection().head());
 	}
@@ -672,7 +671,8 @@ public class WrittenDocsTest {
 		int last = start(5);
 		document.select(last, last + 3);
 		keyboard().commitText("x", 1);
-		is("/// a\n///\n/// b\n/// x\n");
+		// No line of its own for one word.
+		is("/// a\n///\n/// b x\n");
 	}
 
 	@Test
@@ -803,7 +803,7 @@ public class WrittenDocsTest {
 		}
 		keyboard.commitText("herumgelegt", 1);
 		keyboard.commitText(" ", 1);
-		isAt("/// Ein Kreis mit weichem Saum um ihn\n/// herumgelegt |\n");
+		isAt("/// Ein Kreis mit weichem Saum um\n/// ihn herumgelegt |\n");
 	}
 
 	@Test
@@ -1098,6 +1098,121 @@ public class WrittenDocsTest {
 			}
 		}
 		return sb.toString();
+	}
+
+	@Test
+	public void aBlankBeforeTheEndMarkStaysInTheComment() {
+		for (String comment : new String[]{"/** Eins|*/\n",
+				"/**\n * Eins|*/\n", "/**\n * a\n * - Eins|*/\n"}) {
+			int at = HEAD.length() + comment.indexOf('|');
+			write(comment.replace("|", ""));
+			document.select(at, at);
+			frame();
+			InputConnection keyboard = keyboard();
+			keyboard.commitText("neu", 1);
+			keyboard.commitText(" ", 1);
+			isAt(comment.replace("|", "neu | "));
+			type(keyboard, "ein wort");
+			isAt(comment.replace("|", "neu ein wort| "));
+			// By a key it still leads out.
+			key(KeyEvent.KEYCODE_DPAD_RIGHT);
+			assertEquals(text().indexOf(CODE), document.selection().head());
+		}
+	}
+
+	// Does edit in comment, where | is the caret or a selection between two,
+	// and types a word: the comment is after then, and Undo exact.
+	private void staysIn(String comment, String after,
+			androidx.core.util.Consumer<InputConnection> edit) {
+		int from = HEAD.length() + comment.indexOf('|');
+		int to = HEAD.length() + comment.lastIndexOf('|');
+		write(comment.replace("|", ""));
+		String before = text();
+		document.select(from, to > from ? to - 1 : from);
+		frame();
+		edit.accept(keyboard());
+		type(keyboard(), "neu");
+		isAt(after);
+		for (int i = 0; i < 20 && !text().equals(before); ++i) {
+			document.undo();
+			assertTrue(text(), text().endsWith("*/\n" + CODE));
+		}
+		assertEquals(before, text());
+	}
+
+	private void erased(String comment, String after) {
+		String word = "wort";
+		staysIn(comment, after, keyboard -> {
+			int at = document.selection().head();
+			keyboard.setComposingRegion(at - 4, at);
+			for (int i = 3; i >= 0; --i) {
+				keyboard.setComposingText(word.substring(0, i), 1);
+			}
+			keyboard.finishComposingText();
+		});
+		staysIn(comment, after, keyboard -> {
+			for (int i = 0; i < 4; ++i) {
+				keyboard.deleteSurroundingText(1, 0);
+			}
+		});
+		staysIn(comment, after, keyboard -> {
+			for (int i = 0; i < 4; ++i) {
+				key(KeyEvent.KEYCODE_DEL);
+			}
+		});
+		String selected = comment.replace("wort|", "|wort|");
+		staysIn(selected, after, keyboard -> keyboard.commitText("", 1));
+		staysIn(selected, after, keyboard -> key(KeyEvent.KEYCODE_DEL));
+		staysIn(selected, after, keyboard ->
+				key(KeyEvent.KEYCODE_FORWARD_DEL));
+		staysIn(selected, after, keyboard ->
+				keyboard.performContextMenuAction(android.R.id.cut));
+	}
+
+	@Test
+	public void aWordErasedBeforeTheEndMarkLeavesTheCaretInTheComment() {
+		for (String mark : new String[]{"*/\n", "**/\n", " */\n"}) {
+			String behind = "neu| " + mark.trim() + "\n";
+			erased("/** Eins wort|" + mark, "/** Eins " + behind);
+			erased("/**\n * Eins\n * zwei drei wort|" + mark,
+					"/**\n * Eins\n * zwei drei " + behind);
+			erased("/**\n * Eins\n * wort|" + mark,
+					"/**\n * Eins " + behind);
+			erased("/**\n * Eins\n *\n * - a\n * - b wort|" + mark,
+					"/**\n * Eins\n *\n * - a\n * - b " + behind);
+		}
+	}
+
+	@Test
+	public void aStarCommittedBeforeTheEndMarkIsOfTheWords() {
+		for (String typed : new String[]{"*", "**", "***", " *", " * ",
+				"**fett**", "a "}) {
+			for (String mark : new String[]{"*/\n", "**/\n"}) {
+				for (String words : new String[]{"/** Eins",
+						"/**\n * Eins", "/**\n * a\n *\n * - Eins"}) {
+					staysIn(words + "|" + mark, words + typed + "neu| " +
+							mark, keyboard -> keyboard.commitText(typed, 1));
+				}
+			}
+		}
+	}
+
+	@Test
+	public void whatAnEditBeforeTheEndMarkAddsIsOfItsStep() {
+		for (String comment : new String[]{"/** Eins wort*/\n",
+				"/**\n * Eins\n * wort*/\n", "/** Eins wort**/\n"}) {
+			for (String put : new String[]{"", "**"}) {
+				write(comment);
+				String before = text();
+				int at = before.indexOf("wort");
+				document.select(at, at + 4);
+				frame();
+				keyboard().commitText(put, 1);
+				assertFalse(text().equals(before));
+				document.undo();
+				assertEquals(before, text());
+			}
+		}
 	}
 
 	@Test

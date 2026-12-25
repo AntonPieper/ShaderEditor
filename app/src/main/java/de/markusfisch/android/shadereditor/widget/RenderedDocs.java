@@ -284,7 +284,10 @@ final class RenderedDocs implements Document.Folds {
 		int start = document.text().lineStart(doc.from());
 		DocEdit lines = new DocEdit(comment(doc.from(), doc.to()));
 		int to = lines.stop(head - start, forward);
-		if (anchor != head) {
+		if (anchor == head && doc.stale && lines.isAtMark(head - start)) {
+			// Where an edit leaves it, which is of the words then; see mend.
+			return new Document.Selection(head, head);
+		} else if (anchor != head) {
 			// One that leaves it takes it whole.
 			return to < 0 ? null : new Document.Selection(
 					start + lines.near(anchor - start), start + to);
@@ -476,6 +479,7 @@ final class RenderedDocs implements Document.Folds {
 
 	private void finishWriting() {
 		DocEdit before = this.before;
+		DocEdit was = before;
 		while (writing != null) {
 			int start = document.text().lineStart(writing.from());
 			int head = document.selection().head();
@@ -496,16 +500,20 @@ final class RenderedDocs implements Document.Folds {
 					!document.selection().isEmpty()) {
 				return;
 			}
-			if (before == null && !grew) {
+			if (was == null && !grew) {
 				return;
 			}
 			edit = before != null ? now.mend(before, head - start) : null;
 			before = null;
-			if (edit == null && grew) {
-				edit = now.tidy(head - start, wide);
+			if (edit == null) {
+				edit = grew ? now.tidy(head - start, wide, was)
+						: was == null ? null
+						: now.fill(head - start, wide, was);
 				if (edit == null) {
 					return;
 				}
+				// Once is enough.
+				was = null;
 			}
 			if (edit != null && !make(start, edit)) {
 				return;

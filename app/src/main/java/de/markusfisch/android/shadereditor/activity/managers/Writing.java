@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -108,6 +109,23 @@ public final class Writing {
 				offset < 0 ? text.length() : offset);
 	}
 
+	/** Done: an item at the end that got no words goes. */
+	void done() {
+		Document file = project.document(path);
+		// With nothing typed since it was kept, what somebody else made of
+		// it meanwhile stays as it is.
+		if (file != null && (!markdown.text().toString().equals(seen) ||
+				holds(file.text().toString()))) {
+			MarkdownTool.dropEmptyItem(markdown, opened);
+		}
+	}
+
+	// Whether the file still has what was written last.
+	private boolean holds(String text) {
+		return whole ? text.equals(standing)
+				: standing == null || find(text) != null;
+	}
+
 	/** Nothing more will be kept. */
 	void end() {
 		release.run();
@@ -130,6 +148,12 @@ public final class Writing {
 		if (file == null || now.equals(seen)) {
 			return Kept.NOTHING;
 		}
+		String typed = now;
+		// A README keeps the line end it had.
+		if (whole && opened.endsWith("\n") && !now.isEmpty() &&
+				!now.endsWith("\n")) {
+			now += "\n";
+		}
 		// The step made before goes, so that there is one.
 		String standingMade = standing;
 		String writtenMade = written;
@@ -147,11 +171,10 @@ public final class Writing {
 		// Where the file still has what was written last, that is all there
 		// is to compare with. Where somebody else changed that, only what
 		// was typed is added.
-		boolean holds = whole ? text.equals(standing)
-				: standing == null || find(text) != null;
+		boolean holds = holds(text);
 		if (now.equals(holds ? written : opened) ||
 				!holds && now.trim().isEmpty()) {
-			seen = now;
+			seen = typed;
 			// What was taken back is still to be saved.
 			return undone ? Kept.WRITTEN : Kept.NOTHING;
 		}
@@ -194,7 +217,7 @@ public final class Writing {
 			}
 			return Kept.NOTHING;
 		}
-		seen = now;
+		seen = typed;
 		standingBefore = standing;
 		startBefore = start;
 		writtenBefore = written;
