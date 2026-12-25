@@ -320,6 +320,88 @@ public class PassesSheetLowTest {
 				bottomSheet().getHeight());
 	}
 
+	// As in a window of half the screen: nothing is left to pull up, so the
+	// rows are there from the start and scrolled to.
+	@Test
+	@Config(qualifiers = "w360dp-h400dp-port", sdk = 35)
+	public void inALowWindowTheRowsAreScrolledTo() {
+		open(rows(0, List.of(), EIGHT));
+		assertEquals(behavior().getPeekHeight(), bottomSheet().getHeight());
+		assertEquals(1f, list().getAlpha(), 0f);
+		behavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+		settle();
+		assertEquals(1f, list().getAlpha(), 0f);
+		// A row that is tapped is scrolled to whole.
+		sheet.close();
+		settle();
+		sheet.toggle();
+		settle();
+		sheet.show(ProjectPath.of("grain.frag"));
+		settle();
+		assertTrue(scroll().getScrollY() > 0);
+		// Back low, it stays where it is.
+		int y = scroll().getScrollY();
+		behavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+		settle();
+		behavior().setState(BottomSheetBehavior.STATE_COLLAPSED);
+		settle();
+		assertEquals(y, scroll().getScrollY());
+	}
+
+	// The engine is told nothing, so it draws ink on.
+	@Test
+	public void theOutputShownStaysAfterABuild() {
+		open(rows(0, List.of("flow", "ink", "heat"), EIGHT));
+		tile(7).performClick();
+		settle();
+		var before = List.copyOf(calls);
+		tell(rows(30, List.of("flow", "ink", "heat"), EIGHT));
+		settle();
+		assertEquals(before, calls);
+		assertTrue(tile(7).isSelected());
+		assertFalse(tile(6).isSelected());
+	}
+
+	@Test
+	@Config(qualifiers = "w360dp-h740dp", sdk = 35)
+	public void theFrameIsReadWhole() {
+		assertFrameWhole();
+	}
+
+	@Test
+	@Config(qualifiers = "zh-rCN-w360dp-h740dp", sdk = 35)
+	public void theFrameIsReadWholeInChinese() {
+		assertFrameWhole();
+	}
+
+	@Test
+	@Config(qualifiers = "zh-rTW-w360dp-h740dp", sdk = 35)
+	public void theFrameIsReadWholeInTraditionalChinese() {
+		assertFrameWhole();
+	}
+
+	private void assertFrameWhole() {
+		open(rows(0, List.of(), "main.frag"));
+		TextView says = activity.findViewById(R.id.passes_frame);
+		int width = says.getWidth();
+		activity.findViewById(R.id.passes_pause).performClick();
+		for (int n : new int[]{7, 1234, 888_888}) {
+			watcher.onFrame(n);
+			settle();
+			assertEquals(activity.getString(R.string.passes_frame, n),
+					says.getText().toString());
+			assertEquals(0, says.getLayout().getEllipsisCount(0));
+			assertEquals(width, says.getWidth());
+		}
+	}
+
+	@Test
+	public void theOutputsHaveAName() {
+		open(rows(0, List.of(), EIGHT));
+		assertEquals("Outputs", String.valueOf(
+				strip().getContentDescription()));
+	}
+
 	private static List<PassPicture> pictures(int color) {
 		var pictures = new ArrayList<PassPicture>();
 		for (String file : EIGHT) {

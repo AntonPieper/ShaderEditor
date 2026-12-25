@@ -703,6 +703,7 @@
 	<string name="passes_on_change">變更時</string>
 	<string name="passes_showing">正在顯示 %1$s</string>
 	<string name="passes_back_to_output">顯示輸出</string>
+	<string name="passes_outputs">輸出</string>
 	<string name="passes_error_line">第 %1$d 行有錯誤</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>
 	<string name="passes_every_pixel">所有像素 %1$s</string>

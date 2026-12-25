@@ -785,6 +785,7 @@
 	<string name="passes_on_change">при изменении</string>
 	<string name="passes_showing">Показан %1$s</string>
 	<string name="passes_back_to_output">Показать результат</string>
+	<string name="passes_outputs">Результаты</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
 	<string name="passes_warning_line">предупреждение в строке %1$d</string>
 	<string name="passes_every_pixel">все пиксели %1$s</string>

@@ -475,6 +475,8 @@ public final class PassesSheet {
 	// Whether the bottom sheet was pulled up, or shows only what comes
 	// first.
 	private boolean pulledUp;
+	// Whether the sheet is higher than what it shows low.
+	private boolean hasBelow;
 	// Whether the output shown was chosen in the strip, which stays in
 	// sight then, instead of in its row.
 	private boolean fromStrip;
@@ -619,8 +621,11 @@ public final class PassesSheet {
 						pulledUp = true;
 					} else if (newState == BottomSheetBehavior.STATE_COLLAPSED) {
 						pulledUp = false;
-						// It begins with what comes first.
-						scroll.scrollTo(0, 0);
+						// It begins with what comes first. Where all of it
+						// is up already, its rows are scrolled to.
+						if (hasBelow) {
+							scroll.scrollTo(0, 0);
+						}
 					}
 				}
 
@@ -664,6 +669,10 @@ public final class PassesSheet {
 		});
 		restart = sheet.findViewById(R.id.passes_restart);
 		frame = sheet.findViewById(R.id.passes_frame);
+		// Room for the frames of hours: the word below is short in Chinese.
+		((View) frame.getParent()).setMinimumWidth((int) Math.ceil(
+				frame.getPaint().measureText(activity.getString(
+						R.string.passes_frame, 999_999))));
 		restart.setOnClickListener(v -> {
 			view.restart();
 			lightFirstFrames();
@@ -884,7 +893,7 @@ public final class PassesSheet {
 
 	// Whether only what comes first is in sight.
 	private boolean isLow() {
-		return behavior != null && !pulledUp;
+		return behavior != null && !pulledUp && hasBelow;
 	}
 
 	private void pullUp() {
@@ -895,13 +904,9 @@ public final class PassesSheet {
 	}
 
 	// Low, the sheet ends under the outputs, or the steps where there is
-	// one alone; whole where no passes are listed below.
+	// one alone; whole where no passes are listed below, or where the
+	// window is no higher than that.
 	private void placeLow() {
-		int state = behavior.getState();
-		if (state != BottomSheetBehavior.STATE_DRAGGING &&
-				state != BottomSheetBehavior.STATE_SETTLING) {
-			showBelow(pulledUp ? 1 : 0);
-		}
 		int height = sheet.getHeight();
 		if (list.getVisibility() == View.VISIBLE) {
 			View last = outputs.getVisibility() == View.VISIBLE ? outputs
@@ -909,6 +914,12 @@ public final class PassesSheet {
 					: qualities;
 			height = Math.min(height, scroll.getTop() +
 					last.getBottom() + sheet.getPaddingBottom());
+		}
+		hasBelow = height < sheet.getHeight();
+		int state = behavior.getState();
+		if (state != BottomSheetBehavior.STATE_DRAGGING &&
+				state != BottomSheetBehavior.STATE_SETTLING) {
+			showBelow(pulledUp ? 1 : 0);
 		}
 		if (height == behavior.getPeekHeight()) {
 			return;
@@ -925,7 +936,7 @@ public final class PassesSheet {
 	// Low, what is pulled up does not look out behind the system's bar; it
 	// comes with the first quarter of the way.
 	private void showBelow(float pulled) {
-		float alpha = list.getVisibility() != View.VISIBLE ? 1f
+		float alpha = !hasBelow ? 1f
 				: Math.max(0f, Math.min(1f, pulled * 4));
 		for (View view : new View[]{gpuLine, bar, list}) {
 			view.setAlpha(alpha);
