@@ -201,10 +201,10 @@ public class DrawerUpTest {
 		openFile(library, host, key, "f10.frag");
 		// The first time after a start it stands at its beginning.
 		shaders(activity).open();
-		settle(drawer);
+		settle(activity);
 		assertNull(row(browser.list(), "f49"));
 		shaders(activity).close();
-		settle(drawer);
+		settle(activity);
 		// What the reading still has to tell lists anew, and a list made
 		// after f49 is open asks whether that runs.
 		finishWalks(drawer);
@@ -246,33 +246,41 @@ public class DrawerUpTest {
 		until("the files in the list", () -> lists(browser, "f69.frag"));
 		openFile(library, host, key, "f40.frag");
 		shaders(activity).open();
-		settle(drawer);
+		settle(activity);
 		browser.list().scrollToPosition(browser.list().getAdapter()
 				.getItemCount() - 1);
-		settle(drawer);
+		settle(activity);
 		// As Delete of the open file's row does first.
 		host.onCloseOpen();
-		settle(drawer);
+		settle(activity);
 		int before = first(browser);
 		shaders(activity).close();
-		settle(drawer);
+		settle(activity);
 		shaders(activity).open();
-		settle(drawer);
+		settle(activity);
 		assertEquals(before, first(browser));
 	}
 
-	private static ListHolder shaders(MainActivity activity) {
+	private static PagePanel shaders(MainActivity activity) {
 		return ReflectionHelpers.<BarFrame>getField(activity, "frame")
 				.shaders();
 	}
 
 	// What is read for the list is there too: under load it came later, and
 	// the list was made again in the middle of the test.
-	private static void settle(NavigationDrawer drawer) {
+	private static void settle(MainActivity activity) {
+		Object drawer = ReflectionHelpers.getField(ReflectionHelpers.getField(
+				activity, "screen"), "drawer");
 		for (int i = 0; i < 20; ++i) {
-			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
-					"QUEUE"));
-			Screens.finish(ReflectionHelpers.getField(drawer, "listings"));
+			for (String reader : new String[]{"QUEUE", "READER"}) {
+				Screens.finish(ReflectionHelpers.getStaticField(
+						Projects.class, reader));
+			}
+			for (String reader : new String[]{"listings", "executor"}) {
+				Screens.finish(ReflectionHelpers.getField(drawer, reader));
+			}
+			// Also what the folders hold, after which the list is made anew.
+			Screens.finish((ExecutorService) FolderSource.LOOKS);
 			InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 			ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
 		}

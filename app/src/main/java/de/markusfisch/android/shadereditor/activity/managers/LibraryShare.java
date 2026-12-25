@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.app.Dialog;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -115,6 +116,74 @@ final class LibraryShare {
 								? quality
 								: 1f, file.isSingle() ? null
 								: more(key, shared)));
+	}
+
+	/**
+	 * Share what is at paths of the folder key, called name: one file as
+	 * the sheet of an open one does, several in one ZIP, each at its place.
+	 */
+	void share(@NonNull String key, @NonNull List<ProjectPath> paths,
+			@NonNull String name) {
+		if (sharing) {
+			return;
+		}
+		sharing = true;
+		// Its texts are read until it is sent.
+		holds.look(key, opened -> {
+			OpenProject project = opened.project();
+			if (project == null) {
+				if (answers()) {
+					failed(opened.problem());
+				}
+				return;
+			}
+			boolean library = projects.isLibrary(key);
+			String root = library ? null : project.name();
+			var numbers = projects.numbers(project, UniformTable.builtins());
+			if (paths.size() == 1) {
+				project.share(UniformTable.builtins(), paths.get(0), numbers,
+						(shared, problem) -> {
+							holds.release(project);
+							shared(shared, problem, root, library, shared != null
+									? quality(project, shared.entry()) : 1f,
+									more(key, shared));
+						});
+				return;
+			}
+			project.shareAll(UniformTable.builtins(), paths, numbers,
+					(list, problem) -> {
+						if (!answers() || list == null) {
+							holds.release(project);
+							if (list == null) {
+								failed(problem);
+							}
+							return;
+						}
+						Runnable pack = () -> {
+							sharing = true;
+							pack(files -> list.write(
+									list.others().get(0).files(),
+									new File(activity.getCacheDir(), FOLDER),
+									Naming.stem(name, "Shader"), root,
+									library ? files.settings() : null, 1f,
+									BuildConfig.VERSION_NAME,
+									System.currentTimeMillis(), () -> true),
+									null);
+							// Once that is through the same queue.
+							holds.hold(project);
+							projects.onLibrary(files -> null, why -> null,
+									done -> holds.release(project));
+						};
+						if (list.needed().missing().isEmpty()) {
+							pack.run();
+							holds.release(project);
+						} else {
+							ask(list.needed().missing(), List.of(), pack)
+									.setOnDismissListener(
+											d -> holds.release(project));
+						}
+					});
+		});
 	}
 
 	/** Share whole, a shader somebody else made or an example, as it is. */
@@ -365,7 +434,7 @@ final class LibraryShare {
 	}
 
 	// unticked: there, in the list, but not ticked.
-	private void ask(@NonNull List<String> missing,
+	private Dialog ask(@NonNull List<String> missing,
 			@NonNull List<String> unticked, @NonNull Runnable send) {
 		List<String> said = new ArrayList<>();
 		if (!missing.isEmpty()) {
@@ -376,7 +445,7 @@ final class LibraryShare {
 			said.add(activity.getString(R.string.share_unticked_message,
 					String.join("\n", unticked)));
 		}
-		new MaterialAlertDialogBuilder(activity)
+		return new MaterialAlertDialogBuilder(activity)
 				.setTitle(missing.isEmpty() ? null
 						: activity.getString(R.string.share_missing))
 				.setMessage(String.join("\n\n", said))
@@ -396,13 +465,19 @@ final class LibraryShare {
 			return;
 		}
 		sharing = true;
-		File folder = new File(activity.getCacheDir(), FOLDER);
+		pack(files -> shared.write(new File(activity.getCacheDir(), FOLDER),
+				name, root, library ? files.settings() : null, quality,
+				BuildConfig.VERSION_NAME, System.currentTimeMillis()), more);
+	}
+
+	private interface Packing {
+		File pack(@NonNull Library files) throws IOException;
+	}
+
+	private void pack(@NonNull Packing packing, @Nullable Bundle more) {
 		projects.onLibrary(files -> {
 			try {
-				return new Written(shared.write(folder, name, root,
-						library ? files.settings() : null, quality,
-						BuildConfig.VERSION_NAME,
-						System.currentTimeMillis()), null);
+				return new Written(packing.pack(files), null);
 			} catch (IOException e) {
 				return new Written(null, StoreProblem.said(e));
 			}
