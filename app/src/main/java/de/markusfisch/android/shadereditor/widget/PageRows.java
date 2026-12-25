@@ -317,11 +317,13 @@ public final class PageRows extends KeptFocusLayout {
 	@Override
 	void putBack(@NonNull Bundle place) {
 		int first = firstOf(place);
+		int at = Math.max(0, first) + SheetPage.HEADS;
 		// With other tiles in a line they are of another height, too: then
-		// the line begins in sight, else each turn would lead further on.
-		page.restore(Math.max(0, first) + SheetPage.HEADS, first < 0 ||
-				place.getInt(PER_LINE) != getSpanCount()
-				? 0 : place.getInt(TOP));
+		// the line begins in sight, else each turn would lead further on. A
+		// heading is as high as it was.
+		boolean same = place.getInt(PER_LINE) == getSpanCount() ||
+				getSpanSizeLookup().getSpanSize(at) == getSpanCount();
+		page.restore(at, first < 0 || !same ? 0 : place.getInt(TOP));
 	}
 
 	// What stands over its lower end counts as if it were not there.

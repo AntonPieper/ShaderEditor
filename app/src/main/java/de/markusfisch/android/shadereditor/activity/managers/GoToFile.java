@@ -38,6 +38,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
@@ -481,7 +482,9 @@ final class GoToFile {
 										folder.items(), named)
 								: Map.of();
 						handler.post(() -> take(walk, root, folder.items(),
-								entries, folder.problem()));
+								entries, folder.said() != null
+								? SaidWords.of(context, folder.said())
+								: null));
 						items.addAll(folder.items());
 						return walk.read.addAndGet(folder.items().size()) <=
 								MOST && !walk.stopped;

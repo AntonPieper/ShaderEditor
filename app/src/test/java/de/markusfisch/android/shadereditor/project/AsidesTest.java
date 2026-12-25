@@ -149,7 +149,7 @@ public class AsidesTest {
 	}
 
 	private Document load(String path) {
-		String[] problem = {"not answered"};
+		Said[] problem = {Said.reason("not answered")};
 		project.load(path(path), ProjectStore.UNKNOWN,
 				done -> problem[0] = done);
 		steps.settle();

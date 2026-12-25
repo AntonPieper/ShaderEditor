@@ -297,6 +297,42 @@ public class TurnKeepsFileTest {
 		assertFalse(file().isModified());
 	}
 
+	// A file whose doc comments stand as pages is given to the editor once
+	// those are made: what is asked for last is what shows.
+	@Test
+	public void aFileWithPagesShowsWithThemAlsoAfterATurn()
+			throws IOException {
+		String docs = "/**\n * # Name\n * Some words.\n */\n" + CODE;
+		write(new File(folder, "a.frag"), docs + "// a\n");
+		write(new File(folder, "b.frag"), docs + "// b\n");
+		open("a.frag");
+		assertTrue(hidesFirstLine());
+		open("b.frag");
+		hold();
+		screen.recreate();
+		assertEquals("b.frag", file().getPath().toString());
+		until("its page", this::hidesFirstLine);
+		letGo();
+		work();
+		// Both are in memory or not: the last one wins.
+		files().switchTo(ProjectPath.parse("a.frag").value());
+		files().switchTo(ProjectPath.parse("main.frag").value());
+		until("main.frag", () ->
+				file().getPath().toString().equals("main.frag"));
+		work();
+		assertEquals("main.frag", file().getPath().toString());
+		assertEquals(CODE, document().text().toString());
+		assertFalse(hidesFirstLine());
+	}
+
+	private boolean hidesFirstLine() {
+		View view = screen.get().findViewById(R.id.code_view);
+		// As before each frame, which is when the pages come in.
+		view.computeScroll();
+		return ReflectionHelpers.<Boolean>callInstanceMethod(view, "hides",
+				ClassParameter.from(int.class, 0));
+	}
+
 	// The folder of a tap that a turn cut was open already, its file not.
 	@Test
 	public void aTapCutByATurnLeavesTheOpenFileToTheNextStart()

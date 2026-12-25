@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
@@ -78,7 +79,7 @@ public final class SheetPage extends FrameLayout {
 	private final int plainColor;
 	// Over the shader, where the list lies behind it and would take a pull:
 	// it moves the sheet. A touch goes on to the shader.
-	private View pull;
+	private ImageView pull;
 	private View plain;
 	private View tone;
 	private View foot;
@@ -156,6 +157,8 @@ public final class SheetPage extends FrameLayout {
 	protected void onFinishInflate() {
 		super.onFinishInflate();
 		pull = findViewById(R.id.page_pull);
+		// Material draws its handle whatever the layout says.
+		pull.setImageDrawable(null);
 		// A mouse that rests on the picture is told of no handle.
 		ViewCompat.setTooltipText(pull, null);
 		plain = findViewById(R.id.page_plain);
@@ -222,6 +225,11 @@ public final class SheetPage extends FrameLayout {
 	/** How wide it is. */
 	public int getWide() {
 		return wide;
+	}
+
+	/** What Android has at its left. */
+	public int getInsetLeft() {
+		return bars.left;
 	}
 
 	/** How many tiles are side by side in it. */
@@ -301,8 +309,7 @@ public final class SheetPage extends FrameLayout {
 			one.list.setNestedScrollingEnabled(one.list == list);
 			side = one.list == list ? one : side;
 		}
-		this.isTop = isTop;
-		blockHead();
+		setTop(isTop);
 		this.slides = slides;
 		if (isTop || !slides) {
 			// Else it is seen where it was until that is gone.
@@ -313,6 +320,15 @@ public final class SheetPage extends FrameLayout {
 		side.begin();
 		make.setAway(false);
 		requestLayout();
+	}
+
+	/** Take whether the level is the first, over which Last opened stands. */
+	public void setTop(boolean isTop) {
+		if (isTop != this.isTop) {
+			this.isTop = isTop;
+			blockHead();
+			requestLayout();
+		}
 	}
 
 	/** The list that came in stands. */
@@ -493,26 +509,27 @@ public final class SheetPage extends FrameLayout {
 				: IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 	}
 
-	// By where they are seen: New and the bar are laid out at the top and
-	// moved to the foot, so Android would have them read before the list.
+	// Tab goes round in what the list has, as it is read. By their places
+	// the bar and New stand among the rows, and Android 6 finds neither:
+	// the list has a next row for each of its own.
 	@Override
-	public void addChildrenForAccessibility(ArrayList<View> children) {
-		super.addChildrenForAccessibility(children);
-		for (View foot : new View[]{make.view(), bar}) {
-			List<View> last = new ArrayList<>();
-			for (View child : children) {
-				if (isIn(child, foot)) {
-					last.add(child);
+	public View focusSearch(View focused, int direction) {
+		boolean on = direction == FOCUS_FORWARD;
+		if (atList && (on || direction == FOCUS_BACKWARD)) {
+			ArrayList<View> stops = new ArrayList<>();
+			for (int i = 0; i < getChildCount(); ++i) {
+				View part = getChildAt(i);
+				if (part.getVisibility() == VISIBLE) {
+					part.addFocusables(stops, direction);
 				}
 			}
-			children.removeAll(last);
-			children.addAll(last);
+			int at = stops.indexOf(focused);
+			int count = stops.size();
+			if (at >= 0 && count > 1) {
+				return stops.get((at + (on ? 1 : count - 1)) % count);
+			}
 		}
-	}
-
-	private static boolean isIn(@NonNull View view, @NonNull View part) {
-		return view == part || view.getParent() instanceof View parent &&
-				isIn(parent, part);
+		return super.focusSearch(focused, direction);
 	}
 
 	/** Stop what scrolls, and what was told of it. */
@@ -723,9 +740,14 @@ public final class SheetPage extends FrameLayout {
 			view.layout(left, 0, left + view.getMeasuredWidth(),
 					view.getMeasuredHeight());
 		}
-		bar.layout(0, 0, bar.getMeasuredWidth(), bar.getMeasuredHeight());
-		make.layout(getMeasuredWidth() - bars.right);
 		int height = getMeasuredHeight();
+		// Where they stand at the list, not only moved there: the keys and a
+		// screen reader find what is next to what by the layout.
+		int floor = raised ? height - footHeight() : 0;
+		bar.layout(0, floor, bar.getMeasuredWidth(),
+				floor + bar.getMeasuredHeight());
+		make.layout(getMeasuredWidth() - bars.right,
+				raised ? height - under() : 0);
 		for (View view : new View[]{strip, choosing}) {
 			view.layout(left, height - view.getMeasuredHeight(),
 					left + view.getMeasuredWidth(), height);
@@ -763,6 +785,11 @@ public final class SheetPage extends FrameLayout {
 	public void quiet() {
 		quietUntil = SystemClock.uptimeMillis() +
 				ViewConfiguration.getDoubleTapTimeout();
+	}
+
+	/** Whether what was touched at time is what stands there now. */
+	public boolean stoodAt(long time) {
+		return time >= quietUntil && time >= stoodAt;
 	}
 
 	/** Take whether it goes by itself: then a tap on it is none. */

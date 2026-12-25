@@ -70,6 +70,12 @@ public final class ShaderEngine {
 		// as another app or the person took it, or the context is gone.
 		default void onSilenced() {
 		}
+
+		// Called on the GL thread when a finger left a place for which the
+		// se ask pass says Save (save) or Open. The app does it; the shader
+		// learns nothing of it.
+		default void onAsk(boolean save) {
+		}
 	}
 
 	public interface PassWatcher {
@@ -177,12 +183,15 @@ public final class ShaderEngine {
 		// Moves into the engine it is handed to.
 		@Nullable
 		private volatile ShaderState state;
+		// A Restart that waits for Play goes with the state.
+		private final boolean restarts;
 
 		private Drawn(@NonNull Offer offer, @NonNull Offer last,
-				@Nullable ShaderState state) {
+				@Nullable ShaderState state, boolean restarts) {
 			this.offer = offer;
 			this.last = last;
 			this.state = state;
+			this.restarts = restarts;
 		}
 
 		// About what it holds: its state, the files, and the lines of the
@@ -376,7 +385,12 @@ public final class ShaderEngine {
 	private final FrameRateReport rate = new FrameRateReport();
 	private boolean wasPaused;
 	// The request drawn last in this context, and the one told settled.
-	private int framed;
+	private volatile int framed;
+	// How far the finger of a tap may move, in pixels; 0 where the app
+	// cannot save and open.
+	private volatile float tapSlop;
+	// Whether the build that draws has an se ask pass to read.
+	private volatile boolean asking;
 	private int settled;
 	@NonNull
 	private volatile Limit limit = new Limit(1f, false);
@@ -459,6 +473,9 @@ public final class ShaderEngine {
 		}
 		if (state != null) {
 			kept = state;
+			if (earlier.restarts) {
+				restartAsked.set(true);
+			}
 		}
 		shaders.offer(new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix()),
@@ -476,12 +493,14 @@ public final class ShaderEngine {
 		}
 		var last = shaders.latest();
 		var state = kept;
-		boolean goesOn = state != null && !restartAsked.get() &&
+		boolean restarts = restartAsked.get();
+		// A Restart drops the state, unless it waits for Play.
+		boolean goesOn = state != null && (!restarts || state.ofCamera) &&
 				state.world == offer.world() &&
 				last != null && last.picture().equals(picture);
 		offer = offer.unheard();
 		return new Drawn(offer, goesOn ? last.unheard() : offer,
-				goesOn ? state : null);
+				goesOn ? state : null, restarts);
 	}
 
 	// GL thread, before the context goes, as when the view pauses: takes
@@ -683,7 +702,8 @@ public final class ShaderEngine {
 		paceChanged.set(true);
 	}
 
-	// Any thread. Clears the histories and the clock, without a build.
+	// Any thread. Clears the histories and the clock, without a build;
+	// under a pause of a camera's picture, with Play.
 	public void restart() {
 		restartAsked.set(true);
 		requestRender();
@@ -811,6 +831,8 @@ public final class ShaderEngine {
 		}
 		// Time and frame number start again with the histories.
 		if (renderSizeChanged) {
+			// What the finger went down on is elsewhere now.
+			inputs.cancelTap();
 			thumbnails.onFramesLost();
 			timer.restart();
 			if (createCurrentTargets(goesOn) && !goesOn) {
@@ -874,6 +896,8 @@ public final class ShaderEngine {
 				builtins == null ||
 				!renderPipeline.hasSurfaceProgram() ||
 				!build.hasTargets()) {
+			asking = false;
+			inputs.cancelTap();
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			if (watching.get() == null) {
 				stopWatching();
@@ -890,6 +914,10 @@ public final class ShaderEngine {
 		boolean rests = rests();
 		boolean paused = this.paused;
 		inputs.setPaused(paused, now);
+		asking = canSave() && build.asks();
+		if (paused) {
+			inputs.release();
+		}
 		boolean pauseChanged = paused != wasPaused;
 		wasPaused = paused;
 		if (pauseChanged && !paused) {
@@ -903,7 +931,11 @@ public final class ShaderEngine {
 			rate.start();
 			inputs.setFps(frameLimit);
 		}
-		if (restartAsked.getAndSet(false)) {
+		// Under a pause the camera is closed, and what it gave cannot be
+		// drawn again: that picture stands, and Restart waits for Play.
+		boolean showsCamera = ofCamera() ||
+				kept != null && kept.ofCamera;
+		if (!(paused && showsCamera) && restartAsked.getAndSet(false)) {
 			drop();
 			build.restart();
 			inputs.restart(now);
@@ -921,6 +953,10 @@ public final class ShaderEngine {
 		if (start != null && startFrom(start, build, revision, builtins, now)) {
 			// Paused, it is shown as it was.
 			swap = Playback.Swap.NONE;
+		}
+		// Nor does a Step draw while Restart waits.
+		if (paused && restartAsked.get()) {
+			steps.set(0);
 		}
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false), inputs.restarted(),
@@ -973,6 +1009,7 @@ public final class ShaderEngine {
 		}
 		var frame = inputs.capture(draw, now, fTimeMax);
 		frame.soundSample = sound.heard(draw, soundSeconds(frame));
+		frame.canSave = canSave();
 		// Once for every program the frame draws.
 		sources.update(now);
 		// Watched, the pictures are read from the textures: drawing to the
@@ -990,6 +1027,9 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
+		if (frame.tap >= 0) {
+			answerTap(build, revision.number(), frame);
+		}
 		if (timed) {
 			timer.finish();
 		}
@@ -1128,6 +1168,8 @@ public final class ShaderEngine {
 			return false;
 		}
 		drop();
+		// Opened after a Restart that still waits, it is what is wanted.
+		restartAsked.set(false);
 		// The state holds no camera picture: paused after a turn, the passes
 		// that read it keep what they show.
 		var state = paused && sources.cameraUnseen()
@@ -1149,6 +1191,7 @@ public final class ShaderEngine {
 		inputs.goOn(state.clock, revision.shader().origin(), now);
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
 		frame.soundSample = state.sample;
+		frame.canSave = canSave();
 		sources.update(now);
 		if (!build.resume(renderPipeline, builtins, frame, state, paused)) {
 			drop();
@@ -1199,8 +1242,44 @@ public final class ShaderEngine {
 	}
 
 	public void pointer(@NonNull Touch touch) {
-		inputs.post(touch);
+		// A picture that stands does not see a touch, so it asks nothing.
+		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
+				framed);
 		changed(Change.TOUCH);
+		if (waits) {
+			// Also where nothing else would draw the frame.
+			requestRender();
+		}
+	}
+
+	// Any thread, for a host that can save and open the state of what
+	// runs: canSave is 1 for a shader with a past, and a tap asks its
+	// se ask pass. slop: how far the finger of a tap may move, in pixels.
+	public void setTapSlop(float slop) {
+		tapSlop = slop;
+		requestRender();
+	}
+
+	private boolean canSave() {
+		return tapSlop > 0 && passes.remembers();
+	}
+
+	// GL thread, after a frame was drawn with the finger of a tap still
+	// down: reads what se ask says of that place, once, and lets it go.
+	private void answerTap(@NonNull PlanRuntime build, int revision,
+			@NonNull FrameInputs frame) {
+		inputs.release(frame.touches);
+		// The frame without it.
+		requestRender();
+		var listener = this.listener;
+		if (frame.tap != revision || !canSave() || listener == null) {
+			return;
+		}
+		int pixel = build.readAsk();
+		boolean save = (pixel & 0xff) > 127;
+		if (save || (pixel >> 8 & 0xff) > 127) {
+			listener.onAsk(save);
+		}
 	}
 
 	public void offset(float x, float y) {
@@ -1695,6 +1774,8 @@ public final class ShaderEngine {
 	private void discardContextResources() {
 		clearConfiguration();
 		passes = RunningPasses.NONE;
+		asking = false;
+		inputs.cancelTap();
 		shaders.contextLost();
 		took = false;
 		captured = null;

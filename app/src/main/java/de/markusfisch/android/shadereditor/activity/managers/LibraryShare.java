@@ -27,9 +27,11 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShareList;
 import de.markusfisch.android.shadereditor.project.Sharing;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Shares a file of a folder with what it reads: one file as text, more
@@ -130,7 +132,9 @@ final class LibraryShare {
 			OpenProject project = opened.project();
 			if (project == null) {
 				if (answers()) {
-					failed(opened.problem());
+					failed(opened.problem() != null
+							? SaidWords.of(activity, opened.problem())
+							: null);
 				}
 				return;
 			}
@@ -218,7 +222,9 @@ final class LibraryShare {
 			if (project == null) {
 				asked = null;
 				if (answers()) {
-					failed(opened.problem());
+					failed(opened.problem() != null
+							? SaidWords.of(activity, opened.problem())
+							: null);
 				}
 				return;
 			}
@@ -244,7 +250,8 @@ final class LibraryShare {
 			@NonNull OpenProject project, @NonNull String key) {
 		if (needed != null && needed.files().isEmpty()) {
 			needed = null;
-			problem = "the folder holds no files to send";
+			problem = SaidWords.of(activity,
+					Said.of(Said.Kind.NO_FILES_TO_SEND));
 		}
 		boolean library = projects.isLibrary(key);
 		shared(needed, problem, library ? null : project.name(), library,

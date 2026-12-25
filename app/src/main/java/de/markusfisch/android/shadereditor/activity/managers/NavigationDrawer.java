@@ -529,9 +529,18 @@ public class NavigationDrawer implements ShaderList {
 	 * what the code still does can take them.
 	 */
 	void opening() {
+		opening(false);
+	}
+
+	// again: it only comes back with a screen made anew, which is no look.
+	void opening(boolean again) {
 		host.onOpening();
 		if (others != null) {
-			others.opening();
+			if (again) {
+				others.seen();
+			} else {
+				others.opening();
+			}
 			unlisted = true;
 		}
 		browser.arrived();
@@ -2656,7 +2665,7 @@ public class NavigationDrawer implements ShaderList {
 	/** Shows all shaders: where Last opened stands above them, by that. */
 	void showAll() {
 		if (libraryKey != null) {
-			browser.go(Level.root(libraryKey).enter(Level.ALL));
+			enter(Level.root(libraryKey).enter(Level.ALL));
 		}
 		panel.open();
 	}
@@ -2664,10 +2673,18 @@ public class NavigationDrawer implements ShaderList {
 	/** Shows the folder the file at path of key lies in. */
 	void showFolderOf(@NonNull String key, @NonNull ProjectPath path) {
 		String folder = path.getFolder();
-		browser.go(folder.isEmpty()
+		enter(folder.isEmpty()
 				? Level.root(key)
 				: Level.folder(key, folder));
 		panel.open();
+	}
+
+	// Going to the level shown would throw its list to the top.
+	private void enter(@NonNull Level level) {
+		if (browser.isSearching() || !browser.shown(level).equals(
+				browser.shown(browser.level()))) {
+			browser.go(level);
+		}
 	}
 
 	private void tell(@NonNull String message) {

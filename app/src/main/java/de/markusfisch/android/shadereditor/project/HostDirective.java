@@ -11,8 +11,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One #pragma se input, se pass or se sound line parsed into values. Only
- * the directive's own text is checked here; a null option was not written.
+ * One #pragma se input, se pass, se sound or se ask line parsed into values.
+ * Only the directive's own text is checked here; a null option was not written.
  *
  * @param command null when it could not be read
  * @param input   the input options when the line could be read, also when
@@ -45,7 +45,7 @@ public record HostDirective(
 	/** The pass itself: what its own runs drew. */
 	public static final String SELF = "self";
 	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND);
-	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND}
+	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND, ASK}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	// Which way up the screen is held while the picture is alone on it.
@@ -269,11 +269,12 @@ public record HostDirective(
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b.*", Pattern.DOTALL);
-	// se input, pass, output, loop, control, draw or sound behind other text: the
-	// compiler would ignore the line.
+			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b.*",
+			Pattern.DOTALL);
+	// se input, pass, output, loop, control, draw, sound or ask behind other
+	// text: the compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -371,7 +372,7 @@ public record HostDirective(
 				return null;
 			} else if (tokens.size() < 2) {
 				error("#pragma se needs a command, write #pragma se " +
-						"input, pass, output, loop, control, draw or sound");
+						"input, pass, output, loop, control, draw, sound or ask");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
@@ -382,6 +383,7 @@ public record HostDirective(
 				case "control" -> Command.CONTROL;
 				case "draw" -> Command.DRAW;
 				case "sound" -> Command.SOUND;
+				case "ask" -> Command.ASK;
 				default -> null;
 			};
 			if (command == Command.INPUT) {
@@ -398,12 +400,14 @@ public record HostDirective(
 				draw(tokens);
 			} else if (command == Command.SOUND) {
 				sound(tokens);
+			} else if (command == Command.ASK) {
+				ask(tokens);
 			} else if (tokens.get(1).equals("target")) {
 				formerPass(tokens);
 			} else {
 				error("Unknown command se " + tokens.get(1) + ", only " +
 						"#pragma se input, pass, output, loop, control, " +
-						"draw and sound exist");
+						"draw, sound and ask exist");
 			}
 			return command;
 		}
@@ -662,6 +666,20 @@ public record HostDirective(
 			name(path(tokens.get(2)));
 			if (tokens.size() > 3) {
 				error("#pragma se sound takes only a path, remove " +
+						tokens.get(3));
+			}
+		}
+
+		private void ask(List<String> tokens) {
+			if (tokens.size() < 3) {
+				error("#pragma se ask needs the pass of one pixel that " +
+						"says what is under the finger, for example " +
+						"#pragma se ask \"ask.frag\"");
+				return;
+			}
+			name(path(tokens.get(2)));
+			if (tokens.size() > 3) {
+				error("#pragma se ask takes only a path, remove " +
 						tokens.get(3));
 			}
 		}

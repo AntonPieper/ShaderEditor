@@ -460,7 +460,7 @@ public class ControlLineTest {
 				"Unsupported spelling se.control, write #pragma se control");
 		assertError(lines("#pragma se controls", "const float C = 0.5;",
 				MAIN), 1, "only #pragma se input, pass, output, loop, " +
-				"control, draw and sound exist");
+				"control, draw, sound and ask exist");
 	}
 
 	private static double floatValue(String literal) {

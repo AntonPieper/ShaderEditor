@@ -35,6 +35,14 @@ final class EngineInputs {
 	private boolean started;
 	// How many touches began: a frame compares it with the frame before.
 	private int touches;
+	// A tap: one finger that stayed within the slop of where it went
+	// down, over the build of the number downBuild. lifting: it left, and
+	// stays in the frames until one was drawn with it.
+	private boolean tapping;
+	private boolean lifting;
+	private int downBuild;
+	private float downX;
+	private float downY;
 	private float offsetX;
 	private float offsetY;
 	private float quality = 1f;
@@ -137,8 +145,19 @@ final class EngineInputs {
 	}
 
 	void post(@NonNull Touch touch) {
+		post(touch, 0, 0);
+	}
+
+	// slop: how far the finger of a tap may move, 0 where a tap asks for
+	// nothing; build: the number of the build drawn last. Returns whether
+	// the lift of a tap now waits for a frame.
+	boolean post(@NonNull Touch touch, float slop, int build) {
 		synchronized (lock) {
 			float[] p = touch.pointers();
+			if (touch.count() > 1 || touch.count() == 1 && tapping &&
+					Math.hypot(p[0] - downX, p[1] - downY) > slop) {
+				tapping = false;
+			}
 			if (touch.count() > 0) {
 				touchX = p[0];
 				touchY = p[1];
@@ -146,20 +165,63 @@ final class EngineInputs {
 			}
 			switch (touch.action()) {
 				case Touch.DOWN:
+					tapping = slop > 0 && touch.count() == 1;
+					lifting = false;
+					downBuild = build;
+					downX = touchX;
+					downY = touchY;
 					touchStartX = touchX;
 					touchStartY = touchY;
 					started = touched;
 					touches += touched ? 1 : 0;
 					break;
 				case Touch.UP:
+					if (tapping && slop > 0) {
+						tapping = false;
+						lifting = true;
+						pointerCount = 1;
+						System.arraycopy(p, 0, pointers, 0, 3);
+						return true;
+					}
+					// fall through
 				case Touch.CANCEL:
+					tapping = false;
 					pointerCount = 0;
-					return;
+					return false;
 				default:
 					break;
 			}
 			pointerCount = touch.count();
 			System.arraycopy(p, 0, pointers, 0, pointerCount * 3);
+			return false;
+		}
+	}
+
+	// Any thread. The finger of a lift that waited is gone.
+	void release() {
+		synchronized (lock) {
+			if (lifting) {
+				lifting = false;
+				pointerCount = 0;
+			}
+		}
+	}
+
+	// GL thread. The same, unless another finger came since that frame.
+	void release(int touches) {
+		synchronized (lock) {
+			if (this.touches == touches) {
+				release();
+			}
+		}
+	}
+
+	// Any thread. The tap under way asks for nothing, as what it began on
+	// is not there any more.
+	void cancelTap() {
+		synchronized (lock) {
+			tapping = false;
+			release();
 		}
 	}
 
@@ -452,6 +514,7 @@ final class EngineInputs {
 					: 0;
 			in.touchBegan = in.touches != touches;
 			in.touches = touches;
+			in.tap = lifting ? downBuild : -1;
 			in.mouseX = touched ? in.touchX / renderWidth : 0;
 			in.mouseY = touched ? 1 - touchY * quality / renderHeight : 0;
 			in.pointerCount = pointerCount;

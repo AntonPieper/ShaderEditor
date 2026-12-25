@@ -24,10 +24,12 @@ import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.project.legacy.KeptText;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.ShaderToySource;
 
 /**
@@ -177,9 +179,10 @@ public final class LibraryAdd {
 				UniformTable.builtins(), done));
 	}
 
-	void notCopied(@NonNull String problem) {
+	void notCopied(@NonNull Said problem) {
 		listener.onNotCopied();
-		tell(context.getString(R.string.copy_not_saved, problem));
+		tell(context.getString(R.string.copy_not_saved,
+				SaidWords.of(context, problem)));
 	}
 
 	// What becomes of it is told and shown on this screen only.
@@ -201,7 +204,7 @@ public final class LibraryAdd {
 			} else if (made.problem() != null) {
 				// The copy is there; its quality or limit not.
 				tell(context.getString(R.string.library_not_kept,
-						made.problem()));
+						SaidWords.of(context, made.problem())));
 			}
 			show(made.shown(), new Place(moment, made.copied(), made.runs(),
 					selection, state), true);
@@ -300,7 +303,7 @@ public final class LibraryAdd {
 					if (made.path() == null) {
 						tell(context.getString(
 								R.string.shadertoy_not_imported,
-								made.problem()));
+								SaidWords.of(context, made.problem())));
 						return;
 					}
 					added(made.path());
@@ -344,7 +347,8 @@ public final class LibraryAdd {
 		if (made.problem() != null) {
 			// The file is there; its quality or picture not.
 			tell(context.getString(
-					R.string.library_not_kept, made.problem()));
+					R.string.library_not_kept,
+					SaidWords.of(context, made.problem())));
 		}
 		added(made.path());
 	}
@@ -433,9 +437,9 @@ public final class LibraryAdd {
 		}
 	}
 
-	private void failed(@Nullable String problem) {
+	private void failed(@Nullable Said problem) {
 		tell(context.getString(R.string.library_not_added,
-				problem != null ? problem : ""));
+				problem != null ? SaidWords.of(context, problem) : ""));
 	}
 
 	// Never dropped: the screen in front says it, or the next.
@@ -492,7 +496,7 @@ public final class LibraryAdd {
 	 * its title, and what the import did not carry over.
 	 */
 	private record Imported(ProjectPath path, String name,
-			List<String> warnings, String problem) {
+			List<String> warnings, Said problem) {
 	}
 
 	/**
@@ -511,7 +515,7 @@ public final class LibraryAdd {
 					ShaderToyProject.ofJson(text);
 			if (converted.refusal() != null) {
 				return new Imported(null, converted.name(), List.of(),
-						converted.refusal());
+						Said.reason(converted.refusal()));
 			}
 			Library.Created there = linked
 					? library.sameFolder(converted.name(), untitled,
@@ -523,6 +527,7 @@ public final class LibraryAdd {
 							converted.files(), ShaderToyProject.ENTRY);
 			return new Imported(created.path(), converted.name(),
 					converted.warnings(), created.problem());
-		}, problem -> new Imported(null, null, List.of(), problem), done);
+		}, problem -> new Imported(null, null, List.of(),
+				Said.reason(problem)), done);
 	}
 }
