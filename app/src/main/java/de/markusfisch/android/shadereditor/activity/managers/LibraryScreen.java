@@ -1046,7 +1046,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onDestroy() {
-		model.setLooked(look != null ? look.place() : null);
+		// One still being read, as after a quick second turn, goes on too.
+		LookSheet.Place coming = links.coming();
+		model.setLooked(coming != null || look == null
+				? coming : look.place());
 		closeLook();
 		Bundle left = new Bundle();
 		onSaveInstanceState(left);
