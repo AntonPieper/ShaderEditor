@@ -63,8 +63,10 @@ final class DrawerPanel implements ListHolder {
 	public void hold(@NonNull NavigationDrawer list) {
 		this.list = list;
 		ViewCompat.setOnApplyWindowInsetsListener(drawer, (v, insets) -> {
-			Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() |
-					WindowInsetsCompat.Type.displayCutout());
+			// Also while Full screen hides the bars, as the screen behind it.
+			Insets bars = insets.getInsetsIgnoringVisibility(
+					WindowInsetsCompat.Type.systemBars() |
+							WindowInsetsCompat.Type.displayCutout());
 			// Its content is as wide beside a bar or a cutout.
 			v.getLayoutParams().width = getDrawerWidth(bars.left);
 			// What is found stands above the keyboard.
