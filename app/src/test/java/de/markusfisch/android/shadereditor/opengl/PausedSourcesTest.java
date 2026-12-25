@@ -383,6 +383,8 @@ public class PausedSourcesTest {
 		assertEquals(0, microphone.opened);
 		engine.onHidden();
 		microphone.allowed = true;
+		microphone.asksUntilEnd = 1;
+		var before = Thread.getAllStackTraces().keySet();
 		var context = RuntimeEnvironment.getApplication();
 		Settings.Secure.putString(context.getContentResolver(),
 				"enabled_notification_listeners", new ComponentName(context,
@@ -390,6 +392,13 @@ public class PausedSourcesTest {
 		engine.onSurfaceChanged(8, 4);
 		engine.drawFrame();
 		microphone.awaitRead();
+		// Every reading that was started has ended, so it is counted.
+		for (var thread : Thread.getAllStackTraces().keySet()) {
+			if (thread.getName().equals("microphone") &&
+					!before.contains(thread)) {
+				thread.join();
+			}
+		}
 		assertEquals(1, microphone.opened);
 		assertEquals(List.of(), told.get(told.size() - 1));
 	}
@@ -948,10 +957,18 @@ public class PausedSourcesTest {
 			assertTrue(reading.tryAcquire(10, TimeUnit.SECONDS));
 		}
 
+		private final Semaphore stopped = new Semaphore(0);
 		boolean allowed = true;
+		// How often it is asked before it waits for a reading to end, so
+		// that what starts one where none runs starts a second.
+		int asksUntilEnd = Integer.MAX_VALUE;
 
 		@Override
 		public boolean allowed() {
+			if (allowed && --asksUntilEnd < 0) {
+				stopped.acquireUninterruptibly();
+				asksUntilEnd = Integer.MAX_VALUE;
+			}
 			return allowed;
 		}
 
@@ -981,6 +998,7 @@ public class PausedSourcesTest {
 
 		@Override
 		public void stop() {
+			stopped.release();
 		}
 	}
 

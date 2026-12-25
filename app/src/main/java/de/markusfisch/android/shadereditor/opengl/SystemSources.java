@@ -336,9 +336,11 @@ final class SystemSources {
 			recording = false;
 		}
 
+		// It was woken already: here a second reading would start where the
+		// first one ended at once, as when another app records.
 		@Override
 		public void retry() {
-			if (listener != null && listener.register()) {
+			if (listener != null && listener.isAllowed()) {
 				denied = false;
 				sources.takeBack(Said.of(Said.Kind.MICROPHONE_ASK));
 				sources.takeBack(Said.of(Said.Kind.MICROPHONE_PERMISSION));
