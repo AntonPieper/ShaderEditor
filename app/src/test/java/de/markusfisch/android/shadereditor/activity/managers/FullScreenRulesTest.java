@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.pm.ActivityInfo;
 
+import androidx.core.graphics.Insets;
+
 import org.junit.Test;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -29,6 +31,16 @@ public class FullScreenRulesTest {
 						HostDirective.Orientation.LANDSCAPE));
 		assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
 				FullScreenRules.requested(null));
+	}
+
+	// The status bar's place can be tapped either way; only buttons make
+	// the navigation bar so, at the bottom or at a side.
+	@Test
+	public void navigationIsByGesturesWhereNothingOfItCanBeTapped() {
+		assertTrue(FullScreenRules.byGestures(Insets.of(0, 36, 0, 0)));
+		assertFalse(FullScreenRules.byGestures(Insets.of(0, 36, 0, 96)));
+		assertFalse(FullScreenRules.byGestures(Insets.of(96, 36, 0, 0)));
+		assertFalse(FullScreenRules.byGestures(Insets.of(0, 36, 96, 0)));
 	}
 
 	@Test
