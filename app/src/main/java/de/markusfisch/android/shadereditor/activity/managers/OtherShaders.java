@@ -63,10 +63,6 @@ final class OtherShaders implements FolderSource.Decoration,
 	private Runnable linkedMissing;
 	// Whether somebody sees what is listed: the drawer is open.
 	private boolean seen;
-	// Whether the site was asked for since somebody last looked.
-	private boolean asked;
-	// What the last reload found, until somebody looks anew.
-	private String answered;
 
 	/**
 	 * Those of activity, or null where nothing may be loaded.
@@ -205,8 +201,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	/** Somebody looks anew, having gone into one of the levels or not. */
 	void look(boolean entered) {
 		seen = true;
-		asked = entered;
-		answered = null;
+		hold.asked = entered;
+		hold.answered = null;
 		hold.allNew &= entered;
 		catalog.look(entered);
 	}
@@ -217,25 +213,39 @@ final class OtherShaders implements FolderSource.Decoration,
 	 */
 	void reload(@NonNull Consumer<String> done) {
 		seen = true;
-		asked = true;
-		answered = null;
+		hold.asked = true;
+		hold.answered = null;
 		catalog.reload((fresh, updates) -> {
 			if (fresh != null) {
-				answered = came(fresh, updates);
+				hold.answered = came(fresh, updates);
 				changed.run();
 			}
-			done.accept(answered);
+			done.accept(answered());
 		});
 	}
 
 	@NonNull
-	private String came(@NonNull List<Index.Shader> fresh, int updates) {
-		List<String> parts = new ArrayList<>();
+	private CommunityHold.Came came(@NonNull List<Index.Shader> fresh,
+			int updates) {
 		// An example of the app's own is not listed as new.
 		int listed = 0;
 		for (Index.Shader shader : fresh) {
 			listed += Others.comes(shader.id(), hold.names) ? 0 : 1;
 		}
+		return new CommunityHold.Came(listed, updates);
+	}
+
+	// Said in the words of this screen, which may be of another language
+	// than the one that asked.
+	@Nullable
+	private String answered() {
+		CommunityHold.Came came = hold.answered;
+		if (came == null) {
+			return null;
+		}
+		int listed = came.listed();
+		int updates = came.updates();
+		List<String> parts = new ArrayList<>();
 		if (listed > 0) {
 			parts.add(activity.getString(R.string.nav_new_count, listed));
 		}
@@ -256,7 +266,7 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** They are shown without the drawer having been opened. */
 	void wake() {
-		if (!catalog.isKnown()) {
+		if (!catalog.isLooked()) {
 			catalog.look(false);
 		}
 	}
@@ -869,7 +879,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		String place = Explore.place(level.path());
 		// The examples are on the phone. Everywhere else of Explore asks,
 		// also where nobody went in: at a first start, after a restart.
-		if (seen && !asked && !Explore.EXAMPLES.equals(place)) {
+		if (seen && !hold.asked && !Explore.EXAMPLES.equals(place)) {
 			look(true);
 		}
 		if (place == null) {
@@ -1213,6 +1223,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		boolean others = catalog.isKnown();
 		Site.Failure failure = catalog.failure();
 		String loading = loading();
+		String answered = answered();
 		if (loading != null) {
 			return loading;
 		} else if (answered != null) {

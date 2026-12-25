@@ -1,10 +1,13 @@
 package de.markusfisch.android.shadereditor.service;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 // What a wallpaper says about its shader: its errors, with where they
 // are. An error means it shows the last shader that worked, or nothing.
@@ -15,14 +18,12 @@ final class WallpaperDiagnostics {
 	}
 
 	@NonNull
-	static String text(@NonNull List<ProjectDiagnostic> diagnostics) {
+	static String text(@NonNull Context context,
+			@NonNull List<ProjectDiagnostic> diagnostics) {
 		var text = new StringBuilder();
 		for (var diagnostic : diagnostics) {
 			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR) {
-				String location = diagnostic.location();
-				append(text, location.isEmpty()
-						? diagnostic.message()
-						: location + ": " + diagnostic.message());
+				append(text, SaidWords.line(context, diagnostic));
 			}
 		}
 		return text.toString();

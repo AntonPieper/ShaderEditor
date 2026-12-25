@@ -1202,4 +1202,31 @@
 	<string name="state_overtaken">Something else was opened before this state.</string>
 	<string name="state_no_shader">This shader does not run, so the state cannot be opened.</string>
 	<string name="state_started_anew">This device could not restore the state. The shader started anew.</string>
+	<!-- SaidWords: what the app finds in a shader or cannot give it -->
+	<string name="said_unset_type">%1$s is not set because its type does not fit; the builtin is %2$s</string>
+	<string name="said_reads_zero">Nothing provides %1$s, so it reads zero</string>
+	<string name="said_meant_zero">Nothing provides %1$s, so it reads zero; did you mean %2$s?</string>
+	<string name="said_reads_black">Nothing provides %1$s, so it reads black</string>
+	<string name="said_meant_black">Nothing provides %1$s, so it reads black; did you mean %2$s?</string>
+	<string name="said_attach_input">Nothing provides %1$s, so it reads black; attach an image to it with #pragma se input \"path\"</string>
+	<string name="said_move_input">Nothing provides %1$s, so it reads black; move its declaration to %2$s and attach an image there with #pragma se input \"path\"</string>
+	<string name="said_add_texture">Nothing provides %1$s, so it reads black; add a texture named %1$s</string>
+	<string name="said_missing_semicolon">\';\' is missing after \'%1$s\'</string>
+	<string name="said_shadertoy_form">Shadertoy\'s form: this defines mainImage, not main</string>
+	<string name="said_shadertoy_pass">Shadertoy\'s form: this pass defines mainImage, not main</string>
+	<string name="said_camera_permission">The camera permission is missing</string>
+	<string name="said_camera_ask">The camera permission is missing; run this shader in the app once to allow it</string>
+	<string name="said_no_camera">The camera is not available here</string>
+	<string name="said_front_camera">The front camera cannot be opened%1$s</string>
+	<string name="said_back_camera">The back camera cannot be opened%1$s</string>
+	<string name="said_notifications_off">Notification access is off; run this shader in the app once to turn it on</string>
+	<string name="said_microphone_ask">The microphone may not record; run this shader in the app once to allow it</string>
+	<string name="said_microphone_permission">The microphone permission is missing</string>
+	<string name="said_snapshot_has_errors">the shader has errors; fix them first</string>
+	<string name="said_snapshot_tuning">a number is being tuned; finish tuning first</string>
+	<string name="said_snapshot_not_made">the snapshot cannot be made</string>
+	<string name="said_snapshot_not_copied">%1$s cannot be copied: %2$s</string>
+	<string name="said_snapshot_not_published">the snapshot cannot be published</string>
+	<string name="said_snapshot_not_removed">the snapshot of the wallpaper cannot be removed</string>
+	<string name="said_reason" translatable="false">%1$s</string>
 </resources>

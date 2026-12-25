@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.project.Previews;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Where the shaders are files, the settings choose the wallpaper among
@@ -158,7 +159,10 @@ final class LibraryChoice {
 						if (problem == null) {
 							LibraryLooks.showsInstalled();
 						}
-						told(fragment, problem,
+						Context context = fragment.getContext();
+						told(fragment, problem == null || context == null
+										? null
+										: SaidWords.of(context, problem),
 								R.string.cannot_install_wallpaper, changed);
 					}));
 		});

@@ -88,6 +88,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.TextInput;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
@@ -1122,9 +1123,29 @@ public class CodeView extends View {
 			return null;
 		}
 		// The place belongs to the first error of the line.
-		List<String> said = new ArrayList<>(messages);
+		List<String> said = worded(messages);
 		said.set(0, withLocated(line, said.get(0)));
 		return TextUtils.join("\n", said);
+	}
+
+	/** What a marked message says, or null for one without a kind. */
+	@Nullable
+	public Said said(@NonNull String message) {
+		return marks == null ? null : marks.said(message);
+	}
+
+	// The reader's words; the marks and their fixes go by the messages.
+	private String worded(String message) {
+		var said = marks.said(message);
+		return said == null ? message : SaidWords.of(getContext(), said);
+	}
+
+	private List<String> worded(List<String> messages) {
+		List<String> words = new ArrayList<>(messages.size());
+		for (String message : messages) {
+			words.add(worded(message));
+		}
+		return words;
 	}
 
 	private String errorOnLine(int line, String message) {
@@ -3851,12 +3872,13 @@ public class CodeView extends View {
 		List<String> shown = rowFix != null
 				? rowFix.shown(line, messages)
 				: messages;
+		shown = worded(shown);
 		String[] text = MessageRow.lines(shown, Math.max(1, width), rowStyle);
 		int hint = marks.hintFor(line);
 		int hintFrom = text.length;
 		if (hint >= 0) {
 			List<String> both = new ArrayList<>(shown);
-			both.add(errorOnLine(hint, marks.hintMessage()));
+			both.add(errorOnLine(hint, worded(marks.hintMessage())));
 			text = MessageRow.lines(both, Math.max(1, width), rowStyle);
 		}
 		List<MessageRow.Placed> placed = MessageRow.place(fixes(line,
