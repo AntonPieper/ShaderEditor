@@ -176,6 +176,10 @@ final class FolderActions {
 
 	/** Tell how many copies were saved, and why one was not, or null. */
 	void copied(int copies, @Nullable String failed) {
+		if (copies == 0 && failed == null) {
+			// The file went meanwhile: there is nothing to say.
+			return;
+		}
 		String said = copies > 0 ? activity.getString(
 				R.string.nav_copies_saved, copies) : "";
 		host.tell(failed == null ? said : said.isEmpty() ? failed
