@@ -1242,6 +1242,10 @@ public class TypingRowTest {
 		Screens.awaitFirstFile(screen);
 		files().open(files().key(), ProjectPath.of("glow.frag"), false);
 		awaitText();
+		// Until it is what runs, the one the start opened still does, and
+		// the row offers the way back to that.
+		Screens.until("glow.frag runs", () -> ProjectPath.of("glow.frag")
+				.equals(files().file().getProject().running()));
 		listener().onNothingReported();
 		code().requestFocus();
 		keyboard(true);
