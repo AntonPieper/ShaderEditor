@@ -284,15 +284,15 @@ final class RenderedDocs implements Document.Folds {
 		int start = document.text().lineStart(doc.from());
 		DocEdit lines = new DocEdit(comment(doc.from(), doc.to()));
 		int to = lines.stop(head - start, forward);
-		if (anchor != head) {
+		if (anchor == head && doc.stale && lines.isAtMark(head - start)) {
+			// Where an edit leaves it, which is of the words then; see mend.
+			return new Document.Selection(head, head);
+		} else if (anchor != head) {
 			// One that leaves it takes it whole.
 			return to < 0 ? null : new Document.Selection(
 					start + lines.near(anchor - start), start + to);
 		} else if (to > -1) {
 			return new Document.Selection(start + to, start + to);
-		} else if (grew && doc.stale && lines.isAtMark(head - start)) {
-			// Behind a blank just typed, which is made one of the words yet.
-			return new Document.Selection(head, head);
 		}
 		int out = forward ? doc.to() + 1 : doc.from() - 1;
 		Text text = document.text();
