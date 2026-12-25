@@ -88,7 +88,8 @@ public class CameraListener {
 	// Guarded by surfaceLock: a frame came, and one is in the texture.
 	private boolean arrived;
 	private boolean pictured;
-	// Main thread, once, when the first frame came.
+	// Once, when the first frame came, and when the camera failed: the host
+	// has something new to draw.
 	private Runnable onPicture = () -> {
 	};
 
@@ -224,6 +225,7 @@ public class CameraListener {
 			}
 			allowed = false;
 			arbiter.withdraw(client);
+			onPicture.run();
 			return;
 		}
 		this.preview = preview;
@@ -316,8 +318,11 @@ public class CameraListener {
 	}
 
 	// Any thread.
-	public synchronized void fail(@NonNull Said said) {
-		failure = said;
+	public void fail(@NonNull Said said) {
+		synchronized (this) {
+			failure = said;
+		}
+		onPicture.run();
 	}
 
 	@Nullable

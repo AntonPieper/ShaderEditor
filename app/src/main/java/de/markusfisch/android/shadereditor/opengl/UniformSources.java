@@ -39,7 +39,7 @@ final class UniformSources {
 	// What rest() was told last, for what starts later.
 	boolean stands;
 	boolean paused;
-	// A camera has its first picture, on the main thread: a frame shows it.
+	// A camera has its first picture or failed: a frame shows it.
 	Runnable onPicture = () -> {
 	};
 	private int deviceRotation;
@@ -160,6 +160,24 @@ final class UniformSources {
 	boolean cameraUnseen() {
 		var camera = get(CameraSource.KEY);
 		return camera != null && !camera.seen;
+	}
+
+	// See CameraSource.awaitPicture().
+	void awaitPicture() {
+		var camera = get(CameraSource.KEY);
+		if (camera != null) {
+			camera.awaitPicture();
+		}
+	}
+
+	// Whether a camera is still waited for, after it looked for its picture.
+	boolean awaitsPicture(long now) {
+		var camera = get(CameraSource.KEY);
+		if (camera == null || !camera.awaited()) {
+			return false;
+		}
+		camera.update(now);
+		return camera.awaited();
 	}
 
 	private static void rest(@NonNull ArrayList<AbstractListener> listeners,
