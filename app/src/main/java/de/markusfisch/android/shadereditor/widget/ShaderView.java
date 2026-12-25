@@ -360,14 +360,22 @@ public class ShaderView extends GLSurfaceView {
 		return EdgeHold.inStrip(x, getWidth(), strips.left, strips.right);
 	}
 
+	// A finger that lifts beside others is reported one last time, and then
+	// only with the next event of the others, which may rest: it is left out.
 	@NonNull
-	private static Touch touch(@NonNull MotionEvent event) {
-		int count = Math.min(event.getPointerCount(), Touch.MAX_POINTERS);
+	static Touch touch(@NonNull MotionEvent event) {
+		int lifted = event.getActionMasked() == MotionEvent.ACTION_POINTER_UP
+				? event.getActionIndex()
+				: -1;
+		int all = event.getPointerCount();
+		int count = Math.min(lifted < 0 ? all : all - 1, Touch.MAX_POINTERS);
 		float[] pointers = new float[count * 3];
-		for (int i = 0, p = 0; i < count; ++i) {
-			pointers[p++] = event.getX(i);
-			pointers[p++] = event.getY(i);
-			pointers[p++] = event.getTouchMajor(i);
+		for (int i = 0, p = 0; p < pointers.length; ++i) {
+			if (i != lifted) {
+				pointers[p++] = event.getX(i);
+				pointers[p++] = event.getY(i);
+				pointers[p++] = event.getTouchMajor(i);
+			}
 		}
 		return new Touch(event.getActionMasked(), pointers, count);
 	}

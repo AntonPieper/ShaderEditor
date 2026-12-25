@@ -150,7 +150,11 @@ public final class LibraryAdding {
 		 */
 		public String takeBack(ProjectStore files) {
 			String changed = changed(files);
-			return changed != null ? changed : copy.undo();
+			if (changed != null) {
+				return changed;
+			}
+			Said left = copy.undo();
+			return left != null ? left.english() : null;
 		}
 	}
 
@@ -877,7 +881,7 @@ public final class LibraryAdding {
 
 	private static void refuse(Library.Copy copy, ProjectPath path,
 			ProjectStore.Refused refused) throws Refused {
-		String left = copy.undo();
+		Said left = copy.undo();
 		throw new Refused(path + " cannot be written: " +
 				refused.reason() + (left != null ? "; " + left : ""));
 	}

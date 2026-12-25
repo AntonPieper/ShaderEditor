@@ -537,7 +537,7 @@ public final class LibraryUpdate {
 			} catch (LibraryAdding.Refused e) {
 				return e.getMessage();
 			} catch (OutOfMemoryError e) {
-				return ProjectFiles.NO_MEMORY;
+				return ProjectFiles.NO_MEMORY.english();
 			}
 			return restore(files);
 		}
@@ -630,7 +630,7 @@ public final class LibraryUpdate {
 		} catch (LibraryAdding.Refused e) {
 			problem = e.getMessage();
 		} catch (OutOfMemoryError e) {
-			problem = ProjectFiles.NO_MEMORY;
+			problem = ProjectFiles.NO_MEMORY.english();
 		}
 		String left = applied.restore(files);
 		if (left != null) {

@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -159,17 +160,14 @@ final class LibraryChoice {
 						if (problem == null) {
 							LibraryLooks.showsInstalled();
 						}
-						Context context = fragment.getContext();
-						told(fragment, problem == null || context == null
-										? null
-										: SaidWords.of(context, problem),
+						told(fragment, problem,
 								R.string.cannot_install_wallpaper, changed);
 					}));
 		});
 	}
 
 	private static void told(@NonNull Fragment fragment,
-			@Nullable String problem, int message,
+			@Nullable Said problem, int message,
 			@NonNull Runnable changed) {
 		Activity activity = fragment.getActivity();
 		if (!fragment.isAdded() || activity == null) {
@@ -177,7 +175,8 @@ final class LibraryChoice {
 		}
 		if (problem != null) {
 			de.markusfisch.android.shadereditor.widget.Message.show(activity,
-					fragment.getString(message, problem));
+					fragment.getString(message,
+							SaidWords.of(activity, problem)));
 		}
 		changed.run();
 	}

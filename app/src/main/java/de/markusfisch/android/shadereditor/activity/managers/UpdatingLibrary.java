@@ -381,7 +381,7 @@ final class UpdatingLibrary {
 			} catch (LibraryAdding.Refused e) {
 				return refused(e.getMessage());
 			} catch (OutOfMemoryError e) {
-				return refused(ProjectFiles.NO_MEMORY);
+				return refused(ProjectFiles.NO_MEMORY.english());
 			}
 		}, change -> {
 			if (published[0] != null && wanted.get()) {
@@ -393,7 +393,7 @@ final class UpdatingLibrary {
 					compared[0] != null && !compared[0].same()) {
 				threads.work(() -> {
 					LibraryUpdate.Compared looked = null;
-					String why = ProjectFiles.NO_MEMORY;
+					String why = ProjectFiles.NO_MEMORY.english();
 					try {
 						looked = compared[0].looked(texts,
 								onQueue(key, texts.files()),

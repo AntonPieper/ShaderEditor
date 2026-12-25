@@ -1,4 +1,25 @@
 # Written by tools/directives/oracle.sh from Mesa's glsl_compiler; do not edit.
+case examples/3D/Planet/main.frag#0 9f4f75588a0d2078
+clean
+active 1-38,40-79
+inactive -
+off 0 0 0
+on 78 0
+end
+case examples/3D/Planet/main.frag#1 d2047be7dfc347e3
+clean
+active 1-27,31-55,57-58
+inactive -
+off 0 0 0
+on 54 0
+end
+case examples/3D/Planet/main.frag#2 35e57b96acce5e30
+clean
+active 1-46,48-72,75-89,91-178
+inactive -
+off 0 0 0
+on 174 0
+end
 case examples/3D/Shadow_box/main.frag#0 8043f18b00bbec54
 clean
 active 0-2,6-146
@@ -146,6 +167,48 @@ inactive 4
 off 0 0 0
 on 59 1
 end
+case examples/Simulations/Shoal/main.frag#0 7ca1b6da019bd90b
+clean
+active 1-40,43-57,59-114,117-147,149-150
+inactive -
+off 0 0 0
+on 144 0
+end
+case examples/Simulations/Shoal/main.frag#1 a982e7ff080ec43a
+clean
+active 1-18
+inactive -
+off 0 0 0
+on 18 0
+end
+case examples/Simulations/Shoal/main.frag#2 3ba26b82418adef2
+clean
+active 1-25
+inactive -
+off 0 0 0
+on 25 0
+end
+case examples/Simulations/Shoal/main.frag#3 c41677218dc5530d
+clean
+active 1-37,40-54,56-96
+inactive -
+off 0 0 0
+on 93 0
+end
+case examples/Simulations/Shoal/main.frag#1.vert b624b7b39dba148b
+clean
+active 1-37
+inactive -
+off 0 0 0
+on 37 0
+end
+case examples/Simulations/Shoal/main.frag#2.vert e3cfed20202eccce
+clean
+active 1-59
+inactive -
+off 0 0 0
+on 59 0
+end
 case examples/Touch_&_tilt/Back_camera/main.frag#0 21090adc61afbeb8
 clean
 active 0-3,7-17,20-21
@@ -250,6 +313,41 @@ active 0-2,6-49
 inactive 4
 off 0 0 0
 on 48 1
+end
+case examples/Touch_&_tilt/Zen_garden/main.frag#0 9ded995374c0a6e4
+clean
+active 1-41,43-51,54-122
+inactive -
+off 0 0 0
+on 119 0
+end
+case examples/Touch_&_tilt/Zen_garden/main.frag#1 9aa266f91f2a7ff7
+clean
+active 1-38,40-48,51-117
+inactive -
+off 0 0 0
+on 114 0
+end
+case examples/Touch_&_tilt/Zen_garden/main.frag#2 da71febc8eef74ca
+clean
+active 1-19,22-56
+inactive -
+off 0 0 0
+on 54 0
+end
+case examples/Touch_&_tilt/Zen_garden/main.frag#3 8c4b75e641faf1da
+clean
+active 1-41,43-67,70-84,86-94,97-147,149-152,154-210
+inactive -
+off 0 0 0
+on 202 0
+end
+case examples/Touch_&_tilt/Zen_garden/main.frag#4 3c9b3f7f6c86bab0
+clean
+active 1-15,18-63
+inactive -
+off 0 0 0
+on 61 0
 end
 case examples/Wallpapers/Contours/main.frag#0 a531de2730fdd34f
 clean

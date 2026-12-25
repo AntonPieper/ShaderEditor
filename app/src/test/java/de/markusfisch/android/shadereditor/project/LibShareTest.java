@@ -399,7 +399,7 @@ public class LibShareTest {
 				(files, entry) -> OwnNumbers.NONE,
 				(sharing, problem) -> {
 					assertNull(sharing);
-					why[0] = problem;
+					why[0] = problem.english();
 				});
 		disk.settle();
 		assertEquals("its libraries hold more than 16 MiB", why[0]);

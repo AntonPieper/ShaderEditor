@@ -89,7 +89,7 @@ final class LibraryImport {
 	static Archive read(InputStream in, File staging, Limits limits)
 			throws Refused {
 		if (!staging.isDirectory() && !staging.mkdirs()) {
-			throw new Refused("there is no room to unpack it");
+			throw new Refused(Said.of(Said.Kind.NO_ROOM_TO_UNPACK));
 		}
 		List<Staged> files = new ArrayList<>();
 		Rest rest = new LibraryImport((path, modified) -> {
@@ -108,7 +108,7 @@ final class LibraryImport {
 	 */
 	static Archive read(InputStream in, File staging) throws Refused {
 		if (!staging.isDirectory() && !staging.mkdirs()) {
-			throw new Refused("there is no room to unpack it");
+			throw new Refused(Said.of(Said.Kind.NO_ROOM_TO_UNPACK));
 		}
 		Limits most = Limits.DEFAULT;
 		long room = staging.getUsableSpace() / 2;
@@ -175,19 +175,19 @@ final class LibraryImport {
 			// A name that is not UTF-8 is an illegal argument. Android
 			// 14 and later refuse a name with ".." or a leading slash
 			// here themselves, before the names are checked.
-			throw new Refused("it cannot be read as a zip file" +
-					(e.getMessage() != null ? " (" + e.getMessage() + ")"
+			throw new Refused(Said.of(Said.Kind.NOT_ZIP_SAYS,
+					e.getMessage() != null ? " (" + e.getMessage() + ")"
 							: ""));
 		}
 		if (entries == 0) {
-			throw new Refused("it is not a zip file, or it is empty");
+			throw new Refused(Said.of(Said.Kind.NOT_A_ZIP));
 		} else if (tail.entries() != entries) {
-			throw new Refused("it is cut off or damaged: its end does " +
-					"not list the " + entries + " entries that were read");
+			throw new Refused(Said.of(Said.Kind.CUT_OFF,
+					String.valueOf(entries)));
 		}
 		List<ProjectPath> folders = names.empty();
 		if (files == 0 && folders.isEmpty()) {
-			throw new Refused("it holds no files");
+			throw new Refused(Said.of(Said.Kind.HOLDS_NO_FILES));
 		}
 		return new Rest(folders, facts, hidden);
 	}
@@ -198,7 +198,7 @@ final class LibraryImport {
 		try {
 			out = place.open(path, modified);
 		} catch (IOException e) {
-			throw new Refused("there is no room to unpack it");
+			throw new Refused(Said.of(Said.Kind.NO_ROOM_TO_UNPACK));
 		}
 		try (out) {
 			copy(in, new OutputStream() {
@@ -219,7 +219,7 @@ final class LibraryImport {
 				}
 			});
 		} catch (Full e) {
-			throw new Refused("there is no room to unpack it");
+			throw new Refused(Said.of(Said.Kind.NO_ROOM_TO_UNPACK));
 		}
 	}
 
@@ -243,7 +243,8 @@ final class LibraryImport {
 		for (int n; (n = in.read(bytes)) > -1; ) {
 			text.write(bytes, 0, n);
 			if (text.size() > LibraryArchive.FACTS_BYTES) {
-				throw new Refused(LibraryArchive.FACTS + " is too large");
+				throw new Refused(Said.of(Said.Kind.PART_TOO_LARGE,
+						LibraryArchive.FACTS));
 			}
 		}
 		return text.toByteArray();

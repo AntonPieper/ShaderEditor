@@ -43,7 +43,8 @@ public class FullScreenTouchTest {
 		View picture = screen.get().findViewById(R.id.preview);
 		Screens.until("the picture has its size",
 				() -> picture.getWidth() > 0);
-		fullScreen.setOnTouched(() -> ++touched);
+		fullScreen.setOnTouched(() -> {
+		}, () -> ++touched);
 		bar(fullScreen);
 		tap();
 		assertEquals(0, touched);
