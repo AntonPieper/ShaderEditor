@@ -283,8 +283,6 @@ public class CameraListener {
 		}
 		synchronized (surfaceLock) {
 			surfaceTexture = null;
-			// A frame not taken yet is gone.
-			arrived = pictured;
 		}
 		if (state != null) {
 			state.removeObserver(watcher);
@@ -329,6 +327,8 @@ public class CameraListener {
 		synchronized (surfaceLock) {
 			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surfaceTexture = texture;
+			// A frame of the one before that was not taken is gone.
+			arrived = pictured;
 			texture.setOnFrameAvailableListener(this::arrive, mainHandler);
 			// Only now the buffer's size is known, and it may change with
 			// the next request.

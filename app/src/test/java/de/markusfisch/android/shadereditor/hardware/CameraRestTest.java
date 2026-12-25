@@ -228,8 +228,19 @@ public class CameraRestTest {
 	// that had it, such as the wallpaper, still draws.
 	@Test
 	public void aDisplacedCameraIsNotReadAnyMore() {
+		var listener = new CameraListener(1,
+				CameraSelector.LENS_FACING_BACK, 8, 4, 0, application,
+				arbiter) {
+			@NonNull
+			@Override
+			ListenableFuture<ProcessCameraProvider> startCameraX() {
+				return new NoAnswer();
+			}
+		};
 		allow();
-		register();
+		listener.register(owner, () -> ++asked);
+		idle();
+		assertTaken();
 		var texture = new Stream();
 		listener.follow(texture, new Size(8, 4));
 		texture.announce();
@@ -253,25 +264,34 @@ public class CameraRestTest {
 	public void aFrameNotTakenIsNoPictureOfTheNextStream() {
 		int[] told = new int[1];
 		listener.setOnPicture(() -> ++told[0]);
-		allow();
-		register();
 		var first = new Stream();
 		listener.follow(first, new Size(8, 4));
 		first.announce();
-		listener.setResting(true);
-		idle();
-		// Announced before the camera was given back, told after it.
-		first.announce();
 		assertEquals(1, told[0]);
-		assertFalse(listener.update());
-		listener.setResting(false);
-		idle();
 		var second = new Stream();
 		listener.follow(second, new Size(8, 4));
+		assertFalse(listener.update());
+		// Announced before the change, told after it.
+		first.announce();
+		assertEquals(1, told[0]);
 		assertFalse(listener.update());
 		second.announce();
 		assertEquals(2, told[0]);
 		assertTrue(listener.update());
+	}
+
+	// CameraX that is still starting.
+	private static final class NoAnswer
+			extends FutureTask<ProcessCameraProvider>
+			implements ListenableFuture<ProcessCameraProvider> {
+		NoAnswer() {
+			super(() -> null);
+		}
+
+		@Override
+		public void addListener(@NonNull Runnable listener,
+				@NonNull Executor executor) {
+		}
 	}
 
 	private static final class Stream extends SurfaceTexture {
