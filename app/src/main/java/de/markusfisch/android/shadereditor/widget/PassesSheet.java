@@ -561,8 +561,20 @@ public final class PassesSheet {
 		sheet = LayoutInflater.from(activity).inflate(R.layout.sheet_passes,
 				coordinator, false);
 		coordinator.addView(sheet);
-		if (activity.getResources().getConfiguration().orientation ==
-				Configuration.ORIENTATION_LANDSCAPE) {
+		boolean sideways = activity.getResources().getConfiguration()
+				.orientation == Configuration.ORIENTATION_LANDSCAPE;
+		// Its background goes behind the system's bars and the cutout, its
+		// content does not. Not left to the bottom sheet's behavior: that
+		// listens only after the first layout, and asks for another then.
+		ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
+			Insets bars = insets.getInsetsIgnoringVisibility(
+					WindowInsetsCompat.Type.systemBars() |
+							WindowInsetsCompat.Type.displayCutout());
+			v.setPadding(sideways ? 0 : bars.left, 0, bars.right,
+					bars.bottom);
+			return insets;
+		});
+		if (sideways) {
 			behavior = null;
 			side = new SideSheetBehavior<>();
 			var params = (CoordinatorLayout.LayoutParams) sheet.getLayoutParams();
@@ -579,15 +591,6 @@ public final class PassesSheet {
 					sheet, com.google.android.material.R.attr
 							.colorSurfaceContainerLow)));
 			sheet.setBackground(shape);
-			// Its background goes behind the bar and the cutout at its
-			// side, its content does not.
-			ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
-				Insets bars = insets.getInsetsIgnoringVisibility(
-						WindowInsetsCompat.Type.systemBars() |
-								WindowInsetsCompat.Type.displayCutout());
-				v.setPadding(0, 0, bars.right, bars.bottom);
-				return insets;
-			});
 			sheet.findViewById(R.id.passes_handle).setVisibility(View.GONE);
 			side.setState(SideSheetBehavior.STATE_HIDDEN);
 			side.addCallback(new SideSheetCallback() {
@@ -904,7 +907,8 @@ public final class PassesSheet {
 			View last = outputs.getVisibility() == View.VISIBLE ? outputs
 					: notRunning.getVisibility() == View.VISIBLE ? notRunning
 					: qualities;
-			height = Math.min(height, scroll.getTop() + last.getBottom());
+			height = Math.min(height, scroll.getTop() +
+					last.getBottom() + sheet.getPaddingBottom());
 		}
 		if (height == behavior.getPeekHeight()) {
 			return;

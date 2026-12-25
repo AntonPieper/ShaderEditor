@@ -12,7 +12,14 @@
 	android:layout_height="wrap_content"
 	android:orientation="vertical"
 	app:behavior_hideable="true"
-	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
+	app:gestureInsetBottomIgnored="true"
+	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior"
+	app:marginLeftSystemWindowInsets="false"
+	app:marginRightSystemWindowInsets="false"
+	app:marginTopSystemWindowInsets="false"
+	app:paddingBottomSystemWindowInsets="false"
+	app:paddingLeftSystemWindowInsets="false"
+	app:paddingRightSystemWindowInsets="false">
 
 	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
 		android:id="@+id/passes_handle"
