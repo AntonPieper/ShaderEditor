@@ -94,6 +94,8 @@
 	<string name="export_database">Экспорт базы данных</string>
 	<string name="export_database_summary">Экспортировать все шейдеры в SQLite базу данных</string>
 	<string name="show_line_numbers">Показывать номера строк</string>
+	<string name="render_doc_comments">Показывать комментарии документации оформленными</string>
+	<string name="render_doc_comments_summary">Нажмите на комментарий, чтобы изменить его исходный текст</string>
 	<string name="enable_notification_listener">Чтобы использовать uniform notificationCount или lastNotificationTime, включите доступ к уведомлениям в настройках.</string>
 	<string name="go_to_settings">Перейти в Настройки</string>
 	<string name="enable_notification_listener_title">Включить прослушивание уведомлений</string>
@@ -633,8 +635,10 @@
 	<string name="library_database_in_settings">Это копия базы данных старой версии: импортируйте её в настройках</string>
 	<string name="look_up">Инфо</string>
 	<string name="a11y_look_up">Справка о %1$s</string>
+	<string name="a11y_doc_source">показать исходный текст</string>
 	<string name="a11y_code_line">Строка %1$d из %2$d</string>
 	<string name="a11y_code_line_error">Строка %1$d из %2$d, ошибка</string>
+	<string name="a11y_code_line_warning">Строка %1$d из %2$d, предупреждение</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">Встроенная функция</string>
 	<string name="docs_builtin_type">Встроенный тип</string>
@@ -807,7 +811,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">ошибка</string>
 	<string name="passes_warning">предупреждение</string>
-	<string name="unset_global">%1$s нигде не получает значения, поэтому его содержимое не определено; напишите = %2$s</string>
+	<string name="unset_global">%1$s не задан: впишите = %2$s; содержимое не определено</string>
 	<string name="passes_starts_from">Начинает с</string>
 	<string name="passes_reads">Читает</string>
 	<string name="passes_microphone">Микрофон</string>
@@ -1277,4 +1281,24 @@
 	<string name="state_overtaken">Прежде этого состояния было открыто что-то другое.</string>
 	<string name="state_no_shader">Этот шейдер не запускается, поэтому состояние нельзя открыть.</string>
 	<string name="state_started_anew">Это устройство не смогло восстановить состояние. Шейдер начался заново.</string>
+	<!-- SaidWords: what the app finds in a shader or cannot give it -->
+	<string name="said_unset_type">%1$s не задаётся, потому что тип не подходит; встроенная переменная объявлена так: %2$s</string>
+	<string name="said_reads_zero">Значение %1$s ничем не задаётся, поэтому оно равно 0</string>
+	<string name="said_meant_zero">Значение %1$s ничем не задаётся, поэтому оно равно 0; может быть, нужно %2$s?</string>
+	<string name="said_reads_black">Текстура %1$s ничем не задана, поэтому она чёрная</string>
+	<string name="said_meant_black">Текстура %1$s ничем не задана, поэтому она чёрная; может быть, нужно %2$s?</string>
+	<string name="said_attach_input">Текстура %1$s ничем не задана, поэтому она чёрная; подключите изображение строкой #pragma se input \"path\"</string>
+	<string name="said_move_input">%1$s не задана и чёрная; перенесите объявление в %2$s: #pragma se input \"path\"</string>
+	<string name="said_add_texture">Текстура %1$s ничем не задана, поэтому она чёрная; добавьте текстуру с именем %1$s</string>
+	<string name="said_missing_semicolon">После «%1$s» не хватает «;»</string>
+	<string name="said_shadertoy_form">Это код для Shadertoy: здесь есть mainImage, но нет main</string>
+	<string name="said_shadertoy_pass">Это код для Shadertoy: в этом проходе есть mainImage, но нет main</string>
+	<string name="said_camera_permission">У приложения нет доступа к камере</string>
+	<string name="said_camera_ask">У приложения нет доступа к камере; запустите этот шейдер один раз в приложении, чтобы разрешить доступ</string>
+	<string name="said_no_camera">Здесь камера недоступна</string>
+	<string name="said_front_camera">Не удаётся открыть переднюю камеру%1$s</string>
+	<string name="said_back_camera">Не удаётся открыть заднюю камеру%1$s</string>
+	<string name="said_notifications_off">У приложения нет доступа к уведомлениям; запустите этот шейдер один раз в приложении, чтобы разрешить доступ</string>
+	<string name="said_microphone_ask">Приложению не разрешено записывать звук; запустите этот шейдер один раз в приложении, чтобы разрешить запись</string>
+	<string name="said_microphone_permission">У приложения нет доступа к микрофону</string>
 </resources>

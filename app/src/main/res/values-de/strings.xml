@@ -93,6 +93,8 @@
 	<string name="export_database">Datenbank exportieren</string>
 	<string name="export_database_summary">Alle Shader in eine SQLite-Datenbank exportieren</string>
 	<string name="show_line_numbers">Zeilennummern zeigen</string>
+	<string name="render_doc_comments">Doku gerendert zeigen</string>
+	<string name="render_doc_comments_summary">Tippe einen Kommentar an, um seinen Quelltext zu bearbeiten</string>
 	<string name="enable_notification_listener">Für die Uniforms notificationCount und lastNotificationTime aktiviere den Benachrichtigungszugriff in den Einstellungen.</string>
 	<string name="go_to_settings">Zu den Einstellungen</string>
 	<string name="enable_notification_listener_title">Benachrichtigungszugriff aktivieren</string>
@@ -605,8 +607,10 @@
 	<string name="library_database_in_settings">Das ist eine Datenbanksicherung einer älteren Version: Importiere sie in den Einstellungen</string>
 	<string name="look_up">Doku</string>
 	<string name="a11y_look_up">Doku zu %1$s</string>
+	<string name="a11y_doc_source">Quelltext zeigen</string>
 	<string name="a11y_code_line">Zeile %1$d von %2$d</string>
 	<string name="a11y_code_line_error">Zeile %1$d von %2$d, Fehler</string>
+	<string name="a11y_code_line_warning">Zeile %1$d von %2$d, Warnung</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">Eingebaute Funktion</string>
 	<string name="docs_builtin_type">Eingebauter Typ</string>
@@ -765,7 +769,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">Fehler</string>
 	<string name="passes_warning">Warnung</string>
-	<string name="unset_global">%1$s bekommt nirgends einen Wert, also ist sein Inhalt unbestimmt; schreibe = %2$s</string>
+	<string name="unset_global">%1$s hat keinen Wert: schreibe = %2$s; sein Inhalt ist unbestimmt</string>
 	<string name="passes_starts_from">Startet mit</string>
 	<string name="passes_reads">Liest</string>
 	<string name="passes_microphone">Mikrofon</string>
@@ -1205,4 +1209,24 @@
 	<string name="state_overtaken">Vor diesem Zustand wurde etwas anderes geöffnet.</string>
 	<string name="state_no_shader">Dieser Shader läuft nicht, deshalb kann der Zustand nicht geöffnet werden.</string>
 	<string name="state_started_anew">Dieses Gerät konnte den Zustand nicht wiederherstellen. Der Shader hat neu begonnen.</string>
+	<!-- SaidWords: what the app finds in a shader or cannot give it -->
+	<string name="said_unset_type">%1$s wird nicht gesetzt, weil der Typ nicht passt; eingebaut ist es als %2$s</string>
+	<string name="said_reads_zero">Nichts liefert %1$s, deshalb ist es 0</string>
+	<string name="said_meant_zero">Nichts liefert %1$s, deshalb ist es 0; meintest du %2$s?</string>
+	<string name="said_reads_black">Nichts liefert %1$s, deshalb ist es schwarz</string>
+	<string name="said_meant_black">Nichts liefert %1$s, deshalb ist es schwarz; meintest du %2$s?</string>
+	<string name="said_attach_input">Nichts liefert %1$s, deshalb ist es schwarz; häng mit #pragma se input \"path\" ein Bild an</string>
+	<string name="said_move_input">Nichts liefert %1$s, deshalb ist es schwarz; verschiebe die Deklaration nach %2$s und häng dort mit #pragma se input \"path\" ein Bild an</string>
+	<string name="said_add_texture">Nichts liefert %1$s, deshalb ist es schwarz; füge eine Textur mit dem Namen %1$s hinzu</string>
+	<string name="said_missing_semicolon">Nach \'%1$s\' fehlt ein \';\'</string>
+	<string name="said_shadertoy_form">Das ist Shadertoy-Code: Er hat ein mainImage, aber kein main</string>
+	<string name="said_shadertoy_pass">Das ist Shadertoy-Code: Dieser Pass hat ein mainImage, aber kein main</string>
+	<string name="said_camera_permission">Die App darf die Kamera nicht benutzen</string>
+	<string name="said_camera_ask">Die App darf die Kamera nicht benutzen; starte den Shader einmal in der App, um es zu erlauben</string>
+	<string name="said_no_camera">Hier kann die Kamera nicht benutzt werden</string>
+	<string name="said_front_camera">Die Frontkamera lässt sich nicht öffnen%1$s</string>
+	<string name="said_back_camera">Die Rückkamera lässt sich nicht öffnen%1$s</string>
+	<string name="said_notifications_off">Die App hat keinen Zugriff auf Benachrichtigungen; starte den Shader einmal in der App, um den Zugriff zu erlauben</string>
+	<string name="said_microphone_ask">Die App darf nicht mit dem Mikrofon aufnehmen; starte den Shader einmal in der App, um es zu erlauben</string>
+	<string name="said_microphone_permission">Die App darf das Mikrofon nicht benutzen</string>
 </resources>

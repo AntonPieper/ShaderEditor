@@ -70,15 +70,14 @@ public class SystemBarMetrics {
 			@Nullable final View content,
 			@Nullable final Rect windowInsets) {
 		ViewCompat.setOnApplyWindowInsetsListener(mainLayout, (v, insets) -> {
+			v.post(() -> askAgain(v));
 			if (SoftKeyboard.holdsRoom(v, insets)) {
 				// Nor do the views in it hear of them.
 				return WindowInsetsCompat.CONSUMED;
 			}
 			// Bars that are hidden, as in Full screen, count as well: the
 			// screen is laid out for them while it is gone, so that it
-			// comes back as it was. Insets that change as it returns
-			// reach it between its measuring and its layout on Android
-			// 6, and the layout they ask for is lost.
+			// comes back as it was.
 			Insets bars = Insets.max(
 					insets.getInsetsIgnoringVisibility(
 							WindowInsetsCompat.Type.systemBars() |
@@ -133,6 +132,18 @@ public class SystemBarMetrics {
 				stub.setOnInflateListener((s, bar) ->
 						ViewCompat.requestApplyInsets(mainLayout));
 			}
+		}
+	}
+
+	// Bars that come back reach the views between their measuring and their
+	// layout on Android 6: a layout asked for then is never made, and the
+	// views that wait for it take every later one for asked already.
+	private static void askAgain(@NonNull View view) {
+		while (view.getParent() instanceof View parent) {
+			if (view.isLayoutRequested() && !parent.isLayoutRequested()) {
+				parent.requestLayout();
+			}
+			view = parent;
 		}
 	}
 

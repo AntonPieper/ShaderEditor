@@ -14,9 +14,11 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.UseBuiltin;
 import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The fixes of the error row: for a file a line names that is not
@@ -30,6 +32,12 @@ final class FileFixes implements CodeView.RowFix {
 		/** Return the files around the file shown, or null. */
 		@Nullable
 		FileLinks links();
+
+		/** Return what a marked message says, or null. */
+		@Nullable
+		default Said said(@NonNull String message) {
+			return null;
+		}
 
 		/** Return the document shown. */
 		@NonNull
@@ -54,6 +62,10 @@ final class FileFixes implements CodeView.RowFix {
 	@Override
 	public List<CodeView.Fix> fixes(int line,
 			@NonNull List<String> messages) {
+		String warning = mendable(messages);
+		if (warning != null) {
+			return ofWarning(warning);
+		}
 		List<CodeView.Fix> fixes = new ArrayList<>();
 		HostCompletion.Missing missing = missing(line, messages);
 		if (missing != null && missing.near() != null) {
@@ -96,6 +108,11 @@ final class FileFixes implements CodeView.RowFix {
 
 	@Override
 	public void apply(int line, @NonNull List<String> messages, int index) {
+		String warning = mendable(messages);
+		if (warning != null) {
+			applyToWarning(warning);
+			return;
+		}
 		HostCompletion.Missing missing = missing(line, messages);
 		FileLinks links = host.links();
 		if (missing != null && missing.near() != null && index-- == 0) {
@@ -120,6 +137,17 @@ final class FileFixes implements CodeView.RowFix {
 	@NonNull
 	@Override
 	public List<String> shown(int line, @NonNull List<String> messages) {
+		// The button says what the end of such a warning says.
+		String warning = mendable(messages);
+		if (warning != null) {
+			List<String> said = new ArrayList<>(messages);
+			Said what = host.said(warning);
+			if (what != null) {
+				said.set(said.indexOf(warning),
+						SaidWords.of(context, what.withoutFix()));
+			}
+			return said;
+		}
 		FileLinks links = host.links();
 		if (links == null) {
 			return messages;
@@ -136,7 +164,18 @@ final class FileFixes implements CodeView.RowFix {
 		return shown;
 	}
 
-	// What the list of errors offers for a warning, which has no row.
+	// The first of a row's messages that is a warning with a fix.
+	@Nullable
+	private String mendable(@NonNull List<String> messages) {
+		for (String message : messages) {
+			if (!ofWarning(message).isEmpty()) {
+				return message;
+			}
+		}
+		return null;
+	}
+
+	// What the row and the list of errors offer for a warning.
 	@NonNull
 	List<CodeView.Fix> ofWarning(@NonNull String message) {
 		return attachable(message) != null

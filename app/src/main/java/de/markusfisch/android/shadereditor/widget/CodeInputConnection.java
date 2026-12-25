@@ -88,7 +88,7 @@ final class CodeInputConnection extends BaseInputConnection {
 
 	@Override
 	public boolean commitText(CharSequence text, int newCursorPosition) {
-		return edit(() -> {
+		return write(() -> {
 			boolean whole = !closed && input().composingStart() < 0 &&
 					text != null;
 			if (whole && text.length() == 1 && text.charAt(0) == '\n') {
@@ -116,7 +116,7 @@ final class CodeInputConnection extends BaseInputConnection {
 	@Override
 	public boolean setComposingText(CharSequence text,
 			int newCursorPosition) {
-		return edit(() -> input().setComposingText(text, newCursorPosition));
+		return write(() -> input().setComposingText(text, newCursorPosition));
 	}
 
 	@Override
@@ -132,14 +132,14 @@ final class CodeInputConnection extends BaseInputConnection {
 	@Override
 	public boolean deleteSurroundingText(int beforeLength,
 			int afterLength) {
-		return edit(() -> input().deleteSurroundingText(beforeLength,
+		return write(() -> input().deleteSurroundingText(beforeLength,
 				afterLength));
 	}
 
 	@Override
 	public boolean deleteSurroundingTextInCodePoints(int beforeLength,
 			int afterLength) {
-		return edit(() -> input().deleteSurroundingTextInCodePoints(
+		return write(() -> input().deleteSurroundingTextInCodePoints(
 				beforeLength, afterLength));
 	}
 
@@ -212,7 +212,7 @@ final class CodeInputConnection extends BaseInputConnection {
 	@Override
 	public boolean replaceText(int start, int end, @NonNull CharSequence text,
 			int newCursorPosition, @Nullable TextAttribute textAttribute) {
-		return edit(() -> {
+		return write(() -> {
 			int from = Math.min(start, end);
 			int to = Math.max(start, end);
 			if (closed || from < 0 || to > document.text().length()) {
@@ -281,6 +281,11 @@ final class CodeInputConnection extends BaseInputConnection {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 			super.closeConnection();
 		}
+	}
+
+	// What a keyboard writes goes to the text one sees or is to see next.
+	private boolean write(Call call) {
+		return view.drops() || edit(call);
 	}
 
 	// A keyboard's edit. When it changed the text or the selection, the

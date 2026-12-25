@@ -23,6 +23,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 
 public class UniformSourcesTest {
 	private static final List<String> events = new ArrayList<>();
@@ -272,7 +273,7 @@ public class UniformSourcesTest {
 				ProjectDiagnostic.Severity.WARNING,
 				"Nothing provides foo, so it reads zero", null, 3));
 		assertEquals(built, sources.withWarnings(built));
-		sources.warn("The back camera cannot be opened");
+		sources.warn(Said.of(Said.Kind.BACK_CAMERA, ""));
 		var reported = sources.withWarnings(built);
 		assertEquals(2, reported.size());
 		assertSame(built.get(0), reported.get(0));
@@ -284,15 +285,15 @@ public class UniformSourcesTest {
 	@Test
 	public void warningAfterTheStartIsReportedOnce() {
 		var sources = new UniformSources(HOST);
-		sources.warn("no camera");
+		sources.warn(Said.Kind.NO_CAMERA);
 		assertTrue(sources.takeWarned());
 		assertFalse(sources.takeWarned());
-		sources.warn("no camera");
+		sources.warn(Said.Kind.NO_CAMERA);
 		assertFalse(sources.takeWarned());
-		sources.warn("The front camera cannot be opened");
+		sources.warn(Said.of(Said.Kind.FRONT_CAMERA, ""));
 		assertTrue(sources.takeWarned());
 		assertEquals(2, sources.withWarnings(List.of()).size());
-		sources.warn("again");
+		sources.warn(Said.Kind.CAMERA_PERMISSION);
 		sources.stop();
 		assertFalse(sources.takeWarned());
 	}
