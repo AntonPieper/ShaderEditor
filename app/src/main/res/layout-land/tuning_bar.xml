@@ -58,8 +58,8 @@
 
 			<ImageButton
 				android:id="@+id/tuning_previous"
-				android:layout_width="44dp"
-				android:layout_height="44dp"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
 				android:background="?attr/selectableItemBackgroundBorderless"
 				android:scaleX="-1"
 				android:src="@drawable/ic_chevron_right" />
@@ -76,8 +76,8 @@
 
 			<ImageButton
 				android:id="@+id/tuning_next"
-				android:layout_width="44dp"
-				android:layout_height="44dp"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
 				android:background="?attr/selectableItemBackgroundBorderless"
 				android:src="@drawable/ic_chevron_right" />
 		</LinearLayout>
@@ -121,7 +121,7 @@
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:layout_marginStart="8dp"
-				android:minHeight="40dp"
+				android:minHeight="48dp"
 				android:text="@string/tuning_colour"
 				android:visibility="gone"
 				app:cornerRadius="@dimen/se_corner"
@@ -173,7 +173,7 @@
 
 			<EditText
 				android:id="@+id/tuning_value"
-				android:layout_width="112dp"
+				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:layout_marginStart="8dp"
 				android:layout_marginEnd="8dp"
@@ -185,8 +185,10 @@
 				android:digits="0123456789.-eE"
 				android:inputType="numberDecimal|numberSigned"
 				android:minHeight="48dp"
+				android:minWidth="112dp"
 				android:paddingHorizontal="8dp"
 				android:selectAllOnFocus="true"
+				android:singleLine="true"
 				android:textColor="?attr/colorOnSurface"
 				android:textSize="24sp" />
 
@@ -223,19 +225,16 @@
 				app:icon="@drawable/ic_check" />
 		</LinearLayout>
 
-		<!-- Present for the code that looks for them; empty here. -->
+		<!-- Where Revert, Before and the ruler go when the one row is too
+			narrow for them (TuningBar). -->
 		<LinearLayout
 			android:id="@+id/tuning_session"
-			android:layout_width="0dp"
-			android:layout_height="0dp"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="8dp"
+			android:gravity="center_vertical"
 			android:orientation="horizontal"
-			android:visibility="gone">
-
-			<Space
-				android:id="@+id/tuning_session_space"
-				android:layout_width="0dp"
-				android:layout_height="0dp" />
-		</LinearLayout>
+			android:visibility="gone" />
 	</LinearLayout>
 	</ScrollView>
 </de.markusfisch.android.shadereditor.widget.TuningBar>
