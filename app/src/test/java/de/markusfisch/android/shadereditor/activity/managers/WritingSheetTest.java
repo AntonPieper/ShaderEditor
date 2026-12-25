@@ -273,44 +273,21 @@ public class WritingSheetTest {
 	}
 
 	@Test
-	public void theReadmeChangedElsewhereHoldsBothOnce() {
+	public void aReadmeChangedElsewhereGetsTheTextBeside() {
 		openReadme();
 		Document file = readme();
 		type("ONE ");
-		file.replace(file.text().length(), file.text().length(),
-				Text.of("Theirs.\n"));
+		file.replace(0, file.text().length(), Text.of("Rainbows."));
 		screen.pause().stop();
-		file.replace(file.text().length(), file.text().length(),
-				Text.of("More.\n"));
 		screen.restart().resume();
 		settle();
+		String mine = written().text().toString();
+		assertEquals("Rainbows.\n\n" + mine, file.text().toString());
+		// Left alone since, the copy beside is what changes.
+		written().select(0, 0);
 		type("TWO ");
 		done();
-		assertEquals("# Rain\n\nONE TWO A window at night.\n\n" +
-				"By somebody.\nTheirs.\nMore.\n", file.text().toString());
-	}
-
-	@Test
-	public void theReadmeChangedAtTheSamePlaceGetsOneCopyBeside() {
-		openReadme();
-		Document file = readme();
-		type("ONE ");
-		int at = file.text().toString().indexOf("A window");
-		file.replace(at, at, Text.of("Theirs. "));
-		screen.pause().stop();
-		screen.restart().resume();
-		settle();
-		type("TWO ");
-		screen.pause().stop();
-		file.replace(0, 0, Text.of("More.\n\n"));
-		screen.restart().resume();
-		settle();
-		type("SIX ");
-		done();
-		String text = file.text().toString();
-		assertEquals(text, 2, text.split("By somebody", -1).length - 1);
-		assertTrue(text, text.startsWith("More.\n\n# Rain\n\nTheirs. A"));
-		assertTrue(text, text.contains("ONE TWO SIX A window"));
+		assertEquals("Rainbows.\n\nTWO " + mine, file.text().toString());
 	}
 
 	@Test
@@ -320,35 +297,19 @@ public class WritingSheetTest {
 		String older = file.text().toString();
 		type("MINE ");
 		screen.pause().stop();
-		file.replace(0, file.text().length(), Text.of("Theirs.\n" + older));
+		file.replace(0, file.text().length(), Text.of(older));
 		screen.restart().resume();
 		settle();
 		written().select(written().text().length(),
 				written().text().length());
 		type("AGAIN");
 		done();
-		String text = file.text().toString();
-		assertTrue(text, text.startsWith("Theirs.\n"));
-		assertTrue(text, text.contains("MINE A window"));
-		assertTrue(text, text.contains("AGAIN"));
+		assertEquals(older + "\n" + written(older), file.text().toString());
 	}
 
-	@Test
-	public void theCopyBesideIsNotSoughtWithinTheirWords() {
-		openReadme();
-		Document file = readme();
-		written().replace(0, written().text().length(), Text.of("Rain"));
-		file.replace(0, file.text().length(), Text.of("Theirs."));
-		screen.pause().stop();
-		file.replace(file.text().length(), file.text().length(),
-				Text.of("\n\nMore on Rainbows."));
-		screen.restart().resume();
-		settle();
-		written().select(4, 4);
-		type(" drops");
-		done();
-		assertEquals("Theirs.\n\nRain drops\n\nMore on Rainbows.",
-				file.text().toString());
+	// What the sheet held at the end of the test above.
+	private static String written(String older) {
+		return older.replace("A window", "MINE A window") + "AGAIN";
 	}
 
 	@Test

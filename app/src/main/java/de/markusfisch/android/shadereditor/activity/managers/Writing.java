@@ -29,14 +29,16 @@ public final class Writing {
 	final Document markdown;
 	// Whether the file is the README, all of it the Markdown.
 	private final boolean whole;
-	// The README as it was opened, to know what was written into it since.
-	private final String opened;
 	// The comment as it stands in the file, null for none yet; for the README
-	// null once the Markdown is only a part added to it. And the Markdown as
-	// it was last put there.
+	// all of it as it was last seen or left. And the Markdown as it was last
+	// put there.
 	@Nullable
 	private String standing;
 	private String written;
+	// Where in the README the Markdown begins: behind the rest, where it
+	// was added to one that somebody else changed.
+	private int start;
+	private int startBefore;
 	// The two as they were before the step this wrote last.
 	@Nullable
 	private String standingBefore;
@@ -58,7 +60,6 @@ public final class Writing {
 		this.whole = whole;
 		this.index = index;
 		standing = found;
-		opened = whole ? markdown : "";
 		written = markdown;
 		release = project.keep(path);
 		this.markdown = new Document(Text.of(markdown));
@@ -126,6 +127,7 @@ public final class Writing {
 		if (file.state() == state && file.canUndo()) {
 			file.undo();
 			standing = standingBefore;
+			start = startBefore;
 			written = writtenBefore;
 			undone = true;
 		}
@@ -137,11 +139,17 @@ public final class Writing {
 		Kept kept = Kept.WRITTEN;
 		DocWriter.Edit edit;
 		if (whole) {
-			edit = standing != null ? merged(written, text, now)
-					: added(text, now);
-			if (edit == null) {
+			// Only a README just as it was left is changed within: in any
+			// other, no place is known to be this text's.
+			if (text.equals(standing)) {
+				DocWriter.Edit change = difference(written, now);
+				edit = new DocWriter.Edit(start + change.from(),
+						start + change.to(), change.text());
+			} else {
+				String apart = text.endsWith("\n") ? "\n" : "\n\n";
+				start = text.length() + apart.length();
 				edit = new DocWriter.Edit(text.length(), text.length(),
-						(text.endsWith("\n") ? "\n" : "\n\n") + now);
+						apart + now);
 				kept = Kept.BESIDE;
 			}
 		} else {
@@ -154,6 +162,7 @@ public final class Writing {
 			}
 		}
 		standingBefore = standing;
+		startBefore = start;
 		writtenBefore = written;
 		written = now;
 		if (edit == null) {
@@ -162,9 +171,8 @@ public final class Writing {
 		}
 		file.replace(edit.from(), edit.to(), Text.of(edit.text()));
 		state = file.state();
-		// A README added to is no longer the Markdown here.
-		standing = !whole ? standingAt(file.text().toString(), edit)
-				: kept == Kept.BESIDE ? null : standing;
+		standing = whole ? file.text().toString()
+				: standingAt(file.text().toString(), edit);
 		return kept;
 	}
 
@@ -202,52 +210,6 @@ public final class Writing {
 			}
 		}
 		return null;
-	}
-
-	// What makes the change from base to now in text, which somebody else may
-	// have changed elsewhere; null where both changed the same place.
-	@Nullable
-	private DocWriter.Edit merged(String base, String text, String now) {
-		DocWriter.Edit ours = difference(base, now);
-		if (text.equals(base)) {
-			return ours;
-		}
-		DocWriter.Edit theirs = difference(base, text);
-		// A change at what was written here may have taken that back, as an
-		// older copy of the file does: it is then not merged.
-		if (!base.equals(opened)) {
-			DocWriter.Edit written = difference(opened, base);
-			if (theirs.to() >= written.from() && theirs.from() <=
-					written.from() + written.text().length()) {
-				return null;
-			}
-		}
-		if (ours.to() < theirs.from()) {
-			return ours;
-		}
-		int moved = text.length() - base.length();
-		return ours.from() > theirs.to()
-				? new DocWriter.Edit(ours.from() + moved, ours.to() + moved,
-						ours.text())
-				: null;
-	}
-
-	// The change within the copy added before; null where that is gone.
-	@Nullable
-	private DocWriter.Edit added(String text, String now) {
-		// The same letters within their words are not it.
-		int at = text.lastIndexOf(written);
-		while (at > 0 && !(text.startsWith("\n\n", at - 2) &&
-				(at + written.length() == text.length() ||
-						text.charAt(at + written.length()) == '\n'))) {
-			at = text.lastIndexOf(written, at - 1);
-		}
-		if (at < 0) {
-			return null;
-		}
-		DocWriter.Edit ours = difference(written, now);
-		return new DocWriter.Edit(at + ours.from(), at + ours.to(),
-				ours.text());
 	}
 
 	// What turns a into b, without what both start and end with.
