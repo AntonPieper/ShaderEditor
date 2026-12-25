@@ -37,7 +37,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
-import de.markusfisch.android.shadereditor.widget.FitColumn;
+import de.markusfisch.android.shadereditor.widget.SearchColumn;
 
 /**
  * Search: a field in the place of the bar's buttons, above the keyboard,
@@ -91,8 +91,8 @@ final class GoToFile {
 	private final FolderBrowser browser;
 	// The buttons of the bar, which the field takes the place of.
 	private final View buttons;
-	// The drawer's column, which lets the path give way to the field.
-	private final FitColumn column;
+	// What holds the list, which lets the path give way to the field.
+	private final SearchColumn column;
 	private final View search;
 	private final EditText field;
 
@@ -117,7 +117,7 @@ final class GoToFile {
 		this.holds = holds;
 		this.handler = handler;
 		this.browser = browser;
-		column = (FitColumn) view;
+		column = (SearchColumn) view;
 		buttons = view.findViewById(R.id.navigation_actions);
 		search = view.findViewById(R.id.navigation_search_bar);
 		field = view.findViewById(R.id.navigation_search_field);

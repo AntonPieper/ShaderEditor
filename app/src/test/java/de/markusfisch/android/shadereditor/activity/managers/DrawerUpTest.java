@@ -11,7 +11,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -35,6 +34,7 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // Up by the path: the list stands on the folder that was left.
 @RunWith(RobolectricTestRunner.class)
@@ -123,9 +123,8 @@ public class DrawerUpTest {
 				ReflectionHelpers.getField(library, "drawer");
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer, "browser");
-		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
-		layout.openDrawer(activity.findViewById(R.id.navigation_drawer),
-				false);
+		ReflectionHelpers.<BarFrame>getField(activity, "frame").shaders()
+				.open();
 		drawer.reread(projects.libraryKey());
 		until("the list of the top", () -> lists(browser, "f49"));
 		browser.go(Level.folder(projects.libraryKey(), "f40"));
@@ -158,9 +157,8 @@ public class DrawerUpTest {
 				ReflectionHelpers.getField(library, "drawer");
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer, "browser");
-		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
-		layout.openDrawer(activity.findViewById(R.id.navigation_drawer),
-				false);
+		ReflectionHelpers.<BarFrame>getField(activity, "frame").shaders()
+				.open();
 		drawer.reread(projects.libraryKey());
 		until("the list of the top", () -> lists(browser, "f49"));
 		browser.go(Level.folder(projects.libraryKey(), "zz"));
@@ -205,13 +203,13 @@ public class DrawerUpTest {
 		openFile(library, host, key, "f49.frag");
 		assertSame(listed, browser.listing());
 
-		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
-		layout.openDrawer(activity.findViewById(R.id.navigation_drawer));
+		shaders(activity).open();
 		until("the open file in sight", () ->
 				row(browser.list(), "f49") != null);
 		NavigationAdapter adapter = FolderBrowser.adapter(browser.list());
-		assertEquals(adapter.getSelectedPosition(), browser.list()
-				.getChildAdapterPosition(row(browser.list(), "f49")));
+		assertEquals(SheetPage.HEADS + adapter.getSelectedPosition(),
+				browser.list()
+						.getChildAdapterPosition(row(browser.list(), "f49")));
 	}
 
 	@Test
@@ -237,9 +235,7 @@ public class DrawerUpTest {
 		drawer.reread(key);
 		until("the files in the list", () -> lists(browser, "f69.frag"));
 		openFile(library, host, key, "f40.frag");
-		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
-		View side = activity.findViewById(R.id.navigation_drawer);
-		layout.openDrawer(side, false);
+		shaders(activity).open();
 		settle();
 		browser.list().scrollToPosition(browser.list().getAdapter()
 				.getItemCount() - 1);
@@ -248,11 +244,16 @@ public class DrawerUpTest {
 		host.onCloseOpen();
 		settle();
 		int before = first(browser);
-		layout.closeDrawer(side, false);
+		shaders(activity).close();
 		settle();
-		layout.openDrawer(side, false);
+		shaders(activity).open();
 		settle();
 		assertEquals(before, first(browser));
+	}
+
+	private static ListHolder shaders(MainActivity activity) {
+		return ReflectionHelpers.<BarFrame>getField(activity, "frame")
+				.shaders();
 	}
 
 	private static void settle() {
