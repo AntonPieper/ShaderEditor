@@ -330,7 +330,10 @@ public class ScreensFitTest {
 		LIST_MENU(at -> {
 			at.drawer();
 			at.tapId(R.id.navigation_menu);
-			at.await(() -> at.find(at.saying(at.string(R.string.settings))));
+			at.await(() -> at.listed(at.saying(at.string(R.string.settings))));
+			// Back at its top, from where it is checked.
+			at.await(() -> at.listed(at.saying(at.string(
+					R.string.nav_choose))));
 		}),
 		LIST_SEARCH(at -> {
 			at.drawer();
