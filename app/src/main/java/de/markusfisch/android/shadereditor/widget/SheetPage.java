@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
@@ -63,7 +64,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	private final int plainColor;
 	// Over the shader, where the list lies behind it and would take a pull:
 	// it moves the sheet. A touch goes on to the shader.
-	private View pull;
+	private ImageView pull;
 	private View plain;
 	private View tone;
 	private View foot;
@@ -119,6 +120,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	protected void onFinishInflate() {
 		super.onFinishInflate();
 		pull = findViewById(R.id.page_pull);
+		// Material draws its handle whatever the layout says.
+		pull.setImageDrawable(null);
 		// A mouse that rests on the picture is told of no handle.
 		ViewCompat.setTooltipText(pull, null);
 		plain = findViewById(R.id.page_plain);
