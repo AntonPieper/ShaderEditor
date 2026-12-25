@@ -62,6 +62,11 @@ final class PageNew {
 		});
 	}
 
+	@NonNull
+	View view() {
+		return button;
+	}
+
 	void measure(int width) {
 		button.measure(View.MeasureSpec.makeMeasureSpec(width - 2 * margin,
 				View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(

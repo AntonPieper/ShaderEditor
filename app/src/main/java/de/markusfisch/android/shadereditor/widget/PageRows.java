@@ -11,6 +11,8 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import de.markusfisch.android.shadereditor.view.Motion;
@@ -386,6 +388,53 @@ public final class PageRows extends KeptFocusLayout {
 				? computeVerticalScrollOffset(state) +
 						computeVerticalScrollExtent(state)
 				: super.computeVerticalScrollRange(state);
+	}
+
+	// A screen reader stays in the list as a pull does, and the shader is
+	// reached by its name in the bar.
+	@Override
+	public void onInitializeAccessibilityNodeInfo(
+			@NonNull RecyclerView.Recycler recycler,
+			@NonNull RecyclerView.State state,
+			@NonNull AccessibilityNodeInfoCompat info) {
+		super.onInitializeAccessibilityNodeInfo(recycler, state, info);
+		if (isAtBeginning()) {
+			info.removeAction(AccessibilityNodeInfoCompat
+					.AccessibilityActionCompat.ACTION_SCROLL_BACKWARD);
+			info.setScrollable(list.canScrollVertically(1));
+		}
+	}
+
+	@Override
+	public boolean performAccessibilityAction(
+			@NonNull RecyclerView.Recycler recycler,
+			@NonNull RecyclerView.State state, int action,
+			@Nullable Bundle args) {
+		if (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD &&
+				page.isRaised() && page.isAtList()) {
+			if (isAtBeginning()) {
+				return false;
+			}
+			within = true;
+		}
+		return super.performAccessibilityAction(recycler, state, action,
+				args);
+	}
+
+	// Up from the first row nothing is to be scrolled to.
+	@Nullable
+	@Override
+	public View onFocusSearchFailed(@NonNull View focused, int direction,
+			@NonNull RecyclerView.Recycler recycler,
+			@NonNull RecyclerView.State state) {
+		View next = super.onFocusSearchFailed(focused, direction, recycler,
+				state);
+		return next == head && !head.hasFocusable() ? null : next;
+	}
+
+	private boolean isAtBeginning() {
+		return page.isRaised() && page.isAtList() &&
+				scrolled() <= page.rest();
 	}
 
 	// How far it is past an end it has besides those of its rows.
