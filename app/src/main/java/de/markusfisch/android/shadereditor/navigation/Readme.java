@@ -332,7 +332,7 @@ public final class Readme {
 	}
 
 	// The text on one line, without the sites named after web links.
-	private static String words(MarkdownRender.Text text) {
+	static String words(MarkdownRender.Text text) {
 		StringBuilder sb = new StringBuilder(text.text());
 		for (int i = text.marks().size(); i-- > 0; ) {
 			MarkdownRender.Mark mark = text.marks().get(i);

@@ -1058,6 +1058,8 @@
 		<item quantity="other">Перейменовано %1$d місця · шейдер більше не збирається</item>
 	</plurals>
 	<string name="open_as_text">Відкрити як текст</string>
+	<string name="description_more">ще</string>
+	<string name="description_in_code">У коді</string>
 	<string name="markdown_cut">Показано лише перші 64 КБ.</string>
 	<string name="markdown_empty">Цей файл порожній.</string>
 	<string name="markdown_picture">Зображення</string>

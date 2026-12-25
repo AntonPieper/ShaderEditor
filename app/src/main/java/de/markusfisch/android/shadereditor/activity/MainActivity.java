@@ -324,6 +324,12 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void goToLine(int line) {
+				screen.showCode();
+				editorFragment.navigateToLine(line);
+			}
+
+			@Override
 			public boolean canFind() {
 				return edits.canFind();
 			}

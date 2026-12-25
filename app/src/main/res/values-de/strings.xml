@@ -996,6 +996,8 @@
 		<item quantity="other">%1$d Stellen umbenannt · der Shader baut nicht mehr</item>
 	</plurals>
 	<string name="open_as_text">Als Text öffnen</string>
+	<string name="description_more">mehr</string>
+	<string name="description_in_code">Im Code</string>
 	<string name="markdown_cut">Nur die ersten 64 KB werden gezeigt.</string>
 	<string name="markdown_empty">Diese Datei ist leer.</string>
 	<string name="markdown_picture">Bild</string>

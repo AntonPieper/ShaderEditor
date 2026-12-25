@@ -96,6 +96,7 @@ public final class BarFrame implements Frame {
 					sheet.atRest(() -> sheet.content().readSeen(
 							sheet::atRest));
 					sheet.content().opens(BarFrame.this::changed);
+					sheet.content().describe(BarFrame.this::refresh);
 				}
 			}
 
@@ -188,7 +189,19 @@ public final class BarFrame implements Frame {
 
 	@Override
 	public void changed() {
+		refresh();
+		describe();
+	}
+
+	private void refresh() {
 		sheet.atRest(() -> sheet.content().refresh());
+	}
+
+	// Only while it is seen: a file that changes is read again.
+	private void describe() {
+		if (sheet.isOpen()) {
+			sheet.content().describe(this::refresh);
+		}
 	}
 
 	@Override
@@ -202,6 +215,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void textChanged() {
 		extraKeysManager.tools().textChanged();
+		describe();
 	}
 
 	/** Return what holds the list of all shaders. */

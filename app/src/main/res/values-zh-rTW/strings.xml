@@ -946,6 +946,8 @@
 		<item quantity="other">已重新命名 %1$d 處 · 著色器無法再編譯</item>
 	</plurals>
 	<string name="open_as_text">以文字開啟</string>
+	<string name="description_more">更多</string>
+	<string name="description_in_code">查看程式碼</string>
 	<string name="markdown_cut">僅顯示前 64 KB。</string>
 	<string name="markdown_empty">此檔案為空。</string>
 	<string name="markdown_picture">圖片</string>

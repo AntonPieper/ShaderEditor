@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.Button;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -29,26 +30,48 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  */
 public final class ReadmeSheet {
 	private final BottomSheetDialog dialog;
+	private final MarkdownView page;
+	private final ProjectPath file;
+	private final MarkdownView.Files leaving;
+	private final Runnable open;
 
 	/**
 	 * @param file       the Markdown file, in its root
 	 * @param files      the files of its root
 	 * @param openAsText opens the file in the editor
 	 */
-	// The sheet gives its content a parent only once it is set.
-	@SuppressLint("InflateParams")
 	public ReadmeSheet(@NonNull Context context, @NonNull ProjectPath file,
 			@NonNull MarkdownView.Files files, @NonNull Runnable openAsText) {
-		String name = file.getFileName();
+		this(context, file.getFileName(),
+				context.getString(R.string.open_as_text), file,
+				() -> MarkdownRender.read(files.read(file.toString(),
+						MarkdownRender.HEAD + 1), file), files, openAsText);
+	}
+
+	/**
+	 * A page that is no file of its own.
+	 *
+	 * @param name    what stands on top
+	 * @param button  what the button beside it says, or null for none
+	 * @param file    the file the page's links are relative to
+	 * @param content read off the main thread
+	 */
+	// The sheet gives its content a parent only once it is set.
+	@SuppressLint("InflateParams")
+	public ReadmeSheet(@NonNull Context context, @NonNull String name,
+			@Nullable String button, @NonNull ProjectPath file,
+			@NonNull MarkdownView.Source content,
+			@NonNull MarkdownView.Files files, @NonNull Runnable onButton) {
+		this.file = file;
 		View view = LayoutInflater.from(context).inflate(R.layout.sheet_readme,
 				null);
 		dialog = new BottomSheetDialog(context);
-		Runnable open = () -> {
+		open = () -> {
 			dialog.dismiss();
-			openAsText.run();
+			onButton.run();
 		};
 		// A file link leaves the sheet, as a link does.
-		MarkdownView.Files leaving = new MarkdownView.Files() {
+		leaving = new MarkdownView.Files() {
 			@Override
 			public byte[] read(@NonNull String path, int limit)
 					throws IOException {
@@ -63,10 +86,12 @@ public final class ReadmeSheet {
 			}
 		};
 		((FileNameView) view.findViewById(R.id.readme_name)).setName(name);
-		view.findViewById(R.id.readme_open_as_text).setOnClickListener(
-				v -> open.run());
+		Button action = view.findViewById(R.id.readme_open_as_text);
+		action.setText(button);
+		action.setVisibility(button != null ? View.VISIBLE : View.GONE);
+		action.setOnClickListener(v -> open.run());
 		View divider = view.findViewById(R.id.readme_divider);
-		MarkdownView page = view.findViewById(R.id.readme_page);
+		page = view.findViewById(R.id.readme_page);
 		// A place restored waits for the page, which is read later.
 		page.getAdapter().setStateRestorationPolicy(RecyclerView.Adapter
 				.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
@@ -93,8 +118,16 @@ public final class ReadmeSheet {
 				context.getResources().getDisplayMetrics().heightPixels));
 		behavior.setSkipCollapsed(true);
 		behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
-		page.load(() -> MarkdownRender.read(files.read(file.toString(),
-				MarkdownRender.HEAD + 1), file), file, leaving, open);
+		load(content);
+	}
+
+	/** Show content in place of what it shows. */
+	public void load(@NonNull MarkdownView.Source content) {
+		page.load(content, file, leaving, open);
+	}
+
+	public boolean isShowing() {
+		return dialog.isShowing();
 	}
 
 	public void show() {

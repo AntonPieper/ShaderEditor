@@ -1001,6 +1001,8 @@
 		<item quantity="other">Renamed %1$d places · the shader no longer builds</item>
 	</plurals>
 	<string name="open_as_text">Open as text</string>
+	<string name="description_more">more</string>
+	<string name="description_in_code">In code</string>
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>

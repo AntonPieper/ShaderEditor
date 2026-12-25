@@ -144,6 +144,12 @@ public final class DocComment {
 		return words.toString();
 	}
 
+	/** The blocks of a doc comment shown as a page of its own. */
+	public static List<MarkdownRender.Block> blocks(String comment) {
+		return MarkdownRender.blocks(markdown(comment, "`", "`: ",
+				"\u2192 "));
+	}
+
 	/**
 	 * The Markdown of a doc comment for a page: a paragraph for each tag,
 	 * with ROW behind the name of a parameter and "return".
