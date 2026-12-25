@@ -819,6 +819,73 @@ public class OverviewPageTest {
 		assertTrue(state(), lastRow() != null);
 	}
 
+	// Closed, made anew upright or sideways, and opened again.
+	@Test
+	public void aClosedListOpensAtItsPlaceWhereverItIsMadeAnew()
+			throws IOException {
+		for (boolean from : new boolean[]{false, true}) {
+			for (boolean to : new boolean[]{false, true}) {
+				if (screen != null) {
+					screen.close();
+					Screens.forgetProjects();
+					RuntimeEnvironment.setQualifiers("+port");
+				}
+				start(60);
+				if (from) {
+					turn(true);
+				}
+				shaders();
+				String key = deep();
+				if (from) {
+					drawer(false);
+				} else {
+					view(R.id.bar_code).performClick();
+					settle();
+				}
+				turn(to);
+				shaders();
+				assertPlace("sideways " + from + " to " + to, key);
+			}
+		}
+	}
+
+	// The page is open at the shader then, and the list not seen yet.
+	@Test
+	public void theListKeepsItsPlaceWhenMadeAnewAtTheShader()
+			throws IOException {
+		start(60);
+		list();
+		String key = deep();
+		openShader();
+		turn(false);
+		assertAtShader();
+		list();
+		assertPlace("made anew at the shader", key);
+	}
+
+	private void shaders() {
+		list();
+		if (page() == null) {
+			drawer(true);
+		}
+	}
+
+	// Leaves the list deep in a folder where the open file is not.
+	private String deep() {
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		rows().scrollBy(0, dp(500));
+		settle();
+		assertTrue(first() > 0);
+		return seen().key();
+	}
+
+	private void assertPlace(String what, String key) {
+		assertEquals(what, "Many", browser().level().path());
+		assertTrue(what + ": " + rowsOnScreen(),
+				rowsOnScreen().contains(key));
+	}
+
 	// Sideways the drawer can come over the open sheet.
 	@Test
 	public void theSheetUnderTheDrawerIsKeptOverATurn() throws IOException {
