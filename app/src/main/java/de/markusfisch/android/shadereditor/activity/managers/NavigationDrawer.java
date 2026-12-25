@@ -65,6 +65,7 @@ import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.FolderChoice;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.LastOpened;
 import de.markusfisch.android.shadereditor.navigation.Kept;
@@ -361,9 +362,10 @@ public class NavigationDrawer implements ShaderList {
 
 					@Override
 					public void chooseFolder(@NonNull Level from,
-							@NonNull String file,
-							@NonNull FolderActions.Chosen chosen) {
-						choose(from, from, file, null, level -> {
+							@NonNull FolderChoice.Moving moving,
+							@NonNull String name,
+							@NonNull FolderActions.ChosenFolder chosen) {
+						choose(from, moving, name, null, level -> {
 							List<String> names = Crumb.names(
 									chooser.browser().path(level));
 							chosen.use(chooser, level,
@@ -897,7 +899,8 @@ public class NavigationDrawer implements ShaderList {
 	/** Ask whether to delete the file at path, as its row does. */
 	public void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
-		folderActions.delete(key, project, path, path.getFileName(), false);
+		folderActions.delete(key, project, List.of(path), path.getFileName(),
+				false);
 	}
 
 	/** Ask for another name of the file at path, as its row does. */
@@ -913,7 +916,7 @@ public class NavigationDrawer implements ShaderList {
 	void move(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
 		String folder = path.getFolder();
-		folderActions.move(key, project, path, folder.isEmpty()
+		folderActions.move(key, project, List.of(path), folder.isEmpty()
 				? Level.root(key)
 				: Level.folder(key, folder));
 	}
@@ -2007,14 +2010,16 @@ public class NavigationDrawer implements ShaderList {
 		});
 	}
 
-	private void choose(@NonNull Level at, @Nullable Level moving,
+	private void choose(@NonNull Level at,
+			@Nullable FolderChoice.Moving moving,
 			@Nullable String moved, @Nullable Bundle state,
 			@NonNull Consumer<Level> chosen) {
 		choose(at, moving, moved, state, chosen, () -> {
 		});
 	}
 
-	private void choose(@NonNull Level at, @Nullable Level moving,
+	private void choose(@NonNull Level at,
+			@Nullable FolderChoice.Moving moving,
 			@Nullable String moved, @Nullable Bundle state,
 			@NonNull Consumer<Level> chosen, @NonNull Runnable dismissed) {
 		FolderChooser[] made = {null};
@@ -2331,14 +2336,6 @@ public class NavigationDrawer implements ShaderList {
 				case REMOVE -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_remove_from_list);
 			}
-		}
-		FolderSource folder = browser.folder();
-		OpenProject project = folder != null ? folder.project() : null;
-		var parsed = ProjectPath.parse(row.key());
-		if (row.actions().contains(Row.Action.DELETE) && project != null &&
-				parsed.isSuccess()) {
-			folderActions.menuOpened(project, parsed.value());
-			popup.setOnDismissListener(menu -> folderActions.menuClosed());
 		}
 		popup.setOnMenuItemClickListener(menuItem -> {
 			Row.Action action = Row.Action.values()[menuItem.getItemId()];

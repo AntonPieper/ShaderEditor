@@ -549,6 +549,20 @@
 	<string name="nav_moved_back">%1$s повернуто на місце</string>
 	<string name="nav_move_not_undone">Переміщення %1$s не скасовано: %2$s відтоді змінено</string>
 	<string name="nav_cannot_delete">Не вдалося видалити %1$s: %2$s</string>
+	<string name="nav_reading_by_several">З’ясовується, які файли використовують ці…</string>
+	<string name="nav_read_by_nothing_several">Більше ніде не використовуються.</string>
+	<string name="nav_read_by_unknown_several">Папка завелика, щоб дізнатися, які файли використовують ці</string>
+	<string name="nav_delete_folders">Усе, що в папках, теж буде видалено.</string>
+	<string name="delete_has_wallpaper">Серед них ваші шпалери. Головний екран і далі їх показує.</string>
+	<string name="nav_moves_not_undone">Переміщення не скасовано: %1$s відтоді змінено</string>
+	<string name="nav_moved_libraries_several">%1$s переміщено в %2$s. Їхні рядки &lt;…> тепер вказують на бібліотеки того проєкту</string>
+	<string name="nav_copies_saved">Збережено копій: %d</string>
+	<plurals name="nav_items">
+		<item quantity="one">%d елемент</item>
+		<item quantity="few">%d елементи</item>
+		<item quantity="many">%d елементів</item>
+		<item quantity="other">%d елемента</item>
+	</plurals>
 	<string name="nav_deleted">%1$s видалено</string>
 	<string name="nav_not_put_back">%1$s не повернуто: %2$s</string>
 	<string name="nav_remove_title">Прибрати %s зі списку?</string>

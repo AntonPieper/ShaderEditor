@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -352,15 +353,33 @@ final class RenameReferences {
 		return true;
 	}
 
-	// The file whose lines of rename were changed since, so that it cannot be
-	// taken back; null when it can.
+	// The file whose lines of renames, done one after the other, were changed
+	// since, so that they cannot be taken back; null when they can.
 	@Nullable
-	static ProjectPath changedSince(@NonNull Rename rename) {
-		for (Map.Entry<Document, ProjectPath> entry :
-				rename.changed.entrySet()) {
-			if (rename.project.document(entry.getValue()) != entry.getKey() ||
-					!entry.getKey().endsWith(rename)) {
-				return entry.getValue();
+	static ProjectPath changedSince(@NonNull List<Rename> renames) {
+		// The steps of each document, the last first, and where it is now.
+		Map<Document, List<Rename>> steps = new LinkedHashMap<>();
+		Map<Document, ProjectPath> paths = new HashMap<>();
+		for (Rename rename : renames) {
+			for (Map.Entry<Document, ProjectPath> path : paths.entrySet()) {
+				path.setValue(rename.moved(path.getValue()));
+			}
+			for (Map.Entry<Document, ProjectPath> entry :
+					rename.changed.entrySet()) {
+				List<Rename> of = steps.get(entry.getKey());
+				if (of == null) {
+					of = new ArrayList<>();
+					steps.put(entry.getKey(), of);
+				}
+				of.add(0, rename);
+				paths.put(entry.getKey(), entry.getValue());
+			}
+		}
+		for (Map.Entry<Document, List<Rename>> step : steps.entrySet()) {
+			ProjectPath path = paths.get(step.getKey());
+			if (renames.get(0).project.document(path) != step.getKey() ||
+					!step.getKey().endsWith(step.getValue())) {
+				return path;
 			}
 		}
 		return null;

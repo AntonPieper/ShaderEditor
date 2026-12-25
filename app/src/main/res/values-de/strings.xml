@@ -527,6 +527,18 @@
 	<string name="nav_moved_back">%1$s zurückverschoben</string>
 	<string name="nav_move_not_undone">Verschieben von %1$s nicht rückgängig gemacht: %2$s wurde seither geändert</string>
 	<string name="nav_cannot_delete">%1$s lässt sich nicht löschen: %2$s</string>
+	<string name="nav_reading_by_several">Es wird gesucht, welche Dateien diese verwenden…</string>
+	<string name="nav_read_by_nothing_several">Werden sonst nirgends verwendet.</string>
+	<string name="nav_read_by_unknown_several">Der Ordner ist zu groß, um die Nutzer dieser Dateien zu suchen</string>
+	<string name="nav_delete_folders">Der ganze Inhalt der Ordner wird mitgelöscht.</string>
+	<string name="delete_has_wallpaper">Eines davon ist dein Hintergrundbild. Der Startbildschirm zeigt es weiter.</string>
+	<string name="nav_moves_not_undone">Verschieben nicht rückgängig gemacht: %1$s wurde seither geändert</string>
+	<string name="nav_moved_libraries_several">%1$s nach %2$s verschoben. Ihre &lt;…>-Zeilen meinen jetzt die Bibliotheken jenes Projekts</string>
+	<string name="nav_copies_saved">Kopien gespeichert: %d</string>
+	<plurals name="nav_items">
+		<item quantity="one">%d Eintrag</item>
+		<item quantity="other">%d Einträge</item>
+	</plurals>
 	<string name="nav_deleted">%1$s gelöscht</string>
 	<string name="nav_not_put_back">%1$s nicht wiederhergestellt: %2$s</string>
 	<string name="nav_remove_title">%s aus der Liste entfernen?</string>

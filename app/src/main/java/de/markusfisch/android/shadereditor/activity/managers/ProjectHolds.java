@@ -57,7 +57,7 @@ public final class ProjectHolds {
 		public void clear() {
 			cleared = true;
 			if (offer != null) {
-				offer.project().letGo(offer.undo());
+				offer.letGo();
 				--held.get(offer.project()).count;
 				offer = null;
 			}
@@ -96,9 +96,18 @@ public final class ProjectHolds {
 		}
 	}
 
-	/** A deletion in project, of key, that said offers to undo. */
+	/**
+	 * What one deletion took in project, of key, in that order, which said
+	 * offers to undo.
+	 */
 	record Offer(@NonNull String key, @NonNull OpenProject project,
-			@NonNull OpenProject.Undo undo, @NonNull String said) {
+			@NonNull List<OpenProject.Undo> undos, @NonNull String said) {
+		// Nobody undoes it anymore.
+		private void letGo() {
+			for (OpenProject.Undo undo : undos) {
+				project.letGo(undo);
+			}
+		}
 	}
 
 	// What the screen keeps of a project while it is open.
@@ -158,7 +167,7 @@ public final class ProjectHolds {
 	void offer(@NonNull Offer offer) {
 		if (shared.cleared) {
 			// Nobody is left to undo it.
-			offer.project().letGo(offer.undo());
+			offer.letGo();
 			return;
 		}
 		hold(offer.project());
@@ -169,10 +178,9 @@ public final class ProjectHolds {
 		shared.teller.run();
 	}
 
-	// Nobody undoes it anymore.
 	void end(@NonNull Offer offer) {
 		if (take(offer)) {
-			offer.project().letGo(offer.undo());
+			offer.letGo();
 			release(offer.project());
 		}
 	}

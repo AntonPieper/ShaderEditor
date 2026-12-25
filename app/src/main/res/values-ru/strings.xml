@@ -549,6 +549,20 @@
 	<string name="nav_moved_back">%1$s возвращено на место</string>
 	<string name="nav_move_not_undone">Перемещение %1$s не отменено: %2$s с тех пор изменился</string>
 	<string name="nav_cannot_delete">Не удалось удалить %1$s: %2$s</string>
+	<string name="nav_reading_by_several">Выясняется, какие файлы используют эти…</string>
+	<string name="nav_read_by_nothing_several">Больше нигде не используются.</string>
+	<string name="nav_read_by_unknown_several">Папка слишком большая, чтобы узнать, какие файлы используют эти</string>
+	<string name="nav_delete_folders">Всё, что в папках, тоже будет удалено.</string>
+	<string name="delete_has_wallpaper">Среди них ваши обои. Главный экран продолжает их показывать.</string>
+	<string name="nav_moves_not_undone">Перемещение не отменено: %1$s с тех пор изменился</string>
+	<string name="nav_moved_libraries_several">%1$s перемещено в %2$s. Их строки &lt;…> теперь указывают на библиотеки того проекта</string>
+	<string name="nav_copies_saved">Сохранено копий: %d</string>
+	<plurals name="nav_items">
+		<item quantity="one">%d элемент</item>
+		<item quantity="few">%d элемента</item>
+		<item quantity="many">%d элементов</item>
+		<item quantity="other">%d элемента</item>
+	</plurals>
 	<string name="nav_deleted">%1$s удалено</string>
 	<string name="nav_not_put_back">%1$s не возвращено: %2$s</string>
 	<string name="nav_remove_title">Убрать %s из списка?</string>
