@@ -181,7 +181,10 @@ public enum MarkdownTool {
 		if (marks.find()) {
 			change(document, List.of(new int[]{start, marks.end()}), "");
 		} else {
-			change(document, List.of(new int[]{start, 0}), "## ");
+			// In place of the mark of an item, which would be its text.
+			Matcher item = ITEM.matcher(text.line(text.lineOf(start)));
+			change(document, List.of(new int[]{start,
+					item.find() ? item.end() : 0}), "## ");
 		}
 	}
 
