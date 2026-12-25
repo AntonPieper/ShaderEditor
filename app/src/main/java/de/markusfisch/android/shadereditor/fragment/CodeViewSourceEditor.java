@@ -35,7 +35,6 @@ import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
-import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.Style;
@@ -1276,34 +1275,9 @@ final class CodeViewSourceEditor {
 	@Nullable
 	private String nameAt(@NonNull LexedLine line, int column,
 			int lineStart) {
-		if (styles.syntax() != GLSL) {
-			return null;
-		}
-		String text = line.text();
-		int start = column;
-		while (start > 0 && isWordChar(text.charAt(start - 1))) {
-			--start;
-		}
-		int end = column;
-		while (end < text.length() && isWordChar(text.charAt(end))) {
-			++end;
-		}
-		int i = start < end ? line.indexAt(start) : -1;
-		Style style = i < 0 ? null : line.style(i);
 		// Only GLSL has names: Markdown colours a link's words like one.
-		if (styles.syntax() != GLSL ||
-				(style != Style.IDENTIFIER && style != Style.TYPE &&
-						style != Style.BUILTIN_FUNCTION) ||
-				(line.inDirective(i) && !text.trim().startsWith("#define")) ||
-				NameFilter.noName(view.getAnalysis().knowledge(),
-						document.text(), lineStart + start)) {
-			return null;
-		}
-		String word = text.substring(start, end);
-		Style kind = GlslWords.style(word, 0, word.length());
-		return kind == Style.IDENTIFIER || kind == Style.BUILTIN_FUNCTION
-				? word
-				: null;
+		return styles.syntax() != GLSL ? null : NameFilter.nameAt(line, column,
+				lineStart, view.getAnalysis().knowledge(), document.text());
 	}
 
 	// The name the caret rests in, typed or not, for keys and TalkBack;
@@ -1388,11 +1362,6 @@ final class CodeViewSourceEditor {
 			Message.show(view, R.string.names_too_large);
 		}
 		return large;
-	}
-
-	private static boolean isWordChar(char c) {
-		return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-				(c >= '0' && c <= '9');
 	}
 
 	// Tells the listener the call the caret at column of line is an

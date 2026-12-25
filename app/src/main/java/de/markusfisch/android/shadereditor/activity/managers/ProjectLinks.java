@@ -9,6 +9,7 @@ import android.util.LruCache;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -163,6 +164,8 @@ final class ProjectLinks implements FileLinks {
 	private ProjectPath file;
 	@Nullable
 	private Runnable changed;
+	@Nullable
+	private Runnable relisted;
 	@Nullable
 	private HostCompletion.Named pointed;
 	private int pointedLine;
@@ -439,12 +442,41 @@ final class ProjectLinks implements FileLinks {
 				}
 				listing.remove(key);
 				fresh.add(key);
-				if (!read.equals(listed.put(key, read)) && changed != null) {
-					changed.run();
+				if (!read.equals(listed.put(key, read))) {
+					if (changed != null) {
+						changed.run();
+					}
+					if (relisted != null) {
+						relisted.run();
+					}
 				}
 			});
 		});
 		return entries;
+	}
+
+	// Asked again about a path once a folder is listed; see LookTaps.
+	void whenListed(@Nullable Runnable listed) {
+		relisted = listed;
+	}
+
+	// Off the main thread, then done on it, with null for one that cannot be
+	// read; dropped where the files changed.
+	void picture(@NonNull ProjectPath path,
+			@NonNull Consumer<Bitmap> done) {
+		OpenProject open = project;
+		if (open == null) {
+			return;
+		}
+		int asked = generation;
+		listings.execute(() -> {
+			Bitmap picture = image(open.files(), path);
+			handler.post(() -> {
+				if (asked == generation) {
+					done.accept(picture);
+				}
+			});
+		});
 	}
 
 	@NonNull
@@ -876,7 +908,7 @@ final class ProjectLinks implements FileLinks {
 			open(path, line);
 		} else {
 			look(new LookSheet.Place(path, line - 1, Math.max(0, line - 1),
-					column, null, false), note);
+					column, null, false, null), note);
 		}
 	}
 
