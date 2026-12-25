@@ -37,10 +37,12 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.SearchColumn;
 
 /**
- * Search: a field in the place of the bar's buttons, above the keyboard,
+ * Search: a field in the place of the buttons beside it, as the layout has it,
  * that finds what is mine and what is in Explore by the words typed, from
  * whichever level; the place shown, where it lies elsewhere, is searched
  * too, and first. The first key begins one walk through the folders, off
@@ -89,9 +91,9 @@ final class GoToFile {
 	private final ProjectHolds holds;
 	private final Handler handler;
 	private final FolderBrowser browser;
-	// The buttons of the bar, which the field takes the place of.
+	// The buttons, which the field takes the place of.
 	private final View buttons;
-	// What holds the list, which lets the path give way to the field.
+	// What holds the list, and makes room for the field.
 	private final SearchColumn column;
 	private final View search;
 	private final EditText field;
@@ -110,7 +112,7 @@ final class GoToFile {
 	@Nullable
 	private String said;
 
-	/** @param view holds the bar, with its buttons and the field */
+	/** @param view holds the list, the buttons and the field */
 	GoToFile(@NonNull View view, @NonNull ProjectHolds holds,
 			@NonNull Handler handler, @NonNull FolderBrowser browser) {
 		context = view.getContext();
@@ -127,8 +129,10 @@ final class GoToFile {
 			SoftKeyboard.show(context, field);
 		};
 		view.findViewById(R.id.navigation_search).setOnClickListener(opens);
-		view.findViewById(R.id.navigation_search_hint)
-				.setOnClickListener(opens);
+		View hint = view.findViewById(R.id.navigation_search_hint);
+		if (hint != null) {
+			hint.setOnClickListener(opens);
+		}
 		view.findViewById(R.id.navigation_search_close).setOnClickListener(
 				v -> browser.endSearch());
 		field.addTextChangedListener(new TextWatcher() {
@@ -289,7 +293,8 @@ final class GoToFile {
 		buttons.setVisibility(View.VISIBLE);
 		column.setSearching(false);
 		if (browser.list().isShown()) {
-			browser.list().requestFocus();
+			// Its first row, scrolled away, would take them into sight.
+			((KeptFocusLayout) browser.list().getLayoutManager()).hold();
 		}
 		SoftKeyboard.hide(context, field);
 		search.setVisibility(View.GONE);
@@ -466,7 +471,9 @@ final class GoToFile {
 										folder.items(), named)
 								: Map.of();
 						handler.post(() -> take(walk, root, folder.items(),
-								entries, folder.problem()));
+								entries, folder.said() != null
+								? SaidWords.of(context, folder.said())
+								: null));
 						items.addAll(folder.items());
 						return walk.read.addAndGet(folder.items().size()) <=
 								MOST && !walk.stopped;

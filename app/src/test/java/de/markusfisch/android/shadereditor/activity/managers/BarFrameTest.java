@@ -422,6 +422,91 @@ public class BarFrameTest {
 		assertTrue(fullScreen().isActive());
 	}
 
+	@Test
+	public void aPullOnThePictureGoesBackToWhatWasThere() {
+		// Its list reaches up to the signs: no picture is free there.
+		pullsOnThePicture(false);
+	}
+
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
+	public void aPullOnThePictureGoesBackSideways() {
+		pullsOnThePicture(false, true);
+	}
+
+	private void pullsOnThePicture(boolean... lists) {
+		// Below the signs, and right above the sheet's own part.
+		for (float at : new float[]{.35f, .9f}) {
+			for (boolean list : lists) {
+				String is = "at " + at + ", list " + list;
+				openSheet();
+				if (list) {
+					view(R.id.sheet_more).performClick();
+					settle();
+				}
+				// Hardly pulled, or up, or across: it stays.
+				for (float[] by : new float[][]{{0, 30}, {0, -30},
+						{60, 0}}) {
+					onPicture(at, by[0], by[1]);
+					assertTrue(is, sheet().isOpen());
+					assertEquals(is, openTop(),
+							view(R.id.shader_sheet).getTop());
+					assertFalse(is, fullScreen().isActive());
+				}
+				onPicture(at, 0, 220);
+				assertFalse(is, sheet().isOpen());
+				assertEquals(is, closedTop(),
+						view(R.id.shader_sheet).getTop());
+				assertFalse(is, fullScreen().isActive());
+				assertTrue(is, view(R.id.main_layout).isShown());
+				assertEquals(is, 1, view(R.id.main_layout).getAlpha(), 0);
+			}
+		}
+		// From the shader alone back to that.
+		openSheet();
+		onPicture(.9f, 0, 0);
+		assertFalse(sheet().isOpen());
+		assertTrue(fullScreen().isActive());
+		openSheet();
+		onPicture(.9f, 0, 220);
+		assertFalse(sheet().isOpen());
+		assertTrue(fullScreen().isActive());
+		assertFalse(view(R.id.main_layout).isShown());
+	}
+
+	// A finger on the shader above the open sheet, at that part of its
+	// height, moved by so many dp; it stands before it goes.
+	private void onPicture(float part, float acrossDp, float downDp) {
+		View root = screen.get().getWindow().getDecorView();
+		float density = root.getResources().getDisplayMetrics().density;
+		View sheet = view(R.id.shader_sheet);
+		int[] at = new int[2];
+		((View) sheet.getParent()).getLocationInWindow(at);
+		int free = sheet.getTop() + (sheet instanceof SheetPage page
+				? page.getRoom() : sheet.getHeight());
+		// Between the signs.
+		float x = at[0] + (sheet instanceof SheetPage
+				? sheet.getWidth() * .6f : 40 * density);
+		float y = at[1] + free * part;
+		if (!(sheet instanceof SheetPage)) {
+			// The whole height is beside it: below the signs, with room to
+			// pull.
+			y = at[1] + free * (.2f + part * .2f);
+		}
+		long down = SystemClock.uptimeMillis();
+		touch(root, down, MotionEvent.ACTION_DOWN, x, y);
+		boolean moves = acrossDp != 0 || downDp != 0;
+		x += acrossDp * density;
+		for (int i = 1; moves && i <= 24; ++i) {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(16));
+			touch(root, down, MotionEvent.ACTION_MOVE, x,
+					y + downDp * density * Math.min(i, 12) / 12);
+		}
+		touch(root, down, MotionEvent.ACTION_UP, x, y + downDp * density);
+		settle();
+	}
+
 	// The running shader itself is the large picture.
 	@Test
 	public void theShaderStandsInTheMiddleOfWhatIsFreeAndKeepsItsSize() {

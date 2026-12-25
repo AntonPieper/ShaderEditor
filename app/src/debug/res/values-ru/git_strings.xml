@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 	<string name="font_licences">Лицензии</string>
-	<string name="git_clone_more">Клонировать репозиторий…</string>
+	<string name="git_clone_more">Клонировать…</string>
 	<string name="git_clone_title">Клонировать репозиторий</string>
 	<string name="git_clone">Клонировать</string>
 	<string name="git_address">Адрес</string>

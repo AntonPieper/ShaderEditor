@@ -392,6 +392,11 @@ final class PassTarget {
 		return textures[slot(location)][previous];
 	}
 
+	@NonNull
+	GlFramebuffer completedFramebuffer() {
+		return framebuffers[previous][0];
+	}
+
 	int levels() {
 		return framebuffers[0].length;
 	}

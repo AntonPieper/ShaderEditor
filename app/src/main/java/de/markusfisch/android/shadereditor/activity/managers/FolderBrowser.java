@@ -329,6 +329,8 @@ final class FolderBrowser {
 	/** The drawer was opened: the place from before the turn was shown. */
 	void arrived() {
 		restored = false;
+		adapter(list).cameIntoSight();
+		adapter(nextList).cameIntoSight();
 	}
 
 	/** Whether the place it was scrolled to is still to come. */
@@ -409,6 +411,11 @@ final class FolderBrowser {
 				key != null ? Level.root(key) : null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
+	}
+
+	/** Run shows, which opens a menu at a row, with the list as it is. */
+	void stay(@NonNull Runnable shows) {
+		((KeptFocusLayout) list.getLayoutManager()).stay(shows);
 	}
 
 	/**
@@ -1123,8 +1130,8 @@ final class FolderBrowser {
 		return recyclerView;
 	}
 
-	// Tiles begin and end where the rows do, a gap between two of them,
-	// each as wide as the others.
+	// The pictures of tiles begin and end where the words of rows do, a gap
+	// between two tiles, each as wide as the others.
 	private static final class TileGaps extends RecyclerView.ItemDecoration {
 		@Override
 		public void getItemOffsets(@NonNull Rect out, @NonNull View view,
@@ -1138,7 +1145,7 @@ final class FolderBrowser {
 				return;
 			}
 			int edge = parent.getResources().getDimensionPixelSize(
-					R.dimen.navigation_row_inset);
+					R.dimen.tile_edge);
 			int gap = parent.getResources().getDimensionPixelSize(
 					R.dimen.tile_gap);
 			int[] sides = Tiles.sides(at.getSpanIndex(), count, edge, gap);
@@ -1197,6 +1204,14 @@ final class FolderBrowser {
 				var path = ProjectPath.parse(at.key());
 				if (id != null && project != null && path.isSuccess()) {
 					imageFaces.want(id, project, path.value(), ready);
+				}
+			}
+
+			// Community counts who waits and asks again by itself.
+			@Override
+			public void again(@NonNull Row row, @NonNull Runnable ready) {
+				if (!isOther(row)) {
+					want(row, ready);
 				}
 			}
 

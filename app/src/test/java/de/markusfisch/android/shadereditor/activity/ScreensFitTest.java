@@ -313,10 +313,24 @@ public class ScreensFitTest {
 			at.open(AddUniformActivity.class);
 			at.await(() -> at.find(v -> v instanceof AbsListView));
 		}),
-		// The folder of the open file, with the buttons at the foot.
-		DRAWER(at -> {
+		// The page of the list, or sideways the drawer, deep and with a menu.
+		LIST(at -> {
 			at.drawer();
-			at.await(() -> at.find(v -> v.getId() == R.id.navigation_open));
+			at.await(() -> at.find(v -> v.getId() == R.id.navigation_new));
+		}),
+		LIST_IN_A_FOLDER(at -> at.intoFolder()),
+		LIST_MENU(at -> {
+			at.drawer();
+			at.tapId(R.id.navigation_menu);
+			at.await(() -> at.find(at.saying(at.string(R.string.settings))));
+		}),
+		LIST_SEARCH(at -> {
+			at.drawer();
+			Keyboard.height = at.portrait ? 280 : 180;
+			at.tapId(R.id.navigation_search);
+			at.insets();
+			((EditText) at.await(() -> at.find(v -> v.getId() ==
+					R.id.navigation_search_field))).setText("sun");
 		}),
 		EXPLORE_PLACES(at -> {
 			// The top of the drawer, where Explore's places stand. One of

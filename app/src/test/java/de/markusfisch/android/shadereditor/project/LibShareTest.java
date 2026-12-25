@@ -334,7 +334,7 @@ public class LibShareTest {
 					path("main.frag"), paths, "Rain",
 				OwnNumbers.NONE);
 			Library.Copy copy = library.copy(places);
-			Map<ProjectPath, String> problems = new LinkedHashMap<>();
+			Map<ProjectPath, Said> problems = new LinkedHashMap<>();
 			disk.project.moment().copyTo(copy, paths, problems::putAll);
 			disk.settle();
 
@@ -358,14 +358,14 @@ public class LibShareTest {
 	public void aFullStorageIsToldByTheCopy() throws Exception {
 		ProjectOnDisk disk = rain(temp.newFolder());
 		List<ProjectPath> paths = reads(disk, "main.frag");
-		Map<ProjectPath, String> problems = new LinkedHashMap<>();
+		Map<ProjectPath, Said> problems = new LinkedHashMap<>();
 
 		disk.project.moment().copyTo(new Counting(1), paths,
 				problems::putAll);
 		disk.settle();
 
 		assertTrue(problems.toString(),
-				problems.containsValue("no space left"));
+				problems.containsValue(Said.reason("no space left")));
 	}
 
 	// Libraries far larger than the heap, sparse files: Save a copy holds
@@ -386,7 +386,7 @@ public class LibShareTest {
 		List<ProjectPath> paths = reads(disk, "main.frag");
 		Counting copy = new Counting(Integer.MAX_VALUE);
 		disk.project.moment().copyTo(copy, paths, problems -> {
-			for (String problem : problems.values()) {
+			for (Said problem : problems.values()) {
 				assertNull(problem);
 			}
 		});
@@ -399,7 +399,7 @@ public class LibShareTest {
 				(files, entry) -> OwnNumbers.NONE,
 				(sharing, problem) -> {
 					assertNull(sharing);
-					why[0] = problem;
+					why[0] = problem.english();
 				});
 		disk.settle();
 		assertEquals("its libraries hold more than 16 MiB", why[0]);
@@ -447,7 +447,7 @@ public class LibShareTest {
 
 		File copy = temp.newFolder("copy");
 		moment.copyTo(new DirectoryProjectFiles(copy), paths, problems -> {
-			for (String problem : problems.values()) {
+			for (Said problem : problems.values()) {
 				assertNull(problem);
 			}
 		});

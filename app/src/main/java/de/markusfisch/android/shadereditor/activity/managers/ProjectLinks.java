@@ -54,11 +54,13 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
 import de.markusfisch.android.shadereditor.widget.LookSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The files around the file of a folder in the editor. A folder is
@@ -655,7 +657,7 @@ final class ProjectLinks implements FileLinks {
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
 				host.failed(context.getString(R.string.nav_cannot_create,
-						path.getFileName(), refused.reason()));
+						path.getFileName(), SaidWords.of(context, refused.said())));
 			} else if (open == project) {
 				forget();
 				open.refresh(read -> host.made());
@@ -792,7 +794,8 @@ final class ProjectLinks implements FileLinks {
 			holds.projects().constantRenamed(project.id(), declaring, from, to,
 					problem -> {
 						if (problem != null) {
-							host.failed(problem);
+							host.failed(SaidWords.of(
+									context, problem));
 						}
 					});
 		}
@@ -825,7 +828,8 @@ final class ProjectLinks implements FileLinks {
 			@NonNull FileTexts.Callback<String> done) {
 		OpenProject open = project;
 		if (open == null) {
-			done.done("the folder is not open");
+			done.done(SaidWords.of(context,
+					Said.of(Said.Kind.NOT_OPEN_FOLDER)));
 			return;
 		}
 		int[] waiting = {paths.size()};
@@ -834,7 +838,8 @@ final class ProjectLinks implements FileLinks {
 			open.load(path, ProjectStore.UNKNOWN, why -> {
 				if (why != null && problem[0] == null) {
 					problem[0] = context.getString(R.string.file_cannot_open,
-							path.toString(), why);
+							path.toString(),
+							SaidWords.of(context, why));
 				}
 				if (--waiting[0] == 0) {
 					done.done(problem[0]);

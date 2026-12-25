@@ -35,7 +35,8 @@ public final class SafProjectFiles implements ProjectStore {
 	private static final String UNPACKING = ".shadereditor-unpacking";
 
 	static final String LOST_FOLDER =
-			"ShaderEditor lost access to this folder, choose it again";
+			Said.of(Said.Kind.LOST_FOLDER).english();
+	private static final Said LOST = Said.of(Said.Kind.LOST_FOLDER);
 
 	// Nothing is offered without a writable grant.
 	@SuppressLint("InlinedApi")
@@ -79,13 +80,13 @@ public final class SafProjectFiles implements ProjectStore {
 	}
 
 	// Null when it can be used.
-	public String check() {
+	public Said check() {
 		try {
 			return resolver.document(rootId).folder()
 					? null
-					: "it is not a folder";
+					: Said.of(Said.Kind.NOT_A_FOLDER);
 		} catch (IOException | RuntimeException e) {
-			return reason(e, LOST_FOLDER);
+			return said(e, LOST);
 		}
 	}
 
@@ -128,7 +129,7 @@ public final class SafProjectFiles implements ProjectStore {
 				if (file == null) {
 					return null;
 				} else if (file.folder()) {
-					return new Failed("it is a folder");
+					return new Failed(Said.of(Said.Kind.IS_A_FOLDER));
 				}
 				byte[] bytes = resolver.read(file.id(), limit);
 				return bytes != null
@@ -136,7 +137,7 @@ public final class SafProjectFiles implements ProjectStore {
 						: new Failed(TOO_LARGE);
 			} catch (IOException | RuntimeException e) {
 				if (!retry) {
-					return new Failed(reason(e, LOST_FOLDER));
+					return new Failed(said(e, LOST));
 				}
 				forgetListings();
 			} catch (OutOfMemoryError e) {
@@ -172,7 +173,7 @@ public final class SafProjectFiles implements ProjectStore {
 						: new String[0]);
 			} catch (IOException | RuntimeException e) {
 				if (!retry) {
-					return new Unlisted(reason(e, LOST_FOLDER));
+					return new Unlisted(said(e, LOST));
 				}
 				forgetListings();
 			}
@@ -191,7 +192,7 @@ public final class SafProjectFiles implements ProjectStore {
 		if (dir == null) {
 			return null;
 		} else if (!dir.folder()) {
-			return new Unlisted("it is not a folder");
+			return new Unlisted(Said.of(Said.Kind.NOT_A_FOLDER));
 		}
 		List<Entry> entries = new ArrayList<>();
 		for (Document child : listChildren(key(segments, segments.length),
@@ -215,19 +216,20 @@ public final class SafProjectFiles implements ProjectStore {
 			Document file = find(root, segments);
 			if (file != null) {
 				if (file.folder()) {
-					throw new StoreProblem(Refusal.FAILED, "it is a folder");
+					throw new StoreProblem(Refusal.FAILED, Said.Kind.IS_A_FOLDER);
 				} else if (!offers(file, writable).write()) {
 					throw new StoreProblem(Refusal.UNSUPPORTED,
-							"the storage cannot change " + path);
+							Said.Kind.STORAGE_CANNOT_CHANGE, path.toString());
 				} else if (!isAt(resolver, file.id(), expectedRevision)) {
 					throw new StoreProblem(Refusal.CONFLICT,
 							expectedRevision == null
-									? "the file exists"
-									: "the file has changed");
+									? Said.Kind.FILE_EXISTS
+									: Said.Kind.FILE_CHANGED);
 				}
-				write(resolver, file.id(), bytes, LOST_FOLDER);
+				write(resolver, file.id(), bytes, LOST);
 			} else if (expectedRevision != null) {
-				throw new StoreProblem(Refusal.CONFLICT, "the file was deleted");
+				throw new StoreProblem(Refusal.CONFLICT,
+						Said.Kind.FILE_DELETED);
 			} else {
 				int last = segments.length - 1;
 				String id = create(folders(root, segments, last),
@@ -236,7 +238,7 @@ public final class SafProjectFiles implements ProjectStore {
 					resolver.write(id, bytes);
 				} catch (IOException | RuntimeException e) {
 					if (!deleteQuietly(id)) {
-						throw partial(e, LOST_FOLDER);
+						throw partial(e, LOST);
 					}
 					throw e;
 				}
@@ -253,7 +255,7 @@ public final class SafProjectFiles implements ProjectStore {
 			Document root = changeableRoot();
 			String[] segments = StoreProblem.segments(folder);
 			if (find(root, segments) != null) {
-				throw new StoreProblem(Refusal.EXISTS, "it exists");
+				throw new StoreProblem(Refusal.EXISTS, Said.Kind.IT_EXISTS);
 			}
 			folders(root, segments, segments.length);
 			return new Done(null);
@@ -287,12 +289,12 @@ public final class SafProjectFiles implements ProjectStore {
 					int last = segments.length - 1;
 					if (find(root, segments) != null) {
 						throw new StoreProblem(Refusal.EXISTS,
-								folder + " exists");
+								Said.Kind.NAME_EXISTS, folder.toString());
 					}
 					Document in = find(root, segments, last);
 					if (in == null) {
 						throw new StoreProblem(Refusal.ABSENT,
-								"the folder it goes into is gone");
+								Said.Kind.PARENT_GONE);
 					}
 					Document made = create(in, segments[last], true);
 					folders.put("", made);
@@ -400,22 +402,25 @@ public final class SafProjectFiles implements ProjectStore {
 					? child(parent, source[source.length - 1])
 					: null;
 			if (document == null) {
-				throw new StoreProblem(Refusal.ABSENT, "there is no " + from);
+				throw new StoreProblem(Refusal.ABSENT, Said.Kind.NOTHING_THERE,
+						from.toString());
 			} else if (from.equals(to)) {
 				return new Done(null);
 			} else if (to.toString().startsWith(from + "/")) {
 				throw new StoreProblem(Refusal.FAILED,
-						"a folder cannot move into itself");
+						Said.Kind.INTO_ITSELF);
 			} else if (find(root, target) != null) {
-				throw new StoreProblem(Refusal.EXISTS, to + " exists");
+				throw new StoreProblem(Refusal.EXISTS, Said.Kind.NAME_EXISTS,
+						to.toString());
 			}
 			String name = target[target.length - 1];
 			boolean move = !folderOf(from).equals(folderOf(to));
 			boolean rename = !StoreProblem.nfc(document.name()).equals(name);
 			Offers offers = offers(document, writable);
 			if ((move && !offers.move()) || (rename && !offers.rename())) {
-				throw new StoreProblem(Refusal.UNSUPPORTED, "the storage cannot " +
-						(move ? "move " : "rename ") + from);
+				throw new StoreProblem(Refusal.UNSUPPORTED, move
+						? Said.Kind.STORAGE_CANNOT_MOVE
+						: Said.Kind.STORAGE_CANNOT_RENAME, from.toString());
 			}
 			// The folders made for this move, the deepest first.
 			Deque<String> made = new ArrayDeque<>();
@@ -438,7 +443,7 @@ public final class SafProjectFiles implements ProjectStore {
 				// Refused, the file is where and as it was.
 				if ((moved || renaming) && !putBack(id, document.name(),
 						moved ? into : null, parent)) {
-					throw partial(e, LOST_FOLDER);
+					throw partial(e, LOST);
 				}
 				for (String folder : made) {
 					deleteEmpty(folder);
@@ -458,10 +463,11 @@ public final class SafProjectFiles implements ProjectStore {
 		try {
 			Document document = find(changeableRoot(), StoreProblem.segments(path));
 			if (document == null) {
-				throw new StoreProblem(Refusal.ABSENT, "there is no " + path);
+				throw new StoreProblem(Refusal.ABSENT, Said.Kind.NOTHING_THERE,
+						path.toString());
 			} else if (!offers(document, writable).delete()) {
 				throw new StoreProblem(Refusal.UNSUPPORTED,
-						"the storage cannot delete " + path);
+						Said.Kind.STORAGE_CANNOT_DELETE, path.toString());
 			}
 			try {
 				resolver.delete(document.id());
@@ -470,8 +476,8 @@ public final class SafProjectFiles implements ProjectStore {
 					throw e;
 				}
 				// The provider does not say how far it came.
-				throw new StoreProblem(Refusal.PARTIAL,
-						"part of it may be gone, " + reason(e, LOST_FOLDER));
+				throw new StoreProblem(Refusal.PARTIAL, Said.of(
+						Said.Kind.PART_MAY_BE_GONE, said(e, LOST)));
 			}
 			return new Done(null);
 		} catch (IOException | RuntimeException e) {
@@ -482,23 +488,28 @@ public final class SafProjectFiles implements ProjectStore {
 	}
 
 	// For the user; lostAccess when permission was lost.
-	static String reason(Exception e, String lostAccess) {
+	static Said said(Exception e, Said lostAccess) {
 		String message = e.getMessage();
-		if (e instanceof StoreProblem) {
-			return message;
+		if (e instanceof StoreProblem problem) {
+			return problem.said();
 		} else if (e instanceof SecurityException) {
 			return lostAccess;
 		} else if (e instanceof FileNotFoundException) {
-			return "it is no longer available";
+			return Said.of(Said.Kind.NO_LONGER_THERE);
+		} else if (e instanceof IOException) {
+			return message != null
+					? Said.of(Said.Kind.IO_ERROR_SAYS, message)
+					: Said.of(Said.Kind.IO_ERROR);
 		}
-		return (e instanceof IOException ? "I/O error" : "the storage failed") +
-				(message != null ? ": " + message : "");
+		return message != null
+				? Said.of(Said.Kind.STORAGE_FAILED_SAYS, message)
+				: Said.of(Said.Kind.STORAGE_FAILED);
 	}
 
 	// When that fails, the document may hold part of them, which the
 	// problem thrown tells.
 	static void write(DocumentResolver resolver, String id, byte[] bytes,
-			String lostAccess) throws StoreProblem {
+			Said lostAccess) throws StoreProblem {
 		try {
 			resolver.write(id, bytes);
 		} catch (IOException | RuntimeException e) {
@@ -506,13 +517,13 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
-	static StoreProblem partial(Exception e, String lostAccess) {
-		return new StoreProblem(Refusal.PARTIAL, "the file may be incomplete, " +
-				reason(e, lostAccess));
+	static StoreProblem partial(Exception e, Said lostAccess) {
+		return new StoreProblem(Refusal.PARTIAL, Said.of(
+				Said.Kind.MAY_BE_INCOMPLETE, said(e, lostAccess)));
 	}
 
-	static Change refused(Exception e, String lostAccess) {
-		return StoreProblem.refused(e, reason(e, lostAccess));
+	static Change refused(Exception e, Said lostAccess) {
+		return StoreProblem.refused(e, said(e, lostAccess));
 	}
 
 	// Without asking the provider, for paths that only list.
@@ -525,7 +536,8 @@ public final class SafProjectFiles implements ProjectStore {
 	private Document changeableRoot() throws IOException {
 		Document root = writable ? resolver.document(rootId) : null;
 		if (root == null) {
-			throw new StoreProblem(Refusal.UNSUPPORTED, "this folder is read-only");
+			throw new StoreProblem(Refusal.UNSUPPORTED,
+					Said.Kind.READ_ONLY_FOLDER);
 		}
 		return root;
 	}
@@ -574,7 +586,7 @@ public final class SafProjectFiles implements ProjectStore {
 			}
 			if (child == TWICE) {
 				throw new StoreProblem(Refusal.FAILED,
-						"two entries are named " + segments[i]);
+						Said.Kind.TWO_NAMED, segments[i]);
 			} else if (child == null) {
 				return null;
 			}
@@ -694,7 +706,7 @@ public final class SafProjectFiles implements ProjectStore {
 				made.addFirst(next.id());
 			} else if (!next.folder()) {
 				throw new StoreProblem(Refusal.FAILED,
-						segments[i] + " is not a folder");
+						Said.Kind.NAME_NOT_A_FOLDER, segments[i]);
 			}
 			folder = next;
 		}
@@ -707,7 +719,7 @@ public final class SafProjectFiles implements ProjectStore {
 			if (StoreProblem.nfc(child.name()).equals(name)) {
 				if (found != null) {
 					throw new StoreProblem(Refusal.FAILED,
-							"two entries are named " + name);
+							Said.Kind.TWO_NAMED, name);
 				}
 				found = child;
 			}
@@ -719,7 +731,7 @@ public final class SafProjectFiles implements ProjectStore {
 			throws IOException {
 		if (!offers(folder, writable).create()) {
 			throw new StoreProblem(Refusal.UNSUPPORTED,
-					"the storage cannot create " + name + " here");
+					Said.Kind.STORAGE_CANNOT_CREATE, name);
 		}
 		Document created = resolver.document(resolver.create(folder.id(),
 				name, isFolder));
@@ -727,7 +739,7 @@ public final class SafProjectFiles implements ProjectStore {
 			expectName(created, name);
 		} catch (StoreProblem e) {
 			if (!deleteQuietly(created.id())) {
-				throw partial(e, LOST_FOLDER);
+				throw partial(e, LOST);
 			}
 			throw e;
 		}
@@ -739,8 +751,8 @@ public final class SafProjectFiles implements ProjectStore {
 	private static void expectName(Document document, String name)
 			throws StoreProblem {
 		if (!StoreProblem.nfc(document.name()).equals(name)) {
-			throw new StoreProblem(Refusal.FAILED, "the storage stored " + name +
-					" as " + document.name());
+			throw new StoreProblem(Refusal.FAILED, Said.Kind.STORED_AS,
+					name, document.name());
 		}
 	}
 
@@ -764,6 +776,6 @@ public final class SafProjectFiles implements ProjectStore {
 	}
 
 	private static Change refused(Exception e) {
-		return refused(e, LOST_FOLDER);
+		return refused(e, LOST);
 	}
 }

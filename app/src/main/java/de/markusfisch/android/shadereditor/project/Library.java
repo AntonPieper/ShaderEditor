@@ -39,7 +39,11 @@ public final class Library {
 	 * and picture could not be kept: {@link #dress} tries that again.
 	 * Without a path no file was made, and problem says why.
 	 */
-	public record Created(ProjectPath path, String problem) {
+	public record Created(ProjectPath path, Said problem) {
+		// With a reason that has no kind yet.
+		public Created(ProjectPath path, String problem) {
+			this(path, problem != null ? Said.reason(problem) : null);
+		}
 	}
 
 	private static final String STATE = "library";
@@ -254,7 +258,7 @@ public final class Library {
 	// One zip, see LibraryArchive: the files as saved, and what is kept
 	// beside them. What was written before a problem is of no use.
 	public Exported export(String app, long time, OutputStream out) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return new Exported(0, 0, barrier);
 		}
@@ -306,7 +310,7 @@ public final class Library {
 	 * files are there twice until it is done.
 	 */
 	public Imported take(InputStream in, File staging) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return Imported.refused(barrier);
 		}
@@ -361,14 +365,19 @@ public final class Library {
 	 * it: what is kept follows the renames it has not followed yet. Returns
 	 * why nothing may be changed now, or null.
 	 */
-	String enter() {
-		return follow() ? null : "what is kept about the files of the " +
-				"library has not followed a rename yet; try again";
+	Said enter() {
+		return follow() ? null : Said.of(Said.Kind.LIBRARY_NOT_FOLLOWED);
+	}
+
+	// As enter, in English, for what still answers in a String.
+	String barrier() {
+		Said why = enter();
+		return why != null ? why.english() : null;
 	}
 
 	// Returns why it is not kept, or null.
 	String setQuality(ProjectPath path, float quality) {
-		String refused = enter();
+		String refused = barrier();
 		return refused != null ? refused
 				: settings().setQuality(path, quality) ? null
 				: "the settings of the library cannot be written";
@@ -376,7 +385,7 @@ public final class Library {
 
 	// None for 0. Returns why it is not kept, or null.
 	String setFrameRateLimit(ProjectPath path, int limit) {
-		String refused = enter();
+		String refused = barrier();
 		return refused != null ? refused
 				: settings().setFrameRateLimit(path, limit) ? null
 				: "the settings of the library cannot be written";
@@ -393,14 +402,14 @@ public final class Library {
 
 	// What is kept for from, or a file under it, for its copy at to.
 	String copyLooks(ProjectPath from, ProjectPath to) {
-		String refused = enter();
+		String refused = barrier();
 		return refused != null ? refused : settings().copy(from, to) ? null
 				: "the settings of the library cannot be written";
 	}
 
 	// png is made from its content at revision. Returns why it is not kept,
 	// or null.
-	String setPreview(ProjectPath path, String revision, byte[] png) {
+	Said setPreview(ProjectPath path, String revision, byte[] png) {
 		return Previews.put(store(), path, revision, png);
 	}
 
@@ -413,7 +422,7 @@ public final class Library {
 	public LibraryMove.Result move(LibraryMove.Source source, String untitled,
 			LibraryMove.Chosen chosen, LibraryMove.Selector selector,
 			Runnable found) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return LibraryMove.Result.blocked(barrier);
 		}
@@ -430,7 +439,7 @@ public final class Library {
 	 * its includes and textures in the wrong place.
 	 */
 	String setTemplate(ProjectPath path) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return barrier;
 		} else if (path != null && path.toString().indexOf('/') > -1) {
@@ -450,7 +459,7 @@ public final class Library {
 	 */
 	Created create(String title, String untitled, byte[] builtIn,
 			byte[] picture) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
@@ -475,7 +484,7 @@ public final class Library {
 	 */
 	public Created add(String title, String untitled,
 			LibraryMove.Converted converted, float quality) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		} else if (converted.text() == null) {
@@ -555,7 +564,7 @@ public final class Library {
 			}
 			if (holds) {
 				return new Created(ProjectPath.parse(listed.name() + entry)
-						.value(), null);
+						.value(), (Said) null);
 			}
 		}
 		return null;
@@ -566,7 +575,7 @@ public final class Library {
 	 * directives: its text as it is. Named as by {@link #create}.
 	 */
 	public Created addAsIs(String title, String untitled, String text) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
@@ -580,7 +589,7 @@ public final class Library {
 	 * that name that is there stays as it is, and its path is returned.
 	 */
 	Created keep(String title, String text, byte[] picture) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
@@ -599,7 +608,7 @@ public final class Library {
 		ProjectStore.Refused refused = (ProjectStore.Refused) change;
 		return refused.refusal() == ProjectStore.Refusal.EXISTS ||
 				refused.refusal() == ProjectStore.Refusal.CONFLICT
-				? new Created(path.value(), null)
+				? new Created(path.value(), (Said) null)
 				: new Created(null, name + " cannot be written: " +
 						refused.reason());
 	}
@@ -612,7 +621,7 @@ public final class Library {
 	 */
 	public Created addFolder(String title, String untitled,
 			Map<String, String> texts, String entry) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
@@ -649,7 +658,7 @@ public final class Library {
 			}
 		}
 		return new Created(ProjectPath.parse(folder + "/" + entry).value(),
-				null);
+				(Said) null);
 	}
 
 	/**
@@ -756,7 +765,7 @@ public final class Library {
 	// limit is not kept.
 	public record Copied(ProjectPath runs, ProjectPath shown,
 			List<ProjectPath> copied,
-			List<ProjectPath> kept, String problem) {
+			List<ProjectPath> kept, Said problem) {
 		public Copied {
 			copied = List.copyOf(copied);
 			kept = List.copyOf(kept);
@@ -843,7 +852,7 @@ public final class Library {
 			return new Created(null, problem);
 		}
 		return new Created(ProjectPath.parse(unused + "/" + entry).value(),
-				null);
+				(Said) null);
 	}
 
 	/** Empties aside, where a copy was not put together. */
@@ -1158,7 +1167,7 @@ public final class Library {
 	// After they could not be kept; no file is made. Returns what still
 	// could not be kept, or null.
 	String dress(ProjectPath path, byte[] builtIn, byte[] picture) {
-		String barrier = enter();
+		String barrier = barrier();
 		if (barrier != null) {
 			return barrier;
 		}

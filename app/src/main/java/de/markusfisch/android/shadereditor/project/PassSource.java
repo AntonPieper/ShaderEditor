@@ -21,6 +21,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  * @param target     null when there is none
  * @param said       what a line says of its outputs, by location
  * @param sound      the shader whose pixels are its sound, or null
+ * @param ask        the pass that says what a tap asks for, or null
  * @param references paths that invalid directives name: not in inputs
  *                   nor the target, and still files the build depends on
  * @param unread     the first file named that cannot be read, or null
@@ -43,6 +44,7 @@ record PassSource(
 		Target target,
 		Map<Integer, HostDirective.Output> said,
 		HostDirectives.Reference sound,
+		HostDirectives.Reference ask,
 		List<HostDirectives.Reference> references,
 		List<ProjectDiagnostic> diagnostics,
 		ProjectPath unread,

@@ -87,10 +87,10 @@ public class LibraryTest {
 			assertTrue(kept.follow(new Journal.Move(path("Clouds.frag"),
 					path("Sky.frag"))));
 			assertEquals(waiting, library.setPreview(path("Clouds.frag"),
-					"r", Pictures.png(8)));
+					"r", Pictures.png(8)).english());
 			assertEquals(waiting, library.create(null, "Untitled",
 					MAIN.getBytes(StandardCharsets.UTF_8), null)
-					.problem());
+					.problem().english());
 			assertEquals(waiting, move(library, 2).problem());
 			assertEquals(waiting, library.setTemplate(null));
 			assertEquals(waiting, library.dress(path("Clouds.frag"),
@@ -184,13 +184,15 @@ public class LibraryTest {
 		Library.Created refused = library.addFolder("Half", "ShaderToy",
 				texts, "main.frag");
 		assertNull(refused.path());
-		assertTrue(refused.problem(), refused.problem().startsWith(
+		assertTrue(refused.problem().english(),
+				refused.problem().english().startsWith(
 				"Half/main.frag/below cannot be written: "));
 		assertFalse(new File(library.folder(), "Half").exists());
 		texts.remove("main.frag/below");
 		texts.put("../Out.frag", MAIN);
 		assertEquals("Half/../Out.frag is not a path of a file",
-				library.addFolder("Half", "ShaderToy", texts, "main.frag").problem());
+				library.addFolder("Half", "ShaderToy", texts, "main.frag")
+						.problem().english());
 		assertFalse(new File(library.folder(), "Out.frag").exists());
 		assertFalse(new File(library.folder(), "Half").exists());
 	}
@@ -273,7 +275,8 @@ public class LibraryTest {
 			Library.Created created = library.create(null, "Untitled",
 					MAIN.getBytes(StandardCharsets.UTF_8), null);
 			assertNull(created.path());
-			assertTrue(created.problem(), created.problem().startsWith(
+			assertTrue(created.problem().english(),
+				created.problem().english().startsWith(
 					"Untitled.frag cannot be written: "));
 		} finally {
 			library.folder().setWritable(true);
@@ -309,7 +312,8 @@ public class LibraryTest {
 			Library.Created created = library.create(null, "Untitled",
 					"// built in\n".getBytes(StandardCharsets.UTF_8), null);
 			assertNull(created.path());
-			assertTrue(created.problem(), created.problem().startsWith(
+			assertTrue(created.problem().english(),
+				created.problem().english().startsWith(
 					"Template.frag, which new shaders are copied from, " +
 							"cannot be read: "));
 			assertFalse(new File(library.folder(), "Untitled.frag")
@@ -361,7 +365,7 @@ public class LibraryTest {
 			created = library.create(null, "Untitled", builtIn, null);
 			assertEquals(path("Untitled.frag"), created.path());
 			assertEquals("the quality and the picture of Untitled.frag " +
-					"could not be kept", created.problem());
+					"could not be kept", created.problem().english());
 			assertEquals(1f, library.settings().quality(created.path()),
 					0f);
 		} finally {
@@ -432,7 +436,8 @@ public class LibraryTest {
 		Library.Created refused = library.add("Plasma", "Untitled",
 				database.convert(1), 1f);
 		assertNull(refused.path());
-		assertTrue(refused.problem(), refused.problem().contains(
+		assertTrue(refused.problem().english(),
+				refused.problem().english().contains(
 				"textures/noise.png"));
 		assertEquals("mine", text(new File(library.folder(),
 				"textures/noise.png")));

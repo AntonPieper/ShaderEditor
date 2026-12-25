@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -91,8 +92,22 @@ public final class DirectiveCases {
 		}
 		BuiltTrees built = BuiltTrees.of(plan, null);
 		Map<ProjectPath, List<Integer>> offs = new java.util.HashMap<>();
-		for (int p = 0; p < plan.programs().size(); ++p) {
-			RenderPlan.Program program = plan.programs().get(p);
+		// Every program of the picture and of the sound, and behind them the
+		// vertex shaders of those that have one.
+		Map<String, RenderPlan.Program> programs = new LinkedHashMap<>();
+		for (RenderPlan.Program program : plan.allPrograms()) {
+			programs.put(name + "#" + programs.size(), program);
+		}
+		new LinkedHashMap<>(programs).forEach((of, program) -> {
+			RenderPlan.Vertex vertex = program.vertex();
+			if (vertex != null) {
+				programs.put(of + ".vert", new RenderPlan.Program(
+						vertex.file(), vertex.lines(), vertex.sourceMap(),
+						vertex.head()));
+			}
+		});
+		for (Map.Entry<String, RenderPlan.Program> one : programs.entrySet()) {
+			RenderPlan.Program program = one.getValue();
 			CompiledSource compiled = CompiledSource.of(program.lines(),
 					program.head(), program.sourceMap());
 			String text = compiled.text();
@@ -113,7 +128,7 @@ public final class DirectiveCases {
 					off.add(n);
 				}
 			}
-			cases.add(new Case(name + "#" + p, compiled.version(), text,
+			cases.add(new Case(one.getKey(), compiled.version(), text,
 					off, ShaderTree.read(text).offLines()));
 		}
 	}
@@ -126,6 +141,12 @@ public final class DirectiveCases {
 		return n > version && n < lines.length && (n == 0 ||
 				!lines[n - 1].stripTrailing().endsWith("\\") &&
 						!scan.openComments().get(n - 1));
+	}
+
+	/** The ending Mesa tells the stage of a text by. */
+	public static String ending(String text) {
+		// Only a vertex shader names it.
+		return text.contains("gl_Position") ? ".vert" : ".frag";
 	}
 
 	public static File probes() {

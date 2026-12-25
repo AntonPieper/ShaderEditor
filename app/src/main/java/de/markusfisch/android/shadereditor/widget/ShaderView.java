@@ -9,6 +9,7 @@ import android.util.AttributeSet;
 import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
+import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -270,14 +271,34 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	public void pointer(@NonNull MotionEvent event) {
-		int count = Math.min(event.getPointerCount(), Touch.MAX_POINTERS);
+		engine.pointer(touch(event));
+	}
+
+	// A finger that lifts beside others is reported one last time, and then
+	// only with the next event of the others, which may rest: it is left out.
+	@NonNull
+	static Touch touch(@NonNull MotionEvent event) {
+		int lifted = event.getActionMasked() == MotionEvent.ACTION_POINTER_UP
+				? event.getActionIndex()
+				: -1;
+		int all = event.getPointerCount();
+		int count = Math.min(lifted < 0 ? all : all - 1, Touch.MAX_POINTERS);
 		float[] pointers = new float[count * 3];
-		for (int i = 0, p = 0; i < count; ++i) {
-			pointers[p++] = event.getX(i);
-			pointers[p++] = event.getY(i);
-			pointers[p++] = event.getTouchMajor(i);
+		for (int i = 0, p = 0; p < pointers.length; ++i) {
+			if (i != lifted) {
+				pointers[p++] = event.getX(i);
+				pointers[p++] = event.getY(i);
+				pointers[p++] = event.getTouchMajor(i);
+			}
 		}
-		engine.pointer(new Touch(event.getActionMasked(), pointers, count));
+		return new Touch(event.getActionMasked(), pointers, count);
+	}
+
+	// The screen can save and open the state of what runs: canSave is 1,
+	// and a tap asks its se ask pass (SPEC 3.4).
+	public void offerStates() {
+		engine.setTapSlop(ViewConfiguration.get(getContext())
+				.getScaledTouchSlop());
 	}
 
 	public void setShader(@NonNull String text, float quality) {

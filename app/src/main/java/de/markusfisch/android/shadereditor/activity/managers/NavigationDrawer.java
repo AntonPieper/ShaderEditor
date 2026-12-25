@@ -87,12 +87,14 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.ReadmeSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The list of all shaders as one column of levels, with what its rows and
@@ -232,6 +234,8 @@ public class NavigationDrawer implements ShaderList {
 	// The file the level shown was last set for: the drawer opens where it
 	// was left, until another file comes into the editor.
 	private final Aligned aligned = new Aligned();
+	// Whether the list was in sight since the start.
+	private boolean seen;
 	// Whether the level shown was set for that file before it was known
 	// which folders are projects, and nobody has gone elsewhere since.
 	private boolean guessed;
@@ -481,6 +485,7 @@ public class NavigationDrawer implements ShaderList {
 		Bundle state = activity.getSavedStateRegistry()
 				.consumeRestoredStateForKey(STATE);
 		if (state != null) {
+			seen = true;
 			browser.restore(state);
 			Level in = Level.of(state.getString(ALIGNED_IN));
 			String file = state.getString(ALIGNED);
@@ -565,11 +570,22 @@ public class NavigationDrawer implements ShaderList {
 		loadRecent();
 	}
 
-	/** The file in the editor comes into sight, once. Not under a finger. */
+	/**
+	 * The file in the editor comes into sight, once. Not under a finger,
+	 * and not on the first level after a start: Last opened has it there.
+	 */
 	void showSelected() {
-		if (aligned.scrolls()) {
+		boolean first = !seen;
+		seen = true;
+		if (aligned.scrolls() && !(first && browser.isTop())) {
 			browser.scrollToSelected();
 		}
+	}
+
+	/** It stands in sight: from now on it opens where it is left. */
+	void stands() {
+		seen = true;
+		aligned.scrolls();
 	}
 
 	/**
@@ -1788,10 +1804,10 @@ public class NavigationDrawer implements ShaderList {
 						if (read instanceof ProjectFiles.Content content) {
 							return content.bytes();
 						}
-						throw new IOException(
+						throw new IOException(SaidWords.of(activity,
 								read instanceof ProjectFiles.Failed failed
-										? failed.reason()
-										: "it is gone");
+										? failed.said()
+										: Said.of(Said.Kind.IS_GONE)));
 					}
 
 					@Override
@@ -2163,6 +2179,10 @@ public class NavigationDrawer implements ShaderList {
 			// Above the rest, set apart from it.
 			git.addActions(items, null, browser.level());
 		}
+		if (!panel.hasOpen() &&
+				browser.listing().bar() != Listing.Bar.SEARCH) {
+			addOpen(items);
+		}
 		// The app's own examples never change while it runs.
 		FolderSource folder = browser.folder();
 		if (asksSite(browser.level()) ||
@@ -2183,7 +2203,7 @@ public class NavigationDrawer implements ShaderList {
 				host.onSettings();
 			} else if (item.getItemId() == R.string.nav_remove_all) {
 				removeAll(held);
-			} else {
+			} else if (!open(item.getItemId())) {
 				panel.setReloading(true);
 				reload();
 			}
@@ -2251,13 +2271,18 @@ public class NavigationDrawer implements ShaderList {
 			browser.refresh();
 			return true;
 		});
-		popup.show();
+		browser.stay(popup::show);
 	}
 
 	/** Asks at view what to open that is not listed. */
 	void showOpenMenu(@NonNull View view) {
 		PopupMenu popup = new PopupMenu(panel.view().getContext(), view);
-		Menu openMenu = popup.getMenu();
+		addOpen(popup.getMenu());
+		popup.setOnMenuItemClickListener(item -> open(item.getItemId()));
+		popup.show();
+	}
+
+	private void addOpen(@NonNull Menu openMenu) {
 		openMenu.add(Menu.NONE, R.string.nav_open_folder_more, Menu.NONE,
 				R.string.nav_open_folder_more);
 		openMenu.add(Menu.NONE, R.string.nav_open_file_more, Menu.NONE,
@@ -2267,20 +2292,23 @@ public class NavigationDrawer implements ShaderList {
 		if (git != null) {
 			git.addClone(openMenu);
 		}
-		popup.setOnMenuItemClickListener(item -> {
-			int id = item.getItemId();
-			if (id == R.string.nav_import_zip) {
-				try {
-					pickZip.launch(LibraryBackup.chooser(activity));
-				} catch (ActivityNotFoundException e) {
-					Message.show(activity, R.string.nav_cannot_pick);
-				}
-			} else {
-				pick(id == R.string.nav_open_folder_more);
+	}
+
+	// Do what the entry id of addOpen says; whether it is one.
+	private boolean open(int id) {
+		if (id == R.string.nav_import_zip) {
+			try {
+				pickZip.launch(LibraryBackup.chooser(activity));
+			} catch (ActivityNotFoundException e) {
+				Message.show(activity, R.string.nav_cannot_pick);
 			}
-			return true;
-		});
-		popup.show();
+		} else if (id == R.string.nav_open_folder_more ||
+				id == R.string.nav_open_file_more) {
+			pick(id == R.string.nav_open_folder_more);
+		} else {
+			return false;
+		}
+		return true;
 	}
 
 	private void showRowMenu(@NonNull Item item, @NonNull View view) {
@@ -2359,7 +2387,7 @@ public class NavigationDrawer implements ShaderList {
 			}
 			return true;
 		});
-		popup.show();
+		browser.stay(popup::show);
 	}
 
 	/**
@@ -2650,7 +2678,7 @@ public class NavigationDrawer implements ShaderList {
 	/** Shows all shaders: where Last opened stands above them, by that. */
 	void showAll() {
 		if (panel.hasRecent() && libraryKey != null) {
-			browser.go(Level.root(libraryKey).enter(Level.ALL));
+			enter(Level.root(libraryKey).enter(Level.ALL));
 		}
 		panel.open();
 	}
@@ -2658,10 +2686,18 @@ public class NavigationDrawer implements ShaderList {
 	/** Shows the folder the file at path of key lies in. */
 	void showFolderOf(@NonNull String key, @NonNull ProjectPath path) {
 		String folder = path.getFolder();
-		browser.go(folder.isEmpty()
+		enter(folder.isEmpty()
 				? Level.root(key)
 				: Level.folder(key, folder));
 		panel.open();
+	}
+
+	// Going to the level shown would throw its list to the top.
+	private void enter(@NonNull Level level) {
+		if (browser.isSearching() || !browser.shown(level).equals(
+				browser.shown(browser.level()))) {
+			browser.go(level);
+		}
 	}
 
 	private void addDestructive(@NonNull Menu menu, int id, int title,

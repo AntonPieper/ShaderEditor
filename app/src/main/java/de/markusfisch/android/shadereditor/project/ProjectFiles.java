@@ -27,19 +27,27 @@ public interface ProjectFiles {
 		}
 	}
 
-	/** reason tells the user why, such as lost permission. */
-	record Failed(String reason) implements Read {
+	/** said tells the user why, such as lost permission. */
+	record Failed(Said said) implements Read {
+		public Failed(String reason) {
+			this(Said.reason(reason));
+		}
+
+		// In English, for logs and for what is said around it.
+		public String reason() {
+			return said.english();
+		}
 	}
 
 	/** Why a file was not read: it is larger than the limit asked. */
-	String TOO_LARGE = "it is too large";
+	Said TOO_LARGE = Said.of(Said.Kind.TOO_LARGE);
 	// This device has not the memory for it.
-	String NO_MEMORY = "it is too large for this device";
+	Said NO_MEMORY = Said.of(Said.Kind.TOO_LARGE_FOR_DEVICE);
 
 	/** Whether it was not read for lack of memory: it may be there. */
 	static boolean isNoMemory(Read read) {
 		return read instanceof Failed failed &&
-				NO_MEMORY.equals(failed.reason());
+				NO_MEMORY.equals(failed.said());
 	}
 
 	// Why the root is no project folder whatever it holds (SPEC 1), or

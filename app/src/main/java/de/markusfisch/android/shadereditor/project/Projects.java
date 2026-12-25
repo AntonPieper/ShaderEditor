@@ -60,9 +60,9 @@ public final class Projects {
 
 	// problem says why it is closed. part: for a folder or file of the
 	// library opened where it already is, its path there, "" for the root.
-	public record Opened(String id, OpenProject project, String problem,
+	public record Opened(String id, OpenProject project, Said problem,
 			String part) {
-		public Opened(String id, OpenProject project, String problem) {
+		public Opened(String id, OpenProject project, Said problem) {
 			this(id, project, problem, null);
 		}
 	}
@@ -276,7 +276,7 @@ public final class Projects {
 	 * or null. {@link #discard} it in the end.
 	 */
 	public Unzip unzip(Uri uri, String name, String untitled,
-			Callback<String> named, Callback<String> done) {
+			Callback<String> named, Callback<Said> done) {
 		File folder = new File(context.getCacheDir(), "unzip");
 		String own = Process.myPid() + "-";
 		Unzip zip = new Unzip(new File(folder, own + unzips++));
@@ -288,25 +288,28 @@ public final class Projects {
 					Library.remove(file);
 				}
 			}
-			String problem = guarded(() -> {
+			Said problem = guarded(() -> {
 				String told = displayName(context.getContentResolver(), uri);
 				if (told != null) {
 					main.post(() -> named.done(told));
 				}
 				String refusal = refusal(context.getContentResolver(), uri);
 				if (refusal != null) {
-					return refusal;
+					return Said.reason(refusal);
 				}
 				try (InputStream in = context.getContentResolver()
 						.openInputStream(uri)) {
-					return in != null
-							? zip.read(in, told != null ? told : name,
-									untitled)
-							: "the file cannot be opened";
+					if (in == null) {
+						return Said.of(Said.Kind.NOT_OPENED_FILE);
+					}
+					String read = zip.read(in, told != null ? told : name,
+							untitled);
+					return read != null ? Said.reason(read) : null;
 				} catch (IOException e) {
-					return "the file cannot be read: " + e.getMessage();
+					return Said.of(Said.Kind.NOT_READ_FILE,
+							String.valueOf(e.getMessage()));
 				}
-			}, reason -> reason);
+			}, Said::reason);
 			main.post(() -> done.done(problem));
 		});
 		return zip;
@@ -355,7 +358,7 @@ public final class Projects {
 				}
 			}
 			step(zip.into(files(id), in, taken,
-					own ? library::enter : () -> null,
+					own ? library::barrier : () -> null,
 					own ? qualities -> library.settings().adopt(qualities,
 							null) : null,
 					new Unzip.Unfinished(unfinished(), id)), written, done);
@@ -363,7 +366,7 @@ public final class Projects {
 	}
 
 	/** unkept: the copy stands, why without its quality and frame limit. */
-	public record Beside(String problem, String unkept) {
+	public record Beside(Said problem, Said unkept) {
 	}
 
 	/**
@@ -383,7 +386,7 @@ public final class Projects {
 						return;
 					}
 					copyLooks(from, to, unkept -> done.done(
-							new Beside(null, unkept)));
+							new Beside(null, said(unkept))));
 				});
 	}
 
@@ -629,10 +632,10 @@ public final class Projects {
 		QUEUE.execute(() -> {
 			Library library = library();
 			// A copy without what is chosen is none that was asked for.
-			String[] why = {"the library cannot be listed"};
+			Said[] why = {Said.of(Said.Kind.NO_LIBRARY_LISTING)};
 			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
 					problem -> {
-						why[0] = problem;
+						why[0] = Said.reason(problem);
 						return null;
 					});
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
@@ -648,22 +651,23 @@ public final class Projects {
 				}
 				// Every path: those the library has are compared, not written.
 				moment.copyTo(copy, paths, numbers, problems -> {
-					String failed = null;
-					for (Map.Entry<ProjectPath, String> problem :
+					Said failed = null;
+					for (Map.Entry<ProjectPath, Said> problem :
 							problems.entrySet()) {
 						if (problem.getValue() != null) {
-							failed = problem.getKey() + ": " +
-									problem.getValue();
+							failed = Said.of(Said.Kind.NAMED,
+									problem.getKey().toString(),
+									problem.getValue());
 							break;
 						}
 					}
 					if (failed == null) {
 						QUEUE.execute(() -> {
 							ProjectPath runs = places.get(entry);
-							String unkept = guarded(() -> library.keepLooks(
+							Said unkept = said(guarded(() -> library.keepLooks(
 									runs, looks.quality(),
 									looks.frameRateLimit()),
-									problem -> problem);
+									problem -> problem));
 							main.post(() -> done.done(new Library.Copied(runs,
 									places.containsKey(shown)
 											? places.get(shown) : shown,
@@ -672,12 +676,12 @@ public final class Projects {
 						return;
 					}
 					// A copy that failed halfway leaves nothing.
-					String reason = failed;
+					Said reason = failed;
 					QUEUE.execute(() -> {
 						String left = guarded(copy::undo, problem -> problem);
 						main.post(() -> done.done(new Library.Copied(null,
 								null, List.of(), copy.kept(), left != null
-										? reason + "; " + left
+										? Said.of(Said.Kind.ALSO, reason, left)
 										: reason)));
 					});
 				});
@@ -741,12 +745,12 @@ public final class Projects {
 					: files(moment.project().id()) instanceof ZipProjectFiles zip
 					? new ArrayList<>(zip.paths())
 					: null;
-			String[] why = {out == null
-					? "the library cannot be listed"
-					: "this shader is no longer on the phone"};
+			Said[] why = {Said.of(out == null
+					? Said.Kind.NO_LIBRARY_LISTING
+					: Said.Kind.SHADER_GONE)};
 			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
 					problem -> {
-						why[0] = problem;
+						why[0] = Said.reason(problem);
 						return null;
 					});
 			main.post(() -> {
@@ -756,12 +760,13 @@ public final class Projects {
 					return;
 				}
 				moment.copyTo(out, copied, numbers, problems -> QUEUE.execute(() -> {
-					String failed = null;
-					for (Map.Entry<ProjectPath, String> problem :
+					Said failed = null;
+					for (Map.Entry<ProjectPath, Said> problem :
 							problems.entrySet()) {
 						if (failed == null && problem.getValue() != null) {
-							failed = problem.getKey() + ": " +
-									problem.getValue();
+							failed = Said.of(Said.Kind.NAMED,
+									problem.getKey().toString(),
+									problem.getValue());
 						}
 					}
 					if (failed != null) {
@@ -774,10 +779,10 @@ public final class Projects {
 									problem -> new Library.Created(null,
 											problem));
 					ProjectPath runs = made.path();
-					String unkept = runs == null ? made.problem() : guarded(
+					Said unkept = runs == null ? made.problem() : said(guarded(
 							() -> library.keepLooks(runs, looks.quality(),
 									looks.frameRateLimit()),
-							problem -> problem);
+							problem -> problem));
 					ProjectPath copy = runs == null ? null : ProjectPath.parse(
 							runs.toString().substring(0, runs.toString()
 									.length() - entry.toString().length()) +
@@ -826,16 +831,18 @@ public final class Projects {
 			OpenProject.Shared done) {
 		QUEUE.execute(() -> {
 			Sharing sharing = null;
-			String problem = null;
+			Said problem = null;
 			try {
 				sharing = read(whole, builtins);
-			} catch (IOException | RuntimeException e) {
-				problem = e.getMessage();
+			} catch (IOException e) {
+				problem = StoreProblem.said(e);
+			} catch (RuntimeException e) {
+				problem = Said.reason(e.getMessage());
 			} catch (OutOfMemoryError e) {
-				problem = NO_MEMORY;
+				problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 			}
 			Sharing shared = sharing;
-			String reason = problem;
+			Said reason = problem;
 			main.post(() -> done.done(shared, reason));
 		});
 	}
@@ -972,7 +979,7 @@ public final class Projects {
 	// Any folder keeps the pictures of its shaders, in app data, never among
 	// its files.
 	public void setPreview(String id, ProjectPath path, String revision,
-			byte[] png, Callback<String> done) {
+			byte[] png, Callback<Said> done) {
 		changeStore(id, store -> Previews.put(store, path, revision, png),
 				done);
 	}
@@ -999,9 +1006,9 @@ public final class Projects {
 						.putLong(order).array()) && store.enter() == null &&
 						new OpenTimes(store.folder()).note(path,
 								new OpenTimes.Time(now, order))
-						? null : "not kept";
+						? null : Said.reason("not kept");
 			} catch (IOException e) {
-				return "not kept";
+				return Said.reason("not kept");
 			}
 		}, done -> {
 		});
@@ -1013,7 +1020,7 @@ public final class Projects {
 				store.enter() == null &&
 				new OpenTimes(store.folder()).follow(
 						new Journal.Move(path, null))
-				? null : "not forgotten", done -> {
+				? null : Said.reason("not forgotten"), done -> {
 		});
 	}
 
@@ -1144,29 +1151,32 @@ public final class Projects {
 	 */
 	public void setChosen(String id, ProjectPath shader,
 			List<Control> controls, Map<Control.Key, double[]> values,
-			Callback<String> done) {
+			Callback<Said> done) {
 		changeStore(id, store -> ChosenValues.keep(store, shader, controls,
 				values), done);
 	}
 
 	/** A constant that files declare got another name in their text. */
 	public void constantRenamed(String id, Collection<ProjectPath> files,
-			String from, String to, Callback<String> done) {
+			String from, String to, Callback<Said> done) {
 		changeStore(id, store -> ChosenValues.renamed(store, files, from, to),
 				done);
 	}
 
 	private interface StoreChange {
-		String make(PictureStore store);
+		Said make(PictureStore store);
 	}
 
 	private void changeStore(String id, StoreChange change,
-			Callback<String> done) {
-		change(() -> {
-			PictureStore store = store(id);
-			return store != null ? change.make(store)
-					: "the folder is not known";
-		}, done);
+			Callback<Said> done) {
+		QUEUE.execute(() -> {
+			Said problem = guarded(() -> {
+				PictureStore store = store(id);
+				return store != null ? change.make(store)
+						: Said.of(Said.Kind.FOLDER_NOT_KNOWN);
+			}, Projects::said);
+			main.post(() -> done.done(problem));
+		});
 	}
 
 	// The one place that tells the library's store from any other folder's,
@@ -1216,6 +1226,15 @@ public final class Projects {
 	// installed, or null.
 	public void clearWallpaper(Callback<Said> done) {
 		changeWallpaper(() -> wallpaper().uninstall(), done);
+	}
+
+	// One of the app's own, else a reason as it was given; or null.
+	private static Said said(String problem) {
+		if (problem == null) {
+			return null;
+		}
+		Said fixed = Said.fixed(problem);
+		return fixed != null ? fixed : Said.reason(problem);
 	}
 
 	// Nothing it throws leaves the queue.
@@ -1311,7 +1330,7 @@ public final class Projects {
 				project -> {
 					if (project == null) {
 						done.done(new Opened(id, null,
-								"it is not a known project"));
+								Said.of(Said.Kind.UNKNOWN_PROJECT)));
 						return;
 					}
 					if (remember) {
@@ -1382,7 +1401,7 @@ public final class Projects {
 				: new ProjectStore() {
 					@Override
 					public Read read(ProjectPath path) {
-						return new Failed("it cannot be opened");
+						return new Failed(Said.of(Said.Kind.CANNOT_OPEN));
 					}
 				};
 	}
@@ -1415,7 +1434,7 @@ public final class Projects {
 		if (id == null || !sessions.remember(id, description[0],
 				description[1], System.currentTimeMillis())) {
 			main.post(() -> done.done(new Opened(null, null,
-					"this folder cannot be opened")));
+					Said.of(Said.Kind.NOT_OPENABLE))));
 		} else {
 			main.post(() -> look(id, done));
 		}

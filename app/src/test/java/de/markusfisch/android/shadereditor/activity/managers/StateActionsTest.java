@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 
 // Where a saved state is put, what it is called and what is said of it.
@@ -88,7 +89,17 @@ public class StateActionsTest {
 	public void theAnswerNamesTheFileWithoutItsEnding() {
 		assertEquals("Pond 2 saved", StateActions.Answer.saved("key",
 				ProjectPath.of("Pond/Pond 2.state")).text(
-				RuntimeEnvironment.getApplication().getResources()));
+				RuntimeEnvironment.getApplication()));
+	}
+
+	// The answer keeps no screen: its words are the one's that tells it.
+	@Test
+	public void aRefusalIsWordedWhereItIsTold() {
+		var answer = StateActions.Answer.failed("key",
+				Said.of(Said.Kind.FILE_EXISTS));
+		RuntimeEnvironment.setQualifiers("+de");
+		assertEquals("Nicht gespeichert: die Datei gibt es schon",
+				answer.text(RuntimeEnvironment.getApplication()));
 	}
 
 	private ProjectStore.Change put(ProjectPath running, byte b) {
@@ -106,7 +117,7 @@ public class StateActionsTest {
 
 	private static String said(ProjectStore.Change change) {
 		return StateActions.Answer.failed("key",
-				((ProjectStore.Refused) change).reason()).text(
-				RuntimeEnvironment.getApplication().getResources());
+				((ProjectStore.Refused) change).said()).text(
+				RuntimeEnvironment.getApplication());
 	}
 }

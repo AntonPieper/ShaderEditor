@@ -91,7 +91,7 @@ final class LiveProjects {
 		return OpenProject.open(id, opened.files(), opened.file(),
 				opened.problem() != null
 						? opened.problem()
-						: "it cannot be opened",
+						: Said.of(Said.Kind.CANNOT_OPEN),
 				sessions, worker, main, later, budget,
 				opener.kept(id, locator));
 	}

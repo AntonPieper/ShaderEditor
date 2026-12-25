@@ -40,7 +40,7 @@ public class SafProjectFilesTest {
 		assertNull(files.read(path("missing.glsl")));
 		assertNull(files.read(path("missing/main.frag")));
 		assertNull(files.read(path("main.frag/main.frag")));
-		assertEquals(new Failed("it is a folder"), files.read(path("folder")));
+		assertEquals(new Failed(Said.of(Said.Kind.IS_A_FOLDER)), files.read(path("folder")));
 	}
 
 	@Test
@@ -164,7 +164,7 @@ public class SafProjectFilesTest {
 				names(null));
 		assertEquals(Set.of("noise.png"), names("assets"));
 		assertNull(files.list(path("missing")));
-		assertEquals(new Unlisted("it is not a folder"),
+		assertEquals(new Unlisted(Said.of(Said.Kind.NOT_A_FOLDER)),
 				files.list(path("main.frag")));
 		assertFalse(ProjectPath.parse(".git/config").isSuccess());
 	}
@@ -205,9 +205,11 @@ public class SafProjectFilesTest {
 		documents.put(COMPOSED, "composed");
 		documents.put("lib/" + DECOMPOSED + "/a.glsl", "");
 		documents.put("lib/" + COMPOSED + "/a.glsl", "");
-		assertEquals(new Failed("two entries are named " + COMPOSED),
+		assertEquals(new Failed(
+				Said.of(Said.Kind.TWO_NAMED, COMPOSED)),
 				files.read(path(COMPOSED)));
-		assertEquals(new Failed("two entries are named " + COMPOSED),
+		assertEquals(new Failed(
+				Said.of(Said.Kind.TWO_NAMED, COMPOSED)),
 				files.read(path("lib/" + COMPOSED + "/a.glsl")));
 		assertEquals(3, ((Entries) files.list(null)).entries().size());
 	}
@@ -216,11 +218,11 @@ public class SafProjectFilesTest {
 	public void lostPermissionFails() {
 		documents.put("main.frag", "");
 		documents.failure = new SecurityException("revoked");
-		Failed lost = new Failed(SafProjectFiles.LOST_FOLDER);
+		Failed lost = new Failed(Said.of(Said.Kind.LOST_FOLDER));
 		assertEquals(lost, files.read(path("main.frag")));
-		assertEquals(new Unlisted(SafProjectFiles.LOST_FOLDER),
+		assertEquals(new Unlisted(Said.of(Said.Kind.LOST_FOLDER)),
 				files.list(null));
-		assertEquals(SafProjectFiles.LOST_FOLDER, files.check());
+		assertEquals(SafProjectFiles.LOST_FOLDER, files.check().english());
 	}
 
 	@Test
@@ -229,11 +231,12 @@ public class SafProjectFilesTest {
 		documents.nodes.remove(main.id);
 		assertNull(files.read(path("main.frag")));
 		documents.nodes.remove(documents.root.id);
-		Failed gone = new Failed("it is no longer available");
+		Failed gone = new Failed(Said.of(Said.Kind.NO_LONGER_THERE));
 		assertEquals(gone, files.read(path("main.frag")));
-		assertEquals(new Unlisted("it is no longer available"),
+		assertEquals(new Unlisted(Said.of(Said.Kind.NO_LONGER_THERE)),
 				files.list(null));
-		assertEquals("it is no longer available", files.check());
+		assertEquals("it is no longer available",
+				files.check().english());
 		documents.failure = new FileNotFoundException("doc1");
 		assertEquals(gone, files.read(path("main.frag")));
 	}
@@ -241,12 +244,14 @@ public class SafProjectFilesTest {
 	@Test
 	public void providerExceptionsFail() {
 		documents.failure = new IOException("disk");
-		assertEquals(new Unlisted("I/O error: disk"), files.list(null));
+		assertEquals(new Unlisted(Said.of(Said.Kind.IO_ERROR_SAYS, "disk")),
+				files.list(null));
 		documents.failure = new IllegalStateException("crashed");
-		assertEquals(new Failed("the storage failed: crashed"),
+		assertEquals(new Failed(
+				Said.of(Said.Kind.STORAGE_FAILED_SAYS, "crashed")),
 				files.read(path("main.frag")));
 		documents.failure = new UnsupportedOperationException();
-		assertEquals(new Unlisted("the storage failed"), files.list(null));
+		assertEquals(new Unlisted(Said.of(Said.Kind.STORAGE_FAILED)), files.list(null));
 	}
 
 	@Test
@@ -254,7 +259,7 @@ public class SafProjectFilesTest {
 		assertNull(files.check());
 		FakeDocuments.Node file = documents.put("main.frag", "");
 		assertEquals("it is not a folder", new SafProjectFiles(documents,
-				file.id).check());
+				file.id).check().english());
 	}
 
 	private String revision(String path) {

@@ -106,14 +106,14 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			if (file == null) {
 				return null;
 			} else if (file.isDirectory()) {
-				return new Failed("it is a folder");
+				return new Failed(Said.of(Said.Kind.IS_A_FOLDER));
 			}
 			byte[] bytes = readBytes(file, limit);
 			return bytes != null
 					? new Content(bytes, ProjectFiles.revision(bytes))
 					: new Failed(TOO_LARGE);
 		} catch (IOException e) {
-			return new Failed(reason(e));
+			return new Failed(said(e));
 		} catch (OutOfMemoryError e) {
 			return new Failed(NO_MEMORY);
 		}
@@ -151,7 +151,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			if (dir == null) {
 				return null;
 			} else if (!dir.isDirectory()) {
-				return new Unlisted("it is not a folder");
+				return new Unlisted(Said.of(Said.Kind.NOT_A_FOLDER));
 			}
 			List<Entry> entries = new ArrayList<>();
 			for (String name : names(dir)) {
@@ -166,7 +166,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			}
 			return new Entries(entries);
 		} catch (IOException e) {
-			return new Unlisted(reason(e));
+			return new Unlisted(said(e));
 		}
 	}
 
@@ -204,16 +204,16 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			String[] segments = StoreProblem.segments(path);
 			File file = find(segments, segments.length);
 			if (file != null && file.isDirectory()) {
-				throw new StoreProblem(Refusal.FAILED, "it is a folder");
+				throw new StoreProblem(Refusal.FAILED, Said.Kind.IS_A_FOLDER);
 			}
 			String revision = file != null ? revision(file) : null;
 			if (revision == null ? expectedRevision != null
 					: !revision.equals(expectedRevision)) {
 				throw new StoreProblem(Refusal.CONFLICT, file == null
-						? "the file was deleted"
+						? Said.Kind.FILE_DELETED
 						: expectedRevision == null
-								? "the file exists"
-								: "the file has changed");
+								? Said.Kind.FILE_EXISTS
+								: Said.Kind.FILE_CHANGED);
 			}
 			File folder = folders(segments, segments.length - 1);
 			String name = file != null
@@ -251,7 +251,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			changes();
 			String[] segments = StoreProblem.segments(folder);
 			if (find(segments, segments.length) != null) {
-				throw new StoreProblem(Refusal.EXISTS, "it exists");
+				throw new StoreProblem(Refusal.EXISTS, Said.Kind.IT_EXISTS);
 			}
 			folders(segments, segments.length);
 			return new Done(null);
@@ -278,7 +278,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 					changes();
 					if (find(folder) != null) {
 						throw new StoreProblem(Refusal.EXISTS,
-								folder + " exists");
+								Said.Kind.NAME_EXISTS, folder.toString());
 					}
 					// Left by a process that ended, or cancelled: only one
 					// is filled at a time.
@@ -294,7 +294,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 					work = new File(root(), at.toString());
 					if (!work.mkdir()) {
 						throw new StoreProblem(Refusal.FAILED,
-								"cannot create the folder " + folder);
+								Said.Kind.CANNOT_CREATE_FOLDER,
+								folder.toString());
 					}
 					return new Done(null);
 				} catch (IOException e) {
@@ -337,7 +338,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			private void makeFolder(File made) throws IOException {
 				if (!made.isDirectory() && !made.mkdirs()) {
 					throw new StoreProblem(Refusal.FAILED,
-							"cannot create the folder " + made.getName());
+							Said.Kind.CANNOT_CREATE_FOLDER, made.getName());
 				}
 			}
 
@@ -360,16 +361,18 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			changes();
 			File source = find(from);
 			if (source == null) {
-				throw new StoreProblem(Refusal.ABSENT, "there is no " + from);
+				throw new StoreProblem(Refusal.ABSENT, Said.Kind.NOTHING_THERE,
+						from.toString());
 			} else if (from.equals(to)) {
 				return new Done(null);
 			} else if (to.toString().startsWith(from + "/")) {
 				throw new StoreProblem(Refusal.FAILED,
-						"a folder cannot move into itself");
+						Said.Kind.INTO_ITSELF);
 			}
 			String[] segments = StoreProblem.segments(to);
 			if (find(segments, segments.length) != null) {
-				throw new StoreProblem(Refusal.EXISTS, to + " exists");
+				throw new StoreProblem(Refusal.EXISTS, Said.Kind.NAME_EXISTS,
+						to.toString());
 			}
 			int there = segments.length - 1;
 			while (find(segments, there) == null) {
@@ -390,7 +393,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 					folder.delete();
 					folder = folder.getParentFile();
 				}
-				throw new StoreProblem(Refusal.FAILED, "cannot rename " + from);
+				throw new StoreProblem(Refusal.FAILED, Said.Kind.CANNOT_RENAME,
+						from.toString());
 			}
 			return new Done(null);
 		} catch (IOException e) {
@@ -404,17 +408,24 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			changes();
 			File file = find(path);
 			if (file == null) {
-				throw new StoreProblem(Refusal.ABSENT, "there is no " + path);
+				throw new StoreProblem(Refusal.ABSENT, Said.Kind.NOTHING_THERE,
+						path.toString());
 			}
 			List<File> tree = new ArrayList<>();
 			tree(file, tree);
 			for (File each : tree) {
 				if (!each.delete()) {
-					String problem = "cannot delete " + each.getName();
+					// What keeps it, where that is a folder of the project.
+					File parent = each.getParentFile();
+					Said problem = !parent.canWrite() && !parent.equals(root())
+							? Said.of(Said.Kind.NAME_READ_ONLY_FOLDER,
+									parent.getName())
+							: Said.of(Said.Kind.CANNOT_DELETE, each.getName());
 					throw each == tree.get(0)
 							? new StoreProblem(Refusal.FAILED, problem)
 							: new StoreProblem(Refusal.PARTIAL,
-									"part of it is gone, " + problem);
+									Said.of(Said.Kind.PART_IS_GONE,
+											problem));
 				}
 			}
 			return new Done(null);
@@ -427,7 +438,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	File root() throws IOException {
 		File dir = root.getCanonicalFile();
 		if (!dir.isDirectory()) {
-			throw new StoreProblem(Refusal.FAILED, "the project folder is missing");
+			throw new StoreProblem(Refusal.FAILED,
+					Said.Kind.NO_PROJECT_FOLDER);
 		}
 		return dir;
 	}
@@ -459,11 +471,11 @@ public final class DirectoryProjectFiles implements ProjectStore {
 				next = new File(folder, newName(folder, segments[i]));
 				if (!next.mkdir()) {
 					throw new StoreProblem(Refusal.FAILED,
-							"cannot create the folder " + segments[i]);
+							Said.Kind.CANNOT_CREATE_FOLDER, segments[i]);
 				}
 			} else if (!next.isDirectory()) {
 				throw new StoreProblem(Refusal.FAILED,
-						segments[i] + " is not a folder");
+						Said.Kind.NAME_NOT_A_FOLDER, segments[i]);
 			}
 			folder = next;
 		}
@@ -473,7 +485,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	// A walk keeps what it listed, so what it reads stays as it listed.
 	private void changes() throws IOException {
 		if (listed != null) {
-			throw new StoreProblem(Refusal.UNSUPPORTED, "a walk changes nothing");
+			throw new StoreProblem(Refusal.UNSUPPORTED,
+					Said.reason("a walk changes nothing"));
 		}
 	}
 
@@ -491,11 +504,12 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 		String entry = byName.get(name);
 		if (TWICE.equals(entry)) {
-			throw new StoreProblem(Refusal.FAILED, "two entries are named " + name);
+			throw new StoreProblem(Refusal.FAILED,
+					Said.Kind.TWO_NAMED, name);
 		}
 		File found = entry != null ? new File(folder, entry) : null;
 		if (found != null && isLink(found)) {
-			throw new StoreProblem(Refusal.FAILED, name + " is a link");
+			throw new StoreProblem(Refusal.FAILED, Said.Kind.IS_A_LINK, name);
 		}
 		return found;
 	}
@@ -505,8 +519,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	private static String newName(File folder, String name)
 			throws IOException {
 		if (new File(folder, name).exists()) {
-			throw new StoreProblem(Refusal.EXISTS, "the storage cannot tell " +
-					name + " from an existing name");
+			throw new StoreProblem(Refusal.EXISTS,
+					Said.Kind.NAME_TAKEN_ALIKE, name);
 		}
 		return name;
 	}
@@ -541,11 +555,11 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			if (revision == null ? expectedRevision != null
 					: !revision.equals(expectedRevision)) {
 				throw new StoreProblem(Refusal.CONFLICT, revision == null
-						? "the file was deleted"
-						: "the file changed while it was written");
+						? Said.Kind.FILE_DELETED
+						: Said.Kind.CHANGED_WHILE_WRITTEN);
 			}
 			if (!temp.renameTo(target)) {
-				throw new StoreProblem(Refusal.FAILED, "cannot replace " + name);
+				throw new StoreProblem(Refusal.FAILED, Said.Kind.CANNOT_REPLACE, name);
 			}
 			removeDead(folder);
 			return ProjectFiles.revision(digest);
@@ -600,7 +614,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	private static String[] names(File folder) throws IOException {
 		String[] names = folder.list();
 		if (names == null) {
-			throw new StoreProblem(Refusal.FAILED, "cannot list " +
+			throw new StoreProblem(Refusal.FAILED, Said.Kind.CANNOT_LIST,
 					folder.getName());
 		}
 		return names;
@@ -663,14 +677,17 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return out != null ? out.toByteArray() : bytes;
 	}
 
-	private static String reason(IOException e) {
+	private static Said said(IOException e) {
+		if (e instanceof StoreProblem problem) {
+			return problem.said();
+		}
 		String message = e.getMessage();
-		return e instanceof StoreProblem
-				? message
-				: "I/O error" + (message != null ? ": " + message : "");
+		return message != null
+				? Said.of(Said.Kind.IO_ERROR_SAYS, message)
+				: Said.of(Said.Kind.IO_ERROR);
 	}
 
 	private static Change refused(IOException e) {
-		return StoreProblem.refused(e, reason(e));
+		return StoreProblem.refused(e, said(e));
 	}
 }
