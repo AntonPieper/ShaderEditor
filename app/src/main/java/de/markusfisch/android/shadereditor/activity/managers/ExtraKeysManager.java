@@ -11,6 +11,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -36,13 +37,16 @@ import java.util.Objects;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.KeysLayout;
+import de.markusfisch.android.shadereditor.widget.MarkdownKeys;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.PictureKey;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
@@ -160,6 +164,15 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private Reference reference;
 	@Nullable
 	private NameView.Name name;
+	// The comment the caret is in, with the view it is in.
+	@Nullable
+	private CodeView.Comment comment;
+	@Nullable
+	private CodeView commentView;
+	@NonNull
+	private final HorizontalScrollView commentTools;
+	@NonNull
+	private final MarkdownKeys commentKeys;
 	// While a number is tuned the bar stands where the keys are.
 	private boolean covered;
 	private boolean adjusting;
@@ -232,6 +245,19 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				return name != null;
 			});
 		}
+		commentTools = extraKeysView.findViewById(R.id.comment_tools);
+		commentKeys = new MarkdownKeys(extraKeysView.findViewById(
+				R.id.comment_tools_row), true, tool -> {
+			if (commentView != null) {
+				commentView.useTool(tool);
+			}
+		});
+		MaterialButton lines = extraKeysView.findViewById(R.id.comment_lines);
+		lines.setOnClickListener(v -> {
+			if (commentView != null) {
+				commentView.toggleCommentLines();
+			}
+		});
 		files = new FileRow(rootView);
 		tuneView = extraKeysView.findViewById(R.id.tune);
 
@@ -265,7 +291,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 					extraKeysView, com.google.android.material.R.attr
 							.colorSurfaceContainer));
 			KeysLayout row = (KeysLayout) extraKeysView;
-			keysRow = new KeysRow(row, completionsAdapter);
+			keysRow = new KeysRow(row, completionsAdapter, commentKeys);
 			row.setSteady();
 			completions.addOnScrollListener(
 					new RecyclerView.OnScrollListener() {
@@ -367,7 +393,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 
 	// What stands in the row now, but for how wide it is (KeysRow).
 	private void render() {
-		boolean refers = reference != null;
+		// Words are written there, and no code.
+		boolean writes = projectMode && comment != null && !comment.bare();
+		commentTools.setVisibility(getVisibility(writes));
+		boolean refers = !writes && reference != null;
 		referenceView.setVisibility(getVisibility(refers));
 		if (!projectMode) {
 			nameForm.setVisibility(getVisibility(name != null));
@@ -376,21 +405,22 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			completions.setVisibility(getVisibility(name == null));
 			return;
 		}
-		tools.show(byName, hasWords || refers);
-		completions.setVisibility(getVisibility(!refers &&
+		tools.show(byName, hasWords || refers || writes);
+		completions.setVisibility(getVisibility(!refers && !writes &&
 				(hasWords || !byName)));
 		// One thing at the end, what the caret needs most first.
-		boolean fixes = !refers && misses;
-		boolean names = !refers && !fixes && !hasWords && name != null;
-		boolean tunes = !refers && !fixes && !names && tunable;
-		boolean calls = !refers && !fixes && !names && !tunes && !byName &&
+		boolean code = !refers && !writes;
+		boolean fixes = code && misses;
+		boolean names = code && !fixes && !hasWords && name != null;
+		boolean tunes = code && !fixes && !names && tunable;
+		boolean calls = code && !fixes && !names && !tunes && !byName &&
 				!hasWords && signatureView.getSignature() != null;
 		semicolon.setVisibility(getVisibility(fixes));
 		nameAction.setVisibility(getVisibility(names && name.act() != null));
 		nameForm.setVisibility(getVisibility(names && name.act() == null));
 		tuneView.setVisibility(getVisibility(tunes));
 		signatureView.setVisibility(getVisibility(calls));
-		addLibrary.setVisibility(getVisibility(adds));
+		addLibrary.setVisibility(getVisibility(adds && !writes));
 		if (keysRow != null) {
 			keysRow.setInfo(calls ? signatureView
 							: names && name.act() == null ? nameForm : null,
@@ -647,18 +677,58 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		}
 	}
 
-	/** Offer the lines of the comment the caret is in, or it set again. */
-	public void setComment(boolean in, boolean bare,
-			@NonNull Runnable toggle) {
+	/** Take the comment the caret of view is in, or that it is in none. */
+	public void setComment(@NonNull CodeView view,
+			@Nullable CodeView.Comment comment) {
+		CodeView.Comment was = this.comment;
+		commentView = view;
+		this.comment = comment;
 		MaterialButton key = extraKeysView.findViewById(R.id.comment_lines);
-		key.setOnClickListener(v -> toggle.run());
-		key.setContentDescription(key.getContext().getString(bare
-				? R.string.a11y_comment_set : R.string.a11y_comment_lines));
-		// Lit while the lines show.
-		key.setBackgroundTintList(ColorStateList.valueOf(bare
-				? MaterialColors.getColor(key, com.google.android.material.R
-						.attr.colorPrimaryContainer) : 0));
-		key.setVisibility(getVisibility(projectMode && in));
+		key.setVisibility(getVisibility(projectMode && comment != null));
+		if (comment != null) {
+			key.setContentDescription(key.getContext().getString(
+					comment.bare() ? R.string.a11y_comment_set
+							: R.string.a11y_comment_lines));
+			// Lit while the lines show.
+			key.setBackgroundTintList(ColorStateList.valueOf(comment.bare()
+					? MaterialColors.getColor(key, com.google.android.material
+							.R.attr.colorPrimaryContainer) : 0));
+			if (!comment.bare()) {
+				showTools(comment, was);
+			}
+		}
+		render();
+	}
+
+	private void showTools(@NonNull CodeView.Comment comment,
+			@Nullable CodeView.Comment was) {
+		if (was == null || was.bare() || was.ofFile() != comment.ofFile() ||
+				was.ofFunction() != comment.ofFunction() ||
+				!was.words().equals(comment.words())) {
+			if (comment.words().isEmpty()) {
+				List<MarkdownTool> tools = new ArrayList<>(List.of(
+						MarkdownTool.BOLD, MarkdownTool.LIST,
+						MarkdownTool.CODE, MarkdownTool.LINK));
+				if (comment.ofFile()) {
+					// What describes a function is no page with headings.
+					tools.add(0, MarkdownTool.HEADING);
+				}
+				commentKeys.showTools(tools, comment.ofFunction() ? () -> {
+					if (commentView != null) {
+						commentView.askTag();
+					}
+				} : null);
+			} else {
+				commentKeys.showWords(comment.words(), word -> {
+					if (commentView != null) {
+						commentView.putWord(word);
+					}
+				});
+			}
+			commentTools.scrollTo(0, 0);
+		}
+		commentKeys.setOn(comment.on(), comment.usable());
+		commentKeys.setTag(comment.hasMore());
 	}
 
 	/** Offer to add a library, doing add; not when null. */

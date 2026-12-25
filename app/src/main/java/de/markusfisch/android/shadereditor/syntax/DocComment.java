@@ -33,7 +33,7 @@ public final class DocComment {
 	private static final Pattern END = Pattern.compile("(?:\\*+/|\\\\)$");
 	static final Pattern TAG = Pattern.compile(
 			"^[@\\\\](?:brief|(return)s?|param(?:\\[[a-z, ]*])?" +
-					"(?:\\s+(\\w+))?)(?!\\w)");
+					"(?:\\s+([\\p{L}\\p{N}_]+))?)(?![\\p{L}\\p{N}_])");
 
 	/** Behind the name of a row of a table: no character of a comment. */
 	public static final char ROW = '\u001f';

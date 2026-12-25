@@ -366,6 +366,20 @@ final class DocPage {
 		}
 	}
 
+	// Pale where the first word will be.
+	void drawHint(Canvas canvas, String hint) {
+		DocParagraph paragraph = new DocParagraph(new DocParagraph.Shape(
+				MarkdownRender.Kind.PARAGRAPH, 0, hint,
+				Collections.emptyList(), 0, 0, DocParagraph.Air.END, 0,
+				hint.length(), hint), Math.max(1, (int) (width - inset)),
+				look);
+		canvas.save();
+		canvas.clipRect(0, 0, width, height);
+		canvas.translate(inset, parts.get(caretPart).top);
+		paragraph.draw(canvas, 0, width);
+		canvas.restore();
+	}
+
 	List<DocParagraph> paragraphs() {
 		List<DocParagraph> paragraphs = new ArrayList<>();
 		for (Part part : parts) {
@@ -376,6 +390,11 @@ final class DocPage {
 
 	List<Stop> stops() {
 		return stops;
+	}
+
+	// Whether what is at at in the comment is in stop.
+	boolean isIn(Stop stop, int at) {
+		return partOf(at) == parts.get(stop.part);
 	}
 
 	// The lines of stop, from the page's top.

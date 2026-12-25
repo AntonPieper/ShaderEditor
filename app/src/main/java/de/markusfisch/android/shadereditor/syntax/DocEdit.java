@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -554,30 +557,273 @@ public final class DocEdit {
 	}
 
 	/**
-	 * What is from from to to as Markdown, without the marks of the comment:
-	 * a paragraph is one line, wherever the comment breaks it.
+	 * What it says as Markdown without the marks of the comment, a paragraph
+	 * one line wherever the comment breaks it, and of each character where it
+	 * is in the comment; the last is where the text ends.
 	 */
-	public String copied(int from, int to) {
+	public record Prose(String text, int[] at) {
+		/** Where at of the comment is in text. */
+		public int of(int at) {
+			int i = 0;
+			while (i < text.length() && this.at[i] < at) {
+				++i;
+			}
+			return i;
+		}
+	}
+
+	public Prose prose() {
+		return prose(0, s.length());
+	}
+
+	private Prose prose(int from, int to) {
 		StringBuilder sb = new StringBuilder();
+		int[] at = new int[s.length() + 1];
 		int begin = Math.max(first, lineOf(from));
+		int until = Math.max(from, words[begin]);
 		for (int n = begin; n <= last && start[n] <= to; ++n) {
 			int a = Math.max(from, words[n]);
-			int b = Math.min(to, end[n]);
-			String piece = b > a ? s.substring(a, b) : "";
+			int b = Math.max(a, Math.min(to, end[n]));
 			boolean quote = n > begin && kinds[n] == Kind.QUOTE &&
 					kinds[n - 1] == Kind.QUOTE;
+			String between = "";
 			if (n > begin && (quote || units[n] < n)) {
-				piece = quote ? QUOTE.matcher(piece).replaceFirst("") : piece;
-				piece = piece.substring(skip(piece));
-				int length = sb.length();
-				sb.append(piece.isEmpty() || length == 0 ||
-						sb.charAt(length - 1) <= ' ' ? "" : " ");
+				if (quote) {
+					Matcher mark = QUOTE.matcher(s.substring(a, b));
+					a += mark.find() ? mark.end() : 0;
+				}
+				a = Math.min(b, a + skip(s.substring(a, b)));
+				between = a == b || sb.length() == 0 ||
+						sb.charAt(sb.length() - 1) <= ' ' ? "" : " ";
 			} else if (n > begin) {
-				sb.append('\n');
+				between = "\n";
 			}
-			sb.append(piece);
+			if (!between.isEmpty()) {
+				at[sb.length()] = until;
+				sb.append(between);
+			}
+			for (int i = a; i < b; ++i) {
+				at[sb.length()] = i;
+				sb.append(s.charAt(i));
+			}
+			until = b;
 		}
-		return sb.toString();
+		at[sb.length()] = until;
+		return new Prose(sb.toString(), Arrays.copyOf(at, sb.length() + 1));
+	}
+
+	/** What is from from to to as prose() has it. */
+	public String copied(int from, int to) {
+		return prose(from, to).text();
+	}
+
+	/**
+	 * Whether from to to is of words that can be marked: no code, and of a
+	 * tag, such as a parameter, only what stands behind its name.
+	 */
+	public boolean isWords(int from, int to) {
+		int begin = lineOf(from);
+		for (int n = begin; n <= lineOf(to); ++n) {
+			if (n < first || n > last || kinds[n] == Kind.CODE &&
+					(from != to || !isEmptyBold(n, from)) ||
+					kinds[n] == Kind.TAG && units[n] == n && (n > begin ||
+							from < words[n] + lead(n).least)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// Whether at is in marks without words, which alone in a line read as a
+	// rule until there is one.
+	private boolean isEmptyBold(int n, int at) {
+		return !fenced[n] && at == words[n] + 2 &&
+				line(n).trim().equals("****");
+	}
+
+	/** Whether the line of at can be made a heading. */
+	boolean takesHeading(int at) {
+		Kind kind = kinds[lineOf(at)];
+		return kind != Kind.TAG && kind != Kind.QUOTE;
+	}
+
+	/** Whether the lines from from to to can be made items. */
+	boolean takesItems(int from, int to) {
+		for (int n = lineOf(from); n <= lineOf(to); ++n) {
+			if (!takesHeading(start[n]) || kinds[n] == Kind.HEADING) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Whether it can stand set and takes in nothing of the code. */
+	public boolean isWhole() {
+		return s.length() <= DocComment.LONGEST && is(s) &&
+				!s.endsWith("\\");
+	}
+
+	/** The blank an empty line lacks before a mark is put at at, or null. */
+	Edit room(int at) {
+		return joins(at) && isBlank(lineOf(at))
+				? new Edit(at, at, " ", at + 1) : null;
+	}
+
+	/** Whether what is from from to to is all of items. */
+	boolean isItems(int from, int to) {
+		for (int n = units[lineOf(from)]; n <= lineOf(to); ++n) {
+			if (kinds[n] != Kind.ITEM && !isBlank(n)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Empty lines, the last first, between what is from from to to and
+	 * beside it: without its marks it would run together.
+	 */
+	List<Edit> parted(int from, int to) {
+		List<Edit> edits = new ArrayList<>();
+		int below = lineOf(to) + 1;
+		while (below <= last && units[below] < below) {
+			++below;
+		}
+		for (int n = Math.min(below, last);
+				n > first && n >= units[lineOf(from)]; --n) {
+			if (units[n] == n && kinds[n] != Kind.TAG && !isBlank(n) &&
+					!isBlank(n - 1)) {
+				edits.add(new Edit(end[n - 1], end[n - 1],
+						"\n" + (prefix(n).trim().isEmpty() ? ""
+								: bare(prefix(n))), end[n - 1]));
+			} else if (kinds[n] == Kind.ITEM && units[n] == n - 1 &&
+					countWords(line(n - 1), lead(n - 1).least) == 0) {
+				// The mark stands alone, its text begins below.
+				edits.add(joint(n));
+			}
+		}
+		return edits;
+	}
+
+	/** The paragraph of at in one line, as a heading is; the last first. */
+	List<Edit> inOneLine(int at) {
+		List<Edit> edits = new ArrayList<>();
+		int unit = units[lineOf(at)];
+		int n = lineOf(at);
+		while (n < last && units[n + 1] == unit) {
+			++n;
+		}
+		for (; n > unit; --n) {
+			edits.add(joint(n));
+		}
+		return edits;
+	}
+
+	/**
+	 * The name behind a "@param", from start to end, which is empty while it
+	 * is still to be typed; at is where the tag starts.
+	 */
+	public record Param(int at, int start, int end, String name) {
+	}
+
+	List<Param> params() {
+		List<Param> params = new ArrayList<>();
+		for (int n = first; n <= last; ++n) {
+			String line = line(n);
+			Matcher m = DocComment.TAG.matcher(line);
+			if (!isParam(n) || !m.find()) {
+				continue;
+			}
+			int start = m.start(2) < 0 ? m.end() : m.start(2);
+			params.add(new Param(words[n] + m.start(), words[n] + start,
+					words[n] + m.end(), line.substring(start, m.end())));
+		}
+		return params;
+	}
+
+	private boolean isTag(int n) {
+		return kinds[n] == Kind.TAG && units[n] == n;
+	}
+
+	private boolean isParam(int n) {
+		return isTag(n) && line(n).trim().startsWith("param", 1);
+	}
+
+	boolean hasReturn() {
+		for (int n = first; n <= last; ++n) {
+			if (isTag(n) && line(n).trim().startsWith("return", 1)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The words of the line of at up to there, if they are all it has.
+	String lineBefore(int at) {
+		int n = lineOf(at);
+		return n < first || n > last || at < words[n] || at > end[n] ||
+				kinds[n] == Kind.CODE ||
+				!s.substring(at, end[n]).trim().isEmpty() ? ""
+				: s.substring(words[n], at);
+	}
+
+	// name in place of that of param, the caret where its words start.
+	Edit renamed(Param param, String name) {
+		int behind = skip(param.end, end[lineOf(param.at)]);
+		String put = (s.charAt(param.start - 1) > ' ' ? " " : "") + name +
+				(param.name.isEmpty() || behind == param.end ? " "
+						: s.substring(param.end, behind));
+		return new Edit(param.start, behind, put, param.start + put.length());
+	}
+
+	/**
+	 * Puts tag, with the blank behind it, below the tags there are, a
+	 * parameter above what is returned; without any in the empty paragraph
+	 * of at if it is the last, or else behind all words.
+	 */
+	Edit tagged(String tag, int at) {
+		boolean param = tag.startsWith("param", 1);
+		int above = -1;
+		int below = -1;
+		for (int n = first; n <= last; ++n) {
+			if (kinds[n] != Kind.TAG) {
+				continue;
+			} else if (!param || line(units[n]).trim()
+					.startsWith("param", 1)) {
+				above = n;
+			} else if (below < 0 && line(n).trim().startsWith("return", 1)) {
+				below = n;
+			}
+		}
+		if (above < 0 && below > -1) {
+			return new Edit(words[below], words[below],
+					tag + "\n" + prefix(below), words[below] + tag.length());
+		}
+		int n = lineOf(at);
+		if (above < 0 && n == last && isBlank(n)) {
+			String put = (joins(words[n]) ? " " : "") + tag;
+			return new Edit(words[n], end[n], put, words[n] + put.length());
+		}
+		int behind = above;
+		int to = above;
+		String between = "\n";
+		if (above < 0) {
+			behind = to = last;
+			while (behind > first && isBlank(behind)) {
+				--behind;
+			}
+			between += bare(prefix(behind)) + "\n";
+		}
+		between += prefix(behind) + tag;
+		return new Edit(end[behind], end[to], between + apart(to),
+				end[behind] + between.length());
+	}
+
+	// Line n behind the one above it.
+	private Edit joint(int n) {
+		int from = words[n - 1] + trimmed(line(n - 1));
+		from -= s.charAt(from - 1) == '\\' ? 1 : 0;
+		return new Edit(from, words[n] + skip(line(n)), " ", from + 1);
 	}
 
 	private static int skip(String line) {
@@ -1149,7 +1395,9 @@ public final class DocEdit {
 	private int width(int n) {
 		int width = WIDTH;
 		for (int k = first; k <= last; ++k) {
-			width = k == n ? width : Math.max(width, trimmed(line(k)));
+			// A heading is one line, however long.
+			width = k == n || kinds[k] == Kind.HEADING ? width
+					: Math.max(width, trimmed(line(k)));
 		}
 		return width;
 	}

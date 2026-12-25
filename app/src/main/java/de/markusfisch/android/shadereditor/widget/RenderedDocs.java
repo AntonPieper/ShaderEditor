@@ -9,12 +9,22 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
+import de.markusfisch.android.shadereditor.syntax.DocTags;
+import de.markusfisch.android.shadereditor.syntax.DocTool;
+import de.markusfisch.android.shadereditor.syntax.FunctionDoc;
+import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // The doc comments of the document a CodeView shows that stand rendered in the
@@ -50,12 +60,19 @@ final class RenderedDocs implements Document.Folds {
 		private DocPage page;
 		// Whether page is of lines that were edited since.
 		private boolean stale;
+		// What wrong() found in the text of wrongRevision.
+		@Nullable
+		private List<DocEdit.Param> wrong;
+		private int wrongRevision;
 
 		Doc(int from, int to, DocPage page) {
 			super(from, to, page.height());
 			this.page = page;
 		}
 	}
+
+	// Of what is below comments, all in view at once and more.
+	private static final int MOST_HEADS = 100;
 
 	private final CodeView view;
 	private final CodeAppearance appearance;
@@ -115,6 +132,13 @@ final class RenderedDocs implements Document.Folds {
 	// The lines that came in with whole comments; none while the first is -1.
 	private int broughtFrom = -1;
 	private int broughtTo;
+	// What is below a comment, read once for each head of it.
+	private final Map<String, Knowledge.Symbol> heads = new HashMap<>();
+	// Where the parameters were asked for that can be described; they are
+	// offered until the caret or the text is another.
+	@Nullable
+	private Document.Selection asked;
+	private int askedRevision;
 
 	RenderedDocs(CodeView view, CodeAppearance appearance,
 			LineGeometry lines, DocumentWork work) {
@@ -143,6 +167,69 @@ final class RenderedDocs implements Document.Folds {
 
 	DocPage writtenPage() {
 		return writing.page;
+	}
+
+	// What to write in the one written in that has no words yet, or null.
+	@Nullable
+	String hint() {
+		Knowledge.Symbol symbol = writing == null ||
+				!writing.page.isEmpty() || !linesOf(writing).isEmpty()
+				? null : described(writing);
+		return symbol == null ? null : view.getContext().getString(
+				R.string.description_hint_function, symbol.name());
+	}
+
+	// The function or macro that doc describes, or null.
+	@Nullable
+	private Knowledge.Symbol described(Doc doc) {
+		String head = FunctionDoc.head(document.text(), doc.to());
+		if (head != null && !heads.containsKey(head)) {
+			if (heads.size() > MOST_HEADS) {
+				heads.clear();
+			}
+			heads.put(head, FunctionDoc.described(head));
+		}
+		return heads.get(head);
+	}
+
+	// The names of parameters in block that what it describes has not.
+	List<DocEdit.Param> wrong(LineBlocks.Block block) {
+		Doc doc = (Doc) block;
+		if (doc.wrong == null || doc.wrongRevision != document.revision()) {
+			doc.wrongRevision = document.revision();
+			String s = comment(doc.from(), doc.to());
+			Knowledge.Symbol symbol = s.contains("param")
+					? described(doc) : null;
+			doc.wrong = symbol == null ? List.of()
+					: new DocTags(new DocEdit(s), symbol).wrong();
+		}
+		return doc.wrong;
+	}
+
+	// Has the names offered that can be described, until something changes.
+	void askTag() {
+		asked = document.selection();
+		askedRevision = document.revision();
+	}
+
+	// Puts the tag for name, one of those offered.
+	void putTag(String name) {
+		Knowledge.Symbol symbol = writing == null ? null
+				: described(writing);
+		if (symbol == null) {
+			return;
+		}
+		int start = document.text().lineStart(writing.from());
+		DocEdit.Edit edit = new DocTags(linesOf(writing), symbol).put(name,
+				document.selection().head() - start);
+		document.beginBatch();
+		// As a tool: nothing is mended after it.
+		before = null;
+		try {
+			make(start, edit);
+		} finally {
+			document.endBatch();
+		}
 	}
 
 	boolean isWritten(@Nullable LineBlocks.Block doc) {
@@ -188,6 +275,86 @@ final class RenderedDocs implements Document.Folds {
 		keeping(() -> blocks.open(i, lines));
 		write();
 		view.tellComment();
+	}
+
+	// What the tools do where the caret is, or null where it is in no page.
+	@Nullable
+	CodeView.Comment tools(List<String> targets) {
+		Document.Selection selection = document.selection();
+		if (writing == null || writing != docOf(selection.anchor(),
+				selection.head())) {
+			return null;
+		}
+		int start = document.text().lineStart(writing.from());
+		DocEdit lines = linesOf(writing);
+		Document prose = DocTool.prose(lines, inComment(start));
+		Set<MarkdownTool> on = EnumSet.noneOf(MarkdownTool.class);
+		Set<MarkdownTool> usable = EnumSet.noneOf(MarkdownTool.class);
+		for (MarkdownTool tool : MarkdownTool.values()) {
+			if (tool.isOn(prose)) {
+				on.add(tool);
+			}
+			if (DocTool.isUsable(tool, lines, inComment(start))) {
+				usable.add(tool);
+			}
+		}
+		int below = writing.to() + 1;
+		Knowledge.Symbol symbol = described(writing);
+		List<String> words = targets;
+		boolean more = false;
+		if (symbol != null && lines.isWhole()) {
+			DocTags tags = new DocTags(lines, symbol);
+			List<String> missing = tags.missing();
+			more = selection.isEmpty() && !missing.isEmpty();
+			if (words.isEmpty() && selection.isEmpty()) {
+				words = selection.equals(asked) &&
+						askedRevision == document.revision() ? missing
+						: tags.offers(selection.head() - start);
+			}
+		}
+		return new CodeView.Comment(false, below >= document.text()
+				.lineCount() || document.text().line(below).trim().isEmpty(),
+				symbol != null, more, on, usable, words);
+	}
+
+	// Has tool do in the comment what it does in its Markdown, as one step.
+	void use(MarkdownTool tool) {
+		Document.Selection selection = document.selection();
+		if (writing == null || writing != docOf(selection.anchor(),
+				selection.head())) {
+			return;
+		}
+		int start = document.text().lineStart(writing.from());
+		DocTool used = DocTool.of(tool, comment(writing.from(), writing.to()),
+				inComment(start));
+		if (used == null) {
+			return;
+		}
+		document.beginBatch();
+		// It is no typing: no line is mended or broken after it.
+		own = true;
+		before = null;
+		try {
+			for (Document.Change change : used.changes()) {
+				int from = start + change.start();
+				if (!document.replace(from, from + change.removed().length(),
+						change.inserted())) {
+					return;
+				}
+			}
+			document.select(start + used.selection().anchor(),
+					start + used.selection().head());
+		} finally {
+			own = false;
+			document.endBatch();
+		}
+	}
+
+	// The selection as offsets of the comment that begins at start.
+	private Document.Selection inComment(int start) {
+		Document.Selection selection = document.selection();
+		return new Document.Selection(selection.anchor() - start,
+				selection.head() - start);
 	}
 
 	// The one written in shows its lines: its next page is a plain one.
@@ -469,7 +636,7 @@ final class RenderedDocs implements Document.Folds {
 			int head = document.selection().head();
 			int line = text.lineOf(head);
 			String s = text.line(line);
-			if (s.trim().equals("///") &&
+			if (s.endsWith("///") && s.trim().equals("///") &&
 					head == text.lineStart(line) + s.length() &&
 					withoutBlock(line) && begun(line) != null) {
 				put(head, head, " ");
@@ -582,7 +749,8 @@ final class RenderedDocs implements Document.Folds {
 					found.add(doc);
 				}
 			}
-		} else if (document.selection().isEmpty()) {
+		}
+		if (found.isEmpty() && document.selection().isEmpty()) {
 			int line = text.lineOf(document.selection().head());
 			int[] doc = withoutBlock(line) ? begun(line) : null;
 			if (doc != null) {

@@ -58,6 +58,11 @@ final class SelectionToolbar extends ActionMode.Callback2 {
 				item = menu.add(Menu.NONE, id, i, R.string.look_up);
 			} else if (id == R.id.to_library) {
 				item = menu.add(Menu.NONE, id, i, R.string.to_library);
+			} else if (id == R.id.describe) {
+				item = menu.add(Menu.NONE, id, i, R.string.describe);
+			} else if (id == R.id.description_change) {
+				item = menu.add(Menu.NONE, id, i,
+						R.string.description_change);
 			} else {
 				item = menu.add(Menu.NONE, id, i, android.R.string.selectAll)
 						.setAlphabeticShortcut('a');

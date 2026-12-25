@@ -1509,6 +1509,10 @@
 	<string name="describe">Описати</string>
 	<string name="description_change">Змінити опис</string>
 	<string name="description_hint">Що робить цей шейдер?</string>
+	<string name="description_hint_function">Що робить %1$s?</string>
+	<string name="write_parameter">Описати параметр</string>
+	<!-- For a screen reader: what a line of a description says -->
+	<string name="a11y_no_parameter">%1$s, немає такого параметра</string>
 	<string name="write_done">Готово</string>
 	<string name="write_heading">Заголовок</string>
 	<string name="write_bold">Жирний</string>

@@ -16,6 +16,7 @@ import androidx.customview.widget.ExploreByTouchHelper;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.syntax.DocEdit;
 
 // The rendered comments of a CodeView for a screen reader: each heading,
 // paragraph, item and row in view is a node in the code's, read as its words; a
@@ -140,6 +141,18 @@ final class DocReader extends ExploreByTouchHelper {
 				? RenderedDocs.page(doc).stops().get(stop) : null;
 	}
 
+	// With the name first that is of no parameter.
+	private String said(int id, DocPage.Stop stop) {
+		LineBlocks.Block doc = view.docs().rendered(id >> STOP_BITS);
+		for (DocEdit.Param name : view.docs().wrong(doc)) {
+			if (RenderedDocs.page(doc).isIn(stop, name.start())) {
+				return view.getContext().getString(R.string.a11y_no_parameter,
+						name.name()) + ". " + stop.said();
+			}
+		}
+		return stop.said();
+	}
+
 	// In the view's content, as it is scrolled.
 	private Rect bounds(int id, DocPage.Stop stop) {
 		LineBlocks.Block doc = view.docs().rendered(id >> STOP_BITS);
@@ -200,7 +213,7 @@ final class DocReader extends ExploreByTouchHelper {
 	protected void onPopulateNodeForVirtualView(int id,
 			@NonNull AccessibilityNodeInfoCompat node) {
 		DocPage.Stop stop = stop(id);
-		node.setText(stop != null ? stop.said() : "");
+		node.setText(stop != null ? said(id, stop) : "");
 		Rect bounds = stop != null ? bounds(id, stop) : new Rect();
 		if (stop != null && !isInView(bounds) && isBesideFocus(id)) {
 			int line = view.getLineHeight();

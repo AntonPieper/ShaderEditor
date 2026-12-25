@@ -61,6 +61,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Supplier;
 import androidx.core.view.SoftwareKeyboardControllerCompat;
 import androidx.core.view.ViewConfigurationCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -71,6 +72,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.R;
@@ -84,6 +86,7 @@ import de.markusfisch.android.shadereditor.editor.KeyboardSession;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Motion;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Pages;
 import de.markusfisch.android.shadereditor.editor.Rows;
 import de.markusfisch.android.shadereditor.editor.Search;
@@ -160,6 +163,15 @@ public class CodeView extends View {
 
 		/** Explain it (Ctrl+Q). */
 		void lookUp();
+
+		/**
+		 * What describing the function is called that the selection is in,
+		 * or whose name it is in when named: an id of R.id, 0 for none.
+		 */
+		int describes(boolean named);
+
+		/** Describe it. */
+		void describe(boolean named);
 
 		/** Go back one place (Alt+Left); return whether there was one. */
 		boolean back();
@@ -315,8 +327,9 @@ public class CodeView extends View {
 	@Nullable
 	private OnComment onComment;
 	// What it heard last.
-	private boolean toldComment;
-	private boolean toldBare;
+	@Nullable
+	private Comment toldComment;
+	private Supplier<List<String>> targets = List::of;
 	// Whether a finger or a button of the mouse is down.
 	private boolean held;
 	// What a comment is for a keyboard.
@@ -857,15 +870,35 @@ public class CodeView extends View {
 		docs.setInPlace(writesDocs);
 	}
 
-	/** Hears whether the caret is in one, and whether its lines show. */
+	/**
+	 * The doc comment the caret is in: whether its lines show, and else what
+	 * the tools of a text do there. ofFile says that it describes no
+	 * declaration, ofFunction that it describes a function or a macro, and
+	 * hasMore that this has parameters without a word yet. words is what can
+	 * be put in at the caret in place of the tools: what a link leads to, or
+	 * the name of a parameter.
+	 */
+	public record Comment(boolean bare, boolean ofFile, boolean ofFunction,
+			boolean hasMore, @NonNull Set<MarkdownTool> on,
+			@NonNull Set<MarkdownTool> usable, @NonNull List<String> words) {
+		private static final Comment BARE = new Comment(true, false, false,
+				false, Set.of(), Set.of(), List.of());
+	}
+
+	/** Hears of the comment the caret of view is in, null for none. */
 	public interface OnComment {
-		void onComment(boolean in, boolean bare);
+		void onComment(@NonNull CodeView view, @Nullable Comment comment);
 	}
 
 	public void setOnComment(@Nullable OnComment onComment) {
 		this.onComment = onComment;
-		toldComment = toldBare = false;
+		toldComment = null;
 		tellComment();
+	}
+
+	/** What a link in a comment can lead to, asked when one has no target. */
+	public void setTargets(@NonNull Supplier<List<String>> targets) {
+		this.targets = targets;
 	}
 
 	/** Shows the lines of the one with the caret, or it set again. */
@@ -874,14 +907,45 @@ public class CodeView extends View {
 		bringCaretIntoView();
 	}
 
-	void tellComment() {
+	/** Has tool mark what is selected in the comment. */
+	public void useTool(@NonNull MarkdownTool tool) {
+		if (!drops()) {
+			docs.use(tool);
+			bringCaretIntoView();
+		}
+	}
+
+	/** Offers the parameters without a word yet, as words. */
+	public void askTag() {
+		docs.askTag();
+		tellComment();
+	}
+
+	/** Puts in word, one of the words offered. */
+	public void putWord(@NonNull String word) {
+		if (drops()) {
+			return;
+		} else if (MarkdownTool.asksTarget(document)) {
+			MarkdownTool.putTarget(document, word);
+		} else {
+			docs.putTag(word);
+		}
+		bringCaretIntoView();
+	}
+
+	/** To be told again, as what a link can lead to is another now. */
+	public void tellComment() {
 		tellKeyboard();
-		boolean in = document != null && docs.isAtComment();
-		boolean bare = in && docs.isBare();
-		if (onComment != null && (in != toldComment || bare != toldBare)) {
-			toldComment = in;
-			toldBare = bare;
-			onComment.onComment(in, bare);
+		if (onComment == null) {
+			return;
+		}
+		Comment comment = document == null || !docs.isAtComment() ? null
+				: docs.isBare() ? Comment.BARE
+				: docs.tools(MarkdownTool.asksTarget(document)
+						? targets.get() : List.of());
+		if (!Objects.equals(comment, toldComment)) {
+			toldComment = comment;
+			onComment.onComment(this, comment);
 		}
 	}
 
@@ -2448,6 +2512,23 @@ public class CodeView extends View {
 							selEnd - start, fill);
 				}
 				page.draw(canvas);
+				int caret = docs.isWritten(doc) ? selection.head() - start
+						: -1;
+				for (DocEdit.Param name : docs.wrong(doc)) {
+					// One that is being typed is not wrong yet.
+					if (caret < name.start() || caret > name.end()) {
+						page.eachPart(canvas, name.start(), name.end(),
+								(l, t, r, b) -> {
+									canvas.translate(0, b - a.lineHeight);
+									drawWave(canvas, l, r);
+									canvas.translate(0, a.lineHeight - b);
+								});
+					}
+				}
+				String hint = docs.isWritten(doc) ? docs.hint() : null;
+				if (hint != null) {
+					page.drawHint(canvas, hint);
+				}
 				if (docs.isWritten(doc) && composingStart >= start &&
 						composingStart < composingEnd) {
 					fill.setColor(a.textColor);
@@ -2845,6 +2926,8 @@ public class CodeView extends View {
 			return lookUpSelection();
 		} else if (id == R.id.to_library) {
 			return toLibrary();
+		} else if (describe(id)) {
+			return true;
 		} else if (id == android.R.id.shareText) {
 			share();
 			return true;
@@ -2878,6 +2961,8 @@ public class CodeView extends View {
 			return lookUpSelection();
 		} else if (id == R.id.to_library) {
 			return toLibrary();
+		} else if (describe(id)) {
+			return true;
 		}
 		KeyCommands.Command command = KeyCommands.contextMenuCommand(id);
 		boolean done;
@@ -3034,7 +3119,8 @@ public class CodeView extends View {
 		}
 	}
 
-	// Ids of android.R.id, look_up or to_library.
+	// Ids of android.R.id, look_up, to_library, describe or
+	// description_change.
 	int[] offered() {
 		Document.Selection selection = document.selection();
 		ClipboardManager manager = clipboardManager();
@@ -3043,9 +3129,13 @@ public class CodeView extends View {
 				manager != null && manager.hasPrimaryClip(), isReadOnly());
 		int own = selectedWord() != null ? R.id.look_up
 				: offersToLibrary() ? R.id.to_library : 0;
-		if (own == 0) {
-			return ids;
-		}
+		int describe = isReadOnly() || names() == null ? 0
+				: names().describes(true);
+		ids = own == 0 ? ids : with(ids, own);
+		return describe == 0 ? ids : with(ids, describe);
+	}
+
+	private static int[] with(int[] ids, int own) {
 		// After paste, before what goes to the overflow first.
 		int at = 0;
 		while (at < ids.length && ids[at] != android.R.id.shareText &&
@@ -3076,6 +3166,16 @@ public class CodeView extends View {
 			}
 		}
 		return false;
+	}
+
+	// Returns whether id is that action.
+	boolean describe(int id) {
+		if (id != R.id.describe && id != R.id.description_change) {
+			return false;
+		} else if (names() != null && !drops()) {
+			names().describe(true);
+		}
+		return true;
 	}
 
 	// Returns whether it could.

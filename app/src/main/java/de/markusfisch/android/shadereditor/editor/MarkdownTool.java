@@ -77,6 +77,28 @@ public enum MarkdownTool {
 				text.substring(caret - 2, caret + 1).equals("]()");
 	}
 
+	/** What stands for an address that is still to be typed. */
+	public static final String ADDRESS = "https://";
+
+	/**
+	 * Puts target, a file or ADDRESS, in the link at the caret, which goes
+	 * behind the link, but where an address is still to be typed.
+	 */
+	public static void putTarget(Document document, String target) {
+		int caret = document.selection().head();
+		boolean address = target.equals(ADDRESS);
+		String put = address ? target : target.replace("%", "%25")
+				.replace(" ", "%20").replace("(", "%28").replace(")", "%29");
+		document.beginBatch();
+		try {
+			document.replace(caret, caret, Text.of(put));
+			int behind = caret + put.length() + (address ? 0 : 1);
+			document.select(behind, behind);
+		} finally {
+			document.endBatch();
+		}
+	}
+
 	/** Enter: a new paragraph, the next item, or the end of the list. */
 	public static void enter(Document document) {
 		document.beginBatch();
@@ -218,7 +240,10 @@ public enum MarkdownTool {
 		if (marks.find()) {
 			change(document, List.of(new int[]{start, marks.end()}), "");
 		} else {
-			change(document, List.of(new int[]{start, 0}), "## ");
+			// In place of the mark of an item, which would be its text.
+			Matcher item = ITEM.matcher(text.line(text.lineOf(start)));
+			change(document, List.of(new int[]{start,
+					item.find() ? item.end() : 0}), "## ");
 		}
 	}
 
@@ -386,8 +411,8 @@ public enum MarkdownTool {
 		return parts;
 	}
 
-	// Of all the marks a line starts with, one behind the other.
-	private static int marksLength(String line) {
+	/** Of all the marks a line starts with, one behind the other. */
+	public static int marksLength(String line) {
 		int length = 0;
 		for (boolean found = true; found; ) {
 			found = false;

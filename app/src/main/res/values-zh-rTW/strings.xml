@@ -1379,6 +1379,10 @@
 	<string name="describe">新增說明</string>
 	<string name="description_change">修改說明</string>
 	<string name="description_hint">這個著色器做什麼？</string>
+	<string name="description_hint_function">%1$s 做什麼？</string>
+	<string name="write_parameter">說明參數</string>
+	<!-- For a screen reader: what a line of a description says -->
+	<string name="a11y_no_parameter">%1$s，沒有此參數</string>
 	<string name="write_done">完成</string>
 	<string name="write_heading">標題</string>
 	<string name="write_bold">粗體</string>

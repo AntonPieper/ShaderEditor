@@ -114,7 +114,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	@Nullable
 	private OnMissingListener missingListener;
 	@Nullable
-	private OnComment commentListener;
+	private CodeView.OnComment commentListener;
 	@Nullable
 	private OnShaderToyShaderListener shaderToyShaderListener;
 	/** Hears the number the caret is on that can be tuned. */
@@ -185,9 +185,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				false);
 		CodeView code = view.findViewById(R.id.code_view);
 		code.setWritesDocs(true);
-		code.setOnComment((in, bare) -> {
+		code.setOnComment((from, comment) -> {
 			if (commentListener != null) {
-				commentListener.onComment(in, bare, code::toggleCommentLines);
+				commentListener.onComment(from, comment);
 			}
 		});
 		editor = new CodeViewSourceEditor(code);
@@ -467,6 +467,16 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		void found(@NonNull CodeView code);
 	}
 
+	/** See CodeView.Names.describes, for the function the caret is in. */
+	public int describes() {
+		return editor.names().describes(false);
+	}
+
+	/** Go to its description, a new one where it has none. */
+	public void describe() {
+		editor.names().describe(false);
+	}
+
 	/** Return whether goTo can list where to go. */
 	public boolean canGoTo() {
 		return editor.canGoTo();
@@ -552,12 +562,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		nameListener = listener;
 	}
 
-	/** Hears whether the caret is in a comment, and what its key does. */
-	public interface OnComment {
-		void onComment(boolean in, boolean bare, @NonNull Runnable toggle);
-	}
-
-	public void setOnComment(@NonNull OnComment listener) {
+	public void setOnComment(@NonNull CodeView.OnComment listener) {
 		commentListener = listener;
 	}
 
