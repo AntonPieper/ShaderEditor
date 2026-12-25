@@ -148,6 +148,8 @@ public class DocWriterTest {
 		creates("#version 300 es // a \\\n b\nx;\n", "d",
 				"#version 300 es // a \\\n b\n/// d\n\nx;\n");
 		assertNull(DocWriter.create("#version 300 es /* a\nx;\n", "d"));
+		// A rule has no words: no description would be found.
+		assertNull(DocWriter.create("x;\n", "---"));
 	}
 
 	@Test
