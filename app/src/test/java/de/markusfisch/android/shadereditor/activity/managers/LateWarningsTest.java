@@ -1,8 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import android.view.View;
 import android.view.ViewGroup;
@@ -31,6 +33,8 @@ public class LateWarningsTest {
 	private static final String SET = "float open_ = 0.0;\n" +
 			"void main() { gl_FragColor = vec4(open_); }\n";
 	private static final String TOLD = "open_";
+	private static final String READS = "#include \"lib.glsl\"\n" +
+			"void main() { gl_FragColor = vec4(open_); }\n";
 
 	@Rule
 	public final StateWorld world = new StateWorld();
@@ -97,6 +101,68 @@ public class LateWarningsTest {
 		world.work();
 		assertSame(error, bar(world.activity().getWindow().getDecorView()));
 		assertEquals(1, told().size());
+	}
+
+	@Test
+	public void oneThatHadNoBarInFullScreenGetsItLater() throws IOException {
+		included(READS);
+		BarFrame frame = StateWorld.field(world.library(), "frame");
+		frame.fullScreen().start();
+		report();
+		settle();
+		frame.fullScreen().end();
+		world.work();
+		type(READS + "\n");
+		report();
+		settle();
+		assertNotNull(bar(world.activity().getWindow().getDecorView()));
+	}
+
+	@Test
+	public void theBarOfACuredOneGoes() throws IOException {
+		included(READS);
+		report();
+		settle();
+		View told = bar(world.activity().getWindow().getDecorView());
+		assertTrue(told.isShown());
+		type("#include \"lib.glsl\"\n" +
+				"void main() { open_ = 1.0; gl_FragColor = vec4(open_); }\n");
+		report();
+		settle();
+		assertFalse(told.isShown());
+	}
+
+	@Test
+	public void anErrorsBarStaysWhenOneIsReadLate() throws IOException {
+		included(READS);
+		// As for an image that cannot be read: the picture runs.
+		screen().onInfoLog(List.of(of(ProjectDiagnostic.Severity.ERROR)));
+		ShadowLooper.idleMainLooper();
+		View error = bar(world.activity().getWindow().getDecorView());
+		assertNotNull(error);
+		settle();
+		assertEquals(2, told().size());
+		assertSame(error, bar(world.activity().getWindow().getDecorView()));
+	}
+
+	@Test
+	public void anotherShaderIsNotToldTheReportBefore() throws IOException {
+		world.write("Grey/b.frag", READS);
+		included(READS);
+		screen().onInfoLog(List.of(of(ProjectDiagnostic.Severity.WARNING)));
+		settle();
+		setSettled(false);
+		var project = world.file().getProject();
+		project.runThisFile(ProjectPath.of("Grey/b.frag"));
+		ProjectFileManager files = StateWorld.field(world.library(), "files");
+		files.run();
+		world.work();
+		assertFalse(project.diagnosedNow());
+	}
+
+	private void included(String main) throws IOException {
+		world.write("Grey/lib.glsl", "float open_;\n");
+		start(main);
 	}
 
 	private void start(String main) throws IOException {

@@ -77,6 +77,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				@NonNull List<ProjectDiagnostic> warnings) {
 		}
 
+		// Another shader takes over: what was reported is not told again.
+		default void onOtherShader() {
+		}
+
 		// The engine is about to load source, which may crash the app
 		// right away; null for a plan.
 		void onShaderLoading(@Nullable String source);

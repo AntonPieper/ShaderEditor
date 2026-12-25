@@ -597,20 +597,26 @@ public class MainActivity extends AppCompatActivity {
 			// picture; on the main thread.
 			private List<ProjectDiagnostic> engineReport = List.of();
 			private List<ProjectDiagnostic> lateWarnings = List.of();
-			// Those a report of the engine dropped, until they are read
-			// again: neither gone nor new.
-			private List<ProjectDiagnostic> rereading = List.of();
+			// Whether they are of the build before the last report, until
+			// they are read again: not listed, but neither gone nor new.
+			private boolean awaited;
 
 			@Override
 			public void onLateWarnings(
 					@NonNull List<ProjectDiagnostic> warnings) {
-				if (warnings.equals(lateWarnings) && rereading.isEmpty()) {
+				if (warnings.equals(lateWarnings) && !awaited) {
 					return;
 				}
-				var dropped = rereading;
 				lateWarnings = warnings;
-				rereading = List.of();
-				tell(dropped, true);
+				awaited = false;
+				tell(true);
+			}
+
+			@Override
+			public void onOtherShader() {
+				engineReport = List.of();
+				lateWarnings = List.of();
+				awaited = false;
 			}
 
 			@Override
@@ -619,13 +625,11 @@ public class MainActivity extends AppCompatActivity {
 					// Those of the build before may not be of this one.
 					boolean failed = ProjectDiagnostic.errorCount(report) > 0;
 					if (failed) {
-						rereading = List.of();
-					} else if (!lateWarnings.isEmpty()) {
-						rereading = lateWarnings;
+						lateWarnings = List.of();
 					}
-					lateWarnings = List.of();
+					awaited = !lateWarnings.isEmpty();
 					engineReport = report;
-					tell(rereading, false);
+					tell(false);
 					if (!failed) {
 						screen.onReported();
 					}
@@ -633,10 +637,11 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			// The engine's report and what was read after its picture.
-			private void tell(@NonNull List<ProjectDiagnostic> dropped,
-					boolean late) {
+			private void tell(boolean late) {
 				var reported = new ArrayList<>(engineReport);
-				reported.addAll(lateWarnings);
+				if (!awaited) {
+					reported.addAll(lateWarnings);
+				}
 				// A report of a build of what was open before is
 				// not told, nor does it clear what is open now.
 				List<ProjectDiagnostic> infoLog = new ArrayList<>();
@@ -666,7 +671,7 @@ public class MainActivity extends AppCompatActivity {
 					// The build of another file is not of the error
 					// the bar tells, whatever time it has left.
 					errorBanner.reported(lastError);
-					if (lastError != null && screen.isTuning() &&
+					if (lastError != null && (late || screen.isTuning()) &&
 							lastError.equals(before)) {
 						return;
 					}
@@ -680,24 +685,28 @@ public class MainActivity extends AppCompatActivity {
 					// picture that runs now.
 					if (warningBar != null &&
 							!infoLog.contains(barWarning) &&
-							!dropped.contains(barWarning)) {
+							!(awaited && lateWarnings.contains(barWarning))) {
 						warningBar.getView().setVisibility(View.GONE);
 						warningBar.dismiss();
 						warningBar = null;
 					}
-					var known = new ArrayList<>(shownWarnings);
-					known.addAll(dropped);
+					var shown = new ArrayList<>(infoLog);
+					for (var warning : lateWarnings) {
+						if (awaited && shownWarnings.contains(warning)) {
+							shown.add(warning);
+						}
+					}
 					// One read late does not take the bar of one that
 					// still holds.
 					ProjectDiagnostic tell = late && warningBar != null &&
 							warningBar.isShownOrQueued() &&
 							infoLog.contains(barWarning) ? null
-							: ProjectDiagnostic.firstToTell(infoLog, known,
+							: ProjectDiagnostic.firstToTell(infoLog, shownWarnings,
 									editorFragment::showsErrorMessage);
 					if (tell != null) {
-						tells = () -> tellWarning(tell, infoLog);
+						tells = () -> tellWarning(tell, shown);
 					} else {
-						shownWarnings = infoLog;
+						shownWarnings = shown;
 					}
 				}
 				Message.after(tells);
