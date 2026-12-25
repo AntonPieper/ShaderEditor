@@ -273,6 +273,15 @@ public final class DocEdit {
 				: (n > from || from == first) && (n < to || to == last);
 	}
 
+	/**
+	 * Whether at is behind the last words of a block and before the end of
+	 * its mark, to which the blank and the stars there belong.
+	 */
+	public boolean isAtMark(int at) {
+		int n = lineOf(at);
+		return block && n == last && at > end[n] && at <= s.lastIndexOf("*/");
+	}
+
 	// Whether at is between the halves of one character.
 	private boolean isInside(int at) {
 		return at > 0 && at < s.length() &&
@@ -859,9 +868,8 @@ public final class DocEdit {
 				before.count == count && before.last == n) {
 			return new Edit(at, at, apart(n), at);
 		}
-		if (block && n == last && at == end[n] + 1 && at < s.length() &&
-				s.length() > before.s.length()) {
-			// A blank typed at the mark that ends a block is of the words.
+		if (isAtMark(at)) {
+			// What an edit left before the caret there is of the words.
 			return new Edit(at, at, " ", at);
 		}
 		int mark = skip(start[n], end[n]) + 1;
@@ -888,7 +896,9 @@ public final class DocEdit {
 				before.kinds[n] == Kind.BLANK) {
 			return null;
 		} else if (before.units[n] < n) {
-			return new Edit(end[n - 1], end[n], " ", end[n - 1] + 1);
+			// Right before the mark that ends a block, that needs one too.
+			return new Edit(end[n - 1], end[n], block && n == last &&
+					s.startsWith("*", end[n]) ? "  " : " ", end[n - 1] + 1);
 		}
 		if (n < last && before.units[n + 1] == n &&
 				before.kinds[n + 1] != Kind.BLANK) {
