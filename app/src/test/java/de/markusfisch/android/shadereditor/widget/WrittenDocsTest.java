@@ -1234,6 +1234,66 @@ public class WrittenDocsTest {
 		}
 	}
 
+	// What a tool makes of a comment and, used again, of that.
+	private void uses(MarkdownTool tool, String at, String before,
+			String after, String again) {
+		write(before);
+		String text = text();
+		put(at);
+		view.useTool(tool);
+		is(after);
+		view.useTool(tool);
+		is(again);
+		document.undo();
+		is(after);
+		document.undo();
+		assertEquals(text, text());
+	}
+
+	@Test
+	public void anItemOrHeadingTakenOffRunsIntoNothing() {
+		uses(MarkdownTool.LIST, "zw", "/// - eins\n/// - zwei\n/// - drei\n",
+				"/// - eins\n///\n/// zwei\n///\n/// - drei\n",
+				"/// - eins\n///\n/// - zwei\n///\n/// - drei\n");
+		uses(MarkdownTool.LIST, "zw", "/**\n * - eins\n * - zwei\n */\n",
+				"/**\n * - eins\n *\n * zwei\n */\n",
+				"/**\n * - eins\n *\n * - zwei\n */\n");
+	}
+
+	@Test
+	public void aHeadingIsOfAWholeParagraph() {
+		// In a comment that is the file's alone.
+		write("");
+		document.replace(0, document.text().length(), Text.of(
+				"/// Ein Kreis, der sehr\n/// weich ist\n\nfloat a;\n"));
+		put("we");
+		view.useTool(MarkdownTool.HEADING);
+		assertEquals("/// ## Ein Kreis, der sehr weich ist\n\nfloat a;\n",
+				text());
+		assertEquals("we", text().substring(document.selection().head() - 2,
+				document.selection().head()));
+		document.replace(0, document.text().length(), Text.of(
+				"/// ## Titel\n/// Text\n\nfloat a;\n"));
+		put("Ti");
+		view.useTool(MarkdownTool.HEADING);
+		assertEquals("/// Titel\n///\n/// Text\n\nfloat a;\n", text());
+	}
+
+	@Test
+	public void aToolLeavesTheStarOfAnEmptyLine() {
+		for (Object[] pair : new Object[][]{{MarkdownTool.LIST, "- "},
+				{MarkdownTool.LINK, "[]()"}, {MarkdownTool.CODE, "``"},
+				{MarkdownTool.BOLD, "****"}}) {
+			write("/**\n *\n * Eins\n */\n");
+			int at = text().indexOf(" *\n") + 2;
+			document.select(at, at);
+			view.useTool((MarkdownTool) pair[0]);
+			is("/**\n * " + pair[1] + "\n * Eins\n */\n");
+			document.undo();
+			is("/**\n *\n * Eins\n */\n");
+		}
+	}
+
 	@Test
 	public void noMarkEndsABlock() {
 		write("/** Breite/Höhe */\n");
@@ -1316,8 +1376,7 @@ public class WrittenDocsTest {
 			String is = now.substring(HEAD.length(), now.length() -
 					CODE.length());
 			assertTrue(did + "\n" + is, DocEdit.is(is.trim()));
-			assertEquals(did, comment.replaceAll("[^\\p{L}\n]", ""),
-					is.replaceAll("[^\\p{L}\n]", ""));
+			assertEquals(did, letters(comment), letters(is));
 			if (!now.equals(before)) {
 				document.undo();
 			}
