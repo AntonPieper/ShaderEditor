@@ -169,6 +169,9 @@ public final class RenameDialog {
 				View view = nameLayout.findViewById(com.google.android
 						.material.R.id.textinput_helper_text);
 				if (view != null) {
+					// Material hides the line from screen readers.
+					view.setImportantForAccessibility(
+							View.IMPORTANT_FOR_ACCESSIBILITY_YES);
 					view.setAccessibilityLiveRegion(line == noted
 							? View.ACCESSIBILITY_LIVE_REGION_NONE
 							: View.ACCESSIBILITY_LIVE_REGION_POLITE);

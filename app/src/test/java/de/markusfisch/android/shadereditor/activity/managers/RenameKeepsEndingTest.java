@@ -112,7 +112,9 @@ public class RenameKeepsEndingTest {
 		name.setText("s04984y");
 		assertEquals(activity.getString(R.string.nav_name_becomes,
 				"s04984y.frag"), String.valueOf(field.getHelperText()));
-		// Read when it appears, not again at every letter.
+		// Read when it appears, not again at every letter. A screen reader
+		// hears nothing from a view it takes for unimportant.
+		assertTrue(line(field).isImportantForAccessibility());
 		assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, line(field)
 				.getAccessibilityLiveRegion());
 		name.setText("s04984z");
