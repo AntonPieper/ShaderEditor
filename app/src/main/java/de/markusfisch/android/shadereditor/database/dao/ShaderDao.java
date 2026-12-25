@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DatabaseContract.ShaderColumns;
 import de.markusfisch.android.shadereditor.database.DatabaseTable;
+import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.resource.Resources;
 
@@ -155,6 +156,12 @@ public class ShaderDao {
 			}
 		}
 		return null;
+	}
+
+	/** The thumbnail of a shader that ran, or null: no placeholder. */
+	@Nullable
+	public byte[] getPicture(long id) {
+		return OldPlaceholder.real(appContext, getThumbnail(id));
 	}
 
 	public long getFirstShaderId() {

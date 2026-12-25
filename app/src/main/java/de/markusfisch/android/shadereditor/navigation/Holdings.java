@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.Shot;
+
 /**
  * How the folders of the levels shown say what they hold. What is known
  * later never moves what stands there: a folder not read yet is a tile
@@ -19,7 +21,7 @@ public final class Holdings {
 
 	/** Reads the picture kept for the file at path, or null. */
 	public interface Pictures {
-		byte[] of(String path);
+		Shot of(String path);
 	}
 
 	/**
@@ -42,7 +44,7 @@ public final class Holdings {
 	// kept of the first of them, and how many of them are shown.
 	private Latest latest;
 	private Latest later;
-	private Map<String, byte[]> shots = new HashMap<>();
+	private Map<String, Shot> shots = new HashMap<>();
 	private int shown = Latest.PAGE;
 	// What the person opened, the last one first.
 	private List<LastOpened> opened = List.of();
@@ -58,15 +60,15 @@ public final class Holdings {
 		List<Row> shown = new ArrayList<>();
 		List<String> names = new ArrayList<>();
 		Contents.Entry main = folder.main;
-		byte[] large = main != null ? pictures.of(main.path()) : null;
+		Shot large = main != null ? pictures.of(main.path()) : null;
 		if (large != null) {
 			shown.add(picture(main, large));
 		}
 		if (main == null) {
 			for (Contents.Entry entry : folder.entries) {
-				byte[] png = pictures.of(entry.path());
-				if (png != null) {
-					shown.add(picture(entry, png));
+				Shot shot = pictures.of(entry.path());
+				if (shot != null) {
+					shown.add(picture(entry, shot));
 					names.add(entry.name());
 				}
 				if (shown.size() == MOST) {
@@ -101,7 +103,7 @@ public final class Holdings {
 	 * or at once where follow says that this app did what it shows: what
 	 * one does oneself is no surprise.
 	 */
-	public void put(Latest read, Map<String, byte[]> pictures,
+	public void put(Latest read, Map<String, Shot> pictures,
 			boolean follow) {
 		later = read;
 		shots = pictures;
@@ -173,12 +175,12 @@ public final class Holdings {
 	}
 
 	/** The pictures of shaders shown, by the paths of their files. */
-	public Map<String, byte[]> pictures() {
-		Map<String, byte[]> pictures = new HashMap<>(shots);
+	public Map<String, Shot> pictures() {
+		Map<String, Shot> pictures = new HashMap<>(shots);
 		for (Held folder : held.values()) {
 			for (Row row : folder.pictures()) {
-				if (row.picture().png() != null) {
-					pictures.put(row.key(), row.picture().png());
+				if (row.picture().shot() != null) {
+					pictures.put(row.key(), row.picture().shot());
 				}
 			}
 		}
@@ -197,7 +199,7 @@ public final class Holdings {
 	 * @param picture that of its main.frag, or null: it is known before
 	 *                what else is there
 	 */
-	Row row(Row row, byte[] picture, FolderListing.Words words) {
+	Row row(Row row, Shot picture, FolderListing.Words words) {
 		Held in = held.get(row.key());
 		String main = in != null ? in.main() : mains.get(row.key());
 		// Its line has its place before it is known.
@@ -218,7 +220,7 @@ public final class Holdings {
 						? picture
 						: in.pictures().isEmpty()
 						? null
-						: in.pictures().get(0).picture().png())
+						: in.pictures().get(0).picture().shot())
 				: Face.of(row.kind(), row.name(), in == null ? picture : null);
 		if (library) {
 			face = face.ofLibrary();
@@ -232,9 +234,9 @@ public final class Holdings {
 						: count + " \u00b7 " + String.join(", ", in.names()));
 	}
 
-	private static Row picture(Contents.Entry entry, byte[] png) {
+	private static Row picture(Contents.Entry entry, Shot shot) {
 		Row.Kind kind = entry.image() ? Row.Kind.IMAGE : Row.Kind.TEXT;
-		return new Row(entry.path(), kind, Face.of(kind, entry.name(), png),
+		return new Row(entry.path(), kind, Face.of(kind, entry.name(), shot),
 				entry.name(), null, entry.changed(), null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));

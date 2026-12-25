@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.fragment;
 
-import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -27,7 +26,6 @@ import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
@@ -36,6 +34,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
@@ -46,7 +45,7 @@ import de.markusfisch.android.shadereditor.widget.Message;
 public class UniformShaderPageFragment extends AddUniformPageFragment
 		implements NavigationAdapter.Listener {
 	// What is read of a file: its picture, and whether it reads edited.
-	private record Look(@Nullable byte[] png, boolean reads) {
+	private record Look(@Nullable Shot shot, boolean reads) {
 	}
 
 	private final Handler handler = new Handler(Looper.getMainLooper());
@@ -166,7 +165,7 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 	private Item item(@NonNull ProjectPath path) {
 		Look look = looks.get(path);
 		Row.Picture face = Face.of(Row.Kind.SHADER, path.getFileName(),
-				look != null ? look.png() : null);
+				look != null ? look.shot() : null);
 		boolean read = folder.already().contains(path);
 		int says = read
 				? R.string.inputs_reads_already
@@ -198,15 +197,11 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 				continue;
 			}
 			reading = true;
-			Context context = requireContext().getApplicationContext();
 			ExecutorService reader = folder.reader();
 			reader.execute(() -> {
 				Previews previews = folder.previews();
-				Previews.Picture kept = previews != null
-						? previews.get(path)
-						: null;
-				Look look = new Look(kept != null
-						? OldPlaceholder.real(context, kept.png())
+				Look look = new Look(previews != null
+						? previews.shot(path)
 						: null, Boolean.TRUE.equals(folder.inputs().reads(path,
 						folder.edited())));
 				folder.post(reader, () -> {
