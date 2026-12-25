@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Display;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 
 import androidx.activity.ComponentActivity;
@@ -19,6 +20,8 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.lifecycle.LifecycleEventObserver;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.util.ArrayList;
@@ -135,10 +138,14 @@ final class ContextEngineHost implements EngineHost {
 	// window has the focus again with the permission granted, as after
 	// the user allowed it in the settings: no other event says so, and a
 	// screen only paused, or sharing the display, does not start again.
-	private static void refused(@NonNull Activity activity,
+	private static void refused(@NonNull ComponentActivity activity,
 			@NonNull String permission, @NonNull Runnable granted,
 			@NonNull Runnable denied) {
 		denied.run();
+		// An ended screen takes no result: the next one asks again.
+		if (activity.isDestroyed()) {
+			return;
+		}
 		View decor = activity.getWindow().getDecorView();
 		@SuppressWarnings("unchecked")
 		var pending = (HashMap<String, Runnable>) decor.getTag(
@@ -147,18 +154,28 @@ final class ContextEngineHost implements EngineHost {
 			var waiting = new HashMap<String, Runnable>();
 			pending = waiting;
 			decor.setTag(R.id.engine_permission_pending, waiting);
-			decor.getViewTreeObserver().addOnWindowFocusChangeListener(
-					hasFocus -> {
-						if (!hasFocus) {
-							return;
-						}
-						for (var p : new ArrayList<>(waiting.keySet())) {
-							if (ContextCompat.checkSelfPermission(activity, p) ==
-									PackageManager.PERMISSION_GRANTED) {
-								waiting.remove(p).run();
-							}
-						}
-					});
+			ViewTreeObserver.OnWindowFocusChangeListener watch = hasFocus -> {
+				if (!hasFocus) {
+					return;
+				}
+				for (var p : new ArrayList<>(waiting.keySet())) {
+					if (ContextCompat.checkSelfPermission(activity, p) ==
+							PackageManager.PERMISSION_GRANTED) {
+						waiting.remove(p).run();
+					}
+				}
+			};
+			decor.getViewTreeObserver().addOnWindowFocusChangeListener(watch);
+			// A screen made again keeps the window, and with it what
+			// listens here.
+			activity.getLifecycle().addObserver(
+					(LifecycleEventObserver) (owner, event) -> {
+				if (event == Lifecycle.Event.ON_DESTROY) {
+					decor.getViewTreeObserver()
+							.removeOnWindowFocusChangeListener(watch);
+					decor.setTag(R.id.engine_permission_pending, null);
+				}
+			});
 		}
 		pending.put(permission, granted);
 	}

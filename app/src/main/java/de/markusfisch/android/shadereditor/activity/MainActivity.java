@@ -8,6 +8,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewStub;
+import android.view.ViewTreeObserver;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.OnBackPressedDispatcher;
@@ -94,6 +95,9 @@ public class MainActivity extends AppCompatActivity {
 	private DataSource dataSource;
 	// Or on its way back, as the state saves it.
 	private boolean keyboardOpen;
+	// On the window's observer, which a screen made again keeps.
+	private final ViewTreeObserver.OnGlobalLayoutListener keyboardWatch =
+			this::keyboardSeen;
 
 	// The first error of the last result. While a number is tuned the code
 	// is hidden and every step is built again: the same error is not shown
@@ -107,7 +111,7 @@ public class MainActivity extends AppCompatActivity {
 		keyboardOpen = state != null && state.getBoolean(KEYBOARD_OPEN);
 		SoftKeyboard.setReturning(getWindow(), keyboardOpen);
 		getWindow().getDecorView().getViewTreeObserver()
-				.addOnGlobalLayoutListener(this::keyboardSeen);
+				.addOnGlobalLayoutListener(keyboardWatch);
 		setContentView(R.layout.activity_main);
 		SystemBarMetrics.initMainLayout(this, null, null);
 
@@ -521,6 +525,8 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		getWindow().getDecorView().getViewTreeObserver()
+				.removeOnGlobalLayoutListener(keyboardWatch);
 		if (screen != null) {
 			screen.onDestroy();
 		}
