@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Assembling with lint, and the tests in two parts, each on a runner of its
-# own: one runner has two cores, which tests side by side do not speed up.
+# own. A part runs one test JVM per physical core of its runner.
 jobs:
   assemble:
     runs-on: ubuntu-latest
@@ -87,7 +87,7 @@ jobs:
       fail-fast: false
       matrix:
         # See testShard in app/build.gradle.kts.
-        shard: [screens, rest]
+        shard: [1/2, 2/2]
     steps:
       - name: Checkout
         uses: actions/checkout@v5

@@ -10,6 +10,7 @@ import androidx.core.util.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -38,6 +39,14 @@ public final class OpenShader implements SheetContent.Subject {
 		/** Run what shows something over the code, or in it. */
 		void overCode(@NonNull Runnable shows);
 
+		boolean isSheetOpen();
+
+		/** Close the sheet of the bar. */
+		void closeSheet();
+
+		/** Put the caret at the start of line, from 1, of the file. */
+		void goToLine(int line);
+
 		boolean canFind();
 
 		boolean canGoTo();
@@ -52,12 +61,17 @@ public final class OpenShader implements SheetContent.Subject {
 	private final ShaderViewManager shaderViewManager;
 	private final Runnable showPasses;
 	private final Actions actions;
+	private final Describing describing;
+	// Whose sentence of the list was asked for.
+	@Nullable
+	private String listed;
 
 	OpenShader(@NonNull AppCompatActivity activity,
 			@NonNull LibraryScreen screen, @NonNull NavigationDrawer drawer,
 			@NonNull Projects projects,
 			@NonNull ShaderViewManager shaderViewManager,
-			@NonNull Runnable showPasses, @NonNull Actions actions) {
+			@NonNull Runnable showPasses, @NonNull Actions actions,
+			@NonNull Describing describing) {
 		this.activity = activity;
 		this.screen = screen;
 		this.drawer = drawer;
@@ -65,6 +79,30 @@ public final class OpenShader implements SheetContent.Subject {
 		this.shaderViewManager = shaderViewManager;
 		this.showPasses = showPasses;
 		this.actions = actions;
+		this.describing = describing;
+		describing.setActions(actions);
+	}
+
+	@Nullable
+	@Override
+	public Description about() {
+		return describing.about();
+	}
+
+	@Override
+	public void describe(@NonNull Runnable changed) {
+		describing.read(changed);
+		// The list of Community may say what its file does not.
+		String id = screen.aboutOpen();
+		if (id != null && !screen.isExampleOpen() && !id.equals(listed)) {
+			listed = id;
+			drawer.about().look(id, false, () -> describing.read(changed));
+		}
+	}
+
+	@Override
+	public void showAbout(@NonNull String title) {
+		describing.show(title);
 	}
 
 	@Nullable
@@ -261,7 +299,10 @@ public final class OpenShader implements SheetContent.Subject {
 		screen.states().look(changed);
 		String id = screen.aboutOpen();
 		if (id != null) {
-			drawer.about().look(id, screen.isExampleOpen(), changed);
+			drawer.about().look(id, screen.isExampleOpen(), () -> {
+				changed.run();
+				describing.read(changed);
+			});
 		}
 	}
 

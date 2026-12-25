@@ -950,6 +950,8 @@
 		<item quantity="other">已重命名 %1$d 处 · 着色器无法再编译</item>
 	</plurals>
 	<string name="open_as_text">以文本打开</string>
+	<string name="description_more">更多</string>
+	<string name="description_in_code">查看代码</string>
 	<string name="markdown_cut">仅显示前 64 KB。</string>
 	<string name="markdown_empty">此文件为空。</string>
 	<string name="markdown_picture">图片</string>
