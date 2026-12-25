@@ -1398,29 +1398,9 @@ public class OverviewPageTest {
 		open("note.txt");
 		assertEquals("what runs", 7, pictureWidth());
 		open("s2.frag");
-		// Kept pictures follow only after the screen shows the new name.
-		OpenProject project = openFiles().file().getProject();
-		Executor worker = field(project, "worker");
 		var follows = new CountDownLatch(1);
-		File renamed = new File(library, "renamed.frag");
-		ReflectionHelpers.setField(project, "worker", (Executor) task -> {
-			if (renamed.isFile() && follows.getCount() > 0) {
-				worker.execute(() -> {
-					try {
-						follows.await();
-					} catch (InterruptedException e) {
-						throw new AssertionError(e);
-					}
-				});
-			}
-			worker.execute(task);
-		});
 		try {
-			project.rename(ProjectPath.of("s2.frag"),
-					ProjectPath.of("renamed.frag"), done -> {
-					});
-			Screens.until("renamed", () -> openFiles().file().getPath()
-					.equals(ProjectPath.of("renamed.frag")));
+			rename("s2.frag", "renamed.frag", follows);
 			readPictures();
 			assertEquals("renamed", 7, pictureWidth());
 		} finally {
@@ -1431,6 +1411,74 @@ public class OverviewPageTest {
 		open("s0.frag");
 		open("renamed.frag");
 		assertEquals("read anew", 7, pictureWidth());
+	}
+
+	// Renamed while its picture is still read: found under neither name, as
+	// the kept pictures follow later, or only under the new one.
+	@Test
+	public void aShaderRenamedWhileItsPictureIsReadKeepsIt()
+			throws IOException {
+		start(4);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		keep("s2.frag", 7);
+		for (int i : new int[]{1, 2}) {
+			open("s0.frag");
+			assertEquals(5, pictureWidth());
+			var reads = new CountDownLatch(1);
+			Executor newest = field(field(screen.get(), "screen"), "newest");
+			newest.execute(() -> await(reads));
+			NavigationDrawer drawer = field(field(screen.get(), "screen"),
+					"drawer");
+			drawer.openFile(openFiles().key(),
+					ProjectPath.of("s" + i + ".frag"), null);
+			Screens.until("shown", () -> ProjectPath.of("s" + i + ".frag")
+					.equals(openFiles().file().getPath()));
+			var follows = new CountDownLatch(1);
+			if (i == 1) {
+				follows.countDown();
+			}
+			try {
+				rename("s" + i + ".frag", "renamed" + i + ".frag", follows);
+				if (i == 1) {
+					Screens.finish(ReflectionHelpers.getStaticField(
+							Projects.class, "QUEUE"));
+				}
+				reads.countDown();
+				readPictures();
+			} finally {
+				reads.countDown();
+				follows.countDown();
+			}
+			settle();
+			assertEquals("s" + i, 5 + i, pictureWidth());
+		}
+	}
+
+	// Kept pictures follow only once follows is let go, after the screen
+	// shows the new name.
+	private void rename(String from, String to, CountDownLatch follows) {
+		OpenProject project = openFiles().file().getProject();
+		Executor worker = field(project, "worker");
+		File renamed = new File(library, to);
+		ReflectionHelpers.setField(project, "worker", (Executor) task -> {
+			if (renamed.isFile() && follows.getCount() > 0) {
+				worker.execute(() -> await(follows));
+			}
+			worker.execute(task);
+		});
+		project.rename(ProjectPath.of(from), ProjectPath.of(to), done -> {
+		});
+		Screens.until("renamed", () -> openFiles().file().getPath().equals(
+				ProjectPath.of(to)));
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			latch.await();
+		} catch (InterruptedException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	private void readPictures() {

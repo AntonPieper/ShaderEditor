@@ -171,7 +171,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
-	// What the bar's picture was asked for last, and how often one was.
+	// What the bar's picture is of, once read, and how often one was asked
+	// for.
 	@Nullable
 	private OpenedFrom.Entry storedOf;
 	private int storedAsked;
@@ -2392,6 +2393,16 @@ public final class LibraryScreen implements ShaderScreen {
 					storedOf = new OpenedFrom.Entry(key, Moves.renamed(
 							storedOf.path(), from.toString(), to.toString()));
 				}
+				// One still being read may be found under neither name: read once
+				// the kept pictures have followed, on the storage thread.
+				if (!Objects.equals(storedOf, pictured())) {
+					holds.projects().onLibrary(library -> null,
+							problem -> null, done -> {
+								if (!destroyed) {
+									readStored();
+								}
+							});
+				}
 				if (listFrom == null || !(open instanceof ProjectFile shown)) {
 					return;
 				}
@@ -3090,8 +3101,9 @@ public final class LibraryScreen implements ShaderScreen {
 	// Read for what is pictured now, unless something else is by then.
 	private void readStored() {
 		int asked = ++storedAsked;
-		OpenedFrom.Entry of = storedOf = pictured();
+		OpenedFrom.Entry of = pictured();
 		if (of == null) {
+			storedOf = null;
 			frame.setStoredPicture(null);
 			return;
 		}
@@ -3106,6 +3118,7 @@ public final class LibraryScreen implements ShaderScreen {
 						: null;
 				handler.post(() -> {
 					if (asked == storedAsked) {
+						storedOf = of;
 						frame.setStoredPicture(picture);
 					}
 				});
