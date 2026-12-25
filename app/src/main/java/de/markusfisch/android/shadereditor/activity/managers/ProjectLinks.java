@@ -794,7 +794,8 @@ final class ProjectLinks implements FileLinks {
 			holds.projects().constantRenamed(project.id(), declaring, from, to,
 					problem -> {
 						if (problem != null) {
-							host.failed(problem);
+							host.failed(SaidWords.of(
+									context, problem));
 						}
 					});
 		}

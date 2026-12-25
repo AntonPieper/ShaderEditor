@@ -358,7 +358,7 @@ public final class Projects {
 				}
 			}
 			step(zip.into(files(id), in, taken,
-					own ? library::enter : () -> null,
+					own ? library::barrier : () -> null,
 					own ? qualities -> library.settings().adopt(qualities,
 							null) : null,
 					new Unzip.Unfinished(unfinished(), id)), written, done);
@@ -831,16 +831,18 @@ public final class Projects {
 			OpenProject.Shared done) {
 		QUEUE.execute(() -> {
 			Sharing sharing = null;
-			String problem = null;
+			Said problem = null;
 			try {
 				sharing = read(whole, builtins);
-			} catch (IOException | RuntimeException e) {
-				problem = e.getMessage();
+			} catch (IOException e) {
+				problem = StoreProblem.said(e);
+			} catch (RuntimeException e) {
+				problem = Said.reason(e.getMessage());
 			} catch (OutOfMemoryError e) {
-				problem = NO_MEMORY;
+				problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 			}
 			Sharing shared = sharing;
-			String reason = problem;
+			Said reason = problem;
 			main.post(() -> done.done(shared, reason));
 		});
 	}
@@ -977,7 +979,7 @@ public final class Projects {
 	// Any folder keeps the pictures of its shaders, in app data, never among
 	// its files.
 	public void setPreview(String id, ProjectPath path, String revision,
-			byte[] png, Callback<String> done) {
+			byte[] png, Callback<Said> done) {
 		changeStore(id, store -> Previews.put(store, path, revision, png),
 				done);
 	}
@@ -1004,9 +1006,9 @@ public final class Projects {
 						.putLong(order).array()) && store.enter() == null &&
 						new OpenTimes(store.folder()).note(path,
 								new OpenTimes.Time(now, order))
-						? null : "not kept";
+						? null : Said.reason("not kept");
 			} catch (IOException e) {
-				return "not kept";
+				return Said.reason("not kept");
 			}
 		}, done -> {
 		});
@@ -1018,7 +1020,7 @@ public final class Projects {
 				store.enter() == null &&
 				new OpenTimes(store.folder()).follow(
 						new Journal.Move(path, null))
-				? null : "not forgotten", done -> {
+				? null : Said.reason("not forgotten"), done -> {
 		});
 	}
 
@@ -1149,29 +1151,32 @@ public final class Projects {
 	 */
 	public void setChosen(String id, ProjectPath shader,
 			List<Control> controls, Map<Control.Key, double[]> values,
-			Callback<String> done) {
+			Callback<Said> done) {
 		changeStore(id, store -> ChosenValues.keep(store, shader, controls,
 				values), done);
 	}
 
 	/** A constant that files declare got another name in their text. */
 	public void constantRenamed(String id, Collection<ProjectPath> files,
-			String from, String to, Callback<String> done) {
+			String from, String to, Callback<Said> done) {
 		changeStore(id, store -> ChosenValues.renamed(store, files, from, to),
 				done);
 	}
 
 	private interface StoreChange {
-		String make(PictureStore store);
+		Said make(PictureStore store);
 	}
 
 	private void changeStore(String id, StoreChange change,
-			Callback<String> done) {
-		change(() -> {
-			PictureStore store = store(id);
-			return store != null ? change.make(store)
-					: "the folder is not known";
-		}, done);
+			Callback<Said> done) {
+		QUEUE.execute(() -> {
+			Said problem = guarded(() -> {
+				PictureStore store = store(id);
+				return store != null ? change.make(store)
+						: Said.of(Said.Kind.FOLDER_NOT_KNOWN);
+			}, Projects::said);
+			main.post(() -> done.done(problem));
+		});
 	}
 
 	// The one place that tells the library's store from any other folder's,
@@ -1223,9 +1228,13 @@ public final class Projects {
 		changeWallpaper(() -> wallpaper().uninstall(), done);
 	}
 
-	// A reason that has no kind yet, or null.
+	// One of the app's own, else a reason as it was given; or null.
 	private static Said said(String problem) {
-		return problem != null ? Said.reason(problem) : null;
+		if (problem == null) {
+			return null;
+		}
+		Said fixed = Said.fixed(problem);
+		return fixed != null ? fixed : Said.reason(problem);
 	}
 
 	// Nothing it throws leaves the queue.
@@ -1392,7 +1401,7 @@ public final class Projects {
 				: new ProjectStore() {
 					@Override
 					public Read read(ProjectPath path) {
-						return new Failed("it cannot be opened");
+						return new Failed(Said.of(Said.Kind.CANNOT_OPEN));
 					}
 				};
 	}

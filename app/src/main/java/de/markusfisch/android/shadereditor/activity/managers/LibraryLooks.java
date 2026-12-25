@@ -489,7 +489,8 @@ public final class LibraryLooks {
 				return;
 			}
 			projects.setPreview(key, path, revision, png, problem -> {
-				tell(problem);
+				tell(problem != null
+						? SaidWords.of(context, problem) : null);
 				if (problem == null && !destroyed) {
 					pictured.pictured(key, path, png);
 				}

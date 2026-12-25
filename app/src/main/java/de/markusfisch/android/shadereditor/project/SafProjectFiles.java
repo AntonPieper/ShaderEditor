@@ -129,7 +129,7 @@ public final class SafProjectFiles implements ProjectStore {
 				if (file == null) {
 					return null;
 				} else if (file.folder()) {
-					return new Failed("it is a folder");
+					return new Failed(Said.of(Said.Kind.IS_A_FOLDER));
 				}
 				byte[] bytes = resolver.read(file.id(), limit);
 				return bytes != null
@@ -137,7 +137,7 @@ public final class SafProjectFiles implements ProjectStore {
 						: new Failed(TOO_LARGE);
 			} catch (IOException | RuntimeException e) {
 				if (!retry) {
-					return new Failed(said(e, LOST).english());
+					return new Failed(said(e, LOST));
 				}
 				forgetListings();
 			} catch (OutOfMemoryError e) {

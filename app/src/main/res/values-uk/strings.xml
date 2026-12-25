@@ -1410,4 +1410,15 @@
 	<string name="said_not_open_folder">папку не відкрито</string>
 	<string name="said_no_files_to_send">у папці немає файлів для надсилання</string>
 	<string name="said_was_closed">%1$s закрили</string>
+	<string name="said_too_large">файл завеликий</string>
+	<string name="said_pictures_not_followed">зображення папки ще не врахували перейменування; спробуйте знову</string>
+	<string name="said_library_not_followed">відомості про файли бібліотеки ще не врахували перейменування; спробуйте знову</string>
+	<string name="said_picture_not_kept">зображення не вдається зберегти</string>
+	<string name="said_chosen_not_kept">вибрані значення регуляторів не вдається зберегти</string>
+	<string name="said_folder_not_known">папка невідома</string>
+	<string name="said_libraries_too_large">потрібні бібліотеки займають понад %1$s МіБ</string>
+	<string name="said_is_hidden">%1$s — прихований файл</string>
+	<string name="said_file_not_written">файл не вдається записати</string>
+	<string name="said_file_not_written_says">файл не вдається записати: %1$s</string>
+	<string name="said_not_utf8">%1$s не є текстом у UTF-8</string>
 </resources>

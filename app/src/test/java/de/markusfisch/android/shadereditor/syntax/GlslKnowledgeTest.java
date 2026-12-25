@@ -23,7 +23,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
  */
 public class GlslKnowledgeTest {
 	private static final Pattern UNIFORM = Pattern.compile(
-			"^uniform\\s+\\w+\\s+(\\w+)", Pattern.MULTILINE);
+			"^uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+(\\w+)", Pattern.MULTILINE);
 	private static final Pattern CONSTANT = Pattern.compile(
 			"^const\\s+\\w+\\s+(\\w+)", Pattern.MULTILINE);
 	private static final Pattern FUNCTION = Pattern.compile(

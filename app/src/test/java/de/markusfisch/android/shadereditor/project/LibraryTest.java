@@ -87,7 +87,7 @@ public class LibraryTest {
 			assertTrue(kept.follow(new Journal.Move(path("Clouds.frag"),
 					path("Sky.frag"))));
 			assertEquals(waiting, library.setPreview(path("Clouds.frag"),
-					"r", Pictures.png(8)));
+					"r", Pictures.png(8)).english());
 			assertEquals(waiting, library.create(null, "Untitled",
 					MAIN.getBytes(StandardCharsets.UTF_8), null)
 					.problem().english());
