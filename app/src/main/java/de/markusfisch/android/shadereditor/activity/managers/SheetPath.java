@@ -327,7 +327,9 @@ final class SheetPath {
 	void setPicture(@Nullable Bitmap bitmap) {
 		hasPicture = bitmap != null;
 		picture.setImageBitmap(bitmap);
-		tone = PictureTone.of(bitmap, plain);
+		// While the ground is seen, its hue does not jump for a like one.
+		tone = PictureTone.of(bitmap, plain,
+				progress > 0 && tone != plain ? tone : 0);
 		var ground = new GradientDrawable(sideways
 				? GradientDrawable.Orientation.LEFT_RIGHT
 				: GradientDrawable.Orientation.TOP_BOTTOM,
