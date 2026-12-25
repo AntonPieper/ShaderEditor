@@ -187,17 +187,22 @@ public final class WordDefinition {
 	/**
 	 * Go to definition from a file shown over the one in the editor, whose
 	 * path is file: to gets the one place, or the one chosen in the list of
-	 * several, which is returned while it shows. What there is to say is
-	 * said over view.
+	 * several, which is returned while it shows. say gets what there is to
+	 * say; view is the one shown.
 	 */
 	@Nullable
 	public static UsesSheet follow(@NonNull View view, @NonNull String word,
 			@NonNull String file,
 			@Nullable BuiltTrees.Definition definition,
+			@NonNull Consumer<String> say,
 			@NonNull Consumer<WordPlaces.Place> to) {
 		Context context = view.getContext();
 		if (definition == null || definition.places().isEmpty()) {
-			say(view, none(context, word, definition));
+			// The language's own is declared nowhere.
+			say.accept(definition != null &&
+					definition.why() == OneText.Why.LANGUAGE
+					? context.getString(R.string.definition_builtin, word)
+					: none(context, word, definition));
 			return null;
 		}
 		List<BuiltTrees.Place> places = definition.places();
@@ -209,13 +214,9 @@ public final class WordDefinition {
 		to.accept(new WordPlaces.Place(Objects.toString(place.file(), file),
 				0, place.line(), place.start(), place.code(), false));
 		if (doubt != null) {
-			say(view, doubt);
+			say.accept(doubt);
 		}
 		return null;
-	}
-
-	private static void say(@NonNull View view, @NonNull String message) {
-		Message.make(view, message, Snackbar.LENGTH_LONG).show();
 	}
 
 	// Why a name has no place to go to.
@@ -280,6 +281,6 @@ public final class WordDefinition {
 
 	// Says message as the app's other messages, above the extra keys.
 	private void tell(@NonNull String message) {
-		say(view, message);
+		Message.make(view, message, Snackbar.LENGTH_LONG).show();
 	}
 }

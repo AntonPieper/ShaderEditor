@@ -165,11 +165,13 @@ public final class LookSheet {
 			// Where the line is on screen, nothing moves.
 			code.showFound();
 		}
+		code.landed();
 	}
 
 	private void stepBack() {
 		if (page.place().before() != null) {
 			render(page.place().before());
+			code.landed();
 		}
 	}
 
@@ -222,7 +224,7 @@ public final class LookSheet {
 		}
 		String name = before.place().path().getFileName();
 		boolean large = button.getResources().getConfiguration()
-				.fontScale > LARGE_TEXT;
+				.fontScale >= LARGE_TEXT;
 		button.setText(large ? "" : name);
 		button.setIconPadding(large ? 0 : button.getResources()
 				.getDimensionPixelSize(R.dimen.se_unsaved_gap));
