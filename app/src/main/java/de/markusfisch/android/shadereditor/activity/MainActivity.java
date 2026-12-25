@@ -259,8 +259,11 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public void goToError(@NonNull ProjectDiagnostic problem) {
-				files.showCode();
-				editorFragment.onErrorChosen(problem.file(), problem.line());
+				if (!editorFragment.closeRowOf(problem)) {
+					files.showCode();
+					editorFragment.onErrorChosen(problem.file(),
+							problem.line());
+				}
 			}
 
 			@Override
@@ -598,8 +601,8 @@ public class MainActivity extends AppCompatActivity {
 			// picture; on the main thread.
 			private List<ProjectDiagnostic> engineReport = List.of();
 			private List<ProjectDiagnostic> lateWarnings = List.of();
-			// Whether they are of the build before the last report, until
-			// they are read again: not listed, but neither gone nor new.
+			// Whether those of the last report's build are still to be
+			// read: those held are not listed, but neither gone nor new.
 			private boolean awaited;
 
 			@Override
@@ -629,7 +632,7 @@ public class MainActivity extends AppCompatActivity {
 					if (failed) {
 						lateWarnings = List.of();
 					}
-					awaited = !lateWarnings.isEmpty();
+					awaited = screen.awaitsLateWarnings();
 					engineReport = report;
 					tell(false);
 					if (!failed) {
@@ -655,6 +658,9 @@ public class MainActivity extends AppCompatActivity {
 				if (infoLog.isEmpty() && !reported.isEmpty()) {
 					return;
 				}
+				// A build that failed tells none of them.
+				editorFragment.awaitsWarnings(awaited ||
+						ProjectDiagnostic.errorCount(infoLog) > 0);
 				screen.showErrors(infoLog);
 				frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
 				ProjectDiagnostic before = lastError;

@@ -704,6 +704,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** See LineMarks.awaits. */
+	public void awaitsWarnings(boolean warnings) {
+		editor.awaitsWarnings(warnings);
+	}
+
 	/** A build reported errors, perhaps none. */
 	public void setErrors(@NonNull List<ProjectDiagnostic> errors) {
 		allErrors = null;
@@ -836,6 +841,12 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	// Whether error is of the text the editor shows, whose lines it
 	// marks.
+	/** A second tap on the bar's line, see CodeView.closeRow. */
+	public boolean closeRowOf(@NonNull ProjectDiagnostic problem) {
+		return isCodeVisible() && isOfTextShown(problem) &&
+				editor.getView().closeRow(problem.line() - 1);
+	}
+
 	private boolean isOfTextShown(@NonNull ProjectDiagnostic error) {
 		return errorsFile == null || errorsFile.equals(error.file());
 	}

@@ -1781,6 +1781,11 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
+	public boolean awaitsLateWarnings() {
+		return open instanceof ProjectFile;
+	}
+
+	@Override
 	public void showErrors(@NonNull List<ProjectDiagnostic> infoLog) {
 		passes.setProblems(infoLog);
 		if (open instanceof ProjectFile file) {
