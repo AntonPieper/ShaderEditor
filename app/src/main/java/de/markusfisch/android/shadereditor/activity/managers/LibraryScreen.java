@@ -536,7 +536,7 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				});
 		shaderViewManager.setRestartListener(states::touched);
-		frame.fullScreen().setOnTouched(states::touched);
+		frame.fullScreen().setOnTouched(states::fingerDown, states::touched);
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {

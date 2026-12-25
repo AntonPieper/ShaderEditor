@@ -121,6 +121,8 @@ final class StateOpening {
 		@Nullable
 		private String shader;
 		private boolean touched;
+		// The same as it was when the last finger came down.
+		private boolean touchedBefore;
 		// Until it was read.
 		@Nullable
 		private Refusal refusal;
@@ -402,6 +404,16 @@ final class StateOpening {
 		if (kept.undo != null) {
 			start(kept.undo);
 		}
+	}
+
+	/** A finger came down on the picture. */
+	void fingerDown() {
+		kept.touchedBefore = kept.touched;
+	}
+
+	/** It asked to Save or Open: that changed nothing that runs. */
+	void tapAsked() {
+		kept.touched = kept.touchedBefore;
 	}
 
 	/** What runs was changed by the person. */
