@@ -3646,6 +3646,10 @@ public class CodeView extends View {
 			return;
 		}
 		int line = marks != null ? marks.open() : -1;
+		if (line != row.line()) {
+			// A rendered comment may hide it, or no longer show it.
+			docs.marksChanged();
+		}
 		List<String> messages = line >= 0 ? marks.messages(line) : null;
 		// The text wraps short of the edge, or of the widest a row is.
 		int width = Math.round(Math.min(getWidth() - insets.right -

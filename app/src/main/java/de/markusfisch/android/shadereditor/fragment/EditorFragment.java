@@ -836,14 +836,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				editor.applyFix(error, index);
 	}
 
-	// Whether error is of the text the editor shows, whose lines it
-	// marks.
 	/** A second tap on the bar's line, see CodeView.closeRow. */
 	public boolean closeRowOf(@NonNull ProjectDiagnostic problem) {
 		return isCodeVisible() && isOfTextShown(problem) &&
 				editor.getView().closeRow(problem.line() - 1);
 	}
 
+	// Whether error is of the text the editor shows, whose lines it
+	// marks.
 	private boolean isOfTextShown(@NonNull ProjectDiagnostic error) {
 		return errorsFile == null || errorsFile.equals(error.file());
 	}

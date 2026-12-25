@@ -914,6 +914,36 @@ public class RenderedDocsTest {
 		assertTrue(isHidden(6));
 	}
 
+	// The page stays until the warning's row is opened.
+	@Test
+	public void aCommentWithAnOpenWarningShowsItsSource() {
+		show(INTRO + PART.repeat(9));
+		caret(13);
+		marks.set(document.revision(), List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.WARNING, "hm", null, 7, "")));
+		view.marksChanged();
+		assertTrue(isHidden(6));
+		view.openRow(6);
+		assertFalse(isHidden(6));
+		assertTrue(isHidden(0));
+		rest(700);
+		settle();
+		assertFalse("while it is open", isHidden(6));
+		LineGeometry lines = ReflectionHelpers.getField(view, "lines");
+		assertEquals(6, lines.rowLine());
+		ReflectionHelpers.callInstanceMethod(CodeView.class, view,
+				"toggleRow", ReflectionHelpers.ClassParameter.from(int.class,
+						6));
+		assertTrue(isHidden(6));
+		assertEquals(-1, lines.rowLine());
+		// Closed with the caret in it, that stays in sight.
+		view.openRow(6);
+		caret(7);
+		marks.set(document.revision(), List.of());
+		view.marksChanged();
+		assertFalse(isHidden(6));
+	}
+
 	// Its marks and both of its sides, wherever a comment touches them.
 	@Test
 	public void aCommentInAnOpenConflictShowsItsSource() {
