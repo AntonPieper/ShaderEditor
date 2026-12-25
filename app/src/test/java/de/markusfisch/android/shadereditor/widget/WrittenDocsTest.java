@@ -1101,6 +1101,26 @@ public class WrittenDocsTest {
 	}
 
 	@Test
+	public void aBlankBeforeTheEndMarkStaysInTheComment() {
+		for (String comment : new String[]{"/** Eins|*/\n",
+				"/**\n * Eins|*/\n", "/**\n * a\n * - Eins|*/\n"}) {
+			int at = HEAD.length() + comment.indexOf('|');
+			write(comment.replace("|", ""));
+			document.select(at, at);
+			frame();
+			InputConnection keyboard = keyboard();
+			keyboard.commitText("neu", 1);
+			keyboard.commitText(" ", 1);
+			isAt(comment.replace("|", "neu | "));
+			type(keyboard, "ein wort");
+			isAt(comment.replace("|", "neu ein wort| "));
+			// By a key it still leads out.
+			key(KeyEvent.KEYCODE_DPAD_RIGHT);
+			assertEquals(text().indexOf(CODE), document.selection().head());
+		}
+	}
+
+	@Test
 	public void nothingTypedReachesTheCode() {
 		String[] comments = {SHORT, LIST, "/// # Titel\n/// a `b c` d\n",
 				"/// Text\n/// @param p der Punkt\n/// @param center die\n" +

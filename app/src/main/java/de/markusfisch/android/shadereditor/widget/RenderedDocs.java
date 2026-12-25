@@ -290,6 +290,9 @@ final class RenderedDocs implements Document.Folds {
 					start + lines.near(anchor - start), start + to);
 		} else if (to > -1) {
 			return new Document.Selection(start + to, start + to);
+		} else if (grew && doc.stale && lines.isAtMark(head - start)) {
+			// Behind a blank just typed, which is made one of the words yet.
+			return new Document.Selection(head, head);
 		}
 		int out = forward ? doc.to() + 1 : doc.from() - 1;
 		Text text = document.text();

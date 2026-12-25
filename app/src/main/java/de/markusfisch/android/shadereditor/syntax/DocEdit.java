@@ -273,6 +273,15 @@ public final class DocEdit {
 				: (n > from || from == first) && (n < to || to == last);
 	}
 
+	/**
+	 * Whether at is between the blank that belongs to the mark that ends a
+	 * block and that mark.
+	 */
+	public boolean isAtMark(int at) {
+		int n = lineOf(at);
+		return block && n == last && at == end[n] + 1 && at < s.length();
+	}
+
 	// Whether at is between the halves of one character.
 	private boolean isInside(int at) {
 		return at > 0 && at < s.length() &&
@@ -859,8 +868,7 @@ public final class DocEdit {
 				before.count == count && before.last == n) {
 			return new Edit(at, at, apart(n), at);
 		}
-		if (block && n == last && at == end[n] + 1 && at < s.length() &&
-				s.length() > before.s.length()) {
+		if (isAtMark(at) && s.length() > before.s.length()) {
 			// A blank typed at the mark that ends a block is of the words.
 			return new Edit(at, at, " ", at);
 		}
