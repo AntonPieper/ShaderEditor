@@ -24,8 +24,10 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.Shot;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * What the library's root, the top level, lists besides its files, which
@@ -184,7 +186,9 @@ final class LibraryRoot implements FolderSource.Decoration {
 					title != null && !title.isEmpty()
 							? title
 							: context.getString(R.string.nav_untitled),
-					failed.reason(), 0, null, Collections.emptySet(),
+					failed.reason() != null
+							? SaidWords.of(context, failed.reason()) : null,
+					0, null, Collections.emptySet(),
 					Collections.emptySet()));
 		}
 		List<Listing.Section> sections = new ArrayList<>(listing.sections());

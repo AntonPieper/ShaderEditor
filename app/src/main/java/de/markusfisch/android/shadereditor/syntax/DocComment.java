@@ -30,7 +30,7 @@ public final class DocComment {
 	private static final Pattern MARKS = Pattern.compile(
 			"^(?:/\\*[*!]*/?|//[/!]*)<?|^\\*(?=\\s|$)");
 	private static final Pattern END = Pattern.compile("(?:\\*+/|\\\\)$");
-	private static final Pattern TAG = Pattern.compile(
+	static final Pattern TAG = Pattern.compile(
 			"^[@\\\\](?:brief|(return)s?|param(?:\\[[a-z, ]*])?" +
 					"(?:\\s+(\\w+))?)(?!\\w)");
 

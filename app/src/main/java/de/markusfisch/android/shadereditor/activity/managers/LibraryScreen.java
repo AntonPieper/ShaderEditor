@@ -287,7 +287,7 @@ public final class LibraryScreen implements ShaderScreen {
 					controls, values, problem -> {
 				if (problem != null) {
 					refused.run();
-					Message.show(activity, problem);
+					Message.show(activity, SaidWords.of(activity, problem));
 				}
 			});
 		}
@@ -534,7 +534,7 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				});
 		shaderViewManager.setRestartListener(states::touched);
-		frame.fullScreen().setOnTouched(states::touched);
+		frame.fullScreen().setOnTouched(states::fingerDown, states::touched);
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
@@ -544,7 +544,8 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				},
 				problem -> Message.show(activity, activity.getString(
-						R.string.library_not_kept, problem)));
+						R.string.library_not_kept,
+						SaidWords.of(activity, problem))));
 		shaderViewManager.setDrawingListener(drawn ->
 				handler.post(() -> setDrawing(drawn)));
 		guard = new RunGuard(new RunGuard.Store() {
@@ -1597,7 +1598,7 @@ public final class LibraryScreen implements ShaderScreen {
 					asset(pass), asset("spectrum.glsl"));
 		} catch (IOException e) {
 			return new AppTextures.Brought(null, pass,
-					e.getMessage());
+					Said.reason(e.getMessage()));
 		}
 	}
 

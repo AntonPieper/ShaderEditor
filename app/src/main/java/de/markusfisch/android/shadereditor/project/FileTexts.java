@@ -630,7 +630,7 @@ public final class FileTexts {
 		Read read = store.read(path, 0);
 		if (read instanceof Content ||
 				read instanceof ProjectFiles.Failed failed &&
-						ProjectFiles.TOO_LARGE.equals(failed.reason())) {
+						ProjectFiles.TOO_LARGE.equals(failed.said())) {
 			return true;
 		}
 		ProjectStore.Listing listing = store.list(path);
@@ -700,7 +700,7 @@ public final class FileTexts {
 			return new Checked(Found.MISSING, null, null, false);
 		}
 		if (read instanceof ProjectFiles.Failed failed &&
-				ProjectFiles.TOO_LARGE.equals(failed.reason())) {
+				ProjectFiles.TOO_LARGE.equals(failed.said())) {
 			return new Checked(Found.TOO_LARGE, null, null, false);
 		}
 		if (!(read instanceof Content content)) {
@@ -1041,13 +1041,13 @@ public final class FileTexts {
 		}
 		Read read = store.read(path, Document.MAX_BYTES);
 		if (read instanceof ProjectFiles.Failed failed &&
-				ProjectFiles.TOO_LARGE.equals(failed.reason())) {
+				ProjectFiles.TOO_LARGE.equals(failed.said())) {
 			return tooLarge(path, unread, null);
 		} else if (ProjectFiles.isNoMemory(read)) {
 			return tooLargeHere(path, unread);
 		}
 		if (!(read instanceof Content content)) {
-			return unopened(notRead(path, read), unread,
+			return unopened(CapturedFiles.said(path, read), unread,
 					read == null ? Found.MISSING : Found.UNAVAILABLE, null);
 		}
 		byte[] bytes = content.bytes();
@@ -1105,16 +1105,5 @@ public final class FileTexts {
 		return unopened(Said.of(Said.Kind.LARGER_THAN, path.toString(),
 				String.valueOf(Document.MAX_BYTES / (1024 * 1024))), unread,
 				Found.TOO_LARGE, revision);
-	}
-
-	// As CapturedFiles.problem says it of a build. read is no content.
-	private static Said notRead(ProjectPath path, Read read) {
-		if (read == null) {
-			return Said.of(Said.Kind.FILE_NOT_FOUND, path.toString());
-		}
-		return read instanceof ProjectFiles.Failed failed
-				? Said.of(Said.Kind.NOT_READ_SAYS, path.toString(),
-						failed.reason())
-				: Said.of(Said.Kind.NOT_READ, path.toString());
 	}
 }

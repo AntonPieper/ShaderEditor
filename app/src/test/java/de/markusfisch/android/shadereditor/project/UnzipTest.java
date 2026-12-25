@@ -64,7 +64,7 @@ public class UnzipTest {
 
 	private String refusal(byte[] zip) {
 		String problem = new Unzip(staging).read(
-				new ByteArrayInputStream(zip), "a.zip", "Untitled");
+				new ByteArrayInputStream(zip), "a.zip", "Untitled").english();
 		assertFalse(staging.exists());
 		return problem;
 	}
@@ -221,7 +221,7 @@ public class UnzipTest {
 			assertTrue(last.delete());
 			Unzip.Result result = run(into(unzip, store, null));
 			assertNull(result.folder());
-			assertTrue(result.problem(), result.problem().startsWith(
+			assertTrue(result.problem().english(), result.problem().english().startsWith(
 					"Low tide/lib/a.glsl cannot be written: "));
 			assertEquals(before, all(store));
 			assertFalse(note.exists());
@@ -257,7 +257,7 @@ public class UnzipTest {
 		Unzip unzip = new Unzip(staging);
 		unzip.cancel();
 		assertTrue(unzip.read(new ByteArrayInputStream(tide()), "x.zip", "u")
-				.contains("cancelled"));
+				.english().contains("cancelled"));
 		assertFalse(staging.exists());
 	}
 

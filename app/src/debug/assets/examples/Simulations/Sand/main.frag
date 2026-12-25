@@ -7,6 +7,7 @@ precision mediump float;
 // Sand that falls, piles up and runs to the side the phone is tilted to.
 // Draw with a finger to pour more. fall.frag moves the grains, four
 // steps a frame; this file draws them. Change the colours, or Adjust.
+
 #pragma se input "fall.frag"
 uniform sampler2D grains;
 

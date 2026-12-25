@@ -1391,6 +1391,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 				return true;
 			});
+			// Else TalkBack knows a row again only by its words, and those
+			// say how long ago it changed: a minute on, Home and back lost
+			// its place.
 			ViewCompat.setAccessibilityDelegate(view,
 					new AccessibilityDelegateCompat() {
 						@Override
@@ -1399,6 +1402,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 								@NonNull AccessibilityNodeInfoCompat info) {
 							super.onInitializeAccessibilityNodeInfo(host,
 									info);
+							if (getItemId() != RecyclerView.NO_ID) {
+								info.setUniqueId(Long.toString(getItemId()));
+							}
 							if (host.isLongClickable()) {
 								sayChoice(host, info);
 							}

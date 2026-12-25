@@ -7,6 +7,7 @@ precision mediump float;
 // Ink drifting on dark paper, in two passes. ink.frag moves the ink:
 // it reads its own picture of the frame before and draws it a little
 // further along the flow. This file lays that ink on the paper.
+
 #pragma se input "ink.frag" filter=linear
 uniform sampler2D ink;
 // The paper's grain, one texel per pixel, tiled.

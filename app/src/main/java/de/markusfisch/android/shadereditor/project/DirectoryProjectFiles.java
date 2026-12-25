@@ -106,14 +106,14 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			if (file == null) {
 				return null;
 			} else if (file.isDirectory()) {
-				return new Failed("it is a folder");
+				return new Failed(Said.of(Said.Kind.IS_A_FOLDER));
 			}
 			byte[] bytes = readBytes(file, limit);
 			return bytes != null
 					? new Content(bytes, ProjectFiles.revision(bytes))
 					: new Failed(TOO_LARGE);
 		} catch (IOException e) {
-			return new Failed(said(e).english());
+			return new Failed(said(e));
 		} catch (OutOfMemoryError e) {
 			return new Failed(NO_MEMORY);
 		}
