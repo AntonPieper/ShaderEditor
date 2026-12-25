@@ -3,10 +3,13 @@ package de.markusfisch.android.shadereditor.editor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // The lines of a document that diagnostics mark; a line marked twice shows the
 // more severe. Diagnostics are installed only for the revision they were made
@@ -39,6 +42,8 @@ public final class LineMarks {
 	private int hint = -1;
 	private int hinted = -1;
 	private String hintMessage;
+	// By message, for a row to word what it shows.
+	private final Map<String, Said> said = new HashMap<>();
 	private int hintColumn = -1;
 	private boolean hintChanged;
 	// The line of an error, and the line, start and end of the token the
@@ -82,6 +87,10 @@ public final class LineMarks {
 		messages = newLists(count);
 		size = 0;
 		++changes;
+		said.clear();
+		for (ProjectDiagnostic diagnostic : diagnostics) {
+			said.put(diagnostic.message(), diagnostic.said());
+		}
 		for (int i = 0; i < count; ++i) {
 			ProjectDiagnostic diagnostic = diagnostics.get((int) (keys[i] % n));
 			add(diagnostic.line() - 1, diagnostic.severity(),
@@ -138,6 +147,11 @@ public final class LineMarks {
 			}
 		}
 		return found;
+	}
+
+	// What a marked message says, or null for one without a kind.
+	public Said said(String message) {
+		return said.get(message);
 	}
 
 	public String hintMessage() {

@@ -52,6 +52,7 @@ import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 public class MainActivity extends AppCompatActivity {
@@ -745,7 +746,7 @@ public class MainActivity extends AppCompatActivity {
 				if (!isUntold(error)) {
 					return;
 				}
-				Snackbar bar = showError(error.toString());
+				Snackbar bar = showError(SaidWords.line(MainActivity.this, error));
 				errorBanner.show(error, bar == null ? null : () -> {
 					bar.getView().setVisibility(View.GONE);
 					bar.dismiss();
@@ -762,7 +763,7 @@ public class MainActivity extends AppCompatActivity {
 				}
 				barWarning = warning;
 				warningBar = showError(getString(R.string.warning_message,
-						warning.toString()));
+						SaidWords.line(MainActivity.this, warning)));
 				// Without a bar it is not shown: a later report tells.
 				if (warningBar != null) {
 					shownWarnings = report;

@@ -82,6 +82,7 @@ import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 /**
@@ -1454,7 +1455,7 @@ public final class LibraryScreen implements ShaderScreen {
 		keyboardBeforeTuning = false;
 		if (!errors.isEmpty()) {
 			Message.show(activity, activity.getString(R.string.tuning_failed,
-					errors.get(0).message()));
+					SaidWords.of(activity, errors.get(0))));
 		}
 	}
 
