@@ -8,7 +8,9 @@ import static org.junit.Assert.assertTrue;
 import android.os.Bundle;
 import android.os.Looper;
 import android.view.View;
+import android.graphics.Insets;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -40,6 +42,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -238,6 +241,116 @@ public class WritingSheetTest {
 	}
 
 	@Test
+	public void changedElsewhereBetweenTwoLeavingsItStandsOnce() {
+		openSheetOf("block.frag");
+		change();
+		type(" One");
+		leaveAndReturnAfterAChange();
+		type(" two");
+		screen.pause().stop();
+		screen.restart().resume();
+		settle();
+		type(" three");
+		done();
+		assertEquals("/**\n * Old. One two three\n */\n\n" + CODE +
+				"// theirs\n", code());
+	}
+
+	@Test
+	public void aNewOneChangedElsewhereBetweenTwoLeavingsStandsOnce() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		type("One");
+		leaveAndReturnAfterAChange();
+		type(" two");
+		screen.pause().stop();
+		screen.restart().resume();
+		settle();
+		type(" three");
+		done();
+		assertEquals("/// One two three\n\n" + CODE + "// theirs\n", code());
+	}
+
+	@Test
+	public void aDescriptionTakenAwayMeanwhileIsBegunAnew() {
+		openSheetOf("block.frag");
+		document().replace(0, document().text().length(), Text.of(CODE));
+		change();
+		assertEquals("", written().text().toString());
+	}
+
+	@Test
+	public void anotherProjectComingKeepsWhatWasWritten() {
+		openSheetOf("none.frag");
+		Object s = field(screen.get(), "screen");
+		ProjectFileManager files = field(s, "files");
+		NavigationDrawer drawer = field(s, "drawer");
+		String own = files.key();
+		// The list shows the examples, so only the editor holds the library.
+		drawer.showExamples();
+		Screens.until("the examples' key", () -> ReflectionHelpers.getField(
+				drawer, "examplesKey") != null);
+		String key = ReflectionHelpers.getField(drawer, "examplesKey");
+		settle();
+		change();
+		type("Half");
+		files.open(key, ProjectPath.parse("Patterns/Julia/main.frag").value(),
+				false);
+		Screens.until("the example", () -> key.equals(files.key()));
+		settle();
+		files.open(own, ProjectPath.parse("none.frag").value(), false);
+		Screens.until("back", () -> own.equals(files.key()));
+		settle();
+		assertEquals("/// Half\n\n" + CODE, code());
+	}
+
+	@Test
+	public void aDragDownScrollsALongTextAndNotTheSheet() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		type("drops run down the window ".repeat(200).trim());
+		CodeView text = writing().findViewById(R.id.write_text);
+		View decor = writing().getWindow().getDecorView();
+		View sheet = writing().findViewById(
+				com.google.android.material.R.id.design_bottom_sheet);
+		int[] at = new int[2];
+		text.getLocationInWindow(at);
+		int scrolled = text.getScrollY();
+		int top = sheet.getTop();
+		long down = android.os.SystemClock.uptimeMillis();
+		float x = at[0] + 200, y = at[1] + 100;
+		drag(decor, android.view.MotionEvent.ACTION_DOWN, x, y, down);
+		for (int i = 1; i <= 10; ++i) {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(16));
+			drag(decor, android.view.MotionEvent.ACTION_MOVE, x, y + i * 40,
+					down);
+		}
+		assertEquals(top, sheet.getTop());
+		assertTrue(text.getScrollY() < scrolled);
+		drag(decor, android.view.MotionEvent.ACTION_UP, x, y + 400, down);
+	}
+
+	private static void drag(View view, int action, float x, float y,
+			long down) {
+		android.view.MotionEvent event = android.view.MotionEvent.obtain(down,
+				android.os.SystemClock.uptimeMillis(), action, x, y, 0);
+		view.dispatchTouchEvent(event);
+		event.recycle();
+	}
+
+	private void leaveAndReturnAfterAChange() {
+		screen.pause().stop();
+		Document file = document();
+		file.replace(file.text().length(), file.text().length(),
+				Text.of("// theirs\n"));
+		screen.restart().resume();
+		settle();
+	}
+
+	@Test
 	public void theEndOfACommentDoesNotEndTheComment() {
 		openSheetOf("block.frag");
 		change();
@@ -335,11 +448,20 @@ public class WritingSheetTest {
 		assertEquals("", done.getText().toString());
 		assertEquals("Done", done.getContentDescription().toString());
 		View decor = writing().getWindow().getDecorView();
+		writing().findViewById(com.google.android.material.R.id.container)
+				.dispatchApplyWindowInsets(new WindowInsets.Builder()
+						.setInsets(WindowInsets.Type.ime(),
+								Insets.of(0, 0, 0, 600))
+						.setInsets(WindowInsets.Type.navigationBars(),
+								Insets.of(0, 0, 0, 96))
+						.setVisible(WindowInsets.Type.ime(), true)
+						.build());
+		settle();
 		assertTrue(done.getRight() <= decor.getWidth());
 		int[] at = new int[2];
 		done.getLocationInWindow(at);
-		assertTrue("the row is below the window",
-				at[1] + done.getHeight() <= decor.getHeight());
+		// Right on the keyboard, no gap and nothing under it.
+		assertEquals(decor.getHeight() - 600, at[1] + done.getHeight(), 16);
 		assertEquals(96, writing().findViewById(R.id.write_undo).getHeight());
 		assertEquals(96, done.getHeight());
 		CodeView text = writing().findViewById(R.id.write_text);
@@ -365,8 +487,24 @@ public class WritingSheetTest {
 		Screens.until("the examples' key", () -> ReflectionHelpers.getField(
 				drawer, "examplesKey") != null);
 		openSheetOf(ReflectionHelpers.getField(drawer, "examplesKey"),
-				"Patterns/Julia/main.frag");
+				"3D/Planet/main.frag");
+		Screens.until("read", () -> {
+			settle();
+			return about().getVisibility() == View.VISIBLE;
+		});
+		// Read by now: what it says shows.
+		assertEquals(View.VISIBLE, about().getVisibility());
 		assertEquals(View.GONE, describe().getVisibility());
+		Describing describing = field(field(screen.get(), "screen"),
+				"describing");
+		assertFalse(describing.canDescribe());
+		about().performClick();
+		settle();
+		android.app.Dialog sheet = ShadowDialog.getLatestDialog();
+		ViewGroup page = sheet.findViewById(R.id.readme_page);
+		touch((TextView) page.getChildAt(0), 1);
+		settle();
+		assertEquals(null, writing());
 	}
 
 	// A tap x into the first line of a row, as a finger makes it.

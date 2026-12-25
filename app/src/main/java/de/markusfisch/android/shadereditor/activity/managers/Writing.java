@@ -29,14 +29,15 @@ public final class Writing {
 	final Document markdown;
 	// Whether the file is the README, all of it the Markdown.
 	private final boolean whole;
-	// The comment, or the README, as it was found; null for none yet.
-	@Nullable
-	private final String found;
-	// As it stands in the file now, and what of the Markdown that is.
+	// The comment, or the README, as it stands in the file, null for none
+	// yet; and what of the Markdown that is.
 	@Nullable
 	private String standing;
 	private String written;
-	private final String read;
+	// The two as they were before the step this wrote last.
+	@Nullable
+	private String standingBefore;
+	private String writtenBefore;
 	// Which of the file's descriptions, where two are alike.
 	private final int index;
 	// Lets the file leave memory again.
@@ -52,10 +53,9 @@ public final class Writing {
 		this.path = path;
 		this.title = title;
 		this.whole = whole;
-		this.found = found;
 		this.index = index;
 		standing = found;
-		read = written = markdown;
+		written = markdown;
 		release = project.keep(path);
 		this.markdown = new Document(Text.of(markdown));
 		int at = Math.max(0, Math.min(caret, this.markdown.text().length()));
@@ -120,8 +120,8 @@ public final class Writing {
 		// The step made before goes, so that there is one.
 		if (file.state() == state && file.canUndo()) {
 			file.undo();
-			standing = found;
-			written = read;
+			standing = standingBefore;
+			written = writtenBefore;
 		}
 		state = -1;
 		if (now.equals(written)) {
@@ -147,14 +147,18 @@ public final class Writing {
 				kept = standing != null && edit != null ? Kept.BESIDE : kept;
 			}
 		}
+		standingBefore = standing;
+		writtenBefore = written;
 		written = now;
 		if (edit == null) {
 			return Kept.NOTHING;
 		}
 		file.replace(edit.from(), edit.to(), Text.of(edit.text()));
 		state = file.state();
-		standing = whole ? file.text().toString() : standingAt(
-				file.text().toString(), edit);
+		// A README added to is no longer the Markdown here: never to be
+		// replaced by it.
+		standing = !whole ? standingAt(file.text().toString(), edit)
+				: kept == Kept.BESIDE ? null : file.text().toString();
 		return kept;
 	}
 
@@ -163,7 +167,7 @@ public final class Writing {
 		return state;
 	}
 
-	private static List<int[]> ranges(String text) {
+	static List<int[]> ranges(String text) {
 		return GlslKnowledge.descriptions(ShaderTree.read(text), text);
 	}
 

@@ -1665,8 +1665,10 @@ public class CodeView extends View {
 		}
 		if (action == MotionEvent.ACTION_DOWN) {
 			touchDx = touchDy = 0;
-			if (isReadOnly() && getParent() != null) {
-				// Of a sheet, which a drag on its code does not move.
+			if ((isReadOnly() || canScrollVertically(-1)) &&
+					getParent() != null) {
+				// Of a sheet, which a drag on its code does not move, nor
+				// one that scrolls back.
 				getParent().requestDisallowInterceptTouchEvent(true);
 			}
 			if (document != null && accessibility.exploresByTouch()) {

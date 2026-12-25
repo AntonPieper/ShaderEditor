@@ -319,7 +319,7 @@ final class Describing {
 				} else {
 					Integer index = blockOf.get(block);
 					if (index != null) {
-						write(index, at);
+						writeTapped(index, at);
 					}
 				}
 			});
@@ -339,14 +339,49 @@ final class Describing {
 	 * reader picks one in the sheet that shows them.
 	 */
 	void change(@NonNull String title) {
-		Description description = about();
-		int comments = description != null
-				? description.comments().size() : 0;
 		this.title = title;
+		Document document = document();
+		if (document == null) {
+			return;
+		}
+		// Of the text as it is now; what was read may be of one before.
+		int comments = Writing.ranges(document.text().toString()).size();
 		if (comments > 1) {
 			showSheet(false);
 		} else {
 			write(comments - 1, -1);
+		}
+	}
+
+	// Of the open file, while it is in memory.
+	@Nullable
+	private Document document() {
+		Of of = host.described();
+		return of == null ? null : of.file().getProject()
+				.document(of.file().getPath());
+	}
+
+	// Write the comment tapped in the sheet, wherever the text has it now.
+	private void writeTapped(int index, int offset) {
+		Description description = about();
+		Document document = document();
+		if (description == null || document == null ||
+				index >= description.comments().size()) {
+			return;
+		}
+		String text = document.text().toString();
+		// One too long to be read whole is known by its start.
+		String comment = description.comments().get(index);
+		List<int[]> ranges = Writing.ranges(text);
+		int at = -1;
+		for (int i = 0; i < ranges.size(); ++i) {
+			if ((at < 0 || i <= index) && text.startsWith(comment,
+					ranges.get(i)[0])) {
+				at = i;
+			}
+		}
+		if (at >= 0) {
+			write(at, offset);
 		}
 	}
 

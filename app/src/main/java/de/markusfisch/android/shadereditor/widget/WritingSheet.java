@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -139,7 +140,14 @@ public final class WritingSheet {
 		ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
 			Insets covered = insets.getInsets(WindowInsetsCompat.Type.ime() |
 					WindowInsetsCompat.Type.navigationBars());
-			v.setPadding(0, 0, 0, covered.bottom);
+			// The sheet itself already keeps some of it clear.
+			int kept = 0;
+			for (ViewParent parent = v.getParent();
+					parent instanceof View above;
+					parent = above.getParent()) {
+				kept += above.getPaddingBottom();
+			}
+			v.setPadding(0, 0, 0, Math.max(0, covered.bottom - kept));
 			return WindowInsetsCompat.CONSUMED;
 		});
 		dialog.setTitle(name);

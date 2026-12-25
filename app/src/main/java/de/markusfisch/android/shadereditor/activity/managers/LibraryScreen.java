@@ -2378,6 +2378,12 @@ public final class LibraryScreen implements ShaderScreen {
 	@Contract(" -> new")
 	private ProjectFileManager.Listener createProjectFileListener() {
 		return new ProjectFileManager.Listener() {
+			// Before its project may close under what is written.
+			@Override
+			public void onLeaving() {
+				describing.keep();
+			}
+
 			// What the engine said of another shader is not of this one,
 			// which may take seconds to build.
 			@Override

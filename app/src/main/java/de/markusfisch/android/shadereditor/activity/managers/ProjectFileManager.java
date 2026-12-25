@@ -73,6 +73,10 @@ public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
 		void onShown(@NonNull ProjectFile file);
 
+		// The file in the editor is about to be left, its project still open.
+		default void onLeaving() {
+		}
+
 		// A file comes into the editor, which still has the text before.
 		default void onShowing() {
 		}
@@ -967,6 +971,7 @@ public final class ProjectFileManager {
 		if (left == null) {
 			return;
 		}
+		listener.onLeaving();
 		endTuning(true);
 		tunedDocument = null;
 		tunedStates = null;
