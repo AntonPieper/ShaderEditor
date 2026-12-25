@@ -602,7 +602,7 @@ public final class DocWriter {
 	}
 
 	// Whether a line may start with word and go on as the same paragraph.
-	private static boolean isWord(String word) {
+	static boolean isWord(String word) {
 		String line = word + " x";
 		return MarkdownRender.goesOn(word) && MarkdownRender.goesOn(line) &&
 				!word.matches("[-*_=]+|[|<].*|~~~.*|```.*") &&
