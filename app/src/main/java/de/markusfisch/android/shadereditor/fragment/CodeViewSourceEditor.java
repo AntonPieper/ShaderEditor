@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.fragment;
 
+import android.os.SystemClock;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -192,7 +193,11 @@ final class CodeViewSourceEditor {
 	private Text builtText;
 	private int revision;
 	// While a change is made that starts no run: its maker runs it.
+	/** Long ago: no edit yet. */
+	static final long NEVER = Long.MIN_VALUE / 2;
 	private boolean withoutRun;
+	// When an edit of the text shown last asked for a run.
+	private long editedAt = NEVER;
 	// The number the strip offers to tune, or null.
 	@Nullable
 	private String tunable;
@@ -988,6 +993,7 @@ final class CodeViewSourceEditor {
 		revision = document.revision();
 		seenRevision = -1;
 		typing = false;
+		editedAt = NEVER;
 		errors = Collections.emptyList();
 		// The name of the file before is not under the caret.
 		if (listener != null) {
@@ -1041,8 +1047,17 @@ final class CodeViewSourceEditor {
 		if (withoutRun) {
 			return;
 		}
+		editedAt = SystemClock.uptimeMillis();
 		view.removeCallbacks(editPaused);
 		view.postDelayed(editPaused, updateDelay);
+	}
+
+	/**
+	 * When the text shown was last edited so that it runs after a pause,
+	 * in uptime milliseconds; NEVER for a text just shown.
+	 */
+	public long editedAt() {
+		return editedAt;
 	}
 
 	/**

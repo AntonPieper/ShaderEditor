@@ -497,6 +497,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				refocusCode && !codeShown.hidden());
 	}
 
+	public long editedAt() {
+		return editor != null
+				? editor.editedAt() : CodeViewSourceEditor.NEVER;
+	}
+
 	/** Make edit, a change of the text that starts no run of its own. */
 	public void withoutRun(@NonNull Runnable edit) {
 		editor.withoutRun(edit);

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.opengl.GLSurfaceView;
@@ -93,6 +94,8 @@ public class TypingCalmTest {
 	// else what a missing end makes of the next line.
 	private static final class Driver extends FakeGlDevice {
 		// Builds asked of the driver, and the last one's line.
+		// Whose lines its errors are.
+		String file = "glow.frag";
 		int asked;
 		String built = "";
 
@@ -122,7 +125,8 @@ public class TypingCalmTest {
 									? "'" + word.group() +
 											"' : undeclared identifier"
 									: "'gl_FragColor' : syntax error",
-							ProjectPath.of("glow.frag"), unknown ? 6 : 7)));
+							ProjectPath.of(file),
+							unknown ? 6 : 7)));
 		}
 	}
 
@@ -230,6 +234,74 @@ public class TypingCalmTest {
 		assertEquals("", row());
 	}
 
+	// The error that waits is of the shader left, and so is the one told
+	// before: neither holds for the shader opened, whose own error is told
+	// without a wait, as nobody typed in it.
+	@Test
+	public void anotherShaderHasNothingOfTheOneBefore() throws Exception {
+		start();
+		write("other.frag", TEXT.replace("\t\n", "\tother\n"));
+		write("clean.frag", TEXT);
+		type(400, 100, false);
+		code().onCreateInputConnection(new EditorInfo()).commitText("x", 1);
+		pass(450);
+		assertEquals("", row());
+
+		open("other.frag");
+		int waited = 0;
+		while (row().isEmpty() && waited < 500) {
+			pass(10);
+			waited += 10;
+		}
+		assertTrue(waited + " ms: " + row(),
+				row().contains("'other' : undeclared"));
+		for (int ms = 0; ms < 2000; ms += 50) {
+			pass(50);
+			assertTrue(row(), row().contains("'other'"));
+			assertFalse(shown("'x'"), shown("'x'").length() > 0);
+		}
+
+		// An error told there is not one of the next, also while that one
+		// still builds: its first is new, and waits.
+		open("clean.frag");
+		for (int ms = 0; ms < 500; ms += 50) {
+			prepare(50);
+		}
+		assertEquals(TEXT, code().getDocument().text().toString());
+		InputConnection keyboard = code().onCreateInputConnection(
+				new EditorInfo());
+		keyboard.setSelection(TEXT.indexOf("\t\n") + 1,
+				TEXT.indexOf("\t\n") + 1);
+		keyboard.commitText("x", 1);
+		for (int ms = 0; ms < 500; ms += 50) {
+			prepare(50);
+		}
+		pass(50);
+		assertEquals("", row());
+		pass(500);
+		assertTrue(row(), row().contains("'x' : undeclared"));
+	}
+
+	// Back and a turn pause the screen first.
+	@Test
+	public void anErrorThatWaitsDoesNotReachAScreenThatIsGone()
+			throws Exception {
+		start();
+		setDelay("400");
+		InputConnection keyboard = code().onCreateInputConnection(
+				new EditorInfo());
+		keyboard.setSelection(TEXT.indexOf("\t\n") + 1,
+				TEXT.indexOf("\t\n") + 1);
+		pass(5000);
+		keyboard.commitText("x", 1);
+		pass(450);
+		LineMarks marks = ReflectionHelpers.getField(editor(), "marks");
+		screen.pause();
+		prepare(2000);
+		assertEquals(0, marks.errorLines().length);
+		assertEquals("", shown("Line "));
+	}
+
 	// Where only Run builds, what it brings is told at once.
 	@Test
 	public void afterRunTheErrorIsToldAtOnce() throws Exception {
@@ -245,6 +317,26 @@ public class TypingCalmTest {
 				.getField(screen.get(), "screen"), "run");
 		pass(50);
 		assertTrue(row(), row().contains("'x' : undeclared"));
+	}
+
+	private static void write(String name, String text) throws Exception {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		folder.mkdirs();
+		Files.write(new File(folder, name).toPath(),
+				text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void open(String name) {
+		driver.file = name;
+		Object library = ReflectionHelpers.getField(screen.get(), "screen");
+		ReflectionHelpers.callInstanceMethod((Object) ReflectionHelpers
+				.getField(library, "files"), "open",
+				ReflectionHelpers.ClassParameter.from(String.class,
+						new Projects(screen.get()).libraryKey()),
+				ReflectionHelpers.ClassParameter.from(ProjectPath.class,
+						ProjectPath.of(name)),
+				ReflectionHelpers.ClassParameter.from(boolean.class, false));
 	}
 
 	private void setDelay(String delay) {
@@ -404,11 +496,7 @@ public class TypingCalmTest {
 	}
 
 	private void start() throws Exception {
-		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
-				RuntimeEnvironment.getApplication()).library(), "folder");
-		folder.mkdirs();
-		Files.write(new File(folder, "glow.frag").toPath(),
-				TEXT.getBytes(StandardCharsets.UTF_8));
+		write("glow.frag", TEXT);
 		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
@@ -421,16 +509,9 @@ public class TypingCalmTest {
 		ReflectionHelpers.setField(view, "engine", engine);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
-		Object library = ReflectionHelpers.getField(screen.get(), "screen");
-		Object files = ReflectionHelpers.getField(library, "files");
 		Projects projects = new Projects(screen.get());
 		Screens.until("the library", () -> projects.libraryKey() != null);
-		ReflectionHelpers.callInstanceMethod(files, "open",
-				ReflectionHelpers.ClassParameter.from(String.class,
-						projects.libraryKey()),
-				ReflectionHelpers.ClassParameter.from(ProjectPath.class,
-						ProjectPath.of("glow.frag")),
-				ReflectionHelpers.ClassParameter.from(boolean.class, false));
+		open("glow.frag");
 		Screens.until("the file is shown", () -> code() != null &&
 				code().getDocument().text().toString().equals(TEXT));
 		code().requestFocus();

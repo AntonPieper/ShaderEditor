@@ -146,9 +146,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		initShaderView();
 	}
 
-	/** The user changed the text just now: see RestedErrors. */
-	public void typed() {
-		errors.typed();
+	/** A new error waits for typing to rest: see RestedErrors. */
+	public void setTyping(@NonNull RestedErrors.Typing typing) {
+		errors.setTyping(typing);
+	}
+
+	/** Another shader is shown: what waits to be told is not of it. */
+	public void forgetWaiting() {
+		errors.forget();
 	}
 
 	// The GL thread follows the screen also while there is no picture,

@@ -196,11 +196,11 @@ public class MainActivity extends AppCompatActivity {
 
 		editorFragment.setOnEditPausedListener(text ->
 				screen.onEditPaused(text));
+		shaderViewManager.setTyping(editorFragment::editedAt);
 		editorFragment.setOnTextModifiedListener(() -> {
 			screen.onTextModified();
 			screen.open().onTextModified();
 			frame.textChanged();
-			shaderViewManager.typed();
 		});
 		editorFragment.setCodeCompletionListener(extraKeysManager::setCompletions);
 		editorFragment.setOnSignatureListener(extraKeysManager::setSignature);
@@ -615,6 +615,7 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public void onOtherShader() {
+				shaderViewManager.forgetWaiting();
 				engineReport = List.of();
 				lateWarnings = List.of();
 				awaited = false;
