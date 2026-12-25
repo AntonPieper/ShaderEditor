@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
-import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -45,10 +44,6 @@ public class FolderBrowserPlaceTest {
 		}
 
 		@Override
-		public void onLongPress(@NonNull Item item, @NonNull View view) {
-		}
-
-		@Override
 		public void onNotice(@NonNull Notice.Action action) {
 		}
 	}
@@ -71,7 +66,7 @@ public class FolderBrowserPlaceTest {
 				}, handler, storage, new LibraryRoot(activity, storage,
 				never -> {
 				}, handler, () -> {
-		}), null, null, new Host());
+		}), null, new Host());
 	}
 
 	@Test

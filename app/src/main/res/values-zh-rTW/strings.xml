@@ -395,7 +395,6 @@
 	<string name="nav_holds_nothing">空</string>
 	<string name="nav_main_shader">主著色器</string>
 	<string name="nav_no_main_shader">沒有主著色器</string>
-	<string name="nav_show_files">顯示檔案</string>
 	<string name="nav_runs">執行 %1$s</string>
 	<string name="nav_manifest_invalid">無效：%1$s</string>
 	<string name="nav_cannot_open_size">無法在此開啟 · %1$s</string>
@@ -497,6 +496,10 @@
 	<string name="nav_moved_back">已將 %1$s 移回</string>
 	<string name="nav_move_not_undone">無法復原 %1$s 的移動：%2$s 之後已被變更</string>
 	<string name="nav_cannot_delete">無法刪除 %1$s：%2$s</string>
+	<string name="nav_chosen">已選取 %d 項</string>
+	<string name="nav_choose">選取</string>
+	<string name="nav_choose_end">結束選取</string>
+	<string name="nav_move_chosen">移動</string>
 	<string name="nav_reading_by_several">正在查詢哪些檔案使用這些檔案…</string>
 	<string name="nav_read_by_nothing_several">沒有其他地方使用它們。</string>
 	<string name="nav_read_by_unknown_several">資料夾太大，無法查找哪些檔案使用了這些檔案</string>
@@ -935,7 +938,6 @@
 	<string name="share_missing_message">缺少或無法傳送：\n\n%s</string>
 	<string name="share_unticked_message">未勾選，但已勾選的著色器會讀取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
-	<string name="nav_share_more">分享…</string>
 	<string name="share_more_files">新增更多檔案</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的檔案</string>

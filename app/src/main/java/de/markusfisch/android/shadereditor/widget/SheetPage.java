@@ -88,6 +88,8 @@ public final class SheetPage extends FrameLayout {
 	private View top;
 	private PageNew make;
 	private View bar;
+	// In the bar's place while shaders are chosen in the list.
+	private View choosing;
 	private View handle;
 	private View edge;
 	private ViewGroup shader;
@@ -165,6 +167,7 @@ public final class SheetPage extends FrameLayout {
 		top = findViewById(R.id.page_top);
 		make = new PageNew(findViewById(R.id.navigation_new));
 		bar = findViewById(R.id.shader_bar);
+		choosing = findViewById(R.id.choosing_foot);
 		handle = findViewById(R.id.sheet_handle);
 		edge = findViewById(R.id.sheet_edge);
 		shader = findViewById(R.id.sheet_rest);
@@ -250,7 +253,7 @@ public final class SheetPage extends FrameLayout {
 
 	/** Take how much of "New" is there, and where the bar begins. */
 	public void placeNew(float there, int floor) {
-		make.place(searching ? 0 : there, floor);
+		make.place(searching || isChoosing() ? 0 : there, floor);
 	}
 
 	/** What stands over the list: its level, search and the menu. */
@@ -337,7 +340,7 @@ public final class SheetPage extends FrameLayout {
 
 	/** Whether a pull or a throw that begins now may not leave the list. */
 	boolean keepsList() {
-		return slides || scrolled() > rest();
+		return slides || isChoosing() || scrolled() > rest();
 	}
 
 	boolean is(@NonNull PageRows rows) {
@@ -546,6 +549,9 @@ public final class SheetPage extends FrameLayout {
 			this.bars = bars;
 			this.barHeight = barHeight;
 			top.setPadding(beside ? 0 : bars.left, bars.top, bars.right, 0);
+			int edge = dp(12);
+			choosing.setPadding(edge + (beside ? 0 : bars.left), edge,
+					edge + bars.right, edge + bars.bottom);
 			requestLayout();
 		}
 	}
@@ -566,6 +572,17 @@ public final class SheetPage extends FrameLayout {
 		}
 	}
 
+	/** Take whether shaders are chosen: what can be done is at the foot. */
+	public void setChoosing(boolean on) {
+		choosing.setVisibility(on ? VISIBLE : INVISIBLE);
+		listener.onScrolled();
+		requestLayout();
+	}
+
+	public boolean isChoosing() {
+		return choosing.getVisibility() == VISIBLE;
+	}
+
 	/** Whether the field with its keyboard stands where the bar was. */
 	public boolean isTyping() {
 		return searching && keyboard > bars.bottom;
@@ -573,7 +590,8 @@ public final class SheetPage extends FrameLayout {
 
 	/** How high what stands at the foot of the list is, bars and all. */
 	int covered() {
-		return (searching ? 0 : make.height()) + under();
+		return isChoosing() ? choosing.getMeasuredHeight()
+				: (searching ? 0 : make.height()) + under();
 	}
 
 	/** How much of its lower end has the bar, a keyboard, or Android. */
@@ -645,6 +663,7 @@ public final class SheetPage extends FrameLayout {
 		int across = exactly(width);
 		int within = width - before - bars.right;
 		bar.measure(all, free);
+		choosing.measure(across, free);
 		make.measure(within);
 		int whole;
 		if (acts) {
@@ -707,8 +726,10 @@ public final class SheetPage extends FrameLayout {
 		bar.layout(0, 0, bar.getMeasuredWidth(), bar.getMeasuredHeight());
 		make.layout(getMeasuredWidth() - bars.right);
 		int height = getMeasuredHeight();
-		strip.layout(left, height - strip.getMeasuredHeight(),
-				left + strip.getMeasuredWidth(), height);
+		for (View view : new View[]{strip, choosing}) {
+			view.layout(left, height - view.getMeasuredHeight(),
+					left + view.getMeasuredWidth(), height);
+		}
 		if (beside) {
 			edge.layout(left - edge.getMeasuredWidth(), 0, left, height);
 		} else {

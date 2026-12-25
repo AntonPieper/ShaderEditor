@@ -400,22 +400,24 @@ public final class LibraryLooks {
 	}
 
 	/**
-	 * Make whole, a shader somebody else made or an example, what the
-	 * wallpaper shows, as it is; done gets why it does not, or null.
+	 * Make whole, a shader of any folder or somebody else's, what the
+	 * wallpaper shows, as it is stored; done gets why it does not, or null.
 	 */
 	public void setWallpaper(@NonNull Projects.Whole whole,
 			@NonNull FileTexts.Callback<String> done) {
-		projects.setWallpaper(whole, UniformTable.builtins(), problem -> {
+		String key = whole.zip() == null ? whole.key() : null;
+		read(key, whole.entry(), 1f, (quality, limit) -> projects.setWallpaper(
+				whole, quality, limit, UniformTable.builtins(), problem -> {
 			if (destroyed) {
 				return;
 			}
 			if (problem == null) {
-				wallpaper = null;
+				wallpaper = inLibrary(key) ? whole.entry() : null;
 				showsInstalled();
 				kept.run();
 			}
 			done.done(problem);
-		});
+		}));
 	}
 
 	/**

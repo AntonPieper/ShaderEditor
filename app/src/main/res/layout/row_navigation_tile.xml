@@ -43,6 +43,17 @@
 		android:textAppearance="?attr/textAppearanceBodySmall"
 		android:textColor="@color/navigation_row_mark" />
 
+	<ImageView
+		android:id="@+id/navigation_chosen"
+		android:layout_width="24dp"
+		android:layout_height="24dp"
+		android:layout_alignStart="@id/navigation_tile"
+		android:layout_alignTop="@id/navigation_tile"
+		android:layout_margin="10dp"
+		android:importantForAccessibility="no"
+		android:src="@drawable/tile_chosen"
+		android:visibility="gone" />
+
 	<!-- On one plate on the picture, so that they are seen on any and
 		take nothing from the name -->
 	<LinearLayout

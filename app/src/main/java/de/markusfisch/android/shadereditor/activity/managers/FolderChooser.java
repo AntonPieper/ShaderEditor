@@ -113,7 +113,7 @@ final class FolderChooser {
 		refused = view.findViewById(R.id.chooser_refused);
 		newFolder = view.findViewById(R.id.chooser_new_folder);
 		browser = new FolderBrowser(view, holds, listings, handler,
-				storageRoot, libraryRoot, null, null,
+				storageRoot, libraryRoot, null,
 				new FolderBrowser.Host() {
 					@Override
 					public void onListed(@NonNull NavigationAdapter adapter,
@@ -172,11 +172,6 @@ final class FolderChooser {
 						if (item.tap() == Tap.ELSEWHERE) {
 							host.onElsewhere(null);
 						}
-					}
-
-					@Override
-					public void onLongPress(@NonNull Item item,
-							@NonNull View view) {
 					}
 
 					@Override

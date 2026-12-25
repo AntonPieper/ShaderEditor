@@ -422,7 +422,6 @@
 	<string name="nav_holds_nothing">Leer</string>
 	<string name="nav_main_shader">Haupt-Shader</string>
 	<string name="nav_no_main_shader">Kein Haupt-Shader</string>
-	<string name="nav_show_files">Dateien anzeigen</string>
 	<string name="nav_runs">Führt %1$s aus</string>
 	<string name="nav_manifest_invalid">Ungültig: %1$s</string>
 	<string name="nav_cannot_open_size">Hier nicht zu öffnen · %1$s</string>
@@ -527,6 +526,10 @@
 	<string name="nav_moved_back">%1$s zurückverschoben</string>
 	<string name="nav_move_not_undone">Verschieben von %1$s nicht rückgängig gemacht: %2$s wurde seither geändert</string>
 	<string name="nav_cannot_delete">%1$s lässt sich nicht löschen: %2$s</string>
+	<string name="nav_chosen">%d ausgewählt</string>
+	<string name="nav_choose">Auswählen</string>
+	<string name="nav_choose_end">Auswahl beenden</string>
+	<string name="nav_move_chosen">Verschieben</string>
 	<string name="nav_reading_by_several">Es wird gesucht, welche Dateien diese verwenden…</string>
 	<string name="nav_read_by_nothing_several">Werden sonst nirgends verwendet.</string>
 	<string name="nav_read_by_unknown_several">Der Ordner ist zu groß, um die Nutzer dieser Dateien zu suchen</string>
@@ -985,7 +988,6 @@
 	<string name="share_missing_message">Fehlt oder lässt sich nicht senden:\n\n%s</string>
 	<string name="share_unticked_message">Nicht angehakt, aber ein angehakter Shader liest es:\n\n%s</string>
 	<string name="share_anyway">Trotzdem teilen</string>
-	<string name="nav_share_more">Teilen…</string>
 	<string name="share_more_files">Weitere Dateien mitgeben</string>
 	<string name="share_named">%1$s teilen</string>
 	<string name="share_needed">Benötigt von %1$s</string>

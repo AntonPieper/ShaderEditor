@@ -1,0 +1,530 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.DialogInterface;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.google.android.material.button.MaterialButton;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.ProjectSessions;
+
+// One, ten and three hundred chosen in the list of all shaders, and what
+// the buttons do with them.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35}, qualifiers = "w411dp-h891dp-xhdpi")
+public class ChoosingTest extends DrawerOnScreen {
+	private static final String TEXT = "void main() {\n" +
+			"\tgl_FragColor = vec4(1.0);\n}\n";
+
+	@Before
+	public void touched() {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+	}
+
+	// Two folders and count loose shaders in one, which is entered.
+	private void in(int count) throws IOException {
+		start();
+		file("Box/Reef/one.frag", TEXT, 1);
+		file("Box/Reef/two.frag", TEXT, 1);
+		file("Box/Deep/a/b.frag", TEXT, 1);
+		for (int i = 0; i < count; ++i) {
+			file("Box/s" + i + ".frag", TEXT, i + 2);
+		}
+		openDrawer();
+		enter("Box");
+	}
+
+	private void hold(String name) {
+		assertTrue(shown(name).performLongClick());
+		work();
+	}
+
+	private void tap(String name) {
+		shown(name).performClick();
+		work();
+	}
+
+	private <T extends View> T view(int id) {
+		return screen.findViewById(id);
+	}
+
+	private void press(int button) {
+		Screens.until("the button", () -> view(button).isEnabled());
+		assertTrue(view(button).isShown());
+		view(button).performClick();
+		work();
+	}
+
+	private String title() {
+		return ((TextView) view(R.id.choosing_title)).getText().toString()
+				.replace("\n", "");
+	}
+
+	private boolean isChoosing() {
+		assertEquals(view(R.id.choosing_top).isShown(),
+				view(R.id.choosing_foot).isShown());
+		return view(R.id.choosing_foot).isShown();
+	}
+
+	private void assertOffers(boolean wallpaper, boolean share, boolean copy,
+			boolean move, boolean delete) {
+		work();
+		int[] ids = {R.id.choosing_wallpaper, R.id.choosing_share,
+				R.id.choosing_copy, R.id.choosing_move,
+				R.id.choosing_delete};
+		boolean[] wanted = {wallpaper, share, copy, move, delete};
+		for (int i = 0; i < ids.length; ++i) {
+			assertEquals(screen.getResources().getResourceEntryName(ids[i]),
+					wanted[i], view(ids[i]).isEnabled());
+		}
+	}
+
+	private boolean there(String path) {
+		return new File(library, path).exists();
+	}
+
+	private String text(String path) throws IOException {
+		return new String(Files.readAllBytes(new File(library, path)
+				.toPath()), StandardCharsets.UTF_8);
+	}
+
+	private View undo() {
+		return screen.getWindow().getDecorView().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+	}
+
+	private void back() {
+		screen.getOnBackPressedDispatcher().onBackPressed();
+		work();
+	}
+
+	@Test
+	public void oneThatIsHeldIsMarkedAndNotOpened() throws IOException {
+		in(3);
+		hold("s1.frag");
+		assertTrue(isChoosing());
+		assertEquals("s1.frag", title());
+		assertEquals("1 chosen, s1.frag", view(R.id.choosing_title)
+				.getContentDescription());
+		assertFalse(view(R.id.navigation_header).isShown());
+		assertFalse(view(R.id.shader_bar).isShown());
+		assertFalse(view(R.id.navigation_new).isShown());
+		assertTrue(view(R.id.choosing_rename).isShown());
+		assertOffers(true, true, true, true, true);
+		View mark = shown("s1.frag").findViewById(R.id.navigation_chosen);
+		assertTrue(mark.isShown() && mark.isActivated());
+		mark = shown("s2.frag").findViewById(R.id.navigation_chosen);
+		assertTrue(mark.isShown() && !mark.isActivated());
+		// The last one tapped again ends it.
+		tap("s1.frag");
+		assertFalse(isChoosing());
+		assertTrue(view(R.id.navigation_header).isShown());
+		assertTrue(view(R.id.shader_bar).isShown());
+		assertFalse(shown("s2.frag").findViewById(R.id.navigation_chosen)
+				.isShown());
+	}
+
+	@Test
+	public void tenWithAFolderAreDeletedAndComeBackWithOneUndo()
+			throws IOException {
+		in(12);
+		hold("Reef");
+		assertOffers(false, true, true, true, true);
+		for (int i = 0; i < 9; ++i) {
+			tap("s" + i + ".frag");
+		}
+		assertEquals("10 chosen", title());
+		assertFalse(view(R.id.choosing_rename).isShown());
+		assertOffers(false, true, true, true, true);
+		press(R.id.choosing_delete);
+		AlertDialog asks = (AlertDialog) ShadowDialog.getLatestDialog();
+		Screens.until("Delete", () -> asks.getButton(
+				DialogInterface.BUTTON_POSITIVE).isEnabled());
+		// Asked, and nothing else happened.
+		assertTrue(isChoosing());
+		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		Screens.until("they went", () -> !there("Box/Reef") &&
+				!there("Box/s8.frag") && undo() != null);
+		work();
+		assertFalse(isChoosing());
+		assertTrue(there("Box/s9.frag"));
+		undo().performClick();
+		Screens.until("they are back", () -> there("Box/Reef/two.frag") &&
+				there("Box/s0.frag") && there("Box/s8.frag"));
+		work();
+		assertEquals(14, names().size());
+	}
+
+	@Test
+	public void threeHundredAreChosenAndCopied() throws IOException {
+		in(300);
+		hold("s0.frag");
+		Choosing choosing = drawer.choosing();
+		for (Row row : List.copyOf(rows())) {
+			if (!choosing.has(row) && choosing.can(row)) {
+				choosing.toggle(row);
+			}
+		}
+		// Those behind Show more are not listed yet.
+		int all = Integer.parseInt(title().split(" ")[0]);
+		assertTrue(title(), all > 90);
+		work();
+		press(R.id.choosing_copy);
+		File box = new File(library, "Box");
+		Screens.until("all copies", () -> box.list().length == 302 + all);
+		work();
+		assertFalse(isChoosing());
+	}
+
+	@Test
+	public void severalMoveTogetherWithTheLinesThatNameThem()
+			throws IOException {
+		in(2);
+		file("Box/noise.glsl", "float n;\n", 1);
+		file("Box/uses.frag", "#include \"noise.glsl\"\n" + TEXT, 1);
+		file("Target/keep.frag", TEXT, 1);
+		enter("Box");
+		hold("Reef");
+		tap("noise.glsl");
+		tap("uses.frag");
+		moveTo("Target");
+		Screens.until("they moved", () -> there("Target/Reef/one.frag") &&
+				there("Target/noise.glsl") && there("Target/uses.frag") &&
+				undo() != null);
+		work();
+		assertFalse(isChoosing());
+		assertTrue(text("Target/uses.frag"),
+				text("Target/uses.frag").contains("\"noise.glsl\""));
+		assertFalse(there("Box/Reef"));
+		undo().performClick();
+		Screens.until("they are back", () -> there("Box/Reef/one.frag") &&
+				there("Box/noise.glsl") && there("Box/uses.frag"));
+		work();
+		assertFalse(there("Target/Reef"));
+	}
+
+	@Test
+	public void noneMovesWhereANameIsTaken() throws IOException {
+		in(3);
+		file("Target/s1.frag", TEXT + "\n", 1);
+		hold("s0.frag");
+		tap("s1.frag");
+		moveTo("Target");
+		work();
+		assertTrue(there("Box/s0.frag") && there("Box/s1.frag"));
+		assertFalse(there("Target/s0.frag"));
+		assertTrue(isChoosing());
+	}
+
+	private void moveTo(String folder) {
+		press(R.id.choosing_move);
+		Screens.until("the chooser", () -> ReflectionHelpers.getField(drawer,
+				"chooser") != null);
+		FolderChooser chooser = ReflectionHelpers.getField(drawer, "chooser");
+		chooser.browser().go(Level.folder(browser.level().key(), folder));
+		work();
+		View use = ReflectionHelpers.<View>getField(chooser, "use");
+		Screens.until("Use", use::isEnabled);
+		use.performClick();
+		work();
+	}
+
+	@Test
+	public void thePencilRenamesTheOne() throws IOException {
+		in(2);
+		hold("s0.frag");
+		press(R.id.choosing_rename);
+		AlertDialog asks = (AlertDialog) ShadowDialog.getLatestDialog();
+		((EditText) asks.findViewById(R.id.name)).setText("sea.frag");
+		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		Screens.until("renamed", () -> there("Box/sea.frag"));
+		work();
+		assertFalse(isChoosing());
+		assertTrue(names().contains("sea.frag"));
+	}
+
+	@Test
+	public void oneThatVanishedIsNoLongerChosen() throws IOException {
+		in(3);
+		hold("s0.frag");
+		tap("s1.frag");
+		assertTrue(new File(library, "Box/s0.frag").delete());
+		drawer.loadShadersAsync();
+		work();
+		assertEquals("s1.frag", title());
+		assertTrue(new File(library, "Box/s1.frag").delete());
+		drawer.loadShadersAsync();
+		work();
+		assertFalse(isChoosing());
+	}
+
+	@Test
+	public void aTurnAndHomeKeepThemAndBackEndsThatFirst()
+			throws IOException {
+		in(3);
+		hold("s0.frag");
+		tap("Reef");
+		controller.pause().stop();
+		controller.start().resume();
+		work();
+		assertEquals("2 chosen", title());
+		RuntimeEnvironment.setQualifiers("+land");
+		on(controller.recreate());
+		work();
+		assertTrue(isChoosing());
+		assertEquals("2 chosen", title());
+		assertTrue(shown("Reef").findViewById(R.id.navigation_chosen)
+				.isActivated());
+		assertOffers(false, true, true, true, true);
+		back();
+		assertFalse(isChoosing());
+		assertEquals("Box", browser.level().path());
+		back();
+		assertTrue(browser.isTop());
+	}
+
+	@Test
+	public void theEndOfTheProcessDropsThem() throws IOException {
+		in(3);
+		hold("s0.frag");
+		Bundle state = new Bundle();
+		controller.pause().saveInstanceState(state).stop().destroy();
+		on(screens.build(MainActivity.class).setup(state));
+		work();
+		assertFalse(isChoosing());
+	}
+
+	@Test
+	public void oneFoundBySearchIsChosenWhereItIs() throws IOException {
+		in(3);
+		view(R.id.navigation_search).performClick();
+		((TextView) view(R.id.navigation_search_field)).setText("two");
+		Screens.until("found", () -> {
+			work();
+			return names().size() == 1;
+		});
+		hold(names().get(0));
+		assertOffers(true, true, true, true, true);
+		press(R.id.choosing_copy);
+		Screens.until("the copy", () -> there("Box/Reef/two copy.frag"));
+		work();
+		assertFalse(isChoosing());
+		assertTrue(browser.isSearching());
+	}
+
+	@Test
+	public void anExampleOffersWhatCanBeDoneWithIt() {
+		start();
+		openDrawer();
+		String key = ReflectionHelpers.getField(drawer, "examplesKey");
+		browser.go(Level.folder(key, Explore.EXAMPLES));
+		work();
+		Row shader = null;
+		for (int down = 0; shader == null && down < 3; ++down) {
+			Level into = null;
+			for (Row row : rows()) {
+				shader = drawer.choosing().can(row) ? row : shader;
+				into = row.enters() != null ? row.enters() : into;
+			}
+			if (shader == null && into != null) {
+				browser.go(into);
+				work();
+			}
+		}
+		assertNotNull(shader);
+		drawer.choosing().toggle(shader);
+		assertOffers(true, true, true, false, false);
+		assertFalse(view(R.id.choosing_rename).isShown());
+	}
+
+	@Test
+	public void onesOpenedLastAreHeldAtTheShader() throws IOException {
+		in(3);
+		for (String name : new String[]{"s0.frag", "s1.frag"}) {
+			drawer.openFile(browser.level().key(), ProjectPath.of("Box/" +
+					name), null);
+			work();
+		}
+		ShaderSheet sheet = ReflectionHelpers.getField(ReflectionHelpers
+				.<BarFrame>getField(screen, "frame"), "sheet");
+		sheet.open();
+		work();
+		Screens.until("Last opened", () -> {
+			work();
+			return sheet.page().<android.view.ViewGroup>find(R.id.sheet_seen)
+					.getChildCount() > 0;
+		});
+		android.view.ViewGroup seen = sheet.page().find(R.id.sheet_seen);
+		assertTrue(seen.getChildAt(0).performLongClick());
+		work();
+		assertTrue(isChoosing());
+		assertTrue(sheet.isAtList());
+		assertEquals("s0.frag", title());
+		assertTrue(seen.getChildAt(0).findViewById(R.id.seen_chosen)
+				.isActivated());
+		assertOffers(true, true, true, true, true);
+	}
+
+	@Test
+	public void itBeginsAndGoesOnWithoutHolding() throws IOException {
+		// With keys; a window takes this as it is made.
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		in(3);
+		ShaderSheet sheet = ReflectionHelpers.getField(ReflectionHelpers
+				.<BarFrame>getField(screen, "frame"), "sheet");
+		sheet.openList();
+		work();
+		drawer.choosing().begin();
+		work();
+		assertEquals("Choose", title());
+		assertOffers(false, false, false, false, false);
+		View tile = shown("s1.frag");
+		AccessibilityNodeInfo info = tile.createAccessibilityNodeInfo();
+		assertTrue(info.isCheckable());
+		assertFalse(info.isChecked());
+		boolean named = false;
+		for (AccessibilityNodeInfo.AccessibilityAction action :
+				info.getActionList()) {
+			named |= action.getId() == AccessibilityNodeInfo
+					.ACTION_LONG_CLICK && "Choose".contentEquals(
+					String.valueOf(action.getLabel()));
+		}
+		assertTrue(named);
+		View focused = shown("s1.frag");
+		assertTrue(focused.isFocusable());
+		assertTrue(focused.requestFocus());
+		for (int action : new int[]{KeyEvent.ACTION_DOWN,
+				KeyEvent.ACTION_UP}) {
+			focused.dispatchKeyEvent(new KeyEvent(action,
+					KeyEvent.KEYCODE_SPACE));
+		}
+		work();
+		assertEquals("s1.frag", title());
+		assertTrue(shown("s1.frag").createAccessibilityNodeInfo()
+				.isChecked());
+		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
+				KeyEvent.KEYCODE_ESCAPE));
+		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
+				KeyEvent.KEYCODE_ESCAPE));
+		work();
+		assertFalse(isChoosing());
+		assertEquals("Box", browser.level().path());
+	}
+
+	@Test
+	public void severalAreSharedInOneZipEachAtItsPlace() throws IOException {
+		in(3);
+		hold("s0.frag");
+		tap("s2.frag");
+		tap("Reef");
+		press(R.id.choosing_share);
+		assertFalse(isChoosing());
+		List<File> zips = new ArrayList<>();
+		Screens.until("the ZIP", () -> {
+			work();
+			zips.clear();
+			find(screen.getCacheDir(), zips);
+			return !zips.isEmpty();
+		});
+		List<String> names = new ArrayList<>();
+		try (var zip = new java.util.zip.ZipFile(zips.get(0))) {
+			for (var all = zip.entries(); all.hasMoreElements(); ) {
+				names.add(all.nextElement().getName());
+			}
+		}
+		for (String path : new String[]{"Box/s0.frag", "Box/s2.frag",
+				"Box/Reef/one.frag"}) {
+			assertTrue(names.toString(), names.stream().anyMatch(name ->
+					name.endsWith(path)));
+		}
+		assertFalse(names.toString(), names.stream().anyMatch(name ->
+				name.endsWith("s1.frag")));
+	}
+
+	private static void find(File folder, List<File> zips) {
+		for (File file : folder.listFiles()) {
+			if (file.isDirectory()) {
+				find(file, zips);
+			} else if (file.getName().endsWith(".zip")) {
+				zips.add(file);
+			}
+		}
+	}
+
+	@Test
+	public void oneOfSomebodyElseIsCopiedAndRemovedButNotMoved()
+			throws IOException {
+		in(1);
+		Choosing choosing = drawer.choosing();
+		choosing.toggle(seen("mira/Tide", "Low tide"));
+		work();
+		assertEquals("Low tide", title());
+		assertOffers(true, true, true, false, true);
+		MaterialButton delete = view(R.id.choosing_delete);
+		assertEquals("Remove", delete.getText().toString());
+		assertFalse(view(R.id.choosing_rename).isShown());
+		// Two are not one ZIP, and one of mine is not removed with them.
+		choosing.toggle(seen("ada/Dunes", "Dunes"));
+		assertOffers(false, false, true, false, true);
+		choosing.toggle(browser.rows().stream().filter(row -> row.name()
+				.equals("s0.frag")).findFirst().orElseThrow());
+		assertOffers(false, false, false, false, false);
+		assertEquals("3 chosen", title());
+	}
+
+	private static Projects.Seen seen(String site, String name) {
+		return new Projects.Seen("other", ProjectPath.of("main.frag"), 1, 1,
+				ProjectSessions.Kind.COMMUNITY, name, site, null);
+	}
+
+	@Test
+	public void whatLiesElsewhereIsOnlyTakenOffTheList() throws IOException {
+		in(1);
+		Row place = new Row("content://elsewhere/tree", Row.Kind.FOLDER,
+				rows().get(0).picture(), "Elsewhere", null, 1, null,
+				Set.of(), Set.of(Row.Action.REMOVE, Row.Action.SHARE));
+		drawer.choosing().toggle(place);
+		assertOffers(false, true, false, false, true);
+		MaterialButton delete = view(R.id.choosing_delete);
+		assertEquals("Remove", delete.getText().toString());
+		assertEquals(screen.getString(R.string.nav_remove_from_list),
+				delete.getContentDescription().toString());
+	}
+}

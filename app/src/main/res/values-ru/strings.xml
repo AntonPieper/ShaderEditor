@@ -438,7 +438,6 @@
 	<string name="nav_holds_nothing">Пусто</string>
 	<string name="nav_main_shader">Главный шейдер</string>
 	<string name="nav_no_main_shader">Нет главного шейдера</string>
-	<string name="nav_show_files">Показать файлы</string>
 	<string name="nav_runs">Запускает %1$s</string>
 	<string name="nav_manifest_invalid">Ошибка: %1$s</string>
 	<string name="nav_cannot_open_size">Здесь не открыть · %1$s</string>
@@ -549,6 +548,10 @@
 	<string name="nav_moved_back">%1$s возвращено на место</string>
 	<string name="nav_move_not_undone">Перемещение %1$s не отменено: %2$s с тех пор изменился</string>
 	<string name="nav_cannot_delete">Не удалось удалить %1$s: %2$s</string>
+	<string name="nav_chosen">Выбрано: %d</string>
+	<string name="nav_choose">Выбрать</string>
+	<string name="nav_choose_end">Завершить выбор</string>
+	<string name="nav_move_chosen">Переместить</string>
 	<string name="nav_reading_by_several">Выясняется, какие файлы используют эти…</string>
 	<string name="nav_read_by_nothing_several">Больше нигде не используются.</string>
 	<string name="nav_read_by_unknown_several">Папка слишком большая, чтобы узнать, какие файлы используют эти</string>
@@ -1047,7 +1050,6 @@
 	<string name="share_missing_message">Не хватает или нельзя отправить:\n\n%s</string>
 	<string name="share_unticked_message">Не отмечено, но нужно отмеченному шейдеру:\n\n%s</string>
 	<string name="share_anyway">Всё равно поделиться</string>
-	<string name="nav_share_more">Поделиться…</string>
 	<string name="share_more_files">Добавить ещё файлы</string>
 	<string name="share_named">Поделиться: %1$s</string>
 	<string name="share_needed">Нужно для %1$s</string>

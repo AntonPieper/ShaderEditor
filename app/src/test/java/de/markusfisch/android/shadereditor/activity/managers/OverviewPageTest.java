@@ -26,7 +26,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -45,7 +44,6 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowChoreographer;
-import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
@@ -66,7 +64,6 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
-import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -587,19 +584,19 @@ public class OverviewPageTest {
 
 	// Android scrolls a row up to have room for a menu under it.
 	@Test
-	public void aMenuDoesNotMoveTheList() throws IOException {
+	public void choosingDoesNotMoveTheList() throws IOException {
 		start(60);
-		menusLeaveTheListAlone();
+		choosingLeavesTheListAlone();
 	}
 
 	@Test
-	public void aMenuDoesNotMoveTheDrawersList() throws IOException {
+	public void choosingDoesNotMoveTheListBeside() throws IOException {
 		start(60);
 		turn(true);
-		menusLeaveTheListAlone();
+		choosingLeavesTheListAlone();
 	}
 
-	private void menusLeaveTheListAlone() {
+	private void choosingLeavesTheListAlone() {
 		list();
 		int offset = rows().computeVerticalScrollOffset();
 		int row = first();
@@ -612,19 +609,18 @@ public class OverviewPageTest {
 			}
 			tile.performLongClick();
 			settle();
-			var menu = Shadows.shadowOf(RuntimeEnvironment
-					.getApplication()).getLatestPopupWindow();
-			shown |= menu != null && menu.isShowing();
+			shown |= view(R.id.choosing_foot).isShown();
 			assertEquals("row " + i, offset,
 					rows().computeVerticalScrollOffset());
 			assertEquals(row, first());
 			assertEquals(top, rows().getChildAt(0).getTop());
-			if (menu != null) {
-				menu.dismiss();
-			}
+			back();
 			settle();
+			assertEquals("row " + i, offset,
+					rows().computeVerticalScrollOffset());
+			assertAtList("still");
 		}
-		assertTrue("a menu", shown);
+		assertTrue("chosen", shown);
 	}
 
 	@Test
@@ -1250,10 +1246,7 @@ public class OverviewPageTest {
 			Row row = seen();
 			File file = new File(library, row.key());
 			assertTrue(row.key(), file.exists());
-			browser().folder().at(browser().level()).act(row,
-					Row.Action.DELETE);
-			settle();
-			((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+			Marking.delete(screen.get(), drawer(), row).getButton(
 					DialogInterface.BUTTON_POSITIVE).performClick();
 			Screens.until("Undo", () -> !file.exists() && undo() != null);
 			settle();
@@ -1291,11 +1284,8 @@ public class OverviewPageTest {
 				Bitmap.Config.ARGB_8888));
 		// The one the start made; another loose one would come in its place.
 		ProjectFileManager files = openFiles();
-		browser().folder().at(browser().level()).act(
-				row(files.file().getPath().toString()),
-				Row.Action.DELETE);
-		settle();
-		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+		Marking.delete(screen.get(), drawer(),
+				row(files.file().getPath().toString())).getButton(
 				DialogInterface.BUTTON_POSITIVE).performClick();
 		Screens.until("no file open", () ->
 				view(R.id.no_file).getVisibility() == View.VISIBLE);
@@ -2436,6 +2426,11 @@ public class OverviewPageTest {
 
 	private RecyclerView rows() {
 		return browser().list();
+	}
+
+	private NavigationDrawer drawer() {
+		return ReflectionHelpers.getField(ReflectionHelpers.<Object>getField(
+				screen.get(), "screen"), "drawer");
 	}
 
 	private FolderBrowser browser() {

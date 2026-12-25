@@ -424,7 +424,6 @@
 	<string name="nav_holds_nothing">Empty</string>
 	<string name="nav_main_shader">Main shader</string>
 	<string name="nav_no_main_shader">No main shader</string>
-	<string name="nav_show_files">Show files</string>
 	<string name="nav_runs">Runs %1$s</string>
 	<string name="nav_manifest_invalid">Not valid: %1$s</string>
 	<string name="nav_cannot_open_size">Cannot be opened here · %1$s</string>
@@ -530,6 +529,11 @@
 	<string name="nav_moved_back">%1$s moved back</string>
 	<string name="nav_move_not_undone">The move of %1$s is not undone: %2$s was changed since</string>
 	<string name="nav_cannot_delete">%1$s cannot be deleted: %2$s</string>
+	<string name="nav_chosen">%d chosen</string>
+	<string name="nav_choose">Choose</string>
+	<string name="nav_choose_end">Stop choosing</string>
+	<string name="nav_move_chosen">Move</string>
+	<string name="nav_git_hub" translatable="false">GitHub</string>
 	<string name="nav_reading_by_several">Looking up which files use these…</string>
 	<string name="nav_read_by_nothing_several">Nothing else uses them.</string>
 	<string name="nav_read_by_unknown_several">The folder is too large to look up which files use these</string>
@@ -989,7 +993,6 @@
 	<string name="share_missing_message">Missing, or cannot be sent:\n\n%s</string>
 	<string name="share_unticked_message">Not ticked, but a ticked shader reads it:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>
-	<string name="nav_share_more">Share…</string>
 	<string name="share_more_files">Include more files</string>
 	<string name="share_named">Share %1$s</string>
 	<string name="share_needed">Needed by %1$s</string>

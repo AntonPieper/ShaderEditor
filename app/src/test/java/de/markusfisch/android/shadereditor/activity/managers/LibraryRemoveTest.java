@@ -132,16 +132,6 @@ public class LibraryRemoveTest {
 		actions = new FolderActions(activity, holds,
 				new FolderActions.Host() {
 					@Override
-					public void open(@NonNull String key,
-							@NonNull ProjectPath path) {
-					}
-
-					@Override
-					public void share(@NonNull String key,
-							@NonNull ProjectPath folder) {
-					}
-
-					@Override
 					public void changed(@NonNull String key,
 							@NonNull ProjectPath path) {
 						changed[0] = true;

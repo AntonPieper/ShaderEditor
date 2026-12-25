@@ -3,19 +3,15 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
-import android.text.SpannableString;
 import android.text.format.Formatter;
-import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 
 import androidx.activity.result.ActivityResult;
@@ -29,10 +25,8 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.core.view.MenuCompat;
-import androidx.core.view.MenuItemCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -146,6 +140,10 @@ public class NavigationDrawer implements ShaderList {
 		void onShareFolder(@NonNull String key,
 				@Nullable ProjectPath folder);
 
+		/** Share what is at paths of key, called name. */
+		void onShare(@NonNull String key, @NonNull List<ProjectPath> paths,
+				@NonNull String name);
+
 		/** What runs is to be built again, though no text changed. */
 		void onReadOtherwise();
 
@@ -191,6 +189,7 @@ public class NavigationDrawer implements ShaderList {
 	private final Host host;
 	private final PagePanel panel;
 	private final FolderBrowser browser;
+	private final Choosing choosing;
 	@Nullable
 	private final GitDrawer git;
 	private final StorageRoot storageRoot;
@@ -335,20 +334,6 @@ public class NavigationDrawer implements ShaderList {
 		folderActions = new FolderActions(activity, holds,
 				new FolderActions.Host() {
 					@Override
-					public void open(@NonNull String key,
-							@NonNull ProjectPath path) {
-						if (host.onOpenFile(key, path, false, null, null)) {
-							close();
-						}
-					}
-
-					@Override
-					public void share(@NonNull String key,
-							@NonNull ProjectPath folder) {
-						shareFolder(key, folder);
-					}
-
-					@Override
 					public void changed(@NonNull String key,
 							@NonNull ProjectPath path) {
 						reread(key, path);
@@ -465,8 +450,7 @@ public class NavigationDrawer implements ShaderList {
 
 		panel.hold(this);
 		browser = new FolderBrowser(panel.view(), holds, listings, handler,
-				storageRoot, libraryRoot, opener(), folderActions::act,
-				browserHost());
+				storageRoot, libraryRoot, opener(), browserHost());
 		others = OtherShaders.of(activity, projects, this::tell, this::offer, () -> {
 			if (browser.listing() != null) {
 				browser.refresh();
@@ -481,6 +465,8 @@ public class NavigationDrawer implements ShaderList {
 		handler.post(() -> holds.onOffer(folderActions::sayOffered));
 		git = GitFeature.of(activity, holds, gitHost());
 		browser.setGit(git);
+		choosing = new Choosing(activity, panel, browser, holds, folderActions,
+				others, git, choosingHost());
 
 		Bundle state = activity.getSavedStateRegistry()
 				.consumeRestoredStateForKey(STATE);
@@ -532,6 +518,11 @@ public class NavigationDrawer implements ShaderList {
 		return browser;
 	}
 
+	@NonNull
+	Choosing choosing() {
+		return choosing;
+	}
+
 	/**
 	 * It begins to come into sight. Called before the keys come to it, as
 	 * what the code still does can take them.
@@ -559,6 +550,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 		reread();
 		loadRecent();
+		choosing.recheck();
 	}
 
 	/**
@@ -724,6 +716,7 @@ public class NavigationDrawer implements ShaderList {
 	public void loadShadersAsync() {
 		libraryRoot.readPictures();
 		loadRecent();
+		choosing.recheck();
 		rowFiles.reread();
 		if (browser.folder() != null) {
 			// Every resume, also after a turn: the level shown keeps its
@@ -956,6 +949,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 		// Last opened has the new names too.
 		Runnable read = () -> {
+			choosing.recheck();
 			if (folder != null) {
 				reread();
 			}
@@ -1022,6 +1016,7 @@ public class NavigationDrawer implements ShaderList {
 		if (sheet != null) {
 			sheet.dismiss();
 		}
+		choosing.destroy();
 		imageSheets.dismiss();
 		if (readmeSheet != null) {
 			readmeSheet.dismiss();
@@ -1086,6 +1081,63 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	@NonNull
+	private Choosing.Host choosingHost() {
+		return new Choosing.Host() {
+			@Override
+			public void whole(@NonNull AboutMenu.Entry entry,
+					@NonNull Projects.Whole whole) {
+				host.onWhole(entry, whole);
+			}
+
+			@Override
+			public void shareFolder(@NonNull String key,
+					@Nullable ProjectPath folder) {
+				NavigationDrawer.this.shareFolder(key, folder);
+			}
+
+			@Override
+			public void share(@NonNull String key,
+					@NonNull List<ProjectPath> paths, @NonNull String name) {
+				host.onShare(key, paths, name);
+			}
+
+			@Override
+			public void removePlaces(@NonNull List<String> keys,
+					@NonNull String name) {
+				remove(keys, name);
+			}
+
+			@Override
+			public void removeKept(@NonNull List<String> ids) {
+				removeVersions(ids, 0, new ArrayList<>());
+			}
+
+			@Override
+			public void tell(@NonNull String message) {
+				NavigationDrawer.this.tell(message);
+			}
+		};
+	}
+
+	private void removeVersions(@NonNull List<String> ids, int i,
+			@NonNull List<CommunityShaders.Versions> held) {
+		if (others == null || destroyed) {
+			return;
+		} else if (i < ids.size()) {
+			others.versions(ids.get(i), versions -> {
+				if (versions != null) {
+					held.add(versions);
+				}
+				removeVersions(ids, i + 1, held);
+			});
+		} else if (ids.size() == 1 && held.size() == 1) {
+			remove(held.get(0));
+		} else if (!held.isEmpty()) {
+			removeAll(held);
+		}
+	}
+
+	@NonNull
 	private FolderBrowser.Host browserHost() {
 		return new FolderBrowser.Host() {
 			@Override
@@ -1103,6 +1155,10 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void onGo(@NonNull Level to) {
 				guessed = false;
+				// Null while it is made.
+				if (choosing != null) {
+					choosing.onGo(to);
+				}
 			}
 
 			// Out of sight it moves by itself: the row over the code is what
@@ -1142,11 +1198,6 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
-			public void onLongPress(@NonNull Item item, @NonNull View view) {
-				showRowMenu(item, view);
-			}
-
-			@Override
 			public void onNotice(@NonNull Notice.Action action) {
 				FolderSource folder = browser.folder();
 				if (action == Notice.Action.NEW_SHADER) {
@@ -1158,7 +1209,7 @@ public class NavigationDrawer implements ShaderList {
 				} else if (action == Notice.Action.CHOOSE_AGAIN) {
 					pick(!folder.isFile(), folder.uri());
 				} else if (action == Notice.Action.REMOVE) {
-					remove(folder.key(), folder.name());
+					remove(List.of(folder.key()), folder.name());
 				}
 			}
 		};
@@ -1409,12 +1460,18 @@ public class NavigationDrawer implements ShaderList {
 
 	// Removing only takes it from the top; the question says when
 	// unsaved text stays behind.
-	private void remove(@NonNull String key, @NonNull String name) {
+	private void remove(@NonNull List<String> keys, @NonNull String name) {
 		try {
 			executor.execute(() -> {
-				int unsaved = projects.sessions().unsaved(key).size();
+				int all = 0;
 				// Not listed is not none: then the question says so.
-				boolean unread = projects.sessions().unread(key);
+				boolean unlisted = false;
+				for (String key : keys) {
+					all += projects.sessions().unsaved(key).size();
+					unlisted |= projects.sessions().unread(key);
+				}
+				int unsaved = all;
+				boolean unread = unlisted;
 				handler.post(() -> {
 					if (!isActivityAlive()) {
 						return;
@@ -1424,7 +1481,11 @@ public class NavigationDrawer implements ShaderList {
 									.setTitle(activity.getString(
 											R.string.nav_remove_title, name))
 									.setPositiveButton(R.string.nav_remove,
-											(d, which) -> removeNow(key))
+											(d, which) -> {
+												for (String key : keys) {
+													removeNow(key);
+												}
+											})
 									.setNegativeButton(
 											android.R.string.cancel, null);
 					if (unsaved > 0) {
@@ -2135,6 +2196,7 @@ public class NavigationDrawer implements ShaderList {
 			folder.reread(Item.Place.file(key, path.toString()).level());
 		}
 		loadRecent();
+		choosing.recheck();
 	}
 
 	// Reload where it does something; in "On this phone" what removes all.
@@ -2161,6 +2223,10 @@ public class NavigationDrawer implements ShaderList {
 			// Above the rest, set apart from it.
 			git.addActions(items, null, browser.level());
 		}
+		if (browser.listing().size() > 0) {
+			items.add(Menu.NONE, R.string.nav_choose, Menu.NONE,
+					R.string.nav_choose);
+		}
 		if (browser.listing().bar() != Listing.Bar.SEARCH) {
 			addOpen(items);
 		}
@@ -2182,6 +2248,8 @@ public class NavigationDrawer implements ShaderList {
 			if (item.getItemId() == R.string.settings) {
 				close();
 				host.onSettings();
+			} else if (item.getItemId() == R.string.nav_choose) {
+				choosing.begin();
 			} else if (item.getItemId() == R.string.nav_remove_all) {
 				removeAll(held);
 			} else if (!open(item.getItemId())) {
@@ -2284,86 +2352,12 @@ public class NavigationDrawer implements ShaderList {
 		return true;
 	}
 
-	private void showRowMenu(@NonNull Item item, @NonNull View view) {
-		Row row = item.row();
-		if (row.actions().contains(Row.Action.ABOUT)) {
-			// An example is where a tap goes, also from a search.
-			String id = Others.id(row.key());
-			Item.Place example = id == null ? browser.placeOf(row) : null;
-			String name = example != null
-					? Others.example(example.key())
-					: null;
-			about(example == null ? id : name != null ? EXAMPLE + name : null,
-					example, null, false);
-			return;
-		} else if (row.actions().isEmpty()) {
-			return;
-		}
-		PopupMenu popup = new PopupMenu(panel.view().getContext(), view,
-				Gravity.END);
-		popup.setForceShowIcon(true);
-		Menu rowMenu = popup.getMenu();
-		// Delete is set apart, in its own group, and in the error colour.
-		MenuCompat.setGroupDividerEnabled(rowMenu, true);
-		for (Row.Action action : row.actions()) {
-			switch (action) {
-				case SHOW_FILES -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_show_files)
-						.setIcon(R.drawable.ic_folder);
-				case RUN -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_run_this_file)
-						.setIcon(R.drawable.ic_play_arrow);
-				case RENAME -> {
-					rowMenu.add(Menu.NONE, action.ordinal(), Menu.NONE,
-							R.string.nav_rename).setIcon(R.drawable.ic_edit);
-					if (row.kind() == Row.Kind.FOLDER && git != null &&
-							browser.folder() != null &&
-							projects.isLibrary(browser.folder().key())) {
-						git.addActions(rowMenu, row.key(), browser.level());
-					}
-				}
-				case SHARE -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_share_more)
-						.setIcon(R.drawable.ic_share);
-				case MOVE -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_move)
-						.setIcon(R.drawable.ic_file_move);
-				case SAVE_COPY -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.duplicate_shader)
-						.setIcon(R.drawable.ic_content_copy);
-				case DELETE -> addDestructive(rowMenu, action.ordinal(),
-						R.string.nav_delete, R.drawable.ic_delete);
-				case REMOVE -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_remove_from_list);
-			}
-		}
-		popup.setOnMenuItemClickListener(menuItem -> {
-			Row.Action action = Row.Action.values()[menuItem.getItemId()];
-			if (action == Row.Action.SHOW_FILES) {
-				browser.go(row.enters());
-			} else if (action == Row.Action.REMOVE) {
-				remove(row.key(), row.name());
-			} else if (action == Row.Action.SHARE &&
-					row.actions().contains(Row.Action.REMOVE)) {
-				// A folder opened from elsewhere, told by its key.
-				shareFolder(row.key(), null);
-			} else {
-				source().act(row, action);
-			}
-			return true;
-		});
-		browser.stay(popup::show);
-	}
-
 	/**
-	 * The menu of the shader the site knows by id, the same from a long
-	 * press and from the toolbar: an example of the app's own at example,
-	 * else one of somebody else; version is the checksum of the ZIP of
-	 * the one open, whose licence is the list's only where its entry is
-	 * of that ZIP, else null. ofOpen: asked from the shader that is open,
-	 * as the toolbar asks. Save a copy of the one open, so asked or its
-	 * row, is the editor's, of what it shows. An id without its author is
-	 * no shader of the site.
+	 * The menu of the shader open, which the site knows by id: an example
+	 * of the app's own at example, else one of somebody else; version is
+	 * the checksum of its ZIP, whose licence is the list's only where its
+	 * entry is of that ZIP, else null. Save a copy is the editor's, of
+	 * what it shows. An id without its author is no shader of the site.
 	 */
 	void about(@Nullable String id, @Nullable Item.Place example,
 			@Nullable String version, boolean ofOpen) {
@@ -2655,16 +2649,6 @@ public class NavigationDrawer implements ShaderList {
 				? Level.root(key)
 				: Level.folder(key, folder));
 		panel.open();
-	}
-
-	private void addDestructive(@NonNull Menu menu, int id, int title,
-			int icon) {
-		int error = MaterialColors.getColor(panel.view(),
-				androidx.appcompat.R.attr.colorError);
-		SpannableString text = new SpannableString(activity.getString(title));
-		text.setSpan(new ForegroundColorSpan(error), 0, text.length(), 0);
-		MenuItem item = menu.add(1, id, Menu.NONE, text).setIcon(icon);
-		MenuItemCompat.setIconTintList(item, ColorStateList.valueOf(error));
 	}
 
 	private void tell(@NonNull String message) {

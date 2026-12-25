@@ -1857,18 +1857,35 @@ public final class OpenProject {
 	 */
 	public void shareList(Builtins builtins, ProjectPath folder,
 			ProjectPath entry, OwnNumbers.Source numbers, Listed done) {
+		ProjectPath runs = running;
+		list((files, edited) -> ShareList.of(files, folder, entry, runs,
+				edited, numbers, builtins), done);
+	}
+
+	/** See {@link ShareList#ofAll}. */
+	public void shareAll(Builtins builtins, List<ProjectPath> paths,
+			OwnNumbers.Source numbers, Listed done) {
+		list((files, edited) -> ShareList.ofAll(files, paths, numbers,
+				builtins), done);
+	}
+
+	private interface Listing {
+		ShareList of(ProjectStore files, Set<ProjectPath> edited)
+				throws IOException;
+	}
+
+	private void list(Listing lists, Listed done) {
 		beforeReading();
 		Map<ProjectPath, Text> texts = snapshot();
 		Set<ProjectPath> journaled = journaled();
-		ProjectPath runs = running;
 		anyWorker.execute(() -> {
 			ShareList list = null;
 			String problem = null;
 			try {
 				Set<ProjectPath> edited = new HashSet<>(texts.keySet());
 				edited.addAll(journaled);
-				list = ShareList.of(new Edited(texts, journaled, true, store),
-						folder, entry, runs, edited, numbers, builtins);
+				list = lists.of(new Edited(texts, journaled, true, store),
+						edited);
 			} catch (IOException e) {
 				problem = e.getMessage();
 			} catch (OutOfMemoryError e) {

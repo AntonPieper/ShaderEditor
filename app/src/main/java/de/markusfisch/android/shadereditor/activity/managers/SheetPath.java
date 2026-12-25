@@ -250,7 +250,8 @@ final class SheetPath {
 		state.setAlpha(grows ? 1 - between(0, .3f, p) : 1);
 		float there = between(.7f, 1, q);
 		// The keyboard stands in its place while one searches.
-		boolean bars = grows ? p < .4f : there > 0 && !page.isTyping();
+		boolean bars = grows ? p < .4f : there > 0 && !page.isTyping() &&
+				(beside || !page.isChoosing());
 		bar.setAlpha(grows ? 1 : there);
 		layLit(grows ? 0 : p);
 		show(bar, bars);

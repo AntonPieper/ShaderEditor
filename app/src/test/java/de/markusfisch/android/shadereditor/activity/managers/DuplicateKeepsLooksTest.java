@@ -11,6 +11,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -63,10 +64,7 @@ public class DuplicateKeepsLooksTest {
 		Row row = browser.rows().stream()
 				.filter(one -> one.name().equals("Glow.frag"))
 				.findFirst().get();
-		FolderActions actions =
-				ReflectionHelpers.getField(drawer, "folderActions");
-		actions.act(browser.folder(), browser.level(), row,
-				Row.Action.SAVE_COPY);
+		Marking.press(activity, drawer, row, R.id.choosing_copy);
 		File copy = new File(UserFilesProvider.getUserFilesDir(activity),
 				"fx/Glow copy.frag");
 		until("the copy", copy::isFile);

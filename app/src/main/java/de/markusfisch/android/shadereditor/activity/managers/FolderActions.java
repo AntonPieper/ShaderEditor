@@ -50,12 +50,6 @@ import de.markusfisch.android.shadereditor.widget.RenameDialog;
 final class FolderActions {
 	/** What the drawer does for the actions. */
 	interface Host {
-		/** Show the file at path of key in the editor. */
-		void open(@NonNull String key, @NonNull ProjectPath path);
-
-		/** Choose what to share of folder of key. */
-		void share(@NonNull String key, @NonNull ProjectPath folder);
-
 		/** The folder that holds path changed. */
 		void changed(@NonNull String key, @NonNull ProjectPath path);
 
@@ -109,6 +103,7 @@ final class FolderActions {
 		moving = new MovingFiles(activity, holds, this, host);
 	}
 
+	/** Rename or delete the file or folder of row in the folder of source. */
 	void act(@NonNull FolderSource source, @NonNull Level level,
 			@NonNull Row row, @NonNull Row.Action action) {
 		OpenProject project = source.project();
@@ -119,13 +114,6 @@ final class FolderActions {
 		ProjectPath path = parsed.value();
 		String key = source.key();
 		switch (action) {
-			case RUN -> {
-				project.runThisFile(path);
-				host.open(key, path);
-			}
-			case SHARE -> host.share(key, path);
-			case SAVE_COPY -> saveCopies(key, project, List.of(path));
-			case MOVE -> move(key, project, List.of(path), level);
 			case RENAME -> rename(key, project, path,
 					source.namesBeside(path), row.kind() == Row.Kind.FOLDER
 							? both(row, path) : null);

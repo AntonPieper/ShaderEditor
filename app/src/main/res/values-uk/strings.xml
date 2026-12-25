@@ -438,7 +438,6 @@
 	<string name="nav_holds_nothing">Порожньо</string>
 	<string name="nav_main_shader">Головний шейдер</string>
 	<string name="nav_no_main_shader">Немає головного шейдера</string>
-	<string name="nav_show_files">Показати файли</string>
 	<string name="nav_runs">Запускає %1$s</string>
 	<string name="nav_manifest_invalid">Помилка: %1$s</string>
 	<string name="nav_cannot_open_size">Тут не відкрити · %1$s</string>
@@ -549,6 +548,10 @@
 	<string name="nav_moved_back">%1$s повернуто на місце</string>
 	<string name="nav_move_not_undone">Переміщення %1$s не скасовано: %2$s відтоді змінено</string>
 	<string name="nav_cannot_delete">Не вдалося видалити %1$s: %2$s</string>
+	<string name="nav_chosen">Вибрано: %d</string>
+	<string name="nav_choose">Вибрати</string>
+	<string name="nav_choose_end">Завершити вибір</string>
+	<string name="nav_move_chosen">Перемістити</string>
 	<string name="nav_reading_by_several">З’ясовується, які файли використовують ці…</string>
 	<string name="nav_read_by_nothing_several">Більше ніде не використовуються.</string>
 	<string name="nav_read_by_unknown_several">Папка завелика, щоб дізнатися, які файли використовують ці</string>
@@ -1047,7 +1050,6 @@
 	<string name="share_missing_message">Бракує або не можна надіслати:\n\n%s</string>
 	<string name="share_unticked_message">Не позначено, але потрібно позначеному шейдеру:\n\n%s</string>
 	<string name="share_anyway">Усе одно поділитися</string>
-	<string name="nav_share_more">Поділитися…</string>
 	<string name="share_more_files">Додати ще файли</string>
 	<string name="share_named">Поділитися: %1$s</string>
 	<string name="share_needed">Потрібно для %1$s</string>

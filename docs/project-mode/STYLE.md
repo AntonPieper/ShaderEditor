@@ -542,7 +542,7 @@ Two. Everything else is decided (last section).
 | Corner | In the recommended frames until now | In the first built drawer |
 | --- | --- | --- |
 | Square | Status bar and toolbar, code and gutter, extra-keys row, drawer panel, line marks, conflict bar, dividers | Toolbar, panel, header, bottom bar |
-| 4 dp | Menu, outlined text field, snackbar | Row menu, drawer menu |
+| 4 dp | Menu, outlined text field, snackbar | Drawer menu |
 | 6 dp | Shader pictures | – |
 | 8 dp | Tab key, the image in the image sheet | Shader pictures |
 | 12 dp | Selected row, keys | – |

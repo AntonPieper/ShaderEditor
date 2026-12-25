@@ -18,6 +18,7 @@ import android.text.style.ForegroundColorSpan;
 import android.util.DisplayMetrics;
 import android.util.LruCache;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -81,8 +82,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	public interface Listener {
 		void onTap(@NonNull Item item);
 
-		void onLongPress(@NonNull Item item, @NonNull View view);
-
 		void onNewShader();
 
 		void onShowExamples();
@@ -100,6 +99,20 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		/** What stands at the end of a heading to go on was tapped. */
 		default void onLink() {
 		}
+	}
+
+	/** Which rows are chosen, while some are. */
+	public interface Choice {
+		/** Whether a tap chooses, and opens nothing. */
+		boolean isOn();
+
+		/** Whether row is something one can choose. */
+		boolean can(@NonNull Row row);
+
+		boolean has(@NonNull Row row);
+
+		/** Choose row, or no longer; the first turns it on. */
+		void toggle(@NonNull Row row);
 	}
 
 	/**
@@ -155,6 +168,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private final Listener listener;
 	@Nullable
 	private Images images;
+	@Nullable
+	private Choice choice;
 	private final LruCache<Decoded, Bitmap> bitmaps;
 	// Those that were read and are no picture, as one cut short.
 	private final Set<Shot> lost = new HashSet<>();
@@ -194,10 +209,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		this.listener = listener;
 	}
 
-	// A line with pictures that are read for it.
+	// A line that changes while it stands, mostly as its pictures are read.
 	private interface Pictured {
 		// Asks for those that are not there.
-		void askAgain();
+		default void askAgain() {
+		}
+
+		// Shows whether it is chosen, or cannot be while others are.
+		void bindChoice();
 	}
 
 	/** A picture and how it is decoded: as kept for a tile, else small. */
@@ -235,6 +254,22 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	/** Takes what reads the images rows stand for. */
 	public void setImages(@Nullable Images images) {
 		this.images = images;
+	}
+
+	/** Takes what knows which rows are chosen; else none can be. */
+	public void setChoice(@Nullable Choice choice) {
+		this.choice = choice;
+	}
+
+	/** Others are chosen now. The rows stay, and nothing is laid out. */
+	public void choiceChanged() {
+		for (Pictured line : bound) {
+			line.bindChoice();
+		}
+	}
+
+	private boolean isChoosing() {
+		return choice != null && choice.isOn();
 	}
 
 	@Override
@@ -876,6 +911,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			itemView.setClickable(!heading);
 			itemView.setFocusable(!heading);
 			ViewCompat.setScreenReaderFocusable(itemView, true);
+			bindChoice();
+		}
+
+		// It leads away from those chosen.
+		@Override
+		public void bindChoice() {
+			itemView.setEnabled(!isChoosing());
+			itemView.setAlpha(isChoosing() ? .38f : 1);
 		}
 
 		// One that does not come with the app stands once it is loaded.
@@ -924,7 +967,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						orderBottom + 2 * over - orderTop);
 	}
 
-	private final class HeadingHolder extends RecyclerView.ViewHolder {
+	private final class HeadingHolder extends RecyclerView.ViewHolder
+			implements Pictured {
 		private final TextView heading;
 		private final TextView order;
 		// Whether what stands at the end goes on, not chooses the order.
@@ -1014,7 +1058,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					- itemView.getPaddingEnd();
 		}
 
+		@Override
+		public void bindChoice() {
+			order.setEnabled(!isChoosing());
+			order.setAlpha(isChoosing() ? .38f : 1);
+		}
+
 		private void bind(@NonNull Item item) {
+			bound.add(this);
+			bindChoice();
 			heading.setText(text(item));
 			link = item.link() != null;
 			boolean chooses = link || item.ordered() &&
@@ -1179,6 +1231,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final View readOnly;
 		private final View running;
 		private final View kept;
+		private final View chosen;
 		@Nullable
 		private final ImageView enters;
 		private Item item;
@@ -1207,11 +1260,84 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			running = view.findViewById(R.id.navigation_running);
 			kept = view.findViewById(R.id.navigation_kept);
 			enters = view.findViewById(R.id.navigation_enters);
-			view.setOnClickListener(v -> listener.onTap(item));
-			view.setOnLongClickListener(v -> {
-				listener.onLongPress(item, v);
+			chosen = view.findViewById(R.id.navigation_chosen);
+			view.setOnClickListener(v -> {
+				if (!isChoosing() || item.row().kind() == Row.Kind.MORE) {
+					listener.onTap(item);
+				} else if (choice.can(item.row())) {
+					choice.toggle(item.row());
+				}
+			});
+			view.setOnLongClickListener(v -> choose());
+			// Return opens it as a tap does; Space chooses, as in any list
+			// of files.
+			view.setOnKeyListener((v, code, event) -> {
+				if (code != KeyEvent.KEYCODE_SPACE || !v.isLongClickable()) {
+					return false;
+				} else if (event.getAction() == KeyEvent.ACTION_DOWN &&
+						event.getRepeatCount() == 0) {
+					choose();
+				}
 				return true;
 			});
+			ViewCompat.setAccessibilityDelegate(view,
+					new AccessibilityDelegateCompat() {
+						@Override
+						public void onInitializeAccessibilityNodeInfo(
+								@NonNull View host,
+								@NonNull AccessibilityNodeInfoCompat info) {
+							super.onInitializeAccessibilityNodeInfo(host,
+									info);
+							if (host.isLongClickable()) {
+								sayChoice(host, info);
+							}
+						}
+					});
+		}
+
+		private boolean choose() {
+			boolean can = choice != null && choice.can(item.row());
+			if (can) {
+				choice.toggle(item.row());
+			}
+			return can;
+		}
+
+		private void sayChoice(@NonNull View host,
+				@NonNull AccessibilityNodeInfoCompat info) {
+			info.addAction(new AccessibilityNodeInfoCompat
+					.AccessibilityActionCompat(
+							AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+							host.getContext().getString(
+									R.string.nav_choose)));
+			info.setCheckable(isChoosing());
+			info.setChecked(isChoosing() && choice.has(item.row()));
+		}
+
+		@Override
+		public void bindChoice() {
+			Row row = item.row();
+			boolean on = isChoosing() && row.kind() != Row.Kind.MORE;
+			boolean can = choice != null && choice.can(row);
+			boolean has = on && can && choice.has(row);
+			// Which one is open does not matter then, and looks as chosen.
+			itemView.setSelected(item.selected() && !on);
+			chosen.setVisibility(on && can ? View.VISIBLE : View.GONE);
+			chosen.setActivated(has);
+			if (place != null) {
+				place.setChosen(has);
+			}
+			// TalkBack says that a row that does nothing is disabled, and
+			// offers a long press only where it chooses.
+			itemView.setEnabled(on ? can : item.tap() != Tap.NOTHING);
+			itemView.setLongClickable(can);
+			// What cannot be opened is dimmed, its picture and marks too,
+			// and what cannot be chosen while others are.
+			ViewGroup parts = (ViewGroup) itemView;
+			for (int i = 0; i < parts.getChildCount(); ++i) {
+				parts.getChildAt(i).setAlpha(row.picture().dim() ||
+						on && !can ? 0.38f : 1f);
+			}
 		}
 
 		// Reads the image row stands for, which this line shows. Bound again
@@ -1246,21 +1372,12 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			bound.add(this);
 			this.item = item;
 			Row row = item.row();
-			itemView.setSelected(item.selected());
-			// TalkBack says that a row that does nothing is disabled, and
-			// offers a long press only where there is a menu.
-			itemView.setEnabled(item.tap() != Tap.NOTHING);
-			itemView.setLongClickable(!row.actions().isEmpty());
 			if (place != null) {
 				bindTile(place, item, row);
 			} else {
 				bindRow(item, row);
 			}
-			// What cannot be opened is dimmed, its picture and marks too.
-			ViewGroup parts = (ViewGroup) itemView;
-			for (int i = 0; i < parts.getChildCount(); ++i) {
-				parts.getChildAt(i).setAlpha(row.picture().dim() ? 0.38f : 1f);
-			}
+			bindChoice();
 			unsaved.setVisibility(visibleIf(item, Row.Mark.UNSAVED));
 			outside.setVisibility(visibleIf(item, Row.Mark.CHANGED_OUTSIDE));
 			wallpaper.setVisibility(visibleIf(item, Row.Mark.WALLPAPER));
