@@ -1406,9 +1406,19 @@ public final class ShaderEngine {
 	}
 
 	public void pointer(@NonNull Touch touch) {
+		post(touch, false);
+	}
+
+	// Any thread. The lift of a touch that was handed on only as it
+	// lifted: a frame still sees its finger.
+	public void lifted(@NonNull Touch touch) {
+		post(touch, true);
+	}
+
+	private void post(@NonNull Touch touch, boolean late) {
 		// A picture that stands does not see a touch, so it asks nothing.
 		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
-				framed);
+				framed, late);
 		changed(Change.TOUCH);
 		if (waits) {
 			// Also where nothing else would draw the frame.

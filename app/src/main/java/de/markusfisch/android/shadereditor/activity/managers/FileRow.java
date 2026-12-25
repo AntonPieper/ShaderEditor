@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
+import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -8,28 +10,38 @@ import android.widget.Button;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
+import androidx.appcompat.widget.ListPopupWindow;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
+
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * The files of the shader that runs, as a row that scrolls at the bottom
  * while the code is read: the shader first, the one in the editor marked,
  * and "+" for a new one at the end, see {@link RowFiles}. With one file
- * and nothing to add there is no row.
+ * and nothing to add there is no row. A file held, or the open one
+ * tapped, shows its menu; without a row, holding the name in the bar does.
  */
 final class FileRow {
-	/** name is with its ending, and with folders where two are the same. */
+	/**
+	 * name is with its ending, and with folders where two are the same;
+	 * menu says whether there is something to do with the file.
+	 */
 	record Entry(@NonNull ProjectPath path, @NonNull String name,
-			boolean selected, boolean unsaved) {
+			boolean selected, boolean unsaved, boolean menu) {
 	}
 
 	@NonNull
@@ -46,6 +58,14 @@ final class FileRow {
 	private boolean adds;
 	// Whether the code is read, with nothing else in its place.
 	private boolean reading;
+	private OpenProject project;
+	// The menu up, and whether it is by the name in the bar.
+	@Nullable
+	private ListPopupWindow menu;
+	private boolean atName;
+	// The name in the bar, which has the menu where there is no row.
+	@Nullable
+	private View name;
 
 	FileRow(@NonNull View root) {
 		row = root.findViewById(R.id.file_row);
@@ -69,16 +89,97 @@ final class FileRow {
 		row.setVisibility(reading && entries.size() + (adds ? 1 : 0) > 1
 				? View.VISIBLE
 				: View.GONE);
+		if (!shows() && !atName) {
+			dismissMenu();
+		}
 	}
 
 	boolean shows() {
 		return row.getVisibility() == View.VISIBLE;
 	}
 
+	/** Take the name in the bar, to hold where there is no row. */
+	void setName(@NonNull View name) {
+		this.name = name;
+		name.setOnLongClickListener(v -> {
+			if (!alone() || !showMenu(v, entries.get(0).path())) {
+				return false;
+			}
+			// The finger still down does not pull the sheet.
+			v.getParent().requestDisallowInterceptTouchEvent(true);
+			return true;
+		});
+		name.setLongClickable(false);
+		ViewCompat.setAccessibilityDelegate(name,
+				new AccessibilityDelegateCompat() {
+					@Override
+					public void onInitializeAccessibilityNodeInfo(
+							@NonNull View host,
+							@NonNull AccessibilityNodeInfoCompat info) {
+						super.onInitializeAccessibilityNodeInfo(host, info);
+						addActions(info, nameActs());
+					}
+
+					@Override
+					public boolean performAccessibilityAction(
+							@NonNull View host, int action,
+							@Nullable Bundle args) {
+						return run(nameActs(), action) || super
+								.performAccessibilityAction(host, action, args);
+					}
+				});
+	}
+
+	// One file and nothing to add: there is no row for it.
+	private boolean alone() {
+		return entries.size() == 1 && !adds;
+	}
+
+	@NonNull
+	private List<Act> nameActs() {
+		return alone() ? flat(entries.get(0).path()) : List.of();
+	}
+
+	@NonNull
+	private List<Act> flat(@NonNull ProjectPath path) {
+		List<Act> all = new ArrayList<>();
+		if (files != null) {
+			for (List<Act> group : files.acts(path, alone())) {
+				all.addAll(group);
+			}
+		}
+		return all;
+	}
+
+	private static void addActions(@NonNull AccessibilityNodeInfoCompat info,
+			@NonNull List<Act> acts) {
+		for (Act act : acts) {
+			info.addAction(new AccessibilityNodeInfoCompat
+					.AccessibilityActionCompat(act.icon(), act.title()));
+		}
+	}
+
+	private boolean run(@NonNull List<Act> acts, int action) {
+		for (Act act : acts) {
+			if (act.icon() == action && act.run() != null) {
+				if (files != null) {
+					files.stay();
+				}
+				act.run().run();
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// In the order of the row, the shader first.
 	void show(@NonNull List<Entry> entries, @NonNull RowFiles files) {
 		List<Entry> was = this.entries;
-		boolean same = adds == files.adds() && was.size() == entries.size();
+		// Another project may have files of the same names.
+		OpenProject in = files.project();
+		boolean same = in == project && adds == files.adds() &&
+				was.size() == entries.size();
+		project = in;
 		this.files = files;
 		this.entries = entries;
 		adds = files.adds();
@@ -87,6 +188,9 @@ final class FileRow {
 		}
 		int selected = selected(entries);
 		if (!same) {
+			// Its file may be gone or called otherwise, and its place is
+			// another's.
+			dismissMenu();
 			adapter.notifyDataSetChanged();
 		} else {
 			for (int i = 0; i < was.size(); ++i) {
@@ -95,11 +199,63 @@ final class FileRow {
 				}
 			}
 		}
+		if (name != null) {
+			name.setLongClickable(alone() && entries.get(0).menu());
+		}
 		if (selected > -1 && (!same || selected != selected(was))) {
 			// Also one that scrolled out of the row.
 			list.scrollToPosition(selected);
 		}
 		setReading(reading);
+	}
+
+	void dismissMenu() {
+		if (menu != null) {
+			menu.dismiss();
+			menu = null;
+		}
+		atName = false;
+	}
+
+	/**
+	 * The Menu key of a keyboard shows that of the open file; whether the
+	 * row takes it.
+	 */
+	boolean menuKey(@NonNull KeyEvent event) {
+		int at = selected(entries);
+		// Find and the keyboard hide the name.
+		boolean alone = alone() && name != null && name.isShown();
+		if (!shows() && !alone || at < 0 || !entries.get(at).menu()) {
+			return false;
+		}
+		if (event.getAction() == KeyEvent.ACTION_UP) {
+			RecyclerView.ViewHolder holder =
+					list.findViewHolderForAdapterPosition(at);
+			showMenu(alone ? name : holder != null ? holder.itemView : row,
+					entries.get(at).path());
+		}
+		return true;
+	}
+
+	private boolean showMenu(@NonNull View anchor, @NonNull ProjectPath path) {
+		if (files == null) {
+			return false;
+		}
+		List<List<Act>> acts = files.acts(path, alone());
+		if (acts.isEmpty()) {
+			return false;
+		}
+		dismissMenu();
+		files.stay();
+		ListPopupWindow shown = ActMenu.show(anchor, acts);
+		shown.setOnDismissListener(() -> {
+			if (menu == shown) {
+				menu = null;
+			}
+		});
+		menu = shown;
+		atName = anchor == name;
+		return true;
 	}
 
 	private static int selected(@NonNull List<Entry> entries) {
@@ -126,6 +282,14 @@ final class FileRow {
 		}
 	}
 
+	@NonNull
+	private List<Act> acts(@NonNull Holder holder) {
+		int at = holder.getBindingAdapterPosition();
+		return at >= 0 && at < entries.size()
+				? flat(entries.get(at).path())
+				: List.of();
+	}
+
 	private final class Files extends RecyclerView.Adapter<Holder> {
 		@Override
 		public int getItemCount() {
@@ -149,11 +313,23 @@ final class FileRow {
 				int at = holder.getBindingAdapterPosition();
 				if (files == null || at < 0) {
 					return;
-				} else if (at < entries.size()) {
-					files.open(entries.get(at).path());
-				} else {
+				} else if (at >= entries.size()) {
 					files.add();
+				} else if (!entries.get(at).selected() ||
+						!showMenu(v, entries.get(at).path())) {
+					files.open(entries.get(at).path());
 				}
+			});
+			// A finger that moves before is the row's, which scrolls.
+			holder.itemView.setOnLongClickListener(v -> {
+				int at = holder.getBindingAdapterPosition();
+				if (at < 0 || at >= entries.size() ||
+						!showMenu(v, entries.get(at).path())) {
+					return false;
+				}
+				// The finger still down moves nothing under the menu.
+				v.getParent().requestDisallowInterceptTouchEvent(true);
+				return true;
 			});
 			ViewCompat.setAccessibilityDelegate(holder.itemView,
 					new AccessibilityDelegateCompat() {
@@ -169,6 +345,16 @@ final class FileRow {
 											0, 1, holder
 													.getBindingAdapterPosition(),
 											1, false, host.isSelected()));
+							addActions(info, acts(holder));
+						}
+
+						@Override
+						public boolean performAccessibilityAction(
+								@NonNull View host, int action,
+								@Nullable Bundle args) {
+							return run(acts(holder), action) || super
+									.performAccessibilityAction(host, action,
+											args);
 						}
 					});
 			return holder;
@@ -192,6 +378,11 @@ final class FileRow {
 							context.getString(R.string.unsaved_changes)
 					: entry.name());
 			item.setSelected(entry.selected());
+			// Says that a tap on the open file has more.
+			((MaterialButton) item).setIcon(entry.selected() && entry.menu()
+					? AppCompatResources.getDrawable(context,
+							R.drawable.ic_arrow_drop_down_small)
+					: null);
 		}
 	}
 }

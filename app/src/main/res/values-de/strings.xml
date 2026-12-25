@@ -516,6 +516,7 @@
 	<string name="nav_cannot_change_folder">In diesem Ordner lässt sich nichts erstellen</string>
 	<string name="nav_run_this_file">Diese Datei ausführen</string>
 	<string name="nav_new_file_here">Neue Datei hier</string>
+	<string name="nav_file_created">%1$s angelegt</string>
 	<string name="nav_delete_folder">Der ganze Inhalt wird mitgelöscht.</string>
 	<string name="nav_delete_no_undo">Das lässt sich nicht rückgängig machen.</string>
 	<string name="nav_used_by">%s läuft und verwendet diese Datei.</string>
@@ -1008,6 +1009,8 @@
 		<item quantity="other">%1$d Stellen umbenannt · der Shader baut nicht mehr</item>
 	</plurals>
 	<string name="open_as_text">Als Text öffnen</string>
+	<string name="description_more">mehr</string>
+	<string name="description_in_code">Im Code</string>
 	<string name="markdown_cut">Nur die ersten 64 KB werden gezeigt.</string>
 	<string name="markdown_empty">Diese Datei ist leer.</string>
 	<string name="markdown_picture">Bild</string>
