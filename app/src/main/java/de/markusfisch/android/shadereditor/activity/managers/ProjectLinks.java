@@ -827,7 +827,8 @@ final class ProjectLinks implements FileLinks {
 			@NonNull FileTexts.Callback<String> done) {
 		OpenProject open = project;
 		if (open == null) {
-			done.done("the folder is not open");
+			done.done(SaidWords.of(context,
+					Said.of(Said.Kind.NOT_OPEN_FOLDER)));
 			return;
 		}
 		int[] waiting = {paths.size()};

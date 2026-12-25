@@ -51,18 +51,55 @@ itself; the running shader stands above it. -->
 		android:orientation="vertical"
 		android:visibility="invisible">
 
-		<LinearLayout
+		<!-- Where one is, with the way up and what is seldom needed; the
+			field stands in its place while a file is searched for. -->
+		<FrameLayout
 			android:id="@+id/navigation_header"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:gravity="center_vertical"
 			android:minHeight="?attr/actionBarSize"
-			android:orientation="horizontal"
 			android:paddingHorizontal="4dp"
 			android:paddingVertical="4dp">
 
-			<include layout="@layout/navigation_path" />
-		</LinearLayout>
+			<de.markusfisch.android.shadereditor.widget.PathRow
+				android:id="@+id/navigation_actions"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical">
+
+				<ImageButton
+					android:id="@+id/page_up"
+					android:layout_width="@dimen/se_tap_target"
+					android:layout_height="@dimen/se_tap_target"
+					android:background="@drawable/ripple_button"
+					android:contentDescription="@string/nav_up"
+					android:src="@drawable/ic_arrow_back"
+					android:visibility="gone"
+					app:tint="?attr/colorOnSurface" />
+
+				<include layout="@layout/navigation_path" />
+
+				<ImageButton
+					android:id="@+id/navigation_search"
+					android:layout_width="@dimen/se_tap_target"
+					android:layout_height="@dimen/se_tap_target"
+					android:background="@drawable/ripple_button"
+					android:contentDescription="@string/nav_search_hint"
+					android:src="@drawable/ic_search"
+					app:tint="?attr/colorOnSurface" />
+
+				<ImageButton
+					android:id="@+id/navigation_menu"
+					android:layout_width="@dimen/se_tap_target"
+					android:layout_height="@dimen/se_tap_target"
+					android:background="@drawable/ripple_button"
+					android:contentDescription="@string/menu_btn"
+					android:src="@drawable/ic_more_vert"
+					app:tint="?attr/colorOnSurface" />
+			</de.markusfisch.android.shadereditor.widget.PathRow>
+
+			<include layout="@layout/navigation_search_bar" />
+		</FrameLayout>
 
 		<View
 			android:id="@+id/navigation_hairline"
@@ -86,9 +123,16 @@ itself; the running shader stands above it. -->
 	<!-- The first row of the list, into which the page puts it. -->
 	<include layout="@layout/sheet_rest" />
 
-	<include
-		layout="@layout/navigation_bar"
-		android:visibility="invisible" />
+	<!-- Over the list's lower end, above the bar, where the thumb is. -->
+	<com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+		android:id="@+id/navigation_new"
+		style="@style/Widget.Material3.ExtendedFloatingActionButton.Icon.Primary"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:minWidth="0dp"
+		android:text="@string/nav_new"
+		android:visibility="invisible"
+		app:icon="@drawable/ic_add" />
 
 	<!-- Under the bar while the list is behind it. -->
 	<View

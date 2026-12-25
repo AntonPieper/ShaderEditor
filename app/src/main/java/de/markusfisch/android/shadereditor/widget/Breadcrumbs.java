@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.text.Layout;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -9,6 +10,7 @@ import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -34,6 +36,7 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
  * nothing is cut. Up to half of the height there is it grows, only
  * beyond that it scrolls, with its end in sight. A tap on a part goes to
  * its level; the last part is the level shown, a heading and no button.
+ * Over a page it is {@link #setOneLine one line} instead.
  */
 public class Breadcrumbs extends ScrollView {
 	/** Goes to the level of a part. */
@@ -57,6 +60,9 @@ public class Breadcrumbs extends ScrollView {
 	private List<Crumb> shown = List.of();
 	private boolean toEnd;
 	private boolean compact;
+	// Scrolls the one line, null where there can be more.
+	@Nullable
+	private HorizontalScrollView line;
 
 	public Breadcrumbs(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
@@ -71,6 +77,25 @@ public class Breadcrumbs extends ScrollView {
 				resources.getDimensionPixelSize(R.dimen.navigation_path_line)) /
 				2);
 		addView(row, new LayoutParams(LayoutParams.MATCH_PARENT,
+				LayoutParams.WRAP_CONTENT));
+	}
+
+	/** The path is one line from now on, scrolled sideways to its end. */
+	void setOneLine() {
+		line = new HorizontalScrollView(getContext());
+		line.setHorizontalScrollBarEnabled(false);
+		line.setOverScrollMode(OVER_SCROLL_NEVER);
+		// There is more where it fades.
+		line.setHorizontalFadingEdgeEnabled(true);
+		line.setFadingEdgeLength(getResources().getDimensionPixelSize(
+				R.dimen.navigation_path_fade));
+		// Keys go from part to part.
+		line.setFocusable(false);
+		setFocusable(false);
+		removeView(row);
+		line.addView(row, new LayoutParams(LayoutParams.WRAP_CONTENT,
+				LayoutParams.WRAP_CONTENT));
+		addView(line, new LayoutParams(LayoutParams.MATCH_PARENT,
 				LayoutParams.WRAP_CONTENT));
 	}
 
@@ -127,6 +152,15 @@ public class Breadcrumbs extends ScrollView {
 		toEnd = true;
 	}
 
+	/** How wide the path has to be for the level shown to be seen whole. */
+	int lastPart() {
+		TextView part = (TextView) row.getChildAt(row.getChildCount() - 1);
+		return part == null ? 0 : (int) Math.ceil(Layout.getDesiredWidth(
+				part.getText(), part.getPaint())) +
+				part.getCompoundPaddingLeft() +
+				part.getCompoundPaddingRight();
+	}
+
 	@Override
 	protected void onMeasure(int widthSpec, int heightSpec) {
 		if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
@@ -159,7 +193,20 @@ public class Breadcrumbs extends ScrollView {
 		super.onLayout(changed, l, t, r, b);
 		if (toEnd) {
 			toEnd = false;
-			scrollTo(0, Math.max(0, row.getHeight() - getHeight()));
+			if (line != null) {
+				lineToEnd();
+			} else {
+				scrollTo(0, Math.max(0, row.getHeight() - getHeight()));
+			}
+		}
+	}
+
+	// A name wider than the line is read from its beginning.
+	private void lineToEnd() {
+		View last = row.getChildAt(row.getChildCount() - 1);
+		if (last != null) {
+			line.scrollTo(Math.min(last.getLeft(),
+					Math.max(0, row.getWidth() - line.getWidth())), 0);
 		}
 	}
 }

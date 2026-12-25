@@ -151,7 +151,8 @@ final class NewFile {
 		holds.look(key, opened -> {
 			OpenProject looked = opened.project();
 			if (looked == null) {
-				fail(ask, opened.problem());
+				fail(ask, opened.problem() != null
+						? SaidWords.of(context, opened.problem()) : null);
 				return;
 			} else if (ask != asked || sheet == null) {
 				holds.release(looked);
@@ -302,7 +303,8 @@ final class NewFile {
 			boolean waiting = sheet == asking;
 			if (made.path() == null) {
 				failed(waiting ? asking : null, context.getString(
-						R.string.nav_cannot_create, name, made.problem()));
+						R.string.nav_cannot_create, name,
+						SaidWords.of(context, made.problem())));
 				return;
 			} else if (made.problem() != null) {
 				// Its quality and picture once more; the file is there.
@@ -358,7 +360,8 @@ final class NewFile {
 			OpenProject looked = opened.project();
 			if (looked == null) {
 				failed(null, context.getString(R.string.nav_cannot_create,
-						made.path().getFileName(), opened.problem()));
+						made.path().getFileName(),
+						SaidWords.of(context, opened.problem())));
 				return;
 			}
 			looked.refresh(reread -> {

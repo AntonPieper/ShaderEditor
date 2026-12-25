@@ -33,6 +33,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
 import de.markusfisch.android.shadereditor.widget.WaitDialog;
 
@@ -219,7 +220,7 @@ final class UpdatingLibrary {
 	}
 
 	interface Looked {
-		void opened(@Nullable OpenProject project, @Nullable String problem);
+		void opened(@Nullable OpenProject project, @Nullable Said problem);
 	}
 
 	private final AddingLibrary.Host host;
@@ -288,7 +289,7 @@ final class UpdatingLibrary {
 		projects.look(key, (project, problem) -> {
 			if (project == null) {
 				busy &= !wanted.get();
-				cannot(copy, String.valueOf(problem), wanted, asker);
+				cannot(copy, problem, wanted, asker);
 				return;
 			}
 			project.folderTexts(() -> true, texts -> compare(key, project,
@@ -545,7 +546,7 @@ final class UpdatingLibrary {
 			if (project == null) {
 				busy = false;
 				host.tell(R.string.library_not_updated, null, name,
-						String.valueOf(problem));
+						problem);
 				return;
 			}
 			LibraryUpdate.Applied[] applied = {null};

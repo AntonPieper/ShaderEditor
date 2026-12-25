@@ -394,7 +394,7 @@ public class DirectoryProjectFilesTest {
 		assertTrue(lib.setWritable(false));
 		try {
 			assertEquals(new Refused(Refusal.PARTIAL,
-							Said.around(Said.Kind.PART_IS_GONE,
+							Said.of(Said.Kind.PART_IS_GONE,
 									Said.of(Said.Kind.NAME_READ_ONLY_FOLDER,
 									"lib"))),
 					files.delete(path("lib")));

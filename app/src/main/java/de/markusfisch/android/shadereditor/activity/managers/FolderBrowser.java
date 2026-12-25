@@ -1128,8 +1128,8 @@ final class FolderBrowser {
 		return recyclerView;
 	}
 
-	// Tiles begin and end where the rows do, a gap between two of them,
-	// each as wide as the others.
+	// The pictures of tiles begin and end where the words of rows do, a gap
+	// between two tiles, each as wide as the others.
 	private static final class TileGaps extends RecyclerView.ItemDecoration {
 		@Override
 		public void getItemOffsets(@NonNull Rect out, @NonNull View view,
@@ -1143,7 +1143,7 @@ final class FolderBrowser {
 				return;
 			}
 			int edge = parent.getResources().getDimensionPixelSize(
-					R.dimen.navigation_row_inset);
+					R.dimen.tile_edge);
 			int gap = parent.getResources().getDimensionPixelSize(
 					R.dimen.tile_gap);
 			int[] sides = Tiles.sides(at.getSpanIndex(), count, edge, gap);

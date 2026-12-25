@@ -51,8 +51,8 @@ public class UnsavedRefusalTest {
 		ProjectFile file = start("Pond/main.frag");
 		type(file, "\0");
 
-		assertEquals(NOT_SAVED + "in Zeile 1 steht an Stelle 1 ein Zeichen, " +
-				"das eine Datei nicht speichern kann", save(file));
+		assertEquals(NOT_SAVED + "das 1. Zeichen in Zeile 1 lässt sich " +
+				"nicht in einer Datei speichern", save(file));
 	}
 
 	@Test

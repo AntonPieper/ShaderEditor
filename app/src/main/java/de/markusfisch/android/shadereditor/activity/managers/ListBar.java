@@ -12,7 +12,7 @@ import com.google.android.material.button.MaterialButton;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 
-/** The buttons under the list of all shaders, wherever that is held. */
+/** The buttons under the list of all shaders in the drawer. */
 final class ListBar {
 	private final View menu;
 	private final MaterialButton newButton;
@@ -61,12 +61,18 @@ final class ListBar {
 		newButton.setVisibility(action == Listing.Bar.OPEN
 				? View.GONE
 				: View.VISIBLE);
-		newButton.setText(switch (action) {
+		dressNew(newButton, action);
+	}
+
+	/** Have button say what action makes. */
+	static void dressNew(@NonNull MaterialButton button,
+			@NonNull Listing.Bar action) {
+		button.setText(switch (action) {
 			case NEW_SHADER -> R.string.add_shader;
 			case OPEN_FOLDER -> R.string.nav_open_folder;
 			default -> R.string.nav_new;
 		});
-		newButton.setIconResource(action == Listing.Bar.OPEN_FOLDER
+		button.setIconResource(action == Listing.Bar.OPEN_FOLDER
 				? R.drawable.ic_folder_open
 				: R.drawable.ic_add);
 	}
