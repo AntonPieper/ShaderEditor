@@ -100,6 +100,34 @@ public class ScreenUniformsTest {
 		assertEquals(1f, uniforms.get("wallpaper")[0], 0f);
 	}
 
+	// No target has another size then, and the file draws the same as ever but
+	// for this number.
+	@Test
+	public void aStandingFileOfAFixedSizeReadsANewScreen() {
+		var engine = new FakeEngine(prepare(
+				"main.frag", lines("#pragma se pass size=4x4",
+						"#pragma se input \"small.frag\"",
+						"uniform sampler2D small;",
+						"void main() { gl_FragColor = texture2D(small, vec2(0.0)); }"),
+				"small.frag", lines("#pragma se pass size=2x2",
+						"uniform vec2 screen;",
+						"void main() { gl_FragColor = vec4(screen, 0.0, 1.0); }")),
+				3);
+		engine.resize(8, 4);
+		engine.frame.screenWidth = 8;
+		engine.draw(0);
+		engine.draw(1);
+		assertEquals(1, engine.draws("small.frag").size());
+
+		assertEquals(ShaderSwap.Allocation.KEPT, engine.resize(16, 4));
+		engine.frame.screenWidth = 16;
+		engine.draw(2);
+		engine.draw(3);
+		var draws = engine.draws("small.frag");
+		assertEquals(2, draws.size());
+		assertEquals(16f, draws.get(1).uniforms().get("screen")[0], 0f);
+	}
+
 	// Half a turn changes no size, so only the source can ask for a frame.
 	@Test
 	public void halfATurnAsksForAFrame() {
