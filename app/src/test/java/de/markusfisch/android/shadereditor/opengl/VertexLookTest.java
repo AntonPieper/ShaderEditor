@@ -15,7 +15,8 @@ import androidx.annotation.NonNull;
 
 import org.junit.Test;
 
-import java.nio.FloatBuffer;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Blend;
@@ -53,7 +54,10 @@ public class VertexLookTest {
 		var listed = VertexOutputs.of(lines(
 				"#version 300 es",
 				"struct Fish { float a; };",
-				"out vec2 pair[3];",
+				"#define OUT out",
+				"out vec2 pair;",
+				"out vec2 list[3];",
+				"out float[2] other;",
 				"smooth out mediump mat3x2 matrix;",
 				"flat out uint bits, more;",
 				"out Fish fish;",
@@ -68,16 +72,16 @@ public class VertexLookTest {
 				"bits", "more"), listed.outs().stream()
 				.map(VertexOutputs.Out::name)
 				.collect(java.util.stream.Collectors.toList()));
-		assertEquals(6, listed.outs().get(2).size());
+		assertEquals(2, listed.outs().get(2).size());
 		assertEquals(6, listed.outs().get(3).size());
-		assertEquals(List.of("fish"), listed.hidden());
+		assertEquals(List.of("list", "other", "fish"), listed.hidden());
 	}
 
 	@Test
 	public void eachVertexCountsInTheFirstThatHolds() {
 		var outs = List.of(
-				new VertexOutputs.Out("gl_Position", "vec4", 4, 1),
-				new VertexOutputs.Out("id", "int", 1, 1));
+				new VertexOutputs.Out("gl_Position", "vec4", 4),
+				new VertexOutputs.Out("id", "int", 1));
 		int minusOne = -1;
 		float[] data = {
 				0, 0, 0, 1, Float.intBitsToFloat(7),
@@ -85,9 +89,12 @@ public class VertexLookTest {
 				0, 0, 0, 0, 0,
 				0, 0, 2, 1, 0,
 				2, 0, 0, 1, Float.intBitsToFloat(minusOne)};
-		var facts = VertexLook.facts(FloatBuffer.wrap(data), path("a.vert"),
+		var bytes = ByteBuffer.allocate(data.length * 4)
+				.order(ByteOrder.nativeOrder());
+		bytes.asFloatBuffer().put(data);
+		var facts = VertexLook.facts(bytes, path("a.vert"),
 				new Draw(path("a.vert"), 0, Mode.POINTS, 5, 1, Blend.MIX), 5,
-				5, outs, List.of(), true, 4);
+				5, outs, List.of(), 4);
 		assertEquals(1, facts.nan());
 		assertEquals(1, facts.behind());
 		assertEquals(1, facts.depth());
@@ -147,7 +154,7 @@ public class VertexLookTest {
 		var facts = engine.runtime.vertexFacts(10, -1, false, false);
 		assertNotNull(facts);
 		assertEquals(12, facts.captured());
-		assertTrue(facts.onePlace() && facts.overlaps());
+		assertTrue(facts.onePlace());
 		engine.draw(1f);
 		assertNull(engine.runtime.vertexFacts(20, -1, false, false));
 		// A vertex chosen is told at once, and so is what no frame follows.
@@ -160,18 +167,72 @@ public class VertexLookTest {
 		assertNotNull(engine.runtime.vertexFacts(1000000050L, 2, false, false));
 	}
 
+	// A value handed on only to be seen: the fragment shader reads none, so
+	// the driver drops from the pass what it is made of.
 	@Test
-	public void aDeviceWithoutHalfFloatsCountsNoOverlaps() {
-		var engine = new FakeEngine(new FakeGlDevice(), prepare("main.frag",
-				FRAG, "main.vert", VERT), TargetFormats.of(3, ""));
-		engine.resize(8, 4);
+	public void whatOnlyTheLookReadsIsWritten() {
+		var device = new FakeGlDevice();
+		device.droppedUniform = "time";
+		var engine = engine(device);
+		engine.runtime.lookAt(path("main.vert"));
+		engine.draw(0.5f);
+		assertNull(engine.draws("main.frag").get(0).uniforms().get("time"));
+		assertArrayEquals(new float[]{0.5f},
+				device.captureUniforms.get("time"), 0);
+	}
+
+	// As under an #if that only the compiler decides.
+	@Test
+	public void anOutTheDriverDoesNotKnowLeavesTheNet() {
+		var engine = engine();
+		engine.device.unknownOut = "id";
 		engine.runtime.lookAt(path("main.vert"));
 		engine.draw(0f);
-		engine.runtime.showLook(8, 4);
-		assertEquals(false, engine.runtime.vertexFacts(0, -1, true, true)
-				.overlaps());
-		assertEquals(List.of(GLES20.GL_LINES + " 30"), engine.device.netDraws);
-		assertTrue(!engine.device.calls.contains("blendAdd"));
+		assertArrayEquals(new String[]{"gl_Position"},
+				engine.device.capturedNames);
+		var facts = engine.runtime.vertexFacts(0, 1, false, false);
+		assertEquals(List.of("colour", "id"), facts.hidden());
+		assertEquals(1, facts.chosen().values().size());
+	}
+
+	@Test
+	public void aRefusedCaptureIsSaidAndKeepsNothing() {
+		var engine = engine();
+		int live = engine.device.live.size();
+		engine.runtime.lookAt(path("main.vert"));
+		engine.device.failAt = "glDrawArraysInstanced";
+		engine.draw(0f);
+		assertEquals(live, engine.device.live.size());
+		assertTrue(engine.runtime.vertexFacts(0, -1, false, false).refused());
+		assertNull(engine.runtime.vertexFacts(1, -1, false, false));
+		engine.draw(1f);
+		assertEquals(1, engine.device.captures.size());
+	}
+
+	// Its picture was drawn before the look and is not drawn again.
+	@Test
+	public void aPassDrawnOnlyOnResetIsCapturedWithoutADraw() {
+		var engine = new FakeEngine(prepare("main.frag", lines(
+				"#version 300 es",
+				"precision highp float;",
+				"#pragma se input self frame=previous",
+				"uniform sampler2D before;",
+				"#pragma se output initial=\"start.frag\"",
+				"out vec4 color;",
+				"void main() {",
+				"	color = texelFetch(before, ivec2(0), 0);",
+				"}"), "start.frag", FRAG, "start.vert", VERT), 3);
+		assertNotNull(engine.diagnostics.toString(), engine.runtime);
+		engine.resize(8, 4);
+		engine.draw(0f);
+		int draws = engine.draws("start.frag").size();
+		engine.runtime.lookAt(path("start.vert"));
+		engine.draw(1f);
+		engine.draw(2f);
+		assertEquals(List.of("4x3"), engine.device.captures);
+		assertArrayEquals(new float[]{0f},
+				engine.device.captureUniforms.get("time"), 0);
+		assertEquals(draws, engine.draws("start.frag").size());
 	}
 
 	// The buffer, its programs and the net go when nobody looks.
@@ -191,7 +252,7 @@ public class VertexLookTest {
 	@Test
 	public void aDeviceThatRefusesTheProgramIsSaid() {
 		var engine = engine();
-		engine.device.failAt = "createProgram";
+		engine.device.unknownOut = "gl_Position";
 		engine.runtime.lookAt(path("main.vert"));
 		assertTrue(engine.runtime.vertexFacts(0, -1, false, true).refused());
 		engine.draw(0f);
@@ -200,8 +261,13 @@ public class VertexLookTest {
 
 	@NonNull
 	private static FakeEngine engine() {
-		var engine = new FakeEngine(prepare("main.frag", FRAG,
-				"main.vert", VERT), 3);
+		return engine(new FakeGlDevice());
+	}
+
+	@NonNull
+	private static FakeEngine engine(@NonNull FakeGlDevice device) {
+		var engine = new FakeEngine(device, prepare("main.frag", FRAG,
+				"main.vert", VERT), TargetFormats.of(3, ""));
 		assertNotNull(engine.diagnostics.toString(), engine.runtime);
 		engine.resize(8, 4);
 		return engine;

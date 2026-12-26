@@ -23,9 +23,8 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * @param first    the index of the first of nan, behind, depth and
  *                 outside, -1 for none
  * @param onePlace all gl_Position are one
- * @param overlaps whether the net's brightness says how much lies on one
- *                 another; else this device cannot count it
- * @param hidden   outs that are declared and not shown
+ * @param hidden   outs that are declared and not shown: arrays, structs,
+ *                 and what the device does not capture
  * @param chosen   the vertex asked for, or null
  */
 public record VertexFacts(
@@ -40,7 +39,6 @@ public record VertexFacts(
 		int outside,
 		@NonNull int[] first,
 		boolean onePlace,
-		boolean overlaps,
 		@NonNull List<String> hidden,
 		@Nullable Vertex chosen) {
 	/** number is the index among all. */
@@ -56,6 +54,6 @@ public record VertexFacts(
 
 	static VertexFacts refusal(@NonNull ProjectPath file) {
 		return new VertexFacts(file, true, 0, 0, 0, 0, 0, 0, 0,
-				new int[]{-1, -1, -1, -1}, false, false, List.of(), null);
+				new int[]{-1, -1, -1, -1}, false, List.of(), null);
 	}
 }

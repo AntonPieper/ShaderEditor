@@ -12,7 +12,6 @@ import androidx.annotation.RequiresApi;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -698,26 +697,14 @@ class GlDevice {
 				names);
 	}
 
-	// GLES3. A buffer the GPU writes and draws from.
-	int createBuffer(int size) {
+	// GLES3. Of size bytes: these, or with null what the GPU writes.
+	int createBuffer(int size, @Nullable Buffer data) {
 		int[] buffer = new int[1];
 		GLES20.glGenBuffers(1, buffer, 0);
 		GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer[0]);
-		GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, size, null,
-				GLES30.GL_DYNAMIC_COPY);
+		GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, size, data, data != null
+				? GLES20.GL_STATIC_DRAW : GLES30.GL_DYNAMIC_COPY);
 		GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
-		return buffer[0];
-	}
-
-	// GLES3. Of 32-bit indices.
-	int createIndexBuffer(@NonNull IntBuffer indices) {
-		int[] buffer = new int[1];
-		GLES20.glGenBuffers(1, buffer, 0);
-		GLES30.glBindVertexArray(0);
-		GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, buffer[0]);
-		GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER,
-				indices.limit() * 4, indices, GLES20.GL_STATIC_DRAW);
-		GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
 		return buffer[0];
 	}
 
@@ -740,44 +727,31 @@ class GlDevice {
 		GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0);
 	}
 
-	// The copy of a buffer mapCopy() reads, or 0.
-	private int copy;
-
-	// GLES3. The size bytes of buffer until unmapCopy(), or null. A new copy
-	// each time: the emulator maps a buffer once. Waits for the GPU.
-	@Nullable
-	ByteBuffer mapCopy(int buffer, int size) {
-		copy = createReadBuffer(size);
+	// GLES3. A read buffer with the size bytes of buffer.
+	int copyBuffer(int buffer, int size) {
+		int copy = createReadBuffer(size);
 		GLES20.glBindBuffer(GLES30.GL_COPY_READ_BUFFER, buffer);
 		GLES20.glBindBuffer(GLES30.GL_COPY_WRITE_BUFFER, copy);
 		GLES30.glCopyBufferSubData(GLES30.GL_COPY_READ_BUFFER,
 				GLES30.GL_COPY_WRITE_BUFFER, 0, 0, size);
 		GLES20.glBindBuffer(GLES30.GL_COPY_READ_BUFFER, 0);
 		GLES20.glBindBuffer(GLES30.GL_COPY_WRITE_BUFFER, 0);
-		return mapBuffer(copy, size);
-	}
-
-	void unmapCopy() {
-		if (copy != 0) {
-			unmapBuffer(copy);
-			deleteBuffer(copy);
-			copy = 0;
-		}
+		return copy;
 	}
 
 	// GLES3. buffer's records of stride bytes: position, 4 floats, at
-	// location 0 and the point size, at sizeAt bytes or -1 for 1, at 1.
-	int createVertexArray(int buffer, int stride, int sizeAt) {
+	// location 0 and, where sized, the point size after it at 1, else 1.
+	int createVertexArray(int buffer, int stride, boolean sized) {
 		int[] array = new int[1];
 		GLES30.glGenVertexArrays(1, array, 0);
 		GLES30.glBindVertexArray(array[0]);
 		GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer);
 		GLES20.glEnableVertexAttribArray(0);
 		GLES20.glVertexAttribPointer(0, 4, GLES20.GL_FLOAT, false, stride, 0);
-		if (sizeAt >= 0) {
+		if (sized) {
 			GLES20.glEnableVertexAttribArray(1);
 			GLES20.glVertexAttribPointer(1, 1, GLES20.GL_FLOAT, false, stride,
-					sizeAt);
+					16);
 		} else {
 			GLES20.glVertexAttrib1f(1, 1f);
 		}

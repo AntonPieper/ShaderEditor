@@ -14,21 +14,23 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
  * not read.
  */
 public final class VertexOutputs {
-	/** components is of one element; count is 1 but for an array. */
-	public record Out(String name, String type, int components, int count) {
-		public int size() {
-			return components * count;
+	/** size in numbers of 32 bits. */
+	public record Out(String name, String type, int size) {
+		public boolean isWhole() {
+			return type.startsWith("i") || type.startsWith("u");
 		}
 	}
 
-	/** hidden names what is declared and cannot be read, such as a struct. */
+	/**
+	 * hidden names what is declared and not read: a struct, and an array,
+	 * which some drivers refuse to capture by its name (ANGLE).
+	 */
 	public record Listed(List<Out> outs, List<String> hidden) {
 	}
 
 	private static final Pattern VECTOR = Pattern.compile("[iu]?vec([234])");
 	private static final Pattern MATRIX =
 			Pattern.compile("mat([234])(?:x([234]))?");
-	private static final Pattern ARRAY = Pattern.compile("\\[\\s*(\\d+)\\s*]");
 
 	private VertexOutputs() {
 	}
@@ -39,34 +41,31 @@ public final class VertexOutputs {
 		BitSet off = ShaderTree.read(text).offLines();
 		StringBuilder on = new StringBuilder();
 		for (int i = 0; i < code.size(); ++i) {
-			on.append(off.get(i) ? "" : code.get(i)).append('\n');
+			String line = code.get(i);
+			on.append(off.get(i) || line.trim().startsWith("#") ? "" : line)
+					.append('\n');
 		}
 		List<Out> outs = new ArrayList<>();
 		List<String> hidden = new ArrayList<>();
 		// The two GL has; gl_PointSize only where the text writes it.
-		outs.add(new Out("gl_Position", "vec4", 4, 1));
+		outs.add(new Out("gl_Position", "vec4", 4));
 		if (Word.find(on.toString(), "gl_PointSize", 0) >= 0) {
-			outs.add(new Out("gl_PointSize", "float", 1, 1));
+			outs.add(new Out("gl_PointSize", "float", 1));
 		}
 		Matcher match = PassOutputs.DECLARATION.matcher(on);
 		while (match.find()) {
 			String type = match.group(2);
-			int components = components(type);
+			int size = size(type);
 			for (String declarator : match.group(4).split(",")) {
 				String name = declarator.trim().split("[^\\w]", 2)[0];
 				if (name.isEmpty()) {
 					continue;
 				}
-				String brackets = match.group(3) != null ? match.group(3)
-						: declarator.substring(declarator.indexOf(name) +
-								name.length()).trim();
-				Matcher array = ARRAY.matcher(brackets);
-				int count = brackets.isEmpty() ? 1 : array.matches()
-						? Integer.parseInt(array.group(1)) : 0;
-				if (components == 0 || count == 0) {
+				if (size == 0 || match.group(3) != null ||
+						declarator.contains("[")) {
 					hidden.add(name);
 				} else {
-					outs.add(new Out(name, type, components, count));
+					outs.add(new Out(name, type, size));
 				}
 			}
 		}
@@ -74,7 +73,7 @@ public final class VertexOutputs {
 	}
 
 	// 0 for what is no number, vector or matrix.
-	private static int components(String type) {
+	private static int size(String type) {
 		if (type.equals("float") || type.equals("int") || type.equals("uint")) {
 			return 1;
 		}

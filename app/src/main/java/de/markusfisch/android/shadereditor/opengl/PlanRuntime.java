@@ -1417,6 +1417,24 @@ final class PlanRuntime implements ShaderSwap.Build {
 			drawTurns(Arrays.copyOfRange(order, from, to), first.turns(),
 					builtins, frame, again, redraws);
 		}
+		if (look != null && !look.isHeld() &&
+				!plan.passes().get(lookPass).perFrame()) {
+			// Drawn on reset only, before the look: captured as there, and
+			// not drawn, so its picture stays.
+			initializing = true;
+			drawing = lookPass;
+			passFrame.scale(frame, targets[lookPass].size().width(),
+					targets[lookPass].size().height());
+			passFrame.level = 0;
+			passFrame.fTimeMax = passes.get(lookPass).fTimeMax;
+			passFrame.time = 0;
+			passFrame.frame = 0;
+			device.bindFramebuffer(null);
+			look.capture(builtins, passFrame, textures, camera, sounds,
+					outputs);
+			drawing = -1;
+			initializing = false;
+		}
 	}
 
 	// The passes of a loop one after the other, turns times, or one pass
@@ -1890,8 +1908,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (pass < 0) {
 			return false;
 		}
-		look = new VertexLook(device, plan, pass, glesVersion, tunings,
-				formats);
+		look = new VertexLook(device, plan, pass, glesVersion, tunings);
 		// Also one that stands or sleeps.
 		stillDrawn = false;
 		drawAll();
@@ -2136,13 +2153,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			clocks[pass].write(passFrame, run);
 		}
 		builtins.write(pass, passFrame);
-		// First, as it binds units the pass binds anew.
-		if (capturing && look.program() != null) {
-			builtins.write(pass, passFrame, device, look.program().program,
-					look.uniforms());
-			look.program().bind(textures, camera, sounds, outputs);
-			look.capture();
-			look.program().unbind();
+		if (capturing) {
+			// First, as it binds units the pass binds anew.
+			look.capture(builtins, passFrame, textures, camera, sounds,
+					outputs);
 		}
 		linked.bind(textures, camera, sounds, outputs);
 		var draw = linked.pass.draw();

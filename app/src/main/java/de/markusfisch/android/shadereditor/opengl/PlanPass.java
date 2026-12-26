@@ -209,8 +209,7 @@ final class PlanPass {
 		return linked;
 	}
 
-	// The pass's own vertex shader with nothing after it, as linked into
-	// program to write what it hands on: bound as the pass is bound.
+	// The pass with program, the look's own link of its vertex shader.
 	@NonNull
 	static PlanPass capture(
 			@NonNull GlDevice device,

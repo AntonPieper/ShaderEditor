@@ -442,7 +442,7 @@ class FakeGlDevice extends GlDevice {
 	@Nullable
 	@Override
 	String takeError(@NonNull String call) {
-		return null;
+		return fails(call) ? call : null;
 	}
 
 	@Override
@@ -672,6 +672,12 @@ class FakeGlDevice extends GlDevice {
 	final List<String> captures = new ArrayList<>();
 	final List<String> netDraws = new ArrayList<>();
 	int maxCapturedComponents = 64;
+	// An out the driver does not know, which refuses the link.
+	String unknownOut = "";
+	// A uniform only a look reads: a driver drops it from the pass.
+	String droppedUniform = "";
+	// The uniforms the last capture was given.
+	Map<String, float[]> captureUniforms;
 
 	@Override
 	int getMaxCapturedComponents() {
@@ -684,18 +690,20 @@ class FakeGlDevice extends GlDevice {
 			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource, @NonNull String[] names) {
 		capturedNames = names;
-		return createProgram(vertexSource, vertexSourceMap, fragmentSource,
-				null);
+		if (List.of(names).contains(unknownOut)) {
+			return GlProgramBuildResult.failure(List.of());
+		}
+		var dropped = droppedUniform;
+		droppedUniform = "";
+		var built = createProgram(vertexSource, vertexSourceMap,
+				fragmentSource, null);
+		droppedUniform = dropped;
+		return built;
 	}
 
 	@Override
-	int createBuffer(int size) {
+	int createBuffer(int size, @Nullable java.nio.Buffer data) {
 		return liveName("createBuffer");
-	}
-
-	@Override
-	int createIndexBuffer(@NonNull java.nio.IntBuffer indices) {
-		return liveName("createIndexBuffer");
 	}
 
 	@Override
@@ -706,24 +714,22 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	void capture(int buffer, int vertices, int copies) {
 		captures.add(vertices + "x" + copies);
+		captureUniforms = new HashMap<>(values.getOrDefault(program,
+				Map.of()));
 		calls.add("capture " + target());
 	}
 
 	@Override
-	java.nio.ByteBuffer mapCopy(int buffer, int size) {
-		var bytes = java.nio.ByteBuffer.allocateDirect(size)
-				.order(java.nio.ByteOrder.nativeOrder());
-		bytes.asFloatBuffer().put(captured, 0,
-				Math.min(captured.length, size / 4));
-		return bytes;
+	int copyBuffer(int buffer, int size) {
+		int copy = createReadBuffer(size);
+		java.nio.ByteBuffer.wrap(readBuffers.get(copy))
+				.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+				.put(captured, 0, Math.min(captured.length, size / 4));
+		return copy;
 	}
 
 	@Override
-	void unmapCopy() {
-	}
-
-	@Override
-	int createVertexArray(int buffer, int stride, int sizeAt) {
+	int createVertexArray(int buffer, int stride, boolean sized) {
 		return liveName("createVertexArray");
 	}
 
@@ -846,7 +852,8 @@ class FakeGlDevice extends GlDevice {
 				.replaceAll(" ")));
 		int location = 0;
 		while (matcher.find()) {
-			if (!names.add(matcher.group(2))) {
+			if (matcher.group(2).equals(droppedUniform) ||
+					!names.add(matcher.group(2))) {
 				continue;
 			}
 			int size = matcher.group(3) != null

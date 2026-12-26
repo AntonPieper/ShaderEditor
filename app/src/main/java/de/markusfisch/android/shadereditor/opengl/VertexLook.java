@@ -5,18 +5,16 @@ import androidx.annotation.Nullable;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.HostDirective.Draw;
-import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.project.VertexOutputs;
 
 // GL thread. The look at the vertex shader of one pass, while it is shown:
@@ -25,13 +23,11 @@ import de.markusfisch.android.shadereditor.project.VertexOutputs;
 // vertex in GL's order; the facts and the net come from that buffer. The
 // pass draws as ever. Nothing of this exists while nobody looks.
 final class VertexLook {
-	// The most that is captured: its bytes, and vertices, as the net's
-	// lines take 24 bytes a vertex on top.
-	static final int MAX_BYTES = 32 << 20;
-	static final int MAX_VERTICES = 1 << 20;
+	// The most that is captured: the GL thread reads it all for the facts,
+	// and stands still meanwhile.
+	private static final int MAX_BYTES = 8 << 20;
+	private static final int MAX_VERTICES = 1 << 18;
 	private static final long READ_NS = 1000000000L;
-	private static final Pattern VERSION =
-			Pattern.compile("#\\s*version\\s+(\\d+)");
 
 	@NonNull
 	private final GlDevice device;
@@ -39,24 +35,21 @@ final class VertexLook {
 	private final ProjectPath file;
 	@NonNull
 	private final Draw draw;
+	// Null once the device refused.
 	@Nullable
 	private PlanPass capture;
-	private List<VertexOutputs.Out> outs = List.of();
+	private List<VertexOutputs.Out> outs = new ArrayList<>();
 	private final List<String> hidden = new ArrayList<>();
+	// Floats of a record.
 	private int stride;
 	private int records;
 	private int buffer;
-	@Nullable
 	private VertexNet net;
 	@Nullable
 	private VertexFacts facts;
-	// Whether the first capture was asked whether GL took it.
-	private boolean checked;
-	// Whether the buffer holds a capture, and one not read yet.
+	// Whether the buffer holds a capture, and whether facts are behind.
 	private boolean held;
 	private boolean unread;
-	// Whether a refusal was told.
-	private boolean told;
 	private long readAt;
 	private int chosen = -1;
 
@@ -66,94 +59,87 @@ final class VertexLook {
 			@NonNull RenderPlan plan,
 			int pass,
 			int glesVersion,
-			@NonNull List<Tuning> tunings,
-			@NonNull TargetFormats formats) {
+			@NonNull List<Tuning> tunings) {
 		this.device = device;
-		var vertex = plan.programs().get(plan.passes().get(pass).program())
-				.vertex();
-		file = vertex.file();
+		var program = plan.programs().get(plan.passes().get(pass).program());
+		file = program.vertex().file();
 		draw = plan.passes().get(pass).draw();
-		if (!make(plan, pass, glesVersion, tunings, formats)) {
+		var source = PlanSource.of(program, CompiledSource.language(
+				glesVersion, device.minorVersion()), tunings, null,
+				new ArrayList<>());
+		if (source == null || !link(plan, pass, source)) {
 			refuse();
-		}
-	}
-
-	private void refuse() {
-		release();
-		facts = VertexFacts.refusal(file);
-	}
-
-	private boolean make(@NonNull RenderPlan plan, int pass, int glesVersion,
-			@NonNull List<Tuning> tunings, @NonNull TargetFormats formats) {
-		var errors = new ArrayList<ProjectDiagnostic>();
-		var source = PlanSource.of(plan.programs().get(
-				plan.passes().get(pass).program()), CompiledSource.language(
-				glesVersion, device.minorVersion()), tunings, null, errors);
-		if (source == null) {
-			return false;
-		}
-		var listed = VertexOutputs.of(source.vertex());
-		hidden.addAll(listed.hidden());
-		var taken = new ArrayList<VertexOutputs.Out>();
-		for (var out : listed.outs()) {
-			if (stride + out.size() > device.getMaxCapturedComponents()) {
-				hidden.add(out.name());
-			} else {
-				taken.add(out);
-				stride += out.size();
-			}
-		}
-		outs = taken;
-		var names = new String[outs.size()];
-		for (int i = 0; i < names.length; ++i) {
-			names[i] = outs.get(i).name();
-		}
-		Matcher version = VERSION.matcher(source.vertex());
-		var nothing = "#version " + (version.find() ? version.group(1) : "300") +
-				" es\nvoid main() {}\n";
-		var built = device.createCaptureProgram(source.vertex(),
-				source.vertexSourceMap(), nothing, names);
-		if (built.getProgram() == null) {
-			return false;
-		}
-		capture = PlanPass.capture(device, plan, pass, built.getProgram(),
-				source);
-		if (capture.createSamplers() != null) {
-			return false;
+			return;
 		}
 		capture.applyTuning(tunings);
-		records = (int) Math.min(Math.min(
-				(long) draw.vertices() * draw.copies(), MAX_VERTICES),
-				MAX_BYTES / (stride * 4));
+		records = Math.min((int) Math.min((long) draw.vertices() *
+				draw.copies(), MAX_VERTICES), MAX_BYTES / (stride * 4));
 		if (records > draw.vertices()) {
 			// Whole copies only.
 			records -= records % draw.vertices();
 		}
 		device.clearErrors();
-		buffer = device.createBuffer(records * stride * 4);
+		buffer = device.createBuffer(records * stride * 4, null);
+		net = new VertexNet(device, draw, records, buffer, stride,
+				isSized());
 		if (device.takeError("glBufferData") != null) {
+			refuse();
+		}
+	}
+
+	private boolean link(@NonNull RenderPlan plan, int pass,
+			@NonNull PlanSource source) {
+		var listed = VertexOutputs.of(source.vertex());
+		hidden.addAll(listed.hidden());
+		for (var out : listed.outs()) {
+			if (stride + out.size() > device.getMaxCapturedComponents()) {
+				hidden.add(out.name());
+			} else {
+				outs.add(out);
+				stride += out.size();
+			}
+		}
+		var program = link(source);
+		while (program == null && outs.size() > 1) {
+			// One name the driver does not know refuses all, as one that
+			// nothing writes yet or that is under an #if only the compiler
+			// decides: then those of GL alone, at last the position.
+			int kept = isSized() && outs.size() > 2 ? 2 : 1;
+			for (var out : outs.subList(kept, outs.size())) {
+				hidden.add(out.name());
+				stride -= out.size();
+			}
+			outs = outs.subList(0, kept);
+			program = link(source);
+		}
+		if (program == null) {
 			return false;
 		}
-		net = new VertexNet(device, draw, records, buffer, stride,
-				pointSizeAt(), formats);
-		return net.isMade();
+		capture = PlanPass.capture(device, plan, pass, program, source);
+		return capture.createSamplers() == null;
 	}
 
-	// The offset of gl_PointSize in a record, or -1.
-	private int pointSizeAt() {
-		return outs.size() > 1 && outs.get(1).name().equals("gl_PointSize")
-				? 4 : -1;
+	private boolean isSized() {
+		return outs.size() > 1 && outs.get(1).name().equals("gl_PointSize");
 	}
 
-	// Null when there is nothing to capture with.
 	@Nullable
-	PlanPass program() {
-		return isRefused() ? null : capture;
+	private GlProgram link(@NonNull PlanSource source) {
+		var names = new String[outs.size()];
+		for (int i = 0; i < names.length; ++i) {
+			names[i] = outs.get(i).name();
+		}
+		int version = CompiledSource.version(PreprocessorScan.scan(
+				SourceText.lines(source.vertex()), null));
+		return device.createCaptureProgram(source.vertex(),
+				source.vertexSourceMap(), "#version " + version +
+						" es\nvoid main() {}\n", names).getProgram();
 	}
 
-	@NonNull
-	Map<String, GlUniform> uniforms() {
-		return capture.uniforms;
+	private void refuse() {
+		release();
+		facts = VertexFacts.refusal(file);
+		unread = true;
 	}
 
 	void applyTuning(@NonNull List<Tuning> tunings) {
@@ -162,37 +148,44 @@ final class VertexLook {
 		}
 	}
 
-	// With capture's inputs bound and its uniforms written, under the
-	// framebuffer of the pass, which reads nothing of its own inputs.
-	void capture() {
-		if (!checked) {
+	// Whether there is nothing left to capture for a first net.
+	boolean isHeld() {
+		return held || capture == null;
+	}
+
+	// Under a framebuffer that holds no input of the pass. Leaves the
+	// units and the program for the pass to bind.
+	void capture(@NonNull ActiveBuiltins builtins, @NonNull FrameInputs frame,
+			@NonNull Map<PlanBindings.Texture, GlTexture> textures,
+			@Nullable CameraSource.Binding camera,
+			@NonNull Map<String, SoundTexture> sounds,
+			@NonNull PlanPass.Outputs outputs) {
+		if (capture == null) {
+			return;
+		}
+		builtins.write(frame, device, capture);
+		capture.bind(textures, camera, sounds, outputs);
+		if (!held) {
 			device.clearErrors();
 		}
 		// Whole copies, so gl_InstanceID stays the same; else a part of one.
 		device.capture(buffer, Math.min(records, draw.vertices()),
 				Math.max(1, records / draw.vertices()));
+		capture.unbind();
 		// Once: a refusal leaves the buffer as it was without a word.
-		if (!checked && device.takeError("glDrawArraysInstanced") != null) {
-			// Its objects go with the look: this pass is still bound.
-			facts = VertexFacts.refusal(file);
+		if (!held && device.takeError("glDrawArraysInstanced") != null) {
+			refuse();
 			return;
 		}
-		checked = true;
 		held = unread = true;
 	}
 
 	// The net over the whole screen; width is the pass's, whose pixels its
-	// points are of.
+	// points are of. Refused, the picture stays.
 	void show(int surfaceWidth, int surfaceHeight, int width) {
-		// Refused, the picture stays.
-		if (net != null && !isRefused()) {
-			device.bindFramebuffer(null);
+		if (capture != null) {
 			net.draw(surfaceWidth, surfaceHeight, width, held);
 		}
-	}
-
-	private boolean isRefused() {
-		return facts != null && facts.refused();
 	}
 
 	// What to tell a watcher now, or null for nothing new: facts are read
@@ -200,74 +193,68 @@ final class VertexLook {
 	// no frame follows. all: tell what there is, new or not.
 	@Nullable
 	VertexFacts facts(long now, int chosen, boolean last, boolean all) {
-		if (held && (facts == null || chosen != this.chosen ||
-				unread && (last || now - readAt >= READ_NS))) {
-			this.chosen = chosen;
-			unread = false;
-			readAt = now;
-			facts = read(chosen);
-			return facts;
+		if (!(held && chosen != this.chosen) && !(unread && (last ||
+				facts == null || capture == null ||
+				now - readAt >= READ_NS))) {
+			return all ? facts : null;
 		}
-		if (isRefused() && !told) {
-			told = true;
-			return facts;
+		this.chosen = chosen;
+		unread = false;
+		readAt = now;
+		if (capture != null) {
+			// A new copy each time: the emulator maps a buffer once.
+			int size = records * stride * 4;
+			int copy = device.copyBuffer(buffer, size);
+			var bytes = device.mapBuffer(copy, size);
+			if (bytes != null) {
+				facts = facts(bytes.order(ByteOrder.nativeOrder()), file,
+						draw, records, stride, outs, hidden, chosen);
+				device.unmapBuffer(copy);
+			}
+			device.deleteReadBuffer(copy);
 		}
-		return all ? facts : null;
-	}
-
-	@Nullable
-	private VertexFacts read(int chosen) {
-		var bytes = device.mapCopy(buffer, records * stride * 4);
-		if (bytes == null) {
-			device.unmapCopy();
-			return VertexFacts.refusal(file);
-		}
-		var floats = bytes.order(ByteOrder.nativeOrder()).asFloatBuffer();
-		var result = facts(floats, file, draw, records, stride, outs, hidden,
-				net != null && net.countsOverlaps(), chosen);
-		device.unmapCopy();
-		return result;
+		return facts;
 	}
 
 	@NonNull
 	static VertexFacts facts(
-			@NonNull FloatBuffer data,
+			@NonNull ByteBuffer data,
 			@NonNull ProjectPath file,
 			@NonNull Draw draw,
 			int records,
 			int stride,
 			@NonNull List<VertexOutputs.Out> outs,
 			@NonNull List<String> hidden,
-			boolean overlaps,
 			int chosen) {
 		// Which components are floats: the others cannot be NaN.
 		var isFloat = new boolean[stride];
 		int at = 0;
 		for (var out : outs) {
-			boolean whole = out.type().startsWith("i") ||
-					out.type().startsWith("u");
 			for (int i = 0; i < out.size(); ++i) {
-				isFloat[at++] = !whole;
+				isFloat[at++] = !out.isWhole();
 			}
 		}
+		var floats = data.asFloatBuffer();
 		var count = new int[4];
 		var first = new int[]{-1, -1, -1, -1};
 		boolean onePlace = true;
-		float x0 = data.get(0), y0 = data.get(1), z0 = data.get(2),
-				w0 = data.get(3);
-		for (int i = 0, a = 0; i < records; ++i, a += stride) {
+		var v = new float[stride];
+		var start = new float[4];
+		for (int i = 0; i < records; ++i) {
+			floats.get(v);
 			boolean bad = false;
-			for (int k = 0; k < stride && !bad; ++k) {
-				if (isFloat[k]) {
-					float v = data.get(a + k);
-					bad = Float.isNaN(v) || Float.isInfinite(v);
-				}
+			for (int k = 0; k < stride; ++k) {
+				bad |= isFloat[k] && !(Math.abs(v[k]) <= Float.MAX_VALUE);
 			}
-			float x = data.get(a), y = data.get(a + 1), z = data.get(a + 2),
-					w = data.get(a + 3);
-			onePlace &= x == x0 && y == y0 && z == z0 && w == w0;
-			int kind = bad ? 0 : w <= 0 ? 1 : Math.abs(z) > w ? 2
-					: Math.abs(x) > w || Math.abs(y) > w ? 3 : -1;
+			if (i == 0) {
+				System.arraycopy(v, 0, start, 0, 4);
+			}
+			for (int k = 0; k < 4; ++k) {
+				onePlace &= v[k] == start[k];
+			}
+			float w = v[3];
+			int kind = bad ? 0 : w <= 0 ? 1 : Math.abs(v[2]) > w ? 2
+					: Math.abs(v[0]) > w || Math.abs(v[1]) > w ? 3 : -1;
 			if (kind >= 0 && count[kind]++ == 0) {
 				first[kind] = i;
 			}
@@ -275,16 +262,14 @@ final class VertexLook {
 		VertexFacts.Vertex vertex = null;
 		if (chosen >= 0 && chosen < records) {
 			var values = new ArrayList<VertexFacts.Value>();
-			int a = chosen * stride;
+			int a = chosen * stride * 4;
 			for (var out : outs) {
 				var read = new double[out.size()];
-				for (int i = 0; i < read.length; ++i, ++a) {
-					int bits = Float.floatToRawIntBits(data.get(a));
-					read[i] = out.type().startsWith("u")
-							? bits & 0xffffffffL
-							: out.type().startsWith("i")
-									? bits
-									: Float.intBitsToFloat(bits);
+				for (int i = 0; i < read.length; ++i, a += 4) {
+					read[i] = !out.isWhole() ? data.getFloat(a)
+							: out.type().startsWith("u")
+									? data.getInt(a) & 0xffffffffL
+									: data.getInt(a);
 				}
 				values.add(new VertexFacts.Value(out.name(), out.type(), read));
 			}
@@ -292,7 +277,7 @@ final class VertexLook {
 		}
 		return new VertexFacts(file, false, draw.vertices(), draw.copies(),
 				records, count[0], count[1], count[2], count[3], first,
-				onePlace, overlaps, List.copyOf(hidden), vertex);
+				onePlace, List.copyOf(hidden), vertex);
 	}
 
 	void release() {
@@ -308,17 +293,13 @@ final class VertexLook {
 			device.deleteBuffer(buffer);
 			buffer = 0;
 		}
-		held = unread = false;
+		held = false;
 	}
 
 	// After the context was lost with its objects.
 	void discard() {
 		if (capture != null) {
 			capture.discard();
-			capture = null;
 		}
-		net = null;
-		buffer = 0;
-		held = unread = false;
 	}
 }

@@ -10,15 +10,13 @@ import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Draw;
-import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mode;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 
 // GL thread. The mesh drawn from a captured buffer, w kept, so GL itself
 // cuts what is behind the camera. How often a place is covered (red) and
-// how many edges cross it (green) are added up in a float target and shown
-// by their logarithm. Where the device cannot blend into one, the edges and
-// points are drawn in one colour and overlaps are not counted.
+// how many edges cross it (green) are added up in a texture, 255 at most,
+// and shown by their logarithm.
 final class VertexNet {
 	// GL_PRIMITIVE_RESTART_FIXED_INDEX cuts strips and loops between copies.
 	private static final int RESTART = -1;
@@ -55,7 +53,8 @@ final class VertexNet {
 			uniform highp sampler2D counts;
 			out vec4 color;
 			void main() {
-				vec2 n = texelFetch(counts, ivec2(gl_FragCoord.xy), 0).rg;
+				vec2 n = 255.0 * texelFetch(counts, ivec2(gl_FragCoord.xy),
+						0).rg;
 				float fill = n.r > 0.0 ? 0.03 + 0.075 * log2(1.0 + n.r) : 0.0;
 				float line = 1.0 - exp(-0.6 * n.g);
 				color = vec4(vec3(0.42, 0.71, 1.0) * fill
@@ -68,17 +67,10 @@ final class VertexNet {
 	@NonNull
 	private final Draw draw;
 	private final int records;
-	@NonNull
-	private final TargetFormats formats;
-	private final boolean counts;
 	@Nullable
-	private GlProgram flat;
+	private final GlProgram flat;
 	@Nullable
-	private GlProgram mix;
-	private int tint;
-	private int scale;
-	private int largest;
-	private int sampler;
+	private final GlProgram mix;
 	private int array;
 	// The mode's own indices with a restart between copies, and the edges
 	// of triangles as lines; 0 where there are none.
@@ -93,124 +85,89 @@ final class VertexNet {
 	private int width;
 	private int height;
 
+	// stride floats a record: the position first, then the size of the point
+	// where it is sized.
 	VertexNet(@NonNull GlDevice device, @NonNull Draw draw, int records,
-			int buffer, int stride, int pointSizeAt,
-			@NonNull TargetFormats formats) {
+			int buffer, int stride, boolean sized) {
 		this.device = device;
 		this.draw = draw;
 		this.records = records;
-		this.formats = formats;
-		counts = formats.drawn().contains(Format.RG16F);
 		flat = device.createProgram(VERTEX, FLAT, null).getProgram();
-		if (counts) {
-			mix = device.createProgram(COVER, MIX, null).getProgram();
-		}
-		if (flat == null || counts && mix == null) {
-			return;
-		}
-		tint = device.getUniformLocation(flat, "tint");
-		scale = device.getUniformLocation(flat, "scale");
-		largest = device.getUniformLocation(flat, "largest");
-		if (mix != null) {
-			sampler = mix.getTextureUnit("counts");
-		}
-		array = device.createVertexArray(buffer, stride * 4,
-				pointSizeAt < 0 ? -1 : pointSizeAt * 4);
+		mix = device.createProgram(COVER, MIX, null).getProgram();
+		array = device.createVertexArray(buffer, stride * 4, sized);
 		if (draw.mode() == Mode.POINTS) {
 			return;
 		}
 		var indices = strips(draw.vertices(), records);
-		fill = device.createIndexBuffer(indices);
+		fill = device.createBuffer(indices.limit() * 4, indices);
 		fillCount = indices.limit();
 		var lines = edges(draw, records);
 		if (lines != null) {
-			edges = device.createIndexBuffer(lines);
+			edges = device.createBuffer(lines.limit() * 4, lines);
 			edgeCount = lines.limit();
 		}
 	}
 
-	boolean isMade() {
-		return array != 0;
-	}
-
-	boolean countsOverlaps() {
-		return counts;
-	}
-
 	// Onto the screen, black where nothing is; captured false draws only
-	// that.
+	// that. passWidth is of the picture whose pixels a point's size is in.
 	void draw(int surfaceWidth, int surfaceHeight, int passWidth,
 			boolean captured) {
+		boolean draws = captured && flat != null && mix != null &&
+				prepare(surfaceWidth, surfaceHeight);
+		device.bindFramebuffer(draws ? target : null);
 		device.setViewport(0, 0, surfaceWidth, surfaceHeight);
-		if (!captured || flat == null || counts &&
-				!prepare(surfaceWidth, surfaceHeight)) {
-			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+		device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+		if (!draws) {
 			return;
 		}
-		if (counts) {
-			device.bindFramebuffer(target);
-			device.setClearColor(0f, 0f, 0f, 0f);
-		}
-		device.clear(GLES20.GL_COLOR_BUFFER_BIT);
-		device.setClearColor(0f, 0f, 0f, 1f);
 		device.useProgram(flat);
-		device.uniform1f(scale, surfaceWidth / (float) Math.max(1, passWidth));
-		device.uniform1f(largest, device.getMaxPointSize());
-		if (counts) {
-			device.blendAdd();
-		}
-		float[] red = counts ? new float[]{1, 0, 0, 0}
-				: new float[]{0.5f, 0.75f, 1f, 1f};
-		float[] green = counts ? new float[]{0, 1, 0, 0} : red;
-		device.uniform4fv(tint, 1, red);
-		if (fill == 0) {
-			device.drawNet(array, GLES20.GL_POINTS, records, 0);
-		} else if (edges != 0) {
-			if (counts) {
-				device.drawNet(array, GlDevice.glMode(draw.mode()), fillCount,
-						fill);
-			}
-			device.uniform4fv(tint, 1, green);
+		device.uniform1f(device.getUniformLocation(flat, "scale"),
+				surfaceWidth / (float) Math.max(1, passWidth));
+		device.uniform1f(device.getUniformLocation(flat, "largest"),
+				device.getMaxPointSize());
+		int tint = device.getUniformLocation(flat, "tint");
+		int mode = GlDevice.glMode(draw.mode());
+		boolean solid = fill == 0 || edges != 0;
+		device.blendAdd();
+		device.uniform4fv(tint, 1, solid
+				? new float[]{1f / 255f, 0f, 0f, 0f}
+				: new float[]{0f, 1f / 255f, 0f, 0f});
+		device.drawNet(array, mode, fill == 0 ? records : fillCount, fill);
+		if (edges != 0) {
+			device.uniform4fv(tint, 1, new float[]{0f, 1f / 255f, 0f, 0f});
 			device.drawNet(array, GLES20.GL_LINES, edgeCount, edges);
-		} else {
-			device.uniform4fv(tint, 1, green);
-			device.drawNet(array, GlDevice.glMode(draw.mode()), fillCount,
-					fill);
 		}
-		if (counts) {
-			device.disable(GLES20.GL_BLEND);
-			device.bindFramebuffer(null);
-			device.useProgram(mix);
-			device.bindTexture(sampler, sum);
-			device.drawArrays(GLES20.GL_TRIANGLES, 3, 1);
-		}
+		device.disable(GLES20.GL_BLEND);
+		device.bindFramebuffer(null);
+		device.useProgram(mix);
+		device.bindTexture(mix.getTextureUnit("counts"), sum);
+		device.drawArrays(GLES20.GL_TRIANGLES, 3, 1);
 	}
 
 	private boolean prepare(int width, int height) {
 		if (sum != null && this.width == width && this.height == height) {
 			return true;
 		}
-		device.deleteFramebuffer(target);
-		device.deleteTexture(sum);
-		var texture = device.createTexture2D();
-		var made = device.createFramebuffer();
-		var message = device.allocateTexture2D(texture, width, height,
-				formats.internalFormat(Format.RG16F),
-				formats.layout(Format.RG16F), formats.type(Format.RG16F));
-		if (message != null || device.attachColor(made, texture) != null) {
-			device.bindFramebuffer(null);
-			device.deleteFramebuffer(made);
-			device.deleteTexture(texture);
-			sum = null;
-			target = null;
+		releaseTarget();
+		sum = device.createTexture2D();
+		target = device.createFramebuffer();
+		if (device.allocateTexture2D(sum, width, height, GLES20.GL_RGBA,
+				GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE) != null ||
+				device.attachColor(target, sum) != null) {
+			releaseTarget();
 			return false;
 		}
-		device.applySampling(texture, Sampling.PASS);
-		sum = texture;
-		target = made;
+		device.applySampling(sum, Sampling.PASS);
 		this.width = width;
 		this.height = height;
 		return true;
+	}
+
+	private void releaseTarget() {
+		device.deleteFramebuffer(target);
+		device.deleteTexture(sum);
+		target = null;
+		sum = null;
 	}
 
 	// 0 .. records - 1, a restart after every copy.
@@ -249,22 +206,16 @@ final class VertexNet {
 						pair(out, o + i + 2, o + i);
 					}
 				}
-				case TRIANGLE_STRIP -> {
-					if (length > 2) {
-						pair(out, o, o + 1);
-					}
-					for (int i = 2; i < length; ++i) {
-						pair(out, o + i - 2, o + i);
-						pair(out, o + i - 1, o + i);
-					}
-				}
 				default -> {
 					if (length > 2) {
 						pair(out, o, o + 1);
 					}
+					// Each new vertex with the last two of a strip, or with
+					// the last and the first of a fan.
+					boolean strip = draw.mode() == Mode.TRIANGLE_STRIP;
 					for (int i = 2; i < length; ++i) {
+						pair(out, strip ? o + i - 2 : o, o + i);
 						pair(out, o + i - 1, o + i);
-						pair(out, o, o + i);
 					}
 				}
 			}
@@ -286,21 +237,9 @@ final class VertexNet {
 	void release() {
 		device.deleteProgram(flat);
 		device.deleteProgram(mix);
-		device.deleteFramebuffer(target);
-		device.deleteTexture(sum);
-		if (array != 0) {
-			device.deleteVertexArray(array);
-		}
-		if (fill != 0) {
-			device.deleteBuffer(fill);
-		}
-		if (edges != 0) {
-			device.deleteBuffer(edges);
-		}
-		array = fill = edges = 0;
-		flat = null;
-		mix = null;
-		sum = null;
-		target = null;
+		releaseTarget();
+		device.deleteVertexArray(array);
+		device.deleteBuffer(fill);
+		device.deleteBuffer(edges);
 	}
 }
