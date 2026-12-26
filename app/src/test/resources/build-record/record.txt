@@ -1,7 +1,7 @@
-examples/3D/Planet/main.frag d8b705c568053f05
+examples/3D/Planet/main.frag 835ee775bc69146b
 examples/3D/Shadow box/main.frag d34309e48d278c03
 examples/3D/Skybox/main.frag f9f0b68c9102476c
-examples/3D/Still life/main.frag 10be06306fead139
+examples/3D/Still life/main.frag 016fdcaaa3640fe0
 examples/First steps/GLES 3/main.frag d8ee6de1e03955b1
 examples/First steps/Loop/main.frag ce300197b40c86f2
 examples/First steps/Menu/main.frag 8692265dc46f1bf1
@@ -41,14 +41,16 @@ raw/default_shader.glsl@project 68e2326d24fcdb12
 raw/default_shader.glsl@database 87045818109a94f6
 examples/3D/Planet/hand.frag 4dbe9ec43f1f9075
 examples/3D/Planet/lib/drag/drag.frag 9848a9e175895504
-examples/3D/Planet/lib/drag/drag.glsl 4dbe9ec43f1f9075
-examples/3D/Planet/lib/drag/dragging.glsl 994b3dfef998d714
+examples/3D/Planet/lib/drag/drag.glsl ed7b90e101d22282
+examples/3D/Planet/lib/drag/dragging.glsl b746c19cb21ddb1a
+examples/3D/Planet/lib/drag/read.glsl 4dbe9ec43f1f9075
 examples/3D/Planet/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/3D/Planet/map.frag 4dbe9ec43f1f9075
 examples/3D/Still life/eye.frag 4dbe9ec43f1f9075
 examples/3D/Still life/lib/drag/drag.frag 3931488f89c51046
-examples/3D/Still life/lib/drag/drag.glsl 4dbe9ec43f1f9075
-examples/3D/Still life/lib/drag/dragging.glsl 359fee0a9aeb8cc4
+examples/3D/Still life/lib/drag/drag.glsl 40dea6ffd369af64
+examples/3D/Still life/lib/drag/dragging.glsl e3595e80adf68031
+examples/3D/Still life/lib/drag/read.glsl 4dbe9ec43f1f9075
 examples/3D/Still life/lib/march/march.glsl 4dbe9ec43f1f9075
 examples/3D/Still life/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/First steps/Menu/lib/text/read.glsl 4dbe9ec43f1f9075

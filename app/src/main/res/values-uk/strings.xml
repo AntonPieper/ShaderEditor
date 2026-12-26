@@ -1252,6 +1252,7 @@
 	<string name="library_by_version">автор: %1$s · версія %2$d</string>
 	<string name="library_by_licence">автор: %1$s · версія %2$d · ліцензія %3$s</string>
 	<string name="library_versions">автор: %1$s · версія %2$d → версія %3$d</string>
+	<string name="library_news_drag">drag тепер приносить власний прохід: досить include і dragged(). Ваш рядок input і далі працює. Власний прохід підключає drag/read.glsl.</string>
 	<string name="library_look_update">Перевірити оновлення</string>
 	<string name="library_update">Оновити %1$s</string>
 	<string name="library_looks">Після цього шейдер може виглядати інакше.</string>

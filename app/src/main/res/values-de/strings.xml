@@ -1186,6 +1186,7 @@
 	<string name="library_by_version">von %1$s · Version %2$d</string>
 	<string name="library_by_licence">von %1$s · Version %2$d · Lizenz %3$s</string>
 	<string name="library_versions">von %1$s · Version %2$d → Version %3$d</string>
+	<string name="library_news_drag">drag bringt jetzt seinen eigenen Pass mit: Include und dragged() genügen. Deine eigene Input-Zeile funktioniert weiter. Ein eigener Pass bindet drag/read.glsl ein.</string>
 	<string name="library_look_update">Update suchen</string>
 	<string name="library_update">%1$s aktualisieren</string>
 	<string name="library_looks">Dein Shader kann danach anders aussehen.</string>

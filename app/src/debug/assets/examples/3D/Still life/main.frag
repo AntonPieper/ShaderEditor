@@ -14,7 +14,7 @@ precision mediump float;
 #pragma se input "eye.frag"
 uniform sampler2D eye; // where one looks from, see there
 
-#include <drag/drag.glsl>
+#include <drag/read.glsl>
 #include <march/march.glsl>
 #include <noise/noise.glsl>
 

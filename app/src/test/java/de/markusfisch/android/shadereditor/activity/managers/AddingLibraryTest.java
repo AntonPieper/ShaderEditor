@@ -512,11 +512,8 @@ public class AddingLibraryTest {
 					LibraryAdding.Look look = LibraryAdding.look(
 							new DirectoryProjectFiles(root), main,
 							path -> null, source);
+					ticked.add(look.entry());
 					for (LibraryAdding.Include one : look.files()) {
-						if (LibraryAdding.ticked(name, look.entry(),
-								one.file())) {
-							ticked.add(one.file());
-						}
 						// The sheet names what it has.
 						assertTrue(name + "/" + one.file(),
 								LibraryAdding.isPass(one.file()) ||

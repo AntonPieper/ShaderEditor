@@ -5,8 +5,6 @@ precision mediump float;
 #endif
 // Turn the wheel with a finger to the side: it stays where you leave it, and
 // spins on when you throw it.
-#pragma se input "lib/drag/drag.frag"
-uniform sampler2D drag;
 #include <drag/drag.glsl>
 uniform vec2 resolution;
 uniform float time;
@@ -21,7 +19,7 @@ void main(void) {
 	vec2 q = p - vec2(0.0, 0.06);
 	float r = length(q);
 	// One width of the screen turns it once around.
-	float a = atan(q.y, q.x) / 6.2832 + dragged(drag).x;
+	float a = atan(q.y, q.x) / 6.2832 + dragged().x;
 	vec3 color = vec3(0.08, 0.09, 0.12);
 	float spoke = abs(fract(a * 6.0) - 0.5) / 6.0 * 6.2832 * r;
 	vec3 slice = 0.55 + 0.45 * cos(6.2832 * (floor(fract(a) * 6.0) / 6.0 + vec3(0.0, 0.33, 0.67)));

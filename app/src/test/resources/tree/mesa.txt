@@ -1,17 +1,17 @@
 # Written by tools/tree/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/3D/Planet/main.frag#0 1aeddb61fbd40e2c 7bbd1a4fe39f41ac agrees
+case examples/3D/Planet/main.frag#0 df0a32b9c59e6b7a 71f7e0b7e5203a8a agrees
 rename agrees
 case examples/3D/Planet/main.frag#1 d2047be7dfc347e3 49f58246c98786e6 agrees
 rename agrees
-case examples/3D/Planet/main.frag#2 0c8c493e5459f068 affeba006112a442 agrees
+case examples/3D/Planet/main.frag#2 dfe529458febca31 511e71b0ed8490dc agrees
 rename agrees
 case examples/3D/Shadow_box/main.frag#0 95d99a88d6646e0e 22aebd4ed6e0165a agrees
 rename agrees
 case examples/3D/Skybox/main.frag#0 33f2ba10f9a78fdc 2da9267a3c3c28b3 agrees
 rename agrees
-case examples/3D/Still_life/main.frag#0 ace23e937b6ad600 82f28dddcbbdad5b agrees
+case examples/3D/Still_life/main.frag#0 bc2d6af854d07281 5f3a44c3b1b3a144 agrees
 rename agrees
-case examples/3D/Still_life/main.frag#1 6f212dea44a252b8 6935fcf5ef8b7a13 agrees
+case examples/3D/Still_life/main.frag#1 c619f9860dd281f9 f15f1c78ec3e6391 agrees
 rename agrees
 case examples/First_steps/GLES_3/main.frag#0 0cc8d29dde473608 2d481d18cb513fb4 agrees
 rename agrees

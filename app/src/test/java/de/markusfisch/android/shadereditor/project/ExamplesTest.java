@@ -302,18 +302,24 @@ public class ExamplesTest {
 				.listFiles((dir, name) -> !name.endsWith(".json"))) {
 			Files.copy(file.toPath(), new File(lib, file.getName()).toPath());
 		}
-		Files.write(new File(project, "main.frag").toPath(), ("precision mediump float;\n" +
+		// The include alone, and as version 1 asked for it.
+		for (String source : new String[]{
+				"#include <drag/drag.glsl>\n" +
+				"void main() { gl_FragColor = vec4(dragged(), 0.0, 1.0); }\n",
 				"#pragma se input \"lib/drag/drag.frag\"\n" +
 				"uniform sampler2D drag;\n" +
 				"#include <drag/drag.glsl>\n" +
-				"void main() { gl_FragColor = vec4(dragged(drag), 0.0, 1.0); }\n")
-				.getBytes(StandardCharsets.UTF_8));
-		Preparation preparation = Preparation.prepare(
-				new DirectoryProjectFiles(project),
-				ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
-				BuiltinNames.ALL);
-		assertEquals(List.of(), preparation.diagnostics());
-		assertNotNull(preparation.plan());
+				"void main() { gl_FragColor = vec4(dragged(drag), 0.0, 1.0); }\n"}) {
+			Files.write(new File(project, "main.frag").toPath(),
+					("precision mediump float;\n" + source)
+							.getBytes(StandardCharsets.UTF_8));
+			Preparation preparation = Preparation.prepare(
+					new DirectoryProjectFiles(project),
+					ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+					BuiltinNames.ALL);
+			assertEquals(List.of(), preparation.diagnostics());
+			assertNotNull(preparation.plan());
+		}
 	}
 
 	/** The folder of the pictures of the examples that exist only here. */
