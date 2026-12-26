@@ -485,7 +485,16 @@ public record Said(Kind kind, List<Object> values) {
 		PATH_UNCLOSED("Path has no closing quote"),
 		UNKNOWN_SOURCE("Unknown source %1$s in #pragma se input, the " +
 				"words are " +
-				"%2$s, %3$s, %4$s and %5$s; write a file in quotes, \"%1$s\""),
+				"%2$s, %3$s, %4$s, %5$s and %6$s, or a sensor's type such " +
+				"as android.sensor.gyroscope; write a file in quotes, " +
+				"\"%1$s\""),
+		AXES("axes=%1$s: write two of %2$s"),
+		WRITE_AS_VEC4("write it as: uniform vec4 name[32];"),
+		ASKS_VEC4("#pragma se input %1$s needs a uniform vec4 on the next " +
+				"line, not '%2$s'"),
+		BUILTIN_NAME("%1$s is the name of a built-in uniform, give this one " +
+				"another name"),
+		NO_SENSOR("No sensor %1$s here: %2$s is -1"),
 		ONE_ROW("%1$s= does not apply to the %2$s, whose samples are one " +
 				"row in this frame; remove it"),
 		FILTER_BOTH("filter sets min and mag together, write either " +

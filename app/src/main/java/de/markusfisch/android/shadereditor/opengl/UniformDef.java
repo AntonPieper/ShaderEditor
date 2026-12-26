@@ -66,6 +66,25 @@ public final class UniformDef {
 				(in, s, out) -> writer.write(source.cast(s), out));
 	}
 
+	// A uniform that a line asks for, under the author's name.
+	static <S extends UniformSource> UniformDef asked(
+			@NonNull String name,
+			@NonNull GlslType type,
+			int arrayLength,
+			@Nullable UniformSource.Key<S> source,
+			@NonNull AskedWriter<? super S> writer,
+			@NonNull Change change) {
+		return new UniformDef(name, type, arrayLength, 0, source,
+				(Body) (in, s, out) -> writer.write(
+						source != null ? source.cast(s) : null, in, out))
+				.on(change);
+	}
+
+	interface AskedWriter<S extends UniformSource> {
+		void write(@Nullable S source, @NonNull FrameInputs in,
+				@NonNull UniformOutput out);
+	}
+
 	UniformDef(
 			@NonNull String name,
 			@NonNull GlslType type,

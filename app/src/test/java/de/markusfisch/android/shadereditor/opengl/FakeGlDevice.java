@@ -980,7 +980,7 @@ class FakeGlDevice extends GlDevice {
 
 	@Override
 	void uniform4fv(int location, int count, @NonNull float[] values) {
-		write(location, values[0], values[1], values[2], values[3]);
+		write(location, java.util.Arrays.copyOf(values, count * 4));
 	}
 
 	@Override

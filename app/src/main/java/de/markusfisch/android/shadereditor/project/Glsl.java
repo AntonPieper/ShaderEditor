@@ -116,7 +116,8 @@ final class Glsl {
 				directives.references(), diagnostics,
 				assembly.unread(), main,
 				main ? 0 : mainImageLine(code, directives.sourceMap(), file),
-				outputs, directives.loop(), directives.draw());
+				outputs, directives.loop(), directives.draw(),
+				directives.asks());
 	}
 
 	// Why output is not what the line says of location, or null; first is

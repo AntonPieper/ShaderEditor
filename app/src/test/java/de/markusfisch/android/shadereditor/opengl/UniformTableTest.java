@@ -72,6 +72,12 @@ public class UniformTableTest {
 		}
 
 		@Override
+		public void setVec4Array(@NonNull float[] values, int count) {
+			record("vec4[" + count + "]",
+					java.util.Arrays.copyOf(values, count * 4));
+		}
+
+		@Override
 		public void setMat2(@NonNull float[] values) {
 			record("mat2", values.clone());
 		}

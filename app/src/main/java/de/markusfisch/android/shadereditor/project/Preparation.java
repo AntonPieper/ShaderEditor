@@ -189,7 +189,16 @@ public record Preparation(
 				? new RenderPlan.Vertex(node.vertexFile, vertex.lines(),
 						vertex.sourceMap(), vertex.head(),
 						lacks(vertex, node.vertexFile))
-				: null);
+				: null, asks(node));
+	}
+
+	// Of both its shaders.
+	private static List<HostDirective.Ask> asks(PassGraph.Node node) {
+		List<HostDirective.Ask> asks = new ArrayList<>(node.source.asks());
+		if (node.vertex != null) {
+			asks.addAll(node.vertex.asks());
+		}
+		return asks;
 	}
 
 	private static ProjectPath lacks(PassSource source, ProjectPath file) {
@@ -441,7 +450,8 @@ public record Preparation(
 		// cannot write it says so on its line.
 		RenderPlan.Program program = new RenderPlan.Program(node.file,
 				node.source.lines(), node.source.sourceMap(),
-				node.source.head(), null, highest(node.source.outputs()));
+				node.source.head(), null, highest(node.source.outputs()),
+				null, asks(node));
 		return new RenderPlan.Sound(new RenderPlan(List.of(program),
 				List.of(new RenderPlan.Pass(0, inputs(node, Map.of(node, 0),
 						diagnostics), target, List.of(), node.history, true)), 0,

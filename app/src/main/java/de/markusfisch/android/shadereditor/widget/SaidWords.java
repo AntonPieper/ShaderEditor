@@ -343,6 +343,11 @@ public final class SaidWords {
 			case UNKNOWN_COMMAND -> R.string.said_unknown_command;
 			case PATH_UNCLOSED -> R.string.said_path_unclosed;
 			case UNKNOWN_SOURCE -> R.string.said_unknown_source;
+			case AXES -> R.string.said_axes;
+			case WRITE_AS_VEC4 -> R.string.said_write_as_vec4;
+			case ASKS_VEC4 -> R.string.said_asks_vec4;
+			case BUILTIN_NAME -> R.string.said_builtin_name;
+			case NO_SENSOR -> R.string.said_no_sensor;
 			case ONE_ROW -> R.string.said_one_row;
 			case FILTER_BOTH -> R.string.said_filter_both;
 			case INPUT_NEEDS -> R.string.said_input_needs;
