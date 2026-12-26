@@ -7,6 +7,7 @@ the code has too little room (CodeRoom). -->
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/find_bar"
+	android:tag="covers"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:background="@color/se_level_bar"

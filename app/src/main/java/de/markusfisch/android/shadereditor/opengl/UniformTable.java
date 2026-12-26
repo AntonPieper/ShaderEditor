@@ -181,6 +181,16 @@ public final class UniformTable {
 			uniform("utcOffset", INT, R.string.utc_offset, Clock.KEY,
 					(clock, out) -> out.setInt(clock.utcOffset))
 					.on(Change.CLOCK_SECOND),
+			// In the pixels of the pass that reads it, as touch.
+			UniformDef.scaled("covered", VEC4, R.string.covered,
+					SystemSources.Cover.KEY, (cover, in, out) -> {
+						int[] c = cover.covered;
+						float x = in.surfaceWidth > 0
+								? in.width / in.surfaceWidth : 0;
+						float y = in.surfaceHeight > 0
+								? in.height / in.surfaceHeight : 0;
+						out.setVec4(c[0] * x, c[1] * y, c[2] * x, c[3] * y);
+					}).on(Change.TOLD),
 			uniform("locked", INT, R.string.lock_screen, LockScreen.KEY,
 					(lock, out) -> out.setInt(lock.locked ? 1 : 0))
 					.on(Change.TOLD),

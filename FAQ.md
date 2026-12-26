@@ -71,6 +71,14 @@ so `date.w - float(utcOffset)` counts from midnight UTC, for a sun or a moon.
 draw another picture there. It needs no permission. Right after unlocking with
 a fingerprint the first frames may still say 1.
 
+## How does a shader keep its text clear of the bars?
+
+`uniform vec4 covered;` holds how many pixels of the picture something lies
+over at the left, bottom, right and top: Android's bars while they show, a
+camera cutout, the keyboard and the app's own bars and sheets. Put what must
+be seen inside `covered.x` to `resolution.x - covered.z` and `covered.y` to
+`resolution.y - covered.w`. It is 0 where nothing is in the way.
+
 ## `time` uniform loses accuracy / framerate drops over time
 
 Most probably `time` is medium precision float in fragment shader.

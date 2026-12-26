@@ -39,7 +39,7 @@ public class ChangeTest {
 			Change.OFFSET, Set.of("offset"),
 			Change.SENSED, Set.of("light", "pressure", "proximity"),
 			Change.TOLD, Set.of("nightMode", "notificationCount", "screenTurn", "battery",
-					"powerConnected", "locked"),
+					"powerConnected", "locked", "covered"),
 			Change.BUILD, Set.of("resolution", "level", "soundRate",
 					"startRandom", "screen", "wallpaper"));
 

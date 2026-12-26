@@ -32,6 +32,7 @@
 				room (UIManager). -->
 			<LinearLayout
 				android:id="@+id/top_bars"
+				android:tag="covers"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:orientation="vertical">
