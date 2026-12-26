@@ -27,6 +27,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -125,8 +126,8 @@ public class ExploreWordsTest extends DrawerOnScreen {
 	@Test
 	public void theExamplesHaveWordsAndNoFolders() {
 		examples();
-		assertEquals(Arrays.asList("Wasser", "3D", "Spiel"),
-				words().subList(0, 3));
+		assertEquals(Arrays.asList("Einstieg", "Wasser", "3D", "Spiel"),
+				words().subList(0, 4));
 		assertTrue(words().size() <= 20);
 		assertFalse(words().contains("noise"));
 		assertFalse(names().contains("Wallpapers"));
@@ -157,6 +158,17 @@ public class ExploreWordsTest extends DrawerOnScreen {
 		work();
 		assertEquals(Explore.EXAMPLES, browser.level().path());
 		assertEquals(all, rows().size());
+	}
+
+	@Test
+	public void whereToBeginIsTheFormerFirstSteps() {
+		examples();
+		chip("Einstieg").performClick();
+		work();
+		List<String> names = names();
+		Collections.sort(names);
+		assertEquals(Arrays.asList("GLES 3", "Loop", "Menu", "Plot", "Shapes",
+				"Texture", "Touch"), names);
 	}
 
 	// The word that stands first in view.

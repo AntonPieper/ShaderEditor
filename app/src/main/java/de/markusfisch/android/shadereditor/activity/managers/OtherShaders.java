@@ -988,7 +988,7 @@ final class OtherShaders implements FolderSource.Decoration,
 						line.add("", words);
 					}
 				}
-				addLine(sections, level, line);
+				addLine(sections, level, line.wordsFromStart());
 			}
 			sections.add(chosen.isEmpty()
 					? list(activity.getString(R.string.nav_explore_all),
@@ -1015,8 +1015,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	}
 
 	private void addLine(@NonNull List<Listing.Section> sections,
-			@NonNull Level level, @NonNull WordLine line) {
-		Row row = WordLine.row(line.words(),
+			@NonNull Level level, @NonNull List<String> words) {
+		Row row = WordLine.row(words,
 				TagWords.language(Locale.getDefault()), level);
 		if (row != null) {
 			sections.add(0, WordLine.section(row));
@@ -1166,7 +1166,7 @@ final class OtherShaders implements FolderSource.Decoration,
 					line.add("", List.of());
 				}
 			}
-			addLine(sections, level, line);
+			addLine(sections, level, line.words());
 		}
 		Notice notice = stranded && !onPhone && need > 0
 				? new Notice(Notice.Kind.OFFLINE, activity.getResources()

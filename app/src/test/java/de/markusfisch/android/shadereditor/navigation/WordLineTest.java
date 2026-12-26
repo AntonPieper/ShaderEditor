@@ -142,6 +142,17 @@ public class WordLineTest {
 	}
 
 	@Test
+	public void whereToBeginComesFirstOnlyOverTheExamples() {
+		WordLine line = taken(shaders("a b", "a c", "a", "b", "start",
+				"Einstieg"));
+		assertEquals(Arrays.asList("start", "a", "b"),
+				line.wordsFromStart());
+		assertEquals(Arrays.asList("a", "b", "start"), line.words());
+		assertEquals(Arrays.asList("a"),
+				taken(shaders("a", "a", "start")).wordsFromStart());
+	}
+
+	@Test
 	public void aWordThatWouldEndALevelIsNotThere() {
 		assertTrue(line(shaders("a/b", "a/b")).isEmpty());
 	}

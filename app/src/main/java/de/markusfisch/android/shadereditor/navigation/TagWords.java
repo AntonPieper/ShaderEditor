@@ -14,6 +14,7 @@ public final class TagWords {
 	// English, the word that is kept, German, Russian, Ukrainian, Chinese,
 	// Chinese of Taiwan.
 	private static final String[] TABLE = {
+			"start|Einstieg|начало|початок|入门|入門",
 			"water|Wasser|вода|вода|水|水",
 			"night|Nacht|ночь|ніч|夜晚|夜晚",
 			"sky|Himmel|небо|небо|天空|天空",
