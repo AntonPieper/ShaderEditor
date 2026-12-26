@@ -65,6 +65,9 @@ final class FolderActions {
 		/** The folder that holds path changed. */
 		void changed(@NonNull String key, @NonNull ProjectPath path);
 
+		/** Several folders of the project of key changed. */
+		void changed(@NonNull String key);
+
 		/** Show the file at path of key again, as before it was deleted. */
 		void show(@NonNull String key, @NonNull ProjectPath path);
 
@@ -459,9 +462,13 @@ final class FolderActions {
 	void changed(@NonNull String key, @NonNull List<ProjectPath> paths) {
 		Set<String> folders = new HashSet<>();
 		for (ProjectPath path : paths) {
-			if (folders.add(path.getFolder())) {
-				host.changed(key, path);
-			}
+			folders.add(path.getFolder());
+		}
+		// Each folder told reads the library once more.
+		if (folders.size() > 1) {
+			host.changed(key);
+		} else if (!paths.isEmpty()) {
+			host.changed(key, paths.get(0));
 		}
 	}
 
@@ -918,6 +925,7 @@ final class FolderActions {
 				moving.undo(offer.moves());
 				holds.release(offer.project());
 			} else {
+				holds.changing(offer.key());
 				putBack(offer, offer.undos().size() - 1,
 						new ArrayList<>(), null);
 			}
@@ -934,6 +942,7 @@ final class FolderActions {
 	private void putBack(@NonNull ProjectHolds.Offer offer, int i,
 			@NonNull List<OpenProject.Undo> left, @Nullable String why) {
 		if (i < 0) {
+			holds.still(offer.key());
 			List<ProjectPath> paths = new ArrayList<>();
 			for (OpenProject.Undo undo : left) {
 				paths.add(undo.path());

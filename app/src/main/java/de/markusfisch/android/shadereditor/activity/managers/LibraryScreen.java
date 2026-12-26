@@ -2509,7 +2509,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onMoved(@NonNull String key) {
-				drawer.reread(key);
+				holds.whenStill(key, () -> drawer.reread(key));
 			}
 
 			// The file the wallpaper shows may have a new name, or be back.
@@ -2601,9 +2601,7 @@ public final class LibraryScreen implements ShaderScreen {
 				// Of the project that wrote them, not the one shown now.
 				looks.saved(file.getProject().id(), file.getProject(),
 						written);
-				for (ProjectPath path : written) {
-					drawer.saved(file.getProject().id(), path);
-				}
+				drawer.saved(file.getProject().id(), written);
 			}
 
 			@Override
