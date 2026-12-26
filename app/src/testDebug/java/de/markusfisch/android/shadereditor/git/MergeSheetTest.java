@@ -55,6 +55,9 @@ public class MergeSheetTest {
 	private static final ProjectPath SUN = ProjectPath.of("sky/Sun.frag");
 
 	@Rule
+	public final FreshLines lines = new FreshLines();
+
+	@Rule
 	public final Screens screens = new Screens();
 
 	@Rule
