@@ -1,11 +1,15 @@
 // Words from a text. A text is a file read with as=text:
 // #pragma se input "menu.txt" as=text, then uniform highp usampler2D menu;
-// The font is lib/text/font.png, an input too. GLSL ES 3.00, MIT licence.
+// The font is lib/text/font.png, an input too. It needs #version 300 es in the first line of your shader.
+// MIT licence.
 // A font is a picture of 16 letters a row, each twice as high as wide, letter n in cell n from the left top;
 // its red is the distance to the letter's edge, 0.5 on it.
 // Places are in line heights from the left bottom corner of a line; a letter is half a line height wide.
 #ifndef TEXT_GLSL
 #define TEXT_GLSL
+
+// An older shader builds with this in it, but has none of it.
+#if __VERSION__ >= 300
 #include "read.glsl"
 
 /// How much ink the letter `c` has at `q`, which runs from 0 to 1 over its cell.
@@ -27,4 +31,5 @@ float ink(highp usampler2D text, int line, sampler2D font, vec2 p) {
 	return glyph(font, letter(text, line, int(p.x * 2.0)), vec2(fract(p.x * 2.0), p.y), pixel);
 }
 
+#endif
 #endif

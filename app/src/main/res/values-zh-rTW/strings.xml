@@ -1123,6 +1123,9 @@
 	<string name="library_call_twice">你已有 %1$s，而它在 %2$s 中是新增的</string>
 	<string name="library_comparing">正在比較 %1$s…</string>
 	<string name="library_half">%1$s 只變更了一部分：%2$s</string>
+	<string name="library_demo">%1$s 的效果</string>
+	<string name="library_demo_live">執行中</string>
+	<string name="library_demo_touch">執行中 · 觸控試試</string>
 	<string name="library_community">社群 · 線上</string>
 	<string name="library_community_look">到社群看看</string>
 	<string name="library_community_none">社群中還沒有函式庫</string>
@@ -1132,6 +1135,7 @@
 	<string name="library_versions">作者 %1$s · 版本 %2$d → 版本 %3$d</string>
 	<string name="library_look_update">檢查更新</string>
 	<string name="library_update">更新 %1$s</string>
+	<string name="library_looks">之後，你的著色器畫面可能會有變化。</string>
 	<string name="library_up_to_date">%1$s 已是最新</string>
 	<string name="library_is_version">%1$s 現在是版本 %2$d</string>
 	<string name="library_older">%1$s 維持版本 %2$d，已有版本 %3$d</string>

@@ -1180,6 +1180,9 @@
 	<string name="library_call_twice">You have %1$s too, and it is new in %2$s</string>
 	<string name="library_comparing">Comparing %1$s…</string>
 	<string name="library_half">%1$s was changed in part: %2$s</string>
+	<string name="library_demo">What %1$s does</string>
+	<string name="library_demo_live">Running</string>
+	<string name="library_demo_touch">Running · touch it</string>
 	<string name="library_community">Community · online</string>
 	<string name="library_community_look">Look in Community</string>
 	<string name="library_community_none">There are no libraries in Community yet</string>
@@ -1189,6 +1192,7 @@
 	<string name="library_versions">by %1$s · version %2$d → version %3$d</string>
 	<string name="library_look_update">Look for an update</string>
 	<string name="library_update">Update %1$s</string>
+	<string name="library_looks">Your shader may look different afterwards.</string>
 	<string name="library_up_to_date">%1$s is up to date</string>
 	<string name="library_is_version">%1$s is version %2$d now</string>
 	<string name="library_older">%1$s stays in version %2$d. There is a version %3$d</string>

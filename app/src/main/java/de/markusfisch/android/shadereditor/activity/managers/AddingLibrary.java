@@ -495,6 +495,9 @@ final class AddingLibrary {
 					AddUniform.apply(document, line);
 					wrote = true;
 				}
+				if (!there) {
+					owe(link, document, include, line);
+				}
 			}
 			if (typed != null) {
 				// Only passes were chosen.
@@ -543,6 +546,27 @@ final class AddingLibrary {
 			}
 			host.release(project);
 		});
+	}
+
+	// Below line the functions that include leaves to write and the file does
+	// not have. An include gets none: its shader may have them.
+	private static void owe(@NonNull Link link, @NonNull Document document,
+			@NonNull String include, @NonNull String line) {
+		if (link.file().toString().endsWith(ShaderLanguage.INCLUDE)) {
+			return;
+		}
+		for (LibraryAdding.Owed owed : link.added().owed()) {
+			Text text = document.text();
+			int at = find(text, line);
+			if (at < 0 || !owed.include().equals(include) ||
+					Pattern.compile("\\b" + owed.name() + "\\s*\\(").matcher(
+							String.join("\n", code(text))).find()) {
+				continue;
+			}
+			int row = text.lineOf(at);
+			int end = text.lineStart(row) + text.line(row).length();
+			document.replace(end, end, Text.of("\n\n" + owed.text()));
+		}
 	}
 
 	// The pass chosen, "noise/pass.frag", in the lib/ beside the manifest.

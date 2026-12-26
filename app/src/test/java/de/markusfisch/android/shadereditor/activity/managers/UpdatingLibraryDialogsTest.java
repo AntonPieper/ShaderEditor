@@ -208,6 +208,8 @@ public class UpdatingLibraryDialogsTest {
 		assertEquals("mist stays in version 1. There is a version 2",
 				((TextView) files.getChildAt(files.getChildCount() - 1))
 						.getText().toString());
+		assertEquals(View.VISIBLE, sheet.findViewById(R.id.library_looks)
+				.getVisibility());
 		sheet.findViewById(R.id.library_apply).performClick();
 		assertEquals(List.of("Sunset/lib/glow true"), asked);
 	}
