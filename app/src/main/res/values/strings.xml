@@ -1312,7 +1312,7 @@
 	<string name="said_playback_not_here">%1$s reads silence: what the device plays cannot be read here</string>
 	<string name="said_keep_size">What is kept has to have the same size on every screen: give its pass size=WIDTHxHEIGHT</string>
 	<string name="said_keep_large">This pass would keep %1$s MB, and one keeps at most %2$s; make it smaller</string>
-	<string name="said_keep_no_history">keep=yes has no effect because nothing reads the previous frame of %1$s; read it with frame=previous or remove keep=yes</string>
+	<string name="said_keep_no_history">keep= has no effect because nothing reads the previous frame of %1$s; read it with frame=previous or remove keep=</string>
 	<string name="said_keep_damaged">Some of what this shader kept is damaged, so that starts anew</string>
 	<string name="said_keep_not_read">What this shader kept cannot be read now, so it starts anew and keeps nothing this time</string>
 	<string name="said_keep_not_written">What this shader keeps cannot be written, as the phone may be full; it is lost once the app ends</string>
@@ -1634,6 +1634,7 @@
 	<string name="said_unknown_key">Unknown key \'%1$s\' for #pragma se %2$s, use one of %3$s</string>
 	<string name="said_repeated_key">Repeated key %1$s, write it once</string>
 	<string name="said_bad_choice">Invalid %1$s=%2$s, use %1$s=%3$s</string>
+	<string name="said_bad_keep">Invalid keep=%1$s, use keep=yes or keep=shared</string>
 	<string name="said_bad_wrap">Invalid wrap=%1$s, use wrap=MODE or wrap=MODE,MODE with MODE %2$s</string>
 	<string name="said_write_path">Invalid path %1$s, write it in double quotes such as \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se cannot be continued with \\, write the host directive on one line</string>

@@ -400,6 +400,7 @@ public final class SaidWords {
 			case UNKNOWN_KEY -> R.string.said_unknown_key;
 			case REPEATED_KEY -> R.string.said_repeated_key;
 			case BAD_CHOICE -> R.string.said_bad_choice;
+			case BAD_KEEP -> R.string.said_bad_keep;
 			case BAD_WRAP -> R.string.said_bad_wrap;
 			case WRITE_PATH -> R.string.said_write_path;
 			case NO_CONTINUATION -> R.string.said_no_continuation;

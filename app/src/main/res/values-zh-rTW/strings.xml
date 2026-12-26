@@ -1262,7 +1262,7 @@
 	<string name="said_playback_not_here">%1$s 讀到靜音：這裡無法讀取裝置正在播放的聲音</string>
 	<string name="said_keep_size">要保留的內容在每個螢幕上必須一樣大：請給它的通道寫上 size=寬x高</string>
 	<string name="said_keep_large">這個通道要保留 %1$s MB，最多只能保留 %2$s MB；請把它改小</string>
-	<string name="said_keep_no_history">keep=yes 不起作用，因為沒有程式碼讀取 %1$s 的上一個影格；請用 frame=previous 讀取它，或刪除 keep=yes</string>
+	<string name="said_keep_no_history">keep= 不起作用，因為沒有程式碼讀取 %1$s 的上一個影格；請用 frame=previous 讀取它，或刪除 keep=</string>
 	<string name="said_keep_damaged">這個著色器保留的內容有一部分已損壞，這部分會重新開始</string>
 	<string name="said_keep_not_read">現在讀不出這個著色器保留的內容，所以它重新開始，這次不保留任何內容</string>
 	<string name="said_keep_not_written">這個著色器要保留的內容寫不進去，手機可能已滿；應用程式結束後這些內容就會遺失</string>
@@ -1581,6 +1581,7 @@
 	<string name="said_unknown_key">#pragma se %2$s 不認識鍵 \'%1$s\'，可用：%3$s</string>
 	<string name="said_repeated_key">鍵 %1$s 重複，只需寫一次</string>
 	<string name="said_bad_choice">%1$s=%2$s 無效，請用 %1$s=%3$s</string>
+	<string name="said_bad_keep">keep=%1$s 無效，請使用 keep=yes 或 keep=shared</string>
 	<string name="said_bad_wrap">wrap=%1$s 無效，請用 wrap=MODE 或 wrap=MODE,MODE，MODE 為 %2$s</string>
 	<string name="said_write_path">路徑 %1$s 無效，請用雙引號書寫，例如 \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se 不能用 \\ 續行，請寫在一行內</string>

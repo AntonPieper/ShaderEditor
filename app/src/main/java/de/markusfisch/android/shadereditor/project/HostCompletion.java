@@ -717,7 +717,7 @@ public final class HostCompletion {
 			case "steps" -> List.of("32", "16", "8", "4", "2");
 			case "levels" -> List.of("10", "8", "6", "4", "2");
 			case "order" -> names(HostDirective.Order.values());
-			case "keep" -> List.of("yes");
+			case "keep" -> List.of("yes", "shared");
 			// A pen's, and the touch's own.
 			case "axes" -> List.of("pressure,tilt", "x,y");
 			case "output" -> outputsOf(line, tokens, file, listing);

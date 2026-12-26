@@ -18,11 +18,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // Several states of a shader: each is whole or as it was.
 public class KeptStatesTest {
 	private static final ProjectPath POND = ProjectPath.of("Pond/main.frag");
 	private static final String SAND = "Pond/sand.frag\nc 64x64 RGBA8";
+	private static final String SLOT =
+			"Pond/slot.frag\nc 64x64 RGBA8" + KeptStore.SHARED;
 
 	@Rule
 	public final TemporaryFolder folder = new TemporaryFolder();
@@ -208,6 +211,86 @@ public class KeptStatesTest {
 		assertTrue(store.kept().follow(new Journal.Move(
 				ProjectPath.of("Sea"), null)));
 		assertEquals(List.of(1), numbers(sea));
+	}
+
+	// keep=shared: one picture for all states, which neither going to another
+	// nor a twin, a deletion nor sharing one takes along; Restart does.
+	@Test
+	public void whatIsSharedBelongsToNoState() throws IOException {
+		write(1);
+		put(1, 7);
+		assertEquals(List.of("list", "path", "shared"), lists());
+		kept.run(open(POND), 2);
+		assertEquals(List.of(SLOT), List.copyOf(
+				kept.read(open(POND)).values().keySet()));
+		put(2, 8);
+		kept.run(open(POND), 1);
+		assertSand(1);
+		assertSlot(8);
+		assertTrue(!kept.values(open(POND), 1).containsKey(SLOT));
+		int twin = kept.copy(open(POND), 1);
+		kept.delete(open(POND), twin);
+		assertSlot(8);
+		File out = new File(folder.getRoot(), "out");
+		assertEquals(List.of(SAND), List.copyOf(kept.export(open(POND), 1,
+				Set.of(SAND, SLOT), "Pond", out).values().keySet()));
+
+		kept.setAside(open(POND), false);
+		assertTrue(kept.read(open(POND)).values().isEmpty());
+		kept.back(open(POND));
+		assertSand(1);
+		assertSlot(8);
+
+		// A second Restart leaves what the first one put aside.
+		kept.setAside(open(POND), false);
+		put(3, 9);
+		kept.setAside(open(POND), true);
+		kept.back(open(POND));
+		assertSlot(8);
+		// Where nothing was shared before, nothing is after Undo.
+		kept.setAside(open(POND), false);
+		kept.back(open(POND));
+		assertSlot(8);
+	}
+
+	// The state just begun has no list of its own yet.
+	@Test
+	public void aRestartRightAfterNewPutsWhatIsSharedAside()
+			throws IOException {
+		put(1, 7);
+		kept.run(open(POND), 2);
+		kept.setAside(open(POND), false);
+		assertTrue(kept.read(open(POND)).values().isEmpty());
+		put(2, 8);
+		kept.back(open(POND));
+		assertSlot(7);
+	}
+
+	@Test
+	public void aCopyOfTheShaderTakesWhatIsShared() throws IOException {
+		put(1, 7);
+		var library = TestStores.kept(new File(folder.getRoot(), "library"));
+		ProjectPath copy = ProjectPath.of("Sea/main.frag");
+		kept.copyRunning(open(POND), library, library.open(copy),
+				file -> ProjectPath.of(file.toString().replace("Pond/",
+						"Sea/")));
+		assertTrue(library.read(library.open(copy)).values()
+				.containsKey("Sea/slot.frag\nc 64x64 RGBA8" +
+						KeptStore.SHARED));
+	}
+
+	private void put(int sandSeed, int slotSeed) throws IOException {
+		Map<String, KeptStore.Value> values = new LinkedHashMap<>();
+		values.put(SAND, KeptStore.Value.of(sand(sandSeed)));
+		values.put(SLOT, KeptStore.Value.of(sand(slotSeed)));
+		kept.write(open(POND), values, value -> value.equals(
+				KeptStore.Value.of(sand(sandSeed)))
+				? sand(sandSeed) : sand(slotSeed));
+	}
+
+	private void assertSlot(int seed) throws IOException {
+		var value = kept.read(open(POND)).values().get(SLOT);
+		assertArrayEquals(sand(seed), kept.bytes(open(POND), value));
 	}
 
 	// Save a copy: the state that runs, under the copy's names, and nothing
