@@ -72,6 +72,7 @@ public final class SaidWords {
 			case PLAYBACK_ASK -> R.string.said_playback_ask;
 			case PLAYBACK_PERMISSION -> R.string.said_playback_permission;
 			case PLAYBACK_UNAVAILABLE -> R.string.said_playback_unavailable;
+			case PLAYBACK_VOLUME_ZERO -> R.string.sound_volume_zero;
 			case PLAYBACK_NOT_HERE -> R.string.said_playback_not_here;
 			case KEEP_SIZE -> R.string.said_keep_size;
 			case KEEP_LARGE -> R.string.said_keep_large;
