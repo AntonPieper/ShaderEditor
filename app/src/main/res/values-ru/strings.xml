@@ -1335,6 +1335,7 @@
 	<string name="states_title">Сохранённые состояния</string>
 	<string name="states_title_size">%1$s · %2$s</string>
 	<string name="states_new">Новое</string>
+	<string name="just_now">Только что</string>
 	<string name="states_duplicate">Дублировать</string>
 	<string name="states_running">запущено</string>
 	<string name="states_failed">Сейчас состояния нельзя изменить. Возможно, в телефоне нет места.</string>

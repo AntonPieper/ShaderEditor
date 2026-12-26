@@ -1255,6 +1255,7 @@
 	<string name="states_title">Saved states</string>
 	<string name="states_title_size">%1$s · %2$s</string>
 	<string name="states_new">New</string>
+	<string name="just_now">Just now</string>
 	<string name="states_duplicate">Duplicate</string>
 	<string name="states_running">running</string>
 	<string name="states_failed">The states cannot be changed now. The phone may be full.</string>

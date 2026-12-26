@@ -1205,6 +1205,7 @@
 	<string name="states_title">已保存的状态</string>
 	<string name="states_title_size">%1$s · %2$s</string>
 	<string name="states_new">新建</string>
+	<string name="just_now">刚刚</string>
 	<string name="states_duplicate">复制一份</string>
 	<string name="states_running">运行中</string>
 	<string name="states_failed">现在无法更改状态。手机空间可能已满。</string>
