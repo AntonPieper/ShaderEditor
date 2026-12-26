@@ -25,7 +25,7 @@ public class SavedStatesAgentTest {
 	public final TemporaryFolder temp = new TemporaryFolder();
 
 	@Test
-	public void theCloudGetsNoSavedState() throws IOException {
+	public void theCloudGetsNothingKept() throws IOException {
 		assertEquals(Set.of("files", "files/library", "shared_prefs",
 				"shared_prefs/p.xml", "user-files", "user-files/a.frag",
 				"user-files/Pond", "user-files/Pond/main.frag"),
@@ -35,10 +35,7 @@ public class SavedStatesAgentTest {
 	@Test
 	public void aTransferBetweenPhonesTakesThem() throws IOException {
 		Set<String> kept = kept(data(), true);
-		assertEquals(true, kept.containsAll(List.of("user-files/a 1.state",
-				"user-files/Pond/Pond 2.STATE",
-				"files/library/before/x.state",
-				"files/library/kept/ab/list")));
+		assertEquals(true, kept.contains("files/library/kept/ab/list"));
 		assertEquals(false, kept.contains("cache/big"));
 	}
 
@@ -55,9 +52,7 @@ public class SavedStatesAgentTest {
 		File root = temp.newFolder();
 		for (String path : new String[]{"cache/big", "code_cache/c",
 				"no_backup/n", "lib/so", "shared_prefs/p.xml",
-				"user-files/a.frag", "user-files/a 1.state",
-				"user-files/Pond/main.frag", "user-files/Pond/Pond 2.STATE",
-				"files/library/before/x.state",
+				"user-files/a.frag", "user-files/Pond/main.frag",
 				"files/library/kept/ab/list"}) {
 			File file = new File(root, path);
 			file.getParentFile().mkdirs();

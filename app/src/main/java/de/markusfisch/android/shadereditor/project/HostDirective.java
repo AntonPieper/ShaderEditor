@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One #pragma se input, se pass, se sound or se ask line parsed into values.
+ * One #pragma se input, se pass or se sound line parsed into values.
  * Only the directive's own text is checked here; a null option was not written.
  *
  * @param command null when it could not be read
@@ -47,7 +47,7 @@ public record HostDirective(
 	public static final String SELF = "self";
 	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND,
 			PLAYBACK);
-	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND, ASK}
+	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	/** What an input says its file is, where its ending does not do. */
 	public enum As {GLSL, TEXT}
@@ -415,7 +415,6 @@ public record HostDirective(
 				case "control" -> Command.CONTROL;
 				case "draw" -> Command.DRAW;
 				case "sound" -> Command.SOUND;
-				case "ask" -> Command.ASK;
 				default -> null;
 			};
 			if (command == Command.INPUT) {
@@ -432,8 +431,11 @@ public record HostDirective(
 				draw(tokens);
 			} else if (command == Command.SOUND) {
 				sound(tokens);
-			} else if (command == Command.ASK) {
-				ask(tokens);
+			} else if (tokens.get(1).equals("ask")) {
+				// The app asks no pass any more: the line is left alone.
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING,
+						Said.of(Said.Kind.ASK_GONE), at.file(), at.line()));
 			} else if (tokens.get(1).equals("target")) {
 				formerPass(tokens);
 			} else {
@@ -697,18 +699,6 @@ public record HostDirective(
 			name(path(tokens.get(2)));
 			if (tokens.size() > 3) {
 				error(Said.Kind.SOUND_ONLY_PATH,
-					tokens.get(3));
-			}
-		}
-
-		private void ask(List<String> tokens) {
-			if (tokens.size() < 3) {
-				error(Said.Kind.ASK_NEEDS);
-				return;
-			}
-			name(path(tokens.get(2)));
-			if (tokens.size() > 3) {
-				error(Said.Kind.ASK_ONLY_PATH,
 					tokens.get(3));
 			}
 		}

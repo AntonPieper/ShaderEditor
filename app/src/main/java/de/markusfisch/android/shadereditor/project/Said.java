@@ -96,12 +96,6 @@ public record Said(Kind kind, List<Object> values) {
 		TEXT_PAST_DEVICE("%1$s has %2$s lines, the longest of %3$s " +
 				"characters: this device reads a text of at most %4$s by " +
 				"%4$s and %5$s places"),
-		// The file se ask names, which is then not asked.
-		ASK_NO_PASS("%1$s is not a shader that can be read, so a tap here " +
-				"saves and opens nothing"),
-		ASK_SIZE("%1$s must draw one pixel in every frame, so a tap here " +
-				"saves and opens nothing; write only #pragma se pass " +
-				"size=1x1 in it"),
 		// Why a folder was not listed or a change refused (ProjectStore).
 		NO_LISTING("this storage cannot list folders"),
 		READ_ONLY_STORAGE("this storage is read-only"),
@@ -540,10 +534,6 @@ public record Said(Kind kind, List<Object> values) {
 		SOUND_NEEDS("#pragma se sound needs the shader that makes the sound, " +
 				"for example #pragma se sound \"Song.frag\""),
 		SOUND_ONLY_PATH("#pragma se sound takes only a path, remove %1$s"),
-		ASK_NEEDS("#pragma se ask needs the pass of one pixel that says " +
-				"what is under the finger, for example #pragma se ask " +
-				"\"ask.frag\""),
-		ASK_ONLY_PATH("#pragma se ask takes only a path, remove %1$s"),
 		DRAW_LATER_KEY("%1$s= comes in a later version, this one draws " +
 				"vertices=N"),
 		DRAW_NEEDS_MODE("#pragma se draw needs what it draws first, one " +
@@ -594,6 +584,8 @@ public record Said(Kind kind, List<Object> values) {
 		REPEATED_KEY("Repeated key %1$s, write it once"),
 		BAD_CHOICE("Invalid %1$s=%2$s, use %1$s=%3$s"),
 		BAD_KEEP("Invalid keep=%1$s, use keep=yes or keep=shared"),
+		ASK_GONE("se ask is gone: remove the line. The app keeps what " +
+				"keep=yes marks"),
 		BAD_WRAP("Invalid wrap=%1$s, use wrap=MODE or wrap=MODE,MODE with " +
 				"MODE %2$s"),
 		WRITE_PATH("Invalid path %1$s, write it in double quotes such as " +
@@ -681,8 +673,6 @@ public record Said(Kind kind, List<Object> values) {
 		ONE_SOUND_LINE("Only one #pragma se sound, remove this one or " +
 				"the one " +
 				"on line %1$s"),
-		ONE_ASK_LINE("Only one #pragma se ask, remove this one or the one on " +
-				"line %1$s"),
 		ONE_LOOP_LINE("Only one #pragma se loop per file, a file is in one " +
 				"loop; merge it into the one on line %1$s"),
 		FORMAT_TRIED_HALF("format=%1$s needs a device that draws into " +
@@ -754,9 +744,6 @@ public record Said(Kind kind, List<Object> values) {
 		SOUND_IN_FRAGMENT("The sound of a shader is named in its fragment " +
 				"shader, " +
 				"move this line to %1$s"),
-		ASK_IN_FRAGMENT("The se ask pass of a shader is named in its " +
-				"fragment " +
-				"shader, move this line to %1$s"),
 		LOOP_IN_FRAGMENT("The loop of a pass is said in its fragment " +
 				"shader, move " +
 				"this line to %1$s"),
@@ -775,7 +762,6 @@ public record Said(Kind kind, List<Object> values) {
 				"into each pixel"),
 		MAKES_NO_SOUND("%1$s defines no %2$s, so it makes no sound"),
 		SOUND_HAS_SOUND("A sound has no sound itself, remove the line"),
-		SOUND_HAS_ASK("A sound has no buttons, remove se ask"),
 		SOUND_HAS_PASS("A sound is always drawn 256 samples at a " +
 				"time, remove " +
 				"se pass"),

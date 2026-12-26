@@ -94,40 +94,6 @@ final class PassClock implements Cloneable {
 		return clock;
 	}
 
-	void save(@NonNull DataOutputStream out) throws IOException {
-		out.writeInt(fps);
-		out.writeLong(Math.max(0, due - now));
-		out.writeFloat(waited);
-		out.writeBoolean(touched);
-		out.writeFloat(time);
-		out.writeFloat(runtime);
-		out.writeFloat(timeDelta);
-		out.writeInt(before);
-		out.writeInt(frame);
-		out.writeBoolean(touchBegan);
-	}
-
-	// What save() wrote of the clock of a pass that has drawn. Its runs are
-	// those of the pass that goes on from it.
-	@NonNull
-	static PassClock load(@NonNull DataInputStream in)
-			throws IOException, StateRefused {
-		var clock = new PassClock(ShaderStateFile.count(in), 1);
-		// Within a second, the longest fps= says, whatever a file says.
-		clock.due = Math.max(0, Math.min(in.readLong(), 1000000000L));
-		clock.waited = ShaderStateFile.number(in);
-		clock.touched = in.readBoolean();
-		clock.time = ShaderStateFile.number(in);
-		clock.runtime = ShaderStateFile.number(in);
-		clock.timeDelta = ShaderStateFile.number(in);
-		// Past 2^31 they count on from below, as in the shader.
-		clock.before = in.readInt();
-		clock.frame = in.readInt();
-		clock.touchBegan = in.readBoolean();
-		clock.drawn = true;
-		return clock;
-	}
-
 	// Drawn in the next frame, whatever its fps=, as its picture is gone, and
 	// then when it would have been.
 	void dueNow() {

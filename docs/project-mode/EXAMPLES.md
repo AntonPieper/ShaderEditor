@@ -122,7 +122,7 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | 31 | Wallpapers | Night city | A picture from the clock alone; a hash that gives each window its own evening | `daytime`, `offset` | N |
 | 32 | Wallpapers | Silk | A soft picture at an eighth of the size, coloured and dithered at full size | `time`, `se pass scale`, `filter=linear` | N |
 | 33 | Wallpapers | Contours | Lines equally thin on any slope, from an analytic gradient | `time` | N |
-| 34 | Touch & tilt | Zen garden | A state worth keeping, and buttons of its own that keep it; light from slopes, not heights | `se ask`, `canSave`, `orientation`, `format=rg8` | N |
+| 34 | Touch & tilt | Zen garden | A state worth keeping, which the app keeps; light from slopes, not heights | `keep=yes`, `orientation`, `format=rg8` | N |
 | 35 | 3D | Planet | An expensive map drawn once, a cheap picture of it in every frame; sliders for its climate | `se control`, `mipmap` of a pass | N |
 | 36 | Simulations | Shoal | A thousand fish that feel each other through a coarse map, drawn by a vertex shader | `se draw` with `points` and `triangle_strip`, `copies`, `blend`, two outputs, `format=` | N |
 | 37 | Touch & tilt | Harp | A sound with a memory, and a picture that listens to it for one note a string | `se sound`, `input sound`, `soundSample`, `soundRate`, `pointers` | N |
@@ -137,7 +137,7 @@ Quiet wallpapers, rows 31 to 33, each saving in its own way: `Night city` (every
 
 `Rain`, `Silk`, `Ink`, `Contours` and `Sand` have controls (SPEC 3.3), so a newcomer meets Adjust: up to three each, on what is seen at once, in ranges where the picture stays good and the work bounded. Left alone, each draws what the constants alone drew.
 
-Rows 34 to 37 (2026-12-25) show what the format learned since: a shader's own Save and Open, sound, vertex shaders, several outputs. Arm's compiler counts for a Mali-G68, on the longest path of the pass that fills the screen, 25 cycles a pixel (Zen garden), 14 (Harp), 9 (Planet) and 18 (Shoal), and no pass spills. Planet's map costs 179 at 2048 x 1024, once.
+Rows 34 to 37 (2026-12-25) show what the format learned since: a state that is kept, sound, vertex shaders, several outputs. Arm's compiler counts for a Mali-G68, on the longest path of the pass that fills the screen, 25 cycles a pixel (Zen garden), 14 (Harp), 9 (Planet) and 18 (Shoal), and no pass spills. Planet's map costs 179 at 2048 x 1024, once.
 
 `Still life` and `Planet` take their hand from `drag`, `Still life` its solids, light and shadow from `march`.
 

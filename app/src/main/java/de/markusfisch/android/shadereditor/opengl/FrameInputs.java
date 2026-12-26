@@ -42,11 +42,6 @@ final class FrameInputs {
 	int soundSample;
 	// The mip level of its target a pass draws.
 	int level;
-	// Whether the app can save and open states of what runs (canSave).
-	boolean canSave;
-	// The finger of a tap is here for the last time, which began over the
-	// build of this number, -1 for no tap: se ask is read after the frame.
-	int tap;
 
 	// Appends fingers, x and y as shares of the picture and size, as far
 	// as there is room.
@@ -94,6 +89,5 @@ final class FrameInputs {
 		offsetY = project.offsetY;
 		startRandom = project.startRandom;
 		soundSample = project.soundSample;
-		canSave = project.canSave;
 	}
 }

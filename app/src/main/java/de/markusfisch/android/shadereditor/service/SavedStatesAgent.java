@@ -12,9 +12,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 
-import de.markusfisch.android.shadereditor.project.FileKind;
 
 /**
  * The app's backup: everything in its data folder, but in the cloud no
@@ -60,10 +58,7 @@ public class SavedStatesAgent extends BackupAgent {
 	}
 
 	private static void add(File file, boolean transfer, List<File> kept) {
-		if (!transfer && (file.getName().toLowerCase(Locale.ROOT)
-				.endsWith(FileKind.STATE) ||
-				file.getPath().endsWith("/files/library/before") ||
-				file.getPath().endsWith("/files/library/kept"))) {
+		if (!transfer && file.getPath().endsWith("/files/library/kept")) {
 			return;
 		}
 		kept.add(file);

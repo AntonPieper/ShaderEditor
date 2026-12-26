@@ -26,8 +26,6 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  * @param orientation how the running shader wants the screen held while its
  *                 picture is alone on it (SPEC 5), null for any way
  * @param sound  what makes its sound, or null
- * @param ask    index of the pass of one pixel that says what a tap asks
- *               for (SPEC 3.4), or -1
  */
 public record RenderPlan(
 		List<Program> programs,
@@ -36,8 +34,7 @@ public record RenderPlan(
 		List<Integer> reset,
 		List<Control> controls,
 		HostDirective.Orientation orientation,
-		Sound sound,
-		int ask) {
+		Sound sound) {
 	/** The samples a block of a sound has, one a pixel. */
 	public static final int SOUND_BLOCK = 256;
 
@@ -60,7 +57,7 @@ public record RenderPlan(
 					pass.draw(), pass.loop(), pass.keep()));
 		}
 		return new RenderPlan(programs, linked, output, reset, controls,
-				orientation, sound, ask);
+				orientation, sound);
 	}
 
 	public RenderPlan {
@@ -72,7 +69,7 @@ public record RenderPlan(
 
 	public RenderPlan(List<Program> programs, List<Pass> passes, int output,
 			List<Integer> reset) {
-		this(programs, passes, output, reset, List.of(), null, null, -1);
+		this(programs, passes, output, reset, List.of(), null, null);
 	}
 
 	/** The programs of the picture and of its sound, each file once. */

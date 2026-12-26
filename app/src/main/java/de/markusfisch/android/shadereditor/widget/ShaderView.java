@@ -399,13 +399,6 @@ public class ShaderView extends GLSurfaceView {
 						event.getY(lifted), event.getTouchMajor(lifted)});
 	}
 
-	// The screen can save and open the state of what runs: canSave is 1,
-	// and a tap asks its se ask pass (SPEC 3.4).
-	public void offerStates() {
-		engine.setTapSlop(ViewConfiguration.get(getContext())
-				.getScaledTouchSlop());
-	}
-
 	public void setShader(@NonNull String text, float quality) {
 		setShader(text, quality, 0);
 	}

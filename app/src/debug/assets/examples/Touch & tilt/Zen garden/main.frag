@@ -3,14 +3,14 @@ precision highp float;
 
 /// A garden of sand that a finger rakes.
 ///
-/// Pull a finger through it; the two buttons keep the garden and bring one
-/// back. sand.frag remembers the grooves, here the light falls on them.
+/// Pull a finger through it, and find it as you left it. To have several,
+/// begin and open them in the list of saved states. sand.frag keeps the
+/// grooves, here the light falls on them.
 /// Change first: LIGHT, SAND, and the stones in garden.glsl.
 ///
 /// #sand #calm #game
 
 #pragma se pass orientation=portrait
-#pragma se ask "ask.frag"
 #pragma se input "sand.frag" filter=linear
 uniform sampler2D sand;
 #pragma se input "rake.frag"
@@ -25,7 +25,6 @@ const vec3 SAND = vec3(0.80, 0.73, 0.62);
 const vec3 WOOD = vec3(0.47, 0.29, 0.17);
 
 uniform vec2 resolution; // size of the picture in pixels
-uniform int canSave; // 1 where the app answers the buttons
 out vec4 color;
 
 vec2 remembered(int y) {
@@ -43,18 +42,6 @@ float box(vec2 p, vec2 b) {
 float wood(vec2 p, vec2 at, vec2 way) {
 	vec2 q = vec2(dot(p - at, vec2(-way.y, way.x)), dot(p - at, way));
 	return min(box(q, vec2(RAKE, 0.012)), box(q - vec2(0.0, 0.24), vec2(0.008, 0.24))) - 0.004;
-}
-
-// The sign on a button: an arrow into a tray, or a folder.
-float mark(vec2 q, bool save) {
-	if (save) {
-		float tray = max(box(q + vec2(0.0, 0.014), vec2(0.030, 0.016)),
-			-box(q + vec2(0.0, 0.006), vec2(0.024, 0.018)));
-		float head = max(abs(q.x) - (q.y + 0.014), q.y - 0.004);
-		return min(tray, min(head, box(q - vec2(0.0, 0.018), vec2(0.004, 0.016))));
-	}
-	return min(box(q + vec2(0.0, 0.004), vec2(0.030, 0.019)),
-		box(q - vec2(-0.017, 0.017), vec2(0.013, 0.008)));
 }
 
 void main() {
@@ -99,15 +86,4 @@ void main() {
 		color.rgb = mix(color.rgb, WOOD * (0.9 + 0.3 * grain), smoothstep(px, -px, wood(p, at, way)));
 	}
 
-	for (float side = -1.0; side < 2.0 && canSave == 1; side += 2.0) {
-		vec2 q = p - button(side, edge);
-		if (length(q) < 1.3 * BUTTON) {
-			// A slice of a branch, with its rings, and the sign burnt in.
-			color.rgb *= 1.0 - 0.5 * smoothstep(1.1, 0.9, length(q + 0.012 * LIGHT) / BUTTON);
-			vec3 slice = vec3(0.78, 0.60, 0.40) * (0.92 + 0.08 * sin(1100.0 * length(q + 0.01)));
-			slice = mix(WOOD * 0.6, slice, smoothstep(BUTTON - 0.004, BUTTON - 0.008, length(q)));
-			slice = mix(slice, vec3(0.17, 0.09, 0.05), smoothstep(px, -px, mark(q, side < 0.0)));
-			color.rgb = mix(color.rgb, slice, smoothstep(px, -px, length(q) - BUTTON));
-		}
-	}
 }

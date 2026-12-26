@@ -1,11 +1,8 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.os.Looper;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.core.util.Consumer;
 
 import org.junit.rules.ExternalResource;
@@ -32,9 +29,6 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
-import de.markusfisch.android.shadereditor.opengl.ShaderState;
-import de.markusfisch.android.shadereditor.opengl.StateRefused;
-import de.markusfisch.android.shadereditor.project.BeforeStates;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -50,7 +44,6 @@ final class StateWorld extends ExternalResource {
 	// A view whose shader has settled and remembers.
 	public static final class View extends ShaderViewManager {
 		// The constructor does not run: see fake().
-		List<StateListener> asked;
 		boolean remembers;
 		byte[] thumbnail;
 		// The picture cannot be read back; a change of the state ends when
@@ -60,26 +53,12 @@ final class StateWorld extends ExternalResource {
 		boolean late;
 		Runnable done;
 		ShaderEngine.ThumbnailCallback callback;
-		List<ShaderState> from;
-		List<ShaderEngine.Started> started;
 		int undone;
 		// What keep=yes marks in what runs.
 		Set<String> marked;
 
 		private View() {
 			super(null, null, null, null);
-		}
-
-		@Override
-		public void takeState(@NonNull StateListener listener) {
-			asked.add(listener);
-		}
-
-		@Override
-		public void startFrom(@NonNull ShaderState state,
-				@NonNull ShaderEngine.Started listener) {
-			from.add(state);
-			started.add(listener);
 		}
 
 		@NonNull
@@ -138,15 +117,6 @@ final class StateWorld extends ExternalResource {
 		public RunningPasses passes() {
 			return new RunningPasses(List.of(), remembers);
 		}
-
-		// The frame that was waited for is drawn.
-		void gives(@Nullable ShaderState state) {
-			asked.get(asked.size() - 1).onState(state, null, null);
-		}
-
-		void refuses(@NonNull StateRefused refused) {
-			asked.get(asked.size() - 1).onState(null, refused, null);
-		}
 	}
 
 	private final Screens screens = new Screens();
@@ -192,13 +162,9 @@ final class StateWorld extends ExternalResource {
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError(e);
 		}
-		view.asked = new ArrayList<>();
 		view.remembers = true;
-		view.from = new ArrayList<>();
-		view.started = new ArrayList<>();
 		view.marked = Set.of();
-		ReflectionHelpers.setField(states(), "view", view);
-		ReflectionHelpers.setField(opening(), "view", view);
+		ReflectionHelpers.setField(undo(), "view", view);
 		ReflectionHelpers.setField(field(library(), "keptStates"), "view",
 				view);
 	}
@@ -232,34 +198,12 @@ final class StateWorld extends ExternalResource {
 		return screen.get();
 	}
 
+	RestartUndo undo() {
+		return field(library(), "undo");
+	}
+
 	LibraryScreen library() {
 		return field(screen.get(), "screen");
-	}
-
-	StateActions states() {
-		return field(library(), "states");
-	}
-
-	StateOpening opening() {
-		return field(states(), "opening");
-	}
-
-	// The states of the shader that runs, the one opened in last and all.
-	BeforeStates kept() {
-		return new Projects(screen.get()).before(
-				file().getProject().id());
-	}
-
-	// What the dialog over the screen says, or null.
-	String refusal() {
-		AlertDialog says = field(opening(), "says");
-		return says != null && says.isShowing()
-				? says.<TextView>findViewById(android.R.id.message).getText()
-						.toString() : null;
-	}
-
-	String said() {
-		return states().answer();
 	}
 
 	ProjectFile file() {

@@ -38,7 +38,6 @@ public class FullScreenEdgeTouchTest {
 	private ShaderView picture;
 	// The finger's place from the left and from the middle.
 	private float x = 5;
-	private int touched;
 
 	@Test
 	public void aBackStrokeLeavesNoTouchAndTheBar() {
@@ -143,32 +142,6 @@ public class FullScreenEdgeTouchTest {
 		ShadowLooper.idleMainLooper(15, TimeUnit.MILLISECONDS);
 		send(MotionEvent.ACTION_CANCEL, down, down + 255, 0, 55);
 		assertEquals(before, touches());
-	}
-
-	@Test
-	public void aTapThatOnlyTakesTheBarIsNotTouched() {
-		start(false);
-		fullScreen.setOnTouched(() -> {
-		}, () -> ++touched);
-		touch(MotionEvent.ACTION_DOWN, 0, 0, 0);
-		touch(MotionEvent.ACTION_UP, 50, 0, 0);
-		assertFalse(barShown());
-		assertEquals(0, touched);
-		// With the bar gone the next one is the person's hand.
-		touch(MotionEvent.ACTION_DOWN, 0, 0, 0);
-		touch(MotionEvent.ACTION_UP, 50, 0, 0);
-		assertTrue(touched > 0);
-	}
-
-	// A Back that a busy phone sends late.
-	@Test
-	public void aSidewaysStrokeIsNotTouched() {
-		start(false);
-		fullScreen.setOnTouched(() -> {
-		}, () -> ++touched);
-		touch(MotionEvent.ACTION_DOWN, 0, 0, 0);
-		touch(MotionEvent.ACTION_UP, 100, 0, 60);
-		assertEquals(0, touched);
 	}
 
 	private void start(boolean buttons) {

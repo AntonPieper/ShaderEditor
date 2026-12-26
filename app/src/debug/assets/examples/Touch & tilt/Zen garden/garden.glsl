@@ -1,5 +1,4 @@
-/// What several files have to agree on: the grooves, the stones and the
-/// buttons. Places are in units of the picture's short side, 0,0 in its
+/// What several files have to agree on: the grooves and the stones. Places are in units of the picture's short side, 0,0 in its
 /// middle; `edge` is its upper right corner.
 
 const float GROOVE = 0.028; // from one groove to the next
@@ -22,11 +21,4 @@ vec2 onStone(vec2 p, vec2 edge, int i) {
 // How steep the sand is `u` away from the middle of a groove, -1..1.
 float groove(float u) {
 	return sin(6.2831853 * u / GROOVE);
-}
-
-const float BUTTON = 0.075; // how large a button is
-
-// The middle of the button for Save (-1) or Open (1).
-vec2 button(float side, vec2 edge) {
-	return vec2(side * 0.13, 0.28 - edge.y);
 }

@@ -28,7 +28,7 @@ examples/Touch & tilt/Notifications/main.frag 2a9dd36c067b7064
 examples/Touch & tilt/Sound/main.frag 16370095aaddd08c
 examples/Touch & tilt/Tilt/main.frag ad36f1cbcc015b45
 examples/Touch & tilt/Trails/main.frag 775b052cab5ba6d0
-examples/Touch & tilt/Zen garden/main.frag 49b1b2a6a08acf09
+examples/Touch & tilt/Zen garden/main.frag 271a199e6dcabaf7
 examples/Wallpapers/Contours/main.frag e4eaaec9ee2b7955
 examples/Wallpapers/Horizon/main.frag 667f35bb5360bd25
 examples/Wallpapers/Ink/main.frag 2e284d77673704cc
@@ -80,7 +80,6 @@ examples/Touch & tilt/Harp/harp.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Harp/heard.frag 714e4ae60d2cea9a
 examples/Touch & tilt/Harp/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Harp/strings.frag 714e4ae60d2cea9a
-examples/Touch & tilt/Zen garden/ask.frag b3ce9edb492d14f2
 examples/Touch & tilt/Zen garden/garden.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Zen garden/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Zen garden/lib/pack/pack.glsl 4dbe9ec43f1f9075

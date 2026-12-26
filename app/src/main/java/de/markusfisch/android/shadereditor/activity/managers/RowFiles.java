@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Tap;
-import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -39,9 +38,6 @@ final class RowFiles {
 		}
 
 		void showImage(@NonNull ProjectPath path);
-
-		/** Opens a saved state in its shader. */
-		void openState(@NonNull ProjectPath path);
 
 		/** Asks for a new file in the folder at path, "" for the root. */
 		void add(@NonNull String path);
@@ -212,9 +208,6 @@ final class RowFiles {
 		int tap = tapped;
 		OpenProject in = project;
 		if (in == null) {
-			return;
-		} else if (path.getFileName().endsWith(FileKind.STATE)) {
-			host.openState(path);
 			return;
 		}
 		if (opener != null) {

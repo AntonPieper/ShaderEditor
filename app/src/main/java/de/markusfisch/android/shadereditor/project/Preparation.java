@@ -406,7 +406,7 @@ public record Preparation(
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
 						reset, graph.controls, orientation(graph.entry),
-						sound, graph.ask != null ? index.get(graph.ask) : -1);
+						sound);
 	}
 
 	private static RenderPlan.Target target(PassGraph.Node node) {

@@ -4,7 +4,7 @@ precision highp float;
 /// The sand. It is not the height that is kept but which way the sand
 /// rises, because that is all the light asks for. Two numbers do: rg8.
 
-#pragma se pass scale=0.5
+#pragma se pass size=540x1170
 
 #pragma se input self frame=previous
 uniform sampler2D before;
@@ -16,7 +16,7 @@ uniform sampler2D rake; // where the rake is and was, see there
 
 uniform vec2 resolution; // size of this pass in pixels
 
-#pragma se output format=rg8 initial="seed.frag"
+#pragma se output format=rg8 keep=yes initial="seed.frag"
 out vec4 slope;
 
 vec2 remembered(int x, int y) {

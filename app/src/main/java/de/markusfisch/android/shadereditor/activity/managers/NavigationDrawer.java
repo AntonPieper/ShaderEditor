@@ -123,9 +123,6 @@ public class NavigationDrawer implements ShaderList {
 		/** What was opened was read again. */
 		void onOpenedRead();
 
-		/** Open the saved state at path of the folder key. */
-		void onOpenState(@NonNull String key, @NonNull ProjectPath path);
-
 		/** Open a file, as one just made in a folder, to write in. */
 		void onOpenMade(@NonNull String key, @NonNull ProjectPath path);
 
@@ -453,14 +450,6 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void showImage(@NonNull ProjectPath path) {
 				NavigationDrawer.this.showImage(path);
-			}
-
-			@Override
-			public void openState(@NonNull ProjectPath path) {
-				OpenProject project = rowFiles.project();
-				if (project != null) {
-					host.onOpenState(project.id(), path);
-				}
 			}
 
 			@Override
@@ -997,7 +986,7 @@ public class NavigationDrawer implements ShaderList {
 		String key = project.id();
 		String name = path.getFileName();
 		if (FileKind.hint(name, null) != FileKind.PICTURE &&
-				!name.endsWith(FileKind.STATE) && project.offersRun(path)) {
+				project.offersRun(path)) {
 			file.add(Act.runThisFile(activity,
 					() -> project.runThisFile(path)));
 		}
@@ -1897,12 +1886,6 @@ public class NavigationDrawer implements ShaderList {
 		} else if (shader > -1) {
 			host.onOpenShader(shader);
 			close();
-			return;
-		} else if (item.row() != null && browser.folder() != null &&
-				item.row().kind() != Row.Kind.FOLDER &&
-				key.endsWith(FileKind.STATE)) {
-			host.onOpenState(browser.folder().key(),
-					ProjectPath.parse(key).value());
 			return;
 		} else if (item.row() != null && item.row().kind() == Row.Kind.TEXT &&
 				Readme.is(key.substring(key.lastIndexOf('/') + 1))) {
