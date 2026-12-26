@@ -253,6 +253,7 @@ final class DocPage {
 		int to;
 		int start;
 		int length = 0;
+		Traced source = null;
 		if (shape.text().equals(NOTHING)) {
 			caretAt = 0;
 			return made;
@@ -268,7 +269,10 @@ final class DocPage {
 			start = Math.max(shape.words(), placeOf(shown, caret));
 			boolean joint = isJoint(shown, start, words);
 			start += joint ? 1 : 0;
-			boolean first = joint || start == shape.words();
+			// Behind that blank, which has the place of a line's first
+			// mark, all of the mark shows.
+			boolean first = joint || start == shape.words() ||
+					isJoint(shown, start - 1, words);
 			from = first ? words : Math.max(words, Math.min(caret,
 					shown.at(start - 1) + 1));
 			to = start < shown.length()
@@ -283,12 +287,21 @@ final class DocPage {
 			if (from == to) {
 				return made;
 			}
-			// One mark of a link alone reads as a fault: all of it shows.
-			int[] link = MarkdownRender.linkAt(comment.substring(words, end),
-					from - words, to - words);
+			// One mark of a link alone reads as a fault: all of it shows,
+			// also of one that goes over the lines of its paragraph.
+			DocEdit.Prose prose = lines.prose();
+			int a = prose.of(from);
+			int b = prose.of(to);
+			int line = prose.text().lastIndexOf('\n', a - 1) + 1;
+			int behind = prose.text().indexOf('\n', a);
+			int[] link = MarkdownRender.linkAt(prose.text().substring(line,
+					behind < 0 ? prose.text().length() : behind),
+					a - line, b - line);
 			if (link != null) {
-				from = Math.min(from, words + link[0]);
-				to = Math.max(to, words + link[1]);
+				a = Math.min(a, line + link[0]);
+				b = Math.max(b, line + link[1]);
+				from = Math.min(from, prose.at()[a]);
+				to = Math.max(to, prose.at()[b - 1] + 1);
 				start = Math.max(shape.words(), placeOf(shown, from));
 				// The gap before it stays: behind a name, or between lines.
 				while (start < shown.length() &&
@@ -297,13 +310,18 @@ final class DocPage {
 					++start;
 				}
 				length = Math.max(start, placeOf(shown, to)) - start;
-				caretAt = start + Math.max(0, Math.min(caret, to) - from);
+				caretAt = start + Math.max(0, Math.min(prose.of(caret), b) - a);
+				Traced.Builder all = new Traced.Builder();
+				for (int i = a; i < b; ++i) {
+					all.append(prose.text().substring(i, i + 1), prose.at()[i]);
+				}
+				source = all.build();
 			}
 		}
-		Traced all = Traced.of(comment);
-		return new Made(shape.with(start, length, comment.substring(from, to)),
+		source = source != null ? source : Traced.of(comment).sub(from, to);
+		return new Made(shape.with(start, length, source.text()),
 				new Traced.Builder().append(shown.sub(0, start))
-						.append(all.sub(from, to))
+						.append(source)
 						.append(shown.sub(start + length, shown.length()))
 						.build());
 	}
