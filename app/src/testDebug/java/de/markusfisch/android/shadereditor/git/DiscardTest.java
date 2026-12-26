@@ -348,6 +348,35 @@ public class DiscardTest {
 		assertEquals("mine", text("Sun.frag"));
 	}
 
+	// Ended after the next one was kept whole: before the file was changed,
+	// or after, with both records still there.
+	@Test
+	public void ofTwoWholeRecordsTheOneThatTookSomethingStays()
+			throws Exception {
+		write("Sun.frag", "mine");
+		Discard.Kept first = discard(read("Sun.frag"));
+		write("Other.frag", "changed");
+		Discard.aside(store);
+		keptByHand("Other.frag", "changed");
+		Discard.settle(library, store);
+		assertEquals(first, Discard.kept(store));
+
+		Discard.aside(store);
+		write("Other.frag", "other");
+		keptByHand("Other.frag", "changed");
+		Discard.settle(library, store);
+		Discard.forget(store);
+		assertNull(Discard.kept(store));
+	}
+
+	private void keptByHand(String path, String content) throws IOException {
+		store.mkdirs();
+		Files.write(new File(store, "content").toPath(),
+				content.getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(store, "meta").toPath(), ("sky\0" + path +
+				"\0\0CHANGED").getBytes(StandardCharsets.UTF_8));
+	}
+
 	@Test
 	public void aDiscardStandsWhereWhatItLeftCannotBeNoted()
 			throws Exception {

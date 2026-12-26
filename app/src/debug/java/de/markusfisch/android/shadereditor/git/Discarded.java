@@ -68,6 +68,7 @@ final class Discarded {
 		}
 		File store = store();
 		git.projects.<Discard.Kept>onLibrary(files -> {
+			Discard.settle(git.library, store);
 			Discard.Kept kept = Discard.kept(store);
 			// Back already: a process that ended beside the change.
 			try {

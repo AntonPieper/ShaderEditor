@@ -164,6 +164,7 @@ final class Discard {
 			Kept kept = new Kept(repositoryPath, change.path(), change.from(),
 					change.kind());
 			// The record before stays where this one does nothing.
+			settle(library, store);
 			aside(store);
 			// Until then the file is as it is, whoever writes it.
 			boolean touched = false;
@@ -261,6 +262,7 @@ final class Discard {
 	static void undo(File library, Kept kept, File store)
 			throws Repo.Failure {
 		File folder = new File(library, kept.repository());
+		settle(library, store);
 		// Forgotten meanwhile: without it, no content would read as deleted.
 		if (!kept.equals(kept(store))) {
 			throw new Repo.Failure(Repo.Problem.CHANGED, null);
@@ -361,6 +363,26 @@ final class Discard {
 		if (!new File(store, META).exists() &&
 				new File(before(store), META).exists()) {
 			back(store);
+		}
+	}
+
+	/**
+	 * Keep one of two whole records, as a process ended beside the change
+	 * leaves them: the one before where the newer one took nothing.
+	 */
+	static void settle(File library, File store) {
+		Kept newer = kept(store);
+		if (newer == null || !new File(before(store), META).exists()) {
+			return;
+		}
+		try {
+			if (isBack(library, newer, store)) {
+				back(store);
+			} else {
+				drop(before(store));
+			}
+		} catch (Repo.Failure e) {
+			// Unknown, so both stay.
 		}
 	}
 
