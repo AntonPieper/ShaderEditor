@@ -6,9 +6,11 @@ precision highp float;
 /// Up is higher, right is now. Left stand the hertz, right the keys of a
 /// piano with every C; the numbers below are seconds ago. A sung tone is a
 /// ladder of lines, a clap a wall, a whistle one thin line.
+/// It hears the microphone. "Listen to" in Adjust changes that to what the
+/// phone plays, from any app.
 /// Change first: RANGE in History.frag, SECONDS, LOW and HIGH in scale.glsl.
 ///
-/// #sound #music #tool
+/// #microphone #visualizer #tool
 
 #pragma se input "History.frag" filter=linear
 uniform sampler2D history;
@@ -64,9 +66,10 @@ void main() {
 		float loud = texture(history, vec2(fract((time - ago) * 60.0 / 512.0), place)).r;
 		color = vec4(mix(heat(ago < time ? min(1.35 * loud, 1.0) : 0.0), sheet.rgb, sheet.a), 1.0);
 	}
-	// Only zeros arrive while the microphone is not allowed: say so, rather
-	// than show an empty scale. A quiet room is louder.
-	if (texelFetch(beat, ivec2(0), 0).r < 0.02 && time > 1.0) {
+	// Nothing arrives, or it is not allowed: say so, rather than show an empty
+	// scale. A quiet room is louder than nothing.
+	float now = mod(floor(time * 60.0), 512.0);
+	if (texelFetch(history, ivec2(int(now), 0), 0).b > 0.95) {
 		color.rgb = mix(color.rgb, vec3(1.0), words(p));
 	}
 }

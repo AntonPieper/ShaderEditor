@@ -7,9 +7,11 @@ precision highp float;
 /// both sides higher and higher. What sounds now comes out of the light in
 /// the middle and flies past you. A drum is a ring, a held note a rail, a
 /// tune a rail that bends.
+/// It hears what the phone plays, from any app. "Listen to" in Adjust
+/// changes that to the microphone.
 /// Change first: SPEED, TWIST and the two colours.
 ///
-/// #sound #music #3D
+/// #visualizer #3D
 
 // The walls are soft: fewer pixels look the same and cost half as much.
 #pragma se pass scale=0.7 present=linear
@@ -78,9 +80,10 @@ void main() {
 	// The light at the end.
 	light += mix(HIGH_COLOR, vec3(1.0), 0.6) * (0.5 + 1.2 * b.g) * exp(-pow(r * FAR / 0.3, 2.0) * (1.0 - 0.5 * b.g));
 	color = vec4(1.0 - exp(-1.6 * light), 1.0);
-	// Only zeros arrive while the microphone is not allowed: say so, rather
-	// than show a picture that does not move. A quiet room is louder.
-	if (b.r < 0.02 && time > 1.0) {
+	// Nothing plays, or it is not allowed: say so, rather than show a picture
+	// that does not move. A quiet room is louder than nothing.
+	float now = mod(floor(time * 60.0), 512.0);
+	if (texelFetch(history, ivec2(int(now), 0), 0).b > 0.95) {
 		color.rgb = mix(color.rgb, vec3(1.0), words(gl_FragCoord.xy));
 	}
 }

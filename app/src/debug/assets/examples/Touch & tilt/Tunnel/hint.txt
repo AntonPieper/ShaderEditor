@@ -1,3 +1,6 @@
-Silence.
-Play some music,
-or allow the microphone.
+No sound arrives.
+Play music, or tap Adjust:
+it can hear the microphone
+or what the phone plays.
+Both need the permission
+for the microphone.
