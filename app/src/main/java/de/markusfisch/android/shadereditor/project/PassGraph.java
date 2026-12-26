@@ -181,6 +181,48 @@ final class PassGraph {
 		return graph;
 	}
 
+	// What is wrong with a line a library brought to pass is told where the
+	// user wrote the include there, and names the library's line: of the
+	// problems from the one at first on.
+	private void sayAtTheInclude(PassSource pass, int first) {
+		Set<String> lines = new HashSet<>();
+		for (HostDirective.Input input : pass.inputs()) {
+			if (isInLib(input.file())) {
+				lines.add(input.file() + ":" + input.line());
+			}
+		}
+		if (lines.isEmpty() || first == diagnostics.size()) {
+			return;
+		}
+		Map<String, SourceLocation> includes = new HashMap<>();
+		for (SourceLocation at : pass.sourceMap().lines()) {
+			SourceLocation site = at;
+			while (site != null && !site.isGenerated() &&
+					isInLib(site.file())) {
+				site = site.includedFrom();
+			}
+			String line = at.file() + ":" + at.line();
+			if (site != null && site != at && lines.contains(line) &&
+					!includes.containsKey(line)) {
+				includes.put(line, site);
+			}
+		}
+		for (int i = first; i < diagnostics.size(); ++i) {
+			ProjectDiagnostic problem = diagnostics.get(i);
+			String line = problem.file() + ":" + problem.line();
+			SourceLocation at = includes.get(line);
+			if (at != null) {
+				diagnostics.set(i, new ProjectDiagnostic(problem.severity(),
+						Said.of(Said.Kind.NAMED, line, problem.said()),
+						at.file(), at.line()));
+			}
+		}
+	}
+
+	private static boolean isInLib(ProjectPath file) {
+		return ("/" + file).contains("/lib/");
+	}
+
 	// A size is said by the text of the file it names, so that alone is
 	// read of one that nothing draws: only an error in that line counts,
 	// and what a file run by itself leaves out keeps its size.
@@ -331,7 +373,7 @@ final class PassGraph {
 			error(draw.file(), draw.line(), Said.of(Said.Kind.DRAW_IN_VERTEX,
 					node.language.directive("draw"), stem));
 		}
-		addInputs(node, node.source.inputs());
+		addInputs(node, node.source);
 		vertex(node);
 		addBackbuffer(node);
 		addTiles(node);
@@ -390,8 +432,9 @@ final class PassGraph {
 				? Said.of(Said.Kind.IS_NOT_TEXT, file.toString()) : null;
 	}
 
-	private void addInputs(Node node, List<HostDirective.Input> inputs) {
-		for (HostDirective.Input said : inputs) {
+	private void addInputs(Node node, PassSource pass) {
+		int problems = diagnostics.size();
+		for (HostDirective.Input said : pass.inputs()) {
 			HostDirective.Input input = said.ofText();
 			if (input.uniform().equals(HostDirective.TILES)) {
 				error(input.file(), input.line(), Said.of(Said.Kind.TILES_NAME,
@@ -411,11 +454,13 @@ final class PassGraph {
 			}
 			Edge edge = new Edge(input, producer,
 					check(node, input, producer));
-			// One name in both files of a pass is one input.
+			// One name in both files of a pass is one input, also where
+			// both include the line.
 			Edge same = null;
 			for (Edge other : node.inputs) {
 				same = other.input.uniform().equals(input.uniform()) &&
-						!other.input.file().equals(input.file())
+						(!other.input.file().equals(input.file()) ||
+								other.input.line() == input.line())
 						? other : same;
 			}
 			if (same != null) {
@@ -433,6 +478,7 @@ final class PassGraph {
 				producer.history = true;
 			}
 		}
+		sayAtTheInclude(pass, problems);
 	}
 
 	// A uniform backbuffer without a line reads what one with self
@@ -611,7 +657,7 @@ final class PassGraph {
 			error(loop.file(), loop.line(), Said.of(Said.Kind.LOOP_IN_FRAGMENT,
 					node.file.getFileName()));
 		}
-		addInputs(node, vertex.inputs());
+		addInputs(node, vertex);
 		references(vertex);
 	}
 
@@ -775,6 +821,7 @@ final class PassGraph {
 		if (draw != null) {
 			error(draw.file(), draw.line(), Said.of(Said.Kind.SOUND_HAS_DRAW));
 		}
+		int problems = diagnostics.size();
 		for (HostDirective.Input said : node.source.inputs()) {
 			HostDirective.Input input = said.ofText();
 			Said why = notInASound(node, input);
@@ -789,11 +836,13 @@ final class PassGraph {
 			node.inputs.add(new Edge(input, self, check(node, input, self)));
 			node.history |= self != null;
 		}
+		sayAtTheInclude(node.source, problems);
 		addBackbuffer(node);
 	}
 
 	private void warnOfSilence() {
 		for (Node node : nodes) {
+			int problems = diagnostics.size();
 			for (Edge edge : node.inputs) {
 				HostDirective.Input input = edge.input;
 				if (HostDirective.SOUND.equals(input.word())) {
@@ -803,6 +852,9 @@ final class PassGraph {
 									entry.file.toString()),
 							input.file(), input.line()));
 				}
+			}
+			if (node.source != null) {
+				sayAtTheInclude(node.source, problems);
 			}
 		}
 	}
@@ -1359,6 +1411,10 @@ final class PassGraph {
 		}
 		Link at = path.get(first);
 		error(at.file, at.line, Said.of(message, files.toString(), sites));
+		sayAtTheInclude(at.from.source, diagnostics.size() - 1);
+		if (at.from.vertex != null) {
+			sayAtTheInclude(at.from.vertex, diagnostics.size() - 1);
+		}
 	}
 
 	private static boolean hasError(List<ProjectDiagnostic> diagnostics) {

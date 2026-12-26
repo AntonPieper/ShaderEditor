@@ -8,18 +8,13 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Region;
 import android.view.GestureDetector;
-import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
-import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
-
-import com.google.android.material.button.MaterialButton;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.VertexFacts;
@@ -29,10 +24,10 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
  * Lies over the preview while a vertex shader is shown: it says where in
  * the screen the picture lies, draws its edge and the vertex chosen, and
  * takes the touches, so that the shader gets none. A finger drags, two
- * zoom, a tap picks the nearest vertex, and Fit shows the whole picture.
+ * zoom, a tap picks the nearest vertex, and fit() shows the whole picture.
  */
 @SuppressLint("ViewConstructor")
-public final class VertexView extends FrameLayout {
+public final class VertexView extends View {
 	/** What the engine is told. */
 	public interface Target {
 		/** Draw the net with the picture at scale, moved by x and y. */
@@ -40,6 +35,9 @@ public final class VertexView extends FrameLayout {
 
 		/** Pick the vertex near x, y, within the radius. */
 		void pickVertex(float x, float y, float radiusX, float radiusY);
+
+		/** Whether fit() would change anything. */
+		void canFit(boolean can);
 	}
 
 	// How far from a vertex a tap still picks it.
@@ -54,7 +52,6 @@ public final class VertexView extends FrameLayout {
 	private final Paint outside = new Paint();
 	private final Paint lines = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-	private final MaterialButton fit;
 	private final GestureDetector gestures;
 	private final ScaleGestureDetector pinch;
 	// Where of the view nothing lies over the picture.
@@ -80,7 +77,6 @@ public final class VertexView extends FrameLayout {
 		super(context);
 		this.target = target;
 		dp = getResources().getDisplayMetrics().density;
-		setWillNotDraw(false);
 		ViewCompat.setScreenReaderFocusable(this, true);
 		edge.setStyle(Paint.Style.STROKE);
 		edge.setStrokeWidth(dp);
@@ -89,16 +85,6 @@ public final class VertexView extends FrameLayout {
 		lines.setStyle(Paint.Style.STROKE);
 		lines.setStrokeWidth(1.5f * dp);
 		lines.setColor(Color.argb(240, 255, 255, 255));
-		fit = new MaterialButton(context, null,
-				com.google.android.material.R.attr.materialButtonTonalStyle);
-		fit.setText(R.string.passes_fit);
-		fit.setMinHeight(Math.round(48 * dp));
-		fit.setForeground(ContextCompat.getDrawable(context,
-				R.drawable.focus_ring));
-		fit.setOnClickListener(v -> fit());
-		fit.setVisibility(GONE);
-		addView(fit, new LayoutParams(LayoutParams.WRAP_CONTENT,
-				LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
 		gestures = new GestureDetector(context,
 				new GestureDetector.SimpleOnGestureListener() {
 					@Override
@@ -180,7 +166,8 @@ public final class VertexView extends FrameLayout {
 		invalidate();
 	}
 
-	private void fit() {
+	/** Show the whole picture again. */
+	void fit() {
 		followed = null;
 		moved = false;
 		apply();
@@ -208,8 +195,7 @@ public final class VertexView extends FrameLayout {
 			moveY = 1f - at.exactCenterY() * 2f / getHeight();
 		}
 		target.setLookView(scale, moveX, moveY);
-		fit.setVisibility(moved ? VISIBLE : GONE);
-		placeFit();
+		target.canFit(moved);
 		invalidate();
 	}
 
@@ -324,21 +310,6 @@ public final class VertexView extends FrameLayout {
 	protected void onSizeChanged(int w, int h, int oldW, int oldH) {
 		super.onSizeChanged(w, h, oldW, oldH);
 		post(this::apply);
-	}
-
-	private void placeFit() {
-		if (fit.getVisibility() != VISIBLE || free.isEmpty()) {
-			return;
-		}
-		var params = (LayoutParams) fit.getLayoutParams();
-		fit.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
-		int left = free.right - fit.getMeasuredWidth() - Math.round(8 * dp);
-		int top = free.bottom - fit.getMeasuredHeight() - Math.round(8 * dp);
-		if (params.leftMargin != left || params.topMargin != top) {
-			params.leftMargin = left;
-			params.topMargin = top;
-			fit.setLayoutParams(params);
-		}
 	}
 
 	@Override

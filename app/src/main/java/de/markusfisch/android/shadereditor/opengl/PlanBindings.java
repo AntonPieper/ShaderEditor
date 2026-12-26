@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.Word;
 
 // What each active sampler of a pass reads, decided once after linking
@@ -147,6 +148,10 @@ final class PlanBindings {
 					sampler.textureTarget() != GLES20.GL_TEXTURE_2D)) {
 				// The text only seemed to have a backbuffer.
 				declared.remove(input.uniform());
+			} else if (sampler == null && isIncluded(plan, self, input)) {
+				// A library is included before it is used, or for another
+				// of its functions.
+				continue;
 			} else if (sampler == null) {
 				warnings.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.WARNING,
@@ -509,6 +514,15 @@ final class PlanBindings {
 	@NonNull
 	private static ProjectPath file(@NonNull RenderPlan plan, int pass) {
 		return plan.programs().get(plan.passes().get(pass).program()).file();
+	}
+
+	// Whether an included file says input, not one of the pass's own two.
+	private static boolean isIncluded(@NonNull RenderPlan plan, int pass,
+			@NonNull RenderPlan.Input input) {
+		String own = file(plan, pass).toString();
+		String file = input.file().toString();
+		return !file.equals(own) &&
+				!file.equals(ShaderLanguage.vertexOf(own));
 	}
 
 	@NonNull

@@ -835,12 +835,14 @@
 	<string name="vertex_behind">С w ≤ 0: %1$s</string>
 	<string name="vertex_depth">С |z| &gt; w: %1$s</string>
 	<string name="vertex_outside">Вне изображения: %1$s</string>
+	<string name="vertex_inside">Всё в пределах изображения</string>
 	<string name="vertex_one_place">Все в одном месте</string>
 	<string name="vertex_captured">Просматриваются только первые %1$s из %2$s вершин</string>
 	<string name="vertex_hidden">Не показано: %1$s</string>
 	<string name="vertex_refused">Это устройство не может показать этот вершинный шейдер</string>
 	<string name="vertex_previous">Предыдущий %1$s</string>
 	<string name="vertex_next">Следующий %1$s</string>
+	<string name="vertex_tap">Коснитесь точки на изображении</string>
 	<string name="vertex_mesh">Сетка %1$s</string>
 	<string name="passes_outputs">Результаты</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
@@ -1710,9 +1712,9 @@
 	<string name="said_write_path">Недопустимый путь %1$s, напишите в двойных кавычках, например \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se нельзя переносить через \\, напишите директиву в одну строку</string>
 	<string name="said_no_block_comment">В строке с директивой блочные комментарии запрещены, используйте // в конце</string>
-	<string name="said_not_in_include">Директивы запрещены в подключаемых файлах (подключено из %1$s), пишите их в шейдере, который подключает этот файл, а сэмплеры передавайте параметрами</string>
+	<string name="said_not_in_include">Из директив хоста в подключаемых файлах разрешены только se input и se control (подключено из %1$s), эту напишите в шейдере, который подключает файл</string>
 	<string name="said_not_in_conditional">Директивы запрещены внутри #if, #ifdef и #ifndef, вынесите из условного блока%1$s</string>
-	<string name="said_or_control_guard">\u0020(control может стоять в include guard подключаемого файла)</string>
+	<string name="said_or_guard">\u0020(input или control может стоять в include guard подключаемого файла)</string>
 	<string name="said_or_above_out">\u0020или прямо над её out-переменной</string>
 	<string name="said_not_ascii">Символ %1$s (U+%2$s) вне комментария читается как пробел: компиляторы шейдеров читают только ASCII; замените его</string>
 	<string name="said_not_ascii_joined">Символ %1$s (U+%2$s) вне комментария пропускается, чтобы строка продолжилась после обратной косой черты: компиляторы шейдеров читают только ASCII; замените его</string>
