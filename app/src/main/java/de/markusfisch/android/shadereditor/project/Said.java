@@ -294,9 +294,6 @@ public record Said(Kind kind, List<Object> values) {
 		PRESENT_LINEAR("present=linear scales %1$s%2$s, use present=nearest"),
 		WHOLE_OUT_ES3("An out variable of whole numbers needs OpenGL ES 3.0, " +
 				"which this device does not have"),
-		FORMAT_TRIED("format=%1$s needs a device that draws into %2$s " +
-				"textures, which this device cannot do: it names %3$s, " +
-				"but drawing into a %2$s texture failed; use format=%4$s"),
 		FORMAT_FLOAT("format=%1$s needs a device that draws into " +
 				"32-bit float " +
 				"textures (EXT_color_buffer_float), which this device " +
@@ -360,6 +357,16 @@ public record Said(Kind kind, List<Object> values) {
 		SOUND_MIC("A sound cannot read micAmplitude: the microphone would " +
 				"hear it; read it in a pass of the picture"),
 		SOUND_CAMERA("A sound cannot read the camera, remove %1$s"),
+		FORMAT_TRIED_HALF("format=%1$s needs a device that draws into " +
+				"half-float " +
+				"textures, which this device cannot do: it names %2$s, " +
+				"but drawing into a half-float texture failed; use " +
+				"format=%3$s"),
+		FORMAT_TRIED_FLOAT("format=%1$s needs a device that draws into " +
+				"32-bit float " +
+				"textures, which this device cannot do: it names %2$s, " +
+				"but drawing into a 32-bit float texture failed; use " +
+				"format=%3$s"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
