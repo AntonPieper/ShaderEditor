@@ -3,16 +3,20 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.View;
 import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.OneShotPreDrawListener;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -23,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Explore;
@@ -73,6 +78,10 @@ final class GoToFile {
 	// their tags say is told.
 	private static final int TAGGED = 256 * 1024;
 	private static final int BATCH = 100;
+	// So long what Explore holds waits for mine, which goes above it. What
+	// comes later goes below: a slow folder holds nothing back. A test has
+	// it wait until it says.
+	static long WAIT_MILLIS = 700;
 
 	// One reading of the folders, and the projects it holds open.
 	private static final class Walk {
@@ -84,8 +93,10 @@ final class GoToFile {
 		private List<Runnable> found = new ArrayList<>();
 		private boolean asking;
 		private int reading;
-		// Of those, the places that are not of Explore.
-		private int readingMine;
+		// Whether it had its time to read all before Explore is shown.
+		private boolean waited;
+		// When the first words were asked, or 0.
+		private long began;
 		// Folders that cannot be read, and places not known yet.
 		private int unread;
 		private int waiting;
@@ -100,9 +111,19 @@ final class GoToFile {
 		private Finding.Root examples;
 		@Nullable
 		private Object listed;
+		// The steps on the way to the first row, each logged once.
+		private final Set<String> steps = new HashSet<>();
 
 		private Walk(@NonNull Finding finding) {
 			this.finding = finding;
+		}
+
+		// How long after the first key, for a debug build's logcat.
+		private void log(@NonNull String step) {
+			if (BuildConfig.DEBUG && began > 0 && steps.add(step)) {
+				Log.d("Search", step + " after " +
+						(SystemClock.uptimeMillis() - began) + " ms");
+			}
 		}
 	}
 
@@ -126,8 +147,8 @@ final class GoToFile {
 	// To query, or to the one before it until that is answered.
 	@Nullable
 	private Finding.Result result;
-	// Whether result was asked before all of mine was read: what Explore
-	// holds is not shown yet, as more of mine would come above it.
+	// Whether result is without what Explore holds, as more of mine, which
+	// goes above it, can still come.
 	private boolean held;
 	// Enter was pressed: what query names exactly opens once it is found.
 	private boolean entered;
@@ -225,9 +246,7 @@ final class GoToFile {
 		boolean answered = result != null && walk != null;
 		return new Listing(listing.title(), listing.subtitle(),
 				listing.readOnly(), false, listing.bar(),
-				answered ? placed(held && !walk.stopped
-						? mine(result.sections())
-						: result.sections()) : List.of(),
+				answered ? placed(result.sections()) : List.of(),
 				answered ? notice(walk, result) : query.isEmpty()
 						? new Notice(Notice.Kind.SEARCH_WHAT,
 						context.getString(R.string.nav_search_what))
@@ -299,6 +318,9 @@ final class GoToFile {
 		if (walk != null) {
 			walk.stopped = true;
 			browser.refresh();
+			if (held) {
+				ask();
+			}
 		}
 	}
 
@@ -410,23 +432,11 @@ final class GoToFile {
 		ask();
 	}
 
-	// The sections before those of Explore.
-	@NonNull
-	private List<Listing.Section> mine(
-			@NonNull List<Listing.Section> sections) {
-		int end = 0;
-		while (end < sections.size() && !context.getString(
-				R.string.nav_examples).equals(sections.get(end).heading()) &&
-				!context.getString(R.string.nav_community).equals(
-						sections.get(end).heading())) {
-			++end;
-		}
-		return sections.subList(0, end);
-	}
-
-	// Whether more of mine can still come.
+	// Whether what Explore holds waits: for its own tags too, which would
+	// else come under Community.
 	private static boolean holds(@NonNull Walk walk) {
-		return !walk.stopped && (walk.readingMine > 0 || walk.waiting > 0);
+		return !walk.stopped && !walk.waited &&
+				(walk.reading > 0 || walk.waiting > 0);
 	}
 
 	// The results of a place stand under its sign and line.
@@ -444,7 +454,7 @@ final class GoToFile {
 						section.heading(), context.getString(examples
 								? R.string.nav_examples_line
 								: R.string.nav_community_line)))));
-				section = new Listing.Section(null, section.rows());
+				section = section.with(null);
 			}
 			placed.add(section);
 		}
@@ -466,6 +476,14 @@ final class GoToFile {
 		finding.speak(TagWords.language(Locale.getDefault()));
 		walk = new Walk(finding);
 		mount();
+	}
+
+	// What Explore holds waited long enough for the rest.
+	private void waited(@NonNull Walk walk) {
+		walk.waited = true;
+		if (walk == this.walk && held) {
+			ask();
+		}
 	}
 
 	private void end() {
@@ -493,7 +511,6 @@ final class GoToFile {
 	private void read(@NonNull Walk walk, @NonNull String id,
 			@NonNull String key, boolean explore, @Nullable String here) {
 		++walk.reading;
-		walk.readingMine += explore ? 0 : 1;
 		holds.look(id, opened -> {
 			OpenProject project = opened.project();
 			if (walk != this.walk) {
@@ -504,7 +521,6 @@ final class GoToFile {
 			} else if (project == null) {
 				++walk.unread;
 				--walk.reading;
-				walk.readingMine -= explore ? 0 : 1;
 				ask();
 				return;
 			}
@@ -512,6 +528,7 @@ final class GoToFile {
 			if (before != null) {
 				holds.release(before);
 			}
+			walk.log((explore ? "Explore" : "mine") + " opened");
 			FolderSource.Looks looks = browser.looks(id);
 			Set<String> unsaved = FolderSource.paths(project.stuck());
 			Set<String> outside = FolderSource.paths(
@@ -531,9 +548,11 @@ final class GoToFile {
 			}
 			FolderSource.LOOKS.execute(() -> {
 				ProjectPath wallpaper = looks.wallpaper();
+				// Asked for up to 200 rows before the first name is shown.
+				FolderSource.Looks pictures = looks.listed();
 				Finding.Root root = new Finding.Root(id, key, unsaved, outside,
 						passes, wallpaper != null ? wallpaper.toString() : null,
-						item -> FolderSource.picture(looks, item), explore,
+						item -> FolderSource.picture(pictures, item), explore,
 						here, project.noProject() == null);
 				List<OpenProject.Item> items = new ArrayList<>();
 				if (kept != null) {
@@ -542,12 +561,28 @@ final class GoToFile {
 					handler.post(() -> take(walk, root, kept, entries, null));
 					items.addAll(kept);
 				} else {
+					// A folder is told with what is in it: a shader takes the
+					// place of its folder, which was seen in it else.
+					ArrayDeque<OpenProject.Item> folders = new ArrayDeque<>();
 					project.walk(null, folder -> {
+						List<OpenProject.Item> told = new ArrayList<>();
+						if (!folders.isEmpty()) {
+							told.add(folders.remove());
+						}
+						for (OpenProject.Item item : folder.items()) {
+							// No ?: of the two: their common type is newer than
+							// most Androids.
+							if (item.folder()) {
+								folders.add(item);
+							} else {
+								told.add(item);
+							}
+						}
 						Map<String, ProjectPath> entries = reads
 								? ContentsReader.named(project,
 										folder.items(), named)
 								: Map.of();
-						handler.post(() -> take(walk, root, folder.items(),
+						handler.post(() -> take(walk, root, told,
 								entries, folder.said() != null
 								? SaidWords.of(context, folder.said())
 								: null));
@@ -555,6 +590,12 @@ final class GoToFile {
 						return walk.read.addAndGet(folder.items().size()) <=
 								MOST && !walk.stopped;
 					});
+					// It was too much to go into these.
+					List<OpenProject.Item> rest = new ArrayList<>(folders);
+					if (!rest.isEmpty()) {
+						handler.post(() -> take(walk, root, rest, Map.of(),
+								null));
+					}
 				}
 				// As the drawer calls them, which reads no names through a
 				// provider of the system.
@@ -584,7 +625,6 @@ final class GoToFile {
 				tags(walk, root, project, items, reads, place);
 				handler.post(() -> {
 					--walk.reading;
-					walk.readingMine -= explore ? 0 : 1;
 					walk.cut = walk.read.get() > MOST;
 					ask();
 				});
@@ -745,6 +785,7 @@ final class GoToFile {
 			@NonNull Map<String, ProjectPath> entries,
 			@Nullable String problem) {
 		if (!walk.stopped) {
+			walk.log((root.explore() ? "Explore" : "mine") + " listed");
 			walk.unread += problem != null ? 1 : 0;
 			walk.found.add(() -> walk.finding.add(root, items, entries));
 			ask();
@@ -758,6 +799,10 @@ final class GoToFile {
 			return;
 		}
 		walk.asking = true;
+		if (walk.began == 0) {
+			walk.began = SystemClock.uptimeMillis();
+			handler.postDelayed(() -> waited(walk), WAIT_MILLIS);
+		}
 		String asked = query;
 		int most = shown;
 		Map<String, Integer> open = opened;
@@ -766,6 +811,7 @@ final class GoToFile {
 		// All that was read by now is in found or taken already.
 		boolean partial = holds(walk);
 		FolderSource.LOOKS.execute(() -> {
+			walk.finding.hold(partial);
 			for (Runnable add : found) {
 				add.run();
 			}
@@ -792,6 +838,12 @@ final class GoToFile {
 		boolean stays = !other || result == null && browser.isRestoring();
 		result = answer;
 		held = partial;
+		if (walk != null && answer.count() > 0) {
+			Walk first = walk;
+			first.log("first rows found");
+			OneShotPreDrawListener.add(browser.list(),
+					() -> first.log("first rows drawn"));
+		}
 		browser.refresh();
 		if (!stays) {
 			browser.toTop();

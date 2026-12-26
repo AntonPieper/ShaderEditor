@@ -651,25 +651,47 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	// What each line is, whatever stands around it. A file listed twice is
 	// one of Recent first: from the end, its own row is not told by that.
 	// Show more is another line once more are shown: the focus stays there.
+	// A heading said again further down is another one: the first keeps its id.
 	@NonNull
 	private long[] ids() {
 		long[] ids = new long[getItemCount()];
 		Set<Long> taken = new HashSet<>();
-		for (int i = ids.length - 1; i >= 0; --i) {
-			int type = getItemViewType(i);
-			Item item = type == EMPTY || type == NOTICE ? null : item(i);
-			long id = (long) (item == null ? 0 : Objects.hashCode(
-					item.row() == null ? item.heading()
-							: item.row().kind() == Row.Kind.MORE &&
-							item.row().key().isEmpty()
-							? item.row().detail() : item.row().key()))
-					<< 32 | (long) type << 24;
-			while (!taken.add(id)) {
-				++id;
+		for (int i = 0; i < ids.length; ++i) {
+			if (isHeading(i)) {
+				ids[i] = id(i, taken);
 			}
-			ids[i] = id;
+		}
+		for (int i = ids.length - 1; i >= 0; --i) {
+			if (!isHeading(i)) {
+				ids[i] = id(i, taken);
+			}
 		}
 		return ids;
+	}
+
+	// Whether it is a heading, or the line of a place, which is one.
+	private boolean isHeading(int i) {
+		int type = getItemViewType(i);
+		if (type == EMPTY || type == NOTICE) {
+			return false;
+		}
+		Row row = item(i).row();
+		return row == null || Explore.isLine(row);
+	}
+
+	private long id(int i, @NonNull Set<Long> taken) {
+		int type = getItemViewType(i);
+		Item item = type == EMPTY || type == NOTICE ? null : item(i);
+		long id = (long) (item == null ? 0 : Objects.hashCode(
+				item.row() == null ? item.heading()
+						: item.row().kind() == Row.Kind.MORE &&
+						item.row().key().isEmpty()
+						? item.row().detail() : item.row().key()))
+				<< 32 | (long) type << 24;
+		while (!taken.add(id)) {
+			++id;
+		}
+		return id;
 	}
 
 	@Override

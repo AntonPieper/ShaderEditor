@@ -20,6 +20,9 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Kept;
+import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.Projects;
 
 // Nothing the search shows moves because it found more: the examples, read
 // long before my own shaders are, do not come above them.
@@ -29,16 +32,21 @@ public class SearchStaysTest extends DrawerOnScreen {
 	// What the search does off the main thread, run here when the test says.
 	private final BlockingQueue<Runnable> jobs = new LinkedBlockingQueue<>();
 	private Executor looks;
+	private long wait;
 	private List<String> shown = List.of();
 
 	@Before
 	public void hold() {
 		looks = FolderSource.LOOKS;
+		wait = GoToFile.WAIT_MILLIS;
+		// The clock goes on with every frame: longer than any test.
+		GoToFile.WAIT_MILLIS = 86_400_000L;
 	}
 
 	@After
 	public void release() {
 		FolderSource.LOOKS = looks;
+		GoToFile.WAIT_MILLIS = wait;
 	}
 
 	private void type(String text) {
@@ -141,6 +149,68 @@ public class SearchStaysTest extends DrawerOnScreen {
 		work();
 		drain();
 		assertTrue(names().toString(), names().contains("Rain"));
+	}
+
+	// A place that does not answer, as a folder on a slow drive.
+	@Test
+	public void theExamplesWaitForASlowPlaceOnlySoLong() throws Exception {
+		GoToFile.WAIT_MILLIS = wait;
+		Runnable mine = searching(500);
+		untilByFrames("the examples", () -> {
+			drain();
+			return shown.contains("Rain");
+		});
+		int examples = shown.size();
+
+		readWhileAsked(mine);
+		// Under its own heading once more, all fifty.
+		assertEquals(examples + 50, shown.size());
+		for (int i = 0; i < 50; ++i) {
+			assertEquals(String.format("Mine%04d.frag", i * 10),
+					shown.get(examples + i));
+		}
+	}
+
+	// Other words, typed after that time, are answered with what is there.
+	@Test
+	public void otherWordsTypedLaterDoNotWaitAgain() throws Exception {
+		searching(500);
+		waited();
+		assertTrue(shown.toString(), shown.contains("Rain"));
+		shown = List.of();
+		type("rain");
+		drain();
+		assertTrue(shown.toString(), shown.contains("Rain"));
+	}
+
+	// Each folder is seen first as what it is: no row turns into a tile.
+	@Test
+	public void aFolderIsToldWithTheShaderInIt() throws Exception {
+		start();
+		for (String name : List.of("Water a", "Water b", "Water c")) {
+			file(name + "/main.frag", "void main() {}\n", 1);
+		}
+		openDrawer();
+		ReflectionHelpers.setField(Kept.of(new Projects(screen).libraryKey()), "items", null);
+		screen.findViewById(R.id.navigation_search).performClick();
+		work();
+		FolderSource.LOOKS = jobs::add;
+		type("water");
+		step();
+		readWhileAsked(jobs.remove());
+		assertEquals(List.of("Water a", "Water b", "Water c"),
+				shown.subList(0, 3));
+		assertTrue(rows().subList(0, 3).stream().allMatch(row ->
+				row.kind() == Row.Kind.SHADER));
+	}
+
+	private void waited() {
+		Object search = ReflectionHelpers.getField(browser, "search");
+		Object walk = ReflectionHelpers.getField(search, "walk");
+		ReflectionHelpers.callInstanceMethod(search, "waited",
+				ReflectionHelpers.ClassParameter.from(walk.getClass(), walk));
+		work();
+		drain();
 	}
 
 	@Test

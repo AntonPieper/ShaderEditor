@@ -74,12 +74,19 @@ public final class Tiles {
 
 	/**
 	 * The lines as they are seen in pictures: under each heading the
-	 * tiles, then the rows, so that no row breaks a line of tiles.
+	 * tiles, then the rows, so that no row breaks a line of tiles; and so
+	 * again for each batch of them.
 	 */
 	public static List<Item> arrange(List<Item> items) {
 		List<Item> arranged = new ArrayList<>(items.size());
 		List<Item> rows = new ArrayList<>();
+		int batch = 0;
 		for (Item item : items) {
+			if (item.batch() != batch) {
+				batch = item.batch();
+				arranged.addAll(rows);
+				rows.clear();
+			}
 			if (item.tile()) {
 				arranged.add(item);
 				continue;
