@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.snackbar.Snackbar;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer.Loss;
 import de.markusfisch.android.shadereditor.widget.BarSign;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
@@ -34,10 +35,16 @@ import de.markusfisch.android.shadereditor.widget.SoundSign;
  * One with controls has it first in their panel instead, so that the bar
  * gets one sign for what a shader offers.
  * Each shader starts silent, and so does one that was out of sight or
- * covered. What else silences it is said, with the way back. Main thread,
- * but for {@link #onSilenced}.
+ * covered. That it has a sound is said until one was let out for the first
+ * time. What else silences it is said, with the way back. Main thread, but
+ * for {@link #onSilenced}.
  */
 final class SoundSwitch implements ShaderViewManager.SoundListener {
+	/** Whether nothing is over the shader, and nothing wrong with it. */
+	interface Bare {
+		boolean is();
+	}
+
 	/** What a turn keeps; the end of the process does not. */
 	public static final class State extends AndroidViewModel {
 		// What runs, equal for the edits and the other files of a shader.
@@ -45,6 +52,8 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		private Object picture;
 		private boolean has;
 		private boolean on;
+		// Opened, and not said yet that it has a sound.
+		private boolean untold;
 		// What took the sound and is not said yet, or 0.
 		@StringRes
 		private volatile int loss;
@@ -93,10 +102,14 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 	private final ControlPanel panel;
 	private final BarSign adjust;
 	private final View picture;
+	private final Bare bare;
 	private final State state;
 	private final Handler main = new Handler(Looper.getMainLooper());
 	@Nullable
 	private Snackbar said;
+	// That it has a sound, while that is said.
+	@Nullable
+	private Snackbar hint;
 	private boolean turned;
 	// Before the first plan of a screen nothing ran on it yet.
 	private boolean ran;
@@ -110,7 +123,8 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 
 	SoundSwitch(@NonNull AppCompatActivity activity,
 			@NonNull ShaderViewManager shaders,
-			@NonNull FullScreen fullScreen) {
+			@NonNull FullScreen fullScreen, @NonNull Bare bare) {
+		this.bare = bare;
 		this.activity = activity;
 		this.shaders = shaders;
 		this.fullScreen = fullScreen;
@@ -124,11 +138,11 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		state.tell = this::tellLoss;
 		// Also before anything sounds.
 		activity.setVolumeControlStream(AudioManager.STREAM_MUSIC);
-		inBar.setOnClickListener(v -> set(!state.on));
-		inKeys.setOnClickListener(v -> set(!state.on));
+		inBar.setOnClickListener(v -> turn(!state.on));
+		inKeys.setOnClickListener(v -> turn(!state.on));
 		panel.setOnSound((button, on) -> {
 			if (on != state.on) {
-				set(on);
+				turn(on);
 			}
 		});
 		shaders.setSoundListener(this);
@@ -136,6 +150,14 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		shaders.setAudible(state.on && state.loss == 0);
 		main.post(this::tellLoss);
 		update();
+	}
+
+	// By a person.
+	private void turn(boolean on) {
+		if (on) {
+			ShaderEditorApp.preferences.setSoundLetOut();
+		}
+		set(on);
 	}
 
 	private void set(boolean on) {
@@ -167,6 +189,7 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		if (ran && picture != state.picture) {
 			state.picture = picture;
 			state.has = false;
+			state.untold = picture != null;
 			set(false);
 		}
 	}
@@ -201,12 +224,36 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 			return;
 		}
 		said = say(why);
-		Message.hold(said.setAction(R.string.turn_on, v -> set(true)));
+		Message.hold(said.setAction(R.string.turn_on, v -> turn(true)));
+	}
+
+	// Once for each opening of a shader, as long as nobody let a sound out:
+	// a speaker alone tells a newcomer too little.
+	private void tellSound(boolean there) {
+		boolean fits = there && !state.on && bare.is();
+		if (hint != null && !fits) {
+			Message.dismiss(hint);
+			hint = null;
+		}
+		if (!fits || !state.untold || state.loss != 0 ||
+				Message.isHeld() || !activity.hasWindowFocus()) {
+			return;
+		}
+		state.untold = false;
+		if (!ShaderEditorApp.preferences.wasSoundLetOut()) {
+			hint = say(R.string.sound_there);
+			Message.hold(hint.setAction(R.string.turn_on, v -> turn(true)));
+		}
 	}
 
 	/** The screen goes out of sight, or is made again where it turns. */
 	void leave(boolean turns) {
 		turned = turns;
+		state.untold = false;
+		if (hint != null) {
+			Message.dismiss(hint);
+			hint = null;
+		}
 		if (!turns && state.on) {
 			set(false);
 		}
@@ -236,10 +283,11 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		inBar.setChecked(state.on);
 		inKeys.setChecked(state.on);
 		panel.showSound(there, state.on);
-		adjust.setHeard(there && state.on);
+		adjust.setSound(there, state.on);
 		describe(!there || !fullScreen.isActive() ? 0
 				: state.on ? R.string.sound_turn_off
 				: R.string.sound_turn_on);
+		tellSound(there);
 	}
 
 	// A screen reader reaches the bar only once it is called.
@@ -254,7 +302,7 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		if (acts != 0) {
 			action = ViewCompat.addAccessibilityAction(picture,
 					activity.getText(acts), (v, args) -> {
-						set(!state.on);
+						turn(!state.on);
 						return true;
 					});
 		}

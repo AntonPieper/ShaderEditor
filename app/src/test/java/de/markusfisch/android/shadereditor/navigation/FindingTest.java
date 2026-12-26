@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.util.HashMap;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -583,6 +584,129 @@ public class FindingTest {
 				"tile Cloth/lib/glow/demo.frag", "Cloth/lib/glow/glow.glsl",
 				"line", "Dunes/lib/glow/glow.glsl",
 				"Dunes/lib/glow/demo.frag"), seen);
+	}
+
+	@Test
+	public void aShaderIsFoundByItsTagsAndSaysWhy() {
+		Finding finding = mine("Pond/", "Pond/main.frag", "Pond/sim.frag",
+				"rain.frag", "water.frag");
+		finding.speak(1);
+		finding.tag(root(false, false), Map.of(
+				"Pond/main.frag", Set.of("water"),
+				"Pond/sim.frag", Set.of("calm"),
+				"rain.frag", Set.of("water", "night")));
+
+		// By name first, then by tag; a project is one, with the tags of
+		// all of its files.
+		assertEquals(List.of("water.frag", "Pond", "rain.frag"),
+				names(finding, "water"));
+		assertEquals(List.of("Pond", "rain.frag"), names(finding, "wasser"));
+		assertEquals(List.of("Pond", "rain.frag"),
+				names(finding, "#wasser"));
+		assertEquals(List.of("Pond"), names(finding, "#wasser ruhig"));
+		assertEquals(List.of("rain.frag"), names(finding, "water night"));
+		assertEquals(List.of("rain.frag"), names(finding, "rain nacht"));
+		assertEquals(List.of(), names(finding, "#rain"));
+		assertEquals("#Wasser", rows(finding, "wasser").get(0).detail());
+		assertEquals("#Wasser #Ruhig",
+				rows(finding, "wasser ruhig").get(0).detail());
+		// One letter says too little, one sign of Chinese enough.
+		assertEquals(List.of("water.frag"), names(finding, "w"));
+		assertEquals(List.of("Pond", "rain.frag"), names(finding, "水"));
+		assertEquals(List.of("Pond", "rain.frag"), names(finding, "#"));
+		// Nothing of these is in a tag.
+		assertEquals(List.of(), names(finding, "#!"));
+		assertEquals(List.of(), names(finding, "\uD83D\uDE00"));
+	}
+
+	@Test
+	public void aProjectInAnotherKeepsItsOwnTags() {
+		Finding finding = mine("Box/", "Box/main.frag", "Box/Sea/",
+				"Box/Sea/main.frag");
+		finding.tag(root(false, false), Map.of(
+				"Box/main.frag", Set.of("night"),
+				"Box/Sea/main.frag", Set.of("water")));
+
+		assertEquals(List.of("Box", "Sea"), names(finding, "#water"));
+		assertEquals(List.of("Box"), names(finding, "#night"));
+	}
+
+	@Test
+	public void tagsReadBeforeTheProjectIsKnownBecomeIts() {
+		Finding finding = mine("Pond/", "Pond/sim.frag");
+		finding.tag(root(false, false), Map.of("Pond/sim.frag",
+				Set.of("water")));
+		assertEquals(List.of("sim.frag"), names(finding, "#water"));
+		finding.add(root(false, false), items("Pond/main.frag"), Map.of());
+		assertEquals(List.of("Pond"), names(finding, "#water"));
+	}
+
+	@Test
+	public void aLibraryCopyInAProjectAndAWordOfTwoAreNoNewShader() {
+		Finding finding = mine("Sea/", "Sea/main.frag");
+		finding.tag(root(false, false), Map.of("Sea/main.frag",
+				Set.of("raymarching")));
+
+		assertEquals(List.of("Sea"), names(finding, "ray marching"));
+		assertEquals("#raymarching",
+				rows(finding, "ray marching").get(0).detail());
+		assertEquals(List.of("Sea"), names(finding, "#ray marching"));
+	}
+
+	@Test
+	public void anExampleSaysWhyBeforeWhatItsSubjectSays() {
+		Finding finding = explore("Wallpapers/Rain/main.frag",
+				"Wallpapers/Rain/city.frag");
+		finding.speak(1);
+		finding.say(root(true, false), Map.of("Wallpapers/Rain",
+				"Wisch die Scheibe frei"));
+		finding.tag(root(true, false), Map.of("Wallpapers/Rain/city.frag",
+				Set.of("water")));
+
+		assertEquals(List.of("Rain"), names(finding, "wasser scheibe"));
+		assertEquals("#Wasser \u00b7 Wisch die Scheibe frei",
+				rows(finding, "wasser").get(0).detail());
+		assertEquals("Wisch die Scheibe frei",
+				rows(finding, "scheibe").get(0).detail());
+	}
+
+	@Test
+	public void tagsThatComeLaterAreFound() {
+		Finding finding = mine("a.frag", "b.frag");
+		assertEquals(List.of(), names(finding, "water"));
+		finding.tag(root(false, false), Map.of("b.frag", Set.of("water")));
+		assertEquals(List.of("b.frag"), names(finding, "water"));
+		finding.add(root(false, false), items("c.frag"), Map.of());
+		finding.tag(root(false, false), Map.of("c.frag", Set.of("water")));
+		assertEquals(List.of("b.frag", "c.frag"), names(finding, "water"));
+	}
+
+	@Test
+	public void anotherListOfCommunityMovesNothingThatStands() {
+		Finding finding = mine("z.frag");
+		other(finding, "Tide wave", "");
+		other(finding, "Moon", "Pulls the tide");
+		assertEquals(List.of("Tide wave", "Moon"), names(finding, "tide"));
+
+		finding.forgetOthers(root(true, false));
+		other(finding, "Tide", "");
+		other(finding, "Moon", "Pulls the tide");
+		other(finding, "Tide wave", "");
+		assertEquals(List.of("Tide wave", "Moon", "Tide"),
+				names(finding, "tide"));
+
+		// What its author no longer says finds it no more.
+		finding.forgetOthers(root(true, false));
+		other(finding, "Moon", "");
+		assertEquals(List.of(), names(finding, "tide"));
+		assertEquals(List.of("z.frag"), names(finding, "z"));
+	}
+
+	private static void other(Finding finding, String name, String said) {
+		finding.add(root(true, false), new Row("mira/" + name,
+				Row.Kind.SHADER, Row.Picture.of(Row.Picture.Icon.CLOSED),
+				name, null, 0, null, EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class)), "mira", said);
 	}
 
 	private static Finding.Root at(String here) {

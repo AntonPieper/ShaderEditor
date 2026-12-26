@@ -207,7 +207,7 @@ public class StorageRootTest {
 		return new FolderListing.Facts(level, reading, Map.of(), null,
 				null, level.path() == null ? "main.frag" : null, List.of(), List.of(),
 				null,
-				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
+				(key, name) -> true, true, Set.of(""), Set.of(), Set.of(),
 				Set.of(), Set.of(), Set.of(), BLOCK, PLACES, null);
 	}
 

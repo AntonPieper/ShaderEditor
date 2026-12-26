@@ -339,8 +339,8 @@ final class StateOpening {
 				} else if (shader[0].equals(running)) {
 					kept.wanted = null;
 					open(wanted.file);
-					if (!ShaderLanguage.of(open.get().getPath().getFileName())
-							.changesPicture()) {
+					if (!open.get().getProject().changesPicture(
+							open.get().getPath())) {
 						// No picture is behind such a text.
 						host.show(wanted.key, running);
 					}
@@ -414,6 +414,16 @@ final class StateOpening {
 	/** It asked to Save or Open: that changed nothing that runs. */
 	void tapAsked() {
 		kept.touched = kept.touchedBefore;
+	}
+
+	/** What was tapped is not to be opened any more. */
+	void giveUp() {
+		kept.wanted = null;
+	}
+
+	/** Another state runs: what ran before is not put back into it. */
+	void forgetUndo() {
+		kept.undo = null;
 	}
 
 	/** What runs was changed by the person. */
@@ -493,6 +503,10 @@ final class StateOpening {
 			return;
 		}
 		putAside(wanted.key, wanted.running, (keeps, why) -> {
+			if (kept.wanted != wanted) {
+				// Given up.
+				return;
+			}
 			if (why != null || !runs(wanted)) {
 				drop(wanted);
 				end(wanted, why);
@@ -565,7 +579,7 @@ final class StateOpening {
 				other[0] = other(from, wanted.running, project);
 			}
 		}, why -> {
-			if (destroyed) {
+			if (destroyed || kept.wanted != wanted) {
 				return;
 			} else if (why != null || !runs(wanted)) {
 				drop(wanted);
@@ -583,6 +597,10 @@ final class StateOpening {
 	private void started(@NonNull Wanted wanted,
 			@Nullable StateRefused refused, boolean keeps,
 			@Nullable String other) {
+		if (kept.wanted != wanted) {
+			// Given up: another state runs, which is told nothing.
+			return;
+		}
 		if (refused != null && refused.isOvertaken() && destroyed) {
 			// Its view went first.
 			return;

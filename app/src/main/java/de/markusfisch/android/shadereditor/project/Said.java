@@ -40,6 +40,15 @@ public record Said(Kind kind, List<Object> values) {
 		NOTIFICATIONS_OFF("Notification access is off" + ASK +
 				"to turn it on"),
 		MICROPHONE_ASK("The microphone may not record" + ASK + "to allow it"),
+		// What the phone plays, which Android lets an app read only with
+		// the microphone's permission.
+		PLAYBACK_ASK("What the phone plays cannot be read" + ASK +
+				"to allow it"),
+		PLAYBACK_PERMISSION("What the phone plays cannot be read without " +
+				"the microphone permission"),
+		PLAYBACK_UNAVAILABLE("This phone does not give what it plays"),
+		PLAYBACK_NOT_HERE("%1$s reads silence: what the device plays " +
+				"cannot be read here"),
 		// What keep=yes cannot do. The megabytes, and the most.
 		KEEP_SIZE("What is kept has to have the same size on every screen: " +
 				"give its pass size=WIDTHxHEIGHT"),
@@ -476,7 +485,7 @@ public record Said(Kind kind, List<Object> values) {
 		PATH_UNCLOSED("Path has no closing quote"),
 		UNKNOWN_SOURCE("Unknown source %1$s in #pragma se input, the " +
 				"words are " +
-				"%2$s, %3$s and %4$s; write a file in quotes, \"%1$s\""),
+				"%2$s, %3$s, %4$s and %5$s; write a file in quotes, \"%1$s\""),
 		ONE_ROW("%1$s= does not apply to the %2$s, whose samples are one " +
 				"row in this frame; remove it"),
 		FILTER_BOTH("filter sets min and mag together, write either " +

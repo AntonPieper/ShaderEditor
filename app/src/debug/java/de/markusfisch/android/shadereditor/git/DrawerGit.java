@@ -61,6 +61,7 @@ final class DrawerGit implements GitDrawer {
 	final DiffPage diff;
 	final CommitsPage commits;
 	final Discarded discarded;
+	final PublishScreen publish;
 
 	static DrawerGit attach(Activity activity, ProjectHolds holds,
 			Host host) {
@@ -95,6 +96,7 @@ final class DrawerGit implements GitDrawer {
 		diff = new DiffPage(this);
 		commits = new CommitsPage(this);
 		discarded = new Discarded(this);
+		publish = new PublishScreen(this);
 	}
 
 	@Override
@@ -107,17 +109,25 @@ final class DrawerGit implements GitDrawer {
 			@NonNull Level level) {
 		String repository = lines.repository(path, level);
 		if (repository == null) {
+			String plain = path == null ? lines.plain(level) : null;
+			if (plain != null) {
+				add(menu, false, R.string.git_init, R.drawable.ic_git_commit,
+						() -> publish.init(plain));
+			}
 			return;
 		}
+		boolean remote = lines.address(repository) != null;
 		add(menu, path != null, R.string.git_commit_more,
 				R.drawable.ic_git_commit, () -> commit.start(repository));
-		// Without a remote there is nowhere to push to.
-		if (lines.address(repository) != null) {
+		// Without a remote, Push asks where to, once there is a commit.
+		if (remote || lines.unpublished(repository)) {
 			add(menu, path != null, R.string.git_push, R.drawable.ic_git_push,
 					() -> pull.push(repository));
 		}
-		add(menu, path != null, R.string.git_pull, R.drawable.ic_git_pull,
-				() -> pull.start(repository));
+		if (remote) {
+			add(menu, path != null, R.string.git_pull, R.drawable.ic_git_pull,
+					() -> pull.start(repository));
+		}
 		add(menu, path != null, R.string.git_commits_more,
 				R.drawable.ic_git_history, () -> commits.open(repository));
 		String gitHub = CommunityEntry.gitHubOf(lines.address(repository));
@@ -168,6 +178,7 @@ final class DrawerGit implements GitDrawer {
 		merge.destroy();
 		deciding.setShown(null, false);
 		pull.destroy();
+		publish.destroy();
 		community.destroy();
 		diff.destroy();
 		commits.destroy();
@@ -185,6 +196,7 @@ final class DrawerGit implements GitDrawer {
 			diff.show();
 			merge.show();
 			pull.show();
+			publish.show();
 			// Last: a question lies over every page and sheet.
 			access.show();
 		}

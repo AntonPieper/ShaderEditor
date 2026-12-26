@@ -13,9 +13,15 @@ import org.eclipse.jgit.transport.http.HttpConnection;
 import org.eclipse.jgit.transport.http.HttpConnectionFactory;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.net.Proxy;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * How this phone signs in for one operation over https: with what somebody
@@ -27,6 +33,26 @@ import java.net.URL;
 @RequiresApi(26)
 final class Https extends CredentialsProvider
 		implements TransportConfigCallback, HttpConnectionFactory {
+	// JGit takes the last of Basic, Digest and Negotiate that a host offers,
+	// and Android has no Kerberos (org.ietf.jgss): choosing it ends the app.
+	// It has no setting for this, so every connection it makes, signing in
+	// from here or from a config, shows it no such offer.
+	static {
+		HttpConnectionFactory jgit = HttpTransport.getConnectionFactory();
+		HttpTransport.setConnectionFactory(new HttpConnectionFactory() {
+			@Override
+			public HttpConnection create(URL url) throws IOException {
+				return withoutKerberos(jgit.create(url));
+			}
+
+			@Override
+			public HttpConnection create(URL url, Proxy proxy)
+					throws IOException {
+				return withoutKerberos(jgit.create(url, proxy));
+			}
+		});
+	}
+
 	final Address address;
 	private final String origin;
 	private final Login login;
@@ -100,9 +126,7 @@ final class Https extends CredentialsProvider
 	// config's http.sslVerify=false ends the check of certificates.
 	private HttpConnection guarded(URL url, HttpConnection real) {
 		boolean own = origin.equals(Login.originOf(url.toString()));
-		return (HttpConnection) java.lang.reflect.Proxy.newProxyInstance(
-				HttpConnection.class.getClassLoader(),
-				new Class<?>[]{HttpConnection.class},
+		return around(
 				(proxy, method, args) -> {
 					String name = method.getName();
 					if (name.equals("setHostnameVerifier") ||
@@ -117,12 +141,50 @@ final class Https extends CredentialsProvider
 						elsewhere = true;
 						return null;
 					}
-					try {
-						return method.invoke(real, args);
-					} catch (InvocationTargetException e) {
-						throw e.getCause();
-					}
+					return call(real, method, args);
 				});
+	}
+
+	private static HttpConnection withoutKerberos(HttpConnection real) {
+		return around((proxy, method, args) -> {
+			Object result = call(real, method, args);
+			return method.getName().equals("getHeaderFields")
+					? withoutNegotiate((Map<?, ?>) result)
+					: result;
+		});
+	}
+
+	private static Map<Object, Object> withoutNegotiate(Map<?, ?> fields) {
+		Map<Object, Object> kept = new LinkedHashMap<>(fields);
+		for (Map.Entry<Object, Object> field : kept.entrySet()) {
+			if ("WWW-Authenticate".equalsIgnoreCase((String) field.getKey())) {
+				List<Object> offers = new ArrayList<>();
+				for (Object offer : (List<?>) field.getValue()) {
+					// The scheme as JGit reads it.
+					if (!((String) offer).split(" ", 2)[0]
+							.equalsIgnoreCase("Negotiate")) {
+						offers.add(offer);
+					}
+				}
+				field.setValue(offers);
+			}
+		}
+		return kept;
+	}
+
+	private static HttpConnection around(InvocationHandler handler) {
+		return (HttpConnection) java.lang.reflect.Proxy.newProxyInstance(
+				HttpConnection.class.getClassLoader(),
+				new Class<?>[]{HttpConnection.class}, handler);
+	}
+
+	private static Object call(HttpConnection real, Method method,
+			Object[] args) throws Throwable {
+		try {
+			return method.invoke(real, args);
+		} catch (InvocationTargetException e) {
+			throw e.getCause();
+		}
 	}
 
 	/** Keep what was typed: the host has taken it. */
