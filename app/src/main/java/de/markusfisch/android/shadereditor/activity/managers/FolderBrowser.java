@@ -100,6 +100,7 @@ final class FolderBrowser {
 
 	private static final String LEVEL = "level";
 	private static final String SCROLL = "scroll";
+	private static final String SHOWN = "shown_of_all";
 	private static final long SLIDE_MILLIS = 200;
 
 	private final Context context;
@@ -161,6 +162,8 @@ final class FolderBrowser {
 	// scrolled to before.
 	private boolean finding;
 	private boolean restored;
+	// How many of all shaders showed then, which the place in them needs.
+	private int restoredShown;
 	@Nullable
 	private Parcelable scrollBefore;
 	// The row found that was tapped, until the project of its level is
@@ -272,6 +275,8 @@ final class FolderBrowser {
 	void save(@NonNull Bundle state) {
 		state.putString(LEVEL, level.name());
 		state.putParcelable(SCROLL, scroll());
+		state.putInt(SHOWN, folder != null ? folder.shownOfAll()
+				: restoredShown);
 		if (search != null) {
 			search.save(state);
 		}
@@ -295,6 +300,7 @@ final class FolderBrowser {
 		if (restored != null) {
 			level = restored;
 			this.restored = true;
+			restoredShown = state.getInt(SHOWN);
 			pendingScroll = BundleCompat.getParcelable(state, SCROLL,
 					Parcelable.class);
 			if (search != null) {
@@ -813,7 +819,7 @@ final class FolderBrowser {
 				// As a source made anew is entered: again where the screen
 				// was made again, so that what stood there stands.
 				if (restored) {
-					folder.again(level);
+					folder.again(level, restoredShown);
 				} else {
 					folder.enter(level);
 				}
@@ -858,7 +864,7 @@ final class FolderBrowser {
 				? libraryRoot
 				: others != null && others.isIn(key) ? others : null);
 		if (restored) {
-			made.again(at);
+			made.again(at, restoredShown);
 		} else {
 			made.enter(at);
 		}
