@@ -66,6 +66,8 @@ public class PresetUniformAdapterTest {
 				"rotationMatrix",
 				"rotationVector",
 				"runtime",
+				"screen",
+				"screenTurn",
 				"second",
 				"soundRate",
 				"soundSample",
@@ -74,7 +76,8 @@ public class PresetUniformAdapterTest {
 				"time",
 				"timeDelta",
 				"touch",
-				"touchStart"), names);
+				"touchStart",
+				"wallpaper"), names);
 	}
 
 	@Test

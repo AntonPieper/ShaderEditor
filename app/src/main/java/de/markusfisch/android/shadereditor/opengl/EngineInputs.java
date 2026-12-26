@@ -522,6 +522,8 @@ final class EngineInputs {
 			in.surfaceHeight = surfaceHeight;
 			in.width = renderWidth;
 			in.height = renderHeight;
+			in.screenWidth = renderWidth;
+			in.screenHeight = renderHeight;
 			// From the bottom left, in render pixels, as the engine has
 			// always given them.
 			in.touchX = touched ? touchX * quality : 0;

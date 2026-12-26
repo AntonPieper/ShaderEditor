@@ -87,21 +87,41 @@ case examples/Touch_&_tilt/Mirror/main.frag#0 40d339cf6c59d533 138ec23d7f36b8b5 
 rename agrees
 case examples/Touch_&_tilt/Notifications/main.frag#0 6ba97ca58a71b398 15c74ed4ddd8c013 agrees
 rename agrees
-case examples/Touch_&_tilt/Sound/main.frag#0 29d34836a6f5d604 855838196e148a83 agrees
+case examples/Touch_&_tilt/Sound/main.frag#0 d5183932ab8d7753 6e39ef9186baa7a5 agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#0 4f5f53006fa3de4f 50bf8f681dfeee31 agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#1 446bd999ffce6b07 2e3be7bf239abc4a agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#2 3e3f35d722854f48 9cbbf8a18bace7c8 agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#3 1e2a716729ce0abf 04bfa5450aa65bbf agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#4 529f4e7c505a1072 d50c9ae0ad01a65f agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#5 06de118c63fa9896 8a99e8b7942cd43d agrees
 rename agrees
 case examples/Touch_&_tilt/Tilt/main.frag#0 e34c581e7aee6a99 323d3a78ecd004df agrees
 rename agrees
 case examples/Touch_&_tilt/Trails/main.frag#0 4867a02bb1fad194 7679b039814affb3 agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#0 9ded995374c0a6e4 e15ad2ce68df2cbf agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#0 9d8e49932252d89f 2e3be7bf239abc4a agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#1 9aa266f91f2a7ff7 0be42a6990d9cf94 agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#1 3e3f35d722854f48 9cbbf8a18bace7c8 agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#2 da71febc8eef74ca 5ad511abc8206797 agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#2 1e2a716729ce0abf 04bfa5450aa65bbf agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#3 f586461568540e91 71a91badd28f6d67 agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#3 529f4e7c505a1072 d50c9ae0ad01a65f agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#4 3c9b3f7f6c86bab0 5c4161916c27b39b agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#4 56c98a3dce559f54 ea80dd23b08ebfe4 agrees
+rename agrees
+case examples/Touch_&_tilt/Zen_garden/main.frag#0 1d592d5efb2c5639 0d911db4074f38ca agrees
+rename agrees
+case examples/Touch_&_tilt/Zen_garden/main.frag#1 10878c6fefefda34 8f93b306cc620708 agrees
+rename agrees
+case examples/Touch_&_tilt/Zen_garden/main.frag#2 1dabb29d35636340 c1209f7f4d00c3a5 agrees
+rename agrees
+case examples/Touch_&_tilt/Zen_garden/main.frag#3 af2f8a75d0bb6f2d 1eeb17827e31110c agrees
 rename agrees
 case examples/Wallpapers/Contours/main.frag#0 bd9c68a5c3f85e69 def7342a9689e649 agrees
 rename agrees

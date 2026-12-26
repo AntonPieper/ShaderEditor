@@ -272,8 +272,9 @@ final class ActiveBuiltins {
 
 	// Into a program of no pass, whose uniforms these are. It may read what
 	// the driver dropped from the pass; a source nobody else started is not
-	// started for it.
-	void write(@NonNull FrameInputs inputs, @NonNull GlDevice device,
+	// started for it, and a list no pass reads has no rows: false then, as
+	// what reads them is not what the pass would have.
+	boolean write(@NonNull FrameInputs inputs, @NonNull GlDevice device,
 			@NonNull PlanPass other) {
 		var output = new GlOutput(device, other.program) {
 			// What the pass drew with.
@@ -284,6 +285,7 @@ final class ActiveBuiltins {
 		};
 		output.begin();
 		inputs.write = WRITES.incrementAndGet();
+		boolean whole = hasLists(other);
 		for (var builtin : other.table) {
 			var uniform = other.uniforms.get(builtin.getName());
 			var fitting = uniform != null ? builtin.fitting(uniform) : null;
@@ -295,8 +297,27 @@ final class ActiveBuiltins {
 			if (key == null || source != null) {
 				output.setLocation(uniform.location());
 				fitting.write(inputs, source, output);
+			} else {
+				whole = false;
 			}
 		}
+		return whole;
+	}
+
+	// Whether the lists that other reads are in its table.
+	private static boolean hasLists(@NonNull PlanPass other) {
+		var names = new ArrayList<String>();
+		for (var uniform : other.table) {
+			names.add(uniform.getName());
+		}
+		for (var ask : other.asks) {
+			if (!names.contains(ask.uniform()) &&
+					(other.uniforms.containsKey(ask.uniform()) ||
+							other.uniforms.containsKey(ask.count()))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	@NonNull

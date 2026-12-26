@@ -179,6 +179,9 @@
 	<string name="date_time">Год, месяц, день и время в секундах</string>
 	<string name="daytime">Часы, минуты и секунды</string>
 	<string name="start_random">Случайное число от 0.0 до 1.0, задаётся при запуске</string>
+	<string name="screen_in_pixels">Размер всего изображения в пикселях, и в меньшем проходе тоже</string>
+	<string name="screen_turn">Как повёрнут экран: от 0 до 3 четвертей оборота</string>
+	<string name="is_wallpaper">Работает ли шейдер как живые обои: 1 или 0</string>
 	<string name="media_volume_level">Громкость мультимедиа от 0.0 до 1.0</string>
 	<string name="microphone_amplitude">Амплитуда сигнала микрофона от 0.0 до 1.0</string>
 	<string name="sound_sample">В звуке первый отсчёт рисуемого блока, в картинке тот, что слышен сейчас</string>
@@ -879,7 +882,7 @@
 	<string name="playback_why">Этот шейдер показывает то, что воспроизводит телефон. Для этого Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
 	<string name="passes_sound">Звук</string>
 	<string name="microphone_notes">Ноты</string>
-	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, отдельным проходом</string>
+	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, из библиотеки spectrum</string>
 	<string name="microphone_samples">Отсчёты</string>
 	<string name="microphone_samples_rationale">Последние 2048 отсчётов звука, как они есть</string>
 	<string name="passes_read_by">Кто читает</string>
@@ -1866,4 +1869,14 @@
 	<string name="write_code">Код</string>
 	<string name="description_beside">Описание тем временем изменилось. Ваше добавлено над ним.</string>
 	<string name="readme_beside">README тем временем изменился. Ваш текст добавлен в конец.</string>
+	<string name="value">Значение</string>
+	<string name="value_none">У %1$s здесь нет значения</string>
+	<string name="value_not_reached">%1$s: для этой вершины не выполняется</string>
+	<string name="value_not_reached_pixel">%1$s: для этого пикселя не выполняется, или он отброшен</string>
+	<string name="value_last">Последнее из %1$s выполнений</string>
+	<string name="value_pixel">Пиксель %1$s, %2$s от левого нижнего угла</string>
+	<string name="value_old">Для значений нужен #version 300 es</string>
+	<string name="value_all">Все вершины: %1$s</string>
+	<string name="value_range">от %1$s до %2$s</string>
+	<string name="a11y_value_of">Значение %1$s</string>
 </resources>
