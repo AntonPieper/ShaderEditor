@@ -31,19 +31,29 @@ public record Address(String url, String host, String path,
 			Set.of(GITHUB, "www." + GITHUB, "ssh." + GITHUB);
 
 	// A name and password before a host: greedy, as either may hold an @.
-	private static final Pattern IN_URL =
-			Pattern.compile("(?i)\\b(https?://)([^/\\s]*)@");
+	private static final Pattern IN_URL = Pattern.compile(
+			"(?i)\\b((?:https?|git):?/{1,2})([^/\\s]*)@");
 	// The same before an address without a scheme, which is over https; and
-	// not git@host:path, which ssh takes.
+	// not git@host:path, which ssh takes. No two ways to split it, so that a
+	// long text of colons takes no longer.
 	private static final Pattern BARE = Pattern.compile(
 			"^\\s*()(?![a-zA-Z][a-zA-Z0-9+.-]*://)" +
-					"([^/\\s@]*:[^/\\s]*|[^/\\s@:]+(?=@[^/:\\s]+/))@");
+					"([^/\\s@:]*:[^/\\s]*|[^/\\s@:]+(?=@[^/:\\s]+/))@");
 	// A password before the host of an ssh:// address, which ssh takes none.
 	private static final Pattern IN_SSH =
 			Pattern.compile("(?i)\\b(ssh://[^/\\s@:]*):([^/\\s]*)@");
+	// What only a token starts with.
+	private static final String MARKED =
+			"(?:ghp_|gho_|ghu_|github_pat_|glpat-)";
+	// A token where ssh takes its user, which is git.
+	private static final Pattern SSH_USER = Pattern.compile(
+			"(?i)^\\s*(?:ssh://(?=" + MARKED + ")|(?=" + MARKED +
+					"[^/\\s@:]*@[^/:\\s]+:))([^/\\s@:]*)@");
+	private static final Pattern IN_QUERY = Pattern.compile(
+			"(?i)[?&](?:private_|access_)?token=([^&#\\s]*)");
 	// Where a token is taken for one that stands alone, not a name.
 	private static final Pattern TOKEN = Pattern.compile(
-			"(ghp_|gho_|ghu_|github_pat_|glpat-).*|(?=.*\\d)[\\w-]{20,}");
+			MARKED + ".*|(?=.*\\d)[\\w-]{20,}");
 
 	/** An address without what signs in, and that: null where none. */
 	record Taken(String text, Login login) {
@@ -55,7 +65,22 @@ public record Address(String url, String host, String path,
 
 	/** Take a name, password or token out of what was typed or pasted. */
 	static Taken takeOut(String typed) {
-		Matcher found = IN_URL.matcher(typed);
+		Matcher found = IN_QUERY.matcher(typed);
+		if (found.find()) {
+			String text = typed.substring(0, found.start()) +
+					typed.substring(found.end());
+			return new Taken(text, new Login(originOf(text, 0), "git",
+					decoded(found.group(1))));
+		}
+		found = SSH_USER.matcher(typed);
+		if (found.find()) {
+			String text = typed.substring(0, found.start(1)) + "git" +
+					typed.substring(found.end(1));
+			return new Taken(text, new Login(
+					originOf(text, found.start(1) + 4), "git",
+					found.group(1)));
+		}
+		found = IN_URL.matcher(typed);
 		if (!found.find()) {
 			found = BARE.matcher(typed);
 			if (!found.find()) {
@@ -69,26 +94,37 @@ public record Address(String url, String host, String path,
 		int colon = given.indexOf(':');
 		String user = decoded(colon < 0 ? given : given.substring(0, colon));
 		String secret = colon < 0 ? null : decoded(given.substring(colon + 1));
-		// Codeberg writes its token where the name stands.
-		if ((secret == null || secret.isEmpty()) &&
-				TOKEN.matcher(user).matches()) {
-			secret = user;
-			user = "git";
-		} else if (secret != null && secret.isEmpty()) {
+		if (secret != null && secret.isEmpty()) {
 			secret = null;
 		}
+		// Codeberg writes its token where the name stands, and GitHub did
+		// with x-oauth-basic for a password.
+		if (user.matches(MARKED + ".*") ||
+				(secret == null || secret.equals("x-oauth-basic")) &&
+						TOKEN.matcher(user).matches()) {
+			secret = user;
+			user = "git";
+		}
 		return new Taken(text, given.isEmpty() ? null
-				: new Login(originOf(text), user, secret));
+				: new Login(originOf(text, found.end(1)), user, secret));
 	}
 
-	// Of a whole address only: a host that is still being typed is bound
-	// when it is used.
-	private static String originOf(String text) {
-		try {
-			return Login.originOf(of(text).url());
-		} catch (Refused e) {
+	// The host that stands at from, whether the rest is an address or not:
+	// what was typed is for it alone. Null where no host is there yet.
+	private static String originOf(String text, int from) {
+		if (from == 0) {
+			int scheme = text.indexOf("://");
+			from = scheme < 0 ? 0 : scheme + 3;
+		}
+		String rest = text.substring(from).trim();
+		String host = rest.split("[/?#\\s]", 2)[0]
+				.toLowerCase(Locale.ROOT);
+		if (host.isEmpty()) {
 			return null;
 		}
+		host = host.replaceFirst("^www\\.github\\.com(?=$|:)", GITHUB);
+		String origin = Login.originOf("https://" + host + "/");
+		return origin != null ? origin : "https://" + host;
 	}
 
 	private static String decoded(String text) {
@@ -147,6 +183,10 @@ public record Address(String url, String host, String path,
 				folderOf(path).isEmpty() ||
 				ssh && user != null && user.contains(":")) {
 			throw new Refused(Problem.NOT_AN_ADDRESS);
+		}
+		if (!ssh && host.equals("www." + GITHUB)) {
+			// It only sends on, and a sign-in does not follow.
+			host = GITHUB;
 		}
 		if (ssh && user == null) {
 			user = "git";

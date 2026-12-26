@@ -312,6 +312,13 @@ final class CloneScreen {
 					androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE));
 			return;
 		}
+		// Typed by hand, its host was not there yet: it is this one, and
+		// stays it, however the address changes later.
+		if (clone.given != null && clone.given.origin == null &&
+				!address.ssh()) {
+			clone.given = new Login(Login.originOf(address.url()),
+					clone.given.user, clone.given.secret);
+		}
 		AtomicBoolean cancelled = new AtomicBoolean();
 		clone.cancelled = cancelled;
 		clone.problem = null;

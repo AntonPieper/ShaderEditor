@@ -32,6 +32,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import javax.net.ssl.HttpsURLConnection;
+
 /** Signing in over https, against a server on this machine. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -99,9 +101,9 @@ public class HttpsTest {
 		assertFalse(holds(file, GOOD));
 		assertFalse(holds(sky, GOOD));
 		// Then nothing is asked.
-		Repo.fetch(sky, QUIET, logins, null);
+		Repo.fetch(sky, QUIET, logins, null, false);
 		commit(sky, "b.frag");
-		assertEquals(1, Repo.push(sky, QUIET, logins, null).commits());
+		assertEquals(1, Repo.push(sky, QUIET, logins, null, false).commits());
 		assertFalse(holds(sky, GOOD));
 	}
 
@@ -137,7 +139,8 @@ public class HttpsTest {
 			// Another port is another host.
 			server.sendOn = other.url("").replaceAll("/$", "");
 			Repo.Failure failure = cloneFails(typed(GOOD));
-			assertEquals(Repo.Problem.OTHER, failure.problem);
+			// Sent on before anything was asked: as without a sign-in.
+			assertEquals(Repo.Problem.NO_REPOSITORY, failure.problem);
 			assertEquals(List.of(), other.came);
 			assertNull(logins.of(origin()));
 
@@ -159,7 +162,7 @@ public class HttpsTest {
 	@Test
 	public void theProviderAnswersItsOwnHostOnly() throws Exception {
 		Https https = Https.of("https://host.org/a/b", logins,
-				typed(GOOD));
+				new Login("https://host.org", "x", GOOD));
 		for (String other : new String[]{"http://host.org/a/b",
 				"https://host.org:8443/a/b", "https://host.org.evil.org/a/b",
 				"https://sub.host.org/a/b", "ssh://git@host.org/a/b",
@@ -222,10 +225,83 @@ public class HttpsTest {
 					"url", url.replace("//", "//x:" + GOOD + "@"));
 			git.getRepository().getConfig().save();
 		}
-		Repo.fetch(sky, QUIET, logins, null);
+		Repo.fetch(sky, QUIET, logins, null, false);
 		assertEquals(url, Repo.remote(sky));
 		assertFalse(holds(sky, GOOD));
 		assertEquals(GOOD, logins.of(origin()).secret);
+	}
+
+	// An older build or a PC wrote them, maybe the only copy.
+	@Test
+	public void aTokenInTheConfigOutlivesAFailureAndYieldsToTheKeptOne()
+			throws Exception {
+		File sky = clone(typed(GOOD));
+		logins = new Logins(new File(temporary.getRoot(), "second"));
+		String url = server.url("sky.git");
+		String with = url.replace("//", "//x:" + READ + "@");
+		config(sky, "url", with, url.replace("//", "//x:" + GOOD + "@"));
+		config(sky, "pushurl", with);
+		server.close();
+		fetchFails(sky, null);
+		// Taken out, and kept though no host was asked.
+		assertFalse(holds(sky, GOOD));
+		assertFalse(holds(sky, READ));
+		assertEquals(READ, logins.of(origin()).secret);
+		try (Git git = Git.open(sky)) {
+			assertEquals(2, git.getRepository().getConfig()
+					.getStringList("remote", "origin", "url").length);
+		}
+		logins.keep(typed(GOOD));
+		config(sky, "url", with);
+		fetchFails(sky, null);
+		assertEquals(GOOD, logins.of(origin()).secret);
+	}
+
+	// Whatever a config says, the header stays with the host, and a
+	// certificate is checked.
+	@Test
+	public void aConfigSendsNoSignInElsewhere() throws Exception {
+		File sky = clone(typed(GOOD));
+		try (GitServer other = new GitServer(served, true)) {
+			other.tokens.put("tok_OTHER_HOST", "rw");
+			server.sendOn = other.url("").replaceAll("/$", "");
+			config(sky, "url", server.url("sky.git"));
+			try (Git git = Git.open(sky)) {
+				git.getRepository().getConfig().setString("http", null,
+						"extraHeader", "Authorization: Basic eDpzZWNyZXQ=");
+				git.getRepository().getConfig().save();
+			}
+			try {
+				Repo.fetch(sky, QUIET, logins, null, false);
+			} catch (Repo.Failure e) {
+				assertNothingTold(e, GOOD);
+			}
+			assertEquals(List.of(), other.came);
+		}
+	}
+
+	@Test
+	public void noConfigEndsTheCheckOfCertificates() throws Exception {
+		File sky = clone(typed(GOOD));
+		try (Git git = Git.open(sky)) {
+			git.getRepository().getConfig().setBoolean("http", null,
+					"sslVerify", false);
+			git.getRepository().getConfig().save();
+		}
+		int before = server.came.size();
+		javax.net.ssl.SSLSocketFactory trusting =
+				HttpsURLConnection.getDefaultSSLSocketFactory();
+		// As a phone that does not know the certificate.
+		HttpsURLConnection.setDefaultSSLSocketFactory((
+				javax.net.ssl.SSLSocketFactory)
+				javax.net.ssl.SSLSocketFactory.getDefault());
+		try {
+			assertEquals(Repo.Problem.UNREACHABLE,
+					fetchFails(sky, null).problem);
+		} finally {
+			HttpsURLConnection.setDefaultSSLSocketFactory(trusting);
+		}
+		assertEquals(before, server.came.size());
 	}
 
 	@Test
@@ -263,6 +339,16 @@ public class HttpsTest {
 				{"git clone https://x:a%3Ab@host.org/a/b",
 						"git clone https://host.org/a/b", "x", "a:b"},
 				{"http://x:t0k@host.org/a", "http://host.org/a", "x", "t0k"},
+				{"https://ghp_abc:x-oauth-basic@host.org/a/b",
+						"https://host.org/a/b", "git", "ghp_abc"},
+				{"ghp_abc@github.com:a/b", "git@github.com:a/b", "git",
+						"ghp_abc"},
+				{"ssh://ghp_abc@github.com/a/b", "ssh://git@github.com/a/b",
+						"git", "ghp_abc"},
+				{"git://x:t0k@host.org/a", "git://host.org/a", "x", "t0k"},
+				{"https:/x:t0k@host.org/a", "https:/host.org/a", "x", "t0k"},
+				{"https://host.org/a?private_token=t0k",
+						"https://host.org/a", "git", "t0k"},
 		}) {
 			Address.Taken taken = Address.takeOut(one[0]);
 			assertEquals(one[0], one[1], taken.text());
@@ -277,10 +363,27 @@ public class HttpsTest {
 		}
 		assertEquals("ssh://git@host.org/a",
 				Address.takeOut("ssh://git:t0k@host.org/a").text());
+		// For the host that stood there, address or not.
+		assertEquals("https://gitlab",
+				Address.takeOut("https://x:t0k@gitlab/a").login().origin);
+		assertEquals("https://github.com",
+				Address.takeOut("x:t0k@www.github.com").login().origin);
+		assertNull(Address.takeOut("https://x:t0k@").login().origin);
+		// Absurd, and as fast as any.
+		assertNull(Address.takeOut(":".repeat(200_000)).login());
+	}
+
+	private static void config(File folder, String key, String... urls)
+			throws Exception {
+		try (Git git = Git.open(folder)) {
+			git.getRepository().getConfig().setStringList("remote", "origin",
+					key, java.util.Arrays.asList(urls));
+			git.getRepository().getConfig().save();
+		}
 	}
 
 	private Login typed(String secret) {
-		return new Login(null, "x", secret);
+		return new Login(origin(), "x", secret);
 	}
 
 	private String origin() {
@@ -306,7 +409,7 @@ public class HttpsTest {
 
 	private Repo.Failure fetchFails(File folder, Login typed) {
 		try {
-			Repo.fetch(folder, QUIET, logins, typed);
+			Repo.fetch(folder, QUIET, logins, typed, false);
 		} catch (Repo.Failure failure) {
 			return failure;
 		}
@@ -316,7 +419,7 @@ public class HttpsTest {
 
 	private Repo.Failure pushFails(File folder, Login typed) {
 		try {
-			Repo.push(folder, QUIET, logins, typed);
+			Repo.push(folder, QUIET, logins, typed, false);
 		} catch (Repo.Failure failure) {
 			return failure;
 		}

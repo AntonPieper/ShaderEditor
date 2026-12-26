@@ -57,10 +57,13 @@ final class AccessScreen {
 	static void ask(Repo.Failure failure, @StringRes int go, Login given,
 			Then then) {
 		SignInScreen.Typed typed = new SignInScreen.Typed();
-		// A token the host did not take stays in the field.
-		if (failure.problem == Repo.Problem.REFUSED && given != null) {
+		// A name the address had is filled in, and a token the host did
+		// not take stays in the field.
+		if (failure.https != null && given != null) {
 			typed.user = given.user;
-			typed.secret = given.secret;
+			if (failure.problem == Repo.Problem.REFUSED) {
+				typed.secret = given.secret;
+			}
 		}
 		ASKED.add(new Asked(failure, go, then, typed));
 		if (DrawerGit.screen != null) {

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.git;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -213,7 +214,7 @@ public class SignInScreenTest {
 			type(server.url("sky.git"));
 			confirm().performClick();
 			until("asked", () -> find(R.id.git_sign_in_secret) != null);
-			assertEquals("Sign in to 127.0.0.1", title());
+			assertEquals("Sign in to " + address(server), title());
 			assertEquals("sky.git is private or does not exist.".replace(
 					".git", ""), how());
 			assertEquals(View.VISIBLE,
@@ -222,7 +223,7 @@ public class SignInScreenTest {
 			confirm().performClick();
 			until("refused", () -> find(R.id.git_sign_in_secret) != null &&
 					!error().isEmpty());
-			assertEquals("127.0.0.1 does not take this password or token",
+			assertEquals(address(server) + " does not take this password or token",
 					error());
 			assertEquals("bad", this.<EditText>find(R.id.git_sign_in_secret)
 					.getText().toString());
@@ -283,18 +284,49 @@ public class SignInScreenTest {
 			commit(sea, "a.frag");
 			first.pull.push("sea");
 			until("asked", () -> find(R.id.git_sign_in_secret) != null);
-			assertTrue(how(), how().startsWith("To push, 127.0.0.1 needs"));
+			assertTrue(how(), how().startsWith("To push, " + address(server) + " needs"));
 			assertEquals("Push", ((TextView) confirm()).getText().toString());
 			this.<View>find(R.id.git_sign_in_key).performClick();
-			until("the key way", () -> message().contains("SHA256:") ||
-					find(R.id.git_key) != null || !told().isEmpty() &&
-					!told().contains("Pushing"));
+			until("the key's page", () -> find(R.id.git_key) != null);
+			cancel();
+			// Nothing was written: the next push asks for a token again.
 			try (Git git = Git.open(sea)) {
-				assertEquals("git@127.0.0.1:sky", git.getRepository()
-						.getConfig().getString("remote", "origin", "pushurl"));
-				assertEquals(server.url("sky.git"), git.getRepository()
-						.getConfig().getString("remote", "origin", "url"));
+				assertNull(git.getRepository().getConfig()
+						.getString("remote", "origin", "pushurl"));
 			}
+			first.pull.push("sea");
+			until("asked", () -> dialog().isShowing() &&
+					find(R.id.git_sign_in_secret) != null);
+		}
+	}
+
+	// As Bitbucket writes them.
+	@Test
+	public void aNameInTheAddressIsFilledIn() throws Exception {
+		try (GitServer server = new GitServer(served, true)) {
+			server.tokens.put("good", "rw");
+			type(server.url("sky.git").replace("//", "//anna@"));
+			confirm().performClick();
+			until("asked", () -> find(R.id.git_sign_in_secret) != null);
+			assertEquals("anna", text(R.id.git_sign_in_user));
+		}
+	}
+
+	// What was typed for one host is not taken along to another.
+	@Test
+	public void aTokenStaysWithTheHostItWasTypedFor() throws Exception {
+		try (GitServer server = new GitServer(served, true)) {
+			server.tokens.put("good", "rw");
+			type("https://x:good@git.example.invalid/sky");
+			confirm().performClick();
+			until("not reached", () -> find(R.id.git_address) != null &&
+					find(R.id.git_problem).getVisibility() == View.VISIBLE);
+			this.<TextView>find(R.id.git_address)
+					.setText(server.url("sky.git"));
+			until("OK enabled", () -> confirm().isEnabled());
+			confirm().performClick();
+			until("asked", () -> find(R.id.git_sign_in_secret) != null);
+			assertEquals(List.of(), server.came);
 		}
 	}
 
@@ -314,6 +346,10 @@ public class SignInScreenTest {
 		View scroll = (View) find(R.id.git_sign_in_how).getParent()
 				.getParent();
 		assertTrue(scroll.canScrollVertically(1));
+	}
+
+	private static String address(GitServer server) {
+		return server.url("").substring("https://".length()).replace("/", "");
 	}
 
 	private void ask(Repo.Problem problem, int go, Login given) {

@@ -71,7 +71,9 @@ final class SignInScreen {
 
 	AlertDialog show() {
 		Address address = https.address;
-		String forge = address.forge();
+		// The port is part of the host.
+		String forge = address.gitHub() ? address.forge()
+				: Login.originOf(address.url()).substring("https://".length());
 		View view = LayoutInflater.from(git.activity).inflate(
 				R.layout.dialog_git_sign_in, null);
 		String title = !asksForIt()

@@ -25,6 +25,8 @@ final class PullMessage {
 		// The files are being changed: there is no Cancel any more.
 		boolean merging;
 		Login given;
+		// The key was chosen instead of https, and is not yet kept.
+		boolean key;
 		// What to tell once it ended.
 		Repo.Pulled pulled;
 		Repo.Pushed pushed;
@@ -100,6 +102,7 @@ final class PullMessage {
 		}
 		Pulling pull = new Pulling(repository, task);
 		pull.given = given;
+		pull.key = key;
 		pulling = pull;
 		show();
 		File folder = new File(git.library, repository);
@@ -116,18 +119,15 @@ final class PullMessage {
 		Logins logins = git.logins;
 		DrawerGit.NETWORK.execute(() -> {
 			try {
-				if (key) {
-					Repo.useKey(folder, pull.push);
-				}
 				if (pull.push) {
 					Repo.Pushed done = Repo.push(folder, progress, logins,
-							given);
+							given, key);
 					DrawerGit.MAIN.post(() -> {
 						pull.pushed = done;
 						ended(pull);
 					});
 				} else {
-					Repo.fetch(folder, progress, logins, given);
+					Repo.fetch(folder, progress, logins, given, key);
 					DrawerGit.MAIN.post(() -> merge(pull, folder));
 				}
 			} catch (Repo.Failure e) {
@@ -183,7 +183,7 @@ final class PullMessage {
 			AccessScreen.ask(failure, pull.push
 					? R.string.git_push
 					: R.string.git_pull, pull.given, (git, typed, key) -> {
-				git.pull.start(pull.path, pull.task, typed, key);
+				git.pull.start(pull.path, pull.task, typed, key || pull.key);
 				git.clone.showClone();
 			});
 			return;
@@ -242,7 +242,7 @@ final class PullMessage {
 			told.setAction(pull.task == Task.MERGED
 							? R.string.git_push
 							: R.string.nav_try_again,
-					v -> start(pull.path, pull.task));
+					v -> start(pull.path, pull.task, pull.given, pull.key));
 		} else if (problem == Repo.Problem.BEHIND) {
 			told.setAction(R.string.git_pull,
 					v -> start(pull.path, Task.PULL));

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.git;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
@@ -314,18 +315,24 @@ public class SshTest {
 			git.getRepository().getConfig().save();
 		}
 		// An ended process left it.
-		Repo.useKey(sky, true);
 		Files.createFile(new File(sky, ".git/config.lock").toPath());
-		Repo.Failure failure = notPushed(Repo.Problem.KEY_NEW, sky);
+		Repo.Failure failure = null;
+		try {
+			Repo.push(sky, QUIET, null, null, true);
+		} catch (Repo.Failure e) {
+			failure = e;
+		}
+		assertEquals(Repo.Problem.KEY_NEW, failure.problem);
 		assertEquals("github.com/anna/sky", failure.ssh.address.repository());
 		assertEquals("https://github.com/Anna/Sky/settings/keys/new",
 				failure.ssh.address.keyPage());
 		assertEquals(https, Repo.remote(sky));
 
-		// One's own pushurl stays.
+		// Nothing is written for a key no host has taken; and one's own
+		// pushurl stays.
 		try (Git git = Git.open(sky)) {
-			assertEquals("git@github.com:Anna/Sky", git.getRepository()
-					.getConfig().getString("remote", "origin", "pushurl"));
+			assertNull(git.getRepository().getConfig()
+					.getString("remote", "origin", "pushurl"));
 			git.getRepository().getConfig().setString("remote", "origin",
 					"pushurl", server.url("sky.git"));
 			git.getRepository().getConfig().save();
@@ -334,6 +341,23 @@ public class SshTest {
 		assertEquals(head(sky), there("sky.git"));
 		assertEquals(0, waiting(sky));
 		assertEquals(https, Repo.remote(sky));
+	}
+
+	// Choosing the key for a pull fetches from the address it makes, which
+	// is kept once the host has taken it.
+	@Test
+	public void aFetchWithTheKeyKeepsItsAddressAndItsBranches()
+			throws Exception {
+		File sky = known("sky.git", "sky");
+		File other = cloned(server.url("sky.git"), "other");
+		change(other, "b.frag", "star");
+		Repo.push(other, QUIET);
+		Repo.fetch(sky, QUIET, null, null, true);
+		assertEquals(server.url("sky.git"), Repo.remote(sky));
+		try (Git git = Git.open(sky)) {
+			assertEquals(head(other), git.getRepository().resolve(
+					"refs/remotes/origin/" + git.getRepository().getBranch()));
+		}
 	}
 
 	@Test

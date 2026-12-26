@@ -13,6 +13,7 @@ import org.eclipse.jgit.transport.http.HttpConnection;
 import org.eclipse.jgit.transport.http.HttpConnectionFactory;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.net.Proxy;
 import java.net.URL;
 
@@ -20,9 +21,8 @@ import java.net.URL;
  * How this phone signs in for one operation over https: with what somebody
  * typed for it, or else what its host took before. It answers for that one
  * host only, over https only. JGit's own provider hands its token to whatever
- * host the first one redirects to; and once JGit has signed in, it sends the
- * same header wherever it is sent on to, so from then on this opens no
- * connection to any other host.
+ * host the first one redirects to; and JGit sends the header it signed in with
+ * wherever it is sent on to, so no connection to another host gets one.
  */
 @RequiresApi(26)
 final class Https extends CredentialsProvider
@@ -31,6 +31,8 @@ final class Https extends CredentialsProvider
 	private final String origin;
 	private final Login login;
 	private final Logins logins;
+	// A name the address holds, where no login is.
+	private String name = "";
 	/** Whether the login was typed for this, not kept before. */
 	final boolean typed;
 	/** Whether the login went to the host. */
@@ -45,7 +47,7 @@ final class Https extends CredentialsProvider
 		this.logins = logins;
 		// Never what was typed for another host.
 		typed = given != null && given.secret != null &&
-				(given.origin == null || given.origin.equals(origin));
+				origin.equals(given.origin);
 		login = typed
 				? new Login(origin, given.user, given.secret)
 				: logins.of(origin);
@@ -56,11 +58,19 @@ final class Https extends CredentialsProvider
 		if (url == null || logins == null) {
 			return null;
 		}
-		String origin = Login.originOf(url);
+		if (Login.originOf(url) == null) {
+			return null;
+		}
 		try {
-			return origin != null
-					? new Https(Address.of(url), origin, logins, given)
-					: null;
+			// By the one name the host has: www.github.com only sends on.
+			Address address = Address.of(url);
+			Https https = new Https(address,
+					Login.originOf(address.url()), logins, given);
+			Login held = Address.takeOut(url).login();
+			if (held != null && held.secret == null) {
+				https.name = held.user;
+			}
+			return https;
 		} catch (Address.Refused e) {
 			return null;
 		}
@@ -75,22 +85,44 @@ final class Https extends CredentialsProvider
 
 	@Override
 	public HttpConnection create(URL url) throws IOException {
-		only(url);
-		return HttpTransport.getConnectionFactory().create(url);
+		return guarded(url, HttpTransport.getConnectionFactory().create(url));
 	}
 
 	@Override
 	public HttpConnection create(URL url, Proxy proxy) throws IOException {
-		only(url);
-		return HttpTransport.getConnectionFactory().create(url, proxy);
+		return guarded(url,
+				HttpTransport.getConnectionFactory().create(url, proxy));
 	}
 
-	private void only(URL url) throws IOException {
-		if (sent && !origin.equals(Login.originOf(url.toString()))) {
-			elsewhere = true;
-			throw new IOException("sent on to " + url.getHost() +
-					", which gets no sign-in");
-		}
+	// What JGit would do to a connection whatever the provider says: it
+	// sends the header it signed in with wherever it is sent on to, and
+	// signs in with what a config holds in an address or a header; and a
+	// config's http.sslVerify=false ends the check of certificates.
+	private HttpConnection guarded(URL url, HttpConnection real) {
+		boolean own = origin.equals(Login.originOf(url.toString()));
+		return (HttpConnection) java.lang.reflect.Proxy.newProxyInstance(
+				HttpConnection.class.getClassLoader(),
+				new Class<?>[]{HttpConnection.class},
+				(proxy, method, args) -> {
+					String name = method.getName();
+					if (name.equals("setHostnameVerifier") ||
+							name.equals("configure")) {
+						return null;
+					}
+					if (!own && name.equals("setRequestProperty") &&
+							("Authorization".equalsIgnoreCase(
+									(String) args[0]) ||
+									"Cookie".equalsIgnoreCase(
+											(String) args[0]))) {
+						elsewhere = true;
+						return null;
+					}
+					try {
+						return method.invoke(real, args);
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+				});
 	}
 
 	/** Keep what was typed: the host has taken it. */
@@ -102,7 +134,7 @@ final class Https extends CredentialsProvider
 
 	/** Who was typed or kept, or "". */
 	String user() {
-		return login != null ? login.user : "";
+		return login != null ? login.user : name;
 	}
 
 	@Override
