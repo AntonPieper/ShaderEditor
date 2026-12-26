@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -1258,6 +1259,39 @@ public class RenderedDocsTest {
 		return node(id).getText().toString();
 	}
 
+	@Test
+	public void theRowsButtonIsOneAScreenReaderTouches() {
+		for (String text : new String[]{PART, "float a = 1.;\n".repeat(8)}) {
+			show(text);
+			AccessibilityManager manager = activity.getSystemService(
+					AccessibilityManager.class);
+			Shadows.shadowOf(manager).setEnabled(true);
+			Shadows.shadowOf(manager).setTouchExplorationEnabled(true);
+			boolean[] closed = {false};
+			int line = document.text().lineCount() - 3;
+			view.setSaid(line, List.of("a = 1"), "Close",
+					() -> closed[0] = true);
+			frame();
+			Rect button = view.saidButton();
+			assertNotNull(button);
+			float x = button.exactCenterX() - view.getScrollX();
+			float y = button.exactCenterY() - view.getScrollY();
+			CodeAccessibility code = ReflectionHelpers.getField(view,
+					"accessibility");
+			assertTrue(code.hovers(hover(MotionEvent.ACTION_HOVER_ENTER,
+					x, y)));
+
+			int id = 1 << 30;
+			AccessibilityNodeInfo node = node(id);
+			assertEquals("Close", node.getText().toString());
+			assertEquals("android.widget.Button",
+					node.getClassName().toString());
+			assertTrue(view.getAccessibilityNodeProvider().performAction(id,
+					AccessibilityNodeInfo.ACTION_CLICK, null));
+			assertTrue(closed[0]);
+		}
+	}
+
 	// Swipes on from id until nothing is left, and returns all it heard.
 	private List<String> swipe(int id, int step) {
 		List<String> heard = new ArrayList<>();
@@ -1410,7 +1444,11 @@ public class RenderedDocsTest {
 	}
 
 	private static MotionEvent hover(int action) {
-		return MotionEvent.obtain(0, 0, action, 100, 790, 0);
+		return hover(action, 100, 790);
+	}
+
+	private static MotionEvent hover(int action, float x, float y) {
+		return MotionEvent.obtain(0, 0, action, x, y, 0);
 	}
 
 	@Test

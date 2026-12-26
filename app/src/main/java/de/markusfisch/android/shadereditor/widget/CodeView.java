@@ -1387,6 +1387,7 @@ public class CodeView extends View {
 	 */
 	public void setSaid(int line, @Nullable List<String> lines,
 			@NonNull String close, @NonNull Runnable onClose) {
+		int before = said == null ? -1 : said.line();
 		if (lines == null || said == null || said.line() != line) {
 			saidLines = 0;
 		}
@@ -1396,6 +1397,36 @@ public class CodeView extends View {
 		row = Row.NONE;
 		placeRow();
 		invalidate();
+		// Its button is a node of its own.
+		if (before != (said == null ? -1 : said.line())) {
+			accessibility.pagesChanged();
+		}
+	}
+
+	// Where the button of what setSaid() shows takes a touch, in the
+	// content; null while nothing is said.
+	@Nullable
+	Rect saidButton() {
+		if (said == null || document == null || lines.rowLine() < 0 ||
+				row.line() != said.line() || row.fixes().isEmpty()) {
+			return null;
+		}
+		RectF target = fixTarget(row.fixes().get(0));
+		Rect bounds = new Rect();
+		target.roundOut(bounds);
+		return bounds;
+	}
+
+	// The label of that button, and what it does.
+	@Nullable
+	String saidButtonLabel() {
+		return said == null ? null : said.close().spoken();
+	}
+
+	void pressSaidButton() {
+		if (said != null) {
+			said.onClose().run();
+		}
 	}
 
 	public void fixesChanged() {
@@ -4776,27 +4807,34 @@ public class CodeView extends View {
 		if (line < 0 || row.fixes().isEmpty() || document == null) {
 			return -1;
 		}
-		CodeAppearance a = appearance;
-		float top = lineTop(line) + lines.heightOf(line);
-		float left = getScrollX() + textLeft(document.text().lineCount());
 		x += getScrollX();
 		y += getScrollY();
 		for (MessageRow.Placed fix : row.fixes()) {
-			float fixTop = top + row.fixTop(fix.line(), a);
-			float targetTop = fix.line() == 0
-					? fixTop - a.fixInset - a.rowLineHeight
-					: fixTop - a.fixLineGap / 2f;
-			float targetBottom = fix.line() == row.fixLines() - 1
-					? Math.max(top + row.height(a), targetTop + a.tapTarget)
-					: fixTop + a.fixHeight + a.fixLineGap / 2f;
-			targetTop = Math.min(targetTop, targetBottom - a.tapTarget);
-			if (y >= targetTop && y <= targetBottom &&
-					x >= left + fix.start() - a.fixInset &&
-					x <= left + fix.end() + a.fixInset) {
+			if (fixTarget(fix).contains(x, y)) {
 				return fix.index();
 			}
 		}
 		return -1;
+	}
+
+	// Where fix of the row takes a touch, in the content.
+	@NonNull
+	private RectF fixTarget(@NonNull MessageRow.Placed fix) {
+		CodeAppearance a = appearance;
+		int line = lines.rowLine();
+		float top = lineTop(line) + lines.heightOf(line);
+		float left = getScrollX() + textLeft(document.text().lineCount());
+		float fixTop = top + row.fixTop(fix.line(), a);
+		float targetTop = fix.line() == 0
+				? fixTop - a.fixInset - a.rowLineHeight
+				: fixTop - a.fixLineGap / 2f;
+		float targetBottom = fix.line() == row.fixLines() - 1
+				? Math.max(top + row.height(a), targetTop + a.tapTarget)
+				: fixTop + a.fixHeight + a.fixLineGap / 2f;
+		targetTop = Math.min(targetTop, targetBottom - a.tapTarget);
+		// A touch on its right or lower edge is in it too.
+		return new RectF(left + fix.start() - a.fixInset, targetTop,
+				left + fix.end() + a.fixInset + 1, targetBottom + 1);
 	}
 
 	// Whether line n was just put in by a fix.
