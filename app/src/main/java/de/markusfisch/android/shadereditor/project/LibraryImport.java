@@ -9,9 +9,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -47,11 +49,11 @@ final class LibraryImport {
 
 	/**
 	 * A checked archive: its files in their order, the folders it has
-	 * that hold nothing, what its text file says, and how many entries
-	 * with a dot name were skipped.
+	 * that hold nothing, what its text file says, how many entries
+	 * with a dot name were skipped, and the state it carries, or null.
 	 */
 	record Archive(List<Staged> files, List<ProjectPath> folders,
-			Facts facts, int hidden) {
+			Facts facts, int hidden, SharedState state) {
 	}
 
 	// Where the bytes of each file go, as the entries come.
@@ -72,6 +74,8 @@ final class LibraryImport {
 	private final Limits limits;
 	private final byte[] buffer = new byte[8192];
 	private long left;
+	// Takes the parts of a state, null where none is looked for.
+	private SharedState.Parts state;
 
 	private LibraryImport(Place place, Limits limits) {
 		this.place = place;
@@ -92,13 +96,20 @@ final class LibraryImport {
 			throw new Refused(Said.of(Said.Kind.NO_ROOM_TO_UNPACK));
 		}
 		List<Staged> files = new ArrayList<>();
-		Rest rest = new LibraryImport((path, modified) -> {
+		LibraryImport reading = new LibraryImport((path, modified) -> {
 			File file = new File(staging, String.valueOf(files.size()));
 			files.add(new Staged(path, file, modified));
 			return new FileOutputStream(file);
-		}, limits).read(in);
+		}, limits);
+		SharedState.Parts parts = new SharedState.Parts(staging);
+		reading.state = parts;
+		Rest rest = reading.read(in);
+		Set<ProjectPath> paths = new HashSet<>();
+		for (Staged staged : files) {
+			paths.add(staged.path());
+		}
 		return new Archive(files, rest.folders(), rest.facts(),
-				rest.hidden());
+				rest.hidden(), parts.state(paths));
 	}
 
 	/**
@@ -163,7 +174,9 @@ final class LibraryImport {
 					facts = LibraryArchive.facts(text(zip));
 				} else if (path == null) {
 					++hidden;
-					copy(zip, null);
+					if (state == null || !state.take(name, zip, this::copy)) {
+						copy(zip, null);
+					}
 				} else {
 					++files;
 					stage(zip, path, entry.getTime());

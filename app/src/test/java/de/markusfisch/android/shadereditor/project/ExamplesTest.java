@@ -130,7 +130,8 @@ public class ExamplesTest {
 						.value();
 				assertEquals(manifest.toString(), null, read.problem());
 				read.libraries().forEach((name, source) -> {
-					assertEquals("shadereditor/" + name + "@1", source);
+					assertEquals("shadereditor/" + name + "@" +
+							BundledVersions.version(name), source);
 					named.add(name);
 				});
 			}

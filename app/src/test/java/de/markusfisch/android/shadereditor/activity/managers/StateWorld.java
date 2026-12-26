@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
@@ -62,6 +63,8 @@ final class StateWorld extends ExternalResource {
 		List<ShaderState> from;
 		List<ShaderEngine.Started> started;
 		int undone;
+		// What keep=yes marks in what runs.
+		Set<String> marked;
 
 		private View() {
 			super(null, null, null, null);
@@ -77,6 +80,12 @@ final class StateWorld extends ExternalResource {
 				@NonNull ShaderEngine.Started listener) {
 			from.add(state);
 			started.add(listener);
+		}
+
+		@NonNull
+		@Override
+		Set<String> keptNames(@NonNull Keep keep) {
+			return marked;
 		}
 
 		@Override
@@ -187,6 +196,7 @@ final class StateWorld extends ExternalResource {
 		view.remembers = true;
 		view.from = new ArrayList<>();
 		view.started = new ArrayList<>();
+		view.marked = Set.of();
 		ReflectionHelpers.setField(states(), "view", view);
 		ReflectionHelpers.setField(opening(), "view", view);
 		ReflectionHelpers.setField(field(library(), "keptStates"), "view",
