@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -920,13 +921,23 @@ public class BarFrameTest {
 		settle();
 		assertEquals(ProjectPath.of("notes.md"), project().running());
 
-		fails(Severity.ERROR, 1);
+		listener().onInfoLog(List.of(new ProjectDiagnostic(Severity.ERROR,
+				"Wrong", ProjectPath.of("notes.md"), 1)));
 		settle();
 		assertEquals(text(R.string.markdown_show_rendered), state());
 		assertEquals(text(R.string.bar_fails), name(R.id.bar_line));
 		openSheet();
 		assertTrue(acts().contains(screen.get().getResources()
 				.getQuantityString(R.plurals.full_screen_errors, 1, 1)));
+		close();
+		LineMarks marks = field(editor().findableCode(), "marks");
+		assertEquals(Severity.ERROR, marks.severity(0));
+
+		// Said to be plain words, the text keeps the mark of its error.
+		openSheet();
+		say("Text");
+		marks = field(editor().findableCode(), "marks");
+		assertEquals(Severity.ERROR, marks.severity(0));
 	}
 
 	private OpenProject project() {

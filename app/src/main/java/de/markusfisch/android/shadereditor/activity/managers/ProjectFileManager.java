@@ -585,7 +585,7 @@ public final class ProjectFileManager {
 			quality = file.getQuality();
 		}
 		listener.onShowing();
-		leave(stays);
+		leave(stays, !stays);
 		this.key = key;
 		ProjectFile shown = new ProjectFile(activity, project, path, single,
 				() -> holds.projects().isLibrary(key), listener);
@@ -636,8 +636,9 @@ public final class ProjectFileManager {
 		if (document != null &&
 				project.language(shown.getPath()) != shownAs) {
 			endTuning(true);
-			showInEditor(project, shown.getPath(), document,
-					editor.getDocumentState());
+			shownAs = project.language(shown.getPath());
+			// The text stays shown, with its marks and Find.
+			editor.setSyntax(project.syntax(shown.getPath()));
 			listener.onLanguage();
 		}
 	}
@@ -986,12 +987,13 @@ public final class ProjectFileManager {
 
 	// As another item is shown there.
 	public void leave() {
-		leave(false);
+		leave(false, true);
 	}
 
 	// stays: another file of the same project comes, and what was built of
 	// it is kept.
-	private void leave(boolean stays) {
+	// forGood: not for a screen made again, which shows the file anew.
+	private void leave(boolean stays, boolean forGood) {
 		ProjectFile left = file;
 		if (left == null) {
 			return;
@@ -1006,6 +1008,9 @@ public final class ProjectFileManager {
 		if (undecided != null &&
 				runsTapped(left.getProject(), deciding, true)) {
 			listener.onTapLeft(left, undecided.text());
+		}
+		if (forGood) {
+			left.getProject().leftEditor();
 		}
 		file = null;
 		deciding = null;
@@ -1122,7 +1127,7 @@ public final class ProjectFileManager {
 	}
 
 	public void destroy() {
-		leave();
+		leave(false, false);
 		tuner.destroy();
 		tuning.shutdown();
 		memory.close();

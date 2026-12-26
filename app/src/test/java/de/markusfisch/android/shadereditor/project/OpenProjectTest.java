@@ -37,6 +37,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -259,6 +260,57 @@ public class OpenProjectTest {
 		settle();
 
 		assertArrayEquals(before, root.list());
+	}
+
+	@Test
+	public void aReadmeOpenedByItselfIsNoShader() throws IOException {
+		write("README.md", SHADER);
+		OpenProject project = OpenProject.open(id,
+				new DirectoryProjectFiles(root), path("README.md"), null,
+				new ProjectSessions(sessionsDir), worker, main, steps.timers,
+				budget, null);
+
+		assertEquals(ShaderLanguage.MARKDOWN,
+				project.language(path("README.md")));
+	}
+
+	@Test
+	public void aFileNamedAsAShaderNowDropsWhatWasSaid() throws IOException {
+		write("noise", SHADER);
+		OpenProject project = open();
+		shown(project, "noise");
+		project.chooseLanguage(path("noise"), ShaderLanguage.TEXT);
+		await((Consumer<Callback<OpenProject.Moved>>) done -> project.rename(
+				path("noise"), path("noise.frag"), done));
+
+		assertEquals(ShaderLanguage.GLSL,
+				project.language(path("noise.frag")));
+	}
+
+	@Test
+	public void addToShaderTakesAMarkdownFileSaidToBeGlsl()
+			throws IOException {
+		write("notes.md", SHADER);
+		OpenProject project = open();
+		shown(project, "notes.md");
+		project.chooseLanguage(path("notes.md"), ShaderLanguage.GLSL);
+		canRun(project, "notes.md");
+
+		assertTrue(InsertTexture.Target.of(project, path("notes.md"), SHADER)
+				.isShader());
+	}
+
+	@Test
+	public void whatWasSaidIsDroppedOnLeavingUnlessItRuns()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("a.txt", SHADER);
+		OpenProject project = open();
+		shown(project, "a.txt");
+		project.chooseLanguage(path("a.txt"), ShaderLanguage.GLSL);
+		project.leftEditor();
+
+		assertNull(project.chosenLanguage(path("a.txt")));
 	}
 
 	@Test

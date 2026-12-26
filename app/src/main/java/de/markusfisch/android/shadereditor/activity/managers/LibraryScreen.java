@@ -2528,12 +2528,12 @@ public final class LibraryScreen implements ShaderScreen {
 				holds.whenStill(key, () -> drawer.reread(key));
 			}
 
-			// The file the wallpaper shows may have a new name, or be back.
 			@Override
 			public void onLanguage() {
 				showEye();
 			}
 
+			// The file the wallpaper shows may have a new name, or be back.
 			@Override
 			public void onFilesMoved() {
 				looks.onLibrary();

@@ -991,6 +991,15 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * is whether text put in that defines mainImage
 	 * and no main is converted from ShaderToy's form.
 	 */
+	/** See CodeViewSourceEditor.setSyntax. */
+	public void setSyntax(@NonNull Syntax syntax) {
+		if (editor == null) {
+			pendingSyntax = syntax;
+		} else {
+			editor.setSyntax(syntax);
+		}
+	}
+
 	public void showDocument(@NonNull Document document,
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
 			@Nullable int[] scroll, boolean shaderToy) {

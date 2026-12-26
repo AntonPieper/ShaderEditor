@@ -56,14 +56,18 @@ final class ChosenLanguages {
 			}
 			ShaderLanguage language = said.remove(file);
 			ProjectPath to = move.moved(file);
-			if (to != null && ShaderLanguage.shown(to.toString()) ==
-					ShaderLanguage.shown(file.toString())) {
+			if (to != null && sameEnding(file.toString(), to.toString())) {
 				moved.put(to, language);
 			}
 			changed = true;
 		}
 		said.putAll(moved);
 		return changed;
+	}
+
+	private static boolean sameEnding(String from, String to) {
+		return ShaderLanguage.listed(from) == ShaderLanguage.listed(to) &&
+				ShaderLanguage.shown(from) == ShaderLanguage.shown(to);
 	}
 
 	byte[] encode() {

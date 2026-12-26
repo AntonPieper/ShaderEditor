@@ -1026,7 +1026,11 @@ public final class OpenProject {
 			return said;
 		}
 		ShaderLanguage named = ShaderLanguage.shown(path.getFileName());
-		if (path.equals(running) && named != ShaderLanguage.UNSUPPORTED) {
+		// A file opened by itself runs whatever it is: that makes no shader
+		// of a Markdown or JSON file.
+		if (path.equals(running) && named != ShaderLanguage.UNSUPPORTED &&
+				(lone == null || named != ShaderLanguage.MARKDOWN &&
+						named != ShaderLanguage.JSON)) {
 			return ShaderLanguage.GLSL;
 		}
 		// A build of what ran before says nothing of what runs now.
@@ -1068,6 +1072,16 @@ public final class OpenProject {
 				listed != ShaderLanguage.UNSUPPORTED &&
 				(listed == ShaderLanguage.GLSL ||
 						language(path) == ShaderLanguage.GLSL);
+	}
+
+	/**
+	 * The editor turns to another project or item: of the file shown,
+	 * what was said holds only if it runs.
+	 */
+	public void leftEditor() {
+		if (languages.retain(null, running)) {
+			keepLanguages();
+		}
 	}
 
 	// What is neither shown nor running anymore counts by its ending again.
@@ -3792,8 +3806,10 @@ public final class OpenProject {
 	// tells more.
 	static Runs runs(ProjectPath path, Text text) {
 		try {
-			return EditorLanguage.runnable(ShaderLanguage.of(
-					path.toString()), text) ? Runs.YES : Runs.NO;
+			return ShaderLanguage.of(path.toString()) !=
+					ShaderLanguage.UNSUPPORTED &&
+					EditorLanguage.runnable(ShaderLanguage.GLSL, text)
+					? Runs.YES : Runs.NO;
 		} catch (OutOfMemoryError e) {
 			return Runs.YES;
 		}
