@@ -305,6 +305,23 @@ public class BranchesTest {
 	}
 
 	@Test
+	public void aNewBranchOutOfACutShortChangeIsStayedOn() throws Exception {
+		try (Git git = Git.open(sky)) {
+			git.checkout().setName(git.getRepository()
+					.resolve(Constants.HEAD).name()).call();
+			write("same.frag", "more");
+			commit("loose");
+		}
+		Files.writeString(new File(sky, ".git/SWITCHING").toPath(), "glow");
+
+		Branches.create(sky, "kept");
+		Branches.finish(sky);
+
+		assertEquals("kept", branch());
+		assertNull(Branches.pending(sky));
+	}
+
+	@Test
 	public void noChangeWhileAMergeIsOpen() throws Exception {
 		try (Git git = Git.open(sky)) {
 			write("changed.frag", "newer");

@@ -192,6 +192,9 @@ final class Branches {
 				}
 				link(repository, full);
 				new File(repository.getDirectory(), LEFT).delete();
+				// The new branch is what was chosen over a change that
+				// could not be finished.
+				new File(repository.getDirectory(), SWITCHING).delete();
 				return Changed.NOTHING;
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
