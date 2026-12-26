@@ -623,6 +623,7 @@
 	<string name="file_read_only_add">%s is read-only. Save a copy to add this.</string>
 	<string name="copy_not_saved">The copy was not saved: %s</string>
 	<string name="copy_saved">Copy saved</string>
+	<string name="copy_name">%s copy</string>
 	<string name="copy_kept">These files were in your library already and are kept as they are. The copy uses them, not the example\'s own:%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>
 	<string name="shadertoy_not_imported">Not imported from ShaderToy: %s</string>

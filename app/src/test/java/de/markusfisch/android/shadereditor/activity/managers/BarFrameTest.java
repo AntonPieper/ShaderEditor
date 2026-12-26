@@ -9,6 +9,8 @@ import android.widget.ListView;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -935,11 +937,12 @@ public class BarFrameTest {
 		LineMarks marks = field(editor().findableCode(), "marks");
 		assertEquals(Severity.ERROR, marks.severity(0));
 
-		// Said to be plain words, the text keeps the mark of its error.
+		// Said to be plain words, it has no errors.
 		openSheet();
 		say("Text");
 		marks = field(editor().findableCode(), "marks");
-		assertEquals(Severity.ERROR, marks.severity(0));
+		assertNull(marks.severity(0));
+		assertNotEquals(text(R.string.bar_fails), name(R.id.bar_line));
 	}
 
 	// The ground of the code, none where the shader is seen behind it.
