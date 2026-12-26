@@ -4,7 +4,7 @@ precision highp float;
 precision mediump float;
 #endif
 
-/// #sound
+/// #microphone
 
 uniform vec2 resolution; // size of the surface in pixels
 uniform float micAmplitude; // mean level of the last ~40 ms, 0..1; 0 without permission

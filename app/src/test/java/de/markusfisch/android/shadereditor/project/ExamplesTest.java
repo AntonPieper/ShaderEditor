@@ -143,13 +143,22 @@ public class ExamplesTest {
 				assertNotNull(copy.toString(), library);
 				List<String> files = new ArrayList<>(Arrays.asList(
 						library.list()));
-				files.remove("shader-project.json");
+				// As Add library copies it.
+				files.removeAll(List.of("shader-project.json", "main.frag",
+						"lib"));
 				assertEquals(copy.toString(), new HashSet<>(files),
 						new HashSet<>(Arrays.asList(copy.list())));
 				for (String name : files) {
-					assertArrayEquals(copy + "/" + name,
-							Files.readAllBytes(new File(library, name)
-									.toPath()),
+					byte[] bytes = Files.readAllBytes(
+							new File(library, name).toPath());
+					if (shader.toString().endsWith("Tunnel/main.frag") &&
+							name.equals("fft.frag")) {
+						// It listens to what the phone plays.
+						bytes = text(new File(library, name)).replace(
+								"LISTEN_TO = 0;", "LISTEN_TO = 1;")
+								.getBytes(StandardCharsets.UTF_8);
+					}
+					assertArrayEquals(copy + "/" + name, bytes,
 							Files.readAllBytes(new File(copy, name)
 									.toPath()));
 				}
