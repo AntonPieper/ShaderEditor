@@ -1437,8 +1437,8 @@
 	<string name="said_not_a_strip">%1$s 为 %2$s，但 samplerCube 读取由六个正方形面组成的长条，宽是高的六倍</string>
 	<string name="said_image_too_large">%1$s 为 %2$s，大于此设备支持的最大纹理 %3$s</string>
 	<string name="said_faces_too_large">%1$s 的每个面为 %2$s，大于此设备支持的最大立方体贴图面 %3$s</string>
-	<string name="said_not_pow2">%1$s 为 %2$s，不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 读取，而此设备没有 OpenGL ES 3.0；请调整图像尺寸或 %3$s 的设置</string>
-	<string name="said_faces_not_pow2">%1$s 的每个面为 %2$s，不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 读取，而此设备没有 OpenGL ES 3.0；请调整图像尺寸或 %3$s 的设置</string>
+	<string name="said_not_pow2">%1$s 为 %2$s，不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 读取，而此设备没有 OpenGL ES 3.0；请调整图片尺寸或 %3$s 的设置</string>
+	<string name="said_faces_not_pow2">%1$s 的每个面为 %2$s，不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 读取，而此设备没有 OpenGL ES 3.0；请调整图片尺寸或 %3$s 的设置</string>
 	<string name="said_image_settings">%1$s（%2$s）和 %3$s 以不同设置读取 %4$s，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
 	<string name="said_sound_settings">%1$s（%2$s）和 %3$s 以不同设置读取 %4$s，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
 	<string name="said_pass_settings">%1$s 和 %2$s 以不同设置读取 %3$s，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
@@ -1453,7 +1453,7 @@
 	<string name="said_sound_stopped">声音已停止：%1$s</string>
 	<string name="said_decode_no_memory">无法解码 %1$s，内存放不下</string>
 	<string name="said_decode_failed_says">无法解码 %1$s：%2$s</string>
-	<string name="said_not_an_image">无法解码 %1$s，它不是 PNG 或 JPEG 图像</string>
+	<string name="said_not_an_image">无法解码 %1$s，它不是 PNG 或 JPEG 图片</string>
 	<string name="said_too_many_pixels">%1$s 有 %2$s 像素，超过上限 %3$s</string>
 	<string name="said_decode_failed">无法解码 %1$s</string>
 	<string name="said_too_large_to_run">太大，无法在此设备上运行</string>
