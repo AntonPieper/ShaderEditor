@@ -328,6 +328,48 @@ inactive 4
 off 0 0 0
 on 59 1
 end
+case examples/Touch_&_tilt/Spectrogram/main.frag#0 26967bf92e6a5b8a
+clean
+active 1-104,106-160,162-163,165-204,206,209,211,214,217,219,221,223,225-228,232-235,238,240,242-281,283-346
+inactive -
+off 0 0 0
+on 323 0
+end
+case examples/Touch_&_tilt/Spectrogram/main.frag#1 a03d5e1af2694545
+clean
+active 1-97,99-196,198-252,254-255,257-268
+inactive -
+off 0 0 0
+on 264 0
+end
+case examples/Touch_&_tilt/Spectrogram/main.frag#2 59197d9a01fe9397
+clean
+active 1-111,113-167,169-170,172-180
+inactive -
+off 0 0 0
+on 177 0
+end
+case examples/Touch_&_tilt/Spectrogram/main.frag#3 1c0b663162618587
+clean
+active 1-111,113-167,169-170,172-179
+inactive -
+off 0 0 0
+on 176 0
+end
+case examples/Touch_&_tilt/Spectrogram/main.frag#4 e6debc2542ea0d19
+clean
+active 1-112,114-168,170-171,173-196
+inactive -
+off 0 0 0
+on 193 0
+end
+case examples/Touch_&_tilt/Spectrogram/main.frag#5 801a6b417709dcef
+clean
+active 1-122,124-178,180-181,183-215,217-236,238-284,286-307
+inactive -
+off 0 0 0
+on 301 0
+end
 case examples/Touch_&_tilt/Tilt/main.frag#0 e34c581e7aee6a99
 clean
 active 0-2,6-44,46-62
@@ -341,6 +383,41 @@ active 0-2,6-51
 inactive 4
 off 0 0 0
 on 50 1
+end
+case examples/Touch_&_tilt/Tunnel/main.frag#0 a03d5e1af2694545
+clean
+active 1-97,99-196,198-252,254-255,257-268
+inactive -
+off 0 0 0
+on 264 0
+end
+case examples/Touch_&_tilt/Tunnel/main.frag#1 59197d9a01fe9397
+clean
+active 1-111,113-167,169-170,172-180
+inactive -
+off 0 0 0
+on 177 0
+end
+case examples/Touch_&_tilt/Tunnel/main.frag#2 1c0b663162618587
+clean
+active 1-111,113-167,169-170,172-179
+inactive -
+off 0 0 0
+on 176 0
+end
+case examples/Touch_&_tilt/Tunnel/main.frag#3 e6debc2542ea0d19
+clean
+active 1-112,114-168,170-171,173-196
+inactive -
+off 0 0 0
+on 193 0
+end
+case examples/Touch_&_tilt/Tunnel/main.frag#4 9afe5a4d68fe1523
+clean
+active 1-121,123-177,179-180,182-214,216-235,237-262,264-298
+inactive -
+off 0 0 0
+on 292 0
 end
 case examples/Touch_&_tilt/Zen_garden/main.frag#0 9ded995374c0a6e4
 clean
