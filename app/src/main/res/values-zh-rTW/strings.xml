@@ -643,6 +643,8 @@
 	<string name="docs_microphone">麥克風最新的 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。只有通道讀取時才會錄音。</string>
 	<string name="docs_playback">手機正在播放的聲音（來自所有應用程式）的最新 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。Android 會要求麥克風權限；麥克風不會被使用，也不會錄音。</string>
 	<string name="docs_touches">本檔案上次繪製以來的觸控，最新的在最後：x、y 為像素，z 為 4 × 手指 + 動作（0 被取消，1 按下，2 移動中，3 抬起），w 為距上一列的秒數。Android 感測器類型（如 android.sensor.gyroscope）給出的則是 x、y、z。計數為 -1 表示裝置沒有該感測器。</string>
+	<string name="docs_android_kind">Android 的數值</string>
+	<string name="docs_android">Android 有名稱的數值：系統服務的取值方法，例如 audio.getStreamVolume(3)，或系統訊息中的一個值。只查詢列出的名稱。uniform float 存放該數值，旁邊的 int 有值時為 1，第一個值到來前為 0，本裝置沒有時為 -1。</string>
 	<string name="docs_sound_kind">著色器的聲音</string>
 	<string name="docs_sound">為此著色器發聲的著色器。它的每個像素是一個取樣，範圍 -1 到 1，紅色為左聲道，綠色為右聲道：int n = soundSample + int(gl_FragCoord.x)。在你開啟之前保持靜音。作為輸入時：最近聽到的 2048 個取樣，最新的在最右邊，靜音時也有。</string>
 	<string name="docs_previous_kind">輸入讀取哪一幅畫面</string>
@@ -1535,6 +1537,15 @@
 	<string name="said_axes">axes=%1$s：請從 %2$s 中寫兩個</string>
 	<string name="said_write_as_vec4">請寫成：uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>
+	<string name="said_android_needs_name">#pragma se input android 需要一個帶引號的名稱，例如 #pragma se input android \"keyguard.isKeyguardLocked()\"</string>
+	<string name="said_android_not_a_name">%1$s 既不是 audio.getStreamVolume(3) 這樣的取值方法，也不是 android.intent.action.BATTERY_CHANGED level 這樣的訊息及其值</string>
+	<string name="said_android_not_allowed">著色器不能向 Android 查詢 %1$s</string>
+	<string name="said_android_no_argument">%1$s 的括號裡不接受數字</string>
+	<string name="said_android_argument">%1$s 的括號裡只接受這些數字之一：%2$s</string>
+	<string name="said_write_as_float">請寫成：uniform float name;</string>
+	<string name="said_android_float">#pragma se input android 的下一行需要 uniform float，而不是 \'%1$s\'</string>
+	<string name="said_no_android_value">本手機不提供 %1$s，因此 %2$s 為 -1</string>
+	<string name="said_no_android_here">%1$s 是 Android 的值，這裡沒有，因此 %2$s 為 -1</string>
 	<string name="said_builtin_name">%1$s 是內建 uniform 的名稱，請為它改名</string>
 	<string name="said_no_sensor">這裡沒有感測器 %1$s：%2$s 為 -1</string>
 	<string name="said_one_row">%1$s= 不適用於 %2$s，它的取樣在本影格只有一列；請移除</string>

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.AndroidName;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 
 // The uniforms of a program that a line asks for, the touches or a sensor,
@@ -32,12 +33,32 @@ final class AskedUniforms {
 				continue;
 			}
 			done.add(ask.uniform());
+			if (ask.isAndroid()) {
+				addAndroid(table, ask);
+				continue;
+			}
 			// A driver may cut the array to the rows the text names.
 			int most = ask.rows() > 0 ? ask.rows()
 					: slot != null ? slot.size() : Readings.MOST;
 			add(table, ask, most);
 		}
 		return table;
+	}
+
+	// The number and whether there is one.
+	private static void addAndroid(@NonNull List<UniformDef> table,
+			@NonNull HostDirective.Ask ask) {
+		var key = new AndroidSource.Key(ask.android());
+		var name = AndroidName.of(ask.android());
+		// A getter tells nothing: the picture is drawn once a second to ask.
+		var change = name != null && name.getter() != null
+				? Change.CLOCK_SECOND : Change.TOLD;
+		table.add(UniformDef.<AndroidSource>asked(ask.uniform(),
+				GlslType.FLOAT, 0, key, (source, in, out) -> out.setFloat(
+						source != null ? source.value() : 0f), change));
+		table.add(UniformDef.<AndroidSource>asked(ask.count(), GlslType.INT,
+				0, key, (source, in, out) -> out.setInt(
+						source != null ? source.count() : -1), change));
 	}
 
 	// The array and the count, which are worked out once per write.

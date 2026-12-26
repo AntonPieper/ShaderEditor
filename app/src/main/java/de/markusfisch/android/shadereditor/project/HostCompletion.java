@@ -137,6 +137,10 @@ public final class HostCompletion {
 			return null;
 		}
 		Tokens tokens = Tokens.of(line, column);
+		Offer named = androidNames(line, column, tokens);
+		if (named != null) {
+			return named;
+		}
 		Path path = tokens.path;
 		if (path != null && path.start <= column && column <= path.end) {
 			return files(line, column, path, file, listing);
@@ -182,7 +186,8 @@ public final class HostCompletion {
 			return false;
 		}
 		Path path = tokens.path;
-		if (path != null && path.start <= column && column <= path.end) {
+		if (path != null && path.start <= column && column <= path.end ||
+				androidNames(line, column, tokens) != null) {
 			return true;
 		} else if (tokens.include) {
 			return false;
@@ -503,6 +508,33 @@ public final class HostCompletion {
 		return named.isSuccess() ? folderOf(named.value()) : file;
 	}
 
+	// Inside the quotes of se input android: the names a shader may ask
+	// for; null elsewhere.
+	private static Offer androidNames(String line, int column,
+			Tokens tokens) {
+		if (!"input".equals(tokens.command) || !tokens.reads("android")) {
+			return null;
+		}
+		int open = line.indexOf('"');
+		if (open < 0 || column <= open) {
+			return null;
+		}
+		int close = line.indexOf('"', open + 1);
+		if (close >= 0 && column > close) {
+			return null;
+		}
+		String typed = line.substring(open + 1, column);
+		int end = close < 0 ? line.length() : close + 1;
+		List<Choice> choices = new ArrayList<>();
+		for (String name : AndroidName.names()) {
+			if (name.startsWith(typed) && !name.equals(typed)) {
+				choices.add(new Choice(name, open + 1, end, name + "\"",
+						open + 2 + name.length()));
+			}
+		}
+		return new Offer(choices, typed.length());
+	}
+
 	private static Offer files(String line, int column, Path path,
 			ProjectPath file, Listing listing) {
 		String typed = line.substring(path.start, column);
@@ -638,6 +670,7 @@ public final class HostCompletion {
 			keys.addAll(0, HostDirective.WORDS);
 			keys.add(0, BEFORE);
 			keys.add(HostDirective.Ask.TOUCHES);
+			keys.add("android \"");
 			keys.addAll(listing.sensors());
 		}
 		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
@@ -935,8 +968,8 @@ public final class HostCompletion {
 
 		// Whether input asks for the touches or a sensor.
 		private boolean asks() {
-			return words.size() > 2 && (word(2).equals(
-					HostDirective.Ask.TOUCHES) ||
+			return words.size() > 2 && (word(2).equals("android") ||
+					word(2).equals(HostDirective.Ask.TOUCHES) ||
 					word(2).indexOf('.') > 0 && !word(2).startsWith("\""));
 		}
 

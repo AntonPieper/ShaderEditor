@@ -635,6 +635,44 @@ public class HostDirectivesTest {
 				"uniform sampler2D cameraFront;");
 	}
 
+	@Test
+	public void asksAndroidForAListedName() {
+		var result = parse("#pragma se input android \"audio.getStreamVolume(3)\"",
+				"uniform mediump float volume;");
+		assertEquals(List.of(), result.diagnostics());
+		assertEquals("android audio.getStreamVolume(3)",
+				result.asks().get(0).what());
+		assertEquals("volumeCount", result.asks().get(0).count());
+		assertEquals(List.of(), result.inputs());
+	}
+
+	@Test
+	public void refusesAndroidAtTheLine() {
+		String uniform = "uniform float a;";
+		assertError("may not ask Android for clipboard.getPrimaryClip()",
+				"#pragma se input android \"clipboard.getPrimaryClip()\"", uniform);
+		assertError("neither a getter",
+				"#pragma se input android \"nonsense\"", uniform);
+		assertError("needs one name in quotes",
+				"#pragma se input android", uniform);
+		assertError("needs one name in quotes",
+				"#pragma se input android audio.getRingerMode()", uniform);
+		assertError("needs one name in quotes",
+				"#pragma se input android \"audio.getRingerMode()\" filter=linear",
+				uniform);
+		assertError("needs one name in quotes",
+				"#pragma se input android \"a\"\"b\"", uniform);
+		assertError("needs a uniform float",
+				"#pragma se input android \"audio.getRingerMode()\"",
+				"uniform vec4 a;");
+		assertError("needs a uniform float",
+				"#pragma se input android \"audio.getRingerMode()\"",
+				"uniform float a[4];");
+		assertError("name of a built-in uniform",
+				"#pragma se input android \"audio.getRingerMode()\"",
+				"uniform float time;");
+	}
+
 	private static Input input(String arguments) {
 		HostDirectives result = parse("#pragma se input " + arguments, TEX);
 		assertEquals(List.of(), result.diagnostics());

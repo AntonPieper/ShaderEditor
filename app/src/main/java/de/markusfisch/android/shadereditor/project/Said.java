@@ -493,6 +493,23 @@ public record Said(Kind kind, List<Object> values) {
 				"as android.sensor.gyroscope; write a file in quotes, " +
 				"\"%1$s\""),
 		AXES("axes=%1$s: write two of %2$s"),
+		// A number Android has a name for, and why a line may not ask.
+		ANDROID_NEEDS_NAME("#pragma se input android needs one name in " +
+				"quotes, such as #pragma se input android " +
+				"\"keyguard.isKeyguardLocked()\""),
+		ANDROID_NOT_A_NAME("%1$s is neither a getter such as " +
+				"audio.getStreamVolume(3) nor a message and its value such " +
+				"as android.intent.action.BATTERY_CHANGED level"),
+		ANDROID_NOT_ALLOWED("A shader may not ask Android for %1$s"),
+		ANDROID_NO_ARGUMENT("%1$s takes no number in its brackets"),
+		ANDROID_ARGUMENT("%1$s takes one of these numbers in its " +
+				"brackets: %2$s"),
+		WRITE_AS_FLOAT("write it as: uniform float name;"),
+		ANDROID_FLOAT("#pragma se input android needs a uniform float on " +
+				"the next line, not '%1$s'"),
+		NO_ANDROID_VALUE("This phone does not give %1$s, so %2$s is -1"),
+		NO_ANDROID_HERE("%1$s is a value of Android, which is not there " +
+				"here, so %2$s is -1"),
 		WRITE_AS_VEC4("write it as: uniform vec4 name[32];"),
 		ASKS_VEC4("#pragma se input %1$s needs a uniform vec4 on the next " +
 				"line, not '%2$s'"),

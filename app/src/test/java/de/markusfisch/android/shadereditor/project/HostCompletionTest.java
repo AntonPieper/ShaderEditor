@@ -80,6 +80,21 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void offersTheNamesAndroidMayBeAskedFor() {
+		assertTrue(words("#pragma se input andr|").contains("android "));
+		assertEquals(List.of("audio.getRingerMode()"),
+				words("#pragma se input android \"audio.getR|"));
+		assertEquals("#pragma se input android \"power.isPowerSaveMode()\"|",
+				choose("#pragma se input android \"power.isP|",
+						"power.isPowerSaveMode()"));
+		assertTrue(words("#pragma se input android \"android.intent.action." +
+				"BATTERY_CHANGED |").contains(
+				"android.intent.action.BATTERY_CHANGED level"));
+		assertEquals(List.of(),
+				words("#pragma se input android \"audio.getRingerMode()\" |"));
+	}
+
+	@Test
 	public void aLineThatOffersNothingLeavesTheUsualKeysInTheStrip() {
 		assertEquals(GlslCompletion.KEYS,
 				offer("#pragma se input \"blur.frag\"| wrap=x").stripWords());

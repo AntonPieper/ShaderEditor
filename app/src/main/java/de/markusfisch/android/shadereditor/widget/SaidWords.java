@@ -349,6 +349,15 @@ public final class SaidWords {
 			case AXES -> R.string.said_axes;
 			case WRITE_AS_VEC4 -> R.string.said_write_as_vec4;
 			case ASKS_VEC4 -> R.string.said_asks_vec4;
+			case ANDROID_NEEDS_NAME -> R.string.said_android_needs_name;
+			case ANDROID_NOT_A_NAME -> R.string.said_android_not_a_name;
+			case ANDROID_NOT_ALLOWED -> R.string.said_android_not_allowed;
+			case ANDROID_NO_ARGUMENT -> R.string.said_android_no_argument;
+			case ANDROID_ARGUMENT -> R.string.said_android_argument;
+			case WRITE_AS_FLOAT -> R.string.said_write_as_float;
+			case ANDROID_FLOAT -> R.string.said_android_float;
+			case NO_ANDROID_VALUE -> R.string.said_no_android_value;
+			case NO_ANDROID_HERE -> R.string.said_no_android_here;
 			case BUILTIN_NAME -> R.string.said_builtin_name;
 			case NO_SENSOR -> R.string.said_no_sensor;
 			case ONE_ROW -> R.string.said_one_row;

@@ -707,6 +707,8 @@
 	<string name="docs_microphone">Последние 2048 отсчётов микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
 	<string name="docs_playback">Последние 2048 отсчётов того, что воспроизводит телефон, из всех приложений, в одном ряду, новейшие справа, от -1 до 1, одинаково в красном и зелёном. Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
 	<string name="docs_touches">Касания с прошлой отрисовки этого файла, последнее в конце: x и y в пикселях, z 4 × палец + что (0 отнят, 1 появляется, 2 на месте, 3 уходит), w секунды с предыдущей строки. Тип датчика Android, например android.sensor.gyroscope, даёт вместо этого x, y, z. Количество -1 значит, что в устройстве его нет.</string>
+	<string name="docs_android_kind">Число от Android</string>
+	<string name="docs_android">Число, у которого в Android есть имя: геттер системной службы, например audio.getStreamVolume(3), или значение из системного сообщения. Запрашиваются только перечисленные имена. uniform float содержит число, а int рядом равен 1, если оно есть, 0 до первого и -1, если на этом устройстве его нет.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, который создаёт звук этого шейдера. Каждый его пиксель — один отсчёт от -1 до 1, красный для левого канала, зелёный для правого: int n = soundSample + int(gl_FragCoord.x). Звука нет, пока вы его не включите. Как вход: 2048 последних услышанных отсчётов, самый новый справа, со звуком и без.</string>
 	<string name="docs_previous_kind">Какую картинку читает вход</string>
@@ -1665,6 +1667,15 @@
 	<string name="said_axes">axes=%1$s: напишите два из %2$s</string>
 	<string name="said_write_as_vec4">напишите так: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s требует в следующей строке uniform vec4, а не \'%2$s\'</string>
+	<string name="said_android_needs_name">#pragma se input android требует одно имя в кавычках, например #pragma se input android \"keyguard.isKeyguardLocked()\"</string>
+	<string name="said_android_not_a_name">%1$s не является ни геттером вроде audio.getStreamVolume(3), ни сообщением со значением вроде android.intent.action.BATTERY_CHANGED level</string>
+	<string name="said_android_not_allowed">Шейдеру нельзя спрашивать у Android %1$s</string>
+	<string name="said_android_no_argument">%1$s не принимает число в скобках</string>
+	<string name="said_android_argument">%1$s принимает в скобках одно из чисел: %2$s</string>
+	<string name="said_write_as_float">напишите так: uniform float name;</string>
+	<string name="said_android_float">#pragma se input android требует в следующей строке uniform float, а не \'%1$s\'</string>
+	<string name="said_no_android_value">Этот телефон не выдаёт %1$s, поэтому %2$s равно -1</string>
+	<string name="said_no_android_here">%1$s — значение Android, которого здесь нет, поэтому %2$s равно -1</string>
 	<string name="said_builtin_name">%1$s — имя встроенной uniform-переменной, назовите эту иначе</string>
 	<string name="said_no_sensor">Здесь нет датчика %1$s: %2$s равно -1</string>
 	<string name="said_one_row">%1$s= не применимо к %2$s: его отсчёты в этом кадре — один ряд; уберите это</string>

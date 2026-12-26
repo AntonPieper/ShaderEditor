@@ -677,6 +677,8 @@
 	<string name="docs_microphone">Die neuesten 2048 Samples des Mikrofons in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Aufgenommen wird nur, wenn ein Pass es liest.</string>
 	<string name="docs_playback">Die neuesten 2048 Samples dessen, was das Handy spielt, von allen Apps, in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Android fragt nach der Mikrofon-Berechtigung; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
 	<string name="docs_touches">Die Berührungen seit dem letzten Zeichnen dieser Datei, die neueste zuletzt: x und y in Pixeln, z 4 × Finger + was (0 weggenommen, 1 kommt, 2 ist da, 3 geht), w Sekunden seit der Zeile davor. Ein Android-Sensortyp wie android.sensor.gyroscope gibt stattdessen x, y, z. Die Anzahl -1 heißt, dass das Gerät keinen hat.</string>
+	<string name="docs_android_kind">Eine Zahl von Android</string>
+	<string name="docs_android">Eine Zahl, für die Android einen Namen hat: ein Getter eines Systemdienstes, etwa audio.getStreamVolume(3), oder ein Wert einer Systemnachricht. Nur aufgeführte Namen werden erfragt. Das uniform float enthält die Zahl, das int daneben ist 1, wenn es eine gibt, 0 vor der ersten und -1, wenn dieses Gerät keine hat.</string>
 	<string name="docs_sound_kind">Ton eines Shaders</string>
 	<string name="docs_sound">Der Shader, der den Ton dieses Shaders erzeugt. Jedes seiner Pixel ist ein Sample von -1 bis 1, Rot links und Grün rechts: int n = soundSample + int(gl_FragCoord.x). Stumm, bis du ihn einschaltest. Als Eingang: die zuletzt gehörten 2048 Samples, die neuesten rechts, hörbar oder stumm.</string>
 	<string name="docs_previous_kind">Welches Bild ein Eingang liest</string>
@@ -1591,6 +1593,15 @@
 	<string name="said_axes">axes=%1$s: Schreibe zwei von %2$s</string>
 	<string name="said_write_as_vec4">schreibe es so: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s braucht in der nächsten Zeile ein uniform vec4, nicht \'%2$s\'</string>
+	<string name="said_android_needs_name">#pragma se input android braucht einen Namen in Anführungszeichen, etwa #pragma se input android \"keyguard.isKeyguardLocked()\"</string>
+	<string name="said_android_not_a_name">%1$s ist weder ein Getter wie audio.getStreamVolume(3) noch eine Nachricht und ihr Wert wie android.intent.action.BATTERY_CHANGED level</string>
+	<string name="said_android_not_allowed">Ein Shader darf Android nicht nach %1$s fragen</string>
+	<string name="said_android_no_argument">%1$s nimmt keine Zahl in den Klammern</string>
+	<string name="said_android_argument">%1$s nimmt eine dieser Zahlen in den Klammern: %2$s</string>
+	<string name="said_write_as_float">schreibe: uniform float name;</string>
+	<string name="said_android_float">#pragma se input android braucht in der nächsten Zeile ein uniform float, nicht \'%1$s\'</string>
+	<string name="said_no_android_value">Dieses Handy gibt %1$s nicht her, deshalb ist %2$s -1</string>
+	<string name="said_no_android_here">%1$s ist ein Wert von Android, den es hier nicht gibt, deshalb ist %2$s -1</string>
 	<string name="said_builtin_name">%1$s ist der Name eines eingebauten Uniforms, gib diesem einen anderen Namen</string>
 	<string name="said_no_sensor">Hier gibt es keinen Sensor %1$s: %2$s ist -1</string>
 	<string name="said_one_row">%1$s= gilt nicht für %2$s, dessen Samples in diesem Frame eine Reihe sind; entferne es</string>

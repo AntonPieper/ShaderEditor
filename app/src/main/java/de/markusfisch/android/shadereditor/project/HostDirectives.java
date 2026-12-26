@@ -74,6 +74,9 @@ public record HostDirectives(
 	private static final Pattern ASKING = Pattern.compile(
 			"\\s*uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?vec4\\s+" +
 					"(\\w+)\\s*(\\[[^\\]]*\\])?\\s*;");
+	private static final Pattern ASKING_ANDROID = Pattern.compile(
+			"\\s*uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?float\\s+" +
+					"(\\w+)\\s*;");
 	private static final Set<String> PRECISIONS = Set.of(
 			"lowp", "mediump", "highp");
 	private static final Pattern TOKEN = Pattern.compile(
@@ -371,19 +374,25 @@ public record HostDirectives(
 		// for.
 		private boolean ask(HostDirective.Ask ask, int line,
 				SourceLocation at) {
-			String text = attach(line, at, "input",
-					Said.of(Said.Kind.WRITE_AS_VEC4), false);
+			boolean android = ask.isAndroid();
+			String text = attach(line, at, "input", Said.of(android
+					? Said.Kind.WRITE_AS_FLOAT
+					: Said.Kind.WRITE_AS_VEC4), false);
 			if (text == null) {
 				return false;
 			}
-			Matcher uniform = ASKING.matcher(text);
+			Matcher uniform = (android ? ASKING_ANDROID : ASKING).matcher(text);
 			if (!uniform.lookingAt()) {
-				error(at, Said.Kind.ASKS_VEC4, ask.what(), text.strip());
+				if (android) {
+					error(at, Said.Kind.ANDROID_FLOAT, text.strip());
+				} else {
+					error(at, Said.Kind.ASKS_VEC4, ask.what(), text.strip());
+				}
 				return false;
 			}
 			var asked = new HostDirective.Ask(ask.file(), ask.line(),
 					ask.what(), ask.a(), ask.b(), uniform.group(1),
-					rows(uniform.group(2)));
+					android ? 0 : rows(uniform.group(2)));
 			for (String name : new String[]{asked.uniform(), asked.count()}) {
 				if (builtins.names().contains(name)) {
 					error(at, Said.Kind.BUILTIN_NAME, name);

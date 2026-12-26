@@ -21,6 +21,8 @@ final class UniformSources {
 	// What the running sources cannot provide on this host.
 	private final ArrayList<ProjectDiagnostic> warnings = new ArrayList<>();
 	private boolean warned;
+	// A source found that the device lacks it, or no more.
+	private boolean lacksChanged;
 	@NonNull
 	private final EngineHost host;
 	// The keys run() started, or null when they must start again.
@@ -132,6 +134,16 @@ final class UniformSources {
 				warned = true;
 			}
 		}
+	}
+
+	void lacksChanged() {
+		lacksChanged = true;
+	}
+
+	boolean takeLacksChanged() {
+		boolean result = lacksChanged;
+		lacksChanged = false;
+		return result;
 	}
 
 	// Whether the warnings changed since this was asked last.

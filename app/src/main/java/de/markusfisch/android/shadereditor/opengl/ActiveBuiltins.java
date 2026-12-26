@@ -116,6 +116,9 @@ final class ActiveBuiltins {
 	// Per program.
 	@NonNull
 	private final Slot[][] slots;
+	// The build whose lines say what the device lacks, or null.
+	@Nullable
+	private PlanRuntime lacking;
 
 	// Of the passes that build draws: one that is never drawn starts no
 	// source.
@@ -125,6 +128,7 @@ final class ActiveBuiltins {
 			@NonNull UniformSources sources) {
 		this(tables(build), uniforms(build), sources,
 				outputs(device, build.passes()), inputSources(build));
+		lacking = build;
 		sayLacking(build);
 	}
 
@@ -200,11 +204,19 @@ final class ActiveBuiltins {
 	// A sensor the device lacks is a hint at its line: its count is -1.
 	// Said anew for each build, as its lines may have moved.
 	private void sayLacking(@NonNull PlanRuntime build) {
+		sources.takeLacksChanged();
 		sources.takeBack(Said.Kind.NO_SENSOR);
+		sources.takeBack(Said.Kind.NO_ANDROID_VALUE);
+		sources.takeBack(Said.Kind.NO_ANDROID_HERE);
 		var passes = build.passes();
 		for (int i = 0; i < passes.size(); ++i) {
 			for (var ask : passes.get(i).asks) {
-				var sensor = ask.isTouches() || !build.draws(i) ? null
+				if (ask.isAndroid() && build.draws(i)) {
+					sayLacking(ask);
+					continue;
+				}
+				var sensor = ask.isTouches() || ask.isAndroid() ||
+						!build.draws(i) ? null
 						: sources.get(new SensorList.Key(ask.what()));
 				if (sensor != null && sensor.readings.isMissing()) {
 					sources.warn(Said.of(Said.Kind.NO_SENSOR, ask.what(),
@@ -212,6 +224,17 @@ final class ActiveBuiltins {
 				}
 			}
 		}
+	}
+
+	// A number this device does not give, or this host is no Android.
+	private void sayLacking(@NonNull HostDirective.Ask ask) {
+		var number = sources.get(new AndroidSource.Key(ask.android()));
+		if (number == null || number.count() >= 0) {
+			return;
+		}
+		sources.warn(Said.of(number.here ? Said.Kind.NO_ANDROID_VALUE
+						: Said.Kind.NO_ANDROID_HERE, ask.android(), ask.count()),
+				ask.file(), ask.line());
 	}
 
 	// Null unless a pass reads the microphone, or its amplitude.
@@ -262,6 +285,10 @@ final class ActiveBuiltins {
 	// What the program would be given, into output.
 	void write(int program, @NonNull FrameInputs inputs,
 			@NonNull Output output) {
+		// A getter may answer late that there is nothing.
+		if (lacking != null && sources.takeLacksChanged()) {
+			sayLacking(lacking);
+		}
 		output.begin();
 		inputs.write = WRITES.incrementAndGet();
 		for (var slot : slots[program]) {

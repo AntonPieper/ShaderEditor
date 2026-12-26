@@ -229,7 +229,7 @@ uniform sampler2D previousState;
 uniform sampler2D before;
 ```
 
-A word without quotes names what is no file: `self`, or what the engine makes the texture of; `"microphone"` in quotes is still a file. The words are `self`, `microphone`, `sound`, `playback`, `touches` and a sensor's type (3.2.1); any other is an error that says the word is unknown and that a file goes in quotes. `#pragma se input microphone` is complete as it stands, and takes `filter=`, `min=`, `mag=` and `wrap=` as for an image. `frame=` and `mipmap=` are errors that say they do not apply, and so is a sampler type other than `sampler2D`, or a uniform of a builtin's name, as for a file. The sampler's name is the author's.
+A word without quotes names what is no file: `self`, or what the engine makes the texture of; `"microphone"` in quotes is still a file. The words are `self`, `microphone`, `sound`, `playback`, `touches`, a sensor's type (3.2.1) and `android` (3.2.2); any other is an error that says the word is unknown and that a file goes in quotes. `#pragma se input microphone` is complete as it stands, and takes `filter=`, `min=`, `mag=` and `wrap=` as for an image. `frame=` and `mipmap=` are errors that say they do not apply, and so is a sampler type other than `sampler2D`, or a uniform of a builtin's name, as for a file. The sampler's name is the author's.
 
 ```glsl
 #pragma se input microphone
@@ -293,6 +293,35 @@ A file that begins with its first frame gets a 2 for each finger that is down. T
 `backbuffer` and `self frame=previous` read the same history texture. Other engine uniforms continue to work under their existing names and types. An unannotated arbitrary sampler does not trigger file/library lookup.
 
 Each declared input path is a required static dependency, even if the GLSL compiler optimizes the uniform away. Missing files and graph cycles remain errors. After linking, warn for an annotated input absent from active-uniform reflection; do not prune its declared dependency. Every active uniform should have a provider: the builtin table, or an input. A uniform without a provider reads zero (GL defines that; an engine on another API binds zeros; a sampler reads an empty texture of its kind: opaque black for a float sampler as before, 0 for an integer one, and a shadow sampler's comparison never passes) and is reported as a warning with its fix (Add texture for a sampler, the nearest builtin name for a likely typo). A builtin declared with the wrong type is a warning as well. The shader runs in both cases. So is a global of a number or boolean type, a vector or a matrix, without an initializer, that code `main` comes to reads and no place assigns or hands to an `out` or `inout` parameter: GLSL leaves open what it holds, and drivers differ. It is told at its declaration, once, read after the picture is there so that no build waits for it, and not for arrays, structs or where anything in the text is broken or left to the driver to decide. The rule is stated in terms of providers so that it does not change when a later version lets a script provide values. Missing files, cycles, and malformed directives are errors, because then nothing can be built. A scalar a person can turn is a control (3.3); v1 has no other scalar-value directive: use GLSL constants or builtins.
+
+#### 3.2.2 A number Android has a name for
+
+```glsl
+#pragma se input android "audio.getStreamVolume(3)"
+uniform float volume;
+uniform int volumeCount;   // 1 there is one, 0 not yet, -1 this device has none
+```
+
+The name is in quotes and is one of two forms: a **getter** `service.method()`, with the service's name as `Context.getSystemService` has it and at most one whole number in the brackets, or a **message** `action key`, one number of a message of the system. The uniform is `uniform [precision] float NAME;`, its number (yes and no are 1 and 0; 0 while `NAMECount` is not 1), and `uniform int NAMECount;`. The line takes no option.
+
+**The allow rule.** A shader is a stranger's text, so only the names listed in `project/AndroidName.java` are ever asked; any other name, form or number is an error at the line, before anything runs. Listed names tell the state of the device and nothing that names a person, an account, a place, another app or the device itself; no argument is text; none changes anything. Nothing is looked up by reflection: `hardware/AndroidValues.java` writes each getter out. A new name is a line in each, and whoever adds it says why it names nothing of those.
+
+| Getter | Numbers in the brackets |
+|---|---|
+| `audio.getStreamVolume`, `getStreamMaxVolume`, `getStreamMinVolume` (Android 9), `isStreamMute` (6) | a stream: 0 1 2 3 4 5 8 10 (3 is music) |
+| `audio.getRingerMode`, `isMusicActive`, `isWiredHeadsetOn` | none |
+| `batterymanager.getIntProperty` | 2 3 4 6: current now, current average, capacity in %, status |
+| `batterymanager.isCharging` (6), `keyguard.isKeyguardLocked`, `notification.getCurrentInterruptionFilter` (6) | none |
+| `power.getCurrentThermalStatus` (10), `isDeviceIdleMode` (6), `isInteractive`, `isPowerSaveMode`; `uimode.getCurrentModeType`, `getNightMode` | none |
+
+| Message | Keys |
+|---|---|
+| `android.intent.action.BATTERY_CHANGED` | `level scale status plugged health temperature voltage present` |
+| `android.intent.action.HEADSET_PLUG` | `state microphone` |
+| `android.media.RINGER_MODE_CHANGED` | `android.media.EXTRA_RINGER_MODE` |
+| `android.intent.action.DOCK_EVENT` | `android.intent.extra.DOCK_STATE` |
+
+**When.** A getter does not tell that it changed: it is asked about once a second while a shader that reads it is drawn, which also draws a resting picture once a second, on a thread of its own, so that a service that answers slowly holds up no frame; until the first answer `NAMECount` is 0. A message is heard as it comes, wakes a resting picture, and only the system can send it (the receiver is not exported). What the device lacks, what Android refuses without a permission, a getter that throws and a key that is missing or no number give `NAMECount` -1, told at the line as a hint, never an error. A host that is no Android, as a web page, gives -1 to all and says so (`EngineHost.hasAndroid()`).
 
 ### 3.3 Controls
 

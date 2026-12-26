@@ -87,6 +87,8 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	private static final Pattern SENTENCE_END = Pattern.compile(
 			"[.!?](?=\\s+\\p{Lu}|\\s*$)|\u3002");
 	// Of frame= in the lines that read a pass.
+	// Of #pragma se input android "...".
+	private static final String ANDROID = "android";
 	private static final String PREVIOUS = "previous";
 	private static final String ASSET = "glsl-docs.txt";
 	// A name in single quotes, as compilers quote the undeclared one.
@@ -232,6 +234,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				HostDirective.SOUND.equals(word) ||
 				HostDirective.PLAYBACK.equals(word) ||
 				HostDirective.Ask.TOUCHES.equals(word) ||
+				ANDROID.equals(word) ||
 				PREVIOUS.equals(word) ||
 				GlslWords.style(word, 0, word.length()) != Style.IDENTIFIER ||
 				!declared(word).isEmpty();
@@ -283,6 +286,12 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 					R.string.docs_touches, "#pragma se input touches\n" +
 							"uniform vec4 fingers[32];\n" +
 							"uniform int fingersCount;");
+		} else if (ANDROID.equals(word) && host.field(word) == null) {
+			showSource(word, R.string.docs_android_kind, R.string.docs_android,
+					"#pragma se input android \"keyguard." +
+							"isKeyguardLocked()\"\n" +
+							"uniform float locked;\n" +
+							"uniform int lockedCount;");
 		} else if (HostDirective.SOUND.equals(word) &&
 				host.field(word) == null) {
 			showSource(word, R.string.docs_sound_kind, R.string.docs_sound,

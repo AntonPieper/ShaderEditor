@@ -144,6 +144,24 @@ speed: it must range from at least 0 to above 1. A control may be in an
 include, once for each file and constant, but not inside `#if`, except the
 `#ifndef` guard of the include.
 
+## Can a shader read something Android knows?
+
+Some numbers Android has a name for can be asked by that name:
+
+```glsl
+#pragma se input android "keyguard.isKeyguardLocked()"
+uniform float locked;    // 1 on the lock screen
+#pragma se input android "android.intent.action.BATTERY_CHANGED temperature"
+uniform float heat;      // the battery, in tenths of a degree
+uniform int heatCount;   // 1: there is one, 0: not yet, -1: not on this device
+```
+
+A getter (`audio.getStreamVolume(3)`) is asked about once a second, a message
+(an action and one of its values) as soon as Android sends it. Only the names
+the app lists are asked, the completion in the quotes shows them all. None of
+them names you, an account, a place, another app or your device. On a web
+page they are not there, and `NAMECount` says -1.
+
 ## How can wallpaper animations continue after a pause?
 
 Use `uniform highp float runtime;` instead of `time` for animation time.

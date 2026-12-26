@@ -45,6 +45,12 @@ public interface EngineHost {
 		return true;
 	}
 
+	// False on a host that is no Android, as a web page: what a shader asks
+	// Android for by name is then not there.
+	default boolean hasAndroid() {
+		return true;
+	}
+
 	// As onPermissionNeeded for RECORD_AUDIO, which Android asks for to
 	// read what the phone plays: the person is told why first.
 	default boolean onPlaybackPermissionNeeded(@NonNull Runnable granted,

@@ -681,6 +681,8 @@
 	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
 	<string name="docs_playback">The newest 2048 samples of what the phone plays, from all apps, as one row, the newest at the right, from -1 to 1, in red and green alike. Android asks for the microphone permission; the microphone is not used and nothing is recorded.</string>
 	<string name="docs_touches">The touches since this file was drawn last, the newest last: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. A sensor\'s Android type, such as android.sensor.gyroscope, gives x, y, z instead. A count of -1 means the device has none.</string>
+	<string name="docs_android_kind">A number Android has</string>
+	<string name="docs_android">A number Android has a name for: a getter of a system service, such as audio.getStreamVolume(3), or one value of a message of the system. Only listed names are asked. The uniform float holds the number, the int beside it is 1 where there is one, 0 before the first and -1 where this device has none.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>
 	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
 	<string name="docs_previous_kind">Which picture an input reads</string>
@@ -1588,6 +1590,15 @@
 	<string name="said_axes">axes=%1$s: write two of %2$s</string>
 	<string name="said_write_as_vec4">write it as: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s needs a uniform vec4 on the next line, not \'%2$s\'</string>
+	<string name="said_android_needs_name">#pragma se input android needs one name in quotes, such as #pragma se input android \"keyguard.isKeyguardLocked()\"</string>
+	<string name="said_android_not_a_name">%1$s is neither a getter such as audio.getStreamVolume(3) nor a message and its value such as android.intent.action.BATTERY_CHANGED level</string>
+	<string name="said_android_not_allowed">A shader may not ask Android for %1$s</string>
+	<string name="said_android_no_argument">%1$s takes no number in its brackets</string>
+	<string name="said_android_argument">%1$s takes one of these numbers in its brackets: %2$s</string>
+	<string name="said_write_as_float">write it as: uniform float name;</string>
+	<string name="said_android_float">#pragma se input android needs a uniform float on the next line, not \'%1$s\'</string>
+	<string name="said_no_android_value">This phone does not give %1$s, so %2$s is -1</string>
+	<string name="said_no_android_here">%1$s is a value of Android, which is not there here, so %2$s is -1</string>
 	<string name="said_builtin_name">%1$s is the name of a built-in uniform, give this one another name</string>
 	<string name="said_no_sensor">No sensor %1$s here: %2$s is -1</string>
 	<string name="said_one_row">%1$s= does not apply to the %2$s, whose samples are one row in this frame; remove it</string>

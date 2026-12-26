@@ -269,7 +269,8 @@ public record HostDirective(
 
 	/**
 	 * What a uniform of any name asks the app for as a list: the touches or
-	 * a sensor by Android's type of it. a and b are the values of a touch
+	 * a sensor by Android's type of it; or a number Android has a name for,
+	 * where what is "android " and the name (SPEC 3.2.2). a and b are the values of a touch
 	 * that stand in x and y, as indices of AXES.
 	 *
 	 * @param uniform the name in the declaration, null until it is read
@@ -280,8 +281,19 @@ public record HostDirective(
 			String uniform, int rows) {
 		public static final String TOUCHES = "touches";
 
+		public static final String ANDROID = "android ";
+
 		public boolean isTouches() {
 			return what.equals(TOUCHES);
+		}
+
+		public boolean isAndroid() {
+			return what.startsWith(ANDROID);
+		}
+
+		/** The name Android has, of an ask that isAndroid(). */
+		public String android() {
+			return what.substring(ANDROID.length());
 		}
 
 		public boolean isList() {
@@ -516,6 +528,9 @@ public record HostDirective(
 					SENSOR.matcher(tokens.get(2)).matches())) {
 				list(tokens);
 				return;
+			} else if (tokens.size() > 2 && tokens.get(2).equals("android")) {
+				android(tokens);
+				return;
 			} else if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
 				source = path(tokens.get(2));
 				name(source);
@@ -606,6 +621,24 @@ public record HostDirective(
 				return;
 			}
 			ask = new Ask(at.file(), at.line(), what, a, b, null, 0);
+		}
+
+		// A number Android has a name for, which the allow rule decides.
+		private void android(List<String> tokens) {
+			String quoted = tokens.size() == 4 ? tokens.get(3) : "";
+			if (quoted.length() < 2 || !quoted.startsWith("\"") ||
+					quoted.indexOf('"', 1) != quoted.length() - 1) {
+				error(Said.Kind.ANDROID_NEEDS_NAME);
+				return;
+			}
+			String name = quoted.substring(1, quoted.length() - 1);
+			Said refusal = AndroidName.refusal(name);
+			if (refusal != null) {
+				diagnostics.add(HostDirective.error(at, refusal));
+				return;
+			}
+			ask = new Ask(at.file(), at.line(), Ask.ANDROID + name, 0, 1,
+					null, 0);
 		}
 
 		private void pass(List<String> tokens) {
