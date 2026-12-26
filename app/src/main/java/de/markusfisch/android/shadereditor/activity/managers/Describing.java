@@ -351,6 +351,8 @@ final class Describing {
 		if (shown == null) {
 			sheet.show();
 		} else {
+			// Saved only over a turn or a process that ended.
+			sheet.standAtOnce();
 			sheet.restore(shown);
 		}
 	}

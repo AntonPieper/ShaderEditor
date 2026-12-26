@@ -159,11 +159,14 @@ public final class ReadmeSheet {
 		return dialog.isShowing() ? dialog.onSaveInstanceState() : null;
 	}
 
-	/** Shows it as it was saved, at once: it was there. */
-	public void restore(@NonNull Bundle state) {
+	/** Let it come without an entry animation: it was there before. */
+	public void standAtOnce() {
 		Objects.requireNonNull(dialog.getWindow()).setWindowAnimations(
 				R.style.Animation_ShaderEditor_SheetStands);
-		// Which shows it, as it was showing.
+	}
+
+	/** Shows it as it was saved. */
+	public void restore(@NonNull Bundle state) {
 		dialog.onRestoreInstanceState(state);
 	}
 }
