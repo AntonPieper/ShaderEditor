@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
@@ -71,6 +72,7 @@ public final class OutputStrip extends HorizontalScrollView {
 	private OnOutput onOutput = (file, location) -> {
 	};
 	private boolean reveals;
+	private boolean keepsSwipe;
 
 	public OutputStrip(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
@@ -89,6 +91,23 @@ public final class OutputStrip extends HorizontalScrollView {
 			}
 		};
 		addView(tiles);
+	}
+
+	// For a sheet that a swipe to its side closes: the swipe is the row's
+	// while it can scroll back that way.
+	void keepSwipes() {
+		keepsSwipe = true;
+	}
+
+	@Override
+	public boolean dispatchTouchEvent(MotionEvent event) {
+		// Before the sheet sees the finger move.
+		if (keepsSwipe && event.getActionMasked() == MotionEvent.ACTION_DOWN &&
+				canScrollHorizontally(
+						getLayoutDirection() == LAYOUT_DIRECTION_RTL ? 1 : -1)) {
+			getParent().requestDisallowInterceptTouchEvent(true);
+		}
+		return super.dispatchTouchEvent(event);
 	}
 
 	public void setOnOutput(@NonNull OnOutput onOutput) {
