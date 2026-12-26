@@ -42,8 +42,6 @@ public class ExampleCoverageTest {
 				+ "not turned with the screen and from the game rotation vector, "
 				+ "whose north is arbitrary; rotationMatrix already falls back to it");
 		EXEMPT.put("runtime", "new from upstream; a wallpaper example follows separately");
-		EXEMPT.put("screen", "for a smaller pass that must know the whole "
-				+ "picture, which no example has yet");
 		EXEMPT.put("wallpaper", "takes the place of canSave with the rewrite "
 				+ "of Zen garden");
 	}

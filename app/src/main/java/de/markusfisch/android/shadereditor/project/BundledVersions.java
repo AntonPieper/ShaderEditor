@@ -50,7 +50,7 @@ public final class BundledVersions {
 					MIT + "e0d340bdc4193ef4 9b3915d7d12cc69e " +
 					"61aca5a9eda4519a"}),
 			Map.entry("touch", new String[]{
-					MIT + "58e47edcfbffbaed 782990c98f7e4ce9"}),
+					MIT + "58e47edcfbffbaed 954509516e3a2cc4"}),
 			Map.entry("was", new String[]{
 					MIT + "f7431e181f827e66 8f842ef7b08e3fd8"}));
 
