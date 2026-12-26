@@ -26,6 +26,9 @@ public class ReadingBoundTest {
 	private int reads;
 	private int heads;
 	private byte[] picture;
+	private int folders = 1;
+	private int names = NAMES;
+	private int listed;
 
 	@Test
 	public void eachFileIsOpenedOnce() throws IOException {
@@ -49,9 +52,26 @@ public class ReadingBoundTest {
 				() -> wanted[0] = false, told::add);
 		steps.settle();
 
-		assertEquals(OpenProject.LOOKED_FILES + 1, reads);
+		// The names say it, before a file is opened.
+		assertEquals(0, reads);
 		assertEquals(0, heads);
 		assertEquals(List.of(), told);
+	}
+
+	@Test
+	public void whoStopsAtTheBoundHasNoFolderListedMore()
+			throws IOException {
+		folders = 100;
+		names = 100;
+		boolean[] wanted = {true};
+		open().readers(ProjectPath.of("a0/f1.glsl"), () -> wanted[0],
+				() -> wanted[0] = false, told -> {
+				});
+		listed = 0;
+		steps.settle();
+
+		// The root and the folders that hold the first 5,001 names.
+		assertEquals(52, listed);
 	}
 
 	// 1 MiB each, under endings no language has.
@@ -99,10 +119,13 @@ public class ReadingBoundTest {
 		@Override
 		public Listing list(ProjectPath folder) {
 			List<Entry> entries = new ArrayList<>();
+			++listed;
 			if (folder == null) {
-				entries.add(new Entry("a", true));
+				for (int i = 0; i < folders; ++i) {
+					entries.add(new Entry(folders == 1 ? "a" : "a" + i, true));
+				}
 			} else {
-				for (int i = 0; i < NAMES; ++i) {
+				for (int i = 0; i < names; ++i) {
 					entries.add(new Entry(picture == null
 							? "f" + i + ".glsl" : "p" + i + ".png", false,
 							text.length, UNKNOWN));

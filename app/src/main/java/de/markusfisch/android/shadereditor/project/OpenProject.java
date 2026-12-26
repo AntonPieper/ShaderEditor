@@ -2992,11 +2992,24 @@ public final class OpenProject {
 			// Of what was read as text, for the two bounds.
 			int looked = 0;
 			long bytes = 0;
-			boolean told = false;
+			boolean[] told = {false};
+			Runnable tell = () -> {
+				if (!told[0]) {
+					told[0] = true;
+					main.execute(beyond);
+				}
+			};
 			if (lone != null) {
 				paths.add(lone);
 			} else {
-				collect(wanted, walk, null, paths, unread);
+				int[] shaders = {0};
+				collect(wanted, walk, null, paths, unread, () -> {
+					// A folder may hold that many, and then no more is
+					// listed for who stops there.
+					if (++shaders[0] > LOOKED_FILES) {
+						tell.run();
+					}
+				});
 				failed.addAll(unread);
 			}
 			int walked = paths.size();
@@ -3038,10 +3051,8 @@ public final class OpenProject {
 						}
 						bytes += content.bytes().length;
 						++looked;
-						if (!told && (looked > LOOKED_FILES ||
-								bytes > LOOKED_BYTES)) {
-							told = true;
-							main.execute(beyond);
+						if (looked > LOOKED_FILES || bytes > LOOKED_BYTES) {
+							tell.run();
 						}
 					}
 					read = textOf(got);
@@ -3430,10 +3441,11 @@ public final class OpenProject {
 	}
 
 	// The root for null; the folders that could not be listed go to unlisted,
-	// with a / behind them.
+	// with a / behind them. shader runs for each file a shader's ending
+	// names, as it is found.
 	static void collect(Wanted wanted, ProjectStore store,
 			ProjectPath folder, List<ProjectPath> paths,
-			List<String> unlisted) {
+			List<String> unlisted, Runnable shader) {
 		if (!wanted.wanted()) {
 			return;
 		}
@@ -3445,10 +3457,14 @@ public final class OpenProject {
 			if (ProjectPath.isHidden(item.path().getFileName())) {
 				continue;
 			} else if (item.folder()) {
-				collect(wanted, store, item.path(), paths, unlisted);
+				collect(wanted, store, item.path(), paths, unlisted, shader);
 			} else if (ShaderLanguage.of(item.path().toString()) ==
 					ShaderLanguage.GLSL) {
 				paths.add(item.path());
+				if (ShaderLanguage.listed(item.path().getFileName()) !=
+						null) {
+					shader.run();
+				}
 			}
 		}
 	}
