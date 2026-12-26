@@ -71,13 +71,13 @@ The rejected alternative is copying on tap into the open folder with a shared `l
 
 Yes, small, and only from the point where includes exist (Gate A). It answers the request in upstream issue 191 for bundled 2D and 3D SDF functions, and DECISIONS (Reusing code across shaders) fixes the model: a library is a project, and who uses it has a copy.
 
-**Built** (SPEC 8.1, 2026-12-23): five libraries, `shadereditor/noise` and so on, each a folder with its file, `LICENSE` and manifest in the assets' `libraries/`, beside the examples' tree and not in it: the drawer does not show them, and nothing reads them until Add to shader offers them. Each example that uses one has a copy in its own `lib/noise/` (without the manifest), names it in its manifest as `shadereditor/noise@1` and says `#include <noise/noise.glsl>`. The copies, and those of a picture, are duplicates on purpose; a test holds them equal. A change to a library is made in `libraries/` and copied to the examples. Each function a user calls has a doc comment (`///`, EDITOR 4.3), with `@param` only where the name does not say it.
+**Built** (SPEC 8.1, 2026-12-23): six libraries, `shadereditor/noise` and so on, each a folder with its file, `LICENSE` and manifest in the assets' `libraries/`, beside the examples' tree and not in it: the drawer does not show them, and nothing reads them until Add to shader offers them. Each example that uses one has a copy in its own `lib/noise/` (without the manifest), names it in its manifest as `shadereditor/noise@1` and says `#include <noise/noise.glsl>`. The copies, and those of a picture, are duplicates on purpose; a test holds them equal. A change to a library is made in `libraries/` and copied to the examples. Each function a user calls has a doc comment (`///`, EDITOR 4.3), with `@param` only where the name does not say it.
 
 Rules that keep it from becoming a dumping ground:
 
 - **Every function is called by a bundled example.** This bounds the size and means every function has been seen running on a device. A 3D SDF file arrives together with an example that needs it.
-- `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette), `digits.glsl` (numbers as distances to strokes) and `pack.glsl` (a number in two 8-bit channels, for the simulations and the passes that remember). About 80 lines each at most.
-- **Pure functions only**: no uniforms, no `precision`, no `#version`, no host directives, no texture lookups. The last point matters: `texture2D` exists only in GLSL ES 1.00 and `texture` only in 3.00, so a library that samples cannot serve both. The sampler example in DECISIONS has this problem.
+- `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette), `digits.glsl` (numbers as distances to strokes), `pack.glsl` (a number in two 8-bit channels, for the simulations and the passes that remember) and `text.glsl` with `read.glsl` (letters of a file read as text, SPEC 4, with a font picture). About 80 lines each at most.
+- **Pure functions only**: no uniforms, no `precision`, no `#version`, no host directives, no texture lookups. The last point matters: `texture2D` exists only in GLSL ES 1.00 and `texture` only in 3.00, so a library that samples cannot serve both. The sampler example in DECISIONS has this problem. `text` is the exception: a text is read as whole numbers, which only GLSL ES 3.00 has, so there is one way to sample.
 - Include guards, since `#pragma once` is unsupported. Conventional names (`sdCircle`, `hash21`, `fbm`) without an app prefix, so pasted code reads the same.
 - Functions are added, not changed. A copy in a user's folder changes only when the user takes a newer version.
 - Each file header states origin and licence. Contributions are welcome under the first rule.
@@ -205,7 +205,7 @@ Changes to the documents:
 | --- | --- |
 | How an example reaches the user in project mode | Opened in place from a read-only project inside the app; kept with Save a copy |
 | Coverage | A JVM test with a justified exemption list: every builtin name is declared by some bundled example |
-| Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more, and the set is 36; twelve more shaders live in `AntonPieper/pocket-shaders`. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
+| Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more, and the set is 37; twelve more shaders live in `AntonPieper/pocket-shaders`. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
 | Include library | A few small files; every function is used by a bundled example |
 | Timing | Phase one (X1 to X8) now, beside the engine track |
 | Languages | Titles and descriptions are written in English. The app has no German locale and none is added. The Russian, Ukrainian and Chinese files receive the English text until translators replace it |

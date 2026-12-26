@@ -163,6 +163,21 @@ public record HostDirective(
 					Frame.PREVIOUS, null, null, null, null, null);
 		}
 
+		// self as=text reads the text of the file the line is in, as its
+		// name in quotes would; else this.
+		Input ofText() {
+			return as == As.TEXT && SELF.equals(word)
+					? new Input(file, line, uniform, texture, file, null, frame,
+					min, mag, mipmap, wrapS, wrapT, output, as)
+					: this;
+		}
+
+		/** Whether it reads a file as text, by as= or the file's name. */
+		public boolean readsText() {
+			return as == As.TEXT || as == null && source != null &&
+					ShaderLanguage.textByDefault(source.toString());
+		}
+
 		/** Whether it reads the pass it is in. */
 		boolean isSelf() {
 			return SELF.equals(word) || (source == null && word == null &&

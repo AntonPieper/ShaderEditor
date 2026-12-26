@@ -781,8 +781,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 				} else {
 					var texture2D = device.createTexture2D();
 					texture = texture2D;
-					message = device.uploadTexture2D(texture2D, image.width(),
-							image.height(), image.rgba());
+					message = image.whole() > 0
+							? device.uploadWholeTexture2D(texture2D,
+							image.width(), image.height(), image.whole(),
+							image.data())
+							: device.uploadTexture2D(texture2D, image.width(),
+							image.height(), image.data());
 				}
 				textures.put(key, texture);
 				if (message == null && needsMipmaps(key)) {
@@ -2210,7 +2214,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private String uploadCubemap(@NonNull GlCubemap cubemap,
 			@NonNull DecodedImages.Image image) {
 		int side = image.height();
-		var strip = image.rgba().asIntBuffer();
+		var strip = image.data().asIntBuffer();
 		var face = ByteBuffer.allocateDirect(side * side * 4)
 				.order(ByteOrder.nativeOrder());
 		for (int i = 0; i < CubemapStrip.FACES; ++i) {

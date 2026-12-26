@@ -312,6 +312,7 @@
 	<string name="nav_role_first_frame">%1$s 的第一帧</string>
 	<string name="nav_role_include">被 %1$s 引用</string>
 	<string name="nav_role_texture">%1$s 的纹理</string>
+	<string name="nav_role_text">%1$s 的文本</string>
 	<string name="nav_role_vertex">%1$s 的顶点着色器</string>
 	<string name="nav_role_sound">%1$s 的声音</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
@@ -1238,11 +1239,17 @@
 	<string name="said_snapshot_not_removed">无法删除壁纸用的副本</string>
 	<string name="said_as_values">as= 只能是 glsl 或 text</string>
 	<string name="said_as_word">as= 不适用于 %1$s，请删除</string>
-	<string name="said_as_needs_file">as= 用于说明文件是什么，请用引号写出文件或删除它</string>
-	<string name="said_text_not_yet">%1$s 按文本读取，此版本尚不支持；如果是着色器，请写 as=glsl</string>
+	<string name="said_as_needs_file">as= 用于说明文件是什么，请用引号写出文件或删除 as=</string>
 	<string name="said_picture_as_text">%1$s 是图片，不是文本；请删除 as=text</string>
 	<string name="said_picture_as_glsl">%1$s 是图片，不是着色器；请删除 as=glsl</string>
 	<string name="said_other_shading_language">%1$s 的名称属于另一种着色语言：请写 as=text；如果它是 GLSL，请写 as=glsl</string>
+	<string name="said_text_declare">%1$s 按文本读取：请声明 uniform highp usampler2D %2$s</string>
+	<string name="said_text_declare_or_glsl">%1$s 按文本读取：请声明 uniform highp usampler2D %2$s；如果它是着色器，请写 as=glsl</string>
+	<string name="said_draws_colours">%1$s 绘制的是颜色：请声明 uniform sampler2D %2$s，或写 as=text 读取它的文本</string>
+	<string name="said_input_without_main">%1$s 没有定义 %2$s，因此什么也不绘制；请用 #include 引入它，或写 as=text 读取它的文本</string>
+	<string name="said_text_has_no">文本没有 %1$s=；请删除它；如果 %2$s 是着色器，请写 as=glsl</string>
+	<string name="said_text_needs_300">%1$s 按文本读取，这需要 #version 300 es</string>
+	<string name="said_text_past_device">%1$s 有 %2$s 行，最长的一行有 %3$s 个字符：本设备能读取的文本最多为 %4$s × %4$s，共 %5$s 个位置</string>
 	<string name="said_ask_no_pass">%1$s 不是可读取的着色器，因此在此点按不会保存或打开任何内容</string>
 	<string name="said_ask_size">%1$s 必须在每一帧只绘制一个像素，因此在此点按不会保存或打开任何内容；请在其中只写 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此存储无法列出文件夹内容</string>
@@ -1622,7 +1629,7 @@
 	<string name="said_sound_all_heard">声音不能读取全部已听到的内容；前一个采样块是 se input self frame=previous</string>
 	<string name="said_sound_hears_it">声音不能读取 %1$s，否则会听到自身；请在画面的通道中读取</string>
 	<string name="said_sound_no_camera_it">声音不能读取相机，请移除</string>
-	<string name="said_sound_no_passes">声音可以读取图片但不能读取通道；前一个采样块是 se input self frame=previous</string>
+	<string name="said_sound_no_passes">声音可以读取图片和文本但不能读取通道；前一个采样块是 se input self frame=previous</string>
 	<string name="said_is_model">%1$s 是模型，当前版本尚不使用；不能作为输入</string>
 	<string name="said_without_quotes">%1$s（%2$s 读取时不加引号）</string>
 	<string name="said_neither">%1$s 既不是图片（PNG、JPEG）也不是文本</string>

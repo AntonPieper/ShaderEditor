@@ -13,6 +13,7 @@ import org.junit.rules.TemporaryFolder;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -100,6 +101,31 @@ public class WallpaperSnapshotsTest {
 				"layout(location = 0) out vec4 a;\n");
 		assertTrue(snapshot.update(BuiltinNames.ALL).startsWith(
 				"main.frag: output a is declared in o.glsl"));
+	}
+
+	// What it reads as texts goes with it, as the pictures do.
+	@Test
+	public void aWallpaperHoldsItsTexts() throws IOException {
+		File folder = temp.newFolder();
+		write(new File(folder, "main.frag"), "#version 300 es\n" +
+				"#pragma se input \"menu.txt\"\n" +
+				"uniform highp usampler2D menu;\n" +
+				"#pragma se input self as=text\n" +
+				"uniform highp usampler2D source;\n" + MAIN);
+		write(new File(folder, "menu.txt"), "Save\n");
+		WallpaperSnapshots snapshots = snapshots();
+
+		assertNull(snapshots.install(Preparation.prepare(
+				new DirectoryProjectFiles(folder), path("main.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL), path("main.frag"),
+				1f, 0, path("main.frag"), null, OwnNumbers.NONE));
+		write(new File(folder, "menu.txt"), "Edited\n");
+
+		WallpaperSnapshots.Snapshot snapshot = snapshots.current();
+		assertEquals("Save\n", new String(Files.readAllBytes(
+				new File(snapshot.folder(), "menu.txt").toPath()),
+				StandardCharsets.UTF_8));
+		assertNotNull(prepare(snapshot).plan());
 	}
 
 	private static Preparation prepare(WallpaperSnapshots.Snapshot snapshot) {
