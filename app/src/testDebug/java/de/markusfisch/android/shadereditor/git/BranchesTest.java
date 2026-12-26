@@ -713,6 +713,43 @@ public class BranchesTest {
 		assertEquals(before, files(sky));
 	}
 
+	// While the files are written, and while they are put back.
+	@Test
+	public void anOpenMergeCutShortAtAnyFileCanBeGivenUp() throws Exception {
+		Changes.keep(ANNA);
+		diverge("changed.frag", "main's own");
+		Map<String, String> before = files(sky);
+		File open = temporary.newFolder("open");
+		copy(sky, open);
+		assertTrue(Branches.merge(open, "glow", "main", Set.of()).open());
+		Map<String, String> want = files(open);
+		List<String> differ = new ArrayList<>();
+		for (String path : union(before, want)) {
+			if (!java.util.Objects.equals(before.get(path), want.get(path))) {
+				differ.add(path);
+			}
+		}
+		for (int written = 0; written <= differ.size(); ++written) {
+			File cut = temporary.newFolder("open" + written);
+			copy(sky, cut);
+			copy(new File(open, ".git/objects"),
+					new File(cut, ".git/objects"));
+			for (String name : List.of("MERGE_HEAD", "MERGE_MSG",
+					"MERGE_BRANCH")) {
+				Files.copy(new File(open, ".git/" + name).toPath(),
+						new File(cut, ".git/" + name).toPath());
+			}
+			Files.writeString(new File(cut, ".git/index.lock").toPath(), "");
+			layPart(cut, differ.subList(0, written), want);
+
+			assertEquals("glow", Merge.look(cut).branch());
+			assertEquals("after " + written, want, files(cut));
+			Merge.abort(cut);
+			assertEquals("after " + written, before, files(cut));
+			assertEquals("", git(cut, "status", "--porcelain"));
+		}
+	}
+
 	@Test
 	public void aFileRenamedThereAndChangedHereIsAskedAbout()
 			throws Exception {
@@ -989,7 +1026,9 @@ public class BranchesTest {
 	private static String git(File folder, String... arguments)
 			throws Exception {
 		List<String> command = new ArrayList<>(List.of("git", "-C",
-				folder.getPath(), "-c", "core.autocrlf=false"));
+				folder.getPath(), "-c", "core.autocrlf=false",
+				// Else it goes on behind the test, in the folder it reads.
+				"-c", "maintenance.auto=false", "-c", "gc.auto=0"));
 		command.addAll(List.of(arguments));
 		Process process = new ProcessBuilder(command)
 				.redirectErrorStream(true).start();

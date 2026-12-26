@@ -603,7 +603,10 @@ final class BranchSheet {
 				Branches.restore(folder, of.branch());
 				return true;
 			} catch (Repo.Failure e) {
-				return e;
+				String taken = taken(folder, of.branch().name());
+				return taken == null ? e : CommitSheet.failure(
+						git.activity.getString(R.string.git_branch_taken,
+								taken));
 			}
 		}, CommitSheet::failure, result -> {
 			changing = false;
@@ -622,6 +625,17 @@ final class BranchSheet {
 			}
 			on.refresh();
 		});
+	}
+
+	// The branch made since that keeps name from coming back, or null.
+	private static String taken(File folder, String name) {
+		try {
+			Branches.All all = Branches.list(folder);
+			return Branches.refused(name, new Branches.All(all.open(),
+					all.commit(), all.local(), List.of()));
+		} catch (Repo.Failure e) {
+			return null;
+		}
 	}
 
 	private void showNaming(Shown of) {

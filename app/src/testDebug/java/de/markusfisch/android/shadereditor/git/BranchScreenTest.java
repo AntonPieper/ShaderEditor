@@ -356,6 +356,24 @@ public class BranchScreenTest {
 	}
 
 	@Test
+	public void undoSaysWhichBranchHasTheNameNow() throws Exception {
+		open("sky");
+		ReflectionHelpers.callInstanceMethod(git.branches, "remove",
+				ReflectionHelpers.ClassParameter.from(String.class, "sky"),
+				ReflectionHelpers.ClassParameter.from(String.class, "glow"));
+		until("gone", () -> said().equals("glow deleted"));
+		try (Git repository = Git.open(sky)) {
+			repository.branchCreate().setName("glow/x").call();
+		}
+
+		undoIn(git.branches.sheet.findViewById(R.id.git_branch_local)
+				.getRootView()).performClick();
+
+		until("said", () -> said().equals(
+				"Not brought back: glow/x exists already"));
+	}
+
+	@Test
 	public void aFileOneBranchDeletedIsNotSaidToBeThePhones()
 			throws Exception {
 		try (Git repository = Git.open(sky)) {

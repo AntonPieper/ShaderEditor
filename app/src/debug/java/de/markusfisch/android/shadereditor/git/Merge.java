@@ -1254,7 +1254,7 @@ final class Merge {
 			}
 			// Folders go with their last file, as Git has none that are empty.
 			for (File up = file.getParentFile(); !Objects.equals(up, top) &&
-					up.delete(); ) {
+					up.isDirectory() && up.delete(); ) {
 				up = up.getParentFile();
 			}
 		}
