@@ -93,7 +93,7 @@ public class LastOpenedScreenTest {
 		folder.mkdirs();
 		write("main.frag", CODE);
 		write("a.frag", CODE);
-		write("notes.frag", "// not yet a shader\n");
+		write("notes.glsl", "// not yet a shader\n");
 		screen = screens.build(MainActivity.class).setup().visible();
 		Screens.awaitFirstFile(screen);
 		work();
@@ -132,10 +132,10 @@ public class LastOpenedScreenTest {
 	@Test
 	public void aShaderLeftBeforeItRanCountsAndATextDoesNot()
 			throws IOException {
-		write("new.frag", CODE);
-		write("text.frag", "// not yet a shader\n");
-		leftUndecided("main.frag", "text.frag", "new.frag");
-		assertEquals(List.of("main.frag", "new.frag"), opened());
+		write("new.glsl", CODE);
+		write("text.glsl", "// not yet a shader\n");
+		leftUndecided("main.frag", "text.glsl", "new.glsl");
+		assertEquals(List.of("main.frag", "new.glsl"), opened());
 	}
 
 	// Each pass of a shader brings one: its rows show it, and what was
@@ -168,12 +168,12 @@ public class LastOpenedScreenTest {
 	@Test
 	public void aFileOfWhatRunsDoesNotCountLeftOrDecided()
 			throws IOException {
-		write("inc.frag", "void mainImage(out vec4 c, in vec2 p) {}\n");
-		write("whole.frag", "#include \"inc.frag\"\n" + CODE);
+		write("inc.glsl", "void mainImage(out vec4 c, in vec2 p) {}\n");
+		write("whole.frag", "#include \"inc.glsl\"\n" + CODE);
 		asTapped(files().key(), ProjectPath.of("whole.frag"));
-		leftUndecided("whole.frag", "inc.frag");
+		leftUndecided("whole.frag", "inc.glsl");
 		assertEquals(List.of("whole.frag"), opened());
-		asTapped(files().key(), ProjectPath.of("inc.frag"));
+		asTapped(files().key(), ProjectPath.of("inc.glsl"));
 		assertEquals(List.of("whole.frag"), opened());
 	}
 
@@ -211,14 +211,14 @@ public class LastOpenedScreenTest {
 	// Nor does what was asked for then count when the app opens it later.
 	@Test
 	public void aFileThatDoesNotRunDoesNotCountThenOrLater() {
-		tap("notes.frag");
+		tap("notes.glsl");
 		assertEquals(List.of(), opened());
 		ProjectFile notes = files().file();
 		notes.getProject().document(notes.getPath())
 				.replace(0, 0, Text.of(CODE));
 		work();
 		open("main.frag");
-		open("notes.frag");
+		open("notes.glsl");
 		assertEquals(List.of(), opened());
 	}
 

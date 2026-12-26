@@ -274,7 +274,7 @@ public class FolderListingTest {
 			names.add(entry.name());
 		}
 		return FolderListing.sections(new FolderListing.Facts(ROOT, Reading.started().listed(sorted(entries)), Map.of(),
-				null, null, null, Readme.linked(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
+				null, null, null, Readme.linked(readme, names), used, null, (key, name) -> true, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 	}
 
 	// The row of README.md stands for its translations; alone they are
@@ -366,7 +366,7 @@ public class FolderListingTest {
 			Set<String> unsaved, Set<String> outside, Set<String> gone) {
 		return new FolderListing.Facts(level, reading,
 				Map.of(), null, null, null, List.of(), List.of(), null,
-				(key, name) -> null, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of(), List.of(), null);
+				(key, name) -> true, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of(), List.of(), null);
 	}
 
 	private static List<Reading.Entry> entries(String... names) {
@@ -401,7 +401,7 @@ public class FolderListingTest {
 			List<Reading.Entry> entries, String main, String manifest) {
 		return FolderListing.sections(new FolderListing.Facts(level, Reading.started().listed(sorted(entries)),
 				Map.of(), null, manifest, main, List.of(), List.of(), null,
-				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
+				(key, name) -> true, true, Set.of(""), Set.of(), Set.of(),
 				Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),
 				Wording.AT_ZERO);
 	}

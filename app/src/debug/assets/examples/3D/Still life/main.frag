@@ -6,6 +6,8 @@ precision mediump float;
 
 /// Three solids on a table, in the light of a window. Drag to walk round
 /// them. Change `map()` first: move a solid, add one.
+///
+/// #3D #raymarching #sdf #light
 
 // Half size: marching is work for every pixel, and soft light hides it.
 #pragma se pass scale=0.5 present=linear

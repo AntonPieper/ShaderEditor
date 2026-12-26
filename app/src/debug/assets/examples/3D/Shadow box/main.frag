@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #3D #parallax #landscape
+
 // A box behind the glass, with a paper landscape in it. Tilt the phone
 // and look around the corner. Change DEPTH and REACH first.
 const float DEPTH = 0.9; // how deep the box is; 1 is the screen's short side

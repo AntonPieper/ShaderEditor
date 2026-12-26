@@ -22,8 +22,6 @@
 			android:id="@+id/git_row_detail"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:ellipsize="end"
-			android:maxLines="2"
 			android:textAppearance="?attr/textAppearanceBodyMedium"
 			android:textColor="?attr/colorOnSurfaceVariant"/>
 	</LinearLayout>

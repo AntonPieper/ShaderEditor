@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #drawing
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform float time; // seconds since load
 uniform vec2 touch; // last touch in pixels; 0,0 before any; kept after the finger lifts

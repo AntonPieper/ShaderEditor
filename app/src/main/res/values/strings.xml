@@ -471,7 +471,7 @@
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">Nothing here matches “%1$s”</string>
 	<string name="nav_search_none">Nothing found for “%1$s”</string>
-	<string name="nav_search_what">Searches your shaders and Explore: names, folders, and words such as rain, touch or sound.</string>
+	<string name="nav_search_what">Searches your shaders and Explore: names, folders, and words such as water, touch or sound.</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
 	<plurals name="nav_search_copies">
 		<item quantity="one">Also in %d other shader</item>
@@ -518,6 +518,9 @@
 	<string name="nav_name_vertex_left">%s no longer belongs to it</string>
 	<string name="nav_cannot_create">%1$s cannot be created: %2$s</string>
 	<string name="nav_cannot_change_folder">Nothing can be created in this folder</string>
+	<string name="language">Language</string>
+	<string name="language_of_file">Language: %1$s</string>
+	<string name="language_text">Text</string>
 	<string name="nav_run_this_file">Run this file</string>
 	<string name="nav_new_file_here">New file here</string>
 	<string name="nav_file_created">%1$s created</string>
@@ -672,6 +675,7 @@
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">Source of an input</string>
 	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
+	<string name="docs_playback">The newest 2048 samples of what the phone plays, from all apps, as one row, the newest at the right, from -1 to 1, in red and green alike. Android asks for the microphone permission; the microphone is not used and nothing is recorded.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>
 	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
 	<string name="docs_previous_kind">Which picture an input reads</string>
@@ -817,6 +821,8 @@
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
 	<string name="passes_microphone">Microphone</string>
+	<string name="passes_playback">Playback</string>
+	<string name="playback_why">This shader shows what your phone plays. Android asks for the microphone for that; the microphone is not used and nothing is recorded.</string>
 	<string name="passes_sound">Sound</string>
 	<string name="microphone_notes">Notes</string>
 	<string name="microphone_notes_rationale">How loud each note is, low to high, from a pass of its own</string>
@@ -1215,6 +1221,12 @@
 		<item quantity="one">%d warning</item>
 		<item quantity="other">%d warnings</item>
 	</plurals>
+	<string name="states_title">Saved states</string>
+	<string name="states_title_size">%1$s · %2$s</string>
+	<string name="states_new">New</string>
+	<string name="states_duplicate">Duplicate</string>
+	<string name="states_running">running</string>
+	<string name="states_failed">The states cannot be changed now. The phone may be full.</string>
 	<string name="state_save">Save state</string>
 	<string name="state_open">Open state…</string>
 	<string name="state_saved">%s saved</string>
@@ -1268,6 +1280,10 @@
 	<string name="said_back_camera">The back camera cannot be opened%1$s</string>
 	<string name="said_notifications_off">Notification access is off; run this shader in the app once to turn it on</string>
 	<string name="said_microphone_ask">The microphone may not record; run this shader in the app once to allow it</string>
+	<string name="said_playback_ask">What the phone plays cannot be read; run this shader in the app once to allow it</string>
+	<string name="said_playback_permission">What the phone plays cannot be read without the microphone permission</string>
+	<string name="said_playback_unavailable">This phone does not give what it plays</string>
+	<string name="said_playback_not_here">%1$s reads silence: what the device plays cannot be read here</string>
 	<string name="said_keep_size">What is kept has to have the same size on every screen: give its pass size=WIDTHxHEIGHT</string>
 	<string name="said_keep_large">This pass would keep %1$s MB, and one keeps at most %2$s; make it smaller</string>
 	<string name="said_keep_no_history">keep=yes has no effect because nothing reads the previous frame of %1$s; read it with frame=previous or remove keep=yes</string>
@@ -1536,7 +1552,7 @@
 	<string name="said_no_command">#pragma se needs a command, write #pragma se input, pass, output, loop, control, draw, sound or ask</string>
 	<string name="said_unknown_command">Unknown command se %1$s, only #pragma se input, pass, output, loop, control, draw, sound and ask exist</string>
 	<string name="said_path_unclosed">Path has no closing quote</string>
-	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s and %4$s; write a file in quotes, \"%1$s\"</string>
+	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s and %5$s; write a file in quotes, \"%1$s\"</string>
 	<string name="said_one_row">%1$s= does not apply to the %2$s, whose samples are one row in this frame; remove it</string>
 	<string name="said_filter_both">filter sets min and mag together, write either filter=... or min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input needs a path or an option, for example #pragma se input \"assets/noise.png\"</string>

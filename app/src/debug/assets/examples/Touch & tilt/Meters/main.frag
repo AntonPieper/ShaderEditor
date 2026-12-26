@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #tool
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform float light; // lux, about 1 at night indoors, 100000 in sunlight; 0 without a sensor
 uniform float pressure; // hPa, about 1013 at sea level, less higher up; 0 without a sensor

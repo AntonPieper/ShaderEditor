@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #video
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform vec2 cameraAddent; // with cameraOrientation, turns screen 0..1
 uniform mat2 cameraOrientation; // into upright camera 0..1 for this rotation

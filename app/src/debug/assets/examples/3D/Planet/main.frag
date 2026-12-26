@@ -6,6 +6,8 @@ precision highp float;
 /// Drag to turn it, and open Adjust to make its climate: raise the sea and
 /// only islands are left; make it colder and the ice comes down from the
 /// poles. map.frag draws the land once.
+///
+/// #3D #raymarching #space #sea #water #clouds
 
 #pragma se control "Sea level" min=0 max=1
 const float SEA = 0.50;
