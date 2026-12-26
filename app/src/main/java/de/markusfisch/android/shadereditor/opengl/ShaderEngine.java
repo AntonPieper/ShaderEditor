@@ -1641,8 +1641,8 @@ public final class ShaderEngine {
 		}
 	}
 
-	// GL thread; the driver calls it before the GL thread pauses, and gets
-	// the frame as it is then. No picture runs on that could stutter, so
+	// GL thread; called before it pauses and before another state runs, and
+	// gets the frame as it is then. No picture runs on that could stutter, so
 	// it is encoded right here, before the screen goes on.
 	public void answerThumbnails() {
 		if (hidden) {

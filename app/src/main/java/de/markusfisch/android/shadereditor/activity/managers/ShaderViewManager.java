@@ -341,6 +341,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		var main = new Handler(Looper.getMainLooper());
 		shaderView.queueEvent(() -> {
 			IOException problem = null;
+			// Pictures asked for are of what draws until then.
+			shaderView.getEngine().answerThumbnails();
 			try {
 				if (!shaderView.getEngine().keepNow(keep)) {
 					throw new IOException("what runs cannot be read back");

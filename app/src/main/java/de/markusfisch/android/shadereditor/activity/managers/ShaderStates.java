@@ -90,7 +90,6 @@ public final class ShaderStates {
 
 	/** What else a change of the state concerns. */
 	interface States {
-
 		// It does: what was offered for the one before ends.
 		void wentElsewhere();
 
@@ -205,18 +204,34 @@ public final class ShaderStates {
 		if (shader == null) {
 			return;
 		}
-		// Of what runs now, for its tile and for the one it is gone from.
-		int turn = shader.keep.turn();
+		shoot(shader.keep, shader.store, shader.open);
+		disk.execute(() -> {
+			try {
+				int running = shader.keep.running();
+				List<KeptStore.State> states = shader.keep.states();
+				long size = shader.store.size(shader.open);
+				main.post(() -> show(shader, running, states, size));
+			} catch (IOException e) {
+				main.post(this::failed);
+			}
+		});
+	}
+
+	// Takes the picture of what runs now, for its tile, also where it is gone
+	// from right after.
+	private void shoot(@NonNull Keep keep, @NonNull KeptStore store,
+			@NonNull KeptStore.Open open) {
+		int turn = keep.turn();
 		view.requestThumbnail(picture -> {
 			if (picture != null && !destroyed) {
 				disk.execute(() -> {
 					try {
-						int number = shader.keep.running();
+						int number = keep.running();
 						// Else it may be of another state.
-						if (turn != shader.keep.turn()) {
+						if (turn != keep.turn()) {
 							return;
 						}
-						shader.store.setPicture(shader.open, number, picture);
+						store.setPicture(open, number, picture);
 						main.post(() -> {
 							if (sheet != null && !destroyed) {
 								StatesSheet.refresh(sheet);
@@ -226,16 +241,6 @@ public final class ShaderStates {
 						// Its tile has none.
 					}
 				});
-			}
-		});
-		disk.execute(() -> {
-			try {
-				int running = shader.keep.running();
-				List<KeptStore.State> states = shader.keep.states();
-				long size = shader.store.size(shader.open);
-				main.post(() -> show(shader, running, states, size));
-			} catch (IOException e) {
-				main.post(this::failed);
 			}
 		});
 	}
@@ -474,6 +479,10 @@ public final class ShaderStates {
 		String own = sent == null || sent.matches(Pattern.quote(
 				stem(state.entry(), project.name())) +
 				"( [0-9]+)?") ? null : sent;
+		if (!another(keep)) {
+			// The state that arrives takes its place.
+			shoot(keep, store, open);
+		}
 		view.onKept(keep, keep::settle, unwritten -> {
 			if (destroyed || unwritten != null) {
 				holds.release(project);
