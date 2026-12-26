@@ -299,7 +299,7 @@ public final class ShaderStates {
 		view.onKept(shader.keep, work::run, problem -> {
 			ShaderStates screen = model.screen;
 			if (problem == null && screen != null &&
-					turn != shader.keep.turn()) {
+					turn != shader.keep.turn() && !screen.another(shader.keep)) {
 				screen.states.wentElsewhere();
 			}
 			if (problem != null) {
@@ -316,18 +316,36 @@ public final class ShaderStates {
 		}
 	}
 
+	// Whether another shader than keep's runs now: a sheet can outlive its
+	// shader, and nothing of another one is to end or start anew then. No
+	// other one does while the screen is still made.
+	private boolean another(@NonNull Keep keep) {
+		ProjectFile file = open.get();
+		OpenProject project = file != null ? file.getProject() : null;
+		ProjectPath running = project != null ? project.running() : null;
+		return running != null &&
+				holds.picture(project, running).keep() != keep;
+	}
+
+	private void leaving(@NonNull Keep keep) {
+		if (!another(keep)) {
+			states.leaving();
+		}
+	}
+
 	private void goTo(@NonNull Shader shader, int number) {
-		states.leaving();
+		leaving(shader.keep);
 		work(shader, () -> shader.keep.goTo(number), null);
 	}
 
 	// One that nobody touched starts anew as with Restart, which has Undo:
 	// it may hold a picture that came without a finger.
 	private void begin(@NonNull Shader shader) {
-		states.leaving();
+		leaving(shader.keep);
 		int turn = shader.keep.turn();
 		work(shader, () -> shader.keep.begin(), () -> {
-			if (turn == shader.keep.turn() && !destroyed) {
+			if (turn == shader.keep.turn() && !destroyed &&
+					!another(shader.keep)) {
 				states.restart();
 			}
 		});
@@ -358,7 +376,7 @@ public final class ShaderStates {
 	private void delete(@NonNull Shader shader, int number,
 			@NonNull String name) {
 		Keep.Deleted[] deleted = {null};
-		states.leaving();
+		leaving(shader.keep);
 		work(shader, () -> deleted[0] = shader.keep.delete(number), () -> {
 			// Also where the screen turned meanwhile.
 			model.gone = new Gone(shader.keep, deleted[0], name);
@@ -383,7 +401,7 @@ public final class ShaderStates {
 		said = Message.make(activity, text, Snackbar.LENGTH_LONG);
 		Message.hold(said.setAction(R.string.undo, v -> {
 			int turn = gone.keep.turn();
-			states.leaving();
+			leaving(gone.keep);
 			view.onKept(gone.keep, () -> gone.keep.restore(gone.deleted),
 					problem -> {
 						ShaderStates screen = model.screen;
@@ -391,7 +409,8 @@ public final class ShaderStates {
 							if (model.gone == gone) {
 								model.gone = null;
 							}
-							if (screen != null && turn != gone.keep.turn()) {
+							if (screen != null && turn != gone.keep.turn() &&
+									!screen.another(gone.keep)) {
 								screen.states.wentElsewhere();
 							}
 						} else if (screen != null && model.gone == gone) {

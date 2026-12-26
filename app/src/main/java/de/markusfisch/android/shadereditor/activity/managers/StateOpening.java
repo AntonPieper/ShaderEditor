@@ -421,6 +421,11 @@ final class StateOpening {
 		kept.wanted = null;
 	}
 
+	/** Another state runs: what ran before is not put back into it. */
+	void forgetUndo() {
+		kept.undo = null;
+	}
+
 	/** What runs was changed by the person. */
 	void touched() {
 		kept.touched = true;
@@ -592,6 +597,10 @@ final class StateOpening {
 	private void started(@NonNull Wanted wanted,
 			@Nullable StateRefused refused, boolean keeps,
 			@Nullable String other) {
+		if (kept.wanted != wanted) {
+			// Given up: another state runs, which is told nothing.
+			return;
+		}
 		if (refused != null && refused.isOvertaken() && destroyed) {
 			// Its view went first.
 			return;

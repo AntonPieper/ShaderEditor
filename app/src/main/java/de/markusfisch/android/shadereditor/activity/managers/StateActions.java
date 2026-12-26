@@ -137,7 +137,7 @@ public final class StateActions {
 		void tell() {
 			if (screen == null) {
 				return;
-			} else if (!told) {
+			} else if (!told && answer != null) {
 				told = true;
 				screen.tell(answer);
 			}
@@ -584,6 +584,11 @@ public final class StateActions {
 	void wentElsewhere() {
 		touched();
 		restarting = false;
+		// Also what is not shown at this moment, as after a turn.
+		opening.forgetUndo();
+		if (model.answer != null && model.answer.action() == R.string.undo) {
+			model.answer = null;
+		}
 		if (said != null && action() == R.string.undo) {
 			said.dismiss();
 		}

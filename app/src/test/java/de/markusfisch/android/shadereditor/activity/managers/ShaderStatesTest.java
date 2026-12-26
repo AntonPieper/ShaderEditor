@@ -245,6 +245,90 @@ public class ShaderStatesTest {
 		return world.view;
 	}
 
+	private void openSaved() throws Exception {
+		world.write("Pond/Pond 1.state", States.file(5, POND.toString()));
+		world.opening().open(ProjectPath.of("Pond/Pond 1.state"));
+		world.view.gives(States.of(66));
+		world.work();
+		assertEquals(1, world.view.from.size());
+	}
+
+	// The Undo of what is told now; what it puts into the engine.
+	private int undone() {
+		if (undoStands()) {
+			world.states().act();
+			world.view.gives(States.of(7));
+			world.work();
+		}
+		return world.view.from.size();
+	}
+
+	// Told before, it goes with the state.
+	@Test
+	public void undoOfAnOpenedOneEndsWithItsState() throws Exception {
+		start(KEEPS);
+		openSaved();
+		world.view.started.get(0).onStarted(null);
+		world.work();
+		assertTrue(undoStands());
+		show();
+		press(0);
+		assertEquals(1, undone());
+	}
+
+	// It was started, and is told after another state runs.
+	@Test
+	public void undoOfAnOpenedOneIsNotToldInAnother() throws Exception {
+		start(KEEPS);
+		openSaved();
+		show();
+		world.view.started.get(0).onStarted(null);
+		press(0);
+		world.work();
+		assertEquals(1, undone());
+	}
+
+	// The change ends while the screen is made again.
+	@Test
+	public void undoOfAnOpenedOneIsNotToldAfterATurn() throws Exception {
+		start(KEEPS);
+		openSaved();
+		world.view.started.get(0).onStarted(null);
+		world.work();
+		show();
+		world.view.hold = true;
+		press(0);
+		var held = world.view;
+		// Behind the pause, before the new screen's own messages.
+		var main = new android.os.Handler(android.os.Looper.getMainLooper());
+		world.activity().getLifecycle().addObserver(
+				(androidx.lifecycle.LifecycleEventObserver) (of, event) -> {
+					if (event == androidx.lifecycle.Lifecycle.Event
+							.ON_DESTROY) {
+						main.post(held.done);
+					}
+				});
+		world.turn();
+		world.work();
+		assertEquals(0, undone());
+	}
+
+	// Another shader was opened from outside under the sheet.
+	@Test
+	public void newRestartsNoOtherShader() throws Exception {
+		start(KEEPS);
+		show();
+		press(0);
+		show();
+		world.open("Sea/main.frag");
+		org.junit.Assert.assertFalse((boolean) StateWorld.field(
+				world.states(), "restarting"));
+		press(0);
+		assertEquals("Sea/main.frag", world.shown());
+		org.junit.Assert.assertFalse("Sea was restarted",
+				(boolean) StateWorld.field(world.states(), "restarting"));
+	}
+
 	// The pictures for the pull request.
 	@Test
 	public void picturesOfTheSheetWithTheLargestTextInRussian()
