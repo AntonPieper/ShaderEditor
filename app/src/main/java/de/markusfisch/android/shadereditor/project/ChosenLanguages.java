@@ -25,6 +25,11 @@ final class ChosenLanguages {
 		return said.get(file);
 	}
 
+	/** All that was said, as it is now. */
+	Map<ProjectPath, ShaderLanguage> all() {
+		return new LinkedHashMap<>(said);
+	}
+
 	/** Return whether that changed anything. */
 	boolean put(ProjectPath file, ShaderLanguage language) {
 		return said.put(file, language) != language;

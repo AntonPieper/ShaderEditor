@@ -1,7 +1,7 @@
-examples/3D/Planet/main.frag 0e313afaea23760a
+examples/3D/Planet/main.frag d8b705c568053f05
 examples/3D/Shadow box/main.frag d34309e48d278c03
 examples/3D/Skybox/main.frag f9f0b68c9102476c
-examples/3D/Still life/main.frag 3a5d7ad12d204961
+examples/3D/Still life/main.frag 10be06306fead139
 examples/First steps/GLES 3/main.frag eea60af77a53b9f5
 examples/First steps/Loop/main.frag 5ddb4fccb7e23f29
 examples/First steps/Menu/main.frag 4ea5a474342521ca
@@ -18,7 +18,7 @@ examples/Simulations/Sand/main.frag 5870c2e4c8ff84a4
 examples/Simulations/Shoal/main.frag f7f96e27ac9294ba
 examples/Touch & tilt/Back camera/main.frag 567b6a64709556ba
 examples/Touch & tilt/Battery/main.frag d86df75f49b7aef5
-examples/Touch & tilt/Bloom/main.frag 0c09104b0148816d
+examples/Touch & tilt/Bloom/main.frag a8873664bedcfcfd
 examples/Touch & tilt/Clock/main.frag f33226eea8e09e6b
 examples/Touch & tilt/Compass/main.frag d2eb383925d3e359
 examples/Touch & tilt/Harp/main.frag d288f03e318cbb2a
@@ -38,13 +38,17 @@ examples/Wallpapers/Silk/main.frag 93e1cb789bc2b388
 raw/default_shader.glsl@project 68e2326d24fcdb12
 raw/default_shader.glsl@database 87045818109a94f6
 examples/3D/Planet/hand.frag 4dbe9ec43f1f9075
+examples/3D/Planet/lib/drag/drag.frag 9848a9e175895504
+examples/3D/Planet/lib/drag/drag.glsl 4dbe9ec43f1f9075
+examples/3D/Planet/lib/drag/dragging.glsl 994b3dfef998d714
 examples/3D/Planet/lib/noise/noise.glsl 4dbe9ec43f1f9075
-examples/3D/Planet/lib/pack/pack.glsl 4dbe9ec43f1f9075
 examples/3D/Planet/map.frag 4dbe9ec43f1f9075
 examples/3D/Still life/eye.frag 4dbe9ec43f1f9075
+examples/3D/Still life/lib/drag/drag.frag 3931488f89c51046
+examples/3D/Still life/lib/drag/drag.glsl 4dbe9ec43f1f9075
+examples/3D/Still life/lib/drag/dragging.glsl 359fee0a9aeb8cc4
+examples/3D/Still life/lib/march/march.glsl 4dbe9ec43f1f9075
 examples/3D/Still life/lib/noise/noise.glsl 4dbe9ec43f1f9075
-examples/3D/Still life/lib/pack/pack.glsl 4dbe9ec43f1f9075
-examples/3D/Still life/solids.glsl 4dbe9ec43f1f9075
 examples/First steps/Menu/lib/text/read.glsl 4dbe9ec43f1f9075
 examples/First steps/Menu/lib/text/text.glsl c4c8feaba1bee21d
 examples/First steps/Plot/lib/digits/digits.glsl 4dbe9ec43f1f9075
@@ -67,10 +71,9 @@ examples/Simulations/Shoal/fish.frag 4dbe9ec43f1f9075
 examples/Simulations/Shoal/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Simulations/Shoal/shoal.glsl 4dbe9ec43f1f9075
 examples/Simulations/Shoal/swim.frag cd0bcd8ebbeb2750
-examples/Touch & tilt/Bloom/blur-x.frag bc8be40ea5a3424e
-examples/Touch & tilt/Bloom/blur-y.frag 4c601fda3c8f6066
-examples/Touch & tilt/Bloom/blur.glsl 4dbe9ec43f1f9075
-examples/Touch & tilt/Bloom/bright.frag 464639decb642c70
+examples/Touch & tilt/Bloom/glow.frag 464639decb642c70
+examples/Touch & tilt/Bloom/lib/glow/glow.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Bloom/lib/glow/glowing.glsl 9076246c29ec6c05
 examples/Touch & tilt/Bloom/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/scene.frag 4dbe9ec43f1f9075
 examples/Touch & tilt/Harp/harp.glsl 4dbe9ec43f1f9075
