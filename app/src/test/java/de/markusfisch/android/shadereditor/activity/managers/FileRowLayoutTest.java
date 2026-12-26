@@ -50,10 +50,6 @@ public class FileRowLayoutTest {
 			}
 
 			@Override
-			public void openState(@NonNull ProjectPath path) {
-			}
-
-			@Override
 			public void add(@NonNull String path) {
 			}
 		});

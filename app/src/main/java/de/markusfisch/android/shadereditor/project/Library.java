@@ -214,7 +214,6 @@ public final class Library {
 				new File(state(), "settings"), null),
 				new ChosenValues(state()),
 				Previews.follower(state()),
-				BeforeStates.follower(state()),
 				new KeptStore(state(), null),
 				new OpenTimes(state()),
 				MoveNote.follower(state()),

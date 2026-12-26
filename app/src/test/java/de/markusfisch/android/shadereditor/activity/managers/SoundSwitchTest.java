@@ -34,6 +34,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowAudioManager;
@@ -67,6 +68,7 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 @Config(sdk = {23, 35}, qualifiers = "w360dp-h808dp-port-xhdpi",
 		shadows = {SoundSwitchTest.Keyboard.class,
 				SoundSwitchTest.Volume.class})
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class SoundSwitchTest {
 	// Robolectric has none to be open.
 	@Implements(SoftKeyboard.class)
@@ -101,8 +103,7 @@ public class SoundSwitchTest {
 
 	@Before
 	public void start() throws IOException {
-		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
-				RuntimeEnvironment.getApplication()).library(), "folder");
+		File folder = folder("");
 		new File(folder, "Harp").mkdirs();
 		write(new File(folder, "Harp/main.frag"),
 				"#pragma se sound \"strings.frag\"\nvoid main() {}\n");
@@ -129,6 +130,12 @@ public class SoundSwitchTest {
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
 		open("Harp/main.frag");
+	}
+
+	private static File folder(String name) {
+		return new File((File) ReflectionHelpers.callInstanceMethod(
+				new Projects(RuntimeEnvironment.getApplication()).library(),
+				"folder"), name);
 	}
 
 	@After
@@ -376,6 +383,40 @@ public class SoundSwitchTest {
 		assertTrue(view(R.id.bar_names).getWidth() >= 72 *
 				view(R.id.bar_names).getResources().getDisplayMetrics()
 						.density);
+	}
+
+	// The words of the switch go before a short name is cut. Text widths
+	// are real from Android 8 on only.
+	@Test
+	@Config(sdk = 35, qualifiers = "de-w400dp-h731dp-port-xhdpi",
+			fontScale = 2f)
+	public void aShortNameStaysWholeBesideTheSwitch() throws IOException {
+		assertShortNameWhole();
+	}
+
+	@Test
+	@Config(sdk = 35, qualifiers = "de-w360dp-h780dp-port-xhdpi",
+			fontScale = 2f)
+	public void aShortNameStaysWholeInANarrowBar() throws IOException {
+		assertShortNameWhole();
+	}
+
+	private void assertShortNameWhole() throws IOException {
+		write(new File(folder("Harp"), "strings.frag"), """
+				#pragma se control min=0 max=1
+				const float SIZE = 0.5;
+				void main() {
+					gl_FragColor = vec4(SIZE);
+				}
+				""");
+		open("other.frag");
+		open("Harp/main.frag");
+		sounds(true);
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		settle();
+		assertEquals("Harp", ((TextView) view(R.id.bar_name)).getText()
+				.toString());
+		assertTrue(view(R.id.bar_sound).isShown());
 	}
 
 	@Test
@@ -1142,9 +1183,12 @@ public class SoundSwitchTest {
 			// plan would silence what the test has turned on since.
 			ProjectPath shader = name.startsWith("Harp/")
 					? ProjectPath.of("Harp/main.frag") : path;
+			// And this screen was told of it: the switch keeps the picture
+			// over a turn, so after one it holds it before the new screen.
 			Screens.until(name + " runs", () -> {
 				Object picture = files().picture();
-				return picture != null && shader.equals(
+				return picture != null && (boolean) ReflectionHelpers
+						.getField(sound(), "ran") && shader.equals(
 						ReflectionHelpers.getField(picture, "path")) &&
 						ReflectionHelpers.getField(ReflectionHelpers.getField(
 								sound(), "state"), "picture") == picture;

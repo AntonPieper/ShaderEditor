@@ -99,8 +99,6 @@ public final class SaidWords {
 			case TEXT_HAS_NO -> R.string.said_text_has_no;
 			case TEXT_NEEDS_300 -> R.string.said_text_needs_300;
 			case TEXT_PAST_DEVICE -> R.string.said_text_past_device;
-			case ASK_NO_PASS -> R.string.said_ask_no_pass;
-			case ASK_SIZE -> R.string.said_ask_size;
 			case NO_LISTING -> R.string.said_no_listing;
 			case READ_ONLY_STORAGE -> R.string.said_read_only_storage;
 			case READ_ONLY_FOLDER -> R.string.said_read_only_folder;
@@ -379,8 +377,6 @@ public final class SaidWords {
 			case LOOP_TWICE -> R.string.said_loop_twice;
 			case SOUND_NEEDS -> R.string.said_sound_needs;
 			case SOUND_ONLY_PATH -> R.string.said_sound_only_path;
-			case ASK_NEEDS -> R.string.said_ask_needs;
-			case ASK_ONLY_PATH -> R.string.said_ask_only_path;
 			case DRAW_LATER_KEY -> R.string.said_draw_later_key;
 			case DRAW_NEEDS_MODE -> R.string.said_draw_needs_mode;
 			case DRAW_NEEDS_VERTICES -> R.string.said_draw_needs_vertices;
@@ -407,6 +403,7 @@ public final class SaidWords {
 			case REPEATED_KEY -> R.string.said_repeated_key;
 			case BAD_CHOICE -> R.string.said_bad_choice;
 			case BAD_KEEP -> R.string.said_bad_keep;
+			case ASK_GONE -> R.string.said_ask_gone;
 			case BAD_WRAP -> R.string.said_bad_wrap;
 			case WRITE_PATH -> R.string.said_write_path;
 			case NO_CONTINUATION -> R.string.said_no_continuation;
@@ -444,7 +441,6 @@ public final class SaidWords {
 			case ONE_PASS_LINE -> R.string.said_one_pass_line;
 			case ONE_DRAW_LINE -> R.string.said_one_draw_line;
 			case ONE_SOUND_LINE -> R.string.said_one_sound_line;
-			case ONE_ASK_LINE -> R.string.said_one_ask_line;
 			case ONE_LOOP_LINE -> R.string.said_one_loop_line;
 			case FORMAT_TRIED_HALF -> R.string.said_format_tried_half;
 			case FORMAT_TRIED_FLOAT -> R.string.said_format_tried_float;
@@ -479,7 +475,6 @@ public final class SaidWords {
 			case TILES_FPS -> R.string.said_tiles_fps;
 			case TARGET_IN_FRAGMENT -> R.string.said_target_in_fragment;
 			case SOUND_IN_FRAGMENT -> R.string.said_sound_in_fragment;
-			case ASK_IN_FRAGMENT -> R.string.said_ask_in_fragment;
 			case LOOP_IN_FRAGMENT -> R.string.said_loop_in_fragment;
 			case NOT_VERTEX -> R.string.said_not_vertex;
 			case SAYS_NO_DRAW -> R.string.said_says_no_draw;
@@ -489,7 +484,6 @@ public final class SaidWords {
 			case NOT_SOUND_SHADER -> R.string.said_not_sound_shader;
 			case MAKES_NO_SOUND -> R.string.said_makes_no_sound;
 			case SOUND_HAS_SOUND -> R.string.said_sound_has_sound;
-			case SOUND_HAS_ASK -> R.string.said_sound_has_ask;
 			case SOUND_HAS_PASS -> R.string.said_sound_has_pass;
 			case SOUND_HAS_OUTPUT -> R.string.said_sound_has_output;
 			case SOUND_WHOLE -> R.string.said_sound_whole;

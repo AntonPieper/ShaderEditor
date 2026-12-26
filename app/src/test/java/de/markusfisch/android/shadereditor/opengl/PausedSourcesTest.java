@@ -5,7 +5,6 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -29,7 +28,6 @@ import org.robolectric.annotation.Config;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.Semaphore;
 
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
@@ -192,47 +190,6 @@ public class PausedSourcesTest {
 				draw.framebuffer() != 0 && draw.units().values().stream()
 						.anyMatch(texture -> Arrays.equals(pixels,
 								device.texels.get(texture)))));
-		assertEquals(0, open());
-	}
-
-	// A saved state of another size is refused under a pause as playing:
-	// only what was kept over a turn is stretched.
-	@Test
-	public void aPausedCameraShaderRefusesAStateOfAnotherSize()
-			throws StateRefused {
-		var shader = beside("");
-		var state = pausedState(shader);
-
-		turn(shader);
-
-		assertNotNull(startFrom(state));
-	}
-
-	// It holds no camera picture, and the camera is closed.
-	@Test
-	public void aStateOpenedAfterATurnKeepsTheCameraPicture()
-			throws StateRefused {
-		var shader = beside("#pragma se pass size=2x2");
-		var state = pausedState(shader);
-		turn(shader);
-		int shown = device.draws.get(device.draws.size() - 1).units()
-				.values().iterator().next();
-		var pixels = new float[4 * 8 * 4];
-		for (int i = 0; i < pixels.length; ++i) {
-			pixels[i] = i % 2;
-		}
-		device.texels.put(shown, pixels);
-		int from = device.draws.size();
-		int reads = device.reads;
-
-		assertNull(startFrom(state));
-
-		// Only the camera's pass is read, not the simulation beside it.
-		assertEquals(reads + 1, device.reads);
-		assertEquals(0, cameraDraws(from));
-		assertArrayEquals(pixels, device.texels.get(device.draws.get(
-						device.draws.size() - 1).units().values().iterator()
-				.next()), 0f);
 		assertEquals(0, open());
 	}
 
@@ -553,29 +510,6 @@ public class PausedSourcesTest {
 		assertEquals(0, lastFrame());
 	}
 
-	// What is opened is newer than the Restart that still waits.
-	@Test
-	public void aStateOpenedAfterARestartStaysWithPlay() throws StateRefused {
-		var shader = prepare("main.frag", lines(
-						"#extension GL_OES_EGL_image_external : require",
-						"uniform samplerExternalOES cameraBack;",
-						"uniform sampler2D backbuffer;",
-						"uniform int frame;",
-						"void main() { gl_FragColor = texture2D(cameraBack, " +
-								"vec2(0.0)) + texture2D(backbuffer, " +
-								"vec2(0.0)) * float(frame); }"));
-		engine.setPlan(shader, 1f, "main.frag", null);
-		engine.drawFrame();
-		engine.drawFrame();
-		pause(true);
-		var state = Objects.requireNonNull(engine.state());
-		engine.restart();
-		engine.drawFrame();
-		assertNull(startFrom(state));
-		pause(false);
-		assertEquals(2, lastFrame());
-	}
-
 	private int lastFrame() {
 		for (int i = device.draws.size() - 1; i >= 0; --i) {
 			var frame = device.draws.get(i).uniforms().get("frame");
@@ -601,13 +535,6 @@ public class PausedSourcesTest {
 								"vec2(0.0)); }"));
 	}
 
-	private ShaderState pausedState(Preparation shader) throws StateRefused {
-		engine.setPlan(shader, 1f, "main.frag", null);
-		engine.drawFrame();
-		pause(true);
-		return Objects.requireNonNull(engine.state());
-	}
-
 	private void turn(Preparation shader) {
 		engine.keepState();
 		engine.onHidden();
@@ -618,15 +545,6 @@ public class PausedSourcesTest {
 		engine.setPaused(true);
 		engine.setPlan(shader, 1f, "main.frag", drawn);
 		engine.drawFrame();
-	}
-
-	@Nullable
-	private StateRefused startFrom(ShaderState state) {
-		var answered = new ArrayList<StateRefused>();
-		engine.startFrom(state, answered::add);
-		engine.drawFrame();
-		assertEquals(1, answered.size());
-		return answered.get(0);
 	}
 
 	// Draws of the shader itself, which reads the camera.

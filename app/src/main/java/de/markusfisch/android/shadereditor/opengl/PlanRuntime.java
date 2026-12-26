@@ -8,12 +8,10 @@ import androidx.annotation.Nullable;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -1359,24 +1357,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 		swapFrame();
 	}
 
-	boolean asks() {
-		return plan.ask() >= 0;
-	}
-
-	// GL thread, after a frame. The pixel the se ask pass drew in it, red
-	// in the lowest byte, or 0 where there is none.
-	int readAsk() {
-		var target = plan.ask() >= 0 ? targets[plan.ask()] : null;
-		if (target == null) {
-			return 0;
-		}
-		var pixel = IntBuffer.allocate(1);
-		device.bindFramebuffer(target.completedFramebuffer());
-		device.readPixels(0, 0, 1, 1, pixel);
-		device.bindFramebuffer(null);
-		return pixel.get(0);
-	}
-
 	// GL thread. The next frames are timed by timer, by none with null.
 	void timeWith(@Nullable PassTimer timer) {
 		this.timer = timer;
@@ -1682,29 +1662,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread. The pasts of the frame drawn last, none for a shader
-	// without; refused when this device cannot read one back. Paused, the
+	// without; null when this device cannot read one back. Paused, the
 	// pictures of the passes that cannot be drawn again the same too: what
 	// they were drawn from may be gone when they are shown again, as a
 	// camera's frame is.
-	@NonNull
-	List<ShaderState.Past> capturePasts(boolean paused)
-			throws StateRefused {
-		return capturePasts(paused, null);
-	}
-
-	// As above, with only not null of the passes without a past in it, and
-	// nothing else read.
-	@NonNull
-	private List<ShaderState.Past> capturePasts(boolean paused,
-			@Nullable Set<ProjectPath> only) throws StateRefused {
+	@Nullable
+	List<ShaderState.Past> capturePasts(boolean paused) {
 		if (paused) {
 			keepPicture();
 		}
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
 			boolean carried = schedule.carries(pass);
-			if (!carried && !(paused && !redraws(pass)) || only != null &&
-					(carried || !only.contains(fileOf(pass)))) {
+			if (!carried && !(paused && !redraws(pass))) {
 				continue;
 			}
 			var target = targets[pass];
@@ -1717,7 +1687,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 						target.formats(), target.read(), completed, older,
 						carried));
 			} else if (carried) {
-				throw StateRefused.device();
+				return null;
 			}
 		}
 		return pasts;
@@ -1728,27 +1698,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private boolean redraws(int pass) {
 		return clocks[pass] == null && EnumSet.of(Change.BUILD, Change.CLOCK,
 				Change.PICTURE_SECOND).containsAll(passes.get(pass).changes);
-	}
-
-	// What the passes that read the camera and have no past show, for a
-	// state put in while the camera gave nothing; none that cannot be read.
-	@NonNull
-	List<ShaderState.Past> cameraPictures() {
-		if (camera == null || needsFrame()) {
-			return new ArrayList<>();
-		}
-		var readers = new HashSet<ProjectPath>();
-		for (int pass : schedule.frame) {
-			if (passes.get(pass).uniforms.containsKey(camera.sampler())) {
-				readers.add(fileOf(pass));
-			}
-		}
-		try {
-			return capturePasts(true, readers);
-		} catch (StateRefused | OutOfMemoryError e) {
-			// They are drawn black until Play.
-			return new ArrayList<>();
-		}
 	}
 
 	// The clocks as they are.
@@ -1763,13 +1712,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return copies;
 	}
 
-	// Null when every pass with a past is one of pasts, as large and in the
+	// Whether every pass with a past is one of pasts, as large and in the
 	// same format as it was: all of them, or none goes on. Of a camera's
 	// shader under a pause the size may differ: what it was drawn from is
 	// gone, so its pictures are stretched into the new ones.
-	@Nullable
-	StateRefused refuses(@NonNull List<ShaderState.Past> pasts,
-			boolean paused) {
+	boolean fits(@NonNull List<ShaderState.Past> pasts, boolean paused) {
 		var left = new HashMap<ProjectPath, ShaderState.Past>();
 		for (var past : pasts) {
 			if (past.carried()) {
@@ -1777,28 +1724,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		for (int pass : schedule.frame) {
-			if (!schedule.carries(pass)) {
-				continue;
-			}
-			var target = targets[pass];
-			var past = left.remove(fileOf(pass));
-			if (past == null || target == null) {
-				return StateRefused.otherShader(fileOf(pass));
-			}
-			if (!isOf(past, target, paused && camera != null)) {
-				return StateRefused.otherTarget(past, target,
-						!plan.passes().get(pass).target().isFixed());
+			if (schedule.carries(pass) && !isOf(left.remove(fileOf(pass)),
+					targets[pass], paused && camera != null)) {
+				return false;
 			}
 		}
-		return left.isEmpty() ? null
-				: StateRefused.otherShader(left.keySet().iterator().next());
+		return left.isEmpty();
 	}
 
 	// Whether past is in the format of target and as large, unless its
 	// picture is to be stretched.
-	private static boolean isOf(@NonNull ShaderState.Past past,
+	private static boolean isOf(@Nullable ShaderState.Past past,
 			@Nullable PassTarget target, boolean anySize) {
-		return target != null &&
+		return past != null && target != null &&
 				past.formats().equals(target.formats()) &&
 				past.locations() == target.read() &&
 				(anySize || past.size().equals(target.size()) &&

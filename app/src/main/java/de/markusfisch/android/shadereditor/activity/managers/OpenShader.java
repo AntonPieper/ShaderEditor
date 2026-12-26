@@ -378,21 +378,11 @@ public final class OpenShader implements SheetContent.Subject {
 					R.drawable.ic_history, String.valueOf(kept.count()),
 					false, kept::show));
 		}
-		StateActions states = screen.states();
-		if (states.canSave()) {
-			acts.add(new Act(activity.getString(R.string.state_save),
-					R.drawable.ic_bookmark, states::save));
-		}
-		if (states.canOpen()) {
-			acts.add(new Act(activity.getString(R.string.state_open),
-					R.drawable.ic_history, states::open));
-		}
 		return acts;
 	}
 
 	@Override
 	public void opens(@NonNull Runnable changed) {
-		screen.states().look(changed);
 		screen.keptStates().look(changed);
 		String id = screen.aboutOpen();
 		if (id != null) {

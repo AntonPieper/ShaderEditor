@@ -30,7 +30,7 @@ examples/Touch & tilt/Spectrogram/main.frag 74ad1d0b1c214307
 examples/Touch & tilt/Tilt/main.frag 476f8ec05fd33be6
 examples/Touch & tilt/Trails/main.frag 775b052cab5ba6d0
 examples/Touch & tilt/Tunnel/main.frag d80a2000634e8776
-examples/Touch & tilt/Zen garden/main.frag 49b1b2a6a08acf09
+examples/Touch & tilt/Zen garden/main.frag b79f61e0de14cb3a
 examples/Wallpapers/Contours/main.frag e4eaaec9ee2b7955
 examples/Wallpapers/Horizon/main.frag 667f35bb5360bd25
 examples/Wallpapers/Ink/main.frag 2e284d77673704cc
@@ -117,11 +117,10 @@ examples/Touch & tilt/Tunnel/lib/spectrum/spectrum.glsl 628d68379ef912ea
 examples/Touch & tilt/Tunnel/lib/spectrum/tones.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Tunnel/lib/text/read.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Tunnel/lib/text/text.glsl 4001a5ed9c6928cb
-examples/Touch & tilt/Zen garden/ask.frag b3ce9edb492d14f2
 examples/Touch & tilt/Zen garden/garden.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Zen garden/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Zen garden/lib/pack/pack.glsl 4dbe9ec43f1f9075
-examples/Touch & tilt/Zen garden/rake.frag b3ce9edb492d14f2
+examples/Touch & tilt/Zen garden/rake.frag 13c28ce1e2da7726
 examples/Touch & tilt/Zen garden/sand.frag 8da4a04874154d44
 examples/Touch & tilt/Zen garden/seed.frag 13c28ce1e2da7726
 examples/Wallpapers/Contours/lib/noise/noise.glsl 4dbe9ec43f1f9075

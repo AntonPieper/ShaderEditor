@@ -42,14 +42,6 @@ final class EngineInputs {
 	private boolean started;
 	// How many touches began: a frame compares it with the frame before.
 	private int touches;
-	// A tap: one finger that stayed within the slop of where it went
-	// down, over the build of the number downBuild. tapped is that number
-	// from its lift to the frame that has it, else -1.
-	private boolean tapping;
-	private int downBuild;
-	private int tapped = -1;
-	private float downX;
-	private float downY;
 	private float offsetX;
 	private float offsetY;
 	private float quality = 1f;
@@ -152,20 +144,9 @@ final class EngineInputs {
 	}
 
 	void post(@NonNull Touch touch) {
-		post(touch, 0, 0);
-	}
-
-	// slop: how far the finger of a tap may move, 0 where a tap asks for
-	// nothing; build: the number of the build drawn last. Returns whether
-	// the lift of a tap now waits for a frame.
-	boolean post(@NonNull Touch touch, float slop, int build) {
 		synchronized (lock) {
 			list(touch);
 			float[] p = touch.pointers();
-			if (touch.count() > 1 || touch.count() == 1 && tapping &&
-					Math.hypot(p[0] - downX, p[1] - downY) > slop) {
-				tapping = false;
-			}
 			if (touch.count() > 0) {
 				touchX = p[0];
 				touchY = p[1];
@@ -173,11 +154,6 @@ final class EngineInputs {
 			}
 			switch (touch.action()) {
 				case Touch.DOWN:
-					tapping = slop > 0 && touch.count() == 1;
-					tapped = -1;
-					downBuild = build;
-					downX = touchX;
-					downY = touchY;
 					touchStartX = touchX;
 					touchStartY = touchY;
 					started = touched;
@@ -187,17 +163,12 @@ final class EngineInputs {
 					for (int i = 0; i < touch.count(); ++i) {
 						lift(p, i * 3);
 					}
-					if (tapping && slop > 0) {
-						tapped = downBuild;
-					}
-					tapping = false;
 					pointerCount = 0;
-					return tapped >= 0;
+					return;
 				case Touch.CANCEL:
 					// Android says it was no touch.
-					tapping = false;
 					pointerCount = 0;
-					return false;
+					return;
 				default:
 					break;
 			}
@@ -207,7 +178,6 @@ final class EngineInputs {
 			if (left != null) {
 				lift(left, 0);
 			}
-			return false;
 		}
 	}
 
@@ -252,22 +222,12 @@ final class EngineInputs {
 	// Guarded by lock. A frame has seen these.
 	private void forget() {
 		liftedCount = 0;
-		tapped = -1;
 	}
 
 	// Any thread. What fingers did is told to nobody: it came while no
 	// frame was drawn, or a state is put back and files remember fingers.
 	void skipPlaces() {
 		places.skip();
-	}
-
-	// Any thread. The tap under way asks for nothing, as what it began on
-	// is not there any more.
-	void cancelTap() {
-		synchronized (lock) {
-			tapping = false;
-			tapped = -1;
-		}
 	}
 
 	void postOffset(float x, float y) {
@@ -574,7 +534,6 @@ final class EngineInputs {
 					: 0;
 			in.touchBegan = in.touches != touches;
 			in.touches = touches;
-			in.tap = tapped;
 			in.mouseX = touched ? in.touchX / renderWidth : 0;
 			in.mouseY = touched ? 1 - touchY * quality / renderHeight : 0;
 			in.down = pointerCount > 0;

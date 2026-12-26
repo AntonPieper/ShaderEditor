@@ -24,7 +24,6 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * @param controls    the controls of the file and its includes, in the
  *                    order of the text, each identity once
  * @param sound       the shader whose pixels are the sound, or null
- * @param ask         the pass that says what a tap asks for, or null
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
  * @param loop        the files it takes turns with, or null
@@ -39,7 +38,6 @@ public record HostDirectives(
 		Target target,
 		List<OutputLine> outputs,
 		Reference sound,
-		Reference ask,
 		List<Reference> references,
 		HostDirective.Loop loop,
 		HostDirective.Draw draw,
@@ -106,7 +104,7 @@ public record HostDirectives(
 		diagnostics.addAll(parser.diagnostics);
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
 				parser.inputs, new ArrayList<>(parser.controls.values()),
-				parser.target, parser.outputs, parser.sound, parser.ask,
+				parser.target, parser.outputs, parser.sound,
 				parser.references, parser.loop, parser.draw, parser.asks,
 				diagnostics);
 	}
@@ -141,7 +139,6 @@ public record HostDirectives(
 		private int targetLine;
 		private final List<OutputLine> outputs = new ArrayList<>();
 		private Reference sound;
-		private Reference ask;
 		private HostDirective.Loop loop;
 		private HostDirective.Draw draw;
 		private int drawLine;
@@ -386,17 +383,6 @@ public record HostDirectives(
 							sound.line());
 				} else if (directive.diagnostics().isEmpty()) {
 					sound = new Reference(directive.paths().get(0), at.file(),
-							at.line());
-					return true;
-				}
-				return false;
-			}
-			if (directive.command() == HostDirective.Command.ASK) {
-				if (ask != null) {
-					error(at, Said.Kind.ONE_ASK_LINE,
-							ask.line());
-				} else if (directive.diagnostics().isEmpty()) {
-					ask = new Reference(directive.paths().get(0), at.file(),
 							at.line());
 					return true;
 				}

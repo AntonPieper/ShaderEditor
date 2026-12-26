@@ -180,7 +180,6 @@
 	<string name="date_time">Jahr, Monat, Tag und Zeit in Sekunden</string>
 	<string name="daytime">Stunde, Minute und Sekunden</string>
 	<string name="start_random">Zufallswert von 0.0 bis 1.0, beim Laden gesetzt</string>
-	<string name="can_save">Ob hier Zustände gespeichert und geöffnet werden: 1 oder 0</string>
 	<string name="screen_in_pixels">Größe des ganzen Bildes in Pixeln, auch in einem kleineren Pass</string>
 	<string name="screen_turn">Wie der Bildschirm gedreht ist: 0 bis 3 Vierteldrehungen</string>
 	<string name="is_wallpaper">Ob der Shader als Live-Hintergrund läuft: 1 oder 0</string>
@@ -1275,40 +1274,6 @@
 	<string name="states_not_taken">Zustand nicht übernommen: %1$s</string>
 	<string name="said_state_damaged">der Zustand darin ist beschädigt</string>
 	<string name="said_no_state_to_send">der Shader läuft nicht, oder dieser Zustand hat kein Bild, das zu ihm passt</string>
-	<string name="state_save">Zustand speichern</string>
-	<string name="state_open">Zustand öffnen…</string>
-	<string name="state_saved">%s gespeichert</string>
-	<string name="state_in_example">Beispiele können nicht geändert werden</string>
-	<string name="state_no_place">Neben %s kann nichts gespeichert werden</string>
-	<string name="state_phone_full">Nicht gespeichert: Das Gerät ist voll</string>
-	<string name="state_not_saved">Nicht gespeichert: %s</string>
-	<string name="state_not_running">Nicht gespeichert: %s läuft nicht</string>
-	<string name="state_before">Vorher</string>
-	<string name="state_unsaved">Nicht gespeichert · %s</string>
-	<string name="state_opened">%s geöffnet</string>
-	<string name="state_saved_from">%1$s, gespeichert aus %2$s</string>
-	<string name="state_nothing_saved">Noch keine gespeicherten Zustände</string>
-	<string name="state_not_from_title">Nicht von diesem Shader</string>
-	<string name="state_not_from">„%1$s“ wurde aus %2$s gespeichert und kann hier nicht laufen.</string>
-	<string name="state_no_fit_title">%s passt nicht</string>
-	<string name="state_unreadable_title">%s kann nicht gelesen werden</string>
-	<string name="state_newer_title">Von einer neueren Version gespeichert</string>
-	<string name="state_not_opened_title">%s kann nicht geöffnet werden</string>
-	<string name="state_not_kept">Was gerade läuft, konnte nicht aufgehoben werden. Es wurde nichts geöffnet.</string>
-	<string name="state_not_kept_full">Was gerade läuft, konnte nicht aufgehoben werden, weil das Gerät voll ist. Es wurde nichts geöffnet.</string>
-	<string name="state_not_read">Die Datei konnte nicht gelesen werden. Vielleicht wurde sie verschoben oder gelöscht.</string>
-	<string name="state_none">Diese Datei enthält keinen gespeicherten Zustand eines Shaders.</string>
-	<string name="state_damaged">Dieser Zustand ist beschädigt oder unvollständig. Er kann nicht geöffnet werden.</string>
-	<string name="state_newer">Dieser Zustand wurde von einem neueren Shader Editor gespeichert. Aktualisiere die App, um ihn zu öffnen.</string>
-	<string name="state_too_large">Dieser Zustand ist zu groß für den Speicher dieses Geräts.</string>
-	<string name="state_device">Dieses Gerät kann die Texturen, die sich dieser Shader merkt, nicht kopieren.</string>
-	<string name="state_other_shader">Dieser Zustand ist von einem anderen Shader oder von einer anderen Version dieses Shaders: Sie unterscheiden sich in %1$s.</string>
-	<string name="state_other_target">Dieser Zustand passt nicht: %1$s war beim Speichern %2$s und ist jetzt %3$s.</string>
-	<string name="state_saved_upright">%s wurde hochkant gespeichert. Zum Öffnen das Gerät hochkant halten.</string>
-	<string name="state_saved_sideways">%s wurde quer gespeichert. Zum Öffnen das Gerät quer halten.</string>
-	<string name="state_overtaken">Vor diesem Zustand wurde etwas anderes geöffnet.</string>
-	<string name="state_no_shader">Dieser Shader läuft nicht, deshalb kann der Zustand nicht geöffnet werden.</string>
-	<string name="state_started_anew">Dieses Gerät konnte den Zustand nicht wiederherstellen. Der Shader hat neu begonnen.</string>
 	<!-- SaidWords: what the app finds in a shader or cannot give it -->
 	<string name="said_unset_type">%1$s wird nicht gesetzt, weil der Typ nicht passt; eingebaut ist es als %2$s</string>
 	<string name="said_reads_zero">Nichts liefert %1$s, deshalb ist es 0</string>
@@ -1358,8 +1323,6 @@
 	<string name="said_text_has_no">Ein Text hat kein %1$s=; entferne es, oder schreib as=glsl, wenn %2$s ein Shader ist</string>
 	<string name="said_text_needs_300">%1$s wird als Text gelesen, das braucht #version 300 es</string>
 	<string name="said_text_past_device">%1$s hat %2$s Zeilen, die längste mit %3$s Zeichen: dieses Gerät liest einen Text von höchstens %4$s mal %4$s und %5$s Plätzen</string>
-	<string name="said_ask_no_pass">%1$s ist kein lesbarer Shader, deshalb speichert und öffnet ein Tippen hier nichts</string>
-	<string name="said_ask_size">%1$s muss in jedem Bild genau ein Pixel zeichnen, deshalb speichert und öffnet ein Tippen hier nichts; schreib darin nur #pragma se pass size=1x1</string>
 	<string name="said_no_listing">dieser Speicher kann keine Ordner auflisten</string>
 	<string name="said_read_only_storage">dieser Speicher ist schreibgeschützt</string>
 	<string name="said_read_only_folder">dieser Ordner ist schreibgeschützt</string>
@@ -1632,8 +1595,6 @@
 	<string name="said_loop_twice">%1$s ist zweimal genannt, hat aber je Runde nur einen Zug; soll sie in jeder 2-mal laufen, schreib dort #pragma se pass steps=2</string>
 	<string name="said_sound_needs">#pragma se sound braucht den Shader, der den Ton macht, zum Beispiel #pragma se sound \"Song.frag\"</string>
 	<string name="said_sound_only_path">#pragma se sound nimmt nur einen Pfad, entferne %1$s</string>
-	<string name="said_ask_needs">#pragma se ask braucht den Pass von einem Pixel, der sagt, was unter dem Finger ist, zum Beispiel #pragma se ask \"ask.frag\"</string>
-	<string name="said_ask_only_path">#pragma se ask nimmt nur einen Pfad, entferne %1$s</string>
 	<string name="said_draw_later_key">%1$s= kommt in einer späteren Version, diese zeichnet vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw braucht zuerst, was es zeichnet, eines von %1$s, zum Beispiel #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw braucht die Anzahl der Vertices, zum Beispiel #pragma se draw %1$s vertices=1000 blend=add</string>
@@ -1660,6 +1621,7 @@
 	<string name="said_repeated_key">Der Schlüssel %1$s steht doppelt, schreib ihn einmal</string>
 	<string name="said_bad_choice">Ungültig: %1$s=%2$s; nimm %1$s=%3$s</string>
 	<string name="said_bad_keep">Ungültig: keep=%1$s, nimm keep=yes oder keep=shared</string>
+	<string name="said_ask_gone">se ask entfällt: Zeile löschen. Was keep=yes markiert, bleibt</string>
 	<string name="said_bad_wrap">Ungültig: wrap=%1$s; nimm wrap=MODE oder wrap=MODE,MODE, MODE ist %2$s</string>
 	<string name="said_write_path">Ungültiger Pfad %1$s, schreib ihn in doppelten Anführungszeichen, etwa \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se lässt sich nicht mit \\ fortsetzen, schreib die Host-Direktive in eine Zeile</string>
@@ -1697,7 +1659,6 @@
 	<string name="said_one_pass_line">Nur ein #pragma se pass je Datei, führe es in das in Zeile %1$s zusammen</string>
 	<string name="said_one_draw_line">Nur ein #pragma se draw je Datei, führe es in das in Zeile %1$s zusammen</string>
 	<string name="said_one_sound_line">Nur ein #pragma se sound, entferne dieses oder das in Zeile %1$s</string>
-	<string name="said_one_ask_line">Nur ein #pragma se ask, entferne dieses oder das in Zeile %1$s</string>
 	<string name="said_one_loop_line">Nur ein #pragma se loop je Datei, eine Datei ist in einer Schleife; führe es in das in Zeile %1$s zusammen</string>
 	<string name="said_format_tried_half">format=%1$s braucht ein Gerät, das in Half-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s braucht ein Gerät, das in 32-Bit-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
@@ -1731,7 +1692,6 @@
 	<string name="said_tiles_fps">Ein Pass und seine Kacheln werden zusammen gezeichnet, schreib fps=%1$s auch in %2$s</string>
 	<string name="said_target_in_fragment">Das Ziel eines Passes wird in seinem Fragment-Shader festgelegt, verschiebe diese Zeile nach %1$s</string>
 	<string name="said_sound_in_fragment">Der Ton eines Shaders wird in seinem Fragment-Shader genannt, verschiebe diese Zeile nach %1$s</string>
-	<string name="said_ask_in_fragment">Der se-ask-Pass eines Shaders wird in seinem Fragment-Shader genannt, verschiebe diese Zeile nach %1$s</string>
 	<string name="said_loop_in_fragment">Die Schleife eines Passes wird in seinem Fragment-Shader angegeben, verschiebe diese Zeile nach %1$s</string>
 	<string name="said_not_vertex">definiert kein %1$s und kann deshalb nicht der Vertex-Shader von %2$s sein</string>
 	<string name="said_says_no_draw">%1$s sagt nicht, was es zeichnet: füge %2$s points vertices=1000 blend=add hinzu</string>
@@ -1741,7 +1701,6 @@
 	<string name="said_not_sound_shader">%1$s ist kein Shader; nenne einen, der in jedes Pixel ein Sample schreibt</string>
 	<string name="said_makes_no_sound">%1$s definiert kein %2$s und macht deshalb keinen Ton</string>
 	<string name="said_sound_has_sound">Ein Ton hat selbst keinen Ton, entferne die Zeile</string>
-	<string name="said_sound_has_ask">Ein Ton hat keine Knöpfe, entferne se ask</string>
 	<string name="said_sound_has_pass">Ein Ton wird immer in Blöcken zu 256 Samples gezeichnet, entferne se pass</string>
 	<string name="said_sound_has_output">Ein Ton besteht immer aus denselben Zahlen und beginnt mit keinen, entferne se output</string>
 	<string name="said_sound_whole">%1$s zeichnet ganze Zahlen und macht keinen Ton, schreib dort out vec4</string>

@@ -173,7 +173,6 @@
 	<string name="date_time">年、月、日和目前秒數</string>
 	<string name="daytime">時、分、秒</string>
 	<string name="start_random">載入時生成的 0.0 到 1.0 之間的隨機值</string>
-	<string name="can_save">此處能否儲存和開啟狀態：1 或 0</string>
 	<string name="screen_in_pixels">整個畫面的像素尺寸，在較小的通道中也一樣</string>
 	<string name="screen_turn">螢幕旋轉了幾個直角：0 到 3</string>
 	<string name="is_wallpaper">著色器是否作為動態桌布執行：1 或 0</string>
@@ -1219,40 +1218,6 @@
 	<string name="states_not_taken">未接收狀態：%1$s</string>
 	<string name="said_state_damaged">其中的狀態已損毀</string>
 	<string name="said_no_state_to_send">著色器未執行，或此狀態中沒有與其相符的畫面</string>
-	<string name="state_save">儲存狀態</string>
-	<string name="state_open">開啟狀態…</string>
-	<string name="state_saved">已儲存 %s</string>
-	<string name="state_in_example">範例無法變更</string>
-	<string name="state_no_place">無法在 %s 旁儲存內容</string>
-	<string name="state_phone_full">未儲存：手機儲存空間已滿</string>
-	<string name="state_not_saved">未儲存：%s</string>
-	<string name="state_not_running">未儲存：%s 沒有在執行</string>
-	<string name="state_before">之前</string>
-	<string name="state_unsaved">未儲存 · %s</string>
-	<string name="state_opened">已開啟 %s</string>
-	<string name="state_saved_from">%1$s，儲存自 %2$s</string>
-	<string name="state_nothing_saved">還沒有已儲存的狀態</string>
-	<string name="state_not_from_title">不屬於此著色器</string>
-	<string name="state_not_from">「%1$s」儲存自 %2$s，無法在此執行。</string>
-	<string name="state_no_fit_title">%s 不相符</string>
-	<string name="state_unreadable_title">無法讀取 %s</string>
-	<string name="state_newer_title">由較新的版本儲存</string>
-	<string name="state_not_opened_title">無法開啟 %s</string>
-	<string name="state_not_kept">無法保留目前執行的內容，因此沒有開啟任何狀態。</string>
-	<string name="state_not_kept_full">手機儲存空間已滿，無法保留目前執行的內容。沒有開啟任何狀態。</string>
-	<string name="state_not_read">無法讀取該檔案。它可能已被移動或刪除。</string>
-	<string name="state_none">此檔案中沒有已儲存的著色器狀態。</string>
-	<string name="state_damaged">此狀態已損毀或不完整，無法開啟。</string>
-	<string name="state_newer">此狀態由較新版本的 Shader Editor 儲存。請更新應用程式後再開啟。</string>
-	<string name="state_too_large">此狀態對本裝置的記憶體來說太大。</string>
-	<string name="state_device">本裝置無法複製此著色器所記住的紋理。</string>
-	<string name="state_other_shader">此狀態來自另一個著色器，或此著色器的另一個版本：兩者在 %1$s 上不同。</string>
-	<string name="state_other_target">此狀態不相符：%1$s 儲存時為 %2$s，現在為 %3$s。</string>
-	<string name="state_saved_upright">%s 是直向時儲存的。將手機轉為直向即可開啟。</string>
-	<string name="state_saved_sideways">%s 是橫向時儲存的。將手機轉為橫向即可開啟。</string>
-	<string name="state_overtaken">在此狀態開啟之前，已開啟了其他內容。</string>
-	<string name="state_no_shader">此著色器無法執行，因此無法開啟該狀態。</string>
-	<string name="state_started_anew">本裝置無法還原該狀態。著色器已重新開始。</string>
 	<!-- SaidWords: what the app finds in a shader or cannot give it -->
 	<string name="said_unset_type">%1$s 的型別不對，所以沒有設定值；內建的是 %2$s</string>
 	<string name="said_reads_zero">沒有任何東西給 %1$s 設定值，所以它是 0</string>
@@ -1302,8 +1267,6 @@
 	<string name="said_text_has_no">文字沒有 %1$s=；請移除它；如果 %2$s 是著色器，請寫 as=glsl</string>
 	<string name="said_text_needs_300">%1$s 以文字讀取，這需要 #version 300 es</string>
 	<string name="said_text_past_device">%1$s 有 %2$s 行，最長的一行有 %3$s 個字元：本裝置能讀取的文字最多為 %4$s × %4$s，共 %5$s 個位置</string>
-	<string name="said_ask_no_pass">%1$s 不是可讀取的著色器，因此在此點按不會儲存或開啟任何內容</string>
-	<string name="said_ask_size">%1$s 必須在每一幀只繪製一個像素，因此在此點按不會儲存或開啟任何內容；請在其中只寫 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此儲存空間無法列出資料夾內容</string>
 	<string name="said_read_only_storage">此儲存空間為唯讀</string>
 	<string name="said_read_only_folder">此資料夾為唯讀</string>
@@ -1576,8 +1539,6 @@
 	<string name="said_loop_twice">%1$s 列出了兩次，但每輪只輪到一次；若要每輪執行 2 次，請在其中寫 #pragma se pass steps=2</string>
 	<string name="said_sound_needs">#pragma se sound 需要產生聲音的著色器，例如 #pragma se sound \"Song.frag\"</string>
 	<string name="said_sound_only_path">#pragma se sound 只接受路徑，請移除 %1$s</string>
-	<string name="said_ask_needs">#pragma se ask 需要一個單像素通道來說明手指下是什麼，例如 #pragma se ask \"ask.frag\"</string>
-	<string name="said_ask_only_path">#pragma se ask 只接受路徑，請移除 %1$s</string>
 	<string name="said_draw_later_key">%1$s= 將在之後的版本提供，目前版本繪製 vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw 需要先寫繪製內容，取 %1$s 之一，例如 #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw 需要頂點數，例如 #pragma se draw %1$s vertices=1000 blend=add</string>
@@ -1604,6 +1565,7 @@
 	<string name="said_repeated_key">鍵 %1$s 重複，只需寫一次</string>
 	<string name="said_bad_choice">%1$s=%2$s 無效，請用 %1$s=%3$s</string>
 	<string name="said_bad_keep">keep=%1$s 無效，請使用 keep=yes 或 keep=shared</string>
+	<string name="said_ask_gone">se ask 已取消：請刪除該行。keep=yes 標記的內容會自動保留</string>
 	<string name="said_bad_wrap">wrap=%1$s 無效，請用 wrap=MODE 或 wrap=MODE,MODE，MODE 為 %2$s</string>
 	<string name="said_write_path">路徑 %1$s 無效，請用雙引號書寫，例如 \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se 不能用 \\ 續行，請寫在一行內</string>
@@ -1641,7 +1603,6 @@
 	<string name="said_one_pass_line">每個檔案只能有一個 #pragma se pass，請合併到第 %1$s 行的那個</string>
 	<string name="said_one_draw_line">每個檔案只能有一個 #pragma se draw，請合併到第 %1$s 行的那個</string>
 	<string name="said_one_sound_line">只能有一個 #pragma se sound，請移除這一個或第 %1$s 行的那個</string>
-	<string name="said_one_ask_line">只能有一個 #pragma se ask，請移除這一個或第 %1$s 行的那個</string>
 	<string name="said_one_loop_line">每個檔案只能有一個 #pragma se loop，一個檔案只屬於一個迴圈；請合併到第 %1$s 行的那個</string>
 	<string name="said_format_tried_half">format=%1$s 需要能繪製到半精度浮點紋理的裝置，此裝置不行：它宣告支援 %2$s，但繪製到這種紋理失敗；請使用 format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s 需要能繪製到 32 位元浮點紋理的裝置，此裝置不行：它宣告支援 %2$s，但繪製到這種紋理失敗；請使用 format=%3$s</string>
@@ -1675,7 +1636,6 @@
 	<string name="said_tiles_fps">通道與其圖塊一起繪製，請在 %2$s 中也寫 fps=%1$s</string>
 	<string name="said_target_in_fragment">通道的目標在其片段著色器中設定，請將此行移到 %1$s</string>
 	<string name="said_sound_in_fragment">著色器的聲音在其片段著色器中指定，請將此行移到 %1$s</string>
-	<string name="said_ask_in_fragment">著色器的 se ask 通道在其片段著色器中指定，請將此行移到 %1$s</string>
 	<string name="said_loop_in_fragment">通道的迴圈在其片段著色器中宣告，請將此行移到 %1$s</string>
 	<string name="said_not_vertex">沒有定義 %1$s，因此不能作為 %2$s 的頂點著色器</string>
 	<string name="said_says_no_draw">%1$s 未說明繪製什麼：請新增 %2$s points vertices=1000 blend=add</string>
@@ -1685,7 +1645,6 @@
 	<string name="said_not_sound_shader">%1$s 不是著色器；請指定一個向每個像素寫入取樣的著色器</string>
 	<string name="said_makes_no_sound">%1$s 沒有定義 %2$s，因此不發聲</string>
 	<string name="said_sound_has_sound">聲音本身沒有聲音，請移除該行</string>
-	<string name="said_sound_has_ask">聲音沒有按鈕，請移除 se ask</string>
 	<string name="said_sound_has_pass">聲音總是每次繪製 256 個取樣，請移除 se pass</string>
 	<string name="said_sound_has_output">聲音的數值格式固定且從零開始，請移除 se output</string>
 	<string name="said_sound_whole">%1$s 繪製整數，不發聲，請在其中寫 out vec4</string>

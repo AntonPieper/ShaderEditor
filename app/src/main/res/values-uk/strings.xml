@@ -181,7 +181,6 @@
 	<string name="date_time">Рік, місяць, день і час у секундах</string>
 	<string name="daytime">Година, хвилина і секунди</string>
 	<string name="start_random">Випадкове значення від 0,0 до 1,0, ініціалізується під час завантаження</string>
-	<string name="can_save">Чи можна тут зберігати й відкривати стани: 1 або 0</string>
 	<string name="screen_in_pixels">Розмір усього зображення в пікселях, і в меншому проході теж</string>
 	<string name="screen_turn">Як повернуто екран: від 0 до 3 чвертей оберту</string>
 	<string name="is_wallpaper">Чи працює шейдер як живі шпалери: 1 або 0</string>
@@ -1349,40 +1348,6 @@
 	<string name="states_not_taken">Стан не прийнято: %1$s</string>
 	<string name="said_state_damaged">стан у ньому пошкоджено</string>
 	<string name="said_no_state_to_send">шейдер не працює, або в цьому стані немає зображення, яке до нього підходить</string>
-	<string name="state_save">Зберегти стан</string>
-	<string name="state_open">Відкрити стан…</string>
-	<string name="state_saved">«%s» збережено</string>
-	<string name="state_in_example">Приклади не можна змінити</string>
-	<string name="state_no_place">Поруч із «%s» нічого не можна зберегти</string>
-	<string name="state_phone_full">Не збережено: на телефоні немає місця</string>
-	<string name="state_not_saved">Не збережено: %s</string>
-	<string name="state_not_running">Не збережено: %s не запущено</string>
-	<string name="state_before">До цього</string>
-	<string name="state_unsaved">Не збережено · %s</string>
-	<string name="state_opened">%s відкрито</string>
-	<string name="state_saved_from">%1$s, збережено з %2$s</string>
-	<string name="state_nothing_saved">Збережених станів поки немає</string>
-	<string name="state_not_from_title">Не від цього шейдера</string>
-	<string name="state_not_from">«%1$s» збережено з %2$s, і тут воно не може працювати.</string>
-	<string name="state_no_fit_title">%s не підходить</string>
-	<string name="state_unreadable_title">Не вдається прочитати %s</string>
-	<string name="state_newer_title">Збережено новішою версією</string>
-	<string name="state_not_opened_title">Не вдається відкрити %s</string>
-	<string name="state_not_kept">Не вдалося зберегти те, що працює зараз, тому нічого не відкрито.</string>
-	<string name="state_not_kept_full">Не вдалося зберегти те, що працює зараз: на телефоні немає місця. Нічого не відкрито.</string>
-	<string name="state_not_read">Не вдалося прочитати файл. Можливо, його переміщено або видалено.</string>
-	<string name="state_none">У цьому файлі немає збереженого стану шейдера.</string>
-	<string name="state_damaged">Цей стан пошкоджено або обрізано. Його не можна відкрити.</string>
-	<string name="state_newer">Цей стан збережено новішою версією Shader Editor. Оновіть застосунок, щоб відкрити його.</string>
-	<string name="state_too_large">Цей стан завеликий для пам’яті цього пристрою.</string>
-	<string name="state_device">Цей пристрій не може скопіювати текстури, які пам’ятає цей шейдер.</string>
-	<string name="state_other_shader">Цей стан від іншого шейдера або від іншої версії цього: вони різняться в %1$s.</string>
-	<string name="state_other_target">Цей стан не підходить: %1$s під час збереження — %2$s, а зараз — %3$s.</string>
-	<string name="state_saved_upright">%s: збережено, коли телефон був у вертикальному положенні. Поверніть його вертикально, щоб відкрити.</string>
-	<string name="state_saved_sideways">%s: збережено, коли телефон був у горизонтальному положенні. Поверніть його горизонтально, щоб відкрити.</string>
-	<string name="state_overtaken">Перш ніж цей стан, було відкрито щось інше.</string>
-	<string name="state_no_shader">Цей шейдер не запускається, тому стан не можна відкрити.</string>
-	<string name="state_started_anew">Цей пристрій не зміг відновити стан. Шейдер почався заново.</string>
 	<!-- SaidWords: what the app finds in a shader or cannot give it -->
 	<string name="said_unset_type">%1$s не задається, бо тип не підходить; вбудована змінна оголошена так: %2$s</string>
 	<string name="said_reads_zero">Значення %1$s нічим не задається, тому воно дорівнює 0</string>
@@ -1432,8 +1397,6 @@
 	<string name="said_text_has_no">У тексту немає %1$s=; приберіть це або напишіть as=glsl, якщо %2$s — шейдер</string>
 	<string name="said_text_needs_300">%1$s читається як текст, для цього потрібен #version 300 es</string>
 	<string name="said_text_past_device">У %1$s рядків: %2$s, у найдовшому символів: %3$s. Цей пристрій читає текст щонайбільше %4$s на %4$s і %5$s місць</string>
-	<string name="said_ask_no_pass">%1$s не є шейдером, який можна прочитати, тому дотик тут нічого не зберігає й не відкриває</string>
-	<string name="said_ask_size">%1$s має малювати один піксель у кожному кадрі, тому дотик тут нічого не зберігає й не відкриває; напишіть у ньому лише #pragma se pass size=1x1</string>
 	<string name="said_no_listing">це сховище не вміє показувати вміст папок</string>
 	<string name="said_read_only_storage">це сховище доступне лише для читання</string>
 	<string name="said_read_only_folder">ця папка доступна лише для читання</string>
@@ -1706,8 +1669,6 @@
 	<string name="said_loop_twice">%1$s названо двічі, але ходить по черзі один раз; щоб виконувати його 2 рази за коло, напишіть там #pragma se pass steps=2</string>
 	<string name="said_sound_needs">#pragma se sound потрібен шейдер, що створює звук, наприклад #pragma se sound \"Song.frag\"</string>
 	<string name="said_sound_only_path">#pragma se sound приймає лише шлях, приберіть %1$s</string>
-	<string name="said_ask_needs">#pragma se ask потрібен прохід з одного пікселя, що каже, що під пальцем, наприклад #pragma se ask \"ask.frag\"</string>
-	<string name="said_ask_only_path">#pragma se ask приймає лише шлях, приберіть %1$s</string>
 	<string name="said_draw_later_key">%1$s= з’явиться в пізнішій версії, ця малює vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw потрібно спершу вказати, що малювати: одне з %1$s, наприклад #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw потрібна кількість вершин, наприклад #pragma se draw %1$s vertices=1000 blend=add</string>
@@ -1734,6 +1695,7 @@
 	<string name="said_repeated_key">Ключ %1$s повторюється, напишіть його один раз</string>
 	<string name="said_bad_choice">Неприпустиме %1$s=%2$s, використовуйте %1$s=%3$s</string>
 	<string name="said_bad_keep">Неприпустимо: keep=%1$s, використовуйте keep=yes або keep=shared</string>
+	<string name="said_ask_gone">se ask прибрано: приберіть рядок. Позначене keep=yes зберігається саме</string>
 	<string name="said_bad_wrap">Неприпустиме wrap=%1$s, використовуйте wrap=MODE або wrap=MODE,MODE, де MODE: %2$s</string>
 	<string name="said_write_path">Неприпустимий шлях %1$s, напишіть у подвійних лапках, наприклад \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se не можна переносити через \\, напишіть директиву в один рядок</string>
@@ -1771,7 +1733,6 @@
 	<string name="said_one_pass_line">Лише один #pragma se pass на файл, об’єднайте з тим, що в рядку %1$s</string>
 	<string name="said_one_draw_line">Лише один #pragma se draw на файл, об’єднайте з тим, що в рядку %1$s</string>
 	<string name="said_one_sound_line">Лише один #pragma se sound, приберіть цей або той, що в рядку %1$s</string>
-	<string name="said_one_ask_line">Лише один #pragma se ask, приберіть цей або той, що в рядку %1$s</string>
 	<string name="said_one_loop_line">Лише один #pragma se loop на файл, файл входить в один цикл; об’єднайте з тим, що в рядку %1$s</string>
 	<string name="said_format_tried_half">format=%1$s потребує пристрою, що малює в half-float-текстури, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s потребує пристрою, що малює в текстури 32-bit float, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
@@ -1805,7 +1766,6 @@
 	<string name="said_tiles_fps">Прохід і його плитки малюються разом, напишіть fps=%1$s і в %2$s</string>
 	<string name="said_target_in_fragment">Ціль проходу задається в його фрагментному шейдері, перенесіть цей рядок у %1$s</string>
 	<string name="said_sound_in_fragment">Звук шейдера називається в його фрагментному шейдері, перенесіть цей рядок у %1$s</string>
-	<string name="said_ask_in_fragment">Прохід se ask називається у фрагментному шейдері, перенесіть цей рядок у %1$s</string>
 	<string name="said_loop_in_fragment">Цикл проходу задається в його фрагментному шейдері, перенесіть цей рядок у %1$s</string>
 	<string name="said_not_vertex">не визначає %1$s і не може бути вершинним шейдером %2$s</string>
 	<string name="said_says_no_draw">%1$s не каже, що малює: додайте %2$s points vertices=1000 blend=add</string>
@@ -1815,7 +1775,6 @@
 	<string name="said_not_sound_shader">%1$s не шейдер; назвіть той, що пише відлік у кожен піксель</string>
 	<string name="said_makes_no_sound">%1$s не визначає %2$s і не видає звуку</string>
 	<string name="said_sound_has_sound">У звуку немає власного звуку, приберіть рядок</string>
-	<string name="said_sound_has_ask">У звуку немає кнопок, приберіть se ask</string>
 	<string name="said_sound_has_pass">Звук завжди малюється по 256 відліків, приберіть se pass</string>
 	<string name="said_sound_has_output">Звук завжди з тих самих чисел і починається ні з чого, приберіть se output</string>
 	<string name="said_sound_whole">%1$s малює цілі числа і не видає звуку, напишіть там out vec4</string>

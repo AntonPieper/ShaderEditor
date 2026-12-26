@@ -44,7 +44,6 @@ record PassSource(
 		Target target,
 		Map<Integer, HostDirective.Output> said,
 		HostDirectives.Reference sound,
-		HostDirectives.Reference ask,
 		List<HostDirectives.Reference> references,
 		List<ProjectDiagnostic> diagnostics,
 		ProjectPath unread,
