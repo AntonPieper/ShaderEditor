@@ -49,6 +49,8 @@ public class KeepTest extends StateFixture {
 		private boolean fails;
 		private Runnable onWrite = () -> {
 		};
+		// Nothing can be written, but a rename needs no room.
+		private boolean full;
 		private int writes;
 		private int reads;
 
@@ -77,7 +79,7 @@ public class KeepTest extends StateFixture {
 				@NonNull KeptStore.Bytes of) throws IOException {
 			++writes;
 			onWrite.run();
-			if (fails) {
+			if (fails || full) {
 				throw new IOException("full");
 			}
 			for (var one : values.entrySet()) {
@@ -250,6 +252,8 @@ public class KeepTest extends StateFixture {
 		var painted = write("rgba8", 4 * 2, completed());
 		leave();
 		startApp(kept("rgba8"), 1);
+		// Drawn again, which the device of the tests does not.
+		device.texels.put(completed(), painted);
 		storage.fails = true;
 		engine.restart();
 		beginAnew(3);
@@ -258,6 +262,7 @@ public class KeepTest extends StateFixture {
 		engine.undoRestart();
 		frame();
 		assertPainted(painted);
+		device.texels.put(completed(), painted);
 		engine.restart();
 		beginAnew(3);
 		settle();
@@ -268,6 +273,55 @@ public class KeepTest extends StateFixture {
 		engine.undoRestart();
 		frame();
 		assertPainted(painted);
+	}
+
+	@Test
+	public void undoBringsBackWhatAFullPhoneCouldNotTake()
+			throws Exception {
+		// Never written, and written once in an older state.
+		for (boolean older : new boolean[]{false, true}) {
+			storage.full = false;
+			storage.stored = Map.of();
+			storage.aside = Map.of();
+			startApp(kept("rgba8"), 1);
+			if (older) {
+				write("rgba8", 4 * 2, completed());
+				leave();
+				startApp(kept("rgba8"), 1);
+			}
+			storage.full = true;
+			var painted = write("rgba8", 4 * 2, completed());
+			painted[0] = 77 / 255f;
+			engine.restart();
+			beginAnew(3);
+			// The second one leaves it to the first.
+			engine.restart(true);
+			beginAnew(3);
+			engine.undoRestart();
+			frame();
+			assertPainted(painted);
+			// And it is kept once there is room.
+			storage.full = false;
+			device.texels.put(completed(), painted);
+			leave();
+			startApp(kept("rgba8"), 1);
+			assertPainted(painted);
+		}
+	}
+
+	@Test
+	public void undoOfWhatWasNotWrittenHasTheNamesOfNow() throws Exception {
+		var bytes = new byte[]{1};
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		storage.full = true;
+		storage.onWrite = keep::done;
+		keep.take(keep.nextLook(), 0, Map.of("a.frag\nc", bytes), false);
+		assertTrue(keep.restart(false));
+		keep.renamed(ProjectPath.of("a.frag"), ProjectPath.of("b.frag"));
+		assertTrue(keep.back());
+		assertArrayEquals(bytes, keep.get("b.frag\nc"));
+		assertNull(keep.get("a.frag\nc"));
 	}
 
 	@Test
@@ -676,7 +730,7 @@ public class KeepTest extends StateFixture {
 			while (loader.getState() != Thread.State.WAITING) {
 				Thread.yield();
 			}
-			keep.restart();
+			assertTrue(keep.restart(false));
 			held.countDown();
 			loader.join();
 			settle();
@@ -684,6 +738,10 @@ public class KeepTest extends StateFixture {
 			Thread.setDefaultUncaughtExceptionHandler(before);
 		}
 		assertNull(crash.get());
+		// It never went aside: Undo reads it again.
+		storage.bytesFail = false;
+		assertTrue(keep.back());
+		assertArrayEquals(new byte[]{1}, keep.get("a\n"));
 	}
 
 	@Test

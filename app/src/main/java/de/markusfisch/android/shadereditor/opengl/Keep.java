@@ -56,6 +56,11 @@ public final class Keep {
 		NOTHING, FIRST, AGAIN
 	}
 
+	// What was kept as the storage could not take it, and the bytes it lacks.
+	private record Unwritten(@NonNull Map<String, KeptStore.Value> values,
+			@NonNull Map<KeptStore.Value, byte[]> held) {
+	}
+
 	/** A picture (ShaderEngine.setPlan) of a shader that can keep. */
 	public interface Holder {
 		@NonNull
@@ -97,6 +102,10 @@ public final class Keep {
 	// Until that is done nothing is written over it. On DISK only.
 	@NonNull
 	private Aside aside = Aside.NOTHING;
+	// What aside in the storage would have, had it been written: only here,
+	// until Undo or another Restart. On DISK only.
+	@Nullable
+	private Unwritten lost;
 	// Of the looks begun, the newest that was taken.
 	private int looks;
 	private int taken;
@@ -353,6 +362,11 @@ public final class Keep {
 			}
 			synchronized (this) {
 				--restarting;
+				if (!stays) {
+					lost = unwritten && values != null
+							? new Unwritten(new LinkedHashMap<>(values),
+									new HashMap<>(held)) : null;
+				}
 				// Null where a load before this one failed.
 				if (values != null) {
 					values.clear();
@@ -362,7 +376,7 @@ public final class Keep {
 				// One that is still to be done has the painting.
 				aside = aside == Aside.FIRST || !stays
 						? Aside.FIRST : Aside.AGAIN;
-				unwritten = true;
+				unwritten = values != null;
 			}
 			write();
 			takeBack(Said.Kind.KEEP_DAMAGED);
@@ -398,19 +412,32 @@ public final class Keep {
 			try {
 				storage.back();
 			} catch (IOException e) {
-				set(Said.of(Said.Kind.KEEP_NOT_WRITTEN));
-				return false;
+				// Nothing went aside where nothing was ever written.
+				if (lost == null) {
+					set(Said.of(Said.Kind.KEEP_NOT_WRITTEN));
+					return false;
+				}
 			}
 		}
 		aside = Aside.NOTHING;
+		var lost = this.lost;
+		this.lost = null;
 		synchronized (this) {
 			// They are read anew.
 			undoable = false;
-			values = null;
+			values = lost != null ? lost.values : null;
 			unread = false;
 			held.clear();
-			unwritten = false;
+			unwritten = lost != null;
+			if (lost != null) {
+				held.putAll(lost.held);
+			}
 			pause = SHORTEST_NS;
+		}
+		if (lost != null) {
+			// Undo does not wait for that.
+			DISK.execute(this::write);
+			return true;
 		}
 		// What could not be written is not wanted anymore.
 		takeBack(Said.Kind.KEEP_NOT_WRITTEN);
@@ -497,6 +524,10 @@ public final class Keep {
 				if (values != null) {
 					values = KeptStore.renamed(values, from, to);
 					unwritten = true;
+				}
+				if (lost != null) {
+					lost = new Unwritten(KeptStore.renamed(lost.values,
+							from, to), lost.held);
 				}
 				running = KeptStore.renamed(running, from, to);
 			}
