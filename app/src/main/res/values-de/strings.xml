@@ -1659,7 +1659,7 @@
 	<string name="said_makes_no_sound">%1$s definiert kein %2$s und macht deshalb keinen Ton</string>
 	<string name="said_sound_has_sound">Ein Ton hat selbst keinen Ton, entferne die Zeile</string>
 	<string name="said_sound_has_ask">Ein Ton hat keine Knöpfe, entferne se ask</string>
-	<string name="said_sound_has_pass">Ein Ton wird immer in 256 Samples gezeichnet, entferne se pass</string>
+	<string name="said_sound_has_pass">Ein Ton wird immer in Blöcken zu 256 Samples gezeichnet, entferne se pass</string>
 	<string name="said_sound_has_output">Ein Ton besteht immer aus denselben Zahlen und beginnt mit keinen, entferne se output</string>
 	<string name="said_sound_whole">%1$s zeichnet ganze Zahlen und macht keinen Ton, schreib dort out vec4</string>
 	<string name="said_sound_has_loop">Ein Ton wechselt sich nicht ab, entferne se loop</string>
@@ -1704,14 +1704,14 @@
 	<string name="said_one_per_output">Nur ein #pragma se output je Ausgabe, führe es in das in Zeile %1$s zusammen</string>
 	<string name="said_whole_is_format">Bei ganzen Zahlen ist der Typ das Format, entferne format=</string>
 	<string name="said_no_block_at_include">In einer Zeile mit #include sind keine Blockkommentare erlaubt, nimm einen //-Kommentar am Ende</string>
-	<string name="said_include_literal">#include braucht einen wörtlichen \"relativen/Pfad\", Makros werden nicht aufgelöst: %1$s</string>
+	<string name="said_include_literal">#include braucht wörtlich \"relative/path\", Makros werden nicht aufgelöst: %1$s</string>
 	<string name="said_include_no_quote">Beim Include-Pfad fehlt das schließende Anführungszeichen</string>
 	<string name="said_include_no_angle">Beim Include-Pfad fehlt das schließende ></string>
 	<string name="said_include_after">Unerwarteter Text nach dem Include-Pfad: %1$s</string>
 	<string name="said_include_cycle">Include-Kreis: %1$s</string>
 	<string name="said_include_depth">Includes sind tiefer verschachtelt als die Grenze von %1$s</string>
 	<string name="said_include_expansions">Includes werden öfter eingefügt als die Grenze von %1$s</string>
-	<string name="said_looks_in">%1$s (&lt;...> sucht in lib/ des Projektordners, dem obersten, markiert durch %2$s)</string>
+	<string name="said_looks_in">%1$s (&lt;...> sucht in lib/ des Projektordners, des obersten, markiert durch %2$s)</string>
 	<string name="said_looks_in_folder">%1$s (&lt;...> sucht in lib/ des Projektordners %2$s, markiert durch %3$s)</string>
 	<string name="said_looked_for">%1$s wird in lib/ des Projektordners gesucht. %2$s</string>
 	<string name="said_no_own_folder">Dieser Shader hat noch keinen eigenen Ordner: „Bibliothek hinzufügen“ legt einen an, wo der Speicher Dateien verschieben kann</string>

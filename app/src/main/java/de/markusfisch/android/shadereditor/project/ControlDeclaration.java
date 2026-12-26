@@ -112,7 +112,8 @@ final class ControlDeclaration {
 				}
 			}
 			return bad() ? null : new Control(here.file(), at.line(),
-					here.line(), Control.TIME, name("Speed"), Control.Kind.SPEED, min, max,
+					here.line(), Control.TIME, name("Speed"),
+							Control.Kind.SPEED, min, max,
 					List.of(), List.of(1.0), null, null);
 		}
 
@@ -139,7 +140,8 @@ final class ControlDeclaration {
 				Integer author = whole(value);
 				if (author != null && (author < 0 ||
 						author >= choices.size())) {
-					atDeclaration(Said.of(Said.Kind.NO_CHOICE, author, choices.size() - 1));
+					atDeclaration(Said.of(Said.Kind.NO_CHOICE, author,
+							choices.size() - 1));
 				}
 				return finish(m, Control.Kind.CHOICE, 0, choices.size() - 1,
 						choices, author == null ? null
@@ -163,7 +165,8 @@ final class ControlDeclaration {
 			}
 			if (author != null && !bad() && (author.get(0) < min ||
 					author.get(0) > max)) {
-				atDeclaration(Said.of(Said.Kind.OUTSIDE_RANGE, value, text(min), text(max)));
+				atDeclaration(Said.of(Said.Kind.OUTSIDE_RANGE, value, text(min),
+						text(max)));
 			}
 			return finish(m, flat ? Control.Kind.FLOAT : Control.Kind.INT,
 					min != null ? min : 0, max != null ? max : 0, List.of(),
@@ -175,7 +178,8 @@ final class ControlDeclaration {
 				Control.Span statement, Control.Span value) {
 			String constant = m.group(3);
 			return bad() || author == null ? null : new Control(here.file(),
-					at.line(), here.line(), constant, name(Control.nameOf(constant)),
+					at.line(), here.line(), constant,
+							name(Control.nameOf(constant)),
 					kind, min, max, choices, author, statement, value);
 		}
 
@@ -191,7 +195,8 @@ final class ControlDeclaration {
 		private boolean range(double min, double max, boolean whole) {
 			double most = whole ? Integer.MAX_VALUE : Float.MAX_VALUE;
 			if (min >= max) {
-				atPragma(Said.of(Said.Kind.MIN_BELOW_MAX, text(min), text(max)));
+				atPragma(Said.of(Said.Kind.MIN_BELOW_MAX, text(min),
+						text(max)));
 			} else if (Math.abs(min) > most || Math.abs(max) > most) {
 				atPragma(Said.of(whole ? Said.Kind.FITS_INT
 						: Said.Kind.FITS_FLOAT));

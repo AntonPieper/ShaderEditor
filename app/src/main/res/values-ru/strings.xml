@@ -1741,7 +1741,7 @@
 	<string name="said_sound_all_heard">Звук не может читать всё услышанное; предыдущий блок отсчётов это se input self frame=previous</string>
 	<string name="said_sound_hears_it">Звук не может читать %1$s: это услышало бы его; читайте в проходе картинки</string>
 	<string name="said_sound_no_camera_it">Звук не может читать камеру, уберите её</string>
-	<string name="said_sound_no_passes">Звук читает картинки, но не проходы; предыдущий блок отсчётов это se input self frame=previous</string>
+	<string name="said_sound_no_passes">Звук читает изображения, но не проходы; предыдущий блок отсчётов это se input self frame=previous</string>
 	<string name="said_is_model">%1$s это модель, эта версия их пока не использует; входом она быть не может</string>
 	<string name="said_without_quotes">%1$s (%2$s читается без кавычек)</string>
 	<string name="said_neither">%1$s не изображение (PNG, JPEG) и не текст</string>
@@ -1811,7 +1811,7 @@
 	<string name="said_path_vcs">Путь внутри папки системы контроля версий: %1$s</string>
 	<string name="said_only_time">control может быть только uniform float time, для другого значения напишите константу: const float NAME = 0.5;</string>
 	<string name="said_control_followed">После #pragma se control на следующей строке нужно объявление, напишите так: const float NAME = 0.5;</string>
-	<string name="said_control_line">control это отдельная строка: const float, int или vec3 из простых чисел, напишите так: const float NAME = 0.5;</string>
+	<string name="said_control_line">control это отдельная строка: const float, int или vec3 из обычных чисел, напишите так: const float NAME = 0.5;</string>
 	<string name="said_time_no_choices">choices= не применимо к time, напишите min= и max=</string>
 	<string name="said_time_needs_range">time нужны min= и max=, например #pragma se control min=0 max=2</string>
 	<string name="said_time_min">min=%1$s у time должно быть не меньше 0</string>
@@ -1831,8 +1831,8 @@
 	<string name="said_value_too_large">Значение %1$s слишком велико для float</string>
 	<string name="said_int_value">Значение int-control это целое десятичное число, например 3, а не \'%1$s\'</string>
 	<string name="said_int_no_fit">Значение %1$s не помещается в int</string>
-	<string name="said_colour_form">Значение цвета это vec3(r, g, b) или vec3(v) из простых чисел, например vec3(0.5, 0.6, 0.8), а не \'%1$s\'</string>
-	<string name="said_no_number">\'%1$s\' не число, напишите простое число, например 0.5</string>
+	<string name="said_colour_form">Значение цвета это vec3(r, g, b) или vec3(v) из обычных чисел, например vec3(0.5, 0.6, 0.8), а не \'%1$s\'</string>
+	<string name="said_no_number">\'%1$s\' не число, напишите обычное число, например 0.5</string>
 	<string name="said_colour_part">Компонент цвета от 0 до 1, а не %1$s</string>
 	<string name="describe">Описать</string>
 	<string name="description_change">Изменить описание</string>

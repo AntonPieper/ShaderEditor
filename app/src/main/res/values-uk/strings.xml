@@ -1741,7 +1741,7 @@
 	<string name="said_sound_all_heard">Звук не може читати все почуте; попередній блок відліків це se input self frame=previous</string>
 	<string name="said_sound_hears_it">Звук не може читати %1$s: це почуло б його; читайте в проході картинки</string>
 	<string name="said_sound_no_camera_it">Звук не може читати камеру, приберіть її</string>
-	<string name="said_sound_no_passes">Звук читає картинки, але не проходи; попередній блок відліків це se input self frame=previous</string>
+	<string name="said_sound_no_passes">Звук читає зображення, але не проходи; попередній блок відліків це se input self frame=previous</string>
 	<string name="said_is_model">%1$s це модель, ця версія їх ще не використовує; входом вона бути не може</string>
 	<string name="said_without_quotes">%1$s (%2$s читається без лапок)</string>
 	<string name="said_neither">%1$s не зображення (PNG, JPEG) і не текст</string>
@@ -1785,10 +1785,10 @@
 	<string name="said_include_cycle">Цикл include: %1$s</string>
 	<string name="said_include_depth">Include вкладені глибше за межу %1$s</string>
 	<string name="said_include_expansions">Include розгортаються частіше за межу %1$s</string>
-	<string name="said_looks_in">%1$s (&lt;...> шукає в lib/ теки проєкту, верхньої, позначеної %2$s)</string>
-	<string name="said_looks_in_folder">%1$s (&lt;...> шукає в lib/ теки проєкту %2$s, позначеної %3$s)</string>
-	<string name="said_looked_for">%1$s шукається в lib/ теки проєкту. %2$s</string>
-	<string name="said_no_own_folder">У цього шейдера ще немає власної теки: «Додати бібліотеку» створить її там, де сховище вміє переміщати файли</string>
+	<string name="said_looks_in">%1$s (&lt;...> шукає в lib/ папки проєкту, верхньої, позначеної %2$s)</string>
+	<string name="said_looks_in_folder">%1$s (&lt;...> шукає в lib/ папки проєкту %2$s, позначеної %3$s)</string>
+	<string name="said_looked_for">%1$s шукається в lib/ папки проєкту. %2$s</string>
+	<string name="said_no_own_folder">У цього шейдера ще немає власної папки: «Додати бібліопапку» створить її там, де сховище вміє переміщати файли</string>
 	<string name="said_version_in_include">#version пишеться в запущеному шейдері, а не в підключуваному файлі</string>
 	<string name="said_pragma_once">#pragma once не підтримується, використовуйте include guard: #ifndef NAME, #define NAME, #endif</string>
 	<string name="said_source_too_large">Зібраний вихідний код більший за межу (%1$s байт)</string>
@@ -1804,14 +1804,14 @@
 	<string name="said_path_absolute">Шлях абсолютний: %1$s</string>
 	<string name="said_path_drive">У шляху є літера диска: %1$s</string>
 	<string name="said_path_uri">Це URI, а не шлях проєкту: %1$s</string>
-	<string name="said_path_leaves">Шлях виходить за межі теки проєкту: %1$s</string>
+	<string name="said_path_leaves">Шлях виходить за межі папки проєкту: %1$s</string>
 	<string name="said_path_leaves_lib">Шлях виходить за межі lib/: %1$s</string>
-	<string name="said_path_folder">Шлях називає теку проєкту, а не файл: %1$s</string>
+	<string name="said_path_folder">Шлях називає папку проєкту, а не файл: %1$s</string>
 	<string name="said_path_folder_lib">Шлях називає lib/, а не файл: %1$s</string>
-	<string name="said_path_vcs">Шлях усередині теки системи контролю версій: %1$s</string>
+	<string name="said_path_vcs">Шлях усередині папки системи контролю версій: %1$s</string>
 	<string name="said_only_time">control може бути лише uniform float time, для іншого значення напишіть константу: const float NAME = 0.5;</string>
 	<string name="said_control_followed">Після #pragma se control у наступному рядку потрібне оголошення, напишіть так: const float NAME = 0.5;</string>
-	<string name="said_control_line">control це окремий рядок: const float, int або vec3 з простих чисел, напишіть так: const float NAME = 0.5;</string>
+	<string name="said_control_line">control це окремий рядок: const float, int або vec3 зі звичайних чисел, напишіть так: const float NAME = 0.5;</string>
 	<string name="said_time_no_choices">choices= не стосується time, напишіть min= і max=</string>
 	<string name="said_time_needs_range">time потрібні min= і max=, наприклад #pragma se control min=0 max=2</string>
 	<string name="said_time_min">min=%1$s у time має бути щонайменше 0</string>
@@ -1831,8 +1831,8 @@
 	<string name="said_value_too_large">Значення %1$s завелике для float</string>
 	<string name="said_int_value">Значення int-control це ціле десяткове число, наприклад 3, а не \'%1$s\'</string>
 	<string name="said_int_no_fit">Значення %1$s не вміщається в int</string>
-	<string name="said_colour_form">Значення кольору це vec3(r, g, b) або vec3(v) з простих чисел, наприклад vec3(0.5, 0.6, 0.8), а не \'%1$s\'</string>
-	<string name="said_no_number">\'%1$s\' не число, напишіть просте число, наприклад 0.5</string>
+	<string name="said_colour_form">Значення кольору це vec3(r, g, b) або vec3(v) зі звичайних чисел, наприклад vec3(0.5, 0.6, 0.8), а не \'%1$s\'</string>
+	<string name="said_no_number">\'%1$s\' не число, напишіть звичайне число, наприклад 0.5</string>
 	<string name="said_colour_part">Компонента кольору від 0 до 1, а не %1$s</string>
 	<string name="describe">Описати</string>
 	<string name="description_change">Змінити опис</string>

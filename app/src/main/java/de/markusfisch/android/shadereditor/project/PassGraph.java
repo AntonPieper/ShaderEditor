@@ -217,11 +217,13 @@ final class PassGraph {
 			}
 			if (of.problem != null || !of.entryPoint) {
 				error(said.file(), said.line(), of.problem != null ? of.problem
-						: Said.of(Said.Kind.NO_PASS_SIZE, file.toString(), of.language.entryPoint()));
+						: Said.of(Said.Kind.NO_PASS_SIZE, file.toString(),
+								of.language.entryPoint()));
 				continue;
 			}
 			node.sized = of;
-			link(sizes, node, of, said.file(), said.line(), Said.Kind.LINK_SIZED);
+			link(sizes, node, of, said.file(), said.line(),
+					Said.Kind.LINK_SIZED);
 		}
 		isAcyclic(sizes, Said.Kind.SIZE_CYCLE, false);
 	}
@@ -265,7 +267,9 @@ final class PassGraph {
 			if (known) {
 				continue;
 			} else if (speed != null && control.kind() == Control.Kind.SPEED) {
-				error(control.file(), control.line(), Said.of(Said.Kind.TIME_CONTROL_TWICE, speed.file().toString(), speed.line()));
+				error(control.file(), control.line(),
+						Said.of(Said.Kind.TIME_CONTROL_TWICE,
+						speed.file().toString(), speed.line()));
 				continue;
 			}
 			controls.add(control);
@@ -319,7 +323,8 @@ final class PassGraph {
 			String name = file.getFileName();
 			String stem = name.contains(".")
 					? name.substring(0, name.lastIndexOf('.')) : name;
-			error(draw.file(), draw.line(), Said.of(Said.Kind.DRAW_IN_VERTEX, node.language.directive("draw"), stem));
+			error(draw.file(), draw.line(), Said.of(Said.Kind.DRAW_IN_VERTEX,
+					node.language.directive("draw"), stem));
 		}
 		addInputs(node, node.source.inputs());
 		vertex(node);
@@ -353,8 +358,10 @@ final class PassGraph {
 		int from = PassOutputs.start(drawn, name);
 		if (from < 0) {
 			error(said.file(), said.line(), name != null
-					? Said.of(Said.Kind.NO_OUTPUT_NAMED, initial.toString(), PassOutputs.list(drawn), name)
-					: Said.of(Said.Kind.NO_OUTPUT_TO_START, initial.toString(), PassOutputs.list(drawn)));
+					? Said.of(Said.Kind.NO_OUTPUT_NAMED, initial.toString(),
+							PassOutputs.list(drawn), name)
+					: Said.of(Said.Kind.NO_OUTPUT_TO_START, initial.toString(),
+							PassOutputs.list(drawn)));
 			return;
 		}
 		node.starts.add(new Start(said, location, shader, from, initial));
@@ -378,7 +385,8 @@ final class PassGraph {
 	private void addInputs(Node node, List<HostDirective.Input> inputs) {
 		for (HostDirective.Input input : inputs) {
 			if (input.uniform().equals(HostDirective.TILES)) {
-				error(input.file(), input.line(), Said.of(Said.Kind.TILES_NAME, input.uniform()));
+				error(input.file(), input.line(), Said.of(Said.Kind.TILES_NAME,
+						input.uniform()));
 				continue;
 			}
 			// Each is resolved and told on its own.
@@ -405,7 +413,9 @@ final class PassGraph {
 				if (resolved(same) && resolved(edge) &&
 						!sameRead(same, edge)) {
 					HostDirective.Input first = same.input;
-					error(input.file(), input.line(), Said.of(Said.Kind.INPUT_TWICE, input.uniform(), first.file().toString(), first.line()));
+					error(input.file(), input.line(),
+							Said.of(Said.Kind.INPUT_TWICE, input.uniform(),
+							first.file().toString(), first.line()));
 				}
 				continue;
 			}
@@ -447,13 +457,15 @@ final class PassGraph {
 		}
 		ProjectPath file = said.tiles();
 		if (ShaderLanguage.passFile(file).equals(node.file)) {
-			error(said.file(), said.line(), Said.of(Said.Kind.OWN_TILES, file.toString()));
+			error(said.file(), said.line(), Said.of(Said.Kind.OWN_TILES,
+					file.toString()));
 			return;
 		}
 		Node busy = source(file, said.file(), said.line());
 		if (busy == null) {
 			if (pictures.contains(file)) {
-				error(said.file(), said.line(), Said.of(Said.Kind.TILES_PICTURE, file.toString()));
+				error(said.file(), said.line(), Said.of(Said.Kind.TILES_PICTURE,
+						file.toString()));
 			}
 			return;
 		} else if (busy.source == null) {
@@ -462,13 +474,16 @@ final class PassGraph {
 		List<PassOutputs.Output> outputs = busy.source.outputs();
 		int location = PassOutputs.above(outputs, 0);
 		if (location < 0) {
-			error(said.file(), said.line(), Said.of(Said.Kind.TILES_OUTPUTS, file.toString(), PassOutputs.list(outputs)));
+			error(said.file(), said.line(), Said.of(Said.Kind.TILES_OUTPUTS,
+					file.toString(), PassOutputs.list(outputs)));
 		} else if (node.vertex != null) {
-			error(said.file(), said.line(), Said.of(Said.Kind.TILES_VERTEX, node.vertexFile.getFileName()));
+			error(said.file(), said.line(), Said.of(Said.Kind.TILES_VERTEX,
+					node.vertexFile.getFileName()));
 		} else if (node != entry && node.fps() > 0 &&
 				node.fps() != busy.fps()) {
 			// What it marks between two draws of node nobody would see.
-			error(said.file(), said.line(), Said.of(Said.Kind.TILES_FPS, node.fps(), file.toString()));
+			error(said.file(), said.line(), Said.of(Said.Kind.TILES_FPS,
+					node.fps(), file.toString()));
 		}
 		location = Math.max(0, location);
 		node.inputs.add(new Edge(new HostDirective.Input(said.file(),
@@ -544,15 +559,20 @@ final class PassGraph {
 					: node.source.format(output.location());
 		}
 		if (target != null) {
-			error(target.file(), target.line(), Said.of(Said.Kind.TARGET_IN_FRAGMENT, node.file.getFileName()));
+			error(target.file(), target.line(),
+					Said.of(Said.Kind.TARGET_IN_FRAGMENT,
+					node.file.getFileName()));
 		}
 		if (hasError(vertex.diagnostics())) {
 			// Its own errors come first.
 		} else if (!vertex.entryPoint()) {
-			error(file, 0, Said.of(Said.Kind.NOT_VERTEX, language.entryPoint(), node.file.getFileName()));
+			error(file, 0, Said.of(Said.Kind.NOT_VERTEX, language.entryPoint(),
+					node.file.getFileName()));
 		} else if (draw == null) {
 			SourceLocation at = vertex.sourceMap().locate(vertex.head());
-			error(file, at != null ? at.line() : 0, Said.of(Said.Kind.SAYS_NO_DRAW, file.getFileName(), language.directive("draw")));
+			error(file, at != null ? at.line() : 0,
+					Said.of(Said.Kind.SAYS_NO_DRAW, file.getFileName(),
+					language.directive("draw")));
 		} else if (draw.blend() == null) {
 			// Without blend, what is nearer will hide what is behind.
 			error(draw.file(), draw.line(), Said.of(Said.Kind.NEEDS_BLEND));
@@ -568,15 +588,19 @@ final class PassGraph {
 		}
 		HostDirectives.Reference sound = vertex.sound();
 		if (sound != null) {
-			error(sound.file(), sound.line(), Said.of(Said.Kind.SOUND_IN_FRAGMENT, node.file.getFileName()));
+			error(sound.file(), sound.line(),
+					Said.of(Said.Kind.SOUND_IN_FRAGMENT,
+					node.file.getFileName()));
 		}
 		HostDirectives.Reference ask = vertex.ask();
 		if (ask != null) {
-			error(ask.file(), ask.line(), Said.of(Said.Kind.ASK_IN_FRAGMENT, node.file.getFileName()));
+			error(ask.file(), ask.line(), Said.of(Said.Kind.ASK_IN_FRAGMENT,
+					node.file.getFileName()));
 		}
 		HostDirective.Loop loop = vertex.loop();
 		if (loop != null) {
-			error(loop.file(), loop.line(), Said.of(Said.Kind.LOOP_IN_FRAGMENT, node.file.getFileName()));
+			error(loop.file(), loop.line(), Said.of(Said.Kind.LOOP_IN_FRAGMENT,
+					node.file.getFileName()));
 		}
 		addInputs(node, vertex.inputs());
 		for (HostDirectives.Reference reference : vertex.references()) {
@@ -693,7 +717,8 @@ final class PassGraph {
 		}
 		if (!node.source.entryPoint() &&
 				!hasError(node.source.diagnostics())) {
-			error(from.file(), from.line(), Said.of(Said.Kind.MAKES_NO_SOUND, file.toString(), node.language.entryPoint()));
+			error(from.file(), from.line(), Said.of(Said.Kind.MAKES_NO_SOUND,
+					file.toString(), node.language.entryPoint()));
 		}
 		HostDirectives.Reference own = node.source.sound();
 		// Whatever else the file is, as the sound it has none.
@@ -706,14 +731,17 @@ final class PassGraph {
 		}
 		HostDirective.Target target = node.source.target();
 		if (target != null) {
-			error(target.file(), target.line(), Said.of(Said.Kind.SOUND_HAS_PASS));
+			error(target.file(), target.line(),
+					Said.of(Said.Kind.SOUND_HAS_PASS));
 		}
 		// The samples are read as floats.
 		for (HostDirective.Output output : node.source.said().values()) {
-			error(output.file(), output.line(), Said.of(Said.Kind.SOUND_HAS_OUTPUT));
+			error(output.file(), output.line(),
+					Said.of(Said.Kind.SOUND_HAS_OUTPUT));
 		}
 		if (node.source.format(0).whole) {
-			error(from.file(), from.line(), Said.of(Said.Kind.SOUND_WHOLE, file.toString()));
+			error(from.file(), from.line(), Said.of(Said.Kind.SOUND_WHOLE,
+					file.toString()));
 		}
 		HostDirective.Loop loop = node.source.loop();
 		if (loop != null) {
@@ -816,7 +844,8 @@ final class PassGraph {
 			int toy = producer.source.shaderToyLine();
 			error(from, line, toy > 0
 					? Said.of(Said.Kind.TOY_INPUT, source.toString())
-					: Said.of(Said.Kind.NO_ENTRY_INPUT, source.toString(), producer.language.entryPoint()));
+					: Said.of(Said.Kind.NO_ENTRY_INPUT, source.toString(),
+							producer.language.entryPoint()));
 			// In the pass itself, where the offer to convert is.
 			if (toy > 0) {
 				error(source, toy, Said.of(Said.Kind.SHADERTOY_PASS));
@@ -857,12 +886,17 @@ final class PassGraph {
 		} else if (source == null) {
 			return 0;
 		} else if (input.texture() == TextureKind.WHOLE) {
-			error(input.file(), input.line(), Said.of(Said.Kind.PICTURE_NOT_WHOLE, source.toString(), node.language.declaration(TextureKind.FLAT,
+			error(input.file(), input.line(),
+					Said.of(Said.Kind.PICTURE_NOT_WHOLE, source.toString(),
+					node.language.declaration(TextureKind.FLAT,
 						input.uniform())));
 		} else if (pictures.contains(source) && input.frame() != null) {
-			error(input.file(), input.line(), Said.of(Said.Kind.FRAME_ONLY_PASS, source.toString()));
+			error(input.file(), input.line(), Said.of(Said.Kind.FRAME_ONLY_PASS,
+					source.toString()));
 		} else if (pictures.contains(source) && input.output() != null) {
-			error(input.file(), input.line(), Said.of(Said.Kind.OUTPUT_ONLY_PASS_PICTURE, source.toString()));
+			error(input.file(), input.line(),
+					Said.of(Said.Kind.OUTPUT_ONLY_PASS_PICTURE,
+					source.toString()));
 		}
 		return 0;
 	}
@@ -888,7 +922,8 @@ final class PassGraph {
 							producer.file.toString(), names));
 		} else if (only < 0 && !(first && input.source() == null &&
 				input.word() == null)) {
-			error(input.file(), input.line(), Said.of(Said.Kind.NAME_OUTPUT, producer.file.toString(), names));
+			error(input.file(), input.line(), Said.of(Said.Kind.NAME_OUTPUT,
+					producer.file.toString(), names));
 		}
 		return Math.max(0, only);
 	}
@@ -910,7 +945,8 @@ final class PassGraph {
 					if (edge.producer != null && edge.producer != shader &&
 							edge.producer.hasInitial()) {
 						link(initial, shader, edge.producer,
-								edge.input.file(), edge.input.line(), Said.Kind.LINK_READS);
+								edge.input.file(), edge.input.line(),
+										Said.Kind.LINK_READS);
 					}
 				}
 			}
@@ -1004,10 +1040,13 @@ final class PassGraph {
 		boolean goesOn = false;
 		for (Node member : members) {
 			if (member.loop != null) {
-				error(said.file(), said.line(), Said.of(Said.Kind.LOOP_ALREADY, member.file.toString(), member.loop.file().toString(), member.loop.line()));
+				error(said.file(), said.line(), Said.of(Said.Kind.LOOP_ALREADY,
+						member.file.toString(), member.loop.file().toString(),
+						member.loop.line()));
 				return;
 			} else if (member.fps() != node.fps()) {
-				error(said.file(), said.line(), Said.of(Said.Kind.LOOP_SAME_FPS, node.file.toString(), member.file.toString()));
+				error(said.file(), said.line(), Said.of(Said.Kind.LOOP_SAME_FPS,
+						node.file.toString(), member.file.toString()));
 			}
 			member.loop = loop;
 			for (Edge edge : member.inputs) {
@@ -1064,7 +1103,8 @@ final class PassGraph {
 			if (runs > HostDirective.MAX_RUNS) {
 				error(target != null ? target.file() : node.file,
 						target != null ? target.line() : 0,
-						Said.of(Said.Kind.TOO_MANY_RUNS, HostDirective.MAX_RUNS));
+						Said.of(Said.Kind.TOO_MANY_RUNS,
+								HostDirective.MAX_RUNS));
 				return;
 			}
 		}
@@ -1085,7 +1125,9 @@ final class PassGraph {
 					((node.perFrame ? node.drawn() : 0) +
 							(initial.contains(node) ? node.levels() : 0));
 			if (vertices > HostDirective.MAX_VERTICES) {
-				error(draw.file(), draw.line(), Said.of(Said.Kind.TOO_MANY_VERTICES, HostDirective.MAX_VERTICES));
+				error(draw.file(), draw.line(),
+						Said.of(Said.Kind.TOO_MANY_VERTICES,
+						HostDirective.MAX_VERTICES));
 				return;
 			}
 		}

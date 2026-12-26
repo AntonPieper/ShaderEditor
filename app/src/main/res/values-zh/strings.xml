@@ -1643,7 +1643,7 @@
 	<string name="said_signed">%1$s 是 %2$s：整数按无符号存放，请写 out %3$s %1$s;</string>
 	<string name="said_out_and_builtin">%1$s 同时是 out 变量和内置 uniform：请重命名 out 变量</string>
 	<string name="said_output_in_fragment">通道的输出写在其片段着色器中，请将此行移到那里</string>
-	<string name="said_write_output_here">此通道没有 out 变量：请在着色器本身、#if、#ifdef、#ifndef 之外写 #pragma se output</string>
+	<string name="said_write_output_here">此通道没有 out 变量：请在着色器本身中、#if、#ifdef 和 #ifndef 之外写 #pragma se output</string>
 	<string name="said_write_above">此通道的输出有 %1$s：请把 #pragma se output 写在对应输出的正上方</string>
 	<string name="said_one_per_output">每个输出只能有一个 #pragma se output，请合并到第 %1$s 行的那个</string>
 	<string name="said_whole_is_format">整数的类型就是其格式，请移除 format=</string>
