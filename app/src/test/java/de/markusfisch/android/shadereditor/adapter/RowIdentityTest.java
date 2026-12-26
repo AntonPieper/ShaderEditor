@@ -40,25 +40,26 @@ public class RowIdentityTest {
 
 	private RecyclerView list;
 
+	// A search says My shaders again under the examples.
+	@Test
+	public void aHeadingSaidAgainFurtherDownIsNotTheFirst() {
+		NavigationAdapter adapter = shown();
+		adapter.setItems(List.of(heading(), file("a", null)), false, null);
+		long first = adapter.getItemId(0);
+
+		adapter.setItems(List.of(heading(), file("a", null), heading(),
+				file("b", null)), false, null);
+		assertEquals(first, adapter.getItemId(0));
+		assertNotEquals(first, adapter.getItemId(2));
+	}
+
+	private static Item heading() {
+		return new Item("My shaders", null, false, Set.of(), Tap.NOTHING);
+	}
+
 	@Test
 	public void aRowIsTheSameOneAMinuteLaterAndNoOtherIs() {
-		var controller = screens.build(AppCompatActivity.class);
-		controller.get().setTheme(R.style.Theme_ShaderEditor);
-		AppCompatActivity activity = controller.setup().get();
-		NavigationAdapter adapter = new NavigationAdapter(
-				NavigationAdapter.bitmaps(),
-				(NavigationAdapter.Listener) Proxy.newProxyInstance(
-						RowIdentityTest.class.getClassLoader(),
-						new Class<?>[]{NavigationAdapter.Listener.class},
-						(proxy, method, args) -> null));
-		// As the drawer's list is set up.
-		adapter.setHasStableIds(true);
-		list = new RecyclerView(activity);
-		list.setItemAnimator(null);
-		list.setLayoutManager(new LinearLayoutManager(activity));
-		list.setAdapter(adapter);
-		activity.setContentView(list);
-
+		NavigationAdapter adapter = shown();
 		adapter.setItems(List.of(file("a", "1 minute ago"),
 				file("b", "1 minute ago")), false, null);
 		AccessibilityNodeInfoCompat a = node(0);
@@ -75,6 +76,26 @@ public class RowIdentityTest {
 				later.getContentDescription());
 		assertEquals(a.getUniqueId(), later.getUniqueId());
 		assertEquals(b.getUniqueId(), node(2).getUniqueId());
+	}
+
+	private NavigationAdapter shown() {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		AppCompatActivity activity = controller.setup().get();
+		NavigationAdapter adapter = new NavigationAdapter(
+				NavigationAdapter.bitmaps(),
+				(NavigationAdapter.Listener) Proxy.newProxyInstance(
+						RowIdentityTest.class.getClassLoader(),
+						new Class<?>[]{NavigationAdapter.Listener.class},
+						(proxy, method, args) -> null));
+		// As the drawer's list is set up.
+		adapter.setHasStableIds(true);
+		list = new RecyclerView(activity);
+		list.setItemAnimator(null);
+		list.setLayoutManager(new LinearLayoutManager(activity));
+		list.setAdapter(adapter);
+		activity.setContentView(list);
+		return adapter;
 	}
 
 	private AccessibilityNodeInfoCompat node(int position) {
