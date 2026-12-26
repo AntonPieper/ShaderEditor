@@ -395,7 +395,7 @@ final class PassGraph {
 			}
 			// Each is resolved and told on its own.
 			if (input.isSelf() && input.as() == HostDirective.As.TEXT) {
-				error(input.file(), input.line(), notYet(node.file));
+				error(input.file(), input.line(), notYet(input.file()));
 				continue;
 			}
 			Node producer = input.isSelf() ? node : source(input.source(),
