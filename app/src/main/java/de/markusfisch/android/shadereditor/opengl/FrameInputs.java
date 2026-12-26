@@ -27,7 +27,12 @@ final class FrameInputs {
 	boolean touchBegan;
 	float mouseX;
 	float mouseY;
+	// The last lifted of these left since the frame before: they are here
+	// once more.
 	int pointerCount;
+	int lifted;
+	// Whether a finger is still down.
+	boolean down;
 	float offsetX;
 	float offsetY;
 	float startRandom;
@@ -39,9 +44,20 @@ final class FrameInputs {
 	int level;
 	// Whether the app can save and open states of what runs (canSave).
 	boolean canSave;
-	// The finger of a tap is down for the last time, which began over the
-	// build of this number, 0 for none: se ask is read after the frame.
+	// The finger of a tap is here for the last time, which began over the
+	// build of this number, -1 for no tap: se ask is read after the frame.
 	int tap;
+
+	// Appends fingers, x and y as shares of the picture and size, as far
+	// as there is room.
+	void add(@NonNull float[] fingers) {
+		for (int i = 0; i < fingers.length && pointerCount < MAX_POINTERS;
+				i += 3, ++pointerCount) {
+			pointers[pointerCount * 3] = fingers[i] * width;
+			pointers[pointerCount * 3 + 1] = fingers[i + 1] * height;
+			pointers[pointerCount * 3 + 2] = fingers[i + 2];
+		}
+	}
 
 	// Takes a frame of the project render size as a pass of this size
 	// sees it: its resolution, with pixel positions scaled to it.
@@ -67,6 +83,8 @@ final class FrameInputs {
 		mouseX = project.mouseX;
 		mouseY = project.mouseY;
 		pointerCount = project.pointerCount;
+		lifted = project.lifted;
+		down = project.down;
 		for (int i = 0, end = pointerCount * 3; i < end; i += 3) {
 			pointers[i] = project.pointers[i] * sx;
 			pointers[i + 1] = project.pointers[i + 1] * sy;

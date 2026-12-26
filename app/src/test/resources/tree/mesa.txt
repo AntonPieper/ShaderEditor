@@ -17,6 +17,8 @@ case examples/First_steps/GLES_3/main.frag#0 22a7a60aafe6d130 a415abafbd63cad4 a
 rename agrees
 case examples/First_steps/Loop/main.frag#0 d15bce00dd9ea83d 5435685f2fe8498d agrees
 rename agrees
+case examples/First_steps/Menu/main.frag#0 cb44518c11026de5 60d0f0aba6833d17 agrees
+rename agrees
 case examples/First_steps/Plot/main.frag#0 5b048227c4093fad ab3dd54e1005139c agrees
 rename agrees
 case examples/First_steps/Shapes/main.frag#0 fdc349a914f8fb2d 549f5609a5fe72c7 agrees

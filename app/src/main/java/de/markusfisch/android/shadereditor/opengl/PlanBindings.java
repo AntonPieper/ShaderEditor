@@ -20,6 +20,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
@@ -248,7 +249,24 @@ final class PlanBindings {
 					: size;
 			int max = texture.cubemap() ? maxCubemapSize : maxTextureSize;
 			Said invalid = null;
-			if (texture.cubemap() &&
+			// Whole numbers of a picture's input are a text.
+			boolean text = binding.input().texture() == TextureKind.WHOLE;
+			if (text && (side.width() > max || side.height() > max ||
+					(long) side.width() * side.height() >
+							ProjectLimits.DEFAULT.imagePixels())) {
+				if (first.put(texture, binding) == null) {
+					var input = binding.input();
+					errors.add(new ProjectDiagnostic(
+							ProjectDiagnostic.Severity.ERROR, Said.of(
+							Said.Kind.TEXT_PAST_DEVICE, image.toString(),
+							String.valueOf(side.height()),
+							String.valueOf(side.width()), String.valueOf(max),
+							String.valueOf(ProjectLimits.DEFAULT
+									.imagePixels())),
+							input.file(), input.line()));
+				}
+				continue;
+			} else if (texture.cubemap() &&
 					!CubemapStrip.isStrip(size.width(), size.height())) {
 				invalid = Said.of(Said.Kind.NOT_A_STRIP, image.toString(),
 						describe(size));

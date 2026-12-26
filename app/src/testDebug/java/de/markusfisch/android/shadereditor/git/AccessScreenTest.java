@@ -381,7 +381,8 @@ public class AccessScreenTest {
 			try {
 				Ssh.of(url);
 			} catch (Repo.Failure e) {
-				AccessScreen.ask(e, R.string.git_pull, git -> went.add(name));
+				AccessScreen.ask(e, R.string.git_pull, null,
+						(git, typed, key) -> went.add(name));
 			}
 		}
 		confirm().performClick();

@@ -49,6 +49,7 @@ final class DrawerGit implements GitDrawer {
 	final Projects projects;
 	final Host host;
 	final File library;
+	final Logins logins;
 	final AccessScreen access;
 	final CloneScreen clone;
 	final CommitSheet commit;
@@ -81,6 +82,9 @@ final class DrawerGit implements GitDrawer {
 		projects = holds.projects();
 		this.host = host;
 		library = UserFilesProvider.getUserFilesDir(activity);
+		// Where no backup takes it.
+		logins = new Logins(new File(activity.getNoBackupFilesDir(),
+				"git-logins"));
 		access = new AccessScreen(this);
 		clone = new CloneScreen(this);
 		commit = new CommitSheet(this);
@@ -175,7 +179,6 @@ final class DrawerGit implements GitDrawer {
 	void show() {
 		if (screen == this && !activity.isFinishing() &&
 				!activity.isDestroyed()) {
-			access.show();
 			clone.showClone();
 			commit.show();
 			// The lines over the commits.
@@ -183,6 +186,8 @@ final class DrawerGit implements GitDrawer {
 			diff.show();
 			merge.show();
 			pull.show();
+			// Last: a question lies over every page and sheet.
+			access.show();
 		}
 	}
 

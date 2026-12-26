@@ -1,0 +1,89 @@
+<androidx.core.widget.NestedScrollView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:paddingHorizontal="@dimen/se_margin_sheet"
+		android:paddingTop="16dp">
+
+		<TextView
+			android:id="@+id/git_sign_in_problem"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginBottom="8dp"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorError" />
+
+		<TextView
+			android:id="@+id/git_sign_in_how"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginBottom="8dp"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/git_sign_in_page"
+			style="@style/Widget.Material3.Button.TonalButton"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/git_sign_in_other"
+			style="@style/Widget.Material3.Button.TonalButton"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:text="@string/git_token_other" />
+
+		<com.google.android.material.textfield.TextInputLayout
+			android:id="@+id/git_sign_in_user_layout"
+			style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="8dp"
+			android:hint="@string/git_user">
+
+			<com.google.android.material.textfield.TextInputEditText
+				android:id="@+id/git_sign_in_user"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:autofillHints="username"
+				android:importantForAutofill="yes"
+				android:inputType="text|textNoSuggestions"
+				android:saveEnabled="false" />
+		</com.google.android.material.textfield.TextInputLayout>
+
+		<com.google.android.material.textfield.TextInputLayout
+			android:id="@+id/git_sign_in_secret_layout"
+			style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="8dp"
+			app:endIconMode="password_toggle">
+
+			<com.google.android.material.textfield.TextInputEditText
+				android:id="@+id/git_sign_in_secret"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:autofillHints="password"
+				android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+				android:importantForAutofill="yes"
+				android:inputType="textPassword"
+				android:saveEnabled="false" />
+		</com.google.android.material.textfield.TextInputLayout>
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/git_sign_in_key"
+			style="@style/Widget.Material3.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="4dp"
+			android:paddingHorizontal="0dp"
+			android:text="@string/git_use_key_instead" />
+	</LinearLayout>
+</androidx.core.widget.NestedScrollView>
