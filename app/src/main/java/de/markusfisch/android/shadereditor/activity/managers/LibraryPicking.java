@@ -78,6 +78,19 @@ final class LibraryPicking {
 		ask(key, file, name, null);
 	}
 
+	// name is a pass of a library the app brings, as LibraryAdding.pass
+	// says it: added without another word.
+	void addPass(@NonNull String key, @NonNull String name) {
+		ProjectFile file = shown.get();
+		if (file == null) {
+			return;
+		}
+		String[] parts = name.split("/");
+		look(key, file, bundled(parts[1]),
+				activity.getString(R.string.library_official),
+				asked(key, file, parts[1]), parts[2]);
+	}
+
 	// The manifest says value of folder, which is not in lib/: it comes
 	// without another word, as the lines that include it are there.
 	void bring(@NonNull String key, @NonNull String folder,
@@ -237,6 +250,13 @@ final class LibraryPicking {
 	private void look(@NonNull String key, @NonNull ProjectFile file,
 			@NonNull LibraryAdding.Source source, @NonNull String from,
 			@NonNull Bundle asked) {
+		look(key, file, source, from, asked, null);
+	}
+
+	// pass: the one chosen already, or null.
+	private void look(@NonNull String key, @NonNull ProjectFile file,
+			@NonNull LibraryAdding.Source source, @NonNull String from,
+			@NonNull Bundle asked, @Nullable String pass) {
 		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
 		LibraryAdding.Look[] look = {null};
 		holds.projects().change(key, store -> {
@@ -270,6 +290,10 @@ final class LibraryPicking {
 				fail(source.name(), SaidWords.of(activity, Said.of(
 					Said.Kind.WAS_CLOSED, file.getPath().toString())));
 				sheet.forget();
+				return;
+			}
+			if (pass != null && found.taken() == null) {
+				add(key, file, source, List.of(pass), found.home());
 				return;
 			}
 			if (!sheet.returns() && source.value() == null &&
