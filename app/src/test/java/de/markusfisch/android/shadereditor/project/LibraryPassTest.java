@@ -156,18 +156,6 @@ public class LibraryPassTest {
 				problem.message().contains("touchState"));
 	}
 
-	@Test
-	public void aListLineIncludedTwiceAsksOnce() {
-		PassGraph graph = discover(files()
-				.put("main.frag", "#include \"a.glsl\"\n" +
-						"#include \"a.glsl\"\n" + MAIN)
-				.put("a.glsl", "#ifndef A\n#define A\n" +
-						"#pragma se input touches\n" +
-						"uniform vec4 touches[8];\n#endif"));
-		assertEquals(List.of(), graph.diagnostics);
-		assertEquals(1, graph.entry.source.asks().size());
-	}
-
 	// What the app brings, as Add to shader copies it.
 	@Test
 	public void theBundledTouchAndSenseLibrariesBuild() throws IOException {
@@ -234,6 +222,18 @@ public class LibraryPassTest {
 						"blend=add\n#include <touch/touch.glsl>\n" + MAIN)));
 		assertEquals(List.of(), graph.diagnostics);
 		assertEquals(1, graph.entry.inputs.size());
+	}
+
+	@Test
+	public void anIncludeMayAskForAList() {
+		PassGraph graph = discover(files()
+				.put("main.frag", "#include \"pen.glsl\"\n" +
+						"#include \"pen.glsl\"\n" + MAIN)
+				.put("pen.glsl", "#ifndef PEN\n#define PEN\n" +
+						"#pragma se input touches\n" +
+						"uniform vec4 pen[8];\n#endif"));
+		assertEquals(List.of(), graph.diagnostics);
+		assertEquals(1, graph.entry.source.asks().size());
 	}
 
 	@Test
