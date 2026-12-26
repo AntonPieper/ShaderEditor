@@ -283,6 +283,22 @@ final class DocPage {
 			if (from == to) {
 				return made;
 			}
+			// One mark of a link alone reads as a fault: all of it shows.
+			int[] link = MarkdownRender.linkAt(comment.substring(words, end),
+					from - words, to - words);
+			if (link != null) {
+				from = Math.min(from, words + link[0]);
+				to = Math.max(to, words + link[1]);
+				start = Math.max(shape.words(), placeOf(shown, from));
+				// The gap before it stays: behind a name, or between lines.
+				while (start < shown.length() &&
+						(shown.text().charAt(start) == DocComment.ROW ||
+								isJoint(shown, start, words))) {
+					++start;
+				}
+				length = Math.max(start, placeOf(shown, to)) - start;
+				caretAt = start + Math.max(0, Math.min(caret, to) - from);
+			}
 		}
 		Traced all = Traced.of(comment);
 		return new Made(shape.with(start, length, comment.substring(from, to)),
