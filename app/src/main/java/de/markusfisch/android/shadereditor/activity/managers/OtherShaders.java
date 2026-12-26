@@ -430,6 +430,9 @@ final class OtherShaders implements FolderSource.Decoration,
 		changed = () -> {
 		};
 		hold.pictures.forget();
+		// It would keep this screen.
+		hold.read = () -> {
+		};
 		opening.cancel();
 		link.leave();
 		catalog.setListener(null);

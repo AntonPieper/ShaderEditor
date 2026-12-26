@@ -891,6 +891,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			line.setContentDescription(view.getResources().getString(
 					R.string.nav_words));
 			line.setClipToPadding(false);
+			// It scrolls sideways only: the sheet has nothing to follow.
+			line.setNestedScrollingEnabled(false);
 			line.setPaddingRelative(side, gap / 2, side, 0);
 			line.setHorizontalFadingEdgeEnabled(true);
 			line.setFadingEdgeLength(2 * gap);
