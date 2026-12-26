@@ -262,6 +262,63 @@ public class KeepTest extends StateFixture {
 	}
 
 	@Test
+	public void undoTakesTheWarningBack() throws Exception {
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 1);
+		settle();
+		storage.fails = true;
+		engine.restart();
+		beginAnew(3);
+		settle();
+		frame();
+		assertEquals(1, count("cannot be written"));
+		storage.fails = false;
+		engine.undoRestart();
+		frame();
+		settle();
+		assertEquals(1, storage.stored.size());
+		int writes = storage.writes;
+		frames(5 * 64);
+		settle();
+		frame();
+		assertEquals("writes since: " + (storage.writes - writes), 0,
+				count("cannot be written"));
+	}
+	@Test
+	public void aRestartAfterUndoInOneFrameKeepsThePainting()
+			throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart(false);
+		beginAnew(3);
+		engine.undoRestart();
+		engine.restart(false);
+		beginAnew(3);
+		settle();
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+	// The one before had nothing to put aside, or its Undo was used.
+	@Test
+	public void againWithoutAnUndoPutsThePaintingAside() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart(true);
+		beginAnew(3);
+		engine.undoRestart();
+		frame();
+		painted = write("rgba8", 4 * 2, completed());
+		engine.restart(true);
+		beginAnew(3);
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	@Test
 	public void withNothingKeptARestartOffersNothing() throws Exception {
 		startApp(sim(""), 3);
 		engine.restart();
@@ -634,8 +691,8 @@ public class KeepTest extends StateFixture {
 			}
 
 			@Override
-			public void onKeptAside() {
-				++keptAside;
+			public void onRestarted(boolean undoable) {
+				keptAside += undoable ? 1 : 0;
 			}
 		});
 		engine.onContextCreated(glesVersion);

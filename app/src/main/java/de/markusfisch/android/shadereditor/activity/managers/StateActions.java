@@ -173,6 +173,8 @@ public final class StateActions {
 	private final StateOpening opening;
 	@Nullable
 	private Snackbar said;
+	// A Restart was asked for and is not made yet.
+	private boolean restarting;
 
 	StateActions(@NonNull AppCompatActivity activity,
 			@NonNull ProjectHolds holds, @NonNull ShaderViewManager view,
@@ -582,17 +584,24 @@ public final class StateActions {
 
 	/**
 	 * What runs is started anew. Returns whether the Undo of the Restart
-	 * before still stands: a second tap is not to take it away.
+	 * before still stands or is about to: a second tap is not to take it
+	 * away.
 	 */
 	boolean restarts() {
 		touched();
-		return model.answer != null &&
+		boolean again = restarting || model.answer != null &&
 				model.answer.said() == R.string.restarted &&
 				said != null && said.isShownOrQueued();
+		restarting = true;
+		return again;
 	}
 
-	/** The Restart put aside what the shader kept. */
-	void restarted() {
+	/** It was: whether what the shader kept is aside, for Undo. */
+	void restarted(boolean undoable) {
+		restarting = false;
+		if (!undoable) {
+			return;
+		}
 		ProjectFile file = open.get();
 		ProjectPath running = file != null ? file.getProject().running() : null;
 		if (running != null) {
@@ -608,10 +617,12 @@ public final class StateActions {
 
 	/** The plan of running of file was set: a copy goes on as it was. */
 	void ran(@NonNull ProjectFile file, @NonNull ProjectPath running) {
-		if (opening.ran(file.getProject().id(), running) && said != null &&
-				action() == R.string.undo) {
-			// It is of the shader before.
-			said.dismiss();
+		if (opening.ran(file.getProject().id(), running)) {
+			restarting = false;
+			if (said != null && action() == R.string.undo) {
+				// It is of the shader before.
+				said.dismiss();
+			}
 		}
 		Carried copy = model.carried;
 		if (copy == null || copy.key == null) {

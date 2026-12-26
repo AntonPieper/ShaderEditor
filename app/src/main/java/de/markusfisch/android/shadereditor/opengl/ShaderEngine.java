@@ -85,9 +85,9 @@ public final class ShaderEngine {
 		default void onAsk(boolean save) {
 		}
 
-		// Called on the GL thread when a Restart put aside what the shader
-		// kept (keep=yes): undoRestart() brings it back.
-		default void onKeptAside() {
+		// Called on the GL thread once a Restart was made: whether what the
+		// shader kept (keep=yes) is aside, and undoRestart() brings it back.
+		default void onRestarted(boolean undoable) {
 		}
 	}
 
@@ -387,6 +387,8 @@ public final class ShaderEngine {
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
 	private final AtomicBoolean undoAsked = new AtomicBoolean();
+	// Asked for before the Restart that waits.
+	private volatile boolean undoFirst;
 	private final AtomicBoolean againAsked = new AtomicBoolean();
 	private final AtomicBoolean paceChanged = new AtomicBoolean();
 	// The most frames a second the host asks for, 0 for any.
@@ -783,6 +785,7 @@ public final class ShaderEngine {
 		// Of two before a frame, the first one's.
 		if (!restartAsked.get()) {
 			restartsAgain = again;
+			undoFirst = undoAsked.get();
 		}
 		restartAsked.set(true);
 		requestRender();
@@ -1047,20 +1050,25 @@ public final class ShaderEngine {
 		// drawn again: that picture stands, and Restart waits for Play.
 		boolean showsCamera = ofCamera() ||
 				kept != null && kept.ofCamera;
-		if (!(paused && showsCamera) && restartAsked.getAndSet(false)) {
+		boolean canRestart = !(paused && showsCamera);
+		if (canRestart && undoFirst) {
+			undoFirst = false;
+			undoRestart(build, now);
+		}
+		if (canRestart && restartAsked.getAndSet(false)) {
 			// Back to how it was the first time.
+			boolean undoable = false;
 			if (build.keep() != null) {
 				lookNow(build, null, false);
-				if (build.keep().restart(restartsAgain) &&
-						listener != null) {
-					listener.onKeptAside();
-				}
+				undoable = build.keep().restart(restartsAgain);
+			}
+			if (listener != null) {
+				listener.onRestarted(undoable);
 			}
 			startAnew(build, now);
 		}
-		if (!(paused && showsCamera) && undoAsked.getAndSet(false) &&
-				build.keep() != null && build.keep().back()) {
-			startAnew(build, now);
+		if (canRestart) {
+			undoRestart(build, now);
 		}
 		if (sound.takeOpened()) {
 			tellSound();
@@ -1304,6 +1312,13 @@ public final class ShaderEngine {
 
 	// Taken or not to be taken: nobody gets it anymore, also not who holds
 	// it in a Drawn.
+	private void undoRestart(@NonNull PlanRuntime build, long now) {
+		if (undoAsked.getAndSet(false) && build.keep() != null &&
+				build.keep().back()) {
+			startAnew(build, now);
+		}
+	}
+
 	private void startAnew(@NonNull PlanRuntime build, long now) {
 		drop();
 		build.restart();

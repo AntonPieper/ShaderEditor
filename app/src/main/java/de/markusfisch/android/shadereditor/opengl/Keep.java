@@ -316,18 +316,20 @@ public final class Keep {
 
 	// GL thread. Restart: all that is kept goes aside, with what the look
 	// just taken found, and nothing is kept of a look begun before. again:
-	// what the Restart before put aside stays there. False where nothing is
-	// kept, so that there is nothing to undo.
+	// what the Restart before put aside stays there, if it did. False where
+	// there is nothing to undo.
 	synchronized boolean restart(boolean again) {
 		taken = looks;
+		boolean stays = again && undoable;
 		if (values == null || values.isEmpty() && found.isEmpty()) {
-			return false;
+			undoable = stays;
+			return stays;
 		}
 		found = new HashMap<>();
 		undoable = true;
 		++restarting;
 		DISK.execute(() -> {
-			if (!again) {
+			if (!stays) {
 				write();
 			}
 			synchronized (this) {
@@ -336,7 +338,7 @@ public final class Keep {
 				held.clear();
 				pause = SHORTEST_NS;
 				// One that is still to be done has the painting.
-				aside = aside == Aside.FIRST || !again
+				aside = aside == Aside.FIRST || !stays
 						? Aside.FIRST : Aside.AGAIN;
 				unwritten = true;
 			}
@@ -388,6 +390,10 @@ public final class Keep {
 			unwritten = false;
 			pause = SHORTEST_NS;
 		}
+		// What could not be written is not wanted anymore.
+		takeBack(Said.Kind.KEEP_NOT_WRITTEN);
+		// So that a Restart right after it knows that something is kept.
+		read(List.of());
 		return true;
 	}
 

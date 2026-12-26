@@ -1782,8 +1782,8 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void onKeptAside() {
-		states.restarted();
+	public void onRestarted(boolean undoable) {
+		states.restarted(undoable);
 	}
 
 	@Override

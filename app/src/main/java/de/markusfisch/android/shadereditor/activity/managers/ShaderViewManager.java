@@ -84,8 +84,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		default void onAsk(boolean save) {
 		}
 
-		// A Restart put aside what the shader kept: undoRestart().
-		default void onKeptAside() {
+		// A Restart was made: whether undoRestart() takes it back.
+		default void onRestarted(boolean undoable) {
 		}
 
 		// Another shader takes over: what was reported is not told again.
@@ -751,8 +751,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			}
 
 			@Override
-			public void onKeptAside() {
-				mainHandler.post(listener::onKeptAside);
+			public void onRestarted(boolean undoable) {
+				mainHandler.post(() -> listener.onRestarted(undoable));
 			}
 
 			@Override

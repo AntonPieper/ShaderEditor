@@ -23,6 +23,8 @@ public class RestartUndoTest {
 		restart();
 		assertEquals("Started again", message());
 		assertTrue(world.states().restarts());
+		world.library().onRestarted(true);
+		world.work();
 		action().performClick();
 		assertEquals(1, world.view.undone);
 		world.work();
@@ -40,6 +42,16 @@ public class RestartUndoTest {
 		assertEquals(1, world.view.undone);
 	}
 
+	// A tap before the message of the one before is there.
+	@Test
+	public void aDoubleTapIsOneRestart() {
+		world.start("Pond/main.frag");
+		assertFalse(world.states().restarts());
+		assertTrue(world.states().restarts());
+		world.library().onRestarted(false);
+		assertFalse(world.states().restarts());
+	}
+
 	@Test
 	public void anotherShaderTakesTheUndoAway() {
 		restart();
@@ -51,7 +63,7 @@ public class RestartUndoTest {
 	private void restart() {
 		world.start("Pond/main.frag");
 		assertFalse(world.states().restarts());
-		world.library().onKeptAside();
+		world.library().onRestarted(true);
 		world.work();
 	}
 

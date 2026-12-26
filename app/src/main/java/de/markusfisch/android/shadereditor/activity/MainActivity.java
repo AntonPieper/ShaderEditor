@@ -634,8 +634,8 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
-			public void onKeptAside() {
-				screen.onKeptAside();
+			public void onRestarted(boolean undoable) {
+				screen.onRestarted(undoable);
 			}
 
 			@Override
