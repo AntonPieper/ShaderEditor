@@ -336,6 +336,13 @@ public final class DocEdit {
 		return end[lineOf(at)];
 	}
 
+	/** Whether the line of at goes on the paragraph or quote above it. */
+	public boolean goesOn(int at) {
+		int n = lineOf(at);
+		return units[n] < n || n > first && kinds[n] == Kind.QUOTE &&
+				kinds[n - 1] == Kind.QUOTE;
+	}
+
 	/** Where the text of the item in the line of at starts, else -1. */
 	public int itemAt(int at) {
 		int n = lineOf(at);

@@ -1132,6 +1132,7 @@ public class WrittenDocsTest {
 				"Read [the guide](https://example.org/a) today.",
 				"[the guide](https://example.org/a) is at the start",
 				"at the end is [the guide](https://example.org/a)",
+				"see [the guide](a.png \"its title\")",
 				"![a small picture](a.png) and text",
 				"[one two](a.png) and [three four](b.png)",
 				"a [link with a title](a.png \"its title\") here",

@@ -205,6 +205,12 @@ final class DocPage {
 			}
 			at = from.at(0) < words ? i + 1 : at;
 		}
+		// The end of a link may be all a line has: it shows where the link
+		// does, not in a paragraph of its own.
+		if (at > 0 && lines.goesOn(caret) &&
+				!comment.substring(words, end).trim().isEmpty()) {
+			return at - 1;
+		}
 		// What only stands for this line, as a rule, goes.
 		while (at < blocks.size() && isOf(blocks.get(at), words, end)) {
 			blocks.remove(at);
