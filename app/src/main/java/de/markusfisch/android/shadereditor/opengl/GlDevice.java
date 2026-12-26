@@ -4,9 +4,11 @@ import android.graphics.Bitmap;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
 import android.opengl.GLES30;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
@@ -603,6 +605,74 @@ class GlDevice {
 		}
 		GLES30.glGetQueryObjectuiv(query, GLES30.GL_QUERY_RESULT, result, 0);
 		return result[0] != 0 ? 1 : 0;
+	}
+
+	// GLES3. A buffer of size bytes the GPU writes and the CPU reads.
+	int createReadBuffer(int size) {
+		int[] buffer = new int[1];
+		GLES20.glGenBuffers(1, buffer, 0);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, buffer[0]);
+		GLES20.glBufferData(GLES30.GL_PIXEL_PACK_BUFFER, size, null,
+				GLES30.GL_STREAM_READ);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0);
+		return buffer[0];
+	}
+
+	void deleteReadBuffer(int buffer) {
+		GLES20.glDeleteBuffers(1, new int[]{buffer}, 0);
+	}
+
+	// Whether copyTexels() is there: Android 6 lacks the call.
+	boolean copiesTexels() {
+		return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N;
+	}
+
+	// GLES3. Asks the GPU to put a level of texture at offset into buffer,
+	// four numbers of layout and type a pixel, and waits for nothing.
+	@RequiresApi(Build.VERSION_CODES.N)
+	void copyTexels(@NonNull GlTexture2D texture, int level, int width,
+			int height, int layout, int type, int buffer, int offset) {
+		var framebuffer = createFramebuffer();
+		attachColor(framebuffer, texture, 0, level);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, buffer);
+		GLES30.glReadPixels(0, 0, width, height, layout, type, offset);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0);
+		bindFramebuffer(null);
+		deleteFramebuffer(framebuffer);
+	}
+
+	// GLES3. Passed once the GPU has done all it was asked so far.
+	long createFence() {
+		return GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+	}
+
+	boolean hasPassed(long fence) {
+		int state = GLES30.glClientWaitSync(fence,
+				GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 0);
+		return state != GLES30.GL_TIMEOUT_EXPIRED;
+	}
+
+	void deleteFence(long fence) {
+		GLES30.glDeleteSync(fence);
+	}
+
+	// GLES3. The size bytes of a read buffer, until unmapBuffer(), or null.
+	// Once for each buffer: the emulator has only zeros the second time.
+	@Nullable
+	ByteBuffer mapBuffer(int buffer, int size) {
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, buffer);
+		var mapped = GLES30.glMapBufferRange(GLES30.GL_PIXEL_PACK_BUFFER, 0,
+				size, GLES30.GL_MAP_READ_BIT);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0);
+		return mapped instanceof ByteBuffer bytes ? bytes : null;
+	}
+
+	// GLES3. False when what was read meanwhile may be wrong.
+	boolean unmapBuffer(int buffer) {
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, buffer);
+		boolean whole = GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0);
+		return whole;
 	}
 
 	private static int glMode(@NonNull Mode mode) {
