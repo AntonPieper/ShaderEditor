@@ -106,8 +106,7 @@ final class Changes {
 					new HashMap<>(), Map.of(), null), here,
 					waiting(repository, head), head == null,
 					head != null && (repository.getRemoteNames().isEmpty() ||
-							new File(repository.getDirectory(), Repo.JOINING)
-									.isFile()));
+							toBeJoined(repository)));
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			throw Repo.local(e);
 		}
@@ -120,55 +119,62 @@ final class Changes {
 	 */
 	static void commit(File folder, List<Change> chosen, String message,
 			Author by) throws Repo.Failure {
-		try (Git git = open(folder)) {
-			Repository repository = git.getRepository();
-			ObjectId head = repository.resolve(Constants.HEAD);
-			Map<String, Change> wanted = new HashMap<>();
-			for (Change change : chosen) {
-				wanted.put(change.path(), change);
-			}
-			PersonIdent author = new PersonIdent(by.name(), by.mail());
-			keepWhole(repository);
-			Map<String, Seen> read = new HashMap<>();
-			DirCache tree;
-			ObjectId id;
-			try (ObjectInserter into = repository.newObjectInserter();
-					RevWalk commits = new RevWalk(repository)) {
-				if (!new HashSet<>(files(repository, head, Set.of(),
-						new HashSet<>(), read, wanted, into)).containsAll(chosen)) {
+		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = open(folder)) {
+				Repository repository = git.getRepository();
+				// Half the files are the other branch's.
+				if (Branches.unfinished(folder)) {
 					throw new Repo.Failure(Repo.Problem.CHANGED, null);
 				}
-				tree = head != null
-						? DirCache.read(commits.getObjectReader(),
-								commits.parseTree(head))
-						: DirCache.newInCore();
-				DirCacheEditor editor = tree.editor();
+				ObjectId head = repository.resolve(Constants.HEAD);
+				Map<String, Change> wanted = new HashMap<>();
 				for (Change change : chosen) {
-					edit(editor, change);
+					wanted.put(change.path(), change);
 				}
-				editor.finish();
-				CommitBuilder commit = new CommitBuilder();
-				commit.setTreeId(tree.writeTree(into));
-				if (head != null) {
-					commit.setParentId(head);
+				PersonIdent author = new PersonIdent(by.name(), by.mail());
+				keepWhole(repository);
+				Map<String, Seen> read = new HashMap<>();
+				DirCache tree;
+				ObjectId id;
+				try (ObjectInserter into = repository.newObjectInserter();
+						RevWalk commits = new RevWalk(repository)) {
+					if (!new HashSet<>(files(repository, head, Set.of(),
+							new HashSet<>(), read, wanted, into))
+							.containsAll(chosen)) {
+						throw new Repo.Failure(Repo.Problem.CHANGED, null);
+					}
+					tree = head != null
+							? DirCache.read(commits.getObjectReader(),
+									commits.parseTree(head))
+							: DirCache.newInCore();
+					DirCacheEditor editor = tree.editor();
+					for (Change change : chosen) {
+						edit(editor, change);
+					}
+					editor.finish();
+					CommitBuilder commit = new CommitBuilder();
+					commit.setTreeId(tree.writeTree(into));
+					if (head != null) {
+						commit.setParentId(head);
+					}
+					commit.setAuthor(author);
+					commit.setCommitter(author);
+					commit.setMessage(message.strip() + "\n");
+					id = into.insert(commit);
+					into.flush();
 				}
-				commit.setAuthor(author);
-				commit.setCommitter(author);
-				commit.setMessage(message.strip() + "\n");
-				id = into.insert(commit);
-				into.flush();
-			}
-			advance(repository, head, id, author, title(message));
-			// Committed: what comes now only tidies up.
-			new File(repository.getDirectory(), Repo.PULLING).delete();
-			new File(repository.getDirectory(), DRAFT).delete();
-			try {
-				stamp(repository, tree, read);
+				advance(repository, head, id, author, title(message));
+				// Committed: what comes now only tidies up.
+				new File(repository.getDirectory(), Repo.PULLING).delete();
+				new File(repository.getDirectory(), DRAFT).delete();
+				try {
+					stamp(repository, tree, read);
+				} catch (IOException | RuntimeException | OutOfMemoryError e) {
+					// The next pull makes the index anew.
+				}
 			} catch (IOException | RuntimeException | OutOfMemoryError e) {
-				// The next pull makes the index anew.
+				throw Repo.local(e);
 			}
-		} catch (IOException | RuntimeException | OutOfMemoryError e) {
-			throw Repo.local(e);
 		}
 	}
 
@@ -192,6 +198,14 @@ final class Changes {
 		} finally {
 			index.unlock();
 		}
+	}
+
+	// Whether the branch here is the one a join is to push.
+	private static boolean toBeJoined(Repository repository)
+			throws IOException {
+		List<String> joining = Repo.joining(repository.getDirectory());
+		return joining != null && (joining.isEmpty() ||
+				joining.get(0).equals(repository.getBranch()));
 	}
 
 	/** The first line of message. */

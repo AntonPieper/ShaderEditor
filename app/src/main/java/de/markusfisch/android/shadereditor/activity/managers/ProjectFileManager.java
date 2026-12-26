@@ -1368,8 +1368,9 @@ public final class ProjectFileManager {
 			case JOURNAL, JOURNAL_UNREAD -> R.string.conflict_journal;
 		}, shown.getTitle());
 		// Gone because the branch changed: saving would put it there.
-		GitDrawer.Away away = (kind == ProjectFile.Outside.Kind.GONE ||
-				kind == ProjectFile.Outside.Kind.DELETED) &&
+		GitDrawer.Away away = !unsaved &&
+				(kind == ProjectFile.Outside.Kind.GONE ||
+						kind == ProjectFile.Outside.Kind.DELETED) &&
 				holds.projects().isLibrary(key)
 				? GitFeature.away(activity, shown.getPath())
 				: null;

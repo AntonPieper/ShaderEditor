@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import org.eclipse.jgit.api.FetchCommand;
@@ -72,6 +73,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import javax.net.ssl.SSLException;
 
@@ -182,8 +184,8 @@ public final class Repo {
 	static final String STAGING = ".cloning";
 	// In a repository's folder, the commit a pull has yet to reach.
 	static final String PULLING = "PULLING";
-	// And that its histories and the remote's may share nothing, with the
-	// name a join gave the branch.
+	// And that its histories and the remote's may share nothing: the branch
+	// joined, and under it the name the host gave it where nobody chose one.
 	static final String JOINING = "JOINING";
 	// Where a look at an address keeps what is there, for a moment.
 	private static final String R_LOOK = Constants.R_REFS + "look/";
@@ -478,6 +480,18 @@ public final class Repo {
 				: repository.getBranch();
 	}
 
+	/** The lines of {@link #JOINING}, or null where nothing is joined. */
+	@Nullable
+	static List<String> joining(File directory) throws IOException {
+		File file = new File(directory, JOINING);
+		return file.isFile()
+				? Arrays.asList(new String(Files.readAllBytes(file.toPath()),
+						StandardCharsets.UTF_8).split("\n"))
+						.stream().filter(line -> !line.isEmpty())
+						.collect(Collectors.toList())
+				: null;
+	}
+
 	// The branch of the host that the push would pass by: the one of the name
 	// here, and where nobody chose that, as of Git's own default or of one a
 	// join gave, the one the host shows first. null where there is none.
@@ -493,9 +507,9 @@ public final class Repo {
 		if (names.contains(mine)) {
 			return mine;
 		}
-		File joining = new File(repository.getDirectory(), JOINING);
-		boolean joined = joining.isFile() && mine.equals(new String(Files
-				.readAllBytes(joining.toPath()), StandardCharsets.UTF_8));
+		List<String> joining = joining(repository.getDirectory());
+		boolean joined = joining != null && joining.size() > 1 &&
+				mine.equals(joining.get(1));
 		boolean given = mine.equals(repository.getBranch()) &&
 				(mine.equals("main") || mine.equals("master"));
 		if (names.isEmpty() || !joined && !given) {
@@ -549,17 +563,19 @@ public final class Repo {
 	// url is where the repository is fetched from and pushed to from now on.
 	static void addRemote(Repository repository, String url)
 			throws IOException, URISyntaxException {
-		StoredConfig config = repository.getConfig();
-		// One that nothing went to yet is replaced.
-		config.unsetSection(ConfigConstants.CONFIG_REMOTE_SECTION,
-				Constants.DEFAULT_REMOTE_NAME);
-		RemoteConfig remote = new RemoteConfig(config,
-				Constants.DEFAULT_REMOTE_NAME);
-		remote.addURI(new URIish(url));
-		remote.addFetchRefSpec(new RefSpec("+" + Constants.R_HEADS + "*:" +
-				Constants.R_REMOTES + Constants.DEFAULT_REMOTE_NAME + "/*"));
-		remote.update(config);
-		config.save();
+		synchronized (writing(repository.getDirectory())) {
+			StoredConfig config = repository.getConfig();
+			// One that nothing went to yet is replaced.
+			config.unsetSection(ConfigConstants.CONFIG_REMOTE_SECTION,
+					Constants.DEFAULT_REMOTE_NAME);
+			RemoteConfig remote = new RemoteConfig(config,
+					Constants.DEFAULT_REMOTE_NAME);
+			remote.addURI(new URIish(url));
+			remote.addFetchRefSpec(new RefSpec("+" + Constants.R_HEADS + "*:" +
+					Constants.R_REMOTES + Constants.DEFAULT_REMOTE_NAME + "/*"));
+			remote.update(config);
+			config.save();
+		}
 	}
 
 	// Where folder was deleted while it was fetched, JGit makes it anew for
@@ -613,12 +629,18 @@ public final class Repo {
 			try (Git git = Git.open(folder)) {
 				Repository repository = git.getRepository();
 				Merge.refuse(repository);
-				String full = repository.getFullBranch();
-				if (full == null || !full.startsWith(Constants.R_HEADS)) {
-					throw new IOException("HEAD is on no branch");
+				String full;
+				String branch;
+				ObjectId head;
+				// Of one moment, not from between two branches.
+				synchronized (writing(repository.getDirectory())) {
+					full = repository.getFullBranch();
+					if (full == null || !full.startsWith(Constants.R_HEADS)) {
+						throw new IOException("HEAD is on no branch");
+					}
+					branch = repository.getBranch();
+					head = repository.resolve(Constants.HEAD);
 				}
-				String branch = repository.getBranch();
-				ObjectId head = repository.resolve(Constants.HEAD);
 				if (head == null) {
 					return new Pushed(false, 0, branch);
 				}
@@ -680,7 +702,12 @@ public final class Repo {
 						follow(repository, branch,
 								Repository.shortenRefName(to));
 					}
-					new File(repository.getDirectory(), JOINING).delete();
+					List<String> joining = joining(repository.getDirectory());
+					// Of another branch the join is still to come.
+					if (joining != null && (joining.isEmpty() ||
+							joining.get(0).equals(branch))) {
+						new File(repository.getDirectory(), JOINING).delete();
+					}
 				}
 				return new Pushed(moved, moved ? commits : 0, branch);
 			} catch (IOException | GitAPIException | URISyntaxException |
@@ -779,14 +806,16 @@ public final class Repo {
 	// has taken it, so that Cancel leaves everything as it was.
 	private static void keep(Repository repository, String key, String url)
 			throws IOException {
-		// Not for a folder that was deleted meanwhile: saving would make it.
-		if (!new File(repository.getDirectory(), Constants.HEAD).isFile()) {
-			return;
+		synchronized (writing(repository.getDirectory())) {
+			// Not for a folder that was deleted meanwhile: saving would make it.
+			if (!new File(repository.getDirectory(), Constants.HEAD).isFile()) {
+				return;
+			}
+			StoredConfig config = repository.getConfig();
+			config.setString(ConfigConstants.CONFIG_REMOTE_SECTION,
+					Constants.DEFAULT_REMOTE_NAME, key, url);
+			config.save();
 		}
-		StoredConfig config = repository.getConfig();
-		config.setString(ConfigConstants.CONFIG_REMOTE_SECTION,
-				Constants.DEFAULT_REMOTE_NAME, key, url);
-		config.save();
 	}
 
 	// The same repository over ssh.
@@ -862,17 +891,44 @@ public final class Repo {
 		}
 	}
 
-	// The locks an ended process left. No fetch or merge of this one runs: a
-	// merge is not cancelled, so no Pull comes after it before it ends. A
-	// commit may run, and lose its locks: then it is refused, or the index
-	// stays as it was until the next Pull. Neither loses anything.
-	private static void unlock(File folder, boolean refs) {
+	private static final Map<File, Object> WRITING = new ConcurrentHashMap<>();
+
+	/**
+	 * Held by whatever in this process takes a lock of the repository whose
+	 * .git is at directory, beside the network or on the projects' queue: a
+	 * lock found while holding it is an ended process's. JGit, whose lock is
+	 * deleted under it, deletes the file it was writing, HEAD with it.
+	 */
+	static Object writing(File directory) {
+		return WRITING.computeIfAbsent(directory.getAbsoluteFile(),
+				f -> new Object());
+	}
+
+	/**
+	 * The locks an ended process left of what only this queue writes. Under
+	 * {@link #writing}, and with no merge open.
+	 */
+	static void unlockOwn(File directory) {
+		for (String name : List.of("index", Constants.HEAD, "config")) {
+			new File(directory, name + ".lock").delete();
+		}
+		unlockIn(new File(directory, "refs/heads"), true);
+	}
+
+	// The locks an ended process left. No fetch of this one runs beside it.
+	static void unlock(File directory, boolean refs) {
+		synchronized (writing(directory)) {
+			unlockIn(directory, refs);
+		}
+	}
+
+	private static void unlockIn(File folder, boolean refs) {
 		File[] files = folder.listFiles();
 		for (File file : files != null ? files : new File[0]) {
 			if (file.getName().endsWith(".lock")) {
 				file.delete();
 			} else if (refs || file.getName().equals("refs")) {
-				unlock(file, true);
+				unlockIn(file, true);
 			}
 		}
 	}
@@ -888,57 +944,59 @@ public final class Repo {
 	 */
 	public static Pulled merge(File folder, Set<String> unsaved)
 			throws Failure {
-		try (Git git = Git.open(folder)) {
-			Repository repository = git.getRepository();
-			Merge.refuse(repository);
-			boolean merged = false;
-			ObjectId head = repository.resolve(Constants.HEAD);
-			ObjectId cut = pulling(repository);
-			List<String> changed = cut != null
-					? advance(git, cut)
-					: List.of();
-			if (changed.isEmpty()) {
-				Ref upstream = upstream(repository,
-						repository.resolve(Constants.HEAD));
-				if (upstream != null) {
-					ObjectId mine = repository.resolve(Constants.HEAD);
-					ObjectId to = upstream.getObjectId();
-					if (mine != null && Merge.needed(repository, mine, to)) {
-						clean(git);
-						changed = new ArrayList<>();
-						to = Merge.begin(repository, to, "Merge branch '" +
-								repository.shortenRemoteBranchName(
-										upstream.getName()) + "' of " +
-								Address.shown(repository.getConfig().getString(
-										ConfigConstants.CONFIG_REMOTE_SECTION,
-										Constants.DEFAULT_REMOTE_NAME, "url")),
-								unsaved, changed);
-						merged = to != null;
+		synchronized (writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Git.open(folder)) {
+				Repository repository = git.getRepository();
+				Merge.refuse(repository);
+				boolean merged = false;
+				ObjectId head = repository.resolve(Constants.HEAD);
+				ObjectId cut = pulling(repository);
+				List<String> changed = cut != null
+						? advance(git, cut)
+						: List.of();
+				if (changed.isEmpty()) {
+					Ref upstream = upstream(repository,
+							repository.resolve(Constants.HEAD));
+					if (upstream != null) {
+						ObjectId mine = repository.resolve(Constants.HEAD);
+						ObjectId to = upstream.getObjectId();
+						if (mine != null && Merge.needed(repository, mine, to)) {
+							clean(git);
+							changed = new ArrayList<>();
+							to = Merge.begin(repository, to, "Merge branch '" +
+									repository.shortenRemoteBranchName(
+											upstream.getName()) + "' of " +
+									Address.shown(repository.getConfig().getString(
+											ConfigConstants.CONFIG_REMOTE_SECTION,
+											Constants.DEFAULT_REMOTE_NAME, "url")),
+									unsaved, changed);
+							merged = to != null;
+						}
+						if (to == null) {
+							return new Pulled(0, changed, false,
+									changed.isEmpty());
+						}
+						changed = advance(git, to);
+					} else if (head != null) {
+						if (new BranchConfig(repository.getConfig(),
+								repository.getBranch())
+								.getTrackingBranch() == null) {
+							throw new Failure(Problem.NOT_PUSHED,
+									new IOException(there(repository)));
+						}
+						throw new IOException(
+								"the branch is not on the server any more");
 					}
-					if (to == null) {
-						return new Pulled(0, changed, false,
-								changed.isEmpty());
-					}
-					changed = advance(git, to);
-				} else if (head != null) {
-					if (new BranchConfig(repository.getConfig(),
-							repository.getBranch())
-							.getTrackingBranch() == null) {
-						throw new Failure(Problem.NOT_PUSHED,
-								new IOException(there(repository)));
-					}
-					throw new IOException(
-							"the branch is not on the server any more");
 				}
+				ObjectId now = repository.resolve(Constants.HEAD);
+				return new Pulled(!changed.isEmpty() || Objects.equals(head, now)
+						? 0
+						: diff(repository, head, now).size(), changed,
+						merged && changed.isEmpty(), false);
+			} catch (IOException | GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				throw local(e);
 			}
-			ObjectId now = repository.resolve(Constants.HEAD);
-			return new Pulled(!changed.isEmpty() || Objects.equals(head, now)
-					? 0
-					: diff(repository, head, now).size(), changed,
-					merged && changed.isEmpty(), false);
-		} catch (IOException | GitAPIException | RuntimeException |
-				OutOfMemoryError e) {
-			throw local(e);
 		}
 	}
 
@@ -947,22 +1005,22 @@ public final class Repo {
 	 * here; whether files were written. One's own in its way stay.
 	 */
 	static boolean finish(File folder) throws Failure {
-		try (Git git = Changes.open(folder)) {
-			ObjectId cut = pulling(git.getRepository());
-			return cut != null && advance(git, cut).isEmpty();
-		} catch (IOException | GitAPIException | RuntimeException |
-				OutOfMemoryError e) {
-			throw local(e);
+		synchronized (writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Changes.open(folder)) {
+				ObjectId cut = pulling(git.getRepository());
+				return cut != null && advance(git, cut).isEmpty();
+			} catch (IOException | GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				throw local(e);
+			}
 		}
 	}
 
 	/** As {@link #finish}, of a repository that is open. */
-	static void finishPull(Git git)
+	static List<String> finishPull(Git git)
 			throws IOException, GitAPIException, Failure {
 		ObjectId cut = pulling(git.getRepository());
-		if (cut != null) {
-			advance(git, cut);
-		}
+		return cut != null ? advance(git, cut) : List.of();
 	}
 
 	/** Why something without the network failed. */
@@ -1187,13 +1245,15 @@ public final class Repo {
 	// The branch here goes where there is pushed and pulled.
 	static void follow(Repository repository, String branch, String there)
 			throws IOException {
-		StoredConfig config = repository.getConfig();
-		config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch,
-				ConfigConstants.CONFIG_KEY_REMOTE,
-				Constants.DEFAULT_REMOTE_NAME);
-		config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch,
-				ConfigConstants.CONFIG_KEY_MERGE, Constants.R_HEADS + there);
-		config.save();
+		synchronized (writing(repository.getDirectory())) {
+			StoredConfig config = repository.getConfig();
+			config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch,
+					ConfigConstants.CONFIG_KEY_REMOTE,
+					Constants.DEFAULT_REMOTE_NAME);
+			config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch,
+					ConfigConstants.CONFIG_KEY_MERGE, Constants.R_HEADS + there);
+			config.save();
+		}
 	}
 
 	private static List<DiffEntry> diff(Repository repository, ObjectId from,

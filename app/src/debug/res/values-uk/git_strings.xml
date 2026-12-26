@@ -334,4 +334,6 @@
 	<string name="git_not_on_host">%1$s ще немає на %2$s</string>
 	<string name="git_branch_spoken">Гілка %1$s, %2$s</string>
 	<string name="git_show_branches">Показати гілки</string>
+	<string name="git_branch_move">Перемикання перезапише %s.\n\nСпершу перемістіть або перейменуйте його.</string>
+	<string name="git_switch_cut">Перемикання на %2$s було перервано. Перемістіть або перейменуйте %1$s, потім зробіть коміт.</string>
 </resources>

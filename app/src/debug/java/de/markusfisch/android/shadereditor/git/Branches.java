@@ -17,6 +17,7 @@ import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.treewalk.filter.TreeFilter;
 
@@ -30,6 +31,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The branches of a repository, without Android: see, make, change. A change
@@ -63,11 +65,15 @@ final class Branches {
 			List<Branch> remote) {
 	}
 
-	/** Why a change did not happen; null path lists where nothing stood. */
+	/**
+	 * Why a change did not happen; all empty where it did.
+	 *
+	 * @param commit whether Commit lists all that is in the way
+	 */
 	record Changed(List<String> inTheWay, List<String> unsaved,
-			boolean wouldLose, List<String> written) {
+			boolean wouldLose, List<String> written, boolean commit) {
 		static final Changed NOTHING = new Changed(List.of(), List.of(),
-				false, List.of());
+				false, List.of(), false);
 
 		boolean done() {
 			return inTheWay.isEmpty() && unsaved.isEmpty() && !wouldLose;
@@ -162,32 +168,34 @@ final class Branches {
 	 * a change cut short is finished.
 	 */
 	static Changed create(File folder, String name) throws Repo.Failure {
-		try (Git git = Changes.open(folder)) {
-			Repository repository = git.getRepository();
-			Changed pending = finishSwitch(git);
-			if (!pending.done()) {
-				return pending;
-			}
-			Changes.keepWhole(repository);
-			ObjectId head = repository.resolve(Constants.HEAD);
-			String full = Constants.R_HEADS + name;
-			if (head != null) {
-				RefUpdate made = repository.updateRef(full);
-				made.setNewObjectId(head);
-				made.setExpectedOldObjectId(ObjectId.zeroId());
-				made.setRefLogMessage("branch: made", false);
-				RefUpdate.Result result = made.update();
-				if (result != RefUpdate.Result.NEW) {
-					throw new IOException("cannot make " + name + ": " +
-							result);
+		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Changes.open(folder)) {
+				Repository repository = git.getRepository();
+				Changed pending = finishBoth(git);
+				if (!pending.done()) {
+					return pending;
 				}
+				Changes.keepWhole(repository);
+				ObjectId head = repository.resolve(Constants.HEAD);
+				String full = Constants.R_HEADS + name;
+				if (head != null) {
+					RefUpdate made = repository.updateRef(full);
+					made.setNewObjectId(head);
+					made.setExpectedOldObjectId(ObjectId.zeroId());
+					made.setRefLogMessage("branch: made", false);
+					RefUpdate.Result result = made.update();
+					if (result != RefUpdate.Result.NEW) {
+						throw new IOException("cannot make " + name + ": " +
+								result);
+					}
+				}
+				link(repository, full);
+				new File(repository.getDirectory(), LEFT).delete();
+				return Changed.NOTHING;
+			} catch (IOException | GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				throw Repo.local(e);
 			}
-			link(repository, full);
-			new File(repository.getDirectory(), LEFT).delete();
-			return Changed.NOTHING;
-		} catch (IOException | GitAPIException | RuntimeException |
-				OutOfMemoryError e) {
-			throw Repo.local(e);
 		}
 	}
 
@@ -200,75 +208,125 @@ final class Branches {
 	 */
 	static Changed change(File folder, String name, Set<String> unsaved)
 			throws Repo.Failure {
-		try (Git git = Changes.open(folder)) {
-			Repository repository = git.getRepository();
-			Repo.finishPull(git);
-			Changed pending = finishSwitch(git);
-			if (!pending.done()) {
-				return pending;
-			}
-			Changes.keepWhole(repository);
-			String full = Constants.R_HEADS + name;
-			Ref to = repository.exactRef(full);
-			boolean fresh = false;
-			if (to == null) {
-				to = repository.exactRef(Constants.R_REMOTES +
-						Constants.DEFAULT_REMOTE_NAME + "/" + name);
-				fresh = true;
-			}
-			if (to == null) {
-				throw new IOException("no branch " + name);
-			}
-			ObjectId head = repository.resolve(Constants.HEAD);
-			String from = repository.getFullBranch();
-			if (from != null && !from.startsWith(Constants.R_HEADS) &&
-					head != null && onNoBranch(repository, head)) {
-				return new Changed(List.of(), List.of(), true, List.of());
-			}
-			ObjectId target = to.getObjectId();
-			List<String> differ = differ(repository, head, target);
-			List<String> held = new ArrayList<>();
-			for (String path : differ) {
-				if (unsaved.contains(Normalizer.normalize(path,
-						Normalizer.Form.NFC))) {
-					held.add(path);
+		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Changes.open(folder)) {
+				Repository repository = git.getRepository();
+				Changed pending = finishBoth(git);
+				if (!pending.done()) {
+					return pending;
 				}
-			}
-			if (!held.isEmpty()) {
-				return new Changed(List.of(), held, false, List.of());
-			}
-			if (fresh) {
-				RefUpdate made = repository.updateRef(full);
-				made.setNewObjectId(target);
-				made.setExpectedOldObjectId(ObjectId.zeroId());
-				made.setRefLogMessage("branch: made", false);
-				if (made.update() != RefUpdate.Result.NEW) {
-					throw new IOException("cannot make " + name);
+				Changes.keepWhole(repository);
+				String full = Constants.R_HEADS + name;
+				Ref to = repository.exactRef(full);
+				boolean fresh = false;
+				if (to == null) {
+					to = repository.exactRef(Constants.R_REMOTES +
+							Constants.DEFAULT_REMOTE_NAME + "/" + name);
+					fresh = true;
 				}
-				Repo.follow(repository, name, name);
+				if (to == null) {
+					throw new IOException("no branch " + name);
+				}
+				ObjectId head = repository.resolve(Constants.HEAD);
+				if (leftOnNoBranch(repository, head)) {
+					return new Changed(List.of(), List.of(), true, List.of(),
+							false);
+				}
+				ObjectId target = to.getObjectId();
+				List<String> differ = differ(repository, head, target);
+				List<String> held = new ArrayList<>();
+				for (String path : differ) {
+					if (unsaved.contains(Normalizer.normalize(path,
+							Normalizer.Form.NFC))) {
+						held.add(path);
+					}
+				}
+				if (!held.isEmpty()) {
+					return new Changed(List.of(), held, false, List.of(), false);
+				}
+				if (fresh) {
+					RefUpdate made = repository.updateRef(full);
+					made.setNewObjectId(target);
+					made.setExpectedOldObjectId(ObjectId.zeroId());
+					made.setRefLogMessage("branch: made", false);
+					if (made.update() != RefUpdate.Result.NEW) {
+						throw new IOException("cannot make " + name);
+					}
+					// Through one that does not save keepWhole with it.
+					try (Git plain = Changes.open(folder)) {
+						Repo.follow(plain.getRepository(), name, name);
+					}
+				}
+				Changed changed = advance(git, name, head, target, differ);
+				if (!changed.done() && fresh) {
+					// Nothing of it was written.
+					RefUpdate gone = repository.updateRef(full);
+					gone.setForceUpdate(true);
+					gone.delete();
+				}
+				return changed;
+			} catch (IOException | GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				throw Repo.local(e);
 			}
-			Changed changed = advance(git, name, head, target, differ);
-			if (!changed.done() && fresh) {
-				// Nothing of it was written.
-				RefUpdate gone = repository.updateRef(full);
-				gone.setForceUpdate(true);
-				gone.delete();
-			}
-			return changed;
-		} catch (IOException | GitAPIException | RuntimeException |
-				OutOfMemoryError e) {
-			throw Repo.local(e);
 		}
 	}
 
 	/** Finish a change that was cut short. */
 	static Changed finish(File folder) throws Repo.Failure {
-		try (Git git = Changes.open(folder)) {
-			return finishSwitch(git);
-		} catch (IOException | GitAPIException | RuntimeException |
-				OutOfMemoryError e) {
-			throw Repo.local(e);
+		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Changes.open(folder)) {
+				Repo.unlockOwn(git.getRepository().getDirectory());
+				return finishSwitch(git);
+			} catch (IOException | GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				throw Repo.local(e);
+			}
 		}
+	}
+
+	/** The branch a change cut short has yet to reach, or null. */
+	@Nullable
+	static String pending(File folder) {
+		try {
+			return new String(Files.readAllBytes(new File(new File(folder,
+					Constants.DOT_GIT), SWITCHING).toPath()),
+					StandardCharsets.UTF_8);
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	// A pull cut short belongs to the branch it began on, so it comes first.
+	private static Changed finishBoth(Git git)
+			throws IOException, GitAPIException, Repo.Failure {
+		Repository repository = git.getRepository();
+		Repo.unlockOwn(repository.getDirectory());
+		List<String> inTheWay = Repo.finishPull(git);
+		return inTheWay.isEmpty()
+				? finishSwitch(git)
+				: stopped(repository.getWorkTree(), inTheWay);
+	}
+
+	private static Changed stopped(File folder, List<String> inTheWay) {
+		boolean listed;
+		try {
+			listed = Changes.look(folder, Set.of()).files().stream()
+					.map(Changes.Change::path).collect(Collectors.toSet())
+					.containsAll(inTheWay);
+		} catch (Repo.Failure e) {
+			listed = false;
+		}
+		return new Changed(inTheWay, List.of(), false, List.of(), listed);
+	}
+
+	// Whether leaving would leave commits on no branch.
+	private static boolean leftOnNoBranch(Repository repository,
+			ObjectId head) throws IOException {
+		String from = repository.getFullBranch();
+		return head != null && from != null &&
+				!from.startsWith(Constants.R_HEADS) &&
+				onNoBranch(repository, head);
 	}
 
 	/** Whether a change of branches was cut short. */
@@ -291,10 +349,21 @@ final class Branches {
 					.contains(path)) {
 				return null;
 			}
-			return new String[]{lines.get(0), lines.get(1)};
+			return new File(git, Constants.R_HEADS + lines.get(0)).isFile() ||
+					packed(git, lines.get(0))
+					? new String[]{lines.get(0), lines.get(1)}
+					: null;
 		} catch (IOException e) {
 			return null;
 		}
+	}
+
+	private static boolean packed(File git, String branch)
+			throws IOException {
+		File packed = new File(git, Constants.PACKED_REFS);
+		return packed.isFile() && Files.readAllLines(packed.toPath(),
+				StandardCharsets.UTF_8).stream().anyMatch(line ->
+				line.endsWith(" " + Constants.R_HEADS + branch));
 	}
 
 	private static Changed finishSwitch(Git git)
@@ -325,17 +394,15 @@ final class Branches {
 		File marker = new File(repository.getDirectory(), SWITCHING);
 		String full = Constants.R_HEADS + name;
 		String from = repository.getBranch();
-		if (head == null) {
-			// Nothing is committed: nothing to write.
-			link(repository, full);
-			return Changed.NOTHING;
+		if (leftOnNoBranch(repository, head)) {
+			return new Changed(List.of(), List.of(), true, List.of(), false);
 		}
 		Repo.clean(git);
 		List<File> again = new ArrayList<>();
 		List<String> inTheWay = Repo.inTheWay(repository, head, target,
 				again);
 		if (!inTheWay.isEmpty()) {
-			return new Changed(inTheWay, List.of(), false, List.of());
+			return stopped(repository.getWorkTree(), inTheWay);
 		}
 		boolean resumed = marker.isFile();
 		Files.write(marker.toPath(),
@@ -348,7 +415,8 @@ final class Branches {
 			DirCache index = repository.lockDirCache();
 			try {
 				DirCacheCheckout checkout = new DirCacheCheckout(repository,
-						walk.parseCommit(head).getTree(), index,
+						head != null ? walk.parseCommit(head).getTree() : null,
+						index,
 						walk.parseCommit(target).getTree());
 				checkout.setFailOnConflict(true);
 				checkout.checkout();
@@ -360,18 +428,28 @@ final class Branches {
 			if (!resumed) {
 				marker.delete();
 			}
-			return new Changed(Arrays.asList(e.getConflictingFiles()),
-					List.of(), false, List.of());
+			return stopped(repository.getWorkTree(),
+					Arrays.asList(e.getConflictingFiles()));
 		}
 		link(repository, full);
 		marker.delete();
-		List<String> lines = new ArrayList<>();
-		lines.add(from);
-		lines.add(name);
-		lines.addAll(only);
-		Files.write(new File(repository.getDirectory(), LEFT).toPath(),
-				lines, StandardCharsets.UTF_8);
-		return new Changed(List.of(), List.of(), false, differ);
+		File left = new File(repository.getDirectory(), LEFT);
+		// Changed all the same where this note cannot be written; from no
+		// branch there is nothing to go back to.
+		if (ObjectId.isId(from)) {
+			left.delete();
+		} else {
+			List<String> lines = new ArrayList<>();
+			lines.add(from);
+			lines.add(name);
+			lines.addAll(only);
+			try {
+				Files.write(left.toPath(), lines, StandardCharsets.UTF_8);
+			} catch (IOException e) {
+				left.delete();
+			}
+		}
+		return new Changed(List.of(), List.of(), false, differ, false);
 	}
 
 	private static void link(Repository repository, String full)
@@ -405,12 +483,13 @@ final class Branches {
 	private static List<String> differ(Repository repository, ObjectId one,
 			ObjectId other) throws IOException {
 		List<String> differ = new ArrayList<>();
-		if (one == null) {
-			return differ;
-		}
 		try (TreeWalk walk = new TreeWalk(repository);
 				RevWalk commits = new RevWalk(repository)) {
-			walk.addTree(commits.parseCommit(one).getTree());
+			if (one != null) {
+				walk.addTree(commits.parseCommit(one).getTree());
+			} else {
+				walk.addTree(new EmptyTreeIterator());
+			}
 			walk.addTree(commits.parseCommit(other).getTree());
 			walk.setRecursive(true);
 			walk.setFilter(TreeFilter.ANY_DIFF);
@@ -427,7 +506,11 @@ final class Branches {
 		List<String> only = new ArrayList<>();
 		try (TreeWalk walk = new TreeWalk(repository);
 				RevWalk commits = new RevWalk(repository)) {
-			walk.addTree(commits.parseCommit(one).getTree());
+			if (one != null) {
+				walk.addTree(commits.parseCommit(one).getTree());
+			} else {
+				walk.addTree(new EmptyTreeIterator());
+			}
 			walk.addTree(commits.parseCommit(other).getTree());
 			walk.setRecursive(true);
 			walk.setFilter(TreeFilter.ANY_DIFF);

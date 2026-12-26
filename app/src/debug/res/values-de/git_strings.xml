@@ -307,4 +307,6 @@
 	<string name="git_not_on_host">%1$s ist noch nicht auf %2$s</string>
 	<string name="git_branch_spoken">Branch %1$s, %2$s</string>
 	<string name="git_show_branches">Branches anzeigen</string>
+	<string name="git_branch_move">Wechseln würde %s überschreiben.\n\nVerschiebe oder benenne es zuerst um.</string>
+	<string name="git_switch_cut">Der Wechsel zu %2$s wurde unterbrochen. Verschiebe oder benenne %1$s um und committe dann.</string>
 </resources>

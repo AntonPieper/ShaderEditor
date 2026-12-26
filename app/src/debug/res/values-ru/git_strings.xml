@@ -334,4 +334,6 @@
 	<string name="git_not_on_host">%1$s ещё нет на %2$s</string>
 	<string name="git_branch_spoken">Ветка %1$s, %2$s</string>
 	<string name="git_show_branches">Показать ветки</string>
+	<string name="git_branch_move">Переключение перезапишет %s.\n\nСначала переместите или переименуйте его.</string>
+	<string name="git_switch_cut">Переключение на %2$s было прервано. Переместите или переименуйте %1$s, затем сделайте коммит.</string>
 </resources>

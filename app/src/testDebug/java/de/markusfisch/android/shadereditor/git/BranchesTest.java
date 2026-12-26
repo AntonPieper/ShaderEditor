@@ -10,6 +10,7 @@ import static org.junit.Assert.fail;
 import android.app.Application;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.util.FS;
 import org.junit.Before;
@@ -329,6 +330,129 @@ public class BranchesTest {
 		Branches.All all = Branches.list(empty);
 		assertEquals("glow", all.open());
 		assertEquals("glow", all.local().get(0).name());
+	}
+
+	// An ended process leaves its locks.
+	@Test
+	public void theLocksAnEndedProcessLeftDoNotStopAChange()
+			throws Exception {
+		for (String lock : List.of("index", "HEAD", "config",
+				"refs/heads/glow", "refs/heads/main")) {
+			write(".git/" + lock + ".lock", "");
+		}
+
+		assertTrue(Branches.change(sky, "glow", Set.of()).done());
+		assertEquals("glow", branch());
+	}
+
+	// Deleting a lock JGit holds makes it delete HEAD.
+	@Test
+	public void aFetchDoesNotTakeTheLocksOfAChangeThatRuns()
+			throws Exception {
+		File git = new File(sky, ".git");
+		write(".git/HEAD.lock", "");
+		Thread beside = new Thread(() -> Repo.unlock(git, false));
+		synchronized (Repo.writing(git)) {
+			beside.start();
+			while (beside.getState() != Thread.State.BLOCKED &&
+					beside.getState() != Thread.State.TERMINATED) {
+				Thread.yield();
+			}
+			assertTrue(new File(git, "HEAD.lock").exists());
+		}
+		beside.join();
+		assertFalse(new File(git, "HEAD.lock").exists());
+	}
+
+	@Test
+	public void theFirstBranchOfARepositoryWithoutACommitWritesItsFiles()
+			throws Exception {
+		File empty = temporary.newFolder("empty");
+		try (Git git = Git.init().setInitialBranch("main")
+				.setDirectory(empty).call()) {
+			git.remoteAdd().setName("origin")
+					.setUri(new URIish(sky.toURI().toString())).call();
+			git.fetch().call();
+		}
+
+		assertTrue(Branches.change(empty, "glow", Set.of()).done());
+
+		assertEquals("glow", Repo.branch(empty));
+		assertEquals("glow only", new String(Files.readAllBytes(
+				new File(empty, "new.frag").toPath()),
+				StandardCharsets.UTF_8));
+		assertEquals("", git(empty, "status", "--porcelain"));
+	}
+
+	@Test
+	public void aChangeCutShortStopsACommitAndSaysWhat() throws Exception {
+		cutShort();
+
+		assertFalse(Branches.finish(sky).done());
+		assertEquals("glow", Branches.pending(sky));
+		try {
+			Changes.commit(sky, Changes.look(sky, Set.of()).files(), "no",
+					ANNA);
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals(Repo.Problem.CHANGED, e.problem);
+		}
+	}
+
+	@Test
+	public void noCommitIsLeftOnNoBranchByAChangeCutShort()
+			throws Exception {
+		git(sky, "checkout", "-q", "--detach");
+		cutShort();
+		git(sky, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q",
+				"--allow-empty", "-m", "on no branch");
+		delete("new.frag");
+
+		assertTrue(Branches.change(sky, "glow", Set.of()).wouldLose());
+		assertTrue(Branches.finish(sky).wouldLose());
+		assertEquals("", git(sky, "branch", "--show-current"));
+	}
+
+	// As a change to glow leaves it, with one's own file in its way.
+	private void cutShort() throws Exception {
+		write(".git/SWITCHING", "glow");
+		write("new.frag", "mine");
+	}
+
+	@Test
+	public void theBranchJoinedKeepsItsJoinWhenAnotherGoesFirst()
+			throws Exception {
+		File other = temporary.newFolder("other");
+		try (Git git = Git.init().setDirectory(other)
+				.setInitialBranch("main").call()) {
+			git.commit().setMessage("theirs").setSign(false)
+					.setAuthor("a", "a@b").setCommitter("a", "a@b").call();
+		}
+		Init.join(sky, other.toURI().toString(), "main");
+		assertTrue(Changes.look(sky, Set.of()).unpublished());
+
+		Branches.create(sky, "side");
+
+		assertFalse(Changes.look(sky, Set.of()).unpublished());
+	}
+
+	@Test
+	public void fromNoBranchThereIsNoWayBackOffered() throws Exception {
+		git(sky, "checkout", "-q", "--detach");
+
+		assertTrue(Branches.change(sky, "glow", Set.of()).done());
+
+		assertNull(Branches.left(sky, "gone.frag"));
+	}
+
+	@Test
+	public void whatCommitDoesNotListIsNotSaidToBeCommitted()
+			throws Exception {
+		write("secret", "mine alone");
+		assertFalse(Branches.change(sky, "glow", Set.of()).commit());
+		delete("secret");
+		write("changed.frag", "mine");
+		assertTrue(Branches.change(sky, "glow", Set.of()).commit());
 	}
 
 	private void assertStopped(String path) throws Exception {

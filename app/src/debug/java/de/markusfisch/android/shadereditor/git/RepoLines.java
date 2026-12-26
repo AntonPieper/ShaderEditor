@@ -218,6 +218,9 @@ final class RepoLines {
 			return;
 		}
 		line.setOnClickListener(null);
+		ViewCompat.replaceAccessibilityAction(line,
+				AccessibilityNodeInfoCompat.AccessibilityActionCompat
+						.ACTION_CLICK, null, null);
 		line.setClickable(false);
 		line.setFocusable(false);
 		line.setSingleLine(false);

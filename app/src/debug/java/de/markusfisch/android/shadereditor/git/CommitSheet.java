@@ -188,6 +188,16 @@ final class CommitSheet {
 				git.projects.<Object>onLibrary(files -> {
 					try {
 						boolean finished = Repo.finish(folder);
+						String to = Branches.pending(folder);
+						Branches.Changed cut = Branches.finish(folder);
+						if (!cut.done()) {
+							return failure(cut.inTheWay().isEmpty()
+									? git.activity.getString(
+											R.string.git_branch_would_lose)
+									: git.activity.getString(
+											R.string.git_switch_cut,
+											cut.inTheWay().get(0), to));
+						}
 						return new Read(Changes.look(folder, unsaved),
 								Changes.author(), Changes.draft(folder),
 								finished);

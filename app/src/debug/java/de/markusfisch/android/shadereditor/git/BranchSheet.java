@@ -460,7 +460,10 @@ final class BranchSheet {
 							R.plurals.git_held_more, way.size() - 1,
 							way.get(0), way.size() - 1);
 			refused = new Refused(path, name, git.activity.getString(
-					R.string.git_branch_in_way, files), true);
+					change.commit()
+							? R.string.git_branch_in_way
+							: R.string.git_branch_move, files),
+					change.commit());
 		}
 		showRefused(refused);
 	}

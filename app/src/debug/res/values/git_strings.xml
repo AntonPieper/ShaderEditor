@@ -307,4 +307,6 @@
 	<string name="git_not_on_host">%1$s is not on %2$s yet</string>
 	<string name="git_branch_spoken">Branch %1$s, %2$s</string>
 	<string name="git_show_branches">Show branches</string>
+	<string name="git_branch_move">Changing would overwrite %s.\n\nMove or rename it first.</string>
+	<string name="git_switch_cut">The change to %2$s was cut short. Move or rename %1$s, then commit.</string>
 </resources>

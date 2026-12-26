@@ -292,4 +292,6 @@
 	<string name="git_not_on_host">%1$s 還不在 %2$s 上</string>
 	<string name="git_branch_spoken">分支 %1$s，%2$s</string>
 	<string name="git_show_branches">顯示分支</string>
+	<string name="git_branch_move">切換會覆寫 %s。\n\n請先移動或重新命名它。</string>
+	<string name="git_switch_cut">切換到 %2$s 時中斷了。請移動或重新命名 %1$s，然後提交。</string>
 </resources>
