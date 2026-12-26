@@ -301,6 +301,11 @@ public class MainActivity extends AppCompatActivity {
 			public void showPicture() {
 				files.showPicture();
 			}
+
+			@Override
+			public void onSheetOpens() {
+				files.onSheetOpens();
+			}
 		}, edits, files::addUniform, files.subject(
 				new OpenShader.Actions() {
 			@Override

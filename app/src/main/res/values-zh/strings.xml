@@ -584,6 +584,7 @@
 	<string name="file_read_only_add">%s 为只读。保存副本后即可添加。</string>
 	<string name="copy_not_saved">副本未保存：%s</string>
 	<string name="copy_saved">副本已保存</string>
+	<string name="copy_name">%s 副本</string>
 	<string name="copy_kept">库中已有这些文件，保持原样。副本使用它们，而不是示例自带的：%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>
 	<string name="shadertoy_not_imported">未从 ShaderToy 导入：%s</string>

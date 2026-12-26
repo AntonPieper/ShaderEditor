@@ -46,6 +46,7 @@ import org.eclipse.jgit.treewalk.NameConflictTreeWalk;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.util.io.DisabledOutputStream;
 
+import java.io.Closeable;
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
@@ -351,7 +352,8 @@ public final class Repo {
 			takeOut(folder, logins);
 			Ssh ssh = null;
 			Https https = null;
-			try (Git git = Git.open(folder)) {
+			try (Closeable runs = network(folder);
+					Git git = Git.open(folder)) {
 				Merge.refuse(git.getRepository());
 				unlock(git.getRepository().getDirectory(), false);
 				String url = remote(folder);
@@ -413,7 +415,8 @@ public final class Repo {
 		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
 			Ssh ssh = null;
 			Https https = null;
-			try (Git git = Git.open(folder)) {
+			try (Closeable runs = network(folder);
+					Git git = Git.open(folder)) {
 				Repository repository = git.getRepository();
 				Merge.refuse(repository);
 				unlock(repository.getDirectory(), false);
@@ -626,7 +629,8 @@ public final class Repo {
 		Https https = null;
 		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
 			takeOut(folder, logins);
-			try (Git git = Git.open(folder)) {
+			try (Closeable runs = network(folder);
+					Git git = Git.open(folder)) {
 				Repository repository = git.getRepository();
 				Merge.refuse(repository);
 				String full;
@@ -903,21 +907,38 @@ public final class Repo {
 	 * deleted under it, deletes the file it was writing, HEAD with it.
 	 */
 	static Object writing(File directory) {
-		// One monitor by every path: the app's folder is behind a link.
-		File key;
+		return WRITING.computeIfAbsent(canonical(directory), f -> new Object());
+	}
+
+	// One by every path: the app's folder is behind a link.
+	private static File canonical(File directory) {
 		try {
-			key = directory.getCanonicalFile();
+			return directory.getCanonicalFile();
 		} catch (IOException e) {
-			key = directory.getAbsoluteFile();
+			return directory.getAbsoluteFile();
 		}
-		return WRITING.computeIfAbsent(key, f -> new Object());
+	}
+
+	// The .git of the repositories the network runs for now, which locks the
+	// packed branches too, beside the queue.
+	private static final Set<File> NETWORK = ConcurrentHashMap.newKeySet();
+
+	// Said before unlock, which waits for writing: who holds that and does
+	// not find it here is alone.
+	private static Closeable network(File folder) {
+		File directory = canonical(new File(folder, Constants.DOT_GIT));
+		NETWORK.add(directory);
+		return () -> NETWORK.remove(directory);
 	}
 
 	/**
-	 * The locks an ended process left of what only this queue writes. Under
+	 * The locks an ended process left of what this queue writes. Under
 	 * {@link #writing}, and with no merge open.
 	 */
 	static void unlockOwn(File directory) {
+		if (!NETWORK.contains(canonical(directory))) {
+			new File(directory, Constants.PACKED_REFS + ".lock").delete();
+		}
 		for (String name : List.of("index", Constants.HEAD, "config")) {
 			new File(directory, name + ".lock").delete();
 		}
@@ -940,6 +961,31 @@ public final class Repo {
 				unlockIn(file, true);
 			}
 		}
+	}
+
+	// What bring did: with stopped, nothing was brought in.
+	record Brought(List<String> changed, boolean merged, Pulled stopped) {
+	}
+
+	/** git merge of there, which message names. */
+	static Brought bring(Git git, ObjectId there, String message,
+			Set<String> unsaved)
+			throws IOException, GitAPIException, Failure {
+		Repository repository = git.getRepository();
+		ObjectId mine = repository.resolve(Constants.HEAD);
+		ObjectId to = there;
+		boolean merged = false;
+		List<String> changed = new ArrayList<>();
+		if (mine != null && Merge.needed(repository, mine, to)) {
+			clean(git);
+			to = Merge.begin(repository, to, message, unsaved, changed);
+			merged = to != null;
+		}
+		if (to == null) {
+			return new Brought(changed, false,
+					new Pulled(0, changed, false, changed.isEmpty()));
+		}
+		return new Brought(advance(git, to), merged, null);
 	}
 
 	/**
@@ -967,25 +1013,22 @@ public final class Repo {
 					Ref upstream = upstream(repository,
 							repository.resolve(Constants.HEAD));
 					if (upstream != null) {
-						ObjectId mine = repository.resolve(Constants.HEAD);
-						ObjectId to = upstream.getObjectId();
-						if (mine != null && Merge.needed(repository, mine, to)) {
-							clean(git);
-							changed = new ArrayList<>();
-							to = Merge.begin(repository, to, "Merge branch '" +
-									repository.shortenRemoteBranchName(
-											upstream.getName()) + "' of " +
-									Address.shown(repository.getConfig().getString(
-											ConfigConstants.CONFIG_REMOTE_SECTION,
-											Constants.DEFAULT_REMOTE_NAME, "url")),
-									unsaved, changed);
-							merged = to != null;
+						Brought brought = bring(git, upstream.getObjectId(),
+								"Merge branch '" + repository
+										.shortenRemoteBranchName(
+												upstream.getName()) + "' of " +
+										Address.shown(repository.getConfig()
+												.getString(ConfigConstants
+														.CONFIG_REMOTE_SECTION,
+														Constants
+														.DEFAULT_REMOTE_NAME,
+														"url")),
+								unsaved);
+						if (brought.stopped() != null) {
+							return brought.stopped();
 						}
-						if (to == null) {
-							return new Pulled(0, changed, false,
-									changed.isEmpty());
-						}
-						changed = advance(git, to);
+						merged = brought.merged();
+						changed = brought.changed();
 					} else if (head != null) {
 						if (new BranchConfig(repository.getConfig(),
 								repository.getBranch())

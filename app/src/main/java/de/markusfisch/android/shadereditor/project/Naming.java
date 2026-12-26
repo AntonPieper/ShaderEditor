@@ -232,13 +232,15 @@ public final class Naming {
 	}
 
 	// "name copy.ext", or the first of "name copy 2.ext" and on that is not
-	// taken.
-	public String copyOf(String name) {
-		int dot = name.lastIndexOf('.');
+	// taken, with "copy" as pattern says it, %s the name; a folder's name
+	// has no ending.
+	public String copyOf(String name, boolean folder, String pattern) {
+		int dot = folder ? -1 : name.lastIndexOf('.');
 		if (dot < 1) {
 			dot = name.length();
 		}
-		return unused(name.substring(0, dot) + " copy", name.substring(dot));
+		return unused(String.format(Locale.ROOT, pattern,
+				name.substring(0, dot)), name.substring(dot));
 	}
 
 	private static String fold(String name) {

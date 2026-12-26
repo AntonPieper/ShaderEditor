@@ -584,6 +584,7 @@
 	<string name="file_read_only_add">%s 為唯讀。儲存副本後即可新增。</string>
 	<string name="copy_not_saved">副本未儲存：%s</string>
 	<string name="copy_saved">副本已儲存</string>
+	<string name="copy_name">%s 副本</string>
 	<string name="copy_kept">著色器庫中已有這些檔案，維持原樣。副本使用它們，而不是範例自帶的：%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>
 	<string name="shadertoy_not_imported">未從 ShaderToy 匯入：%s</string>

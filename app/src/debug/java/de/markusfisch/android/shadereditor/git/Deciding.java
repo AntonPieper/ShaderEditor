@@ -217,15 +217,23 @@ final class Deciding {
 		return null;
 	}
 
+	// What the side that is merged is called.
+	private String theirs() {
+		return look != null && look.branch() != null
+				? look.branch()
+				: git.lines.forge(repository);
+	}
+
 	private void update() {
 		boolean show = listed() != null && makeBar();
 		if (show) {
-			String phone = activity.getString(R.string.git_this_phone);
+			String phone = MergeSheet.mine(activity, look);
+			bands.branches(look != null && look.branch() != null);
 			bands.name(new ConflictBands.Name(drawn
 							? phone + " · " + activity.getString(
 									R.string.git_band_drawn)
 							: phone, look.phone().title()),
-					new ConflictBands.Name(git.lines.forge(repository),
+					new ConflictBands.Name(theirs(),
 							look.there().title()));
 			if (!shows) {
 				shows = true;
@@ -385,13 +393,13 @@ final class Deciding {
 				: another()
 				? R.string.git_save_next
 				: R.string.git_save_commit);
-		String there = git.lines.forge(repository);
+		String there = theirs();
 		// Set anew, it would put its icon at the edge until laid out again.
 		TextView theirs = view(R.id.git_bar_there);
 		if (!there.contentEquals(theirs.getText())) {
 			theirs.setText(there);
 		}
-		says(R.id.git_bar_phone, activity.getString(R.string.git_this_phone));
+		says(R.id.git_bar_phone, MergeSheet.mine(activity, look));
 		says(R.id.git_bar_there, there);
 		TextView third = view(R.id.git_bar_both);
 		String label = activity.getString(combines
@@ -610,8 +618,8 @@ final class Deciding {
 		conflicts.decide(document, from, to, side,
 				last != null && last.cut());
 		kept(activity.getString(R.string.git_kept, switch (side) {
-			case OURS -> activity.getString(R.string.git_this_phone);
-			case THEIRS -> git.lines.forge(repository);
+			case OURS -> MergeSheet.mine(activity, look);
+			case THEIRS -> theirs();
 			case BOTH -> activity.getString(R.string.git_both);
 		}));
 	}
@@ -700,10 +708,10 @@ final class Deciding {
 	void fill(Menu menu) {
 		if (conflicts.count() > 0) {
 			add(menu, activity.getString(R.string.git_rest,
-							activity.getString(R.string.git_this_phone)),
+							MergeSheet.mine(activity, look)),
 					() -> rest(Conflicts.Side.OURS));
 			add(menu, activity.getString(R.string.git_rest,
-							git.lines.forge(repository)),
+							theirs()),
 					() -> rest(Conflicts.Side.THEIRS));
 		}
 		Conflicts own = ofMerge();

@@ -148,6 +148,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// The text was changed since it ran, or it is held back after a crash;
 	// only where it does not run by itself.
 	private boolean changedSinceRun;
+	// What runs was said to be text, as last shown.
+	private boolean saidText;
 	private boolean held;
 	@NonNull
 	private final ScreenModel model;
@@ -1819,7 +1821,8 @@ public final class LibraryScreen implements ShaderScreen {
 			return true;
 		}
 		OpenProject project = file.getProject();
-		return diagnostic.isAbout(file.getPath(), project.running(),
+		return !project.runsAsText() &&
+				diagnostic.isAbout(file.getPath(), project.running(),
 				project::reads);
 	}
 
@@ -1847,6 +1850,21 @@ public final class LibraryScreen implements ShaderScreen {
 			files.onDiagnostics(List.of());
 		}
 		editorFragment.clearError();
+	}
+
+	// What runs may be said to be text, or a shader again: the errors of
+	// its last build go or come back without a new one.
+	private void showSaidText() {
+		if (!(open instanceof ProjectFile file) ||
+				file.getProject().runsAsText() == saidText) {
+			return;
+		}
+		saidText = !saidText;
+		List<ProjectDiagnostic> now = file.getProject().diagnostics();
+		editorFragment.keepErrors(now, file.getPath(), false);
+		frame.setProblems(now);
+		frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(now));
+		passes.setProblems(now);
 	}
 
 	// The run's answer is made before the sheet is.
@@ -2517,6 +2535,7 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onLanguage() {
 				showEye();
+				showSaidText();
 			}
 
 			// The file the wallpaper shows may have a new name, or be back.
@@ -3162,6 +3181,11 @@ public final class LibraryScreen implements ShaderScreen {
 	/** Let the picture go on that was paused in the passes. */
 	public void play() {
 		passes.play();
+	}
+
+	/** The sheet with the list of shaders opens. */
+	public void onSheetOpens() {
+		looks.retake();
 	}
 
 	/** Open the sheet of the picture, or close it. */

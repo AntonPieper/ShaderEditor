@@ -8,15 +8,21 @@ import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.dircache.DirCache;
 import org.eclipse.jgit.dircache.DirCacheCheckout;
+import org.eclipse.jgit.dircache.DirCacheEntry;
 import org.eclipse.jgit.errors.CheckoutConflictException;
+import org.eclipse.jgit.lib.ConfigConstants;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectReader;
 import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevObject;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.revwalk.filter.RevFilter;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.treewalk.filter.TreeFilter;
@@ -29,8 +35,11 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
@@ -172,12 +181,15 @@ final class Branches {
 			try (Git git = Changes.open(folder)) {
 				Repository repository = git.getRepository();
 				Changed pending = finishBoth(git);
+				ObjectId head = repository.resolve(Constants.HEAD);
 				// A new branch is what keeps commits that are on none.
-				if (!pending.done() && !pending.wouldLose()) {
+				if (pending.wouldLose()) {
+					takeBack(repository, head, repository.exactRef(
+							Constants.R_HEADS + pending(folder)).getObjectId());
+				} else if (!pending.done()) {
 					return pending;
 				}
 				Changes.keepWhole(repository);
-				ObjectId head = repository.resolve(Constants.HEAD);
 				String full = Constants.R_HEADS + name;
 				if (head != null) {
 					RefUpdate made = repository.updateRef(full);
@@ -334,6 +346,224 @@ final class Branches {
 				onNoBranch(repository, head);
 	}
 
+	/**
+	 * @param written the files a merge wrote
+	 * @param open    whether it is open now, its conflicts to be decided
+	 * @param nothing whether all of the branch was here already
+	 */
+	record Merged(Changed changed, boolean open, boolean nothing) {
+	}
+
+	/**
+	 * git merge name, into the branch checked out, which has to be into; as
+	 * Pull brings in what was fetched.
+	 */
+	static Merged merge(File folder, String name, String into,
+			Set<String> unsaved) throws Repo.Failure {
+		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Changes.open(folder)) {
+				Repository repository = git.getRepository();
+				Changed pending = finishBoth(git);
+				if (!pending.done()) {
+					return new Merged(pending, false, false);
+				}
+				Ref there = repository.exactRef(Constants.R_HEADS + name);
+				ObjectId head = repository.resolve(Constants.HEAD);
+				if (there == null || head == null || !(Constants.R_HEADS +
+						into).equals(repository.getFullBranch())) {
+					// Also where a change cut short is finished only now.
+					throw new Repo.Failure(Repo.Problem.CHANGED, null);
+				}
+				try (RevWalk walk = new RevWalk(repository)) {
+					if (walk.isMergedInto(
+							walk.parseCommit(there.getObjectId()),
+							walk.parseCommit(head))) {
+						return new Merged(Changed.NOTHING, false, true);
+					}
+				}
+				// As Git words it.
+				String message = "Merge branch '" + name + "'" +
+						(into.equals("main") || into.equals("master")
+								? "" : " into " + into);
+				// Going forward writes no merge commit, so the text is
+				// looked at here.
+				List<String> typed = new ArrayList<>();
+				for (String path : differ(repository,
+						base(repository, head, there.getObjectId()),
+						there.getObjectId())) {
+					if (unsaved.contains(Normalizer.normalize(path,
+							Normalizer.Form.NFC))) {
+						typed.add(path);
+					}
+				}
+				if (!typed.isEmpty()) {
+					return new Merged(new Changed(List.of(), typed, false,
+							List.of(), false), false, false);
+				}
+				// With the commit it names: one left over names no other.
+				File named = new File(repository.getDirectory(), Merge.BRANCH);
+				Files.write(named.toPath(),
+						(there.getObjectId().name() + "\n" + name)
+								.getBytes(StandardCharsets.UTF_8));
+				Repo.Brought brought = null;
+				try {
+					brought = Repo.bring(git, there.getObjectId(), message,
+							unsaved);
+				} finally {
+					// One that failed while it was open keeps its name.
+					if (!new File(repository.getDirectory(),
+							Constants.MERGE_HEAD).exists()) {
+						named.delete();
+					}
+				}
+				if (brought.stopped() != null && brought.stopped().open()) {
+					return new Merged(Changed.NOTHING, true, false);
+				}
+				if (!brought.changed().isEmpty()) {
+					return new Merged(stopped(repository.getWorkTree(),
+							brought.changed()), false, false);
+				}
+				return new Merged(new Changed(List.of(), List.of(), false,
+						differ(repository, head,
+								repository.resolve(Constants.HEAD)), false),
+						false, false);
+			} catch (IOException | GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				throw Repo.local(e);
+			}
+		}
+	}
+
+	// What both sides come from, or null for none.
+	private static ObjectId base(Repository repository, ObjectId one,
+			ObjectId other) throws IOException {
+		try (RevWalk walk = new RevWalk(repository)) {
+			walk.setRevFilter(RevFilter.MERGE_BASE);
+			walk.markStart(walk.parseCommit(one));
+			walk.markStart(walk.parseCommit(other));
+			RevCommit base = walk.next();
+			return base != null ? base.copy() : null;
+		}
+	}
+
+	/** A branch deleted, as Undo brings it back. */
+	record Deleted(String name, ObjectId tip, Map<String, String[]> config) {
+	}
+
+	/** The commits that only the branch name has: they go with it. */
+	static int only(File folder, String name) throws Repo.Failure {
+		// Not while a merge is open: then it cannot be deleted.
+		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Changes.open(folder)) {
+				Repository repository = git.getRepository();
+				String full = Constants.R_HEADS + name;
+				try (RevWalk walk = new RevWalk(repository)) {
+					walk.markStart(walk.parseCommit(
+							repository.exactRef(full).getObjectId()));
+					for (Ref ref : repository.getRefDatabase().getRefs()) {
+						// HEAD on a branch holds only what the branch does.
+						if (ref.getName().equals(full) || ref.isSymbolic() ||
+								ref.getObjectId() == null) {
+							continue;
+						}
+						RevObject held = walk.peel(walk.parseAny(
+								ref.getObjectId()));
+						if (held instanceof RevCommit commit) {
+							walk.markUninteresting(commit);
+						}
+					}
+					int count = 0;
+					for (RevCommit ignored : walk) {
+						count++;
+					}
+					return count;
+				}
+			} catch (IOException | RuntimeException | OutOfMemoryError e) {
+				throw Repo.local(e);
+			}
+		}
+	}
+
+	/** git branch -D name, not of the one checked out. */
+	static Deleted delete(File folder, String name) throws Repo.Failure {
+		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Changes.open(folder)) {
+				Repository repository = git.getRepository();
+				finishBoth(git);
+				String full = Constants.R_HEADS + name;
+				Ref ref = repository.exactRef(full);
+				// A change to it that is cut short has written files of it.
+				if (ref == null || name.equals(pending(folder)) ||
+						full.equals(repository.getFullBranch())) {
+					throw new Repo.Failure(Repo.Problem.CHANGED, null);
+				}
+				StoredConfig config = repository.getConfig();
+				Map<String, String[]> kept = new LinkedHashMap<>();
+				for (String key : config.getNames(
+						ConfigConstants.CONFIG_BRANCH_SECTION, name)) {
+					kept.put(key, config.getStringList(
+							ConfigConstants.CONFIG_BRANCH_SECTION, name, key));
+				}
+				Deleted deleted = new Deleted(name, ref.getObjectId(), kept);
+				RefUpdate gone = repository.updateRef(full);
+				gone.setForceUpdate(true);
+				gone.setExpectedOldObjectId(ref.getObjectId());
+				RefUpdate.Result result = gone.delete();
+				if (result != RefUpdate.Result.FORCED) {
+					throw new IOException("cannot delete " + name + ": " +
+							result);
+				}
+				config.unsetSection(ConfigConstants.CONFIG_BRANCH_SECTION,
+						name);
+				try {
+					config.save();
+				} catch (IOException e) {
+					// The branch is gone, so its Undo has to be offered;
+					// a section left behind does no harm.
+				}
+				return deleted;
+			} catch (IOException | GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				throw Repo.local(e);
+			}
+		}
+	}
+
+	/** Undo of {@link #delete}; not where the name is taken since. */
+	static void restore(File folder, Deleted deleted) throws Repo.Failure {
+		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Changes.repository(folder)) {
+				Repository repository = git.getRepository();
+				// An open merge is finished by what its lock says.
+				if (!new File(repository.getDirectory(), Constants.MERGE_HEAD)
+						.exists()) {
+					Repo.unlockOwn(repository.getDirectory());
+				}
+				RefUpdate made = repository.updateRef(
+						Constants.R_HEADS + deleted.name());
+				made.setNewObjectId(deleted.tip());
+				made.setExpectedOldObjectId(ObjectId.zeroId());
+				made.setRefLogMessage("branch: restored", false);
+				RefUpdate.Result result = made.update();
+				if (result != RefUpdate.Result.NEW) {
+					throw new IOException("cannot restore " + deleted.name() +
+							": " + result);
+				}
+				StoredConfig config = repository.getConfig();
+				deleted.config().forEach((key, values) -> config.setStringList(
+						ConfigConstants.CONFIG_BRANCH_SECTION, deleted.name(),
+						key, Arrays.asList(values)));
+				try {
+					config.save();
+				} catch (IOException e) {
+					// The branch is back.
+				}
+			} catch (IOException | RuntimeException | OutOfMemoryError e) {
+				throw Repo.local(e);
+			}
+		}
+	}
+
 	/** Whether a change of branches was cut short. */
 	static boolean unfinished(File folder) {
 		return new File(new File(folder, Constants.DOT_GIT), SWITCHING)
@@ -389,6 +619,25 @@ final class Branches {
 		}
 		return advance(git, name, head, to.getObjectId(),
 				differ(repository, head, to.getObjectId()));
+	}
+
+	// What a change from head to target that was cut short has written is as
+	// in head again; one's own stays.
+	private static void takeBack(Repository repository, ObjectId head,
+			ObjectId target) throws IOException, Repo.Failure {
+		try (ObjectReader reader = repository.newObjectReader();
+				RevWalk walk = new RevWalk(reader)) {
+			ObjectId tree = walk.parseTree(head).copy();
+			DirCache had = DirCache.read(reader, tree);
+			DirCache to = DirCache.read(reader, walk.parseTree(target));
+			Set<String> paths = new TreeSet<>(differ(repository, head,
+					target));
+			Map<String, DirCacheEntry> disk = Merge.disk(repository, paths,
+					null);
+			paths.removeIf(path -> !Merge.same(disk.get(path),
+					to.getEntry(path)));
+			Merge.write(repository, paths, had, tree, reader);
+		}
 	}
 
 	// The files go from head to target and HEAD to name.
