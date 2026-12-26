@@ -524,9 +524,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				if (seed != null && keys.add(new PlanBindings.Texture(path,
 						false)) && (seed.width() > maxSize ||
 						seed.height() > maxSize)) {
-					errors.add(locate(path, path + " is " + seed.width() +
-							"x" + seed.height() + ", larger than " + maxSize +
-							", the largest texture this device supports"));
+					errors.add(locate(path, Said.of(Said.Kind.IMAGE_TOO_LARGE,
+							path.toString(),
+							seed.width() + "x" + seed.height(), maxSize)));
 				}
 			}
 		}
@@ -553,7 +553,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 					message = device.generateMipmap(texture);
 				}
 				if (message != null) {
-					errors.add(locate(key.image(), key.image() + ": " + message));
+					errors.add(locate(key.image(),
+							Said.reason(key.image() + ": " + message)));
 				}
 			}
 		}
@@ -1884,7 +1885,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// them in a pass that is drawn.
 	@NonNull
 	private ProjectDiagnostic soundError(@NonNull String word,
-			@NonNull String problem) {
+			@NonNull Said problem) {
 		for (int i = 0; i < passes.size(); ++i) {
 			if (!schedule.draws(i)) {
 				continue;
@@ -1895,11 +1896,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 					continue;
 				}
 				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-						input.uniform() + " " + problem, input.file(),
+						Said.of(Said.Kind.SOUND_OF, input.uniform(), problem),
+						input.file(),
 						input.line());
 			}
 		}
-		return ProjectDiagnostic.error(problem);
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				problem, null, 0);
 	}
 
 	// A problem with an image, at the first input that reads it, or else
@@ -1907,7 +1910,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	private ProjectDiagnostic locate(
 			@NonNull ProjectPath image,
-			@NonNull String message) {
+			@NonNull Said message) {
 		for (var linked : passes) {
 			if (linked.bindings.imagePaths().contains(image)) {
 				return linked.bindings.locate(image, message);
@@ -1922,7 +1925,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
-		return ProjectDiagnostic.error(message);
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, null, 0);
 	}
 
 	// One face at a time, so only one face is copied at once.

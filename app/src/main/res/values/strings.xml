@@ -1480,6 +1480,35 @@
 	<string name="said_tiles_too_many">%1$s has %2$s pixels, and each is a tile here: at most %3$s, make it smaller with size= or scale=</string>
 	<string name="said_sound_mic">A sound cannot read micAmplitude: the microphone would hear it; read it in a pass of the picture</string>
 	<string name="said_sound_camera">A sound cannot read the camera, remove %1$s</string>
+	<string name="said_input_unused">%1$s has an input but the shader does not use it, so nothing is bound to it</string>
+	<string name="said_not_a_strip">%1$s is %2$s, but a samplerCube reads a strip of six square faces, six times as wide as high</string>
+	<string name="said_image_too_large">%1$s is %2$s, larger than %3$s, the largest texture this device supports</string>
+	<string name="said_faces_too_large">%1$s has faces of %2$s, larger than %3$s, the largest cubemap face this device supports</string>
+	<string name="said_not_pow2">%1$s is %2$s, not a power of two, so OpenGL ES 2.0 reads it only with wrap=clamp and mipmap=none, and this device has no OpenGL ES 3.0; resize the image or change the settings of %3$s</string>
+	<string name="said_faces_not_pow2">%1$s has faces of %2$s, not a power of two, so OpenGL ES 2.0 reads it only with wrap=clamp and mipmap=none, and this device has no OpenGL ES 3.0; resize the image or change the settings of %3$s</string>
+	<string name="said_image_settings">%1$s (%2$s) and %3$s read %4$s with different settings, which needs OpenGL ES 3.0; this device only has OpenGL ES 2.0</string>
+	<string name="said_sound_settings">%1$s (%2$s) and %3$s read the %4$s with different settings, which needs OpenGL ES 3.0; this device only has OpenGL ES 2.0</string>
+	<string name="said_pass_settings">%1$s and %2$s read %3$s with different settings, which needs OpenGL ES 3.0; this device only has OpenGL ES 2.0</string>
+	<string name="said_reset_settings">%1$s and %2$s read %3$s with different settings when a reset draws %4$s, where the current and previous frame of %3$s are one texture, which needs OpenGL ES 3.0; this device only has OpenGL ES 2.0</string>
+	<string name="said_npot_target_own">%1$s reads the previous frame of a target of %2$s, not a power of two, so OpenGL ES 2.0 reads it only with wrap=clamp, and this device has no OpenGL ES 3.0; change the settings of %1$s or the size of the target</string>
+	<string name="said_npot_target">%1$s reads %2$s, a target of %3$s, not a power of two, so OpenGL ES 2.0 reads it only with wrap=clamp, and this device has no OpenGL ES 3.0; change the settings of %1$s or the size of the target</string>
+	<string name="said_sound_row_too_wide">reads %1$s samples in a row, wider than %2$s, the widest texture this device supports</string>
+	<string name="said_sound_no_samples">cannot get its samples: %1$s</string>
+	<string name="said_sound_no_context">this device gives it no OpenGL ES 3.0 context of its own</string>
+	<string name="said_sound_needs_half">it needs OpenGL ES 3.0 and a device that draws into half-float textures</string>
+	<string name="said_no_sound">No sound: %1$s</string>
+	<string name="said_sound_stopped">The sound stopped: %1$s</string>
+	<string name="said_decode_no_memory">Cannot decode %1$s, it does not fit into memory</string>
+	<string name="said_decode_failed_says">Cannot decode %1$s: %2$s</string>
+	<string name="said_not_an_image">Cannot decode %1$s, it is not a PNG or JPEG image</string>
+	<string name="said_too_many_pixels">%1$s has %2$s pixels, more than the limit of %3$s</string>
+	<string name="said_decode_failed">Cannot decode %1$s</string>
+	<string name="said_too_large_to_run">too large to run on this device</string>
+	<string name="said_initial_unused">initial has no effect because nothing reads the previous frame of %1$s, read it with frame=previous or remove initial</string>
+	<string name="said_entry_missing">Entry %1$s in %2$s does not exist</string>
+	<string name="said_included_from">%1$s (included from %2$s)</string>
+	<string name="said_is_twice">%1$s is there twice: %2$s and %3$s</string>
+	<string name="said_load_textures">Cannot load the textures: %1$s</string>
 	<string name="said_reason" translatable="false">%1$s</string>
 	<string name="describe">Describe</string>
 	<string name="description_change">Change the description</string>

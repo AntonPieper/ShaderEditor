@@ -360,6 +360,72 @@ public record Said(Kind kind, List<Object> values) {
 		SOUND_MIC("A sound cannot read micAmplitude: the microphone would " +
 				"hear it; read it in a pass of the picture"),
 		SOUND_CAMERA("A sound cannot read the camera, remove %1$s"),
+		INPUT_UNUSED("%1$s has an input but the shader does not use it, so " +
+				"nothing is bound to it"),
+		NOT_A_STRIP("%1$s is %2$s, but a samplerCube reads a strip of six " +
+				"square faces, six times as wide as high"),
+		IMAGE_TOO_LARGE("%1$s is %2$s, larger than %3$s, the largest texture " +
+				"this device supports"),
+		FACES_TOO_LARGE("%1$s has faces of %2$s, larger than %3$s, the " +
+				"largest " +
+				"cubemap face this device supports"),
+		NOT_POW2("%1$s is %2$s, not a power of two, so OpenGL ES 2.0 " +
+				"reads it only with wrap=clamp and mipmap=none, and this " +
+				"device has no OpenGL ES 3.0; resize the image or change " +
+				"the settings of %3$s"),
+		FACES_NOT_POW2("%1$s has faces of %2$s, not a power of two, " +
+				"so OpenGL " +
+				"ES 2.0 reads it only with wrap=clamp and mipmap=none, " +
+				"and this device has no OpenGL ES 3.0; resize the image " +
+				"or change the settings of %3$s"),
+		IMAGE_SETTINGS("%1$s (%2$s) and %3$s read %4$s with different " +
+				"settings, " +
+				"which needs OpenGL ES 3.0; this device only has OpenGL " +
+				"ES 2.0"),
+		SOUND_SETTINGS("%1$s (%2$s) and %3$s read the %4$s with different " +
+				"settings, which needs OpenGL ES 3.0; this device only " +
+				"has OpenGL ES 2.0"),
+		PASS_SETTINGS("%1$s and %2$s read %3$s with different " +
+				"settings, which " +
+				"needs OpenGL ES 3.0; this device only has OpenGL ES 2.0"),
+		RESET_SETTINGS("%1$s and %2$s read %3$s with different " +
+				"settings when a " +
+				"reset draws %4$s, where the current and previous frame " +
+				"of %3$s are one texture, which needs OpenGL ES 3.0; " +
+				"this device only has OpenGL ES 2.0"),
+		NPOT_TARGET_OWN("%1$s reads the previous frame of a target of " +
+				"%2$s, not " +
+				"a power of two, so OpenGL ES 2.0 reads it only with " +
+				"wrap=clamp, and this device has no OpenGL ES 3.0; " +
+				"change the settings of %1$s or the size of the target"),
+		NPOT_TARGET("%1$s reads %2$s, a target of %3$s, not a power of two, " +
+				"so OpenGL ES 2.0 reads it only with wrap=clamp, and " +
+				"this device has no OpenGL ES 3.0; change the settings " +
+				"of %1$s or the size of the target"),
+		SOUND_ROW_TOO_WIDE("reads %1$s samples in a row, wider than " +
+				"%2$s, the " +
+				"widest texture this device supports"),
+		SOUND_NO_SAMPLES("cannot get its samples: %1$s"),
+		SOUND_NO_CONTEXT("this device gives it no OpenGL ES 3.0 context " +
+				"of its own"),
+		SOUND_NEEDS_HALF("it needs OpenGL ES 3.0 and a device that " +
+				"draws into " +
+				"half-float textures"),
+		NO_SOUND("No sound: %1$s"),
+		SOUND_STOPPED("The sound stopped: %1$s"),
+		DECODE_NO_MEMORY("Cannot decode %1$s, it does not fit into memory"),
+		DECODE_FAILED_SAYS("Cannot decode %1$s: %2$s"),
+		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG or JPEG image"),
+		TOO_MANY_PIXELS("%1$s has %2$s pixels, more than the limit of %3$s"),
+		DECODE_FAILED("Cannot decode %1$s"),
+		TOO_LARGE_TO_RUN("too large to run on this device"),
+		INITIAL_UNUSED("initial has no effect because nothing reads the " +
+				"previous frame of %1$s, read it with frame=previous or " +
+				"remove initial"),
+		ENTRY_MISSING("Entry %1$s in %2$s does not exist"),
+		INCLUDED_FROM("%1$s (included from %2$s)"),
+		IS_TWICE("%1$s is there twice: %2$s and %3$s"),
+		LOAD_TEXTURES("Cannot load the textures: %1$s"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 

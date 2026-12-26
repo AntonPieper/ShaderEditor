@@ -149,8 +149,7 @@ final class PlanBindings {
 			} else if (sampler == null) {
 				warnings.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.WARNING,
-						input.uniform() + " has an input but the shader does " +
-								"not use it, so nothing is bound to it",
+						Said.of(Said.Kind.INPUT_UNUSED, input.uniform()),
 						input.file(), input.line()));
 			} else if (source.kind() == Source.Kind.IMAGE) {
 				images.add(new ImageBinding(sampler, input));
@@ -248,17 +247,15 @@ final class PlanBindings {
 					? new RenderPlan.Size(size.height(), size.height())
 					: size;
 			int max = texture.cubemap() ? maxCubemapSize : maxTextureSize;
-			String invalid = null;
+			Said invalid = null;
 			if (texture.cubemap() &&
 					!CubemapStrip.isStrip(size.width(), size.height())) {
-				invalid = image + " is " + describe(size) + ", but a " +
-						"samplerCube reads a strip of six square faces, six " +
-						"times as wide as high";
+				invalid = Said.of(Said.Kind.NOT_A_STRIP, image.toString(),
+						describe(size));
 			} else if (side.width() > max || side.height() > max) {
-				invalid = describe(binding, side) + ", larger than " + max +
-						", the largest " + (texture.cubemap()
-						? "cubemap face"
-						: "texture") + " this device supports";
+				invalid = Said.of(texture.cubemap()
+						? Said.Kind.FACES_TOO_LARGE : Said.Kind.IMAGE_TOO_LARGE,
+						binding.image().toString(), describe(side), max);
 			}
 			var earlier = first.get(texture);
 			if (earlier == null) {
@@ -271,22 +268,20 @@ final class PlanBindings {
 				continue;
 			}
 			if (earlier != null && !earlier.sampling().equals(binding.sampling())) {
-				errors.add(error(binding, earlier.input().uniform() + " (" +
-						earlier.input().file() + ":" + earlier.input().line() +
-						") and " + binding.input().uniform() + " read " + image +
-						" with different settings, which needs OpenGL ES 3.0; " +
-						"this device only has OpenGL ES 2.0"));
+				errors.add(error(binding, Said.of(Said.Kind.IMAGE_SETTINGS,
+						earlier.input().uniform(), earlier.input().file() +
+						":" + earlier.input().line(),
+						binding.input().uniform(), image.toString())));
 			}
 			var sampling = binding.sampling();
 			if (!(isPowerOfTwo(side.width()) && isPowerOfTwo(side.height())) &&
 					(sampling.wrapS() != Wrap.CLAMP ||
 							sampling.wrapT() != Wrap.CLAMP ||
 							sampling.mipmap() != Mipmap.NONE)) {
-				errors.add(error(binding, describe(binding, side) +
-						", not a power of two, so OpenGL ES 2.0 reads it only " +
-						"with wrap=clamp and mipmap=none, and this device has " +
-						"no OpenGL ES 3.0; resize the image or change the " +
-						"settings of " + binding.input().uniform()));
+				errors.add(error(binding, Said.of(texture.cubemap()
+						? Said.Kind.FACES_NOT_POW2 : Said.Kind.NOT_POW2,
+						binding.image().toString(), describe(side),
+						binding.input().uniform())));
 			}
 		}
 		var heard = new HashMap<String, SoundBinding>();
@@ -300,11 +295,9 @@ final class PlanBindings {
 			if (glesVersion < 3 && earlier != null &&
 					!earlier.input().sampling().equals(input.sampling())) {
 				var other = earlier.input();
-				errors.add(error(input, other.uniform() + " (" +
-						other.file() + ":" + other.line() + ") and " +
-						input.uniform() + " read the " + word +
-						" with different settings, which needs OpenGL ES " +
-						"3.0; this device only has OpenGL ES 2.0"));
+				errors.add(error(input, Said.of(Said.Kind.SOUND_SETTINGS,
+						other.uniform(), other.file() + ":" + other.line(),
+						input.uniform(), word)));
 			}
 		}
 		var outputs = new HashMap<String, PassBinding>();
@@ -315,10 +308,8 @@ final class PlanBindings {
 				outputs.put(binding.output(), binding);
 			} else if (glesVersion < 3 &&
 					!earlier.sampling().equals(binding.sampling())) {
-				errors.add(error(input, describe(earlier) + " and " +
-						input.uniform() + " read " + read(binding) +
-						" with different settings, which needs OpenGL ES " +
-						"3.0; this device only has OpenGL ES 2.0"));
+				errors.add(error(input, Said.of(Said.Kind.PASS_SETTINGS,
+						describe(earlier), input.uniform(), read(binding))));
 			}
 		}
 		return errors;
@@ -338,13 +329,9 @@ final class PlanBindings {
 			} else if (glesVersion < 3 &&
 					earlier.frame() != binding.frame() &&
 					!earlier.sampling().equals(binding.sampling())) {
-				errors.add(error(input, describe(earlier) + " and " +
-						input.uniform() + " read " + binding.file() +
-						" with different settings when a reset draws " +
-						input.file() + ", where the current and previous " +
-						"frame of " + binding.file() + " are one texture, " +
-						"which needs OpenGL ES 3.0; this device only has " +
-						"OpenGL ES 2.0"));
+				errors.add(error(input, Said.of(Said.Kind.RESET_SETTINGS,
+						describe(earlier), input.uniform(),
+						binding.file().toString(), input.file().toString())));
 			}
 		}
 		return errors;
@@ -366,13 +353,11 @@ final class PlanBindings {
 							isPowerOfTwo(size.height())) &&
 					(sampling.wrapS() != Wrap.CLAMP ||
 							sampling.wrapT() != Wrap.CLAMP)) {
-				errors.add(error(input, input.uniform() + " reads " +
-						read(binding) + (readsOwnHistory(binding) ? " of" : ",") +
-						" a target of " + describe(size) +
-						", not a power of two, so OpenGL ES 2.0 reads it " +
-						"only with wrap=clamp, and this device has no " +
-						"OpenGL ES 3.0; change the settings of " +
-						input.uniform() + " or the size of the target"));
+				errors.add(error(input, readsOwnHistory(binding)
+						? Said.of(Said.Kind.NPOT_TARGET_OWN, input.uniform(),
+						describe(size))
+						: Said.of(Said.Kind.NPOT_TARGET, input.uniform(),
+						read(binding), describe(size))));
 			}
 		}
 		return errors;
@@ -392,7 +377,7 @@ final class PlanBindings {
 				warnings.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.WARNING,
 						Said.of(Said.Kind.NO_MIPMAPS_INPUT, input.uniform(),
-								readSaid(binding), sampling.min().name()
+								read(binding), sampling.min().name()
 								.toLowerCase(Locale.ROOT),
 								why[binding.pass()][binding.location()]),
 						input.file(), input.line()));
@@ -403,13 +388,14 @@ final class PlanBindings {
 
 	// A problem with an image, located at the first input that reads it.
 	@NonNull
-	ProjectDiagnostic locate(@NonNull ProjectPath image, @NonNull String message) {
+	ProjectDiagnostic locate(@NonNull ProjectPath image, @NonNull Said message) {
 		for (var binding : images) {
 			if (binding.image().equals(image)) {
 				return error(binding, message);
 			}
 		}
-		return ProjectDiagnostic.error(message);
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, null, 0);
 	}
 
 	// Some drivers, the emulator's among them, report a samplerExternalOES
@@ -478,15 +464,6 @@ final class PlanBindings {
 	}
 
 	@NonNull
-	private static String describe(
-			@NonNull ImageBinding binding,
-			@NonNull RenderPlan.Size texture) {
-		return binding.image() + (binding.texture().cubemap()
-				? " has faces of "
-				: " is ") + describe(texture);
-	}
-
-	@NonNull
 	private static String describe(@NonNull PassBinding binding) {
 		var input = binding.input();
 		return input.line() == 0 ? input.uniform()
@@ -494,18 +471,7 @@ final class PlanBindings {
 	}
 
 	@NonNull
-	private static String read(@NonNull PassBinding binding) {
-		if (readsOwnHistory(binding)) {
-			return "the previous frame";
-		}
-		return binding.frame() == Frame.PREVIOUS
-				? "the previous frame of " + binding.file()
-				: binding.file().toString();
-	}
-
-	// As read(), for the reader's words.
-	@NonNull
-	private static Said readSaid(@NonNull PassBinding binding) {
+	private static Said read(@NonNull PassBinding binding) {
 		if (readsOwnHistory(binding)) {
 			return Said.of(Said.Kind.PREVIOUS_FRAME);
 		}
@@ -530,14 +496,14 @@ final class PlanBindings {
 	@NonNull
 	private static ProjectDiagnostic error(
 			@NonNull ImageBinding binding,
-			@NonNull String message) {
+			@NonNull Said message) {
 		return error(binding.input(), message);
 	}
 
 	@NonNull
 	private static ProjectDiagnostic error(
 			@NonNull RenderPlan.Input input,
-			@NonNull String message) {
+			@NonNull Said message) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR, message,
 				input.file(), input.line());
 	}
