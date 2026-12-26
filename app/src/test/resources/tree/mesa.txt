@@ -93,9 +93,31 @@ case examples/Touch_&_tilt/Notifications/main.frag#0 6ba97ca58a71b398 15c74ed4dd
 rename agrees
 case examples/Touch_&_tilt/Sound/main.frag#0 29d34836a6f5d604 855838196e148a83 agrees
 rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#0 26967bf92e6a5b8a d1c25858b088ceb6 agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#1 a03d5e1af2694545 0c35907efcbda3ef agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#2 59197d9a01fe9397 55c654dfd4e8fa94 agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#3 1c0b663162618587 fb7661d01447cbf7 agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#4 e6debc2542ea0d19 b66291baec63c94d agrees
+rename agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#5 801a6b417709dcef 567430fe3376d11f agrees
+rename agrees
 case examples/Touch_&_tilt/Tilt/main.frag#0 e34c581e7aee6a99 323d3a78ecd004df agrees
 rename agrees
 case examples/Touch_&_tilt/Trails/main.frag#0 4867a02bb1fad194 7679b039814affb3 agrees
+rename agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#0 a03d5e1af2694545 0c35907efcbda3ef agrees
+rename agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#1 59197d9a01fe9397 55c654dfd4e8fa94 agrees
+rename agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#2 1c0b663162618587 fb7661d01447cbf7 agrees
+rename agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#3 e6debc2542ea0d19 b66291baec63c94d agrees
+rename agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#4 9afe5a4d68fe1523 83c55a565a26c3b6 agrees
 rename agrees
 case examples/Touch_&_tilt/Zen_garden/main.frag#0 9ded995374c0a6e4 e15ad2ce68df2cbf agrees
 rename agrees

@@ -6,6 +6,8 @@
 - [Battery](Battery/) 插上充電器，液面一陣一陣地上升
 - [Clock](Clock/) 和狀態列的時間比一比，指針是準的
 - [Sound](Sound/) 發出聲音，圓環會變大（麥克風）
+- [Tunnel](Tunnel/) 放點音樂，飛越它最近的幾秒（麥克風）
+- [Spectrogram](Spectrogram/) 吹口哨，細線隨音調升高（麥克風）
 - [Notifications](Notifications/) 收到通知，就會出現一個圓點（需要通知權限）
 - [Back camera](Back%20camera/) 旋轉手機，畫面始終是正的（相機）
 - [Mirror](Mirror/) 舉起右手，它在畫面裡也在右邊（相機）

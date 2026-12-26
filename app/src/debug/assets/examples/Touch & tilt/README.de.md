@@ -6,6 +6,8 @@
 - [Battery](Battery/) Schließ das Ladekabel an; der Stand steigt in Pulsen
 - [Clock](Clock/) Vergleich mit der Uhr am oberen Rand; die Zeiger stimmen
 - [Sound](Sound/) Mach ein Geräusch; der Ring schwillt an (Mikrofon)
+- [Tunnel](Tunnel/) Spiel Musik und flieg durch ihre letzten Sekunden (Mikrofon)
+- [Spectrogram](Spectrogram/) Pfeif; eine dünne Linie steigt mit deinem Ton (Mikrofon)
 - [Notifications](Notifications/) Kommt eine Meldung, erscheint ein Punkt (Zugriff nötig)
 - [Back camera](Back%20camera/) Dreh das Gerät; das Bild bleibt aufrecht (Kamera)
 - [Mirror](Mirror/) Heb die rechte Hand; sie erscheint rechts (Kamera)
