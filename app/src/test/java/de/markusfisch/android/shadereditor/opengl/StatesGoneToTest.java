@@ -365,6 +365,25 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", other, shown());
 	}
 
+	// Another shader's states say nothing of one just set.
+	@Test
+	public void aSavedStateOpensInTheNextShaderAfterStates()
+			throws Exception {
+		start(sim(KEEP));
+		paint();
+		begin();
+		paint();
+		var saved = engine.state();
+		assertNotNull(saved);
+		var next = new Run(new Keep(storage()));
+		engine.setPlan(sim(KEEP), 1f, next, null);
+		var refused = new ArrayList<Object>();
+		engine.startFrom(saved, refused::add);
+		run = next;
+		awaitBuild();
+		assertNull(refused.get(0));
+	}
+
 	// A tuned build that swaps in first after New goes on from nothing.
 	@Test
 	public void aTunedBuildAfterNewGoesOnFromNothing() throws Exception {

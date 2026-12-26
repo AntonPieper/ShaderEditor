@@ -142,17 +142,21 @@ public final class ShaderEngine {
 		final ShaderState state;
 		final Object world;
 		final Started started;
-		// Keep.turn() when it was asked for, -1 where nothing keeps.
+		// Of the shader it is for, where that keeps, and its Keep.turn() when
+		// this was asked for.
+		@Nullable
+		final Keep keep;
 		final int turn;
 		// Until when another size may still come, 0 before one was asked for.
 		long until;
 
 		Start(@NonNull ShaderState state, @NonNull Object world,
-				@NonNull Started started, int turn) {
+				@NonNull Started started, @Nullable Keep keep) {
 			this.state = state;
 			this.world = world;
 			this.started = started;
-			this.turn = turn;
+			this.keep = keep;
+			turn = keep != null ? keep.turn() : -1;
 		}
 	}
 
@@ -657,7 +661,8 @@ public final class ShaderEngine {
 			@NonNull Started started) {
 		var last = shaders.latest();
 		overtake(last != null ? new Start(state, last.world(), started,
-				turnAsked())
+				last.picture() instanceof Keep.Holder holder
+						? holder.keep() : null)
 				: null);
 		if (last == null) {
 			started.onStarted(StateRefused.noShader());
@@ -1140,7 +1145,8 @@ public final class ShaderEngine {
 			swap = state.shader.goOnTo(revision.shader().shader());
 		}
 		var start = this.start.get();
-		if (start != null && isOfStateLeft(start.turn)) {
+		if (start != null && start.keep != null &&
+				start.turn != start.keep.turn()) {
 			// It is of the state that was left.
 			overtake(null);
 			start = null;
