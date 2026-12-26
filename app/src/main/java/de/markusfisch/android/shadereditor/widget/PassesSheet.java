@@ -370,7 +370,6 @@ public final class PassesSheet {
 					shown != null);
 		}
 
-		// What draws now: a pass shown that no longer draws is not shown.
 		// The row of the pass shown, or whose vertex shader is; -1 for none.
 		int rowOfShown(@NonNull RunningPasses passes) {
 			if (shown == null) {
@@ -383,12 +382,13 @@ public final class PassesSheet {
 		// The row whose vertex shader is shown, or null.
 		@Nullable
 		RunningPasses.Row net() {
-			int row = shown != null && passes.indexOf(shown) < 0
-					? passes.indexOfVertex(shown)
-					: -1;
-			return row >= 0 ? passes.rows().get(row) : null;
+			int row = rowOfShown(passes);
+			return row >= 0 && !passes.rows().get(row).file().equals(shown)
+					? passes.rows().get(row)
+					: null;
 		}
 
+		// What draws now: a pass shown that no longer draws is not shown.
 		// A restored one waits for the first rows.
 		State heard(@NonNull RunningPasses passes) {
 			if (shown == null || restoring && passes.rows().isEmpty()) {
@@ -539,6 +539,15 @@ public final class PassesSheet {
 	private ProjectPath lookedAt;
 	@Nullable
 	private VertexFacts vertices;
+	// What it draws, whose numbers the vertices go by.
+	@Nullable
+	private HostDirective.Draw lookedDraw;
+	// Whether vertices are of the picture that stands; the vertex asked for
+	// and not told yet, or -1; and of which count, by its place in
+	// VertexFacts.first, the first is to be chosen once it stands, or -1.
+	private boolean standing;
+	private int askedVertex = -1;
+	private int askedFirst = -1;
 	// The limits the steps stand for, 0 for the file's own or none.
 	private List<Integer> offered = List.of();
 	// The frame rate as it was told last.
@@ -747,7 +756,17 @@ public final class PassesSheet {
 		about = sheet.findViewById(R.id.passes_about);
 		adds = sheet.findViewById(R.id.passes_adds);
 		vertexPanel = sheet.findViewById(R.id.passes_vertex);
-		vertexPanel.setOnChoose(this::chooseVertex);
+		vertexPanel.setTarget(new VertexPanel.Target() {
+			@Override
+			public void choose(int index) {
+				chooseVertex(index);
+			}
+
+			@Override
+			public void chooseFirst(int kind) {
+				chooseFirstVertex(kind);
+			}
+		});
 		vertexView = addVertexView();
 		renderText = sheet.findViewById(R.id.passes_render_size);
 		// The picture is smaller while the keyboard is up. Posted, as a text
@@ -861,6 +880,7 @@ public final class PassesSheet {
 					float radiusY) {
 				// What is pointed at has to stand.
 				pauseToLook();
+				askedVertex = askedFirst = -1;
 				view.pickVertex(x, y, radiusX, radiusY);
 			}
 		});
@@ -903,12 +923,26 @@ public final class PassesSheet {
 
 	private void chooseVertex(int index) {
 		pauseToLook();
+		askedVertex = index;
+		askedFirst = -1;
+		// Also one chosen before, which was moved out of sight since.
+		vertexView.bringAgain();
 		view.lookAtVertex(index);
+		renderVertices();
 	}
 
-	private void heardVertices(@NonNull VertexFacts facts) {
+	// The counts of a running picture are late: the first is another by now,
+	// so it is taken from those of the picture that stands.
+	private void chooseFirstVertex(int kind) {
+		pauseToLook();
+		askedFirst = kind;
+		renderVertices();
+	}
+
+	private void heardVertices(@NonNull VertexFacts facts, boolean paused) {
 		if (facts.file().equals(lookedAt)) {
 			vertices = facts;
+			standing = paused;
 			renderVertices();
 		}
 	}
@@ -916,13 +950,28 @@ public final class PassesSheet {
 	// The number and values of the vertex chosen, and its mark, which
 	// stands only while the picture does: facts of a running one are late.
 	private void renderVertices() {
+		standing &= state.paused;
 		var facts = vertices;
 		if (facts == null) {
 			return;
 		}
+		if (standing && askedFirst >= 0) {
+			int first = facts.first()[askedFirst];
+			askedFirst = -1;
+			if (first >= 0) {
+				chooseVertex(first);
+				return;
+			}
+		}
 		var chosen = facts.chosen();
-		vertexPanel.show(facts, chosen != null ? chosen.number() : -1);
-		vertexView.setChosen(state.paused ? chosen : null);
+		int told = chosen != null ? chosen.number() : -1;
+		if (told == askedVertex || askedVertex >= facts.captured()) {
+			askedVertex = -1;
+		}
+		vertexPanel.show(facts, askedVertex >= 0 ? askedVertex : told);
+		if (askedVertex < 0) {
+			vertexView.setChosen(standing ? chosen : null);
+		}
 	}
 
 	// A vertex shader shown has its mesh over the picture and its words in
@@ -930,12 +979,15 @@ public final class PassesSheet {
 	private void renderVertex() {
 		var row = state.net();
 		var file = row != null && state.open ? state.shown : null;
-		if (!Objects.equals(file, lookedAt)) {
+		var draw = file != null ? row.draw() : null;
+		if (!Objects.equals(file, lookedAt) || !sameVertices(draw, lookedDraw)) {
 			lookedAt = file;
+			lookedDraw = draw;
 			vertices = null;
+			askedVertex = askedFirst = -1;
 			vertexPanel.clear();
 			view.lookAtVertex(-1);
-			vertexView.reset(row != null ? row.draw() : null);
+			vertexView.reset(draw);
 			boolean looks = file != null;
 			vertexView.setVisibility(looks ? View.VISIBLE : View.GONE);
 			vertexPanel.setVisibility(looks ? View.VISIBLE : View.GONE);
@@ -954,15 +1006,28 @@ public final class PassesSheet {
 		renderVertices();
 	}
 
+	// Whether the number of a vertex means the same in both, wherever their
+	// lines are.
+	private static boolean sameVertices(@Nullable HostDirective.Draw a,
+			@Nullable HostDirective.Draw b) {
+		return a == null || b == null ? a == b
+				: a.mode() == b.mode() && a.vertices() == b.vertices();
+	}
+
 	/** Close the sheet; nothing of it is watched any more. */
 	public void close() {
 		if (state.open) {
-			// A vertex shader is looked at only while the sheet is open.
-			if (state.net() != null) {
-				show(null);
-			}
 			// What it showed stays while it slides away.
 			set(state.withOpen(false));
+			endClosedLook();
+		}
+	}
+
+	// A vertex shader is looked at only while the sheet is open. While the
+	// screen is stopped it stays shown, for a rotation to keep it.
+	private void endClosedLook() {
+		if (!state.open && !leftOpen && state.net() != null) {
+			show(null);
 		}
 	}
 
@@ -986,7 +1051,6 @@ public final class PassesSheet {
 	/** The screen stops: the sheet closes, and is told to open again. */
 	public void onStop() {
 		leftOpen = state.open;
-		// A vertex shader stays shown, to come back with the sheet.
 		if (state.open) {
 			set(state.withOpen(false));
 		}
@@ -995,6 +1059,7 @@ public final class PassesSheet {
 	/** The screen starts: what was left open is not kept for a save. */
 	public void onStart() {
 		leftOpen = false;
+		endClosedLook();
 	}
 
 	/** Whether the sheet is open, or was when the screen stopped. */
@@ -1378,6 +1443,7 @@ public final class PassesSheet {
 			fit(null);
 		}
 		set(next);
+		endClosedLook();
 	}
 
 	// The engine is heard as the state needs: its passes while the
@@ -1455,10 +1521,11 @@ public final class PassesSheet {
 				}
 
 				@Override
-				public void onVertices(@NonNull VertexFacts facts) {
+				public void onVertices(@NonNull VertexFacts facts,
+						boolean paused) {
 					handler.post(() -> {
 						if (watching == token) {
-							heardVertices(facts);
+							heardVertices(facts, paused);
 						}
 					});
 				}

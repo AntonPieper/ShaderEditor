@@ -56,6 +56,21 @@ final class VertexLook {
 	private long readAt;
 	private int chosen = -1;
 
+	// The pass that is looked at for the vertex shader file: the first that
+	// has it, or -1.
+	static int passOf(@NonNull RenderPlan plan, @NonNull PassSchedule schedule,
+			@Nullable ProjectPath file) {
+		for (int i = 0; file != null && i < plan.passes().size(); ++i) {
+			var vertex = plan.programs().get(plan.passes().get(i).program())
+					.vertex();
+			if (vertex != null && file.equals(vertex.file()) &&
+					schedule.hasTarget(i)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
 	// Says in facts() where it cannot be made.
 	VertexLook(
 			@NonNull GlDevice device,

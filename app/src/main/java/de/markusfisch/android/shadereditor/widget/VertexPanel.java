@@ -7,7 +7,6 @@ import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -22,7 +21,6 @@ import com.google.android.material.color.MaterialColors;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -35,18 +33,33 @@ import de.markusfisch.android.shadereditor.opengl.VertexFacts;
  * chosen, its numbers with arrows and what it hands on.
  */
 public final class VertexPanel extends LinearLayout {
-	/** Choose the vertex at index among all. */
-	public interface OnChoose {
-		void onChoose(int index);
+	/** Who chooses. */
+	interface Target {
+		/** Choose the vertex at index among all. */
+		void choose(int index);
+
+		/** Choose the first of a count: kind is its place in first(). */
+		void chooseFirst(int kind);
 	}
+
+	// By kind; all in one place, which chooses vertex 0, comes after them.
+	private static final int[] COUNTS = {R.string.vertex_nan,
+			R.string.vertex_behind, R.string.vertex_depth,
+			R.string.vertex_outside, R.string.vertex_one_place};
+	private static final int OUTSIDE = 3;
+	private static final int ONE_PLACE = 4;
 
 	private final FlowLayout facts;
 	private final LinearLayout ids;
 	private final LinearLayout values;
-	private OnChoose onChoose = index -> {
-	};
-	// What the facts were built from.
-	private String built = "";
+	// One for each count and each note, there all the time: a button under a
+	// finger or a reader stays the same while the counts of a running picture
+	// change.
+	private final TextView[] counts = new TextView[COUNTS.length];
+	private final TextView[] notes = new TextView[3];
+	private Target target;
+	// The name whose width says whether the two numbers fit one line.
+	private TextView widest;
 	// The numbers are made once, so that an arrow keeps the focus of a
 	// screen reader; how many there are.
 	private int numbers;
@@ -60,6 +73,17 @@ public final class VertexPanel extends LinearLayout {
 		setOrientation(VERTICAL);
 		facts = new FlowLayout(context, null);
 		facts.setPadding(dp(8), 0, dp(8), 0);
+		for (int kind = 0; kind < counts.length; ++kind) {
+			counts[kind] = addCount(kind);
+		}
+		for (int i = 0; i < notes.length; ++i) {
+			notes[i] = text("", com.google.android.material.R.attr
+					.textAppearanceBodyMedium, com.google.android.material.R
+					.attr.colorOnSurfaceVariant);
+			notes[i].setPadding(dp(8), dp(4), dp(8), dp(4));
+			facts.addView(notes[i]);
+		}
+		say(null);
 		addView(facts, new LayoutParams(LayoutParams.MATCH_PARENT,
 				LayoutParams.WRAP_CONTENT));
 		ids = new LinearLayout(context);
@@ -73,16 +97,15 @@ public final class VertexPanel extends LinearLayout {
 				LayoutParams.WRAP_CONTENT));
 	}
 
-	void setOnChoose(@NonNull OnChoose onChoose) {
-		this.onChoose = onChoose;
+	void setTarget(@NonNull Target target) {
+		this.target = target;
 	}
 
 	/** Forget what was said of another vertex shader. */
 	void clear() {
-		built = "";
 		numbers = 0;
 		found = null;
-		facts.removeAllViews();
+		say(null);
 		ids.removeAllViews();
 		values.removeAllViews();
 	}
@@ -91,58 +114,49 @@ public final class VertexPanel extends LinearLayout {
 	void show(@NonNull VertexFacts found, int chosen) {
 		var said = found.chosen() != null &&
 				found.chosen().number() == chosen ? found.chosen() : null;
-		String key = found.refused() + " " + found.nan() + " " +
-				found.behind() + " " + found.depth() + " " + found.outside() +
-				" " + found.onePlace() + " " + found.captured() + " " +
-				found.hidden() + " " + Arrays.toString(found.first());
-		// Buttons under a finger or a reader are not made again for the
-		// same words.
-		if (!key.equals(built)) {
-			built = key;
-			renderFacts(found);
-		}
+		say(found);
 		this.found = found;
 		this.chosen = chosen;
 		renderIds(found);
-		renderValues(said);
-	}
-
-	private void renderFacts(@NonNull VertexFacts found) {
-		facts.removeAllViews();
-		if (found.refused()) {
-			addText(facts, getContext().getString(R.string.vertex_refused),
-					false);
-			return;
-		}
-		int[] first = found.first();
-		if (found.onePlace()) {
-			addFact(getContext().getString(R.string.vertex_one_place), 0, true);
-		}
-		addCount(R.string.vertex_nan, found.nan(), first[0], true);
-		addCount(R.string.vertex_behind, found.behind(), first[1], true);
-		addCount(R.string.vertex_depth, found.depth(), first[2], true);
-		addCount(R.string.vertex_outside, found.outside(), first[3], false);
-		long all = (long) found.vertices() * found.copies();
-		if (found.captured() < all) {
-			addText(facts, getContext().getString(R.string.vertex_captured,
-					count(found.captured()), count(all)), false);
-		}
-		if (!found.hidden().isEmpty()) {
-			addText(facts, getContext().getString(R.string.vertex_hidden,
-					TextUtils.join(", ", found.hidden())), false);
+		// Until the engine answers, those of the one before stay.
+		if (said != null || chosen < 0) {
+			renderValues(said);
 		}
 	}
 
-	private void addCount(int string, int count, int first, boolean wrong) {
-		if (count > 0) {
-			addFact(getContext().getString(string, count(count)), first, wrong);
+	// The counts and notes of found, or none.
+	private void say(@Nullable VertexFacts found) {
+		int[] of = found == null ? new int[4] : new int[]{found.nan(),
+				found.behind(), found.depth(), found.outside()};
+		for (int kind = 0; kind < of.length; ++kind) {
+			say(counts[kind], of[kind] == 0 ? null : getContext().getString(
+					COUNTS[kind], count(of[kind])));
+		}
+		say(counts[ONE_PLACE], found == null || !found.onePlace() ? null
+				: getContext().getString(COUNTS[ONE_PLACE]));
+		long all = found == null ? 0
+				: (long) found.vertices() * found.copies();
+		say(notes[0], found == null || !found.refused() ? null
+				: getContext().getString(R.string.vertex_refused));
+		say(notes[1], found == null || found.captured() >= all ? null
+				: getContext().getString(R.string.vertex_captured,
+						count(found.captured()), count(all)));
+		say(notes[2], found == null || found.hidden().isEmpty() ? null
+				: getContext().getString(R.string.vertex_hidden,
+						TextUtils.join(", ", found.hidden())));
+	}
+
+	private static void say(@NonNull TextView view, @Nullable String words) {
+		view.setVisibility(words != null ? VISIBLE : GONE);
+		if (words != null && !words.contentEquals(view.getText())) {
+			view.setText(words);
 		}
 	}
 
-	private void addFact(@NonNull String words, int first, boolean wrong) {
+	@NonNull
+	private TextView addCount(int kind) {
 		var button = new MaterialButton(getContext(), null,
 				androidx.appcompat.R.attr.borderlessButtonStyle);
-		button.setText(words);
 		button.setAllCaps(false);
 		button.setMinHeight(dp(48));
 		button.setMinWidth(0);
@@ -150,21 +164,18 @@ public final class VertexPanel extends LinearLayout {
 		button.setPadding(dp(8), 0, dp(8), 0);
 		button.setForeground(ContextCompat.getDrawable(getContext(),
 				R.drawable.focus_ring));
-		button.setTextColor(MaterialColors.getColor(this, wrong
-				? androidx.appcompat.R.attr.colorError
-				: com.google.android.material.R.attr.colorOnSurface));
-		button.setOnClickListener(v -> onChoose.onChoose(first));
+		button.setTextColor(MaterialColors.getColor(this, kind == OUTSIDE
+				? com.google.android.material.R.attr.colorOnSurface
+				: androidx.appcompat.R.attr.colorError));
+		button.setOnClickListener(v -> {
+			if (kind == ONE_PLACE) {
+				target.choose(0);
+			} else {
+				target.chooseFirst(kind);
+			}
+		});
 		facts.addView(button);
-	}
-
-	private void addText(@NonNull ViewGroup to, @NonNull CharSequence words,
-			boolean wrong) {
-		var text = text(words, com.google.android.material.R.attr
-				.textAppearanceBodyMedium, wrong
-				? androidx.appcompat.R.attr.colorError
-				: com.google.android.material.R.attr.colorOnSurfaceVariant);
-		text.setPadding(dp(8), dp(4), dp(8), dp(4));
-		to.addView(text);
+		return button;
 	}
 
 	// The two numbers GLSL gives a vertex, each with arrows; they reach
@@ -199,14 +210,10 @@ public final class VertexPanel extends LinearLayout {
 	@Override
 	protected void onMeasure(int widthSpec, int heightSpec) {
 		int width = MeasureSpec.getSize(widthSpec);
-		var name = text("gl_InstanceID", com.google.android.material.R.attr
-				.textAppearanceLabelSmall,
-				com.google.android.material.R.attr.colorOnSurface);
-		name.setTypeface(Typeface.MONOSPACE);
 		boolean stacked = ids.getChildCount() > 1 &&
 				(width - ids.getPaddingLeft() - ids.getPaddingRight()) / 2 -
-						dp(4) - dp(96) <
-						name.getPaint().measureText("gl_InstanceID");
+						dp(4) - dp(96) < widest.getPaint().measureText(
+						widest.getText().toString());
 		ids.setOrientation(stacked ? VERTICAL : HORIZONTAL);
 		for (int i = 0; i < ids.getChildCount(); ++i) {
 			var params = (LayoutParams) ids.getChildAt(i).getLayoutParams();
@@ -232,6 +239,7 @@ public final class VertexPanel extends LinearLayout {
 				.textAppearanceLabelSmall,
 				com.google.android.material.R.attr.colorOnSurfaceVariant);
 		label.setTypeface(Typeface.MONOSPACE);
+		widest = label;
 		words.addView(label);
 		var number = text("", com.google.android.material.R.attr
 				.textAppearanceTitleMedium,
@@ -278,7 +286,7 @@ public final class VertexPanel extends LinearLayout {
 		button.setOnClickListener(v -> {
 			var at = found;
 			if (at != null) {
-				onChoose.onChoose(step(at, chosen,
+				target.choose(step(at, chosen,
 						direction * (copies ? at.vertices() : 1)));
 			}
 		});
@@ -349,8 +357,8 @@ public final class VertexPanel extends LinearLayout {
 		return numbers;
 	}
 
-	// As short as tells it: whole numbers without a point, else four
-	// figures, or more the nearer the value is to a whole one.
+	// As short as tells it: whole numbers without a point, all that an int
+	// or uint can be, else about four figures.
 	@NonNull
 	static String number(double value) {
 		String said;
@@ -359,12 +367,12 @@ public final class VertexPanel extends LinearLayout {
 			return "NaN";
 		} else if (Double.isInfinite(value)) {
 			said = value < 0 ? "-\u221e" : "\u221e";
-		} else if (value == Math.rint(value) && size < 1e6) {
+		} else if (value == Math.rint(value) && size < 1e10) {
 			said = String.valueOf((long) value);
 		} else if (size >= 1e4 || size < 1e-3) {
 			said = String.format(Locale.ROOT, "%.2e", value);
 		} else {
-			int places = size < .1 ? 4 : size < 10 ? 4 : size < 100 ? 2 : 1;
+			int places = size < 10 ? 4 : size < 100 ? 2 : 1;
 			said = String.format(Locale.ROOT, "%." + places + "f", value);
 		}
 		return said.replace('-', '\u2212');

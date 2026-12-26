@@ -92,6 +92,8 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 	 *                   single picture
 	 * @param draw       what its vertex shader draws, null for none
 	 * @param pointSize  the widest point of the device, in pixels
+	 * @param vertex     its vertex shader, null for none or where the look
+	 *                   at that one is at another pass
 	 */
 	public record Row(
 			@NonNull ProjectPath file,
@@ -167,6 +169,7 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 		return output != null ? output.fps : 0;
 	}
 
+	/** The row where the vertex shader file is looked at, or -1. */
 	public int indexOfVertex(@NonNull ProjectPath file) {
 		for (int i = 0; i < rows.size(); ++i) {
 			if (file.equals(rows.get(i).vertex())) {
@@ -203,12 +206,6 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 
 	// The rows of a linked plan: schedule says what draws.
 	@NonNull
-	@Nullable
-	private static ProjectPath vertexOf(@NonNull RenderPlan.Program program) {
-		var vertex = program.vertex();
-		return vertex != null ? vertex.file() : null;
-	}
-
 	static RunningPasses of(
 			@NonNull RenderPlan plan,
 			@NonNull PassSchedule schedule,
@@ -225,6 +222,7 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 		for (int index : order) {
 			var pass = passes.get(index);
 			var file = plan.programs().get(pass.program()).file();
+			var vertex = plan.programs().get(pass.program()).vertex();
 			var reads = new ArrayList<Read>();
 			var pictures = new ArrayList<ProjectPath>();
 			var words = new ArrayList<String>();
@@ -278,7 +276,8 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 					written(plan.programs().get(pass.program()),
 							schedule.locations(index)),
 					pass.draw(), pointSize,
-					vertexOf(plan.programs().get(pass.program()))));
+					vertex != null && VertexLook.passOf(plan, schedule,
+							vertex.file()) == index ? vertex.file() : null));
 		}
 		boolean remembers = false;
 		for (int pass : schedule.frame) {

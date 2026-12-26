@@ -93,8 +93,9 @@ public final class ShaderEngine {
 
 	public interface PassWatcher {
 		// Called on the GL thread while the shown file is a vertex shader,
-		// at most once a second and when the chosen vertex changes.
-		default void onVertices(@NonNull VertexFacts facts) {
+		// at most once a second and when the chosen vertex changes. paused:
+		// they are of the very mesh on the screen, which stands.
+		default void onVertices(@NonNull VertexFacts facts, boolean paused) {
 		}
 
 		// Called on the GL thread about four times a second, and after every
@@ -358,7 +359,7 @@ public final class ShaderEngine {
 	@Nullable
 	private volatile ProjectPath shown;
 	private volatile int shownLocation;
-	private volatile int chosenVertex = -1;
+	private final AtomicInteger chosenVertex = new AtomicInteger(-1);
 	private final AtomicReference<float[]> pickAsked = new AtomicReference<>();
 	private volatile float[] lookView = {1f, 0f, 0f};
 	private volatile boolean paused;
@@ -768,7 +769,7 @@ public final class ShaderEngine {
 	// index among all (VertexFacts), or none with -1, while showPass shows a
 	// vertex shader: the net of what it hands on is drawn over the screen.
 	public void lookAtVertex(int index) {
-		chosenVertex = index;
+		chosenVertex.set(index);
 		pickAsked.set(null);
 		requestRender();
 	}
@@ -1288,7 +1289,7 @@ public final class ShaderEngine {
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
 		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
-					lookView);
+				lookView);
 		if (frame.tap >= 0) {
 			answerTap(build, revision.number(), frame);
 		}
@@ -2172,14 +2173,17 @@ public final class ShaderEngine {
 			return Change.NEVER;
 		}
 		// Before the pictures' pace: a vertex chosen is told at once.
+		int asked = chosenVertex.get();
 		var pick = pickAsked.getAndSet(null);
-		var vertices = build.vertexFacts(now, chosenVertex, pick,
+		var vertices = build.vertexFacts(now, asked, pick,
 				paused || rests(), fresh || watcher != told);
 		if (pick != null && vertices != null) {
 			var chosen = vertices.chosen();
-			chosenVertex = chosen != null ? chosen.number() : -1;
+			// Unless another was asked for meanwhile.
+			chosenVertex.compareAndSet(asked,
+					chosen != null ? chosen.number() : -1);
 		}
-		if (vertices != null && !watching.vertices(watcher, vertices)) {
+		if (vertices != null && !watching.vertices(watcher, vertices, paused)) {
 			return Change.NEVER;
 		}
 		if (!fresh && watcher == told &&

@@ -100,7 +100,6 @@ public final class OutputStrip extends HorizontalScrollView {
 	static List<Output> of(@NonNull RunningPasses passes) {
 		var result = new ArrayList<Output>();
 		var others = new ArrayList<Output>();
-		var nets = new HashSet<ProjectPath>();
 		for (var row : passes.rows()) {
 			if (!row.drawn()) {
 				continue;
@@ -108,29 +107,21 @@ public final class OutputStrip extends HorizontalScrollView {
 			var to = row.output() ? result : others;
 			var outs = row.outputs();
 			String name = called(row.file());
-			// The mesh goes before the picture it becomes, but the result
-			// stays first.
-			var vertex = row.vertex();
-			var net = vertex != null && nets.add(vertex)
-					? new Output(vertex, 0, false, vertex.getFileName(), true)
-					: null;
-			if (net != null && !row.output()) {
-				to.add(net);
-			}
+			int before = to.size();
 			if (outs.size() < 2) {
 				to.add(new Output(row.file(), outs.isEmpty() ? 0
 						: outs.get(0).location(), row.output(), name));
-				if (net != null && row.output()) {
-					to.add(net);
-				}
-				continue;
 			}
-			for (int k = 0; k < outs.size(); ++k) {
+			for (int k = 0; outs.size() > 1 && k < outs.size(); ++k) {
 				to.add(new Output(row.file(), outs.get(k).location(),
 						row.output() && k == 0, outs.get(k).name()));
 			}
-			if (net != null && row.output()) {
-				to.add(net);
+			// The mesh goes before the picture it becomes, but the result
+			// stays first.
+			var vertex = row.vertex();
+			if (vertex != null) {
+				to.add(row.output() ? to.size() : before, new Output(vertex,
+						0, false, vertex.getFileName(), true));
 			}
 		}
 		result.addAll(others);

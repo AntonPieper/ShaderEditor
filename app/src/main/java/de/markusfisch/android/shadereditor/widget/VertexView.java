@@ -17,6 +17,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
 
 import com.google.android.material.button.MaterialButton;
 
@@ -80,7 +81,7 @@ public final class VertexView extends FrameLayout {
 		this.target = target;
 		dp = getResources().getDisplayMetrics().density;
 		setWillNotDraw(false);
-		setFocusable(true);
+		ViewCompat.setScreenReaderFocusable(this, true);
 		edge.setStyle(Paint.Style.STROKE);
 		edge.setStrokeWidth(dp);
 		edge.setColor(Color.argb(160, 255, 255, 255));
@@ -120,6 +121,8 @@ public final class VertexView extends FrameLayout {
 						return true;
 					}
 				});
+		// A finger that rests before it drags drags all the same.
+		gestures.setIsLongpressEnabled(false);
 		pinch = new ScaleGestureDetector(context,
 				new ScaleGestureDetector.SimpleOnScaleGestureListener() {
 					@Override
@@ -157,6 +160,11 @@ public final class VertexView extends FrameLayout {
 		shown = -1;
 		moved = false;
 		apply();
+	}
+
+	/** Bring the next one marked into view, also the same again. */
+	void bringAgain() {
+		shown = -1;
 	}
 
 	/** Mark chosen, and bring it into view when it is new. */
@@ -246,7 +254,9 @@ public final class VertexView extends FrameLayout {
 	}
 
 	// Near enough that the copy of chosen fills a good part of what is
-	// free; a copy that is only a point is centred where it is out of sight.
+	// free. A copy that is only a point, or that does not fit however far
+	// away, as with a vertex almost at the camera, leaves the scale: then
+	// chosen itself is centred where it is out of sight.
 	private void bring(@NonNull VertexFacts.Vertex chosen) {
 		followed = chosen;
 		if (getWidth() == 0 || free.isEmpty()) {
@@ -267,15 +277,16 @@ public final class VertexView extends FrameLayout {
 		}
 		float wide = (right - left) / 2f * getWidth();
 		float high = (top - bottom) / 2f * getHeight();
+		float whole = whole();
+		float fits = .9f * Math.min(free.width() / Math.max(wide, 1f),
+				free.height() / Math.max(high, 1f));
 		float next = scale;
-		if (right >= left && Math.max(wide, high) > 0) {
-			float whole = whole();
-			next = Math.max(whole, Math.min(whole * MAX_ZOOM, Math.min(
-					.6f * free.width() / Math.max(wide, 1f),
-					.6f * free.height() / Math.max(high, 1f))));
+		if (Math.max(wide, high) > 0 && fits >= whole * MIN_ZOOM) {
+			next = Math.max(Math.min(whole, fits),
+					Math.min(whole * MAX_ZOOM, fits * .7f));
 		}
 		float[] at = position(chosen);
-		if (right >= left && next != scale) {
+		if (next != scale) {
 			scale = next;
 			centre((left + right) / 2f, (top + bottom) / 2f);
 		} else if (at != null && !free.contains(Math.round(pixelX(at[0])),

@@ -1934,15 +1934,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// of the passes has it, and no longer at any other. True when a look
 	// began: what a pass drew before it was not captured.
 	boolean lookAt(@Nullable ProjectPath file) {
-		int pass = -1;
-		for (int i = 0; file != null && pass < 0 && i < passes.size(); ++i) {
-			var vertex = plan.programs().get(plan.passes().get(i).program())
-					.vertex();
-			if (vertex != null && file.equals(vertex.file()) &&
-					schedule.hasTarget(i)) {
-				pass = i;
-			}
-		}
+		int pass = VertexLook.passOf(plan, schedule, file);
 		if (pass == lookPass) {
 			return false;
 		}

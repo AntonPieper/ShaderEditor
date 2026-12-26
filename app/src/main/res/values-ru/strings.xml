@@ -829,10 +829,10 @@
 	<string name="passes_on_change">при изменении</string>
 	<string name="passes_showing">Показан %1$s</string>
 	<string name="passes_back_to_output">Показать результат</string>
-	<string name="vertex_nan">С NaN: %1$s</string>
+	<string name="vertex_nan">С NaN или ∞: %1$s</string>
 	<string name="vertex_behind">С w ≤ 0: %1$s</string>
 	<string name="vertex_depth">С |z| &gt; w: %1$s</string>
-	<string name="vertex_outside">Снаружи: %1$s</string>
+	<string name="vertex_outside">Вне изображения: %1$s</string>
 	<string name="vertex_one_place">Все в одном месте</string>
 	<string name="vertex_captured">Просматриваются только первые %1$s из %2$s вершин</string>
 	<string name="vertex_hidden">Не показано: %1$s</string>

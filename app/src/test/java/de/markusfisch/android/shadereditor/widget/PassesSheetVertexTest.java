@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -70,7 +72,7 @@ public class PassesSheetVertexTest {
 		assertEquals(View.GONE, view(R.id.passes_steps).getVisibility());
 		assertEquals(View.GONE, view(R.id.passes_about).getVisibility());
 		assertEquals(View.VISIBLE, view(R.id.passes_vertex).getVisibility());
-		assertTrue(texts().contains("3 outside"));
+		assertTrue(texts().contains("3 outside the picture"));
 		assertTrue(texts().contains(
 				"Only the first 1,000 of 70,000 vertices are looked at"));
 	}
@@ -81,10 +83,75 @@ public class PassesSheetVertexTest {
 		tile(1).performClick();
 		tell(facts(2, 0, 1000, -1));
 
-		button("2 with NaN").performClick();
+		button("2 with NaN or \u221e").performClick();
 
+		// The first of them moved on until the picture stood.
 		assertTrue(calls.contains("setPaused true"));
+		assertFalse(calls.contains("lookAtVertex 5"));
+		tell(facts(2, 0, 1000, -1), true);
 		assertTrue(calls.contains("lookAtVertex 5"));
+	}
+
+	// The engine answers later than a finger presses.
+	@Test
+	public void fastArrowsLoseNoStep() {
+		open();
+		tile(1).performClick();
+		tell(facts(0, 0, 1000, 7), true);
+
+		button("Next gl_VertexID").performClick();
+		button("Next gl_VertexID").performClick();
+		tell(facts(0, 0, 1000, 8), true);
+		button("Next gl_VertexID").performClick();
+
+		assertTrue(calls.toString(), calls.contains("lookAtVertex 10"));
+	}
+
+	@Test
+	public void aCountKeepsItsButtonWhileItChanges() {
+		open();
+		tile(1).performClick();
+		tell(facts(2, 0, 1000, -1));
+		View before = button("2 with NaN or \u221e");
+		tell(facts(3, 0, 1000, -1));
+
+		assertSame(before, button("3 with NaN or \u221e"));
+	}
+
+	// The number of a vertex is of another one then.
+	@Test
+	public void aBuildOfOtherVerticesForgetsTheChosenOne() {
+		open();
+		tile(1).performClick();
+		tell(facts(0, 0, 1000, 7), true);
+		calls.clear();
+
+		heard.accept(passes(10));
+		settle();
+		assertFalse(calls.contains("lookAtVertex -1"));
+
+		heard.accept(passes(12));
+		settle();
+		assertTrue(calls.contains("lookAtVertex -1"));
+		assertFalse(texts().contains("gl_Position"));
+	}
+
+	// The sheet does not open again by itself, and without it nobody leaves
+	// the mesh.
+	@Test
+	public void backFromHomeThePictureIsBack() {
+		open();
+		tile(1).performClick();
+		calls.clear();
+
+		sheet.onStop();
+		settle();
+		assertEquals(VERT, sheet.shownPass());
+		sheet.onStart();
+		settle();
+
+		assertTrue(calls.contains("showPass null"));
+		assertNull(sheet.shownPass());
 	}
 
 	@Test
@@ -162,14 +229,21 @@ public class PassesSheetVertexTest {
 		return ProjectPath.parse(name).value();
 	}
 
+	private static RunningPasses passes(int vertices) {
+		return new RunningPasses(List.of(
+				row("fish.frag", false, VERT, vertices),
+				row("main.frag", true, null, 0)), false);
+	}
+
 	private static RunningPasses.Row row(String file, boolean output,
-			ProjectPath vertex) {
+			ProjectPath vertex, int vertices) {
 		var at = path(file);
 		return new RunningPasses.Row(at, RunningPasses.Kind.PASS, output,
 				true, List.of(), List.of(), List.of(), null, List.of(),
 				new RunningPasses.SizeLine(at, 1, false, 1, 0, 0), 0, 1,
 				List.of(), vertex == null ? null : new HostDirective.Draw(
-						vertex, 1, HostDirective.Mode.TRIANGLES, 10, 100,
+						vertex, 1, HostDirective.Mode.TRIANGLES,
+						vertices, 100,
 						HostDirective.Blend.ADD), 1, vertex);
 	}
 
@@ -184,7 +258,11 @@ public class PassesSheetVertexTest {
 	}
 
 	private void tell(VertexFacts facts) {
-		watcher.onVertices(facts);
+		tell(facts, false);
+	}
+
+	private void tell(VertexFacts facts, boolean paused) {
+		watcher.onVertices(facts, paused);
 		settle();
 	}
 
@@ -260,8 +338,7 @@ public class PassesSheetVertexTest {
 	private Object answer(String method, Class<?> result, Object[] args) {
 		switch (method) {
 			case "passes" -> {
-				return new RunningPasses(List.of(row("fish.frag", false, VERT),
-						row("main.frag", true, null)));
+				return passes(10);
 			}
 			case "setPassesListener" -> heard =
 					(Consumer<RunningPasses>) args[0];
