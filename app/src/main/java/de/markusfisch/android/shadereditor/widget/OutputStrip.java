@@ -54,9 +54,15 @@ public final class OutputStrip extends HorizontalScrollView {
 	 * @param location of its out variable
 	 * @param result   whether it is what the shader shows
 	 * @param name     as briefly as tells it from the others
+	 * @param net      whether file is the vertex shader of a pass, and the
+	 *                 output its mesh
 	 */
 	record Output(@NonNull ProjectPath file, int location, boolean result,
-			@NonNull String name) {
+			@NonNull String name, boolean net) {
+		Output(@NonNull ProjectPath file, int location, boolean result,
+				@NonNull String name) {
+			this(file, location, result, name, false);
+		}
 	}
 
 	private final LinearLayout tiles;
@@ -94,6 +100,7 @@ public final class OutputStrip extends HorizontalScrollView {
 	static List<Output> of(@NonNull RunningPasses passes) {
 		var result = new ArrayList<Output>();
 		var others = new ArrayList<Output>();
+		var nets = new HashSet<ProjectPath>();
 		for (var row : passes.rows()) {
 			if (!row.drawn()) {
 				continue;
@@ -101,14 +108,29 @@ public final class OutputStrip extends HorizontalScrollView {
 			var to = row.output() ? result : others;
 			var outs = row.outputs();
 			String name = called(row.file());
+			// The mesh goes before the picture it becomes, but the result
+			// stays first.
+			var vertex = row.vertex();
+			var net = vertex != null && nets.add(vertex)
+					? new Output(vertex, 0, false, vertex.getFileName(), true)
+					: null;
+			if (net != null && !row.output()) {
+				to.add(net);
+			}
 			if (outs.size() < 2) {
 				to.add(new Output(row.file(), outs.isEmpty() ? 0
 						: outs.get(0).location(), row.output(), name));
+				if (net != null && row.output()) {
+					to.add(net);
+				}
 				continue;
 			}
 			for (int k = 0; k < outs.size(); ++k) {
 				to.add(new Output(row.file(), outs.get(k).location(),
 						row.output() && k == 0, outs.get(k).name()));
+			}
+			if (net != null && row.output()) {
+				to.add(net);
 			}
 		}
 		result.addAll(others);
@@ -140,6 +162,8 @@ public final class OutputStrip extends HorizontalScrollView {
 			String path = withoutEnding(output.file().toString());
 			String file = path.substring(path.lastIndexOf('/') + 1);
 			told.add(!twice.contains(output.name()) ? output
+					: output.net() ? new Output(output.file(), 0, false,
+							output.file().toString(), true)
 					: new Output(output.file(), output.location(),
 							output.result(), output.name().equals(file) ? path
 							: file + " \u00b7 " + output.name()));
@@ -255,7 +279,10 @@ public final class OutputStrip extends HorizontalScrollView {
 		}
 
 		void setPicture(@Nullable Bitmap bitmap) {
-			if (bitmap == null) {
+			if (outputs.get(at).net()) {
+				// No picture is made of a mesh.
+				picture.setImageResource(R.drawable.picture_vertex_net);
+			} else if (bitmap == null) {
 				shown = null;
 				picture.setImageResource(R.drawable.picture_empty_frame);
 			} else if (bitmap != shown) {

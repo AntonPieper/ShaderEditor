@@ -1,0 +1,269 @@
+package de.markusfisch.android.shadereditor.widget;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.util.Consumer;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.lang.reflect.Proxy;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.opengl.RunningPasses;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.VertexFacts;
+import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
+// The mesh of a vertex shader in the passes sheet.
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class, qualifiers = "w360dp-h740dp",
+		sdk = 35)
+public class PassesSheetVertexTest {
+	private static final ProjectPath VERT = path("fish.vert");
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	private final List<String> calls = new ArrayList<>();
+	private AppCompatActivity activity;
+	private PassesSheet sheet;
+	private ShaderEngine.PassWatcher watcher;
+	private Consumer<RunningPasses> heard;
+
+	@Test
+	public void theVertexShaderIsATileBesideItsPass() {
+		open();
+
+		assertEquals(Arrays.asList("main", "fish.vert", "fish"), names());
+	}
+
+	@Test
+	public void shownItHasItsWordsInPlaceOfTheSteps() {
+		open();
+		tile(1).performClick();
+		tell(facts(0, 3, 70_000, -1));
+
+		assertTrue(calls.contains("showPass fish.vert"));
+		assertEquals(View.GONE, view(R.id.passes_steps).getVisibility());
+		assertEquals(View.GONE, view(R.id.passes_about).getVisibility());
+		assertEquals(View.VISIBLE, view(R.id.passes_vertex).getVisibility());
+		assertTrue(texts().contains("3 outside"));
+		assertTrue(texts().contains(
+				"Only the first 1,000 of 70,000 vertices are looked at"));
+	}
+
+	@Test
+	public void aTapOnACountChoosesTheFirstOfThemAndPauses() {
+		open();
+		tile(1).performClick();
+		tell(facts(2, 0, 1000, -1));
+
+		button("2 with NaN").performClick();
+
+		assertTrue(calls.contains("setPaused true"));
+		assertTrue(calls.contains("lookAtVertex 5"));
+	}
+
+	@Test
+	public void theArrowsStepTheVertexAndTheCopy() {
+		open();
+		tile(1).performClick();
+		tell(facts(0, 0, 1000, 7));
+
+		button("Next gl_VertexID").performClick();
+		button("Next gl_InstanceID").performClick();
+		button("Previous gl_VertexID").performClick();
+
+		// Ten vertices a copy.
+		assertTrue(calls.contains("lookAtVertex 8"));
+		assertTrue(calls.contains("lookAtVertex 17"));
+		assertTrue(calls.contains("lookAtVertex 6"));
+	}
+
+	@Test
+	public void closingTheSheetEndsTheLook() {
+		open();
+		tile(1).performClick();
+		calls.clear();
+
+		sheet.close();
+		settle();
+
+		assertTrue(calls.contains("showPass null"));
+		assertNull(sheet.shownPass());
+	}
+
+	@Test
+	public void theStepsAreBackForAPass() {
+		open();
+		tile(1).performClick();
+		tile(2).performClick();
+
+		assertEquals(View.VISIBLE, view(R.id.passes_steps).getVisibility());
+		assertEquals(View.GONE, view(R.id.passes_vertex).getVisibility());
+	}
+
+	private static ProjectPath path(String name) {
+		return ProjectPath.parse(name).value();
+	}
+
+	private static RunningPasses.Row row(String file, boolean output,
+			ProjectPath vertex) {
+		var at = path(file);
+		return new RunningPasses.Row(at, RunningPasses.Kind.PASS, output,
+				true, List.of(), List.of(), List.of(), null, List.of(),
+				new RunningPasses.SizeLine(at, 1, false, 1, 0, 0), 0, 1,
+				List.of(), vertex == null ? null : new HostDirective.Draw(
+						vertex, 1, HostDirective.Mode.TRIANGLES, 10, 100,
+						HostDirective.Blend.ADD), 1, vertex);
+	}
+
+	// Ten vertices a copy, captured of them; the first NaN is vertex 5.
+	private static VertexFacts facts(int nan, int outside, int all,
+			int chosen) {
+		return new VertexFacts(VERT, false, 10, all / 10, 1000, nan, 0, 0,
+				outside, new int[]{nan > 0 ? 5 : -1, -1, -1, -1}, false,
+				List.of(), chosen < 0 ? null : new VertexFacts.Vertex(chosen,
+				List.of(new VertexFacts.Value("gl_Position", "vec4",
+						new double[]{0, 0, 0, 1})), new float[0]));
+	}
+
+	private void tell(VertexFacts facts) {
+		watcher.onVertices(facts);
+		settle();
+	}
+
+	private OutputStrip strip() {
+		return activity.findViewById(R.id.passes_outputs);
+	}
+
+	private View tile(int at) {
+		return ((ViewGroup) strip().getChildAt(0)).getChildAt(at);
+	}
+
+	private List<String> names() {
+		var names = new ArrayList<String>();
+		var tiles = (ViewGroup) strip().getChildAt(0);
+		for (int i = 0; i < tiles.getChildCount(); ++i) {
+			names.add(tiles.getChildAt(i).getContentDescription().toString());
+		}
+		return names;
+	}
+
+	private View view(int id) {
+		return activity.findViewById(id);
+	}
+
+	private List<String> texts() {
+		var texts = new ArrayList<String>();
+		collect(view(R.id.passes_vertex), texts);
+		return texts;
+	}
+
+	private static void collect(View view, List<String> texts) {
+		if (view instanceof TextView text) {
+			texts.add(text.getText().toString());
+		}
+		if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				collect(group.getChildAt(i), texts);
+			}
+		}
+	}
+
+	private View button(String said) {
+		View found = find(view(R.id.passes_vertex), said);
+		assertTrue("no button " + said, found != null);
+		return found;
+	}
+
+	private static View find(View view, String said) {
+		if (view instanceof android.widget.Button button &&
+				(said.contentEquals(button.getText()) ||
+						button.getContentDescription() != null && said
+								.contentEquals(button
+										.getContentDescription()))) {
+			return view;
+		}
+		if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				View found = find(group.getChildAt(i), said);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	private void settle() {
+		ShadowLooper.idleMainLooper(Duration.ofMillis(500));
+	}
+
+	@SuppressWarnings("unchecked")
+	private Object answer(String method, Class<?> result, Object[] args) {
+		switch (method) {
+			case "passes" -> {
+				return new RunningPasses(List.of(row("fish.frag", false, VERT),
+						row("main.frag", true, null)));
+			}
+			case "setPassesListener" -> heard =
+					(Consumer<RunningPasses>) args[0];
+			case "watchPasses" -> watcher =
+					(ShaderEngine.PassWatcher) args[0];
+			case "showPass", "setPaused", "lookAtVertex" -> calls.add(
+					method + " " + args[0]);
+			case "reads" -> {
+				return List.of();
+			}
+			default -> {
+			}
+		}
+		return result == boolean.class ? (Object) false
+				: result == int.class ? (Object) 0
+				: result == float.class ? (Object) 1f : null;
+	}
+
+	private <T> T fake(Class<T> type) {
+		return type.cast(Proxy.newProxyInstance(type.getClassLoader(),
+				new Class<?>[]{type}, (proxy, method, args) -> answer(
+						method.getName(), method.getReturnType(), args)));
+	}
+
+	private void open() {
+		var controller = screens.build(AppCompatActivity.class);
+		activity = controller.get();
+		activity.setTheme(R.style.Theme_ShaderEditor);
+		controller.create();
+		var root = new FrameLayout(activity);
+		activity.getLayoutInflater().inflate(R.layout.activity_main, root);
+		activity.setContentView(root);
+		controller.start().resume().visible();
+		sheet = new PassesSheet(activity, fake(PassesSheet.Engine.class),
+				fake(PassesSheet.Code.class), fake(PassesSheet.Line.class),
+				fake(PassesSheet.Host.class));
+		settle();
+		sheet.toggle();
+		settle();
+	}
+}

@@ -740,6 +740,17 @@
 	<string name="passes_on_change">變更時</string>
 	<string name="passes_showing">正在顯示 %1$s</string>
 	<string name="passes_back_to_output">顯示輸出</string>
+	<string name="vertex_nan">%1$s 個含 NaN</string>
+	<string name="vertex_behind">%1$s 個 w ≤ 0</string>
+	<string name="vertex_depth">%1$s 個 |z| &gt; w</string>
+	<string name="vertex_outside">%1$s 個在畫面外</string>
+	<string name="vertex_one_place">全部位於同一處</string>
+	<string name="vertex_captured">僅檢視前 %1$s 個頂點（共 %2$s 個）</string>
+	<string name="vertex_hidden">未顯示：%1$s</string>
+	<string name="vertex_refused">此裝置無法檢視這個頂點著色器</string>
+	<string name="vertex_previous">上一個 %1$s</string>
+	<string name="vertex_next">下一個 %1$s</string>
+	<string name="vertex_mesh">%1$s 的網格</string>
 	<string name="passes_outputs">輸出</string>
 	<string name="passes_error_line">第 %1$d 行有錯誤</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>

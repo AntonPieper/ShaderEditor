@@ -16,6 +16,8 @@
 	<item name="open_link" type="id" />
 	<!-- The code view's accessibility action that fixes the caret's line. -->
 	<item name="row_fix" type="id" />
+	<!-- The number between a vertex's arrows. -->
+	<item name="vertex_number" type="id" />
 	<item name="row_fix_2" type="id" />
 	<!-- The shader above the open sheet, for a touch on it. -->
 	<item name="sheet_shader" type="id" />

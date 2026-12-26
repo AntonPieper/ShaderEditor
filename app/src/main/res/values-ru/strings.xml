@@ -825,6 +825,17 @@
 	<string name="passes_on_change">при изменении</string>
 	<string name="passes_showing">Показан %1$s</string>
 	<string name="passes_back_to_output">Показать результат</string>
+	<string name="vertex_nan">С NaN: %1$s</string>
+	<string name="vertex_behind">С w ≤ 0: %1$s</string>
+	<string name="vertex_depth">С |z| &gt; w: %1$s</string>
+	<string name="vertex_outside">Снаружи: %1$s</string>
+	<string name="vertex_one_place">Все в одном месте</string>
+	<string name="vertex_captured">Просматриваются только первые %1$s из %2$s вершин</string>
+	<string name="vertex_hidden">Не показано: %1$s</string>
+	<string name="vertex_refused">Это устройство не может показать этот вершинный шейдер</string>
+	<string name="vertex_previous">Предыдущий %1$s</string>
+	<string name="vertex_next">Следующий %1$s</string>
+	<string name="vertex_mesh">Сетка %1$s</string>
 	<string name="passes_outputs">Результаты</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
 	<string name="passes_warning_line">предупреждение в строке %1$d</string>

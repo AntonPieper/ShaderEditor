@@ -1937,17 +1937,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread, after the screen was drawn: the net over it.
-	void showLook(int surfaceWidth, int surfaceHeight) {
+	void showLook(int surfaceWidth, int surfaceHeight,
+			@NonNull float[] view) {
 		if (look != null && targets[lookPass] != null) {
 			look.show(surfaceWidth, surfaceHeight,
-					targets[lookPass].size().width());
+					targets[lookPass].size().width(), view);
 		}
 	}
 
 	// GL thread. What a watcher is to be told of the vertices, or null.
 	@Nullable
-	VertexFacts vertexFacts(long now, int chosen, boolean last, boolean all) {
-		return look != null ? look.facts(now, chosen, last, all) : null;
+	VertexFacts vertexFacts(long now, int chosen, @Nullable float[] pick,
+			boolean last, boolean all) {
+		return look != null
+				? look.facts(now, chosen, pick, last, all)
+				: null;
 	}
 
 	private void releaseLook() {

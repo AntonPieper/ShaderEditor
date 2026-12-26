@@ -108,7 +108,8 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 			int steps,
 			@NonNull List<PassOutputs.Output> outputs,
 			@Nullable HostDirective.Draw draw,
-			int pointSize) {
+			int pointSize,
+			@Nullable ProjectPath vertex) {
 		public Row {
 			reads = List.copyOf(reads);
 			pictures = List.copyOf(pictures);
@@ -127,7 +128,7 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 				@NonNull List<PassOutputs.Output> outputs) {
 			this(file, kind, output, drawn, reads, pictures, words,
 					startsFrom, problems, sizeLine, fps, steps, outputs, null,
-					1);
+					1, null);
 		}
 
 		public Row(@NonNull ProjectPath file, @NonNull Kind kind,
@@ -166,6 +167,15 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 		return output != null ? output.fps : 0;
 	}
 
+	public int indexOfVertex(@NonNull ProjectPath file) {
+		for (int i = 0; i < rows.size(); ++i) {
+			if (file.equals(rows.get(i).vertex())) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
 	public int indexOf(@NonNull ProjectPath file) {
 		for (int i = 0; i < rows.size(); ++i) {
 			if (rows.get(i).file.equals(file)) {
@@ -193,6 +203,12 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 
 	// The rows of a linked plan: schedule says what draws.
 	@NonNull
+	@Nullable
+	private static ProjectPath vertexOf(@NonNull RenderPlan.Program program) {
+		var vertex = program.vertex();
+		return vertex != null ? vertex.file() : null;
+	}
+
 	static RunningPasses of(
 			@NonNull RenderPlan plan,
 			@NonNull PassSchedule schedule,
@@ -261,7 +277,8 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 					pass.target().fps(), pass.runs(),
 					written(plan.programs().get(pass.program()),
 							schedule.locations(index)),
-					pass.draw(), pointSize));
+					pass.draw(), pointSize,
+					vertexOf(plan.programs().get(pass.program()))));
 		}
 		boolean remembers = false;
 		for (int pass : schedule.frame) {
