@@ -29,6 +29,9 @@ import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
+import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
@@ -134,6 +137,10 @@ public class AddingLibraryTest {
 				told.add(message == R.string.library_added ? "added"
 						: message == R.string.library_was_there
 								? "was there " + args[0]
+						: message == R.string.nav_input_reads_already
+								? "reads already " + args[0]
+						: message == R.string.library_added_moved
+								? "added and moved " + args[1] + " to " + args[2]
 						: message == R.string.library_not_undone
 								? "not undone " + args[0] + " " + args[1]
 						: message == R.string.to_library_done
@@ -230,6 +237,147 @@ public class AddingLibraryTest {
 		assertTrue(told.get(0), told.get(0).startsWith("cannot add noise"));
 		assertEquals(SHADER, document(main).text().toString());
 		assertFalse(copied());
+	}
+
+	// The bundled libraries, as the app has them.
+	private static File bundled() {
+		File at = new File("src/debug/assets/libraries");
+		return at.isDirectory() ? at : new File("app/src/debug/assets/libraries");
+	}
+
+	private void notes(ProjectPath file, String word) {
+		LibraryAdding.Home home;
+		try {
+			home = LibraryAdding.home(new DirectoryProjectFiles(root), file,
+					"spectrum");
+		} catch (LibraryAdding.Refused e) {
+			throw new AssertionError(e);
+		}
+		String statement = MicrophoneNotes.notes(word);
+		adding.addInput("key", disk.project, file, home,
+				LibraryAdding.Source.bundled(
+						new DirectoryProjectFiles(bundled()), "spectrum"),
+				MicrophoneNotes.asked(statement), statement);
+	}
+
+	// The project with its lines builds, without a word of warning.
+	private void builds(ProjectPath entry) {
+		disk.project.flush(() -> {
+		});
+		run();
+		Preparation preparation = Preparation.prepare(
+				new DirectoryProjectFiles(root), entry, ProjectLimits.DEFAULT,
+				BuiltinNames.ALL);
+		assertEquals(List.of(), preparation.diagnostics());
+		assertNotNull(preparation.plan());
+	}
+
+	@Test
+	public void notesAddsTheLibrariesAndOneUndoTakesAllBack() {
+		notes(main, "microphone");
+		run();
+		assertEquals("added", told.get(told.size() - 1));
+		String text = document(main).text().toString();
+		assertTrue(text, text.contains(
+				"#pragma se input \"lib/spectrum/notes.frag\" filter=linear\n" +
+						"uniform sampler2D notes;"));
+		assertTrue(new File(root, "lib/spectrum/fft.frag").isFile());
+		assertTrue(new File(root, "lib/fft/fft.glsl").isFile());
+		assertFalse(new File(root, "lib/spectrum/main.frag").exists());
+		assertTrue(document(manifest).text().toString()
+				.contains("shadereditor/fft@1"));
+		builds(main);
+		undo.run();
+		run();
+		assertEquals(SHADER, document(main).text().toString());
+		assertEquals("{}", document(manifest).text().toString());
+		assertFalse(new File(root, "lib/spectrum/fft.frag").exists());
+	}
+
+	@Test
+	public void theNotesOfTheShadersOwnSoundBuild() throws IOException {
+		put("Song.frag", "void main() {}\n");
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(
+				"#pragma se sound \"Song.frag\"\nvoid main() {}\n"));
+		notes(main, "sound");
+		run();
+		builds(main);
+	}
+
+	@Test
+	public void notesAskedAgainSaysWhereItIsRead() {
+		notes(main, "microphone");
+		run();
+		String text = document(main).text().toString();
+		notes(main, "microphone");
+		run();
+		assertEquals(text, document(main).text().toString());
+		assertTrue(told.get(told.size() - 1),
+				told.get(told.size() - 1).startsWith("reads already "));
+		// The notes of the sound are another pass of the same library.
+		notes(main, "sound");
+		run();
+		assertTrue(document(main).text().toString()
+				.contains("lib/spectrum/notes-sound.frag"));
+	}
+
+	// What Notes wrote before the libraries stays and builds as it did.
+	@Test
+	public void theNotesOfBeforeStayBesideTheNewOnes() throws IOException {
+		put("MicrophoneNotes.frag", "precision highp float;\n" +
+				"#pragma se pass size=512x1\n" +
+				"#pragma se input microphone\n" +
+				"uniform highp sampler2D samples;\n" +
+				"#include \"lib/spectrum.glsl\"\n" +
+				"void main() {\ngl_FragColor = old(samples);\n}\n");
+		put("lib/spectrum.glsl", "highp vec4 old(highp sampler2D s) {\n" +
+				"return texture2D(s, vec2(0.0));\n}\n");
+		String before = "#pragma se input \"MicrophoneNotes.frag\"\n" +
+				"uniform sampler2D microphoneNotes;\nvoid main() {}\n";
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(before));
+		builds(main);
+		notes(main, "microphone");
+		run();
+		assertTrue(document.text().toString().contains("MicrophoneNotes.frag"));
+		assertTrue(document.text().toString()
+				.contains("lib/spectrum/notes.frag"));
+		builds(main);
+		assertTrue(new File(root, "lib/spectrum.glsl").isFile());
+	}
+
+	@Test
+	public void notesOfAShaderInASubfolderReadsTheProjectsLib()
+			throws IOException {
+		put("deep/er.frag", SHADER);
+		ProjectPath deep = ProjectPath.of("deep/er.frag");
+		loaded(deep);
+		notes(deep, "microphone");
+		run();
+		assertTrue(document(deep).text().toString()
+				.contains("\"../lib/spectrum/notes.frag\""));
+		builds(deep);
+	}
+
+	@Test
+	public void notesInA100AndA300ShaderBuild() {
+		for (String version : new String[]{"", "#version 300 es\n"}) {
+			Document document = document(main);
+			document.replace(0, document.text().length(), Text.of(version +
+					"precision mediump float;\n" +
+					"void main() {}\n"));
+			notes(main, "microphone");
+			run();
+			builds(main);
+			assertTrue(document.text().toString().startsWith(version));
+		}
+	}
+
+	private void put(String path, String text) throws IOException {
+		File file = new File(root, path);
+		file.getParentFile().mkdirs();
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
 	}
 
 	private Document loaded(ProjectPath path) {

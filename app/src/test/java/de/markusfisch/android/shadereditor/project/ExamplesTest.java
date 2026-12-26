@@ -160,6 +160,43 @@ public class ExamplesTest {
 		}
 	}
 
+	// A library's own main.frag builds, and what it needs lies in its lib/
+	// as an equal copy.
+	@Test
+	public void everyLibrarysExampleBuilds() throws IOException {
+		int built = 0;
+		for (File library : libraries()) {
+			File[] needed = new File(library, "lib").listFiles();
+			for (File copy : needed != null ? needed : new File[0]) {
+				File original = new File(library.getParentFile(),
+						copy.getName());
+				for (File file : copy.listFiles()) {
+					assertArrayEquals(file.toString(), Files.readAllBytes(
+							new File(original, file.getName()).toPath()),
+							Files.readAllBytes(file.toPath()));
+				}
+			}
+			if (new File(library, "main.frag").isFile()) {
+				DirectoryProjectFiles files = new DirectoryProjectFiles(library);
+				for (File part : library.listFiles()) {
+					// The passes of the sound need a shader with one.
+					if (!part.getName().endsWith(".frag") ||
+							part.getName().endsWith("-sound.frag")) {
+						continue;
+					}
+					Preparation preparation = Preparation.prepare(files,
+							ProjectPath.of(part.getName()),
+							ProjectLimits.DEFAULT, BuiltinNames.ALL);
+					assertEquals(part.toString(), List.of(),
+							preparation.diagnostics());
+					assertNotNull(part.toString(), preparation.plan());
+					++built;
+				}
+			}
+		}
+		assertTrue(built > 1);
+	}
+
 	@Test
 	public void theLibrariesArePureAndUsed() throws IOException {
 		List<File> files = new ArrayList<>();
@@ -172,6 +209,19 @@ public class ExamplesTest {
 			for (File part : new File(folder(), shader.toString())
 					.getParentFile().listFiles()) {
 				if (part.isFile()) {
+					examples.append(text(part));
+				}
+			}
+		}
+		for (File library : libraries()) {
+			// A library's main.frag is an example of it, not copied.
+			File main = new File(library, "main.frag");
+			if (main.isFile()) {
+				examples.append(text(main));
+			}
+			// And its passes call its functions.
+			for (File part : library.listFiles()) {
+				if (part.getName().endsWith(".frag")) {
 					examples.append(text(part));
 				}
 			}

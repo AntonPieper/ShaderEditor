@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -20,6 +22,8 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Add to shader, Microphone or Sound: Notes, the pass that turns the samples into
@@ -52,7 +56,12 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		ListView list = view.findViewById(R.id.uniforms);
 		TextView none = view.findViewById(R.id.no_uniforms);
 		layoutOnAttach(list);
+		// The passes of Notes are GLSL ES 3.00: said here, not by a build.
+		String unable = unable(view.getContext());
 		list.setOnItemClickListener((parent, row, position, id) -> {
+			if (position == 0 && unable != null) {
+				return;
+			}
 			Activity activity = requireActivity();
 			String word = requireArguments().getString(WORD, "");
 			AddUniformActivity.setAddUniformResult(activity, position == 0
@@ -67,8 +76,9 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 			public void onFound(@NonNull List<ProjectPath> files) {
 				list.setAdapter(new SimpleAdapter(requireContext(), List.of(
 						Map.of("name", getString(R.string.microphone_notes),
-								"rationale", getString(
-										R.string.microphone_notes_rationale)),
+								"rationale", unable != null ? unable
+									: getString(
+											R.string.microphone_notes_rationale)),
 						Map.of("name", getString(R.string.microphone_samples),
 								"rationale", getString(
 										R.string.microphone_samples_rationale))),
@@ -85,6 +95,19 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 			}
 		});
 		return view;
+	}
+
+	// Why this device cannot run Notes, or null.
+	@Nullable
+	private static String unable(@NonNull Context context) {
+		ActivityManager manager = context.getSystemService(
+				ActivityManager.class);
+		int gles = manager != null
+				? manager.getDeviceConfigurationInfo().reqGlEsVersion
+				: 0x30000;
+		return gles >= 0x30000 ? null : SaidWords.of(context,
+				Said.of(Said.Kind.NEEDS_GLES, 300, "3.0",
+						(gles >> 16) + "." + (gles & 0xffff)));
 	}
 
 	@Override

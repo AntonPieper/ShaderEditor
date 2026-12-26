@@ -858,7 +858,7 @@
 	<string name="passes_microphone">Мікрофон</string>
 	<string name="passes_sound">Звук</string>
 	<string name="microphone_notes">Ноти</string>
-	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, окремим проходом</string>
+	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, з бібліотеки spectrum</string>
 	<string name="microphone_samples">Відліки</string>
 	<string name="microphone_samples_rationale">Останні 2048 відліків звуку, як вони є</string>
 	<string name="passes_read_by">Хто читає</string>

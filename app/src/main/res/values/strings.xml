@@ -818,7 +818,7 @@
 	<string name="passes_microphone">Microphone</string>
 	<string name="passes_sound">Sound</string>
 	<string name="microphone_notes">Notes</string>
-	<string name="microphone_notes_rationale">How loud each note is, low to high, from a pass of its own</string>
+	<string name="microphone_notes_rationale">How loud each note is, low to high, from the library spectrum</string>
 	<string name="microphone_samples">Samples</string>
 	<string name="microphone_samples_rationale">The newest 2048 samples of the sound, as they are</string>
 	<string name="passes_read_by">Read by</string>

@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 
@@ -40,21 +42,12 @@ public class InsertTextureTest {
 	}
 
 	@Test
-	public void onlyNotesNeedsAFolderThatCanBeWritten() {
-		assertEquals(InsertTexture.Bringing.READ_ONLY,
-				InsertTexture.bringing(NOTES, true));
-		assertEquals(InsertTexture.Bringing.BRING,
-				InsertTexture.bringing(NOTES, false));
-		// Samples writes no file, so it goes in as any edit does.
-		assertEquals(InsertTexture.Bringing.PLACE,
-				InsertTexture.bringing(MicrophoneNotes.samples("microphone"), true));
-		assertEquals(InsertTexture.Bringing.PLACE,
-				InsertTexture.bringing(MicrophoneNotes.samples("sound"), true));
-		assertEquals(InsertTexture.Bringing.READ_ONLY,
-				InsertTexture.bringing(MicrophoneNotes.notes("sound"), true));
-		assertEquals(InsertTexture.Bringing.BRING, InsertTexture.bringing(
-				"#pragma se input \"noise.png\"\nuniform sampler2D a;",
-				true));
+	public void onlyAWordNeedsNoFile() {
+		assertTrue(InsertTexture.readsAWord(
+				MicrophoneNotes.samples("microphone")));
+		assertTrue(InsertTexture.readsAWord(MicrophoneNotes.samples("sound")));
+		assertFalse(InsertTexture.readsAWord(
+				"#pragma se input \"noise.png\"\nuniform sampler2D a;"));
 	}
 
 	@Test

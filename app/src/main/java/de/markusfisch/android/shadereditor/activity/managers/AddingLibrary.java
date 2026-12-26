@@ -17,11 +17,13 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
@@ -36,7 +38,8 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
  * the file shown with the caret in the path, so that the row above the
  * keyboard shows what it holds, and one Undo takes all of it back. A
  * shader in no project first moves into a folder of its own, as Move in
- * the drawer moves it, which that Undo takes back too. One class above 400
+ * the drawer moves it, which that Undo takes back too. Notes of Add to shader
+ * is such a library whose line reads a pass. One class above 400
  * lines: what is done and what takes it back are read together. Main
  * thread only; the screen is its {@link Host}.
  */
@@ -113,7 +116,8 @@ final class AddingLibrary {
 			@NonNull String name,
 			@NonNull List<RenameReferences.Rename> moves,
 			@NonNull Map<ProjectPath, Document> changed,
-			@NonNull boolean[] taking, @Nullable Made made)
+			@NonNull boolean[] taking, @Nullable Made made,
+			@Nullable String input)
 			implements Document.Link {
 	}
 
@@ -136,13 +140,31 @@ final class AddingLibrary {
 			@NonNull ProjectPath path, @Nullable LibraryAdding.Home home,
 			@NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen, @Nullable Made made) {
+		add(key, project, path, home, source, chosen, made, null);
+	}
+
+	// Notes: the same, but what goes into the file is input, the statement
+	// that reads a pass of the library, chosen being that pass.
+	void addInput(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @Nullable LibraryAdding.Home home,
+			@NonNull LibraryAdding.Source source, @NonNull String pass,
+			@NonNull String input) {
+		add(key, project, path, home, source, List.of(pass), null, input);
+	}
+
+	private void add(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @Nullable LibraryAdding.Home home,
+			@NonNull LibraryAdding.Source source,
+			@NonNull List<String> chosen, @Nullable Made made,
+			@Nullable String input) {
 		if (moving) {
 			Made.done(made);
 			return;
 		}
 		List<RenameReferences.Rename> moves = new ArrayList<>();
-		Runnable add = () -> add(key, project,
-				home != null ? home.main() : path, source, chosen, moves, made);
+		Runnable add = () -> copy(key, project,
+				home != null ? home.main() : path, source, chosen, moves, made,
+				input);
 		if (made == null && home == null) {
 			add.run();
 			return;
@@ -315,11 +337,11 @@ final class AddingLibrary {
 		});
 	}
 
-	private void add(@NonNull String key, @NonNull OpenProject project,
+	private void copy(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen,
 			@NonNull List<RenameReferences.Rename> moves,
-			@Nullable Made made) {
+			@Nullable Made made, @Nullable String input) {
 		LibraryAdding.Edited edited = edited(project);
 		String name = source.name();
 		LibraryAdding.Added[] added = {null};
@@ -352,7 +374,7 @@ final class AddingLibrary {
 				return;
 			}
 			Link link = new Link(key, project, added[0], path, name, moves,
-					new HashMap<>(), new boolean[1], made);
+					new HashMap<>(), new boolean[1], made, input);
 			for (RenameReferences.Rename move : moves) {
 				move.of = link;
 			}
@@ -470,6 +492,10 @@ final class AddingLibrary {
 				host.release(project);
 				return;
 			}
+			if (link.input() != null) {
+				read(link, link.input(), document, name);
+				return;
+			}
 			// The lines that are not there yet, as one step. The first goes
 			// where an include is being typed at the caret, which it
 			// takes away when the file has it already.
@@ -494,30 +520,66 @@ final class AddingLibrary {
 				link.changed().put(link.file(), document);
 			}
 			document.endBatch();
-			show(link, document, find(document.text(), line), line);
-			if (!link.moves().isEmpty()) {
-				RenameReferences.Rename move = link.moves().get(0);
-				String folder = move.to.getFolder();
-				host.tell(R.string.library_added_moved, () -> undo(link), name,
-						move.from.getFileName(),
-						folder.substring(folder.lastIndexOf('/') + 1));
-			} else if (link.added().copied()) {
-				host.tell(R.string.library_added, () -> undo(link), name);
-			} else {
-				String include = link.added().includes().get(0);
-				host.tell(R.string.library_was_there, null,
-						"lib/" + include.substring(0, include.indexOf('/')));
-			}
+			int at = find(document.text(), line);
+			// Before the closing bracket, where the names and Open show.
+			show(link, document, at + line.length() - 1);
+			told(link, name);
 			host.release(project);
 		});
 	}
 
-	// The caret before the closing bracket, where the names and Open show.
+	// The statement that reads the pass, where Add to shader puts one, unless
+	// the file reads the pass already.
+	private void read(@NonNull Link link, @NonNull String input,
+			@NonNull Document document, @NonNull String name) {
+		String folder = link.added().manifest().getFolder();
+		String statement = MicrophoneNotes.placed(input, link.file(),
+				ProjectPath.of((folder.isEmpty() ? "" : folder + "/") + "lib/" +
+						link.added().includes().get(0)));
+		String text = document.text().toString();
+		int read = InsertTexture.readAlready(statement, text, link.file());
+		if (read > 0) {
+			show(link, document, document.text().lineStart(read - 1));
+			if (link.added().copied()) {
+				told(link, name);
+			} else {
+				host.tell(R.string.nav_input_reads_already, null, read);
+			}
+		} else {
+			String lines = InsertTexture.named(statement, text).statement();
+			document.beginBatch();
+			int at = AddUniform.apply(document, lines);
+			if (link.added().copied()) {
+				document.link(link);
+				link.changed().put(link.file(), document);
+			}
+			document.endBatch();
+			show(link, document, at);
+			told(link, name);
+		}
+		host.release(link.project());
+	}
+
+	private void told(@NonNull Link link, @NonNull String name) {
+		if (!link.moves().isEmpty()) {
+			RenameReferences.Rename move = link.moves().get(0);
+			String folder = move.to.getFolder();
+			host.tell(R.string.library_added_moved, () -> undo(link), name,
+					move.from.getFileName(),
+					folder.substring(folder.lastIndexOf('/') + 1));
+		} else if (link.added().copied()) {
+			host.tell(R.string.library_added, () -> undo(link), name);
+		} else {
+			String include = link.added().includes().get(0);
+			host.tell(R.string.library_was_there, null,
+					"lib/" + include.substring(0, include.indexOf('/')));
+		}
+	}
+
 	private void show(@NonNull Link link, @NonNull Document document,
-			int at, @NonNull String line) {
+			int at) {
 		int row = document.text().lineOf(at);
-		host.caret(row + 1,
-				at + line.length() - 1 - document.text().lineStart(row));
+		host.caret(row + 1, at - document.text().lineStart(row));
 		host.changed(link.key());
 	}
 
@@ -535,7 +597,7 @@ final class AddingLibrary {
 		document.endBatch();
 		if (at > -1) {
 			Made.done(made);
-			show(link, document, at, line);
+			show(link, document, at + line.length() - 1);
 			host.changed(made.key);
 			host.tell(R.string.to_library_done, () -> undo(link),
 					String.join(", ", made.cut.functions()), name);

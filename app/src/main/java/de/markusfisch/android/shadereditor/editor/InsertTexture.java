@@ -11,7 +11,6 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HostDirective;
-import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -178,28 +177,13 @@ public final class InsertTexture {
 		return offer(now, image);
 	}
 
-	/** What Add to shader does with the lines it chose. */
-	public enum Bringing {
-		/** They go in as they are: they read a word and need no file. */
-		PLACE,
-		/** The files of the app they read are written beside the file. */
-		BRING,
-		/** They need files a read-only folder cannot take: said, no more. */
-		READ_ONLY
-	}
-
 	/**
-	 * What Add to shader does with statement, for a file that may be read-only:
-	 * only Notes writes files whatever the folder holds.
+	 * Whether statement goes in as it is, as it reads a word; else the
+	 * files of the app it reads are written beside the file first.
 	 */
-	public static Bringing bringing(String statement, boolean readOnly) {
-		if (MicrophoneNotes.asked(statement) != null) {
-			return readOnly ? Bringing.READ_ONLY : Bringing.BRING;
-		}
+	public static boolean readsAWord(String statement) {
 		Read read = firstRead(statement, ProjectPath.parse("a").value());
-		return read != null && read.word() != null
-				? Bringing.PLACE
-				: Bringing.BRING;
+		return read != null && read.word() != null;
 	}
 
 	/**
