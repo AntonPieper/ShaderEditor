@@ -346,6 +346,7 @@
 	<string name="nav_role_first_frame">Перший кадр: %1$s</string>
 	<string name="nav_role_include">Підключається в %1$s</string>
 	<string name="nav_role_texture">Текстура для %1$s</string>
+	<string name="nav_role_text">Текст для %1$s</string>
 	<string name="nav_role_vertex">Вершинний шейдер для %1$s</string>
 	<string name="nav_role_sound">Звук для %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
@@ -1362,11 +1363,17 @@
 	<string name="said_snapshot_not_removed">не вдається видалити копію для шпалер</string>
 	<string name="said_as_values">as= може бути glsl або text</string>
 	<string name="said_as_word">as= не застосовується до %1$s, приберіть його</string>
-	<string name="said_as_needs_file">as= каже, чим є файл: напишіть файл у лапках або приберіть його</string>
-	<string name="said_text_not_yet">%1$s читається як текст, чого ця версія ще не вміє; напишіть as=glsl, якщо це шейдер</string>
+	<string name="said_as_needs_file">as= каже, чим є файл: напишіть файл у лапках або приберіть as=</string>
 	<string name="said_picture_as_text">%1$s — це зображення, а не текст; приберіть as=text</string>
 	<string name="said_picture_as_glsl">%1$s — це зображення, а не шейдер; приберіть as=glsl</string>
 	<string name="said_other_shading_language">%1$s названо як файл іншою мовою шейдерів: напишіть as=text або as=glsl, якщо це GLSL</string>
+	<string name="said_text_declare">%1$s читається як текст: оголосіть uniform highp usampler2D %2$s</string>
+	<string name="said_text_declare_or_glsl">%1$s читається як текст: оголосіть uniform highp usampler2D %2$s або напишіть as=glsl, якщо це шейдер</string>
+	<string name="said_draws_colours">%1$s малює кольори: оголосіть uniform sampler2D %2$s або напишіть as=text, щоб читати його текст</string>
+	<string name="said_input_without_main">У %1$s немає %2$s, тому він нічого не малює; підключіть його через #include або напишіть as=text, щоб читати його текст</string>
+	<string name="said_text_has_no">У тексту немає %1$s=; приберіть це або напишіть as=glsl, якщо %2$s — шейдер</string>
+	<string name="said_text_needs_300">%1$s читається як текст, для цього потрібен #version 300 es</string>
+	<string name="said_text_past_device">У %1$s рядків: %2$s, у найдовшому символів: %3$s. Цей пристрій читає текст щонайбільше %4$s на %4$s і %5$s місць</string>
 	<string name="said_ask_no_pass">%1$s не є шейдером, який можна прочитати, тому дотик тут нічого не зберігає й не відкриває</string>
 	<string name="said_ask_size">%1$s має малювати один піксель у кожному кадрі, тому дотик тут нічого не зберігає й не відкриває; напишіть у ньому лише #pragma se pass size=1x1</string>
 	<string name="said_no_listing">це сховище не вміє показувати вміст папок</string>
@@ -1746,7 +1753,7 @@
 	<string name="said_sound_all_heard">Звук не може читати все почуте; попередній блок відліків це se input self frame=previous</string>
 	<string name="said_sound_hears_it">Звук не може читати %1$s: це почуло б його; читайте в проході картинки</string>
 	<string name="said_sound_no_camera_it">Звук не може читати камеру, приберіть її</string>
-	<string name="said_sound_no_passes">Звук читає зображення, але не проходи; попередній блок відліків це se input self frame=previous</string>
+	<string name="said_sound_no_passes">Звук читає зображення та тексти, але не проходи; попередній блок відліків це se input self frame=previous</string>
 	<string name="said_is_model">%1$s це модель, ця версія їх ще не використовує; входом вона бути не може</string>
 	<string name="said_without_quotes">%1$s (%2$s читається без лапок)</string>
 	<string name="said_neither">%1$s не зображення (PNG, JPEG) і не текст</string>

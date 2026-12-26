@@ -545,7 +545,7 @@ final class ProjectLinks implements FileLinks {
 				});
 			});
 		}
-		if (!named.kind().isPicture() ||
+		if (!named.kind().isPicture() || named.text() ||
 				pictures.get(path) != null || unpictured.contains(path)) {
 			return;
 		}
@@ -575,7 +575,8 @@ final class ProjectLinks implements FileLinks {
 			@NonNull HostCompletion.Named named, boolean image) {
 		ProjectPath path = named.path();
 		PassShow show = passShow;
-		boolean code = !named.kind().isPicture();
+		// A text is no pass to show.
+		boolean code = !named.kind().isPicture() || named.text();
 		// From what the last build read; no file is opened for it. An
 		// include still being typed has none: there Add library is offered.
 		DocsSheet.Content holds = named.kind() == HostCompletion.Kind.INCLUDE
@@ -590,13 +591,13 @@ final class ProjectLinks implements FileLinks {
 						: image
 						? ExtraKeysManager.Reference.Kind.IMAGE
 						: ExtraKeysManager.Reference.Kind.PASS,
-				code ? names(path) : null,
+				code && !named.text() ? names(path) : null,
 				show != null && !code && !image
 						? () -> show.show(path)
 						: null,
 				holds != null ? () -> host.lookUp(holds) : null,
 				image ? null : () -> look(path, 0, 0, null),
-				replacing != null ? () -> attachInput(replacing, !image)
+				replacing != null ? () -> attachInput(replacing, !image && !named.text())
 						: null);
 	}
 

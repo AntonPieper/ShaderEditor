@@ -9,5 +9,10 @@ picture is not paused; Android shows its microphone icon then. The sound
 stays in memory for the picture to read, a few thousandths of a second of
 it: it is never saved or sent anywhere.
 
+Debug builds have Git. A token or a password you sign in with over HTTPS
+stays on the device, encrypted with a key of Android's key store and left
+out of backups. It is sent only to the host you gave it for, to clone,
+pull and push. Settings, Git sign-ins, shows what is kept and removes it.
+
 If you have any questions or suggestions about my Privacy Policy, do not
 hesitate to contact me.

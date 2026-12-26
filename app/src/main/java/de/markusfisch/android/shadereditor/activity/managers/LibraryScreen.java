@@ -64,6 +64,7 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -2649,6 +2650,8 @@ public final class LibraryScreen implements ShaderScreen {
 				Document.Selection selection = document.selection();
 				int[] state = editorFragment.getDocumentState();
 				OtherShaders others = drawer.others();
+				// The copy gets the state that runs.
+				Keep keep = holds.picture(project, entry).keep();
 				String made = project.madeAs();
 				if (made != null && project.version() != null &&
 						others != null) {
@@ -2658,9 +2661,10 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 						OtherShaders.Credit credit = others.credit(made,
 								project.version(), project.name());
-						libraryAdd.saveCopy(moment, entry, shown,
-								credit.about(), credit.name(), looks,
-								selection, state);
+						shaderViewManager.keepNow(keep, () ->
+								libraryAdd.saveCopy(moment, entry, shown,
+										credit.about(), credit.name(), looks,
+										selection, state));
 					});
 					return;
 				}
@@ -2677,8 +2681,9 @@ public final class LibraryScreen implements ShaderScreen {
 					if (also != null && !paths.contains(also)) {
 						paths.add(also);
 					}
-					libraryAdd.saveCopy(moment, entry, shown, paths,
-							looks, selection, state);
+					shaderViewManager.keepNow(keep, () -> libraryAdd.saveCopy(
+							moment, entry, shown, paths, looks, selection,
+							state));
 				});
 			}
 		};

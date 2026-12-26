@@ -231,7 +231,8 @@ public record Preparation(
 			for (PassGraph.Edge edge : node.inputs) {
 				ProjectPath source = edge.input().source();
 				if (source != null && edge.producer() == null) {
-					role(kinds, of, source, FileRole.Kind.TEXTURE,
+					role(kinds, of, source, graph.texts.contains(source)
+							? FileRole.Kind.TEXT : FileRole.Kind.TEXTURE,
 							node.file);
 				}
 			}

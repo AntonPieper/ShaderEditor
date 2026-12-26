@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -336,6 +337,20 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	/** Draw the first frames again, from time and frame 0, without a build. */
 	public void restart() {
 		shaderView.restart(restarted != null && restarted.get());
+	}
+
+	// Writes what was drawn last of keep's shader, then runs then.
+	void keepNow(@NonNull Keep keep, @NonNull Runnable then) {
+		if (!keep.isUsed()) {
+			then.run();
+			return;
+		}
+		var main = new Handler(Looper.getMainLooper());
+		shaderView.queueEvent(() -> {
+			shaderView.getEngine().keepNow(keep);
+			keep.settle();
+			main.post(then);
+		});
 	}
 
 	void undoRestart() {
