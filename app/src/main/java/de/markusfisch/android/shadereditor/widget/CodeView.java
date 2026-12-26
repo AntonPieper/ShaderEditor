@@ -346,6 +346,7 @@ public class CodeView extends View {
 			accessibility.changed(change, before);
 			// A drag in progress goes on in the new text.
 			touch.map(change);
+			sidewaysAt = change.map(sidewaysAt);
 			edited = true;
 			markedLines = NO_LINES;
 			if (lines.wrapped() != null) {
@@ -583,6 +584,12 @@ public class CodeView extends View {
 	// At the first size; once there is one, when the view next gets lower: a
 	// place put back had the caret in sight, and the keyboard may follow.
 	private boolean caretIntoViewWhenLaidOut;
+	// The least far the view was to the side since the user or a restore put
+	// it there, while showing the caret holds it farther: where it goes back
+	// to once the line that does is set in a page. -1 while none does.
+	private int sidewaysBefore = -1;
+	// An offset in that line, which follows the edits.
+	private int sidewaysAt;
 	private int[] scrollWhenLaidOut;
 	// With it, a place is shown as a jump shows it, not just in view.
 	private boolean showWhenLaidOut;
@@ -1534,8 +1541,44 @@ public class CodeView extends View {
 		}
 		scrollY = revealCaret(scrollY);
 		scroller.forceFinished(true);
+		holdSideways(Math.max(0, scrollX), head);
 		scrollInside(scrollX, scrollY, false, n);
 		docs.arrived();
+	}
+
+	// Before the view goes to x to show the caret at head.
+	private void holdSideways(int x, int head) {
+		int before = sidewaysBefore < 0 ? getScrollX() : sidewaysBefore;
+		if (x > getScrollX()) {
+			sidewaysAt = head;
+		}
+		// Only while the edits are heard is it known where that is.
+		sidewaysBefore = connected && x > before ? before : -1;
+	}
+
+	// The line that holds the view to the side, or -1.
+	int sidewaysLine() {
+		return sidewaysBefore < 0 ? -1 : document.text().lineOf(sidewaysAt);
+	}
+
+	// That line was set in a page: back, if the caret is seen there.
+	void sidewaysLineSet() {
+		if (seesCaretFrom(sidewaysBefore)) {
+			scrollInside(Math.min(getScrollX(), sidewaysBefore), getScrollY());
+		}
+		sidewaysBefore = -1;
+	}
+
+	// Whether a view scrolled x to the side shows the caret, a page or a
+	// comment that will be one as a whole.
+	private boolean seesCaretFrom(int x) {
+		int n = caretLine();
+		if (docs.hiding(n) != null || docs.setsAgain(n)) {
+			return true;
+		}
+		float at = xOf(document.selection().head());
+		return at >= x + textLeft(document.text().lineCount()) &&
+				at <= x + getWidth() - insets.right;
 	}
 
 	// As Find shows a match, and Go to a place: its line stays where it is
@@ -1620,6 +1663,7 @@ public class CodeView extends View {
 				Math.round(scroll[1] * scale),
 				scroll[2] & 1 | appearance.lineHeight << 1};
 		scrollWhenLaidOut = null;
+		sidewaysBefore = -1;
 		scrollToPlain(to[0], to[1]);
 		if (getWidth() == 0 || getHeight() == 0) {
 			scrollWhenLaidOut = to;
@@ -1640,7 +1684,12 @@ public class CodeView extends View {
 		}
 		boolean seen = caretIntoViewWhenLaidOut || document != null &&
 				caretInSight(getHeight());
-		return new int[]{getScrollX(),
+		// Opened again, a comment that shows its lines now is set.
+		int x = sidewaysBefore >= 0 && document != null &&
+				docs.setsAgain(sidewaysLine()) &&
+				seesCaretFrom(sidewaysBefore)
+				? Math.min(getScrollX(), sidewaysBefore) : getScrollX();
+		return new int[]{x,
 				lines.plain(Math.max(0, getScrollY())),
 				(seen ? 1 : 0) | appearance.lineHeight << 1};
 	}
@@ -1650,6 +1699,7 @@ public class CodeView extends View {
 	public void scrollTo(int x, int y) {
 		scrollWhenLaidOut = null;
 		caretIntoViewWhenLaidOut = false;
+		sidewaysBefore = -1;
 		scrollInside(x, y);
 	}
 
@@ -1865,7 +1915,9 @@ public class CodeView extends View {
 		caretIntoViewWhenLaidOut = false;
 		boolean ends = y < lowest() || y > highest();
 		int shift = flingShift;
-		scrollInside(scroller.getCurrX(), y, true, -1);
+		// One up or down leaves the sides to what moved them meanwhile.
+		scrollInside(scroller.getStartX() == scroller.getFinalX()
+				? getScrollX() : scroller.getCurrX(), y, true, -1);
 		y += flingShift - shift;
 		if (ends && (y < lowest() || y > highest())) {
 			scroller.forceFinished(true);
@@ -4324,9 +4376,13 @@ public class CodeView extends View {
 			}
 			flingShift += y - asked;
 		}
-		super.scrollTo(document == null ? 0 : clamp(x, kept
+		x = document == null ? 0 : clamp(x, kept
 				? keptMaxScrollX()
-				: maxScrollX()), y);
+				: maxScrollX());
+		if (kept && x != getScrollX()) {
+			sidewaysBefore = -1;
+		}
+		super.scrollTo(x, y);
 		resting = document != null && (y < 0 || y > maxScrollY()) ? y : 0;
 	}
 
@@ -4822,6 +4878,7 @@ public class CodeView extends View {
 			work.stop();
 			connected = false;
 		}
+		sidewaysBefore = -1;
 	}
 
 	// Draws again only if a line on screen has other colours now.

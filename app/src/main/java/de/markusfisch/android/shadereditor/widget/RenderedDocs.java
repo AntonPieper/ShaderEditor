@@ -902,6 +902,14 @@ final class RenderedDocs implements Document.Folds {
 		return blocks != null ? blocks.hiding(line) : null;
 	}
 
+	// Whether line is of a comment that stands set when the text is opened
+	// again, also if it shows its source now: one written in, without errors.
+	boolean setsAgain(int line) {
+		int i = writes() ? blocks.from(line) : 0;
+		return writes() && i < blocks.size() && blocks.get(i).from() <= line &&
+				!blocks.get(i).isFailing();
+	}
+
 	@NonNull
 	static DocPage page(@NonNull LineBlocks.Block block) {
 		return ((Doc) block).page;
@@ -1497,9 +1505,14 @@ final class RenderedDocs implements Document.Folds {
 				? finger - appearance.lineHeight / 2f
 				: view.lineTop(line) - scrollY;
 		List<Object> before = inSight();
+		int held = view.sidewaysLine();
+		boolean wasSet = held < 0 || hiding(held) != null;
 		change.run();
 		view.moveTo(line < 0 ? lines.placed(plain)
 				: Math.round(view.lineTop(line) - at), rests);
+		if (!wasSet && hiding(held) != null) {
+			view.sidewaysLineSet();
+		}
 		// Most often what changed is further down.
 		if (!before.equals(inSight())) {
 			view.drawAnew();

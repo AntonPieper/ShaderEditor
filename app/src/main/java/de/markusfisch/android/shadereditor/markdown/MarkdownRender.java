@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.markdown;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -130,6 +133,34 @@ public final class MarkdownRender {
 		return new Page(blocks(text.startsWith("\uFEFF")
 				? text.substring(1)
 				: text, file), cut);
+	}
+
+	/**
+	 * The start and end of what the links and pictures in line cover of
+	 * which a mark, the "[" or all from the "]" on, is between from and to;
+	 * null for none.
+	 */
+	@Nullable
+	public static int[] linkAt(@NonNull String line, int from, int to) {
+		int[] brackets = brackets(line);
+		int[] all = null;
+		for (int i = 0; i < line.length(); ++i) {
+			int close = line.charAt(i) == '[' ? brackets[i] : -1;
+			if (close < 0) {
+				continue;
+			}
+			Matcher end = LINK_END.matcher(line).region(close + 1,
+					line.length());
+			if (!end.lookingAt()) {
+				continue;
+			}
+			int start = i > 0 && line.charAt(i - 1) == '!' ? i - 1 : i;
+			if (from <= i && to > start || from < end.end() && to > close) {
+				all = all == null ? new int[]{start, end.end()} : new int[]{
+						all[0], Math.max(all[1], end.end())};
+			}
+		}
+		return all;
 	}
 
 	/** The blocks of markdown; file null takes no link for a file. */
