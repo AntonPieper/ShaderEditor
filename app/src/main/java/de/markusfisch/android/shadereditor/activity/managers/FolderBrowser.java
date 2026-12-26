@@ -941,6 +941,8 @@ final class FolderBrowser {
 		Listing listed = level.key() == null
 				? storageRoot.list()
 				: source(level.key()).at(level).list();
+		// Before Git, whose line has signs of its own.
+		showSign(null);
 		return git != null
 				? git.decorate(level, listed, subtitle, lineAction)
 				: listed;
@@ -959,7 +961,9 @@ final class FolderBrowser {
 				: View.GONE);
 		subtitle.setText(listing.subtitle());
 		boolean hasLine = others != null && others.areIn(level);
-		showSign(hasLine ? Explore.place(level.path()) : null);
+		if (hasLine) {
+			showSign(Explore.place(level.path()));
+		}
 		// Where a line can come, the room of one is kept, so that the list
 		// does not move when it does. At font 1.8 and larger the words can
 		// need a second one, and the list moves by it: better than cut.
