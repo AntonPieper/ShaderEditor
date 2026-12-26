@@ -341,6 +341,32 @@ public class IndexTest {
 	}
 
 	@Test
+	public void tagsAreReadAndAListWithoutThemIsReadAsBefore()
+			throws Exception {
+		assertEquals(List.of(), only().tags());
+		assertEquals(List.of("water", "3D"),
+				only("\"tags\":[\"water\",\"3D\",\"water\"]").tags());
+		assertEquals(List.of(), only("\"tags\":\"water\"").tags());
+		assertEquals(List.of("ok"), only("\"tags\":[7,null,{},\"\",\"#\"," +
+				"\"\\ud800\",\"\\u0001ok\"]").tags());
+		String head = "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"tags\"]," +
+				"\"shaders\":[[\"a/A\",\"A\",\"a\",\"zips/a.zip\",9,\"" + SHA;
+		assertEquals(List.of("sea"), Index.all(head +
+				"\",[\"sea\"]]]}", SITE).shaders().get(0).tags());
+		StringBuilder million = new StringBuilder(head).append("\",[");
+		for (int i = 0; i < 1_000_000; ++i) {
+			million.append(i > 0 ? "," : "").append("\"w").append(i)
+					.append('"');
+		}
+		List<String> tags = Index.all(million.append("]]]}").toString(), SITE)
+				.shaders().get(0).tags();
+		assertEquals(32, tags.size());
+		assertEquals(40, only("\"tags\":[\"" + "x".repeat(10_000) + "\"]")
+				.tags().get(0).length());
+	}
+
+	@Test
 	public void aHostileFileCostsWhatItsSizeCosts() throws Exception {
 		// Deeper than the reader goes, and strings that are all control.
 		assertThrows(Index.Unreadable.class, () -> Index.home(

@@ -676,7 +676,7 @@ public class LastOpenedScreenTest {
 				"mira", "MIT", null, List.of(), null, null, new Index.Zip(
 				"https://a.test/z.zip", bytes.size(),
 				sha256(bytes.toByteArray())), 0, 0, null, "", "", "", "",
-				List.of(), "Tide.frag");
+				List.of(), "Tide.frag", List.of());
 		Projects.Shown[] shown = {null};
 		new Projects(screen.get()).community(
 				new Site.Fetched(shader, bytes.toByteArray()),
