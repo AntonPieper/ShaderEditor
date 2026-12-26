@@ -307,54 +307,54 @@ inactive 4
 off 0 0 0
 on 57 1
 end
-case examples/Touch_&_tilt/Sound/main.frag#0 29d34836a6f5d604
+case examples/Touch_&_tilt/Sound/main.frag#0 d5183932ab8d7753
 clean
 active 0-2,6-46,48-61
 inactive 4
 off 0 0 0
 on 59 1
 end
-case examples/Touch_&_tilt/Spectrogram/main.frag#0 26967bf92e6a5b8a
+case examples/Touch_&_tilt/Spectrogram/main.frag#0 4f5f53006fa3de4f
 clean
-active 1-104,106-160,162-163,165-204,206,209,211,214,217,219,221,223,225-228,232-235,238,240,242-281,283-346
+active 1-109,111-169,171-172,174-213,215,218,220,223,226,228,230,232,234-237,241-244,247,249,251-290,292-355
 inactive -
 off 0 0 0
-on 323 0
+on 332 0
 end
-case examples/Touch_&_tilt/Spectrogram/main.frag#1 a03d5e1af2694545
+case examples/Touch_&_tilt/Spectrogram/main.frag#1 446bd999ffce6b07
 clean
-active 1-97,99-196,198-252,254-255,257-268
+active 1-108,110-212,214-272,274-275,277-288
 inactive -
 off 0 0 0
-on 264 0
+on 284 0
 end
-case examples/Touch_&_tilt/Spectrogram/main.frag#2 59197d9a01fe9397
+case examples/Touch_&_tilt/Spectrogram/main.frag#2 3e3f35d722854f48
 clean
-active 1-111,113-167,169-170,172-180
+active 1-116,118-176,178-179,181-189
 inactive -
 off 0 0 0
-on 177 0
+on 186 0
 end
-case examples/Touch_&_tilt/Spectrogram/main.frag#3 1c0b663162618587
+case examples/Touch_&_tilt/Spectrogram/main.frag#3 1e2a716729ce0abf
 clean
-active 1-111,113-167,169-170,172-179
+active 1-116,118-176,178-179,181-188
 inactive -
 off 0 0 0
-on 176 0
+on 185 0
 end
-case examples/Touch_&_tilt/Spectrogram/main.frag#4 e6debc2542ea0d19
+case examples/Touch_&_tilt/Spectrogram/main.frag#4 529f4e7c505a1072
 clean
-active 1-112,114-168,170-171,173-196
+active 1-118,120-178,180-181,183-208
 inactive -
 off 0 0 0
-on 193 0
+on 205 0
 end
-case examples/Touch_&_tilt/Spectrogram/main.frag#5 801a6b417709dcef
+case examples/Touch_&_tilt/Spectrogram/main.frag#5 06de118c63fa9896
 clean
-active 1-122,124-178,180-181,183-215,217-236,238-284,286-307
+active 1-129,131-189,191-192,194-226,228-247,249-295,297-319
 inactive -
 off 0 0 0
-on 301 0
+on 313 0
 end
 case examples/Touch_&_tilt/Tilt/main.frag#0 e34c581e7aee6a99
 clean
@@ -370,40 +370,40 @@ inactive 4
 off 0 0 0
 on 50 1
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#0 a03d5e1af2694545
+case examples/Touch_&_tilt/Tunnel/main.frag#0 9d8e49932252d89f
 clean
-active 1-97,99-196,198-252,254-255,257-268
+active 1-108,110-212,214-272,274-275,277-288
 inactive -
 off 0 0 0
-on 264 0
+on 284 0
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#1 59197d9a01fe9397
+case examples/Touch_&_tilt/Tunnel/main.frag#1 3e3f35d722854f48
 clean
-active 1-111,113-167,169-170,172-180
+active 1-116,118-176,178-179,181-189
 inactive -
 off 0 0 0
-on 177 0
+on 186 0
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#2 1c0b663162618587
+case examples/Touch_&_tilt/Tunnel/main.frag#2 1e2a716729ce0abf
 clean
-active 1-111,113-167,169-170,172-179
+active 1-116,118-176,178-179,181-188
 inactive -
 off 0 0 0
-on 176 0
+on 185 0
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#3 e6debc2542ea0d19
+case examples/Touch_&_tilt/Tunnel/main.frag#3 529f4e7c505a1072
 clean
-active 1-112,114-168,170-171,173-196
+active 1-118,120-178,180-181,183-208
 inactive -
 off 0 0 0
-on 193 0
+on 205 0
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#4 9afe5a4d68fe1523
+case examples/Touch_&_tilt/Tunnel/main.frag#4 56c98a3dce559f54
 clean
-active 1-121,123-177,179-180,182-214,216-235,237-262,264-298
+active 1-128,130-188,190-191,193-225,227-246,248-273,275-310
 inactive -
 off 0 0 0
-on 292 0
+on 304 0
 end
 case examples/Touch_&_tilt/Zen_garden/main.frag#0 9ded995374c0a6e4
 clean
