@@ -43,6 +43,10 @@ public record HostDirectives(
 		HostDirective.Loop loop,
 		HostDirective.Draw draw,
 		List<ProjectDiagnostic> diagnostics) {
+	// as= outside a quoted path, which the first alternative steps over.
+	private static final Pattern SAYS_AS = Pattern.compile(
+			"\\G(?:\"[^\"]*\"|[^\"])*?\\sas=");
+
 	/** A path named on a 1-based line of file. */
 	public record Reference(ProjectPath path, ProjectPath file, int line,
 			boolean saysAs) {
@@ -190,7 +194,7 @@ public record HostDirectives(
 				}
 				for (ProjectPath path : parsed.paths()) {
 					references.add(new Reference(path, at.file(), at.line(),
-							argument.contains(" as=")));
+							SAYS_AS.matcher(argument).find()));
 				}
 			}
 			checkCharacters();

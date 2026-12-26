@@ -71,6 +71,25 @@ public class FileAsTest {
 	}
 
 	@Test
+	public void aTextReadAsWholeNumbersIsNoPicture() {
+		assertEquals(List.of(notYet("menu.txt")), errors(
+				new MemoryProjectFiles().put("main.frag", main(lines(
+						"#pragma se input \"menu.txt\"",
+						"uniform highp usampler2D menu;")))
+						.put("menu.txt", "words")));
+	}
+
+	@Test
+	public void anInvalidLineOfAnotherLanguageOrAfterATabMakesNoPass() {
+		assertEquals(1, errors(new MemoryProjectFiles()
+				.put("main.frag", main(input("b.wgsl", "filter=soft")))
+				.put("b.wgsl", "words")).size());
+		assertEquals(1, errors(new MemoryProjectFiles()
+				.put("main.frag", main(input("b.frag", "\tas=text wrap=no")))
+				.put("b.frag", "words")).size());
+	}
+
+	@Test
 	public void theContentNeverDecides() {
 		assertEquals(List.of("b.frag defines no main, so it cannot be an " +
 				"input; include it instead"), errors(new MemoryProjectFiles()

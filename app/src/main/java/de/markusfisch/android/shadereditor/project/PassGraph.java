@@ -625,13 +625,15 @@ final class PassGraph {
 	}
 
 	// What invalid directives name is read all the same. A file that is
-	// text by its ending, or whose line says as=, is only read: the line
-	// may have meant it as something else than a pass.
+	// text by its ending or another shading language's, or whose line says
+	// as=, is only read: the line may have meant it as no pass.
 	private void references(PassSource pass) {
 		for (HostDirectives.Reference reference : pass.references()) {
 			ProjectPath path = reference.path();
 			if ((reference.saysAs() ||
-					ShaderLanguage.textByDefault(path.toString())) &&
+					ShaderLanguage.textByDefault(path.toString()) ||
+					ShaderLanguage.of(path.toString()).refusal(path) !=
+							null) &&
 					files.read(path) instanceof ProjectFiles.Content) {
 				continue;
 			}
@@ -960,7 +962,8 @@ final class PassGraph {
 			return location;
 		} else if (source == null) {
 			return 0;
-		} else if (input.texture() == TextureKind.WHOLE) {
+		} else if (input.texture() == TextureKind.WHOLE &&
+				pictures.contains(source)) {
 			error(input.file(), input.line(), source + " is a picture and " +
 					"holds no whole numbers, read it as " +
 					node.language.declaration(TextureKind.FLAT,
