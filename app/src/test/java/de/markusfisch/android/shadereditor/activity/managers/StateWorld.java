@@ -8,6 +8,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.util.Consumer;
 
 import org.junit.rules.ExternalResource;
 import org.robolectric.RuntimeEnvironment;
@@ -29,6 +30,7 @@ import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.ShaderState;
@@ -51,6 +53,7 @@ final class StateWorld extends ExternalResource {
 		// The constructor does not run: see fake().
 		List<StateListener> asked;
 		boolean remembers;
+		byte[] thumbnail;
 		List<ShaderState> from;
 		List<ShaderEngine.Started> started;
 		int undone;
@@ -74,6 +77,24 @@ final class StateWorld extends ExternalResource {
 		@Override
 		void undoRestart() {
 			++undone;
+		}
+
+		@Override
+		void onKept(@NonNull Keep keep, @NonNull KeptWork work,
+				@NonNull Consumer<IOException> done) {
+			IOException problem = null;
+			try {
+				work.run();
+			} catch (IOException e) {
+				problem = e;
+			}
+			done.accept(problem);
+		}
+
+		@Override
+		public void requestThumbnail(
+				@NonNull ShaderEngine.ThumbnailCallback callback) {
+			callback.onThumbnail(thumbnail);
 		}
 
 		@Override
@@ -151,6 +172,8 @@ final class StateWorld extends ExternalResource {
 		view.started = new ArrayList<>();
 		ReflectionHelpers.setField(states(), "view", view);
 		ReflectionHelpers.setField(opening(), "view", view);
+		ReflectionHelpers.setField(field(library(), "keptStates"), "view",
+				view);
 	}
 
 	// What Save a copy asks for is counted and not done: how a copy is made

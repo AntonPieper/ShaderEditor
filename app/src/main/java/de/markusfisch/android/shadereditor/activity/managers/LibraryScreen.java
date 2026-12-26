@@ -166,6 +166,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private final LibraryShare share;
 	private final Describing describing;
 	private final StateActions states;
+	private final ShaderStates keptStates;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
 	private List<LibraryMove.Failed> notMoved = List.of();
@@ -565,6 +566,9 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 					}
 				});
+		keptStates = new ShaderStates(activity, holds, shaderViewManager,
+				() -> open instanceof ProjectFile file ? file : null,
+				states::wentElsewhere);
 		shaderViewManager.setRestartListener(states::restarts);
 		frame.fullScreen().setOnTouched(states::fingerDown, states::touched);
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
@@ -1103,6 +1107,7 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		libraryAdd.destroy();
 		states.destroy();
+		keptStates.destroy();
 		looks.destroy();
 		passes.destroy();
 		shaderManager.destroy();
@@ -1285,6 +1290,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 	/** Saves what runs remembers, or opens it. */
 	@NonNull
+	ShaderStates keptStates() {
+		return keptStates;
+	}
+
 	StateActions states() {
 		return states;
 	}

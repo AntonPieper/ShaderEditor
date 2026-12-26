@@ -42,8 +42,8 @@ public class KeptStatesTest {
 		write(1);
 		assertEquals(List.of("list", "path"), lists());
 		assertEquals(1, kept.running(open(POND)));
-		assertEquals(List.of(new KeptStore.State(1, null)),
-				kept.states(open(POND)));
+		assertEquals(1, kept.states(open(POND)).size());
+		assertNull(kept.states(open(POND)).get(0).name());
 		assertSand(1);
 	}
 
@@ -142,8 +142,7 @@ public class KeptStatesTest {
 		// Only the storage is left.
 		open();
 		kept.restore(open(POND), 2);
-		assertEquals(new KeptStore.State(2, "Castle"),
-				kept.states(open(POND)).get(1));
+		assertEquals("Castle", kept.states(open(POND)).get(1).name());
 		assertArrayEquals(new byte[]{9}, kept.picture(open(POND), 2));
 		kept.run(open(POND), 2);
 		assertSand(2);

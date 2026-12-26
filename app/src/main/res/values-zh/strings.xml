@@ -1164,6 +1164,12 @@
 	<plurals name="bar_warnings">
 		<item quantity="other">%d 个警告</item>
 	</plurals>
+	<string name="states_title">已保存的状态</string>
+	<string name="states_title_size">%1$s · %2$s</string>
+	<string name="states_new">新建</string>
+	<string name="states_duplicate">复制一份</string>
+	<string name="states_running">运行中</string>
+	<string name="states_failed">现在无法更改状态。手机空间可能已满。</string>
 	<string name="state_save">保存状态</string>
 	<string name="state_open">打开状态…</string>
 	<string name="state_saved">已保存 %s</string>

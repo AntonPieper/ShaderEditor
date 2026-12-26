@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -98,6 +99,7 @@ public class StatesGoneToTest extends StateFixture {
 	public void twinAndDeleteAndUndo() throws Exception {
 		start(sim(KEEP));
 		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
 		int twin = run.keep.copy(1);
 		float[] later = paint();
 		goTo(twin);
@@ -106,6 +108,7 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", later, shown());
 
 		// The one that runs: the other runs, and Undo goes back to it.
+		assertTrue(engine.keepNow(run.keep));
 		var gone = run.keep.delete(1);
 		redraw();
 		assertEquals(twin, run.keep.running());
@@ -121,6 +124,7 @@ public class StatesGoneToTest extends StateFixture {
 	public void theOnlyStateCanBeDeleted() throws Exception {
 		start(sim(KEEP));
 		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
 		var gone = run.keep.delete(1);
 		redraw();
 		assertTexels("rgba8", new float[first.length], shown());
@@ -159,12 +163,11 @@ public class StatesGoneToTest extends StateFixture {
 		start(sim(KEEP));
 		float[] first = paint();
 		leave();
-		start(sim(KEEP));
+		// No engine has this shader now.
 		int second = run.keep.begin();
 		run.keep.goTo(1);
 		run.keep.goTo(second);
-		engine = engine();
-		start(sim(KEEP));
+		again(sim(KEEP));
 		assertTexels("rgba8", new float[first.length], shown());
 		goTo(1);
 		assertTexels("rgba8", first, shown());
@@ -176,9 +179,11 @@ public class StatesGoneToTest extends StateFixture {
 	public void whatCannotBeWrittenIsNotLost() throws Exception {
 		start(sim(KEEP));
 		paint();
-		leave();
-		start(sim(KEEP));
 		float[] painted = paint();
+		// Written once, so that there is a place to block.
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		painted = paint();
 		var block = block("list.tmp");
 		int second = begin();
 		goTo(1);
@@ -194,14 +199,34 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", painted, shown());
 	}
 
+	// New in a state nobody has touched makes no second one: it starts anew.
+	@Test
+	public void newMakesNoSecondOneWhileNobodyTouchedIt() throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		int second = begin();
+		assertEquals(second, begin());
+		assertEquals(2, run.keep.states().size());
+		run.keep.touched();
+		settle();
+		paint();
+		assertEquals(3, begin());
+		goTo(1);
+		assertTexels("rgba8", first, shown());
+	}
+
 	@Test
 	public void goingOverFailsWholeWhereItCannotBeSaid() throws Exception {
 		start(sim(KEEP));
 		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
 		block("now.tmp");
 		assertThrows(IOException.class, () -> run.keep.begin());
 		redraw();
 		assertEquals(1, run.keep.running());
+		leave();
+		start(sim(KEEP));
 		assertTexels("rgba8", first, shown());
 	}
 
@@ -232,7 +257,23 @@ public class StatesGoneToTest extends StateFixture {
 		return block;
 	}
 
+	// A new process: nothing but the storage is left.
 	private void start(@NonNull Preparation preparation) throws Exception {
+		run = new Run(new Keep(storage()));
+		show(preparation);
+		awaitBuild();
+		frames(2);
+	}
+
+	// Another engine in the same process: what the writer holds is there, and
+	// no read asks for the frame.
+	private void again(@NonNull Preparation preparation) throws Exception {
+		show(preparation);
+		awaitBuild();
+		frames(2);
+	}
+
+	private void show(@NonNull Preparation preparation) {
 		assertNotNull(preparation.diagnostics().toString(),
 				preparation.plan());
 		device.texels.clear();
@@ -252,37 +293,27 @@ public class StatesGoneToTest extends StateFixture {
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(8, 4);
 		engine.setPlan(preparation, 1f, run, null);
-		awaitBuild();
-		frames(2);
 	}
 
-	// What it kept is read on another thread, which then asks for a frame.
+	// Draws until the build that was set is there. What it does not find in
+	// memory, a thread of its own reads for it: that thread is waited for.
 	private void awaitBuild() throws Exception {
-		var over = new CountDownLatch(1);
-		var ready = new CountDownLatch(1);
-		Keep.later(() -> {
-			try {
-				over.await();
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-			}
-		});
-		var draws = Thread.currentThread();
-		engine.setRenderRequester(() -> {
-			if (Thread.currentThread() != draws) {
-				ready.countDown();
-			}
-		});
 		engine.drawFrame();
-		over.countDown();
-		ready.await();
-		engine.setRenderRequester(null);
+		for (Thread thread : Thread.getAllStackTraces().keySet()) {
+			if (thread.getName().equals("PlanImageDecoder")) {
+				thread.join(60_000);
+				assertFalse("the read of what is kept does not end",
+						thread.isAlive());
+			}
+		}
 		frame();
 	}
 
 	// What the person did: the texture drawn last holds numbers that are new.
 	@NonNull
 	private float[] paint() throws Exception {
+		// Only what was drawn since the last look is read again.
+		frame();
 		var all = write("rgba8", completed());
 		for (int i = 0; i < all.length; ++i) {
 			all[i] = (i * 7 + ++painted * 31) % 256 / 255f;
@@ -296,8 +327,10 @@ public class StatesGoneToTest extends StateFixture {
 
 	// The picture the pass goes on from.
 	private float[] shown() {
-		return java.util.Arrays.copyOf(device.texels.get(readBySim()),
-				4 * 2 * 4);
+		var texels = device.texels.get(readBySim());
+		// Null where nothing was put into it.
+		return texels == null ? new float[4 * 2 * 4]
+				: java.util.Arrays.copyOf(texels, 4 * 2 * 4);
 	}
 
 	private void goTo(int number) throws Exception {

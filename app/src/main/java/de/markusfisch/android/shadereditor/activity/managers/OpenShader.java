@@ -300,6 +300,12 @@ public final class OpenShader implements SheetContent.Subject {
 					R.drawable.ic_tune, shaderViewManager.passesOrQuality(),
 					false, () -> actions.overCode(showPasses)));
 		}
+		ShaderStates kept = screen.keptStates();
+		if (kept.count() > 0) {
+			acts.add(new Act(activity.getString(R.string.states_title),
+					R.drawable.ic_history, String.valueOf(kept.count()),
+					false, kept::show));
+		}
 		StateActions states = screen.states();
 		if (states.canSave()) {
 			acts.add(new Act(activity.getString(R.string.state_save),
@@ -315,6 +321,7 @@ public final class OpenShader implements SheetContent.Subject {
 	@Override
 	public void opens(@NonNull Runnable changed) {
 		screen.states().look(changed);
+		screen.keptStates().look(changed);
 		String id = screen.aboutOpen();
 		if (id != null) {
 			drawer.about().look(id, screen.isExampleOpen(), () -> {

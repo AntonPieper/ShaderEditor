@@ -85,6 +85,14 @@ public final class Keep {
 		default void restore(int number) throws IOException {
 			throw new UnsupportedOperationException();
 		}
+
+		default boolean isNew() throws IOException {
+			return false;
+		}
+
+		default void setNew(boolean untouched) throws IOException {
+			throw new UnsupportedOperationException();
+		}
 	}
 
 	// What delete() took, for restore(): the state that ran then, and whether
@@ -157,6 +165,8 @@ public final class Keep {
 	private final Map<Integer, Unwritten> left = new HashMap<>();
 	@Nullable
 	private Unwritten deleted;
+	// Whether nobody has touched the state that runs since it was begun.
+	private volatile boolean untouched;
 	// How often another state was gone to.
 	private volatile int turn;
 	// Of the looks begun, the newest that was taken.
@@ -228,6 +238,7 @@ public final class Keep {
 			}
 			if (values == null) {
 				var kept = storage.read();
+				untouched = storage.isNew();
 				synchronized (this) {
 					this.values = kept.values();
 				}
@@ -655,12 +666,53 @@ public final class Keep {
 	}
 
 	// Goes to a new state, which starts as the shader does the first time.
+	// Where the one that runs was begun so and nobody has touched it, that
+	// one starts anew instead: no second one is made.
 	public int begin() throws IOException {
 		return onDisk(() -> {
+			read(List.of());
+			if (untouched) {
+				startOver();
+				return storage.running();
+			}
 			int number = storage.next();
 			go(number);
+			storage.setNew(true);
+			untouched = true;
 			return number;
 		});
+	}
+
+	private void startOver() throws IOException {
+		storage.write(storage.running(), Map.of(), value -> null);
+		synchronized (this) {
+			if (values != null) {
+				values.clear();
+			}
+			held.clear();
+			found = new HashMap<>();
+			taken = looks;
+			undoable = false;
+			unwritten = false;
+			pause = SHORTEST_NS;
+			++turn;
+		}
+		aside = Aside.NOTHING;
+		lost = null;
+	}
+
+	// Any thread: a finger came down on the picture.
+	public void touched() {
+		if (untouched) {
+			untouched = false;
+			DISK.execute(() -> {
+				try {
+					storage.setNew(false);
+				} catch (IOException e) {
+					// Asked again by the next one after a start of the app.
+				}
+			});
+		}
 	}
 
 	// A twin of the state number. What runs stays.
@@ -745,6 +797,7 @@ public final class Keep {
 		}
 		// The one rename: an IOException leaves all as it was.
 		storage.run(number);
+		untouched = storage.isNew();
 		if (pending != null) {
 			left.put(before, pending);
 		}

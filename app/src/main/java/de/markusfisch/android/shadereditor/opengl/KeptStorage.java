@@ -105,6 +105,16 @@ public final class KeptStorage implements Keep.Storage {
 	}
 
 	@Override
+	public boolean isNew() throws IOException {
+		return store().isNew(shader);
+	}
+
+	@Override
+	public void setNew(boolean untouched) throws IOException {
+		store().setNew(shader, untouched);
+	}
+
+	@Override
 	public void restore(int number) throws IOException {
 		store().restore(shader, number);
 	}

@@ -48,8 +48,11 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	/** One of a shader's states; name is null until it was given one. */
-	public record State(int number, String name) {
+	/**
+	 * One of a shader's states; name is null until it was given one, written
+	 * is 0 while nothing was kept.
+	 */
+	public record State(int number, String name, long written) {
 	}
 
 	/** damaged: whether the list was there and could not be read. */
@@ -69,6 +72,8 @@ public final class KeptStore implements PictureStore.Follower {
 	private static final String SHOT = "shot";
 	private static final String DELETED = "deleted";
 	private static final String NOW = "now";
+	// There while nobody has touched the state since it was begun.
+	private static final String NEW = "new";
 	// Those that name bytes.
 	private static final String[] LISTS = {LIST, ASIDE, DELETED};
 	// The only kind of entry there is.
@@ -254,7 +259,9 @@ public final class KeptStore implements PictureStore.Follower {
 				byte[] name = place != null ? StateFile.read(
 						new File(place, file(NAME, number))) : null;
 				states.add(new State(number, name != null
-						? new String(name, StandardCharsets.UTF_8) : null));
+						? new String(name, StandardCharsets.UTF_8) : null,
+						place != null ? new File(place, file(LIST, number))
+								.lastModified() : 0));
 			}
 			return states;
 		}
@@ -368,12 +375,35 @@ public final class KeptStore implements PictureStore.Follower {
 		for (File file : files(place)) {
 			int number = number(file.getName(), DELETED);
 			if (number > 0) {
-				for (String kind : new String[]{DELETED, ASIDE, NAME, SHOT}) {
+				for (String kind : new String[]{DELETED, ASIDE, NAME, SHOT, NEW}) {
 					StateFile.remove(new File(place, file(kind, number)));
 				}
 			}
 		}
 		clean(place);
+	}
+
+	public boolean isNew(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			return place != null &&
+					new File(place, file(NEW, running(place))).isFile();
+		}
+	}
+
+	/** Whether nobody has touched the state that runs since it was begun. */
+	public void setNew(Open shader, boolean untouched) throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			if (place == null) {
+				throw unwritable();
+			}
+			File mark = new File(place, file(NEW, running(place)));
+			if (!(untouched ? StateFile.replace(mark, new byte[0])
+					: StateFile.remove(mark))) {
+				throw unwritable();
+			}
+		}
 	}
 
 	public void name(Open shader, int number, String name)

@@ -393,6 +393,9 @@ public final class ShaderEngine {
 	private final AtomicBoolean paceChanged = new AtomicBoolean();
 	// The most frames a second the host asks for, 0 for any.
 	private volatile int frameLimit;
+	// What the build that draws keeps, for pointer() on any thread.
+	@Nullable
+	private volatile Keep keeping;
 	// The state a build takes once it fits; and the one keepState() took
 	// in this context, kept once that is lost.
 	@Nullable
@@ -1061,6 +1064,7 @@ public final class ShaderEngine {
 				kept != null && kept.ofCamera;
 		boolean canRestart = !(paused && showsCamera);
 		// Another state runs, also one another window went to.
+		keeping = build.keep();
 		if (canRestart && build.isOfAnotherState()) {
 			startAnew(build, now);
 		}
@@ -1562,6 +1566,10 @@ public final class ShaderEngine {
 	}
 
 	public void pointer(@NonNull Touch touch) {
+		var keep = this.keeping;
+		if (keep != null) {
+			keep.touched();
+		}
 		post(touch, false);
 	}
 

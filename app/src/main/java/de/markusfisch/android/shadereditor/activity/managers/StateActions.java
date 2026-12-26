@@ -572,6 +572,15 @@ public final class StateActions {
 		}
 	}
 
+	/** Another state of the shader runs: what was to be undone ends. */
+	void wentElsewhere() {
+		touched();
+		restarting = false;
+		if (said != null && action() == R.string.undo) {
+			said.dismiss();
+		}
+	}
+
 	/** A finger came down on the picture. */
 	void fingerDown() {
 		opening.fingerDown();

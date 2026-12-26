@@ -1220,6 +1220,12 @@
 		<item quantity="one">%d Warnung</item>
 		<item quantity="other">%d Warnungen</item>
 	</plurals>
+	<string name="states_title">Gespeicherte Zustände</string>
+	<string name="states_title_size">%1$s · %2$s</string>
+	<string name="states_new">Neu</string>
+	<string name="states_duplicate">Duplizieren</string>
+	<string name="states_running">läuft</string>
+	<string name="states_failed">Die Zustände lassen sich jetzt nicht ändern. Das Telefon ist vielleicht voll.</string>
 	<string name="state_save">Zustand speichern</string>
 	<string name="state_open">Zustand öffnen…</string>
 	<string name="state_saved">%s gespeichert</string>
