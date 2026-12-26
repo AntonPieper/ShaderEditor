@@ -330,6 +330,29 @@ public class SoundSwitchTest {
 		assertEquals(view(R.id.bar_room), message().getAnchorView());
 	}
 
+	// Sideways the panel is as high as the screen: beside it, then.
+	@Test
+	@Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+	public void sidewaysAMessageStandsBesideTheControls() {
+		open("Knob/main.frag");
+		sounds(true);
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		view(R.id.bar_code).performClick();
+		settle();
+		view(R.id.bar_adjust).performClick();
+		settle();
+		volume(0);
+		view(R.id.control_sound).performClick();
+		settle();
+		int[] panel = new int[2];
+		view(R.id.control_panel).getLocationOnScreen(panel);
+		View bar = message().getView();
+		int[] at = new int[2];
+		bar.getLocationOnScreen(at);
+		assertTrue(bar.getWidth() > 0);
+		assertTrue(at[0] + bar.getWidth() <= panel[0]);
+	}
+
 	@Nullable
 	private String heardSaid() {
 		CharSequence said = AccessibilityNodeInfoCompat.wrap(
