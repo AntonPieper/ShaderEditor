@@ -185,6 +185,17 @@ public class TurnKeepsFileTest {
 	}
 
 	@Test
+	public void shaderToyJsonPastedOverCodeIsAskedAbout() {
+		String json = "{\"Shader\":{\"renderpass\":[" +
+				"{\"code\":\"void mainImage() {}\"}]}}";
+		document().replace(0, document().text().length(), Text.of(json));
+		// The analysis waits for a pause in typing.
+		Screens.untilOnClock("the question",
+				() -> field(library(), "importQuestion") != null);
+		assertEquals(json, editor().getText());
+	}
+
+	@Test
 	public void aTurnDuringAWriteShowsItSavedOnceItIs() throws IOException {
 		Document document = document();
 		document.replace(0, 0, Text.of("// typed\n"));
