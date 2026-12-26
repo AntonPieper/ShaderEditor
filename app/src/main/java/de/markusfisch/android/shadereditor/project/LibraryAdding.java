@@ -85,7 +85,7 @@ public final class LibraryAdding {
 
 	/**
 	 * What adding a library would bring: the first paragraph of its
-	 * comment or null, its files to include, the one an include line is
+	 * comment or null, its files to include or read, the one an include line is
 	 * written for unless another is chosen, the libraries that come
 	 * with it, and why it cannot be added where its name or one of
 	 * theirs is taken, else null; where a shader in no project moves to
@@ -287,6 +287,7 @@ public final class LibraryAdding {
 		Map<String, byte[]> own = found.get(0).files();
 		String entry = entry(library.name(), own.keySet());
 		List<Include> includes = new ArrayList<>();
+		Set<String> brought = new LinkedHashSet<>();
 		String comment = null;
 		for (Map.Entry<String, byte[]> one : own.entrySet()) {
 			String text = one.getKey().endsWith(".glsl")
@@ -302,16 +303,31 @@ public final class LibraryAdding {
 				}
 			}
 			includes.add(new Include(one.getKey(), List.copyOf(functions)));
+			for (PreprocessorScan.Directive line : PreprocessorScan.scan(
+					Arrays.asList(text.split("\r\n|\r|\n", -1)), null)
+					.directives()) {
+				if (line.kind() == PreprocessorScan.Kind.PRAGMA &&
+						HostDirective.isHostPragma(line.argument())) {
+					for (ProjectPath path : HostDirective.parse(
+							line.argument(), new SourceLocation(
+									ProjectPath.of(one.getKey()), line.line(),
+									null)).paths()) {
+						brought.add(path.toString());
+					}
+				}
+			}
 			if (one.getKey().equals(entry)) {
 				comment = IncludedNames.comment(
 						Arrays.asList(text.split("\r\n|\r|\n", -1)));
 			}
 		}
-		// Its passes come after; main.frag is its demo. An include reads none.
+		// Its passes come after, but for one its include brings; main.frag is
+		// its demo. An include reads none.
 		boolean reads = !file.toString().endsWith(ShaderLanguage.INCLUDE);
 		for (String path : own.keySet()) {
-			if (reads && isPass(path) && path.indexOf('/') < 0 && !path.equals(
-					ProjectManifest.MAIN.toString())) {
+			if (reads && isPass(path) && path.indexOf('/') < 0 &&
+					!path.equals(ProjectManifest.MAIN.toString()) &&
+					!brought.contains(path)) {
 				includes.add(new Include(path, List.of()));
 			}
 		}
