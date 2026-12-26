@@ -1110,6 +1110,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				releaseTurns();
 				return false;
 			}
+			if (until[pass] != null && rest != null) {
+				rest.lost(pass);
+			}
 		}
 		return true;
 	}
@@ -1396,6 +1399,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull Buffer pixels) {
 		// Also one that is always the same: its target is bound to be read.
 		stillDrawn = false;
+		if (rest != null) {
+			rest.wake();
+		}
 		drawPasses(null, builtins, frame, again);
 		drawn = true;
 		swapFrame();
@@ -1505,7 +1511,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				clock.advance(frame);
 				// Once more without it, also where the picture rests.
 				holds |= !rests && clock.caughtUp();
-				if (rest != null && clock.caughtUp()) {
+				if (rest != null && clock.isLate()) {
 					rest.changed(pass);
 				}
 			}

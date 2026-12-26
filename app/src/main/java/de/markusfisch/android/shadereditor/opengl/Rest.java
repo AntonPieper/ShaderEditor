@@ -10,6 +10,7 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // Which passes need no draw, as they would draw what is there (SPEC 7): the
@@ -133,7 +134,11 @@ final class Rest {
 		moved = new long[count];
 		for (int pass = 0; pass < count; ++pass) {
 			var mask = plan.masks[pass];
-			byTiles[pass] = mask != null && !mayRest(pass);
+			// No sample is drawn in a busy tile that discards all of it, nor
+			// says one turn of a loop what is busy in the next.
+			byTiles[pass] = mask != null && !mayRest(pass) &&
+					!plan.passes.get(pass).discards &&
+					plan.passes.get(pass).pass.loop() == null;
 			var bindings = plan.passes.get(pass).bindings.passes;
 			if (byTiles[pass]) {
 				reads[pass] = new int[]{mask.source().pass()};
@@ -198,6 +203,16 @@ final class Rest {
 	private boolean mayRest(int pass) {
 		var changes = plan.passes.get(pass).changes;
 		var clock = plan.clocks[pass];
+		for (var read : plan.passes.get(pass).bindings.passes) {
+			var other = plan.clocks[read.pass()];
+			// Between two draws of a file with fps= its picture before is an
+			// older one: it becomes another when that file is drawn, also
+			// where it draws what is there.
+			if (read.frame() == Frame.PREVIOUS && read.pass() != pass &&
+					other != null && other.fps > 0) {
+				return false;
+			}
+		}
 		return !changes.contains(Change.ALWAYS) &&
 				!changes.contains(Change.CLOCK) &&
 				(clock == null || clock.fps == 0 ||
@@ -340,6 +355,11 @@ final class Rest {
 		wait = all ? 1 : Math.min(LONGEST_WAIT, wait * 2);
 	}
 
+	// The texture of pass is a new one, without its picture.
+	void lost(int pass) {
+		still[pass] = false;
+	}
+
 	// Whether pass is not drawn in this frame.
 	boolean isStill(int pass) {
 		return still[pass];
@@ -426,8 +446,8 @@ final class Rest {
 				}
 			}
 		}
-		int query = query();
-		if (query == 0 || !scratch(size.width(), size.height())) {
+		int query = scratch(size.width(), size.height()) ? query() : 0;
+		if (query == 0) {
 			answered[pass] = true;
 			return;
 		}
