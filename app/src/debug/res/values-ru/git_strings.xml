@@ -323,17 +323,17 @@
 	</plurals>
 	<string name="git_not_changed">Ветка не переключена: %s</string>
 	<string name="git_something_runs">идёт pull или push</string>
-	<string name="git_no_change_to">Не переключено на %s</string>
+	<string name="git_no_change_to">Ветка не переключена</string>
 	<string name="git_branch_would_lose">Выбранные коммиты не принадлежат ни одной ветке и остались бы позади. Сначала создайте новую ветку.</string>
-	<string name="git_branch_unsaved">В %s есть текст, который не удалось сохранить, а там файл другой.</string>
-	<string name="git_branch_in_way">Переключение перезаписало бы ваше изменение в %s.\n\nСначала сделайте коммит или отмените его.</string>
+	<string name="git_branch_unsaved">В %1$s есть текст, который не удалось сохранить, а на %2$s этот файл другой.</string>
+	<string name="git_branch_in_way">Переключение на %1$s перезаписало бы ваше изменение в %2$s.\n\nСначала сделайте коммит или отмените его.</string>
 	<string name="git_commit_change">Коммит и переключение</string>
 	<string name="git_not_on">%1$s нет в ветке %2$s</string>
 	<string name="git_change_to">Переключиться на %s</string>
 	<string name="git_not_on_host">%1$s ещё нет на %2$s</string>
 	<string name="git_branch_spoken">Ветка %1$s, %2$s</string>
 	<string name="git_show_branches">Показать ветки</string>
-	<string name="git_branch_move">Переключение перезапишет %s.\n\nСначала переместите или переименуйте его.</string>
+	<string name="git_branch_move">Переключение на %1$s перезапишет %2$s.\n\nСначала переместите или переименуйте его.</string>
 	<string name="git_switch_cut">Переключение на %2$s было прервано. Переместите или переименуйте %1$s, затем сделайте коммит.</string>
 	<string name="git_merge_into">Влить в %1$s</string>
 	<string name="git_branch_delete">Удалить</string>

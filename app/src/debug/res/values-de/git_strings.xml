@@ -296,17 +296,17 @@
 	</plurals>
 	<string name="git_not_changed">Branch nicht gewechselt: %s</string>
 	<string name="git_something_runs">ein Pull oder Push läuft</string>
-	<string name="git_no_change_to">Kein Wechsel zu %s</string>
+	<string name="git_no_change_to">Kein Wechsel</string>
 	<string name="git_branch_would_lose">Die ausgecheckten Commits sind auf keinem Branch und blieben zurück. Lege zuerst einen neuen Branch an.</string>
-	<string name="git_branch_unsaved">%s hat Text, der sich nicht speichern ließ, und ist dort anders.</string>
-	<string name="git_branch_in_way">Der Wechsel würde deine Änderung an %s überschreiben.\n\nCommitte oder verwirf sie zuerst.</string>
+	<string name="git_branch_unsaved">%1$s hat Text, der sich nicht speichern ließ, und ist auf %2$s anders.</string>
+	<string name="git_branch_in_way">Der Wechsel zu %1$s würde deine Änderung an %2$s überschreiben.\n\nCommitte oder verwirf sie zuerst.</string>
 	<string name="git_commit_change">Commit und Wechsel</string>
 	<string name="git_not_on">%1$s gibt es auf %2$s nicht</string>
 	<string name="git_change_to">Zu %s wechseln</string>
 	<string name="git_not_on_host">%1$s ist noch nicht auf %2$s</string>
 	<string name="git_branch_spoken">Branch %1$s, %2$s</string>
 	<string name="git_show_branches">Branches anzeigen</string>
-	<string name="git_branch_move">Wechseln würde %s überschreiben.\n\nVerschiebe oder benenne es zuerst um.</string>
+	<string name="git_branch_move">Der Wechsel zu %1$s würde %2$s überschreiben.\n\nVerschiebe oder benenne es zuerst um.</string>
 	<string name="git_switch_cut">Der Wechsel zu %2$s wurde unterbrochen. Verschiebe oder benenne %1$s um und committe dann.</string>
 	<string name="git_merge_into">In %1$s mergen</string>
 	<string name="git_branch_delete">Löschen</string>

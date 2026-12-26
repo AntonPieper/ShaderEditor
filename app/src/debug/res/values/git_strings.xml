@@ -296,17 +296,17 @@
 	</plurals>
 	<string name="git_not_changed">Branch not changed: %s</string>
 	<string name="git_something_runs">a pull or push is running</string>
-	<string name="git_no_change_to">Not changed to %s</string>
+	<string name="git_no_change_to">Branch not changed</string>
 	<string name="git_branch_would_lose">The commits checked out are on no branch and would be left behind. Make a new branch first.</string>
-	<string name="git_branch_unsaved">%s has text that could not be saved, and differs there.</string>
-	<string name="git_branch_in_way">Changing would overwrite your change to %s.\n\nCommit or discard it first.</string>
+	<string name="git_branch_unsaved">%1$s has text that could not be saved, and differs on %2$s.</string>
+	<string name="git_branch_in_way">Changing to %1$s would overwrite your change to %2$s.\n\nCommit or discard it first.</string>
 	<string name="git_commit_change">Commit and change</string>
 	<string name="git_not_on">%1$s does not exist on %2$s</string>
 	<string name="git_change_to">Change to %s</string>
 	<string name="git_not_on_host">%1$s is not on %2$s yet</string>
 	<string name="git_branch_spoken">Branch %1$s, %2$s</string>
 	<string name="git_show_branches">Show branches</string>
-	<string name="git_branch_move">Changing would overwrite %s.\n\nMove or rename it first.</string>
+	<string name="git_branch_move">Changing to %1$s would overwrite %2$s.\n\nMove or rename it first.</string>
 	<string name="git_switch_cut">The change to %2$s was cut short. Move or rename %1$s, then commit.</string>
 	<string name="git_merge_into">Merge into %1$s</string>
 	<string name="git_branch_delete">Delete</string>

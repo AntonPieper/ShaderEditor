@@ -161,7 +161,10 @@ public class BranchScreenTest {
 		open("sky");
 		row("glow").performClick();
 		until("refused", () -> git.branches.dialog != null);
-		assertEquals("Not changed to glow", title());
+		assertEquals("Branch not changed", title());
+		assertTrue(((TextView) git.branches.dialog.findViewById(
+				android.R.id.message)).getText().toString()
+				.startsWith("Changing to glow would overwrite"));
 		assertEquals("main", Repo.branch(sky));
 
 		git.branches.dialog.getButton(DialogInterface.BUTTON_POSITIVE)

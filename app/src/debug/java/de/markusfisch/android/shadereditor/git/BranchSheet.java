@@ -386,7 +386,8 @@ final class BranchSheet {
 		if (!change.unsaved().isEmpty()) {
 			refused = new Refused(path, name, git.activity.getString(
 					R.string.git_no_merge_of), git.activity.getString(
-					R.string.git_branch_unsaved, change.unsaved().get(0)),
+					R.string.git_branch_unsaved, change.unsaved().get(0),
+					name),
 					false, false);
 			showRefused(refused);
 			return;
@@ -831,12 +832,13 @@ final class BranchSheet {
 				? git.activity.getString(R.string.git_branch_would_lose)
 				: !change.unsaved().isEmpty()
 				? git.activity.getString(R.string.git_branch_unsaved,
-						change.unsaved().get(0))
+						change.unsaved().get(0), name)
 				: git.activity.getString(change.commit()
 						? R.string.git_branch_in_way
-						: R.string.git_branch_move, files(change.inTheWay()));
+						: R.string.git_branch_move, name,
+						files(change.inTheWay()));
 		refused = new Refused(path, name, git.activity.getString(
-				R.string.git_no_change_to, name), why, change.commit(), true);
+				R.string.git_no_change_to), why, change.commit(), true);
 		showRefused(refused);
 	}
 
