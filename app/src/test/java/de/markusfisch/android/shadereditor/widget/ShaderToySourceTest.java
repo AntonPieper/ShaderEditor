@@ -46,6 +46,23 @@ public class ShaderToySourceTest {
 	}
 
 	@Test
+	public void jsonBelowCommentsIsNotWrapped() {
+		String json = "{\"renderpass\":[{\"code\":\"void mainImage() {}\"}]}";
+		assertFalse(ShaderToySource.needsConversion("// Ripples\n\n" + json));
+		assertFalse(ShaderToySource.needsConversion(
+				"\uFEFF\n/* from\n the site */\r\n  // twice\r\n" + json));
+	}
+
+	// What stands in a comment makes no JSON of the code below it.
+	@Test
+	public void codeBelowCommentsIsWrapped() {
+		String code = "void mainImage(out vec4 c, in vec2 p) {}";
+		assertTrue(ShaderToySource.needsConversion(
+				"// { \"renderpass\" }\n/* [ */\n" + code));
+		assertTrue(ShaderToySource.needsConversion("/ {\"renderpass\"\n" + code));
+	}
+
+	@Test
 	public void mainImageWithoutDefinition() {
 		assertFalse(ShaderToySource.needsConversion("float mainImage;"));
 		assertFalse(ShaderToySource.needsConversion(""));

@@ -156,6 +156,23 @@ public class LatestTest {
 		assertTrue(Tiles.is(rows.get(0)));
 	}
 
+	// Its folder's name ends as no shader's does: the sign is its main
+	// shader's, the empty frame of one that never ran, not that of a file.
+	@Test
+	public void aShaderWithPartsThatNeverRanStandsAsAShader() {
+		Latest latest = Latest.of(read("ctl/", "ctl/main.frag 5",
+				"ctl/a.glsl 2", "a.frag 1"));
+		Wording words = new Wording(SUNDAY, UTC);
+		List<Row> rows = new ArrayList<>(latest.firstRows(Map.of(), words));
+		rows.addAll(latest.sections(100, 0, Map.of(), words, "", "")
+				.get(0).rows());
+		for (Row row : rows) {
+			assertTrue(row.name(), row.picture().frame());
+			assertEquals(row.name(), Row.Picture.Spoken.SHADER_NOT_RUN,
+					row.picture().spoken());
+		}
+	}
+
 	@Test
 	public void itShowsTheThreeChangedLastOfNoneToFour() {
 		for (int count = 0; count <= 4; ++count) {

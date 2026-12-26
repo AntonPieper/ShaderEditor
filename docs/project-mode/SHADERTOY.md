@@ -303,7 +303,7 @@ The licence is stated as the site's terms state it (read 2026-11-15): "If you do
 | The clipboard | Paste the JSON into a shader of the library's root. The app asks, once: **Import from ShaderToy?** "This text is a shader from ShaderToy with its passes. Import it as a folder of its own? The text stays in this file; Undo takes it out again." **Import** makes the folder. JSON that is already in a file when it is opened is not asked about. A question that is open when the screen is made again (the device is turned) is asked again by the new screen |
 | Several tabs | **From ShaderToy** in the New sheet (1.3), later |
 
-What a text is, is told from its content (SPEC 2.1), never from a name: it is ShaderToy's JSON when it starts with `{` or `[` and has a list `renderpass`. Any other text is handled as before.
+What a text is, is told from its content (SPEC 2.1), never from a name: it is ShaderToy's JSON when, after any comments and blank lines, it starts with `{` or `[` and has a list `renderpass`. Any other text is handled as before.
 
 **After it**
 

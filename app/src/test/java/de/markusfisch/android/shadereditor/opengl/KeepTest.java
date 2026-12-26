@@ -1,0 +1,928 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+
+import androidx.annotation.NonNull;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
+
+import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
+// keep=yes: what an output held last is what it starts as the next time.
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class KeepTest extends StateFixture {
+	private static final String KEEP = "#pragma se pass size=4x2\n" +
+			"#pragma se output keep=yes";
+
+	// A storage in memory, which a new app finds as the old one left it.
+	private static final class Storage implements Keep.Storage {
+		private Map<String, KeptStore.Value> stored = Map.of();
+		private final Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
+		private Map<String, KeptStore.Value> aside = Map.of();
+		private boolean damaged;
+		private boolean unreadable;
+		private boolean bytesFail;
+		private boolean fails;
+		private Runnable onWrite = () -> {
+		};
+		// Nothing can be written, but a rename needs no room.
+		private boolean full;
+		private int writes;
+		private int reads;
+
+		@NonNull
+		@Override
+		public synchronized KeptStore.Kept read() throws IOException {
+			if (unreadable) {
+				throw new IOException("locked");
+			}
+			return new KeptStore.Kept(new LinkedHashMap<>(stored), damaged);
+		}
+
+		@Override
+		public synchronized byte[] bytes(@NonNull KeptStore.Value value)
+				throws IOException {
+			if (bytesFail) {
+				throw new IOException("locked");
+			}
+			++reads;
+			return bytes.get(value);
+		}
+
+		@Override
+		public synchronized Map<String, KeptStore.Value> write(
+				@NonNull Map<String, KeptStore.Value> values,
+				@NonNull KeptStore.Bytes of) throws IOException {
+			++writes;
+			onWrite.run();
+			if (fails || full) {
+				throw new IOException("full");
+			}
+			for (var one : values.entrySet()) {
+				if (!bytes.containsKey(one.getValue())) {
+					var all = of.of(one.getValue());
+					assertNotNull(one.getKey(), all);
+					bytes.put(one.getValue(), all);
+				}
+			}
+			stored = values;
+			return values;
+		}
+
+		@Override
+		public synchronized void setAside(boolean again)
+				throws IOException {
+			if (fails) {
+				throw new IOException("full");
+			}
+			if (!again) {
+				aside = stored;
+			}
+			stored = Map.of();
+		}
+
+		@Override
+		public synchronized void back() throws IOException {
+			if (fails) {
+				throw new IOException("full");
+			}
+			stored = aside;
+			aside = Map.of();
+		}
+	}
+
+	// The picture of a run of the app.
+	private record Run(@NonNull Keep keep) implements Keep.Holder {
+	}
+
+	private final Storage storage = new Storage();
+	private final List<String> said = new ArrayList<>();
+	private Run run = new Run(new Keep(storage));
+	private int keptAside;
+
+	@Test
+	public void aPictureIsThereAgainAfterTheAppWasLeft() throws Exception {
+		for (String format : new String[]{"rgba8", "rg8", "r16f",
+				"rgba32f"}) {
+			storage.stored = Map.of();
+			startApp(kept(format), 3);
+			float[] pixels = write(format, 4 * 2, completed());
+			leave();
+			startApp(kept(format), 1);
+			assertTexels(format, pixels, device.texels.get(readBySim()));
+			// The app carries bytes, no clock.
+			assertEquals(0f, last("state")[2], 0f);
+		}
+	}
+
+	// Nobody leaves: it is killed. No frame waited for the GPU.
+	@Test
+	public void itIsLookedAtWhileItRunsWithoutAWait() throws Exception {
+		int reads = device.reads;
+		device.fencesPass = false;
+		startApp(kept("rgba8"), 1);
+		frames(40);
+		settle();
+		assertEquals(0, storage.writes);
+		assertEquals(reads + 1, device.reads);
+		device.fencesPass = true;
+		frame();
+		settle();
+		assertEquals(1, storage.writes);
+		// What changes all the time is looked at less and less often.
+		frames(4 * 60);
+		settle();
+		assertTrue("" + storage.writes, storage.writes < 8);
+	}
+
+	// The context went without a word: what the last look found is there,
+	// in the first frame.
+	@Test
+	public void aLostContextDrawsAtOnce() throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		leave();
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		device.draws.clear();
+		frame();
+		assertTexels("lost", pixels, device.texels.get(readBySim()));
+	}
+
+	// It is taken out over several frames, all of one frame.
+	@Test
+	public void aLargePictureIsReadWholeWhileItRuns() throws Exception {
+		var large = KEEP.replace("4x2", "512x300");
+		startApp(sim(large), 1);
+		int size = 512 * 300 * 4;
+		frames(3);
+		settle();
+		frames(8);
+		var pixels = new float[size];
+		for (int i = 0; i < size; ++i) {
+			pixels[i] = (i % 251) / 255f;
+		}
+		for (int texture : List.of(completed(), readBySim())) {
+			device.texels.put(texture, pixels.clone());
+		}
+		frames(12);
+		settle();
+		var kept = storage.bytes.get(
+				storage.stored.values().iterator().next());
+		assertEquals(size, kept.length);
+		for (int i = 0; i < size; ++i) {
+			assertEquals("" + i, i % 251, kept[i] & 0xff);
+		}
+	}
+
+	@Test
+	public void restartGoesBackToTheFirstStart() throws Exception {
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 1);
+		engine.restart();
+		frame();
+		assertNull(device.texels.get(readBySim()));
+		settle();
+		assertEquals(Map.of(), storage.stored);
+		// All of it, as it was at the tap.
+		assertEquals(1, storage.aside.size());
+	}
+
+	@Test
+	public void undoOfARestartBringsThePaintingBack() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart();
+		beginAnew(3);
+		assertEquals(1, keptAside);
+		settle();
+		var before = storage.aside;
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+		assertEquals(before, storage.stored);
+		assertEquals(Map.of(), storage.aside);
+	}
+
+	// Two quick taps, the second on what has hardly begun.
+	@Test
+	public void aSecondRestartLeavesThePaintingToUndo() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart();
+		beginAnew(3);
+		engine.restart(true);
+		beginAnew(3);
+		assertEquals(2, keptAside);
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	// What could not go aside is not written over once it can be written.
+	@Test
+	public void aFullPhoneLosesNothingToARestart() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 1);
+		// Drawn again, which the device of the tests does not.
+		device.texels.put(completed(), painted);
+		storage.fails = true;
+		engine.restart();
+		beginAnew(3);
+		settle();
+		assertEquals(1, storage.stored.size());
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+		device.texels.put(completed(), painted);
+		engine.restart();
+		beginAnew(3);
+		settle();
+		storage.fails = false;
+		frames(3 * 64);
+		settle();
+		assertEquals(1, storage.aside.size());
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	@Test
+	public void undoBringsBackWhatAFullPhoneCouldNotTake()
+			throws Exception {
+		// Never written, and written once in an older state.
+		for (boolean older : new boolean[]{false, true}) {
+			storage.full = false;
+			storage.stored = Map.of();
+			storage.aside = Map.of();
+			startApp(kept("rgba8"), 1);
+			if (older) {
+				write("rgba8", 4 * 2, completed());
+				leave();
+				startApp(kept("rgba8"), 1);
+			}
+			storage.full = true;
+			var painted = write("rgba8", 4 * 2, completed());
+			painted[0] = 77 / 255f;
+			engine.restart();
+			beginAnew(3);
+			// The second one leaves it to the first.
+			engine.restart(true);
+			beginAnew(3);
+			engine.undoRestart();
+			frame();
+			assertPainted(painted);
+			// And it is kept once there is room.
+			storage.full = false;
+			device.texels.put(completed(), painted);
+			leave();
+			startApp(kept("rgba8"), 1);
+			assertPainted(painted);
+		}
+	}
+
+	@Test
+	public void undoOfWhatWasNotWrittenHasTheNamesOfNow() throws Exception {
+		var bytes = new byte[]{1};
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		storage.full = true;
+		storage.onWrite = keep::done;
+		keep.take(keep.nextLook(), 0, Map.of("a.frag\nc", bytes), false);
+		assertTrue(keep.restart(false));
+		keep.renamed(ProjectPath.of("a.frag"), ProjectPath.of("b.frag"));
+		assertTrue(keep.back());
+		assertArrayEquals(bytes, keep.get("b.frag\nc"));
+		assertNull(keep.get("a.frag\nc"));
+	}
+
+	@Test
+	public void undoTakesTheWarningBack() throws Exception {
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 1);
+		settle();
+		storage.fails = true;
+		engine.restart();
+		beginAnew(3);
+		settle();
+		frame();
+		assertEquals(1, count("cannot be written"));
+		storage.fails = false;
+		engine.undoRestart();
+		frame();
+		settle();
+		assertEquals(1, storage.stored.size());
+		int writes = storage.writes;
+		frames(5 * 64);
+		settle();
+		frame();
+		assertEquals("writes since: " + (storage.writes - writes), 0,
+				count("cannot be written"));
+	}
+	@Test
+	public void aRestartAfterUndoInOneFrameKeepsThePainting()
+			throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart(false);
+		beginAnew(3);
+		engine.undoRestart();
+		engine.restart(false);
+		beginAnew(3);
+		settle();
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+	// The one before had nothing to put aside, or its Undo was used.
+	@Test
+	public void againWithoutAnUndoPutsThePaintingAside() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart(true);
+		beginAnew(3);
+		engine.undoRestart();
+		frame();
+		painted = write("rgba8", 4 * 2, completed());
+		engine.restart(true);
+		beginAnew(3);
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	@Test
+	public void withNothingKeptARestartOffersNothing() throws Exception {
+		startApp(sim(""), 3);
+		engine.restart();
+		frames(2);
+		engine.undoRestart();
+		frames(2);
+		assertEquals(0, keptAside);
+	}
+
+	private void assertPainted(float[] painted) {
+		assertArrayEquals(painted, device.texels.get(readBySim()), 0f);
+	}
+
+	// Frames of a garden begun anew: no texture has the painting any more.
+	private void beginAnew(int frames) throws Exception {
+		frame();
+		device.texels.clear();
+		frames(frames - 1);
+	}
+
+	// A look that ended while the one before it was being written.
+	@Test
+	public void eachIsWrittenWithItsOwnBytes() throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of("a\n"));
+		var held = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				held.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		for (byte i = 0; i < 5; ++i) {
+			keep.take(keep.nextLook(), 0, Map.of("a\n", new byte[]{i}), false);
+		}
+		held.countDown();
+		settle();
+		for (var one : storage.bytes.entrySet()) {
+			assertEquals(KeptStore.Value.of(one.getValue()), one.getKey());
+		}
+		assertEquals(KeptStore.Value.of(new byte[]{4}),
+				storage.stored.get("a\n"));
+	}
+
+	// The build that draws has the old name, the next one the new.
+	@Test
+	public void aRenamedPassGoesOn() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		int reads = device.reads;
+		run.keep.renamed(ProjectPath.of("sim.frag"),
+				ProjectPath.of("sand.frag"));
+		engine.setPlan(TestProjects.prepare("main.frag", TestProjects.lines(
+				"#pragma se input \"sand.frag\"", "uniform sampler2D sim;",
+				"void main() { gl_FragColor = texture2D(sim, vec2(0.0)); }"),
+				"sand.frag", past(KEEP)), 1f, run, null);
+		frame();
+		assertTexels("renamed", pixels, device.texels.get(readBySim()));
+		assertEquals(reads, device.reads);
+		leave();
+		assertEquals("sand.frag", storage.stored.keySet().iterator().next()
+				.split("\n")[0]);
+	}
+
+	@Test
+	public void anEditAndATurnGoOnFromTheFrameBefore() throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		// Drawn at once, as all of it is in memory.
+		engine.setPlan(sim(KEEP + "\n// edited"), 1f, run, null);
+		frame();
+		assertTexels("edit", pixels, device.texels.get(readBySim()));
+		pixels = write("rgba8", 4 * 2, completed());
+		engine.onSurfaceChanged(4, 8);
+		frame();
+		assertTexels("turn", pixels, device.texels.get(readBySim()));
+	}
+
+	// Nor is anything read, neither from the GPU nor from the storage.
+	@Test
+	public void anEditElsewhereWaitsForNothing() throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		settle();
+		device.fencesPass = false;
+		int reads = device.reads;
+		for (int i = 0; i < 5; ++i) {
+			engine.setPlan(sim(KEEP + "\n// " + i), 1f, run, null);
+			frame();
+			assertTexels("" + i, pixels, device.texels.get(readBySim()));
+			device.texels.put(completed(), pixels.clone());
+		}
+		// A look that was under way may have been asked for.
+		assertTrue("" + (device.reads - reads), device.reads - reads <= 1);
+		assertEquals(0, storage.reads);
+	}
+
+	// What is wrong with the storage must not cost what it has.
+	@Test
+	public void whatCannotBeReadIsNotWrittenOver() throws Exception {
+		startApp(kept("rgba8"), 3);
+		leave();
+		var before = storage.stored;
+		int writes = storage.writes;
+		storage.unreadable = true;
+		startApp(kept("rgba8"), 9);
+		storage.unreadable = false;
+		write("rgba8", 4 * 2, completed());
+		engine.setPlan(sim(KEEP + "\n// edited"), 1f, run, null);
+		frames(9);
+		leave();
+		assertEquals(1, count("cannot be read now"));
+		assertEquals(writes, storage.writes);
+		assertEquals(before, storage.stored);
+	}
+
+	// Another shader that does not build takes the picture away.
+	@Test
+	public void aBrokenShaderTakesNothingAlong() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		device.failAt = "createProgram";
+		engine.setPlan(sim(""), 1f, "other.frag", null);
+		frames(2);
+		device.failAt = null;
+		settle();
+		startApp(kept("rgba8"), 1);
+		assertTexels("back", pixels, device.texels.get(readBySim()));
+	}
+
+	// The keyboard makes the picture smaller: nothing is read for it.
+	@Test
+	public void anotherSizeOfTheScreenReadsNothing() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		int reads = device.reads;
+		engine.onSurfaceChanged(8, 3);
+		// Before a frame, too.
+		engine.onSurfaceChanged(8, 2);
+		engine.setPlan(sim(KEEP + "\n// edited"), 1f, run, null);
+		frame();
+		assertTexels("smaller", pixels, device.texels.get(readBySim()));
+		assertEquals(reads, device.reads);
+	}
+
+	// On the way only: a shader that runs holds none of it in the heap.
+	@Test
+	public void nothingStaysInMemoryButWhileItIsOutOfSight()
+			throws Exception {
+		startApp(kept("rgba8"), 9);
+		settle();
+		assertEquals(0, run.keep.held());
+		leave();
+		assertEquals(1, run.keep.held());
+		// The context stayed.
+		frames(3);
+		settle();
+		assertEquals(0, run.keep.held());
+		startApp(kept("rgba8"), 3);
+		settle();
+		assertEquals(0, run.keep.held());
+		// Another shader runs.
+		engine.setPlan(sim(""), 1f, "other.frag", null);
+		frame();
+		settle();
+		assertEquals(0, run.keep.held());
+	}
+
+	@Test
+	public void twoPassesKeepEachItsOwn() throws Exception {
+		var two = TestProjects.prepare("main.frag", TestProjects.lines(
+				"#pragma se input \"a.frag\"", "uniform sampler2D a;",
+				"#pragma se input \"b.frag\"", "uniform sampler2D b;",
+				"void main() { gl_FragColor = texture2D(a, vec2(0.0)) + " +
+						"texture2D(b, vec2(0.0)); }"),
+				"a.frag", past(KEEP),
+				"b.frag", past(KEEP.replace("keep", "format=r16f keep")));
+		startApp(two, 3);
+		float[] b = write("r16f", 4 * 2, device.draws.get(lastPast(1))
+				.target());
+		float[] a = write("rgba8", 4 * 2, device.draws.get(lastPast(2))
+				.target());
+		leave();
+		assertEquals(2, storage.stored.size());
+		startApp(two, 1);
+		for (int back = 1; back <= 2; ++back) {
+			var draw = device.draws.get(lastPast(back));
+			assertTexels("" + back, back == 1 ? b : a,
+					device.texels.get(draw.units().get(unit(draw, "self"))));
+		}
+	}
+
+	// Full screen beside the editor: both draw it, the last look counts.
+	@Test
+	public void twoScreensOfOneShaderDoNotLoseIt() throws Exception {
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		var first = engine;
+		engine = engine();
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		engine.setPlan(kept("rgba8"), 1f, run, null);
+		frames(3);
+		var pixels = write("rgba8", 4 * 2, completed());
+		device.texels.put(completed(), pixels);
+		leave();
+		engine = first;
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		frames(3);
+		leave();
+		startApp(kept("rgba8"), 1);
+		assertNotNull(device.texels.get(readBySim()));
+	}
+
+	// While somebody types 8x2 it is 4x2 again; nothing of it is lost.
+	@Test
+	public void anotherSizeStartsAnewAndTheOldOneStays() throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		engine.setPlan(sim(KEEP.replace("4x2", "8x2")), 1f, run, null);
+		frame();
+		assertNull(device.texels.get(readBySim()));
+		engine.setPlan(sim(KEEP), 1f, run, null);
+		frame();
+		assertTexels("back", pixels, device.texels.get(readBySim()));
+	}
+
+	@Test
+	public void whatIsNotKeptStartsAnew() throws Exception {
+		startApp(sim("#pragma se pass size=4x2"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		assertEquals(0, storage.writes);
+	}
+
+	@Test
+	public void damageAndAFullPhoneAreSaidOnceAtTheLine() throws Exception {
+		storage.damaged = true;
+		storage.fails = true;
+		startApp(kept("rgba8"), 2);
+		assertEquals(said.toString(), 1, count("is damaged"));
+		frames(8);
+		settle();
+		frames(60);
+		settle();
+		assertEquals(said.toString(), 1, count("cannot be written"));
+		// Once there is room, all of it is written, and that is taken back.
+		storage.fails = false;
+		frames(5 * 64);
+		settle();
+		frame();
+		assertEquals(1, storage.stored.size());
+		assertEquals(said.toString(), 0, count("cannot be written"));
+	}
+
+	// Android 6 cannot read a picture without a wait: it does on leaving.
+	@Test
+	public void withoutTheCallItIsReadOnLeavingOnly() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 40);
+		settle();
+		assertEquals(0, storage.writes);
+		leave();
+		assertEquals(1, storage.writes);
+	}
+
+	// Too little memory, or an error of the GPU.
+	@Test
+	public void whatCannotBeReadAtAPauseIsSaidAndTriedAgain()
+			throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.setPaused(true);
+		frame();
+		settle();
+		frame();
+		assertEquals(0, storage.writes);
+		assertEquals(said.toString(), 1, count("cannot be written"));
+		// The picture that stands, as no frame is drawn before.
+		device.readsBack = true;
+		leave();
+		assertEquals(1, storage.writes);
+		frame();
+		assertEquals(said.toString(), 0, count("cannot be written"));
+	}
+
+	// A build that has all it asked for says so at any moment.
+	@Test
+	public void whatIsBeingWrittenIsNotDropped() throws Exception {
+		var bytes = new byte[]{1};
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		storage.fails = true;
+		storage.onWrite = keep::done;
+		keep.take(keep.nextLook(), 0, Map.of("a\n", bytes), false);
+		settle();
+		assertArrayEquals(bytes, keep.get("a\n"));
+	}
+
+	// Also of the same picture, which has nothing to write.
+	@Test
+	public void theWarningGoesOnceItWasReadAgain() throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		keep.take(keep.nextLook(), 0, Map.of("a\n", new byte[]{1}), false);
+		keep.missed();
+		settle();
+		assertNotNull(keep.problem());
+		keep.take(keep.nextLook(), 0, Map.of("a\n", new byte[]{1}), false);
+		settle();
+		assertNull(keep.problem());
+		assertEquals(1, storage.writes);
+	}
+
+	@Test
+	public void aRestartBehindALoadThatFailsEndsNothing() throws Exception {
+		var first = new Keep(storage);
+		first.load(List.of());
+		first.take(first.nextLook(), 0, Map.of("a\n", new byte[]{1}), false);
+		settle();
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		var held = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				held.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		var crash = new AtomicReference<Throwable>();
+		var before = Thread.getDefaultUncaughtExceptionHandler();
+		Thread.setDefaultUncaughtExceptionHandler((t, e) -> crash.set(e));
+		try {
+			storage.bytesFail = true;
+			var loader = new Thread(() -> keep.load(List.of("a\n")));
+			loader.start();
+			while (loader.getState() != Thread.State.WAITING) {
+				Thread.yield();
+			}
+			assertTrue(keep.restart(false));
+			held.countDown();
+			loader.join();
+			settle();
+		} finally {
+			Thread.setDefaultUncaughtExceptionHandler(before);
+		}
+		assertNull(crash.get());
+		// It never went aside: Undo reads it again.
+		storage.bytesFail = false;
+		assertTrue(keep.back());
+		assertArrayEquals(new byte[]{1}, keep.get("a\n"));
+	}
+
+	@Test
+	public void anotherShaderThatLoadsCostsNoReadAFrame()
+			throws Exception {
+		startApp(kept("rgba8"), 3);
+		settle();
+		var release = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				release.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		device.copiesTexels = false;
+		int reads = device.reads;
+		engine.setPlan(kept("rg8"), 1f, new Run(new Keep(new Storage())),
+				null);
+		frames(20);
+		int during = device.reads - reads;
+		release.countDown();
+		settle();
+		assertTrue("reads in 20 frames: " + during, during <= 1);
+	}
+	@Test
+	public void anOvertakenShaderHoldsNothing() throws Exception {
+		startApp(kept("rgba8"), 3);
+		leave();
+		var a = new Run(new Keep(storage));
+		engine = engine();
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		var release = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				release.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		engine.setPlan(kept("rgba8"), 1f, a, null);
+		engine.drawFrame();
+		engine.setPlan(sim(""), 1f, "other.frag", null);
+		engine.drawFrame();
+		release.countDown();
+		// Its loader thread queues the read; wait for it without a clock.
+		while (a.keep.held() == 0 && loaderRuns()) {
+			settle();
+		}
+		settle();
+		frames(8);
+		settle();
+		assertEquals(0, a.keep.held());
+	}
+	private static boolean loaderRuns() {
+		for (var thread : Thread.getAllStackTraces().keySet()) {
+			if (thread.getName().equals("PlanImageDecoder")) {
+				return true;
+			}
+		}
+		return false;
+	}
+	// The GPU gives four numbers a pixel of any format, and has them all at
+	// once: what is too much for that is read on leaving.
+	@Test
+	public void aLookTakesNoMoreOfTheGpuThanIsFair() {
+		var keep = new Keep(storage);
+		var look = new KeepLook(device);
+		assertFalse(look.begin(List.of(new KeepLook.Part("a",
+				ProjectPath.of("sim.frag"), 0, HostDirective.Format.R16F, null,
+				0, 2048, 4096)), keep));
+		assertFalse(look.isBusy());
+	}
+
+	private Preparation kept(@NonNull String format) {
+		return sim(KEEP.replace("keep", "format=" + format + " keep"));
+	}
+
+	// A new process: nothing but the storage is left.
+	private void startApp(@NonNull Preparation preparation, int frames)
+			throws Exception {
+		assertNotNull(preparation.diagnostics().toString(),
+				preparation.plan());
+		device.texels.clear();
+		run = new Run(new Keep(storage));
+		engine = engine();
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(@NonNull List<ProjectDiagnostic> all) {
+				said.clear();
+				for (var one : all) {
+					said.add(one.file() + ":" + one.line() + " " +
+							one.message());
+				}
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+			}
+
+			@Override
+			public void onRestarted(boolean undoable) {
+				keptAside += undoable ? 1 : 0;
+			}
+		});
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		engine.setPlan(preparation, 1f, run, null);
+		boolean keeps = false;
+		for (var pass : preparation.plan().passes()) {
+			keeps |= pass.keep() != null;
+		}
+		if (keeps) {
+			awaitBuild();
+		} else {
+			// Built within the frame; nothing asks for another.
+			frame();
+		}
+		frames(frames - 1);
+	}
+
+	private void awaitBuild() throws Exception {
+		awaitKept();
+		frame();
+	}
+
+	// What it kept is read on another thread, which then asks for a frame, as
+	// this one may for other reasons. Held until the frame that asked is
+	// over, so it is always the next one that draws the new build.
+	private void awaitKept() throws Exception {
+		var over = new CountDownLatch(1);
+		var ready = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				over.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		var draws = Thread.currentThread();
+		engine.setRenderRequester(() -> {
+			if (Thread.currentThread() != draws) {
+				ready.countDown();
+			}
+		});
+		engine.drawFrame();
+		over.countDown();
+		ready.await();
+		engine.setRenderRequester(null);
+	}
+
+	private void leave() throws Exception {
+		engine.keepState();
+		engine.onHidden();
+		settle();
+	}
+
+	// What was handed to the other thread is done, and what that handed on.
+	private void settle() throws Exception {
+		for (int i = 0; i < 2; ++i) {
+			var done = new CountDownLatch(1);
+			Keep.later(done::countDown);
+			done.await();
+		}
+	}
+
+	private int count(@NonNull String words) {
+		int count = 0;
+		for (var one : said) {
+			count += one.startsWith("sim.frag:2 ") && one.contains(words)
+					? 1 : 0;
+		}
+		return count;
+	}
+
+	// Numbers of the format in each of pixels of the texture.
+	private float[] write(@NonNull String format, int pixels, int texture) {
+		var all = write(format, texture);
+		var some = java.util.Arrays.copyOf(all, pixels * 4);
+		device.texels.put(texture, some);
+		return some;
+	}
+}

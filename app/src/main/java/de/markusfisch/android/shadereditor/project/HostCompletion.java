@@ -679,6 +679,7 @@ public final class HostCompletion {
 			case "steps" -> List.of("32", "16", "8", "4", "2");
 			case "levels" -> List.of("10", "8", "6", "4", "2");
 			case "order" -> names(HostDirective.Order.values());
+			case "keep" -> List.of("yes");
 			case "output" -> outputsOf(line, tokens, file, listing);
 			case "blend" -> names(HostDirective.Blend.values());
 			case "format" -> names(

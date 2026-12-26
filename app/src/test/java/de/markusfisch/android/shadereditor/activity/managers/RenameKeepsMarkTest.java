@@ -23,6 +23,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -53,6 +54,13 @@ public class RenameKeepsMarkTest {
 	// The library with one.frag open, the drawer in fx, where the file of
 	// the wallpaper is.
 	private void showTheWallpapersFolder() throws IOException {
+		showTheWallpapersFolder(false);
+	}
+
+	// ofTheDatabase: the wallpaper is still the database's shader 7, which
+	// was moved to the file.
+	private void showTheWallpapersFolder(boolean ofTheDatabase)
+			throws IOException {
 		var screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
@@ -71,11 +79,20 @@ public class RenameKeepsMarkTest {
 			return new ProjectStore.Done(null);
 		}, done -> written[0] = true);
 		until("the files", () -> written[0]);
-		File snapshots = new File(activity.getFilesDir(), "wallpaper");
-		assertTrue(new File(snapshots, "1").mkdirs());
-		Files.write(new File(snapshots, "current").toPath(),
-				"1\n1\nmain.frag\nfx/Glow.frag\n\n0\n1\n"
-						.getBytes(StandardCharsets.UTF_8));
+		if (ofTheDatabase) {
+			ShaderEditorApp.preferences.setWallpaperShader(7);
+			assertTrue(ReflectionHelpers.callInstanceMethod(
+					projects.library().note(), "noteMoved",
+					ReflectionHelpers.ClassParameter.from(long.class, 7L),
+					ReflectionHelpers.ClassParameter.from(String.class,
+							"fx/Glow.frag")));
+		} else {
+			File snapshots = new File(activity.getFilesDir(), "wallpaper");
+			assertTrue(new File(snapshots, "1").mkdirs());
+			Files.write(new File(snapshots, "current").toPath(),
+					"1\n1\nmain.frag\nfx/Glow.frag\n\n0\n1\n"
+							.getBytes(StandardCharsets.UTF_8));
+		}
 		Shadows.shadowOf((Application) activity.getApplicationContext())
 				.grantPermissions(
 						"android.permission.SET_WALLPAPER_COMPONENT");
@@ -115,6 +132,38 @@ public class RenameKeepsMarkTest {
 		rename("fx/Dawn.frag", "to/Dawn.frag");
 		browser.go(Level.folder(key, "to"));
 		until("the mark after the move", () -> marked(browser, "Dawn.frag"));
+	}
+
+	@Test
+	public void theMarkStaysWhenTheFolderIsRenamedOrMoved()
+			throws IOException {
+		showTheWallpapersFolder();
+		renameFolder("fx", "gx");
+		browser.go(Level.folder(key, "gx"));
+		until("the mark after the rename", () -> marked(browser, "Glow.frag"));
+
+		renameFolder("gx", "to/gx");
+		browser.go(Level.folder(key, "to/gx"));
+		until("the mark after the move", () -> marked(browser, "Glow.frag"));
+	}
+
+	@Test
+	public void theDatabasesWallpaperKeepsItsMark() throws IOException {
+		showTheWallpapersFolder(true);
+		rename("fx/Glow.frag", "fx/Dawn.frag");
+		until("the mark after the rename", () -> marked(browser, "Dawn.frag"));
+
+		renameFolder("fx", "to/fx");
+		browser.go(Level.folder(key, "to/fx"));
+		until("the mark after the move", () -> marked(browser, "Dawn.frag"));
+	}
+
+	private void renameFolder(String from, String to) {
+		boolean[] done = {false};
+		project.rename(ProjectPath.of(from), ProjectPath.of(to),
+				moved -> done[0] = true);
+		until("the rename of " + from, () -> done[0]);
+		drawer.reread(key);
 	}
 
 	// The wallpaper's record follows a rename on the storage thread, after

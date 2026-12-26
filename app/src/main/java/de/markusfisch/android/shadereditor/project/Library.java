@@ -194,7 +194,7 @@ public final class Library {
 	}
 
 	public MoveNote note() {
-		return new MoveNote(new File(state(), "moved"));
+		return new MoveNote(MoveNote.file(state()));
 	}
 
 	public LibrarySettings settings() {
@@ -214,7 +214,9 @@ public final class Library {
 				new ChosenValues(state()),
 				Previews.follower(state()),
 				BeforeStates.follower(state()),
+				new KeptStore(state(), null),
 				new OpenTimes(state()),
+				MoveNote.follower(state()),
 				WallpaperSnapshots.follower(
 						new File(appFiles, "wallpaper"))));
 	}
@@ -228,9 +230,9 @@ public final class Library {
 	public ProjectPath wallpaperFile(WallpaperSnapshots.Snapshot installed,
 			long databaseId) {
 		// Where it is now, also while a rename has not been followed.
-		ProjectPath file = installed == null ? note().moved(databaseId)
-				: installed.origin() == null ? null
-				: following().current(installed.origin());
+		ProjectPath noted = installed == null ? note().moved(databaseId)
+				: installed.origin();
+		ProjectPath file = noted == null ? null : following().current(noted);
 		return file != null && Asides.holds(file) ? null : file;
 	}
 

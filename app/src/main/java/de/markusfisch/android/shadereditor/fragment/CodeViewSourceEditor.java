@@ -1242,9 +1242,10 @@ final class CodeViewSourceEditor {
 		tellShaderToyJson();
 	}
 
-	// A shader from ShaderToy as JSON begins as JSON does, which no
-	// shader does: only then is the whole text looked at. Told once,
-	// when the text becomes it.
+	// A shader from ShaderToy as JSON begins as JSON does, below any
+	// comments, which no shader does: only then is the whole text looked
+	// at. Told once, when the text
+	// becomes it.
 	private void tellShaderToyJson() {
 		String json = convert && listener != null && beginsAsJson()
 				? getText()
@@ -1258,8 +1259,17 @@ final class CodeViewSourceEditor {
 
 	private boolean beginsAsJson() {
 		Text text = document.text();
-		String start = text.substring(0, Math.min(text.length(), 64)).trim();
-		return start.startsWith("{") || start.startsWith("[");
+		// Only as much as the comments on top take is copied.
+		for (int length = 64; ; length *= 2) {
+			String head = text.substring(0, Math.min(text.length(), length));
+			int at = ShaderToyJson.start(head);
+			// A "/" at the cut may begin one more comment.
+			if (head.length() == text.length() || at < head.length() &&
+					!(at == head.length() - 1 && head.charAt(at) == '/')) {
+				return at < head.length() &&
+						(head.charAt(at) == '{' || head.charAt(at) == '[');
+			}
+		}
 	}
 
 	// Offers the completions for the caret, from its line and the last

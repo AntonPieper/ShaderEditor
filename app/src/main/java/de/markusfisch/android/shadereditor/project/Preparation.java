@@ -383,10 +383,18 @@ public record Preparation(
 								: Source.image(start.image()),
 						start.said().file(), start.said().line()));
 			}
-			passes.add(new RenderPlan.Pass(self, inputs, target(node),
-					starts, node.history, node.perFrame,
+			RenderPlan.Pass pass = new RenderPlan.Pass(self, inputs,
+					target(node), starts, node.history, node.perFrame,
 					node.vertex != null ? node.vertex.draw() : null,
-					node.loop));
+					node.loop, node.keep());
+			passes.add(pass);
+			Said problem = pass.keep() != null ? pass.keep().problem(
+					pass.target(), node.source) : null;
+			if (problem != null) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.ERROR, problem,
+						pass.keep().file(), pass.keep().line()));
+			}
 		}
 		List<Integer> reset = new ArrayList<>();
 		for (PassGraph.Node node : graph.reset) {

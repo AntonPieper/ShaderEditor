@@ -779,6 +779,7 @@
 	<string name="passes_play">Пуск</string>
 	<string name="passes_step">Крок на один кадр</string>
 	<string name="passes_restart">Спочатку</string>
+	<string name="restarted">Запущено спочатку</string>
 	<string name="passes_chip">Проходи, %1$s, якість %2$s</string>
 	<string name="passes_chip_quality">Проходи, якість %1$s</string>
 	<string name="a11y_quality">Якість %1$s</string>
@@ -1346,6 +1347,12 @@
 	<string name="said_back_camera">Не вдається відкрити задню камеру%1$s</string>
 	<string name="said_notifications_off">Застосунок не має доступу до сповіщень; запустіть цей шейдер один раз у застосунку, щоб дозволити доступ</string>
 	<string name="said_microphone_ask">Застосунку не дозволено записувати звук; запустіть цей шейдер один раз у застосунку, щоб дозволити запис</string>
+	<string name="said_keep_size">Те, що зберігається, має бути одного розміру на будь-якому екрані: задайте проходу size=ШИРИНАxВИСОТА</string>
+	<string name="said_keep_large">Цей прохід зберігав би %1$s МБ, а можна щонайбільше %2$s; зменште його</string>
+	<string name="said_keep_no_history">keep=yes нічого не дає, бо ніхто не читає попередній кадр %1$s; прочитайте його з frame=previous або приберіть keep=yes</string>
+	<string name="said_keep_damaged">Частину того, що зберіг цей шейдер, пошкоджено, тож вона починається заново</string>
+	<string name="said_keep_not_read">Те, що зберіг цей шейдер, зараз не прочитати; він починає заново й цього разу нічого не зберігає</string>
+	<string name="said_keep_not_written">Те, що зберігає цей шейдер, не вдається записати: можливо, на телефоні немає місця; воно зникне, коли застосунок закриється</string>
 	<string name="said_microphone_permission">Застосунок не має доступу до мікрофона</string>
 	<string name="said_snapshot_has_errors">у шейдері є помилки; спочатку виправте їх</string>
 	<string name="said_snapshot_tuning">зараз підбирається число; спочатку завершіть</string>

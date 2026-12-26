@@ -501,8 +501,13 @@ public class ShaderView extends GLSurfaceView {
 		engine.step();
 	}
 
-	public void restart() {
-		engine.restart();
+	// See ShaderEngine.restart(boolean) and undoRestart().
+	public void restart(boolean again) {
+		engine.restart(again);
+	}
+
+	public void undoRestart() {
+		engine.undoRestart();
 	}
 
 	// The mode a host asks for is kept for when the view plays again.

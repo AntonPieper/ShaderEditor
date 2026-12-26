@@ -238,6 +238,14 @@ final class PassTarget {
 		}
 	}
 
+	// What was kept is the frame completed last.
+	void goOnFromKept() {
+		if (tiles != null) {
+			tiles.goOn(previous);
+		}
+		updateHistoryMipmaps();
+	}
+
 	// Before the frame drawn last is drawn again.
 	void again() {
 		if (tiles != null) {
