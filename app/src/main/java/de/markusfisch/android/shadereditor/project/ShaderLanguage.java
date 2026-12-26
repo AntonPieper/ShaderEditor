@@ -106,16 +106,13 @@ public enum ShaderLanguage {
 	}
 
 	// For the user; null when this version runs the language.
-	String refusal(ProjectPath file) {
+	Said refusal(ProjectPath file) {
 		if (this == GLSL) {
 			return null;
-		} else if (noun != null) {
-			return file + " is named as " + noun + ", which is not a " +
-					"shader; rename it if it is GLSL";
 		}
-		return file + " is named as a shader in another language than " +
-				"GLSL, which ShaderEditor does not run; rename it if it " +
-				"is GLSL";
+		return noun != null
+				? Said.of(Said.Kind.NAMED_AS, file.toString(), noun)
+				: Said.of(Said.Kind.OTHER_LANGUAGE, file.toString());
 	}
 
 	public boolean runs() {
@@ -132,7 +129,7 @@ public enum ShaderLanguage {
 	PassSource pass(ProjectFiles files, ProjectPath file,
 			ProjectLimits limits, Builtins builtins, boolean vertex) {
 		if (this != GLSL) {
-			throw new IllegalStateException(refusal(file));
+			throw new IllegalStateException(refusal(file).english());
 		}
 		return Glsl.pass(files, file, limits, builtins, vertex);
 	}

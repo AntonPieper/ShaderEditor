@@ -86,8 +86,8 @@ public record PreprocessorScan(
 				case IF, IFDEF, IFNDEF -> open.push(i + 1);
 				case ELIF, ELSE, ENDIF -> {
 					if (open.isEmpty()) {
-						diagnostics.add(error("#" + directive.name +
-								" without #if in this file", file, i + 1));
+						diagnostics.add(error(Said.of(Said.Kind.IF_MISSING,
+							directive.name), file, i + 1));
 					} else if (directive.kind == Kind.ENDIF) {
 						open.pop();
 					}
@@ -100,12 +100,12 @@ public record PreprocessorScan(
 		}
 		// First, since a comment left open can hide an #endif.
 		if (lexed.unclosed > 0) {
-			diagnostics.add(error("Block comment is not closed in this file",
+			diagnostics.add(error(Said.of(Said.Kind.COMMENT_UNCLOSED),
 					file, lexed.unclosed));
 		}
 		for (int line : open) {
-			diagnostics.add(error("Conditional is not closed by #endif " +
-					"in this file", file, line));
+			diagnostics.add(error(Said.of(Said.Kind.CONDITIONAL_UNCLOSED),
+					file, line));
 		}
 		room.take(16 * lines.size());
 		return new PreprocessorScan(List.copyOf(lexed.code),
@@ -294,7 +294,7 @@ public record PreprocessorScan(
 	}
 
 	private static ProjectDiagnostic error(
-			String message,
+			Said message,
 			ProjectPath file,
 			int line) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
