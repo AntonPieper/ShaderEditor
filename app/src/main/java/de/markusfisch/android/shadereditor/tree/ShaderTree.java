@@ -764,20 +764,20 @@ public final class ShaderTree {
 		return pieces[line[0]].definitions[line[1]];
 	}
 
-	private static boolean isName(RawTokens raw, int r) {
+	static boolean isName(RawTokens raw, int r) {
 		return raw.kind[r] == RawTokens.NAME ||
 				raw.kind[r] == RawTokens.GLUED_NAME;
 	}
 
 	// The piece that has the character at offset; the last for the end.
-	private int pieceAt(int offset) {
+	int pieceAt(int offset) {
 		int k = Arrays.binarySearch(starts, 0, pieces.length, offset);
 		return k >= 0 ? k : -k - 2;
 	}
 
 	// The token of raw that has the character at offset, or that ends
 	// there; -1 for none.
-	private static int tokenAt(RawTokens raw, int offset) {
+	static int tokenAt(RawTokens raw, int offset) {
 		int i = Arrays.binarySearch(raw.start, 0, raw.size, offset);
 		i = i >= 0 ? i : -i - 2;
 		return i >= 0 && offset <= raw.end[i] ? i : -1;
@@ -1258,6 +1258,12 @@ public final class ShaderTree {
 	public static ShaderTree readIn(CharSequence text, int version) {
 		return read(text.toString(), new Symbols(), null, 0, 0, 0, MINIMUM,
 				version);
+	}
+
+	/** Whether a word is no word of GLSL ES 3.00: something may be named so. */
+	public static boolean isName(String word) {
+		int symbol = Words.all().indexOf(word);
+		return symbol < 0 || Words.cls(symbol, 300) == 0;
 	}
 
 	// What the text is in behind its #version.
