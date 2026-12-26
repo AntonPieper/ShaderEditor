@@ -156,6 +156,41 @@ public class StatesGoneToTest extends StateFixture {
 		assertEquals(1, run.keep.states().size());
 	}
 
+	// The earlier pictures go and come back with their states.
+	@Test
+	public void thePastOfTheOneBegunGoesAndTheOtherComesBack()
+			throws Exception {
+		start(sim(KEEP));
+		for (int i = 0; i < 3; ++i) {
+			paint();
+			assertTrue(engine.keepNow(run.keep));
+			settle();
+		}
+		var store = shader().store();
+		var before = pastOf(store);
+		assertFalse(before.isEmpty());
+		var gone = run.keep.delete(1);
+		redraw();
+		for (int i = 0; i < 2; ++i) {
+			paint();
+			assertTrue(engine.keepNow(run.keep));
+			settle();
+		}
+		assertFalse(pastOf(store).isEmpty());
+		run.keep.restore(gone);
+		assertEquals(before, pastOf(store));
+		// Neither its list nor its past is left: its number is free.
+		assertEquals(gone.instead(), store.next(store.open(MAIN)));
+	}
+
+	private static List<Object> pastOf(KeptStore store) throws IOException {
+		List<Object> past = new ArrayList<>();
+		for (var picture : store.earlier(store.open(MAIN))) {
+			past.add(List.of(picture.id(), picture.when(), picture.values()));
+		}
+		return past;
+	}
+
 	// The name of the one deleted is not one of the one begun.
 	@Test
 	public void theOneBegunGoesBesideANamedOne() throws Exception {
