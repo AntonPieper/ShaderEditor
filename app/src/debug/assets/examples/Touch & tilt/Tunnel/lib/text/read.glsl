@@ -3,6 +3,9 @@
 // (its Unicode number), 0 behind the end.
 #ifndef TEXT_READ_GLSL
 #define TEXT_READ_GLSL
+
+// An older shader builds with this in it, but has none of it.
+#if __VERSION__ >= 300
 /// How many lines the text has.
 int lineCount(highp usampler2D text) { return textureSize(text, 0).y; }
 
@@ -23,4 +26,5 @@ int lineLength(highp usampler2D text, int line) {
 	return none;
 }
 
+#endif
 #endif
