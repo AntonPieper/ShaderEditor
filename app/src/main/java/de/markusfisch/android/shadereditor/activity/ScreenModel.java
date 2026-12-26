@@ -37,7 +37,7 @@ public final class ScreenModel extends ViewModel {
 	@Nullable
 	private String untold;
 	@Nullable
-	private LookSheet.Place looked;
+	private LookSheet.Shown looked;
 	@Nullable
 	private Writing writing;
 
@@ -78,13 +78,13 @@ public final class ScreenModel extends ViewModel {
 
 	/** The file the screen before had over the one open, once; or null. */
 	@Nullable
-	public LookSheet.Place takeLooked() {
-		LookSheet.Place place = looked;
+	public LookSheet.Shown takeLooked() {
+		LookSheet.Shown shown = looked;
 		looked = null;
-		return place;
+		return shown;
 	}
 
-	public void setLooked(@Nullable LookSheet.Place looked) {
+	public void setLooked(@Nullable LookSheet.Shown looked) {
 		this.looked = looked;
 	}
 

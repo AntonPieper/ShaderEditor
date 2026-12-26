@@ -13,9 +13,12 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 
 // The real ProjectLinks, made without its constructor, which needs Android.
 public class BackKeyTest {
@@ -24,6 +27,18 @@ public class BackKeyTest {
 
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
+	static final LookSheet.Origin USES = new LookSheet.Origin() {
+		@Override
+		public int name() {
+			return R.string.uses;
+		}
+
+		@Override
+		public Document asking() {
+			return null;
+		}
+	};
+
 	private final WayBack way = new WayBack();
 	private OpenProject project;
 	private String key;
@@ -51,19 +66,6 @@ public class BackKeyTest {
 		show(links, LIB);
 		assertEquals("none", key);
 		show(links, MAIN);
-		assertEquals("none", key);
-	}
-
-	// Uses in main.frag led to lib.glsl; the screen is turned.
-	@Test
-	public void afterATurnTheKeyDoesNotCallAnotherFileALineOfThisOne()
-			throws Exception {
-		project.document(MAIN).select(20, 20);
-		way.push(new Object(), MAIN, LIB, project.document(MAIN), 20,
-				() -> {
-				});
-		ProjectLinks links = links(LIB);
-		show(links, LIB);
 		assertEquals("none", key);
 	}
 
@@ -107,8 +109,7 @@ public class BackKeyTest {
 	}
 
 	private void usesTo(ProjectLinks links, ProjectPath to) throws Exception {
-		way.push(links, MAIN, to, project.document(MAIN), 0, () -> {
-		});
+		way.push(MAIN, to, project.document(MAIN), 0, USES);
 	}
 
 	private void show(ProjectLinks links, ProjectPath file)

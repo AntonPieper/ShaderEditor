@@ -18,8 +18,6 @@ import org.junit.rules.TemporaryFolder;
 import java.io.IOException;
 
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
-import de.markusfisch.android.shadereditor.editor.Document;
-import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -127,27 +125,6 @@ public class ScreenModelTest {
 		holds.end();
 		holds.look("examples", opened -> {
 		});
-	}
-
-	// Also of a project that is not the one shown, which the drawer holds.
-	@Test
-	public void noWayBackKeepsAScreenThatIsGone() throws IOException {
-		OpenProject examples = new ProjectOnDisk(temp.newFolder(),
-				"main.frag", "").project;
-		holds.hold(examples);
-		Object screen = new Object();
-		WayBack.Place[] places = new WayBack.Place[2];
-		OpenProject[] projects = {examples, project};
-		for (int i = 0; i < 2; ++i) {
-			WayBack way = holds.wayBack(projects[i]);
-			way.push(screen, MAIN, MAIN, new Document(Text.of("x")), 0, () -> {
-			});
-			places[i] = way.top(screen);
-			assertNotNull(places[i].then);
-		}
-		holds.releaseWaysBack(screen);
-		assertNull(places[0].then);
-		assertNull(places[1].then);
 	}
 
 	private static ProjectPath path(String path) {
