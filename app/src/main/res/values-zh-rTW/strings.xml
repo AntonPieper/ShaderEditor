@@ -1203,6 +1203,7 @@
 	<string name="states_title">已儲存的狀態</string>
 	<string name="states_title_size">%1$s · %2$s</string>
 	<string name="states_new">新增</string>
+	<string name="just_now">剛剛</string>
 	<string name="states_duplicate">複製一份</string>
 	<string name="states_running">執行中</string>
 	<string name="states_failed">目前無法變更狀態。手機空間可能已滿。</string>

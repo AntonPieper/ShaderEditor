@@ -1259,6 +1259,7 @@
 	<string name="states_title">Gespeicherte Zustände</string>
 	<string name="states_title_size">%1$s · %2$s</string>
 	<string name="states_new">Neu</string>
+	<string name="just_now">Gerade eben</string>
 	<string name="states_duplicate">Duplizieren</string>
 	<string name="states_running">läuft</string>
 	<string name="states_failed">Die Zustände lassen sich jetzt nicht ändern. Das Telefon ist vielleicht voll.</string>
