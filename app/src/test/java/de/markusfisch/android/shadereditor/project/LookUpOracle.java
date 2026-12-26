@@ -183,6 +183,13 @@ public final class LookUpOracle {
 						? "no name to go to (a comment or a path): only Look up answers"
 						: "defect: only Look up has a declaration, " +
 						definition.why(), where);
+			} else if (!place.file().equals(path) && !look.isEmpty() &&
+					prototype(text, look.get(0), word) &&
+					place.code().contains(word + "(")) {
+				// A library leaves the body to the file that includes it:
+				// Look up shows the prototype read here, Go to definition
+				// goes to the body.
+				count("include: the prototype here, the body there", where);
 			} else if (!place.file().equals(path)) {
 				// Look up asks what the file sees of the others.
 				List<Knowledge.Symbol> field = GlslSyntax.field(reading,
@@ -252,6 +259,15 @@ public final class LookUpOracle {
 			start = text.indexOf('\n', start) + 1;
 		}
 		return start + place.start() == symbol.start();
+	}
+
+	// Whether the symbol is a function declared without a body.
+	private static boolean prototype(String text, Knowledge.Symbol symbol,
+			String word) {
+		return symbol.start() >= 0 && Pattern.compile(
+				Pattern.quote(word) + "\\s*\\([^)]*\\)\\s*;")
+				.matcher(text).region(symbol.start(), text.length())
+				.lookingAt();
 	}
 
 	private void count(String name, String where) {
