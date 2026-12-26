@@ -69,6 +69,10 @@ public final class SaidWords {
 			case BACK_CAMERA -> R.string.said_back_camera;
 			case NOTIFICATIONS_OFF -> R.string.said_notifications_off;
 			case MICROPHONE_ASK -> R.string.said_microphone_ask;
+			case PLAYBACK_ASK -> R.string.said_playback_ask;
+			case PLAYBACK_PERMISSION -> R.string.said_playback_permission;
+			case PLAYBACK_UNAVAILABLE -> R.string.said_playback_unavailable;
+			case PLAYBACK_NOT_HERE -> R.string.said_playback_not_here;
 			case KEEP_SIZE -> R.string.said_keep_size;
 			case KEEP_LARGE -> R.string.said_keep_large;
 			case KEEP_NO_HISTORY -> R.string.said_keep_no_history;

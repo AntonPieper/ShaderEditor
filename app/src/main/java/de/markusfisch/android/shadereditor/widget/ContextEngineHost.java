@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
@@ -24,6 +25,8 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleEventObserver;
 import androidx.lifecycle.LifecycleOwner;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,6 +45,9 @@ final class ContextEngineHost implements EngineHost {
 	// dialog back each time a shader starts; the next run asks again if
 	// the platform still lets it show the dialog.
 	private static final HashSet<String> requested = new HashSet<>();
+	// Main thread only. Whether this run said why it asks to read what
+	// the phone plays.
+	private static boolean explained;
 	// Main thread only. Whose dialog is up: when the activity is made
 	// again, its registry keeps the answer under the permission's key.
 	private static final HashSet<String> asking = new HashSet<>();
@@ -75,6 +81,61 @@ final class ContextEngineHost implements EngineHost {
 	@Override
 	public Executor thumbnailEncoder() {
 		return encoder;
+	}
+
+	// Before Android's question for the microphone, which this is not
+	// about, the person reads why. Once a run, as the question itself.
+	@Override
+	public boolean onPlaybackPermissionNeeded(@NonNull Runnable granted,
+			@NonNull Runnable denied) {
+		var permission = Manifest.permission.RECORD_AUDIO;
+		if (isGranted(permission)) {
+			return true;
+		}
+		if (!(context instanceof ComponentActivity activity)) {
+			return false;
+		}
+		Runnable ask = () -> {
+			if (isGranted(permission)) {
+				granted.run();
+			} else {
+				onPermissionNeeded(permission, granted, denied);
+			}
+		};
+		mainHandler.post(() -> {
+			if (activity.isFinishing()) {
+				return;
+			}
+			if (requested.contains(permission)) {
+				ask.run();
+			} else if (!explained) {
+				explained = true;
+				explain(activity, ask, () ->
+						refused(activity, permission, granted, denied));
+			} else {
+				refused(activity, permission, granted, denied);
+			}
+		});
+		return true;
+	}
+
+	private static void explain(@NonNull ComponentActivity activity,
+			@NonNull Runnable ask, @NonNull Runnable denied) {
+		var dialog = new MaterialAlertDialogBuilder(activity)
+				.setMessage(R.string.playback_why)
+				.setPositiveButton(android.R.string.ok, (d, which) -> ask.run())
+				.setNegativeButton(android.R.string.cancel,
+						(d, which) -> denied.run())
+				.setOnCancelListener(d -> denied.run())
+				.show();
+		// A screen that ends asks again from the next one.
+		activity.getLifecycle().addObserver(
+				(LifecycleEventObserver) (owner, event) -> {
+			if (event == Lifecycle.Event.ON_DESTROY && dialog.isShowing()) {
+				explained = false;
+				dialog.dismiss();
+			}
+		});
 	}
 
 	@Override

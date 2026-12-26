@@ -22,12 +22,25 @@ public final class KeptStorage implements Keep.Storage {
 
 	@NonNull
 	private final Shader source;
+	private boolean readOnly;
 	// It goes with the file by itself, also while the engine still draws a
 	// deleted one.
 	private KeptStore.Open shader;
 
 	public KeptStorage(@NonNull Shader source) {
 		this.source = source;
+	}
+
+	// Over the same store, and nothing is written.
+	public static KeptStorage readOnly(@NonNull Shader source) {
+		var storage = new KeptStorage(source);
+		storage.readOnly = true;
+		return storage;
+	}
+
+	@Override
+	public boolean isReadOnly() {
+		return readOnly;
 	}
 
 	@NonNull
@@ -102,6 +115,16 @@ public final class KeptStorage implements Keep.Storage {
 	@Override
 	public void delete(int number) throws IOException {
 		store().delete(shader, number);
+	}
+
+	@Override
+	public boolean isNew() throws IOException {
+		return store().isNew(shader);
+	}
+
+	@Override
+	public void setNew(boolean untouched) throws IOException {
+		store().setNew(shader, untouched);
 	}
 
 	@Override

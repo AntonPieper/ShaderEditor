@@ -1,0 +1,423 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.text.format.DateUtils;
+import android.text.format.Formatter;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.util.Supplier;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.snackbar.Snackbar;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.opengl.Keep;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.RenameDialog;
+
+/**
+ * The states of a shader that keeps (keep=yes), in a sheet: a tap goes to
+ * one, which writes what runs first; New and Duplicate are of the one that
+ * runs, and holding one offers to rename, duplicate or delete it, with Undo.
+ * Main thread only.
+ */
+public final class ShaderStates {
+	// From here on the sheet says how much they take.
+	private static final long LARGE = 100_000_000;
+
+	/** What a turn keeps: the Undo of the last deletion, and who tells it. */
+	public static final class Model extends ViewModel {
+		@Nullable
+		private Gone gone;
+		private boolean told = true;
+		@Nullable
+		private ShaderStates screen;
+	}
+
+	private record Gone(@NonNull Keep keep, @NonNull Keep.Deleted deleted,
+			@NonNull String name) {
+	}
+
+	// What the shader that runs keeps, and where.
+	private record Shader(@NonNull Keep keep, @NonNull KeptStore store,
+			@NonNull KeptStore.Open open, @NonNull String stem) {
+	}
+
+	private final AppCompatActivity activity;
+	private final ProjectHolds holds;
+	private final ShaderViewManager view;
+	private final Supplier<ProjectFile> open;
+	private final States states;
+	private final Model model;
+	private final Handler main = new Handler(Looper.getMainLooper());
+	private final ExecutorService disk = Executors.newSingleThreadExecutor();
+	@Nullable
+	private Snackbar said;
+	@Nullable
+	private BottomSheetDialog sheet;
+	// How many states there are, 0 while the shader keeps none.
+	private int count;
+	// Which look the count is of.
+	private int looks;
+	private volatile boolean destroyed;
+
+	/** What else a change of the state concerns. */
+	interface States {
+		// Another state may run soon.
+		void leaving();
+
+		// It does: what was offered for the one before ends.
+		void wentElsewhere();
+
+		void restart();
+	}
+
+	ShaderStates(@NonNull AppCompatActivity activity,
+			@NonNull ProjectHolds holds, @NonNull ShaderViewManager view,
+			@NonNull Supplier<ProjectFile> open,
+			@NonNull States states) {
+		this.activity = activity;
+		this.holds = holds;
+		this.view = view;
+		this.open = open;
+		this.states = states;
+		model = new ViewModelProvider(activity).get(Model.class);
+		model.screen = this;
+		main.post(this::tell);
+	}
+
+	void destroy() {
+		destroyed = true;
+		if (model.screen == this) {
+			model.screen = null;
+		}
+		// A turn tells it again, as its Undo is not to be lost.
+		if (said != null && said.isShownOrQueued()) {
+			model.told = false;
+		}
+		disk.shutdown();
+	}
+
+	/** How many states the sheet's entry shows, 0 for no entry. */
+	int count() {
+		return count;
+	}
+
+	/** Looks whether what runs keeps anything, then runs changed. */
+	void look(@NonNull Runnable changed) {
+		count = 0;
+		int look = ++looks;
+		ProjectFile file = open.get();
+		if (file == null || file.getProject().running() == null) {
+			return;
+		}
+		OpenProject project = file.getProject();
+		ProjectPath running = project.running();
+		project.prepare(UniformTable.builtins(), build -> {
+			var plan = build != null ? build.preparation().plan() : null;
+			boolean keeps = false;
+			if (plan != null) {
+				for (var pass : plan.passes()) {
+					keeps |= pass.keep() != null;
+				}
+			}
+			Shader shader = shader(project, running);
+			// A text that does not parse says nothing of it: what is kept
+			// does.
+			boolean unsaid = plan == null;
+			boolean kept = keeps;
+			if (shader != null && !destroyed) {
+				disk.execute(() -> {
+					try {
+						if (!kept && !(unsaid &&
+								shader.store.size(shader.open) > 0)) {
+							return;
+						}
+						int found = shader.keep.states().size();
+						main.post(() -> {
+							// Not of a shader opened since.
+							if (!destroyed && look == looks) {
+								count = found;
+								changed.run();
+							}
+						});
+					} catch (IOException e) {
+						// No entry: nothing can be done with them now.
+					}
+				});
+			}
+		});
+	}
+
+	@Nullable
+	private Shader shader(@NonNull OpenProject project,
+			@NonNull ProjectPath running) {
+		KeptStore store = holds.projects().kept(project.id());
+		return store == null ? null : new Shader(
+				holds.picture(project, running).keep(), store,
+				store.open(running), StateActions.stem(running,
+						project.name()));
+	}
+
+	/** Shows the sheet of what runs. */
+	void show() {
+		ProjectFile file = open.get();
+		if (destroyed || file == null ||
+				file.getProject().running() == null) {
+			return;
+		}
+		Shader shader = shader(file.getProject(),
+				file.getProject().running());
+		if (shader == null) {
+			return;
+		}
+		// Of what runs now, for its tile and for the one it is gone from.
+		int turn = shader.keep.turn();
+		view.requestThumbnail(picture -> {
+			if (picture != null && !destroyed) {
+				disk.execute(() -> {
+					try {
+						int number = shader.keep.running();
+						// Else it may be of another state.
+						if (turn != shader.keep.turn()) {
+							return;
+						}
+						shader.store.setPicture(shader.open, number, picture);
+						main.post(() -> {
+							if (sheet != null && !destroyed) {
+								StatesSheet.refresh(sheet);
+							}
+						});
+					} catch (IOException e) {
+						// Its tile has none.
+					}
+				});
+			}
+		});
+		disk.execute(() -> {
+			try {
+				int running = shader.keep.running();
+				List<KeptStore.State> states = shader.keep.states();
+				long size = shader.store.size(shader.open);
+				main.post(() -> show(shader, running, states, size));
+			} catch (IOException e) {
+				main.post(this::failed);
+			}
+		});
+	}
+
+	private void show(@NonNull Shader shader, int running,
+			@NonNull List<KeptStore.State> states, long size) {
+		if (destroyed) {
+			return;
+		}
+		List<StatesSheet.Tile> tiles = new ArrayList<>();
+		for (KeptStore.State state : states) {
+			int number = state.number();
+			String name = name(shader, state);
+			boolean runs = number == running;
+			tiles.add(new StatesSheet.Tile(name,
+					runs ? activity.getString(R.string.states_running)
+							: when(state.written()),
+					() -> picture(shader, number),
+					() -> {
+						if (!runs) {
+							goTo(shader, number);
+						}
+					}, runs,
+					List.of(List.of(
+							Act.rename(activity, () -> rename(shader, number,
+									name)),
+							new Act(activity.getString(
+									R.string.states_duplicate),
+									R.drawable.ic_content_copy,
+									() -> duplicate(shader, number))),
+							List.of(Act.delete(activity,
+									() -> delete(shader, number, name))))));
+		}
+		String title = activity.getString(R.string.states_title);
+		if (size >= LARGE) {
+			title = activity.getString(R.string.states_title_size, title,
+					Formatter.formatShortFileSize(activity, size));
+		}
+		sheet = StatesSheet.show(activity, title, List.of(
+				new Act(activity.getString(R.string.states_new),
+						R.drawable.ic_add, () -> begin(shader)),
+				new Act(activity.getString(R.string.states_duplicate),
+						R.drawable.ic_content_copy,
+						() -> duplicate(shader, running))), tiles);
+	}
+
+	@NonNull
+	private static String name(@NonNull Shader shader,
+			@NonNull KeptStore.State state) {
+		return state.name() != null ? state.name()
+				: state.number() == 1 ? shader.stem
+				: shader.stem + " " + state.number();
+	}
+
+	@Nullable
+	private String when(long written) {
+		return written == 0 ? null : DateUtils.getRelativeTimeSpanString(
+				written, System.currentTimeMillis(),
+				DateUtils.MINUTE_IN_MILLIS).toString();
+	}
+
+	@Nullable
+	private static byte[] picture(@NonNull Shader shader, int number) {
+		try {
+			return shader.store.picture(shader.open, number);
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	private interface Work {
+		void run() throws IOException;
+	}
+
+	// Once what runs was written; then runs after on success. Where another
+	// state runs then, the screen there is now hears of it.
+	private void work(@NonNull Shader shader, @NonNull Work work,
+			@Nullable Runnable after) {
+		int turn = shader.keep.turn();
+		view.onKept(shader.keep, work::run, problem -> {
+			ShaderStates screen = model.screen;
+			if (problem == null && screen != null &&
+					turn != shader.keep.turn() && !screen.another(shader.keep)) {
+				screen.states.wentElsewhere();
+			}
+			if (problem != null) {
+				failed();
+			} else if (after != null) {
+				after.run();
+			}
+		});
+	}
+
+	private void failed() {
+		if (!destroyed) {
+			Message.show(activity, R.string.states_failed);
+		}
+	}
+
+	// Whether another shader than keep's runs now: a sheet can outlive its
+	// shader, and nothing of another one is to end or start anew then. No
+	// other one does while the screen is still made.
+	private boolean another(@NonNull Keep keep) {
+		ProjectFile file = open.get();
+		OpenProject project = file != null ? file.getProject() : null;
+		ProjectPath running = project != null ? project.running() : null;
+		return running != null &&
+				holds.picture(project, running).keep() != keep;
+	}
+
+	private void leaving(@NonNull Keep keep) {
+		if (!another(keep)) {
+			states.leaving();
+		}
+	}
+
+	private void goTo(@NonNull Shader shader, int number) {
+		leaving(shader.keep);
+		work(shader, () -> shader.keep.goTo(number), null);
+	}
+
+	// One that nobody touched starts anew as with Restart, which has Undo:
+	// it may hold a picture that came without a finger.
+	private void begin(@NonNull Shader shader) {
+		leaving(shader.keep);
+		int turn = shader.keep.turn();
+		work(shader, () -> shader.keep.begin(), () -> {
+			if (turn == shader.keep.turn() && !destroyed &&
+					!another(shader.keep)) {
+				states.restart();
+			}
+		});
+	}
+
+	private void duplicate(@NonNull Shader shader, int number) {
+		work(shader, () -> shader.keep.copy(number), this::show);
+	}
+
+	private void rename(@NonNull Shader shader, int number,
+			@NonNull String name) {
+		RenameDialog.show(activity, R.string.nav_rename, R.string.nav_rename,
+				name, null, null, null, to -> {
+			String trimmed = to.trim();
+			if (!trimmed.isEmpty() && !destroyed) {
+				disk.execute(() -> {
+					try {
+						shader.store.name(shader.open, number, trimmed);
+						main.post(this::show);
+					} catch (IOException e) {
+						main.post(this::failed);
+					}
+				});
+			}
+		});
+	}
+
+	private void delete(@NonNull Shader shader, int number,
+			@NonNull String name) {
+		Keep.Deleted[] deleted = {null};
+		leaving(shader.keep);
+		work(shader, () -> deleted[0] = shader.keep.delete(number), () -> {
+			// Also where the screen turned meanwhile.
+			model.gone = new Gone(shader.keep, deleted[0], name);
+			model.told = false;
+			if (model.screen != null) {
+				model.screen.tell();
+			}
+		});
+	}
+
+	private void tell() {
+		Gone gone = model.gone;
+		if (destroyed || model.told || gone == null) {
+			return;
+		}
+		model.told = true;
+		offer(gone, activity.getString(R.string.nav_deleted, gone.name));
+	}
+
+	// The message with Undo, which is offered until it was done.
+	private void offer(@NonNull Gone gone, @NonNull String text) {
+		said = Message.make(activity, text, Snackbar.LENGTH_LONG);
+		Message.hold(said.setAction(R.string.undo, v -> {
+			int turn = gone.keep.turn();
+			leaving(gone.keep);
+			view.onKept(gone.keep, () -> gone.keep.restore(gone.deleted),
+					problem -> {
+						ShaderStates screen = model.screen;
+						if (problem == null) {
+							if (model.gone == gone) {
+								model.gone = null;
+							}
+							if (screen != null && turn != gone.keep.turn() &&
+									!screen.another(gone.keep)) {
+								screen.states.wentElsewhere();
+							}
+						} else if (screen != null && model.gone == gone) {
+							screen.offer(gone, screen.activity.getString(
+									R.string.states_failed));
+						}
+					});
+		}));
+	}
+}

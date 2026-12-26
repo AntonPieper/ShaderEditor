@@ -637,6 +637,7 @@
 	<string name="docs_name">名稱</string>
 	<string name="docs_microphone_kind">輸入的來源</string>
 	<string name="docs_microphone">麥克風最新的 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。只有通道讀取時才會錄音。</string>
+	<string name="docs_playback">手機正在播放的聲音（來自所有應用程式）的最新 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。Android 會要求麥克風權限；麥克風不會被使用，也不會錄音。</string>
 	<string name="docs_sound_kind">著色器的聲音</string>
 	<string name="docs_sound">為此著色器發聲的著色器。它的每個像素是一個取樣，範圍 -1 到 1，紅色為左聲道，綠色為右聲道：int n = soundSample + int(gl_FragCoord.x)。在你開啟之前保持靜音。作為輸入時：最近聽到的 2048 個取樣，最新的在最右邊，靜音時也有。</string>
 	<string name="docs_previous_kind">輸入讀取哪一幅畫面</string>
@@ -775,6 +776,8 @@
 	<string name="passes_starts_from">起始自</string>
 	<string name="passes_reads">讀取</string>
 	<string name="passes_microphone">麥克風</string>
+	<string name="passes_playback">播放中的聲音</string>
+	<string name="playback_why">此著色器顯示手機正在播放的聲音。為此 Android 會要求麥克風權限；麥克風不會被使用，也不會錄音。</string>
 	<string name="passes_sound">聲音</string>
 	<string name="microphone_notes">音符</string>
 	<string name="microphone_notes_rationale">每個音符的響度，由低到高，由單獨的一遍計算</string>
@@ -1168,6 +1171,12 @@
 	<plurals name="bar_warnings">
 		<item quantity="other">%d 個警告</item>
 	</plurals>
+	<string name="states_title">已儲存的狀態</string>
+	<string name="states_title_size">%1$s · %2$s</string>
+	<string name="states_new">新增</string>
+	<string name="states_duplicate">複製一份</string>
+	<string name="states_running">執行中</string>
+	<string name="states_failed">目前無法變更狀態。手機空間可能已滿。</string>
 	<string name="state_save">儲存狀態</string>
 	<string name="state_open">開啟狀態…</string>
 	<string name="state_saved">已儲存 %s</string>
@@ -1221,6 +1230,10 @@
 	<string name="said_back_camera">後置鏡頭打不開%1$s</string>
 	<string name="said_notifications_off">應用程式沒有通知存取權；在應用程式裡執行一次這個著色器即可開啟</string>
 	<string name="said_microphone_ask">應用程式還不能錄音；在應用程式裡執行一次這個著色器即可授權</string>
+	<string name="said_playback_ask">無法讀取手機正在播放的聲音；在應用程式裡執行一次這個著色器即可授權</string>
+	<string name="said_playback_permission">沒有麥克風權限，無法讀取手機正在播放的聲音</string>
+	<string name="said_playback_unavailable">這支手機不提供它正在播放的聲音</string>
+	<string name="said_playback_not_here">%1$s 讀到靜音：這裡無法讀取裝置正在播放的聲音</string>
 	<string name="said_keep_size">要保留的內容在每個螢幕上必須一樣大：請給它的通道寫上 size=寬x高</string>
 	<string name="said_keep_large">這個通道要保留 %1$s MB，最多只能保留 %2$s MB；請把它改小</string>
 	<string name="said_keep_no_history">keep=yes 不起作用，因為沒有程式碼讀取 %1$s 的上一個影格；請用 frame=previous 讀取它，或刪除 keep=yes</string>
@@ -1486,7 +1499,7 @@
 	<string name="said_no_command">#pragma se 需要指令：請寫 #pragma se input、pass、output、loop、control、draw、sound 或 ask</string>
 	<string name="said_unknown_command">未知指令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw、sound 和 ask</string>
 	<string name="said_path_unclosed">路徑缺少右引號</string>
-	<string name="said_unknown_source">#pragma se input 中的來源 %1$s 未知，可用的詞是 %2$s、%3$s 和 %4$s；檔案請加引號，\"%1$s\"</string>
+	<string name="said_unknown_source">#pragma se input 中的來源 %1$s 未知，可用的詞是 %2$s、%3$s、%4$s 和 %5$s；文件請加引號，\"%1$s\"</string>
 	<string name="said_one_row">%1$s= 不適用於 %2$s，它的取樣在本影格只有一列；請移除</string>
 	<string name="said_filter_both">filter 同時設定 min 和 mag，請寫 filter=... 或 min=... mag=... 其中之一</string>
 	<string name="said_input_needs">#pragma se input 需要路徑或選項，例如 #pragma se input \"assets/noise.png\"</string>

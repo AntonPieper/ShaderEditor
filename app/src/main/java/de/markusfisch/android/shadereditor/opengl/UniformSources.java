@@ -36,6 +36,8 @@ final class UniformSources {
 	// The microphone, which rests then too, and while the picture is paused,
 	// as the camera does in both.
 	private final ArrayList<AbstractListener> listening = new ArrayList<>();
+	// Set on the main thread when the user allowed to record.
+	private volatile boolean allowed;
 	// Light, pressure and proximity, which wake a picture that rests.
 	private final ArrayList<AbstractListener> readings = new ArrayList<>();
 	// What rest() was told last, for what starts later.
@@ -143,6 +145,13 @@ final class UniformSources {
 		if (stands || paused) {
 			listener.unregister();
 		}
+	}
+
+	// Any thread. The permission to record is there: with the next frame
+	// all that wait for it start, the microphone and what the phone plays,
+	// since only the last that asked is told.
+	void allowed() {
+		allowed = true;
 	}
 
 	void reading(@NonNull AbstractListener listener) {
@@ -287,6 +296,10 @@ final class UniformSources {
 	}
 
 	void update(long now) {
+		if (allowed) {
+			allowed = false;
+			rest(listening, hidden || stands || paused);
+		}
 		for (int i = 0, size = running.size(); i < size; ++i) {
 			running.get(i).update(now);
 		}
