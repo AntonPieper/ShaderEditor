@@ -518,13 +518,18 @@ public class NavigationAdapterToldTest {
 		held.forEach(CountDownLatch::countDown);
 	}
 
-	// Keeps every decoder busy until the latch is counted down.
-	private CountDownLatch hold() {
+	// Keeps every decoder busy until the latch is counted down. Returns once
+	// they are: a picture that came may have left them a job, which would
+	// take one that is wanted only later.
+	private CountDownLatch hold() throws InterruptedException {
 		CountDownLatch latch = new CountDownLatch(1);
 		held.add(latch);
 		ThreadPoolExecutor decoders = decoders();
-		for (int i = 0; i < decoders.getCorePoolSize(); ++i) {
+		int threads = decoders.getCorePoolSize();
+		CountDownLatch busy = new CountDownLatch(threads);
+		for (int i = 0; i < threads; ++i) {
 			decoders.execute(() -> {
+				busy.countDown();
 				try {
 					latch.await();
 				} catch (InterruptedException e) {
@@ -532,6 +537,7 @@ public class NavigationAdapterToldTest {
 				}
 			});
 		}
+		busy.await();
 		return latch;
 	}
 

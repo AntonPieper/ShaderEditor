@@ -23,7 +23,7 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // Makes the sound of a shader, on a thread and in a GL context of its own:
 // draws a block where SoundPlayer has room, reads it back and gives it
 // away. A new build takes over at the edge of a block, which both draw, so
-// that one fades into the other.
+// that one fades into the other; so does a tuned value.
 final class SoundMaker {
 	// What a build reads when every block of it can be made long before it
 	// is heard. Not the block before: what is thrown away for a new build
@@ -63,9 +63,10 @@ final class SoundMaker {
 	private boolean stands;
 	private boolean sourcesPaused;
 	private boolean ready;
-	private boolean opened;
-	private boolean freshlyOpened;
-	private boolean runs;
+	// Null until its first build is over.
+	@Nullable
+	private Boolean runs;
+	private boolean freshlyKnown;
 	private volatile boolean readsTouch;
 	// The thread's own.
 	private final FrameInputs frame = new FrameInputs();
@@ -90,6 +91,8 @@ final class SoundMaker {
 	private PlanRuntime next;
 	// The first sample after the block drawn last.
 	private long due;
+	// A tuned value moved and is not heard yet.
+	private boolean retuned;
 
 	// told is run on the sound's thread when diagnostics() or runs() is new.
 	SoundMaker(@NonNull EngineHost host, @NonNull EngineInputs inputs,
@@ -120,6 +123,9 @@ final class SoundMaker {
 				offered != null && offered.restarts);
 		diagnostics = List.of();
 		fresh = false;
+		if (offer.restarts) {
+			runs = null;
+		}
 		player.wake();
 	}
 
@@ -168,26 +174,22 @@ final class SoundMaker {
 		return result;
 	}
 
-	// Any thread. Whether this device can sound it; null until that is known.
+	// Any thread. Whether there is a sound to hear: one that was built, on a
+	// device that can make it; null until that is known.
 	@Nullable
 	synchronized Boolean runs() {
-		return opened ? runs : null;
+		return runs;
 	}
 
 	// Any thread. Whether that became known since this was asked last.
-	synchronized boolean takeOpened() {
-		boolean result = freshlyOpened;
-		freshlyOpened = false;
+	synchronized boolean takeKnown() {
+		boolean result = freshlyKnown;
+		freshlyKnown = false;
 		return result;
 	}
 
 	private void run() {
 		refusal = open();
-		synchronized (this) {
-			runs = refusal == null;
-			opened = freshlyOpened = true;
-		}
-		told.run();
 		while (true) {
 			long first = current != null ? player.next() : player.sleep();
 			if (first == SoundPlayer.ENDED) {
@@ -237,7 +239,7 @@ final class SoundMaker {
 			upload(next);
 		}
 		if (tuned.getAndSet(false) && current != null) {
-			current.applyTuning();
+			retuned = true;
 			player.setAhead(isAhead(current));
 		}
 		rest();
@@ -252,21 +254,21 @@ final class SoundMaker {
 			stop();
 		}
 		if (refusal != null) {
-			tell(List.of(atLine(Said.of(Said.Kind.NO_SOUND, refusal))));
+			fail(List.of(atLine(Said.of(Said.Kind.NO_SOUND, refusal))));
 			return;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
 		next = PlanRuntime.link(device, offer.shader, current,
 				formats, () -> false, errors);
 		if (next == null) {
-			tell(errors);
+			fail(errors);
 			return;
 		}
 		var refused = notInASound(next);
 		if (!refused.isEmpty()) {
 			release(next);
 			next = null;
-			tell(refused);
+			fail(refused);
 			return;
 		}
 		next.forgetSources();
@@ -284,7 +286,7 @@ final class SoundMaker {
 				errors) != ShaderSwap.Allocation.MADE) {
 			release(build);
 			next = null;
-			tell(errors);
+			fail(errors);
 			return;
 		}
 		built = errors;
@@ -313,6 +315,7 @@ final class SoundMaker {
 		rest();
 		player.setAhead(isAhead(current));
 		setReady(true);
+		tellRuns(true);
 	}
 
 	private void stop() {
@@ -329,8 +332,11 @@ final class SoundMaker {
 		// After a time in which it was not made there is nothing to fade
 		// from: what waits takes over, and says what it needs of the past.
 		// A sample before due is one made again, which both draw.
-		if (first > due && next != null && next.isComplete()) {
-			swap();
+		if (first > due) {
+			if (next != null && next.isComplete()) {
+				swap();
+			}
+			retune();
 		}
 		if (first != 0 && (lacksPast(current) ||
 				first != due && current.readsItself())) {
@@ -353,8 +359,12 @@ final class SoundMaker {
 		if (!draw(false, block)) {
 			return;
 		}
-		if (next != null && next.isComplete()) {
-			swap();
+		boolean swaps = next != null && next.isComplete();
+		if (swaps || retuned) {
+			if (swaps) {
+				swap();
+			}
+			retune();
 			if (!draw(true, other)) {
 				return;
 			}
@@ -364,6 +374,13 @@ final class SoundMaker {
 			}
 		}
 		player.put(first, block);
+	}
+
+	private void retune() {
+		if (retuned) {
+			retuned = false;
+			current.applyTuning();
+		}
 	}
 
 	private boolean draw(boolean again, @NonNull float[] pairs) {
@@ -421,6 +438,27 @@ final class SoundMaker {
 	private ProjectDiagnostic atLine(@NonNull Said message) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 				message, asked.sound.file(), asked.sound.line());
+	}
+
+	// The sound before it, if any, is heard on.
+	private void fail(@NonNull List<ProjectDiagnostic> problems) {
+		tell(problems);
+		if (current == null) {
+			tellRuns(false);
+		}
+	}
+
+	// Unless a newer one was offered that begins anew.
+	private void tellRuns(boolean now) {
+		synchronized (this) {
+			if (runs != null && runs == now ||
+					offered != null && offered.restarts) {
+				return;
+			}
+			runs = now;
+			freshlyKnown = true;
+		}
+		told.run();
 	}
 
 	// Unless a newer one was offered.

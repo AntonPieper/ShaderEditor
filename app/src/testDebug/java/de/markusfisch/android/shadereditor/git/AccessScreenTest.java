@@ -33,14 +33,10 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
-import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -104,7 +100,7 @@ public class AccessScreenTest {
 
 	@After
 	public void forget() {
-		endProcess();
+		EndedProcess.end();
 	}
 
 	// The whole way of a private repository, with a turn and a Cancel in it.
@@ -362,15 +358,55 @@ public class AccessScreenTest {
 		Bundle state = new Bundle();
 		controller.saveInstanceState(state);
 		first.destroy();
-		endProcess();
+		EndedProcess.end();
 
 		screen(state);
 		attach(activity, projects);
-		until("the dialog shown", () -> dialog().isShowing());
+		// The question stands again; behind it what was typed.
+		until("the key asked for again", () -> dialog().isShowing() &&
+				find(R.id.git_key) != null);
+		dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+		until("the form shown", () -> dialog().isShowing() &&
+				find(R.id.git_address) != null);
 		assertEquals(url, this.<TextView>find(R.id.git_address).getText()
 				.toString());
 		assertEquals("mine", this.<TextView>find(R.id.git_folder).getText()
 				.toString());
+	}
+
+	// The fingerprint is compared in the browser, too.
+	@Test
+	public void theQuestionsOfACloneOverSshOutliveTheProcess()
+			throws Exception {
+		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
+			String url = server.url("sky.git");
+			type(url);
+			confirm().performClick();
+			until("the key asked for", () -> find(R.id.git_key) != null);
+			server.allow(PhoneKey.of(Address.of(url).repository()));
+			confirm().performClick();
+			until("the host's key shown",
+					() -> message().contains("SHA256:"));
+			String asked = this.<TextView>find(android.R.id.message).getText()
+					.toString();
+
+			Bundle state = new Bundle();
+			controller.saveInstanceState(state);
+			first.destroy();
+			EndedProcess.end();
+			screen(state);
+			attach(activity, projects);
+			// As in the app, where it stays: the question restored by then
+			// trusts into the folder that JGit reads.
+			FS.DETECTED.setUserHome(new File(activity.getFilesDir(), "git"));
+
+			until("asked again", () -> dialog().isShowing() &&
+					message().contains("SHA256:"));
+			assertEquals(asked, this.<TextView>find(android.R.id.message)
+					.getText().toString());
+			confirm().performClick();
+			until("the clone shown", () -> shown != null);
+		}
 	}
 
 	@Test
@@ -406,25 +442,6 @@ public class AccessScreenTest {
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = (state != null ? controller.setup(state)
 				: controller.setup()).get();
-	}
-
-	// What a class holds is gone with the process.
-	private static void endProcess() {
-		for (Class<?> type : new Class<?>[]{CloneScreen.class,
-				AccessScreen.class, PullMessage.class}) {
-			for (Field field : type.getDeclaredFields()) {
-				if (!Modifier.isStatic(field.getModifiers())) {
-					continue;
-				}
-				Object now = ReflectionHelpers.getStaticField(field);
-				if (now instanceof Collection<?> all) {
-					all.clear();
-				} else if (!Modifier.isFinal(field.getModifiers())) {
-					ReflectionHelpers.setStaticField(field,
-							field.getType() == boolean.class ? false : null);
-				}
-			}
-		}
 	}
 
 	private DrawerGit attach(AppCompatActivity activity, Projects projects)

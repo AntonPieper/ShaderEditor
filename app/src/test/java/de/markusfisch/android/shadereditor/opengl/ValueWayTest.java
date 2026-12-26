@@ -84,10 +84,11 @@ public class ValueWayTest extends StateFixture {
 		code = find(root, CodeView.class);
 		Screens.until("the vertex shader is open", () -> document() != null &&
 				document().text().toString().contains("bend"));
-		// The plan comes over other threads.
+		// The plan comes over other threads, and that of the file the app
+		// started with may come to this engine before it.
 		Screens.untilOnClock("the shader is drawn", () -> {
 			engine.drawFrame();
-			return !device.draws.isEmpty();
+			return device.draws.stream().anyMatch(d -> d.drawn() != null);
 		});
 	}
 

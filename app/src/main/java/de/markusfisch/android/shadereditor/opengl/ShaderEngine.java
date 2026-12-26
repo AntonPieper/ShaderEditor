@@ -1100,7 +1100,7 @@ public final class ShaderEngine {
 		if (canRestart) {
 			undoRestart(build, now);
 		}
-		if (sound.takeOpened()) {
+		if (sound.takeKnown()) {
 			tellSound();
 		}
 		if (sound.takeFresh() ||
