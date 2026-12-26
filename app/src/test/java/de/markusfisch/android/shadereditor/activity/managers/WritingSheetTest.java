@@ -423,7 +423,10 @@ public class WritingSheetTest {
 		openSheetOf("none.frag");
 		describe().performClick();
 		settle();
-		type("drops run down the window ".repeat(200).trim());
+		// Paragraphs above, so that the long one is not measured before it
+		// is asked for.
+		type("Rain.\n\n".repeat(40) +
+				"drops run down the window ".repeat(200).trim());
 		RuntimeEnvironment.setQualifiers("+w800dp-h360dp-land");
 		screen.configurationChange();
 		settle();
