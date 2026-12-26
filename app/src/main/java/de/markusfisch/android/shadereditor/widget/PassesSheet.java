@@ -684,6 +684,10 @@ public final class PassesSheet {
 			behavior.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback() {
 				@Override
 				public void onStateChanged(@NonNull View bottomSheet, int newState) {
+					ShaderView picture = activity.findViewById(R.id.preview);
+					picture.holdCover(
+							newState == BottomSheetBehavior.STATE_DRAGGING ||
+									newState == BottomSheetBehavior.STATE_SETTLING);
 					// Dragged away.
 					if (newState == BottomSheetBehavior.STATE_HIDDEN && state.open) {
 						close();

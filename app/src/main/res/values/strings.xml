@@ -184,6 +184,7 @@
 	<string name="is_wallpaper">Whether the shader runs as a live wallpaper: 1 or 0</string>
 	<string name="utc_offset">Seconds local time is ahead of UTC, summer time included</string>
 	<string name="lock_screen">1 while the lock screen shows, else 0</string>
+	<string name="covered">Pixels of the picture that something lies over: left, bottom, right, top</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>
 	<string name="sound_sample">In a sound the first sample of the block drawn, in a picture the one heard now</string>

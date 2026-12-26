@@ -63,8 +63,24 @@ final class ContextEngineHost implements EngineHost {
 	@NonNull
 	private final Context context;
 
-	ContextEngineHost(@NonNull Context context) {
+	@NonNull
+	private final PictureCover cover;
+
+	ContextEngineHost(@NonNull Context context, @NonNull PictureCover cover) {
 		this.context = context;
+		this.cover = cover;
+	}
+
+	@NonNull
+	@Override
+	public int[] covered() {
+		return cover.covered();
+	}
+
+	@NonNull
+	@Override
+	public Runnable watchCovered(@NonNull Runnable changed) {
+		return cover.watch(changed);
 	}
 
 	@NonNull

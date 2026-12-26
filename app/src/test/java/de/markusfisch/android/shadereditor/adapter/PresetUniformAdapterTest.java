@@ -36,6 +36,7 @@ public class PresetUniformAdapterTest {
 				"cameraBack",
 				"cameraFront",
 				"cameraOrientation",
+				"covered",
 				"date",
 				"daytime",
 				"frame",

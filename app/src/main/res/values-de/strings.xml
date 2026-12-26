@@ -183,6 +183,7 @@
 	<string name="is_wallpaper">Ob der Shader als Live-Hintergrund läuft: 1 oder 0</string>
 	<string name="utc_offset">Sekunden, die die Ortszeit vor UTC liegt, Sommerzeit eingerechnet</string>
 	<string name="lock_screen">1, solange der Sperrbildschirm angezeigt wird, sonst 0</string>
+	<string name="covered">Pixel des Bildes, über denen etwas liegt: links, unten, rechts, oben</string>
 	<string name="media_volume_level">Medienlautstärke von 0.0 bis 1.0</string>
 	<string name="microphone_amplitude">Pegel am Mikrofon von 0.0 bis 1.0</string>
 	<string name="sound_sample">In einem Ton-Shader das erste Sample des gerechneten Blocks, in einem Bild das gerade hörbare</string>

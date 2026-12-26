@@ -85,6 +85,7 @@ public class ShaderView extends GLSurfaceView {
 	// The newest shader request that waits to be prepared.
 	private final AtomicReference<Runnable> waiting = new AtomicReference<>();
 	private ShaderEngine engine;
+	private PictureCover cover;
 	// What the runtime of the shader set last belongs to.
 	@Nullable
 	private volatile Object runtimeOwner;
@@ -152,6 +153,19 @@ public class ShaderView extends GLSurfaceView {
 	public ShaderView(Context context, AttributeSet attrs) {
 		super(context, attrs);
 		init(context, GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+	}
+
+	/** As yieldTo, for a sheet the picture goes on under. */
+	public void holdCover(boolean moving) {
+		cover.hold(moving);
+	}
+
+	/**
+	 * What lies over a picture that is in no window, as a wallpaper, in
+	 * pixels from its edges; a view in a window finds out by itself.
+	 */
+	public void setCovered(int left, int bottom, int right, int top) {
+		cover.tell(left, bottom, right, top);
 	}
 
 	@Override
@@ -263,6 +277,7 @@ public class ShaderView extends GLSurfaceView {
 	@Override
 	protected void onAttachedToWindow() {
 		super.onAttachedToWindow();
+		getViewTreeObserver().addOnPreDrawListener(cover);
 		engine.onAttached();
 		attached = true;
 		applyRenderMode();
@@ -270,6 +285,7 @@ public class ShaderView extends GLSurfaceView {
 
 	@Override
 	protected void onDetachedFromWindow() {
+		getViewTreeObserver().removeOnPreDrawListener(cover);
 		super.onDetachedFromWindow();
 		waiting.set(null);
 		main.removeCallbacks(edgeTimeUp);
@@ -526,9 +542,11 @@ public class ShaderView extends GLSurfaceView {
 	/**
 	 * While something moves over a picture that draws at fps, one that is
 	 * too slow to share the GPU with it stands, and goes on from there. Its
-	 * sound costs next to nothing and goes on.
+	 * sound costs next to nothing and goes on. What lies over it is told once
+	 * that rests.
 	 */
 	public void yieldTo(boolean moves, int fps) {
+		cover.hold(moves);
 		boolean yields = moves && (this.yields ||
 				isSlow(fps, limit(frameRateLimit, fileLimit)));
 		if (this.yields != yields) {
@@ -725,7 +743,8 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	private void init(Context context, int renderMode) {
-		engine = new ShaderEngine(new ContextEngineHost(context));
+		cover = new PictureCover(this);
+		engine = new ShaderEngine(new ContextEngineHost(context, cover));
 		engine.setRenderRequester(this::requestRender);
 		engine.setPacer(new ShaderEngine.Pacer() {
 			@Override

@@ -69,12 +69,12 @@ inactive -
 off 0 0 0
 on 87 0
 end
-case examples/First_steps/Plot/main.frag#0 ae03f33e1408eb86
+case examples/First_steps/Plot/main.frag#0 9f406405ac0514d7
 clean
-active 0-2,6-61,63,66,68,71,74,76,78,80,82-85,89-92,95,97,99-138,140-244,246-256
+active 0-2,6-61,63,66,68,71,74,76,78,80,82-85,89-92,95,97,99-138,140-240,242-246,248-258
 inactive 4
 off 0 0 0
-on 234 1
+on 235 1
 end
 case examples/First_steps/Shapes/main.frag#0 bd302f720edc92aa
 clean
