@@ -483,6 +483,7 @@
 	<string name="nav_reading">Читання папки…</string>
 	<string name="nav_search_close">Закрити пошук</string>
 	<string name="nav_search_folders">Папки</string>
+	<string name="nav_words">Слова</string>
 	<string name="nav_searching">Пошук триває…</string>
 	<string name="nav_search_stopped">Пошук зупинено</string>
 	<string name="search_none">Нічого не знайдено за запитом «%1$s»</string>
@@ -837,12 +838,14 @@
 	<string name="vertex_behind">З w ≤ 0: %1$s</string>
 	<string name="vertex_depth">З |z| &gt; w: %1$s</string>
 	<string name="vertex_outside">Поза зображенням: %1$s</string>
+	<string name="vertex_inside">Усе в межах зображення</string>
 	<string name="vertex_one_place">Усі в одному місці</string>
 	<string name="vertex_captured">Переглядаються лише перші %1$s із %2$s вершин</string>
 	<string name="vertex_hidden">Не показано: %1$s</string>
 	<string name="vertex_refused">Цей пристрій не може показати цей вершинний шейдер</string>
 	<string name="vertex_previous">Попередній %1$s</string>
 	<string name="vertex_next">Наступний %1$s</string>
+	<string name="vertex_tap">Торкніться точки на зображенні</string>
 	<string name="vertex_mesh">Сітка %1$s</string>
 	<string name="passes_outputs">Результати</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
@@ -880,7 +883,7 @@
 	<string name="playback_why">Цей шейдер показує те, що відтворює телефон. Для цього Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
 	<string name="passes_sound">Звук</string>
 	<string name="microphone_notes">Ноти</string>
-	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, окремим проходом</string>
+	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, з бібліотеки spectrum</string>
 	<string name="microphone_samples">Відліки</string>
 	<string name="microphone_samples_rationale">Останні 2048 відліків звуку, як вони є</string>
 	<string name="passes_read_by">Хто читає</string>
@@ -1712,9 +1715,9 @@
 	<string name="said_write_path">Неприпустимий шлях %1$s, напишіть у подвійних лапках, наприклад \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se не можна переносити через \\, напишіть директиву в один рядок</string>
 	<string name="said_no_block_comment">У рядку з директивою блокові коментарі заборонені, використовуйте // в кінці</string>
-	<string name="said_not_in_include">Директиви заборонені в підключуваних файлах (підключено з %1$s), пишіть їх у шейдері, що підключає цей файл, а семплери передавайте параметрами</string>
+	<string name="said_not_in_include">З директив хоста в підключуваних файлах дозволені лише se input і se control (підключено з %1$s), цю напишіть у шейдері, що підключає файл</string>
 	<string name="said_not_in_conditional">Директиви заборонені всередині #if, #ifdef і #ifndef, винесіть з умовного блоку%1$s</string>
-	<string name="said_or_control_guard">\u0020(control може стояти в include guard підключуваного файлу)</string>
+	<string name="said_or_guard">\u0020(input або control може стояти в include guard підключуваного файлу)</string>
 	<string name="said_or_above_out">\u0020або прямо над її out-змінною</string>
 	<string name="said_not_ascii">Символ %1$s (U+%2$s) поза коментарем читається як пробіл: компілятори шейдерів читають лише ASCII; замініть його</string>
 	<string name="said_not_ascii_joined">Символ %1$s (U+%2$s) поза коментарем пропускається, щоб рядок продовжився після зворотної косої риски: компілятори шейдерів читають лише ASCII; замініть його</string>
