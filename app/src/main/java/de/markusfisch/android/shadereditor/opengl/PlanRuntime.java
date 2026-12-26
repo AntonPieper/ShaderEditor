@@ -5,9 +5,9 @@ import android.opengl.GLES20;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1486,7 +1486,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Nullable
 	String drawBlock(@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame, boolean again,
-			@NonNull Buffer pixels) {
+			@NonNull FloatBuffer pixels) {
 		// Also one that is always the same: its target is bound to be read.
 		stillDrawn = false;
 		if (copies != null) {
@@ -1495,7 +1495,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		drawPasses(null, builtins, frame, again);
 		drawn = true;
 		swapFrame();
-		return device.readFloats(RenderPlan.SOUND_BLOCK, 1, pixels);
+		return copies != null
+				? device.readFloatsBeside(RenderPlan.SOUND_BLOCK, 1, pixels)
+				: device.readFloats(RenderPlan.SOUND_BLOCK, 1, pixels);
 	}
 
 	private void drawPasses(

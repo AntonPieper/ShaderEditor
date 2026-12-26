@@ -12,10 +12,13 @@ import androidx.annotation.RequiresApi;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.locks.LockSupport;
 
 import javax.microedition.khronos.opengles.GL11ExtensionPack;
 
@@ -49,6 +52,8 @@ class GlDevice {
 	// The side of the target that tries a format.
 	private static final int PROBE_SIZE = 4;
 	private static final int[] ZEROS = new int[4];
+	// Nanoseconds; a block of a sound is 5 ms long.
+	private static final long ASK_AGAIN = 200_000;
 
 	private float[] clearColor = new float[4];
 	private int maxTextureUnits;
@@ -1263,6 +1268,42 @@ class GlDevice {
 		GLES20.glReadPixels(0, 0, width, height, GLES20.GL_RGBA,
 				GLES20.GL_FLOAT, buffer);
 		return takeError("glReadPixels");
+	}
+
+	// As readFloats(), for a context that shares with another: some drivers
+	// (ANGLE) have one lock for all that share, and glReadPixels holds it
+	// until the GPU is through, so the other thread stood still for 8 ms
+	// a frame. Asked in between, the lock is free. A fence wakes nobody
+	// without that lock either: glClientWaitSync with a time held it too.
+	@Nullable
+	String readFloatsBeside(int width, int height,
+			@NonNull FloatBuffer buffer) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+			return readFloats(width, height, buffer);
+		}
+		clearGlErrors();
+		int size = width * height * 4 * Float.BYTES;
+		// A new one each time: see mapBuffer().
+		int copy = createReadBuffer(size);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, copy);
+		GLES30.glReadPixels(0, 0, width, height, GLES20.GL_RGBA,
+				GLES20.GL_FLOAT, 0);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0);
+		long fence = createFence();
+		while (!hasPassed(fence)) {
+			LockSupport.parkNanos(ASK_AGAIN);
+		}
+		deleteFence(fence);
+		var mapped = mapBuffer(copy, size);
+		if (mapped != null) {
+			buffer.duplicate().put(mapped.order(ByteOrder.nativeOrder())
+					.asFloatBuffer());
+			unmapBuffer(copy);
+		}
+		deleteReadBuffer(copy);
+		var problem = takeError("glReadPixels");
+		return problem == null && mapped == null ? "glMapBufferRange failed"
+				: problem;
 	}
 
 	@Nullable

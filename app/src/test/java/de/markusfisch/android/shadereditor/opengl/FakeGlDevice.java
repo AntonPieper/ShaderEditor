@@ -283,6 +283,14 @@ class FakeGlDevice extends GlDevice {
 		return pixel != null ? null : "glReadPixels failed";
 	}
 
+	@Nullable
+	@Override
+	String readFloatsBeside(int width, int height,
+			@NonNull java.nio.FloatBuffer buffer) {
+		calls.add("readFloatsBeside");
+		return readFloats(width, height, buffer);
+	}
+
 	@NonNull
 	@Override
 	GlTexture2D createTexture2D() {
