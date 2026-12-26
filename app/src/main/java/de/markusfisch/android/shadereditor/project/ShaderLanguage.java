@@ -19,7 +19,17 @@ public enum ShaderLanguage {
 	/** A shading language this version does not run. */
 	UNSUPPORTED,
 	JSON,
-	MARKDOWN;
+	MARKDOWN,
+	/** Words only: no name is in the table as it, see {@link #shown}. */
+	TEXT;
+
+	/** What a tap on a file of the list does with it. */
+	public enum TapRule {
+		RUNS,
+		OPENS,
+		/** Runs where its text defines what a shader starts at. */
+		BY_MAIN
+	}
 
 	private record Row(String ending, ShaderLanguage language) {
 	}
@@ -99,6 +109,28 @@ public enum ShaderLanguage {
 	// say what it is.
 	private static final String[] TEXTS = {
 			".txt", ".md", ".markdown", ".json", ".csv"};
+
+	// The endings a tap runs whatever is in the file.
+	private static final String[] PASSES = {".frag", ".fs", ".fsh"};
+
+	/**
+	 * What the editor takes a file as that nothing else was said of: its
+	 * ending's language, plain words for the text endings, else GLSL.
+	 */
+	public static ShaderLanguage shown(String name) {
+		ShaderLanguage listed = listed(name);
+		return listed != null ? listed : textByDefault(name) ? TEXT : GLSL;
+	}
+
+	public static TapRule tapRule(String name) {
+		String lower = name.toLowerCase(Locale.ROOT);
+		for (String ending : PASSES) {
+			if (lower.endsWith(ending)) {
+				return TapRule.RUNS;
+			}
+		}
+		return shown(name) == GLSL ? TapRule.BY_MAIN : TapRule.OPENS;
+	}
 
 	public static ShaderLanguage of(String name) {
 		ShaderLanguage listed = listed(name);

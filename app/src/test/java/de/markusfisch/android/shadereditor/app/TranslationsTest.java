@@ -32,6 +32,7 @@ public class TranslationsTest {
 			"wrap_names", "wrap_values", "frame_rate_quality", "file_problem",
 			"file_in_folder", "uniform_format", "texture_size_format",
 			"texture_name_noise", "texture_name_rgba_noise",
+			"states_title_size",
 			"docs_kind_versions", "a11y_signature_open", "passes_chip_named",
 			"passes_copies", "passes_size", "passes_size_choice",
 			"tuning_part", "find_count", "find_many", "a11y_use_meaning",
@@ -42,7 +43,7 @@ public class TranslationsTest {
 			"icon_vector", "icon_call", "icon_fold", "passes_time",
 			"git_commits_of"),
 			"de", Set.of(
-			"app_name", "code", "faq", "details", "shader",
+			"app_name", "code", "faq", "details", "shader", "language_text",
 			"sample_electric_fade_name", "sample_game_of_life_name",
 			"nav_community", "nav_in_folder", "nav_name", "nav_new_shader",
 			"nav_update",

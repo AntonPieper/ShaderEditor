@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #video
+
 uniform vec2 resolution;
 uniform vec2 cameraAddent;
 uniform mat2 cameraOrientation;

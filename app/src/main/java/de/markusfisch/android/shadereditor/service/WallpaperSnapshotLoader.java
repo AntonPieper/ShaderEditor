@@ -14,9 +14,13 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataRecords;
+import de.markusfisch.android.shadereditor.opengl.Keep;
+import de.markusfisch.android.shadereditor.opengl.KeptStorage;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -150,7 +154,12 @@ final class WallpaperSnapshotLoader {
 				} else {
 					host.saveRuntime();
 					shown = true;
-					view.setPlan(preparation, snapshot.quality());
+					if (keeps(preparation)) {
+						view.setPlan(preparation, snapshot.quality(),
+								new Started(snapshot), null);
+					} else {
+						view.setPlan(preparation, snapshot.quality());
+					}
 					view.setFrameRateLimit(snapshot.frameRateLimit());
 					view.getEngine().setSpeed(snapshot.speed());
 					given = snapshot;
@@ -159,6 +168,44 @@ final class WallpaperSnapshotLoader {
 			});
 		});
 		return true;
+	}
+
+	// A picture of a snapshot that keeps: it starts from the state copied
+	// beside its files and writes none back.
+	private static final class Started implements Keep.Holder {
+		@NonNull
+		private final Keep keep;
+
+		private Started(@NonNull WallpaperSnapshots.Snapshot snapshot) {
+			keep = new Keep(KeptStorage.readOnly(new KeptStorage.Shader() {
+				@NonNull
+				@Override
+				public KeptStore store() {
+					return snapshot.kept();
+				}
+
+				@NonNull
+				@Override
+				public ProjectPath path() {
+					return snapshot.entry();
+				}
+			}));
+		}
+
+		@NonNull
+		@Override
+		public Keep keep() {
+			return keep;
+		}
+	}
+
+	private static boolean keeps(@NonNull Preparation preparation) {
+		for (var pass : preparation.plan().passes()) {
+			if (pass.keep() != null) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// LOADER thread. Null when there is no snapshot.

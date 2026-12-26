@@ -56,6 +56,7 @@
 				android:textColor="?attr/colorOnSurface" />
 
 			<TextView
+				android:id="@+id/passes_word"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:text="@string/passes_limit_menu"
@@ -112,6 +113,14 @@
 			android:layout_height="wrap_content"
 			android:orientation="vertical">
 
+			<!-- The steps of the picture, which a vertex shader shown has
+				no use for. -->
+			<LinearLayout
+				android:id="@+id/passes_steps"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical">
+
 			<de.markusfisch.android.shadereditor.widget.StepRow
 				android:id="@+id/passes_limits"
 				android:layout_width="match_parent"
@@ -163,6 +172,14 @@
 				android:layout_marginHorizontal="4dp"
 				android:minHeight="48dp"
 				android:visibility="gone" />
+			</LinearLayout>
+
+			<!-- In their place while a vertex shader is shown. -->
+			<de.markusfisch.android.shadereditor.widget.VertexPanel
+				android:id="@+id/passes_vertex"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:visibility="gone" />
 
 			<!-- What the shader draws; here the low sheet ends. -->
 			<de.markusfisch.android.shadereditor.widget.OutputStrip
@@ -172,6 +189,14 @@
 				android:contentDescription="@string/passes_outputs"
 				android:paddingHorizontal="12dp"
 				android:paddingBottom="4dp" />
+
+			<!-- What a pass shows, and what it reads; not of a vertex
+				shader. -->
+			<LinearLayout
+				android:id="@+id/passes_about"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical">
 
 			<!-- What all passes cost the GPU, of the time there is for a frame. -->
 			<de.markusfisch.android.shadereditor.widget.FlowLayout
@@ -234,10 +259,12 @@
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:orientation="vertical" />
+			</LinearLayout>
 		</LinearLayout>
 	</androidx.core.widget.NestedScrollView>
 
 	<com.google.android.material.chip.ChipGroup
+		android:id="@+id/passes_adds"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="4dp"

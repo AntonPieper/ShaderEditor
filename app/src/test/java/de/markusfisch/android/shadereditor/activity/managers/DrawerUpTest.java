@@ -186,7 +186,7 @@ public class DrawerUpTest {
 		String key = projects.libraryKey();
 		int[] written = {0};
 		for (int i = 0; i < 40; ++i) {
-			write(projects, "f" + (10 + i) + ".frag", written);
+			write(projects, "f" + (10 + i) + ".glsl", written);
 		}
 		until("the files", () -> written[0] == 40);
 		Object library = ReflectionHelpers.getField(activity, "screen");
@@ -197,8 +197,8 @@ public class DrawerUpTest {
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer, "browser");
 		drawer.reread(key);
-		until("the files in the list", () -> lists(browser, "f49.frag"));
-		openFile(library, host, key, "f10.frag");
+		until("the files in the list", () -> lists(browser, "f49.glsl"));
+		openFile(library, host, key, "f10.glsl");
 		// The first time after a start it stands at its beginning.
 		shaders(activity).open();
 		settle(activity);
@@ -210,7 +210,7 @@ public class DrawerUpTest {
 		finishWalks(drawer);
 		Listing listed = browser.listing();
 
-		openFile(library, host, key, "f49.frag");
+		openFile(library, host, key, "f49.glsl");
 		assertSame(listed, browser.listing());
 
 		shaders(activity).open();
@@ -272,6 +272,10 @@ public class DrawerUpTest {
 		Object drawer = ReflectionHelpers.getField(ReflectionHelpers.getField(
 				activity, "screen"), "drawer");
 		for (int i = 0; i < 20; ++i) {
+			// Once it has the examples' pictures, what was opened is read
+			// and the list made again.
+			Screens.finish(ReflectionHelpers.getStaticField(
+					ExamplePictures.class, "READING"));
 			for (String reader : new String[]{"QUEUE", "READER"}) {
 				Screens.finish(ReflectionHelpers.getStaticField(
 						Projects.class, reader));

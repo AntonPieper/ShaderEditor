@@ -9,13 +9,21 @@
 		android:layout_height="wrap_content" />
 
 	<TextView
+		android:id="@+id/states_title"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:paddingHorizontal="@dimen/se_margin_sheet"
 		android:paddingBottom="8dp"
-		android:text="@string/nav_open"
 		android:textAppearance="?attr/textAppearanceTitleLarge"
 		android:accessibilityHeading="true" />
+
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:id="@+id/states_buttons"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="12dp"
+		android:layout_marginBottom="8dp"
+		android:visibility="gone" />
 
 	<androidx.recyclerview.widget.RecyclerView
 		android:id="@+id/states"

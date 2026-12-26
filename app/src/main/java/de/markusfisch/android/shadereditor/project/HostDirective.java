@@ -38,13 +38,15 @@ public record HostDirective(
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
 	public static final String SOUND = "sound";
+	public static final String PLAYBACK = "playback";
 	static final String WHERE_KEY = "where";
 	/** The uniform in which a pass reads what where= names. */
 	public static final String TILES = "se_tiles";
 	// The sources a word names.
 	/** The pass itself: what its own runs drew. */
 	public static final String SELF = "self";
-	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND);
+	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND,
+			PLAYBACK);
 	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND, ASK}
 	public enum Frame {CURRENT, PREVIOUS}
 	/** What an input says its file is, where its ending does not do. */
@@ -482,7 +484,7 @@ public record HostDirective(
 				++first;
 				if (!WORDS.contains(word)) {
 					error(Said.Kind.UNKNOWN_SOURCE,
-					word, SELF, MICROPHONE, SOUND);
+					word, SELF, MICROPHONE, SOUND, PLAYBACK);
 					return;
 				}
 			}

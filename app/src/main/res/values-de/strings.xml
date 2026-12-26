@@ -468,7 +468,7 @@
 	<string name="nav_search_stopped">Suche angehalten</string>
 	<string name="search_none">Nichts hier passt zu „%1$s“</string>
 	<string name="nav_search_none">Nichts gefunden zu „%1$s“</string>
-	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie rain, touch oder sound.</string>
+	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie Wasser, Tippen oder Ton.</string>
 	<string name="nav_search_cut">Zu viele Dateien: Nur die nächstgelegenen wurden durchsucht</string>
 	<plurals name="nav_search_copies">
 		<item quantity="one">Auch in %d weiteren Shader</item>
@@ -515,6 +515,9 @@
 	<string name="nav_name_vertex_left">%s gehört dann nicht mehr dazu</string>
 	<string name="nav_cannot_create">%1$s lässt sich nicht erstellen: %2$s</string>
 	<string name="nav_cannot_change_folder">In diesem Ordner lässt sich nichts erstellen</string>
+	<string name="language">Sprache</string>
+	<string name="language_of_file">Sprache: %1$s</string>
+	<string name="language_text">Text</string>
 	<string name="nav_run_this_file">Diese Datei ausführen</string>
 	<string name="nav_new_file_here">Neue Datei hier</string>
 	<string name="nav_file_created">%1$s angelegt</string>
@@ -668,6 +671,7 @@
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">Quelle eines Eingangs</string>
 	<string name="docs_microphone">Die neuesten 2048 Samples des Mikrofons in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Aufgenommen wird nur, wenn ein Pass es liest.</string>
+	<string name="docs_playback">Die neuesten 2048 Samples dessen, was das Handy spielt, von allen Apps, in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Android fragt nach der Mikrofon-Berechtigung; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
 	<string name="docs_sound_kind">Ton eines Shaders</string>
 	<string name="docs_sound">Der Shader, der den Ton dieses Shaders erzeugt. Jedes seiner Pixel ist ein Sample von -1 bis 1, Rot links und Grün rechts: int n = soundSample + int(gl_FragCoord.x). Stumm, bis du ihn einschaltest. Als Eingang: die zuletzt gehörten 2048 Samples, die neuesten rechts, hörbar oder stumm.</string>
 	<string name="docs_previous_kind">Welches Bild ein Eingang liest</string>
@@ -781,6 +785,17 @@
 	<string name="passes_on_change">bei Änderung</string>
 	<string name="passes_showing">Zeigt %1$s</string>
 	<string name="passes_back_to_output">Ausgabe zeigen</string>
+	<string name="vertex_nan">%1$s mit NaN oder ∞</string>
+	<string name="vertex_behind">%1$s mit w ≤ 0</string>
+	<string name="vertex_depth">%1$s mit |z| &gt; w</string>
+	<string name="vertex_outside">%1$s außerhalb des Bildes</string>
+	<string name="vertex_one_place">Alle an einer Stelle</string>
+	<string name="vertex_captured">Nur die ersten %1$s von %2$s Vertices werden angesehen</string>
+	<string name="vertex_hidden">Nicht gezeigt: %1$s</string>
+	<string name="vertex_refused">Dieses Gerät kann diesen Vertex-Shader nicht ansehen</string>
+	<string name="vertex_previous">Vorige %1$s</string>
+	<string name="vertex_next">Nächste %1$s</string>
+	<string name="vertex_mesh">Netz von %1$s</string>
 	<string name="passes_outputs">Ausgaben</string>
 	<string name="passes_error_line">Fehler in Zeile %1$d</string>
 	<string name="passes_warning_line">Warnung in Zeile %1$d</string>
@@ -813,6 +828,8 @@
 	<string name="passes_starts_from">Startet mit</string>
 	<string name="passes_reads">Liest</string>
 	<string name="passes_microphone">Mikrofon</string>
+	<string name="passes_playback">Wiedergabe</string>
+	<string name="playback_why">Dieser Shader zeigt, was dein Handy spielt. Android fragt dafür nach dem Mikrofon; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
 	<string name="passes_sound">Ton</string>
 	<string name="microphone_notes">Noten</string>
 	<string name="microphone_notes_rationale">Lautstärke jeder Note, tief bis hoch, aus einem eigenen Pass</string>
@@ -1221,6 +1238,12 @@
 		<item quantity="one">%d Warnung</item>
 		<item quantity="other">%d Warnungen</item>
 	</plurals>
+	<string name="states_title">Gespeicherte Zustände</string>
+	<string name="states_title_size">%1$s · %2$s</string>
+	<string name="states_new">Neu</string>
+	<string name="states_duplicate">Duplizieren</string>
+	<string name="states_running">läuft</string>
+	<string name="states_failed">Die Zustände lassen sich jetzt nicht ändern. Das Telefon ist vielleicht voll.</string>
 	<string name="state_save">Zustand speichern</string>
 	<string name="state_open">Zustand öffnen…</string>
 	<string name="state_saved">%s gespeichert</string>
@@ -1274,6 +1297,10 @@
 	<string name="said_back_camera">Die Rückkamera lässt sich nicht öffnen%1$s</string>
 	<string name="said_notifications_off">Die App hat keinen Zugriff auf Benachrichtigungen; starte den Shader einmal in der App, um den Zugriff zu erlauben</string>
 	<string name="said_microphone_ask">Die App darf nicht mit dem Mikrofon aufnehmen; starte den Shader einmal in der App, um es zu erlauben</string>
+	<string name="said_playback_ask">Was das Handy spielt, kann nicht gelesen werden; starte den Shader einmal in der App, um es zu erlauben</string>
+	<string name="said_playback_permission">Ohne die Mikrofon-Berechtigung kann nicht gelesen werden, was das Handy spielt</string>
+	<string name="said_playback_unavailable">Dieses Handy gibt nicht heraus, was es spielt</string>
+	<string name="said_playback_not_here">%1$s liest Stille: Was das Gerät spielt, kann hier nicht gelesen werden</string>
 	<string name="said_keep_size">Was behalten wird, muss auf jedem Bildschirm gleich groß sein: Gib dem Pass size=BREITExHÖHE</string>
 	<string name="said_keep_large">Dieser Pass würde %1$s MB behalten, erlaubt sind höchstens %2$s; mach ihn kleiner</string>
 	<string name="said_keep_no_history">keep=yes bewirkt nichts, weil nichts das vorige Bild von %1$s liest; lies es mit frame=previous oder entferne keep=yes</string>
@@ -1539,7 +1566,7 @@
 	<string name="said_no_command">#pragma se braucht einen Befehl: schreib #pragma se input, pass, output, loop, control, draw, sound oder ask</string>
 	<string name="said_unknown_command">Unbekannter Befehl se %1$s, es gibt nur #pragma se input, pass, output, loop, control, draw, sound und ask</string>
 	<string name="said_path_unclosed">Beim Pfad fehlt das schließende Anführungszeichen</string>
-	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s und %4$s; eine Datei schreibst du in Anführungszeichen, \"%1$s\"</string>
+	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s, %4$s und %5$s; eine Datei schreibst du in Anführungszeichen, \"%1$s\"</string>
 	<string name="said_one_row">%1$s= gilt nicht für %2$s, dessen Samples in diesem Frame eine Reihe sind; entferne es</string>
 	<string name="said_filter_both">filter setzt min und mag zusammen, schreib entweder filter=... oder min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input braucht einen Pfad oder eine Option, zum Beispiel #pragma se input \"assets/noise.png\"</string>

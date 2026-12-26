@@ -10,6 +10,8 @@ precision mediump float;
 /// far any point in space is from the nearest surface and how a ray finds
 /// it; this file asks only that, for the light and the shadows too. Change
 /// `solids()` there first: move one, add one.
+///
+/// #3D #raymarching #sdf #light
 
 // Half size: marching is work for every pixel, and soft light hides it.
 #pragma se pass scale=0.5 present=linear
