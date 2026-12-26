@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ErrorListModal;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.NameView;
@@ -915,6 +916,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	public void lookUp(@NonNull String word) {
 		if (editor != null) {
 			editor.lookUp(word);
+		}
+	}
+
+	/** Show the list of from again, once the file it was asked in shows. */
+	public void again(@NonNull LookSheet.Origin from) {
+		if (editor != null) {
+			editor.again(from);
 		}
 	}
 
