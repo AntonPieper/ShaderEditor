@@ -22,6 +22,7 @@ import java.net.URI;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -72,6 +73,13 @@ public final class CommunityHold extends ViewModel {
 	// The session of the examples, whose levels list the others too.
 	@Nullable
 	String examples;
+	// What each example says, by its folder, or null before it is read, and
+	// what the screen there is then does with it.
+	@Nullable
+	Map<String, Set<String>> words;
+	boolean reading;
+	Runnable read = () -> {
+	};
 	// Whether all that is new is shown, not the first of it.
 	boolean allNew;
 	// Whether the site was asked for since somebody last looked. Kept, as

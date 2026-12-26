@@ -259,6 +259,12 @@ public final class Finding {
 		}
 	}
 
+	/** The line of words of all that was found, for the empty search. */
+	public List<String> words() {
+		tagged();
+		return WordLine.line(tags.values(), Collections.<String>emptyList());
+	}
+
 	/** Takes which of the names of a tag the reader sees. */
 	public void speak(int language) {
 		this.language = language;

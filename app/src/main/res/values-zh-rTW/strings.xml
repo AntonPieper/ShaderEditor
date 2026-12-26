@@ -437,6 +437,7 @@
 	<string name="nav_reading">正在讀取此資料夾…</string>
 	<string name="nav_search_close">關閉搜尋</string>
 	<string name="nav_search_folders">資料夾</string>
+	<string name="nav_words">詞語</string>
 	<string name="nav_searching">仍在搜尋…</string>
 	<string name="nav_search_stopped">已停止搜尋</string>
 	<string name="search_none">沒有符合「%1$s」的內容</string>

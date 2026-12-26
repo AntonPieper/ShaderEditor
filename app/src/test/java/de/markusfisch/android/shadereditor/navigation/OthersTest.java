@@ -102,51 +102,6 @@ public class OthersTest {
 		}
 	}
 
-	// The first of the subject, and the example's picture until the one
-	// of somebody else is there.
-	@Test
-	public void aFolderShowsTheFirstThatAreInIt() {
-		Shot[] png = {Shot.of(new byte[]{1}), Shot.of(new byte[]{2})};
-		String says = "To leave on the home screen";
-		Row folder = new Row("Wallpapers", Row.Kind.FOLDER, Face.of(
-				Row.Kind.FOLDER, "Wallpapers", null).with(says, new Row.Inside(
-				true, true, null, List.of(example("Rain", png[0]),
-				example("Aurora", png[1])))), "Wallpapers", says, 0, null,
-				EnumSet.noneOf(Row.Mark.class),
-				EnumSet.noneOf(Row.Action.class));
-		Row now = Others.folder(folder, List.of(
-				Others.row("a/None", "None", "by a", false, false),
-				Others.row("a/One", "One", "by a", true, true),
-				example("Rain", png[0]), example("Unseen", null),
-				Others.row("a/Two", "Two", "by a", true, false),
-				example("Aurora", png[1]),
-				Others.row("a/Five", "Five", "by a", true, false)));
-		List<Row> shown = now.picture().inside().shown();
-		assertEquals(List.of("One", "Rain", "Two", "Aurora"), names(shown));
-		assertEquals(png[0], shown.get(0).picture().shot());
-		assertTrue(shown.get(0).picture().own());
-		assertNull(shown.get(2).picture().shot());
-		// What the subject says of itself stays.
-		assertEquals(says, now.picture().under());
-		assertEquals(says, now.detail());
-		assertEquals("Wallpapers", now.key());
-	}
-
-	@Test
-	public void theFolderOfASubjectOfCommunityLeadsIntoIt() {
-		Level place = Level.root("examples").enter(Explore.COMMUNITY);
-		Row folder = Others.folder(Others.subjectFolder(place, "3D",
-				"2 shaders"), List.of(
-				Others.row("a/One", "One", "by a", true, false),
-				Others.row("a/Two", "Two", "by a", true, false)));
-		assertEquals(place.enter("3D"), folder.enters());
-		assertEquals("2 shaders", folder.detail());
-		assertEquals("3d", Others.subject(Explore.below(
-				folder.enters().path())));
-		assertEquals(2, folder.picture().inside().shown().size());
-		assertTrue(folder.picture().inside().tile());
-	}
-
 	// One of another version of the app: the one here runs from here, one
 	// the app has in another folder is not listed twice, one it has not
 	// is a shader like any other.

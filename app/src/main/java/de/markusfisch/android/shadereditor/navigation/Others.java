@@ -150,58 +150,6 @@ public final class Others {
 	}
 
 	/**
-	 * The row of a subject's folder that holds rows, showing the first of
-	 * them under what it says of itself: that tells somebody new where to
-	 * look, a count would not. Until a picture of somebody else is loaded, the one that stood
-	 * in its place stays.
-	 */
-	public static Row folder(Row folder, List<Row> rows) {
-		return folder(folder, folder.detail(), rows);
-	}
-
-	/** The same, saying detail under the folder's name. */
-	public static Row folder(Row folder, String detail, List<Row> rows) {
-		Row.Inside inside = folder.picture().inside();
-		List<Row> shown = new ArrayList<>();
-		for (Row row : rows) {
-			Row.Picture picture = row.picture();
-			int at = shown.size();
-			if (at == Holdings.MOST) {
-				break;
-			} else if (picture.own()) {
-				shown.add(row.with(new Row.Picture(picture.icon(),
-						at < inside.shown().size()
-								? inside.shown().get(at).picture().shot()
-								: null, 0, true, true, false,
-						picture.spoken()), null));
-			} else if (picture.shot() != null) {
-				shown.add(row);
-			}
-		}
-		Row.Picture face = folder.picture().with(folder.picture().under(),
-				new Row.Inside(inside.tile(), inside.known(), inside.main(),
-						shown));
-		return folder.with(folder.picture().said()
-				? face.says(face.under())
-				: face, detail);
-	}
-
-	/**
-	 * The row of the folder of subject in place, which has no folder on
-	 * the phone; its shaders are put into it with {@link #folder}.
-	 */
-	public static Row subjectFolder(Level place, String subject,
-			String detail) {
-		return new Row(Explore.COMMUNITY + "/" + subject, Row.Kind.FOLDER,
-				new Row.Picture(Row.Picture.Icon.FOLDER, null, 0, false,
-						false, false, Row.Picture.Spoken.FOLDER, null,
-						new Row.Inside(true, true, null, List.of())),
-				subject, detail, 0, place.enter(subject),
-				EnumSet.noneOf(Row.Mark.class),
-				EnumSet.noneOf(Row.Action.class));
-	}
-
-	/**
 	 * The list row stands in, as listing lists it: what is new is listed
 	 * under heading and once more with the rest, and is then one of all
 	 * news, also of those not shown, or one of the rest, each once.

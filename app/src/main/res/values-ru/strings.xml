@@ -480,6 +480,7 @@
 	<string name="nav_reading">Чтение папки…</string>
 	<string name="nav_search_close">Закрыть поиск</string>
 	<string name="nav_search_folders">Папки</string>
+	<string name="nav_words">Слова</string>
 	<string name="nav_searching">Поиск продолжается…</string>
 	<string name="nav_search_stopped">Поиск остановлен</string>
 	<string name="search_none">Ничего не найдено по запросу «%1$s»</string>

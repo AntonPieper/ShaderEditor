@@ -130,6 +130,12 @@ public final class Tags {
 		return said;
 	}
 
+	/** Whether word is one the code says by what it reads and uses. */
+	static boolean isRead(String word) {
+		return READS.containsValue(word) || word.equals("controls") ||
+				word.equals("vertices");
+	}
+
 	/** Whether words, as a comment's paragraph reads, are only #words. */
 	public static boolean isLine(String words) {
 		return !words(words, 0, words.length()).isEmpty();

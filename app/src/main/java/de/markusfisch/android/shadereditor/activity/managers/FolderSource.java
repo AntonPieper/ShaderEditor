@@ -44,6 +44,7 @@ import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Rereads;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
@@ -1560,12 +1561,15 @@ final class FolderSource {
 	}
 
 	// The level of the folder that level of the examples is, without the
-	// place it is shown in.
+	// place it is shown in. A level of words is in none: it lists from all.
 	@NonNull
 	private Level real(@NonNull Level level) {
-		return examples && Explore.EXAMPLES.equals(Explore.place(level.path()))
-				? Level.folder(key, Explore.below(level.path()))
-				: level;
+		if (!examples ||
+				!Explore.EXAMPLES.equals(Explore.place(level.path()))) {
+			return level;
+		}
+		String below = Explore.below(level.path());
+		return Level.folder(key, WordLine.isLevel(below) ? "" : below);
 	}
 
 	@NonNull

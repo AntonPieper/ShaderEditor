@@ -1,6 +1,6 @@
 # Examples
 
-Shaders to look at and to learn from. They are in six folders; open any file to see how it is built.
+Shaders to look at and to learn from. Open any file to see how it is built.
 
 - [Wallpapers](Wallpapers/) Shaders to leave on the home screen
 - [Touch & tilt](Touch%20%26%20tilt/) What the phone's touch and sensors do

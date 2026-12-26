@@ -115,6 +115,12 @@ public final class TagWords {
 		return null;
 	}
 
+	/** The word that is kept as a reader of language sees it. */
+	public static String name(String kept, int language) {
+		String[] names = NAMES.get(kept);
+		return names != null ? names[language] : kept;
+	}
+
 	/** Which of the names is a reader's of locale. */
 	public static int language(Locale locale) {
 		switch (locale.getLanguage()) {

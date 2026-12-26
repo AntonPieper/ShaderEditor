@@ -5,9 +5,11 @@ import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Acces
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Spannable;
@@ -23,6 +25,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -41,8 +44,11 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.ListUpdateCallback;
+import androidx.recyclerview.widget.OrientationHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
 
 import java.util.ArrayDeque;
@@ -73,6 +79,7 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
+import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
@@ -156,6 +163,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private static final int INTRO = 4;
 	private static final int TILE = 5;
 	private static final int PLACE = 6;
+	private static final int WORDS_LINE = 7;
 
 	// As many lines of tiles as a phone held upright shows of the list.
 	private static final int AHEAD_LINES = 4;
@@ -206,6 +214,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Nullable
 	private String order;
 	private List<Item> items = List.of();
+	private Bundle linePlaces = new Bundle();
+	private String lineOf = "";
 	private long[] ids = {};
 	private boolean empty;
 	private Notice notice;
@@ -729,6 +739,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				? INTRO
 				: item.row() == null
 				? HEADING
+				: WordLine.isLine(item.row())
+				? WORDS_LINE
 				: Explore.isLine(item.row())
 				? PLACE
 				: tiles && item.tile() ? TILE : ROW;
@@ -752,6 +764,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		if (viewType == NOTICE) {
 			return new NoticeHolder(inflater.inflate(
 					R.layout.row_navigation_notice, parent, false));
+		}
+		if (viewType == WORDS_LINE) {
+			return new WordsHolder(new FrameLayout(parent.getContext()));
 		}
 		if (viewType == INTRO) {
 			return new IntroHolder(inflater.inflate(
@@ -794,6 +809,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			int position) {
 		if (holder instanceof NoticeHolder noticeHolder) {
 			noticeHolder.bind(notice);
+		} else if (holder instanceof WordsHolder words) {
+			words.bind(item(position).row().picture().inside().shown());
 		} else if (holder instanceof PlaceHolder placeHolder) {
 			placeHolder.bind(item(position));
 		} else if (holder instanceof RowHolder rowHolder) {
@@ -808,6 +825,160 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: intro.tap() == Tap.UPDATE
 					? R.string.library_look_update : R.string.nav_read_readme);
 			introHolder.read.setOnClickListener(v -> listener.onTap(intro));
+		}
+	}
+
+	/**
+	 * Takes where the line of words of what the items set next are of was,
+	 * in places by of: which word stood first, and how far in.
+	 */
+	public void setLinePlaces(@NonNull Bundle places, @NonNull String of) {
+		linePlaces = places;
+		lineOf = of;
+	}
+
+	private void tapWord(@NonNull Row word) {
+		listener.onTap(new Item(null, -1, false, word, false, false,
+				word.marks(), Tap.ENTER));
+	}
+
+	private Chip chip(@NonNull ViewGroup parent, @NonNull Row word) {
+		Chip chip = (Chip) LayoutInflater.from(parent.getContext()).inflate(
+				R.layout.chip_word, parent, false);
+		chip.setText(word.name());
+		chip.setOnClickListener(v -> tapWord(word));
+		return chip;
+	}
+
+	// The words over the pictures, in one line that scrolls sideways; in
+	// the empty search, where they lead nowhere and there is room, in as
+	// many lines as they need.
+	private final class WordsHolder extends RecyclerView.ViewHolder {
+		private final int gap;
+		private final int side;
+		private RecyclerView line;
+		private ChipGroup group;
+		private List<Row> words = List.of();
+		private String of;
+
+		private WordsHolder(@NonNull FrameLayout view) {
+			super(view);
+			view.setLayoutParams(new RecyclerView.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT,
+					ViewGroup.LayoutParams.WRAP_CONTENT));
+			Resources resources = view.getResources();
+			gap = Math.round(8 * resources.getDisplayMetrics().density);
+			side = resources.getDimensionPixelSize(R.dimen.se_margin_screen);
+		}
+
+		private void bind(@NonNull List<Row> words) {
+			this.words = words;
+			of = lineOf;
+			FrameLayout view = (FrameLayout) itemView;
+			view.removeAllViews();
+			if (words.get(0).enters() == null) {
+				group = new ChipGroup(view.getContext());
+				group.setChipSpacingHorizontal(gap);
+				group.setChipSpacingVertical(0);
+				group.setPaddingRelative(side, gap, side, 0);
+				for (Row word : words) {
+					group.addView(chip(group, word));
+				}
+				view.addView(group);
+				return;
+			}
+			line = new RecyclerView(view.getContext());
+			line.setContentDescription(view.getResources().getString(
+					R.string.nav_words));
+			line.setClipToPadding(false);
+			line.setPaddingRelative(side, gap / 2, side, 0);
+			line.setHorizontalFadingEdgeEnabled(true);
+			line.setFadingEdgeLength(2 * gap);
+			line.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+			LinearLayoutManager layout = new LinearLayoutManager(
+					view.getContext(), RecyclerView.HORIZONTAL, false);
+			line.setLayoutManager(layout);
+			line.addItemDecoration(new RecyclerView.ItemDecoration() {
+				@Override
+				public void getItemOffsets(@NonNull Rect out,
+						@NonNull View child, @NonNull RecyclerView parent,
+						@NonNull RecyclerView.State state) {
+					if (parent.getChildAdapterPosition(child) > 0) {
+						if (parent.getLayoutDirection() ==
+								View.LAYOUT_DIRECTION_RTL) {
+							out.right = gap;
+						} else {
+							out.left = gap;
+						}
+					}
+				}
+			});
+			line.setAdapter(new RecyclerView.Adapter<>() {
+				@NonNull
+				@Override
+				public RecyclerView.ViewHolder onCreateViewHolder(
+						@NonNull ViewGroup parent, int type) {
+					return new RecyclerView.ViewHolder(LayoutInflater.from(
+							parent.getContext()).inflate(R.layout.chip_word,
+							parent, false)) {
+					};
+				}
+
+				@Override
+				public void onBindViewHolder(
+						@NonNull RecyclerView.ViewHolder holder, int at) {
+					Chip chip = (Chip) holder.itemView;
+					Row word = words.get(at);
+					chip.setText(word.name());
+					chip.setOnClickListener(v -> tapWord(word));
+				}
+
+				@Override
+				public int getItemCount() {
+					return words.size();
+				}
+			});
+			int[] place = linePlaces.getIntArray(of);
+			if (place != null && place[0] < words.size()) {
+				layout.scrollToPositionWithOffset(place[0], place[1]);
+			}
+			line.addOnScrollListener(new RecyclerView.OnScrollListener() {
+				@Override
+				public void onScrolled(@NonNull RecyclerView list, int dx,
+						int dy) {
+					keep(layout);
+				}
+			});
+			view.addView(line, new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT,
+					ViewGroup.LayoutParams.WRAP_CONTENT));
+		}
+
+		// The first word in view from the start side, and where it starts,
+		// counted from that side: it stands there again after a turn too.
+		private void keep(@NonNull LinearLayoutManager layout) {
+			View first = null;
+			int at = words.size();
+			for (int i = 0; i < layout.getChildCount(); ++i) {
+				View child = layout.getChildAt(i);
+				int position = layout.getPosition(child);
+				if (position < at) {
+					at = position;
+					first = child;
+				}
+			}
+			if (first == null) {
+				return;
+			}
+			OrientationHelper helper =
+					OrientationHelper.createHorizontalHelper(layout);
+			int offset = line.getLayoutDirection() ==
+					View.LAYOUT_DIRECTION_RTL
+					? helper.getEndAfterPadding() -
+					helper.getDecoratedEnd(first)
+					: helper.getDecoratedStart(first) -
+					helper.getStartAfterPadding();
+			linePlaces.putIntArray(of, new int[]{at, offset});
 		}
 	}
 
