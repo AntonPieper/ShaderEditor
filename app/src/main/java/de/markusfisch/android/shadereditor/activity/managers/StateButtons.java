@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -36,6 +37,7 @@ final class StateButtons {
 	private final MaterialButton inBar;
 	private final MaterialButton inKeys;
 	private final View names;
+	private final TextView line;
 	private final SoundChip sound;
 	private final View adjust;
 	private final BarSign[] signs;
@@ -50,6 +52,7 @@ final class StateButtons {
 		context = bar.getContext();
 		inBar = bar.findViewById(R.id.bar_state);
 		names = bar.findViewById(R.id.bar_names);
+		line = bar.findViewById(R.id.bar_line);
 		sound = bar.findViewById(R.id.bar_sound);
 		adjust = bar.findViewById(R.id.bar_adjust);
 		signs = new BarSign[]{bar.findViewById(R.id.bar_code),
@@ -144,8 +147,8 @@ final class StateButtons {
 		if (!sound.isWanted()) {
 			return false;
 		}
-		float name = SHORT * context.getResources().getDisplayMetrics()
-				.density;
+		float name = Math.max(SHORT * context.getResources()
+				.getDisplayMetrics().density, wordOfState());
 		for (var form : SoundChip.Form.values()) {
 			if (room(bar) - sound.widthOf(form) >= name ||
 					form == SoundChip.Form.NONE) {
@@ -153,6 +156,18 @@ final class StateButtons {
 			}
 		}
 		return false;
+	}
+
+	// What the word under the name takes that says what is wrong or that it
+	// is paused. Not of any line there: the switch would come and go with
+	// each message.
+	private float wordOfState() {
+		int word = state.kind() == BarState.Kind.FAILS ? R.string.bar_fails
+				: state.kind() == BarState.Kind.PAUSED ? R.string.passes_paused
+				: 0;
+		return word == 0 ? 0 : names.getPaddingLeft() +
+				names.getPaddingRight() + (float) Math.ceil(line.getPaint()
+				.measureText(context.getString(word)));
 	}
 
 	// What the name has where the sound's switch is not there. Not asked of
