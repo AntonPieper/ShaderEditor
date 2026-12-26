@@ -368,7 +368,8 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 			}
 			// The list says one sentence, the library's sheet all of it.
 			String comment = IncludedNames.comment(lines);
-			return comment != null ? WordDocs.sentence(comment) : null;
+			return comment != null
+					? WordDocs.sentence(comment).replace("`", "") : null;
 		} catch (IOException e) {
 			return null;
 		}

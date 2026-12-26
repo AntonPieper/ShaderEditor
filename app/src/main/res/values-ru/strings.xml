@@ -1229,6 +1229,8 @@
 	<string name="library_comparing">Сравнение: %1$s…</string>
 	<string name="library_half">%1$s: изменено частично: %2$s</string>
 	<string name="library_demo">Что делает %1$s</string>
+	<string name="library_demo_live">Работает</string>
+	<string name="library_demo_touch">Работает · коснитесь</string>
 	<string name="library_community">Сообщество · в сети</string>
 	<string name="library_community_look">Посмотреть в сообществе</string>
 	<string name="library_community_none">В сообществе пока нет библиотек</string>

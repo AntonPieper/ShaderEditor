@@ -1163,6 +1163,8 @@
 	<string name="library_comparing">%1$s wird verglichen…</string>
 	<string name="library_half">%1$s wurde nur zum Teil geändert: %2$s</string>
 	<string name="library_demo">Was %1$s macht</string>
+	<string name="library_demo_live">Läuft</string>
+	<string name="library_demo_touch">Läuft · berühren</string>
 	<string name="library_community">Community · im Netz</string>
 	<string name="library_community_look">In Community nachsehen</string>
 	<string name="library_community_none">In Community gibt es noch keine Bibliotheken</string>

@@ -61,7 +61,9 @@ public final class LibrarySheet {
 				R.layout.sheet_library, null);
 		((TextView) view.findViewById(R.id.library_name)).setText(name);
 		((TextView) view.findViewById(R.id.library_from)).setText(from);
-		set(view.findViewById(R.id.library_comment), look.comment());
+		// A sheet shows no code in other letters, so no marks of it.
+		set(view.findViewById(R.id.library_comment), look.comment() == null
+				? null : look.comment().replace("`", ""));
 		LibraryAdding.Home home = look.home();
 		moves(view, home, target);
 		if (home != null) {

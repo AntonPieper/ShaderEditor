@@ -6,12 +6,15 @@ import android.content.Context;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -69,6 +72,8 @@ public final class LibraryDemo extends FrameLayout
 	private final ImageView picture;
 	@Nullable
 	private ShaderView shader;
+	@Nullable
+	private TextView live;
 	private boolean started;
 	private int slow;
 
@@ -249,11 +254,13 @@ public final class LibraryDemo extends FrameLayout
 
 			@Override
 			public void onSettled(int request, boolean drew) {
+				boolean touch = view.getEngine().hearsTouch();
 				main.post(() -> {
 					if (!drew) {
 						stop();
 					} else if (shader != null) {
 						picture.setVisibility(View.INVISIBLE);
+						live(touch);
 					}
 				});
 			}
@@ -265,6 +272,30 @@ public final class LibraryDemo extends FrameLayout
 		lifecycle(true);
 	}
 
+	// Says that what is seen runs, and where it reads a finger, that it
+	// can be touched: else a moving picture looks like any other.
+	@VisibleForTesting
+	void live(boolean touch) {
+		if (live != null) {
+			return;
+		}
+		float dp = getResources().getDisplayMetrics().density;
+		GradientDrawable back = new GradientDrawable();
+		back.setColor(0xb0000000);
+		back.setCornerRadius(12 * dp);
+		live = new TextView(getContext());
+		live.setText(touch ? R.string.library_demo_touch
+				: R.string.library_demo_live);
+		live.setTextColor(0xffffffff);
+		live.setBackground(back);
+		live.setPadding((int) (10 * dp), (int) (4 * dp), (int) (10 * dp),
+				(int) (4 * dp));
+		LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT,
+				LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+		params.setMargins((int) (8 * dp), (int) (8 * dp), 0, 0);
+		addView(live, params);
+	}
+
 	// The picture stands again.
 	private void stop() {
 		if (shader == null) {
@@ -273,6 +304,8 @@ public final class LibraryDemo extends FrameLayout
 		ShaderView view = shader;
 		shader = null;
 		picture.setVisibility(View.VISIBLE);
+		removeView(live);
+		live = null;
 		lifecycle(false);
 		view.onPause();
 		if (view.getParent() == this && isAttachedToWindow()) {
