@@ -59,6 +59,6 @@ public class CommunityShadersTest {
 		return new Index.Shader("mira/Tide", "Low tide", "", "mira", "MIT",
 				null, List.of(), null, null, new Index.Zip(
 				"https://a.test/z.zip", 1, "0".repeat(64)), 0, 0, null, "",
-				"", folder, "", List.of(), entry);
+				"", folder, "", List.of(), entry, List.of());
 	}
 }

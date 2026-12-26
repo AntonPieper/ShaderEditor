@@ -128,6 +128,14 @@ public class CommunitySearchTest extends DrawerOnScreen {
 	}
 
 	@Test
+	public void aTagOfTheListIsFound() throws IOException {
+		searching(true);
+		type("seagull");
+		until("Low tide");
+		assertFalse(names().contains("Water glass"));
+	}
+
+	@Test
 	public void withoutANetworkNothingIsAsked() throws IOException {
 		searching(false);
 		type("water");
@@ -149,8 +157,9 @@ public class CommunitySearchTest extends DrawerOnScreen {
 		byte[] bytes = (all
 				? "{\"version\":1,\"fields\":[\"id\",\"folder\"," +
 				"\"author\",\"subject\",\"zip\",\"bytes\",\"sha256\"," +
-				"\"likes\",\"name\",\"entry\"],\"shaders\":[" +
-				shader("Low tide", "a") + "," + shader("Water glass", "b") +
+				"\"likes\",\"name\",\"entry\",\"tags\"],\"shaders\":[" +
+				shader("Low tide", "a", "seagull") + "," +
+				shader("Water glass", "b", "") +
 				"]}"
 				: "{\"version\":1,\"shaders\":2}")
 				.getBytes(StandardCharsets.UTF_8);
@@ -185,9 +194,9 @@ public class CommunitySearchTest extends DrawerOnScreen {
 		};
 	}
 
-	private static String shader(String name, String hash) {
+	private static String shader(String name, String hash, String tag) {
 		return "[\"mira/" + name + "\",\"" + name + "\",\"mira\"," +
 				"\"patterns\",\"zips/x.zip\",9,\"" + hash.repeat(64) +
-				"\",1,\"" + name + "\",\"main.frag\"]";
+				"\",1,\"" + name + "\",\"main.frag\",[\"" + tag + "\"]]";
 	}
 }
