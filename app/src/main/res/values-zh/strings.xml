@@ -175,6 +175,8 @@
 	<string name="screen_in_pixels">整个画面的像素尺寸，在较小的通道中也一样</string>
 	<string name="screen_turn">屏幕旋转了几个直角：0 到 3</string>
 	<string name="is_wallpaper">着色器是否作为动态壁纸运行：1 或 0</string>
+	<string name="utc_offset">本地时间比 UTC 快的秒数，包含夏令时</string>
+	<string name="lock_screen">锁屏界面显示时为 1，否则为 0</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>
 	<string name="sound_sample">在声音着色器中是所绘块的第一个采样，在画面中是此刻听到的采样</string>

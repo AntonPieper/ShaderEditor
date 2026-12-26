@@ -94,6 +94,11 @@ public interface EngineHost {
 		return 0;
 	}
 
+	// Whether the lock screen shows; false where a host has none.
+	default boolean isLocked() {
+		return false;
+	}
+
 	// Whether the picture is drawn as a live wallpaper.
 	default boolean isWallpaper() {
 		return false;

@@ -335,6 +335,9 @@ A game drawn by a shader has its Save and Open buttons where it draws them. The 
 - `uniform vec2 screen`: the size of the whole picture in pixels, as `resolution` is in a pass of that size. A smaller pass reads here how large the picture it belongs to is.
 - `uniform int screenTurn`: how the screen is turned, Android's rotation, 0 to 3 quarter turns. Half a turn changes no size; the value changes all the same.
 - `uniform int wallpaper`: 1 as a live wallpaper, else 0.
+- `uniform int locked`: 1 while the lock screen shows, without a permission, else 0, also where a host has none. It is told when the person unlocks, and asked again when the screen turns on or off and when the picture comes into sight.
+
+**The time zone.** `uniform int utcOffset` is the seconds local time is ahead of UTC, summer time included, negative west of it; `date.w - utcOffset` is the seconds since midnight UTC (below 0 or from 86400 where UTC has another day). It changes with `date`, also when the person changes the zone while the shader runs.
 
 ## 4. Image and sampler semantics
 
@@ -501,8 +504,8 @@ Restart, successful activation of a new project revision, changed render-target 
 **A picture rests until something it reads changes.** When no pass drawn in the frames reads anything that changes by itself from frame to frame, the host asks for no frames; one comes when something it reads changes, and for what asks for one anyway (a new build, new targets, Restart, a thumbnail, a pass shown). What counts is what the linked programs use, not what the text declares. Every builtin says in `UniformTable` when it changes (`Change`), and one that says nothing changes always:
 
 - in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, what the phone plays, the motion sensors, `lastNotificationTime`, and any read of a previous picture;
-- when a second turns: `second` with `time`; `daytime` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
-- when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`, `screenTurn`;
+- when a second turns: `second` with `time`; `daytime` and `utcOffset` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
+- when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`, `screenTurn`, `locked`;
 - never while it runs: `resolution`, `screen`, `wallpaper`, `level`, `startRandom`, `canSave`.
 
 The limit, the user's else the running file's `fps`, holds for these frames too. A pass with `fps` that was not due when something changed gets another frame when it is. Where the battery is low and *Save battery* is on, a wallpaper that moves by itself stands, also when it is touched or swiped, and one that rests goes on. Held by `ChangeTest` and `RestingPictureTest`.

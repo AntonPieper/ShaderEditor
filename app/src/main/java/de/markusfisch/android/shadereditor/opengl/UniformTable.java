@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.opengl.SensorSources.Rotation;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.RotationVector;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Battery;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Clock;
+import de.markusfisch.android.shadereditor.opengl.SystemSources.LockScreen;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.MediaVolume;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Microphone;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.NightMode;
@@ -179,6 +180,13 @@ public final class UniformTable {
 			uniform("daytime", VEC3, R.string.daytime, Clock.KEY,
 					(clock, out) -> out.setVec3(clock.hour, clock.minute, clock.second))
 					.on(Change.CLOCK_SECOND),
+			// With date, so that date.w - utcOffset is UTC.
+			uniform("utcOffset", INT, R.string.utc_offset, Clock.KEY,
+					(clock, out) -> out.setInt(clock.utcOffset))
+					.on(Change.CLOCK_SECOND),
+			uniform("locked", INT, R.string.lock_screen, LockScreen.KEY,
+					(lock, out) -> out.setInt(lock.locked ? 1 : 0))
+					.on(Change.TOLD),
 			uniform("mediaVolume", FLOAT, R.string.media_volume_level, MediaVolume.KEY,
 					(volume, out) -> out.setFloat(volume.level))
 					.on(Change.CLOCK_SECOND),

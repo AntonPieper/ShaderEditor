@@ -50,6 +50,7 @@ public class PresetUniformAdapterTest {
 				"level",
 				"light",
 				"linear",
+				"locked",
 				"magnetic",
 				"mediaVolume",
 				"micAmplitude",
@@ -78,6 +79,7 @@ public class PresetUniformAdapterTest {
 				"timeDelta",
 				"touch",
 				"touchStart",
+				"utcOffset",
 				"wallpaper"), names);
 	}
 
