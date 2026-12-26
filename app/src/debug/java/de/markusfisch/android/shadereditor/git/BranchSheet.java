@@ -30,6 +30,7 @@ import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -80,7 +81,9 @@ final class BranchSheet {
 
 	private static Asked asked;
 	private static Gone gone;
-	// How long another message has, before Undo comes back.
+	// The last bar of Undo, also once dropped.
+	private static WeakReference<Snackbar> own = new WeakReference<>(null);
+	// How often it is looked for, to come back where it was replaced.
 	private static final int OTHER_MS = 4_000;
 	private static final Runnable COME_BACK = BranchSheet::comeBack;
 
@@ -489,10 +492,15 @@ final class BranchSheet {
 	}
 
 	// Undo stands until it has had its time or is swiped away: over another
-	// message, a turn and the sheet coming and going.
+	// message, a turn and the sheet coming and going. By itself it takes
+	// the place of no other that offers something, which may end with that.
 	private void offerUndo() {
 		if (gone == null || undo != null && undo.isShownOrQueued() &&
 				undoOn == sheet) {
+			return;
+		}
+		if (Message.holdsAnother(own.get())) {
+			comeBackLater();
 			return;
 		}
 		offerUndo(git.activity.getString(R.string.git_branch_deleted,
@@ -516,27 +524,29 @@ final class BranchSheet {
 					if (gone == of) {
 						gone = null;
 					}
-				} else if (event == DISMISS_EVENT_CONSECUTIVE) {
-					DrawerGit.MAIN.postDelayed(COME_BACK, OTHER_MS);
 				}
 			}
 		});
 		undo = bar;
 		undoOn = sheet;
+		own = new WeakReference<>(bar);
 		Message.hold(bar);
+		// One replaced while it waits to be shown is told nothing.
+		comeBackLater();
 	}
 
-	// Not over another message that offers something.
+	private static void comeBackLater() {
+		DrawerGit.MAIN.removeCallbacks(COME_BACK);
+		DrawerGit.MAIN.postDelayed(COME_BACK, OTHER_MS);
+	}
+
 	private static void comeBack() {
 		DrawerGit on = DrawerGit.screen;
-		if (on == null) {
+		if (on == null || gone == null) {
 			return;
 		}
-		if (Message.isHeld()) {
-			DrawerGit.MAIN.postDelayed(COME_BACK, OTHER_MS);
-		} else {
-			on.branches.offerUndo();
-		}
+		on.branches.offerUndo();
+		comeBackLater();
 	}
 
 	private void dropUndo() {
@@ -586,12 +596,15 @@ final class BranchSheet {
 			}
 		}, CommitSheet::failure, result -> {
 			changing = false;
+			// Failed, it is still to be had, also with no screen now.
+			if (result instanceof Repo.Failure) {
+				gone = of;
+			}
 			BranchSheet on = shownBy();
 			if (on == null) {
 				return;
 			}
 			if (result instanceof Repo.Failure failure) {
-				gone = of;
 				on.offerUndo(on.git.activity.getString(
 						R.string.git_undo_failed,
 						MergeSheet.reason(on.git.activity, failure)));

@@ -41,6 +41,8 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import com.google.android.material.snackbar.Snackbar;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 /** Making and changing branches by the sheet. */
@@ -111,6 +113,12 @@ public class BranchScreenTest {
 			until("no merge", () -> git.merge.dialog == null);
 		}
 		git.destroy();
+		// What is open belongs to the process too, and would open again
+		// in a later test.
+		for (String name : List.of("shown", "naming", "refused", "asked",
+				"gone")) {
+			ReflectionHelpers.setStaticField(BranchSheet.class, name, null);
+		}
 	}
 
 	@Test
@@ -248,6 +256,26 @@ public class BranchScreenTest {
 			return said != null && said.getText().toString()
 					.equals("glow deleted");
 		});
+	}
+
+	@Test
+	public void undoWaitsForAnotherThatOffersSomething() throws Exception {
+		open("sky");
+		ReflectionHelpers.callInstanceMethod(git.branches, "remove",
+				ReflectionHelpers.ClassParameter.from(String.class, "sky"),
+				ReflectionHelpers.ClassParameter.from(String.class, "glow"));
+		until("gone", () -> rows().equals(List.of("main")));
+		Snackbar other = Snackbar.make(
+				activity.findViewById(android.R.id.content), "kept",
+				Snackbar.LENGTH_LONG);
+		other.setAction("Undo", v -> {
+		});
+		Message.hold(other);
+		Message.letGo();
+
+		ReflectionHelpers.callInstanceMethod(git.branches, "show");
+
+		assertTrue(other.isShownOrQueued());
 	}
 
 	private View undoIn(View root) {
