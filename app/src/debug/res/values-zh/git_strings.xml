@@ -192,6 +192,7 @@
 	<string name="git_line">第 %1$d 行：%2$s</string>
 	<string name="git_reading">正在读取 %s…</string>
 	<string name="git_show">显示更改</string>
+	<string name="git_changes_in">%1$s 的更改，%2$s</string>
 	<string name="git_commits_more">提交记录…</string>
 	<string name="git_commits">提交记录</string>
 	<string name="git_commits_of">%1$s，%2$s</string>

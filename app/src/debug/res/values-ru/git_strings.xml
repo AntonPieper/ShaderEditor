@@ -225,6 +225,7 @@
 	<string name="git_line">строка %1$d: %2$s</string>
 	<string name="git_reading">Читаю %s…</string>
 	<string name="git_show">Показать изменения</string>
+	<string name="git_changes_in">Изменения в %1$s, %2$s</string>
 	<string name="git_commits_more">Коммиты…</string>
 	<string name="git_commits">Коммиты</string>
 	<string name="git_commits_of">%1$s, %2$s</string>
