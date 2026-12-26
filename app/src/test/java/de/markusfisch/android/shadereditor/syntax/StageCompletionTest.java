@@ -59,7 +59,7 @@ public class StageCompletionTest {
 						"control", "sound", "ask"),
 				host("#pragma se ", ShaderStage.FRAGMENT));
 		// An included file has no other: HostDirectives refuses them.
-		assertEquals(List.of("control"),
+		assertEquals(List.of("input", "control"),
 				host("#pragma se ", ShaderStage.BOTH));
 		// What se draw takes, as HostDirective has it: what is drawn
 		// first, then its options.

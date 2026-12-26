@@ -57,7 +57,8 @@ public final class EditorLanguage {
 	}
 
 	// A file a line of a file names.
-	record Named(ProjectPath path, int line, boolean library) {
+	record Named(ProjectPath path, int line, boolean library,
+			boolean include) {
 	}
 
 	// What it includes and the files it reads as passes; none for a
@@ -71,7 +72,19 @@ public final class EditorLanguage {
 		return named;
 	}
 
-	// The same, each with the line of file, from 1, that names it.
+	/** The files a GLSL file includes, by its text. */
+	public static List<ProjectPath> includes(ProjectPath file, Text text,
+			ProjectFiles files) {
+		List<ProjectPath> includes = new ArrayList<>();
+		for (Named one : namedAt(ShaderLanguage.GLSL, file, text, files)) {
+			if (one.include()) {
+				includes.add(one.path());
+			}
+		}
+		return includes;
+	}
+
+	// The same as named, each with the line of file, from 1, that names it.
 	// files: where a <...> line finds the project folder of file.
 	static List<Named> namedAt(ShaderLanguage language, ProjectPath file,
 			Text text, ProjectFiles files) {
@@ -125,11 +138,12 @@ public final class EditorLanguage {
 				for (ProjectPath each : HostDirective.parse(argument,
 						new SourceLocation(file, directive.line(), null))
 						.paths()) {
-					named.add(new Named(each, directive.line(), false));
+					named.add(new Named(each, directive.line(), false,
+							false));
 				}
 			}
 			if (path != null) {
-				named.add(new Named(path, directive.line(), library));
+				named.add(new Named(path, directive.line(), library, true));
 			}
 		}
 		return named;
