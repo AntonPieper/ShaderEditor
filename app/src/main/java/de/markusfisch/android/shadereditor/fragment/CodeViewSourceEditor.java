@@ -1431,8 +1431,9 @@ final class CodeViewSourceEditor {
 		}
 	};
 
-	// How to describe the function the selection is in, or its name when
-	// named; null for none, and while the analysis is of an older text.
+	// How to describe the function the selection is in, or in whose doc
+	// comment, or its name when named; null for none, and while the analysis
+	// is of an older text.
 	@Nullable
 	private FunctionDoc functionDoc(boolean named) {
 		Analysis analysis = view.getAnalysis();

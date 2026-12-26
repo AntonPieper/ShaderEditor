@@ -18,6 +18,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.io.IOException;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
@@ -158,8 +159,11 @@ public final class ReadmeSheet {
 		return dialog.isShowing() ? dialog.onSaveInstanceState() : null;
 	}
 
-	/** Shows it as it was saved. */
+	/** Shows it as it was saved, at once: it was there. */
 	public void restore(@NonNull Bundle state) {
+		Objects.requireNonNull(dialog.getWindow()).setWindowAnimations(
+				R.style.Animation_ShaderEditor_SheetStands);
+		// Which shows it, as it was showing.
 		dialog.onRestoreInstanceState(state);
 	}
 }

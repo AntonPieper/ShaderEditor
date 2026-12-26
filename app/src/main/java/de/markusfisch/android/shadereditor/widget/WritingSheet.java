@@ -194,6 +194,10 @@ public final class WritingSheet {
 	public void show(@Nullable Boolean keyboard) {
 		Window window = Objects.requireNonNull(dialog.getWindow());
 		boolean closed = keyboard != null && !keyboard;
+		if (keyboard != null) {
+			window.setWindowAnimations(
+					R.style.Animation_ShaderEditor_SheetStands);
+		}
 		if (closed) {
 			window.setSoftInputMode(
 					WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);

@@ -298,11 +298,12 @@ final class Describing {
 			this.title = title;
 			// Only a README's intro: all of it is the README.
 			showSheet(description.comments().isEmpty() &&
-					description.readme() != null);
+					description.readme() != null, null);
 		}
 	}
 
-	private void showSheet(boolean readme) {
+	// shown is what was saved of it, null for a new one.
+	private void showSheet(boolean readme, @Nullable Bundle shown) {
 		Of of = host.described();
 		Description description = about();
 		if (of == null || description == null ||
@@ -347,7 +348,11 @@ final class Describing {
 				}
 			});
 		}
-		sheet.show();
+		if (shown == null) {
+			sheet.show();
+		} else {
+			sheet.restore(shown);
+		}
 	}
 
 	/** Whether the open file is one to describe. */
@@ -387,7 +392,7 @@ final class Describing {
 		// Of the text as it is now; what was read may be of one before.
 		int comments = Writing.ranges(document.text().toString()).size();
 		if (comments > 1) {
-			showSheet(false);
+			showSheet(false, null);
 		} else {
 			write(comments - 1, -1);
 		}
@@ -660,7 +665,7 @@ final class Describing {
 				if (!onReadme && description.readme() != null &&
 						at.equals(beside(of.file().getPath(),
 								description.readme()))) {
-					showSheet(true);
+					showSheet(true, null);
 				} else {
 					leave(() -> host.openLinked(at));
 				}
@@ -719,11 +724,7 @@ final class Describing {
 			return;
 		}
 		title = Objects.requireNonNull(state.getString(TITLE));
-		showSheet(state.getBoolean(README));
-		Bundle shown = state.getBundle(SHEET);
-		if (sheet != null && shown != null) {
-			sheet.restore(shown);
-		}
+		showSheet(state.getBoolean(README), state.getBundle(SHEET));
 	}
 
 	/** The screen goes: no window is left behind. */

@@ -260,6 +260,33 @@ public class WritingSheetTest {
 		assertTrue(code(), code().contains("///   - kept  as it is\n"));
 	}
 
+	// Made anew, what was there stands at once: the sheet that reads and the
+	// one that writes over it.
+	@Test
+	public void aTurnBringsNoSheetInAnew() {
+		openSheetOf("two.frag");
+		change();
+		touch(row("Second one."), 1);
+		settle();
+		assertTrue(slidesIn(writing()));
+		screen.recreate();
+		settle();
+		assertFalse(slidesIn(writing()));
+		int shown = 0;
+		for (android.app.Dialog dialog : ShadowDialog.getShownDialogs()) {
+			if (dialog.isShowing()) {
+				assertFalse(slidesIn(dialog));
+				++shown;
+			}
+		}
+		assertEquals(2, shown);
+	}
+
+	private static boolean slidesIn(android.app.Dialog dialog) {
+		return dialog.getWindow().getAttributes().windowAnimations !=
+				R.style.Animation_ShaderEditor_SheetStands;
+	}
+
 	@Test
 	@Config(sdk = {23, 35})
 	public void aTurnKeepsTheKeyboard() {
