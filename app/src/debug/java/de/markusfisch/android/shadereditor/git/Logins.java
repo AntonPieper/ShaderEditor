@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import android.content.Context;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
@@ -14,7 +15,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.crypto.Cipher;
@@ -30,13 +33,43 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 final class Logins {
 	private static final String STORE = "AndroidKeyStore";
-	private static final String ALIAS = "git sign-in";
+	static final String ALIAS = "git sign-in";
 	private static final String CIPHER = "AES/GCM/NoPadding";
 
 	private final File file;
 
 	Logins(File file) {
 		this.file = file;
+	}
+
+	/** The store of the app, which no backup takes. */
+	static Logins in(Context context) {
+		return new Logins(new File(context.getNoBackupFilesDir(),
+				"git-logins"));
+	}
+
+	/** All that are kept, in the order they came. */
+	List<Login> all() {
+		synchronized (Logins.class) {
+			return new ArrayList<>(read().values());
+		}
+	}
+
+	/** Sign out: the one for origin is kept no more. */
+	void forget(String origin) {
+		synchronized (Logins.class) {
+			Map<String, Login> all = read();
+			if (all.remove(origin) == null) {
+				return;
+			}
+			try {
+				write(all);
+			} catch (IOException | GeneralSecurityException |
+					RuntimeException e) {
+				// Better none than one that was to go.
+				file.delete();
+			}
+		}
 	}
 
 	/** The one kept for the host at origin, or null. */

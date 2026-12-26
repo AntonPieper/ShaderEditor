@@ -18,9 +18,11 @@ import java.security.SecureRandom;
 import java.security.Security;
 import java.security.cert.Certificate;
 import java.security.spec.AlgorithmParameterSpec;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -204,7 +206,9 @@ public final class FakeKeyStore extends ExternalResource {
 
 		@Override
 		public Enumeration<String> engineAliases() {
-			return Collections.enumeration(KEYS.keySet());
+			List<String> aliases = new ArrayList<>(KEYS.keySet());
+			aliases.addAll(SECRETS.keySet());
+			return Collections.enumeration(aliases);
 		}
 
 		@Override
