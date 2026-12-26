@@ -11,6 +11,9 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
+import de.markusfisch.android.shadereditor.project.ExamplesTest;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -185,7 +188,8 @@ public class UpdatingLibraryTest {
 			asked.add(id + " above " + above);
 			waits = () -> done.done(site, down);
 			return () -> asked.add("ended");
-		});
+		}, new DirectoryProjectFiles(new File(
+				ExamplesTest.folder().getParentFile(), "libraries")));
 	}
 
 	// Without room, nothing can be written.
@@ -246,6 +250,47 @@ public class UpdatingLibraryTest {
 		undo.run();
 		run();
 		assertEquals(2, told.size());
+	}
+
+	// An older version of one the app brings, changed by the user: the app
+	// asks nobody, says so, and takes it back.
+	@Test
+	public void aBundledOneIsUpdatedWithoutTheSiteAndSaysWhatWasChanged()
+			throws Exception {
+		ProjectPath mine = ProjectPath.of("Sunset/lib/noise/noise.glsl");
+		String wrote = "float hash21(vec2 p) { return 0.5; }\n";
+		assertTrue(new File(root, "Sunset/lib/noise").mkdir());
+		Files.write(new File(root, mine.toString()).toPath(),
+				wrote.getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(root, manifest.toString()).toPath(),
+				"{\"libraries\": {\"noise\": \"shadereditor/noise@1\"}}\n"
+						.getBytes(StandardCharsets.UTF_8));
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertEquals(List.of("show Sunset"), told);
+		assertEquals(List.of(), asked);
+		assertEquals(Set.of("noise.glsl"), compared.yours());
+		chosen.apply(compared.take(), false);
+		run();
+		assertTrue(disk.stored(mine.toString()).contains("LIB_NOISE"));
+		assertTrue(disk.stored(manifest.toString())
+				.contains("shadereditor/noise@2"));
+		undo.run();
+		run();
+		assertEquals(wrote, disk.stored(mine.toString()));
+		assertTrue(disk.stored(manifest.toString())
+				.contains("shadereditor/noise@1"));
+	}
+
+	@Test
+	public void aBundledVersionOfANewerAppIsNotPutBack() throws Exception {
+		Files.write(new File(root, manifest.toString()).toPath(),
+				"{\"libraries\": {\"glow\": \"shadereditor/glow@99\"}}\n"
+						.getBytes(StandardCharsets.UTF_8));
+		updating.compare("key", copy, asker);
+		run();
+		assertEquals(1, told.size());
+		assertEquals(OLD, disk.stored(file.toString()));
 	}
 
 	@Test

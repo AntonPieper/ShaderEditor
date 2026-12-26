@@ -1097,6 +1097,7 @@
 	<string name="library_file_changes">將變更</string>
 	<string name="library_file_new">新增</string>
 	<string name="library_file_goes">將移除</string>
+	<string name="library_file_yours">你改過它，你的改動會移除</string>
 	<string name="library_keep">同時保留舊檔案</string>
 	<string name="library_keep_in">在 %1$s 中</string>
 	<string name="library_where">%1$s 現在在哪裡？</string>

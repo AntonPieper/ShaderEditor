@@ -190,12 +190,16 @@ public final class LibraryUpdateSheet {
 		files.removeAllViews();
 		for (Map.Entry<String, LibraryUpdate.State> file :
 				side.files().entrySet()) {
-			row(files, R.drawable.ic_code, lines(file.getKey(),
-					context.getString(switch (file.getValue()) {
-						case CHANGES -> R.string.library_file_changes;
-						case NEW -> R.string.library_file_new;
-						case GOES -> R.string.library_file_goes;
-					})));
+			// What the user wrote into a copy is told before it goes.
+			boolean yours = compared.yours().contains(file.getKey());
+			row(files, yours ? R.drawable.ic_warning : R.drawable.ic_code,
+					lines(file.getKey(), context.getString(yours
+							? R.string.library_file_yours
+							: switch (file.getValue()) {
+								case CHANGES -> R.string.library_file_changes;
+								case NEW -> R.string.library_file_new;
+								case GOES -> R.string.library_file_goes;
+							})));
 		}
 		if (!side.needed().isEmpty()) {
 			row(files, R.drawable.ic_package, lines(

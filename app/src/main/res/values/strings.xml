@@ -1154,6 +1154,7 @@
 	<string name="library_file_changes">changes</string>
 	<string name="library_file_new">new</string>
 	<string name="library_file_goes">goes</string>
+	<string name="library_file_yours">you changed it, your changes go</string>
 	<string name="library_keep">Keep the old files too</string>
 	<string name="library_keep_in">in %1$s</string>
 	<string name="library_where">Where is %1$s now?</string>

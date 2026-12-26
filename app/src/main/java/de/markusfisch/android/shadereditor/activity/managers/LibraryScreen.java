@@ -48,6 +48,8 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -833,7 +835,8 @@ public final class LibraryScreen implements ShaderScreen {
 						// Not the screen's, whose tasks go with it.
 						new Handler(Looper.getMainLooper()).post(task);
 					}
-				}, community);
+				}, community, AssetProjectFiles.of(activity.getAssets(),
+						LibraryAdding.BUNDLED));
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
 				files::file, addingLibrary, community, this::holdCode);
 		movingToLibrary = new MovingToLibrary(activity, holds, files::key,
