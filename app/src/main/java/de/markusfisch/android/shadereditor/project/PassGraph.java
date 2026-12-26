@@ -178,7 +178,59 @@ final class PassGraph {
 		graph.collectControls(graph.sound, seen);
 		graph.findSizes();
 		graph.validate();
+		graph.sayAtTheInclude();
 		return graph;
+	}
+
+	// What is wrong with a line a library brought is told where the user
+	// wrote the include, and names the library's line.
+	private void sayAtTheInclude() {
+		Map<String, SourceLocation> includes = new HashMap<>();
+		for (Node node : all()) {
+			for (PassSource pass : new PassSource[]{node.source, node.vertex}) {
+				if (pass != null) {
+					findBrought(pass, includes);
+				}
+			}
+		}
+		for (int i = 0; i < diagnostics.size(); ++i) {
+			ProjectDiagnostic problem = diagnostics.get(i);
+			SourceLocation at = includes.get(
+					problem.file() + ":" + problem.line());
+			if (at != null) {
+				diagnostics.set(i, new ProjectDiagnostic(problem.severity(),
+						Said.of(Said.Kind.NAMED,
+								problem.file() + ":" + problem.line(),
+								problem.said()),
+						at.file(), at.line()));
+			}
+		}
+	}
+
+	// Of each input line in a file of lib/, the include the user wrote.
+	private static void findBrought(PassSource pass,
+			Map<String, SourceLocation> includes) {
+		Set<String> lines = new HashSet<>();
+		for (HostDirective.Input input : pass.inputs()) {
+			lines.add(input.file() + ":" + input.line());
+		}
+		for (SourceLocation at : pass.sourceMap().lines()) {
+			String line = at.file() + ":" + at.line();
+			if (at.includedFrom() == null || !lines.contains(line)) {
+				continue;
+			}
+			SourceLocation site = at;
+			while (site != null && isInLib(site.file())) {
+				site = site.includedFrom();
+			}
+			if (site != null && site != at) {
+				includes.put(line, site);
+			}
+		}
+	}
+
+	private static boolean isInLib(ProjectPath file) {
+		return ("/" + file).contains("/lib/");
 	}
 
 	// A size is said by the text of the file it names, so that alone is

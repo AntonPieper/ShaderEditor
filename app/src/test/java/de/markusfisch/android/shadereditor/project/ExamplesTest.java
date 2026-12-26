@@ -6,7 +6,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
@@ -27,6 +29,9 @@ import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 
 public class ExamplesTest {
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
+
 	/** The folder of the bundled examples, as the app opens it. */
 	public static File folder() {
 		String relative = "src/debug/assets/examples";
@@ -160,11 +165,18 @@ public class ExamplesTest {
 		}
 	}
 
+	// What a user includes is pure but for reading a sampler it is given;
+	// the code of a library's own pass may bring uniforms, and says so.
 	@Test
 	public void theLibrariesArePureAndUsed() throws IOException {
 		List<File> files = new ArrayList<>();
+		Set<File> included = new HashSet<>();
 		for (File library : libraries()) {
-			files.add(new File(library, library.getName() + ".glsl"));
+			included.add(new File(library, library.getName() + ".glsl"));
+			File[] code = library.listFiles(
+					(dir, name) -> name.endsWith(".glsl"));
+			assertNotNull(code);
+			files.addAll(Arrays.asList(code));
 		}
 		StringBuilder examples = new StringBuilder();
 		for (ProjectPath shader : shaders()) {
@@ -189,7 +201,9 @@ public class ExamplesTest {
 		for (File file : files) {
 			String text = text(file);
 			String code = text.replaceAll("//[^\\n]*", "");
-			assertFalse(file.getName(), impure.matcher(code).find());
+			if (included.contains(file)) {
+				assertFalse(file.getName(), impure.matcher(code).find());
+			}
 			assertTrue(file.getName(), code.trim().startsWith("#ifndef"));
 			Matcher m = function.matcher(code);
 			while (m.find()) {
@@ -199,6 +213,30 @@ public class ExamplesTest {
 								.matcher(examples).find());
 			}
 		}
+	}
+
+	// The pass no example reads, as the line of its comment reads it.
+	@Test
+	public void theReadyPassOfDragBuilds() throws IOException {
+		File project = temp.newFolder();
+		File lib = new File(project, "lib/drag");
+		assertTrue(lib.mkdirs());
+		for (File file : new File(folder().getParentFile(), "libraries/drag")
+				.listFiles((dir, name) -> !name.endsWith(".json"))) {
+			Files.copy(file.toPath(), new File(lib, file.getName()).toPath());
+		}
+		Files.write(new File(project, "main.frag").toPath(), ("precision mediump float;\n" +
+				"#pragma se input \"lib/drag/drag.frag\"\n" +
+				"uniform sampler2D drag;\n" +
+				"#include <drag/drag.glsl>\n" +
+				"void main() { gl_FragColor = vec4(dragged(drag), 0.0, 1.0); }\n")
+				.getBytes(StandardCharsets.UTF_8));
+		Preparation preparation = Preparation.prepare(
+				new DirectoryProjectFiles(project),
+				ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+				BuiltinNames.ALL);
+		assertEquals(List.of(), preparation.diagnostics());
+		assertNotNull(preparation.plan());
 	}
 
 	/** The folder of the pictures of the examples that exist only here. */
@@ -389,7 +427,8 @@ public class ExamplesTest {
 		boolean hasMain = new File(dir, "main.frag").isFile();
 		for (File file : files) {
 			String name = file.getName();
-			if (file.isDirectory()) {
+			// The passes of a library are no shaders of their own.
+			if (file.isDirectory() && !name.equals("lib")) {
 				collect(file, prefix + name + "/", shaders);
 			} else if (name.endsWith(".frag") &&
 					(!hasMain || name.equals("main.frag"))) {
