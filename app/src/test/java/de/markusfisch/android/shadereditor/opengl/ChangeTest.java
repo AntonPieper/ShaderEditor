@@ -138,4 +138,18 @@ public class ChangeTest {
 		assertEquals(expected, Change.next(Set.of(read), NOW, 7.25f,
 				1_800_000_000_400L, 1));
 	}
+
+	// Asked for as a list, a sensor counts as from a hand as its uniform.
+	@Test
+	public void anAskedSensorIsFromAHandAsItsUniformIs() {
+		for (String type : new String[]{"light", "proximity", "pressure"}) {
+			assertEquals(type, Change.SENSED,
+					SensorList.change("android.sensor." + type));
+		}
+		assertEquals(Change.TOLD,
+				SensorList.change("android.sensor.gyroscope"));
+		assertFalse(Change.TOLD.fromHand());
+		assertTrue(Change.SENSED.fromHand());
+		assertTrue(Change.TOUCH.fromHand());
+	}
 }

@@ -454,7 +454,10 @@ public class SensorSourcesTest {
 				.entrySet()) {
 			var device = new Device(sensor.getValue());
 			int[] told = new int[1];
-			device.sources.setOnChange(() -> ++told[0]);
+			device.sources.setOnChange(change -> {
+				assertEquals(Change.SENSED, change);
+				++told[0];
+			});
 			device.link(sensor.getKey());
 			var listener = (AbstractListener) device.listeners.get(sensor.getValue());
 			// Android gives more values than the sensor has.

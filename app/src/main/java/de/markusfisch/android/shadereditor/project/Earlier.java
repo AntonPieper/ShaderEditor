@@ -1,8 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -30,7 +28,6 @@ final class Earlier {
 	private static final double YOUNG_S = 32;
 	// What was gone back from once stands as if it had ten minutes.
 	private static final double LEFT_S = 600;
-	private static final int VERSION = 1;
 
 	/**
 	 * One picture: its values, and common, what was shared then, only of one
@@ -166,6 +163,11 @@ final class Earlier {
 		}
 	}
 
+	/** Drops the one that is missed least, also what thin() never does. */
+	Shot dropWeakest(long now) {
+		return shots.remove(Math.max(0, weakest(shots, run, now)));
+	}
+
 	interface Length {
 		long of(KeptStore.Value value);
 	}
@@ -231,14 +233,7 @@ final class Earlier {
 
 	static Earlier parse(byte[] bytes) {
 		var earlier = new Earlier();
-		try (var in = new DataInputStream(new ByteArrayInputStream(bytes))) {
-			String said = in.readUTF();
-			byte[] body = StateFile.read(in, in.available());
-			var data = new DataInputStream(new ByteArrayInputStream(body));
-			if (!said.equals(ProjectFiles.revision(body)) ||
-					data.readInt() != VERSION) {
-				return earlier;
-			}
+		try (var data = KeptStore.opened(bytes)) {
 			earlier.when = data.readLong();
 			earlier.run = data.readLong();
 			earlier.took = data.readBoolean();
@@ -251,8 +246,9 @@ final class Earlier {
 				long quiet = data.readLong();
 				boolean left = data.readBoolean();
 				boolean was = data.readBoolean();
-				var values = values(data);
-				var common = data.readBoolean() ? values(data) : null;
+				var values = KeptStore.values(data);
+				var common = data.readBoolean() ? KeptStore.values(data)
+						: null;
 				var shot = new Shot(id, when, run, stood, quiet, left, values,
 						common);
 				shot.was = was;
@@ -264,17 +260,9 @@ final class Earlier {
 		}
 	}
 
-	private static Map<String, KeptStore.Value> values(DataInputStream data)
-			throws IOException {
-		byte[] list = new byte[data.readInt()];
-		data.readFully(list);
-		return KeptStore.parse(list).values();
-	}
-
 	byte[] serialize() throws IOException {
 		var body = new ByteArrayOutputStream();
 		var data = new DataOutputStream(body);
-		data.writeInt(VERSION);
 		data.writeLong(when);
 		data.writeLong(run);
 		data.writeBoolean(took);
@@ -288,23 +276,12 @@ final class Earlier {
 			data.writeLong(shot.quiet);
 			data.writeBoolean(shot.left);
 			data.writeBoolean(shot.was);
-			write(data, shot.values);
+			KeptStore.write(data, shot.values);
 			data.writeBoolean(shot.common != null);
 			if (shot.common != null) {
-				write(data, shot.common);
+				KeptStore.write(data, shot.common);
 			}
 		}
-		var file = new ByteArrayOutputStream();
-		var out = new DataOutputStream(file);
-		out.writeUTF(ProjectFiles.revision(body.toByteArray()));
-		body.writeTo(out);
-		return file.toByteArray();
-	}
-
-	private static void write(DataOutputStream data,
-			Map<String, KeptStore.Value> values) throws IOException {
-		byte[] list = KeptStore.serialize(values);
-		data.writeInt(list.length);
-		data.write(list);
+		return KeptStore.sealed(body);
 	}
 }

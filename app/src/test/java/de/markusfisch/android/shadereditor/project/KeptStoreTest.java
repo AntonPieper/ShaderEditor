@@ -299,6 +299,162 @@ public class KeptStoreTest {
 		assertValues(3, 4, POND);
 	}
 
+	// A full storage: the past goes, one by one and what was left last, until
+	// what runs has room. The storage is played: the new picture has none
+	// until so many of the old ones are gone.
+	@Test
+	public void thePastMakesRoomForWhatRuns() throws IOException {
+		write(POND, values(1, 1));
+		kept.leave(kept.open(POND), false);
+		for (int i = 2; i < 6; ++i) {
+			write(POND, values(1, i));
+		}
+		write(LAKE, values(1, 8));
+		write(LAKE, values(1, 9));
+		File place = place(POND);
+		int before = contents(place);
+		File inTheWay = inTheWay(place, sand(7));
+		var full = new KeptStore(store.folder(), store, there -> {
+			// Asked before each one goes: there is room after the second.
+			if (contents(place) == before - 1) {
+				ShaderPlaces.delete(inTheWay);
+			}
+			return true;
+		});
+		full.write(full.open(POND), stored(values(1, 7)),
+				bytes(values(1, 7)));
+		assertValues(1, 7, POND);
+		// Those that went are not told of anymore.
+		var pictures = kept.earlier(kept.open(POND));
+		assertEquals(3, pictures.size());
+		assertTrue(pictures.get(2).left());
+		for (var picture : pictures) {
+			for (var value : picture.values().values()) {
+				assertNotNull(kept.bytes(kept.open(POND), value));
+			}
+		}
+		assertEquals(1, kept.earlier(kept.open(LAKE)).size());
+
+		// Then the ones of the folder's other shaders.
+		File again = inTheWay(place, sand(6));
+		var fuller = new KeptStore(store.folder(), store, there -> {
+			// Only what runs is left here.
+			if (contents(place) == 2) {
+				ShaderPlaces.delete(again);
+			}
+			return true;
+		});
+		fuller.write(fuller.open(POND), stored(values(1, 6)),
+				bytes(values(1, 6)));
+		assertValues(1, 6, POND);
+		assertValues(1, 9, LAKE);
+		assertTrue(kept.earlier(kept.open(LAKE)).isEmpty());
+	}
+
+	// Drawn as it was once: what the past alone holds of it is needed now.
+	@Test
+	public void roomIsNotMadeOfWhatRunsNeeds() throws IOException {
+		write(POND, values(1, 1));
+		write(POND, values(2, 2));
+		write(POND, values(3, 3));
+		File inTheWay = inTheWay(place(POND), sand(7));
+		var full = new KeptStore(store.folder(), store, there -> {
+			// All that may go is gone: the sands 1 and 2, the score 2.
+			if (contents(place(POND)) == 4) {
+				ShaderPlaces.delete(inTheWay);
+			}
+			return true;
+		});
+		full.write(full.open(POND), stored(values(1, 7)),
+				bytes(values(9, 7)));
+		assertValues(1, 7, POND);
+	}
+
+	// What fails for another reason costs no past.
+	@Test
+	public void onlyAFullStorageCostsThePast() throws IOException {
+		write(POND, values(1, 1));
+		write(POND, values(1, 2));
+		inTheWay(place(POND), sand(7));
+		var free = new KeptStore(store.folder(), store, there -> false);
+		assertThrows(IOException.class, () -> free.write(free.open(POND),
+				stored(values(1, 7)), bytes(values(1, 7))));
+		assertValues(1, 2, POND);
+		assertEquals(1, kept.earlier(kept.open(POND)).size());
+	}
+
+	// The first picture after a Restart has its own time, not the Restart's.
+	@Test
+	public void theFirstPictureAfterARestartHasItsTime() throws IOException {
+		var shader = kept.open(POND);
+		write(POND, values(1, 1));
+		kept.leave(shader, false);
+		long now = System.currentTimeMillis() + 600_000;
+		for (int i = 2; i < 4; ++i) {
+			kept.write(shader, stored(values(1, i)), bytes(values(1, i)),
+					new KeptStore.Since(now + i, 1000, 0, 0));
+		}
+		assertEquals(now + 2, kept.earlier(shader).get(0).when());
+	}
+
+	// Of another version, or damaged: no past, and the next write goes on.
+	@Test
+	public void aDamagedPastCostsOnlyItself() throws IOException {
+		write(POND, values(1, 1));
+		write(POND, values(1, 2));
+		File earlier = new File(place(POND), "earlier");
+		byte[] whole = Files.readAllBytes(earlier.toPath());
+		for (int length : new int[]{0, 1, 80, whole.length - 1}) {
+			Files.write(earlier.toPath(), Arrays.copyOf(whole, length));
+			assertTrue(kept.earlier(kept.open(POND)).isEmpty());
+			assertValues(1, 2, POND);
+		}
+		write(POND, values(1, 3));
+		assertValues(1, 3, POND);
+		assertEquals(1, kept.earlier(kept.open(POND)).size());
+	}
+
+	private static File inTheWay(File place, byte[] of) {
+		File file = new File(place, KeptStore.Value.of(of).content() + ".tmp");
+		assertTrue(new File(file, "x").mkdirs());
+		return file;
+	}
+
+	private File place(ProjectPath shader) {
+		for (File place : new File(folder.getRoot(), KeptStore.FOLDER)
+				.listFiles()) {
+			if (shader.equals(ShaderPlaces.shader(place))) {
+				return place;
+			}
+		}
+		throw new AssertionError(shader);
+	}
+
+	private static Map<String, KeptStore.Value> stored(
+			Map<String, byte[]> values) {
+		var stored = new LinkedHashMap<String, KeptStore.Value>();
+		for (var value : values.entrySet()) {
+			stored.put(value.getKey(), KeptStore.Value.of(value.getValue()));
+		}
+		return stored;
+	}
+
+	private static KeptStore.Bytes bytes(Map<String, byte[]> values) {
+		return value -> {
+			for (byte[] bytes : values.values()) {
+				if (KeptStore.Value.of(bytes).equals(value)) {
+					return bytes;
+				}
+			}
+			return null;
+		};
+	}
+
+	private static int contents(File place) {
+		return place.list((folder, name) -> name.startsWith("p-") &&
+				!name.endsWith(".tmp")).length;
+	}
+
 	// A clock set back: nothing stood for less than no time.
 	@Test
 	public void aClockSetBackStandsForNothing() throws IOException {

@@ -464,8 +464,7 @@ public final class ShaderEngine {
 		timer = new PassTimer(device);
 		look = new KeepLook(device);
 		sources = new UniformSources(host);
-		sources.setOnChange(() -> changed(Change.TOLD));
-		sources.setOnSensed(() -> changed(Change.SENSED));
+		sources.setOnChange(this::changed);
 		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
 				this::requestRender, why -> {

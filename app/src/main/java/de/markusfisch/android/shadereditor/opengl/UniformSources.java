@@ -16,6 +16,10 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
 
 final class UniformSources {
+	interface OnChange {
+		void changed(@NonNull Change change);
+	}
+
 	private final Map<UniformSource.Key<?>, UniformSource> byKey = new HashMap<>();
 	private final ArrayList<UniformSource> running = new ArrayList<>();
 	// What the running sources cannot provide on this host.
@@ -31,9 +35,7 @@ final class UniformSources {
 	@Nullable
 	private CameraSource.Binding cameraBinding;
 	@Nullable
-	private volatile Runnable onChange;
-	@Nullable
-	private volatile Runnable onSensed;
+	private volatile OnChange onChange;
 	// The motion sensors, which rest while the host draws on demand.
 	private final ArrayList<AbstractListener> motion = new ArrayList<>();
 	// The microphone, which rests then too, and while the picture is paused,
@@ -150,14 +152,8 @@ final class UniformSources {
 		return diagnostics;
 	}
 
-	void setOnChange(@Nullable Runnable onChange) {
+	void setOnChange(@Nullable OnChange onChange) {
 		this.onChange = onChange;
-	}
-
-	// For what changes of a sensor a hand moves in front of; else as
-	// onChange.
-	void setOnSensed(@Nullable Runnable onSensed) {
-		this.onSensed = onSensed;
 	}
 
 	// A source of motion tells its listener, which then rests and wakes
@@ -292,18 +288,14 @@ final class UniformSources {
 	// Any thread. A running source has a new value for the next frame,
 	// which comes for it where the picture rests.
 	void changed() {
-		var told = onChange;
-		if (told != null) {
-			told.run();
-		}
+		changed(Change.TOLD);
 	}
 
-	void sensed() {
-		var told = onSensed;
+	// change: TOLD, or SENSED for what a hand moves in front of.
+	void changed(@NonNull Change change) {
+		var told = onChange;
 		if (told != null) {
-			told.run();
-		} else {
-			changed();
+			told.changed(change);
 		}
 	}
 

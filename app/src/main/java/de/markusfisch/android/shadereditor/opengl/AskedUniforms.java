@@ -45,7 +45,8 @@ final class AskedUniforms {
 			@NonNull HostDirective.Ask ask, int size) {
 		var listed = new Listed(ask, size);
 		var key = ask.isTouches() ? null : new SensorList.Key(ask.what());
-		var change = ask.isTouches() ? Change.TOUCH : Change.TOLD;
+		var change = ask.isTouches() ? Change.TOUCH
+				: SensorList.change(ask.what());
 		table.add(UniformDef.<SensorList>asked(ask.uniform(), GlslType.VEC4,
 				ask.isList() ? size : 0, key, (source, in, out) -> {
 					var reader = listed.read(source, in, out);

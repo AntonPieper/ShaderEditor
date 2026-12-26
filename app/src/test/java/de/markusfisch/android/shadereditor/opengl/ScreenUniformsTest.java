@@ -134,7 +134,7 @@ public class ScreenUniformsTest {
 		var host = new Host();
 		var sources = new UniformSources(host);
 		var asked = new int[1];
-		sources.setOnChange(() -> ++asked[0]);
+		sources.setOnChange(change -> ++asked[0]);
 		var screen = sources.start(SystemSources.Screen.KEY);
 		assertEquals(Surface.ROTATION_90, screen.turn);
 
