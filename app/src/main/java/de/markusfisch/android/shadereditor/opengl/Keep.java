@@ -101,9 +101,9 @@ public final class Keep {
 		}
 	}
 
-	// What delete() took, for restore(): the state that ran then, the one
-	// that runs since, and whether that was begun for it.
-	public record Deleted(int number, int ran, int instead, boolean begun) {
+	// What delete() took, for restore(): the state that ran then, and the one
+	// that runs since.
+	public record Deleted(int number, int ran, int instead) {
 	}
 
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
@@ -708,42 +708,34 @@ public final class Keep {
 	}
 
 	// Goes to a new state, which starts as the shader does the first time.
-	// Where the one that runs was begun so and nobody has touched it, that
-	// one starts anew instead: no second one is made.
+	// Where the one that runs was begun so and nobody has touched it, no
+	// second one is made: it stays, and its number is returned.
 	public int begin() throws IOException {
 		return onDisk(() -> {
 			read(List.of());
 			if (untouched) {
-				startOver();
 				return storage.running();
 			}
 			int number = storage.next();
 			go(number);
-			storage.setNew(true);
-			untouched = true;
+			markNew();
 			return number;
 		});
 	}
 
-	private void startOver() throws IOException {
-		storage.write(storage.running(), Map.of(), value -> null);
-		synchronized (this) {
-			if (values != null) {
-				values.clear();
-			}
-			held.clear();
-			found = new HashMap<>();
-			taken = looks;
-			undoable = false;
-			unwritten = false;
-			pause = SHORTEST_NS;
-			++turn;
+	// Only spares a second New, so a mark that cannot be written fails
+	// nothing.
+	private void markNew() {
+		try {
+			storage.setNew(true);
+			untouched = true;
+		} catch (IOException e) {
+			// The next New makes another state.
 		}
-		aside = Aside.NOTHING;
-		lost = null;
 	}
 
-	// Any thread: a finger came down on the picture.
+	// Any thread: a finger came down on the picture, or a saved one was
+	// put into it.
 	public void touched() {
 		if (untouched) {
 			untouched = false;
@@ -782,7 +774,6 @@ public final class Keep {
 	public Deleted delete(int number) throws IOException {
 		return onDisk(() -> {
 			int ran = storage.running();
-			boolean begun = false;
 			if (number == ran) {
 				int other = 0;
 				for (var state : storage.states()) {
@@ -791,21 +782,20 @@ public final class Keep {
 						other = state.number();
 					}
 				}
-				begun = other == 0;
-				go(begun ? storage.next() : other);
-				if (begun) {
-					storage.setNew(true);
-					untouched = true;
+				go(other == 0 ? storage.next() : other);
+				if (other == 0) {
+					markNew();
 				}
 			}
 			storage.delete(number);
 			deleted = left.remove(number);
-			return new Deleted(number, ran, storage.running(), begun);
+			return new Deleted(number, ran, storage.running());
 		});
 	}
 
 	// Undo of delete(). A state that ran then runs again if nothing else was
-	// gone to since. One begun for it goes, unless somebody touched it.
+	// gone to since. One begun for it stays: it may hold a picture that
+	// came without a finger.
 	public void restore(@NonNull Deleted was) throws IOException {
 		onDisk(() -> {
 			int now = storage.running();
@@ -815,12 +805,7 @@ public final class Keep {
 				deleted = null;
 			}
 			if (was.number == was.ran && now == was.instead) {
-				boolean unused = was.begun && storage.isNew();
 				go(was.number);
-				if (unused) {
-					storage.delete(now);
-					left.remove(now);
-				}
 			}
 			return null;
 		});

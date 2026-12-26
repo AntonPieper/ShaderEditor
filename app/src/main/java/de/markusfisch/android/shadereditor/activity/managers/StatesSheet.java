@@ -115,6 +115,14 @@ final class StatesSheet {
 		return dialog;
 	}
 
+	// The tiles read their pictures again: one came after the sheet.
+	static void refresh(@NonNull BottomSheetDialog dialog) {
+		RecyclerView list = dialog.findViewById(R.id.states);
+		if (list != null && list.getAdapter() != null) {
+			list.getAdapter().notifyDataSetChanged();
+		}
+	}
+
 	// Choosing one closes the sheet, which is built from what was.
 	@NonNull
 	private static List<List<Act>> closing(@NonNull BottomSheetDialog dialog,

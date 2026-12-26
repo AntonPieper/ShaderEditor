@@ -366,8 +366,14 @@ public final class KeptStore implements PictureStore.Follower {
 	public void restore(Open shader, int number) throws IOException {
 		synchronized (store.lock()) {
 			File place = store.enter() == null ? stored(shader) : null;
-			if (place == null || !new File(place, file(DELETED, number))
-					.renameTo(new File(place, file(LIST, number)))) {
+			if (place == null) {
+				throw unwritable();
+			}
+			var deleted = new File(place, file(DELETED, number));
+			var list = new File(place, file(LIST, number));
+			// Back already, where an Undo is asked again.
+			if (!(!deleted.exists() && list.isFile()) &&
+					!deleted.renameTo(list)) {
 				throw unwritable();
 			}
 		}

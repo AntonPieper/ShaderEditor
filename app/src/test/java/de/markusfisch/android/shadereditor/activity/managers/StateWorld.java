@@ -54,6 +54,13 @@ final class StateWorld extends ExternalResource {
 		List<StateListener> asked;
 		boolean remembers;
 		byte[] thumbnail;
+		// The picture cannot be read back; a change of the state ends when
+		// done runs; the thumbnail comes when callback is told.
+		boolean fail;
+		boolean hold;
+		boolean late;
+		Runnable done;
+		ShaderEngine.ThumbnailCallback callback;
 		List<ShaderState> from;
 		List<ShaderEngine.Started> started;
 		int undone;
@@ -84,16 +91,28 @@ final class StateWorld extends ExternalResource {
 				@NonNull Consumer<IOException> done) {
 			IOException problem = null;
 			try {
+				if (fail) {
+					throw new IOException("cannot be read back");
+				}
 				work.run();
 			} catch (IOException e) {
 				problem = e;
 			}
-			done.accept(problem);
+			IOException why = problem;
+			if (hold) {
+				this.done = () -> done.accept(why);
+				return;
+			}
+			done.accept(why);
 		}
 
 		@Override
 		public void requestThumbnail(
 				@NonNull ShaderEngine.ThumbnailCallback callback) {
+			if (late) {
+				this.callback = callback;
+				return;
+			}
 			callback.onThumbnail(thumbnail);
 		}
 

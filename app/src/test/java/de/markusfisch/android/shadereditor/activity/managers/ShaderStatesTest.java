@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
@@ -15,6 +16,9 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
+import android.widget.ImageView;
+import com.google.android.material.snackbar.Snackbar;
+import de.markusfisch.android.shadereditor.opengl.States;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -48,6 +52,8 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 public class ShaderStatesTest {
 	private static final String KEEPS = "#pragma se pass size=4x2\n" +
 			"#pragma se output keep=yes\n" + StateWorld.PAST;
+
+	private static final ProjectPath POND = ProjectPath.of("Pond/main.frag");
 
 	@Rule
 	public final StateWorld world = new StateWorld();
@@ -125,6 +131,118 @@ public class ShaderStatesTest {
 		}
 		show();
 		assertTrue(title(), title().startsWith("Saved states · 100"));
+	}
+
+	@Test
+	public void restartUndoStands() throws Exception {
+		start(KEEPS);
+		world.states().restarted(true);
+		world.work();
+		show();
+		sheet().dismiss();
+		settle();
+		assertTrue(undoStands());
+	}
+
+	// Acts that change no state leave the Undo of a Restart.
+	@Test
+	public void restartUndoStandsAfterDuplicate() throws Exception {
+		start(KEEPS);
+		world.states().restarted(true);
+		world.work();
+		show();
+		press(1);
+		assertTrue(undoStands());
+	}
+
+	@Test
+	public void restartUndoStandsAfterATapOnTheOneThatRuns()
+			throws Exception {
+		start(KEEPS);
+		world.states().restarted(true);
+		world.work();
+		show();
+		tile(0).performClick();
+		settle();
+		assertTrue(undoStands());
+	}
+
+	private boolean undoStands() {
+		Snackbar said = StateWorld.field(world.states(), "said");
+		return said != null && said.isShownOrQueued();
+	}
+
+	// A saved state still being read when another state is gone to.
+	@Test
+	public void aSavedStateOnItsWayGoesIntoNoOther() throws Exception {
+		start(KEEPS);
+		world.write("Pond/Pond 1.state", States.file(5, POND.toString()));
+		world.opening().open(ProjectPath.of("Pond/Pond 1.state"));
+		show();
+		press(0);
+		world.view.gives(States.of(66));
+		world.work();
+		assertEquals(0, world.view.from.size());
+	}
+
+	// The picture cannot be read back once.
+	@Test
+	public void undoThatFailsOnceCanBeAskedAgain() throws Exception {
+		start(KEEPS);
+		show();
+		press(0);
+		show();
+		delete(1);
+		view().fail = true;
+		action().performClick();
+		settle();
+		view().fail = false;
+		assertNotNull(StateWorld.field(StateWorld.field(states(), "model"),
+				"gone"));
+	}
+
+	// Turned between the tap on Delete and its end.
+	@Test
+	public void aDeletionThatEndsAfterATurnCanBeUndone() throws Exception {
+		start(KEEPS);
+		show();
+		press(0);
+		show();
+		view().hold = true;
+		delete(1);
+		var held = view();
+		world.turn();
+		held.done.run();
+		settle();
+		assertEquals("Pond 2 deleted", message());
+	}
+
+	// Turned right after Rename.
+	@Test
+	public void renameEndsAfterTheScreenWent() throws Exception {
+		start(KEEPS);
+		ShaderStates before = states();
+		world.turn();
+		// What rename() posts once the name is written.
+		before.show();
+		world.work();
+	}
+
+	// The picture comes a frame after the sheet, as from the GPU.
+	@Test
+	public void theTileOfTheOneThatRunsHasItsPicture() throws Exception {
+		start(KEEPS);
+		view().late = true;
+		show();
+		view().callback.onThumbnail(picture(Color.RED));
+		settle();
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		assertNotNull(((ImageView) tile(0).findViewById(
+				R.id.state_picture)).getDrawable());
+	}
+
+	private StateWorld.View view() {
+		return world.view;
 	}
 
 	// The pictures for the pull request.

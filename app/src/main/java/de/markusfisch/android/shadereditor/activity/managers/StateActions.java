@@ -572,6 +572,14 @@ public final class StateActions {
 		}
 	}
 
+	/**
+	 * Another state of the shader is about to run: a saved one on its way is
+	 * not put into that.
+	 */
+	void leaving() {
+		opening.giveUp();
+	}
+
 	/** Another state of the shader runs: what was to be undone ends. */
 	void wentElsewhere() {
 		touched();

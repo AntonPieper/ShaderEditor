@@ -416,6 +416,11 @@ final class StateOpening {
 		kept.touched = kept.touchedBefore;
 	}
 
+	/** What was tapped is not to be opened any more. */
+	void giveUp() {
+		kept.wanted = null;
+	}
+
 	/** What runs was changed by the person. */
 	void touched() {
 		kept.touched = true;
@@ -493,6 +498,10 @@ final class StateOpening {
 			return;
 		}
 		putAside(wanted.key, wanted.running, (keeps, why) -> {
+			if (kept.wanted != wanted) {
+				// Given up.
+				return;
+			}
 			if (why != null || !runs(wanted)) {
 				drop(wanted);
 				end(wanted, why);
@@ -565,7 +574,7 @@ final class StateOpening {
 				other[0] = other(from, wanted.running, project);
 			}
 		}, why -> {
-			if (destroyed) {
+			if (destroyed || kept.wanted != wanted) {
 				return;
 			} else if (why != null || !runs(wanted)) {
 				drop(wanted);

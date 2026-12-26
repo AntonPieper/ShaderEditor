@@ -852,7 +852,7 @@ public final class Projects {
 				store(whole), whole.entry(), ProjectLimits.DEFAULT, builtins),
 				whole.entry(), quality, frameRateLimit,
 				own ? whole.entry() : null, own ? null : whole.name(), numbers,
-				own || whole.zip() != null ? null : whole.key()), done);
+				own ? null : sessionOf(whole)), done);
 	}
 
 	/** What is shared of whole: its entry and what it reads. */
@@ -889,9 +889,13 @@ public final class Projects {
 	}
 
 	private OwnNumbers.Source numbers(Whole whole, Builtins builtins) {
-		String id = whole.zip() == null ? whole.key()
+		return numbers(sessionOf(whole), false, Set.of(), builtins);
+	}
+
+	// The id of the folder whole was opened in, or null.
+	private String sessionOf(Whole whole) {
+		return whole.zip() == null ? whole.key()
 				: sessions.find(new Locator(Kind.COMMUNITY, whole.key()));
-		return numbers(id, false, Set.of(), builtins);
 	}
 
 	// Of the folder id, null for none; asked on the queue.

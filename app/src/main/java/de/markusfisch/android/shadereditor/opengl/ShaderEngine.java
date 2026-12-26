@@ -1488,6 +1488,10 @@ public final class ShaderEngine {
 		build.restart();
 		thumbnails.onFramesLost();
 		boolean goesOn = resume(state, build, revision, builtins, now);
+		if (goesOn && start.keep != null) {
+			// It holds a picture somebody wanted.
+			start.keep.touched();
+		}
 		answer(start, goesOn ? null : StateRefused.startedAnew());
 		return goesOn;
 	}

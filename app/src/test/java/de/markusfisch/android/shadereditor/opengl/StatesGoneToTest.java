@@ -125,8 +125,8 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", later, shown());
 	}
 
-	// Deleting the only one begins one, which Undo takes away again unless
-	// somebody touched it.
+	// Deleting the only one begins one, which stays after Undo: it may hold
+	// a picture that came without a finger.
 	@Test
 	public void theOnlyStateCanBeDeleted() throws Exception {
 		start(sim(KEEP));
@@ -138,13 +138,6 @@ public class StatesGoneToTest extends StateFixture {
 		run.keep.restore(gone);
 		redraw();
 		assertTexels("rgba8", first, shown());
-		assertEquals(1, run.keep.states().size());
-
-		assertTrue(engine.keepNow(run.keep));
-		gone = run.keep.delete(1);
-		redraw();
-		run.keep.touched();
-		run.keep.restore(gone);
 		assertEquals(2, run.keep.states().size());
 	}
 
@@ -312,14 +305,20 @@ public class StatesGoneToTest extends StateFixture {
 		assertNull(run.keep.problem());
 	}
 
-	// New in a state nobody has touched makes no second one: it starts anew.
+	// New in a state nobody has touched makes no second one, and leaves it
+	// as it is: Restart, which has Undo, is what empties it.
 	@Test
 	public void newMakesNoSecondOneWhileNobodyTouchedIt() throws Exception {
 		start(sim(KEEP));
 		float[] first = paint();
 		int second = begin();
-		assertEquals(second, begin());
+		float[] unasked = paint();
+		assertTrue(engine.keepNow(run.keep));
+		assertEquals(second, run.keep.begin());
 		assertEquals(2, run.keep.states().size());
+		goTo(1);
+		goTo(second);
+		assertTexels("rgba8", unasked, shown());
 		run.keep.touched();
 		settle();
 		paint();

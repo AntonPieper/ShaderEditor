@@ -568,7 +568,22 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 		keptStates = new ShaderStates(activity, holds, shaderViewManager,
 				() -> open instanceof ProjectFile file ? file : null,
-				states::wentElsewhere);
+				new ShaderStates.States() {
+					@Override
+					public void leaving() {
+						states.leaving();
+					}
+
+					@Override
+					public void wentElsewhere() {
+						states.wentElsewhere();
+					}
+
+					@Override
+					public void restart() {
+						shaderViewManager.restart();
+					}
+				});
 		shaderViewManager.setRestartListener(states::restarts);
 		frame.fullScreen().setOnTouched(states::fingerDown, states::touched);
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
@@ -1288,12 +1303,13 @@ public final class LibraryScreen implements ShaderScreen {
 				: open.isWallpaper();
 	}
 
-	/** Saves what runs remembers, or opens it. */
 	@NonNull
 	ShaderStates keptStates() {
 		return keptStates;
 	}
 
+	/** Saves what runs remembers, or opens it. */
+	@NonNull
 	StateActions states() {
 		return states;
 	}
