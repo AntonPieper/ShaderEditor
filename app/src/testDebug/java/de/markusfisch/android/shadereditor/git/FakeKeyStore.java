@@ -24,25 +24,34 @@ import java.util.Enumeration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import javax.crypto.KeyGeneratorSpi;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
 /** Android's key store, which Robolectric has none of, for one test. */
 public final class FakeKeyStore extends ExternalResource {
 	static final Map<String, KeyPair> KEYS = new ConcurrentHashMap<>();
+	static final Map<String, SecretKey> SECRETS = new ConcurrentHashMap<>();
 	private static final String NAME = "AndroidKeyStore";
 
 	@Override
 	protected void before() {
 		KEYS.clear();
+		SECRETS.clear();
 		Security.addProvider(new Provider(NAME, 1, "for tests") {
 			@Override
 			public Service getService(String type, String algorithm) {
 				boolean store = type.equals("KeyStore") &&
 						algorithm.equals(NAME);
-				return !store && !(type.equals("KeyPairGenerator") &&
+				boolean secret = type.equals("KeyGenerator") &&
+						algorithm.equals("AES");
+				return !store && !secret && !(type.equals("KeyPairGenerator") &&
 						algorithm.equals("EC")) ? null
 						: new Service(this, type, algorithm, "", null, null) {
 					@Override
 					public Object newInstance(Object parameter) {
-						return store ? new Store() : new Maker();
+						return store ? new Store()
+								: secret ? new SecretMaker() : new Maker();
 					}
 				};
 			}
@@ -89,9 +98,39 @@ public final class FakeKeyStore extends ExternalResource {
 		}
 	}
 
+	private static final class SecretMaker extends KeyGeneratorSpi {
+		private KeyGenParameterSpec spec;
+
+		@Override
+		protected void engineInit(SecureRandom random) {
+		}
+
+		@Override
+		protected void engineInit(AlgorithmParameterSpec spec,
+				SecureRandom random) {
+			this.spec = (KeyGenParameterSpec) spec;
+		}
+
+		@Override
+		protected void engineInit(int size, SecureRandom random) {
+		}
+
+		@Override
+		protected SecretKey engineGenerateKey() {
+			byte[] bytes = new byte[32];
+			new SecureRandom().nextBytes(bytes);
+			SecretKey key = new SecretKeySpec(bytes, "AES");
+			SECRETS.put(spec.getKeystoreAlias(), key);
+			return key;
+		}
+	}
+
 	private static final class Store extends KeyStoreSpi {
 		@Override
 		public Key engineGetKey(String alias, char[] password) {
+			if (SECRETS.containsKey(alias)) {
+				return SECRETS.get(alias);
+			}
 			KeyPair pair = KEYS.get(alias);
 			return pair != null ? pair.getPrivate() : null;
 		}
@@ -160,6 +199,7 @@ public final class FakeKeyStore extends ExternalResource {
 		@Override
 		public void engineDeleteEntry(String alias) {
 			KEYS.remove(alias);
+			SECRETS.remove(alias);
 		}
 
 		@Override

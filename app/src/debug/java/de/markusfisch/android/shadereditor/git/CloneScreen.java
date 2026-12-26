@@ -35,6 +35,8 @@ final class CloneScreen {
 		// Address.Problem or Repo.Problem, or null.
 		Object problem;
 		String reason = "";
+		// What signs in to this clone: typed here, not kept yet.
+		Login given;
 		String host = "";
 		// Null unless it runs.
 		AtomicBoolean cancelled;
@@ -80,8 +82,12 @@ final class CloneScreen {
 		saved.registerSavedStateProvider(STATE, () -> {
 			Bundle state = new Bundle();
 			if (cloning != null) {
-				state.putString(ADDRESS, cloning.address);
-				state.putString(FOLDER, cloning.folder);
+				String address = Address.toSave(cloning.address);
+				state.putString(ADDRESS, address);
+				// A folder that follows the address follows what is saved.
+				state.putString(FOLDER, cloning.folder.equals(
+						Address.folderOf(cloning.address))
+						? Address.folderOf(address) : cloning.folder);
 			}
 			return state;
 		});
@@ -156,7 +162,9 @@ final class CloneScreen {
 		View confirm = dialog.getButton(
 				androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE);
 		CloneForm shown = form;
-		shown.bind(clone.address, clone.folder, (address, folder) -> {
+		shown.bind(clone.address, clone.folder, clone.given,
+				login -> clone.given = login,
+				(address, folder) -> {
 			if (!clone.address.equals(address) ||
 					!clone.folder.equals(folder)) {
 				clone.problem = null;
@@ -234,6 +242,8 @@ final class CloneScreen {
 					clone.reason);
 			// Said elsewhere, or not of a clone.
 			case NO_REPOSITORY, CANCELLED, MERGE_OPEN, CHANGED, UNSAVED,
+					SIGN_IN, REFUSED, EXPIRED, MAY_NOT_WRITE,
+					NOT_FOR_REPOSITORY,
 					FILE_AND_FOLDER, SUBMODULE, IN_PLACE_OF_FOLDER, UNRELATED,
 					BEHIND, PARTED, KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY,
 					HOST_UNKNOWN, HOST_CHANGED -> null;
@@ -299,6 +309,12 @@ final class CloneScreen {
 
 	private void start(Cloning clone) {
 		Address address;
+		// A token in a query waited for the address to be whole.
+		Address.Taken taken = Address.takeOut(clone.address);
+		if (taken.login() != null) {
+			clone.address = taken.text();
+			clone.given = taken.login();
+		}
 		try {
 			address = Address.of(clone.address);
 		} catch (Address.Refused e) {
@@ -314,11 +330,14 @@ final class CloneScreen {
 		clone.at = new At(Repo.Step.CONNECTING, 0, 0);
 		showClone();
 		File library = git.library;
+		Logins logins = git.logins;
+		Login given = clone.given;
 		DrawerGit.NETWORK.execute(() -> {
 			File staged = null;
 			try {
 				staged = Repo.stage(library);
-				Repo.clone(address.url(), staged, watch(clone, cancelled));
+				Repo.clone(address.url(), staged, watch(clone, cancelled),
+						logins, given);
 				File whole = staged;
 				DrawerGit.MAIN.post(
 						() -> place(clone, cancelled, whole, address.url()));
@@ -419,9 +438,15 @@ final class CloneScreen {
 		clone.cancelled = null;
 		clone.problem = failure.problem;
 		clone.reason = failure.getMessage();
-		if (failure.ssh != null) {
+		if (failure.ssh != null || failure.https != null) {
 			AccessScreen.ask(failure, R.string.git_clone,
-					git -> git.clone.start(clone));
+					clone.given, (git, typed, key) -> {
+						clone.given = typed;
+						if (key) {
+							clone.address = overSsh(clone);
+						}
+						git.clone.start(clone);
+					});
 			return;
 		}
 		CloneScreen on = shownBy();
