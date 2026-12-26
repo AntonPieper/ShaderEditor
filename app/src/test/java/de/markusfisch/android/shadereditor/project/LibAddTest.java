@@ -138,6 +138,20 @@ public class LibAddTest {
 	}
 
 	@Test
+	public void aPassItsIncludeBringsIsNotOffered() throws Exception {
+		project("Sunset/main.frag", "void main() {}\n");
+		libraries("noise/noise.glsl", "#ifndef N\n#define N\n" +
+						"#pragma se input \"soft.frag\"\n" +
+						"uniform sampler2D soft;\n#endif\n",
+				"noise/soft.frag", "void main() {}\n",
+				"noise/other.frag", "void main() {}\n");
+		assertEquals(List.of(
+				new LibraryAdding.Include("noise.glsl", List.of()),
+				new LibraryAdding.Include("other.frag", List.of())),
+				look("Sunset/main.frag", source("noise")).files());
+	}
+
+	@Test
 	public void itsPassesAreOfferedToWhatRunsAndNotToAnInclude()
 			throws Exception {
 		project("Sunset/main.frag", "void main() {}\n",

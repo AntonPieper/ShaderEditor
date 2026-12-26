@@ -618,7 +618,7 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_IN_CONDITIONAL("Host directives are not allowed inside #if, " +
 				"#ifdef or " +
 				"#ifndef, move it outside the conditional block%1$s"),
-		OR_CONTROL_GUARD(" (a control may stand in the guard of an " +
+		OR_GUARD(" (an input or a control may stand in the guard of an " +
 				"included file)"),
 		OR_ABOVE_OUT(" or right above its out variable"),
 		NOT_ASCII("Character %1$s (U+%2$s) outside a comment is read as a " +

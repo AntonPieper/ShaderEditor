@@ -173,25 +173,23 @@ public record HostDirectives(
 						HostDirective.Command.CONTROL;
 				boolean output = parsed.command() ==
 						HostDirective.Command.OUTPUT;
-				// Both stand at a declaration, wherever that is.
-				boolean attached = control || output;
-				// An included file may bring what it reads, a library its
-				// pass; inside its include guard too.
-				boolean brought = control || parsed.command() ==
+				// Each stands at a declaration, wherever that is: an
+				// included file may bring what it reads, a library its pass,
+				// inside its include guard too.
+				boolean attached = control || output || parsed.command() ==
 						HostDirective.Command.INPUT;
 				if (here.blockComment()) {
 					error(at, Said.Kind.NO_BLOCK_COMMENT);
-				} else if (at.includedFrom() != null && !attached &&
-						!brought) {
+				} else if (at.includedFrom() != null && !attached) {
 					error(at, Said.Kind.NOT_IN_INCLUDE,
 							at.includedFrom().toString());
-				} else if (directive.depth() > ((attached || brought) &&
+				} else if (directive.depth() > (attached &&
 						at.includedFrom() != null && here.guarded() ? 1 : 0) &&
 						!(output && above(line) > 0)) {
 					error(at, Said.Kind.NOT_IN_CONDITIONAL,
-							control
-							? Said.of(Said.Kind.OR_CONTROL_GUARD)
-							: output ? Said.of(Said.Kind.OR_ABOVE_OUT)
+							output ? Said.of(Said.Kind.OR_ABOVE_OUT)
+							: control || attached && at.includedFrom() != null
+							? Said.of(Said.Kind.OR_GUARD)
 							: Said.reason(""));
 				} else if (apply(parsed, line, at)) {
 					continue;
