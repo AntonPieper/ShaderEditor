@@ -193,6 +193,42 @@ public class PassesSheetVertexTest {
 		assertEquals(View.GONE, view(R.id.passes_vertex).getVisibility());
 	}
 
+	@Test
+	@Config(qualifiers = "w320dp-h568dp", fontScale = 2f)
+	public void nothingIsCutInANarrowWindowWithLargeText() {
+		open();
+		tile(1).performClick();
+		tell(facts(1000, 1000, 1000, 999), true);
+
+		assertUncut(view(R.id.passes_vertex));
+	}
+
+	private static void assertUncut(View view) {
+		if (view.getVisibility() != View.VISIBLE) {
+			return;
+		}
+		if (view instanceof android.widget.Button) {
+			float dp = view.getResources().getDisplayMetrics().density;
+			assertTrue(view.getWidth() >= 48 * dp - 1);
+			assertTrue(view.getHeight() >= 48 * dp - 1);
+		}
+		if (view instanceof TextView text && text.length() > 0) {
+			var layout = text.getLayout();
+			for (int i = 0; i < layout.getLineCount(); ++i) {
+				assertTrue(text.getText().toString(), layout.getLineWidth(i) <=
+						text.getWidth() - text.getPaddingLeft() -
+								text.getPaddingRight() + 1);
+			}
+			assertTrue(text.getText().toString(), layout.getHeight() <=
+					text.getHeight());
+		}
+		if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				assertUncut(group.getChildAt(i));
+			}
+		}
+	}
+
 	// Also beside a side sheet, whose behavior takes what reaches the
 	// coordinator.
 	@Test

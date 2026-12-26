@@ -11,12 +11,11 @@ import android.view.ContextThemeWrapper;
 import android.view.MotionEvent;
 import android.view.View;
 
-import androidx.test.core.app.ApplicationProvider;
-
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
@@ -36,7 +35,7 @@ public class VertexViewTest {
 	@Before
 	public void setUp() {
 		view = new VertexView(new ContextThemeWrapper(
-				ApplicationProvider.getApplicationContext(),
+				RuntimeEnvironment.getApplication(),
 				R.style.Theme_ShaderEditor), new VertexView.Target() {
 			@Override
 			public void setLookView(float scale, float x, float y) {
