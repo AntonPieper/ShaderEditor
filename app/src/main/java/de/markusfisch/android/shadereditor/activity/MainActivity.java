@@ -64,6 +64,10 @@ public class MainActivity extends AppCompatActivity {
 			// Fix the shader and remove the #if 0 wrapper to re-enable it.
 			""";
 
+	// Made and not yet destroyed. A count, as the next one may be made
+	// before the last is destroyed.
+	private static int alive;
+
 	private EditorFragment editorFragment;
 	private Frame frame;
 	private ShaderViewManager shaderViewManager;
@@ -105,9 +109,15 @@ public class MainActivity extends AppCompatActivity {
 	@Nullable
 	private ProjectDiagnostic lastError;
 
+	/** Whether there is one in this process, not only in the task. */
+	static boolean isAlive() {
+		return alive > 0;
+	}
+
 	@Override
 	protected void onCreate(@Nullable Bundle state) {
 		super.onCreate(state);
+		++alive;
 		keyboardOpen = state != null && state.getBoolean(KEYBOARD_OPEN);
 		SoftKeyboard.setReturning(getWindow(), keyboardOpen);
 		getWindow().getDecorView().getViewTreeObserver()
@@ -526,6 +536,7 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		--alive;
 		getWindow().getDecorView().getViewTreeObserver()
 				.removeOnGlobalLayoutListener(keyboardWatch);
 		if (screen != null) {
