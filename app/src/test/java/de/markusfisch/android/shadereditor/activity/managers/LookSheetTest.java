@@ -12,6 +12,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -50,8 +51,8 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
@@ -61,6 +62,7 @@ import de.markusfisch.android.shadereditor.activity.RoomBehindSheetTest;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -69,6 +71,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.LookSheet;
+import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
 // Another file over the one in the editor, on the real screen: what is under
 // it stays, whatever ends it.
@@ -992,6 +995,49 @@ public class LookSheetTest {
 		assertClosed();
 	}
 
+	// On the way back its rows stand at once, where they were, while they
+	// are searched for: only what is found counts them, and moves none.
+	@Test
+	public void usesShowsWhatItListedWhileItSearches() {
+		List<WordPlaces.Place> places = new ArrayList<>();
+		for (int i = 0; i < 200; ++i) {
+			places.add(new WordPlaces.Place("a.frag", i * 9, i, 0, "noise();",
+					false));
+		}
+		UsesSheet.Content content = new UsesSheet.Content("noise", "a.frag",
+				List.of(new WordPlaces.Group(WordPlaces.Group.Kind.FILE,
+						"a.frag", places)), List.of(), false, true, null, Set.of(), null);
+		UsesSheet before = uses();
+		before.show(content);
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		RecyclerView rows = dialog.findViewById(R.id.uses_list);
+		frame(dialog.getWindow().getDecorView());
+		rows.scrollToPosition(150);
+		frame(dialog.getWindow().getDecorView());
+		int at = first(rows);
+		assertTrue(at > 0);
+		UsesSheet.State state = before.state();
+		before.close();
+		UsesSheet again = uses();
+		again.restore(state);
+		again.searching("noise");
+		dialog = ShadowDialog.getLatestDialog();
+		rows = dialog.findViewById(R.id.uses_list);
+		frame(dialog.getWindow().getDecorView());
+		assertEquals(at, first(rows));
+		assertEquals("Searching…", count(dialog));
+		again.show(content);
+		frame(dialog.getWindow().getDecorView());
+		assertEquals(at, first(rows));
+		assertEquals("200 places in 1 file", count(dialog));
+		again.close();
+	}
+
+	private UsesSheet uses() {
+		return new UsesSheet(screen.get(), Typeface.MONOSPACE, place -> {
+		});
+	}
+
 	// The arrow, and the list behind it where it was scrolled to.
 	@Test
 	public void aTurnKeepsTheArrowToUses() throws IOException {
@@ -1082,6 +1128,11 @@ public class LookSheetTest {
 		assertClosed();
 	}
 
+	private static String count(Dialog list) {
+		return ((TextView) list.findViewById(R.id.uses_count)).getText()
+				.toString();
+	}
+
 	// The list that shows in another dialog once does was done.
 	private static Dialog listAfter(Runnable does) {
 		Dialog before = ShadowDialog.getLatestDialog();
@@ -1090,7 +1141,10 @@ public class LookSheetTest {
 			Dialog now = ShadowDialog.getLatestDialog();
 			RecyclerView rows = now != before && now.isShowing()
 					? now.findViewById(R.id.uses_list) : null;
-			return rows != null && rows.getAdapter().getItemCount() > 1;
+			// Found again, too, and not only what it listed before.
+			return rows != null && rows.getAdapter().getItemCount() > 1 &&
+					!count(now).equals(now.getContext().getString(
+							R.string.uses_searching));
 		});
 		return ShadowDialog.getLatestDialog();
 	}

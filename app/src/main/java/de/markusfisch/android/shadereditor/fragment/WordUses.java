@@ -127,13 +127,12 @@ final class WordUses {
 	}
 
 	// A sheet as it was, to show again after a rotation or on the way back:
-	// what it was asked for and what was done in it. found is what it
-	// listed, on the way back alone.
+	// what it was asked for and what was done in it.
 	private record Kept(@NonNull String word, @Nullable String left,
 			@Nullable String declared, int at, boolean keyboard,
 			@Nullable Set<String> regions,
-			@NonNull Document asking, @NonNull UsesSheet.State sheet,
-			@Nullable Found found) implements LookSheet.Origin {
+			@NonNull Document asking, @NonNull UsesSheet.State sheet)
+			implements LookSheet.Origin {
 		@Override
 		public int name() {
 			return R.string.uses;
@@ -190,13 +189,13 @@ final class WordUses {
 	// For again after a rotation; null when none is shown.
 	@Nullable
 	LookSheet.Origin kept() {
-		return sheet != null && sheet.isShowing() ? kept(null) : null;
+		return sheet != null && sheet.isShowing() ? asItIs() : null;
 	}
 
 	@NonNull
-	private Kept kept(@Nullable Found found) {
+	private Kept asItIs() {
 		return new Kept(word, left, declared, at, keyboard, regions, asking,
-				sheet.state(), found);
+				sheet.state());
 	}
 
 	// Whether from was a sheet of Uses, which shows as it was.
@@ -237,7 +236,7 @@ final class WordUses {
 		declared = file;
 		this.keyboard = keyboard;
 		asking = host.document();
-		found = kept != null ? kept.found() : null;
+		found = null;
 		UsesSheet shown = new UsesSheet(view.getContext(),
 				ShaderEditorApp.preferences.getFont(), new UsesSheet.Actions() {
 			@Override
@@ -285,10 +284,6 @@ final class WordUses {
 		sheet = shown;
 		if (kept != null) {
 			shown.restore(kept.sheet());
-		}
-		if (found != null) {
-			// At once, while they are found again.
-			shown.show(found.content());
 		}
 		find();
 	}
@@ -714,7 +709,7 @@ final class WordUses {
 	private void go(@NonNull WordPlaces.Place place) {
 		FileLinks links = host.links();
 		String shown = links != null ? links.file().toString() : ONE;
-		Kept from = kept(found);
+		Kept from = asItIs();
 		if (links != null && !place.file().equals(shown)) {
 			host.look(place.file(), place.line() + 1, place.column(), null,
 					from);
