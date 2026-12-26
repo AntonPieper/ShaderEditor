@@ -79,7 +79,7 @@ final class SignInScreen {
 		String title = !asksForIt()
 				? git.activity.getString(at == Repo.Problem.MAY_NOT_WRITE
 				? R.string.git_no_push_title
-				: R.string.git_no_access_title, address.folder())
+				: R.string.git_no_access_title)
 				: git.activity.getString(R.string.git_sign_in_title, forge);
 		dialog = new MaterialAlertDialogBuilder(git.activity)
 				.setTitle(title)

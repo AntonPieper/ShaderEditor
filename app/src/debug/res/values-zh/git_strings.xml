@@ -6,7 +6,7 @@
 	<string name="git_clone">克隆</string>
 	<string name="git_address">地址</string>
 	<string name="git_folder">文件夹</string>
-	<string name="git_cloning">正在克隆 %s</string>
+	<string name="git_cloning">正在克隆</string>
 	<string name="git_connecting">正在连接 %s…</string>
 	<string name="git_receiving">接收对象：%1$d/%2$d</string>
 	<string name="git_resolving">处理差异：%1$d/%2$d</string>
@@ -23,8 +23,8 @@
 	<string name="git_not_cloned">克隆失败：%s</string>
 	<string name="git_no_repository_key">%s 在此地址上没有此密钥可用的仓库</string>
 	<string name="git_use_key">使用密钥</string>
-	<string name="git_key_title">%s 的密钥</string>
-	<string name="git_key_add">请在 %s 上将此密钥添加为该仓库的部署密钥。它无法打开其他仓库。</string>
+	<string name="git_key_title">SSH 密钥</string>
+	<string name="git_key_add">请在 %2$s 上将此密钥添加为 %1$s 的部署密钥。它无法打开其他仓库。</string>
 	<string name="git_key_write">如需推送，请在那里允许写入权限。</string>
 	<string name="git_key_write_now">如果以后要推送，请现在就勾选写入权限：之后 GitHub 无法更改。</string>
 	<string name="git_key_spoken">本机用于仓库 %s 的密钥</string>
@@ -32,10 +32,10 @@
 	<string name="git_key_copy">复制密钥</string>
 	<string name="git_key_copied">已复制</string>
 	<string name="git_key_open">打开 %s 上的页面</string>
-	<string name="git_host_unknown">首次连接 %s</string>
+	<string name="git_host_unknown">首次连接</string>
 	<string name="git_host_compare">请将其 %3$s 密钥的指纹与 %1$s 公布的指纹进行比较：\n\n%2$s\n\n如果不同，则是另一台计算机在应答。</string>
 	<string name="git_host_same">两者相同</string>
-	<string name="git_host_changed">%s 显示了另一个密钥</string>
+	<string name="git_host_changed">密钥不同</string>
 	<string name="git_host_stop">本机所知的 %1$s 密钥与此密钥不同：\n\n%2$s\n\n可能是另一台计算机在应答，因此连接已停止。请询问 %1$s 的管理者。</string>
 	<string name="git_repository">Git 仓库</string>
 	<string name="git_repository_spoken">仓库，%s</string>
@@ -123,8 +123,8 @@
 	<string name="git_not_merged">合并失败：%s</string>
 	<string name="git_has_unsaved">%s 有未保存的文本</string>
 	<string name="git_unrelated">那里的历史与这里的没有共同的提交</string>
-	<string name="git_overwrite_ask">%s 与两边的版本都不同</string>
-	<string name="git_overwrite_what">文件中现在的内容将会丢失。</string>
+	<string name="git_overwrite_ask">已手动修改</string>
+	<string name="git_overwrite_what">%s 与两边的版本都不同。文件中现在的内容将会丢失。</string>
 	<string name="git_overwrite">覆盖</string>
 	<string name="git_leave_it">保持原样</string>
 	<string name="git_file_and_folder">%s 在一边是文件，在另一边是文件夹。请重命名你这边的，提交后再次拉取</string>
@@ -189,8 +189,8 @@
 	<string name="git_password_refused">%s 不接受此密码或令牌</string>
 	<string name="git_token_expired">%s 不再接受你的令牌。它已过期或被删除。</string>
 	<string name="git_password_expired">%s 不再接受你的密码或令牌。它已过期或被删除。</string>
-	<string name="git_no_push_title">无法推送到 %s</string>
-	<string name="git_no_access_title">无法访问 %s</string>
+	<string name="git_no_push_title">无法推送</string>
+	<string name="git_no_access_title">无法访问</string>
 	<string name="git_token_no_write">你的令牌无权写入 %s，或未被授予该仓库。</string>
 	<string name="git_token_no_write_github">请在 %s 上将该仓库添加到令牌，并为“Contents”授予“Read and write”权限。之后无需在此输入任何内容。</string>
 	<string name="git_token_no_write_how">请在 %s 上将该仓库添加到令牌并允许写入。之后无需在此输入任何内容。</string>
@@ -246,8 +246,8 @@
 	<string name="git_where_title">推送到哪里？</string>
 	<string name="git_where_how">打开代码托管网站的页面，在那里创建一个不带 README 的空仓库：</string>
 	<string name="git_where_address">仓库地址</string>
-	<string name="git_held_title">%s 不是空的</string>
-	<string name="git_held">%1$s 上的这个仓库里已有 %2$s。\n\nPull 会先把它取到你的文件夹，然后推送。</string>
+	<string name="git_held_title">仓库非空</string>
+	<string name="git_held">%1$s 不是空的：%2$s 上的它已有 %3$s。\n\nPull 会先把它取到你的文件夹，然后推送。</string>
 	<plurals name="git_held_more">
 		<item quantity="other">%1$s 等另外 %2$d 项</item>
 	</plurals>
@@ -260,10 +260,10 @@
 	<string name="git_password_of">%s，密码或令牌</string>
 	<string name="git_sign_out">退出登录</string>
 	<string name="git_forget">忘记</string>
-	<string name="git_sign_out_title">要退出 %s 吗？</string>
+	<string name="git_sign_out_title">退出登录？</string>
 	<string name="git_sign_out_token">令牌将从本设备删除。在 %s 上它仍然有效，直到你也在那里删除它。\n\n你的仓库仍保留在这里。</string>
 	<string name="git_sign_out_password">密码或令牌将从本设备删除。在 %s 上它仍然有效，直到你在那里更改或删除它。\n\n你的仓库仍保留在这里。</string>
-	<string name="git_delete_key_title">要删除 %s 的密钥吗？</string>
-	<string name="git_delete_key_message">在 %s 上它仍然保留，直到你在那里移除。之后拉取和推送需要新密钥。\n\n你的仓库仍保留在这里。</string>
+	<string name="git_delete_key_title">删除密钥？</string>
+	<string name="git_delete_key_message">%1$s 的密钥将从本设备删除。在 %2$s 上它仍然保留，直到你在那里移除。之后拉取和推送需要新密钥。\n\n你的仓库仍保留在这里。</string>
 	<string name="git_sign_ins_none">尚未保存任何内容。</string>
 </resources>

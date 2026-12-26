@@ -179,7 +179,7 @@ public class SignInScreenTest {
 		cancel();
 
 		ask(Repo.Problem.MAY_NOT_WRITE, R.string.git_push, null);
-		assertEquals("No push to sky", title());
+		assertEquals("No push", title());
 		assertEquals("Your token may not write to anna/sky, or was not given " +
 				"it.", problem());
 		assertTrue(how(), how().startsWith("At GitHub, add the repository"));
@@ -196,7 +196,7 @@ public class SignInScreenTest {
 		cancel();
 
 		ask(Repo.Problem.NOT_FOR_REPOSITORY, R.string.git_clone, null);
-		assertEquals("No access to sky", title());
+		assertEquals("No access", title());
 		assertEquals("Your token does not cover anna/sky, or the repository " +
 				"does not exist.", problem());
 		assertEquals("Add sky to your token at GitHub. Nothing needs to be " +
@@ -206,6 +206,89 @@ public class SignInScreenTest {
 		ask(Repo.Problem.SIGN_IN, R.string.git_push, null);
 		assertEquals("To push, GitHub needs a sign-in. Create a token there, " +
 				"choose sky and paste it here.", how());
+	}
+
+	// Android may end the app while a token is made in the browser.
+	@Test
+	public void theQuestionAboutAPushOutlivesTheProcess() throws Exception {
+		try (GitServer server = new GitServer(served, true)) {
+			server.tokens.put("good_1234567890abcdef", "rw");
+			File sea = new File(first.library, "sea");
+			try (Git git = Git.init().setDirectory(sea).call()) {
+				git.getRepository().getConfig().setString("remote", "origin",
+						"url", server.url("sky.git"));
+				git.getRepository().getConfig().save();
+			}
+			commit(sea, "b.frag");
+			// Somebody else's history there would be asked about first.
+			Repo.delete(new File(served, "sky.git"));
+			Git.init().setBare(true).setDirectory(new File(served, "sky.git"))
+					.call().close();
+			first.pull.push("sea");
+			until("asked", () -> find(R.id.git_sign_in_secret) != null);
+			fill("anna", "good_1234567890abcdef");
+
+			endTheProcess("good_1234567890abcdef");
+
+			until("asked again", () -> dialog().isShowing() &&
+					find(R.id.git_sign_in_secret) != null);
+			assertEquals("Sign in to " + address(server), title());
+			assertEquals("anna", text(R.id.git_sign_in_user));
+			assertEquals("", text(R.id.git_sign_in_secret));
+			assertEquals("Push", ((TextView) confirm()).getText().toString());
+			assertFalse(confirm().isEnabled());
+			fill("anna", "good_1234567890abcdef");
+			confirm().performClick();
+			untilTold("Pushed");
+		}
+	}
+
+	@Test
+	public void theQuestionAboutACloneOutlivesTheProcess() throws Exception {
+		try (GitServer server = new GitServer(served, true)) {
+			server.tokens.put("good_1234567890abcdef", "rw");
+			type(server.url("sky.git"));
+			confirm().performClick();
+			until("asked", () -> find(R.id.git_sign_in_secret) != null);
+			fill("anna", "good_1234567890abcdef");
+
+			endTheProcess("good_1234567890abcdef");
+
+			until("asked again", () -> dialog().isShowing() &&
+					find(R.id.git_sign_in_secret) != null);
+			assertEquals("Clone", ((TextView) confirm()).getText().toString());
+			assertEquals("", text(R.id.git_sign_in_secret));
+			fill("anna", "good_1234567890abcdef");
+			confirm().performClick();
+			until("the clone shown", () -> shown != null);
+		}
+	}
+
+	// A message comes once the one before has gone, which takes time of the
+	// looper's clock: it goes on where nothing else is to be done.
+	private void untilTold(String start) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				shadowOf(Looper.getMainLooper());
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+		while (!told().startsWith(start)) {
+			assertTrue("told: " + told(), System.nanoTime() < end);
+			main.poll(20);
+			if (!main.isIdle() ||
+					!main.getNextScheduledTaskTime().isZero()) {
+				main.runOneTask();
+			}
+		}
+	}
+
+	// Save what Android saves, which may not hold the secret, and start anew.
+	private void endTheProcess(String secret) throws Exception {
+		Bundle state = new Bundle();
+		controller.saveInstanceState(state);
+		assertFalse(dump(state), dump(state).contains(secret));
+		first.destroy();
+		endProcess();
+		screen(state);
+		first = attach(activity, projects);
 	}
 
 	// The whole way of a private repository of a host of its own.

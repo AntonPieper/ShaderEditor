@@ -340,9 +340,9 @@ final class PublishScreen {
 					files.size() - 3);
 		}
 		dialog = new MaterialAlertDialogBuilder(git.activity)
-				.setTitle(git.activity.getString(R.string.git_held_title,
-						shown.substring(shown.indexOf('/') + 1)))
-				.setMessage(git.activity.getString(R.string.git_held, forge,
+				.setTitle(R.string.git_held_title)
+				.setMessage(git.activity.getString(R.string.git_held,
+						shown.substring(shown.indexOf('/') + 1), forge,
 						list))
 				.setPositiveButton(R.string.git_pull_push,
 						(d, which) -> join(asked))

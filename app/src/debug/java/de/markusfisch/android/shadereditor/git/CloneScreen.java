@@ -93,6 +93,22 @@ final class CloneScreen {
 		});
 	}
 
+	// Goes on with the clone there is, which may be the one typed before the
+	// process ended.
+	static AccessScreen.Then again() {
+		return (git, typed, key) -> {
+			Cloning clone = cloning;
+			if (clone == null) {
+				return;
+			}
+			clone.given = typed;
+			if (key) {
+				clone.address = overSsh(clone);
+			}
+			git.clone.start(clone);
+		};
+	}
+
 	// The clone dialog of the screen that shows, or null.
 	private static CloneScreen shownBy() {
 		return DrawerGit.screen != null ? DrawerGit.screen.clone : null;
@@ -262,8 +278,8 @@ final class CloneScreen {
 		running = LayoutInflater.from(git.activity).inflate(
 				R.layout.dialog_git_progress, null);
 		dialog = new MaterialAlertDialogBuilder(git.activity)
-				.setTitle(git.activity.getString(R.string.git_cloning,
-						clone.folder.trim()))
+				.setTitle(R.string.git_cloning)
+				.setMessage(clone.folder.trim())
 				.setView(running)
 				.setNegativeButton(android.R.string.cancel,
 						(d, which) -> cancel(clone))
@@ -441,14 +457,8 @@ final class CloneScreen {
 		clone.problem = failure.problem;
 		clone.reason = failure.getMessage();
 		if (failure.ssh != null || failure.https != null) {
-			AccessScreen.ask(failure, R.string.git_clone,
-					clone.given, (git, typed, key) -> {
-						clone.given = typed;
-						if (key) {
-							clone.address = overSsh(clone);
-						}
-						git.clone.start(clone);
-					});
+			AccessScreen.ask(failure, R.string.git_clone, clone.given,
+					again());
 			return;
 		}
 		CloneScreen on = shownBy();

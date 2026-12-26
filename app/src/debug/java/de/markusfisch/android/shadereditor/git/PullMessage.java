@@ -4,6 +4,8 @@ import java.io.File;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import android.os.Bundle;
+
 import androidx.annotation.RequiresApi;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -16,6 +18,44 @@ import de.markusfisch.android.shadereditor.widget.Message;
 final class PullMessage {
 	// What was asked for; MERGED pushes a merge just made.
 	private enum Task { PULL, PUSH, PULL_AND_PUSH, MERGED }
+
+	/** A pull or push to go on with once a question is answered. */
+	record Again(String path, Task task, boolean key, String first)
+			implements AccessScreen.Then {
+		private static final String PATH = "path";
+		private static final String TASK = "task";
+		private static final String KEY = "key";
+		private static final String FIRST = "first";
+
+		@Override
+		public void go(DrawerGit git, Login typed, boolean key) {
+			git.pull.start(path, task, typed, key || this.key, first);
+			git.clone.showClone();
+		}
+
+		@Override
+		public void save(Bundle into) {
+			into.putString(PATH, path);
+			into.putString(TASK, task.name());
+			into.putBoolean(KEY, key);
+			into.putString(FIRST, first);
+		}
+
+		/** As saved, or null where what was asked for is no pull or push. */
+		static Again of(Bundle saved) {
+			String path = saved.getString(PATH);
+			return path == null ? null : new Again(path,
+					Task.valueOf(saved.getString(TASK)),
+					saved.getBoolean(KEY), saved.getString(FIRST));
+		}
+
+		// What the button of the question says.
+		int go() {
+			return task == Task.PUSH || task == Task.MERGED
+					? R.string.git_push
+					: R.string.git_pull;
+		}
+	}
 
 	private static final class Pulling {
 		final String path;
@@ -216,13 +256,8 @@ final class PullMessage {
 		if (failure != null &&
 				(failure.ssh != null || failure.https != null)) {
 			pulling = null;
-			AccessScreen.ask(failure, pull.push
-					? R.string.git_push
-					: R.string.git_pull, pull.given, (git, typed, key) -> {
-				git.pull.start(pull.path, pull.task, typed, key || pull.key,
-						pull.first);
-				git.clone.showClone();
-			});
+			Again again = new Again(pull.path, pull.task, pull.key, pull.first);
+			AccessScreen.ask(failure, again.go(), pull.given, again);
 			return;
 		}
 		if (on == null) {

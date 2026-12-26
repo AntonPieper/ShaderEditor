@@ -123,7 +123,10 @@ public class PublishScreenTest {
 				"main", List.of("README.md")));
 		git = attach();
 		until("asked", () -> git.publish.dialog != null);
-		assertEquals("a/sky is not empty", title().toString());
+		assertEquals("Not empty", title().toString());
+		assertTrue(((TextView) git.publish.dialog.findViewById(
+				android.R.id.message)).getText().toString()
+				.startsWith("a/sky "));
 		git.publish.dialog.cancel();
 		until("answered", () -> !git.publish.dialog.isShowing());
 	}
@@ -266,9 +269,10 @@ public class PublishScreenTest {
 
 		positive().performClick();
 		until("not empty", () -> git.publish.dialog != null &&
-				"sky is not empty".contentEquals(title()));
-		assertEquals("On 127.0.0.1 there is already README.md.\n\nPull brings " +
-				"that into your folder, then pushes.", ((TextView) git.publish
+				"Not empty".contentEquals(title()));
+		assertEquals("sky is not empty: on 127.0.0.1 it already has " +
+				"README.md.\n\nPull brings that into your folder, " +
+				"then pushes.", ((TextView) git.publish
 				.dialog.findViewById(android.R.id.message)).getText()
 				.toString());
 		assertNull("nothing kept before the answer", Repo.remote(sky));

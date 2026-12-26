@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
@@ -14,12 +15,16 @@ import android.widget.TextView;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
+import androidx.savedstate.SavedStateRegistry;
+import androidx.savedstate.SavedStateRegistryOwner;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Queue;
 
 import de.markusfisch.android.shadereditor.R;
@@ -37,6 +42,10 @@ final class AccessScreen {
 	 */
 	interface Then {
 		void go(DrawerGit git, Login typed, boolean key);
+
+		/** Put in what makes the same again in another process. */
+		default void save(Bundle into) {
+		}
 	}
 
 	// go names what then does.
@@ -47,11 +56,101 @@ final class AccessScreen {
 	// One after the other. Belongs to the process, as what failed does.
 	private static final Queue<Asked> ASKED = new ArrayDeque<>();
 
+	private static final String STATE = "git-access";
+	private static final String QUESTIONS = "questions";
+	// What a question is saved as; never a password or token.
+	private static final String URL = "url";
+	private static final String PROBLEM = "problem";
+	private static final String USER = "user";
+	private static final String OTHER = "other";
+	private static final String HOST_KEY = "host-key";
+
+	// Whether a screen of this process was there before: what it had
+	// saved is older than ASKED, then.
+	private static boolean begun;
+
 	private final DrawerGit git;
 	private AlertDialog dialog;
 
 	AccessScreen(DrawerGit git) {
 		this.git = git;
+		if (!(git.activity instanceof SavedStateRegistryOwner owner)) {
+			return;
+		}
+		// Making a token or adding a key leads into the browser, behind
+		// which Android may end the process: the question stands again.
+		SavedStateRegistry saved = owner.getSavedStateRegistry();
+		Bundle state = saved.consumeRestoredStateForKey(STATE);
+		if (!begun && state != null) {
+			ArrayList<Bundle> questions = BundleCompat.getParcelableArrayList(
+					state, QUESTIONS, Bundle.class);
+			for (Bundle question : questions) {
+				Asked ask = restore(git, question);
+				if (ask != null) {
+					ASKED.add(ask);
+				}
+			}
+		}
+		begun = true;
+		saved.unregisterSavedStateProvider(STATE);
+		saved.registerSavedStateProvider(STATE, () -> {
+			ArrayList<Bundle> questions = new ArrayList<>();
+			for (Asked ask : ASKED) {
+				questions.add(save(ask));
+			}
+			Bundle all = new Bundle();
+			all.putParcelableArrayList(QUESTIONS, questions);
+			return all;
+		});
+	}
+
+	private static Bundle save(Asked ask) {
+		Bundle into = new Bundle();
+		Https https = ask.failure.https;
+		into.putString(URL, https != null
+				? https.address.url()
+				: ask.failure.ssh.address.url());
+		into.putString(PROBLEM, ask.failure.problem.name());
+		if (https != null) {
+			// The name, unless a token was typed where it goes.
+			into.putString(USER, Address.toSave(ask.typed.user));
+			into.putBoolean(OTHER, ask.typed.other);
+		} else {
+			// Public, and what its fingerprint is made of.
+			into.putString(HOST_KEY, ask.failure.ssh.hosts.met());
+		}
+		ask.then.save(into);
+		return into;
+	}
+
+	// The question as saved, the password or token not typed any more; null
+	// where there is nothing left to ask.
+	private static Asked restore(DrawerGit git, Bundle saved) {
+		PullMessage.Again pull = PullMessage.Again.of(saved);
+		Then then = pull != null ? pull : CloneScreen.again();
+		int go = pull != null ? pull.go() : R.string.git_clone;
+		Repo.Problem problem = Repo.Problem.valueOf(saved.getString(PROBLEM));
+		String url = saved.getString(URL);
+		SignInScreen.Typed typed = new SignInScreen.Typed();
+		Https https = Https.of(url, git.logins, null);
+		if (https != null) {
+			typed.user = saved.getString(USER);
+			typed.other = saved.getBoolean(OTHER);
+			return new Asked(new Repo.Failure(problem, null, https), go,
+					then, typed);
+		}
+		try {
+			Ssh ssh = Ssh.of(url);
+			if (ssh == null) {
+				return null;
+			}
+			ssh.hosts.met(saved.getString(HOST_KEY));
+			return new Asked(new Repo.Failure(problem, null, ssh), go, then,
+					typed);
+		} catch (Repo.Failure e) {
+			// The key is gone and another one made: that one is to be added.
+			return e.ssh != null ? new Asked(e, go, then, typed) : null;
+		}
 	}
 
 	static void ask(Repo.Failure failure, @StringRes int go, Login given,
@@ -114,8 +213,7 @@ final class AccessScreen {
 						.setOnCancelListener(d -> answer(null));
 		switch (ask.failure.problem) {
 			case HOST_UNKNOWN -> builder
-					.setTitle(git.activity.getString(
-							R.string.git_host_unknown, forge))
+					.setTitle(R.string.git_host_unknown)
 					.setMessage(git.activity.getString(
 							R.string.git_host_compare, forge,
 							ssh.hosts.fingerprint(), ssh.hosts.kind()))
@@ -128,14 +226,12 @@ final class AccessScreen {
 						answer(on -> ask.then.go(on, null, false));
 					});
 			case HOST_CHANGED -> builder
-					.setTitle(git.activity.getString(
-							R.string.git_host_changed, forge))
+					.setTitle(R.string.git_host_changed)
 					.setMessage(git.activity.getString(
 							R.string.git_host_stop, forge,
 							ssh.hosts.fingerprint()));
 			default -> builder
-					.setTitle(git.activity.getString(R.string.git_key_title,
-							ssh.address.folder()))
+					.setTitle(R.string.git_key_title)
 					.setView(keyPage(ssh, forge, ask.failure.problem,
 							ask.go == R.string.git_push))
 					.setPositiveButton(ask.go, (d, which) -> answer(
@@ -168,7 +264,8 @@ final class AccessScreen {
 		problem.setVisibility(at != Repo.Problem.KEY_NEW
 				? View.VISIBLE : View.GONE);
 		TextView how = view.findViewById(R.id.git_key_how);
-		how.setText(git.activity.getString(R.string.git_key_add, forge) +
+		how.setText(git.activity.getString(R.string.git_key_add,
+				ssh.address.folder(), forge) +
 				" " + git.activity.getString(at == Repo.Problem.KEY_READ_ONLY
 				? R.string.git_key_write_again
 				: push ? R.string.git_key_write_push

@@ -366,11 +366,51 @@ public class AccessScreenTest {
 
 		screen(state);
 		attach(activity, projects);
-		until("the dialog shown", () -> dialog().isShowing());
+		// The question stands again; behind it what was typed.
+		until("the key asked for again", () -> dialog().isShowing() &&
+				find(R.id.git_key) != null);
+		dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+		until("the form shown", () -> dialog().isShowing() &&
+				find(R.id.git_address) != null);
 		assertEquals(url, this.<TextView>find(R.id.git_address).getText()
 				.toString());
 		assertEquals("mine", this.<TextView>find(R.id.git_folder).getText()
 				.toString());
+	}
+
+	// The fingerprint is compared in the browser, too.
+	@Test
+	public void theQuestionsOfACloneOverSshOutliveTheProcess()
+			throws Exception {
+		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
+			String url = server.url("sky.git");
+			type(url);
+			confirm().performClick();
+			until("the key asked for", () -> find(R.id.git_key) != null);
+			server.allow(PhoneKey.of(Address.of(url).repository()));
+			confirm().performClick();
+			until("the host's key shown",
+					() -> message().contains("SHA256:"));
+			String asked = this.<TextView>find(android.R.id.message).getText()
+					.toString();
+
+			Bundle state = new Bundle();
+			controller.saveInstanceState(state);
+			first.destroy();
+			endProcess();
+			screen(state);
+			attach(activity, projects);
+			// As in the app, where it stays: the question restored by then
+			// trusts into the folder that JGit reads.
+			FS.DETECTED.setUserHome(new File(activity.getFilesDir(), "git"));
+
+			until("asked again", () -> dialog().isShowing() &&
+					message().contains("SHA256:"));
+			assertEquals(asked, this.<TextView>find(android.R.id.message)
+					.getText().toString());
+			confirm().performClick();
+			until("the clone shown", () -> shown != null);
+		}
 	}
 
 	@Test
