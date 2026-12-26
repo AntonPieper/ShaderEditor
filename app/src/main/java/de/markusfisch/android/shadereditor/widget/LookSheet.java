@@ -17,6 +17,7 @@ import android.window.OnBackInvokedDispatcher;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatDialog;
 import androidx.appcompat.content.res.AppCompatResources;
@@ -66,13 +67,28 @@ public final class LookSheet {
 			@NonNull Syntax syntax, @NonNull String folder, boolean unsaved) {
 	}
 
-	/** The list it was asked from, of this name, and what shows it again. */
-	public record Origin(@NonNull String name, @NonNull Runnable back) {
+	/**
+	 * The list a place was asked from, as it was, for the screen there is
+	 * by then to show again, over the document it was asked in.
+	 */
+	public interface Origin {
+		@StringRes
+		int name();
+
+		@NonNull
+		Document asking();
+	}
+
+	/** What shows, for the screen made again. */
+	public record Shown(@NonNull Place place, @Nullable Origin from) {
 	}
 
 	public interface Host {
-		/** Open the file at the place; the sheet is gone. */
-		void edit(@NonNull Place at);
+		/** Open the file at the place, asked from from; the sheet is gone. */
+		void edit(@NonNull Place at, @Nullable Origin from);
+
+		/** Lead back from the first file to the list of from. */
+		void back(@NonNull Origin from);
 
 		/** A tap on the code at offset. */
 		void tapped(@NonNull LookSheet sheet, int offset);
@@ -82,6 +98,7 @@ public final class LookSheet {
 	private static final int SIDE_WIDTH_DP = 500;
 	private static final float LARGE_TEXT = 1.3f;
 
+	private final Host host;
 	private final AppCompatDialog dialog;
 	private final View view;
 	private final CodeView code;
@@ -111,6 +128,7 @@ public final class LookSheet {
 	@SuppressLint("InflateParams")
 	public LookSheet(@NonNull Context context, @NonNull Page page,
 			@NonNull Host host) {
+		this.host = host;
 		side = context.getResources().getConfiguration()
 				.orientation == Configuration.ORIENTATION_LANDSCAPE;
 		view = LayoutInflater.from(context).inflate(R.layout.sheet_look,
@@ -137,7 +155,7 @@ public final class LookSheet {
 		view.findViewById(R.id.look_edit).setOnClickListener(v -> {
 			Place at = place();
 			dialog.dismiss();
-			host.edit(at);
+			host.edit(at, origin);
 		});
 		code.setOnClickListener(v -> host.tapped(this,
 				code.getDocument().selection().head()));
@@ -187,7 +205,7 @@ public final class LookSheet {
 			render(page.place().before());
 			code.landed();
 		} else if (origin != null) {
-			origin.back().run();
+			host.back(origin);
 		}
 	}
 
@@ -222,7 +240,7 @@ public final class LookSheet {
 		MaterialButton button = view.findViewById(R.id.look_back);
 		String name = before != null
 				? before.place().path().getFileName()
-				: origin != null ? origin.name() : null;
+				: origin != null ? view.getContext().getString(origin.name()) : null;
 		button.setVisibility(name != null ? View.VISIBLE : View.GONE);
 		back.setEnabled(name != null);
 		if (invoked != null && Build.VERSION.SDK_INT >=
@@ -294,6 +312,11 @@ public final class LookSheet {
 	public Page page() {
 		return new Page(place(), page.text(), page.syntax(), page.folder(),
 				page.unsaved());
+	}
+
+	@NonNull
+	public Shown shown() {
+		return new Shown(place(), origin);
 	}
 
 	/** Where it is now. */

@@ -118,9 +118,10 @@ public final class UsesSheet {
 			@Nullable BuiltTrees.Refusal refused) {
 	}
 
-	// To show a sheet again as it was, after a rotation. ticked is null
-	// where no places had landed yet: they come ticked as found.
-	public record State(boolean renaming, boolean renameFirst,
+	// To show a sheet again as it was, after a rotation or on the way back.
+	// content and ticked are null where no places had landed yet: they come
+	// ticked as found.
+	public record State(@Nullable Content content, boolean renaming, boolean renameFirst,
 			@NonNull String typed, int from, int to,
 			@Nullable Set<WordPlaces.Place> ticked,
 			@NonNull Set<Group.Kind> unfolded, @Nullable Parcelable scroll) {
@@ -285,7 +286,7 @@ public final class UsesSheet {
 			// Rotated again before the places landed.
 			return restoring;
 		}
-		return new State(adapter.renaming, renameFirst,
+		return new State(content, adapter.renaming, renameFirst,
 				name.getText().toString(),
 				name.getSelectionStart(), name.getSelectionEnd(),
 				content != null ? new HashSet<>(adapter.ticked) : null,
@@ -308,6 +309,14 @@ public final class UsesSheet {
 		dialog.setTitle(word + ". " + count.getText());
 		view.findViewById(R.id.uses_bar).setVisibility(View.VISIBLE);
 		opening = true;
+		State was = restoring;
+		if (was != null && was.content() != null && !was.renaming()) {
+			restoring = null;
+			content = was.content();
+			adapter.unfolded.addAll(was.unfolded());
+			adapter.show(content);
+			list.getLayoutManager().onRestoreInstanceState(was.scroll());
+		}
 		dialog.show();
 		if (renameFirst) {
 			setRenaming(true);
