@@ -42,6 +42,7 @@ public record HostDirectives(
 		List<Reference> references,
 		HostDirective.Loop loop,
 		HostDirective.Draw draw,
+		List<HostDirective.Ask> asks,
 		List<ProjectDiagnostic> diagnostics) {
 	// as= outside a quoted path, which the first alternative steps over.
 	private static final Pattern SAYS_AS = Pattern.compile(
@@ -70,6 +71,9 @@ public record HostDirectives(
 			"samplerExternalOES", TextureKind.EXTERNAL);
 	// What GLSL reads as whitespace besides the space and line ends.
 	private static final String WHITESPACE = "\t\u000b\f\r";
+	private static final Pattern ASKING = Pattern.compile(
+			"\\s*uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?vec4\\s+" +
+					"(\\w+)\\s*(\\[[^\\]]*\\])?\\s*;");
 	private static final Set<String> PRECISIONS = Set.of(
 			"lowp", "mediump", "highp");
 	private static final Pattern TOKEN = Pattern.compile(
@@ -80,6 +84,7 @@ public record HostDirectives(
 		controls = List.copyOf(controls);
 		references = List.copyOf(references);
 		outputs = List.copyOf(outputs);
+		asks = List.copyOf(asks);
 		diagnostics = List.copyOf(diagnostics);
 	}
 
@@ -94,7 +99,8 @@ public record HostDirectives(
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
 				parser.inputs, new ArrayList<>(parser.controls.values()),
 				parser.target, parser.outputs, parser.sound, parser.ask,
-				parser.references, parser.loop, parser.draw, diagnostics);
+				parser.references, parser.loop, parser.draw, parser.asks,
+				diagnostics);
 	}
 
 	public String text() {
@@ -131,6 +137,7 @@ public record HostDirectives(
 		private HostDirective.Loop loop;
 		private HostDirective.Draw draw;
 		private int drawLine;
+		private final List<HostDirective.Ask> asks = new ArrayList<>();
 
 		private Parser(SourceAssembly assembly, Builtins builtins) {
 			source = assembly.source();
@@ -294,6 +301,9 @@ public record HostDirectives(
 				}
 				return true;
 			}
+			if (directive.ask() != null) {
+				return ask(directive.ask(), line, at);
+			}
 			if (directive.command() == HostDirective.Command.INPUT &&
 					directive.input() != null) {
 				return input(directive.input(),
@@ -352,6 +362,33 @@ public record HostDirectives(
 				controls.put(control.key(), control);
 			}
 			return control != null;
+		}
+
+		// The list or the newest reading that the uniform under the line asks
+		// for.
+		private boolean ask(HostDirective.Ask ask, int line,
+				SourceLocation at) {
+			String text = attach(line, at, "input",
+					Said.of(Said.Kind.WRITE_AS_VEC4), false);
+			if (text == null) {
+				return false;
+			}
+			Matcher uniform = ASKING.matcher(text);
+			if (!uniform.lookingAt()) {
+				error(at, Said.Kind.ASKS_VEC4, ask.what(), text.strip());
+				return false;
+			}
+			var asked = new HostDirective.Ask(ask.file(), ask.line(),
+					ask.what(), ask.a(), ask.b(), uniform.group(1),
+					uniform.group(2) != null);
+			for (String name : new String[]{asked.uniform(), asked.count()}) {
+				if (builtins.names().contains(name)) {
+					error(at, Said.Kind.BUILTIN_NAME, name);
+					return false;
+				}
+			}
+			asks.add(asked);
+			return true;
 		}
 
 		private boolean input(Input parsed, boolean valid, int line,

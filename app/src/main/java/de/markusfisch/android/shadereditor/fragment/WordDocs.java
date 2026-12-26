@@ -227,6 +227,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				HostDirective.MICROPHONE.equals(word) ||
 				HostDirective.SOUND.equals(word) ||
 				HostDirective.PLAYBACK.equals(word) ||
+				HostDirective.Ask.TOUCHES.equals(word) ||
 				PREVIOUS.equals(word) ||
 				GlslWords.style(word, 0, word.length()) != Style.IDENTIFIER ||
 				!declared(word).isEmpty();
@@ -272,6 +273,12 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			showSource(word, R.string.docs_microphone_kind,
 					R.string.docs_playback, "#pragma se input " +
 							"playback\nuniform highp sampler2D samples;");
+		} else if (HostDirective.Ask.TOUCHES.equals(word) &&
+				host.field(word) == null) {
+			showSource(word, R.string.docs_microphone_kind,
+					R.string.docs_touches, "#pragma se input touches\n" +
+							"uniform vec4 fingers[32];\n" +
+							"uniform int fingersCount;");
 		} else if (HostDirective.SOUND.equals(word) &&
 				host.field(word) == null) {
 			showSource(word, R.string.docs_sound_kind, R.string.docs_sound,

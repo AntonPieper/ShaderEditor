@@ -332,6 +332,19 @@ final class Sleep {
 		}
 
 		@Override
+		public void setVec4Array(@NonNull float[] values, int count) {
+			setInt(count);
+			for (int i = 0; i < count * 4; ++i) {
+				setFloat(values[i]);
+			}
+		}
+
+		@Override
+		public Lists lists() {
+			return Lists.LOOK;
+		}
+
+		@Override
 		public void setMat2(@NonNull float[] values) {
 			for (float value : values) {
 				setFloat(value);

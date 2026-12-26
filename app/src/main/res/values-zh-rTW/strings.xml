@@ -638,6 +638,7 @@
 	<string name="docs_microphone_kind">輸入的來源</string>
 	<string name="docs_microphone">麥克風最新的 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。只有通道讀取時才會錄音。</string>
 	<string name="docs_playback">手機正在播放的聲音（來自所有應用程式）的最新 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。Android 會要求麥克風權限；麥克風不會被使用，也不會錄音。</string>
+	<string name="docs_touches">本檔案上次繪製以來的觸控，最新的在最後：x、y 為像素，z 為 4 × 手指 + 動作（0 被取消，1 按下，2 移動中，3 抬起），w 為距上一列的秒數。Android 感測器類型（如 android.sensor.gyroscope）給出的則是 x、y、z。計數為 -1 表示裝置沒有該感測器。</string>
 	<string name="docs_sound_kind">著色器的聲音</string>
 	<string name="docs_sound">為此著色器發聲的著色器。它的每個像素是一個取樣，範圍 -1 到 1，紅色為左聲道，綠色為右聲道：int n = soundSample + int(gl_FragCoord.x)。在你開啟之前保持靜音。作為輸入時：最近聽到的 2048 個取樣，最新的在最右邊，靜音時也有。</string>
 	<string name="docs_previous_kind">輸入讀取哪一幅畫面</string>
@@ -1499,7 +1500,12 @@
 	<string name="said_no_command">#pragma se 需要指令：請寫 #pragma se input、pass、output、loop、control、draw、sound 或 ask</string>
 	<string name="said_unknown_command">未知指令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw、sound 和 ask</string>
 	<string name="said_path_unclosed">路徑缺少右引號</string>
-	<string name="said_unknown_source">#pragma se input 中的來源 %1$s 未知，可用的詞是 %2$s、%3$s、%4$s 和 %5$s；文件請加引號，\"%1$s\"</string>
+	<string name="said_unknown_source">#pragma se input 中的來源 %1$s 未知，可用的詞是 %2$s、%3$s、%4$s、%5$s 和 %6$s，或感測器類型，例如 android.sensor.gyroscope；文件請加引號，\"%1$s\"</string>
+	<string name="said_axes">axes=%1$s：請從 %2$s 中寫兩個</string>
+	<string name="said_write_as_vec4">請寫成：uniform vec4 name[32];</string>
+	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>
+	<string name="said_builtin_name">%1$s 是內建 uniform 的名稱，請為它改名</string>
+	<string name="said_no_sensor">這裡沒有感測器 %1$s：%2$s 為 -1</string>
 	<string name="said_one_row">%1$s= 不適用於 %2$s，它的取樣在本影格只有一列；請移除</string>
 	<string name="said_filter_both">filter 同時設定 min 和 mag，請寫 filter=... 或 min=... mag=... 其中之一</string>
 	<string name="said_input_needs">#pragma se input 需要路徑或選項，例如 #pragma se input \"assets/noise.png\"</string>

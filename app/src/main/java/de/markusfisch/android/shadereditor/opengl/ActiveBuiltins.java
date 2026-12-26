@@ -4,11 +4,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // The builtins the programs of a build read, with the sources they need
 // running once for all of them.
@@ -19,7 +22,7 @@ final class ActiveBuiltins {
 		void setLocation(int location);
 	}
 
-	private static final class GlOutput implements Output {
+	private static class GlOutput implements Output {
 		private final float[] vec2 = new float[2];
 		private final float[] vec3 = new float[3];
 		private final float[] vec4 = new float[4];
@@ -84,6 +87,11 @@ final class ActiveBuiltins {
 		}
 
 		@Override
+		public void setVec4Array(@NonNull float[] values, int count) {
+			device.uniform4fv(location, count, values);
+		}
+
+		@Override
 		public void setMat2(@NonNull float[] values) {
 			device.uniformMatrix2fv(location, values);
 		}
@@ -100,6 +108,7 @@ final class ActiveBuiltins {
 			@Nullable UniformSource source) {
 	}
 
+	private static final AtomicLong WRITES = new AtomicLong();
 	@NonNull
 	private final UniformSources sources;
 	@NonNull
@@ -114,8 +123,9 @@ final class ActiveBuiltins {
 			@NonNull GlDevice device,
 			@NonNull PlanRuntime build,
 			@NonNull UniformSources sources) {
-		this(UniformTable.BUILTINS, uniforms(build), sources,
+		this(tables(build), uniforms(build), sources,
 				outputs(device, build.passes()), inputSources(build));
+		sayLacking(build);
 	}
 
 	ActiveBuiltins(
@@ -123,7 +133,8 @@ final class ActiveBuiltins {
 			@NonNull Map<String, GlUniform> reflected,
 			@NonNull UniformSources sources,
 			@NonNull Output output) {
-		this(table, List.of(reflected), sources, List.of(output), List.of());
+		this(List.of(table), List.of(reflected), sources, List.of(output),
+				List.of());
 	}
 
 	ActiveBuiltins(
@@ -131,11 +142,13 @@ final class ActiveBuiltins {
 			@NonNull List<Map<String, GlUniform>> reflected,
 			@NonNull UniformSources sources,
 			@NonNull List<Output> outputs) {
-		this(table, reflected, sources, outputs, List.of());
+		this(Collections.nCopies(reflected.size(), table), reflected, sources,
+				outputs, List.of());
 	}
 
-	ActiveBuiltins(
-			@NonNull List<UniformDef> table,
+	// tables: of each program, what the engine fills.
+	private ActiveBuiltins(
+			@NonNull List<List<UniformDef>> tables,
 			@NonNull List<Map<String, GlUniform>> reflected,
 			@NonNull UniformSources sources,
 			@NonNull List<Output> outputs,
@@ -144,10 +157,11 @@ final class ActiveBuiltins {
 		this.outputs = outputs;
 		var keys = new LinkedHashSet<UniformSource.Key<?>>();
 		var active = new ArrayList<List<Slot>>();
-		for (var uniforms : reflected) {
+		for (int p = 0; p < reflected.size(); ++p) {
+			var uniforms = reflected.get(p);
 			var program = new ArrayList<Slot>();
 			active.add(program);
-			for (var uniform : table) {
+			for (var uniform : tables.get(p)) {
 				GlUniform uniformSlot = uniforms.get(uniform.getName());
 				UniformDef fitting = uniformSlot != null &&
 						uniformSlot.location() >= 0
@@ -179,6 +193,21 @@ final class ActiveBuiltins {
 				var key = slot.uniform().getSource();
 				slots[p][i] = new Slot(slot.uniform(), slot.location(),
 						key != null ? sources.start(key) : null);
+			}
+		}
+	}
+
+	// A sensor the device lacks is a hint at its line: its count is -1.
+	private void sayLacking(@NonNull PlanRuntime build) {
+		var passes = build.passes();
+		for (int i = 0; i < passes.size(); ++i) {
+			for (var ask : passes.get(i).asks) {
+				var sensor = ask.isTouches() || !build.draws(i) ? null
+						: sources.get(new SensorList.Key(ask.what()));
+				if (sensor != null && sensor.readings.isMissing()) {
+					sources.warn(Said.of(Said.Kind.NO_SENSOR, ask.what(),
+							ask.count()), ask.file(), ask.line());
+				}
 			}
 		}
 	}
@@ -232,6 +261,7 @@ final class ActiveBuiltins {
 	void write(int program, @NonNull FrameInputs inputs,
 			@NonNull Output output) {
 		output.begin();
+		inputs.write = WRITES.incrementAndGet();
 		for (var slot : slots[program]) {
 			output.setLocation(slot.location());
 			slot.uniform().write(inputs, slot.source(), output);
@@ -243,9 +273,16 @@ final class ActiveBuiltins {
 	// started for it.
 	void write(@NonNull FrameInputs inputs, @NonNull GlDevice device,
 			@NonNull PlanPass other) {
-		var output = new GlOutput(device, other.program);
+		var output = new GlOutput(device, other.program) {
+			// What the pass drew with.
+			@Override
+			public Lists lists() {
+				return Lists.LAST;
+			}
+		};
 		output.begin();
-		for (var builtin : UniformTable.BUILTINS) {
+		inputs.write = WRITES.incrementAndGet();
+		for (var builtin : other.table) {
 			var uniform = other.uniforms.get(builtin.getName());
 			var fitting = uniform != null ? builtin.fitting(uniform) : null;
 			if (fitting == null || fitting.isDeclarationOnly()) {
@@ -258,6 +295,15 @@ final class ActiveBuiltins {
 				fitting.write(inputs, source, output);
 			}
 		}
+	}
+
+	@NonNull
+	private static List<List<UniformDef>> tables(@NonNull PlanRuntime build) {
+		var tables = new ArrayList<List<UniformDef>>();
+		for (var pass : build.passes()) {
+			tables.add(pass.table);
+		}
+		return tables;
 	}
 
 	@NonNull

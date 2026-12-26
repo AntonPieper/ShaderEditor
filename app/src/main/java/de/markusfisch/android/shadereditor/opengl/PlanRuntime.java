@@ -153,6 +153,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Whether the targets hold a frame drawn, its passes' frames their
 	// completed ones; also when adopted with one.
 	private boolean drawn;
+	// Whether this draw is the paused frame once more.
+	private boolean drawnAgain;
 	// The look at a vertex shader while one is shown, and its pass or -1.
 	@Nullable
 	private VertexLook look;
@@ -1408,6 +1410,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame,
 			boolean again) {
+		drawnAgain = again;
 		boolean redraws = again && drawn && !reset;
 		if (redraws) {
 			swapFrame();
@@ -2190,6 +2193,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		passFrame.scale(frame, target.width(), target.height());
 		passFrame.level = target.level();
+		passFrame.again = drawnAgain;
 		passFrame.fTimeMax = linked.fTimeMax;
 		if (initializing) {
 			passFrame.time = 0;

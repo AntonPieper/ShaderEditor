@@ -47,6 +47,14 @@ final class FrameInputs {
 	// The finger of a tap is here for the last time, which began over the
 	// build of this number, -1 for no tap: se ask is read after the frame.
 	int tap;
+	// What fingers did, up to placed; see Readings.
+	Readings places;
+	final Readings.Snapshot placed = new Readings.Snapshot();
+	// The paused frame that is drawn again, which has the rows it had.
+	boolean again;
+	// Which write of the builtins this is, so that the two uniforms of a
+	// list are worked out together.
+	long write;
 
 	// Appends fingers, x and y as shares of the picture and size, as far
 	// as there is room.
@@ -95,5 +103,9 @@ final class FrameInputs {
 		startRandom = project.startRandom;
 		soundSample = project.soundSample;
 		canSave = project.canSave;
+		places = project.places;
+		if (places != null) {
+			placed.set(project.placed);
+		}
 	}
 }

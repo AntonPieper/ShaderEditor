@@ -120,10 +120,19 @@ public record RenderPlan(
 			int head,
 			ProjectPath lacks,
 			List<PassOutputs.Output> outputs,
-			Vertex vertex) {
+			Vertex vertex,
+			List<HostDirective.Ask> asks) {
 		public Program {
 			lines = List.copyOf(lines);
 			outputs = List.copyOf(outputs);
+			asks = List.copyOf(asks);
+		}
+
+		public Program(ProjectPath file, List<String> lines,
+				SourceMap sourceMap, int head, ProjectPath lacks,
+				List<PassOutputs.Output> outputs, Vertex vertex) {
+			this(file, lines, sourceMap, head, lacks, outputs, vertex,
+					List.of());
 		}
 
 		public Program(ProjectPath file, List<String> lines,

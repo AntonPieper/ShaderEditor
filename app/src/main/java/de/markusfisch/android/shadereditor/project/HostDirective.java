@@ -34,6 +34,7 @@ public record HostDirective(
 		Output output,
 		Loop loop,
 		Draw draw,
+		Ask ask,
 		List<ProjectPath> paths,
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
@@ -47,6 +48,10 @@ public record HostDirective(
 	public static final String SELF = "self";
 	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND,
 			PLAYBACK);
+	/** What axes= can name of a touch, by Android's own names. */
+	public static final List<String> AXES = List.of("x", "y", "pressure",
+			"size", "touch_major", "touch_minor", "tool_major",
+			"tool_minor", "orientation", "tilt", "distance");
 	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND, ASK}
 	public enum Frame {CURRENT, PREVIOUS}
 	/** What an input says its file is, where its ending does not do. */
@@ -260,6 +265,28 @@ public record HostDirective(
 			List<String> choices) {
 	}
 
+	/**
+	 * What a uniform of any name asks the app for as a list: the touches or
+	 * a sensor by Android's type of it. a and b are the values of a touch
+	 * that stand in x and y, as indices of AXES.
+	 *
+	 * @param uniform the name in the declaration, null until it is read
+	 * @param list    whether it is an array of rows, or the newest one
+	 */
+	public record Ask(ProjectPath file, int line, String what, int a, int b,
+			String uniform, boolean list) {
+		public static final String TOUCHES = "touches";
+
+		public boolean isTouches() {
+			return what.equals(TOUCHES);
+		}
+
+		/** The uniform that says how many rows there are. */
+		public String count() {
+			return uniform + "Count";
+		}
+	}
+
 	/** The file the line is in and files draw in turns, turns times. */
 	public record Loop(ProjectPath file, int line, int turns,
 			List<ProjectPath> files) {
@@ -300,6 +327,8 @@ public record HostDirective(
 			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
+	private static final Pattern SENSOR = Pattern.compile(
+			"[A-Za-z]\\w*(\\.\\w+)+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
 	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 	private static final Pattern SIZE = Pattern.compile(
@@ -365,7 +394,7 @@ public record HostDirective(
 		Command command = reader.parse(text);
 		return new HostDirective(command, reader.input, reader.control,
 				reader.target, reader.output, reader.loop, reader.draw,
-				reader.named, reader.diagnostics);
+				reader.ask, reader.named, reader.diagnostics);
 	}
 
 	// Whether the command of the line and its keys are ones this version
@@ -389,6 +418,7 @@ public record HostDirective(
 		private Output output;
 		private Draw draw;
 		private Loop loop;
+		private Ask ask;
 		// A key that this version does not know.
 		private boolean foreign;
 		private final List<ProjectPath> named = new ArrayList<>();
@@ -475,7 +505,11 @@ public record HostDirective(
 			int first = 2;
 			ProjectPath source = null;
 			String word = null;
-			if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
+			if (tokens.size() > 2 && (tokens.get(2).equals(Ask.TOUCHES) ||
+					SENSOR.matcher(tokens.get(2)).matches())) {
+				list(tokens);
+				return;
+			} else if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
 				source = path(tokens.get(2));
 				name(source);
 				++first;
@@ -483,8 +517,8 @@ public record HostDirective(
 				word = tokens.get(2);
 				++first;
 				if (!WORDS.contains(word)) {
-					error(Said.Kind.UNKNOWN_SOURCE,
-					word, SELF, MICROPHONE, SOUND, PLAYBACK);
+					error(Said.Kind.UNKNOWN_SOURCE, word, SELF,
+							MICROPHONE, SOUND, PLAYBACK, Ask.TOUCHES);
 					return;
 				}
 			}
@@ -544,6 +578,26 @@ public record HostDirective(
 					frame, min, mag, mipmap,
 					wrap != null ? wrap[0] : null,
 					wrap != null ? wrap[1] : null, output, as);
+		}
+
+		// The touches or a sensor, which no file or texture stands for.
+		private void list(List<String> tokens) {
+			int errors = diagnostics.size();
+			String what = tokens.get(2);
+			Map<String, String> options = options(tokens, 3,
+					what.equals(Ask.TOUCHES) ? List.of("axes") : List.of(),
+					"input");
+			String said = options.getOrDefault("axes", "x,y");
+			String[] axes = said.split(",", -1);
+			int a = axes.length == 2 ? AXES.indexOf(axes[0]) : -1;
+			int b = axes.length == 2 ? AXES.indexOf(axes[1]) : -1;
+			if (diagnostics.size() > errors) {
+				return;
+			} else if (a < 0 || b < 0) {
+				error(Said.Kind.AXES, said, String.join(", ", AXES));
+				return;
+			}
+			ask = new Ask(at.file(), at.line(), what, a, b, null, false);
 		}
 
 		private void pass(List<String> tokens) {

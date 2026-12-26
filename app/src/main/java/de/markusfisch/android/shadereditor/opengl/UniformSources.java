@@ -12,6 +12,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.hardware.AbstractListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
 
 final class UniformSources {
@@ -40,6 +41,10 @@ final class UniformSources {
 	private volatile boolean allowed;
 	// Light, pressure and proximity, which wake a picture that rests.
 	private final ArrayList<AbstractListener> readings = new ArrayList<>();
+	// A sensor that reports all the time is read: the picture never rests.
+	private boolean moving;
+	// Whether all that is read rested last.
+	private boolean idle;
 	// What rest() was told last, for what starts later.
 	boolean stands;
 	boolean paused;
@@ -93,6 +98,10 @@ final class UniformSources {
 	}
 
 	void warn(@NonNull Said said) {
+		warn(said, null, 0);
+	}
+
+	void warn(@NonNull Said said, @Nullable ProjectPath file, int line) {
 		String message = said.english();
 		for (var warning : warnings) {
 			if (warning.message().equals(message)) {
@@ -100,7 +109,7 @@ final class UniformSources {
 			}
 		}
 		warnings.add(new ProjectDiagnostic(
-				ProjectDiagnostic.Severity.WARNING, said, null, 0));
+				ProjectDiagnostic.Severity.WARNING, said, file, line));
 		warned = true;
 	}
 
@@ -137,6 +146,25 @@ final class UniformSources {
 	// with the host.
 	void motion(@NonNull AbstractListener listener) {
 		motion.add(listener);
+	}
+
+	// A sensor of a list that reports all the time.
+	void moving(@NonNull AbstractListener listener) {
+		motion(listener);
+		moving = true;
+	}
+
+	boolean moves() {
+		return moving;
+	}
+
+	// What the sensors said until now is told to nobody.
+	void skipLists() {
+		for (var source : running) {
+			if (source instanceof SensorList list) {
+				list.readings.skip();
+			}
+		}
 	}
 
 	// The microphone's listener, which Android shows the person.
@@ -184,6 +212,11 @@ final class UniformSources {
 	void rest(boolean stands, boolean paused) {
 		this.stands = stands;
 		this.paused = paused;
+		if (idle && !(hidden || stands || paused)) {
+			// A list does not tell what came while nothing was drawn.
+			skipLists();
+		}
+		idle = hidden || stands || paused;
 		rest(motion, hidden || stands);
 		rest(listening, hidden || stands || paused);
 		rest(readings, hidden);
@@ -311,6 +344,7 @@ final class UniformSources {
 		}
 		running.clear();
 		motion.clear();
+		moving = false;
 		listening.clear();
 		readings.clear();
 		byKey.clear();

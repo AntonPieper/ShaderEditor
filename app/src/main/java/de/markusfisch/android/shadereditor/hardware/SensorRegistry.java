@@ -12,6 +12,7 @@ import android.view.Display;
 import android.view.Surface;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 // Registers sensor listeners, so a test can decide which sensors exist.
 public interface SensorRegistry {
@@ -27,6 +28,17 @@ public interface SensorRegistry {
 	boolean register(@NonNull SensorEventListener listener, int sensorType, int period);
 
 	void unregister(@NonNull SensorEventListener listener);
+
+	// wakes: it tells only what changed, so a picture may rest till then.
+	record Found(int type, int period, boolean wakes) {
+	}
+
+	// The sensor of the type Android, or the device's maker, names so, or
+	// null where there is none, or none that is read this way.
+	@Nullable
+	default Found find(@NonNull String type) {
+		return null;
+	}
 
 	interface ScreenTurn {
 		// A Surface.ROTATION_*.
@@ -79,6 +91,26 @@ public interface SensorRegistry {
 				}
 				READINGS.release();
 				return false;
+			}
+
+			@Nullable
+			@Override
+			public Found find(@NonNull String type) {
+				if (sensorManager == null) {
+					return null;
+				}
+				for (var sensor : sensorManager.getSensorList(Sensor.TYPE_ALL)) {
+					int reports = sensor.getReportingMode();
+					// A one-shot sensor is asked for in another way.
+					if (!type.equals(sensor.getStringType()) ||
+							reports == Sensor.REPORTING_MODE_ONE_SHOT) {
+						continue;
+					}
+					boolean wakes = reports != Sensor.REPORTING_MODE_CONTINUOUS;
+					return new Found(sensor.getType(), wakes ? SLOW : MOTION,
+							wakes);
+				}
+				return null;
 			}
 
 			@Override

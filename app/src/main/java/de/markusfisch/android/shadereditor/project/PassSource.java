@@ -52,7 +52,8 @@ record PassSource(
 		int shaderToyLine,
 		List<PassOutputs.Output> outputs,
 		HostDirective.Loop loop,
-		HostDirective.Draw draw) {
+		HostDirective.Draw draw,
+		List<HostDirective.Ask> asks) {
 	PassSource {
 		lines = List.copyOf(lines);
 		code = List.copyOf(code);
@@ -61,6 +62,7 @@ record PassSource(
 		references = List.copyOf(references);
 		diagnostics = List.copyOf(diagnostics);
 		outputs = List.copyOf(outputs);
+		asks = List.copyOf(asks);
 		said = Collections.unmodifiableMap(new TreeMap<>(said));
 	}
 

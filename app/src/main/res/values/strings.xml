@@ -676,6 +676,7 @@
 	<string name="docs_microphone_kind">Source of an input</string>
 	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
 	<string name="docs_playback">The newest 2048 samples of what the phone plays, from all apps, as one row, the newest at the right, from -1 to 1, in red and green alike. Android asks for the microphone permission; the microphone is not used and nothing is recorded.</string>
+	<string name="docs_touches">The touches since this file was drawn last, the newest last: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. A sensor\'s Android type, such as android.sensor.gyroscope, gives x, y, z instead. A count of -1 means the device has none.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>
 	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
 	<string name="docs_previous_kind">Which picture an input reads</string>
@@ -1552,7 +1553,12 @@
 	<string name="said_no_command">#pragma se needs a command, write #pragma se input, pass, output, loop, control, draw, sound or ask</string>
 	<string name="said_unknown_command">Unknown command se %1$s, only #pragma se input, pass, output, loop, control, draw, sound and ask exist</string>
 	<string name="said_path_unclosed">Path has no closing quote</string>
-	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s and %5$s; write a file in quotes, \"%1$s\"</string>
+	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s, %5$s and %6$s, or a sensor\'s type such as android.sensor.gyroscope; write a file in quotes, \"%1$s\"</string>
+	<string name="said_axes">axes=%1$s: write two of %2$s</string>
+	<string name="said_write_as_vec4">write it as: uniform vec4 name[32];</string>
+	<string name="said_asks_vec4">#pragma se input %1$s needs a uniform vec4 on the next line, not \'%2$s\'</string>
+	<string name="said_builtin_name">%1$s is the name of a built-in uniform, give this one another name</string>
+	<string name="said_no_sensor">No sensor %1$s here: %2$s is -1</string>
 	<string name="said_one_row">%1$s= does not apply to the %2$s, whose samples are one row in this frame; remove it</string>
 	<string name="said_filter_both">filter sets min and mag together, write either filter=... or min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input needs a path or an option, for example #pragma se input \"assets/noise.png\"</string>

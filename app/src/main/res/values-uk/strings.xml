@@ -702,6 +702,7 @@
 	<string name="docs_microphone_kind">Джерело входу</string>
 	<string name="docs_microphone">Останні 2048 відліків мікрофона в одному рядку, найновіший справа, від -1 до 1, однаково в червоному й зеленому. Запис іде, лише якщо його читає прохід.</string>
 	<string name="docs_playback">Останні 2048 відліків того, що відтворює телефон, з усіх застосунків, в одному ряду, найновіші праворуч, від -1 до 1, однаково в червоному й зеленому. Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
+	<string name="docs_touches">Дотики з минулого малювання цього файлу, останній наприкінці: x і y у пікселях, z 4 × палець + що (0 забрано, 1 з\'являється, 2 на місці, 3 зникає), w секунди від попереднього рядка. Тип датчика Android, наприклад android.sensor.gyroscope, дає натомість x, y, z. Кількість -1 означає, що в пристрої його немає.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, який створює звук цього шейдера. Кожен його піксель — один відлік від -1 до 1, червоний для лівого каналу, зелений для правого: int n = soundSample + int(gl_FragCoord.x). Звуку немає, доки ви його не ввімкнете. Як вхід: 2048 останніх почутих відліків, найновіший праворуч, зі звуком і без.</string>
 	<string name="docs_previous_kind">Яку картинку читає вхід</string>
@@ -1629,7 +1630,12 @@
 	<string name="said_no_command">#pragma se потрібна команда: напишіть #pragma se input, pass, output, loop, control, draw, sound або ask</string>
 	<string name="said_unknown_command">Невідома команда se %1$s, є лише #pragma se input, pass, output, loop, control, draw, sound і ask</string>
 	<string name="said_path_unclosed">У шляху немає закривальної лапки</string>
-	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s, %4$s і %5$s; файл пишіть у лапках, \"%1$s\"</string>
+	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s, %4$s, %5$s і %6$s або тип датчика, наприклад android.sensor.gyroscope; файл пишіть у лапках, \"%1$s\"</string>
+	<string name="said_axes">axes=%1$s: напишіть два з %2$s</string>
+	<string name="said_write_as_vec4">напишіть так: uniform vec4 name[32];</string>
+	<string name="said_asks_vec4">#pragma se input %1$s потребує в наступному рядку uniform vec4, а не \'%2$s\'</string>
+	<string name="said_builtin_name">%1$s — назва вбудованої uniform-змінної, назвіть цю інакше</string>
+	<string name="said_no_sensor">Тут немає датчика %1$s: %2$s дорівнює -1</string>
 	<string name="said_one_row">%1$s= не стосується %2$s: його відліки в цьому кадрі — один ряд; приберіть це</string>
 	<string name="said_filter_both">filter задає min і mag разом, напишіть або filter=..., або min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input потрібен шлях або параметр, наприклад #pragma se input \"assets/noise.png\"</string>

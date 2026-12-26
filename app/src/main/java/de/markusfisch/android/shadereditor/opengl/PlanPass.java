@@ -45,6 +45,12 @@ final class PlanPass {
 	// The active uniforms as the text declares them.
 	@NonNull
 	final Map<String, GlUniform> uniforms;
+	// The lists its lines ask for.
+	@NonNull
+	final List<HostDirective.Ask> asks;
+	// What of them the engine fills.
+	@NonNull
+	final List<UniformDef> table;
 	// Inputs the compiler removed, and uniforms nothing provides.
 	@NonNull
 	final List<ProjectDiagnostic> warnings;
@@ -96,10 +102,12 @@ final class PlanPass {
 		this.program = program;
 		this.bindings = bindings;
 		this.uniforms = uniforms;
+		asks = compiled.asks();
+		table = AskedUniforms.table(asks, uniforms);
 		this.warnings = warnings;
 		this.source = source;
 		fTimeMax = source.fTimeMax();
-		changes = changes(uniforms, bindings, code(source));
+		changes = changes(table, uniforms, bindings, code(source));
 	}
 
 	@Nullable
@@ -118,11 +126,12 @@ final class PlanPass {
 
 	@NonNull
 	private static Set<Change> changes(
+			@NonNull List<UniformDef> table,
 			@NonNull Map<String, GlUniform> uniforms,
 			@NonNull PlanBindings bindings,
 			@NonNull String code) {
 		var changes = EnumSet.of(Change.BUILD);
-		for (var builtin : UniformTable.BUILTINS) {
+		for (var builtin : table) {
 			var uniform = uniforms.get(builtin.getName());
 			if (uniform != null && builtin.fits(uniform)) {
 				changes.add(builtin.change(code));
@@ -182,6 +191,10 @@ final class PlanPass {
 			inputs.add(input.uniform());
 		}
 		inputs.add(Tiles.AREA);
+		for (var ask : compiled.asks()) {
+			inputs.add(ask.uniform());
+			inputs.add(ask.count());
+		}
 		// What the host sets is provided.
 		for (var tuning : tunings) {
 			inputs.add(tuning.name);

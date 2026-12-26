@@ -672,6 +672,7 @@
 	<string name="docs_microphone_kind">Quelle eines Eingangs</string>
 	<string name="docs_microphone">Die neuesten 2048 Samples des Mikrofons in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Aufgenommen wird nur, wenn ein Pass es liest.</string>
 	<string name="docs_playback">Die neuesten 2048 Samples dessen, was das Handy spielt, von allen Apps, in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Android fragt nach der Mikrofon-Berechtigung; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
+	<string name="docs_touches">Die Berührungen seit dem letzten Zeichnen dieser Datei, die neueste zuletzt: x und y in Pixeln, z 4 × Finger + was (0 weggenommen, 1 kommt, 2 ist da, 3 geht), w Sekunden seit der Zeile davor. Ein Android-Sensortyp wie android.sensor.gyroscope gibt stattdessen x, y, z. Die Anzahl -1 heißt, dass das Gerät keinen hat.</string>
 	<string name="docs_sound_kind">Ton eines Shaders</string>
 	<string name="docs_sound">Der Shader, der den Ton dieses Shaders erzeugt. Jedes seiner Pixel ist ein Sample von -1 bis 1, Rot links und Grün rechts: int n = soundSample + int(gl_FragCoord.x). Stumm, bis du ihn einschaltest. Als Eingang: die zuletzt gehörten 2048 Samples, die neuesten rechts, hörbar oder stumm.</string>
 	<string name="docs_previous_kind">Welches Bild ein Eingang liest</string>
@@ -1555,7 +1556,12 @@
 	<string name="said_no_command">#pragma se braucht einen Befehl: schreib #pragma se input, pass, output, loop, control, draw, sound oder ask</string>
 	<string name="said_unknown_command">Unbekannter Befehl se %1$s, es gibt nur #pragma se input, pass, output, loop, control, draw, sound und ask</string>
 	<string name="said_path_unclosed">Beim Pfad fehlt das schließende Anführungszeichen</string>
-	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s, %4$s und %5$s; eine Datei schreibst du in Anführungszeichen, \"%1$s\"</string>
+	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s, %4$s, %5$s und %6$s oder ein Sensortyp wie android.sensor.gyroscope; eine Datei schreibst du in Anführungszeichen, \"%1$s\"</string>
+	<string name="said_axes">axes=%1$s: Schreibe zwei von %2$s</string>
+	<string name="said_write_as_vec4">schreibe es so: uniform vec4 name[32];</string>
+	<string name="said_asks_vec4">#pragma se input %1$s braucht in der nächsten Zeile ein uniform vec4, nicht \'%2$s\'</string>
+	<string name="said_builtin_name">%1$s ist der Name eines eingebauten Uniforms, gib diesem einen anderen Namen</string>
+	<string name="said_no_sensor">Hier gibt es keinen Sensor %1$s: %2$s ist -1</string>
 	<string name="said_one_row">%1$s= gilt nicht für %2$s, dessen Samples in diesem Frame eine Reihe sind; entferne es</string>
 	<string name="said_filter_both">filter setzt min und mag zusammen, schreib entweder filter=... oder min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input braucht einen Pfad oder eine Option, zum Beispiel #pragma se input \"assets/noise.png\"</string>
