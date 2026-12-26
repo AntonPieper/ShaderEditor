@@ -72,9 +72,9 @@ final class WordUses {
 		Knowledge known();
 
 		// line from 1, column from 0, file null for the file shown; the key
-		// back leads to where the caret was, then runs back, if not null.
+		// back leads to where the caret was, and to the list from, if not null.
 		void jump(@Nullable String file, int line, int column,
-				@Nullable Runnable back);
+				@Nullable LookSheet.Origin from);
 
 		// As jump, to another file, shown over this one: see FileLinks.look.
 		void look(@NonNull String file, int line, int column,
@@ -126,12 +126,18 @@ final class WordUses {
 		}
 	}
 
-	// A sheet shown, kept over a rotation: what it was asked for and
-	// what was done in it.
+	// A sheet as it was, to show again after a rotation or on the way back:
+	// what it was asked for and what was done in it. found is what it
+	// listed, on the way back alone.
 	private record Kept(@NonNull String word, @Nullable String left,
 			@Nullable String declared, int at, boolean keyboard,
 			@Nullable Set<String> regions,
-			@NonNull Document asking, @NonNull UsesSheet.State sheet) {
+			@NonNull Document asking, @NonNull UsesSheet.State sheet,
+			@Nullable Found found) implements LookSheet.Origin {
+		@Override
+		public int name() {
+			return R.string.uses;
+		}
 	}
 
 	private static final Executor FINDER = Executors.newSingleThreadExecutor();
@@ -168,13 +174,6 @@ final class WordUses {
 	// What the sheet lists, or null before it does.
 	@Nullable
 	private Found found;
-	// Shows the sheet again once asking is shown, or null.
-	@Nullable
-	private Runnable back;
-	// What a rotation kept, until its sheet shows again: another rotation
-	// may come before the file is shown.
-	@Nullable
-	private Kept pending;
 
 	WordUses(@NonNull View view, @NonNull Host host) {
 		this.view = view;
@@ -185,25 +184,33 @@ final class WordUses {
 	// whether the keyboard comes back when the sheet goes.
 	void show(@NonNull String word, @Nullable String file, int at,
 			boolean keyboard, boolean rename) {
-		show(word, file, at, keyboard, rename, null, null);
+		show(word, file, at, keyboard, rename, null, null, null);
 	}
 
-	// For restore after a rotation; null when none is shown.
+	// For again after a rotation; null when none is shown.
 	@Nullable
-	Object kept() {
-		if (pending != null) {
-			return pending;
+	LookSheet.Origin kept() {
+		return sheet != null && sheet.isShowing() ? kept(null) : null;
+	}
+
+	@NonNull
+	private Kept kept(@Nullable Found found) {
+		return new Kept(word, left, declared, at, keyboard, regions, asking,
+				sheet.state(), found);
+	}
+
+	// Whether from was a sheet of Uses, which shows as it was.
+	boolean again(@NonNull LookSheet.Origin from) {
+		if (from instanceof Kept k) {
+			show(k.word(), k.declared(), k.at(), k.keyboard(), false,
+					k.left(), k.regions(), k);
 		}
-		return sheet != null && sheet.isShowing() && asking != null
-				? new Kept(word, left, declared, at, keyboard, regions,
-				asking, sheet.state())
-				: null;
+		return from instanceof Kept;
 	}
 
 	// The screen goes, after kept(): a sheet left showing would hold it.
 	void close() {
 		++asked;
-		pending = null;
 		if (sheet != null) {
 			sheet.close();
 		}
@@ -217,28 +224,12 @@ final class WordUses {
 		}
 	}
 
-	// Once the document it was asked in is shown.
-	void restore(@Nullable Object kept) {
-		if (kept instanceof Kept k) {
-			asking = k.asking();
-			pending = k;
-			back = () -> {
-				if (pending != k) {
-					// Asked anew, or gone with the screen.
-					return;
-				}
-				show(k.word(), k.declared(), k.at(), k.keyboard(), false,
-						k.left(), k.regions());
-				sheet.restore(k.sheet());
-			};
-		}
-	}
-
 	// Shows the places of word, and of left, a word a rename left in
-	// regions, the functions it was in by name.
+	// regions, the functions it was in by name, as kept left them.
 	private void show(@NonNull String word, @Nullable String file, int at,
 			boolean keyboard, boolean rename,
-			@Nullable String left, @Nullable Set<String> regions) {
+			@Nullable String left, @Nullable Set<String> regions,
+			@Nullable Kept kept) {
 		this.word = word;
 		this.at = at;
 		this.left = left;
@@ -246,9 +237,7 @@ final class WordUses {
 		declared = file;
 		this.keyboard = keyboard;
 		asking = host.document();
-		found = null;
-		back = null;
-		pending = null;
+		found = kept != null ? kept.found() : null;
 		UsesSheet shown = new UsesSheet(view.getContext(),
 				ShaderEditorApp.preferences.getFont(), new UsesSheet.Actions() {
 			@Override
@@ -294,16 +283,14 @@ final class WordUses {
 			shown.renameFirst();
 		}
 		sheet = shown;
-		find();
-	}
-
-	void shown(@NonNull Document document) {
-		Runnable again = back;
-		if (again != null && document == asking) {
-			back = null;
-			// Once the file links know the file shown too.
-			view.post(again);
+		if (kept != null) {
+			shown.restore(kept.sheet());
 		}
+		if (found != null) {
+			// At once, while they are found again.
+			shown.show(found.content());
+		}
+		find();
 	}
 
 	// A string's id; -1 when name is empty or word itself, 0 when it can
@@ -726,20 +713,13 @@ final class WordUses {
 	// over this one, with the list behind its arrow.
 	private void go(@NonNull WordPlaces.Place place) {
 		FileLinks links = host.links();
-		UsesSheet was = sheet;
 		String shown = links != null ? links.file().toString() : ONE;
-		Runnable again = () -> {
-			if (sheet == was) {
-				back = this::find;
-				shown(host.document());
-			}
-		};
+		Kept from = kept(found);
 		if (links != null && !place.file().equals(shown)) {
 			host.look(place.file(), place.line() + 1, place.column(), null,
-					new LookSheet.Origin(context().getString(R.string.uses),
-							again));
+					from);
 		} else {
-			host.jump(null, place.line() + 1, place.column(), again);
+			host.jump(null, place.line() + 1, place.column(), from);
 		}
 	}
 

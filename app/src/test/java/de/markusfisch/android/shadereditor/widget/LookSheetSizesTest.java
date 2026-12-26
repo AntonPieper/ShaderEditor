@@ -57,7 +57,12 @@ public class LookSheetSizesTest {
 					LookSheet.Page first = page("noise.glsl", null);
 					LookSheet sheet = new LookSheet(activity, first, new LookSheet.Host() {
 						@Override
-						public void edit(LookSheet.Place at) {
+						public void edit(LookSheet.Place at,
+								LookSheet.Origin from) {
+						}
+
+						@Override
+						public void back(LookSheet.Origin from) {
 						}
 
 						@Override
@@ -189,7 +194,12 @@ public class LookSheetSizesTest {
 		LookSheet.Page first = page("noise.glsl", null);
 		LookSheet sheet = new LookSheet(activity, first, new LookSheet.Host() {
 			@Override
-			public void edit(LookSheet.Place at) {
+			public void edit(LookSheet.Place at,
+					LookSheet.Origin from) {
+			}
+
+			@Override
+			public void back(LookSheet.Origin from) {
 			}
 
 			@Override

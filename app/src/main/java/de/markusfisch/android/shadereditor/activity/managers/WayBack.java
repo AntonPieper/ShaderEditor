@@ -11,6 +11,7 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 
 /**
  * The places the editor jumped from, the last on top, at most
@@ -19,9 +20,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * jump went to, and dropped on arriving elsewhere. A place keeps its offset in its document as the text
  * changes, as line marks do, and is dropped when the text around it is
  * removed: a place that cannot be told apart is better missing than
- * wrong. What follows going back, Uses showing again, belongs to the
- * screen that put it there; another screen, made after a configuration
- * change, goes back to the place alone. Main thread only.
+ * wrong. Main thread only.
  */
 final class WayBack {
 	static final int MOST = 20;
@@ -35,36 +34,33 @@ final class WayBack {
 		@NonNull
 		final Document document;
 		int offset;
+		// The list the jump was asked from, which shows again.
 		@Nullable
-		Runnable then;
+		final LookSheet.Origin from;
 
 		private Place(@NonNull ProjectPath path, @NonNull ProjectPath to,
 				@NonNull Document document, int offset,
-				@Nullable Runnable then) {
+				@Nullable LookSheet.Origin from) {
 			this.path = path;
 			this.to = to;
 			this.document = document;
 			this.offset = offset;
-			this.then = then;
+			this.from = from;
 		}
 	}
 
 	private final ArrayDeque<Place> places = new ArrayDeque<>();
 	private final Map<Document, Document.Listener> listening =
 			new IdentityHashMap<>();
-	// The screen whose then the places hold.
-	@Nullable
-	private Object owner;
 
-	void push(@NonNull Object owner, @NonNull ProjectPath path,
-			@NonNull ProjectPath to, @NonNull Document document, int offset,
-			@Nullable Runnable then) {
-		adopt(owner);
+	void push(@NonNull ProjectPath path, @NonNull ProjectPath to,
+			@NonNull Document document, int offset,
+			@Nullable LookSheet.Origin from) {
 		if (places.size() == MOST) {
 			places.removeFirst();
 			stopListening();
 		}
-		places.addLast(new Place(path, to, document, offset, then));
+		places.addLast(new Place(path, to, document, offset, from));
 		if (!listening.containsKey(document)) {
 			Document.Listener listener = new Document.Listener() {
 				@Override
@@ -78,36 +74,13 @@ final class WayBack {
 	}
 
 	@Nullable
-	Place top(@NonNull Object owner) {
-		adopt(owner);
+	Place top() {
 		return places.peekLast();
 	}
 
 	void pop() {
 		places.pollLast();
 		stopListening();
-	}
-
-	// What follows going back belonged to owner and is dropped.
-	void release(@NonNull Object owner) {
-		if (this.owner == owner) {
-			adopt(new Object());
-		}
-	}
-
-	private void adopt(@NonNull Object owner) {
-		if (this.owner != owner) {
-			this.owner = owner;
-			// Without what followed, a place in another file is none.
-			for (Iterator<Place> it = places.iterator(); it.hasNext(); ) {
-				Place place = it.next();
-				if (place.then != null && !place.path.equals(place.to)) {
-					it.remove();
-				}
-				place.then = null;
-			}
-			stopListening();
-		}
 	}
 
 	// Drops places whose text around was removed, and all of them when the

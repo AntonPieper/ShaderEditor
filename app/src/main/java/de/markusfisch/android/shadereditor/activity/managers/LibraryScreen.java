@@ -379,6 +379,16 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void again(@NonNull LookSheet.Origin from) {
+						if (look != null) {
+							look.close();
+							look = null;
+						}
+						// The list takes over the room held, and the keyboard.
+						editorFragment.again(from);
+					}
+
+					@Override
 					public void lookUp(@NonNull DocsSheet.Content content) {
 						editorFragment.lookUp(content);
 					}
@@ -1058,9 +1068,9 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onDestroy() {
 		// One still being read, as after a quick second turn, goes on too.
-		LookSheet.Place coming = links.coming();
+		LookSheet.Shown coming = links.coming();
 		model.setLooked(coming != null || look == null
-				? coming : look.place());
+				? coming : look.shown());
 		closeLook();
 		Bundle left = new Bundle();
 		onSaveInstanceState(left);
@@ -2443,9 +2453,9 @@ public final class LibraryScreen implements ShaderScreen {
 				changedSinceRun = false;
 				showOpen();
 				settlePasses(file);
-				LookSheet.Place looked = model.takeLooked();
+				LookSheet.Shown looked = model.takeLooked();
 				if (looked != null) {
-					links.look(looked, null, null);
+					links.look(looked.place(), null, looked.from());
 				}
 				// The last build's, until the next one reports.
 				editorFragment.keepErrors(file.getProject().diagnostics(),
@@ -2912,8 +2922,7 @@ public final class LibraryScreen implements ShaderScreen {
 			look.close();
 		}
 		boolean returns = keyboard;
-		LookTaps taps = new LookTaps(activity, links, project,
-				from != null ? from.back() : null);
+		LookTaps taps = new LookTaps(activity, links, project);
 		look = new LookSheet(activity, taps.page(new LookSheet.Place(path,
 				place.marked(), place.line(), place.column(), place.scroll(),
 				returns, place.before()), document), taps);
@@ -2922,12 +2931,7 @@ public final class LibraryScreen implements ShaderScreen {
 			code.post(() -> SoftKeyboard.refocus(code, returns));
 		});
 		if (from != null) {
-			// The list takes over the room held, and the keyboard.
-			look.setOrigin(new LookSheet.Origin(from.name(), () -> {
-				look.close();
-				look = null;
-				from.back().run();
-			}));
+			look.setOrigin(from);
 		}
 		SoftKeyboard.holdRoom(code);
 		look.show(note);

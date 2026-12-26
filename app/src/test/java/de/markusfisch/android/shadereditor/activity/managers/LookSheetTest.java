@@ -927,15 +927,16 @@ public class LookSheetTest {
 		assertEquals("Back to Uses",
 				back().getContentDescription().toString());
 		assertEquals(LIB, files().file().getPath());
-		backKey();
-		until("the list again", list::isShowing);
+		list = listAfter(this::backKey);
 		assertClosed();
+		rows = list.findViewById(R.id.uses_list);
 		frame(list.getWindow().getDecorView());
 		assertEquals(at, first(rows));
 		row(rows, "noise(1.0)").performClick();
 		until("the sheet shown", this::isShown);
-		back().performClick();
-		until("the list again", list::isShowing);
+		list = listAfter(() -> back().performClick());
+		rows = list.findViewById(R.id.uses_list);
+		frame(list.getWindow().getDecorView());
 		row(rows, "noise(1.0)").performClick();
 		until("the sheet shown", this::isShown);
 		dialog().findViewById(R.id.look_close).performClick();
@@ -958,9 +959,8 @@ public class LookSheetTest {
 		until("main open", () -> MAIN.equals(files().file().getPath()));
 		assertClosed();
 		assertEquals("Back to Uses", links().wayBack());
-		assertTrue(links().back());
-		until("lib open", () -> LIB.equals(files().file().getPath()));
-		until("the list again", list::isShowing);
+		listAfter(() -> assertTrue(links().back()));
+		assertEquals(LIB, files().file().getPath());
 	}
 
 	@Test
@@ -988,9 +988,111 @@ public class LookSheetTest {
 		assertEquals("main.frag", ((TextView) back()).getText().toString());
 		backKey();
 		assertEquals("Uses", ((TextView) back()).getText().toString());
-		backKey();
-		until("the list again", list::isShowing);
+		listAfter(this::backKey);
 		assertClosed();
+	}
+
+	// The arrow, and the list behind it where it was scrolled to.
+	@Test
+	public void aTurnKeepsTheArrowToUses() throws IOException {
+		Dialog list = usesOfNoise();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		((LinearLayoutManager) rows.getLayoutManager())
+				.scrollToPositionWithOffset(150, 0);
+		frame(list.getWindow().getDecorView());
+		int at = first(rows);
+		row(rows, "noise(1.0)").performClick();
+		until("the sheet shown", this::isShown);
+		for (int i = 0; i < 2; ++i) {
+			screen.recreate();
+			until("the sheet shown", this::isShown);
+			assertEquals("Uses", ((TextView) back()).getText().toString());
+		}
+		Dialog again = listAfter(this::backKey);
+		assertClosed();
+		frame(again.getWindow().getDecorView());
+		assertEquals(at, first(again.findViewById(R.id.uses_list)));
+		assertEquals(LIB, files().file().getPath());
+	}
+
+	@Test
+	public void afterEditATurnKeepsTheWayBackToUses() throws IOException {
+		Dialog list = usesOfNoise();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		rows.scrollToPosition(20);
+		frame(list.getWindow().getDecorView());
+		row(rows, "noise(1.0)").performClick();
+		until("the sheet shown", this::isShown);
+		edit();
+		until("main open", () -> MAIN.equals(files().file().getPath()));
+		for (int i = 0; i < 2; ++i) {
+			screen.recreate();
+			until("main open", () -> files().file() != null &&
+					MAIN.equals(files().file().getPath()));
+			assertEquals("Back to Uses", links().wayBack());
+		}
+		listAfter(() -> assertTrue(links().back()));
+		assertEquals(LIB, files().file().getPath());
+	}
+
+	@Test
+	public void inTheSameFileATurnKeepsTheWayBackToUses()
+			throws IOException {
+		Dialog list = usesOfNoise();
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		frame(list.getWindow().getDecorView());
+		row(rows, "float noise").performClick();
+		idle();
+		screen.recreate();
+		idle();
+		assertEquals("Back to Uses", links().wayBack());
+		listAfter(() -> assertTrue(links().back()));
+	}
+
+	// The list of several definitions, open and behind the arrow.
+	@Test
+	public void aTurnKeepsTheListOfDefinitions() throws IOException {
+		chain();
+		write(ProjectPath.of("two.frag"), "#include \"lib/noise/deep.glsl\"\n" +
+				"#define G(a) g(a)\n" +
+				"void main() { gl_FragColor.x = G(1.0) + G(vec2(1.0)); }\n");
+		ProjectPath two = ProjectPath.of("two.frag");
+		files().open(files().key(), two, false);
+		until("two open", () -> two.equals(files().file().getPath()) &&
+				code().getDocument() == document(two));
+		int at = code().getDocument().text().toString().indexOf("g(a)\n");
+		code().requestFocus();
+		code().getDocument().select(at, at);
+		Dialog before = ShadowDialog.getLatestDialog();
+		until("the list", () -> {
+			code().dispatchKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN,
+					KeyEvent.KEYCODE_F12, 0, 0));
+			return ShadowDialog.getLatestDialog() != before;
+		});
+		Dialog list = listAfter(() -> screen.recreate());
+		RecyclerView rows = list.findViewById(R.id.uses_list);
+		frame(list.getWindow().getDecorView());
+		row(rows, "vec2 v").performClick();
+		until("the sheet shown", this::isShown);
+		screen.recreate();
+		until("the sheet shown", this::isShown);
+		assertEquals("Definition",
+				((TextView) back()).getText().toString());
+		listAfter(this::backKey);
+		assertClosed();
+	}
+
+	// The list that shows in another dialog once does was done.
+	private static Dialog listAfter(Runnable does) {
+		Dialog before = ShadowDialog.getLatestDialog();
+		does.run();
+		until("the list", () -> {
+			Dialog now = ShadowDialog.getLatestDialog();
+			RecyclerView rows = now != before && now.isShowing()
+					? now.findViewById(R.id.uses_list) : null;
+			return rows != null && rows.getAdapter().getItemCount() > 1;
+		});
+		return ShadowDialog.getLatestDialog();
 	}
 
 	// The list of uses of noise, asked in the file that declares it.

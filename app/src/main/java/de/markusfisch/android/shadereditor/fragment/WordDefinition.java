@@ -48,12 +48,25 @@ public final class WordDefinition {
 		JUMP, LIST, USES, LOOK_UP, TELL
 	}
 
+	// A list of several places for word, asked in asking, of file.
+	private record Several(@NonNull String word, @NonNull String file,
+			@NonNull List<BuiltTrees.Place> places, @Nullable String doubt,
+			boolean keyboard, @NonNull Document asking)
+			implements LookSheet.Origin {
+		@Override
+		public int name() {
+			return R.string.definition;
+		}
+	}
+
 	private final View view;
 	private final WordUses.Host host;
 	private final WordDocs docs;
 	// The list shown last, which the screen closes as it goes.
 	@Nullable
 	private UsesSheet sheet;
+	@Nullable
+	private Several several;
 
 	WordDefinition(@NonNull View view, @NonNull WordUses.Host host,
 			@NonNull WordDocs docs) {
@@ -146,8 +159,8 @@ public final class WordDefinition {
 					() -> tell(context.getString(R.string.definition_builtin,
 							word)));
 			case USES -> docs.uses(word, false);
-			case LIST -> list(word, file, definition.places(), doubt,
-					SoftKeyboard.isOpen(view));
+			case LIST -> list(new Several(word, file, definition.places(),
+					doubt, SoftKeyboard.isOpen(view), host.document()));
 			case TELL -> tell(none(context, word, definition));
 			case JUMP -> {
 				BuiltTrees.Place place = definition.places().get(0);
@@ -240,20 +253,31 @@ public final class WordDefinition {
 
 	// A row of another file is shown over this one, the list behind its
 	// arrow.
-	private void list(@NonNull String word, @NonNull String file,
-			@NonNull List<BuiltTrees.Place> places, @Nullable String doubt,
-			boolean keyboard) {
-		sheet = list(view.getContext(), word, file, places, doubt, place -> {
-			if (place.file().equals(file)) {
+	private void list(@NonNull Several of) {
+		several = of;
+		sheet = list(view.getContext(), of.word(), of.file(), of.places(),
+				of.doubt(), place -> {
+			if (place.file().equals(of.file())) {
 				host.jump(null, place.line() + 1, place.column(), null);
 			} else {
 				host.look(place.file(), place.line() + 1, place.column(), null,
-						new LookSheet.Origin(view.getContext().getString(
-								R.string.definition), () -> list(word, file,
-								places, doubt, keyboard)));
+						of);
 			}
 		});
-		sheet.setOnDismiss(() -> view.post(() -> host.refocus(keyboard)));
+		sheet.setOnDismiss(() -> view.post(() ->
+				host.refocus(of.keyboard())));
+	}
+
+	// For again after a rotation; null when none is shown.
+	@Nullable
+	LookSheet.Origin kept() {
+		return sheet != null && sheet.isShowing() ? several : null;
+	}
+
+	void again(@NonNull LookSheet.Origin from) {
+		if (from instanceof Several of) {
+			list(of);
+		}
 	}
 
 	// Lists the places in the rows of Uses, each file's under its name,

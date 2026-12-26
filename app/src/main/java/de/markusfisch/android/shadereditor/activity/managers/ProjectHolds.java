@@ -232,13 +232,6 @@ public final class ProjectHolds {
 		return held != null ? held.wayBack : new WayBack();
 	}
 
-	// The ways back outlive owner, which goes with its screen.
-	void releaseWaysBack(@NonNull Object owner) {
-		for (Held held : shared.held.values()) {
-			held.wayBack.release(owner);
-		}
-	}
-
 	// Of the file at path in a held project.
 	@NonNull
 	public Picture picture(@NonNull OpenProject project,
