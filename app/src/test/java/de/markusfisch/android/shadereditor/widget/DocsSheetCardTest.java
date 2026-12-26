@@ -45,7 +45,7 @@ public class DocsSheetCardTest {
 		sheet.setActions("Definition", () -> {
 		}, () -> {
 		}, () -> {
-		});
+		}, null);
 		sheet.show();
 		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
 		ViewGroup content = ShadowDialog.getLatestDialog()

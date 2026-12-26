@@ -142,6 +142,7 @@ final class CodeViewSourceEditor {
 
 	@NonNull
 	private final CodeView view;
+	private final ValueRow values;
 	private final Runnable editPaused = this::editPaused;
 	// What the edits put in since the last analysis.
 	private final ArrayList<Text> inserted = new ArrayList<>();
@@ -280,6 +281,7 @@ final class CodeViewSourceEditor {
 					.build().toWindowInsets());
 			return insets;
 		});
+		values = new ValueRow(view);
 		view.setAnalysisListener(this::analysed);
 		projectMode = view.getResources().getBoolean(R.bool.project_mode);
 		docs = new WordDocs(view, new WordDocs.Host() {
@@ -328,6 +330,14 @@ final class CodeViewSourceEditor {
 			public void definition(@NonNull String word, int offset) {
 				again = null;
 				definition.go(word, offset);
+			}
+
+			@Nullable
+			@Override
+			public Runnable value(int offset) {
+				return offersValue(offset)
+						? () -> askValue(offset)
+						: null;
 			}
 
 			// The call the caret is in can be shown now.
@@ -1119,7 +1129,24 @@ final class CodeViewSourceEditor {
 		toldJson = beginsAsJson();
 	}
 
+	void setValueSource(@Nullable ValueSource source) {
+		values.setSource(source);
+	}
+
+	// Of the text that runs alone: its lines are the build's.
+	private boolean offersValue(int offset) {
+		return values.offered(document, offset) && builtText != null &&
+				document.text() == builtText;
+	}
+
+	private void askValue(int offset) {
+		if (offersValue(offset)) {
+			values.ask(document, offset);
+		}
+	}
+
 	private void release() {
+		values.close();
 		// An analysis may still end after this: it asks nobody.
 		scope.close();
 		scope = Knowledge.Scope.NONE;
@@ -1130,6 +1157,7 @@ final class CodeViewSourceEditor {
 	}
 
 	private void updated() {
+		values.updated(document);
 		if (staleLines) {
 			askOff();
 		}
@@ -1430,6 +1458,26 @@ final class CodeViewSourceEditor {
 			if (word != null && !tooLarge(true)) {
 				again = null;
 				definition.go(word, document.selection().head());
+			}
+		}
+
+		@Override
+		public boolean offersValue() {
+			return name() != null && CodeViewSourceEditor.this.offersValue(
+					document.selection().head());
+		}
+
+		@Override
+		public boolean showsValue() {
+			return values.isOpen();
+		}
+
+		@Override
+		public void value() {
+			if (values.isOpen()) {
+				values.close();
+			} else {
+				askValue(document.selection().head());
 			}
 		}
 

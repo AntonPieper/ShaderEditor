@@ -1814,4 +1814,14 @@
 	<string name="write_code">Code</string>
 	<string name="description_beside">Die Beschreibung wurde inzwischen geändert. Deine steht jetzt darüber.</string>
 	<string name="readme_beside">Die README wurde inzwischen geändert. Dein Text steht jetzt am Ende.</string>
+	<string name="value">Wert</string>
+	<string name="value_none">%1$s hat hier keinen Wert</string>
+	<string name="value_not_reached">%1$s: wird bei diesem Vertex nicht erreicht</string>
+	<string name="value_not_reached_pixel">%1$s: wird bei diesem Pixel nicht erreicht, oder er wird verworfen</string>
+	<string name="value_last">Beim letzten von %1$s Malen</string>
+	<string name="value_pixel">Pixel %1$s, %2$s von unten links</string>
+	<string name="value_old">Werte brauchen #version 300 es</string>
+	<string name="value_all">Alle Vertices: %1$s</string>
+	<string name="value_range">%1$s bis %2$s</string>
+	<string name="a11y_value_of">Wert von %1$s</string>
 </resources>

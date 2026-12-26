@@ -360,7 +360,7 @@ public final class VertexPanel extends LinearLayout {
 	// As short as tells it: whole numbers without a point, all that an int
 	// or uint can be, else about four figures.
 	@NonNull
-	static String number(double value) {
+	public static String number(double value) {
 		String said;
 		double size = Math.abs(value);
 		if (Double.isNaN(value)) {

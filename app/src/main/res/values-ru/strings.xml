@@ -1888,4 +1888,14 @@
 	<string name="write_code">Код</string>
 	<string name="description_beside">Описание тем временем изменилось. Ваше добавлено над ним.</string>
 	<string name="readme_beside">README тем временем изменился. Ваш текст добавлен в конец.</string>
+	<string name="value">Значение</string>
+	<string name="value_none">У %1$s здесь нет значения</string>
+	<string name="value_not_reached">%1$s: для этой вершины не выполняется</string>
+	<string name="value_not_reached_pixel">%1$s: для этого пикселя не выполняется, или он отброшен</string>
+	<string name="value_last">Последнее из %1$s выполнений</string>
+	<string name="value_pixel">Пиксель %1$s, %2$s от левого нижнего угла</string>
+	<string name="value_old">Для значений нужен #version 300 es</string>
+	<string name="value_all">Все вершины: %1$s</string>
+	<string name="value_range">от %1$s до %2$s</string>
+	<string name="a11y_value_of">Значение %1$s</string>
 </resources>

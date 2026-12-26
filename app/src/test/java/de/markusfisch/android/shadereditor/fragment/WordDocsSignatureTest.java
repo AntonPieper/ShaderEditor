@@ -88,6 +88,11 @@ public class WordDocsSignatureTest {
 					}
 
 					@Override
+					public Runnable value(int offset) {
+						return null;
+					}
+
+					@Override
 					public void definition(@NonNull String word, int offset) {
 					}
 
