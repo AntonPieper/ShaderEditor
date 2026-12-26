@@ -59,9 +59,24 @@ final class FakeEngine {
 				() -> false, diagnostics);
 		if (runtime != null) {
 			runtime.loadTextures(null);
+			// Pictures are decoded on a thread of their own, which must not
+			// outlive the test.
+			awaitDecoders();
 			runtime.upload(diagnostics);
 			runtime.begin();
 			builtins = new ActiveBuiltins(device, runtime, sources);
+		}
+	}
+
+	private static void awaitDecoders() {
+		for (var thread : Thread.getAllStackTraces().keySet()) {
+			if (thread.getName().equals("PlanImageDecoder")) {
+				try {
+					thread.join();
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
+			}
 		}
 	}
 

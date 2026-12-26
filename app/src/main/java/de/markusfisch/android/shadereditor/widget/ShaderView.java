@@ -592,6 +592,18 @@ public class ShaderView extends GLSurfaceView {
 		engine.showPass(file, location);
 	}
 
+	public void lookAtVertex(int index) {
+		engine.lookAtVertex(index);
+	}
+
+	public void pickVertex(float x, float y, float radiusX, float radiusY) {
+		engine.pickVertex(x, y, radiusX, radiusY);
+	}
+
+	public void setLookView(float scale, float x, float y) {
+		engine.setLookView(scale, x, y);
+	}
+
 	// After the value of a tuning set with the plan changed.
 	public void applyTuning() {
 		queueEvent(engine::applyTuning);
