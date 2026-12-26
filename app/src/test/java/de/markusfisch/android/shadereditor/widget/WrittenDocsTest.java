@@ -1123,6 +1123,93 @@ public class WrittenDocsTest {
 		}
 	}
 
+	// Over two lines, as typed there by hand or by a refill, everything shows
+	// at every place of the caret what it shows in one line.
+	@Test
+	public void marksShowTheSameOverTwoLinesAsInOne() {
+		StringBuilder wrong = new StringBuilder();
+		for (String text : new String[]{
+				"Read [the guide](https://example.org/a) today.",
+				"[the guide](https://example.org/a) is at the start",
+				"at the end is [the guide](https://example.org/a)",
+				"see [the guide](a.png \"its title\")",
+				"![a small picture](a.png) and text",
+				"[one two](a.png) and [three four](b.png)",
+				"a [link with a title](a.png \"its title\") here",
+				"some `inline code here` and more",
+				"some **bold words here** and more",
+				"some *italic words here* and more",
+				"brackets [that are] no link (at all) here",
+				"one [ that is never closed here"}) {
+			for (String[] mark : new String[][]{{"/// ", "/// "},
+					{"/**\n * ", " * "}, {"/// - ", "///   "},
+					{"/// > ", "/// > "}}) {
+				String end = mark[0].startsWith("/**") ? "\n */\n" : "\n";
+				String[] one = shownEverywhere(mark[0] + text + end,
+						mark[0].length(), text.length(), -1, 0);
+				for (int i = text.indexOf(' '); i > -1;
+						i = text.indexOf(' ', i + 1)) {
+					String broken = text.substring(0, i) + "\n" + mark[1] +
+							text.substring(i + 1);
+					String[] two = shownEverywhere(mark[0] + broken + end,
+							mark[0].length(), text.length(), i,
+							mark[1].length());
+					for (int at = 0; at <= text.length(); ++at) {
+						if (!one[at].equals(two[at])) {
+							wrong.append(mark[0]).append(broken)
+									.append(" | at ").append(at).append(": ")
+									.append(two[at]).append(" for ")
+									.append(one[at]).append('\n');
+						}
+					}
+				}
+			}
+		}
+		assertEquals("", wrong.toString());
+	}
+
+	// What the page shows with the caret at each place of the length
+	// characters from lead on, which are broken at broke by a mark of skip.
+	private String[] shownEverywhere(String comment, int lead, int length,
+			int broke, int skip) {
+		write(comment);
+		String[] shown = new String[length + 1];
+		for (int at = 0; at <= length; ++at) {
+			int caret = HEAD.length() + lead + at +
+					(broke > -1 && at > broke ? skip : 0);
+			document.select(caret, caret);
+			frame();
+			// The indent of an item and the mark of a quote may show on the
+			// second line; the first has none there.
+			shown[at] = shown().replace('\n', ' ').replace(" > ", " ")
+					.replaceAll(" +", " ");
+		}
+		return shown;
+	}
+
+	// pc-walk-10: a refill took a link apart, and then one mark showed alone.
+	@Test
+	public void aLinkARefillBreaksStillShowsAllItsMarks() {
+		String link = "[the guide](https://example.org/a)";
+		String line = "/// Read " + link + " today.\n";
+		write(line);
+		put("example.org/a)");
+		keyboard().commitText("X", 1);
+		settle();
+		String broken = "/// Read [the\n/// guide](https://example.org/a)X " +
+				"today.\n";
+		is(broken);
+		for (String at : new String[]{"Read ", "[", "guide]", "org/a"}) {
+			put(at);
+			assertTrue(at + ": " + shown(), shown().contains(link));
+		}
+		for (int i = 0; i < 9 && !text().equals(HEAD + line + CODE); ++i) {
+			document.undo();
+			frame();
+		}
+		is(line);
+	}
+
 	// The text of the first page's paragraphs, as it is drawn.
 	private String shown() {
 		StringBuilder shown = new StringBuilder();
