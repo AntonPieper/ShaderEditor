@@ -1215,6 +1215,7 @@
 	<string name="library_file_changes">зміниться</string>
 	<string name="library_file_new">новий</string>
 	<string name="library_file_goes">зникне</string>
+	<string name="library_file_yours">змінений вами, ваші зміни зникнуть</string>
 	<string name="library_keep">Зберегти й старі файли</string>
 	<string name="library_keep_in">у %1$s</string>
 	<string name="library_where">Де тепер %1$s?</string>
