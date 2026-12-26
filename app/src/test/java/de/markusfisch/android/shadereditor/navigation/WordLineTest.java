@@ -165,7 +165,8 @@ public class WordLineTest {
 		assertNotNull(libraries);
 		for (File library : libraries) {
 			// Which says what is seen, too.
-			if (!library.getName().equals("glow")) {
+			if (!library.getName().equals("glow") &&
+					!library.getName().equals("touch")) {
 				assertTrue(library.getName(), WordLine.NEVER.contains(
 						library.getName()));
 			}

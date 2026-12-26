@@ -1133,6 +1133,7 @@
 	<string name="library_by_version">作者 %1$s · 版本 %2$d</string>
 	<string name="library_by_licence">作者 %1$s · 版本 %2$d · %3$s 授權</string>
 	<string name="library_versions">作者 %1$s · 版本 %2$d → 版本 %3$d</string>
+	<string name="library_news_drag">drag 現在自帶通道：只需 include 和 dragged()。你原有的 input 行仍然有效。自己撰寫的通道請 include drag/read.glsl。</string>
 	<string name="library_look_update">檢查更新</string>
 	<string name="library_update">更新 %1$s</string>
 	<string name="library_looks">之後，你的著色器畫面可能會有變化。</string>

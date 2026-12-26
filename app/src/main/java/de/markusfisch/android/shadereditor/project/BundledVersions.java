@@ -22,7 +22,9 @@ public final class BundledVersions {
 					MIT + "9797abf5890df32a 3f6b826287f63105"}),
 			Map.entry("drag", new String[]{
 					MIT + "a130c1d26fcfd950 5764d69ba9630be1 " +
-					"5b3c888a604698d7"}),
+					"5b3c888a604698d7",
+					MIT + "a130c1d26fcfd950 745bb22620810dc3 " +
+					"0b24aa4398b43f50 776d4e09d1ca15f5"}),
 			Map.entry("fft", new String[]{
 					MIT + "9d144f3b978dcc31",
 					MIT + "8d79f776d8e5b7be"}),
@@ -44,13 +46,23 @@ public final class BundledVersions {
 					"ef4d511976973aa9 d95dc27346fcde54",
 					MIT + "aa6d65f37ab91010 " +
 					"024b548d00ac89ff e31422691178a18d 05ea7254e0e9f941 " +
-					"ef4d511976973aa9 d95dc27346fcde54"}),
+					"ef4d511976973aa9 d95dc27346fcde54",
+					MIT + "517c1d9f4bf015e7 4c5e371442ed5e96 " +
+					"e5c617d3fad1fdce 2270a5f837debe21 21f2d78beed2ba7d " +
+					"90f943e636c3d7cc 5d92ec39893f5e03"}),
 			// Its licence names the font's too.
 			Map.entry("text", new String[]{
 					"133615f6ea4c2dbb 0580f0ca0c23d659 " +
 					"cb81de90909aa222 b15fa73288c3058c",
 					"133615f6ea4c2dbb 0580f0ca0c23d659 " +
-					"43035efa685e3b58 8cd267852b087e41"}));
+					"43035efa685e3b58 8cd267852b087e41"}),
+			Map.entry("sense", new String[]{
+					MIT + "e0d340bdc4193ef4 9b3915d7d12cc69e " +
+					"61aca5a9eda4519a"}),
+			Map.entry("touch", new String[]{
+					MIT + "58e47edcfbffbaed 954509516e3a2cc4"}),
+			Map.entry("was", new String[]{
+					MIT + "f7431e181f827e66 8f842ef7b08e3fd8"}));
 
 	private BundledVersions() {
 	}

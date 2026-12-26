@@ -23,7 +23,7 @@ uniform highp sampler2D beat;
 uniform highp usampler2D hint;
 #pragma se input "lib/text/font.png"
 uniform sampler2D font;
-#include <spectrum/spectrum.glsl>
+#include <spectrum/tones.glsl>
 #include <text/text.glsl>
 
 #pragma se control min=0.2 max=1.0
