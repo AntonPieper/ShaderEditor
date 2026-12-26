@@ -299,4 +299,34 @@ public class VertexLookTest {
 		engine.resize(8, 4);
 		return engine;
 	}
+
+	@Test
+	public void theLookHasTheRowsThePassDrewWith() {
+		var engine = new FakeEngine(new FakeGlDevice(), prepare("main.frag",
+				lines("#version 300 es", "precision highp float;",
+						"in vec3 colour;", "out vec4 color;",
+						"void main() { color = vec4(colour, 1.0); }"),
+				"main.vert", lines("#version 300 es",
+						"#pragma se draw points vertices=4 copies=1 blend=mix",
+						"#pragma se input touches",
+						"uniform vec4 fingers[4];",
+						"uniform int fingersCount;", "out vec3 colour;",
+						"void main() {", "	colour = fingers[0].xyz;",
+						"	gl_Position = vec4(float(fingersCount));", "}")),
+				TargetFormats.of(3, ""));
+		assertNotNull(engine.diagnostics.toString(), engine.runtime);
+		engine.resize(8, 4);
+		engine.runtime.lookAt(path("main.vert"));
+		var places = new Readings(Touch.AXES.size(), true);
+		var values = new float[Touch.AXES.size()];
+		values[0] = .5f;
+		places.add(1, Touch.COMES, values, 0);
+		engine.frame.places = places;
+		places.snapshot(engine.frame.placed);
+		engine.draw(0f);
+		assertArrayEquals(new float[]{1},
+				engine.device.captureUniforms.get("fingersCount"), 0);
+		assertEquals(4f, engine.device.captureUniforms.get("fingers[0]")[0],
+				0);
+	}
 }

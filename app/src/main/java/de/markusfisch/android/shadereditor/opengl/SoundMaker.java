@@ -459,6 +459,9 @@ final class SoundMaker {
 
 	private static boolean isAhead(@NonNull PlanRuntime build) {
 		var pass = build.passes().get(0);
+		if (pass.table != UniformTable.BUILTINS) {
+			return false;
+		}
 		for (var builtin : UniformTable.BUILTINS) {
 			if (pass.uniforms.containsKey(builtin.getName()) &&
 					!AHEAD.contains(builtin.getName())) {

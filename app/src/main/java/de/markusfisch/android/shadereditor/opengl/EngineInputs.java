@@ -19,6 +19,8 @@ final class EngineInputs {
 	// Frames are counted for longer than this, then the rate is told.
 	private static final long RATE_WINDOW_NS = 500000000L;
 
+	// What fingers did, for the shaders that read the touches as a list.
+	private final Readings places = new Readings(Touch.AXES.size(), true);
 	private final RuntimeClock runtimeClock = new RuntimeClock();
 	private final FrameInputs frameInputs = new FrameInputs();
 	private final Object lock = new Object();
@@ -143,6 +145,7 @@ final class EngineInputs {
 
 	void post(@NonNull Touch touch) {
 		synchronized (lock) {
+			list(touch);
 			float[] p = touch.pointers();
 			if (touch.count() > 0) {
 				touchX = p[0];
@@ -178,6 +181,29 @@ final class EngineInputs {
 		}
 	}
 
+	// Guarded by lock. x and y as shares of the surface, y up, as the list
+	// scales them to each pass's own size.
+	private void list(@NonNull Touch touch) {
+		if (surfaceWidth < 1 || surfaceHeight < 1) {
+			return;
+		}
+		long nanos = 0;
+		if (touch.action() == Touch.DOWN && !touch.places().isEmpty()) {
+			// A first finger: what seems down still was lost on the way.
+			places.cancel(touch.places().get(0).nanos());
+		}
+		for (var place : touch.places()) {
+			var values = place.values().clone();
+			values[0] /= surfaceWidth;
+			values[1] = 1 - values[1] / surfaceHeight;
+			places.add(place.finger(), place.what(), values, place.nanos());
+			nanos = place.nanos();
+		}
+		if (touch.action() == Touch.CANCEL) {
+			places.cancel(nanos);
+		}
+	}
+
 	// Guarded by lock. Keeps the newest where all places are taken.
 	private void lift(@NonNull float[] from, int at) {
 		if (liftedCount == FrameInputs.MAX_POINTERS) {
@@ -189,8 +215,19 @@ final class EngineInputs {
 	// Any thread. No picture will see the fingers that lifted.
 	void release() {
 		synchronized (lock) {
-			liftedCount = 0;
+			forget();
 		}
+	}
+
+	// Guarded by lock. A frame has seen these.
+	private void forget() {
+		liftedCount = 0;
+	}
+
+	// Any thread. What fingers did is told to nobody: it came while no
+	// frame was drawn, or a state is put back and files remember fingers.
+	void skipPlaces() {
+		places.skip();
 	}
 
 	void postOffset(float x, float y) {
@@ -457,7 +494,7 @@ final class EngineInputs {
 		synchronized (lock) {
 			fill(in, fTimeMax);
 			// This frame has seen them.
-			release();
+			forget();
 		}
 		return in;
 	}
@@ -505,6 +542,8 @@ final class EngineInputs {
 			in.lifted = add(in, lifted, liftedCount);
 			in.offsetX = offsetX;
 			in.offsetY = offsetY;
+			in.places = places;
+			places.snapshot(in.placed);
 		}
 	}
 

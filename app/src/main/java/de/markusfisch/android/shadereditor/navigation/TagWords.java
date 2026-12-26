@@ -14,6 +14,7 @@ public final class TagWords {
 	// English, the word that is kept, German, Russian, Ukrainian, Chinese,
 	// Chinese of Taiwan.
 	private static final String[] TABLE = {
+			"start|Einstieg|начало|початок|入门|入門",
 			"water|Wasser|вода|вода|水|水",
 			"night|Nacht|ночь|ніч|夜晚|夜晚",
 			"sky|Himmel|небо|небо|天空|天空",
@@ -113,6 +114,12 @@ public final class TagWords {
 			}
 		}
 		return null;
+	}
+
+	/** The word that is kept as a reader of language sees it. */
+	public static String name(String kept, int language) {
+		String[] names = NAMES.get(kept);
+		return names != null ? names[language] : kept;
 	}
 
 	/** Which of the names is a reader's of locale. */

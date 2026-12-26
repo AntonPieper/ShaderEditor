@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -1382,6 +1383,8 @@ public final class ShaderEngine {
 			@NonNull ShaderSwap.Revision<Offer> revision,
 			@NonNull ActiveBuiltins builtins, long now) {
 		inputs.goOn(state.clock, revision.shader().origin(), now);
+		// The state may remember fingers: the files that ask begin again.
+		skipLists();
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
 		frame.soundSample = state.sample;
 		sources.update(now);
@@ -1394,6 +1397,13 @@ public final class ShaderEngine {
 		waits = paused && sources.cameraUnseen();
 		putBack = waits && state.ofCamera;
 		return true;
+	}
+
+	// What fingers and sensors did until now is told to nobody; also for a
+	// host that asked for no frames for a while, as a page out of sight.
+	void skipLists() {
+		inputs.skipPlaces();
+		sources.skipLists();
 	}
 
 	// Whether what a camera's shader shows came from a camera.
@@ -1424,6 +1434,7 @@ public final class ShaderEngine {
 		wasStands = stands;
 		wasSourcesPaused = paused;
 		sources.comeBack(stands, paused);
+		inputs.skipPlaces();
 		sound.rest(stands, paused);
 		sound.setHidden(false);
 		settled = 0;
@@ -1500,6 +1511,9 @@ public final class ShaderEngine {
 			// No frame comes for it: what another shader, or this one
 			// played again, draws later has no tap of long ago.
 			inputs.release();
+		}
+		if (paused || hidden || stands && !rests()) {
+			inputs.skipPlaces();
 		}
 		changed(Change.TOUCH);
 	}
@@ -2067,7 +2081,12 @@ public final class ShaderEngine {
 		wasSourcesPaused = paused;
 		sources.rest(stands, paused);
 		sound.rest(stands, paused);
-		pace(build.changes(), build.running().fps());
+		var changes = build.changes();
+		if (sources.moves()) {
+			changes = EnumSet.copyOf(changes);
+			changes.add(Change.ALWAYS);
+		}
+		pace(changes, build.running().fps());
 	}
 
 	// How far a sound that is not heard goes in this frame: as far as

@@ -436,6 +436,7 @@
 	<string name="nav_reading">正在读取此文件夹…</string>
 	<string name="nav_search_close">关闭搜索</string>
 	<string name="nav_search_folders">文件夹</string>
+	<string name="nav_words">词语</string>
 	<string name="nav_searching">仍在搜索…</string>
 	<string name="nav_search_stopped">已停止搜索</string>
 	<string name="search_none">没有与“%1$s”匹配的内容</string>
@@ -637,6 +638,7 @@
 	<string name="docs_microphone_kind">输入的来源</string>
 	<string name="docs_microphone">麦克风最新的 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。只有通道读取时才会录音。</string>
 	<string name="docs_playback">手机正在播放的声音（来自所有应用）的最新 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
+	<string name="docs_touches">本文件上次绘制以来的触摸，最新的在最后：x、y 为像素，z 为 4 × 手指 + 动作（0 被取消，1 按下，2 移动中，3 抬起），w 为距上一行的秒数。Android 传感器类型（如 android.sensor.gyroscope）给出的则是 x、y、z。计数为 -1 表示设备没有该传感器。</string>
 	<string name="docs_sound_kind">着色器的声音</string>
 	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundSample + int(gl_FragCoord.x)。在你打开之前保持静音。作为输入时：最近听到的 2048 个采样，最新的在最右边，静音时也有。</string>
 	<string name="docs_previous_kind">输入读取哪一幅画面</string>
@@ -747,12 +749,14 @@
 	<string name="vertex_behind">%1$s 个 w ≤ 0</string>
 	<string name="vertex_depth">%1$s 个 |z| &gt; w</string>
 	<string name="vertex_outside">%1$s 个在画面外</string>
+	<string name="vertex_inside">全部在画面内</string>
 	<string name="vertex_one_place">全部位于同一处</string>
 	<string name="vertex_captured">仅查看前 %1$s 个顶点（共 %2$s 个）</string>
 	<string name="vertex_hidden">未显示：%1$s</string>
 	<string name="vertex_refused">此设备无法查看该顶点着色器</string>
 	<string name="vertex_previous">上一个 %1$s</string>
 	<string name="vertex_next">下一个 %1$s</string>
+	<string name="vertex_tap">点按画面中的一个点</string>
 	<string name="vertex_mesh">%1$s 的网格</string>
 	<string name="passes_outputs">输出</string>
 	<string name="passes_error_line">第 %1$d 行有错误</string>
@@ -1482,7 +1486,12 @@
 	<string name="said_no_command">#pragma se 需要命令：请写 #pragma se input、pass、output、loop、control、draw、sound 或 ask</string>
 	<string name="said_unknown_command">未知命令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw、sound 和 ask</string>
 	<string name="said_path_unclosed">路径缺少右引号</string>
-	<string name="said_unknown_source">#pragma se input 中的来源 %1$s 未知，可用的词是 %2$s、%3$s、%4$s 和 %5$s；文件请加引号，\"%1$s\"</string>
+	<string name="said_unknown_source">#pragma se input 中的来源 %1$s 未知，可用的词是 %2$s、%3$s、%4$s、%5$s 和 %6$s，或传感器类型，例如 android.sensor.gyroscope；文件请加引号，\"%1$s\"</string>
+	<string name="said_axes">axes=%1$s：请从 %2$s 中写两个</string>
+	<string name="said_write_as_vec4">请写成：uniform vec4 name[32];</string>
+	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>
+	<string name="said_builtin_name">%1$s 是内置 uniform 的名称，请给它换个名字</string>
+	<string name="said_no_sensor">这里没有传感器 %1$s：%2$s 为 -1</string>
 	<string name="said_one_row">%1$s= 不适用于 %2$s，它的采样在本帧只有一行；请移除</string>
 	<string name="said_filter_both">filter 同时设置 min 和 mag，请写 filter=... 或 min=... mag=... 其中之一</string>
 	<string name="said_input_needs">#pragma se input 需要路径或选项，例如 #pragma se input \"assets/noise.png\"</string>
@@ -1536,9 +1545,9 @@
 	<string name="said_write_path">路径 %1$s 无效，请用双引号书写，例如 \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se 不能用 \\ 续行，请写在一行内</string>
 	<string name="said_no_block_comment">带指令的行不允许块注释，请在行尾使用 // 注释</string>
-	<string name="said_not_in_include">被引入的文件中不允许指令（从 %1$s 引入），请写在引入本文件的着色器中，并把采样器作为参数传入</string>
+	<string name="said_not_in_include">被引入的文件中只允许 se input 和 se control 这两种指令（从 %1$s 引入），这一条请写在引入该文件的着色器中</string>
 	<string name="said_not_in_conditional">#if、#ifdef、#ifndef 内不允许指令，请移到条件块之外%1$s</string>
-	<string name="said_or_control_guard">（control 可以位于被引入文件的包含保护中）</string>
+	<string name="said_or_guard">（input 或 control 可以位于被引入文件的包含保护中）</string>
 	<string name="said_or_above_out">，或直接写在其 out 变量上方</string>
 	<string name="said_not_ascii">注释外的字符 %1$s（U+%2$s）按空格读取：着色器编译器只读 ASCII 代码；请替换</string>
 	<string name="said_not_ascii_joined">注释外的字符 %1$s（U+%2$s）被略去，使该行在反斜杠后继续：着色器编译器只读 ASCII 代码；请替换</string>
