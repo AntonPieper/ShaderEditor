@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -10,12 +11,15 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import android.app.Application;
 
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -131,6 +135,7 @@ public class CopyBesideTest {
 		isAsTuned("Sun copy.frag");
 
 		theCopyHasTheStateOfWhatItIsACopyOf();
+		aStateThatCannotBeCopiedStopsNoOther();
 	}
 
 	// Every copy of a shader goes on with what the state that runs keeps.
@@ -164,6 +169,41 @@ public class CopyBesideTest {
 		keep(session, "main.frag", "main.frag");
 		made = copy(fetched);
 		has(made.toString(), made.toString());
+	}
+
+	// The files are copied by then: it is told as the state's, and the other
+	// shaders of the folder have theirs.
+	private void aStateThatCannotBeCopiedStopsNoOther() throws Exception {
+		String library = projects.libraryKey();
+		String[] shaders = {"a", "b"};
+		for (String name : shaders) {
+			write("Lake/" + name + ".frag");
+			keep(library, "Lake/" + name + ".frag", "Lake/" + name + ".frag");
+		}
+		for (int i = 0; i < 2; ++i) {
+			KeptStore kept = projects.kept(library);
+			File now = new File(place(kept, "Lake/" + shaders[i] + ".frag"),
+					"now");
+			// Which state runs cannot be read.
+			Files.write(now.toPath(), "?".getBytes());
+			Projects.Beside[] told = {null};
+			String to = "Lake copy " + i;
+			projects.copyBeside(project.moment(), library,
+					ProjectPath.of("Lake"), ProjectPath.of(to), true,
+					UniformTable.builtins(), beside -> told[0] = beside);
+			until("what is told", () -> told[0] != null);
+			assertNull(told[0].problem());
+			assertEquals(Said.of(Said.Kind.STATE_NOT_KEPT),
+					told[0].unkept());
+			has(to + "/" + shaders[1 - i] + ".frag",
+					to + "/" + shaders[1 - i] + ".frag");
+			assertTrue(now.delete());
+		}
+	}
+
+	private static File place(KeptStore kept, String shader) {
+		ShaderPlaces places = ReflectionHelpers.getField(kept, "places");
+		return places.stored(ProjectPath.of(shader));
 	}
 
 	private void write(String path) {

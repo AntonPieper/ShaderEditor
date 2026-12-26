@@ -386,8 +386,7 @@ public final class Projects {
 						return;
 					}
 					QUEUE.execute(() -> {
-						Said lost = guarded(() -> keepStates(key, from, to),
-								Projects::said);
+						Said lost = keepStates(key, from, to);
 						main.post(() -> {
 							if (!own) {
 								done.done(new Beside(null, lost));
@@ -404,15 +403,26 @@ public final class Projects {
 	// On the queue: what the shaders at and under from keep, for their
 	// copies at to. Returns why not, or null.
 	private Said keepStates(String id, ProjectPath from, ProjectPath to) {
-		KeptStore kept = kept(id);
-		if (kept == null) {
-			return null;
-		}
+		return stateKept(() -> {
+			KeptStore kept = kept(id);
+			if (kept != null) {
+				kept.copyBeside(from, to);
+			}
+		});
+	}
+
+	private interface StateCopy {
+		void run() throws IOException;
+	}
+
+	// The files are copied by then, so nothing it throws may say that they
+	// are not.
+	private static Said stateKept(StateCopy copy) {
 		try {
-			kept.copyBeside(from, to);
+			copy.run();
 			return null;
-		} catch (IOException e) {
-			return StoreProblem.said(e);
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			return Said.of(Said.Kind.STATE_NOT_KEPT);
 		}
 	}
 
@@ -858,18 +868,14 @@ public final class Projects {
 	// id keeps. Returns why not, or null.
 	private Said keepStates(String id, ProjectPath entry, Library library,
 			ProjectPath runs, KeptStore.Places at) {
-		KeptStore from = kept(id);
-		if (from == null) {
-			return null;
-		}
-		PictureStore store = library.store();
-		KeptStore to = new KeptStore(store.folder(), store);
-		try {
-			from.copyRunning(from.open(entry), to, to.open(runs), at);
-			return null;
-		} catch (IOException e) {
-			return StoreProblem.said(e);
-		}
+		return stateKept(() -> {
+			KeptStore from = kept(id);
+			if (from != null) {
+				PictureStore store = library.store();
+				KeptStore to = new KeptStore(store.folder(), store);
+				from.copyRunning(from.open(entry), to, to.open(runs), at);
+			}
+		});
 	}
 
 	// Of a ZIP all of it, of a folder what entry reads.

@@ -466,23 +466,31 @@ public final class KeptStore implements PictureStore.Follower {
 
 	/**
 	 * The files at and under from were copied to to: each shader among them
-	 * goes on in its copy with what its state that runs keeps.
+	 * goes on in its copy with what its state that runs keeps. One that
+	 * fails stops no other. The lock is let go between two, as what runs is
+	 * written meanwhile.
 	 */
 	public void copyBeside(ProjectPath from, ProjectPath to)
 			throws IOException {
-		synchronized (store.lock()) {
-			if (store.enter() != null) {
-				throw unwritable();
-			}
-			var copied = new Journal.Move(from, to);
-			for (File place : places.all()) {
-				ProjectPath shader = ShaderPlaces.shader(place);
-				if (shader != null && copied.touches(shader)) {
+		if (store.enter() != null) {
+			throw unwritable();
+		}
+		var copied = new Journal.Move(from, to);
+		IOException failed = null;
+		for (File place : places.all()) {
+			ProjectPath shader = ShaderPlaces.shader(place);
+			if (shader != null && copied.touches(shader)) {
+				try {
 					copyRunning(open(shader), this,
 							open(copied.moved(shader)),
 							file -> renamed(file, from, to));
+				} catch (IOException e) {
+					failed = e;
 				}
 			}
+		}
+		if (failed != null) {
+			throw failed;
 		}
 	}
 
@@ -501,13 +509,18 @@ public final class KeptStore implements PictureStore.Follower {
 					: name.substring(0, end)) + name.substring(end),
 					value.getValue());
 		}
+		IOException[] failed = {null};
 		to.write(shader, named, value -> {
 			try {
 				return bytes(from, value);
 			} catch (IOException e) {
+				failed[0] = e;
 				return null;
 			}
 		});
+		if (failed[0] != null) {
+			throw failed[0];
+		}
 	}
 
 	/** Bytes all states of shader take, as they lie on the storage. */
