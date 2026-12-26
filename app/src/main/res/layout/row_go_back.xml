@@ -16,8 +16,11 @@
 		android:layout_height="90dp"
 		android:background="@drawable/picture_placeholder"
 		android:importantForAccessibility="no"
+		android:padding="1dp"
 		android:scaleType="centerCrop"
-		app:shapeAppearance="?attr/shapeAppearanceCornerSmall" />
+		app:shapeAppearance="?attr/shapeAppearanceCornerSmall"
+		app:strokeColor="@color/go_back_chosen_line"
+		app:strokeWidth="2dp" />
 
 	<View
 		android:id="@+id/earlier_stood"
@@ -31,5 +34,5 @@
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:textAppearance="?attr/textAppearanceBodySmall"
-		android:textColor="?attr/colorOnSurfaceVariant" />
+		android:textColor="@color/go_back_chosen_words" />
 </LinearLayout>

@@ -617,7 +617,6 @@ public final class KeptStore implements PictureStore.Follower {
 			if (!list.isFile() && !common.isFile()) {
 				return;
 			}
-			removeSteps(place, running);
 			File file = new File(place, file(EARLIER, running));
 			Earlier earlier = past(file);
 			long now = System.currentTimeMillis();

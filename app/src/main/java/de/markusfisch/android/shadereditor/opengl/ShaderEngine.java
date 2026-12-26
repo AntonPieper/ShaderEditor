@@ -374,14 +374,14 @@ public final class ShaderEngine {
 	private long looked;
 	// When a look that writes began last (Keep.writePause()).
 	private long wrote = Long.MIN_VALUE;
-	// GL thread. A picture shown in place of the one that runs, to be looked
-	// at (preview()): what to put back, into which build, and who hears that
-	// the engine ended it.
+	// GL thread. While the way back is looked at (preview()): of which build,
+	// what ran, null while that is what shows, and who hears that the engine
+	// ended it.
 	@Nullable
 	private Preview preview;
 
 	private record Preview(@NonNull PlanRuntime build,
-			@NonNull Map<String, byte[]> present, @NonNull Runnable ended) {
+			@Nullable ShaderState ran, @NonNull Runnable ended) {
 	}
 	// GL thread. What was told of it last.
 	@Nullable
@@ -1314,9 +1314,7 @@ public final class ShaderEngine {
 	// frame waits for it; the pause between two looks is Keep's.
 	private void look(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
-		if (keep == null || keep.isReadOnly()) {
-			return;
-		} else if (preview != null) {
+		if (keep == null || keep.isReadOnly() || preview != null) {
 			return;
 		} else if (look.isBusy()) {
 			if (!look.step()) {
@@ -1331,57 +1329,68 @@ public final class ShaderEngine {
 			if (write) {
 				wrote = now;
 			}
-			var shot = write ? screenShot() : null;
 			if (!look.begin(build.looksAt(), keep, build.stateTurn(), write,
-					shot)) {
+					write ? renderPipeline.shootScreen(
+							inputs.getSurfaceWidth(),
+							inputs.getSurfaceHeight()) : null)) {
 				build.missedKept();
 			}
 		}
 	}
 
-	// What is on the screen now, small, to be packed later.
-	@Nullable
-	private Keep.Shot screenShot() {
-		int[] pixels = renderPipeline.readScreen(inputs.getSurfaceWidth(),
-				inputs.getSurfaceHeight());
-		return pixels == null ? null
-				: () -> renderPipeline.encodeSmall(pixels);
-	}
-
 	// GL thread. Shows picture, by the names of the store, in place of what
-	// keep's shader keeps, and draws it; present is what it keeps now, which
-	// endPreview() puts back. ended runs where the engine ends it instead,
-	// as for a new size or build. False where that shader does not draw.
+	// keep's shader keeps, and draws it; null for what runs, as endPreview().
+	// ended runs where the engine ends it, as for a new size or build. False
+	// where that shader does not draw or what runs could not be put back.
 	public boolean preview(@NonNull Keep keep,
-			@NonNull Map<String, byte[]> picture,
-			@NonNull Map<String, byte[]> present, @NonNull Runnable ended) {
+			@Nullable Map<String, byte[]> picture, @NonNull Runnable ended) {
 		var build = shaders.current();
-		if (build == null || build.keep() != keep || !build.hasTargets()) {
+		if (build == null || build.keep() != keep || !build.hasTargets() ||
+				build.isOfAnotherState()) {
 			return false;
 		}
-		if (preview == null) {
+		if (picture == null) {
+			endPreview();
+			look.drop();
+			preview = new Preview(build, null, ended);
+			return true;
+		}
+		var ran = preview != null ? preview.ran() : null;
+		if (ran == null) {
+			try {
+				ran = state(true);
+			} catch (OutOfMemoryError e) {
+				// Nothing is shown that could not be taken back.
+			}
+			if (ran == null) {
+				return false;
+			}
 			look.drop();
 		}
-		preview = new Preview(build, present, ended);
-		if (picture != present) {
-			build.showKept(picture);
-			steps.incrementAndGet();
-			requestRender();
-		}
+		preview = new Preview(build, ran, ended);
+		build.showKept(picture);
+		steps.set(1);
+		requestRender();
 		return true;
 	}
 
-	// GL thread. What runs is put back.
+	// GL thread. What ran is put back whole, as after a lost context: also
+	// the clocks and the passes that are not kept.
 	public void endPreview() {
 		var was = preview;
-		if (was == null) {
+		preview = null;
+		var revision = shaders.currentRevision();
+		if (was == null || was.ran() == null || revision == null ||
+				was.build() != shaders.current() ||
+				!was.build().hasTargets() || was.ran().isOfAnotherState()) {
 			return;
 		}
-		preview = null;
-		if (was.build() == shaders.current() && was.build().hasTargets()) {
-			was.build().showKept(was.present());
-			requestRender();
-		}
+		steps.set(0);
+		was.build().restart();
+		resume(was.ran(), was.build(), revision,
+				Objects.requireNonNull(activeBuiltins), host.nanoTime(),
+				true);
+		requestRender();
 	}
 
 	// The same, told to who showed it.
@@ -1417,7 +1426,10 @@ public final class ShaderEngine {
 				(build.drewKept() || look.isBusy()) &&
 				build.hasTargets()) {
 			look.drop();
-			if (!look.now(build.looksAt(), keep, build.stateTurn(), pasts, needed)) {
+			var parts = build.looksAt();
+			if (!look.now(parts, keep, build.stateTurn(), pasts, needed,
+					build.needsFrame() ? null
+							: renderPipeline.shoot(build.picture()))) {
 				build.missedKept();
 				keep.missed();
 				return false;
@@ -1530,7 +1542,7 @@ public final class ShaderEngine {
 		}
 		var pasts = state.pasts();
 		if (pasts == null || !build.fits(pasts, paused) ||
-				!resume(state, build, revision, builtins, now)) {
+				!resume(state, build, revision, builtins, now, paused)) {
 			return false;
 		}
 		if (!waits) {
@@ -1540,24 +1552,24 @@ public final class ShaderEngine {
 	}
 
 	// Puts a state that fits into the build; it starts anew when the
-	// device cannot.
+	// device cannot. all: every picture, as nothing may draw it again.
 	private boolean resume(@NonNull ShaderState state,
 			@NonNull PlanRuntime build,
 			@NonNull ShaderSwap.Revision<Offer> revision,
-			@NonNull ActiveBuiltins builtins, long now) {
+			@NonNull ActiveBuiltins builtins, long now, boolean all) {
 		inputs.goOn(state.clock, revision.shader().origin(), now);
 		// The state may remember fingers: the files that ask begin again.
 		skipLists();
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
 		frame.soundSample = state.sample;
 		sources.update(now);
-		if (!build.resume(renderPipeline, builtins, frame, state, paused)) {
+		if (!build.resume(renderPipeline, builtins, frame, state, all)) {
 			drop();
 			inputs.restart(now);
 			return false;
 		}
 		sound.goOnAt(state.sample);
-		waits = paused && sources.cameraUnseen();
+		waits = all && sources.cameraUnseen();
 		putBack = waits && state.ofCamera;
 		return true;
 	}

@@ -100,6 +100,26 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", first, shown());
 	}
 
+	// Each state has its own last seconds, which wait for it; each picture
+	// written has its small one, also where only leaving is looked at.
+	@Test
+	public void theLastSecondsWaitForTheirState() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		int before = run.keep.way().walk().count();
+		assertTrue(before > 0);
+		assertNotNull(run.keep.way().earlier().get(0).thumb());
+		int second = begin();
+		assertNull(run.keep.way().walk());
+		goTo(1);
+		assertEquals(before, run.keep.way().walk().count());
+		goTo(second);
+	}
+
 	@Test
 	public void whatIsSharedStaysWhicheverStateRuns() throws Exception {
 		start(sim(KEEP.replace("keep=yes", "keep=shared")));

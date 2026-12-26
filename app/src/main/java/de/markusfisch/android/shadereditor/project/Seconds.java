@@ -18,7 +18,8 @@ import java.util.zip.Inflater;
 /**
  * The last seconds of the state that runs: of each look that found it changed,
  * the packed difference (XOR) to the look before, in memory, at most
- * MOST_BYTES of them, the oldest going first. One unpacked copy, the newest
+ * MOST_BYTES of them, the oldest going first. A Restart, going back and Undo
+ * are one more step each, so nothing before them is lost. One unpacked copy, the newest
  * look, stays beside them. What is shared by all states is not among them.
  * Each step names the contents before and after it, so that steps read from a
  * file are only used where they still lead to what is kept now. Used on one
@@ -41,7 +42,7 @@ public final class Seconds {
 		// Last seen as it was before, first seen as it became.
 		final long from;
 		final long to;
-		Map<String, Change> changes;
+		final Map<String, Change> changes;
 		boolean saved;
 
 		Step(int id, long from, long to, Map<String, Change> changes) {
@@ -167,9 +168,11 @@ public final class Seconds {
 	public void renamed(ProjectPath from, ProjectPath to) {
 		last = KeptStore.renamed(last, from, to);
 		contents = KeptStore.renamed(contents, from, to);
-		for (var step : steps) {
-			step.changes = KeptStore.renamed(step.changes, from, to);
-			step.saved = false;
+		// New ones, as a Walk under way goes on with the names it has.
+		for (int i = steps.size(); i > 0; --i) {
+			var step = steps.removeFirst();
+			steps.addLast(new Step(step.id, step.from, step.to,
+					KeptStore.renamed(step.changes, from, to)));
 		}
 	}
 
@@ -228,22 +231,6 @@ public final class Seconds {
 
 	public Walk walk() {
 		return new Walk();
-	}
-
-	/**
-	 * The steps after place are gone, as the picture goes back there: walked,
-	 * at place, is the newest now.
-	 */
-	public void cut(Walk walked, long now) {
-		var picture = walked.to(walked.at());
-		while (steps.size() > walked.at()) {
-			bytes -= steps.removeLast().length();
-		}
-		Map<String, byte[]> copy = new LinkedHashMap<>();
-		for (var one : picture.entrySet()) {
-			copy.put(one.getKey(), one.getValue().clone());
-		}
-		base(copy, now);
 	}
 
 	/** The ids of the steps there are, for a file to keep only those. */

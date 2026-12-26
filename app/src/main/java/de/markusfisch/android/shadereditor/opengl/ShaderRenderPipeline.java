@@ -9,9 +9,12 @@ import androidx.annotation.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
@@ -75,9 +78,13 @@ final class ShaderRenderPipeline {
 	private final FullScreenQuad quad = new FullScreenQuad();
 	@Nullable
 	private GlFramebuffer thumbnailFramebuffer;
-	private GlFramebuffer screenFramebuffer;
 	@Nullable
 	private GlTexture2D thumbnailTexture;
+	// Made with the first small picture.
+	@Nullable
+	private GlFramebuffer smallFramebuffer;
+	@Nullable
+	private GlTexture2D smallTexture;
 	private final SurfacePrograms surfaces;
 	// What the surface shows, for thumbnails.
 	@Nullable
@@ -128,19 +135,8 @@ final class ShaderRenderPipeline {
 		presented = null;
 		thumbnailFramebuffer = null;
 		thumbnailTexture = null;
-		screenFramebuffer = null;
-	}
-
-	private GlFramebuffer createScreenFramebuffer() {
-		var texture = device.createTexture2D();
-		device.applySampling(texture, Sampling.IMAGE);
-		device.allocateTexture2D(texture, SMALL_WIDTH, SMALL_HEIGHT);
-		var framebuffer = device.createFramebuffer();
-		boolean whole = device.attachColor(framebuffer, texture) == null &&
-				device.checkFramebufferStatus(framebuffer) ==
-						GLES20.GL_FRAMEBUFFER_COMPLETE;
-		device.bindFramebuffer(null);
-		return whole ? framebuffer : null;
+		smallFramebuffer = null;
+		smallTexture = null;
 	}
 
 	boolean hasSurfaceProgram() {
@@ -234,32 +230,52 @@ final class ShaderRenderPipeline {
 	}
 
 	// GL thread, GLES3. The middle of the screen, small, for an earlier
-	// picture of what is kept; null when there is none.
+	// picture of what is kept: to be read behind the frame.
 	@Nullable
-	int[] readScreen(int width, int height) {
+	GlTexture2D shootScreen(int width, int height) {
 		if (width <= 0 || height <= 0) {
 			return null;
 		}
-		if (screenFramebuffer == null) {
-			screenFramebuffer = createScreenFramebuffer();
-		}
-		if (screenFramebuffer == null) {
-			return null;
-		}
+		makeSmall();
 		var cut = ThumbnailCut.of(width, height);
-		device.blitScreen(screenFramebuffer, Math.round(cut[0] * width),
-				Math.round(cut[1] * height), Math.round(cut[2] * width),
-				Math.round(cut[3] * height));
-		var rgba = new int[SMALL_WIDTH * SMALL_HEIGHT];
-		device.readPixels(0, 0, SMALL_WIDTH, SMALL_HEIGHT,
-				IntBuffer.wrap(rgba));
+		device.blitScreen(Objects.requireNonNull(smallFramebuffer),
+				Math.round(cut[0] * width), Math.round(cut[1] * height),
+				Math.round(cut[2] * width), Math.round(cut[3] * height));
 		device.bindFramebuffer(null);
-		return rgba;
+		return smallTexture;
 	}
 
-	// Any thread.
+	// GL thread. The same of picture, once the screen may be gone.
 	@Nullable
-	byte[] encodeSmall(@NonNull int[] rgba) {
+	GlTexture2D shoot(@Nullable GlTexture2D picture) {
+		if (picture == null || !picture.isValid()) {
+			return null;
+		}
+		makeSmall();
+		drawSurface(picture, SMALL_WIDTH, SMALL_HEIGHT, smallFramebuffer, 0f,
+				ThumbnailCut.of(picture.getWidth(), picture.getHeight()),
+				null);
+		device.bindFramebuffer(null);
+		return smallTexture;
+	}
+
+	private void makeSmall() {
+		if (smallFramebuffer == null) {
+			smallTexture = device.createTexture2D();
+			device.applySampling(smallTexture, Sampling.IMAGE);
+			device.allocateTexture2D(smallTexture, SMALL_WIDTH, SMALL_HEIGHT);
+			smallFramebuffer = device.createFramebuffer();
+			device.attachColor(smallFramebuffer, smallTexture);
+			device.bindFramebuffer(null);
+		}
+	}
+
+	// Any thread. What was read of a small picture, four bytes a pixel.
+	@Nullable
+	static byte[] encodeSmall(@NonNull byte[] texels) {
+		var rgba = new int[SMALL_WIDTH * SMALL_HEIGHT];
+		ByteBuffer.wrap(texels).order(ByteOrder.nativeOrder()).asIntBuffer()
+				.get(rgba);
 		return encode(rgba, SMALL_WIDTH, SMALL_HEIGHT);
 	}
 

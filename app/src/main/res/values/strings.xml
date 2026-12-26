@@ -1821,6 +1821,7 @@
 	<string name="a11y_value_of">Value of %1$s</string>
 	<string name="go_back">Go back</string>
 	<string name="go_back_knob">Time shown</string>
+	<string name="go_back_knob_rests">not chosen</string>
 	<string name="go_back_every_second">every second</string>
 	<string name="go_back_now">now</string>
 	<string name="go_back_earlier">Before: single pictures</string>
@@ -1832,5 +1833,6 @@
 	<string name="go_back_stood_minutes">stood %1$d min</string>
 	<string name="go_back_stood_hours">stood %1$d h</string>
 	<string name="go_back_seconds_ago">%1$d s ago</string>
+	<string name="go_back_minutes_ago">%1$d\u00a0min ago</string>
 	<string name="go_back_yesterday">yesterday %1$s</string>
 </resources>

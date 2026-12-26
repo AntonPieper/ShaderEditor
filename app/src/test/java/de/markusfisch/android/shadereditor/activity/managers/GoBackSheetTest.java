@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -9,6 +10,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.core.widget.NestedScrollView;
 
@@ -98,6 +100,46 @@ public class GoBackSheetTest {
 		assertTrue(went.isEmpty());
 	}
 
+	// One choice at a time, for the eye and for a screen reader, and "now"
+	// can be chosen again.
+	@Test
+	public void aChosenPictureTakesTheChoiceFromTheKnob() {
+		var sheet = show(way(5, List.of(earlier(7, 60_000, 0, false))));
+		done.remove(0).run();
+		Slider knob = sheet.findViewById(R.id.go_back_knob);
+		var accent = knob.getThumbTintList();
+		ViewGroup row = sheet.findViewById(R.id.go_back_pictures);
+		knob.setValue(2);
+		row.getChildAt(0).performClick();
+		assertTrue(row.getChildAt(0).isSelected());
+		assertEquals(5, (int) knob.getValue());
+		assertNotEquals(accent, knob.getThumbTintList());
+		assertEquals("not chosen", ViewCompat.getStateDescription(knob));
+		knob.setValue(4);
+		assertFalse(row.getChildAt(0).isSelected());
+		assertEquals(accent, knob.getThumbTintList());
+		knob.setValue(5);
+		ShadowLooper.idleMainLooper();
+		while (!done.isEmpty()) {
+			done.remove(0).run();
+			ShadowLooper.idleMainLooper();
+		}
+		// What runs is shown again, not only said.
+		assertTrue(asked.get(asked.size() - 1).isEmpty());
+		assertFalse(sheet.findViewById(R.id.go_back_confirm).isEnabled());
+	}
+
+	@Test
+	@Config(qualifiers = "de")
+	public void whatWasLeftOnAnotherDaySaysTheDay() {
+		var sheet = show(way(0, List.of(earlier(7, 24 * 3_600_000L, 0, true))));
+		ViewGroup row = sheet.findViewById(R.id.go_back_pictures);
+		row.getChildAt(0).performClick();
+		TextView said = sheet.findViewById(R.id.go_back_shown);
+		assertTrue(said.getText().toString()
+				.startsWith("verlassen gestern "));
+	}
+
 	@Test
 	public void withoutSecondsOrPicturesItSaysThereIsNothingYet() {
 		var sheet = show(way(0, List.of()));
@@ -160,7 +202,7 @@ public class GoBackSheetTest {
 					now - (places - i + 1) * 3000L);
 		}
 		return new Keep.Way(Map.of("a", new byte[]{(byte) places}),
-				places > 0 ? seconds.walk() : null, earlier, null);
+				places > 0 ? seconds.walk() : null, earlier, 0);
 	}
 
 	@NonNull
@@ -169,10 +211,11 @@ public class GoBackSheetTest {
 		var sheet = GoBackSheet.show(screen.get(), new Keep(new Nothing()),
 				way, new GoBackSheet.Picture() {
 					@Override
-					public void show(@NonNull Map<String, byte[]> picture,
+					public void show(@Nullable Map<String, byte[]> picture,
 							@NonNull Runnable then, @NonNull Runnable gone) {
 						// A copy: the sheet's own goes on changing.
-						asked.add(Map.of("a", picture.get("a").clone()));
+						asked.add(picture == null ? Map.of()
+								: Map.of("a", picture.get("a").clone()));
 						done.add(then);
 					}
 

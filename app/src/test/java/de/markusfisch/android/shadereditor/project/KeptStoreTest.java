@@ -182,9 +182,10 @@ public class KeptStoreTest {
 		assertArrayEquals(new byte[]{2}, kept.seconds(open).get(0));
 		kept.run(open, 2);
 		assertEquals(0, kept.seconds(open).size());
+		// A Restart is one more of them.
 		kept.run(open, 1);
 		kept.leave(open, false);
-		assertEquals(0, kept.seconds(open).size());
+		assertEquals(2, kept.seconds(open).size());
 	}
 
 	// Gone back to, a picture keeps its own time; its small picture goes

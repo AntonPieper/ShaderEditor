@@ -379,31 +379,15 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	// See ShaderEngine.preview(); done once it is asked of the engine.
-	void preview(@NonNull Keep keep, @NonNull Map<String, byte[]> picture,
-			@NonNull Map<String, byte[]> present, @NonNull Runnable done,
-			@NonNull Runnable ended) {
+	void preview(@NonNull Keep keep, @Nullable Map<String, byte[]> picture,
+			@NonNull Runnable done, @NonNull Runnable ended) {
 		var main = new Handler(Looper.getMainLooper());
-		shaderView.queueEvent(() -> {
-			if (shaderView.getEngine().preview(keep, picture, present,
-					() -> main.post(ended))) {
-				main.post(done);
-			} else {
-				main.post(ended);
-			}
-		});
-		shaderView.requestRender();
+		shaderView.queueEvent(() -> main.post(shaderView.getEngine().preview(
+				keep, picture, () -> main.post(ended)) ? done : ended));
 	}
 
-	// Where the picture stands anyway, a step shows what is put back.
 	void endPreview() {
-		boolean step = shaderView.isStill();
-		shaderView.queueEvent(() -> {
-			shaderView.getEngine().endPreview();
-			if (step) {
-				shaderView.getEngine().step();
-			}
-		});
-		shaderView.requestRender();
+		shaderView.queueEvent(shaderView.getEngine()::endPreview);
 	}
 
 	void undoRestart() {

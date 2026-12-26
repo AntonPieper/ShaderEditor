@@ -608,31 +608,32 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// kept, as the next frame is to go on from it.
 	void showKept(@NonNull Map<String, byte[]> picture) {
 		for (int pass : schedule.frame) {
-			if (keeps(pass) == 0 || !holdsKept(pass)) {
-				continue;
-			}
-			boolean put = false;
-			for (var part : partsOf(pass)) {
-				var texels = picture.get(part.name());
-				put |= texels != null && ShaderState.write(device,
-						part.texture(), part.level(), texels, part.format(),
-						formats.layout(part.format()),
-						formats.type(part.format()));
-			}
-			if (put) {
-				targets[pass].goOnFromKept();
+			if (keeps(pass) != 0 && holdsKept(pass)) {
+				put(pass, picture::get);
 			}
 		}
+	}
+
+	private interface Texels {
+		@Nullable
+		byte[] of(@NonNull String name);
 	}
 
 	// Of pass, in place of what it starts as.
 	private void putKept(int pass) {
 		if (keep == null || keeps(pass) == 0) {
 			return;
+		} else if (goesOn[pass]) {
+			targets[pass].goOnFromKept();
+		} else {
+			put(pass, keep::get);
 		}
-		boolean put = goesOn[pass];
-		for (var part : put ? List.<KeepLook.Part>of() : partsOf(pass)) {
-			var texels = keep.get(part.name());
+	}
+
+	private void put(int pass, @NonNull Texels kept) {
+		boolean put = false;
+		for (var part : partsOf(pass)) {
+			var texels = kept.of(part.name());
 			put |= texels != null && ShaderState.write(device, part.texture(),
 					part.level(), texels, part.format(),
 					formats.layout(part.format()),
@@ -1420,6 +1421,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		// As present() samples it: a thumbnail shrinks it so.
 		device.applySampling(targets[plan.output()].completed(0),
 				presentSampling);
+	}
+
+	// GL thread. What the running pass drew last.
+	@Nullable
+	GlTexture2D picture() {
+		keepPicture();
+		return last(plan.output());
 	}
 
 	// GL thread of a sound, whose plan is one pass without initial content.

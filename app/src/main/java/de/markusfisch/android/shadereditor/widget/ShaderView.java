@@ -545,16 +545,11 @@ public class ShaderView extends GLSurfaceView {
 
 	private void applyStop() {
 		applyRenderMode();
-		engine.setPaused(stopped(), paused || unseen);
+		engine.setPaused(stopped(), paused || unseen || held);
 	}
 
 	private boolean stopped() {
 		return paused || unseen || yields || held;
-	}
-
-	// Whether it stands also without setHeld().
-	public boolean isStill() {
-		return paused || unseen || yields;
 	}
 
 	/** Let the picture stand, as while the way back is looked at. */

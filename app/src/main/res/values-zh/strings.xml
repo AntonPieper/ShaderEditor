@@ -1765,6 +1765,7 @@
 	<string name="a11y_value_of">%1$s 的值</string>
 	<string name="go_back">返回</string>
 	<string name="go_back_knob">显示的时间</string>
+	<string name="go_back_knob_rests">未选择</string>
 	<string name="go_back_every_second">每秒一个</string>
 	<string name="go_back_now">现在</string>
 	<string name="go_back_earlier">更早：单张画面</string>
@@ -1776,5 +1777,6 @@
 	<string name="go_back_stood_minutes">停留 %1$d 分钟</string>
 	<string name="go_back_stood_hours">停留 %1$d 小时</string>
 	<string name="go_back_seconds_ago">%1$d 秒前</string>
+	<string name="go_back_minutes_ago">%1$d 分钟前</string>
 	<string name="go_back_yesterday">昨天 %1$s</string>
 </resources>

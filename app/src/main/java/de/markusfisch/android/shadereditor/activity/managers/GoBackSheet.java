@@ -1,12 +1,13 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.format.DateFormat;
-import android.view.Gravity;
+import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,6 +22,7 @@ import androidx.lifecycle.LifecycleOwner;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.slider.Slider;
 
 import java.io.IOException;
@@ -38,7 +40,6 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.Keep;
-import de.markusfisch.android.shadereditor.widget.ButtonRow;
 
 /**
  * The sheet "go back": a knob over the last seconds, under it the earlier
@@ -53,9 +54,9 @@ final class GoBackSheet {
 
 	/** Shows a picture, and ends showing any. */
 	interface Picture {
-		/** done once it is on the way to the screen, ended if the engine
-		 *  stops showing it. */
-		void show(@NonNull Map<String, byte[]> picture,
+		/** null for what runs. done once it is on the way to the screen,
+		 *  ended if the engine stops showing it. */
+		void show(@Nullable Map<String, byte[]> picture,
 				@NonNull Runnable done, @NonNull Runnable ended);
 
 		void end();
@@ -78,15 +79,18 @@ final class GoBackSheet {
 	private final TextView shownWhen;
 	private final Slider knob;
 	private final View confirm;
+	private final ColorStateList knobColour;
+	private final ColorStateList trackColour;
 	private final List<View> tiles = new ArrayList<>();
 	private final int present;
-	// What is chosen: an earlier picture, -1 for none, else the place.
-	private int chosen = -1;
-	private int place;
+	// The one choice: a place of the knob from 0 on, or below 0 the earlier
+	// picture ~chosen.
+	private int chosen;
 	// What the screen shows, or is about to.
-	private int shownChosen = -1;
-	private int shownPlace;
+	private int shown;
 	private boolean busy;
+	// While the knob goes to its end as a picture is chosen.
+	private boolean resting;
 	private boolean closed;
 	private boolean confirmed;
 
@@ -100,15 +104,16 @@ final class GoBackSheet {
 		this.way = way;
 		this.picture = picture;
 		present = way.walk() != null ? way.walk().count() : 0;
-		place = present;
-		shownPlace = present;
+		chosen = present;
+		shown = present;
 		dialog = new BottomSheetDialog(context);
 		dialog.setContentView(R.layout.sheet_go_back);
 		shownWhen = find(R.id.go_back_shown);
 		knob = find(R.id.go_back_knob);
+		knobColour = knob.getThumbTintList();
+		trackColour = knob.getTrackActiveTintList();
 		confirm = find(R.id.go_back_confirm);
 		long now = System.currentTimeMillis();
-		((ButtonRow) find(R.id.go_back_buttons)).setGravity(Gravity.CENTER);
 
 		View seconds = find(R.id.go_back_seconds);
 		if (way.walk() == null) {
@@ -122,9 +127,20 @@ final class GoBackSheet {
 			((TextView) find(R.id.go_back_oldest))
 					.setText(ago(way.walk().when(0), now));
 			knob.addOnChangeListener((slider, value, fromUser) -> {
-				place = (int) value;
-				chosen = -1;
-				changed();
+				if (!resting) {
+					choose((int) value);
+				}
+			});
+			// Also where it stands already, as at its end.
+			knob.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+				@Override
+				public void onStartTrackingTouch(@NonNull Slider slider) {
+				}
+
+				@Override
+				public void onStopTrackingTouch(@NonNull Slider slider) {
+					choose((int) slider.getValue());
+				}
 			});
 		}
 
@@ -143,13 +159,12 @@ final class GoBackSheet {
 		confirm.setOnClickListener(v -> {
 			confirmed = true;
 			dialog.dismiss();
-			if (chosen >= 0) {
-				var earlier = way.earlier().get(chosen);
-				choice.earlier(earlier.id(),
-						at(earlier.when(), System.currentTimeMillis()));
+			long then = System.currentTimeMillis();
+			if (chosen < 0) {
+				var earlier = way.earlier().get(~chosen);
+				choice.earlier(earlier.id(), at(earlier.when(), then));
 			} else {
-				choice.seconds(place, ago(way.walk().when(place),
-						System.currentTimeMillis()));
+				choice.seconds(chosen, at(way.walk().when(chosen), then));
 			}
 		});
 		// As the app is left, or the screen turns.
@@ -181,7 +196,7 @@ final class GoBackSheet {
 		update();
 		// Also so that the engine says when it can no longer show one.
 		busy = true;
-		picture.show(way.present(), this::showNext, this::ended);
+		picture.show(null, this::showNext, this::ended);
 	}
 
 	/** gone: the sheet was closed without going back. */
@@ -249,22 +264,21 @@ final class GoBackSheet {
 			((ImageView) tile.findViewById(R.id.earlier_picture))
 					.setImageBitmap(bitmap);
 		}
-		int index = tiles.size();
+		int index = ~tiles.size();
 		tiles.add(tile);
 		tile.setOnClickListener(v -> {
-			chosen = index;
-			place = present;
 			if (way.walk() != null) {
+				resting = true;
 				knob.setValue(present);
-				// Setting it took the choice back.
-				chosen = index;
+				resting = false;
 			}
-			changed();
+			choose(index);
 		});
 		return tile;
 	}
 
-	private void changed() {
+	private void choose(int choice) {
+		chosen = choice;
 		update();
 		if (!busy) {
 			showNext();
@@ -273,23 +287,31 @@ final class GoBackSheet {
 
 	private void update() {
 		long now = System.currentTimeMillis();
+		boolean ofKnob = chosen >= 0;
 		String said;
-		if (chosen >= 0) {
-			var earlier = way.earlier().get(chosen);
+		if (!ofKnob) {
+			var earlier = way.earlier().get(~chosen);
 			String at = at(earlier.when(), now);
-			said = earlier.left()
-					? context.getString(R.string.go_back_left_at, at) : at;
+			said = !earlier.left() ? at : DateUtils.isToday(earlier.when())
+					? context.getString(R.string.go_back_left_at, at)
+					: context.getString(R.string.go_back_left, at)
+							.replace('\n', ' ');
 		} else {
-			said = placeSaid(place, now);
+			said = placeSaid(chosen, now);
 		}
 		shownWhen.setText(said);
-		ViewCompat.setStateDescription(knob, said);
+		// The one that is chosen has the accent, the others none.
+		ViewCompat.setStateDescription(knob, ofKnob ? said
+				: context.getString(R.string.go_back_knob_rests));
+		knob.setThumbTintList(ofKnob ? knobColour : ColorStateList.valueOf(
+				MaterialColors.getColor(knob,
+						com.google.android.material.R.attr.colorOutline)));
+		knob.setTrackActiveTintList(ofKnob ? trackColour
+				: knob.getTrackInactiveTintList());
 		for (int i = 0; i < tiles.size(); ++i) {
-			tiles.get(i).setBackgroundResource(i == chosen
-					? R.drawable.state_running : 0);
-			tiles.get(i).setSelected(i == chosen);
+			tiles.get(i).setSelected(i == ~chosen);
 		}
-		confirm.setEnabled(chosen >= 0 || place < present);
+		confirm.setEnabled(chosen != present);
 	}
 
 	@NonNull
@@ -302,25 +324,25 @@ final class GoBackSheet {
 	// but the last is left out.
 	private void showNext() {
 		busy = false;
-		if (closed || chosen == shownChosen && place == shownPlace) {
+		if (closed || chosen == shown) {
 			return;
 		}
 		busy = true;
 		int chosen = this.chosen;
-		int place = this.place;
-		shownChosen = chosen;
-		shownPlace = place;
+		shown = chosen;
+		if (chosen == present) {
+			picture.show(null, this::showNext, this::ended);
+			return;
+		}
 		worker.execute(() -> {
 			Map<String, byte[]> next;
 			try {
-				if (chosen >= 0) {
+				if (chosen < 0) {
 					next = keep.picture(way,
-							way.earlier().get(chosen).id());
-				} else if (place >= present) {
-					next = way.present();
+							way.earlier().get(~chosen).id());
 				} else {
 					next = new LinkedHashMap<>(way.present());
-					next.putAll(way.walk().to(place));
+					next.putAll(way.walk().to(chosen));
 				}
 			} catch (IOException | OutOfMemoryError e) {
 				main.post(this::showNext);
@@ -338,14 +360,15 @@ final class GoBackSheet {
 		dialog.dismiss();
 	}
 
-	/** "9 s ago" within a minute, then as the app says ages. */
+	/** "9 s ago" within a minute, "2 min. ago" within the hour. */
 	@NonNull
 	private String ago(long when, long now) {
 		long seconds = Math.max(1, (now - when) / 1000);
 		return seconds < 60
 				? context.getString(R.string.go_back_seconds_ago, seconds)
 				: seconds < 60 * 60
-				? ChangeTimes.ago(context, when, now).toString()
+				? context.getString(R.string.go_back_minutes_ago,
+						seconds / 60)
 				: at(when, now);
 	}
 

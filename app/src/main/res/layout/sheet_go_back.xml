@@ -127,29 +127,26 @@
 			android:visibility="gone" />
 
 		<de.markusfisch.android.shadereditor.widget.ButtonRow
-			android:id="@+id/go_back_buttons"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:layout_marginTop="12dp"
-			android:gravity="center"
-			android:paddingHorizontal="12dp">
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="@dimen/se_margin_screen"
+			android:gravity="end">
 
-			<com.google.android.material.button.MaterialButton
+			<Button
 				android:id="@+id/go_back_cancel"
-				style="@style/Widget.ShaderEditor.Button.TonalButton"
+				style="@style/Widget.Material3.Button.TextButton"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:layout_marginHorizontal="4dp"
-				android:minHeight="48dp"
+				android:minWidth="64dp"
 				android:text="@android:string/cancel" />
 
-			<com.google.android.material.button.MaterialButton
+			<Button
 				android:id="@+id/go_back_confirm"
-				style="@style/Widget.ShaderEditor.Button"
+				style="@style/Widget.Material3.Button"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:layout_marginHorizontal="4dp"
-				android:minHeight="48dp"
+				android:layout_marginStart="8dp"
 				android:text="@string/go_back_confirm" />
 		</de.markusfisch.android.shadereditor.widget.ButtonRow>
 	</LinearLayout>

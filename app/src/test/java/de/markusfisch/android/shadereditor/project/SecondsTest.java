@@ -54,17 +54,16 @@ public class SecondsTest {
 				walk.to(0).get(NAME));
 	}
 
+	// As a sheet that is open while a file is renamed.
 	@Test
-	public void cuttingAtAPlaceGoesOnFromThere() {
+	public void aWalkGoesOnWithTheNamesItHas() {
 		var seconds = new Seconds();
 		List<byte[]> looks = looks(seconds, 10, 100, 2);
 		var walk = seconds.walk();
-		walk.to(4);
-		seconds.cut(walk, 99_000);
-		assertEquals(4, seconds.count());
+		seconds.renamed(ProjectPath.of("a.frag"), ProjectPath.of("z.frag"));
+		assertArrayEquals(looks.get(4), walk.to(4).get(NAME));
 		assertArrayEquals(looks.get(4),
-				seconds.walk().to(4).get(NAME));
-		assertArrayEquals(looks.get(1), seconds.walk().to(1).get(NAME));
+				seconds.walk().to(4).get("z.frag\nc 4x4 RGBA8"));
 	}
 
 	@Test

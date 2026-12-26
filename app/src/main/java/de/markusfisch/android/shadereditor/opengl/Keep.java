@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ExecutionException;
@@ -173,11 +174,12 @@ public final class Keep {
 	/**
 	 * Where one can go back to from now: present is what is kept now, by the
 	 * names of the store; walk the last seconds, null where there are none;
-	 * earlier the earlier pictures, the one left last first, then the newest.
+	 * earlier the earlier pictures, the one left last first, then the newest;
+	 * turn the turn() all of it is of.
 	 */
 	public record Way(@NonNull Map<String, byte[]> present,
 			@Nullable Seconds.Walk walk, @NonNull List<Earlier> earlier,
-			@Nullable Object of) {
+			int turn) {
 		public boolean isEmpty() {
 			return walk == null && earlier.isEmpty();
 		}
@@ -497,23 +499,16 @@ public final class Keep {
 		return turn;
 	}
 
+	@VisibleForTesting
+	void take(int look, int era, @NonNull Map<String, byte[]> all,
+			boolean needed) {
+		take(look, era, all, needed, true, null);
+	}
+
 	// Any thread. What look found of all the build keeps, under the names of
 	// era; an older look than was taken is dropped. needed: a build may ask
-	// for it soon.
-	synchronized void take(int look, int era,
-			@NonNull Map<String, byte[]> all, boolean needed) {
-		take(look, era, all, needed, true);
-	}
-
-	// write: whether this look is also to be written, not only to add to the
-	// last seconds.
-	synchronized void take(int look, int era,
-			@NonNull Map<String, byte[]> all, boolean needed,
-			boolean write) {
-		take(look, era, all, needed, write, null);
-	}
-
-	// shot: what is on the screen of this look, null for none.
+	// for it soon. write: whether it is also to be written, not only to add to
+	// the last seconds. shot: the screen then, null for none.
 	synchronized void take(int look, int era,
 			@NonNull Map<String, byte[]> all, boolean needed,
 			boolean write, @Nullable Shot shot) {
@@ -531,7 +526,7 @@ public final class Keep {
 		DISK.execute(() -> {
 			// Another state runs by now: this one was written before.
 			if (of == turn) {
-				if (shot != null) {
+				if (write) {
 					this.shot = shot;
 				}
 				compare(named, write);
@@ -577,6 +572,7 @@ public final class Keep {
 		stoodUntil = 0;
 		still = true;
 		handAt = 0;
+		shot = null;
 	}
 
 	private void compare(@NonNull Map<String, byte[]> all, boolean write) {
@@ -586,9 +582,13 @@ public final class Keep {
 			length += bytes.length;
 		}
 		timed = !own.isEmpty() && length <= Seconds.LARGEST;
-		if (timed) {
-			prepareSeconds(own);
-		} else {
+		try {
+			if (timed) {
+				prepareSeconds(own);
+			} else {
+				seconds = null;
+			}
+		} catch (OutOfMemoryError e) {
 			seconds = null;
 		}
 		boolean stored;
@@ -625,7 +625,13 @@ public final class Keep {
 			}
 		}
 		if (timed && seconds != null) {
-			int took = seconds.add(own, now, clock.millis());
+			int took = 0;
+			try {
+				took = seconds.add(own, now, clock.millis());
+			} catch (OutOfMemoryError e) {
+				// What is kept now goes on without them.
+				seconds = null;
+			}
 			long apart = (took + (long) BYTES_A_SECOND - 1) / BYTES_A_SECOND;
 			lookPause = SHORTEST_NS * Math.max(1,
 					Math.min(apart, LONGEST_NS / SHORTEST_NS));
@@ -676,7 +682,7 @@ public final class Keep {
 			}
 			try {
 				bytes = bytes != null ? bytes : storage.bytes(value);
-			} catch (IOException | OutOfMemoryError e) {
+			} catch (IOException e) {
 				return;
 			}
 			if (bytes != null) {
@@ -737,7 +743,7 @@ public final class Keep {
 						storage.thumb(picture.id()));
 				earlier.add(picture.left() ? 0 : earlier.size(), one);
 			}
-			return new Way(present, walk, earlier, seconds);
+			return new Way(present, walk, earlier, turn);
 		});
 	}
 
@@ -767,26 +773,37 @@ public final class Keep {
 		});
 	}
 
-	// Goes back to the earlier picture id; what was is kept as left, and
-	// undo() brings it back. Call it once what is on the screen was looked
-	// at, as goTo().
-	public void goBack(int id) throws IOException {
+	// Goes back to the earlier picture id of way; what was is kept as left,
+	// and undo() brings it back. Call it once what is on the screen was looked
+	// at, as goTo(). The last seconds stay: the next look adds the way back to
+	// them as one more step, as after a Restart.
+	public void goBack(@NonNull Way way, int id) throws IOException {
 		onDisk(() -> {
-			write();
+			writeFor(way);
 			storage.goBack(id);
 			wentBack();
 			return null;
 		});
 	}
 
-	// The same to a place of way's walk; way is used up.
-	public void goBack(@NonNull Way way, int place) throws IOException {
-		var walk = way.walk;
-		if (walk == null) {
-			throw new IOException("there are no seconds");
+	// What runs has to be on the storage: going back lets go of it here.
+	private void writeFor(@NonNull Way way) throws IOException {
+		if (way.turn != turn) {
+			throw new IOException("another state runs");
 		}
+		write();
+		synchronized (this) {
+			if (unwritten || values == null) {
+				throw new IOException("what runs is not written");
+			}
+		}
+	}
+
+	// The same to a place of way's walk; way is used up.
+	public void goBackTo(@NonNull Way way, int place) throws IOException {
+		var walk = Objects.requireNonNull(way.walk);
 		onDisk(() -> {
-			write();
+			writeFor(way);
 			// The sheet may still be on its way to a place.
 			synchronized (walk) {
 				var picture = walk.to(place);
@@ -805,11 +822,10 @@ public final class Keep {
 						bytes.put(value, one.getValue());
 					}
 				}
-				storage.goBack(now, bytes::get, walk.when(place));
-				if (seconds != null && seconds == way.of) {
-					seconds.cut(walk, clock.millis());
-					writeSeconds();
+				if (bytes.isEmpty()) {
+					throw new IOException("its files are called otherwise now");
 				}
+				storage.goBack(now, bytes::get, walk.when(place));
 			}
 			wentBack();
 			return null;
@@ -843,10 +859,9 @@ public final class Keep {
 		}
 	}
 
-	// Another picture than the one they led to is about to run.
+	// Another state than theirs is about to run.
 	private void forgetSeconds() {
 		seconds = null;
-		shot = null;
 		lookPause = SHORTEST_NS;
 	}
 
@@ -898,7 +913,6 @@ public final class Keep {
 				held.clear();
 				pause = SHORTEST_NS;
 				forgetPace();
-				forgetSeconds();
 				// One that is still to be done has the painting.
 				leaving = leaving == Leaving.FIRST || !stays
 						? Leaving.FIRST : Leaving.AGAIN;
@@ -962,7 +976,6 @@ public final class Keep {
 			}
 			pause = SHORTEST_NS;
 			forgetPace();
-			forgetSeconds();
 		}
 		if (lost != null) {
 			// Undo does not wait for that.
@@ -1022,6 +1035,7 @@ public final class Keep {
 				if (picture != null) {
 					storage.setThumb(picture);
 				}
+				shot = null;
 			} catch (IOException | OutOfMemoryError e) {
 				// That one shows its time alone.
 			}
@@ -1099,6 +1113,8 @@ public final class Keep {
 		} catch (ExecutionException e) {
 			if (e.getCause() instanceof IOException cause) {
 				throw cause;
+			} else if (e.getCause() instanceof OutOfMemoryError) {
+				throw new IOException(e.getCause());
 			}
 			throw new IllegalStateException(e);
 		} catch (InterruptedException e) {
@@ -1289,6 +1305,7 @@ public final class Keep {
 	// what is in memory is let go, and the picture starts anew from it.
 	public void forget() throws IOException {
 		onDisk(() -> {
+			forgetSeconds();
 			reload(null, null);
 			return null;
 		});
@@ -1333,8 +1350,10 @@ public final class Keep {
 			pending = unwritten && values != null ? new Unwritten(
 					new LinkedHashMap<>(values), new HashMap<>(held)) : null;
 		}
+		writeSeconds();
 		// The one rename: an IOException leaves all as it was.
 		storage.run(number);
+		forgetSeconds();
 		untouched = storage.isNew();
 		// What is shared and could not be written goes with the states.
 		Unwritten common = null;
@@ -1387,7 +1406,6 @@ public final class Keep {
 			changing = false;
 			pause = SHORTEST_NS;
 			forgetPace();
-			forgetSeconds();
 			// What was left unwritten is still to be told.
 			problem = !known ? Said.of(Said.Kind.KEEP_NOT_READ)
 					: left.isEmpty() ? null
@@ -1437,7 +1455,8 @@ public final class Keep {
 
 	// Nanoseconds from one look to the next.
 	long pause() {
-		return timed ? lookPause : pause;
+		// Never later than what is to be written.
+		return timed ? Math.min(lookPause, pause) : pause;
 	}
 
 	// From one look that writes to the next.

@@ -225,9 +225,9 @@ public final class ShaderStates {
 		var keep = shader.keep;
 		GoBackSheet.show(activity, keep, way, new GoBackSheet.Picture() {
 			@Override
-			public void show(@NonNull Map<String, byte[]> picture,
+			public void show(@Nullable Map<String, byte[]> picture,
 					@NonNull Runnable done, @NonNull Runnable ended) {
-				view.preview(keep, picture, way.present(), done, ended);
+				view.preview(keep, picture, done, ended);
 			}
 
 			@Override
@@ -237,12 +237,12 @@ public final class ShaderStates {
 		}, new GoBackSheet.Choice() {
 			@Override
 			public void earlier(int id, @NonNull String said) {
-				goBack(shader, () -> keep.goBack(id), said);
+				goBack(shader, () -> keep.goBack(way, id), said);
 			}
 
 			@Override
 			public void seconds(int place, @NonNull String said) {
-				goBack(shader, () -> keep.goBack(way, place), said);
+				goBack(shader, () -> keep.goBackTo(way, place), said);
 			}
 		}, () -> view.setHeld(false));
 	}

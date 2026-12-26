@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +20,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 // frames after take it out a slice each. GL thread only.
 final class KeepLook {
 	// One output of a pass at one level. name is what is kept of it.
-	record Part(@NonNull String name, @NonNull ProjectPath file,
+	record Part(@NonNull String name, @Nullable ProjectPath file,
 			int location, @NonNull Format format,
 			@NonNull GlTexture2D texture, int level, int width, int height) {
 		// As it is read back.
@@ -40,6 +41,9 @@ final class KeepLook {
 	// of every format: what needs more is read by now() only.
 	private static final int MOST = 1 << 26;
 
+	// What the small picture of the screen is found under: no name of the store.
+	private static final String SHOT = "";
+
 	@NonNull
 	private final GlDevice device;
 	private List<Part> parts;
@@ -48,8 +52,6 @@ final class KeepLook {
 	private int era;
 	// Whether the look is also to be written.
 	private boolean write;
-	@Nullable
-	private Keep.Shot shot;
 	// 0 for none.
 	private int buffer;
 	private int size;
@@ -71,14 +73,16 @@ final class KeepLook {
 
 	// False where it cannot.
 	// turn: of what the textures hold (Keep.turn()). write: see Keep.take().
+	// shot: the screen, small, or null.
 	boolean begin(@NonNull List<Part> parts, @NonNull Keep keep, int turn,
-			boolean write, @Nullable Keep.Shot shot) {
+			boolean write, @Nullable GlTexture2D shot) {
+		if (parts.isEmpty()) {
+			return true;
+		}
+		parts = with(parts, shot);
 		long all = 0;
 		for (var part : parts) {
 			all += part.size();
-		}
-		if (all == 0) {
-			return true;
 		}
 		if (all > MOST || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
 			// See GlDevice.copiesTexels().
@@ -88,7 +92,6 @@ final class KeepLook {
 		this.parts = parts;
 		this.keep = keep;
 		this.write = write;
-		this.shot = shot;
 		number = keep.nextLook(turn);
 		era = keep.era();
 		found = new LinkedHashMap<>();
@@ -149,7 +152,7 @@ final class KeepLook {
 		mapped = null;
 		boolean whole = device.unmapBuffer(buffer);
 		if (whole) {
-			keep.take(number, era, found, false, write, shot);
+			keep.take(number, era, found, false, write, shotOf(found));
 		}
 		drop();
 		return whole;
@@ -159,12 +162,13 @@ final class KeepLook {
 	// same frame, have. All of it or nothing: what is kept is of one frame.
 	// False for nothing.
 	boolean now(@NonNull List<Part> parts, @NonNull Keep keep, int turn,
-			@Nullable List<ShaderState.Past> pasts, boolean needed) {
+			@Nullable List<ShaderState.Past> pasts, boolean needed,
+			@Nullable GlTexture2D shot) {
 		int era = keep.era();
 		int number = keep.nextLook(turn);
 		var found = new LinkedHashMap<String, byte[]>();
 		try {
-			for (var part : parts) {
+			for (var part : parts.isEmpty() ? parts : with(parts, shot)) {
 				var texels = past(part, pasts);
 				if (texels == null) {
 					texels = ShaderState.read(device, part.texture,
@@ -179,9 +183,28 @@ final class KeepLook {
 			return false;
 		}
 		if (!found.isEmpty()) {
-			keep.take(number, era, found, needed);
+			keep.take(number, era, found, needed, true, shotOf(found));
 		}
 		return true;
+	}
+
+	@NonNull
+	private static List<Part> with(@NonNull List<Part> parts,
+			@Nullable GlTexture2D shot) {
+		if (shot == null) {
+			return parts;
+		}
+		var all = new ArrayList<>(parts);
+		all.add(new Part(SHOT, null, 0, Format.RGBA8, shot, 0,
+				shot.getWidth(), shot.getHeight()));
+		return all;
+	}
+
+	@Nullable
+	private static Keep.Shot shotOf(@NonNull Map<String, byte[]> found) {
+		var texels = found.remove(SHOT);
+		return texels == null ? null
+				: () -> ShaderRenderPipeline.encodeSmall(texels);
 	}
 
 	@Nullable
@@ -221,6 +244,5 @@ final class KeepLook {
 		found = null;
 		parts = null;
 		keep = null;
-		shot = null;
 	}
 }
