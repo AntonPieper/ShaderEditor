@@ -1,0 +1,19 @@
+<!-- What is done with the state that runs, as the sheet of the shader shows
+	its large buttons. -->
+<com.google.android.material.button.MaterialButton
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	style="@style/Widget.ShaderEditor.Button.TonalButton"
+	android:layout_width="wrap_content"
+	android:layout_height="wrap_content"
+	android:layout_marginHorizontal="4dp"
+	android:insetTop="4dp"
+	android:insetBottom="4dp"
+	android:minWidth="112dp"
+	android:minHeight="56dp"
+	android:textColor="?attr/colorOnSurface"
+	app:backgroundTint="@color/sheet_group"
+	app:cornerRadius="24dp"
+	app:iconGravity="textTop"
+	app:iconPadding="4dp"
+	app:iconTint="?attr/colorOnSurface" />

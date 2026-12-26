@@ -266,8 +266,11 @@ final class SystemSources {
 
 	static final class Microphone implements UniformSource,
 			SoundTexture.Samples {
-		static final Key<Microphone> KEY = Microphone::new;
+		static final Key<Microphone> KEY = () -> new Microphone(false);
+		// What the phone plays, the same samples from elsewhere.
+		static final Key<Microphone> PLAYBACK = () -> new Microphone(true);
 
+		private final boolean playback;
 		boolean recording;
 		float amplitude;
 		private final float[] sample = new float[1];
@@ -280,6 +283,10 @@ final class SystemSources {
 		// Set on the main thread when the user did not allow recording.
 		private volatile boolean denied;
 
+		Microphone(boolean playback) {
+			this.playback = playback;
+		}
+
 		// Without the permission, or while another app records, it tries
 		// again when the user grants it, and on Android 7 and later when
 		// a recording ends, also after it rested. Android 6 tells no app
@@ -288,18 +295,36 @@ final class SystemSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			this.sources = sources;
-			var listener = new MicInputListener(host.microphone());
+			if (playback && !host.hasPlayback()) {
+				return;
+			}
+			var listener = new MicInputListener(
+					playback ? host.playback() : host.microphone());
 			this.listener = listener;
 			sources.listening(listener);
-			if (!listener.register() && !host.onPermissionNeeded(
-					android.Manifest.permission.RECORD_AUDIO,
-					listener::register,
-					() -> denied = true)) {
-				sources.warn(Said.Kind.MICROPHONE_ASK);
+			if (!listener.register() && !(playback
+					? host.onPlaybackPermissionNeeded(sources::allowed,
+							() -> denied = true)
+					: host.onPermissionNeeded(
+							android.Manifest.permission.RECORD_AUDIO,
+							sources::allowed, () -> denied = true))) {
+				sources.warn(ask());
 			}
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+			if (!playback && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 				waitForRecordingEnd(host.context(), listener);
 			}
+		}
+
+		private Said.Kind ask() {
+			return playback
+					? Said.Kind.PLAYBACK_ASK
+					: Said.Kind.MICROPHONE_ASK;
+		}
+
+		private Said.Kind refused() {
+			return playback
+					? Said.Kind.PLAYBACK_PERMISSION
+					: Said.Kind.MICROPHONE_PERMISSION;
 		}
 
 		@RequiresApi(Build.VERSION_CODES.N)
@@ -340,10 +365,13 @@ final class SystemSources {
 		// first one ended at once, as when another app records.
 		@Override
 		public void retry() {
+			if (playback) {
+				sources.takeBack(Said.of(Said.Kind.PLAYBACK_UNAVAILABLE));
+			}
 			if (listener != null && listener.isAllowed()) {
 				denied = false;
-				sources.takeBack(Said.of(Said.Kind.MICROPHONE_ASK));
-				sources.takeBack(Said.of(Said.Kind.MICROPHONE_PERMISSION));
+				sources.takeBack(Said.of(ask()));
+				sources.takeBack(Said.of(refused()));
 			}
 		}
 
@@ -365,7 +393,10 @@ final class SystemSources {
 		public void update(long now) {
 			if (denied) {
 				denied = false;
-				sources.warn(Said.Kind.MICROPHONE_PERMISSION);
+				sources.warn(refused());
+			}
+			if (playback && listener != null && listener.failedToOpen()) {
+				sources.warn(Said.Kind.PLAYBACK_UNAVAILABLE);
 			}
 			recording = listener != null && listener.isRecording();
 			if (recording) {

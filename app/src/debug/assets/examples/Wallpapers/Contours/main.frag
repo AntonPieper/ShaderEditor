@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #map #landscape #hills
+
 // A hiking map of a land that creeps by. Every line is equally thin, on a
 // cliff as on a plain: the distance to a line is the height left to climb
 // divided by how steep it is. Change first: the sliders in Adjust.

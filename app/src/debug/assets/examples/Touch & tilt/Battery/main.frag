@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #tool
+
 // ftime repeats every FTIME_PERIOD seconds, so the waves never drift.
 #define FTIME_PERIOD 8.0
 

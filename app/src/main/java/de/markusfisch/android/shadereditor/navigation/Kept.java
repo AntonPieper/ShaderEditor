@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.navigation;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -31,6 +32,8 @@ public final class Kept {
 	public final Map<String, Long> touched = new ConcurrentHashMap<>();
 	/** What each manifest named when it was read, by its path. */
 	public final Map<String, Named> named = new ConcurrentHashMap<>();
+	/** What {@link Tags} said of each file when it was read, by its path. */
+	public final Map<String, Tagged> tagged = new ConcurrentHashMap<>();
 	/** Whether there was more than it reads: nothing is known then. */
 	public boolean tooMuch;
 	/** What the folders hold and what the first level says of it. */
@@ -38,6 +41,10 @@ public final class Kept {
 
 	/** The shader the manifest at file names, null where it is not valid. */
 	public record Named(OpenProject.Item file, ProjectPath entry) {
+	}
+
+	/** The words of file, as it was listed when they were read. */
+	public record Tagged(OpenProject.Item file, Set<String> words) {
 	}
 
 	private Kept() {

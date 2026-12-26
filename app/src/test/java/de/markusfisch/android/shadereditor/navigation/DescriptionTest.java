@@ -157,4 +157,17 @@ public class DescriptionTest {
 		assertTrue(cut.line().endsWith("a\u2026"));
 		assertTrue(cut.more());
 	}
+
+	@Test
+	public void aLineOfTagsIsNotTheShortLine() {
+		assertEquals("A pond.", of("/// #water\n///\n/// A pond.").line());
+		assertEquals("A pond.", of("/// #water", "/// A pond.").line());
+		assertEquals("A list's line", Description.of(List.of("/// #water"),
+				null, null, null, "A list's line").line());
+		assertEquals("Intro.", Description.of(List.of("/// #water"),
+				"README.md", "# T\n\nIntro.\n", null, null).line());
+		// The sheet still has the comment.
+		assertEquals(1, Description.of(List.of("/// #water"), null, null,
+				null, "A list's line").comments().size());
+	}
 }

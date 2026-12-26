@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #3D #sky #cubemap
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform mat3 rotationMatrix; // screen to world (x east, y north, z up); 0 without sensors
 

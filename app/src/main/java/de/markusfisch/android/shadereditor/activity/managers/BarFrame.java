@@ -59,6 +59,7 @@ public final class BarFrame implements Frame {
 	private final PagePanel shaders;
 	private final ShaderSheet sheet;
 	private final CodeLayer code;
+	private boolean opaqueText;
 	private final BarFoot foot;
 	private final FullScreen fullScreen;
 	private final SoundSwitch sound;
@@ -198,7 +199,15 @@ public final class BarFrame implements Frame {
 
 	@Override
 	public void setOpaqueText(boolean opaque) {
-		code.setOpaque(opaque);
+		opaqueText = opaque;
+		ground();
+	}
+
+	// A Markdown page stands on an opaque ground, whatever the shader does
+	// with its file's text.
+	private void ground() {
+		code.setOpaque(opaqueText || editorFragment.hasPage() &&
+				!editorFragment.isCodeVisible());
 	}
 
 	@Override
@@ -339,7 +348,10 @@ public final class BarFrame implements Frame {
 		foot.showState(state, !line.hasRate() &&
 				(state.kind() == BarState.Kind.FAILS ||
 						state.kind() == BarState.Kind.WAITS));
-		line.setState(state.kind() == BarState.Kind.FAILS, paused);
+		// Beside a page the state place is taken by the way to its other
+		// side; its errors are said under the name.
+		line.setState(state.kind() == BarState.Kind.FAILS || page != null &&
+				ProjectDiagnostic.errorCount(problems) > 0, paused);
 		showSwitch();
 	}
 
@@ -457,6 +469,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void setPage(@Nullable EditorFragment.Page page) {
 		editorFragment.setPage(page);
+		ground();
 		extraKeysManager.setCovered(page != null &&
 				!editorFragment.isCodeVisible());
 		showState();
@@ -470,6 +483,7 @@ public final class BarFrame implements Frame {
 		if (editorFragment.hasPage()) {
 			extraKeysManager.setCovered(isVisible);
 		}
+		ground();
 		showState();
 	}
 

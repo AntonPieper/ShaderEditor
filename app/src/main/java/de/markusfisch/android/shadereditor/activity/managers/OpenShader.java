@@ -10,9 +10,13 @@ import androidx.core.util.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
  * What can be done with the file that is open, for the sheet of the bar:
@@ -214,6 +218,7 @@ public final class OpenShader implements SheetContent.Subject {
 	@Override
 	public List<List<Act>> acts() {
 		List<List<Act>> groups = new ArrayList<>();
+		add(groups, theErrors());
 		add(groups, theFile());
 		add(groups, theText());
 		add(groups, thePicture());
@@ -236,6 +241,23 @@ public final class OpenShader implements SheetContent.Subject {
 		if (!group.isEmpty()) {
 			groups.add(group);
 		}
+	}
+
+	// Where the bar's state place has the page's switch, it cannot take
+	// to the errors: the sheet does.
+	@NonNull
+	private List<Act> theErrors() {
+		ProjectFile file = file();
+		int errors = file != null && screen.hasPage()
+				? ProjectDiagnostic.errorCount(
+						file.getProject().diagnostics())
+				: 0;
+		return errors > 0
+				? List.of(new Act(activity.getResources().getQuantityString(
+						R.plurals.full_screen_errors, errors, errors),
+						R.drawable.ic_error, () -> actions.overCode(
+								screen::showErrorList)))
+				: List.of();
 	}
 
 	@NonNull
@@ -289,7 +311,56 @@ public final class OpenShader implements SheetContent.Subject {
 					R.drawable.ic_add,
 					() -> actions.overCode(actions::add)));
 		}
+		ProjectFile file = file();
+		if (file != null && screen.open().hasText() && saysLanguage(file)) {
+			acts.add(new Act(activity.getString(R.string.language_of_file,
+					nameOf(file.getProject().language(file.getPath()))),
+					R.drawable.ic_code, () -> chooseLanguage(file)));
+		}
 		return acts;
+	}
+
+	// The ending of a shader says it, and one of another shading language
+	// is not run.
+	private static boolean saysLanguage(@NonNull ProjectFile file) {
+		ShaderLanguage listed = ShaderLanguage.listed(
+				file.getPath().getFileName());
+		return listed != ShaderLanguage.GLSL &&
+				listed != ShaderLanguage.UNSUPPORTED;
+	}
+
+	private static final ShaderLanguage[] LANGUAGES = {ShaderLanguage.TEXT,
+			ShaderLanguage.MARKDOWN, ShaderLanguage.JSON, ShaderLanguage.GLSL};
+
+	@NonNull
+	private String nameOf(@NonNull ShaderLanguage language) {
+		return switch (language) {
+			case MARKDOWN -> "Markdown";
+			case JSON -> "JSON";
+			case GLSL -> "GLSL";
+			case TEXT, UNSUPPORTED -> activity.getString(
+					R.string.language_text);
+		};
+	}
+
+	private void chooseLanguage(@NonNull ProjectFile file) {
+		String[] names = new String[LANGUAGES.length];
+		int now = -1;
+		ShaderLanguage language = file.getProject().language(file.getPath());
+		for (int i = 0; i < names.length; ++i) {
+			names[i] = nameOf(LANGUAGES[i]);
+			now = LANGUAGES[i] == language ? i : now;
+		}
+		int checked = now;
+		actions.overCode(() -> new MaterialAlertDialogBuilder(activity)
+				.setTitle(R.string.language)
+				.setSingleChoiceItems(names, checked, (dialog, which) -> {
+					file.getProject().chooseLanguage(file.getPath(),
+							LANGUAGES[which]);
+					dialog.dismiss();
+				})
+				.setNegativeButton(android.R.string.cancel, null)
+				.show());
 	}
 
 	@NonNull
@@ -300,6 +371,12 @@ public final class OpenShader implements SheetContent.Subject {
 					R.drawable.ic_resolution,
 					shaderViewManager.passesOrQuality(),
 					false, () -> actions.overCode(showPasses)));
+		}
+		ShaderStates kept = screen.keptStates();
+		if (kept.count() > 0) {
+			acts.add(new Act(activity.getString(R.string.states_title),
+					R.drawable.ic_history, String.valueOf(kept.count()),
+					false, kept::show));
 		}
 		StateActions states = screen.states();
 		if (states.canSave()) {
@@ -316,6 +393,7 @@ public final class OpenShader implements SheetContent.Subject {
 	@Override
 	public void opens(@NonNull Runnable changed) {
 		screen.states().look(changed);
+		screen.keptStates().look(changed);
 		String id = screen.aboutOpen();
 		if (id != null) {
 			drawer.about().look(id, screen.isExampleOpen(), () -> {

@@ -8,6 +8,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,9 +24,11 @@ import de.markusfisch.android.shadereditor.project.Shot;
  * What a search has collected from the places it looks through, and what
  * of it the words of a query find: each word by itself, in any order,
  * ignoring case, in the path of a file or folder (its name, and the
- * folders above it) and, for an example of Explore, in the sentence its
- * subject's README says of it. Nothing is read here but the pictures of
- * the rows shown. Used by one thread at a time.
+ * folders above it), in the tags of a shader ({@link Tags}) and, for an
+ * example of Explore, in the sentence its subject's README says of it. A
+ * word that starts with # is looked for in the tags only. Nothing is read
+ * here but the pictures of the rows shown. Used by one thread at a
+ * time.
  */
 public final class Finding {
 	/**
@@ -87,8 +90,13 @@ public final class Finding {
 		}
 	}
 
+	// The tags of one file of a root.
+	private record Filed(Root root, String path, Set<String> words) {
+	}
+
 	// tier: 0 a name that begins with a word, 1 holds it, 2 a folder or
-	// the file's name holds it, 3 the sentence does; by the best word.
+	// the file's name holds it, 3 the sentence or a tag does; by the best
+	// word.
 	private record Match(Found found, int tier, int depth) {
 	}
 
@@ -96,6 +104,8 @@ public final class Finding {
 	// start with; no path does.
 	private static final String LINE = "\0lib/";
 	private static final String MORE = "\0more";
+	// And the places of the shaders of somebody else.
+	private static final String OTHER = "\0other/";
 
 	private static final Comparator<Match> BY_RANK = (a, b) -> {
 		int order = Boolean.compare(b.found.root.near(), a.found.root.near());
@@ -129,13 +139,27 @@ public final class Finding {
 	private final Map<String, String> says = new HashMap<>();
 	// What a folder is called other than it is named, by root and path.
 	private final Map<String, String> called = new HashMap<>();
+	// The tags of the files, and by root and path those of each shader:
+	// of a project, those of all its files. So many of the files are in
+	// it, for so many projects; made anew when there are more of these.
+	private final List<Filed> filed = new ArrayList<>();
+	private final Map<String, Set<String>> tags = new HashMap<>();
+	private int joined;
+	private int joinedFor;
+	// Which of the names of a tag is the reader's (TagWords.language).
+	private int language;
+	// What the tags that the words asked last match are called, by the
+	// word as typed; the whole query too, for "ray marching".
+	private final Map<String, Map<String, String>> matched = new HashMap<>();
+	private String asked = "";
 	// Of the rows shown last, null for those without one.
 	private Map<String, Shot> pictures = new HashMap<>();
 	// What stood last for the query: for the same words what stands keeps
 	// its place, and what is new comes below it.
 	private List<Found> order = List.of();
 	private String ordered = "";
-	// And of each library the copy that showed, and where its files stood.
+	// And of each library the copy that showed, and where its files stood,
+	// and the shaders of somebody else, which can be taken anew.
 	private Map<String, Copy> nearest = new HashMap<>();
 	private Map<String, Integer> stood = new HashMap<>();
 
@@ -205,6 +229,20 @@ public final class Finding {
 		}
 	}
 
+	/** Forgets the shaders of somebody else beside root, to take them anew. */
+	public void forgetOthers(Root root) {
+		List<Found> kept = new ArrayList<>(found.size());
+		for (Found entry : found) {
+			if (entry.other == null || !entry.root.key().equals(root.key())) {
+				kept.add(entry);
+			} else {
+				says.remove(root.key() + entry.path);
+			}
+		}
+		found.clear();
+		found.addAll(kept);
+	}
+
 	/**
 	 * Takes what folders of root are called, by their paths.
 	 */
@@ -212,6 +250,18 @@ public final class Finding {
 		for (Map.Entry<String, String> name : names.entrySet()) {
 			called.put(root.key() + name.getKey(), name.getValue());
 		}
+	}
+
+	/** Takes what {@link Tags} says of files of root, by their paths. */
+	public void tag(Root root, Map<String, Set<String>> files) {
+		for (Map.Entry<String, Set<String>> file : files.entrySet()) {
+			filed.add(new Filed(root, file.getKey(), file.getValue()));
+		}
+	}
+
+	/** Takes which of the names of a tag the reader sees. */
+	public void speak(int language) {
+		this.language = language;
 	}
 
 	/** Takes what is said of entries of root, by their paths. */
@@ -237,6 +287,9 @@ public final class Finding {
 	public Result find(String query, int shown,
 			Map<String, Integer> open) {
 		List<String> typed = words(query);
+		asked = query;
+		tagged();
+		match(typed);
 		String exactly = query.endsWith("/")
 				? query.substring(0, query.length() - 1)
 				: query;
@@ -275,7 +328,7 @@ public final class Finding {
 				String name = folder.substring(folder.lastIndexOf('/') + 1);
 				String path = entry.path + called(entry.root, folder);
 				for (int i = 0; i < one.best.length; ++i) {
-					one.best[i] = Math.min(one.best[i], tier(name, path,
+					one.best[i] = Math.min(one.best[i], tier(id, name, path,
 							says.get(id), typed.get(i)));
 				}
 				continue;
@@ -320,6 +373,8 @@ public final class Finding {
 				Copy copy = copies.get(match.found);
 				if (copy != null && isNearest(copy)) {
 					stood.put(copy.library + copy.rest, order.size());
+				} else if (match.found.other != null) {
+					stood.put(OTHER + match.found.path, order.size());
 				}
 				order.add(match.found);
 			}
@@ -442,17 +497,135 @@ public final class Finding {
 	}
 
 	// 0 a name that begins with word, 1 holds it, 2 the path does, 3 the
-	// sentence does, or NONE.
+	// sentence or a tag does, or NONE.
 	private static final int NONE = 9;
 
-	private static int tier(String name, String path, String said,
+	private int tier(String key, String name, String path, String said,
 			String word) {
-		int at = indexOf(name, word, 0);
-		return at == 0 ? 0
-				: at > 0 ? 1
-				: indexOf(path, word, 0) > -1 ? 2
-				: said != null && indexOf(said, word, 0) > -1 ? 3
-				: NONE;
+		if (word.charAt(0) != Tags.SIGN) {
+			int at = indexOf(name, word, 0);
+			if (at > -1) {
+				return Math.min(at, 1);
+			} else if (indexOf(path, word, 0) > -1) {
+				return 2;
+			} else if (said != null && indexOf(said, word, 0) > -1) {
+				return 3;
+			}
+		}
+		return !tagsOf(key, word).isEmpty() || !tagsOf(key, asked).isEmpty()
+				? 3 : NONE;
+	}
+
+	// The names of the tags of the shader with key that word matches.
+	private List<String> tagsOf(String key, String word) {
+		Set<String> has = tags.get(key);
+		Map<String, String> matches = matched.get(word);
+		if (has == null || matches == null) {
+			return List.of();
+		}
+		List<String> names = new ArrayList<>();
+		for (String tag : has) {
+			String name = matches.get(tag);
+			if (name != null) {
+				names.add(name);
+			}
+		}
+		return names;
+	}
+
+	private void tagged() {
+		if (joinedFor != projects.size()) {
+			joinedFor = projects.size();
+			joined = 0;
+			tags.clear();
+		}
+		for (; joined < filed.size(); ++joined) {
+			Filed file = filed.get(joined);
+			String root = file.root.key();
+			boolean part = false;
+			// Every project it is in, as one can be in another.
+			for (int end = file.path.lastIndexOf('/'); end > 0;
+					end = file.path.lastIndexOf('/', end - 1)) {
+				String project = root + file.path.substring(0, end);
+				if (projects.contains(project)) {
+					join(project, file.words);
+					part = true;
+				}
+			}
+			if (!part) {
+				join(root + file.path, file.words);
+			}
+		}
+	}
+
+	// Most have one set, which many share.
+	private void join(String key, Set<String> words) {
+		Set<String> had = tags.get(key);
+		if (had == null) {
+			tags.put(key, words);
+		} else if (!had.containsAll(words)) {
+			Set<String> all = new LinkedHashSet<>(had);
+			all.addAll(words);
+			tags.put(key, all);
+		}
+	}
+
+	// Finds which of the tags there are each of typed matches, and all of
+	// them together: a word of two characters or more begins a name of
+	// one, or any that starts with # or is a sign of a language that needs
+	// no more, as 水.
+	private void match(List<String> typed) {
+		matched.clear();
+		Set<String> all = new HashSet<>();
+		for (Set<String> words : tags.values()) {
+			all.addAll(words);
+		}
+		List<String> wanted = new ArrayList<>(typed);
+		if (typed.size() > 1) {
+			wanted.add(asked);
+		}
+		for (String word : wanted) {
+			String plain = Tags.plain(word);
+			// A # alone stands for any tag, on the way to one.
+			boolean any = plain.isEmpty()
+					? word.length() == 1 && word.charAt(0) == Tags.SIGN
+					: word.charAt(0) == Tags.SIGN || plain.length() > 1 ||
+							plain.charAt(0) >= 0x2e80;
+			Map<String, String> names = new HashMap<>();
+			for (String tag : all) {
+				String name = any
+						? TagWords.match(tag, plain, language) : null;
+				if (name != null) {
+					names.put(tag, name);
+				}
+			}
+			matched.put(word, names);
+		}
+	}
+
+	// The tags the entry with key was found by, then said, if any.
+	private String because(String key, String said) {
+		Set<String> names = new LinkedHashSet<>();
+		for (String word : words(asked)) {
+			List<String> found = tagsOf(key, word);
+			if (!found.isEmpty()) {
+				names.add(found.get(0));
+			}
+		}
+		if (names.isEmpty()) {
+			List<String> found = tagsOf(key, asked);
+			names.addAll(found.subList(0, Math.min(1, found.size())));
+		}
+		if (names.isEmpty()) {
+			return said;
+		}
+		StringBuilder why = new StringBuilder();
+		for (String name : names) {
+			why.append(why.length() > 0 ? " " : "").append(Tags.SIGN)
+					.append(name);
+		}
+		return said != null ? why.append(" \u00b7 ").append(said).toString()
+				: why.toString();
 	}
 
 	private static int depth(String shown) {
@@ -471,9 +644,9 @@ public final class Finding {
 		String path = entry.path + called(entry.root, shown);
 		int tier = 3;
 		for (String word : typed) {
-			int best = tier(name, path, said, word);
-			if (own != null) {
-				best = Math.min(best, tier(own, "", null, word));
+			int best = tier(entry.root.key() + shown, name, path, said, word);
+			if (own != null && word.charAt(0) != Tags.SIGN) {
+				best = Math.min(best, tier(null, own, "", null, word));
 			}
 			if (best == NONE) {
 				return null;
@@ -725,6 +898,8 @@ public final class Finding {
 		Copy copy = copies.get(match.found);
 		if (at == null && copy != null && isNearest(copy)) {
 			at = stood.get(copy.library + copy.rest);
+		} else if (at == null && match.found.other != null) {
+			at = stood.get(OTHER + match.found.path);
 		}
 		return at != null ? at : Integer.MAX_VALUE;
 	}
@@ -774,12 +949,15 @@ public final class Finding {
 		String shown = entry.shown();
 		int slash = shown.lastIndexOf('/');
 		String said = says.get(root.key() + shown);
-		String why = said != null
+		String place = said != null
 				? said
 				: slash > 0
 				? String.format(words.in(), both(root,
 						shown.substring(0, slash)))
 				: null;
+		String why = because(root.key() + shown, place);
+		// Where the words are marked from: past "in", which was not asked.
+		boolean tagged = why != null && !why.equals(place);
 		return new Row(key, row.kind(), why == null
 				? face
 				: said != null
@@ -793,7 +971,7 @@ public final class Finding {
 						Others.example(entry.path) != null
 						? EnumSet.of(Row.Action.ABOUT)
 						: EnumSet.noneOf(Row.Action.class),
-				said == null && why != null ? Math.max(1,
+				!tagged && said == null && why != null ? Math.max(1,
 						words.in().indexOf("%s")) : 0);
 	}
 }

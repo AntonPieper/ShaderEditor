@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #sdf #metaballs
+
 // Shapes, noise and colours come from the three libraries in lib/.
 // An include pastes the file's text here, so its functions read as if
 // they were written in this file; open one to see what it offers.
