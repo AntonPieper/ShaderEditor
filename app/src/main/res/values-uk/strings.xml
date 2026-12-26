@@ -484,7 +484,7 @@
 	<string name="nav_search_stopped">Пошук зупинено</string>
 	<string name="search_none">Нічого не знайдено за запитом «%1$s»</string>
 	<string name="nav_search_none">Нічого не знайдено за запитом «%1$s»</string>
-	<string name="nav_search_what">Шукає серед ваших шейдерів і в «Огляді»: назви, папки та слова, наприклад rain, touch або sound.</string>
+	<string name="nav_search_what">Шукає серед ваших шейдерів і в «Огляді»: назви, папки та слова, наприклад вода, дотик або звук.</string>
 	<string name="nav_search_cut">Файлів забагато: пошук лише в найближчих</string>
 	<plurals name="nav_search_copies">
 		<item quantity="one">Ще в %d шейдері</item>

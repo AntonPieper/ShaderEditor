@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #ball
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform vec3 gravity; // m/s^2, about 9.81 long, points up; 0 without a sensor
 uniform vec3 linear; // m/s^2, acceleration without gravity; near 0 at rest

@@ -468,7 +468,7 @@
 	<string name="nav_search_stopped">Suche angehalten</string>
 	<string name="search_none">Nichts hier passt zu „%1$s“</string>
 	<string name="nav_search_none">Nichts gefunden zu „%1$s“</string>
-	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie rain, touch oder sound.</string>
+	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie Wasser, Tippen oder Ton.</string>
 	<string name="nav_search_cut">Zu viele Dateien: Nur die nächstgelegenen wurden durchsucht</string>
 	<plurals name="nav_search_copies">
 		<item quantity="one">Auch in %d weiteren Shader</item>

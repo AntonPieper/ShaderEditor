@@ -441,7 +441,7 @@
 	<string name="nav_search_stopped">已停止搜尋</string>
 	<string name="search_none">沒有符合「%1$s」的內容</string>
 	<string name="nav_search_none">找不到“%1$s”</string>
-	<string name="nav_search_what">在你的著色器與「探索」中搜尋：名稱、資料夾，以及 rain、touch 或 sound 等詞。</string>
+	<string name="nav_search_what">在你的著色器與「探索」中搜尋：名稱、資料夾，以及水、觸控或聲音等詞。</string>
 	<string name="nav_search_cut">檔案過多：只搜尋了最近的部分</string>
 	<plurals name="nav_search_copies">
 		<item quantity="other">另有 %d 個著色器包含</item>

@@ -11,6 +11,8 @@ precision mediump float;
 /// 3. this file: lays that ink on the paper
 ///
 /// Tilt the phone and the ink runs down. Change first: Adjust.
+///
+/// #water #fluid #paper
 
 #pragma se pass fps=30
 #pragma se input "ink.frag" filter=linear
