@@ -866,7 +866,7 @@ class FakeGlDevice extends GlDevice {
 
 	@Override
 	void uniform3fv(int location, int count, @NonNull float[] values) {
-		write(location, values[0], values[1], values[2]);
+		write(location, java.util.Arrays.copyOf(values, count * 3));
 	}
 
 	@Override
