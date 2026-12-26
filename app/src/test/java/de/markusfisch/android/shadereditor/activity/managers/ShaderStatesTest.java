@@ -489,7 +489,8 @@ public class ShaderStatesTest {
 		ShadowLooper.idleMainLooper();
 		var menu = list(Shadows.shadowOf(RuntimeEnvironment.getApplication())
 				.getLatestPopupWindow().getContentView());
-		assertTrue(menu.performItemClick(menu.getChildAt(2), 2, 2));
+		int last = menu.getAdapter().getCount() - 1;
+		assertTrue(menu.performItemClick(menu.getChildAt(last), last, last));
 		settle();
 	}
 

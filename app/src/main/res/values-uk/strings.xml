@@ -1307,6 +1307,10 @@
 	<string name="states_duplicate">Дублювати</string>
 	<string name="states_running">запущено</string>
 	<string name="states_failed">Зараз стани не можна змінити. Можливо, у телефоні немає місця.</string>
+	<string name="states_added">Додано: %1$s</string>
+	<string name="states_not_taken">Стан не прийнято: %1$s</string>
+	<string name="said_state_damaged">стан у ньому пошкоджено</string>
+	<string name="said_no_state_to_send">у стані немає нічого, позначеного keep=yes</string>
 	<string name="state_save">Зберегти стан</string>
 	<string name="state_open">Відкрити стан…</string>
 	<string name="state_saved">«%s» збережено</string>

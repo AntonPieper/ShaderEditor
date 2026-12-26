@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.SharedState;
 import de.markusfisch.android.shadereditor.project.TestStores;
 
 // A shader goes from one of its states to another, with the engine and the
@@ -180,6 +181,68 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", new float[first.length], shown());
 		goTo(1);
 		assertTexels("rgba8", first, shown());
+	}
+
+	// What keep=yes marks of a state is put aside whole, and coming back in
+	// it runs as a state of its own, with the engine.
+	@Test
+	public void aStateThatArrivesRuns() throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
+		var names = engine.keptNames(run.keep);
+		assertEquals(1, names.size());
+		SharedState.Outgoing sent = run.keep.share(1, names, "Sent",
+				folder.newFolder());
+		assertEquals(names, sent.values().keySet());
+		float[] later = paint();
+		assertTrue(engine.keepNow(run.keep));
+
+		var taken = run.keep.takeIn(sent.values(), value -> bytes(sent,
+				value), sent.name(), null);
+		assertTrue(taken.added());
+		redraw();
+		assertTexels("rgba8", first, shown());
+		goTo(1);
+		assertTexels("rgba8", later, shown());
+		goTo(taken.number());
+		run.keep.drop(new Keep.Taken(taken.number(), 1, true));
+		redraw();
+		assertTexels("rgba8", later, shown());
+		assertEquals(1, run.keep.states().size());
+	}
+
+	// Into a shader that never kept anything it is the first state.
+	@Test
+	public void theFirstStateTakesThePlaceOfNone() throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
+		SharedState.Outgoing sent = run.keep.share(1,
+				engine.keptNames(run.keep), "Sent", folder.newFolder());
+		leave();
+		TestStores.clear(folder.getRoot(), MAIN);
+		run = new Run(new Keep(storage()));
+		start(sim(KEEP));
+		assertTexels("rgba8", new float[first.length], shown());
+
+		var taken = run.keep.takeIn(sent.values(), value -> bytes(sent,
+				value), sent.name(), null);
+		assertEquals(1, taken.number());
+		redraw();
+		assertTexels("rgba8", first, shown());
+		run.keep.drop(taken);
+		redraw();
+		assertTexels("rgba8", new float[first.length], shown());
+	}
+
+	private static byte[] bytes(SharedState.Outgoing sent,
+			KeptStore.Value value) {
+		try {
+			return TestStores.picture(sent, value);
+		} catch (IOException e) {
+			return null;
+		}
 	}
 
 	// The phone is full: the state is left all the same, and what could not

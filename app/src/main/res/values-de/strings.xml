@@ -1233,6 +1233,10 @@
 	<string name="states_duplicate">Duplizieren</string>
 	<string name="states_running">läuft</string>
 	<string name="states_failed">Die Zustände lassen sich jetzt nicht ändern. Das Telefon ist vielleicht voll.</string>
+	<string name="states_added">%1$s hinzugefügt</string>
+	<string name="states_not_taken">Zustand nicht übernommen: %1$s</string>
+	<string name="said_state_damaged">der Zustand darin ist beschädigt</string>
+	<string name="said_no_state_to_send">der Zustand enthält nichts, was keep=yes markiert</string>
 	<string name="state_save">Zustand speichern</string>
 	<string name="state_open">Zustand öffnen…</string>
 	<string name="state_saved">%s gespeichert</string>

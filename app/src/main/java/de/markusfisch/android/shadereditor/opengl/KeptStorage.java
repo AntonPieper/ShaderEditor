@@ -2,12 +2,15 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.SharedState;
 
 // Keep's way to the KeptStore of one shader. Used on Keep's thread.
 public final class KeptStorage implements Keep.Storage {
@@ -115,6 +118,34 @@ public final class KeptStorage implements Keep.Storage {
 	@Override
 	public void delete(int number) throws IOException {
 		store().delete(shader, number);
+	}
+
+	@Override
+	public Map<String, KeptStore.Value> values(int number) throws IOException {
+		return store().values(shader, number);
+	}
+
+	@Override
+	public boolean isEmpty() throws IOException {
+		return store().isEmpty(shader);
+	}
+
+	@Override
+	public void add(int number, @NonNull Map<String, KeptStore.Value> values,
+			@NonNull KeptStore.Bytes bytes, String name, byte[] shot)
+			throws IOException {
+		store().add(shader, number, values, bytes, name, shot);
+	}
+
+	@Override
+	public void remove(int number) throws IOException {
+		store().remove(shader, number);
+	}
+
+	@Override
+	public SharedState.Outgoing export(int number, @NonNull Set<String> names,
+			@NonNull String called, @NonNull File folder) throws IOException {
+		return store().export(shader, number, names, called, folder);
 	}
 
 	@Override

@@ -593,6 +593,15 @@ public final class ShaderEngine {
 				false);
 	}
 
+	// GL thread. What keep=yes marks in the shader of keep that runs, by the
+	// names of the store; empty where another one runs.
+	@NonNull
+	public Set<String> keptNames(@NonNull Keep keep) {
+		var build = shaders.current();
+		return build != null && build.keep() == keep
+				? build.keptNames() : Set.of();
+	}
+
 	// GL thread, before the context goes, as when the view pauses: takes
 	// the state of a shader with a past, or of any while paused, for a build
 	// in the next context.

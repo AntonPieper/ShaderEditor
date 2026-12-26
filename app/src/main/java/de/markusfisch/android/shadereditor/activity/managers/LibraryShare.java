@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShareList;
+import de.markusfisch.android.shadereditor.project.SharedState;
 import de.markusfisch.android.shadereditor.project.Sharing;
 import de.markusfisch.android.shadereditor.project.StoreProblem;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -116,6 +117,56 @@ final class LibraryShare {
 								? quality
 								: 1f, file.isSingle() ? null
 								: more(key, shared)));
+	}
+
+	/**
+	 * Share what runs of file with one state of it, which is discarded once
+	 * it was sent or could not be.
+	 */
+	void share(@NonNull ProjectFile file, @Nullable String key,
+			@NonNull SharedState.Outgoing state) {
+		OpenProject project = file.getProject();
+		ProjectPath running = project.running();
+		if (sharing || running == null) {
+			state.discard();
+			return;
+		}
+		sharing = true;
+		boolean library = projects.isLibrary(key);
+		float quality = file.getQuality();
+		project.share(UniformTable.builtins(), running,
+				projects.numbers(project, UniformTable.builtins()),
+				(shared, problem) -> {
+					if (!answers() || shared == null) {
+						if (shared == null) {
+							failed(problem);
+						}
+						state.discard();
+						return;
+					}
+					String root = library || file.isSingle()
+							? null : project.name();
+					Runnable send = () -> {
+						sharing = true;
+						pack(files -> {
+							try {
+								return shared.write(new File(
+										activity.getCacheDir(), FOLDER),
+										name(shared.entry(), root), root,
+										library ? files.settings() : null,
+										quality, BuildConfig.VERSION_NAME,
+										System.currentTimeMillis(), state);
+							} finally {
+								state.discard();
+							}
+						}, null);
+					};
+					if (shared.missing().isEmpty()) {
+						send.run();
+					} else {
+						ask(shared.missing(), List.of(), send);
+					}
+				});
 	}
 
 	/**

@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -12,6 +13,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,6 +21,7 @@ import java.util.concurrent.Executors;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SharedState;
 
 // What the outputs with keep=yes of one shader held last: bytes under names
 // (KeptStore), whose meaning only the shader knows. The bytes are in memory
@@ -86,6 +89,32 @@ public final class Keep {
 			throw new UnsupportedOperationException();
 		}
 
+		default Map<String, KeptStore.Value> values(int number)
+				throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default boolean isEmpty() throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default void add(int number,
+				@NonNull Map<String, KeptStore.Value> values,
+				@NonNull KeptStore.Bytes bytes, @Nullable String name,
+				@Nullable byte[] shot) throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default void remove(int number) throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default SharedState.Outgoing export(int number,
+				@NonNull Set<String> names, @NonNull String called,
+				@NonNull File folder) throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
 		// Whether it is only read, as by the wallpaper: every start is from
 		// what it holds.
 		default boolean isReadOnly() {
@@ -104,6 +133,10 @@ public final class Keep {
 	// What delete() took, for restore(): the state that ran then, and the one
 	// that runs since.
 	public record Deleted(int number, int ran, int instead) {
+	}
+
+	/** What takeIn() did: the state that runs now, and the one before. */
+	public record Taken(int number, int ran, boolean added) {
 	}
 
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
@@ -811,6 +844,85 @@ public final class Keep {
 		});
 	}
 
+	// A state that arrived from elsewhere runs. One that holds the same is
+	// only gone to; one of a shader that never kept anything is its first.
+	// What runs is written before, and an IOException leaves it all as it
+	// was. Call it as goTo().
+	@NonNull
+	public Taken takeIn(@NonNull Map<String, KeptStore.Value> arrived,
+			@NonNull KeptStore.Bytes bytes, @Nullable String name,
+			@Nullable byte[] shot) throws IOException {
+		return onDisk(() -> {
+			read(List.of());
+			write();
+			synchronized (this) {
+				if (values == null) {
+					throw new IOException("what is kept cannot be read");
+				}
+			}
+			int ran = storage.running();
+			for (var state : storage.states()) {
+				// What waits under other names beside it says nothing.
+				if (storage.values(state.number()).entrySet()
+						.containsAll(arrived.entrySet())) {
+					go(state.number());
+					return new Taken(state.number(), ran, false);
+				}
+			}
+			boolean first = storage.isEmpty();
+			synchronized (this) {
+				// The first one takes the place of nothing that is painted.
+				first &= !unwritten;
+			}
+			int number = first ? ran : storage.next();
+			storage.add(number, arrived, bytes, name, shot);
+			if (first) {
+				reload(null);
+			} else {
+				go(number);
+			}
+			return new Taken(number, ran, true);
+		});
+	}
+
+	// Undo of takeIn() where it added a state.
+	public void drop(@NonNull Taken taken) throws IOException {
+		onDisk(() -> {
+			if (taken.number == taken.ran) {
+				// It was the shader's first: nothing is kept again.
+				storage.remove(taken.number);
+				reload(null);
+				return null;
+			}
+			go(taken.ran);
+			storage.remove(taken.number);
+			left.remove(taken.number);
+			return null;
+		});
+	}
+
+	// The state number, with what of it the text marks, put into folder:
+	// what runs is written before. names: those of what keeps now.
+	@NonNull
+	public SharedState.Outgoing share(int number, @NonNull Set<String> names,
+			@NonNull String called, @NonNull File folder) throws IOException {
+		return onDisk(() -> {
+			read(List.of());
+			if (number == storage.running()) {
+				write();
+				synchronized (this) {
+					if (unwritten || values == null) {
+						throw new IOException("what runs is not written");
+					}
+				}
+			} else if (left.containsKey(number)) {
+				writeLeft(number, left.get(number));
+				left.remove(number);
+			}
+			return storage.export(number, names, called, folder);
+		});
+	}
+
 	private void go(int number) throws IOException {
 		read(List.of());
 		synchronized (this) {
@@ -834,7 +946,12 @@ public final class Keep {
 		if (pending != null) {
 			left.put(before, pending);
 		}
-		var back = left.remove(number);
+		reload(left.remove(number));
+	}
+
+	// Another state is the one that runs: its pictures start anew from back,
+	// what could not be written of it, or from the storage.
+	private void reload(@Nullable Unwritten back) throws IOException {
 		synchronized (this) {
 			values = back != null ? back.values : null;
 			held.clear();

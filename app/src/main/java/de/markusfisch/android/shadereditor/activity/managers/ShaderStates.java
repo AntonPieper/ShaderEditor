@@ -15,11 +15,13 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.Keep;
@@ -27,8 +29,12 @@ import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.SharedState;
+import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The states of a shader that keeps (keep=yes), in a sheet: a tap goes to
@@ -85,6 +91,13 @@ public final class ShaderStates {
 		void wentElsewhere();
 
 		void restart();
+
+		// Send what runs with this state.
+		void share(@NonNull SharedState.Outgoing state);
+
+		// Open the file at entry of the folder key, which a state arrived
+		// for, and have the drawer read its folder anew.
+		void show(@NonNull String key, @NonNull ProjectPath entry);
 	}
 
 	ShaderStates(@NonNull AppCompatActivity activity,
@@ -246,7 +259,10 @@ public final class ShaderStates {
 							new Act(activity.getString(
 									R.string.states_duplicate),
 									R.drawable.ic_content_copy,
-									() -> duplicate(shader, number))),
+									() -> duplicate(shader, number)),
+							new Act(activity.getString(R.string.share_shader),
+									R.drawable.ic_share,
+									() -> share(shader, number, name))),
 							List.of(Act.delete(activity,
 									() -> delete(shader, number, name))))));
 		}
@@ -255,12 +271,22 @@ public final class ShaderStates {
 			title = activity.getString(R.string.states_title_size, title,
 					Formatter.formatShortFileSize(activity, size));
 		}
+		String runningName = "";
+		for (KeptStore.State state : states) {
+			if (state.number() == running) {
+				runningName = name(shader, state);
+			}
+		}
+		String named = runningName;
 		sheet = StatesSheet.show(activity, title, List.of(
 				new Act(activity.getString(R.string.states_new),
 						R.drawable.ic_add, () -> begin(shader)),
 				new Act(activity.getString(R.string.states_duplicate),
 						R.drawable.ic_content_copy,
-						() -> duplicate(shader, running))), tiles);
+						() -> duplicate(shader, running)),
+				new Act(activity.getString(R.string.share_shader),
+						R.drawable.ic_share,
+						() -> share(shader, running, named))), tiles);
 	}
 
 	@NonNull
@@ -349,6 +375,116 @@ public final class ShaderStates {
 				states.restart();
 			}
 		});
+	}
+
+	// What keep=yes marks in what runs goes along, of the state number.
+	private void share(@NonNull Shader shader, int number,
+			@NonNull String name) {
+		var folder = new File(activity.getCacheDir(),
+				"share-state-" + System.nanoTime());
+		SharedState.Outgoing[] out = {null};
+		view.onKept(shader.keep, () -> out[0] = shader.keep.share(number,
+				view.keptNames(shader.keep), name, folder), problem -> {
+			if (problem != null) {
+				failed();
+			} else if (destroyed || another(shader.keep)) {
+				out[0].discard();
+			} else {
+				states.share(out[0]);
+			}
+		});
+	}
+
+	/**
+	 * Take in the state zip carries: it joins the shader of the same files
+	 * and runs, else the shader is added with it. done runs in the end, and
+	 * discards zip.
+	 */
+	void takeIn(@NonNull Unzip zip, @NonNull Runnable done) {
+		String library = holds.projects().libraryKey();
+		SharedState state = zip.state();
+		if (library == null || state == null) {
+			done.run();
+			return;
+		}
+		holds.projects().arrive(zip, library, arrival -> {
+			if (destroyed) {
+				return;
+			} else if (arrival.problem() != null) {
+				done.run();
+				Message.show(activity, activity.getString(
+						R.string.states_not_taken,
+						SaidWords.of(activity, arrival.problem())));
+				return;
+			}
+			holds.look(arrival.key(), opened -> {
+				OpenProject project = opened.project();
+				if (project == null || destroyed) {
+					done.run();
+					if (project != null) {
+						holds.release(project);
+					}
+					failed();
+					return;
+				}
+				join(project, arrival, state, done);
+			});
+		});
+	}
+
+	private void join(@NonNull OpenProject project,
+			@NonNull Projects.Arrival arrival, @NonNull SharedState state,
+			@NonNull Runnable done) {
+		Keep keep = holds.picture(project, arrival.entry()).keep();
+		Keep.Taken[] taken = {null};
+		// A name the app gave says nothing, and this phone may have it: the
+		// state is then called as the next one here is.
+		String stem = StateActions.stem(arrival.entry(), project.name());
+		String sent = state.name();
+		String own = sent == null || sent.matches(Pattern.quote(
+				StateActions.stem(state.entry(), project.name())) +
+				"( [0-9]+)?") ? null : sent;
+		// The names are those of the shader there, the bytes as they came.
+		view.onKept(keep, () -> taken[0] = keep.takeIn(arrival.values(),
+				state::bytes, own, state.shot()), problem -> {
+			done.run();
+			holds.release(project);
+			if (problem != null) {
+				failed();
+				return;
+			}
+			ShaderStates screen = model.screen;
+			if (screen == null) {
+				return;
+			}
+			screen.states.show(arrival.key(), arrival.entry());
+			screen.states.wentElsewhere();
+			if (taken[0].added() && !arrival.added()) {
+				int number = taken[0].number();
+				screen.offerArrived(keep, taken[0], own != null ? own
+						: number == 1 ? stem : stem + " " + number);
+			}
+		});
+	}
+
+	// The message with Undo of a state that joined a shader.
+	private void offerArrived(@NonNull Keep keep, @NonNull Keep.Taken taken,
+			@NonNull String name) {
+		said = Message.make(activity, activity.getString(
+				R.string.states_added, name), Snackbar.LENGTH_LONG);
+		Message.hold(said.setAction(R.string.undo, v -> {
+			leaving(keep);
+			view.onKept(keep, () -> keep.drop(taken), problem -> {
+				ShaderStates screen = model.screen;
+				if (screen == null) {
+					return;
+				} else if (problem != null) {
+					screen.failed();
+				} else if (!screen.another(keep)) {
+					screen.states.wentElsewhere();
+				}
+			});
+		}));
 	}
 
 	private void duplicate(@NonNull Shader shader, int number) {

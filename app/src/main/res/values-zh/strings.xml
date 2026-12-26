@@ -1177,6 +1177,10 @@
 	<string name="states_duplicate">复制一份</string>
 	<string name="states_running">运行中</string>
 	<string name="states_failed">现在无法更改状态。手机空间可能已满。</string>
+	<string name="states_added">已添加 %1$s</string>
+	<string name="states_not_taken">未接收状态：%1$s</string>
+	<string name="said_state_damaged">其中的状态已损坏</string>
+	<string name="said_no_state_to_send">该状态中没有 keep=yes 标记的内容</string>
 	<string name="state_save">保存状态</string>
 	<string name="state_open">打开状态…</string>
 	<string name="state_saved">已保存 %s</string>
