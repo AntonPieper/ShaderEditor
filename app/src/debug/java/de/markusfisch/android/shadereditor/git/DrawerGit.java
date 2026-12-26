@@ -16,6 +16,7 @@ import androidx.core.util.Consumer;
 import org.eclipse.jgit.util.FS;
 
 import java.io.File;
+import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -205,6 +206,17 @@ final class DrawerGit implements GitDrawer {
 				}
 			});
 		});
+	}
+
+	/** Whether one of paths, as Git names them, is among unsaved. */
+	static boolean isAmong(Set<String> unsaved, String... paths) {
+		for (String path : paths) {
+			if (path != null && unsaved.contains(
+					Normalizer.normalize(path, Normalizer.Form.NFC))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// The files of the repository at path with text that is not saved, by

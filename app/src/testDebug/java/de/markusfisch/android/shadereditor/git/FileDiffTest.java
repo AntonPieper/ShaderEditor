@@ -78,6 +78,24 @@ public class FileDiffTest {
 		assertTrue(millis + " ms", millis < 1_000);
 	}
 
+	// A few lines over and over, in no order, as braces and blanks are.
+	@Test(timeout = 20_000)
+	public void twentyThousandLinesThatComeOverAndOver() {
+		String[] common = {"}", "", "{", "return;", "break;", "else", "#endif",
+				");"};
+		java.util.Random random = new java.util.Random(1);
+		StringBuilder old = new StringBuilder();
+		StringBuilder now = new StringBuilder();
+		for (int i = 0; i < 20_000; ++i) {
+			old.append(common[random.nextInt(8)]).append('\n');
+			now.append(common[random.nextInt(8)]).append('\n');
+		}
+		long start = System.nanoTime();
+		of(old.toString(), now.toString());
+		long millis = (System.nanoTime() - start) / 1_000_000;
+		assertTrue(millis + " ms", millis < 1_000);
+	}
+
 	@Test
 	public void cancelledGivesNothing() {
 		assertNull(FileDiff.of("a".getBytes(StandardCharsets.UTF_8),

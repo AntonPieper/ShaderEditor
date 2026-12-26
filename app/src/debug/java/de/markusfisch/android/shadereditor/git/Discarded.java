@@ -10,6 +10,7 @@ import com.google.android.material.snackbar.Snackbar;
 import java.io.File;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -24,6 +25,8 @@ final class Discarded {
 	private final DrawerGit git;
 	@Nullable
 	Snackbar bar;
+	// The message the sheet makes room for.
+	private final AtomicReference<Snackbar> room = new AtomicReference<>();
 
 	Discarded(DrawerGit git) {
 		this.git = git;
@@ -100,7 +103,14 @@ final class Discarded {
 				? Message.whole(Snackbar.make(sheet, text,
 						Snackbar.LENGTH_LONG))
 				: Message.make(git.activity, text, Snackbar.LENGTH_LONG);
-		told.setAction(R.string.undo, v -> undo(kept));
+		// Only as long as it is the message there is: a second tap on one
+		// that goes does nothing.
+		Snackbar offers = told;
+		told.setAction(R.string.undo, v -> {
+			if (bar == offers) {
+				undo(kept);
+			}
+		});
 		if (sheet != null) {
 			makeRoom((View) sheet.getParent(), told);
 		}
@@ -108,9 +118,11 @@ final class Discarded {
 		told.addCallback(new Snackbar.Callback() {
 			@Override
 			public void onDismissed(Snackbar dismissed, int event) {
-				if (bar == dismissed) {
-					bar = null;
+				// One that was replaced says nothing about what is kept.
+				if (bar != dismissed) {
+					return;
 				}
+				bar = null;
 				// Gone for good: not by a press of its action, and not by
 				// the screen that takes it along.
 				if (event == DISMISS_EVENT_TIMEOUT ||
@@ -132,19 +144,24 @@ final class Discarded {
 	}
 
 	// The sheet ends above its message, which would cover its button.
-	private static void makeRoom(View sheet, Snackbar told) {
+	private void makeRoom(View sheet, Snackbar told) {
+		room.set(told);
 		told.getView().addOnLayoutChangeListener((bar, left, top, right,
 				bottom, l, t, r, b) -> {
 			View parent = (View) bar.getParent();
-			int room = parent != null ? parent.getHeight() - top : 0;
-			if (room != sheet.getPaddingBottom()) {
-				sheet.post(() -> sheet.setPadding(0, 0, 0, room));
+			int high = parent != null ? parent.getHeight() - top : 0;
+			if (room.get() == told && high != sheet.getPaddingBottom()) {
+				sheet.post(() -> sheet.setPadding(0, 0, 0, high));
 			}
 		});
 		told.addCallback(new Snackbar.Callback() {
 			@Override
 			public void onDismissed(Snackbar dismissed, int event) {
-				sheet.setPadding(0, 0, 0, 0);
+				// Where another has come, its room stays.
+				if (sheet.findViewById(R.id.git_commit) != null &&
+						room.get() == told) {
+					sheet.setPadding(0, 0, 0, 0);
+				}
 			}
 		});
 	}
@@ -155,9 +172,8 @@ final class Discarded {
 			File store = store();
 			git.projects.<Object>onLibrary(files -> {
 				try {
-					if (unsaved.contains(kept.path()) ||
-							kept.from() != null &&
-									unsaved.contains(kept.from())) {
+					if (DrawerGit.isAmong(unsaved, kept.path(),
+							kept.from())) {
 						throw new Repo.Failure(Repo.Problem.CHANGED, null);
 					}
 					Discard.undo(git.library, kept, store);

@@ -44,7 +44,7 @@ final class CommitSheet {
 	}
 
 	private record Read(Changes.Look look, Changes.Author author,
-			String draft, boolean finished) {
+			String draft, boolean finished, boolean discarded) {
 	}
 
 	// A commit being prepared or made.
@@ -172,13 +172,14 @@ final class CommitSheet {
 
 	private void look(Committing commit, String problem) {
 		File folder = new File(git.library, commit.path);
+		File store = git.discarded.store();
 		git.unsaved(commit.path, unsaved ->
 				git.projects.<Object>onLibrary(files -> {
 					try {
 						boolean finished = Repo.finish(folder);
 						return new Read(Changes.look(folder, unsaved),
 								Changes.author(), Changes.draft(folder),
-								finished);
+								finished, Discard.kept(store) != null);
 					} catch (Repo.Failure e) {
 						return e;
 					}
@@ -241,7 +242,7 @@ final class CommitSheet {
 		commit.problem = problem;
 		if (commit.rows.isEmpty()) {
 			// The last change went by a discard, which says so itself.
-			end(commit, Discard.kept(git.discarded.store()) != null
+			end(commit, read.discarded()
 					? null
 					: git.activity.getString(R.string.git_nothing_to_commit));
 		} else if (on != null) {
@@ -517,6 +518,10 @@ final class CommitSheet {
 						.ACTION_CLICK,
 				git.activity.getString(R.string.git_show), null);
 		open.setOnClickListener(v -> {
+			// While a commit is written, what a row lists is not so.
+			if (commit.busy) {
+				return;
+			}
 			if (row.unsaved()) {
 				// What is shown, and can be discarded, is the saved file.
 				commit.opens = row.path();

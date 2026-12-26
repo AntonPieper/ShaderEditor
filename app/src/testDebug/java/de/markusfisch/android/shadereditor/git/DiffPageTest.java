@@ -250,6 +250,34 @@ public class DiffPageTest {
 	}
 
 	@Test
+	public void aRefusedUndoKeepsWhatWentAndASecondTapDoesNothing()
+			throws Exception {
+		write("Sun.frag", AFTER);
+		start();
+		openRow(0);
+		action().performClick();
+		until("the message", () -> git.discarded.bar != null);
+		write("Sun.frag", "from outside");
+		View first = git.discarded.bar.getView().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+		first.performClick();
+		first.performClick();
+		until("refused", () -> git.discarded.bar != null &&
+				shows(git.discarded.bar.getView(),
+						"Not brought back: Sun.frag was changed meanwhile"));
+		org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+				.idleFor(java.time.Duration.ofSeconds(2));
+		boolean[] done = {false};
+		git.projects.onLibrary(files -> null, p -> null, x -> done[0] = true);
+		until("the queue", () -> done[0]);
+		assertNotNull(Discard.kept(git.discarded.store()));
+		assertEquals("from outside", read("Sun.frag"));
+		write("Sun.frag", BEFORE);
+		press();
+		until("back", () -> readNow("Sun.frag").equals(AFTER));
+	}
+
+	@Test
 	public void aPictureSaysThatItHasNoLines() throws Exception {
 		Files.write(new File(here, "stars.png").toPath(),
 				new byte[]{(byte) 0x89, 'P', 'N', 'G', 0, 1});

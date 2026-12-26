@@ -57,7 +57,13 @@ final class DiffPage {
 			this.change = change;
 		}
 
+		// As it is, once read: the list it was opened from may be old.
+		Changes.Change change() {
+			return shown != null ? shown.change() : change;
+		}
+
 		String name() {
+			Changes.Change change = change();
 			String path = change.path();
 			String name = path.substring(path.lastIndexOf('/') + 1);
 			return change.from() == null ? name
@@ -130,8 +136,11 @@ final class DiffPage {
 			}
 		}, CommitSheet::failure, result -> {
 			if (result instanceof Repo.Failure failure) {
-				failed(page, git.activity.getString(R.string.git_not_read,
-						MergeSheet.reason(git.activity, failure)));
+				failed(page, failure.problem == Repo.Problem.CHANGED
+						? git.activity.getString(R.string.git_changed_now,
+								page.name())
+						: git.activity.getString(R.string.git_not_read,
+								MergeSheet.reason(git.activity, failure)));
 				return;
 			}
 			Discard.Shown shown = (Discard.Shown) result;
@@ -141,6 +150,15 @@ final class DiffPage {
 
 	// Beside the queue: it takes long for a long file.
 	private void compare(Reading page, Discard.Shown shown) {
+		try {
+			compareNow(page, shown);
+		} catch (OutOfMemoryError e) {
+			DrawerGit.MAIN.post(() -> failed(page, git.activity.getString(
+					R.string.git_too_large)));
+		}
+	}
+
+	private void compareNow(Reading page, Discard.Shown shown) {
 		FileDiff.Lines lines = shown.link()
 				? FileDiff.Lines.of(FileDiff.Note.LINK)
 				: shown.tooLarge()
@@ -192,6 +210,7 @@ final class DiffPage {
 			return;
 		}
 		page.problem = message;
+		page.shown = null;
 		page.lines = FileDiff.Lines.of(FileDiff.Note.NONE);
 		DiffPage on = shownBy();
 		if (on != null) {
@@ -259,7 +278,7 @@ final class DiffPage {
 		if (title == null) {
 			return git.activity.getString(R.string.git_new_first);
 		}
-		return git.activity.getString(switch (page.change.kind()) {
+		return git.activity.getString(switch (page.change().kind()) {
 			case CHANGED -> R.string.git_changed_since;
 			case NEW -> R.string.git_new_since;
 			case DELETED -> R.string.git_deleted_since;
@@ -285,9 +304,8 @@ final class DiffPage {
 		page.problem = null;
 		show();
 		git.unsaved(page.repository, unsaved -> {
-			if (unsaved.contains(page.change.path()) ||
-					page.change.from() != null &&
-							unsaved.contains(page.change.from())) {
+			if (DrawerGit.isAmong(unsaved, page.shown.change().path(),
+					page.shown.change().from())) {
 				changed(page);
 				return;
 			}

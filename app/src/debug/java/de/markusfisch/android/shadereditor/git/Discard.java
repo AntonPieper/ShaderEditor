@@ -33,6 +33,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * A file as it is beside its last commit, taking its changes back, and
@@ -79,8 +80,11 @@ final class Discard {
 	private Discard() {
 	}
 
-	static Shown read(File folder, Changes.Change change)
+	// The change at its path is looked for anew: since it was listed it may
+	// have been committed, written again or deleted.
+	static Shown read(File folder, Changes.Change listed)
 			throws Repo.Failure {
+		Changes.Change change = now(folder, listed.path());
 		try (Git git = Changes.open(folder)) {
 			Repository repository = git.getRepository();
 			ObjectId head = repository.resolve(Constants.HEAD);
@@ -139,6 +143,9 @@ final class Discard {
 			File store) throws Repo.Failure {
 		File folder = new File(library, repositoryPath);
 		Changes.Change change = shown.change();
+		if (!change.equals(now(folder, change.path()))) {
+			throw new Repo.Failure(Repo.Problem.CHANGED, null);
+		}
 		try (Git git = Changes.open(folder)) {
 			Repository repository = git.getRepository();
 			File file = new File(folder, change.path());
@@ -153,6 +160,13 @@ final class Discard {
 			Kept kept = new Kept(repositoryPath, change.path(), change.from(),
 					change.kind());
 			keep(store, kept, shown.on() != null ? file : null);
+			// What is kept is what was shown, and still there.
+			File content = new File(store, CONTENT);
+			if (shown.on() != null && (!shown.on().equals(id(content)) ||
+					!shown.on().equals(id(file)))) {
+				forget(store);
+				throw new Repo.Failure(Repo.Problem.CHANGED, null);
+			}
 			switch (change.kind()) {
 				case CHANGED, DELETED -> checkout(repository, head,
 						change.path());
@@ -168,13 +182,23 @@ final class Discard {
 		}
 	}
 
+	private static Changes.Change now(File folder, String path)
+			throws Repo.Failure {
+		for (Changes.Change change : Changes.look(folder, Set.of()).files()) {
+			if (change.path().equals(path)) {
+				return change;
+			}
+		}
+		throw new Repo.Failure(Repo.Problem.CHANGED, null);
+	}
+
 	/** What is kept in store, or null. */
 	@Nullable
 	static Kept kept(File store) {
 		try {
 			String[] lines = new String(Files.readAllBytes(
 					new File(store, META).toPath()), StandardCharsets.UTF_8)
-					.split("\n", -1);
+					.split("\0", -1);
 			return lines.length < 4 ? null : new Kept(lines[0], lines[1],
 					lines[2].isEmpty() ? null : lines[2],
 					Changes.Kind.valueOf(lines[3]));
@@ -206,12 +230,16 @@ final class Discard {
 	static void undo(File library, Kept kept, File store)
 			throws Repo.Failure {
 		File folder = new File(library, kept.repository());
+		// Forgotten meanwhile: without it, no content would read as deleted.
+		if (!kept.equals(kept(store))) {
+			throw new Repo.Failure(Repo.Problem.CHANGED, null);
+		}
 		if (isBack(library, kept, store)) {
 			forget(store);
 			return;
 		}
 		// As the last commit has it: not among the changes.
-		for (Changes.Change change : Changes.look(folder, java.util.Set.of())
+		for (Changes.Change change : Changes.look(folder, Set.of())
 				.files()) {
 			if (change.path().equals(kept.path()) ||
 					change.path().equals(kept.from()) ||
@@ -258,8 +286,9 @@ final class Discard {
 			Files.copy(file.toPath(), new File(store, CONTENT).toPath(),
 					StandardCopyOption.REPLACE_EXISTING);
 		}
-		write((kept.repository() + "\n" + kept.path() + "\n" +
-				(kept.from() != null ? kept.from() : "") + "\n" +
+		// Apart by what no path holds; a name may hold a line break.
+		write((kept.repository() + "\0" + kept.path() + "\0" +
+				(kept.from() != null ? kept.from() : "") + "\0" +
 				kept.kind().name()).getBytes(StandardCharsets.UTF_8),
 				new File(store, META));
 	}
@@ -343,7 +372,8 @@ final class Discard {
 		try {
 			index = repository.readDirCache();
 		} catch (IOException e) {
-			return false;
+			// Unknown, so nothing is taken.
+			return true;
 		}
 		for (int i = 0; i < index.getEntryCount(); ++i) {
 			DirCacheEntry entry = index.getEntry(i);

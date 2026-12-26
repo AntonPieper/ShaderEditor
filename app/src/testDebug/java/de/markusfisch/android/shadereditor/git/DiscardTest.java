@@ -246,6 +246,41 @@ public class DiscardTest {
 		assertEquals(long_.length, file("Sun.frag").length());
 	}
 
+	@Test
+	public void aFileCommittedSinceItWasListedStays() throws Exception {
+		write("Waves.frag", "waves");
+		Changes.Change listed = change("Waves.frag");
+		commit("Waves");
+		refused(() -> Discard.read(folder, listed), Repo.Problem.CHANGED);
+		assertEquals("waves", text("Waves.frag"));
+		Files.delete(file("Sun.frag").toPath());
+		Changes.Change gone = change("Sun.frag");
+		write("Sun.frag", "written again");
+		Discard.Shown shown = Discard.read(folder, gone);
+		assertEquals(Changes.Kind.CHANGED, shown.change().kind());
+		assertEquals("written again",
+				new String(shown.after(), StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void anUndoWithNothingKeptTouchesNothing() throws Exception {
+		write("Sun.frag", "mine");
+		Discard.Kept kept = discard(read("Sun.frag"));
+		Discard.forget(store);
+		refused(() -> Discard.undo(library, kept, store),
+				Repo.Problem.CHANGED);
+		assertEquals("one\ntwo\n", text("Sun.frag"));
+	}
+
+	@Test
+	public void aLineBreakInAName() throws Exception {
+		write("a\nb.frag", "new");
+		Discard.Kept kept = discard(read("a\nb.frag"));
+		assertEquals(kept, Discard.kept(store));
+		Discard.undo(library, kept, store);
+		assertEquals("new", text("a\nb.frag"));
+	}
+
 	private interface Refused {
 		void run() throws Exception;
 	}

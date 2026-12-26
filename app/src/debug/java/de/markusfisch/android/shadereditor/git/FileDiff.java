@@ -108,8 +108,11 @@ final class FileDiff {
 		if (stop.getAsBoolean()) {
 			return null;
 		}
-		EditList edits = new HistogramDiff().diff(EQUAL, new Items(from),
-				new Items(to));
+		HistogramDiff diff = new HistogramDiff();
+		// Without it, lines that all come many times are taken as one
+		// block: Git's other way takes seconds over thousands of them.
+		diff.setFallbackAlgorithm(null);
+		EditList edits = diff.diff(EQUAL, new Items(from), new Items(to));
 		if (stop.getAsBoolean()) {
 			return null;
 		}
