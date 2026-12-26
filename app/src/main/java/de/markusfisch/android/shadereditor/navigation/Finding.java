@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -88,6 +89,13 @@ public final class Finding {
 		String shown() {
 			return project != null ? project : path;
 		}
+
+		// What is known of it is kept by: two shaders of one author can
+		// have one name, and so one path.
+		String key() {
+			return root.key() + (other != null ? OTHER + other.key()
+					: shown());
+		}
 	}
 
 	// The tags of one file of a root.
@@ -146,6 +154,9 @@ public final class Finding {
 	private final Map<String, Set<String>> tags = new HashMap<>();
 	private int joined;
 	private int joinedFor;
+	// And those of the shaders of somebody else, by their key, which are
+	// given with them.
+	private final Map<String, Set<String>> theirs = new HashMap<>();
 	// Which of the names of a tag is the reader's (TagWords.language).
 	private int language;
 	// What the tags that the words asked last match are called, by the
@@ -219,13 +230,18 @@ public final class Finding {
 
 	/**
 	 * Takes a shader of somebody else, listed with those of root as row:
-	 * who made it, and what they say of it.
+	 * who made it, what they say of it, and its tags.
 	 */
-	public void add(Root root, Row row, String author, String said) {
-		String path = author + "/" + row.name();
-		found.add(new Found(root, null, path, row, null));
+	public void add(Root root, Row row, String author, String said,
+			Collection<String> words) {
+		Found entry = new Found(root, null, author + "/" + row.name(), row,
+				null);
+		found.add(entry);
 		if (!said.isEmpty()) {
-			says.put(root.key() + path, said);
+			says.put(entry.key(), said);
+		}
+		if (!words.isEmpty()) {
+			theirs.put(entry.key(), new LinkedHashSet<>(words));
 		}
 	}
 
@@ -236,7 +252,8 @@ public final class Finding {
 			if (entry.other == null || !entry.root.key().equals(root.key())) {
 				kept.add(entry);
 			} else {
-				says.remove(root.key() + entry.path);
+				says.remove(entry.key());
+				theirs.remove(entry.key());
 			}
 		}
 		found.clear();
@@ -374,7 +391,7 @@ public final class Finding {
 				if (copy != null && isNearest(copy)) {
 					stood.put(copy.library + copy.rest, order.size());
 				} else if (match.found.other != null) {
-					stood.put(OTHER + match.found.path, order.size());
+					stood.put(match.found.key(), order.size());
 				}
 				order.add(match.found);
 			}
@@ -435,10 +452,22 @@ public final class Finding {
 
 	/** The words of query, which are looked for each by itself. */
 	public static List<String> words(String query) {
-		String trimmed = query.trim();
-		return trimmed.isEmpty()
-				? List.of()
-				: List.of(trimmed.split("\\s+"));
+		List<String> words = new ArrayList<>();
+		// By any blank, as the wide one of a Chinese keyboard, which trim()
+		// leaves and Android's \s knows, but not Java's.
+		for (int i = 0, from = 0; i <= query.length(); ++i) {
+			if (i == query.length() || isBlank(query.charAt(i))) {
+				if (i > from) {
+					words.add(query.substring(from, i));
+				}
+				from = i + 1;
+			}
+		}
+		return words;
+	}
+
+	private static boolean isBlank(char c) {
+		return Character.isWhitespace(c) || Character.isSpaceChar(c);
 	}
 
 	/**
@@ -518,7 +547,8 @@ public final class Finding {
 
 	// The names of the tags of the shader with key that word matches.
 	private List<String> tagsOf(String key, String word) {
-		Set<String> has = tags.get(key);
+		Set<String> has = tags.containsKey(key)
+				? tags.get(key) : theirs.get(key);
 		Map<String, String> matches = matched.get(word);
 		if (has == null || matches == null) {
 			return List.of();
@@ -580,6 +610,9 @@ public final class Finding {
 		for (Set<String> words : tags.values()) {
 			all.addAll(words);
 		}
+		for (Set<String> words : theirs.values()) {
+			all.addAll(words);
+		}
 		List<String> wanted = new ArrayList<>(typed);
 		if (typed.size() > 1) {
 			wanted.add(asked);
@@ -639,12 +672,13 @@ public final class Finding {
 	private Match match(Found entry, List<String> typed) {
 		String shown = entry.shown();
 		String name = shown.substring(shown.lastIndexOf('/') + 1);
-		String said = says.get(entry.root.key() + shown);
-		String own = called.get(entry.root.key() + shown);
+		String key = entry.key();
+		String said = says.get(key);
+		String own = called.get(key);
 		String path = entry.path + called(entry.root, shown);
 		int tier = 3;
 		for (String word : typed) {
-			int best = tier(entry.root.key() + shown, name, path, said, word);
+			int best = tier(key, name, path, said, word);
 			if (own != null && word.charAt(0) != Tags.SIGN) {
 				best = Math.min(best, tier(null, own, "", null, word));
 			}
@@ -899,7 +933,7 @@ public final class Finding {
 		if (at == null && copy != null && isNearest(copy)) {
 			at = stood.get(copy.library + copy.rest);
 		} else if (at == null && match.found.other != null) {
-			at = stood.get(OTHER + match.found.path);
+			at = stood.get(match.found.key());
 		}
 		return at != null ? at : Integer.MAX_VALUE;
 	}
@@ -914,9 +948,9 @@ public final class Finding {
 		Root root = entry.root;
 		if (entry.other != null) {
 			Row other = entry.other;
-			String said = says.get(root.key() + entry.path);
-			return said == null ? other : other.with(
-					other.picture().with(said, null), said);
+			String why = because(entry.key(), says.get(entry.key()));
+			return why == null ? other : other.with(
+					other.picture().with(why, null), why);
 		}
 		String key = root.key() + entry.path;
 		Shot picture = before.containsKey(key)
