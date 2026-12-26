@@ -756,6 +756,9 @@ public final class PassesSheet {
 		qualities = sheet.findViewById(R.id.passes_qualities);
 		qualities.setOnStep(this::chooseStep, this::typeQuality);
 		outputs = sheet.findViewById(R.id.passes_outputs);
+		if (side != null) {
+			outputs.keepSwipes();
+		}
 		outputs.setOnOutput((file, location) -> {
 			show(file, location, false);
 			fromStrip = true;
