@@ -286,6 +286,9 @@ public record Said(Kind kind, List<Object> values) {
 		CUT_OFF("it is cut off or damaged: its end does not list the %1$s " +
 				"entries that were read"),
 		HOLDS_NO_FILES("it holds no files"),
+		STATE_DAMAGED("the state in it is damaged"),
+		NO_STATE_TO_SEND("the shader does not run, or this state has no " +
+				"picture that fits it"),
 		PART_TOO_LARGE("%1$s is too large"),
 		NOT_REMOVED_NOW("%1$s cannot be removed: %2$s"),
 		OF_LIBRARY_NOT_READ("%1$s of the library cannot be read: %2$s"),
@@ -486,7 +489,16 @@ public record Said(Kind kind, List<Object> values) {
 		PATH_UNCLOSED("Path has no closing quote"),
 		UNKNOWN_SOURCE("Unknown source %1$s in #pragma se input, the " +
 				"words are " +
-				"%2$s, %3$s, %4$s and %5$s; write a file in quotes, \"%1$s\""),
+				"%2$s, %3$s, %4$s, %5$s and %6$s, or a sensor's type such " +
+				"as android.sensor.gyroscope; write a file in quotes, " +
+				"\"%1$s\""),
+		AXES("axes=%1$s: write two of %2$s"),
+		WRITE_AS_VEC4("write it as: uniform vec4 name[32];"),
+		ASKS_VEC4("#pragma se input %1$s needs a uniform vec4 on the next " +
+				"line, not '%2$s'"),
+		BUILTIN_NAME("%1$s is the name of a built-in uniform, give this one " +
+				"another name"),
+		NO_SENSOR("No sensor %1$s here: %2$s is -1"),
 		ONE_ROW("%1$s= does not apply to the %2$s, whose samples are one " +
 				"row in this frame; remove it"),
 		FILTER_BOTH("filter sets min and mag together, write either " +

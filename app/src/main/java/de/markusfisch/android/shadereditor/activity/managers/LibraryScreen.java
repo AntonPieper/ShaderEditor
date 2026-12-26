@@ -63,6 +63,8 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SharedState;
+import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.Keep;
@@ -582,6 +584,22 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void restart() {
 						shaderViewManager.restart();
+					}
+
+					@Override
+					public void share(@NonNull SharedState.Outgoing state) {
+						if (open instanceof ProjectFile file) {
+							share.share(file, files.key(), state);
+						} else {
+							state.discard();
+						}
+					}
+
+					@Override
+					public void show(@NonNull String key,
+							@NonNull ProjectPath entry) {
+						openFile(key, entry, false);
+						drawer.reread(key, entry);
 					}
 				});
 		shaderViewManager.setRestartListener(states::restarts);
@@ -2196,6 +2214,16 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();
+					}
+
+					// The text is saved first: what is compared with what
+					// arrived is what the files hold.
+					@Override
+					public void onTakeState(@NonNull Unzip zip,
+							@NonNull Runnable done) {
+						files.endTuning(true);
+						open.save(false);
+						keptStates.takeIn(zip, done);
 					}
 
 					@Override
