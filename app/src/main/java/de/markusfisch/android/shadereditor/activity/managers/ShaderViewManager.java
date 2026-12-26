@@ -32,8 +32,6 @@ import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
-import de.markusfisch.android.shadereditor.opengl.ShaderState;
-import de.markusfisch.android.shadereditor.opengl.StateRefused;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -80,11 +78,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		// the info log and in place of those told before.
 		default void onLateWarnings(
 				@NonNull List<ProjectDiagnostic> warnings) {
-		}
-
-		// The se ask pass of what runs says Save (save) or Open of the
-		// place a finger left.
-		default void onAsk(boolean save) {
 		}
 
 		// A Restart was made: whether undoRestart() takes it back.
@@ -180,11 +173,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 		initQualitySpinner(activity);
 		initShaderView();
-	}
-
-	/** See {@link ShaderView#offerStates}. */
-	public void offerStates() {
-		shaderView.offerStates();
 	}
 
 	/** A new error waits for typing to rest: see RestedErrors. */
@@ -353,6 +341,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		var main = new Handler(Looper.getMainLooper());
 		shaderView.queueEvent(() -> {
 			IOException problem = null;
+			// Pictures asked for are of what draws until then.
+			shaderView.getEngine().answerThumbnails();
 			try {
 				if (!shaderView.getEngine().keepNow(keep)) {
 					throw new IOException("what runs cannot be read back");
@@ -548,37 +538,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void requestThumbnail(@Nullable ProjectPath file,
 			@NonNull ShaderEngine.ThumbnailCallback callback) {
 		shaderView.getEngine().requestThumbnail(file, callback);
-	}
-
-	/** Gets the state of what draws and its picture, on any thread. */
-	public interface StateListener {
-		/** state is null where there is none, or refused says why. */
-		void onState(@Nullable ShaderState state,
-				@Nullable StateRefused refused, @Nullable byte[] picture);
-	}
-
-	/**
-	 * Take the state of what draws with its next frame, which goes on.
-	 * Nothing comes where the view goes before.
-	 */
-	public void takeState(@NonNull StateListener taken) {
-		var engine = shaderView.getEngine();
-		engine.requestThumbnail(picture -> shaderView.queueEvent(() -> {
-			ShaderState state = null;
-			StateRefused refused = null;
-			try {
-				state = engine.state();
-			} catch (StateRefused e) {
-				refused = e;
-			}
-			taken.onState(state, refused, picture);
-		}));
-	}
-
-	/** See {@link ShaderEngine#startFrom}. */
-	public void startFrom(@NonNull ShaderState state,
-			@NonNull ShaderEngine.Started started) {
-		shaderView.getEngine().startFrom(state, started);
 	}
 
 	/** Show the frame rate beside the quality, none when null. */
@@ -808,11 +767,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			public void onOrientation(
 					@Nullable HostDirective.Orientation orientation) {
 				listener.onOrientation(orientation);
-			}
-
-			@Override
-			public void onAsk(boolean save) {
-				mainHandler.post(() -> listener.onAsk(save));
 			}
 
 			@Override

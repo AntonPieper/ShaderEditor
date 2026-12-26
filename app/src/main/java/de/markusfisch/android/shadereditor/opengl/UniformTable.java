@@ -105,9 +105,6 @@ public final class UniformTable {
 			uniform("offset", VEC2, R.string.wallpaper_offset,
 					(in, out) -> out.setVec2(in.offsetX, in.offsetY))
 					.on(Change.OFFSET),
-			uniform("canSave", INT, R.string.can_save,
-					(in, out) -> out.setInt(in.canSave ? 1 : 0))
-					.on(Change.BUILD),
 			uniform("startRandom", FLOAT, R.string.start_random,
 					(in, out) -> out.setFloat(in.startRandom))
 					.on(Change.BUILD),

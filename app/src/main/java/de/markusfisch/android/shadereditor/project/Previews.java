@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -135,7 +134,6 @@ public final class Previews implements PictureStore.Follower {
 				? new PictureStore(folder, null,
 						List.of(follower(folder),
 								new ChosenValues(folder),
-								BeforeStates.follower(folder),
 								new KeptStore(folder, null),
 								new OpenTimes(folder)))
 				: null;

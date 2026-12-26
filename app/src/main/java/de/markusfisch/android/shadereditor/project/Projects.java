@@ -1103,12 +1103,6 @@ public final class Projects {
 		return store != null ? Previews.of(store) : null;
 	}
 
-	/** As {@link #previews}: what ran before in its shaders. */
-	public BeforeStates before(String id) {
-		PictureStore store = store(id);
-		return store != null ? BeforeStates.of(store) : null;
-	}
-
 	/** As {@link #previews}: what its shaders keep. */
 	public KeptStore kept(String id) {
 		PictureStore store = store(id);

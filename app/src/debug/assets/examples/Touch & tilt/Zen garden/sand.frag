@@ -3,8 +3,10 @@ precision highp float;
 
 /// The sand. It is not the height that is kept but which way the sand
 /// rises, because that is all the light asks for. Two numbers do: rg8.
+/// keep=yes has the app keep it, which takes a size that is the same on
+/// every screen.
 
-#pragma se pass scale=0.5
+#pragma se pass size=540x1170
 
 #pragma se input self frame=previous
 uniform sampler2D before;
@@ -16,7 +18,7 @@ uniform sampler2D rake; // where the rake is and was, see there
 
 uniform vec2 resolution; // size of this pass in pixels
 
-#pragma se output format=rg8 initial="seed.frag"
+#pragma se output format=rg8 keep=yes initial="seed.frag"
 out vec4 slope;
 
 vec2 remembered(int x, int y) {
@@ -27,10 +29,9 @@ vec2 remembered(int x, int y) {
 void main() {
 	slope = texelFetch(before, ivec2(gl_FragCoord.xy), 0);
 
-	vec2 size = resolution / min(resolution.x, resolution.y);
-	vec2 p = gl_FragCoord.xy / resolution * size;
-	vec2 now = remembered(0, 0) * size;
-	vec2 last = remembered(1, 0) * size;
+	vec2 p = gl_FragCoord.xy / resolution * GARDEN;
+	vec2 now = remembered(0, 0) * GARDEN;
+	vec2 last = remembered(1, 0) * GARDEN;
 	vec2 way = 2.0 * remembered(0, 1) - 1.0;
 	vec2 lastWay = 2.0 * remembered(1, 1) - 1.0;
 	if (now.x <= 0.0 || last.x <= 0.0 || length(way) < 0.5) {

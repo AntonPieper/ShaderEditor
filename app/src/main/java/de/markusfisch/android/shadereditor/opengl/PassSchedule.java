@@ -253,8 +253,8 @@ final class PassSchedule {
 
 	// What is drawn in tiles, a past, what a reset draws or reads, what is
 	// held by fps=, and a loop, whose picture goes along with the state, are
-	// kept, and so is the running picture, that of se ask and what a sound
-	// reads, which is copied after the frame. What the running picture reads
+	// kept, and so is the running picture and what a sound reads, which is
+	// read back after the frame. What the running picture reads
 	// stays to the end of the frame: it may be drawn once more
 	// (PlanRuntime.keepPicture).
 	@NonNull
@@ -268,8 +268,7 @@ final class PassSchedule {
 			if (pass.perFrame() && !history[i] && !drawnOnReset[i] &&
 					!readOnReset[i] && Tiles.of(pass) == null &&
 					pass.loop() == null &&
-					pass.target().fps() == 0 && i != plan.output() &&
-					i != plan.ask()) {
+					pass.target().fps() == 0 && i != plan.output()) {
 				until[i] = new int[Integer.SIZE -
 						Integer.numberOfLeadingZeros(locations[i])];
 				Arrays.fill(until[i], i);

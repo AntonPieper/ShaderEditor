@@ -15,6 +15,7 @@ import com.google.android.material.color.MaterialColors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.BarSign;
+import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.SoundChip;
@@ -37,6 +38,7 @@ final class StateButtons {
 	private final MaterialButton inBar;
 	private final MaterialButton inKeys;
 	private final View names;
+	private final FileNameView name;
 	private final TextView line;
 	private final SoundChip sound;
 	private final View adjust;
@@ -52,6 +54,7 @@ final class StateButtons {
 		context = bar.getContext();
 		inBar = bar.findViewById(R.id.bar_state);
 		names = bar.findViewById(R.id.bar_names);
+		name = bar.findViewById(R.id.bar_name);
 		line = bar.findViewById(R.id.bar_line);
 		sound = bar.findViewById(R.id.bar_sound);
 		adjust = bar.findViewById(R.id.bar_adjust);
@@ -143,19 +146,30 @@ final class StateButtons {
 
 	// Last: beside a state, or a large font, the switch of the sound is a
 	// speaker alone, and gives way before the name does. The sheet has it.
+	// Its words also go where only they keep the name from standing whole.
 	private boolean fitSound(@NonNull FittingLinearLayout bar) {
 		if (!sound.isWanted()) {
 			return false;
 		}
-		float name = Math.max(SHORT * context.getResources()
+		float keeps = Math.max(SHORT * context.getResources()
 				.getDisplayMetrics().density, wordOfState());
-		for (var form : SoundChip.Form.values()) {
-			if (room(bar) - sound.widthOf(form) >= name ||
-					form == SoundChip.Form.NONE) {
-				return sound.setForm(form);
-			}
+		int room = room(bar);
+		float words = room - sound.widthOf(SoundChip.Form.WORDS);
+		float sign = room - sound.widthOf(SoundChip.Form.SIGN);
+		float whole = wholeName();
+		if (words >= keeps && (words >= whole || sign < whole)) {
+			return sound.setForm(SoundChip.Form.WORDS);
 		}
-		return false;
+		return sound.setForm(sign >= keeps ? SoundChip.Form.SIGN
+				: SoundChip.Form.NONE);
+	}
+
+	// What the name takes where nothing of it is cut.
+	private float wholeName() {
+		String whole = name.getName();
+		return whole == null ? 0 : names.getPaddingLeft() +
+				names.getPaddingRight() + 1 +
+				(float) Math.ceil(name.getPaint().measureText(whole));
 	}
 
 	// What the word under the name takes that says what is wrong or that it

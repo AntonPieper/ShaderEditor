@@ -22,13 +22,13 @@ public class RestartUndoTest {
 	public void restartSaysSoAndUndoTakesItBack() {
 		restart();
 		assertEquals("Started again", message());
-		assertTrue(world.states().restarts());
+		assertTrue(world.undo().restarts());
 		world.library().onRestarted(true);
 		world.work();
 		action().performClick();
 		assertEquals(1, world.view.undone);
 		world.work();
-		assertFalse(world.states().restarts());
+		assertFalse(world.undo().restarts());
 	}
 
 	@Test
@@ -37,7 +37,7 @@ public class RestartUndoTest {
 		world.turn();
 		world.work();
 		assertEquals("Started again", message());
-		assertTrue(world.states().restarts());
+		assertTrue(world.undo().restarts());
 		action().performClick();
 		assertEquals(1, world.view.undone);
 	}
@@ -46,10 +46,10 @@ public class RestartUndoTest {
 	@Test
 	public void aDoubleTapIsOneRestart() {
 		world.start("Pond/main.frag");
-		assertFalse(world.states().restarts());
-		assertTrue(world.states().restarts());
+		assertFalse(world.undo().restarts());
+		assertTrue(world.undo().restarts());
 		world.library().onRestarted(false);
-		assertFalse(world.states().restarts());
+		assertFalse(world.undo().restarts());
 	}
 
 	@Test
@@ -57,12 +57,12 @@ public class RestartUndoTest {
 		restart();
 		world.open("Sea/main.frag");
 		world.work();
-		assertFalse(world.states().restarts());
+		assertFalse(world.undo().restarts());
 	}
 
 	private void restart() {
 		world.start("Pond/main.frag");
-		assertFalse(world.states().restarts());
+		assertFalse(world.undo().restarts());
 		world.library().onRestarted(true);
 		world.work();
 	}
