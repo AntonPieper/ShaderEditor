@@ -53,6 +53,7 @@ final class StateWorld extends ExternalResource {
 		boolean remembers;
 		List<ShaderState> from;
 		List<ShaderEngine.Started> started;
+		int undone;
 
 		private View() {
 			super(null, null, null, null);
@@ -68,6 +69,11 @@ final class StateWorld extends ExternalResource {
 				@NonNull ShaderEngine.Started listener) {
 			from.add(state);
 			started.add(listener);
+		}
+
+		@Override
+		void undoRestart() {
+			++undone;
 		}
 
 		@Override

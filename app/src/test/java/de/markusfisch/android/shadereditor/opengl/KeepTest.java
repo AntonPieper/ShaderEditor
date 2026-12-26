@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -82,9 +83,24 @@ public class KeepTest extends StateFixture {
 		}
 
 		@Override
-		public synchronized void setAside() {
-			aside = stored;
+		public synchronized void setAside(boolean again)
+				throws IOException {
+			if (fails) {
+				throw new IOException("full");
+			}
+			if (!again) {
+				aside = stored;
+			}
 			stored = Map.of();
+		}
+
+		@Override
+		public synchronized void back() throws IOException {
+			if (fails) {
+				throw new IOException("full");
+			}
+			stored = aside;
+			aside = Map.of();
 		}
 	}
 
@@ -95,6 +111,7 @@ public class KeepTest extends StateFixture {
 	private final Storage storage = new Storage();
 	private final List<String> said = new ArrayList<>();
 	private Run run = new Run(new Keep(storage));
+	private int keptAside;
 
 	@Test
 	public void aPictureIsThereAgainAfterTheAppWasLeft() throws Exception {
@@ -184,6 +201,85 @@ public class KeepTest extends StateFixture {
 		assertEquals(Map.of(), storage.stored);
 		// All of it, as it was at the tap.
 		assertEquals(1, storage.aside.size());
+	}
+
+	@Test
+	public void undoOfARestartBringsThePaintingBack() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart();
+		beginAnew(3);
+		assertEquals(1, keptAside);
+		settle();
+		var before = storage.aside;
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+		assertEquals(before, storage.stored);
+		assertEquals(Map.of(), storage.aside);
+	}
+
+	// Two quick taps, the second on what has hardly begun.
+	@Test
+	public void aSecondRestartLeavesThePaintingToUndo() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart();
+		beginAnew(3);
+		engine.restart(true);
+		beginAnew(3);
+		assertEquals(2, keptAside);
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	// What could not go aside is not written over once it can be written.
+	@Test
+	public void aFullPhoneLosesNothingToARestart() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 1);
+		storage.fails = true;
+		engine.restart();
+		beginAnew(3);
+		settle();
+		assertEquals(1, storage.stored.size());
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+		engine.restart();
+		beginAnew(3);
+		settle();
+		storage.fails = false;
+		frames(3 * 64);
+		settle();
+		assertEquals(1, storage.aside.size());
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	@Test
+	public void withNothingKeptARestartOffersNothing() throws Exception {
+		startApp(sim(""), 3);
+		engine.restart();
+		frames(2);
+		engine.undoRestart();
+		frames(2);
+		assertEquals(0, keptAside);
+	}
+
+	private void assertPainted(float[] painted) {
+		assertArrayEquals(painted, device.texels.get(readBySim()), 0f);
+	}
+
+	// Frames of a garden begun anew: no texture has the painting any more.
+	private void beginAnew(int frames) throws Exception {
+		frame();
+		device.texels.clear();
+		frames(frames - 1);
 	}
 
 	// A look that ended while the one before it was being written.
@@ -535,6 +631,11 @@ public class KeepTest extends StateFixture {
 
 			@Override
 			public void onFramesPerSecond(int fps) {
+			}
+
+			@Override
+			public void onKeptAside() {
+				++keptAside;
 			}
 		});
 		engine.onContextCreated(glesVersion);

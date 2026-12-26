@@ -476,7 +476,10 @@ public final class StateActions {
 	}
 
 	private void act(@NonNull Answer answer) {
-		if (answer.action() == R.string.undo) {
+		if (answer.said() == R.string.restarted) {
+			view.undoRestart();
+			opening.touched();
+		} else if (answer.action() == R.string.undo) {
 			opening.undo();
 		} else if (answer.file() != null) {
 			rename(answer.key(), answer.file());
@@ -575,6 +578,27 @@ public final class StateActions {
 	/** The person changes what runs. */
 	void touched() {
 		opening.touched();
+	}
+
+	/**
+	 * What runs is started anew. Returns whether the Undo of the Restart
+	 * before still stands: a second tap is not to take it away.
+	 */
+	boolean restarts() {
+		touched();
+		return model.answer != null &&
+				model.answer.said() == R.string.restarted &&
+				said != null && said.isShownOrQueued();
+	}
+
+	/** The Restart put aside what the shader kept. */
+	void restarted() {
+		ProjectFile file = open.get();
+		ProjectPath running = file != null ? file.getProject().running() : null;
+		if (running != null) {
+			model.answer(new Answer(R.string.restarted, null, null,
+					R.string.undo, file.getProject().id(), running));
+		}
 	}
 
 	/** file is in the editor now, or null: one could not be opened. */

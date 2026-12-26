@@ -118,6 +118,10 @@ public interface ShaderScreen {
 	default void onAsk(boolean save) {
 	}
 
+	/** See {@link ShaderViewManager.Listener#onKeptAside}. */
+	default void onKeptAside() {
+	}
+
 	// A report of the engine without errors was told.
 	default void onReported() {
 	}

@@ -42,10 +42,18 @@ public final class Keep {
 				@NonNull Map<String, KeptStore.Value> values,
 				@NonNull KeptStore.Bytes bytes) throws IOException;
 
-		void setAside() throws IOException;
+		// See KeptStore.setAside().
+		void setAside(boolean again) throws IOException;
+
+		void back() throws IOException;
 	}
 
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
+	}
+
+	// What a Restart is still to put aside, the first one or one after it.
+	private enum Aside {
+		NOTHING, FIRST, AGAIN
 	}
 
 	/** A picture (ShaderEngine.setPlan) of a shader that can keep. */
@@ -86,6 +94,9 @@ public final class Keep {
 	private Map<String, Boolean> running = Map.of();
 	private boolean unread;
 	private boolean unwritten;
+	// Until that is done nothing is written over it. On DISK only.
+	@NonNull
+	private Aside aside = Aside.NOTHING;
 	// Of the looks begun, the newest that was taken.
 	private int looks;
 	private int taken;
@@ -94,6 +105,8 @@ public final class Keep {
 	private final List<Move> moves = new ArrayList<>();
 	private int moving;
 	private int restarting;
+	// Whether what went aside is from a Restart of this run of the app.
+	private boolean undoable;
 	@Nullable
 	private Said problem;
 	private volatile Runnable onProblem = () -> {
@@ -302,32 +315,80 @@ public final class Keep {
 	}
 
 	// GL thread. Restart: all that is kept goes aside, with what the look
-	// just taken found, and nothing is kept of a look begun before.
-	synchronized void restart() {
+	// just taken found, and nothing is kept of a look begun before. again:
+	// what the Restart before put aside stays there. False where nothing is
+	// kept, so that there is nothing to undo.
+	synchronized boolean restart(boolean again) {
 		taken = looks;
-		if (values == null) {
-			return;
+		if (values == null || values.isEmpty() && found.isEmpty()) {
+			return false;
 		}
 		found = new HashMap<>();
+		undoable = true;
 		++restarting;
 		DISK.execute(() -> {
-			write();
-			boolean failed = false;
-			try {
-				storage.setAside();
-			} catch (IOException e) {
-				failed = true;
+			if (!again) {
+				write();
 			}
 			synchronized (this) {
 				--restarting;
 				values.clear();
 				held.clear();
 				pause = SHORTEST_NS;
-				// So that what could not go aside does not come back.
-				unwritten = failed;
+				// One that is still to be done has the painting.
+				aside = aside == Aside.FIRST || !again
+						? Aside.FIRST : Aside.AGAIN;
+				unwritten = true;
 			}
+			write();
 			takeBack(Said.Kind.KEEP_DAMAGED);
 		});
+		return true;
+	}
+
+	// GL thread. Undo of the last restart(): what went aside is kept again,
+	// in place of what was found since. Waits for the storage. False where
+	// that cannot be done, and what runs is kept as before.
+	boolean back() {
+		synchronized (this) {
+			if (!undoable) {
+				return false;
+			}
+			taken = looks;
+			found = new HashMap<>();
+			needed = true;
+		}
+		try {
+			return DISK.submit(this::bringBack).get();
+		} catch (ExecutionException e) {
+			throw new IllegalStateException(e);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
+	}
+
+	private boolean bringBack() {
+		// Else it never went.
+		if (aside != Aside.FIRST) {
+			try {
+				storage.back();
+			} catch (IOException e) {
+				set(Said.of(Said.Kind.KEEP_NOT_WRITTEN));
+				return false;
+			}
+		}
+		aside = Aside.NOTHING;
+		synchronized (this) {
+			// They are read anew.
+			undoable = false;
+			values = null;
+			unread = false;
+			held.clear();
+			unwritten = false;
+			pause = SHORTEST_NS;
+		}
+		return true;
 	}
 
 	private void write() {
@@ -346,7 +407,12 @@ public final class Keep {
 		Map<String, KeptStore.Value> written = null;
 		boolean failed = false;
 		try {
-			written = storage.write(all, bytes::get);
+			if (aside != Aside.NOTHING) {
+				storage.setAside(aside == Aside.AGAIN);
+				aside = Aside.NOTHING;
+			}
+			// Nothing kept is no list.
+			written = all.isEmpty() ? all : storage.write(all, bytes::get);
 		} catch (IOException e) {
 			failed = true;
 		}
