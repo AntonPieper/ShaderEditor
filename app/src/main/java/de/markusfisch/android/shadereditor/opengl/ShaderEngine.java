@@ -1882,6 +1882,11 @@ public final class ShaderEngine {
 		sound.show(shown.shader().shader(), samePicture);
 		tellSound();
 		built = errors;
+		if (!host.hasPlayback()) {
+			var all = new ArrayList<>(built);
+			all.addAll(next.withoutPlayback());
+			built = all;
+		}
 		sources.takeWarned();
 		rate.start();
 		report(shown, diagnostics());

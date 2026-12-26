@@ -48,6 +48,7 @@ public class MicInputListener extends AbstractListener {
 	// Written under this; volatile so that isRecording() may read the one
 	// reference without it, and what it then reads is volatile too.
 	private volatile Reading reading;
+	private volatile boolean failed;
 	private boolean resting;
 	private boolean ended;
 
@@ -82,6 +83,7 @@ public class MicInputListener extends AbstractListener {
 			return false;
 		}
 		if (!resting && (reading == null || !reading.on)) {
+			failed = false;
 			reading = new Reading(reading);
 			reading.start();
 		}
@@ -122,6 +124,11 @@ public class MicInputListener extends AbstractListener {
 		return reading;
 	}
 
+	// Whether the newest try to open it got nothing.
+	public boolean failedToOpen() {
+		return failed;
+	}
+
 	public boolean isRecording() {
 		var current = reading;
 		return current != null && current.recording;
@@ -152,6 +159,7 @@ public class MicInputListener extends AbstractListener {
 				return;
 			}
 			var recorder = on ? opener.open() : null;
+			failed = on && recorder == null;
 			if (recorder == null) {
 				on = false;
 				return;

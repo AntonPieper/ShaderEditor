@@ -174,7 +174,7 @@ Use a comment-aware lexer. A pragma-looking string inside a comment is not a dir
 
 ```text
 input-directive := #pragma se input [quoted-path | word] [input-option ...]
-word            := self | microphone | sound
+word            := self | microphone | sound | playback
 input-option    := frame=current|previous
                  | output=NAME
                  | as=glsl|text
@@ -189,7 +189,7 @@ declaration     := uniform [lowp|mediump|highp] sampler-type identifier ;
 
 The sampling options are three independent choices, as in GL: the base filter, the mipmap mode, and the wrap mode. `filter` sets minification and magnification together; `min` and `mag` set them separately and cannot be combined with `filter`. `wrap` with one value sets both axes; with two values it sets the horizontal axis, then the vertical one.
 
-For a pass, sampler-type is `sampler2D`, or `usampler2D` when what it reads is whole numbers (section 5); a text is read with `usampler2D`; for `microphone` and `sound` it is `sampler2D`. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (the supported camera sampler type). Validate capabilities through existing engine providers.
+For a pass, sampler-type is `sampler2D`, or `usampler2D` when what it reads is whole numbers (section 5); a text is read with `usampler2D`; for `microphone`, `sound` and `playback` it is `sampler2D`. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (the supported camera sampler type). Validate capabilities through existing engine providers.
 
 An input annotation applies to exactly one immediately following direct uniform declaration in the same file. Allow comments, whitespace, and a multiline declaration, but not another declaration, another directive, or a file boundary in between. Do not support annotated comma-separated declarations, arrays, structs, layout qualifiers, or macro-generated declarations in v1. Give a targeted error explaining the supported shape. Unannotated GLSL may use ordinary legal constructs independently of this attachment grammar.
 
@@ -223,7 +223,7 @@ uniform sampler2D previousState;
 uniform sampler2D before;
 ```
 
-A word without quotes names what is no file: `self`, or what the engine makes the texture of; `"microphone"` in quotes is still a file. The words are `self`, `microphone` and `sound`; any other is an error that says the word is unknown and that a file goes in quotes. `#pragma se input microphone` is complete as it stands, and takes `filter=`, `min=`, `mag=` and `wrap=` as for an image. `frame=` and `mipmap=` are errors that say they do not apply, and so is a sampler type other than `sampler2D`, or a uniform of a builtin's name, as for a file. The sampler's name is the author's.
+A word without quotes names what is no file: `self`, or what the engine makes the texture of; `"microphone"` in quotes is still a file. The words are `self`, `microphone`, `sound` and `playback`; any other is an error that says the word is unknown and that a file goes in quotes. `#pragma se input microphone` is complete as it stands, and takes `filter=`, `min=`, `mag=` and `wrap=` as for an image. `frame=` and `mipmap=` are errors that say they do not apply, and so is a sampler type other than `sampler2D`, or a uniform of a builtin's name, as for a file. The sampler's name is the author's.
 
 ```glsl
 #pragma se input microphone
@@ -231,6 +231,8 @@ uniform highp sampler2D samples;
 ```
 
 `samples` is a texture of 2048x1 half floats: the newest 2048 samples of the microphone, the newest at the right (x = 1), from -1 to 1, the same in `.r` and `.g` (and `.b`); the older the further left, and before the first sample 0. `highp` belongs on the declaration: without it GLSL makes the sampler `lowp`. The new uniform `int soundRate` is the samples a second, of the microphone and of the shader's own sound alike: the phone's own rate (mostly 48000), or 44100 where its microphone does not give that; a shader that has a uniform of that name follows the rule of every builtin name: an `int` is the builtin, another type is warned about and reads zero. The engine gives samples, never a spectrum: a pass makes one of them from the samples. Two passes of one frame read the same numbers; a pass with its own `fps` reads the newest at its draw. A pass that reads it is drawn in every frame, so the picture never rests, and nothing is recorded, uploaded or allocated per frame when no pass reads it. While the microphone is off (no permission, another app records, the picture is paused, a wallpaper stands still) the samples are the last ones, and silence before the first; a Step while paused shows the samples of the pause. A device without half-float textures refuses the input on its line, as for `rgba16f`; `filter=linear` needs half floats that filter (`OES_texture_half_float_linear` on OpenGL ES 2.0).
+
+`#pragma se input playback` reads what the phone plays, as `microphone` reads the room: the same texture and the same options, from Android's `Visualizer` on the output mix. It holds every app together, this shader's own sound too (it is what the phone plays), mono in `.r` and `.g`, 8 bits, at the level it is played, so a low volume is coarse and a phone that sets the volume behind the mix (some Bluetooth and USB outputs) gives it at full level. A call is another output and is not promised. `soundRate` is the phone's output rate. A shader may read `playback` and `microphone` side by side; neither opens the other. Android gives this only with the microphone's permission; before the app first asks for it, it says why and that nothing is recorded. Refused, or on a phone without the effect, the samples are silence, with a warning. A host that has no such source (a web page) warns on the input's line. It is released as soon as no shader that reads it is drawn (paused, out of sight, saving power), because while it is attached Android may play music it had offloaded to the audio chip through its mixer, which can leave a short gap when it starts and costs some power.
 
 `backbuffer` and `self frame=previous` read the same history texture. Other engine uniforms continue to work under their existing names and types. An unannotated arbitrary sampler does not trigger file/library lookup.
 
@@ -283,7 +285,7 @@ Decode to RGBA8 numeric channel values with straight alpha; do not implicitly li
 | Image | linear | none | clamp |
 | Pass output, backbuffer | nearest | none, of another pass with `levels` nearest | clamp |
 | Text | nearest, fixed | not available | clamp, fixed |
-| Microphone and sound samples | nearest | not available | clamp |
+| Microphone, sound and playback samples | nearest | not available | clamp |
 | Other engine sampler | existing provider default | not available | existing provider default |
 
 **Texts.** An input that reads a file as text (section 2.1) gets it as whole numbers: row `y` of the texture is line `y` of the file, pixel `x` of the row that line's character `x` as its Unicode number, and 0 stands behind the end of a line. Row 0 is the first line, so `texelFetch(menu, ivec2(x, line), 0).r` is one character; `textureSize(menu, 0)` is the longest line by the number of lines. The text is the file's as section 2 reads it, so a BOM and the CR of CRLF are not in it, a last newline starts no line, a tab is one character, and a character outside the basic plane is one pixel. A file without any line is one empty row, one place wide. The declaration is `uniform highp usampler2D`, which needs `#version 300 es`; `frame=`, `output=`, `filter=`, `min=`, `mag=`, `mipmap=` and `wrap=` are errors on a text. A change of the file, saved or not, is taken as an edit of a shader is (section 7): the shader starts anew, and what a pass keeps (`keep=yes`) goes on. A text wider or taller than the device's largest texture, or of more places than the limit of an image's pixels, is an error that says the numbers. A sound reads texts as it reads pictures, and a wallpaper's snapshot holds them. Reading `self as=text` gives the text of the file the line is in.
@@ -434,7 +436,7 @@ Restart, successful activation of a new project revision, changed render-target 
 
 **A picture rests until something it reads changes.** When no pass drawn in the frames reads anything that changes by itself from frame to frame, the host asks for no frames; one comes when something it reads changes, and for what asks for one anyway (a new build, new targets, Restart, a thumbnail, a pass shown). What counts is what the linked programs use, not what the text declares. Every builtin says in `UniformTable` when it changes (`Change`), and one that says nothing changes always:
 
-- in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, the motion sensors, `lastNotificationTime`, and any read of a previous picture;
+- in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, what the phone plays, the motion sensors, `lastNotificationTime`, and any read of a previous picture;
 - when a second turns: `second` with `time`; `daytime` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
 - when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`;
 - never while it runs: `resolution`, `level`, `startRandom`, `canSave`.

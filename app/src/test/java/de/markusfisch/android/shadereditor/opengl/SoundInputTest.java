@@ -39,6 +39,19 @@ public class SoundInputTest {
 		final BlockingQueue<short[]> blocks = new LinkedBlockingQueue<>();
 		final Semaphore reading = new Semaphore(0);
 		int opened;
+		// What playback() gives; null on a host that has none.
+		Microphone played;
+
+		@NonNull
+		@Override
+		public MicInputListener.Opener playback() {
+			return played;
+		}
+
+		@Override
+		public boolean hasPlayback() {
+			return played != null;
+		}
 
 		@NonNull
 		@Override
@@ -248,6 +261,49 @@ public class SoundInputTest {
 		engine.draw(0);
 		assertNull(engine.builtins().microphone());
 		assertEquals(0, mic.opened);
+	}
+
+	@Test
+	public void playbackNeverOpensTheMicrophone() throws Exception {
+		var mic = new Microphone();
+		mic.played = new Microphone();
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS,
+				lines("#pragma se input playback",
+						"uniform highp sampler2D samples;", MAIN));
+		engine.draw(0);
+		mic.played.reading.acquire();
+		assertNull(engine.builtins().microphone());
+		assertEquals(0, mic.opened);
+		assertEquals(1, mic.played.opened);
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	@Test
+	public void theMicrophoneAndPlaybackAreReadSideBySide() throws Exception {
+		var mic = new Microphone();
+		mic.played = new Microphone();
+		var device = new FakeGlDevice();
+		var engine = engine(mic, device, HALF_FLOATS, lines(
+				"#pragma se input microphone",
+				"uniform highp sampler2D room;",
+				"#pragma se input playback",
+				"uniform highp sampler2D music;", MAIN));
+		mic.reading.acquire();
+		mic.played.reading.acquire();
+		assertEquals(1, mic.opened);
+		assertEquals(1, mic.played.opened);
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	@Test
+	public void aHostWithoutPlaybackWarnsOnTheLine() {
+		var engine = engine(new Microphone(), new FakeGlDevice(), HALF_FLOATS,
+				lines("#pragma se input playback",
+						"uniform highp sampler2D music;", MAIN));
+		var warnings = engine.runtime.withoutPlayback();
+		assertEquals(1, warnings.size());
+		assertEquals(1, warnings.get(0).line());
 	}
 
 	// Nothing late, nothing is made for it, once a frame.

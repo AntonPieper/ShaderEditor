@@ -698,6 +698,7 @@
 	<string name="docs_name">Имя</string>
 	<string name="docs_microphone_kind">Источник входа</string>
 	<string name="docs_microphone">Последние 2048 отсчётов микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
+	<string name="docs_playback">Последние 2048 отсчётов того, что воспроизводит телефон, из всех приложений, в одном ряду, новейшие справа, от -1 до 1, одинаково в красном и зелёном. Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, который создаёт звук этого шейдера. Каждый его пиксель — один отсчёт от -1 до 1, красный для левого канала, зелёный для правого: int n = soundSample + int(gl_FragCoord.x). Звука нет, пока вы его не включите. Как вход: 2048 последних услышанных отсчётов, самый новый справа, со звуком и без.</string>
 	<string name="docs_previous_kind">Какую картинку читает вход</string>
@@ -857,6 +858,8 @@
 	<string name="passes_starts_from">Начинает с</string>
 	<string name="passes_reads">Читает</string>
 	<string name="passes_microphone">Микрофон</string>
+	<string name="passes_playback">Воспроизведение</string>
+	<string name="playback_why">Этот шейдер показывает то, что воспроизводит телефон. Для этого Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
 	<string name="passes_sound">Звук</string>
 	<string name="microphone_notes">Ноты</string>
 	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, отдельным проходом</string>
@@ -1348,6 +1351,10 @@
 	<string name="said_back_camera">Не удаётся открыть заднюю камеру%1$s</string>
 	<string name="said_notifications_off">У приложения нет доступа к уведомлениям; запустите этот шейдер один раз в приложении, чтобы разрешить доступ</string>
 	<string name="said_microphone_ask">Приложению не разрешено записывать звук; запустите этот шейдер один раз в приложении, чтобы разрешить запись</string>
+	<string name="said_playback_ask">Нельзя прочитать то, что воспроизводит телефон; запустите этот шейдер один раз в приложении, чтобы разрешить это</string>
+	<string name="said_playback_permission">Без разрешения на микрофон нельзя прочитать то, что воспроизводит телефон</string>
+	<string name="said_playback_unavailable">Этот телефон не отдаёт то, что воспроизводит</string>
+	<string name="said_playback_not_here">%1$s читает тишину: то, что воспроизводит устройство, здесь прочитать нельзя</string>
 	<string name="said_keep_size">То, что сохраняется, должно быть одного размера на любом экране: задайте проходу size=ШИРИНАxВЫСОТА</string>
 	<string name="said_keep_large">Этот проход сохранял бы %1$s МБ, а можно не больше %2$s; уменьшите его</string>
 	<string name="said_keep_no_history">keep=yes ничего не даёт, потому что никто не читает предыдущий кадр %1$s; прочитайте его с frame=previous или уберите keep=yes</string>
@@ -1613,7 +1620,7 @@
 	<string name="said_no_command">#pragma se нужна команда: напишите #pragma se input, pass, output, loop, control, draw, sound или ask</string>
 	<string name="said_unknown_command">Неизвестная команда se %1$s, есть только #pragma se input, pass, output, loop, control, draw, sound и ask</string>
 	<string name="said_path_unclosed">У пути нет закрывающей кавычки</string>
-	<string name="said_unknown_source">Неизвестный источник %1$s в #pragma se input, есть слова %2$s, %3$s и %4$s; файл пишите в кавычках, \"%1$s\"</string>
+	<string name="said_unknown_source">Неизвестный источник %1$s в #pragma se input, есть слова %2$s, %3$s, %4$s и %5$s; файл пишите в кавычках, \"%1$s\"</string>
 	<string name="said_one_row">%1$s= не применимо к %2$s: его отсчёты в этом кадре — один ряд; уберите это</string>
 	<string name="said_filter_both">filter задаёт min и mag сразу, напишите либо filter=..., либо min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input нужен путь или параметр, например #pragma se input \"assets/noise.png\"</string>

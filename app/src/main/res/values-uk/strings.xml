@@ -698,6 +698,7 @@
 	<string name="docs_name">Назва</string>
 	<string name="docs_microphone_kind">Джерело входу</string>
 	<string name="docs_microphone">Останні 2048 відліків мікрофона в одному рядку, найновіший справа, від -1 до 1, однаково в червоному й зеленому. Запис іде, лише якщо його читає прохід.</string>
+	<string name="docs_playback">Останні 2048 відліків того, що відтворює телефон, з усіх застосунків, в одному ряду, найновіші праворуч, від -1 до 1, однаково в червоному й зеленому. Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, який створює звук цього шейдера. Кожен його піксель — один відлік від -1 до 1, червоний для лівого каналу, зелений для правого: int n = soundSample + int(gl_FragCoord.x). Звуку немає, доки ви його не ввімкнете. Як вхід: 2048 останніх почутих відліків, найновіший праворуч, зі звуком і без.</string>
 	<string name="docs_previous_kind">Яку картинку читає вхід</string>
@@ -857,6 +858,8 @@
 	<string name="passes_starts_from">Починає з</string>
 	<string name="passes_reads">Читає</string>
 	<string name="passes_microphone">Мікрофон</string>
+	<string name="passes_playback">Відтворення</string>
+	<string name="playback_why">Цей шейдер показує те, що відтворює телефон. Для цього Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
 	<string name="passes_sound">Звук</string>
 	<string name="microphone_notes">Ноти</string>
 	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, окремим проходом</string>
@@ -1348,6 +1351,10 @@
 	<string name="said_back_camera">Не вдається відкрити задню камеру%1$s</string>
 	<string name="said_notifications_off">Застосунок не має доступу до сповіщень; запустіть цей шейдер один раз у застосунку, щоб дозволити доступ</string>
 	<string name="said_microphone_ask">Застосунку не дозволено записувати звук; запустіть цей шейдер один раз у застосунку, щоб дозволити запис</string>
+	<string name="said_playback_ask">Не можна прочитати те, що відтворює телефон; запустіть цей шейдер один раз у застосунку, щоб дозволити це</string>
+	<string name="said_playback_permission">Без дозволу на мікрофон не можна прочитати те, що відтворює телефон</string>
+	<string name="said_playback_unavailable">Цей телефон не віддає те, що відтворює</string>
+	<string name="said_playback_not_here">%1$s читає тишу: те, що відтворює пристрій, тут прочитати не можна</string>
 	<string name="said_keep_size">Те, що зберігається, має бути одного розміру на будь-якому екрані: задайте проходу size=ШИРИНАxВИСОТА</string>
 	<string name="said_keep_large">Цей прохід зберігав би %1$s МБ, а можна щонайбільше %2$s; зменште його</string>
 	<string name="said_keep_no_history">keep=yes нічого не дає, бо ніхто не читає попередній кадр %1$s; прочитайте його з frame=previous або приберіть keep=yes</string>
@@ -1613,7 +1620,7 @@
 	<string name="said_no_command">#pragma se потрібна команда: напишіть #pragma se input, pass, output, loop, control, draw, sound або ask</string>
 	<string name="said_unknown_command">Невідома команда se %1$s, є лише #pragma se input, pass, output, loop, control, draw, sound і ask</string>
 	<string name="said_path_unclosed">У шляху немає закривальної лапки</string>
-	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s і %4$s; файл пишіть у лапках, \"%1$s\"</string>
+	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s, %4$s і %5$s; файл пишіть у лапках, \"%1$s\"</string>
 	<string name="said_one_row">%1$s= не стосується %2$s: його відліки в цьому кадрі — один ряд; приберіть це</string>
 	<string name="said_filter_both">filter задає min і mag разом, напишіть або filter=..., або min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input потрібен шлях або параметр, наприклад #pragma se input \"assets/noise.png\"</string>
