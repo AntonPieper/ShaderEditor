@@ -74,6 +74,21 @@ public class ShaderToyJsonTest {
 	}
 
 	@Test
+	public void belowComments() {
+		String json = "{\"renderpass\": [" + PASS + "]}";
+		String text = "// Ripples\n\n/* from\n   the site */\n" + json;
+		assertTrue(ShaderToyJson.recognizes(text));
+		ShaderToyJson.Read read = ShaderToyJson.read(text);
+		assertNull(read.refusal());
+		assertEquals(1, read.shader().passes().size());
+		// The line named is that of the whole text.
+		assertTrue(ShaderToyJson.read("// Ripples\n{\"renderpass\": }")
+				.refusal().contains("line 2"));
+		assertFalse(ShaderToyJson.recognizes("// " + json));
+		assertFalse(ShaderToyJson.recognizes("/* never closed\n" + json));
+	}
+
+	@Test
 	public void everyInputKindAndSetting() {
 		ShaderToyShader shader = ShaderToyJson.read(
 				Fixtures.text("media.json")).shader();
