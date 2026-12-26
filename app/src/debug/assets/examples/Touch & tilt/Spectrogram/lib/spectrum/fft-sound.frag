@@ -12,7 +12,7 @@ uniform highp sampler2D samples;
 #pragma se input self
 uniform highp sampler2D before;
 #include <fft/fft.glsl>
-#include "spectrum.glsl"
+#include "tones.glsl"
 
 uniform int frame;
 out vec4 color;

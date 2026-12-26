@@ -46,7 +46,10 @@ public final class BundledVersions {
 					"ef4d511976973aa9 d95dc27346fcde54",
 					MIT + "aa6d65f37ab91010 " +
 					"024b548d00ac89ff e31422691178a18d 05ea7254e0e9f941 " +
-					"ef4d511976973aa9 d95dc27346fcde54"}),
+					"ef4d511976973aa9 d95dc27346fcde54",
+					MIT + "517c1d9f4bf015e7 4c5e371442ed5e96 " +
+					"e5c617d3fad1fdce 2270a5f837debe21 21f2d78beed2ba7d " +
+					"90f943e636c3d7cc 5d92ec39893f5e03"}),
 			// Its licence names the font's too.
 			Map.entry("text", new String[]{
 					"133615f6ea4c2dbb 0580f0ca0c23d659 " +
