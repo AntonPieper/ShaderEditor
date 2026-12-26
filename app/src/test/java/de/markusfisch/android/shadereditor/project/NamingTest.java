@@ -41,10 +41,15 @@ public class NamingTest {
 
 	@Test
 	public void aCopyKeepsItsExtension() {
-		assertEquals("main copy.frag", naming.copyOf("main.frag"));
-		assertEquals("lib copy", naming.copyOf("lib"));
+		assertEquals("main copy.frag",
+				naming.copyOf("main.frag", false, "%s copy"));
+		assertEquals("lib copy", naming.copyOf("lib", false, "%s copy"));
 		assertEquals("main copy 2.frag", new Naming(List.of("main.frag",
-				"main copy.frag")).copyOf("main.frag"));
+				"main copy.frag")).copyOf("main.frag", false, "%s copy"));
+		assertEquals("main Kopie.frag",
+				naming.copyOf("main.frag", false, "%s Kopie"));
+		assertEquals("lib.v2 Kopie",
+				naming.copyOf("lib.v2", true, "%s Kopie"));
 	}
 
 	@Test

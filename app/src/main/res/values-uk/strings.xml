@@ -649,6 +649,7 @@
 	<string name="file_read_only_add">%s лише для читання. Збережіть копію, щоб додати це.</string>
 	<string name="copy_not_saved">Копію не збережено: %s</string>
 	<string name="copy_saved">Копію збережено</string>
+	<string name="copy_name">%s копія</string>
 	<string name="copy_kept">Ці файли вже були у вашій бібліотеці й лишилися як є. Копія використовує їх, а не файли прикладу:%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>
 	<string name="shadertoy_not_imported">Не імпортовано з ShaderToy: %s</string>
