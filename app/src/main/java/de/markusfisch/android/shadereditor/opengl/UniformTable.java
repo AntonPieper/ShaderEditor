@@ -81,7 +81,7 @@ public final class UniformTable {
 					// and w is positive only in the frame it began in.
 					.orAs(VEC4, (in, out) -> out.setVec4(
 							in.touchX, in.touchY,
-							(in.pointerCount > 0 ? 1 : -1) * in.touchStartX,
+							(in.down ? 1 : -1) * in.touchStartX,
 							(in.touchBegan ? 1 : -1) * in.touchStartY)),
 			uniform("pointerCount", INT, R.string.number_of_touches,
 					(in, out) -> out.setInt(in.pointerCount))

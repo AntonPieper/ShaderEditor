@@ -1444,6 +1444,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				continue;
 			} else if (clock != null && !(redraws && clock.hasDrawn())) {
 				clock.advance(frame);
+				// Once more without it, also where the picture rests.
+				holds |= clock.caughtUp();
 			}
 			if (redraws) {
 				targets[pass].again();

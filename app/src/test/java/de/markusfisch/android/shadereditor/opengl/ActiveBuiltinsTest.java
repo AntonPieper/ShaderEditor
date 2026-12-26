@@ -75,6 +75,7 @@ public class ActiveBuiltinsTest {
 		in.touchStartX = 1;
 		in.touchStartY = 2;
 		in.pointerCount = 1;
+		in.down = true;
 		in.touchBegan = true;
 		var mouse = Map.of("mouse",
 				new GlUniform("mouse", GLES20.GL_FLOAT_VEC4, 1, 7));
@@ -88,7 +89,9 @@ public class ActiveBuiltinsTest {
 		out = write(in, mouse);
 		assertArrayEquals(new float[]{10, 20, 1, -2}, out.values.get(0), 0f);
 		// Released: z turns negative too.
-		in.pointerCount = 0;
+		// z follows the fingers down, not one that lifted and is here
+		// once more.
+		in.down = false;
 		out = write(in, mouse);
 		assertArrayEquals(new float[]{10, 20, -1, -2}, out.values.get(0), 0f);
 		// Down and up between two frames: a click that is not held.

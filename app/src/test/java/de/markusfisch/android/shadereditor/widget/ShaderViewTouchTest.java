@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import android.view.MotionEvent;
 
@@ -23,6 +24,8 @@ public class ShaderViewTouchTest {
 		assertFingers(lift(0, 3), 1, 2);
 		assertFingers(lift(1, 3), 0, 2);
 		assertFingers(lift(2, 3), 0, 1);
+		// The one that left is told beside them.
+		assertArrayEquals(new float[]{1, 101, 201}, lift(1, 3).lifted(), 0f);
 	}
 
 	@Test
@@ -39,11 +42,23 @@ public class ShaderViewTouchTest {
 		assertFingers(touch(MotionEvent.ACTION_CANCEL, 0, 2), 0, 1);
 	}
 
+	@Test
+	@Config(sdk = 35)
+	public void aRejectedPalmDidNotLift() {
+		assertNull(touch(MotionEvent.ACTION_POINTER_UP, 1, 2,
+				MotionEvent.FLAG_CANCELED).lifted());
+	}
+
 	private static Touch lift(int finger, int fingers) {
 		return touch(MotionEvent.ACTION_POINTER_UP, finger, fingers);
 	}
 
 	private static Touch touch(int action, int index, int fingers) {
+		return touch(action, index, fingers, 0);
+	}
+
+	private static Touch touch(int action, int index, int fingers,
+			int flags) {
 		var properties = new MotionEvent.PointerProperties[fingers];
 		var coords = new MotionEvent.PointerCoords[fingers];
 		for (int i = 0; i < fingers; ++i) {
@@ -56,7 +71,7 @@ public class ShaderViewTouchTest {
 		}
 		var event = MotionEvent.obtain(0, 0,
 				action | index << MotionEvent.ACTION_POINTER_INDEX_SHIFT,
-				fingers, properties, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
+				fingers, properties, coords, 0, 0, 1f, 1f, 0, 0, 0, flags);
 		var touch = ShaderView.touch(event);
 		assertEquals(event.getActionMasked(), touch.action());
 		event.recycle();

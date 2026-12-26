@@ -58,6 +58,7 @@ final class DrawerGit implements GitDrawer {
 	final RepoLines lines;
 	final CommunityEntry community;
 	final DiffPage diff;
+	final CommitsPage commits;
 	final Discarded discarded;
 
 	static DrawerGit attach(Activity activity, ProjectHolds holds,
@@ -89,6 +90,7 @@ final class DrawerGit implements GitDrawer {
 		lines = new RepoLines(this);
 		community = new CommunityEntry(this);
 		diff = new DiffPage(this);
+		commits = new CommitsPage(this);
 		discarded = new Discarded(this);
 	}
 
@@ -113,6 +115,8 @@ final class DrawerGit implements GitDrawer {
 		}
 		add(menu, path != null, R.string.git_pull, R.drawable.ic_git_pull,
 				() -> pull.start(repository));
+		add(menu, path != null, R.string.git_commits_more,
+				R.drawable.ic_git_history, () -> commits.open(repository));
 		String gitHub = CommunityEntry.gitHubOf(lines.address(repository));
 		if (gitHub != null) {
 			boolean listed = community.isListed(gitHub);
@@ -163,6 +167,7 @@ final class DrawerGit implements GitDrawer {
 		pull.destroy();
 		community.destroy();
 		diff.destroy();
+		commits.destroy();
 		discarded.dismiss();
 	}
 
@@ -173,6 +178,8 @@ final class DrawerGit implements GitDrawer {
 			access.show();
 			clone.showClone();
 			commit.show();
+			// The lines over the commits.
+			commits.show();
 			diff.show();
 			merge.show();
 			pull.show();

@@ -88,6 +88,7 @@ public class DiffPageTest {
 	public void forget() {
 		ReflectionHelpers.setStaticField(CommitSheet.class, "committing", null);
 		ReflectionHelpers.setStaticField(DiffPage.class, "reading", null);
+		ReflectionHelpers.setStaticField(CommitsPage.class, "commits", null);
 	}
 
 	private void open() {
@@ -328,6 +329,72 @@ public class DiffPageTest {
 	}
 
 	@Test
+	public void aCommitItsFilesAndTheirLinesWithoutDiscard()
+			throws Exception {
+		write("Sun.frag", AFTER);
+		git.commits.open("sky");
+		until("the commits", () -> rows(git.commits.dialog) == 1);
+		View first = view(git.commits.dialog.list(), 0);
+		assertTrue(first.getContentDescription().toString()
+				.startsWith("Warmer sky, a · today, "));
+		first.performClick();
+		until("its files", () -> rows(git.commits.dialog) == 2);
+		assertEquals("Old.frag, new", view(git.commits.dialog.list(), 0)
+				.getContentDescription());
+		// Over a turn.
+		git.destroy();
+		open();
+		until("the files again", () -> git.commits.dialog != null &&
+				rows(git.commits.dialog) == 2);
+		view(git.commits.dialog.list(), 1).performClick();
+		until("the lines", () -> git.diff.dialog != null &&
+				list().getAdapter() != null);
+		assertEquals("new in “Warmer sky”", subtitle());
+		assertEquals("added, line 1: void main() {",
+				row(0).getContentDescription());
+		assertEquals(View.GONE, action().getVisibility());
+		git.diff.dialog.getOnBackPressedDispatcher().onBackPressed();
+		until("back", () -> git.diff.dialog == null);
+		git.commits.dialog.getOnBackPressedDispatcher().onBackPressed();
+		assertEquals("Commits", text(git.commits.dialog.findViewById(
+				R.id.git_page), R.id.git_page_title));
+		git.commits.dialog.getOnBackPressedDispatcher().onBackPressed();
+		assertNull(git.commits.dialog);
+	}
+
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land-xxhdpi")
+	public void commitsComeAsTheListIsReadAndFitLargeAndSideways()
+			throws Exception {
+		RuntimeEnvironment.setFontScale(2);
+		write("Sun.frag", AFTER);
+		try (Git repository = Git.open(here)) {
+			for (int i = 0; i < CommitsPage.PAGE + 5; ++i) {
+				repository.commit().setMessage("a long title ".repeat(30))
+						.setAllowEmpty(true).setSign(false)
+						.setAuthor("a", "a@example.org")
+						.setCommitter("a", "a@example.org").call();
+			}
+		}
+		git.commits.open("sky");
+		until("a piece", () -> rows(git.commits.dialog) == CommitsPage.PAGE);
+		view(git.commits.dialog.list(), CommitsPage.PAGE - 1);
+		until("the rest", () -> rows(git.commits.dialog) ==
+				CommitsPage.PAGE + 6);
+		view(git.commits.dialog.list(), 0).performClick();
+		View page = git.commits.dialog.findViewById(R.id.git_page);
+		TextView note = page.findViewById(R.id.git_page_note);
+		until("its files", () -> "No file changed".contentEquals(
+				note.getText()));
+		page.measure(View.MeasureSpec.makeMeasureSpec(1920,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(1080,
+						View.MeasureSpec.EXACTLY));
+		page.layout(0, 0, 1920, 1080);
+		assertTrue(git.commits.dialog.list().getHeight() > 200);
+	}
+
+	@Test
 	public void cancelWhileReadingLeavesEverything() throws Exception {
 		write("Sun.frag", AFTER);
 		start();
@@ -358,6 +425,15 @@ public class DiffPageTest {
 		assertTrue(list().getHeight() > 200);
 		assertTrue(action().getBottom() <= 1080);
 		assertTrue(action().getHeight() > 0);
+	}
+
+	private static int rows(PageDialog dialog) {
+		return dialog.list().getAdapter() != null
+				? dialog.list().getAdapter().getCount() : 0;
+	}
+
+	private View view(ListView list, int at) {
+		return list.getAdapter().getView(at, null, new FrameLayout(activity));
 	}
 
 	private void start() {

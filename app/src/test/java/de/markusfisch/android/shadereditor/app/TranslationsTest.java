@@ -39,7 +39,8 @@ public class TranslationsTest {
 			"nav_image_info", "nav_size_bytes",
 			"nav_size_kilobytes", "nav_size_megabytes", "nav_size_gigabytes",
 			"monospace", "sample_gles_300_name", "shadertoy_untitled",
-			"icon_vector", "icon_call", "icon_fold", "passes_time"),
+			"icon_vector", "icon_call", "icon_fold", "passes_time",
+			"git_commits_of"),
 			"de", Set.of(
 			"app_name", "code", "faq", "details", "shader",
 			"sample_electric_fade_name", "sample_game_of_life_name",
@@ -49,7 +50,8 @@ public class TranslationsTest {
 			"docs_variable", "definition", "a11y_reference_pass",
 			"passes_pause", "microphone_samples", "uses_count",
 			"uses_in_function", "git_repository_spoken", "git_pull", "git_push",
-			"git_commit", "git_commit_more", "git_name", "git_merge",
+			"git_commit", "git_commit_more", "git_commits",
+			"git_commits_more", "git_name", "git_merge",
 			"git_merge_more", "write_link", "write_code"),
 			"ru", Set.of("docs_uniform", "git_pull", "git_push"),
 			"uk", Set.of("docs_uniform", "git_pull", "git_push"));

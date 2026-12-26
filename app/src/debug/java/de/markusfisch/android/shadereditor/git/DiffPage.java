@@ -15,6 +15,8 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import org.eclipse.jgit.lib.ObjectId;
+
 import java.io.File;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -37,6 +39,8 @@ final class DiffPage {
 	private static final class Reading {
 		final String repository;
 		final Changes.Change change;
+		// The commit that made it, or null for what is not committed.
+		final ObjectId commit;
 		final AtomicBoolean stop = new AtomicBoolean();
 		// Null until read.
 		Discard.Shown shown;
@@ -50,9 +54,10 @@ final class DiffPage {
 		// The first line in view, or -1 before there is one.
 		int first = -1;
 
-		Reading(String repository, Changes.Change change) {
+		Reading(String repository, Changes.Change change, ObjectId commit) {
 			this.repository = repository;
 			this.change = change;
+			this.commit = commit;
 		}
 
 		// As it is, once read: the list it was opened from may be old.
@@ -83,11 +88,13 @@ final class DiffPage {
 		return DrawerGit.screen != null ? DrawerGit.screen.diff : null;
 	}
 
-	void open(String repository, Changes.Change change) {
+	/** What commit changed, or with null what is not committed yet. */
+	void open(String repository, Changes.Change change,
+			@Nullable ObjectId commit) {
 		if (reading != null) {
 			return;
 		}
-		reading = new Reading(repository, change);
+		reading = new Reading(repository, change, commit);
 		show();
 		read(reading);
 	}
@@ -128,7 +135,9 @@ final class DiffPage {
 		File folder = new File(git.library, page.repository);
 		git.projects.<Object>onLibrary(files -> {
 			try {
-				return Discard.read(folder, page.change);
+				return page.commit != null
+						? History.read(folder, page.commit, page.change)
+						: Discard.read(folder, page.change);
 			} catch (Repo.Failure e) {
 				return e;
 			}
@@ -273,6 +282,14 @@ final class DiffPage {
 			return "";
 		}
 		String title = page.shown.title();
+		if (page.commit != null) {
+			return git.activity.getString(switch (page.change.kind()) {
+				case CHANGED -> R.string.git_changed_in;
+				case NEW -> R.string.git_new_in;
+				case DELETED -> R.string.git_deleted_in;
+				case RENAMED -> R.string.git_renamed_in;
+			}, title);
+		}
 		if (title == null) {
 			return git.activity.getString(R.string.git_new_first);
 		}
