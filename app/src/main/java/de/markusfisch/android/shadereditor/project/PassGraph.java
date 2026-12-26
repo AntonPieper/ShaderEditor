@@ -141,6 +141,8 @@ final class PassGraph {
 	private final Map<ProjectPath, Node> byPath = new HashMap<>();
 	// The files inputs name that are pictures, by their bytes.
 	private final Set<ProjectPath> pictures = new HashSet<>();
+	// Those they read as texts.
+	private final Set<ProjectPath> texts = new HashSet<>();
 	private final CapturedFiles files;
 	private final ProjectLimits limits;
 	private final Builtins builtins;
@@ -389,17 +391,14 @@ final class PassGraph {
 	}
 
 	private void addInputs(Node node, List<HostDirective.Input> inputs) {
-		for (HostDirective.Input input : inputs) {
+		for (HostDirective.Input said : inputs) {
+			HostDirective.Input input = said.ofText();
 			if (input.uniform().equals(HostDirective.TILES)) {
 				error(input.file(), input.line(), Said.of(Said.Kind.TILES_NAME,
 						input.uniform()));
 				continue;
 			}
 			// Each is resolved and told on its own.
-			if (input.isSelf() && input.as() == HostDirective.As.TEXT) {
-				error(input.file(), input.line(), notYet(input.file()));
-				continue;
-			}
 			Node producer = input.isSelf() ? node : source(input.source(),
 					input.file(), input.line(), input);
 			if (producer == node && input.source() != null) {
@@ -508,7 +507,7 @@ final class PassGraph {
 	private boolean resolved(Edge edge) {
 		ProjectPath source = edge.input.source();
 		return source == null || edge.producer != null ||
-				pictures.contains(source);
+				pictures.contains(source) || texts.contains(source);
 	}
 
 	// Whether b reads what a does, as both resolve: the same pass or
@@ -776,7 +775,8 @@ final class PassGraph {
 		if (draw != null) {
 			error(draw.file(), draw.line(), Said.of(Said.Kind.SOUND_HAS_DRAW));
 		}
-		for (HostDirective.Input input : node.source.inputs()) {
+		for (HostDirective.Input said : node.source.inputs()) {
+			HostDirective.Input input = said.ofText();
 			Said why = notInASound(node, input);
 			if (why != null) {
 				error(input.file(), input.line(), why);
@@ -811,8 +811,7 @@ final class PassGraph {
 		if (HostDirective.SOUND.equals(input.word())) {
 			return Said.of(Said.Kind.SOUND_ALL_HEARD);
 		} else if (input.isSelf()) {
-			return input.as() == HostDirective.As.TEXT ? notYet(node.file)
-					: null;
+			return null;
 		} else if (input.word() != null) {
 			return Said.of(Said.Kind.SOUND_HEARS_IT, input.word());
 		} else if (input.texture() == TextureKind.EXTERNAL) {
@@ -828,10 +827,9 @@ final class PassGraph {
 		if (kind == FileKind.PICTURE) {
 			pictures.add(input.source());
 			return null;
-		} else if (kind == FileKind.TEXT && (input.as() ==
-				HostDirective.As.TEXT || input.as() == null && ShaderLanguage
-				.textByDefault(input.source().toString()))) {
-			return notYet(input.source());
+		} else if (kind == FileKind.TEXT && input.readsText()) {
+			texts.add(input.source());
+			return null;
 		}
 		return Said.of(Said.Kind.SOUND_NO_PASSES);
 	}
@@ -879,10 +877,8 @@ final class PassGraph {
 		} else if (kind == FileKind.OTHER) {
 			error(from, line, Said.of(Said.Kind.NEITHER, source.toString()));
 			return null;
-		} else if (as == HostDirective.As.TEXT || input != null &&
-				as == null && ShaderLanguage.textByDefault(
-				source.toString())) {
-			error(from, line, notYet(source));
+		} else if (input != null && input.readsText()) {
+			texts.add(source);
 			return null;
 		}
 		ShaderLanguage language = ShaderLanguage.of(source.toString());
@@ -904,7 +900,8 @@ final class PassGraph {
 			int toy = producer.source.shaderToyLine();
 			error(from, line, toy > 0
 					? Said.of(Said.Kind.TOY_INPUT, source.toString())
-					: Said.of(Said.Kind.NO_ENTRY_INPUT, source.toString(),
+					: Said.of(input != null ? Said.Kind.INPUT_WITHOUT_MAIN
+					: Said.Kind.NO_ENTRY_INPUT, source.toString(),
 							producer.language.entryPoint()));
 			// In the pass itself, where the offer to convert is.
 			if (toy > 0) {
@@ -930,7 +927,12 @@ final class PassGraph {
 			int location = location(input, producer);
 			TextureKind kind = producer.source.format(location).whole
 					? TextureKind.WHOLE : TextureKind.FLAT;
-			if (input.texture() != null && input.texture() != kind) {
+			if (input.texture() == TextureKind.WHOLE && kind != input.texture()
+					&& source != null) {
+				error(input.file(), input.line(), Said.of(
+						Said.Kind.DRAWS_COLOURS, producer.file.toString(),
+						input.uniform()));
+			} else if (input.texture() != null && input.texture() != kind) {
 				error(input.file(), input.line(), kind == TextureKind.WHOLE
 						? Said.of(Said.Kind.READ_WHOLE,
 								producer.file.toString(),
@@ -945,6 +947,8 @@ final class PassGraph {
 			return location;
 		} else if (source == null) {
 			return 0;
+		} else if (texts.contains(source)) {
+			checkText(node, input);
 		} else if (input.texture() == TextureKind.WHOLE &&
 				pictures.contains(source)) {
 			error(input.file(), input.line(),
@@ -960,6 +964,33 @@ final class PassGraph {
 					source.toString()));
 		}
 		return 0;
+	}
+
+	// A text is whole numbers, read by texelFetch: it has no frames and no
+	// outputs, and nothing to sample it with.
+	private void checkText(Node node, HostDirective.Input input) {
+		PassSource reader = input.file().equals(node.vertexFile)
+				? node.vertex : node.source;
+		String file = input.source().toString();
+		String option = input.frame() != null ? "frame"
+				: input.output() != null ? "output"
+				: input.min() != null && input.min() == input.mag() ? "filter"
+				: input.min() != null ? "min"
+				: input.mag() != null ? "mag"
+				: input.mipmap() != null ? "mipmap"
+				: input.wrapS() != null ? "wrap" : null;
+		// An older shader is told so first: it cannot declare the sampler.
+		if (!node.language.readsWholeNumbers(reader)) {
+			error(input.file(), input.line(), Said.of(
+					Said.Kind.TEXT_NEEDS_300, file));
+		} else if (input.texture() != TextureKind.WHOLE) {
+			error(input.file(), input.line(), Said.of(input.as() != null
+					? Said.Kind.TEXT_DECLARE : Said.Kind.TEXT_DECLARE_OR_GLSL,
+					file, input.uniform()));
+		} else if (option != null) {
+			error(input.file(), input.line(), Said.of(Said.Kind.TEXT_HAS_NO,
+					option, file));
+		}
 	}
 
 	// Where in the producer the input reads: the out variable it names, or
@@ -1337,10 +1368,6 @@ final class PassGraph {
 			}
 		}
 		return false;
-	}
-
-	private static Said notYet(ProjectPath file) {
-		return Said.of(Said.Kind.TEXT_NOT_YET, file.toString());
 	}
 
 	private static Said pictureAs(HostDirective.As as, ProjectPath file) {

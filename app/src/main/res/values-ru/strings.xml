@@ -1363,10 +1363,16 @@
 	<string name="said_as_values">as= может быть glsl или text</string>
 	<string name="said_as_word">as= не применяется к %1$s, удалите его</string>
 	<string name="said_as_needs_file">as= говорит, чем является файл: напишите файл в кавычках или уберите as=</string>
-	<string name="said_text_not_yet">%1$s читается как текст, чего эта версия ещё не умеет; напишите as=glsl, если это шейдер</string>
 	<string name="said_picture_as_text">%1$s — это изображение, а не текст; уберите as=text</string>
 	<string name="said_picture_as_glsl">%1$s — это изображение, а не шейдер; уберите as=glsl</string>
 	<string name="said_other_shading_language">%1$s назван как файл на другом языке шейдеров: напишите as=text или as=glsl, если это GLSL</string>
+	<string name="said_text_declare">%1$s читается как текст: объявите uniform highp usampler2D %2$s</string>
+	<string name="said_text_declare_or_glsl">%1$s читается как текст: объявите uniform highp usampler2D %2$s или напишите as=glsl, если это шейдер</string>
+	<string name="said_draws_colours">%1$s рисует цвета: объявите uniform sampler2D %2$s или напишите as=text, чтобы читать его текст</string>
+	<string name="said_input_without_main">В %1$s нет %2$s, поэтому он ничего не рисует; подключите его через #include или напишите as=text, чтобы читать его текст</string>
+	<string name="said_text_has_no">У текста нет %1$s=; уберите это или напишите as=glsl, если %2$s — шейдер</string>
+	<string name="said_text_needs_300">%1$s читается как текст, для этого нужен #version 300 es</string>
+	<string name="said_text_past_device">В %1$s строк: %2$s, в самой длинной символов: %3$s. Это устройство читает текст не больше %4$s на %4$s и %5$s мест</string>
 	<string name="said_ask_no_pass">%1$s — не читаемый шейдер, поэтому нажатие здесь ничего не сохраняет и не открывает</string>
 	<string name="said_ask_size">%1$s должен рисовать один пиксель в каждом кадре, поэтому нажатие здесь ничего не сохраняет и не открывает; напишите в нём только #pragma se pass size=1x1</string>
 	<string name="said_no_listing">это хранилище не умеет показывать содержимое папок</string>
@@ -1746,7 +1752,7 @@
 	<string name="said_sound_all_heard">Звук не может читать всё услышанное; предыдущий блок отсчётов это se input self frame=previous</string>
 	<string name="said_sound_hears_it">Звук не может читать %1$s: это услышало бы его; читайте в проходе картинки</string>
 	<string name="said_sound_no_camera_it">Звук не может читать камеру, уберите её</string>
-	<string name="said_sound_no_passes">Звук читает изображения, но не проходы; предыдущий блок отсчётов это se input self frame=previous</string>
+	<string name="said_sound_no_passes">Звук читает изображения и тексты, но не проходы; предыдущий блок отсчётов это se input self frame=previous</string>
 	<string name="said_is_model">%1$s это модель, эта версия их пока не использует; входом она быть не может</string>
 	<string name="said_without_quotes">%1$s (%2$s читается без кавычек)</string>
 	<string name="said_neither">%1$s не изображение (PNG, JPEG) и не текст</string>

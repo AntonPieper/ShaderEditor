@@ -94,7 +94,7 @@ The signature is looked at first, so a picture is never text. The name plays no 
 - A file named by an input (`#pragma se input "..."`) is a texture when it is a picture; a text file is a shader, a pass, or a text, as the line or else its name says (below). `initial="..."` of an output takes a picture or a pass. Anything else is an error on that line: `data.bin is neither a picture (PNG, JPEG) nor text`.
 - An include is whatever `#include` names; it must be text.
 
-A pass must have an entry point, which in GLSL is a function `main`: an input that names a text file whose source, with its includes, never mentions `main` is an error on the input line that names the file, `lib/noise.glsl defines no main, so it cannot be an input; include it instead`, because nothing could be drawn and the driver's message would point at no line of the user's. The same holds for the running shader, reported on the file. Text that mentions `main` is left to the compiler, which is the only judge of whether it defines one.
+A pass must have an entry point, which in GLSL is a function `main`: an input that takes a file as a shader whose source, with its includes, never mentions `main` is an error on the input line, `lib/noise.glsl defines no main, so it draws nothing; include it, or write as=text to read its text`, because nothing could be drawn and the driver's message would point at no line of the user's. The same holds for the running shader, reported on the file. Text that mentions `main` is left to the compiler, which is the only judge of whether it defines one.
 
 Options are checked against the kind once it is known: `frame=` on a picture, `mipmap=` on a camera, and a sampler type the source cannot be read as (section 3.1) are errors on the input line.
 
@@ -102,7 +102,7 @@ Options are checked against the kind once it is known: `frame=` on a picture, `m
 
 1. The running shader (Run this file, the manifest's `entry`, `main.frag`), `#include`, `initial=`, `se sound`, `se ask`, `se loop`, `size=` and `where=` take GLSL, whatever the file is called.
 2. Only an input can mean two things, so it takes `as=glsl` or `as=text`. `as=` is nothing else, and it says what a file is: beside `microphone`, `sound` or no source at all it is an error, and so it is on a picture, `noise.png is a picture, not a text; remove as=text`.
-3. Without `as=` the name gives an input its default: `.txt`, `.md`, `.markdown`, `.json` and `.csv` are read as text, anything else is a shader. Reading a text is not there yet: such an input is an error that says so.
+3. Without `as=` the name gives an input its default: `.txt`, `.md`, `.markdown`, `.json` and `.csv` are read as text, anything else is a shader. What reading a text is, section 4.
 4. Which language a name says, for the editor and for what follows, is one table:
 
 | The name ends in | Language |
@@ -189,7 +189,7 @@ declaration     := uniform [lowp|mediump|highp] sampler-type identifier ;
 
 The sampling options are three independent choices, as in GL: the base filter, the mipmap mode, and the wrap mode. `filter` sets minification and magnification together; `min` and `mag` set them separately and cannot be combined with `filter`. `wrap` with one value sets both axes; with two values it sets the horizontal axis, then the vertical one.
 
-For a pass, sampler-type is `sampler2D`, or `usampler2D` when what it reads is whole numbers (section 5); for `microphone` and `sound` it is `sampler2D`. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (the supported camera sampler type). Validate capabilities through existing engine providers.
+For a pass, sampler-type is `sampler2D`, or `usampler2D` when what it reads is whole numbers (section 5); a text is read with `usampler2D`; for `microphone` and `sound` it is `sampler2D`. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (the supported camera sampler type). Validate capabilities through existing engine providers.
 
 An input annotation applies to exactly one immediately following direct uniform declaration in the same file. Allow comments, whitespace, and a multiline declaration, but not another declaration, another directive, or a file boundary in between. Do not support annotated comma-separated declarations, arrays, structs, layout qualifiers, or macro-generated declarations in v1. Give a targeted error explaining the supported shape. Unannotated GLSL may use ordinary legal constructs independently of this attachment grammar.
 
@@ -282,8 +282,11 @@ Decode to RGBA8 numeric channel values with straight alpha; do not implicitly li
 | --- | --- | --- | --- |
 | Image | linear | none | clamp |
 | Pass output, backbuffer | nearest | none, of another pass with `levels` nearest | clamp |
+| Text | nearest, fixed | not available | clamp, fixed |
 | Microphone and sound samples | nearest | not available | clamp |
 | Other engine sampler | existing provider default | not available | existing provider default |
+
+**Texts.** An input that reads a file as text (section 2.1) gets it as whole numbers: row `y` of the texture is line `y` of the file, pixel `x` of the row that line's character `x` as its Unicode number, and 0 stands behind the end of a line. Row 0 is the first line, so `texelFetch(menu, ivec2(x, line), 0).r` is one character; `textureSize(menu, 0)` is the longest line by the number of lines. The text is the file's as section 2 reads it, so a BOM and the CR of CRLF are not in it, a last newline starts no line, a tab is one character, and a character outside the basic plane is one pixel. A file without any line is one empty row, one place wide. The declaration is `uniform highp usampler2D`, which needs `#version 300 es`; `frame=`, `output=`, `filter=`, `min=`, `mag=`, `mipmap=` and `wrap=` are errors on a text. A change of the file, saved or not, is uploaded anew and restarts nothing. A text wider or taller than the device's largest texture, or of more places than the limit of an image's pixels, is an error that says the numbers. A sound reads texts as it reads pictures, and a wallpaper's snapshot holds them. Reading `self as=text` gives the text of the file the line is in.
 
 `clamp` means clamp-to-edge. Unsupported combinations (including GLES2 non-power-of-two images with `repeat`, `mirror`, or mipmaps, and external-texture constraints) fail clearly rather than changing sampling silently. The one exception is a pass output read with mipmaps where GLES2 cannot make them (below): it is read with its base filter and a warning, so the picture does not turn black.
 

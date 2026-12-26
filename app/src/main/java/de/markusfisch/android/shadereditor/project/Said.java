@@ -68,12 +68,25 @@ public record Said(Kind kind, List<Object> values) {
 		AS_WORD("as= does not apply to the %1$s, remove it"),
 		AS_NEEDS_FILE("as= says what a file is, write the file in quotes " +
 				"or remove as="),
-		TEXT_NOT_YET("%1$s is read as text, which this version does not do " +
-				"yet; write as=glsl if it is a shader"),
 		PICTURE_AS_TEXT("%1$s is a picture, not a text; remove as=text"),
 		PICTURE_AS_GLSL("%1$s is a picture, not a shader; remove as=glsl"),
 		OTHER_SHADING_LANGUAGE("%1$s is named as another shading language: " +
 				"write as=text, or as=glsl if it is GLSL"),
+		TEXT_DECLARE("%1$s is read as text: declare uniform highp " +
+				"usampler2D %2$s"),
+		TEXT_DECLARE_OR_GLSL("%1$s is read as text: declare uniform highp " +
+				"usampler2D %2$s, or write as=glsl if it is a shader"),
+		DRAWS_COLOURS("%1$s draws colours: declare uniform sampler2D %2$s, " +
+				"or write as=text to read its text"),
+		INPUT_WITHOUT_MAIN("%1$s defines no %2$s, so it draws nothing; " +
+				"include it, or write as=text to read its text"),
+		TEXT_HAS_NO("A text has no %1$s=; remove it, or write as=glsl if " +
+				"%2$s is a shader"),
+		TEXT_NEEDS_300("%1$s is read as text, which needs #version 300 es"),
+		// The file, its lines, its longest, and what the device reads.
+		TEXT_PAST_DEVICE("%1$s has %2$s lines, the longest of %3$s " +
+				"characters: this device reads a text of at most %4$s by " +
+				"%4$s and %5$s places"),
 		// The file se ask names, which is then not asked.
 		ASK_NO_PASS("%1$s is not a shader that can be read, so a tap here " +
 				"saves and opens nothing"),
@@ -766,7 +779,7 @@ public record Said(Kind kind, List<Object> values) {
 				"it; read " +
 				"it in a pass of the picture"),
 		SOUND_NO_CAMERA_IT("A sound cannot read the camera, remove it"),
-		SOUND_NO_PASSES("A sound reads pictures but no passes; the block of " +
+		SOUND_NO_PASSES("A sound reads pictures and texts but no passes; the block of " +
 				"samples before is se input self frame=previous"),
 		IS_MODEL("%1$s is a model, which this version does not use yet; " +
 				"it cannot be an input"),

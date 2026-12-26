@@ -393,6 +393,30 @@ class FakeGlDevice extends GlDevice {
 		return fails("uploadTexture2D") ? "upload failed" : null;
 	}
 
+	// Each upload of a text: the texture and its numbers.
+	record Whole(int texture, int width, int height, List<Integer> numbers) {
+	}
+
+	final List<Whole> wholes = new ArrayList<>();
+
+	@Nullable
+	@Override
+	String uploadWholeTexture2D(@NonNull GlTexture2D texture, int width,
+			int height, int bytes, @NonNull Buffer data) {
+		texture.setSize(width, height);
+		texture.setWhole(true);
+		var read = ((java.nio.ByteBuffer) data).duplicate()
+				.order(java.nio.ByteOrder.nativeOrder());
+		var numbers = new ArrayList<Integer>();
+		for (int at = 0; at < width * height * bytes; at += bytes) {
+			numbers.add(bytes == 1 ? read.get(at) & 0xff
+					: bytes == 2 ? read.getShort(at) & 0xffff
+					: read.getInt(at));
+		}
+		wholes.add(new Whole(texture.getId(), width, height, numbers));
+		return fails("uploadWholeTexture2D") ? "upload failed" : null;
+	}
+
 	// Each upload of half floats: the texture and its numbers.
 	// drawn: how many draws came before.
 	record Halves(int texture, int width, int height, short[] values,

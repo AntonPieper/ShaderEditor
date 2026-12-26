@@ -46,7 +46,8 @@ public class HostCompletionTest {
 	@Test
 	public void offersShadersThenPicturesThenFoldersInAnInputPath() {
 		assertEquals(List.of("Blur.frag", "bright.frag", "seed.frag",
-						"noise.png", "textures/", "../"),
+						"noise.png", "notes.md", "shader.json", "textures/",
+						"../"),
 				words("#pragma se input \"|"));
 	}
 

@@ -587,7 +587,8 @@ public class PreparationTest {
 				.put("lib/noise.glsl", "float noise(vec2 p) { return 0.0; }\n");
 
 		assertEquals(List.of("ERROR main.frag:1 lib/noise.glsl defines no " +
-				"main, so it cannot be an input; include it instead"),
+				"main, so it draws nothing; include it, or write as=text to " +
+				"read its text"),
 				messages(prepare(files)));
 
 		// Text that mentions main is the compiler's to judge.
@@ -979,7 +980,7 @@ public class PreparationTest {
 		// Not drawn per frame, it has no runs a frame either.
 		assertSoundError("Song.frag", 1, "remove se pass",
 				"#pragma se pass steps=4");
-		assertSoundError("Song.frag", 1, "reads pictures but no passes",
+		assertSoundError("Song.frag", 1, "reads pictures and texts but no passes",
 				"#pragma se input \"b.frag\"", "uniform sampler2D b;");
 		assertSoundError("Song.frag", 1, "A sound has no sound itself",
 				"#pragma se sound \"b.frag\"");

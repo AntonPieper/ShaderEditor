@@ -4,6 +4,7 @@ examples/3D/Skybox/main.frag 97053b7ae040a8c8
 examples/3D/Still life/main.frag 1448dfcd7882f040
 examples/First steps/GLES 3/main.frag 125adcb94ab561a7
 examples/First steps/Loop/main.frag c442afac7f1d5c62
+examples/First steps/Menu/main.frag c7bf5f5b0e3de282
 examples/First steps/Plot/main.frag b53e654b4e325a4c
 examples/First steps/Shapes/main.frag 405bfc61c1e5454e
 examples/First steps/Texture/main.frag 4fb18540eb4aa458
@@ -44,6 +45,8 @@ examples/3D/Still life/eye.frag 4dbe9ec43f1f9075
 examples/3D/Still life/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/3D/Still life/lib/pack/pack.glsl 4dbe9ec43f1f9075
 examples/3D/Still life/solids.glsl 4dbe9ec43f1f9075
+examples/First steps/Menu/lib/text/read.glsl 4dbe9ec43f1f9075
+examples/First steps/Menu/lib/text/text.glsl c4c8feaba1bee21d
 examples/First steps/Plot/lib/digits/digits.glsl 4dbe9ec43f1f9075
 examples/Patterns/Blobs/lib/color/color.glsl 4dbe9ec43f1f9075
 examples/Patterns/Blobs/lib/noise/noise.glsl 4dbe9ec43f1f9075

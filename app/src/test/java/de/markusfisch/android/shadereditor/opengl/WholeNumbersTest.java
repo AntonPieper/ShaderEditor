@@ -122,8 +122,9 @@ public class WholeNumbersTest {
 						"which are read as uniform highp usampler2D cells, " +
 						"not sampler2D"),
 				problems(main(READ, "uniform sampler2D cells;"), CELLS));
-		assertEquals(List.of("main.frag:3: A pass is read as uniform " +
-						"sampler2D cells, not usampler2D"),
+		assertEquals(List.of("main.frag:3: cells.frag draws colours: declare " +
+						"uniform sampler2D cells, or write as=text to read " +
+						"its text"),
 				problems(main(READ, "uniform highp usampler2D cells;"),
 						cells("", "vec4")));
 		assertEquals(List.of("main.frag:3: a.png is a picture and holds no " +
