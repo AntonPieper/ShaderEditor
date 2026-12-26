@@ -787,26 +787,29 @@ public final class Keep {
 		}
 		onDisk(() -> {
 			write();
-			var picture = walk.to(place);
-			Map<String, KeptStore.Value> now;
-			synchronized (this) {
-				if (values == null) {
-					throw new IOException("what is kept cannot be read");
+			// The sheet may still be on its way to a place.
+			synchronized (walk) {
+				var picture = walk.to(place);
+				Map<String, KeptStore.Value> now;
+				synchronized (this) {
+					if (values == null) {
+						throw new IOException("what is kept cannot be read");
+					}
+					now = new LinkedHashMap<>(KeptStore.part(values, false));
 				}
-				now = new LinkedHashMap<>(KeptStore.part(values, false));
-			}
-			var bytes = new HashMap<KeptStore.Value, byte[]>();
-			for (var one : picture.entrySet()) {
-				if (now.containsKey(one.getKey())) {
-					var value = KeptStore.Value.of(one.getValue());
-					now.put(one.getKey(), value);
-					bytes.put(value, one.getValue());
+				var bytes = new HashMap<KeptStore.Value, byte[]>();
+				for (var one : picture.entrySet()) {
+					if (now.containsKey(one.getKey())) {
+						var value = KeptStore.Value.of(one.getValue());
+						now.put(one.getKey(), value);
+						bytes.put(value, one.getValue());
+					}
 				}
-			}
-			storage.goBack(now, bytes::get, walk.when(place));
-			if (seconds != null && seconds == way.of) {
-				seconds.cut(walk, clock.millis());
-				writeSeconds();
+				storage.goBack(now, bytes::get, walk.when(place));
+				if (seconds != null && seconds == way.of) {
+					seconds.cut(walk, clock.millis());
+					writeSeconds();
+				}
 			}
 			wentBack();
 			return null;

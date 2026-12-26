@@ -202,8 +202,11 @@ public final class Seconds {
 			return place < all.size() ? all.get(place).from : presentAt;
 		}
 
-		/** The picture at place. It is this one's own: not to be kept. */
-		public Map<String, byte[]> to(int place) {
+		/**
+		 * The picture at place. It is this one's own: not to be kept, and who
+		 * reads it while another may move it holds this one.
+		 */
+		public synchronized Map<String, byte[]> to(int place) {
 			while (at > place) {
 				apply(all.get(--at));
 			}
