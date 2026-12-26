@@ -496,8 +496,13 @@ final class AddingLibrary {
 					wrote = true;
 				}
 			}
-			// Where the lines of the last pass that is new start.
-			int[] read = null;
+			if (typed != null) {
+				// Only passes were chosen.
+				replace(document, typed, "");
+				wrote = true;
+			}
+			// Where the lines of the last pass that is new end.
+			int read = -1;
 			for (ProjectPath pass : passes) {
 				String text = document.text().toString();
 				if (InsertTexture.reads(text, link.file(), pass)) {
@@ -506,7 +511,7 @@ final class AddingLibrary {
 				InsertTexture.Lines lines = InsertTexture.of(text,
 						link.file().toString(), pass.toString());
 				int at = AddUniform.apply(document, lines.statement());
-				read = new int[]{at + lines.statement().length()};
+				read = at + lines.statement().length();
 				wrote = true;
 			}
 			if (wrote && link.added().copied()) {
@@ -517,10 +522,9 @@ final class AddingLibrary {
 			if (line != null) {
 				show(link, document, find(document.text(), line), line);
 			} else {
-				if (read != null) {
-					int row = document.text().lineOf(read[0]);
-					host.caret(row + 1,
-							read[0] - document.text().lineStart(row));
+				if (read > -1) {
+					int row = document.text().lineOf(read);
+					host.caret(row + 1, read - document.text().lineStart(row));
 				}
 				host.changed(link.key());
 			}

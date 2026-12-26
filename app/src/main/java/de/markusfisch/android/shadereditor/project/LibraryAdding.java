@@ -301,9 +301,10 @@ public final class LibraryAdding {
 						Arrays.asList(text.split("\r\n|\r|\n", -1)));
 			}
 		}
-		// Its passes come after; main.frag is its demo.
+		// Its passes come after; main.frag is its demo. An include reads none.
+		boolean reads = !file.toString().endsWith(ShaderLanguage.INCLUDE);
 		for (String path : own.keySet()) {
-			if (isPass(path) && path.indexOf('/') < 0 && !path.equals(
+			if (reads && isPass(path) && path.indexOf('/') < 0 && !path.equals(
 					ProjectManifest.MAIN.toString())) {
 				includes.add(new Include(path, List.of()));
 			}
