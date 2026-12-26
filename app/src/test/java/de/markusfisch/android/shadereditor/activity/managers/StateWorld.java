@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
 import android.widget.TextView;
@@ -278,11 +277,13 @@ final class StateWorld extends ExternalResource {
 		}
 	}
 
+	// Waits for what is wanted: not all of the app's work is done by the
+	// threads a round waits for, so a count of rounds would not do.
 	void until(BooleanSupplier done) {
-		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
+		Screens.until("the screen", () -> {
 			round();
-		}
-		assertTrue(done.getAsBoolean());
+			return done.getAsBoolean();
+		});
 	}
 
 	private static void round() {
