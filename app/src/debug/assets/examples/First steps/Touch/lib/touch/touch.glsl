@@ -13,9 +13,9 @@
 #pragma se input "touch.frag"
 uniform highp sampler2D touchState;
 #if __VERSION__ >= 300
-#define TOUCH_AT(x, y) texelFetch(touchState, ivec2(x, y), 0)
+#define TOUCH_READ texture
 #else
-#define TOUCH_AT(x, y) texture2D(touchState, (vec2(x, y) + 0.5) / vec2(10.0, 14.0))
+#define TOUCH_READ texture2D
 #endif
 
 struct Finger {
@@ -24,14 +24,15 @@ struct Finger {
 	bool comes, down, goes;
 	int came, taps, swipes; // how often until now
 };
+highp vec4 touchAt(int i, int row) { return TOUCH_READ(touchState, (vec2(i, row) + 0.5) / vec2(10.0, 14.0)); }
 // A number in three bytes, with 0 in the middle.
-highp float touchNumber(int i, int row) { return dot(TOUCH_AT(i, row).rgb, vec3(16711680.0, 65280.0, 255.0)) - 8388608.0; }
+highp float touchNumber(int i, int row) { return dot(touchAt(i, row).rgb, vec3(16711680.0, 65280.0, 255.0)) - 8388608.0; }
 highp vec2 touchPair(int i, int row) { return vec2(touchNumber(i, row), touchNumber(i, row + 1)) / 131072.0; }
-int touchCount(int i, int row) { return int(dot(floor(TOUCH_AT(i, row).rgb * 255.0 + 0.5), vec3(65536.0, 256.0, 1.0)) - 8388608.0); }
+int touchCount(int i, int row) { return int(dot(floor(touchAt(i, row).rgb * 255.0 + 0.5), vec3(65536.0, 256.0, 1.0)) - 8388608.0); }
 
 /// Finger `i`, 0 to 9: a finger has the smallest number that is free when it comes.
 Finger finger(int i) {
-	float stands = floor(TOUCH_AT(i, 0).a * 255.0 - 0.5); // 1 comes, 2 is down, 3 goes
+	float stands = floor(touchAt(i, 0).a * 255.0 - 0.5); // 1 comes, 2 is down, 3 goes
 	return Finger(touchPair(i, 0), touchPair(i, 4), touchPair(i, 2), touchPair(i, 6),
 		stands == 1.0, stands == 1.0 || stands == 2.0, stands == 3.0,
 		touchCount(i, 10), touchCount(i, 11), touchCount(i, 12));
