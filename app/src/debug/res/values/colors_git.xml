@@ -10,4 +10,7 @@
 	<!-- Behind and under the words a side changed. -->
 	<color name="git_word">#61000000</color>
 	<color name="git_phone_word">#b9a5ff</color>
+	<!-- The lines a change added and removed, always with + or - beside. -->
+	<color name="git_added_line">#0b3a34</color>
+	<color name="git_removed_line">#451f28</color>
 </resources>
