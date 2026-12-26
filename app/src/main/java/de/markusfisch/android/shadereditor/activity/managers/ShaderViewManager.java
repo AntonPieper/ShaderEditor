@@ -367,6 +367,13 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		});
 	}
 
+	// What keep=yes marks in the shader of keep that runs. Only from the work
+	// of onKept().
+	@NonNull
+	Set<String> keptNames(@NonNull Keep keep) {
+		return shaderView.getEngine().keptNames(keep);
+	}
+
 	// As above for what only wants it written, then runs then.
 	void keepNow(@NonNull Keep keep, @NonNull Runnable then) {
 		if (keep.isUsed()) {

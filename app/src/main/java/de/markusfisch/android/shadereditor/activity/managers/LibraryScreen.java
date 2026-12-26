@@ -49,10 +49,12 @@ import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ValueSource;
+import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.navigation.Moves;
@@ -64,6 +66,8 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SharedState;
+import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -587,6 +591,22 @@ public final class LibraryScreen implements ShaderScreen {
 					public void restart() {
 						shaderViewManager.restart();
 					}
+
+					@Override
+					public void share(@NonNull SharedState.Outgoing state) {
+						if (open instanceof ProjectFile file) {
+							share.share(file, files.key(), state);
+						} else {
+							state.discard();
+						}
+					}
+
+					@Override
+					public void show(@NonNull String key,
+							@NonNull ProjectPath entry) {
+						openFile(key, entry, false);
+						drawer.reread(key, entry);
+					}
 				});
 		shaderViewManager.setRestartListener(states::restarts);
 		frame.fullScreen().setOnTouched(states::fingerDown, states::touched);
@@ -850,7 +870,8 @@ public final class LibraryScreen implements ShaderScreen {
 						// Not the screen's, whose tasks go with it.
 						new Handler(Looper.getMainLooper()).post(task);
 					}
-				}, community);
+				}, community, AssetProjectFiles.of(activity.getAssets(),
+						LibraryAdding.BUNDLED));
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
 				files::file, addingLibrary, community, this::holdCode);
 		movingToLibrary = new MovingToLibrary(activity, holds, files::key,
@@ -2165,6 +2186,11 @@ public final class LibraryScreen implements ShaderScreen {
 		return new NavigationDrawer(activity, holds, frame.shaders(),
 				new NavigationDrawer.Host() {
 					@Override
+					public void written(@NonNull Runnable then) {
+						LibraryScreen.this.written(then);
+					}
+
+					@Override
 					public void onOpenedRead() {
 						frame.openedChanged();
 					}
@@ -2238,6 +2264,16 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();
+					}
+
+					// The text is saved first: what is compared with what
+					// arrived is what the files hold.
+					@Override
+					public void onTakeState(@NonNull Unzip zip,
+							@NonNull Runnable done) {
+						files.endTuning(true);
+						open.save(false);
+						keptStates.takeIn(zip, done);
 					}
 
 					@Override
