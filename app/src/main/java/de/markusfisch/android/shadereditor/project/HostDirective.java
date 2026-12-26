@@ -47,6 +47,8 @@ public record HostDirective(
 	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND);
 	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND, ASK}
 	public enum Frame {CURRENT, PREVIOUS}
+	/** What an input says its file is, where its ending does not do. */
+	public enum As {GLSL, TEXT}
 	public enum Filter {NEAREST, LINEAR}
 	// Which way up the screen is held while the picture is alone on it.
 	public enum Orientation {PORTRAIT, LANDSCAPE}
@@ -145,13 +147,14 @@ public record HostDirective(
 			Mipmap mipmap,
 			Wrap wrapS,
 			Wrap wrapT,
-			String output) {
+			String output,
+			As as) {
 		public Input(ProjectPath file, int line, String uniform,
 				TextureKind texture, ProjectPath source, Frame frame,
 				Filter min, Filter mag, Mipmap mipmap, Wrap wrapS,
 				Wrap wrapT) {
 			this(file, line, uniform, texture, source, null, frame, min,
-					mag, mipmap, wrapS, wrapT, null);
+					mag, mipmap, wrapS, wrapT, null, null);
 		}
 
 		/** What a uniform backbuffer in file reads without a line. */
@@ -250,7 +253,8 @@ public record HostDirective(
 
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
-			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
+			"frame", "filter", "min", "mag", "mipmap", "wrap", "output",
+			"as");
 	static final List<String> PASS_KEYS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
 			WHERE_KEY, "orientation");
@@ -509,10 +513,20 @@ public record HostDirective(
 					output);
 				output = null;
 			}
+			String said = options.get("as");
+			As as = said != null ? find(said, As.values()) : null;
+			if (said != null && as == null) {
+				error(Said.Kind.AS_VALUES);
+			} else if (said != null && word != null && !SELF.equals(word)) {
+				error(Said.Kind.AS_WORD,
+					word);
+			} else if (said != null && source == null && word == null) {
+				error(Said.Kind.AS_NEEDS_FILE);
+			}
 			input = new Input(at.file(), at.line(), null, null, source, word,
 					frame, min, mag, mipmap,
 					wrap != null ? wrap[0] : null,
-					wrap != null ? wrap[1] : null, output);
+					wrap != null ? wrap[1] : null, output, as);
 		}
 
 		private void pass(List<String> tokens) {
@@ -1001,7 +1015,7 @@ public record HostDirective(
 			ProjectParseResult<ProjectPath> result = ProjectPath.resolve(
 					at.file(), quoted.substring(1, quoted.length() - 1));
 			if (!result.isSuccess()) {
-				error(Said.Kind.REASON, result.diagnostic().message());
+				error(Said.Kind.REASON, result.diagnostic().said());
 				return null;
 			}
 			return result.value();

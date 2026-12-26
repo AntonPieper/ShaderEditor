@@ -45,7 +45,7 @@ public class ShaderLanguageTest {
 			assertEquals(name + " is named as a shader in another " +
 					"language than GLSL, which ShaderEditor does not run; " +
 					"rename it if it is GLSL", language.refusal(
-					ProjectPath.parse(name).value()));
+					ProjectPath.parse(name).value()).english());
 		}
 		assertNull(ShaderLanguage.GLSL.refusal(
 				ProjectPath.parse("main.frag").value()));
@@ -62,12 +62,23 @@ public class ShaderLanguageTest {
 				ShaderLanguage.of("a/Notes.Markdown"));
 		assertFalse(ShaderLanguage.JSON.runs());
 		assertFalse(ShaderLanguage.MARKDOWN.runs());
-		assertEquals("data.json is named as JSON, which is not a shader; " +
-				"rename it if it is GLSL", ShaderLanguage.JSON.refusal(
+	}
+
+	@Test
+	public void theEndingIsTheDefaultOfAnInputAlone() {
+		for (String name : new String[]{"a.txt", "a/b.MD", "c.markdown",
+				"d.json", "e.csv"}) {
+			assertTrue(name, ShaderLanguage.textByDefault(name));
+		}
+		for (String name : new String[]{"main.frag", "a.glsl", "README",
+				"txt", "a.wgsl", "a.txt.frag"}) {
+			assertFalse(name, ShaderLanguage.textByDefault(name));
+		}
+		// A place that runs or draws them takes them as GLSL.
+		assertNull(ShaderLanguage.JSON.refusal(
 				ProjectPath.parse("data.json").value()));
-		assertEquals("README.md is named as Markdown, which is not a " +
-				"shader; rename it if it is GLSL", ShaderLanguage.MARKDOWN
-				.refusal(ProjectPath.parse("README.md").value()));
+		assertNull(ShaderLanguage.MARKDOWN.refusal(
+				ProjectPath.parse("README.md").value()));
 	}
 
 	@Test

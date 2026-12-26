@@ -31,6 +31,9 @@ public final class OldLines {
 	private static final Pattern INPUT = Pattern.compile(
 			"(\\s*#\\s*pragma\\s+se\\s+input\\s+)\"([^\"]*)\"(.*?)(\\s*)",
 			Pattern.DOTALL);
+	// A text has no output, and self would be the file of the line.
+	private static final Pattern AS_TEXT = Pattern.compile(
+			"\\sas=text(?!\\S)");
 	private static final Pattern BACKBUFFER = Pattern.compile(
 			"\\bbackbuffer\\b");
 
@@ -65,7 +68,8 @@ public final class OldLines {
 		String code = PreprocessorScan.code(line);
 		Matcher input = INPUT.matcher(code);
 		return !code.endsWith("\\") && (isTarget(line) ||
-				input.matches() && isItself(file, named(file, input)));
+				input.matches() && !saysText(input) &&
+				isItself(file, named(file, input)));
 	}
 
 	private static boolean isTarget(String line) {
@@ -74,6 +78,10 @@ public final class OldLines {
 
 	private static ProjectPath named(ProjectPath file, Matcher input) {
 		return ProjectPath.resolve(file, input.group(2)).value();
+	}
+
+	private static boolean saysText(Matcher input) {
+		return AS_TEXT.matcher(input.group(3)).find();
 	}
 
 	// Whether named is the pass that file is of.
@@ -123,7 +131,8 @@ public final class OldLines {
 	// Of a file with several outputs it read the one at location 0.
 	private void input(int line) {
 		Matcher input = INPUT.matcher(code.get(line));
-		ProjectPath named = input.matches() ? named(file, input) : null;
+		ProjectPath named = input.matches() && !saysText(input)
+				? named(file, input) : null;
 		if (named == null) {
 			return;
 		}

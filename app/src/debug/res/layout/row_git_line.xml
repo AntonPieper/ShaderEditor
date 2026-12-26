@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A line of a file: its number, whether it was added or removed, and its
+	text, which wraps beside them. Said as one. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:focusable="true"
+	android:orientation="horizontal">
+
+	<TextView
+		android:id="@+id/git_number"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:gravity="end"
+		android:importantForAccessibility="no"
+		android:paddingStart="12dp"
+		android:textColor="@color/editor_line_numbers" />
+
+	<TextView
+		android:id="@+id/git_sign"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:importantForAccessibility="no"
+		android:paddingHorizontal="8dp" />
+
+	<TextView
+		android:id="@+id/git_code"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_weight="1"
+		android:importantForAccessibility="no"
+		android:paddingEnd="12dp"
+		android:textColor="@color/editor_text" />
+</LinearLayout>

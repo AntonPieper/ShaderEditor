@@ -386,6 +386,12 @@ public final class ShaderEngine {
 	private final AtomicInteger steps = new AtomicInteger();
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
+	// The Keep of what draws, for any thread; and its turn when the Restart
+	// was asked, -1 for any: one asked in a state that was left empties no
+	// other.
+	@Nullable
+	private volatile Keep keeping;
+	private volatile int restartTurn = -1;
 	private final AtomicBoolean undoAsked = new AtomicBoolean();
 	// Asked for before the Restart that waits.
 	private volatile boolean undoFirst;
@@ -393,9 +399,6 @@ public final class ShaderEngine {
 	private final AtomicBoolean paceChanged = new AtomicBoolean();
 	// The most frames a second the host asks for, 0 for any.
 	private volatile int frameLimit;
-	// What the build that draws keeps, for pointer() on any thread.
-	@Nullable
-	private volatile Keep keeping;
 	// The state a build takes once it fits; and the one keepState() took
 	// in this context, kept once that is lost.
 	@Nullable
@@ -534,6 +537,7 @@ public final class ShaderEngine {
 		if (state != null) {
 			kept = state;
 			if (earlier.restarts) {
+				restartTurn = -1;
 				restartAsked.set(true);
 			}
 		}
@@ -556,6 +560,7 @@ public final class ShaderEngine {
 		boolean restarts = restartAsked.get();
 		// A Restart drops the state, unless it waits for Play.
 		boolean goesOn = state != null && (!restarts || state.ofCamera) &&
+				!state.isOfAnotherState() &&
 				state.world == offer.world() &&
 				last != null && last.picture().equals(picture);
 		offer = offer.unheard();
@@ -629,6 +634,7 @@ public final class ShaderEngine {
 					offer.shader().unheard(), pasts, build.copyClocks(),
 					inputs.keep(), sound.position(), null);
 			state.ofCamera = ofCamera();
+			state.drawnIn(build.keep(), build.stateTurn());
 			if (state.bytes() > most) {
 				throw StateRefused.tooLarge();
 			}
@@ -785,6 +791,11 @@ public final class ShaderEngine {
 		paceChanged.set(true);
 	}
 
+	private boolean isOfStateLeft(int turn) {
+		var keep = keeping;
+		return keep != null && turn >= 0 && turn != keep.turn();
+	}
+
 	// Any thread. Clears the histories and the clock, without a build;
 	// under a pause of a camera's picture, with Play.
 	public void restart() {
@@ -798,6 +809,8 @@ public final class ShaderEngine {
 		if (!restartAsked.get()) {
 			restartsAgain = again;
 			undoFirst = undoAsked.get();
+			var keep = keeping;
+			restartTurn = keep != null ? keep.turn() : -1;
 		}
 		restartAsked.set(true);
 		requestRender();
@@ -1064,7 +1077,6 @@ public final class ShaderEngine {
 				kept != null && kept.ofCamera;
 		boolean canRestart = !(paused && showsCamera);
 		// Another state runs, also one another window went to.
-		keeping = build.keep();
 		if (canRestart && build.isOfAnotherState()) {
 			startAnew(build, now);
 		}
@@ -1072,7 +1084,9 @@ public final class ShaderEngine {
 			undoFirst = false;
 			undoRestart(build, now);
 		}
-		if (canRestart && restartAsked.getAndSet(false)) {
+		keeping = build.keep();
+		if (canRestart && restartAsked.getAndSet(false) &&
+				!isOfStateLeft(restartTurn)) {
 			// Back to how it was the first time.
 			boolean undoable = false;
 			if (build.keep() != null) {
@@ -1103,6 +1117,9 @@ public final class ShaderEngine {
 			if (build.keep() != null && build.keep().isNeeded()) {
 				build.keep().done();
 			}
+		}
+		if (kept != null && kept.isOfAnotherState()) {
+			drop();
 		}
 		var state = kept;
 		if (state != null && goOn(state, build, revision, builtins, now)) {
