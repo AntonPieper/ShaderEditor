@@ -8,6 +8,8 @@
 	<!-- Camera textures are only supported from API > 14 -->
 	<uses-permission android:name="android.permission.CAMERA"/>
 	<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+	<!-- To read what the phone plays: the Visualizer on the output mix -->
+	<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
 	<!-- Required below API 29 for importing shaders from Downloads -->
 	<uses-permission
 		android:name="android.permission.READ_EXTERNAL_STORAGE"

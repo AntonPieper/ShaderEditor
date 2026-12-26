@@ -87,5 +87,10 @@
 				<data android:mimeType="application/javascript"/>
 			</intent-filter>
 		</activity>
+		<!-- What the Visualizer gives on this device, for shaders that
+			read what the phone plays. -->
+		<activity
+			android:name=".probe.PlaybackProbeActivity"
+			android:exported="true"/>
 	</application>
 </manifest>
