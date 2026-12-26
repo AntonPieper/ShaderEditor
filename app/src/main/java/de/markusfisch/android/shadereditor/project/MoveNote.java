@@ -64,16 +64,17 @@ public final class MoveNote {
 		if (unreadable()) {
 			return false;
 		}
-		for (Long id : new ArrayList<>(moved.keySet())) {
+		// Written at once: a folder can hold many shaders.
+		StringBuilder lines = new StringBuilder();
+		for (Long id : moved.keySet()) {
 			ProjectPath was = moved(id);
 			ProjectPath now = was != null ? move.moved(was) : null;
 			// One deleted stays noted: it was moved all the same.
-			if (now != null && !now.equals(was) &&
-					!noteMoved(id, now.toString())) {
-				return false;
+			if (now != null && !now.equals(was)) {
+				lines.append(MOVED + "\t" + id + "\t" + now + "\n");
 			}
 		}
-		return true;
+		return lines.length() == 0 || write(lines.toString());
 	}
 
 	/**
@@ -129,8 +130,8 @@ public final class MoveNote {
 	}
 
 	/**
-	 * Return the file the database shader id was moved to, as it was
-	 * named then, or null when it is not moved.
+	 * Return the file the database shader id was moved to, by its path
+	 * now as far as renames were followed, or null when it is not moved.
 	 */
 	public synchronized ProjectPath moved(long id) {
 		String name = moved.get(id);
@@ -209,18 +210,17 @@ public final class MoveNote {
 	}
 
 	private boolean append(String line) {
-		// A rename followed meanwhile has added to the file: its lines
-		// are not what a write left unfinished.
-		if (file.length() != whole) {
-			load();
-		}
+		return line.indexOf('\n') < 0 && write(line + "\n");
+	}
+
+	// Appends whole lines, each with its end.
+	private boolean write(String lines) {
 		File folder = file.getParentFile();
-		if (whole < 0 || line.indexOf('\n') > -1 ||
-				folder == null ||
+		if (whole < 0 || folder == null ||
 				(!folder.isDirectory() && !folder.mkdirs())) {
 			return false;
 		}
-		byte[] bytes = (line + "\n").getBytes(StandardCharsets.UTF_8);
+		byte[] bytes = lines.getBytes(StandardCharsets.UTF_8);
 		try {
 			if (file.length() != whole) {
 				// What a write that did not finish left goes first. A

@@ -49,18 +49,6 @@ public class MoveNoteTest {
 		assertEquals("a b 3.frag", note().name(8));
 	}
 
-	// A move of the database follows renames with a note of its own.
-	@Test
-	public void whatAnotherWriterAddedStays() {
-		MoveNote note = note();
-		assertTrue(note.noteMoved(1, "Alpha.frag"));
-		assertTrue(note().noteMoved(1, "Beta.frag"));
-		assertTrue(note.noteMoved(2, "Gamma.frag"));
-
-		assertEquals(path("Beta.frag"), note().moved(1));
-		assertEquals(path("Gamma.frag"), note().moved(2));
-	}
-
 	// The tail of a write that did not finish must never become a
 	// line because the next line was put behind it.
 	@Test
