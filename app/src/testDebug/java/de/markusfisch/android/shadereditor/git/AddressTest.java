@@ -113,6 +113,15 @@ public class AddressTest {
 				Address.takeOut(hex + "@host.org:3000/a").text());
 		assertEquals("h.org:3000/a", Address.takeOut(
 				"ghp_0123456789abcdefghij@h.org:3000/a").text());
+		// A port as it is typed, and a token with dots.
+		assertEquals("ghp_0123@h.org:", Address.takeOutTyped(
+				"ghp_0123@h.org:").text());
+		assertEquals("ghp_0123@h.org:30", Address.takeOutTyped(
+				"ghp_0123@h.org:30").text());
+		assertEquals("h.org:3000/a", Address.takeOut(
+				"glpat-ab.01.cd@h.org:3000/a").text());
+		assertEquals("git@h.org:anna", Address.takeOut(
+				"ghp_0123@h.org:anna").text());
 		assertEquals("host.org/a?token=ab", Address.takeOutTyped(
 				"host.org/a?token=ab").text());
 		assertEquals("host.org/a", Address.takeOut(

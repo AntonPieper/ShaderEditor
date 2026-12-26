@@ -30,6 +30,9 @@ public record Address(String url, String host, String path,
 	private static final Set<String> GITHUBS =
 			Set.of(GITHUB, "www." + GITHUB, "ssh." + GITHUB);
 
+	// What only a token starts with.
+	private static final String MARKED =
+			"(?:ghp_|gho_|ghu_|github_pat_|glpat-)";
 	// A name and password before a host: greedy, as either may hold an @.
 	private static final Pattern IN_URL = Pattern.compile(
 			"(?i)\\b((?:https?|git):?/{1,2}|(?!ssh:)[a-z]{2,8}:/{1,3})" +
@@ -40,19 +43,17 @@ public record Address(String url, String host, String path,
 	private static final Pattern BARE = Pattern.compile(
 			"^\\s*()(?![a-zA-Z][a-zA-Z0-9+.-]*://)" +
 					"([^/\\s@:]*:[^/\\s]*|[^/\\s@:]+(?=@[^/:\\s]+/)|" +
-					"[\\w-]{20,}(?=@[^/:\\s]+:\\d+/))@");
+					"(?:[\\w-]{20,}|" + MARKED + "[^/\\s@:]*)" +
+					"(?=@[^/:\\s]+:\\d+/))@");
 	// A password before the host of an ssh:// address, which ssh takes none.
 	private static final Pattern IN_SSH =
 			Pattern.compile("(?i)\\b(ssh://[^/\\s@:]*):([^/\\s]*)@");
-	// What only a token starts with.
-	private static final String MARKED =
-			"(?:ghp_|gho_|ghu_|github_pat_|glpat-)";
 	private static final Pattern MARKED_ANYWHERE =
 			Pattern.compile("(?i)" + MARKED);
 	// A token where ssh takes its user, which is git.
 	private static final Pattern SSH_USER = Pattern.compile(
 			"(?i)^\\s*(?:ssh://(?=" + MARKED + ")|(?=" + MARKED +
-					"[^/\\s@:]*@[^/:\\s]+:(?!\\d+/)))" +
+					"[^/\\s@:]*@[^/:\\s]+:(?!\\d*(?:/|$))))" +
 					"([^/\\s@:]*)@");
 	private static final Pattern IN_QUERY = Pattern.compile(
 			"(?i)[?&#](?:[a-z]+_)?token=([^&#\\s]*)");
