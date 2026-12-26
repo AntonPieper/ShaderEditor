@@ -982,16 +982,20 @@ final class FolderSource {
 	}
 
 	/**
-	 * The file at path was saved here: what the folders hold and what
+	 * The files at paths were saved here: what the folders hold and what
 	 * was changed last say so before it is read again (a pass over what
 	 * was listed, and the pictures of the few shown).
 	 */
-	void saved(@NonNull ProjectPath path) {
+	void saved(@NonNull Set<ProjectPath> paths) {
 		if (!readsBelow()) {
 			return;
 		}
-		Set<String> above = above(path.toString());
-		contents.touch(project, path.toString(), System.currentTimeMillis(),
+		Set<String> saved = paths(paths);
+		Set<String> above = new HashSet<>();
+		for (String path : saved) {
+			above.addAll(above(path));
+		}
+		contents.touch(project, saved, System.currentTimeMillis(),
 				() -> hold(above, false));
 	}
 

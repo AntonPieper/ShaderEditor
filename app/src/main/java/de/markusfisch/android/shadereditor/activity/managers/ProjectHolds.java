@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -43,6 +44,10 @@ public final class ProjectHolds {
 		private Runnable teller = () -> {
 		};
 		private boolean cleared;
+		// By project id: the actions that change several of its files, and
+		// what waits for the last of them to end.
+		private final Map<String, Integer> changing = new HashMap<>();
+		private final Map<String, Runnable> still = new HashMap<>();
 
 		// What was drawn holds its files, images too: together at most
 		// mostBytes, see trim().
@@ -197,6 +202,37 @@ public final class ProjectHolds {
 		boolean stood = shared.offer == offer;
 		shared.offer = stood ? null : shared.offer;
 		return stood;
+	}
+
+	// An action on several files of the project of id begins: they change
+	// one after the other, until still.
+	void changing(@NonNull String id) {
+		Integer actions = shared.changing.get(id);
+		shared.changing.put(id, actions == null ? 1 : actions + 1);
+	}
+
+	void still(@NonNull String id) {
+		int actions = shared.changing.get(id) - 1;
+		if (actions > 0) {
+			shared.changing.put(id, actions);
+			return;
+		}
+		shared.changing.remove(id);
+		Runnable then = shared.still.remove(id);
+		if (then != null) {
+			then.run();
+		}
+	}
+
+	// Run then, which reads all of the project of id, when no action
+	// changes it: at once, or once after the last, in place of what was
+	// asked before. After each file instead, the reads would pile up.
+	void whenStill(@NonNull String id, @NonNull Runnable then) {
+		if (shared.changing.containsKey(id)) {
+			shared.still.put(id, then);
+		} else {
+			then.run();
+		}
 	}
 
 	// Opened elsewhere, such as through the picker.

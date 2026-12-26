@@ -1517,6 +1517,10 @@ public class CodeView extends View {
 		Text text = document.text();
 		int head = document.selection().head();
 		int n = text.lineOf(head);
+		if (lines.wrapped() != null) {
+			// An estimated height would end the scroll short of the caret.
+			know(n);
+		}
 		float x = xOf(head);
 		float margin = appearance.charWidth * 4;
 		int scrollX = getScrollX();
