@@ -1,13 +1,17 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import android.content.Context;
-import android.graphics.drawable.Drawable;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -20,10 +24,15 @@ import androidx.lifecycle.ViewModelProvider;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
@@ -34,6 +43,7 @@ import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.project.IncludedNames;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.LibraryDemo;
 
 /**
  * The libraries that can be added, each with what its comment says: one's
@@ -44,9 +54,15 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 	// The row that asks Community; no library has such a name.
 	private static final String LOOK = "?";
 
-	// answer: what a tap on it chooses, null for a heading.
+	// answer: what a tap on it chooses, null for a heading. square: the
+	// address of its picture, or null.
 	private record Row(@Nullable String answer, @NonNull String title,
-			@Nullable String line, int icon) {
+			@Nullable String line, int icon, @Nullable String square) {
+		Row(@Nullable String answer, @NonNull String title,
+				@Nullable String line, int icon) {
+			this(answer, title, line, icon, null);
+		}
+
 		boolean has(@NonNull String query) {
 			return title.toLowerCase(Locale.getDefault()).contains(query) ||
 					line != null && line.toLowerCase(Locale.getDefault())
@@ -57,6 +73,13 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 	private final List<Row> bundled = new ArrayList<>();
 	private final List<Row> rows = new ArrayList<>();
 	private final BaseAdapter adapter = new Rows();
+	// The pictures there are: of the app's libraries by name, of those of
+	// Community by address, null for one that is asked for.
+	private final Map<String, Bitmap> pictures = new HashMap<>();
+	private final Handler main = new Handler(Looper.getMainLooper());
+	private final List<Site.Request> loading = new ArrayList<>();
+	@Nullable
+	private ExecutorService loader;
 	private TextView none;
 	@Nullable
 	private String query;
@@ -77,6 +100,7 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		none = view.findViewById(R.id.no_uniforms);
 		bundled.clear();
 		for (String name : bundled(context)) {
+			pictures.put(name, LibraryDemo.picture(context.getAssets(), name));
 			bundled.add(new Row(name, name, comment(context, name),
 					R.drawable.ic_package));
 		}
@@ -123,6 +147,15 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		none = null;
 		if (catalog != null) {
 			catalog.setListener(null);
+		}
+		for (Site.Request request : loading) {
+			request.cancel();
+		}
+		loading.clear();
+		pictures.clear();
+		if (loader != null) {
+			loader.shutdown();
+			loader = null;
 		}
 		super.onDestroyView();
 	}
@@ -177,7 +210,7 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 								? getString(R.string.nav_by, library.author())
 								: getString(R.string.library_by,
 										library.author(), library.line()),
-						R.drawable.ic_package));
+						R.drawable.ic_package, library.square()));
 			}
 			section(R.string.library_community, published);
 		}
@@ -191,6 +224,28 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 					answer(catalog), R.drawable.ic_search));
 		}
 		adapter.notifyDataSetChanged();
+	}
+
+	// Asks for a picture of Community once; a row without it has its sign.
+	private void want(@NonNull String url) {
+		if (catalog == null || pictures.containsKey(url)) {
+			return;
+		}
+		pictures.put(url, null);
+		if (loader == null) {
+			loader = Executors.newSingleThreadExecutor();
+		}
+		loading.add(catalog.site().on(loader).get(URI.create(url),
+				Site.Kind.PICTURE, (got, failure) -> {
+			Bitmap bitmap = got == null ? null : BitmapFactory
+					.decodeByteArray(got.bytes(), 0, got.bytes().length);
+			main.post(() -> {
+				if (bitmap != null && none != null) {
+					pictures.put(url, bitmap);
+					adapter.notifyDataSetChanged();
+				}
+			});
+		}));
 	}
 
 	private void section(int heading, @NonNull List<Row> all) {
@@ -257,23 +312,26 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 				return heading;
 			}
 			if (view == null) {
-				view = inflate(R.layout.row_preset, parent);
+				view = inflate(R.layout.row_library_pick, parent);
 			}
-			TextView title = view.findViewById(R.id.name);
-			title.setText(row.title());
-			title.setCompoundDrawablesRelativeWithIntrinsicBounds(row.icon(),
-					0, 0, 0);
-			title.setCompoundDrawablePadding(getResources()
-					.getDimensionPixelSize(R.dimen.se_margin_screen));
+			((TextView) view.findViewById(R.id.name)).setText(row.title());
+			ImageView picture = view.findViewById(R.id.picture);
+			if (row.square() != null) {
+				want(row.square());
+			}
+			Bitmap bitmap = pictures.get(row.square() != null
+					? row.square() : row.answer());
+			if (bitmap != null) {
+				picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				picture.setImageBitmap(bitmap);
+			} else {
+				picture.setScaleType(ImageView.ScaleType.CENTER);
+				picture.setImageResource(row.icon());
+			}
 			TextView rationale = view.findViewById(R.id.rationale);
 			rationale.setText(row.line());
 			rationale.setVisibility(row.line() == null ? View.GONE
 					: View.VISIBLE);
-			// Under the name, not under the sign before it.
-			Drawable sign = title.getCompoundDrawablesRelative()[0];
-			rationale.setPaddingRelative(sign == null ? 0
-					: sign.getIntrinsicWidth() +
-					title.getCompoundDrawablePadding(), 0, 0, 0);
 			return view;
 		}
 

@@ -1110,6 +1110,7 @@
 	<string name="library_call_twice">你已有 %1$s，而它在 %2$s 中是新增的</string>
 	<string name="library_comparing">正在比較 %1$s…</string>
 	<string name="library_half">%1$s 只變更了一部分：%2$s</string>
+	<string name="library_demo">%1$s 的效果</string>
 	<string name="library_community">社群 · 線上</string>
 	<string name="library_community_look">到社群看看</string>
 	<string name="library_community_none">社群中還沒有函式庫</string>

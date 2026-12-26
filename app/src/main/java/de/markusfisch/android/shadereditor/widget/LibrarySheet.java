@@ -149,6 +149,23 @@ public final class LibrarySheet {
 		return dialog;
 	}
 
+	/** Puts demo into the sheet of show(), under who it is from. */
+	public static void demo(@NonNull BottomSheetDialog dialog,
+			@NonNull View demo) {
+		LinearLayout content = dialog.findViewById(R.id.library_content);
+		int at = content.indexOfChild(content.findViewById(
+				R.id.library_from)) + 1;
+		LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+				LinearLayout.LayoutParams.MATCH_PARENT,
+				LinearLayout.LayoutParams.WRAP_CONTENT);
+		params.topMargin = content.getResources().getDimensionPixelSize(
+				R.dimen.se_margin_screen);
+		params.setMarginStart(content.getResources().getDimensionPixelSize(
+				R.dimen.se_margin_sheet));
+		params.setMarginEnd(params.getMarginStart());
+		content.addView(demo, at, params);
+	}
+
 	/**
 	 * Asks for the name of the library that functions of target go into.
 	 *

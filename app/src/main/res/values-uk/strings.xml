@@ -1228,6 +1228,7 @@
 	<string name="library_call_twice">%1$s є й у вас, а в %2$s це ім’я нове</string>
 	<string name="library_comparing">Порівняння: %1$s…</string>
 	<string name="library_half">%1$s: змінено частково: %2$s</string>
+	<string name="library_demo">Що робить %1$s</string>
 	<string name="library_community">Спільнота · у мережі</string>
 	<string name="library_community_look">Переглянути у спільноті</string>
 	<string name="library_community_none">У спільноті ще немає бібліотек</string>

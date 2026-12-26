@@ -10,6 +10,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Supplier;
 
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +26,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.LibraryDemo;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -125,7 +128,8 @@ final class LibraryPicking {
 		} else if (!name.isEmpty()) {
 			look(key, file, bundled(name),
 					activity.getString(R.string.library_official),
-					asked(key, file, name));
+					asked(key, file, name),
+					() -> LibraryDemo.bundled(activity, name));
 			return;
 		}
 		drawer.chooseLibrary((level, folder) ->
@@ -180,7 +184,8 @@ final class LibraryPicking {
 				look(key, file, library.source(), activity.getString(
 						is.licence().isEmpty() ? R.string.library_by_version
 								: R.string.library_by_licence, is.author(),
-						is.version(), is.licence()), asked);
+						is.version(), is.licence()), asked,
+						() -> LibraryDemo.published(activity, library));
 			}
 		});
 		handler.postDelayed(() -> waits = WaitDialog.show(activity,
@@ -228,7 +233,8 @@ final class LibraryPicking {
 				return new ProjectStore.Done(null);
 			}, done -> look(key, file, new LibraryAdding.Source(files[0],
 					folder, name, null, beside, unsaved),
-					folder != null ? folder.toString() : name, asked));
+					folder != null ? folder.toString() : name, asked,
+					() -> null));
 		});
 	}
 
@@ -236,7 +242,8 @@ final class LibraryPicking {
 	// one's own with nothing to choose or to know is added at once.
 	private void look(@NonNull String key, @NonNull ProjectFile file,
 			@NonNull LibraryAdding.Source source, @NonNull String from,
-			@NonNull Bundle asked) {
+			@NonNull Bundle asked,
+			@NonNull Supplier<LibraryDemo> demo) {
 		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
 		LibraryAdding.Look[] look = {null};
 		holds.projects().change(key, store -> {
@@ -280,11 +287,15 @@ final class LibraryPicking {
 				add(key, file, source, List.of(found.entry()), null);
 				return;
 			}
-			sheet.show(LibrarySheet.show(activity, source.name(), from,
-					file.getPath().getFileName(), found,
+			BottomSheetDialog dialog = LibrarySheet.show(activity,
+					source.name(), from, file.getPath().getFileName(), found,
 					chosen -> add(key, file, source, chosen, found.home()),
-					() -> drawer.remove(key, file.getProject(), found.there())),
-					asked);
+					() -> drawer.remove(key, file.getProject(), found.there()));
+			LibraryDemo runs = demo.get();
+			if (runs != null) {
+				LibrarySheet.demo(dialog, runs);
+			}
+			sheet.show(dialog, asked);
 		});
 	}
 

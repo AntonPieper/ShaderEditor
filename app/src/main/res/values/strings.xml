@@ -1167,6 +1167,7 @@
 	<string name="library_call_twice">You have %1$s too, and it is new in %2$s</string>
 	<string name="library_comparing">Comparing %1$s…</string>
 	<string name="library_half">%1$s was changed in part: %2$s</string>
+	<string name="library_demo">What %1$s does</string>
 	<string name="library_community">Community · online</string>
 	<string name="library_community_look">Look in Community</string>
 	<string name="library_community_none">There are no libraries in Community yet</string>
