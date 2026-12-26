@@ -4,6 +4,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.service.wallpaper.WallpaperService;
@@ -265,6 +266,13 @@ final class ContextEngineHost implements EngineHost {
 		return windowManager != null
 				? windowManager.getDefaultDisplay().getRotation()
 				: 0;
+	}
+
+	@Override
+	public boolean isLocked() {
+		var keyguard = (KeyguardManager) context.getSystemService(
+				Context.KEYGUARD_SERVICE);
+		return keyguard != null && keyguard.isKeyguardLocked();
 	}
 
 	@Override
