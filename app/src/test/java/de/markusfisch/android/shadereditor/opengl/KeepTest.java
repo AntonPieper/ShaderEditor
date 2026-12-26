@@ -47,6 +47,8 @@ public class KeepTest extends StateFixture {
 		private boolean unreadable;
 		private boolean bytesFail;
 		private boolean fails;
+		private Runnable onWrite = () -> {
+		};
 		private int writes;
 		private int reads;
 
@@ -74,6 +76,7 @@ public class KeepTest extends StateFixture {
 				@NonNull Map<String, KeptStore.Value> values,
 				@NonNull KeptStore.Bytes of) throws IOException {
 			++writes;
+			onWrite.run();
 			if (fails) {
 				throw new IOException("full");
 			}
@@ -617,6 +620,19 @@ public class KeepTest extends StateFixture {
 		assertEquals(1, storage.writes);
 		frame();
 		assertEquals(said.toString(), 0, count("cannot be written"));
+	}
+
+	// A build that has all it asked for says so at any moment.
+	@Test
+	public void whatIsBeingWrittenIsNotDropped() throws Exception {
+		var bytes = new byte[]{1};
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		storage.fails = true;
+		storage.onWrite = keep::done;
+		keep.take(keep.nextLook(), 0, Map.of("a\n", bytes), false);
+		settle();
+		assertArrayEquals(bytes, keep.get("a\n"));
 	}
 
 	// Also of the same picture, which has nothing to write.
