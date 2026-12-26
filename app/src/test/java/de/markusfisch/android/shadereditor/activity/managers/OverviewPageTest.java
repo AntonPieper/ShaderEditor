@@ -208,6 +208,26 @@ public class OverviewPageTest {
 		assertFalse(path.isLayoutRequested());
 	}
 
+	// Scrolled away the first row is in no window, and the page measures
+	// it: it hears every change there, not only the first.
+	@Test
+	public void theFirstRowScrolledAwayHearsEveryChange() throws IOException {
+		start(30);
+		openShader();
+		list();
+		rows().scrollToPosition(rows().getAdapter().getItemCount() - 1);
+		settle();
+		TextView note = (TextView) view(R.id.sheet_wallpaper_of);
+		assertFalse(note.isAttachedToWindow());
+		note.setVisibility(View.VISIBLE);
+		note.setText("one");
+		settle();
+		int one = note.getMeasuredHeight();
+		note.setText("one\ntwo\nthree");
+		settle();
+		assertTrue(note.getMeasuredHeight() > one);
+	}
+
 	// The head of the raised page takes a pull wherever it begins.
 	@Test
 	public void aPullFromAnywhereOnTheHeadLeadsToTheList() throws IOException {

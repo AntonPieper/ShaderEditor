@@ -785,6 +785,13 @@ public final class SheetPage extends FrameLayout {
 		}
 		pull.layout(0, begins, pull.getMeasuredWidth(),
 				begins + pull.getMeasuredHeight());
+		// Scrolled away, the first row is laid out by nobody else, and
+		// keeps asking: what asks inside it then is not heard.
+		if (!acts && !column.isAttachedToWindow()) {
+			column.layout(column.getLeft(), column.getTop(),
+					column.getLeft() + column.getMeasuredWidth(),
+					column.getTop() + column.getMeasuredHeight());
+		}
 	}
 
 	private int dp(int value) {
