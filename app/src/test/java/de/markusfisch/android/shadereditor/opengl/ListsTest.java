@@ -48,7 +48,8 @@ public class ListsTest extends StateFixture {
 	}
 
 	private static Preparation touches(String options) {
-		return prepare("main.frag", lines("#pragma se input rawTouches axes=x,y" + options,
+		return prepare("main.frag", lines("#pragma se input rawTouches" +
+						(options.isEmpty() ? " axes=x,y" : options),
 				"uniform vec4 fingers[4];", "uniform int fingersCount;",
 				"void main() { gl_FragColor = fingers[0] + " +
 						"float(fingersCount); }"));

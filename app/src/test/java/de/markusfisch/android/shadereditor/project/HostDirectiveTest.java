@@ -101,10 +101,9 @@ public class HostDirectiveTest {
 	// A word without quotes is what the engine makes; in quotes it is a file.
 	@Test
 	public void parsesTheMicrophoneWordAndItsSampling() {
-		Input bare = input("microphone");
-		assertEquals("rawMicrophone", bare.word());
-		assertNull(bare.source());
-		Input sampled = input("microphone filter=linear wrap=repeat");
+		// The name alone does this much.
+		assertError("needs no line", "se input rawMicrophone");
+		Input sampled = input("rawMicrophone filter=linear wrap=repeat");
 		assertEquals("rawMicrophone", sampled.word());
 		assertEquals(Filter.LINEAR, sampled.min());
 		assertEquals(Wrap.REPEAT, sampled.wrapT());
@@ -115,17 +114,17 @@ public class HostDirectiveTest {
 
 	@Test
 	public void theMicrophoneRefusesWhatHasNoMeaningForItAndNamesTheFix() {
-		assertError("frame= does not apply to the microphone",
+		assertError("frame= does not apply to the rawMicrophone",
 				"se input rawMicrophone frame=previous");
-		assertError("mipmap= does not apply to the microphone",
+		assertError("mipmap= does not apply to the rawMicrophone",
 				"se input rawMicrophone mipmap=linear");
 		// Whatever the value: not the error of any input.
-		assertError("frame= does not apply to the microphone",
+		assertError("frame= does not apply to the rawMicrophone",
 				"se input rawMicrophone frame=1");
-		assertError("mipmap= does not apply to the microphone",
+		assertError("mipmap= does not apply to the rawMicrophone",
 				"se input rawMicrophone mipmap=true");
-		assertEquals("sound", input("sound filter=linear").word());
-		assertError("frame= does not apply to the sound",
+		assertEquals("rawSound", input("rawSound filter=linear").word());
+		assertError("frame= does not apply to the rawSound",
 				"se input rawSound frame=previous");
 		assertError("Unknown source mic", "se input mic filter=linear");
 		assertError("write a file in quotes", "se input noise");

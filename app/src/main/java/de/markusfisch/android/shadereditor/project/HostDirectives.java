@@ -222,7 +222,12 @@ public record HostDirectives(
 				starts.add(code.length());
 				PreprocessorScan.Directive directive = here.directive();
 				if (directive != null) {
-					depth = directive.depth();
+					// A directive's depth is that of its own line.
+					depth = switch (directive.kind()) {
+						case IF, IFDEF, IFNDEF -> directive.depth() + 1;
+						case ENDIF -> directive.depth() - 1;
+						default -> directive.depth();
+					};
 				}
 				depths.add(depth - (here.guarded() ? 1 : 0));
 				code.append(directive != null || here.at().isGenerated()

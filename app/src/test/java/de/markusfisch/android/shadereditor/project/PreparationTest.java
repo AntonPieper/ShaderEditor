@@ -170,12 +170,12 @@ public class PreparationTest {
 	public void theMicrophoneInQuotesIsAFile() {
 		var quoted = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se input \"microphone\"",
+						"#pragma se input \"rawMicrophone\"",
 						"uniform sampler2D heard;",
 						MAIN)));
 		assertNull(quoted.plan());
-		assertEquals(List.of("ERROR main.frag:1 File not found: microphone " +
-				"(the microphone is read without quotes)"), messages(quoted));
+		assertEquals(List.of("ERROR main.frag:1 File not found: rawMicrophone " +
+				"(the rawMicrophone is read without quotes)"), messages(quoted));
 	}
 
 	// An #include or a sound cannot be written without them.

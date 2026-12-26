@@ -24,7 +24,7 @@ public class InsertTextureTest {
 				"#pragma se input rawMicrophone filter=linear\n" +
 				"uniform highp sampler2D samples;\n";
 		assertEquals(2, InsertTexture.readAlready(NOTES, text, edited));
-		assertEquals(5, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("microphone"),
+		assertEquals(5, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("rawMicrophone"),
 				text, edited));
 		// The same file by another way to it, and not another file.
 		assertEquals(2, InsertTexture.readAlready("#pragma se input " +
@@ -33,9 +33,13 @@ public class InsertTextureTest {
 		assertEquals(0, InsertTexture.readAlready("#pragma se input " +
 				"\"MicrophoneNotes 2.frag\"\nuniform sampler2D a;", text,
 				edited));
+		// A uniform of a raw name reads it without a line.
+		assertEquals(2, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("rawMicrophone"),
+				"precision mediump float;\nuniform sampler2D rawMicrophone;\n", edited));
 		// A comment reads nothing.
-		assertEquals(0, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("microphone"),
-				"// #pragma se input rawMicrophone filter=nearest\n", edited));
+		assertEquals(0, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("rawMicrophone"),
+				"// #pragma se input rawMicrophone filter=nearest\n" +
+				"// uniform sampler2D rawMicrophone;\n", edited));
 		assertEquals(0, InsertTexture.readAlready("uniform float time;",
 				text, edited));
 	}
@@ -43,8 +47,8 @@ public class InsertTextureTest {
 	@Test
 	public void onlyAWordNeedsNoFile() {
 		assertTrue(InsertTexture.readsAWord(
-				UniformMicrophonePageFragment.samples("microphone")));
-		assertTrue(InsertTexture.readsAWord(UniformMicrophonePageFragment.samples("sound")));
+				UniformMicrophonePageFragment.samples("rawMicrophone")));
+		assertTrue(InsertTexture.readsAWord(UniformMicrophonePageFragment.samples("rawSound")));
 		assertFalse(InsertTexture.readsAWord(
 				"#pragma se input \"noise.png\"\nuniform sampler2D a;"));
 	}

@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -61,6 +62,36 @@ public class LegacyShaderConverterTest {
 		Result result = convert(text);
 		assertEquals(text, result.shader());
 		assertTrue(result.diagnostics().isEmpty());
+	}
+
+	// A released texture may have any name: its file line says what is read.
+	@Test
+	public void aTextureOfAnEngineNameStaysATexture() {
+		for (String name : new String[]{"microphone", "playback", "sound",
+				"touches", ListWords.TOUCHES, "rawMicrophone", "rawPlayback",
+				"rawSound", "rawLight"}) {
+			Map<String, LibraryTexture> library = Map.of(name,
+					new LibraryTexture(false, 8, 8));
+			Result result = LegacyShaderConverter.convert(
+					"uniform sampler2D " + name + ";\n" +
+							"void main() { gl_FragColor = texture2D(" + name +
+							", vec2(0.0)); }\n", library::get, NAMES);
+			assertTrue(name, result.shader().contains(
+					"\"textures/" + name + ".png\""));
+			assertNotNull(name, prepare(result).plan());
+		}
+	}
+
+	@Test
+	public void ownVariablesOfOldWordsStay() {
+		String text = lines("uniform float microphone;",
+				"uniform vec4 touches[4];", "float sound = 1.0;",
+				"float playback = 2.0;",
+				"void main() { gl_FragColor = touches[0] + " +
+						"vec4(microphone, sound, playback, 1.0); }");
+		Result result = convert(text);
+		assertEquals(text, result.shader());
+		assertNotNull(prepare(result).plan());
 	}
 
 	@Test

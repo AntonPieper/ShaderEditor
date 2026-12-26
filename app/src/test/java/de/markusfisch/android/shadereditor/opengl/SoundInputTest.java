@@ -162,7 +162,8 @@ public class SoundInputTest {
 	}
 
 	private static String shader(String options) {
-		return lines("#pragma se input rawMicrophone filter=nearest" + options,
+		return lines("#pragma se input rawMicrophone" +
+						(options.isEmpty() ? " filter=nearest" : options),
 				"uniform highp sampler2D samples;", MAIN);
 	}
 
