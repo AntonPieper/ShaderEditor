@@ -419,7 +419,10 @@ final class RepoLines {
 							: Repo.branch(new File(library, repository)));
 			DrawerGit.MAIN.post(() -> {
 				READING.remove(path);
-				Line before = KNOWN.put(path, line);
+				DrawerGit on = DrawerGit.screen;
+				String shown = on != null ? on.lines.shown : null;
+				Line before = KNOWN.get(shown);
+				KNOWN.put(path, line);
 				// A folder within may show first: Push and the Community
 				// entry ask for the repository's own address.
 				if (repository != null) {
@@ -428,12 +431,13 @@ final class RepoLines {
 				if (DrawerGit.screen != null) {
 					DrawerGit.screen.community.ready(line.address());
 				}
-				// Where there was no line and is none, nothing changed.
-				// Only what shows is listed again, not what was read ahead.
-				if (!Objects.equals(before, line) && DrawerGit.screen != null &&
-						path.equals(DrawerGit.screen.lines.shown) &&
-						(before != null || repository != null)) {
-					DrawerGit.screen.host.relist();
+				// Only the line that shows matters, also where a folder
+				// within brought it. Where there was none and is none,
+				// nothing changed.
+				Line now = KNOWN.get(shown);
+				if (now != null && !now.equals(before) &&
+						(before != null || now.repository() != null)) {
+					on.host.relist();
 				}
 			});
 		});
