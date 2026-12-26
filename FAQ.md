@@ -61,6 +61,16 @@ This is system limitation.
 Android only allows one camera to be opened at a time.
 No app can use both front and back camera simultaneously.
 
+## Which time is `date`, and can a shader tell the lock screen apart?
+
+`date` and `daytime` are your local time. `uniform int utcOffset;` is how many
+seconds it is ahead of UTC, summer time included (3600 in Berlin in winter),
+so `date.w - float(utcOffset)` counts from midnight UTC, for a sun or a moon.
+
+`uniform int locked;` is 1 while the lock screen shows, so a live wallpaper can
+draw another picture there. It needs no permission. Right after unlocking with
+a fingerprint the first frames may still say 1.
+
 ## `time` uniform loses accuracy / framerate drops over time
 
 Most probably `time` is medium precision float in fragment shader.

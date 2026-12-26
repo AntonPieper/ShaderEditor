@@ -50,6 +50,18 @@ public class LegacyShaderConverterTest {
 	}
 
 	@Test
+	public void ownVariablesOfNewBuiltinNamesStay() {
+		String text = lines("float utcOffset = 1.0;",
+				"void main() {",
+				"	bool locked = utcOffset > 0.0;",
+				"	gl_FragColor = vec4(float(locked));",
+				"}");
+		Result result = convert(text);
+		assertEquals(text, result.shader());
+		assertTrue(result.diagnostics().isEmpty());
+	}
+
+	@Test
 	public void settingsCommentBecomesOptions() {
 		assertEquals(lines("#pragma se input \"textures/noise.png\"",
 						"uniform sampler2D noise;"),

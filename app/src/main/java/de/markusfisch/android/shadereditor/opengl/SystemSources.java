@@ -102,6 +102,55 @@ final class SystemSources {
 		}
 	}
 
+	// Whether the lock screen shows. Told on unlock; asked again when the
+	// screen turns on or off, as where the picture stays in sight, and
+	// when the host comes into sight.
+	static final class LockScreen implements UniformSource {
+		static final Key<LockScreen> KEY = LockScreen::new;
+
+		volatile boolean locked;
+		private EngineHost host;
+		private UniformSources sources;
+		private BroadcastReceiver receiver;
+
+		@Override
+		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			this.host = host;
+			this.sources = sources;
+			receiver = new BroadcastReceiver() {
+				@Override
+				public void onReceive(Context context, Intent intent) {
+					// Who unlocked is present, whatever the keyguard
+					// still says.
+					set(!Intent.ACTION_USER_PRESENT.equals(intent.getAction()) &&
+							host.isLocked());
+				}
+			};
+			var filter = new IntentFilter(Intent.ACTION_USER_PRESENT);
+			filter.addAction(Intent.ACTION_SCREEN_ON);
+			filter.addAction(Intent.ACTION_SCREEN_OFF);
+			host.context().registerReceiver(receiver, filter);
+			locked = host.isLocked();
+		}
+
+		@Override
+		public void stop() {
+			host.context().unregisterReceiver(receiver);
+		}
+
+		@Override
+		public void retry() {
+			set(host.isLocked());
+		}
+
+		private void set(boolean now) {
+			if (locked != now) {
+				locked = now;
+				sources.changed();
+			}
+		}
+	}
+
 	static final class Notifications implements UniformSource {
 		static final Key<Notifications> KEY = Notifications::new;
 
@@ -198,6 +247,8 @@ final class SystemSources {
 		float hour;
 		float minute;
 		float second;
+		// Seconds ahead of UTC, of the same moment as the calendar.
+		int utcOffset;
 		// The host's, or a test's.
 		@Nullable
 		private WallClock wall;
@@ -233,6 +284,7 @@ final class SystemSources {
 				hour = date.hour();
 				minute = date.minute();
 				second = date.second();
+				utcOffset = wall.utcOffset(millis);
 			}
 			// With the part of a second, in every frame, as ShaderToy's
 			// iDate has it.
