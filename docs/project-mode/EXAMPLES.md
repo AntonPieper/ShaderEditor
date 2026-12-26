@@ -121,7 +121,7 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | 31 | Wallpapers | Night city | A picture from the clock alone; a hash that gives each window its own evening | `daytime`, `offset` | N |
 | 32 | Wallpapers | Silk | A soft picture at an eighth of the size, coloured and dithered at full size | `time`, `se pass scale`, `filter=linear` | N |
 | 33 | Wallpapers | Contours | Lines equally thin on any slope, from an analytic gradient | `time` | N |
-| 34 | Touch & tilt | Zen garden | A state worth keeping, and buttons of its own that keep it; light from slopes, not heights | `se ask`, `canSave`, `orientation`, `format=rg8` | N |
+| 34 | Touch & tilt | Zen garden | A state worth keeping, and buttons of its own that keep it; light from slopes, not heights | `keep=yes`, `se ask`, `canSave`, `orientation`, `format=rg8` | N |
 | 35 | 3D | Planet | An expensive map drawn once, a cheap picture of it in every frame; sliders for its climate | `se control`, `mipmap` of a pass | N |
 | 36 | Simulations | Shoal | A thousand fish that feel each other through a coarse map, drawn by a vertex shader | `se draw` with `points` and `triangle_strip`, `copies`, `blend`, two outputs, `format=` | N |
 | 37 | Touch & tilt | Harp | A sound with a memory, and a picture that listens to it for one note a string | `se sound`, `input sound`, `soundSample`, `soundRate`, `pointers` | N |

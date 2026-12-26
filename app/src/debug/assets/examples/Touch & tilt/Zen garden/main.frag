@@ -3,8 +3,9 @@ precision highp float;
 
 /// A garden of sand that a finger rakes.
 ///
-/// Pull a finger through it; the two buttons keep the garden and bring one
-/// back. sand.frag remembers the grooves, here the light falls on them.
+/// Pull a finger through it, and find it as you left it; the two buttons
+/// save a garden and open one. sand.frag keeps the grooves, here the light
+/// falls on them.
 /// Change first: LIGHT, SAND, and the stones in garden.glsl.
 
 #pragma se pass orientation=portrait
