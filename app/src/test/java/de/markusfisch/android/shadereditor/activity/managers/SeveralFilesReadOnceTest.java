@@ -19,6 +19,8 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -104,16 +106,7 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 
 	@Test
 	public void moveAndItsUndo() {
-		actions().move(key, project, paths, Level.folder(key, "Box"));
-		work();
-		FolderChooser chooser = ReflectionHelpers.getField(drawer, "chooser");
-		chooser.browser().go(Level.folder(key, "Target"));
-		work();
-		walked = walks();
-		View use = ReflectionHelpers.getField(chooser, "use");
-		Screens.until("Move here", use::isEnabled);
-		use.performClick();
-		until("all moved", () -> in("Target") == FILES + 1 && said() != null);
+		move(paths);
 		readFewTimes();
 		assertEquals(List.of(), names());
 		undo("all back", () -> in("Box") == FILES && in("Target") == 1);
@@ -139,6 +132,65 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 		undo("all back", () -> in("Box") == FILES);
 		readFewTimes();
 		assertEquals(FILES, names().size());
+	}
+
+	// Their lines change as they move, and one save writes them all.
+	@Test
+	public void savingWhatTheMoveRewrote() throws IOException {
+		file("Box/part.glsl", "float part;\n", 1);
+		for (int i = 0; i < FILES; ++i) {
+			file("Box/s" + i + ".frag",
+					"#include \"part.glsl\"\nvoid main() {}\n", 1);
+		}
+		move(paths);
+		walked = walks();
+		// The save waits for a pause.
+		Screens.untilOnClock("all saved", () -> {
+			for (int i = 0; i < FILES; ++i) {
+				if (!text("Target/s" + i + ".frag").contains("../Box/")) {
+					return false;
+				}
+			}
+			return true;
+		});
+		readFewTimes();
+	}
+
+	@Test
+	public void filesOfManyFolders() throws IOException {
+		List<ProjectPath> spread = new ArrayList<>();
+		for (int i = 0; i < FILES; ++i) {
+			file("Box/d" + i + "/f" + i + ".frag", "void main() {}\n", 1);
+			spread.add(ProjectPath.of("Box/d" + i + "/f" + i + ".frag"));
+		}
+		walked = walks();
+		move(spread);
+		readFewTimes();
+		undo("all back", () -> in("Box/d0") == 1 && in("Target") == 1);
+		readFewTimes();
+	}
+
+	private String text(String path) {
+		try {
+			return new String(Files.readAllBytes(
+					new File(library, path).toPath()), StandardCharsets.UTF_8);
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private void move(List<ProjectPath> moved) {
+		actions().move(key, project, moved, Level.folder(key, "Box"));
+		work();
+		FolderChooser chooser = ReflectionHelpers.getField(drawer, "chooser");
+		chooser.browser().go(Level.folder(key, "Target"));
+		work();
+		walked = walks();
+		View use = ReflectionHelpers.getField(chooser, "use");
+		Screens.until("Move here", use::isEnabled);
+		use.performClick();
+		until("all moved", () -> in("Target") == moved.size() + 1 &&
+				said() != null);
 	}
 
 	@Test

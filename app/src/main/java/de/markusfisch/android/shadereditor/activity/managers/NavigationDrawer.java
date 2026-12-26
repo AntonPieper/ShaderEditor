@@ -359,6 +359,11 @@ public class NavigationDrawer implements ShaderList {
 					}
 
 					@Override
+					public void changed(@NonNull String key) {
+						reread(key);
+					}
+
+					@Override
 					public void show(@NonNull String key,
 							@NonNull ProjectPath path) {
 						host.onShowFile(key, path);
@@ -927,11 +932,11 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	/**
-	 * Takes that the file at path of the folder opened before with key
-	 * was saved here: a README orders its folder, which is listed again,
-	 * and a list in view says what was changed last.
+	 * Takes that the files at paths of the folder opened before with key
+	 * were saved here, at once: a README orders its folder, which is listed
+	 * again, and a list in view says what was changed last.
 	 */
-	public void saved(@NonNull String key, @NonNull ProjectPath path) {
+	public void saved(@NonNull String key, @NonNull Set<ProjectPath> paths) {
 		ownShader(key);
 		FolderSource folder = folder(key);
 		if (folder == null) {
@@ -939,10 +944,16 @@ public class NavigationDrawer implements ShaderList {
 		}
 		// What was changed last says so before the next opening, shown or
 		// not; it is no deed of the drawer, so nothing in view moves.
-		folder.saved(path);
-		if (Readme.is(path.getFileName())) {
-			folder.reread(Item.Place.file(key, path.toString()).level());
-		} else if (panel.isShown()) {
+		folder.saved(paths);
+		boolean others = false;
+		for (ProjectPath path : paths) {
+			if (Readme.is(path.getFileName())) {
+				folder.reread(Item.Place.file(key, path.toString()).level());
+			} else {
+				others = true;
+			}
+		}
+		if (others && panel.isShown()) {
 			reread();
 		}
 	}
