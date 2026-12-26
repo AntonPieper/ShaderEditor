@@ -40,8 +40,12 @@ public final class SignInsFragment extends Fragment {
 			Executors.newSingleThreadExecutor();
 	private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+	private static final String ASKED = "asked";
+
 	private ViewGroup list;
 	private AlertDialog dialog;
+	// The button whose question is open, as it is spoken, or null.
+	private String asked;
 	private Logins logins;
 	private HostKeys hosts;
 
@@ -56,11 +60,18 @@ public final class SignInsFragment extends Fragment {
 		View view = inflater.inflate(R.layout.fragment_git_sign_ins,
 				container, false);
 		list = view.findViewById(R.id.git_sign_ins);
+		asked = state != null ? state.getString(ASKED) : null;
 		Context context = requireContext();
 		logins = Logins.in(context);
 		hosts = new HostKeys(new File(userHome(context), "known_hosts"));
 		load();
 		return view;
+	}
+
+	@Override
+	public void onSaveInstanceState(@NonNull Bundle state) {
+		super.onSaveInstanceState(state);
+		state.putString(ASKED, asked);
 	}
 
 	@Override
@@ -125,8 +136,11 @@ public final class SignInsFragment extends Fragment {
 			// github.com/owner/name, or user@host:port/path.
 			int slash = repository.indexOf('/');
 			String name = repository.substring(slash + 1);
-			String forge = forge(repository.substring(
-					repository.lastIndexOf('@', slash) + 1, slash));
+			String place = repository.substring(0, slash);
+			// Two users of a host have a key each: told apart by the user,
+			// except git, which is what all are at most hosts.
+			String forge = forge(place.startsWith("git@")
+					? place.substring("git@".length()) : place);
 			row(name, forge, R.string.delete, () -> ask(
 					getString(R.string.git_delete_key_title, name),
 					getString(R.string.git_delete_key_message, forge),
@@ -144,13 +158,16 @@ public final class SignInsFragment extends Fragment {
 		}
 		for (HostKeys.Known host : kept.hosts) {
 			row(host.host(), host.fingerprint(), R.string.git_forget,
-					() -> change(() -> {
+					() -> {
+						asked = null;
+						change(() -> {
 						try {
 							hosts.forget(host.host());
 						} catch (IOException e) {
 							// Then it is listed still.
 						}
-					}));
+						});
+					});
 		}
 		if (list.getChildCount() == 0) {
 			((TextView) add(R.layout.git_sign_ins_row)
@@ -183,8 +200,17 @@ public final class SignInsFragment extends Fragment {
 		TextView button = row.findViewById(R.id.git_row_action);
 		button.setText(action);
 		// Alone, the word would not say of what.
-		button.setContentDescription(getString(action) + ", " + title);
-		button.setOnClickListener(v -> tapped.run());
+		String spoken = getString(action) + ", " + title +
+				(detail.contains("@") ? ", " + detail : "");
+		button.setContentDescription(spoken);
+		button.setOnClickListener(v -> {
+			asked = spoken;
+			tapped.run();
+		});
+		// Its question was open when the screen turned.
+		if (spoken.equals(asked)) {
+			tapped.run();
+		}
 	}
 
 	private void ask(String title, String message, @StringRes int go,
@@ -194,6 +220,12 @@ public final class SignInsFragment extends Fragment {
 				.setMessage(message)
 				.setNegativeButton(android.R.string.cancel, null)
 				.setPositiveButton(go, (d, which) -> change(removes))
+				// Not where the screen goes: that dialog keeps the question.
+				.setOnDismissListener(d -> {
+					if (list != null) {
+						asked = null;
+					}
+				})
 				.show();
 	}
 

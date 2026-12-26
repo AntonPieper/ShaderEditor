@@ -62,12 +62,18 @@ final class HostKeys implements HostKeyRepository {
 		List<Known> known = new ArrayList<>();
 		try {
 			for (String line : lines()) {
-				if (!OWN.contains(line)) {
-					String[] parts = line.split(" ");
-					known.add(new Known(parts[0], fingerprintOf(parts[2])));
+				String[] parts = line.split(" ");
+				// A line that is none hides no other.
+				if (!OWN.contains(line) && parts.length == 3) {
+					try {
+						known.add(new Known(parts[0],
+								fingerprintOf(parts[2])));
+					} catch (IllegalArgumentException e) {
+						// Not a key.
+					}
 				}
 			}
-		} catch (IOException | RuntimeException e) {
+		} catch (IOException e) {
 			// Nothing to list; connecting says what is wrong.
 		}
 		return known;

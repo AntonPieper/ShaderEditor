@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
+import android.app.Dialog;
 import android.content.DialogInterface;
 import android.os.Looper;
 import android.view.View;
@@ -22,10 +23,12 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -147,6 +150,47 @@ public class SignInsScreenTest {
 		assertTrue(button.getRight() <= row.getWidth());
 		assertTrue(row.getWidth() <= list.getWidth());
 		assertTrue(row.findViewById(R.id.git_row_title).getWidth() > 0);
+	}
+
+	@Test
+	public void twoUsersOfAHostAreToldApart() throws Exception {
+		PhoneKey.of("anna@git.example.org/~/sky");
+		PhoneKey.of("bob@git.example.org/~/sky");
+		open();
+		until("listed", () -> texts().contains("bob@git.example.org"));
+		assertNotNull(action("Löschen, ~/sky, anna@git.example.org"));
+		assertNotNull(action("Löschen, ~/sky, bob@git.example.org"));
+	}
+
+	@Test
+	public void theQuestionStaysOverATurn() throws Exception {
+		keepOneOfEach();
+		ActivityController<SignInsActivity> controller =
+				screens.build(SignInsActivity.class).setup();
+		activity = controller.get();
+		until("listed", () -> texts().contains("GitHub"));
+		action("Abmelden, GitHub").performClick();
+		shadowOf(Looper.getMainLooper()).idle();
+		Dialog first = ShadowDialog.getLatestDialog();
+		controller.recreate();
+		activity = controller.get();
+		until("asked again", () -> ShadowDialog.getLatestDialog() != first &&
+				ShadowDialog.getLatestDialog().isShowing());
+		assertEquals("Von GitHub abmelden?", String.valueOf(shadowOf(
+				(AlertDialog) ShadowDialog.getLatestDialog()).getTitle()));
+		assertNotNull(logins.of("https://github.com"));
+	}
+
+	@Test
+	public void aLineThatIsNoKeyHidesNoHost() throws Exception {
+		keepOneOfEach();
+		File file = new File(SignInsFragment.userHome(
+				RuntimeEnvironment.getApplication()), "known_hosts");
+		List<String> lines = new ArrayList<>(Files.readAllLines(file.toPath()));
+		lines.add(0, "");
+		lines.add(1, "host ssh-ed25519 !!!");
+		Files.write(file.toPath(), lines);
+		assertEquals(1, hosts.known().size());
 	}
 
 	@Test
