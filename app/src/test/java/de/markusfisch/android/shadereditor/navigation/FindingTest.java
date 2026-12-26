@@ -369,6 +369,31 @@ public class FindingTest {
 		assertEquals(List.of(), names(finding, "wasser"));
 	}
 
+	@Test
+	public void twoShadersOfOneNameKeepTheirOwnTagsAndSentences() {
+		Finding finding = new Finding(words());
+		Finding.Root explore = root(true, false);
+		finding.add(explore, Others.row("mira/A/Tide", "Tide", "by mira",
+				true, false), "mira", "Slow waves", List.of("seagull"));
+		finding.add(explore, Others.row("mira/B/Tide", "Tide", "by mira",
+				true, false), "mira", "", List.of());
+
+		for (String query : List.of("seagull", "waves")) {
+			List<Row> rows = finding.find(query, 10, Map.of()).sections()
+					.get(0).rows();
+			assertEquals(1, rows.size());
+			assertEquals("mira/A/Tide", Others.id(rows.get(0).key()));
+		}
+	}
+
+	@Test
+	public void aWideBlankPartsWordsToo() {
+		assertEquals(List.of("水", "夜"), Finding.words("\u3000水\u3000 夜\u00a0"));
+		assertEquals(List.of(), Finding.words("\u3000"));
+		assertEquals(List.of("Rain"), names(explore("a/Rain/main.frag"),
+				"\u3000rain", "Examples"));
+	}
+
 	// A search looks through a place from its row, whose key therefore
 	// begins that of every file found there. Only the row itself is drawn
 	// as a place's row, which shows what no file has.
