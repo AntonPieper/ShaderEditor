@@ -98,16 +98,18 @@ final class ContentsReader {
 	}
 
 	/**
-	 * The file at path was saved here at time: what is known changes at
+	 * The files at paths were saved here at time: what is known changes at
 	 * once, from the last walk, without a new one (a pass over what it
 	 * listed; of storage only a manifest that was saved is read); done is
 	 * called then. Nothing is known before a walk ended: the walk to come
-	 * sees the file.
+	 * sees the files.
 	 */
-	void touch(@NonNull OpenProject project, @NonNull String path, long time,
-			@NonNull Runnable done) {
-		kept.touched.put(path, time);
-		kept.named.remove(path);
+	void touch(@NonNull OpenProject project, @NonNull Set<String> paths,
+			long time, @NonNull Runnable done) {
+		for (String path : paths) {
+			kept.touched.put(path, time);
+			kept.named.remove(path);
+		}
 		List<OpenProject.Item> had = kept.items;
 		if (had == null) {
 			return;
