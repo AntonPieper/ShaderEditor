@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import org.eclipse.jgit.api.Git;
@@ -120,7 +121,8 @@ final class Merge {
 	 * @param author who commits, "" if unknown
 	 */
 	record Look(Tip phone, Tip there, List<Conflict> conflicts,
-			List<String> merged, String message, Changes.Author author) {
+			List<String> merged, String message, Changes.Author author,
+			@Nullable String branch, @Nullable String into) {
 		/** The first file to be decided in the editor, or null. */
 		Conflict next() {
 			for (Conflict conflict : conflicts) {
@@ -184,6 +186,8 @@ final class Merge {
 	// In a repository's folder, the files of the merge that somebody typed in
 	// before it got to write them: without marks, but not decided.
 	private static final String TYPED = "MERGE_TYPED";
+	// And the branch being merged, where it is one of this phone.
+	static final String BRANCH = "MERGE_BRANCH";
 
 	// The last one: a look, a choice and a commit ask for the same.
 	private static Plan last;
@@ -303,7 +307,7 @@ final class Merge {
 	private static void forget(Repository repository) {
 		// Without the first there is no merge.
 		for (String name : List.of(Constants.MERGE_HEAD, Constants.MERGE_MSG,
-				"MERGE_MODE", "AUTO_MERGE", TYPED)) {
+				"MERGE_MODE", "AUTO_MERGE", TYPED, BRANCH)) {
 			new File(repository.getDirectory(), name).delete();
 		}
 	}
@@ -535,9 +539,19 @@ final class Merge {
 						id(is), is != null, 0, false, true));
 			}
 		}
+		File named = new File(repository.getDirectory(), BRANCH);
+		String[] written = named.isFile()
+				? new String(Files.readAllBytes(named.toPath()),
+						StandardCharsets.UTF_8).split("\n", 2)
+				: new String[0];
+		String branch = written.length == 2 &&
+				written[0].equals(plan.there().name())
+				? written[1]
+				: null;
 		return new Look(tip(repository, plan.head()),
 				tip(repository, plan.there()), conflicts, merged,
-				message(repository), Changes.author());
+				message(repository), Changes.author(), branch,
+				branch != null ? repository.getBranch() : null);
 	}
 
 	private static ObjectId id(DirCacheEntry file) {
@@ -651,7 +665,7 @@ final class Merge {
 						(side.mode() == FileMode.SYMLINK);
 	}
 
-	private static boolean same(DirCacheEntry file, DirCacheEntry other) {
+	static boolean same(DirCacheEntry file, DirCacheEntry other) {
 		return file == null || other == null
 				? file == other
 				: file.getObjectId().equals(other.getObjectId()) &&
@@ -1178,7 +1192,7 @@ final class Merge {
 
 	// The files at paths that the folder has, as git add reads them; their
 	// content goes into into, unless that is null.
-	private static Map<String, DirCacheEntry> disk(Repository repository,
+	static Map<String, DirCacheEntry> disk(Repository repository,
 			Set<String> paths, ObjectInserter into)
 			throws IOException, Repo.Failure {
 		Map<String, DirCacheEntry> files = new HashMap<>();
@@ -1221,7 +1235,7 @@ final class Merge {
 
 	// Make the files at paths what to has there, whose attributes are those
 	// of tree; each is there whole or not at all.
-	private static void write(Repository repository, Set<String> paths,
+	static void write(Repository repository, Set<String> paths,
 			DirCache to, ObjectId tree, ObjectReader reader)
 			throws IOException {
 		File top = repository.getWorkTree();
@@ -1233,12 +1247,14 @@ final class Merge {
 				continue;
 			}
 			File file = new File(top, path);
-			if (!file.isDirectory() || Files.isSymbolicLink(file.toPath())) {
-				Files.deleteIfExists(file.toPath());
+			// Not there also where its folder is a file by now.
+			if (Files.isSymbolicLink(file.toPath()) ||
+					file.exists() && !file.isDirectory()) {
+				Files.delete(file.toPath());
 			}
 			// Folders go with their last file, as Git has none that are empty.
 			for (File up = file.getParentFile(); !Objects.equals(up, top) &&
-					up.delete(); ) {
+					up.isDirectory() && up.delete(); ) {
 				up = up.getParentFile();
 			}
 		}

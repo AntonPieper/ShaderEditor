@@ -1,6 +1,7 @@
 // Takes a row of numbers or a picture apart into waves, and puts it back
 // together. Change the waves in between, and a wide blur costs as much as
-// a narrow one.
+// a narrow one. It needs #version 300 es in the first line of your shader.
+// What to transform you write in fftInput; a pass with `steps` runs fft.
 //
 // This is the fast Fourier transform; you need not know how it works.
 // What goes in: one function you write, fftInput(at), the numbers at a pixel.
@@ -39,6 +40,9 @@
 
 #ifndef LIB_FFT_GLSL
 #define LIB_FFT_GLSL
+
+// An older shader builds with this in it, but has none of it.
+#if __VERSION__ >= 300
 
 /// You write this one: what stands at a pixel before the transform.
 vec4 fftInput(ivec2 at);
@@ -86,4 +90,5 @@ vec4 fft(sampler2D before, ivec2 at, ivec2 size, int step, float way) {
 	return sum;
 }
 
+#endif
 #endif

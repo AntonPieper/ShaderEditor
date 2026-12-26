@@ -649,6 +649,7 @@
 	<string name="file_read_only_add">%s лише для читання. Збережіть копію, щоб додати це.</string>
 	<string name="copy_not_saved">Копію не збережено: %s</string>
 	<string name="copy_saved">Копію збережено</string>
+	<string name="copy_name">%s копія</string>
 	<string name="copy_kept">Ці файли вже були у вашій бібліотеці й лишилися як є. Копія використовує їх, а не файли прикладу:%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>
 	<string name="shadertoy_not_imported">Не імпортовано з ShaderToy: %s</string>
@@ -1241,6 +1242,9 @@
 	<string name="library_call_twice">%1$s є й у вас, а в %2$s це ім’я нове</string>
 	<string name="library_comparing">Порівняння: %1$s…</string>
 	<string name="library_half">%1$s: змінено частково: %2$s</string>
+	<string name="library_demo">Що робить %1$s</string>
+	<string name="library_demo_live">Працює</string>
+	<string name="library_demo_touch">Працює · торкніться</string>
 	<string name="library_community">Спільнота · у мережі</string>
 	<string name="library_community_look">Переглянути у спільноті</string>
 	<string name="library_community_none">У спільноті ще немає бібліотек</string>
@@ -1250,6 +1254,7 @@
 	<string name="library_versions">автор: %1$s · версія %2$d → версія %3$d</string>
 	<string name="library_look_update">Перевірити оновлення</string>
 	<string name="library_update">Оновити %1$s</string>
+	<string name="library_looks">Після цього шейдер може виглядати інакше.</string>
 	<string name="library_up_to_date">%1$s: новішої версії немає</string>
 	<string name="library_is_version">%1$s: тепер версія %2$d</string>
 	<string name="library_older">%1$s залишається у версії %2$d. Є версія %3$d</string>
