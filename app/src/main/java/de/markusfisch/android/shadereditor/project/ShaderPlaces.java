@@ -70,9 +70,8 @@ final class ShaderPlaces implements PictureStore.Follower {
 	}
 
 	private static boolean name(File place, ProjectPath shader) {
-		File path = new File(place, PATH);
-		return StateFile.remove(path) &&
-				StateFile.replace(path, bytes(shader));
+		// Never without a path: nothing would follow with it.
+		return StateFile.replace(new File(place, PATH), bytes(shader));
 	}
 
 	private static ProjectPath shader(File place) {

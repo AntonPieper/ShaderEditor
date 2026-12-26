@@ -19,19 +19,32 @@ public record FunctionDoc(int at, String before) {
 	private static final String MARK = "/// ";
 
 	/**
-	 * How to describe the function of symbols that from to to is in, or
-	 * whose name it is in when named; null for none.
+	 * How to describe the function of symbols that from to to is in, or in
+	 * whose doc comment, or whose name it is in when named; null for none.
 	 */
 	public static FunctionDoc of(List<Knowledge.Symbol> symbols, Text text,
 			int from, int to, boolean named) {
+		// The first function after to, whose comment may hold from to to.
+		int next = Integer.MAX_VALUE;
 		for (Knowledge.Symbol symbol : symbols) {
-			if (symbol.kind() == Knowledge.Kind.FUNCTION &&
-					(named ? symbol.start() : symbol.from()) <= from &&
+			if (symbol.kind() != Knowledge.Kind.FUNCTION) {
+				continue;
+			}
+			if ((named ? symbol.start() : symbol.from()) <= from &&
 					to <= (named ? symbol.end() : symbol.to())) {
 				return above(text, symbol.from());
 			}
+			if (symbol.from() >= to) {
+				next = Math.min(next, symbol.from());
+			}
 		}
-		return null;
+		if (named || next == Integer.MAX_VALUE) {
+			return null;
+		}
+		int[] comment = comment(text, next);
+		return comment != null && comment[0] <= from && to <= comment[1]
+				? above(text, next)
+				: null;
 	}
 
 	/**

@@ -93,6 +93,34 @@ public class FunctionDocTest {
 		assertNull(of(text, text.indexOf(" b"), false));
 	}
 
+	@Test
+	public void theCaretInTheCommentIsInTheFunctionBelow() {
+		for (String text : new String[]{
+				"float a;\n/// Ei|ns\nfloat f() {}\n",
+				"/// Eins\n/// |\nfloat f() {}\n",
+				"/// |\nfloat f() {}\nfloat g() {}\n",
+				"/**\n * Ei|ns\n */\nfloat f() {}\n",
+				"/** Ei|ns */ float f() {}\n",
+				"/// Ei|ns\n// Plain\nfloat f() {}\n"}) {
+			int at = text.indexOf('|');
+			String source = text.substring(0, at) + text.substring(at + 1);
+			FunctionDoc doc = of(source, at, false);
+			assertNotNull(text, doc);
+			assertNull(text, doc.before());
+			// A name that is chosen is not in a comment.
+			assertNull(text, of(source, at, true));
+		}
+		for (String text : new String[]{
+				"/// Of the f|ile\n\nfloat f() {}\n",
+				"/// a|\nfloat b;\nfloat f() {}\n",
+				"/// a\n// Pl|ain\nfloat f() {}\n",
+				"// Pl|ain\nfloat f() {}\n"}) {
+			int at = text.indexOf('|');
+			String source = text.substring(0, at) + text.substring(at + 1);
+			assertNull(text, of(source, at, false));
+		}
+	}
+
 	private static String described(String below) {
 		Knowledge.Symbol symbol = FunctionDoc.described(FunctionDoc.head(
 				Text.of("/// a\n" + below), 0));

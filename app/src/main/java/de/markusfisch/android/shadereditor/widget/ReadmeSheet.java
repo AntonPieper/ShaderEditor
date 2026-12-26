@@ -5,6 +5,8 @@ import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewTreeObserver;
+import android.view.Window;
 import android.widget.Button;
 
 import androidx.annotation.NonNull;
@@ -18,6 +20,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.io.IOException;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
@@ -156,6 +159,29 @@ public final class ReadmeSheet {
 	@Nullable
 	public Bundle save() {
 		return dialog.isShowing() ? dialog.onSaveInstanceState() : null;
+	}
+
+	/**
+	 * Let it come whole and without an entry animation, as it was there
+	 * before: its first frame waits for the page, without which it would
+	 * stand low with its name alone and jump up.
+	 */
+	public void standAtOnce() {
+		Window window = Objects.requireNonNull(dialog.getWindow());
+		window.setWindowAnimations(R.style.Animation_ShaderEditor_SheetStands);
+		View decor = window.getDecorView();
+		decor.getViewTreeObserver().addOnPreDrawListener(
+				new ViewTreeObserver.OnPreDrawListener() {
+			@Override
+			public boolean onPreDraw() {
+				// A page that was read has a row at least.
+				if (page.getAdapter().getItemCount() == 0) {
+					return false;
+				}
+				decor.getViewTreeObserver().removeOnPreDrawListener(this);
+				return true;
+			}
+		});
 	}
 
 	/** Shows it as it was saved. */

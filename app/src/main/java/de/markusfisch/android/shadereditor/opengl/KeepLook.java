@@ -149,7 +149,8 @@ final class KeepLook {
 
 	// The same at once, waiting for the GPU but for what pasts, read of the
 	// same frame, have. All of it or nothing: what is kept is of one frame.
-	void now(@NonNull List<Part> parts, @NonNull Keep keep,
+	// False for nothing.
+	boolean now(@NonNull List<Part> parts, @NonNull Keep keep,
 			@Nullable List<ShaderState.Past> pasts, boolean needed) {
 		int era = keep.era();
 		var found = new LinkedHashMap<String, byte[]>();
@@ -161,16 +162,17 @@ final class KeepLook {
 							part.level, part.format);
 				}
 				if (texels == null) {
-					return;
+					return false;
 				}
 				found.put(part.name, texels);
 			}
 		} catch (OutOfMemoryError e) {
-			return;
+			return false;
 		}
 		if (!found.isEmpty()) {
 			keep.take(keep.nextLook(), era, found, needed);
 		}
+		return true;
 	}
 
 	@Nullable

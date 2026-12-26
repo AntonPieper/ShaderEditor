@@ -169,6 +169,11 @@ public final class Holdings {
 		return shown;
 	}
 
+	/** Shows as many as before the end of the process. */
+	public void showAtLeast(int before) {
+		shown = Math.max(shown, before);
+	}
+
 	/** Shows one page more of all shaders. */
 	public void more() {
 		shown += Latest.PAGE;

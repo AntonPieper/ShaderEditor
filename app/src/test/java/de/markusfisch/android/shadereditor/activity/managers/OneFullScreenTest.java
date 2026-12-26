@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -44,8 +45,10 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.Message;
 
@@ -73,6 +76,13 @@ public class OneFullScreenTest {
 				const float SIZE = 0.5;
 				void main() {
 					gl_FragColor = vec4(SIZE);
+				}
+				""");
+		write(new File(folder, "more.frag"), """
+				#pragma se control min=0 max=1
+				const float MORE = 0.5;
+				void main() {
+					gl_FragColor = vec4(MORE);
 				}
 				""");
 		screen = screens.build(MainActivity.class).setup();
@@ -309,17 +319,104 @@ public class OneFullScreenTest {
 	}
 
 	@Test
-	public void aTurnKeepsFullScreenAndClosesTheControls() {
+	public void aTurnKeepsFullScreenAndTheControls() {
 		button().performClick();
 		view(R.id.full_screen_foot_adjust).performClick();
+		for (int i = 0; i < 2; ++i) {
+			screen.recreate();
+			work();
+			assertTrue(fullScreen().isActive());
+			assertTrue(view(R.id.control_panel).isShown());
+			assertFalse(isBarShown());
+		}
+		view(R.id.control_done).performClick();
+		assertTrue(isBarShown());
 		screen.recreate();
 		work();
-		assertTrue(fullScreen().isActive());
 		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
-		assertTrue(isBarShown());
 		fullScreen().end();
 		assertTrue(editor().isCodeVisible());
 		assertButton(true);
+	}
+
+	// Two turns at once, too: the second comes before the first build.
+	@Test
+	public void aTurnKeepsTheControlsWithWhatWasMoved() {
+		adjust();
+		Adjusting before = adjusting();
+		Control control = before.controls().get(0);
+		before.move(control, new double[]{.75});
+		screen.recreate();
+		screen.recreate();
+		until("the controls again", () ->
+				view(R.id.control_panel).isShown());
+		assertEquals(.75, adjusting().value(control)[0], 0);
+		assertFalse(editor().isCodeVisible());
+		view(R.id.control_done).performClick();
+		assertTrue(editor().isCodeVisible());
+	}
+
+	@Test
+	public void anotherFileAfterTheTurnHasNoControlsOpen() {
+		adjust();
+		screen.recreate();
+		open("plain.frag");
+		open("controls.frag");
+		until("Adjust offered", this::offersAdjust);
+		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
+		assertTrue(editor().isCodeVisible());
+	}
+
+	// The turn's own panel waits for a build: another file's build is not it.
+	@Test
+	public void theControlsOfAnotherFileDoNotOpenForThoseOfATurn() {
+		screen.recreate();
+		Screens.awaitFirstFile(screen);
+		ReflectionHelpers.setField(field(screen.get(), "screen"), "adjusts",
+				true);
+		open("more.frag");
+		until("Adjust offered", this::offersAdjust);
+		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
+	}
+
+	// As under a question of the system's: paused, and not stopped.
+	@Test
+	public void aTurnWhilePausedKeepsTheControls() {
+		adjust();
+		screen.pause();
+		screen.recreate();
+		screen.resume();
+		until("the controls again", () ->
+				view(R.id.control_panel).isShown());
+		assertFalse(editor().isCodeVisible());
+	}
+
+	// A new model, as after the end of the process.
+	@Test
+	public void theEndOfTheProcessClosesTheControls() {
+		adjust();
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state).destroy();
+		screen = screens.build(MainActivity.class).create(state).start()
+				.restoreInstanceState(state).postCreate(state).resume()
+				.visible();
+		Screens.awaitFirstFile(screen);
+		until("Adjust offered", this::offersAdjust);
+		work();
+		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
+		assertTrue(editor().isCodeVisible());
+	}
+
+	private void adjust() {
+		ReflectionHelpers.callInstanceMethod(
+				ReflectionHelpers.<Object>getField(screen.get(), "screen"),
+				"openAdjust");
+		work();
+		assertTrue(view(R.id.control_panel).isShown());
+	}
+
+	private Adjusting adjusting() {
+		return field(field(screen.get(), "screen"), "adjusting");
 	}
 
 	private void assertButton(boolean code) {

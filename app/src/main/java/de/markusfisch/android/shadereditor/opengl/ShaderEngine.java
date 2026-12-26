@@ -1286,7 +1286,10 @@ public final class ShaderEngine {
 		if (keep != null && (build.drewKept() || look.isBusy()) &&
 				build.hasTargets()) {
 			look.drop();
-			look.now(build.looksAt(), keep, pasts, needed);
+			if (!look.now(build.looksAt(), keep, pasts, needed)) {
+				build.missedKept();
+				keep.missed();
+			}
 		}
 	}
 
