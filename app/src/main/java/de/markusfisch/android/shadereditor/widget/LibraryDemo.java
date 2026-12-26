@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
@@ -60,9 +61,10 @@ public final class LibraryDemo extends FrameLayout
 	private static final String MAIN = ProjectManifest.MAIN.toString();
 	// Frames a second: enough to see, and the sheet stays smooth.
 	private static final int LIMIT = 30;
+	private static final long TOO_SLOW_MILLIS = 2000;
 	private static final Pattern ASKS = Pattern.compile(
-			"\\s*uniform\\b[^;/]*\\b(cameraBack|cameraFront|micAmplitude|" +
-			"notificationCount|lastNotificationTime)\\b.*");
+			"\\b(cameraBack|cameraFront|micAmplitude|" +
+			"notificationCount|lastNotificationTime)\\b");
 	private static final ExecutorService PREPARER =
 			Executors.newSingleThreadExecutor();
 
@@ -75,7 +77,9 @@ public final class LibraryDemo extends FrameLayout
 	@Nullable
 	private TextView live;
 	private boolean started;
-	private int slow;
+	// Runs once it was too slow for as long as TOO_SLOW_MILLIS.
+	private final Runnable tooSlow = this::stop;
+	private boolean slow;
 
 	private LibraryDemo(@NonNull Activity activity, @NonNull String name,
 			@Nullable Bitmap bitmap, @NonNull ProjectFiles files,
@@ -84,7 +88,9 @@ public final class LibraryDemo extends FrameLayout
 		this.files = files;
 		this.entry = entry;
 		picture = new ImageView(activity);
-		picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		// The short side of either is the height, as it is where the demo
+		// runs: what it shows stays in its place when it starts.
+		picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		picture.setImageBitmap(bitmap);
 		picture.setContentDescription(
 				activity.getString(R.string.library_demo, name));
@@ -152,9 +158,14 @@ public final class LibraryDemo extends FrameLayout
 		};
 	}
 
-	// Whether running plan would ask for something.
+	// Whether running plan would ask for something, or be heard: one only
+	// looks. A name in any code line counts, as a uniform is declared in more
+	// ways than one.
 	@VisibleForTesting
 	static boolean asks(@NonNull RenderPlan plan) {
+		if (plan.sound() != null) {
+			return true;
+		}
 		for (RenderPlan.Pass pass : plan.passes()) {
 			for (RenderPlan.Input input : pass.inputs()) {
 				RenderPlan.Source source = input.source();
@@ -167,10 +178,9 @@ public final class LibraryDemo extends FrameLayout
 			}
 		}
 		for (RenderPlan.Program program : plan.allPrograms()) {
-			for (String line : program.lines()) {
-				if (ASKS.matcher(line).matches()) {
-					return true;
-				}
+			if (ASKS.matcher(PreprocessorScan.code(String.join("\n",
+					program.lines()))).find()) {
+				return true;
 			}
 		}
 		return false;
@@ -215,6 +225,8 @@ public final class LibraryDemo extends FrameLayout
 
 	@Override
 	public void onPause(@NonNull LifecycleOwner owner) {
+		// It is measured anew when it goes on.
+		rate(0);
 		if (shader != null) {
 			shader.onPause();
 		}
@@ -229,7 +241,8 @@ public final class LibraryDemo extends FrameLayout
 
 	// A finger on the demo is the demo's, not the sheet's.
 	@SuppressLint("ClickableViewAccessibility")
-	private void run(@NonNull Preparation preparation) {
+	@VisibleForTesting
+	void run(@NonNull Preparation preparation) {
 		ShaderView view = new ShaderView(getContext());
 		view.setOnTouchListener((v, event) -> {
 			if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -246,12 +259,9 @@ public final class LibraryDemo extends FrameLayout
 
 			@Override
 			public void onFramesPerSecond(int fps) {
-				// Two seconds in a row under half the limit: a still
-				// picture says more.
 				main.post(() -> {
-					slow = fps > 0 && fps < LIMIT / 2 ? slow + 1 : 0;
-					if (slow == 2) {
-						stop();
+					if (shader == view) {
+						rate(fps);
 					}
 				});
 			}
@@ -274,6 +284,21 @@ public final class LibraryDemo extends FrameLayout
 		addView(view, 0);
 		view.setPlan(preparation, 1f);
 		lifecycle(true);
+	}
+
+	// Told only when it changes, and 0 where nothing draws. Under half the
+	// limit for two seconds, a still picture says more.
+	@VisibleForTesting
+	void rate(int fps) {
+		boolean slow = fps > 0 && fps < LIMIT / 2;
+		if (slow != this.slow) {
+			this.slow = slow;
+			if (slow) {
+				main.postDelayed(tooSlow, TOO_SLOW_MILLIS);
+			} else {
+				main.removeCallbacks(tooSlow);
+			}
+		}
 	}
 
 	// Says that what is seen runs, and where it reads a finger, that it
@@ -300,8 +325,14 @@ public final class LibraryDemo extends FrameLayout
 		addView(live, params);
 	}
 
+	@VisibleForTesting
+	boolean runs() {
+		return shader != null;
+	}
+
 	// The picture stands again.
 	private void stop() {
+		main.removeCallbacks(tooSlow);
 		if (shader == null) {
 			return;
 		}

@@ -98,7 +98,7 @@ public final class Index {
 	/**
 	 * library/&lt;author&gt;/&lt;name&gt;.json; needs: the id of each library it
 	 * needs, by the folder it has in lib/; demo: whether its main.frag
-	 * passed the site's checks, and picture is the one of it, or null.
+	 * passed the site's checks, and picture is the square one of it, or null.
 	 */
 	public record Library(String id, String name, String author,
 			String licence, int version, Zip zip, Map<String, String> needs,
@@ -217,7 +217,7 @@ public final class Index {
 				clean(text(entry.get("author")), NAME),
 				clean(text(entry.get("licence")), NAME), version, zip, needs,
 				(name + "/main.frag").equals(text(entry.get("demo"))),
-				inside(site, address(entry.get("picture"))));
+				inside(site, address(entry.get("square"))));
 	}
 
 	// An id whose two parts can be names of folders, or null.
