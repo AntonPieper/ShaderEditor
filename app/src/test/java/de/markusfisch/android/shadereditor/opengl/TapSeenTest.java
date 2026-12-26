@@ -125,6 +125,17 @@ public class TapSeenTest extends StateFixture {
 		assertFingers("main");
 	}
 
+	// As on a low battery: it is not drawn for a touch.
+	@Test
+	public void aWallpaperThatStandsKeepsNoTap() {
+		show(shader(""), 2);
+		engine.setStands(true);
+		tap(2, 1);
+		engine.setStands(false);
+		frame();
+		assertFingers("main");
+	}
+
 	// A sound is made from the fingers down, at its own pace.
 	@Test
 	public void theSoundHasNoLiftedFinger() {

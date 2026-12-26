@@ -391,8 +391,11 @@ public class ShaderView extends GLSurfaceView {
 				pointers[p++] = event.getTouchMajor(i);
 			}
 		}
+		// A palm that Android rejects beside other fingers was no touch.
+		boolean told = lifted >= 0 &&
+				(event.getFlags() & MotionEvent.FLAG_CANCELED) == 0;
 		return new Touch(event.getActionMasked(), pointers, count,
-				lifted < 0 ? null : new float[]{event.getX(lifted),
+				!told ? null : new float[]{event.getX(lifted),
 						event.getY(lifted), event.getTouchMajor(lifted)});
 	}
 

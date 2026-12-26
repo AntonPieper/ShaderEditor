@@ -1548,7 +1548,9 @@ public final class ShaderEngine {
 		// A picture that stands does not see a touch, so it asks nothing.
 		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
 				framed);
-		if (paused || !asking && !reads.contains(Change.TOUCH)) {
+		// Also a wallpaper that stands draws none, unless it rests.
+		if (paused || stands && !rests() ||
+				!asking && !reads.contains(Change.TOUCH)) {
 			// No frame comes for it: what another shader, or this one
 			// played again, draws later has no tap of long ago.
 			inputs.release();
