@@ -71,6 +71,15 @@ so `date.w - float(utcOffset)` counts from midnight UTC, for a sun or a moon.
 draw another picture there. It needs no permission. Right after unlocking with
 a fingerprint the first frames may still say 1.
 
+## How does a shader know whether the camera or the microphone brought something new?
+
+Declare `uniform int cameraBackCount;` (or `cameraFrontCount`), and beside
+`#pragma se input microphone` above `uniform highp sampler2D samples;` a
+`uniform int samplesCount;`. Each says how much is new since the file was drawn
+last: pictures of the camera, samples of the sound. It is 0 where nothing is
+new and -1 where there is no camera or microphone, or no permission. So a
+motion detector compares pictures only when a new one came.
+
 ## `time` uniform loses accuracy / framerate drops over time
 
 Most probably `time` is medium precision float in fragment shader.

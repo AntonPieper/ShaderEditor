@@ -171,6 +171,8 @@
 	<string name="power_connected">1 bei angeschlossenem Ladekabel, sonst 0</string>
 	<string name="wallpaper_offset">Versatz des Hintergrundbilds von 0.0 bis 1.0</string>
 	<string name="previous_frame">Der letzte Frame dieses Shaders, für Feedback</string>
+	<string name="camera_back_count">Neue Bilder der Rückkamera seit dem letzten Zeichnen, -1 ohne sie</string>
+	<string name="camera_front_count">Neue Bilder der Frontkamera seit dem letzten Zeichnen, -1 ohne sie</string>
 	<string name="camera_back">Rückkamera</string>
 	<string name="camera_front">Frontkamera</string>
 	<string name="camera_addent">Summand zur Texturkoordinate der Kamera, siehe auch cameraOrientation</string>

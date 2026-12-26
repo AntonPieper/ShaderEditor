@@ -8,9 +8,11 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // The uniforms of a program that a line asks for, the touches or a sensor,
-// as entries of its table (SPEC 3.2.1).
+// and the counts of what is new in samples and camera pictures, as entries
+// of its table, each with where this file is (SPEC 3.2.1).
 final class AskedUniforms {
 	private AskedUniforms() {
 	}
@@ -19,11 +21,10 @@ final class AskedUniforms {
 	// program give them.
 	@NonNull
 	static List<UniformDef> table(@NonNull List<HostDirective.Ask> asks,
+			@NonNull List<RenderPlan.Input> inputs,
 			@NonNull Map<String, GlUniform> reflected) {
-		if (asks.isEmpty()) {
-			return UniformTable.BUILTINS;
-		}
 		var table = new ArrayList<>(UniformTable.BUILTINS);
+		addCounts(table, inputs, reflected);
 		var done = new ArrayList<String>();
 		for (var ask : asks) {
 			var slot = reflected.get(ask.uniform());
@@ -38,6 +39,99 @@ final class AskedUniforms {
 			add(table, ask, most);
 		}
 		return table;
+	}
+
+	private static void addCounts(@NonNull List<UniformDef> table,
+			@NonNull List<RenderPlan.Input> inputs,
+			@NonNull Map<String, GlUniform> reflected) {
+		for (int i = 0; i < table.size(); ++i) {
+			String name = table.get(i).getName();
+			if ((name.equals(UniformTable.CAMERA_BACK_COUNT) ||
+					name.equals(UniformTable.CAMERA_FRONT_COUNT)) &&
+					reflected.containsKey(name)) {
+				table.set(i, counted(name, CameraSource.KEY, 1));
+			}
+		}
+		for (var input : inputs) {
+			if (input.source().kind() != RenderPlan.Source.Kind.WORD) {
+				continue;
+			}
+			String word = input.source().word();
+			boolean playback = HostDirective.PLAYBACK.equals(word);
+			String name = input.uniform() + "Count";
+			// A builtin of that name stays what it is.
+			if ((playback || HostDirective.MICROPHONE.equals(word)) &&
+					reflected.containsKey(name) && !has(table, name)) {
+				table.add(counted(name, playback
+						? SystemSources.Microphone.PLAYBACK
+						: SystemSources.Microphone.KEY, SoundTexture.SIZE));
+			}
+		}
+	}
+
+	private static boolean has(@NonNull List<UniformDef> table,
+			@NonNull String name) {
+		for (var uniform : table) {
+			if (uniform.getName().equals(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// most is what a file that begins is told of at most.
+	@NonNull
+	private static <S extends Counted> UniformDef counted(@NonNull String name,
+			@NonNull UniformSource.Key<S> key, int most) {
+		var count = new Count(name, most);
+		return UniformDef.<S>asked(name, GlslType.INT, 0, key,
+				(source, in, out) -> out.setInt(count.read(source, in, out)),
+				Change.ALWAYS);
+	}
+
+	// How many are new to one file, by the rules of a list.
+	private static final class Count {
+		private final String name;
+		private final int most;
+		private long seen;
+		private boolean knows;
+		private int count;
+		// The count of the first run of the frame.
+		private int given;
+		private long done;
+
+		private Count(@NonNull String name, int most) {
+			this.name = name;
+			this.most = most;
+		}
+
+		private int read(@NonNull Counted source, @NonNull FrameInputs in,
+				@NonNull UniformOutput out) {
+			if (done == in.write) {
+				return count;
+			}
+			done = in.write;
+			var mode = out.lists();
+			if (mode == UniformOutput.Lists.LAST) {
+				return count;
+			}
+			boolean lacks = source.lacks(name);
+			// The first run of a frame has them, also once more.
+			if (in.again && !in.begins || !in.first) {
+				return count = lacks ? -1 : in.first ? given : 0;
+			}
+			long total = source.total();
+			boolean goesOn = knows && !in.begins && in.frame != 0 &&
+					total >= seen;
+			long fresh = goesOn ? total - seen : Math.min(total, most);
+			count = lacks ? -1 : (int) Math.min(fresh, Integer.MAX_VALUE);
+			given = count;
+			if (mode == UniformOutput.Lists.TAKE) {
+				seen = total;
+				knows = !in.begins;
+			}
+			return count;
+		}
 	}
 
 	// The array and the count, which are worked out once per write.

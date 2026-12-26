@@ -164,6 +164,8 @@
 	<string name="power_connected">電源連接狀態（充電中為 1，否則為 0）</string>
 	<string name="wallpaper_offset">桌布偏移量 (0.0 到 1.0)</string>
 	<string name="previous_frame">此著色器的上一個影格，用於回饋</string>
+	<string name="camera_back_count">自上次繪製以來後置鏡頭的新畫面數，無法使用時為 -1</string>
+	<string name="camera_front_count">自上次繪製以來前置鏡頭的新畫面數，無法使用時為 -1</string>
 	<string name="camera_back">後置鏡頭</string>
 	<string name="camera_front">前置鏡頭</string>
 	<string name="camera_addent">鏡頭紋理座標增量</string>

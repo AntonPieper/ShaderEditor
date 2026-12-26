@@ -9,7 +9,7 @@ import androidx.camera.core.CameraSelector;
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.project.Said;
 
-final class CameraSource implements UniformSource {
+final class CameraSource implements Counted {
 	// The texture the camera streams into, for the camera sampler of
 	// this name.
 	record Binding(@NonNull String sampler, @NonNull GlExternalTexture texture) {
@@ -37,6 +37,8 @@ final class CameraSource implements UniformSource {
 	private boolean failed;
 	// Paused, it runs until it gave a picture.
 	private boolean wanted;
+	// Pictures that came into the texture.
+	private long pictures;
 	// What was said of a camera that could not be had, while it holds.
 	@Nullable
 	private Said warning;
@@ -77,6 +79,9 @@ final class CameraSource implements UniformSource {
 					listener.setResting(true);
 				}
 			}
+			if (listener.takeFresh()) {
+				++pictures;
+			}
 			// Stays: a camera that rests gave the numbers of its picture.
 			open |= listener.getOrientation(orientation, addent);
 			seen |= open;
@@ -98,6 +103,23 @@ final class CameraSource implements UniformSource {
 				warning = failure;
 			}
 		}
+	}
+
+	@Override
+	public long total() {
+		return pictures;
+	}
+
+	// Only one camera is open. One that rests is there all the same.
+	@Override
+	public boolean lacks(@NonNull String name) {
+		var binding = sources.getCameraBinding();
+		String sampler = name.equals(UniformTable.CAMERA_FRONT_COUNT)
+				? UniformTable.CAMERA_FRONT
+				: UniformTable.CAMERA_BACK;
+		return host.cameraOwner() == null || failed || binding == null ||
+				!sampler.equals(binding.sampler()) ||
+				!seen && listener != null && !listener.hasPermission();
 	}
 
 	private void takeBackWarning() {

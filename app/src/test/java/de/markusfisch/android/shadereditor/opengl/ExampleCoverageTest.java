@@ -42,6 +42,8 @@ public class ExampleCoverageTest {
 				+ "not turned with the screen and from the game rotation vector, "
 				+ "whose north is arbitrary; rotationMatrix already falls back to it");
 		EXEMPT.put("runtime", "new from upstream; a wallpaper example follows separately");
+		EXEMPT.put("cameraBackCount", "the Back camera shows what is there; "
+				+ "Mirror reads cameraFrontCount");
 		EXEMPT.put("locked", "no example looks different on the lock screen");
 		EXEMPT.put("utcOffset", "the Moon of pocket-shaders reads it");
 		EXEMPT.put("wallpaper", "takes the place of canSave with the rewrite "

@@ -20,7 +20,8 @@ public class ChangeTest {
 	private static final Map<Change, Set<String>> TABLE = Map.of(
 			Change.ALWAYS, Set.of("runtime",
 					"frame", "frameRate", "backbuffer",
-					"cameraBack", "cameraFront", "cameraOrientation",
+					"cameraBack", "cameraFront", "cameraBackCount",
+					"cameraFrontCount", "cameraOrientation",
 					"cameraAddent", "micAmplitude", "soundSample", "gravity", "linear",
 					"gyroscope", "magnetic", "rotationVector",
 					"rotationMatrix", "orientation", "inclinationMatrix",

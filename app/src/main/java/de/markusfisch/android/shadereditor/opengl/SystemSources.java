@@ -347,8 +347,7 @@ final class SystemSources {
 		}
 	}
 
-	static final class Microphone implements UniformSource,
-			SoundTexture.Samples {
+	static final class Microphone implements Counted, SoundTexture.Samples {
 		static final Key<Microphone> KEY = () -> new Microphone(false);
 		// What the phone plays, the same samples from elsewhere.
 		static final Key<Microphone> PLAYBACK = () -> new Microphone(true);
@@ -356,6 +355,8 @@ final class SystemSources {
 		private final boolean playback;
 		boolean recording;
 		float amplitude;
+		// Samples appended, those of the texture where one was made.
+		private long total;
 		private final float[] sample = new float[1];
 		@Nullable
 		private MicInputListener listener;
@@ -467,9 +468,22 @@ final class SystemSources {
 				java.util.Arrays.fill(left, 0f);
 			} else {
 				taken = listener.ring().newest(left);
+				total = taken;
 			}
 			System.arraycopy(left, 0, right, 0, left.length);
 			return taken;
+		}
+
+		@Override
+		public long total() {
+			return total;
+		}
+
+		// Not while it rests: then it is there and brings nothing new.
+		@Override
+		public boolean lacks(@NonNull String name) {
+			return !recording && (listener == null ||
+					listener.failedToOpen() || !listener.isAllowed());
 		}
 
 		@Override
@@ -482,6 +496,9 @@ final class SystemSources {
 				sources.warn(Said.Kind.PLAYBACK_UNAVAILABLE);
 			}
 			recording = listener != null && listener.isRecording();
+			if (listener != null) {
+				total = listener.ring().written();
+			}
 			if (recording) {
 				listener.sample.read(sample);
 				amplitude = sample[0];

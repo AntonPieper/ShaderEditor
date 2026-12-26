@@ -172,6 +172,8 @@
 	<string name="power_connected">1, коли кабель живлення підключено, 0 в іншому випадку</string>
 	<string name="wallpaper_offset">Зміщення шпалер від 0,0 до 1,0</string>
 	<string name="previous_frame">Останній кадр цього шейдера, для зворотного зв\'язку</string>
+	<string name="camera_back_count">Нові кадри задньої камери з минулого малювання, -1 без неї</string>
+	<string name="camera_front_count">Нові кадри передньої камери з минулого малювання, -1 без неї</string>
 	<string name="camera_back">Задня камера</string>
 	<string name="camera_front">Фронтальна камера</string>
 	<string name="camera_addent">Доданок до координати текстури камери, див. також орієнтацію камери</string>

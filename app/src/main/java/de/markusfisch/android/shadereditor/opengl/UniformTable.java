@@ -39,6 +39,8 @@ public final class UniformTable {
 	public static final String BACKBUFFER = "backbuffer";
 	static final String CAMERA_BACK = "cameraBack";
 	static final String CAMERA_FRONT = "cameraFront";
+	static final String CAMERA_BACK_COUNT = "cameraBackCount";
+	static final String CAMERA_FRONT_COUNT = "cameraFrontCount";
 
 	public static final List<UniformDef> BUILTINS = List.of(
 			uniform("time", FLOAT, R.string.time_in_seconds_since_load,
@@ -213,6 +215,11 @@ public final class UniformTable {
 							out.setVec2(camera.addent[0], camera.addent[1]);
 						}
 					}),
+			// Each program that reads one gets its own, see AskedUniforms.
+			declaration(CAMERA_BACK_COUNT, INT,
+					R.string.camera_back_count, CameraSource.KEY),
+			declaration(CAMERA_FRONT_COUNT, INT,
+					R.string.camera_front_count, CameraSource.KEY),
 			declaration(BACKBUFFER, SAMPLER_2D,
 					R.string.previous_frame, null),
 			declaration(CAMERA_BACK, SAMPLER_EXTERNAL_OES,

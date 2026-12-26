@@ -307,12 +307,12 @@ inactive 4
 off 0 0 0
 on 53 1
 end
-case examples/Touch_&_tilt/Mirror/main.frag#0 40d339cf6c59d533
+case examples/Touch_&_tilt/Mirror/main.frag#0 e7e282a5c91143b0
 clean
-active 0-3,7-48
+active 0-3,7-45
 inactive 5
 off 0 0 0
-on 47 1
+on 44 1
 end
 case examples/Touch_&_tilt/Notifications/main.frag#0 6ba97ca58a71b398
 clean

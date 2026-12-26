@@ -164,6 +164,8 @@
 	<string name="power_connected">电源连接状态（充电为 1，否则为 0）</string>
 	<string name="wallpaper_offset">壁纸偏移量 (0.0 到 1.0)</string>
 	<string name="previous_frame">此着色器的上一帧，用于反馈</string>
+	<string name="camera_back_count">上次绘制以来后置摄像头的新画面数，无法使用时为 -1</string>
+	<string name="camera_front_count">上次绘制以来前置摄像头的新画面数，无法使用时为 -1</string>
 	<string name="camera_back">后置摄像头</string>
 	<string name="camera_front">前置摄像头</string>
 	<string name="camera_addent">摄像头纹理坐标增量</string>
