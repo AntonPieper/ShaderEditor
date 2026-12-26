@@ -194,6 +194,18 @@ public class LibraryPassTest {
 	}
 
 	@Test
+	public void anIncludeMayAskForAList() {
+		PassGraph graph = discover(files()
+				.put("main.frag", "#include \"pen.glsl\"\n" +
+						"#include \"pen.glsl\"\n" + MAIN)
+				.put("pen.glsl", "#ifndef PEN\n#define PEN\n" +
+						"#pragma se input touches\n" +
+						"uniform vec4 pen[8];\n#endif"));
+		assertEquals(List.of(), graph.diagnostics);
+		assertEquals(1, graph.entry.source.asks().size());
+	}
+
+	@Test
 	public void theUsersOwnNameIsToldAtTheInclude() {
 		PassGraph graph = discover(touch(files()
 				.put("main.frag", "#pragma se input self frame=previous\n" +

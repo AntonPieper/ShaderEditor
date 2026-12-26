@@ -390,7 +390,10 @@ public record HostDirectives(
 					return false;
 				}
 			}
-			asks.add(asked);
+			// Of a file included twice, once.
+			if (!asks.contains(asked)) {
+				asks.add(asked);
+			}
 			return true;
 		}
 
