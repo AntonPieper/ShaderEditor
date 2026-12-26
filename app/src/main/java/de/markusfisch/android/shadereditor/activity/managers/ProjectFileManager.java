@@ -220,6 +220,7 @@ public final class ProjectFileManager {
 	private ProjectFile file;
 	// What the editor took the file as when it was last given it.
 	private ShaderLanguage shownAs;
+	private boolean shownWithPicture;
 	// What changed outside the app, once made.
 	@Nullable
 	private View bar;
@@ -633,20 +634,27 @@ public final class ProjectFileManager {
 		}
 		OpenProject project = shown.getProject();
 		Document document = project.document(shown.getPath());
-		if (document != null &&
-				project.language(shown.getPath()) != shownAs) {
+		if (document == null) {
+			return;
+		}
+		boolean picture = project.changesPicture(shown.getPath());
+		if (project.language(shown.getPath()) != shownAs) {
 			endTuning(true);
 			shownAs = project.language(shown.getPath());
 			// The text stays shown, with its marks and Find.
 			editor.setSyntax(project.syntax(shown.getPath()));
-			listener.onLanguage();
+		} else if (picture == shownWithPicture) {
+			return;
 		}
+		shownWithPicture = picture;
+		listener.onLanguage();
 	}
 
 	private void showInEditor(@NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Document document,
 			@Nullable int[] scroll) {
 		shownAs = project.language(path);
+		shownWithPicture = project.changesPicture(path);
 		editor.showDocument(document, project.syntax(path),
 				project.scope(path, UniformTable.builtins()), scroll,
 				holds.projects().isLibrary(key) &&

@@ -7,12 +7,14 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import androidx.appcompat.app.AlertDialog;
 import android.widget.ListView;
 import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.animation.ValueAnimator;
+import android.graphics.drawable.Drawable;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Looper;
@@ -938,6 +940,57 @@ public class BarFrameTest {
 		say("Text");
 		marks = field(editor().findableCode(), "marks");
 		assertEquals(Severity.ERROR, marks.severity(0));
+	}
+
+	// The ground of the code, none where the shader is seen behind it.
+	private Drawable ground() {
+		Object frame = field(field(screen.get(), "screen"), "frame");
+		View layout = field(field(frame, "code"), "layout");
+		return layout.getBackground();
+	}
+
+	@Test
+	public void aRenderedPageIsOpaqueAlsoWhereTheShaderReadsItsFile()
+			throws IOException {
+		write(new File(libraryFolder(), "reads.frag"), reading("notes.md"));
+		tapped("reads.frag");
+		assertEquals(ProjectPath.of("reads.frag"), project().running());
+		open("notes.md");
+		until("the text over the picture", () -> ground() == null);
+		assertEquals(text(R.string.markdown_show_rendered), state());
+		view(R.id.bar_state).performClick();
+		settle();
+		assertNotNull(ground());
+		view(R.id.bar_state).performClick();
+		until("the text over the picture again", () -> ground() == null);
+	}
+
+	@Test
+	public void theGroundFollowsWhetherTheShaderReadsATextFile()
+			throws IOException {
+		write(new File(libraryFolder(), "reads.frag"), reading("words.txt"));
+		tapped("reads.frag");
+		assertEquals(ProjectPath.of("reads.frag"), project().running());
+		open("words.txt");
+		until("the picture behind the text", () -> ground() == null);
+
+		// Another shader runs, which does not read it; the text stays shown.
+		project().runThisFile(ProjectPath.of("other.frag"));
+		until("the ground back", () -> ground() != null);
+	}
+
+	private static File libraryFolder() {
+		return ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+	}
+
+	private static String reading(String file) {
+		return "#version 300 es\nprecision mediump float;\n" +
+				"precision highp usampler2D;\n" +
+				"#pragma se input \"" + file + "\" as=text\n" +
+				"uniform highp usampler2D a;\nout vec4 color;\n" +
+				"void main() { " +
+				"color = vec4(texelFetch(a, ivec2(0), 0)); }\n";
 	}
 
 	private OpenProject project() {
