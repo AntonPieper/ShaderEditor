@@ -845,43 +845,46 @@ public final class Repo {
 		if (logins == null) {
 			return;
 		}
-		try (Repository repository = new RepositoryBuilder()
-				.setGitDir(new File(folder, Constants.DOT_GIT))
-				.setMustExist(true).build()) {
-			StoredConfig config = repository.getConfig();
-			boolean changed = false;
-			for (String key : List.of("url", "pushurl")) {
-				String[] urls = config.getStringList(
-						ConfigConstants.CONFIG_REMOTE_SECTION,
-						Constants.DEFAULT_REMOTE_NAME, key);
-				boolean some = false;
-				for (int i = 0; i < urls.length; ++i) {
-					Address.Taken taken = Address.takeOut(urls[i]);
-					Login login = taken.login();
-					if (login == null || login.secret == null ||
-							!overHttps(urls[i])) {
-						continue;
+		// It saves the config.
+		synchronized (writing(new File(folder, Constants.DOT_GIT))) {
+			try (Repository repository = new RepositoryBuilder()
+					.setGitDir(new File(folder, Constants.DOT_GIT))
+					.setMustExist(true).build()) {
+				StoredConfig config = repository.getConfig();
+				boolean changed = false;
+				for (String key : List.of("url", "pushurl")) {
+					String[] urls = config.getStringList(
+							ConfigConstants.CONFIG_REMOTE_SECTION,
+							Constants.DEFAULT_REMOTE_NAME, key);
+					boolean some = false;
+					for (int i = 0; i < urls.length; ++i) {
+						Address.Taken taken = Address.takeOut(urls[i]);
+						Login login = taken.login();
+						if (login == null || login.secret == null ||
+								!overHttps(urls[i])) {
+							continue;
+						}
+						if (logins.of(login.origin) == null) {
+							logins.keep(login);
+						}
+						if (logins.of(login.origin) != null) {
+							urls[i] = taken.text();
+							some = true;
+						}
 					}
-					if (logins.of(login.origin) == null) {
-						logins.keep(login);
-					}
-					if (logins.of(login.origin) != null) {
-						urls[i] = taken.text();
-						some = true;
+					if (some) {
+						config.setStringList(ConfigConstants.CONFIG_REMOTE_SECTION,
+								Constants.DEFAULT_REMOTE_NAME, key,
+								Arrays.asList(urls));
+						changed = true;
 					}
 				}
-				if (some) {
-					config.setStringList(ConfigConstants.CONFIG_REMOTE_SECTION,
-							Constants.DEFAULT_REMOTE_NAME, key,
-							Arrays.asList(urls));
-					changed = true;
+				if (changed) {
+					config.save();
 				}
+			} catch (IOException | RuntimeException e) {
+				// Not a repository: the caller says so.
 			}
-			if (changed) {
-				config.save();
-			}
-		} catch (IOException | RuntimeException e) {
-			// Not a repository: the caller says so.
 		}
 	}
 
@@ -900,8 +903,14 @@ public final class Repo {
 	 * deleted under it, deletes the file it was writing, HEAD with it.
 	 */
 	static Object writing(File directory) {
-		return WRITING.computeIfAbsent(directory.getAbsoluteFile(),
-				f -> new Object());
+		// One monitor by every path: the app's folder is behind a link.
+		File key;
+		try {
+			key = directory.getCanonicalFile();
+		} catch (IOException e) {
+			key = directory.getAbsoluteFile();
+		}
+		return WRITING.computeIfAbsent(key, f -> new Object());
 	}
 
 	/**
@@ -1007,6 +1016,7 @@ public final class Repo {
 	static boolean finish(File folder) throws Failure {
 		synchronized (writing(new File(folder, Constants.DOT_GIT))) {
 			try (Git git = Changes.open(folder)) {
+				unlockOwn(git.getRepository().getDirectory());
 				ObjectId cut = pulling(git.getRepository());
 				return cut != null && advance(git, cut).isEmpty();
 			} catch (IOException | GitAPIException | RuntimeException |

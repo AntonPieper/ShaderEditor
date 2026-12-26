@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -362,6 +363,40 @@ public class BranchesTest {
 		}
 		beside.join();
 		assertFalse(new File(git, "HEAD.lock").exists());
+	}
+
+	// On a phone the app's folder is reached through a link.
+	@Test
+	public void aRepositoryHasOneMonitorByEveryPath() throws Exception {
+		File link = new File(temporary.getRoot(), "link");
+		Files.createSymbolicLink(link.toPath(), sky.toPath());
+
+		assertSame(Repo.writing(new File(sky, ".git")),
+				Repo.writing(new File(link, ".git")));
+	}
+
+	@Test
+	public void aPullKilledWithItsLockLeftDoesNotStopTheNextLook()
+			throws Exception {
+		write(".git/HEAD.lock", "");
+		write(".git/index.lock", "");
+
+		assertFalse(Repo.finish(sky));
+		assertFalse(new File(sky, ".git/HEAD.lock").exists());
+	}
+
+	@Test
+	public void aNewBranchKeepsCommitsOnNoneBesideAChangeCutShort()
+			throws Exception {
+		git(sky, "checkout", "-q", "--detach");
+		cutShort();
+		git(sky, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q",
+				"--allow-empty", "-m", "on no branch");
+		String commit = git(sky, "rev-parse", "HEAD");
+
+		assertTrue(Branches.create(sky, "kept").done());
+
+		assertEquals(commit, git(sky, "rev-parse", "kept"));
 	}
 
 	@Test

@@ -172,7 +172,8 @@ final class Branches {
 			try (Git git = Changes.open(folder)) {
 				Repository repository = git.getRepository();
 				Changed pending = finishBoth(git);
-				if (!pending.done()) {
+				// A new branch is what keeps commits that are on none.
+				if (!pending.done() && !pending.wouldLose()) {
 					return pending;
 				}
 				Changes.keepWhole(repository);
@@ -311,7 +312,8 @@ final class Branches {
 	private static Changed stopped(File folder, List<String> inTheWay) {
 		boolean listed;
 		try {
-			listed = Changes.look(folder, Set.of()).files().stream()
+			// A change cut short refuses Commit.
+			listed = !unfinished(folder) && Changes.look(folder, Set.of()).files().stream()
 					.map(Changes.Change::path).collect(Collectors.toSet())
 					.containsAll(inTheWay);
 		} catch (Repo.Failure e) {
