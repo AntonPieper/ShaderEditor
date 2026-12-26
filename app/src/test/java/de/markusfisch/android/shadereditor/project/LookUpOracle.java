@@ -178,11 +178,21 @@ public final class LookUpOracle {
 				String code = text.substring(lineStart, Math.max(lineStart,
 						text.indexOf('\n', lineStart))).trim();
 				count(definition.why() == OneText.Why.NO_NAME ||
-						code.matches("#\\s*(pragma\\b|include\\b.*\"[^\"]*" + word +
-						").*")
+						code.matches("#\\s*(pragma\\b|include\\b.*[\"<][^\">]*" +
+						word + ").*")
 						? "no name to go to (a comment or a path): only Look up answers"
+						// As the other GLSL version's line of a library:
+						// Go to definition says why it goes nowhere.
+						: definition.why() == OneText.Why.NOT_COMPILED
+						? "not compiled: only Look up answers"
 						: "defect: only Look up has a declaration, " +
 						definition.why(), where);
+			} else if (!place.file().equals(path) &&
+					isPrototype(text, look) &&
+					place.code().contains(word + "(")) {
+				// Look up shows the declaration here, with what it says
+				// of it; Go to definition goes to the body.
+				count("include: a declaration here, the body elsewhere", where);
 			} else if (!place.file().equals(path)) {
 				// Look up asks what the file sees of the others.
 				List<Knowledge.Symbol> field = GlslSyntax.field(reading,
@@ -245,6 +255,17 @@ public final class LookUpOracle {
 	}
 
 	// Whether symbol is named at place of text.
+	// Whether what Look up shows is a function of this text without a body.
+	private static boolean isPrototype(String text,
+			List<Knowledge.Symbol> look) {
+		if (look.isEmpty() || look.get(0).file() != null) {
+			return false;
+		}
+		int end = text.indexOf(';', look.get(0).start());
+		int body = text.indexOf('{', look.get(0).start());
+		return end >= 0 && (body < 0 || end < body);
+	}
+
 	private static boolean at(String text, BuiltTrees.Place place,
 			Knowledge.Symbol symbol) {
 		int start = 0;

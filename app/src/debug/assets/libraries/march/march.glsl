@@ -1,6 +1,6 @@
 // Solids from a distance function: give `float map(vec3 p)`, the distance
 // from p to your nearest surface, and this finds, lights and shades it.
-//   #include <march/march.glsl>
+//   include <march/march.glsl> (a # line)
 //   float map(vec3 p) { return length(p) - 1.0; }
 //
 // From the example Still life of ShaderEditor, MIT licence. Normal, shadow
@@ -10,7 +10,7 @@
 #ifndef LIB_MARCH_GLSL
 #define LIB_MARCH_GLSL
 
-// The most steps of a ray; #define another number before the #include.
+// The most steps of a ray; #define another number before including this.
 #ifndef MARCH_STEPS
 #define MARCH_STEPS 48
 #endif

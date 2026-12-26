@@ -4,7 +4,7 @@
 //   uniform sampler2D scene;
 //   #pragma se input self filter=linear
 //   uniform sampler2D self;
-//   #include <glow/glowing.glsl>
+//   include <glow/glowing.glsl> (a # line)
 //   void main() { gl_FragColor = glowing(scene, self, 0.45, 0.85, 0.2); }
 // It has the uniforms it needs: do not declare those again in that file.
 //
@@ -22,12 +22,10 @@
 #include "glow.glsl"
 
 #ifdef GL_FRAGMENT_PRECISION_HIGH
-#define GLOW_HIGH highp
-#else
-#define GLOW_HIGH mediump
+precision highp float;
 #endif
 
-uniform GLOW_HIGH vec2 resolution; // size of this pass's picture
+uniform vec2 resolution; // size of this pass's picture
 
 /// The pixel this pass draws, `scale=0.0625 steps=3`.
 /// @param self this pass, `#pragma se input self filter=linear`
@@ -35,8 +33,8 @@ uniform GLOW_HIGH vec2 resolution; // size of this pass's picture
 /// @param full what is brighter than this glows whole
 /// @param reach how far the glow goes; 1 is the short side of the screen
 vec4 glowing(sampler2D scene, sampler2D self, float from, float full,
-		GLOW_HIGH float reach) {
-	GLOW_HIGH vec2 uv = gl_FragCoord.xy / resolution;
+		float reach) {
+	vec2 uv = gl_FragCoord.xy / resolution;
 	// 1/4: this picture holds what is bright; 1/2: blurred to the sides too.
 	float held = GLOW_READ(self, uv).a;
 	bool sides = abs(held - 0.25) < 0.1;
@@ -46,14 +44,14 @@ vec4 glowing(sampler2D scene, sampler2D self, float from, float full,
 		// pixel stands for, so that a small light does not flicker.
 		for (int y = 0; y < 4; ++y) {
 			for (int x = 0; x < 4; ++x) {
-				GLOW_HIGH vec2 to = (vec2(float(x), float(y)) - 1.5) / 4.0;
+				vec2 to = (vec2(float(x), float(y)) - 1.5) / 4.0;
 				vec3 c = GLOW_READ(scene, (gl_FragCoord.xy + to) / resolution).rgb;
 				sum += c * smoothstep(from, full, max(c.r, max(c.g, c.b)));
 			}
 		}
 		return vec4(sqrt(sum / 16.0), 0.25);
 	}
-	GLOW_HIGH vec2 way = (sides ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * reach
+	vec2 way = (sides ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * reach
 		* min(resolution.x, resolution.y) / resolution;
 	float total = 0.0;
 	for (int i = -8; i <= 8; ++i) {
