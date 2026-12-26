@@ -14,11 +14,14 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.CompoundButton;
 import android.widget.Switch;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.preference.PreferenceManager;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -104,8 +107,20 @@ public class SoundSwitchTest {
 				"#pragma se sound \"strings.frag\"\nvoid main() {}\n");
 		write(new File(folder, "Harp/strings.frag"), "void main() {}\n");
 		write(new File(folder, "other.frag"), "void main() {}\n");
+		// Its one control is in the file of its sound.
+		new File(folder, "Knob").mkdirs();
+		write(new File(folder, "Knob/main.frag"),
+				"#pragma se sound \"knob.frag\"\nvoid main() {}\n");
+		write(new File(folder, "Knob/knob.frag"), """
+				#pragma se control min=0 max=1
+				const float SIZE = 0.5;
+				void main() {
+					gl_FragColor = vec4(SIZE);
+				}
+				""");
 		write(new File(folder, "notes.md"), "# Notes\n");
 		volume(5);
+		letOut(true);
 		// As the manifest of androidx.core gives it before Android 13.
 		var app = RuntimeEnvironment.getApplication();
 		Shadows.shadowOf(app).grantPermissions(app.getPackageName() +
@@ -138,6 +153,212 @@ public class SoundSwitchTest {
 		sounds(true);
 		assertTrue(shows(R.id.bar_sound));
 		assertSilent();
+	}
+
+	@Test
+	public void withControlsTheBarHasAdjustAloneAndThePanelTheSwitchFirst() {
+		open("Knob/main.frag");
+		sounds(true);
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		assertFalse(shows(R.id.bar_sound));
+		assertEquals(sound(R.string.state_off), heardSaid());
+		view(R.id.bar_adjust).performClick();
+		settle();
+		CompoundButton sound = screen.get().findViewById(R.id.control_sound);
+		assertTrue(sound.isShown());
+		assertFalse(sound.isChecked());
+		ViewGroup list = screen.get().findViewById(R.id.control_list);
+		assertEquals(view(R.id.control_sound_row), list.getChildAt(0));
+		assertEquals(2, list.getChildCount());
+		sound.performClick();
+		settle();
+		assertTrue(audible());
+		// Reset all is for the controls.
+		view(R.id.control_reset).performClick();
+		settle();
+		assertTrue(audible());
+		assertTrue(sound.isChecked());
+		view(R.id.control_done).performClick();
+		settle();
+		assertFalse(shows(R.id.bar_sound));
+		assertEquals(sound(R.string.state_on), heardSaid());
+		// What takes the sound shows in the panel and on the sign.
+		view(R.id.bar_adjust).performClick();
+		listener().onSilenced(Loss.APP);
+		settle();
+		assertFalse(sound.isChecked());
+		assertEquals(sound(R.string.state_off), heardSaid());
+		assertEquals(text(R.string.sound_off_app), words(message()));
+		sounds(false);
+		assertNull(heardSaid());
+	}
+
+	@Test
+	public void untilOneWasLetOutEachOpenedShaderSaysOnceThatItHasASound() {
+		letOut(false);
+		for (String name : new String[]{"Harp/main.frag", "Knob/main.frag"}) {
+			open("other.frag");
+			assertNull(message());
+			open(name);
+			assertNull(message());
+			sounds(true);
+			assertEquals(text(R.string.sound_there), words(message()));
+			assertFalse(audible());
+			message().dismiss();
+			settle();
+			// An edit is the same shader.
+			sounds(true);
+			assertNull(message());
+		}
+		open("Harp/main.frag");
+		sounds(true);
+		message().getView().findViewById(com.google.android.material.R.id
+				.snackbar_action).performClick();
+		settle();
+		assertHeard();
+		assertNull(message());
+		open("Knob/main.frag");
+		sounds(true);
+		assertNull(message());
+		assertFalse(audible());
+	}
+
+	@Test
+	public void theSwitchItselfTakesThatMessageAwayForGood() {
+		letOut(false);
+		reopen();
+		sounds(true);
+		tap();
+		assertHeard();
+		assertNull(message());
+		reopen();
+		sounds(true);
+		assertNull(message());
+	}
+
+	@Test
+	public void thatItHasASoundWaitsForWhatIsOverTheShader() {
+		letOut(false);
+		reopen();
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		frame.openShaders();
+		settle();
+		sounds(true);
+		assertNull(message());
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		settle();
+		assertEquals(text(R.string.sound_there), words(message()));
+		// What comes over it takes it away, and it does not come again.
+		frame.openShaders();
+		settle();
+		assertNull(message());
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		settle();
+		assertNull(message());
+	}
+
+	@Test
+	public void thatItHasASoundIsNotSaidOverAnErrorOrTheControls() {
+		letOut(false);
+		reopen();
+		listener().onDiagnostics(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, "Wrong", null, 2)));
+		settle();
+		sounds(true);
+		assertNull(message());
+		open("Knob/main.frag");
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		view(R.id.bar_adjust).performClick();
+		sounds(true);
+		assertNull(message());
+		view(R.id.control_sound).performClick();
+		settle();
+		view(R.id.control_done).performClick();
+		settle();
+		assertNull(message());
+	}
+
+	@Test
+	public void afterATurnOrOutOfSightItIsNotSaidThatItHasASound() {
+		letOut(false);
+		reopen();
+		sounds(true);
+		assertEquals(text(R.string.sound_there), words(message()));
+		screen.recreate();
+		awaitOpen("Harp/main.frag");
+		sounds(true);
+		assertNull(message());
+		screen.pause().stop();
+		screen.start().resume();
+		settle();
+		sounds(true);
+		assertNull(message());
+	}
+
+	private void reopen() {
+		open("other.frag");
+		open("Harp/main.frag");
+	}
+
+	private static void letOut(boolean ever) {
+		var app = RuntimeEnvironment.getApplication();
+		PreferenceManager.getDefaultSharedPreferences(app).edit()
+				.putBoolean("sound_let_out", ever).commit();
+	}
+
+	private String sound(int state) {
+		return text(R.string.passes_sound) + " " + text(state);
+	}
+
+	// In Full screen the panel lies over the screen the messages are in.
+	@Test
+	public void aMessageStandsOverTheControlsAndNotUnderThem() {
+		open("Knob/main.frag");
+		sounds(true);
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		view(R.id.bar_code).performClick();
+		settle();
+		view(R.id.bar_adjust).performClick();
+		settle();
+		volume(0);
+		view(R.id.control_sound).performClick();
+		settle();
+		assertEquals(text(R.string.sound_volume_zero), words(message()));
+		assertEquals(view(R.id.control_panel), message().getAnchorView());
+		view(R.id.control_done).performClick();
+		settle();
+		assertEquals(view(R.id.bar_room), message().getAnchorView());
+	}
+
+	// Sideways the panel is as high as the screen: beside it, then.
+	@Test
+	@Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+	public void sidewaysAMessageStandsBesideTheControls() {
+		open("Knob/main.frag");
+		sounds(true);
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		view(R.id.bar_code).performClick();
+		settle();
+		view(R.id.bar_adjust).performClick();
+		settle();
+		volume(0);
+		view(R.id.control_sound).performClick();
+		settle();
+		int[] panel = new int[2];
+		view(R.id.control_panel).getLocationOnScreen(panel);
+		View bar = message().getView();
+		int[] at = new int[2];
+		bar.getLocationOnScreen(at);
+		assertTrue(bar.getWidth() > 0);
+		assertTrue(at[0] + bar.getWidth() <= panel[0]);
+	}
+
+	@Nullable
+	private String heardSaid() {
+		CharSequence said = AccessibilityNodeInfoCompat.wrap(
+				view(R.id.bar_adjust).createAccessibilityNodeInfo())
+				.getStateDescription();
+		return said == null ? null : said.toString();
 	}
 
 	@Test

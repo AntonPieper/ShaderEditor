@@ -12,6 +12,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.widget.BarSign;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.SoundSign;
@@ -21,16 +22,25 @@ import de.markusfisch.android.shadereditor.widget.SoundSign;
  * at the keyboard. In the bar it is a sign alone where the name would have no room.
  */
 final class StateButtons {
+	// What the name keeps beside the way to the controls, in dp.
+	private static final int SHORT = 72;
 	// What the name keeps, in dp.
 	private static final int NAME = 88;
 	// The bar has room for a state, the speaker and a name from here, in dp.
 	private static final int ALL = 320;
+	// As wide as the layout has Code and Shaders, in dp.
+	private static final int END = 64;
+	// From here the words of the signs grow beside Adjust, too, in dp.
+	private static final int WIDE = 400;
 
 	private final Context context;
 	private final MaterialButton inBar;
 	private final MaterialButton inKeys;
 	private final View names;
 	private final SoundSign sound;
+	private final View adjust;
+	private final BarSign[] signs;
+	private boolean adjusts;
 	@NonNull
 	private BarState state = BarState.NONE;
 	@NonNull
@@ -42,10 +52,15 @@ final class StateButtons {
 		inBar = bar.findViewById(R.id.bar_state);
 		names = bar.findViewById(R.id.bar_names);
 		sound = bar.findViewById(R.id.bar_sound);
+		adjust = bar.findViewById(R.id.bar_adjust);
+		signs = new BarSign[]{bar.findViewById(R.id.bar_code),
+				bar.findViewById(R.id.bar_shaders),
+				bar.findViewById(R.id.bar_adjust)};
 		inKeys = keys.findViewById(R.id.tool_state);
 		inBar.setOnClickListener(v -> tap.run());
 		inKeys.setOnClickListener(v -> tap.run());
-		bar.setFits(this::fitSound, this::fit);
+		bar.setFits(this::fitSound, this::fitEnds, this::fitAdjust,
+				this::fit);
 	}
 
 	void show(@NonNull BarState state) {
@@ -61,6 +76,58 @@ final class StateButtons {
 		}
 	}
 
+	/** Take whether what runs has controls that can be reached now. */
+	void setAdjusts(boolean adjusts) {
+		if (adjusts != this.adjusts) {
+			this.adjusts = adjusts;
+			adjust.setVisibility(adjusts ? View.VISIBLE : View.GONE);
+		}
+	}
+
+	// Beside the way to the controls the name has the air around the tiles
+	// of Code and Shaders, and in a narrow bar what a large font would add
+	// to the words.
+	private boolean fitEnds(@NonNull FittingLinearLayout bar) {
+		int width = adjusts
+				? context.getResources().getDimensionPixelSize(
+						R.dimen.code_tile_width)
+				: Math.round(END * context.getResources()
+						.getDisplayMetrics().density);
+		boolean grows = !adjusts || width(bar) >= WIDE *
+				context.getResources().getDisplayMetrics().density;
+		boolean changed = false;
+		for (BarSign sign : signs) {
+			// Adjust is as wide as its tile anyway. To set the same width
+			// would ask for another layout in every one.
+			if (sign != adjust && sign.getMinimumWidth() != width) {
+				sign.setMinimumWidth(width);
+				changed = true;
+			}
+			changed |= sign.setWordGrows(grows);
+		}
+		return changed;
+	}
+
+	// Before the state is a sign alone: it gives its words for the controls,
+	// and they give way only beside a state, or there were no way to them.
+	private boolean fitAdjust(@NonNull FittingLinearLayout bar) {
+		float density = context.getResources().getDisplayMetrics().density;
+		boolean there = adjust.getVisibility() == View.VISIBLE;
+		int any = View.MeasureSpec.makeMeasureSpec(0,
+				View.MeasureSpec.UNSPECIFIED);
+		adjust.measure(any, any);
+		float room = names.getMeasuredWidth() -
+				(there ? 0 : adjust.getMeasuredWidth());
+		boolean needs = inBar.getVisibility() == View.VISIBLE;
+		if (needs && (runs() || isWrong())) {
+			room += inBar.getMeasuredWidth() - inBar.getPaddingLeft() -
+					inBar.getPaddingRight() - inBar.getIconSize();
+		}
+		boolean shown = adjusts && (!needs || room >= SHORT * density);
+		adjust.setVisibility(shown ? View.VISIBLE : View.GONE);
+		return shown != there;
+	}
+
 	private boolean runs() {
 		return state.kind() == BarState.Kind.WAITS ||
 				state.kind() == BarState.Kind.PAUSED;
@@ -73,11 +140,15 @@ final class StateButtons {
 
 	// Beside the page the bar may be narrower than any phone upright.
 	private boolean fitSound(@NonNull FittingLinearLayout bar) {
-		int width = bar.getMeasuredWidth() - bar.getPaddingLeft() -
-				bar.getPaddingRight();
 		return sound.setGivesWay(inBar.getVisibility() == View.VISIBLE &&
-				width < ALL * context.getResources()
+				width(bar) < ALL * context.getResources()
 						.getDisplayMetrics().density);
+	}
+
+	// Beside the list its padding is the place of that.
+	private static int width(@NonNull FittingLinearLayout bar) {
+		return bar.getMeasuredWidth() - bar.getPaddingLeft() -
+				bar.getPaddingRight();
 	}
 
 	// Decided from what the words need, not from what stands there now.
@@ -91,10 +162,14 @@ final class StateButtons {
 				(runs() ? inBar.getIconSize() + inBar.getIconPadding() : 0);
 		boolean sign = names.getMeasuredWidth() + inBar.getMeasuredWidth() -
 				needs < NAME * density;
+		// Beside the way to the controls a count stands alone where the red
+		// ground says that it fails.
+		boolean bare = state.kind() == BarState.Kind.FAILS &&
+				state.count() > 1 && adjust.getVisibility() == View.VISIBLE;
 		return set(inBar, !sign ? text : isWrong() && state.count() > 1
 						? String.valueOf(state.count()) : "",
 				runs() ? R.drawable.ic_play_arrow
-						: sign ? R.drawable.ic_error : 0);
+						: sign && !bare ? R.drawable.ic_error : 0);
 	}
 
 	private static boolean set(@NonNull MaterialButton button,

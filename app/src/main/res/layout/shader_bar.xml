@@ -73,6 +73,17 @@ of the end it goes to, and what is still on the way stands in it. -->
 
 	<include layout="@layout/bar_state" />
 
+	<!-- The way to the controls, for a shader that has some. -->
+	<de.markusfisch.android.shadereditor.widget.BarSign
+		android:id="@+id/bar_adjust"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:minWidth="@dimen/code_tile_width"
+		android:minHeight="@dimen/code_switch_height"
+		android:src="@drawable/ic_tune"
+		android:text="@string/adjust"
+		android:visibility="gone" />
+
 	<!-- Whether it is heard, for a shader with a sound. -->
 	<de.markusfisch.android.shadereditor.widget.SoundSign
 		android:id="@+id/bar_sound"

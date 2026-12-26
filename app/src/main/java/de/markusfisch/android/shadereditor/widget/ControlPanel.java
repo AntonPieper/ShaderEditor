@@ -13,6 +13,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CompoundButton;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -44,10 +45,10 @@ import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
 /**
  * The open panel of a shader's controls: a row each, a number a slider,
- * a choice its words, a colour a colour. While a finger drags, only that
- * row stays. A changed row has a small arrow beside its name, which
- * brings it back; Reset all brings back every one, then offers to undo
- * that. Main thread.
+ * a choice its words, a colour a colour, and before them the switch of its
+ * sound, where it has one. While a finger drags, only that row stays. A
+ * changed row has a small arrow beside its name, which brings it back;
+ * Reset all brings back every one, then offers to undo that. Main thread.
  */
 public final class ControlPanel extends LinearLayout {
 	// A slider goes from 0 to this, a whole number's by its steps: in the
@@ -76,6 +77,8 @@ public final class ControlPanel extends LinearLayout {
 	private LinearLayout list;
 	private Rows scroll;
 	private View footer;
+	private View soundRow;
+	private CompoundButton sound;
 	private Button reset;
 	@Nullable
 	private Drawable background;
@@ -94,6 +97,8 @@ public final class ControlPanel extends LinearLayout {
 	protected void onFinishInflate() {
 		super.onFinishInflate();
 		list = findViewById(R.id.control_list);
+		soundRow = findViewById(R.id.control_sound_row);
+		sound = findViewById(R.id.control_sound);
 		scroll = findViewById(R.id.control_rows);
 		footer = findViewById(R.id.control_footer);
 		reset = findViewById(R.id.control_reset);
@@ -137,6 +142,22 @@ public final class ControlPanel extends LinearLayout {
 		ViewCompat.requestApplyInsets(this);
 	}
 
+	/** turn: the switch of the sound was tapped or dragged. */
+	public void setOnSound(
+			@NonNull CompoundButton.OnCheckedChangeListener turn) {
+		sound.setOnCheckedChangeListener(turn);
+	}
+
+	/**
+	 * Take whether the shader has a sound, and whether it is heard. That is
+	 * no control of it: Reset all leaves it.
+	 */
+	public void showSound(boolean there, boolean heard) {
+		soundRow.setVisibility(!there ? GONE
+				: dragging ? INVISIBLE : VISIBLE);
+		sound.setChecked(heard);
+	}
+
 	/** done: Done was tapped; Back and Escape close it, too. */
 	public void open(@NonNull Adjusting adjusting, @NonNull Runnable done) {
 		this.adjusting = adjusting;
@@ -158,7 +179,9 @@ public final class ControlPanel extends LinearLayout {
 		toShow = null;
 		reset.setMinHeight(dp(48));
 		setVisibility(GONE);
-		list.removeAllViews();
+		for (Row row : rows) {
+			list.removeView(row.view);
+		}
 		rows.clear();
 		if (home != null) {
 			((ViewGroup) getParent()).removeView(this);
@@ -258,6 +281,9 @@ public final class ControlPanel extends LinearLayout {
 					? VISIBLE
 					: INVISIBLE);
 			row.view.setBackground(row == dragged ? card() : null);
+		}
+		if (soundRow.getVisibility() != GONE) {
+			soundRow.setVisibility(dragged == null ? VISIBLE : INVISIBLE);
 		}
 		footer.setVisibility(dragged == null ? VISIBLE : INVISIBLE);
 		if (!dragging && adjusting != null) {
@@ -585,6 +611,9 @@ public final class ControlPanel extends LinearLayout {
 			int lowest = Integer.MAX_VALUE;
 			for (int i = 0; i < heights.length; ++i) {
 				ViewGroup row = (ViewGroup) content.getChildAt(i);
+				if (row.getVisibility() == GONE) {
+					continue;
+				}
 				heights[i] = row.getMeasuredHeight();
 				lowest = Math.min(lowest, heights[i]);
 				// Its control comes after its name.
