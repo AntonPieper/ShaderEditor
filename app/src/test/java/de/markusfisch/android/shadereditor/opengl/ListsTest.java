@@ -408,7 +408,7 @@ public class ListsTest extends StateFixture {
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
-		show(two("steps=2"), 1);
+		show(two("levels=2"), 1);
 		assertEquals(List.of(1, 0), counts("othersCount", 0));
 	}
 
