@@ -363,6 +363,38 @@ public class DiffPageTest {
 	}
 
 	@Test
+	@Config(qualifiers = "w640dp-h360dp-land-xxhdpi")
+	public void commitsComeAsTheListIsReadAndFitLargeAndSideways()
+			throws Exception {
+		RuntimeEnvironment.setFontScale(2);
+		write("Sun.frag", AFTER);
+		try (Git repository = Git.open(here)) {
+			for (int i = 0; i < CommitsPage.PAGE + 5; ++i) {
+				repository.commit().setMessage("a long title ".repeat(30))
+						.setAllowEmpty(true).setSign(false)
+						.setAuthor("a", "a@example.org")
+						.setCommitter("a", "a@example.org").call();
+			}
+		}
+		git.commits.open("sky");
+		until("a piece", () -> rows(git.commits.dialog) == CommitsPage.PAGE);
+		view(git.commits.dialog.list(), CommitsPage.PAGE - 1);
+		until("the rest", () -> rows(git.commits.dialog) ==
+				CommitsPage.PAGE + 6);
+		view(git.commits.dialog.list(), 0).performClick();
+		View page = git.commits.dialog.findViewById(R.id.git_page);
+		TextView note = page.findViewById(R.id.git_page_note);
+		until("its files", () -> "No file changed".contentEquals(
+				note.getText()));
+		page.measure(View.MeasureSpec.makeMeasureSpec(1920,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(1080,
+						View.MeasureSpec.EXACTLY));
+		page.layout(0, 0, 1920, 1080);
+		assertTrue(git.commits.dialog.list().getHeight() > 200);
+	}
+
+	@Test
 	public void cancelWhileReadingLeavesEverything() throws Exception {
 		write("Sun.frag", AFTER);
 		start();

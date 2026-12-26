@@ -13,7 +13,6 @@ import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectLoader;
 import org.eclipse.jgit.lib.ObjectReader;
-import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
@@ -24,7 +23,6 @@ import org.eclipse.jgit.util.io.DisabledOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -76,15 +74,18 @@ final class History {
 			if (head == null) {
 				return new Page(entries, null, branch, true, false);
 			}
-			Set<ObjectId> waiting = waiting(repository, head);
+			Set<ObjectId> waiting = Changes.unpushed(repository, head);
 			boolean end = true;
-			RevCommit last = null;
-			try (RevWalk walk = new RevWalk(repository)) {
+			// A shallow clone left out the parents of one of them.
+			boolean cut = false;
+			try (RevWalk walk = new RevWalk(repository);
+					ObjectReader reader = repository.newObjectReader()) {
+				Set<ObjectId> shallows = reader.getShallowCommits();
 				walk.markStart(walk.parseCommit(head));
 				try {
 					int at = 0;
 					for (RevCommit commit; (commit = walk.next()) != null; ) {
-						last = commit;
+						cut |= shallows.contains(commit);
 						if (at++ < skip) {
 							continue;
 						}
@@ -93,7 +94,7 @@ final class History {
 							break;
 						}
 						entries.add(new Entry(commit.copy(),
-								commit.getShortMessage(),
+								Changes.title(commit.getFullMessage()),
 								commit.getAuthorIdent().getName(),
 								commit.getCommitTime() * 1000L,
 								!waiting.contains(commit)));
@@ -102,37 +103,10 @@ final class History {
 					// A parent that a shallow clone left out.
 				}
 			}
-			boolean shallow = end && last != null &&
-					isCut(repository, last);
-			return new Page(entries, head, branch, end, shallow);
+			return new Page(entries, head, branch, end, end && cut);
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			throw Repo.local(e);
 		}
-	}
-
-	// The commits that no branch of a remote has; none without a remote.
-	private static Set<ObjectId> waiting(Repository repository,
-			ObjectId head) throws IOException {
-		Set<ObjectId> waiting = new HashSet<>();
-		if (repository.getRemoteNames().isEmpty()) {
-			return waiting;
-		}
-		try (RevWalk walk = new RevWalk(repository)) {
-			walk.markStart(walk.parseCommit(head));
-			for (Ref ref : repository.getRefDatabase().getRefsByPrefix(
-					Constants.R_REMOTES)) {
-				if (ref.getObjectId() != null) {
-					walk.markUninteresting(walk.parseCommit(
-							ref.getObjectId()));
-				}
-			}
-			for (RevCommit commit; (commit = walk.next()) != null; ) {
-				waiting.add(commit.copy());
-			}
-		} catch (MissingObjectException e) {
-			// As far as they are known.
-		}
-		return waiting;
 	}
 
 	static Files files(File folder, ObjectId id) throws Repo.Failure {
@@ -238,7 +212,7 @@ final class History {
 						}
 					}
 				}
-				return new Discard.Shown(change, commit.getShortMessage(),
+				return new Discard.Shown(change, Changes.title(commit.getFullMessage()),
 						id.copy(), null, before, after, large, link, false);
 			}
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {

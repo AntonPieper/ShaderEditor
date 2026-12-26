@@ -162,6 +162,36 @@ public class HistoryTest {
 	}
 
 	@Test
+	public void aTitleIsItsFirstLine() throws Exception {
+		write("a", "a");
+		RevCommit commit = commit("Warmer sky\n- one\n- two");
+		assertEquals("Warmer sky",
+				History.page(folder, null, 0, 10).entries().get(0).title());
+		assertEquals("Warmer sky", History.read(folder, commit,
+				History.files(folder, commit).files().get(0)).title());
+	}
+
+	@Test
+	public void aCutBranchBesideAnOlderRootSaysSo() throws Exception {
+		write("a", "a");
+		commit("root");
+		git.checkout().setOrphan(true).setName("other").call();
+		write("b", "b");
+		RevCommit left = commit("left out");
+		write("b", "c");
+		RevCommit cut = commit("cut");
+		git.checkout().setName("master").call();
+		git.merge().include(cut)
+				.setFastForward(MergeCommand.FastForwardMode.NO_FF).call();
+		File folderOfGit = git.getRepository().getDirectory();
+		Files.write(new File(folderOfGit, "shallow").toPath(),
+				(cut.name() + "\n").getBytes(UTF()));
+		History.Page page = History.page(folder, null, 0, 10);
+		assertTrue(page.end());
+		assertTrue(page.shallow());
+	}
+
+	@Test
 	public void fiveThousandCommitsAreReadAPieceAtATime() throws Exception {
 		Repository repository = git.getRepository();
 		ObjectId head = null;

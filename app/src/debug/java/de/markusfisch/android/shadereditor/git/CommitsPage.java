@@ -39,7 +39,10 @@ final class CommitsPage {
 		boolean reading;
 		boolean end;
 		boolean shallow;
+		// Why the list could not be read on, and why the open commit
+		// not at all.
 		String problem;
+		String filesProblem;
 		// The commit that is open, with its files once they are read.
 		History.Entry open;
 		History.Files files;
@@ -146,7 +149,7 @@ final class CommitsPage {
 		of.open = entry;
 		of.files = null;
 		of.firstFile = 0;
-		of.problem = null;
+		of.filesProblem = null;
 		show();
 		File folder = new File(git.library, of.repository);
 		git.projects.<Object>onLibrary(files -> {
@@ -160,7 +163,7 @@ final class CommitsPage {
 				return;
 			}
 			if (result instanceof Repo.Failure failure) {
-				of.problem = MergeSheet.reason(git.activity, failure);
+				of.filesProblem = MergeSheet.reason(git.activity, failure);
 				of.files = new History.Files(List.of(), false);
 			} else {
 				of.files = (History.Files) result;
@@ -177,7 +180,7 @@ final class CommitsPage {
 		if (commits != null && commits.open != null) {
 			commits.open = null;
 			commits.files = null;
-			commits.problem = null;
+			commits.filesProblem = null;
 			show();
 			return;
 		}
@@ -223,10 +226,10 @@ final class CommitsPage {
 					: null);
 		} else {
 			dialog.title(of.open.title(), by(of.open));
-			dialog.note(of.problem != null ? of.problem
+			dialog.note(of.filesProblem != null ? of.filesProblem
 					: of.files == null
 					? git.activity.getString(R.string.git_reading,
-							of.open.title())
+							of.folder())
 					: of.files.older()
 					? git.activity.getString(R.string.git_older_missing)
 					: of.files.files().isEmpty()

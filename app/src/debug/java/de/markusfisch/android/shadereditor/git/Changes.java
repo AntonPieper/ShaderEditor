@@ -20,6 +20,7 @@ import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.StoredConfig;
+import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.storage.file.FileBasedConfig;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
@@ -438,8 +439,15 @@ final class Changes {
 	// The commits of head that no branch of a remote has.
 	static int waiting(Repository repository, ObjectId head)
 			throws IOException {
+		return unpushed(repository, head).size();
+	}
+
+	/** Those commits; none without a remote. */
+	static Set<ObjectId> unpushed(Repository repository, ObjectId head)
+			throws IOException {
+		Set<ObjectId> unpushed = new HashSet<>();
 		if (head == null || repository.getRemoteNames().isEmpty()) {
-			return 0;
+			return unpushed;
 		}
 		try (RevWalk walk = new RevWalk(repository)) {
 			walk.markStart(walk.parseCommit(head));
@@ -450,12 +458,11 @@ final class Changes {
 							ref.getObjectId()));
 				}
 			}
-			int count = 0;
-			while (walk.next() != null) {
-				++count;
+			for (RevCommit commit; (commit = walk.next()) != null; ) {
+				unpushed.add(commit.copy());
 			}
-			return count;
 		}
+		return unpushed;
 	}
 
 	/** Who commits, as Git's own config of this app says; "" if unknown. */
