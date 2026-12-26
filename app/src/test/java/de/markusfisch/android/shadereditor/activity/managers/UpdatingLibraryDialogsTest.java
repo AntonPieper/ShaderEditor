@@ -33,6 +33,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
@@ -67,7 +68,7 @@ public class UpdatingLibraryDialogsTest {
 		activity = screen();
 		// Nothing answers: a comparison runs until it is cancelled.
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null);
+				null, null, null);
 		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key",
 				true);
 		File at = folder.newFolder();
@@ -107,7 +108,7 @@ public class UpdatingLibraryDialogsTest {
 		assertTrue(shown == null || !shown.isShowing());
 		activity = screen();
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null);
+				null, null, null);
 		dialogs = UpdatingLibrary.Dialogs.restore(activity, null, updating,
 				state);
 	}
@@ -193,7 +194,7 @@ public class UpdatingLibraryDialogsTest {
 						take.from(), null, take.changed(), Map.of(),
 						take.keep(), null, List.of(), List.of(),
 						take.calls(), Map.of(), Map.of(), Map.of()),
-				"mira/glow@2", "mira/glow@3"), "Sunset",
+				"mira/glow@2", "mira/glow@3", Set.of()), "Sunset",
 				(side, keep) -> asked.add(side.target() + " " + keep));
 		Dialog sheet = dialog();
 		assertEquals("Update glow", ((TextView) sheet.findViewById(
