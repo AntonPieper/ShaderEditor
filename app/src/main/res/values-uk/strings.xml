@@ -1563,6 +1563,37 @@
 	<string name="said_tiles_too_many">Пікселів у %1$s: %2$s, і тут кожен із них плитка: щонайбільше %3$s, зменште через size= або scale=</string>
 	<string name="said_sound_mic">Звук не може читати micAmplitude: мікрофон почув би його; читайте в проході картинки</string>
 	<string name="said_sound_camera">Звук не може читати камеру, приберіть %1$s</string>
+	<string name="said_input_unused">У %1$s є вхід, але шейдер його не використовує, тому до нього нічого не прив’язано</string>
+	<string name="said_not_a_strip">%1$s має розмір %2$s, а samplerCube читає смугу з шести квадратних граней, у шість разів ширшу за висоту</string>
+	<string name="said_image_too_large">%1$s має розмір %2$s, більший за %3$s, найбільшу текстуру цього пристрою</string>
+	<string name="said_faces_too_large">У %1$s грані %2$s, більші за %3$s, найбільшу грань кубічної карти цього пристрою</string>
+	<string name="said_not_pow2">%1$s має розмір %2$s, це не степінь двійки, тому OpenGL ES 2.0 читає це лише з wrap=clamp і mipmap=none, а OpenGL ES 3.0 на цьому пристрої немає; змініть розмір зображення або налаштування %3$s</string>
+	<string name="said_faces_not_pow2">%1$s має грані %2$s, це не степінь двійки, тому OpenGL ES 2.0 читає це лише з wrap=clamp і mipmap=none, а OpenGL ES 3.0 на цьому пристрої немає; змініть розмір зображення або налаштування %3$s</string>
+	<string name="said_image_settings">%1$s (%2$s) і %3$s читають %4$s з різними налаштуваннями, для цього потрібен OpenGL ES 3.0; на цьому пристрої лише OpenGL ES 2.0</string>
+	<string name="said_sound_settings">%1$s (%2$s) і %3$s читають %4$s з різними налаштуваннями, для цього потрібен OpenGL ES 3.0; на цьому пристрої лише OpenGL ES 2.0</string>
+	<string name="said_pass_settings">%1$s і %2$s читають %3$s з різними налаштуваннями, для цього потрібен OpenGL ES 3.0; на цьому пристрої лише OpenGL ES 2.0</string>
+	<string name="said_reset_settings">%1$s і %2$s читають %3$s з різними налаштуваннями, коли скидання малює %4$s, де поточний і попередній кадри %3$s це одна текстура, для цього потрібен OpenGL ES 3.0; на цьому пристрої лише OpenGL ES 2.0</string>
+	<string name="said_npot_target_own">%1$s читає попередній кадр цілі %2$s, це не степінь двійки, тому OpenGL ES 2.0 читає його лише з wrap=clamp, а OpenGL ES 3.0 на цьому пристрої немає; змініть налаштування %1$s або розмір цілі</string>
+	<string name="said_npot_target">%1$s читає %2$s, ціль %3$s, це не степінь двійки, тому OpenGL ES 2.0 читає це лише з wrap=clamp, а OpenGL ES 3.0 на цьому пристрої немає; змініть налаштування %1$s або розмір цілі</string>
+	<string name="said_sound_row_too_wide">читає %1$s відліків у ряд, це ширше за %2$s, найширшу текстуру цього пристрою</string>
+	<string name="said_sound_no_samples">не отримує свої відліки: %1$s</string>
+	<string name="said_sound_no_context">цей пристрій не дає йому власного контексту OpenGL ES 3.0</string>
+	<string name="said_sound_needs_half">потрібен OpenGL ES 3.0 і пристрій, що малює в half-float-текстури</string>
+	<string name="said_no_sound">Немає звуку: %1$s</string>
+	<string name="said_sound_stopped">Звук зупинився: %1$s</string>
+	<string name="said_decode_no_memory">Не вдається декодувати %1$s: не вміщається в пам’ять</string>
+	<string name="said_decode_failed_says">Не вдається декодувати %1$s: %2$s</string>
+	<string name="said_not_an_image">Не вдається декодувати %1$s: це не PNG і не JPEG</string>
+	<string name="said_too_many_pixels">Пікселів у %1$s: %2$s, це більше за межу %3$s</string>
+	<string name="said_decode_failed">Не вдається декодувати %1$s</string>
+	<string name="said_too_large_to_run">занадто велике для запуску на цьому пристрої</string>
+	<string name="said_initial_unused">initial нічого не дає, бо ніхто не читає попередній кадр %1$s; читайте його з frame=previous або приберіть initial</string>
+	<string name="said_entry_missing">Точка входу %1$s у %2$s не існує</string>
+	<string name="said_included_from">%1$s (підключено з %2$s)</string>
+	<string name="said_is_twice">%1$s визначено двічі: %2$s і %3$s</string>
+	<string name="said_load_textures">Не вдається завантажити текстури: %1$s</string>
+	<string name="said_sound_vertex_unused">%1$s не використовується: у звуку немає вершинного шейдера</string>
+	<string name="said_reads_silence">%1$s читає тишу, бо в %2$s немає звуку; назвіть його там через se sound \"Song.frag\"</string>
 	<string name="said_format_tried_half">format=%1$s потребує пристрою, що малює в half-float-текстури, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s потребує пристрою, що малює в текстури 32-bit float, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
 	<string name="describe">Описати</string>

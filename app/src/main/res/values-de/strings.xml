@@ -1489,6 +1489,37 @@
 	<string name="said_tiles_too_many">%1$s hat %2$s Pixel, und hier ist jedes eine Kachel: höchstens %3$s, verkleinere es mit size= oder scale=</string>
 	<string name="said_sound_mic">Ein Ton kann micAmplitude nicht lesen: Das Mikrofon würde ihn hören; lies es in einem Pass des Bildes</string>
 	<string name="said_sound_camera">Ein Ton kann die Kamera nicht lesen, entferne %1$s</string>
+	<string name="said_input_unused">%1$s hat einen Eingang, aber der Shader benutzt ihn nicht, deshalb ist nichts daran gebunden</string>
+	<string name="said_not_a_strip">%1$s ist %2$s groß, aber ein samplerCube liest einen Streifen aus sechs quadratischen Flächen, sechsmal so breit wie hoch</string>
+	<string name="said_image_too_large">%1$s ist %2$s groß, mehr als %3$s, die größte Textur dieses Geräts</string>
+	<string name="said_faces_too_large">%1$s hat Flächen von %2$s, mehr als %3$s, die größte Cubemap-Fläche dieses Geräts</string>
+	<string name="said_not_pow2">%1$s ist %2$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp und mipmap=none, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Bildgröße oder die Einstellungen von %3$s</string>
+	<string name="said_faces_not_pow2">%1$s hat Flächen von %2$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp und mipmap=none, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Bildgröße oder die Einstellungen von %3$s</string>
+	<string name="said_image_settings">%1$s (%2$s) und %3$s lesen %4$s mit verschiedenen Einstellungen, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_sound_settings">%1$s (%2$s) und %3$s lesen %4$s mit verschiedenen Einstellungen, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_pass_settings">%1$s und %2$s lesen %3$s mit verschiedenen Einstellungen, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_reset_settings">%1$s und %2$s lesen %3$s mit verschiedenen Einstellungen, wenn ein Reset %4$s zeichnet, wo der jetzige und der vorige Frame von %3$s eine Textur sind, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_npot_target_own">%1$s liest den vorigen Frame eines Ziels von %2$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Einstellungen von %1$s oder die Größe des Ziels</string>
+	<string name="said_npot_target">%1$s liest %2$s, ein Ziel von %3$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Einstellungen von %1$s oder die Größe des Ziels</string>
+	<string name="said_sound_row_too_wide">liest %1$s Samples in einer Reihe, breiter als %2$s, die breiteste Textur dieses Geräts</string>
+	<string name="said_sound_no_samples">bekommt seine Samples nicht: %1$s</string>
+	<string name="said_sound_no_context">dieses Gerät gibt ihm keinen eigenen OpenGL-ES-3.0-Kontext</string>
+	<string name="said_sound_needs_half">er braucht OpenGL ES 3.0 und ein Gerät, das in Half-Float-Texturen zeichnet</string>
+	<string name="said_no_sound">Kein Ton: %1$s</string>
+	<string name="said_sound_stopped">Der Ton wurde angehalten: %1$s</string>
+	<string name="said_decode_no_memory">%1$s kann nicht dekodiert werden, es passt nicht in den Speicher</string>
+	<string name="said_decode_failed_says">%1$s kann nicht dekodiert werden: %2$s</string>
+	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG- oder JPEG-Bild</string>
+	<string name="said_too_many_pixels">%1$s hat %2$s Pixel, mehr als die Grenze von %3$s</string>
+	<string name="said_decode_failed">%1$s kann nicht dekodiert werden</string>
+	<string name="said_too_large_to_run">zu groß, um auf diesem Gerät zu laufen</string>
+	<string name="said_initial_unused">initial bewirkt nichts, weil niemand den vorigen Frame von %1$s liest; lies es mit frame=previous oder entferne initial</string>
+	<string name="said_entry_missing">Der Eintrag %1$s in %2$s existiert nicht</string>
+	<string name="said_included_from">%1$s (eingebunden von %2$s)</string>
+	<string name="said_is_twice">%1$s ist doppelt da: %2$s und %3$s</string>
+	<string name="said_load_textures">Die Texturen können nicht geladen werden: %1$s</string>
+	<string name="said_sound_vertex_unused">%1$s wird nicht benutzt: Ein Ton hat keinen Vertex-Shader</string>
+	<string name="said_reads_silence">%1$s liest Stille, weil %2$s keinen Ton hat; nenne dort einen mit se sound \"Song.frag\"</string>
 	<string name="said_format_tried_half">format=%1$s braucht ein Gerät, das in Half-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s braucht ein Gerät, das in 32-Bit-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
 	<string name="describe">Beschreiben</string>

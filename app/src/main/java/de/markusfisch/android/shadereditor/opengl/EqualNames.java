@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.project.Word;
@@ -62,11 +63,12 @@ final class EqualNames {
 					SourceLocation b = map.locate(line(source,
 							second.start()));
 					boolean once = !a.toString().equals(b.toString());
+					Said said = Said.of(Said.Kind.IS_TWICE, second.name(),
+							once ? a.toString() : from(a),
+							once ? b.toString() : from(b));
 					return new ProjectDiagnostic(error.severity(),
-							second.name() + " is there twice: " +
-									(once ? a : from(a)) + " and " +
-									(once ? b : from(b)),
-							error.file(), error.line(), error.raw());
+							said.english(), error.file(), error.line(),
+							error.raw(), said);
 				}
 			}
 		}
@@ -74,8 +76,9 @@ final class EqualNames {
 	}
 
 	// A file included twice: the line that included it tells them apart.
-	private static String from(SourceLocation at) {
-		return at + " (included from " + at.includedFrom() + ")";
+	private static Said from(SourceLocation at) {
+		return Said.of(Said.Kind.INCLUDED_FROM, at.toString(),
+				String.valueOf(at.includedFrom()));
 	}
 
 	private static List<String> types(Knowledge.Symbol function) {

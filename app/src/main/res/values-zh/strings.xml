@@ -1433,6 +1433,37 @@
 	<string name="said_tiles_too_many">%1$s 有 %2$s 像素，这里每个像素是一个图块：最多 %3$s，请用 size= 或 scale= 缩小</string>
 	<string name="said_sound_mic">声音不能读取 micAmplitude：麦克风会听到它；请在画面的通道中读取</string>
 	<string name="said_sound_camera">声音不能读取相机，请移除 %1$s</string>
+	<string name="said_input_unused">%1$s 有输入，但着色器没有使用它，所以没有绑定任何内容</string>
+	<string name="said_not_a_strip">%1$s 为 %2$s，但 samplerCube 读取由六个正方形面组成的长条，宽是高的六倍</string>
+	<string name="said_image_too_large">%1$s 为 %2$s，大于此设备支持的最大纹理 %3$s</string>
+	<string name="said_faces_too_large">%1$s 的每个面为 %2$s，大于此设备支持的最大立方体贴图面 %3$s</string>
+	<string name="said_not_pow2">%1$s 为 %2$s，不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 读取，而此设备没有 OpenGL ES 3.0；请调整图片尺寸或 %3$s 的设置</string>
+	<string name="said_faces_not_pow2">%1$s 的每个面为 %2$s，不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 读取，而此设备没有 OpenGL ES 3.0；请调整图片尺寸或 %3$s 的设置</string>
+	<string name="said_image_settings">%1$s（%2$s）和 %3$s 以不同设置读取 %4$s，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
+	<string name="said_sound_settings">%1$s（%2$s）和 %3$s 以不同设置读取 %4$s，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
+	<string name="said_pass_settings">%1$s 和 %2$s 以不同设置读取 %3$s，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
+	<string name="said_reset_settings">%1$s 和 %2$s 在重置绘制 %4$s 时以不同设置读取 %3$s，此时 %3$s 的当前帧和上一帧是同一张纹理，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
+	<string name="said_npot_target_own">%1$s 读取 %2$s 目标的上一帧，尺寸不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 读取，而此设备没有 OpenGL ES 3.0；请更改 %1$s 的设置或目标尺寸</string>
+	<string name="said_npot_target">%1$s 读取 %2$s，目标尺寸 %3$s 不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 读取，而此设备没有 OpenGL ES 3.0；请更改 %1$s 的设置或目标尺寸</string>
+	<string name="said_sound_row_too_wide">读取一行 %1$s 个采样，超过此设备支持的最大纹理宽度 %2$s</string>
+	<string name="said_sound_no_samples">无法获取采样：%1$s</string>
+	<string name="said_sound_no_context">此设备无法为它提供独立的 OpenGL ES 3.0 上下文</string>
+	<string name="said_sound_needs_half">需要 OpenGL ES 3.0 和能绘制到半精度浮点纹理的设备</string>
+	<string name="said_no_sound">没有声音：%1$s</string>
+	<string name="said_sound_stopped">声音已停止：%1$s</string>
+	<string name="said_decode_no_memory">无法解码 %1$s，内存放不下</string>
+	<string name="said_decode_failed_says">无法解码 %1$s：%2$s</string>
+	<string name="said_not_an_image">无法解码 %1$s，它不是 PNG 或 JPEG 图片</string>
+	<string name="said_too_many_pixels">%1$s 有 %2$s 像素，超过上限 %3$s</string>
+	<string name="said_decode_failed">无法解码 %1$s</string>
+	<string name="said_too_large_to_run">太大，无法在此设备上运行</string>
+	<string name="said_initial_unused">initial 没有效果，因为没有任何内容读取 %1$s 的上一帧；请用 frame=previous 读取，或移除 initial</string>
+	<string name="said_entry_missing">%2$s 中的入口 %1$s 不存在</string>
+	<string name="said_included_from">%1$s（从 %2$s 引入）</string>
+	<string name="said_is_twice">%1$s 出现了两次：%2$s 和 %3$s</string>
+	<string name="said_load_textures">无法加载纹理：%1$s</string>
+	<string name="said_sound_vertex_unused">未使用 %1$s：声音没有顶点着色器</string>
+	<string name="said_reads_silence">%1$s 读到的是静音，因为 %2$s 没有声音；请在其中用 se sound \"Song.frag\" 指定</string>
 	<string name="said_format_tried_half">format=%1$s 需要能绘制到半精度浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s 需要能绘制到 32 位浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
 	<string name="describe">添加说明</string>
