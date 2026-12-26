@@ -851,7 +851,8 @@ public final class Projects {
 		changeWallpaper(() -> install(Preparation.prepare(
 				store(whole), whole.entry(), ProjectLimits.DEFAULT, builtins),
 				whole.entry(), quality, frameRateLimit,
-				own ? whole.entry() : null, own ? null : whole.name(), numbers), done);
+				own ? whole.entry() : null, own ? null : whole.name(), numbers,
+				own ? null : sessionOf(whole)), done);
 	}
 
 	/** What is shared of whole: its entry and what it reads. */
@@ -888,9 +889,13 @@ public final class Projects {
 	}
 
 	private OwnNumbers.Source numbers(Whole whole, Builtins builtins) {
-		String id = whole.zip() == null ? whole.key()
+		return numbers(sessionOf(whole), false, Set.of(), builtins);
+	}
+
+	// The id of the folder whole was opened in, or null.
+	private String sessionOf(Whole whole) {
+		return whole.zip() == null ? whole.key()
 				: sessions.find(new Locator(Kind.COMMUNITY, whole.key()));
-		return numbers(id, false, Set.of(), builtins);
 	}
 
 	// Of the folder id, null for none; asked on the queue.
@@ -1239,23 +1244,38 @@ public final class Projects {
 	}
 
 	// See WallpaperSnapshots.install. The wallpaper service looks again
-	// when the preference of the wallpaper shader changes.
+	// when the preference of the wallpaper shader changes. keptBy: the id of
+	// the project outside the library that this is of, or null.
 	public void setWallpaper(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
-			String source, OwnNumbers.Source numbers, Callback<Said> done) {
+			String source, OwnNumbers.Source numbers, String keptBy,
+			Callback<Said> done) {
 		changeWallpaper(() -> install(preparation, entry, quality, frameRateLimit,
-				origin, source, numbers), done);
+				origin, source, numbers, keptBy), done);
 	}
 
 	// On the queue.
 	private Said install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
-			String source, OwnNumbers.Source numbers) {
+			String source, OwnNumbers.Source numbers, String keptBy) {
 		return wallpaper().install(preparation, entry, quality,
 				frameRateLimit, origin, source, preparation != null
 						? numbers.of(preparation.reading(
 								preparation.files()), entry)
-						: OwnNumbers.NONE);
+						: OwnNumbers.NONE, start(origin, keptBy));
+	}
+
+	// The wallpaper starts from a copy of the state that runs.
+	private WallpaperSnapshots.Start start(ProjectPath origin, String keptBy) {
+		KeptStore from;
+		if (origin != null) {
+			PictureStore store = library().store();
+			from = new KeptStore(store.folder(), store);
+		} else {
+			from = keptBy != null ? kept(keptBy) : null;
+		}
+		return from == null ? null : (to, entry) -> from.copyRunning(
+				from.open(entry), to, to.open(entry), file -> file);
 	}
 
 	/** The numbers chosen for a file of the library as it is saved. */

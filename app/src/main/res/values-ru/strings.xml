@@ -1301,6 +1301,12 @@
 		<item quantity="many">%d предупреждений</item>
 		<item quantity="other">%d предупреждения</item>
 	</plurals>
+	<string name="states_title">Сохранённые состояния</string>
+	<string name="states_title_size">%1$s · %2$s</string>
+	<string name="states_new">Новое</string>
+	<string name="states_duplicate">Дублировать</string>
+	<string name="states_running">запущено</string>
+	<string name="states_failed">Сейчас состояния нельзя изменить. Возможно, в телефоне нет места.</string>
 	<string name="state_save">Сохранить состояние</string>
 	<string name="state_open">Открыть состояние…</string>
 	<string name="state_saved">«%s» сохранено</string>

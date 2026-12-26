@@ -32,6 +32,7 @@ public class TranslationsTest {
 			"wrap_names", "wrap_values", "frame_rate_quality", "file_problem",
 			"file_in_folder", "uniform_format", "texture_size_format",
 			"texture_name_noise", "texture_name_rgba_noise",
+			"states_title_size",
 			"docs_kind_versions", "a11y_signature_open", "passes_chip_named",
 			"passes_copies", "passes_size", "passes_size_choice",
 			"tuning_part", "find_count", "find_many", "a11y_use_meaning",

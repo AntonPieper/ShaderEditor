@@ -1221,6 +1221,12 @@
 		<item quantity="one">%d warning</item>
 		<item quantity="other">%d warnings</item>
 	</plurals>
+	<string name="states_title">Saved states</string>
+	<string name="states_title_size">%1$s · %2$s</string>
+	<string name="states_new">New</string>
+	<string name="states_duplicate">Duplicate</string>
+	<string name="states_running">running</string>
+	<string name="states_failed">The states cannot be changed now. The phone may be full.</string>
 	<string name="state_save">Save state</string>
 	<string name="state_open">Open state…</string>
 	<string name="state_saved">%s saved</string>

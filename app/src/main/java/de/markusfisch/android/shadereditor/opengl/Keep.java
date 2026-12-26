@@ -85,6 +85,20 @@ public final class Keep {
 		default void restore(int number) throws IOException {
 			throw new UnsupportedOperationException();
 		}
+
+		// Whether it is only read, as by the wallpaper: every start is from
+		// what it holds.
+		default boolean isReadOnly() {
+			return false;
+		}
+
+		default boolean isNew() throws IOException {
+			return false;
+		}
+
+		default void setNew(boolean untouched) throws IOException {
+			throw new UnsupportedOperationException();
+		}
 	}
 
 	// What delete() took, for restore(): the state that ran then, and the one
@@ -156,6 +170,8 @@ public final class Keep {
 	private final Map<Integer, Unwritten> left = new HashMap<>();
 	@Nullable
 	private Unwritten deleted;
+	// Whether nobody has touched the state that runs since it was begun.
+	private volatile boolean untouched;
 	// How often another state was gone to.
 	private volatile int turn;
 	// Of the looks begun, the newest that was taken.
@@ -235,6 +251,7 @@ public final class Keep {
 			}
 			if (values == null) {
 				var kept = storage.read();
+				untouched = storage.isNew();
 				synchronized (this) {
 					this.values = kept.values();
 				}
@@ -340,6 +357,11 @@ public final class Keep {
 	@VisibleForTesting
 	synchronized int nextLook() {
 		return ++looks;
+	}
+
+	// Nothing is looked at then, and nothing written.
+	boolean isReadOnly() {
+		return storage.isReadOnly();
 	}
 
 	// Changes when another state runs: what was drawn until then is of the
@@ -686,12 +708,45 @@ public final class Keep {
 	}
 
 	// Goes to a new state, which starts as the shader does the first time.
+	// Where the one that runs was begun so and nobody has touched it, no
+	// second one is made: it stays, and its number is returned.
 	public int begin() throws IOException {
 		return onDisk(() -> {
+			read(List.of());
+			if (untouched) {
+				return storage.running();
+			}
 			int number = storage.next();
 			go(number);
+			markNew();
 			return number;
 		});
+	}
+
+	// Only spares a second New, so a mark that cannot be written fails
+	// nothing.
+	private void markNew() {
+		try {
+			storage.setNew(true);
+			untouched = true;
+		} catch (IOException e) {
+			// The next New makes another state.
+		}
+	}
+
+	// Any thread: a finger came down on the picture, or a saved one was
+	// put into it.
+	public void touched() {
+		if (untouched) {
+			untouched = false;
+			DISK.execute(() -> {
+				try {
+					storage.setNew(false);
+				} catch (IOException e) {
+					// Asked again by the next one after a start of the app.
+				}
+			});
+		}
 	}
 
 	// A twin of the state number. What runs stays.
@@ -728,6 +783,9 @@ public final class Keep {
 					}
 				}
 				go(other == 0 ? storage.next() : other);
+				if (other == 0) {
+					markNew();
+				}
 			}
 			storage.delete(number);
 			deleted = left.remove(number);
@@ -736,7 +794,8 @@ public final class Keep {
 	}
 
 	// Undo of delete(). A state that ran then runs again if nothing else was
-	// gone to since. One begun for it stays: it may have been painted on.
+	// gone to since. One begun for it stays: it may hold a picture that
+	// came without a finger.
 	public void restore(@NonNull Deleted was) throws IOException {
 		onDisk(() -> {
 			int now = storage.running();
@@ -771,6 +830,7 @@ public final class Keep {
 		}
 		// The one rename: an IOException leaves all as it was.
 		storage.run(number);
+		untouched = storage.isNew();
 		if (pending != null) {
 			left.put(before, pending);
 		}

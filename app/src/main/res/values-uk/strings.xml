@@ -1301,6 +1301,12 @@
 		<item quantity="many">%d попереджень</item>
 		<item quantity="other">%d попередження</item>
 	</plurals>
+	<string name="states_title">Збережені стани</string>
+	<string name="states_title_size">%1$s · %2$s</string>
+	<string name="states_new">Новий</string>
+	<string name="states_duplicate">Дублювати</string>
+	<string name="states_running">запущено</string>
+	<string name="states_failed">Зараз стани не можна змінити. Можливо, у телефоні немає місця.</string>
 	<string name="state_save">Зберегти стан</string>
 	<string name="state_open">Відкрити стан…</string>
 	<string name="state_saved">«%s» збережено</string>
