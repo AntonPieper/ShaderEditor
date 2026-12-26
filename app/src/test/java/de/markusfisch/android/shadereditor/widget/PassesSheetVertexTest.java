@@ -164,10 +164,10 @@ public class PassesSheetVertexTest {
 		button("Next gl_InstanceID").performClick();
 		button("Previous gl_VertexID").performClick();
 
-		// Ten vertices a copy.
+		// Ten vertices a copy; each goes on from the one before.
 		assertTrue(calls.contains("lookAtVertex 8"));
+		assertTrue(calls.contains("lookAtVertex 18"));
 		assertTrue(calls.contains("lookAtVertex 17"));
-		assertTrue(calls.contains("lookAtVertex 6"));
 	}
 
 	@Test
