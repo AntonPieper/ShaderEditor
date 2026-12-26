@@ -69,7 +69,7 @@ public final class SourceAssembly {
 			ProjectPath entry,
 			ProjectLimits limits) {
 		Assembler assembler = new Assembler(files, entry, limits);
-		assembler.expand(entry, null, "");
+		assembler.expand(entry, null, false);
 		// The list is copied twice.
 		assembler.room.take(8 * assembler.assembled.size());
 		return new SourceAssembly(assembler.assembled, assembler.diagnostics,
@@ -114,7 +114,7 @@ public final class SourceAssembly {
 		private final List<Line> assembled = new ArrayList<>();
 		private final List<ProjectDiagnostic> diagnostics = new ArrayList<>();
 		private final Map<ProjectPath, LoadedFile> loaded = new HashMap<>();
-		private final Map<ProjectPath, String> unreadable = new HashMap<>();
+		private final Map<ProjectPath, Said> unreadable = new HashMap<>();
 		private final List<ProjectPath> stack = new ArrayList<>();
 		private final ProjectFiles files;
 		private final ProjectPath entry;
@@ -140,10 +140,10 @@ public final class SourceAssembly {
 			this.limits = limits;
 		}
 
-		// where: said behind why file cannot be read.
+		// library: it was named in <...>.
 		private void expand(ProjectPath file, SourceLocation from,
-				String where) {
-			LoadedFile source = load(file, from, where);
+				boolean library) {
+			LoadedFile source = load(file, from, library);
 			if (source == null) {
 				return;
 			}
@@ -165,8 +165,7 @@ public final class SourceAssembly {
 				if (directive != null &&
 						directive.kind() == PreprocessorScan.Kind.INCLUDE) {
 					if (line.blockComment()) {
-						error(here, "Block comments are not allowed on a " +
-								"line with #include, use a trailing // comment");
+						error(here, Said.of(Said.Kind.NO_BLOCK_AT_INCLUDE));
 					}
 					boundary = true;
 					include(file, directive.argument(), here);
@@ -191,64 +190,53 @@ public final class SourceAssembly {
 				SourceLocation here) {
 			boolean angle = operand.startsWith("<");
 			if (!angle && !operand.startsWith("\"")) {
-				error(here, "#include needs a literal \"relative/path\", " +
-						"macros are not expanded: " + operand);
+				error(here, Said.of(Said.Kind.INCLUDE_LITERAL, operand));
 				return;
 			}
 			int close = operand.indexOf(angle ? '>' : '"', 1);
 			if (close < 0) {
-				error(here, "Include path has no closing " +
-						(angle ? ">" : "quote"));
+				error(here, Said.of(angle ? Said.Kind.INCLUDE_NO_ANGLE
+						: Said.Kind.INCLUDE_NO_QUOTE));
 				return;
 			} else if (!operand.substring(close + 1).isBlank()) {
-				error(here, "Unexpected text after include path: " +
-						operand.substring(close + 1).strip());
+				error(here, Said.of(Said.Kind.INCLUDE_AFTER,
+						operand.substring(close + 1).strip()));
 				return;
 			}
 			String reference = operand.substring(1, close);
 			ProjectPath target;
-			String where = "";
 			if (angle) {
 				target = library(reference, operand.substring(0, close + 1),
 						here);
 				if (target == null) {
 					return;
 				}
-				String folder = marker.getFolder();
-				where = " (<...> looks in lib/ of the project folder" +
-						(folder.isEmpty() ? ", the top one" : " " + folder) +
-						", marked by " + marker + ")";
 			} else {
 				ProjectParseResult<ProjectPath> resolved =
 						ProjectPath.resolve(file, reference);
 				if (!resolved.isSuccess()) {
-					error(here, resolved.diagnostic().message());
+					error(here, resolved.diagnostic().said());
 					return;
 				}
 				target = resolved.value();
 			}
-			String refusal = ShaderLanguage.of(target.toString())
-					.refusal(target);
-			if (refusal != null) {
-				// Read all the same, so that it stays a dependency.
-				load(target, here, where);
-				error(here, refusal);
-			} else if (stack.contains(target)) {
-				StringBuilder chain = new StringBuilder("Include cycle: ");
+			if (stack.contains(target)) {
+				StringBuilder chain = new StringBuilder();
 				for (ProjectPath path : stack) {
 					chain.append(path).append(" -> ");
 				}
-				error(here, chain.append(target).toString());
+				error(here, Said.of(Said.Kind.INCLUDE_CYCLE,
+						chain.append(target).toString()));
 			} else if (stack.size() > limits.includeDepth()) {
-				error(here, "Includes are nested deeper than the limit of " +
-						limits.includeDepth());
+				error(here, Said.of(Said.Kind.INCLUDE_DEPTH,
+						limits.includeDepth()));
 			} else if (expansions >= limits.includeExpansions()) {
-				error(here, "Includes are expanded more often than the " +
-						"limit of " + limits.includeExpansions());
+				error(here, Said.of(Said.Kind.INCLUDE_EXPANSIONS,
+						limits.includeExpansions()));
 				stopped = true;
 			} else {
 				++expansions;
-				expand(target, here, where);
+				expand(target, here, angle);
 			}
 		}
 
@@ -261,21 +249,39 @@ public final class SourceAssembly {
 			ProjectParseResult<ProjectPath> below =
 					ProjectPath.parse(reference);
 			if (!below.isSuccess()) {
-				error(here, below.diagnostic().message()
-						.replace("the project folder", "lib/"));
+				error(here, inLib(below.diagnostic().said()));
 			} else if (marker() == null) {
 				// A file opened alone says which folder to open.
 				String alone = files.noProject();
 				error(here, alone != null &&
 						!alone.equals(ProjectManifest.NONE)
-						? written + " is looked for in lib/ of the project " +
-						"folder. " + alone
-						: "This shader has no folder of its own yet: Add " +
-						"library makes one where the storage can move files");
+						? Said.of(Said.Kind.LOOKED_FOR, written,
+								Said.told(alone))
+						: Said.of(Said.Kind.NO_OWN_FOLDER));
 			} else {
 				return ProjectManifest.library(marker, below.value());
 			}
 			return null;
+		}
+
+		// What a path below lib/ says of the folder it may not leave.
+		private static Said inLib(Said said) {
+			return switch (said.kind()) {
+				case PATH_LEAVES -> Said.of(Said.Kind.PATH_LEAVES_LIB,
+						said.values().get(0));
+				case PATH_FOLDER -> Said.of(Said.Kind.PATH_FOLDER_LIB,
+						said.values().get(0));
+				default -> said;
+			};
+		}
+
+		// Why file of <...> cannot be read, and where it was looked for.
+		private Said inLibrary(Said problem) {
+			String folder = marker.getFolder();
+			return folder.isEmpty()
+					? Said.of(Said.Kind.LOOKS_IN, problem, marker.toString())
+					: Said.of(Said.Kind.LOOKS_IN_FOLDER, problem, folder,
+							marker.toString());
 		}
 
 		// Upwards from the pass file; only whether a file is there counts.
@@ -289,7 +295,7 @@ public final class SourceAssembly {
 		}
 
 		private LoadedFile load(ProjectPath file, SourceLocation from,
-				String where) {
+				boolean library) {
 			SourceLocation site = from != null
 					? from
 					: new SourceLocation(file, 0, null);
@@ -303,30 +309,30 @@ public final class SourceAssembly {
 			ProjectFiles.Read read = files.read(file);
 			loaded.put(file, null);
 			if (!(read instanceof ProjectFiles.Content content)) {
+				Said problem = CapturedFiles.said(file, read);
 				return unreadable(site, file,
-						CapturedFiles.problem(file, read) + where);
+						library ? inLibrary(problem) : problem);
 			}
 			List<String> lines = SourceText.lines(content);
 			if (lines == null) {
-				return unreadable(site, file, "File is not UTF-8 text: " + file);
+				return unreadable(site, file,
+						Said.of(Said.Kind.FILE_NOT_UTF8, file.toString()));
 			}
 			PreprocessorScan scan = PreprocessorScan.scan(lines, file);
 			for (ProjectDiagnostic problem : scan.diagnostics()) {
 				error(new SourceLocation(file, problem.line(), from),
-						problem.message());
+						problem.said());
 			}
 			for (PreprocessorScan.Directive directive : scan.directives()) {
 				SourceLocation at = new SourceLocation(file,
 						directive.line(), from);
 				if (directive.kind() == PreprocessorScan.Kind.VERSION &&
 						!file.equals(entry)) {
-					error(at, "#version belongs in the running shader, " +
-							"not in an included file");
+					error(at, Said.of(Said.Kind.VERSION_IN_INCLUDE));
 				} else if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
 						directive.argument().matches("(?s)once(?:\\s.*)?")) {
 					report(ProjectDiagnostic.Severity.WARNING, at,
-							"#pragma once is not supported, use an include " +
-									"guard: #ifndef NAME, #define NAME, #endif");
+							Said.of(Said.Kind.PRAGMA_ONCE));
 				}
 			}
 			LoadedFile source = new LoadedFile(lines, scan,
@@ -361,7 +367,7 @@ public final class SourceAssembly {
 		private LoadedFile unreadable(
 				SourceLocation site,
 				ProjectPath file,
-				String message) {
+				Said message) {
 			unreadable.put(file, message);
 			unread = unread == null ? file : unread;
 			error(site, message);
@@ -373,8 +379,8 @@ public final class SourceAssembly {
 			bytes += line.raw().getBytes(StandardCharsets.UTF_8).length +
 					(assembled.isEmpty() ? 0 : 1);
 			if (bytes > limits.sourceBytes()) {
-				error(line.at(), "Assembled source is larger than the limit " +
-						"of " + limits.sourceBytes() + " bytes");
+				error(line.at(), Said.of(Said.Kind.SOURCE_TOO_LARGE,
+						String.valueOf(limits.sourceBytes())));
 				stopped = true;
 				return;
 			}
@@ -383,25 +389,22 @@ public final class SourceAssembly {
 			boundary = false;
 		}
 
-		private void error(SourceLocation at, String message) {
+		private void error(SourceLocation at, Said message) {
 			report(ProjectDiagnostic.Severity.ERROR, at, message);
 		}
 
 		private void report(
 				ProjectDiagnostic.Severity severity,
 				SourceLocation at,
-				String message) {
-			StringBuilder sb = new StringBuilder(message);
-			String separator = " (included from ";
+				Said message) {
+			StringBuilder sites = new StringBuilder();
 			for (SourceLocation site = at.includedFrom(); site != null;
 					site = site.includedFrom()) {
-				sb.append(separator).append(site);
-				separator = ", ";
+				sites.append(sites.length() > 0 ? ", " : "").append(site);
 			}
-			if (at.includedFrom() != null) {
-				sb.append(')');
-			}
-			diagnostics.add(new ProjectDiagnostic(severity, sb.toString(),
+			diagnostics.add(new ProjectDiagnostic(severity,
+					sites.length() > 0 ? Said.of(Said.Kind.INCLUDED_FROM,
+							message, sites.toString()) : message,
 					at.file(), at.line()));
 		}
 	}

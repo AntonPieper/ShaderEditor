@@ -98,7 +98,8 @@ public final class HostCompletion {
 
 	// The common ones first.
 	static final List<String> INPUT_OPTIONS = List.of(
-			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
+			"frame", "output", "filter", "wrap", "min", "mag", "mipmap",
+			"as");
 	static final List<String> PASS_OPTIONS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
 			HostDirective.WHERE_KEY, "orientation");
@@ -559,8 +560,8 @@ public final class HostCompletion {
 
 	// 0 for the files a line names first, 1 for others it can name, -1 for
 	// files it cannot: a pass or an initial frame names shaders before
-	// pictures, an include names text, .glsl first. JSON and Markdown are
-	// no shaders.
+	// pictures, an include names text, .glsl first. A file whose ending is
+	// not GLSL is not offered.
 	private static int rank(Kind kind, String name) {
 		boolean picture = FileKind.hint(name, null) == FileKind.PICTURE;
 		if (kind == Kind.INCLUDE) {
@@ -639,7 +640,7 @@ public final class HostCompletion {
 		return switch (key) {
 			case "filter" -> !tokens.has("min") && !tokens.has("mag");
 			case "min", "mag" -> !tokens.has("filter");
-			case "frame", "output" -> source != null && !picture ||
+			case "frame", "output", "as" -> source != null && !picture ||
 					tokens.reads(HostDirective.SELF);
 			case "mipmap" -> !tokens.reads(HostDirective.MICROPHONE) &&
 					!tokens.reads(HostDirective.SOUND);
@@ -681,6 +682,7 @@ public final class HostCompletion {
 			case "order" -> names(HostDirective.Order.values());
 			case "keep" -> List.of("yes");
 			case "output" -> outputsOf(line, tokens, file, listing);
+			case "as" -> names(HostDirective.As.values());
 			case "blend" -> names(HostDirective.Blend.values());
 			case "format" -> names(
 					drawn.toArray(new HostDirective.Format[0]));

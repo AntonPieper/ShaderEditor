@@ -55,7 +55,7 @@ final class Glsl {
 			SourceLocation at = directives.sourceMap().locate(problem.line());
 			if (at != null && !at.isGenerated()) {
 				diagnostics.add(new ProjectDiagnostic(
-						ProjectDiagnostic.Severity.ERROR, problem.message(),
+						ProjectDiagnostic.Severity.ERROR, problem.said(),
 						at.file(), at.line()));
 			}
 		}
@@ -67,9 +67,8 @@ final class Glsl {
 				if (at != null && !at.isGenerated()) {
 					diagnostics.add(new ProjectDiagnostic(
 							ProjectDiagnostic.Severity.ERROR,
-							output.name() + " is an out variable and the " +
-									"builtin uniform " + output.name() +
-									" at once: rename the out variable",
+							Said.of(Said.Kind.OUT_AND_BUILTIN,
+									output.name()),
 							at.file(), at.line()));
 				}
 			}
@@ -85,7 +84,7 @@ final class Glsl {
 					PassOutputs.declares(all, line.above())
 					? PassOutputs.above(all, line.above()) : -1;
 			HostDirective.Output first = said.get(location);
-			String problem = problem(outputs, output, location,
+			Said problem = problem(outputs, output, location,
 					branch && first != null && first.says(output) ? null
 							: first, vertex);
 			if (problem != null) {
@@ -119,27 +118,22 @@ final class Glsl {
 
 	// Why output is not what the line says of location, or null; first is
 	// the line that said something of it already.
-	private static String problem(List<PassOutputs.Output> outputs,
+	private static Said problem(List<PassOutputs.Output> outputs,
 			HostDirective.Output output, int location,
 			HostDirective.Output first, boolean vertex) {
 		if (vertex) {
-			return "An output of a pass is written in its fragment shader, " +
-					"move this line there";
+			return Said.of(Said.Kind.OUTPUT_IN_FRAGMENT);
 		} else if (location < 0 && outputs.isEmpty()) {
-			return "This pass has no out variable: write #pragma se " +
-					"output in the shader itself, outside #if, #ifdef or " +
-					"#ifndef";
+			return Said.of(Said.Kind.WRITE_OUTPUT_HERE);
 		} else if (location < 0) {
-			return "This pass has the outputs " + PassOutputs.list(outputs) +
-					": write #pragma se output right above the one it is of";
+			return Said.of(Said.Kind.WRITE_ABOVE, PassOutputs.list(outputs));
 		} else if (first != null) {
-			return "Only one #pragma se output for each output, merge it " +
-					"into the one on line " + first.line();
+			return Said.of(Said.Kind.ONE_PER_OUTPUT, first.line());
 		}
 		HostDirective.Format own = PassOutputs.format(outputs, location,
 				null);
 		return own != null && output.format() != null
-				? "The type of a whole number is its format, remove format="
+				? Said.of(Said.Kind.WHOLE_IS_FORMAT)
 				: null;
 	}
 

@@ -34,7 +34,9 @@ public class SaidWordsTest {
 			RuntimeEnvironment.setQualifiers(language);
 			for (var kind : Said.Kind.values()) {
 				if (kind == Said.Kind.REASON || kind == Said.Kind.NAMED ||
-						kind == Said.Kind.ALSO || kind == Said.Kind.SOUND_OF) {
+						kind == Said.Kind.ALSO || kind == Said.Kind.SOUND_OF ||
+						kind == Said.Kind.LIST_COMMA ||
+						kind == Said.Kind.OUTPUT_FAULT) {
 					// Passed on as they are, or only punctuation.
 					continue;
 				}

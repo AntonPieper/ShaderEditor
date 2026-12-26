@@ -1230,6 +1230,13 @@
 	<string name="said_snapshot_not_copied">无法复制 %1$s：%2$s</string>
 	<string name="said_snapshot_not_published">无法保存壁纸用的副本</string>
 	<string name="said_snapshot_not_removed">无法删除壁纸用的副本</string>
+	<string name="said_as_values">as= 只能是 glsl 或 text</string>
+	<string name="said_as_word">as= 不适用于 %1$s，请删除</string>
+	<string name="said_as_needs_file">as= 用于说明文件是什么，请用引号写出文件或删除它</string>
+	<string name="said_text_not_yet">%1$s 按文本读取，此版本尚不支持；如果是着色器，请写 as=glsl</string>
+	<string name="said_picture_as_text">%1$s 是图片，不是文本；请删除 as=text</string>
+	<string name="said_picture_as_glsl">%1$s 是图片，不是着色器；请删除 as=glsl</string>
+	<string name="said_other_shading_language">%1$s 的名称属于另一种着色语言：请写 as=text；如果它是 GLSL，请写 as=glsl</string>
 	<string name="said_ask_no_pass">%1$s 不是可读取的着色器，因此在此点按不会保存或打开任何内容</string>
 	<string name="said_ask_size">%1$s 必须在每一帧只绘制一个像素，因此在此点按不会保存或打开任何内容；请在其中只写 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此存储无法列出文件夹内容</string>
@@ -1560,6 +1567,148 @@
 	<string name="said_one_loop_line">每个文件只能有一个 #pragma se loop，一个文件只属于一个循环；请合并到第 %1$s 行的那个</string>
 	<string name="said_format_tried_half">format=%1$s 需要能绘制到半精度浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s 需要能绘制到 32 位浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
+	<string name="said_no_entry_point">没有定义 %1$s，因此无法运行</string>
+	<string name="said_no_pass_size">%1$s 没有定义 %2$s，因此不是通道，没有尺寸</string>
+	<string name="said_link_sized">%1$s:%2$s 尺寸取自 %3$s</string>
+	<string name="said_link_starts">%1$s:%2$s 以 %3$s 开始</string>
+	<string name="said_link_reads">%1$s:%2$s 读取 %3$s</string>
+	<string name="said_size_cycle">尺寸循环依赖，请在其中一个写 size=WIDTHxHEIGHT：%1$s（%2$s）</string>
+	<string name="said_current_cycle">当前帧内循环依赖，请用 frame=previous 读取其中一个：%1$s（%2$s）</string>
+	<string name="said_loop_cycle">它在循环的两个文件之间绘制，请也将其列入循环，或用 frame=previous 读取其中一个：%1$s（%2$s）</string>
+	<string name="said_initial_cycle">初始内容循环依赖，请让其中一个从图片或黑色开始：%1$s（%2$s）</string>
+	<string name="said_time_control_twice">time 已在 %1$s:%2$s 作为 control；一个着色器只设置一次速度</string>
+	<string name="said_draw_in_vertex">%1$s 应写在通道的顶点着色器中，即与 %2$s.frag 同目录的 %2$s.vert</string>
+	<string name="said_no_output_to_start">%1$s 的输出有 %2$s：以同名的那个作为起始</string>
+	<string name="said_no_output_named">%1$s 的输出有 %2$s：应以同名的 %3$s 作为起始，但它没有</string>
+	<string name="said_is_picture_not_shader">%1$s 是图片，不是着色器</string>
+	<string name="said_entry_picture">是图片，不是着色器</string>
+	<string name="said_is_not_text">%1$s 不是文本</string>
+	<string name="said_entry_not_text">不是文本</string>
+	<string name="said_other_language">%1$s 的命名是 GLSL 以外语言的着色器，ShaderEditor 不运行它；如果是 GLSL，请重命名</string>
+	<string name="said_entry_other_language">被命名为 GLSL 以外语言的着色器，ShaderEditor 不运行它；如果是 GLSL，请重命名</string>
+	<string name="said_tiles_name">%1$s 供 where= 读取之用，请换个名字</string>
+	<string name="said_reads_itself">%1$s 按名字读取自身：请写 se input self</string>
+	<string name="said_reads_itself_previous">%1$s 按名字读取自身：请写 se input self frame=previous</string>
+	<string name="said_input_twice">%1$s 已在 %2$s:%3$s 是输入，且读取方式不同；只写一次</string>
+	<string name="said_own_tiles">%1$s 不能指定自己的图块：请指定一个用 frame=previous 读取它的小通道</string>
+	<string name="said_tiles_picture">%1$s 是图片；where= 指向一个通道，其红色分量说明本通道在哪里绘制</string>
+	<string name="said_tiles_outputs">where= 需要只有一个输出的通道，而 %1$s 有 %2$s</string>
+	<string name="said_tiles_vertex">where= 用于覆盖整个目标的通道，而 %1$s 指定了本通道画什么；请移除 where=</string>
+	<string name="said_tiles_fps">通道与其图块一起绘制，请在 %2$s 中也写 fps=%1$s</string>
+	<string name="said_target_in_fragment">通道的目标在其片段着色器中设置，请将此行移到 %1$s</string>
+	<string name="said_sound_in_fragment">着色器的声音在其片段着色器中指定，请将此行移到 %1$s</string>
+	<string name="said_ask_in_fragment">着色器的 se ask 通道在其片段着色器中指定，请将此行移到 %1$s</string>
+	<string name="said_loop_in_fragment">通道的循环在其片段着色器中声明，请将此行移到 %1$s</string>
+	<string name="said_not_vertex">没有定义 %1$s，因此不能作为 %2$s 的顶点着色器</string>
+	<string name="said_says_no_draw">%1$s 未说明绘制什么：请添加 %2$s points vertices=1000 blend=add</string>
+	<string name="said_needs_blend">不写 blend= 时，以后的版本会让近处覆盖远处；当前版本需要 blend=add 或 blend=mix</string>
+	<string name="said_blend_whole">无法以 blend=%1$s 混合到整数</string>
+	<string name="said_blend_float">无法以 blend=%1$s 混合到 32 位浮点目标；请在 %3$s 中写 format=%2$s</string>
+	<string name="said_not_sound_shader">%1$s 不是着色器；请指定一个向每个像素写入采样的着色器</string>
+	<string name="said_makes_no_sound">%1$s 没有定义 %2$s，因此不发声</string>
+	<string name="said_sound_has_sound">声音本身没有声音，请移除该行</string>
+	<string name="said_sound_has_ask">声音没有按钮，请移除 se ask</string>
+	<string name="said_sound_has_pass">声音总是每次绘制 256 个采样，请移除 se pass</string>
+	<string name="said_sound_has_output">声音的数值格式固定且从零开始，请移除 se output</string>
+	<string name="said_sound_whole">%1$s 绘制整数，不发声，请在其中写 out vec4</string>
+	<string name="said_sound_has_loop">声音不轮流执行，请移除 se loop</string>
+	<string name="said_sound_has_draw">声音不是顶点着色器，请移除 se draw</string>
+	<string name="said_sound_all_heard">声音不能读取全部已听到的内容；前一个采样块是 se input self frame=previous</string>
+	<string name="said_sound_hears_it">声音不能读取 %1$s，否则会听到自身；请在画面的通道中读取</string>
+	<string name="said_sound_no_camera_it">声音不能读取相机，请移除</string>
+	<string name="said_sound_no_passes">声音可以读取图片但不能读取通道；前一个采样块是 se input self frame=previous</string>
+	<string name="said_is_model">%1$s 是模型，当前版本尚不使用；不能作为输入</string>
+	<string name="said_without_quotes">%1$s（%2$s 读取时不加引号）</string>
+	<string name="said_neither">%1$s 既不是图片（PNG、JPEG）也不是文本</string>
+	<string name="said_toy_input">%1$s 是 Shadertoy 格式；打开它即可转换</string>
+	<string name="said_no_entry_input">%1$s 没有定义 %2$s，因此不能作为输入；请改用 include</string>
+	<string name="said_self_once">self 是本帧上一次运行画出的内容，而此通道只运行一次：请写 self frame=previous</string>
+	<string name="said_read_whole">%1$s 绘制整数，应以 %2$s 读取，而不是 %3$s</string>
+	<string name="said_read_pass_as">通道应以 %1$s 读取，而不是 %2$s</string>
+	<string name="said_picture_not_whole">%1$s 是图片，不含整数，请以 %2$s 读取</string>
+	<string name="said_frame_only_pass">frame= 只适用于通道，%1$s 是图片；请移除</string>
+	<string name="said_output_only_pass_picture">output= 只适用于通道，%1$s 是图片；请移除</string>
+	<string name="said_no_out_variable">output=%1$s：%2$s 没有 out 变量</string>
+	<string name="said_has_out_variables">output=%1$s：%2$s 的 out 变量有 %3$s</string>
+	<string name="said_name_output">%1$s 的输出有 %2$s：请用 output= 指定要读取的那个</string>
+	<string name="said_loop_already">%1$s 已在 %2$s:%3$s 的循环中轮流执行；一个循环只在其中一个文件里声明一次</string>
+	<string name="said_loop_same_fps">循环中的文件一起绘制，请在 %1$s 和 %2$s 中写相同的 fps=</string>
+	<string name="said_same_turns">每一轮画出的内容和上一轮相同，因为循环中没有文件用 frame=previous 读取其他文件或自身</string>
+	<string name="said_too_many_runs">本次构建的通道每帧运行将超过 %1$s 次；请在此或其他通道降低 steps=、levels= 或循环轮数</string>
+	<string name="said_too_many_vertices">本次构建的通道每帧绘制的顶点（含副本）将超过 %1$s 个；请在此或其他通道降低 vertices= 或 copies=</string>
+	<string name="said_location_octal">location %1$s 以 0 开头，是八进制，而八进制没有 8 和 9</string>
+	<string name="said_location_too_large">location 过大，请写一个小数字，如 layout(location = 1)</string>
+	<string name="said_location_not_number">location 必须是数字，如 layout(location = 1)</string>
+	<string name="said_branch_types">此处 %1$s 是 %2$s，而同一 location 的 %3$s 是 %4$s：请在每个分支写相同类型</string>
+	<string name="said_output_array">%1$s 是数组：每个输出写一个 out 变量，各自带 layout(location = n)</string>
+	<string name="said_no_location">%1$s 没有 location：多个输出时每个都需要 layout(location = n)</string>
+	<string name="said_not_vec4">%1$s 是 %2$s：输出绘制到四分量纹理中，请写 out vec4 %1$s;</string>
+	<string name="said_same_location">%1$s 和 %2$s 都位于 location %3$s</string>
+	<string name="said_uvec3">%1$s 是 uvec3：整数只能按一、二或四个存放，请写 out %2$s %1$s;</string>
+	<string name="said_signed">%1$s 是 %2$s：整数按无符号存放，请写 out %3$s %1$s;</string>
+	<string name="said_out_and_builtin">%1$s 同时是 out 变量和内置 uniform：请重命名 out 变量</string>
+	<string name="said_output_in_fragment">通道的输出写在其片段着色器中，请将此行移到那里</string>
+	<string name="said_write_output_here">此通道没有 out 变量：请在着色器本身中、#if、#ifdef 和 #ifndef 之外写 #pragma se output</string>
+	<string name="said_write_above">此通道的输出有 %1$s：请把 #pragma se output 写在对应输出的正上方</string>
+	<string name="said_one_per_output">每个输出只能有一个 #pragma se output，请合并到第 %1$s 行的那个</string>
+	<string name="said_whole_is_format">整数的类型就是其格式，请移除 format=</string>
+	<string name="said_no_block_at_include">#include 所在行不允许块注释，请在行尾使用 // 注释</string>
+	<string name="said_include_literal">#include 需要字面的 \"relative/path\"，不展开宏：%1$s</string>
+	<string name="said_include_no_quote">include 路径缺少右引号</string>
+	<string name="said_include_no_angle">include 路径缺少 ></string>
+	<string name="said_include_after">include 路径后有多余文本：%1$s</string>
+	<string name="said_include_cycle">include 循环：%1$s</string>
+	<string name="said_include_depth">include 嵌套深度超过上限 %1$s</string>
+	<string name="said_include_expansions">include 展开次数超过上限 %1$s</string>
+	<string name="said_looks_in">%1$s（&lt;...> 在项目文件夹的 lib/ 中查找，即顶层，由 %2$s 标记）</string>
+	<string name="said_looks_in_folder">%1$s（&lt;...> 在项目文件夹 %2$s 的 lib/ 中查找，由 %3$s 标记）</string>
+	<string name="said_looked_for">%1$s 在项目文件夹的 lib/ 中查找。%2$s</string>
+	<string name="said_no_own_folder">此着色器还没有自己的文件夹：在可以移动文件的存储中，“添加库”会创建一个</string>
+	<string name="said_version_in_include">#version 应写在正在运行的着色器中，而不是被引入的文件里</string>
+	<string name="said_pragma_once">不支持 #pragma once，请使用包含保护：#ifndef NAME、#define NAME、#endif</string>
+	<string name="said_source_too_large">组装后的源代码超过上限 %1$s 字节</string>
+	<string name="said_file_not_utf8">文件不是 UTF-8 文本：%1$s</string>
+	<string name="said_if_missing">此文件中 #%1$s 缺少对应的 #if</string>
+	<string name="said_comment_unclosed">此文件中的块注释未闭合</string>
+	<string name="said_conditional_unclosed">此文件中的条件块缺少 #endif</string>
+	<string name="said_read_limit">构建读取的文件超过上限 %1$s 个</string>
+	<string name="said_path_empty">路径为空</string>
+	<string name="said_path_quote">路径包含双引号：%1$s</string>
+	<string name="said_path_backslash">路径包含反斜杠，请改用 /：%1$s</string>
+	<string name="said_path_control">路径包含控制字符：%1$s</string>
+	<string name="said_path_absolute">路径是绝对路径：%1$s</string>
+	<string name="said_path_drive">路径带有盘符：%1$s</string>
+	<string name="said_path_uri">这是 URI，不是项目路径：%1$s</string>
+	<string name="said_path_leaves">路径超出了项目文件夹：%1$s</string>
+	<string name="said_path_leaves_lib">路径超出了 lib/：%1$s</string>
+	<string name="said_path_folder">路径指向项目文件夹而不是文件：%1$s</string>
+	<string name="said_path_folder_lib">路径指向 lib/ 而不是文件：%1$s</string>
+	<string name="said_path_vcs">路径位于版本控制文件夹内：%1$s</string>
+	<string name="said_only_time">只有 uniform float time 可以作为 control，其他值请写常量：const float NAME = 0.5;</string>
+	<string name="said_control_followed">#pragma se control 的下一行必须是声明，写法：const float NAME = 0.5;</string>
+	<string name="said_control_line">control 必须单独占一行，是由普通数字构成的 const float、int 或 vec3，写法：const float NAME = 0.5;</string>
+	<string name="said_time_no_choices">choices= 不适用于 time，请写 min= 和 max=</string>
+	<string name="said_time_needs_range">time 需要 min= 和 max=，例如 #pragma se control min=0 max=2</string>
+	<string name="said_time_min">time 的 min=%1$s 必须不小于 0</string>
+	<string name="said_time_one">time 的范围必须包含 1，即当前速度</string>
+	<string name="said_vec3_colour">vec3 control 是颜色，各分量为 0 到 1：不接受 min=、max= 或 choices=</string>
+	<string name="said_choices_int">choices= 用于 int，float 用 min= 和 max=</string>
+	<string name="said_choices_or_range">请写 choices= 或 min= 和 max= 之一</string>
+	<string name="said_no_choice">值 %1$s 不是选项，选项编号为 0 到 %2$s</string>
+	<string name="said_needs_range">%1$s control 需要 min= 和 max=，例如 #pragma se control min=0 max=1</string>
+	<string name="said_needs_range_or_choices">%1$s control 需要 min= 和 max= 或 choices=，例如 #pragma se control min=0 max=1</string>
+	<string name="said_outside_range">值 %1$s 超出范围 min=%2$s max=%3$s</string>
+	<string name="said_min_below_max">min=%1$s 必须小于 max=%2$s</string>
+	<string name="said_fits_int">min= 和 max= 必须在 int 范围内</string>
+	<string name="said_fits_float">min= 和 max= 必须在 float 范围内</string>
+	<string name="said_int_whole_range">int 的 min= 和 max= 是整数</string>
+	<string name="said_float_value">float control 的值应是带小数点的数，如 0.5 或 1.0，而不是 \'%1$s\'</string>
+	<string name="said_value_too_large">值 %1$s 超出 float 范围</string>
+	<string name="said_int_value">int control 的值应是十进制整数，如 3，而不是 \'%1$s\'</string>
+	<string name="said_int_no_fit">值 %1$s 超出 int 范围</string>
+	<string name="said_colour_form">颜色值应是由普通数字构成的 vec3(r, g, b) 或 vec3(v)，如 vec3(0.5, 0.6, 0.8)，而不是 \'%1$s\'</string>
+	<string name="said_no_number">\'%1$s\' 不是数字，请写普通数字，如 0.5</string>
+	<string name="said_colour_part">颜色分量为 0 到 1，而不是 %1$s</string>
 	<string name="describe">添加说明</string>
 	<string name="description_change">修改说明</string>
 	<string name="description_hint">这个着色器做什么？</string>
