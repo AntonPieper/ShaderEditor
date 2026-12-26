@@ -153,6 +153,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Whether the targets hold a frame drawn, its passes' frames their
 	// completed ones; also when adopted with one.
 	private boolean drawn;
+	// Whether this draw is the paused frame once more.
+	private boolean drawnAgain;
+	private boolean firstRun;
 	// The look at a vertex shader while one is shown, and its pass or -1.
 	@Nullable
 	private VertexLook look;
@@ -1408,6 +1411,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame,
 			boolean again) {
+		drawnAgain = again;
 		boolean redraws = again && drawn && !reset;
 		if (redraws) {
 			swapFrame();
@@ -1439,6 +1443,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 					passFrame.scale(frame, targets[pass].width(),
 							targets[pass].height());
 					passFrame.level = 0;
+					passFrame.again = again;
+					passFrame.first = true;
+					passFrame.begins = false;
 					passFrame.fTimeMax = passes.get(pass).fTimeMax;
 					builtins.write(pass, passFrame, sleep.values(pass));
 				}
@@ -1943,7 +1950,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (pass < 0) {
 			return false;
 		}
-		look = new VertexLook(device, plan, pass, glesVersion, tunings);
+		look = new VertexLook(device, plan, pass,
+				passes.get(pass).table, glesVersion, tunings);
 		// Also one that stands or sleeps.
 		stillDrawn = false;
 		drawAll();
@@ -2153,6 +2161,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				capturing = pass == lookPass && target.level() == 0 &&
 						run == runs - 1 &&
 						turn == plan.passes().get(pass).turns() - 1;
+				firstRun = turn == 0 && at == 0 && run == 0;
 				drawRun(pass, builtins, frame, turn * runs + run);
 			}
 		}
@@ -2186,6 +2195,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		passFrame.scale(frame, target.width(), target.height());
 		passFrame.level = target.level();
+		passFrame.again = drawnAgain;
+		passFrame.first = firstRun;
+		passFrame.begins = initializing;
 		passFrame.fTimeMax = linked.fTimeMax;
 		if (initializing) {
 			passFrame.time = 0;
