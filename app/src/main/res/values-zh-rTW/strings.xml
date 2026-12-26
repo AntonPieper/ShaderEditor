@@ -1427,6 +1427,7 @@
 	<string name="said_not_a_zip">它不是 ZIP 檔案，或是空的</string>
 	<string name="said_cut_off">檔案遭截斷或已損毀：結尾未列出已讀取的 %1$s 個項目</string>
 	<string name="said_holds_no_files">其中沒有檔案</string>
+	<string name="said_state_not_kept">已儲存的狀態。手機空間可能已滿。</string>
 	<string name="said_part_too_large">%1$s 太大</string>
 	<string name="said_not_removed_now">無法刪除 %1$s：%2$s</string>
 	<string name="said_of_library_not_read">無法讀取著色器庫中的 %1$s：%2$s</string>

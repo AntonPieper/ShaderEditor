@@ -5,8 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,6 +32,10 @@ public final class Index {
 	private static final int LINE = 140;
 	/** The most characters an id has. */
 	static final int ID = 200;
+	// The most tags of a shader, and the most characters of one, as the site
+	// writes them.
+	private static final int TAGS = 32;
+	private static final int TAG = 40;
 	// The path in its ZIP of the file that runs.
 	private static final int ENTRY = 1024;
 	// As a manifest says a published library, without its version.
@@ -60,19 +66,19 @@ public final class Index {
 	 * One shader. Pictures, licence text and talk are null when the
 	 * site gave none that can be used; was holds the old ids that lead
 	 * to it, entry the path in its ZIP of the file that runs ("" where
-	 * the site does not say).
+	 * the site does not say), tags the words a search finds it by.
 	 */
 	public record Shader(String id, String name, String line, String author,
 			String licence, String licenceText, List<String> groups,
 			String picture, String square, Zip zip, int likes, int comments,
 			String talk, String changed, String subject, String folder,
-			String since, List<String> was, String entry) {
+			String since, List<String> was, String entry, List<String> tags) {
 		/** One no list has, as the phone knows it. */
 		static Shader unlisted(String id, String name) {
 			return new Shader(id, name, "", id.substring(0,
 					Math.max(0, id.indexOf('/'))), "", null, List.of(), null,
 					null, new Zip("", 0, ""), 0, 0, null, "", "", "", "",
-					List.of(), "");
+					List.of(), "", List.of());
 		}
 
 		/** The one it has and those it had. */
@@ -85,7 +91,7 @@ public final class Index {
 		Shader withWas(List<String> other) {
 			return new Shader(id, name, line, author, licence, licenceText,
 					groups, picture, square, zip, likes, comments, talk,
-					changed, subject, folder, since, other, entry);
+					changed, subject, folder, since, other, entry, tags);
 		}
 	}
 
@@ -441,7 +447,23 @@ public final class Index {
 				clean(text(e.get("subject")), NAME),
 				clean(text(e.get("folder")), NAME),
 				clean(text(e.get("since")), NAME), was(e),
-				clean(text(e.get("entry")), ENTRY));
+				clean(text(e.get("entry")), ENTRY), tags(e));
+	}
+
+	// Each a word, which starts with a letter or digit; a list of before
+	// the site had them has none.
+	private static List<String> tags(Map<?, ?> e) {
+		Set<String> tags = new LinkedHashSet<>();
+		for (Object t : list(e.get("tags"))) {
+			String tag = clean(text(t), TAG);
+			if (!tag.isEmpty() && Character.isLetterOrDigit(tag.codePointAt(0))) {
+				tags.add(tag);
+				if (tags.size() == TAGS) {
+					break;
+				}
+			}
+		}
+		return List.copyOf(tags);
 	}
 
 	private static Zip zip(Map<?, ?> e, URI site) {

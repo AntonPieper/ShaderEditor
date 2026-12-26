@@ -74,7 +74,7 @@ final class ShaderPlaces implements PictureStore.Follower {
 		return StateFile.replace(new File(place, PATH), bytes(shader));
 	}
 
-	private static ProjectPath shader(File place) {
+	static ProjectPath shader(File place) {
 		try {
 			byte[] bytes = StateFile.read(new File(place, PATH));
 			var path = bytes != null ? ProjectPath.parse(new String(bytes,

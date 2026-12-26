@@ -2166,6 +2166,11 @@ public final class LibraryScreen implements ShaderScreen {
 		return new NavigationDrawer(activity, holds, frame.shaders(),
 				new NavigationDrawer.Host() {
 					@Override
+					public void written(@NonNull Runnable then) {
+						LibraryScreen.this.written(then);
+					}
+
+					@Override
 					public void onOpenedRead() {
 						frame.openedChanged();
 					}

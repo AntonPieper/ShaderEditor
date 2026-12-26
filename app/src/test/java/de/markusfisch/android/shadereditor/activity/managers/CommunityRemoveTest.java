@@ -78,7 +78,7 @@ public class CommunityRemoveTest {
 		Index.Shader shader = new Index.Shader("mira/Tide", "Low tide", "",
 				"mira", "MIT", null, List.of(), null, null, new Index.Zip(
 				"https://a.test/z.zip", 1, "0".repeat(64)), 0, 0, null, "",
-				"", "Tide", "", List.of(), "Tide/main.frag");
+				"", "Tide", "", List.of(), "Tide/main.frag", List.of());
 		return new CommunityShaders.Versions(shader, false, null, false,
 				true, 2048, false, Map.of());
 	}
