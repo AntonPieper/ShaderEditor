@@ -281,17 +281,21 @@ public final class Keep {
 	}
 
 	// GL thread. What is kept under name, or null; waits only for what
-	// load() was not asked for.
+	// load() was not asked for. Checked and taken at once: done() of another
+	// screen's build drops the bytes at any time, also while load() returns.
 	@Nullable
 	byte[] get(@NonNull String name) {
-		needed = true;
-		if (!isLoaded(List.of(name))) {
+		while (true) {
+			synchronized (this) {
+				needed = true;
+				if (isLoaded(List.of(name)) ||
+						Thread.currentThread().isInterrupted()) {
+					var bytes = found.get(name);
+					return bytes != null || values == null || isRestarting()
+							? bytes : held.get(values.get(name));
+				}
+			}
 			load(List.of(name));
-		}
-		synchronized (this) {
-			var bytes = found.get(name);
-			return bytes != null || values == null || isRestarting()
-					? bytes : held.get(values.get(name));
 		}
 	}
 
