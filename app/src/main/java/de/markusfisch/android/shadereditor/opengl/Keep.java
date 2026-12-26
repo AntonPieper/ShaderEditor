@@ -87,11 +87,10 @@ public final class Keep {
 		}
 	}
 
-	// What delete() took, for restore(): the state that ran then, and whether
-	// that was begun for it.
-	public record Deleted(int number, int ran, int instead, boolean begun) {
+	// What delete() took, for restore(): the state that ran then, and the one
+	// that runs since.
+	public record Deleted(int number, int ran, int instead) {
 	}
-
 
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
 	}
@@ -356,7 +355,13 @@ public final class Keep {
 		found.putAll(all);
 		this.needed |= needed;
 		var named = all;
-		DISK.execute(() -> compare(named));
+		int of = turn;
+		DISK.execute(() -> {
+			// Another state runs by now: this one was written before.
+			if (of == turn) {
+				compare(named);
+			}
+		});
 	}
 
 	// GL thread. What was to be kept could not be read: told until a look
@@ -423,7 +428,15 @@ public final class Keep {
 		found = new HashMap<>();
 		undoable = true;
 		++restarting;
+		int of = turn;
 		DISK.execute(() -> {
+			// It was asked of a state that was left meanwhile.
+			if (of != turn) {
+				synchronized (this) {
+					--restarting;
+				}
+				return;
+			}
 			if (!stays) {
 				write();
 			}
@@ -455,7 +468,9 @@ public final class Keep {
 	// in place of what was found since. Waits for the storage. False where
 	// that cannot be done, and what runs is kept as before.
 	boolean back() {
+		int of;
 		synchronized (this) {
+			of = turn;
 			if (!undoable) {
 				return false;
 			}
@@ -464,7 +479,7 @@ public final class Keep {
 			needed = true;
 		}
 		try {
-			return DISK.submit(this::bringBack).get();
+			return DISK.submit(() -> of == turn && bringBack()).get();
 		} catch (ExecutionException e) {
 			throw new IllegalStateException(e);
 		} catch (InterruptedException e) {
@@ -688,7 +703,6 @@ public final class Keep {
 	public Deleted delete(int number) throws IOException {
 		return onDisk(() -> {
 			int ran = storage.running();
-			boolean begun = false;
 			if (number == ran) {
 				int other = 0;
 				for (var state : storage.states()) {
@@ -697,17 +711,16 @@ public final class Keep {
 						other = state.number();
 					}
 				}
-				begun = other == 0;
-				go(begun ? storage.next() : other);
+				go(other == 0 ? storage.next() : other);
 			}
 			storage.delete(number);
 			deleted = left.remove(number);
-			return new Deleted(number, ran, storage.running(), begun);
+			return new Deleted(number, ran, storage.running());
 		});
 	}
 
 	// Undo of delete(). A state that ran then runs again if nothing else was
-	// gone to since, and the one begun for it goes.
+	// gone to since. One begun for it stays: it may have been painted on.
 	public void restore(@NonNull Deleted was) throws IOException {
 		onDisk(() -> {
 			int now = storage.running();
@@ -718,9 +731,6 @@ public final class Keep {
 			}
 			if (was.number == was.ran && now == was.instead) {
 				go(was.number);
-				if (was.begun) {
-					storage.delete(now);
-				}
 			}
 			return null;
 		});
@@ -762,7 +772,9 @@ public final class Keep {
 			unread = false;
 			changing = false;
 			pause = SHORTEST_NS;
-			problem = null;
+			// What was left unwritten is still to be told.
+			problem = left.isEmpty() ? null
+					: Said.of(Said.Kind.KEEP_NOT_WRITTEN);
 			++turn;
 		}
 		aside = Aside.NOTHING;
@@ -824,7 +836,11 @@ public final class Keep {
 		problem = Said.of(kind);
 	}
 
+	// On DISK only.
 	private void takeBack(@NonNull Said.Kind kind) {
+		if (kind == Said.Kind.KEEP_NOT_WRITTEN && !left.isEmpty()) {
+			return;
+		}
 		synchronized (this) {
 			if (problem == null || problem.kind() != kind) {
 				return;

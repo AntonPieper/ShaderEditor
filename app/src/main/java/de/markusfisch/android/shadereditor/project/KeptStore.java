@@ -268,10 +268,12 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
+	// Whatever is left of a state keeps its number taken: another one would
+	// get its name or its picture.
 	private static int next(File place) throws IOException {
 		int last = running(place);
 		for (File file : files(place)) {
-			for (String kind : LISTS) {
+			for (String kind : new String[]{LIST, ASIDE, DELETED, NAME, SHOT}) {
 				last = Math.max(last, number(file.getName(), kind));
 			}
 		}
@@ -419,6 +421,14 @@ public final class KeptStore implements PictureStore.Follower {
 	 * something is kept of shader already: it is another one's.
 	 */
 	public void copyRunning(Open from, KeptStore to, Open shader, Places at)
+			throws IOException {
+		// Nothing is written of from meanwhile: what its list names stays.
+		synchronized (store.lock()) {
+			copy(from, to, shader, at);
+		}
+	}
+
+	private void copy(Open from, KeptStore to, Open shader, Places at)
 			throws IOException {
 		var values = read(from).values();
 		if (values.isEmpty() || to.size(shader) > 0) {
@@ -578,14 +588,20 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	// Deletes what no list names.
-	private static void clean(File place) throws IOException {
+	// Deletes what no list names; nothing while one of them cannot be read.
+	// Never fails: what was to be said is said by then.
+	private static void clean(File place) {
 		Set<String> named = new HashSet<>();
 		File[] files = files(place);
 		for (File file : files) {
 			if (isList(file.getName())) {
-				for (Value value : read(place, file.getName()).values.values()) {
-					named.add(value.content);
+				try {
+					for (Value value : read(place, file.getName()).values
+							.values()) {
+						named.add(value.content);
+					}
+				} catch (IOException e) {
+					return;
 				}
 			}
 		}

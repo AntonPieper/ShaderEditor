@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -98,6 +100,7 @@ public class StatesGoneToTest extends StateFixture {
 	public void twinAndDeleteAndUndo() throws Exception {
 		start(sim(KEEP));
 		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
 		int twin = run.keep.copy(1);
 		float[] later = paint();
 		goTo(twin);
@@ -106,6 +109,7 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", later, shown());
 
 		// The one that runs: the other runs, and Undo goes back to it.
+		assertTrue(engine.keepNow(run.keep));
 		var gone = run.keep.delete(1);
 		redraw();
 		assertEquals(twin, run.keep.running());
@@ -116,18 +120,20 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", later, shown());
 	}
 
-	// Deleting the only one begins one, which Undo takes away again.
+	// Deleting the only one begins one, which stays after Undo: it may have
+	// been painted on.
 	@Test
 	public void theOnlyStateCanBeDeleted() throws Exception {
 		start(sim(KEEP));
 		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
 		var gone = run.keep.delete(1);
 		redraw();
 		assertTexels("rgba8", new float[first.length], shown());
 		run.keep.restore(gone);
 		redraw();
 		assertTexels("rgba8", first, shown());
-		assertEquals(1, run.keep.states().size());
+		assertEquals(2, run.keep.states().size());
 	}
 
 	// Another window's engine shares the writer: what it drew before it
@@ -136,6 +142,8 @@ public class StatesGoneToTest extends StateFixture {
 	public void anotherWindowDoesNotWriteWhatItDrewBefore() throws Exception {
 		start(sim(KEEP));
 		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
 		var one = engine;
 		var window = turn();
 		window.setPlan(sim(KEEP), 1f, run, null);
@@ -159,12 +167,11 @@ public class StatesGoneToTest extends StateFixture {
 		start(sim(KEEP));
 		float[] first = paint();
 		leave();
-		start(sim(KEEP));
+		// No engine has this shader now.
 		int second = run.keep.begin();
 		run.keep.goTo(1);
 		run.keep.goTo(second);
-		engine = engine();
-		start(sim(KEEP));
+		again(sim(KEEP));
 		assertTexels("rgba8", new float[first.length], shown());
 		goTo(1);
 		assertTexels("rgba8", first, shown());
@@ -176,9 +183,11 @@ public class StatesGoneToTest extends StateFixture {
 	public void whatCannotBeWrittenIsNotLost() throws Exception {
 		start(sim(KEEP));
 		paint();
-		leave();
-		start(sim(KEEP));
 		float[] painted = paint();
+		// Written once, so that there is a place to block.
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		painted = paint();
 		var block = block("list.tmp");
 		int second = begin();
 		goTo(1);
@@ -194,14 +203,114 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", painted, shown());
 	}
 
+	// A look, a Restart or a saved frame of the state left goes into no
+	// other: each waits behind the writer while the other is gone to.
+	@Test
+	public void whatWasBegunInOneStateGoesIntoNoOther() throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		int second = begin();
+		float[] other = paint();
+		goTo(1);
+		var goes = goingTo(second, () -> {
+			paint();
+			engine.keepNow(run.keep);
+			engine.restart();
+			engine.drawFrame();
+		});
+		goes.join();
+		redraw();
+		assertTexels("rgba8", other, shown());
+		goTo(1);
+		assertNotNull(shown());
+
+		// Asked before the frame that notices.
+		assertTrue(engine.keepNow(run.keep));
+		engine.restart();
+		run.keep.goTo(second);
+		redraw();
+		assertTexels("rgba8", other, shown());
+
+		// What the view took before it paused.
+		goTo(1);
+		leave();
+		run.keep.goTo(second);
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		awaitBuild();
+		leave();
+		start(sim(KEEP));
+		assertTexels("rgba8", other, shown());
+		assertNotNull(first);
+	}
+
+	private interface Meanwhile {
+		void run() throws Exception;
+	}
+
+	// goTo(number) waits on a thread of its own behind the writer while
+	// meanwhile runs.
+	@NonNull
+	private Thread goingTo(int number, @NonNull Meanwhile meanwhile)
+			throws Exception {
+		var gate = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				gate.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		var goes = new Thread(() -> {
+			try {
+				run.keep.goTo(number);
+			} catch (IOException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		goes.start();
+		while (goes.getState() != Thread.State.WAITING) {
+			Thread.onSpinWait();
+		}
+		try {
+			meanwhile.run();
+		} finally {
+			gate.countDown();
+		}
+		return goes;
+	}
+
+	// What could not be written of a state that was left is still told.
+	@Test
+	public void whatAStateLeftLacksIsStillTold() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		paint();
+		var block = block("list.tmp");
+		int second = begin();
+		assertEquals(second, run.keep.running());
+		assertNotNull(run.keep.problem());
+		assertTrue(new File(block, "x").delete());
+		assertTrue(block.delete());
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		assertNull(run.keep.problem());
+	}
+
 	@Test
 	public void goingOverFailsWholeWhereItCannotBeSaid() throws Exception {
 		start(sim(KEEP));
 		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
 		block("now.tmp");
 		assertThrows(IOException.class, () -> run.keep.begin());
-		redraw();
 		assertEquals(1, run.keep.running());
+		leave();
+		start(sim(KEEP));
 		assertTexels("rgba8", first, shown());
 	}
 
@@ -232,7 +341,21 @@ public class StatesGoneToTest extends StateFixture {
 		return block;
 	}
 
+	// A new process: nothing but the storage is left.
 	private void start(@NonNull Preparation preparation) throws Exception {
+		run = new Run(new Keep(storage()));
+		show(preparation);
+		awaitBuild();
+	}
+
+	// Another engine in the same process: what the writer holds is there, and
+	// no read asks for the frame.
+	private void again(@NonNull Preparation preparation) throws Exception {
+		show(preparation);
+		awaitBuild();
+	}
+
+	private void show(@NonNull Preparation preparation) {
 		assertNotNull(preparation.diagnostics().toString(),
 				preparation.plan());
 		device.texels.clear();
@@ -252,52 +375,51 @@ public class StatesGoneToTest extends StateFixture {
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(8, 4);
 		engine.setPlan(preparation, 1f, run, null);
-		awaitBuild();
-		frames(2);
 	}
 
-	// What it kept is read on another thread, which then asks for a frame.
+	// Draws until the build that was set is there. What it does not find in
+	// memory, a thread of its own reads for it: that thread is waited for.
 	private void awaitBuild() throws Exception {
-		var over = new CountDownLatch(1);
-		var ready = new CountDownLatch(1);
-		Keep.later(() -> {
-			try {
-				over.await();
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-			}
-		});
-		var draws = Thread.currentThread();
-		engine.setRenderRequester(() -> {
-			if (Thread.currentThread() != draws) {
-				ready.countDown();
-			}
-		});
+		int before = device.draws.size();
 		engine.drawFrame();
-		over.countDown();
-		ready.await();
-		engine.setRenderRequester(null);
+		for (Thread thread : Thread.getAllStackTraces().keySet()) {
+			if (thread.getName().equals("PlanImageDecoder")) {
+				thread.join(60_000);
+				assertFalse("the read of what is kept does not end",
+						thread.isAlive());
+			}
+		}
+		if (device.draws.size() > before) {
+			drawAsBefore();
+		}
 		frame();
+		drawAsBefore();
 	}
 
 	// What the person did: the texture drawn last holds numbers that are new.
 	@NonNull
 	private float[] paint() throws Exception {
+		// Only what was drawn since the last look is read again.
+		frame();
 		var all = write("rgba8", completed());
+		int seed = ++painted;
 		for (int i = 0; i < all.length; ++i) {
-			all[i] = (i * 7 + ++painted * 31) % 256 / 255f;
+			all[i] = (i * 7 + seed * 31) % 256 / 255f;
 		}
 		var some = java.util.Arrays.copyOf(all, 4 * 2 * 4);
 		device.texels.put(completed(), some);
-		return some;
+		// The device may draw into what it was given.
+		return some.clone();
 	}
 
 	private int painted;
 
 	// The picture the pass goes on from.
 	private float[] shown() {
-		return java.util.Arrays.copyOf(device.texels.get(readBySim()),
-				4 * 2 * 4);
+		var texels = device.texels.get(readBySim());
+		// Null where nothing was put into it.
+		return texels == null ? new float[4 * 2 * 4]
+				: java.util.Arrays.copyOf(texels, 4 * 2 * 4);
 	}
 
 	private void goTo(int number) throws Exception {
@@ -313,9 +435,19 @@ public class StatesGoneToTest extends StateFixture {
 		return number;
 	}
 
+	// The first frame of the other state, with nothing left in the textures
+	// of the device but what is put into them.
 	private void redraw() throws Exception {
-		frames(2);
+		device.texels.clear();
+		frame();
+		drawAsBefore();
 		settle();
+	}
+
+	// The shader leaves its picture as it was, which the device of the tests
+	// does not draw.
+	private void drawAsBefore() {
+		device.texels.put(completed(), shown());
 	}
 
 	private void leave() throws Exception {

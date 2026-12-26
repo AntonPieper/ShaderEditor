@@ -238,8 +238,8 @@ public class KeptStatesTest {
 	public void aHundredStates() throws IOException {
 		long alone = microseconds();
 		for (int number = 2; number <= 100; ++number) {
-			write(number);
 			kept.run(open(POND), number);
+			write(number);
 		}
 		System.out.println("A write with one state: " + alone +
 				" us, among 100: " + microseconds() + " us");
@@ -247,6 +247,35 @@ public class KeptStatesTest {
 		kept.run(open(POND), 1);
 		assertSand(149);
 		assertNull(kept.picture(open(POND), 1));
+	}
+
+	// A "now" that was said stays said, whatever else cannot be read.
+	@Test
+	public void aListThatCannotBeReadKeepsNothingFromBeingWritten()
+			throws IOException {
+		write(1);
+		kept.run(open(POND), 2);
+		write(2);
+		kept.run(open(POND), 1);
+		assertTrue(new File(place(), "list-3").mkdir());
+		kept.run(open(POND), 2);
+		assertEquals(2, kept.running(open(POND)));
+		write(3);
+		assertSand(3);
+		// Nothing is cleared away while it is not known what it names.
+		kept.run(open(POND), 1);
+		assertSand(1);
+	}
+
+	// Whatever a half-done deletion or twin left, its number is taken.
+	@Test
+	public void aNumberWithAnyFileLeftIsNotGivenAgain() throws IOException {
+		write(1);
+		kept.run(open(POND), 2);
+		kept.run(open(POND), 1);
+		kept.setPicture(open(POND), 3, new byte[]{9});
+		kept.name(open(POND), 4, "Castle");
+		assertEquals(5, kept.next(open(POND)));
 	}
 
 	private long microseconds() throws IOException {
