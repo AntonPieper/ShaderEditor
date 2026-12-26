@@ -168,6 +168,22 @@ public class TurnKeepsFileTest {
 		}
 	}
 
+	// Its code strings are not this text's code: nothing is wrapped in a
+	// main(), where the screen asks whether to import it (#122).
+	@Test
+	public void aShaderHoldingShaderToyJsonKeepsItsText() {
+		String json = "{\"Shader\":{\"renderpass\":[" +
+				"{\"code\":\"void mainImage() {}\"}]}}";
+		DataSource data = field(library(), "dataSource");
+		long id = data.shader.insertShader(json, "Old one", null, 1f);
+		((ShaderManager) field(library(), "shaderManager")).selectShader(id);
+		work();
+		assertEquals(json, editor().getText());
+		screen.recreate();
+		work();
+		assertEquals(json, editor().getText());
+	}
+
 	@Test
 	public void aTurnDuringAWriteShowsItSavedOnceItIs() throws IOException {
 		Document document = document();
