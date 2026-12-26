@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -18,7 +19,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.Shadows;
 
 import java.lang.reflect.Proxy;
 import java.time.Duration;
@@ -217,7 +218,8 @@ public class PassesSheetVertexTest {
 	}
 
 	private void settle() {
-		ShadowLooper.idleMainLooper(Duration.ofMillis(500));
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofMillis(500));
 	}
 
 	@SuppressWarnings("unchecked")

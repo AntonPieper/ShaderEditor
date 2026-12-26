@@ -946,7 +946,8 @@ public final class PassesSheet {
 						R.string.vertex_mesh, file.getFileName()));
 			}
 		}
-		word.setText(row != null && row.draw() != null
+		// Set again it would be laid out again, every frame.
+		say(word, row != null && row.draw() != null
 				? PassFactLine.drawn(row.draw(), row.pointSize(), words)
 				: activity.getString(R.string.passes_limit_menu));
 		renderVertices();
