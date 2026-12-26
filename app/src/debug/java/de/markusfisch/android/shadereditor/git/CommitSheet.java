@@ -188,15 +188,9 @@ final class CommitSheet {
 				git.projects.<Object>onLibrary(files -> {
 					try {
 						boolean finished = Repo.finish(folder);
-						String to = Branches.pending(folder);
-						Branches.Changed cut = Branches.finish(folder);
-						if (!cut.done()) {
-							return failure(cut.inTheWay().isEmpty()
-									? git.activity.getString(
-											R.string.git_branch_would_lose)
-									: git.activity.getString(
-											R.string.git_switch_cut,
-											cut.inTheWay().get(0), to));
+						Repo.Failure cut = finish(git.activity, folder);
+						if (cut != null) {
+							return cut;
 						}
 						return new Read(Changes.look(folder, unsaved),
 								Changes.author(), Changes.draft(folder),
@@ -206,6 +200,17 @@ final class CommitSheet {
 					}
 				}, CommitSheet::failure, result -> wasRead(commit, problem,
 						result)));
+	}
+
+	/** Finish a change of branches cut short; why it cannot be, or null. */
+	static Repo.Failure finish(Activity activity, File folder)
+			throws Repo.Failure {
+		String to = Branches.pending(folder);
+		Branches.Changed cut = Branches.finish(folder);
+		return cut.done() ? null : failure(cut.inTheWay().isEmpty()
+				? activity.getString(R.string.git_branch_would_lose)
+				: activity.getString(R.string.git_switch_cut,
+						cut.inTheWay().get(0), to));
 	}
 
 	static Repo.Failure failure(String problem) {

@@ -300,7 +300,6 @@
 	<string name="git_branch_would_lose">Die ausgecheckten Commits sind auf keinem Branch und blieben zurück. Lege zuerst einen neuen Branch an.</string>
 	<string name="git_branch_unsaved">%s hat Text, der sich nicht speichern ließ, und ist dort anders.</string>
 	<string name="git_branch_in_way">Der Wechsel würde deine Änderung an %s überschreiben.\n\nCommitte oder verwirf sie zuerst.</string>
-	<string name="git_no_change_merge">Kein Wechsel: ein Merge ist offen</string>
 	<string name="git_commit_change">Commit und Wechsel</string>
 	<string name="git_not_on">%1$s gibt es auf %2$s nicht</string>
 	<string name="git_change_to">Zu %s wechseln</string>

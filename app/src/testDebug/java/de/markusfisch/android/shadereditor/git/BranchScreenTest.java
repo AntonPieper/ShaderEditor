@@ -35,6 +35,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -308,7 +309,7 @@ public class BranchScreenTest {
 	public void aBranchIsMergedFromItsRow() throws Exception {
 		open("sky");
 
-		git.branches.merge("sky", "glow");
+		git.branches.merge("sky", "glow", "main");
 
 		until("merged", () -> "glow".equals(readNow("sky.glsl")) &&
 				git.branches.sheet == null);
@@ -323,11 +324,74 @@ public class BranchScreenTest {
 		}
 		open("sky");
 
-		git.branches.merge("sky", "glow");
+		git.branches.merge("sky", "glow", "main");
 
 		until("asked which", () -> git.merge.dialog != null &&
 				tip(R.id.git_tip_phone).startsWith("main\n"));
 		assertTrue(tip(R.id.git_tip_there).startsWith("glow\n"));
+	}
+
+	@Test
+	public void whyNothingIsMergedOrDeletedIsSaid() throws Exception {
+		try (Git repository = Git.open(sky)) {
+			repository.checkout().setOrphan(true).setName("alone").call();
+			commit(repository, "alone");
+			repository.checkout().setName("main").call();
+		}
+		open("sky");
+		git.branches.merge("sky", "alone", "main");
+		until("said", () -> said().equals("Not merged: the history there " +
+				"has no commit in common with the one here"));
+
+		try (Git repository = Git.open(sky)) {
+			write("sky.glsl", "both");
+			commit(repository, "main too");
+		}
+		assertTrue(Branches.merge(sky, "glow", "main", Set.of()).open());
+		ReflectionHelpers.callInstanceMethod(git.branches, "delete",
+				ReflectionHelpers.ClassParameter.from(String.class, "sky"),
+				ReflectionHelpers.ClassParameter.from(String.class, "glow"));
+		until("said", () -> said().equals(
+				"Not deleted: a merge is open"));
+	}
+
+	@Test
+	public void aFileOneBranchDeletedIsNotSaidToBeThePhones()
+			throws Exception {
+		try (Git repository = Git.open(sky)) {
+			repository.rm().addFilepattern("sky.glsl").call();
+			write("other.glsl", "main");
+			commit(repository, "deleted");
+		}
+		open("sky");
+
+		git.branches.merge("sky", "glow", "main");
+
+		until("asked which", () -> git.merge.dialog != null &&
+				git.merge.dialog.findViewById(R.id.git_there) != null);
+		List<String> said = new ArrayList<>();
+		for (int id : new int[]{R.id.git_phone, R.id.git_there}) {
+			said.add(((TextView) git.merge.dialog.findViewById(id)).getText()
+					.toString().split("\n")[1]);
+		}
+		assertEquals(List.of("changed at glow", "deleted at main"), said);
+	}
+
+	// Of the bar there is, over the sheet or on the screen.
+	private String said() {
+		for (View root : new View[]{
+				activity.findViewById(android.R.id.content),
+				git.branches.sheet != null
+						? git.branches.sheet.findViewById(
+								R.id.git_branch_local).getRootView()
+						: null}) {
+			TextView text = root != null ? root.findViewById(
+					com.google.android.material.R.id.snackbar_text) : null;
+			if (text != null) {
+				return text.getText().toString();
+			}
+		}
+		return "";
 	}
 
 	private String tip(int id) {

@@ -285,7 +285,6 @@
 	<string name="git_branch_would_lose">目前取出的提交不在任何分支上，會被丟下。請先新增分支。</string>
 	<string name="git_branch_unsaved">%s 有無法儲存的文字，而且那邊內容不同。</string>
 	<string name="git_branch_in_way">切換會覆寫你對 %s 的變更。\n\n請先提交或捨棄它。</string>
-	<string name="git_no_change_merge">未切換分支：有未完成的合併</string>
 	<string name="git_commit_change">提交並切換</string>
 	<string name="git_not_on">%2$s 上沒有 %1$s</string>
 	<string name="git_change_to">切換到 %s</string>

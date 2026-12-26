@@ -327,7 +327,6 @@
 	<string name="git_branch_would_lose">Выбранные коммиты не принадлежат ни одной ветке и остались бы позади. Сначала создайте новую ветку.</string>
 	<string name="git_branch_unsaved">В %s есть текст, который не удалось сохранить, а там файл другой.</string>
 	<string name="git_branch_in_way">Переключение перезаписало бы ваше изменение в %s.\n\nСначала сделайте коммит или отмените его.</string>
-	<string name="git_no_change_merge">Ветка не переключена: открыто слияние</string>
 	<string name="git_commit_change">Коммит и переключение</string>
 	<string name="git_not_on">%1$s нет в ветке %2$s</string>
 	<string name="git_change_to">Переключиться на %s</string>

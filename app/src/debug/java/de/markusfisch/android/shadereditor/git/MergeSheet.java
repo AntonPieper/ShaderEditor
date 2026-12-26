@@ -198,6 +198,8 @@ final class MergeSheet {
 			case FILE_AND_FOLDER -> activity.getString(
 					R.string.git_file_and_folder, of);
 			case SUBMODULE -> activity.getString(R.string.git_submodule, of);
+			case UNRELATED -> activity.getString(R.string.git_unrelated);
+			case MERGE_OPEN -> activity.getString(R.string.git_merge_open);
 			case IN_PLACE_OF_FOLDER -> activity.getString(
 					R.string.git_in_place_of_folder, of);
 			default -> of;
@@ -534,10 +536,12 @@ final class MergeSheet {
 		} else {
 			what = git.activity.getString(side != null
 					? R.string.git_keep_it
-					: R.string.git_delete_it) + "\n" + (there
+					: R.string.git_delete_it) + "\n" + (there ||
+					merge.look.into() != null
 					? git.activity.getString(side != null
 							? R.string.git_changed_at
-							: R.string.git_deleted_at, host)
+							: R.string.git_deleted_at,
+							there ? host : merge.look.into())
 					: git.activity.getString(side != null
 							? R.string.git_changed_phone
 							: R.string.git_deleted_phone));

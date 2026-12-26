@@ -321,7 +321,7 @@ final class BranchSheet {
 				menu.getMenu().add(git.activity.getString(
 						R.string.git_merge_into, open))
 						.setOnMenuItemClickListener(item -> {
-							merge(of.path, name);
+							merge(of.path, name, open);
 							return true;
 						});
 			}
@@ -339,18 +339,17 @@ final class BranchSheet {
 	}
 
 	/** git merge name, into the branch checked out. */
-	void merge(String path, String name) {
-		if (busy(path)) {
+	void merge(String path, String name, String into) {
+		if (busy(path, R.string.git_not_merged)) {
 			return;
 		}
 		changing = true;
-		String into = git.lines.branch(path);
 		File folder = new File(git.library, path);
 		// What is typed is saved first, as whenever a file is left.
 		saved(path, () -> git.unsaved(path, unsaved ->
 				git.projects.<Object>onLibrary(files -> {
 					try {
-						return Branches.merge(folder, name, unsaved);
+						return Branches.merge(folder, name, into, unsaved);
 					} catch (Repo.Failure e) {
 						return e;
 					}
@@ -378,6 +377,8 @@ final class BranchSheet {
 			return;
 		}
 		if (merged.nothing()) {
+			// One cut short may just have been finished.
+			git.lookAgain(null);
 			tell(git.activity.getString(R.string.git_up_to_date));
 			return;
 		}
@@ -406,7 +407,7 @@ final class BranchSheet {
 	}
 
 	private void delete(String path, String name) {
-		if (busy(path)) {
+		if (busy(path, R.string.git_not_deleted)) {
 			return;
 		}
 		changing = true;
@@ -462,13 +463,20 @@ final class BranchSheet {
 	}
 
 	private void remove(String path, String name) {
-		if (busy(path)) {
+		if (busy(path, R.string.git_not_deleted)) {
 			return;
 		}
 		changing = true;
 		File folder = new File(git.library, path);
 		git.projects.<Object>onLibrary(files -> {
 			try {
+				if (name.equals(Branches.pending(folder))) {
+					Repo.Failure cut = CommitSheet.finish(git.activity,
+							folder);
+					if (cut != null) {
+						return cut;
+					}
+				}
 				return Branches.delete(folder, name);
 			} catch (Repo.Failure e) {
 				return e;
@@ -699,7 +707,7 @@ final class BranchSheet {
 	}
 
 	private void create(String path, String name) {
-		if (busy(path)) {
+		if (busy(path, R.string.git_not_changed)) {
 			return;
 		}
 		changing = true;
@@ -729,9 +737,9 @@ final class BranchSheet {
 		});
 	}
 
-	private boolean busy(String path) {
+	private boolean busy(String path, @StringRes int not) {
 		if (changing || git.pull.runs(path)) {
-			tell(git.activity.getString(R.string.git_not_changed,
+			tell(git.activity.getString(not,
 					git.activity.getString(R.string.git_something_runs)));
 			return true;
 		}
@@ -740,7 +748,7 @@ final class BranchSheet {
 
 	/** git switch name, in the repository at path. */
 	void change(String path, String name) {
-		if (busy(path)) {
+		if (busy(path, R.string.git_not_changed)) {
 			return;
 		}
 		changing = true;
@@ -868,18 +876,21 @@ final class BranchSheet {
 
 	private void failed(String path, Repo.Failure failure,
 			@StringRes int not) {
+		// It may have written files, or finished what was cut short.
+		git.lookAgain(null);
+		git.host.relist();
+		String why = git.activity.getString(not,
+				MergeSheet.reason(git.activity, failure));
 		if (failure.problem == Repo.Problem.MERGE_OPEN) {
 			Message.letGo();
-			Message.make(git.activity, git.activity.getString(
-							R.string.git_no_change_merge),
-							Snackbar.LENGTH_LONG)
+			Message.make(git.activity, why, Snackbar.LENGTH_LONG)
 					.setAction(R.string.git_merge_more,
 							v -> git.merge.start(path)).show();
 			close();
 			return;
 		}
-		tell(git.activity.getString(not,
-				MergeSheet.reason(git.activity, failure)));
+		refresh();
+		tell(why);
 	}
 
 	private void tell(String message) {

@@ -665,7 +665,7 @@ final class Merge {
 						(side.mode() == FileMode.SYMLINK);
 	}
 
-	private static boolean same(DirCacheEntry file, DirCacheEntry other) {
+	static boolean same(DirCacheEntry file, DirCacheEntry other) {
 		return file == null || other == null
 				? file == other
 				: file.getObjectId().equals(other.getObjectId()) &&
@@ -1192,7 +1192,7 @@ final class Merge {
 
 	// The files at paths that the folder has, as git add reads them; their
 	// content goes into into, unless that is null.
-	private static Map<String, DirCacheEntry> disk(Repository repository,
+	static Map<String, DirCacheEntry> disk(Repository repository,
 			Set<String> paths, ObjectInserter into)
 			throws IOException, Repo.Failure {
 		Map<String, DirCacheEntry> files = new HashMap<>();
@@ -1235,7 +1235,7 @@ final class Merge {
 
 	// Make the files at paths what to has there, whose attributes are those
 	// of tree; each is there whole or not at all.
-	private static void write(Repository repository, Set<String> paths,
+	static void write(Repository repository, Set<String> paths,
 			DirCache to, ObjectId tree, ObjectReader reader)
 			throws IOException {
 		File top = repository.getWorkTree();
@@ -1247,8 +1247,10 @@ final class Merge {
 				continue;
 			}
 			File file = new File(top, path);
-			if (!file.isDirectory() || Files.isSymbolicLink(file.toPath())) {
-				Files.deleteIfExists(file.toPath());
+			// Not there also where its folder is a file by now.
+			if (Files.isSymbolicLink(file.toPath()) ||
+					file.exists() && !file.isDirectory()) {
+				Files.delete(file.toPath());
 			}
 			// Folders go with their last file, as Git has none that are empty.
 			for (File up = file.getParentFile(); !Objects.equals(up, top) &&

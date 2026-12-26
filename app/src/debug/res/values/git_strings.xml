@@ -300,7 +300,6 @@
 	<string name="git_branch_would_lose">The commits checked out are on no branch and would be left behind. Make a new branch first.</string>
 	<string name="git_branch_unsaved">%s has text that could not be saved, and differs there.</string>
 	<string name="git_branch_in_way">Changing would overwrite your change to %s.\n\nCommit or discard it first.</string>
-	<string name="git_no_change_merge">Branch not changed: a merge is open</string>
 	<string name="git_commit_change">Commit and change</string>
 	<string name="git_not_on">%1$s does not exist on %2$s</string>
 	<string name="git_change_to">Change to %s</string>

@@ -327,7 +327,6 @@
 	<string name="git_branch_would_lose">Вибрані коміти не належать жодній гілці й лишилися б позаду. Спершу створіть нову гілку.</string>
 	<string name="git_branch_unsaved">У %s є текст, який не вдалося зберегти, а там файл інший.</string>
 	<string name="git_branch_in_way">Перемикання перезаписало б вашу зміну в %s.\n\nСпершу зробіть коміт або відхиліть її.</string>
-	<string name="git_no_change_merge">Гілку не перемкнено: відкрите злиття</string>
 	<string name="git_commit_change">Коміт і перемикання</string>
 	<string name="git_not_on">%1$s немає в гілці %2$s</string>
 	<string name="git_change_to">Перемкнутися на %s</string>
