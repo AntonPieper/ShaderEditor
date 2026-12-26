@@ -31,7 +31,7 @@ public final class WordLine {
 	// The libraries of the app, which the code includes: names that say
 	// nothing of what a shader shows.
 	private static final Set<String> NEVER = new HashSet<>(Arrays.asList(
-			"noise", "color", "pack", "sdf", "digits"));
+			"noise", "color", "pack", "sdf", "digits", "text"));
 
 	private WordLine() {
 	}

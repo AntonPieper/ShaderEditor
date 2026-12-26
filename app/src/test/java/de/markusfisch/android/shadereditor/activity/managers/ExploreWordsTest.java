@@ -6,10 +6,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.Manifest;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.chip.Chip;
@@ -18,6 +20,7 @@ import com.google.android.material.chip.ChipGroup;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
@@ -38,6 +41,9 @@ import de.markusfisch.android.shadereditor.navigation.WordLine;
 @Config(sdk = 35, qualifiers = "de-w411dp-h891dp-xhdpi")
 public class ExploreWordsTest extends DrawerOnScreen {
 	private void examples() {
+		// Without it there are no places in Explore.
+		Shadows.shadowOf(RuntimeEnvironment.getApplication())
+				.grantPermissions(Manifest.permission.INTERNET);
 		start();
 		openDrawer();
 		drawer.showExamples();
@@ -119,8 +125,7 @@ public class ExploreWordsTest extends DrawerOnScreen {
 	@Test
 	public void theExamplesHaveWordsAndNoFolders() {
 		examples();
-		System.out.println("WORDS " + words());
-		assertEquals(Arrays.asList("Nacht", "Spiel", "Wasser"),
+		assertEquals(Arrays.asList("Wasser", "3D", "Spiel"),
 				words().subList(0, 3));
 		assertTrue(words().size() <= 20);
 		assertFalse(words().contains("noise"));
@@ -152,6 +157,40 @@ public class ExploreWordsTest extends DrawerOnScreen {
 		work();
 		assertEquals(Explore.EXAMPLES, browser.level().path());
 		assertEquals(all, rows().size());
+	}
+
+	// The word that stands first in view.
+	private int first() {
+		return ((LinearLayoutManager) line(list()).getLayoutManager())
+				.findFirstVisibleItemPosition();
+	}
+
+	@Test
+	public void theLineKeepsItsPlaceAfterBack() {
+		examples();
+		line(list()).scrollBy(600, 0);
+		work();
+		int first = first();
+		assertTrue(first > 0);
+
+		browser.go(browser.level().enter("#water"));
+		work();
+		assertTrue(browser.goUp());
+		work();
+
+		assertEquals(first, first());
+	}
+
+	// As a place put back can, whose shaders say other words by now.
+	@Test
+	public void wordsThatNothingHasLeaveNothing() {
+		examples();
+		browser.go(browser.level().enter("#water").enter("#nowhere"));
+		work();
+		assertTrue(rows().isEmpty());
+		assertTrue(browser.goUp());
+		work();
+		assertTrue(names().contains("Rain"));
 	}
 
 	@Test

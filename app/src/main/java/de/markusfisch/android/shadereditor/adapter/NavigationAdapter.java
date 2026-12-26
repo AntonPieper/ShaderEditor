@@ -906,12 +906,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						@NonNull View child, @NonNull RecyclerView parent,
 						@NonNull RecyclerView.State state) {
 					if (parent.getChildAdapterPosition(child) > 0) {
-						if (parent.getLayoutDirection() ==
-								View.LAYOUT_DIRECTION_RTL) {
-							out.right = gap;
-						} else {
-							out.left = gap;
-						}
+						out.left = gap;
 					}
 				}
 			});
@@ -956,8 +951,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					ViewGroup.LayoutParams.WRAP_CONTENT));
 		}
 
-		// The first word in view from the start side, and where it starts,
-		// counted from that side: it stands there again after a turn too.
+		// The first word in view and where it starts: it stands there again
+		// after a turn too.
 		private void keep(@NonNull LinearLayoutManager layout) {
 			View first = null;
 			int at = words.size();
@@ -974,13 +969,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			}
 			OrientationHelper helper =
 					OrientationHelper.createHorizontalHelper(layout);
-			int offset = line.getLayoutDirection() ==
-					View.LAYOUT_DIRECTION_RTL
-					? helper.getEndAfterPadding() -
-					helper.getDecoratedEnd(first)
-					: helper.getDecoratedStart(first) -
-					helper.getStartAfterPadding();
-			linePlaces.putIntArray(of, new int[]{at, offset});
+			linePlaces.putIntArray(of, new int[]{at,
+					helper.getDecoratedStart(first) -
+							helper.getStartAfterPadding()});
 		}
 	}
 
