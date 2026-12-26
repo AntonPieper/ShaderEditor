@@ -1,0 +1,451 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
+
+// What the outputs with keep=yes of one shader held last: bytes under names
+// (KeptStore), whose meaning only the shader knows. The bytes are in memory
+// only on their way: from the GPU until they are written, from the storage
+// until a build has them, and while the app is out of sight, as the context
+// may go then. What was kept under names the text no longer has waits, as
+// somebody who types a name or a size writes many that are none.
+public final class Keep {
+	// Used on one thread of Keep's own.
+	public interface Storage {
+		@NonNull
+		KeptStore.Kept read() throws IOException;
+
+		@Nullable
+		byte[] bytes(@NonNull KeptStore.Value value);
+
+		// Returns what it holds now, or null when it is not known yet where
+		// that is to be: it is asked again.
+		@Nullable
+		Map<String, KeptStore.Value> write(
+				@NonNull Map<String, KeptStore.Value> values,
+				@NonNull KeptStore.Bytes bytes) throws IOException;
+
+		void setAside() throws IOException;
+
+		void followed(@NonNull ProjectPath from, @NonNull ProjectPath to);
+	}
+
+	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
+	}
+
+	/** A picture (ShaderEngine.setPlan) of a shader that can keep. */
+	public interface Holder {
+		@NonNull
+		Keep keep();
+	}
+
+	// Between two looks at what it draws: doubled while each finds it
+	// changed, as a world that always moves need not be written every second.
+	private static final long SHORTEST_NS = 1000000000L;
+	private static final long LONGEST_NS = 64 * SHORTEST_NS;
+	// Most bytes that wait under names the text does not have.
+	private static final long MOST_WAITING = 1 << 24;
+
+	// In the order they were asked for, also of two screens: the next reads
+	// what the one before wrote.
+	private static final ExecutorService DISK =
+			Executors.newSingleThreadExecutor(runnable -> {
+				var thread = new Thread(runnable, "ShaderKeep");
+				thread.setDaemon(true);
+				return thread;
+			});
+
+	@NonNull
+	private final Storage storage;
+	// What is kept, the one that changed last at the end; null until it was
+	// read, and where it could not be: it is not written over then, and not
+	// read again, as the shader started without it.
+	@Nullable
+	private Map<String, KeptStore.Value> values;
+	// The bytes of some of them, and by name what looks found that is not
+	// compared with them yet.
+	private final Map<KeptStore.Value, byte[]> held = new HashMap<>();
+	private Map<String, byte[]> found = new HashMap<>();
+	// The names of the build that was looked at last.
+	@NonNull
+	private Map<String, Boolean> running = Map.of();
+	private boolean unread;
+	private boolean unwritten;
+	// Of the looks begun, the newest that was taken.
+	private int looks;
+	private int taken;
+	// The renames so far, as a build has the names of when it was made; how
+	// many of them, and of the Restarts, values does not know yet.
+	private final List<Move> moves = new ArrayList<>();
+	private int moving;
+	private int restarting;
+	@Nullable
+	private Said problem;
+	private volatile Runnable onProblem = () -> {
+	};
+	// Whether a build may still ask for held.
+	private volatile boolean needed;
+	private volatile boolean changing;
+	private volatile long pause = SHORTEST_NS;
+
+	public Keep(@NonNull Storage storage) {
+		this.storage = storage;
+	}
+
+	static void later(@NonNull Runnable work) {
+		DISK.execute(work);
+	}
+
+	// Whether get() has all of names without a load().
+	synchronized boolean isLoaded(@NonNull Collection<String> names) {
+		needed = true;
+		if (values == null || moving > 0) {
+			return unread;
+		}
+		for (var name : names) {
+			var value = restarting > 0 ? null : values.get(name);
+			if (value != null && !found.containsKey(name) &&
+					!held.containsKey(value)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// Waits for the storage.
+	void load(@NonNull Collection<String> names) {
+		try {
+			DISK.submit(() -> read(names)).get();
+		} catch (ExecutionException e) {
+			throw new IllegalStateException(e);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	private void read(@NonNull Collection<String> names) {
+		try {
+			Map<String, KeptStore.Value> values;
+			synchronized (this) {
+				values = this.values;
+				if (unread) {
+					return;
+				}
+			}
+			if (values == null) {
+				var kept = storage.read();
+				synchronized (this) {
+					this.values = kept.values();
+				}
+				if (kept.damaged()) {
+					note(Said.Kind.KEEP_DAMAGED);
+				}
+			}
+			for (var name : names) {
+				read(name);
+			}
+		} catch (IOException | OutOfMemoryError e) {
+			synchronized (this) {
+				unread = true;
+				values = null;
+				held.clear();
+			}
+			note(Said.Kind.KEEP_NOT_READ);
+		}
+	}
+
+	private void read(@NonNull String name) {
+		KeptStore.Value value;
+		synchronized (this) {
+			value = values != null ? values.get(name) : null;
+			if (value == null || held.containsKey(value)) {
+				return;
+			}
+		}
+		var bytes = storage.bytes(value);
+		synchronized (this) {
+			if (bytes != null) {
+				held.put(value, bytes);
+			} else if (values != null) {
+				values.remove(name);
+			}
+		}
+		if (bytes == null) {
+			note(Said.Kind.KEEP_DAMAGED);
+		}
+	}
+
+	// GL thread. What is kept under name, or null; waits only for what
+	// load() was not asked for.
+	@Nullable
+	byte[] get(@NonNull String name) {
+		if (!isLoaded(List.of(name))) {
+			load(List.of(name));
+		}
+		synchronized (this) {
+			var bytes = found.get(name);
+			return bytes != null || values == null || restarting > 0
+					? bytes : held.get(values.get(name));
+		}
+	}
+
+	// How many renames there were: what a build made now knows.
+	synchronized int era() {
+		return moves.size();
+	}
+
+	// What file was called then is now.
+	@NonNull
+	synchronized ProjectPath now(@NonNull ProjectPath file, int era) {
+		for (var move : moves.subList(era, moves.size())) {
+			file = KeptStore.renamed(file, move.from, move.to);
+		}
+		return file;
+	}
+
+	@VisibleForTesting
+	synchronized int held() {
+		return held.size() + found.size();
+	}
+
+	boolean isNeeded() {
+		return needed;
+	}
+
+	// The build that draws has what it asked for.
+	synchronized void done() {
+		needed = false;
+		drop();
+	}
+
+	private void drop() {
+		if (!needed && !unwritten) {
+			held.clear();
+		}
+	}
+
+	synchronized int nextLook() {
+		return ++looks;
+	}
+
+	// Any thread. What look found of all the build keeps, under the names of
+	// era; an older look than was taken is dropped. needed: a build may ask
+	// for it soon.
+	synchronized void take(int look, int era,
+			@NonNull Map<String, byte[]> all, boolean needed) {
+		if (values == null || look <= taken) {
+			return;
+		}
+		taken = look;
+		for (var move : moves.subList(era, moves.size())) {
+			all = KeptStore.renamed(all, move.from, move.to);
+		}
+		found.putAll(all);
+		this.needed |= needed;
+		var named = all;
+		DISK.execute(() -> compare(named));
+	}
+
+	private void compare(@NonNull Map<String, byte[]> all) {
+		var now = new HashMap<String, KeptStore.Value>();
+		for (var one : all.entrySet()) {
+			now.put(one.getKey(), KeptStore.Value.of(one.getValue()));
+		}
+		synchronized (this) {
+			// By identity: not what a newer look found.
+			found.values().removeAll(all.values());
+			if (values == null) {
+				return;
+			}
+			var names = new HashMap<String, Boolean>();
+			boolean changed = false;
+			for (var one : now.entrySet()) {
+				names.put(one.getKey(), true);
+				held.put(one.getValue(), all.get(one.getKey()));
+				if (!one.getValue().equals(values.get(one.getKey()))) {
+					values.remove(one.getKey());
+					values.put(one.getKey(), one.getValue());
+					changed = true;
+				}
+			}
+			held.keySet().retainAll(values.values());
+			running = names;
+			unwritten |= changed;
+			changing = unwritten;
+			pause = changing ? Math.min(2 * pause, LONGEST_NS) : SHORTEST_NS;
+		}
+		write();
+	}
+
+	// GL thread. Restart: all that is kept goes aside, with what the look
+	// just taken found, and nothing is kept of a look begun before.
+	synchronized void restart() {
+		taken = looks;
+		if (values == null) {
+			return;
+		}
+		found = new HashMap<>();
+		++restarting;
+		DISK.execute(() -> {
+			write();
+			boolean failed = false;
+			try {
+				storage.setAside();
+			} catch (IOException e) {
+				failed = true;
+			}
+			synchronized (this) {
+				--restarting;
+				values.clear();
+				held.clear();
+				pause = SHORTEST_NS;
+				// So that what could not go aside does not come back.
+				unwritten = failed;
+			}
+			takeBack(Said.Kind.KEEP_DAMAGED);
+		});
+	}
+
+	private void write() {
+		Map<String, KeptStore.Value> all;
+		Map<KeptStore.Value, byte[]> bytes;
+		synchronized (this) {
+			if (!unwritten || values == null) {
+				drop();
+				return;
+			}
+			dropWaiting(values);
+			all = new LinkedHashMap<>(values);
+			bytes = new HashMap<>(held);
+			unwritten = false;
+		}
+		Map<String, KeptStore.Value> written = null;
+		boolean failed = false;
+		try {
+			written = storage.write(all, bytes::get);
+		} catch (IOException e) {
+			failed = true;
+		}
+		synchronized (this) {
+			if (written == null) {
+				unwritten = true;
+			} else if (values != null) {
+				// Gone behind its back: the next look brings it again.
+				for (var one : all.entrySet()) {
+					if (!written.containsKey(one.getKey()) &&
+							one.getValue().equals(values.get(one.getKey()))) {
+						values.remove(one.getKey());
+					}
+				}
+			}
+			drop();
+		}
+		if (failed) {
+			set(Said.of(Said.Kind.KEEP_NOT_WRITTEN));
+		} else if (written != null) {
+			takeBack(Said.Kind.KEEP_NOT_WRITTEN);
+		}
+	}
+
+	// What waits longest goes first.
+	private void dropWaiting(@NonNull Map<String, KeptStore.Value> values) {
+		long waiting = 0;
+		for (var one : values.entrySet()) {
+			waiting += running.containsKey(one.getKey()) ? 0
+					: one.getValue().length();
+		}
+		for (Iterator<Map.Entry<String, KeptStore.Value>> it =
+				values.entrySet().iterator(); waiting > MOST_WAITING; ) {
+			var one = it.next();
+			if (!running.containsKey(one.getKey())) {
+				waiting -= one.getValue().length();
+				it.remove();
+			}
+		}
+	}
+
+	// Any thread, once the project renamed from. What is under way has the
+	// names of before.
+	public synchronized void renamed(@NonNull ProjectPath from,
+			@NonNull ProjectPath to) {
+		moves.add(new Move(from, to));
+		found = KeptStore.renamed(found, from, to);
+		++moving;
+		DISK.execute(() -> {
+			storage.followed(from, to);
+			synchronized (this) {
+				--moving;
+				if (values != null) {
+					values = KeptStore.renamed(values, from, to);
+					unwritten = true;
+				}
+				running = KeptStore.renamed(running, from, to);
+			}
+			write();
+		});
+	}
+
+	// Nanoseconds from one look to the next.
+	long pause() {
+		return pause;
+	}
+
+	// Whether the last look found another than the one before, or what it
+	// found is still to be written.
+	boolean isChanging() {
+		return changing;
+	}
+
+	// The one that hears of a new problem(), or that there is none now, on
+	// any thread.
+	void setOnProblem(@NonNull Runnable onProblem) {
+		this.onProblem = onProblem;
+	}
+
+	// While a build waits for load(), which has it told once it draws.
+	private synchronized void note(@NonNull Said.Kind kind) {
+		problem = Said.of(kind);
+	}
+
+	private void takeBack(@NonNull Said.Kind kind) {
+		synchronized (this) {
+			if (problem == null || problem.kind() != kind) {
+				return;
+			}
+		}
+		set(null);
+	}
+
+	private void set(@Nullable Said said) {
+		synchronized (this) {
+			if (said != null && said.equals(problem)) {
+				return;
+			}
+			problem = said;
+		}
+		onProblem.run();
+	}
+
+	// What there is to tell now, null for nothing.
+	@Nullable
+	synchronized Said problem() {
+		return problem;
+	}
+}

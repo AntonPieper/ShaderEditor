@@ -1346,6 +1346,12 @@
 	<string name="said_back_camera">Не удаётся открыть заднюю камеру%1$s</string>
 	<string name="said_notifications_off">У приложения нет доступа к уведомлениям; запустите этот шейдер один раз в приложении, чтобы разрешить доступ</string>
 	<string name="said_microphone_ask">Приложению не разрешено записывать звук; запустите этот шейдер один раз в приложении, чтобы разрешить запись</string>
+	<string name="said_keep_size">То, что сохраняется, должно быть одного размера на любом экране: задайте проходу size=ШИРИНАxВЫСОТА</string>
+	<string name="said_keep_large">Этот проход сохранял бы %1$s МБ, а можно не больше %2$s; уменьшите его</string>
+	<string name="said_keep_no_history">keep=yes ничего не даёт, потому что никто не читает предыдущий кадр %1$s; прочитайте его с frame=previous или уберите keep=yes</string>
+	<string name="said_keep_damaged">Часть того, что сохранил этот шейдер, повреждена и начинается заново</string>
+	<string name="said_keep_not_read">То, что сохранил этот шейдер, сейчас не прочитать; он начинает заново и в этот раз ничего не сохраняет</string>
+	<string name="said_keep_not_written">То, что сохраняет этот шейдер, не удаётся записать: возможно, на телефоне нет места; оно пропадёт, когда приложение закроется</string>
 	<string name="said_microphone_permission">У приложения нет доступа к микрофону</string>
 	<string name="said_snapshot_has_errors">в шейдере есть ошибки; сначала исправьте их</string>
 	<string name="said_snapshot_tuning">сейчас подбирается число; сначала закончите</string>

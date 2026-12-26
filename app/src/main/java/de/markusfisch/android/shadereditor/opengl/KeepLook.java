@@ -1,0 +1,196 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import android.os.Build;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
+// Reads what a shader keeps back from the GPU, for Keep. No frame waits for
+// it: the GPU copies it behind a frame, and once a fence says that it did, the
+// frames after take it out a slice each. GL thread only.
+final class KeepLook {
+	// One output of a pass at one level. name is what is kept of it.
+	record Part(@NonNull String name, @NonNull ProjectPath file,
+			int location, @NonNull Format format,
+			@NonNull GlTexture2D texture, int level, int width, int height) {
+		// As it is read back.
+		private int size() {
+			return width * height * 4 * ShaderState.step(format);
+		}
+
+		// As it is kept.
+		private int length() {
+			return width * height * format.channels *
+					ShaderState.channelBytes(format);
+		}
+	}
+
+	// Pixels one frame takes out: under a millisecond on a slow phone.
+	private static final int SLICE = 1 << 16;
+
+	@NonNull
+	private final GlDevice device;
+	private List<Part> parts;
+	private Keep keep;
+	private int number;
+	private int era;
+	// 0 for none.
+	private int buffer;
+	private int size;
+	private long fence;
+	// Not null while the frames take it out: part at, from pixel on.
+	private ByteBuffer mapped;
+	private int at;
+	private int pixel;
+	private ByteBuffer texels;
+	private Map<String, byte[]> found;
+
+	KeepLook(@NonNull GlDevice device) {
+		this.device = device;
+	}
+
+	boolean isBusy() {
+		return buffer != 0;
+	}
+
+	void begin(@NonNull List<Part> parts, @NonNull Keep keep) {
+		size = 0;
+		for (var part : parts) {
+			size += part.size();
+		}
+		if (size == 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+			// See GlDevice.copiesTexels().
+			return;
+		}
+		this.parts = parts;
+		this.keep = keep;
+		number = keep.nextLook();
+		era = keep.era();
+		found = new LinkedHashMap<>();
+		buffer = device.createReadBuffer(size);
+		int offset = 0;
+		for (var part : parts) {
+			device.copyTexels(part.texture, part.level, part.width,
+					part.height, ShaderState.layout(part.format),
+					ShaderState.type(part.format), buffer, offset);
+			offset += part.size();
+		}
+		fence = device.createFence();
+	}
+
+	// Once a frame while it is busy.
+	void step() {
+		if (fence != 0) {
+			if (!device.hasPassed(fence)) {
+				return;
+			}
+			device.deleteFence(fence);
+			fence = 0;
+			mapped = device.mapBuffer(buffer, size);
+			if (mapped == null) {
+				drop();
+				return;
+			}
+			mapped.order(ByteOrder.nativeOrder());
+		}
+		for (int left = SLICE; left > 0 && at < parts.size(); ) {
+			var part = parts.get(at);
+			if (texels == null) {
+				var all = new byte[part.length()];
+				found.put(part.name, all);
+				texels = ByteBuffer.wrap(all).order(ByteOrder.nativeOrder());
+			}
+			int count = Math.min(left, part.width * part.height - pixel);
+			ShaderState.pack(mapped, count, part.format, texels);
+			left -= count;
+			pixel += count;
+			if (pixel == part.width * part.height) {
+				++at;
+				pixel = 0;
+				texels = null;
+			}
+		}
+		if (at < parts.size()) {
+			return;
+		}
+		mapped = null;
+		if (device.unmapBuffer(buffer)) {
+			keep.take(number, era, found, false);
+		}
+		drop();
+	}
+
+	// The same at once, waiting for the GPU but for what pasts, read of the
+	// same frame, have. All of it or nothing: what is kept is of one frame.
+	void now(@NonNull List<Part> parts, @NonNull Keep keep,
+			@Nullable List<ShaderState.Past> pasts, boolean needed) {
+		int era = keep.era();
+		var found = new LinkedHashMap<String, byte[]>();
+		try {
+			for (var part : parts) {
+				var texels = past(part, pasts);
+				if (texels == null) {
+					texels = ShaderState.read(device, part.texture,
+							part.level, part.format);
+				}
+				if (texels == null) {
+					return;
+				}
+				found.put(part.name, texels);
+			}
+		} catch (OutOfMemoryError e) {
+			return;
+		}
+		if (!found.isEmpty()) {
+			keep.take(keep.nextLook(), era, found, needed);
+		}
+	}
+
+	@Nullable
+	private static byte[] past(@NonNull Part part,
+			@Nullable List<ShaderState.Past> pasts) {
+		for (int i = 0; pasts != null && i < pasts.size(); ++i) {
+			var past = pasts.get(i);
+			if (past.file().equals(part.file) &&
+					(past.locations() & 1 << part.location) != 0) {
+				int slot = Integer.bitCount(past.locations() &
+						(1 << part.location) - 1);
+				return past.completed()[slot * past.levels() + part.level];
+			}
+		}
+		return null;
+	}
+
+	void drop() {
+		if (buffer != 0) {
+			// Which unmaps it.
+			device.deleteReadBuffer(buffer);
+		}
+		if (fence != 0) {
+			device.deleteFence(fence);
+		}
+		discard();
+	}
+
+	// After the context was lost with what it had.
+	void discard() {
+		buffer = 0;
+		fence = 0;
+		mapped = null;
+		at = 0;
+		pixel = 0;
+		texels = null;
+		found = null;
+		parts = null;
+		keep = null;
+	}
+}

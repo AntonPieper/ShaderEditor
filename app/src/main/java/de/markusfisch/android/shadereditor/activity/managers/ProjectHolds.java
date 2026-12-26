@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -12,8 +13,10 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.Moves;
+import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -36,6 +39,9 @@ public final class ProjectHolds {
 		private final Map<OpenProject, Held> held = new IdentityHashMap<>();
 		// The one drawn last at the end; their projects may be closed.
 		private final List<Picture> pictures = new ArrayList<>();
+		// Of files deleted since the last offer: what they kept goes where
+		// Undo finds it, also what the engine draws until it hears.
+		private final List<Picture> deleted = new ArrayList<>();
 		private final long mostBytes;
 		// What can be undone, held while its message is told:
 		// a screen made again tells it anew.
@@ -83,14 +89,72 @@ public final class ProjectHolds {
 	 * that file: a rename or move takes it along, and a file made under
 	 * the name of a deleted one has another.
 	 */
-	public static final class Picture {
+	public static final class Picture implements Keep.Holder {
 		private final String project;
-		private ProjectPath path;
+		// What keeps is written on another thread.
+		private volatile ProjectPath path;
+		// Whether its file was deleted, and not yet where to.
+		private volatile boolean gone;
+		private final Keep keep;
 		private ShaderEngine.Drawn drawn;
 
-		private Picture(@NonNull String project, @NonNull ProjectPath path) {
+		private Picture(@NonNull Projects projects, @NonNull String project,
+				@NonNull ProjectPath path) {
 			this.project = project;
 			this.path = path;
+			keep = new Keep(new Keep.Storage() {
+				@NonNull
+				@Override
+				public KeptStore.Kept read() throws IOException {
+					return store().read(Picture.this.path);
+				}
+
+				@Override
+				public byte[] bytes(@NonNull KeptStore.Value value) {
+					var store = projects.kept(project);
+					return store != null
+							? store.bytes(Picture.this.path, value) : null;
+				}
+
+				@Override
+				public Map<String, KeptStore.Value> write(
+						@NonNull Map<String, KeptStore.Value> values,
+						@NonNull KeptStore.Bytes bytes) throws IOException {
+					return gone ? null : store().write(Picture.this.path,
+							values, bytes);
+				}
+
+				@Override
+				public void setAside() throws IOException {
+					if (!gone) {
+						store().setAside(Picture.this.path);
+					}
+				}
+
+				@Override
+				public void followed(@NonNull ProjectPath from,
+						@NonNull ProjectPath to) {
+					var store = projects.kept(project);
+					if (store != null) {
+						store.followed(from, to);
+					}
+				}
+
+				@NonNull
+				private KeptStore store() throws IOException {
+					var store = projects.kept(project);
+					if (store == null) {
+						throw new IOException("the folder is gone");
+					}
+					return store;
+				}
+			});
+		}
+
+		@NonNull
+		@Override
+		public Keep keep() {
+			return keep;
 		}
 
 		// What the engine drew last of it before something else ran: that is
@@ -187,7 +251,29 @@ public final class ProjectHolds {
 			end(shared.offer);
 		}
 		shared.offer = offer;
+		followUndos(offer);
 		shared.teller.run();
+	}
+
+	// What was deleted is kept under another name until its Undo ends, and
+	// what its shaders keep is with it.
+	private void followUndos(@NonNull Offer offer) {
+		followMoves(offer.project());
+		for (Picture picture : shared.deleted) {
+			for (OpenProject.Undo undo : offer.undos()) {
+				String path = picture.path.toString();
+				String from = undo.path().toString();
+				if (picture.project.equals(offer.project().id()) &&
+						Moves.within(path, from)) {
+					picture.path = ProjectPath.parse(Moves.renamed(path, from,
+							undo.aside().toString())).value();
+					picture.gone = false;
+					picture.keep.renamed(undo.path(), undo.aside());
+					break;
+				}
+			}
+		}
+		shared.deleted.clear();
 	}
 
 	void end(@NonNull Offer offer) {
@@ -286,7 +372,7 @@ public final class ProjectHolds {
 				return picture;
 			}
 		}
-		Picture picture = new Picture(project.id(), path);
+		Picture picture = new Picture(shared.projects, project.id(), path);
 		shared.pictures.add(picture);
 		return picture;
 	}
@@ -338,6 +424,8 @@ public final class ProjectHolds {
 				if (picture.project.equals(project.id()) &&
 						(missed || !follows(picture, event.change()))) {
 					it.remove();
+					picture.gone = true;
+					shared.deleted.add(picture);
 				}
 			}
 		}
@@ -352,13 +440,17 @@ public final class ProjectHolds {
 			String to = renamed.to().toString();
 			if (!Moves.within(path, from)) {
 				// What was there went without the app.
-				return !Moves.within(path, to);
+				picture.gone = Moves.within(path, to);
+			} else {
+				picture.path = ProjectPath.parse(
+						Moves.renamed(path, from, to)).value();
 			}
-			picture.path = ProjectPath.parse(
-					Moves.renamed(path, from, to)).value();
+			// Also of a pass it reads.
+			picture.keep.renamed(renamed.from(), renamed.to());
+		} else if (change instanceof OpenProject.Deleted deleted) {
+			picture.gone = Moves.within(path, deleted.path().toString());
 		}
-		return !(change instanceof OpenProject.Deleted deleted &&
-				Moves.within(path, deleted.path().toString()));
+		return !picture.gone;
 	}
 
 	// The screen is destroyed, before its parts let go what they hold.

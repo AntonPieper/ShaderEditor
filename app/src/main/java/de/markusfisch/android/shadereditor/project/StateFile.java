@@ -5,6 +5,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 
 /**
  * A small file of what the app keeps beside the user's files. Reading
@@ -42,16 +43,31 @@ final class StateFile {
 		return replace(file, bytes, true);
 	}
 
+	/** Writes what a file is to hold. */
+	interface Content {
+		void write(OutputStream out) throws IOException;
+	}
+
+	// As above, for what is too large to be made in memory first.
+	static boolean replace(File file, Content content) {
+		return replace(file, content, true);
+	}
+
 	// Unforced, a crash of the device can leave the file empty, cut short
 	// or gone: for what is only kept until it is made again.
 	static boolean replace(File file, byte[] bytes, boolean forced) {
+		return replace(file, out -> out.write(bytes), forced);
+	}
+
+	private static boolean replace(File file, Content content,
+			boolean forced) {
 		File folder = file.getParentFile();
 		if (folder == null || (!folder.isDirectory() && !folder.mkdirs())) {
 			return false;
 		}
 		File temp = new File(folder, file.getName() + ".tmp");
 		try (FileOutputStream out = new FileOutputStream(temp)) {
-			out.write(bytes);
+			content.write(out);
 			if (forced) {
 				out.getFD().sync();
 			}

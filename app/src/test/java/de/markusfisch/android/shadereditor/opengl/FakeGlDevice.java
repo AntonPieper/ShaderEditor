@@ -10,8 +10,10 @@ import androidx.annotation.Nullable;
 import java.nio.Buffer;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -653,6 +655,69 @@ class FakeGlDevice extends GlDevice {
 		}
 		return Float.intBitsToFloat(
 				sign | exponent + 112 << 23 | mantissa << 13);
+	}
+
+	// The buffers that are read back.
+	final Map<Integer, byte[]> readBuffers = new HashMap<>();
+	private final Set<Integer> mapped = new HashSet<>();
+	// Whether the GPU did what it was asked.
+	boolean fencesPass = true;
+	boolean copiesTexels = true;
+
+	@Override
+	int createReadBuffer(int size) {
+		readBuffers.put(nextName, new byte[size]);
+		return nextName++;
+	}
+
+	@Override
+	void deleteReadBuffer(int buffer) {
+		readBuffers.remove(buffer);
+	}
+
+	@Override
+	boolean copiesTexels() {
+		return copiesTexels;
+	}
+
+	@Override
+	void copyTexels(@NonNull GlTexture2D texture, int level, int width,
+			int height, int layout, int type, int buffer, int offset) {
+		var into = java.nio.ByteBuffer.wrap(readBuffers.get(buffer));
+		into.position(offset);
+		var framebuffer = createFramebuffer();
+		attachColor(framebuffer, texture, 0, level);
+		readTexels(width, 0, height, layout, type, into.slice()
+				.order(java.nio.ByteOrder.nativeOrder()));
+		bindFramebuffer(null);
+		deleteFramebuffer(framebuffer);
+	}
+
+	@Override
+	long createFence() {
+		return nextName++;
+	}
+
+	@Override
+	boolean hasPassed(long fence) {
+		return fencesPass;
+	}
+
+	@Override
+	void deleteFence(long fence) {
+	}
+
+	@Override
+	java.nio.ByteBuffer mapBuffer(int buffer, int size) {
+		if (!mapped.add(buffer)) {
+			throw new AssertionError("An emulator has only zeros now");
+		}
+		return java.nio.ByteBuffer.wrap(readBuffers.get(buffer), 0, size);
+	}
+
+	@Override
+	boolean unmapBuffer(int buffer) {
+		return readBuffers.containsKey(buffer);
 	}
 
 	// The window's framebuffer is complete, so a failed attachment would
