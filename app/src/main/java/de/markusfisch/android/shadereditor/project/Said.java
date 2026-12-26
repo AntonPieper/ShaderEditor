@@ -286,10 +286,10 @@ public record Said(Kind kind, List<Object> values) {
 		CUT_OFF("it is cut off or damaged: its end does not list the %1$s " +
 				"entries that were read"),
 		HOLDS_NO_FILES("it holds no files"),
-		STATE_NOT_KEPT("the saved state. The phone may be full."),
 		PART_TOO_LARGE("%1$s is too large"),
 		NOT_REMOVED_NOW("%1$s cannot be removed: %2$s"),
 		OF_LIBRARY_NOT_READ("%1$s of the library cannot be read: %2$s"),
+		STATE_NOT_KEPT("the saved state. The phone may be full."),
 		CASE_CLASH("the library has %1$s under a name that differs only by " +
 				"case, which a phone cannot keep apart"),
 		WHERE_NEEDS_300("where= needs #version 300 es in the first line " +

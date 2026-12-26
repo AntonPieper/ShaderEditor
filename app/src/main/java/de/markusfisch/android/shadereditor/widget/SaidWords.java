@@ -251,10 +251,10 @@ public final class SaidWords {
 			case NOT_A_ZIP -> R.string.said_not_a_zip;
 			case CUT_OFF -> R.string.said_cut_off;
 			case HOLDS_NO_FILES -> R.string.said_holds_no_files;
-			case STATE_NOT_KEPT -> R.string.said_state_not_kept;
 			case PART_TOO_LARGE -> R.string.said_part_too_large;
 			case NOT_REMOVED_NOW -> R.string.said_not_removed_now;
 			case OF_LIBRARY_NOT_READ -> R.string.said_of_library_not_read;
+			case STATE_NOT_KEPT -> R.string.said_state_not_kept;
 			case CASE_CLASH -> R.string.said_case_clash;
 			case WHERE_NEEDS_300 -> R.string.said_where_needs_300;
 			case NEEDS_GLES -> R.string.said_needs_gles;
