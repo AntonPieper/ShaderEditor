@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import android.graphics.Color;
 import android.text.format.DateFormat;
 import android.text.format.DateUtils;
 import android.view.LayoutInflater;
@@ -202,6 +203,9 @@ final class CommitsPage {
 						}
 					});
 			dialog.back(this::back);
+			// Rows on the page's own ground; the darker one is code's.
+			dialog.list().setBackgroundColor(Color.TRANSPARENT);
+			dialog.note().setBackgroundColor(Color.TRANSPARENT);
 			dialog.show();
 		}
 		ListView list = dialog.list();
