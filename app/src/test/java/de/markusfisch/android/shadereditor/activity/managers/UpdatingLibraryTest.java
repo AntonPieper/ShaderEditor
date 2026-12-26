@@ -550,11 +550,12 @@ public class UpdatingLibraryTest {
 		assertEquals(List.of(), told);
 	}
 
-	// One that the app brings is on no site.
+	// One that the app brought once and no longer does: nothing to compare
+	// with, and no site to ask.
 	@Test
-	public void oneOfTheAppIsNotAskedFor() throws Exception {
+	public void oneTheAppNoLongerBringsIsNotAskedFor() throws Exception {
 		disk.write(manifest.toString(),
-				"{\"libraries\": {\"glow\": \"shadereditor/glow@1\"}}\n");
+				"{\"libraries\": {\"glow\": \"shadereditor/gone@1\"}}\n");
 		compare();
 		assertEquals(List.of("cannot compare glow"), told);
 		assertEquals(List.of(), asked);

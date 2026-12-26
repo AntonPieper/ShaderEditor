@@ -1108,12 +1108,12 @@ final class FolderSource {
 						? naming.toString() : listed.text(namedIn);
 				String origin = namedIn != null ? LibraryUpdate.origin(says,
 						folder.getFileName()) : null;
-				String named = namedIn != null ? LibraryUpdate.published(says,
+				String entry = namedIn != null ? LibraryUpdate.published(says,
 						folder.getFileName()) : null;
 				// One the app brings needs no site.
-				String published = named != null && (LibraryAdding
-						.isBundled(named) || CommunityHold.isOffered(context))
-						? named : null;
+				String published = entry != null && (LibraryAdding
+						.isBundled(entry) || CommunityHold.isOffered(context))
+						? entry : null;
 				OpenProject.Folder items = listed != null
 						? byName(listed.list(folder))
 						: new OpenProject.Folder(List.of(), closedFor);
