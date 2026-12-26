@@ -1001,7 +1001,7 @@ public record HostDirective(
 			ProjectParseResult<ProjectPath> result = ProjectPath.resolve(
 					at.file(), quoted.substring(1, quoted.length() - 1));
 			if (!result.isSuccess()) {
-				error(Said.Kind.REASON, result.diagnostic().message());
+				error(Said.Kind.REASON, result.diagnostic().said());
 				return null;
 			}
 			return result.value();

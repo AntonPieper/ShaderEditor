@@ -1690,6 +1690,150 @@
 	<string name="said_one_loop_line">Только один #pragma se loop на файл, файл входит в один цикл; объедините с тем, что в строке %1$s</string>
 	<string name="said_format_tried_half">format=%1$s требует устройство, рисующее в half-float-текстуры, а это не может: оно заявляет %2$s, но рисование в такую текстуру не удалось; используйте format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s требует устройство, рисующее в текстуры 32-bit float, а это не может: оно заявляет %2$s, но рисование в такую текстуру не удалось; используйте format=%3$s</string>
+	<string name="said_no_entry_point">не определяет %1$s и потому не может работать</string>
+	<string name="said_no_pass_size">%1$s не определяет %2$s, поэтому это не проход и размера у него нет</string>
+	<string name="said_link_sized">%1$s:%2$s берёт размер %3$s</string>
+	<string name="said_link_starts">%1$s:%2$s начинается как %3$s</string>
+	<string name="said_link_reads">%1$s:%2$s читает %3$s</string>
+	<string name="said_size_cycle">Размеры по кругу, напишите size=WIDTHxHEIGHT в одном из них: %1$s (%2$s)</string>
+	<string name="said_current_cycle">Цикл в текущем кадре, читайте один из них с frame=previous: %1$s (%2$s)</string>
+	<string name="said_loop_cycle">Рисуется между двумя файлами цикла, назовите и его в цикле или читайте один из них с frame=previous: %1$s (%2$s)</string>
+	<string name="said_initial_cycle">Начальные источники по кругу, начните один из них с изображения или с чёрного: %1$s (%2$s)</string>
+	<string name="said_time_control_twice">time уже является control в %1$s:%2$s; скорость задаётся в шейдере один раз</string>
+	<string name="said_draw_in_vertex">%1$s пишется в вершинном шейдере прохода, в файле %2$s.vert рядом с %2$s.frag</string>
+	<string name="said_no_output_to_start">У %1$s выходы %2$s: начинается с одноимённого</string>
+	<string name="said_no_output_named">У %1$s выходы %2$s: начинается с одноимённого, %3$s, которого там нет</string>
+	<string name="said_is_picture_not_shader">%1$s это изображение, а не шейдер</string>
+	<string name="said_entry_picture">это изображение, а не шейдер</string>
+	<string name="said_is_not_text">%1$s не текст</string>
+	<string name="said_entry_not_text">не текст</string>
+	<string name="said_named_as">%1$s назван как %2$s, а это не шейдер; переименуйте, если это GLSL</string>
+	<string name="said_entry_named_as">назван как %1$s, а это не шейдер; переименуйте, если это GLSL</string>
+	<string name="said_other_language">%1$s назван как шейдер не на GLSL, такие ShaderEditor не запускает; переименуйте, если это GLSL</string>
+	<string name="said_entry_other_language">назван как шейдер не на GLSL, такие ShaderEditor не запускает; переименуйте, если это GLSL</string>
+	<string name="said_tiles_name">%1$s служит для чтения where=, дайте другое имя</string>
+	<string name="said_reads_itself">%1$s читает себя по имени: напишите se input self</string>
+	<string name="said_reads_itself_previous">%1$s читает себя по имени: напишите se input self frame=previous</string>
+	<string name="said_input_twice">%1$s уже вход в %2$s:%3$s, который читает иначе; напишите один раз</string>
+	<string name="said_own_tiles">%1$s не может задать свои плитки: назовите маленький проход, читающий его с frame=previous</string>
+	<string name="said_tiles_picture">%1$s это изображение; where= называет проход, красный канал которого говорит, где рисовать этот</string>
+	<string name="said_tiles_outputs">where= нужен проход с одним выходом, а у %1$s: %2$s</string>
+	<string name="said_tiles_vertex">where= для прохода, покрывающего цель, а %1$s задаёт, что рисует этот; уберите where=</string>
+	<string name="said_tiles_fps">Проход и его плитки рисуются вместе, напишите fps=%1$s и в %2$s</string>
+	<string name="said_target_in_fragment">Цель прохода задаётся в его фрагментном шейдере, перенесите эту строку в %1$s</string>
+	<string name="said_sound_in_fragment">Звук шейдера называется в его фрагментном шейдере, перенесите эту строку в %1$s</string>
+	<string name="said_ask_in_fragment">Проход se ask называется во фрагментном шейдере, перенесите эту строку в %1$s</string>
+	<string name="said_loop_in_fragment">Цикл прохода задаётся в его фрагментном шейдере, перенесите эту строку в %1$s</string>
+	<string name="said_not_vertex">не определяет %1$s и не может быть вершинным шейдером %2$s</string>
+	<string name="said_says_no_draw">%1$s не говорит, что рисует: добавьте %2$s points vertices=1000 blend=add</string>
+	<string name="said_needs_blend">Без blend= одна из следующих версий будет рисовать ближнее поверх дальнего; этой нужно blend=add или blend=mix</string>
+	<string name="said_blend_whole">blend=%1$s в целые числа невозможен</string>
+	<string name="said_blend_float">blend=%1$s в цель 32-bit float невозможен; напишите format=%2$s в %3$s</string>
+	<string name="said_not_sound_shader">%1$s не шейдер; назовите тот, что пишет отсчёт в каждый пиксель</string>
+	<string name="said_makes_no_sound">%1$s не определяет %2$s и не издаёт звука</string>
+	<string name="said_sound_has_sound">У звука нет своего звука, уберите строку</string>
+	<string name="said_sound_has_ask">У звука нет кнопок, уберите se ask</string>
+	<string name="said_sound_has_pass">Звук всегда рисуется по 256 отсчётов, уберите se pass</string>
+	<string name="said_sound_has_output">Звук всегда из одних и тех же чисел и начинается ни с чего, уберите se output</string>
+	<string name="said_sound_whole">%1$s рисует целые числа и не издаёт звука, напишите там out vec4</string>
+	<string name="said_sound_has_loop">Звук не чередуется, уберите se loop</string>
+	<string name="said_sound_has_draw">Звук не вершинный шейдер, уберите se draw</string>
+	<string name="said_sound_all_heard">Звук не может читать всё услышанное; предыдущий блок отсчётов это se input self frame=previous</string>
+	<string name="said_sound_hears_it">Звук не может читать %1$s: это услышало бы его; читайте в проходе картинки</string>
+	<string name="said_sound_no_camera_it">Звук не может читать камеру, уберите её</string>
+	<string name="said_sound_no_passes">Звук читает изображения, но не проходы; предыдущий блок отсчётов это se input self frame=previous</string>
+	<string name="said_is_model">%1$s это модель, эта версия их пока не использует; входом она быть не может</string>
+	<string name="said_without_quotes">%1$s (%2$s читается без кавычек)</string>
+	<string name="said_neither">%1$s не изображение (PNG, JPEG) и не текст</string>
+	<string name="said_toy_input">%1$s в форме Shadertoy; откройте, чтобы преобразовать</string>
+	<string name="said_no_entry_input">%1$s не определяет %2$s и не может быть входом; подключите его через #include</string>
+	<string name="said_self_once">self это то, что нарисовал предыдущий запуск в этом кадре, а этот проход запускается один раз: напишите self frame=previous</string>
+	<string name="said_read_whole">%1$s рисует целые числа, они читаются как %2$s, а не %3$s</string>
+	<string name="said_read_pass_as">Проход читается как %1$s, а не %2$s</string>
+	<string name="said_picture_not_whole">%1$s это изображение без целых чисел, читайте как %2$s</string>
+	<string name="said_frame_only_pass">frame= применимо только к проходу, %1$s это изображение; уберите</string>
+	<string name="said_output_only_pass_picture">output= применимо только к проходу, %1$s это изображение; уберите</string>
+	<string name="said_no_out_variable">output=%1$s: у %2$s нет out-переменной</string>
+	<string name="said_has_out_variables">output=%1$s: у %2$s есть out-переменные %3$s</string>
+	<string name="said_name_output">У %1$s выходы %2$s: назовите нужный через output=</string>
+	<string name="said_loop_already">%1$s уже чередуется в цикле на %2$s:%3$s; цикл объявляется один раз, в одном из его файлов</string>
+	<string name="said_loop_same_fps">Файлы цикла рисуются вместе, напишите одинаковый fps= в %1$s и %2$s</string>
+	<string name="said_same_turns">Каждый круг рисует то же, что и предыдущий: ни один файл цикла не читает другой или себя с frame=previous</string>
+	<string name="said_too_many_runs">Проходы этой сборки запускались бы за кадр чаще предела (%1$s); уменьшите steps=, levels= или круги цикла здесь или в другом проходе</string>
+	<string name="said_too_many_vertices">Проходы этой сборки рисовали бы за кадр вершин больше предела (%1$s) с учётом копий; уменьшите vertices= или copies= здесь или в другом проходе</string>
+	<string name="said_location_octal">location %1$s восьмеричное из-за ведущего 0, а в восьмеричной нет 8 и 9</string>
+	<string name="said_location_too_large">location слишком велико, напишите малое число, как в layout(location = 1)</string>
+	<string name="said_location_not_number">location должно быть числом, как в layout(location = 1)</string>
+	<string name="said_branch_types">%1$s здесь %2$s, а %3$s на том же location %4$s: пишите один тип во всех ветках</string>
+	<string name="said_output_array">%1$s это массив: пишите по out-переменной на каждый выход, каждой свой layout(location = n)</string>
+	<string name="said_no_location">у %1$s нет location: при нескольких выходах каждому нужен layout(location = n)</string>
+	<string name="said_not_vec4">%1$s это %2$s: выход рисуется в текстуру из четырёх чисел, напишите out vec4 %1$s;</string>
+	<string name="said_same_location">%1$s и %2$s оба на location %3$s</string>
+	<string name="said_uvec3">%1$s это uvec3: целые числа хранятся по одному, два или четыре, напишите out %2$s %1$s;</string>
+	<string name="said_signed">%1$s это %2$s: целые числа хранятся без знака, напишите out %3$s %1$s;</string>
+	<string name="said_out_and_builtin">%1$s одновременно out-переменная и встроенный uniform: переименуйте out-переменную</string>
+	<string name="said_output_in_fragment">Выход прохода пишется в его фрагментном шейдере, перенесите эту строку туда</string>
+	<string name="said_write_output_here">У этого прохода нет out-переменной: пишите #pragma se output в самом шейдере, вне #if, #ifdef и #ifndef</string>
+	<string name="said_write_above">У этого прохода выходы %1$s: пишите #pragma se output прямо над нужным</string>
+	<string name="said_one_per_output">Только один #pragma se output на выход, объедините с тем, что в строке %1$s</string>
+	<string name="said_whole_is_format">Для целых чисел тип и есть формат, уберите format=</string>
+	<string name="said_no_block_at_include">В строке с #include блочные комментарии запрещены, используйте // в конце</string>
+	<string name="said_include_literal">#include нужен буквальный \"relative/path\", макросы не раскрываются: %1$s</string>
+	<string name="said_include_no_quote">У пути include нет закрывающей кавычки</string>
+	<string name="said_include_no_angle">У пути include нет закрывающей ></string>
+	<string name="said_include_after">Неожиданный текст после пути include: %1$s</string>
+	<string name="said_include_cycle">Цикл include: %1$s</string>
+	<string name="said_include_depth">Include вложены глубже предела %1$s</string>
+	<string name="said_include_expansions">Include раскрываются чаще предела %1$s</string>
+	<string name="said_looks_in">%1$s (&lt;...> ищет в lib/ папки проекта, верхней, отмеченной %2$s)</string>
+	<string name="said_looks_in_folder">%1$s (&lt;...> ищет в lib/ папки проекта %2$s, отмеченной %3$s)</string>
+	<string name="said_looked_for">%1$s ищется в lib/ папки проекта. %2$s</string>
+	<string name="said_no_own_folder">У этого шейдера ещё нет своей папки: «Добавить библиотеку» создаст её там, где хранилище умеет перемещать файлы</string>
+	<string name="said_version_in_include">#version пишется в запускаемом шейдере, а не в подключаемом файле</string>
+	<string name="said_pragma_once">#pragma once не поддерживается, используйте include guard: #ifndef NAME, #define NAME, #endif</string>
+	<string name="said_source_too_large">Собранный исходный код больше предела (%1$s байт)</string>
+	<string name="said_file_not_utf8">Файл не в кодировке UTF-8: %1$s</string>
+	<string name="said_if_missing">#%1$s без #if в этом файле</string>
+	<string name="said_comment_unclosed">Блочный комментарий не закрыт в этом файле</string>
+	<string name="said_conditional_unclosed">Условный блок не закрыт #endif в этом файле</string>
+	<string name="said_read_limit">сборка читает файлов больше предела (%1$s)</string>
+	<string name="said_path_empty">Путь пуст</string>
+	<string name="said_path_quote">Путь содержит кавычку: %1$s</string>
+	<string name="said_path_backslash">Путь содержит обратную косую черту, используйте /: %1$s</string>
+	<string name="said_path_control">Путь содержит управляющий символ: %1$s</string>
+	<string name="said_path_absolute">Путь абсолютный: %1$s</string>
+	<string name="said_path_drive">В пути есть буква диска: %1$s</string>
+	<string name="said_path_uri">Это URI, а не путь проекта: %1$s</string>
+	<string name="said_path_leaves">Путь выходит из папки проекта: %1$s</string>
+	<string name="said_path_leaves_lib">Путь выходит из lib/: %1$s</string>
+	<string name="said_path_folder">Путь называет папку проекта, а не файл: %1$s</string>
+	<string name="said_path_folder_lib">Путь называет lib/, а не файл: %1$s</string>
+	<string name="said_path_vcs">Путь внутри папки системы контроля версий: %1$s</string>
+	<string name="said_only_time">control может быть только uniform float time, для другого значения напишите константу: const float NAME = 0.5;</string>
+	<string name="said_control_followed">После #pragma se control на следующей строке нужно объявление, напишите так: const float NAME = 0.5;</string>
+	<string name="said_control_line">control это отдельная строка: const float, int или vec3 из обычных чисел, напишите так: const float NAME = 0.5;</string>
+	<string name="said_time_no_choices">choices= не применимо к time, напишите min= и max=</string>
+	<string name="said_time_needs_range">time нужны min= и max=, например #pragma se control min=0 max=2</string>
+	<string name="said_time_min">min=%1$s у time должно быть не меньше 0</string>
+	<string name="said_time_one">Диапазон time должен включать 1, текущую скорость</string>
+	<string name="said_vec3_colour">control типа vec3 это цвет с компонентами от 0 до 1: min=, max= и choices= не нужны</string>
+	<string name="said_choices_int">choices= для int, float принимает min= и max=</string>
+	<string name="said_choices_or_range">Напишите либо choices=, либо min= и max=</string>
+	<string name="said_no_choice">Значение %1$s не является вариантом, они нумеруются от 0 до %2$s</string>
+	<string name="said_needs_range">control типа %1$s нужны min= и max=, например #pragma se control min=0 max=1</string>
+	<string name="said_needs_range_or_choices">control типа %1$s нужны min= и max= или choices=, например #pragma se control min=0 max=1</string>
+	<string name="said_outside_range">Значение %1$s вне диапазона min=%2$s max=%3$s</string>
+	<string name="said_min_below_max">min=%1$s должно быть меньше max=%2$s</string>
+	<string name="said_fits_int">min= и max= должны помещаться в int</string>
+	<string name="said_fits_float">min= и max= должны помещаться в float</string>
+	<string name="said_int_whole_range">min= и max= у int это целые числа</string>
+	<string name="said_float_value">Значение float-control это число с точкой, например 0.5 или 1.0, а не \'%1$s\'</string>
+	<string name="said_value_too_large">Значение %1$s слишком велико для float</string>
+	<string name="said_int_value">Значение int-control это целое десятичное число, например 3, а не \'%1$s\'</string>
+	<string name="said_int_no_fit">Значение %1$s не помещается в int</string>
+	<string name="said_colour_form">Значение цвета это vec3(r, g, b) или vec3(v) из обычных чисел, например vec3(0.5, 0.6, 0.8), а не \'%1$s\'</string>
+	<string name="said_no_number">\'%1$s\' не число, напишите обычное число, например 0.5</string>
+	<string name="said_colour_part">Компонент цвета от 0 до 1, а не %1$s</string>
 	<string name="describe">Описать</string>
 	<string name="description_change">Изменить описание</string>
 	<string name="description_hint">Что делает этот шейдер?</string>
