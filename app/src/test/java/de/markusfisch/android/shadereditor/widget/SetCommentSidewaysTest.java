@@ -9,8 +9,10 @@ import android.graphics.Canvas;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -224,45 +226,21 @@ public class SetCommentSidewaysTest {
 		assertEquals(shown, view.scroll()[0]);
 	}
 
-	// A finger taps the start of the line below the comment.
+	// A finger taps beyond the end of the line below the comment.
 	private void tapBelow() {
+		tap(view.getWidth() - 5, 3);
+	}
+
+	private void tap(float x, int line) {
 		long now = SystemClock.uptimeMillis();
-		float y = view.lineTop(3) - view.getScrollY() + 5;
+		float y = view.lineTop(line) - view.getScrollY() + 5;
 		for (int action : new int[]{MotionEvent.ACTION_DOWN,
 				MotionEvent.ACTION_UP}) {
-			MotionEvent event = MotionEvent.obtain(now, now, action,
-					view.getWidth() - 5, y, 0);
+			MotionEvent event = MotionEvent.obtain(now, now, action, x, y, 0);
 			view.dispatchTouchEvent(event);
 			event.recycle();
 		}
-		assertEquals(3, document.text().lineOf(document.selection().head()));
-	}
-
-	@Test
-	public void aTapBelowSetsTheCommentTheCaretLeft() {
-		layout(800);
-		open();
-		view.bringCaretIntoView();
-		pages();
-		view.toggleCommentLines();
-		assertTrue(view.getScrollX() > 0);
-		tapBelow();
-		// It is set once the caret has rested elsewhere.
-		Shadows.shadowOf(Looper.getMainLooper())
-				.idleFor(Duration.ofSeconds(1));
-		assertTrue(view.hides(2));
-		assertEquals(0, view.getScrollX());
-	}
-
-	@Test
-	public void theCaretGoesFromALongLineToOneThatFits() {
-		layout(800);
-		open();
-		pages();
-		caret(TEXT.length() - 1);
-		assertTrue(view.getScrollX() > 0);
-		caret(TEXT.indexOf("float a;") + "float a;".length());
-		assertEquals(0, view.getScrollX());
+		assertEquals(line, caretLine());
 	}
 
 	private void caret(int at) {
@@ -282,5 +260,104 @@ public class SetCommentSidewaysTest {
 			view.dispatchTouchEvent(event);
 			event.recycle();
 		}
+	}
+
+	@Test
+	public void aCaretSeenFarInALongLineStaysWhenTheCommentIsSet() {
+		layout(800);
+		open();
+		view.bringCaretIntoView();
+		pages();
+		view.toggleCommentLines();
+		tapBelow();
+		caret(TEXT.length() - 1);
+		int x = view.getScrollX();
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(1));
+		assertTrue(view.hides(2));
+		assertEquals(x, view.getScrollX());
+	}
+
+	@Test
+	public void theWayBackFollowsALineThatComesInAbove() {
+		layout(800);
+		open();
+		view.bringCaretIntoView();
+		pages();
+		view.toggleCommentLines();
+		document.replace(0, 0, Text.of("uniform float t;\n"));
+		view.toggleCommentLines();
+		assertEquals(0, view.getScrollX());
+	}
+
+	@Test
+	public void tapInTheMiddleOfAnotherLongLineAndType() {
+		int x = typedFar();
+		tap(250, 2);
+		assertEquals(x, view.getScrollX());
+		type();
+		assertEquals(x, view.getScrollX());
+	}
+
+	@Test
+	public void leftTwentyThenDown() {
+		int x = typedFar();
+		for (int i = 0; i < 20; ++i) {
+			key(KeyEvent.KEYCODE_DPAD_LEFT);
+		}
+		assertEquals(x, view.getScrollX());
+		key(KeyEvent.KEYCODE_DPAD_DOWN);
+		assertEquals(2, caretLine());
+		assertEquals(x, view.getScrollX());
+	}
+
+	@Test
+	public void aLineComesInAboveThenType() {
+		int x = typedFar();
+		tap(250, 1);
+		type();
+		assertEquals(x, view.getScrollX());
+		document.replace(0, 0, Text.of("uniform float t;\n"));
+		type();
+		assertEquals(x, view.getScrollX());
+	}
+
+	@Test
+	public void findsTheNextInSight() {
+		int x = typedFar();
+		tap(250, 2);
+		int at = document.selection().head();
+		document.select(at, at + 3);
+		view.showFound();
+		assertEquals(x, view.getScrollX());
+	}
+
+	// Code only, typed in at the end of a long line: how far the view is
+	// to the side then.
+	private int typedFar() {
+		String line = "float a = " + "alpha + ".repeat(25) + "1.0;";
+		document = new Document(Text.of("float z;\n" + line + "\n" + line +
+				"\nfloat b;\n"));
+		layout(800);
+		open();
+		view.requestFocus();
+		int end = "float z;\n".length() + line.length();
+		document.select(end, end);
+		type();
+		assertTrue(view.getScrollX() > 300);
+		return view.getScrollX();
+	}
+
+	private void type() {
+		view.onCreateInputConnection(new EditorInfo()).commitText("x", 1);
+	}
+
+	private void key(int code) {
+		view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+		view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+	}
+
+	private int caretLine() {
+		return document.text().lineOf(document.selection().head());
 	}
 }
