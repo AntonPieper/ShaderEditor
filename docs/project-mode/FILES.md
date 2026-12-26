@@ -440,7 +440,7 @@ SPEC 12.2 says what the library is and what the move does. This is how it stays 
 | Line | Says | Written |
 | --- | --- | --- |
 | `name <id> <file>` | Shader `id` of the database gets this file name; a later line for the same shader replaces it | Before anything of the shader is written |
-| `moved <id> <file>` | Shader `id` is moved, to this file | After its file, picture and settings are written |
+| `moved <id> <file>` | Shader `id` is moved, to this file; a later line for the same shader replaces it | After its file, picture and settings are written; again when that file is renamed or moved in the app (the note follows as settings do, so a wallpaper that is still that shader keeps its mark) |
 | `file <revision> <path>` | The move wrote this texture or preset shader, with these bytes | After that file is written |
 | `selected <id> -` | What the library shows first is settled, for this shader or for none (0) | After the session took it |
 
@@ -448,7 +448,7 @@ So every path the move wrote belongs to one database shader (`name`, `moved`) or
 
 - **L1. A name is noted before it is used.** The name is chosen against the names in the library's root then and the names noted before, without regard to case. A second run uses the noted name, so one shader never becomes two files, and a shader that fails keeps its name for the run that moves it.
 - **L2. A file is created, never written over, and a noted name proves nothing.** Every write asks the store for a file that is not there. A file found under a shader's noted name is that shader only when it holds exactly the text the move would write: then the run that wrote it died before it noted `moved`, and this run goes on from there. Any other file stays as it is; the shader is not moved, gets the next unused name noted, and is moved under that name by the next run. A user who edits a shader's file in the moment between its write and its `moved` line therefore gets a second file with the database's text beside the edited one, and loses nothing.
-- **L3. `moved` is written last and is final.** It is written only after this shader's own text was written, or found unchanged, under its name. A shader with that line is skipped by every later run, whatever became of its file.
+- **L3. `moved` is written last, and that a shader is moved is final;** only the file it names follows renames. It is written only after this shader's own text was written, or found unchanged, under its name. A shader with that line is skipped by every later run, whatever became of its file.
 - **L4. A dependency is written once and reused by its bytes.** A texture or preset file that is there is reused when the note has it with the bytes the move would write now, or when it has no note and holds exactly those bytes (then it is noted). Otherwise the shader fails with the reason and is not noted as moved.
 - **L5. Pictures and settings are the move's until `moved`.** Before that line they may be written again by a second run; after it, never.
 - **L6. One shader's failure stops only that shader.** That includes whatever reading the database or converting throws, and running out of memory in it: the row is reported with the reason and the next row is read. The list of rows holds ids, titles, dates, qualities and sizes, never text or pictures, so one large or broken row cannot fail the listing. A database that cannot be listed at all is one reported failure of the run. Nothing is thrown out of the task.
