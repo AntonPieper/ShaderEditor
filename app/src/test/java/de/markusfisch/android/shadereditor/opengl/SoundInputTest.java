@@ -390,7 +390,7 @@ public class SoundInputTest {
 	private static FakeEngine playing(Microphone mic) throws Exception {
 		mic.played = new Microphone();
 		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS,
-				lines("#pragma se input playback",
+				lines("#pragma se input rawPlayback filter=nearest",
 						"uniform highp sampler2D music;", MAIN));
 		mic.played.reading.acquire();
 		return engine;

@@ -290,7 +290,7 @@ public class FileAsTest {
 				new MemoryProjectFiles()
 						.put("main.frag", main(input("b.frag", "as=shader")))
 						.put("b.frag", MAIN)));
-		assertEquals(List.of("as= does not apply to the microphone, remove " +
+		assertEquals(List.of("as= does not apply to the rawMicrophone, remove " +
 				"it"), errors(new MemoryProjectFiles().put("main.frag", main(
 				lines("#pragma se input rawMicrophone as=text",
 						"uniform sampler2D heard;")))));
