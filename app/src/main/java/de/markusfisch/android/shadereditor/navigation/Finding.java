@@ -262,7 +262,8 @@ public final class Finding {
 	/** The line of words of all that was found, for the empty search. */
 	public List<String> words() {
 		tagged();
-		return WordLine.line(tags.values(), Collections.<String>emptyList());
+		return WordLine.line(tags.values(), Collections.<String>emptyList(),
+				WordLine.SEARCHED);
 	}
 
 	/** Takes which of the names of a tag the reader sees. */

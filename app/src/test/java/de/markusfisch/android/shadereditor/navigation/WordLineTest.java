@@ -94,6 +94,8 @@ public class WordLineTest {
 			all.add(words);
 		}
 		assertEquals(WordLine.MOST, line(all).size());
+		assertEquals(WordLine.SEARCHED, WordLine.line(all,
+				Collections.<String>emptyList(), WordLine.SEARCHED).size());
 	}
 
 	@Test

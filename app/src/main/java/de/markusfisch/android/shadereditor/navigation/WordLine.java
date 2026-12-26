@@ -24,6 +24,8 @@ public final class WordLine {
 	public static final String KEY = "\u0000words";
 	/** How many words a line holds. */
 	static final int MOST = 20;
+	/** And the empty search, where there is room: each is a view. */
+	static final int SEARCHED = 40;
 	/** With so many shaders or fewer all are seen: no line. */
 	static final int SEEN = 9;
 	// What one shader counts for, however many it says.
@@ -80,6 +82,12 @@ public final class WordLine {
 	 */
 	public static List<String> line(Collection<Set<String>> shaders,
 			List<String> chosen) {
+		return line(shaders, chosen, MOST);
+	}
+
+	// The same, at most most words.
+	static List<String> line(Collection<Set<String>> shaders,
+			List<String> chosen, int most) {
 		if (shaders.size() <= SEEN) {
 			return Collections.emptyList();
 		}
@@ -133,7 +141,7 @@ public final class WordLine {
 			return order != 0 ? order : a.plain.compareTo(b.plain);
 		});
 		List<String> line = new ArrayList<>();
-		for (Word word : top.subList(0, Math.min(MOST, top.size()))) {
+		for (Word word : top.subList(0, Math.min(most, top.size()))) {
 			line.add(word.written);
 		}
 		return line;
