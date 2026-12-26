@@ -908,11 +908,16 @@
 	<string name="sound_turn_off">Ton ausschalten</string>
 	<string name="state_on">An</string>
 	<string name="state_off">Aus</string>
+	<string name="sound_on">Ton an</string>
+	<string name="sound_off">Ton aus</string>
+	<string name="sound_no_volume">Lautstärke 0</string>
+	<string name="sound_offer_hide">Ausblenden</string>
 	<string name="sound_off_app">Ton aus: Eine andere App spielt</string>
 	<string name="sound_off_headphones">Ton aus: Kopfhörer getrennt</string>
 	<string name="sound_off_failed">Ton aus: Das Telefon kann ihn gerade nicht abspielen</string>
 	<string name="sound_volume_zero">Medienlautstärke ist 0</string>
 	<string name="turn_on">Einschalten</string>
+	<string name="turn_off">Ausschalten</string>
 	<string name="tuning_building">Wird gebaut</string>
 	<string name="fix_add_uniform_name">Uniform %1$s hinzufügen</string>
 	<string name="fix_add_uniform_short">Uniform ergänzen</string>
@@ -1322,7 +1327,7 @@
 	<string name="said_playback_not_here">%1$s liest Stille: Was das Gerät spielt, kann hier nicht gelesen werden</string>
 	<string name="said_keep_size">Was behalten wird, muss auf jedem Bildschirm gleich groß sein: Gib dem Pass size=BREITExHÖHE</string>
 	<string name="said_keep_large">Dieser Pass würde %1$s MB behalten, erlaubt sind höchstens %2$s; mach ihn kleiner</string>
-	<string name="said_keep_no_history">keep=yes bewirkt nichts, weil nichts das vorige Bild von %1$s liest; lies es mit frame=previous oder entferne keep=yes</string>
+	<string name="said_keep_no_history">keep= bewirkt nichts, weil nichts das vorige Bild von %1$s liest; lies es mit frame=previous oder entferne keep=</string>
 	<string name="said_keep_damaged">Ein Teil von dem, was dieser Shader behalten hat, ist beschädigt und fängt neu an</string>
 	<string name="said_keep_not_read">Was dieser Shader behalten hat, lässt sich gerade nicht lesen; er fängt neu an und behält diesmal nichts</string>
 	<string name="said_keep_not_written">Was dieser Shader behält, lässt sich nicht speichern, vielleicht ist das Handy voll; es ist weg, sobald die App endet</string>
@@ -1641,6 +1646,7 @@
 	<string name="said_unknown_key">Unbekannter Schlüssel \'%1$s\' für #pragma se %2$s, nimm einen von %3$s</string>
 	<string name="said_repeated_key">Der Schlüssel %1$s steht doppelt, schreib ihn einmal</string>
 	<string name="said_bad_choice">Ungültig: %1$s=%2$s; nimm %1$s=%3$s</string>
+	<string name="said_bad_keep">Ungültig: keep=%1$s, nimm keep=yes oder keep=shared</string>
 	<string name="said_bad_wrap">Ungültig: wrap=%1$s; nimm wrap=MODE oder wrap=MODE,MODE, MODE ist %2$s</string>
 	<string name="said_write_path">Ungültiger Pfad %1$s, schreib ihn in doppelten Anführungszeichen, etwa \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se lässt sich nicht mit \\ fortsetzen, schreib die Host-Direktive in eine Zeile</string>

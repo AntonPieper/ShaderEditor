@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -726,11 +725,12 @@ public final class Keep {
 
 	// Goes to a new state, which starts as the shader does the first time.
 	// Where the one that runs was begun so and nobody has touched it, no
-	// second one is made: it stays, and its number is returned.
+	// second one is made: it stays, and its number is returned. The caller
+	// empties it with Restart, so not where that would empty what is shared.
 	public int begin() throws IOException {
 		return onDisk(() -> {
 			read(List.of());
-			if (untouched) {
+			if (untouched && !hasShared()) {
 				return storage.running();
 			}
 			int number = storage.next();
@@ -738,6 +738,10 @@ public final class Keep {
 			markNew();
 			return number;
 		});
+	}
+
+	private synchronized boolean hasShared() {
+		return values != null && !KeptStore.part(values, true).isEmpty();
 	}
 
 	// Only spares a second New, so a mark that cannot be written fails
@@ -842,7 +846,7 @@ public final class Keep {
 	// what is in memory is let go, and the picture starts anew from it.
 	public void forget() throws IOException {
 		onDisk(() -> {
-			reload(null);
+			reload(null, null);
 			return null;
 		});
 	}
@@ -889,30 +893,59 @@ public final class Keep {
 		// The one rename: an IOException leaves all as it was.
 		storage.run(number);
 		untouched = storage.isNew();
+		// What is shared and could not be written goes with the states.
+		Unwritten common = null;
 		if (pending != null) {
-			left.put(before, pending);
+			left.put(before, new Unwritten(
+					KeptStore.part(pending.values, false), pending.held));
+			common = new Unwritten(KeptStore.part(pending.values, true),
+					pending.held);
 		}
-		reload(left.remove(number));
+		var back = left.remove(number);
+		if (!reload(back, common) && back != null) {
+			left.put(number, back);
+		}
 	}
 
 	// Another state is the one that runs: its pictures start anew from back,
-	// what could not be written of it, or from the storage.
-	private void reload(@Nullable Unwritten back) throws IOException {
+	// what could not be written of it, or from the storage. common: what is
+	// shared and could not be written. False where the storage cannot be read
+	// for the rest: nothing is kept then, as that would be written over.
+	private boolean reload(@Nullable Unwritten back,
+			@Nullable Unwritten common) {
+		Map<String, KeptStore.Value> mixed = null;
+		boolean known = true;
+		if (back != null || common != null) {
+			Map<String, KeptStore.Value> stored = Map.of();
+			try {
+				stored = storage.read().values();
+			} catch (IOException e) {
+				known = back != null && common != null;
+			}
+			mixed = new LinkedHashMap<>(back != null ? back.values
+					: KeptStore.part(stored, false));
+			mixed.putAll(common != null ? common.values
+					: KeptStore.part(stored, true));
+		}
 		synchronized (this) {
-			values = back != null ? back.values : null;
+			values = known ? mixed : null;
 			held.clear();
-			if (back != null) {
+			if (known && back != null) {
 				held.putAll(back.held);
 			}
-			unwritten = back != null;
+			if (known && common != null) {
+				held.putAll(common.held);
+			}
+			unwritten = values != null;
 			found = new HashMap<>();
 			taken = looks;
 			undoable = false;
-			unread = false;
+			unread = !known;
 			changing = false;
 			pause = SHORTEST_NS;
 			// What was left unwritten is still to be told.
-			problem = left.isEmpty() ? null
+			problem = !known ? Said.of(Said.Kind.KEEP_NOT_READ)
+					: left.isEmpty() ? null
 					: Said.of(Said.Kind.KEEP_NOT_WRITTEN);
 			++turn;
 		}
@@ -920,6 +953,7 @@ public final class Keep {
 		lost = null;
 		onProblem.run();
 		read(List.of());
+		return known;
 	}
 
 	// Any thread, once the project renamed from. What is under way has the

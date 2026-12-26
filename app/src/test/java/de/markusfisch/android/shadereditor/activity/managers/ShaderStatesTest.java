@@ -238,15 +238,9 @@ public class ShaderStatesTest {
 		view().callback.onThumbnail(picture(Color.RED));
 		settle();
 		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
-		// The sheet decodes it on a thread of its own.
-		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
-		while (((ImageView) tile(0).findViewById(R.id.state_picture))
-				.getDrawable() == null && System.nanoTime() < end) {
-			Thread.yield();
-			ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
-		}
-		assertNotNull(((ImageView) tile(0).findViewById(
-				R.id.state_picture)).getDrawable());
+		// The sheet reads it on a thread of its own.
+		world.until(() -> ((ImageView) tile(0).findViewById(
+				R.id.state_picture)).getDrawable() != null);
 	}
 
 	private StateWorld.View view() {
