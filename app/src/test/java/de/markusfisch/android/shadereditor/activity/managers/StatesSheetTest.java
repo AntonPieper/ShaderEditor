@@ -15,6 +15,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class StatesSheetTest {
 	@Rule
 	public final Screens screens = new Screens();
@@ -52,11 +54,12 @@ public class StatesSheetTest {
 		var sheet = StatesSheet.show(screen.get(), tiles);
 		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
 		RecyclerView list = sheet.findViewById(R.id.states);
-		assertTrue(list.getChildCount() > 1);
+		assertTrue(list.getChildCount() > 2);
 		assertTrue(list.getChildCount() + " made", list.getChildCount() < 60);
 		assertTrue(read.get() < 60);
 
-		View first = list.getChildAt(0);
+		// The title and the buttons come first.
+		View first = list.getChildAt(1);
 		TextView name = first.findViewById(R.id.state_name);
 		assertEquals("Tinderbox 200", name.getText().toString());
 		for (int line = 0; line < name.getLineCount(); ++line) {
@@ -66,5 +69,36 @@ public class StatesSheetTest {
 		first.performClick();
 		assertEquals(List.of("Tinderbox 200"), opened);
 		assertFalse(sheet.isShowing());
+	}
+
+	// Title and buttons can fill a small phone: they scroll away.
+	@Test
+	@Config(qualifiers = "de-w320dp-h500dp-port-xhdpi", fontScale = 2f)
+	public void withTheLargestTextTheTilesCanBeScrolledIntoSight() {
+		var screen = screens.build(MainActivity.class).setup();
+		var tiles = List.of(new StatesSheet.Tile("Paint", "Läuft",
+				() -> null, () -> {
+		}));
+		var sheet = StatesSheet.show(screen.get(),
+				"Gespeicherte Stände", List.of(
+						act("Neu"), act("Duplizieren"), act("Teilen")),
+				tiles);
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		RecyclerView list = sheet.findViewById(R.id.states);
+		list.scrollBy(0, 100_000);
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		View tile = (View) list.findViewById(R.id.state_when).getParent();
+		int[] at = new int[2];
+		list.getLocationInWindow(at);
+		int window = sheet.getWindow().getDecorView().getHeight();
+		assertTrue(tile.getTop() + ".." + tile.getBottom() + " in " +
+				list.getHeight(), tile.getHeight() > 0 &&
+				tile.getTop() >= 0 && tile.getBottom() <= list.getHeight() &&
+				at[1] + list.getHeight() <= window);
+	}
+
+	private static Act act(String title) {
+		return new Act(title, R.drawable.ic_add, () -> {
+		});
 	}
 }

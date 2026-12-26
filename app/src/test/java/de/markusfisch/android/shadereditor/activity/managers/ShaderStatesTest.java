@@ -379,8 +379,9 @@ public class ShaderStatesTest {
 		return sheet().findViewById(R.id.states);
 	}
 
+	// The title and the buttons come first.
 	private View tile(int at) {
-		return list().getChildAt(at);
+		return list().getChildAt(at + 1);
 	}
 
 	private String title() {
@@ -390,7 +391,7 @@ public class ShaderStatesTest {
 
 	private List<String> names() {
 		var names = new ArrayList<String>();
-		for (int i = 0; i < list().getChildCount(); ++i) {
+		for (int i = 0; i < list().getChildCount() - 1; ++i) {
 			names.add(((TextView) tile(i).findViewById(R.id.state_name))
 					.getText().toString());
 		}
