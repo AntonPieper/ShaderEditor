@@ -733,9 +733,10 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		}
 		projects.copy(wholes.get(i), UniformTable.builtins(), made -> {
 			boolean there = made.path() != null;
-			copy(wholes, i + 1, copies + (there ? 1 : 0), there ||
-					failed != null ? failed : activity.getString(
-							R.string.copy_not_saved,
+			copy(wholes, i + 1, copies + (there ? 1 : 0), failed != null ||
+					made.problem() == null ? failed : activity.getString(
+							there ? R.string.library_not_kept
+									: R.string.copy_not_saved,
 							SaidWords.of(activity, made.problem())), done);
 		});
 	}

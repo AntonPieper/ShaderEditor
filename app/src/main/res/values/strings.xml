@@ -1472,6 +1472,7 @@
 	<string name="said_not_a_zip">it is not a zip file, or it is empty</string>
 	<string name="said_cut_off">it is cut off or damaged: its end does not list the %1$s entries that were read</string>
 	<string name="said_holds_no_files">it holds no files</string>
+	<string name="said_state_not_kept">the saved state. The phone may be full.</string>
 	<string name="said_part_too_large">%1$s is too large</string>
 	<string name="said_not_removed_now">%1$s cannot be removed: %2$s</string>
 	<string name="said_of_library_not_read">%1$s of the library cannot be read: %2$s</string>
