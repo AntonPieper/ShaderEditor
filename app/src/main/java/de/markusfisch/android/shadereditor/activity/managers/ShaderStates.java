@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.format.DateUtils;
 import android.text.format.Formatter;
 
 import androidx.annotation.NonNull;
@@ -20,6 +19,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
@@ -94,6 +94,9 @@ public final class ShaderStates {
 		void wentElsewhere();
 
 		void restart();
+
+		// What the shader keeps went back to then.
+		void wentBack(@NonNull String then);
 
 		// Send what runs with this state.
 		void share(@NonNull SharedState.Outgoing state);
@@ -190,6 +193,71 @@ public final class ShaderStates {
 				holds.picture(project, running).keep(), store,
 				store.open(running), stem(running,
 						project.name()));
+	}
+
+	/** Shows the way back of what runs. */
+	void showGoBack() {
+		ProjectFile file = open.get();
+		if (destroyed || file == null ||
+				file.getProject().running() == null) {
+			return;
+		}
+		Shader shader = shader(file.getProject(),
+				file.getProject().running());
+		if (shader == null) {
+			return;
+		}
+		view.setHeld(true);
+		Keep.Way[] way = {null};
+		view.onKept(shader.keep, () -> way[0] = shader.keep.way(), problem -> {
+			if (problem != null || destroyed || another(shader.keep)) {
+				view.setHeld(false);
+				if (problem != null) {
+					failed();
+				}
+				return;
+			}
+			showGoBack(shader, way[0]);
+		});
+	}
+
+	private void showGoBack(@NonNull Shader shader, @NonNull Keep.Way way) {
+		var keep = shader.keep;
+		GoBackSheet.show(activity, keep, way, new GoBackSheet.Picture() {
+			@Override
+			public void show(@Nullable Map<String, byte[]> picture,
+					@NonNull Runnable done, @NonNull Runnable ended) {
+				view.preview(keep, picture, done, ended);
+			}
+
+			@Override
+			public void end() {
+				view.endPreview();
+			}
+		}, new GoBackSheet.Choice() {
+			@Override
+			public void earlier(int id, @NonNull String said) {
+				goBack(shader, () -> keep.goBack(way, id), said);
+			}
+
+			@Override
+			public void seconds(int place, @NonNull String said) {
+				goBack(shader, () -> keep.goBackTo(way, place), said);
+			}
+		}, () -> view.setHeld(false));
+	}
+
+	private void goBack(@NonNull Shader shader, @NonNull Work work,
+			@NonNull String said) {
+		view.onKept(shader.keep, work::run, problem -> {
+			view.setHeld(false);
+			ShaderStates screen = model.screen;
+			if (problem != null) {
+				failed();
+			} else if (screen != null && !screen.another(shader.keep)) {
+				screen.states.wentBack(said);
+			}
+		});
 	}
 
 	/** Shows the sheet of what runs. */
@@ -318,9 +386,8 @@ public final class ShaderStates {
 
 	@Nullable
 	private String when(long written) {
-		return written == 0 ? null : DateUtils.getRelativeTimeSpanString(
-				written, System.currentTimeMillis(),
-				DateUtils.MINUTE_IN_MILLIS).toString();
+		return written == 0 ? null : ChangeTimes.ago(activity, written,
+				System.currentTimeMillis()).toString();
 	}
 
 	@Nullable

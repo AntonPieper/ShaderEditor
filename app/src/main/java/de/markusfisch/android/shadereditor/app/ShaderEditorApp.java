@@ -9,6 +9,7 @@ import android.os.StrictMode;
 import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.editor.Room;
+import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 
@@ -49,6 +50,16 @@ public class ShaderEditorApp extends Application {
 		}
 
 		registerBatteryReceiver();
+	}
+
+	@Override
+	public void onTrimMemory(int level) {
+		super.onTrimMemory(level);
+		// Not as the app only goes out of sight.
+		if (level == TRIM_MEMORY_RUNNING_CRITICAL ||
+				level >= TRIM_MEMORY_BACKGROUND) {
+			Keep.trimMemory();
+		}
 	}
 
 	// In code, as ACTION_BATTERY_CHANGED never reaches a receiver of the

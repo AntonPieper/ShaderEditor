@@ -47,6 +47,8 @@ public record Said(Kind kind, List<Object> values) {
 		PLAYBACK_PERMISSION("What the phone plays cannot be read without " +
 				"the microphone permission"),
 		PLAYBACK_UNAVAILABLE("This phone does not give what it plays"),
+		// Then what it plays is silence for a shader too.
+		PLAYBACK_VOLUME_ZERO("Media volume is 0"),
 		PLAYBACK_NOT_HERE("%1$s reads silence: what the device plays " +
 				"cannot be read here"),
 		// What keep=yes cannot do. The megabytes, and the most.

@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
-import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -25,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.managers.ChangeTimes;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryCalls;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
@@ -139,9 +139,8 @@ public final class LibraryUpdateSheet {
 				: of.changed() == ProjectStore.UNKNOWN
 				? context.getString(R.string.library_changed_unknown)
 				: context.getString(R.string.library_changed,
-						DateUtils.getRelativeTimeSpanString(of.changed(),
-								System.currentTimeMillis(),
-								DateUtils.MINUTE_IN_MILLIS))));
+						ChangeTimes.ago(context, of.changed(),
+								System.currentTimeMillis()))));
 		button.setEnabled(offered);
 	}
 

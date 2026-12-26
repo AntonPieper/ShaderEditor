@@ -374,6 +374,9 @@ public final class OpenShader implements SheetContent.Subject {
 		}
 		ShaderStates kept = screen.keptStates();
 		if (kept.count() > 0) {
+			acts.add(new Act(activity.getString(R.string.go_back),
+					R.drawable.ic_undo,
+					() -> actions.overCode(kept::showGoBack)));
 			acts.add(new Act(activity.getString(R.string.states_title),
 					R.drawable.ic_history, String.valueOf(kept.count()),
 					false, kept::show));

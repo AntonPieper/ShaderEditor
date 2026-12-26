@@ -1338,6 +1338,7 @@
 	<string name="states_title">Сохранённые состояния</string>
 	<string name="states_title_size">%1$s · %2$s</string>
 	<string name="states_new">Новое</string>
+	<string name="just_now">Только что</string>
 	<string name="states_duplicate">Дублировать</string>
 	<string name="states_running">запущено</string>
 	<string name="states_failed">Сейчас состояния нельзя изменить. Возможно, в телефоне нет места.</string>
@@ -1901,4 +1902,20 @@
 	<string name="value_all">Все вершины: %1$s</string>
 	<string name="value_range">от %1$s до %2$s</string>
 	<string name="a11y_value_of">Значение %1$s</string>
+	<string name="go_back">Назад</string>
+	<string name="go_back_knob">Показанное время</string>
+	<string name="go_back_knob_rests">не выбрано</string>
+	<string name="go_back_every_second">каждую секунду</string>
+	<string name="go_back_now">сейчас</string>
+	<string name="go_back_earlier">Раньше: отдельные снимки</string>
+	<string name="go_back_nothing">Пока некуда возвращаться.</string>
+	<string name="go_back_confirm">Продолжить отсюда</string>
+	<string name="go_back_went">Возврат к %1$s</string>
+	<string name="go_back_left">оставлено\n%1$s</string>
+	<string name="go_back_left_at">оставлено в %1$s</string>
+	<string name="go_back_stood_minutes">без изменений %1$d мин</string>
+	<string name="go_back_stood_hours">без изменений %1$d ч</string>
+	<string name="go_back_seconds_ago">%1$d с назад</string>
+	<string name="go_back_minutes_ago">%1$d\u00a0мин назад</string>
+	<string name="go_back_yesterday">вчера %1$s</string>
 </resources>

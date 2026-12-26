@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import android.content.Context;
+import android.media.AudioManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -43,6 +44,21 @@ public interface EngineHost {
 	// False on a host that has no such source, as a web page.
 	default boolean hasPlayback() {
 		return true;
+	}
+
+	// Whether the media volume is 0, where playback() gives silence.
+	default boolean isMediaSilent() {
+		var audio = (AudioManager) context().getSystemService(
+				Context.AUDIO_SERVICE);
+		return audio != null &&
+				audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0;
+	}
+
+	// Whether an app plays music, heard or not.
+	default boolean isMusicActive() {
+		var audio = (AudioManager) context().getSystemService(
+				Context.AUDIO_SERVICE);
+		return audio != null && audio.isMusicActive();
 	}
 
 	// As onPermissionNeeded for RECORD_AUDIO, which Android asks for to

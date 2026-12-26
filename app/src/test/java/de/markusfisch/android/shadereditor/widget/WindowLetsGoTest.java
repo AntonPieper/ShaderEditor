@@ -89,7 +89,8 @@ public class WindowLetsGoTest {
 		return count;
 	}
 
-	// The listeners of observer with a field that is of.
+	// The listeners of observer with a field that is of, or that is
+	// something with such a field, as a sheet of the screen is.
 	private static List<String> holding(ViewTreeObserver observer, Object of)
 			throws ReflectiveOperationException {
 		List<String> holding = new ArrayList<>();
@@ -107,7 +108,7 @@ public class WindowLetsGoTest {
 			for (Object listener : all) {
 				for (Field captured : listener.getClass().getDeclaredFields()) {
 					captured.setAccessible(true);
-					if (captured.get(listener) == of) {
+					if (holds(captured.get(listener), of)) {
 						holding.add(field.getName() + " " +
 								listener.getClass().getName());
 					}
@@ -115,5 +116,23 @@ public class WindowLetsGoTest {
 			}
 		}
 		return holding;
+	}
+
+	private static boolean holds(Object held, Object of)
+			throws ReflectiveOperationException {
+		if (held == of) {
+			return true;
+		}
+		if (held == null || !held.getClass().getName().startsWith(
+				"de.markusfisch.")) {
+			return false;
+		}
+		for (Field field : held.getClass().getDeclaredFields()) {
+			field.setAccessible(true);
+			if (field.get(held) == of) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

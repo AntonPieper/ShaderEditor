@@ -46,6 +46,24 @@ public class SoundInputTest {
 		Runnable granted;
 		// What playback() gives; null on a host that has none.
 		Microphone played;
+		boolean silent;
+		boolean music;
+		boolean wallpaper;
+
+		@Override
+		public boolean isMediaSilent() {
+			return silent;
+		}
+
+		@Override
+		public boolean isMusicActive() {
+			return music;
+		}
+
+		@Override
+		public boolean isWallpaper() {
+			return wallpaper;
+		}
 
 		@NonNull
 		@Override
@@ -357,6 +375,77 @@ public class SoundInputTest {
 		mic.played.reading.acquire();
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
 		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	// What the sources say a second later.
+	private static List<String> saidAt(FakeEngine engine, int second) {
+		engine.sources.update(second * 1_000_000_000L);
+		var said = new ArrayList<String>();
+		for (var warning : engine.sources.withWarnings(List.of())) {
+			said.add(warning.message());
+		}
+		return said;
+	}
+
+	private static FakeEngine playing(Microphone mic) throws Exception {
+		mic.played = new Microphone();
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS,
+				lines("#pragma se input playback",
+						"uniform highp sampler2D music;", MAIN));
+		mic.played.reading.acquire();
+		return engine;
+	}
+
+	private static final List<String> VOLUME = List.of("Media volume is 0");
+
+	@Test
+	public void musicAtVolumeZeroIsSaidUntilTheVolumeIsAnother()
+			throws Exception {
+		var mic = new Microphone();
+		var engine = playing(mic);
+		mic.silent = true;
+		assertEquals(List.of(), saidAt(engine, 1));
+		mic.music = true;
+		assertEquals(VOLUME, saidAt(engine, 2));
+		// Between two songs.
+		mic.music = false;
+		assertEquals(VOLUME, saidAt(engine, 3));
+		mic.music = true;
+		mic.silent = false;
+		assertEquals(List.of(), saidAt(engine, 4));
+		mic.silent = true;
+		assertEquals(VOLUME, saidAt(engine, 5));
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	// As a notification, which has a volume of its own.
+	@Test
+	public void soundThatArrivesTakesItBackForThisTime() throws Exception {
+		var mic = new Microphone();
+		var engine = playing(mic);
+		mic.silent = mic.music = true;
+		assertEquals(VOLUME, saidAt(engine, 1));
+		mic.played.give(1, MicInputListener.BLOCK);
+		engine.sources.update(1_000_000_001L);
+		assertEquals(List.of(), engine.sources.withWarnings(List.of()));
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+		mic.played.reading.acquire();
+		assertEquals(List.of(), saidAt(engine, 2));
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	@Test
+	public void theVolumeIsNotSaidWhereItIsNotRead() throws Exception {
+		var mic = new Microphone();
+		mic.silent = mic.music = true;
+		var room = engine(mic, new FakeGlDevice(), HALF_FLOATS, shader(""));
+		mic.reading.acquire();
+		assertEquals(List.of(), saidAt(room, 1));
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+		var wallpaper = new Microphone();
+		wallpaper.silent = wallpaper.music = wallpaper.wallpaper = true;
+		assertEquals(List.of(), saidAt(playing(wallpaper), 1));
+		wallpaper.played.blocks.add(new short[MicInputListener.BLOCK]);
 	}
 
 	@Test

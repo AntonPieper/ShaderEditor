@@ -23,6 +23,7 @@ import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.animation.Interpolator;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -497,6 +498,10 @@ public final class PassesSheet {
 	private final Host files;
 	private final PassFactLine.Words words;
 	private final Handler handler = new Handler(Looper.getMainLooper());
+	private final ViewTreeObserver.OnGlobalFocusChangeListener onFocus =
+			(before, now) -> showFocused(now);
+	private final ViewTreeObserver.OnPreDrawListener onPreDraw =
+			this::freeVertexView;
 	private final View sheet;
 	// A bottom sheet, or in landscape a side sheet under the toolbar.
 	@Nullable
@@ -813,7 +818,7 @@ public final class PassesSheet {
 					oldLeft, oldTop, oldRight, oldBottom) -> placeLow());
 			// The keys may go on to what lies below the screen's edge.
 			sheet.getViewTreeObserver().addOnGlobalFocusChangeListener(
-					(before, now) -> showFocused(now));
+					onFocus);
 		}
 		addInput = sheet.findViewById(R.id.passes_add_input);
 		addPass = sheet.findViewById(R.id.passes_add_pass);
@@ -910,13 +915,15 @@ public final class PassesSheet {
 		parent.addView(over, 0, new CoordinatorLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT,
 				ViewGroup.LayoutParams.MATCH_PARENT));
-		over.getViewTreeObserver().addOnPreDrawListener(() -> {
-			if (over.getVisibility() == View.VISIBLE) {
-				over.setFree(freeOf(over));
-			}
-			return true;
-		});
+		over.getViewTreeObserver().addOnPreDrawListener(onPreDraw);
 		return over;
+	}
+
+	private boolean freeVertexView() {
+		if (vertexView.getVisibility() == View.VISIBLE) {
+			vertexView.setFree(freeOf(vertexView));
+		}
+		return true;
 	}
 
 	// Where of over neither the sheet nor what stands over the code lies.
@@ -1156,6 +1163,9 @@ public final class PassesSheet {
 		view.setPassesListener(null);
 		handler.removeCallbacksAndMessages(null);
 		view.setChipOpener(null);
+		// The window keeps its observer for a screen made again.
+		sheet.getViewTreeObserver().removeOnGlobalFocusChangeListener(onFocus);
+		vertexView.getViewTreeObserver().removeOnPreDrawListener(onPreDraw);
 	}
 
 	private int openState() {
