@@ -918,6 +918,7 @@ final class FolderActions {
 				moving.undo(offer.moves());
 				holds.release(offer.project());
 			} else {
+				holds.changing(offer.key());
 				putBack(offer, offer.undos().size() - 1,
 						new ArrayList<>(), null);
 			}
@@ -934,6 +935,7 @@ final class FolderActions {
 	private void putBack(@NonNull ProjectHolds.Offer offer, int i,
 			@NonNull List<OpenProject.Undo> left, @Nullable String why) {
 		if (i < 0) {
+			holds.still(offer.key());
 			List<ProjectPath> paths = new ArrayList<>();
 			for (OpenProject.Undo undo : left) {
 				paths.add(undo.path());

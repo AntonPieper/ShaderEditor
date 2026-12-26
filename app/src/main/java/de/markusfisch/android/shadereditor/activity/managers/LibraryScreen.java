@@ -2519,7 +2519,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onMoved(@NonNull String key) {
-				drawer.reread(key);
+				holds.whenStill(key, () -> drawer.reread(key));
 			}
 
 			// The file the wallpaper shows may have a new name, or be back.

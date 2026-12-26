@@ -74,6 +74,7 @@ final class Deleting {
 			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
 		// The editor lets its project go with the file, before it answers.
 		holds.hold(project);
+		holds.changing(project.id());
 		new Deleting(context, holds, project, name, paths.size(), forGood,
 				done).ask(paths, Map.of());
 	}
@@ -140,6 +141,7 @@ final class Deleting {
 	}
 
 	private void end() {
+		holds.still(project.id());
 		// Before the project may close: done may let its Undo go.
 		if (!results.isEmpty()) {
 			done.accept(results);
