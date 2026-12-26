@@ -180,6 +180,9 @@
 	<string name="daytime">Година, хвилина і секунди</string>
 	<string name="start_random">Випадкове значення від 0,0 до 1,0, ініціалізується під час завантаження</string>
 	<string name="can_save">Чи можна тут зберігати й відкривати стани: 1 або 0</string>
+	<string name="screen_in_pixels">Розмір усього зображення в пікселях, і в меншому проході теж</string>
+	<string name="screen_turn">Як повернуто екран: від 0 до 3 чвертей оберту</string>
+	<string name="is_wallpaper">Чи працює шейдер як живі шпалери: 1 або 0</string>
 	<string name="media_volume_level">Рівень гучності медіа від 0,0 до 1,0</string>
 	<string name="microphone_amplitude">Амплітуда вхідного сигналу мікрофона від 0,0 до 1,0</string>
 	<string name="sound_sample">У звуці перший відлік блока, що малюється, у картинці той, що чути зараз</string>
@@ -880,7 +883,7 @@
 	<string name="playback_why">Цей шейдер показує те, що відтворює телефон. Для цього Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
 	<string name="passes_sound">Звук</string>
 	<string name="microphone_notes">Ноти</string>
-	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, окремим проходом</string>
+	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, з бібліотеки spectrum</string>
 	<string name="microphone_samples">Відліки</string>
 	<string name="microphone_samples_rationale">Останні 2048 відліків звуку, як вони є</string>
 	<string name="passes_read_by">Хто читає</string>

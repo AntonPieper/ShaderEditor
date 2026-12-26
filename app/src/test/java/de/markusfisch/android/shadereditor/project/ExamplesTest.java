@@ -143,13 +143,22 @@ public class ExamplesTest {
 				assertNotNull(copy.toString(), library);
 				List<String> files = new ArrayList<>(Arrays.asList(
 						library.list()));
-				files.remove("shader-project.json");
+				// As Add library copies it.
+				files.removeAll(List.of("shader-project.json", "main.frag",
+						"lib"));
 				assertEquals(copy.toString(), new HashSet<>(files),
 						new HashSet<>(Arrays.asList(copy.list())));
 				for (String name : files) {
-					assertArrayEquals(copy + "/" + name,
-							Files.readAllBytes(new File(library, name)
-									.toPath()),
+					byte[] bytes = Files.readAllBytes(
+							new File(library, name).toPath());
+					if (shader.toString().endsWith("Tunnel/main.frag") &&
+							name.equals("fft.frag")) {
+						// It listens to what the phone plays.
+						bytes = text(new File(library, name)).replace(
+								"LISTEN_TO = 0;", "LISTEN_TO = 1;")
+								.getBytes(StandardCharsets.UTF_8);
+					}
+					assertArrayEquals(copy + "/" + name, bytes,
 							Files.readAllBytes(new File(copy, name)
 									.toPath()));
 				}
@@ -164,6 +173,55 @@ public class ExamplesTest {
 				}
 			}
 		}
+	}
+
+	// The passes of the shader's own sound differ in the source only.
+	@Test
+	public void theSoundsSpectrumIsTheMicrophones() throws IOException {
+		File spectrum = new File(folder().getParentFile(),
+				"libraries/spectrum");
+		String notes = text(new File(spectrum, "notes.frag"));
+		String sound = text(new File(spectrum, "notes-sound.frag"));
+		assertEquals(notes.replace("\"fft.frag\"", "\"fft-sound.frag\"")
+				.replaceAll("(?m)^///.*\n", ""),
+				sound.replaceAll("(?m)^///.*\n", ""));
+	}
+
+	// A library's own main.frag builds, and what it needs lies in its lib/
+	// as an equal copy.
+	@Test
+	public void everyLibrarysExampleBuilds() throws IOException {
+		int built = 0;
+		for (File library : libraries()) {
+			File[] needed = new File(library, "lib").listFiles();
+			for (File copy : needed != null ? needed : new File[0]) {
+				File original = new File(library.getParentFile(),
+						copy.getName());
+				for (File file : copy.listFiles()) {
+					assertArrayEquals(file.toString(), Files.readAllBytes(
+							new File(original, file.getName()).toPath()),
+							Files.readAllBytes(file.toPath()));
+				}
+			}
+			if (new File(library, "main.frag").isFile()) {
+				DirectoryProjectFiles files = new DirectoryProjectFiles(library);
+				for (File part : library.listFiles()) {
+					// The passes of the sound need a shader with one.
+					if (!part.getName().endsWith(".frag") ||
+							part.getName().endsWith("-sound.frag")) {
+						continue;
+					}
+					Preparation preparation = Preparation.prepare(files,
+							ProjectPath.of(part.getName()),
+							ProjectLimits.DEFAULT, BuiltinNames.ALL);
+					assertEquals(part.toString(), List.of(),
+							preparation.diagnostics());
+					assertNotNull(part.toString(), preparation.plan());
+					++built;
+				}
+			}
+		}
+		assertTrue(built > 1);
 	}
 
 	// What a user includes is pure but for reading a sampler it is given;
@@ -185,6 +243,19 @@ public class ExamplesTest {
 			for (File part : new File(folder(), shader.toString())
 					.getParentFile().listFiles()) {
 				if (part.isFile()) {
+					examples.append(text(part));
+				}
+			}
+		}
+		for (File library : libraries()) {
+			// A library's main.frag is an example of it, not copied.
+			File main = new File(library, "main.frag");
+			if (main.isFile()) {
+				examples.append(text(main));
+			}
+			// And its passes call its functions.
+			for (File part : library.listFiles()) {
+				if (part.getName().endsWith(".frag")) {
 					examples.append(text(part));
 				}
 			}

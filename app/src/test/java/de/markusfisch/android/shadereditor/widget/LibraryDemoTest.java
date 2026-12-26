@@ -59,7 +59,7 @@ public class LibraryDemoTest {
 	// What the sheet of each library the app brings runs, and shows where
 	// it cannot.
 	@Test
-	public void everyBundledLibraryHasADemoThatIsReadAndAsksForNothing() {
+	public void everyBundledLibraryHasADemoAndOnlySpectrumsAsks() {
 		AssetManager assets = RuntimeEnvironment.getApplication().getAssets();
 		String[] names = new File("src/debug/assets/" + LibraryAdding.BUNDLED)
 				.list();
@@ -69,7 +69,9 @@ public class LibraryDemoTest {
 					LibraryDemo.bundledFiles(assets, name), "main.frag");
 			assertEquals(name, List.of(), preparation.diagnostics());
 			assertNotNull(name, preparation.plan());
-			assertFalse(name, LibraryDemo.asks(preparation.plan()));
+			// spectrum's listens: its picture stays.
+			assertEquals(name, name.equals("spectrum"),
+					LibraryDemo.asks(preparation.plan()));
 			assertTrue(name, new File("src/debug/assets/" +
 					LibraryDemo.DEMOS + "/" + name + "/picture.webp")
 					.length() > 0);

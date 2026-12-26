@@ -172,6 +172,9 @@
 	<string name="daytime">時、分、秒</string>
 	<string name="start_random">載入時生成的 0.0 到 1.0 之間的隨機值</string>
 	<string name="can_save">此處能否儲存和開啟狀態：1 或 0</string>
+	<string name="screen_in_pixels">整個畫面的像素尺寸，在較小的通道中也一樣</string>
+	<string name="screen_turn">螢幕旋轉了幾個直角：0 到 3</string>
+	<string name="is_wallpaper">著色器是否作為動態桌布執行：1 或 0</string>
 	<string name="media_volume_level">媒體音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麥克風輸入振幅 (0.0 到 1.0)</string>
 	<string name="sound_sample">在聲音著色器中是所繪區塊的第一個取樣，在畫面中是此刻聽到的取樣</string>
@@ -795,7 +798,7 @@
 	<string name="playback_why">此著色器顯示手機正在播放的聲音。為此 Android 會要求麥克風權限；麥克風不會被使用，也不會錄音。</string>
 	<string name="passes_sound">聲音</string>
 	<string name="microphone_notes">音符</string>
-	<string name="microphone_notes_rationale">每個音符的響度，由低到高，由單獨的一遍計算</string>
+	<string name="microphone_notes_rationale">每個音符的響度，由低到高，來自 spectrum 函式庫</string>
 	<string name="microphone_samples">取樣</string>
 	<string name="microphone_samples_rationale">最新的 2048 個聲音取樣，原樣提供</string>
 	<string name="passes_read_by">被讀取</string>

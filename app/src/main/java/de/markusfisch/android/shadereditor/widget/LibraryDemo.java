@@ -132,12 +132,16 @@ public final class LibraryDemo extends FrameLayout
 		}
 	}
 
-	// The folder of the demo, with the library in its lib/.
+	// The folder of the demo, with the library in its lib/; where it has
+	// none here, the library's own folder and its main.frag.
 	@VisibleForTesting
 	@NonNull
 	static ProjectFiles bundledFiles(@NonNull AssetManager assets,
 			@NonNull String name) {
-		ProjectFiles demo = AssetProjectFiles.of(assets, DEMOS + "/" + name);
+		ProjectFiles here = AssetProjectFiles.of(assets, DEMOS + "/" + name);
+		ProjectFiles demo = here.exists(ProjectPath.of(MAIN)) ? here
+				: AssetProjectFiles.of(assets,
+						LibraryAdding.BUNDLED + "/" + name);
 		ProjectFiles libraries = AssetProjectFiles.of(assets,
 				LibraryAdding.BUNDLED);
 		return path -> {

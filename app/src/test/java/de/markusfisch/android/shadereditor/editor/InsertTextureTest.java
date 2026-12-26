@@ -1,11 +1,12 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import static org.junit.Assert.assertEquals;
-
-import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import de.markusfisch.android.shadereditor.fragment.UniformMicrophonePageFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
@@ -23,7 +24,7 @@ public class InsertTextureTest {
 				"#pragma se input microphone filter=linear\n" +
 				"uniform highp sampler2D samples;\n";
 		assertEquals(2, InsertTexture.readAlready(NOTES, text, edited));
-		assertEquals(5, InsertTexture.readAlready(MicrophoneNotes.samples("microphone"),
+		assertEquals(5, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("microphone"),
 				text, edited));
 		// The same file by another way to it, and not another file.
 		assertEquals(2, InsertTexture.readAlready("#pragma se input " +
@@ -33,28 +34,19 @@ public class InsertTextureTest {
 				"\"MicrophoneNotes 2.frag\"\nuniform sampler2D a;", text,
 				edited));
 		// A comment reads nothing.
-		assertEquals(0, InsertTexture.readAlready(MicrophoneNotes.samples("microphone"),
+		assertEquals(0, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("microphone"),
 				"// #pragma se input microphone\n", edited));
 		assertEquals(0, InsertTexture.readAlready("uniform float time;",
 				text, edited));
 	}
 
 	@Test
-	public void onlyNotesNeedsAFolderThatCanBeWritten() {
-		assertEquals(InsertTexture.Bringing.READ_ONLY,
-				InsertTexture.bringing(NOTES, true));
-		assertEquals(InsertTexture.Bringing.BRING,
-				InsertTexture.bringing(NOTES, false));
-		// Samples writes no file, so it goes in as any edit does.
-		assertEquals(InsertTexture.Bringing.PLACE,
-				InsertTexture.bringing(MicrophoneNotes.samples("microphone"), true));
-		assertEquals(InsertTexture.Bringing.PLACE,
-				InsertTexture.bringing(MicrophoneNotes.samples("sound"), true));
-		assertEquals(InsertTexture.Bringing.READ_ONLY,
-				InsertTexture.bringing(MicrophoneNotes.notes("sound"), true));
-		assertEquals(InsertTexture.Bringing.BRING, InsertTexture.bringing(
-				"#pragma se input \"noise.png\"\nuniform sampler2D a;",
-				true));
+	public void onlyAWordNeedsNoFile() {
+		assertTrue(InsertTexture.readsAWord(
+				UniformMicrophonePageFragment.samples("microphone")));
+		assertTrue(InsertTexture.readsAWord(UniformMicrophonePageFragment.samples("sound")));
+		assertFalse(InsertTexture.readsAWord(
+				"#pragma se input \"noise.png\"\nuniform sampler2D a;"));
 	}
 
 	@Test

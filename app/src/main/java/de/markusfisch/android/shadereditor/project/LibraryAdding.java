@@ -69,6 +69,11 @@ public final class LibraryAdding {
 		return value.startsWith(OFFICIAL);
 	}
 
+	/** A pass of a library the app brings, as one name. */
+	public static String pass(String library, String pass) {
+		return OFFICIAL + library + "/" + pass;
+	}
+
 	/** Whether file, chosen of a library, is read as a pass, not included. */
 	public static boolean isPass(String file) {
 		return file.endsWith(ShaderLanguage.PASS);
