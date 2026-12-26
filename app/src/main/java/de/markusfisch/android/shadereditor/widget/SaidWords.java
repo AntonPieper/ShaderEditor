@@ -85,10 +85,16 @@ public final class SaidWords {
 			case AS_VALUES -> R.string.said_as_values;
 			case AS_WORD -> R.string.said_as_word;
 			case AS_NEEDS_FILE -> R.string.said_as_needs_file;
-			case TEXT_NOT_YET -> R.string.said_text_not_yet;
 			case PICTURE_AS_TEXT -> R.string.said_picture_as_text;
 			case PICTURE_AS_GLSL -> R.string.said_picture_as_glsl;
 			case OTHER_SHADING_LANGUAGE -> R.string.said_other_shading_language;
+			case TEXT_DECLARE -> R.string.said_text_declare;
+			case TEXT_DECLARE_OR_GLSL -> R.string.said_text_declare_or_glsl;
+			case DRAWS_COLOURS -> R.string.said_draws_colours;
+			case INPUT_WITHOUT_MAIN -> R.string.said_input_without_main;
+			case TEXT_HAS_NO -> R.string.said_text_has_no;
+			case TEXT_NEEDS_300 -> R.string.said_text_needs_300;
+			case TEXT_PAST_DEVICE -> R.string.said_text_past_device;
 			case ASK_NO_PASS -> R.string.said_ask_no_pass;
 			case ASK_SIZE -> R.string.said_ask_size;
 			case NO_LISTING -> R.string.said_no_listing;

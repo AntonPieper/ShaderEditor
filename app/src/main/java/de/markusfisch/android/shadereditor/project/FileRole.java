@@ -21,7 +21,8 @@ public record FileRole(Kind kind, List<ProjectPath> of) {
 		SOUND,
 		VERTEX,
 		INCLUDE,
-		TEXTURE
+		TEXTURE,
+		TEXT
 	}
 
 	public FileRole {
@@ -39,7 +40,7 @@ public record FileRole(Kind kind, List<ProjectPath> of) {
 		boolean vertex = name.endsWith(ShaderLanguage.VERTEX);
 		// X.vert with no X.frag beside it runs by itself; it is still
 		// written as a vertex shader.
-		if (role != null && role.kind != Kind.TEXTURE &&
+		if (role != null && role.kind != Kind.TEXTURE && role.kind != Kind.TEXT &&
 				!(vertex && role.kind == Kind.RUNS)) {
 			return switch (role.kind) {
 				case VERTEX -> ShaderStage.VERTEX;

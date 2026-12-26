@@ -374,7 +374,9 @@ public record RenderPlan(
 				// Samples, which nothing smooths.
 				defaults = PASS;
 			} else if (input.source() != null) {
-				defaults = picture ? IMAGE : PASS;
+				// Whole numbers, a text's, are read by nearest only.
+				defaults = picture && input.texture() != TextureKind.WHOLE
+						? IMAGE : PASS;
 			} else if (input.isSelf()) {
 				defaults = PASS;
 			} else {

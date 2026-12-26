@@ -491,6 +491,33 @@ class GlDevice {
 		return message;
 	}
 
+	// GLES3: one whole number of bytes a pixel, rows from the first, for a
+	// usampler2D.
+	@Nullable
+	String uploadWholeTexture2D(@NonNull GlTexture2D texture, int width,
+			int height, int bytes, @NonNull Buffer data) {
+		if (!texture.isValid()) {
+			return NO_NAME;
+		}
+		clearGlErrors();
+		bindTexture(0, texture);
+		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
+		GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0,
+				bytes == 1 ? GLES30.GL_R8UI
+						: bytes == 2 ? GLES30.GL_R16UI : GLES30.GL_R32UI,
+				width, height, 0, GLES30.GL_RED_INTEGER,
+				bytes == 1 ? GLES20.GL_UNSIGNED_BYTE
+						: bytes == 2 ? GLES20.GL_UNSIGNED_SHORT
+						: GLES20.GL_UNSIGNED_INT, data);
+		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4);
+		String message = takeError("glTexImage2D");
+		if (message == null) {
+			texture.setSize(width, height);
+			texture.setWhole(true);
+		}
+		return message;
+	}
+
 	// Takes face 0 to 5, +X, -X, +Y, -Y, +Z, -Z, as RGBA8 rows from the
 	// top.
 	@Nullable
