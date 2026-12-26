@@ -719,9 +719,14 @@ public final class Library {
 			String at = copied.toString();
 			ProjectParseResult<ProjectPath> place;
 			if (copied.equals(entry) && (folder == null || alone)) {
+				String file = alone ? own : entry.getFileName();
+				// A file that is no shader, as a README, keeps its ending.
+				int dot = alone ? -1 : file.lastIndexOf('.');
+				boolean other = dot > 0 &&
+						ShaderLanguage.listed(file) != ShaderLanguage.GLSL;
 				place = ProjectPath.parse(naming.unused(Naming.stem(
-						alone ? own : entry.getFileName(),
-						"Untitled"), ShaderLanguage.PASS));
+						other ? file.substring(0, dot) : file, "Untitled"),
+						other ? file.substring(dot) : ShaderLanguage.PASS));
 			} else if (renamed != null && at.startsWith(folder)) {
 				place = ProjectPath.parse(renamed + at.substring(folder.length()));
 			} else if (files.head(copied, 1) != null ||
@@ -787,6 +792,32 @@ public final class Library {
 			}
 		}
 		return bringIn(aside, entry, about, name);
+	}
+
+	/**
+	 * Save a copy of an example, whose files are by their paths among all
+	 * the examples: each at the place {@link #places} gives it, as for the
+	 * one open. A copy that fails halfway is removed again.
+	 */
+	Created copyExample(Map<ProjectPath, byte[]> files, ProjectPath entry,
+			String name) {
+		Map<ProjectPath, ProjectPath> places = enter() == null
+				? places(entry, files.keySet(), name, OwnNumbers.NONE)
+				: null;
+		if (places == null) {
+			return new Created(null,
+					Said.of(Said.Kind.NO_LIBRARY_LISTING));
+		}
+		Copy copy = copy(places);
+		for (Map.Entry<ProjectPath, byte[]> file : files.entrySet()) {
+			if (copy.write(file.getKey(), file.getValue(), null)
+					instanceof ProjectStore.Refused refused) {
+				copy.undo();
+				return new Created(null, Said.of(Said.Kind.NOT_WRITTEN,
+						file.getKey().toString(), refused.said()));
+			}
+		}
+		return new Created(places.get(entry), (Said) null);
 	}
 
 	/**

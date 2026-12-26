@@ -692,18 +692,23 @@ public final class Projects {
 	}
 
 	/**
-	 * Save a copy of whole, see {@link Library#copyWhole}: of a shader of
-	 * Community every file of its ZIP, the licence and notices with them,
-	 * of an example what it reads. done gets where it runs in the library.
+	 * Save a copy of whole: of a shader of Community every file of its ZIP,
+	 * the licence and notices with them ({@link Library#copyWhole}), of an
+	 * example what it reads ({@link Library#copyExample}). done gets where
+	 * it runs in the library.
 	 */
 	public void copy(Whole whole, Builtins builtins,
 			Callback<Library.Created> done) {
 		QUEUE.execute(() -> {
 			Library.Created made = guarded(() -> {
 				try {
-					return library().copyWhole(new File(context.getFilesDir(),
-							COPYING), contents(whole, builtins), whole.entry(),
-							whole.about(), whole.name());
+					Map<ProjectPath, byte[]> files = contents(whole, builtins);
+					return whole.zip() == null
+							? library().copyExample(files, whole.entry(),
+									whole.name())
+							: library().copyWhole(new File(context.getFilesDir(),
+									COPYING), files, whole.entry(), whole.about(),
+									whole.name());
 				} catch (IOException e) {
 					return new Library.Created(null, e.getMessage());
 				}
@@ -713,27 +718,24 @@ public final class Projects {
 	}
 
 	/**
-	 * Save a copy of a shader somebody else made or an example, with the
-	 * text each file had at moment, see {@link Library#bringIn}: paths, or
-	 * for null every file of its ZIP, never a file of the library; about
-	 * says who made it (null for none), name names it. Entry is the file
-	 * that runs, shown the one in the editor; each comes back at its place
-	 * in the copy, which copied lists as project has them. The file that
-	 * runs keeps looks, as for {@link #saveCopy}.
+	 * Save a copy of a shader somebody else made, with the text each file
+	 * had at moment, see {@link Library#bringIn}: every file of its ZIP,
+	 * never a file of the library; about says who made it, name names it.
+	 * Entry is the file that runs, shown the one in the editor; each comes
+	 * back at its place in the copy, which copied lists as project has them.
+	 * The file that runs keeps looks, as for {@link #saveCopy}.
 	 */
 	public void saveWhole(OpenProject.Moment moment, ProjectPath entry,
-			ProjectPath shown, Collection<ProjectPath> paths, String about,
-			String name, Looks looks, Builtins builtins,
-			Callback<Library.Copied> done) {
+			ProjectPath shown, String about, String name, Looks looks,
+			Builtins builtins, Callback<Library.Copied> done) {
 		OwnNumbers.Source source = numbers(moment.project(), builtins);
 		QUEUE.execute(() -> {
 			Library library = library();
 			File aside = new File(context.getFilesDir(), COPYING);
 			ProjectStore out = guarded(() -> library.aside(aside),
 					problem -> null);
-			List<ProjectPath> copied = paths != null
-					? new ArrayList<>(paths)
-					: files(moment.project().id()) instanceof ZipProjectFiles zip
+			List<ProjectPath> copied =
+					files(moment.project().id()) instanceof ZipProjectFiles zip
 					? new ArrayList<>(zip.paths())
 					: null;
 			Said[] why = {Said.of(out == null

@@ -462,6 +462,11 @@ public class LibraryTest {
 				library.places(tilt, List.of(tilt, sdf), null,
 				OwnNumbers.NONE));
 
+		// A README open with nothing run is copied as itself.
+		ProjectPath readme = path("README.md");
+		assertEquals(Map.of(readme, readme), library.places(readme,
+				List.of(readme), null, OwnNumbers.NONE));
+
 		ProjectPath ink = path("Ink/main.frag");
 		ProjectPath pass = path("Ink/ink.frag");
 		ProjectPath noise = path("lib/noise.glsl");
