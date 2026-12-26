@@ -218,8 +218,11 @@ public class DiffPageTest {
 		until("the file loaded", () -> loaded[0]);
 		project.document(sun).replace(0, 0, Text.of("// warm\n"));
 		start();
-		assertEquals("Sun.frag, not saved",
+		assertEquals("Changes in Sun.frag, not saved",
 				open(0).getContentDescription());
+		// The box beside it says the file alone, so that they differ.
+		assertEquals("Sun.frag, not saved", files().getChildAt(0)
+				.findViewById(R.id.git_file).getContentDescription());
 		open(0).performClick();
 		until("the lines", () -> git.diff.dialog != null &&
 				list().getAdapter() != null);

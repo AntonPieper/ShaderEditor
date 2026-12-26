@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:tools="http://schemas.android.com/tools">
 	<!-- For the lists of Community only. Not in the release: where it is
 		not granted, the app has nothing that leads to them. -->
 	<uses-permission android:name="android.permission.INTERNET"/>
@@ -54,6 +55,12 @@
 					android:pathPrefix="/shadereditor-community/shaders/"/>
 			</intent-filter>
 		</activity>
+		<!-- Settings, Git sign-ins. -->
+		<activity
+			android:name=".git.SignInsActivity"
+			android:exported="false"
+			android:label="@string/git_sign_ins"
+			tools:targetApi="26"/>
 		<!-- Development harness; remove it when the project UI lands. -->
 		<activity
 			android:name=".activity.ProjectPreviewActivity"

@@ -393,6 +393,30 @@ class FakeGlDevice extends GlDevice {
 		return fails("uploadTexture2D") ? "upload failed" : null;
 	}
 
+	// Each upload of a text: the texture and its numbers.
+	record Whole(int texture, int width, int height, List<Integer> numbers) {
+	}
+
+	final List<Whole> wholes = new ArrayList<>();
+
+	@Nullable
+	@Override
+	String uploadWholeTexture2D(@NonNull GlTexture2D texture, int width,
+			int height, int bytes, @NonNull Buffer data) {
+		texture.setSize(width, height);
+		texture.setWhole(true);
+		var read = ((java.nio.ByteBuffer) data).duplicate()
+				.order(java.nio.ByteOrder.nativeOrder());
+		var numbers = new ArrayList<Integer>();
+		for (int at = 0; at < width * height * bytes; at += bytes) {
+			numbers.add(bytes == 1 ? read.get(at) & 0xff
+					: bytes == 2 ? read.getShort(at) & 0xffff
+					: read.getInt(at));
+		}
+		wholes.add(new Whole(texture.getId(), width, height, numbers));
+		return fails("uploadWholeTexture2D") ? "upload failed" : null;
+	}
+
 	// Each upload of half floats: the texture and its numbers.
 	// drawn: how many draws came before.
 	record Halves(int texture, int width, int height, short[] values,
@@ -442,7 +466,7 @@ class FakeGlDevice extends GlDevice {
 	@Nullable
 	@Override
 	String takeError(@NonNull String call) {
-		return null;
+		return fails(call) ? call : null;
 	}
 
 	@Override
@@ -664,6 +688,90 @@ class FakeGlDevice extends GlDevice {
 	boolean fencesPass = true;
 	boolean copiesTexels = true;
 
+	// What a look captured: the floats of the records, which a test sets;
+	// the names asked of the link; the vertex counts and copies of each run.
+	float[] captured = new float[0];
+	String[] capturedNames;
+	// The captures and net draws, and what was drawn onto the net.
+	final List<String> captures = new ArrayList<>();
+	final List<String> netDraws = new ArrayList<>();
+	int maxCapturedComponents = 64;
+	// An out the driver does not know, which refuses the link.
+	String unknownOut = "";
+	// A uniform only a look reads: a driver drops it from the pass.
+	String droppedUniform = "";
+	// The uniforms the last capture was given.
+	Map<String, float[]> captureUniforms;
+
+	@Override
+	int getMaxCapturedComponents() {
+		return maxCapturedComponents;
+	}
+
+	@NonNull
+	@Override
+	GlProgramBuildResult createCaptureProgram(@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
+			@NonNull String fragmentSource, @NonNull String[] names) {
+		capturedNames = names;
+		if (List.of(names).contains(unknownOut)) {
+			return GlProgramBuildResult.failure(List.of());
+		}
+		var dropped = droppedUniform;
+		droppedUniform = "";
+		var built = createProgram(vertexSource, vertexSourceMap,
+				fragmentSource, null);
+		droppedUniform = dropped;
+		return built;
+	}
+
+	@Override
+	int createBuffer(int size, @Nullable java.nio.Buffer data) {
+		return liveName("createBuffer");
+	}
+
+	@Override
+	void deleteBuffer(int buffer) {
+		live.remove(buffer);
+	}
+
+	@Override
+	void capture(int buffer, int vertices, int copies) {
+		captures.add(vertices + "x" + copies);
+		captureUniforms = new HashMap<>(values.getOrDefault(program,
+				Map.of()));
+		calls.add("capture " + target());
+	}
+
+	@Override
+	int copyBuffer(int buffer, int size) {
+		int copy = createReadBuffer(size);
+		java.nio.ByteBuffer.wrap(readBuffers.get(copy))
+				.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+				.put(captured, 0, Math.min(captured.length, size / 4));
+		return copy;
+	}
+
+	@Override
+	int createVertexArray(int buffer, int stride, boolean sized) {
+		return liveName("createVertexArray");
+	}
+
+	@Override
+	void deleteVertexArray(int array) {
+		live.remove(array);
+	}
+
+	@Override
+	void drawNet(int array, int mode, int count, int indices) {
+		netDraws.add(mode + " " + count);
+	}
+
+	@Override
+	void blendAdd() {
+		calls.add("blendAdd");
+	}
+
 	@Override
 	int createReadBuffer(int size) {
 		readBuffers.put(nextName, new byte[size]);
@@ -768,7 +876,8 @@ class FakeGlDevice extends GlDevice {
 				.replaceAll(" ")));
 		int location = 0;
 		while (matcher.find()) {
-			if (!names.add(matcher.group(2))) {
+			if (matcher.group(2).equals(droppedUniform) ||
+					!names.add(matcher.group(2))) {
 				continue;
 			}
 			int size = matcher.group(3) != null
