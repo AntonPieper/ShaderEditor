@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // Makes the sound of a shader, on a thread and in a GL context of its own:
@@ -75,7 +76,7 @@ final class SoundMaker {
 	private final float[] other = new float[2 * BLOCK];
 	private TargetFormats formats = TargetFormats.of(2, "");
 	@Nullable
-	private String refusal;
+	private Said refusal;
 	@Nullable
 	private Offer asked;
 	private List<ProjectDiagnostic> built = List.of();
@@ -204,10 +205,10 @@ final class SoundMaker {
 
 	// Why there is no sound on this device, or null.
 	@Nullable
-	private String open() {
+	private Said open() {
 		int version = context.open();
 		if (version == 0) {
-			return "this device gives it no OpenGL ES 3.0 context of its own";
+			return Said.of(Said.Kind.SOUND_NO_CONTEXT);
 		}
 		device.disable(GLES20.GL_CULL_FACE);
 		device.disable(GLES20.GL_BLEND);
@@ -218,8 +219,7 @@ final class SoundMaker {
 				List.of(HostDirective.Format.RGBA16F));
 		return version < 3 ||
 				!formats.drawn().contains(HostDirective.Format.RGBA16F)
-				? "it needs OpenGL ES 3.0 and a device that draws into " +
-				"half-float textures"
+				? Said.of(Said.Kind.SOUND_NEEDS_HALF)
 				: null;
 	}
 
@@ -251,7 +251,7 @@ final class SoundMaker {
 			stop();
 		}
 		if (refusal != null) {
-			tell(List.of(atLine("No sound: " + refusal)));
+			tell(List.of(atLine(Said.of(Said.Kind.NO_SOUND, refusal))));
 			return;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
@@ -378,7 +378,8 @@ final class SoundMaker {
 		if (problem != null) {
 			stop();
 			silenced.accept(SoundPlayer.Loss.FAILED);
-			tell(List.of(atLine("The sound stopped: " + problem)));
+			tell(List.of(atLine(Said.of(
+					Said.Kind.SOUND_STOPPED, problem))));
 			return false;
 		}
 		for (int i = 0; i < BLOCK; ++i) {
@@ -416,7 +417,7 @@ final class SoundMaker {
 	}
 
 	@NonNull
-	private ProjectDiagnostic atLine(@NonNull String message) {
+	private ProjectDiagnostic atLine(@NonNull Said message) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 				message, asked.sound.file(), asked.sound.line());
 	}
@@ -443,11 +444,8 @@ final class SoundMaker {
 			for (var name : NOT_IN_A_SOUND) {
 				if (pass.uniforms.containsKey(name)) {
 					errors.add(pass.error(name, name.startsWith("mic")
-							? "A sound cannot read micAmplitude: the " +
-							"microphone would hear it; read it in a pass " +
-							"of the picture"
-							: "A sound cannot read the camera, remove " +
-							name));
+							? Said.of(Said.Kind.SOUND_MIC)
+							: Said.of(Said.Kind.SOUND_CAMERA, name)));
 				}
 			}
 		}

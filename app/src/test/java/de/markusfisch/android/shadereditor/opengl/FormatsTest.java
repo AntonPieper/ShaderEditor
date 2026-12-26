@@ -73,12 +73,13 @@ public class FormatsTest {
 				"GL_EXT_color_buffer_half_float");
 		assertEquals(EnumSet.of(Format.RGBA8, Format.RGBA16F), es2.drawn());
 		assertEquals("format=r8 needs OpenGL ES 3.0, which this device " +
-				"does not have; use format=rgba8", es2.refusal(Format.R8));
+				"does not have; use format=rgba8", es2.refusal(Format.R8)
+						.english());
 		// Never drawn as something wider: rg16f is not rgba16f here.
 		assertEquals("format=rg16f needs OpenGL ES 3.0, which this device " +
 				"does not have; use format=rgba16f",
-				es2.refusal(Format.RG16F));
-		assertTrue(es2.refusal(Format.R32F).startsWith(
+				es2.refusal(Format.RG16F).english());
+		assertTrue(es2.refusal(Format.R32F).english().startsWith(
 				"format=r32f needs OpenGL ES 3.0 and a device that draws " +
 						"into 32-bit float textures"));
 		assertEquals(GLES20.GL_RGBA, es2.internalFormat(Format.RGBA16F));
@@ -101,12 +102,15 @@ public class FormatsTest {
 	@Test
 	public void aRefusalNamesTheNearestFormatTheDeviceDraws() {
 		var halves = TargetFormats.of(3, "GL_EXT_color_buffer_half_float");
-		assertTrue(halves.refusal(Format.R32F).endsWith("; use format=r16f"));
-		assertTrue(halves.refusal(Format.RGBA32F)
+		assertTrue(halves.refusal(Format.R32F).english()
+				.endsWith("; use format=r16f"));
+		assertTrue(halves.refusal(Format.RGBA32F).english()
 				.endsWith("; use format=rgba16f"));
 		var bare = TargetFormats.of(3, "");
-		assertTrue(bare.refusal(Format.RG16F).endsWith("; use format=rg8"));
-		assertTrue(bare.refusal(Format.R32F).endsWith("; use format=r8"));
+		assertTrue(bare.refusal(Format.RG16F).english()
+				.endsWith("; use format=rg8"));
+		assertTrue(bare.refusal(Format.R32F).english()
+				.endsWith("; use format=r8"));
 	}
 
 	@Test
@@ -114,10 +118,11 @@ public class FormatsTest {
 		var formats = TargetFormats.of(3, ALL);
 		for (var format : Format.values()) {
 			assertEquals(format.bits < 32, formats.filters(format));
+			var why = formats.noMipmaps(format, 8, 4);
 			assertEquals(format.bits == 32
 							? "format=" + format.name().toLowerCase() +
 							" is read with filter=nearest only" : null,
-					formats.noMipmaps(format, 8, 4));
+					why == null ? null : why.english());
 		}
 		assertFalse(TargetFormats.of(2, "").filters(Format.R32F));
 	}
@@ -153,7 +158,7 @@ public class FormatsTest {
 						"float textures, which this device cannot do: it " +
 						"names EXT_color_buffer_float, but drawing into a " +
 						"32-bit float texture failed; use format=rg16f",
-				formats.refusal(Format.RG32F));
+				formats.refusal(Format.RG32F).english());
 	}
 
 	@Test

@@ -97,7 +97,7 @@ public final class FirstSteps {
 			if (id != 0) {
 				ProjectPath path = write(app, library).path();
 				MoveNote note = library.note();
-				if (path != null && note.load() && (note.moved(id) != null ||
+				if (path != null && note.load() && (note.wasMoved(id) ||
 						!isAsMade(app, database.shader.getShader(id)) ||
 						note.noteMoved(id, path.toString()))) {
 					ShaderEditorApp.preferences.setFirstStepsRow(0);

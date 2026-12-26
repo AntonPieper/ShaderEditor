@@ -248,11 +248,12 @@ public class HostCompletionTest {
 	@Test
 	public void offersOptionsAfterThePathByWhatItReads() {
 		assertEquals(List.of("frame=", "output=", "filter=", "wrap=", "min=",
-						"mag=", "mipmap="),
+						"mag=", "mipmap=", "as="),
 				words("#pragma se input \"blur.frag\" |"));
 		assertEquals(List.of("filter=", "wrap=", "min=", "mag=", "mipmap="),
 				words("#pragma se input \"noise.png\" |"));
-		assertEquals(List.of("frame=", "output=", "wrap=", "mipmap="),
+		assertEquals(List.of("frame=", "output=", "wrap=", "mipmap=",
+						"as="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
 		assertEquals(List.of("present=", "fps=", "steps=", "levels=",
 						"where=", "orientation="),

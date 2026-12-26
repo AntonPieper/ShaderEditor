@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // A prepared plan linked in the current context. It is ready to draw
 // once every image is uploaded, and fails as a whole when one cannot be;
@@ -294,9 +295,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (var linked : passes) {
 			var other = linked.bindings.camera;
 			if (open != null && other != null && !other.name().equals(open)) {
-				warnings.add(linked.warning(other.name(), other.name() +
-						" reads black, because only one camera can be open " +
-						"and the running shader reads " + open));
+				warnings.add(linked.warning(other.name(), Said.of(
+						Said.Kind.CAMERA_ONE, other.name(), open)));
 			}
 		}
 	}
@@ -354,10 +354,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			var warning = target.steps() > 1 && !itself
 					? new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
-					"steps=" + target.steps() + " runs this pass " +
-							target.steps() + " times a frame, but it reads " +
-							"nothing of itself, so a run draws what " +
-							"the run before did; read self or remove steps=",
+					Said.of(Said.Kind.STEPS_UNREAD, target.steps()),
 					target.file(),
 					target.line())
 					: passes.get(i).frameWithoutHighp(runs);
@@ -749,9 +746,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				if (seed != null && keys.add(new PlanBindings.Texture(path,
 						false)) && (seed.width() > maxSize ||
 						seed.height() > maxSize)) {
-					errors.add(locate(path, path + " is " + seed.width() +
-							"x" + seed.height() + ", larger than " + maxSize +
-							", the largest texture this device supports"));
+					errors.add(locate(path, Said.of(Said.Kind.IMAGE_TOO_LARGE,
+							path.toString(),
+							seed.width() + "x" + seed.height(), maxSize)));
 				}
 			}
 		}
@@ -778,7 +775,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 					message = device.generateMipmap(texture);
 				}
 				if (message != null) {
-					errors.add(locate(key.image(), key.image() + ": " + message));
+					errors.add(locate(key.image(),
+							Said.reason(key.image() + ": " + message)));
 				}
 			}
 		}
@@ -923,13 +921,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		// The targets read with mipmaps that can have them; the inputs
 		// of the others read them with their base filter, and say why.
-		var why = new String[sizes.length][];
+		var why = new Said[sizes.length][];
 		var mipmaps = new int[sizes.length];
 		for (int i = 0; i < sizes.length; ++i) {
 			// One that draws its levels itself has them.
 			if (mipmapped[i] != 0 && sizes[i] != null &&
 					plan.passes().get(i).target().levels() == 1) {
-				why[i] = new String[Integer.SIZE];
+				why[i] = new Said[Integer.SIZE];
 				for (int at = 0; at < Integer.SIZE; ++at) {
 					if ((mipmapped[i] & 1 << at) != 0) {
 						why[i][at] = formats.noMipmaps(plan.format(i, at),
@@ -1191,11 +1189,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (tiles != null && (long) tiles.width() * tiles.height() >
 					Tiles.MAX) {
 				errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-						plan.programs().get(mask.source().pass()).file() +
-								" has " + tiles.width() + "x" +
-								tiles.height() + " pixels, and each is a tile " +
-								"here: at most " + Tiles.MAX + ", make it " +
-								"smaller with size= or scale=",
+						Said.of(Said.Kind.TILES_TOO_MANY, plan.programs()
+								.get(mask.source().pass()).file().toString(),
+								tiles.width() + "x" + tiles.height(),
+								Tiles.MAX),
 						mask.file(), mask.line()));
 				return null;
 			}
@@ -2145,7 +2142,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// them in a pass that is drawn.
 	@NonNull
 	private ProjectDiagnostic soundError(@NonNull String word,
-			@NonNull String problem) {
+			@NonNull Said problem) {
 		for (int i = 0; i < passes.size(); ++i) {
 			if (!schedule.draws(i)) {
 				continue;
@@ -2156,11 +2153,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 					continue;
 				}
 				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-						input.uniform() + " " + problem, input.file(),
+						Said.of(Said.Kind.SOUND_OF, input.uniform(), problem),
+						input.file(),
 						input.line());
 			}
 		}
-		return ProjectDiagnostic.error(problem);
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				problem, null, 0);
 	}
 
 	// A problem with an image, at the first input that reads it, or else
@@ -2168,7 +2167,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	private ProjectDiagnostic locate(
 			@NonNull ProjectPath image,
-			@NonNull String message) {
+			@NonNull Said message) {
 		for (var linked : passes) {
 			if (linked.bindings.imagePaths().contains(image)) {
 				return linked.bindings.locate(image, message);
@@ -2183,7 +2182,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
-		return ProjectDiagnostic.error(message);
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, null, 0);
 	}
 
 	// One face at a time, so only one face is copied at once.

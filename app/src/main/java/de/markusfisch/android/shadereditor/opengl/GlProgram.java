@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 
 final class GlProgram {
 	private int id;
@@ -88,8 +89,9 @@ final class GlProgram {
 		if (textureUnitCount <= maxTextureUnits) {
 			return null;
 		}
-		return ProjectDiagnostic.error("The shader needs " + textureUnitCount +
-				" texture units, but this device has only " + maxTextureUnits);
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				Said.of(Said.Kind.TEXTURE_UNITS, textureUnitCount,
+						maxTextureUnits), null, 0);
 	}
 
 	int getTextureUnit(@NonNull String name) {

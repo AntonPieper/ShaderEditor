@@ -94,7 +94,7 @@ public final class ProjectPath implements Serializable {
 			List<String> segments,
 			String reference,
 			ProjectPath file) {
-		String problem = findProblem(reference);
+		Said problem = findProblem(reference);
 		if (problem != null) {
 			return ProjectParseResult.error(problem, file, 0);
 		}
@@ -106,7 +106,7 @@ public final class ProjectPath implements Serializable {
 			if ("..".equals(segment)) {
 				if (segments.isEmpty()) {
 					return ProjectParseResult.error(
-							"Path leaves the project folder: " + reference,
+							Said.of(Said.Kind.PATH_LEAVES, reference),
 							file, 0);
 				}
 				segments.remove(segments.size() - 1);
@@ -116,41 +116,39 @@ public final class ProjectPath implements Serializable {
 		}
 		if (segments.isEmpty()) {
 			return ProjectParseResult.error(
-					"Path names the project folder, not a file: " + reference,
+					Said.of(Said.Kind.PATH_FOLDER, reference),
 					file, 0);
 		}
 		for (String segment : segments) {
 			if (VERSION_CONTROL.contains(segment.toLowerCase(Locale.ROOT))) {
-				return ProjectParseResult.error("Path is inside a " +
-						"version-control folder: " + reference, file, 0);
+				return ProjectParseResult.error(Said.of(Said.Kind.PATH_VCS, reference), file, 0);
 			}
 		}
 		return ProjectParseResult.success(
 				new ProjectPath(String.join("/", segments)));
 	}
 
-	private static String findProblem(String reference) {
+	private static Said findProblem(String reference) {
 		if (reference == null || reference.isEmpty()) {
-			return "Path is empty";
+			return Said.of(Said.Kind.PATH_EMPTY);
 		}
 		for (int i = 0, length = reference.length(); i < length; ++i) {
 			char c = reference.charAt(i);
 			if (c == '"') {
-				return "Path contains a double quote: " + reference;
+				return Said.of(Said.Kind.PATH_QUOTE, reference);
 			} else if (c == '\\') {
-				return "Path contains a backslash, use / instead: " +
-						reference;
+				return Said.of(Said.Kind.PATH_BACKSLASH, reference);
 			} else if (Character.isISOControl(c)) {
-				return "Path contains a control character: " +
-						reference.replaceAll("[\\x00-\\x1F\\x7F-\\x9F]", "?");
+				return Said.of(Said.Kind.PATH_CONTROL,
+						reference.replaceAll("[\\x00-\\x1F\\x7F-\\x9F]", "?"));
 			}
 		}
 		if (reference.startsWith("/")) {
-			return "Path is absolute: " + reference;
+			return Said.of(Said.Kind.PATH_ABSOLUTE, reference);
 		} else if (DRIVE.matcher(reference).lookingAt()) {
-			return "Path has a drive letter: " + reference;
+			return Said.of(Said.Kind.PATH_DRIVE, reference);
 		} else if (SCHEME.matcher(reference).lookingAt()) {
-			return "Path is a URI, not a project path: " + reference;
+			return Said.of(Said.Kind.PATH_URI, reference);
 		}
 		return null;
 	}

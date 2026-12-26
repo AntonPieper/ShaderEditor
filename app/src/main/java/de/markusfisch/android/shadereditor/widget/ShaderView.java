@@ -42,6 +42,7 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 
 public class ShaderView extends GLSurfaceView {
@@ -630,9 +631,10 @@ public class ShaderView extends GLSurfaceView {
 			preparation = Preparation.prepare(files,
 					LegacyShaderConverter.SHADER, limits, builtins);
 		} catch (RuntimeException e) {
-			preparation = new Preparation(null, List.of(ProjectDiagnostic.error(
-					"Cannot load the textures: " + e.getMessage())),
-					List.of(), Map.of());
+			preparation = new Preparation(null, List.of(new ProjectDiagnostic(
+					ProjectDiagnostic.Severity.ERROR, Said.of(
+					Said.Kind.LOAD_TEXTURES, String.valueOf(e.getMessage())),
+					null, 0)), List.of(), Map.of());
 		} catch (OutOfMemoryError e) {
 			preparation = Preparation.noMemory(LegacyShaderConverter.SHADER);
 		}

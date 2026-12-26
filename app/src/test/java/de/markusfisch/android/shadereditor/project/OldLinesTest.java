@@ -33,6 +33,14 @@ public class OldLinesTest {
 	}
 
 	@Test
+	public void aLineThatSaysTextStaysAsItIs() {
+		String line = "#pragma se input \"main.frag\" as=text\n" + END;
+		assertUpdated(line, line);
+		assertFalse(OldLines.has(ProjectPath.parse("main.frag").value(),
+				"#pragma se input \"main.frag\" as=text"));
+	}
+
+	@Test
 	public void theTargetIsThePass() {
 		assertUpdated("  #pragma  se pass\tscale=1 // se target\r\n" + END,
 				"  #pragma  se target\tscale=1 // se target\r\n" + END);
