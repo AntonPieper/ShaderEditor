@@ -2966,7 +2966,9 @@ public final class LibraryScreen implements ShaderScreen {
 				file.getProject().chosenLanguage(file.getPath()) ==
 						ShaderLanguage.MARKDOWN;
 		this.paged = paged;
-		frame.setOpaqueText(!language.changesPicture());
+		frame.setOpaqueText(!(file != null
+				? file.getProject().changesPicture(file.getPath())
+				: language.changesPicture()));
 		if ((eye.show(name, paged, hidden) && !writing) != hidden) {
 			frame.toggleCodeVisibility();
 		}

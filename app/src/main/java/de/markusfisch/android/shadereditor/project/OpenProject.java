@@ -1033,18 +1033,36 @@ public final class OpenProject {
 						named != ShaderLanguage.JSON)) {
 			return ShaderLanguage.GLSL;
 		}
-		// A build of what ran before says nothing of what runs now. What
-		// runs is decided above, not by its own build.
-		if (running != null && !path.equals(running) &&
-				running.equals(usedFor)) {
+		// What runs is decided above, not by its own build.
+		FileRole.Kind kind = path.equals(running) ? null : readAs(path);
+		if (kind == FileRole.Kind.TEXT) {
+			return ShaderLanguage.TEXT;
+		}
+		return kind != null && kind != FileRole.Kind.TEXTURE
+				? ShaderLanguage.GLSL : named;
+	}
+
+	/**
+	 * Whether what is typed in the file at path can change the picture: by
+	 * its language, or since the running shader reads it as text.
+	 */
+	public boolean changesPicture(ProjectPath path) {
+		ShaderLanguage is = language(path);
+		return is.changesPicture() || is == ShaderLanguage.TEXT &&
+				readAs(path) == FileRole.Kind.TEXT;
+	}
+
+	// What the file at path is to the running shader, or null. A build of
+	// what ran before says nothing of what runs now.
+	private FileRole.Kind readAs(ProjectPath path) {
+		if (running != null && running.equals(usedFor)) {
 			for (Used one : used) {
-				if (one.path().equals(path) && one.role() != null &&
-						one.role().kind() != FileRole.Kind.TEXTURE) {
-					return ShaderLanguage.GLSL;
+				if (one.path().equals(path) && one.role() != null) {
+					return one.role().kind();
 				}
 			}
 		}
-		return named;
+		return null;
 	}
 
 	/** What was said of the file at path, or null. */

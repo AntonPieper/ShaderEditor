@@ -339,8 +339,8 @@ final class StateOpening {
 				} else if (shader[0].equals(running)) {
 					kept.wanted = null;
 					open(wanted.file);
-					if (!open.get().getProject().language(open.get().getPath())
-							.changesPicture()) {
+					if (!open.get().getProject().changesPicture(
+							open.get().getPath())) {
 						// No picture is behind such a text.
 						host.show(wanted.key, running);
 					}

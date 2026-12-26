@@ -250,6 +250,27 @@ public class OpenProjectTest {
 	}
 
 	@Test
+	public void aFileTheShaderReadsAsTextIsPlainAndStillChangesThePicture()
+			throws IOException {
+		write("main.frag", "#version 300 es\n" +
+				"precision mediump float;\n" +
+				"precision highp usampler2D;\n" +
+				"#pragma se input \"a.frag\" as=text\n" +
+				"uniform highp usampler2D a;\nout vec4 color;\n" +
+				"void main() { " +
+				"color = vec4(texelFetch(a, ivec2(0), 0)); }\n");
+		write("a.frag", SHADER);
+		OpenProject project = open();
+		shown(project, "main.frag");
+		build(project);
+		settle();
+
+		assertEquals(ShaderLanguage.TEXT, project.language(path("a.frag")));
+		assertTrue(project.changesPicture(path("a.frag")));
+		assertTrue(project.offersRun(path("a.frag")));
+	}
+
+	@Test
 	public void sayingItWritesNothingIntoTheFolder() throws IOException {
 		write("main.frag", SHADER);
 		write("a.txt", SHADER);
