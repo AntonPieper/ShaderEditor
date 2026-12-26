@@ -440,7 +440,7 @@ SPEC 12.2 says what the library is and what the move does. This is how it stays 
 | Line | Says | Written |
 | --- | --- | --- |
 | `name <id> <file>` | Shader `id` of the database gets this file name; a later line for the same shader replaces it | Before anything of the shader is written |
-| `moved <id> <file>` | Shader `id` is moved, to this file | After its file, picture and settings are written |
+| `moved <id> <file>` | Shader `id` is moved, to this file; a later line for the same shader replaces it | After its file, picture and settings are written; again when that file is renamed or moved in the app (the note follows as settings do, so a wallpaper that is still that shader keeps its mark) |
 | `file <revision> <path>` | The move wrote this texture or preset shader, with these bytes | After that file is written |
 | `selected <id> -` | What the library shows first is settled, for this shader or for none (0) | After the session took it |
 
