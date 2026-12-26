@@ -16,6 +16,11 @@ import java.util.Arrays;
 // Visualizer on the output mix, all apps together and this one too, mono,
 // 8 bits, at the level it is played. Nothing of it is kept or sent.
 //
+// Not SCALING_MODE_NORMALIZED, which keeps 8 bits at every volume: it scales
+// each buffer of the mixer by a factor nobody is told, and
+// MEASUREMENT_MODE_PEAK_RMS measures the last 25 buffers together, about
+// half a second, so the level cannot be put back.
+//
 // It gives only its newest window of at most 1024 samples, about 20 ms,
 // so it is asked twice as often and the windows are joined. Attaching it
 // makes Android play music it had offloaded through its mixer instead,

@@ -365,6 +365,10 @@ final class SystemSources {
 		private UniformSources sources;
 		// Set on the main thread when the user did not allow recording.
 		private volatile boolean denied;
+		private EngineHost host;
+		private long lastVolume;
+		// Whether it was said that the volume is 0, once each time it is.
+		private boolean toldVolume;
 
 		Microphone(boolean playback) {
 			this.playback = playback;
@@ -377,6 +381,7 @@ final class SystemSources {
 		// starts again.
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			this.host = host;
 			this.sources = sources;
 			if (playback && !host.hasPlayback()) {
 				return;
@@ -485,6 +490,29 @@ final class SystemSources {
 			if (recording) {
 				listener.sample.read(sample);
 				amplitude = sample[0];
+				if (playback && !host.isWallpaper()) {
+					tellVolume(now);
+				}
+			}
+		}
+
+		// That music plays at volume 0, until sound arrives or the volume is
+		// another. Music that ends does not take it back: between two songs
+		// it would come and go.
+		private void tellVolume(long now) {
+			if (amplitude > 0) {
+				sources.takeBack(Said.Kind.PLAYBACK_VOLUME_ZERO);
+			}
+			if (now - lastVolume <= MEDIA_VOLUME_UPDATE_INTERVAL) {
+				return;
+			}
+			lastVolume = now;
+			if (!host.isMediaSilent()) {
+				toldVolume = false;
+				sources.takeBack(Said.Kind.PLAYBACK_VOLUME_ZERO);
+			} else if (!toldVolume && amplitude == 0 && host.isMusicActive()) {
+				toldVolume = true;
+				sources.warn(Said.Kind.PLAYBACK_VOLUME_ZERO);
 			}
 		}
 	}
