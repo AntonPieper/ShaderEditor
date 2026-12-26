@@ -238,6 +238,8 @@ final class CloneScreen {
 			case HOST_ED25519 -> git.activity.getString(
 					R.string.git_host_ed25519, clone.host);
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
+			case OTHER_SIGN_IN -> git.activity.getString(
+					R.string.git_other_sign_in, clone.host);
 			case OTHER -> git.activity.getString(R.string.git_not_cloned,
 					clone.reason);
 			// Said elsewhere, or not of a clone.

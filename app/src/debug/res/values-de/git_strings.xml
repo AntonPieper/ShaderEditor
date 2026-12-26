@@ -18,6 +18,7 @@
 	<string name="git_no_connection">Keine Verbindung</string>
 	<string name="git_unreachable">%s ist nicht erreichbar</string>
 	<string name="git_host_ed25519">%s bietet nur einen Ed25519-Hostschlüssel an, den diese App nicht prüfen kann</string>
+	<string name="git_other_sign_in">%s verlangt eine Anmeldung, die diese App nicht hat, etwa Kerberos</string>
 	<string name="git_broken">Die Verbindung brach ab. Nichts wurde behalten</string>
 	<string name="git_no_storage">Nicht genug Speicher. Nichts wurde behalten</string>
 	<string name="git_not_cloned">Nicht geklont: %s</string>

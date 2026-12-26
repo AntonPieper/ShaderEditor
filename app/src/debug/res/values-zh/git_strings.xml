@@ -17,6 +17,7 @@
 	<string name="git_no_connection">无网络连接</string>
 	<string name="git_unreachable">无法访问 %s</string>
 	<string name="git_host_ed25519">%s 只提供 Ed25519 主机密钥，此应用无法验证</string>
+	<string name="git_other_sign_in">%s 要求使用此应用不支持的登录方式，例如 Kerberos</string>
 	<string name="git_broken">连接中断。未保留任何内容</string>
 	<string name="git_no_storage">存储空间不足。未保留任何内容</string>
 	<string name="git_not_cloned">克隆失败：%s</string>

@@ -108,6 +108,9 @@ public final class Repo {
 		// a sign-in, does not take what was typed or what it took before,
 		// lets it read only, or not at this repository.
 		SIGN_IN, REFUSED, EXPIRED, MAY_NOT_WRITE, NOT_FOR_REPOSITORY,
+		// The host asks for a sign-in that is not here, as Kerberos; its
+		// message is the host.
+		OTHER_SIGN_IN,
 		OTHER
 	}
 
@@ -1069,6 +1072,15 @@ public final class Repo {
 		}
 		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
 			String message = String.valueOf(cause.getMessage());
+			// JGit's, after the address: the host offers only what is not
+			// here (Https takes Negotiate out).
+			if (message.endsWith(": authentication not supported")) {
+				return new Failure(Problem.OTHER_SIGN_IN, new IOException(
+						https != null ? https.address.host()
+								// From a config; without a name or token.
+								: message.substring(0, message.lastIndexOf(':'))
+										.replaceFirst("//[^/]*@", "//")));
+			}
 			// What JGit says for 404, 401, 403 and a page that is no
 			// repository; and over ssh, signed in, where the host ends the
 			// command before JGit looks at it.

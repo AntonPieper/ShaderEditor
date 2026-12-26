@@ -11,6 +11,7 @@ import android.app.Application;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.transport.CredentialItem;
 import org.eclipse.jgit.transport.URIish;
+import org.eclipse.jgit.transport.http.HttpConnection;
 import org.eclipse.jgit.util.FS;
 import org.junit.After;
 import org.junit.Before;
@@ -25,9 +26,12 @@ import org.robolectric.annotation.ConscryptMode;
 import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.Method;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -158,6 +162,53 @@ public class HttpsTest {
 				assertEquals(List.of(), other.came);
 			}
 		}
+	}
+
+	// A JVM has Kerberos and Android has none, where JGit's choosing
+	// Negotiate ends the app: so what it chooses is asked here. It takes the
+	// last of Basic, Digest, Negotiate that a host offers.
+	@Test
+	public void kerberosIsNeverChosen() throws Exception {
+		server.offers = new String[]{"Negotiate", "Basic realm=\"x\""};
+		assertEquals("BASIC", chosen());
+		assertTrue(new File(clone(typed(GOOD)), "a.frag").isFile());
+
+		server.offers = new String[]{"negotiate dG9rZW4="};
+		assertEquals("NONE", chosen());
+		Repo.Failure failure = cloneFails(typed(GOOD));
+		assertEquals(Repo.Problem.OTHER_SIGN_IN, failure.problem);
+		assertEquals("127.0.0.1", failure.getMessage());
+	}
+
+	// Where no sign-in of ours is, as over http, JGit still asks the host.
+	@Test
+	public void nobodyElseIsOfferedKerberosEither() throws Exception {
+		File sky = clone(typed(GOOD));
+		try (GitServer plain = new GitServer(served)) {
+			plain.tokens.put(GOOD, "rw");
+			plain.offers = new String[]{"Negotiate"};
+			config(sky, "url",
+					plain.url("sky.git").replace("//", "//x@"));
+			Repo.Failure failure = fetchFails(sky, null);
+			assertEquals(Repo.Problem.OTHER_SIGN_IN, failure.problem);
+			assertEquals(plain.url("sky.git"), failure.getMessage());
+		}
+	}
+
+	// What JGit makes of the host's answer to a request without a sign-in.
+	private String chosen() throws Exception {
+		HttpConnection connection = Https.of(server.url("sky.git"), logins,
+				null).create(new URL(server.url("sky.git") +
+				"/info/refs?service=git-upload-pack"));
+		assertEquals(401, connection.getResponseCode());
+		Method scan = Class.forName("org.eclipse.jgit.transport.HttpAuthMethod")
+				.getDeclaredMethod("scanResponse", HttpConnection.class,
+						Collection.class);
+		scan.setAccessible(true);
+		Object method = scan.invoke(null, connection, null);
+		Method type = method.getClass().getMethod("getType");
+		type.setAccessible(true);
+		return type.invoke(method).toString();
 	}
 
 	// Host means scheme, name and port.
