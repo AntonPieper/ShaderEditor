@@ -43,13 +43,27 @@ public final class Previews implements PictureStore.Follower {
 	 * shows it at once.
 	 */
 	private static final class Taken implements Shot {
-		// Where it was last asked for.
-		private volatile Previews previews;
-		private volatile ProjectPath path;
+		// The file it is in and the path that one names. Only a rename
+		// changes them, and looking it up never does.
+		private record At(File file, ProjectPath path) {
+		}
+
+		private volatile At at;
+
+		private Taken(At at) {
+			this.at = at;
+		}
 
 		@Override
 		public byte[] read() {
-			Picture picture = previews.get(path);
+			// Of the file itself: a rename being followed leads the path
+			// elsewhere before the picture is there.
+			At read;
+			Picture picture;
+			do {
+				read = at;
+				picture = Previews.read(read.file(), read.path());
+			} while (picture == null && read != at);
 			return picture != null ? picture.png() : null;
 		}
 	}
@@ -86,20 +100,15 @@ public final class Previews implements PictureStore.Follower {
 	private final Following following;
 	// The names of its files where they were asked for once, or null.
 	private final Set<String> names;
-	// These, asked anew each time.
-	private final Previews origin;
-
 	Previews(File folder) {
 		this(folder, null);
 	}
 
 	Previews(File folder, Following following) {
-		this(folder, following, null, null);
+		this(folder, following, null);
 	}
 
-	private Previews(File folder, Following following, Set<String> names,
-			Previews origin) {
-		this.origin = origin != null ? origin : this;
+	private Previews(File folder, Following following, Set<String> names) {
 		this.folder = folder;
 		this.following = following;
 		this.names = names;
@@ -114,7 +123,7 @@ public final class Previews implements PictureStore.Follower {
 		return new Previews(folder,
 				following != null ? following.now() : null, there != null
 				? new HashSet<>(Arrays.asList(there))
-				: Set.of(), this);
+				: Set.of());
 	}
 
 	/**
@@ -177,13 +186,10 @@ public final class Previews implements PictureStore.Follower {
 		}
 		Taken taken = TAKEN.get(file);
 		if (taken == null) {
-			Taken first = new Taken();
+			Taken first = new Taken(new Taken.At(file, stored));
 			taken = TAKEN.putIfAbsent(file, first);
 			taken = taken != null ? taken : first;
 		}
-		// Not these as they are listed: it may be read when they have moved.
-		taken.previews = origin;
-		taken.path = path;
 		return taken;
 	}
 
@@ -254,8 +260,7 @@ public final class Previews implements PictureStore.Follower {
 			return false;
 		}
 		if (moved != null) {
-			moved.previews = origin;
-			moved.path = path;
+			moved.at = new Taken.At(file, path);
 			TAKEN.put(file, moved);
 		} else {
 			// Another, though nobody may have asked for the one before.
@@ -328,7 +333,11 @@ public final class Previews implements PictureStore.Follower {
 				false, TAKEN.get(file))) {
 			return false;
 		}
-		TAKEN.remove(file);
+		// A moved one is left under its old file, for who still looks
+		// there while the move is noted.
+		if (now == null) {
+			TAKEN.remove(file);
+		}
 		return file.delete();
 	}
 
