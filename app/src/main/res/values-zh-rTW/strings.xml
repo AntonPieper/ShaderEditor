@@ -709,6 +709,7 @@
 	<string name="passes_play">執行</string>
 	<string name="passes_step">前進一個影格</string>
 	<string name="passes_restart">重新開始</string>
+	<string name="restarted">已重新開始</string>
 	<string name="passes_chip">通道，%1$s，畫質 %2$s</string>
 	<string name="passes_chip_quality">通道，畫質 %1$s</string>
 	<string name="a11y_quality">畫質 %1$s</string>

@@ -779,6 +779,7 @@
 	<string name="passes_play">Пуск</string>
 	<string name="passes_step">Шаг на один кадр</string>
 	<string name="passes_restart">Сначала</string>
+	<string name="restarted">Запущено сначала</string>
 	<string name="passes_chip">Проходы, %1$s, качество %2$s</string>
 	<string name="passes_chip_quality">Проходы, качество %1$s</string>
 	<string name="a11y_quality">Качество %1$s</string>

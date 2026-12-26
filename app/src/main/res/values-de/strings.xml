@@ -745,6 +745,7 @@
 	<string name="passes_play">Start</string>
 	<string name="passes_step">Einen Frame weiter</string>
 	<string name="passes_restart">Neustart</string>
+	<string name="restarted">Neu gestartet</string>
 	<string name="passes_chip">Passes, %1$s, Qualität %2$s</string>
 	<string name="passes_chip_quality">Passes, Qualität %1$s</string>
 	<string name="a11y_quality">Qualität %1$s</string>

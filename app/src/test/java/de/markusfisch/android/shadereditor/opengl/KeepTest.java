@@ -49,6 +49,8 @@ public class KeepTest extends StateFixture {
 		private boolean fails;
 		private Runnable onWrite = () -> {
 		};
+		// Nothing can be written, but a rename needs no room.
+		private boolean full;
 		private int writes;
 		private int reads;
 
@@ -77,7 +79,7 @@ public class KeepTest extends StateFixture {
 				@NonNull KeptStore.Bytes of) throws IOException {
 			++writes;
 			onWrite.run();
-			if (fails) {
+			if (fails || full) {
 				throw new IOException("full");
 			}
 			for (var one : values.entrySet()) {
@@ -92,9 +94,24 @@ public class KeepTest extends StateFixture {
 		}
 
 		@Override
-		public synchronized void setAside() {
-			aside = stored;
+		public synchronized void setAside(boolean again)
+				throws IOException {
+			if (fails) {
+				throw new IOException("full");
+			}
+			if (!again) {
+				aside = stored;
+			}
 			stored = Map.of();
+		}
+
+		@Override
+		public synchronized void back() throws IOException {
+			if (fails) {
+				throw new IOException("full");
+			}
+			stored = aside;
+			aside = Map.of();
 		}
 	}
 
@@ -105,6 +122,7 @@ public class KeepTest extends StateFixture {
 	private final Storage storage = new Storage();
 	private final List<String> said = new ArrayList<>();
 	private Run run = new Run(new Keep(storage));
+	private int keptAside;
 
 	@Test
 	public void aPictureIsThereAgainAfterTheAppWasLeft() throws Exception {
@@ -194,6 +212,194 @@ public class KeepTest extends StateFixture {
 		assertEquals(Map.of(), storage.stored);
 		// All of it, as it was at the tap.
 		assertEquals(1, storage.aside.size());
+	}
+
+	@Test
+	public void undoOfARestartBringsThePaintingBack() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart();
+		beginAnew(3);
+		assertEquals(1, keptAside);
+		settle();
+		var before = storage.aside;
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+		assertEquals(before, storage.stored);
+		assertEquals(Map.of(), storage.aside);
+	}
+
+	// Two quick taps, the second on what has hardly begun.
+	@Test
+	public void aSecondRestartLeavesThePaintingToUndo() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart();
+		beginAnew(3);
+		engine.restart(true);
+		beginAnew(3);
+		assertEquals(2, keptAside);
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	// What could not go aside is not written over once it can be written.
+	@Test
+	public void aFullPhoneLosesNothingToARestart() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 1);
+		// Drawn again, which the device of the tests does not.
+		device.texels.put(completed(), painted);
+		storage.fails = true;
+		engine.restart();
+		beginAnew(3);
+		settle();
+		assertEquals(1, storage.stored.size());
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+		device.texels.put(completed(), painted);
+		engine.restart();
+		beginAnew(3);
+		settle();
+		storage.fails = false;
+		frames(3 * 64);
+		settle();
+		assertEquals(1, storage.aside.size());
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	@Test
+	public void undoBringsBackWhatAFullPhoneCouldNotTake()
+			throws Exception {
+		// Never written, and written once in an older state.
+		for (boolean older : new boolean[]{false, true}) {
+			storage.full = false;
+			storage.stored = Map.of();
+			storage.aside = Map.of();
+			startApp(kept("rgba8"), 1);
+			if (older) {
+				write("rgba8", 4 * 2, completed());
+				leave();
+				startApp(kept("rgba8"), 1);
+			}
+			storage.full = true;
+			var painted = write("rgba8", 4 * 2, completed());
+			painted[0] = 77 / 255f;
+			engine.restart();
+			beginAnew(3);
+			// The second one leaves it to the first.
+			engine.restart(true);
+			beginAnew(3);
+			engine.undoRestart();
+			frame();
+			assertPainted(painted);
+			// And it is kept once there is room.
+			storage.full = false;
+			device.texels.put(completed(), painted);
+			leave();
+			startApp(kept("rgba8"), 1);
+			assertPainted(painted);
+		}
+	}
+
+	@Test
+	public void undoOfWhatWasNotWrittenHasTheNamesOfNow() throws Exception {
+		var bytes = new byte[]{1};
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		storage.full = true;
+		storage.onWrite = keep::done;
+		keep.take(keep.nextLook(), 0, Map.of("a.frag\nc", bytes), false);
+		assertTrue(keep.restart(false));
+		keep.renamed(ProjectPath.of("a.frag"), ProjectPath.of("b.frag"));
+		assertTrue(keep.back());
+		assertArrayEquals(bytes, keep.get("b.frag\nc"));
+		assertNull(keep.get("a.frag\nc"));
+	}
+
+	@Test
+	public void undoTakesTheWarningBack() throws Exception {
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 1);
+		settle();
+		storage.fails = true;
+		engine.restart();
+		beginAnew(3);
+		settle();
+		frame();
+		assertEquals(1, count("cannot be written"));
+		storage.fails = false;
+		engine.undoRestart();
+		frame();
+		settle();
+		assertEquals(1, storage.stored.size());
+		int writes = storage.writes;
+		frames(5 * 64);
+		settle();
+		frame();
+		assertEquals("writes since: " + (storage.writes - writes), 0,
+				count("cannot be written"));
+	}
+	@Test
+	public void aRestartAfterUndoInOneFrameKeepsThePainting()
+			throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart(false);
+		beginAnew(3);
+		engine.undoRestart();
+		engine.restart(false);
+		beginAnew(3);
+		settle();
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+	// The one before had nothing to put aside, or its Undo was used.
+	@Test
+	public void againWithoutAnUndoPutsThePaintingAside() throws Exception {
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		engine.restart(true);
+		beginAnew(3);
+		engine.undoRestart();
+		frame();
+		painted = write("rgba8", 4 * 2, completed());
+		engine.restart(true);
+		beginAnew(3);
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	@Test
+	public void withNothingKeptARestartOffersNothing() throws Exception {
+		startApp(sim(""), 3);
+		engine.restart();
+		frames(2);
+		engine.undoRestart();
+		frames(2);
+		assertEquals(0, keptAside);
+	}
+
+	private void assertPainted(float[] painted) {
+		assertArrayEquals(painted, device.texels.get(readBySim()), 0f);
+	}
+
+	// Frames of a garden begun anew: no texture has the painting any more.
+	private void beginAnew(int frames) throws Exception {
+		frame();
+		device.texels.clear();
+		frames(frames - 1);
 	}
 
 	// A look that ended while the one before it was being written.
@@ -524,7 +730,7 @@ public class KeepTest extends StateFixture {
 			while (loader.getState() != Thread.State.WAITING) {
 				Thread.yield();
 			}
-			keep.restart();
+			assertTrue(keep.restart(false));
 			held.countDown();
 			loader.join();
 			settle();
@@ -532,6 +738,10 @@ public class KeepTest extends StateFixture {
 			Thread.setDefaultUncaughtExceptionHandler(before);
 		}
 		assertNull(crash.get());
+		// It never went aside: Undo reads it again.
+		storage.bytesFail = false;
+		assertTrue(keep.back());
+		assertArrayEquals(new byte[]{1}, keep.get("a\n"));
 	}
 
 	@Test
@@ -631,6 +841,11 @@ public class KeepTest extends StateFixture {
 
 			@Override
 			public void onFramesPerSecond(int fps) {
+			}
+
+			@Override
+			public void onRestarted(boolean undoable) {
+				keptAside += undoable ? 1 : 0;
 			}
 		});
 		engine.onContextCreated(glesVersion);

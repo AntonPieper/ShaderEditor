@@ -137,6 +137,7 @@ public class KeepFollowsTest {
 		busy.countDown();
 		assertArrayEquals(OLD, kept("Sun/main.frag"));
 	}
+
 	// An action on many files, of which nobody hears in between.
 	@Test(timeout = 60000)
 	public void manyDeletionsOfOtherFilesLeaveItKeeping() throws Exception {
@@ -166,6 +167,22 @@ public class KeepFollowsTest {
 						deleteNext(deleted, count);
 					}
 				});
+	}
+
+	// Nothing of its folder is written, so it keeps as any other.
+	@Test(timeout = 60000)
+	public void anExampleKeepsWhatWasPainted() throws Exception {
+		String[] key = {null};
+		projects().examples("Examples", id -> key[0] = id);
+		until("the examples", () -> key[0] != null);
+		OpenProject[] example = {null};
+		holds.look(key[0], opened -> example[0] = opened.project());
+		until("the example", () -> example[0] != null);
+		keep = holds.picture(example[0], SAND).keep();
+		keep.load(List.of(NAME));
+		look(NAME, NEW);
+		project = example[0];
+		assertArrayEquals(NEW, kept("Sun/main.frag"));
 	}
 
 	private Object offered() {

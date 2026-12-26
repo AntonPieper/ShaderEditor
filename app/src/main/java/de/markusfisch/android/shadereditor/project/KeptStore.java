@@ -162,17 +162,33 @@ public final class KeptStore implements PictureStore.Follower {
 
 	/**
 	 * What is kept of shader is what was kept before its Restart, in place
-	 * of what was so far, and nothing is kept of it now.
+	 * of what was so far, and nothing is kept of it now. again: a Restart
+	 * while the one before can be undone: what that put aside stays, and
+	 * what is kept since goes.
 	 */
-	public void setAside(Open shader) throws IOException {
+	public void setAside(Open shader, boolean again) throws IOException {
 		synchronized (store.lock()) {
 			File place = store.enter() == null ? stored(shader) : null;
 			File list = new File(place, LIST);
 			if (place == null || !list.isFile()) {
 				return;
 			}
+			File aside = new File(place, ASIDE);
 			// In one rename: it is one or the other.
-			if (!list.renameTo(new File(place, ASIDE))) {
+			if (!(again && aside.isFile() ? list.delete()
+					: list.renameTo(aside))) {
+				throw new IOException("the app's storage cannot be written");
+			}
+			clean(place);
+		}
+	}
+
+	/** Undo: what went aside is kept again, in place of what is now. */
+	public void back(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = store.enter() == null ? stored(shader) : null;
+			if (place == null || !new File(place, ASIDE).renameTo(
+					new File(place, LIST))) {
 				throw new IOException("the app's storage cannot be written");
 			}
 			clean(place);

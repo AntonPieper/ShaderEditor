@@ -230,6 +230,12 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void offersToKeepWhatAnOutputDrew() {
+		assertTrue(words("#pragma se output |").contains("keep="));
+		assertEquals(List.of("yes"), words("#pragma se output keep=|"));
+	}
+
+	@Test
 	public void offersPassesWhoseSizeAPassTakes() {
 		assertEquals("#pragma se pass size=\"|",
 				choose("#pragma se pass size=|", "\""));

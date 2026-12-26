@@ -122,8 +122,13 @@ public final class ProjectHolds {
 				}
 
 				@Override
-				public void setAside() throws IOException {
-					store().setAside(shader);
+				public void setAside(boolean again) throws IOException {
+					store().setAside(shader, again);
+				}
+
+				@Override
+				public void back() throws IOException {
+					store().back(shader);
 				}
 
 				@NonNull

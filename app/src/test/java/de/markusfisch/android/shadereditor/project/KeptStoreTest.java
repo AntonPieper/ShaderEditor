@@ -122,7 +122,8 @@ public class KeptStoreTest {
 		// A pass, the file that runs, its folder.
 		move("Pond/rule.vert", "Pond/game.vert");
 		assertArrayEquals(new byte[]{1, 0, 0, 0}, kept.bytes(kept.open(POND),
-				kept.read(kept.open(POND)).values().get("Pond/game.vert\n.best INT1")));
+				kept.read(kept.open(POND)).values()
+						.get("Pond/game.vert\n.best INT1")));
 		move("Pond/main.frag", "Pond/a.frag");
 		move("Pond", "Sea");
 		var there = kept.read(kept.open(ProjectPath.of("Sea/a.frag")));
@@ -220,14 +221,14 @@ public class KeptStoreTest {
 	public void restartSetsAllAside() throws IOException {
 		write(POND, values(1, 2));
 		File sand = large();
-		kept.setAside(kept.open(POND));
+		kept.setAside(kept.open(POND), false);
 		assertTrue(kept.read(kept.open(POND)).values().isEmpty());
 		// It is the other list's now, also through a rename and a write.
 		write(POND, values(3, 4));
 		assertTrue(sand.isFile());
 		move("Pond", "Sea");
 		var sea = ProjectPath.of("Sea/main.frag");
-		kept.setAside(kept.open(sea));
+		kept.setAside(kept.open(sea), false);
 		assertEquals(1, new File(folder.getRoot(), KeptStore.FOLDER)
 				.listFiles().length);
 		assertFalse(new File(new File(folder.getRoot(), KeptStore.FOLDER)
@@ -235,7 +236,7 @@ public class KeptStoreTest {
 		// Nothing kept: what went aside stays.
 		File aside = new File(large().getParentFile(), "aside");
 		long length = aside.length();
-		kept.setAside(kept.open(sea));
+		kept.setAside(kept.open(sea), false);
 		assertEquals(length, aside.length());
 	}
 
@@ -250,8 +251,10 @@ public class KeptStoreTest {
 				ProjectPath.of("Pond/b.frag"), null)));
 		move("Pond/a.frag", "Pond/b.frag");
 		assertArrayEquals(new byte[]{1, 1, 1, 1}, kept.bytes(kept.open(POND),
-				kept.read(kept.open(POND)).values().get("Pond/b.frag\n 2x2 R8")));
+				kept.read(kept.open(POND)).values()
+						.get("Pond/b.frag\n 2x2 R8")));
 	}
+
 	// Not damaged, only not readable now.
 	@Test
 	public void whatCannotBeReadNowIsNotTakenForDamaged()
@@ -259,7 +262,8 @@ public class KeptStoreTest {
 		write(POND, values(1, 2));
 		assertTrue(large().setReadable(false));
 		var value = kept.read(kept.open(POND)).values().get(SAND);
-		assertThrows(IOException.class, () -> kept.bytes(kept.open(POND), value));
+		assertThrows(IOException.class, () ->
+				kept.bytes(kept.open(POND), value));
 	}
 
 	// Who has it open writes where it is now, whatever was made under its
@@ -293,6 +297,21 @@ public class KeptStoreTest {
 		new KeptStore(root, stores[0]).write(new KeptStore(root, stores[0])
 				.open(ProjectPath.of("Sea/main.frag")), Map.of(), v -> null);
 		assertEquals(java.util.List.of(true, true), held);
+	}
+
+	@Test
+	public void whatWentAsideComesBackWhole() throws IOException {
+		write(POND, values(1, 2));
+		kept.setAside(kept.open(POND), false);
+		write(POND, values(3, 4));
+		// Again, while the first can be undone.
+		kept.setAside(kept.open(POND), true);
+		assertTrue(kept.read(kept.open(POND)).values().isEmpty());
+		write(POND, values(5, 6));
+		kept.back(kept.open(POND));
+		assertValues(1, 2, POND);
+		assertThrows(IOException.class, () -> kept.back(kept.open(POND)));
+		assertValues(1, 2, POND);
 	}
 
 	// Without the bytes, which only the storage had.
