@@ -233,4 +233,18 @@
 	<string name="git_new_in">在“%s”中新增</string>
 	<string name="git_deleted_in">在“%s”中删除</string>
 	<string name="git_renamed_in">在“%s”中重命名</string>
+	<string name="git_sign_ins">Git 登录</string>
+	<string name="git_signed_in_to">已登录</string>
+	<string name="git_keys_heading">本设备的 SSH 密钥</string>
+	<string name="git_hosts_heading">已知的 SSH 主机</string>
+	<string name="git_token_of">%s 的令牌</string>
+	<string name="git_password_of">%s，密码或令牌</string>
+	<string name="git_sign_out">退出登录</string>
+	<string name="git_forget">忘记</string>
+	<string name="git_sign_out_title">要退出 %s 吗？</string>
+	<string name="git_sign_out_token">令牌将从本设备删除。在 %s 上它仍然有效，直到你也在那里删除它。\n\n你的仓库仍保留在这里。</string>
+	<string name="git_sign_out_password">密码或令牌将从本设备删除。在 %s 上它仍然有效，直到你在那里更改或删除它。\n\n你的仓库仍保留在这里。</string>
+	<string name="git_delete_key_title">要删除 %s 的密钥吗？</string>
+	<string name="git_delete_key_message">在 %s 上它仍然保留，直到你在那里移除。之后拉取和推送需要新密钥。\n\n你的仓库仍保留在这里。</string>
+	<string name="git_sign_ins_none">尚未保存任何内容。</string>
 </resources>

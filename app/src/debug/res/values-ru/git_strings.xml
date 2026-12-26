@@ -266,4 +266,18 @@
 	<string name="git_new_in">новый в «%s»</string>
 	<string name="git_deleted_in">удалён в «%s»</string>
 	<string name="git_renamed_in">переименован в «%s»</string>
+	<string name="git_sign_ins">Входы в Git</string>
+	<string name="git_signed_in_to">Выполнен вход</string>
+	<string name="git_keys_heading">SSH-ключи этого устройства</string>
+	<string name="git_hosts_heading">Известные SSH-хосты</string>
+	<string name="git_token_of">Токен от %s</string>
+	<string name="git_password_of">%s, пароль или токен</string>
+	<string name="git_sign_out">Выйти</string>
+	<string name="git_forget">Забыть</string>
+	<string name="git_sign_out_title">Выйти из %s?</string>
+	<string name="git_sign_out_token">Токен будет удалён с этого устройства. На %s он действует, пока вы не удалите его и там.\n\nВаши репозитории останутся здесь.</string>
+	<string name="git_sign_out_password">Пароль или токен будет удалён с этого устройства. На %s он действует, пока вы не измените или не удалите его там.\n\nВаши репозитории останутся здесь.</string>
+	<string name="git_delete_key_title">Удалить ключ для %s?</string>
+	<string name="git_delete_key_message">На %s он остаётся добавленным, пока вы не уберёте его там. Для pull и push тогда нужен новый ключ.\n\nВаши репозитории останутся здесь.</string>
+	<string name="git_sign_ins_none">Пока ничего не сохранено.</string>
 </resources>

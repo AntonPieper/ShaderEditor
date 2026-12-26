@@ -245,4 +245,18 @@
 	<string name="git_new_in">new in “%s”</string>
 	<string name="git_deleted_in">deleted in “%s”</string>
 	<string name="git_renamed_in">renamed in “%s”</string>
+	<string name="git_sign_ins">Git sign-ins</string>
+	<string name="git_signed_in_to">Signed in to</string>
+	<string name="git_keys_heading">SSH keys of this device</string>
+	<string name="git_hosts_heading">Known SSH hosts</string>
+	<string name="git_token_of">Token of %s</string>
+	<string name="git_password_of">%s, password or token</string>
+	<string name="git_sign_out">Sign out</string>
+	<string name="git_forget">Forget</string>
+	<string name="git_sign_out_title">Sign out of %s?</string>
+	<string name="git_sign_out_token">The token is deleted from this device. At %s it stays valid until you delete it there too.\n\nYour repositories stay here.</string>
+	<string name="git_sign_out_password">The password or token is deleted from this device. At %s it stays valid until you change or delete it there.\n\nYour repositories stay here.</string>
+	<string name="git_delete_key_title">Delete the key for %s?</string>
+	<string name="git_delete_key_message">At %s it stays entered until you remove it there. Pull and push need a new key then.\n\nYour repositories stay here.</string>
+	<string name="git_sign_ins_none">Nothing is kept yet.</string>
 </resources>
