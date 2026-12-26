@@ -123,7 +123,7 @@ final class SignInScreen {
 					? R.string.git_token_expired
 					: R.string.git_password_expired, forge);
 			case MAY_NOT_WRITE -> git.activity.getString(
-					R.string.git_token_read_only);
+					R.string.git_token_no_write, address.name());
 			case NOT_FOR_REPOSITORY -> git.activity.getString(
 					R.string.git_token_not_for, address.name());
 			default -> null;
@@ -138,8 +138,8 @@ final class SignInScreen {
 		if (mayNot() && !typed.other) {
 			text = at == Repo.Problem.MAY_NOT_WRITE
 					? git.activity.getString(address.gitHub()
-					? R.string.git_token_read_only_github
-					: R.string.git_token_read_only_how, forge)
+					? R.string.git_token_no_write_github
+					: R.string.git_token_no_write_how, forge)
 					: git.activity.getString(R.string.git_token_add,
 					address.folder(), forge);
 		} else if (at != Repo.Problem.EXPIRED) {

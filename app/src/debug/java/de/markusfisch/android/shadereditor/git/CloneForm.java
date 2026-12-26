@@ -37,6 +37,8 @@ final class CloneForm {
 	private String followed;
 	private Login held;
 	private Consumer<Login> given;
+	// While the form itself writes the address, which is nobody emptying it.
+	private boolean takingOut;
 
 	CloneForm(View view) {
 		this.view = view;
@@ -74,7 +76,9 @@ final class CloneForm {
 				if (taken.login() != null) {
 					hold(taken.login());
 				}
+				takingOut = true;
 				address.setText(taken.text());
+				takingOut = false;
 				address.setSelection(address.length());
 				return;
 			}
@@ -98,7 +102,7 @@ final class CloneForm {
 	// A token typed before its host belongs to the first host that is typed
 	// after it, and to none once the address is emptied.
 	private void bindHost() {
-		if (held == null || held.origin != null) {
+		if (takingOut || held == null || held.origin != null) {
 			return;
 		}
 		String text = address.getText().toString();

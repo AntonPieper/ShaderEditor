@@ -202,9 +202,9 @@
 	<string name="git_password_expired">%s does not take your password or token any more. It has expired or was deleted.</string>
 	<string name="git_no_push_title">No push to %s</string>
 	<string name="git_no_access_title">No access to %s</string>
-	<string name="git_token_read_only">Your token may only read this repository.</string>
-	<string name="git_token_read_only_github">Give it “Read and write” for “Contents” at %s. Nothing needs to be entered here afterwards.</string>
-	<string name="git_token_read_only_how">Allow it to write at %s. Nothing needs to be entered here afterwards.</string>
+	<string name="git_token_no_write">Your token may not write to %s, or was not given it.</string>
+	<string name="git_token_no_write_github">At %s, add the repository to it and give it “Read and write” for “Contents”. Nothing needs to be entered here afterwards.</string>
+	<string name="git_token_no_write_how">At %s, add the repository to it and allow it to write. Nothing needs to be entered here afterwards.</string>
 	<string name="git_token_not_for">Your token does not cover %s, or the repository does not exist.</string>
 	<string name="git_token_add">Add %1$s to your token at %2$s. Nothing needs to be entered here afterwards.</string>
 	<string name="git_sign_in_make_there">Create a token there, choose %s and paste it here.</string>

@@ -178,8 +178,9 @@ public class SignInScreenTest {
 
 		ask(Repo.Problem.MAY_NOT_WRITE, R.string.git_push, null);
 		assertEquals("No push to sky", title());
-		assertEquals("Your token may only read this repository.", problem());
-		assertTrue(how(), how().startsWith("Give it “Read and write”"));
+		assertEquals("Your token may not write to anna/sky, or was not given " +
+				"it.", problem());
+		assertTrue(how(), how().startsWith("At GitHub, add the repository"));
 		assertEquals("Change the token at GitHub", text(R.id.git_sign_in_page));
 		assertEquals(View.GONE, find(R.id.git_sign_in_secret_layout)
 				.getVisibility());
@@ -354,7 +355,26 @@ public class SignInScreenTest {
 		}
 	}
 
-	// Both buttons stay in view; the rest scrolls.
+	@Test
+	public void aNameTypedWithoutASchemeIsKept() throws Exception {
+		try (GitServer server = new GitServer(served, true)) {
+			Menu menu = new PopupMenu(activity, new View(activity)).getMenu();
+			first.addClone(menu);
+			menu.performIdentifierAction(R.string.git_clone_more, 0);
+			EditText address = find(R.id.git_address);
+			for (char c : "anna:good@".toCharArray()) {
+				address.getText().append(c);
+			}
+			address.getText().append(server.url("sky.git").substring(8));
+			server.tokens.put("good", "rw");
+			until("OK enabled", () -> confirm().isEnabled());
+			confirm().performClick();
+			until("the clone shown", () -> shown != null);
+			assertEquals("good", server.came.get(0));
+		}
+	}
+
+
 	@Test
 	@Config(qualifiers = "de-w360dp-h740dp", fontScale = 2f, sdk = 35)
 	public void atTwiceTheFontBothButtonsStayInView() throws Exception {

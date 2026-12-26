@@ -223,9 +223,9 @@
 	<string name="git_password_expired">%s більше не приймає ваш пароль або токен. Він прострочений або видалений.</string>
 	<string name="git_no_push_title">Push у %s неможливий</string>
 	<string name="git_no_access_title">Немає доступу до %s</string>
-	<string name="git_token_read_only">Вашому токену дозволено лише читати цей репозиторій.</string>
-	<string name="git_token_read_only_github">Дайте йому на %s право «Read and write» для «Contents». Тут потім нічого вводити не треба.</string>
-	<string name="git_token_read_only_how">Дозвольте йому запис на %s. Тут потім нічого вводити не треба.</string>
+	<string name="git_token_no_write">Вашому токену не дозволено запис у %s, або цей репозиторій йому не надано.</string>
+	<string name="git_token_no_write_github">Додайте на %s репозиторій до токена й дайте право «Read and write» для «Contents». Тут потім нічого вводити не треба.</string>
+	<string name="git_token_no_write_how">Додайте на %s репозиторій до токена й дозвольте запис. Тут потім нічого вводити не треба.</string>
 	<string name="git_token_not_for">Ваш токен не діє для %s, або репозиторію не існує.</string>
 	<string name="git_token_add">Додайте %1$s до свого токена на %2$s. Тут потім нічого вводити не треба.</string>
 	<string name="git_sign_in_make_there">Створіть там токен, виберіть %s і вставте його сюди.</string>

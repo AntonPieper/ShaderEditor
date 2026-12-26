@@ -39,7 +39,8 @@ public record Address(String url, String host, String path,
 	// long text of colons takes no longer.
 	private static final Pattern BARE = Pattern.compile(
 			"^\\s*()(?![a-zA-Z][a-zA-Z0-9+.-]*://)" +
-					"([^/\\s@:]*:[^/\\s]*|[^/\\s@:]+(?=@[^/:\\s]+/))@");
+					"([^/\\s@:]*:[^/\\s]*|[^/\\s@:]+(?=@[^/:\\s]+/)|" +
+					"[\\w-]{20,}(?=@[^/:\\s]+:\\d+/))@");
 	// A password before the host of an ssh:// address, which ssh takes none.
 	private static final Pattern IN_SSH =
 			Pattern.compile("(?i)\\b(ssh://[^/\\s@:]*):([^/\\s]*)@");
@@ -99,7 +100,8 @@ public record Address(String url, String host, String path,
 		int scheme = typed.indexOf("://");
 		int from = scheme < 0 ? 0 : scheme + 3;
 		String place = typed.substring(from).split("/", 2)[0];
-		if (TOKEN.matcher(place).matches()) {
+		// Alone, or before a host, where it may be a name too: not saved.
+		if (TOKEN.matcher(place.split("@", 2)[0]).matches()) {
 			return typed.substring(0, from);
 		}
 		int colon = place.indexOf(':');
@@ -114,8 +116,9 @@ public record Address(String url, String host, String path,
 		if (found.find()) {
 			String text = typed.substring(0, found.start()) +
 					typed.substring(found.end());
-			return new Taken(text, new Login(originOf(text, 0), "git",
-					decoded(found.group(1))));
+			String value = decoded(found.group(1));
+			return new Taken(text, value.isEmpty() ? null
+					: new Login(originOf(text, 0), "git", value));
 		}
 		found = SSH_USER.matcher(typed);
 		if (found.find()) {
