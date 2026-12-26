@@ -441,7 +441,8 @@ public class ExamplesTest {
 		boolean hasMain = new File(dir, "main.frag").isFile();
 		for (File file : files) {
 			String name = file.getName();
-			if (file.isDirectory()) {
+			// A library's passes run for who reads them, not by themselves.
+			if (file.isDirectory() && !name.equals("lib")) {
 				collect(file, prefix + name + "/", shaders);
 			} else if (name.endsWith(".frag") &&
 					(!hasMain || name.equals("main.frag"))) {
