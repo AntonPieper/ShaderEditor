@@ -26,8 +26,10 @@ examples/Touch & tilt/Meters/main.frag 2d7b40966d341dcf
 examples/Touch & tilt/Mirror/main.frag 8f7cfc6e3a92778e
 examples/Touch & tilt/Notifications/main.frag 89c89fd2b36e1c9b
 examples/Touch & tilt/Sound/main.frag a6847cc0c839d4d7
+examples/Touch & tilt/Spectrogram/main.frag 0e6d5b7bac7a2857
 examples/Touch & tilt/Tilt/main.frag 459a79f640e81403
 examples/Touch & tilt/Trails/main.frag d3148e59923f758d
+examples/Touch & tilt/Tunnel/main.frag a49da0ca79851448
 examples/Touch & tilt/Zen garden/main.frag 6a31770728de84e2
 examples/Wallpapers/Contours/main.frag 86afcdedfb6dffd0
 examples/Wallpapers/Horizon/main.frag 219aa85421cb8820
@@ -77,6 +79,29 @@ examples/Touch & tilt/Harp/harp.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Harp/heard.frag 714e4ae60d2cea9a
 examples/Touch & tilt/Harp/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Harp/strings.frag 714e4ae60d2cea9a
+examples/Touch & tilt/Spectrogram/History.frag f9e21f212288b706
+examples/Touch & tilt/Spectrogram/Scale.frag f6cd31152d2046cf
+examples/Touch & tilt/Spectrogram/lib/digits/digits.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Spectrogram/lib/fft/fft.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Spectrogram/lib/spectrum/beat.frag 8ffa71accb93b188
+examples/Touch & tilt/Spectrogram/lib/spectrum/fft-sound.frag 7e545ea7a714830d
+examples/Touch & tilt/Spectrogram/lib/spectrum/fft.frag 7e545ea7a714830d
+examples/Touch & tilt/Spectrogram/lib/spectrum/notes-sound.frag f96c27b860c23990
+examples/Touch & tilt/Spectrogram/lib/spectrum/notes.frag 50ba5f4ecc2581c3
+examples/Touch & tilt/Spectrogram/lib/spectrum/spectrum.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Spectrogram/lib/text/read.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Spectrogram/lib/text/text.glsl 7ae9aff8752cda74
+examples/Touch & tilt/Spectrogram/scale.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Tunnel/History.frag bee8b5cc8120355c
+examples/Touch & tilt/Tunnel/lib/fft/fft.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Tunnel/lib/spectrum/beat.frag 28257ee939d885c6
+examples/Touch & tilt/Tunnel/lib/spectrum/fft-sound.frag 90278840036641c7
+examples/Touch & tilt/Tunnel/lib/spectrum/fft.frag 90278840036641c7
+examples/Touch & tilt/Tunnel/lib/spectrum/notes-sound.frag 8a70841fb24bfc8f
+examples/Touch & tilt/Tunnel/lib/spectrum/notes.frag f069541facf93e5f
+examples/Touch & tilt/Tunnel/lib/spectrum/spectrum.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Tunnel/lib/text/read.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Tunnel/lib/text/text.glsl 4001a5ed9c6928cb
 examples/Touch & tilt/Zen garden/ask.frag b3ce9edb492d14f2
 examples/Touch & tilt/Zen garden/garden.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Zen garden/lib/noise/noise.glsl 4dbe9ec43f1f9075
