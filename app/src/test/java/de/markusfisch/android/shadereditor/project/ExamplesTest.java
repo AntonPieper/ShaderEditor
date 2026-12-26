@@ -137,7 +137,9 @@ public class ExamplesTest {
 				assertNotNull(copy.toString(), library);
 				List<String> files = new ArrayList<>(Arrays.asList(
 						library.list()));
-				files.remove("shader-project.json");
+				// As Add library copies it.
+				files.removeAll(List.of("shader-project.json", "main.frag",
+						"lib"));
 				assertEquals(copy.toString(), new HashSet<>(files),
 						new HashSet<>(Arrays.asList(copy.list())));
 				for (String name : files) {

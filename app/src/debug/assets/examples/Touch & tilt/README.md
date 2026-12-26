@@ -6,6 +6,8 @@
 - [Battery](Battery/) Plug in the charger; the level rises in pulses
 - [Clock](Clock/) Compare with the status bar; the hands agree
 - [Sound](Sound/) Make a sound; the ring swells (mic)
+- [Tunnel](Tunnel/) Play music and fly through its last seconds (mic)
+- [Spectrogram](Spectrogram/) Whistle; a thin line climbs with your tone (mic)
 - [Notifications](Notifications/) Get a message; a dot appears (needs access)
 - [Back camera](Back%20camera/) Turn the phone; the view stays upright (camera)
 - [Mirror](Mirror/) Raise your right hand; it is on the right (camera)
