@@ -137,6 +137,9 @@ public class NavigationDrawer implements ShaderList {
 		/** Open the shader of the database with id, which was not moved. */
 		void onOpenShader(long id);
 
+		/** See {@link FolderActions.Host#written}. */
+		void written(@NonNull Runnable then);
+
 		/** The drawer begins to open over what the editor shows. */
 		void onOpening();
 
@@ -387,6 +390,11 @@ public class NavigationDrawer implements ShaderList {
 							@Nullable Runnable undo,
 							@Nullable Runnable gone) {
 						NavigationDrawer.this.tell(message, undo, gone);
+					}
+
+					@Override
+					public void written(@NonNull Runnable then) {
+						host.written(then);
 					}
 				});
 		imageSheets = new ImageSheets(activity, host, folderActions,

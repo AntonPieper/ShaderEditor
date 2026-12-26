@@ -1,13 +1,18 @@
 // How loud each tone of a sound is, and when it beats.
 //
 // You need no theory: a pass of this library listens, and your shader reads
-// a row of pixels. It goes in as a sound, the microphone's; it comes out as
-// two textures. Read what you need:
+// a row of pixels. Read what you need:
 // - notes.frag, 540x1: from left to right 9 octaves, as on a piano.
-//   .r how loud that tone is now (0..1 for -100..0 decibels), .g the same
-//   falling slowly, .b how much louder than a frame ago.
+//   .r how loud that tone is now, .g the same falling slowly, .b how much
+//   louder than a frame ago.
 // - beat.frag, pixel 0 of 2x1: .r how loud, .g 1 on a beat and then falling,
-//   .b the loudest note of late, .a how many beats there were.
+//   .b the loudest note of late, .a a number that grows by 1 on each beat.
+// Loud is 0..1 for -100..0 decibels: 0 is no sound at all, the notes of a
+// quiet room lie around 0.2, those of music between 0.5 and 0.9.
+//
+// It listens to the microphone, or to what the phone plays, any app's music:
+// choose in Adjust, "Listen to", or write LISTEN_TO in fft.frag. Only the
+// one chosen is opened. For both Android asks for the microphone.
 //
 // The smallest use, bars of the notes:
 //     #version 300 es
@@ -135,7 +140,7 @@ vec4 note(sampler2D fft, sampler2D before, float x, float size, int rate, float 
 
 /// The pixel `x` of beat.frag, which has two. The first is for you: r how
 /// loud it is, g 1 on a beat and then falling, b the loudest note of late,
-/// a how many beats there were. The second is what it needs to remember.
+/// a grows by 1 on each beat. The second is what it needs to remember.
 vec4 beatOf(sampler2D notes, sampler2D before, int x, float timeDelta) {
 	vec4 was = texelFetch(before, ivec2(0), 0), kept = texelFetch(before, ivec2(1, 0), 0);
 	float most = 0.0, rise = 0.0, n = float(textureSize(notes, 0).x);
@@ -144,12 +149,15 @@ vec4 beatOf(sampler2D notes, sampler2D before, int x, float timeDelta) {
 		most = max(most, a.r);
 		if (a.r > max(was.b - 0.5, 0.2)) rise += a.b / 128.0;
 	}
+	// The loudest of late falls 4 decibels a second. In one frame that is less
+	// than a half float can hold, so it is saved up in kept.a.
+	float fall = kept.a + 0.04 * timeDelta, due = step(0.004, fall);
+	float peak = max(max(most, was.b - due * fall), 0.35);
 	// A beat: more notes rise at once than of late, and none was just now.
-	float peak = max(max(most, was.b - 0.04 * timeDelta), 0.35);
 	float since = kept.g + timeDelta;
 	bool beat = rise > 0.006 + 2.2 * kept.r && rise > kept.b && since > 0.2;
 	if (x == 1) {
-		return vec4(mix(kept.r, rise, 1.0 - exp(-timeDelta / 0.8)), beat ? 0.0 : min(since, 9.0), rise, 1.0);
+		return vec4(mix(kept.r, rise, 1.0 - exp(-timeDelta / 0.8)), beat ? 0.0 : min(since, 9.0), rise, fall - due * fall);
 	}
 	return vec4(mix(was.r, most, 1.0 - exp(-timeDelta / 0.08)),
 		beat ? 1.0 : was.g * exp(-timeDelta / 0.18), peak, mod(was.a + float(beat), 1024.0));

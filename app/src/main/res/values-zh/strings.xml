@@ -744,6 +744,17 @@
 	<string name="passes_on_change">变化时</string>
 	<string name="passes_showing">正在显示 %1$s</string>
 	<string name="passes_back_to_output">显示输出</string>
+	<string name="vertex_nan">%1$s 个含 NaN 或 ∞</string>
+	<string name="vertex_behind">%1$s 个 w ≤ 0</string>
+	<string name="vertex_depth">%1$s 个 |z| &gt; w</string>
+	<string name="vertex_outside">%1$s 个在画面外</string>
+	<string name="vertex_one_place">全部位于同一处</string>
+	<string name="vertex_captured">仅查看前 %1$s 个顶点（共 %2$s 个）</string>
+	<string name="vertex_hidden">未显示：%1$s</string>
+	<string name="vertex_refused">此设备无法查看该顶点着色器</string>
+	<string name="vertex_previous">上一个 %1$s</string>
+	<string name="vertex_next">下一个 %1$s</string>
+	<string name="vertex_mesh">%1$s 的网格</string>
 	<string name="passes_outputs">输出</string>
 	<string name="passes_error_line">第 %1$d 行有错误</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>
@@ -1409,6 +1420,7 @@
 	<string name="said_not_a_zip">它不是 ZIP 文件，或者是空的</string>
 	<string name="said_cut_off">文件被截断或已损坏：末尾没有列出已读取的 %1$s 个条目</string>
 	<string name="said_holds_no_files">其中没有文件</string>
+	<string name="said_state_not_kept">已保存的状态。手机空间可能已满。</string>
 	<string name="said_part_too_large">%1$s 太大</string>
 	<string name="said_not_removed_now">无法删除 %1$s：%2$s</string>
 	<string name="said_of_library_not_read">无法读取库中的 %1$s：%2$s</string>

@@ -829,6 +829,17 @@
 	<string name="passes_on_change">при зміні</string>
 	<string name="passes_showing">Показано %1$s</string>
 	<string name="passes_back_to_output">Показати результат</string>
+	<string name="vertex_nan">З NaN або ∞: %1$s</string>
+	<string name="vertex_behind">З w ≤ 0: %1$s</string>
+	<string name="vertex_depth">З |z| &gt; w: %1$s</string>
+	<string name="vertex_outside">Поза зображенням: %1$s</string>
+	<string name="vertex_one_place">Усі в одному місці</string>
+	<string name="vertex_captured">Переглядаються лише перші %1$s із %2$s вершин</string>
+	<string name="vertex_hidden">Не показано: %1$s</string>
+	<string name="vertex_refused">Цей пристрій не може показати цей вершинний шейдер</string>
+	<string name="vertex_previous">Попередній %1$s</string>
+	<string name="vertex_next">Наступний %1$s</string>
+	<string name="vertex_mesh">Сітка %1$s</string>
 	<string name="passes_outputs">Результати</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
 	<string name="passes_warning_line">попередження в рядку %1$d</string>
@@ -1539,6 +1550,7 @@
 	<string name="said_not_a_zip">це не ZIP-файл, або він порожній</string>
 	<string name="said_cut_off">файл обрізаний або пошкоджений: у його кінці не перелічено прочитані записи (%1$s)</string>
 	<string name="said_holds_no_files">у ньому немає файлів</string>
+	<string name="said_state_not_kept">збережений стан. Можливо, у телефоні немає місця.</string>
 	<string name="said_part_too_large">%1$s завеликий</string>
 	<string name="said_not_removed_now">не вдається видалити %1$s: %2$s</string>
 	<string name="said_of_library_not_read">не читається %1$s з бібліотеки: %2$s</string>

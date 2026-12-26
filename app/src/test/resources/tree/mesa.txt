@@ -1,17 +1,17 @@
 # Written by tools/tree/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/3D/Planet/main.frag#0 9f4f75588a0d2078 6d735f2a26002913 agrees
+case examples/3D/Planet/main.frag#0 1aeddb61fbd40e2c 7bbd1a4fe39f41ac agrees
 rename agrees
 case examples/3D/Planet/main.frag#1 d2047be7dfc347e3 49f58246c98786e6 agrees
 rename agrees
-case examples/3D/Planet/main.frag#2 0e47ad46b75b29e6 179b2325826c6bc7 agrees
+case examples/3D/Planet/main.frag#2 0c8c493e5459f068 affeba006112a442 agrees
 rename agrees
 case examples/3D/Shadow_box/main.frag#0 95d99a88d6646e0e 22aebd4ed6e0165a agrees
 rename agrees
 case examples/3D/Skybox/main.frag#0 33f2ba10f9a78fdc 2da9267a3c3c28b3 agrees
 rename agrees
-case examples/3D/Still_life/main.frag#0 e41f76d818c9d31e f3c9079b2ecce8dc agrees
+case examples/3D/Still_life/main.frag#0 ace23e937b6ad600 82f28dddcbbdad5b agrees
 rename agrees
-case examples/3D/Still_life/main.frag#1 fd742670ac025b2e f98ea431de4bcc3a agrees
+case examples/3D/Still_life/main.frag#1 6f212dea44a252b8 6935fcf5ef8b7a13 agrees
 rename agrees
 case examples/First_steps/GLES_3/main.frag#0 22a7a60aafe6d130 a415abafbd63cad4 agrees
 rename agrees
@@ -67,13 +67,9 @@ case examples/Touch_&_tilt/Battery/main.frag#0 621355b9ef9b3b14 a4d38a008bf2d8d8
 rename agrees
 case examples/Touch_&_tilt/Bloom/main.frag#0 3c644d6b037a15be 6ffa53a64f4c21e8 agrees
 rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#1 d879b5c16d7f2915 eac501fc9d9f8f29 agrees
+case examples/Touch_&_tilt/Bloom/main.frag#1 4de21909912c1302 f3672c6c1c4b32be agrees
 rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#2 ac074d7cc7a20c3b ad936bffceae6b48 agrees
-rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#3 170b5e9dc57cf9b3 f86b769daa00e0f5 agrees
-rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#4 6bddba9622bbe781 4e3215e0646140eb agrees
+case examples/Touch_&_tilt/Bloom/main.frag#2 a1aa674e210d61b1 9d899923f5389238 agrees
 rename agrees
 case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52 73164dce0de0cf71 agrees
 rename agrees

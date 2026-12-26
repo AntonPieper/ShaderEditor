@@ -27,7 +27,6 @@ import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
-import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -235,9 +234,8 @@ public class MoveAndAddTest {
 						: new File("app", bundled.getPath())), "spectrum");
 		LibraryAdding.Look look = LibraryAdding.look(store(), one,
 				manifest -> null, source);
-		String statement = MicrophoneNotes.notes("microphone");
-		adding.addInput("key", disk.project, one, look.home(), source,
-				MicrophoneNotes.asked(statement), statement);
+		adding.add("key", disk.project, one, look.home(), source,
+				List.of("notes.frag"), null);
 		run();
 		assertEquals("moved", told.get(told.size() - 1).split(" ")[0]);
 		assertTrue(text("One/main.frag").contains(

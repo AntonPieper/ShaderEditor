@@ -30,7 +30,6 @@ import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Preparation;
-import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
@@ -137,8 +136,6 @@ public class AddingLibraryTest {
 				told.add(message == R.string.library_added ? "added"
 						: message == R.string.library_was_there
 								? "was there " + args[0]
-						: message == R.string.nav_input_reads_already
-								? "reads already " + args[0]
 						: message == R.string.library_added_moved
 								? "added and moved " + args[1] + " to " + args[2]
 						: message == R.string.library_not_undone
@@ -200,6 +197,66 @@ public class AddingLibraryTest {
 		assertFalse(copied());
 	}
 
+	private void addPass(String... chosen) throws IOException {
+		Files.write(new File(libraries, "noise/soft.frag").toPath(),
+				"void main() {}\n".getBytes(StandardCharsets.UTF_8));
+		adding.add("key", disk.project, main, null,
+				LibraryAdding.Source.bundled(
+						new DirectoryProjectFiles(libraries), "noise"),
+				List.of(chosen), null);
+		run();
+	}
+
+	private static final String READ = "#pragma se input " +
+			"\"lib/noise/soft.frag\"\nuniform sampler2D soft;";
+
+	@Test
+	public void aPassChosenIsReadNotIncludedAndUndoTakesItBack()
+			throws IOException {
+		addPass("noise.glsl", "soft.frag");
+		String text = document(main).text().toString();
+		assertTrue(text, text.contains("#include <noise/noise.glsl>\n"));
+		assertTrue(text, text.contains(READ));
+		assertFalse(text, text.contains("#include <noise/soft.frag>"));
+		assertTrue(new File(root, "lib/noise/soft.frag").exists());
+		// Chosen again, it is there.
+		addPass("noise.glsl", "soft.frag");
+		assertEquals(text, document(main).text().toString());
+		undo.run();
+		run();
+		assertEquals(SHADER, document(main).text().toString());
+		assertFalse(copied());
+	}
+
+	@Test
+	public void aPassAloneTakesTheIncludeBeingTypedAway() throws IOException {
+		Document document = document(main);
+		document.replace(0, 0, Text.of("#include <no\n"));
+		document.select(12, 12);
+		addPass("soft.frag");
+		String text = document.text().toString();
+		assertTrue(text, text.contains(READ));
+		assertFalse(text, text.contains("#include"));
+		undo.run();
+		run();
+		assertEquals("#include <no\n" + SHADER, document.text().toString());
+		assertFalse(copied());
+	}
+
+	@Test
+	public void aChangedCopyWithoutThePassStaysAndNothingIsWritten()
+			throws IOException {
+		add();
+		run();
+		Files.write(new File(root, "lib/noise/noise.glsl").toPath(),
+				"float mine;\n".getBytes(StandardCharsets.UTF_8));
+		String text = document(main).text().toString();
+		addPass("soft.frag");
+		assertEquals("cannot add noise", told.get(told.size() - 1));
+		assertTrue(why, why.contains("lib/noise/soft.frag is not there"));
+		assertEquals(text, document(main).text().toString());
+	}
+
 	@Test
 	public void anEditInEitherDocumentKeepsAll() {
 		add();
@@ -245,7 +302,7 @@ public class AddingLibraryTest {
 		return at.isDirectory() ? at : new File("app/src/debug/assets/libraries");
 	}
 
-	private void notes(ProjectPath file, String word) {
+	private void notes(ProjectPath file, String pass) {
 		LibraryAdding.Home home;
 		try {
 			home = LibraryAdding.home(new DirectoryProjectFiles(root), file,
@@ -253,11 +310,10 @@ public class AddingLibraryTest {
 		} catch (LibraryAdding.Refused e) {
 			throw new AssertionError(e);
 		}
-		String statement = MicrophoneNotes.notes(word);
-		adding.addInput("key", disk.project, file, home,
+		adding.add("key", disk.project, file, home,
 				LibraryAdding.Source.bundled(
 						new DirectoryProjectFiles(bundled()), "spectrum"),
-				MicrophoneNotes.asked(statement), statement);
+				List.of(pass), null);
 	}
 
 	// The project with its lines builds, without a word of warning.
@@ -274,12 +330,12 @@ public class AddingLibraryTest {
 
 	@Test
 	public void notesAddsTheLibrariesAndOneUndoTakesAllBack() {
-		notes(main, "microphone");
+		notes(main, "notes.frag");
 		run();
 		assertEquals("added", told.get(told.size() - 1));
 		String text = document(main).text().toString();
 		assertTrue(text, text.contains(
-				"#pragma se input \"lib/spectrum/notes.frag\" filter=linear\n" +
+				"#pragma se input \"lib/spectrum/notes.frag\"\n" +
 						"uniform sampler2D notes;"));
 		assertTrue(new File(root, "lib/spectrum/fft.frag").isFile());
 		assertTrue(new File(root, "lib/fft/fft.glsl").isFile());
@@ -300,23 +356,22 @@ public class AddingLibraryTest {
 		Document document = document(main);
 		document.replace(0, document.text().length(), Text.of(
 				"#pragma se sound \"Song.frag\"\nvoid main() {}\n"));
-		notes(main, "sound");
+		notes(main, "notes-sound.frag");
 		run();
 		builds(main);
 	}
 
 	@Test
-	public void notesAskedAgainSaysWhereItIsRead() {
-		notes(main, "microphone");
+	public void notesAskedAgainAreThere() {
+		notes(main, "notes.frag");
 		run();
 		String text = document(main).text().toString();
-		notes(main, "microphone");
+		notes(main, "notes.frag");
 		run();
 		assertEquals(text, document(main).text().toString());
-		assertTrue(told.get(told.size() - 1),
-				told.get(told.size() - 1).startsWith("reads already "));
+		assertEquals("was there lib/spectrum", told.get(told.size() - 1));
 		// The notes of the sound are another pass of the same library.
-		notes(main, "sound");
+		notes(main, "notes-sound.frag");
 		run();
 		assertTrue(document(main).text().toString()
 				.contains("lib/spectrum/notes-sound.frag"));
@@ -338,7 +393,7 @@ public class AddingLibraryTest {
 		Document document = document(main);
 		document.replace(0, document.text().length(), Text.of(before));
 		builds(main);
-		notes(main, "microphone");
+		notes(main, "notes.frag");
 		run();
 		assertTrue(document.text().toString().contains("MicrophoneNotes.frag"));
 		assertTrue(document.text().toString()
@@ -353,7 +408,7 @@ public class AddingLibraryTest {
 		put("deep/er.frag", SHADER);
 		ProjectPath deep = ProjectPath.of("deep/er.frag");
 		loaded(deep);
-		notes(deep, "microphone");
+		notes(deep, "notes.frag");
 		run();
 		assertTrue(document(deep).text().toString()
 				.contains("\"../lib/spectrum/notes.frag\""));
@@ -367,7 +422,7 @@ public class AddingLibraryTest {
 			document.replace(0, document.text().length(), Text.of(version +
 					"precision mediump float;\n" +
 					"void main() {}\n"));
-			notes(main, "microphone");
+			notes(main, "notes.frag");
 			run();
 			builds(main);
 			assertTrue(document.text().toString().startsWith(version));

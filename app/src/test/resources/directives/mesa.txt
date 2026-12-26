@@ -1,10 +1,10 @@
 # Written by tools/directives/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/3D/Planet/main.frag#0 9f4f75588a0d2078
+case examples/3D/Planet/main.frag#0 1aeddb61fbd40e2c
 clean
-active 1-38,40-79
-inactive -
+active 1-31,33-51,55-73,75-105,107-130,132-140,142-145,147-148
+inactive 53
 off 0 0 0
-on 78 0
+on 139 0
 end
 case examples/3D/Planet/main.frag#1 d2047be7dfc347e3
 clean
@@ -13,12 +13,12 @@ inactive -
 off 0 0 0
 on 54 0
 end
-case examples/3D/Planet/main.frag#2 0e47ad46b75b29e6
+case examples/3D/Planet/main.frag#2 0c8c493e5459f068
 clean
-active 1-48,50-76,79-93,95-182
-inactive -
+active 1-41,45-63,65-91,94-108,110-197
+inactive 43
 off 0 0 0
-on 178 0
+on 190 0
 end
 case examples/3D/Shadow_box/main.frag#0 95d99a88d6646e0e
 clean
@@ -34,19 +34,19 @@ inactive 4
 off 0 0 0
 on 45 1
 end
-case examples/3D/Still_life/main.frag#0 e41f76d818c9d31e
+case examples/3D/Still_life/main.frag#0 ace23e937b6ad600
 clean
-active 0-2,6-41,43-73
-inactive 4
+active 0-2,6-33,35-52,55,57-75,77-107,109-132,134-142,144-146,148-149
+inactive 4,53
 off 0 0 0
-on 71 1
+on 139 1
 end
-case examples/3D/Still_life/main.frag#1 fd742670ac025b2e
+case examples/3D/Still_life/main.frag#1 6f212dea44a252b8
 clean
-active 0-2,6-47,50-64,66-90,92-131,133-152,154-235
-inactive 4
+active 0-2,6-33,36,38-56,58-89,91-101,103-147,149-181,183-209,212-226,228-302
+inactive 4,34
 off 0 0 0
-on 228 1
+on 290 1
 end
 case examples/First_steps/GLES_3/main.frag#0 22a7a60aafe6d130
 clean
@@ -237,33 +237,19 @@ inactive 4
 off 0 0 0
 on 143 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#1 d879b5c16d7f2915
+case examples/Touch_&_tilt/Bloom/main.frag#1 4de21909912c1302
 clean
-active 0-2,6-36
-inactive 4
+active 0-2,6-38,40-56,59,61-67,69-77,79-108,110-114
+inactive 4,57
 off 0 0 0
-on 35 1
+on 106 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#2 ac074d7cc7a20c3b
+case examples/Touch_&_tilt/Bloom/main.frag#2 a1aa674e210d61b1
 clean
-active 0-2,6-46
-inactive 4
+active 0-2,6-39,42-56,58-73,76,78-84,86-103
+inactive 4,74
 off 0 0 0
-on 45 1
-end
-case examples/Touch_&_tilt/Bloom/main.frag#3 170b5e9dc57cf9b3
-clean
-active 0-2,6-46
-inactive 4
-off 0 0 0
-on 45 1
-end
-case examples/Touch_&_tilt/Bloom/main.frag#4 6bddba9622bbe781
-clean
-active 0-2,6-44,47-61,63-83
-inactive 4
-off 0 0 0
-on 79 1
+on 95 1
 end
 case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52
 clean

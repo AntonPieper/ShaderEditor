@@ -46,6 +46,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -62,7 +63,6 @@ import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
-import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -840,12 +840,12 @@ public final class LibraryScreen implements ShaderScreen {
 			String key = files.key();
 			if (key == null) {
 				return;
-			} else if (MicrophoneNotes.asked(name) == null) {
+			} else if (!LibraryAdding.isBundled(name)) {
 				libraryPicking.pick(key, name);
 			} else if (files.file() != null && files.file().isReadOnly()) {
 				tellReadOnly(files.file(), R.string.file_read_only_add);
 			} else {
-				libraryPicking.notes(key, name);
+				libraryPicking.addPass(key, name);
 			}
 		});
 		shaderManager.setOnNothingSharedListener(this::nothingCame);
@@ -2115,6 +2115,11 @@ public final class LibraryScreen implements ShaderScreen {
 	private NavigationDrawer createDrawer() {
 		return new NavigationDrawer(activity, holds, frame.shaders(),
 				new NavigationDrawer.Host() {
+					@Override
+					public void written(@NonNull Runnable then) {
+						LibraryScreen.this.written(then);
+					}
+
 					@Override
 					public void onOpenedRead() {
 						frame.openedChanged();
