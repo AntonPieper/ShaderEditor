@@ -11,6 +11,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.HostDirective.Draw;
+import de.markusfisch.android.shadereditor.project.HostDirective.Mode;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -27,6 +28,8 @@ final class VertexLook {
 	// and stands still meanwhile.
 	private static final int MAX_BYTES = 8 << 20;
 	private static final int MAX_VERTICES = 1 << 18;
+	// The largest copy whose places are handed out to be marked.
+	private static final int MAX_COPY = 1024;
 	private static final long READ_NS = 1000000000L;
 
 	@NonNull
@@ -52,6 +55,21 @@ final class VertexLook {
 	private boolean unread;
 	private long readAt;
 	private int chosen = -1;
+
+	// The pass that is looked at for the vertex shader file: the first that
+	// has it, or -1.
+	static int passOf(@NonNull RenderPlan plan, @NonNull PassSchedule schedule,
+			@Nullable ProjectPath file) {
+		for (int i = 0; file != null && i < plan.passes().size(); ++i) {
+			var vertex = plan.programs().get(plan.passes().get(i).program())
+					.vertex();
+			if (vertex != null && file.equals(vertex.file()) &&
+					schedule.hasTarget(i)) {
+				return i;
+			}
+		}
+		return -1;
+	}
 
 	// Says in facts() where it cannot be made.
 	VertexLook(
@@ -182,18 +200,23 @@ final class VertexLook {
 
 	// The net over the whole screen; width is the pass's, whose pixels its
 	// points are of. Refused, the picture stays.
-	void show(int surfaceWidth, int surfaceHeight, int width) {
+	void show(int surfaceWidth, int surfaceHeight, int width,
+			@NonNull float[] view) {
 		if (capture != null) {
-			net.draw(surfaceWidth, surfaceHeight, width, held);
+			net.draw(surfaceWidth, surfaceHeight, width, held, view);
 		}
 	}
 
 	// What to tell a watcher now, or null for nothing new: facts are read
 	// at most once a second, but at once for a newly chosen vertex and when
 	// no frame follows. all: tell what there is, new or not.
+	// pick asks for the vertex nearest to {x, y, radiusX, radiusY} in place
+	// of chosen; none near chooses none.
 	@Nullable
-	VertexFacts facts(long now, int chosen, boolean last, boolean all) {
-		if (!(held && chosen != this.chosen) && !(unread && (last ||
+	VertexFacts facts(long now, int chosen, @Nullable float[] pick,
+			boolean last, boolean all) {
+		if (!(held && (chosen != this.chosen || pick != null)) &&
+				!(unread && (last ||
 				facts == null || capture == null ||
 				now - readAt >= READ_NS))) {
 			return all ? facts : null;
@@ -207,13 +230,64 @@ final class VertexLook {
 			int copy = device.copyBuffer(buffer, size);
 			var bytes = device.mapBuffer(copy, size);
 			if (bytes != null) {
-				facts = facts(bytes.order(ByteOrder.nativeOrder()), file,
-						draw, records, stride, outs, hidden, chosen);
+				bytes.order(ByteOrder.nativeOrder());
+				if (pick != null) {
+					this.chosen = chosen = nearest(bytes, records, stride,
+							pick);
+				}
+				facts = facts(bytes, file, draw, records, stride, outs, hidden,
+						chosen);
 				device.unmapBuffer(copy);
 			}
 			device.deleteReadBuffer(copy);
 		}
 		return facts;
+	}
+
+	// The vertex nearest to pick among those in front of the camera, or -1;
+	// of two at one place the later, which lies on top.
+	static int nearest(@NonNull ByteBuffer data, int records, int stride,
+			@NonNull float[] pick) {
+		int best = -1;
+		float closest = 1f;
+		for (int i = 0; i < records; ++i) {
+			int at = i * stride * 4;
+			float w = data.getFloat(at + 12);
+			if (!(w > 0)) {
+				continue;
+			}
+			float x = (data.getFloat(at) / w - pick[0]) / pick[2];
+			float y = (data.getFloat(at + 4) / w - pick[1]) / pick[3];
+			float distance = x * x + y * y;
+			if (distance <= closest) {
+				closest = distance;
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	// x and y over w of every vertex of the copy of chosen.
+	@NonNull
+	private static float[] copyOf(@NonNull ByteBuffer data,
+			@NonNull Draw draw, int records, int stride, int chosen) {
+		int n = draw.vertices();
+		if (draw.mode() == Mode.POINTS || n > MAX_COPY) {
+			return new float[0];
+		}
+		int start = chosen - chosen % n;
+		var copy = new float[2 * Math.min(n, records - start)];
+		for (int i = 0; i < copy.length / 2; ++i) {
+			int at = (start + i) * stride * 4;
+			float w = data.getFloat(at + 12);
+			float x = data.getFloat(at) / w;
+			float y = data.getFloat(at + 4) / w;
+			boolean drawn = w > 0 && Math.abs(x) <= Float.MAX_VALUE &&
+					Math.abs(y) <= Float.MAX_VALUE;
+			copy[2 * i] = drawn ? x : Float.NaN;
+			copy[2 * i + 1] = drawn ? y : Float.NaN;
+		}
+		return copy;
 	}
 
 	@NonNull
@@ -273,7 +347,8 @@ final class VertexLook {
 				}
 				values.add(new VertexFacts.Value(out.name(), out.type(), read));
 			}
-			vertex = new VertexFacts.Vertex(chosen, values);
+			vertex = new VertexFacts.Vertex(chosen, values,
+					copyOf(data, draw, records, stride, chosen));
 		}
 		return new VertexFacts(file, false, draw.vertices(), draw.copies(),
 				records, count[0], count[1], count[2], count[3], first,

@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -99,6 +100,10 @@ public final class LibrarySheet {
 			for (String function : include.functions()) {
 				functions.append(functions.length() > 0 ? " " : "\n")
 						.append(function).append("()");
+			}
+			if (LibraryAdding.isPass(include.file())) {
+				functions.append("\nuniform sampler2D ")
+						.append(InsertTexture.name("", include.file()));
 			}
 			box.setText(include.file() + functions);
 			box.setChecked(include.file().equals(look.entry()));

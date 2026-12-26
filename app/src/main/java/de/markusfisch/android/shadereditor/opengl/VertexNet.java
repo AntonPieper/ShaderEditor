@@ -26,8 +26,10 @@ final class VertexNet {
 			layout(location = 1) in float size;
 			uniform float scale;
 			uniform float largest;
+			uniform vec3 view;
 			void main() {
-				gl_Position = vec4(position.xy, 0.0, position.w);
+				gl_Position = vec4(position.xy * view.x + view.yz * position.w,
+						0.0, position.w);
 				gl_PointSize = clamp(size * scale, 1.0, largest);
 			}
 			""";
@@ -110,8 +112,9 @@ final class VertexNet {
 
 	// Onto the screen, black where nothing is; captured false draws only
 	// that. passWidth is of the picture whose pixels a point's size is in.
+	// view is {scale, x, y}: where in the screen the picture lies.
 	void draw(int surfaceWidth, int surfaceHeight, int passWidth,
-			boolean captured) {
+			boolean captured, @NonNull float[] view) {
 		boolean draws = captured && flat != null && mix != null &&
 				prepare(surfaceWidth, surfaceHeight);
 		device.bindFramebuffer(draws ? target : null);
@@ -122,7 +125,8 @@ final class VertexNet {
 		}
 		device.useProgram(flat);
 		device.uniform1f(device.getUniformLocation(flat, "scale"),
-				surfaceWidth / (float) Math.max(1, passWidth));
+				view[0] * surfaceWidth / (float) Math.max(1, passWidth));
+		device.uniform3fv(device.getUniformLocation(flat, "view"), 1, view);
 		device.uniform1f(device.getUniformLocation(flat, "largest"),
 				device.getMaxPointSize());
 		int tint = device.getUniformLocation(flat, "tint");

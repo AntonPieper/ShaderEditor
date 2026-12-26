@@ -41,8 +41,15 @@ public record VertexFacts(
 		boolean onePlace,
 		@NonNull List<String> hidden,
 		@Nullable Vertex chosen) {
-	/** number is the index among all. */
-	public record Vertex(int number, @NonNull List<Value> values) {
+	/**
+	 * number is the index among all. copy holds x and y over w of each
+	 * vertex of its copy, NaN where GL draws none; it is empty for a copy
+	 * too large to hand out, or one of points.
+	 */
+	public record Vertex(
+			int number,
+			@NonNull List<Value> values,
+			@NonNull float[] copy) {
 	}
 
 	/** values in GL's order, of a matrix by columns. */

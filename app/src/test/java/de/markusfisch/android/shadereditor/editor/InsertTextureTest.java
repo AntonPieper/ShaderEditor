@@ -4,10 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
-
 import org.junit.Test;
 
+import de.markusfisch.android.shadereditor.fragment.UniformMicrophonePageFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
@@ -25,7 +24,7 @@ public class InsertTextureTest {
 				"#pragma se input microphone filter=linear\n" +
 				"uniform highp sampler2D samples;\n";
 		assertEquals(2, InsertTexture.readAlready(NOTES, text, edited));
-		assertEquals(5, InsertTexture.readAlready(MicrophoneNotes.samples("microphone"),
+		assertEquals(5, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("microphone"),
 				text, edited));
 		// The same file by another way to it, and not another file.
 		assertEquals(2, InsertTexture.readAlready("#pragma se input " +
@@ -35,7 +34,7 @@ public class InsertTextureTest {
 				"\"MicrophoneNotes 2.frag\"\nuniform sampler2D a;", text,
 				edited));
 		// A comment reads nothing.
-		assertEquals(0, InsertTexture.readAlready(MicrophoneNotes.samples("microphone"),
+		assertEquals(0, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("microphone"),
 				"// #pragma se input microphone\n", edited));
 		assertEquals(0, InsertTexture.readAlready("uniform float time;",
 				text, edited));
@@ -44,8 +43,8 @@ public class InsertTextureTest {
 	@Test
 	public void onlyAWordNeedsNoFile() {
 		assertTrue(InsertTexture.readsAWord(
-				MicrophoneNotes.samples("microphone")));
-		assertTrue(InsertTexture.readsAWord(MicrophoneNotes.samples("sound")));
+				UniformMicrophonePageFragment.samples("microphone")));
+		assertTrue(InsertTexture.readsAWord(UniformMicrophonePageFragment.samples("sound")));
 		assertFalse(InsertTexture.readsAWord(
 				"#pragma se input \"noise.png\"\nuniform sampler2D a;"));
 	}

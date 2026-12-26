@@ -394,6 +394,21 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	@Override
+	public void lookAtVertex(int index) {
+		shaderView.lookAtVertex(index);
+	}
+
+	@Override
+	public void pickVertex(float x, float y, float radiusX, float radiusY) {
+		shaderView.pickVertex(x, y, radiusX, radiusY);
+	}
+
+	@Override
+	public void setLookView(float scale, float x, float y) {
+		shaderView.setLookView(scale, x, y);
+	}
+
+	@Override
 	public void showPass(@Nullable ProjectPath file) {
 		shaderView.showPass(file);
 	}
