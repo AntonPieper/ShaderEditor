@@ -69,9 +69,11 @@ public final class MoveNote {
 		for (Long id : moved.keySet()) {
 			ProjectPath was = moved(id);
 			ProjectPath now = was != null ? move.moved(was) : null;
-			// One deleted stays noted: it was moved all the same.
-			if (now != null && !now.equals(was)) {
-				lines.append(MOVED + "\t" + id + "\t" + now + "\n");
+			// One deleted stays noted, as it was moved all the same, but
+			// with no path: a new file of its name is not that shader.
+			if (was != null && !was.equals(now)) {
+				lines.append(MOVED + "\t" + id + "\t" +
+						(now != null ? now : "") + "\n");
 			}
 		}
 		return lines.length() == 0 || write(lines.toString());
@@ -129,9 +131,15 @@ public final class MoveNote {
 		return whole < 0;
 	}
 
+	/** Whether the database shader id was moved, whatever became of it. */
+	public synchronized boolean wasMoved(long id) {
+		return moved.containsKey(id);
+	}
+
 	/**
 	 * Return the file the database shader id was moved to, by its path
-	 * now as far as renames were followed, or null when it is not moved.
+	 * now as far as renames were followed, or null when it is not moved
+	 * or the file was deleted.
 	 */
 	public synchronized ProjectPath moved(long id) {
 		String name = moved.get(id);

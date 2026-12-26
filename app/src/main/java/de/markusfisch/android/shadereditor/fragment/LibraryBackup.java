@@ -535,7 +535,7 @@ public final class LibraryBackup {
 			int unmoved = 0;
 			for (DataRecords.ShaderRow row :
 					database.shader.getShaderRows()) {
-				unmoved += note.moved(row.id()) == null ? 1 : 0;
+				unmoved += note.wasMoved(row.id()) ? 0 : 1;
 			}
 			return new Exported(written, id != null
 					? sessions.unsaved(id).size()
