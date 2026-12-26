@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.git;
 
 import android.content.Context;
 import android.app.Activity;
+import android.os.Bundle;
 import android.text.format.Formatter;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -31,29 +32,23 @@ import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
  * The sheet Merge: whose file it shall be where both sides changed it, and
- * the commit. It keeps nothing: what is decided stands in the repository.
+ * the commit. What is decided stands in the repository; only who commits, as
+ * far as typed, is kept over the end of the process.
  */
 @RequiresApi(26)
 final class MergeSheet {
-	private static final class Merging {
-		final String path;
+	private static final class Merging extends WhoCommits {
 		final AtomicBoolean keeping = new AtomicBoolean();
 		// Null until it is read first.
 		Merge.Look look;
 		volatile String message = "";
-		String name = "";
-		String mail = "";
-		boolean asksWho;
 		int shown = PAGE;
 		boolean names;
 		String problem;
 		// Something is read or written: nothing can be changed.
 		boolean busy;
-		// The sheet was closed meanwhile.
-		boolean closed;
-
 		Merging(String path) {
-			this.path = path;
+			super(path);
 		}
 	}
 
@@ -65,9 +60,12 @@ final class MergeSheet {
 	// So many files are listed at first; more on demand.
 	private static final int PAGE = 20;
 	private static final int MORE = 100;
+	private static final String STATE = "git-merge";
 
 	// It belongs to the process, so it goes on over a new screen.
 	private static Merging merging;
+	// What an ended process kept, until its sheet stands again.
+	private static Bundle ended;
 
 	private final DrawerGit git;
 	BottomSheetDialog dialog;
@@ -75,6 +73,7 @@ final class MergeSheet {
 
 	MergeSheet(DrawerGit git) {
 		this.git = git;
+		WhoCommits.keep(git, STATE, () -> merging, kept -> ended = kept);
 	}
 
 	private static MergeSheet shownBy() {
@@ -116,9 +115,7 @@ final class MergeSheet {
 		merging = merge;
 		run(merge, null, folder -> Merge.look(folder), look -> {
 			merge.message = merge.look.message();
-			merge.name = merge.look.author().name();
-			merge.mail = merge.look.author().mail();
-			merge.asksWho = !merge.look.author().known();
+			merge.found(merge.look.author());
 			// What an ended process left was made whole.
 			lookAgain(begun ? merge : null);
 		});
@@ -230,6 +227,13 @@ final class MergeSheet {
 
 	/** Show the merge that is open, where the sheet is. */
 	void show() {
+		if (ended != null) {
+			Bundle kept = ended;
+			ended = null;
+			start(WhoCommits.path(kept));
+			merging.typed(kept);
+			return;
+		}
 		Merging merge = merging;
 		if (merge == null || merge.look == null || merge.closed) {
 			return;

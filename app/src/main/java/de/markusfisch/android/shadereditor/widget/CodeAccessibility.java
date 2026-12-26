@@ -90,11 +90,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		pages = new DocReader(view);
 	}
 
-	// The node of a code without rendered comments has no children.
+	// The node of a code without rendered comments or a button has no
+	// children.
 	@Override
 	public AccessibilityNodeProvider getAccessibilityNodeProvider(
 			@NonNull View host) {
-		return view.docs().isEmpty() ? null : pages.provider();
+		return view.docs().isEmpty() && view.saidButton() == null ? null
+				: pages.provider();
 	}
 
 	boolean hovers(MotionEvent event) {

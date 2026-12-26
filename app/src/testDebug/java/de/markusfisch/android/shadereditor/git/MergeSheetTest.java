@@ -8,6 +8,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.DialogInterface;
+import android.os.Bundle;
 import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -27,6 +28,7 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPausedLooper;
 
@@ -63,6 +65,7 @@ public class MergeSheetTest {
 	@Rule
 	public final TemporaryFolder temporary = new TemporaryFolder();
 
+	private ActivityController<AppCompatActivity> controller;
 	private AppCompatActivity activity;
 	private DrawerGit git;
 	private ProjectHolds holds;
@@ -109,9 +112,14 @@ public class MergeSheetTest {
 	}
 
 	private void open() {
-		var controller = screens.build(AppCompatActivity.class);
+		open(null);
+	}
+
+	private void open(Bundle state) {
+		controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
-		activity = controller.setup().get();
+		activity = (state == null ? controller.setup() : controller.setup(state))
+				.get();
 		Projects projects = new Projects(activity);
 		shared = new ProjectHolds.Shared(projects, 0);
 		holds = new ProjectHolds(shared);
@@ -272,6 +280,25 @@ public class MergeSheetTest {
 		said("Merged: 2 commits to push", null);
 		assertEquals("ben", last(here).getAuthorIdent().getName());
 		assertEquals("ben", Changes.author().name());
+	}
+
+	@Test
+	public void whoWasTypedOutlastsTheProcess() throws Exception {
+		Changes.keep(new Changes.Author("", ""));
+		git.pull.start("sky");
+		until(() -> git.merge.dialog != null);
+		((TextView) view(R.id.git_name)).setText("ben");
+		((TextView) view(R.id.git_mail)).setText("ben@");
+
+		Bundle state = new Bundle();
+		controller.saveInstanceState(state);
+		leave();
+		EndedProcess.end();
+		open(state);
+
+		until(() -> git.merge.dialog != null);
+		assertEquals("ben", text(R.id.git_name));
+		assertEquals("ben@", text(R.id.git_mail));
 	}
 
 	// Closed while it commits, only the message is left to say why not.

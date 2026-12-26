@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.format.DateUtils;
 import android.text.format.Formatter;
 
 import androidx.annotation.NonNull;
@@ -318,9 +317,8 @@ public final class ShaderStates {
 
 	@Nullable
 	private String when(long written) {
-		return written == 0 ? null : DateUtils.getRelativeTimeSpanString(
-				written, System.currentTimeMillis(),
-				DateUtils.MINUTE_IN_MILLIS).toString();
+		return written == 0 ? null : ChangeTimes.ago(activity, written,
+				System.currentTimeMillis()).toString();
 	}
 
 	@Nullable
