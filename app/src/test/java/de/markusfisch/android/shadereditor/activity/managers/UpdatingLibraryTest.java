@@ -273,12 +273,12 @@ public class UpdatingLibraryTest {
 		chosen.apply(compared.take(), false);
 		run();
 		assertTrue(disk.stored(mine.toString()).contains("LIB_NOISE"));
-		assertTrue(disk.stored(manifest.toString())
+		assertTrue(disk.project.document(manifest).text().toString()
 				.contains("shadereditor/noise@2"));
 		undo.run();
 		run();
 		assertEquals(wrote, disk.stored(mine.toString()));
-		assertTrue(disk.stored(manifest.toString())
+		assertTrue(disk.project.document(manifest).text().toString()
 				.contains("shadereditor/noise@1"));
 	}
 
