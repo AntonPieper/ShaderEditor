@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.git;
 
 import android.content.Context;
 import android.app.Activity;
+import android.os.Bundle;
 import android.text.format.Formatter;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -31,7 +32,8 @@ import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
  * The sheet Merge: whose file it shall be where both sides changed it, and
- * the commit. It keeps nothing: what is decided stands in the repository.
+ * the commit. What is decided stands in the repository; only who commits, as
+ * far as typed, is kept over the end of the process.
  */
 @RequiresApi(26)
 final class MergeSheet {
@@ -65,9 +67,15 @@ final class MergeSheet {
 	// So many files are listed at first; more on demand.
 	private static final int PAGE = 20;
 	private static final int MORE = 100;
+	private static final String STATE = "git-merge";
+	private static final String PATH = "path";
+	private static final String NAME = "name";
+	private static final String MAIL = "mail";
 
 	// It belongs to the process, so it goes on over a new screen.
 	private static Merging merging;
+	// What an ended process kept, until its sheet stands again.
+	private static Bundle ended;
 
 	private final DrawerGit git;
 	BottomSheetDialog dialog;
@@ -75,6 +83,32 @@ final class MergeSheet {
 
 	MergeSheet(DrawerGit git) {
 		this.git = git;
+		git.keep(STATE, state -> {
+			String path = state.getString(PATH);
+			if (path != null && git.has(path)) {
+				ended = state;
+			}
+		}, MergeSheet::save);
+	}
+
+	// Name and address, where they were asked for and typed.
+	private static Bundle save() {
+		Bundle state = new Bundle();
+		Merging merge = merging;
+		if (merge == null || merge.closed) {
+			return state;
+		}
+		Changes.Author author = merge.look == null
+				? new Changes.Author("", "")
+				: merge.look.author();
+		if ((merge.look == null || merge.asksWho) &&
+				!(merge.name.equals(author.name()) &&
+						merge.mail.equals(author.mail()))) {
+			state.putString(PATH, merge.path);
+			state.putString(NAME, merge.name);
+			state.putString(MAIL, merge.mail);
+		}
+		return state;
 	}
 
 	private static MergeSheet shownBy() {
@@ -116,9 +150,13 @@ final class MergeSheet {
 		merging = merge;
 		run(merge, null, folder -> Merge.look(folder), look -> {
 			merge.message = merge.look.message();
-			merge.name = merge.look.author().name();
-			merge.mail = merge.look.author().mail();
 			merge.asksWho = !merge.look.author().known();
+			// What an ended process had typed stays.
+			if (!merge.asksWho ||
+					merge.name.isEmpty() && merge.mail.isEmpty()) {
+				merge.name = merge.look.author().name();
+				merge.mail = merge.look.author().mail();
+			}
 			// What an ended process left was made whole.
 			lookAgain(begun ? merge : null);
 		});
@@ -230,6 +268,14 @@ final class MergeSheet {
 
 	/** Show the merge that is open, where the sheet is. */
 	void show() {
+		if (ended != null) {
+			Bundle kept = ended;
+			ended = null;
+			start(kept.getString(PATH));
+			merging.name = kept.getString(NAME);
+			merging.mail = kept.getString(MAIL);
+			return;
+		}
 		Merging merge = merging;
 		if (merge == null || merge.look == null || merge.closed) {
 			return;
