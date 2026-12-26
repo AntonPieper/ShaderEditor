@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import android.app.Activity;
 import android.graphics.Color;
 import android.text.format.DateFormat;
 import android.text.format.DateUtils;
@@ -249,13 +250,13 @@ final class CommitsPage {
 
 	// Who committed, when, and whether it is here only.
 	private String by(History.Entry entry) {
-		String by = entry.author() + " · " + time(entry.time());
+		String by = entry.author() + " · " + time(git.activity, entry.time());
 		return entry.pushed() ? by
 				: by + " · " + git.activity.getString(R.string.git_not_pushed_mark);
 	}
 
 	// Today and yesterday with the time, else the day.
-	private String time(long time) {
+	static String time(Activity activity, long time) {
 		Calendar then = Calendar.getInstance();
 		then.setTimeInMillis(time);
 		Calendar day = Calendar.getInstance();
@@ -264,14 +265,14 @@ final class CommitsPage {
 			if (day.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
 					day.get(Calendar.DAY_OF_YEAR) ==
 							then.get(Calendar.DAY_OF_YEAR)) {
-				return git.activity.getString(text, DateFormat.getTimeFormat(
-						git.activity).format(new Date(time)));
+				return activity.getString(text, DateFormat.getTimeFormat(
+						activity).format(new Date(time)));
 			}
 			day.add(Calendar.DAY_OF_YEAR, -1);
 		}
 		boolean thisYear = then.get(Calendar.YEAR) ==
 				Calendar.getInstance().get(Calendar.YEAR);
-		return DateUtils.formatDateTime(git.activity, time,
+		return DateUtils.formatDateTime(activity, time,
 				DateUtils.FORMAT_SHOW_DATE | (thisYear
 						? DateUtils.FORMAT_NO_YEAR
 						: DateUtils.FORMAT_SHOW_YEAR));

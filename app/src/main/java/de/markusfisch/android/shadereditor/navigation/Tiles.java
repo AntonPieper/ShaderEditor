@@ -83,7 +83,8 @@ public final class Tiles {
 			if (item.tile()) {
 				arranged.add(item);
 				continue;
-			} else if (item.row() == null || Explore.isLine(item.row())) {
+			} else if (item.row() == null || Explore.isLine(item.row()) ||
+					WordLine.isLine(item.row())) {
 				// A heading, or the row of a place, stands where it is.
 				arranged.addAll(rows);
 				rows.clear();

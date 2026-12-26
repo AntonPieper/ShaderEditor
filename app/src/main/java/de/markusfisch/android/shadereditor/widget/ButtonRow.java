@@ -24,6 +24,8 @@ public final class ButtonRow extends LinearLayout {
 	private View field;
 	private boolean stacks = true;
 	private int wanted;
+	// The width the field may shrink to before the row stacks, or 0.
+	private int shrinks;
 
 	public ButtonRow(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
@@ -37,6 +39,17 @@ public final class ButtonRow extends LinearLayout {
 			if (((LayoutParams) getChildAt(i).getLayoutParams()).weight > 0) {
 				field = getChildAt(i);
 			}
+		}
+	}
+
+	/**
+	 * The field, a text on one line that is cut where it is long, needs no
+	 * more than width px before the buttons go below; 0 for all it says.
+	 */
+	public void setShrinks(int width) {
+		if (shrinks != width) {
+			shrinks = width;
+			requestLayout();
 		}
 	}
 
@@ -96,6 +109,8 @@ public final class ButtonRow extends LinearLayout {
 			LayoutParams params = (LayoutParams) child.getLayoutParams();
 			width += (child instanceof TextInputLayout input
 					? hintWidth(input.getEditText())
+					: child == field && shrinks > 0
+					? Math.min(shrinks, child.getMeasuredWidth())
 					: child.getMeasuredWidth()) + params.leftMargin +
 					params.rightMargin;
 		}

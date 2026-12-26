@@ -57,6 +57,9 @@ public class PublishScreenTest {
 	public final Screens screens = new Screens();
 
 	@Rule
+	public final FreshLines lines = new FreshLines();
+
+	@Rule
 	public final TemporaryFolder temporary = new TemporaryFolder();
 
 	@Rule
@@ -76,14 +79,6 @@ public class PublishScreenTest {
 	public void open() throws Exception {
 		ReflectionHelpers.setStaticField(CommitSheet.class, "committing", null);
 		ReflectionHelpers.setStaticField(PublishScreen.class, "last", null);
-		// What was read for the folder of the test before, and what was
-		// still being read when it ended.
-		for (String map : List.of("KNOWN", "COUNTS", "COUNTING")) {
-			((java.util.Map<?, ?>) ReflectionHelpers.getStaticField(
-					RepoLines.class, map)).clear();
-		}
-		((java.util.Set<?>) ReflectionHelpers.getStaticField(RepoLines.class,
-				"READING")).clear();
 		FS.DETECTED.setUserHome(temporary.getRoot());
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);

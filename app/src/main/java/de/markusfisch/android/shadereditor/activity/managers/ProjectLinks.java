@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
@@ -23,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -156,6 +159,9 @@ final class ProjectLinks implements FileLinks {
 	private final List<OpenProject.Renamed> renames = new ArrayList<>();
 	@NonNull
 	private final Context context;
+	// Listed once, when a line first asks.
+	@Nullable
+	private List<String> sensors;
 	@NonNull
 	private final ProjectHolds holds;
 	@NonNull
@@ -303,6 +309,23 @@ final class ProjectLinks implements FileLinks {
 			throw new IllegalStateException("No file shown");
 		}
 		return file;
+	}
+
+	@NonNull
+	@Override
+	public List<String> sensors() {
+		if (sensors == null) {
+			var manager = (SensorManager) context.getSystemService(
+					Context.SENSOR_SERVICE);
+			var types = new TreeSet<String>();
+			if (manager != null) {
+				for (var sensor : manager.getSensorList(Sensor.TYPE_ALL)) {
+					types.add(sensor.getStringType());
+				}
+			}
+			sensors = new ArrayList<>(types);
+		}
+		return sensors;
 	}
 
 	@Override

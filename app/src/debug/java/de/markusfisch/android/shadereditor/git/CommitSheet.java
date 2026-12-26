@@ -50,6 +50,8 @@ final class CommitSheet {
 	// A commit being prepared or made.
 	private static final class Committing {
 		final String path;
+		// The branch to change to once it is committed, or null.
+		String then;
 		final AtomicBoolean keeping = new AtomicBoolean();
 		// The files left out, by path.
 		final Set<String> out = new HashSet<>();
@@ -151,10 +153,16 @@ final class CommitSheet {
 	}
 
 	void start(String repository) {
+		start(repository, null);
+	}
+
+	/** As {@link #start}; committed, the change to branch then follows. */
+	void start(String repository, String then) {
 		if (committing != null) {
 			return;
 		}
 		committing = new Committing(repository);
+		committing.then = then;
 		// Undo would take the message typed with it.
 		git.publish.forgetUndo();
 		Message.letGo();
@@ -180,6 +188,16 @@ final class CommitSheet {
 				git.projects.<Object>onLibrary(files -> {
 					try {
 						boolean finished = Repo.finish(folder);
+						String to = Branches.pending(folder);
+						Branches.Changed cut = Branches.finish(folder);
+						if (!cut.done()) {
+							return failure(cut.inTheWay().isEmpty()
+									? git.activity.getString(
+											R.string.git_branch_would_lose)
+									: git.activity.getString(
+											R.string.git_switch_cut,
+											cut.inTheWay().get(0), to));
+						}
 						return new Read(Changes.look(folder, unsaved),
 								Changes.author(), Changes.draft(folder),
 								finished);
@@ -612,7 +630,9 @@ final class CommitSheet {
 				: View.ACCESSIBILITY_LIVE_REGION_NONE);
 		button.setText(commit.commits
 				? R.string.git_committing
-				: R.string.git_commit);
+				: commit.then != null
+						? R.string.git_commit_change
+						: R.string.git_commit);
 	}
 
 	private void save(Committing commit, Row row) {
@@ -675,6 +695,10 @@ final class CommitSheet {
 			if (failure == null) {
 				end(commit, git.activity.getString(R.string.git_committed,
 						Changes.title(message)));
+				CommitSheet after = shownBy();
+				if (commit.then != null && after != null) {
+					after.git.branches.change(commit.path, commit.then);
+				}
 			} else if (commit.closed) {
 				end(commit, reason(failure));
 			} else if (failure.problem == Repo.Problem.CHANGED) {

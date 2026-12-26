@@ -480,6 +480,7 @@
 	<string name="nav_reading">Читання папки…</string>
 	<string name="nav_search_close">Закрити пошук</string>
 	<string name="nav_search_folders">Папки</string>
+	<string name="nav_words">Слова</string>
 	<string name="nav_searching">Пошук триває…</string>
 	<string name="nav_search_stopped">Пошук зупинено</string>
 	<string name="search_none">Нічого не знайдено за запитом «%1$s»</string>
@@ -702,6 +703,7 @@
 	<string name="docs_microphone_kind">Джерело входу</string>
 	<string name="docs_microphone">Останні 2048 відліків мікрофона в одному рядку, найновіший справа, від -1 до 1, однаково в червоному й зеленому. Запис іде, лише якщо його читає прохід.</string>
 	<string name="docs_playback">Останні 2048 відліків того, що відтворює телефон, з усіх застосунків, в одному ряду, найновіші праворуч, від -1 до 1, однаково в червоному й зеленому. Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
+	<string name="docs_touches">Дотики з минулого малювання цього файлу, останній наприкінці: x і y у пікселях, z 4 × палець + що (0 забрано, 1 з\'являється, 2 на місці, 3 зникає), w секунди від попереднього рядка. Тип датчика Android, наприклад android.sensor.gyroscope, дає натомість x, y, z. Кількість -1 означає, що в пристрої його немає.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, який створює звук цього шейдера. Кожен його піксель — один відлік від -1 до 1, червоний для лівого каналу, зелений для правого: int n = soundSample + int(gl_FragCoord.x). Звуку немає, доки ви його не ввімкнете. Як вхід: 2048 останніх почутих відліків, найновіший праворуч, зі звуком і без.</string>
 	<string name="docs_previous_kind">Яку картинку читає вхід</string>
@@ -833,12 +835,14 @@
 	<string name="vertex_behind">З w ≤ 0: %1$s</string>
 	<string name="vertex_depth">З |z| &gt; w: %1$s</string>
 	<string name="vertex_outside">Поза зображенням: %1$s</string>
+	<string name="vertex_inside">Усе в межах зображення</string>
 	<string name="vertex_one_place">Усі в одному місці</string>
 	<string name="vertex_captured">Переглядаються лише перші %1$s із %2$s вершин</string>
 	<string name="vertex_hidden">Не показано: %1$s</string>
 	<string name="vertex_refused">Цей пристрій не може показати цей вершинний шейдер</string>
 	<string name="vertex_previous">Попередній %1$s</string>
 	<string name="vertex_next">Наступний %1$s</string>
+	<string name="vertex_tap">Торкніться точки на зображенні</string>
 	<string name="vertex_mesh">Сітка %1$s</string>
 	<string name="passes_outputs">Результати</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
@@ -876,7 +880,7 @@
 	<string name="playback_why">Цей шейдер показує те, що відтворює телефон. Для цього Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
 	<string name="passes_sound">Звук</string>
 	<string name="microphone_notes">Ноти</string>
-	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, окремим проходом</string>
+	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, з бібліотеки spectrum</string>
 	<string name="microphone_samples">Відліки</string>
 	<string name="microphone_samples_rationale">Останні 2048 відліків звуку, як вони є</string>
 	<string name="passes_read_by">Хто читає</string>
@@ -1649,7 +1653,12 @@
 	<string name="said_no_command">#pragma se потрібна команда: напишіть #pragma se input, pass, output, loop, control, draw, sound або ask</string>
 	<string name="said_unknown_command">Невідома команда se %1$s, є лише #pragma se input, pass, output, loop, control, draw, sound і ask</string>
 	<string name="said_path_unclosed">У шляху немає закривальної лапки</string>
-	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s, %4$s і %5$s; файл пишіть у лапках, \"%1$s\"</string>
+	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s, %4$s, %5$s і %6$s або тип датчика, наприклад android.sensor.gyroscope; файл пишіть у лапках, \"%1$s\"</string>
+	<string name="said_axes">axes=%1$s: напишіть два з %2$s</string>
+	<string name="said_write_as_vec4">напишіть так: uniform vec4 name[32];</string>
+	<string name="said_asks_vec4">#pragma se input %1$s потребує в наступному рядку uniform vec4, а не \'%2$s\'</string>
+	<string name="said_builtin_name">%1$s — назва вбудованої uniform-змінної, назвіть цю інакше</string>
+	<string name="said_no_sensor">Тут немає датчика %1$s: %2$s дорівнює -1</string>
 	<string name="said_one_row">%1$s= не стосується %2$s: його відліки в цьому кадрі — один ряд; приберіть це</string>
 	<string name="said_filter_both">filter задає min і mag разом, напишіть або filter=..., або min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input потрібен шлях або параметр, наприклад #pragma se input \"assets/noise.png\"</string>
@@ -1703,9 +1712,9 @@
 	<string name="said_write_path">Неприпустимий шлях %1$s, напишіть у подвійних лапках, наприклад \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se не можна переносити через \\, напишіть директиву в один рядок</string>
 	<string name="said_no_block_comment">У рядку з директивою блокові коментарі заборонені, використовуйте // в кінці</string>
-	<string name="said_not_in_include">Директиви заборонені в підключуваних файлах (підключено з %1$s), пишіть їх у шейдері, що підключає цей файл, а семплери передавайте параметрами</string>
+	<string name="said_not_in_include">З директив хоста в підключуваних файлах дозволені лише se input і se control (підключено з %1$s), цю напишіть у шейдері, що підключає файл</string>
 	<string name="said_not_in_conditional">Директиви заборонені всередині #if, #ifdef і #ifndef, винесіть з умовного блоку%1$s</string>
-	<string name="said_or_control_guard">\u0020(control може стояти в include guard підключуваного файлу)</string>
+	<string name="said_or_guard">\u0020(input або control може стояти в include guard підключуваного файлу)</string>
 	<string name="said_or_above_out">\u0020або прямо над її out-змінною</string>
 	<string name="said_not_ascii">Символ %1$s (U+%2$s) поза коментарем читається як пробіл: компілятори шейдерів читають лише ASCII; замініть його</string>
 	<string name="said_not_ascii_joined">Символ %1$s (U+%2$s) поза коментарем пропускається, щоб рядок продовжився після зворотної косої риски: компілятори шейдерів читають лише ASCII; замініть його</string>
