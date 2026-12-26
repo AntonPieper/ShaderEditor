@@ -1724,18 +1724,20 @@ public class OverviewPageTest {
 	@Test
 	public void aShaderRenamedBeforeItRunsHasItsPicture()
 			throws IOException {
-		start(3);
+		// A .glsl is run or not by what is in it.
+		start(2);
+		shader(new File(library, "s2.glsl"));
 		keep("s0.frag", 5);
-		keep("s2.frag", 7);
+		keep("s2.glsl", 7);
 		open("s0.frag");
-		openFiles().open(openFiles().key(), ProjectPath.of("s2.frag"), false);
-		Screens.untilJust("shown", () -> ProjectPath.of("s2.frag").equals(
+		openFiles().open(openFiles().key(), ProjectPath.of("s2.glsl"), false);
+		Screens.untilJust("shown", () -> ProjectPath.of("s2.glsl").equals(
 				openFiles().file().getPath()));
 		assertEquals(ProjectPath.of("s0.frag"),
 				openFiles().file().getProject().running());
 		var follows = new CountDownLatch(1);
 		try {
-			rename("s2.frag", "renamed.frag", follows);
+			rename("s2.glsl", "renamed.glsl", follows);
 			readPictures();
 		} finally {
 			follows.countDown();

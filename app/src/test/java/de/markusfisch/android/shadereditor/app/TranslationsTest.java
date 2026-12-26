@@ -42,7 +42,7 @@ public class TranslationsTest {
 			"icon_vector", "icon_call", "icon_fold", "passes_time",
 			"git_commits_of"),
 			"de", Set.of(
-			"app_name", "code", "faq", "details", "shader",
+			"app_name", "code", "faq", "details", "shader", "language_text",
 			"sample_electric_fade_name", "sample_game_of_life_name",
 			"nav_community", "nav_in_folder", "nav_name", "nav_new_shader",
 			"nav_update",
