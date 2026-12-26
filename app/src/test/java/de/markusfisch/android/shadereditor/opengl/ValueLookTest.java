@@ -104,7 +104,7 @@ public class ValueLookTest extends StateFixture {
 		now += SECOND;
 		frame();
 		assertEquals(1f, device.captureUniforms.get("fingersCount")[0], 0f);
-		assertEquals(3f, device.captureUniforms.get("fingers")[0], 0f);
+		assertEquals(3f, device.captureUniforms.get("fingers[0]")[0], 0f);
 	}
 
 	@Test
