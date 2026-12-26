@@ -38,10 +38,11 @@ public class ValueWayTest extends StateFixture {
 	private static final String VERT = lines(
 			"#version 300 es",
 			"#pragma se draw triangle_strip vertices=2 copies=2 blend=mix",
+			"uniform float time;",
 			"void main() {",
 			"	float bend = float(gl_VertexID);",
 			"	float along = bend;",
-			"	gl_Position = vec4(bend, along, 0.0, 1.0);",
+			"	gl_Position = vec4(bend, along, time, 1.0);",
 			"}");
 	private static final String FRAG = lines(
 			"#version 300 es",
@@ -53,7 +54,6 @@ public class ValueWayTest extends StateFixture {
 	public final Screens screens = new Screens();
 
 	private CodeView code;
-	private Document document;
 
 	@Before
 	public void open() throws Exception {
@@ -82,9 +82,8 @@ public class ValueWayTest extends StateFixture {
 				ClassParameter.from(ProjectPath.class, path("Way/main.vert")),
 				ClassParameter.from(boolean.class, false));
 		code = find(root, CodeView.class);
-		Screens.until("the vertex shader is open", () -> (document =
-				ReflectionHelpers.getField(code, "document")) != null &&
-				document.text().toString().contains("bend") &&
+		Screens.until("the vertex shader is open", () -> document() != null &&
+				document().text().toString().contains("bend") &&
 				engine.passes() != null);
 	}
 
@@ -102,9 +101,14 @@ public class ValueWayTest extends StateFixture {
 		return null;
 	}
 
+	// The screen may give the editor another one for the same file.
+	private Document document() {
+		return ReflectionHelpers.getField(code, "document");
+	}
+
 	private void select(String word) {
-		int at = document.text().toString().indexOf(word);
-		document.select(at, at + word.length());
+		int at = document().text().toString().indexOf(word);
+		document().select(at, at + word.length());
 	}
 
 	private void answered() {
@@ -119,15 +123,21 @@ public class ValueWayTest extends StateFixture {
 		return String.join("|", text).replace('\u00a0', ' ');
 	}
 
+	private View valueButton() {
+		var card = ShadowDialog.getLatestDialog();
+		return card != null ? card.findViewById(R.id.docs_value) : null;
+	}
+
+	// The card knows the name once the text is read, and offers its value
+	// once the text is the one built.
 	private void askOnTheCard() {
-		select("bend");
-		ReflectionHelpers.callInstanceMethod(code, "lookUpSelection");
-		Screens.until("the card is there",
-				() -> ShadowDialog.getLatestDialog() != null);
-		View value = ShadowDialog.getLatestDialog()
-				.findViewById(R.id.docs_value);
-		assertEquals(View.VISIBLE, value.getVisibility());
-		value.performClick();
+		Screens.untilOnClock("the card offers the value", () -> {
+			select("bend");
+			ReflectionHelpers.callInstanceMethod(code, "lookUpSelection");
+			return valueButton() != null &&
+					valueButton().getVisibility() == View.VISIBLE;
+		});
+		valueButton().performClick();
 	}
 
 	@Test
@@ -138,7 +148,7 @@ public class ValueWayTest extends StateFixture {
 		answered();
 		assertEquals("bend = 1.5000|gl_VertexID 1 \u00b7 gl_InstanceID 1|" +
 				"All vertices: 0 to 1.5000", row());
-		assertEquals(3, (int) ReflectionHelpers.callInstanceMethod(
+		assertEquals(4, (int) ReflectionHelpers.callInstanceMethod(
 				ReflectionHelpers.getField(code, "row"), "line"));
 	}
 
@@ -146,8 +156,8 @@ public class ValueWayTest extends StateFixture {
 	public void theRowGoesToTheNextNameAndItsValueAlone() {
 		askOnTheCard();
 		// Before the first has answered.
-		int along = document.text().toString().indexOf("along");
-		document.select(along, along);
+		int along = document().text().toString().indexOf("along");
+		document().select(along, along);
 		answered();
 		assertTrue(row(), row().startsWith("along = 0|"));
 	}
@@ -158,7 +168,7 @@ public class ValueWayTest extends StateFixture {
 		answered();
 		int asked = device.captures.size();
 		assertTrue(asked > 0);
-		document.replace(0, 0, Text.of(" "));
+		document().replace(0, 0, Text.of(" "));
 		assertEquals("", row());
 		answered();
 		answered();

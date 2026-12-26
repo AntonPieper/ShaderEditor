@@ -480,18 +480,19 @@ public record ValueProbe(String text, String expression, boolean called) {
 			return false;
 		}
 
-		// Whether a function of that name has an out parameter.
+		// Whether a function of that name has an out parameter: neither word
+		// stands in a body.
 		private boolean writes(int function) {
 			for (var other : tree.pieces) {
-				for (int c = 0; c < other.nodes.size; ++c) {
-					int by = other.nodes.kind[c] == Nodes.PARAMETER
-							? Math.max(enclosing(other.nodes, c, Nodes.FUNCTION),
-							enclosing(other.nodes, c, Nodes.PROTOTYPE)) : -1;
-					if (by >= 0 && nameOf(other, by) == function &&
-							(has(other.tokens, other.nodes.first[c],
-									other.nodes.end[c], Words.OUT) ||
-									has(other.tokens, other.nodes.first[c],
-											other.nodes.end[c], Words.INOUT))) {
+				var nodes = other.nodes;
+				for (int c = 0; c < nodes.size; ++c) {
+					if ((nodes.kind[c] == Nodes.FUNCTION ||
+							nodes.kind[c] == Nodes.PROTOTYPE) &&
+							nameOf(other, c) == function &&
+							(has(other.tokens, nodes.first[c], nodes.end[c],
+									Words.OUT) || has(other.tokens,
+									nodes.first[c], nodes.end[c],
+									Words.INOUT))) {
 						return true;
 					}
 				}
