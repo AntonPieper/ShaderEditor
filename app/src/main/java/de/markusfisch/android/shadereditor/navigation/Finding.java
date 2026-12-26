@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -146,6 +147,9 @@ public final class Finding {
 	private final Map<String, Set<String>> tags = new HashMap<>();
 	private int joined;
 	private int joinedFor;
+	// And those of the shaders of somebody else, by root and path, which are
+	// given with them.
+	private final Map<String, Set<String>> theirs = new HashMap<>();
 	// Which of the names of a tag is the reader's (TagWords.language).
 	private int language;
 	// What the tags that the words asked last match are called, by the
@@ -219,13 +223,17 @@ public final class Finding {
 
 	/**
 	 * Takes a shader of somebody else, listed with those of root as row:
-	 * who made it, and what they say of it.
+	 * who made it, what they say of it, and its tags.
 	 */
-	public void add(Root root, Row row, String author, String said) {
+	public void add(Root root, Row row, String author, String said,
+			Collection<String> words) {
 		String path = author + "/" + row.name();
 		found.add(new Found(root, null, path, row, null));
 		if (!said.isEmpty()) {
 			says.put(root.key() + path, said);
+		}
+		if (!words.isEmpty()) {
+			theirs.put(root.key() + path, new LinkedHashSet<>(words));
 		}
 	}
 
@@ -237,6 +245,7 @@ public final class Finding {
 				kept.add(entry);
 			} else {
 				says.remove(root.key() + entry.path);
+				theirs.remove(root.key() + entry.path);
 			}
 		}
 		found.clear();
@@ -518,7 +527,8 @@ public final class Finding {
 
 	// The names of the tags of the shader with key that word matches.
 	private List<String> tagsOf(String key, String word) {
-		Set<String> has = tags.get(key);
+		Set<String> has = tags.containsKey(key)
+				? tags.get(key) : theirs.get(key);
 		Map<String, String> matches = matched.get(word);
 		if (has == null || matches == null) {
 			return List.of();
@@ -578,6 +588,9 @@ public final class Finding {
 		matched.clear();
 		Set<String> all = new HashSet<>();
 		for (Set<String> words : tags.values()) {
+			all.addAll(words);
+		}
+		for (Set<String> words : theirs.values()) {
 			all.addAll(words);
 		}
 		List<String> wanted = new ArrayList<>(typed);
@@ -915,8 +928,9 @@ public final class Finding {
 		if (entry.other != null) {
 			Row other = entry.other;
 			String said = says.get(root.key() + entry.path);
-			return said == null ? other : other.with(
-					other.picture().with(said, null), said);
+			String why = because(root.key() + entry.path, said);
+			return why == null ? other : other.with(
+					other.picture().with(why, null), why);
 		}
 		String key = root.key() + entry.path;
 		Shot picture = before.containsKey(key)
