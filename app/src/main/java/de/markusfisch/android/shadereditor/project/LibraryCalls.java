@@ -386,11 +386,12 @@ public final class LibraryCalls {
 		}
 	}
 
-	// The names text declares outside of functions.
+	// The names text declares outside of functions, of what may only be there
+	// in GLSL ES 3.00 too.
 	private static List<String> outline(String text) {
 		List<String> names = new ArrayList<>();
 		for (Knowledge.Symbol symbol : GlslKnowledge.outline(
-				ShaderTree.read(text), text, new int[0])) {
+				ShaderTree.readIn(text, 300), text, new int[0])) {
 			names.add(symbol.name());
 		}
 		return names;

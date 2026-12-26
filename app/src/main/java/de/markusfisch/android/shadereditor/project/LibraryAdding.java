@@ -310,9 +310,10 @@ public final class LibraryAdding {
 			if (text == null) {
 				continue;
 			}
+			// In 3.00, so that what only that has is told too.
 			Set<String> functions = new LinkedHashSet<>();
 			for (Knowledge.Symbol symbol : GlslKnowledge.outline(
-					ShaderTree.read(text), text, new int[0])) {
+					ShaderTree.readIn(text, 300), text, new int[0])) {
 				if (symbol.kind() == Knowledge.Kind.FUNCTION) {
 					functions.add(symbol.name());
 				}

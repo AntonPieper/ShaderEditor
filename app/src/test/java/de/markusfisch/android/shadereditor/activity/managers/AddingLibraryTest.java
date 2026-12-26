@@ -517,6 +517,10 @@ public class AddingLibraryTest {
 								one.file())) {
 							ticked.add(one.file());
 						}
+						// The sheet names what it has.
+						assertTrue(name + "/" + one.file(),
+								LibraryAdding.isPass(one.file()) ||
+										!one.functions().isEmpty());
 					}
 				} catch (LibraryAdding.Refused e) {
 					throw new AssertionError(name, e);
