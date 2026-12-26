@@ -23,8 +23,8 @@ final class KeepLook {
 			int location, @NonNull Format format,
 			@NonNull GlTexture2D texture, int level, int width, int height) {
 		// As it is read back.
-		private int size() {
-			return width * height * 4 * ShaderState.step(format);
+		private long size() {
+			return (long) width * height * 4 * ShaderState.step(format);
 		}
 
 		// As it is kept.
@@ -36,6 +36,9 @@ final class KeepLook {
 
 	// Pixels one frame takes out: under a millisecond on a slow phone.
 	private static final int SLICE = 1 << 16;
+	// Most bytes the GPU holds for a look, as it gives four numbers a pixel
+	// of every format: what needs more is read by now() only.
+	private static final int MOST = 1 << 26;
 
 	@NonNull
 	private final GlDevice device;
@@ -62,15 +65,20 @@ final class KeepLook {
 		return buffer != 0;
 	}
 
-	void begin(@NonNull List<Part> parts, @NonNull Keep keep) {
-		size = 0;
+	// False where it cannot.
+	boolean begin(@NonNull List<Part> parts, @NonNull Keep keep) {
+		long all = 0;
 		for (var part : parts) {
-			size += part.size();
+			all += part.size();
 		}
-		if (size == 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+		if (all == 0) {
+			return true;
+		}
+		if (all > MOST || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
 			// See GlDevice.copiesTexels().
-			return;
+			return false;
 		}
+		size = (int) all;
 		this.parts = parts;
 		this.keep = keep;
 		number = keep.nextLook();
@@ -82,30 +90,38 @@ final class KeepLook {
 			device.copyTexels(part.texture, part.level, part.width,
 					part.height, ShaderState.layout(part.format),
 					ShaderState.type(part.format), buffer, offset);
-			offset += part.size();
+			offset += (int) part.size();
 		}
 		fence = device.createFence();
+		return true;
 	}
 
-	// Once a frame while it is busy.
-	void step() {
+	// Once a frame while it is busy. False when it came to nothing.
+	boolean step() {
 		if (fence != 0) {
 			if (!device.hasPassed(fence)) {
-				return;
+				return true;
 			}
 			device.deleteFence(fence);
 			fence = 0;
 			mapped = device.mapBuffer(buffer, size);
 			if (mapped == null) {
 				drop();
-				return;
+				return false;
 			}
 			mapped.order(ByteOrder.nativeOrder());
 		}
 		for (int left = SLICE; left > 0 && at < parts.size(); ) {
 			var part = parts.get(at);
 			if (texels == null) {
-				var all = new byte[part.length()];
+				byte[] all;
+				try {
+					all = new byte[part.length()];
+				} catch (OutOfMemoryError e) {
+					// The next look may have the room.
+					drop();
+					return false;
+				}
 				found.put(part.name, all);
 				texels = ByteBuffer.wrap(all).order(ByteOrder.nativeOrder());
 			}
@@ -120,13 +136,15 @@ final class KeepLook {
 			}
 		}
 		if (at < parts.size()) {
-			return;
+			return true;
 		}
 		mapped = null;
-		if (device.unmapBuffer(buffer)) {
+		boolean whole = device.unmapBuffer(buffer);
+		if (whole) {
 			keep.take(number, era, found, false);
 		}
 		drop();
+		return whole;
 	}
 
 	// The same at once, waiting for the GPU but for what pasts, read of the

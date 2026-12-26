@@ -19,6 +19,9 @@ public class KeepLineTest {
 		assertSaid("same size on every screen", "scale=0.5", "keep=yes",
 				SELF);
 		assertSaid("would keep 64 MB", "size=4096x4096", "keep=yes", SELF);
+		// With its levels.
+		assertSaid("would keep 22 MB", "size=2048x2048 levels=12",
+				"keep=yes", SELF);
 		assertSaid("no effect because nothing reads", "size=8x4", "keep=yes",
 				"");
 		assertSaid("write keep=yes or remove it", "size=8x4", "keep=no",

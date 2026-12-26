@@ -367,6 +367,8 @@ public final class ShaderEngine {
 	// last, and whether anything came since that may have changed it, so a
 	// picture that rests is not drawn for looking alone.
 	private final KeepLook look;
+	// Of the builds made since one drew.
+	private final Set<Keep> asked = new HashSet<>();
 	private long looked;
 	// GL thread. What was told of it last.
 	@Nullable
@@ -1040,10 +1042,15 @@ public final class ShaderEngine {
 				!Objects.equals(keepTold, build.keepProblem())) {
 			report(revision, diagnostics());
 		}
-		var keep = build.keep();
-		if (keep != null && keep.isNeeded() && making == null &&
-				shaders.next() == null && !build.needsFrame()) {
-			keep.done();
+		if (making == null && shaders.next() == null && !build.needsFrame()) {
+			// Also what builds that never drew asked for.
+			for (var keep : asked) {
+				keep.done();
+			}
+			asked.clear();
+			if (build.keep() != null && build.keep().isNeeded()) {
+				build.keep().done();
+			}
 		}
 		var state = kept;
 		if (state != null && goOn(state, build, revision, builtins, now)) {
@@ -1209,12 +1216,16 @@ public final class ShaderEngine {
 		if (keep == null) {
 			return;
 		} else if (look.isBusy()) {
-			look.step();
+			if (!look.step()) {
+				build.missedKept();
+			}
 		} else if (build.drewKept() && now - looked >= keep.pause() &&
 				canLook()) {
 			looked = now;
 			stirred = false;
-			look.begin(build.looksAt(), keep);
+			if (!look.begin(build.looksAt(), keep)) {
+				build.missedKept();
+			}
 		}
 	}
 
@@ -1700,7 +1711,8 @@ public final class ShaderEngine {
 				});
 		errors.addAll(targetErrors);
 		if (drawing != null && (ready ? !drawing.handsOnKept(next)
-				: !shaders.nextIsSamePicture())) {
+				: (next.hasFailed() || next.isComplete()) &&
+						!shaders.nextIsSamePicture())) {
 			lookNow(drawing, null, drawing.keep() == next.keep());
 		}
 		if (!ready) {
@@ -1861,6 +1873,7 @@ public final class ShaderEngine {
 		}
 		if (build.keep() != null) {
 			build.keep().setOnProblem(this::requestRender);
+			asked.add(build.keep());
 		}
 		shaders.built(revision, build);
 		build.loadTextures(renderRequester);

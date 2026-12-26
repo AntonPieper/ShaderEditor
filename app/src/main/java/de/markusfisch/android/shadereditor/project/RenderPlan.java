@@ -263,8 +263,11 @@ public record RenderPlan(
 			for (int at = 0; at < Integer.SIZE; ++at) {
 				if ((locations & 1 << at) != 0) {
 					Format format = source.format(at);
-					bytes += (long) size.width * size.height *
-							format.channels * format.bits / 8;
+					for (int i = 0; i < target.levels(size); ++i) {
+						Size level = size.level(i);
+						bytes += (long) level.width * level.height *
+								format.channels * format.bits / 8;
+					}
 				}
 			}
 			// Up, as 16.5 is not at most 16.

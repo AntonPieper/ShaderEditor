@@ -394,6 +394,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (before != null && before.keep == keep && before.hasTargets()) {
 			toLoad.removeAll(before.keptNames());
 		}
+		keep.need();
+	}
+
+	// GL thread. What looksAt() gave was not read.
+	void missedKept() {
+		drewKept = true;
 	}
 
 	@Nullable

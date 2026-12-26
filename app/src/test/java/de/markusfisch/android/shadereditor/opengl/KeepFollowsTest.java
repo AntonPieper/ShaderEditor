@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.opengl;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -83,8 +84,8 @@ public class KeepFollowsTest {
 		settle();
 		var shader = ProjectPath.of(path);
 		var store = projects().kept(project.id());
-		var value = store.read(shader).values().get(path + "\n 2x2 RGBA8");
-		return value != null ? store.bytes(shader, value) : null;
+		var value = store.read(store.open(shader)).values().get(path + "\n 2x2 RGBA8");
+		return value != null ? store.bytes(store.open(shader), value) : null;
 	}
 
 	@Test(timeout = 60000)
@@ -112,6 +113,59 @@ public class KeepFollowsTest {
 		project.restore(undos.get(0), moved -> done[0] = true);
 		until("it is back", () -> done[0]);
 		assertArrayEquals(NEW, kept("Sun/main.frag"));
+	}
+
+	@Test(timeout = 60000)
+	public void aQuickUndoOfADeletionKeepsThePainting()
+			throws Exception {
+		assertArrayEquals(OLD, kept("Sun/main.frag"));
+		var busy = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				busy.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		drawer.delete(project.id(), project, SAND);
+		until("Undo", () -> offered() != null);
+		List<OpenProject.Undo> undos = ReflectionHelpers.callInstanceMethod(
+				offered(), "undos");
+		boolean[] done = {false};
+		project.restore(undos.get(0), moved -> done[0] = true);
+		until("it is back", () -> done[0]);
+		busy.countDown();
+		assertArrayEquals(OLD, kept("Sun/main.frag"));
+	}
+	// An action on many files, of which nobody hears in between.
+	@Test(timeout = 60000)
+	public void manyDeletionsOfOtherFilesLeaveItKeeping() throws Exception {
+		int count = 34;
+		boolean[] written = {false};
+		projects().change(project.id(), store -> {
+			for (int i = 0; i < count; ++i) {
+				store.write(ProjectPath.of("Other/" + i + ".frag"),
+						"void main() {}\n".getBytes(StandardCharsets.UTF_8),
+						null);
+			}
+			return null;
+		}, done -> written[0] = true);
+		until("the others", () -> written[0]);
+		int[] deleted = {0};
+		deleteNext(deleted, count);
+		until("all deleted", () -> deleted[0] == count);
+		assertSame(keep, holds.picture(project, SAND).keep());
+		look(NAME, NEW);
+		assertArrayEquals(NEW, kept("Sun/main.frag"));
+	}
+
+	private void deleteNext(int[] deleted, int count) {
+		project.delete(ProjectPath.of("Other/" + deleted[0] + ".frag"),
+				Map.of(), moved -> {
+					if (++deleted[0] < count) {
+						deleteNext(deleted, count);
+					}
+				});
 	}
 
 	private Object offered() {

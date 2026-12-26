@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.EOFException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -14,7 +15,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
+import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
+import java.util.zip.ZipException;
 
 /**
  * What the shaders of one folder keep (keep=yes), in app data and never in
@@ -55,8 +58,17 @@ public final class KeptStore implements PictureStore.Follower {
 	private static final String[] LISTS = {LIST, ASIDE};
 	private static final String LARGE = "p-";
 	private static final int VERSION = 1;
-	// It is written on another thread than the files are moved on.
-	private static final Object LOCK = new Object();
+
+	private static final int BUFFER = 1 << 14;
+
+	/** A shader that runs, wherever its file goes meanwhile. */
+	public static final class Open {
+		private final PictureStore.Open file;
+
+		private Open(PictureStore.Open file) {
+			this.file = file;
+		}
+	}
 
 	private final ShaderPlaces places;
 	// Null for the follower itself.
@@ -68,42 +80,57 @@ public final class KeptStore implements PictureStore.Follower {
 		this.store = store;
 	}
 
+	public Open open(ProjectPath shader) {
+		return new Open(store.open(shader));
+	}
+
 	/** An IOException is the storage's: it may be readable later. */
-	public Kept read(ProjectPath shader) throws IOException {
-		synchronized (LOCK) {
-			File place = places.stored(shader);
+	public Kept read(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
 			return place != null ? read(place, LIST)
 					: new Kept(new LinkedHashMap<>(), false);
 		}
 	}
 
 	/** Null when they are gone or are not what the list says. */
-	public byte[] bytes(ProjectPath shader, Value value) {
-		synchronized (LOCK) {
-			File place = places.stored(shader);
-			if (place == null) {
+	public byte[] bytes(Open shader, Value value) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			File file = new File(place, value.content);
+			if (place == null || !file.isFile()) {
 				return null;
 			}
-			try (var in = new InflaterInputStream(new FileInputStream(
-					new File(place, value.content)))) {
+			var inflater = new Inflater();
+			// Android's Inflater copies all of bytes at each buffer: with the
+			// 512 bytes of its own a large picture takes seconds.
+			try (var in = new InflaterInputStream(new FileInputStream(file),
+					inflater, BUFFER)) {
 				byte[] bytes = new byte[value.length];
 				new DataInputStream(in).readFully(bytes);
 				return value.equals(Value.of(bytes)) ? bytes : null;
-			} catch (IOException e) {
+			} catch (EOFException | ZipException e) {
 				return null;
+			} finally {
+				inflater.end();
 			}
 		}
 	}
 
 	/**
 	 * All of values, in place of what was kept of shader. Returns those it
-	 * holds now: without the ones whose bytes are nowhere.
+	 * holds now: without the ones whose bytes are nowhere. Null when the
+	 * shader is gone.
 	 */
-	public Map<String, Value> write(ProjectPath shader,
+	public Map<String, Value> write(Open shader,
 			Map<String, Value> values, Bytes bytes) throws IOException {
-		synchronized (LOCK) {
+		synchronized (store.lock()) {
 			// What was not followed yet would later take the place of this.
-			File place = store.enter() == null ? places.make(shader) : null;
+			ProjectPath path = store.now(shader.file);
+			if (path == null) {
+				return null;
+			}
+			File place = store.enter() == null ? places.make(path) : null;
 			if (place == null) {
 				throw new IOException("the app's storage cannot be written");
 			}
@@ -137,9 +164,9 @@ public final class KeptStore implements PictureStore.Follower {
 	 * What is kept of shader is what was kept before its Restart, in place
 	 * of what was so far, and nothing is kept of it now.
 	 */
-	public void setAside(ProjectPath shader) throws IOException {
-		synchronized (LOCK) {
-			File place = store.enter() == null ? places.stored(shader) : null;
+	public void setAside(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = store.enter() == null ? stored(shader) : null;
 			File list = new File(place, LIST);
 			if (place == null || !list.isFile()) {
 				return;
@@ -150,6 +177,11 @@ public final class KeptStore implements PictureStore.Follower {
 			}
 			clean(place);
 		}
+	}
+
+	private File stored(Open shader) {
+		ProjectPath path = store.now(shader.file);
+		return path != null ? places.stored(path) : null;
 	}
 
 	private static Kept read(File place, String name) throws IOException {
@@ -222,7 +254,7 @@ public final class KeptStore implements PictureStore.Follower {
 			throws IOException {
 		var deflater = new Deflater(Deflater.BEST_SPEED);
 		try {
-			var packed = new DeflaterOutputStream(out, deflater, 1 << 14);
+			var packed = new DeflaterOutputStream(out, deflater, BUFFER);
 			packed.write(bytes);
 			packed.finish();
 		} finally {
@@ -230,16 +262,28 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	/** values under the names they have once from is called to. */
+	/**
+	 * values under the names they have once from is called to: what is
+	 * under a name another one gets is of a file that is gone.
+	 */
 	public static <T> Map<String, T> renamed(Map<String, T> values,
 			ProjectPath from, ProjectPath to) {
 		Map<String, T> renamed = new LinkedHashMap<>();
+		Set<String> moved = new HashSet<>();
 		for (Map.Entry<String, T> value : values.entrySet()) {
 			String name = value.getKey();
 			int end = name.indexOf('\n');
 			var file = ProjectPath.parse(name.substring(0, end));
-			renamed.put(file.isSuccess() ? renamed(file.value(), from, to) +
-					name.substring(end) : name, value.getValue());
+			String now = file.isSuccess() ? renamed(file.value(), from, to) +
+					name.substring(end) : name;
+			if (!now.equals(name)) {
+				moved.add(now);
+			} else if (moved.contains(now)) {
+				continue;
+			}
+			// To the end, where it is in values.
+			renamed.remove(now);
+			renamed.put(now, value.getValue());
 		}
 		return renamed;
 	}
@@ -251,35 +295,24 @@ public final class KeptStore implements PictureStore.Follower {
 		return moved != null ? moved : file;
 	}
 
-	/**
-	 * As follow, by who had the shader open meanwhile: what it wrote under
-	 * the old name after the store followed goes along too.
-	 */
-	public void followed(ProjectPath from, ProjectPath to) {
-		follow(new Journal.Move(from, to));
-	}
-
 	@Override
 	public boolean follow(Journal.Move move) {
-		synchronized (LOCK) {
-			boolean followed = places.follow(move);
-			// What a deleted pass kept waits, as it may come back.
-			for (File place : move.to() != null ? places.all()
-					: new File[0]) {
-				try {
-					for (String list : LISTS) {
-						Kept kept = read(place, list);
-						var renamed = renamed(kept.values, move.from(),
-								move.to());
-						if (!renamed.keySet().equals(kept.values.keySet())) {
-							list(place, list, renamed);
-						}
+		boolean followed = places.follow(move);
+		// What a deleted pass kept waits, as it may come back.
+		for (File place : move.to() != null ? places.all() : new File[0]) {
+			try {
+				for (String list : LISTS) {
+					Kept kept = read(place, list);
+					var renamed = renamed(kept.values, move.from(),
+							move.to());
+					if (!renamed.keySet().equals(kept.values.keySet())) {
+						list(place, list, renamed);
 					}
-				} catch (IOException e) {
-					followed = false;
 				}
+			} catch (IOException e) {
+				followed = false;
 			}
-			return followed;
 		}
+		return followed;
 	}
 }

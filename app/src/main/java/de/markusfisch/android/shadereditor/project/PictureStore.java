@@ -37,6 +37,15 @@ public final class PictureStore implements FileTexts.Kept {
 	private static final Map<String, List<Journal.Move>> UNNOTED =
 			new HashMap<>();
 	private final List<Journal.Move> unnoted;
+	// All since the app runs, under the same lock: see now().
+	private static final Map<String, List<Journal.Move>> MADE =
+			new HashMap<>();
+	private final List<Journal.Move> made;
+	// Held while anything follows and while what is kept is written, as
+	// what a shader keeps is on a thread of its own. Before unnoted, which
+	// also a reader takes.
+	private static final Map<String, Object> LOCKS = new HashMap<>();
+	private final Object lock;
 
 	/**
 	 * @param folder    the store's own folder, its notes in "following"
@@ -52,12 +61,56 @@ public final class PictureStore implements FileTexts.Kept {
 		this.followers = followers;
 		synchronized (UNNOTED) {
 			String key = following.getAbsolutePath();
-			List<Journal.Move> moves = UNNOTED.get(key);
-			if (moves == null) {
-				moves = new ArrayList<>();
-				UNNOTED.put(key, moves);
+			if (!UNNOTED.containsKey(key)) {
+				UNNOTED.put(key, new ArrayList<>());
+				MADE.put(key, new ArrayList<>());
+				LOCKS.put(key, new Object());
 			}
-			unnoted = moves;
+			unnoted = UNNOTED.get(key);
+			made = MADE.get(key);
+			lock = LOCKS.get(key);
+		}
+	}
+
+	Object lock() {
+		return lock;
+	}
+
+	/**
+	 * A file that somebody has open while others move it: it is asked for
+	 * under its path of then, also before they are told of the move.
+	 */
+	static final class Open {
+		// Null once it is gone.
+		private ProjectPath path;
+		private int moves;
+	}
+
+	Open open(ProjectPath path) {
+		var open = new Open();
+		open.path = path;
+		synchronized (unnoted) {
+			open.moves = made.size();
+		}
+		return open;
+	}
+
+	/** Where file is now, or null. */
+	ProjectPath now(Open file) {
+		synchronized (unnoted) {
+			for (; file.moves < made.size(); ++file.moves) {
+				Journal.Move move = made.get(file.moves);
+				if (file.path == null) {
+					continue;
+				} else if (move.touches(file.path)) {
+					file.path = move.moved(file.path);
+				} else if (move.to() != null && new Journal.Move(move.to(),
+						null).touches(file.path)) {
+					// Another one took its place.
+					file.path = null;
+				}
+			}
+			return file.path;
 		}
 	}
 
@@ -78,24 +131,26 @@ public final class PictureStore implements FileTexts.Kept {
 	 * whether none is left to follow.
 	 */
 	boolean follow() {
-		Following noted = following();
-		List<Journal.Move> moves;
-		try {
-			moves = noted.read();
-		} catch (IOException e) {
-			return false;
-		}
-		for (Journal.Move move : moves) {
-			for (Follower follower : followers) {
-				if (!follower.follow(move)) {
+		synchronized (lock) {
+			Following noted = following();
+			List<Journal.Move> moves;
+			try {
+				moves = noted.read();
+			} catch (IOException e) {
+				return false;
+			}
+			for (Journal.Move move : moves) {
+				for (Follower follower : followers) {
+					if (!follower.follow(move)) {
+						return false;
+					}
+				}
+				if (!noted.done(move)) {
 					return false;
 				}
 			}
-			if (!noted.done(move)) {
-				return false;
-			}
+			return true;
 		}
-		return true;
 	}
 
 	/**
@@ -109,19 +164,22 @@ public final class PictureStore implements FileTexts.Kept {
 
 	@Override
 	public boolean follow(Journal.Move move) {
-		synchronized (unnoted) {
-			unnoted.add(move);
-			Following noted = following();
-			while (!unnoted.isEmpty() && noted.add(unnoted.get(0))) {
-				unnoted.remove(0);
+		synchronized (lock) {
+			synchronized (unnoted) {
+				made.add(move);
+				unnoted.add(move);
+				Following noted = following();
+				while (!unnoted.isEmpty() && noted.add(unnoted.get(0))) {
+					unnoted.remove(0);
+				}
+				if (!unnoted.isEmpty()) {
+					return false;
+				}
 			}
-			if (!unnoted.isEmpty()) {
-				return false;
-			}
+			// Noted, it is not lost when it cannot follow now.
+			follow();
+			return true;
 		}
-		// Noted, it is not lost when it cannot follow now.
-		follow();
-		return true;
 	}
 
 	/** The noted moves, which what is kept is answered under. */

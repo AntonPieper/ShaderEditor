@@ -33,18 +33,16 @@ public final class Keep {
 		KeptStore.Kept read() throws IOException;
 
 		@Nullable
-		byte[] bytes(@NonNull KeptStore.Value value);
+		byte[] bytes(@NonNull KeptStore.Value value) throws IOException;
 
-		// Returns what it holds now, or null when it is not known yet where
-		// that is to be: it is asked again.
+		// Returns what it holds now, or null when the shader is deleted: it
+		// is asked again, as that may be undone.
 		@Nullable
 		Map<String, KeptStore.Value> write(
 				@NonNull Map<String, KeptStore.Value> values,
 				@NonNull KeptStore.Bytes bytes) throws IOException;
 
 		void setAside() throws IOException;
-
-		void followed(@NonNull ProjectPath from, @NonNull ProjectPath to);
 	}
 
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
@@ -113,9 +111,13 @@ public final class Keep {
 		DISK.execute(work);
 	}
 
+	// A build will ask for it, until done().
+	void need() {
+		needed = true;
+	}
+
 	// Whether get() has all of names without a load().
 	synchronized boolean isLoaded(@NonNull Collection<String> names) {
-		needed = true;
 		if (values == null || moving > 0) {
 			return unread;
 		}
@@ -161,6 +163,10 @@ public final class Keep {
 			for (var name : names) {
 				read(name);
 			}
+			synchronized (this) {
+				// The build that asked may have gone meanwhile.
+				drop();
+			}
 		} catch (IOException | OutOfMemoryError e) {
 			synchronized (this) {
 				unread = true;
@@ -171,7 +177,7 @@ public final class Keep {
 		}
 	}
 
-	private void read(@NonNull String name) {
+	private void read(@NonNull String name) throws IOException {
 		KeptStore.Value value;
 		synchronized (this) {
 			value = values != null ? values.get(name) : null;
@@ -196,6 +202,7 @@ public final class Keep {
 	// load() was not asked for.
 	@Nullable
 	byte[] get(@NonNull String name) {
+		needed = true;
 		if (!isLoaded(List.of(name))) {
 			load(List.of(name));
 		}
@@ -389,7 +396,6 @@ public final class Keep {
 		found = KeptStore.renamed(found, from, to);
 		++moving;
 		DISK.execute(() -> {
-			storage.followed(from, to);
 			synchronized (this) {
 				--moving;
 				if (values != null) {

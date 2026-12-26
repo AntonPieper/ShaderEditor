@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -83,11 +85,6 @@ public class KeepTest extends StateFixture {
 		public synchronized void setAside() {
 			aside = stored;
 			stored = Map.of();
-		}
-
-		@Override
-		public void followed(@NonNull ProjectPath from,
-				@NonNull ProjectPath to) {
 		}
 	}
 
@@ -439,6 +436,79 @@ public class KeepTest extends StateFixture {
 		assertEquals(0, storage.writes);
 		leave();
 		assertEquals(1, storage.writes);
+	}
+
+	@Test
+	public void anotherShaderThatLoadsCostsNoReadAFrame()
+			throws Exception {
+		startApp(kept("rgba8"), 3);
+		settle();
+		var release = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				release.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		device.copiesTexels = false;
+		int reads = device.reads;
+		engine.setPlan(kept("rg8"), 1f, new Run(new Keep(new Storage())),
+				null);
+		frames(20);
+		int during = device.reads - reads;
+		release.countDown();
+		settle();
+		assertTrue("reads in 20 frames: " + during, during <= 1);
+	}
+	@Test
+	public void anOvertakenShaderHoldsNothing() throws Exception {
+		startApp(kept("rgba8"), 3);
+		leave();
+		var a = new Run(new Keep(storage));
+		engine = engine();
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		var release = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				release.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		engine.setPlan(kept("rgba8"), 1f, a, null);
+		engine.drawFrame();
+		engine.setPlan(sim(""), 1f, "other.frag", null);
+		engine.drawFrame();
+		release.countDown();
+		// Its loader thread queues the read; wait for it without a clock.
+		while (a.keep.held() == 0 && loaderRuns()) {
+			settle();
+		}
+		settle();
+		frames(8);
+		settle();
+		assertEquals(0, a.keep.held());
+	}
+	private static boolean loaderRuns() {
+		for (var thread : Thread.getAllStackTraces().keySet()) {
+			if (thread.getName().equals("PlanImageDecoder")) {
+				return true;
+			}
+		}
+		return false;
+	}
+	// The GPU gives four numbers a pixel of any format, and has them all at
+	// once: what is too much for that is read on leaving.
+	@Test
+	public void aLookTakesNoMoreOfTheGpuThanIsFair() {
+		var keep = new Keep(storage);
+		var look = new KeepLook(device);
+		assertFalse(look.begin(List.of(new KeepLook.Part("a",
+				ProjectPath.of("sim.frag"), 0, HostDirective.Format.R16F, null,
+				0, 2048, 4096)), keep));
+		assertFalse(look.isBusy());
 	}
 
 	private Preparation kept(@NonNull String format) {
