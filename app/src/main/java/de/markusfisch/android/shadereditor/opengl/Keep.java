@@ -375,6 +375,8 @@ public final class Keep {
 		synchronized (this) {
 			if (written == null) {
 				unwritten = true;
+				// A build that was done meanwhile had them dropped.
+				held.putAll(bytes);
 			} else if (values != null) {
 				// Gone behind its back: the next look brings it again.
 				for (var one : all.entrySet()) {
