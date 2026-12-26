@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -124,6 +126,38 @@ public class PassesSheetVertexTest {
 		assertEquals(View.GONE, view(R.id.passes_vertex).getVisibility());
 	}
 
+	// Also beside a side sheet, whose behavior takes what reaches the
+	// coordinator.
+	@Test
+	public void aTapOnThePictureReachesTheMesh() {
+		tapPicture();
+	}
+
+	@Test
+	@Config(qualifiers = "w891dp-h411dp-land")
+	public void aTapBesideASideSheetReachesTheMesh() {
+		tapPicture();
+	}
+
+	private void tapPicture() {
+		open();
+		tile(1).performClick();
+		settle();
+		// As the code set aside, which lets the touches through.
+		view(R.id.main_layout).setVisibility(View.GONE);
+		View root = activity.getWindow().getDecorView();
+		long now = SystemClock.uptimeMillis();
+		for (int action : new int[]{MotionEvent.ACTION_DOWN,
+				MotionEvent.ACTION_UP}) {
+			root.dispatchTouchEvent(MotionEvent.obtain(now, now, action,
+					root.getWidth() / 4f, root.getHeight() / 3f, 0));
+		}
+		settle();
+
+		assertTrue(calls.toString(), calls.stream()
+				.anyMatch(call -> call.startsWith("pickVertex")));
+	}
+
 	private static ProjectPath path(String name) {
 		return ProjectPath.parse(name).value();
 	}
@@ -233,7 +267,7 @@ public class PassesSheetVertexTest {
 					(Consumer<RunningPasses>) args[0];
 			case "watchPasses" -> watcher =
 					(ShaderEngine.PassWatcher) args[0];
-			case "showPass", "setPaused", "lookAtVertex" -> calls.add(
+			case "showPass", "setPaused", "lookAtVertex", "pickVertex" -> calls.add(
 					method + " " + args[0]);
 			case "reads" -> {
 				return List.of();

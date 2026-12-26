@@ -844,11 +844,12 @@ public final class PassesSheet {
 		return state.open;
 	}
 
-	// Over the preview, under everything else.
+	// Over the preview, under everything else: the bottom child of the
+	// coordinator, as a side sheet's behavior takes every touch that reaches
+	// the coordinator itself.
 	@NonNull
 	private VertexView addVertexView() {
-		View picture = activity.findViewById(R.id.preview);
-		var parent = (ViewGroup) picture.getParent();
+		ViewGroup parent = activity.findViewById(R.id.main_coordinator);
 		var over = new VertexView(activity, new VertexView.Target() {
 			@Override
 			public void setLookView(float scale, float x, float y) {
@@ -864,9 +865,9 @@ public final class PassesSheet {
 			}
 		});
 		over.setVisibility(View.GONE);
-		parent.addView(over, parent.indexOfChild(picture) + 1,
-				new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-						ViewGroup.LayoutParams.MATCH_PARENT));
+		parent.addView(over, 0, new CoordinatorLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT,
+				ViewGroup.LayoutParams.MATCH_PARENT));
 		over.getViewTreeObserver().addOnPreDrawListener(() -> {
 			if (over.getVisibility() == View.VISIBLE) {
 				over.setFree(freeOf(over));
