@@ -118,8 +118,9 @@ public final class AndroidValues {
 				// Refused by Android, or a phone that lacks the method.
 				answer = Float.NaN;
 			}
-			take(answer);
+			// Before take() tells of it: who is told may ask again.
 			asking = false;
+			take(answer);
 		});
 	}
 
