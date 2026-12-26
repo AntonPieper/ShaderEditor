@@ -19,7 +19,9 @@ public class BundledVersionsTest {
 		assertNotNull(libraries);
 		for (File library : libraries) {
 			File[] files = library.listFiles((dir, name) ->
-					!name.equals(ProjectManifest.FILE.toString()));
+					!name.equals(ProjectManifest.FILE.toString()) &&
+							// Its demo and what that includes stay in the app.
+							!name.equals("main.frag") && !name.equals("lib"));
 			assertNotNull(files);
 			for (File file : files) {
 				byte[] bytes = Files.readAllBytes(file.toPath());

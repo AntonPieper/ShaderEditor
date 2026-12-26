@@ -75,6 +75,17 @@ public class PlanBindingsTest {
 	}
 
 	@Test
+	public void doesNotWarnAboutWhatALibraryBringsUnused() {
+		var plan = plan("main.frag", lines("#include \"a.glsl\"", MAIN),
+				"a.glsl", lines("#pragma se input \"a.png\"",
+						"uniform sampler2D a;"),
+				"a.png", PNG);
+		assertEquals(1, plan.passes().get(0).inputs().size());
+		assertEquals(List.of(), PlanBindings.of(plan, 0, List.of(),
+				text(plan)).warnings);
+	}
+
+	@Test
 	public void readsOneImageOnceForTwoInputs() {
 		var bindings = bindings(lines(
 						"#pragma se input \"a.png\" filter=nearest",

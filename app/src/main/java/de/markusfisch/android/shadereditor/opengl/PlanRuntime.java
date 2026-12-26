@@ -107,6 +107,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// The sizes of the targets, or null while there are none.
 	@Nullable
 	private RenderPlan.Size[] madeSizes;
+	// Of the whole picture they were made for.
+	private int madeWidth;
+	private int madeHeight;
 	@NonNull
 	private int[] madeMipmaps = new int[0];
 	// By pass and location: the last one that reads it in a frame, after
@@ -990,6 +993,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (var linked : passes) {
 			errors.addAll(linked.bindings.checkMipmaps(why));
 		}
+		// What stands may read the size of the whole picture, also where no
+		// target goes by it.
+		stillDrawn &= width == madeWidth && height == madeHeight;
+		madeWidth = width;
+		madeHeight = height;
 		if (Arrays.equals(sizes, madeSizes)) {
 			return ShaderSwap.Allocation.KEPT;
 		}

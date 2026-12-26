@@ -199,7 +199,7 @@ For a pass, sampler-type is `sampler2D`, or `usampler2D` when what it reads is w
 
 An input annotation applies to exactly one immediately following direct uniform declaration in the same file. Allow comments, whitespace, and a multiline declaration, but not another declaration, another directive, or a file boundary in between. Do not support annotated comma-separated declarations, arrays, structs, layout qualifiers, or macro-generated declarations in v1. Give a targeted error explaining the supported shape. Unannotated GLSL may use ordinary legal constructs independently of this attachment grammar.
 
-There may be only one input annotation per declaration. `input` and `pass` are allowed only in pass files and at conditional-preprocessor nesting depth zero. They are forbidden in include files, by design and not as a temporary limit: a library function that needs a texture takes the sampler as a parameter, and the shader that includes it declares the input (DECISIONS, Libraries and textures). A control (3.3) names no file, so nothing is hidden: it may stand in an include. All three are forbidden inside `#if`/`#ifdef`/`#ifndef` blocks, except that a control may stand inside the guard of the include file it is in (3.3). They cannot attach across such a boundary. The lexer tracks conditional structure without evaluating GLSL expressions.
+There may be only one input annotation per declaration. `input` and `pass` stand at conditional-preprocessor nesting depth zero. `pass` is allowed only in pass files. An `input` may also stand in an include, which then brings what it reads (section 8). A control (3.3) may stand in an include too. All three are forbidden inside `#if`/`#ifdef`/`#ifndef` blocks, except that an input or a control may stand inside the guard of the include file it is in (3.3, section 8). They cannot attach across such a boundary. The lexer tracks conditional structure without evaluating GLSL expressions.
 
 The variable name appears only in the GLSL declaration. Named-target syntax, `se bind`, `se sampler`, placeholder targets, and generated uniform declarations are invalid native v1 syntax.
 
@@ -257,7 +257,7 @@ uniform int spinCount;      // -1: this device has none
 uniform vec4 lux;           // without [n]: the newest reading, which stays
 ```
 
-The word is `touches`, or a sensor's type string as Android has it (`Sensor.getStringType()`, a maker's own too); it is a sensor's when it holds a dot. The declaration is `uniform [precision] vec4 NAME[n];` for a list (`n` written as a number; for a macro or a constant, `n` is as many rows as the driver keeps of the array) or `uniform vec4 NAME;` for the newest reading, and `uniform int NAMECount;` says how many there are. Neither `NAME` nor `NAMECount` may be a built-in uniform's name. The line takes no option but `axes=` on `touches`, and stands where an input may (3.1): in a pass file or its vertex shader, not in an include. Nothing of a list is a texture.
+The word is `touches`, or a sensor's type string as Android has it (`Sensor.getStringType()`, a maker's own too); it is a sensor's when it holds a dot. The declaration is `uniform [precision] vec4 NAME[n];` for a list (`n` written as a number; for a macro or a constant, `n` is as many rows as the driver keeps of the array) or `uniform vec4 NAME;` for the newest reading, and `uniform int NAMECount;` says how many there are. Neither `NAME` nor `NAMECount` may be a built-in uniform's name. The line takes no option but `axes=` on `touches`, and stands where an input may (3.1): in a pass file, its vertex shader or an include, whose list is then that of the pass that includes it. Nothing of a list is a texture.
 
 **A list** holds the readings since **this file** was drawn last, oldest first, in the rows 0 to `NAMECount - 1`; rows from `NAMECount` on are not to be read. `NAMECount` is never more than `n`, whichever rows the text reads. Where more came than `n` (256 readings or moves are kept at most, and 64 presses and lifts), the newest stay, and of touches the moves are left out first. Each pass, and each file that asks, counts for itself, whatever its `fps=`. Of a frame's several runs of a pass (`steps=`, `levels=`) the first gets them and the others get none. A paused picture drawn again has the rows it had. `w` of every row is the seconds since the row before it that the file got, also across rows left out; it is 0 for the first row a file ever gets and for the first after a pause.
 
@@ -329,6 +329,12 @@ A game drawn by a shader has its Save and Open buttons where it draws them. The 
 **What the app does** is what its **Save state** and **Open state…** do: it saves at once, as a file beside the shader under a free name, with a message and Rename, or shows the sheet of the shader's states; where there is none it says "No saved states yet". In an example it says what Save state says there. A shader can never write, name, replace or read a file, and learns nothing of what happened. So that a shader that says Save everywhere fills no folder, one tap saves one file at most; each new tap saves again as soon as the save before is done, and its message takes the place of the last one.
 
 **`uniform int canSave`** is 1 where a tap can ask: on the screen of the app, for a shader with a past (a state to save). It is 0 as a wallpaper, in the preview activity and in the release's screen of database shaders; a shader hides its buttons there.
+
+**What the picture is shown on**, the same in every pass:
+
+- `uniform vec2 screen`: the size of the whole picture in pixels, as `resolution` is in a pass of that size. A smaller pass reads here how large the picture it belongs to is.
+- `uniform int screenTurn`: how the screen is turned, Android's rotation, 0 to 3 quarter turns. Half a turn changes no size; the value changes all the same.
+- `uniform int wallpaper`: 1 as a live wallpaper, else 0.
 
 ## 4. Image and sampler semantics
 
@@ -494,12 +500,12 @@ Restart, successful activation of a new project revision, changed render-target 
 
 - in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, what the phone plays, the motion sensors, `lastNotificationTime`, and any read of a previous picture;
 - when a second turns: `second` with `time`; `daytime` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
-- when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`;
-- never while it runs: `resolution`, `level`, `startRandom`, `canSave`.
+- when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`, `screenTurn`;
+- never while it runs: `resolution`, `screen`, `wallpaper`, `level`, `startRandom`, `canSave`.
 
 The limit, the user's else the running file's `fps`, holds for these frames too. A pass with `fps` that was not due when something changed gets another frame when it is. Where the battery is low and *Save battery* is on, a wallpaper that moves by itself stands, also when it is touched or swiped, and one that rests goes on. Held by `ChangeTest` and `RestingPictureTest`.
 
-A pass that reads only `resolution`, `level`, `startRandom`, `canSave`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
+A pass that reads only `resolution`, `screen`, `wallpaper`, `level`, `startRandom`, `canSave`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
 
 ## 8. Includes and source maps
 
@@ -518,7 +524,9 @@ Include expansion is static source assembly before driver preprocessing: every l
 
 Track conditional nesting in each physical file and reject unbalanced conditional boundaries across include files. Includes do not supply or replace `#version`: reject version directives in included files. An included file is therefore in the version of the shader that includes it, also where the editor reads it alone: the highest of those that include it in the programs of what runs, else GLSL ES 1.00. The entry retains ownership of version and extension requirements; do not hoist extensions silently. Existing engine-injected extension directives must retain valid GLSL ordering.
 
-Map every prepared line back to original file and line, preserving an include stack where useful. Map engine-generated lines to an explicit generated-source origin, not an arbitrary user line. Retain raw compiler logs and show them when a driver log cannot be mapped reliably. Native host metadata in an included file is an error with that file's location.
+Map every prepared line back to original file and line, preserving an include stack where useful. Map engine-generated lines to an explicit generated-source origin, not an arbitrary user line. Retain raw compiler logs and show them when a driver log cannot be mapped reliably. Of the host directives an included file may carry `se control` (3.3) and `se input`; any other is an error with that file's location.
+
+**An include brings what it reads.** An `se input` in an included file is the including pass's input, as if written there: its path is read beside the file that holds the line, it stands at conditional depth zero or directly inside the file's own include guard, and the declaration under it follows in the same file. A file included twice says its line once; two lines that give one uniform two sources are an error. As every include is expanded, one inside an `#if` brings its pass too. That the shader does not use such an input yet is no warning. So a library brings its own pass: `#include <touch/touch.glsl>` is all the shader writes, one pass runs however many files include it, and the passes sheet shows it. It has to be a different file: a pass that includes a header naming it reads itself by its name. What is wrong with such a line of a file in `lib/` (the pass is not there, its uniform reads something else already, a sound reads no passes) is told at the include the user wrote in the pass that has the problem, naming the library's line. Add to shader does not offer a pass that an include of its library brings.
 
 ### 8.1 Libraries
 
