@@ -168,8 +168,8 @@ public class TurnKeepsFileTest {
 		}
 	}
 
-	// Its code strings are not this text's code: nothing is wrapped in a
-	// main(), where the screen asks whether to import it (#122).
+	// Its code strings are not this text's code: a turn wraps nothing in a
+	// main().
 	@Test
 	public void aShaderHoldingShaderToyJsonKeepsItsText() {
 		String json = "{\"Shader\":{\"renderpass\":[" +
