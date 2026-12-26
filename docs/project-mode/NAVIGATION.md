@@ -504,7 +504,7 @@ It is the drawer's own list that shows the result (`FolderBrowser`), in pictures
 - **Back** ends the search, and the list is where it was. So does closing the drawer or going to another level. A rotation keeps the field, its text, whether the keyboard is open and the place in the results, and reads the folders again.
 - TalkBack says the number of results when the folders are read and it changed.
 
-Community's shaders are found too, by their name, by who made them and by the sentence they say of themselves; each is one result, with its sentence under the name, else "by mira". They are those of the list on the phone (6.2.2): nothing is asked for while somebody searches, so before the first visit to Explore there are none. A tap on one goes to its subject in Community and runs it there.
+Community's shaders are found too, by their name, by who made them and by the sentence they say of themselves; each is one result, with its sentence under the name, else "by mira". They are those of the list on the phone (6.2.2). Opening the search asks the site for the list as going into Community does (FILES 5.1d), once for an opening of the drawer and only with a connection; what is typed never leaves the phone. The search does not wait for it: what is on the phone is found at once, and Community's shaders join when the list is there. Without a connection nothing is asked. The release build has no Community and asks nothing. A tap on one goes to its subject in Community and runs it there.
 
 Not searched: what was opened from elsewhere but is not shown. There is no search online, no filter and no order to choose.
 

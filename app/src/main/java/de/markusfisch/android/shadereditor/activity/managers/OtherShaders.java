@@ -353,7 +353,21 @@ final class OtherShaders implements FolderSource.Decoration,
 				: label, rows, level, List.of(), at);
 	}
 
-	/** Has finding look through all of them, beside the examples of root. */
+	/** See {@link Catalog#search}. */
+	void search() {
+		catalog.search();
+	}
+
+	/** See {@link Catalog#list}. */
+	@Nullable
+	Object list() {
+		return catalog.list();
+	}
+
+	/**
+	 * Has finding look through all of them, beside the examples of root, in
+	 * the place of those it has.
+	 */
 	@NonNull
 	Runnable into(@NonNull Finding finding, @NonNull Finding.Root root) {
 		List<Index.Shader> shaders = new ArrayList<>(catalog.standing(
@@ -363,6 +377,7 @@ final class OtherShaders implements FolderSource.Decoration,
 				hold.names));
 		// The examples are found where the app has them.
 		return () -> {
+			finding.forgetOthers(root);
 			Map<String, Row> byKey = new HashMap<>();
 			for (Row row : rows) {
 				byKey.put(row.key(), row);
