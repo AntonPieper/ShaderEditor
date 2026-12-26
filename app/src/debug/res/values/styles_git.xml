@@ -5,4 +5,12 @@
 		<item name="android:windowBackground">?attr/colorSurfaceContainerLow</item>
 		<item name="android:windowNoTitle">true</item>
 	</style>
+
+	<!-- A host's page, opened from Push where. -->
+	<style name="Widget.ShaderEditor.Chip.Host" parent="Widget.Material3.Chip.Assist">
+		<item name="android:layout_width">wrap_content</item>
+		<item name="android:layout_height">wrap_content</item>
+		<item name="chipBackgroundColor">@color/se_accent_container</item>
+		<item name="chipStrokeWidth">0dp</item>
+	</style>
 </resources>

@@ -27,6 +27,8 @@ final class PullMessage {
 		Login given;
 		// The key was chosen instead of https, and is not yet kept.
 		boolean key;
+		// The address of a first push, which the repository has not yet.
+		String first;
 		// What to tell once it ended.
 		Repo.Pulled pulled;
 		Repo.Pushed pushed;
@@ -72,8 +74,22 @@ final class PullMessage {
 		start(repository, Task.PULL);
 	}
 
+	/** Push; without a remote it is asked where to. */
 	void push(String repository) {
-		start(repository, Task.PUSH);
+		if (Repo.remote(new File(git.library, repository)) == null) {
+			git.publish.ask(repository);
+		} else {
+			start(repository, Task.PUSH);
+		}
+	}
+
+	/** The first push, to url, signing in with given where it is typed. */
+	void publish(String repository, String url, Login given) {
+		start(repository, Task.PUSH, given, false, url);
+	}
+
+	void pullAndPush(String repository) {
+		start(repository, Task.PULL_AND_PUSH);
 	}
 
 	/** A merge was committed: push it, or say how many commits wait. */
@@ -91,18 +107,19 @@ final class PullMessage {
 	}
 
 	private void start(String repository, Task task) {
-		start(repository, task, null, false);
+		start(repository, task, null, false, null);
 	}
 
 	// given signs in over https; with key, the key does from now on.
 	private void start(String repository, Task task, Login given,
-			boolean key) {
+			boolean key, String first) {
 		if (pulling != null && pulling.runs()) {
 			return;
 		}
 		Pulling pull = new Pulling(repository, task);
 		pull.given = given;
 		pull.key = key;
+		pull.first = first;
 		pulling = pull;
 		show();
 		File folder = new File(git.library, repository);
@@ -120,8 +137,14 @@ final class PullMessage {
 		DrawerGit.NETWORK.execute(() -> {
 			try {
 				if (pull.push) {
+					Repo.Held held = first == null ? null : Repo.look(folder,
+							first, progress, logins, given, key);
+					if (held != null) {
+						DrawerGit.MAIN.post(() -> held(pull, held));
+						return;
+					}
 					Repo.Pushed done = Repo.push(folder, progress, logins,
-							given, key);
+							given, key, first);
 					DrawerGit.MAIN.post(() -> {
 						pull.pushed = done;
 						ended(pull);
@@ -137,6 +160,19 @@ final class PullMessage {
 				});
 			}
 		});
+	}
+
+	// The host is not empty: asked before anything goes there.
+	private static void held(Pulling pull, Repo.Held held) {
+		if (pulling != pull || pull.cancelled.get()) {
+			return;
+		}
+		pulling = null;
+		PullMessage on = shownBy();
+		if (on != null) {
+			on.show();
+			on.git.publish.held(pull.path, held);
+		}
 	}
 
 	private void merge(Pulling pull, File folder) {
@@ -183,7 +219,8 @@ final class PullMessage {
 			AccessScreen.ask(failure, pull.push
 					? R.string.git_push
 					: R.string.git_pull, pull.given, (git, typed, key) -> {
-				git.pull.start(pull.path, pull.task, typed, key || pull.key);
+				git.pull.start(pull.path, pull.task, typed, key || pull.key,
+						pull.first);
 				git.clone.showClone();
 			});
 			return;
@@ -242,7 +279,8 @@ final class PullMessage {
 			told.setAction(pull.task == Task.MERGED
 							? R.string.git_push
 							: R.string.nav_try_again,
-					v -> start(pull.path, pull.task, pull.given, pull.key));
+					v -> start(pull.path, pull.task, pull.given, pull.key,
+							pull.first));
 		} else if (problem == Repo.Problem.BEHIND) {
 			told.setAction(R.string.git_pull,
 					v -> start(pull.path, Task.PULL));
@@ -284,7 +322,9 @@ final class PullMessage {
 							: R.string.git_not_pulled,
 					switch (failure.problem) {
 						case NO_REPOSITORY -> git.activity.getString(
-								R.string.git_none_there);
+								pull.first != null
+										? R.string.git_none_at_address
+										: R.string.git_none_there);
 						case MERGE_OPEN -> git.activity.getString(
 								R.string.git_merge_open);
 						case BEHIND -> git.activity.getString(
