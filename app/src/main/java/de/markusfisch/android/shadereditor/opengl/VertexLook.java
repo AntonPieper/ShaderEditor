@@ -76,6 +76,7 @@ final class VertexLook {
 			@NonNull GlDevice device,
 			@NonNull RenderPlan plan,
 			int pass,
+			@NonNull List<UniformDef> table,
 			int glesVersion,
 			@NonNull List<Tuning> tunings) {
 		this.device = device;
@@ -85,7 +86,7 @@ final class VertexLook {
 		var source = PlanSource.of(program, CompiledSource.language(
 				glesVersion, device.minorVersion()), tunings, null,
 				new ArrayList<>());
-		if (source == null || !link(plan, pass, source)) {
+		if (source == null || !link(plan, pass, table, source)) {
 			refuse();
 			return;
 		}
@@ -106,7 +107,7 @@ final class VertexLook {
 	}
 
 	private boolean link(@NonNull RenderPlan plan, int pass,
-			@NonNull PlanSource source) {
+			@NonNull List<UniformDef> table, @NonNull PlanSource source) {
 		var listed = VertexOutputs.of(source.vertex());
 		hidden.addAll(listed.hidden());
 		for (var out : listed.outs()) {
@@ -133,7 +134,8 @@ final class VertexLook {
 		if (program == null) {
 			return false;
 		}
-		capture = PlanPass.capture(device, plan, pass, program, source);
+		capture = PlanPass.capture(device, plan, pass, table, program,
+				source);
 		return capture.createSamplers() == null;
 	}
 

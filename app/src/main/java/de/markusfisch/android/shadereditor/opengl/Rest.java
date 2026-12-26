@@ -135,9 +135,11 @@ final class Rest {
 		for (int pass = 0; pass < count; ++pass) {
 			var mask = plan.masks[pass];
 			// No sample is drawn in a busy tile that discards all of it, nor
-			// says one turn of a loop what is busy in the next.
+			// says one turn of a loop what is busy in the next. And a list
+			// tells what came since the last draw, be a tile busy or not.
 			byTiles[pass] = mask != null && !mayRest(pass) &&
 					!plan.passes.get(pass).discards &&
+					plan.passes.get(pass).asks.isEmpty() &&
 					plan.passes.get(pass).pass.loop() == null;
 			var bindings = plan.passes.get(pass).bindings.passes;
 			if (byTiles[pass]) {
@@ -636,6 +638,19 @@ final class Rest {
 			for (int i = 0; i < count * 3; ++i) {
 				setFloat(values[i]);
 			}
+		}
+
+		@Override
+		public void setVec4Array(@NonNull float[] values, int count) {
+			setInt(count);
+			for (int i = 0; i < count * 4; ++i) {
+				setFloat(values[i]);
+			}
+		}
+
+		@Override
+		public Lists lists() {
+			return Lists.LOOK;
 		}
 
 		@Override

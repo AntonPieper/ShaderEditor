@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShareList;
+import de.markusfisch.android.shadereditor.project.SharedState;
 import de.markusfisch.android.shadereditor.project.Sharing;
 import de.markusfisch.android.shadereditor.project.StoreProblem;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -119,6 +120,64 @@ final class LibraryShare {
 	}
 
 	/**
+	 * Share what runs of file with one state of it, which is discarded once
+	 * it was sent or could not be.
+	 */
+	void share(@NonNull ProjectFile file, @Nullable String key,
+			@NonNull SharedState.Outgoing state) {
+		OpenProject project = file.getProject();
+		ProjectPath running = project.running();
+		if (sharing || running == null) {
+			state.discard();
+			return;
+		}
+		sharing = true;
+		boolean library = projects.isLibrary(key);
+		float quality = file.getQuality();
+		project.share(UniformTable.builtins(), running,
+				projects.numbers(project, UniformTable.builtins()),
+				(shared, problem) -> {
+					if (!answers() || shared == null) {
+						if (shared == null) {
+							failed(problem);
+						}
+						state.discard();
+						return;
+					}
+					String root = library || file.isSingle()
+							? null : project.name();
+					boolean[] sent = {false};
+					Runnable send = () -> {
+						sent[0] = true;
+						sharing = true;
+						pack(files -> {
+							try {
+								return shared.write(new File(
+										activity.getCacheDir(), FOLDER),
+										name(shared.entry(), root), root,
+										library ? files.settings() : null,
+										quality, BuildConfig.VERSION_NAME,
+										System.currentTimeMillis(), state);
+							} finally {
+								state.discard();
+							}
+						}, activity.getString(R.string.share_with_state,
+								state.name()), null);
+					};
+					if (shared.missing().isEmpty()) {
+						send.run();
+					} else {
+						ask(shared.missing(), List.of(), send)
+								.setOnDismissListener(d -> {
+									if (!sent[0]) {
+										state.discard();
+									}
+								});
+					}
+				});
+	}
+
+	/**
 	 * Share what is at paths of the folder key, called name: one file as
 	 * the sheet of an open one does, several in one ZIP, each at its place.
 	 */
@@ -168,7 +227,7 @@ final class LibraryShare {
 									library ? files.settings() : null, 1f,
 									BuildConfig.VERSION_NAME,
 									System.currentTimeMillis(), () -> true),
-									null);
+									null, null);
 							// Once that is through the same queue.
 							holds.hold(project);
 							projects.onLibrary(files -> null, why -> null,
@@ -344,7 +403,7 @@ final class LibraryShare {
 				}
 			} else if (written.zip() != null) {
 				from.dismiss();
-				share(written.zip(), again);
+				share(written.zip(), null, again);
 			} else if (written.problem() != null) {
 				from.again(SaidWords.of(activity, written.problem()));
 			} else {
@@ -467,14 +526,17 @@ final class LibraryShare {
 		sharing = true;
 		pack(files -> shared.write(new File(activity.getCacheDir(), FOLDER),
 				name, root, library ? files.settings() : null, quality,
-				BuildConfig.VERSION_NAME, System.currentTimeMillis()), more);
+				BuildConfig.VERSION_NAME, System.currentTimeMillis()),
+				null, more);
 	}
 
 	private interface Packing {
 		File pack(@NonNull Library files) throws IOException;
 	}
 
-	private void pack(@NonNull Packing packing, @Nullable Bundle more) {
+	// says: what the sheet of apps says of it, or null.
+	private void pack(@NonNull Packing packing, @Nullable String says,
+			@Nullable Bundle more) {
 		projects.onLibrary(files -> {
 			try {
 				return new Written(packing.pack(files), null);
@@ -488,13 +550,14 @@ final class LibraryShare {
 				failed(written.problem());
 				return;
 			}
-			share(written.zip(), more);
+			share(written.zip(), says, more);
 		});
 	}
 
-	private void share(@NonNull File zip, @Nullable Bundle more) {
+	private void share(@NonNull File zip, @Nullable String says,
+			@Nullable Bundle more) {
 		navigation.shareArchive(FileProvider.getUriForFile(activity,
-				BuildConfig.APPLICATION_ID + ".share", zip), more);
+				BuildConfig.APPLICATION_ID + ".share", zip), says, more);
 	}
 
 	// Nothing waits anymore; whether the screen is there to hear it.

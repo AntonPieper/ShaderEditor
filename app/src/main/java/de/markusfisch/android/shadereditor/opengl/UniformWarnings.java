@@ -48,14 +48,15 @@ public final class UniformWarnings {
 	@NonNull
 	static List<ProjectDiagnostic> check(
 			@NonNull Collection<GlUniform> reflected,
+			@NonNull List<UniformDef> table,
 			@NonNull Set<String> provided,
 			@NonNull String textureFix,
 			@NonNull String code,
 			@Nullable SourceMap sourceMap) {
 		var warnings = new ArrayList<ProjectDiagnostic>();
-		for (var finding : find(reflected, UniformTable.BUILTINS, provided)) {
+		for (var finding : find(reflected, table, provided)) {
 			int line = declarationLine(code, finding.name());
-			Said said = said(finding, UniformTable.BUILTINS,
+			Said said = said(finding, table,
 					!textureFix.equals(ADD_INPUT));
 			if (said.kind() == Said.Kind.ATTACH_INPUT) {
 				said = inputFix(said, line, sourceMap);
