@@ -68,7 +68,12 @@ public final class LibraryAdding {
 		return value.startsWith(OFFICIAL);
 	}
 
-	// A file to include, with the names of its functions.
+	/** Whether file, chosen of a library, is read as a pass, not included. */
+	public static boolean isPass(String file) {
+		return file.endsWith(ShaderLanguage.PASS);
+	}
+
+	// A file to include, with the names of its functions, or a pass.
 	public record Include(String file, List<String> functions) {
 	}
 
@@ -294,6 +299,14 @@ public final class LibraryAdding {
 			if (one.getKey().equals(entry)) {
 				comment = IncludedNames.comment(
 						Arrays.asList(text.split("\r\n|\r|\n", -1)));
+			}
+		}
+		// Its passes come after; main.frag is its demo. An include reads none.
+		boolean reads = !file.toString().endsWith(ShaderLanguage.INCLUDE);
+		for (String path : own.keySet()) {
+			if (reads && isPass(path) && path.indexOf('/') < 0 && !path.equals(
+					ProjectManifest.MAIN.toString())) {
+				includes.add(new Include(path, List.of()));
 			}
 		}
 		List<String> needed = new ArrayList<>();
