@@ -75,7 +75,8 @@ final class Discard {
 	private static final String CONTENT = "content";
 	// What the discard left at the path and at the one before a rename.
 	private static final String LEFT = "left";
-	// The record before, until the one that takes its place has done it.
+	// The folder of the record before, beside the store, until the one that
+	// takes its place has done something.
 	private static final String BEFORE = ".before";
 	// Names what isLeftover leaves out of the changes.
 	private static final String TEMPORARY = ".shadereditor-";
@@ -164,7 +165,8 @@ final class Discard {
 					change.kind());
 			// The record before stays where this one does nothing.
 			aside(store);
-			boolean done = false;
+			// Until then the file is as it is, whoever writes it.
+			boolean touched = false;
 			try {
 				keep(store, kept, shown.on() != null ? file : null);
 				// What is kept is what was shown, and still there.
@@ -173,6 +175,7 @@ final class Discard {
 						!shown.on().equals(id(file)))) {
 					throw new Repo.Failure(Repo.Problem.CHANGED, null);
 				}
+				touched = true;
 				switch (change.kind()) {
 					case CHANGED, DELETED -> checkout(repository, head,
 							change.path());
@@ -182,21 +185,25 @@ final class Discard {
 						Files.delete(file.toPath());
 					}
 				}
-				done = true;
-				write((name(id(file)) + "\0" + (change.from() != null
-						? name(id(new File(folder, change.from())))
-						: "")).getBytes(StandardCharsets.UTF_8),
-						new File(store, LEFT));
+				try {
+					write((name(id(file)) + "\0" + (change.from() != null
+							? name(id(new File(folder, change.from())))
+							: "")).getBytes(StandardCharsets.UTF_8),
+							new File(store, LEFT));
+				} catch (IOException e) {
+					// The changes are taken back all the same; Undo goes
+					// by the list of changes then.
+				}
 			} finally {
-				// Done in part, this record is what brings it back.
-				if (!done && Objects.equals(id(file), shown.on()) &&
+				// Also a checkout may write what was there, as of a file
+				// that stays listed; done in part, this record is what
+				// brings the file back.
+				if (!touched || Objects.equals(id(file), shown.on()) &&
 						(change.from() == null || !exists(new File(folder,
 								change.from())))) {
 					back(store);
 				} else {
-					for (String part : new String[]{META, CONTENT, LEFT}) {
-						new File(store, part + BEFORE).delete();
-					}
+					drop(before(store));
 				}
 			}
 			return kept;
@@ -218,6 +225,7 @@ final class Discard {
 	/** What is kept in store, or null. */
 	@Nullable
 	static Kept kept(File store) {
+		recover(store);
 		try {
 			String[] lines = new String(Files.readAllBytes(
 					new File(store, META).toPath()), StandardCharsets.UTF_8)
@@ -327,18 +335,45 @@ final class Discard {
 		new File(store, LEFT).delete();
 	}
 
-	private static void aside(File store) {
-		for (String part : new String[]{META, CONTENT, LEFT}) {
-			new File(store, part + BEFORE).delete();
-			new File(store, part).renameTo(new File(store, part + BEFORE));
+	private static File before(File store) {
+		return new File(store.getPath() + BEFORE);
+	}
+
+	// The folder as a whole, so that a process ended at any time leaves one
+	// record or the other.
+	static void aside(File store) {
+		recover(store);
+		drop(before(store));
+		if (new File(store, META).exists()) {
+			store.renameTo(before(store));
+		} else {
+			drop(store);
 		}
 	}
 
 	private static void back(File store) {
-		forget(store);
-		for (String part : new String[]{CONTENT, LEFT, META}) {
-			new File(store, part + BEFORE).renameTo(new File(store, part));
+		drop(store);
+		before(store).renameTo(store);
+	}
+
+	// Ended before the new record was whole: the file was not touched yet.
+	private static void recover(File store) {
+		if (!new File(store, META).exists() &&
+				new File(before(store), META).exists()) {
+			back(store);
 		}
+	}
+
+	// What says there is a record goes first.
+	private static void drop(File store) {
+		forget(store);
+		File[] rest = store.listFiles();
+		if (rest != null) {
+			for (File file : rest) {
+				file.delete();
+			}
+		}
+		store.delete();
 	}
 
 	// The content first, and what says it is there last.

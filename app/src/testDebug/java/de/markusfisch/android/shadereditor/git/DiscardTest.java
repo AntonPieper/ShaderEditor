@@ -316,6 +316,54 @@ public class DiscardTest {
 		assertEquals("mine", text("Sun.frag"));
 	}
 
+	// The second one writes what is there already, so it takes nothing.
+	@Test
+	public void discardingAFileThatStaysListedAgainKeepsTheFirst()
+			throws Exception {
+		write("Sun.frag", "one\r\ntwo\r\n");
+		commit("crlf");
+		write(".gitattributes", "*.frag text\n");
+		git.add().addFilepattern(".gitattributes").call();
+		git.commit().setMessage("attributes").setSign(false)
+				.setAuthor("a", "a@example.org")
+				.setCommitter("a", "a@example.org").call();
+		write("Sun.frag", "mine\r\n");
+		discard(read("Sun.frag"));
+		Discard.Kept again = discard(read("Sun.frag"));
+		assertEquals(again, Discard.kept(store));
+		Discard.undo(library, again, store);
+		assertEquals("mine\r\n", text("Sun.frag"));
+	}
+
+	@Test
+	public void aProcessEndedWhileKeepingHasTheOneBefore() throws Exception {
+		write("Sun.frag", "mine");
+		Discard.Kept first = discard(read("Sun.frag"));
+		Discard.aside(store);
+		// Half of the next one.
+		store.mkdirs();
+		Files.write(new File(store, "content").toPath(), new byte[]{'x'});
+		assertEquals(first, Discard.kept(store));
+		Discard.undo(library, first, store);
+		assertEquals("mine", text("Sun.frag"));
+	}
+
+	@Test
+	public void aDiscardStandsWhereWhatItLeftCannotBeNoted()
+			throws Exception {
+		write(".gitattributes", "*.frag filter=x\n");
+		commit("attributes");
+		StoredConfig config = git.getRepository().getConfig();
+		// A folder where the note goes.
+		config.setString("filter", "x", "smudge",
+				"mkdir -p '" + store + "/left/x'; cat");
+		config.save();
+		write("Sun.frag", "mine");
+		Discard.Kept kept = discard(read("Sun.frag"));
+		assertEquals("one\ntwo\n", text("Sun.frag"));
+		assertEquals(kept, Discard.kept(store));
+	}
+
 	private interface Refused {
 		void run() throws Exception;
 	}

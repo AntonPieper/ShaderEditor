@@ -241,9 +241,12 @@ final class CommitSheet {
 		}
 		commit.open = open;
 		commit.problem = problem;
+		// Said for one reading only.
+		boolean quiet = commit.quiet;
+		commit.quiet = false;
 		if (commit.rows.isEmpty()) {
 			// The last change went by a discard, which says so itself.
-			end(commit, commit.quiet
+			end(commit, quiet
 					? null
 					: git.activity.getString(R.string.git_nothing_to_commit));
 		} else if (on != null) {
@@ -521,10 +524,16 @@ final class CommitSheet {
 		view.findViewById(R.id.git_chevron).setVisibility(opens
 				? View.VISIBLE : View.INVISIBLE);
 		open.setContentDescription(name + ", " + state);
-		ViewCompat.replaceAccessibilityAction(open,
-				AccessibilityNodeInfoCompat.AccessibilityActionCompat
-						.ACTION_CLICK,
-				git.activity.getString(R.string.git_show), null);
+		if (opens) {
+			ViewCompat.replaceAccessibilityAction(open,
+					AccessibilityNodeInfoCompat.AccessibilityActionCompat
+							.ACTION_CLICK,
+					git.activity.getString(R.string.git_show), null);
+		} else {
+			ViewCompat.removeAccessibilityAction(open,
+					AccessibilityNodeInfoCompat.AccessibilityActionCompat
+							.ACTION_CLICK.getId());
+		}
 		open.setOnClickListener(v -> {
 			// While a commit is written, what a row lists is not so.
 			if (commit.busy) {
