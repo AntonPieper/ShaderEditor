@@ -176,9 +176,7 @@ public class DiffPageTest {
 		write("Waves.frag", "waves");
 		start();
 		openRow(0);
-		action().performClick();
-		until("the sheet went", () -> git.commit.dialog == null);
-		until("the message", () -> git.discarded.bar != null);
+		discardTheLast();
 		until("told", () -> shows(activity.getWindow().getDecorView(),
 				"Waves.frag is deleted"));
 		// Another screen, or another process.
@@ -195,8 +193,7 @@ public class DiffPageTest {
 		write("Sun.frag", AFTER);
 		start();
 		openRow(0);
-		action().performClick();
-		until("the message", () -> git.discarded.bar != null);
+		discardTheLast();
 		git.discarded.bar.dismiss();
 		git.destroy();
 		assertNotNull(Discard.kept(git.discarded.store()));
@@ -228,8 +225,7 @@ public class DiffPageTest {
 				list().getAdapter() != null);
 		assertEquals("added, line 1: // warm",
 				row(0).getContentDescription());
-		action().performClick();
-		until("the message", () -> git.discarded.bar != null);
+		discardTheLast();
 		assertEquals(BEFORE, read("Sun.frag"));
 		until("the editor follows", () -> project.document(sun) == null ||
 				project.document(sun).text().toString().equals(BEFORE));
@@ -260,8 +256,7 @@ public class DiffPageTest {
 		write("Sun.frag", AFTER);
 		start();
 		openRow(0);
-		action().performClick();
-		until("the message", () -> git.discarded.bar != null);
+		discardTheLast();
 		write("Sun.frag", "from outside");
 		View first = git.discarded.bar.getView().findViewById(
 				com.google.android.material.R.id.snackbar_action);
@@ -452,6 +447,14 @@ public class DiffPageTest {
 		open(row).performClick();
 		until("the lines", () -> git.diff.dialog != null &&
 				list().getAdapter() != null);
+	}
+
+	// With the last change the sheet goes too. The message shown over it
+	// goes with it, and there is none until the screen has its own.
+	private void discardTheLast() {
+		action().performClick();
+		until("the sheet went", () -> git.commit.dialog == null);
+		until("the message", () -> git.discarded.bar != null);
 	}
 
 	private void press() {
