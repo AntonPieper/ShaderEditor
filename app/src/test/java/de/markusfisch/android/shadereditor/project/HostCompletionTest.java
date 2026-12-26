@@ -46,7 +46,8 @@ public class HostCompletionTest {
 	@Test
 	public void offersShadersThenPicturesThenFoldersInAnInputPath() {
 		assertEquals(List.of("Blur.frag", "bright.frag", "seed.frag",
-						"noise.png", "textures/", "../"),
+						"noise.png", "notes.md", "shader.json", "textures/",
+						"../"),
 				words("#pragma se input \"|"));
 	}
 
@@ -436,6 +437,20 @@ public class HostCompletionTest {
 		assertNull(HostCompletion.named("#include \"../lib\"", 13, INK,
 				HostCompletionTest::list));
 		assertNull(HostCompletion.named(line, 15, INK, folder -> null));
+	}
+
+	// The strip offers no Show for a file an input reads as text.
+	@Test
+	public void aNamedFileSaysWhenItIsReadAsText() {
+		assertTrue(HostCompletion.namedOn(
+				"#pragma se input \"Blur.frag\" as=text", INK,
+				HostCompletionTest::list).text());
+		assertFalse(HostCompletion.namedOn(
+				"#pragma se input \"Blur.frag\"", INK,
+				HostCompletionTest::list).text());
+		assertFalse(HostCompletion.namedOn(
+				"#pragma se sound \"seed.frag\"", INK,
+				HostCompletionTest::list).text());
 	}
 
 	@Test

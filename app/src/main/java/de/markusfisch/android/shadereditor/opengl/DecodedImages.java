@@ -12,16 +12,24 @@ import java.nio.IntBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SourceText;
 
 // The images of a plan, decoded off the GL thread from the bytes its
 // preparation captured: RGBA8 with straight alpha and, for 8-bit files,
 // the channel values the file stores, without colour conversion, turned by
 // their orientation so the first row is the bottom one.
 final class DecodedImages implements TextureHandOver.Recyclable {
-	record Image(int width, int height, @NonNull ByteBuffer rgba) {
+	// whole is 0 for RGBA8 rows from the bottom; else the image is a text,
+	// a whole number of that many bytes a character, a row a line from the
+	// first, and data is empty where it is past maxPixels.
+	record Image(int width, int height, @NonNull ByteBuffer data, int whole) {
+		Image(int width, int height, @NonNull ByteBuffer rgba) {
+			this(width, height, rgba, 0);
+		}
 	}
 
 	@NonNull
@@ -47,7 +55,10 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		for (var file : files.entrySet()) {
 			var path = file.getKey();
 			try {
-				var image = decode(path, file.getValue(), maxPixels, problems);
+				// Any other file an input names is one of text.
+				var image = FileKind.picture(file.getValue()) == null
+						? text(file.getValue(), maxPixels)
+						: decode(path, file.getValue(), maxPixels, problems);
 				if (image != null) {
 					images.put(path, image);
 				}
@@ -70,6 +81,59 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 					image.getValue().width(), image.getValue().height()));
 		}
 		return sizes;
+	}
+
+	// A text as whole numbers: row y is line y, pixel x the Unicode number
+	// of its character x, 0 behind the end. Measured before a place is
+	// taken for it. A text of no lines is one empty row.
+	@NonNull
+	private static Image text(@NonNull byte[] bytes, int maxPixels) {
+		String text = SourceText.decode(bytes);
+		int width = 0;
+		int height = 0;
+		int length = 0;
+		int largest = 0;
+		for (int i = 0; i < text.length(); ) {
+			int c = text.codePointAt(i);
+			i += Character.charCount(c);
+			if (c == '\n') {
+				++height;
+				length = 0;
+				continue;
+			}
+			height += i == text.length() ? 1 : 0;
+			width = Math.max(width, ++length);
+			largest = Math.max(largest, c);
+		}
+		width = Math.max(width, 1);
+		height = Math.max(height, 1);
+		int whole = largest < 1 << 8 ? 1 : largest < 1 << 16 ? 2 : 4;
+		if ((long) width * height > maxPixels) {
+			return new Image(width, height, ByteBuffer.allocateDirect(0),
+					whole);
+		}
+		var data = ByteBuffer.allocateDirect(width * height * whole)
+				.order(ByteOrder.nativeOrder());
+		int row = 0;
+		int column = 0;
+		for (int i = 0; i < text.length(); ) {
+			int c = text.codePointAt(i);
+			i += Character.charCount(c);
+			if (c == '\n') {
+				++row;
+				column = 0;
+				continue;
+			}
+			int at = (row * width + column++) * whole;
+			if (whole == 1) {
+				data.put(at, (byte) c);
+			} else if (whole == 2) {
+				data.putShort(at, (short) c);
+			} else {
+				data.putInt(at, c);
+			}
+		}
+		return new Image(width, height, data, whole);
 	}
 
 	// The buffers are plain memory that the collector frees.
