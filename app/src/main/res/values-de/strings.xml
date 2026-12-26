@@ -1515,6 +1515,99 @@
 	<string name="said_load_textures">Die Texturen können nicht geladen werden: %1$s</string>
 	<string name="said_sound_vertex_unused">%1$s wird nicht benutzt: Ein Ton hat keinen Vertex-Shader</string>
 	<string name="said_reads_silence">%1$s liest Stille, weil %2$s keinen Ton hat; nenne dort einen mit se sound \"Song.frag\"</string>
+	<string name="said_spelling">Die Schreibweise se%1$s wird nicht unterstützt, schreib #pragma se %2$s</string>
+	<string name="said_before_se">Zwischen #pragma und se %1$s darf nichts stehen, schreib die Host-Direktive direkt hinter #pragma</string>
+	<string name="said_no_command">#pragma se braucht einen Befehl: schreib #pragma se input, pass, output, loop, control, draw, sound oder ask</string>
+	<string name="said_unknown_command">Unbekannter Befehl se %1$s, es gibt nur #pragma se input, pass, output, loop, control, draw, sound und ask</string>
+	<string name="said_path_unclosed">Beim Pfad fehlt das schließende Anführungszeichen</string>
+	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s und %4$s; eine Datei schreibst du in Anführungszeichen, \"%1$s\"</string>
+	<string name="said_one_row">%1$s= gilt nicht für %2$s, dessen Samples in diesem Bild eine Reihe sind; entferne es</string>
+	<string name="said_filter_both">filter setzt min und mag zusammen, schreib entweder filter=... oder min=... mag=...</string>
+	<string name="said_input_needs">#pragma se input braucht einen Pfad oder eine Option, zum Beispiel #pragma se input \"assets/noise.png\"</string>
+	<string name="said_frame_needs_pass">frame= braucht den Durchgang, zu dem es gehört, eine Datei in Anführungszeichen oder self für diesen: #pragma se input self frame=previous</string>
+	<string name="said_output_only_pass">output= gilt nur für einen Durchgang, entferne es</string>
+	<string name="said_bad_output">Ungültig: output=%1$s; schreib den Namen einer out-Variablen, etwa output=ink</string>
+	<string name="said_belongs_to_output">%1$s= gehört zu einer Ausgabe: schreib #pragma se output %2$s darüber</string>
+	<string name="said_pass_needs">#pragma se pass braucht mindestens eine Eigenschaft, zum Beispiel #pragma se pass scale=0.5</string>
+	<string name="said_scale_and_size">scale und size=WIDTHxHEIGHT gehen nicht zusammen, schreib eines; scale= ist ein Anteil am Bildschirm oder an einem mit size=\"matter.frag\" genannten Durchgang</string>
+	<string name="said_order_needs_levels">order= sagt, wie levels= gezeichnet werden, schreib beides, zum Beispiel levels=7 order=up</string>
+	<string name="said_where_or_levels">where= zeichnet Teile eines Bildes und levels= mehrere Bilder, schreib nur eines</string>
+	<string name="said_target_gone">#pragma se target gibt es nicht mehr, schreib %1$s</string>
+	<string name="said_target_gone_output">#pragma se target gibt es nicht mehr, schreib #pragma se output%1$s über die Ausgabe</string>
+	<string name="said_target_gone_both">#pragma se target gibt es nicht mehr, schreib #pragma se pass%1$s und über die Ausgabe #pragma se output%2$s</string>
+	<string name="said_output_needs">#pragma se output braucht ein Format oder den Anfangsinhalt, zum Beispiel #pragma se output format=rgba16f</string>
+	<string name="said_loop_needs">#pragma se loop braucht eine Anzahl Runden und die Dateien, die sich mit dieser abwechseln, zum Beispiel #pragma se loop 8 \"magnetic.frag\"</string>
+	<string name="said_loop_turns">Eine Schleife hat mindestens 2 und höchstens %1$s Runden, nicht %2$s</string>
+	<string name="said_loop_alone">Eine Schleife besteht aus mehreren Dateien, nenne die anderen; um nur diesen Durchgang %1$s-mal laufen zu lassen, schreib #pragma se pass steps=%1$s</string>
+	<string name="said_loop_itself">Diese Datei ist von selbst in ihrer Schleife, entferne %1$s</string>
+	<string name="said_loop_twice">%1$s ist zweimal genannt, hat aber je Runde nur einen Zug; soll sie in jeder 2-mal laufen, schreib dort #pragma se pass steps=2</string>
+	<string name="said_sound_needs">#pragma se sound braucht den Shader, der den Ton macht, zum Beispiel #pragma se sound \"Song.frag\"</string>
+	<string name="said_sound_only_path">#pragma se sound nimmt nur einen Pfad, entferne %1$s</string>
+	<string name="said_ask_needs">#pragma se ask braucht den Durchgang von einem Pixel, der sagt, was unter dem Finger ist, zum Beispiel #pragma se ask \"ask.frag\"</string>
+	<string name="said_ask_only_path">#pragma se ask nimmt nur einen Pfad, entferne %1$s</string>
+	<string name="said_draw_later_key">%1$s= kommt in einer späteren Version, diese zeichnet vertices=N</string>
+	<string name="said_draw_needs_mode">#pragma se draw braucht zuerst, was es zeichnet, eines von %1$s, zum Beispiel #pragma se draw points vertices=1000 blend=add</string>
+	<string name="said_draw_needs_vertices">#pragma se draw braucht die Anzahl der Vertices, zum Beispiel #pragma se draw %1$s vertices=1000 blend=add</string>
+	<string name="said_write_whole">Ungültig: %1$s=%2$s; schreib eine ganze Zahl, etwa %1$s=%3$s</string>
+	<string name="said_out_of_range">%1$s=%2$s muss mindestens 1 und höchstens %3$s sein</string>
+	<string name="said_write_quoted">Ungültig: %1$s %2$s; schreib es in doppelten Anführungszeichen, etwa \"Drops\"</string>
+	<string name="said_text_length">%1$s %2$s braucht 1 bis %3$s Zeichen, darunter sichtbare</string>
+	<string name="said_write_number">Ungültig: %1$s=%2$s; schreib eine Zahl, etwa %1$s=%3$s</string>
+	<string name="said_choice_length">Jede Auswahl hat 1 bis %1$s Zeichen, schreib choices=\"Street, Neon\"</string>
+	<string name="said_choice_twice">Die Auswahl %1$s gibt es zweimal, eine Auswahl wird nach ihrem Wort gemerkt</string>
+	<string name="said_choices_two">choices= braucht mindestens zwei, schreib choices=\"Street, Neon\"</string>
+	<string name="said_whole_format">format=%1$s: Das sagt schon der Typ der out-Variablen, uint, uvec2 oder uvec4; entferne es</string>
+	<string name="said_write_scale">Ungültig: scale=%1$s; schreib eine Dezimalzahl, etwa scale=0.5</string>
+	<string name="said_scale_digits">scale=%1$s hat mehr als sechs Nachkommastellen</string>
+	<string name="said_scale_range">scale=%1$s muss größer als 0 und höchstens 1 sein, für andere Größen nimm size=WIDTHxHEIGHT</string>
+	<string name="said_write_size">Ungültig: size=%1$s; schreib size=WIDTHxHEIGHT, etwa size=256x256, oder den Durchgang, dessen Größe es übernimmt, size=\"matter.frag\"</string>
+	<string name="said_size_positive">size=%1$s muss in beiden Richtungen positiv sein</string>
+	<string name="said_size_too_large">size=%1$s ist zu groß</string>
+	<string name="said_name_first">Der Name muss direkt hinter #pragma se %1$s stehen, vor jeder Option</string>
+	<string name="said_path_first">Der Pfad muss direkt hinter #pragma se %1$s stehen, vor jeder Option</string>
+	<string name="said_unexpected_token">Unerwartetes \'%1$s\' in #pragma se %2$s, schreib Optionen als key=value</string>
+	<string name="said_unknown_key">Unbekannter Schlüssel \'%1$s\' für #pragma se %2$s, nimm einen von %3$s</string>
+	<string name="said_repeated_key">Der Schlüssel %1$s steht doppelt, schreib ihn einmal</string>
+	<string name="said_bad_choice">Ungültig: %1$s=%2$s; nimm %1$s=%3$s</string>
+	<string name="said_bad_wrap">Ungültig: wrap=%1$s; nimm wrap=MODE oder wrap=MODE,MODE, MODE ist %2$s</string>
+	<string name="said_write_path">Ungültiger Pfad %1$s, schreib ihn in doppelten Anführungszeichen, etwa \"assets/noise.png\"</string>
+	<string name="said_no_continuation">#pragma se lässt sich nicht mit \\ fortsetzen, schreib die Host-Direktive in eine Zeile</string>
+	<string name="said_no_block_comment">In einer Zeile mit Host-Direktive sind keine Blockkommentare erlaubt, nimm einen //-Kommentar am Ende</string>
+	<string name="said_not_in_include">Host-Direktiven sind in eingebundenen Dateien nicht erlaubt (eingebunden von %1$s), schreib sie in den Shader, der diese Datei einbindet, und übergib Sampler als Parameter</string>
+	<string name="said_not_in_conditional">Host-Direktiven sind in #if, #ifdef oder #ifndef nicht erlaubt, setze sie vor oder hinter den Block%1$s</string>
+	<string name="said_or_control_guard">\u0020(ein control darf im Include-Guard einer eingebundenen Datei stehen)</string>
+	<string name="said_or_above_out">\u0020oder direkt über ihre out-Variable</string>
+	<string name="said_not_ascii">Das Zeichen %1$s (U+%2$s) außerhalb eines Kommentars wird als Leerzeichen gelesen: Shader-Compiler lesen nur ASCII; ersetze es</string>
+	<string name="said_not_ascii_joined">Das Zeichen %1$s (U+%2$s) außerhalb eines Kommentars wird weggelassen, damit die Zeile hinter dem Backslash weitergeht: Shader-Compiler lesen nur ASCII; ersetze es</string>
+	<string name="said_control_needs">#pragma se control braucht eine Deklaration in der nächsten Zeile, schreib sie so: const float NAME = 0.5;</string>
+	<string name="said_control_again">%1$s ist schon in Zeile %2$s derselben Datei als control deklariert</string>
+	<string name="said_no_wrap_cube">wrap= gilt nicht für samplerCube, entferne es</string>
+	<string name="said_file_sampler">Eine Datei wird als sampler2D, samplerCube oder, ein Durchgang mit ganzen Zahlen, als usampler2D gelesen, nicht als %1$s</string>
+	<string name="said_pass_sampler">Ein Durchgang wird als sampler2D gelesen, nicht als %1$s, schreib: uniform highp sampler2D %2$s;</string>
+	<string name="said_word_sampler">%1$s wird als sampler2D gelesen, nicht als %2$s, schreib: uniform highp sampler2D %3$s;</string>
+	<string name="said_engine_self">%1$s ist ein Sampler der Engine, benenne das Uniform um, um %2$s zu binden</string>
+	<string name="said_engine_word">%1$s ist ein Sampler der Engine, benenne das Uniform um, um %2$s zu binden</string>
+	<string name="said_engine_type">%1$s ist ein Sampler der Engine vom Typ %2$s, deklariere es als uniform %2$s %1$s</string>
+	<string name="said_say_source">Sag, was %1$s liest: eine Datei, #pragma se input \"assets/%1$s.png\", oder diesen Durchgang, #pragma se input self frame=previous</string>
+	<string name="said_not_adjacent">Die Deklaration nach #pragma se %1$s muss in derselben Datei folgen, ohne #include dazwischen, %2$s</string>
+	<string name="said_write_as_uniform">schreib sie so: uniform sampler2D name;</string>
+	<string name="said_write_as_const">schreib sie so: const float NAME = 0.5;</string>
+	<string name="said_only_one_annotation">Nur ein #pragma se %1$s darf an einer Deklaration stehen, entferne eines</string>
+	<string name="said_only_comments">Zwischen #pragma se %1$s und seiner Deklaration dürfen nur Kommentare stehen, gefunden: #%2$s in Zeile %3$s</string>
+	<string name="said_input_next_line">#pragma se input braucht eine Deklaration in der nächsten Zeile, schreib sie so: uniform sampler2D name;</string>
+	<string name="said_no_layout">Layout-Angaben werden an einer Input-Deklaration nicht unterstützt, schreib sie so: uniform sampler2D name;</string>
+	<string name="said_not_a_uniform">Auf #pragma se input muss direkt eine uniform-Deklaration folgen, nicht \'%1$s\'; aus Makros erzeugte Deklarationen werden nicht unterstützt, schreib sie so: uniform sampler2D name;</string>
+	<string name="said_no_struct">Struct-Uniforms können keine Inputs sein, schreib sie so: uniform sampler2D name;</string>
+	<string name="said_needs_sampler">Ein Input braucht ein Uniform vom Typ sampler2D oder samplerCube, nicht \'%1$s\', schreib so: uniform sampler2D name;</string>
+	<string name="said_expected_name">Nach %1$s fehlt der Name des Uniforms, schreib so: uniform sampler2D name;</string>
+	<string name="said_no_array">Array-Uniforms können keine Inputs sein, deklariere ein Uniform je Input, schreib so: uniform sampler2D name;</string>
+	<string name="said_one_uniform">Ein Input gehört zu genau einem Uniform, teile die Deklaration mit Kommas auf, schreib so: uniform sampler2D name;</string>
+	<string name="said_expected_semicolon">Nach uniform %1$s fehlt \';\', schreib so: uniform sampler2D name;</string>
+	<string name="said_one_pass_line">Nur ein #pragma se pass je Datei, führe es in das in Zeile %1$s zusammen</string>
+	<string name="said_one_draw_line">Nur ein #pragma se draw je Datei, führe es in das in Zeile %1$s zusammen</string>
+	<string name="said_one_sound_line">Nur ein #pragma se sound, entferne dieses oder das in Zeile %1$s</string>
+	<string name="said_one_ask_line">Nur ein #pragma se ask, entferne dieses oder das in Zeile %1$s</string>
+	<string name="said_one_loop_line">Nur ein #pragma se loop je Datei, eine Datei ist in einer Schleife; führe es in das in Zeile %1$s zusammen</string>
 	<string name="describe">Beschreiben</string>
 	<string name="description_change">Beschreibung ändern</string>
 	<string name="description_hint">Was macht dieser Shader?</string>

@@ -1511,6 +1511,99 @@
 	<string name="said_load_textures">Cannot load the textures: %1$s</string>
 	<string name="said_sound_vertex_unused">%1$s is not used: a sound has no vertex shader</string>
 	<string name="said_reads_silence">%1$s reads silence, because %2$s has no sound; name one there with se sound \"Song.frag\"</string>
+	<string name="said_spelling">Unsupported spelling se%1$s, write #pragma se %2$s</string>
+	<string name="said_before_se">Nothing may stand between #pragma and se %1$s, write the host directive right after #pragma</string>
+	<string name="said_no_command">#pragma se needs a command, write #pragma se input, pass, output, loop, control, draw, sound or ask</string>
+	<string name="said_unknown_command">Unknown command se %1$s, only #pragma se input, pass, output, loop, control, draw, sound and ask exist</string>
+	<string name="said_path_unclosed">Path has no closing quote</string>
+	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s and %4$s; write a file in quotes, \"%1$s\"</string>
+	<string name="said_one_row">%1$s= does not apply to the %2$s, whose samples are one row in this frame; remove it</string>
+	<string name="said_filter_both">filter sets min and mag together, write either filter=... or min=... mag=...</string>
+	<string name="said_input_needs">#pragma se input needs a path or an option, for example #pragma se input \"assets/noise.png\"</string>
+	<string name="said_frame_needs_pass">frame= needs the pass it is of, a file in quotes or self for this one: #pragma se input self frame=previous</string>
+	<string name="said_output_only_pass">output= applies only to a pass, remove it</string>
+	<string name="said_bad_output">Invalid output=%1$s, write the name of an out variable such as output=ink</string>
+	<string name="said_belongs_to_output">%1$s= belongs to an output: write #pragma se output %2$s above it</string>
+	<string name="said_pass_needs">#pragma se pass needs at least one property, for example #pragma se pass scale=0.5</string>
+	<string name="said_scale_and_size">scale and size=WIDTHxHEIGHT cannot be combined, write one; scale= is a share of the screen or of a pass named by size=\"matter.frag\"</string>
+	<string name="said_order_needs_levels">order= says how levels= are drawn, write both, for example levels=7 order=up</string>
+	<string name="said_where_or_levels">where= draws parts of one picture and levels= several pictures, write one of them</string>
+	<string name="said_target_gone">#pragma se target is gone, write %1$s</string>
+	<string name="said_target_gone_output">#pragma se target is gone, write #pragma se output%1$s above the output</string>
+	<string name="said_target_gone_both">#pragma se target is gone, write #pragma se pass%1$s and #pragma se output%2$s above the output</string>
+	<string name="said_output_needs">#pragma se output needs a format or what it starts as, for example #pragma se output format=rgba16f</string>
+	<string name="said_loop_needs">#pragma se loop needs a number of turns and the files that take turns with this one, for example #pragma se loop 8 \"magnetic.frag\"</string>
+	<string name="said_loop_turns">A loop has at least 2 and at most %1$s turns, not %2$s</string>
+	<string name="said_loop_alone">A loop is of several files, name the others; to run this pass alone %1$s times write #pragma se pass steps=%1$s</string>
+	<string name="said_loop_itself">This file is in its loop by itself, remove %1$s</string>
+	<string name="said_loop_twice">%1$s is named twice, but has one turn after the other; to run it 2 times in each write #pragma se pass steps=2 there</string>
+	<string name="said_sound_needs">#pragma se sound needs the shader that makes the sound, for example #pragma se sound \"Song.frag\"</string>
+	<string name="said_sound_only_path">#pragma se sound takes only a path, remove %1$s</string>
+	<string name="said_ask_needs">#pragma se ask needs the pass of one pixel that says what is under the finger, for example #pragma se ask \"ask.frag\"</string>
+	<string name="said_ask_only_path">#pragma se ask takes only a path, remove %1$s</string>
+	<string name="said_draw_later_key">%1$s= comes in a later version, this one draws vertices=N</string>
+	<string name="said_draw_needs_mode">#pragma se draw needs what it draws first, one of %1$s, for example #pragma se draw points vertices=1000 blend=add</string>
+	<string name="said_draw_needs_vertices">#pragma se draw needs how many vertices it draws, for example #pragma se draw %1$s vertices=1000 blend=add</string>
+	<string name="said_write_whole">Invalid %1$s=%2$s, write a whole number such as %1$s=%3$s</string>
+	<string name="said_out_of_range">%1$s=%2$s must be at least 1 and at most %3$s</string>
+	<string name="said_write_quoted">Invalid %1$s %2$s, write it in double quotes such as \"Drops\"</string>
+	<string name="said_text_length">The %1$s %2$s must have 1 to %3$s characters, and some that show</string>
+	<string name="said_write_number">Invalid %1$s=%2$s, write a number such as %1$s=%3$s</string>
+	<string name="said_choice_length">Each choice has 1 to %1$s characters, write choices=\"Street, Neon\"</string>
+	<string name="said_choice_twice">The choice %1$s is there twice, a choice is kept by its word</string>
+	<string name="said_choices_two">choices= needs at least two, write choices=\"Street, Neon\"</string>
+	<string name="said_whole_format">format=%1$s: the type of the out variable says that alone, uint, uvec2 or uvec4; remove it</string>
+	<string name="said_write_scale">Invalid scale=%1$s, write a decimal number such as scale=0.5</string>
+	<string name="said_scale_digits">scale=%1$s has more than six digits after the decimal point</string>
+	<string name="said_scale_range">scale=%1$s must be greater than 0 and at most 1, use size=WIDTHxHEIGHT for other sizes</string>
+	<string name="said_write_size">Invalid size=%1$s, write size=WIDTHxHEIGHT such as size=256x256, or the pass whose size it takes, size=\"matter.frag\"</string>
+	<string name="said_size_positive">size=%1$s must be positive in both dimensions</string>
+	<string name="said_size_too_large">size=%1$s is too large</string>
+	<string name="said_name_first">The name must come right after #pragma se %1$s, before any option</string>
+	<string name="said_path_first">The path must come right after #pragma se %1$s, before any option</string>
+	<string name="said_unexpected_token">Unexpected \'%1$s\' in #pragma se %2$s, write options as key=value</string>
+	<string name="said_unknown_key">Unknown key \'%1$s\' for #pragma se %2$s, use one of %3$s</string>
+	<string name="said_repeated_key">Repeated key %1$s, write it once</string>
+	<string name="said_bad_choice">Invalid %1$s=%2$s, use %1$s=%3$s</string>
+	<string name="said_bad_wrap">Invalid wrap=%1$s, use wrap=MODE or wrap=MODE,MODE with MODE %2$s</string>
+	<string name="said_write_path">Invalid path %1$s, write it in double quotes such as \"assets/noise.png\"</string>
+	<string name="said_no_continuation">#pragma se cannot be continued with \\, write the host directive on one line</string>
+	<string name="said_no_block_comment">Block comments are not allowed on a line with a host directive, use a trailing // comment</string>
+	<string name="said_not_in_include">Host directives are not allowed in included files (included from %1$s), write them in the shader that includes this file and pass samplers as parameters</string>
+	<string name="said_not_in_conditional">Host directives are not allowed inside #if, #ifdef or #ifndef, move it outside the conditional block%1$s</string>
+	<string name="said_or_control_guard">\u0020(a control may stand in the guard of an included file)</string>
+	<string name="said_or_above_out">\u0020or right above its out variable</string>
+	<string name="said_not_ascii">Character %1$s (U+%2$s) outside a comment is read as a space: shader compilers read only ASCII code; replace it</string>
+	<string name="said_not_ascii_joined">Character %1$s (U+%2$s) outside a comment is left out, so that the line goes on behind its backslash: shader compilers read only ASCII code; replace it</string>
+	<string name="said_control_needs">#pragma se control needs a declaration on the next line, write it as: const float NAME = 0.5;</string>
+	<string name="said_control_again">%1$s is declared as a control on line %2$s of the same file already</string>
+	<string name="said_no_wrap_cube">wrap= does not apply to samplerCube, remove it</string>
+	<string name="said_file_sampler">A file is read as sampler2D, samplerCube or, a pass of whole numbers, usampler2D, not %1$s</string>
+	<string name="said_pass_sampler">A pass is read as sampler2D, not %1$s, write: uniform highp sampler2D %2$s;</string>
+	<string name="said_word_sampler">The %1$s is read as sampler2D, not %2$s, write: uniform highp sampler2D %3$s;</string>
+	<string name="said_engine_self">%1$s is an engine sampler, rename the uniform to bind %2$s</string>
+	<string name="said_engine_word">%1$s is an engine sampler, rename the uniform to bind the %2$s</string>
+	<string name="said_engine_type">%1$s is an engine sampler of type %2$s, declare it as uniform %2$s %1$s</string>
+	<string name="said_say_source">Say what %1$s reads: a file, #pragma se input \"assets/%1$s.png\", or this pass, #pragma se input self frame=previous</string>
+	<string name="said_not_adjacent">The declaration after #pragma se %1$s must follow it in the same file, with no #include in between, %2$s</string>
+	<string name="said_write_as_uniform">write it as: uniform sampler2D name;</string>
+	<string name="said_write_as_const">write it as: const float NAME = 0.5;</string>
+	<string name="said_only_one_annotation">Only one #pragma se %1$s may annotate a declaration, remove one of them</string>
+	<string name="said_only_comments">Only comments may separate #pragma se %1$s from its declaration, found #%2$s on line %3$s</string>
+	<string name="said_input_next_line">#pragma se input needs a declaration on the next line, write it as: uniform sampler2D name;</string>
+	<string name="said_no_layout">Layout qualifiers are not supported on an input declaration, write it as: uniform sampler2D name;</string>
+	<string name="said_not_a_uniform">#pragma se input must be followed by a direct uniform declaration, not \'%1$s\'; macro-generated declarations are not supported, write it as: uniform sampler2D name;</string>
+	<string name="said_no_struct">Struct uniforms cannot be inputs, write it as: uniform sampler2D name;</string>
+	<string name="said_needs_sampler">An input needs a sampler2D or samplerCube uniform, not \'%1$s\', write it as: uniform sampler2D name;</string>
+	<string name="said_expected_name">Expected a uniform name after %1$s, write it as: uniform sampler2D name;</string>
+	<string name="said_no_array">Array uniforms cannot be inputs, declare one uniform per input, write it as: uniform sampler2D name;</string>
+	<string name="said_one_uniform">An input annotates exactly one uniform, split the comma-separated declaration, write it as: uniform sampler2D name;</string>
+	<string name="said_expected_semicolon">Expected \';\' after uniform %1$s, write it as: uniform sampler2D name;</string>
+	<string name="said_one_pass_line">Only one #pragma se pass per file, merge it into the one on line %1$s</string>
+	<string name="said_one_draw_line">Only one #pragma se draw per file, merge it into the one on line %1$s</string>
+	<string name="said_one_sound_line">Only one #pragma se sound, remove this one or the one on line %1$s</string>
+	<string name="said_one_ask_line">Only one #pragma se ask, remove this one or the one on line %1$s</string>
+	<string name="said_one_loop_line">Only one #pragma se loop per file, a file is in one loop; merge it into the one on line %1$s</string>
 	<string name="said_reason" translatable="false">%1$s</string>
 	<string name="describe">Describe</string>
 	<string name="description_change">Change the description</string>
