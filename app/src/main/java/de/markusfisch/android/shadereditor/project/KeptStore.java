@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
@@ -39,7 +40,8 @@ import java.util.zip.ZipException;
  * lie beside the lists, each in a file named by its content, written before
  * a list names it and deleted once none does: states share what they have
  * alike. What keep=shared marks is in one more list, "shared", which belongs
- * to no state: its names end in SHARED.
+ * to no state: its names end in SHARED. The last seconds of a state (Seconds)
+ * are a file a step, "step1.17" for the state 1, written as the app is left.
  */
 public final class KeptStore implements PictureStore.Follower {
 	/** Bytes, as the list names them: by their content. */
@@ -89,6 +91,7 @@ public final class KeptStore implements PictureStore.Follower {
 	private static final String NOW = "now";
 	// There while nobody has touched the state since it was begun.
 	private static final String NEW = "new";
+	private static final String STEP = "step";
 	// What all states have in common.
 	private static final String COMMON = "shared";
 	// Those that name bytes, beside EARLIER.
@@ -284,6 +287,7 @@ public final class KeptStore implements PictureStore.Follower {
 			for (String kind : new String[]{LIST, EARLIER, NAME, SHOT, NEW}) {
 				StateFile.remove(new File(place, file(kind, number)));
 			}
+			removeSteps(place, number);
 			clean(place);
 		}
 	}
@@ -467,6 +471,18 @@ public final class KeptStore implements PictureStore.Follower {
 		List<File> all = new ArrayList<>(Arrays.asList(places.all()));
 		all.remove(place);
 		all.add(0, place);
+		// The last seconds first: they are the least.
+		for (File each : all) {
+			boolean freed = false;
+			for (File file : files(each)) {
+				if (file.getName().startsWith(STEP)) {
+					freed |= file.delete();
+				}
+			}
+			if (freed) {
+				return true;
+			}
+		}
 		for (File each : all) {
 			for (File file : files(each)) {
 				if (number(file.getName(), EARLIER) == 0) {
@@ -592,6 +608,7 @@ public final class KeptStore implements PictureStore.Follower {
 			if (!list.isFile() && !common.isFile()) {
 				return;
 			}
+			removeSteps(place, running);
 			File file = new File(place, file(EARLIER, running));
 			Earlier earlier = past(file);
 			long now = System.currentTimeMillis();
@@ -611,6 +628,76 @@ public final class KeptStore implements PictureStore.Follower {
 				throw unwritable();
 			}
 			clean(place);
+		}
+	}
+
+	/** The files of the last seconds of the state that runs, oldest first. */
+	public List<byte[]> seconds(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			List<byte[]> steps = new ArrayList<>();
+			if (place != null) {
+				for (File file : steps(place, running(place)).values()) {
+					byte[] bytes = StateFile.read(file);
+					if (bytes != null) {
+						steps.add(bytes);
+					}
+				}
+			}
+			return steps;
+		}
+	}
+
+	/**
+	 * Of the state that runs, only the steps of ids stay, and fresh are
+	 * written, by their id. A crash can leave one cut short, which ends the
+	 * steps there (Seconds.read()).
+	 */
+	public void saveSeconds(Open shader, List<Integer> ids,
+			Map<Integer, byte[]> fresh) throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			if (place == null) {
+				throw unwritable();
+			}
+			int running = running(place);
+			Set<Integer> kept = new HashSet<>(ids);
+			for (var step : steps(place, running).entrySet()) {
+				if (!kept.contains(step.getKey())) {
+					step.getValue().delete();
+				}
+			}
+			for (var one : fresh.entrySet()) {
+				if (!StateFile.replace(new File(place,
+						STEP + running + "." + one.getKey()), one.getValue(),
+						false)) {
+					throw unwritable();
+				}
+			}
+		}
+	}
+
+	// The files of the steps of the state number, by their id.
+	private static TreeMap<Integer, File> steps(File place, int number) {
+		var steps = new TreeMap<Integer, File>();
+		String start = STEP + number + ".";
+		for (File file : files(place)) {
+			String name = file.getName();
+			if (name.startsWith(start)) {
+				try {
+					steps.put(Integer.parseInt(
+							name.substring(start.length())), file);
+				} catch (NumberFormatException e) {
+					// One that was being written.
+				}
+			}
+		}
+		return steps;
+	}
+
+	private static void removeSteps(File place, int number) {
+		for (File file : steps(place, number).values()) {
+			file.delete();
 		}
 	}
 
@@ -825,6 +912,7 @@ public final class KeptStore implements PictureStore.Follower {
 				for (String kind : new String[]{DELETED, EARLIER, NAME, SHOT, NEW}) {
 					StateFile.remove(new File(place, file(kind, number)));
 				}
+				removeSteps(place, number);
 			}
 		}
 		clean(place);

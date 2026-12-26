@@ -8,11 +8,13 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -20,6 +22,7 @@ import java.util.concurrent.Executors;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.Seconds;
 import de.markusfisch.android.shadereditor.project.SharedState;
 
 // What the outputs with keep=yes of one shader held last: bytes under names
@@ -32,6 +35,10 @@ import de.markusfisch.android.shadereditor.project.SharedState;
 // A shader can have several states (KeptStore), and this is always of the one
 // that runs: going to another writes it first. All that was begun for the one
 // before is of an earlier turn and is left out, also in another window.
+//
+// Beside what is written, the last seconds are kept in memory (Seconds): a look
+// that only takes those comes every second, one that writes comes apart from
+// them as described below. They reach the storage when the app is left.
 public final class Keep {
 	// Used on one thread of Keep's own.
 	public interface Storage {
@@ -53,6 +60,15 @@ public final class Keep {
 		void leave(boolean again) throws IOException;
 
 		void undo() throws IOException;
+
+		// See KeptStore: the last seconds of the state that runs.
+		default List<byte[]> seconds() throws IOException {
+			return List.of();
+		}
+
+		default void saveSeconds(@NonNull List<Integer> ids,
+				@NonNull Map<Integer, byte[]> fresh) throws IOException {
+		}
 
 		// See KeptStore, for a shader that has states.
 		default List<KeptStore.State> states() throws IOException {
@@ -151,6 +167,13 @@ public final class Keep {
 	// text does not have, and nothing else so far.
 	private static final long MOST_BESIDE = 1 << 24;
 
+	// A look comes a second later for every so many bytes the last one took.
+	private static final int BYTES_A_SECOND = 1 << 16;
+
+	// Those whose seconds a lack of memory lets go. On DISK only.
+	private static final Set<Keep> LIVE =
+			Collections.newSetFromMap(new WeakHashMap<>());
+
 	// In the order they were asked for, also of two screens: the next reads
 	// what the one before wrote.
 	private static final ExecutorService DISK =
@@ -222,6 +245,13 @@ public final class Keep {
 	private volatile boolean needed;
 	private volatile boolean changing;
 	private volatile long pause = SHORTEST_NS;
+	// The last seconds, null until they are wanted; on DISK only. timed:
+	// whether this picture has them, and lookPause how far apart its looks
+	// are then.
+	@Nullable
+	private Seconds seconds;
+	private volatile boolean timed;
+	private volatile long lookPause = SHORTEST_NS;
 
 	public Keep(@NonNull Storage storage) {
 		this(storage, System::currentTimeMillis);
@@ -230,6 +260,18 @@ public final class Keep {
 	Keep(@NonNull Storage storage, @NonNull Clock clock) {
 		this.storage = storage;
 		this.clock = clock;
+		DISK.execute(() -> LIVE.add(this));
+	}
+
+	// Any thread, where the device lacks memory: the last seconds go to the
+	// storage, and are read back when they are wanted.
+	public static void trimMemory() {
+		DISK.execute(() -> {
+			for (var keep : LIVE) {
+				keep.writeSeconds();
+				keep.seconds = null;
+			}
+		});
 	}
 
 	static void later(@NonNull Runnable work) {
@@ -412,6 +454,14 @@ public final class Keep {
 	// for it soon.
 	synchronized void take(int look, int era,
 			@NonNull Map<String, byte[]> all, boolean needed) {
+		take(look, era, all, needed, true);
+	}
+
+	// write: whether this look is also to be written, not only to add to the
+	// last seconds.
+	synchronized void take(int look, int era,
+			@NonNull Map<String, byte[]> all, boolean needed,
+			boolean write) {
 		if (values == null || look <= taken) {
 			return;
 		}
@@ -426,7 +476,7 @@ public final class Keep {
 		DISK.execute(() -> {
 			// Another state runs by now: this one was written before.
 			if (of == turn) {
-				compare(named);
+				compare(named, write);
 			}
 		});
 	}
@@ -471,7 +521,18 @@ public final class Keep {
 		handAt = 0;
 	}
 
-	private void compare(@NonNull Map<String, byte[]> all) {
+	private void compare(@NonNull Map<String, byte[]> all, boolean write) {
+		var own = KeptStore.part(all, false);
+		long length = 0;
+		for (var bytes : own.values()) {
+			length += bytes.length;
+		}
+		timed = !own.isEmpty() && length <= Seconds.LARGEST;
+		if (timed) {
+			prepareSeconds(own);
+		} else {
+			seconds = null;
+		}
 		boolean stored;
 		var now = new HashMap<String, KeptStore.Value>();
 		for (var one : all.entrySet()) {
@@ -500,12 +561,97 @@ public final class Keep {
 			unwritten |= changed;
 			changing = unwritten;
 			stored = !unwritten;
-			pause = changing ? Math.min(2 * pause, LONGEST_NS) : SHORTEST_NS;
+			if (write) {
+				pause = changing ? Math.min(2 * pause, LONGEST_NS)
+						: SHORTEST_NS;
+			}
 		}
-		write();
+		if (timed && seconds != null) {
+			int took = seconds.add(own, now, clock.millis());
+			long apart = (took + (long) BYTES_A_SECOND - 1) / BYTES_A_SECOND;
+			lookPause = SHORTEST_NS * Math.max(1,
+					Math.min(apart, LONGEST_NS / SHORTEST_NS));
+		}
+		if (write) {
+			write();
+		} else {
+			synchronized (this) {
+				drop();
+			}
+		}
 		if (stored) {
 			takeBack(Said.Kind.KEEP_NOT_WRITTEN);
 		}
+	}
+
+	// The seconds as they were left, and what they are compared with: the
+	// picture before this look, from memory or else from the storage.
+	private void prepareSeconds(@NonNull Map<String, byte[]> own) {
+		Map<String, KeptStore.Value> before;
+		synchronized (this) {
+			if (values == null) {
+				return;
+			}
+			before = KeptStore.part(values, false);
+		}
+		if (seconds == null) {
+			List<byte[]> files;
+			try {
+				files = storage.seconds();
+			} catch (IOException e) {
+				files = List.of();
+			}
+			seconds = Seconds.read(files, before);
+		}
+		if (!seconds.needsBase()) {
+			return;
+		}
+		var base = new LinkedHashMap<String, byte[]>();
+		for (var name : own.keySet()) {
+			var value = before.get(name);
+			if (value == null) {
+				continue;
+			}
+			byte[] bytes;
+			synchronized (this) {
+				bytes = held.get(value);
+			}
+			try {
+				bytes = bytes != null ? bytes : storage.bytes(value);
+			} catch (IOException | OutOfMemoryError e) {
+				return;
+			}
+			if (bytes != null) {
+				base.put(name, bytes);
+			}
+		}
+		if (!base.isEmpty()) {
+			seconds.base(base, lookedAt != 0 ? lookedAt : clock.millis());
+		}
+	}
+
+	// Any thread, as the app is left: what is new of the last seconds goes
+	// to the storage, behind what was taken before.
+	void saveSeconds() {
+		DISK.execute(this::writeSeconds);
+	}
+
+	private void writeSeconds() {
+		if (seconds == null || storage.isReadOnly()) {
+			return;
+		}
+		try {
+			storage.saveSeconds(seconds.ids(), seconds.unsaved());
+			seconds.saved();
+		} catch (IOException | OutOfMemoryError e) {
+			// The next leaving tries again.
+		}
+	}
+
+	// Another picture than the one they led to is about to run.
+	private void forgetSeconds() {
+		seconds = null;
+		lookPause = SHORTEST_NS;
 	}
 
 	// GL thread. Restart: all that is kept is left, with what the look
@@ -556,6 +702,7 @@ public final class Keep {
 				held.clear();
 				pause = SHORTEST_NS;
 				forgetPace();
+				forgetSeconds();
 				// One that is still to be done has the painting.
 				leaving = leaving == Leaving.FIRST || !stays
 						? Leaving.FIRST : Leaving.AGAIN;
@@ -619,6 +766,7 @@ public final class Keep {
 			}
 			pause = SHORTEST_NS;
 			forgetPace();
+			forgetSeconds();
 		}
 		if (lost != null) {
 			// Undo does not wait for that.
@@ -1033,6 +1181,7 @@ public final class Keep {
 			changing = false;
 			pause = SHORTEST_NS;
 			forgetPace();
+			forgetSeconds();
 			// What was left unwritten is still to be told.
 			problem = !known ? Said.of(Said.Kind.KEEP_NOT_READ)
 					: left.isEmpty() ? null
@@ -1067,6 +1216,9 @@ public final class Keep {
 				}
 				running = KeptStore.renamed(running, from, to);
 			}
+			if (seconds != null) {
+				seconds.renamed(from, to);
+			}
 			write();
 		});
 	}
@@ -1079,6 +1231,11 @@ public final class Keep {
 
 	// Nanoseconds from one look to the next.
 	long pause() {
+		return timed ? lookPause : pause;
+	}
+
+	// From one look that writes to the next.
+	long writePause() {
 		return pause;
 	}
 

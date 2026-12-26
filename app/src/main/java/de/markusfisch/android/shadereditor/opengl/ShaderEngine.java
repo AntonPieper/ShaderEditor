@@ -371,6 +371,8 @@ public final class ShaderEngine {
 	// Of the builds made since one drew.
 	private final Set<Keep> asked = new HashSet<>();
 	private long looked;
+	// When a look that writes began last (Keep.writePause()).
+	private long wrote = Long.MIN_VALUE;
 	// GL thread. What was told of it last.
 	@Nullable
 	private ProjectDiagnostic keepTold;
@@ -585,6 +587,7 @@ public final class ShaderEngine {
 			return;
 		} else if (build.needsFrame()) {
 			lookNow(build, null, true);
+			saveSeconds(build);
 			return;
 		}
 		ShaderState state = null;
@@ -594,8 +597,17 @@ public final class ShaderEngine {
 			// It starts anew.
 		}
 		lookNow(build, state != null ? state.pasts() : null, true);
+		saveSeconds(build);
 		captured = state;
 		took = true;
+	}
+
+	// The app is left.
+	private static void saveSeconds(@NonNull PlanRuntime build) {
+		var keep = build.keep();
+		if (keep != null && !keep.isReadOnly()) {
+			keep.saveSeconds();
+		}
 	}
 
 	// The state of what draws, paused or not; null for a shader without a
@@ -1298,7 +1310,12 @@ public final class ShaderEngine {
 				canLook()) {
 			looked = now;
 			stirred = false;
-			if (!look.begin(build.looksAt(), keep, build.stateTurn())) {
+			boolean write = wrote == Long.MIN_VALUE ||
+					now - wrote >= keep.writePause();
+			if (write) {
+				wrote = now;
+			}
+			if (!look.begin(build.looksAt(), keep, build.stateTurn(), write)) {
 				build.missedKept();
 			}
 		}
@@ -1396,6 +1413,7 @@ public final class ShaderEngine {
 
 	private void startAnew(@NonNull PlanRuntime build, long now) {
 		drop();
+		wrote = Long.MIN_VALUE;
 		// Taken before, it is of what ran then.
 		took = false;
 		captured = null;

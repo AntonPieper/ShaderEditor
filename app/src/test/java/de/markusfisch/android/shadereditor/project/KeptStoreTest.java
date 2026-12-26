@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -168,6 +169,22 @@ public class KeptStoreTest {
 				ProjectPath.of("Sea"), null)));
 		assertEquals(Map.of(), kept.read(kept.open(
 				ProjectPath.of("Sea/main.frag"))).values());
+	}
+
+	@Test
+	public void theLastSecondsGoWithTheirState() throws IOException {
+		var open = kept.open(POND);
+		write(open, values(1, 1));
+		kept.saveSeconds(open, List.of(1, 2),
+				Map.of(1, new byte[]{1}, 2, new byte[]{2}));
+		kept.saveSeconds(open, List.of(2, 3), Map.of(3, new byte[]{3}));
+		assertEquals(2, kept.seconds(open).size());
+		assertArrayEquals(new byte[]{2}, kept.seconds(open).get(0));
+		kept.run(open, 2);
+		assertEquals(0, kept.seconds(open).size());
+		kept.run(open, 1);
+		kept.leave(open, false);
+		assertEquals(0, kept.seconds(open).size());
 	}
 
 	private void move(String from, String to) {

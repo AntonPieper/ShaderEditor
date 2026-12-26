@@ -85,6 +85,17 @@ public final class KeptStorage implements Keep.Storage {
 	}
 
 	@Override
+	public List<byte[]> seconds() throws IOException {
+		return store().seconds(shader);
+	}
+
+	@Override
+	public void saveSeconds(@NonNull List<Integer> ids,
+			@NonNull Map<Integer, byte[]> fresh) throws IOException {
+		store().saveSeconds(shader, ids, fresh);
+	}
+
+	@Override
 	public List<KeptStore.State> states() throws IOException {
 		return store().states(shader);
 	}
