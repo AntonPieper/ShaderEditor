@@ -392,6 +392,14 @@ public record HostDirectives(
 					return false;
 				}
 			}
+			// A file included twice says its line once.
+			for (HostDirective.Ask other : asks) {
+				if (other.line() == asked.line() &&
+						other.file().equals(asked.file()) &&
+						other.uniform().equals(asked.uniform())) {
+					return true;
+				}
+			}
 			asks.add(asked);
 			return true;
 		}

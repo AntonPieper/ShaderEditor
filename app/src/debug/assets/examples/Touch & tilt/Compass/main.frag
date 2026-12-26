@@ -7,9 +7,12 @@ precision mediump float;
 /// #tool
 
 uniform vec2 resolution; // size of the surface in pixels
-uniform vec3 orientation; // radians; x: azimuth -pi..pi, 0 facing north, pi/2 east
 uniform vec3 magnetic; // microtesla per axis; 0 without a sensor
-uniform float inclination; // radians the field rises above level, -pi/2..pi/2
+
+// The library sense says how the phone is held: attitude() from a pass of
+// its own, and what turns that into angles.
+#include <sense/attitude.glsl>
+#include <sense/turn.glsl>
 
 float line(vec2 p, vec2 a, vec2 b) {
 	vec2 ab = b - a;
@@ -25,12 +28,17 @@ void main(void) {
 	vec2 meter = p - 0.45 * along - vec2(0.17, 0.0);
 	vec2 dip = p - 0.45 * along + vec2(0.17, 0.0);
 
+	// Azimuth of the phone's top, -pi..pi, 0 facing north, pi/2 east; and how
+	// far the field rises above level, -pi/2..pi/2.
+	float azimuth = anglesOf(turnOf(attitude(), 0)).x;
+	float inclination = dipOf(gravity(), magnetic);
+
 	// Shape. North lies the azimuth back the other way, so the needle
 	// turns against the phone. Earth's field is 25..65 microtesla, so
 	// 0..100 fills the meter; past 80, something nearby is magnetic.
 	// North of the magnetic equator the field points into the ground,
 	// so the inclination is negative there: about -1.1 in central Europe.
-	float a = -orientation.x;
+	float a = -azimuth;
 	vec2 north = vec2(sin(a), cos(a));
 	vec2 q = vec2(dot(dial, vec2(north.y, -north.x)), dot(dial, north));
 	float field = length(magnetic) / 100.0;

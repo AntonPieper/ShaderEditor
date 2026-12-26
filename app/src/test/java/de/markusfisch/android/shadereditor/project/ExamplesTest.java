@@ -165,8 +165,9 @@ public class ExamplesTest {
 		}
 	}
 
-	// What a user includes is pure but for reading a sampler it is given;
-	// the code of a library's own pass may bring uniforms, and says so.
+	// What a user includes is pure but for reading a sampler it is given,
+	// and for the input it brings, whose pass is the library's own; the
+	// code of that pass may bring uniforms, and says so.
 	@Test
 	public void theLibrariesArePureAndUsed() throws IOException {
 		List<File> files = new ArrayList<>();
@@ -202,10 +203,14 @@ public class ExamplesTest {
 			String text = text(file);
 			String code = text.replaceAll("//[^\\n]*", "");
 			if (included.contains(file)) {
-				assertFalse(file.getName(), impure.matcher(code).find());
+				assertFalse(file.getName(), impure.matcher(code.replaceAll(
+						"#pragma se input .*\\n\\s*uniform .*;", ""))
+						.find());
 			}
 			assertTrue(file.getName(), code.trim().startsWith("#ifndef"));
-			Matcher m = function.matcher(code);
+			// The old names are for old shaders, which no example is.
+			Matcher m = function.matcher(file.getParentFile().getName()
+					.equals("was") ? "" : code);
 			while (m.find()) {
 				assertTrue(m.group(1) + " of " + file.getName() +
 								" is called by no example",
