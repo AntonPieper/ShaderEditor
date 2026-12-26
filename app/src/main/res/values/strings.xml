@@ -795,12 +795,14 @@
 	<string name="vertex_behind">%1$s with w ≤ 0</string>
 	<string name="vertex_depth">%1$s with |z| &gt; w</string>
 	<string name="vertex_outside">%1$s outside the picture</string>
+	<string name="vertex_inside">All inside the picture</string>
 	<string name="vertex_one_place">All in one place</string>
 	<string name="vertex_captured">Only the first %1$s of %2$s vertices are looked at</string>
 	<string name="vertex_hidden">Not shown: %1$s</string>
 	<string name="vertex_refused">This device cannot look at this vertex shader</string>
 	<string name="vertex_previous">Previous %1$s</string>
 	<string name="vertex_next">Next %1$s</string>
+	<string name="vertex_tap">Tap a point in the picture</string>
 	<string name="vertex_mesh">Mesh of %1$s</string>
 	<string name="passes_outputs">Outputs</string>
 	<string name="passes_error_line">error in line %1$d</string>
@@ -1633,9 +1635,9 @@
 	<string name="said_write_path">Invalid path %1$s, write it in double quotes such as \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se cannot be continued with \\, write the host directive on one line</string>
 	<string name="said_no_block_comment">Block comments are not allowed on a line with a host directive, use a trailing // comment</string>
-	<string name="said_not_in_include">Host directives are not allowed in included files (included from %1$s), write them in the shader that includes this file and pass samplers as parameters</string>
+	<string name="said_not_in_include">Of the host directives only se input and se control are allowed in included files (included from %1$s), write this one in the shader that includes this file</string>
 	<string name="said_not_in_conditional">Host directives are not allowed inside #if, #ifdef or #ifndef, move it outside the conditional block%1$s</string>
-	<string name="said_or_control_guard">\u0020(a control may stand in the guard of an included file)</string>
+	<string name="said_or_guard">\u0020(an input or a control may stand in the guard of an included file)</string>
 	<string name="said_or_above_out">\u0020or right above its out variable</string>
 	<string name="said_not_ascii">Character %1$s (U+%2$s) outside a comment is read as a space: shader compilers read only ASCII code; replace it</string>
 	<string name="said_not_ascii_joined">Character %1$s (U+%2$s) outside a comment is left out, so that the line goes on behind its backslash: shader compilers read only ASCII code; replace it</string>
