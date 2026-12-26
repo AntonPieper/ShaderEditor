@@ -138,6 +138,24 @@ public class LibAddTest {
 	}
 
 	@Test
+	public void itsPassesAreOfferedToWhatRunsAndNotToAnInclude()
+			throws Exception {
+		project("Sunset/main.frag", "void main() {}\n",
+				"Sunset/light.glsl", "float l;\n");
+		libraries("noise/noise.glsl", "float n;\n",
+				"noise/soft.frag", "void main() {}\n",
+				"noise/main.frag", "void main() {}\n",
+				"noise/demo/try.frag", "void main() {}\n");
+		assertEquals(List.of(
+				new LibraryAdding.Include("noise.glsl", List.of()),
+				new LibraryAdding.Include("soft.frag", List.of())),
+				look("Sunset/main.frag", source("noise")).files());
+		assertEquals(List.of(
+				new LibraryAdding.Include("noise.glsl", List.of())),
+				look("Sunset/light.glsl", source("noise")).files());
+	}
+
+	@Test
 	public void theFilesTheLicenceAndTheManifestLineAreWritten()
 			throws Exception {
 		project("Sunset/main.frag", "void main() {}\n");
