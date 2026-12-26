@@ -121,7 +121,7 @@ public class SignInsScreenTest {
 		keepOneOfEach();
 		open();
 		until("listed", () -> texts().contains("anna/dusk"));
-		action("Löschen, anna/dusk").performClick();
+		action("Löschen, anna/dusk, GitHub").performClick();
 		shadowOf(Looper.getMainLooper()).idle();
 		((AlertDialog) ShadowDialog.getLatestDialog())
 				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
@@ -160,6 +160,28 @@ public class SignInsScreenTest {
 		until("listed", () -> texts().contains("bob@git.example.org"));
 		assertNotNull(action("Löschen, ~/sky, anna@git.example.org"));
 		assertNotNull(action("Löschen, ~/sky, bob@git.example.org"));
+	}
+
+	@Test
+	public void theKeyAskedAboutIsTheOneStillAskedAfterATurn()
+			throws Exception {
+		PhoneKey.of("github.com/anna/sky");
+		PhoneKey.of("git@gitlab.com/anna/sky");
+		ActivityController<SignInsActivity> controller =
+				screens.build(SignInsActivity.class).setup();
+		activity = controller.get();
+		until("listed", () -> texts().contains("gitlab.com"));
+		action("Löschen, anna/sky, GitHub").performClick();
+		shadowOf(Looper.getMainLooper()).idle();
+		Dialog first = ShadowDialog.getLatestDialog();
+		controller.recreate();
+		activity = controller.get();
+		until("asked again", () -> ShadowDialog.getLatestDialog() != first);
+		((AlertDialog) ShadowDialog.getLatestDialog())
+				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		until("gone", () -> !texts().contains("GitHub"));
+		assertEquals(List.of("git@gitlab.com/anna/sky"),
+				PhoneKey.repositories());
 	}
 
 	@Test

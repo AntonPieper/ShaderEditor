@@ -44,8 +44,10 @@ public final class SignInsFragment extends Fragment {
 
 	private ViewGroup list;
 	private AlertDialog dialog;
-	// The button whose question is open, as it is spoken, or null.
+	// What the open question would remove, or null; and what it was when the
+	// screen turned, asked again once the list is there.
 	private String asked;
+	private String turned;
 	private Logins logins;
 	private HostKeys hosts;
 
@@ -60,7 +62,7 @@ public final class SignInsFragment extends Fragment {
 		View view = inflater.inflate(R.layout.fragment_git_sign_ins,
 				container, false);
 		list = view.findViewById(R.id.git_sign_ins);
-		asked = state != null ? state.getString(ASKED) : null;
+		turned = state != null ? state.getString(ASKED) : null;
 		Context context = requireContext();
 		logins = Logins.in(context);
 		hosts = new HostKeys(new File(userHome(context), "known_hosts"));
@@ -71,7 +73,7 @@ public final class SignInsFragment extends Fragment {
 	@Override
 	public void onSaveInstanceState(@NonNull Bundle state) {
 		super.onSaveInstanceState(state);
-		state.putString(ASKED, asked);
+		state.putString(ASKED, asked != null ? asked : turned);
 	}
 
 	@Override
@@ -117,12 +119,12 @@ public final class SignInsFragment extends Fragment {
 		for (Login login : kept.logins) {
 			String forge = forge(login.origin.substring("https://".length()));
 			boolean token = login.origin.equals("https://github.com");
-			row(forge, token
+			row(login.origin, forge, token
 							? getString(R.string.git_token_of,
 							DateUtils.formatDateTime(requireContext(),
 									login.since, DateUtils.FORMAT_SHOW_DATE))
 							: getString(R.string.git_password_of, login.user),
-					R.string.git_sign_out, () -> ask(
+					forge, R.string.git_sign_out, () -> ask(
 							getString(R.string.git_sign_out_title, forge),
 							getString(token ? R.string.git_sign_out_token
 									: R.string.git_sign_out_password, forge),
@@ -141,7 +143,8 @@ public final class SignInsFragment extends Fragment {
 			// except git, which is what all are at most hosts.
 			String forge = forge(place.startsWith("git@")
 					? place.substring("git@".length()) : place);
-			row(name, forge, R.string.delete, () -> ask(
+			row("key " + repository, name, forge, name + ", " + forge,
+					R.string.delete, () -> ask(
 					getString(R.string.git_delete_key_title, name),
 					getString(R.string.git_delete_key_message, forge),
 					R.string.delete, () -> {
@@ -157,7 +160,8 @@ public final class SignInsFragment extends Fragment {
 			heading(R.string.git_hosts_heading);
 		}
 		for (HostKeys.Known host : kept.hosts) {
-			row(host.host(), host.fingerprint(), R.string.git_forget,
+			row("host " + host.host(), host.host(), host.fingerprint(),
+					host.host(), R.string.git_forget,
 					() -> {
 						asked = null;
 						change(() -> {
@@ -169,6 +173,8 @@ public final class SignInsFragment extends Fragment {
 						});
 					});
 		}
+		// Gone meanwhile: nothing to ask about.
+		turned = null;
 		if (list.getChildCount() == 0) {
 			((TextView) add(R.layout.git_sign_ins_row)
 					.findViewById(R.id.git_row_title))
@@ -192,23 +198,23 @@ public final class SignInsFragment extends Fragment {
 		((TextView) add(R.layout.git_sign_ins_heading)).setText(text);
 	}
 
-	private void row(String title, String detail, @StringRes int action,
-			Runnable tapped) {
+	// what names the thing for good: two rows may read alike.
+	private void row(String what, String title, String detail, String spoken,
+			@StringRes int action, Runnable tapped) {
 		View row = add(R.layout.git_sign_ins_row);
 		((TextView) row.findViewById(R.id.git_row_title)).setText(title);
 		((TextView) row.findViewById(R.id.git_row_detail)).setText(detail);
 		TextView button = row.findViewById(R.id.git_row_action);
 		button.setText(action);
 		// Alone, the word would not say of what.
-		String spoken = getString(action) + ", " + title +
-				(detail.contains("@") ? ", " + detail : "");
-		button.setContentDescription(spoken);
+		button.setContentDescription(getString(action) + ", " + spoken);
 		button.setOnClickListener(v -> {
-			asked = spoken;
+			asked = what;
 			tapped.run();
 		});
-		// Its question was open when the screen turned.
-		if (spoken.equals(asked)) {
+		if (what.equals(turned)) {
+			asked = what;
+			turned = null;
 			tapped.run();
 		}
 	}
