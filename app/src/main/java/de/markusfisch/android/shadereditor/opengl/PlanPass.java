@@ -86,7 +86,8 @@ final class PlanPass {
 			@NonNull List<ProjectDiagnostic> warnings,
 			@NonNull PlanSource source,
 			@NonNull RenderPlan.Program compiled,
-			boolean tuned) {
+			boolean tuned,
+			int glesVersion) {
 		this.device = device;
 		this.compiled = compiled;
 		this.tuned = tuned;
@@ -99,7 +100,7 @@ final class PlanPass {
 		this.warnings = warnings;
 		this.source = source;
 		fTimeMax = source.fTimeMax();
-		changes = changes(uniforms, bindings, code(source));
+		changes = changes(uniforms, bindings, code(source), glesVersion);
 	}
 
 	@Nullable
@@ -120,7 +121,8 @@ final class PlanPass {
 	private static Set<Change> changes(
 			@NonNull Map<String, GlUniform> uniforms,
 			@NonNull PlanBindings bindings,
-			@NonNull String code) {
+			@NonNull String code,
+			int glesVersion) {
 		var changes = EnumSet.of(Change.BUILD);
 		for (var builtin : UniformTable.BUILTINS) {
 			var uniform = uniforms.get(builtin.getName());
@@ -129,7 +131,9 @@ final class PlanPass {
 			}
 		}
 		for (var binding : bindings.passes) {
-			if (binding.frame() == Frame.PREVIOUS) {
+			// From OpenGL ES 3.0 on the engine sees when such a picture
+			// stands (Rest).
+			if (binding.frame() == Frame.PREVIOUS && glesVersion < 3) {
 				changes.add(Change.ALWAYS);
 			}
 		}
@@ -201,7 +205,7 @@ final class PlanPass {
 		warnings.addAll(UniformWarnings.check(vertex, inputs,
 				textureFix, source.vertexCode(), source.vertexSourceMap()));
 		var linked = new PlanPass(device, pass, program, bindings, uniforms,
-				warnings, source, compiled, tuned);
+				warnings, source, compiled, tuned, glesVersion);
 		if (same != null) {
 			// Once there is who releases it: memory may run out before.
 			before.remove(same);
@@ -222,7 +226,7 @@ final class PlanPass {
 				code(source));
 		return new PlanPass(device, pass, program, bindings,
 				bindings.declared(program.getUniforms()), new ArrayList<>(),
-				source, plan.programs().get(pass.program()), false);
+				source, plan.programs().get(pass.program()), false, 3);
 	}
 
 	// Returns null and adds why when it does not compile or link.

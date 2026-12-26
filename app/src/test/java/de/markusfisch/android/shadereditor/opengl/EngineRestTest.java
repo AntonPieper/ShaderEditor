@@ -1,0 +1,246 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.hardware.Sensor;
+
+import androidx.annotation.NonNull;
+import androidx.lifecycle.LifecycleOwner;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.hardware.FakeSensors;
+import de.markusfisch.android.shadereditor.hardware.SensorEvents;
+import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
+
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+
+// What a host that draws when asked is told of a picture with a past: when
+// it rests and when it is to draw it.
+public class EngineRestTest {
+	// Every query finds nothing drawn, so every picture equals the one
+	// before; with samples 1 each is another.
+	private final FakeGlDevice device = new FakeGlDevice();
+	private final FakeSensors sensors = new FakeSensors(Sensor.TYPE_LIGHT);
+	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
+	private final List<Long> due = new ArrayList<>();
+	private final List<Boolean> paces = new ArrayList<>();
+	private long now = 5000000000L;
+
+	@Before
+	public void show() {
+		device.samples = 0;
+		engine.setPacer(new ShaderEngine.Pacer() {
+			@Override
+			public void onPace(int fps, boolean rests) {
+				paces.add(rests);
+			}
+
+			@Override
+			public void onFrameDue(long at) {
+				due.add(at);
+			}
+		});
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+	}
+
+	private static final String PAST = lines("#version 300 es",
+			"#pragma se input self frame=previous",
+			"uniform highp sampler2D own;",
+			"uniform highp vec2 touch;",
+			"uniform highp float light;",
+			"out highp vec4 color;", "void main() {}");
+
+	private void run() {
+		engine.setPlan(prepare("main.frag", PAST), 1f, "main.frag", null);
+		frame();
+	}
+
+	private void frame() {
+		now += 16000000L;
+		due.clear();
+		engine.drawFrame();
+	}
+
+	private boolean rests() {
+		return !paces.isEmpty() && paces.get(paces.size() - 1);
+	}
+
+	// Frames until it rests; then one more was asked for.
+	private int untilItRests() {
+		for (int i = 1; i < 100; ++i) {
+			frame();
+			if (rests()) {
+				assertFalse("one more frame", due.isEmpty());
+				frame();
+				assertTrue(rests());
+				assertEquals(List.of(Change.NEVER), due);
+				return i;
+			}
+		}
+		throw new AssertionError("never rests");
+	}
+
+	private void touch() {
+		engine.pointer(new Touch(Touch.DOWN, new float[]{2f, 1f, 1f}, 1));
+	}
+
+	@Test
+	public void aPastRestsAndATouchWakesIt() {
+		run();
+		assertFalse(rests());
+		untilItRests();
+		due.clear();
+		touch();
+		assertEquals("asked for at once", 1, due.size());
+		frame();
+		assertFalse("it runs again", rests());
+		untilItRests();
+	}
+
+	@Test
+	public void aSensorThatReadsLaterWakesIt() {
+		run();
+		untilItRests();
+		var listener = sensors.listeners.get(Sensor.TYPE_LIGHT);
+		due.clear();
+		listener.onSensorChanged(SensorEvents.of(1, 7f));
+		assertFalse(due.isEmpty());
+		frame();
+		assertFalse(rests());
+		untilItRests();
+	}
+
+	@Test
+	public void whatMovesNeverRests() {
+		device.samples = 1;
+		run();
+		for (int i = 0; i < 200; ++i) {
+			frame();
+			assertFalse(rests());
+		}
+	}
+
+	@Test
+	public void aLostContextAndANewBuildStartAwake() {
+		run();
+		untilItRests();
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		frame();
+		assertFalse(rests());
+		untilItRests();
+		engine.setPlan(prepare("main.frag", PAST + "\n// another"), 1f,
+				"main.frag", null);
+		frame();
+		assertFalse(rests());
+		untilItRests();
+		engine.restart();
+		frame();
+		assertFalse(rests());
+		untilItRests();
+	}
+
+	@Test
+	public void openGlEs2NeverRestsAPast() {
+		engine.onContextCreated(2);
+		engine.onSurfaceChanged(8, 4);
+		engine.setPlan(prepare("main.frag", lines(
+				"uniform sampler2D backbuffer;", "void main() {}")), 1f,
+				"main.frag", null);
+		for (int i = 0; i < 100; ++i) {
+			frame();
+			assertFalse(rests());
+		}
+	}
+
+	// A wallpaper that stands to save power, told by the host's mode.
+	@Test
+	public void onALowBatteryAPastIsDrawnUntilItRests() {
+		engine.setStands(true);
+		run();
+		assertTrue("drawn when asked", rests());
+		int frames = 0;
+		while (!due.isEmpty() && due.get(0) != Change.NEVER) {
+			frame();
+			assertTrue("rests in the end", ++frames < 100);
+		}
+		assertTrue(frames > 0);
+		due.clear();
+		touch();
+		assertFalse(due.isEmpty());
+	}
+
+	@Test
+	public void onALowBatteryWhatMovesByItselfStands() {
+		device.samples = 1;
+		engine.setStands(true);
+		run();
+		int frames = 0;
+		while (!due.isEmpty() && due.get(0) != Change.NEVER) {
+			frame();
+			assertTrue("stops", ++frames < 1000);
+		}
+		assertTrue(frames + " frames", frames >= ShaderEngine.SETTLE_FRAMES - 2);
+		assertFalse(rests());
+		due.clear();
+		touch();
+		assertEquals(List.of(), due);
+		// The battery is fine again.
+		engine.setStands(false);
+		frame();
+		engine.setStands(true);
+		frame();
+		assertTrue(rests());
+	}
+
+	private final class Host implements EngineHost {
+		@NonNull
+		@Override
+		public Context context() {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public boolean onPermissionNeeded(@NonNull String permission,
+				@NonNull Runnable granted, @NonNull Runnable denied) {
+			return false;
+		}
+
+		@Override
+		public boolean onNotificationAccessNeeded() {
+			return false;
+		}
+
+		@Override
+		public LifecycleOwner cameraOwner() {
+			return null;
+		}
+
+		@Override
+		public long nanoTime() {
+			return now;
+		}
+
+		@NonNull
+		@Override
+		public WallClock wallClock() {
+			return () -> 250;
+		}
+
+		@NonNull
+		@Override
+		public SensorRegistry sensors() {
+			return sensors;
+		}
+	}
+}
