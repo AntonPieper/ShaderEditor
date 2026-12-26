@@ -507,7 +507,9 @@ public record Said(Kind kind, List<Object> values) {
 		OUT_OF_RANGE("%1$s=%2$s must be at least 1 and at most %3$s"),
 		WRITE_QUOTED("Invalid %1$s %2$s, write it in double quotes such as " +
 				"\"Drops\""),
-		TEXT_LENGTH("The %1$s %2$s must have 1 to %3$s characters, and some " +
+		WRITE_QUOTED_NAME("Invalid name %1$s, write it in double quotes " +
+				"such as \"Drops\""),
+		NAME_LENGTH("The name %1$s must have 1 to %2$s characters, and some " +
 				"that show"),
 		WRITE_NUMBER("Invalid %1$s=%2$s, write a number such as %1$s=%3$s"),
 		CHOICE_LENGTH("Each choice has 1 to %1$s characters, write " +

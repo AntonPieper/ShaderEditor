@@ -1546,7 +1546,8 @@
 	<string name="said_write_whole">Invalid %1$s=%2$s, write a whole number such as %1$s=%3$s</string>
 	<string name="said_out_of_range">%1$s=%2$s must be at least 1 and at most %3$s</string>
 	<string name="said_write_quoted">Invalid %1$s %2$s, write it in double quotes such as \"Drops\"</string>
-	<string name="said_text_length">The %1$s %2$s must have 1 to %3$s characters, and some that show</string>
+	<string name="said_write_quoted_name">Invalid name %1$s, write it in double quotes such as \"Drops\"</string>
+	<string name="said_name_length">The name %1$s must have 1 to %2$s characters, and some that show</string>
 	<string name="said_write_number">Invalid %1$s=%2$s, write a number such as %1$s=%3$s</string>
 	<string name="said_choice_length">Each choice has 1 to %1$s characters, write choices=\"Street, Neon\"</string>
 	<string name="said_choice_twice">The choice %1$s is there twice, a choice is kept by its word</string>

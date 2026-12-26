@@ -1473,7 +1473,7 @@
 	<string name="said_pass_needs">#pragma se pass 至少需要一个属性，例如 #pragma se pass scale=0.5</string>
 	<string name="said_scale_and_size">scale 和 size=WIDTHxHEIGHT 不能同时使用，请写其中一个；scale= 是屏幕或 size=\"matter.frag\" 所指通道的比例</string>
 	<string name="said_order_needs_levels">order= 说明 levels= 如何绘制，两者都要写，例如 levels=7 order=up</string>
-	<string name="said_where_or_levels">where= 绘制一张图的若干部分，levels= 绘制多张图，请只写一个</string>
+	<string name="said_where_or_levels">where= 绘制一个画面的若干部分，levels= 绘制多个画面，请只写一个</string>
 	<string name="said_target_gone">#pragma se target 已取消，请写 %1$s</string>
 	<string name="said_target_gone_output">#pragma se target 已取消，请在输出上方写 #pragma se output%1$s</string>
 	<string name="said_target_gone_both">#pragma se target 已取消，请写 #pragma se pass%1$s，并在输出上方写 #pragma se output%2$s</string>
@@ -1493,7 +1493,8 @@
 	<string name="said_write_whole">%1$s=%2$s 无效，请写整数，例如 %1$s=%3$s</string>
 	<string name="said_out_of_range">%1$s=%2$s 必须在 1 到 %3$s 之间</string>
 	<string name="said_write_quoted">%1$s %2$s 无效，请用双引号书写，例如 \"Drops\"</string>
-	<string name="said_text_length">%1$s %2$s 须有 1 到 %3$s 个字符，且含可见字符</string>
+	<string name="said_write_quoted_name">名称 %1$s 无效，请用双引号书写，例如 \"Drops\"</string>
+	<string name="said_name_length">名称 %1$s 须有 1 到 %2$s 个字符，且含可见字符</string>
 	<string name="said_write_number">%1$s=%2$s 无效，请写数字，例如 %1$s=%3$s</string>
 	<string name="said_choice_length">每个选项 1 到 %1$s 个字符，请写 choices=\"Street, Neon\"</string>
 	<string name="said_choice_twice">选项 %1$s 出现了两次，选项按其文字保存</string>

@@ -1549,7 +1549,8 @@
 	<string name="said_write_whole">Ungültig: %1$s=%2$s; schreib eine ganze Zahl, etwa %1$s=%3$s</string>
 	<string name="said_out_of_range">%1$s=%2$s muss mindestens 1 und höchstens %3$s sein</string>
 	<string name="said_write_quoted">Ungültig: %1$s %2$s; schreib es in doppelten Anführungszeichen, etwa \"Drops\"</string>
-	<string name="said_text_length">%1$s %2$s braucht 1 bis %3$s Zeichen, darunter sichtbare</string>
+	<string name="said_write_quoted_name">Ungültiger Name %1$s; schreib ihn in doppelten Anführungszeichen, etwa \"Drops\"</string>
+	<string name="said_name_length">Der Name %1$s braucht 1 bis %2$s Zeichen, darunter sichtbare</string>
 	<string name="said_write_number">Ungültig: %1$s=%2$s; schreib eine Zahl, etwa %1$s=%3$s</string>
 	<string name="said_choice_length">Jede Auswahl hat 1 bis %1$s Zeichen, schreib choices=\"Street, Neon\"</string>
 	<string name="said_choice_twice">Die Auswahl %1$s gibt es zweimal, eine Auswahl wird nach ihrem Wort gemerkt</string>
@@ -1599,7 +1600,7 @@
 	<string name="said_needs_sampler">Ein Eingang braucht ein Uniform vom Typ sampler2D oder samplerCube, nicht \'%1$s\', schreib so: uniform sampler2D name;</string>
 	<string name="said_expected_name">Nach %1$s fehlt der Name des Uniforms, schreib so: uniform sampler2D name;</string>
 	<string name="said_no_array">Array-Uniforms können keine Eingänge sein, deklariere ein Uniform je Eingang, schreib so: uniform sampler2D name;</string>
-	<string name="said_one_uniform">Ein Eingang gehört zu genau einem Uniform, teile die Deklaration mit Kommas auf, schreib so: uniform sampler2D name;</string>
+	<string name="said_one_uniform">Ein Eingang gehört zu genau einem Uniform, schreib statt der Deklaration mit Kommas für jedes eine eigene, so: uniform sampler2D name;</string>
 	<string name="said_expected_semicolon">Nach uniform %1$s fehlt \';\', schreib so: uniform sampler2D name;</string>
 	<string name="said_one_pass_line">Nur ein #pragma se pass je Datei, führe es in das in Zeile %1$s zusammen</string>
 	<string name="said_one_draw_line">Nur ein #pragma se draw je Datei, führe es in das in Zeile %1$s zusammen</string>

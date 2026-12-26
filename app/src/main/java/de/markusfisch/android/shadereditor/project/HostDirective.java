@@ -759,12 +759,14 @@ public record HostDirective(
 					? token.substring(1, token.length() - 1)
 					: null;
 			if (text == null) {
-				error(Said.Kind.WRITE_QUOTED,
-					what, token);
+				if (name) {
+					error(Said.Kind.WRITE_QUOTED_NAME, token);
+				} else {
+					error(Said.Kind.WRITE_QUOTED, what, token);
+				}
 			} else if (name && (text.isBlank() || text.codePointCount(0,
 					text.length()) > Control.MAX_NAME || hasControl(text))) {
-				error(Said.Kind.TEXT_LENGTH,
-					what, token, Control.MAX_NAME);
+				error(Said.Kind.NAME_LENGTH, token, Control.MAX_NAME);
 				return null;
 			}
 			return text;

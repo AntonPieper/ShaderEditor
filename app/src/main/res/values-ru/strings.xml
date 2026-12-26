@@ -1617,13 +1617,14 @@
 	<string name="said_sound_only_path">#pragma se sound принимает только путь, уберите %1$s</string>
 	<string name="said_ask_needs">#pragma se ask нужен проход из одного пикселя, который говорит, что под пальцем, например #pragma se ask \"ask.frag\"</string>
 	<string name="said_ask_only_path">#pragma se ask принимает только путь, уберите %1$s</string>
-	<string name="said_draw_later_key">%1$s= появится в следующей версии, эта рисует vertices=N</string>
+	<string name="said_draw_later_key">%1$s= появится в одной из следующих версий, эта рисует vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw нужно сначала указать, что рисовать: одно из %1$s, например #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw нужно число вершин, например #pragma se draw %1$s vertices=1000 blend=add</string>
 	<string name="said_write_whole">Недопустимое %1$s=%2$s, напишите целое число, например %1$s=%3$s</string>
 	<string name="said_out_of_range">%1$s=%2$s должно быть не меньше 1 и не больше %3$s</string>
 	<string name="said_write_quoted">Недопустимое значение %1$s %2$s, напишите в двойных кавычках, например \"Drops\"</string>
-	<string name="said_text_length">%1$s %2$s: от 1 до %3$s символов, среди них видимые</string>
+	<string name="said_write_quoted_name">Недопустимое имя %1$s, напишите в двойных кавычках, например \"Drops\"</string>
+	<string name="said_name_length">Имя %1$s: от 1 до %2$s символов, среди них видимые</string>
 	<string name="said_write_number">Недопустимое %1$s=%2$s, напишите число, например %1$s=%3$s</string>
 	<string name="said_choice_length">В каждом варианте от 1 до %1$s символов, напишите choices=\"Street, Neon\"</string>
 	<string name="said_choice_twice">Вариант %1$s указан дважды, вариант запоминается по слову</string>

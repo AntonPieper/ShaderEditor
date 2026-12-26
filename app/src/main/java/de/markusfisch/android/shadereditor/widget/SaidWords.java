@@ -350,7 +350,8 @@ public final class SaidWords {
 			case WRITE_WHOLE -> R.string.said_write_whole;
 			case OUT_OF_RANGE -> R.string.said_out_of_range;
 			case WRITE_QUOTED -> R.string.said_write_quoted;
-			case TEXT_LENGTH -> R.string.said_text_length;
+			case NAME_LENGTH -> R.string.said_name_length;
+			case WRITE_QUOTED_NAME -> R.string.said_write_quoted_name;
 			case WRITE_NUMBER -> R.string.said_write_number;
 			case CHOICE_LENGTH -> R.string.said_choice_length;
 			case CHOICE_TWICE -> R.string.said_choice_twice;

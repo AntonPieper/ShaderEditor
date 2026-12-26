@@ -1609,7 +1609,7 @@
 	<string name="said_target_gone_both">#pragma se target більше немає, напишіть #pragma se pass%1$s і над виходом #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output потрібен формат або початковий вміст, наприклад #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop потрібно число кіл і файли, що чергуються з цим, наприклад #pragma se loop 8 \"magnetic.frag\"</string>
-	<string name="said_loop_turns">У циклі щонайменше 2 і щонайбільше %1$s кіл, а не %2$s</string>
+	<string name="said_loop_turns">Кількість кіл у циклі — від 2 до %1$s, а не %2$s</string>
 	<string name="said_loop_alone">Цикл складається з кількох файлів, назвіть інші; щоб лише цей прохід виконувати кілька разів (%1$s), напишіть #pragma se pass steps=%1$s</string>
 	<string name="said_loop_itself">Цей файл і так у своєму циклі, приберіть %1$s</string>
 	<string name="said_loop_twice">%1$s названо двічі, але ходить по черзі один раз; щоб виконувати його 2 рази за коло, напишіть там #pragma se pass steps=2</string>
@@ -1623,7 +1623,8 @@
 	<string name="said_write_whole">Неприпустиме %1$s=%2$s, напишіть ціле число, наприклад %1$s=%3$s</string>
 	<string name="said_out_of_range">%1$s=%2$s має бути щонайменше 1 і щонайбільше %3$s</string>
 	<string name="said_write_quoted">Неприпустиме значення %1$s %2$s, напишіть у подвійних лапках, наприклад \"Drops\"</string>
-	<string name="said_text_length">%1$s %2$s: від 1 до %3$s символів, серед них видимі</string>
+	<string name="said_write_quoted_name">Неприпустиме ім’я %1$s, напишіть у подвійних лапках, наприклад \"Drops\"</string>
+	<string name="said_name_length">Ім’я %1$s: від 1 до %2$s символів, серед них видимі</string>
 	<string name="said_write_number">Неприпустиме %1$s=%2$s, напишіть число, наприклад %1$s=%3$s</string>
 	<string name="said_choice_length">У кожному варіанті від 1 до %1$s символів, напишіть choices=\"Street, Neon\"</string>
 	<string name="said_choice_twice">Варіант %1$s указано двічі, варіант запам’ятовується за словом</string>
