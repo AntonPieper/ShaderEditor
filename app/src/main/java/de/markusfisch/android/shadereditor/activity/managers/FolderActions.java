@@ -232,9 +232,8 @@ final class FolderActions {
 			}
 			boolean folder = Boolean.TRUE.equals(there.get(name));
 			Naming naming = new Naming(new ArrayList<>(there.keySet()));
-			ProjectPath copy = sibling(path, folder
-					? naming.unused(name + " copy", "")
-					: naming.copyOf(name));
+			ProjectPath copy = sibling(path, naming.copyOf(name, folder,
+					activity.getString(R.string.copy_name)));
 			there.put(copy.getFileName(), folder);
 			projects.copyBeside(project.moment(), key, path, copy, folder,
 					UniformTable.builtins(), copied -> {

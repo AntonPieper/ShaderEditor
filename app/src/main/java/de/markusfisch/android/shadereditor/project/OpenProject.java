@@ -3878,13 +3878,22 @@ public final class OpenProject {
 		return diagnosed == generation;
 	}
 
+	/**
+	 * Whether what runs was said to be text since it started to: text has
+	 * no errors, those of its build included.
+	 */
+	public boolean runsAsText() {
+		return running != null &&
+				languages.get(running) == ShaderLanguage.TEXT;
+	}
+
 	public List<ProjectDiagnostic> diagnostics() {
-		return diagnostics;
+		return runsAsText() ? List.of() : diagnostics;
 	}
 
 	public List<ProjectDiagnostic> diagnostics(ProjectPath file) {
 		List<ProjectDiagnostic> inFile = new ArrayList<>();
-		for (ProjectDiagnostic diagnostic : diagnostics) {
+		for (ProjectDiagnostic diagnostic : diagnostics()) {
 			if (file != null && file.equals(diagnostic.file())) {
 				inFile.add(diagnostic);
 			}
@@ -3894,7 +3903,7 @@ public final class OpenProject {
 
 	public int errors() {
 		int errors = 0;
-		for (ProjectDiagnostic diagnostic : diagnostics) {
+		for (ProjectDiagnostic diagnostic : diagnostics()) {
 			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR) {
 				++errors;
 			}

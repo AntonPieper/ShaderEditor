@@ -168,6 +168,9 @@ public final class SheetPage extends FrameLayout {
 		strip = findViewById(R.id.page_strip);
 		lists = findViewById(R.id.navigation_lists);
 		scroll = findViewById(R.id.sheet_scroll);
+		// Beside the shader its top is kept free for the signs: nothing
+		// scrolls up under them.
+		((ViewGroup) scroll).setClipToPadding(beside);
 		top = findViewById(R.id.page_top);
 		make = new PageNew(findViewById(R.id.navigation_new));
 		bar = findViewById(R.id.shader_bar);

@@ -43,6 +43,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -50,6 +51,7 @@ import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -81,6 +83,7 @@ public class PublishScreenTest {
 	private String key;
 	private TextView line;
 	private TextView action;
+	private Listing listed;
 
 	@Before
 	public void open() throws Exception {
@@ -261,6 +264,21 @@ public class PublishScreenTest {
 		assertTrue(new File(sky, "sky.glsl").isFile());
 	}
 
+	// What is read ahead of the folders in it comes back first.
+	@Test
+	public void theLineComesAfterInitInAFolderThatHoldsFolders()
+			throws Exception {
+		new File(sky, "lib").mkdirs();
+		List<Row> rows = List.of(new Row("lib", Row.Kind.FOLDER,
+				Row.Picture.of(Row.Picture.Icon.FOLDER), "lib", null, 0,
+				Level.folder(key, "sky/lib"), Set.of(), Set.of()));
+		listed = new Listing("sky", null, false, false, Listing.Bar.NEW,
+				null, List.of(new Listing.Section(null, rows)), null);
+		until("the folder read", () -> menu().contains("Initialize repository"));
+		git.publish.init("sky");
+		until("the line", () -> action.getVisibility() == View.VISIBLE);
+	}
+
 	@Test
 	public void theFirstCommitThenWhereAndAHostThatIsNotEmpty()
 			throws Exception {
@@ -347,8 +365,9 @@ public class PublishScreenTest {
 	}
 
 	private void decorate() {
-		git.decorate(Level.folder(key, "sky"), new Listing("sky", null, false,
-				false, Listing.Bar.NEW, null, List.of(), null), line, action);
+		git.decorate(Level.folder(key, "sky"), listed != null ? listed
+				: new Listing("sky", null, false, false, Listing.Bar.NEW,
+				null, List.of(), null), line, action);
 	}
 
 	// The titles of the entries for the level that shows sky.
