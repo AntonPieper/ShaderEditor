@@ -99,6 +99,9 @@ final class ProjectLinks implements FileLinks {
 				@NonNull Document document, @Nullable String note,
 				@Nullable LookSheet.Origin from);
 
+		// Show the list of from again, once the file it was asked in shows.
+		void again(@NonNull LookSheet.Origin from);
+
 		// Say what an include file holds, in the sheet of Look up.
 		void lookUp(@NonNull DocsSheet.Content content);
 
@@ -210,7 +213,7 @@ final class ProjectLinks implements FileLinks {
 	// Counts what was asked to be shown over the file: the last one is.
 	private int looks;
 	// The last one asked to be shown and not read yet, and when.
-	private LookSheet.Place coming;
+	private LookSheet.Shown coming;
 	private int comingLook;
 	private int comingFiles;
 
@@ -289,7 +292,6 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	void destroy() {
-		holds.releaseWaysBack(this);
 		hide();
 		listings.shutdownNow();
 	}
@@ -715,13 +717,13 @@ final class ProjectLinks implements FileLinks {
 
 	// A file left takes its places along: only the jump that led here stays.
 	private void arrive() {
-		while (top() == null && way.top(this) != null) {
+		while (top() == null && way.top() != null) {
 			way.pop();
 		}
 		showWay();
 	}
 
-	// "Uses" where going back shows Uses again, else a line of this file;
+	// The list going back shows again, else a line of this file;
 	// none without a way back.
 	private void showWay() {
 		WayBack.Place place = top();
@@ -730,10 +732,10 @@ final class ProjectLinks implements FileLinks {
 			return;
 		}
 		int line = place.document.text().lineOf(place.offset) + 1;
-		host.showBack(place.then != null
-						? context.getString(R.string.uses)
+		host.showBack(place.from != null
+						? context.getString(place.from.name())
 						: null,
-				place.then != null ? 0 : line, this::back);
+				place.from != null ? 0 : line, this::back);
 	}
 
 	@Nullable
@@ -742,9 +744,9 @@ final class ProjectLinks implements FileLinks {
 		WayBack.Place place = top();
 		if (place == null) {
 			return null;
-		} else if (place.then != null) {
+		} else if (place.from != null) {
 			return context.getString(R.string.a11y_back_to,
-					context.getString(R.string.uses));
+					context.getString(place.from.name()));
 		}
 		return context.getString(R.string.a11y_back_to_line,
 				place.document.text().lineOf(place.offset) + 1);
@@ -759,8 +761,8 @@ final class ProjectLinks implements FileLinks {
 		if (open == null || places == null) {
 			return null;
 		}
-		for (WayBack.Place place = places.top(this); place != null;
-				place = places.top(this)) {
+		for (WayBack.Place place = places.top(); place != null;
+				place = places.top()) {
 			place.path = now(place.path);
 			place.to = now(place.to);
 			if (open.document(place.path) == place.document) {
@@ -821,8 +823,8 @@ final class ProjectLinks implements FileLinks {
 		} else {
 			host.showBack("", 0, null);
 		}
-		if (place.then != null) {
-			place.then.run();
+		if (place.from != null) {
+			host.again(place.from);
 		}
 		return true;
 	}
@@ -891,11 +893,11 @@ final class ProjectLinks implements FileLinks {
 
 	@Override
 	public void open(@NonNull ProjectPath path, int line, int column,
-			@Nullable Runnable then) {
+			@Nullable LookSheet.Origin from) {
 		OpenProject open = project;
-		ProjectPath from = file;
-		Document document = open != null && from != null
-				? open.document(from)
+		ProjectPath left = file;
+		Document document = open != null && left != null
+				? open.document(left)
 				: null;
 		if (document == null) {
 			return;
@@ -903,9 +905,9 @@ final class ProjectLinks implements FileLinks {
 		Text text = document.text();
 		int caret = document.selection().head();
 		// To another file, the row of files and its key lead back.
-		if (way != null && (then != null || path.equals(from) &&
+		if (way != null && (from != null || path.equals(left) &&
 				line != text.lineOf(caret) + 1)) {
-			way.push(this, from, path, document, caret, then);
+			way.push(left, path, document, caret, from);
 		}
 		host.open(path, line, column);
 		showWay();
@@ -925,7 +927,7 @@ final class ProjectLinks implements FileLinks {
 	// A file that cannot be read is said to be so, and nothing is shown.
 	void look(@NonNull LookSheet.Place place, @Nullable String note,
 			@Nullable LookSheet.Origin from) {
-		coming = place;
+		coming = new LookSheet.Shown(place, from);
 		comingLook = looks + 1;
 		comingFiles = host.asked();
 		loadToShow(place.path(), problem -> {
@@ -939,9 +941,13 @@ final class ProjectLinks implements FileLinks {
 		});
 	}
 
+	void again(@NonNull LookSheet.Origin from) {
+		host.again(from);
+	}
+
 	// What is still to be shown over the file, or null.
 	@Nullable
-	LookSheet.Place coming() {
+	LookSheet.Shown coming() {
 		return comingLook == looks && comingFiles == host.asked()
 				? coming : null;
 	}
@@ -965,7 +971,8 @@ final class ProjectLinks implements FileLinks {
 	// Edit in the sheet: opened only once it can be, so that one that went
 	// meanwhile leaves the file shown where it is. Asked for as a whole and
 	// not tapped, it opens where the user left it.
-	void edit(@NonNull LookSheet.Place place, @Nullable Runnable then) {
+	void edit(@NonNull LookSheet.Place place,
+			@Nullable LookSheet.Origin from) {
 		boolean whole = place.marked() < 0 && place.line() == 0 &&
 				place.column() == 0;
 		loadToShow(place.path(), problem -> {
@@ -973,7 +980,7 @@ final class ProjectLinks implements FileLinks {
 				host.failed(problem);
 			} else {
 				open(place.path(), whole ? 0 : place.line() + 1,
-						place.column(), then);
+						place.column(), from);
 			}
 		});
 	}

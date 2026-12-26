@@ -37,6 +37,7 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowInputMethodManager;
+import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -45,6 +46,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 
@@ -52,6 +54,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -260,6 +263,92 @@ public class WritingSheetTest {
 		assertTrue(code(), code().contains("it is Again."));
 		document().undo();
 		assertTrue(code(), code().contains("///   - kept  as it is\n"));
+	}
+
+	// Made anew, what was there stands at once: the sheet that reads and the
+	// one that writes over it.
+	@Test
+	public void aTurnBringsNoSheetInAnew() {
+		openSheetOf("two.frag");
+		change();
+		touch(row("Second one."), 1);
+		settle();
+		assertTrue(slidesIn(writing()));
+		screen.recreate();
+		settle();
+		assertFalse(slidesIn(writing()));
+		int shown = 0;
+		for (android.app.Dialog dialog : ShadowDialog.getShownDialogs()) {
+			if (dialog.isShowing()) {
+				assertFalse(slidesIn(dialog));
+				++shown;
+			}
+		}
+		assertEquals(2, shown);
+	}
+
+	// The page is read off the main thread: a sheet drawn before it is there
+	// holds its name only, low on the screen, and then jumps up.
+	@Test
+	public void aTurnShowsTheSheetThatReadsInItsPlaceAtOnce() {
+		openSheetOf("two.frag");
+		change();
+		// Held: the file's own words until the screen is made anew, the
+		// page until the sheet was looked at.
+		CountDownLatch words = hold(Describing.class, "READING");
+		CountDownLatch read = hold(MarkdownView.class, "PARSING");
+		android.app.Dialog dialog;
+		View sheet;
+		boolean drawn;
+		int top;
+		try {
+			screen.recreate();
+			// A frame held back asks for the next at once: with time the
+			// looper is idle between them.
+			ShadowChoreographer.setPaused(true);
+			ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+			words.countDown();
+			for (int i = 0; i < 4; ++i) {
+				Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+						Duration.ofSeconds(1));
+				Screens.finish(ReflectionHelpers.<ExecutorService>getStaticField(
+						Describing.class, "READING"));
+			}
+			dialog = ShadowDialog.getLatestDialog();
+			sheet = dialog.findViewById(
+					com.google.android.material.R.id.design_bottom_sheet);
+			// Whether a frame would be drawn now, and where the sheet is.
+			drawn = !dialog.getWindow().getDecorView().getViewTreeObserver()
+					.dispatchOnPreDraw();
+			top = sheet.getTop();
+		} finally {
+			words.countDown();
+			read.countDown();
+		}
+		settle();
+		assertTrue("drawn at " + top + ", stands at " + sheet.getTop(),
+				!drawn || top == sheet.getTop());
+		assertFalse("never drawn", dialog.getWindow().getDecorView()
+				.getViewTreeObserver().dispatchOnPreDraw());
+	}
+
+	// Let the thread of the executor wait, until the latch is counted down.
+	private static CountDownLatch hold(Class<?> owner, String executor) {
+		CountDownLatch latch = new CountDownLatch(1);
+		ReflectionHelpers.<ExecutorService>getStaticField(owner, executor)
+				.execute(() -> {
+			try {
+				latch.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
+		return latch;
+	}
+
+	private static boolean slidesIn(android.app.Dialog dialog) {
+		return dialog.getWindow().getAttributes().windowAnimations !=
+				R.style.Animation_ShaderEditor_SheetStands;
 	}
 
 	@Test

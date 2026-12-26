@@ -581,9 +581,18 @@ final class FolderSource {
 
 	/**
 	 * The same for a level that was shown before the screen was made
-	 * again: what stood there stands.
+	 * again: what stood there stands, all shaders with as many as shown.
 	 */
-	void again(@NonNull Level level) {
+	void again(@NonNull Level level, int shown) {
+		holdings.showAtLeast(shown);
+		again(level);
+	}
+
+	int shownOfAll() {
+		return holdings.shown();
+	}
+
+	private void again(@NonNull Level level) {
 		retain(level);
 		if (viewingAll && !level.isAll()) {
 			holdings.collapse();

@@ -249,6 +249,10 @@ final class CodeViewSourceEditor {
 	// The files a file of a folder names, or null.
 	@Nullable
 	private FileLinks links;
+	// The list to show again once the file it was asked in shows, or null:
+	// a turn may come before that.
+	@Nullable
+	private LookSheet.Origin again;
 	// What was offered last in a line naming files, for which revision
 	// and caret, or null.
 	@Nullable
@@ -322,6 +326,7 @@ final class CodeViewSourceEditor {
 
 			@Override
 			public void definition(@NonNull String word, int offset) {
+				again = null;
 				definition.go(word, offset);
 			}
 
@@ -339,6 +344,7 @@ final class CodeViewSourceEditor {
 			@Override
 			public void uses(@NonNull String word, @Nullable String file,
 					int at, boolean keyboard, boolean rename) {
+				again = null;
 				uses.show(word, file, at, keyboard, rename);
 			}
 		}, projectMode);
@@ -389,8 +395,8 @@ final class CodeViewSourceEditor {
 
 				@Override
 				public void jump(@Nullable String file, int line,
-						int column, @Nullable Runnable back) {
-					CodeViewSourceEditor.this.jump(file, line, column, back);
+						int column, @Nullable LookSheet.Origin from) {
+					CodeViewSourceEditor.this.jump(file, line, column, from);
 				}
 
 				@Override
@@ -510,7 +516,7 @@ final class CodeViewSourceEditor {
 		this.scope = scope;
 		view.setVersion(scope.version());
 		if (uses != null) {
-			uses.shown(document);
+			showAgain();
 		}
 		// The text as it is now is not the user's doing: only what is
 		// put in after is converted.
@@ -547,10 +553,39 @@ final class CodeViewSourceEditor {
 		return view.scroll();
 	}
 
-	// What is kept in memory over a rotation: the history, and the sheet
-	// of Uses shown, or null.
+	// What is kept in memory over a rotation: the history, and the list of
+	// Uses or of definitions shown, or null.
 	private record Retained(@NonNull Document.History history,
-			@Nullable Object uses) {
+			@Nullable LookSheet.Origin listed) {
+	}
+
+	@Nullable
+	private LookSheet.Origin listed() {
+		LookSheet.Origin kept = again != null ? again : uses.kept();
+		return kept != null ? kept : definition.kept();
+	}
+
+	/** Show the list of from again, once the file it was asked in shows. */
+	public void again(@NonNull LookSheet.Origin from) {
+		again = from;
+		showAgain();
+	}
+
+	private void showAgain() {
+		LookSheet.Origin from = again;
+		if (from == null || from.asking() != document) {
+			return;
+		}
+		// Once the file links know the file shown too.
+		view.post(() -> {
+			// Not when asked anew, or gone with the screen.
+			if (again == from) {
+				again = null;
+				if (!uses.again(from)) {
+					definition.again(from);
+				}
+			}
+		});
 	}
 
 	/**
@@ -560,7 +595,7 @@ final class CodeViewSourceEditor {
 	@Nullable
 	public Object getRetainedState() {
 		return new Retained(document.history(),
-				uses != null ? uses.kept() : null);
+				uses != null ? listed() : null);
 	}
 
 	/**
@@ -587,7 +622,7 @@ final class CodeViewSourceEditor {
 		int[] selection = state != null ? state.getIntArray(SELECTION) : null;
 		int length = restored.text().length();
 		if (retained instanceof Retained kept && uses != null) {
-			uses.restore(kept.uses());
+			again = kept.listed();
 		}
 		if (!(retained instanceof Retained kept &&
 				restored.restore(kept.history())) &&
@@ -789,15 +824,15 @@ final class CodeViewSourceEditor {
 	}
 
 	// As above, with the caret at column, from 0, of the line, as above
-	// for -1; the key back runs back after leading back.
+	// for -1; the key back leads to the list from too.
 	private void jump(@Nullable String file, int line, int column,
-			@Nullable Runnable back) {
+			@Nullable LookSheet.Origin from) {
 		ProjectParseResult<ProjectPath> path = file != null
 				? ProjectPath.parse(file)
 				: null;
 		if (links != null && (path == null || path.isSuccess())) {
 			links.open(path != null ? path.value() : links.file(),
-					Math.max(0, line), column, back);
+					Math.max(0, line), column, from);
 		} else if (file == null) {
 			navigateTo(line, column);
 		} else if (listener != null) {
@@ -1016,6 +1051,7 @@ final class CodeViewSourceEditor {
 		// sheet left showing over a rotation leaks the screen.
 		docs.close();
 		if (uses != null) {
+			again = null;
 			uses.close();
 			definition.close();
 		}
@@ -1365,6 +1401,7 @@ final class CodeViewSourceEditor {
 		public void definition() {
 			String word = name();
 			if (word != null && !tooLarge(true)) {
+				again = null;
 				definition.go(word, document.selection().head());
 			}
 		}
@@ -1431,8 +1468,9 @@ final class CodeViewSourceEditor {
 		}
 	};
 
-	// How to describe the function the selection is in, or its name when
-	// named; null for none, and while the analysis is of an older text.
+	// How to describe the function the selection is in, or in whose doc
+	// comment, or its name when named; null for none, and while the analysis
+	// is of an older text.
 	@Nullable
 	private FunctionDoc functionDoc(boolean named) {
 		Analysis analysis = view.getAnalysis();

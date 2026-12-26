@@ -104,10 +104,10 @@ public interface FileLinks extends HostCompletion.Listing {
 		open(path, line, -1, null);
 	}
 
-	// column from 0, -1 as above; the key back is "Uses" and runs then after
-	// leading back, when then is not null.
+	// column from 0, -1 as above; the key back has the name of the list from,
+	// when that is not null, and shows it again after leading back.
 	void open(@NonNull ProjectPath path, int line, int column,
-			@Nullable Runnable then);
+			@Nullable LookSheet.Origin from);
 
 	// Another file asked for from a name or a path in the code: shown over
 	// the one in the editor, with line, from 1, marked and the caret Edit
