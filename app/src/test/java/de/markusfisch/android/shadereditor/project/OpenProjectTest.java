@@ -117,6 +117,151 @@ public class OpenProjectTest {
 	}
 
 	@Test
+	public void runThisFileStandsByTheEndingOrWhereSaidToBeGlsl()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("half.frag", "void mai() {}\n");
+		write("noise", "float noise;\n");
+		write("notes.txt", SHADER);
+		write("data.wgsl", "fn main() {}\n");
+		OpenProject project = open();
+
+		assertFalse(project.offersRun(path("main.frag")));
+		assertTrue(project.offersRun(path("half.frag")));
+		assertTrue(project.offersRun(path("noise")));
+		assertFalse(project.offersRun(path("notes.txt")));
+		assertFalse(project.offersRun(path("data.wgsl")));
+		project.chooseLanguage(path("data.wgsl"), ShaderLanguage.GLSL);
+		assertFalse(project.offersRun(path("data.wgsl")));
+		project.chooseLanguage(path("noise"), ShaderLanguage.TEXT);
+		assertFalse(project.offersRun(path("noise")));
+	}
+
+	@Test
+	public void whatWasSaidHoldsWhileShownOrRunningAndOverARestart()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("notes.txt", SHADER);
+		OpenProject project = open();
+		shown(project, "notes.txt");
+		project.chooseLanguage(path("notes.txt"), ShaderLanguage.GLSL);
+		// Saying it runs nothing.
+		assertEquals(path("main.frag"), project.running());
+		settle();
+
+		OpenProject again = open();
+		assertEquals(ShaderLanguage.GLSL,
+				again.language(path("notes.txt")));
+		shown(again, "notes.txt");
+		again.runThisFile(path("notes.txt"));
+		shown(again, "main.frag");
+		assertEquals(ShaderLanguage.GLSL,
+				again.language(path("notes.txt")));
+		settle();
+		OpenProject third = open();
+		assertEquals(path("notes.txt"), third.running());
+		assertEquals(ShaderLanguage.GLSL,
+				third.language(path("notes.txt")));
+		assertNotNull(prepare(third).plan());
+
+		shown(third, "main.frag");
+		third.runThisFile(path("main.frag"));
+		assertEquals(ShaderLanguage.TEXT,
+				third.language(path("notes.txt")));
+		assertFalse(third.offersRun(path("notes.txt")));
+	}
+
+	@Test
+	public void aRenameKeepsWhatWasSaidUnlessTheEndingSaysAnother()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("a.txt", SHADER);
+		OpenProject project = open();
+		shown(project, "a.txt");
+		project.chooseLanguage(path("a.txt"), ShaderLanguage.GLSL);
+		await((Consumer<Callback<OpenProject.Moved>>) done -> project.rename(
+				path("a.txt"), path("b.txt"), done));
+		assertEquals(ShaderLanguage.GLSL, project.language(path("b.txt")));
+		await((Consumer<Callback<OpenProject.Moved>>) done -> project.rename(
+				path("b.txt"), path("b.md"), done));
+		assertEquals(ShaderLanguage.MARKDOWN,
+				project.language(path("b.md")));
+		assertNull(project.chosenLanguage(path("b.md")));
+	}
+
+	@Test
+	public void aRunningPassRenamedToTextRunsOnAsGlsl() throws IOException {
+		write("main.frag", SHADER);
+		OpenProject project = open();
+		shown(project, "main.frag");
+		project.runThisFile(path("main.frag"));
+		await((Consumer<Callback<OpenProject.Moved>>) done -> project.rename(
+				path("main.frag"), path("main.txt"), done));
+		assertEquals(path("main.txt"), project.running());
+		assertEquals(ShaderLanguage.GLSL,
+				project.language(path("main.txt")));
+	}
+
+	@Test
+	public void aDeletionDropsWhatWasSaidAndAChangeOutsideKeepsIt()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("a.txt", SHADER);
+		OpenProject project = open();
+		shown(project, "a.txt");
+		project.chooseLanguage(path("a.txt"), ShaderLanguage.GLSL);
+		write("a.txt", "words\n");
+		refresh(project);
+		assertEquals(ShaderLanguage.GLSL, project.language(path("a.txt")));
+		await((Consumer<Callback<OpenProject.Moved>>) done -> project.delete(
+				path("a.txt"), Map.of(), done));
+		assertNull(project.chosenLanguage(path("a.txt")));
+	}
+
+	@Test
+	public void aManifestEntryNamedAsMarkdownRunsAsGlsl() throws IOException {
+		write("shader-project.json", "{\"entry\": \"x.md\"}");
+		write("x.md", SHADER);
+		OpenProject project = open();
+
+		assertEquals(path("x.md"), project.running());
+		assertEquals(ShaderLanguage.GLSL, project.language(path("x.md")));
+		assertNotNull(prepare(project).plan());
+	}
+
+	@Test
+	public void aTextAnInputReadsAsGlslIsColouredSo() throws IOException {
+		write("main.frag", "#version 300 es\n" +
+				"precision mediump float;\n" +
+				"#pragma se input \"a.txt\" as=glsl\n" +
+				"uniform sampler2D a;\nout vec4 color;\n" +
+				"void main() { color = texture(a, vec2(0.0)); }\n");
+		write("a.txt", SHADER);
+		OpenProject project = open();
+		shown(project, "main.frag");
+		assertEquals(ShaderLanguage.TEXT, project.language(path("a.txt")));
+
+		build(project);
+		settle();
+
+		assertEquals(ShaderLanguage.GLSL, project.language(path("a.txt")));
+		assertTrue(project.offersRun(path("a.txt")));
+	}
+
+	@Test
+	public void sayingItWritesNothingIntoTheFolder() throws IOException {
+		write("main.frag", SHADER);
+		write("a.txt", SHADER);
+		String[] before = root.list();
+		OpenProject project = open();
+		shown(project, "a.txt");
+		project.chooseLanguage(path("a.txt"), ShaderLanguage.GLSL);
+		settle();
+
+		assertArrayEquals(before, root.list());
+	}
+
+	@Test
 	public void runsNothingWithoutChoiceManifestOrMainU10() throws IOException {
 		assertNull(open().running());
 		write("a.glsl", SHADER);

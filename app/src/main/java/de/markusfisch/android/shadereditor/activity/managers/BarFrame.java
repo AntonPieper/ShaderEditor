@@ -338,7 +338,10 @@ public final class BarFrame implements Frame {
 		foot.showState(state, !line.hasRate() &&
 				(state.kind() == BarState.Kind.FAILS ||
 						state.kind() == BarState.Kind.WAITS));
-		line.setState(state.kind() == BarState.Kind.FAILS, paused);
+		// Beside a page the state place is taken by the way to its other
+		// side; its errors are said under the name.
+		line.setState(state.kind() == BarState.Kind.FAILS || page != null &&
+				ProjectDiagnostic.errorCount(problems) > 0, paused);
 		showSwitch();
 	}
 

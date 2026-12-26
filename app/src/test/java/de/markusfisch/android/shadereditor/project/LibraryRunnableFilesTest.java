@@ -39,18 +39,21 @@ public class LibraryRunnableFilesTest {
 		write(new File(root, "textures/noise.png"), new byte[]{(byte) 0x89,
 				0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1}, 2000);
 		write(new File(root, "Other.wgsl"), MAIN, 2000);
+		write(new File(root, "words.txt"), MAIN, 2000);
 		write(new File(root, "README.md"), MAIN, 2000);
 		write(new File(root, "binary.bin"), new byte[]{(byte) 0xff, (byte) 0xfe,
 				0, 1, 2}, 2000);
 		write(new File(root, ".hidden.frag"), MAIN, 2000);
 		write(new File(root, ".trash/Gone.frag"), MAIN, 2000);
 
+		write(new File(root, "Half.FRAG"), "void mai() {}\n", 6000);
+
 		List<String> names = new ArrayList<>();
 		for (Library.RootFile file : library.runnableFiles()) {
 			names.add(file.name());
 		}
 		// Last changed first.
-		assertEquals(List.of("Evening/Loop.frag", "Evening/deep/Dusk.frag",
+		assertEquals(List.of("Half.FRAG", "Evening/Loop.frag", "Evening/deep/Dusk.frag",
 				"Glow.frag"), names);
 	}
 

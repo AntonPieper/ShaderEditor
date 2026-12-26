@@ -111,6 +111,7 @@ Options are checked against the kind once it is known: `frame=` on a picture, `m
 | `.wgsl`, `.agsl`, `.sksl`, `.hlsl`, `.slang` | another shading language, which v1 does not run |
 | `.json` | JSON |
 | `.md`, `.markdown` | Markdown |
+| `.txt`, `.csv` | plain text, to the editor alone: a place that runs one takes GLSL |
 | anything else | GLSL |
 
 The names other shading languages are known by are reserved: they have no default. An input must say `as=`, or it is the error `fx/blur.wgsl is named as another shading language: write as=text, or as=glsl if it is GLSL`; a place that runs or draws such a file refuses it, `fx/blur.wgsl is named as a shader in another language than GLSL, which ShaderEditor does not run; rename it if it is GLSL`. `#include` takes it, since included text is in the language of the file that includes it. It is still text: it can be browsed, edited and shared. So no line that is valid today changes its meaning when a later version runs such a language (section 1); `as=glsl` will go on saying GLSL.
@@ -123,7 +124,11 @@ This table and the defaults of rule 3 are the only places where the ending of a 
 
 **A hint is not the truth.** A list of files may show an icon from the type a provider reports or from the name, because reading the first bytes of every listed file is too slow on document providers. That hint decides nothing: when a file is opened or used, its kind is read from its bytes. A picture named like a shader shows a text icon in the list and opens as a picture.
 
-**Run this file** is offered on every text file whose own text defines an entry point, `main` in GLSL, whatever its name: a function `main` with a body where the text is compiled, so not one in an `#if 0` or another arm that is off. One in an arm that only the device decides counts; the build says whether the device compiles it. It is not offered on a file named as another shading language, nor, in this version, on a `.json`, `.md` or `.markdown` file.
+**What the editor takes a file as** is, first of these that holds: what was said of it (⋮ of the open file, **Language**: Text, Markdown, JSON, GLSL); GLSL where it runs or the last build compiled it (an input with `as=glsl`, or one without that names a shader); its name's row in the table. That decides colours, completion, wrapping, the picture behind the code and Run this file. The entry is not on a `.frag`, `.glsl`, `.fs` or `.fsh` file, whose name says it, nor on one of another shading language. What was said holds while the file is in the editor or runs, over a turn and a killed process, and is dropped when neither is so anymore, when the file is deleted or gets a name that says another language; then the name counts again. Saying it runs nothing, writes nothing into the folder and is not remembered by content. A Markdown file keeps its page whatever was said, and one said to be Markdown gets one.
+
+**Run this file** is offered on every text file that does not run and that has a shader's ending or is taken as GLSL, whatever is in it: a file without an entry point, `main` in GLSL (a function with a body where the text is compiled, so not one in an `#if 0` or another arm that is off), runs and says so as its error. A file of no ending or an unlisted one is offered it, a `.txt`, `.md`, `.markdown`, `.json` or `.csv` only where it is GLSL by what was said or by a build, a file named as another shading language never.
+
+**A tap** on a file in a list runs a `.frag`, `.fs` or `.fsh` always, only opens a `.txt`, `.md`, `.markdown`, `.json`, `.csv` or one of another shading language, and runs any other where its own text has an entry point (one in an arm that only the device decides counts). The wallpaper chooser lists what a tap would run. What is chosen as a wallpaper runs on as GLSL whatever it is called, as its snapshot names it.
 
 ## 3. GLSL and host directives
 

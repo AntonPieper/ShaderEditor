@@ -169,7 +169,7 @@ public class TilesTest {
 						Reading.started().listed(NameOrder.sort(entries,
 								Reading.Entry::name)), Map.of(), null,
 						null, main, List.of(), List.of(),
-						null, (key, name) -> null, true, Set.of(""), Set.of(),
+						null, (key, name) -> true, true, Set.of(""), Set.of(),
 						Set.of(), Set.of(), Set.of(), Set.of(), List.of(),
 						List.of(), null), WORDS), null), FOLDER, null, null,
 				Set.of());

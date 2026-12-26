@@ -151,6 +151,8 @@ What follows from it, and is tested as such (section 7): **no state exists in wh
 
 The methods reach the files through one interface, `Disk` (read, list, write, sync, rename, delete: there is no operation that cuts a file), and so does everything else that writes or deletes in a session's folder: the undo histories and `ProjectSessions`, which keeps what a session remembers and forgets a session that left Recent. A test reads the compiled classes of the package and fails when a class that is not `Disk` calls `File.delete`, `File.renameTo`, `Files.delete`, `Files.move`, `RandomAccessFile.setLength` or opens a `FileOutputStream` (`FileSeamTest`). The stores of other things are named in that test one by one, with what they write: the user's own files (`DirectoryProjectFiles`, `Library`, `LibraryImport`, `WallpaperSnapshots`) and what the app keeps beside them that is no text of the user (`StateFile`, `Following`, `Previews`, `MoveNote`). They are outside `Disk` and outside this rule on purpose: the rule is about the only copy of something typed, and none of them holds one.
 
+Among what a session remembers is what was said a file is (SPEC 2.1, ⋮ **Language**), in the file `languages`: of the file in the editor and of what runs, so it outlasts a turn and a killed process. It is never written into the user's folder.
+
 Every operation that removes, renames or overwrites, with why it may (none cuts a file: `Disk` has no such operation):
 
 | Operation | Where | What it does to a file | Why it may |

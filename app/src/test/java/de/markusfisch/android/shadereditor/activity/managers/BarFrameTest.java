@@ -1,5 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import androidx.appcompat.app.AlertDialog;
+import android.widget.ListView;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -98,6 +103,7 @@ public class BarFrameTest {
 				"void main() {\n" + "\t// line\n".repeat(2000) + "}\n");
 		write(new File(folder, "other.frag"), "void main() {}\n");
 		write(new File(folder, "notes.md"), "# Notes\n");
+		write(new File(folder, "words.txt"), "words\n");
 		write(new File(folder, LONG), "void main() {}\n");
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
@@ -124,6 +130,7 @@ public class BarFrameTest {
 		openSheet();
 		assertEquals(List.of(text(R.string.nav_rename),
 				text(R.string.nav_move), text(R.string.find),
+				screen.get().getString(R.string.language_of_file, "Markdown"),
 				text(R.string.resolution), text(R.string.nav_delete)),
 				acts());
 		assertEquals(View.GONE, view(R.id.sheet_wallpaper).getVisibility());
@@ -836,6 +843,116 @@ public class BarFrameTest {
 	private void still() {
 		Settings.Global.putFloat(screen.get().getContentResolver(),
 				Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+	}
+
+	// ⋮ says what the open file is, and takes another word for it.
+	@Test
+	public void aTextFileIsGlslOnceSaidSoAndUntilItIsLeft() {
+		open("words.txt");
+		openSheet();
+		assertEquals("Language: Text", language());
+		assertFalse(acts().contains(text(R.string.nav_run_this_file)));
+		say("GLSL");
+
+		// Nothing runs by saying it.
+		assertEquals(ProjectPath.of("plain.frag"), project().running());
+		assertEquals(ShaderLanguage.GLSL,
+				project().language(ProjectPath.of("words.txt")));
+		assertEquals(GlslSyntax.INSTANCE, project().syntax(
+				ProjectPath.of("words.txt")));
+		openSheet();
+		assertEquals("Language: GLSL", language());
+		assertTrue(acts().contains(text(R.string.nav_run_this_file)));
+		close();
+
+		screen.recreate();
+		Screens.awaitFirstFile(screen);
+		settle();
+		assertEquals(ShaderLanguage.GLSL,
+				project().language(ProjectPath.of("words.txt")));
+
+		// Left without running: its ending counts again.
+		open("plain.frag");
+		open("words.txt");
+		assertEquals(ShaderLanguage.TEXT,
+				project().language(ProjectPath.of("words.txt")));
+	}
+
+	@Test
+	public void theEndingOfAShaderSaysItsLanguage() {
+		openSheet();
+		assertFalse(acts().stream().anyMatch(one ->
+				one.startsWith("Language")));
+	}
+
+	@Test
+	public void aTapRunsAPassWithoutMainAndOnlyOpensAText()
+			throws IOException {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		write(new File(folder, "half.FRAG"), "void mai() {}\n");
+		write(new File(folder, "main.txt"), "void main() {}\n");
+		Files.write(new File(folder, "picture.frag").toPath(), new byte[]{
+				(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
+
+		tapped("half.FRAG");
+		assertEquals(ProjectPath.of("half.FRAG"), project().running());
+		tapped("main.txt");
+		assertEquals(ProjectPath.of("half.FRAG"), project().running());
+		// A picture is known by its bytes, whatever it is called.
+		NavigationDrawer drawer = field(field(screen.get(), "screen"),
+				"drawer");
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		drawer.openFile(files.key(), ProjectPath.of("picture.frag"), null);
+		settle();
+		assertEquals(ProjectPath.of("half.FRAG"), project().running());
+	}
+
+	@Test
+	public void aRunningMarkdownFileKeepsItsSwitchAndSaysItsErrorsBelow() {
+		open("notes.md");
+		openSheet();
+		assertEquals("Language: Markdown", language());
+		say("GLSL");
+		openSheet();
+		act(R.string.nav_run_this_file).performClick();
+		settle();
+		assertEquals(ProjectPath.of("notes.md"), project().running());
+
+		fails(Severity.ERROR, 1);
+		settle();
+		assertEquals(text(R.string.markdown_show_rendered), state());
+		assertEquals(text(R.string.bar_fails), name(R.id.bar_line));
+		openSheet();
+		assertTrue(acts().contains(screen.get().getResources()
+				.getQuantityString(R.plurals.full_screen_errors, 1, 1)));
+	}
+
+	private OpenProject project() {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		return files.file().getProject();
+	}
+
+	private String language() {
+		return acts().stream().filter(one -> one.startsWith("Language"))
+				.findFirst().orElse(null);
+	}
+
+	// Tap the entry, and the word in what it asks.
+	private void say(String word) {
+		((ViewGroup) view(R.id.list_acts))
+				.getChildAt(acts().indexOf(language())).performClick();
+		settle();
+		ListView words = ((AlertDialog) ShadowDialog.getLatestDialog())
+				.getListView();
+		for (int i = 0; i < words.getCount(); ++i) {
+			if (word.equals(words.getItemAtPosition(i))) {
+				words.performItemClick(null, i, i);
+			}
+		}
+		settle();
 	}
 
 	private int openTop() {

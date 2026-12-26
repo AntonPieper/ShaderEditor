@@ -995,8 +995,7 @@ public final class Projects {
 	public void noteOpened(String id, ProjectPath path, Text text) {
 		long now = System.currentTimeMillis();
 		changeStore(id, store -> {
-			if (text != null && OpenProject.runs(path, text) !=
-					OpenProject.Runs.YES) {
+			if (text != null && !OpenProject.opensRunning(path, text)) {
 				return null;
 			}
 			// The number of the last opening, of all folders.
