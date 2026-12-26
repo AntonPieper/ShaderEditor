@@ -197,9 +197,11 @@ public record HostDirective(
 			int line,
 			Format format,
 			ProjectPath initial,
-			boolean keep) {
+			boolean keep,
+			boolean shared) {
 		boolean says(Output other) {
 			return format == other.format && keep == other.keep &&
+					shared == other.shared &&
 					Objects.equals(initial, other.initial);
 		}
 	}
@@ -631,12 +633,12 @@ public record HostDirective(
 			String initial = options.get("initial");
 			ProjectPath path = initial != null ? path(initial) : null;
 			String keep = options.get("keep");
-			if (keep != null && !keep.equals("yes")) {
-				error(Said.Kind.BAD_CHOICE, "keep", keep, "yes");
+			if (keep != null && !keep.equals("yes") && !keep.equals("shared")) {
+				error(Said.Kind.BAD_KEEP, keep);
 			}
 			if (diagnostics.size() == errors) {
 				output = new Output(at.file(), at.line(), format, path,
-						keep != null);
+						keep != null, "shared".equals(keep));
 			}
 		}
 

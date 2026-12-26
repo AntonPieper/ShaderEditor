@@ -1385,7 +1385,7 @@
 	<string name="said_playback_not_here">%1$s читає тишу: те, що відтворює пристрій, тут прочитати не можна</string>
 	<string name="said_keep_size">Те, що зберігається, має бути одного розміру на будь-якому екрані: задайте проходу size=ШИРИНАxВИСОТА</string>
 	<string name="said_keep_large">Цей прохід зберігав би %1$s МБ, а можна щонайбільше %2$s; зменште його</string>
-	<string name="said_keep_no_history">keep=yes нічого не дає, бо ніхто не читає попередній кадр %1$s; прочитайте його з frame=previous або приберіть keep=yes</string>
+	<string name="said_keep_no_history">keep= нічого не дає, бо ніхто не читає попередній кадр %1$s; прочитайте його з frame=previous або приберіть keep=</string>
 	<string name="said_keep_damaged">Частину того, що зберіг цей шейдер, пошкоджено, тож вона починається заново</string>
 	<string name="said_keep_not_read">Те, що зберіг цей шейдер, зараз не прочитати; він починає заново й цього разу нічого не зберігає</string>
 	<string name="said_keep_not_written">Те, що зберігає цей шейдер, не вдається записати: можливо, на телефоні немає місця; воно зникне, коли застосунок закриється</string>
@@ -1699,6 +1699,7 @@
 	<string name="said_unknown_key">Невідомий ключ \'%1$s\' для #pragma se %2$s, використовуйте один із %3$s</string>
 	<string name="said_repeated_key">Ключ %1$s повторюється, напишіть його один раз</string>
 	<string name="said_bad_choice">Неприпустиме %1$s=%2$s, використовуйте %1$s=%3$s</string>
+	<string name="said_bad_keep">Неприпустимо: keep=%1$s, використовуйте keep=yes або keep=shared</string>
 	<string name="said_bad_wrap">Неприпустиме wrap=%1$s, використовуйте wrap=MODE або wrap=MODE,MODE, де MODE: %2$s</string>
 	<string name="said_write_path">Неприпустимий шлях %1$s, напишіть у подвійних лапках, наприклад \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se не можна переносити через \\, напишіть директиву в один рядок</string>

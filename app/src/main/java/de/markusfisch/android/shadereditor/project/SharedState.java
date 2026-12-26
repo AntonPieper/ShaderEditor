@@ -190,6 +190,11 @@ public record SharedState(ProjectPath entry,
 			ProjectPath entry = path(text(ENTRY), files);
 			byte[] list = read(LIST);
 			KeptStore.Kept kept = list != null ? KeptStore.parse(list) : null;
+			// What all states share is nobody's to bring.
+			if (kept != null) {
+				kept = new KeptStore.Kept(
+						KeptStore.part(kept.values(), false), kept.damaged());
+			}
 			if (kept == null || kept.damaged() || kept.values().isEmpty()) {
 				throw damaged();
 			}

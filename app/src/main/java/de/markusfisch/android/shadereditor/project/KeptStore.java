@@ -37,7 +37,8 @@ import java.util.zip.ZipException;
  * each entry is: named values and the clocks can be more kinds. The bytes
  * lie beside the lists, each in a file named by its content, written before
  * a list names it and deleted once none does: states share what they have
- * alike.
+ * alike. What keep=shared marks is in one more list, "shared", which belongs
+ * to no state: its names end in SHARED.
  */
 public final class KeptStore implements PictureStore.Follower {
 	/** Bytes, as the list names them: by their content. */
@@ -74,8 +75,14 @@ public final class KeptStore implements PictureStore.Follower {
 	private static final String NOW = "now";
 	// There while nobody has touched the state since it was begun.
 	private static final String NEW = "new";
+	// What all states have in common, and what of it went aside.
+	private static final String COMMON = "shared";
+	private static final String COMMON_ASIDE = "aside-shared";
 	// Those that name bytes.
-	private static final String[] LISTS = {LIST, ASIDE, DELETED};
+	private static final String[] LISTS =
+			{LIST, ASIDE, DELETED, COMMON, COMMON_ASIDE};
+	/** How a name ends that all states of a shader share. */
+	public static final String SHARED = "\nshared";
 	// The only kind of entry there is.
 	private static final String PICTURE = "picture";
 	private static final String LARGE = "p-";
@@ -113,8 +120,13 @@ public final class KeptStore implements PictureStore.Follower {
 	public Kept read(Open shader) throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
-			return place != null ? read(place, file(LIST, running(place)))
-					: new Kept(new LinkedHashMap<>(), false);
+			if (place == null) {
+				return new Kept(new LinkedHashMap<>(), false);
+			}
+			Kept own = read(place, file(LIST, running(place)));
+			Kept common = read(place, COMMON);
+			own.values.putAll(common.values);
+			return new Kept(own.values, own.damaged || common.damaged);
 		}
 	}
 
@@ -318,12 +330,35 @@ public final class KeptStore implements PictureStore.Follower {
 			Map<String, Value> values, Bytes bytes) throws IOException {
 		synchronized (store.lock()) {
 			File place = make(shader);
-			return place != null
-					? write(place, running(place), values, bytes) : null;
+			if (place == null) {
+				return null;
+			}
+			Map<String, Value> common = part(values, true);
+			// Else there is none to replace.
+			if (!common.isEmpty() || new File(place, COMMON).isFile()) {
+				common = write(place, COMMON, common, bytes);
+			}
+			common.putAll(write(place, running(place), values, bytes));
+			return common;
 		}
 	}
 
-	/** As write(), of the state number, whether it runs or not. */
+	/** The names that are shared, or those that are not. */
+	public static <T> Map<String, T> part(Map<String, T> values,
+			boolean shared) {
+		Map<String, T> part = new LinkedHashMap<>();
+		for (Map.Entry<String, T> value : values.entrySet()) {
+			if (value.getKey().endsWith(SHARED) == shared) {
+				part.put(value.getKey(), value.getValue());
+			}
+		}
+		return part;
+	}
+
+	/**
+	 * As write(), of the state number, whether it runs or not: what is
+	 * shared stays as it is.
+	 */
 	public Map<String, Value> write(Open shader, int number,
 			Map<String, Value> values, Bytes bytes) throws IOException {
 		synchronized (store.lock()) {
@@ -333,6 +368,11 @@ public final class KeptStore implements PictureStore.Follower {
 	}
 
 	private static Map<String, Value> write(File place, int number,
+			Map<String, Value> values, Bytes bytes) throws IOException {
+		return write(place, file(LIST, number), part(values, false), bytes);
+	}
+
+	private static Map<String, Value> write(File place, String list,
 			Map<String, Value> values, Bytes bytes) throws IOException {
 		Map<String, Value> whole = new LinkedHashMap<>();
 		for (Map.Entry<String, Value> entry : values.entrySet()) {
@@ -353,7 +393,7 @@ public final class KeptStore implements PictureStore.Follower {
 			}
 			whole.put(entry.getKey(), value);
 		}
-		list(place, file(LIST, number), whole);
+		list(place, list, whole);
 		clean(place);
 		return whole;
 	}
@@ -376,9 +416,18 @@ public final class KeptStore implements PictureStore.Follower {
 				return;
 			}
 			File aside = new File(place, file(ASIDE, running));
+			boolean stays = again && aside.isFile();
+			File common = new File(place, COMMON);
+			File commonAside = new File(place, COMMON_ASIDE);
+			if (common.isFile()) {
+				if (!(stays ? common.delete() : common.renameTo(commonAside))) {
+					throw unwritable();
+				}
+			} else if (!stays && !StateFile.remove(commonAside)) {
+				throw unwritable();
+			}
 			// In one rename: it is one or the other.
-			if (!(again && aside.isFile() ? list.delete()
-					: list.renameTo(aside))) {
+			if (!(stays ? list.delete() : list.renameTo(aside))) {
 				throw unwritable();
 			}
 			clean(place);
@@ -393,8 +442,18 @@ public final class KeptStore implements PictureStore.Follower {
 				throw unwritable();
 			}
 			int running = running(place);
-			if (!new File(place, file(ASIDE, running)).renameTo(
-					new File(place, file(LIST, running)))) {
+			File aside = new File(place, file(ASIDE, running));
+			if (!aside.isFile()) {
+				throw unwritable();
+			}
+			File common = new File(place, COMMON);
+			File commonAside = new File(place, COMMON_ASIDE);
+			// Where there was none before, there is none again.
+			if (commonAside.isFile() ? !commonAside.renameTo(common)
+					: !StateFile.remove(common)) {
+				throw unwritable();
+			}
+			if (!aside.renameTo(new File(place, file(LIST, running)))) {
 				throw unwritable();
 			}
 			clean(place);
@@ -478,6 +537,7 @@ public final class KeptStore implements PictureStore.Follower {
 				throw unwritable();
 			}
 			StateFile.remove(new File(place, file(ASIDE, before)));
+			StateFile.remove(new File(place, COMMON_ASIDE));
 			clean(place);
 		}
 	}

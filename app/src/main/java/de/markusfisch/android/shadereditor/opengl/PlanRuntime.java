@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
@@ -484,6 +485,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				.outputs();
 		var names = new ArrayList<String>();
 		var file = keep != null ? keep.now(fileOf(pass), era) : fileOf(pass);
+		var kept = plan.passes().get(pass).keep();
+		int shared = kept != null ? kept.shared() : 0;
 		for (int at = 0; at < Integer.SIZE; ++at) {
 			if ((keeps(pass) & 1 << at) == 0) {
 				continue;
@@ -498,7 +501,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			for (int level = 0; level < target.levels(size); ++level) {
 				names.add(file + "\n" + name + " " + size.width() +
 						"x" + size.height() + " " + plan.format(pass, at) +
-						(level > 0 ? " " + level : ""));
+						(level > 0 ? " " + level : "") +
+						((shared & 1 << at) != 0 ? KeptStore.SHARED : ""));
 			}
 		}
 		return names;

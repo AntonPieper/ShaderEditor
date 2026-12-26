@@ -248,8 +248,12 @@ public record RenderPlan(
 		}
 	}
 
-	/** The outputs a pass keeps, as bits, and the first line that says so. */
-	public record Keep(int locations, ProjectPath file, int line) {
+	/**
+	 * The outputs a pass keeps, as bits, those of them that all states
+	 * share, and the first line that says so.
+	 */
+	public record Keep(int locations, int shared, ProjectPath file,
+			int line) {
 		/** Most bytes one pass keeps: they are read back and written whole. */
 		static final int MOST = 1 << 24;
 

@@ -54,9 +54,9 @@ public record Said(Kind kind, List<Object> values) {
 				"give its pass size=WIDTHxHEIGHT"),
 		KEEP_LARGE("This pass would keep %1$s MB, and one keeps at most " +
 				"%2$s; make it smaller"),
-		KEEP_NO_HISTORY("keep=yes has no effect because nothing reads the " +
+		KEEP_NO_HISTORY("keep= has no effect because nothing reads the " +
 				"previous frame of %1$s; read it with frame=previous or " +
-				"remove keep=yes"),
+				"remove keep="),
 		KEEP_DAMAGED("Some of what this shader kept is damaged, so that " +
 				"starts anew"),
 		KEEP_NOT_READ("What this shader kept cannot be read now, so it " +
@@ -593,6 +593,7 @@ public record Said(Kind kind, List<Object> values) {
 		UNKNOWN_KEY("Unknown key '%1$s' for #pragma se %2$s, use one of %3$s"),
 		REPEATED_KEY("Repeated key %1$s, write it once"),
 		BAD_CHOICE("Invalid %1$s=%2$s, use %1$s=%3$s"),
+		BAD_KEEP("Invalid keep=%1$s, use keep=yes or keep=shared"),
 		BAD_WRAP("Invalid wrap=%1$s, use wrap=MODE or wrap=MODE,MODE with " +
 				"MODE %2$s"),
 		WRITE_PATH("Invalid path %1$s, write it in double quotes such as " +

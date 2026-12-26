@@ -100,6 +100,21 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", first, shown());
 	}
 
+	@Test
+	public void whatIsSharedStaysWhicheverStateRuns() throws Exception {
+		start(sim(KEEP.replace("keep=yes", "keep=shared")));
+		float[] first = paint();
+		int second = begin();
+		assertTexels("rgba8", first, shown());
+		goTo(1);
+		assertTexels("rgba8", first, shown());
+		leave();
+		start(sim(KEEP.replace("keep=yes", "keep=shared")));
+		assertTexels("rgba8", first, shown());
+		goTo(second);
+		assertTexels("rgba8", first, shown());
+	}
+
 	// A twin stays as it was while the one that runs goes on, and a state
 	// that was deleted comes back, also the one that ran.
 	@Test

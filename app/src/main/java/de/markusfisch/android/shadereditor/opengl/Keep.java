@@ -842,7 +842,7 @@ public final class Keep {
 	// what is in memory is let go, and the picture starts anew from it.
 	public void forget() throws IOException {
 		onDisk(() -> {
-			reload(null);
+			reload(null, null);
 			return null;
 		});
 	}
@@ -889,22 +889,45 @@ public final class Keep {
 		// The one rename: an IOException leaves all as it was.
 		storage.run(number);
 		untouched = storage.isNew();
+		// What is shared and could not be written goes with the states.
+		Unwritten common = null;
 		if (pending != null) {
-			left.put(before, pending);
+			left.put(before, new Unwritten(
+					KeptStore.part(pending.values, false), pending.held));
+			common = new Unwritten(KeptStore.part(pending.values, true),
+					pending.held);
 		}
-		reload(left.remove(number));
+		reload(left.remove(number), common);
 	}
 
 	// Another state is the one that runs: its pictures start anew from back,
-	// what could not be written of it, or from the storage.
-	private void reload(@Nullable Unwritten back) throws IOException {
+	// what could not be written of it, or from the storage. common: what is
+	// shared and could not be written.
+	private void reload(@Nullable Unwritten back, @Nullable Unwritten common)
+			throws IOException {
+		Map<String, KeptStore.Value> mixed = null;
+		if (back != null || common != null) {
+			Map<String, KeptStore.Value> stored;
+			try {
+				stored = storage.read().values();
+			} catch (IOException e) {
+				stored = new LinkedHashMap<>();
+			}
+			mixed = new LinkedHashMap<>(back != null ? back.values
+					: KeptStore.part(stored, false));
+			mixed.putAll(common != null ? common.values
+					: KeptStore.part(stored, true));
+		}
 		synchronized (this) {
-			values = back != null ? back.values : null;
+			values = mixed;
 			held.clear();
 			if (back != null) {
 				held.putAll(back.held);
 			}
-			unwritten = back != null;
+			if (common != null) {
+				held.putAll(common.held);
+			}
+			unwritten = mixed != null;
 			found = new HashMap<>();
 			taken = looks;
 			undoable = false;
