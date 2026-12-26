@@ -53,6 +53,24 @@ public class WallpaperSnapshotsTest {
 		assertEquals(before, database.rows);
 	}
 
+	@Test
+	public void aDeletedDatabaseShaderStaysMovedAndLeavesNoMark()
+			throws IOException {
+		MoveDatabase database = database();
+		Library library = library();
+		LibraryMove.Chosen none = new LibraryMove.Chosen(0, 0);
+		library.move(database, "Untitled", none, null, null);
+		File file = new File(library.folder(), "Plasma.frag");
+		assertTrue(file.delete());
+		assertTrue(library.kept().follow(move("Plasma.frag", null)));
+
+		// The next run does not bring it back.
+		library.move(database, "Untitled", none, null, null);
+		assertFalse(file.exists());
+		write(file, MAIN);
+		assertNull(library.wallpaperFile(snapshots().current(), 1));
+	}
+
 	// Its copy is of the app that set it, and no button reaches it.
 	@Test
 	public void aWallpaperSetBeforeAnUpdateIsWrittenAsNow()
