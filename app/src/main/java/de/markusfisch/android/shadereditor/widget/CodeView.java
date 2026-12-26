@@ -1548,7 +1548,8 @@ public class CodeView extends View {
 		if (x > getScrollX()) {
 			sidewaysAt = head;
 		}
-		sidewaysBefore = x > before ? before : -1;
+		// Only while the edits are heard is it known where that is.
+		sidewaysBefore = connected && x > before ? before : -1;
 	}
 
 	// The line that holds the view to the side, or -1.
@@ -4873,6 +4874,7 @@ public class CodeView extends View {
 			work.stop();
 			connected = false;
 		}
+		sidewaysBefore = -1;
 	}
 
 	// Draws again only if a line on screen has other colours now.

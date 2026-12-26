@@ -332,6 +332,34 @@ public class SetCommentSidewaysTest {
 		assertEquals(x, view.getScrollX());
 	}
 
+	@Test
+	public void theFileGetsShorterWhileTheViewIsAway() {
+		layout(800);
+		open();
+		view.bringCaretIntoView();
+		pages();
+		view.toggleCommentLines();
+		content.removeView(view);
+		document.replace(0, document.text().length(), Text.of("x"));
+		content.addView(view);
+		view.scroll();
+	}
+
+	@Test
+	public void theCaretIsShownWhileTheViewIsAway() {
+		layout(800);
+		open();
+		view.bringCaretIntoView();
+		pages();
+		view.toggleCommentLines();
+		view.scrollTo(0, 0);
+		content.removeView(view);
+		view.bringCaretIntoView();
+		document.replace(0, document.text().length(), Text.of("x"));
+		content.addView(view);
+		view.scroll();
+	}
+
 	// Code only, typed in at the end of a long line: how far the view is
 	// to the side then.
 	private int typedFar() {
