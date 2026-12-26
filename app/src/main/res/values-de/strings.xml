@@ -464,6 +464,7 @@
 	<string name="nav_reading">Ordner wird gelesen…</string>
 	<string name="nav_search_close">Suche schließen</string>
 	<string name="nav_search_folders">Ordner</string>
+	<string name="nav_words">Wörter</string>
 	<string name="nav_searching">Suche läuft noch…</string>
 	<string name="nav_search_stopped">Suche angehalten</string>
 	<string name="search_none">Nichts hier passt zu „%1$s“</string>
