@@ -107,7 +107,8 @@ public class TurnTexturesTest {
 		private void follow() {
 			for (var draw : engine.device.draws) {
 				var pass = passes.get(draw.program());
-				if (pass == null && draw.target() == 0) {
+				if (pass == null && draw.target() == 0 ||
+						engine.device.compares(draw)) {
 					continue;
 				}
 				int picture = 0;

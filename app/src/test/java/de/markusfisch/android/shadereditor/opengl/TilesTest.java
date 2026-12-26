@@ -173,7 +173,9 @@ public class TilesTest {
 						: pass;
 			}
 			var area = draw.uniforms().get(Tiles.AREA);
-			if (pass != null) {
+			if (compares(draw)) {
+				compare(draw);
+			} else if (pass != null) {
 				drawPass(pass, draw, width, height, area);
 			} else if (area != null) {
 				copy(draw, width, height, area);
@@ -184,6 +186,19 @@ public class TilesTest {
 					Arrays.setAll(pixels.get(output)[draw.level()],
 							i -> Arrays.hashCode(from));
 				}
+			}
+		}
+
+		// Any pixel that is not the same is drawn.
+		private void compare(@NonNull Draw draw) {
+			int now = texture(draw, "se_now");
+			int was = texture(draw, "se_was");
+			String read = draw.read().get(programs.get(draw.program())
+					.getTextureUnit("se_now"));
+			int level = read == null ? 0 : Integer.parseInt(read.split("-")[0]);
+			if (!Arrays.equals(pixels.get(now)[level],
+					pixels.get(was)[level])) {
+				samples.put(query, true);
 			}
 		}
 
