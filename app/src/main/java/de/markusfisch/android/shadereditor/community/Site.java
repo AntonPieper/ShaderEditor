@@ -543,9 +543,19 @@ public final class Site {
 		for (Map.Entry<String, Index.Library> one : all.entrySet()) {
 			named.put(one.getKey(), one.getValue().value());
 		}
+		byte[] picture = null;
+		if (library.picture() != null) {
+			try {
+				picture = fetch(URI.create(library.picture()), Kind.PICTURE,
+						abort).bytes();
+			} catch (Failure e) {
+				// The library is as good without it.
+			}
+		}
 		return new PublishedLibrary(library, new LibraryAdding.Source(
 				ZipProjectFiles.library(name, named, parts),
-				ProjectPath.of(name), name, library.value(), false, Set.of()));
+				ProjectPath.of(name), name, library.value(), false, Set.of()),
+				picture);
 	}
 
 	private static Failure tooMany() {

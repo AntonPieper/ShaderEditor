@@ -368,7 +368,7 @@ public class UpdatingLibraryTest {
 		}
 		String value = id + "@" + version;
 		return new PublishedLibrary(new Index.Library(id, name, "mira",
-				"MIT", version, null, Map.of()), version <= 3 && !half
+				"MIT", version, null, Map.of(), false, null), version <= 3 && !half
 				? null
 				: new LibraryAdding.Source(zip, ProjectPath.of(name), name,
 				value, false, Set.of()));

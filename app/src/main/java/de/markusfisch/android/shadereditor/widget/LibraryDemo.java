@@ -1,0 +1,293 @@
+package de.markusfisch.android.shadereditor.widget;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Context;
+import android.content.res.AssetManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.PublishedLibrary;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
+
+/**
+ * What a library does, before it is added: its demo runs, read only and
+ * nowhere in the library of the person, and stops with the sheet. Its
+ * picture stands until the first frame, and stays where the demo cannot run
+ * here, is too slow, or asks for the camera, the microphone or the
+ * notifications: nobody is asked for anything.
+ */
+@SuppressLint("ViewConstructor")
+public final class LibraryDemo extends FrameLayout
+		implements DefaultLifecycleObserver {
+	// The folder of the app's assets with the demos of its libraries, one
+	// folder each: a project, whose lib/ is the library itself. They lie
+	// beside the libraries so that none of it is copied with one.
+	@VisibleForTesting
+	static final String DEMOS = "library-demos";
+	private static final String MAIN = ProjectManifest.MAIN.toString();
+	// Frames a second: enough to see, and the sheet stays smooth.
+	private static final int LIMIT = 30;
+	private static final Pattern ASKS = Pattern.compile(
+			"\\s*uniform\\b[^;/]*\\b(cameraBack|cameraFront|micAmplitude|" +
+			"notificationCount|lastNotificationTime)\\b.*");
+	private static final ExecutorService PREPARER =
+			Executors.newSingleThreadExecutor();
+
+	private final Handler main = new Handler(Looper.getMainLooper());
+	private final ProjectFiles files;
+	private final ProjectPath entry;
+	private final ImageView picture;
+	@Nullable
+	private ShaderView shader;
+	private boolean started;
+	private int slow;
+
+	private LibraryDemo(@NonNull Activity activity, @NonNull String name,
+			@Nullable Bitmap bitmap, @NonNull ProjectFiles files,
+			@NonNull ProjectPath entry) {
+		super(activity);
+		this.files = files;
+		this.entry = entry;
+		picture = new ImageView(activity);
+		picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		picture.setImageBitmap(bitmap);
+		picture.setContentDescription(
+				activity.getString(R.string.library_demo, name));
+		addView(picture, new LayoutParams(LayoutParams.MATCH_PARENT,
+				LayoutParams.MATCH_PARENT));
+	}
+
+	/** The demo of a library the app brings, or null where it has none. */
+	@Nullable
+	public static LibraryDemo bundled(@NonNull Activity activity,
+			@NonNull String name) {
+		AssetManager assets = activity.getAssets();
+		ProjectFiles files = bundledFiles(assets, name);
+		if (!files.exists(ProjectPath.of(MAIN))) {
+			return null;
+		}
+		return new LibraryDemo(activity, name, picture(assets, name), files,
+				ProjectPath.of(MAIN));
+	}
+
+	/** The demo of a published library, or null where it has none. */
+	@Nullable
+	public static LibraryDemo published(@NonNull Activity activity,
+			@NonNull PublishedLibrary published) {
+		if (!published.library().demo() || published.source() == null) {
+			return null;
+		}
+		String name = published.source().name();
+		byte[] bytes = published.picture();
+		return new LibraryDemo(activity, name, bytes == null ? null
+				: BitmapFactory.decodeByteArray(bytes, 0, bytes.length),
+				published.source().files(),
+				ProjectPath.of(name + "/" + MAIN));
+	}
+
+	/** The picture of the demo of a bundled library, or null. */
+	@Nullable
+	public static Bitmap picture(@NonNull AssetManager assets,
+			@NonNull String name) {
+		try (InputStream in = assets.open(DEMOS + "/" + name +
+				"/picture.webp")) {
+			return BitmapFactory.decodeStream(in);
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	// The folder of the demo, with the library in its lib/.
+	@VisibleForTesting
+	@NonNull
+	static ProjectFiles bundledFiles(@NonNull AssetManager assets,
+			@NonNull String name) {
+		ProjectFiles demo = AssetProjectFiles.of(assets, DEMOS + "/" + name);
+		ProjectFiles libraries = AssetProjectFiles.of(assets,
+				LibraryAdding.BUNDLED);
+		return path -> {
+			String at = path.toString();
+			return at.startsWith("lib/")
+					? libraries.read(ProjectPath.of(at.substring(4)))
+					: demo.read(path);
+		};
+	}
+
+	// Whether running plan would ask for something.
+	@VisibleForTesting
+	static boolean asks(@NonNull RenderPlan plan) {
+		for (RenderPlan.Pass pass : plan.passes()) {
+			for (RenderPlan.Input input : pass.inputs()) {
+				RenderPlan.Source source = input.source();
+				if ("microphone".equals(source.word()) ||
+						"playback".equals(source.word()) ||
+						source.kind() == RenderPlan.Source.Kind.ENGINE &&
+								input.uniform().startsWith("camera")) {
+					return true;
+				}
+			}
+		}
+		for (RenderPlan.Program program : plan.allPrograms()) {
+			for (String line : program.lines()) {
+				if (ASKS.matcher(line).matches()) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	// Three to two, and no more than two fifths of the screen.
+	@Override
+	protected void onMeasure(int widthSpec, int heightSpec) {
+		int width = MeasureSpec.getSize(widthSpec);
+		int height = Math.min(width * 2 / 3, getResources()
+				.getDisplayMetrics().heightPixels * 2 / 5);
+		super.onMeasure(
+				MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+				MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+	}
+
+	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		if (started) {
+			return;
+		}
+		started = true;
+		PREPARER.execute(() -> {
+			Preparation preparation = Preparation.prepare(files, entry,
+					ProjectLimits.DEFAULT, UniformTable.builtins());
+			boolean runs = preparation.plan() != null &&
+					!asks(preparation.plan());
+			main.post(() -> {
+				if (runs && isAttachedToWindow()) {
+					run(preparation);
+				}
+			});
+		});
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		stop();
+		super.onDetachedFromWindow();
+	}
+
+	@Override
+	public void onPause(@NonNull LifecycleOwner owner) {
+		if (shader != null) {
+			shader.onPause();
+		}
+	}
+
+	@Override
+	public void onResume(@NonNull LifecycleOwner owner) {
+		if (shader != null) {
+			shader.onResume();
+		}
+	}
+
+	// A finger on the demo is the demo's, not the sheet's.
+	@SuppressLint("ClickableViewAccessibility")
+	private void run(@NonNull Preparation preparation) {
+		ShaderView view = new ShaderView(getContext());
+		view.setOnTouchListener((v, event) -> {
+			if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+				v.getParent().requestDisallowInterceptTouchEvent(true);
+			}
+			return false;
+		});
+		view.setFrameRateLimit(LIMIT);
+		view.getEngine().setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(
+					@NonNull java.util.List<ProjectDiagnostic> diagnostics) {
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+				// Two seconds in a row under half the limit: a still
+				// picture says more.
+				main.post(() -> {
+					slow = fps > 0 && fps < LIMIT / 2 ? slow + 1 : 0;
+					if (slow == 2) {
+						stop();
+					}
+				});
+			}
+
+			@Override
+			public void onSettled(int request, boolean drew) {
+				main.post(() -> {
+					if (!drew) {
+						stop();
+					} else if (shader != null) {
+						picture.setVisibility(View.INVISIBLE);
+					}
+				});
+			}
+		});
+		shader = view;
+		// Behind the picture, which goes once there is a frame.
+		addView(view, 0);
+		view.setPlan(preparation, 1f);
+		lifecycle(true);
+	}
+
+	// The picture stands again.
+	private void stop() {
+		if (shader == null) {
+			return;
+		}
+		ShaderView view = shader;
+		shader = null;
+		picture.setVisibility(View.VISIBLE);
+		lifecycle(false);
+		view.onPause();
+		if (view.getParent() == this && isAttachedToWindow()) {
+			post(() -> removeView(view));
+		}
+	}
+
+	private void lifecycle(boolean observe) {
+		Context context = getContext();
+		if (context instanceof LifecycleOwner owner) {
+			if (observe) {
+				owner.getLifecycle().addObserver(this);
+			} else {
+				owner.getLifecycle().removeObserver(this);
+			}
+		}
+	}
+}
