@@ -17,13 +17,12 @@
 		android:textAppearance="?attr/textAppearanceTitleLarge"
 		android:accessibilityHeading="true" />
 
-	<LinearLayout
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
 		android:id="@+id/states_buttons"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="12dp"
 		android:layout_marginBottom="8dp"
-		android:orientation="horizontal"
 		android:visibility="gone" />
 
 	<androidx.recyclerview.widget.RecyclerView

@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,6 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.widget.ButtonRow;
 
 /**
  * The saved states of a shader in a sheet, by their pictures: a tap opens
@@ -77,6 +79,8 @@ final class StatesSheet {
 		dialog.setContentView(R.layout.sheet_states);
 		((TextView) dialog.findViewById(R.id.states_title)).setText(title);
 		ViewGroup row = dialog.findViewById(R.id.states_buttons);
+		// ButtonRow stacks them where their words do not fit side by side.
+		((ButtonRow) row).setGravity(Gravity.CENTER);
 		row.setVisibility(buttons.isEmpty() ? View.GONE : View.VISIBLE);
 		for (Act act : buttons) {
 			var button = (MaterialButton) LayoutInflater.from(row.getContext())
