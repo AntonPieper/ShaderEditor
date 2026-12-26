@@ -851,6 +851,7 @@ public final class LibraryScreen implements ShaderScreen {
 			if (waits != null && model.left() == null) {
 				// Only with what was drawn, which a process's end takes.
 				waits.remove(PICTURE_PAUSED);
+				waits.remove(ADJUSTS);
 			}
 		}
 		// A screen that had a file, a shader or nothing open comes back to
@@ -1047,8 +1048,6 @@ public final class LibraryScreen implements ShaderScreen {
 		describing.pause();
 		shaderManager.setResumed(false);
 		pausedTuning = files.isTuning();
-		adjusts = activity.isChangingConfigurations() &&
-				(adjusts || adjusting.isOpen());
 		guard.setDraws(false);
 		frame.leave(activity.isChangingConfigurations());
 	}
@@ -2313,6 +2312,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (!adjusting.isOpen()) {
 			return false;
 		}
+		adjusts = activity.isChangingConfigurations();
 		boolean changed = adjusting.close();
 		hideAdjust();
 		frame.setAdjust(true, false, adjusting.anyChanged());

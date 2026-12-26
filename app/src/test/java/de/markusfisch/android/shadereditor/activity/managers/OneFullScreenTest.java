@@ -78,6 +78,13 @@ public class OneFullScreenTest {
 					gl_FragColor = vec4(SIZE);
 				}
 				""");
+		write(new File(folder, "more.frag"), """
+				#pragma se control min=0 max=1
+				const float MORE = 0.5;
+				void main() {
+					gl_FragColor = vec4(MORE);
+				}
+				""");
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		open("controls.frag");
@@ -358,6 +365,30 @@ public class OneFullScreenTest {
 		until("Adjust offered", this::offersAdjust);
 		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
 		assertTrue(editor().isCodeVisible());
+	}
+
+	// The turn's own panel waits for a build: another file's build is not it.
+	@Test
+	public void theControlsOfAnotherFileDoNotOpenForThoseOfATurn() {
+		screen.recreate();
+		Screens.awaitFirstFile(screen);
+		ReflectionHelpers.setField(field(screen.get(), "screen"), "adjusts",
+				true);
+		open("more.frag");
+		until("Adjust offered", this::offersAdjust);
+		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
+	}
+
+	// As under a question of the system's: paused, and not stopped.
+	@Test
+	public void aTurnWhilePausedKeepsTheControls() {
+		adjust();
+		screen.pause();
+		screen.recreate();
+		screen.resume();
+		until("the controls again", () ->
+				view(R.id.control_panel).isShown());
+		assertFalse(editor().isCodeVisible());
 	}
 
 	// A new model, as after the end of the process.
