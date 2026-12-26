@@ -1,4 +1,5 @@
 // Light that spills over its surroundings, from what is bright in a picture.
+// It needs a pass of your own that makes the glow: read glowing.glsl.
 //
 // A pass of your own makes the glow, say glow.frag: glowing.glsl shows its
 // few lines. Read it, and add its light to the scene, below the include of

@@ -211,6 +211,9 @@ public final class LibraryUpdateSheet {
 			row(files, R.drawable.ic_package, LibrarySheet.older(context,
 					older));
 		}
+		// The shader changes only where its copy takes the other's place.
+		view.findViewById(R.id.library_looks).setVisibility(
+				side == compared.take() ? View.VISIBLE : View.GONE);
 		((MaterialCheckBox) view.findViewById(R.id.library_keep)).setText(
 				lines(context.getString(R.string.library_keep),
 						context.getString(R.string.library_keep_in,
