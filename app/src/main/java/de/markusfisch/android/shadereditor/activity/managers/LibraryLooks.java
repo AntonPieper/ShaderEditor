@@ -71,6 +71,7 @@ public final class LibraryLooks {
 	private ProjectPath ranPath;
 	@Nullable
 	private OpenProject.Build ranBuild;
+	private OpenProject ranProject;
 	private int ranGiven;
 	// Asks for the picture of what runs, while storage has not said yet
 	// whether there is one.
@@ -219,6 +220,7 @@ public final class LibraryLooks {
 		}
 		ranKey = key;
 		ranPath = path;
+		ranProject = project;
 		ranBuild = build;
 		int given = ranGiven = view.given();
 		String stored = build.isCurrent(project, path)
@@ -259,6 +261,30 @@ public final class LibraryLooks {
 				}
 			});
 		});
+	}
+
+	/**
+	 * The picture of what runs once more, where it goes on from the one
+	 * before: its first was taken before there was a past, such as what
+	 * is painted later.
+	 */
+	public void retake() {
+		if (destroyed || ranBuild == null || view.given() != ranGiven ||
+				!ranBuild.isCurrent(ranProject, ranPath)) {
+			return;
+		}
+		Preparation preparation = ranBuild.preparation();
+		String stored = ranProject.stored(ranPath);
+		if (stored == null || preparation == null ||
+				preparation.plan() == null) {
+			return;
+		}
+		for (RenderPlan.Pass pass : preparation.plan().passes()) {
+			if (pass.history() || pass.loop() != null) {
+				capture(ranKey, ranPath, null, stored);
+				return;
+			}
+		}
 	}
 
 	// One that came with the app is replaced by what it draws here.

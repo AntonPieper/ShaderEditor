@@ -50,6 +50,9 @@ public final class BarFrame implements Frame {
 
 		/** The sheet with the picture's rate, resolution and passes. */
 		void showPicture();
+
+		/** The sheet of the bar, with the list, opens. */
+		void onSheetOpens();
 	}
 
 	private final AppCompatActivity activity;
@@ -101,6 +104,9 @@ public final class BarFrame implements Frame {
 			@Override
 			public void onOpen(boolean open) {
 				if (open) {
+					if (actions != null) {
+						actions.onSheetOpens();
+					}
 					sheet.atRest(() -> sheet.content().readSeen(
 							sheet::atRest));
 					sheet.content().opens(BarFrame.this::changed);

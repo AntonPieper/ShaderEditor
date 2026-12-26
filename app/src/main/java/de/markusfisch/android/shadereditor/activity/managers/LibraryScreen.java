@@ -3245,6 +3245,11 @@ public final class LibraryScreen implements ShaderScreen {
 		passes.play();
 	}
 
+	/** The sheet with the list of shaders opens. */
+	public void onSheetOpens() {
+		looks.retake();
+	}
+
 	/** Open the sheet of the picture, or close it. */
 	public void showPicture() {
 		passes.toggle();
