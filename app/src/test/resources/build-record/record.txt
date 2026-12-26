@@ -2,13 +2,13 @@ examples/3D/Planet/main.frag d8b705c568053f05
 examples/3D/Shadow box/main.frag d34309e48d278c03
 examples/3D/Skybox/main.frag f9f0b68c9102476c
 examples/3D/Still life/main.frag 10be06306fead139
-examples/First steps/GLES 3/main.frag eea60af77a53b9f5
-examples/First steps/Loop/main.frag 5ddb4fccb7e23f29
-examples/First steps/Menu/main.frag 4ea5a474342521ca
-examples/First steps/Plot/main.frag dca5111760d947ad
-examples/First steps/Shapes/main.frag 80834b8de46e71ae
-examples/First steps/Texture/main.frag 433664b031cc17b3
-examples/First steps/Touch/main.frag 986b22aa3b454ff1
+examples/First steps/GLES 3/main.frag d8ee6de1e03955b1
+examples/First steps/Loop/main.frag ce300197b40c86f2
+examples/First steps/Menu/main.frag 493153d0cf38c099
+examples/First steps/Plot/main.frag b624e9e7e24ab2b4
+examples/First steps/Shapes/main.frag 432693929f113f7e
+examples/First steps/Texture/main.frag 32583d124e2be67d
+examples/First steps/Touch/main.frag 17d7aeebf3b5a7be
 examples/Patterns/Blobs/main.frag c9f8fe03c3ef38f0
 examples/Patterns/Julia/main.frag 2661267a888aa439
 examples/Patterns/Swirl/main.frag aa1958c2e1949f2d
