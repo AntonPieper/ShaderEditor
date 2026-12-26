@@ -326,15 +326,14 @@ public record HostDirective(
 			SourceLocation at) {
 		Matcher misspelled = MISSPELLED.matcher(argument);
 		if (misspelled.matches()) {
-			return error(at, "Unsupported spelling se" + misspelled.group(1) +
-					misspelled.group(2) + ", write #pragma se " +
-					misspelled.group(2));
+			return error(at, Said.of(Said.Kind.SPELLING,
+					misspelled.group(1) + misspelled.group(2),
+					misspelled.group(2)));
 		}
 		Matcher misplaced = MISPLACED.matcher(argument);
 		return !isHostPragma(argument) && misplaced.find()
-				? error(at, "Nothing may stand between #pragma and se " +
-						misplaced.group(2) + ", write the host directive " +
-						"right after #pragma")
+				? error(at, Said.of(Said.Kind.BEFORE_SE,
+				misplaced.group(2)))
 				: null;
 	}
 
@@ -355,9 +354,9 @@ public record HostDirective(
 		return reader.parse(text) != null && !reader.foreign;
 	}
 
-	private static ProjectDiagnostic error(SourceLocation at, String message) {
+	private static ProjectDiagnostic error(SourceLocation at, Said said) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-				message, at.file(), at.line());
+				said, at.file(), at.line());
 	}
 
 	private static final class Reader {
@@ -382,8 +381,7 @@ public record HostDirective(
 			if (tokens == null) {
 				return null;
 			} else if (tokens.size() < 2) {
-				error("#pragma se needs a command, write #pragma se " +
-						"input, pass, output, loop, control, draw, sound or ask");
+				error(Said.Kind.NO_COMMAND);
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
@@ -416,9 +414,8 @@ public record HostDirective(
 			} else if (tokens.get(1).equals("target")) {
 				formerPass(tokens);
 			} else {
-				error("Unknown command se " + tokens.get(1) + ", only " +
-						"#pragma se input, pass, output, loop, control, " +
-						"draw, sound and ask exist");
+				error(Said.Kind.UNKNOWN_COMMAND,
+					tokens.get(1));
 			}
 			return command;
 		}
@@ -437,7 +434,7 @@ public record HostDirective(
 					if (text.charAt(i) == '"') {
 						int close = text.indexOf('"', i + 1);
 						if (close < 0) {
-							error("Path has no closing quote");
+							error(Said.Kind.PATH_UNCLOSED);
 							return null;
 						}
 						i = close;
@@ -465,10 +462,8 @@ public record HostDirective(
 				word = tokens.get(2);
 				++first;
 				if (!WORDS.contains(word)) {
-					error("Unknown source " + word + " in #pragma se " +
-							"input, the words are " + SELF + ", " +
-							MICROPHONE + " and " + SOUND +
-							"; write a file in quotes, \"" + word + "\"");
+					error(Said.Kind.UNKNOWN_SOURCE,
+					word, SELF, MICROPHONE, SOUND);
 					return;
 				}
 			}
@@ -481,9 +476,8 @@ public record HostDirective(
 			for (String key : new String[]{"frame", "mipmap"}) {
 				if (word != null && !word.equals(SELF) &&
 						options.containsKey(key)) {
-					error(key + "= does not apply to the " + word +
-							", whose samples are one row in this frame; " +
-							"remove it");
+					error(Said.Kind.ONE_ROW,
+					key, word);
 					return;
 				}
 			}
@@ -494,29 +488,25 @@ public record HostDirective(
 			Mipmap mipmap = choice(options, "mipmap", Mipmap.values());
 			Wrap[] wrap = wrap(options.get("wrap"));
 			if (filter != null && (min != null || mag != null)) {
-				error("filter sets min and mag together, write either " +
-						"filter=... or min=... mag=...");
+				error(Said.Kind.FILTER_BOTH);
 			} else if (filter != null) {
 				min = filter;
 				mag = filter;
 			}
 			if (source == null && word == null && options.isEmpty()) {
-				error("#pragma se input needs a path or an option, for " +
-						"example #pragma se input \"assets/noise.png\"");
+				error(Said.Kind.INPUT_NEEDS);
 			}
 			// What a path names, a picture or a pass, is known once the
 			// file is read; only an engine sampler is known here.
 			if (frame != null && source == null && word == null) {
-				error("frame= needs the pass it is of, a file in quotes or " +
-						"self for this one: #pragma se input self " +
-						"frame=previous");
+				error(Said.Kind.FRAME_NEEDS_PASS);
 			}
 			String output = options.get("output");
 			if (output != null && source == null && !SELF.equals(word)) {
-				error("output= applies only to a pass, remove it");
+				error(Said.Kind.OUTPUT_ONLY_PASS);
 			} else if (output != null && !NAME.matcher(output).matches()) {
-				error("Invalid output=" + output + ", write the name of an " +
-						"out variable such as output=ink");
+				error(Said.Kind.BAD_OUTPUT,
+					output);
 				output = null;
 			}
 			input = new Input(at.file(), at.line(), null, null, source, word,
@@ -529,8 +519,8 @@ public record HostDirective(
 			for (String token : tokens.subList(2, tokens.size())) {
 				String key = token.split("=", 2)[0];
 				if (OUTPUT_KEYS.contains(key)) {
-					error(key + "= belongs to an output: write " +
-							"#pragma se output " + token + " above it");
+					error(Said.Kind.BELONGS_TO_OUTPUT,
+					key, token);
 					return;
 				}
 			}
@@ -540,16 +530,13 @@ public record HostDirective(
 			if (diagnostics.size() > errors) {
 				return;
 			} else if (options.isEmpty()) {
-				error("#pragma se pass needs at least one property, " +
-						"for example #pragma se pass scale=0.5");
+				error(Said.Kind.PASS_NEEDS);
 				return;
 			}
 			String written = options.get("size");
 			boolean named = written != null && written.startsWith("\"");
 			if (written != null && !named && options.containsKey("scale")) {
-				error("scale and size=WIDTHxHEIGHT cannot be combined, write " +
-						"one; scale= is a share of the screen or of a pass " +
-						"named by size=\"matter.frag\"");
+				error(Said.Kind.SCALE_AND_SIZE);
 				return;
 			}
 			ProjectPath of = named ? path(written) : null;
@@ -562,15 +549,13 @@ public record HostDirective(
 			Integer levels = whole(options, "levels", MAX_LEVELS, 7);
 			Order order = choice(options, "order", Order.values());
 			if (order != null && !options.containsKey("levels")) {
-				error("order= says how levels= are drawn, write both, " +
-						"for example levels=7 order=up");
+				error(Said.Kind.ORDER_NEEDS_LEVELS);
 			}
 			String busy = options.get(WHERE_KEY);
 			ProjectPath tiles = busy != null ? path(busy) : null;
 			name(tiles);
 			if (tiles != null && levels != null && levels > 1) {
-				error("where= draws parts of one picture and levels= " +
-						"several pictures, write one of them");
+				error(Said.Kind.WHERE_OR_LEVELS);
 			}
 			Orientation orientation = choice(options, "orientation",
 					Orientation.values());
@@ -593,11 +578,14 @@ public record HostDirective(
 				(OUTPUT_KEYS.contains(token.split("=", 2)[0]) ? output : pass)
 						.append(' ').append(token);
 			}
-			error("#pragma se target is gone, write " + (output.length() == 0
-					|| pass.length() > 0 ? "#pragma se pass" + pass : "") +
-					(output.length() > 0 && pass.length() > 0 ? " and " : "") +
-					(output.length() > 0 ? "#pragma se output" + output +
-							" above the output" : ""));
+			if (output.length() == 0) {
+				error(Said.Kind.TARGET_GONE, "#pragma se pass" + pass);
+			} else if (pass.length() == 0) {
+				error(Said.Kind.TARGET_GONE_OUTPUT, output.toString());
+			} else {
+				error(Said.Kind.TARGET_GONE_BOTH, pass.toString(),
+						output.toString());
+			}
 		}
 
 		private void output(List<String> tokens) {
@@ -606,15 +594,14 @@ public record HostDirective(
 			Map<String, String> options = options(tokens, 2, OUTPUT_KEYS,
 					"output");
 			if (options.isEmpty() && diagnostics.size() == errors) {
-				error("#pragma se output needs a format or what it starts " +
-						"as, for example #pragma se output format=rgba16f");
+				error(Said.Kind.OUTPUT_NEEDS);
 			}
 			Format format = format(options);
 			String initial = options.get("initial");
 			ProjectPath path = initial != null ? path(initial) : null;
 			String keep = options.get("keep");
 			if (keep != null && !keep.equals("yes")) {
-				error("Invalid keep=" + keep + ", write keep=yes or remove it");
+				error(Said.Kind.BAD_CHOICE, "keep", keep, "yes");
 			}
 			if (diagnostics.size() == errors) {
 				output = new Output(at.file(), at.line(), format, path,
@@ -632,21 +619,18 @@ public record HostDirective(
 		private void loop(List<String> tokens) {
 			String turns = tokens.size() > 2 ? tokens.get(2) : "";
 			if (!WHOLE.matcher(turns).matches()) {
-				error("#pragma se loop needs a number of turns and the " +
-						"files that take turns with this one, for example " +
-						"#pragma se loop 8 \"magnetic.frag\"");
+				error(Said.Kind.LOOP_NEEDS);
 				return;
 			}
 			BigDecimal number = new BigDecimal(turns);
 			if (number.compareTo(BigDecimal.valueOf(2)) < 0 ||
 					number.compareTo(BigDecimal.valueOf(MAX_STEPS)) > 0) {
-				error("A loop has at least 2 and at most " + MAX_STEPS +
-						" turns, not " + turns);
+				error(Said.Kind.LOOP_TURNS,
+					MAX_STEPS, turns);
 				return;
 			} else if (tokens.size() == 3) {
-				error("A loop is of several files, name the others; to run " +
-						"this pass alone " + turns + " times write " +
-						"#pragma se pass steps=" + turns);
+				error(Said.Kind.LOOP_ALONE,
+					turns);
 				return;
 			}
 			int errors = diagnostics.size();
@@ -657,12 +641,11 @@ public record HostDirective(
 				if (file == null) {
 					continue;
 				} else if (file.equals(ShaderLanguage.passFile(at.file()))) {
-					error("This file is in its loop by itself, remove " +
-							token);
+					error(Said.Kind.LOOP_ITSELF,
+					token);
 				} else if (named.contains(file)) {
-					error(file + " is named twice, but has one turn after " +
-							"the other; to run it 2 times in each write " +
-							"#pragma se pass steps=2 there");
+					error(Said.Kind.LOOP_TWICE,
+					file.toString());
 				} else {
 					named.add(file);
 				}
@@ -675,28 +658,25 @@ public record HostDirective(
 
 		private void sound(List<String> tokens) {
 			if (tokens.size() < 3) {
-				error("#pragma se sound needs the shader that makes the " +
-						"sound, for example #pragma se sound \"Song.frag\"");
+				error(Said.Kind.SOUND_NEEDS);
 				return;
 			}
 			name(path(tokens.get(2)));
 			if (tokens.size() > 3) {
-				error("#pragma se sound takes only a path, remove " +
-						tokens.get(3));
+				error(Said.Kind.SOUND_ONLY_PATH,
+					tokens.get(3));
 			}
 		}
 
 		private void ask(List<String> tokens) {
 			if (tokens.size() < 3) {
-				error("#pragma se ask needs the pass of one pixel that " +
-						"says what is under the finger, for example " +
-						"#pragma se ask \"ask.frag\"");
+				error(Said.Kind.ASK_NEEDS);
 				return;
 			}
 			name(path(tokens.get(2)));
 			if (tokens.size() > 3) {
-				error("#pragma se ask takes only a path, remove " +
-						tokens.get(3));
+				error(Said.Kind.ASK_ONLY_PATH,
+					tokens.get(3));
 			}
 		}
 
@@ -706,17 +686,16 @@ public record HostDirective(
 				String key = token.split("=", 2)[0];
 				if (LATER_DRAW_KEYS.contains(key)) {
 					foreign = true;
-					error(key + "= comes in a later version, this one " +
-							"draws vertices=N");
+					error(Said.Kind.DRAW_LATER_KEY,
+					key);
 					return;
 				}
 			}
 			Mode mode = tokens.size() > 2 ? find(tokens.get(2),
 					Mode.values()) : null;
 			if (mode == null) {
-				error("#pragma se draw needs what it draws first, one of " +
-						names(Mode.values()) + ", for example " +
-						"#pragma se draw points vertices=1000 blend=add");
+				error(Said.Kind.DRAW_NEEDS_MODE,
+					names(Mode.values()));
 				return;
 			}
 			int errors = diagnostics.size();
@@ -725,10 +704,8 @@ public record HostDirective(
 			if (diagnostics.size() > errors) {
 				return;
 			} else if (!options.containsKey("vertices")) {
-				error("#pragma se draw needs how many vertices it draws, " +
-						"for example #pragma se draw " +
-						mode.name().toLowerCase(Locale.ROOT) +
-						" vertices=1000 blend=add");
+				error(Said.Kind.DRAW_NEEDS_VERTICES,
+					mode.name().toLowerCase(Locale.ROOT));
 				return;
 			}
 			int vertices = count(options, "vertices", 1000);
@@ -749,12 +726,12 @@ public record HostDirective(
 			BigDecimal count = WHOLE.matcher(value).matches()
 					? new BigDecimal(value) : null;
 			if (count == null) {
-				error("Invalid " + key + "=" + value + ", write a whole " +
-						"number such as " + key + "=" + example);
+				error(Said.Kind.WRITE_WHOLE,
+					key, value, example);
 			} else if (count.signum() == 0 ||
 					count.compareTo(BigDecimal.valueOf(MAX_VERTICES)) > 0) {
-				error(key + "=" + value + " must be at least 1 and at " +
-						"most " + MAX_VERTICES);
+				error(Said.Kind.OUT_OF_RANGE,
+					key, value, MAX_VERTICES);
 			} else {
 				return count.intValue();
 			}
@@ -789,13 +766,14 @@ public record HostDirective(
 					? token.substring(1, token.length() - 1)
 					: null;
 			if (text == null) {
-				error("Invalid " + what + " " + token + ", write it in " +
-						"double quotes such as \"Drops\"");
+				if (name) {
+					error(Said.Kind.WRITE_QUOTED_NAME, token);
+				} else {
+					error(Said.Kind.WRITE_QUOTED, what, token);
+				}
 			} else if (name && (text.isBlank() || text.codePointCount(0,
 					text.length()) > Control.MAX_NAME || hasControl(text))) {
-				error("The " + what + " " + token + " must have 1 to " +
-						Control.MAX_NAME + " characters, and some that " +
-						"show");
+				error(Said.Kind.NAME_LENGTH, token, Control.MAX_NAME);
 				return null;
 			}
 			return text;
@@ -816,9 +794,8 @@ public record HostDirective(
 					: ControlDeclaration.number(value);
 			if (value != null && (number == null ||
 					value.indexOf('f') > -1 || value.indexOf('F') > -1)) {
-				error("Invalid " + key + "=" + value + ", write a number " +
-						"such as " + key + "=" + (key.equals("min")
-						? "0" : "1"));
+				error(Said.Kind.WRITE_NUMBER,
+					key, value, key.equals("min") ? "0" : "1");
 				return null;
 			}
 			return number;
@@ -837,19 +814,18 @@ public record HostDirective(
 				choice = choice.strip();
 				if (choice.isEmpty() || choice.codePointCount(0,
 						choice.length()) > Control.MAX_NAME) {
-					error("Each choice has 1 to " + Control.MAX_NAME +
-							" characters, write choices=\"Street, Neon\"");
+					error(Said.Kind.CHOICE_LENGTH,
+					Control.MAX_NAME);
 					return null;
 				} else if (choices.contains(choice)) {
-					error("The choice " + choice + " is there twice, a " +
-							"choice is kept by its word");
+					error(Said.Kind.CHOICE_TWICE,
+					choice);
 					return null;
 				}
 				choices.add(choice);
 			}
 			if (choices.size() < 2) {
-				error("choices= needs at least two, write " +
-						"choices=\"Street, Neon\"");
+				error(Said.Kind.CHOICES_TWO);
 				return null;
 			}
 			return choices;
@@ -876,9 +852,8 @@ public record HostDirective(
 					floats.add(format);
 				} else if (format.name().toLowerCase(Locale.ROOT)
 						.equals(options.get("format"))) {
-					error("format=" + options.get("format") + ": the type " +
-							"of the out variable says that alone, uint, " +
-							"uvec2 or uvec4; remove it");
+					error(Said.Kind.WHOLE_FORMAT,
+					options.get("format"));
 					return null;
 				}
 			}
@@ -889,19 +864,19 @@ public record HostDirective(
 			if (value == null) {
 				return null;
 			} else if (!DECIMAL.matcher(value).matches()) {
-				error("Invalid scale=" + value + ", write a decimal " +
-						"number such as scale=0.5");
+				error(Said.Kind.WRITE_SCALE,
+					value);
 				return null;
 			}
 			BigDecimal scale = new BigDecimal(value);
 			if (scale.scale() > 6) {
-				error("scale=" + value + " has more than six digits " +
-						"after the decimal point");
+				error(Said.Kind.SCALE_DIGITS,
+					value);
 				return null;
 			} else if (scale.signum() <= 0 ||
 					scale.compareTo(BigDecimal.ONE) > 0) {
-				error("scale=" + value + " must be greater than 0 and " +
-						"at most 1, use size=WIDTHxHEIGHT for other sizes");
+				error(Said.Kind.SCALE_RANGE,
+					value);
 				return null;
 			}
 			return scale.doubleValue();
@@ -915,15 +890,15 @@ public record HostDirective(
 			if (value == null) {
 				return null;
 			} else if (!WHOLE.matcher(value).matches()) {
-				error("Invalid " + key + "=" + value + ", write a whole " +
-						"number such as " + key + "=" + example);
+				error(Said.Kind.WRITE_WHOLE,
+					key, value, example);
 				return null;
 			}
 			BigDecimal number = new BigDecimal(value);
 			if (number.signum() == 0 ||
 					number.compareTo(BigDecimal.valueOf(max)) > 0) {
-				error(key + "=" + value + " must be at least 1 and at most " +
-						max);
+				error(Said.Kind.OUT_OF_RANGE,
+					key, value, max);
 				return null;
 			}
 			return number.intValue();
@@ -935,9 +910,8 @@ public record HostDirective(
 			}
 			Matcher m = SIZE.matcher(value);
 			if (!m.matches()) {
-				error("Invalid size=" + value + ", write " +
-						"size=WIDTHxHEIGHT such as size=256x256, or the pass " +
-						"whose size it takes, size=\"matter.frag\"");
+				error(Said.Kind.WRITE_SIZE,
+					value);
 				return null;
 			}
 			try {
@@ -946,10 +920,11 @@ public record HostDirective(
 				if (size[0] > 0 && size[1] > 0) {
 					return size;
 				}
-				error("size=" + value + " must be positive in both " +
-						"dimensions");
+				error(Said.Kind.SIZE_POSITIVE,
+					value);
 			} catch (NumberFormatException e) {
-				error("size=" + value + " is too large");
+				error(Said.Kind.SIZE_TOO_LARGE,
+					value);
 			}
 			return null;
 		}
@@ -964,21 +939,19 @@ public record HostDirective(
 				String token = tokens.get(i);
 				int equals = token.indexOf('=');
 				if (token.startsWith("\"")) {
-					error("The " + (command.equals("control") ? "name" :
-							"path") + " must come right after " +
-							"#pragma se " + command + ", before any option");
+					error(command.equals("control") ? Said.Kind.NAME_FIRST
+							: Said.Kind.PATH_FIRST, command);
 				} else if (equals < 1) {
-					error("Unexpected '" + token + "' in #pragma se " +
-							command + ", write options as key=value");
+					error(Said.Kind.UNEXPECTED_TOKEN,
+					token, command);
 				} else if (!keys.contains(token.substring(0, equals))) {
 					foreign = true;
-					error("Unknown key '" + token.substring(0, equals) +
-							"' for #pragma se " + command + ", use one of " +
-							String.join(", ", keys));
+					error(Said.Kind.UNKNOWN_KEY,
+					token.substring(0, equals), command, String.join(", ", keys));
 				} else if (options.put(token.substring(0, equals),
 						token.substring(equals + 1)) != null) {
-					error("Repeated key " + token.substring(0, equals) +
-							", write it once");
+					error(Said.Kind.REPEATED_KEY,
+					token.substring(0, equals));
 				} else {
 					continue;
 				}
@@ -997,8 +970,8 @@ public record HostDirective(
 			}
 			E found = find(value, values);
 			if (found == null) {
-				error("Invalid " + key + "=" + value + ", use " + key +
-						"=" + names(values));
+				error(Said.Kind.BAD_CHOICE,
+					key, value, names(values));
 			}
 			return found;
 		}
@@ -1011,8 +984,8 @@ public record HostDirective(
 			Wrap s = find(parts[0], Wrap.values());
 			Wrap t = parts.length == 2 ? find(parts[1], Wrap.values()) : s;
 			if (parts.length > 2 || s == null || t == null) {
-				error("Invalid wrap=" + value + ", use wrap=MODE or " +
-						"wrap=MODE,MODE with MODE " + names(Wrap.values()));
+				error(Said.Kind.BAD_WRAP,
+					value, names(Wrap.values()));
 				return null;
 			}
 			return new Wrap[]{s, t};
@@ -1021,14 +994,14 @@ public record HostDirective(
 		private ProjectPath path(String quoted) {
 			if (quoted.length() < 2 || !quoted.startsWith("\"") ||
 					quoted.indexOf('"', 1) != quoted.length() - 1) {
-				error("Invalid path " + quoted + ", write it in " +
-						"double quotes such as \"assets/noise.png\"");
+				error(Said.Kind.WRITE_PATH,
+					quoted);
 				return null;
 			}
 			ProjectParseResult<ProjectPath> result = ProjectPath.resolve(
 					at.file(), quoted.substring(1, quoted.length() - 1));
 			if (!result.isSuccess()) {
-				error(result.diagnostic().message());
+				error(Said.Kind.REASON, result.diagnostic().message());
 				return null;
 			}
 			return result.value();
@@ -1051,8 +1024,8 @@ public record HostDirective(
 			return String.join("|", names);
 		}
 
-		private void error(String message) {
-			diagnostics.add(HostDirective.error(at, message));
+		private void error(Said.Kind kind, Object... values) {
+			diagnostics.add(HostDirective.error(at, Said.of(kind, values)));
 		}
 	}
 }

@@ -12,7 +12,9 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SourceLocation;
 
 // A kind without words does not compile; this holds the words to it.
 @RunWith(RobolectricTestRunner.class)
@@ -46,6 +48,17 @@ public class SaidWordsTest {
 				}
 			}
 		}
+	}
+
+	@Test
+	public void aDirectiveLineIsWordedInTheReadersLanguage() {
+		var problem = HostDirective.parse("se pass",
+				new SourceLocation(null, 1, null))
+				.diagnostics().get(0);
+		RuntimeEnvironment.setQualifiers("de");
+		assertEquals("#pragma se pass braucht mindestens eine Eigenschaft, " +
+						"zum Beispiel #pragma se pass scale=0.5",
+				SaidWords.of(context(), problem));
 	}
 
 	// A lost folder's notice has a title and this reason under it.

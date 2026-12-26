@@ -1594,6 +1594,100 @@
 	<string name="said_load_textures">Не вдається завантажити текстури: %1$s</string>
 	<string name="said_sound_vertex_unused">%1$s не використовується: у звуку немає вершинного шейдера</string>
 	<string name="said_reads_silence">%1$s читає тишу, бо в %2$s немає звуку; назвіть його там через se sound \"Song.frag\"</string>
+	<string name="said_spelling">Написання se%1$s не підтримується, напишіть #pragma se %2$s</string>
+	<string name="said_before_se">Між #pragma і se %1$s не може бути нічого, пишіть директиву одразу після #pragma</string>
+	<string name="said_no_command">#pragma se потрібна команда: напишіть #pragma se input, pass, output, loop, control, draw, sound або ask</string>
+	<string name="said_unknown_command">Невідома команда se %1$s, є лише #pragma se input, pass, output, loop, control, draw, sound і ask</string>
+	<string name="said_path_unclosed">У шляху немає закривальної лапки</string>
+	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s і %4$s; файл пишіть у лапках, \"%1$s\"</string>
+	<string name="said_one_row">%1$s= не стосується %2$s: його відліки в цьому кадрі — один ряд; приберіть це</string>
+	<string name="said_filter_both">filter задає min і mag разом, напишіть або filter=..., або min=... mag=...</string>
+	<string name="said_input_needs">#pragma se input потрібен шлях або параметр, наприклад #pragma se input \"assets/noise.png\"</string>
+	<string name="said_frame_needs_pass">frame= потрібен прохід, якого він стосується: файл у лапках або self для цього: #pragma se input self frame=previous</string>
+	<string name="said_output_only_pass">output= стосується лише проходу, приберіть</string>
+	<string name="said_bad_output">Неприпустиме output=%1$s, напишіть ім’я out-змінної, наприклад output=ink</string>
+	<string name="said_belongs_to_output">%1$s= стосується виходу: напишіть над ним #pragma se output %2$s</string>
+	<string name="said_pass_needs">#pragma se pass потрібна хоча б одна властивість, наприклад #pragma se pass scale=0.5</string>
+	<string name="said_scale_and_size">scale і size=WIDTHxHEIGHT не можна поєднувати, напишіть одне; scale= — частка екрана або проходу, названого в size=\"matter.frag\"</string>
+	<string name="said_order_needs_levels">order= каже, як малюються levels=, напишіть обидва, наприклад levels=7 order=up</string>
+	<string name="said_where_or_levels">where= малює частини однієї картинки, а levels= кілька картинок, напишіть щось одне</string>
+	<string name="said_target_gone">#pragma se target більше немає, напишіть %1$s</string>
+	<string name="said_target_gone_output">#pragma se target більше немає, напишіть #pragma se output%1$s над виходом</string>
+	<string name="said_target_gone_both">#pragma se target більше немає, напишіть #pragma se pass%1$s і над виходом #pragma se output%2$s</string>
+	<string name="said_output_needs">#pragma se output потрібен формат або початковий вміст, наприклад #pragma se output format=rgba16f</string>
+	<string name="said_loop_needs">#pragma se loop потрібно число кіл і файли, що чергуються з цим, наприклад #pragma se loop 8 \"magnetic.frag\"</string>
+	<string name="said_loop_turns">Кількість кіл у циклі — від 2 до %1$s, а не %2$s</string>
+	<string name="said_loop_alone">Цикл складається з кількох файлів, назвіть інші; щоб лише цей прохід виконувати кілька разів (%1$s), напишіть #pragma se pass steps=%1$s</string>
+	<string name="said_loop_itself">Цей файл і так у своєму циклі, приберіть %1$s</string>
+	<string name="said_loop_twice">%1$s названо двічі, але ходить по черзі один раз; щоб виконувати його 2 рази за коло, напишіть там #pragma se pass steps=2</string>
+	<string name="said_sound_needs">#pragma se sound потрібен шейдер, що створює звук, наприклад #pragma se sound \"Song.frag\"</string>
+	<string name="said_sound_only_path">#pragma se sound приймає лише шлях, приберіть %1$s</string>
+	<string name="said_ask_needs">#pragma se ask потрібен прохід з одного пікселя, що каже, що під пальцем, наприклад #pragma se ask \"ask.frag\"</string>
+	<string name="said_ask_only_path">#pragma se ask приймає лише шлях, приберіть %1$s</string>
+	<string name="said_draw_later_key">%1$s= з’явиться в пізнішій версії, ця малює vertices=N</string>
+	<string name="said_draw_needs_mode">#pragma se draw потрібно спершу вказати, що малювати: одне з %1$s, наприклад #pragma se draw points vertices=1000 blend=add</string>
+	<string name="said_draw_needs_vertices">#pragma se draw потрібна кількість вершин, наприклад #pragma se draw %1$s vertices=1000 blend=add</string>
+	<string name="said_write_whole">Неприпустиме %1$s=%2$s, напишіть ціле число, наприклад %1$s=%3$s</string>
+	<string name="said_out_of_range">%1$s=%2$s має бути щонайменше 1 і щонайбільше %3$s</string>
+	<string name="said_write_quoted">Неприпустиме значення %1$s %2$s, напишіть у подвійних лапках, наприклад \"Drops\"</string>
+	<string name="said_write_quoted_name">Неприпустиме ім’я %1$s, напишіть у подвійних лапках, наприклад \"Drops\"</string>
+	<string name="said_name_length">Ім’я %1$s: від 1 до %2$s символів, серед них видимі</string>
+	<string name="said_write_number">Неприпустиме %1$s=%2$s, напишіть число, наприклад %1$s=%3$s</string>
+	<string name="said_choice_length">У кожному варіанті від 1 до %1$s символів, напишіть choices=\"Street, Neon\"</string>
+	<string name="said_choice_twice">Варіант %1$s указано двічі, варіант запам’ятовується за словом</string>
+	<string name="said_choices_two">choices= потрібно щонайменше два, напишіть choices=\"Street, Neon\"</string>
+	<string name="said_whole_format">format=%1$s: це задає сам тип out-змінної, uint, uvec2 або uvec4; приберіть</string>
+	<string name="said_write_scale">Неприпустиме scale=%1$s, напишіть десяткове число, наприклад scale=0.5</string>
+	<string name="said_scale_digits">у scale=%1$s більше шести знаків після крапки</string>
+	<string name="said_scale_range">scale=%1$s має бути більше 0 і не більше 1, для інших розмірів використовуйте size=WIDTHxHEIGHT</string>
+	<string name="said_write_size">Неприпустиме size=%1$s, напишіть size=WIDTHxHEIGHT, наприклад size=256x256, або прохід, чий розмір береться, size=\"matter.frag\"</string>
+	<string name="said_size_positive">size=%1$s має бути додатним за обома вимірами</string>
+	<string name="said_size_too_large">size=%1$s завелике</string>
+	<string name="said_name_first">Ім’я має стояти одразу після #pragma se %1$s, перед параметрами</string>
+	<string name="said_path_first">Шлях має стояти одразу після #pragma se %1$s, перед параметрами</string>
+	<string name="said_unexpected_token">Неочікуване \'%1$s\' у #pragma se %2$s, пишіть параметри як key=value</string>
+	<string name="said_unknown_key">Невідомий ключ \'%1$s\' для #pragma se %2$s, використовуйте один із %3$s</string>
+	<string name="said_repeated_key">Ключ %1$s повторюється, напишіть його один раз</string>
+	<string name="said_bad_choice">Неприпустиме %1$s=%2$s, використовуйте %1$s=%3$s</string>
+	<string name="said_bad_wrap">Неприпустиме wrap=%1$s, використовуйте wrap=MODE або wrap=MODE,MODE, де MODE: %2$s</string>
+	<string name="said_write_path">Неприпустимий шлях %1$s, напишіть у подвійних лапках, наприклад \"assets/noise.png\"</string>
+	<string name="said_no_continuation">#pragma se не можна переносити через \\, напишіть директиву в один рядок</string>
+	<string name="said_no_block_comment">У рядку з директивою блокові коментарі заборонені, використовуйте // в кінці</string>
+	<string name="said_not_in_include">Директиви заборонені в підключуваних файлах (підключено з %1$s), пишіть їх у шейдері, що підключає цей файл, а семплери передавайте параметрами</string>
+	<string name="said_not_in_conditional">Директиви заборонені всередині #if, #ifdef і #ifndef, винесіть з умовного блоку%1$s</string>
+	<string name="said_or_control_guard">\u0020(control може стояти в include guard підключуваного файлу)</string>
+	<string name="said_or_above_out">\u0020або прямо над її out-змінною</string>
+	<string name="said_not_ascii">Символ %1$s (U+%2$s) поза коментарем читається як пробіл: компілятори шейдерів читають лише ASCII; замініть його</string>
+	<string name="said_not_ascii_joined">Символ %1$s (U+%2$s) поза коментарем пропускається, щоб рядок продовжився після зворотної косої риски: компілятори шейдерів читають лише ASCII; замініть його</string>
+	<string name="said_control_needs">#pragma se control потрібне оголошення в наступному рядку, напишіть так: const float NAME = 0.5;</string>
+	<string name="said_control_again">%1$s уже оголошено як control у рядку %2$s цього ж файлу</string>
+	<string name="said_no_wrap_cube">wrap= не стосується samplerCube, приберіть</string>
+	<string name="said_file_sampler">Файл читається як sampler2D, samplerCube або, для проходу з цілими числами, usampler2D, але не %1$s</string>
+	<string name="said_pass_sampler">Прохід читається як sampler2D, а не %1$s, напишіть: uniform highp sampler2D %2$s;</string>
+	<string name="said_word_sampler">%1$s читається як sampler2D, а не %2$s, напишіть: uniform highp sampler2D %3$s;</string>
+	<string name="said_engine_self">%1$s — вбудований семплер рушія, перейменуйте uniform, щоб прив’язати %2$s</string>
+	<string name="said_engine_word">%1$s — вбудований семплер рушія, перейменуйте uniform, щоб прив’язати %2$s</string>
+	<string name="said_engine_type">%1$s — вбудований семплер типу %2$s, оголосіть його як uniform %2$s %1$s</string>
+	<string name="said_say_source">Укажіть, що читає %1$s: файл, #pragma se input \"assets/%1$s.png\", або цей прохід, #pragma se input self frame=previous</string>
+	<string name="said_not_adjacent">Оголошення після #pragma se %1$s має йти в тому самому файлі без #include між ними, %2$s</string>
+	<string name="said_write_as_uniform">напишіть так: uniform sampler2D name;</string>
+	<string name="said_write_as_const">напишіть так: const float NAME = 0.5;</string>
+	<string name="said_only_one_annotation">В оголошення може бути лише один #pragma se %1$s, приберіть один</string>
+	<string name="said_only_comments">Між #pragma se %1$s та оголошенням можуть бути лише коментарі, знайдено #%2$s у рядку %3$s</string>
+	<string name="said_input_next_line">#pragma se input потрібне оголошення в наступному рядку, напишіть так: uniform sampler2D name;</string>
+	<string name="said_no_layout">Кваліфікатори layout в оголошенні входу не підтримуються, напишіть так: uniform sampler2D name;</string>
+	<string name="said_not_a_uniform">Після #pragma se input має йти пряме оголошення uniform, а не \'%1$s\'; оголошення з макросів не підтримуються, напишіть так: uniform sampler2D name;</string>
+	<string name="said_no_struct">Uniform-структури не можуть бути входами, напишіть так: uniform sampler2D name;</string>
+	<string name="said_needs_sampler">Входу потрібен uniform типу sampler2D або samplerCube, а не \'%1$s\', напишіть так: uniform sampler2D name;</string>
+	<string name="said_expected_name">Після %1$s очікується ім’я uniform, напишіть так: uniform sampler2D name;</string>
+	<string name="said_no_array">Uniform-масиви не можуть бути входами, оголошуйте по одному uniform на вхід, напишіть так: uniform sampler2D name;</string>
+	<string name="said_one_uniform">Вхід стосується рівно одного uniform, розділіть оголошення з комами, напишіть так: uniform sampler2D name;</string>
+	<string name="said_expected_semicolon">Після uniform %1$s очікується \';\', напишіть так: uniform sampler2D name;</string>
+	<string name="said_one_pass_line">Лише один #pragma se pass на файл, об’єднайте з тим, що в рядку %1$s</string>
+	<string name="said_one_draw_line">Лише один #pragma se draw на файл, об’єднайте з тим, що в рядку %1$s</string>
+	<string name="said_one_sound_line">Лише один #pragma se sound, приберіть цей або той, що в рядку %1$s</string>
+	<string name="said_one_ask_line">Лише один #pragma se ask, приберіть цей або той, що в рядку %1$s</string>
+	<string name="said_one_loop_line">Лише один #pragma se loop на файл, файл входить в один цикл; об’єднайте з тим, що в рядку %1$s</string>
 	<string name="said_format_tried_half">format=%1$s потребує пристрою, що малює в half-float-текстури, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s потребує пристрою, що малює в текстури 32-bit float, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
 	<string name="describe">Описати</string>

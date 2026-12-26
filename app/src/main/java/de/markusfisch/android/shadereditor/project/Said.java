@@ -441,6 +441,212 @@ public record Said(Kind kind, List<Object> values) {
 		READS_SILENCE("%1$s reads silence, because %2$s has no sound; " +
 				"name one " +
 				"there with se sound \"Song.frag\""),
+		SPELLING("Unsupported spelling se%1$s, write #pragma se %2$s"),
+		BEFORE_SE("Nothing may stand between #pragma and se %1$s, write " +
+				"the host directive right after #pragma"),
+		NO_COMMAND("#pragma se needs a command, write #pragma se input, " +
+				"pass, output, loop, control, draw, sound or ask"),
+		UNKNOWN_COMMAND("Unknown command se %1$s, only #pragma se " +
+				"input, pass, " +
+				"output, loop, control, draw, sound and ask exist"),
+		PATH_UNCLOSED("Path has no closing quote"),
+		UNKNOWN_SOURCE("Unknown source %1$s in #pragma se input, the " +
+				"words are " +
+				"%2$s, %3$s and %4$s; write a file in quotes, \"%1$s\""),
+		ONE_ROW("%1$s= does not apply to the %2$s, whose samples are one " +
+				"row in this frame; remove it"),
+		FILTER_BOTH("filter sets min and mag together, write either " +
+				"filter=... or min=... mag=..."),
+		INPUT_NEEDS("#pragma se input needs a path or an option, for example " +
+				"#pragma se input \"assets/noise.png\""),
+		FRAME_NEEDS_PASS("frame= needs the pass it is of, a file in " +
+				"quotes or " +
+				"self for this one: #pragma se input self frame=previous"),
+		OUTPUT_ONLY_PASS("output= applies only to a pass, remove it"),
+		BAD_OUTPUT("Invalid output=%1$s, write the name of an out variable " +
+				"such as output=ink"),
+		BELONGS_TO_OUTPUT("%1$s= belongs to an output: write #pragma " +
+				"se output " +
+				"%2$s above it"),
+		PASS_NEEDS("#pragma se pass needs at least one property, for " +
+				"example #pragma se pass scale=0.5"),
+		SCALE_AND_SIZE("scale and size=WIDTHxHEIGHT cannot be " +
+				"combined, write " +
+				"one; scale= is a share of the screen or of a pass named " +
+				"by size=\"matter.frag\""),
+		ORDER_NEEDS_LEVELS("order= says how levels= are drawn, write " +
+				"both, for " +
+				"example levels=7 order=up"),
+		WHERE_OR_LEVELS("where= draws parts of one picture and levels= " +
+				"several " +
+				"pictures, write one of them"),
+		TARGET_GONE("#pragma se target is gone, write %1$s"),
+		TARGET_GONE_OUTPUT("#pragma se target is gone, write #pragma se " +
+				"output%1$s " +
+				"above the output"),
+		TARGET_GONE_BOTH("#pragma se target is gone, write #pragma se " +
+				"pass%1$s " +
+				"and #pragma se output%2$s above the output"),
+		OUTPUT_NEEDS("#pragma se output needs a format or what it starts as, " +
+				"for example #pragma se output format=rgba16f"),
+		LOOP_NEEDS("#pragma se loop needs a number of turns and the files " +
+				"that take turns with this one, for example #pragma se " +
+				"loop 8 \"magnetic.frag\""),
+		LOOP_TURNS("A loop has at least 2 and at most %1$s turns, not %2$s"),
+		LOOP_ALONE("A loop is of several files, name the others; to run " +
+				"this pass alone %1$s times write #pragma se pass " +
+				"steps=%1$s"),
+		LOOP_ITSELF("This file is in its loop by itself, remove %1$s"),
+		LOOP_TWICE("%1$s is named twice, but has one turn after the other; " +
+				"to run it 2 times in each write #pragma se pass steps=2 " +
+				"there"),
+		SOUND_NEEDS("#pragma se sound needs the shader that makes the sound, " +
+				"for example #pragma se sound \"Song.frag\""),
+		SOUND_ONLY_PATH("#pragma se sound takes only a path, remove %1$s"),
+		ASK_NEEDS("#pragma se ask needs the pass of one pixel that says " +
+				"what is under the finger, for example #pragma se ask " +
+				"\"ask.frag\""),
+		ASK_ONLY_PATH("#pragma se ask takes only a path, remove %1$s"),
+		DRAW_LATER_KEY("%1$s= comes in a later version, this one draws " +
+				"vertices=N"),
+		DRAW_NEEDS_MODE("#pragma se draw needs what it draws first, one " +
+				"of %1$s, " +
+				"for example #pragma se draw points vertices=1000 " +
+				"blend=add"),
+		DRAW_NEEDS_VERTICES("#pragma se draw needs how many vertices it " +
+				"draws, for " +
+				"example #pragma se draw %1$s vertices=1000 blend=add"),
+		WRITE_WHOLE("Invalid %1$s=%2$s, write a whole number such as " +
+				"%1$s=%3$s"),
+		OUT_OF_RANGE("%1$s=%2$s must be at least 1 and at most %3$s"),
+		WRITE_QUOTED("Invalid %1$s %2$s, write it in double quotes such as " +
+				"\"Drops\""),
+		WRITE_QUOTED_NAME("Invalid name %1$s, write it in double quotes " +
+				"such as \"Drops\""),
+		NAME_LENGTH("The name %1$s must have 1 to %2$s characters, and some " +
+				"that show"),
+		WRITE_NUMBER("Invalid %1$s=%2$s, write a number such as %1$s=%3$s"),
+		CHOICE_LENGTH("Each choice has 1 to %1$s characters, write " +
+				"choices=\"Street, Neon\""),
+		CHOICE_TWICE("The choice %1$s is there twice, a choice is " +
+				"kept by its " +
+				"word"),
+		CHOICES_TWO("choices= needs at least two, write choices=\"Street, " +
+				"Neon\""),
+		WHOLE_FORMAT("format=%1$s: the type of the out variable says that " +
+				"alone, uint, uvec2 or uvec4; remove it"),
+		WRITE_SCALE("Invalid scale=%1$s, write a decimal number such as " +
+				"scale=0.5"),
+		SCALE_DIGITS("scale=%1$s has more than six digits after the decimal " +
+				"point"),
+		SCALE_RANGE("scale=%1$s must be greater than 0 and at most 1, use " +
+				"size=WIDTHxHEIGHT for other sizes"),
+		WRITE_SIZE("Invalid size=%1$s, write size=WIDTHxHEIGHT such as " +
+				"size=256x256, or the pass whose size it takes, " +
+				"size=\"matter.frag\""),
+		SIZE_POSITIVE("size=%1$s must be positive in both dimensions"),
+		SIZE_TOO_LARGE("size=%1$s is too large"),
+		NAME_FIRST("The name must come right after #pragma se %1$s, before " +
+				"any option"),
+		PATH_FIRST("The path must come right after #pragma se %1$s, before " +
+				"any option"),
+		UNEXPECTED_TOKEN("Unexpected '%1$s' in #pragma se %2$s, write " +
+				"options as " +
+				"key=value"),
+		UNKNOWN_KEY("Unknown key '%1$s' for #pragma se %2$s, use one of %3$s"),
+		REPEATED_KEY("Repeated key %1$s, write it once"),
+		BAD_CHOICE("Invalid %1$s=%2$s, use %1$s=%3$s"),
+		BAD_WRAP("Invalid wrap=%1$s, use wrap=MODE or wrap=MODE,MODE with " +
+				"MODE %2$s"),
+		WRITE_PATH("Invalid path %1$s, write it in double quotes such as " +
+				"\"assets/noise.png\""),
+		NO_CONTINUATION("#pragma se cannot be continued with \\, write " +
+				"the host " +
+				"directive on one line"),
+		NO_BLOCK_COMMENT("Block comments are not allowed on a line " +
+				"with a host " +
+				"directive, use a trailing // comment"),
+		NOT_IN_INCLUDE("Host directives are not allowed in included files " +
+				"(included from %1$s), write them in the shader that " +
+				"includes this file and pass samplers as parameters"),
+		NOT_IN_CONDITIONAL("Host directives are not allowed inside #if, " +
+				"#ifdef or " +
+				"#ifndef, move it outside the conditional block%1$s"),
+		OR_CONTROL_GUARD(" (a control may stand in the guard of an " +
+				"included file)"),
+		OR_ABOVE_OUT(" or right above its out variable"),
+		NOT_ASCII("Character %1$s (U+%2$s) outside a comment is read as a " +
+				"space: shader compilers read only ASCII code; replace it"),
+		NOT_ASCII_JOINED("Character %1$s (U+%2$s) outside a comment is " +
+				"left out, " +
+				"so that the line goes on behind its backslash: shader " +
+				"compilers read only ASCII code; replace it"),
+		CONTROL_NEEDS("#pragma se control needs a declaration on the next " +
+				"line, write it as: const float NAME = 0.5;"),
+		CONTROL_AGAIN("%1$s is declared as a control on line %2$s of " +
+				"the same " +
+				"file already"),
+		NO_WRAP_CUBE("wrap= does not apply to samplerCube, remove it"),
+		FILE_SAMPLER("A file is read as sampler2D, samplerCube or, a pass of " +
+				"whole numbers, usampler2D, not %1$s"),
+		PASS_SAMPLER("A pass is read as sampler2D, not %1$s, write: uniform " +
+				"highp sampler2D %2$s;"),
+		WORD_SAMPLER("The %1$s is read as sampler2D, not %2$s, write: " +
+				"uniform " +
+				"highp sampler2D %3$s;"),
+		ENGINE_SELF("%1$s is an engine sampler, rename the uniform to " +
+				"bind %2$s"),
+		ENGINE_WORD("%1$s is an engine sampler, rename the uniform to bind " +
+				"the %2$s"),
+		ENGINE_TYPE("%1$s is an engine sampler of type %2$s, declare it as " +
+				"uniform %2$s %1$s"),
+		SAY_SOURCE("Say what %1$s reads: a file, #pragma se input " +
+				"\"assets/%1$s.png\", or this pass, #pragma se input " +
+				"self frame=previous"),
+		NOT_ADJACENT("The declaration after #pragma se %1$s must " +
+				"follow it in " +
+				"the same file, with no #include in between, %2$s"),
+		WRITE_AS_UNIFORM("write it as: uniform sampler2D name;"),
+		WRITE_AS_CONST("write it as: const float NAME = 0.5;"),
+		ONLY_ONE_ANNOTATION("Only one #pragma se %1$s may annotate a " +
+				"declaration, " +
+				"remove one of them"),
+		ONLY_COMMENTS("Only comments may separate #pragma se %1$s from its " +
+				"declaration, found #%2$s on line %3$s"),
+		INPUT_NEXT_LINE("#pragma se input needs a declaration on the " +
+				"next line, " +
+				"write it as: uniform sampler2D name;"),
+		NO_LAYOUT("Layout qualifiers are not supported on an input " +
+				"declaration, write it as: uniform sampler2D name;"),
+		NOT_A_UNIFORM("#pragma se input must be followed by a direct uniform " +
+				"declaration, not '%1$s'; macro-generated declarations " +
+				"are not supported, write it as: uniform sampler2D name;"),
+		NO_STRUCT("Struct uniforms cannot be inputs, write it as: uniform " +
+				"sampler2D name;"),
+		NEEDS_SAMPLER("An input needs a sampler2D or samplerCube " +
+				"uniform, not " +
+				"'%1$s', write it as: uniform sampler2D name;"),
+		EXPECTED_NAME("Expected a uniform name after %1$s, write it as: " +
+				"uniform sampler2D name;"),
+		NO_ARRAY("Array uniforms cannot be inputs, declare one uniform " +
+				"per input, write it as: uniform sampler2D name;"),
+		ONE_UNIFORM("An input annotates exactly one uniform, split the " +
+				"comma-separated declaration, write it as: uniform " +
+				"sampler2D name;"),
+		EXPECTED_SEMICOLON("Expected ';' after uniform %1$s, write it as: " +
+				"uniform " +
+				"sampler2D name;"),
+		ONE_PASS_LINE("Only one #pragma se pass per file, merge it into the " +
+				"one on line %1$s"),
+		ONE_DRAW_LINE("Only one #pragma se draw per file, merge it into the " +
+				"one on line %1$s"),
+		ONE_SOUND_LINE("Only one #pragma se sound, remove this one or " +
+				"the one " +
+				"on line %1$s"),
+		ONE_ASK_LINE("Only one #pragma se ask, remove this one or the one on " +
+				"line %1$s"),
+		ONE_LOOP_LINE("Only one #pragma se loop per file, a file is in one " +
+				"loop; merge it into the one on line %1$s"),
 		FORMAT_TRIED_HALF("format=%1$s needs a device that draws into " +
 				"half-float " +
 				"textures, which this device cannot do: it names %2$s, " +
