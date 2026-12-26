@@ -93,7 +93,7 @@ public class TimeAndLockTest {
 		host.locked = true;
 		var sources = new UniformSources(host);
 		var changes = new int[1];
-		sources.setOnChange(() -> ++changes[0]);
+		sources.setOnChange(change -> ++changes[0]);
 		var lock = sources.start(SystemSources.LockScreen.KEY);
 		assertEquals(true, lock.locked);
 

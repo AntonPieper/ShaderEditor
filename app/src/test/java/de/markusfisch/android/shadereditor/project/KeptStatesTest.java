@@ -102,13 +102,11 @@ public class KeptStatesTest {
 	public void whatKeepsNothingIsStillThereOnceItIsLeft()
 			throws IOException {
 		write(1);
-		kept.setAside(open(POND), false);
+		kept.leave(open(POND), false);
 		kept.run(open(POND), 2);
 		assertEquals(List.of(1, 2), numbers());
 		kept.run(open(POND), 1);
 		assertTrue(kept.read(open(POND)).values().isEmpty());
-		// Its Restart cannot be undone anymore.
-		assertThrows(IOException.class, () -> kept.back(open(POND)));
 	}
 
 	@Test
@@ -235,21 +233,21 @@ public class KeptStatesTest {
 		assertEquals(List.of(SAND), List.copyOf(kept.export(open(POND), 1,
 				Set.of(SAND, SLOT), "Pond", out).values().keySet()));
 
-		kept.setAside(open(POND), false);
+		kept.leave(open(POND), false);
 		assertTrue(kept.read(open(POND)).values().isEmpty());
-		kept.back(open(POND));
+		kept.undo(open(POND));
 		assertSand(1);
 		assertSlot(8);
 
-		// A second Restart leaves what the first one put aside.
-		kept.setAside(open(POND), false);
+		// A second Restart leaves what the first one left.
+		kept.leave(open(POND), false);
 		put(3, 9);
-		kept.setAside(open(POND), true);
-		kept.back(open(POND));
+		kept.leave(open(POND), true);
+		kept.undo(open(POND));
 		assertSlot(8);
 		// Where nothing was shared before, nothing is after Undo.
-		kept.setAside(open(POND), false);
-		kept.back(open(POND));
+		kept.leave(open(POND), false);
+		kept.undo(open(POND));
 		assertSlot(8);
 	}
 
@@ -259,10 +257,10 @@ public class KeptStatesTest {
 			throws IOException {
 		put(1, 7);
 		kept.run(open(POND), 2);
-		kept.setAside(open(POND), false);
+		kept.leave(open(POND), false);
 		assertTrue(kept.read(open(POND)).values().isEmpty());
 		put(2, 8);
-		kept.back(open(POND));
+		kept.undo(open(POND));
 		assertSlot(7);
 	}
 

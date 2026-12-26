@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import android.hardware.Sensor;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -23,6 +25,16 @@ final class SensorList implements UniformSource {
 	@Nullable
 	private AnySensorListener listener;
 
+	// As the uniforms light, proximity and pressure.
+	@NonNull
+	static Change change(@NonNull String type) {
+		return switch (type) {
+			case Sensor.STRING_TYPE_LIGHT, Sensor.STRING_TYPE_PROXIMITY,
+					Sensor.STRING_TYPE_PRESSURE -> Change.SENSED;
+			default -> Change.TOLD;
+		};
+	}
+
 	private SensorList(@NonNull String type) {
 		this.type = type;
 	}
@@ -34,7 +46,7 @@ final class SensorList implements UniformSource {
 			listener = new AnySensorListener(sources.sensors(),
 					found.type(), (values, nanos) -> {
 						readings.add(values, nanos);
-						sources.changed();
+						sources.changed(change(type));
 					});
 		}
 		if (found == null || !listener.register(found)) {

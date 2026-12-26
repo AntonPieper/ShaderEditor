@@ -44,7 +44,7 @@ public class KeepTest extends StateFixture {
 	private static final class Storage implements Keep.Storage {
 		private Map<String, KeptStore.Value> stored = Map.of();
 		private final Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
-		private Map<String, KeptStore.Value> aside = Map.of();
+		private Map<String, KeptStore.Value> left = Map.of();
 		private boolean damaged;
 		private boolean unreadable;
 		private boolean bytesFail;
@@ -54,6 +54,7 @@ public class KeepTest extends StateFixture {
 		// Nothing can be written, but a rename needs no room.
 		private boolean full;
 		private int writes;
+		private KeptStore.Since since;
 		private int reads;
 
 		@NonNull
@@ -78,8 +79,10 @@ public class KeepTest extends StateFixture {
 		@Override
 		public synchronized Map<String, KeptStore.Value> write(
 				@NonNull Map<String, KeptStore.Value> values,
-				@NonNull KeptStore.Bytes of) throws IOException {
+				@NonNull KeptStore.Bytes of,
+				@NonNull KeptStore.Since since) throws IOException {
 			++writes;
+			this.since = since;
 			onWrite.run();
 			if (fails || full) {
 				throw new IOException("full");
@@ -96,24 +99,24 @@ public class KeepTest extends StateFixture {
 		}
 
 		@Override
-		public synchronized void setAside(boolean again)
+		public synchronized void leave(boolean again)
 				throws IOException {
 			if (fails) {
 				throw new IOException("full");
 			}
 			if (!again) {
-				aside = stored;
+				left = stored;
 			}
 			stored = Map.of();
 		}
 
 		@Override
-		public synchronized void back() throws IOException {
+		public synchronized void undo() throws IOException {
 			if (fails) {
 				throw new IOException("full");
 			}
-			stored = aside;
-			aside = Map.of();
+			stored = left;
+			left = Map.of();
 		}
 	}
 
@@ -213,7 +216,7 @@ public class KeepTest extends StateFixture {
 		settle();
 		assertEquals(Map.of(), storage.stored);
 		// All of it, as it was at the tap.
-		assertEquals(1, storage.aside.size());
+		assertEquals(1, storage.left.size());
 	}
 
 	@Test
@@ -224,12 +227,12 @@ public class KeepTest extends StateFixture {
 		beginAnew(3);
 		assertEquals(1, keptAside);
 		settle();
-		var before = storage.aside;
+		var before = storage.left;
 		engine.undoRestart();
 		frame();
 		assertPainted(painted);
 		assertEquals(before, storage.stored);
-		assertEquals(Map.of(), storage.aside);
+		assertEquals(Map.of(), storage.left);
 	}
 
 	// Two quick taps, the second on what has hardly begun.
@@ -247,7 +250,7 @@ public class KeepTest extends StateFixture {
 		assertPainted(painted);
 	}
 
-	// What could not go aside is not written over once it can be written.
+	// What could not be left is not written over once it can be written.
 	@Test
 	public void aFullPhoneLosesNothingToARestart() throws Exception {
 		startApp(kept("rgba8"), 3);
@@ -271,7 +274,7 @@ public class KeepTest extends StateFixture {
 		storage.fails = false;
 		frames(3 * 64);
 		settle();
-		assertEquals(1, storage.aside.size());
+		assertEquals(1, storage.left.size());
 		engine.undoRestart();
 		frame();
 		assertPainted(painted);
@@ -284,7 +287,7 @@ public class KeepTest extends StateFixture {
 		for (boolean older : new boolean[]{false, true}) {
 			storage.full = false;
 			storage.stored = Map.of();
-			storage.aside = Map.of();
+			storage.left = Map.of();
 			startApp(kept("rgba8"), 1);
 			if (older) {
 				write("rgba8", 4 * 2, completed());
@@ -311,6 +314,46 @@ public class KeepTest extends StateFixture {
 		}
 	}
 
+	// What the earlier pictures are told: the seconds it changed, how long
+	// the picture before stood, and when a hand came.
+	@Test
+	public void aWriteTellsWhatHappenedSinceTheOneBefore() throws Exception {
+		var now = new long[]{1000};
+		var keep = new Keep(storage, () -> now[0]);
+		keep.load(List.of());
+		look(keep, 1);
+		assertEquals(1000, storage.since.run());
+		assertEquals(1000, storage.since.stoodUntil());
+		assertEquals(0, storage.since.handAt());
+		// Changing all the time, the picture before stood for no time.
+		now[0] += 3000;
+		look(keep, 2);
+		assertEquals(3000, storage.since.run());
+		assertEquals(0, storage.since.stoodUntil());
+		// Found the same for an hour, and then a hand came.
+		now[0] += 1000;
+		look(keep, 2);
+		now[0] += 3_600_000;
+		keep.hand();
+		now[0] += 1000;
+		keep.hand();
+		look(keep, 3);
+		assertEquals(1000, storage.since.run());
+		assertEquals(now[0], storage.since.stoodUntil());
+		assertEquals(now[0] - 1000, storage.since.handAt());
+		// A clock set back adds nothing.
+		now[0] -= 10_000_000;
+		look(keep, 4);
+		assertEquals(0, storage.since.run());
+		assertEquals(0, storage.since.handAt());
+	}
+
+	private static void look(@NonNull Keep keep, int pixel) {
+		keep.take(keep.nextLook(), 0,
+				Map.of("a\n", new byte[]{(byte) pixel}), false);
+		keep.settle();
+	}
+
 	@Test
 	public void undoOfWhatWasNotWrittenHasTheNamesOfNow() throws Exception {
 		var bytes = new byte[]{1};
@@ -321,7 +364,7 @@ public class KeepTest extends StateFixture {
 		keep.take(keep.nextLook(), 0, Map.of("a.frag\nc", bytes), false);
 		assertTrue(keep.restart(false));
 		keep.renamed(ProjectPath.of("a.frag"), ProjectPath.of("b.frag"));
-		assertTrue(keep.back());
+		assertTrue(keep.undo());
 		assertArrayEquals(bytes, keep.get("b.frag\nc"));
 		assertNull(keep.get("a.frag\nc"));
 	}
@@ -775,9 +818,9 @@ public class KeepTest extends StateFixture {
 			Thread.setDefaultUncaughtExceptionHandler(before);
 		}
 		assertNull(crash.get());
-		// It never went aside: Undo reads it again.
+		// It was never left: Undo reads it again.
 		storage.bytesFail = false;
-		assertTrue(keep.back());
+		assertTrue(keep.undo());
 		assertArrayEquals(new byte[]{1}, keep.get("a\n"));
 	}
 

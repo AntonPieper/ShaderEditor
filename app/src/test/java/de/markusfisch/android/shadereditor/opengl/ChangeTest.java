@@ -37,8 +37,8 @@ public class ChangeTest {
 			Change.TOUCH, Set.of("touch", "touchStart", "mouse",
 					"pointerCount", "pointers"),
 			Change.OFFSET, Set.of("offset"),
-			Change.TOLD, Set.of("light", "pressure", "proximity",
-					"nightMode", "notificationCount", "screenTurn", "battery",
+			Change.SENSED, Set.of("light", "pressure", "proximity"),
+			Change.TOLD, Set.of("nightMode", "notificationCount", "screenTurn", "battery",
 					"powerConnected", "locked"),
 			Change.BUILD, Set.of("resolution", "level", "soundRate",
 					"startRandom", "screen", "wallpaper"));
@@ -138,5 +138,19 @@ public class ChangeTest {
 	private static void assertNext(long expected, Change... read) {
 		assertEquals(expected, Change.next(Set.of(read), NOW, 7.25f,
 				1_800_000_000_400L, 1));
+	}
+
+	// Asked for as a list, a sensor counts as from a hand as its uniform.
+	@Test
+	public void anAskedSensorIsFromAHandAsItsUniformIs() {
+		for (String type : new String[]{"light", "proximity", "pressure"}) {
+			assertEquals(type, Change.SENSED,
+					SensorList.change("android.sensor." + type));
+		}
+		assertEquals(Change.TOLD,
+				SensorList.change("android.sensor.gyroscope"));
+		assertFalse(Change.TOLD.fromHand());
+		assertTrue(Change.SENSED.fromHand());
+		assertTrue(Change.TOUCH.fromHand());
 	}
 }
