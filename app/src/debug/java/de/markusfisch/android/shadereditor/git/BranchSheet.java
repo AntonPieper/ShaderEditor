@@ -524,6 +524,9 @@ final class BranchSheet {
 					if (gone == of) {
 						gone = null;
 					}
+				} else if (event == DISMISS_EVENT_CONSECUTIVE) {
+					// What replaced it has its time first.
+					comeBackLater();
 				}
 			}
 		});

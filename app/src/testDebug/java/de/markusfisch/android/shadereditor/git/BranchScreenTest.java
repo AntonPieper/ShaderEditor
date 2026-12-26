@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.git;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.robolectric.Shadows.shadowOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -28,6 +29,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
+import android.os.Looper;
+import java.time.Duration;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -276,6 +279,24 @@ public class BranchScreenTest {
 		ReflectionHelpers.callInstanceMethod(git.branches, "show");
 
 		assertTrue(other.isShownOrQueued());
+	}
+
+	@Test
+	public void aMessageJustBeforeUndoWouldLookHasItsTime() throws Exception {
+		open("sky");
+		ReflectionHelpers.callInstanceMethod(git.branches, "remove",
+				ReflectionHelpers.ClassParameter.from(String.class, "sky"),
+				ReflectionHelpers.ClassParameter.from(String.class, "glow"));
+		until("gone", () -> rows().equals(List.of("main")));
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(3900));
+
+		ReflectionHelpers.callInstanceMethod(git.branches, "tell",
+				ReflectionHelpers.ClassParameter.from(String.class, "other"));
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+
+		assertEquals("other", ((TextView) git.branches.sheet.findViewById(
+				com.google.android.material.R.id.snackbar_text))
+				.getText().toString());
 	}
 
 	private View undoIn(View root) {
