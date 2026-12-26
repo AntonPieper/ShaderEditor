@@ -104,6 +104,8 @@ public final class Finding {
 	// start with; no path does.
 	private static final String LINE = "\0lib/";
 	private static final String MORE = "\0more";
+	// And the places of the shaders of somebody else.
+	private static final String OTHER = "\0other/";
 
 	private static final Comparator<Match> BY_RANK = (a, b) -> {
 		int order = Boolean.compare(b.found.root.near(), a.found.root.near());
@@ -156,7 +158,8 @@ public final class Finding {
 	// its place, and what is new comes below it.
 	private List<Found> order = List.of();
 	private String ordered = "";
-	// And of each library the copy that showed, and where its files stood.
+	// And of each library the copy that showed, and where its files stood,
+	// and the shaders of somebody else, which can be taken anew.
 	private Map<String, Copy> nearest = new HashMap<>();
 	private Map<String, Integer> stood = new HashMap<>();
 
@@ -228,12 +231,16 @@ public final class Finding {
 
 	/** Forgets the shaders of somebody else beside root, to take them anew. */
 	public void forgetOthers(Root root) {
-		for (int i = found.size() - 1; i >= 0; --i) {
-			Found entry = found.get(i);
-			if (entry.other != null && entry.root.key().equals(root.key())) {
-				found.remove(i);
+		List<Found> kept = new ArrayList<>(found.size());
+		for (Found entry : found) {
+			if (entry.other == null || !entry.root.key().equals(root.key())) {
+				kept.add(entry);
+			} else {
+				says.remove(root.key() + entry.path);
 			}
 		}
+		found.clear();
+		found.addAll(kept);
 	}
 
 	/**
@@ -366,6 +373,8 @@ public final class Finding {
 				Copy copy = copies.get(match.found);
 				if (copy != null && isNearest(copy)) {
 					stood.put(copy.library + copy.rest, order.size());
+				} else if (match.found.other != null) {
+					stood.put(OTHER + match.found.path, order.size());
 				}
 				order.add(match.found);
 			}
@@ -889,6 +898,8 @@ public final class Finding {
 		Copy copy = copies.get(match.found);
 		if (at == null && copy != null && isNearest(copy)) {
 			at = stood.get(copy.library + copy.rest);
+		} else if (at == null && match.found.other != null) {
+			at = stood.get(OTHER + match.found.path);
 		}
 		return at != null ? at : Integer.MAX_VALUE;
 	}

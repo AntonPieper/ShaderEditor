@@ -209,7 +209,7 @@ final class GoToFile {
 			return null;
 		}
 		// The list came, or another one, while the search is open.
-		if (walk != null && walk.examples != null &&
+		if (walk != null && !walk.stopped && walk.examples != null &&
 				browser.others() != null &&
 				browser.others().list() != walk.listed) {
 			takeOthers(walk);
