@@ -16,14 +16,14 @@
 // row. The pass runs as often as fftSteps() of both sides says: 1 to 16
 // pixels take 1 run, to 256 take 2, to 4096 take 3.
 //
-// The smallest use, the waves in what the microphone hears:
+// The smallest use, with fft/fft.glsl included, the waves in what the
+// microphone hears:
 //     #pragma se pass size=2048x1 steps=3
 //     #pragma se output format=rgba16f
 //     #pragma se input microphone
 //     uniform highp sampler2D samples;
 //     #pragma se input self
 //     uniform highp sampler2D before;
-//     #include <fft/fft.glsl>
 //     uniform highp int frame; out vec4 color;
 //     vec4 fftInput(ivec2 at) { return texelFetch(samples, at, 0); }
 //     void main() { color = fft(before, ivec2(gl_FragCoord.xy), ivec2(2048, 1), frame % 3, -1.0); }
