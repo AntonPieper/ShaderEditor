@@ -834,12 +834,14 @@
 	<string name="vertex_behind">С w ≤ 0: %1$s</string>
 	<string name="vertex_depth">С |z| &gt; w: %1$s</string>
 	<string name="vertex_outside">Вне изображения: %1$s</string>
+	<string name="vertex_inside">Всё в пределах изображения</string>
 	<string name="vertex_one_place">Все в одном месте</string>
 	<string name="vertex_captured">Просматриваются только первые %1$s из %2$s вершин</string>
 	<string name="vertex_hidden">Не показано: %1$s</string>
 	<string name="vertex_refused">Это устройство не может показать этот вершинный шейдер</string>
 	<string name="vertex_previous">Предыдущий %1$s</string>
 	<string name="vertex_next">Следующий %1$s</string>
+	<string name="vertex_tap">Коснитесь точки на изображении</string>
 	<string name="vertex_mesh">Сетка %1$s</string>
 	<string name="passes_outputs">Результаты</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
