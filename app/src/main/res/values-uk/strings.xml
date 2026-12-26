@@ -546,6 +546,7 @@
 	<string name="nav_read_by_more">Використовується в %1$s та ще в %2$d</string>
 	<string name="nav_reading_by">З’ясовується, які файли використовують цей…</string>
 	<string name="nav_read_by_nothing">Більше ніде не використовується.</string>
+	<string name="nav_not_checked">Не вдалося перевірити %s</string>
 	<string name="nav_read_by_unknown">Папка завелика, щоб дізнатися, які файли використовують цей</string>
 	<string name="nav_cannot_rename">Не вдалося перейменувати %1$s: %2$s</string>
 	<string name="nav_cannot_move">Не вдалося перемістити %1$s: %2$s</string>

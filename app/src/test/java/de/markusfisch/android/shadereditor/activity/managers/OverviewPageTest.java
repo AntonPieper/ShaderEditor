@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -1490,9 +1489,8 @@ public class OverviewPageTest {
 			Row row = seen();
 			File file = new File(library, row.key());
 			assertTrue(row.key(), file.exists());
-			Marking.delete(screen.get(), drawer(), row).getButton(
-					DialogInterface.BUTTON_POSITIVE).performClick();
-			Screens.until("Undo", () -> !file.exists() && undo() != null);
+			Marking.delete(screen.get(), drawer(), row,
+					() -> !file.exists() && undo() != null);
 			settle();
 			View message = (View) undo().getParent();
 			int[] at = new int[2];
@@ -1529,10 +1527,8 @@ public class OverviewPageTest {
 		// The one the start made; another loose one would come in its place.
 		ProjectFileManager files = openFiles();
 		Marking.delete(screen.get(), drawer(),
-				row(files.file().getPath().toString())).getButton(
-				DialogInterface.BUTTON_POSITIVE).performClick();
-		Screens.until("no file open", () ->
-				view(R.id.no_file).getVisibility() == View.VISIBLE);
+				row(files.file().getPath().toString()),
+				() -> view(R.id.no_file).getVisibility() == View.VISIBLE);
 		settle();
 		assertEquals("nothing to picture", 0, pictureWidth());
 		back();
@@ -1656,6 +1652,8 @@ public class OverviewPageTest {
 		keep("s0.frag", 5);
 		keep("s1.frag", 6);
 		keep("s2.frag", 7);
+		// Known to run, as s1 is, it does as soon as it is opened.
+		open("s2.frag");
 		for (int i : new int[]{1, 2}) {
 			open("s0.frag");
 			assertEquals(5, pictureWidth());
@@ -1682,6 +1680,31 @@ public class OverviewPageTest {
 			settle();
 			assertEquals("s" + i, 5 + i, pictureWidth());
 		}
+	}
+
+	// Tapped for the first time and renamed before it is known to run: its
+	// picture is looked for under the new name before the kept ones follow.
+	@Test
+	public void aShaderRenamedBeforeItRunsHasItsPicture()
+			throws IOException {
+		start(3);
+		keep("s0.frag", 5);
+		keep("s2.frag", 7);
+		open("s0.frag");
+		openFiles().open(openFiles().key(), ProjectPath.of("s2.frag"), false);
+		Screens.untilJust("shown", () -> ProjectPath.of("s2.frag").equals(
+				openFiles().file().getPath()));
+		assertEquals(ProjectPath.of("s0.frag"),
+				openFiles().file().getProject().running());
+		var follows = new CountDownLatch(1);
+		try {
+			rename("s2.frag", "renamed.frag", follows);
+			readPictures();
+		} finally {
+			follows.countDown();
+		}
+		settle();
+		assertEquals(7, pictureWidth());
 	}
 
 	@Test
@@ -1755,6 +1778,9 @@ public class OverviewPageTest {
 		});
 		project.rename(ProjectPath.of(from), ProjectPath.of(to), done -> {
 		});
+		// The answer to it is there with those to what was asked before.
+		Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+				"QUEUE"));
 		Screens.until("renamed", () -> openFiles().file().getPath().equals(
 				ProjectPath.of(to)));
 	}

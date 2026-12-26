@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.os.Looper;
+import android.os.Handler;
 import android.app.Activity;
 import android.content.DialogInterface;
 import android.text.TextUtils;
@@ -35,6 +37,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -52,6 +55,9 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  * thread.
  */
 final class FolderActions {
+	// How long Delete waits to learn whether it has to ask.
+	static final long ANSWERS_MS = 500;
+
 	// The files a copy is being saved of, and whether to tell it.
 	private final Map<String, Boolean> copying = new HashMap<>();
 	/** What the drawer does for the actions. */
@@ -503,6 +509,8 @@ final class FolderActions {
 		boolean beyond;
 		// Null until it is known.
 		Boolean undoable;
+		// Asked for one file that may go without a question.
+		Boolean there;
 		// Only asked while the app is the wallpaper.
 		final boolean wallpapers =
 				ShaderWallpaperService.isActive(activity);
@@ -560,6 +568,13 @@ final class FolderActions {
 			wanted = false;
 		}
 
+		// Whether all is told that says whether one file has to be asked
+		// about.
+		private boolean answered() {
+			return told != null && undoable != null && there != null &&
+					(!wallpapers || wallpaperKnown);
+		}
+
 		// Run shown now and after each answer.
 		void follow(Runnable shown) {
 			then = shown;
@@ -592,7 +607,7 @@ final class FolderActions {
 				}
 			}
 			left.add(new OpenProject.Readers(readers.lines(), users,
-					readers.givenUp(), readers.beside(),
+					readers.givenUp(), readers.unchecked(), readers.beside(),
 					readers.besideLines(), readers.leaving()));
 		}
 		return left;
@@ -600,10 +615,20 @@ final class FolderActions {
 
 	// Of what was asked last.
 	private Reading chosen;
+	// The one Delete that waits to learn whether it has to ask, and of which
+	// file; null when none does.
+	private Runnable settle;
+	private String settles;
+	// Of the Deletes that ask, which go on when something else is asked.
+	private final List<Reading> forced = new ArrayList<>();
 	private boolean destroyed;
 
 	// Only what was asked last is acted on.
 	void last(@Nullable Reading next) {
+		// A Delete that still waits is not lost to what is asked next.
+		if (settle != null) {
+			settle.run();
+		}
 		if (chosen != null) {
 			chosen.end();
 		}
@@ -613,6 +638,10 @@ final class FolderActions {
 	/** End what is being read, as the screen goes. */
 	void destroy() {
 		destroyed = true;
+		settle = null;
+		for (Reading asking : forced) {
+			asking.end();
+		}
 		last(null);
 	}
 
@@ -625,14 +654,93 @@ final class FolderActions {
 	}
 
 	/**
-	 * Ask whether to delete the files and folders at paths, one shown as
-	 * name.
+	 * Delete the files and folders at paths, one shown as name. One file
+	 * that Undo brings back, that nothing reads and that is not the
+	 * wallpaper goes without a question; anything else is asked about.
 	 */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
 			boolean folders) {
-		question(key, project, paths, paths.size() == 1 ? name : name(paths),
-				folders, this::readers);
+		if (folders || paths.size() > 1) {
+			question(key, project, paths, paths.size() == 1 ? name
+					: name(paths), folders, this::readers,
+					read(project, paths));
+			return;
+		}
+		ProjectPath path = paths.get(0);
+		String id = key + "/" + path;
+		if (settle != null && id.equals(settles)) {
+			// The second tap of one.
+			return;
+		}
+		Reading asked = read(project, paths);
+		settles = id;
+		// By the question, or the file goes.
+		Runnable now = () -> {
+			settle = null;
+			if (asked.ended) {
+				return;
+			} else if (project.closed()) {
+				asked.end();
+			} else if (Boolean.FALSE.equals(asked.there)) {
+				// It went before; the list did not show that yet.
+				asked.end();
+				if (project.unsaved().contains(path)) {
+					host.tell(activity.getString(R.string.nav_cannot_delete,
+							path.getFileName(), SaidWords.of(activity,
+									Said.of(Said.Kind.IS_GONE))));
+				}
+				host.changed(key, path);
+			} else if (asked.answered() && asked.undoable &&
+					// The app reads the manifest.
+					!path.getFileName().equals(
+							ProjectManifest.FILE.toString()) &&
+					readers(asked.told) == null &&
+					uses(project, path) == null &&
+					!isWallpaper(key, asked, paths)) {
+				asked.end();
+				Deleting.delete(activity, holds, project, paths, name, false,
+						results -> deleted(key, project, results));
+			} else {
+				// The dialog follows its answers, whatever is asked next.
+				if (chosen == asked) {
+					chosen = null;
+					forced.add(asked);
+				}
+				question(key, project, paths, name, false, this::readers,
+						asked);
+			}
+		};
+		settle = now;
+		project.exists(path, there -> {
+			asked.there = there;
+			asked.news();
+		});
+		asked.follow(() -> {
+			if (asked.answered() || asked.beyond) {
+				now.run();
+			}
+		});
+		// Where the answers take long, the question comes without them.
+		new Handler(Looper.getMainLooper()).postDelayed(() -> {
+			if (settle == now) {
+				now.run();
+			}
+		}, ANSWERS_MS);
+	}
+
+	// Whether what the wallpaper shows is at or under one of paths.
+	private boolean isWallpaper(@NonNull String key, @NonNull Reading asked,
+			@NonNull List<ProjectPath> paths) {
+		if (!holds.projects().isLibrary(key) || asked.wallpaper == null) {
+			return false;
+		}
+		for (ProjectPath path : paths) {
+			if (Moves.within(asked.wallpaper.toString(), path.toString())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@NonNull
@@ -667,12 +775,10 @@ final class FolderActions {
 			}
 			String included = activity.getString(R.string.library_included,
 					RenameReferences.lines(activity, lines));
+			CharSequence missing = notChecked(all);
 			// There may be more lines than those read.
-			return told.givenUp()
-					? join(included, activity.getString(
-							R.string.nav_read_by_unknown))
-					: included;
-		});
+			return missing != null ? join(included, missing) : included;
+		}, read(project, List.of(path)));
 	}
 
 	// Asks at once. Who uses it and the wallpaper are told in the same
@@ -680,10 +786,8 @@ final class FolderActions {
 	// only once all that was told, or that who uses it is not known.
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
-			boolean folders, @NonNull Uses uses) {
-		Reading asked = read(project, paths);
+			boolean folders, @NonNull Uses uses, @NonNull Reading asked) {
 		int count = paths.size();
-		boolean library = holds.projects().isLibrary(key);
 		AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
@@ -691,7 +795,9 @@ final class FolderActions {
 				.setMessage(say(count, R.string.nav_reading_by,
 						R.string.nav_reading_by_several))
 				.setPositiveButton(R.string.nav_delete, (d, which) ->
+						// Asked again where Undo went since this was told.
 						Deleting.delete(activity, holds, project, paths, name,
+								Boolean.FALSE.equals(asked.undoable),
 								results -> deleted(key, project, results)))
 				.setNegativeButton(android.R.string.cancel, null)
 				.create();
@@ -704,6 +810,12 @@ final class FolderActions {
 		TextView message = dialog.findViewById(android.R.id.message);
 		boolean early = asked.told == null;
 		asked.follow(() -> {
+			if (Boolean.FALSE.equals(asked.there)) {
+				// Learned late: there is nothing to ask about.
+				dialog.dismiss();
+				host.changed(key, paths.get(0));
+				return;
+			}
 			CharSequence used = null;
 			if (asked.told != null) {
 				used = uses.of(asked.told);
@@ -717,16 +829,11 @@ final class FolderActions {
 				used = say(count, R.string.nav_read_by_unknown,
 						R.string.nav_read_by_unknown_several);
 			}
-			boolean in = false;
-			for (ProjectPath path : paths) {
-				in |= library && asked.wallpaper != null && Moves.within(
-						asked.wallpaper.toString(), path.toString());
-			}
 			// Room for three lines while it is read.
 			CharSequence told = used != null ? used
 					: say(count, R.string.nav_reading_by,
 							R.string.nav_reading_by_several) + "\n\n";
-			if (in) {
+			if (isWallpaper(key, asked, paths)) {
 				told = join(say(count, R.string.delete_is_wallpaper,
 						R.string.delete_has_wallpaper), told);
 			}
@@ -857,22 +964,32 @@ final class FolderActions {
 		});
 	}
 
+	// Why who reads them may not be all that is told, or null.
+	@Nullable
+	private CharSequence notChecked(@NonNull List<OpenProject.Readers> told) {
+		boolean givenUp = false;
+		for (OpenProject.Readers readers : told) {
+			if (readers.unchecked() != null) {
+				return activity.getString(R.string.nav_not_checked,
+						readers.unchecked());
+			}
+			givenUp |= readers.givenUp();
+		}
+		return givenUp ? say(told.size(), R.string.nav_read_by_unknown,
+				R.string.nav_read_by_unknown_several) : null;
+	}
+
 	// The shaders that read it, the running one first, two named; nothing
 	// where none does.
 	@Nullable
 	CharSequence readers(@NonNull List<OpenProject.Readers> told) {
-		boolean givenUp = false;
 		Set<ProjectPath> all = new LinkedHashSet<>();
 		for (OpenProject.Readers readers : told) {
-			givenUp |= readers.givenUp();
 			all.addAll(readers.users());
 		}
 		List<ProjectPath> users = new ArrayList<>(all);
 		if (users.isEmpty()) {
-			return givenUp
-					? say(told.size(), R.string.nav_read_by_unknown,
-							R.string.nav_read_by_unknown_several)
-					: null;
+			return notChecked(told);
 		}
 		String named = users.get(0).getFileName() + (users.size() > 1
 				? ", " + users.get(1).getFileName() : "");

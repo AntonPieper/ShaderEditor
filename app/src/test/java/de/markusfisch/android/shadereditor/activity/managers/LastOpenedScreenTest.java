@@ -439,9 +439,6 @@ public class LastOpenedScreenTest {
 			throws IOException {
 		threeInTheDrawer();
 		act("b.frag", R.id.choosing_delete);
-		until("the dialog", () -> dialog() != null);
-		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
-				.performClick();
 		until("b.frag gone and Undo", () -> !new File(folder, "b.frag").exists() && undo() != null);
 		listed();
 		// One never opened takes the place that is free.
