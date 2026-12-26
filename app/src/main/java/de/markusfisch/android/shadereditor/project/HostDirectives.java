@@ -44,7 +44,11 @@ public record HostDirectives(
 		HostDirective.Draw draw,
 		List<ProjectDiagnostic> diagnostics) {
 	/** A path named on a 1-based line of file. */
-	public record Reference(ProjectPath path, ProjectPath file, int line) {
+	public record Reference(ProjectPath path, ProjectPath file, int line,
+			boolean saysAs) {
+		public Reference(ProjectPath path, ProjectPath file, int line) {
+			this(path, file, line, false);
+		}
 	}
 
 	/**
@@ -185,7 +189,8 @@ public record HostDirectives(
 					continue;
 				}
 				for (ProjectPath path : parsed.paths()) {
-					references.add(new Reference(path, at.file(), at.line()));
+					references.add(new Reference(path, at.file(), at.line(),
+							argument.contains(" as=")));
 				}
 			}
 			checkCharacters();
@@ -422,7 +427,7 @@ public record HostDirectives(
 					sampler == TextureKind.FLAT ? HostDirective.Frame.PREVIOUS
 					: parsed.frame(), parsed.min(), parsed.mag(),
 					parsed.mipmap(), parsed.wrapS(), parsed.wrapT(),
-					parsed.output()));
+					parsed.output(), parsed.as()));
 			return true;
 		}
 

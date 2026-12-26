@@ -1230,6 +1230,10 @@
 	<string name="said_snapshot_not_copied">無法複製 %1$s：%2$s</string>
 	<string name="said_snapshot_not_published">無法儲存桌布用的副本</string>
 	<string name="said_snapshot_not_removed">無法刪除桌布用的副本</string>
+	<string name="said_as_values">as= 只能是 glsl 或 text</string>
+	<string name="said_picture_as_text">%1$s 是圖片，不是文字；請移除 as=text</string>
+	<string name="said_picture_as_glsl">%1$s 是圖片，不是著色器；請移除 as=glsl</string>
+	<string name="said_other_shading_language">%1$s 的名稱屬於另一種著色語言：請寫 as=text；如果它是 GLSL，請寫 as=glsl</string>
 	<string name="said_ask_no_pass">%1$s 不是可讀取的著色器，因此在此點按不會儲存或開啟任何內容</string>
 	<string name="said_ask_size">%1$s 必須在每一幀只繪製一個像素，因此在此點按不會儲存或開啟任何內容；請在其中只寫 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此儲存空間無法列出資料夾內容</string>

@@ -1360,6 +1360,10 @@
 	<string name="said_snapshot_not_copied">не удаётся скопировать %1$s: %2$s</string>
 	<string name="said_snapshot_not_published">не удаётся сохранить копию для обоев</string>
 	<string name="said_snapshot_not_removed">не удаётся удалить копию для обоев</string>
+	<string name="said_as_values">as= может быть glsl или text</string>
+	<string name="said_picture_as_text">%1$s — это изображение, а не текст; уберите as=text</string>
+	<string name="said_picture_as_glsl">%1$s — это изображение, а не шейдер; уберите as=glsl</string>
+	<string name="said_other_shading_language">%1$s назван как файл на другом языке шейдеров: напишите as=text или as=glsl, если это GLSL</string>
 	<string name="said_ask_no_pass">%1$s — не читаемый шейдер, поэтому нажатие здесь ничего не сохраняет и не открывает</string>
 	<string name="said_ask_size">%1$s должен рисовать один пиксель в каждом кадре, поэтому нажатие здесь ничего не сохраняет и не открывает; напишите в нём только #pragma se pass size=1x1</string>
 	<string name="said_no_listing">это хранилище не умеет показывать содержимое папок</string>

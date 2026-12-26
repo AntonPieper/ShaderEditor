@@ -479,13 +479,13 @@ public class PreparationTest {
 
 		assertEquals(List.of("ERROR main.wgsl:0" + refused),
 				messages(prepare(files, "main.wgsl")));
-		assertEquals(List.of("ERROR reads.frag:1 fx/blur.wgsl" + refused),
+		assertEquals(List.of("ERROR reads.frag:1 fx/blur.wgsl is named as " +
+						"another shading language: write as=text, or as=glsl " +
+						"if it is GLSL"),
 				messages(prepare(files, "reads.frag")));
+		// Included text is in the language of the file that includes it.
 		Preparation including = prepare(files, "includes.frag");
-		assertEquals(List.of("ERROR includes.frag:1 lib.agsl" + refused),
-				messages(including));
-		// Still what the shader is made of, for sharing.
-		assertEquals(2, including.uses().size());
+		assertNotNull(including.plan());
 		assertEquals("lib.agsl",
 				including.uses().get(1).path().toString());
 		// Kind comes first: a picture is a texture whatever its name.

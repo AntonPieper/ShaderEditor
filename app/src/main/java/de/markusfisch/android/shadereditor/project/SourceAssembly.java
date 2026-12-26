@@ -227,13 +227,7 @@ public final class SourceAssembly {
 				}
 				target = resolved.value();
 			}
-			String refusal = ShaderLanguage.of(target.toString())
-					.refusal(target);
-			if (refusal != null) {
-				// Read all the same, so that it stays a dependency.
-				load(target, here, where);
-				error(here, refusal);
-			} else if (stack.contains(target)) {
+			if (stack.contains(target)) {
 				StringBuilder chain = new StringBuilder("Include cycle: ");
 				for (ProjectPath path : stack) {
 					chain.append(path).append(" -> ");

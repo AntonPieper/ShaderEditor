@@ -63,6 +63,12 @@ public record Said(Kind kind, List<Object> values) {
 		SNAPSHOT_NOT_COPIED("%1$s cannot be copied: %2$s"),
 		SNAPSHOT_NOT_PUBLISHED("the snapshot cannot be published"),
 		SNAPSHOT_NOT_REMOVED("the snapshot of the wallpaper cannot be removed"),
+		// What an input says of its file, or does not.
+		AS_VALUES("as= is glsl or text"),
+		PICTURE_AS_TEXT("%1$s is a picture, not a text; remove as=text"),
+		PICTURE_AS_GLSL("%1$s is a picture, not a shader; remove as=glsl"),
+		OTHER_SHADING_LANGUAGE("%1$s is named as another shading language: " +
+				"write as=text, or as=glsl if it is GLSL"),
 		// The file se ask names, which is then not asked.
 		ASK_NO_PASS("%1$s is not a shader that can be read, so a tap here " +
 				"saves and opens nothing"),

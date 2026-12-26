@@ -150,7 +150,7 @@ final class PassGraph {
 		this.files = files;
 		this.limits = limits;
 		this.builtins = builtins;
-		this.entry = node(entry, entry, 0);
+		this.entry = node(entry, false);
 	}
 
 	static PassGraph discover(
@@ -198,7 +198,7 @@ final class PassGraph {
 			if (of == null) {
 				of = new Node(file);
 				read.put(file, of);
-				of.problem = problem(file, of.language);
+				of.problem = shaderProblem(file, of.language);
 				if (of.problem == null) {
 					of.source = of.language.pass(files, file, limits,
 							builtins, false);
@@ -216,8 +216,11 @@ final class PassGraph {
 					left.add(of);
 				}
 			}
-			if (of.problem != null || !of.entryPoint) {
-				error(said.file(), said.line(), of.problem != null ? of.problem
+			// An input may have read it as GLSL by as=.
+			String problem = of.problem != null ? of.problem
+					: of.language.refusal(file);
+			if (problem != null || !of.entryPoint) {
+				error(said.file(), said.line(), problem != null ? problem
 						: file + " defines no " + of.language.entryPoint() +
 						", so it is no pass and has no size");
 				continue;
@@ -292,7 +295,8 @@ final class PassGraph {
 				: problem;
 	}
 
-	private Node node(ProjectPath named, ProjectPath from, int line) {
+	// said: an input says that the file is GLSL, whatever its name.
+	private Node node(ProjectPath named, boolean said) {
 		// The vertex shader of a pass stands for it.
 		ProjectPath file = there(ShaderLanguage.passOf(named.toString()));
 		file = file != null ? file : named;
@@ -303,7 +307,8 @@ final class PassGraph {
 		node = new Node(file);
 		byPath.put(file, node);
 		nodes.add(node);
-		node.problem = problem(file, node.language);
+		node.problem = said ? problem(file)
+				: shaderProblem(file, node.language);
 		if (node.problem != null) {
 			return node;
 		}
@@ -332,17 +337,14 @@ final class PassGraph {
 				node.source.said().entrySet()) {
 			start(node, of.getKey(), of.getValue());
 		}
-		for (HostDirectives.Reference reference :
-				node.source.references()) {
-			source(reference.path(), reference.file(), reference.line());
-		}
+		references(node.source);
 		return node;
 	}
 
 	private void start(Node node, int location, HostDirective.Output said) {
 		ProjectPath initial = said.initial();
 		Node shader = initial != null
-				? source(initial, said.file(), said.line()) : null;
+				? source(initial, said.file(), said.line(), null) : null;
 		if (shader == null ? !pictures.contains(initial)
 				: shader.source == null) {
 			return;
@@ -364,8 +366,15 @@ final class PassGraph {
 		node.starts.add(new Start(said, location, shader, from, initial));
 	}
 
-	// Why file cannot be a shader in language, or null.
-	private String problem(ProjectPath file, ShaderLanguage language) {
+	// Why a place that does not say what file is cannot take it as a
+	// shader, or null.
+	private String shaderProblem(ProjectPath file, ShaderLanguage language) {
+		String problem = problem(file);
+		return problem != null ? problem : language.refusal(file);
+	}
+
+	// Why file holds no shader's text, or null.
+	private String problem(ProjectPath file) {
 		ProjectFiles.Read read = files.read(file);
 		String problem = CapturedFiles.problem(file, read);
 		if (problem != null) {
@@ -374,8 +383,7 @@ final class PassGraph {
 		// A pass is text, whatever the file is called.
 		FileKind kind = FileKind.of(((ProjectFiles.Content) read).bytes());
 		return kind == FileKind.PICTURE ? file + " is a picture, not a shader"
-				: kind != FileKind.TEXT ? file + " is not text"
-				: language.refusal(file);
+				: kind != FileKind.TEXT ? file + " is not text" : null;
 	}
 
 	private void addInputs(Node node, List<HostDirective.Input> inputs) {
@@ -386,8 +394,12 @@ final class PassGraph {
 				continue;
 			}
 			// Each is resolved and told on its own.
+			if (input.isSelf() && input.as() == HostDirective.As.TEXT) {
+				error(input.file(), input.line(), notYet(node.file));
+				continue;
+			}
 			Node producer = input.isSelf() ? node : source(input.source(),
-					input.file(), input.line());
+					input.file(), input.line(), input);
 			if (producer == node && input.source() != null) {
 				error(input.file(), input.line(), input.source() + " reads " +
 						"itself by its name: write se input self" +
@@ -458,7 +470,7 @@ final class PassGraph {
 					"frame=previous");
 			return;
 		}
-		Node busy = source(file, said.file(), said.line());
+		Node busy = source(file, said.file(), said.line(), null);
 		if (busy == null) {
 			if (pictures.contains(file)) {
 				error(said.file(), said.line(), file + " is a picture; " +
@@ -542,7 +554,7 @@ final class PassGraph {
 			return;
 		}
 		ShaderLanguage language = ShaderLanguage.of(file.toString());
-		String problem = problem(file, language);
+		String problem = problem(file);
 		if (problem != null) {
 			error(node.file, 0, problem);
 			return;
@@ -609,8 +621,21 @@ final class PassGraph {
 					node.file.getFileName());
 		}
 		addInputs(node, vertex.inputs());
-		for (HostDirectives.Reference reference : vertex.references()) {
-			source(reference.path(), reference.file(), reference.line());
+		references(vertex);
+	}
+
+	// What invalid directives name is read all the same. A file that is
+	// text by its ending, or whose line says as=, is only read: the line
+	// may have meant it as something else than a pass.
+	private void references(PassSource pass) {
+		for (HostDirectives.Reference reference : pass.references()) {
+			ProjectPath path = reference.path();
+			if ((reference.saysAs() ||
+					ShaderLanguage.textByDefault(path.toString())) &&
+					files.read(path) instanceof ProjectFiles.Content) {
+				continue;
+			}
+			source(path, reference.file(), reference.line(), null);
 		}
 	}
 
@@ -640,7 +665,7 @@ final class PassGraph {
 			warn(Said.of(Said.Kind.ASK_SIZE, file.toString()), from);
 		} else {
 			// The errors of a shader stay errors.
-			ask = source(from.path(), from.file(), from.line());
+			ask = source(from.path(), from.file(), from.line(), null);
 		}
 	}
 
@@ -766,6 +791,10 @@ final class PassGraph {
 			String why = notInASound(node, input);
 			if (why != null) {
 				error(input.file(), input.line(), why);
+			} else if (input.as() != null && input.source() != null &&
+					pictures.contains(input.source())) {
+				error(input.file(), input.line(),
+						pictureAs(input.as(), input.source()));
 			}
 			Node self = input.isSelf() ? node : null;
 			node.inputs.add(new Edge(input, self, check(node, input, self)));
@@ -795,7 +824,8 @@ final class PassGraph {
 			return "A sound cannot read all that was heard; the block of " +
 					"samples before is se input self frame=previous";
 		} else if (input.isSelf()) {
-			return null;
+			return input.as() == HostDirective.As.TEXT ? notYet(node.file)
+					: null;
 		} else if (input.word() != null) {
 			return "A sound cannot read the " + input.word() + ", which " +
 					"would hear it; read it in a pass of the picture";
@@ -808,10 +838,15 @@ final class PassGraph {
 		String problem = CapturedFiles.problem(input.source(), read);
 		if (problem != null) {
 			return problem;
-		} else if (FileKind.of(((ProjectFiles.Content) read).bytes()) ==
-				FileKind.PICTURE) {
+		}
+		FileKind kind = FileKind.of(((ProjectFiles.Content) read).bytes());
+		if (kind == FileKind.PICTURE) {
 			pictures.add(input.source());
 			return null;
+		} else if (kind == FileKind.TEXT && (input.as() ==
+				HostDirective.As.TEXT || input.as() == null && ShaderLanguage
+				.textByDefault(input.source().toString()))) {
+			return notYet(input.source());
 		}
 		return "A sound reads pictures but no passes; the block of " +
 				"samples before is se input self frame=previous";
@@ -827,11 +862,15 @@ final class PassGraph {
 
 	// Return the pass of a source that is text, null for a picture:
 	// what a file an input names is used as follows from its bytes.
-	private Node source(ProjectPath source, ProjectPath from, int line) {
+	// input is the line that names it where an input does, which can say
+	// what the file is; else it is taken as GLSL.
+	private Node source(ProjectPath source, ProjectPath from, int line,
+			HostDirective.Input input) {
+		HostDirective.As as = input != null ? input.as() : null;
 		if (source == null) {
 			return null;
-		} else if (source.toString().toLowerCase(Locale.ROOT)
-				.endsWith(".obj")) {
+		} else if (as != HostDirective.As.TEXT && source.toString()
+				.toLowerCase(Locale.ROOT).endsWith(".obj")) {
 			// Kept for models, whatever the file holds.
 			error(from, line, source + " is a model, which this version " +
 					"does not use yet; it cannot be an input");
@@ -848,15 +887,35 @@ final class PassGraph {
 		}
 		FileKind kind = FileKind.of(((ProjectFiles.Content) read).bytes());
 		if (kind == FileKind.PICTURE) {
+			// Its bytes come before what the line says of it.
+			if (as != null) {
+				error(from, line, pictureAs(as, source));
+			}
 			pictures.add(source);
 			return null;
 		} else if (kind == FileKind.OTHER) {
 			error(from, line, source + " is neither a picture (PNG, " +
 					"JPEG) nor text");
 			return null;
+		} else if (as == HostDirective.As.TEXT || input != null &&
+				as == null && ShaderLanguage.textByDefault(
+				source.toString())) {
+			error(from, line, notYet(source));
+			return null;
+		}
+		ShaderLanguage language = ShaderLanguage.of(source.toString());
+		// Also where an input that says it is GLSL has read the file.
+		if (as == null && language.refusal(source) != null) {
+			if (input != null) {
+				error(from, line, Said.of(Said.Kind.OTHER_SHADING_LANGUAGE,
+						source.toString()));
+			} else {
+				error(from, line, language.refusal(source));
+			}
+			return null;
 		}
 		boolean seen = byPath.containsKey(source);
-		Node producer = node(source, from, line);
+		Node producer = node(source, as == HostDirective.As.GLSL);
 		if (producer != null && producer.source == null) {
 			error(from, line, producer.problem);
 		} else if (producer != null && !producer.entryPoint && !seen) {
@@ -1048,7 +1107,8 @@ final class PassGraph {
 		for (ProjectPath file : said.files()) {
 			Node named = byPath.get(file);
 			String problem = named == null
-					? problem(file, ShaderLanguage.of(file.toString())) : null;
+					? shaderProblem(file, ShaderLanguage.of(file.toString()))
+					: named.language.refusal(file);
 			if (problem != null) {
 				error(said.file(), said.line(), problem);
 			} else if (named != null && named.perFrame) {
@@ -1301,6 +1361,21 @@ final class PassGraph {
 			}
 		}
 		return false;
+	}
+
+	private static String notYet(ProjectPath file) {
+		return file + " is read as text, which this version does not do " +
+				"yet; write as=glsl if it is a shader";
+	}
+
+	private static Said pictureAs(HostDirective.As as, ProjectPath file) {
+		return Said.of(as == HostDirective.As.TEXT ? Said.Kind.PICTURE_AS_TEXT
+				: Said.Kind.PICTURE_AS_GLSL, file.toString());
+	}
+
+	private void error(ProjectPath file, int line, Said said) {
+		diagnostics.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				said, file, line));
 	}
 
 	private void error(ProjectPath file, int line, String message) {

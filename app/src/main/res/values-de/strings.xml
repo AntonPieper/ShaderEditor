@@ -1286,6 +1286,10 @@
 	<string name="said_snapshot_not_copied">%1$s lässt sich nicht kopieren: %2$s</string>
 	<string name="said_snapshot_not_published">die Kopie fürs Hintergrundbild lässt sich nicht speichern</string>
 	<string name="said_snapshot_not_removed">die Kopie fürs Hintergrundbild lässt sich nicht entfernen</string>
+	<string name="said_as_values">as= ist glsl oder text</string>
+	<string name="said_picture_as_text">%1$s ist ein Bild, kein Text; entferne as=text</string>
+	<string name="said_picture_as_glsl">%1$s ist ein Bild, kein Shader; entferne as=glsl</string>
+	<string name="said_other_shading_language">%1$s ist wie eine andere Shader-Sprache benannt: schreib as=text, oder as=glsl, wenn es GLSL ist</string>
 	<string name="said_ask_no_pass">%1$s ist kein lesbarer Shader, deshalb speichert und öffnet ein Tippen hier nichts</string>
 	<string name="said_ask_size">%1$s muss in jedem Bild genau ein Pixel zeichnen, deshalb speichert und öffnet ein Tippen hier nichts; schreib darin nur #pragma se pass size=1x1</string>
 	<string name="said_no_listing">dieser Speicher kann keine Ordner auflisten</string>

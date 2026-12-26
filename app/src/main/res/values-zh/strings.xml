@@ -1230,6 +1230,10 @@
 	<string name="said_snapshot_not_copied">无法复制 %1$s：%2$s</string>
 	<string name="said_snapshot_not_published">无法保存壁纸用的副本</string>
 	<string name="said_snapshot_not_removed">无法删除壁纸用的副本</string>
+	<string name="said_as_values">as= 只能是 glsl 或 text</string>
+	<string name="said_picture_as_text">%1$s 是图片，不是文本；请删除 as=text</string>
+	<string name="said_picture_as_glsl">%1$s 是图片，不是着色器；请删除 as=glsl</string>
+	<string name="said_other_shading_language">%1$s 的名称属于另一种着色语言：请写 as=text；如果它是 GLSL，请写 as=glsl</string>
 	<string name="said_ask_no_pass">%1$s 不是可读取的着色器，因此在此点按不会保存或打开任何内容</string>
 	<string name="said_ask_size">%1$s 必须在每一帧只绘制一个像素，因此在此点按不会保存或打开任何内容；请在其中只写 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此存储无法列出文件夹内容</string>

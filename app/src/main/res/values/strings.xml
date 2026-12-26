@@ -1280,6 +1280,10 @@
 	<string name="said_snapshot_not_copied">%1$s cannot be copied: %2$s</string>
 	<string name="said_snapshot_not_published">the snapshot cannot be published</string>
 	<string name="said_snapshot_not_removed">the snapshot of the wallpaper cannot be removed</string>
+	<string name="said_as_values">as= is glsl or text</string>
+	<string name="said_picture_as_text">%1$s is a picture, not a text; remove as=text</string>
+	<string name="said_picture_as_glsl">%1$s is a picture, not a shader; remove as=glsl</string>
+	<string name="said_other_shading_language">%1$s is named as another shading language: write as=text, or as=glsl if it is GLSL</string>
 	<string name="said_ask_no_pass">%1$s is not a shader that can be read, so a tap here saves and opens nothing</string>
 	<string name="said_ask_size">%1$s must draw one pixel in every frame, so a tap here saves and opens nothing; write only #pragma se pass size=1x1 in it</string>
 	<string name="said_no_listing">this storage cannot list folders</string>

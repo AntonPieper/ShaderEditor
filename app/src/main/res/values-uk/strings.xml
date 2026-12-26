@@ -1360,6 +1360,10 @@
 	<string name="said_snapshot_not_copied">не вдається скопіювати %1$s: %2$s</string>
 	<string name="said_snapshot_not_published">не вдається зберегти копію для шпалер</string>
 	<string name="said_snapshot_not_removed">не вдається видалити копію для шпалер</string>
+	<string name="said_as_values">as= може бути glsl або text</string>
+	<string name="said_picture_as_text">%1$s — це зображення, а не текст; приберіть as=text</string>
+	<string name="said_picture_as_glsl">%1$s — це зображення, а не шейдер; приберіть as=glsl</string>
+	<string name="said_other_shading_language">%1$s названо як файл іншою мовою шейдерів: напишіть as=text або as=glsl, якщо це GLSL</string>
 	<string name="said_ask_no_pass">%1$s не є шейдером, який можна прочитати, тому дотик тут нічого не зберігає й не відкриває</string>
 	<string name="said_ask_size">%1$s має малювати один піксель у кожному кадрі, тому дотик тут нічого не зберігає й не відкриває; напишіть у ньому лише #pragma se pass size=1x1</string>
 	<string name="said_no_listing">це сховище не вміє показувати вміст папок</string>

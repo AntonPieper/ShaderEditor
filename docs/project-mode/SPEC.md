@@ -10,11 +10,11 @@ Status: proposed implementation contract. MUST, MUST NOT, and SHOULD describe re
 | Root | The top folder the app may read: its own storage, or a folder Android granted. It bounds every path. It is no concept for the user, who sees an open file and the project around it. |
 | Library | A folder whose code projects include, each from its own copy in `lib/<name>/` (section 8.1). |
 | Running shader | The one text file whose output is shown. Also called the entry. |
-| Pass file | A text file compiled as its own program: the running shader, or any text file named by an input. |
+| Pass file | A text file compiled as its own program: the running shader, or a text file that an input takes as a shader (2.1). |
 | Include file | A file pulled into a pass file by `#include`, beside it or from a library. |
 | Kind | What a file is, read from its bytes: a picture, text, or other (section 2.1). |
 | Role | What a file does in a build: running shader, pass, texture, include. It comes from how the file is referenced, never from its name, its folder or a guess at its content (section 2.1). |
-| Language | What a text file is written in. It comes from the file's name through one table; GLSL where the table says nothing (section 2.1). |
+| Language | What a text file is written in. The place that names the file says it, an input with `as=`; where it does not, the file's name does through one table, GLSL where the table says nothing (section 2.1). |
 | Input | A texture a shader reads: an image, a pass output, or an engine sampler. In GLSL it is a sampler uniform. |
 | Host directive | A line that carries `se ...` for ShaderEditor, in GLSL a `#pragma se ...` line. ShaderEditor consumes it; the compiler never sees it. |
 
@@ -32,7 +32,7 @@ An optional UTF-8 `shader-project.json` in a folder supports exactly:
 }
 ```
 
-All fields are optional. `projectVersion` and `entry` default to the values shown, `libraries` to none; what it says is in section 8.1. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, a non-string entry, or a `libraries` that is not an object are errors. The first library that is not written as section 8.1 says is a warning on its line, whatever JSON value it has, every such library is left out, and the rest of the manifest stays in force. The warning is told with the build of a shader of that manifest's project, wherever the project lies, and no other folder's is. Entry resolves relative to the folder that holds the manifest and may name any file, whatever it is called; what the file must be is decided when it runs (section 2.1).
+All fields are optional. `projectVersion` and `entry` default to the values shown, `libraries` to none; what it says is in section 8.1. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, a non-string entry, or a `libraries` that is not an object are errors. The first library that is not written as section 8.1 says is a warning on its line, whatever JSON value it has, every such library is left out, and the rest of the manifest stays in force. The warning is told with the build of a shader of that manifest's project, wherever the project lies, and no other folder's is. Entry resolves relative to the folder that holds the manifest and may name any file, whatever it is called; it is run as GLSL, whatever its ending, but for the endings of other shading languages, and whether it can run is decided then (section 2.1).
 
 A folder with a `main.frag` needs no manifest to be a project. The manifest exists to make another file than `main.frag` the portable default, and to say where the libraries in `lib/` come from.
 
@@ -77,7 +77,7 @@ An unreachable source file is not compiled; a broken experiment does not prevent
 
 ### 2.1 What a file is: kind, role and language
 
-Three questions are asked of a file, and each has one answer from one place. A file's name answers only the third.
+Three questions are asked of a file, and each has one answer from one place. A file's name plays a part only in the third, and there only as the default.
 
 **Kind comes from the bytes.** A file is a *picture* when it starts with the signature of a supported image format, *text* when its bytes are valid UTF-8 within the size limit of a text file, and *other* in every remaining case. The signatures are one small table; adding a format is adding a row:
 
@@ -91,28 +91,33 @@ The signature is looked at first, so a picture is never text. The name plays no 
 **Role comes from references.** Nothing is a shader, a texture or an include because of what it is called or where it lies:
 
 - The running shader is the file the rule of section 1 selects.
-- A file named by an input (`#pragma se input "..."`, or `initial="..."` of an output) is a texture when it is a picture and a pass when it is text. Anything else is an error on that line: `data.bin is neither a picture (PNG, JPEG) nor text`.
+- A file named by an input (`#pragma se input "..."`) is a texture when it is a picture; a text file is a shader, a pass, or a text, as the line or else its name says (below). `initial="..."` of an output takes a picture or a pass. Anything else is an error on that line: `data.bin is neither a picture (PNG, JPEG) nor text`.
 - An include is whatever `#include` names; it must be text.
 
 A pass must have an entry point, which in GLSL is a function `main`: an input that names a text file whose source, with its includes, never mentions `main` is an error on the input line that names the file, `lib/noise.glsl defines no main, so it cannot be an input; include it instead`, because nothing could be drawn and the driver's message would point at no line of the user's. The same holds for the running shader, reported on the file. Text that mentions `main` is left to the compiler, which is the only judge of whether it defines one.
 
 Options are checked against the kind once it is known: `frame=` on a picture, `mipmap=` on a camera, and a sampler type the source cannot be read as (section 3.1) are errors on the input line.
 
-**Language comes from the name, through one table.** A text file's language is looked up by its name; GLSL is the language of every text file the table does not list. The table has one language that runs today:
+**Whether a text file is a shader or a text is said where it is used.** The content never decides it; what is in a file only makes errors. A picture stays a picture whatever a line says of it, since kind comes first.
+
+1. The running shader (Run this file, the manifest's `entry`, `main.frag`), `#include`, `initial=`, `se sound`, `se ask`, `se loop`, `size=` and `where=` take GLSL, whatever the file is called.
+2. Only an input can mean two things, so it takes `as=glsl` or `as=text`. `as=` is nothing else, and it says what a file is: beside `microphone`, `sound` or no source at all it is an error, and so it is on a picture, `noise.png is a picture, not a text; remove as=text`.
+3. Without `as=` the name gives an input its default: `.txt`, `.md`, `.markdown`, `.json` and `.csv` are read as text, anything else is a shader. Reading a text is not there yet: such an input is an error that says so.
+4. Which language a name says, for the editor and for what follows, is one table:
 
 | The name ends in | Language |
 | --- | --- |
 | `.frag`, `.glsl`, `.fs`, `.fsh` | GLSL |
 | `.wgsl`, `.agsl`, `.sksl`, `.hlsl`, `.slang` | another shading language, which v1 does not run |
-| `.json` | JSON, which is no shader |
-| `.md`, `.markdown` | Markdown, which is no shader |
+| `.json` | JSON |
+| `.md`, `.markdown` | Markdown |
 | anything else | GLSL |
 
-The names other shading languages are known by are reserved, so that a file so named never means GLSL. As the running shader, as a pass or as an include, such a text file is an error that says so and how to fix it: `fx/blur.wgsl is named as a shader in another language than GLSL, which ShaderEditor does not run; rename it if it is GLSL`. Run this file is not offered on it. It is still text: it can be browsed, edited and shared, and a picture with such a name is a picture, because kind comes first. A text file named as JSON or Markdown is refused the same way, `data.json is named as JSON, which is not a shader; rename it if it is GLSL`. This is what lets a later version add a row for such a language without a new `projectVersion` (section 1): no project that is valid today changes its meaning.
+The names other shading languages are known by are reserved: they have no default. An input must say `as=`, or it is the error `fx/blur.wgsl is named as another shading language: write as=text, or as=glsl if it is GLSL`; a place that runs or draws such a file refuses it, `fx/blur.wgsl is named as a shader in another language than GLSL, which ShaderEditor does not run; rename it if it is GLSL`. `#include` takes it, since included text is in the language of the file that includes it. It is still text: it can be browsed, edited and shared. So no line that is valid today changes its meaning when a later version runs such a language (section 1); `as=glsl` will go on saying GLSL.
 
 One more name is kept for a later version, for the same reason: a file named `.obj` that an input or `initial` names is an error at that line (`fish.obj is a model, which this version does not use yet; it cannot be an input`), whatever it holds or whether it exists; an `.obj` nothing names is a file like any other. A `.vert` beside a pass is its vertex shader (section 5); one that no pass of the build stands beside or names is a file like any other. Whether `X.vert` is beside `X.frag` is looked up without reading it, so a pass without one does not depend on that name.
 
-This table is the only place where the ending of a file name has meaning, and it is consulted only for text. Endings are compared without regard to case; path lookup stays case-sensitive (section 2). The endings of shading languages are also what the app offers itself for when another app opens a file, and what the folder list may use as a hint. The editor colours, completes and indents a file as the table's language says: GLSL as GLSL, JSON as JSON, and Markdown and the shading languages v1 does not run as plain text, never as GLSL.
+This table and the defaults of rule 3 are the only places where the ending of a file name has meaning, and they are consulted only for text. Endings are compared without regard to case; path lookup stays case-sensitive (section 2). The endings of shading languages are also what the app offers itself for when another app opens a file, and what the folder list may use as a hint. The editor colours, completes and indents a file as the table's language says: GLSL as GLSL, JSON as JSON, and Markdown and the shading languages v1 does not run as plain text, never as GLSL.
 
 **Names by convention.** None of this is enforced: a fragment shader that runs or is a pass is named `*.frag`, and code meant to be included is named `*.glsl`. The default name, the examples, the converter and the New sheet follow it. It matches what the common tools do: `.frag` is the stage extension of the Khronos tools and of most editors, and `.glsl` is what shader libraries use for files without a stage.
 
@@ -172,6 +177,7 @@ input-directive := #pragma se input [quoted-path | word] [input-option ...]
 word            := self | microphone | sound
 input-option    := frame=current|previous
                  | output=NAME
+                 | as=glsl|text
                  | filter=nearest|linear
                  | min=nearest|linear
                  | mag=nearest|linear
@@ -193,7 +199,7 @@ The variable name appears only in the GLSL declaration. Named-target syntax, `se
 
 ### 3.2 Sources
 
-A quoted path that names a picture supplies an image texture. A quoted path that names text supplies that file's default pass output (section 2.1). A shader output defaults to the current frame. `frame=previous` selects its previous completed frame. The `frame` key is invalid for images and where no source is said.
+A quoted path that names a picture supplies an image texture. A quoted path that names a text file which is a shader supplies that file's default pass output (section 2.1). A shader output defaults to the current frame. `frame=previous` selects its previous completed frame. The `frame` key is invalid for images and where no source is said.
 
 **The pass itself.** `#pragma se input self frame=previous` reads its picture before; `self` alone, or `self frame=current`, what its run just before drew in this frame, black in the first run (section 5), so in a pass that runs once it is an error that says to write `frame=previous`. In a `.vert` `self` is the pass the file belongs to, in a sound its block before. The sampler's name is the author's. There is one way to say it: a file that names itself by its path is an error at its line, `life.frag reads itself by its name: write se input self frame=previous`, with the button of section 5 that writes the project's files anew. So a file can be renamed or copied and still reads itself.
 
