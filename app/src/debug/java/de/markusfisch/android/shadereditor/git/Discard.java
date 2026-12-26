@@ -30,7 +30,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 import java.util.Set;
@@ -74,6 +73,10 @@ final class Discard {
 
 	private static final String META = "meta";
 	private static final String CONTENT = "content";
+	// What the discard left at the path and at the one before a rename.
+	private static final String LEFT = "left";
+	// The record before, until the one that takes its place has done it.
+	private static final String BEFORE = ".before";
 	// Names what isLeftover leaves out of the changes.
 	private static final String TEMPORARY = ".shadereditor-";
 
@@ -159,21 +162,41 @@ final class Discard {
 			}
 			Kept kept = new Kept(repositoryPath, change.path(), change.from(),
 					change.kind());
-			keep(store, kept, shown.on() != null ? file : null);
-			// What is kept is what was shown, and still there.
-			File content = new File(store, CONTENT);
-			if (shown.on() != null && (!shown.on().equals(id(content)) ||
-					!shown.on().equals(id(file)))) {
-				forget(store);
-				throw new Repo.Failure(Repo.Problem.CHANGED, null);
-			}
-			switch (change.kind()) {
-				case CHANGED, DELETED -> checkout(repository, head,
-						change.path());
-				case NEW -> Files.delete(file.toPath());
-				case RENAMED -> {
-					checkout(repository, head, change.from());
-					Files.delete(file.toPath());
+			// The record before stays where this one does nothing.
+			aside(store);
+			boolean done = false;
+			try {
+				keep(store, kept, shown.on() != null ? file : null);
+				// What is kept is what was shown, and still there.
+				if (shown.on() != null && (!shown.on().equals(
+						id(new File(store, CONTENT))) ||
+						!shown.on().equals(id(file)))) {
+					throw new Repo.Failure(Repo.Problem.CHANGED, null);
+				}
+				switch (change.kind()) {
+					case CHANGED, DELETED -> checkout(repository, head,
+							change.path());
+					case NEW -> Files.delete(file.toPath());
+					case RENAMED -> {
+						checkout(repository, head, change.from());
+						Files.delete(file.toPath());
+					}
+				}
+				done = true;
+				write((name(id(file)) + "\0" + (change.from() != null
+						? name(id(new File(folder, change.from())))
+						: "")).getBytes(StandardCharsets.UTF_8),
+						new File(store, LEFT));
+			} finally {
+				// Done in part, this record is what brings it back.
+				if (!done && Objects.equals(id(file), shown.on()) &&
+						(change.from() == null || !exists(new File(folder,
+								change.from())))) {
+					back(store);
+				} else {
+					for (String part : new String[]{META, CONTENT, LEFT}) {
+						new File(store, part + BEFORE).delete();
+					}
 				}
 			}
 			return kept;
@@ -238,15 +261,17 @@ final class Discard {
 			forget(store);
 			return;
 		}
-		// As the last commit has it: not among the changes.
-		for (Changes.Change change : Changes.look(folder, Set.of())
-				.files()) {
-			if (change.path().equals(kept.path()) ||
-					change.path().equals(kept.from()) ||
-					change.from() != null &&
-							(change.from().equals(kept.path()) ||
-									change.from().equals(kept.from()))) {
-				throw new Repo.Failure(Repo.Problem.CHANGED, null);
+		if (!isAsLeft(folder, kept, store)) {
+			// As the last commit has it: not among the changes.
+			for (Changes.Change change : Changes.look(folder, Set.of())
+					.files()) {
+				if (change.path().equals(kept.path()) ||
+						change.path().equals(kept.from()) ||
+						change.from() != null &&
+								(change.from().equals(kept.path()) ||
+										change.from().equals(kept.from()))) {
+					throw new Repo.Failure(Repo.Problem.CHANGED, null);
+				}
 			}
 		}
 		File file = new File(folder, kept.path());
@@ -272,15 +297,53 @@ final class Discard {
 		}
 	}
 
+	// Whether the folder holds what the discard left, which Git may list
+	// as changed all the same, as a file committed with other line ends.
+	private static boolean isAsLeft(File folder, Kept kept, File store)
+			throws Repo.Failure {
+		try {
+			String[] left = new String(Files.readAllBytes(
+					new File(store, LEFT).toPath()), StandardCharsets.UTF_8)
+					.split("\0", -1);
+			return left.length == 2 &&
+					left[0].equals(name(id(new File(folder, kept.path())))) &&
+					(kept.from() == null || left[1].equals(
+							name(id(new File(folder, kept.from())))));
+		} catch (NoSuchFileException e) {
+			// Ended before it was written.
+			return false;
+		} catch (IOException e) {
+			throw Repo.local(e);
+		}
+	}
+
+	private static String name(@Nullable ObjectId id) {
+		return id != null ? id.name() : "";
+	}
+
 	static void forget(File store) {
 		new File(store, META).delete();
 		new File(store, CONTENT).delete();
+		new File(store, LEFT).delete();
+	}
+
+	private static void aside(File store) {
+		for (String part : new String[]{META, CONTENT, LEFT}) {
+			new File(store, part + BEFORE).delete();
+			new File(store, part).renameTo(new File(store, part + BEFORE));
+		}
+	}
+
+	private static void back(File store) {
+		forget(store);
+		for (String part : new String[]{CONTENT, LEFT, META}) {
+			new File(store, part + BEFORE).renameTo(new File(store, part));
+		}
 	}
 
 	// The content first, and what says it is there last.
 	private static void keep(File store, Kept kept, @Nullable File file)
 			throws IOException {
-		forget(store);
 		store.mkdirs();
 		if (file != null) {
 			Files.copy(file.toPath(), new File(store, CONTENT).toPath(),

@@ -281,6 +281,41 @@ public class DiscardTest {
 		assertEquals("new", text("a\nb.frag"));
 	}
 
+	// Committed with CRLF under "text": listed as changed even as checked
+	// out.
+	@Test
+	public void undoOfAFileThatStaysListed() throws Exception {
+		write("Sun.frag", "one\r\ntwo\r\n");
+		commit("crlf");
+		write(".gitattributes", "*.frag text\n");
+		commit("attributes");
+		write("Sun.frag", "mine\r\n");
+		Discard.Kept kept = discard(read("Sun.frag"));
+		Discard.undo(library, kept, store);
+		assertEquals("mine\r\n", text("Sun.frag"));
+	}
+
+	@Test
+	public void aDiscardThatFailsKeepsTheOneBefore() throws Exception {
+		write("Sun.frag", "mine");
+		Discard.Kept first = discard(read("Sun.frag"));
+		write("Other.frag", "changed");
+		Discard.Shown shown = read("Other.frag");
+		String blob = git.getRepository().resolve("HEAD:Other.frag").name();
+		assertTrue(new File(folder, ".git/objects/" + blob.substring(0, 2) +
+				"/" + blob.substring(2)).delete());
+		try {
+			discard(shown);
+			fail("done");
+		} catch (Repo.Failure e) {
+			// The object is gone.
+		}
+		assertEquals("changed", text("Other.frag"));
+		assertEquals(first, Discard.kept(store));
+		Discard.undo(library, first, store);
+		assertEquals("mine", text("Sun.frag"));
+	}
+
 	private interface Refused {
 		void run() throws Exception;
 	}

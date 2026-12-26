@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.git;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -275,6 +276,44 @@ public class DiffPageTest {
 		write("Sun.frag", BEFORE);
 		press();
 		until("back", () -> readNow("Sun.frag").equals(AFTER));
+	}
+
+	@Test
+	public void commitRightAfterTheLastDiscardSaysThereIsNothing()
+			throws Exception {
+		write("Sun.frag", AFTER);
+		start();
+		openRow(0);
+		action().performClick();
+		until("the sheet went", () -> git.commit.dialog == null);
+		git.commit.start("sky");
+		until("said", () -> shows(activity.getWindow().getDecorView(),
+				"Nothing to commit"));
+	}
+
+	@Test
+	public void aDeletedFileWithUnsavedTextIsNotOpened() throws Exception {
+		boolean[] loaded = {false};
+		ProjectPath sun = ProjectPath.of("sky/Sun.frag");
+		project.load(sun, BEFORE.length(), problem -> loaded[0] = true);
+		until("the file loaded", () -> loaded[0]);
+		project.document(sun).replace(0, 0, Text.of("// warm\n"));
+		Files.delete(new File(here, "Sun.frag").toPath());
+		start();
+		assertFalse(open(0).isClickable());
+		assertFalse(new File(here, "Sun.frag").exists());
+	}
+
+	@Test
+	public void aLineOfTwentyThousandCharactersIsDrawn() throws Exception {
+		write("Sun.frag", "a".repeat(20_000) + "\n");
+		start();
+		openRow(0);
+		View row = row(list().getAdapter().getCount() - 1);
+		row.measure(View.MeasureSpec.makeMeasureSpec(1080,
+				View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+		assertEquals(20_000, text(row, R.id.git_code).length());
+		assertTrue(row.getMeasuredHeight() > 100);
 	}
 
 	@Test

@@ -44,7 +44,7 @@ final class CommitSheet {
 	}
 
 	private record Read(Changes.Look look, Changes.Author author,
-			String draft, boolean finished, boolean discarded) {
+			String draft, boolean finished) {
 	}
 
 	// A commit being prepared or made.
@@ -61,6 +61,8 @@ final class CommitSheet {
 		int shown = PAGE;
 		// The file whose lines open once it is saved.
 		String opens;
+		// Read again after a discard, which says itself what went.
+		boolean quiet;
 		volatile String message = "";
 		String name = "";
 		String mail = "";
@@ -172,14 +174,13 @@ final class CommitSheet {
 
 	private void look(Committing commit, String problem) {
 		File folder = new File(git.library, commit.path);
-		File store = git.discarded.store();
 		git.unsaved(commit.path, unsaved ->
 				git.projects.<Object>onLibrary(files -> {
 					try {
 						boolean finished = Repo.finish(folder);
 						return new Read(Changes.look(folder, unsaved),
 								Changes.author(), Changes.draft(folder),
-								finished, Discard.kept(store) != null);
+								finished);
 					} catch (Repo.Failure e) {
 						return e;
 					}
@@ -242,7 +243,7 @@ final class CommitSheet {
 		commit.problem = problem;
 		if (commit.rows.isEmpty()) {
 			// The last change went by a discard, which says so itself.
-			end(commit, read.discarded()
+			end(commit, commit.quiet
 					? null
 					: git.activity.getString(R.string.git_nothing_to_commit));
 		} else if (on != null) {
@@ -266,6 +267,7 @@ final class CommitSheet {
 	/** Look anew, where files changed beside the sheet. */
 	void refresh() {
 		if (committing != null && !committing.busy) {
+			committing.quiet = true;
 			read(committing, null);
 		}
 	}
@@ -512,6 +514,12 @@ final class CommitSheet {
 			update(commit);
 		});
 		View open = view.findViewById(R.id.git_open);
+		// Its unsaved text would be saved first, which brings the file
+		// back: only Save does that.
+		boolean opens = !row.unsaved() || change == null ||
+				change.kind() != Changes.Kind.DELETED;
+		view.findViewById(R.id.git_chevron).setVisibility(opens
+				? View.VISIBLE : View.INVISIBLE);
 		open.setContentDescription(name + ", " + state);
 		ViewCompat.replaceAccessibilityAction(open,
 				AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -530,6 +538,8 @@ final class CommitSheet {
 				git.diff.open(commit.path, change);
 			}
 		});
+		open.setClickable(opens);
+		open.setFocusable(opens);
 		TextView says = view.findViewById(R.id.git_state);
 		says.setText(state);
 		says.setTextColor(git.activity.getColor(row.unsaved()
