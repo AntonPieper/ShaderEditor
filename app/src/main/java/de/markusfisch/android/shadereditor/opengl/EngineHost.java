@@ -94,6 +94,11 @@ public interface EngineHost {
 		return 0;
 	}
 
+	// Whether the picture is drawn as a live wallpaper.
+	default boolean isWallpaper() {
+		return false;
+	}
+
 	// The frames the screen shows a second.
 	default float refreshRate() {
 		return 60f;

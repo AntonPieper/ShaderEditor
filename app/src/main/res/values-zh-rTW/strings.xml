@@ -172,6 +172,9 @@
 	<string name="daytime">時、分、秒</string>
 	<string name="start_random">載入時生成的 0.0 到 1.0 之間的隨機值</string>
 	<string name="can_save">此處能否儲存和開啟狀態：1 或 0</string>
+	<string name="screen_in_pixels">整個畫面的像素尺寸，在較小的通道中也一樣</string>
+	<string name="screen_turn">螢幕旋轉了幾個直角：0 到 3</string>
+	<string name="is_wallpaper">著色器是否作為動態桌布執行：1 或 0</string>
 	<string name="media_volume_level">媒體音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麥克風輸入振幅 (0.0 到 1.0)</string>
 	<string name="sound_sample">在聲音著色器中是所繪區塊的第一個取樣，在畫面中是此刻聽到的取樣</string>
@@ -863,11 +866,16 @@
 	<string name="sound_turn_off">關閉聲音</string>
 	<string name="state_on">開啟</string>
 	<string name="state_off">關閉</string>
+	<string name="sound_on">聲音開</string>
+	<string name="sound_off">聲音關</string>
+	<string name="sound_no_volume">音量 0</string>
+	<string name="sound_offer_hide">隱藏</string>
 	<string name="sound_off_app">聲音已關閉：其他應用程式正在播放</string>
 	<string name="sound_off_headphones">聲音已關閉：耳機已拔除</string>
 	<string name="sound_off_failed">聲音已關閉：手機目前無法播放</string>
 	<string name="sound_volume_zero">媒體音量為 0</string>
 	<string name="turn_on">開啟</string>
+	<string name="turn_off">關閉</string>
 	<string name="tuning_building">正在編譯</string>
 	<string name="fix_add_uniform_name">新增 uniform %1$s</string>
 	<string name="fix_add_uniform_short">新增 uniform</string>
@@ -1259,7 +1267,7 @@
 	<string name="said_playback_not_here">%1$s 讀到靜音：這裡無法讀取裝置正在播放的聲音</string>
 	<string name="said_keep_size">要保留的內容在每個螢幕上必須一樣大：請給它的通道寫上 size=寬x高</string>
 	<string name="said_keep_large">這個通道要保留 %1$s MB，最多只能保留 %2$s MB；請把它改小</string>
-	<string name="said_keep_no_history">keep=yes 不起作用，因為沒有程式碼讀取 %1$s 的上一個影格；請用 frame=previous 讀取它，或刪除 keep=yes</string>
+	<string name="said_keep_no_history">keep= 不起作用，因為沒有程式碼讀取 %1$s 的上一個影格；請用 frame=previous 讀取它，或刪除 keep=</string>
 	<string name="said_keep_damaged">這個著色器保留的內容有一部分已損壞，這部分會重新開始</string>
 	<string name="said_keep_not_read">現在讀不出這個著色器保留的內容，所以它重新開始，這次不保留任何內容</string>
 	<string name="said_keep_not_written">這個著色器要保留的內容寫不進去，手機可能已滿；應用程式結束後這些內容就會遺失</string>
@@ -1578,6 +1586,7 @@
 	<string name="said_unknown_key">#pragma se %2$s 不認識鍵 \'%1$s\'，可用：%3$s</string>
 	<string name="said_repeated_key">鍵 %1$s 重複，只需寫一次</string>
 	<string name="said_bad_choice">%1$s=%2$s 無效，請用 %1$s=%3$s</string>
+	<string name="said_bad_keep">keep=%1$s 無效，請使用 keep=yes 或 keep=shared</string>
 	<string name="said_bad_wrap">wrap=%1$s 無效，請用 wrap=MODE 或 wrap=MODE,MODE，MODE 為 %2$s</string>
 	<string name="said_write_path">路徑 %1$s 無效，請用雙引號書寫，例如 \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se 不能用 \\ 續行，請寫在一行內</string>
@@ -1776,4 +1785,14 @@
 	<string name="write_code">程式碼</string>
 	<string name="description_beside">說明在此期間已被修改。你寫的內容已加在它上方。</string>
 	<string name="readme_beside">README 在此期間已被修改。你寫的內容已加到末尾。</string>
+	<string name="value">值</string>
+	<string name="value_none">%1$s 在此處沒有值</string>
+	<string name="value_not_reached">%1$s：此頂點未執行到這裡</string>
+	<string name="value_not_reached_pixel">%1$s：此像素未執行到這裡，或已被捨棄</string>
+	<string name="value_last">共執行 %1$s 次，此為最後一次</string>
+	<string name="value_pixel">像素 %1$s, %2$s（從左下角起）</string>
+	<string name="value_old">查看值需要 #version 300 es</string>
+	<string name="value_all">所有頂點：%1$s</string>
+	<string name="value_range">%1$s 至 %2$s</string>
+	<string name="a11y_value_of">%1$s 的值</string>
 </resources>

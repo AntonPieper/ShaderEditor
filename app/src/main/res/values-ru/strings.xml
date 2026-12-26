@@ -180,6 +180,9 @@
 	<string name="daytime">Часы, минуты и секунды</string>
 	<string name="start_random">Случайное число от 0.0 до 1.0, задаётся при запуске</string>
 	<string name="can_save">Можно ли здесь сохранять и открывать состояния: 1 или 0</string>
+	<string name="screen_in_pixels">Размер всего изображения в пикселях, и в меньшем проходе тоже</string>
+	<string name="screen_turn">Как повёрнут экран: от 0 до 3 четвертей оборота</string>
+	<string name="is_wallpaper">Работает ли шейдер как живые обои: 1 или 0</string>
 	<string name="media_volume_level">Громкость мультимедиа от 0.0 до 1.0</string>
 	<string name="microphone_amplitude">Амплитуда сигнала микрофона от 0.0 до 1.0</string>
 	<string name="sound_sample">В звуке первый отсчёт рисуемого блока, в картинке тот, что слышен сейчас</string>
@@ -951,11 +954,16 @@
 	<string name="sound_turn_off">Выключить звук</string>
 	<string name="state_on">Включено</string>
 	<string name="state_off">Выключено</string>
+	<string name="sound_on">Звук вкл.</string>
+	<string name="sound_off">Звук выкл.</string>
+	<string name="sound_no_volume">Громкость 0</string>
+	<string name="sound_offer_hide">Скрыть</string>
 	<string name="sound_off_app">Звук выключен: играет другое приложение</string>
 	<string name="sound_off_headphones">Звук выключен: наушники отключены</string>
 	<string name="sound_off_failed">Звук выключен: телефон сейчас не может его воспроизвести</string>
 	<string name="sound_volume_zero">Громкость мультимедиа: 0</string>
 	<string name="turn_on">Включить</string>
+	<string name="turn_off">Выключить</string>
 	<string name="tuning_building">Сборка</string>
 	<string name="fix_add_uniform_name">Добавить uniform %1$s</string>
 	<string name="fix_add_uniform_short">Добавить uniform</string>
@@ -1389,7 +1397,7 @@
 	<string name="said_playback_not_here">%1$s читает тишину: то, что воспроизводит устройство, здесь прочитать нельзя</string>
 	<string name="said_keep_size">То, что сохраняется, должно быть одного размера на любом экране: задайте проходу size=ШИРИНАxВЫСОТА</string>
 	<string name="said_keep_large">Этот проход сохранял бы %1$s МБ, а можно не больше %2$s; уменьшите его</string>
-	<string name="said_keep_no_history">keep=yes ничего не даёт, потому что никто не читает предыдущий кадр %1$s; прочитайте его с frame=previous или уберите keep=yes</string>
+	<string name="said_keep_no_history">keep= ничего не даёт, потому что никто не читает предыдущий кадр %1$s; прочитайте его с frame=previous или уберите keep=</string>
 	<string name="said_keep_damaged">Часть того, что сохранил этот шейдер, повреждена и начинается заново</string>
 	<string name="said_keep_not_read">То, что сохранил этот шейдер, сейчас не прочитать; он начинает заново и в этот раз ничего не сохраняет</string>
 	<string name="said_keep_not_written">То, что сохраняет этот шейдер, не удаётся записать: возможно, на телефоне нет места; оно пропадёт, когда приложение закроется</string>
@@ -1708,6 +1716,7 @@
 	<string name="said_unknown_key">Неизвестный ключ \'%1$s\' для #pragma se %2$s, используйте один из %3$s</string>
 	<string name="said_repeated_key">Ключ %1$s повторяется, напишите его один раз</string>
 	<string name="said_bad_choice">Недопустимое %1$s=%2$s, используйте %1$s=%3$s</string>
+	<string name="said_bad_keep">Недопустимо: keep=%1$s, используйте keep=yes или keep=shared</string>
 	<string name="said_bad_wrap">Недопустимое wrap=%1$s, используйте wrap=MODE или wrap=MODE,MODE, где MODE: %2$s</string>
 	<string name="said_write_path">Недопустимый путь %1$s, напишите в двойных кавычках, например \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se нельзя переносить через \\, напишите директиву в одну строку</string>
@@ -1906,4 +1915,14 @@
 	<string name="write_code">Код</string>
 	<string name="description_beside">Описание тем временем изменилось. Ваше добавлено над ним.</string>
 	<string name="readme_beside">README тем временем изменился. Ваш текст добавлен в конец.</string>
+	<string name="value">Значение</string>
+	<string name="value_none">У %1$s здесь нет значения</string>
+	<string name="value_not_reached">%1$s: для этой вершины не выполняется</string>
+	<string name="value_not_reached_pixel">%1$s: для этого пикселя не выполняется, или он отброшен</string>
+	<string name="value_last">Последнее из %1$s выполнений</string>
+	<string name="value_pixel">Пиксель %1$s, %2$s от левого нижнего угла</string>
+	<string name="value_old">Для значений нужен #version 300 es</string>
+	<string name="value_all">Все вершины: %1$s</string>
+	<string name="value_range">от %1$s до %2$s</string>
+	<string name="a11y_value_of">Значение %1$s</string>
 </resources>

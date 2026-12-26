@@ -1,6 +1,3 @@
 No sound arrives.
-Play music, or tap Adjust:
-it can hear the microphone
-or what the phone plays.
-Both need the permission
-for the microphone.
+Play music, and allow
+the microphone.

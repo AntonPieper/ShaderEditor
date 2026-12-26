@@ -125,7 +125,7 @@ public final class SignInsFragment extends Fragment {
 									login.since, DateUtils.FORMAT_SHOW_DATE))
 							: getString(R.string.git_password_of, login.user),
 					forge, R.string.git_sign_out, () -> ask(
-							getString(R.string.git_sign_out_title, forge),
+							getString(R.string.git_sign_out_title),
 							getString(token ? R.string.git_sign_out_token
 									: R.string.git_sign_out_password, forge),
 							R.string.git_sign_out,
@@ -145,8 +145,8 @@ public final class SignInsFragment extends Fragment {
 					? place.substring("git@".length()) : place);
 			row("key " + repository, name, forge, name + ", " + forge,
 					R.string.delete, () -> ask(
-					getString(R.string.git_delete_key_title, name),
-					getString(R.string.git_delete_key_message, forge),
+					getString(R.string.git_delete_key_title),
+					getString(R.string.git_delete_key_message, name, forge),
 					R.string.delete, () -> {
 						try {
 							PhoneKey.delete(repository);

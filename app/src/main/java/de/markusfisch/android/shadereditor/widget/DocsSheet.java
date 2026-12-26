@@ -215,7 +215,8 @@ public final class DocsSheet {
 
 	// Each where it is not null.
 	public void setActions(@Nullable String goTo, @Nullable Runnable onGoTo,
-			@Nullable Runnable uses, @Nullable Runnable rename) {
+			@Nullable Runnable uses, @Nullable Runnable rename,
+			@Nullable Runnable value) {
 		View row = view.findViewById(R.id.docs_actions);
 		Runnable go = goTo != null ? onGoTo : null;
 		TextView button = row.findViewById(R.id.docs_go_to);
@@ -223,8 +224,9 @@ public final class DocsSheet {
 		bind(button, go);
 		bind(row.findViewById(R.id.docs_uses), uses);
 		bind(row.findViewById(R.id.docs_rename), rename);
-		row.setVisibility(go != null || uses != null ||
-				rename != null ? View.VISIBLE : View.GONE);
+		bind(row.findViewById(R.id.docs_value), value);
+		row.setVisibility(go != null || uses != null || rename != null ||
+				value != null ? View.VISIBLE : View.GONE);
 	}
 
 	private void bind(@NonNull View button, @Nullable Runnable action) {

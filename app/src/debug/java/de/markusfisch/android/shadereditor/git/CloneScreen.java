@@ -11,8 +11,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
-import androidx.savedstate.SavedStateRegistry;
-import androidx.savedstate.SavedStateRegistryOwner;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
@@ -53,9 +51,6 @@ final class CloneScreen {
 
 	// What runs belongs to the process, so it goes on over a new screen.
 	private static Cloning cloning;
-	// Whether a screen of this process was there before: what it had
-	// saved is older than cloning, then.
-	private static boolean begun;
 
 	private final DrawerGit git;
 	private androidx.appcompat.app.AlertDialog dialog;
@@ -65,21 +60,13 @@ final class CloneScreen {
 
 	CloneScreen(DrawerGit git) {
 		this.git = git;
-		if (!(git.activity instanceof SavedStateRegistryOwner owner)) {
-			return;
-		}
-		// Adding a key leads into the browser, behind which Android may end
-		// the process: what was typed is there again after it.
-		SavedStateRegistry saved = owner.getSavedStateRegistry();
-		Bundle typed = saved.consumeRestoredStateForKey(STATE);
-		if (!begun && typed != null && typed.containsKey(ADDRESS)) {
-			cloning = new Cloning();
-			cloning.address = typed.getString(ADDRESS);
-			cloning.folder = typed.getString(FOLDER);
-		}
-		begun = true;
-		saved.unregisterSavedStateProvider(STATE);
-		saved.registerSavedStateProvider(STATE, () -> {
+		git.keep(STATE, typed -> {
+			if (typed.containsKey(ADDRESS)) {
+				cloning = new Cloning();
+				cloning.address = typed.getString(ADDRESS);
+				cloning.folder = typed.getString(FOLDER);
+			}
+		}, () -> {
 			Bundle state = new Bundle();
 			if (cloning != null) {
 				String address = Address.toSave(cloning.address);
@@ -91,6 +78,28 @@ final class CloneScreen {
 			}
 			return state;
 		});
+	}
+
+	// Goes on with the clone there is; in another process from url, as what
+	// was typed is saved only as far as no token may be in it.
+	static AccessScreen.Then again(String url) {
+		return (git, typed, key) -> {
+			Cloning clone = cloning;
+			if (clone == null) {
+				return;
+			}
+			if (url != null) {
+				if (clone.folder.equals(Address.folderOf(clone.address))) {
+					clone.folder = Address.folderOf(url);
+				}
+				clone.address = url;
+			}
+			clone.given = typed;
+			if (key) {
+				clone.address = overSsh(clone);
+			}
+			git.clone.start(clone);
+		};
 	}
 
 	// The clone dialog of the screen that shows, or null.
@@ -262,8 +271,8 @@ final class CloneScreen {
 		running = LayoutInflater.from(git.activity).inflate(
 				R.layout.dialog_git_progress, null);
 		dialog = new MaterialAlertDialogBuilder(git.activity)
-				.setTitle(git.activity.getString(R.string.git_cloning,
-						clone.folder.trim()))
+				.setTitle(R.string.git_cloning)
+				.setMessage(clone.folder.trim())
 				.setView(running)
 				.setNegativeButton(android.R.string.cancel,
 						(d, which) -> cancel(clone))
@@ -441,14 +450,8 @@ final class CloneScreen {
 		clone.problem = failure.problem;
 		clone.reason = failure.getMessage();
 		if (failure.ssh != null || failure.https != null) {
-			AccessScreen.ask(failure, R.string.git_clone,
-					clone.given, (git, typed, key) -> {
-						clone.given = typed;
-						if (key) {
-							clone.address = overSsh(clone);
-						}
-						git.clone.start(clone);
-					});
+			AccessScreen.ask(failure, R.string.git_clone, clone.given,
+					again(null));
 			return;
 		}
 		CloneScreen on = shownBy();
