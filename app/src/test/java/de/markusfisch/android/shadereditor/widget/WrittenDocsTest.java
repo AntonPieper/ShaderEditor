@@ -1102,6 +1102,27 @@ public class WrittenDocsTest {
 		}
 	}
 
+	@Test
+	public void theWholeLinkLeavesTheGapsAndTheLinksBesideIt() {
+		for (String[] row : new String[][]{
+				// The comment, where the caret stands, what is drawn.
+				{"/// eins zwei\n/// [pic](a.png) hier\n", "[pic",
+						"eins zwei [pic](a.png) hier"},
+				{"/// - eins\n///   [pic](a.png)\n", "[pic",
+						"eins [pic](a.png)"},
+				{"/// Das [a](x)[b](y) hier\n", "[a](x)", "[a](x)[b](y) hier"},
+				{"/// Das ![a](x)![b](y)\n", "![a](x)", "![a](x)![b](y)"},
+				{"/// Text\n/// @param p [pic](a.png) hier\n", "p ",
+						"p\t [pic](a.png) hier"}}) {
+			write(row[0]);
+			int caret = HEAD.length() + row[0].indexOf(row[1]) +
+					row[1].length();
+			document.select(caret, caret);
+			frame();
+			assertTrue(row[0] + ": " + shown(), shown().contains(row[2]));
+		}
+	}
+
 	// The text of the first page's paragraphs, as it is drawn.
 	private String shown() {
 		StringBuilder shown = new StringBuilder();

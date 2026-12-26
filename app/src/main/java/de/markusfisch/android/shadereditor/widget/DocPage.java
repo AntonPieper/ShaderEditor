@@ -290,6 +290,12 @@ final class DocPage {
 				from = Math.min(from, words + link[0]);
 				to = Math.max(to, words + link[1]);
 				start = Math.max(shape.words(), placeOf(shown, from));
+				// The gap before it stays: behind a name, or between lines.
+				while (start < shown.length() &&
+						(shown.text().charAt(start) == DocComment.ROW ||
+								isJoint(shown, start, words))) {
+					++start;
+				}
 				length = Math.max(start, placeOf(shown, to)) - start;
 				caretAt = start + Math.max(0, Math.min(caret, to) - from);
 			}

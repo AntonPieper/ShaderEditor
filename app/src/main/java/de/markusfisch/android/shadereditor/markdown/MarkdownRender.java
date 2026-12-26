@@ -136,13 +136,14 @@ public final class MarkdownRender {
 	}
 
 	/**
-	 * The start and end of the first link or picture in line of which a
-	 * mark, its "[" or all from its "]" on, is between from and to; null
-	 * for none.
+	 * The start and end of what the links and pictures in line cover of
+	 * which a mark, the "[" or all from the "]" on, is between from and to;
+	 * null for none.
 	 */
 	@Nullable
 	public static int[] linkAt(@NonNull String line, int from, int to) {
 		int[] brackets = brackets(line);
+		int[] all = null;
 		for (int i = 0; i < line.length(); ++i) {
 			int close = line.charAt(i) == '[' ? brackets[i] : -1;
 			if (close < 0) {
@@ -155,10 +156,11 @@ public final class MarkdownRender {
 			}
 			int start = i > 0 && line.charAt(i - 1) == '!' ? i - 1 : i;
 			if (from <= i && to > start || from < end.end() && to > close) {
-				return new int[]{start, end.end()};
+				all = all == null ? new int[]{start, end.end()} : new int[]{
+						all[0], Math.max(all[1], end.end())};
 			}
 		}
-		return null;
+		return all;
 	}
 
 	/** The blocks of markdown; file null takes no link for a file. */
