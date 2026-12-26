@@ -9,10 +9,14 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.Inflater;
@@ -23,13 +27,17 @@ import java.util.zip.ZipException;
  * What the shaders of one folder keep (keep=yes), in app data and never in
  * the folder, which may be somebody's Git. What a shader keeps are bytes
  * under names, each the file of a pass, a line end and what that calls it
- * with its type, such as "Pond/sand.frag\nheight 512x512 R16F". Of each
- * shader there is one list, replaced in one rename once all it names is
- * whole, so that all in it is of one frame, and a second one of what was
- * kept before Restart. The list says of what kind each entry is: named
- * values and the clocks can be more kinds. The bytes lie beside the lists,
- * each in a file named by its content, written before a list names it and
- * deleted once none does.
+ * with its type, such as "Pond/sand.frag\nheight 512x512 R16F". A shader
+ * can have several states, each a number and a list of its own, "list" for
+ * the first and "list-2" on, replaced in one rename once all it names is
+ * whole, so that all in it is of one frame. Which one runs is in "now", also
+ * replaced in one rename. Beside a list there can be "aside", what was kept
+ * before Restart, "name" and "shot", its picture, and "deleted", what a
+ * deleted list was until nobody can undo that. The list says of what kind
+ * each entry is: named values and the clocks can be more kinds. The bytes
+ * lie beside the lists, each in a file named by its content, written before
+ * a list names it and deleted once none does: states share what they have
+ * alike.
  */
 public final class KeptStore implements PictureStore.Follower {
 	/** Bytes, as the list names them: by their content. */
@@ -38,6 +46,10 @@ public final class KeptStore implements PictureStore.Follower {
 			return new Value(LARGE + ProjectFiles.revision(bytes)
 					.substring("sha256:".length()), bytes.length);
 		}
+	}
+
+	/** One of a shader's states; name is null until it was given one. */
+	public record State(int number, String name) {
 	}
 
 	/** damaged: whether the list was there and could not be read. */
@@ -53,9 +65,14 @@ public final class KeptStore implements PictureStore.Follower {
 	static final String FOLDER = "kept";
 	private static final String LIST = "list";
 	private static final String ASIDE = "aside";
+	private static final String NAME = "name";
+	private static final String SHOT = "shot";
+	private static final String DELETED = "deleted";
+	private static final String NOW = "now";
+	// Those that name bytes.
+	private static final String[] LISTS = {LIST, ASIDE, DELETED};
 	// The only kind of entry there is.
 	private static final String PICTURE = "picture";
-	private static final String[] LISTS = {LIST, ASIDE};
 	private static final String LARGE = "p-";
 	private static final int VERSION = 1;
 
@@ -84,11 +101,14 @@ public final class KeptStore implements PictureStore.Follower {
 		return new Open(store.open(shader));
 	}
 
-	/** An IOException is the storage's: it may be readable later. */
+	/**
+	 * What the state that runs keeps. An IOException is the storage's: it may
+	 * be readable later.
+	 */
 	public Kept read(Open shader) throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
-			return place != null ? read(place, LIST)
+			return place != null ? read(place, file(LIST, running(place)))
 					: new Kept(new LinkedHashMap<>(), false);
 		}
 	}
@@ -118,66 +138,76 @@ public final class KeptStore implements PictureStore.Follower {
 	}
 
 	/**
-	 * All of values, in place of what was kept of shader. Returns those it
-	 * holds now: without the ones whose bytes are nowhere. Null when the
+	 * All of values, in place of what the state that runs kept. Returns those
+	 * it holds now: without the ones whose bytes are nowhere. Null when the
 	 * shader is gone.
 	 */
 	public Map<String, Value> write(Open shader,
 			Map<String, Value> values, Bytes bytes) throws IOException {
 		synchronized (store.lock()) {
-			// What was not followed yet would later take the place of this.
-			ProjectPath path = store.now(shader.file);
-			if (path == null) {
-				return null;
-			}
-			File place = store.enter() == null ? places.make(path) : null;
-			if (place == null) {
-				throw new IOException("the app's storage cannot be written");
-			}
-			Map<String, Value> whole = new LinkedHashMap<>();
-			for (Map.Entry<String, Value> entry : values.entrySet()) {
-				Value value = entry.getValue();
-				File file = new File(place, value.content);
-				// One that is there is whole: it was named in one rename.
-				if (!file.isFile()) {
-					byte[] all = bytes.of(value);
-					if (all == null) {
-						continue;
-					}
-					if (!StateFile.replace(file, out -> pack(all, out))) {
-						// What was written of it before may be the room it
-						// lacks.
-						clean(place);
-						throw new IOException(
-								"the app's storage cannot be written");
-					}
-				}
-				whole.put(entry.getKey(), value);
-			}
-			list(place, LIST, whole);
-			clean(place);
-			return whole;
+			File place = make(shader);
+			return place != null
+					? write(place, running(place), values, bytes) : null;
 		}
 	}
 
+	/** As write(), of the state number, whether it runs or not. */
+	public Map<String, Value> write(Open shader, int number,
+			Map<String, Value> values, Bytes bytes) throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			return place != null ? write(place, number, values, bytes) : null;
+		}
+	}
+
+	private static Map<String, Value> write(File place, int number,
+			Map<String, Value> values, Bytes bytes) throws IOException {
+		Map<String, Value> whole = new LinkedHashMap<>();
+		for (Map.Entry<String, Value> entry : values.entrySet()) {
+			Value value = entry.getValue();
+			File file = new File(place, value.content);
+			// One that is there is whole: it was named in one rename.
+			if (!file.isFile()) {
+				byte[] all = bytes.of(value);
+				if (all == null) {
+					continue;
+				}
+				if (!StateFile.replace(file, out -> pack(all, out))) {
+					// What was written of it before may be the room it
+					// lacks.
+					clean(place);
+					throw unwritable();
+				}
+			}
+			whole.put(entry.getKey(), value);
+		}
+		list(place, file(LIST, number), whole);
+		clean(place);
+		return whole;
+	}
+
 	/**
-	 * What is kept of shader is what was kept before its Restart, in place
-	 * of what was so far, and nothing is kept of it now. again: a Restart
-	 * while the one before can be undone: what that put aside stays, and
-	 * what is kept since goes.
+	 * What the state that runs keeps is what was kept before its Restart, in
+	 * place of what was so far, and nothing is kept of it now. again: a
+	 * Restart while the one before can be undone: what that put aside stays,
+	 * and what is kept since goes.
 	 */
 	public void setAside(Open shader, boolean again) throws IOException {
 		synchronized (store.lock()) {
 			File place = store.enter() == null ? stored(shader) : null;
-			File list = new File(place, LIST);
-			if (place == null || !list.isFile()) {
+			if (place == null) {
 				return;
 			}
-			File aside = new File(place, ASIDE);
+			int running = running(place);
+			File list = new File(place, file(LIST, running));
+			if (!list.isFile()) {
+				return;
+			}
+			File aside = new File(place, file(ASIDE, running));
 			// In one rename: it is one or the other.
 			if (!(again && aside.isFile() ? list.delete()
 					: list.renameTo(aside))) {
-				throw new IOException("the app's storage cannot be written");
+				throw unwritable();
 			}
 			clean(place);
 		}
@@ -187,17 +217,326 @@ public final class KeptStore implements PictureStore.Follower {
 	public void back(Open shader) throws IOException {
 		synchronized (store.lock()) {
 			File place = store.enter() == null ? stored(shader) : null;
-			if (place == null || !new File(place, ASIDE).renameTo(
-					new File(place, LIST))) {
-				throw new IOException("the app's storage cannot be written");
+			if (place == null) {
+				throw unwritable();
+			}
+			int running = running(place);
+			if (!new File(place, file(ASIDE, running)).renameTo(
+					new File(place, file(LIST, running)))) {
+				throw unwritable();
 			}
 			clean(place);
 		}
 	}
 
+	/** The number of the state that runs: 1 while nothing says otherwise. */
+	public int running(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			return place != null ? running(place) : 1;
+		}
+	}
+
+	/** In the order they were made, with the one that runs. */
+	public List<State> states(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			var numbers = new TreeSet<Integer>();
+			numbers.add(place != null ? running(place) : 1);
+			for (File file : files(place)) {
+				int number = number(file.getName(), LIST);
+				if (number > 0) {
+					numbers.add(number);
+				}
+			}
+			List<State> states = new ArrayList<>();
+			for (int number : numbers) {
+				byte[] name = place != null ? StateFile.read(
+						new File(place, file(NAME, number))) : null;
+				states.add(new State(number, name != null
+						? new String(name, StandardCharsets.UTF_8) : null));
+			}
+			return states;
+		}
+	}
+
+	/** A number no state has, nor had one that may come back. */
+	public int next(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			return place != null ? next(place) : 2;
+		}
+	}
+
+	// Whatever is left of a state keeps its number taken: another one would
+	// get its name or its picture.
+	private static int next(File place) throws IOException {
+		int last = running(place);
+		for (File file : files(place)) {
+			for (String kind : new String[]{LIST, ASIDE, DELETED, NAME, SHOT}) {
+				last = Math.max(last, number(file.getName(), kind));
+			}
+		}
+		return last + 1;
+	}
+
+	/**
+	 * number runs from now on; one that has no list starts anew. What runs
+	 * until then has to be written: its list stays, empty if there was
+	 * none, and no Restart of it can be undone.
+	 */
+	public void run(Open shader, int number) throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			if (place == null) {
+				throw unwritable();
+			}
+			int before = running(place);
+			if (before == number) {
+				return;
+			}
+			if (!new File(place, file(LIST, before)).isFile()) {
+				list(place, file(LIST, before), new LinkedHashMap<>());
+			}
+			// The one rename that makes it so.
+			if (!StateFile.replace(new File(place, NOW), Integer.toString(number)
+					.getBytes(StandardCharsets.US_ASCII))) {
+				throw unwritable();
+			}
+			StateFile.remove(new File(place, file(ASIDE, before)));
+			clean(place);
+		}
+	}
+
+	/**
+	 * A twin of the state number, under the number returned: the list alone
+	 * is copied, as the bytes are shared.
+	 */
+	public int copy(Open shader, int number) throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			if (place == null) {
+				throw unwritable();
+			}
+			int twin = next(place);
+			byte[] shot = StateFile.read(new File(place, file(SHOT, number)));
+			if (shot != null && !StateFile.replace(
+					new File(place, file(SHOT, twin)), shot)) {
+				throw unwritable();
+			}
+			byte[] list = StateFile.read(new File(place, file(LIST, number)));
+			if (list == null) {
+				list(place, file(LIST, twin), new LinkedHashMap<>());
+			} else if (!StateFile.replace(new File(place, file(LIST, twin)),
+					list)) {
+				throw unwritable();
+			}
+			return twin;
+		}
+	}
+
+	/**
+	 * The state number is gone until restore(); what was deleted before is
+	 * gone for good. The one that runs cannot be deleted.
+	 */
+	public void delete(Open shader, int number) throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			if (place == null || number == running(place)) {
+				throw unwritable();
+			}
+			purge(place);
+			var list = new File(place, file(LIST, number));
+			if (!list.isFile()) {
+				list(place, list.getName(), new LinkedHashMap<>());
+			}
+			if (!list.renameTo(new File(place, file(DELETED, number)))) {
+				throw unwritable();
+			}
+		}
+	}
+
+	public void restore(Open shader, int number) throws IOException {
+		synchronized (store.lock()) {
+			File place = store.enter() == null ? stored(shader) : null;
+			if (place == null || !new File(place, file(DELETED, number))
+					.renameTo(new File(place, file(LIST, number)))) {
+				throw unwritable();
+			}
+		}
+	}
+
+	private static void purge(File place) throws IOException {
+		for (File file : files(place)) {
+			int number = number(file.getName(), DELETED);
+			if (number > 0) {
+				for (String kind : new String[]{DELETED, ASIDE, NAME, SHOT}) {
+					StateFile.remove(new File(place, file(kind, number)));
+				}
+			}
+		}
+		clean(place);
+	}
+
+	public void name(Open shader, int number, String name)
+			throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			if (place == null || !StateFile.replace(
+					new File(place, file(NAME, number)),
+					name.getBytes(StandardCharsets.UTF_8))) {
+				throw unwritable();
+			}
+		}
+	}
+
+	/** The state's picture, as it was set, or null. */
+	public byte[] picture(Open shader, int number) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			return place != null ? StateFile.read(
+					new File(place, file(SHOT, number))) : null;
+		}
+	}
+
+	public void setPicture(Open shader, int number, byte[] picture)
+			throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			if (place == null || !StateFile.replace(
+					new File(place, file(SHOT, number)), picture)) {
+				throw unwritable();
+			}
+		}
+	}
+
+	/** Where a file of a shader is in its copy. */
+	public interface Places {
+		ProjectPath of(ProjectPath file);
+	}
+
+	/**
+	 * What the state that runs of from keeps is kept of shader in to as
+	 * well, a copy of it, under the names of the copy's files. Nothing where
+	 * something is kept of shader already: it is another one's.
+	 */
+	public void copyRunning(Open from, KeptStore to, Open shader, Places at)
+			throws IOException {
+		// Nothing is written of from meanwhile: what its list names stays.
+		synchronized (store.lock()) {
+			copy(from, to, shader, at);
+		}
+	}
+
+	private void copy(Open from, KeptStore to, Open shader, Places at)
+			throws IOException {
+		var values = read(from).values();
+		if (values.isEmpty() || to.size(shader) > 0) {
+			return;
+		}
+		Map<String, Value> named = new LinkedHashMap<>();
+		for (var value : values.entrySet()) {
+			String name = value.getKey();
+			int end = name.indexOf('\n');
+			var file = ProjectPath.parse(name.substring(0, end));
+			named.put((file.isSuccess() ? at.of(file.value()).toString()
+					: name.substring(0, end)) + name.substring(end),
+					value.getValue());
+		}
+		to.write(shader, named, value -> {
+			try {
+				return bytes(from, value);
+			} catch (IOException e) {
+				return null;
+			}
+		});
+	}
+
+	/** Bytes all states of shader take, as they lie on the storage. */
+	public long size(Open shader) {
+		synchronized (store.lock()) {
+			long size = 0;
+			for (File file : files(stored(shader))) {
+				size += file.length();
+			}
+			return size;
+		}
+	}
+
+	// The folder of shader, made if it was not there; null when the shader is
+	// gone.
+	private File make(Open shader) throws IOException {
+		// What was not followed yet would later take the place of this.
+		ProjectPath path = store.now(shader.file);
+		if (path == null) {
+			return null;
+		}
+		File place = store.enter() == null ? places.make(path) : null;
+		if (place == null) {
+			throw unwritable();
+		}
+		return place;
+	}
+
 	private File stored(Open shader) {
 		ProjectPath path = store.now(shader.file);
 		return path != null ? places.stored(path) : null;
+	}
+
+	private static IOException unwritable() {
+		return new IOException("the app's storage cannot be written");
+	}
+
+	private static File[] files(File place) {
+		File[] files = place != null ? place.listFiles() : null;
+		return files != null ? files : new File[0];
+	}
+
+	private static String file(String kind, int number) {
+		return number == 1 ? kind : kind + "-" + number;
+	}
+
+	// The number of the file of kind, or 0 when it is another.
+	private static int number(String file, String kind) {
+		if (file.equals(kind)) {
+			return 1;
+		}
+		if (file.startsWith(kind + "-")) {
+			try {
+				return Integer.parseInt(file.substring(kind.length() + 1));
+			} catch (NumberFormatException e) {
+				// One that was being written.
+			}
+		}
+		return 0;
+	}
+
+	private static boolean isList(String file) {
+		for (String kind : LISTS) {
+			if (number(file, kind) > 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// A "now" that cannot be understood throws, as writing into the first
+	// state then would take the place of what it keeps.
+	private static int running(File place) throws IOException {
+		byte[] now = StateFile.read(new File(place, NOW));
+		if (now == null) {
+			return 1;
+		}
+		try {
+			int number = Integer.parseInt(
+					new String(now, StandardCharsets.US_ASCII));
+			if (number > 0) {
+				return number;
+			}
+		} catch (NumberFormatException e) {
+			// As below.
+		}
+		throw new IOException("which state runs cannot be read");
 	}
 
 	private static Kept read(File place, String name) throws IOException {
@@ -249,16 +588,24 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	// Deletes what no list names.
-	private static void clean(File place) throws IOException {
+	// Deletes what no list names; nothing while one of them cannot be read.
+	// Never fails: what was to be said is said by then.
+	private static void clean(File place) {
 		Set<String> named = new HashSet<>();
-		for (String list : LISTS) {
-			for (Value value : read(place, list).values.values()) {
-				named.add(value.content);
+		File[] files = files(place);
+		for (File file : files) {
+			if (isList(file.getName())) {
+				try {
+					for (Value value : read(place, file.getName()).values
+							.values()) {
+						named.add(value.content);
+					}
+				} catch (IOException e) {
+					return;
+				}
 			}
 		}
-		File[] files = place.listFiles();
-		for (File file : files != null ? files : new File[0]) {
+		for (File file : files) {
 			if (file.getName().startsWith(LARGE) &&
 					!named.contains(file.getName())) {
 				file.delete();
@@ -317,7 +664,11 @@ public final class KeptStore implements PictureStore.Follower {
 		// What a deleted pass kept waits, as it may come back.
 		for (File place : move.to() != null ? places.all() : new File[0]) {
 			try {
-				for (String list : LISTS) {
+				for (File file : files(place)) {
+					String list = file.getName();
+					if (!isList(list)) {
+						continue;
+					}
 					Kept kept = read(place, list);
 					var renamed = renamed(kept.values, move.from(),
 							move.to());

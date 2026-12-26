@@ -219,6 +219,28 @@ final class ActiveBuiltins {
 		}
 	}
 
+	// Into a program of no pass, whose uniforms these are. It may read what
+	// the driver dropped from the pass; a source nobody else started is not
+	// started for it.
+	void write(@NonNull FrameInputs inputs, @NonNull GlDevice device,
+			@NonNull PlanPass other) {
+		var output = new GlOutput(device, other.program);
+		output.begin();
+		for (var builtin : UniformTable.BUILTINS) {
+			var uniform = other.uniforms.get(builtin.getName());
+			var fitting = uniform != null ? builtin.fitting(uniform) : null;
+			if (fitting == null || fitting.isDeclarationOnly()) {
+				continue;
+			}
+			var key = fitting.getSource();
+			var source = key != null ? sources.get(key) : null;
+			if (key == null || source != null) {
+				output.setLocation(uniform.location());
+				fitting.write(inputs, source, output);
+			}
+		}
+	}
+
 	@NonNull
 	private static List<Map<String, GlUniform>> uniforms(
 			@NonNull PlanRuntime build) {
