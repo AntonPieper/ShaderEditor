@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 /**
  * The preview pictures of the shaders of one project: one PNG a path,
@@ -76,7 +77,8 @@ public final class Previews implements PictureStore.Follower {
 	private static final int BLANK_BYTES = 8192;
 	// The picture each file holds, of those asked for or kept since this
 	// app started: only this app changes them.
-	private static final Map<File, Taken> TAKEN = new ConcurrentHashMap<>();
+	private static final ConcurrentMap<File, Taken> TAKEN =
+			new ConcurrentHashMap<>();
 	private static final char[] HEX = "0123456789abcdef".toCharArray();
 
 	private final File folder;
