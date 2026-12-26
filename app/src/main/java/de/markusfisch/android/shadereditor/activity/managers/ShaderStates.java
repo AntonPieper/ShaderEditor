@@ -223,25 +223,33 @@ public final class ShaderStates {
 			@NonNull KeptStore.Open open) {
 		int turn = keep.turn();
 		view.requestThumbnail(picture -> {
-			if (picture != null && !destroyed) {
-				disk.execute(() -> {
-					try {
-						int number = keep.running();
-						// Else it may be of another state.
-						if (turn != keep.turn()) {
-							return;
-						}
-						store.setPicture(open, number, picture);
-						main.post(() -> {
-							if (sheet != null && !destroyed) {
-								StatesSheet.refresh(sheet);
-							}
-						});
-					} catch (IOException e) {
-						// Its tile has none.
-					}
-				});
+			if (picture == null || destroyed) {
+				return;
 			}
+			int number;
+			try {
+				// Asked here: once this returns another state may run.
+				number = keep.running();
+			} catch (IOException e) {
+				// Its tile has none.
+				return;
+			}
+			// Else it may be of another state.
+			if (turn != keep.turn()) {
+				return;
+			}
+			disk.execute(() -> {
+				try {
+					store.setPicture(open, number, picture);
+					main.post(() -> {
+						if (sheet != null && !destroyed) {
+							StatesSheet.refresh(sheet);
+						}
+					});
+				} catch (IOException e) {
+					// As above.
+				}
+			});
 		});
 	}
 
