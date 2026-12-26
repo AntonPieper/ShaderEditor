@@ -262,7 +262,7 @@ final class CommitSheet {
 		for (Row row : commit.rows) {
 			if (row.path().equals(path) && !row.unsaved() &&
 					row.change() != null && commit.problem == null) {
-				git.diff.open(commit.path, row.change());
+				git.diff.open(commit.path, row.change(), null);
 			}
 		}
 	}
@@ -544,7 +544,7 @@ final class CommitSheet {
 				commit.opens = row.path();
 				save(commit, row);
 			} else {
-				git.diff.open(commit.path, change);
+				git.diff.open(commit.path, change, null);
 			}
 		});
 		open.setClickable(opens);
