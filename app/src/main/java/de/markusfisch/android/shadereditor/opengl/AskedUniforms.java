@@ -32,7 +32,10 @@ final class AskedUniforms {
 				continue;
 			}
 			done.add(ask.uniform());
-			add(table, ask, slot != null ? slot.size() : 1);
+			// A driver may cut the array to the rows the text names.
+			int most = ask.rows() > 0 ? ask.rows()
+					: slot != null ? slot.size() : Readings.MOST;
+			add(table, ask, most);
 		}
 		return table;
 	}
@@ -44,9 +47,9 @@ final class AskedUniforms {
 		var key = ask.isTouches() ? null : new SensorList.Key(ask.what());
 		var change = ask.isTouches() ? Change.TOUCH : Change.TOLD;
 		table.add(UniformDef.<SensorList>asked(ask.uniform(), GlslType.VEC4,
-				ask.list() ? size : 0, key, (source, in, out) -> {
+				ask.isList() ? size : 0, key, (source, in, out) -> {
 					var reader = listed.read(source, in, out);
-					if (!ask.list()) {
+					if (!ask.isList()) {
 						var row = reader.rows;
 						out.setVec4(row[0], row[1], row[2], row[3]);
 					} else if (reader.count > 0) {
@@ -63,7 +66,8 @@ final class AskedUniforms {
 		private final HostDirective.Ask ask;
 		private final int size;
 		private final Readings.Reader reader = new Readings.Reader();
-		private final Readings.Snapshot snapshot = new Readings.Snapshot();
+		// The rows of the first run of the frame.
+		private int given;
 		private long done;
 
 		private Listed(@NonNull HostDirective.Ask ask, int size) {
@@ -79,9 +83,17 @@ final class AskedUniforms {
 			}
 			done = in.write;
 			var mode = out.lists();
-			if (mode == UniformOutput.Lists.LAST ||
-					in.again && mode == UniformOutput.Lists.TAKE) {
-				return last();
+			boolean again = in.again && !in.begins;
+			if (mode == UniformOutput.Lists.LAST) {
+				return reader;
+			} else if (ask.isList() && (again || !in.first)) {
+				// The first run of a frame has the rows, also once more.
+				boolean missing = source != null &&
+						source.readings.isMissing();
+				reader.count = missing ? -1 : in.first ? given : 0;
+				return reader;
+			} else if (again) {
+				return reader;
 			}
 			Readings readings;
 			Readings.Snapshot upTo;
@@ -100,21 +112,16 @@ final class AskedUniforms {
 				sx = scale(a, in);
 				sy = scale(b, in);
 			}
-			if (!ask.list()) {
+			if (!ask.isList()) {
 				readings.newest(reader, upTo, a, b, sx, sy);
 			} else {
-				readings.read(reader, upTo, size, a, b, sx, sy, in.frame == 0,
+				readings.read(reader, upTo, size, a, b, sx, sy,
+						in.begins || in.frame == 0,
 						mode == UniformOutput.Lists.TAKE);
-			}
-			return reader;
-		}
-
-		// Before anything was drawn there is nothing.
-		@NonNull
-		private Readings.Reader last() {
-			if (reader.rows.length == 0) {
-				reader.rows = new float[(ask.list() ? size : 1) * 4];
-				reader.count = 0;
+				given = reader.count;
+				if (in.begins) {
+					reader.forget();
+				}
 			}
 			return reader;
 		}

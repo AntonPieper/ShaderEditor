@@ -51,10 +51,13 @@ final class Readings {
 		private int epoch;
 		private long seen;
 		private long last = NONE;
-		private final float[] known = new float[FINGERS * 2];
-		private int knows;
-		float[] rows = new float[0];
+		float[] rows = new float[4];
 		int count;
+
+		// The next rows are the first ones.
+		void forget() {
+			of = null;
+		}
 	}
 
 	private final int stride;
@@ -72,11 +75,17 @@ final class Readings {
 	private volatile boolean missing;
 	private final boolean[] down;
 	private final float[] at;
+	// The same when skip() was called last.
+	private final boolean[] skippedDown;
+	private final float[] skippedAt;
 	private final float[] newest;
 	private long newestNanos;
 	private long beforeNanos;
 	private boolean told;
+	// Whether skip() was called since.
+	private boolean broken;
 	private int newestTag;
+	private boolean stays;
 
 	Readings(int stride, boolean touches) {
 		this.stride = stride;
@@ -88,11 +97,18 @@ final class Readings {
 		tags = new int[room];
 		down = new boolean[touches ? FINGERS : 0];
 		at = new float[down.length * stride];
+		skippedDown = new boolean[down.length];
+		skippedAt = new float[at.length];
 		newest = new float[stride];
 	}
 
 	void setMissing() {
 		missing = true;
+	}
+
+	// It tells only what changed: its newest reading holds until the next.
+	synchronized void setStays() {
+		stays = true;
 	}
 
 	boolean isMissing() {
@@ -105,16 +121,26 @@ final class Readings {
 	}
 
 	// What a finger does; its values in the order of Touch.AXES. A move
-	// that changed nothing is left out when read, per the two values asked.
+	// that changed none of them is left out, so all lists have the same rows.
 	synchronized void add(int finger, int what, @NonNull float[] from,
 			long nanos) {
 		if (finger < 0 || finger >= FINGERS ||
-				what != COMES && !down[finger]) {
+				what != COMES && !down[finger] ||
+				what == THERE && isAt(finger, from)) {
 			return;
 		}
 		put(from, 4 * finger + what, nanos);
 		down[finger] = what == COMES || what == THERE;
 		System.arraycopy(from, 0, at, finger * stride, stride);
+	}
+
+	private boolean isAt(int finger, @NonNull float[] values) {
+		for (int i = 0; i < stride; ++i) {
+			if (at[finger * stride + i] != values[i]) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	// Android says the fingers that are down were no touch; nanos is 0
@@ -131,10 +157,20 @@ final class Readings {
 	}
 
 	// What came until now is told to nobody: each file that asks begins
-	// again with its next frame.
+	// again with its next frame, from the fingers that are down now, or the
+	// reading that still holds.
 	synchronized void skip() {
-		size = 0;
+		int keep = stays ? Math.min(size, 1) : 0;
+		if (keep > 0) {
+			System.arraycopy(values, (size - 1) * stride, values, 0, stride);
+			times[0] = times[size - 1];
+			order[0] = order[size - 1];
+		}
+		size = keep;
 		others = 0;
+		System.arraycopy(down, 0, skippedDown, 0, down.length);
+		System.arraycopy(at, 0, skippedAt, 0, at.length);
+		broken = true;
 		++epoch;
 	}
 
@@ -164,7 +200,8 @@ final class Readings {
 		order[size] = end++;
 		tags[size] = tag;
 		++size;
-		beforeNanos = told ? newestNanos : nanos;
+		beforeNanos = told && !broken ? newestNanos : nanos;
+		broken = false;
 		System.arraycopy(values, (size - 1) * stride, newest, 0, stride);
 		newestNanos = nanos;
 		newestTag = tag;
@@ -188,7 +225,7 @@ final class Readings {
 	}
 
 	// The newest reading of a plain vec4: it stays, and is all 0 before the
-	// first. a and b are the two values of a touch, scaled by sx and sy.
+	// first. a and b are the two values in x and y, scaled by sx and sy.
 	synchronized void newest(@NonNull Reader reader,
 			@NonNull Snapshot snapshot, int a, int b, float sx, float sy) {
 		reader.rows = rows(reader.rows, 1);
@@ -198,110 +235,91 @@ final class Readings {
 			Arrays.fill(row, 0);
 			return;
 		}
-		row[0] = snapshot.newest[touches ? a : 0] * sx;
-		row[1] = snapshot.newest[touches ? b : 1] * sy;
+		row[0] = snapshot.newest[a] * sx;
+		row[1] = snapshot.newest[b] * sy;
 		row[2] = touches ? snapshot.tag : snapshot.newest[2];
 		row[3] = (snapshot.newestNanos - snapshot.beforeNanos) / 1e9f;
 	}
 
 	// The readings since reader was given some, up to snapshot and at most
-	// rows of them, the newest. start: the file begins, and nothing of it
+	// rows of them, the newest. begins: the file does, and nothing of it
 	// remembers a finger. take: the frame draws them.
 	synchronized void read(@NonNull Reader reader, @NonNull Snapshot snapshot,
-			int most, int a, int b, float sx, float sy, boolean start,
+			int most, int a, int b, float sx, float sy, boolean begins,
 			boolean take) {
-		boolean fresh = start || reader.of != this || reader.epoch != epoch;
+		boolean knew = !begins && reader.of == this;
+		boolean goesOn = knew && reader.epoch == epoch;
 		int room = Math.min(most, MOST + OTHERS);
 		reader.rows = rows(reader.rows, room);
-		var known = reader.known.clone();
-		int knows = fresh ? 0 : reader.knows;
-		long previous = fresh ? NONE : reader.last;
+		int until = size;
+		while (until > 0 && order[until - 1] >= snapshot.end) {
+			--until;
+		}
+		int from = 0;
+		while (goesOn && from < until && order[from] < reader.seen) {
+			++from;
+		}
+		if (!knew) {
+			// Of a sensor the newest reading alone.
+			from = touches ? until : Math.max(0, until - 1);
+		}
+		// The rows by their places here, and before them the fingers as
+		// they were, finger f as ~f: the ones that are gone, then the others.
+		var chosen = new int[2 * FINGERS + until - from];
+		int n = 0;
+		var were = knew ? skippedDown : snapshot.down;
+		var wereAt = knew ? skippedAt : snapshot.at;
+		for (int f = 0; touches && !goesOn && !begins && f < FINGERS; ++f) {
+			if (!were[f]) {
+				chosen[n++] = ~f;
+			}
+		}
+		int gone = n;
+		for (int f = 0; touches && !goesOn && f < FINGERS; ++f) {
+			if (were[f]) {
+				chosen[n++] = ~f;
+			}
+		}
+		for (int i = from; i < until; ++i) {
+			chosen[n++] = i;
+		}
+		// Where there is not room, fingers that are gone go first, then
+		// moves, then the oldest.
+		int over = Math.max(0, n - room);
+		int skipped = Math.min(over, gone);
+		over -= skipped;
+		int moves = 0;
+		for (int i = from; touches && i < until; ++i) {
+			moves += (tags[i] & 3) == THERE ? 1 : 0;
+		}
+		moves = Math.min(moves, over);
+		over -= moves;
+		long previous = goesOn ? reader.last : NONE;
 		int count = 0;
-		if (fresh && touches) {
-			// The fingers that are gone first, so that they are left out
-			// first where there is not room.
-			var rows = new float[2 * FINGERS * 4];
-			int made = 0;
-			for (int f = 0; !start && f < FINGERS; ++f) {
-				if (!snapshot.down[f]) {
-					rows[made * 4 + 2] = 4 * f + GONE;
-					++made;
-				}
+		for (int i = skipped; i < n; ++i) {
+			int at = chosen[i];
+			if (at >= 0 && touches && (tags[at] & 3) == THERE && moves > 0) {
+				--moves;
+				continue;
+			} else if (over > 0) {
+				--over;
+				continue;
 			}
-			for (int f = 0; f < FINGERS; ++f) {
-				if (snapshot.down[f]) {
-					float x = snapshot.at[f * stride + a];
-					float y = snapshot.at[f * stride + b];
-					rows[made * 4] = x * sx;
-					rows[made * 4 + 1] = y * sy;
-					rows[made * 4 + 2] = 4 * f + THERE;
-					known[f * 2] = x;
-					known[f * 2 + 1] = y;
-					knows |= 1 << f;
-					++made;
-				}
+			int to = count++ * 4;
+			if (at < 0) {
+				boolean is = were[~at];
+				reader.rows[to] = is ? wereAt[~at * stride + a] * sx : 0;
+				reader.rows[to + 1] = is ? wereAt[~at * stride + b] * sy : 0;
+				reader.rows[to + 2] = 4 * ~at + (is ? THERE : GONE);
+				reader.rows[to + 3] = 0;
+				continue;
 			}
-			count = Math.min(made, room);
-			System.arraycopy(rows, (made - count) * 4, reader.rows, 0,
-					count * 4);
-		} else {
-			int until = size;
-			while (until > 0 && order[until - 1] >= snapshot.end) {
-				--until;
-			}
-			int from = 0;
-			if (fresh) {
-				// A sensor: the newest reading alone.
-				from = Math.max(0, until - 1);
-			} else {
-				while (from < until && order[from] < reader.seen) {
-					++from;
-				}
-			}
-			var chosen = new int[until - from];
-			int n = 0;
-			for (int i = from; i < until; ++i) {
-				if (touches) {
-					int f = tags[i] / 4;
-					float x = values[i * stride + a];
-					float y = values[i * stride + b];
-					if ((tags[i] & 3) == THERE && (knows & 1 << f) != 0 &&
-							known[f * 2] == x && known[f * 2 + 1] == y) {
-						continue;
-					}
-					known[f * 2] = x;
-					known[f * 2 + 1] = y;
-					knows |= 1 << f;
-				}
-				chosen[n++] = i;
-			}
-			int over = Math.max(0, n - room);
-			for (int i = 0; i < n; ++i) {
-				int at = chosen[i];
-				if (over > 0 && touches && (tags[at] & 3) == THERE) {
-					chosen[i] = -1;
-					--over;
-				}
-			}
-			for (int i = 0; i < n; ++i) {
-				int at = chosen[i];
-				if (at < 0) {
-					continue;
-				} else if (over > 0) {
-					--over;
-					continue;
-				}
-				int to = count++ * 4;
-				reader.rows[to] = values[at * stride + (touches ? a : 0)] *
-						sx;
-				reader.rows[to + 1] = values[at * stride +
-						(touches ? b : 1)] * sy;
-				reader.rows[to + 2] = touches ? tags[at]
-						: values[at * stride + 2];
-				reader.rows[to + 3] = previous == NONE ? 0
-						: (times[at] - previous) / 1e9f;
-				previous = times[at];
-			}
+			reader.rows[to] = values[at * stride + a] * sx;
+			reader.rows[to + 1] = values[at * stride + b] * sy;
+			reader.rows[to + 2] = touches ? tags[at] : values[at * stride + 2];
+			reader.rows[to + 3] = previous == NONE ? 0
+					: (times[at] - previous) / 1e9f;
+			previous = times[at];
 		}
 		reader.count = missing ? -1 : count;
 		if (take) {
@@ -309,8 +327,6 @@ final class Readings {
 			reader.epoch = epoch;
 			reader.seen = snapshot.end;
 			reader.last = previous;
-			System.arraycopy(known, 0, reader.known, 0, known.length);
-			reader.knows = knows;
 		}
 	}
 

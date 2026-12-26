@@ -271,14 +271,19 @@ public record HostDirective(
 	 * that stand in x and y, as indices of AXES.
 	 *
 	 * @param uniform the name in the declaration, null until it is read
-	 * @param list    whether it is an array of rows, or the newest one
+	 * @param rows    0 for the newest one, else of its array: how many, or -1
+	 *                where that is no plain number
 	 */
 	public record Ask(ProjectPath file, int line, String what, int a, int b,
-			String uniform, boolean list) {
+			String uniform, int rows) {
 		public static final String TOUCHES = "touches";
 
 		public boolean isTouches() {
 			return what.equals(TOUCHES);
+		}
+
+		public boolean isList() {
+			return rows != 0;
 		}
 
 		/** The uniform that says how many rows there are. */
@@ -598,7 +603,7 @@ public record HostDirective(
 				error(Said.Kind.AXES, said, String.join(", ", AXES));
 				return;
 			}
-			ask = new Ask(at.file(), at.line(), what, a, b, null, false);
+			ask = new Ask(at.file(), at.line(), what, a, b, null, 0);
 		}
 
 		private void pass(List<String> tokens) {

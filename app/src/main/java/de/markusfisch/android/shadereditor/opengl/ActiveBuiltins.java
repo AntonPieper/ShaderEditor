@@ -198,7 +198,9 @@ final class ActiveBuiltins {
 	}
 
 	// A sensor the device lacks is a hint at its line: its count is -1.
+	// Said anew for each build, as its lines may have moved.
 	private void sayLacking(@NonNull PlanRuntime build) {
+		sources.takeBack(Said.Kind.NO_SENSOR);
 		var passes = build.passes();
 		for (int i = 0; i < passes.size(); ++i) {
 			for (var ask : passes.get(i).asks) {

@@ -331,4 +331,149 @@ public class ListsTest extends StateFixture {
 		frame();
 		assertRows();
 	}
+
+	// The numbers of the fingers and what they do, of the last draw.
+	private List<Integer> tags(String list) {
+		int count = (int) drawn(list + "Count")[0];
+		var tags = new java.util.ArrayList<Integer>();
+		for (int i = 0; i < count; ++i) {
+			tags.add((int) drawn(list + "[0]")[i * 4 + 2]);
+		}
+		return tags;
+	}
+
+	@Test
+	public void aSlowFileLosesNoTapAfterAPause() {
+		show(two("fps=1"), 1);
+		frames(4);
+		engine.setPaused(true);
+		frame();
+		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
+		hear(Touch.UP, 0, Touch.GOES, MS, 2, 1);
+		engine.setPaused(false);
+		int from = device.draws.size();
+		frame();
+		hear(Touch.DOWN, 0, Touch.COMES, 2 * MS, 2, 1);
+		hear(Touch.UP, 0, Touch.GOES, 3 * MS, 2, 1);
+		frames(4);
+		assertEquals(List.of(12), counts("othersCount", from));
+		assertEquals(List.of(1, 3), tags("others").subList(10, 12));
+	}
+
+	@Test
+	public void twoListsOfTheTouchesHaveTheSameRows() {
+		show(prepare("main.frag", lines("#pragma se input touches",
+				"uniform vec4 fingers[8];", "uniform int fingersCount;",
+				"#pragma se input touches axes=pressure,tilt",
+				"uniform vec4 pen[8];", "uniform int penCount;",
+				"void main() { gl_FragColor = fingers[0] + pen[0] + " +
+						"float(fingersCount + penCount); }")), 1);
+		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
+		// Harder at the same place.
+		var harder = place(0, Touch.THERE, MS, 2, 1);
+		harder.values()[Touch.AXES.indexOf("pressure")] = 1;
+		engine.pointer(new Touch(2, new float[]{2, 1, 1}, 1, null,
+				List.of(harder)));
+		frame();
+		assertEquals(List.of(1, 2), tags("fingers"));
+		assertEquals(List.of(1, 2), tags("pen"));
+		assertEquals(1f, drawn("pen[0]")[4], 0);
+	}
+
+	@Test
+	public void aCountAloneIsTheWholeCount() {
+		show(prepare("main.frag", lines("#pragma se input touches",
+				"uniform vec4 fingers[8];", "uniform int fingersCount;",
+				"void main() { gl_FragColor = vec4(float(fingersCount)); }")),
+				1);
+		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
+		hear(Touch.UP, 0, Touch.GOES, MS, 2, 1);
+		frame();
+		assertEquals(2, drawn("fingersCount")[0], 0);
+	}
+
+	@Test
+	public void aCountOfAnotherTypeIsSaid() {
+		var fake = new FakeEngine(new FakeGlDevice(), prepare("main.frag",
+				lines("#pragma se input touches", "uniform vec4 fingers[8];",
+						"uniform float fingersCount;",
+						"void main() { gl_FragColor = fingers[0] * " +
+								"fingersCount; }")),
+				TargetFormats.of(3, ""), List.of(), host());
+		assertEquals(3, fake.runtime.passes().get(0).warnings.get(0).line());
+	}
+
+	@Test
+	public void levelsGetTheRowsOnceAlsoInTheFirstFrame() {
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
+		show(two("steps=2"), 1);
+		assertEquals(List.of(1, 0), counts("othersCount", 0));
+	}
+
+	@Test
+	public void aPausedPictureDrawnAgainHasTheRowsOfEachRun() {
+		show(two("steps=2"), 1);
+		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
+		frame();
+		engine.setPaused(true);
+		frame();
+		int from = device.draws.size();
+		engine.applyTuning();
+		frame();
+		assertEquals(List.of(1, 0), counts("othersCount", from));
+	}
+
+	@Test
+	public void whatChangedInAPauseIsSaidAfterIt() {
+		phone = new Phone();
+		((Phone) phone).continuous = false;
+		engine = engine();
+		show(sensor("android.sensor.gyroscope", "spin[4]"), 1);
+		((Phone) phone).tell(MS, 1);
+		frame();
+		engine.setPaused(true);
+		frame();
+		((Phone) phone).tell(2 * MS, 2);
+		((Phone) phone).tell(3 * MS, 3);
+		engine.setPaused(false);
+		frame();
+		assertEquals(1, drawn("spinCount")[0], 0);
+		assertArrayEquals(new float[]{3, 0, 0, 0},
+				java.util.Arrays.copyOf(drawn("spin[0]"), 4), 0);
+	}
+
+	@Test
+	public void aSensorThatNeverStopsBeginsAfterAPause() {
+		phone = new Phone();
+		engine = engine();
+		show(sensor("android.sensor.gyroscope", "spin[4]"), 1);
+		var gyroscope = (Phone) phone;
+		gyroscope.tell(MS, 1);
+		frame();
+		engine.setPaused(true);
+		frame();
+		gyroscope.tell(1000 * MS, 2);
+		engine.setPaused(false);
+		frame();
+		assertEquals(0, drawn("spinCount")[0], 0);
+		gyroscope.tell(2000 * MS, 3);
+		gyroscope.tell(2005 * MS, 4);
+		frame();
+		assertArrayEquals(new float[]{3, 0, 0, 0, 4, 0, 0, .005f},
+				java.util.Arrays.copyOf(drawn("spin[0]"), 8), 1e-6f);
+	}
+
+	@Test
+	public void aTurnIsSaidByTheHalfWithAScalarThatIsNotNegative() {
+		var heard = new java.util.ArrayList<float[]>();
+		var listener = new de.markusfisch.android.shadereditor.hardware
+				.AnySensorListener(new FakeSensors(),
+				Sensor.TYPE_ROTATION_VECTOR, (v, nanos) -> heard.add(v));
+		listener.onSensorChanged(SensorEvents.of(1, .6f, 0, 0, -.8f));
+		listener.onSensorChanged(SensorEvents.of(2, .6f, 0, 0, .8f));
+		assertEquals(-.6f, heard.get(0)[0], 0);
+		assertEquals(.6f, heard.get(1)[0], 0);
+	}
 }

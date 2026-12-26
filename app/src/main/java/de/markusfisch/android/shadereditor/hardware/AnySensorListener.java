@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.hardware;
 
+import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 
 import androidx.annotation.NonNull;
 
-// Hears a sensor of any kind, and hands each reading on as it is.
+// Hears a sensor of any kind, and hands each reading on as it is, but a
+// turn by its half with a scalar that is not negative.
 public final class AnySensorListener extends AbstractListener {
 	public interface Heard {
 		void heard(@NonNull float[] values, long nanos);
@@ -12,11 +14,15 @@ public final class AnySensorListener extends AbstractListener {
 
 	@NonNull
 	private final Heard heard;
+	private final boolean turns;
 
-	public AnySensorListener(@NonNull SensorRegistry sensors,
+	public AnySensorListener(@NonNull SensorRegistry sensors, int type,
 			@NonNull Heard heard) {
 		super(sensors, 1);
 		this.heard = heard;
+		turns = type == Sensor.TYPE_ROTATION_VECTOR ||
+				type == Sensor.TYPE_GAME_ROTATION_VECTOR ||
+				type == Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR;
 	}
 
 	public boolean register(@NonNull SensorRegistry.Found found) {
@@ -26,6 +32,11 @@ public final class AnySensorListener extends AbstractListener {
 	@Override
 	public void onSensorChanged(SensorEvent event) {
 		super.onSensorChanged(event);
-		heard.heard(event.values, event.timestamp);
+		var values = event.values;
+		if (turns && values.length > 3 && values[3] < 0) {
+			// The same turn, whose scalar follows from the three.
+			values = new float[]{-values[0], -values[1], -values[2]};
+		}
+		heard.heard(values, event.timestamp);
 	}
 }

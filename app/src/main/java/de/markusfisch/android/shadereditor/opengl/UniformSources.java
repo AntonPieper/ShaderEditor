@@ -124,6 +124,16 @@ final class UniformSources {
 		}
 	}
 
+	void takeBack(@NonNull Said.Kind kind) {
+		for (int i = warnings.size() - 1; i >= 0; --i) {
+			var said = warnings.get(i).said();
+			if (said != null && said.kind() == kind) {
+				warnings.remove(i);
+				warned = true;
+			}
+		}
+	}
+
 	// Whether the warnings changed since this was asked last.
 	boolean takeWarned() {
 		boolean result = warned;

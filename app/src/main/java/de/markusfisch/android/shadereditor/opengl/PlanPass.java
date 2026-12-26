@@ -89,6 +89,7 @@ final class PlanPass {
 			@NonNull GlProgram program,
 			@NonNull PlanBindings bindings,
 			@NonNull Map<String, GlUniform> uniforms,
+			@NonNull List<UniformDef> table,
 			@NonNull List<ProjectDiagnostic> warnings,
 			@NonNull PlanSource source,
 			@NonNull RenderPlan.Program compiled,
@@ -103,7 +104,7 @@ final class PlanPass {
 		this.bindings = bindings;
 		this.uniforms = uniforms;
 		asks = compiled.asks();
-		table = AskedUniforms.table(asks, uniforms);
+		this.table = table;
 		this.warnings = warnings;
 		this.source = source;
 		fTimeMax = source.fTimeMax();
@@ -191,14 +192,11 @@ final class PlanPass {
 			inputs.add(input.uniform());
 		}
 		inputs.add(Tiles.AREA);
-		for (var ask : compiled.asks()) {
-			inputs.add(ask.uniform());
-			inputs.add(ask.count());
-		}
 		// What the host sets is provided.
 		for (var tuning : tunings) {
 			inputs.add(tuning.name);
 		}
+		var table = AskedUniforms.table(compiled.asks(), uniforms);
 		// Each at its declaration: one the fragment shader lacks in the
 		// vertex shader.
 		var fragment = new ArrayList<GlUniform>();
@@ -209,12 +207,12 @@ final class PlanPass {
 					UniformWarnings.declarationLine(source.code(), name) == 0
 					? vertex : fragment).add(uniform);
 		}
-		warnings.addAll(UniformWarnings.check(fragment, inputs,
+		warnings.addAll(UniformWarnings.check(fragment, table, inputs,
 				textureFix, source.code(), source.sourceMap()));
-		warnings.addAll(UniformWarnings.check(vertex, inputs,
+		warnings.addAll(UniformWarnings.check(vertex, table, inputs,
 				textureFix, source.vertexCode(), source.vertexSourceMap()));
 		var linked = new PlanPass(device, pass, program, bindings, uniforms,
-				warnings, source, compiled, tuned);
+				table, warnings, source, compiled, tuned);
 		if (same != null) {
 			// Once there is who releases it: memory may run out before.
 			before.remove(same);
@@ -222,19 +220,22 @@ final class PlanPass {
 		return linked;
 	}
 
-	// The pass with program, the look's own link of its vertex shader.
+	// The pass with program, the look's own link of its vertex shader, which
+	// is given the rows of table, the drawn pass's.
 	@NonNull
 	static PlanPass capture(
 			@NonNull GlDevice device,
 			@NonNull RenderPlan plan,
 			int index,
+			@NonNull List<UniformDef> table,
 			@NonNull GlProgram program,
 			@NonNull PlanSource source) {
 		var pass = plan.passes().get(index);
 		var bindings = PlanBindings.of(plan, index, program.getSamplers(),
 				code(source));
 		return new PlanPass(device, pass, program, bindings,
-				bindings.declared(program.getUniforms()), new ArrayList<>(),
+				bindings.declared(program.getUniforms()), table,
+				new ArrayList<>(),
 				source, plan.programs().get(pass.program()), false);
 	}
 

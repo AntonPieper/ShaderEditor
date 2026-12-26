@@ -52,6 +52,10 @@ final class FrameInputs {
 	final Readings.Snapshot placed = new Readings.Snapshot();
 	// The paused frame that is drawn again, which has the rows it had.
 	boolean again;
+	// The first run of a pass in this frame, which alone gets rows, and
+	// whether it draws on reset only, before the frame.
+	boolean first = true;
+	boolean begins;
 	// Which write of the builtins this is, so that the two uniforms of a
 	// list are worked out together.
 	long write;
