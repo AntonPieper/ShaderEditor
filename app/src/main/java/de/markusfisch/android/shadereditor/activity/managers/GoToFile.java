@@ -377,7 +377,8 @@ final class GoToFile {
 	}
 
 	private void type(@NonNull String text) {
-		String typed = Normalizer.normalize(text.trim(), Normalizer.Form.NFC);
+		String typed = Finding.words(text).isEmpty() ? ""
+				: Normalizer.normalize(text.trim(), Normalizer.Form.NFC);
 		if (typed.equals(query)) {
 			return;
 		}

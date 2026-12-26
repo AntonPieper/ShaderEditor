@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -314,7 +315,15 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			LibrarySettings library, float quality, String app, long time)
 			throws IOException {
 		return write(null, List.of(), () -> true, shared, name, project,
-				library, quality, app, time);
+				library, quality, app, time, null);
+	}
+
+	/** As write(), with a state of the shader in it. */
+	public File write(File shared, String name, String project,
+			LibrarySettings library, float quality, String app, long time,
+			SharedState.Outgoing state) throws IOException {
+		return write(null, List.of(), () -> true, shared, name, project,
+				library, quality, app, time, state);
 	}
 
 	// With the files at the paths of more, hidden ones too, each read from
@@ -323,6 +332,14 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			ShareList.Wanted wanted, File shared, String name, String project,
 			LibrarySettings library, float quality, String app, long time)
 			throws IOException {
+		return write(store, more, wanted, shared, name, project, library,
+				quality, app, time, null);
+	}
+
+	private File write(ProjectStore store, Collection<String> more,
+			ShareList.Wanted wanted, File shared, String name, String project,
+			LibrarySettings library, float quality, String app, long time,
+			SharedState.Outgoing state) throws IOException {
 		for (File old : list(shared)) {
 			if (time - old.lastModified() > KEPT_MILLIS) {
 				remove(old);
@@ -366,6 +383,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				}
 				zipped.put(in + file, files.get(file));
 			}
+			Map<String, KeptStore.Value> pictures =
+					state != null ? add(state, in, zipped) : Map.of();
 			LibraryExport.zip(new ArrayList<>(zipped.keySet()),
 					new LibraryArchive.Facts(null, qualities), app, time,
 					more.isEmpty() ? LibraryArchive.Limits.DEFAULT.bytes()
@@ -382,7 +401,9 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 							if (!wanted.still()) {
 								throw new LibraryArchive.Refused(PUT_AWAY);
 							}
-							byte[] bytes = zipped.get(path);
+							byte[] bytes = pictures.containsKey(path)
+									? picture(state, pictures.get(path))
+									: zipped.get(path);
 							return new ByteArrayInputStream(bytes != null ? bytes
 									: read(store, path.substring(in.length()))) {
 								@Override
@@ -406,6 +427,56 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 					? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS, e.getMessage())
 					: Said.of(Said.Kind.FILE_NOT_WRITTEN), e);
 		}
+	}
+
+	// The parts of state into zipped, its names with the paths of the ZIP;
+	// returns the entries whose bytes are read when they are written.
+	private Map<String, KeptStore.Value> add(SharedState.Outgoing state,
+			String in, Map<String, byte[]> zipped) throws IOException {
+		Map<String, KeptStore.Value> values = new LinkedHashMap<>();
+		Map<String, KeptStore.Value> pictures = new HashMap<>();
+		for (Map.Entry<String, KeptStore.Value> value :
+				state.values().entrySet()) {
+			String key = value.getKey();
+			// A pass that does not go along takes nothing along.
+			if (files.containsKey(key.substring(0, key.indexOf('\n')))) {
+				values.put(in + key, value.getValue());
+				String at = SharedState.FOLDER + value.getValue().content();
+				pictures.put(at, value.getValue());
+				zipped.put(at, null);
+			}
+		}
+		if (values.isEmpty()) {
+			throw new StoreProblem(ProjectStore.Refusal.FAILED,
+					Said.of(Said.Kind.NO_STATE_TO_SEND));
+		}
+		zipped.put(SharedState.ENTRY, (in + entry)
+				.getBytes(StandardCharsets.UTF_8));
+		zipped.put(SharedState.LIST, KeptStore.serialize(values));
+		String name = SharedState.called(state.name());
+		if (name != null) {
+			zipped.put(SharedState.NAME,
+					name.getBytes(StandardCharsets.UTF_8));
+		}
+		if (state.shot() != null) {
+			zipped.put(SharedState.SHOT, state.shot());
+		}
+		return pictures;
+	}
+
+	private static byte[] picture(SharedState.Outgoing state,
+			KeptStore.Value value) throws LibraryArchive.Refused {
+		byte[] bytes = null;
+		try {
+			bytes = state.picture(value);
+		} catch (IOException e) {
+			// As one that is gone.
+		}
+		if (bytes == null) {
+			throw new LibraryArchive.Refused(
+					Said.of(Said.Kind.FILE_NOT_WRITTEN));
+		}
+		return bytes;
 	}
 
 	private static byte[] read(ProjectStore store, String path)

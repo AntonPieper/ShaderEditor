@@ -366,6 +366,13 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		});
 	}
 
+	// What keep=yes marks in the shader of keep that runs. Only from the work
+	// of onKept().
+	@NonNull
+	Set<String> keptNames(@NonNull Keep keep) {
+		return shaderView.getEngine().keptNames(keep);
+	}
+
 	// As above for what only wants it written, then runs then.
 	void keepNow(@NonNull Keep keep, @NonNull Runnable then) {
 		if (keep.isUsed()) {
@@ -391,6 +398,21 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	@Override
 	public void showPass(@Nullable ProjectPath file, int location) {
 		shaderView.showPass(file, location);
+	}
+
+	@Override
+	public void lookAtVertex(int index) {
+		shaderView.lookAtVertex(index);
+	}
+
+	@Override
+	public void pickVertex(float x, float y, float radiusX, float radiusY) {
+		shaderView.pickVertex(x, y, radiusX, radiusY);
+	}
+
+	@Override
+	public void setLookView(float scale, float x, float y) {
+		shaderView.setLookView(scale, x, y);
 	}
 
 	@Override

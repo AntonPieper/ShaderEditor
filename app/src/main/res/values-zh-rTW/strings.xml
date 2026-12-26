@@ -747,6 +747,17 @@
 	<string name="passes_on_change">變更時</string>
 	<string name="passes_showing">正在顯示 %1$s</string>
 	<string name="passes_back_to_output">顯示輸出</string>
+	<string name="vertex_nan">%1$s 個含 NaN 或 ∞</string>
+	<string name="vertex_behind">%1$s 個 w ≤ 0</string>
+	<string name="vertex_depth">%1$s 個 |z| &gt; w</string>
+	<string name="vertex_outside">%1$s 個在畫面外</string>
+	<string name="vertex_one_place">全部位於同一處</string>
+	<string name="vertex_captured">僅檢視前 %1$s 個頂點（共 %2$s 個）</string>
+	<string name="vertex_hidden">未顯示：%1$s</string>
+	<string name="vertex_refused">此裝置無法檢視這個頂點著色器</string>
+	<string name="vertex_previous">上一個 %1$s</string>
+	<string name="vertex_next">下一個 %1$s</string>
+	<string name="vertex_mesh">%1$s 的網格</string>
 	<string name="passes_outputs">輸出</string>
 	<string name="passes_error_line">第 %1$d 行有錯誤</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>
@@ -1089,6 +1100,7 @@
 	<string name="library_file_changes">將變更</string>
 	<string name="library_file_new">新增</string>
 	<string name="library_file_goes">將移除</string>
+	<string name="library_file_yours">你改過它，你的改動會移除</string>
 	<string name="library_keep">同時保留舊檔案</string>
 	<string name="library_keep_in">在 %1$s 中</string>
 	<string name="library_where">%1$s 現在在哪裡？</string>
@@ -1180,6 +1192,13 @@
 	<string name="states_duplicate">複製一份</string>
 	<string name="states_running">執行中</string>
 	<string name="states_failed">目前無法變更狀態。手機空間可能已滿。</string>
+	<string name="states_added">已加入狀態：%1$s</string>
+	<string name="states_shader_added">已加入著色器及其狀態：%1$s</string>
+	<string name="states_only_shader">已加入著色器，但不含其狀態。手機空間可能已滿。</string>
+	<string name="share_with_state">著色器及狀態「%1$s」</string>
+	<string name="states_not_taken">未接收狀態：%1$s</string>
+	<string name="said_state_damaged">其中的狀態已損毀</string>
+	<string name="said_no_state_to_send">著色器未執行，或此狀態中沒有與其相符的畫面</string>
 	<string name="state_save">儲存狀態</string>
 	<string name="state_open">開啟狀態…</string>
 	<string name="state_saved">已儲存 %s</string>
@@ -1412,6 +1431,7 @@
 	<string name="said_not_a_zip">它不是 ZIP 檔案，或是空的</string>
 	<string name="said_cut_off">檔案遭截斷或已損毀：結尾未列出已讀取的 %1$s 個項目</string>
 	<string name="said_holds_no_files">其中沒有檔案</string>
+	<string name="said_state_not_kept">已儲存的狀態。手機空間可能已滿。</string>
 	<string name="said_part_too_large">%1$s 太大</string>
 	<string name="said_not_removed_now">無法刪除 %1$s：%2$s</string>
 	<string name="said_of_library_not_read">無法讀取著色器庫中的 %1$s：%2$s</string>

@@ -86,6 +86,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Shot;
@@ -137,6 +138,9 @@ public class NavigationDrawer implements ShaderList {
 		/** Open the shader of the database with id, which was not moved. */
 		void onOpenShader(long id);
 
+		/** See {@link FolderActions.Host#written}. */
+		void written(@NonNull Runnable then);
+
 		/** The drawer begins to open over what the editor shows. */
 		void onOpening();
 
@@ -152,6 +156,9 @@ public class NavigationDrawer implements ShaderList {
 
 		/** Try once more to open the library. */
 		void onOpenLibrary();
+
+		/** See ZipOpening.Host.onState(). */
+		void onTakeState(@NonNull Unzip zip, @NonNull Runnable done);
 
 		/** Choose what to share of folder of key, null for all of it. */
 		void onShareFolder(@NonNull String key,
@@ -388,6 +395,11 @@ public class NavigationDrawer implements ShaderList {
 							@Nullable Runnable gone) {
 						NavigationDrawer.this.tell(message, undo, gone);
 					}
+
+					@Override
+					public void written(@NonNull Runnable then) {
+						host.written(then);
+					}
 				});
 		imageSheets = new ImageSheets(activity, host, folderActions,
 				this::close);
@@ -492,6 +504,11 @@ public class NavigationDrawer implements ShaderList {
 				browser.go(Level.folder(key, path.toString()));
 				panel.open();
 				showsUnpacked = true;
+			}
+
+			@Override
+			public void onState(@NonNull Unzip zip, @NonNull Runnable done) {
+				host.onTakeState(zip, done);
 			}
 		});
 
@@ -2363,7 +2380,7 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// The folder that holds what was created is read again.
-	private void reread(@NonNull String key, @NonNull ProjectPath path) {
+	void reread(@NonNull String key, @NonNull ProjectPath path) {
 		rowFiles.reread();
 		FolderSource folder = folder(key);
 		if (folder != null) {

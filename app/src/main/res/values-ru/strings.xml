@@ -832,6 +832,17 @@
 	<string name="passes_on_change">при изменении</string>
 	<string name="passes_showing">Показан %1$s</string>
 	<string name="passes_back_to_output">Показать результат</string>
+	<string name="vertex_nan">С NaN или ∞: %1$s</string>
+	<string name="vertex_behind">С w ≤ 0: %1$s</string>
+	<string name="vertex_depth">С |z| &gt; w: %1$s</string>
+	<string name="vertex_outside">Вне изображения: %1$s</string>
+	<string name="vertex_one_place">Все в одном месте</string>
+	<string name="vertex_captured">Просматриваются только первые %1$s из %2$s вершин</string>
+	<string name="vertex_hidden">Не показано: %1$s</string>
+	<string name="vertex_refused">Это устройство не может показать этот вершинный шейдер</string>
+	<string name="vertex_previous">Предыдущий %1$s</string>
+	<string name="vertex_next">Следующий %1$s</string>
+	<string name="vertex_mesh">Сетка %1$s</string>
 	<string name="passes_outputs">Результаты</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
 	<string name="passes_warning_line">предупреждение в строке %1$d</string>
@@ -1207,6 +1218,7 @@
 	<string name="library_file_changes">изменится</string>
 	<string name="library_file_new">новый</string>
 	<string name="library_file_goes">исчезнет</string>
+	<string name="library_file_yours">изменён вами, ваши изменения исчезнут</string>
 	<string name="library_keep">Сохранить и старые файлы</string>
 	<string name="library_keep_in">в %1$s</string>
 	<string name="library_where">Где теперь %1$s?</string>
@@ -1310,6 +1322,13 @@
 	<string name="states_duplicate">Дублировать</string>
 	<string name="states_running">запущено</string>
 	<string name="states_failed">Сейчас состояния нельзя изменить. Возможно, в телефоне нет места.</string>
+	<string name="states_added">Состояние добавлено: %1$s</string>
+	<string name="states_shader_added">Шейдер добавлен вместе с состоянием: %1$s</string>
+	<string name="states_only_shader">Шейдер добавлен без состояния. Возможно, в телефоне нет места.</string>
+	<string name="share_with_state">Шейдер с состоянием «%1$s»</string>
+	<string name="states_not_taken">Состояние не принято: %1$s</string>
+	<string name="said_state_damaged">состояние в нём повреждено</string>
+	<string name="said_no_state_to_send">шейдер не работает, или в этом состоянии нет подходящей к нему картинки</string>
 	<string name="state_save">Сохранить состояние</string>
 	<string name="state_open">Открыть состояние…</string>
 	<string name="state_saved">«%s» сохранено</string>
@@ -1542,6 +1561,7 @@
 	<string name="said_not_a_zip">это не ZIP-файл, или он пуст</string>
 	<string name="said_cut_off">файл обрезан или повреждён: в его конце не перечислены прочитанные записи (%1$s)</string>
 	<string name="said_holds_no_files">в нём нет файлов</string>
+	<string name="said_state_not_kept">сохранённое состояние. Возможно, в телефоне нет места.</string>
 	<string name="said_part_too_large">%1$s слишком большой</string>
 	<string name="said_not_removed_now">не удаётся удалить %1$s: %2$s</string>
 	<string name="said_of_library_not_read">не читается %1$s из библиотеки: %2$s</string>
