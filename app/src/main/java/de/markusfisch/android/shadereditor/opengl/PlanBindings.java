@@ -148,6 +148,12 @@ final class PlanBindings {
 					sampler.textureTarget() != GLES20.GL_TEXTURE_2D)) {
 				// The text only seemed to have a backbuffer.
 				declared.remove(input.uniform());
+			} else if (sampler == null &&
+					Word.find(code, input.uniform(), Word.find(code,
+							input.uniform(), 0) + 1) >= 0) {
+				// Read where a constant says no, as a choice of controls
+				// does: it is not bound, and nobody forgot it.
+				continue;
 			} else if (sampler == null && isIncluded(plan, self, input)) {
 				// A library is included before it is used, or for another
 				// of its functions.
