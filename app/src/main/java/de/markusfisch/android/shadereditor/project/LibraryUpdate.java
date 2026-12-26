@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,7 +76,7 @@ public final class LibraryUpdate {
 	 */
 	public record Compared(ProjectPath copy, ProjectPath library,
 			ProjectPath manifest, Side take, Side put, String was,
-			String published) {
+			String published, Set<String> yours) {
 		public boolean same() {
 			return take.refused() == null && put.refused() == null &&
 					!take.changes() && !put.changes();
@@ -98,7 +99,7 @@ public final class LibraryUpdate {
 					: put.looked(folder, files, builtins, wanted);
 			return given == null || given.calls() == null ? null
 					: new Compared(copy, library, manifest, taken, given, was,
-							published);
+							published, yours);
 		}
 
 		/** What the manifest has to say of the copy. */
@@ -180,12 +181,11 @@ public final class LibraryUpdate {
 
 	/**
 	 * What the manifest text says of a folder of lib/ that is a published
-	 * library, its id and version, or null; null for one the app brings.
+	 * library or one the app brings, its id and version, or null.
 	 */
 	public static String published(String manifest, String folder) {
 		String value = named(manifest, folder);
-		return value == null || value.startsWith("../") ||
-				LibraryAdding.isBundled(value) ? null : value;
+		return value == null || value.startsWith("../") ? null : value;
 	}
 
 	/** What the manifest text says of a folder of lib/, or null. */
@@ -243,7 +243,8 @@ public final class LibraryUpdate {
 		LibraryAdding.entry(name, whole.keySet());
 		Compared compared = new Compared(copy, library, manifest,
 				take(stored, files, source, manifest, whole, mine, its),
-				put(stored, source, whole, mine, its), null, null);
+				put(stored, source, whole, mine, its), null, null,
+				Set.of());
 		if (compared.same()) {
 			unmark(stored, copy);
 			unmark(stored, library);
@@ -269,16 +270,31 @@ public final class LibraryUpdate {
 				library.folder(), true, limit());
 		// What an update that is cut off says it was doing.
 		ProjectPath from = ProjectPath.of(library.value());
-		Compared compared = new Compared(copy, from, manifest,
-				take(stored, files, library, manifest, whole,
-						new Folder(from, whole, ProjectStore.UNKNOWN),
-						folder(stored, source(files, copy, copy.getFileName()),
-								now)),
-				new Side(copy, null), was, library.value());
+		Side take = take(stored, files, library, manifest, whole,
+				new Folder(from, whole, ProjectStore.UNKNOWN),
+				folder(stored, source(files, copy, copy.getFileName()), now));
+		Compared compared = new Compared(copy, from, manifest, take,
+				new Side(copy, null), was, library.value(),
+				LibraryAdding.isBundled(was)
+						? yours(take, copy, library.name()) : Set.of());
 		if (compared.same()) {
 			unmark(stored, copy);
 		}
 		return compared;
+	}
+
+	// The files of copy that go or become others and are none that the
+	// library name has had: what its user wrote.
+	private static Set<String> yours(Side take, ProjectPath copy,
+			String name) {
+		Set<String> yours = new HashSet<>();
+		for (Map.Entry<ProjectPath, Old> file : take.old().entrySet()) {
+			if (!BundledVersions.shipped(name, file.getValue().text())) {
+				yours.add(file.getKey().toString()
+						.substring(copy.toString().length() + 1));
+			}
+		}
+		return yours;
 	}
 
 	private static String text(ProjectStore files, ProjectPath path) {

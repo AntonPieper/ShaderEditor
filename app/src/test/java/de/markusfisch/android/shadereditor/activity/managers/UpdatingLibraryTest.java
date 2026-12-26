@@ -12,6 +12,8 @@ import org.junit.rules.TemporaryFolder;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +28,7 @@ import de.markusfisch.android.shadereditor.community.SiteLibrary;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
@@ -185,7 +188,8 @@ public class UpdatingLibraryTest {
 			asked.add(id + " above " + above);
 			waits = () -> done.done(site, down);
 			return () -> asked.add("ended");
-		});
+		}, new DirectoryProjectFiles(new File(
+				ExamplesTest.folder().getParentFile(), "libraries")));
 	}
 
 	// Without room, nothing can be written.
@@ -246,6 +250,47 @@ public class UpdatingLibraryTest {
 		undo.run();
 		run();
 		assertEquals(2, told.size());
+	}
+
+	// An older version of one the app brings, changed by the user: the app
+	// asks nobody, says so, and takes it back.
+	@Test
+	public void aBundledOneIsUpdatedWithoutTheSiteAndSaysWhatWasChanged()
+			throws Exception {
+		ProjectPath mine = ProjectPath.of("Sunset/lib/noise/noise.glsl");
+		String wrote = "float hash21(vec2 p) { return 0.5; }\n";
+		assertTrue(new File(root, "Sunset/lib/noise").mkdir());
+		Files.write(new File(root, mine.toString()).toPath(),
+				wrote.getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(root, manifest.toString()).toPath(),
+				"{\"libraries\": {\"noise\": \"shadereditor/noise@1\"}}\n"
+						.getBytes(StandardCharsets.UTF_8));
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertEquals(List.of("show Sunset"), told);
+		assertEquals(List.of(), asked);
+		assertEquals(Set.of("noise.glsl"), compared.yours());
+		chosen.apply(compared.take(), false);
+		run();
+		assertTrue(disk.stored(mine.toString()).contains("LIB_NOISE"));
+		assertTrue(disk.project.document(manifest).text().toString()
+				.contains("shadereditor/noise@2"));
+		undo.run();
+		run();
+		assertEquals(wrote, disk.stored(mine.toString()));
+		assertTrue(disk.project.document(manifest).text().toString()
+				.contains("shadereditor/noise@1"));
+	}
+
+	@Test
+	public void aBundledVersionOfANewerAppIsNotPutBack() throws Exception {
+		Files.write(new File(root, manifest.toString()).toPath(),
+				"{\"libraries\": {\"glow\": \"shadereditor/glow@99\"}}\n"
+						.getBytes(StandardCharsets.UTF_8));
+		updating.compare("key", copy, asker);
+		run();
+		assertEquals(1, told.size());
+		assertEquals(OLD, disk.stored(file.toString()));
 	}
 
 	@Test
@@ -505,11 +550,12 @@ public class UpdatingLibraryTest {
 		assertEquals(List.of(), told);
 	}
 
-	// One that the app brings is on no site.
+	// One that the app brought once and no longer does: nothing to compare
+	// with, and no site to ask.
 	@Test
-	public void oneOfTheAppIsNotAskedFor() throws Exception {
+	public void oneTheAppNoLongerBringsIsNotAskedFor() throws Exception {
 		disk.write(manifest.toString(),
-				"{\"libraries\": {\"glow\": \"shadereditor/glow@1\"}}\n");
+				"{\"libraries\": {\"glow\": \"shadereditor/gone@1\"}}\n");
 		compare();
 		assertEquals(List.of("cannot compare glow"), told);
 		assertEquals(List.of(), asked);

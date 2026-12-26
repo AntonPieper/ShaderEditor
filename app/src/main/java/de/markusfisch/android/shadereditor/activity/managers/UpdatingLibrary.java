@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.BundledVersions;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
@@ -228,13 +229,17 @@ final class UpdatingLibrary {
 	private final Threads threads;
 	@Nullable
 	private final CommunityLibraries.Fetcher community;
+	// The libraries the app brings.
+	private final ProjectStore bundled;
 	// A tap while one is compared or done asks for nothing more.
 	private boolean busy;
 
 	UpdatingLibrary(@NonNull AddingLibrary.Host host,
 			@NonNull Projects projects, @NonNull Threads threads,
-			@Nullable CommunityLibraries.Fetcher community) {
+			@Nullable CommunityLibraries.Fetcher community,
+			@NonNull ProjectStore bundled) {
 		this.community = community;
+		this.bundled = bundled;
 		this.host = host;
 		this.projects = projects;
 		this.threads = threads;
@@ -304,6 +309,21 @@ final class UpdatingLibrary {
 			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
 			@NonNull Asker asker) {
 		String name = copy.getFileName();
+		if (LibraryAdding.isBundled(published.value)) {
+			String library = published.id().substring(
+					published.id().indexOf('/') + 1);
+			// Never back to an older one than a newer app wrote.
+			if (LibraryAdding.version(published.value) >
+					BundledVersions.version(library)) {
+				busy &= !wanted.get();
+				asker.ended();
+				host.tell(R.string.library_newer_app, null, name);
+				return;
+			}
+			compare(key, copy, null, LibraryAdding.Source.bundled(bundled,
+					library), wanted, loading, asker);
+			return;
+		}
 		if (community == null) {
 			busy &= !wanted.get();
 			cannot(copy, "Community is not in this app", wanted, asker);

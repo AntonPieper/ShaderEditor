@@ -56,7 +56,8 @@ public final class LibraryAdding {
 		// One the app brings, of the folder BUNDLED as files.
 		public static Source bundled(ProjectStore files, String name) {
 			return new Source(files, ProjectPath.of(name), name,
-					OFFICIAL + name + "@1", false, Set.of());
+					OFFICIAL + name + "@" + BundledVersions.version(name),
+					false, Set.of());
 		}
 	}
 
