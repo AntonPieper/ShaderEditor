@@ -92,6 +92,11 @@ public final class ShaderEngine {
 	}
 
 	public interface PassWatcher {
+		// Called on the GL thread while the shown file is a vertex shader,
+		// at most once a second and when the chosen vertex changes.
+		default void onVertices(@NonNull VertexFacts facts) {
+		}
+
 		// Called on the GL thread about four times a second, and after every
 		// frame drawn while paused: each drawing row of passes(), in order, as
 		// the screen would show it. The next call fills the list and its
@@ -343,6 +348,7 @@ public final class ShaderEngine {
 	@Nullable
 	private volatile ProjectPath shown;
 	private volatile int shownLocation;
+	private volatile int chosenVertex = -1;
 	private volatile boolean paused;
 	// How fast the clock goes (SPEC 3.3), and what the GL thread told
 	// the inputs and the host of it last.
@@ -723,6 +729,14 @@ public final class ShaderEngine {
 	public void showPass(@Nullable ProjectPath file, int location) {
 		shown = file;
 		shownLocation = location;
+		requestRender();
+	}
+
+	// Any thread. The vertex whose values the watcher is told, by its
+	// index among all (VertexFacts), or none with -1, while showPass shows a
+	// vertex shader: the net of what it hands on is drawn over the screen.
+	public void lookAtVertex(int index) {
+		chosenVertex = index;
 		requestRender();
 	}
 
@@ -1126,6 +1140,11 @@ public final class ShaderEngine {
 			tellRate(rests ? rate.rests() : rate.paused(inputs.frameRate()));
 			return;
 		}
+		// A look that begins is at what is drawn from here on: paused, the
+		// frame drawn last is drawn again for it.
+		if (build.lookAt(shown)) {
+			againAsked.set(true);
+		}
 		// The picture that was waited for is drawn like a tuned value.
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false) || awaited,
@@ -1158,6 +1177,7 @@ public final class ShaderEngine {
 		if (draw == Playback.Draw.PRESENT) {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
+			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight());
 			thumbnails.onFrame(revision.number());
 			encodeThumbnails(host.thumbnailEncoder());
 			if (framed != revision.number()) {
@@ -1189,6 +1209,7 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
+		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight());
 		if (frame.tap >= 0) {
 			answerTap(build, revision.number(), frame);
 		}
@@ -2049,6 +2070,12 @@ public final class ShaderEngine {
 		if (watcher == null) {
 			stopWatching();
 			told = null;
+			return Change.NEVER;
+		}
+		// Before the pictures' pace: a vertex chosen is told at once.
+		var vertices = build.vertexFacts(now, chosenVertex,
+				paused || rests(), fresh || watcher != told);
+		if (vertices != null && !watching.vertices(watcher, vertices)) {
 			return Change.NEVER;
 		}
 		if (!fresh && watcher == told &&

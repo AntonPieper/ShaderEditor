@@ -518,6 +518,54 @@ public class ShaderEngineTest {
 		assertTrue(sampled, sampled.contains("LINEAR"));
 	}
 
+	// Paused, the frame drawn last is drawn again for a look that begins,
+	// at its time, and a watcher is told of its vertices.
+	@Test
+	public void aVertexShaderShownWhilePausedIsDrawnAgainAndTold() {
+		engine.setPlan(prepare("main.frag", lines(
+				"#version 300 es",
+				"precision highp float;",
+				"out vec4 color;",
+				"void main() {",
+				"	color = vec4(1.0);",
+				"}"), "main.vert", lines(
+				"#version 300 es",
+				"#pragma se draw points vertices=2 blend=add",
+				"uniform float time;",
+				"void main() {",
+				"	gl_PointSize = 1.0;",
+				"	gl_Position = vec4(time, 0.0, 0.0, 1.0);",
+				"}")), 1f, "main.frag", null);
+		engine.drawFrame();
+		now += SECOND;
+		engine.drawFrame();
+		var seen = lastOf("time");
+		engine.setPaused(true);
+		engine.drawFrame();
+		assertTrue(device.captures.isEmpty());
+		var told = new ArrayList<VertexFacts>();
+		engine.watchPasses(new ShaderEngine.PassWatcher() {
+			@Override
+			public void onPictures(@NonNull List<PassPicture> pictures) {
+			}
+
+			@Override
+			public void onVertices(@NonNull VertexFacts facts) {
+				told.add(facts);
+			}
+		});
+		now += SECOND;
+		engine.showPass(path("main.vert"));
+		engine.drawFrame();
+		assertEquals(List.of("2x1"), device.captures);
+		assertEquals(seen.uniforms().get("time")[0],
+				lastOf("time").uniforms().get("time")[0], 0f);
+		assertEquals(2, told.get(told.size() - 1).captured());
+		// Drawn once more, it is as it was: nothing is captured again.
+		engine.drawFrame();
+		assertEquals(1, device.captures.size());
+	}
+
 	@Test
 	public void watchedTheRunningShaderDrawsOnceAFrame() {
 		run(TIME);

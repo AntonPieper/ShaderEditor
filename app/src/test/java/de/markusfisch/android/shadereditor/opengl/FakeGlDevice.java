@@ -664,6 +664,84 @@ class FakeGlDevice extends GlDevice {
 	boolean fencesPass = true;
 	boolean copiesTexels = true;
 
+	// What a look captured: the floats of the records, which a test sets;
+	// the names asked of the link; the vertex counts and copies of each run.
+	float[] captured = new float[0];
+	String[] capturedNames;
+	// The captures and net draws, and what was drawn onto the net.
+	final List<String> captures = new ArrayList<>();
+	final List<String> netDraws = new ArrayList<>();
+	int maxCapturedComponents = 64;
+
+	@Override
+	int getMaxCapturedComponents() {
+		return maxCapturedComponents;
+	}
+
+	@NonNull
+	@Override
+	GlProgramBuildResult createCaptureProgram(@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
+			@NonNull String fragmentSource, @NonNull String[] names) {
+		capturedNames = names;
+		return createProgram(vertexSource, vertexSourceMap, fragmentSource,
+				null);
+	}
+
+	@Override
+	int createBuffer(int size) {
+		return liveName("createBuffer");
+	}
+
+	@Override
+	int createIndexBuffer(@NonNull java.nio.IntBuffer indices) {
+		return liveName("createIndexBuffer");
+	}
+
+	@Override
+	void deleteBuffer(int buffer) {
+		live.remove(buffer);
+	}
+
+	@Override
+	void capture(int buffer, int vertices, int copies) {
+		captures.add(vertices + "x" + copies);
+		calls.add("capture " + target());
+	}
+
+	@Override
+	java.nio.ByteBuffer mapCopy(int buffer, int size) {
+		var bytes = java.nio.ByteBuffer.allocateDirect(size)
+				.order(java.nio.ByteOrder.nativeOrder());
+		bytes.asFloatBuffer().put(captured, 0,
+				Math.min(captured.length, size / 4));
+		return bytes;
+	}
+
+	@Override
+	void unmapCopy() {
+	}
+
+	@Override
+	int createVertexArray(int buffer, int stride, int sizeAt) {
+		return liveName("createVertexArray");
+	}
+
+	@Override
+	void deleteVertexArray(int array) {
+		live.remove(array);
+	}
+
+	@Override
+	void drawNet(int array, int mode, int count, int indices) {
+		netDraws.add(mode + " " + count);
+	}
+
+	@Override
+	void blendAdd() {
+		calls.add("blendAdd");
+	}
+
 	@Override
 	int createReadBuffer(int size) {
 		readBuffers.put(nextName, new byte[size]);

@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -57,6 +58,8 @@ class GlDevice {
 	// Of both stages together; a unit below it can be bound.
 	private int maxCombinedTextureUnits;
 	private float maxPointSize = 1f;
+	// Of an interleaved transform feedback; OpenGL ES 3 promises 64.
+	private int maxCapturedComponents;
 	// Names by EmptyTexture, 0 where the context has none.
 	private final int[] empties = new int[EmptyTexture.values().length];
 	@Nullable
@@ -96,6 +99,10 @@ class GlDevice {
 			GLES20.glGetIntegerv(GLES30.GL_MAX_DRAW_BUFFERS, outputs, 0);
 			GLES20.glGetIntegerv(GLES30.GL_MAX_COLOR_ATTACHMENTS, outputs, 1);
 			maxOutputs = Math.min(outputs[0], outputs[1]);
+			GLES20.glGetIntegerv(
+					GLES30.GL_MAX_TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS,
+					outputs, 0);
+			maxCapturedComponents = outputs[0];
 		}
 
 		for (var kind : EmptyTexture.values()) {
@@ -126,6 +133,10 @@ class GlDevice {
 
 	int getMaxTextureSize() {
 		return maxTextureSize;
+	}
+
+	int getMaxCapturedComponents() {
+		return maxCapturedComponents;
 	}
 
 	// The widest point in pixels, at least 1.
@@ -675,7 +686,133 @@ class GlDevice {
 		return whole;
 	}
 
-	private static int glMode(@NonNull Mode mode) {
+	// GLES3. What the vertex shader hands on in names goes to buffer: a
+	// program with an empty fragment shader, linked for transform feedback.
+	@NonNull
+	GlProgramBuildResult createCaptureProgram(
+			@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
+			@NonNull String fragmentSource,
+			@NonNull String[] names) {
+		return link(vertexSource, vertexSourceMap, fragmentSource, null,
+				names);
+	}
+
+	// GLES3. A buffer the GPU writes and draws from.
+	int createBuffer(int size) {
+		int[] buffer = new int[1];
+		GLES20.glGenBuffers(1, buffer, 0);
+		GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer[0]);
+		GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, size, null,
+				GLES30.GL_DYNAMIC_COPY);
+		GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+		return buffer[0];
+	}
+
+	// GLES3. Of 32-bit indices.
+	int createIndexBuffer(@NonNull IntBuffer indices) {
+		int[] buffer = new int[1];
+		GLES20.glGenBuffers(1, buffer, 0);
+		GLES30.glBindVertexArray(0);
+		GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, buffer[0]);
+		GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER,
+				indices.limit() * 4, indices, GLES20.GL_STATIC_DRAW);
+		GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
+		return buffer[0];
+	}
+
+	void deleteBuffer(int buffer) {
+		GLES20.glDeleteBuffers(1, new int[]{buffer}, 0);
+	}
+
+	// GLES3. Runs vertices of each of copies through the program in use,
+	// drawing nothing, one record each into buffer. The buffer must be no
+	// attribute of the bound vertex array and the framebuffer must not hold
+	// a texture the program reads, or GL refuses.
+	void capture(int buffer, int vertices, int copies) {
+		GLES20.glDisableVertexAttribArray(FullScreenQuad.POSITION_LOCATION);
+		GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffer);
+		GLES20.glEnable(GLES30.GL_RASTERIZER_DISCARD);
+		GLES30.glBeginTransformFeedback(GLES20.GL_POINTS);
+		GLES30.glDrawArraysInstanced(GLES20.GL_POINTS, 0, vertices, copies);
+		GLES30.glEndTransformFeedback();
+		GLES20.glDisable(GLES30.GL_RASTERIZER_DISCARD);
+		GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0);
+	}
+
+	// The copy of a buffer mapCopy() reads, or 0.
+	private int copy;
+
+	// GLES3. The size bytes of buffer until unmapCopy(), or null. A new copy
+	// each time: the emulator maps a buffer once. Waits for the GPU.
+	@Nullable
+	ByteBuffer mapCopy(int buffer, int size) {
+		copy = createReadBuffer(size);
+		GLES20.glBindBuffer(GLES30.GL_COPY_READ_BUFFER, buffer);
+		GLES20.glBindBuffer(GLES30.GL_COPY_WRITE_BUFFER, copy);
+		GLES30.glCopyBufferSubData(GLES30.GL_COPY_READ_BUFFER,
+				GLES30.GL_COPY_WRITE_BUFFER, 0, 0, size);
+		GLES20.glBindBuffer(GLES30.GL_COPY_READ_BUFFER, 0);
+		GLES20.glBindBuffer(GLES30.GL_COPY_WRITE_BUFFER, 0);
+		return mapBuffer(copy, size);
+	}
+
+	void unmapCopy() {
+		if (copy != 0) {
+			unmapBuffer(copy);
+			deleteBuffer(copy);
+			copy = 0;
+		}
+	}
+
+	// GLES3. buffer's records of stride bytes: position, 4 floats, at
+	// location 0 and the point size, at sizeAt bytes or -1 for 1, at 1.
+	int createVertexArray(int buffer, int stride, int sizeAt) {
+		int[] array = new int[1];
+		GLES30.glGenVertexArrays(1, array, 0);
+		GLES30.glBindVertexArray(array[0]);
+		GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer);
+		GLES20.glEnableVertexAttribArray(0);
+		GLES20.glVertexAttribPointer(0, 4, GLES20.GL_FLOAT, false, stride, 0);
+		if (sizeAt >= 0) {
+			GLES20.glEnableVertexAttribArray(1);
+			GLES20.glVertexAttribPointer(1, 1, GLES20.GL_FLOAT, false, stride,
+					sizeAt);
+		} else {
+			GLES20.glVertexAttrib1f(1, 1f);
+		}
+		GLES30.glBindVertexArray(0);
+		GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+		return array[0];
+	}
+
+	void deleteVertexArray(int array) {
+		GLES30.glDeleteVertexArrays(1, new int[]{array}, 0);
+	}
+
+	// GLES3. count of array's vertices, or of the indices given, where the
+	// highest one starts a new strip.
+	void drawNet(int array, int mode, int count, int indices) {
+		GLES30.glBindVertexArray(array);
+		if (indices == 0) {
+			GLES20.glDrawArrays(mode, 0, count);
+		} else {
+			GLES20.glEnable(GLES30.GL_PRIMITIVE_RESTART_FIXED_INDEX);
+			GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, indices);
+			GLES20.glDrawElements(mode, count, GLES20.GL_UNSIGNED_INT, 0);
+			GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
+			GLES20.glDisable(GLES30.GL_PRIMITIVE_RESTART_FIXED_INDEX);
+		}
+		GLES30.glBindVertexArray(0);
+	}
+
+	// Adds what is drawn to what is there, until GL_BLEND is off.
+	void blendAdd() {
+		GLES20.glEnable(GLES20.GL_BLEND);
+		GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE);
+	}
+
+	static int glMode(@NonNull Mode mode) {
 		return switch (mode) {
 			case POINTS -> GLES20.GL_POINTS;
 			case LINES -> GLES20.GL_LINES;
@@ -823,6 +960,17 @@ class GlDevice {
 			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource,
 			@Nullable SourceMap fragmentSourceMap) {
+		return link(vertexSource, vertexSourceMap, fragmentSource,
+				fragmentSourceMap, null);
+	}
+
+	@NonNull
+	private GlProgramBuildResult link(
+			@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
+			@NonNull String fragmentSource,
+			@Nullable SourceMap fragmentSourceMap,
+			@Nullable String[] captured) {
 		ShaderCompileResult vertexCompile = compileShader(
 				GLES20.GL_VERTEX_SHADER,
 				vertexSource,
@@ -854,6 +1002,10 @@ class GlDevice {
 				programId,
 				FullScreenQuad.POSITION_LOCATION,
 				FullScreenQuad.POSITION);
+		if (captured != null) {
+			GLES30.glTransformFeedbackVaryings(programId, captured,
+					GLES30.GL_INTERLEAVED_ATTRIBS);
+		}
 		GLES20.glLinkProgram(programId);
 
 		deleteShader(vertexCompile.shader);

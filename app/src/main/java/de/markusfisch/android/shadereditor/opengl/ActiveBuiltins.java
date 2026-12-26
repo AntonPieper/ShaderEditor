@@ -219,6 +219,22 @@ final class ActiveBuiltins {
 		}
 	}
 
+	// What program is given, written into another of the same text, whose
+	// uniforms these are.
+	void write(int program, @NonNull FrameInputs inputs,
+			@NonNull GlDevice device, @NonNull GlProgram other,
+			@NonNull Map<String, GlUniform> uniforms) {
+		var output = new GlOutput(device, other);
+		output.begin();
+		for (var slot : slots[program]) {
+			var uniform = uniforms.get(slot.uniform().getName());
+			if (uniform != null && uniform.location() >= 0) {
+				output.setLocation(uniform.location());
+				slot.uniform().write(inputs, slot.source(), output);
+			}
+		}
+	}
+
 	@NonNull
 	private static List<Map<String, GlUniform>> uniforms(
 			@NonNull PlanRuntime build) {

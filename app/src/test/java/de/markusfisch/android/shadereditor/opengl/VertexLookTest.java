@@ -1,0 +1,209 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.opengl.GLES20;
+
+import androidx.annotation.NonNull;
+
+import org.junit.Test;
+
+import java.nio.FloatBuffer;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.project.HostDirective.Blend;
+import de.markusfisch.android.shadereditor.project.HostDirective.Draw;
+import de.markusfisch.android.shadereditor.project.HostDirective.Mode;
+import de.markusfisch.android.shadereditor.project.VertexOutputs;
+
+// The look at a vertex shader on the JVM's fake device: the pass draws as
+// before, a capture runs before it, and the facts are of the buffer. What
+// GL itself writes and draws is not seen here.
+public class VertexLookTest {
+	private static final String VERT = lines(
+			"#version 300 es",
+			"#pragma se draw triangle_strip vertices=4 copies=3 blend=mix",
+			"uniform float time;",
+			"out vec3 colour;",
+			"flat out int id;",
+			"void main() {",
+			"	id = gl_InstanceID;",
+			"	colour = vec3(time);",
+			"	gl_Position = vec4(0.0, 0.0, 0.0, 1.0);",
+			"}");
+	private static final String FRAG = lines(
+			"#version 300 es",
+			"precision highp float;",
+			"in vec3 colour;",
+			"flat in int id;",
+			"out vec4 color;",
+			"void main() {",
+			"	color = vec4(colour, float(id));",
+			"}");
+
+	@Test
+	public void theOutputsAreThoseTheTextCompiles() {
+		var listed = VertexOutputs.of(lines(
+				"#version 300 es",
+				"struct Fish { float a; };",
+				"out vec2 pair[3];",
+				"smooth out mediump mat3x2 matrix;",
+				"flat out uint bits, more;",
+				"out Fish fish;",
+				"#ifdef NOT_DEFINED",
+				"out vec4 gone;",
+				"#endif",
+				"void f(out float x) {}",
+				"void main() {",
+				"	gl_PointSize = 1.0;",
+				"}"));
+		assertEquals(List.of("gl_Position", "gl_PointSize", "pair", "matrix",
+				"bits", "more"), listed.outs().stream()
+				.map(VertexOutputs.Out::name)
+				.collect(java.util.stream.Collectors.toList()));
+		assertEquals(6, listed.outs().get(2).size());
+		assertEquals(6, listed.outs().get(3).size());
+		assertEquals(List.of("fish"), listed.hidden());
+	}
+
+	@Test
+	public void eachVertexCountsInTheFirstThatHolds() {
+		var outs = List.of(
+				new VertexOutputs.Out("gl_Position", "vec4", 4, 1),
+				new VertexOutputs.Out("id", "int", 1, 1));
+		int minusOne = -1;
+		float[] data = {
+				0, 0, 0, 1, Float.intBitsToFloat(7),
+				Float.NaN, 0, 0, -1, 0,
+				0, 0, 0, 0, 0,
+				0, 0, 2, 1, 0,
+				2, 0, 0, 1, Float.intBitsToFloat(minusOne)};
+		var facts = VertexLook.facts(FloatBuffer.wrap(data), path("a.vert"),
+				new Draw(path("a.vert"), 0, Mode.POINTS, 5, 1, Blend.MIX), 5,
+				5, outs, List.of(), true, 4);
+		assertEquals(1, facts.nan());
+		assertEquals(1, facts.behind());
+		assertEquals(1, facts.depth());
+		assertEquals(1, facts.outside());
+		assertArrayEquals(new int[]{1, 2, 3, 4}, facts.first());
+		assertEquals(false, facts.onePlace());
+		assertArrayEquals(new double[]{2, 0, 0, 1},
+				facts.chosen().values().get(0).values(), 0);
+		assertArrayEquals(new double[]{-1},
+				facts.chosen().values().get(1).values(), 0);
+	}
+
+	@Test
+	public void theNetsLinesAreCutBetweenCopies() {
+		var strip = VertexNet.strips(3, 6);
+		assertEquals(8, strip.limit());
+		assertEquals(-1, strip.get(3));
+		var edges = VertexNet.edges(new Draw(path("a.vert"), 0,
+				Mode.TRIANGLE_STRIP, 4, 2, Blend.MIX), 8);
+		// 5 edges a copy of two triangles.
+		assertEquals(20, edges.limit());
+		assertNull(VertexNet.edges(new Draw(path("a.vert"), 0,
+				Mode.LINE_STRIP, 4, 2, Blend.MIX), 8));
+	}
+
+	@Test
+	public void thePassDrawsTheSameWhileItIsLookedAt() {
+		var plain = engine();
+		plain.draw(0.5f);
+		var looked = engine();
+		assertTrue(looked.runtime.lookAt(path("main.vert")));
+		looked.draw(0.5f);
+		var before = plain.draws("main.frag").get(0);
+		var after = looked.draws("main.frag").get(0);
+		assertEquals(before.uniforms().keySet(), after.uniforms().keySet());
+		assertArrayEquals(before.uniforms().get("time"),
+				after.uniforms().get("time"), 0);
+		assertEquals(before.drawn(), after.drawn());
+		assertEquals(List.of("4x3"), looked.device.captures);
+		assertArrayEquals(new String[]{"gl_Position", "colour", "id"},
+				looked.device.capturedNames);
+		// Captured before the pass draws.
+		var calls = looked.device.calls;
+		assertTrue(calls.indexOf("capture " + before.target()) <
+				calls.indexOf("drawVertices " + before.target()));
+		looked.runtime.showLook(8, 4);
+		assertTrue(looked.device.netDraws.contains(
+				GLES20.GL_LINES + " " + 30));
+	}
+
+	@Test
+	public void factsAreReadAtMostOnceASecond() {
+		var engine = engine();
+		engine.runtime.lookAt(path("main.vert"));
+		assertNull(engine.runtime.vertexFacts(0, -1, false, true));
+		engine.draw(0f);
+		var facts = engine.runtime.vertexFacts(10, -1, false, false);
+		assertNotNull(facts);
+		assertEquals(12, facts.captured());
+		assertTrue(facts.onePlace() && facts.overlaps());
+		engine.draw(1f);
+		assertNull(engine.runtime.vertexFacts(20, -1, false, false));
+		// A vertex chosen is told at once, and so is what no frame follows.
+		assertNotNull(engine.runtime.vertexFacts(30, 2, false, false)
+				.chosen());
+		engine.draw(2f);
+		assertNull(engine.runtime.vertexFacts(40, 2, false, false));
+		assertNotNull(engine.runtime.vertexFacts(50, 2, true, false));
+		engine.draw(3f);
+		assertNotNull(engine.runtime.vertexFacts(1000000050L, 2, false, false));
+	}
+
+	@Test
+	public void aDeviceWithoutHalfFloatsCountsNoOverlaps() {
+		var engine = new FakeEngine(new FakeGlDevice(), prepare("main.frag",
+				FRAG, "main.vert", VERT), TargetFormats.of(3, ""));
+		engine.resize(8, 4);
+		engine.runtime.lookAt(path("main.vert"));
+		engine.draw(0f);
+		engine.runtime.showLook(8, 4);
+		assertEquals(false, engine.runtime.vertexFacts(0, -1, true, true)
+				.overlaps());
+		assertEquals(List.of(GLES20.GL_LINES + " 30"), engine.device.netDraws);
+		assertTrue(!engine.device.calls.contains("blendAdd"));
+	}
+
+	// The buffer, its programs and the net go when nobody looks.
+	@Test
+	public void nothingStaysWhenNobodyLooks() {
+		var engine = engine();
+		int live = engine.device.live.size();
+		engine.runtime.lookAt(path("main.vert"));
+		engine.draw(0f);
+		engine.runtime.showLook(8, 4);
+		assertTrue(engine.runtime.lookAt(path("main.frag")) == false);
+		assertEquals(live, engine.device.live.size());
+		engine.draw(1f);
+		assertEquals(1, engine.device.captures.size());
+	}
+
+	@Test
+	public void aDeviceThatRefusesTheProgramIsSaid() {
+		var engine = engine();
+		engine.device.failAt = "createProgram";
+		engine.runtime.lookAt(path("main.vert"));
+		assertTrue(engine.runtime.vertexFacts(0, -1, false, true).refused());
+		engine.draw(0f);
+		assertTrue(engine.device.captures.isEmpty());
+	}
+
+	@NonNull
+	private static FakeEngine engine() {
+		var engine = new FakeEngine(prepare("main.frag", FRAG,
+				"main.vert", VERT), 3);
+		assertNotNull(engine.diagnostics.toString(), engine.runtime);
+		engine.resize(8, 4);
+		return engine;
+	}
+}
