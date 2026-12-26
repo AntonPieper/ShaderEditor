@@ -1141,6 +1141,11 @@ final class CodeViewSourceEditor {
 
 	private void askValue(int offset) {
 		if (offersValue(offset)) {
+			// The handles of a long press would lie over the value.
+			var selection = document.selection();
+			if (!selection.isEmpty()) {
+				document.select(selection.head(), selection.head());
+			}
 			values.ask(document, offset);
 		}
 	}

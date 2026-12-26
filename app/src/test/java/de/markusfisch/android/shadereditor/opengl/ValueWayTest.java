@@ -158,6 +158,14 @@ public class ValueWayTest extends StateFixture {
 	}
 
 	@Test
+	public void askingEndsTheSelectionTheLongPressMade() {
+		askOnTheCard();
+		assertTrue(document().selection().isEmpty());
+		answered();
+		assertTrue(row(), row().startsWith("bend = "));
+	}
+
+	@Test
 	public void closeGivesTheRowsRoomBack() {
 		askOnTheCard();
 		answered();
