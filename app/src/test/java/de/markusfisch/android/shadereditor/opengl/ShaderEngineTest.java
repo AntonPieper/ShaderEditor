@@ -550,7 +550,8 @@ public class ShaderEngineTest {
 			}
 
 			@Override
-			public void onVertices(@NonNull VertexFacts facts) {
+			public void onVertices(@NonNull VertexFacts facts,
+					boolean paused) {
 				told.add(facts);
 			}
 		});

@@ -66,12 +66,12 @@ final class PassWatching {
 
 	// GL thread. False when watcher no longer watches.
 	boolean vertices(@NonNull ShaderEngine.PassWatcher watcher,
-			@NonNull VertexFacts facts) {
+			@NonNull VertexFacts facts, boolean paused) {
 		synchronized (lock) {
 			if (this.watcher != watcher) {
 				return false;
 			}
-			watcher.onVertices(facts);
+			watcher.onVertices(facts, paused);
 			return true;
 		}
 	}

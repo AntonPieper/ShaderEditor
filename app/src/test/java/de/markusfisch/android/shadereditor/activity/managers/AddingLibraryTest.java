@@ -193,6 +193,66 @@ public class AddingLibraryTest {
 		assertFalse(copied());
 	}
 
+	private void addPass(String... chosen) throws IOException {
+		Files.write(new File(libraries, "noise/soft.frag").toPath(),
+				"void main() {}\n".getBytes(StandardCharsets.UTF_8));
+		adding.add("key", disk.project, main, null,
+				LibraryAdding.Source.bundled(
+						new DirectoryProjectFiles(libraries), "noise"),
+				List.of(chosen), null);
+		run();
+	}
+
+	private static final String READ = "#pragma se input " +
+			"\"lib/noise/soft.frag\"\nuniform sampler2D soft;";
+
+	@Test
+	public void aPassChosenIsReadNotIncludedAndUndoTakesItBack()
+			throws IOException {
+		addPass("noise.glsl", "soft.frag");
+		String text = document(main).text().toString();
+		assertTrue(text, text.contains("#include <noise/noise.glsl>\n"));
+		assertTrue(text, text.contains(READ));
+		assertFalse(text, text.contains("#include <noise/soft.frag>"));
+		assertTrue(new File(root, "lib/noise/soft.frag").exists());
+		// Chosen again, it is there.
+		addPass("noise.glsl", "soft.frag");
+		assertEquals(text, document(main).text().toString());
+		undo.run();
+		run();
+		assertEquals(SHADER, document(main).text().toString());
+		assertFalse(copied());
+	}
+
+	@Test
+	public void aPassAloneTakesTheIncludeBeingTypedAway() throws IOException {
+		Document document = document(main);
+		document.replace(0, 0, Text.of("#include <no\n"));
+		document.select(12, 12);
+		addPass("soft.frag");
+		String text = document.text().toString();
+		assertTrue(text, text.contains(READ));
+		assertFalse(text, text.contains("#include"));
+		undo.run();
+		run();
+		assertEquals("#include <no\n" + SHADER, document.text().toString());
+		assertFalse(copied());
+	}
+
+	@Test
+	public void aChangedCopyWithoutThePassStaysAndNothingIsWritten()
+			throws IOException {
+		add();
+		run();
+		Files.write(new File(root, "lib/noise/noise.glsl").toPath(),
+				"float mine;\n".getBytes(StandardCharsets.UTF_8));
+		String text = document(main).text().toString();
+		addPass("soft.frag");
+		assertEquals("cannot add noise", told.get(told.size() - 1));
+		assertTrue(why, why.contains("lib/noise/soft.frag is not there"));
+		assertEquals(text, document(main).text().toString());
+	}
+
 	@Test
 	public void anEditInEitherDocumentKeepsAll() {
 		add();

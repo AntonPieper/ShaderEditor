@@ -14,6 +14,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.opengl.RunningPasses.Kind;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses.Read;
@@ -70,25 +71,21 @@ public class RunningPassesTest {
 		assertFalse(RunningPasses.NONE.remembers());
 	}
 
-	// A chain with a fan-out: scene.frag is read by bright.frag and by
+	// A chain with a fan-out: scene.frag is read by glow.frag and by
 	// main.frag.
 	@Test
 	public void bloom() {
 		var rows = example("Touch & tilt/Bloom/main.frag").rows();
-		assertEquals(List.of("Touch & tilt/Bloom/scene.frag", "Touch & tilt/Bloom/bright.frag",
-				"Touch & tilt/Bloom/blur-x.frag", "Touch & tilt/Bloom/blur-y.frag",
+		assertEquals(List.of("Touch & tilt/Bloom/scene.frag",
+				"Touch & tilt/Bloom/glow.frag",
 				"Touch & tilt/Bloom/main.frag"), files(rows));
 		for (var row : rows) {
 			assertEquals(Kind.PASS, row.kind());
 			assertTrue(row.drawn());
-			for (var read : row.reads()) {
-				assertEquals(ReadKind.THIS_FRAME, read.kind());
-			}
 		}
-		assertEquals(List.of(0), producers(rows.get(1)));
-		assertEquals(List.of(1), producers(rows.get(2)));
-		assertEquals(List.of(2), producers(rows.get(3)));
-		assertTrue(producers(rows.get(4)).containsAll(List.of(0, 3)));
+		assertEquals(List.of(0), producers(rows.get(1)).stream()
+				.filter(i -> i != 1).distinct().collect(Collectors.toList()));
+		assertTrue(producers(rows.get(2)).containsAll(List.of(0, 1)));
 	}
 
 	@Test
