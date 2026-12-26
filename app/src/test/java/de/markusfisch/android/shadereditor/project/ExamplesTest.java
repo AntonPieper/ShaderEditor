@@ -224,8 +224,9 @@ public class ExamplesTest {
 		assertTrue(built > 1);
 	}
 
-	// What a user includes is pure but for reading a sampler it is given;
-	// the code of a library's own pass may bring uniforms, and says so.
+	// What a user includes is pure but for reading a sampler it is given,
+	// and for the input it brings, whose pass is the library's own; the
+	// code of that pass may bring uniforms, and says so.
 	@Test
 	public void theLibrariesArePureAndUsed() throws IOException {
 		List<File> files = new ArrayList<>();
@@ -274,10 +275,14 @@ public class ExamplesTest {
 			String text = text(file);
 			String code = text.replaceAll("//[^\\n]*", "");
 			if (included.contains(file)) {
-				assertFalse(file.getName(), impure.matcher(code).find());
+				assertFalse(file.getName(), impure.matcher(code.replaceAll(
+						"#pragma se input .*\\n\\s*uniform .*;", ""))
+						.find());
 			}
 			assertTrue(file.getName(), code.trim().startsWith("#ifndef"));
-			Matcher m = function.matcher(code);
+			// The old names are for old shaders, which no example is.
+			Matcher m = function.matcher(file.getParentFile().getName()
+					.equals("was") ? "" : code);
 			while (m.find()) {
 				assertTrue(m.group(1) + " of " + file.getName() +
 								" is called by no example",
@@ -297,18 +302,24 @@ public class ExamplesTest {
 				.listFiles((dir, name) -> !name.endsWith(".json"))) {
 			Files.copy(file.toPath(), new File(lib, file.getName()).toPath());
 		}
-		Files.write(new File(project, "main.frag").toPath(), ("precision mediump float;\n" +
+		// The include alone, and as version 1 asked for it.
+		for (String source : new String[]{
+				"#include <drag/drag.glsl>\n" +
+				"void main() { gl_FragColor = vec4(dragged(), 0.0, 1.0); }\n",
 				"#pragma se input \"lib/drag/drag.frag\"\n" +
 				"uniform sampler2D drag;\n" +
 				"#include <drag/drag.glsl>\n" +
-				"void main() { gl_FragColor = vec4(dragged(drag), 0.0, 1.0); }\n")
-				.getBytes(StandardCharsets.UTF_8));
-		Preparation preparation = Preparation.prepare(
-				new DirectoryProjectFiles(project),
-				ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
-				BuiltinNames.ALL);
-		assertEquals(List.of(), preparation.diagnostics());
-		assertNotNull(preparation.plan());
+				"void main() { gl_FragColor = vec4(dragged(drag), 0.0, 1.0); }\n"}) {
+			Files.write(new File(project, "main.frag").toPath(),
+					("precision mediump float;\n" + source)
+							.getBytes(StandardCharsets.UTF_8));
+			Preparation preparation = Preparation.prepare(
+					new DirectoryProjectFiles(project),
+					ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+					BuiltinNames.ALL);
+			assertEquals(List.of(), preparation.diagnostics());
+			assertNotNull(preparation.plan());
+		}
 	}
 
 	/** The folder of the pictures of the examples that exist only here. */

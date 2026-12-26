@@ -16,13 +16,13 @@
 #ifndef LIB_DRAGGING_GLSL
 #define LIB_DRAGGING_GLSL
 
-// What is remembered needs all the digits there are, in drag.glsl too.
+// What is remembered needs all the digits there are, in read.glsl too.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 precision highp int;
 #endif
 
-#include "drag.glsl"
+#include "read.glsl"
 
 uniform int frame; // frames drawn since load
 uniform float timeDelta; // seconds since the frame before

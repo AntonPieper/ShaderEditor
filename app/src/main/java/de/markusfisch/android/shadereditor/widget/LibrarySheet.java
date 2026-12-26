@@ -108,8 +108,7 @@ public final class LibrarySheet {
 						.append(InsertTexture.name("", include.file()));
 			}
 			box.setText(include.file() + functions);
-			box.setChecked(LibraryAdding.ticked(name, look.entry(),
-					include.file()));
+			box.setChecked(include.file().equals(look.entry()));
 			box.setOnCheckedChangeListener((button, checked) -> {
 				boolean any = false;
 				for (MaterialCheckBox one : boxes) {

@@ -21,7 +21,7 @@ uniform sampler2D map;
 #pragma se input "hand.frag"
 uniform sampler2D hand;
 
-#include <drag/drag.glsl>
+#include <drag/read.glsl>
 #include <noise/noise.glsl>
 
 const float SIZE = 0.42; // of the planet, 0.5 touches the screen's sides

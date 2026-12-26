@@ -371,7 +371,10 @@ public class LibAddTest {
 		libraries = new File("src/debug/assets/libraries");
 		for (String name : libraries.list()) {
 			project("main.frag", "");
-			assertEquals(List.of(name + "/" + name + ".glsl"),
+			// Two have no file of their own name: the first is written.
+			String entry = name.equals("sense") ? "attitude"
+					: name.equals("was") ? "touch" : name;
+			assertEquals(List.of(name + "/" + entry + ".glsl"),
 					add("main.frag", name).includes());
 		}
 	}
