@@ -78,6 +78,22 @@ final class PassGraph {
 			return source != null ? source.target() : null;
 		}
 
+		// What its lines say of keep=yes, or null.
+		RenderPlan.Keep keep() {
+			int locations = 0;
+			HostDirective.Output first = null;
+			for (Map.Entry<Integer, HostDirective.Output> of : source != null
+					? source.said().entrySet()
+					: Map.<Integer, HostDirective.Output>of().entrySet()) {
+				if (of.getValue().keep()) {
+					locations |= 1 << of.getKey();
+					first = first == null ? of.getValue() : first;
+				}
+			}
+			return first != null ? new RenderPlan.Keep(locations,
+					first.file(), first.line()) : null;
+		}
+
 		boolean hasInitial() {
 			return !starts.isEmpty();
 		}
@@ -999,6 +1015,17 @@ final class PassGraph {
 						read.add(edge.producer);
 					}
 				}
+			}
+		}
+		for (Node node : nodes) {
+			RenderPlan.Keep keep = node.keep();
+			// Drawn in tiles, it goes on from its own picture.
+			if (keep != null && !node.history && (node.target() == null ||
+					node.target().tiles() == null)) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING, Said.of(
+								Said.Kind.KEEP_NO_HISTORY, node.file.toString()),
+						keep.file(), keep.line()));
 			}
 		}
 		checkVertices(drawn);

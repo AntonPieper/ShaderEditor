@@ -709,6 +709,7 @@
 	<string name="passes_play">執行</string>
 	<string name="passes_step">前進一個影格</string>
 	<string name="passes_restart">重新開始</string>
+	<string name="restarted">已重新開始</string>
 	<string name="passes_chip">通道，%1$s，畫質 %2$s</string>
 	<string name="passes_chip_quality">通道，畫質 %1$s</string>
 	<string name="a11y_quality">畫質 %1$s</string>
@@ -1216,6 +1217,12 @@
 	<string name="said_back_camera">後置鏡頭打不開%1$s</string>
 	<string name="said_notifications_off">應用程式沒有通知存取權；在應用程式裡執行一次這個著色器即可開啟</string>
 	<string name="said_microphone_ask">應用程式還不能錄音；在應用程式裡執行一次這個著色器即可授權</string>
+	<string name="said_keep_size">要保留的內容在每個螢幕上必須一樣大：請給它的通道寫上 size=寬x高</string>
+	<string name="said_keep_large">這個通道要保留 %1$s MB，最多只能保留 %2$s MB；請把它改小</string>
+	<string name="said_keep_no_history">keep=yes 不起作用，因為沒有程式碼讀取 %1$s 的上一個影格；請用 frame=previous 讀取它，或刪除 keep=yes</string>
+	<string name="said_keep_damaged">這個著色器保留的內容有一部分已損壞，這部分會重新開始</string>
+	<string name="said_keep_not_read">現在讀不出這個著色器保留的內容，所以它重新開始，這次不保留任何內容</string>
+	<string name="said_keep_not_written">這個著色器要保留的內容寫不進去，手機可能已滿；應用程式結束後這些內容就會遺失</string>
 	<string name="said_microphone_permission">應用程式沒有麥克風權限</string>
 	<string name="said_snapshot_has_errors">著色器有錯誤；請先修正</string>
 	<string name="said_snapshot_tuning">正在微調一個數值；請先完成</string>

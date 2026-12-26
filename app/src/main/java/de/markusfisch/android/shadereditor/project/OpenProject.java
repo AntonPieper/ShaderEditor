@@ -388,6 +388,7 @@ public final class OpenProject {
 	private Runnable paused;
 	private boolean pausing;
 	private int edits;
+	private static final int MOST_EVENTS = 1 << 12;
 	private final List<Event> events = new ArrayList<>();
 	private int moves;
 	private boolean pending;
@@ -2520,7 +2521,9 @@ public final class OpenProject {
 
 	private void event(Moved change) {
 		events.add(new Event(++moves, change));
-		if (events.size() > 32) {
+		// More than one action on a selection makes, which nobody hears of
+		// in between.
+		if (events.size() > MOST_EVENTS) {
 			events.remove(0);
 		}
 	}

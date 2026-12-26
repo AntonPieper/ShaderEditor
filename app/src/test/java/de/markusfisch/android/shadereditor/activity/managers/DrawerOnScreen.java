@@ -107,7 +107,10 @@ abstract class DrawerOnScreen {
 	}
 
 	void untilByFrames(String what, BooleanSupplier done, Runnable then) {
-		Screens.byFrames(what, FRAMES, this::finishThreads, done, then);
+		// What is awaited may run on any of the app's threads, as hiding
+		// does on the community's.
+		Screens.byFrames(what, FRAMES, () -> Screens.finishThreads(List.of(
+				screen, screen.getWindow().getDecorView())), done, then);
 	}
 
 	private void finishThreads() {

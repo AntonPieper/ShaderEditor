@@ -168,16 +168,18 @@ public record HostDirective(
 	}
 
 	/**
-	 * What one output of a pass holds, null for eight bits a channel, and
-	 * the file its history starts as, null for black.
+	 * What one output of a pass holds, null for eight bits a channel, the
+	 * file its history starts as, null for black, and whether what it held
+	 * last is what it starts as the next time.
 	 */
 	public record Output(
 			ProjectPath file,
 			int line,
 			Format format,
-			ProjectPath initial) {
+			ProjectPath initial,
+			boolean keep) {
 		boolean says(Output other) {
-			return format == other.format &&
+			return format == other.format && keep == other.keep &&
 					Objects.equals(initial, other.initial);
 		}
 	}
@@ -252,7 +254,7 @@ public record HostDirective(
 	static final List<String> PASS_KEYS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
 			WHERE_KEY, "orientation");
-	static final List<String> OUTPUT_KEYS = List.of("format", "initial");
+	static final List<String> OUTPUT_KEYS = List.of("format", "initial", "keep");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
 	static final List<String> DRAW_KEYS = List.of(
@@ -610,8 +612,13 @@ public record HostDirective(
 			Format format = format(options);
 			String initial = options.get("initial");
 			ProjectPath path = initial != null ? path(initial) : null;
+			String keep = options.get("keep");
+			if (keep != null && !keep.equals("yes")) {
+				error("Invalid keep=" + keep + ", write keep=yes or remove it");
+			}
 			if (diagnostics.size() == errors) {
-				output = new Output(at.file(), at.line(), format, path);
+				output = new Output(at.file(), at.line(), format, path,
+						keep != null);
 			}
 		}
 

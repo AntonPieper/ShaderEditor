@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -83,6 +84,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		default void onAsk(boolean save) {
 		}
 
+		// A Restart was made: whether undoRestart() takes it back.
+		default void onRestarted(boolean undoable) {
+		}
+
 		// Another shader takes over: what was reported is not told again.
 		default void onOtherShader() {
 		}
@@ -126,9 +131,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private volatile CharSequence rateSaid;
 	@Nullable
 	private volatile SoundListener soundListener;
-	// Told that what runs begins anew.
+	// Told that what runs begins anew; returns whether the Undo of the
+	// Restart before is still offered.
 	@Nullable
-	private Runnable restarted;
+	private Supplier<Boolean> restarted;
 	@NonNull
 	// The listed qualities, then one's own if there is one.
 	private final List<Float> qualityValues = new ArrayList<>();
@@ -329,13 +335,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 	/** Draw the first frames again, from time and frame 0, without a build. */
 	public void restart() {
-		shaderView.restart();
-		if (restarted != null) {
-			restarted.run();
-		}
+		shaderView.restart(restarted != null && restarted.get());
 	}
 
-	void setRestartListener(@NonNull Runnable restarted) {
+	void undoRestart() {
+		shaderView.undoRestart();
+	}
+
+	void setRestartListener(@NonNull Supplier<Boolean> restarted) {
 		this.restarted = restarted;
 	}
 
@@ -741,6 +748,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@Override
 			public void onAsk(boolean save) {
 				mainHandler.post(() -> listener.onAsk(save));
+			}
+
+			@Override
+			public void onRestarted(boolean undoable) {
+				mainHandler.post(() -> listener.onRestarted(undoable));
 			}
 
 			@Override

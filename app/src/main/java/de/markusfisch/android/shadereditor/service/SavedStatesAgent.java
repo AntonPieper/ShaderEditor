@@ -18,9 +18,10 @@ import de.markusfisch.android.shadereditor.project.FileKind;
 
 /**
  * The app's backup: everything in its data folder, but in the cloud no
- * saved states and no pictures of what ran before one was opened. They are
- * large and made again at any time, and Android skips the whole backup of
- * an app over 25 MB. A transfer from phone to phone takes them.
+ * saved states, no pictures of what ran before one was opened and nothing
+ * that shaders keep. They are large, and Android skips the whole backup of
+ * an app over 25 MB, every shader with it. A transfer from phone to phone
+ * takes them.
  */
 public class SavedStatesAgent extends BackupAgent {
 	@Override
@@ -61,7 +62,8 @@ public class SavedStatesAgent extends BackupAgent {
 	private static void add(File file, boolean transfer, List<File> kept) {
 		if (!transfer && (file.getName().toLowerCase(Locale.ROOT)
 				.endsWith(FileKind.STATE) ||
-				file.getPath().endsWith("/files/library/before"))) {
+				file.getPath().endsWith("/files/library/before") ||
+				file.getPath().endsWith("/files/library/kept"))) {
 			return;
 		}
 		kept.add(file);

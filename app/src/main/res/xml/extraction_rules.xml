@@ -5,6 +5,8 @@
 		<include domain="root" path="."/>
 		<!-- What ran before a saved state was opened: megabytes each. -->
 		<exclude domain="root" path="files/library/before"/>
+		<!-- What shaders keep (keep=yes): up to 16 megabytes a pass. -->
+		<exclude domain="root" path="files/library/kept"/>
 	</cloud-backup>
 	<device-transfer>
 		<include domain="root" path="."/>
