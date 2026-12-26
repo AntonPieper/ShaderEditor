@@ -338,15 +338,14 @@ final class GoBackSheet {
 		dialog.dismiss();
 	}
 
-	/** "9 s ago", "3 min ago". */
+	/** "9 s ago" within a minute, then as the app says ages. */
 	@NonNull
 	private String ago(long when, long now) {
 		long seconds = Math.max(1, (now - when) / 1000);
 		return seconds < 60
 				? context.getString(R.string.go_back_seconds_ago, seconds)
 				: seconds < 60 * 60
-				? context.getString(R.string.go_back_minutes_ago,
-						seconds / 60)
+				? ChangeTimes.ago(context, when, now).toString()
 				: at(when, now);
 	}
 

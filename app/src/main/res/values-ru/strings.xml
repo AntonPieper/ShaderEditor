@@ -1906,6 +1906,5 @@
 	<string name="go_back_stood_minutes">без изменений %1$d мин</string>
 	<string name="go_back_stood_hours">без изменений %1$d ч</string>
 	<string name="go_back_seconds_ago">%1$d с назад</string>
-	<string name="go_back_minutes_ago">%1$d мин назад</string>
 	<string name="go_back_yesterday">вчера %1$s</string>
 </resources>

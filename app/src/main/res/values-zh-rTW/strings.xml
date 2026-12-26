@@ -1776,6 +1776,5 @@
 	<string name="go_back_stood_minutes">停留 %1$d 分鐘</string>
 	<string name="go_back_stood_hours">停留 %1$d 小時</string>
 	<string name="go_back_seconds_ago">%1$d 秒前</string>
-	<string name="go_back_minutes_ago">%1$d 分鐘前</string>
 	<string name="go_back_yesterday">昨天 %1$s</string>
 </resources>
