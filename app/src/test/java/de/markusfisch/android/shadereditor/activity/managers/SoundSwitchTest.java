@@ -1183,9 +1183,12 @@ public class SoundSwitchTest {
 			// plan would silence what the test has turned on since.
 			ProjectPath shader = name.startsWith("Harp/")
 					? ProjectPath.of("Harp/main.frag") : path;
+			// And this screen was told of it: the switch keeps the picture
+			// over a turn, so after one it holds it before the new screen.
 			Screens.until(name + " runs", () -> {
 				Object picture = files().picture();
-				return picture != null && shader.equals(
+				return picture != null && (boolean) ReflectionHelpers
+						.getField(sound(), "ran") && shader.equals(
 						ReflectionHelpers.getField(picture, "path")) &&
 						ReflectionHelpers.getField(ReflectionHelpers.getField(
 								sound(), "state"), "picture") == picture;
