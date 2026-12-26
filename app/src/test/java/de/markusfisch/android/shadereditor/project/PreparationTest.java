@@ -152,14 +152,14 @@ public class PreparationTest {
 	public void plansTheMicrophoneAsAWordWithItsOwnSampling() {
 		RenderPlan plan = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se input microphone",
+						"#pragma se input rawMicrophone filter=nearest",
 						"uniform highp sampler2D heard;",
-						"#pragma se input microphone filter=linear wrap=repeat",
+						"#pragma se input rawMicrophone filter=linear wrap=repeat",
 						"uniform highp sampler2D room;",
 						MAIN))).plan();
 		assertNotNull(plan);
 		var inputs = plan.passes().get(0).inputs();
-		assertEquals(Source.word("microphone"), inputs.get(0).source());
+		assertEquals(Source.word("rawMicrophone"), inputs.get(0).source());
 		assertEquals(Sampling.PASS, inputs.get(0).sampling());
 		assertEquals(new Sampling(Filter.LINEAR, Filter.LINEAR, Mipmap.NONE,
 				Wrap.REPEAT, Wrap.REPEAT), inputs.get(1).sampling());
@@ -972,9 +972,9 @@ public class PreparationTest {
 	@Test
 	public void aSoundRefusesWhatItCannotReadAndNamesTheFix() {
 		assertSoundError("Song.frag", 1, "read it in a pass of the picture",
-				"#pragma se input microphone", "uniform sampler2D heard;");
+				"#pragma se input rawMicrophone filter=nearest", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "self frame=previous",
-				"#pragma se input sound", "uniform sampler2D heard;");
+				"#pragma se input rawSound filter=nearest", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "remove se pass",
 				"#pragma se pass scale=0.5");
 		// Not drawn per frame, it has no runs a frame either.
@@ -1045,7 +1045,7 @@ public class PreparationTest {
 
 	@Test
 	public void theSoundOfAShaderWithoutOneIsSilenceAndAWarning() {
-		String reads = lines("#pragma se input sound",
+		String reads = lines("#pragma se input rawSound filter=nearest",
 				"uniform sampler2D heard;", MAIN);
 		Preparation preparation = prepare(new MemoryProjectFiles()
 				.put("main.frag", reads));

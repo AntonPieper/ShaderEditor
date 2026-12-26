@@ -38,7 +38,7 @@ public class CountsTest {
 			"		float(cameraBackCount + cameraFrontCount); }");
 
 	private static final String MICROPHONE = lines(
-			"#pragma se input microphone",
+			"#pragma se input rawMicrophone filter=nearest",
 			"uniform highp sampler2D samples;",
 			"uniform int samplesCount;",
 			"#pragma se input \"slow.frag\"",
@@ -48,7 +48,7 @@ public class CountsTest {
 
 	private static final String SLOW = lines(
 			"#pragma se pass fps=1",
-			"#pragma se input microphone",
+			"#pragma se input rawMicrophone filter=nearest",
 			"uniform highp sampler2D heard;",
 			"uniform int heardCount;",
 			"void main() { gl_FragColor = texture2D(heard, vec2(0.0)) *",

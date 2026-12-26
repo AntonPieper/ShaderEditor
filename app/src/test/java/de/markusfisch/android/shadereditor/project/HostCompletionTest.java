@@ -94,8 +94,8 @@ public class HostCompletionTest {
 		assertTrue(words("#pragma se input |").contains("microphone"));
 		// Not after a path, nor as a second word.
 		assertFalse(words("#pragma se input \"a.png\" |").contains("microphone"));
-		assertFalse(words("#pragma se input microphone |").contains("microphone"));
-		var after = words("#pragma se input microphone |");
+		assertFalse(words("#pragma se input rawMicrophone |").contains("microphone"));
+		var after = words("#pragma se input rawMicrophone |");
 		assertTrue(after.contains("filter="));
 		assertTrue(after.contains("wrap="));
 		assertFalse(after.contains("mipmap="));
@@ -105,7 +105,7 @@ public class HostCompletionTest {
 	@Test
 	public void theSoundIsOfferedAsTheMicrophoneIs() {
 		assertEquals(List.of("sound"), words("#pragma se input so|"));
-		assertFalse(words("#pragma se input sound |").contains("mipmap="));
+		assertFalse(words("#pragma se input rawSound |").contains("mipmap="));
 	}
 
 	@Test

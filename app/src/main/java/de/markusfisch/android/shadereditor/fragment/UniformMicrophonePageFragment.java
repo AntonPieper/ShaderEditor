@@ -110,11 +110,10 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 				? "notes-sound.frag" : "notes.frag");
 	}
 
-	/** The lines Samples adds for a word of #pragma se input. */
+	/** The line Samples adds for a word. */
 	@NonNull
 	public static String samples(@NonNull String word) {
-		return "#pragma se input " + word +
-				"\nuniform highp sampler2D samples;";
+		return "uniform highp sampler2D " + word + ";";
 	}
 
 	// Why this device cannot run Notes, or null.

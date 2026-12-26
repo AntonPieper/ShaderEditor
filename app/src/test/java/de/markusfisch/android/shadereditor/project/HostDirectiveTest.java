@@ -102,10 +102,10 @@ public class HostDirectiveTest {
 	@Test
 	public void parsesTheMicrophoneWordAndItsSampling() {
 		Input bare = input("microphone");
-		assertEquals("microphone", bare.word());
+		assertEquals("rawMicrophone", bare.word());
 		assertNull(bare.source());
 		Input sampled = input("microphone filter=linear wrap=repeat");
-		assertEquals("microphone", sampled.word());
+		assertEquals("rawMicrophone", sampled.word());
 		assertEquals(Filter.LINEAR, sampled.min());
 		assertEquals(Wrap.REPEAT, sampled.wrapT());
 		Input file = input("\"microphone\"");
@@ -116,17 +116,17 @@ public class HostDirectiveTest {
 	@Test
 	public void theMicrophoneRefusesWhatHasNoMeaningForItAndNamesTheFix() {
 		assertError("frame= does not apply to the microphone",
-				"se input microphone frame=previous");
+				"se input rawMicrophone frame=previous");
 		assertError("mipmap= does not apply to the microphone",
-				"se input microphone mipmap=linear");
+				"se input rawMicrophone mipmap=linear");
 		// Whatever the value: not the error of any input.
 		assertError("frame= does not apply to the microphone",
-				"se input microphone frame=1");
+				"se input rawMicrophone frame=1");
 		assertError("mipmap= does not apply to the microphone",
-				"se input microphone mipmap=true");
+				"se input rawMicrophone mipmap=true");
 		assertEquals("sound", input("sound filter=linear").word());
 		assertError("frame= does not apply to the sound",
-				"se input sound frame=previous");
+				"se input rawSound frame=previous");
 		assertError("Unknown source mic", "se input mic filter=linear");
 		assertError("write a file in quotes", "se input noise");
 	}

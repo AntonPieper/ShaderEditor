@@ -8,35 +8,44 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
-// The uniforms of a program that a line asks for, the touches or a sensor,
-// and the counts of what is new in samples and camera pictures, as entries
-// of its table, each with where this file is (SPEC 3.2.1).
+// The lists of the touches and the sensors that a program declares, and the
+// counts of what is new in samples and camera pictures, as entries of its
+// table, each with where this file is (SPEC 3.2.1).
 final class AskedUniforms {
 	private AskedUniforms() {
 	}
 
-	// UniformTable's builtins, and these with the names the lines of this
-	// program give them.
+	// UniformTable's builtins, and these. A list is what a uniform vec4
+	// NAME[n] of a listed name says, or a line; asks is where the text has
+	// them, which says n where a driver cut the array.
 	@NonNull
 	static List<UniformDef> table(@NonNull List<HostDirective.Ask> asks,
 			@NonNull List<RenderPlan.Input> inputs,
 			@NonNull Map<String, GlUniform> reflected) {
 		var table = new ArrayList<>(UniformTable.BUILTINS);
 		addCounts(table, inputs, reflected);
+		var all = new ArrayList<>(asks);
+		for (var word : ListWords.LISTS) {
+			all.add(new HostDirective.Ask(null, 0, word, 0, 1, word, -1));
+		}
 		var done = new ArrayList<String>();
-		for (var ask : asks) {
-			var slot = reflected.get(ask.uniform());
-			if (done.contains(ask.uniform()) ||
-					slot == null && !reflected.containsKey(ask.count())) {
+		for (var ask : all) {
+			String name = ask.uniform();
+			var slot = reflected.get(name);
+			boolean list = slot != null && slot.name().endsWith("[0]") &&
+					GlslType.VEC4.accepts(slot.type());
+			if (done.contains(name) ||
+					!list && !reflected.containsKey(ask.count())) {
 				continue;
 			}
-			done.add(ask.uniform());
+			done.add(name);
 			// A driver may cut the array to the rows the text names.
 			int most = ask.rows() > 0 ? ask.rows()
-					: slot != null ? slot.size() : Readings.MOST;
-			add(table, ask, most);
+					: list ? slot.size() : Readings.MOST;
+			add(table, ask, most, list);
 		}
 		return table;
 	}
@@ -134,28 +143,38 @@ final class AskedUniforms {
 		}
 	}
 
+	// The row after the last one: the list ends there.
+	private static final float[] END = {0, 0, 0, -1};
+
 	// The array and the count, which are worked out once per write.
 	private static void add(@NonNull List<UniformDef> table,
-			@NonNull HostDirective.Ask ask, int size) {
+			@NonNull HostDirective.Ask ask, int size, boolean list) {
 		var listed = new Listed(ask, size);
 		var key = ask.isTouches() ? null : new SensorList.Key(ask.what());
 		var change = ask.isTouches() ? Change.TOUCH : Change.TOLD;
-		table.add(UniformDef.<SensorList>asked(ask.uniform(), GlslType.VEC4,
-				ask.isList() ? size : 0, key, (source, in, out) -> {
-					var reader = listed.read(source, in, out);
-					if (!ask.isList()) {
-						var row = reader.rows;
-						out.setVec4(row[0], row[1], row[2], row[3]);
-					} else if (reader.count > 0) {
-						out.setVec4Array(reader.rows, reader.count);
-					}
-				}, change));
+		if (list) {
+			table.add(UniformDef.<SensorList>asked(ask.uniform(),
+					GlslType.VEC4, size, key, (source, in, out) -> {
+						var reader = listed.read(source, in, out);
+						int count = Math.max(0, reader.count);
+						if (count == 0) {
+							out.setVec4Array(END, 1);
+							return;
+						}
+						// One row more says the end, where there is room.
+						if (count < size) {
+							System.arraycopy(END, 0, reader.rows, count * 4, 4);
+							++count;
+						}
+						out.setVec4Array(reader.rows, count);
+					}, change));
+		}
 		table.add(UniformDef.<SensorList>asked(ask.count(), GlslType.INT, 0,
 				key, (source, in, out) -> out.setInt(
 						listed.read(source, in, out).count), change));
 	}
 
-	// One ask of one program, and how far its file is.
+	// One list of one program, and how far its file is.
 	private static final class Listed {
 		private final HostDirective.Ask ask;
 		private final int size;
@@ -180,13 +199,16 @@ final class AskedUniforms {
 			boolean again = in.again && !in.begins;
 			if (mode == UniformOutput.Lists.LAST) {
 				return reader;
-			} else if (ask.isList() && (again || !in.first)) {
+			} else if (!in.first) {
 				// The first run of a frame has the rows, also once more.
 				boolean missing = source != null &&
 						source.readings.isMissing();
-				reader.count = missing ? -1 : in.first ? given : 0;
+				reader.count = missing ? -1 : 0;
 				return reader;
 			} else if (again) {
+				boolean missing = source != null &&
+						source.readings.isMissing();
+				reader.count = missing ? -1 : given;
 				return reader;
 			}
 			Readings readings;
@@ -206,16 +228,12 @@ final class AskedUniforms {
 				sx = scale(a, in);
 				sy = scale(b, in);
 			}
-			if (!ask.isList()) {
-				readings.newest(reader, upTo, a, b, sx, sy);
-			} else {
-				readings.read(reader, upTo, size, a, b, sx, sy,
-						in.begins || in.frame == 0,
-						mode == UniformOutput.Lists.TAKE);
-				given = reader.count;
-				if (in.begins) {
-					reader.forget();
-				}
+			readings.read(reader, upTo, size, a, b, sx, sy,
+					in.begins || in.frame == 0,
+					mode == UniformOutput.Lists.TAKE);
+			given = reader.count;
+			if (in.begins) {
+				reader.forget();
 			}
 			return reader;
 		}

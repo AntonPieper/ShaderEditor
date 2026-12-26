@@ -399,7 +399,7 @@ public class AddingLibraryTest {
 	public void theNotesOfBeforeStayBesideTheNewOnes() throws IOException {
 		put("MicrophoneNotes.frag", "precision highp float;\n" +
 				"#pragma se pass size=512x1\n" +
-				"#pragma se input microphone\n" +
+				"#pragma se input rawMicrophone filter=nearest\n" +
 				"uniform highp sampler2D samples;\n" +
 				"#include \"lib/spectrum.glsl\"\n" +
 				"void main() {\ngl_FragColor = old(samples);\n}\n");

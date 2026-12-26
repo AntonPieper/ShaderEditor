@@ -23,14 +23,13 @@
 //     precision highp float;
 //     #pragma se pass size=2048x1 steps=3
 //     #pragma se output format=rgba16f
-//     #pragma se input microphone
-//     uniform highp sampler2D samples;
+//     uniform highp sampler2D rawMicrophone;
 //     #pragma se input self
 //     uniform highp sampler2D before;
 //     (here the line that includes fft/fft.glsl)
 //     uniform highp int frame;
 //     out vec4 color;
-//     vec4 fftInput(ivec2 at) { return texelFetch(samples, at, 0); }
+//     vec4 fftInput(ivec2 at) { return texelFetch(rawMicrophone, at, 0); }
 //     void main() { color = fft(before, ivec2(gl_FragCoord.xy), ivec2(2048, 1), frame % 3, -1.0); }
 //
 // A picture there and back, blurred: main.frag of this library.

@@ -20,8 +20,8 @@ public class InsertTextureTest {
 		String text = "precision mediump float;\n" +
 				"#pragma se input \"MicrophoneNotes.frag\"\n" +
 				"uniform sampler2D microphoneNotes;\n" +
-				"// #pragma se input microphone\n" +
-				"#pragma se input microphone filter=linear\n" +
+				"// #pragma se input rawMicrophone filter=nearest\n" +
+				"#pragma se input rawMicrophone filter=linear\n" +
 				"uniform highp sampler2D samples;\n";
 		assertEquals(2, InsertTexture.readAlready(NOTES, text, edited));
 		assertEquals(5, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("microphone"),
@@ -35,7 +35,7 @@ public class InsertTextureTest {
 				edited));
 		// A comment reads nothing.
 		assertEquals(0, InsertTexture.readAlready(UniformMicrophonePageFragment.samples("microphone"),
-				"// #pragma se input microphone\n", edited));
+				"// #pragma se input rawMicrophone filter=nearest\n", edited));
 		assertEquals(0, InsertTexture.readAlready("uniform float time;",
 				text, edited));
 	}

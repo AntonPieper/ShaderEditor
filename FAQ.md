@@ -74,11 +74,19 @@ a fingerprint the first frames may still say 1.
 ## How does a shader know whether the camera or the microphone brought something new?
 
 Declare `uniform int cameraBackCount;` (or `cameraFrontCount`), and beside
-`#pragma se input microphone` above `uniform highp sampler2D samples;` a
-`uniform int samplesCount;`. Each says how much is new since the file was drawn
+`uniform highp sampler2D rawMicrophone;` a `uniform int rawMicrophoneCount;`. Each says how much is new since the file was drawn
 last: pictures of the camera, samples of the sound. It is 0 where nothing is
 new and -1 where there is no camera or microphone, or no permission. So a
 motion detector compares pictures only when a new one came.
+
+## How does a shader read every touch or sensor reading?
+
+Declare a list by its name, no line needed: `uniform vec4 rawTouches[32];`, or
+`rawAccelerometer`, `rawGyroscope`, `rawMagnetic`, `rawLight`, `rawPressure`,
+`rawProximity`. It holds what came since the file was drawn last, the oldest
+first, and the row after the last has `w = -1`. `uniform int rawTouchesCount;`
+says how many rows there are, -1 where the device has no such sensor. The
+plain `vec3 gyroscope` and the like stay the newest value.
 
 ## `time` uniform loses accuracy / framerate drops over time
 

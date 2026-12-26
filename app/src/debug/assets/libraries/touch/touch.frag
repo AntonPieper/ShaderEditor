@@ -16,10 +16,8 @@ uniform sampler2D before;
 uniform vec2 resolution;
 uniform vec2 screen; // the size of the whole picture
 // What came since this file was drawn last, the oldest first: x, y, 4 * finger + what
-// (0 taken away, 1 comes, 2 is there or moves, 3 goes), seconds since the one before.
-#pragma se input touches
-uniform vec4 touches[32];
-uniform int touchesCount;
+// (0 taken away, 1 comes, 2 is there or moves, 3 goes), seconds since the one before; -1 ends the list.
+uniform vec4 rawTouches[32];
 
 const float ONE = 131072.0; // steps of a place or a time; what is counted has steps of 1
 const float NONE = 8388608.0; // kept for 0, so that a speed may be below
@@ -44,8 +42,8 @@ void main() {
 	if (stands == 1.0) { stands = 2.0; } else if (stands > 2.5) { stands = 0.0; }
 	vec2 wide = screen / min(screen.x, screen.y); // 1 is the short side
 	for (int i = 0; i < 32; ++i) {
-		if (i >= touchesCount) { break; }
-		vec4 t = touches[i];
+		vec4 t = rawTouches[i];
+		if (t.w < 0.0) { break; }
 		float finger = floor(t.z / 4.0), what = t.z - 4.0 * finger;
 		since += t.w;
 		if (finger != floor(gl_FragCoord.x)) { continue; }

@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
@@ -136,6 +137,13 @@ final class CodeViewSourceEditor {
 	static {
 		for (UniformDef uniform : UniformTable.BUILTINS) {
 			BUILTIN_UNIFORMS.add(uniform.getName());
+		}
+		var named = new ArrayList<>(ListWords.LISTS);
+		named.addAll(ListWords.SAMPLES);
+		for (String name : named) {
+			if (!BUILTIN_UNIFORMS.contains(name)) {
+				BUILTIN_UNIFORMS.add(name);
+			}
 		}
 		Collections.sort(BUILTIN_UNIFORMS);
 	}

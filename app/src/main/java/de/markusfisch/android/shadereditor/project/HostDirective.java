@@ -37,9 +37,9 @@ public record HostDirective(
 		Ask ask,
 		List<ProjectPath> paths,
 		List<ProjectDiagnostic> diagnostics) {
-	public static final String MICROPHONE = "microphone";
-	public static final String SOUND = "sound";
-	public static final String PLAYBACK = "playback";
+	public static final String MICROPHONE = "rawMicrophone";
+	public static final String SOUND = "rawSound";
+	public static final String PLAYBACK = "rawPlayback";
 	static final String WHERE_KEY = "where";
 	/** The uniform in which a pass reads what where= names. */
 	public static final String TILES = "se_tiles";
@@ -185,6 +185,15 @@ public record HostDirective(
 					ShaderLanguage.textByDefault(source.toString());
 		}
 
+		/**
+		 * Whether only the uniform's name says it: no line, and line is its
+		 * declaration's.
+		 */
+		public boolean byName() {
+			return uniform != null && uniform.equals(word) && min == null &&
+					mag == null && wrapS == null;
+		}
+
 		/** Whether it reads the pass it is in. */
 		boolean isSelf() {
 			return SELF.equals(word) || (source == null && word == null &&
@@ -268,24 +277,19 @@ public record HostDirective(
 	}
 
 	/**
-	 * What a uniform of any name asks the app for as a list: the touches or
-	 * a sensor by Android's type of it. a and b are the values of a touch
-	 * that stand in x and y, as indices of AXES.
+	 * A list of the touches or of a sensor, which a uniform vec4 asks for:
+	 * by its name alone, or, for two values of a touch, by a line. a and b
+	 * are the values of a touch that stand in x and y, as indices of AXES.
 	 *
+	 * @param what    a word of ListWords.LISTS
 	 * @param uniform the name in the declaration, null until it is read
-	 * @param rows    0 for the newest one, else of its array: how many, or -1
-	 *                where that is no plain number
+	 * @param rows    of its array: how many, or -1 where that is no plain
+	 *                number
 	 */
 	public record Ask(ProjectPath file, int line, String what, int a, int b,
 			String uniform, int rows) {
-		public static final String TOUCHES = "touches";
-
 		public boolean isTouches() {
-			return what.equals(TOUCHES);
-		}
-
-		public boolean isList() {
-			return rows != 0;
+			return what.equals(ListWords.TOUCHES);
 		}
 
 		/** The uniform that says how many rows there are. */
@@ -334,6 +338,11 @@ public record HostDirective(
 			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
+	// What lines named before these words.
+	private static final Map<String, String> OLD_WORDS = Map.of(
+			"touches", ListWords.TOUCHES, "microphone", MICROPHONE,
+			"playback", PLAYBACK, "sound", SOUND);
+	// A type of Android, as sensors were named before.
 	private static final Pattern SENSOR = Pattern.compile(
 			"[A-Za-z]\\w*(\\.\\w+)+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -512,8 +521,20 @@ public record HostDirective(
 			int first = 2;
 			ProjectPath source = null;
 			String word = null;
-			if (tokens.size() > 2 && (tokens.get(2).equals(Ask.TOUCHES) ||
-					SENSOR.matcher(tokens.get(2)).matches())) {
+			String written = tokens.size() > 2 ? tokens.get(2) : "";
+			String now = OLD_WORDS.get(written);
+			if (now != null) {
+				error(Said.Kind.OLD_WORD, written, now, now.equals(
+						ListWords.TOUCHES) ? "uniform vec4 " + now + "[32]"
+						: "uniform highp sampler2D " + now);
+				return;
+			} else if (ListWords.SENSORS.contains(written) ||
+					SENSOR.matcher(written).matches()) {
+				// Also an old line that names the type Android gives it.
+				error(Said.Kind.SENSOR_LINE, written,
+						String.join(", ", ListWords.SENSORS));
+				return;
+			} else if (written.equals(ListWords.TOUCHES)) {
 				list(tokens);
 				return;
 			} else if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
@@ -525,7 +546,10 @@ public record HostDirective(
 				++first;
 				if (!WORDS.contains(word)) {
 					error(Said.Kind.UNKNOWN_SOURCE, word, SELF,
-							MICROPHONE, SOUND, PLAYBACK, Ask.TOUCHES);
+							MICROPHONE, SOUND, PLAYBACK, ListWords.TOUCHES);
+					return;
+				} else if (tokens.size() == 3 && !word.equals(SELF)) {
+					error(Said.Kind.SAMPLES_LINE, word);
 					return;
 				}
 			}
@@ -590,22 +614,24 @@ public record HostDirective(
 		// The touches or a sensor, which no file or texture stands for.
 		private void list(List<String> tokens) {
 			int errors = diagnostics.size();
-			String what = tokens.get(2);
-			Map<String, String> options = options(tokens, 3,
-					what.equals(Ask.TOUCHES) ? List.of("axes") : List.of(),
+			Map<String, String> options = options(tokens, 3, List.of("axes"),
 					"input");
-			String said = options.containsKey("axes")
-				? options.get("axes") : "x,y";
+			if (diagnostics.size() > errors) {
+				return;
+			} else if (options.isEmpty()) {
+				error(Said.Kind.TOUCHES_LINE);
+				return;
+			}
+			String said = options.get("axes");
 			String[] axes = said.split(",", -1);
 			int a = axes.length == 2 ? AXES.indexOf(axes[0]) : -1;
 			int b = axes.length == 2 ? AXES.indexOf(axes[1]) : -1;
-			if (diagnostics.size() > errors) {
-				return;
-			} else if (a < 0 || b < 0) {
+			if (a < 0 || b < 0) {
 				error(Said.Kind.AXES, said, String.join(", ", AXES));
 				return;
 			}
-			ask = new Ask(at.file(), at.line(), what, a, b, null, 0);
+			ask = new Ask(at.file(), at.line(), ListWords.TOUCHES, a, b, null,
+					0);
 		}
 
 		private void pass(List<String> tokens) {

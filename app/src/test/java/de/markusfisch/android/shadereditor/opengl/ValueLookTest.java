@@ -91,7 +91,7 @@ public class ValueLookTest extends StateFixture {
 
 	@Test
 	public void theListsOfThePassAreThoseItWasDrawnWith() {
-		String lists = lines("#pragma se input touches",
+		String lists = lines("#pragma se input rawTouches axes=x,y",
 				"uniform vec4 fingers[8];", "uniform int fingersCount;")
 				.trim();
 		var facts = ask("", lists, "fingers[0].x + float(fingersCount)");
@@ -121,7 +121,7 @@ public class ValueLookTest extends StateFixture {
 
 	@Test
 	public void aListThatOnlyTheProbeReadsGivesNoValue() {
-		String list = lines("#pragma se input touches",
+		String list = lines("#pragma se input rawTouches axes=x,y",
 				"uniform vec4 fingers[8];").trim();
 		assertEquals(ValueFacts.Status.NONE,
 				ask("fingers", list, "fingers[0].x").status());

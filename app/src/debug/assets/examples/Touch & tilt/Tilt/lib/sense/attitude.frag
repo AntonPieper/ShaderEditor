@@ -13,15 +13,12 @@ precision mediump float;
 uniform sampler2D before;
 // What came since this file was drawn last, the oldest first; w is the seconds since the one before,
 // 0 for the first and for the first after a pause.
-#pragma se input android.sensor.gyroscope
-uniform vec4 spin[32]; // radians a second; the count is -1 where the phone has no such sensor
-uniform int spinCount;
-#pragma se input android.sensor.accelerometer
-uniform vec4 acceleration[32]; // metres a second squared
-uniform int accelerationCount;
-#pragma se input android.sensor.magnetic_field
-uniform vec4 field[16]; // microtesla
-uniform int fieldCount;
+uniform vec4 rawGyroscope[32]; // radians a second; the count is -1 where the phone has no such sensor
+uniform int rawGyroscopeCount;
+uniform vec4 rawAccelerometer[32]; // metres a second squared
+uniform int rawAccelerometerCount;
+uniform vec4 rawMagnetic[16]; // microtesla
+uniform int rawMagneticCount;
 
 const float LEVEL = 0.3, NORTH = 0.1, LEARN = 0.02; // shares of the way a second
 const float FAR = 0.05; // radians a second a gyroscope may be off
@@ -56,14 +53,14 @@ void main() {
 	vec3 off = vec3(kept(4.0), kept(5.0), kept(6.0)) * FAR;
 	float age = (kept(7.0) + 1.0) * 2.0;
 	// Nobody knows how the phone was turned in a gap or a pause.
-	for (int i = 0; i < 32; ++i) { if (i < spinCount && spin[i].w > 0.25) { age = 0.0; } }
-	if (accelerationCount > 0 && acceleration[0].w == 0.0) { age = 0.0; }
+	for (int i = 0; i < 32; ++i) { if (i < rawGyroscopeCount && rawGyroscope[i].w > 0.25) { age = 0.0; } }
+	if (rawAccelerometerCount > 0 && rawAccelerometer[0].w == 0.0) { age = 0.0; }
 	bool known = abs(dot(q, q) - 1.0) < 0.1; // a new picture is black, and that is no quaternion
 	if (age == 0.0) {
 		// The first reading says where down is and where north is. Until then all stays.
 		vec3 a = vec3(0.0), m = vec3(0.0);
-		for (int i = 0; i < 32; ++i) { if (i < accelerationCount) { a = acceleration[i].xyz; } }
-		for (int i = 0; i < 16; ++i) { if (i < fieldCount) { m = field[i].xyz; } }
+		for (int i = 0; i < 32; ++i) { if (i < rawAccelerometerCount) { a = rawAccelerometer[i].xyz; } }
+		for (int i = 0; i < 16; ++i) { if (i < rawMagneticCount) { m = rawMagnetic[i].xyz; } }
 		if (dot(a, a) < 1.0) {
 			gl_FragColor = gl_FragCoord.x < 7.0 ? texture2D(before, gl_FragCoord.xy / vec2(8.0, 1.0)) : vec4(0.0, 0.0, 0.0, 1.0);
 			return;
@@ -79,12 +76,12 @@ void main() {
 	} else {
 		q = normalize(q);
 		// For two seconds it is set right quickly, and nothing is learned of the gyroscope.
-		bool bare = spinCount < 0;
+		bool bare = rawGyroscopeCount < 0;
 		float soon = max(0.0, 1.0 - age * 0.5) * 4.0 + (bare ? 15.0 : 0.0), learn = age < 2.0 ? 0.0 : LEARN;
 		for (int i = 0; i < 32; ++i) {
-			if (i < spinCount && spin[i].w <= 0.25) { q = by(q, (spin[i].xyz + off) * spin[i].w); }
-			if (i < accelerationCount) {
-				vec4 a = acceleration[i];
+			if (i < rawGyroscopeCount && rawGyroscope[i].w <= 0.25) { q = by(q, (rawGyroscope[i].xyz + off) * rawGyroscope[i].w); }
+			if (i < rawAccelerometerCount) {
+				vec4 a = rawAccelerometer[i];
 				float pull = max(length(a.xyz), 1.0e-3), h = min(a.w, 0.1);
 				vec3 e = cross(a.xyz / pull, upOf(q)) * (bare ? 1.0 : exp(-abs(pull - 9.81))) * min(1.0, h * (LEVEL + soon));
 				q = by(q, e);
@@ -92,10 +89,10 @@ void main() {
 				age += h;
 			}
 			if (i < 16) {
-				if (i < fieldCount) {
-					vec2 m = turned(q, field[i].xyz).xy;
+				if (i < rawMagneticCount) {
+					vec2 m = turned(q, rawMagnetic[i].xyz).xy;
 					if (dot(m, m) > 25.0) {
-						vec3 e = upOf(q) * atan(m.x, m.y == 0.0 ? 1.0e-20 : m.y) * min(1.0, min(field[i].w, 0.1) * (NORTH + soon));
+						vec3 e = upOf(q) * atan(m.x, m.y == 0.0 ? 1.0e-20 : m.y) * min(1.0, min(rawMagnetic[i].w, 0.1) * (NORTH + soon));
 						q = by(q, e);
 						off = clamp(off + learn * e, -FAR, FAR);
 					}

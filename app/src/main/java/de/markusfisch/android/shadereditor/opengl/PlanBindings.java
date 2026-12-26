@@ -149,6 +149,10 @@ final class PlanBindings {
 				// The text only seemed to have a backbuffer.
 				declared.remove(input.uniform());
 			} else if (sampler == null &&
+					input.uniform().equals(input.source().word())) {
+				// Said by its name and not read by this program.
+				continue;
+			} else if (sampler == null &&
 					Word.find(code, input.uniform(), Word.find(code,
 							input.uniform(), 0) + 1) >= 0) {
 				// Read where a constant says no, as a choice of controls
