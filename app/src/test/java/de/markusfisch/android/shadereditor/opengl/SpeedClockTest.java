@@ -167,7 +167,7 @@ public class SpeedClockTest {
 			assertEquals(4, draws);
 			var out = new FrameInputs();
 			out.scale(in, 8, 8);
-			clock.write(out, 0);
+			clock.write(out, 0, out);
 			assertEquals(speed, out.speed, 0f);
 			assertEquals(.5f * speed, out.timeDelta * out.speed, EPSILON);
 		}

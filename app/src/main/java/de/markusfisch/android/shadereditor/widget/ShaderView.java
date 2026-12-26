@@ -354,11 +354,7 @@ public class ShaderView extends GLSurfaceView {
 			return;
 		}
 		for (Touch touch : touches) {
-			if (touch.action() == Touch.UP) {
-				engine.lifted(touch);
-			} else {
-				engine.pointer(touch);
-			}
+			engine.pointer(touch);
 		}
 		if (handedOn != null) {
 			handedOn.heard(edge.isSideways(), lifted);
@@ -378,7 +374,8 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	// A finger that lifts beside others is reported one last time, and then
-	// only with the next event of the others, which may rest: it is left out.
+	// only with the next event of the others, which may rest: it is no
+	// longer one of them, but told as the one that lifted.
 	@NonNull
 	static Touch touch(@NonNull MotionEvent event) {
 		int lifted = event.getActionMasked() == MotionEvent.ACTION_POINTER_UP
@@ -394,7 +391,9 @@ public class ShaderView extends GLSurfaceView {
 				pointers[p++] = event.getTouchMajor(i);
 			}
 		}
-		return new Touch(event.getActionMasked(), pointers, count);
+		return new Touch(event.getActionMasked(), pointers, count,
+				lifted < 0 ? null : new float[]{event.getX(lifted),
+						event.getY(lifted), event.getTouchMajor(lifted)});
 	}
 
 	// The screen can save and open the state of what runs: canSave is 1,

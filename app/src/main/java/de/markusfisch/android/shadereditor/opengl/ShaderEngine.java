@@ -1009,7 +1009,7 @@ public final class ShaderEngine {
 				!renderPipeline.hasSurfaceProgram() ||
 				!build.hasTargets()) {
 			asking = false;
-			inputs.cancelTap();
+			inputs.release();
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			if (watching.get() == null) {
 				stopWatching();
@@ -1185,6 +1185,11 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
+		if (frame.lifted > 0 && reads.contains(Change.TOUCH) ||
+				frame.tap >= 0) {
+			// And the frame without the finger.
+			requestRender();
+		}
 		if (frame.tap >= 0) {
 			answerTap(build, revision.number(), frame);
 		}
@@ -1466,7 +1471,7 @@ public final class ShaderEngine {
 		inputs.setPaused(true, host.nanoTime());
 		wasPaused = true;
 		asking = false;
-		inputs.cancelTap();
+		inputs.release();
 	}
 
 	// GL thread, before the first frame after onHidden(). The host may have
@@ -1544,22 +1549,15 @@ public final class ShaderEngine {
 	}
 
 	public void pointer(@NonNull Touch touch) {
-		post(touch, false);
-	}
-
-	// Any thread. The lift of a touch that was handed on only as it
-	// lifted: a frame still sees its finger.
-	public void lifted(@NonNull Touch touch) {
-		post(touch, true);
-	}
-
-	private void post(@NonNull Touch touch, boolean late) {
 		// A picture that stands does not see a touch, so it asks nothing.
-		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
-				framed, late);
+		boolean lifts = inputs.post(touch, asking && !paused ? tapSlop : 0,
+				framed);
+		if (paused) {
+			inputs.release();
+		}
 		changed(Change.TOUCH);
-		if (waits) {
-			// Also where nothing else would draw the frame.
+		if (lifts && (asking || reads.contains(Change.TOUCH))) {
+			// Also where nothing else would draw the frame that sees it.
 			requestRender();
 		}
 	}
@@ -1576,13 +1574,10 @@ public final class ShaderEngine {
 		return tapSlop > 0 && passes.remembers();
 	}
 
-	// GL thread, after a frame was drawn with the finger of a tap still
-	// down: reads what se ask says of that place, once, and lets it go.
+	// GL thread, after the frame that has the finger of a tap where it
+	// left: reads what se ask says of that place, once.
 	private void answerTap(@NonNull PlanRuntime build, int revision,
 			@NonNull FrameInputs frame) {
-		inputs.release(frame.touches);
-		// The frame without it.
-		requestRender();
 		var listener = this.listener;
 		if (frame.tap != revision || !canSave() || listener == null) {
 			return;
@@ -2166,7 +2161,7 @@ public final class ShaderEngine {
 			making = null;
 		}
 		asking = false;
-		inputs.cancelTap();
+		inputs.release();
 		shaders.contextLost();
 		took = false;
 		captured = null;

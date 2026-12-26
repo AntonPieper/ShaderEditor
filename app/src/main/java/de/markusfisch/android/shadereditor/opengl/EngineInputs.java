@@ -26,6 +26,11 @@ final class EngineInputs {
 	// top left; a frame takes them to the render size it is drawn at.
 	private final float[] pointers = new float[FrameInputs.MAX_POINTERS * 3];
 	private int pointerCount;
+	// The fingers that lifted since a frame was captured, each where it
+	// left: the next frame has them once more, so none that went down and
+	// up between two frames is lost.
+	private final float[] lifted = new float[FrameInputs.MAX_POINTERS * 3];
+	private int liftedCount;
 	private float touchX;
 	private float touchY;
 	private float touchStartX;
@@ -36,11 +41,11 @@ final class EngineInputs {
 	// How many touches began: a frame compares it with the frame before.
 	private int touches;
 	// A tap: one finger that stayed within the slop of where it went
-	// down, over the build of the number downBuild. lifting: it left, and
-	// stays in the frames until one was drawn with it.
+	// down, over the build of the number downBuild. tapped is that number
+	// from its lift to the frame that has it, else -1.
 	private boolean tapping;
-	private boolean lifting;
 	private int downBuild;
+	private int tapped = -1;
 	private float downX;
 	private float downY;
 	private float offsetX;
@@ -145,15 +150,13 @@ final class EngineInputs {
 	}
 
 	void post(@NonNull Touch touch) {
-		post(touch, 0, 0, false);
+		post(touch, 0, 0);
 	}
 
 	// slop: how far the finger of a tap may move, 0 where a tap asks for
 	// nothing; build: the number of the build drawn last. Returns whether
-	// the lift now waits for a frame: that of a tap, and a late one, whose
-	// finger no frame may have seen yet.
-	boolean post(@NonNull Touch touch, float slop, int build,
-			boolean late) {
+	// a finger lifted, which a frame still has to see.
+	boolean post(@NonNull Touch touch, float slop, int build) {
 		synchronized (lock) {
 			float[] p = touch.pointers();
 			if (touch.count() > 1 || touch.count() == 1 && tapping &&
@@ -168,7 +171,7 @@ final class EngineInputs {
 			switch (touch.action()) {
 				case Touch.DOWN:
 					tapping = slop > 0 && touch.count() == 1;
-					lifting = false;
+					tapped = -1;
 					downBuild = build;
 					downX = touchX;
 					downY = touchY;
@@ -178,20 +181,17 @@ final class EngineInputs {
 					touches += touched ? 1 : 0;
 					break;
 				case Touch.UP:
-					boolean tap = tapping && slop > 0;
-					if (tap || late) {
-						if (!tap) {
-							// No build's number: it asks nothing.
-							downBuild = Integer.MAX_VALUE;
-						}
-						tapping = false;
-						lifting = true;
-						pointerCount = 1;
-						System.arraycopy(p, 0, pointers, 0, 3);
-						return true;
+					for (int i = 0; i < touch.count(); ++i) {
+						lift(p, i * 3);
 					}
-					// fall through
+					if (tapping && slop > 0) {
+						tapped = downBuild;
+					}
+					tapping = false;
+					pointerCount = 0;
+					return touch.count() > 0;
 				case Touch.CANCEL:
+					// Android says it was no touch.
 					tapping = false;
 					pointerCount = 0;
 					return false;
@@ -200,26 +200,28 @@ final class EngineInputs {
 			}
 			pointerCount = touch.count();
 			System.arraycopy(p, 0, pointers, 0, pointerCount * 3);
+			float[] left = touch.lifted();
+			if (left != null) {
+				lift(left, 0);
+				return true;
+			}
 			return false;
 		}
 	}
 
-	// Any thread. The finger of a lift that waited is gone.
-	void release() {
-		synchronized (lock) {
-			if (lifting) {
-				lifting = false;
-				pointerCount = 0;
-			}
+	// Guarded by lock. Keeps the newest where all places are taken.
+	private void lift(@NonNull float[] from, int at) {
+		if (liftedCount == FrameInputs.MAX_POINTERS) {
+			System.arraycopy(lifted, 3, lifted, 0, --liftedCount * 3);
 		}
+		System.arraycopy(from, at, lifted, liftedCount++ * 3, 3);
 	}
 
-	// GL thread. The same, unless another finger came since that frame.
-	void release(int touches) {
+	// Any thread. No picture will see the fingers that lifted.
+	void release() {
 		synchronized (lock) {
-			if (this.touches == touches) {
-				release();
-			}
+			liftedCount = 0;
+			tapped = -1;
 		}
 	}
 
@@ -228,7 +230,7 @@ final class EngineInputs {
 	void cancelTap() {
 		synchronized (lock) {
 			tapping = false;
-			release();
+			tapped = -1;
 		}
 	}
 
@@ -319,6 +321,10 @@ final class EngineInputs {
 			for (int i = 0, end = pointerCount * 3; i < end; i += 3) {
 				pointers[i] *= x;
 				pointers[i + 1] *= y;
+			}
+			for (int i = 0, end = liftedCount * 3; i < end; i += 3) {
+				lifted[i] *= x;
+				lifted[i + 1] *= y;
 			}
 		}
 	}
@@ -489,7 +495,12 @@ final class EngineInputs {
 		lastFrame = in.frame;
 		lastSpeed = used;
 		lastRuntime = in.runtime;
-		return fill(in, fTimeMax);
+		synchronized (lock) {
+			fill(in, fTimeMax);
+			// This frame has seen them.
+			release();
+		}
+		return in;
 	}
 
 	private static float seconds(long nanos) {
@@ -497,13 +508,12 @@ final class EngineInputs {
 	}
 
 	// Any thread. What the fingers do now, for another than the picture,
-	// which keeps in and its own clock.
+	// which keeps in and its own clock; a lift stays for the picture.
 	void copyTo(@NonNull FrameInputs in) {
 		fill(in, in.fTimeMax);
 	}
 
-	@NonNull
-	private FrameInputs fill(@NonNull FrameInputs in, float fTimeMax) {
+	private void fill(@NonNull FrameInputs in, float fTimeMax) {
 		in.fTimeMax = fTimeMax;
 		in.startRandom = startRandom;
 		synchronized (lock) {
@@ -521,18 +531,31 @@ final class EngineInputs {
 					: 0;
 			in.touchBegan = in.touches != touches;
 			in.touches = touches;
-			in.tap = lifting ? downBuild : -1;
+			in.tap = tapped;
 			in.mouseX = touched ? in.touchX / renderWidth : 0;
 			in.mouseY = touched ? 1 - touchY * quality / renderHeight : 0;
-			in.pointerCount = pointerCount;
-			for (int i = 0, end = pointerCount * 3; i < end; i += 3) {
-				in.pointers[i] = pointers[i] * quality;
-				in.pointers[i + 1] = renderHeight - pointers[i + 1] * quality;
-				in.pointers[i + 2] = pointers[i + 2];
-			}
+			in.down = pointerCount > 0;
+			in.pointerCount = 0;
+			in.lifted = 0;
+			add(in, pointers, pointerCount);
+			// After those still down, so that pointers[0] stays theirs.
+			in.lifted = add(in, lifted, liftedCount);
 			in.offsetX = offsetX;
 			in.offsetY = offsetY;
 		}
-		return in;
+	}
+
+	// Guarded by lock. Appends what there is room for.
+	private int add(@NonNull FrameInputs in, @NonNull float[] from,
+			int count) {
+		int added = Math.min(count, FrameInputs.MAX_POINTERS - in.pointerCount);
+		for (int i = 0; i < added * 3; i += 3) {
+			int to = in.pointerCount * 3 + i;
+			in.pointers[to] = from[i] * quality;
+			in.pointers[to + 1] = renderHeight - from[i + 1] * quality;
+			in.pointers[to + 2] = from[i + 2];
+		}
+		in.pointerCount += added;
+		return added;
 	}
 }

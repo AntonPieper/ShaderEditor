@@ -1389,6 +1389,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 				if (sleep.watches(pass)) {
 					passFrame.scale(frame, targets[pass].width(),
 							targets[pass].height());
+					if (clocks[pass] != null) {
+						// A finger it has yet to see wakes it.
+						clocks[pass].addMissed(passFrame, frame);
+					}
 					passFrame.level = 0;
 					passFrame.fTimeMax = passes.get(pass).fTimeMax;
 					builtins.write(pass, passFrame, sleep.values(pass));
@@ -1430,6 +1434,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				continue;
 			} else if (clock != null && !(redraws && clock.hasDrawn())) {
 				clock.advance(frame);
+				// Once more without it, also where the picture rests.
+				holds |= clock.caughtUp();
 			}
 			if (redraws) {
 				targets[pass].again();
@@ -2061,7 +2067,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			passFrame.time = 0;
 			passFrame.frame = 0;
 		} else if (clocks[pass] != null) {
-			clocks[pass].write(passFrame, run);
+			clocks[pass].write(passFrame, run, frame);
 		}
 		builtins.write(pass, passFrame);
 		linked.bind(textures, camera, sounds, outputs);

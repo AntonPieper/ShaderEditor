@@ -294,7 +294,7 @@ public class KeptProgramsTest {
 		device.compiled.clear();
 		edit("main.frag", "1.0", "2.0");
 		assertCompiles("main");
-		assertArrayEquals(new float[]{0f, 0f, 0f}, pointers(), 0f);
+		assertArrayEquals(new float[10 * 3], pointers(), 0f);
 	}
 
 	@Test

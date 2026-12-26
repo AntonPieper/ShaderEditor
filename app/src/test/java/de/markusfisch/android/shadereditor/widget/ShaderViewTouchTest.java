@@ -23,6 +23,8 @@ public class ShaderViewTouchTest {
 		assertFingers(lift(0, 3), 1, 2);
 		assertFingers(lift(1, 3), 0, 2);
 		assertFingers(lift(2, 3), 0, 1);
+		// The one that left is told beside them.
+		assertArrayEquals(new float[]{1, 101, 201}, lift(1, 3).lifted(), 0f);
 	}
 
 	@Test
