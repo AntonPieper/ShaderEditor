@@ -65,6 +65,14 @@ public final class Message {
 		return !letGo && stands();
 	}
 
+	/**
+	 * Whether a held message other than own is there, touched or not: what
+	 * comes by itself does not take its place.
+	 */
+	public static boolean holdsAnother(@Nullable Snackbar own) {
+		return held.get() != own && stands();
+	}
+
 	private static boolean stands() {
 		Snackbar bar = held.get();
 		if (bar == null || !bar.isShownOrQueued()) {

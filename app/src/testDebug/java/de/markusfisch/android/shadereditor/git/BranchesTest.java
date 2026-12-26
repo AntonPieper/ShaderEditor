@@ -31,6 +31,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -207,28 +209,7 @@ public class BranchesTest {
 			// One's own, which nothing of this is about.
 			Files.write(new File(cut, "own.frag").toPath(),
 					"mine".getBytes(StandardCharsets.UTF_8));
-			// Deletions first, as Git's checkout clears the way.
-			for (String path : differ.subList(0, done)) {
-				File file = new File(cut, path);
-				if (!want.containsKey(path)) {
-					Files.deleteIfExists(file.toPath());
-				}
-			}
-			for (String path : differ.subList(0, done)) {
-				if (want.containsKey(path)) {
-					File file = new File(cut, path);
-					Repo.delete(file);
-					for (File up = file.getParentFile(); !up.equals(cut);
-							up = up.getParentFile()) {
-						if (up.isFile()) {
-							up.delete();
-						}
-					}
-					file.getParentFile().mkdirs();
-					Files.write(file.toPath(), want.get(path).getBytes(
-							StandardCharsets.UTF_8));
-				}
-			}
+			layPart(cut, differ.subList(0, done), want);
 
 			Branches.Changed change = Branches.finish(cut);
 
@@ -507,6 +488,471 @@ public class BranchesTest {
 		assertTrue(Branches.change(sky, "glow", Set.of()).commit());
 	}
 
+	// glow goes on from first; main gets a commit of its own.
+	private void diverge(String path, String text) throws Exception {
+		write(path, text);
+		try (Git git = Git.open(sky)) {
+			git.add().addFilepattern(".").call();
+			git.commit().setMessage("main").setSign(false)
+					.setAuthor("a", "a@b").setCommitter("a", "a@b").call();
+		}
+	}
+
+	@Test
+	public void aBranchIsMergedAsGitDoesIt() throws Exception {
+		Changes.keep(ANNA);
+		diverge("same.frag", "main's own");
+		File twin = temporary.newFolder("twin");
+		copy(sky, twin);
+		git(twin, "-c", "user.name=a", "-c", "user.email=a@b", "merge", "-q",
+				"--no-edit", "glow");
+
+		Branches.Merged merged = Branches.merge(sky, "glow", "main",
+				Set.of());
+
+		assertTrue(merged.changed().done());
+		assertFalse(merged.open() || merged.nothing());
+		assertEquals(files(twin), files(sky));
+		assertEquals("", git(sky, "status", "--porcelain"));
+		assertEquals("Merge branch 'glow'",
+				git(sky, "log", "-1", "--format=%s"));
+		assertTrue(Branches.merge(sky, "glow", "main", Set.of()).nothing());
+	}
+
+	@Test
+	public void aBranchAheadIsGoneForwardTo() throws Exception {
+		assertTrue(Branches.merge(sky, "glow", "main", Set.of()).changed()
+				.done());
+
+		assertEquals("main", branch());
+		assertEquals("glow only", read("new.frag"));
+		assertEquals(git(sky, "rev-parse", "glow"),
+				git(sky, "rev-parse", "main"));
+	}
+
+	@Test
+	public void conflictsLeaveTheMergeOpenUnderTheBranchNames()
+			throws Exception {
+		Changes.keep(ANNA);
+		diverge("changed.frag", "main's own");
+
+		assertTrue(Branches.merge(sky, "glow", "main", Set.of()).open());
+
+		Merge.Look look = Merge.look(sky);
+		assertEquals("glow", look.branch());
+		assertEquals("main", look.into());
+		assertTrue(read("changed.frag").contains("<<<<<<<"));
+		Merge.abort(sky);
+		assertEquals("main's own", read("changed.frag"));
+		assertFalse(new File(sky, ".git/MERGE_BRANCH").exists());
+	}
+
+	@Test
+	public void ownFilesAndUnsavedTextStopAMerge() throws Exception {
+		write("new.frag", "mine");
+		Branches.Merged merged = Branches.merge(sky, "glow", "main",
+				Set.of());
+		assertTrue(merged.changed().inTheWay().contains("new.frag"));
+		assertEquals("mine", read("new.frag"));
+		assertFalse(new File(sky, ".git/MERGE_BRANCH").exists());
+	}
+
+	@Test
+	public void deletingSaysWhatGoesWithItAndCanBeUndone() throws Exception {
+		assertEquals(1, Branches.only(sky, "glow"));
+		git(sky, "remote", "add", "origin", "https://example.invalid/sky.git");
+		git(sky, "update-ref", "refs/remotes/origin/glow", "glow");
+		try (Git git = Git.open(sky)) {
+			git.getRepository().getConfig().setString("branch", "glow",
+					"remote", "origin");
+			git.getRepository().getConfig().setString("branch", "glow",
+					"merge", "refs/heads/glow");
+			git.getRepository().getConfig().save();
+		}
+		String tip = git(sky, "rev-parse", "glow");
+
+		Branches.Deleted deleted = Branches.delete(sky, "glow");
+
+		assertEquals(List.of("main"), Branches.list(sky).local().stream()
+				.map(Branches.Branch::name).collect(Collectors.toList()));
+		Branches.restore(sky, deleted);
+		assertEquals(tip, git(sky, "rev-parse", "glow"));
+		assertEquals("origin/glow", git(sky, "rev-parse", "--abbrev-ref",
+				"--symbolic-full-name", "glow@{upstream}")
+				.replace("refs/remotes/", ""));
+	}
+
+	@Test
+	public void whatIsAlsoElsewhereIsNotSaidToBeLost() throws Exception {
+		git(sky, "tag", "kept", "glow");
+		assertEquals(0, Branches.only(sky, "glow"));
+		git(sky, "tag", "-d", "kept");
+		assertTrue(Branches.merge(sky, "glow", "main", Set.of()).changed()
+				.done());
+		assertEquals(0, Branches.only(sky, "glow"));
+	}
+
+	@Test
+	public void theBranchCheckedOutIsNotDeleted() throws Exception {
+		try {
+			Branches.delete(sky, "main");
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals("main", branch());
+		}
+	}
+
+	@Test
+	public void undoPutsBackAllTheBranchWasSetTo() throws Exception {
+		git(sky, "config", "branch.glow.rebase", "true");
+		git(sky, "config", "branch.glow.description", "what glows");
+		git(sky, "config", "--add", "branch.glow.merge", "refs/heads/a");
+		git(sky, "config", "--add", "branch.glow.merge", "refs/heads/b");
+		List<String> before = glowConfig();
+
+		Branches.restore(sky, Branches.delete(sky, "glow"));
+
+		assertEquals(before, glowConfig());
+	}
+
+	// In any order of the keys; the values of one keep theirs.
+	private List<String> glowConfig() throws Exception {
+		return Arrays.stream(git(sky, "config", "--get-regexp",
+						"^branch\\.glow").split("\n"))
+				.sorted(Comparator.comparing(line -> line.split(" ")[0]))
+				.collect(Collectors.toList());
+	}
+
+	@Test
+	public void aConfigThatCannotBeWrittenStillLeavesUndo() throws Exception {
+		File lock = new File(sky, ".git/config.lock");
+		assertTrue(new File(lock, "held").mkdirs());
+
+		Branches.Deleted deleted = Branches.delete(sky, "glow");
+		Branches.restore(sky, deleted);
+
+		assertEquals(deleted.tip().name(), git(sky, "rev-parse", "glow"));
+	}
+
+	@Test
+	public void aMergeThatStoppedNamesNoLaterOne() throws Exception {
+		Branches.Merged stopped = Branches.merge(sky, "glow", "main",
+				Set.of("changed.frag"));
+
+		assertEquals(List.of("changed.frag"), stopped.changed().unsaved());
+		assertFalse(new File(sky, ".git/MERGE_BRANCH").exists());
+	}
+
+	// The process may end after any of the files, before the branch moves.
+	@Test
+	public void aMergeCutShortAtAnyFileIsFinishedByTheNext()
+			throws Exception {
+		Changes.keep(ANNA);
+		for (boolean forward : new boolean[]{true, false}) {
+			if (!forward) {
+				diverge("same.frag", "main's own");
+			}
+			File done = temporary.newFolder("done" + forward);
+			copy(sky, done);
+			assertTrue(Branches.merge(done, "glow", "main", Set.of()).changed()
+					.done());
+			String tip = git(done, "rev-parse", "HEAD");
+			Map<String, String> want = files(done);
+			Map<String, String> had = files(sky);
+			List<String> differ = new ArrayList<>();
+			for (String path : union(had, want)) {
+				if (!java.util.Objects.equals(had.get(path), want.get(path))) {
+					differ.add(path);
+				}
+			}
+			for (int written = 0; written <= differ.size(); ++written) {
+				File cut = temporary.newFolder("merge" + forward + written);
+				copy(sky, cut);
+				copy(new File(done, ".git/objects"),
+						new File(cut, ".git/objects"));
+				Files.writeString(new File(cut, ".git/PULLING").toPath(), tip);
+				Files.writeString(new File(cut, ".git/index.lock").toPath(),
+						"");
+				Files.writeString(new File(cut, "own.frag").toPath(), "mine");
+				layPart(cut, differ.subList(0, written), want);
+
+				Branches.Merged again = Branches.merge(cut, "glow", "main",
+						Set.of());
+
+				assertTrue("after " + written, again.nothing());
+				assertEquals(tip, git(cut, "rev-parse", "HEAD"));
+				Map<String, String> got = files(cut);
+				assertEquals("mine", got.remove("own.frag"));
+				assertEquals("after " + written, want, got);
+			}
+		}
+	}
+
+	@Test
+	public void anOpenMergeCutShortKeepsItsNamesAndCanBeGivenUp()
+			throws Exception {
+		Changes.keep(ANNA);
+		diverge("changed.frag", "main's own");
+		write("own.frag", "mine");
+		Map<String, String> before = files(sky);
+		assertTrue(Branches.merge(sky, "glow", "main", Set.of()).open());
+		write(".git/index.lock", "");
+		write("changed.frag", "main's own");
+		delete("new.frag");
+
+		assertEquals("glow", Merge.look(sky).branch());
+		assertEquals("glow only", read("new.frag"));
+		try {
+			Branches.merge(sky, "glow", "main", Set.of());
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals(Repo.Problem.MERGE_OPEN, e.problem);
+		}
+
+		Merge.abort(sky);
+		assertEquals(before, files(sky));
+	}
+
+	// While the files are written, and while they are put back.
+	@Test
+	public void anOpenMergeCutShortAtAnyFileCanBeGivenUp() throws Exception {
+		Changes.keep(ANNA);
+		diverge("changed.frag", "main's own");
+		Map<String, String> before = files(sky);
+		File open = temporary.newFolder("open");
+		copy(sky, open);
+		assertTrue(Branches.merge(open, "glow", "main", Set.of()).open());
+		Map<String, String> want = files(open);
+		List<String> differ = new ArrayList<>();
+		for (String path : union(before, want)) {
+			if (!java.util.Objects.equals(before.get(path), want.get(path))) {
+				differ.add(path);
+			}
+		}
+		for (int written = 0; written <= differ.size(); ++written) {
+			File cut = temporary.newFolder("open" + written);
+			copy(sky, cut);
+			copy(new File(open, ".git/objects"),
+					new File(cut, ".git/objects"));
+			for (String name : List.of("MERGE_HEAD", "MERGE_MSG",
+					"MERGE_BRANCH")) {
+				Files.copy(new File(open, ".git/" + name).toPath(),
+						new File(cut, ".git/" + name).toPath());
+			}
+			Files.writeString(new File(cut, ".git/index.lock").toPath(), "");
+			layPart(cut, differ.subList(0, written), want);
+
+			assertEquals("glow", Merge.look(cut).branch());
+			assertEquals("after " + written, want, files(cut));
+			Merge.abort(cut);
+			assertEquals("after " + written, before, files(cut));
+			assertEquals("", git(cut, "status", "--porcelain"));
+		}
+	}
+
+	@Test
+	public void aFileRenamedThereAndChangedHereIsAskedAbout()
+			throws Exception {
+		Changes.keep(ANNA);
+		git(sky, "checkout", "-q", "glow");
+		git(sky, "mv", "same.frag", "renamed.frag");
+		git(sky, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q",
+				"-m", "renamed");
+		git(sky, "checkout", "-q", "main");
+		diverge("same.frag", "main's own");
+
+		assertTrue(Branches.merge(sky, "glow", "main", Set.of()).open());
+
+		assertEquals(List.of("same.frag"), Merge.look(sky).conflicts()
+				.stream().map(Merge.Conflict::path)
+				.collect(Collectors.toList()));
+		assertEquals("main's own", read("same.frag"));
+	}
+
+	@Test
+	public void lineEndingsAreMergedAsGitDoesIt() throws Exception {
+		Changes.keep(ANNA);
+		write(".gitattributes", "*.txt text eol=crlf\n");
+		write("lines.txt", "a\r\nb\r\nc\r\nd\r\ne\r\n");
+		commit("lines");
+		git(sky, "branch", "-f", "glow");
+		git(sky, "checkout", "-q", "glow");
+		write("lines.txt", "a there\r\nb\r\nc\r\nd\r\ne\r\n");
+		commit("there");
+		git(sky, "checkout", "-q", "main");
+		write("lines.txt", "a\r\nb\r\nc\r\nd\r\ne here\r\n");
+		commit("here");
+		File twin = temporary.newFolder("twin");
+		copy(sky, twin);
+		git(twin, "-c", "user.name=a", "-c", "user.email=a@b", "merge", "-q",
+				"--no-edit", "glow");
+
+		assertTrue(Branches.merge(sky, "glow", "main", Set.of()).changed()
+				.done());
+
+		assertEquals(files(twin), files(sky));
+		assertEquals("", git(sky, "status", "--porcelain"));
+	}
+
+	@Test
+	public void whatIsIgnoredOrChangedInTheWayOfAMergeStays()
+			throws Exception {
+		Changes.keep(ANNA);
+		for (boolean forward : new boolean[]{true, false}) {
+			if (!forward) {
+				diverge("same.frag", "main's own");
+			}
+			for (String path : List.of("secret", "changed.frag",
+					"opens/mine.frag")) {
+				String had = new File(sky, path).exists() ? read(path) : null;
+				write(path, "mine");
+				Map<String, String> before = files(sky);
+
+				assertEquals(List.of(path), Branches.merge(sky, "glow", "main",
+						Set.of()).changed().inTheWay());
+
+				assertEquals(before, files(sky));
+				if (had != null) {
+					write(path, had);
+				} else {
+					delete(path);
+				}
+			}
+		}
+	}
+
+	@Test
+	public void historiesWithNothingInCommonAreNotMerged() throws Exception {
+		git(sky, "checkout", "-q", "--orphan", "alone");
+		git(sky, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q",
+				"-m", "alone");
+		git(sky, "checkout", "-q", "main");
+		Map<String, String> before = files(sky);
+		try {
+			Branches.merge(sky, "alone", "main", Set.of());
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals(Repo.Problem.UNRELATED, e.problem);
+		}
+		assertEquals(before, files(sky));
+		assertFalse(new File(sky, ".git/MERGE_BRANCH").exists());
+	}
+
+	// The menu said main, but a change cut short ends on another first.
+	@Test
+	public void aMergeGoesIntoNoOtherBranchThanTheOneNamed()
+			throws Exception {
+		git(sky, "branch", "dusk");
+		write(".git/SWITCHING", "dusk");
+		String dusk = git(sky, "rev-parse", "dusk");
+		try {
+			Branches.merge(sky, "glow", "main", Set.of());
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals(Repo.Problem.CHANGED, e.problem);
+		}
+		assertEquals(dusk, git(sky, "rev-parse", "dusk"));
+	}
+
+	@Test
+	public void undoDoesNotTakeTheNameOfANewBranch() throws Exception {
+		Branches.Deleted deleted = Branches.delete(sky, "glow");
+		git(sky, "branch", "glow", "main");
+		String tip = git(sky, "rev-parse", "glow");
+		try {
+			Branches.restore(sky, deleted);
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals(tip, git(sky, "rev-parse", "glow"));
+		}
+		git(sky, "branch", "-D", "glow");
+		git(sky, "branch", "glow/x", "main");
+		try {
+			Branches.restore(sky, deleted);
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals(tip, git(sky, "rev-parse", "glow/x"));
+		}
+	}
+
+	@Test
+	public void theLockOfPackedBranchesAnEndedProcessLeftStopsNoDelete()
+			throws Exception {
+		git(sky, "pack-refs", "--all");
+		write(".git/packed-refs.lock", "");
+
+		Branches.Deleted deleted = Branches.delete(sky, "glow");
+
+		assertEquals("main", git(sky, "branch", "--format=%(refname:short)"));
+		Branches.restore(sky, deleted);
+	}
+
+	// Files that a change cut short has in its way are no reason to keep
+	// another branch, but its own has the files written already.
+	@Test
+	public void besideAChangeCutShortOnlyItsBranchIsKept() throws Exception {
+		git(sky, "branch", "dusk");
+		cutShort();
+
+		Branches.delete(sky, "dusk");
+		try {
+			Branches.delete(sky, "glow");
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals("glow", Branches.pending(sky));
+		}
+	}
+
+	@Test
+	public void aNewBranchOutOfAChangeCutShortHasOnlyOnesOwnChanges()
+			throws Exception {
+		File twin = temporary.newFolder("twin");
+		copy(sky, twin);
+		git(twin, "checkout", "-q", "glow");
+		Map<String, String> want = files(twin);
+		git(sky, "checkout", "-q", "--detach");
+		git(sky, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q",
+				"--allow-empty", "-m", "on no branch");
+		Map<String, String> before = files(sky);
+		write(".git/SWITCHING", "glow");
+		layPart(sky, List.of("changed.frag", "gone.frag", "opens",
+				"opens/in.frag", "secret", "turns", "turns/in.frag"), want);
+		write("new.frag", "mine");
+
+		assertTrue(Branches.create(sky, "kept").done());
+
+		before.put("new.frag", "mine");
+		assertEquals(before, files(sky));
+		assertEquals("?? new.frag", git(sky, "status", "--porcelain"));
+		assertNull(Branches.pending(sky));
+	}
+
+	// The files at paths as want has them, deletions first, as Git's checkout
+	// clears the way.
+	private static void layPart(File folder, List<String> paths,
+			Map<String, String> want) throws IOException {
+		for (String path : paths) {
+			File file = new File(folder, path);
+			if (!want.containsKey(path) && file.isFile()) {
+				Files.delete(file.toPath());
+			}
+		}
+		for (String path : paths) {
+			if (want.containsKey(path)) {
+				File file = new File(folder, path);
+				Repo.delete(file);
+				for (File up = file.getParentFile(); !up.equals(folder);
+						up = up.getParentFile()) {
+					if (up.isFile()) {
+						up.delete();
+					}
+				}
+				file.getParentFile().mkdirs();
+				Files.writeString(file.toPath(), want.get(path));
+			}
+		}
+	}
+
 	private void assertStopped(String path) throws Exception {
 		Branches.Changed change = Branches.change(sky, "glow", Set.of());
 		assertTrue(change.inTheWay().toString(),
@@ -580,7 +1026,9 @@ public class BranchesTest {
 	private static String git(File folder, String... arguments)
 			throws Exception {
 		List<String> command = new ArrayList<>(List.of("git", "-C",
-				folder.getPath(), "-c", "core.autocrlf=false"));
+				folder.getPath(), "-c", "core.autocrlf=false",
+				// Else it goes on behind the test, in the folder it reads.
+				"-c", "maintenance.auto=false", "-c", "gc.auto=0"));
 		command.addAll(List.of(arguments));
 		Process process = new ProcessBuilder(command)
 				.redirectErrorStream(true).start();

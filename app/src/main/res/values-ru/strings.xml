@@ -1241,6 +1241,9 @@
 	<string name="library_call_twice">%1$s есть и у вас, а в %2$s это имя новое</string>
 	<string name="library_comparing">Сравнение: %1$s…</string>
 	<string name="library_half">%1$s: изменено частично: %2$s</string>
+	<string name="library_demo">Что делает %1$s</string>
+	<string name="library_demo_live">Работает</string>
+	<string name="library_demo_touch">Работает · коснитесь</string>
 	<string name="library_community">Сообщество · в сети</string>
 	<string name="library_community_look">Посмотреть в сообществе</string>
 	<string name="library_community_none">В сообществе пока нет библиотек</string>
@@ -1250,6 +1253,7 @@
 	<string name="library_versions">автор: %1$s · версия %2$d → версия %3$d</string>
 	<string name="library_look_update">Проверить обновление</string>
 	<string name="library_update">Обновить %1$s</string>
+	<string name="library_looks">После этого шейдер может выглядеть иначе.</string>
 	<string name="library_up_to_date">%1$s: новее версии нет</string>
 	<string name="library_is_version">%1$s: теперь версия %2$d</string>
 	<string name="library_older">%1$s остаётся в версии %2$d. Есть версия %3$d</string>
