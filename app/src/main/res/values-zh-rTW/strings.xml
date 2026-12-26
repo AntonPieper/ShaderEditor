@@ -1683,7 +1683,8 @@
 	<string name="said_sound_all_heard">聲音不能讀取全部已聽到的內容；前一個取樣區塊是 se input self frame=previous</string>
 	<string name="said_sound_hears_it">聲音不能讀取 %1$s，否則會聽到自身；請在畫面的通道中讀取</string>
 	<string name="said_sound_no_camera_it">聲音不能讀取相機，請移除</string>
-	<string name="said_sound_no_passes">聲音可以讀取圖片和文字但不能讀取通道；前一個取樣區塊是 se input self frame=previous</string>
+	<string name="said_sound_pass_frame">聲音讀取最後完成的畫面，請移除 frame=</string>
+	<string name="said_sound_reads_black">%1$s 讀到黑色：此裝置無法把 %2$s 繪製的內容交給聲音</string>
 	<string name="said_is_model">%1$s 是模型，目前版本尚不使用；不能作為輸入</string>
 	<string name="said_without_quotes">%1$s（%2$s 讀取時不加引號）</string>
 	<string name="said_neither">%1$s 既不是圖片（PNG、JPEG）也不是文字</string>

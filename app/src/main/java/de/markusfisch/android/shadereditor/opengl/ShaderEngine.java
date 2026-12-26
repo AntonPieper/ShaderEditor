@@ -1299,6 +1299,9 @@ public final class ShaderEngine {
 		if (draw == Playback.Draw.PRESENT) {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
+			if (build.owes()) {
+				requestRender();
+			}
 			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 					lookView);
 			tellValue(build);
@@ -1380,7 +1383,7 @@ public final class ShaderEngine {
 			// the frame a touch began in, and a lifted finger is in one.
 			// And until it is known what the passes take, or that the
 			// GPU cannot tell.
-			boolean again = first || build.holds() ||
+			boolean again = first || build.holds() || build.owes() ||
 					(frame.touchBegan || frame.lifted > 0) &&
 							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
@@ -2025,7 +2028,7 @@ public final class ShaderEngine {
 		tellOrientation(next.orientation());
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
-		sound.show(shown.shader().shader(), samePicture);
+		sound.show(shown.shader().shader(), samePicture, next.copies());
 		tellSound();
 		built = errors;
 		if (!host.hasPlayback()) {

@@ -802,8 +802,10 @@ public record Said(Kind kind, List<Object> values) {
 				"it; read " +
 				"it in a pass of the picture"),
 		SOUND_NO_CAMERA_IT("A sound cannot read the camera, remove it"),
-		SOUND_NO_PASSES("A sound reads pictures and texts but no passes; the block of " +
-				"samples before is se input self frame=previous"),
+		SOUND_PASS_FRAME("A sound reads the picture finished last, remove " +
+				"frame="),
+		SOUND_READS_BLACK("%1$s reads black: this device does not hand the " +
+				"sound what %2$s draws"),
 		IS_MODEL("%1$s is a model, which this version does not use yet; " +
 				"it cannot be an input"),
 		WITHOUT_QUOTES("%1$s (the %2$s is read without quotes)"),

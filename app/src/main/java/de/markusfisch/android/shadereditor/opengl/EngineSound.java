@@ -24,6 +24,8 @@ final class EngineSound implements SoundTexture.Samples {
 	private SoundMaker maker;
 	@Nullable
 	private ProjectPath file;
+	// Whether maker's context shares with the picture's.
+	private boolean shares;
 	private boolean audible;
 	private boolean paused;
 	private boolean read;
@@ -86,8 +88,10 @@ final class EngineSound implements SoundTexture.Samples {
 	}
 
 	// When this shader draws. A new build of the same picture and sound
-	// goes on from the sample heard.
-	synchronized void show(@NonNull PlanShader shader, boolean samePicture) {
+	// goes on from the sample heard. copies is what it reads of the passes of
+	// the picture, if anything.
+	synchronized void show(@NonNull PlanShader shader, boolean samePicture,
+			@Nullable PassCopies copies) {
 		var preparation = shader.preparation();
 		var plan = preparation.plan();
 		var sound = plan != null ? plan.sound() : null;
@@ -99,19 +103,33 @@ final class EngineSound implements SoundTexture.Samples {
 		boolean restarts = maker != null &&
 				!(samePicture && named.equals(file));
 		file = named;
+		int at = 0;
+		if (maker != null && shares != (copies != null)) {
+			// A context shares from the start or never.
+			at = restarts ? 0 : position();
+			end();
+		}
 		boolean starts = maker == null;
 		if (starts) {
-			maker = new SoundMaker(host, inputs, contexts.create(), told,
+			maker = new SoundMaker(host, inputs, contexts.create(
+					copies != null), told,
 					this::silence);
 			maker.player.setPlaying(!paused);
 			maker.setAudible(audible);
 			maker.setRead(read && !hidden);
 			maker.setRests(stands, sourcesPaused);
+			shares = copies != null;
+			if (at > 0) {
+				maker.player.startAt(at);
+			}
+		}
+		if (copies != null) {
+			copies.setOnWanted(told);
 		}
 		maker.offer(new SoundMaker.Offer(new PlanShader(new Preparation(
 				sound.plan(), List.of(), List.of(), preparation.files()),
-				1f, shader.textureFix(), shader.tunings(), null), sound,
-				restarts));
+				1f, shader.textureFix(), shader.tunings(), null), plan,
+				copies, restarts));
 		if (starts) {
 			maker.start();
 		}

@@ -86,6 +86,9 @@ final class PlanBindings {
 	final List<PassBinding> passes;
 	@NonNull
 	final List<SoundBinding> sounds;
+	// What a sound reads of the picture's passes: pass is of that plan.
+	@NonNull
+	final List<PassBinding> drawn;
 	// The active camera sampler declared first, or null.
 	@Nullable
 	final GlUniform camera;
@@ -104,6 +107,7 @@ final class PlanBindings {
 			@NonNull List<ImageBinding> images,
 			@NonNull List<PassBinding> passes,
 			@NonNull List<SoundBinding> sounds,
+			@NonNull List<PassBinding> drawn,
 			@Nullable GlUniform camera,
 			@NonNull Sampling cameraSampling,
 			@NonNull List<ProjectDiagnostic> warnings) {
@@ -112,6 +116,7 @@ final class PlanBindings {
 		this.images = List.copyOf(images);
 		this.passes = List.copyOf(passes);
 		this.sounds = List.copyOf(sounds);
+		this.drawn = List.copyOf(drawn);
 		this.camera = camera;
 		this.cameraSampling = cameraSampling;
 		this.warnings = List.copyOf(warnings);
@@ -137,6 +142,7 @@ final class PlanBindings {
 		var images = new ArrayList<ImageBinding>();
 		var passes = new ArrayList<PassBinding>();
 		var sounds = new ArrayList<SoundBinding>();
+		var drawn = new ArrayList<PassBinding>();
 		var declared = new HashSet<String>();
 		var warnings = new ArrayList<ProjectDiagnostic>();
 		var cameraSampling = Sampling.CAMERA;
@@ -167,6 +173,10 @@ final class PlanBindings {
 				images.add(new ImageBinding(sampler, input));
 			} else if (source.kind() == Source.Kind.WORD) {
 				sounds.add(new SoundBinding(sampler, input));
+			} else if (source.kind() == Source.Kind.DRAWN) {
+				drawn.add(new PassBinding(sampler, input.sampling(), input,
+						source.pass(), source.output(), input.frame(),
+						source.image()));
 			} else if (source.kind() == Source.Kind.PASS) {
 				passes.add(new PassBinding(sampler, input.sampling(), input,
 						source.pass(), source.output(), input.frame(),
@@ -176,7 +186,7 @@ final class PlanBindings {
 			}
 		}
 		return new PlanBindings(samplers, external, images, passes, sounds,
-				camera, cameraSampling, warnings);
+				drawn, camera, cameraSampling, warnings);
 	}
 
 	// Whether an active input reads this word.

@@ -1813,7 +1813,8 @@
 	<string name="said_sound_all_heard">Звук не може читати все почуте; попередній блок відліків це se input self frame=previous</string>
 	<string name="said_sound_hears_it">Звук не може читати %1$s: це почуло б його; читайте в проході картинки</string>
 	<string name="said_sound_no_camera_it">Звук не може читати камеру, приберіть її</string>
-	<string name="said_sound_no_passes">Звук читає зображення та тексти, але не проходи; попередній блок відліків це se input self frame=previous</string>
+	<string name="said_sound_pass_frame">Звук читає останнє готове зображення, приберіть frame=</string>
+	<string name="said_sound_reads_black">%1$s читає чорне: цей пристрій не передає звуку те, що малює %2$s</string>
 	<string name="said_is_model">%1$s це модель, ця версія їх ще не використовує; входом вона бути не може</string>
 	<string name="said_without_quotes">%1$s (%2$s читається без лапок)</string>
 	<string name="said_neither">%1$s не зображення (PNG, JPEG) і не текст</string>

@@ -384,7 +384,7 @@ public record Preparation(
 			int self = index.get(node);
 			programs.add(program(node));
 			List<RenderPlan.Input> inputs = inputs(node, index,
-					diagnostics);
+					false, diagnostics);
 			List<RenderPlan.Start> starts = new ArrayList<>();
 			for (PassGraph.Start start : node.starts) {
 				starts.add(new RenderPlan.Start(start.location(),
@@ -410,7 +410,7 @@ public record Preparation(
 		for (PassGraph.Node node : graph.reset) {
 			reset.add(index.get(node));
 		}
-		RenderPlan.Sound sound = sound(graph, diagnostics);
+		RenderPlan.Sound sound = sound(graph, index, diagnostics);
 		return hasErrors(diagnostics)
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
@@ -435,6 +435,7 @@ public record Preparation(
 	}
 
 	private static RenderPlan.Sound sound(PassGraph graph,
+			Map<PassGraph.Node, Integer> index,
 			List<ProjectDiagnostic> diagnostics) {
 		PassGraph.Node node = graph.sound;
 		if (node == null) {
@@ -453,7 +454,7 @@ public record Preparation(
 				node.source.head(), null, highest(node.source.outputs()),
 				null, asks(node));
 		return new RenderPlan.Sound(new RenderPlan(List.of(program),
-				List.of(new RenderPlan.Pass(0, inputs(node, Map.of(node, 0),
+				List.of(new RenderPlan.Pass(0, inputs(node, index, true,
 						diagnostics), target, List.of(), node.history, true)), 0,
 				List.of()), at.file(), at.line());
 	}
@@ -470,9 +471,11 @@ public record Preparation(
 		return highest != null ? List.of(highest) : List.of();
 	}
 
-	// Adds an error for an input that cannot be sampled as it says.
+	// Adds an error for an input that cannot be sampled as it says. index is
+	// of the passes of the picture; a sound is the only one of its own plan.
 	private static List<RenderPlan.Input> inputs(PassGraph.Node node,
 			Map<PassGraph.Node, Integer> index,
+			boolean sound,
 			List<ProjectDiagnostic> diagnostics) {
 		List<RenderPlan.Input> inputs = new ArrayList<>();
 		for (PassGraph.Edge edge : node.inputs) {
@@ -487,7 +490,12 @@ public record Preparation(
 			Source from = Source.ENGINE;
 			Frame frame = Frame.CURRENT;
 			if (edge.producer() != null) {
-				from = Source.pass(index.get(edge.producer()), edge.output());
+				from = !sound
+						? Source.pass(index.get(edge.producer()), edge.output())
+						: edge.producer() == node
+						? Source.pass(0, edge.output())
+						: Source.drawn(edge.producer().file,
+								index.get(edge.producer()), edge.output());
 				frame = input.frame() != null ? input.frame() : frame;
 				// GL reads no level but the first without a mipmap filter,
 				// not with textureLod either.

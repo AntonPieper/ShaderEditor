@@ -492,7 +492,8 @@ public final class SaidWords {
 			case SOUND_ALL_HEARD -> R.string.said_sound_all_heard;
 			case SOUND_HEARS_IT -> R.string.said_sound_hears_it;
 			case SOUND_NO_CAMERA_IT -> R.string.said_sound_no_camera_it;
-			case SOUND_NO_PASSES -> R.string.said_sound_no_passes;
+			case SOUND_PASS_FRAME -> R.string.said_sound_pass_frame;
+			case SOUND_READS_BLACK -> R.string.said_sound_reads_black;
 			case IS_MODEL -> R.string.said_is_model;
 			case WITHOUT_QUOTES -> R.string.said_without_quotes;
 			case NEITHER -> R.string.said_neither;

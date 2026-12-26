@@ -173,17 +173,31 @@ public class LibraryPassTest {
 		assertAt(graph.diagnostics.get(0), "main.frag", 2);
 	}
 
+	// The picture and its sound read one pass, drawn once.
 	@Test
-	public void aSoundIsToldAtItsOwnInclude() {
+	public void aSoundReadsThePassOfALibraryToo() {
 		PassGraph graph = discover(touch(files()
 				.put("main.frag", "#pragma se sound \"tone.frag\"\n" +
 						"#include <touch/touch.glsl>\n" + MAIN)
+				.put("tone.frag", "#include <touch/touch.glsl>\n" + MAIN)));
+		assertEquals(List.of(), graph.diagnostics);
+		assertEquals(List.of("lib/touch/touch.frag", "main.frag"),
+				paths(graph));
+	}
+
+	@Test
+	public void aSoundIsToldAtItsOwnInclude() {
+		PassGraph graph = discover(files()
+				.put("main.frag", "#pragma se sound \"tone.frag\"\n" + MAIN)
 				.put("tone.frag", "// a tone\n// of mine\n\n" +
-						"#include <touch/touch.glsl>\n" + MAIN)));
+						"#include <ear/ear.glsl>\n" + MAIN)
+				.put("lib/ear/ear.glsl", "#pragma se input microphone\n" +
+						"uniform sampler2D heard;"));
 		assertEquals(1, graph.diagnostics.size());
 		ProjectDiagnostic problem = graph.diagnostics.get(0);
 		assertAt(problem, "tone.frag", 4);
-		assertTrue(problem.message(), problem.message().contains("no passes"));
+		assertTrue(problem.message(), problem.message().contains(
+				"cannot read the microphone"));
 	}
 
 	@Test

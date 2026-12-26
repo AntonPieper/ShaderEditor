@@ -13,6 +13,7 @@ import androidx.annotation.RequiresApi;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
@@ -198,6 +199,27 @@ class GlDevice {
 		}
 		bindFramebuffer(framebuffer);
 		deleteFramebuffer(source);
+	}
+
+	// GLES3. Copies a level of from as it is into the framebuffer into, of
+	// its size and format, through reader. Leaves both bound.
+	void copyLevel(@NonNull GlTexture2D from, int level,
+			@NonNull GlFramebuffer reader, @NonNull GlFramebuffer into) {
+		if (attachColor(reader, from, 0, level) != null || !into.isValid()) {
+			return;
+		}
+		int width = Math.max(1, from.getWidth() >> level);
+		int height = Math.max(1, from.getHeight() >> level);
+		GLES20.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, into.getId());
+		GLES30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height,
+				GLES20.GL_COLOR_BUFFER_BIT, GLES20.GL_NEAREST);
+	}
+
+	// What createContextResources() made. A context that shares its objects
+	// does not take them with it.
+	void deleteContextResources() {
+		GLES20.glDeleteTextures(empties.length, empties, 0);
+		Arrays.fill(empties, 0);
 	}
 
 	// Blocks until the GPU has run every command given so far.

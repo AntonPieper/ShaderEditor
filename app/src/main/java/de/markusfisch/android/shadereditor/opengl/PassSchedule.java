@@ -233,6 +233,9 @@ final class PassSchedule {
 							.levels() > 1) ? 1 : 0);
 		}
 		locations[plan.output()] |= 1;
+		for (var heard : ofSound(plan)) {
+			locations[heard.pass()] |= 1 << heard.output();
+		}
 		// The running file with several out variables keeps each of them:
 		// the sheet shows what it writes, also what nothing reads.
 		var written = plan.programs().get(passes.get(plan.output())
@@ -250,7 +253,8 @@ final class PassSchedule {
 
 	// What is drawn in tiles, a past, what a reset draws or reads, what is
 	// held by fps=, and a loop, whose picture goes along with the state, are
-	// kept, and so is the running picture and that of se ask. What that reads
+	// kept, and so is the running picture, that of se ask and what a sound
+	// reads, which is copied after the frame. What the running picture reads
 	// stays to the end of the frame: it may be drawn once more
 	// (PlanRuntime.keepPicture).
 	@NonNull
@@ -270,6 +274,9 @@ final class PassSchedule {
 						Integer.numberOfLeadingZeros(locations[i])];
 				Arrays.fill(until[i], i);
 			}
+		}
+		for (var read : ofSound(plan)) {
+			until[read.pass()] = null;
 		}
 		for (int i = 0; i < until.length; ++i) {
 			// A loop reads it in every turn.
@@ -374,6 +381,11 @@ final class PassSchedule {
 			order[count++] = i;
 		}
 		return Arrays.copyOf(order, count);
+	}
+
+	@NonNull
+	private static List<RenderPlan.Drawn> ofSound(@NonNull RenderPlan plan) {
+		return plan.sound() != null ? plan.sound().reads() : List.of();
 	}
 
 	private static int producer(@NonNull RenderPlan.Input input) {

@@ -37,9 +37,9 @@ final class SoundMaker {
 			"wallpaper");
 	private static final int BLOCK = SoundPlayer.BLOCK;
 
-	// shader draws the sound; sound has the line that names it.
-	record Offer(@NonNull PlanShader shader, @NonNull RenderPlan.Sound sound,
-			boolean restarts) {
+	// shader draws the sound of picture, which reads copies of its passes.
+	record Offer(@NonNull PlanShader shader, @NonNull RenderPlan picture,
+			@Nullable PassCopies copies, boolean restarts) {
 	}
 
 	final SoundPlayer player;
@@ -82,6 +82,8 @@ final class SoundMaker {
 	@Nullable
 	private Offer asked;
 	private List<ProjectDiagnostic> built = List.of();
+	// That next reads black.
+	private List<ProjectDiagnostic> black = List.of();
 	@Nullable
 	private PlanRuntime current;
 	@Nullable
@@ -119,7 +121,8 @@ final class SoundMaker {
 	// Any thread. What is heard goes on until this one is built, unless it
 	// restarts: then it ends now, and this one begins at sample 0.
 	synchronized void offer(@NonNull Offer offer) {
-		offered = new Offer(offer.shader, offer.sound, offer.restarts ||
+		offered = new Offer(offer.shader, offer.picture, offer.copies,
+				offer.restarts ||
 				offered != null && offered.restarts);
 		diagnostics = List.of();
 		fresh = false;
@@ -203,6 +206,7 @@ final class SoundMaker {
 		sources.stop();
 		release(next);
 		release(current);
+		device.deleteContextResources();
 		context.close();
 	}
 
@@ -265,12 +269,14 @@ final class SoundMaker {
 			return;
 		}
 		var refused = notInASound(next);
+		refused.addAll(PlanSupport.refusalsOfSound(offer.picture, formats));
 		if (!refused.isEmpty()) {
 			release(next);
 			next = null;
 			fail(refused);
 			return;
 		}
+		black = next.setCopies(context.shares() ? offer.copies : null);
 		next.forgetSources();
 		next.loadTextures(player::wake);
 	}
@@ -289,6 +295,7 @@ final class SoundMaker {
 			fail(errors);
 			return;
 		}
+		errors.addAll(black);
 		built = errors;
 		if (current == null || current.needsFrame() || lacksPast(next)) {
 			swap();
@@ -359,7 +366,9 @@ final class SoundMaker {
 		if (!draw(false, block)) {
 			return;
 		}
-		boolean swaps = next != null && next.isComplete();
+		// One that would read black before the picture's first frame waits.
+		boolean swaps = next != null && next.isComplete() &&
+				(next.copies() == null || next.copies().hasArrived(device));
 		if (swaps || retuned) {
 			if (swaps) {
 				swap();
@@ -391,6 +400,12 @@ final class SoundMaker {
 				tell(sources.withWarnings(built));
 			}
 		}
+		if (current.copies() != null && current.copies().isRefused()) {
+			var all = new ArrayList<>(built);
+			all.addAll(current.setCopies(null));
+			built = all;
+			tell(sources.withWarnings(built));
+		}
 		sources.update(host.nanoTime());
 		var problem = current.drawBlock(builtins, frame, again, pixels);
 		if (problem != null) {
@@ -421,11 +436,23 @@ final class SoundMaker {
 
 	// Nothing draws until it is heard or read: no sensor at all, until
 	// the next block it draws. Else they rest when the picture's do.
-	private synchronized void rest() {
-		if (!audible && !read) {
-			stopSources();
+	private void rest() {
+		boolean wanted;
+		synchronized (this) {
+			wanted = audible || read;
+			if (!wanted) {
+				stopSources();
+			}
+			sources.rest(stands, sourcesPaused);
 		}
-		sources.rest(stands, sourcesPaused);
+		want(current, wanted);
+		want(next, wanted);
+	}
+
+	private static void want(@Nullable PlanRuntime build, boolean wanted) {
+		if (build != null && build.copies() != null) {
+			build.copies().want(wanted);
+		}
 	}
 
 	private synchronized void setReady(boolean ready) {
@@ -437,7 +464,8 @@ final class SoundMaker {
 	@NonNull
 	private ProjectDiagnostic atLine(@NonNull Said message) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
-				message, asked.sound.file(), asked.sound.line());
+				message, asked.picture.sound().file(),
+				asked.picture.sound().line());
 	}
 
 	// The sound before it, if any, is heard on.
@@ -498,7 +526,8 @@ final class SoundMaker {
 
 	private static boolean isAhead(@NonNull PlanRuntime build) {
 		var pass = build.passes().get(0);
-		if (pass.table != UniformTable.BUILTINS) {
+		if (pass.table != UniformTable.BUILTINS ||
+				!pass.bindings.drawn.isEmpty()) {
 			return false;
 		}
 		for (var builtin : UniformTable.BUILTINS) {
