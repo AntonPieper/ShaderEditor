@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 
-/** The head of a page of Git, where one is, on a narrow phone. */
+/** What the pages of Git say of where one is, whole, on a narrow phone. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35,
 		qualifiers = "w320dp-h640dp-xhdpi")
@@ -82,6 +82,25 @@ public class PageHeadTest {
 		assertEquals(0, head().getScrollY());
 	}
 
+	// The second line of a known host is its fingerprint.
+	@Test
+	public void largeTextShowsAllOfASignInsFingerprint() {
+		String print = "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU";
+		RuntimeEnvironment.setFontScale(2);
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		View row = controller.setup().get().getLayoutInflater().inflate(
+				R.layout.git_sign_ins_row, null);
+		((TextView) row.findViewById(R.id.git_row_title)).setText("github.com");
+		((TextView) row.findViewById(R.id.git_row_detail)).setText(print);
+		((TextView) row.findViewById(R.id.git_row_action)).setText(
+				R.string.git_forget);
+		row.measure(View.MeasureSpec.makeMeasureSpec(WIDTH,
+				View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+		row.layout(0, 0, WIDTH, row.getMeasuredHeight());
+		whole(row.findViewById(R.id.git_row_detail), print);
+	}
+
 	private void page(float font, String title, String below) {
 		RuntimeEnvironment.setFontScale(font);
 		var controller = screens.build(AppCompatActivity.class);
@@ -102,7 +121,10 @@ public class PageHeadTest {
 
 	// All of the text is laid out, none of it behind an ellipsis.
 	private void whole(int id, String text) {
-		TextView view = dialog.findViewById(id);
+		whole((TextView) dialog.findViewById(id), text);
+	}
+
+	private static void whole(TextView view, String text) {
 		Layout layout = view.getLayout();
 		for (int i = 0; i < layout.getLineCount(); ++i) {
 			assertEquals(0, layout.getEllipsisCount(i));
