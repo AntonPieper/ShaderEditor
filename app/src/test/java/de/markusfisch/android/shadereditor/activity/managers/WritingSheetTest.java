@@ -337,16 +337,23 @@ public class WritingSheetTest {
 		String key = files.key();
 		ProjectPath main = files.file().getPath();
 		ProjectPath other = ProjectPath.parse("Rain/solids.glsl").value();
-		files.open(key, other, false);
-		settle();
-		files.open(key, main, false);
-		settle();
+		// Both in memory: each is read by a worker the first time.
+		for (ProjectPath path : new ProjectPath[]{other, main}) {
+			files.open(key, path, false);
+			Screens.until("the file opened", () -> {
+				settle();
+				return path.equals(files.file().getPath());
+			});
+		}
 		about().performClick();
-		settle();
-		touch(row("A window at night."), 1);
-		// The click is posted: it starts the load, and no more runs. The
-		// other file, in memory, then shows before the README is loaded.
-		Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
+		// A worker reads the page.
+		Screens.until("the page shows", () -> {
+			settle();
+			return row("A window at night.") != null;
+		});
+		// Clicked at once, not posted as after a touch: the load starts, and
+		// the other file, in memory, shows before the README is loaded.
+		row("A window at night.").performClick();
 		files.switchTo(other);
 		assertEquals(other, files.file().getPath());
 		settle();
@@ -409,6 +416,33 @@ public class WritingSheetTest {
 		type("Made ");
 		done();
 		assertNotNull(row("Made By somebody."));
+	}
+
+	@Test
+	public void afterATurnTheCaretsLineIsInSight() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		type("drops run down the window ".repeat(200).trim());
+		RuntimeEnvironment.setQualifiers("+w800dp-h360dp-land");
+		screen.configurationChange();
+		settle();
+		focusSheet();
+		assertTrue("before the keyboard", caretInSight());
+		// The keyboard, which comes after the first layout.
+		writing().findViewById(com.google.android.material.R.id.container)
+				.dispatchApplyWindowInsets(new WindowInsets.Builder()
+						.setInsets(WindowInsets.Type.ime(),
+								Insets.of(0, 0, 0, 440))
+						.setVisible(WindowInsets.Type.ime(), true)
+						.build());
+		settle();
+		assertTrue("with the keyboard", caretInSight());
+	}
+
+	private boolean caretInSight() {
+		CodeView text = writing().findViewById(R.id.write_text);
+		return (text.scroll()[2] & 1) != 0;
 	}
 
 	@Test
