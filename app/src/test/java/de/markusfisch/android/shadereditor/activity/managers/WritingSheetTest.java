@@ -45,6 +45,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
@@ -53,6 +54,7 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
@@ -364,18 +366,26 @@ public class WritingSheetTest {
 		String key = files.key();
 		ProjectPath main = files.file().getPath();
 		ProjectPath other = ProjectPath.parse("Rain/solids.glsl").value();
-		files.open(key, other, false);
-		settle();
-		files.open(key, main, false);
+		// Both were shown, so the other is in memory and shows at once.
+		for (ProjectPath path : new ProjectPath[]{other, main}) {
+			files.open(key, path, false);
+			Screens.until("the file opened",
+					() -> path.equals(files.file().getPath()));
+		}
 		settle();
 		about().performClick();
-		settle();
 		touch(row("A window at night."), 1);
-		// The click is posted: it starts the load, and no more runs. The
-		// other file, in memory, then shows before the README is loaded.
-		Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
+		OpenProject project = files.file().getProject();
+		Map<ProjectPath, ?> opening =
+				ReflectionHelpers.getField(project, "opening");
+		ProjectPath readme = ProjectPath.parse("Rain/README.md").value();
+		// One task at a time until the tap has asked for the README: what
+		// answers is a later one.
+		Screens.untilJust("the README is asked for",
+				() -> opening.containsKey(readme));
 		files.switchTo(other);
 		assertEquals(other, files.file().getPath());
+		Screens.until("the README read", () -> !opening.containsKey(readme));
 		settle();
 		assertNull(writing());
 		assertTrue(behindTakesKeyboard());
@@ -1007,7 +1017,18 @@ public class WritingSheetTest {
 		settle();
 	}
 
+	// The row of the README shown that reads words, once it is laid out.
 	private TextView row(String words) {
+		TextView[] found = {null};
+		Screens.until("the row " + words, () -> {
+			settle();
+			found[0] = rowShown(words);
+			return found[0] != null;
+		});
+		return found[0];
+	}
+
+	private TextView rowShown(String words) {
 		for (android.app.Dialog dialog : ShadowDialog.getShownDialogs()) {
 			ViewGroup page = dialog.findViewById(R.id.readme_page);
 			for (int i = 0; dialog.isShowing() && page != null &&
