@@ -287,7 +287,8 @@ public record Said(Kind kind, List<Object> values) {
 				"entries that were read"),
 		HOLDS_NO_FILES("it holds no files"),
 		STATE_DAMAGED("the state in it is damaged"),
-		NO_STATE_TO_SEND("the state holds nothing that keep=yes marks"),
+		NO_STATE_TO_SEND("the shader does not run, or this state has no " +
+				"picture that fits it"),
 		PART_TOO_LARGE("%1$s is too large"),
 		NOT_REMOVED_NOW("%1$s cannot be removed: %2$s"),
 		OF_LIBRARY_NOT_READ("%1$s of the library cannot be read: %2$s"),

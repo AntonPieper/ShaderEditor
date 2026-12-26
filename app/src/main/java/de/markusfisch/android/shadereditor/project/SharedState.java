@@ -252,7 +252,9 @@ public record SharedState(ProjectPath entry,
 		if (name == null) {
 			return null;
 		}
-		String line = name.replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
+		// Not all of Cf: emojis and some scripts are joined by it.
+		String line = name.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}\\u061C" +
+				"\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", " ").trim();
 		if (line.length() > LONGEST_NAME) {
 			int end = Character.isHighSurrogate(line.charAt(LONGEST_NAME - 1))
 					? LONGEST_NAME - 1 : LONGEST_NAME;

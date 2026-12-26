@@ -260,7 +260,6 @@ public final class KeptStore implements PictureStore.Follower {
 			Set<String> names, String called, File folder) throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
-			Map<String, Value> values = new LinkedHashMap<>();
 			if (place == null || !folder.isDirectory() && !folder.mkdirs()) {
 				throw unwritable();
 			}

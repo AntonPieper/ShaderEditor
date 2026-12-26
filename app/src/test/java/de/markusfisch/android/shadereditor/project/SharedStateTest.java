@@ -192,6 +192,14 @@ public class SharedStateTest {
 	}
 
 	@Test
+	public void aNameKeepsItsEmojisAndLosesWhatTurnsALine() {
+		String family = "\uD83D\uDC68\u200D\uD83D\uDC67";
+		assertEquals(family, SharedState.called(family));
+		assertEquals("a gpj.b", SharedState.called("a\u202Egpj.b\n"));
+		assertNull(SharedState.called("\u2066\n"));
+	}
+
+	@Test
 	public void addingLeavesWhatWasThereWhenItFails() throws Exception {
 		PictureStore store = Previews.store(temp.newFolder());
 		KeptStore kept = new KeptStore(store.folder(), store);

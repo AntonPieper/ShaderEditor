@@ -124,25 +124,35 @@ public class NavigationManager {
 	public void shareShader(String shader, @Nullable Bundle more) {
 		share(new Intent(Intent.ACTION_SEND)
 				.setType("text/plain")
-				.putExtra(Intent.EXTRA_TEXT, withTabs(shader)), more);
+				.putExtra(Intent.EXTRA_TEXT, withTabs(shader)), null, more);
 	}
 
-	/** Let the app chosen, and no other, read the archive at uri. */
-	public void shareArchive(@NonNull Uri uri, @Nullable Bundle more) {
+	/**
+	 * Let the app chosen, and no other, read the archive at uri. says: what
+	 * goes along, where that is more than the shader, or null.
+	 */
+	public void shareArchive(@NonNull Uri uri, @Nullable String says,
+			@Nullable Bundle more) {
 		Intent intent = new Intent(Intent.ACTION_SEND)
 				.setType("application/zip")
 				.putExtra(Intent.EXTRA_STREAM, uri)
 				.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 		// The grant goes by this, also through the chooser.
 		intent.setClipData(ClipData.newRawUri(null, uri));
-		share(intent, more);
+		share(intent, says, more);
 	}
 
 	// more: what the button to choose more files, which Android has from 14
 	// on, starts the main screen with, or null for no button.
-	private void share(@NonNull Intent intent, @Nullable Bundle more) {
-		Intent chooser = Intent.createChooser(intent,
-				activity.getString(R.string.share_shader));
+	private void share(@NonNull Intent intent, @Nullable String says,
+			@Nullable Bundle more) {
+		Intent chooser = Intent.createChooser(intent, says != null ? says
+				: activity.getString(R.string.share_shader));
+		// Android shows no title of a chooser from 10 on, but this from 15.
+		if (says != null && Build.VERSION.SDK_INT >=
+				Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+			chooser.putExtra(Intent.EXTRA_METADATA_TEXT, says);
+		}
 		if (more != null && Build.VERSION.SDK_INT >=
 				Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
 			chooser.putExtra(Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS,

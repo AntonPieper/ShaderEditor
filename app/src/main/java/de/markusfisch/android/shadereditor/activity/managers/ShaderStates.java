@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.format.DateUtils;
@@ -46,6 +47,8 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
 public final class ShaderStates {
 	// From here on the sheet says how much they take.
 	private static final long LARGE = 100_000_000;
+	// The longest side of a tile that came from elsewhere, in pixels.
+	private static final int LARGEST_TILE = 1024;
 
 	/** What a turn keeps: the Undo of the last deletion, and who tells it. */
 	public static final class Model extends ViewModel {
@@ -261,7 +264,7 @@ public final class ShaderStates {
 									R.string.states_duplicate),
 									R.drawable.ic_content_copy,
 									() -> duplicate(shader, number)),
-							new Act(activity.getString(R.string.share_shader),
+							new Act(activity.getString(R.string.share_selection),
 									R.drawable.ic_share,
 									() -> share(shader, number, name))),
 							List.of(Act.delete(activity,
@@ -285,7 +288,7 @@ public final class ShaderStates {
 				new Act(activity.getString(R.string.states_duplicate),
 						R.drawable.ic_content_copy,
 						() -> duplicate(shader, running)),
-				new Act(activity.getString(R.string.share_shader),
+				new Act(activity.getString(R.string.share_selection),
 						R.drawable.ic_share,
 						() -> share(shader, running, named))), tiles);
 	}
@@ -376,6 +379,21 @@ public final class ShaderStates {
 				states.restart();
 			}
 		});
+	}
+
+	// What another phone sent as the tile, or null where that is no picture
+	// of the size of one: a few KB can be one that no memory holds.
+	@Nullable
+	private static byte[] tile(@Nullable byte[] shot) {
+		if (shot == null) {
+			return null;
+		}
+		var bounds = new BitmapFactory.Options();
+		bounds.inJustDecodeBounds = true;
+		BitmapFactory.decodeByteArray(shot, 0, shot.length, bounds);
+		return bounds.outWidth > 0 && bounds.outWidth <= LARGEST_TILE &&
+				bounds.outHeight > 0 && bounds.outHeight <= LARGEST_TILE
+				? shot : null;
 	}
 
 	// What keep=yes marks in what runs goes along, of the state number.
@@ -475,11 +493,12 @@ public final class ShaderStates {
 				KeptStore.Arrived arrived = null;
 				try {
 					arrived = store.arrive(open, arrival.values(),
-							state::bytes, own, state.shot(), arrival.added());
+							state::bytes, own, tile(state.shot()),
+							arrival.added());
 					if (arrived.added() && arrived.number() == arrived.ran()) {
 						keep.forget();
 					}
-				} catch (IOException e) {
+				} catch (IOException | OutOfMemoryError e) {
 					arrived = null;
 				}
 				KeptStore.Arrived result = arrived;
@@ -489,12 +508,18 @@ public final class ShaderStates {
 					} else if (result == null) {
 						holds.release(project);
 						done.run();
-						failed();
+						if (arrival.added()) {
+							states.show(arrival.key(), arrival.entry());
+							Message.show(activity,
+									R.string.states_only_shader);
+						} else {
+							failed();
+						}
 					} else {
 						goToArrived(project, arrival, keep, store, open,
 								result, own != null ? own
 										: result.number() == 1 ? stem
-										: stem + " " + result.number(), done);
+										: stem + " " + result.number(), stem, done);
 					}
 				});
 			});
@@ -505,7 +530,7 @@ public final class ShaderStates {
 			@NonNull Projects.Arrival arrival, @NonNull Keep keep,
 			@NonNull KeptStore store, @NonNull KeptStore.Open open,
 			@NonNull KeptStore.Arrived arrived, @NonNull String name,
-			@NonNull Runnable done) {
+			@NonNull String stem, @NonNull Runnable done) {
 		view.onKept(keep, () -> {
 			try {
 				keep.goTo(arrived.number());
@@ -529,7 +554,10 @@ public final class ShaderStates {
 			}
 			screen.states.show(arrival.key(), arrival.entry());
 			screen.states.wentElsewhere();
-			if (arrived.added() && !arrival.added()) {
+			if (arrival.added()) {
+				Message.show(screen.activity, screen.activity.getString(
+						R.string.states_shader_added, stem));
+			} else if (arrived.added()) {
 				screen.offerArrived(keep, arrived, name);
 			}
 		});

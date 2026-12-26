@@ -1238,10 +1238,13 @@
 	<string name="states_duplicate">Duplicate</string>
 	<string name="states_running">running</string>
 	<string name="states_failed">The states cannot be changed now. The phone may be full.</string>
-	<string name="states_added">Added %1$s</string>
+	<string name="states_added">State added: %1$s</string>
+	<string name="states_shader_added">Shader added with its state: %1$s</string>
+	<string name="states_only_shader">The shader was added without its state. The phone may be full.</string>
+	<string name="share_with_state">Shader with the state “%1$s”</string>
 	<string name="states_not_taken">State not taken in: %1$s</string>
 	<string name="said_state_damaged">the state in it is damaged</string>
-	<string name="said_no_state_to_send">the state holds nothing that keep=yes marks</string>
+	<string name="said_no_state_to_send">the shader does not run, or this state has no picture that fits it</string>
 	<string name="state_save">Save state</string>
 	<string name="state_open">Open state…</string>
 	<string name="state_saved">%s saved</string>

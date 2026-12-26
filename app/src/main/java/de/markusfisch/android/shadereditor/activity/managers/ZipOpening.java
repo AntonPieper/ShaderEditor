@@ -372,8 +372,9 @@ final class ZipOpening {
 		if (of.read && of.zip.state() != null) {
 			take(of);
 			return;
-		} else if (of.state) {
-			// The chooser was shown before that was known: it is not wanted.
+		} else if (of.state && !of.read) {
+			// The chooser was shown before that was known: it is not wanted,
+			// unless its list names a state it does not have.
 			close();
 			return;
 		}
@@ -381,9 +382,12 @@ final class ZipOpening {
 			if (!ready && saved == null) {
 				return;
 			}
-			chooser = host.choose(saved, this::use, () -> {
-				// Cancelled, unless it was closed here or with its screen.
-				if (!destroyed && chooser != null && job == of) {
+			FolderChooser[] own = {null};
+			chooser = own[0] = host.choose(saved, this::use, () -> {
+				// Cancelled, unless it was closed here, which is heard of
+				// when another may be open already, or with its screen.
+				if (!destroyed && chooser != null && chooser == own[0] &&
+						job == of) {
 					chooser = null;
 					drop();
 				}

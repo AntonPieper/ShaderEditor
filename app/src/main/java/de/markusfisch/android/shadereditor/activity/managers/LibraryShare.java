@@ -161,7 +161,8 @@ final class LibraryShare {
 							} finally {
 								state.discard();
 							}
-						}, null);
+						}, activity.getString(R.string.share_with_state,
+								state.name()), null);
 					};
 					if (shared.missing().isEmpty()) {
 						send.run();
@@ -226,7 +227,7 @@ final class LibraryShare {
 									library ? files.settings() : null, 1f,
 									BuildConfig.VERSION_NAME,
 									System.currentTimeMillis(), () -> true),
-									null);
+									null, null);
 							// Once that is through the same queue.
 							holds.hold(project);
 							projects.onLibrary(files -> null, why -> null,
@@ -402,7 +403,7 @@ final class LibraryShare {
 				}
 			} else if (written.zip() != null) {
 				from.dismiss();
-				share(written.zip(), again);
+				share(written.zip(), null, again);
 			} else if (written.problem() != null) {
 				from.again(SaidWords.of(activity, written.problem()));
 			} else {
@@ -525,14 +526,17 @@ final class LibraryShare {
 		sharing = true;
 		pack(files -> shared.write(new File(activity.getCacheDir(), FOLDER),
 				name, root, library ? files.settings() : null, quality,
-				BuildConfig.VERSION_NAME, System.currentTimeMillis()), more);
+				BuildConfig.VERSION_NAME, System.currentTimeMillis()),
+				null, more);
 	}
 
 	private interface Packing {
 		File pack(@NonNull Library files) throws IOException;
 	}
 
-	private void pack(@NonNull Packing packing, @Nullable Bundle more) {
+	// says: what the sheet of apps says of it, or null.
+	private void pack(@NonNull Packing packing, @Nullable String says,
+			@Nullable Bundle more) {
 		projects.onLibrary(files -> {
 			try {
 				return new Written(packing.pack(files), null);
@@ -546,13 +550,14 @@ final class LibraryShare {
 				failed(written.problem());
 				return;
 			}
-			share(written.zip(), more);
+			share(written.zip(), says, more);
 		});
 	}
 
-	private void share(@NonNull File zip, @Nullable Bundle more) {
+	private void share(@NonNull File zip, @Nullable String says,
+			@Nullable Bundle more) {
 		navigation.shareArchive(FileProvider.getUriForFile(activity,
-				BuildConfig.APPLICATION_ID + ".share", zip), more);
+				BuildConfig.APPLICATION_ID + ".share", zip), says, more);
 	}
 
 	// Nothing waits anymore; whether the screen is there to hear it.
