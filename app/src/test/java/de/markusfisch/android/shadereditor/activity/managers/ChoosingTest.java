@@ -188,7 +188,9 @@ public class ChoosingTest extends DrawerOnScreen {
 		assertTrue(isChoosing());
 		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		untilByFrames("they went", () -> !there("Box/Reef") &&
-				!there("Box/s8.frag") && undo() != null, () -> {
+				!there("Box/s8.frag") && undo() != null &&
+				// It closes when the storage said what is gone.
+				!view(R.id.choosing_foot).isShown(), () -> {
 			assertFalse(isChoosing());
 			assertTrue(there("Box/s9.frag"));
 			undo().performClick();
@@ -234,7 +236,8 @@ public class ChoosingTest extends DrawerOnScreen {
 		chosenToMove("Target").performClick();
 		untilByFrames("they moved", () -> there("Target/Reef/one.frag") &&
 				there("Target/noise.glsl") && there("Target/uses.frag") &&
-				undo() != null, () -> {
+				undo() != null &&
+				!view(R.id.choosing_foot).isShown(), () -> {
 			assertFalse(isChoosing());
 			// What the move changed is in the files once a save has answered.
 			// The line is read only then: before, the file has its old text.
