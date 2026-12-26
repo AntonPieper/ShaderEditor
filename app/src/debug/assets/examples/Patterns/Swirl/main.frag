@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #image #distortion
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform vec2 touch; // last touch in pixels; 0,0 before any; kept after the finger lifts
 uniform vec2 touchStart; // where the last touch went down, in pixels; 0,0 before any

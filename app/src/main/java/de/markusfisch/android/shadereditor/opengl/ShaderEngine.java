@@ -404,8 +404,9 @@ public final class ShaderEngine {
 	private final AtomicInteger steps = new AtomicInteger();
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
-	// The Keep of what draws, and its turn when the Restart was asked, -1
-	// for any: one asked in a state that was left empties no other.
+	// The Keep of what draws, for any thread; and its turn when the Restart
+	// was asked, -1 for any: one asked in a state that was left empties no
+	// other.
 	@Nullable
 	private volatile Keep keeping;
 	private volatile int restartTurn = -1;
@@ -1352,7 +1353,7 @@ public final class ShaderEngine {
 	// frame waits for it; the pause between two looks is Keep's.
 	private void look(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
-		if (keep == null) {
+		if (keep == null || keep.isReadOnly()) {
 			return;
 		} else if (look.isBusy()) {
 			if (!look.step()) {
@@ -1376,7 +1377,7 @@ public final class ShaderEngine {
 	// When a picture that rests is drawn next for what it keeps.
 	private long nextLook(@NonNull PlanRuntime build) {
 		var keep = build.keep();
-		return keep != null && build.drewKept() &&
+		return keep != null && !keep.isReadOnly() && build.drewKept() &&
 				(stirred || keep.isChanging()) && canLook()
 				? looked + keep.pause() : Long.MAX_VALUE;
 	}
@@ -1387,7 +1388,8 @@ public final class ShaderEngine {
 	private boolean lookNow(@Nullable PlanRuntime build,
 			@Nullable List<ShaderState.Past> pasts, boolean needed) {
 		var keep = build != null ? build.keep() : null;
-		if (keep != null && (build.drewKept() || look.isBusy()) &&
+		if (keep != null && !keep.isReadOnly() &&
+				(build.drewKept() || look.isBusy()) &&
 				build.hasTargets()) {
 			look.drop();
 			if (!look.now(build.looksAt(), keep, build.stateTurn(), pasts, needed)) {
@@ -1532,6 +1534,10 @@ public final class ShaderEngine {
 		build.restart();
 		thumbnails.onFramesLost();
 		boolean goesOn = resume(state, build, revision, builtins, now);
+		if (goesOn && start.keep != null) {
+			// It holds a picture somebody wanted.
+			start.keep.touched();
+		}
 		answer(start, goesOn ? null : StateRefused.startedAnew());
 		return goesOn;
 	}
@@ -1653,6 +1659,10 @@ public final class ShaderEngine {
 	}
 
 	public void pointer(@NonNull Touch touch) {
+		var keep = this.keeping;
+		if (keep != null) {
+			keep.touched();
+		}
 		// A picture that stands does not see a touch, so it asks nothing.
 		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
 				framed);
@@ -1923,6 +1933,11 @@ public final class ShaderEngine {
 		sound.show(shown.shader().shader(), samePicture);
 		tellSound();
 		built = errors;
+		if (!host.hasPlayback()) {
+			var all = new ArrayList<>(built);
+			all.addAll(next.withoutPlayback());
+			built = all;
+		}
 		sources.takeWarned();
 		rate.start();
 		report(shown, diagnostics());

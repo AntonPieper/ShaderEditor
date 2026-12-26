@@ -800,6 +800,22 @@ public class CodeView extends View {
 	// marks may be null.
 	public void setDocument(@NonNull Document document,
 			@NonNull LineStyles styles, @Nullable LineMarks marks) {
+		take(document, styles, marks, false);
+	}
+
+	/**
+	 * The document shown is read as another language: styles colours it
+	 * from now on. It stays where it is, with its marks and what Find
+	 * counted.
+	 */
+	public void setStyles(@NonNull LineStyles styles) {
+		int[] scroll = scroll();
+		take(document, styles, marks, true);
+		restoreScroll(scroll);
+	}
+
+	private void take(@NonNull Document document, @NonNull LineStyles styles,
+			@Nullable LineMarks marks, boolean again) {
 		// First: a word it still composes is whole then.
 		closeInput();
 		disconnect();
@@ -834,14 +850,16 @@ public class CodeView extends View {
 		// which starts again with each document.
 		gutterLast = -1;
 		wrapAnew(getHeight());
-		scrollTo(0, 0);
+		if (!again) {
+			scrollTo(0, 0);
+		}
 		if (isAttachedToWindow()) {
 			connect();
 			restartInput();
 		}
 		accessibility.documentChanged();
 		invalidate();
-		if (documentShown != null) {
+		if (!again && documentShown != null) {
 			documentShown.run();
 		}
 	}

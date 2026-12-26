@@ -17,6 +17,7 @@ final class Eye {
 	@NonNull
 	private String file = "";
 	private boolean restores;
+	private boolean paged;
 	// Shows as a page once it is shown.
 	@Nullable
 	private String page;
@@ -29,6 +30,7 @@ final class Eye {
 	/** The screen before showed the page of file, if it has one. */
 	void restore(@NonNull String file) {
 		this.file = file;
+		paged = renders(file);
 		restores = true;
 	}
 
@@ -47,14 +49,20 @@ final class Eye {
 
 	/** File is shown, with the code hidden or not: return what it is now. */
 	boolean show(@NonNull String file, boolean hidden) {
-		boolean hides = renders(file)
+		return show(file, renders(file), hidden);
+	}
+
+	/** As above, for a file that has a page though its name says none. */
+	boolean show(@NonNull String file, boolean paged, boolean hidden) {
+		boolean hides = paged
 				? file.equals(page) ||
 						(hidden || restores) && file.equals(this.file)
-				: hidden && !renders(this.file);
+				: hidden && !this.paged;
 		if (file.equals(page)) {
 			page = null;
 		}
 		this.file = file;
+		this.paged = paged;
 		restores = false;
 		return hides;
 	}

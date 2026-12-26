@@ -80,11 +80,6 @@ public final class FolderListing {
 		String noMainShader();
 	}
 
-	/** Whether a file of the folder can run, as far as it is known. */
-	public interface Runs {
-		OpenProject.Runs of(String key, String name);
-	}
-
 	/**
 	 * What is known of a level: its reading, the pictures by path, the
 	 * file the wallpaper shows, the manifest's line (what it runs or
@@ -105,7 +100,7 @@ public final class FolderListing {
 			String manifestLine, String main,
 			List<Readme.Linked> readme,
 			List<OpenProject.Used> used, String running,
-			Runs runs, boolean writable, Set<String> writableFolders,
+			FileActions.Runs runs, boolean writable, Set<String> writableFolders,
 			Set<String> movableFolders,
 			Set<String> unsaved, Set<String> outside, Set<String> gone,
 			Set<String> failed, List<Row> mounts, List<Row> places,
@@ -304,9 +299,8 @@ public final class FolderListing {
 			int slash = row.key().lastIndexOf('/');
 			String folder = slash < 0 ? "" : row.key().substring(0, slash);
 			String file = row.key().substring(slash + 1);
-			OpenProject.Runs known = facts.runs().of(row.key(), file);
 			Row offered = FileActions.of(List.of(row), facts.running(),
-					known != null ? Map.of(row.key(), known) : Map.of(),
+					facts.runs(),
 					facts.writableFolders().contains(folder) ||
 							holdings != null && holdings.writes(folder),
 					facts.movableFolders().contains(folder) ||
@@ -358,7 +352,6 @@ public final class FolderListing {
 		}
 		Set<String> passes = passes(facts.used());
 		List<Row> dressed = new ArrayList<>(rows.size());
-		Map<String, OpenProject.Runs> runs = new HashMap<>();
 		for (Row row : rows) {
 			if (row.kind() == Row.Kind.MORE) {
 				dressed.add(row);
@@ -371,10 +364,6 @@ public final class FolderListing {
 						: dressed(row, picture, false,
 								words.changed(row.changed())));
 				continue;
-			}
-			OpenProject.Runs known = facts.runs().of(row.key(), row.name());
-			if (known != null) {
-				runs.put(row.key(), known);
 			}
 			Long size = sizes.get(row.name());
 			// An image's line is its format and size, once read.
@@ -392,7 +381,7 @@ public final class FolderListing {
 					: row);
 		}
 		List<Row> offered = FileActions.of(dressed, facts.running(),
-				runs, facts.writable(), facts.movableFolders().contains(
+				facts.runs(), facts.writable(), facts.movableFolders().contains(
 						facts.level().path() != null
 								? facts.level().path()
 								: ""));
@@ -453,13 +442,8 @@ public final class FolderListing {
 				facts.pictures().get(key)), called, null, 0,
 				null, EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
-		Map<String, OpenProject.Runs> runs = new HashMap<>();
-		OpenProject.Runs known = facts.runs().of(key, name);
-		if (known != null) {
-			runs.put(key, known);
-		}
 		String folder = slash > -1 ? key.substring(0, slash) : "";
-		return FileActions.of(List.of(row), facts.running(), runs,
+		return FileActions.of(List.of(row), facts.running(), facts.runs(),
 				facts.writableFolders().contains(folder),
 				facts.movableFolders().contains(folder)).get(0);
 	}

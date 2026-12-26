@@ -980,9 +980,7 @@ public class NavigationDrawer implements ShaderList {
 		String key = project.id();
 		String name = path.getFileName();
 		if (FileKind.hint(name, null) != FileKind.PICTURE &&
-				!name.endsWith(FileKind.STATE) && FileActions.offersRun(
-						path.equals(project.running()), FolderSource.runs(
-								project, path.toString(), name))) {
+				!name.endsWith(FileKind.STATE) && project.offersRun(path)) {
 			file.add(Act.runThisFile(activity,
 					() -> project.runThisFile(path)));
 		}

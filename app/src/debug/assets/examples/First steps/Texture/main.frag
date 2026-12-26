@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #image
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform float time; // seconds since load
 

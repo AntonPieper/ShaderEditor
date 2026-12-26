@@ -18,6 +18,7 @@ import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -339,18 +340,39 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.restart(restarted != null && restarted.get());
 	}
 
-	// Writes what was drawn last of keep's shader, then runs then.
-	void keepNow(@NonNull Keep keep, @NonNull Runnable then) {
-		if (!keep.isUsed()) {
-			then.run();
-			return;
-		}
+	/** What is done with what a shader keeps, on the GL thread. */
+	interface KeptWork {
+		void run() throws IOException;
+	}
+
+	// Writes what was drawn last of keep's shader, does work, and tells done
+	// why not, or null, on the main thread. The engine draws what is then.
+	void onKept(@NonNull Keep keep, @NonNull KeptWork work,
+			@NonNull Consumer<IOException> done) {
 		var main = new Handler(Looper.getMainLooper());
 		shaderView.queueEvent(() -> {
-			shaderView.getEngine().keepNow(keep);
-			keep.settle();
-			main.post(then);
+			IOException problem = null;
+			try {
+				if (!shaderView.getEngine().keepNow(keep)) {
+					throw new IOException("what runs cannot be read back");
+				}
+				work.run();
+			} catch (IOException e) {
+				problem = e;
+			}
+			IOException why = problem;
+			main.post(() -> done.accept(why));
+			shaderView.requestRender();
 		});
+	}
+
+	// As above for what only wants it written, then runs then.
+	void keepNow(@NonNull Keep keep, @NonNull Runnable then) {
+		if (keep.isUsed()) {
+			onKept(keep, keep::settle, problem -> then.run());
+		} else {
+			then.run();
+		}
 	}
 
 	void undoRestart() {

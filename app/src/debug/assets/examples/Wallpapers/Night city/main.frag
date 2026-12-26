@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #night #city #water
+
 // A city over a river, at the hour it is now. Every window has an evening of
 // its own: a time the light goes on and a time it goes off. Nothing here
 // reads `time`, only the clock and the home screen page.

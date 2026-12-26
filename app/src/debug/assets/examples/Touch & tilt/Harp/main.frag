@@ -7,6 +7,8 @@ precision highp float;
 /// strings.frag makes the sound. The picture knows nothing of your fingers:
 /// it hears which notes are in the sound (heard.frag) and lets those strings
 /// swing. Change first: the tuning in harp.glsl.
+///
+/// #music #sound #game
 
 #pragma se sound "strings.frag"
 #pragma se input "heard.frag"
