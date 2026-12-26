@@ -104,6 +104,40 @@ public class TapSeenTest extends StateFixture {
 		assertFingers("main");
 	}
 
+	// A running picture is drawn at its own pace, whatever is tapped.
+	@Test
+	public void aTapAsksForNoFrameOfItsOwn() {
+		var asked = new int[1];
+		show(shader("#pragma se pass fps=1"), 2);
+		engine.setRenderRequester(() -> ++asked[0]);
+		tap(2, 1);
+		frame();
+		assertEquals(0, asked[0]);
+	}
+
+	@Test
+	public void aShaderThatIsNotTouchedKeepsNoTapForTheNext() {
+		show(prepare("main.frag", "void main() { gl_FragColor = vec4(1); }"),
+				2);
+		tap(2, 1);
+		engine.setPlan(shader(""), 1f, "main.frag", null);
+		frames(2);
+		assertFingers("main");
+	}
+
+	// A sound is made from the fingers down, at its own pace.
+	@Test
+	public void theSoundHasNoLiftedFinger() {
+		var inputs = new EngineInputs();
+		inputs.resize(8, 4);
+		inputs.post(one(Touch.DOWN, 2, 1));
+		inputs.post(one(Touch.UP, 2, 1));
+		var sound = new FrameInputs();
+		inputs.copyTo(sound);
+		assertEquals(0, sound.pointerCount);
+		assertEquals(1, inputs.capture(0L, 3f).pointerCount);
+	}
+
 	@Test
 	public void aBuildThatSwapsMeanwhileSeesTheTap() {
 		show(shader(""), 2);
@@ -167,15 +201,11 @@ public class TapSeenTest extends StateFixture {
 				due.add(at);
 			}
 		});
-		var asked = new int[1];
-		engine.setRenderRequester(() -> ++asked[0]);
 		for (String head : new String[]{"", "#pragma se pass fps=1"}) {
 			show(resting(head), 8);
 			assertTrue(rests[0]);
-			asked[0] = 0;
 			due.clear();
 			tap(2, 1);
-			assertTrue(asked[0] > 0);
 			assertTrue(!due.isEmpty());
 			// Frames as they are asked for, until none is.
 			for (int i = 0; i < 20 && !due.isEmpty() &&

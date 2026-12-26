@@ -48,15 +48,13 @@ final class FrameInputs {
 	// build of this number, -1 for no tap: se ask is read after the frame.
 	int tap;
 
-	// Appends fingers, x, y and size in the pixels of project, as far as
-	// there is room.
-	void add(@NonNull float[] fingers, @NonNull FrameInputs project) {
-		float sx = project.width > 0 ? width / project.width : 1;
-		float sy = project.height > 0 ? height / project.height : 1;
+	// Appends fingers, x and y as shares of the picture and size, as far
+	// as there is room.
+	void add(@NonNull float[] fingers) {
 		for (int i = 0; i < fingers.length && pointerCount < MAX_POINTERS;
 				i += 3, ++pointerCount) {
-			pointers[pointerCount * 3] = fingers[i] * sx;
-			pointers[pointerCount * 3 + 1] = fingers[i + 1] * sy;
+			pointers[pointerCount * 3] = fingers[i] * width;
+			pointers[pointerCount * 3 + 1] = fingers[i + 1] * height;
 			pointers[pointerCount * 3 + 2] = fingers[i + 2];
 		}
 	}

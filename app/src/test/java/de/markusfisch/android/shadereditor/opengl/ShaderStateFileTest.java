@@ -81,7 +81,7 @@ public class ShaderStateFileTest {
 		assertEquals(FROM, back.savedFrom());
 		assertNull(state.savedFrom());
 		var in = new FrameInputs();
-		back.clocks.get(ProjectPath.of("sim.frag")).write(in, 1, in);
+		back.clocks.get(ProjectPath.of("sim.frag")).write(in, 1);
 		assertEquals(2.5f, in.time, 0f);
 		assertEquals(4, in.frame);
 	}
@@ -214,12 +214,12 @@ public class ShaderStateFileTest {
 		var back = read(file);
 		assertEquals(Integer.MIN_VALUE + 1, back.clock.frame());
 		clock.advance(frame);
-		clock.write(frame, 0, frame);
+		clock.write(frame, 0);
 		int next = frame.frame;
 		var on = PassClock.goOn(0, 1 << 30,
 				back.clocks.get(ProjectPath.of("sim.frag")), back.clock);
 		on.advance(frame);
-		on.write(frame, 0, frame);
+		on.write(frame, 0);
 		assertEquals(next, frame.frame);
 	}
 

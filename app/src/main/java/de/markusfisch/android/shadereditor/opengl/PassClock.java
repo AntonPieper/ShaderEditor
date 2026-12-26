@@ -28,8 +28,8 @@ final class PassClock implements Cloneable {
 	// Since the pass was drawn last.
 	private float waited;
 	private boolean touched;
-	// The fingers, x, y and size in the frame's pixels, that lifted in the
-	// frames since it was drawn last, and those of the draw last. Never
+	// The fingers, x and y as shares of the picture and size, that lifted
+	// in the frames since it was drawn last, and those of the draw last. Never
 	// written to, so that a copy may share them.
 	private float[] missed = NONE;
 	private float[] caught = NONE;
@@ -209,22 +209,19 @@ final class PassClock implements Cloneable {
 		int old = Math.min(missed.length, FrameInputs.MAX_POINTERS * 3 - fresh);
 		var all = new float[old + fresh];
 		System.arraycopy(missed, missed.length - old, all, 0, old);
-		System.arraycopy(in.pointers, (in.pointerCount - in.lifted) * 3, all,
-				old, fresh);
+		int from = (in.pointerCount - in.lifted) * 3;
+		for (int i = 0; i < fresh; i += 3) {
+			all[old + i] = in.pointers[from + i] / in.width;
+			all[old + i + 1] = in.pointers[from + i + 1] / in.height;
+			all[old + i + 2] = in.pointers[from + i + 2];
+		}
 		missed = all;
 	}
 
-	// Appends to in, the frame project as this pass sees it, the fingers
-	// that are yet to be drawn.
-	void addMissed(@NonNull FrameInputs in, @NonNull FrameInputs project) {
-		in.add(missed, project);
-	}
-
-	// Writes the clock of run of the draw last into in, the frame project
-	// as this pass sees it, also to draw it again.
-	void write(@NonNull FrameInputs in, int run,
-			@NonNull FrameInputs project) {
-		in.add(caught, project);
+	// Writes the clock of run of the draw last into in, also to draw it
+	// again, and adds to the fingers those it caught up on.
+	void write(@NonNull FrameInputs in, int run) {
+		in.add(caught);
 		in.time = time;
 		in.runtime = runtime;
 		in.timeDelta = timeDelta;

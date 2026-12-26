@@ -1185,11 +1185,6 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
-		if (frame.lifted > 0 && reads.contains(Change.TOUCH) ||
-				frame.tap >= 0) {
-			// And the frame without the finger.
-			requestRender();
-		}
 		if (frame.tap >= 0) {
 			answerTap(build, revision.number(), frame);
 		}
@@ -1230,12 +1225,13 @@ public final class ShaderEngine {
 		var pacer = this.pacer;
 		if (rests && !paused && pacer != null) {
 			// Once more where this frame is not the whole answer: to settle,
-			// for a pass that was not due, and as mouse.w is positive only
-			// in the frame a touch began in.
+			// for a pass that was not due, as mouse.w is positive only in
+			// the frame a touch began in, and a lifted finger is in one.
 			// And until it is known what the passes take, or that the
 			// GPU cannot tell.
 			boolean again = first || build.holds() ||
-					frame.touchBegan && reads.contains(Change.TOUCH);
+					(frame.touchBegan || frame.lifted > 0) &&
+							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
 			long next = Math.min(nextLook(build),
 					Change.next(reads, now, frame.time, wall, speed));
@@ -1550,14 +1546,16 @@ public final class ShaderEngine {
 
 	public void pointer(@NonNull Touch touch) {
 		// A picture that stands does not see a touch, so it asks nothing.
-		boolean lifts = inputs.post(touch, asking && !paused ? tapSlop : 0,
+		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
 				framed);
-		if (paused) {
+		if (paused || !asking && !reads.contains(Change.TOUCH)) {
+			// No frame comes for it: what another shader, or this one
+			// played again, draws later has no tap of long ago.
 			inputs.release();
 		}
 		changed(Change.TOUCH);
-		if (lifts && (asking || reads.contains(Change.TOUCH))) {
-			// Also where nothing else would draw the frame that sees it.
+		if (waits) {
+			// Also where nothing else would draw the frame.
 			requestRender();
 		}
 	}
@@ -1578,6 +1576,8 @@ public final class ShaderEngine {
 	// left: reads what se ask says of that place, once.
 	private void answerTap(@NonNull PlanRuntime build, int revision,
 			@NonNull FrameInputs frame) {
+		// The frame without it.
+		requestRender();
 		var listener = this.listener;
 		if (frame.tap != revision || !canSave() || listener == null) {
 			return;

@@ -155,7 +155,7 @@ final class EngineInputs {
 
 	// slop: how far the finger of a tap may move, 0 where a tap asks for
 	// nothing; build: the number of the build drawn last. Returns whether
-	// a finger lifted, which a frame still has to see.
+	// the lift of a tap now waits for a frame.
 	boolean post(@NonNull Touch touch, float slop, int build) {
 		synchronized (lock) {
 			float[] p = touch.pointers();
@@ -189,7 +189,7 @@ final class EngineInputs {
 					}
 					tapping = false;
 					pointerCount = 0;
-					return touch.count() > 0;
+					return tapped >= 0;
 				case Touch.CANCEL:
 					// Android says it was no touch.
 					tapping = false;
@@ -203,7 +203,6 @@ final class EngineInputs {
 			float[] left = touch.lifted();
 			if (left != null) {
 				lift(left, 0);
-				return true;
 			}
 			return false;
 		}
@@ -508,9 +507,14 @@ final class EngineInputs {
 	}
 
 	// Any thread. What the fingers do now, for another than the picture,
-	// which keeps in and its own clock; a lift stays for the picture.
+	// which keeps in and its own clock: only the fingers still down, as a
+	// lift is for the picture alone.
 	void copyTo(@NonNull FrameInputs in) {
-		fill(in, in.fTimeMax);
+		synchronized (lock) {
+			fill(in, in.fTimeMax);
+			in.pointerCount -= in.lifted;
+			in.lifted = 0;
+		}
 	}
 
 	private void fill(@NonNull FrameInputs in, float fTimeMax) {
