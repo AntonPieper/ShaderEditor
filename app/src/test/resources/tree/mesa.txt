@@ -1,18 +1,18 @@
 # Written by tools/tree/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/3D/Planet/main.frag#0 9f4f75588a0d2078 6d735f2a26002913 agrees
-rename agrees
+case examples/3D/Planet/main.frag#0 0ec3842321431582 9f918270d087225c refused
+rename refused
 case examples/3D/Planet/main.frag#1 d2047be7dfc347e3 49f58246c98786e6 agrees
 rename agrees
-case examples/3D/Planet/main.frag#2 d8a1798be58f68ba 69ee88001dab970b agrees
-rename agrees
+case examples/3D/Planet/main.frag#2 7a638af7b17ebefe 7cf7b3d5fbc34299 refused
+rename refused
 case examples/3D/Shadow_box/main.frag#0 8043f18b00bbec54 0d31db8bb9549730 agrees
 rename agrees
 case examples/3D/Skybox/main.frag#0 33fc59c59e292d54 3f14de1840aea777 agrees
 rename agrees
-case examples/3D/Still_life/main.frag#0 e41f76d818c9d31e f3c9079b2ecce8dc agrees
-rename agrees
-case examples/3D/Still_life/main.frag#1 c7d85e32a6d6c39c f40d8dbf18ef94fb agrees
-rename agrees
+case examples/3D/Still_life/main.frag#0 5a4bc37ee1801f01 b87c1a6150cb3735 refused
+rename refused
+case examples/3D/Still_life/main.frag#1 d58a824b96cf0d19 30c7dea75024859b refused
+rename refused
 case examples/First_steps/GLES_3/main.frag#0 885e087f1324037d c1a3a6459adca224 agrees
 rename agrees
 case examples/First_steps/Loop/main.frag#0 0f213a4c265db4e1 55933909762dfafc agrees
@@ -65,13 +65,9 @@ case examples/Touch_&_tilt/Battery/main.frag#0 3d24f00da7fb520a d135be12f95374dc
 rename agrees
 case examples/Touch_&_tilt/Bloom/main.frag#0 3c644d6b037a15be 6ffa53a64f4c21e8 agrees
 rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#1 d879b5c16d7f2915 eac501fc9d9f8f29 agrees
-rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#2 ac074d7cc7a20c3b ad936bffceae6b48 agrees
-rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#3 170b5e9dc57cf9b3 f86b769daa00e0f5 agrees
-rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#4 3a890f49ec7ba8d3 c250118d45293e65 agrees
+case examples/Touch_&_tilt/Bloom/main.frag#1 5bafbe9699dcce70 c889ec22073f34ca refused
+rename refused
+case examples/Touch_&_tilt/Bloom/main.frag#2 3adb610f799b6d1f 614e8a437ca00ebe agrees
 rename agrees
 case examples/Touch_&_tilt/Clock/main.frag#0 4a4c0d0f80af2a4b c0158de778f25479 agrees
 rename agrees
