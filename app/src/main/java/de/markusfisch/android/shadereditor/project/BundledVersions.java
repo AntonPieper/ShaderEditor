@@ -25,7 +25,10 @@ public final class BundledVersions {
 			"noise", new String[]{MIT + "92afb047c57c56d6 825b6da5c74c771e",
 					MIT + "0f84f3432a2f7cde"},
 			"pack", new String[]{MIT + "b18c7c1ed86956ed ed11f5b775a8f104"},
-			"sdf", new String[]{MIT + "dc21075405851dd0 9b7ede04ce0cab56"});
+			"sdf", new String[]{MIT + "dc21075405851dd0 9b7ede04ce0cab56"},
+			// Its licence names the font's too.
+			"text", new String[]{"133615f6ea4c2dbb 0580f0ca0c23d659 " +
+					"cb81de90909aa222 b15fa73288c3058c"});
 
 	private BundledVersions() {
 	}
