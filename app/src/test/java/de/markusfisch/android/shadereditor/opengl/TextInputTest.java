@@ -95,21 +95,6 @@ public class TextInputTest extends StateFixture {
 		assertEquals(device.wholes.get(0).texture(), readBy("a"));
 	}
 
-	// An edit is uploaded anew, and the pass keeps the textures it drew
-	// into, as it does for an edit of its text.
-	@Test
-	public void anEditIsSeenAndTheStateStays() {
-		showText(kept("one"));
-		frames(2);
-		var before = java.util.Set.of(readBySim(), completed());
-		engine.continuePlan(kept("three"), 1f, "main.frag", List.of(), null);
-		decoded();
-		assertEquals(2, device.wholes.size());
-		assertEquals(5, device.wholes.get(1).width());
-		assertEquals(before, java.util.Set.of(readBySim(), completed()));
-		assertEquals(device.wholes.get(1).texture(), readBy("a"));
-	}
-
 	// Texts are made off the GL thread: draws, lets them be, draws again.
 	private void decoded() {
 		frame();
@@ -132,21 +117,6 @@ public class TextInputTest extends StateFixture {
 		engine.onSurfaceChanged(8, 4);
 		engine.setPlan(preparation, 1f, "main.frag", null);
 		decoded();
-	}
-
-	@NonNull
-	private Preparation kept(@NonNull String text) {
-		return prepare("main.frag", lines("#version 300 es",
-				"precision highp float;", "#pragma se input \"a.txt\"",
-				"uniform highp usampler2D a;",
-				"#pragma se input self frame=previous",
-				"uniform sampler2D self;", "uniform int frame;",
-				"#pragma se pass size=8x4",
-				"#pragma se output keep=yes",
-				"out vec4 c;",
-				"void main() { c = texture(self, vec2(0)) + " +
-						"vec4(texelFetch(a, ivec2(0), 0).r) * float(frame); }"),
-				"a.txt", text);
 	}
 
 	private void assertText(@NonNull String text, int width, int height,

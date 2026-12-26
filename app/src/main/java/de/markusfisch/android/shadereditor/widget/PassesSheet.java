@@ -78,6 +78,7 @@ import de.markusfisch.android.shadereditor.opengl.PassPicture;
 import de.markusfisch.android.shadereditor.opengl.PassTimes;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -1908,6 +1909,7 @@ public final class PassesSheet {
 			case FIRST_FRAME -> activity.getString(R.string.nav_role_first_frame,
 					of);
 			case TEXTURE -> activity.getString(R.string.nav_role_texture, of);
+			case TEXT -> activity.getString(R.string.nav_role_text, of);
 			case SOUND -> activity.getString(R.string.nav_role_sound, of);
 			case VERTEX -> activity.getString(R.string.nav_role_vertex, of);
 			// An include: what runs and its passes are not listed.
@@ -1936,8 +1938,11 @@ public final class PassesSheet {
 							R.drawable.ic_image));
 				}
 				for (var picture : row.pictures()) {
+					// A text read by an input is among them.
 					reads.add(chip(lines, picture.getFileName(),
-							R.drawable.ic_image));
+							FileKind.hint(picture.getFileName(), null) ==
+									FileKind.PICTURE ? R.drawable.ic_image
+									: R.drawable.ic_code));
 				}
 				// No file, so nothing to open: a word, not outlined as
 				// the files are.

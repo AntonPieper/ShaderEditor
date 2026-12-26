@@ -312,6 +312,7 @@
 	<string name="nav_role_first_frame">%1$s 的第一帧</string>
 	<string name="nav_role_include">被 %1$s 引用</string>
 	<string name="nav_role_texture">%1$s 的纹理</string>
+	<string name="nav_role_text">%1$s 的文本</string>
 	<string name="nav_role_vertex">%1$s 的顶点着色器</string>
 	<string name="nav_role_sound">%1$s 的声音</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->

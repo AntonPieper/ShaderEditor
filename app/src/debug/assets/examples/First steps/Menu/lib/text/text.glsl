@@ -14,6 +14,8 @@ float glyph(sampler2D font, uint c, vec2 q, float pixel) {
 	uint rows = uint(size.y * 8 / size.x);
 	if (c <= 32u || c >= 16u * rows) return 0.0;
 	vec2 at = (vec2(c % 16u, c / 16u) + vec2(clamp(q.x, 0.02, 0.98), 1.0 - q.y)) / vec2(16.0, float(rows));
+	// A picture's row 0 is its lowest.
+	at.y = 1.0 - at.y;
 	return clamp(0.5 + (textureLod(font, at, 0.0).r - 0.5) * 0.25 / pixel, 0.0, 1.0);
 }
 

@@ -62,12 +62,12 @@ inactive 4
 off 0 0 0
 on 55 1
 end
-case examples/First_steps/Menu/main.frag#0 5f3181b87ed49cd4
+case examples/First_steps/Menu/main.frag#0 8dc5d50a131343bb
 clean
-active 1-53,55-97,99-117,119-120
+active 1-53,55-99,101-119,121-122
 inactive -
 off 0 0 0
-on 117 0
+on 119 0
 end
 case examples/First_steps/Plot/main.frag#0 3374fa49d4055bab
 clean

@@ -337,6 +337,7 @@
 	<string name="nav_role_first_frame">First frame of %1$s</string>
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
+	<string name="nav_role_text">Text of %1$s</string>
 	<string name="nav_role_vertex">Vertex shader of %1$s</string>
 	<string name="nav_role_sound">Sound of %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->

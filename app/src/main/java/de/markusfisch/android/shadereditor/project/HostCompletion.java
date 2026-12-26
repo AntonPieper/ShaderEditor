@@ -202,7 +202,12 @@ public final class HostCompletion {
 
 	// closed: whether the path has its closing quote or angle; else it is
 	// still being typed.
-	public record Named(ProjectPath path, Kind kind, boolean closed) {
+	// text: an input that reads the file as text.
+	public record Named(ProjectPath path, Kind kind, boolean closed,
+			boolean text) {
+		public Named(ProjectPath path, Kind kind, boolean closed) {
+			this(path, kind, closed, false);
+		}
 	}
 
 	// The lib/ a <...> of file looks in, by the build's own search of the
@@ -276,10 +281,18 @@ public final class HostCompletion {
 		Path path = pathAt(line, column);
 		ProjectPath named = path != null
 				? target(line, path, file, listing) : null;
-		return named != null && lists(listing.list(folderOf(named)),
-				named.getFileName())
-				? new Named(named, path.kind(), path.closed())
-				: null;
+		if (named == null || !lists(listing.list(folderOf(named)),
+				named.getFileName())) {
+			return null;
+		}
+		boolean text = false;
+		if (path.kind() == Kind.INPUT) {
+			Tokens tokens = Tokens.of(line, column);
+			text = tokens.says("as", "text") ||
+					ShaderLanguage.textByDefault(named.toString()) &&
+					!tokens.says("as", "glsl");
+		}
+		return new Named(named, path.kind(), path.closed(), text);
 	}
 
 	// As named does for a caret in the path.

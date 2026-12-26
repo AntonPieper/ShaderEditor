@@ -439,6 +439,20 @@ public class HostCompletionTest {
 		assertNull(HostCompletion.named(line, 15, INK, folder -> null));
 	}
 
+	// The strip offers no Show for a file an input reads as text.
+	@Test
+	public void aNamedFileSaysWhenItIsReadAsText() {
+		assertTrue(HostCompletion.namedOn(
+				"#pragma se input \"Blur.frag\" as=text", INK,
+				HostCompletionTest::list).text());
+		assertFalse(HostCompletion.namedOn(
+				"#pragma se input \"Blur.frag\"", INK,
+				HostCompletionTest::list).text());
+		assertFalse(HostCompletion.namedOn(
+				"#pragma se sound \"seed.frag\"", INK,
+				HostCompletionTest::list).text());
+	}
+
 	@Test
 	public void namesTheFileALineNamesWhereverItsCaretIs() {
 		assertEquals(path("fx/Blur.frag"), HostCompletion.namedOn(

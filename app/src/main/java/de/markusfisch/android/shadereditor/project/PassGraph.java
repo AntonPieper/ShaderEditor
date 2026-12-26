@@ -142,7 +142,7 @@ final class PassGraph {
 	// The files inputs name that are pictures, by their bytes.
 	private final Set<ProjectPath> pictures = new HashSet<>();
 	// Those they read as texts.
-	private final Set<ProjectPath> texts = new HashSet<>();
+	final Set<ProjectPath> texts = new HashSet<>();
 	private final CapturedFiles files;
 	private final ProjectLimits limits;
 	private final Builtins builtins;
