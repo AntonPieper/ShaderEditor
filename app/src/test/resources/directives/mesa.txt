@@ -426,40 +426,33 @@ inactive -
 off 0 0 0
 on 292 0
 end
-case examples/Touch_&_tilt/Zen_garden/main.frag#0 9ded995374c0a6e4
+case examples/Touch_&_tilt/Zen_garden/main.frag#0 920726877a917d6b
 clean
-active 1-41,43-51,54-122
+active 1-39,41-50,53-118
 inactive -
 off 0 0 0
-on 119 0
+on 115 0
 end
-case examples/Touch_&_tilt/Zen_garden/main.frag#1 9aa266f91f2a7ff7
+case examples/Touch_&_tilt/Zen_garden/main.frag#1 14c918a2b7624773
 clean
-active 1-38,40-48,51-117
+active 1-40,42-51,54-118
 inactive -
 off 0 0 0
-on 114 0
+on 115 0
 end
-case examples/Touch_&_tilt/Zen_garden/main.frag#2 da71febc8eef74ca
+case examples/Touch_&_tilt/Zen_garden/main.frag#2 08ca9127b5efae5e
 clean
-active 1-19,22-56
+active 1-43,45-71,74-88,90-99,102-187
 inactive -
 off 0 0 0
-on 54 0
+on 181 0
 end
-case examples/Touch_&_tilt/Zen_garden/main.frag#3 f586461568540e91
+case examples/Touch_&_tilt/Zen_garden/main.frag#3 ef6007076af7da52
 clean
-active 1-43,45-71,74-88,90-98,101-151,153-156,158-214
+active 1-16,19-62
 inactive -
 off 0 0 0
-on 206 0
-end
-case examples/Touch_&_tilt/Zen_garden/main.frag#4 3c9b3f7f6c86bab0
-clean
-active 1-15,18-63
-inactive -
-off 0 0 0
-on 61 0
+on 60 0
 end
 case examples/Wallpapers/Contours/main.frag#0 bd9c68a5c3f85e69
 clean

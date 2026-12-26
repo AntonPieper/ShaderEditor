@@ -64,13 +64,6 @@ public class RunningPassesTest {
 				main.pictures());
 	}
 
-	@Test
-	public void onlyAShaderWithAPastHasAStateToSave() {
-		assertTrue(example("Wallpapers/Ink/main.frag").remembers());
-		assertFalse(example("Touch & tilt/Bloom/main.frag").remembers());
-		assertFalse(RunningPasses.NONE.remembers());
-	}
-
 	// A chain with a fan-out: scene.frag is read by glow.frag and by
 	// main.frag.
 	@Test

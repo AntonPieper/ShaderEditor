@@ -8,7 +8,6 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -119,16 +118,6 @@ public class HostCompletionTest {
 		assertEquals("#pragma se sound \"song.frag\"", retargeted(
 				"#pragma se sound \"seed.frag\"", INK, path("fx/seed.frag"),
 				path("fx/song.frag")));
-	}
-
-	@Test
-	public void theAskPassIsAShaderAndHasNoOptions() {
-		assertEquals(List.of("Blur.frag", "bright.frag", "ink.frag",
-				"seed.frag", "textures/", "../"), words("#pragma se ask \"|"));
-		assertEquals(List.of(), words("#pragma se ask \"seed.frag\" |"));
-		assertEquals(path("fx/seed.frag"), HostCompletion.namedOn(
-				"#pragma se ask \"seed.frag\"", INK,
-				HostCompletionTest::list).path());
 	}
 
 	@Test
@@ -377,7 +366,7 @@ public class HostCompletionTest {
 	@Test
 	public void offersTheCommands() {
 		assertEquals(List.of("input", "pass", "output", "loop",
-						"control", "sound", "ask"),
+						"control", "sound"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));

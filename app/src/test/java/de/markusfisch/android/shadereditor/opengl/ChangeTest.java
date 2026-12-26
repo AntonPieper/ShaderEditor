@@ -40,7 +40,7 @@ public class ChangeTest {
 					"nightMode", "notificationCount", "screenTurn", "battery",
 					"powerConnected"),
 			Change.BUILD, Set.of("resolution", "level", "soundRate",
-					"startRandom", "canSave", "screen", "wallpaper"));
+					"startRandom", "screen", "wallpaper"));
 
 	@Test
 	public void everyBuiltinSaysWhenItChanges() {

@@ -79,6 +79,16 @@ public class StateSharingTest {
 	}
 
 	@Test
+	public void theOneThatRanHasItsPictureOfThen() throws Exception {
+		File zip = shared();
+		keep(new byte[]{2});
+		world.view.thumbnail = png(8);
+		takeIn(zip);
+		assertEquals(2, kept().running(open()));
+		assertArrayEquals(png(8), kept().picture(open(), 1));
+	}
+
+	@Test
 	public void theSameOnceMoreIsOnlyOpened() throws Exception {
 		File zip = shared();
 		press(0);

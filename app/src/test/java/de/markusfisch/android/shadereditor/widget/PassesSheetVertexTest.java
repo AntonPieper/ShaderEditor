@@ -380,7 +380,7 @@ public class PassesSheetVertexTest {
 	private static RunningPasses passes(int vertices) {
 		return new RunningPasses(List.of(
 				row("fish.frag", false, VERT, vertices),
-				row("main.frag", true, null, 0)), false);
+				row("main.frag", true, null, 0)));
 	}
 
 	private static RunningPasses.Row row(String file, boolean output,
