@@ -40,6 +40,12 @@ public class ShaderToySourceTest {
 	}
 
 	@Test
+	public void jsonIsNotWrapped() {
+		assertFalse(ShaderToySource.needsConversion(
+				"{\"renderpass\":[{\"code\":\"void mainImage() {}\"}]}"));
+	}
+
+	@Test
 	public void mainImageWithoutDefinition() {
 		assertFalse(ShaderToySource.needsConversion("float mainImage;"));
 		assertFalse(ShaderToySource.needsConversion(""));

@@ -10,6 +10,7 @@ import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyInputs;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 
 public final class ShaderToySource {
 	// Used with find(), so no leading or trailing ".*": that would make
@@ -82,10 +83,13 @@ public final class ShaderToySource {
 	}
 
 	/**
-	 * @return True if {@code src} defines mainImage() but no main().
+	 * @return True if {@code src} defines mainImage() but no main(). A
+	 * shader from ShaderToy as JSON does not: its code is in its strings,
+	 * and a main() round them makes no shader.
 	 */
 	public static boolean needsConversion(CharSequence src) {
 		return PATTERN_SHADER_TOY.matcher(src).find() &&
-				!PATTERN_MAIN.matcher(src).find();
+				!PATTERN_MAIN.matcher(src).find() &&
+				!ShaderToyJson.recognizes(src.toString());
 	}
 }

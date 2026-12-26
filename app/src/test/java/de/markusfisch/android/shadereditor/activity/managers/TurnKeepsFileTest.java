@@ -169,6 +169,33 @@ public class TurnKeepsFileTest {
 		}
 	}
 
+	// Its code strings are not this text's code: a turn wraps nothing in a
+	// main().
+	@Test
+	public void aShaderHoldingShaderToyJsonKeepsItsText() {
+		String json = "{\"Shader\":{\"renderpass\":[" +
+				"{\"code\":\"void mainImage() {}\"}]}}";
+		DataSource data = field(library(), "dataSource");
+		long id = data.shader.insertShader(json, "Old one", null, 1f);
+		((ShaderManager) field(library(), "shaderManager")).selectShader(id);
+		work();
+		assertEquals(json, editor().getText());
+		screen.recreate();
+		work();
+		assertEquals(json, editor().getText());
+	}
+
+	@Test
+	public void shaderToyJsonPastedOverCodeIsAskedAbout() {
+		String json = "{\"Shader\":{\"renderpass\":[" +
+				"{\"code\":\"void mainImage() {}\"}]}}";
+		document().replace(0, document().text().length(), Text.of(json));
+		// The analysis waits for a pause in typing.
+		Screens.untilOnClock("the question",
+				() -> field(library(), "importQuestion") != null);
+		assertEquals(json, editor().getText());
+	}
+
 	@Test
 	public void aTurnDuringAWriteShowsItSavedOnceItIs() throws IOException {
 		Document document = document();
