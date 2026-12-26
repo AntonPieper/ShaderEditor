@@ -14,8 +14,8 @@ interface UniformSource {
 		}
 	}
 
-	// A source of a builtin with Change.TOLD calls sources.changed() for
-	// every new value it has for update().
+	// A source of a builtin with Change.TOLD or SENSED calls
+	// sources.changed() for every new value it has for update().
 	void start(@NonNull EngineHost host, @NonNull UniformSources sources);
 
 	void stop();

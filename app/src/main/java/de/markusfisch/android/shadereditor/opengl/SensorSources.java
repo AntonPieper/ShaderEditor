@@ -184,7 +184,7 @@ final class SensorSources {
 			listener = new SensorListener(sources.sensors(), type,
 					SensorRegistry.SLOW, 1);
 			sources.reading(listener);
-			listener.setOnChange(sources::changed);
+			listener.setOnChange(() -> sources.changed(Change.SENSED));
 			if (listener.register()) {
 				values = new float[1];
 			}

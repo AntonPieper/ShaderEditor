@@ -47,7 +47,10 @@ final class AskedUniforms {
 					: list ? slot.size() : Readings.MOST;
 			add(table, ask, most, list);
 		}
-		return table;
+		// Where nothing is added, the builtins themselves: by that a sound
+		// knows it may be made ahead.
+		return table.equals(UniformTable.BUILTINS)
+				? UniformTable.BUILTINS : table;
 	}
 
 	private static void addCounts(@NonNull List<UniformDef> table,
@@ -151,7 +154,8 @@ final class AskedUniforms {
 			@NonNull HostDirective.Ask ask, int size, boolean list) {
 		var listed = new Listed(ask, size);
 		var key = ask.isTouches() ? null : new SensorList.Key(ask.what());
-		var change = ask.isTouches() ? Change.TOUCH : Change.TOLD;
+		var change = ask.isTouches() ? Change.TOUCH
+				: SensorList.change(ask.what());
 		if (list) {
 			table.add(UniformDef.<SensorList>asked(ask.uniform(),
 					GlslType.VEC4, size, key, (source, in, out) -> {

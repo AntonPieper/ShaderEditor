@@ -83,7 +83,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// The samples each word that a pass reads names.
 	@NonNull
 	private final Map<String, SoundTexture> sounds = new HashMap<>();
-	// What #pragma se input sound reads, the shader's own.
+	// What rawSound reads, the shader's own.
 	@Nullable
 	private SoundTexture.Samples own;
 	// By pass; null where the schedule needs none or before they are made.

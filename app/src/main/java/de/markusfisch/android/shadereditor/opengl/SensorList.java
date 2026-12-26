@@ -23,6 +23,15 @@ final class SensorList implements UniformSource {
 	@Nullable
 	private AnySensorListener listener;
 
+	// As the uniforms light, proximity and pressure.
+	@NonNull
+	static Change change(@NonNull String word) {
+		return switch (word) {
+			case "rawLight", "rawProximity", "rawPressure" -> Change.SENSED;
+			default -> Change.TOLD;
+		};
+	}
+
 	private SensorList(@NonNull String word) {
 		this.word = word;
 	}
@@ -34,7 +43,7 @@ final class SensorList implements UniformSource {
 			listener = new AnySensorListener(sources.sensors(),
 					found.type(), (values, nanos) -> {
 						readings.add(values, nanos);
-						sources.changed();
+						sources.changed(change(word));
 					});
 		}
 		if (found == null || !listener.register(found)) {

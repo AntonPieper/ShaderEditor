@@ -16,6 +16,10 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
 
 final class UniformSources {
+	interface OnChange {
+		void changed(@NonNull Change change);
+	}
+
 	private final Map<UniformSource.Key<?>, UniformSource> byKey = new HashMap<>();
 	private final ArrayList<UniformSource> running = new ArrayList<>();
 	// What the running sources cannot provide on this host.
@@ -31,7 +35,7 @@ final class UniformSources {
 	@Nullable
 	private CameraSource.Binding cameraBinding;
 	@Nullable
-	private volatile Runnable onChange;
+	private volatile OnChange onChange;
 	// The motion sensors, which rest while the host draws on demand.
 	private final ArrayList<AbstractListener> motion = new ArrayList<>();
 	// The microphone, which rests then too, and while the picture is paused,
@@ -148,7 +152,7 @@ final class UniformSources {
 		return diagnostics;
 	}
 
-	void setOnChange(@Nullable Runnable onChange) {
+	void setOnChange(@Nullable OnChange onChange) {
 		this.onChange = onChange;
 	}
 
@@ -284,9 +288,14 @@ final class UniformSources {
 	// Any thread. A running source has a new value for the next frame,
 	// which comes for it where the picture rests.
 	void changed() {
+		changed(Change.TOLD);
+	}
+
+	// change: TOLD, or SENSED for what a hand moves in front of.
+	void changed(@NonNull Change change) {
 		var told = onChange;
 		if (told != null) {
-			told.run();
+			told.changed(change);
 		}
 	}
 

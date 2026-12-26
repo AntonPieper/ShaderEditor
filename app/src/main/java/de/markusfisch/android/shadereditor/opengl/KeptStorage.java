@@ -69,18 +69,19 @@ public final class KeptStorage implements Keep.Storage {
 	@Override
 	public Map<String, KeptStore.Value> write(
 			@NonNull Map<String, KeptStore.Value> values,
-			@NonNull KeptStore.Bytes bytes) throws IOException {
-		return store().write(shader, values, bytes);
+			@NonNull KeptStore.Bytes bytes,
+			@NonNull KeptStore.Since since) throws IOException {
+		return store().write(shader, values, bytes, since);
 	}
 
 	@Override
-	public void setAside(boolean again) throws IOException {
-		store().setAside(shader, again);
+	public void leave(boolean again) throws IOException {
+		store().leave(shader, again);
 	}
 
 	@Override
-	public void back() throws IOException {
-		store().back(shader);
+	public void undo() throws IOException {
+		store().undo(shader);
 	}
 
 	@Override

@@ -121,13 +121,13 @@ public final class UniformTable {
 					(magnetic, out) -> setVec3(out, magnetic.values)),
 			uniform("light", FLOAT, R.string.light, SensorSources.LIGHT,
 					(light, out) -> setFloat(out, light.values))
-					.on(Change.TOLD),
+					.on(Change.SENSED),
 			uniform("pressure", FLOAT, R.string.pressure, SensorSources.PRESSURE,
 					(pressure, out) -> setFloat(out, pressure.values))
-					.on(Change.TOLD),
+					.on(Change.SENSED),
 			uniform("proximity", FLOAT, R.string.proximity, SensorSources.PROXIMITY,
 					(proximity, out) -> setFloat(out, proximity.values))
-					.on(Change.TOLD),
+					.on(Change.SENSED),
 			uniform("rotationVector", VEC3, R.string.device_rotation_vector,
 					RotationVector.KEY,
 					(vector, out) -> setVec3(out, vector.values)),
