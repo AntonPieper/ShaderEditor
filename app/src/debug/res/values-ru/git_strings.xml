@@ -202,7 +202,7 @@
 	<string name="git_community_mine">Моя запись в Community на GitHub</string>
 	<string name="git_community_never_pushed">Ещё ничего не отправлено, поэтому другие ничего не увидят.</string>
 	<string name="git_community_not_pushed">Отправлено не всё, поэтому другие увидят старую версию.</string>
-	<string name="git_sign_in_title">Вход в %s</string>
+	<string name="git_sign_in_title">Вход</string>
 	<string name="git_sign_in_private">%s приватный или не существует.</string>
 	<string name="git_sign_in_make">Создайте токен на %1$s, выберите там %2$s и вставьте его сюда.</string>
 	<string name="git_sign_in_push">Для push на %s нужно войти.</string>

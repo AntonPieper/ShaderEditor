@@ -35,6 +35,11 @@ public class DialogTitlesTest {
 	public final Screens screens = new Screens();
 
 	private static final int[] TITLES = {
+			R.string.git_sign_in_title,
+			R.string.git_where_title,
+			R.string.git_clone_title,
+			R.string.git_branch_new,
+			R.string.git_abort_ask,
 			R.string.git_key_title,
 			R.string.git_no_push_title,
 			R.string.git_no_access_title,

@@ -34,18 +34,12 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.shadows.ShadowDialog;
-import org.robolectric.shadows.ShadowPausedLooper;
-import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 
 import android.content.res.Configuration;
 import android.text.InputType;
@@ -119,14 +113,14 @@ public class SignInScreenTest {
 
 	@After
 	public void forget() {
-		endProcess();
+		EndedProcess.end();
 	}
 
 	@Test
 	public void gitHubIsAskedForATokenAloneAndOpensItsFormFilledIn()
 			throws Exception {
 		ask(Repo.Problem.SIGN_IN, R.string.git_clone, null);
-		assertEquals("Sign in to GitHub", title());
+		assertEquals("Sign in", title());
 		assertEquals("anna/sky is private or does not exist. Create a token " +
 				"at GitHub, choose sky there and paste it here.", how());
 		assertEquals(View.GONE,
@@ -191,7 +185,9 @@ public class SignInScreenTest {
 		until("a field", () -> dialog().isShowing() && find(
 				R.id.git_sign_in_secret_layout).getVisibility() ==
 				View.VISIBLE);
-		assertEquals("Sign in to GitHub", title());
+		assertEquals("Sign in", title());
+		assertEquals("Create a token at GitHub, choose sky there and paste " +
+				"it here.", how());
 		assertFalse(confirm().isEnabled());
 		cancel();
 
@@ -206,6 +202,90 @@ public class SignInScreenTest {
 		ask(Repo.Problem.SIGN_IN, R.string.git_push, null);
 		assertEquals("To push, GitHub needs a sign-in. Create a token there, " +
 				"choose sky and paste it here.", how());
+	}
+
+	// The title has no room for it, and a password goes there.
+	@Test
+	public void whereverSomethingIsTypedTheTextNamesTheWholeHost() {
+		String host = "git.a-very-long-name-of-a-host.example.org:8443";
+		String url = "https://" + host + "/anna/sky";
+		for (Repo.Problem problem : List.of(Repo.Problem.SIGN_IN,
+				Repo.Problem.REFUSED, Repo.Problem.EXPIRED,
+				Repo.Problem.MAY_NOT_WRITE,
+				Repo.Problem.NOT_FOR_REPOSITORY)) {
+			for (int go : new int[]{R.string.git_clone, R.string.git_push}) {
+				ask(url, problem, go, null);
+				if (find(R.id.git_sign_in_other).getVisibility() ==
+						View.VISIBLE) {
+					find(R.id.git_sign_in_other).performClick();
+					until("a field", () -> find(R.id.git_sign_in_secret_layout)
+							.getVisibility() == View.VISIBLE);
+				}
+				String text = "";
+				for (int id : new int[]{R.id.git_sign_in_how,
+						R.id.git_sign_in_problem}) {
+					text += find(id).getVisibility() == View.VISIBLE
+							? text(id) : "";
+				}
+				assertTrue(problem + ": " + text, text.contains(host));
+				cancel();
+			}
+		}
+	}
+
+	@Test
+	public void aTokenTypedAsTheNameIsNotSaved() {
+		ask("https://git.example.org/anna/sky", Repo.Problem.SIGN_IN,
+				R.string.git_clone, null);
+		fill("glpat-1234567890abcdef", "hunter2");
+		Bundle state = new Bundle();
+		controller.saveInstanceState(state);
+		assertFalse(dump(state), dump(state).contains("1234567890"));
+		assertFalse(dump(state), dump(state).contains("hunter2"));
+	}
+
+	// Another app may have deleted it meanwhile.
+	@Test
+	public void nothingIsAskedForARepositoryThatIsGone() throws Exception {
+		File sea = new File(first.library, "sea");
+		Git.init().setDirectory(sea).call().close();
+		PullMessage.Again push = PullMessage.Again.of(pushOf("sea"));
+		Https https = Https.of("https://github.com/anna/sea", first.logins,
+				null);
+		AccessScreen.ask(new Repo.Failure(Repo.Problem.SIGN_IN, null, https),
+				push.go(), null, push);
+		until("asked", () -> dialog() != null && dialog().isShowing());
+		Repo.delete(sea);
+		endTheProcess("nothing typed");
+		shadowOf(Looper.getMainLooper()).idle();
+		assertFalse(AccessScreen.asks());
+	}
+
+	private static Bundle pushOf(String path) {
+		Bundle saved = new Bundle();
+		saved.putString("path", path);
+		saved.putString("task", "PUSH");
+		return saved;
+	}
+
+	// The form saves an address only up to what may be a token.
+	@Test
+	public void aCloneGoesOnWithTheWholeAddress() throws Exception {
+		try (GitServer server = new GitServer(served, true)) {
+			server.tokens.put("good_1234567890abcdef", "rw");
+			assertTrue(new File(served, "sky.git").renameTo(
+					new File(served, "gho_st.git")));
+			type(server.url("gho_st.git"));
+			confirm().performClick();
+			until("asked", () -> find(R.id.git_sign_in_secret) != null);
+			endTheProcess("good_1234567890abcdef");
+			until("asked again", () -> dialog().isShowing() &&
+					find(R.id.git_sign_in_secret) != null);
+			fill("anna", "good_1234567890abcdef");
+			confirm().performClick();
+			until("the clone shown", () -> shown != null);
+			assertEquals("gho_st", shown.path());
+		}
 	}
 
 	// Android may end the app while a token is made in the browser.
@@ -232,14 +312,14 @@ public class SignInScreenTest {
 
 			until("asked again", () -> dialog().isShowing() &&
 					find(R.id.git_sign_in_secret) != null);
-			assertEquals("Sign in to " + address(server), title());
+			assertEquals("Sign in", title());
 			assertEquals("anna", text(R.id.git_sign_in_user));
 			assertEquals("", text(R.id.git_sign_in_secret));
 			assertEquals("Push", ((TextView) confirm()).getText().toString());
 			assertFalse(confirm().isEnabled());
 			fill("anna", "good_1234567890abcdef");
 			confirm().performClick();
-			untilTold("Pushed");
+			until("pushed", () -> told().startsWith("Pushed"));
 		}
 	}
 
@@ -264,29 +344,13 @@ public class SignInScreenTest {
 		}
 	}
 
-	// A message comes once the one before has gone, which takes time of the
-	// looper's clock: it goes on where nothing else is to be done.
-	private void untilTold(String start) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-		while (!told().startsWith(start)) {
-			assertTrue("told: " + told(), System.nanoTime() < end);
-			main.poll(20);
-			if (!main.isIdle() ||
-					!main.getNextScheduledTaskTime().isZero()) {
-				main.runOneTask();
-			}
-		}
-	}
-
 	// Save what Android saves, which may not hold the secret, and start anew.
 	private void endTheProcess(String secret) throws Exception {
 		Bundle state = new Bundle();
 		controller.saveInstanceState(state);
 		assertFalse(dump(state), dump(state).contains(secret));
 		first.destroy();
-		endProcess();
+		EndedProcess.end();
 		screen(state);
 		first = attach(activity, projects);
 	}
@@ -300,9 +364,9 @@ public class SignInScreenTest {
 			type(server.url("sky.git"));
 			confirm().performClick();
 			until("asked", () -> find(R.id.git_sign_in_secret) != null);
-			assertEquals("Sign in to " + address(server), title());
-			assertEquals("sky.git is private or does not exist.".replace(
-					".git", ""), how());
+			assertEquals("Sign in", title());
+			assertEquals(address(server) + "/sky is private or does not exist.",
+					how());
 			assertEquals(View.VISIBLE,
 					find(R.id.git_sign_in_user_layout).getVisibility());
 			fill("anna", "bad");
@@ -482,8 +546,11 @@ public class SignInScreenTest {
 	}
 
 	private void ask(Repo.Problem problem, int go, Login given) {
-		Https https = Https.of("https://github.com/anna/sky", first.logins,
-				given);
+		ask("https://github.com/anna/sky", problem, go, given);
+	}
+
+	private void ask(String url, Repo.Problem problem, int go, Login given) {
+		Https https = Https.of(url, first.logins, given);
 		AccessScreen.ask(new Repo.Failure(problem, null, https), go, given,
 				(git, typed, key) -> {
 				});
@@ -586,25 +653,6 @@ public class SignInScreenTest {
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = (state != null ? controller.setup(state)
 				: controller.setup()).get();
-	}
-
-	// What a class holds is gone with the process.
-	private static void endProcess() {
-		for (Class<?> type : new Class<?>[]{CloneScreen.class,
-				AccessScreen.class, PullMessage.class}) {
-			for (Field field : type.getDeclaredFields()) {
-				if (!Modifier.isStatic(field.getModifiers())) {
-					continue;
-				}
-				Object now = ReflectionHelpers.getStaticField(field);
-				if (now instanceof Collection<?> all) {
-					all.clear();
-				} else if (!Modifier.isFinal(field.getModifiers())) {
-					ReflectionHelpers.setStaticField(field,
-							field.getType() == boolean.class ? false : null);
-				}
-			}
-		}
 	}
 
 	private DrawerGit attach(AppCompatActivity activity, Projects projects)

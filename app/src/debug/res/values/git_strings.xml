@@ -181,7 +181,7 @@
 	<string name="git_community_mine">My Community entry on GitHub</string>
 	<string name="git_community_never_pushed">Nothing is pushed yet, so others will see nothing.</string>
 	<string name="git_community_not_pushed">Not everything is pushed, so others will see the old version.</string>
-	<string name="git_sign_in_title">Sign in to %s</string>
+	<string name="git_sign_in_title">Sign in</string>
 	<string name="git_sign_in_private">%s is private or does not exist.</string>
 	<string name="git_sign_in_make">Create a token at %1$s, choose %2$s there and paste it here.</string>
 	<string name="git_sign_in_push">To push, %s needs a sign-in.</string>

@@ -17,8 +17,6 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
-import androidx.savedstate.SavedStateRegistry;
-import androidx.savedstate.SavedStateRegistryOwner;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -65,23 +63,12 @@ final class AccessScreen {
 	private static final String OTHER = "other";
 	private static final String HOST_KEY = "host-key";
 
-	// Whether a screen of this process was there before: what it had
-	// saved is older than ASKED, then.
-	private static boolean begun;
-
 	private final DrawerGit git;
 	private AlertDialog dialog;
 
 	AccessScreen(DrawerGit git) {
 		this.git = git;
-		if (!(git.activity instanceof SavedStateRegistryOwner owner)) {
-			return;
-		}
-		// Making a token or adding a key leads into the browser, behind
-		// which Android may end the process: the question stands again.
-		SavedStateRegistry saved = owner.getSavedStateRegistry();
-		Bundle state = saved.consumeRestoredStateForKey(STATE);
-		if (!begun && state != null) {
+		git.keep(STATE, state -> {
 			ArrayList<Bundle> questions = BundleCompat.getParcelableArrayList(
 					state, QUESTIONS, Bundle.class);
 			for (Bundle question : questions) {
@@ -90,10 +77,7 @@ final class AccessScreen {
 					ASKED.add(ask);
 				}
 			}
-		}
-		begun = true;
-		saved.unregisterSavedStateProvider(STATE);
-		saved.registerSavedStateProvider(STATE, () -> {
+		}, () -> {
 			ArrayList<Bundle> questions = new ArrayList<>();
 			for (Asked ask : ASKED) {
 				questions.add(save(ask));
@@ -127,10 +111,13 @@ final class AccessScreen {
 	// where there is nothing left to ask.
 	private static Asked restore(DrawerGit git, Bundle saved) {
 		PullMessage.Again pull = PullMessage.Again.of(saved);
-		Then then = pull != null ? pull : CloneScreen.again();
+		if (pull != null && !git.has(pull.path())) {
+			return null;
+		}
 		int go = pull != null ? pull.go() : R.string.git_clone;
 		Repo.Problem problem = Repo.Problem.valueOf(saved.getString(PROBLEM));
 		String url = saved.getString(URL);
+		Then then = pull != null ? pull : CloneScreen.again(url);
 		SignInScreen.Typed typed = new SignInScreen.Typed();
 		Https https = Https.of(url, git.logins, null);
 		if (https != null) {

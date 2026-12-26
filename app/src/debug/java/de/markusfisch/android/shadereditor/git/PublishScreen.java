@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.DialogInterface;
 import android.net.Uri;
+import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -49,6 +50,10 @@ final class PublishScreen {
 	private record Made(String path, List<String> inside) {
 	}
 
+	private static final String STATE = "git-where";
+	private static final String PATH = "path";
+	private static final String TYPED = "typed";
+
 	// They belong to the process: a turn, or a visit to a browser, keeps
 	// what was asked.
 	private static Where where;
@@ -63,6 +68,19 @@ final class PublishScreen {
 
 	PublishScreen(DrawerGit git) {
 		this.git = git;
+		git.keep(STATE, state -> {
+			String path = state.getString(PATH);
+			if (path != null && git.has(path)) {
+				where = new Where(path, state.getString(TYPED));
+			}
+		}, () -> {
+			Bundle state = new Bundle();
+			if (where != null) {
+				state.putString(PATH, where.path);
+				state.putString(TYPED, Address.toSave(where.typed));
+			}
+			return state;
+		});
 	}
 
 	/** Make a repository of the folder at path of the library. */

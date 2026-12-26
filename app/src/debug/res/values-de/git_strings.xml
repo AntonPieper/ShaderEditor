@@ -181,7 +181,7 @@
 	<string name="git_community_mine">Mein Community-Eintrag auf GitHub</string>
 	<string name="git_community_never_pushed">Noch ist nichts gepusht, andere sehen also nichts.</string>
 	<string name="git_community_not_pushed">Nicht alles ist gepusht, andere sehen also den alten Stand.</string>
-	<string name="git_sign_in_title">Bei %s anmelden</string>
+	<string name="git_sign_in_title">Anmelden</string>
 	<string name="git_sign_in_private">%s ist privat oder existiert nicht.</string>
 	<string name="git_sign_in_make">Erstelle auf %1$s ein Token, wähle dort %2$s aus und füge es hier ein.</string>
 	<string name="git_sign_in_push">Zum Pushen braucht %s eine Anmeldung.</string>

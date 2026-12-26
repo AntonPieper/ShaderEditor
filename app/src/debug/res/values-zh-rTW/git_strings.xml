@@ -169,7 +169,7 @@
 	<string name="git_community_mine">我在 GitHub 上的 Community 項目</string>
 	<string name="git_community_never_pushed">尚未推送任何內容，其他人什麼也看不到。</string>
 	<string name="git_community_not_pushed">還有內容未推送，其他人看到的是舊版本。</string>
-	<string name="git_sign_in_title">登入 %s</string>
+	<string name="git_sign_in_title">登入</string>
 	<string name="git_sign_in_private">%s 是私人儲存庫或不存在。</string>
 	<string name="git_sign_in_make">在 %1$s 上建立權杖，在那裡選取 %2$s，然後貼到此處。</string>
 	<string name="git_sign_in_push">推送需要登入 %s。</string>

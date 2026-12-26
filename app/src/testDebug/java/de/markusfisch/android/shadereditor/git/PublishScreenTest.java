@@ -6,10 +6,14 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.os.Bundle;
+import android.os.Looper;
+import android.os.Parcel;
 import android.view.Menu;
 import android.view.View;
 import android.widget.EditText;
@@ -28,12 +32,14 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,6 +71,7 @@ public class PublishScreenTest {
 	@Rule
 	public final FakeKeyStore keys = new FakeKeyStore();
 
+	private ActivityController<AppCompatActivity> controller;
 	private AppCompatActivity activity;
 	private Projects projects;
 	private DrawerGit git;
@@ -80,7 +87,7 @@ public class PublishScreenTest {
 		ReflectionHelpers.setStaticField(CommitSheet.class, "committing", null);
 		ReflectionHelpers.setStaticField(PublishScreen.class, "last", null);
 		FS.DETECTED.setUserHome(temporary.getRoot());
-		var controller = screens.build(AppCompatActivity.class);
+		controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.setup().get();
 		projects = new Projects(activity);
@@ -124,6 +131,54 @@ public class PublishScreenTest {
 				.startsWith("a/sky "));
 		git.publish.dialog.cancel();
 		until("answered", () -> !git.publish.dialog.isShowing());
+	}
+
+	// Its pages of the hosts lead into the browser, too.
+	@Test
+	public void whereToPushOutlivesTheProcessWithoutAToken()
+			throws Exception {
+		Git.init().setDirectory(sky).call().close();
+		git.publish.ask("sky");
+		until("where", () -> git.publish.dialog != null);
+		EditText address = find(R.id.git_where_address);
+		address.setText("https://anna:hunter2");
+		assertFalse(endTheProcess().contains("hunter2"));
+		until("asked again", () -> git.publish.dialog != null);
+		assertEquals("https://anna:", ((EditText)
+				find(R.id.git_where_address)).getText().toString());
+
+		address = find(R.id.git_where_address);
+		address.setText("https://anna:hunter2@git.example.org/anna/sky");
+		assertFalse(endTheProcess().contains("hunter2"));
+		until("asked again", () -> git.publish.dialog != null);
+		assertEquals("https://git.example.org/anna/sky", ((EditText)
+				find(R.id.git_where_address)).getText().toString());
+
+		// Answered, it does not come again.
+		git.publish.dialog.cancel();
+		until("answered", () -> !git.publish.dialog.isShowing());
+		endTheProcess();
+		shadowOf(Looper.getMainLooper()).idle();
+		assertNull(git.publish.dialog);
+	}
+
+	// What Android saves then, and the screen of the next process.
+	private String endTheProcess() {
+		Bundle state = new Bundle();
+		controller.saveInstanceState(state);
+		git.destroy();
+		EndedProcess.end();
+		controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		activity = controller.setup(state).get();
+		git = attach();
+		Parcel parcel = Parcel.obtain();
+		parcel.writeBundle(state);
+		String saved = new String(parcel.marshall(),
+				StandardCharsets.UTF_16LE) + new String(parcel.marshall(),
+				StandardCharsets.UTF_8);
+		parcel.recycle();
+		return saved;
 	}
 
 	private DrawerGit attach() {

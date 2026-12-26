@@ -33,14 +33,10 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
-import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -104,7 +100,7 @@ public class AccessScreenTest {
 
 	@After
 	public void forget() {
-		endProcess();
+		EndedProcess.end();
 	}
 
 	// The whole way of a private repository, with a turn and a Cancel in it.
@@ -362,7 +358,7 @@ public class AccessScreenTest {
 		Bundle state = new Bundle();
 		controller.saveInstanceState(state);
 		first.destroy();
-		endProcess();
+		EndedProcess.end();
 
 		screen(state);
 		attach(activity, projects);
@@ -397,7 +393,7 @@ public class AccessScreenTest {
 			Bundle state = new Bundle();
 			controller.saveInstanceState(state);
 			first.destroy();
-			endProcess();
+			EndedProcess.end();
 			screen(state);
 			attach(activity, projects);
 			// As in the app, where it stays: the question restored by then
@@ -446,25 +442,6 @@ public class AccessScreenTest {
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = (state != null ? controller.setup(state)
 				: controller.setup()).get();
-	}
-
-	// What a class holds is gone with the process.
-	private static void endProcess() {
-		for (Class<?> type : new Class<?>[]{CloneScreen.class,
-				AccessScreen.class, PullMessage.class}) {
-			for (Field field : type.getDeclaredFields()) {
-				if (!Modifier.isStatic(field.getModifiers())) {
-					continue;
-				}
-				Object now = ReflectionHelpers.getStaticField(field);
-				if (now instanceof Collection<?> all) {
-					all.clear();
-				} else if (!Modifier.isFinal(field.getModifiers())) {
-					ReflectionHelpers.setStaticField(field,
-							field.getType() == boolean.class ? false : null);
-				}
-			}
-		}
 	}
 
 	private DrawerGit attach(AppCompatActivity activity, Projects projects)
