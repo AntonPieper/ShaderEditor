@@ -1617,7 +1617,7 @@
 	<string name="said_write_path">Invalid path %1$s, write it in double quotes such as \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se cannot be continued with \\, write the host directive on one line</string>
 	<string name="said_no_block_comment">Block comments are not allowed on a line with a host directive, use a trailing // comment</string>
-	<string name="said_not_in_include">Host directives are not allowed in included files (included from %1$s), write them in the shader that includes this file and pass samplers as parameters</string>
+	<string name="said_not_in_include">Of the host directives only se input and se control are allowed in included files (included from %1$s), write this one in the shader that includes this file</string>
 	<string name="said_not_in_conditional">Host directives are not allowed inside #if, #ifdef or #ifndef, move it outside the conditional block%1$s</string>
 	<string name="said_or_control_guard">\u0020(a control may stand in the guard of an included file)</string>
 	<string name="said_or_above_out">\u0020or right above its out variable</string>

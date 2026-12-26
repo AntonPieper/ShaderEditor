@@ -1620,7 +1620,7 @@
 	<string name="said_write_path">Ungültiger Pfad %1$s, schreib ihn in doppelten Anführungszeichen, etwa \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se lässt sich nicht mit \\ fortsetzen, schreib die Host-Direktive in eine Zeile</string>
 	<string name="said_no_block_comment">In einer Zeile mit Host-Direktive sind keine Blockkommentare erlaubt, nimm einen //-Kommentar am Ende</string>
-	<string name="said_not_in_include">Host-Direktiven sind in eingebundenen Dateien nicht erlaubt (eingebunden von %1$s), schreib sie in den Shader, der diese Datei einbindet, und übergib Sampler als Parameter</string>
+	<string name="said_not_in_include">Von den Host-Direktiven sind in eingebundenen Dateien nur se input und se control erlaubt (eingebunden von %1$s), schreib diese in den Shader, der die Datei einbindet</string>
 	<string name="said_not_in_conditional">Host-Direktiven sind in #if, #ifdef oder #ifndef nicht erlaubt, setze sie vor oder hinter den Block%1$s</string>
 	<string name="said_or_control_guard">\u0020(ein control darf im Include-Guard einer eingebundenen Datei stehen)</string>
 	<string name="said_or_above_out">\u0020oder direkt über ihre out-Variable</string>
