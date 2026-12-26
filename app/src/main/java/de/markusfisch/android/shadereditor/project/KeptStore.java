@@ -122,24 +122,191 @@ public final class KeptStore implements PictureStore.Follower {
 	public byte[] bytes(Open shader, Value value) throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
-			File file = new File(place, value.content);
-			if (place == null || !file.isFile()) {
-				return null;
+			return place != null
+					? unpack(new File(place, value.content), value) : null;
+		}
+	}
+
+	// Null where file is not there or does not hold value.
+	static byte[] unpack(File file, Value value) throws IOException {
+		if (!file.isFile()) {
+			return null;
+		}
+		var inflater = new Inflater();
+		// Android's Inflater copies all of bytes at each buffer: with the
+		// 512 bytes of its own a large picture takes seconds.
+		try (var in = new InflaterInputStream(new FileInputStream(file),
+				inflater, BUFFER)) {
+			byte[] bytes = new byte[value.length];
+			new DataInputStream(in).readFully(bytes);
+			return value.equals(Value.of(bytes)) ? bytes : null;
+		} catch (EOFException | ZipException e) {
+			return null;
+		} finally {
+			inflater.end();
+		}
+	}
+
+	/** What the state number keeps. */
+	public Map<String, Value> values(Open shader, int number)
+			throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			return place != null
+					? read(place, file(LIST, number)).values()
+					: new LinkedHashMap<>();
+		}
+	}
+
+	/** Whether no state of shader has a list: nothing was ever kept. */
+	public boolean isEmpty(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			for (File file : files(stored(shader))) {
+				if (number(file.getName(), LIST) > 0) {
+					return false;
+				}
 			}
-			var inflater = new Inflater();
-			// Android's Inflater copies all of bytes at each buffer: with the
-			// 512 bytes of its own a large picture takes seconds.
-			try (var in = new InflaterInputStream(new FileInputStream(file),
-					inflater, BUFFER)) {
-				byte[] bytes = new byte[value.length];
-				new DataInputStream(in).readFully(bytes);
-				return value.equals(Value.of(bytes)) ? bytes : null;
-			} catch (EOFException | ZipException e) {
-				return null;
+			return true;
+		}
+	}
+
+	/**
+	 * A state number that arrived whole, with its name and picture, either
+	 * of which may be null. The list is written last, so that there is no
+	 * state until all of it is; one that fails leaves what was there.
+	 */
+	public void add(Open shader, int number, Map<String, Value> values,
+			Bytes bytes, String name, byte[] shot) throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			if (place == null) {
+				throw unwritable();
+			}
+			File named = new File(place, file(NAME, number));
+			File pictured = new File(place, file(SHOT, number));
+			boolean written = false;
+			try {
+				if (name != null && !StateFile.replace(named,
+						name.getBytes(StandardCharsets.UTF_8)) ||
+						shot != null && !StateFile.replace(pictured, shot)) {
+					throw unwritable();
+				}
+				if (write(place, number, values, bytes).size()
+						!= values.size()) {
+					throw unwritable();
+				}
+				written = true;
 			} finally {
-				inflater.end();
+				if (!written) {
+					StateFile.remove(named);
+					StateFile.remove(pictured);
+					StateFile.remove(new File(place, file(LIST, number)));
+					clean(place);
+				}
 			}
 		}
+	}
+
+	/** Which state holds what arrived, the one that ran, and whether new. */
+	public record Arrived(int number, int ran, boolean added) {
+	}
+
+	/**
+	 * A state from elsewhere: the one that holds the same already, else a
+	 * new one. The one that runs stays. fresh: the shader is new, so that
+	 * what arrives is its first state.
+	 */
+	public Arrived arrive(Open shader, Map<String, Value> values, Bytes bytes,
+			String name, byte[] shot, boolean fresh) throws IOException {
+		synchronized (store.lock()) {
+			int ran = running(shader);
+			for (State state : states(shader)) {
+				// What waits under other names beside it says nothing.
+				if (values(shader, state.number()).entrySet()
+						.containsAll(values.entrySet())) {
+					return new Arrived(state.number(), ran, false);
+				}
+			}
+			int number = fresh && isEmpty(shader) ? ran : next(shader);
+			add(shader, number, values, bytes, name, shot);
+			return new Arrived(number, ran, true);
+		}
+	}
+
+	/**
+	 * Takes back add(): for good. The one that runs cannot go while there is
+	 * another one to run.
+	 */
+	public void remove(Open shader, int number) throws IOException {
+		synchronized (store.lock()) {
+			File place = make(shader);
+			if (place == null || number == running(place) &&
+					states(shader).size() > 1) {
+				throw unwritable();
+			}
+			for (String kind : new String[]{LIST, ASIDE, NAME, SHOT, NEW}) {
+				StateFile.remove(new File(place, file(kind, number)));
+			}
+			clean(place);
+		}
+	}
+
+	/**
+	 * Puts what the state number keeps under one of names into folder, as
+	 * it is now, with its name (called where it has none of its own) and
+	 * picture.
+	 */
+	public SharedState.Outgoing export(Open shader, int number,
+			Set<String> names, String called, File folder) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			if (place == null || !folder.isDirectory() && !folder.mkdirs()) {
+				throw unwritable();
+			}
+			boolean whole = false;
+			try {
+				var state = export(place, number, names, called, folder);
+				whole = true;
+				return state;
+			} finally {
+				// A part copy would hold the room that was lacking.
+				if (!whole) {
+					Library.remove(folder);
+				}
+			}
+		}
+	}
+
+	private static SharedState.Outgoing export(File place, int number,
+			Set<String> names, String called, File folder) throws IOException {
+		Map<String, Value> values = new LinkedHashMap<>();
+		for (var value : read(place, file(LIST, number)).values()
+				.entrySet()) {
+			if (!names.contains(value.getKey())) {
+				continue;
+			}
+			var content = value.getValue().content;
+			var from = new File(place, content);
+			if (!from.isFile()) {
+				throw new IOException("what is kept is damaged");
+			}
+			var to = new File(folder, content);
+			if (!to.isFile() && !StateFile.replace(to, out -> {
+				try (var in = new FileInputStream(from)) {
+					byte[] buffer = new byte[BUFFER];
+					for (int n; (n = in.read(buffer)) > -1; ) {
+						out.write(buffer, 0, n);
+					}
+				}
+			})) {
+				throw unwritable();
+			}
+			values.put(value.getKey(), value.getValue());
+		}
+		byte[] name = StateFile.read(new File(place, file(NAME, number)));
+		return new SharedState.Outgoing(values, folder, name != null
+				? new String(name, StandardCharsets.UTF_8) : called,
+				StateFile.read(new File(place, file(SHOT, number))));
 	}
 
 	/**
@@ -611,11 +778,14 @@ public final class KeptStore implements PictureStore.Follower {
 	}
 
 	private static Kept read(File place, String name) throws IOException {
-		Map<String, Value> values = new LinkedHashMap<>();
 		byte[] list = StateFile.read(new File(place, name));
-		if (list == null) {
-			return new Kept(values, false);
-		}
+		return list != null ? parse(list)
+				: new Kept(new LinkedHashMap<>(), false);
+	}
+
+	// Of a list as list() writes it, wherever it comes from.
+	static Kept parse(byte[] list) {
+		Map<String, Value> values = new LinkedHashMap<>();
 		try (var in = new DataInputStream(new ByteArrayInputStream(list))) {
 			String said = in.readUTF();
 			byte[] body = StateFile.read(in, in.available());
@@ -640,6 +810,12 @@ public final class KeptStore implements PictureStore.Follower {
 
 	private static void list(File place, String name,
 			Map<String, Value> values) throws IOException {
+		if (!StateFile.replace(new File(place, name), serialize(values))) {
+			throw new IOException("the app's storage cannot be written");
+		}
+	}
+
+	static byte[] serialize(Map<String, Value> values) throws IOException {
 		var body = new ByteArrayOutputStream();
 		var data = new DataOutputStream(body);
 		data.writeInt(VERSION);
@@ -654,9 +830,7 @@ public final class KeptStore implements PictureStore.Follower {
 		var out = new DataOutputStream(list);
 		out.writeUTF(ProjectFiles.revision(body.toByteArray()));
 		body.writeTo(out);
-		if (!StateFile.replace(new File(place, name), list.toByteArray())) {
-			throw new IOException("the app's storage cannot be written");
-		}
+		return list.toByteArray();
 	}
 
 	// Deletes what no list names; nothing while one of them cannot be read.

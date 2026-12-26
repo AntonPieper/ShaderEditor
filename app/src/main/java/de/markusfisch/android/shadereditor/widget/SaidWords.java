@@ -251,6 +251,8 @@ public final class SaidWords {
 			case NOT_A_ZIP -> R.string.said_not_a_zip;
 			case CUT_OFF -> R.string.said_cut_off;
 			case HOLDS_NO_FILES -> R.string.said_holds_no_files;
+			case STATE_DAMAGED -> R.string.said_state_damaged;
+			case NO_STATE_TO_SEND -> R.string.said_no_state_to_send;
 			case PART_TOO_LARGE -> R.string.said_part_too_large;
 			case NOT_REMOVED_NOW -> R.string.said_not_removed_now;
 			case OF_LIBRARY_NOT_READ -> R.string.said_of_library_not_read;
