@@ -3,6 +3,8 @@ precision highp float;
 
 /// The sand. It is not the height that is kept but which way the sand
 /// rises, because that is all the light asks for. Two numbers do: rg8.
+/// keep=yes has the app keep it, which takes a size that is the same on
+/// every screen.
 
 #pragma se pass size=540x1170
 
@@ -27,10 +29,9 @@ vec2 remembered(int x, int y) {
 void main() {
 	slope = texelFetch(before, ivec2(gl_FragCoord.xy), 0);
 
-	vec2 size = resolution / min(resolution.x, resolution.y);
-	vec2 p = gl_FragCoord.xy / resolution * size;
-	vec2 now = remembered(0, 0) * size;
-	vec2 last = remembered(1, 0) * size;
+	vec2 p = gl_FragCoord.xy / resolution * GARDEN;
+	vec2 now = remembered(0, 0) * GARDEN;
+	vec2 last = remembered(1, 0) * GARDEN;
 	vec2 way = 2.0 * remembered(0, 1) - 1.0;
 	vec2 lastWay = 2.0 * remembered(1, 1) - 1.0;
 	if (now.x <= 0.0 || last.x <= 0.0 || length(way) < 0.5) {

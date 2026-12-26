@@ -45,14 +45,12 @@ float wood(vec2 p, vec2 at, vec2 way) {
 }
 
 void main() {
-	float unit = min(resolution.x, resolution.y);
-	vec2 edge = 0.5 * resolution / unit;
-	vec2 p = gl_FragCoord.xy / unit - edge;
-	float px = 1.0 / unit;
+	vec2 p = (gl_FragCoord.xy / resolution - 0.5) * shown(resolution);
+	float px = shown(resolution).x / resolution.x; // the size of a pixel
 	float grain = hash21(gl_FragCoord.xy);
 
 	// Sand that rises towards the sun is bright, the other side dark.
-	vec2 slope = 2.0 * texture(sand, gl_FragCoord.xy / resolution).rg - 1.0;
+	vec2 slope = 2.0 * texture(sand, p / GARDEN + 0.5).rg - 1.0;
 	float light = 1.05 + 0.30 * dot(slope, -LIGHT);
 	light -= 0.15 * dot(slope, slope); // steep sand sees less of the sky
 	light += 0.10 * (valueNoise(5.0 * p + 20.0) - 0.5) + 0.13 * (grain - 0.5);
@@ -63,14 +61,14 @@ void main() {
 	// of them is here.
 	int here = -1;
 	for (int i = 0; i < 4; ++i) {
-		float shadow = length(onStone(p + 0.35 * STONES[i].z * LIGHT, edge, i));
+		float shadow = length(onStone(p + 0.35 * STONES[i].z * LIGHT, i));
 		color.rgb *= 1.0 - 0.55 * smoothstep(1.15, 0.75, shadow);
-		here = length(onStone(p, edge, i)) < 1.05 ? i : here;
+		here = length(onStone(p, i)) < 1.05 ? i : here;
 	}
 	if (here >= 0) {
 		// Round as a loaf: flat on top, steep at the rim.
-		float rim = length(onStone(p, edge, here));
-		vec2 lean = normalize(p - STONES[here].xy * edge + 1e-6) * rim * rim * rim;
+		float rim = length(onStone(p, here));
+		vec2 lean = normalize(p - STONES[here].xy * 0.5 * GARDEN + 1e-6) * rim * rim * rim;
 		float rough = fbm(26.0 * p + 60.0 + 9.0 * float(here));
 		float bright = 0.42 + 0.42 * dot(lean, LIGHT) + 0.5 * (rough - 0.5);
 		vec3 stone = mix(vec3(0.30, 0.31, 0.33), vec3(0.62, 0.60, 0.56), bright);
@@ -80,10 +78,9 @@ void main() {
 	}
 
 	vec2 way = 2.0 * remembered(1) - 1.0;
-	vec2 at = remembered(0) * 2.0 * edge - edge;
+	vec2 at = (remembered(0) - 0.5) * GARDEN;
 	if (remembered(0).x > 0.0 && length(way) > 0.5) {
 		color.rgb *= 1.0 - 0.5 * smoothstep(0.012, -0.004, wood(p + 0.03 * LIGHT, at, way));
 		color.rgb = mix(color.rgb, WOOD * (0.9 + 0.3 * grain), smoothstep(px, -px, wood(p, at, way)));
 	}
-
 }
