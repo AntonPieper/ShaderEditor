@@ -1083,7 +1083,9 @@ final class Merge {
 			walk.setRevFilter(RevFilter.MERGE_BASE);
 			walk.markStart(walk.parseCommit(head));
 			walk.markStart(walk.parseCommit(there));
-			if (walk.next() == null) {
+			// Unless Pull und Push of a new repository was asked for.
+			if (walk.next() == null && !new File(repository.getDirectory(),
+					Repo.JOINING).isFile()) {
 				throw new Repo.Failure(Repo.Problem.UNRELATED, null);
 			}
 			merger.merge(head, there);

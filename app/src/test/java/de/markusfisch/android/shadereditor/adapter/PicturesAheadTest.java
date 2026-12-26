@@ -30,7 +30,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -49,7 +52,9 @@ public class PicturesAheadTest {
 
 	private final List<Integer> reads =
 			Collections.synchronizedList(new ArrayList<>());
-	private volatile CountDownLatch gate = new CountDownLatch(0);
+	// A permit lets one read through; one that began is told.
+	private final Semaphore gate = new Semaphore(Integer.MAX_VALUE);
+	private final Semaphore begun = new Semaphore(0);
 	private AppCompatActivity activity;
 	private LruCache<NavigationAdapter.Decoded, Bitmap> cache;
 	private NavigationAdapter adapter;
@@ -99,23 +104,37 @@ public class PicturesAheadTest {
 	}
 
 	@Test
-	public void aRowIsDecodedBeforeWhatIsReadAhead() {
+	public void aRowIsDecodedBeforeWhatIsReadAhead() throws Exception {
 		make(NavigationAdapter.bitmaps());
-		gate = new CountDownLatch(1);
+		int decoders = ((ThreadPoolExecutor) decoders()).getCorePoolSize();
+		gate.drainPermits();
 		try {
 			adapter.setItems(items, false, null);
+			awaitReads(decoders);
 			bind(30);
+			// One decoder goes on, so what begins next is what it took: in
+			// which order several of them begin says nothing.
+			gate.release();
+			awaitReads(1);
+			assertEquals(reads.toString(), 30, (int) reads.get(decoders));
 		} finally {
-			gate.countDown();
+			gate.release(items.size());
+			drain();
 		}
-		until("the pictures", () -> cache.snapshot().size() == 13);
-		// Behind those the three decoders had taken, at the latest.
-		assertTrue(reads.toString(), reads.indexOf(30) <= 3);
+	}
+
+	private void awaitReads(int count) throws InterruptedException {
+		assertTrue(reads.toString(), begun.tryAcquire(count, 2,
+				TimeUnit.MINUTES));
+	}
+
+	private static ExecutorService decoders() {
+		return ReflectionHelpers.getStaticField(
+				NavigationAdapter.class, "DECODERS");
 	}
 
 	private static void drain() {
-		Screens.finish(ReflectionHelpers.getStaticField(
-				NavigationAdapter.class, "DECODERS"));
+		Screens.finish(decoders());
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
@@ -154,8 +173,9 @@ public class PicturesAheadTest {
 		byte[] png = out.toByteArray();
 		Shot shot = () -> {
 			reads.add(i);
+			begun.release();
 			try {
-				gate.await();
+				gate.acquire();
 			} catch (InterruptedException e) {
 				throw new AssertionError(e);
 			}

@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #cloth #calm
+
 // Silk in slow motion. The folds are soft, so folds.frag works them out at an
 // eighth of the size; this file colours them. Change the palette in Adjust.
 // Ten pictures a second are enough for something this slow.

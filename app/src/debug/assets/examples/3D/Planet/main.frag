@@ -6,6 +6,8 @@ precision highp float;
 /// Drag to turn it, and open Adjust to make its climate: raise the sea and
 /// only islands are left; make it colder and the ice comes down from the
 /// poles. map.frag draws the land once.
+///
+/// #3D #raymarching #space #sea #water #clouds
 
 #pragma se control "Sea level" min=0 max=1
 const float SEA = 0.50;
@@ -19,7 +21,7 @@ uniform sampler2D map;
 #pragma se input "hand.frag"
 uniform sampler2D hand;
 
-#include <pack/pack.glsl>
+#include <drag/drag.glsl>
 #include <noise/noise.glsl>
 
 const float SIZE = 0.42; // of the planet, 0.5 touches the screen's sides
@@ -55,11 +57,11 @@ void main() {
 
 	// The point one sees, and the same point on the turned map.
 	vec3 n = vec3(p, sqrt(1.0 - far * far));
-	vec4 kept = texelFetch(hand, ivec2(0), 0);
-	float tip = 2.4 * (unpack(kept.ba) - 0.5);
+	vec2 turned = dragged(hand);
+	float tip = 2.4 * (turned.y - 0.5);
 	vec3 m = vec3(n.x, n.y * cos(tip) + n.z * sin(tip), n.z * cos(tip) - n.y * sin(tip));
 	vec2 at = place(m);
-	at.x -= unpack(kept.rg) + 0.004 * time;
+	at.x -= turned.x + 0.004 * time;
 	// Towards the edge the map is seen aslant: a smaller one of it does.
 	float less = log2(float(textureSize(map, 0).x) / (6.2831853 * unit * SIZE * (n.z + 0.02)));
 

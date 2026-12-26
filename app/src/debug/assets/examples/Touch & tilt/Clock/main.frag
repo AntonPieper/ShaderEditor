@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #tool
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform vec3 daytime; // hour 0..23, minute 0..59, second 0..59; refreshed once a second
 uniform vec4 date; // year, month 0..11 (0 is January), day 1..31, seconds since midnight

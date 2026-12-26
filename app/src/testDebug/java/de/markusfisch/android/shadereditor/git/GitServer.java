@@ -50,6 +50,8 @@ final class GitServer implements AutoCloseable {
 	volatile int breakAfter;
 	// What a password may do: "rw", "r" or "none". Empty: nobody is asked.
 	final Map<String, String> tokens = new ConcurrentHashMap<>();
+	// The sign-ins it offers where it asks for one.
+	volatile String[] offers = {"Basic realm=\"GitHub\""};
 	// Where requests are sent on to: at once, or once signed in.
 	volatile String sendOn;
 	volatile boolean sendOnSignedIn;
@@ -189,8 +191,11 @@ final class GitServer implements AutoCloseable {
 			return;
 		}
 		if (!tokens.isEmpty() && may == null) {
-			answer(out, "401 Unauthorized\r\n" +
-					"WWW-Authenticate: Basic realm=\"GitHub\"");
+			StringBuilder refusal = new StringBuilder("401 Unauthorized");
+			for (String offer : offers) {
+				refusal.append("\r\nWWW-Authenticate: ").append(offer);
+			}
+			answer(out, refusal.toString());
 			return;
 		}
 		File folder = new File(root, path.substring(1, path.length() -

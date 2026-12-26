@@ -484,7 +484,7 @@
 	<string name="nav_search_stopped">Поиск остановлен</string>
 	<string name="search_none">Ничего не найдено по запросу «%1$s»</string>
 	<string name="nav_search_none">Ничего не найдено по запросу «%1$s»</string>
-	<string name="nav_search_what">Ищет среди ваших шейдеров и в «Обзоре»: названия, папки и слова, например rain, touch или sound.</string>
+	<string name="nav_search_what">Ищет среди ваших шейдеров и в «Обзоре»: названия, папки и слова, например вода, касание или звук.</string>
 	<string name="nav_search_cut">Файлов слишком много: поиск только по ближайшим</string>
 	<plurals name="nav_search_copies">
 		<item quantity="one">Ещё в %d шейдере</item>
@@ -829,6 +829,17 @@
 	<string name="passes_on_change">при изменении</string>
 	<string name="passes_showing">Показан %1$s</string>
 	<string name="passes_back_to_output">Показать результат</string>
+	<string name="vertex_nan">С NaN или ∞: %1$s</string>
+	<string name="vertex_behind">С w ≤ 0: %1$s</string>
+	<string name="vertex_depth">С |z| &gt; w: %1$s</string>
+	<string name="vertex_outside">Вне изображения: %1$s</string>
+	<string name="vertex_one_place">Все в одном месте</string>
+	<string name="vertex_captured">Просматриваются только первые %1$s из %2$s вершин</string>
+	<string name="vertex_hidden">Не показано: %1$s</string>
+	<string name="vertex_refused">Это устройство не может показать этот вершинный шейдер</string>
+	<string name="vertex_previous">Предыдущий %1$s</string>
+	<string name="vertex_next">Следующий %1$s</string>
+	<string name="vertex_mesh">Сетка %1$s</string>
 	<string name="passes_outputs">Результаты</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
 	<string name="passes_warning_line">предупреждение в строке %1$d</string>

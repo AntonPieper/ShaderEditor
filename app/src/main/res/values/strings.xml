@@ -471,7 +471,7 @@
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">Nothing here matches “%1$s”</string>
 	<string name="nav_search_none">Nothing found for “%1$s”</string>
-	<string name="nav_search_what">Searches your shaders and Explore: names, folders, and words such as rain, touch or sound.</string>
+	<string name="nav_search_what">Searches your shaders and Explore: names, folders, and words such as water, touch or sound.</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
 	<plurals name="nav_search_copies">
 		<item quantity="one">Also in %d other shader</item>
@@ -789,6 +789,17 @@
 	<string name="passes_on_change">on change</string>
 	<string name="passes_showing">Showing %1$s</string>
 	<string name="passes_back_to_output">Show output</string>
+	<string name="vertex_nan">%1$s with NaN or ∞</string>
+	<string name="vertex_behind">%1$s with w ≤ 0</string>
+	<string name="vertex_depth">%1$s with |z| &gt; w</string>
+	<string name="vertex_outside">%1$s outside the picture</string>
+	<string name="vertex_one_place">All in one place</string>
+	<string name="vertex_captured">Only the first %1$s of %2$s vertices are looked at</string>
+	<string name="vertex_hidden">Not shown: %1$s</string>
+	<string name="vertex_refused">This device cannot look at this vertex shader</string>
+	<string name="vertex_previous">Previous %1$s</string>
+	<string name="vertex_next">Next %1$s</string>
+	<string name="vertex_mesh">Mesh of %1$s</string>
 	<string name="passes_outputs">Outputs</string>
 	<string name="passes_error_line">error in line %1$d</string>
 	<string name="passes_warning_line">warning in line %1$d</string>

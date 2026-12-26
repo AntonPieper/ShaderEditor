@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #cellular-automaton #glow
+
 // Sparks that live by the rules of Conway's Game of Life. One that dies
 // leaves a glow, which spreads and fades. Touch to strike new ones.
 // Change first: FADE and the colours at the end.
