@@ -3,9 +3,6 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
 
 // The clock of a pass with fps=, which is not drawn in every frame, or
 // with steps= or in a loop, which is drawn several times in one. It counts by the

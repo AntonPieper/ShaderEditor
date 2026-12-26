@@ -5,7 +5,6 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -155,15 +154,14 @@ public final class FullScreen {
 		// A touch held at a side counts as it goes on to the shader, but not
 		// one that went the way of Back: Android, when busy, may send Back
 		// after it, which then finds the bar and leaves.
-		picture.setOnHandedOn((sideways, lifted) -> {
+		picture.setOnHandedOn(sideways -> {
 			if (!sideways && state.active && state.bar.touchUp()) {
 				showBar();
 			}
 		});
 	}
 
-	// Returns whether that changed the bar.
-	private boolean touchBar(@NonNull MotionEvent event) {
+	private void touchBar(@NonNull MotionEvent event) {
 		int action = event.getActionMasked();
 		boolean changed = false;
 		if (action == MotionEvent.ACTION_DOWN) {
@@ -180,7 +178,6 @@ public final class FullScreen {
 		if (changed) {
 			showBar();
 		}
-		return changed;
 	}
 
 	private boolean isAtEdge(@NonNull MotionEvent event) {

@@ -69,7 +69,7 @@ public class ShaderView extends GLSurfaceView {
 
 	/** Hears that a touch held back from the shader goes on to it. */
 	public interface HandedOn {
-		void heard(boolean sideways, boolean lifted);
+		void heard(boolean sideways);
 	}
 
 	// What shaders set as text, and plans set without a picture, are
@@ -116,7 +116,7 @@ public class ShaderView extends GLSurfaceView {
 	private final Runnable frameDue = this::drawOnChange;
 	private final EdgeHold edge = new EdgeHold();
 	private final Runnable edgeTimeUp =
-			() -> handOn(edge.timeUp(), false);
+			() -> handOn(edge.timeUp());
 	// Only where the host asks for it, see holdAtSides().
 	private boolean holdsSides;
 	@Nullable
@@ -289,7 +289,7 @@ public class ShaderView extends GLSurfaceView {
 
 	/**
 	 * Say when a touch held back from the shader goes on to it; sideways
-	 * where it moved as Android's Back does, lifted where the finger is up.
+	 * where it moved as Android's Back does.
 	 */
 	public void setOnHandedOn(@Nullable HandedOn heard) {
 		handedOn = heard;
@@ -342,7 +342,7 @@ public class ShaderView extends GLSurfaceView {
 		if (edge.isHolding()) {
 			awaitAndroid(event.getDownTime(), timeout);
 		} else {
-			handOn(touches, touch.action() == Touch.UP);
+			handOn(touches);
 		}
 	}
 
@@ -351,7 +351,7 @@ public class ShaderView extends GLSurfaceView {
 		main.postAtTime(edgeTimeUp, downTime + edge.until(timeout) + 1);
 	}
 
-	private void handOn(@NonNull List<Touch> touches, boolean lifted) {
+	private void handOn(@NonNull List<Touch> touches) {
 		if (touches.isEmpty()) {
 			return;
 		}
@@ -359,7 +359,7 @@ public class ShaderView extends GLSurfaceView {
 			engine.pointer(touch);
 		}
 		if (handedOn != null) {
-			handedOn.heard(edge.isSideways(), lifted);
+			handedOn.heard(edge.isSideways());
 		}
 	}
 

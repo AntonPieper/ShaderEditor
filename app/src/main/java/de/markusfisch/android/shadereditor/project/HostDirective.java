@@ -326,12 +326,12 @@ public record HostDirective(
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b.*",
+			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b.*",
 			Pattern.DOTALL);
-	// se input, pass, output, loop, control, draw, sound or ask behind other
+	// se input, pass, output, loop, control, draw or sound behind other
 	// text: the compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern SENSOR = Pattern.compile(

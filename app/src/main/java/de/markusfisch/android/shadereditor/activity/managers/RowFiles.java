@@ -200,8 +200,7 @@ final class RowFiles {
 	}
 
 	/**
-	 * A saved state opens in its shader, a picture shows as one, whatever
-	 * its name; any other file opens.
+	 * A picture shows as one, whatever its name; any other file opens.
 	 */
 	void open(@NonNull ProjectPath path) {
 		stay();

@@ -13,11 +13,8 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -41,10 +38,9 @@ final class StateWorld extends ExternalResource {
 			"uniform sampler2D self;\n" +
 			"void main() { gl_FragColor = texture2D(self, vec2(0.0)); }\n";
 
-	// A view whose shader has settled and remembers.
+	// A view whose shader has settled.
 	public static final class View extends ShaderViewManager {
 		// The constructor does not run: see fake().
-		boolean remembers;
 		byte[] thumbnail;
 		// The picture cannot be read back; a change of the state ends when
 		// done runs; the thumbnail comes when callback is told.
@@ -115,7 +111,7 @@ final class StateWorld extends ExternalResource {
 		@NonNull
 		@Override
 		public RunningPasses passes() {
-			return new RunningPasses(List.of(), remembers);
+			return new RunningPasses(List.of());
 		}
 	}
 
@@ -162,27 +158,10 @@ final class StateWorld extends ExternalResource {
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError(e);
 		}
-		view.remembers = true;
 		view.marked = Set.of();
 		ReflectionHelpers.setField(undo(), "view", view);
 		ReflectionHelpers.setField(field(library(), "keptStates"), "view",
 				view);
-	}
-
-	// What Save a copy asks for is counted and not done: how a copy is made
-	// is another test's.
-	int[] copies() {
-		int[] copies = {0};
-		ReflectionHelpers.setField(file(), "listener",
-				Proxy.newProxyInstance(getClass().getClassLoader(),
-						new Class<?>[]{ProjectFile.Listener.class},
-						(proxy, method, args) -> {
-							if (method.getName().equals("onSaveCopy")) {
-								++copies[0];
-							}
-							return null;
-						}));
-		return copies;
 	}
 
 	// Behind another app, and in front again.
@@ -227,18 +206,6 @@ final class StateWorld extends ExternalResource {
 		work();
 	}
 
-	// The key of dir, opened as a folder from elsewhere.
-	String openFolder(File dir) {
-		Projects.Opened[] got = {null};
-		new Projects(screen.get()).openDirectory(dir, opened ->
-				got[0] = opened);
-		until(() -> got[0] != null);
-		String key = got[0].project().id();
-		got[0].project().close();
-		work();
-		return key;
-	}
-
 	void write(String path, String text) throws IOException {
 		write(path, text.getBytes(StandardCharsets.UTF_8));
 	}
@@ -247,23 +214,6 @@ final class StateWorld extends ExternalResource {
 		File file = new File(library, path);
 		file.getParentFile().mkdirs();
 		Files.write(file.toPath(), bytes);
-	}
-
-	// The names in a folder of the library that end so.
-	List<String> named(String folder, String end) {
-		List<String> names = new ArrayList<>();
-		String[] all = new File(library, folder).list();
-		for (String name : all != null ? all : new String[0]) {
-			if (name.endsWith(end)) {
-				names.add(name);
-			}
-		}
-		Collections.sort(names);
-		return names;
-	}
-
-	byte[] read(String path) throws IOException {
-		return Files.readAllBytes(new File(library, path).toPath());
 	}
 
 	void work() {
