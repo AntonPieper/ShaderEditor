@@ -155,6 +155,8 @@ final class CommitSheet {
 			return;
 		}
 		committing = new Committing(repository);
+		// Undo would take the message typed with it.
+		git.publish.forgetUndo();
 		Message.letGo();
 		show();
 		read(committing, null);
@@ -218,7 +220,9 @@ final class CommitSheet {
 			on.git.lookAgain(null);
 		}
 		if (commit.rows == null) {
-			commit.message = read.draft();
+			commit.message = read.draft().isEmpty() && read.look().first()
+					? git.activity.getString(R.string.git_first_commit)
+					: read.draft();
 			commit.name = read.author().name();
 			commit.mail = read.author().mail();
 			commit.asksWho = !read.author().known();

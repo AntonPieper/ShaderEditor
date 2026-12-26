@@ -247,6 +247,25 @@
 	<string name="git_new_in">neu in „%s“</string>
 	<string name="git_deleted_in">gelöscht in „%s“</string>
 	<string name="git_renamed_in">umbenannt in „%s“</string>
+	<string name="git_init">Repository initialisieren</string>
+	<string name="git_initialized">%s ist jetzt ein Git-Repository</string>
+	<plurals name="git_initialized_inside">
+		<item quantity="one">%1$s ist jetzt ein Git-Repository. %2$s darin bleibt ein eigenes</item>
+		<item quantity="other">%1$s ist jetzt ein Git-Repository. %2$s darin bleiben eigene</item>
+	</plurals>
+	<string name="git_not_initialized">Nicht initialisiert: %s</string>
+	<string name="git_has_commits">es gibt jetzt einen Commit</string>
+	<string name="git_first_commit">Erster Commit</string>
+	<string name="git_where_title">Wohin pushen?</string>
+	<string name="git_where_how">Öffne die Seite eines Hosts und lege dort ein leeres Repository an, ohne README:</string>
+	<string name="git_where_address">Seine Adresse</string>
+	<string name="git_held_title">%s ist nicht leer</string>
+	<string name="git_held">Auf %1$s liegt dort schon %2$s.\n\nPull holt das in deinen Ordner, danach wird gepusht.</string>
+	<plurals name="git_held_more">
+		<item quantity="one">%1$s und %2$d weitere Datei</item>
+		<item quantity="other">%1$s und %2$d weitere</item>
+	</plurals>
+	<string name="git_none_at_address">unter dieser Adresse gibt es kein Repository</string>
 	<string name="git_sign_ins">Git-Anmeldungen</string>
 	<string name="git_signed_in_to">Angemeldet bei</string>
 	<string name="git_keys_heading">SSH-Schlüssel dieses Geräts</string>

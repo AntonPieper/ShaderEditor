@@ -235,6 +235,23 @@
 	<string name="git_new_in">在“%s”中新增</string>
 	<string name="git_deleted_in">在“%s”中删除</string>
 	<string name="git_renamed_in">在“%s”中重命名</string>
+	<string name="git_init">初始化仓库</string>
+	<string name="git_initialized">%s 现在是 Git 仓库</string>
+	<plurals name="git_initialized_inside">
+		<item quantity="other">%1$s 现在是 Git 仓库。其中的 %2$s 仍是独立仓库</item>
+	</plurals>
+	<string name="git_not_initialized">未初始化：%s</string>
+	<string name="git_has_commits">现在已有提交</string>
+	<string name="git_first_commit">首次提交</string>
+	<string name="git_where_title">推送到哪里？</string>
+	<string name="git_where_how">打开代码托管网站的页面，在那里创建一个不带 README 的空仓库：</string>
+	<string name="git_where_address">仓库地址</string>
+	<string name="git_held_title">%s 不是空的</string>
+	<string name="git_held">%1$s 上的这个仓库里已有 %2$s。\n\nPull 会先把它取到你的文件夹，然后推送。</string>
+	<plurals name="git_held_more">
+		<item quantity="other">%1$s 等另外 %2$d 项</item>
+	</plurals>
+	<string name="git_none_at_address">此地址没有仓库</string>
 	<string name="git_sign_ins">Git 登录</string>
 	<string name="git_signed_in_to">已登录</string>
 	<string name="git_keys_heading">本设备的 SSH 密钥</string>

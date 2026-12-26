@@ -235,6 +235,23 @@
 	<string name="git_new_in">在「%s」中新增</string>
 	<string name="git_deleted_in">在「%s」中刪除</string>
 	<string name="git_renamed_in">在「%s」中重新命名</string>
+	<string name="git_init">初始化版本庫</string>
+	<string name="git_initialized">%s 現在是 Git 版本庫</string>
+	<plurals name="git_initialized_inside">
+		<item quantity="other">%1$s 現在是 Git 版本庫。其中的 %2$s 仍是獨立版本庫</item>
+	</plurals>
+	<string name="git_not_initialized">未初始化：%s</string>
+	<string name="git_has_commits">現在已有提交</string>
+	<string name="git_first_commit">首次提交</string>
+	<string name="git_where_title">推送到哪裡？</string>
+	<string name="git_where_how">打開代碼託管網站的頁面，在那裡建立一個不含 README 的空版本庫：</string>
+	<string name="git_where_address">版本庫網址</string>
+	<string name="git_held_title">%s 不是空的</string>
+	<string name="git_held">%1$s 上的這個版本庫裡已有 %2$s。\n\nPull 會先把它取到你的資料夾，然後推送。</string>
+	<plurals name="git_held_more">
+		<item quantity="other">%1$s 等另外 %2$d 項</item>
+	</plurals>
+	<string name="git_none_at_address">此網址沒有版本庫</string>
 	<string name="git_sign_ins">Git 登入</string>
 	<string name="git_signed_in_to">已登入</string>
 	<string name="git_keys_heading">本裝置的 SSH 金鑰</string>

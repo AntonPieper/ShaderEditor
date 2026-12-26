@@ -268,6 +268,29 @@
 	<string name="git_new_in">новий у «%s»</string>
 	<string name="git_deleted_in">видалено в «%s»</string>
 	<string name="git_renamed_in">перейменовано в «%s»</string>
+	<string name="git_init">Ініціалізувати репозиторій</string>
+	<string name="git_initialized">%s тепер репозиторій Git</string>
+	<plurals name="git_initialized_inside">
+		<item quantity="one">%1$s тепер репозиторій Git. Репозиторій %2$s усередині лишається окремим</item>
+		<item quantity="few">%1$s тепер репозиторій Git. Репозиторії %2$s усередині лишаються окремими</item>
+		<item quantity="many">%1$s тепер репозиторій Git. Репозиторії %2$s усередині лишаються окремими</item>
+		<item quantity="other">%1$s тепер репозиторій Git. Репозиторії %2$s усередині лишаються окремими</item>
+	</plurals>
+	<string name="git_not_initialized">Не ініціалізовано: %s</string>
+	<string name="git_has_commits">уже є коміт</string>
+	<string name="git_first_commit">Перший коміт</string>
+	<string name="git_where_title">Куди відправити?</string>
+	<string name="git_where_how">Відкрийте сторінку хостингу й створіть там порожній репозиторій без README:</string>
+	<string name="git_where_address">Його адреса</string>
+	<string name="git_held_title">%s не порожній</string>
+	<string name="git_held">На %1$s там уже є %2$s.\n\nPull забере це у вашу теку, потім буде push.</string>
+	<plurals name="git_held_more">
+		<item quantity="one">%1$s та ще %2$d</item>
+		<item quantity="few">%1$s та ще %2$d</item>
+		<item quantity="many">%1$s та ще %2$d</item>
+		<item quantity="other">%1$s та ще %2$d</item>
+	</plurals>
+	<string name="git_none_at_address">за цією адресою немає репозиторію</string>
 	<string name="git_sign_ins">Входи в Git</string>
 	<string name="git_signed_in_to">Виконано вхід</string>
 	<string name="git_keys_heading">SSH-ключі цього пристрою</string>
