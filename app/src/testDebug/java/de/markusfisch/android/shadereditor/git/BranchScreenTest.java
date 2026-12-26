@@ -102,7 +102,12 @@ public class BranchScreenTest {
 	}
 
 	@After
-	public void close() {
+	public void close() throws Exception {
+		// The merge that is shown belongs to the process.
+		if (git.merge.dialog != null) {
+			git.merge.dialog.cancel();
+			until("no merge", () -> git.merge.dialog == null);
+		}
 		git.destroy();
 	}
 
@@ -164,6 +169,73 @@ public class BranchScreenTest {
 		until("the branch", () -> "main".equals(String.valueOf(decorate().subtitle())));
 		line.performClick();
 		until("the list", () -> git.branches.sheet != null);
+	}
+
+	@Test
+	public void aBranchWithCommitsOfItsOwnIsAskedAboutAndCanComeBack()
+			throws Exception {
+		ReflectionHelpers.setStaticField(BranchSheet.class, "asked", null);
+		ReflectionHelpers.setStaticField(BranchSheet.class, "gone", null);
+		open("sky");
+		row("glow").findViewById(R.id.git_branch_more).performClick();
+		git.branches.sheet.dismiss();
+		git.branches.open("sky");
+		until("the list", () -> git.branches.sheet != null);
+
+		ReflectionHelpers.callInstanceMethod(git.branches, "delete",
+				ReflectionHelpers.ClassParameter.from(String.class, "sky"),
+				ReflectionHelpers.ClassParameter.from(String.class, "glow"));
+		until("asked", () -> git.branches.dialog != null);
+		assertEquals("Delete branch?", title());
+		assertEquals("1 commit is only on glow. It is lost with it.",
+				((TextView) git.branches.dialog.findViewById(
+						android.R.id.message)).getText().toString());
+		git.branches.dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+				.performClick();
+		until("gone", () -> rows().equals(List.of("main")));
+		TextView undo = git.branches.sheet.findViewById(
+				com.google.android.material.R.id.snackbar_action);
+		undo.performClick();
+		until("back", () -> rows().equals(List.of("glow", "main")));
+	}
+
+	@Test
+	public void aBranchIsMergedFromItsRow() throws Exception {
+		open("sky");
+
+		git.branches.merge("sky", "glow");
+
+		until("merged", () -> "glow".equals(readNow("sky.glsl")) &&
+				git.branches.sheet == null);
+		assertEquals("main", Repo.branch(sky));
+	}
+
+	@Test
+	public void conflictsOfAMergeAreCalledByTheBranches() throws Exception {
+		try (Git repository = Git.open(sky)) {
+			write("sky.glsl", "both");
+			commit(repository, "main too");
+		}
+		open("sky");
+
+		git.branches.merge("sky", "glow");
+
+		until("asked which", () -> git.merge.dialog != null &&
+				tip(R.id.git_tip_phone).startsWith("main\n"));
+		assertTrue(tip(R.id.git_tip_there).startsWith("glow\n"));
+	}
+
+	private String tip(int id) {
+		TextView view = git.merge.dialog.findViewById(id);
+		return view != null ? view.getText().toString() : "";
+	}
+
+	private String readNow(String path) {
+		try {
+			return read(path);
+		} catch (Exception e) {
+			return "";
+		}
 	}
 
 	// The sentence of the bar over a file that only the branch left has.

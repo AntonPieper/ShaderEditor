@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import android.content.Context;
 import android.app.Activity;
 import android.text.format.Formatter;
 import android.view.LayoutInflater;
@@ -8,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.CompoundButton;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.util.Consumer;
@@ -378,15 +380,23 @@ final class MergeSheet {
 				}));
 	}
 
+	/** What the side of the files here is called in the merge of look. */
+	static String mine(Context context, @Nullable Merge.Look look) {
+		return look != null && look.into() != null
+				? look.into()
+				: context.getString(R.string.git_this_phone);
+	}
+
 	// What follows from what is decided.
 	private void update(Merging merge) {
 		Merge.Look look = merge.look;
 		if (dialog == null || look == null) {
 			return;
 		}
-		String there = git.lines.forge(merge.path);
-		tip(R.id.git_tip_phone, git.activity.getString(
-				R.string.git_this_phone), look.phone());
+		String there = look.branch() != null
+				? look.branch()
+				: git.lines.forge(merge.path);
+		tip(R.id.git_tip_phone, mine(git.activity, look), look.phone());
 		tip(R.id.git_tip_there, there, look.there());
 		ViewGroup list = dialog.findViewById(R.id.git_conflicts);
 		int shown = Math.min(merge.shown, look.conflicts().size());
@@ -510,8 +520,7 @@ final class MergeSheet {
 		Merge.Side side = there ? conflict.there() : conflict.phone();
 		String what;
 		if (conflict.phone() != null && conflict.there() != null) {
-			what = (there ? host : git.activity.getString(
-					R.string.git_this_phone)) + "\n" +
+			what = (there ? host : mine(git.activity, merge.look)) + "\n" +
 					Formatter.formatShortFileSize(git.activity, side.size()) +
 					", " + time(side.time());
 		} else {

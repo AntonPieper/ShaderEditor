@@ -942,6 +942,31 @@ public final class Repo {
 		}
 	}
 
+	// What bring did: with stopped, nothing was brought in.
+	record Brought(List<String> changed, boolean merged, Pulled stopped) {
+	}
+
+	/** git merge of there, which message names. */
+	static Brought bring(Git git, ObjectId there, String message,
+			Set<String> unsaved)
+			throws IOException, GitAPIException, Failure {
+		Repository repository = git.getRepository();
+		ObjectId mine = repository.resolve(Constants.HEAD);
+		ObjectId to = there;
+		boolean merged = false;
+		List<String> changed = new ArrayList<>();
+		if (mine != null && Merge.needed(repository, mine, to)) {
+			clean(git);
+			to = Merge.begin(repository, to, message, unsaved, changed);
+			merged = to != null;
+		}
+		if (to == null) {
+			return new Brought(changed, false,
+					new Pulled(0, changed, false, changed.isEmpty()));
+		}
+		return new Brought(advance(git, to), merged, null);
+	}
+
 	/**
 	 * Bring what was fetched into the branch; where a file that it changes
 	 * is changed here, nothing is touched and the files are named. A pull that
@@ -967,25 +992,22 @@ public final class Repo {
 					Ref upstream = upstream(repository,
 							repository.resolve(Constants.HEAD));
 					if (upstream != null) {
-						ObjectId mine = repository.resolve(Constants.HEAD);
-						ObjectId to = upstream.getObjectId();
-						if (mine != null && Merge.needed(repository, mine, to)) {
-							clean(git);
-							changed = new ArrayList<>();
-							to = Merge.begin(repository, to, "Merge branch '" +
-									repository.shortenRemoteBranchName(
-											upstream.getName()) + "' of " +
-									Address.shown(repository.getConfig().getString(
-											ConfigConstants.CONFIG_REMOTE_SECTION,
-											Constants.DEFAULT_REMOTE_NAME, "url")),
-									unsaved, changed);
-							merged = to != null;
+						Brought brought = bring(git, upstream.getObjectId(),
+								"Merge branch '" + repository
+										.shortenRemoteBranchName(
+												upstream.getName()) + "' of " +
+										Address.shown(repository.getConfig()
+												.getString(ConfigConstants
+														.CONFIG_REMOTE_SECTION,
+														Constants
+														.DEFAULT_REMOTE_NAME,
+														"url")),
+								unsaved);
+						if (brought.stopped() != null) {
+							return brought.stopped();
 						}
-						if (to == null) {
-							return new Pulled(0, changed, false,
-									changed.isEmpty());
-						}
-						changed = advance(git, to);
+						merged = brought.merged();
+						changed = brought.changed();
 					} else if (head != null) {
 						if (new BranchConfig(repository.getConfig(),
 								repository.getBranch())

@@ -336,4 +336,20 @@
 	<string name="git_show_branches">Показать ветки</string>
 	<string name="git_branch_move">Переключение перезапишет %s.\n\nСначала переместите или переименуйте его.</string>
 	<string name="git_switch_cut">Переключение на %2$s было прервано. Переместите или переименуйте %1$s, затем сделайте коммит.</string>
+	<string name="git_merge_into">Влить в %1$s</string>
+	<string name="git_branch_delete">Удалить</string>
+	<string name="git_branch_delete_title">Удалить ветку?</string>
+	<plurals name="git_only_this_branch">
+		<item quantity="one">%1$d коммит есть только в %2$s. Он пропадёт вместе с веткой.</item>
+		<item quantity="few">%1$d коммита есть только в %2$s. Они пропадут вместе с веткой.</item>
+		<item quantity="many">%1$d коммитов есть только в %2$s. Они пропадут вместе с веткой.</item>
+		<item quantity="other">%1$d коммита есть только в %2$s. Они пропадут вместе с веткой.</item>
+	</plurals>
+	<string name="git_branch_deleted">%1$s удалена</string>
+	<string name="git_merged_into">%1$s влита в %2$s</string>
+	<string name="git_no_merge_of">Не слито</string>
+	<string name="git_merge_in_way">Слияние %1$s перезапишет ваше изменение в %2$s.\n\nСначала сделайте коммит или отмените его.</string>
+	<string name="git_merge_move">Слияние %1$s перезапишет %2$s.\n\nСначала переместите или переименуйте его.</string>
+	<string name="git_branch_options">Действия для %1$s</string>
+	<string name="git_not_deleted">Не удалено: %1$s</string>
 </resources>

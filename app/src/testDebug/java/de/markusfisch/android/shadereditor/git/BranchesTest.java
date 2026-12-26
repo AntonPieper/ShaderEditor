@@ -507,6 +507,116 @@ public class BranchesTest {
 		assertTrue(Branches.change(sky, "glow", Set.of()).commit());
 	}
 
+	// glow goes on from first; main gets a commit of its own.
+	private void diverge(String path, String text) throws Exception {
+		write(path, text);
+		try (Git git = Git.open(sky)) {
+			git.add().addFilepattern(".").call();
+			git.commit().setMessage("main").setSign(false)
+					.setAuthor("a", "a@b").setCommitter("a", "a@b").call();
+		}
+	}
+
+	@Test
+	public void aBranchIsMergedAsGitDoesIt() throws Exception {
+		Changes.keep(ANNA);
+		diverge("same.frag", "main's own");
+		File twin = temporary.newFolder("twin");
+		copy(sky, twin);
+		git(twin, "-c", "user.name=a", "-c", "user.email=a@b", "merge", "-q",
+				"--no-edit", "glow");
+
+		Branches.Merged merged = Branches.merge(sky, "glow", Set.of());
+
+		assertTrue(merged.changed().done());
+		assertFalse(merged.open() || merged.nothing());
+		assertEquals(files(twin), files(sky));
+		assertEquals("", git(sky, "status", "--porcelain"));
+		assertEquals("Merge branch 'glow'",
+				git(sky, "log", "-1", "--format=%s"));
+		assertTrue(Branches.merge(sky, "glow", Set.of()).nothing());
+	}
+
+	@Test
+	public void aBranchAheadIsGoneForwardTo() throws Exception {
+		assertTrue(Branches.merge(sky, "glow", Set.of()).changed().done());
+
+		assertEquals("main", branch());
+		assertEquals("glow only", read("new.frag"));
+		assertEquals(git(sky, "rev-parse", "glow"),
+				git(sky, "rev-parse", "main"));
+	}
+
+	@Test
+	public void conflictsLeaveTheMergeOpenUnderTheBranchNames()
+			throws Exception {
+		Changes.keep(ANNA);
+		diverge("changed.frag", "main's own");
+
+		assertTrue(Branches.merge(sky, "glow", Set.of()).open());
+
+		Merge.Look look = Merge.look(sky);
+		assertEquals("glow", look.branch());
+		assertEquals("main", look.into());
+		assertTrue(read("changed.frag").contains("<<<<<<<"));
+		Merge.abort(sky);
+		assertEquals("main's own", read("changed.frag"));
+		assertFalse(new File(sky, ".git/MERGE_BRANCH").exists());
+	}
+
+	@Test
+	public void ownFilesAndUnsavedTextStopAMerge() throws Exception {
+		write("new.frag", "mine");
+		Branches.Merged merged = Branches.merge(sky, "glow", Set.of());
+		assertTrue(merged.changed().inTheWay().contains("new.frag"));
+		assertEquals("mine", read("new.frag"));
+		assertFalse(new File(sky, ".git/MERGE_BRANCH").exists());
+	}
+
+	@Test
+	public void deletingSaysWhatGoesWithItAndCanBeUndone() throws Exception {
+		assertEquals(1, Branches.only(sky, "glow"));
+		git(sky, "remote", "add", "origin", "https://example.invalid/sky.git");
+		git(sky, "update-ref", "refs/remotes/origin/glow", "glow");
+		try (Git git = Git.open(sky)) {
+			git.getRepository().getConfig().setString("branch", "glow",
+					"remote", "origin");
+			git.getRepository().getConfig().setString("branch", "glow",
+					"merge", "refs/heads/glow");
+			git.getRepository().getConfig().save();
+		}
+		String tip = git(sky, "rev-parse", "glow");
+
+		Branches.Deleted deleted = Branches.delete(sky, "glow");
+
+		assertEquals(List.of("main"), Branches.list(sky).local().stream()
+				.map(Branches.Branch::name).collect(Collectors.toList()));
+		Branches.restore(sky, deleted);
+		assertEquals(tip, git(sky, "rev-parse", "glow"));
+		assertEquals("origin/glow", git(sky, "rev-parse", "--abbrev-ref",
+				"--symbolic-full-name", "glow@{upstream}")
+				.replace("refs/remotes/", ""));
+	}
+
+	@Test
+	public void whatIsAlsoElsewhereIsNotSaidToBeLost() throws Exception {
+		git(sky, "tag", "kept", "glow");
+		assertEquals(0, Branches.only(sky, "glow"));
+		git(sky, "tag", "-d", "kept");
+		assertTrue(Branches.merge(sky, "glow", Set.of()).changed().done());
+		assertEquals(0, Branches.only(sky, "glow"));
+	}
+
+	@Test
+	public void theBranchCheckedOutIsNotDeleted() throws Exception {
+		try {
+			Branches.delete(sky, "main");
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals("main", branch());
+		}
+	}
+
 	private void assertStopped(String path) throws Exception {
 		Branches.Changed change = Branches.change(sky, "glow", Set.of());
 		assertTrue(change.inTheWay().toString(),

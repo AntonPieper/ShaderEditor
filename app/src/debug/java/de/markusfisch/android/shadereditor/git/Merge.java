@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import org.eclipse.jgit.api.Git;
@@ -120,7 +121,8 @@ final class Merge {
 	 * @param author who commits, "" if unknown
 	 */
 	record Look(Tip phone, Tip there, List<Conflict> conflicts,
-			List<String> merged, String message, Changes.Author author) {
+			List<String> merged, String message, Changes.Author author,
+			@Nullable String branch, @Nullable String into) {
 		/** The first file to be decided in the editor, or null. */
 		Conflict next() {
 			for (Conflict conflict : conflicts) {
@@ -184,6 +186,8 @@ final class Merge {
 	// In a repository's folder, the files of the merge that somebody typed in
 	// before it got to write them: without marks, but not decided.
 	private static final String TYPED = "MERGE_TYPED";
+	// And the branch being merged, where it is one of this phone.
+	static final String BRANCH = "MERGE_BRANCH";
 
 	// The last one: a look, a choice and a commit ask for the same.
 	private static Plan last;
@@ -303,7 +307,7 @@ final class Merge {
 	private static void forget(Repository repository) {
 		// Without the first there is no merge.
 		for (String name : List.of(Constants.MERGE_HEAD, Constants.MERGE_MSG,
-				"MERGE_MODE", "AUTO_MERGE", TYPED)) {
+				"MERGE_MODE", "AUTO_MERGE", TYPED, BRANCH)) {
 			new File(repository.getDirectory(), name).delete();
 		}
 	}
@@ -535,9 +539,15 @@ final class Merge {
 						id(is), is != null, 0, false, true));
 			}
 		}
+		File named = new File(repository.getDirectory(), BRANCH);
+		String branch = named.isFile()
+				? new String(Files.readAllBytes(named.toPath()),
+						StandardCharsets.UTF_8)
+				: null;
 		return new Look(tip(repository, plan.head()),
 				tip(repository, plan.there()), conflicts, merged,
-				message(repository), Changes.author());
+				message(repository), Changes.author(), branch,
+				branch != null ? repository.getBranch() : null);
 	}
 
 	private static ObjectId id(DirCacheEntry file) {

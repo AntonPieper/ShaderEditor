@@ -2,20 +2,26 @@ package de.markusfisch.android.shadereditor.git;
 
 import android.annotation.SuppressLint;
 import android.content.DialogInterface;
+import android.content.res.ColorStateList;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.PopupMenu;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
@@ -60,9 +66,22 @@ final class BranchSheet {
 	// The message a change was refused with, or null.
 	private static Refused refused;
 
-	private record Refused(String path, String name, String message,
-			boolean commit) {
+	private record Refused(String path, String name, String title,
+			String message, boolean commit, boolean then) {
 	}
+
+	// A branch with commits of its own, asked about before it goes.
+	private record Asked(String path, String name, int commits) {
+	}
+
+	// A branch that went, for its Undo.
+	private record Gone(String path, Branches.Deleted branch) {
+	}
+
+	private static Asked asked;
+	private static Gone gone;
+	// As long as Undo stands.
+	private static final int UNDO_MS = 10_000;
 
 	private final DrawerGit git;
 	BottomSheetDialog sheet;
@@ -136,6 +155,8 @@ final class BranchSheet {
 			shown = null;
 			naming = null;
 			refused = null;
+			asked = null;
+			gone = null;
 		}
 		dismissDialog();
 		if (sheet != null) {
@@ -183,6 +204,9 @@ final class BranchSheet {
 		if (refused != null) {
 			showRefused(refused);
 		}
+		if (asked != null) {
+			showAsked(asked);
+		}
 	}
 
 	@SuppressLint("InflateParams")
@@ -202,10 +226,14 @@ final class BranchSheet {
 		local.removeAllViews();
 		for (Branches.Branch branch : of.all.local()) {
 			boolean open = branch.name().equals(of.all.open());
-			local.addView(row(local, branch, open
+			View row = row(local, branch, open
 							? R.drawable.ic_check
 							: R.drawable.ic_git_branch,
-					open ? null : () -> change(of.path, branch.name())));
+					open ? null : () -> change(of.path, branch.name()));
+			if (!open) {
+				menu((ViewGroup) row, of, branch.name());
+			}
+			local.addView(row);
 		}
 		ViewGroup remote = sheet.findViewById(R.id.git_branch_remote);
 		remote.removeAllViews();
@@ -229,7 +257,7 @@ final class BranchSheet {
 		row.findViewById(R.id.git_chevron).setVisibility(View.GONE);
 		ImageView sign = new ImageView(git.activity);
 		sign.setImageResource(icon);
-		sign.setImageTintList(android.content.res.ColorStateList.valueOf(
+		sign.setImageTintList(ColorStateList.valueOf(
 				git.activity.getColor(R.color.se_on_surface_dim)));
 		sign.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 		int size = Math.round(24 * git.activity.getResources()
@@ -237,8 +265,7 @@ final class BranchSheet {
 		ViewGroup.MarginLayoutParams params =
 				new ViewGroup.MarginLayoutParams(size, size);
 		params.setMarginEnd(Math.round(size * 2 / 3f));
-		((ViewGroup) row).addView(sign, 0, new android.widget.LinearLayout
-				.LayoutParams(params));
+		((ViewGroup) row).addView(sign, 0, new LinearLayout.LayoutParams(params));
 		((TextView) row.findViewById(R.id.git_row_title)).setText(
 				branch.name());
 		List<String> about = new ArrayList<>();
@@ -260,6 +287,230 @@ final class BranchSheet {
 		row.setOnClickListener(tapped != null ? v -> tapped.run() : null);
 		row.setClickable(tapped != null);
 		return row;
+	}
+
+	// ⋮ of a branch that is not checked out.
+	private void menu(ViewGroup row, Shown of, String name) {
+		ImageButton more = new ImageButton(git.activity);
+		more.setId(R.id.git_branch_more);
+		more.setImageResource(R.drawable.ic_more_vert);
+		more.setImageTintList(ColorStateList.valueOf(
+				git.activity.getColor(R.color.se_on_surface_dim)));
+		TypedValue ripple = new TypedValue();
+		git.activity.getTheme().resolveAttribute(androidx.appcompat.R.attr
+				.selectableItemBackgroundBorderless, ripple, true);
+		more.setBackgroundResource(ripple.resourceId);
+		more.setContentDescription(git.activity.getString(
+				R.string.git_branch_options, name));
+		int size = Math.round(48 * git.activity.getResources()
+				.getDisplayMetrics().density);
+		more.setOnClickListener(v -> {
+			PopupMenu menu = new PopupMenu(git.activity, more);
+			String open = of.all.open();
+			if (open != null && of.all.commit() != null) {
+				menu.getMenu().add(git.activity.getString(
+						R.string.git_merge_into, open))
+						.setOnMenuItemClickListener(item -> {
+							merge(of.path, name);
+							return true;
+						});
+			}
+			menu.getMenu().add(R.string.git_branch_delete)
+					.setOnMenuItemClickListener(item -> {
+						delete(of.path, name);
+						return true;
+					});
+			menu.show();
+		});
+		row.addView(more, new LinearLayout.LayoutParams(size, size));
+		// It takes the room the row keeps at its end.
+		row.setPaddingRelative(row.getPaddingStart(), row.getPaddingTop(), 0,
+				row.getPaddingBottom());
+	}
+
+	/** git merge name, into the branch checked out. */
+	void merge(String path, String name) {
+		if (busy(path)) {
+			return;
+		}
+		changing = true;
+		String into = git.lines.branch(path);
+		File folder = new File(git.library, path);
+		// What is typed is saved first, as whenever a file is left.
+		saved(path, () -> git.unsaved(path, unsaved ->
+				git.projects.<Object>onLibrary(files -> {
+					try {
+						return Branches.merge(folder, name, unsaved);
+					} catch (Repo.Failure e) {
+						return e;
+					}
+				}, CommitSheet::failure, result -> {
+					changing = false;
+					BranchSheet on = shownBy();
+					if (on != null) {
+						on.merged(path, name, into, result);
+					}
+				})));
+	}
+
+	private void merged(String path, String name, String into,
+			Object result) {
+		if (result instanceof Repo.Failure failure) {
+			failed(path, failure, R.string.git_not_merged);
+			return;
+		}
+		Branches.Merged merged = (Branches.Merged) result;
+		if (merged.open()) {
+			close();
+			RepoLines.forgetCount(path);
+			git.merge.start(path, true);
+			git.host.relist();
+			return;
+		}
+		if (merged.nothing()) {
+			tell(git.activity.getString(R.string.git_up_to_date));
+			return;
+		}
+		Branches.Changed change = merged.changed();
+		if (change.done()) {
+			moved(path, change.written());
+			tell(git.activity.getString(R.string.git_merged_into, name, into));
+			return;
+		}
+		refused = new Refused(path, name, git.activity.getString(
+				R.string.git_no_merge_of), git.activity.getString(
+				change.commit()
+						? R.string.git_merge_in_way
+						: R.string.git_merge_move, name,
+				files(change.inTheWay())),
+				change.commit(), false);
+		showRefused(refused);
+	}
+
+	private void delete(String path, String name) {
+		if (busy(path)) {
+			return;
+		}
+		changing = true;
+		File folder = new File(git.library, path);
+		git.projects.<Object>onLibrary(files -> {
+			try {
+				return Branches.only(folder, name);
+			} catch (Repo.Failure e) {
+				return e;
+			}
+		}, CommitSheet::failure, result -> {
+			changing = false;
+			BranchSheet on = shownBy();
+			if (on == null) {
+				return;
+			}
+			if (result instanceof Repo.Failure failure) {
+				on.failed(path, failure, R.string.git_not_deleted);
+				return;
+			}
+			int commits = (Integer) result;
+			// Only what would be lost is asked about.
+			if (commits > 0) {
+				asked = new Asked(path, name, commits);
+				on.showAsked(asked);
+			} else {
+				on.remove(path, name);
+			}
+		});
+	}
+
+	private void showAsked(Asked of) {
+		dismissDialog();
+		dialog = new MaterialAlertDialogBuilder(git.activity)
+				.setTitle(R.string.git_branch_delete_title)
+				.setMessage(git.activity.getResources().getQuantityString(
+						R.plurals.git_only_this_branch, of.commits(),
+						of.commits(), of.name()))
+				.setPositiveButton(R.string.git_branch_delete, (d, which) -> {
+					asked = null;
+					dialog = null;
+					remove(of.path(), of.name());
+				})
+				.setNegativeButton(android.R.string.cancel, (d, which) -> {
+					asked = null;
+					dialog = null;
+				})
+				.setOnCancelListener(d -> {
+					asked = null;
+					dialog = null;
+				})
+				.show();
+	}
+
+	private void remove(String path, String name) {
+		if (busy(path)) {
+			return;
+		}
+		changing = true;
+		File folder = new File(git.library, path);
+		git.projects.<Object>onLibrary(files -> {
+			try {
+				return Branches.delete(folder, name);
+			} catch (Repo.Failure e) {
+				return e;
+			}
+		}, CommitSheet::failure, result -> {
+			changing = false;
+			BranchSheet on = shownBy();
+			if (result instanceof Repo.Failure failure) {
+				if (on != null) {
+					on.failed(path, failure, R.string.git_not_deleted);
+				}
+				return;
+			}
+			gone = new Gone(path, (Branches.Deleted) result);
+			if (on != null) {
+				on.refresh();
+				on.offerUndo(gone);
+			}
+		});
+	}
+
+	private void offerUndo(Gone of) {
+		String said = git.activity.getString(R.string.git_branch_deleted,
+				of.branch().name());
+		Message.letGo();
+		View list = sheet != null
+				? sheet.findViewById(R.id.git_branch_local)
+				: null;
+		Snackbar bar = list != null
+				? Snackbar.make(list, said, UNDO_MS)
+				: Message.make(git.activity, said, UNDO_MS);
+		bar.setAction(R.string.undo, v -> restore(of)).show();
+	}
+
+	private void restore(Gone of) {
+		if (gone != of || busy(of.path())) {
+			return;
+		}
+		gone = null;
+		changing = true;
+		File folder = new File(git.library, of.path());
+		git.projects.<Object>onLibrary(files -> {
+			try {
+				Branches.restore(folder, of.branch());
+				return true;
+			} catch (Repo.Failure e) {
+				return e;
+			}
+		}, CommitSheet::failure, result -> {
+			changing = false;
+			BranchSheet on = shownBy();
+			if (on == null) {
+				return;
+			}
+			if (result instanceof Repo.Failure failure) {
+				on.tell(on.git.activity.getString(R.string.git_undo_failed,
+						MergeSheet.reason(on.git.activity, failure)));
+			}
+			on.refresh();
+		});
 	}
 
 	private void showNaming(Shown of) {
@@ -363,7 +614,7 @@ final class BranchSheet {
 				return;
 			}
 			if (result instanceof Repo.Failure failure) {
-				on.failed(path, failure);
+				on.failed(path, failure, R.string.git_not_changed);
 				return;
 			}
 			Branches.Changed made = (Branches.Changed) result;
@@ -391,6 +642,12 @@ final class BranchSheet {
 		}
 		changing = true;
 		// What is typed is saved first, as whenever a file is left.
+		saved(path, () -> changeSaved(path, name));
+	}
+
+	// Save the text of the repository at path that is not saved, then; for
+	// what has begun and is changing.
+	private void saved(String path, Runnable then) {
 		git.withLibrary(project -> {
 			if (project == null) {
 				changing = false;
@@ -403,7 +660,7 @@ final class BranchSheet {
 					.collect(Collectors.toList());
 			save(project, typed.iterator(), () -> {
 				git.holds.release(project);
-				changeSaved(path, name);
+				then.run();
 			});
 		});
 	}
@@ -437,7 +694,7 @@ final class BranchSheet {
 
 	private void changed(String path, String name, Object result) {
 		if (result instanceof Repo.Failure failure) {
-			failed(path, failure);
+			failed(path, failure, R.string.git_not_changed);
 			return;
 		}
 		Branches.Changed change = (Branches.Changed) result;
@@ -445,27 +702,25 @@ final class BranchSheet {
 			moved(path, change.written());
 			return;
 		}
-		if (change.wouldLose()) {
-			refused = new Refused(path, name, git.activity.getString(
-					R.string.git_branch_would_lose), false);
-		} else if (!change.unsaved().isEmpty()) {
-			refused = new Refused(path, name, git.activity.getString(
-					R.string.git_branch_unsaved, change.unsaved().get(0)),
-					false);
-		} else {
-			List<String> way = change.inTheWay();
-			String files = way.size() == 1
-					? way.get(0)
-					: git.activity.getResources().getQuantityString(
-							R.plurals.git_held_more, way.size() - 1,
-							way.get(0), way.size() - 1);
-			refused = new Refused(path, name, git.activity.getString(
-					change.commit()
-							? R.string.git_branch_in_way
-							: R.string.git_branch_move, files),
-					change.commit());
-		}
+		String why = change.wouldLose()
+				? git.activity.getString(R.string.git_branch_would_lose)
+				: !change.unsaved().isEmpty()
+				? git.activity.getString(R.string.git_branch_unsaved,
+						change.unsaved().get(0))
+				: git.activity.getString(change.commit()
+						? R.string.git_branch_in_way
+						: R.string.git_branch_move, files(change.inTheWay()));
+		refused = new Refused(path, name, git.activity.getString(
+				R.string.git_no_change_to, name), why, change.commit(), true);
 		showRefused(refused);
+	}
+
+	private String files(List<String> way) {
+		return way.size() == 1
+				? way.get(0)
+				: git.activity.getResources().getQuantityString(
+						R.plurals.git_held_more, way.size() - 1, way.get(0),
+						way.size() - 1);
 	}
 
 	// The change happened: the files are read again, and the line.
@@ -484,8 +739,7 @@ final class BranchSheet {
 		dismissDialog();
 		MaterialAlertDialogBuilder builder =
 				new MaterialAlertDialogBuilder(git.activity)
-						.setTitle(git.activity.getString(
-								R.string.git_no_change_to, why.name()))
+						.setTitle(why.title())
 						.setMessage(why.message())
 						.setNegativeButton(android.R.string.cancel,
 								(d, which) -> {
@@ -502,13 +756,15 @@ final class BranchSheet {
 						refused = null;
 						dialog = null;
 						close();
-						git.commit.start(why.path(), why.name());
+						git.commit.start(why.path(),
+								why.then() ? why.name() : null);
 					});
 		}
 		dialog = builder.show();
 	}
 
-	private void failed(String path, Repo.Failure failure) {
+	private void failed(String path, Repo.Failure failure,
+			@StringRes int not) {
 		if (failure.problem == Repo.Problem.MERGE_OPEN) {
 			Message.letGo();
 			Message.make(git.activity, git.activity.getString(
@@ -519,7 +775,7 @@ final class BranchSheet {
 			close();
 			return;
 		}
-		tell(git.activity.getString(R.string.git_not_changed,
+		tell(git.activity.getString(not,
 				MergeSheet.reason(git.activity, failure)));
 	}
 

@@ -294,4 +294,17 @@
 	<string name="git_show_branches">显示分支</string>
 	<string name="git_branch_move">切换会覆盖 %s。\n\n请先移动或重命名它。</string>
 	<string name="git_switch_cut">切换到 %2$s 被中断。请移动或重命名 %1$s，然后提交。</string>
+	<string name="git_merge_into">合并到 %1$s</string>
+	<string name="git_branch_delete">删除</string>
+	<string name="git_branch_delete_title">删除分支？</string>
+	<plurals name="git_only_this_branch">
+		<item quantity="other">有 %1$d 个提交只在 %2$s 上，会随分支一起丢失。</item>
+	</plurals>
+	<string name="git_branch_deleted">已删除 %1$s</string>
+	<string name="git_merged_into">已将 %1$s 合并到 %2$s</string>
+	<string name="git_no_merge_of">未合并</string>
+	<string name="git_merge_in_way">合并 %1$s 会覆盖你对 %2$s 的更改。\n\n请先提交或丢弃。</string>
+	<string name="git_merge_move">合并 %1$s 会覆盖 %2$s。\n\n请先移动或重命名它。</string>
+	<string name="git_branch_options">%1$s 的选项</string>
+	<string name="git_not_deleted">未删除：%1$s</string>
 </resources>

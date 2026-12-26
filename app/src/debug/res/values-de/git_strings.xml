@@ -309,4 +309,18 @@
 	<string name="git_show_branches">Branches anzeigen</string>
 	<string name="git_branch_move">Wechseln würde %s überschreiben.\n\nVerschiebe oder benenne es zuerst um.</string>
 	<string name="git_switch_cut">Der Wechsel zu %2$s wurde unterbrochen. Verschiebe oder benenne %1$s um und committe dann.</string>
+	<string name="git_merge_into">In %1$s mergen</string>
+	<string name="git_branch_delete">Löschen</string>
+	<string name="git_branch_delete_title">Branch löschen?</string>
+	<plurals name="git_only_this_branch">
+		<item quantity="one">%1$d Commit gibt es nur auf %2$s. Er geht mit dem Branch verloren.</item>
+		<item quantity="other">%1$d Commits gibt es nur auf %2$s. Sie gehen mit dem Branch verloren.</item>
+	</plurals>
+	<string name="git_branch_deleted">%1$s gelöscht</string>
+	<string name="git_merged_into">%1$s in %2$s gemergt</string>
+	<string name="git_no_merge_of">Nicht gemergt</string>
+	<string name="git_merge_in_way">%1$s zu mergen würde deine Änderung an %2$s überschreiben.\n\nCommitte oder verwirf sie zuerst.</string>
+	<string name="git_merge_move">%1$s zu mergen würde %2$s überschreiben.\n\nVerschiebe oder benenne es zuerst um.</string>
+	<string name="git_branch_options">Optionen für %1$s</string>
+	<string name="git_not_deleted">Nicht gelöscht: %1$s</string>
 </resources>
