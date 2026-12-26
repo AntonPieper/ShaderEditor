@@ -1788,7 +1788,7 @@
 	<string name="said_looks_in">%1$s (&lt;...> шукає в lib/ папки проєкту, верхньої, позначеної %2$s)</string>
 	<string name="said_looks_in_folder">%1$s (&lt;...> шукає в lib/ папки проєкту %2$s, позначеної %3$s)</string>
 	<string name="said_looked_for">%1$s шукається в lib/ папки проєкту. %2$s</string>
-	<string name="said_no_own_folder">У цього шейдера ще немає власної папки: «Додати бібліопапку» створить її там, де сховище вміє переміщати файли</string>
+	<string name="said_no_own_folder">У цього шейдера ще немає власної папки: «Додати бібліотеку» створить її там, де сховище вміє переміщати файли</string>
 	<string name="said_version_in_include">#version пишеться в запущеному шейдері, а не в підключуваному файлі</string>
 	<string name="said_pragma_once">#pragma once не підтримується, використовуйте include guard: #ifndef NAME, #define NAME, #endif</string>
 	<string name="said_source_too_large">Зібраний вихідний код більший за межу (%1$s байт)</string>

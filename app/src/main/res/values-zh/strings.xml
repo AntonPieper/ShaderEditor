@@ -1578,9 +1578,9 @@
 	<string name="said_is_not_text">%1$s 不是文本</string>
 	<string name="said_entry_not_text">不是文本</string>
 	<string name="said_named_as">%1$s 的命名是 %2$s，它不是着色器；如果是 GLSL，请重命名</string>
-	<string name="said_entry_named_as">的命名是 %1$s，它不是着色器；如果是 GLSL，请重命名</string>
+	<string name="said_entry_named_as">被命名为 %1$s，它不是着色器；如果是 GLSL，请重命名</string>
 	<string name="said_other_language">%1$s 的命名是 GLSL 以外语言的着色器，ShaderEditor 不运行它；如果是 GLSL，请重命名</string>
-	<string name="said_entry_other_language">的命名是 GLSL 以外语言的着色器，ShaderEditor 不运行它；如果是 GLSL，请重命名</string>
+	<string name="said_entry_other_language">被命名为 GLSL 以外语言的着色器，ShaderEditor 不运行它；如果是 GLSL，请重命名</string>
 	<string name="said_tiles_name">%1$s 供 where= 读取之用，请换个名字</string>
 	<string name="said_reads_itself">%1$s 按名字读取自身：请写 se input self</string>
 	<string name="said_reads_itself_previous">%1$s 按名字读取自身：请写 se input self frame=previous</string>

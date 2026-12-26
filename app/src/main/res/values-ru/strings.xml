@@ -1726,7 +1726,7 @@
 	<string name="said_loop_in_fragment">Цикл прохода задаётся в его фрагментном шейдере, перенесите эту строку в %1$s</string>
 	<string name="said_not_vertex">не определяет %1$s и не может быть вершинным шейдером %2$s</string>
 	<string name="said_says_no_draw">%1$s не говорит, что рисует: добавьте %2$s points vertices=1000 blend=add</string>
-	<string name="said_needs_blend">Без blend= следующая версия будет рисовать ближнее поверх дальнего; этой нужно blend=add или blend=mix</string>
+	<string name="said_needs_blend">Без blend= одна из следующих версий будет рисовать ближнее поверх дальнего; этой нужно blend=add или blend=mix</string>
 	<string name="said_blend_whole">blend=%1$s в целые числа невозможен</string>
 	<string name="said_blend_float">blend=%1$s в цель 32-bit float невозможен; напишите format=%2$s в %3$s</string>
 	<string name="said_not_sound_shader">%1$s не шейдер; назовите тот, что пишет отсчёт в каждый пиксель</string>
