@@ -67,13 +67,15 @@ public class UniformValuesAsUpstreamTest {
 		fork.postOffset(.25f, .5f);
 		upstream.updateOffset(.25f, .5f);
 		compare(fork, upstream, 3 * SECOND + SECOND * 7 / 10);
-		// Ended: z of mouse is negative, no pointers.
+		// Ended: z of mouse is negative. Not as upstream: this frame still
+		// has the finger where it lifted (SPEC 7), the next none.
 		touch(fork, upstream, MotionEvent.ACTION_UP, 510f, 1910f, 9f);
-		compare(fork, upstream, 4 * SECOND);
+		compare(fork, upstream, 4 * SECOND, 1);
+		compare(fork, upstream, 4 * SECOND + SECOND / 2);
 		// Down and up between two frames.
 		touch(fork, upstream, MotionEvent.ACTION_DOWN, 20f, 30f, 5f);
 		touch(fork, upstream, MotionEvent.ACTION_UP, 25f, 35f, 5f);
-		compare(fork, upstream, 5 * SECOND);
+		compare(fork, upstream, 5 * SECOND, 1);
 		// More fingers than pointers holds.
 		touch(fork, upstream, MotionEvent.ACTION_DOWN, 1f, 2f, 3f);
 		var eleven = new float[33];
@@ -162,13 +164,23 @@ public class UniformValuesAsUpstreamTest {
 	// One frame of both at now, uniform by uniform.
 	private static void compare(@NonNull EngineInputs fork,
 			@NonNull Upstream upstream, long now) {
+		compare(fork, upstream, now, 0);
+	}
+
+	// lifted: the fingers only the fork still has.
+	private static void compare(@NonNull EngineInputs fork,
+			@NonNull Upstream upstream, long now, int lifted) {
 		var in = fork.capture(now, PERIOD);
+		assertEquals(lifted, in.lifted);
 		var expected = upstream.bindFrameUniforms(now, PERIOD);
 		for (Object[] row : UNIFORMS) {
 			String name = (String) row[0];
 			var declared = new GlUniform(name, (int) row[1],
 					name.equals("pointers") ? FrameInputs.MAX_POINTERS : 1, 0);
 			var def = UniformTable.get(name).fitting(declared);
+			if (lifted > 0 && name.startsWith("pointer")) {
+				continue;
+			}
 			assertArrayEquals(row[2] + " at " + now,
 					expected.get((String) row[2]), write(def, in, null),
 					1e-4f);

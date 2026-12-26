@@ -107,20 +107,20 @@ public class EngineInputsTest {
 		assertEquals(7.5f, inputs.capture(6500000000L, 3f).runtime, EPSILON);
 	}
 
-	// A touch handed on only as it lifted, as one held at the side of the
-	// screen: one frame still has its finger.
+	// Down and up with no frame between, as also a touch held at the side
+	// of the screen is handed on: one frame has its finger.
 	@Test
-	public void aLiftHandedOnLateIsSeenByAFrame() {
+	public void aLiftIsInOneFrame() {
 		var inputs = new EngineInputs();
 		inputs.resize(100, 100);
 		inputs.restart(1f, 0L);
 		inputs.capture(0L, 3f);
 		inputs.post(touch(MotionEvent.ACTION_DOWN, 5f, 25f, 5f));
-		inputs.post(touch(MotionEvent.ACTION_UP, 5f, 25f, 5f), 0, 1, true);
+		inputs.post(touch(MotionEvent.ACTION_UP, 5f, 25f, 5f));
 		var frame = inputs.capture(0L, 3f);
 		assertEquals(1, frame.pointerCount);
 		assertTrue(frame.touchBegan);
-		inputs.release(frame.touches);
+		assertFalse(frame.down);
 		assertEquals(0, inputs.capture(0L, 3f).pointerCount);
 	}
 
@@ -190,7 +190,8 @@ public class EngineInputsTest {
 
 		inputs.post(touch(MotionEvent.ACTION_UP, 80f, 80f, 6f));
 		in = inputs.capture(0L, 3f);
-		assertEquals(0, in.pointerCount);
+		assertEquals(1, in.pointerCount);
+		assertEquals(0, inputs.capture(0L, 3f).pointerCount);
 		assertEquals(40f, in.touchX, 0f);
 		assertEquals(160f, in.touchY, 0f);
 	}
@@ -317,9 +318,12 @@ public class EngineInputsTest {
 		inputs.post(touch(MotionEvent.ACTION_UP, 50f, 60f, 1f));
 		in = inputs.capture(4L, 3f);
 		assertTrue(in.touchBegan);
-		assertEquals(0, in.pointerCount);
+		assertEquals(1, in.pointerCount);
+		assertFalse(in.down);
 		assertEquals(50f, in.touchStartX, 0f);
-		assertFalse(inputs.capture(5L, 3f).touchBegan);
+		in = inputs.capture(5L, 3f);
+		assertFalse(in.touchBegan);
+		assertEquals(0, in.pointerCount);
 	}
 
 	// What the frame before took: the time between two frames, 1/60 s

@@ -14,7 +14,8 @@ import java.io.IOException;
 // the frames, a run of steps= or of a turn as much as a draw of fps=: timeDelta is
 // the time since its last one, frame counts them, frameRate is how many
 // come a second, and a touch that began between two of them began in
-// the next, or in the first run of a draw. So a simulation may step once
+// the next, or in the first run of a draw, and a finger that lifted
+// between two of them is in all runs of the next. So a simulation may step once
 // a run, or by timeDelta, as in a pass drawn every frame. fps 0 is a
 // pass that is due in every frame.
 final class PassClock implements Cloneable {
@@ -27,6 +28,11 @@ final class PassClock implements Cloneable {
 	// Since the pass was drawn last.
 	private float waited;
 	private boolean touched;
+	// The fingers, x and y as shares of the picture and size, that lifted
+	// in the frames since it was drawn last, and those of the draw last. Never
+	// written to, so that a copy may share them.
+	private float[] missed = NONE;
+	private float[] caught = NONE;
 	// Of the draw last; none before the first and after a restart.
 	private boolean drawn;
 	private float time;
@@ -36,6 +42,8 @@ final class PassClock implements Cloneable {
 	private int before;
 	private int frame;
 	private boolean touchBegan;
+
+	private static final float[] NONE = {};
 
 	PassClock(int fps, int runs) {
 		this.fps = fps;
@@ -71,6 +79,8 @@ final class PassClock implements Cloneable {
 		}
 		clock.waited = before.waited;
 		clock.touched = before.touched;
+		clock.missed = before.missed;
+		clock.caught = before.caught;
 		clock.time = before.time;
 		clock.runtime = before.runtime;
 		clock.timeDelta = before.timeDelta;
@@ -156,6 +166,7 @@ final class PassClock implements Cloneable {
 			now = due = 0;
 			waited = 0;
 			touched = false;
+			missed = NONE;
 			before = 0;
 		} else {
 			now += delta(in);
@@ -163,6 +174,7 @@ final class PassClock implements Cloneable {
 		waited += in.timeDelta;
 		touched |= in.touchBegan;
 		if (!draws) {
+			miss(in);
 			return;
 		} else if (fps > 0 && Pace.isDue(due, now, delta(in))) {
 			due = Pace.next(due, now, fps);
@@ -178,11 +190,38 @@ final class PassClock implements Cloneable {
 		before += runs;
 		waited = 0;
 		touched = false;
+		caught = missed;
+		missed = NONE;
+	}
+
+	// Whether the draw last has a finger that its frame did not.
+	boolean caughtUp() {
+		return caught.length > 0;
+	}
+
+	// Keeps the fingers that left in a frame the pass is not drawn in, the
+	// newest where there are too many.
+	private void miss(@NonNull FrameInputs in) {
+		if (in.lifted == 0) {
+			return;
+		}
+		int fresh = in.lifted * 3;
+		int old = Math.min(missed.length, FrameInputs.MAX_POINTERS * 3 - fresh);
+		var all = new float[old + fresh];
+		System.arraycopy(missed, missed.length - old, all, 0, old);
+		int from = (in.pointerCount - in.lifted) * 3;
+		for (int i = 0; i < fresh; i += 3) {
+			all[old + i] = in.pointers[from + i] / in.width;
+			all[old + i + 1] = in.pointers[from + i + 1] / in.height;
+			all[old + i + 2] = in.pointers[from + i + 2];
+		}
+		missed = all;
 	}
 
 	// Writes the clock of run of the draw last into in, also to draw it
-	// again.
+	// again, and adds to the fingers those it caught up on.
 	void write(@NonNull FrameInputs in, int run) {
+		in.add(caught);
 		in.time = time;
 		in.runtime = runtime;
 		in.timeDelta = timeDelta;

@@ -225,4 +225,17 @@
 	<string name="git_line">рядок %1$d: %2$s</string>
 	<string name="git_reading">Читаю %s…</string>
 	<string name="git_show">Показати зміни</string>
+	<string name="git_commits_more">Коміти…</string>
+	<string name="git_commits">Коміти</string>
+	<string name="git_commits_of">%1$s, %2$s</string>
+	<string name="git_not_pushed_mark">не надіслано</string>
+	<string name="git_no_commit">Комітів ще немає</string>
+	<string name="git_older_missing">Старіших комітів на цьому телефоні немає</string>
+	<string name="git_no_files">Жоден файл не змінено</string>
+	<string name="git_today">сьогодні, %s</string>
+	<string name="git_yesterday">учора, %s</string>
+	<string name="git_changed_in">змінено в «%s»</string>
+	<string name="git_new_in">новий у «%s»</string>
+	<string name="git_deleted_in">видалено в «%s»</string>
+	<string name="git_renamed_in">перейменовано в «%s»</string>
 </resources>

@@ -926,6 +926,10 @@ public final class ShaderEngine {
 		if (renderSizeChanged) {
 			// What the finger went down on is elsewhere now.
 			inputs.cancelTap();
+			if (!goesOn) {
+				// Nor is a lifted finger where it was.
+				inputs.release();
+			}
 			thumbnails.onFramesLost();
 			timer.restart();
 			if (build != null && !build.staysKept()) {
@@ -1009,7 +1013,7 @@ public final class ShaderEngine {
 				!renderPipeline.hasSurfaceProgram() ||
 				!build.hasTargets()) {
 			asking = false;
-			inputs.cancelTap();
+			inputs.release();
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			if (watching.get() == null) {
 				stopWatching();
@@ -1225,12 +1229,13 @@ public final class ShaderEngine {
 		var pacer = this.pacer;
 		if (rests && !paused && pacer != null) {
 			// Once more where this frame is not the whole answer: to settle,
-			// for a pass that was not due, and as mouse.w is positive only
-			// in the frame a touch began in.
+			// for a pass that was not due, as mouse.w is positive only in
+			// the frame a touch began in, and a lifted finger is in one.
 			// And until it is known what the passes take, or that the
 			// GPU cannot tell.
 			boolean again = first || build.holds() ||
-					frame.touchBegan && reads.contains(Change.TOUCH);
+					(frame.touchBegan || frame.lifted > 0) &&
+							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
 			long next = Math.min(nextLook(build),
 					Change.next(reads, now, frame.time, wall, speed));
@@ -1466,7 +1471,7 @@ public final class ShaderEngine {
 		inputs.setPaused(true, host.nanoTime());
 		wasPaused = true;
 		asking = false;
-		inputs.cancelTap();
+		inputs.release();
 	}
 
 	// GL thread, before the first frame after onHidden(). The host may have
@@ -1544,19 +1549,16 @@ public final class ShaderEngine {
 	}
 
 	public void pointer(@NonNull Touch touch) {
-		post(touch, false);
-	}
-
-	// Any thread. The lift of a touch that was handed on only as it
-	// lifted: a frame still sees its finger.
-	public void lifted(@NonNull Touch touch) {
-		post(touch, true);
-	}
-
-	private void post(@NonNull Touch touch, boolean late) {
 		// A picture that stands does not see a touch, so it asks nothing.
 		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
-				framed, late);
+				framed);
+		// Also a wallpaper that stands draws none, unless it rests.
+		if (paused || hidden || stands && !rests() ||
+				!asking && !reads.contains(Change.TOUCH)) {
+			// No frame comes for it: what another shader, or this one
+			// played again, draws later has no tap of long ago.
+			inputs.release();
+		}
 		changed(Change.TOUCH);
 		if (waits) {
 			// Also where nothing else would draw the frame.
@@ -1576,11 +1578,10 @@ public final class ShaderEngine {
 		return tapSlop > 0 && passes.remembers();
 	}
 
-	// GL thread, after a frame was drawn with the finger of a tap still
-	// down: reads what se ask says of that place, once, and lets it go.
+	// GL thread, after the frame that has the finger of a tap where it
+	// left: reads what se ask says of that place, once.
 	private void answerTap(@NonNull PlanRuntime build, int revision,
 			@NonNull FrameInputs frame) {
-		inputs.release(frame.touches);
 		// The frame without it.
 		requestRender();
 		var listener = this.listener;
@@ -2166,7 +2167,7 @@ public final class ShaderEngine {
 			making = null;
 		}
 		asking = false;
-		inputs.cancelTap();
+		inputs.release();
 		shaders.contextLost();
 		took = false;
 		captured = null;
