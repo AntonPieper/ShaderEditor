@@ -190,6 +190,26 @@ public final class Catalog {
 	}
 
 	/**
+	 * Somebody searches: with a connection the site is asked for the list
+	 * as when they go into Community, so only where there is none or it is
+	 * old, and once for an opening of the drawer. Nothing that stands
+	 * changes.
+	 */
+	public void search() {
+		read(() -> {
+			if (connection.isThere()) {
+				entered = true;
+				ask();
+			}
+		});
+	}
+
+	/** Another one whenever the list was read anew; null before. */
+	public Object list() {
+		return all;
+	}
+
+	/**
 	 * Somebody asks for it anew: the site is asked at once, and what it
 	 * answers stands, new ones and updates with it.
 	 */

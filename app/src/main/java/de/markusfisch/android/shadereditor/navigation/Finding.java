@@ -226,6 +226,16 @@ public final class Finding {
 		}
 	}
 
+	/** Forgets the shaders of somebody else beside root, to take them anew. */
+	public void forgetOthers(Root root) {
+		for (int i = found.size() - 1; i >= 0; --i) {
+			Found entry = found.get(i);
+			if (entry.other != null && entry.root.key().equals(root.key())) {
+				found.remove(i);
+			}
+		}
+	}
+
 	/**
 	 * Takes what folders of root are called, by their paths.
 	 */
