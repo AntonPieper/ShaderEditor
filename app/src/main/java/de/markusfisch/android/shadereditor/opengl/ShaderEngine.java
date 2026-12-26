@@ -926,6 +926,10 @@ public final class ShaderEngine {
 		if (renderSizeChanged) {
 			// What the finger went down on is elsewhere now.
 			inputs.cancelTap();
+			if (!goesOn) {
+				// Nor is a lifted finger where it was.
+				inputs.release();
+			}
 			thumbnails.onFramesLost();
 			timer.restart();
 			if (build != null && !build.staysKept()) {
@@ -1549,7 +1553,7 @@ public final class ShaderEngine {
 		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
 				framed);
 		// Also a wallpaper that stands draws none, unless it rests.
-		if (paused || stands && !rests() ||
+		if (paused || hidden || stands && !rests() ||
 				!asking && !reads.contains(Change.TOUCH)) {
 			// No frame comes for it: what another shader, or this one
 			// played again, draws later has no tap of long ago.

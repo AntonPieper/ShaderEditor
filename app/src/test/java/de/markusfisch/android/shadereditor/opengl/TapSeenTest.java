@@ -125,6 +125,25 @@ public class TapSeenTest extends StateFixture {
 		assertFingers("main");
 	}
 
+	@Test
+	public void aLiftAfterTheViewWasHiddenIsNotKept() {
+		show(shader(""), 2);
+		down(2, 1);
+		pause();
+		engine.pointer(one(Touch.UP, 2, 1));
+		resume();
+		assertFingers("main");
+	}
+
+	@Test
+	public void aResizeDropsTheTapThatWasElsewhere() {
+		show(shader(""), 2);
+		tap(2, 1);
+		engine.onSurfaceChanged(4, 8);
+		frame();
+		assertFingers("main");
+	}
+
 	// As on a low battery: it is not drawn for a touch.
 	@Test
 	public void aWallpaperThatStandsKeepsNoTap() {
