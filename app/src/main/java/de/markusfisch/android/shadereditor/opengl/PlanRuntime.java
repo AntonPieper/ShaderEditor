@@ -671,6 +671,26 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return quality;
 	}
 
+	// At each input that reads what the phone plays, for a host that
+	// cannot give it: it reads silence there.
+	@NonNull
+	List<ProjectDiagnostic> withoutPlayback() {
+		var found = new ArrayList<ProjectDiagnostic>();
+		for (var linked : passes) {
+			for (var binding : linked.bindings.sounds) {
+				if (HostDirective.PLAYBACK.equals(
+						binding.input().source().word())) {
+					found.add(new ProjectDiagnostic(
+							ProjectDiagnostic.Severity.WARNING,
+							Said.of(Said.Kind.PLAYBACK_NOT_HERE,
+									binding.input().uniform()),
+							binding.input().file(), binding.input().line()));
+				}
+			}
+		}
+		return found;
+	}
+
 	// Whether a pass reads the shader's own sound.
 	boolean readsOwnSound() {
 		return sounds.containsKey(HostDirective.SOUND);
@@ -1394,6 +1414,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		// Once for the frame, whatever passes read them, an initial shader
 		// too.
 		update(HostDirective.MICROPHONE, builtins.microphone());
+		update(HostDirective.PLAYBACK, builtins.playback());
 		update(HostDirective.SOUND, own);
 		if (reset) {
 			reset = false;
@@ -1787,6 +1808,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			boolean paused) {
 		var pasts = Objects.requireNonNull(state.pasts());
 		update(HostDirective.MICROPHONE, builtins.microphone());
+		update(HostDirective.PLAYBACK, builtins.playback());
 		update(HostDirective.SOUND, own);
 		initialize(pipeline, builtins, frame);
 		var passes = new HashMap<ProjectPath, Integer>();

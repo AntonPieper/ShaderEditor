@@ -56,12 +56,23 @@ public record Description(String line, boolean more, List<String> comments,
 			}
 		}
 		comments = kept;
+		// Where the comments are but tags, what else there is says more.
+		List<String> said = new ArrayList<>();
+		for (String comment : comments) {
+			if (!isTags(comment)) {
+				said.add(comment);
+			}
+		}
 		if (isSaid(own)) {
-			return new Description(cut(own), !comments.isEmpty(), comments,
+			// Tags alone are not more to read.
+			return new Description(cut(own), !said.isEmpty(), comments,
 					cut, null);
 		}
-		if (!comments.isEmpty()) {
-			return ofComments(comments, cut, readme);
+		boolean nothingElse = !isSaid(listed) &&
+				(text == null || Readme.intro(text) == null);
+		if (!comments.isEmpty() && (!said.isEmpty() || nothingElse)) {
+			return ofComments(said.isEmpty() ? comments : said, cut, readme,
+					comments);
 		}
 		String intro = text != null ? Readme.intro(text) : null;
 		if (intro != null) {
@@ -111,7 +122,7 @@ public record Description(String line, boolean more, List<String> comments,
 	// one. Its title is not more than the line: the sheet shows it, and
 	// nothing else says more.
 	private static Description ofComments(List<String> comments,
-			boolean cut, String readme) {
+			boolean cut, String readme, List<String> all) {
 		String first = comments.get(0);
 		boolean longer = first.length() > LOOKED;
 		List<MarkdownRender.Block> blocks = DocComment.blocks(
@@ -120,7 +131,7 @@ public record Description(String line, boolean more, List<String> comments,
 		String line = lead < 0
 				? ""
 				: Readme.words(blocks.get(lead).text());
-		boolean more = readme != null || comments.size() > 1 || lead < 0 ||
+		boolean more = readme != null || all.size() > 1 || lead < 0 ||
 				longer || cut || line.length() > MOST ||
 				// The line is plain: its link is followed in the sheet.
 				lead >= 0 && hasLink(blocks.get(lead));
@@ -128,7 +139,20 @@ public record Description(String line, boolean more, List<String> comments,
 			more = i != lead && blocks.get(i).kind() !=
 					MarkdownRender.Kind.HEADING;
 		}
-		return new Description(cut(line), more, comments, cut, readme);
+		return new Description(cut(line), more, all, cut, readme);
+	}
+
+	// Whether there is nothing in the comment but lines of #words.
+	private static boolean isTags(String comment) {
+		List<MarkdownRender.Block> blocks = DocComment.blocks(comment.length()
+				> LOOKED ? head(comment, LOOKED) : comment, BESIDE);
+		for (MarkdownRender.Block block : blocks) {
+			String words = Readme.words(block.text());
+			if (!words.isEmpty() && !Tags.isLine(words)) {
+				return false;
+			}
+		}
+		return !blocks.isEmpty();
 	}
 
 	private static boolean hasLink(MarkdownRender.Block block) {
@@ -153,7 +177,8 @@ public record Description(String line, boolean more, List<String> comments,
 					kind == MarkdownRender.Kind.PICTURE) {
 				continue;
 			}
-			if (kind == MarkdownRender.Kind.PARAGRAPH) {
+			if (kind == MarkdownRender.Kind.PARAGRAPH &&
+					!Tags.isLine(Readme.words(block.text()))) {
 				return i;
 			}
 			if (kind == MarkdownRender.Kind.HEADING) {

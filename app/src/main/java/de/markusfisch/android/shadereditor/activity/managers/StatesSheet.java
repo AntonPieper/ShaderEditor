@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,23 +20,32 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.button.MaterialButton;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.widget.ButtonRow;
 
 /**
  * The saved states of a shader in a sheet, by their pictures: a tap opens
- * one. Pictures are read as their tiles come into view, so that hundreds
- * open as fast as three.
+ * one, and holding one offers what can be done with it. Above them can
+ * stand what is done with the one that runs. Pictures are read as their
+ * tiles come into view, so that hundreds open as fast as three.
  */
 final class StatesSheet {
 	/** when is null where it is not known; picture is read off the main
-	 *  thread. */
+	 *  thread; held is empty where holding offers nothing. */
 	record Tile(@NonNull String name, @Nullable String when,
-			@NonNull Supplier<byte[]> picture, @NonNull Runnable open) {
+			@NonNull Supplier<byte[]> picture, @NonNull Runnable open,
+			boolean marked, @NonNull List<List<Act>> held) {
+		Tile(@NonNull String name, @Nullable String when,
+				@NonNull Supplier<byte[]> picture, @NonNull Runnable open) {
+			this(name, when, picture, open, false, List.of());
+		}
 	}
 
 	private static final class Holder extends RecyclerView.ViewHolder {
@@ -57,8 +67,32 @@ final class StatesSheet {
 	@NonNull
 	static BottomSheetDialog show(@NonNull Context context,
 			@NonNull List<Tile> tiles) {
+		return show(context, context.getString(R.string.nav_open), List.of(),
+				tiles);
+	}
+
+	@NonNull
+	static BottomSheetDialog show(@NonNull Context context,
+			@NonNull CharSequence title, @NonNull List<Act> buttons,
+			@NonNull List<Tile> tiles) {
 		var dialog = new BottomSheetDialog(context);
 		dialog.setContentView(R.layout.sheet_states);
+		((TextView) dialog.findViewById(R.id.states_title)).setText(title);
+		ViewGroup row = dialog.findViewById(R.id.states_buttons);
+		// ButtonRow stacks them where their words do not fit side by side.
+		((ButtonRow) row).setGravity(Gravity.CENTER);
+		row.setVisibility(buttons.isEmpty() ? View.GONE : View.VISIBLE);
+		for (Act act : buttons) {
+			var button = (MaterialButton) LayoutInflater.from(row.getContext())
+					.inflate(R.layout.sheet_states_button, row, false);
+			button.setText(act.title());
+			button.setIconResource(act.icon());
+			button.setOnClickListener(v -> {
+				dialog.dismiss();
+				act.run().run();
+			});
+			row.addView(button);
+		}
 		RecyclerView list = dialog.findViewById(R.id.states);
 		ExecutorService reader = Executors.newSingleThreadExecutor();
 		var metrics = context.getResources().getDisplayMetrics();
@@ -75,16 +109,44 @@ final class StatesSheet {
 		list.setAdapter(adapter(tiles, reader, tile -> {
 			dialog.dismiss();
 			tile.open().run();
-		}));
+		}, dialog));
 		dialog.setOnDismissListener(d -> reader.shutdownNow());
 		dialog.show();
 		return dialog;
 	}
 
+	// The tiles read their pictures again: one came after the sheet.
+	static void refresh(@NonNull BottomSheetDialog dialog) {
+		RecyclerView list = dialog.findViewById(R.id.states);
+		if (list != null && list.getAdapter() != null) {
+			list.getAdapter().notifyDataSetChanged();
+		}
+	}
+
+	// Choosing one closes the sheet, which is built from what was.
+	@NonNull
+	private static List<List<Act>> closing(@NonNull BottomSheetDialog dialog,
+			@NonNull List<List<Act>> groups) {
+		List<List<Act>> closing = new ArrayList<>();
+		for (List<Act> group : groups) {
+			List<Act> acts = new ArrayList<>();
+			for (Act act : group) {
+				acts.add(new Act(act.title(), act.icon(), act.value(),
+						act.danger(), () -> {
+					dialog.dismiss();
+					act.run().run();
+				}));
+			}
+			closing.add(acts);
+		}
+		return closing;
+	}
+
 	@NonNull
 	private static RecyclerView.Adapter<Holder> adapter(
 			@NonNull List<Tile> tiles, @NonNull ExecutorService reader,
-			@NonNull Consumer<Tile> tapped) {
+			@NonNull Consumer<Tile> tapped,
+			@NonNull BottomSheetDialog dialog) {
 		var main = new Handler(Looper.getMainLooper());
 		return new RecyclerView.Adapter<>() {
 			@NonNull
@@ -104,6 +166,15 @@ final class StatesSheet {
 				holder.when.setVisibility(tile.when() != null
 						? View.VISIBLE : View.GONE);
 				holder.itemView.setOnClickListener(v -> tapped.accept(tile));
+				holder.itemView.setBackgroundResource(tile.marked()
+						? R.drawable.state_running : 0);
+				holder.itemView.setSelected(tile.marked());
+				holder.itemView.setOnLongClickListener(tile.held().isEmpty()
+						? null : v -> {
+							ActMenu.show(v, closing(dialog, tile.held()));
+							return true;
+						});
+				holder.itemView.setLongClickable(!tile.held().isEmpty());
 				holder.picture.setImageDrawable(null);
 				if (reader.isShutdown()) {
 					return;

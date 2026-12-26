@@ -314,6 +314,7 @@ public final class OpenProject {
 	private final Set<ProjectPath> recent = new LinkedHashSet<>();
 	// Where each file was left, also while its document is not in memory.
 	private OpenedFiles openedFiles = new OpenedFiles();
+	private ChosenLanguages languages = new ChosenLanguages();
 	private final String id;
 	private final String name;
 	private final String location;
@@ -510,6 +511,8 @@ public final class OpenProject {
 				project.openedFiles.version());
 		project.running = project.findRunning(Map.of(),
 				project.journaled(), null, null);
+		project.languages = ChosenLanguages.read(sessions.languages(id));
+		project.languages.retain(project.shown, project.running);
 		return project;
 	}
 
@@ -542,6 +545,10 @@ public final class OpenProject {
 		OpenedFiles opened = OpenedFiles.read(sessions.opened(id));
 		if (opened.follow(move)) {
 			sessions.setOpened(id, opened.encode());
+		}
+		ChosenLanguages said = ChosenLanguages.read(sessions.languages(id));
+		if (said.follow(move)) {
+			sessions.setLanguages(id, said.encode());
 		}
 	}
 
@@ -842,7 +849,10 @@ public final class OpenProject {
 	// that may be shaders, once they are listed.
 	public Syntax syntax(ProjectPath path) {
 		if (lone != null || !ProjectManifest.FILE.equals(path)) {
-			return EditorLanguage.syntax(ShaderLanguage.of(path.toString()));
+			return EditorLanguage.syntax(language(path));
+		}
+		if (language(path) != ShaderLanguage.JSON) {
+			return EditorLanguage.syntax(language(path));
 		}
 		ManifestSyntax syntax = new ManifestSyntax();
 		worker.execute(() -> {
@@ -1006,6 +1016,107 @@ public final class OpenProject {
 		});
 	}
 
+	/**
+	 * What the file at path is now: what was said of it, else GLSL where it
+	 * runs or the last build compiled it, else by its ending.
+	 */
+	public ShaderLanguage language(ProjectPath path) {
+		ShaderLanguage said = languages.get(path);
+		if (said != null) {
+			return said;
+		}
+		ShaderLanguage named = ShaderLanguage.shown(path.getFileName());
+		// A file opened by itself runs whatever it is: that makes no shader
+		// of a Markdown or JSON file.
+		if (path.equals(running) && named != ShaderLanguage.UNSUPPORTED &&
+				(lone == null || named != ShaderLanguage.MARKDOWN &&
+						named != ShaderLanguage.JSON)) {
+			return ShaderLanguage.GLSL;
+		}
+		// What runs is decided above, not by its own build.
+		FileRole.Kind kind = path.equals(running) ? null : readAs(path);
+		if (kind == FileRole.Kind.TEXT) {
+			return ShaderLanguage.TEXT;
+		}
+		return kind != null && kind != FileRole.Kind.TEXTURE
+				? ShaderLanguage.GLSL : named;
+	}
+
+	/**
+	 * Whether what is typed in the file at path can change the picture: by
+	 * its language, or since the running shader reads it as text.
+	 */
+	public boolean changesPicture(ProjectPath path) {
+		ShaderLanguage is = language(path);
+		return is.changesPicture() || is == ShaderLanguage.TEXT &&
+				readAs(path) == FileRole.Kind.TEXT;
+	}
+
+	// What the file at path is to the running shader, or null. A build of
+	// what ran before says nothing of what runs now.
+	private FileRole.Kind readAs(ProjectPath path) {
+		if (running != null && running.equals(usedFor)) {
+			for (Used one : used) {
+				if (one.path().equals(path) && one.role() != null) {
+					return one.role().kind();
+				}
+			}
+		}
+		return null;
+	}
+
+	/** What was said of the file at path, or null. */
+	public ShaderLanguage chosenLanguage(ProjectPath path) {
+		return languages.get(path);
+	}
+
+	/**
+	 * Take the file at path as language while it is in the editor or runs.
+	 * Nothing is run by it.
+	 */
+	public void chooseLanguage(ProjectPath path, ShaderLanguage language) {
+		if (languages.put(path, language)) {
+			keepLanguages();
+			changed();
+			reading.run();
+		}
+	}
+
+	/**
+	 * Whether Run this file is offered for the file at path: not while it
+	 * runs, always for a shader's ending, else where it is GLSL.
+	 */
+	public boolean offersRun(ProjectPath path) {
+		ShaderLanguage listed = ShaderLanguage.listed(path.getFileName());
+		return !path.equals(running) &&
+				listed != ShaderLanguage.UNSUPPORTED &&
+				(listed == ShaderLanguage.GLSL ||
+						language(path) == ShaderLanguage.GLSL);
+	}
+
+	/**
+	 * The editor turns to another project or item: of the file shown,
+	 * what was said holds only if it runs.
+	 */
+	public void leftEditor() {
+		// A file opened by itself runs only while it is open.
+		if (languages.retain(null, lone == null ? running : null)) {
+			keepLanguages();
+		}
+	}
+
+	// What is neither shown nor running anymore counts by its ending again.
+	private void dropLanguages() {
+		if (languages.retain(shown, running)) {
+			keepLanguages();
+		}
+	}
+
+	private void keepLanguages() {
+		byte[] bytes = languages.encode();
+		worker.execute(() -> sessions.setLanguages(id, bytes));
+	}
+
 	// After opening, the file shown last.
 	public ProjectPath shown() {
 		return shown;
@@ -1020,6 +1131,7 @@ public final class OpenProject {
 			reading = () -> {
 			};
 			included = IncludedNames.NONE;
+			dropLanguages();
 			persist();
 		}
 		if (loaded(path) != null) {
@@ -2361,6 +2473,7 @@ public final class OpenProject {
 			chosen = null;
 		}
 		openedFiles.follow(move);
+		languages.follow(move);
 		++generation;
 		worker.execute(() -> follow(sessions, id, move));
 		Deleted deleted = new Deleted(move.from(), undo);
@@ -2499,6 +2612,7 @@ public final class OpenProject {
 		++generation;
 		// Behind what was written to them meanwhile.
 		openedFiles.follow(move);
+		languages.follow(move);
 		texts.follow(move);
 		worker.execute(() -> follow(sessions, id, move));
 		Renamed renamed = new Renamed(move.from(), move.to());
@@ -2540,6 +2654,7 @@ public final class OpenProject {
 	// Also after reopening, until another file is chosen.
 	public void runThisFile(ProjectPath path) {
 		running = chosen = path;
+		dropLanguages();
 		++choice;
 		++generation;
 		++reruns;
@@ -3559,8 +3674,7 @@ public final class OpenProject {
 			public void read(Runnable heard) {
 				// Only GLSL names what other files declare.
 				reading = asked = () -> {
-					if (ShaderLanguage.of(path().toString()) ==
-							ShaderLanguage.GLSL) {
+					if (language(path()) == ShaderLanguage.GLSL) {
 						OpenProject.this.read(path(), builtins, heard);
 					}
 				};
@@ -3700,12 +3814,23 @@ public final class OpenProject {
 		return record.runs;
 	}
 
+	// As a tap decides it, see ShaderLanguage.tapRule.
+	static boolean opensRunning(ProjectPath path, Text text) {
+		try {
+			return EditorLanguage.runsTapped(path.getFileName(), text);
+		} catch (OutOfMemoryError e) {
+			return true;
+		}
+	}
+
 	// Of a text this device has not the memory to look through, a build
 	// tells more.
 	static Runs runs(ProjectPath path, Text text) {
 		try {
-			return EditorLanguage.runnable(ShaderLanguage.of(
-					path.toString()), text) ? Runs.YES : Runs.NO;
+			return ShaderLanguage.of(path.toString()) !=
+					ShaderLanguage.UNSUPPORTED &&
+					EditorLanguage.runnable(ShaderLanguage.GLSL, text)
+					? Runs.YES : Runs.NO;
 		} catch (OutOfMemoryError e) {
 			return Runs.YES;
 		}
@@ -4268,6 +4393,7 @@ public final class OpenProject {
 				}
 				if (!Objects.equals(found, running)) {
 					running = found;
+					dropLanguages();
 					++this.choice;
 					++this.generation;
 					++this.reruns;

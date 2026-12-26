@@ -176,7 +176,7 @@ final class Describing {
 			}
 		}
 		Document document = file.getProject().document(path);
-		if (document == null || ShaderLanguage.of(path.getFileName()) !=
+		if (document == null || file.getProject().language(path) !=
 				ShaderLanguage.GLSL) {
 			return;
 		}
@@ -361,7 +361,7 @@ final class Describing {
 	boolean offersDescribing() {
 		Of of = host.described();
 		return of != null && !of.file().isReadOnly() &&
-				ShaderLanguage.of(of.file().getPath().getFileName()) ==
+				of.file().getProject().language(of.file().getPath()) ==
 						ShaderLanguage.GLSL;
 	}
 

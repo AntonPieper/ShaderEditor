@@ -11,6 +11,7 @@ import android.widget.EditText;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,8 +34,12 @@ import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.TagWords;
+import de.markusfisch.android.shadereditor.navigation.Tags;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
@@ -63,6 +68,10 @@ final class GoToFile {
 	// So many rows of a library's other copies are shown at once, and so
 	// many more each time, so that what stands below stays near.
 	private static final int COPIES = 20;
+	// So much of a file is read for its tags, and so many files are told
+	// of at once.
+	private static final int TAGGED = 256 * 1024;
+	private static final int BATCH = 500;
 
 	// One reading of the folders, and the projects it holds open.
 	private static final class Walk {
@@ -391,7 +400,7 @@ final class GoToFile {
 	}
 
 	private void begin() {
-		walk = new Walk(new Finding(new Finding.Words(
+		Finding finding = new Finding(new Finding.Words(
 				context.getString(R.string.nav_my_shaders),
 				context.getString(R.string.nav_examples),
 				context.getString(R.string.nav_community),
@@ -401,7 +410,9 @@ final class GoToFile {
 				shaders -> context.getResources().getQuantityString(
 						R.plurals.nav_search_copies, shaders, shaders),
 				shaders -> context.getResources().getQuantityString(
-						R.plurals.nav_search_differ, shaders, shaders))));
+						R.plurals.nav_search_differ, shaders, shaders)));
+		finding.speak(TagWords.language(Locale.getDefault()));
+		walk = new Walk(finding);
 		mount();
 	}
 
@@ -455,9 +466,10 @@ final class GoToFile {
 					FolderSource.used(project));
 			// What the drawer read already, taken here: Kept is the main
 			// thread's. It counts, as what a walk reads does.
-			List<OpenProject.Item> kept = Kept.of(id).items;
-			Map<String, String> known = Kept.of(id).called;
-			Map<String, Kept.Named> named = Kept.of(id).named;
+			Kept place = Kept.of(id);
+			List<OpenProject.Item> kept = place.items;
+			Map<String, String> known = place.called;
+			Map<String, Kept.Named> named = place.named;
 			// The drawer does not read through a provider of the system.
 			boolean reads = !(project.files() instanceof SafProjectFiles);
 			if (kept != null) {
@@ -515,12 +527,109 @@ final class GoToFile {
 						ask();
 					});
 				}
+				tags(walk, root, project, items, reads, place);
 				handler.post(() -> {
 					--walk.reading;
 					walk.cut = walk.read.get() > MOST;
 					ask();
 				});
 			});
+		});
+	}
+
+	// Reads the shader files among items for their tags, off the main
+	// thread. A folder of Android's dialog is read slowly, which reads is
+	// false for: there only the shaders in the folder shown are. What
+	// place keeps of a file that is listed as it was is not read again.
+	private void tags(@NonNull Walk walk, @NonNull Finding.Root root,
+			@NonNull OpenProject project,
+			@NonNull List<OpenProject.Item> items, boolean reads,
+			@NonNull Kept place) {
+		String here = root.here();
+		if (!reads && here == null) {
+			return;
+		}
+		Set<String> shaderFolders = new HashSet<>();
+		if (!reads) {
+			for (OpenProject.Item item : items) {
+				if (item.path().getFileName().equals(
+						ProjectManifest.MAIN.toString())) {
+					shaderFolders.add(item.path().getFolder());
+				}
+			}
+		}
+		// It keeps what it listed: else every file lists its folders again.
+		ProjectStore files = project.files().walk();
+		Map<String, Set<String>> batch = new HashMap<>();
+		// Most shaders have the same few.
+		Map<Set<String>, Set<String>> same = new HashMap<>();
+		for (OpenProject.Item item : items) {
+			if (walk.stopped) {
+				return;
+			}
+			String path = item.path().toString();
+			if (item.folder() || !Tags.reads(path) ||
+					!reads && !isShown(item.path(), here, shaderFolders)) {
+				continue;
+			}
+			// Saved since it was listed: neither its size nor what is kept
+			// is right.
+			boolean saved = place.touched.containsKey(path);
+			Kept.Tagged known = place.tagged.get(path);
+			if (saved || known == null || !known.file().equals(item)) {
+				byte[] text = files.head(item.path(),
+						!saved && item.size() >= 0
+								? (int) Math.min(item.size(), TAGGED)
+								: TAGGED);
+				if (text == null) {
+					continue;
+				}
+				Set<String> words = Tags.of(new String(text,
+						StandardCharsets.UTF_8));
+				Set<String> one = same.get(words);
+				if (one == null) {
+					same.put(words, words);
+					one = words;
+				}
+				known = new Kept.Tagged(item, one);
+				// Without a time only the app's own examples stay as they are.
+				if (!saved && (root.explore() ||
+						item.modified() != ProjectStore.UNKNOWN)) {
+					place.tagged.put(path, known);
+				}
+			}
+			if (known.words().isEmpty()) {
+				continue;
+			}
+			batch.put(path, known.words());
+			if (batch.size() == BATCH) {
+				tell(walk, root, batch);
+				batch = new HashMap<>();
+			}
+		}
+		if (!batch.isEmpty()) {
+			tell(walk, root, batch);
+		}
+	}
+
+	// Whether the shader the file at path is part of stands in the folder
+	// at here: the file itself, or a folder with a main.frag.
+	static boolean isShown(@NonNull ProjectPath path,
+			@NonNull String here, @NonNull Set<String> shaderFolders) {
+		String folder = path.getFolder();
+		if (folder.equals(here)) {
+			return true;
+		}
+		int slash = folder.lastIndexOf('/');
+		return shaderFolders.contains(folder) &&
+				folder.substring(0, Math.max(0, slash)).equals(here);
+	}
+
+	private void tell(@NonNull Walk walk, @NonNull Finding.Root root,
+			@NonNull Map<String, Set<String>> files) {
+		handler.post(() -> {
+			walk.found.add(() -> walk.finding.tag(root, files));
+			ask();
 		});
 	}
 

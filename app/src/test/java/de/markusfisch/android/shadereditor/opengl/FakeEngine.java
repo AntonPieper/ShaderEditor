@@ -42,6 +42,8 @@ final class FakeEngine {
 		this(device, preparation, formats, tunings, UniformSourcesTest.HOST);
 	}
 
+	final UniformSources sources;
+
 	// With the host whose sources the shaders read.
 	FakeEngine(@NonNull FakeGlDevice device,
 			@NonNull Preparation preparation,
@@ -49,6 +51,7 @@ final class FakeEngine {
 			@NonNull List<Tuning> tunings,
 			@NonNull EngineHost host) {
 		this.device = device;
+		sources = new UniformSources(host);
 		pipeline = new ShaderRenderPipeline(device, ThumbnailCut.WIDTH);
 		pipeline.createContextResources();
 		runtime = PlanRuntime.link(device,
@@ -58,8 +61,7 @@ final class FakeEngine {
 			runtime.loadTextures(null);
 			runtime.upload(diagnostics);
 			runtime.begin();
-			builtins = new ActiveBuiltins(device, runtime,
-					new UniformSources(host));
+			builtins = new ActiveBuiltins(device, runtime, sources);
 		}
 	}
 
@@ -126,7 +128,8 @@ final class FakeEngine {
 		}
 		var stretched = new ArrayList<FakeGlDevice.Draw>();
 		for (var draw : device.draws) {
-			if (draw.target() != 0 && !passes.contains(draw.program())) {
+			if (draw.target() != 0 && !passes.contains(draw.program()) &&
+					!device.compares(draw)) {
 				stretched.add(draw);
 			}
 		}

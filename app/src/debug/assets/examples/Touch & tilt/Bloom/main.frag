@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #night #light #glow #blur
+
 // Bloom: a screen cannot be brighter than white, but light that spills
 // over its surroundings looks as if it were. Five small steps, each a
 // file that draws into a picture of its own:

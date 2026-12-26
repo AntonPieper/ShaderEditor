@@ -6,6 +6,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #cellular-automaton #game
+
 // Conway's Game of Life in two passes. life.frag keeps the board: one
 // pixel per cell, and it reads its own picture of the frame before to
 // compute the next generation. This file only draws that board, large

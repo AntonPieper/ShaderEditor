@@ -83,10 +83,11 @@ public final class Library {
 	}
 
 	/**
-	 * The files of the library and its folders that start a shader, last
-	 * changed first, each by its path from the root: GLSL with a
-	 * {@code main} or {@code mainImage}, so no picture, no text that is only
-	 * included and no file of another language. A file read by a pass is
+	 * The files of the library and its folders that a tap would run, last
+	 * changed first, each by its path from the root: a .frag, .fs or .fsh,
+	 * and a .glsl or unlisted file with a {@code main} or {@code mainImage},
+	 * so no picture, no text that is only included and no file of another
+	 * language. A file read by a pass is
 	 * not told from one that runs of its own here. No dot names, and no
 	 * links, as in every project. Off the main thread.
 	 */
@@ -114,8 +115,8 @@ public final class Library {
 				continue;
 			} else if (file.isDirectory()) {
 				collect(file, prefix + name + "/", found);
-			} else if (file.isFile() && ShaderLanguage.of(name) ==
-					ShaderLanguage.GLSL && starts(file)) {
+			} else if (file.isFile() && ShaderLanguage.tapRule(name) !=
+					ShaderLanguage.TapRule.OPENS && starts(file)) {
 				found.add(new RootFile(prefix + name, file.lastModified()));
 			}
 		}
@@ -132,8 +133,8 @@ public final class Library {
 				return false;
 			}
 			String text = SourceText.decode(bytes);
-			return text != null && EditorLanguage.runnable(
-					ShaderLanguage.GLSL, Text.of(text));
+			return text != null && EditorLanguage.runsTapped(file.getName(),
+					Text.of(text));
 		} catch (IOException e) {
 			return false;
 		} catch (OutOfMemoryError e) {

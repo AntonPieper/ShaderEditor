@@ -82,6 +82,7 @@ public final class ProjectSessions {
 	private static final String DRAFTS = "drafts";
 	private static final String HISTORY = "history";
 	private static final String RUNNING = "running";
+	private static final String LANGUAGES = "languages";
 	private static final String SHOWN = "shown";
 	private static final String OPENED = "opened";
 	private static final String RECENT = "recent";
@@ -295,7 +296,20 @@ public final class ProjectSessions {
 	// The files opened and their places, as OpenedFiles writes them, or
 	// null.
 	byte[] opened(String id) {
-		File file = file(id, OPENED);
+		return small(id, OPENED);
+	}
+
+	// What was said about files in place of their endings, or null.
+	byte[] languages(String id) {
+		return small(id, LANGUAGES);
+	}
+
+	boolean setLanguages(String id, byte[] bytes) {
+		return put(id, LANGUAGES, bytes);
+	}
+
+	private byte[] small(String id, String name) {
+		File file = file(id, name);
 		if (file == null || !disk.isFile(file)) {
 			return null;
 		}
@@ -309,9 +323,13 @@ public final class ProjectSessions {
 	}
 
 	boolean setOpened(String id, byte[] bytes) {
+		return put(id, OPENED, bytes);
+	}
+
+	private boolean put(String id, String name, byte[] bytes) {
 		File dir = file(id, null);
 		return dir != null && locator(id) != null &&
-				replace(dir, OPENED, bytes);
+				replace(dir, name, bytes);
 	}
 
 	// From its journal, without reading their text.

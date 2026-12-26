@@ -2,19 +2,16 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
-
-import de.markusfisch.android.shadereditor.project.OpenProject;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 public class FileActionsTest {
+	private static final FileActions.Runs ALL = (key, name) -> true;
 	private static final Level ROOT = Level.root("k");
 	private static final List<Row> ROWS = new Reading(Reading.Phase.LISTED,
 			List.of(new Reading.Entry("lib", true),
@@ -25,25 +22,22 @@ public class FileActionsTest {
 
 	@Test
 	public void aShaderFileThatDoesNotRunCanBeRun() {
-		List<Row> rows = FileActions.of(ROWS, null, Map.of(), true, false);
+		List<Row> rows = FileActions.of(ROWS, null, ALL, true, false);
 		assertEquals(EnumSet.of(Row.Action.RUN, Row.Action.RENAME,
 				Row.Action.SAVE_COPY, Row.Action.DELETE), rows.get(1).actions());
 		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.SAVE_COPY,
 				Row.Action.DELETE), rows.get(2).actions());
 		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.SAVE_COPY,
-				Row.Action.DELETE), FileActions.of(ROWS, "main.frag", Map.of(), true, false)
+				Row.Action.DELETE), FileActions.of(ROWS, "main.frag", ALL, true, false)
 				.get(1).actions());
 	}
 
 	@Test
-	public void aFileKnownToDefineNoMainIsNotOfferedToRun() {
+	public void aFileNotOfferedHasNoRun() {
 		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.SAVE_COPY,
 				Row.Action.DELETE), FileActions.of(ROWS, null,
-				Map.of("main.frag", OpenProject.Runs.NO), true, false).get(1)
+				(key, name) -> !name.equals("main.frag"), true, false).get(1)
 				.actions());
-		assertTrue(FileActions.offersRun(false, OpenProject.Runs.UNKNOWN));
-		assertTrue(FileActions.offersRun(false, OpenProject.Runs.YES));
-		assertFalse(FileActions.offersRun(true, OpenProject.Runs.YES));
 	}
 
 	// Also while what it holds is not read, as through a provider of the
@@ -61,7 +55,7 @@ public class FileActionsTest {
 	}
 
 	private static Set<Row.Action> of(Row row) {
-		return FileActions.of(List.of(row), null, Map.of(), true, false)
+		return FileActions.of(List.of(row), null, ALL, true, false)
 				.get(0).actions();
 	}
 
@@ -75,7 +69,7 @@ public class FileActionsTest {
 
 	@Test
 	public void aFolderThatCannotChangeOffersOnlyToRunAndToShare() {
-		List<Row> rows = FileActions.of(ROWS, null, Map.of(), false, false);
+		List<Row> rows = FileActions.of(ROWS, null, ALL, false, false);
 		assertEquals(Set.of(Row.Action.SHARE), rows.get(0).actions());
 		assertEquals(EnumSet.of(Row.Action.RUN), rows.get(1).actions());
 	}
@@ -91,13 +85,13 @@ public class FileActionsTest {
 				null, Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d",
 						null, Set.of());
 		List<String> moved = new ArrayList<>();
-		for (Row row : FileActions.of(rows, null, Map.of(), true, true)) {
+		for (Row row : FileActions.of(rows, null, ALL, true, true)) {
 			if (row.actions().contains(Row.Action.MOVE)) {
 				moved.add(row.name());
 			}
 		}
 		assertEquals(List.of("main.frag", "noise.png"), moved);
-		for (Row row : FileActions.of(rows, null, Map.of(), false, true)) {
+		for (Row row : FileActions.of(rows, null, ALL, false, true)) {
 			assertFalse(row.actions().contains(Row.Action.MOVE));
 		}
 	}
