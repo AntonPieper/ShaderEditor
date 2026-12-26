@@ -233,7 +233,8 @@ public class HostCompletionTest {
 	@Test
 	public void offersToKeepWhatAnOutputDrew() {
 		assertTrue(words("#pragma se output |").contains("keep="));
-		assertEquals(List.of("yes"), words("#pragma se output keep=|"));
+		assertEquals(List.of("yes", "shared"),
+				words("#pragma se output keep=|"));
 	}
 
 	@Test
