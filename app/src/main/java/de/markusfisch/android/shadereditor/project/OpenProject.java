@@ -1033,8 +1033,10 @@ public final class OpenProject {
 						named != ShaderLanguage.JSON)) {
 			return ShaderLanguage.GLSL;
 		}
-		// A build of what ran before says nothing of what runs now.
-		if (running != null && running.equals(usedFor)) {
+		// A build of what ran before says nothing of what runs now. What
+		// runs is decided above, not by its own build.
+		if (running != null && !path.equals(running) &&
+				running.equals(usedFor)) {
 			for (Used one : used) {
 				if (one.path().equals(path) && one.role() != null &&
 						one.role().kind() != FileRole.Kind.TEXTURE) {
@@ -1079,7 +1081,8 @@ public final class OpenProject {
 	 * what was said holds only if it runs.
 	 */
 	public void leftEditor() {
-		if (languages.retain(null, running)) {
+		// A file opened by itself runs only while it is open.
+		if (languages.retain(null, lone == null ? running : null)) {
 			keepLanguages();
 		}
 	}

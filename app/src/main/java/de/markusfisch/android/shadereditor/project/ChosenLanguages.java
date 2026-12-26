@@ -67,7 +67,9 @@ final class ChosenLanguages {
 
 	private static boolean sameEnding(String from, String to) {
 		return ShaderLanguage.listed(from) == ShaderLanguage.listed(to) &&
-				ShaderLanguage.shown(from) == ShaderLanguage.shown(to);
+				ShaderLanguage.shown(from) == ShaderLanguage.shown(to) &&
+				from.endsWith(ShaderLanguage.VERTEX) ==
+						to.endsWith(ShaderLanguage.VERTEX);
 	}
 
 	byte[] encode() {

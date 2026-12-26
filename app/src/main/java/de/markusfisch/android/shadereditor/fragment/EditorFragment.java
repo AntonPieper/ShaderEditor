@@ -983,14 +983,6 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.setText(text);
 	}
 
-	/**
-	 * Show document itself, with its undo history and selection, without
-	 * telling the listeners of a change, with the syntax of its file's
-	 * language and with what its file sees of other files; scroll is
-	 * what getDocumentState returned for it before, or null. shaderToy
-	 * is whether text put in that defines mainImage
-	 * and no main is converted from ShaderToy's form.
-	 */
 	/** See CodeViewSourceEditor.setSyntax. */
 	public void setSyntax(@NonNull Syntax syntax) {
 		if (editor == null) {
@@ -1000,6 +992,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/**
+	 * Show document itself, with its undo history and selection, without
+	 * telling the listeners of a change, with the syntax of its file's
+	 * language and with what its file sees of other files; scroll is
+	 * what getDocumentState returned for it before, or null. shaderToy
+	 * is whether text put in that defines mainImage
+	 * and no main is converted from ShaderToy's form.
+	 */
 	public void showDocument(@NonNull Document document,
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
 			@Nullable int[] scroll, boolean shaderToy) {

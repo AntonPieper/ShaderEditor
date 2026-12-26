@@ -269,9 +269,14 @@ public class OpenProjectTest {
 				new DirectoryProjectFiles(root), path("README.md"), null,
 				new ProjectSessions(sessionsDir), worker, main, steps.timers,
 				budget, null);
+		build(project);
+		settle();
 
 		assertEquals(ShaderLanguage.MARKDOWN,
 				project.language(path("README.md")));
+		project.chooseLanguage(path("README.md"), ShaderLanguage.GLSL);
+		project.leftEditor();
+		assertNull(project.chosenLanguage(path("README.md")));
 	}
 
 	@Test
