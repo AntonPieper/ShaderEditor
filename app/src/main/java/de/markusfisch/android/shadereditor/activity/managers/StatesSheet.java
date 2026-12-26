@@ -19,6 +19,7 @@ import androidx.core.util.Supplier;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 
@@ -111,6 +112,10 @@ final class StatesSheet {
 			tile.open().run();
 		}, dialog));
 		dialog.setOnDismissListener(d -> reader.shutdownNow());
+		// As every sheet of ours: all of it at once, not the part that a low
+		// screen would give it at first.
+		dialog.getBehavior().setSkipCollapsed(true);
+		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
 		dialog.show();
 		return dialog;
 	}
