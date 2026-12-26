@@ -94,6 +94,8 @@ public class ShaderView extends GLSurfaceView {
 	private boolean paused;
 	// Nothing of the picture is in sight, so it stands as if paused.
 	private boolean unseen;
+	// While an earlier picture is looked at.
+	private boolean held;
 	// What moves over it gets the time its frames take.
 	private boolean yields;
 	// Frames a second, 0 for as fast as the screen: what the user chose,
@@ -543,11 +545,17 @@ public class ShaderView extends GLSurfaceView {
 
 	private void applyStop() {
 		applyRenderMode();
-		engine.setPaused(stopped(), paused || unseen);
+		engine.setPaused(stopped(), paused || unseen || held);
 	}
 
 	private boolean stopped() {
-		return paused || unseen || yields;
+		return paused || unseen || yields || held;
+	}
+
+	/** Let the picture stand, as while the way back is looked at. */
+	public void setHeld(boolean held) {
+		this.held = held;
+		applyStop();
 	}
 
 	// While paused: see ShaderEngine.step().

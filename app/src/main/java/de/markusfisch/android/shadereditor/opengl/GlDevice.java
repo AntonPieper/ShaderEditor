@@ -200,6 +200,18 @@ class GlDevice {
 		deleteFramebuffer(source);
 	}
 
+	// GLES3. Stretches a part of the screen over framebuffer, which is then
+	// bound.
+	void blitScreen(@NonNull GlFramebuffer framebuffer, int x, int y,
+			int width, int height) {
+		bindFramebuffer(framebuffer);
+		GLES20.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 0);
+		GLES30.glBlitFramebuffer(x, y, x + width, y + height, 0, 0,
+				framebuffer.getWidth(), framebuffer.getHeight(),
+				GLES20.GL_COLOR_BUFFER_BIT, GLES20.GL_LINEAR);
+		bindFramebuffer(framebuffer);
+	}
+
 	// Blocks until the GPU has run every command given so far.
 	void finish() {
 		GLES20.glFinish();

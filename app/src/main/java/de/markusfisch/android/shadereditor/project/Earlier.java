@@ -43,6 +43,9 @@ final class Earlier {
 		long quiet;
 		boolean left;
 		boolean was;
+		// Left by a Restart, the last one: its shared pictures come back
+		// with it.
+		boolean restarted;
 		final Map<String, KeptStore.Value> values;
 		final Map<String, KeptStore.Value> common;
 
@@ -72,13 +75,15 @@ final class Earlier {
 	long when;
 	long run;
 	boolean took;
+	// When the list got it: later than when, where one went back to it.
+	long arrived;
 	private int last;
 
 	/**
 	 * The list holds another picture than before. lost: the old one holds
 	 * something the new one does not, so it stays as an earlier one.
 	 */
-	void replaced(Map<String, KeptStore.Value> before, boolean lost,
+	Shot replaced(Map<String, KeptStore.Value> before, boolean lost,
 			KeptStore.Since since) {
 		if (since.handAt() != 0) {
 			for (Shot shot : shots) {
@@ -87,15 +92,24 @@ final class Earlier {
 				}
 			}
 		}
+		Shot added = null;
 		if (lost) {
-			add(before, null, when, since.stoodUntil() > when
-							? since.stoodUntil() - when : 0,
+			added = add(before, null, when, since.stoodUntil() > arrived
+							? since.stoodUntil() - arrived : 0,
 					!took ? 0 : since.handAt() == 0 ? -1
-							: Math.max(0, since.handAt() - when), false);
+							: Math.max(0, since.handAt() - arrived), false);
 		}
 		run += Math.max(0, since.run());
-		when = since.now();
+		put(since.now(), since.now());
 		took = since.handAt() != 0;
+		return added;
+	}
+
+	/** The list holds a picture of when from now on. */
+	void put(long when, long now) {
+		this.when = when;
+		arrived = now;
+		took = false;
 	}
 
 	/** Adds the picture in values; left marks it as the one gone back from. */
@@ -103,6 +117,7 @@ final class Earlier {
 			Map<String, KeptStore.Value> common, long when, long stood,
 			long quiet, boolean left) {
 		boolean was = false;
+		boolean restarted = false;
 		// The same again, as after a write that was cut off, is one.
 		for (int i = shots.size() - 1; i >= 0; --i) {
 			Shot shot = shots.get(i);
@@ -110,6 +125,7 @@ final class Earlier {
 					(common == null ? shot.common == null
 							: common.equals(shot.common))) {
 				was = shot.was || shot.left;
+				restarted |= shot.restarted;
 				shots.remove(i);
 			}
 		}
@@ -125,6 +141,7 @@ final class Earlier {
 				new LinkedHashMap<>(values),
 				common != null ? new LinkedHashMap<>(common) : null);
 		shot.was = was;
+		shot.restarted = restarted;
 		shots.add(shot);
 		return shot;
 	}
@@ -152,9 +169,10 @@ final class Earlier {
 	 * Drops pictures while there are too many or too large ones beside
 	 * current, the one in the list. length: the bytes a value takes.
 	 */
-	void thin(Map<String, KeptStore.Value> current, long now, Length length) {
+	void thin(Map<String, KeptStore.Value> current, long now, Length length,
+			Beside beside) {
 		while (shots.size() + 1 > MOST_PICTURES ||
-				bytes(current, length) > MOST_BYTES) {
+				bytes(current, length, beside) > MOST_BYTES) {
 			int at = weakest(shots, run, now);
 			if (at < 0) {
 				return;
@@ -172,9 +190,18 @@ final class Earlier {
 		long of(KeptStore.Value value);
 	}
 
-	private long bytes(Map<String, KeptStore.Value> current, Length length) {
+	/** What the small picture beside a shot takes. */
+	interface Beside {
+		long of(int id);
+	}
+
+	private long bytes(Map<String, KeptStore.Value> current, Length length,
+			Beside beside) {
 		Set<String> counted = new HashSet<>();
 		long bytes = 0;
+		for (Shot shot : shots) {
+			bytes += beside.of(shot.id);
+		}
 		List<Map<String, KeptStore.Value>> all = new ArrayList<>();
 		all.add(current);
 		for (Shot shot : shots) {
@@ -237,6 +264,7 @@ final class Earlier {
 			earlier.when = data.readLong();
 			earlier.run = data.readLong();
 			earlier.took = data.readBoolean();
+			earlier.arrived = data.readLong();
 			earlier.last = data.readInt();
 			for (int i = data.readInt(); i > 0; --i) {
 				int id = data.readInt();
@@ -246,12 +274,14 @@ final class Earlier {
 				long quiet = data.readLong();
 				boolean left = data.readBoolean();
 				boolean was = data.readBoolean();
+				boolean restarted = data.readBoolean();
 				var values = KeptStore.values(data);
 				var common = data.readBoolean() ? KeptStore.values(data)
 						: null;
 				var shot = new Shot(id, when, run, stood, quiet, left, values,
 						common);
 				shot.was = was;
+				shot.restarted = restarted;
 				earlier.shots.add(shot);
 			}
 			return earlier;
@@ -266,6 +296,7 @@ final class Earlier {
 		data.writeLong(when);
 		data.writeLong(run);
 		data.writeBoolean(took);
+		data.writeLong(arrived);
 		data.writeInt(last);
 		data.writeInt(shots.size());
 		for (Shot shot : shots) {
@@ -276,6 +307,7 @@ final class Earlier {
 			data.writeLong(shot.quiet);
 			data.writeBoolean(shot.left);
 			data.writeBoolean(shot.was);
+			data.writeBoolean(shot.restarted);
 			KeptStore.write(data, shot.values);
 			data.writeBoolean(shot.common != null);
 			if (shot.common != null) {

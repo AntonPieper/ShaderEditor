@@ -9,9 +9,12 @@ import androidx.annotation.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
@@ -25,6 +28,9 @@ final class ShaderRenderPipeline {
 					? Bitmap.CompressFormat.WEBP_LOSSY
 					: Bitmap.CompressFormat.WEBP;
 	private static final int WEBP_QUALITY = 80;
+	// The small picture of an earlier one of what is kept, at most 256.
+	private static final int SMALL_WIDTH = 204;
+	private static final int SMALL_HEIGHT = 255;
 	static final float[] WHOLE = {0f, 0f, 1f, 1f};
 	// The one shader that presents, stretches, cuts a thumbnail and draws
 	// a cell of the inspector's atlas, but for whole numbers
@@ -74,6 +80,11 @@ final class ShaderRenderPipeline {
 	private GlFramebuffer thumbnailFramebuffer;
 	@Nullable
 	private GlTexture2D thumbnailTexture;
+	// Made with the first small picture.
+	@Nullable
+	private GlFramebuffer smallFramebuffer;
+	@Nullable
+	private GlTexture2D smallTexture;
 	private final SurfacePrograms surfaces;
 	// What the surface shows, for thumbnails.
 	@Nullable
@@ -124,6 +135,8 @@ final class ShaderRenderPipeline {
 		presented = null;
 		thumbnailFramebuffer = null;
 		thumbnailTexture = null;
+		smallFramebuffer = null;
+		smallTexture = null;
 	}
 
 	boolean hasSurfaceProgram() {
@@ -216,9 +229,65 @@ final class ShaderRenderPipeline {
 		return rgba;
 	}
 
+	// GL thread, GLES3. The middle of the screen, small, for an earlier
+	// picture of what is kept: to be read behind the frame.
+	@Nullable
+	GlTexture2D shootScreen(int width, int height) {
+		if (width <= 0 || height <= 0) {
+			return null;
+		}
+		makeSmall();
+		var cut = ThumbnailCut.of(width, height);
+		device.blitScreen(Objects.requireNonNull(smallFramebuffer),
+				Math.round(cut[0] * width), Math.round(cut[1] * height),
+				Math.round(cut[2] * width), Math.round(cut[3] * height));
+		device.bindFramebuffer(null);
+		return smallTexture;
+	}
+
+	// GL thread. The same of picture, once the screen may be gone.
+	@Nullable
+	GlTexture2D shoot(@Nullable GlTexture2D picture) {
+		if (picture == null || !picture.isValid()) {
+			return null;
+		}
+		makeSmall();
+		drawSurface(picture, SMALL_WIDTH, SMALL_HEIGHT, smallFramebuffer, 0f,
+				ThumbnailCut.of(picture.getWidth(), picture.getHeight()),
+				null);
+		device.bindFramebuffer(null);
+		return smallTexture;
+	}
+
+	private void makeSmall() {
+		if (smallFramebuffer == null) {
+			smallTexture = device.createTexture2D();
+			device.applySampling(smallTexture, Sampling.IMAGE);
+			device.allocateTexture2D(smallTexture, SMALL_WIDTH, SMALL_HEIGHT);
+			smallFramebuffer = device.createFramebuffer();
+			device.attachColor(smallFramebuffer, smallTexture);
+			device.bindFramebuffer(null);
+		}
+	}
+
+	// Any thread. What was read of a small picture, four bytes a pixel.
+	@Nullable
+	static byte[] encodeSmall(@NonNull byte[] texels) {
+		var rgba = new int[SMALL_WIDTH * SMALL_HEIGHT];
+		ByteBuffer.wrap(texels).order(ByteOrder.nativeOrder()).asIntBuffer()
+				.get(rgba);
+		return encode(rgba, SMALL_WIDTH, SMALL_HEIGHT);
+	}
+
 	// Any thread.
 	@Nullable
 	byte[] encodeThumbnail(@NonNull int[] rgba) {
+		return encode(rgba, thumbnailWidth, thumbnailHeight);
+	}
+
+	@Nullable
+	private static byte[] encode(@NonNull int[] rgba, int thumbnailWidth,
+			int thumbnailHeight) {
 		Bitmap bitmap = null;
 		try (var out = new ByteArrayOutputStream()) {
 			int[] argb = new int[rgba.length];

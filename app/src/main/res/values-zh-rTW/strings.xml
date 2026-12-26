@@ -1763,4 +1763,20 @@
 	<string name="value_all">所有頂點：%1$s</string>
 	<string name="value_range">%1$s 至 %2$s</string>
 	<string name="a11y_value_of">%1$s 的值</string>
+	<string name="go_back">返回</string>
+	<string name="go_back_knob">顯示的時間</string>
+	<string name="go_back_knob_rests">未選擇</string>
+	<string name="go_back_every_second">每秒一個</string>
+	<string name="go_back_now">現在</string>
+	<string name="go_back_earlier">更早：單張畫面</string>
+	<string name="go_back_nothing">目前還沒有可返回的內容。</string>
+	<string name="go_back_confirm">從這裡繼續</string>
+	<string name="go_back_went">已返回到 %1$s</string>
+	<string name="go_back_left">離開於\n%1$s</string>
+	<string name="go_back_left_at">離開於 %1$s</string>
+	<string name="go_back_stood_minutes">停留 %1$d 分鐘</string>
+	<string name="go_back_stood_hours">停留 %1$d 小時</string>
+	<string name="go_back_seconds_ago">%1$d 秒前</string>
+	<string name="go_back_minutes_ago">%1$d 分鐘前</string>
+	<string name="go_back_yesterday">昨天 %1$s</string>
 </resources>

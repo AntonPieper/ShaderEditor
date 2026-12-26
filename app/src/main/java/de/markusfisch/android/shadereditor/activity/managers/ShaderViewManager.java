@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -371,6 +372,22 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		} else {
 			then.run();
 		}
+	}
+
+	void setHeld(boolean held) {
+		shaderView.setHeld(held);
+	}
+
+	// See ShaderEngine.preview(); done once it is asked of the engine.
+	void preview(@NonNull Keep keep, @Nullable Map<String, byte[]> picture,
+			@NonNull Runnable done, @NonNull Runnable ended) {
+		var main = new Handler(Looper.getMainLooper());
+		shaderView.queueEvent(() -> main.post(shaderView.getEngine().preview(
+				keep, picture, () -> main.post(ended)) ? done : ended));
+	}
+
+	void endPreview() {
+		shaderView.queueEvent(shaderView.getEngine()::endPreview);
 	}
 
 	void undoRestart() {
