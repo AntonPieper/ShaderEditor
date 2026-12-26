@@ -180,6 +180,9 @@
 	<string name="daytime">Часы, минуты и секунды</string>
 	<string name="start_random">Случайное число от 0.0 до 1.0, задаётся при запуске</string>
 	<string name="can_save">Можно ли здесь сохранять и открывать состояния: 1 или 0</string>
+	<string name="screen_in_pixels">Размер всего изображения в пикселях</string>
+	<string name="screen_turn">Как повёрнут экран: от 0 до 3 четвертей оборота</string>
+	<string name="is_wallpaper">Рисуется ли это как живые обои: 1 или 0</string>
 	<string name="media_volume_level">Громкость мультимедиа от 0.0 до 1.0</string>
 	<string name="microphone_amplitude">Амплитуда сигнала микрофона от 0.0 до 1.0</string>
 	<string name="sound_sample">В звуке первый отсчёт рисуемого блока, в картинке тот, что слышен сейчас</string>

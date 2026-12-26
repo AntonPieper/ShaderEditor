@@ -180,6 +180,9 @@
 	<string name="daytime">Hour, minute and seconds</string>
 	<string name="start_random">Random value from 0.0 to 1.0, initialized at load</string>
 	<string name="can_save">Whether this screen saves and opens states: 1 or 0</string>
+	<string name="screen_in_pixels">Size of the whole picture in pixels</string>
+	<string name="screen_turn">How the screen is turned: 0 to 3 quarter turns</string>
+	<string name="is_wallpaper">Whether this draws as a live wallpaper: 1 or 0</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>
 	<string name="sound_sample">In a sound the first sample of the block drawn, in a picture the one heard now</string>

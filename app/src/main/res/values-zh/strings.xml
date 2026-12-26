@@ -172,6 +172,9 @@
 	<string name="daytime">时、分、秒</string>
 	<string name="start_random">加载时生成的 0.0 到 1.0 之间的随机值</string>
 	<string name="can_save">此处能否保存和打开状态：1 或 0</string>
+	<string name="screen_in_pixels">整个画面的像素尺寸</string>
+	<string name="screen_turn">屏幕的旋转方向：0 到 3 个直角</string>
+	<string name="is_wallpaper">是否作为动态壁纸绘制：1 或 0</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>
 	<string name="sound_sample">在声音着色器中是所绘块的第一个采样，在画面中是此刻听到的采样</string>

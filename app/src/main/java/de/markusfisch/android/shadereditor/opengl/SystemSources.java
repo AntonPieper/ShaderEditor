@@ -71,6 +71,37 @@ final class SystemSources {
 		}
 	}
 
+	// How the screen is turned and what draws on it, asked of the host.
+	static final class Screen implements UniformSource {
+		static final Key<Screen> KEY = Screen::new;
+
+		// Set on the main thread when the screen turns, also by half a
+		// turn, which changes no size.
+		volatile int turn;
+		boolean wallpaper;
+		private Runnable unwatch;
+
+		@Override
+		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			wallpaper = host.isWallpaper();
+			turn = host.screenTurn();
+			// The watch tells of the default display: the turn is that of
+			// the host's, which may be another.
+			unwatch = sources.sensors().watchScreenTurn(ignored -> {
+				int before = turn;
+				turn = host.screenTurn();
+				if (turn != before) {
+					sources.changed();
+				}
+			});
+		}
+
+		@Override
+		public void stop() {
+			unwatch.run();
+		}
+	}
+
 	static final class Notifications implements UniformSource {
 		static final Key<Notifications> KEY = Notifications::new;
 
