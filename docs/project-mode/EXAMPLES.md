@@ -95,7 +95,7 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | --- | --- | --- | --- | --- | --- |
 | 1 | Start | Shapes | Pixel to centered, aspect-correct coordinates; a circle by distance; a soft edge | `resolution`, `time`, `mouse` | R, replaces Circles, whose rings alias and teach nothing reusable |
 | 2 | Start | Loop | Animation that never drifts: `ftime` with `FTIME_PERIOD`, `second` + `subsecond` | `ftime`, `second`, `subsecond`, `frame`, `startRandom` | N. Answers a FAQ entry (`time` loses accuracy) |
-| 3 | Start | Touch | A ring around every finger that leans the way it goes, and the dots around it grow; a tap changes the colour, a swipe the dots; calm waves without one | library `touch`, `#version 300 es` | R, since 2026-12-26 |
+| 3 | Start | Touch | A ring around every finger, and the dots around it grow; calm waves without one | library `touch`, `#version 300 es` | R, since 2026-12-26 |
 | 4 | Start | Texture | Sampling an image; later wrap, filter and mipmap options | library texture; `se input` options, `mipmap` | K now, R after Gate A |
 | 5 | Inputs | Tilt | m/s² to a tilt vector; a ball rolls downhill; a shake kicks it | library `sense`, `linear` | R, replaces Gravity |
 | 6 | Inputs | Compass | A heading from the orientation angles; field strength and dip | library `sense`, `magnetic` | R, replaces Orientation |
