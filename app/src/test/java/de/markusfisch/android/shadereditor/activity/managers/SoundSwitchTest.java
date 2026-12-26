@@ -14,10 +14,12 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.CompoundButton;
 import android.widget.Switch;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -104,6 +106,17 @@ public class SoundSwitchTest {
 				"#pragma se sound \"strings.frag\"\nvoid main() {}\n");
 		write(new File(folder, "Harp/strings.frag"), "void main() {}\n");
 		write(new File(folder, "other.frag"), "void main() {}\n");
+		// Its one control is in the file of its sound.
+		new File(folder, "Knob").mkdirs();
+		write(new File(folder, "Knob/main.frag"),
+				"#pragma se sound \"knob.frag\"\nvoid main() {}\n");
+		write(new File(folder, "Knob/knob.frag"), """
+				#pragma se control min=0 max=1
+				const float SIZE = 0.5;
+				void main() {
+					gl_FragColor = vec4(SIZE);
+				}
+				""");
 		write(new File(folder, "notes.md"), "# Notes\n");
 		volume(5);
 		// As the manifest of androidx.core gives it before Android 13.
@@ -138,6 +151,51 @@ public class SoundSwitchTest {
 		sounds(true);
 		assertTrue(shows(R.id.bar_sound));
 		assertSilent();
+	}
+
+	@Test
+	public void withControlsTheBarHasAdjustAloneAndThePanelTheSwitchFirst() {
+		open("Knob/main.frag");
+		sounds(true);
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		assertFalse(shows(R.id.bar_sound));
+		assertNull(heardSaid());
+		view(R.id.bar_adjust).performClick();
+		settle();
+		CompoundButton sound = screen.get().findViewById(R.id.control_sound);
+		assertTrue(sound.isShown());
+		assertFalse(sound.isChecked());
+		ViewGroup list = screen.get().findViewById(R.id.control_list);
+		assertEquals(view(R.id.control_sound_row), list.getChildAt(0));
+		assertEquals(2, list.getChildCount());
+		sound.performClick();
+		settle();
+		assertTrue(audible());
+		// Reset all is for the controls.
+		view(R.id.control_reset).performClick();
+		settle();
+		assertTrue(audible());
+		assertTrue(sound.isChecked());
+		view(R.id.control_done).performClick();
+		settle();
+		assertFalse(shows(R.id.bar_sound));
+		assertEquals(text(R.string.passes_sound) + " " +
+				text(R.string.state_on), heardSaid());
+		// What takes the sound shows in the panel and on the sign.
+		view(R.id.bar_adjust).performClick();
+		listener().onSilenced(Loss.APP);
+		settle();
+		assertFalse(sound.isChecked());
+		assertNull(heardSaid());
+		assertEquals(text(R.string.sound_off_app), words(message()));
+	}
+
+	@Nullable
+	private String heardSaid() {
+		CharSequence said = AccessibilityNodeInfoCompat.wrap(
+				view(R.id.bar_adjust).createAccessibilityNodeInfo())
+				.getStateDescription();
+		return said == null ? null : said.toString();
 	}
 
 	@Test

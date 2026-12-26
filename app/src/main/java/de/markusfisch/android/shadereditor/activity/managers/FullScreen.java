@@ -95,6 +95,9 @@ public final class FullScreen {
 		}
 	};
 	private int endAction;
+	private int adjustAction;
+	private boolean adjusts;
+	private boolean offered;
 	@Nullable
 	private Runnable afterFirst;
 	@Nullable
@@ -266,11 +269,11 @@ public final class FullScreen {
 
 	// Keys and a screen reader go to it, once it is laid out: a screen
 	// reader is taken only to what it asked for. Not to a button that is
-	// gone by then, as Full screen or the bar may be: Android would.
-	@SuppressLint("AccessibilityFocus")
+	// gone by then, as the bar may be: Android would. Nor once Full screen
+	// ended: the code has its focus back, and the bar's button stands there.
 	private void focus(@NonNull View button, boolean byKey) {
 		picture.post(() -> {
-			if (!button.isShown()) {
+			if (!state.active || !button.isShown()) {
 				return;
 			}
 			// Escape, unlike Tab, leaves the window in touch mode, which
@@ -280,9 +283,16 @@ public final class FullScreen {
 			} else {
 				button.requestFocus();
 			}
+			tell(button);
+		});
+	}
+
+	@SuppressLint("AccessibilityFocus")
+	private static void tell(@NonNull View button) {
+		if (button.isShown()) {
 			button.performAccessibilityAction(
 					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
-		});
+		}
 	}
 
 	/**
@@ -299,6 +309,36 @@ public final class FullScreen {
 			if (!open) {
 				focus(bar.adjust(), false);
 			}
+		} else if (!open) {
+			// The code has the keys again; a screen reader goes on where
+			// it opened the panel.
+			picture.post(() -> tell(bar.adjust()));
+		}
+	}
+
+	/** Take whether what runs has controls: an action of the picture. */
+	public void setAdjusts(boolean adjusts) {
+		this.adjusts = adjusts;
+		offerAdjust();
+	}
+
+	// A screen reader reaches the bar only once it is called.
+	private void offerAdjust() {
+		boolean offers = state.active && adjusts;
+		if (offers == offered) {
+			return;
+		}
+		offered = offers;
+		if (offers) {
+			adjustAction = ViewCompat.addAccessibilityAction(picture,
+					activity.getText(R.string.adjust), (v, args) -> {
+						if (!state.bar.isAside()) {
+							toggleAdjust.run();
+						}
+						return true;
+					});
+		} else {
+			ViewCompat.removeAccessibilityAction(picture, adjustAction);
 		}
 	}
 
@@ -389,6 +429,7 @@ public final class FullScreen {
 		barsGround.setVisibility(View.INVISIBLE);
 		bar.showScreen(true);
 		ViewCompat.removeAccessibilityAction(picture, endAction);
+		offerAdjust();
 		picture.setContentDescription(null);
 		ViewCompat.setImportantForAccessibility(picture,
 				ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -460,6 +501,7 @@ public final class FullScreen {
 					end();
 					return true;
 				});
+		offerAdjust();
 		limitPicture.run();
 		holdOrientation();
 	}

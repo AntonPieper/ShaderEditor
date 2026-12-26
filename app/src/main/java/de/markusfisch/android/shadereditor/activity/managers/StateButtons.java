@@ -21,16 +21,23 @@ import de.markusfisch.android.shadereditor.widget.SoundSign;
  * at the keyboard. In the bar it is a sign alone where the name would have no room.
  */
 final class StateButtons {
+	// What the name keeps beside the way to the controls, in dp.
+	private static final int SHORT = 72;
 	// What the name keeps, in dp.
 	private static final int NAME = 88;
 	// The bar has room for a state, the speaker and a name from here, in dp.
 	private static final int ALL = 320;
+	// As wide as the layout has Code and Shaders, in dp.
+	private static final int END = 64;
 
 	private final Context context;
 	private final MaterialButton inBar;
 	private final MaterialButton inKeys;
 	private final View names;
 	private final SoundSign sound;
+	private final View adjust;
+	private final View[] ends;
+	private boolean adjusts;
 	@NonNull
 	private BarState state = BarState.NONE;
 	@NonNull
@@ -42,10 +49,14 @@ final class StateButtons {
 		inBar = bar.findViewById(R.id.bar_state);
 		names = bar.findViewById(R.id.bar_names);
 		sound = bar.findViewById(R.id.bar_sound);
+		adjust = bar.findViewById(R.id.bar_adjust);
+		ends = new View[]{bar.findViewById(R.id.bar_code),
+				bar.findViewById(R.id.bar_shaders)};
 		inKeys = keys.findViewById(R.id.tool_state);
 		inBar.setOnClickListener(v -> tap.run());
 		inKeys.setOnClickListener(v -> tap.run());
-		bar.setFits(this::fitSound, this::fit);
+		bar.setFits(this::fitSound, this::fitEnds, this::fitAdjust,
+				this::fit);
 	}
 
 	void show(@NonNull BarState state) {
@@ -59,6 +70,52 @@ final class StateButtons {
 				set(button, text, runs() ? R.drawable.ic_play_arrow : 0);
 			}
 		}
+	}
+
+	/** Take whether what runs has controls that can be reached now. */
+	void setAdjusts(boolean adjusts) {
+		if (adjusts != this.adjusts) {
+			this.adjusts = adjusts;
+			adjust.setVisibility(adjusts ? View.VISIBLE : View.GONE);
+		}
+	}
+
+	// Beside the way to the controls, Code and Shaders keep no air around
+	// their tiles: the name has it.
+	private boolean fitEnds(@NonNull FittingLinearLayout bar) {
+		int width = adjusts
+				? context.getResources().getDimensionPixelSize(
+						R.dimen.code_tile_width)
+				: Math.round(END * context.getResources()
+						.getDisplayMetrics().density);
+		boolean changed = false;
+		for (View end : ends) {
+			if (end.getMinimumWidth() != width) {
+				end.setMinimumWidth(width);
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	// Before the state is a sign alone: it gives its words for the controls,
+	// and they give way only beside a state, or there were no way to them.
+	private boolean fitAdjust(@NonNull FittingLinearLayout bar) {
+		float density = context.getResources().getDisplayMetrics().density;
+		boolean there = adjust.getVisibility() == View.VISIBLE;
+		int any = View.MeasureSpec.makeMeasureSpec(0,
+				View.MeasureSpec.UNSPECIFIED);
+		adjust.measure(any, any);
+		float room = names.getMeasuredWidth() -
+				(there ? 0 : adjust.getMeasuredWidth());
+		boolean needs = inBar.getVisibility() == View.VISIBLE;
+		if (needs && (runs() || isWrong())) {
+			room += inBar.getMeasuredWidth() - inBar.getPaddingLeft() -
+					inBar.getPaddingRight() - inBar.getIconSize();
+		}
+		boolean shown = adjusts && (!needs || room >= SHORT * density);
+		adjust.setVisibility(shown ? View.VISIBLE : View.GONE);
+		return shown != there;
 	}
 
 	private boolean runs() {
@@ -91,10 +148,14 @@ final class StateButtons {
 				(runs() ? inBar.getIconSize() + inBar.getIconPadding() : 0);
 		boolean sign = names.getMeasuredWidth() + inBar.getMeasuredWidth() -
 				needs < NAME * density;
+		// Beside the way to the controls a count stands alone where the red
+		// ground says that it fails.
+		boolean bare = state.kind() == BarState.Kind.FAILS &&
+				state.count() > 1 && adjust.getVisibility() == View.VISIBLE;
 		return set(inBar, !sign ? text : isWrong() && state.count() > 1
 						? String.valueOf(state.count()) : "",
 				runs() ? R.drawable.ic_play_arrow
-						: sign ? R.drawable.ic_error : 0);
+						: sign && !bare ? R.drawable.ic_error : 0);
 	}
 
 	private static boolean set(@NonNull MaterialButton button,

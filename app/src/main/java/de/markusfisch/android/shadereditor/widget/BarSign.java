@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
@@ -21,7 +23,9 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.view.ViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 
@@ -36,10 +40,14 @@ import de.markusfisch.android.shadereditor.R;
 public class BarSign extends LinearLayout {
 	private final GradientDrawable tile = new GradientDrawable();
 	private final ImageView sign;
+	private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final int lit;
 	private final int onLit;
 	private final int onBar;
 	private float part = -1;
+	private boolean marked;
+	@Nullable
+	private Drawable heard;
 
 	public BarSign(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
@@ -51,6 +59,7 @@ public class BarSign extends LinearLayout {
 		onLit = color(com.google.android.material.R.attr
 				.colorOnPrimaryContainer);
 		onBar = color(com.google.android.material.R.attr.colorOnSurface);
+		dot.setColor(color(androidx.appcompat.R.attr.colorPrimary));
 		setBackgroundResource(R.drawable.ripple_button_wide);
 		TypedArray set = context.obtainStyledAttributes(attrs,
 				R.styleable.BarSign);
@@ -75,6 +84,51 @@ public class BarSign extends LinearLayout {
 			addWord(context, text, dp);
 		}
 		setLit(0);
+	}
+
+	/** Take whether a dot says that something is changed there, and said. */
+	public void setMarked(boolean marked, @NonNull CharSequence said) {
+		setContentDescription(said);
+		if (marked != this.marked) {
+			this.marked = marked;
+			invalidate();
+		}
+	}
+
+	/** Take whether a speaker says that the shader is heard, and say it. */
+	public void setHeard(boolean heard) {
+		if (heard == (this.heard != null)) {
+			return;
+		}
+		this.heard = heard ? AppCompatResources.getDrawable(getContext(),
+				R.drawable.ic_volume_up) : null;
+		if (this.heard != null) {
+			this.heard = this.heard.mutate();
+			this.heard.setTint(dot.getColor());
+		}
+		ViewCompat.setStateDescription(this, heard
+				? getContext().getString(R.string.passes_sound) + " " +
+						getContext().getString(R.string.state_on)
+				: null);
+		invalidate();
+	}
+
+	@Override
+	protected void dispatchDraw(@NonNull Canvas canvas) {
+		super.dispatchDraw(canvas);
+		float dp = getResources().getDisplayMetrics().density;
+		if (heard != null) {
+			// At the start of the tile, clear of the sign and the dot.
+			int left = Math.round(sign.getLeft() + 3 * dp);
+			int top = Math.round(sign.getTop() + 1 * dp);
+			int size = Math.round(12 * dp);
+			heard.setBounds(left, top, left + size, top + size);
+			heard.draw(canvas);
+		}
+		if (marked) {
+			canvas.drawCircle(sign.getLeft() + sign.getWidth() / 2f + 13 * dp,
+					sign.getTop() + 5 * dp, 3 * dp, dot);
+		}
 	}
 
 	/** Take another sign for the same place. */

@@ -257,6 +257,7 @@ public final class BarFrame implements Frame {
 	private void pictureCovered(boolean covered) {
 		line.setUnseen(covered);
 		sound.setCovered(covered);
+		foot.setPictureCovered(covered);
 	}
 
 	/** The screen goes out of sight, or is made again where it turns. */
@@ -425,6 +426,8 @@ public final class BarFrame implements Frame {
 		extraKeysManager.setAdjusting(open);
 		foot.setAdjust(wanted, open, changed);
 		fullScreen.setAdjusting(open);
+		fullScreen.setAdjusts(wanted);
+		sound.setControls(wanted);
 	}
 
 	@Override

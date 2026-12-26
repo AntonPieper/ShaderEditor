@@ -297,7 +297,8 @@ public final class OpenShader implements SheetContent.Subject {
 		List<Act> acts = new ArrayList<>();
 		if (screen.open().hasText()) {
 			acts.add(new Act(activity.getString(R.string.resolution),
-					R.drawable.ic_tune, shaderViewManager.passesOrQuality(),
+					R.drawable.ic_resolution,
+					shaderViewManager.passesOrQuality(),
 					false, () -> actions.overCode(showPasses)));
 		}
 		StateActions states = screen.states();

@@ -23,12 +23,16 @@ import com.google.android.material.snackbar.Snackbar;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer.Loss;
+import de.markusfisch.android.shadereditor.widget.BarSign;
+import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SoundSign;
 
 /**
  * Whether the shader that runs is heard: the switch in the bar, for one with
  * a sound that this device can make, and beside the keys while it is heard.
+ * One with controls has it first in their panel instead, so that the bar
+ * gets one sign for what a shader offers.
  * Each shader starts silent, and so does one that was out of sight or
  * covered. What else silences it is said, with the way back. Main thread,
  * but for {@link #onSilenced}.
@@ -86,6 +90,8 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 	private final AudioManager audio;
 	private final SoundSign inBar;
 	private final SoundSign inKeys;
+	private final ControlPanel panel;
+	private final BarSign adjust;
 	private final View picture;
 	private final State state;
 	private final Handler main = new Handler(Looper.getMainLooper());
@@ -95,6 +101,8 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 	// Before the first plan of a screen nothing ran on it yet.
 	private boolean ran;
 	private boolean covered;
+	// Whether what runs has controls, so that the switch is with them.
+	private boolean controls;
 	// The action of the picture, while it is alone, and what it says.
 	private int action;
 	@StringRes
@@ -109,6 +117,8 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		audio = activity.getSystemService(AudioManager.class);
 		inBar = activity.findViewById(R.id.bar_sound);
 		inKeys = activity.findViewById(R.id.tool_sound);
+		panel = activity.findViewById(R.id.control_panel);
+		adjust = activity.findViewById(R.id.bar_adjust);
 		picture = activity.findViewById(R.id.preview);
 		state = new ViewModelProvider(activity).get(State.class);
 		state.tell = this::tellLoss;
@@ -116,6 +126,11 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		activity.setVolumeControlStream(AudioManager.STREAM_MUSIC);
 		inBar.setOnClickListener(v -> set(!state.on));
 		inKeys.setOnClickListener(v -> set(!state.on));
+		panel.setOnSound((button, on) -> {
+			if (on != state.on) {
+				set(on);
+			}
+		});
 		shaders.setSoundListener(this);
 		// The engine of a screen made again is a new one.
 		shaders.setAudible(state.on && state.loss == 0);
@@ -207,13 +222,21 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		}
 	}
 
+	/** Take whether what runs has controls. */
+	void setControls(boolean controls) {
+		this.controls = controls;
+		update();
+	}
+
 	/** Show what holds now, as when a picture or Full screen came or went. */
 	void update() {
 		boolean there = state.has && !covered && shaders.showsPicture();
-		inBar.setWanted(there);
+		inBar.setWanted(there && !controls);
 		inKeys.setWanted(there && state.on);
 		inBar.setChecked(state.on);
 		inKeys.setChecked(state.on);
+		panel.showSound(there, state.on);
+		adjust.setHeard(there && state.on);
 		describe(!there || !fullScreen.isActive() ? 0
 				: state.on ? R.string.sound_turn_off
 				: R.string.sound_turn_on);

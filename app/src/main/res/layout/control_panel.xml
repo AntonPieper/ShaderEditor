@@ -29,7 +29,26 @@
 			android:layout_height="wrap_content"
 			android:orientation="vertical"
 			android:paddingHorizontal="8dp"
-			android:paddingTop="8dp" />
+			android:paddingTop="8dp">
+
+			<!-- Whether the shader is heard, before its controls. -->
+			<FrameLayout
+				android:id="@+id/control_sound_row"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:paddingHorizontal="8dp"
+				android:visibility="gone">
+
+				<com.google.android.material.materialswitch.MaterialSwitch
+					android:id="@+id/control_sound"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:minHeight="52dp"
+					android:saveEnabled="false"
+					android:text="@string/passes_sound"
+					android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+			</FrameLayout>
+		</LinearLayout>
 	</view>
 
 	<LinearLayout

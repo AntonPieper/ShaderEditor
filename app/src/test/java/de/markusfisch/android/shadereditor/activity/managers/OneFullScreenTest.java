@@ -134,16 +134,60 @@ public class OneFullScreenTest {
 	}
 
 	@Test
+	public void adjustIsOneTapFromTheCodeAndDoneLeadsBackToIt() {
+		assertTrue(view(R.id.bar_adjust).isShown());
+		view(R.id.bar_adjust).performClick();
+		work();
+		assertTrue(view(R.id.control_panel).isShown());
+		assertFalse(isBarShown());
+		assertFalse(editor().isCodeVisible());
+		view(R.id.control_done).performClick();
+		work();
+		assertFalse(fullScreen().isActive());
+		assertTrue(editor().isCodeVisible());
+		assertTrue(view(R.id.bar_adjust).isShown());
+	}
+
+	@Test
+	public void adjustIsAnActionOfThePictureOnlyWhileItIsAlone() {
+		String adjust = screen.get().getString(R.string.adjust);
+		assertFalse(actions(view(R.id.preview)).contains(adjust));
+		button().performClick();
+		work();
+		assertTrue(actions(view(R.id.preview)).contains(adjust));
+		fullScreen().end();
+		work();
+		assertFalse(actions(view(R.id.preview)).contains(adjust));
+	}
+
+	private static java.util.List<String> actions(View view) {
+		var info = android.view.accessibility.AccessibilityNodeInfo.obtain();
+		view.onInitializeAccessibilityNodeInfo(info);
+		var node = androidx.core.view.accessibility
+				.AccessibilityNodeInfoCompat.wrap(info);
+		var delegate = androidx.core.view.ViewCompat
+				.getAccessibilityDelegate(view);
+		if (delegate != null) {
+			delegate.onInitializeAccessibilityNodeInfo(view, node);
+		}
+		java.util.List<String> labels = new java.util.ArrayList<>();
+		for (var action : node.getActionList()) {
+			labels.add(String.valueOf(action.getLabel()));
+		}
+		return labels;
+	}
+
+	@Test
 	public void adjustIsThereOnlyForAShaderWithControls() {
 		button().performClick();
 		work();
-		assertTrue(view(R.id.full_screen_foot_adjust).isShown());
+		assertTrue(view(R.id.bar_adjust).isShown());
 		button().performClick();
 		open("plain.frag");
 		until("Adjust gone", () -> !offersAdjust());
 		button().performClick();
 		work();
-		assertFalse(view(R.id.full_screen_foot_adjust).isShown());
+		assertFalse(view(R.id.bar_adjust).isShown());
 	}
 
 	// Another run of the same files, asked for while the first build is on
@@ -182,7 +226,7 @@ public class OneFullScreenTest {
 				fullScreen().back(false);
 			}
 			assertTrue(isBarShown());
-			view(R.id.full_screen_foot_adjust).performClick();
+			view(R.id.bar_adjust).performClick();
 			work();
 			assertTrue(panel.isShown());
 			assertNotSame(home, panel.getParent());
@@ -208,7 +252,7 @@ public class OneFullScreenTest {
 		Message.show(screen.get(), "Saved");
 		work();
 		button().performClick();
-		view(R.id.full_screen_foot_adjust).performClick();
+		view(R.id.bar_adjust).performClick();
 		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
 				Duration.ofSeconds(20));
 		assertTrue(view(R.id.control_panel).isShown());
@@ -217,7 +261,7 @@ public class OneFullScreenTest {
 	@Test
 	public void leavingFullScreenClosesTheControls() {
 		button().performClick();
-		view(R.id.full_screen_foot_adjust).performClick();
+		view(R.id.bar_adjust).performClick();
 		fullScreen().end();
 		work();
 		assertFalse(fullScreen().isActive());
@@ -233,7 +277,7 @@ public class OneFullScreenTest {
 		View code = editor().findableCode();
 		assertTrue(code.requestFocus());
 		button().performClick();
-		view(R.id.full_screen_foot_adjust).performClick();
+		view(R.id.bar_adjust).performClick();
 		work();
 		fullScreen().end();
 		work();
@@ -244,7 +288,7 @@ public class OneFullScreenTest {
 	public void afterATouchBesideTheControlsEscapeFocusesNoHiddenButton() {
 		keysInUse();
 		button().performClick();
-		view(R.id.full_screen_foot_adjust).performClick();
+		view(R.id.bar_adjust).performClick();
 		work();
 		View picture = view(R.id.preview);
 		for (int action : new int[]{MotionEvent.ACTION_DOWN,
@@ -259,7 +303,7 @@ public class OneFullScreenTest {
 		work();
 		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
 		assertFalse(isBarShown());
-		assertFalse(view(R.id.full_screen_foot_adjust).isFocused());
+		assertFalse(view(R.id.bar_adjust).isFocused());
 	}
 
 	// Android's bars come with an error, and by a stroke, and on Android 6
@@ -268,7 +312,7 @@ public class OneFullScreenTest {
 	@Test
 	public void doneStaysClearOfAndroidsBarsThatCome() {
 		button().performClick();
-		view(R.id.full_screen_foot_adjust).performClick();
+		view(R.id.bar_adjust).performClick();
 		fullScreen().setErrors(1);
 		work();
 		assertEquals(View.VISIBLE,
@@ -321,7 +365,7 @@ public class OneFullScreenTest {
 	@Test
 	public void aTurnKeepsFullScreenAndTheControls() {
 		button().performClick();
-		view(R.id.full_screen_foot_adjust).performClick();
+		view(R.id.bar_adjust).performClick();
 		for (int i = 0; i < 2; ++i) {
 			screen.recreate();
 			work();
@@ -426,7 +470,7 @@ public class OneFullScreenTest {
 	}
 
 	private boolean offersAdjust() {
-		return view(R.id.full_screen_foot_adjust).getVisibility() ==
+		return view(R.id.bar_adjust).getVisibility() ==
 				View.VISIBLE;
 	}
 
