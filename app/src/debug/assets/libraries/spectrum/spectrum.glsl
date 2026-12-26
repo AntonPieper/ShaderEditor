@@ -50,11 +50,13 @@ float placeOf(float hertz) {
 }
 
 /// How strong to draw a note: 1 as loud as the loudest of late, 0 when
-/// `range` decibels below it. So a quiet room fills the picture too.
+/// `range` decibels below it. So a quiet room fills the picture too, and
+/// only no sound at all, as without the microphone, stays dark.
 /// @param note from notes.frag
 /// @param beat the pixel of beat.frag
 float shown(float note, vec4 beat, float range) {
-	return clamp(1.0 + (note - beat.b) * 100.0 / range, 0.0, 1.0);
+	return note > 0.0
+		? clamp(1.0 + (note - beat.b) * 100.0 / range, 0.0, 1.0) : 0.0;
 }
 
 // ---- For the passes ----
