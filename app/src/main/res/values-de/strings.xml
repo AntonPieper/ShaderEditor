@@ -1476,6 +1476,7 @@
 	<string name="said_not_a_zip">das ist keine ZIP-Datei, oder sie ist leer</string>
 	<string name="said_cut_off">abgeschnitten oder beschädigt: Am Ende stehen die %1$s gelesenen Einträge nicht</string>
 	<string name="said_holds_no_files">darin sind keine Dateien</string>
+	<string name="said_state_not_kept">der gespeicherte Zustand. Das Telefon ist vielleicht voll.</string>
 	<string name="said_part_too_large">%1$s ist zu groß</string>
 	<string name="said_not_removed_now">%1$s lässt sich nicht entfernen: %2$s</string>
 	<string name="said_of_library_not_read">%1$s aus der Bibliothek lässt sich nicht lesen: %2$s</string>

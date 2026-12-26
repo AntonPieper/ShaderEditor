@@ -1550,6 +1550,7 @@
 	<string name="said_not_a_zip">это не ZIP-файл, или он пуст</string>
 	<string name="said_cut_off">файл обрезан или повреждён: в его конце не перечислены прочитанные записи (%1$s)</string>
 	<string name="said_holds_no_files">в нём нет файлов</string>
+	<string name="said_state_not_kept">сохранённое состояние. Возможно, в телефоне нет места.</string>
 	<string name="said_part_too_large">%1$s слишком большой</string>
 	<string name="said_not_removed_now">не удаётся удалить %1$s: %2$s</string>
 	<string name="said_of_library_not_read">не читается %1$s из библиотеки: %2$s</string>
