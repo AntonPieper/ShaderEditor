@@ -27,7 +27,7 @@ public class StartActivity extends AppCompatActivity {
 			// once this window has the focus, and so has replaced its
 			// start window. Android 16 gives a start window that still
 			// stands to the screen below, which then counts as visible
-			// through it alone and is hidden for good by the next turn
+			// through it alone and is hidden by the next turn, until Home
 			// (ActivityRecord.postWindowRemoveStartingWindowCleanup).
 			if (MainActivity.isAlive()) {
 				finish();
