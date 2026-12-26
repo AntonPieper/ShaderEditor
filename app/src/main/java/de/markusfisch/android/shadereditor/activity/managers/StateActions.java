@@ -173,6 +173,8 @@ public final class StateActions {
 	private final StateOpening opening;
 	@Nullable
 	private Snackbar said;
+	// A Restart was asked for and is not made yet.
+	private boolean restarting;
 
 	StateActions(@NonNull AppCompatActivity activity,
 			@NonNull ProjectHolds holds, @NonNull ShaderViewManager view,
@@ -476,7 +478,10 @@ public final class StateActions {
 	}
 
 	private void act(@NonNull Answer answer) {
-		if (answer.action() == R.string.undo) {
+		if (answer.said() == R.string.restarted) {
+			view.undoRestart();
+			opening.touched();
+		} else if (answer.action() == R.string.undo) {
 			opening.undo();
 		} else if (answer.file() != null) {
 			rename(answer.key(), answer.file());
@@ -577,6 +582,34 @@ public final class StateActions {
 		opening.touched();
 	}
 
+	/**
+	 * What runs is started anew. Returns whether the Undo of the Restart
+	 * before still stands or is about to: a second tap is not to take it
+	 * away.
+	 */
+	boolean restarts() {
+		touched();
+		boolean again = restarting || model.answer != null &&
+				model.answer.said() == R.string.restarted &&
+				said != null && said.isShownOrQueued();
+		restarting = true;
+		return again;
+	}
+
+	/** It was: whether what the shader kept is aside, for Undo. */
+	void restarted(boolean undoable) {
+		restarting = false;
+		if (!undoable) {
+			return;
+		}
+		ProjectFile file = open.get();
+		ProjectPath running = file != null ? file.getProject().running() : null;
+		if (running != null) {
+			model.answer(new Answer(R.string.restarted, null, null,
+					R.string.undo, file.getProject().id(), running));
+		}
+	}
+
 	/** file is in the editor now, or null: one could not be opened. */
 	void shown(@Nullable ProjectFile file) {
 		opening.shown(file);
@@ -584,10 +617,12 @@ public final class StateActions {
 
 	/** The plan of running of file was set: a copy goes on as it was. */
 	void ran(@NonNull ProjectFile file, @NonNull ProjectPath running) {
-		if (opening.ran(file.getProject().id(), running) && said != null &&
-				action() == R.string.undo) {
-			// It is of the shader before.
-			said.dismiss();
+		if (opening.ran(file.getProject().id(), running)) {
+			restarting = false;
+			if (said != null && action() == R.string.undo) {
+				// It is of the shader before.
+				said.dismiss();
+			}
 		}
 		Carried copy = model.carried;
 		if (copy == null || copy.key == null) {

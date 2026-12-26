@@ -40,6 +40,20 @@ public record Said(Kind kind, List<Object> values) {
 		NOTIFICATIONS_OFF("Notification access is off" + ASK +
 				"to turn it on"),
 		MICROPHONE_ASK("The microphone may not record" + ASK + "to allow it"),
+		// What keep=yes cannot do. The megabytes, and the most.
+		KEEP_SIZE("What is kept has to have the same size on every screen: " +
+				"give its pass size=WIDTHxHEIGHT"),
+		KEEP_LARGE("This pass would keep %1$s MB, and one keeps at most " +
+				"%2$s; make it smaller"),
+		KEEP_NO_HISTORY("keep=yes has no effect because nothing reads the " +
+				"previous frame of %1$s; read it with frame=previous or " +
+				"remove keep=yes"),
+		KEEP_DAMAGED("Some of what this shader kept is damaged, so that " +
+				"starts anew"),
+		KEEP_NOT_READ("What this shader kept cannot be read now, so it " +
+				"starts anew and keeps nothing this time"),
+		KEEP_NOT_WRITTEN("What this shader keeps cannot be written, as the " +
+				"phone may be full; it is lost once the app ends"),
 		MICROPHONE_PERMISSION("The microphone permission is missing"),
 		// Why a wallpaper was not set.
 		SNAPSHOT_HAS_ERRORS("the shader has errors; fix them first"),

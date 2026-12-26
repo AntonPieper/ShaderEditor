@@ -709,6 +709,7 @@
 	<string name="passes_play">執行</string>
 	<string name="passes_step">前進一個影格</string>
 	<string name="passes_restart">重新開始</string>
+	<string name="restarted">已重新開始</string>
 	<string name="passes_chip">通道，%1$s，畫質 %2$s</string>
 	<string name="passes_chip_quality">通道，畫質 %1$s</string>
 	<string name="a11y_quality">畫質 %1$s</string>
@@ -1216,6 +1217,12 @@
 	<string name="said_back_camera">後置鏡頭打不開%1$s</string>
 	<string name="said_notifications_off">應用程式沒有通知存取權；在應用程式裡執行一次這個著色器即可開啟</string>
 	<string name="said_microphone_ask">應用程式還不能錄音；在應用程式裡執行一次這個著色器即可授權</string>
+	<string name="said_keep_size">要保留的內容在每個螢幕上必須一樣大：請給它的通道寫上 size=寬x高</string>
+	<string name="said_keep_large">這個通道要保留 %1$s MB，最多只能保留 %2$s MB；請把它改小</string>
+	<string name="said_keep_no_history">keep=yes 不起作用，因為沒有程式碼讀取 %1$s 的上一個影格；請用 frame=previous 讀取它，或刪除 keep=yes</string>
+	<string name="said_keep_damaged">這個著色器保留的內容有一部分已損壞，這部分會重新開始</string>
+	<string name="said_keep_not_read">現在讀不出這個著色器保留的內容，所以它重新開始，這次不保留任何內容</string>
+	<string name="said_keep_not_written">這個著色器要保留的內容寫不進去，手機可能已滿；應用程式結束後這些內容就會遺失</string>
 	<string name="said_microphone_permission">應用程式沒有麥克風權限</string>
 	<string name="said_snapshot_has_errors">著色器有錯誤；請先修正</string>
 	<string name="said_snapshot_tuning">正在微調一個數值；請先完成</string>
@@ -1430,8 +1437,8 @@
 	<string name="said_not_a_strip">%1$s 為 %2$s，但 samplerCube 讀取由六個正方形面組成的長條，寬是高的六倍</string>
 	<string name="said_image_too_large">%1$s 為 %2$s，大於此裝置支援的最大紋理 %3$s</string>
 	<string name="said_faces_too_large">%1$s 的每個面為 %2$s，大於此裝置支援的最大立方體貼圖面 %3$s</string>
-	<string name="said_not_pow2">%1$s 為 %2$s，不是 2 的冪，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 讀取，而此裝置沒有 OpenGL ES 3.0；請調整影像尺寸或 %3$s 的設定</string>
-	<string name="said_faces_not_pow2">%1$s 的每個面為 %2$s，不是 2 的冪，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 讀取，而此裝置沒有 OpenGL ES 3.0；請調整影像尺寸或 %3$s 的設定</string>
+	<string name="said_not_pow2">%1$s 為 %2$s，不是 2 的冪，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 讀取，而此裝置沒有 OpenGL ES 3.0；請調整圖片尺寸或 %3$s 的設定</string>
+	<string name="said_faces_not_pow2">%1$s 的每個面為 %2$s，不是 2 的冪，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 讀取，而此裝置沒有 OpenGL ES 3.0；請調整圖片尺寸或 %3$s 的設定</string>
 	<string name="said_image_settings">%1$s（%2$s）和 %3$s 以不同設定讀取 %4$s，這需要 OpenGL ES 3.0；此裝置只有 OpenGL ES 2.0</string>
 	<string name="said_sound_settings">%1$s（%2$s）和 %3$s 以不同設定讀取 %4$s，這需要 OpenGL ES 3.0；此裝置只有 OpenGL ES 2.0</string>
 	<string name="said_pass_settings">%1$s 和 %2$s 以不同設定讀取 %3$s，這需要 OpenGL ES 3.0；此裝置只有 OpenGL ES 2.0</string>
@@ -1446,7 +1453,7 @@
 	<string name="said_sound_stopped">聲音已停止：%1$s</string>
 	<string name="said_decode_no_memory">無法解碼 %1$s，記憶體放不下</string>
 	<string name="said_decode_failed_says">無法解碼 %1$s：%2$s</string>
-	<string name="said_not_an_image">無法解碼 %1$s，它不是 PNG 或 JPEG 影像</string>
+	<string name="said_not_an_image">無法解碼 %1$s，它不是 PNG 或 JPEG 圖片</string>
 	<string name="said_too_many_pixels">%1$s 有 %2$s 像素，超過上限 %3$s</string>
 	<string name="said_decode_failed">無法解碼 %1$s</string>
 	<string name="said_too_large_to_run">太大，無法在此裝置上執行</string>

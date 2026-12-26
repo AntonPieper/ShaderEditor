@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -12,8 +13,10 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.Moves;
+import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -83,14 +86,69 @@ public final class ProjectHolds {
 	 * that file: a rename or move takes it along, and a file made under
 	 * the name of a deleted one has another.
 	 */
-	public static final class Picture {
+	public static final class Picture implements Keep.Holder {
 		private final String project;
-		private ProjectPath path;
+		// What it keeps is written on another thread.
+		private volatile ProjectPath path;
+		private final Keep keep;
 		private ShaderEngine.Drawn drawn;
 
-		private Picture(@NonNull String project, @NonNull ProjectPath path) {
+		private Picture(@NonNull Projects projects, @NonNull String project,
+				@NonNull ProjectPath path) {
 			this.project = project;
 			this.path = path;
+			keep = new Keep(new Keep.Storage() {
+				// It goes with the file by itself, also while the engine
+				// still draws a deleted one.
+				private KeptStore.Open shader;
+
+				@NonNull
+				@Override
+				public KeptStore.Kept read() throws IOException {
+					return store().read(shader);
+				}
+
+				@Override
+				public byte[] bytes(@NonNull KeptStore.Value value)
+						throws IOException {
+					return store().bytes(shader, value);
+				}
+
+				@Override
+				public Map<String, KeptStore.Value> write(
+						@NonNull Map<String, KeptStore.Value> values,
+						@NonNull KeptStore.Bytes bytes) throws IOException {
+					return store().write(shader, values, bytes);
+				}
+
+				@Override
+				public void setAside(boolean again) throws IOException {
+					store().setAside(shader, again);
+				}
+
+				@Override
+				public void back() throws IOException {
+					store().back(shader);
+				}
+
+				@NonNull
+				private KeptStore store() throws IOException {
+					var store = projects.kept(project);
+					if (store == null) {
+						throw new IOException("the folder is gone");
+					}
+					if (shader == null) {
+						shader = store.open(Picture.this.path);
+					}
+					return store;
+				}
+			});
+		}
+
+		@NonNull
+		@Override
+		public Keep keep() {
+			return keep;
 		}
 
 		// What the engine drew last of it before something else ran: that is
@@ -279,7 +337,7 @@ public final class ProjectHolds {
 				return picture;
 			}
 		}
-		Picture picture = new Picture(project.id(), path);
+		Picture picture = new Picture(shared.projects, project.id(), path);
 		shared.pictures.add(picture);
 		return picture;
 	}
@@ -343,6 +401,8 @@ public final class ProjectHolds {
 		if (change instanceof OpenProject.Renamed renamed) {
 			String from = renamed.from().toString();
 			String to = renamed.to().toString();
+			// Also of a pass it reads.
+			picture.keep.renamed(renamed.from(), renamed.to());
 			if (!Moves.within(path, from)) {
 				// What was there went without the app.
 				return !Moves.within(path, to);

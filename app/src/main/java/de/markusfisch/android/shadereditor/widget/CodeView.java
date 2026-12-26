@@ -320,9 +320,6 @@ public class CodeView extends View {
 	// How far docs, or lines that turned out higher or lower than thought,
 	// moved the view during a fling, which knows nothing of it.
 	private int flingShift;
-	// Beyond an end of the text, the y at which docs left the view so that
-	// the caret's line could stay; until the user scrolls. Else 0.
-	private int resting;
 	private boolean writesDocs;
 	@Nullable
 	private OnComment onComment;
@@ -1047,16 +1044,15 @@ public class CodeView extends View {
 		return docs;
 	}
 
-	// Lines have other heights now: to where what one looks at stays. With
-	// rests that may be beyond an end of the text, until the user scrolls.
-	void moveTo(int y, boolean rests) {
+	// Lines have other heights now: to where what one looks at stays, as far
+	// as the text goes. Returns how far beyond its end that was.
+	int moveTo(int y) {
+		int refused = y - clamp(y, maxScrollY());
 		accessibility.pagesChanged();
-		if (rests) {
-			resting = y;
-		}
 		int from = getScrollY();
 		scrollInside(getScrollX(), y);
 		flingShift += getScrollY() - from;
+		return refused;
 	}
 
 	// Other lines or pages are in sight.
@@ -1361,13 +1357,13 @@ public class CodeView extends View {
 		if (document == null || marks == null) {
 			return;
 		}
-		docs.marksChanged();
+		int refused = docs.marksChanged();
 		int[] failing = marks.errorLines();
 		if (!Arrays.equals(failing, chosenFor)) {
 			chosenFor = null;
 			chooseRow();
 		}
-		placeRow();
+		placeRow(refused);
 		invalidate();
 		int count = 0;
 		for (int line : failing) {
@@ -1648,7 +1644,7 @@ public class CodeView extends View {
 				: maxScrollY();
 		flingShift = 0;
 		scroller.fling(getScrollX(), getScrollY(), velocityX, velocityY,
-				0, keptMaxScrollX(), lowest() - slack, highest() + slack);
+				0, keptMaxScrollX(), -slack, maxScrollY() + slack);
 		postInvalidateOnAnimation();
 	}
 
@@ -1913,13 +1909,13 @@ public class CodeView extends View {
 			edgeBottom.onAbsorb(velocity);
 		}
 		caretIntoViewWhenLaidOut = false;
-		boolean ends = y < lowest() || y > highest();
+		boolean ends = y < 0 || y > maxScrollY();
 		int shift = flingShift;
 		// One up or down leaves the sides to what moved them meanwhile.
 		scrollInside(scroller.getStartX() == scroller.getFinalX()
 				? getScrollX() : scroller.getCurrX(), y, true, -1);
 		y += flingShift - shift;
-		if (ends && (y < lowest() || y > highest())) {
+		if (ends && (y < 0 || y > maxScrollY())) {
 			scroller.forceFinished(true);
 		}
 		postInvalidateOnAnimation();
@@ -2897,14 +2893,6 @@ public class CodeView extends View {
 				getPaddingBottom() + insets.bottom, getHeight());
 	}
 
-	private int lowest() {
-		return Math.min(0, resting);
-	}
-
-	private int highest() {
-		return Math.max(maxScrollY(), resting);
-	}
-
 	// Never left of where the view is: the lines on screen, whose tabs and
 	// wide characters set the width, change as it scrolls up and down, and
 	// that must not move it sideways.
@@ -2925,12 +2913,11 @@ public class CodeView extends View {
 		float x = getScrollX() + dx;
 		float y = getScrollY() + dy;
 		int maxX = keptMaxScrollX();
-		int minY = lowest();
-		int maxY = highest();
+		int maxY = maxScrollY();
 		float w = getWidth();
 		float h = getHeight();
-		if (y < minY) {
-			edgeTop.onPull((minY - y) / h, e.getX() / w);
+		if (y < 0) {
+			edgeTop.onPull(-y / h, e.getX() / w);
 		} else if (y > maxY) {
 			edgeBottom.onPull((y - maxY) / h, 1 - e.getX() / w);
 		}
@@ -4368,10 +4355,11 @@ public class CodeView extends View {
 
 	// kept for a scroll of the user, see keptMaxScrollX; still as for settle.
 	private void scrollInside(int x, int y, boolean kept, int still) {
-		y = document == null ? 0 : inside(y);
+		y = document == null ? 0 : clamp(y, maxScrollY());
 		if (lines.wrapped() != null) {
 			int asked = y;
-			for (int to; (to = inside(settle(y, still))) != y; ) {
+			for (int to; (to = clamp(settle(y, still),
+					maxScrollY())) != y; ) {
 				y = to;
 			}
 			flingShift += y - asked;
@@ -4383,12 +4371,6 @@ public class CodeView extends View {
 			sidewaysBefore = -1;
 		}
 		super.scrollTo(x, y);
-		resting = document != null && (y < 0 || y > maxScrollY()) ? y : 0;
-	}
-
-	// The y nearest y the view can be at.
-	private int inside(int y) {
-		return Math.max(lowest(), Math.min(y, highest()));
 	}
 
 	private static int dominant(float dx, float dy) {
@@ -4539,13 +4521,19 @@ public class CodeView extends View {
 	// with the scroll position that keeps the caret's line, or else the
 	// first line on screen, where it is.
 	private void placeRow() {
+		placeRow(0);
+	}
+
+	// refused is how far the view could not go while pages opened that the
+	// row has yet to make room for.
+	private void placeRow(int refused) {
 		if (document == null) {
 			return;
 		}
 		int line = marks != null ? marks.open() : -1;
 		if (line != row.line()) {
 			// A rendered comment may hide it, or no longer show it.
-			docs.marksChanged();
+			refused += docs.marksChanged();
 		}
 		List<String> messages = line >= 0 ? marks.messages(line) : null;
 		// The text wraps short of the edge, or of the widest a row is.
@@ -4562,7 +4550,7 @@ public class CodeView extends View {
 		int oldHeight = lines.rowHeight();
 		row = line < 0 ? Row.NONE : layRow(line, messages, width);
 		lines.setRow(line, line < 0 ? 0 : row.height(appearance));
-		int scrollY = getScrollY();
+		int scrollY = getScrollY() + refused;
 		if (!edited || line == oldLine) {
 			scrollY = lines.keep(scrollY, anchor, oldLine, oldHeight);
 		}

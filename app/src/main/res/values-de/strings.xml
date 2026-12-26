@@ -745,6 +745,7 @@
 	<string name="passes_play">Start</string>
 	<string name="passes_step">Einen Frame weiter</string>
 	<string name="passes_restart">Neustart</string>
+	<string name="restarted">Neu gestartet</string>
 	<string name="passes_chip">Passes, %1$s, Qualität %2$s</string>
 	<string name="passes_chip_quality">Passes, Qualität %1$s</string>
 	<string name="a11y_quality">Qualität %1$s</string>
@@ -1272,6 +1273,12 @@
 	<string name="said_back_camera">Die Rückkamera lässt sich nicht öffnen%1$s</string>
 	<string name="said_notifications_off">Die App hat keinen Zugriff auf Benachrichtigungen; starte den Shader einmal in der App, um den Zugriff zu erlauben</string>
 	<string name="said_microphone_ask">Die App darf nicht mit dem Mikrofon aufnehmen; starte den Shader einmal in der App, um es zu erlauben</string>
+	<string name="said_keep_size">Was behalten wird, muss auf jedem Bildschirm gleich groß sein: Gib dem Pass size=BREITExHÖHE</string>
+	<string name="said_keep_large">Dieser Pass würde %1$s MB behalten, erlaubt sind höchstens %2$s; mach ihn kleiner</string>
+	<string name="said_keep_no_history">keep=yes bewirkt nichts, weil nichts das vorige Bild von %1$s liest; lies es mit frame=previous oder entferne keep=yes</string>
+	<string name="said_keep_damaged">Ein Teil von dem, was dieser Shader behalten hat, ist beschädigt und fängt neu an</string>
+	<string name="said_keep_not_read">Was dieser Shader behalten hat, lässt sich gerade nicht lesen; er fängt neu an und behält diesmal nichts</string>
+	<string name="said_keep_not_written">Was dieser Shader behält, lässt sich nicht speichern, vielleicht ist das Handy voll; es ist weg, sobald die App endet</string>
 	<string name="said_microphone_permission">Die App darf das Mikrofon nicht benutzen</string>
 	<string name="said_snapshot_has_errors">der Shader hat Fehler; behebe sie zuerst</string>
 	<string name="said_snapshot_tuning">eine Zahl wird gerade justiert; schließe das zuerst ab</string>

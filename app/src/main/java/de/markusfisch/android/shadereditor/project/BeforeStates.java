@@ -7,7 +7,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,19 +28,18 @@ public final class BeforeStates implements PictureStore.Follower {
 	private static final int MOST = 10;
 	// Of one shader, touched, each a file named by the time it was left.
 	private static final int KEPT = 2;
-	private static final String PATH = "path";
 	private static final String ASIDE = "aside";
 	// Until it is whole: the app may end while it is written.
 	private static final String CUT = "aside.tmp";
 	// Ends the name of one that was not touched.
 	private static final String IDLE = ".idle";
 
-	private final File folder;
-	// The store they follow in, or null for the follower itself.
+	private final ShaderPlaces places;
+	// Null for the follower itself.
 	private final PictureStore store;
 
 	private BeforeStates(File folder, PictureStore store) {
-		this.folder = new File(folder, FOLDER);
+		places = new ShaderPlaces(new File(folder, FOLDER), store);
 		this.store = store;
 	}
 
@@ -62,9 +60,8 @@ public final class BeforeStates implements PictureStore.Follower {
 	public void put(ProjectPath shader, ProjectStore.Source source,
 			byte[] picture, boolean touched) throws IOException {
 		Said refused = store.enter();
-		File place = place(shader);
-		if (refused != null || !place.isDirectory() && !place.mkdirs() ||
-				!shader.equals(shader(place)) && !name(place, shader)) {
+		File place = refused == null ? places.make(shader) : null;
+		if (place == null) {
 			throw new IOException(refused != null ? refused.english()
 					: "the app's storage cannot be written");
 		}
@@ -99,7 +96,7 @@ public final class BeforeStates implements PictureStore.Follower {
 	 * @return when it was left, or 0
 	 */
 	public long take(ProjectPath shader, long opened) {
-		File place = stored(shader);
+		File place = places.stored(shader);
 		if (place == null) {
 			return 0;
 		}
@@ -123,11 +120,11 @@ public final class BeforeStates implements PictureStore.Follower {
 				state.delete();
 			}
 		}
-		File[] all = folder.listFiles();
-		if (all != null && all.length > MOST) {
+		File[] all = places.all();
+		if (all.length > MOST) {
 			Arrays.sort(all, (a, b) -> Long.compare(last(a), last(b)));
 			for (int i = 0; i < all.length - MOST; ++i) {
-				delete(all[i]);
+				ShaderPlaces.delete(all[i]);
 			}
 		}
 		return now;
@@ -135,7 +132,7 @@ public final class BeforeStates implements PictureStore.Follower {
 
 	/** What was put aside is not needed. */
 	public void drop(ProjectPath shader) {
-		File place = stored(shader);
+		File place = places.stored(shader);
 		if (place != null) {
 			new File(place, CUT).delete();
 			new File(place, ASIDE).delete();
@@ -145,7 +142,7 @@ public final class BeforeStates implements PictureStore.Follower {
 
 	/** When what ran before was left, the last first. */
 	public List<Long> left(ProjectPath shader) {
-		File place = stored(shader);
+		File place = places.stored(shader);
 		return place != null ? left(place) : new ArrayList<>();
 	}
 
@@ -196,33 +193,14 @@ public final class BeforeStates implements PictureStore.Follower {
 		}
 	}
 
-	/** Follow a file or folder that was renamed or deleted. */
 	@Override
 	public boolean follow(Journal.Move move) {
-		File[] all = folder.listFiles();
-		boolean followed = true;
-		for (File place : all != null ? all : new File[0]) {
-			ProjectPath shader = shader(place);
-			if (shader == null || !move.touches(shader)) {
-				continue;
-			}
-			ProjectPath now = move.moved(shader);
-			File there = now != null ? place(now) : null;
-			if (there == null) {
-				delete(place);
-			} else {
-				// One already there was of a file this one replaced.
-				followed &= there.equals(place) ||
-						delete(there) && place.renameTo(there);
-				followed = followed && name(there, now);
-			}
-		}
-		return followed;
+		return places.follow(move);
 	}
 
 	private DataInputStream open(ProjectPath shader, long left)
 			throws IOException {
-		File place = stored(shader);
+		File place = places.stored(shader);
 		if (place == null) {
 			throw new IOException("there is none");
 		}
@@ -238,47 +216,5 @@ public final class BeforeStates implements PictureStore.Follower {
 		byte[] picture = new byte[length];
 		in.readFully(picture);
 		return picture;
-	}
-
-	// Where it is kept while a rename has not been followed; null for a
-	// path a file left.
-	private File stored(ProjectPath shader) {
-		ProjectPath stored = store.following().stored(shader);
-		return stored != null ? place(stored) : null;
-	}
-
-	// Named by a hash of the whole path, so that no path is a name here.
-	private File place(ProjectPath shader) {
-		return new File(folder, ProjectFiles.revision(bytes(shader))
-				.substring("sha256:".length()));
-	}
-
-	private static boolean name(File place, ProjectPath shader) {
-		File path = new File(place, PATH);
-		return StateFile.remove(path) &&
-				StateFile.replace(path, bytes(shader));
-	}
-
-	private static ProjectPath shader(File place) {
-		try {
-			byte[] bytes = StateFile.read(new File(place, PATH));
-			var path = bytes != null ? ProjectPath.parse(new String(bytes,
-					StandardCharsets.UTF_8)) : null;
-			return path != null && path.isSuccess() ? path.value() : null;
-		} catch (IOException e) {
-			return null;
-		}
-	}
-
-	private static byte[] bytes(ProjectPath shader) {
-		return shader.toString().getBytes(StandardCharsets.UTF_8);
-	}
-
-	private static boolean delete(File place) {
-		File[] files = place.listFiles();
-		for (File file : files != null ? files : new File[0]) {
-			file.delete();
-		}
-		return StateFile.remove(place);
 	}
 }

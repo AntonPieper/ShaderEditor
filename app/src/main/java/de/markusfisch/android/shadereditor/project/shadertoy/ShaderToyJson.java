@@ -36,16 +36,12 @@ public final class ShaderToyJson {
 
 	/**
 	 * Whether text is ShaderToy's JSON by its content, so that
-	 * {@link #read} speaks for it: it begins as JSON does and has the
-	 * list of passes, or is an error the API answered. Any other text
-	 * is not ShaderToy's, whatever its file was called.
+	 * {@link #read} speaks for it: after any comments it begins as JSON
+	 * does, and has the list of passes, or is an error the API answered.
+	 * Any other text is not ShaderToy's, whatever its file was called.
 	 */
 	public static boolean recognizes(String text) {
-		int start = !text.isEmpty() && text.charAt(0) == 0xFEFF ? 1 : 0;
-		while (start < text.length() &&
-				Character.isWhitespace(text.charAt(start))) {
-			++start;
-		}
+		int start = start(text);
 		if (start == text.length() || "{[".indexOf(text.charAt(start)) < 0) {
 			return false;
 		}
@@ -53,11 +49,36 @@ public final class ShaderToyJson {
 				.region(start, text.length()).lookingAt();
 	}
 
+	/**
+	 * Where text begins: past a byte order mark, blank space and GLSL's
+	 * comments, which may stand above pasted JSON. The length of text if
+	 * nothing else is in it.
+	 */
+	public static int start(String text) {
+		int length = text.length();
+		int at = !text.isEmpty() && text.charAt(0) == 0xFEFF ? 1 : 0;
+		while (at < length) {
+			if (Character.isWhitespace(text.charAt(at))) {
+				++at;
+			} else if (text.startsWith("//", at)) {
+				while (at < length && "\r\n".indexOf(text.charAt(at)) < 0) {
+					++at;
+				}
+			} else if (text.startsWith("/*", at)) {
+				int end = text.indexOf("*/", at + 2);
+				at = end < 0 ? length : end + 2;
+			} else {
+				break;
+			}
+		}
+		return at;
+	}
+
 	/** Read the shader of text that {@link #recognizes} took. */
 	public static Read read(String text) {
 		Object root;
 		try {
-			root = Json.parse(text);
+			root = Json.parse(text, start(text));
 		} catch (Json.Malformed e) {
 			return refuse("the JSON is cut off or broken (" +
 					e.getMessage() + ")");

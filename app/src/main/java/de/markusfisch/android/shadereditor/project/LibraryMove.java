@@ -105,8 +105,8 @@ public final class LibraryMove {
 	}
 
 	/**
-	 * A shader an earlier run moved, to path as it was named then; the
-	 * file may have been renamed or deleted since.
+	 * A shader an earlier run moved, to path, which follows the renames
+	 * made in the app; the file may have been deleted since.
 	 */
 	public record Skipped(long id, ProjectPath path) {
 	}

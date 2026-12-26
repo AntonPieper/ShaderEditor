@@ -107,8 +107,10 @@ public final class Latest {
 		Row.Kind kind = entry.hasParts()
 				? Row.Kind.SHADER
 				: Row.Kind.TEXT;
-		return new Row(entry.path(), kind, Face.of(
-				kind, entry.name(), shot).with(line, null),
+		// Its sign is its main shader's: a folder's name says nothing.
+		return new Row(entry.path(), kind, Face.of(kind, entry.hasParts()
+				? entry.part()
+				: entry.name(), shot).with(line, null),
 				entry.name(), line, entry.changed(), null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));

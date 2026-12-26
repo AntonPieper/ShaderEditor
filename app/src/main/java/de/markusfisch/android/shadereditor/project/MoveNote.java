@@ -43,6 +43,41 @@ public final class MoveNote {
 	}
 
 	/**
+	 * Follows the renames of the library's files like its settings, so
+	 * that a shader of the database is found where its file is now: a
+	 * wallpaper that is still that shader keeps its mark.
+	 */
+	static PictureStore.Follower follower(File state) {
+		return new PictureStore.Follower() {
+			@Override
+			public boolean follow(Journal.Move move) {
+				return new MoveNote(file(state)).follow(move);
+			}
+		};
+	}
+
+	static File file(File state) {
+		return new File(state, "moved");
+	}
+
+	private synchronized boolean follow(Journal.Move move) {
+		if (unreadable()) {
+			return false;
+		}
+		// Written at once: a folder can hold many shaders.
+		StringBuilder lines = new StringBuilder();
+		for (Long id : moved.keySet()) {
+			ProjectPath was = moved(id);
+			ProjectPath now = was != null ? move.moved(was) : null;
+			// One deleted stays noted: it was moved all the same.
+			if (now != null && !now.equals(was)) {
+				lines.append(MOVED + "\t" + id + "\t" + now + "\n");
+			}
+		}
+		return lines.length() == 0 || write(lines.toString());
+	}
+
+	/**
 	 * Read the file again, as another writer may have left it. Return
 	 * whether it could be read, or is not there.
 	 */
@@ -95,8 +130,8 @@ public final class MoveNote {
 	}
 
 	/**
-	 * Return the file the database shader id was moved to, as it was
-	 * named then, or null when it is not moved.
+	 * Return the file the database shader id was moved to, by its path
+	 * now as far as renames were followed, or null when it is not moved.
 	 */
 	public synchronized ProjectPath moved(long id) {
 		String name = moved.get(id);
@@ -175,13 +210,17 @@ public final class MoveNote {
 	}
 
 	private boolean append(String line) {
+		return line.indexOf('\n') < 0 && write(line + "\n");
+	}
+
+	// Appends whole lines, each with its end.
+	private boolean write(String lines) {
 		File folder = file.getParentFile();
-		if (whole < 0 || line.indexOf('\n') > -1 ||
-				folder == null ||
+		if (whole < 0 || folder == null ||
 				(!folder.isDirectory() && !folder.mkdirs())) {
 			return false;
 		}
-		byte[] bytes = (line + "\n").getBytes(StandardCharsets.UTF_8);
+		byte[] bytes = lines.getBytes(StandardCharsets.UTF_8);
 		try {
 			if (file.length() != whole) {
 				// What a write that did not finish left goes first. A
