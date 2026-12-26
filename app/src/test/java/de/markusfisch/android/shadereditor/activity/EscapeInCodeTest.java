@@ -17,6 +17,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
+import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -68,6 +69,19 @@ public class EscapeInCodeTest {
 		press(KeyEvent.KEYCODE_ESCAPE);
 		press(KeyEvent.KEYCODE_TAB);
 		assertEquals(before, code.getDocument().text().toString());
+	}
+
+	// A writing tool leaves its words selected, with no toolbar.
+	@Test
+	public void escapeLetsGoOfWhatAToolSelected() {
+		Document document = code.getDocument();
+		document.replace(0, document.text().length(), Text.of("words"));
+		document.select(0, 5);
+		MarkdownTool.BOLD.apply(document);
+		assertFalse(document.selection().isEmpty());
+		press(KeyEvent.KEYCODE_ESCAPE);
+		press(KeyEvent.KEYCODE_X);
+		assertEquals("**wordsx**", document.text().toString());
 	}
 
 	// The look at another file is in a dialog, which Back closes.
