@@ -155,6 +155,8 @@ final class CommitSheet {
 			return;
 		}
 		committing = new Committing(repository);
+		// Undo would take the message typed with it.
+		git.publish.forgetUndo();
 		Message.letGo();
 		show();
 		read(committing, null);

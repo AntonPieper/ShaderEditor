@@ -69,7 +69,8 @@ final class Changes {
 	 *                an ignored one is not among them
 	 * @param waiting the commits its remote does not have
 	 * @param first   nothing is committed yet
-	 * @param unpublished there are commits and nowhere to push them to yet
+	 * @param unpublished there are commits, and nothing went anywhere yet:
+	 *                    there is no remote, or one not pushed to
 	 */
 	record Look(List<Change> files, Set<String> unsaved, int waiting,
 			boolean first, boolean unpublished) {
@@ -104,7 +105,9 @@ final class Changes {
 			return new Look(files(repository, head, unsaved, here,
 					new HashMap<>(), Map.of(), null), here,
 					waiting(repository, head), head == null,
-					head != null && repository.getRemoteNames().isEmpty());
+					head != null && (repository.getRemoteNames().isEmpty() ||
+							new File(repository.getDirectory(), Repo.JOINING)
+									.isFile()));
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			throw Repo.local(e);
 		}

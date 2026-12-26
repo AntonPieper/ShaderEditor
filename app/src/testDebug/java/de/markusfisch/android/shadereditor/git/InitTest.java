@@ -334,6 +334,45 @@ public class InitTest {
 		}
 	}
 
+	@Test
+	public void theHostsDefaultBranchIsTheOneJoined() throws Exception {
+		Init.init(library, sky);
+		commit();
+		host("new.git", "develop", "README.md", "theirs");
+		try (Git git = Git.open(new File(served, "new.git"))) {
+			git.branchCreate().setName("a-try").setStartPoint("develop")
+					.call();
+		}
+
+		Repo.Held held = Repo.look(sky, server.url("new.git"), QUIET, null,
+				null, false);
+
+		assertEquals("develop", held.branch());
+	}
+
+	@Test
+	public void anAddressNothingWentToCanBeReplaced() throws Exception {
+		Init.init(library, sky);
+		commit();
+		host("new.git", "main", "README.md", "theirs");
+		Init.join(sky, server.url("new.git"), "main");
+		Repo.fetch(sky, QUIET);
+		Repo.merge(sky, Set.of());
+		assertTrue(Changes.look(sky, Set.of()).unpublished());
+		bare("other.git");
+		String url = server.url("other.git");
+
+		assertNull(Repo.look(sky, url, QUIET, null, null, false));
+		assertTrue(Repo.push(sky, QUIET, null, null, false, url).moved());
+
+		assertEquals(url, Repo.remote(sky));
+		assertFalse(Changes.look(sky, Set.of()).unpublished());
+		try (Git git = Git.open(sky)) {
+			assertEquals(1, git.getRepository().getConfig()
+					.getStringList("remote", "origin", "url").length);
+		}
+	}
+
 	private void pullAndPush(String url, Repo.Held held) throws Exception {
 		Init.join(sky, url, held.branch());
 		Repo.fetch(sky, QUIET);

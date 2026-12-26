@@ -414,19 +414,34 @@ public final class Repo {
 				}
 				ssh = Ssh.of(url);
 				https = Https.of(url, logins, given);
+				// What is there first, so that only the one branch that
+				// is looked into comes.
+				Map<String, Ref> there = Git.lsRemoteRepository()
+						.setRemote(url)
+						.setTimeout(TIMEOUT_SECONDS)
+						.setTransportConfigCallback(
+								https != null ? https : ssh)
+						.setCredentialsProvider(https).callAsMap();
+				taken(https);
+				if (progress.cancelled()) {
+					throw new Failure(Problem.CANCELLED, null);
+				}
+				String branch = passedBy(repository, there);
+				if (branch == null) {
+					return null;
+				}
 				forgetLook(repository);
 				try {
 					git.fetch().setRemote(url)
 							.setRefSpecs(new RefSpec("+" + Constants.R_HEADS +
-									"*:" + R_LOOK + "*"))
+									branch + ":" + R_LOOK + branch))
 							.setTagOpt(TagOpt.NO_TAGS)
 							.setProgressMonitor(monitor)
 							.setTimeout(TIMEOUT_SECONDS)
 							.setTransportConfigCallback(
 									https != null ? https : ssh)
 							.setCredentialsProvider(https).call();
-					taken(https);
-					return held(repository, url);
+					return held(repository, url, branch);
 				} finally {
 					forgetLook(repository);
 					staysDeleted(folder);
@@ -446,40 +461,70 @@ public final class Repo {
 		}
 	}
 
-	// The branch of what was looked at that the push would pass by: the one
-	// of the name here, and where that is Git's own default, which nobody
-	// chose, the host's.
-	private static Held held(Repository repository, String url)
-			throws IOException {
-		String local = repository.getBranch();
-		// Where the push goes, which Git on a PC may have said.
-		String goes = repository.getConfig().getString(
-				ConfigConstants.CONFIG_BRANCH_SECTION, local,
-				ConfigConstants.CONFIG_KEY_MERGE);
-		String mine = goes != null
-				? Repository.shortenRefName(goes)
-				: local;
+	// Where the push of the branch here would go: what Git on a PC may have
+	// said.
+	private static String goes(Repository repository) throws IOException {
+		String merges = repository.getConfig().getString(
+				ConfigConstants.CONFIG_BRANCH_SECTION,
+				repository.getBranch(), ConfigConstants.CONFIG_KEY_MERGE);
+		return merges != null
+				? Repository.shortenRefName(merges)
+				: repository.getBranch();
+	}
+
+	// The branch of the host that the push would pass by: the one of the name
+	// here, and where that is Git's own default, which nobody chose, the one
+	// the host shows first. null where there is none.
+	private static String passedBy(Repository repository,
+			Map<String, Ref> there) throws IOException {
+		String mine = goes(repository);
 		List<String> names = new ArrayList<>();
-		for (Ref ref : repository.getRefDatabase().getRefsByPrefix(R_LOOK)) {
-			names.add(ref.getName().substring(R_LOOK.length()));
+		for (String name : there.keySet()) {
+			if (name.startsWith(Constants.R_HEADS)) {
+				names.add(name.substring(Constants.R_HEADS.length()));
+			}
 		}
-		Collections.sort(names);
-		String there = names.contains(mine) ? mine : null;
-		if (there == null && !names.isEmpty() && goes == null &&
-				(mine.equals("main") || mine.equals("master"))) {
-			there = names.contains("main") ? "main"
-					: names.contains("master") ? "master" : names.get(0);
+		if (names.contains(mine)) {
+			return mine;
 		}
-		if (there == null) {
+		if (names.isEmpty() || !mine.equals(repository.getBranch()) ||
+				!mine.equals("main") && !mine.equals("master")) {
 			return null;
 		}
-		ObjectId theirs = repository.resolve(R_LOOK + there);
+		Collections.sort(names);
+		Ref head = there.get(Constants.HEAD);
+		if (head != null && head.isSymbolic()) {
+			String shown = Repository.shortenRefName(head.getTarget()
+					.getName());
+			if (names.contains(shown)) {
+				return shown;
+			}
+		}
+		for (String name : List.of("main", "master")) {
+			if (names.contains(name)) {
+				return name;
+			}
+		}
+		for (String name : names) {
+			if (head != null && head.getObjectId() != null &&
+					head.getObjectId().equals(there.get(
+							Constants.R_HEADS + name).getObjectId())) {
+				return name;
+			}
+		}
+		return names.get(0);
+	}
+
+	// What the fetched branch holds that the push would leave beside it.
+	private static Held held(Repository repository, String url, String branch)
+			throws IOException {
+		ObjectId theirs = repository.resolve(R_LOOK + branch);
 		ObjectId head = repository.resolve(Constants.HEAD);
 		try (RevWalk walk = new RevWalk(repository);
 				TreeWalk files = new TreeWalk(repository)) {
 			RevCommit commit = walk.parseCommit(theirs);
-			if (head != null && there.equals(mine) && walk.isMergedInto(
-					commit, walk.parseCommit(head))) {
+			if (head != null && branch.equals(goes(repository)) &&
+					walk.isMergedInto(commit, walk.parseCommit(head))) {
 				return null;
 			}
 			files.addTree(walk.parseCommit(theirs).getTree());
@@ -487,7 +532,7 @@ public final class Repo {
 			while (files.next()) {
 				top.add(files.getPathString());
 			}
-			return new Held(url, there, top);
+			return new Held(url, branch, top);
 		}
 	}
 
@@ -495,6 +540,9 @@ public final class Repo {
 	static void addRemote(Repository repository, String url)
 			throws IOException, URISyntaxException {
 		StoredConfig config = repository.getConfig();
+		// One that nothing went to yet is replaced.
+		config.unsetSection(ConfigConstants.CONFIG_REMOTE_SECTION,
+				Constants.DEFAULT_REMOTE_NAME);
 		RemoteConfig remote = new RemoteConfig(config,
 				Constants.DEFAULT_REMOTE_NAME);
 		remote.addURI(new URIish(url));
@@ -616,10 +664,11 @@ public final class Repo {
 						addRemote(repository, url);
 					}
 					note(repository, to, head);
-					if (merges == null) {
+					if (merges == null || first != null) {
 						// The first push, or that of a repository cloned
 						// empty.
-						follow(repository, branch, branch);
+						follow(repository, branch,
+								Repository.shortenRefName(to));
 					}
 					new File(repository.getDirectory(), JOINING).delete();
 				}

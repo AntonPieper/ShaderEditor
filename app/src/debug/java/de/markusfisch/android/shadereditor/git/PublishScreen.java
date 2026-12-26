@@ -130,10 +130,20 @@ final class PublishScreen {
 
 	/** Where shall the repository at path, which has no remote, go? */
 	void ask(String path) {
+		String address = git.lines.address(path);
 		where = new Where(path, last != null && last.path.equals(path)
 				? last.typed
-				: "");
+				: address != null ? address : "");
 		show();
+	}
+
+	/** Undo of Initialize is over: something is being done with it. */
+	void forgetUndo() {
+		made = null;
+		if (bar != null) {
+			Message.dismiss(bar);
+			bar = null;
+		}
 	}
 
 	/**

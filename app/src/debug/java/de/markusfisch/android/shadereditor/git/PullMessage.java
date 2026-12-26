@@ -74,9 +74,9 @@ final class PullMessage {
 		start(repository, Task.PULL);
 	}
 
-	/** Push; without a remote it is asked where to. */
+	/** Push; before anything went anywhere it is asked where to. */
 	void push(String repository) {
-		if (Repo.remote(new File(git.library, repository)) == null) {
+		if (git.lines.unpublished(repository)) {
 			git.publish.ask(repository);
 		} else {
 			start(repository, Task.PUSH);
