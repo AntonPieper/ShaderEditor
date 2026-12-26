@@ -275,7 +275,7 @@ public class SoundMakerTest {
 
 	// That it opened is told apart from what is wrong.
 	private void tell() {
-		(sound.takeOpened() ? opened : told).release();
+		(sound.takeKnown() ? opened : told).release();
 	}
 
 	public SoundMakerTest() {
@@ -946,9 +946,9 @@ public class SoundMakerTest {
 		assertEquals(8, error.line());
 	}
 
-	// Also where it does not compile: that is said at its line.
+	// One that does not compile is none: the bar would offer nothing.
 	@Test
-	public void saysWhetherItCanSoundOnceItIsKnown() {
+	public void saysWhetherThereIsASoundOnceItIsBuilt() {
 		assertEquals(false, sound.runs());
 		var opens = new Semaphore(0);
 		opening = opens::acquireUninterruptibly;
@@ -957,10 +957,43 @@ public class SoundMakerTest {
 		assertNull(sound.runs());
 		opens.release();
 		opened.acquireUninterruptibly();
+		assertEquals(false, sound.runs());
+		assertFalse(sound.takeKnown());
+		show("");
+		opened.acquireUninterruptibly();
 		assertEquals(true, sound.runs());
-		assertFalse(sound.takeOpened());
+		// An edit that breaks leaves the old one, which is heard on.
+		told.drainPermits();
+		device.fail("createProgram", 1);
+		show("broken again");
+		told.acquireUninterruptibly();
+		assertEquals(true, sound.runs());
 		sound.show(new PlanShader(prepare("main.frag", MAIN), 1f, "fix"),
 				true);
+		assertEquals(false, sound.runs());
+	}
+
+	// To listen is no sound of its own.
+	@Test
+	public void aPictureThatOnlyListensHasNone() {
+		for (String reads : new String[]{"uniform float micAmplitude;",
+				"#pragma se input microphone\nuniform sampler2D heard;",
+				"#pragma se input playback\nuniform sampler2D heard;"}) {
+			sound.show(new PlanShader(prepare("main.frag",
+					lines(reads, MAIN)), 1f, "fix"), false);
+			assertEquals(false, sound.runs());
+		}
+		assertEquals(0, contexts.get());
+	}
+
+	@Test
+	public void ofAnotherPictureItIsNotKnownBeforeItIsBuilt() {
+		show("");
+		opened.acquireUninterruptibly();
+		assertEquals(true, sound.runs());
+		device.fail("createProgram", 1);
+		sound.show(shader("broken"), false);
+		opened.acquireUninterruptibly();
 		assertEquals(false, sound.runs());
 	}
 

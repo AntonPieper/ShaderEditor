@@ -702,6 +702,7 @@
 	<string name="docs_microphone_kind">Джерело входу</string>
 	<string name="docs_microphone">Останні 2048 відліків мікрофона в одному рядку, найновіший справа, від -1 до 1, однаково в червоному й зеленому. Запис іде, лише якщо його читає прохід.</string>
 	<string name="docs_playback">Останні 2048 відліків того, що відтворює телефон, з усіх застосунків, в одному ряду, найновіші праворуч, від -1 до 1, однаково в червоному й зеленому. Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
+	<string name="docs_touches">Дотики з минулого малювання цього файлу, останній наприкінці: x і y у пікселях, z 4 × палець + що (0 забрано, 1 з\'являється, 2 на місці, 3 зникає), w секунди від попереднього рядка. Тип датчика Android, наприклад android.sensor.gyroscope, дає натомість x, y, z. Кількість -1 означає, що в пристрої його немає.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, який створює звук цього шейдера. Кожен його піксель — один відлік від -1 до 1, червоний для лівого каналу, зелений для правого: int n = soundSample + int(gl_FragCoord.x). Звуку немає, доки ви його не ввімкнете. Як вхід: 2048 останніх почутих відліків, найновіший праворуч, зі звуком і без.</string>
 	<string name="docs_previous_kind">Яку картинку читає вхід</string>
@@ -829,6 +830,17 @@
 	<string name="passes_on_change">при зміні</string>
 	<string name="passes_showing">Показано %1$s</string>
 	<string name="passes_back_to_output">Показати результат</string>
+	<string name="vertex_nan">З NaN або ∞: %1$s</string>
+	<string name="vertex_behind">З w ≤ 0: %1$s</string>
+	<string name="vertex_depth">З |z| &gt; w: %1$s</string>
+	<string name="vertex_outside">Поза зображенням: %1$s</string>
+	<string name="vertex_one_place">Усі в одному місці</string>
+	<string name="vertex_captured">Переглядаються лише перші %1$s із %2$s вершин</string>
+	<string name="vertex_hidden">Не показано: %1$s</string>
+	<string name="vertex_refused">Цей пристрій не може показати цей вершинний шейдер</string>
+	<string name="vertex_previous">Попередній %1$s</string>
+	<string name="vertex_next">Наступний %1$s</string>
+	<string name="vertex_mesh">Сітка %1$s</string>
 	<string name="passes_outputs">Результати</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
 	<string name="passes_warning_line">попередження в рядку %1$d</string>
@@ -936,12 +948,16 @@
 	<string name="sound_turn_off">Вимкнути звук</string>
 	<string name="state_on">Увімкнено</string>
 	<string name="state_off">Вимкнено</string>
-	<string name="sound_there">Цей шейдер має звук</string>
+	<string name="sound_on">Звук увімк.</string>
+	<string name="sound_off">Звук вимк.</string>
+	<string name="sound_no_volume">Гучність 0</string>
+	<string name="sound_offer_hide">Сховати</string>
 	<string name="sound_off_app">Звук вимкнено: грає інший застосунок</string>
 	<string name="sound_off_headphones">Звук вимкнено: навушники від\'єднано</string>
 	<string name="sound_off_failed">Звук вимкнено: телефон зараз не може його відтворити</string>
 	<string name="sound_volume_zero">Гучність медіа: 0</string>
 	<string name="turn_on">Увімкнути</string>
+	<string name="turn_off">Вимкнути</string>
 	<string name="tuning_building">Збирання</string>
 	<string name="fix_add_uniform_name">Додати uniform %1$s</string>
 	<string name="fix_add_uniform_short">Додати uniform</string>
@@ -1205,6 +1221,7 @@
 	<string name="library_file_changes">зміниться</string>
 	<string name="library_file_new">новий</string>
 	<string name="library_file_goes">зникне</string>
+	<string name="library_file_yours">змінений вами, ваші зміни зникнуть</string>
 	<string name="library_keep">Зберегти й старі файли</string>
 	<string name="library_keep_in">у %1$s</string>
 	<string name="library_where">Де тепер %1$s?</string>
@@ -1308,6 +1325,13 @@
 	<string name="states_duplicate">Дублювати</string>
 	<string name="states_running">запущено</string>
 	<string name="states_failed">Зараз стани не можна змінити. Можливо, у телефоні немає місця.</string>
+	<string name="states_added">Стан додано: %1$s</string>
+	<string name="states_shader_added">Шейдер додано разом зі станом: %1$s</string>
+	<string name="states_only_shader">Шейдер додано без стану. Можливо, у телефоні немає місця.</string>
+	<string name="share_with_state">Шейдер зі станом «%1$s»</string>
+	<string name="states_not_taken">Стан не прийнято: %1$s</string>
+	<string name="said_state_damaged">стан у ньому пошкоджено</string>
+	<string name="said_no_state_to_send">шейдер не працює, або в цьому стані немає зображення, яке до нього підходить</string>
 	<string name="state_save">Зберегти стан</string>
 	<string name="state_open">Відкрити стан…</string>
 	<string name="state_saved">«%s» збережено</string>
@@ -1540,6 +1564,7 @@
 	<string name="said_not_a_zip">це не ZIP-файл, або він порожній</string>
 	<string name="said_cut_off">файл обрізаний або пошкоджений: у його кінці не перелічено прочитані записи (%1$s)</string>
 	<string name="said_holds_no_files">у ньому немає файлів</string>
+	<string name="said_state_not_kept">збережений стан. Можливо, у телефоні немає місця.</string>
 	<string name="said_part_too_large">%1$s завеликий</string>
 	<string name="said_not_removed_now">не вдається видалити %1$s: %2$s</string>
 	<string name="said_of_library_not_read">не читається %1$s з бібліотеки: %2$s</string>
@@ -1630,7 +1655,12 @@
 	<string name="said_no_command">#pragma se потрібна команда: напишіть #pragma se input, pass, output, loop, control, draw, sound або ask</string>
 	<string name="said_unknown_command">Невідома команда se %1$s, є лише #pragma se input, pass, output, loop, control, draw, sound і ask</string>
 	<string name="said_path_unclosed">У шляху немає закривальної лапки</string>
-	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s, %4$s і %5$s; файл пишіть у лапках, \"%1$s\"</string>
+	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s, %4$s, %5$s і %6$s або тип датчика, наприклад android.sensor.gyroscope; файл пишіть у лапках, \"%1$s\"</string>
+	<string name="said_axes">axes=%1$s: напишіть два з %2$s</string>
+	<string name="said_write_as_vec4">напишіть так: uniform vec4 name[32];</string>
+	<string name="said_asks_vec4">#pragma se input %1$s потребує в наступному рядку uniform vec4, а не \'%2$s\'</string>
+	<string name="said_builtin_name">%1$s — назва вбудованої uniform-змінної, назвіть цю інакше</string>
+	<string name="said_no_sensor">Тут немає датчика %1$s: %2$s дорівнює -1</string>
 	<string name="said_one_row">%1$s= не стосується %2$s: його відліки в цьому кадрі — один ряд; приберіть це</string>
 	<string name="said_filter_both">filter задає min і mag разом, напишіть або filter=..., або min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input потрібен шлях або параметр, наприклад #pragma se input \"assets/noise.png\"</string>

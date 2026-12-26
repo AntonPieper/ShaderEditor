@@ -272,6 +272,10 @@ public class DrawerUpTest {
 		Object drawer = ReflectionHelpers.getField(ReflectionHelpers.getField(
 				activity, "screen"), "drawer");
 		for (int i = 0; i < 20; ++i) {
+			// Once it has the examples' pictures, what was opened is read
+			// and the list made again.
+			Screens.finish(ReflectionHelpers.getStaticField(
+					ExamplePictures.class, "READING"));
 			for (String reader : new String[]{"QUEUE", "READER"}) {
 				Screens.finish(ReflectionHelpers.getStaticField(
 						Projects.class, reader));

@@ -140,7 +140,7 @@ public class VertexLookTest {
 		var calls = looked.device.calls;
 		assertTrue(calls.indexOf("capture " + before.target()) <
 				calls.indexOf("drawVertices " + before.target()));
-		looked.runtime.showLook(8, 4);
+		looked.runtime.showLook(8, 4, new float[]{1, 0, 0});
 		assertTrue(looked.device.netDraws.contains(
 				GLES20.GL_LINES + " " + 30));
 	}
@@ -149,22 +149,22 @@ public class VertexLookTest {
 	public void factsAreReadAtMostOnceASecond() {
 		var engine = engine();
 		engine.runtime.lookAt(path("main.vert"));
-		assertNull(engine.runtime.vertexFacts(0, -1, false, true));
+		assertNull(engine.runtime.vertexFacts(0, -1, null, false, true));
 		engine.draw(0f);
-		var facts = engine.runtime.vertexFacts(10, -1, false, false);
+		var facts = engine.runtime.vertexFacts(10, -1, null, false, false);
 		assertNotNull(facts);
 		assertEquals(12, facts.captured());
 		assertTrue(facts.onePlace());
 		engine.draw(1f);
-		assertNull(engine.runtime.vertexFacts(20, -1, false, false));
+		assertNull(engine.runtime.vertexFacts(20, -1, null, false, false));
 		// A vertex chosen is told at once, and so is what no frame follows.
-		assertNotNull(engine.runtime.vertexFacts(30, 2, false, false)
+		assertNotNull(engine.runtime.vertexFacts(30, 2, null, false, false)
 				.chosen());
 		engine.draw(2f);
-		assertNull(engine.runtime.vertexFacts(40, 2, false, false));
-		assertNotNull(engine.runtime.vertexFacts(50, 2, true, false));
+		assertNull(engine.runtime.vertexFacts(40, 2, null, false, false));
+		assertNotNull(engine.runtime.vertexFacts(50, 2, null, true, false));
 		engine.draw(3f);
-		assertNotNull(engine.runtime.vertexFacts(1000000050L, 2, false, false));
+		assertNotNull(engine.runtime.vertexFacts(1000000050L, 2, null, false, false));
 	}
 
 	// A value handed on only to be seen: the fragment shader reads none, so
@@ -190,7 +190,7 @@ public class VertexLookTest {
 		engine.draw(0f);
 		assertArrayEquals(new String[]{"gl_Position"},
 				engine.device.capturedNames);
-		var facts = engine.runtime.vertexFacts(0, 1, false, false);
+		var facts = engine.runtime.vertexFacts(0, 1, null, false, false);
 		assertEquals(List.of("colour", "id"), facts.hidden());
 		assertEquals(1, facts.chosen().values().size());
 	}
@@ -203,8 +203,8 @@ public class VertexLookTest {
 		engine.device.failAt = "glDrawArraysInstanced";
 		engine.draw(0f);
 		assertEquals(live, engine.device.live.size());
-		assertTrue(engine.runtime.vertexFacts(0, -1, false, false).refused());
-		assertNull(engine.runtime.vertexFacts(1, -1, false, false));
+		assertTrue(engine.runtime.vertexFacts(0, -1, null, false, false).refused());
+		assertNull(engine.runtime.vertexFacts(1, -1, null, false, false));
 		engine.draw(1f);
 		assertEquals(1, engine.device.captures.size());
 	}
@@ -269,7 +269,7 @@ public class VertexLookTest {
 		int live = engine.device.live.size();
 		engine.runtime.lookAt(path("main.vert"));
 		engine.draw(0f);
-		engine.runtime.showLook(8, 4);
+		engine.runtime.showLook(8, 4, new float[]{1, 0, 0});
 		assertTrue(engine.runtime.lookAt(path("main.frag")) == false);
 		assertEquals(live, engine.device.live.size());
 		engine.draw(1f);
@@ -281,7 +281,7 @@ public class VertexLookTest {
 		var engine = engine();
 		engine.device.unknownOut = "gl_Position";
 		engine.runtime.lookAt(path("main.vert"));
-		assertTrue(engine.runtime.vertexFacts(0, -1, false, true).refused());
+		assertTrue(engine.runtime.vertexFacts(0, -1, null, false, true).refused());
 		engine.draw(0f);
 		assertTrue(engine.device.captures.isEmpty());
 	}
@@ -298,5 +298,35 @@ public class VertexLookTest {
 		assertNotNull(engine.diagnostics.toString(), engine.runtime);
 		engine.resize(8, 4);
 		return engine;
+	}
+
+	@Test
+	public void theLookHasTheRowsThePassDrewWith() {
+		var engine = new FakeEngine(new FakeGlDevice(), prepare("main.frag",
+				lines("#version 300 es", "precision highp float;",
+						"in vec3 colour;", "out vec4 color;",
+						"void main() { color = vec4(colour, 1.0); }"),
+				"main.vert", lines("#version 300 es",
+						"#pragma se draw points vertices=4 copies=1 blend=mix",
+						"#pragma se input touches",
+						"uniform vec4 fingers[4];",
+						"uniform int fingersCount;", "out vec3 colour;",
+						"void main() {", "	colour = fingers[0].xyz;",
+						"	gl_Position = vec4(float(fingersCount));", "}")),
+				TargetFormats.of(3, ""));
+		assertNotNull(engine.diagnostics.toString(), engine.runtime);
+		engine.resize(8, 4);
+		engine.runtime.lookAt(path("main.vert"));
+		var places = new Readings(Touch.AXES.size(), true);
+		var values = new float[Touch.AXES.size()];
+		values[0] = .5f;
+		places.add(1, Touch.COMES, values, 0);
+		engine.frame.places = places;
+		places.snapshot(engine.frame.placed);
+		engine.draw(0f);
+		assertArrayEquals(new float[]{1},
+				engine.device.captureUniforms.get("fingersCount"), 0);
+		assertEquals(4f, engine.device.captureUniforms.get("fingers[0]")[0],
+				0);
 	}
 }

@@ -702,6 +702,7 @@
 	<string name="docs_microphone_kind">Источник входа</string>
 	<string name="docs_microphone">Последние 2048 отсчётов микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
 	<string name="docs_playback">Последние 2048 отсчётов того, что воспроизводит телефон, из всех приложений, в одном ряду, новейшие справа, от -1 до 1, одинаково в красном и зелёном. Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
+	<string name="docs_touches">Касания с прошлой отрисовки этого файла, последнее в конце: x и y в пикселях, z 4 × палец + что (0 отнят, 1 появляется, 2 на месте, 3 уходит), w секунды с предыдущей строки. Тип датчика Android, например android.sensor.gyroscope, даёт вместо этого x, y, z. Количество -1 значит, что в устройстве его нет.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, который создаёт звук этого шейдера. Каждый его пиксель — один отсчёт от -1 до 1, красный для левого канала, зелёный для правого: int n = soundSample + int(gl_FragCoord.x). Звука нет, пока вы его не включите. Как вход: 2048 последних услышанных отсчётов, самый новый справа, со звуком и без.</string>
 	<string name="docs_previous_kind">Какую картинку читает вход</string>
@@ -829,6 +830,17 @@
 	<string name="passes_on_change">при изменении</string>
 	<string name="passes_showing">Показан %1$s</string>
 	<string name="passes_back_to_output">Показать результат</string>
+	<string name="vertex_nan">С NaN или ∞: %1$s</string>
+	<string name="vertex_behind">С w ≤ 0: %1$s</string>
+	<string name="vertex_depth">С |z| &gt; w: %1$s</string>
+	<string name="vertex_outside">Вне изображения: %1$s</string>
+	<string name="vertex_one_place">Все в одном месте</string>
+	<string name="vertex_captured">Просматриваются только первые %1$s из %2$s вершин</string>
+	<string name="vertex_hidden">Не показано: %1$s</string>
+	<string name="vertex_refused">Это устройство не может показать этот вершинный шейдер</string>
+	<string name="vertex_previous">Предыдущий %1$s</string>
+	<string name="vertex_next">Следующий %1$s</string>
+	<string name="vertex_mesh">Сетка %1$s</string>
 	<string name="passes_outputs">Результаты</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
 	<string name="passes_warning_line">предупреждение в строке %1$d</string>
@@ -936,12 +948,16 @@
 	<string name="sound_turn_off">Выключить звук</string>
 	<string name="state_on">Включено</string>
 	<string name="state_off">Выключено</string>
-	<string name="sound_there">У этого шейдера есть звук</string>
+	<string name="sound_on">Звук вкл.</string>
+	<string name="sound_off">Звук выкл.</string>
+	<string name="sound_no_volume">Громкость 0</string>
+	<string name="sound_offer_hide">Скрыть</string>
 	<string name="sound_off_app">Звук выключен: играет другое приложение</string>
 	<string name="sound_off_headphones">Звук выключен: наушники отключены</string>
 	<string name="sound_off_failed">Звук выключен: телефон сейчас не может его воспроизвести</string>
 	<string name="sound_volume_zero">Громкость мультимедиа: 0</string>
 	<string name="turn_on">Включить</string>
+	<string name="turn_off">Выключить</string>
 	<string name="tuning_building">Сборка</string>
 	<string name="fix_add_uniform_name">Добавить uniform %1$s</string>
 	<string name="fix_add_uniform_short">Добавить uniform</string>
@@ -1205,6 +1221,7 @@
 	<string name="library_file_changes">изменится</string>
 	<string name="library_file_new">новый</string>
 	<string name="library_file_goes">исчезнет</string>
+	<string name="library_file_yours">изменён вами, ваши изменения исчезнут</string>
 	<string name="library_keep">Сохранить и старые файлы</string>
 	<string name="library_keep_in">в %1$s</string>
 	<string name="library_where">Где теперь %1$s?</string>
@@ -1308,6 +1325,13 @@
 	<string name="states_duplicate">Дублировать</string>
 	<string name="states_running">запущено</string>
 	<string name="states_failed">Сейчас состояния нельзя изменить. Возможно, в телефоне нет места.</string>
+	<string name="states_added">Состояние добавлено: %1$s</string>
+	<string name="states_shader_added">Шейдер добавлен вместе с состоянием: %1$s</string>
+	<string name="states_only_shader">Шейдер добавлен без состояния. Возможно, в телефоне нет места.</string>
+	<string name="share_with_state">Шейдер с состоянием «%1$s»</string>
+	<string name="states_not_taken">Состояние не принято: %1$s</string>
+	<string name="said_state_damaged">состояние в нём повреждено</string>
+	<string name="said_no_state_to_send">шейдер не работает, или в этом состоянии нет подходящей к нему картинки</string>
 	<string name="state_save">Сохранить состояние</string>
 	<string name="state_open">Открыть состояние…</string>
 	<string name="state_saved">«%s» сохранено</string>
@@ -1540,6 +1564,7 @@
 	<string name="said_not_a_zip">это не ZIP-файл, или он пуст</string>
 	<string name="said_cut_off">файл обрезан или повреждён: в его конце не перечислены прочитанные записи (%1$s)</string>
 	<string name="said_holds_no_files">в нём нет файлов</string>
+	<string name="said_state_not_kept">сохранённое состояние. Возможно, в телефоне нет места.</string>
 	<string name="said_part_too_large">%1$s слишком большой</string>
 	<string name="said_not_removed_now">не удаётся удалить %1$s: %2$s</string>
 	<string name="said_of_library_not_read">не читается %1$s из библиотеки: %2$s</string>
@@ -1630,7 +1655,12 @@
 	<string name="said_no_command">#pragma se нужна команда: напишите #pragma se input, pass, output, loop, control, draw, sound или ask</string>
 	<string name="said_unknown_command">Неизвестная команда se %1$s, есть только #pragma se input, pass, output, loop, control, draw, sound и ask</string>
 	<string name="said_path_unclosed">У пути нет закрывающей кавычки</string>
-	<string name="said_unknown_source">Неизвестный источник %1$s в #pragma se input, есть слова %2$s, %3$s, %4$s и %5$s; файл пишите в кавычках, \"%1$s\"</string>
+	<string name="said_unknown_source">Неизвестный источник %1$s в #pragma se input, есть слова %2$s, %3$s, %4$s, %5$s и %6$s или тип датчика, например android.sensor.gyroscope; файл пишите в кавычках, \"%1$s\"</string>
+	<string name="said_axes">axes=%1$s: напишите два из %2$s</string>
+	<string name="said_write_as_vec4">напишите так: uniform vec4 name[32];</string>
+	<string name="said_asks_vec4">#pragma se input %1$s требует в следующей строке uniform vec4, а не \'%2$s\'</string>
+	<string name="said_builtin_name">%1$s — имя встроенной uniform-переменной, назовите эту иначе</string>
+	<string name="said_no_sensor">Здесь нет датчика %1$s: %2$s равно -1</string>
 	<string name="said_one_row">%1$s= не применимо к %2$s: его отсчёты в этом кадре — один ряд; уберите это</string>
 	<string name="said_filter_both">filter задаёт min и mag сразу, напишите либо filter=..., либо min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input нужен путь или параметр, например #pragma se input \"assets/noise.png\"</string>

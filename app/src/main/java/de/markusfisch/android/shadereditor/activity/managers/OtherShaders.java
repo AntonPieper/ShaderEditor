@@ -385,7 +385,8 @@ final class OtherShaders implements FolderSource.Decoration,
 			for (Index.Shader shader : shaders) {
 				Row row = byKey.get(Others.key(shader.id()));
 				if (row != null) {
-					finding.add(root, row, shader.author(), shader.line());
+					finding.add(root, row, shader.author(), shader.line(),
+							shader.tags());
 				}
 			}
 		};

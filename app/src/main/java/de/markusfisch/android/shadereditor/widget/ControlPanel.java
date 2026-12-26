@@ -78,7 +78,7 @@ public final class ControlPanel extends LinearLayout {
 	private Rows scroll;
 	private View footer;
 	private View soundRow;
-	private CompoundButton sound;
+	private SoundChip sound;
 	private Button reset;
 	@Nullable
 	private Drawable background;
@@ -142,20 +142,21 @@ public final class ControlPanel extends LinearLayout {
 		ViewCompat.requestApplyInsets(this);
 	}
 
-	/** turn: the switch of the sound was tapped or dragged. */
+	/** turn: the switch of the sound was tapped. */
 	public void setOnSound(
 			@NonNull CompoundButton.OnCheckedChangeListener turn) {
 		sound.setOnCheckedChangeListener(turn);
 	}
 
 	/**
-	 * Take whether the shader has a sound, and whether it is heard. That is
+	 * Take whether the shader has a sound, and as {@link SoundChip#show}
+	 * whether it is heard. That is
 	 * no control of it: Reset all leaves it.
 	 */
-	public void showSound(boolean there, boolean heard) {
+	public void showSound(boolean there, boolean heard, boolean atZero) {
 		soundRow.setVisibility(!there ? GONE
 				: dragging ? INVISIBLE : VISIBLE);
-		sound.setChecked(heard);
+		sound.show(heard, atZero);
 	}
 
 	/** done: Done was tapped; Back and Escape close it, too. */

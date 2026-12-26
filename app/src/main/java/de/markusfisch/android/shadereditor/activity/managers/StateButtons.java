@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -15,7 +16,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.BarSign;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
-import de.markusfisch.android.shadereditor.widget.SoundSign;
+import de.markusfisch.android.shadereditor.widget.SoundChip;
 
 /**
  * What the shader needs, on the button in the bar and on the one in the row
@@ -26,8 +27,6 @@ final class StateButtons {
 	private static final int SHORT = 72;
 	// What the name keeps, in dp.
 	private static final int NAME = 88;
-	// The bar has room for a state, the speaker and a name from here, in dp.
-	private static final int ALL = 320;
 	// As wide as the layout has Code and Shaders, in dp.
 	private static final int END = 64;
 	// From here the words of the signs grow beside Adjust, too, in dp.
@@ -37,7 +36,7 @@ final class StateButtons {
 	private final MaterialButton inBar;
 	private final MaterialButton inKeys;
 	private final View names;
-	private final SoundSign sound;
+	private final SoundChip sound;
 	private final View adjust;
 	private final BarSign[] signs;
 	private boolean adjusts;
@@ -59,8 +58,8 @@ final class StateButtons {
 		inKeys = keys.findViewById(R.id.tool_state);
 		inBar.setOnClickListener(v -> tap.run());
 		inKeys.setOnClickListener(v -> tap.run());
-		bar.setFits(this::fitSound, this::fitEnds, this::fitAdjust,
-				this::fit);
+		bar.setFits(this::fitEnds, this::fitAdjust, this::fit,
+				this::fitSound);
 	}
 
 	void show(@NonNull BarState state) {
@@ -105,6 +104,7 @@ final class StateButtons {
 			}
 			changed |= sign.setWordGrows(grows);
 		}
+		changed |= sound.setWordsGrow(grows);
 		return changed;
 	}
 
@@ -116,7 +116,7 @@ final class StateButtons {
 		int any = View.MeasureSpec.makeMeasureSpec(0,
 				View.MeasureSpec.UNSPECIFIED);
 		adjust.measure(any, any);
-		float room = names.getMeasuredWidth() -
+		float room = room(bar) -
 				(there ? 0 : adjust.getMeasuredWidth());
 		boolean needs = inBar.getVisibility() == View.VISIBLE;
 		if (needs && (runs() || isWrong())) {
@@ -138,11 +138,38 @@ final class StateButtons {
 				state.kind() == BarState.Kind.WARNS;
 	}
 
-	// Beside the page the bar may be narrower than any phone upright.
+	// Last: beside a state, or a large font, the switch of the sound is a
+	// speaker alone, and gives way before the name does. The sheet has it.
 	private boolean fitSound(@NonNull FittingLinearLayout bar) {
-		return sound.setGivesWay(inBar.getVisibility() == View.VISIBLE &&
-				width(bar) < ALL * context.getResources()
-						.getDisplayMetrics().density);
+		if (!sound.isWanted()) {
+			return false;
+		}
+		float name = SHORT * context.getResources().getDisplayMetrics()
+				.density;
+		for (var form : SoundChip.Form.values()) {
+			if (room(bar) - sound.widthOf(form) >= name ||
+					form == SoundChip.Form.NONE) {
+				return sound.setForm(form);
+			}
+		}
+		return false;
+	}
+
+	// What the name has where the sound's switch is not there. Not asked of
+	// the name, which has none left where the others need too much.
+	private int room(@NonNull FittingLinearLayout bar) {
+		int room = width(bar);
+		for (int i = bar.getChildCount(); i-- > 0; ) {
+			View child = bar.getChildAt(i);
+			if (child != names && child != sound &&
+					child.getVisibility() != View.GONE) {
+				var margins = (ViewGroup.MarginLayoutParams)
+						child.getLayoutParams();
+				room -= child.getMeasuredWidth() + margins.leftMargin +
+						margins.rightMargin;
+			}
+		}
+		return room;
 	}
 
 	// Beside the list its padding is the place of that.
@@ -160,7 +187,7 @@ final class StateButtons {
 		float needs = inBar.getPaint().measureText(text.toString()) +
 				inBar.getPaddingLeft() + inBar.getPaddingRight() +
 				(runs() ? inBar.getIconSize() + inBar.getIconPadding() : 0);
-		boolean sign = names.getMeasuredWidth() + inBar.getMeasuredWidth() -
+		boolean sign = room(bar) + inBar.getMeasuredWidth() -
 				needs < NAME * density;
 		// Beside the way to the controls a count stands alone where the red
 		// ground says that it fails.

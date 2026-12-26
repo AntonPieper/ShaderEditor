@@ -251,9 +251,12 @@ public final class SaidWords {
 			case NOT_A_ZIP -> R.string.said_not_a_zip;
 			case CUT_OFF -> R.string.said_cut_off;
 			case HOLDS_NO_FILES -> R.string.said_holds_no_files;
+			case STATE_DAMAGED -> R.string.said_state_damaged;
+			case NO_STATE_TO_SEND -> R.string.said_no_state_to_send;
 			case PART_TOO_LARGE -> R.string.said_part_too_large;
 			case NOT_REMOVED_NOW -> R.string.said_not_removed_now;
 			case OF_LIBRARY_NOT_READ -> R.string.said_of_library_not_read;
+			case STATE_NOT_KEPT -> R.string.said_state_not_kept;
 			case CASE_CLASH -> R.string.said_case_clash;
 			case WHERE_NEEDS_300 -> R.string.said_where_needs_300;
 			case NEEDS_GLES -> R.string.said_needs_gles;
@@ -343,6 +346,11 @@ public final class SaidWords {
 			case UNKNOWN_COMMAND -> R.string.said_unknown_command;
 			case PATH_UNCLOSED -> R.string.said_path_unclosed;
 			case UNKNOWN_SOURCE -> R.string.said_unknown_source;
+			case AXES -> R.string.said_axes;
+			case WRITE_AS_VEC4 -> R.string.said_write_as_vec4;
+			case ASKS_VEC4 -> R.string.said_asks_vec4;
+			case BUILTIN_NAME -> R.string.said_builtin_name;
+			case NO_SENSOR -> R.string.said_no_sensor;
 			case ONE_ROW -> R.string.said_one_row;
 			case FILTER_BOTH -> R.string.said_filter_both;
 			case INPUT_NEEDS -> R.string.said_input_needs;

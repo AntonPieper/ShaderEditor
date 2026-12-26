@@ -398,12 +398,10 @@ public class ScreensFitTest {
 				screen.get(), "shaderViewManager"), "soundListener");
 	}
 
-	// The shader has controls: its switch is the first of their panel.
+	// By the switch in the panel, where the bar has no room for it.
 	private void sound(boolean heard) {
 		sound().onSound(true);
 		settle();
-		assertEquals(View.GONE, screen.get().findViewById(R.id.bar_sound)
-				.getVisibility());
 		if (heard) {
 			screen.get().findViewById(R.id.control_sound).performClick();
 		}
@@ -539,7 +537,7 @@ public class ScreensFitTest {
 		Index.Shader shader = new Index.Shader("mira/Tide", "Tinderbox", "",
 				"mira", "MIT", null, List.of(), null, null, new Index.Zip(
 				"https://a.test/z.zip", 1, "0".repeat(64)), 0, 0, null, "",
-				"", "Tide", "", List.of(), "Tide/main.frag");
+				"", "Tide", "", List.of(), "Tide/main.frag", List.of());
 		return new CommunityShaders.Versions(shader, false, null, false,
 				true, 2048, true, Map.of());
 	}

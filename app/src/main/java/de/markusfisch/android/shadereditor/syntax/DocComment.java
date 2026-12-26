@@ -31,9 +31,10 @@ public final class DocComment {
 	private static final Pattern MARKS = Pattern.compile(
 			"^(?:/\\*[*!]*/?|//[/!]*)<?|^\\*(?=\\s|$)");
 	private static final Pattern END = Pattern.compile("(?:\\*+/|\\\\)$");
+	// Nd, not N: the web page runs this class too, and TeaVM has no \p{N}.
 	static final Pattern TAG = Pattern.compile(
 			"^[@\\\\](?:brief|(return)s?|param(?:\\[[a-z, ]*])?" +
-					"(?:\\s+([\\p{L}\\p{N}_]+))?)(?![\\p{L}\\p{N}_])");
+					"(?:\\s+([\\p{L}\\p{Nd}_]+))?)(?![\\p{L}\\p{Nd}_])");
 
 	/** Behind the name of a row of a table: no character of a comment. */
 	public static final char ROW = '\u001f';

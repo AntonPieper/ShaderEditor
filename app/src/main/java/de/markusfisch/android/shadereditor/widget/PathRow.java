@@ -14,7 +14,8 @@ import de.markusfisch.android.shadereditor.R;
  * The way up, the path, and signs at the end, in a row. The path is one line,
  * however deep, so that the list keeps its height. Where the last part, which
  * says where one is, does not fit between them, as at large fonts, the path
- * has the whole width below them.
+ * has the whole width below them. The line under the path reaches to the end
+ * of the row in both, under the signs.
  */
 public final class PathRow extends ViewGroup {
 	private Breadcrumbs crumbs;
@@ -52,8 +53,24 @@ public final class PathRow extends ViewGroup {
 		View path = (View) crumbs.getParent();
 		int margin = start(path);
 		below = crumbs.lastPart() > width - signs - margin;
+		int left = 0;
+		for (int i = 0; i < getChildCount() && !isPath(getChildAt(i)); ++i) {
+			if (getChildAt(i).getVisibility() != GONE) {
+				left += getChildAt(i).getMeasuredWidth();
+			}
+		}
+		// The crumbs end before the signs; the line below them does not.
+		MarginLayoutParams end = (MarginLayoutParams) crumbs.getLayoutParams();
+		int room = below ? 0 : signs - left;
+		if (end.getMarginEnd() != room) {
+			end.setMarginEnd(room);
+			// Or the path is measured as it was before.
+			end.resolveLayoutDirection(getLayoutDirection());
+			crumbs.forceLayout();
+			path.forceLayout();
+		}
 		path.measure(MeasureSpec.makeMeasureSpec(Math.max(0, width - margin -
-						(below ? 0 : signs)), MeasureSpec.EXACTLY),
+						(below ? 0 : left)), MeasureSpec.EXACTLY),
 				MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
 		int tall = path.getMeasuredHeight();
 		setMeasuredDimension(width, below ? high + tall

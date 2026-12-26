@@ -331,6 +331,24 @@ public class ShaderStatesTest {
 				(boolean) StateWorld.field(world.states(), "restarting"));
 	}
 
+	// On a low screen the sheet shows more than its title.
+	@Test
+	public void inLandscapeTheButtonsAndTheTilesAreSeenAtOnce()
+			throws IOException {
+		RuntimeEnvironment.setQualifiers("+w800dp-h360dp-land-xhdpi");
+		start(KEEPS);
+		show();
+		View window = sheet().getWindow().getDecorView();
+		for (View view : List.of(
+				sheet().findViewById(R.id.states_buttons), tile(0))) {
+			int[] at = new int[2];
+			view.getLocationInWindow(at);
+			assertTrue(at[1] + " + " + view.getHeight() + " in " +
+					window.getHeight(), view.getHeight() > 0 &&
+					at[1] + view.getHeight() <= window.getHeight());
+		}
+	}
+
 	// The pictures for the pull request.
 	@Test
 	public void picturesOfTheSheetWithTheLargestTextInRussian()
@@ -490,7 +508,8 @@ public class ShaderStatesTest {
 		ShadowLooper.idleMainLooper();
 		var menu = list(Shadows.shadowOf(RuntimeEnvironment.getApplication())
 				.getLatestPopupWindow().getContentView());
-		assertTrue(menu.performItemClick(menu.getChildAt(2), 2, 2));
+		int last = menu.getAdapter().getCount() - 1;
+		assertTrue(menu.performItemClick(menu.getChildAt(last), last, last));
 		settle();
 	}
 

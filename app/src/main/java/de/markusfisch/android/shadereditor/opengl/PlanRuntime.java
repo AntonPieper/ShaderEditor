@@ -153,6 +153,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Whether the targets hold a frame drawn, its passes' frames their
 	// completed ones; also when adopted with one.
 	private boolean drawn;
+	// Whether this draw is the paused frame once more.
+	private boolean drawnAgain;
+	private boolean firstRun;
 	// The look at a vertex shader while one is shown, and its pass or -1.
 	@Nullable
 	private VertexLook look;
@@ -1408,6 +1411,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame,
 			boolean again) {
+		drawnAgain = again;
 		boolean redraws = again && drawn && !reset;
 		if (redraws) {
 			swapFrame();
@@ -1439,6 +1443,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 					passFrame.scale(frame, targets[pass].width(),
 							targets[pass].height());
 					passFrame.level = 0;
+					passFrame.again = again;
+					passFrame.first = true;
+					passFrame.begins = false;
 					passFrame.fTimeMax = passes.get(pass).fTimeMax;
 					builtins.write(pass, passFrame, sleep.values(pass));
 				}
@@ -1934,15 +1941,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// of the passes has it, and no longer at any other. True when a look
 	// began: what a pass drew before it was not captured.
 	boolean lookAt(@Nullable ProjectPath file) {
-		int pass = -1;
-		for (int i = 0; file != null && pass < 0 && i < passes.size(); ++i) {
-			var vertex = plan.programs().get(plan.passes().get(i).program())
-					.vertex();
-			if (vertex != null && file.equals(vertex.file()) &&
-					schedule.hasTarget(i)) {
-				pass = i;
-			}
-		}
+		int pass = VertexLook.passOf(plan, schedule, file);
 		if (pass == lookPass) {
 			return false;
 		}
@@ -1951,7 +1950,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (pass < 0) {
 			return false;
 		}
-		look = new VertexLook(device, plan, pass, glesVersion, tunings);
+		look = new VertexLook(device, plan, pass,
+				passes.get(pass).table, glesVersion, tunings);
 		// Also one that stands or sleeps.
 		stillDrawn = false;
 		drawAll();
@@ -1959,17 +1959,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread, after the screen was drawn: the net over it.
-	void showLook(int surfaceWidth, int surfaceHeight) {
+	void showLook(int surfaceWidth, int surfaceHeight,
+			@NonNull float[] view) {
 		if (look != null && targets[lookPass] != null) {
 			look.show(surfaceWidth, surfaceHeight,
-					targets[lookPass].size().width());
+					targets[lookPass].size().width(), view);
 		}
 	}
 
 	// GL thread. What a watcher is to be told of the vertices, or null.
 	@Nullable
-	VertexFacts vertexFacts(long now, int chosen, boolean last, boolean all) {
-		return look != null ? look.facts(now, chosen, last, all) : null;
+	VertexFacts vertexFacts(long now, int chosen, @Nullable float[] pick,
+			boolean last, boolean all) {
+		return look != null
+				? look.facts(now, chosen, pick, last, all)
+				: null;
 	}
 
 	private void releaseLook() {
@@ -2157,6 +2161,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				capturing = pass == lookPass && target.level() == 0 &&
 						run == runs - 1 &&
 						turn == plan.passes().get(pass).turns() - 1;
+				firstRun = turn == 0 && at == 0 && run == 0;
 				drawRun(pass, builtins, frame, turn * runs + run);
 			}
 		}
@@ -2190,6 +2195,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		passFrame.scale(frame, target.width(), target.height());
 		passFrame.level = target.level();
+		passFrame.again = drawnAgain;
+		passFrame.first = firstRun;
+		passFrame.begins = initializing;
 		passFrame.fTimeMax = linked.fTimeMax;
 		if (initializing) {
 			passFrame.time = 0;

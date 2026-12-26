@@ -17,6 +17,8 @@
 	<!-- The code view's accessibility action that fixes the caret's line. -->
 	<item name="row_fix" type="id" />
 	<item name="row_fix_2" type="id" />
+	<!-- The number between a vertex's arrows. -->
+	<item name="vertex_number" type="id" />
 	<!-- The shader above the open sheet, for a touch on it. -->
 	<item name="sheet_shader" type="id" />
 	<!-- The permissions a screen waits for after a denial. -->
@@ -27,4 +29,5 @@
 	<item name="keyboard_room" type="id" />
 	<!-- On a window's decor view: the message Message keeps until it goes. -->
 	<item name="message_kept" type="id" />
+	<item name="sound_strip" type="id" />
 </resources>
