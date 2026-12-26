@@ -1439,7 +1439,7 @@
 	<string name="said_output_location">%1$s is at location %2$s, and this device writes at most %3$s outputs a pass (locations 0 to %4$s)</string>
 	<string name="said_levels_es3">levels= needs OpenGL ES 3.0, and this device only has OpenGL ES 2.0, which draws into no level of a texture but the first</string>
 	<string name="said_where_es3">where= needs OpenGL ES 3.0, and this device only has OpenGL ES 2.0</string>
-	<string name="said_sound_of">%1$s %2$s</string>
+	<string name="said_sound_of" translatable="false">%1$s %2$s</string>
 	<string name="said_sound_no_half">reads the %1$s as half-float textures (OES_texture_half_float), which this device does not have</string>
 	<string name="said_sound_no_filter">reads the %1$s with a linear filter, which needs OES_texture_half_float_linear; this device does not have it, read it with filter=nearest</string>
 	<string name="said_linear_input">%1$s reads %2$s, with a linear filter%3$s, read it with filter=nearest</string>
@@ -1453,7 +1453,6 @@
 	<string name="said_stretch_rgba8">initial= stretches %1$s, linearly%2$s, start from a pass in format=rgba8</string>
 	<string name="said_present_linear">present=linear scales %1$s%2$s, use present=nearest</string>
 	<string name="said_whole_out_es3">An out variable of whole numbers needs OpenGL ES 3.0, which this device does not have</string>
-	<string name="said_format_tried">format=%1$s needs a device that draws into %2$s textures, which this device cannot do: it names %3$s, but drawing into a %2$s texture failed; use format=%4$s</string>
 	<string name="said_format_float">format=%1$s needs a device that draws into 32-bit float textures (EXT_color_buffer_float), which this device does not have; use format=%2$s</string>
 	<string name="said_format_float_es3">format=%1$s needs OpenGL ES 3.0 and a device that draws into 32-bit float textures (EXT_color_buffer_float), which this device does not have; use format=%2$s</string>
 	<string name="said_format_es3">format=%1$s needs OpenGL ES 3.0, which this device does not have; use format=%2$s</string>
@@ -1511,6 +1510,8 @@
 	<string name="said_load_textures">Cannot load the textures: %1$s</string>
 	<string name="said_sound_vertex_unused">%1$s is not used: a sound has no vertex shader</string>
 	<string name="said_reads_silence">%1$s reads silence, because %2$s has no sound; name one there with se sound \"Song.frag\"</string>
+	<string name="said_format_tried_half">format=%1$s needs a device that draws into half-float textures, which this device cannot do: it names %2$s, but drawing into a half-float texture failed; use format=%3$s</string>
+	<string name="said_format_tried_float">format=%1$s needs a device that draws into 32-bit float textures, which this device cannot do: it names %2$s, but drawing into a 32-bit float texture failed; use format=%3$s</string>
 	<string name="said_reason" translatable="false">%1$s</string>
 	<string name="describe">Describe</string>
 	<string name="description_change">Change the description</string>

@@ -257,7 +257,6 @@ public final class SaidWords {
 			case STRETCH_RGBA8 -> R.string.said_stretch_rgba8;
 			case PRESENT_LINEAR -> R.string.said_present_linear;
 			case WHOLE_OUT_ES3 -> R.string.said_whole_out_es3;
-			case FORMAT_TRIED -> R.string.said_format_tried;
 			case FORMAT_FLOAT -> R.string.said_format_float;
 			case FORMAT_FLOAT_ES3 -> R.string.said_format_float_es3;
 			case FORMAT_ES3 -> R.string.said_format_es3;
@@ -315,6 +314,8 @@ public final class SaidWords {
 			case LOAD_TEXTURES -> R.string.said_load_textures;
 			case SOUND_VERTEX_UNUSED -> R.string.said_sound_vertex_unused;
 			case READS_SILENCE -> R.string.said_reads_silence;
+			case FORMAT_TRIED_HALF -> R.string.said_format_tried_half;
+			case FORMAT_TRIED_FLOAT -> R.string.said_format_tried_float;
 			case REASON -> R.string.said_reason;
 		};
 	}

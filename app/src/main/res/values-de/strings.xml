@@ -1437,13 +1437,12 @@
 	<string name="said_no_compute">Die App hat keine Compute-Shader, Images oder Storage-Buffer</string>
 	<string name="said_no_multisample">Die App hat keine Multisample-Texturen</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s ist keine Zahl; die Periode ist 3 Sekunden</string>
-	<string name="said_frame_highp">frame zählt die Läufe dieses Durchgangs, %1$s in jedem Bild, und ohne highp kann es 16 Bit haben und nach %2$s Sekunden überlaufen; deklariere es als uniform highp int frame;</string>
-	<string name="said_whole_backbuffer">Dieser Durchgang zeichnet ganze Zahlen, schreib: uniform highp usampler2D backbuffer;</string>
-	<string name="said_plain_backbuffer">Dieser Durchgang zeichnet keine ganzen Zahlen, schreib: uniform sampler2D backbuffer;</string>
-	<string name="said_output_location">%1$s liegt auf Location %2$s, und dieses Gerät schreibt höchstens %3$s Ausgaben je Durchgang (Locations 0 bis %4$s)</string>
+	<string name="said_frame_highp">frame zählt die Läufe dieses Passes, %1$s in jedem Frame, und ohne highp kann es 16 Bit haben und nach %2$s Sekunden überlaufen; deklariere es als uniform highp int frame;</string>
+	<string name="said_whole_backbuffer">Dieser Pass zeichnet ganze Zahlen, schreib: uniform highp usampler2D backbuffer;</string>
+	<string name="said_plain_backbuffer">Dieser Pass zeichnet keine ganzen Zahlen, schreib: uniform sampler2D backbuffer;</string>
+	<string name="said_output_location">%1$s liegt auf Location %2$s, und dieses Gerät schreibt höchstens %3$s Ausgaben je Pass (Locations 0 bis %4$s)</string>
 	<string name="said_levels_es3">levels= braucht OpenGL ES 3.0, und dieses Gerät hat nur OpenGL ES 2.0, das in keine Stufe einer Textur außer der ersten zeichnet</string>
 	<string name="said_where_es3">where= braucht OpenGL ES 3.0, und dieses Gerät hat nur OpenGL ES 2.0</string>
-	<string name="said_sound_of">%1$s %2$s</string>
 	<string name="said_sound_no_half">liest %1$s als Half-Float-Texturen (OES_texture_half_float), die dieses Gerät nicht hat</string>
 	<string name="said_sound_no_filter">liest %1$s mit linearem Filter, was OES_texture_half_float_linear braucht; dieses Gerät hat es nicht, lies es mit filter=nearest</string>
 	<string name="said_linear_input">%1$s liest %2$s, mit linearem Filter%3$s, lies es mit filter=nearest</string>
@@ -1452,12 +1451,11 @@
 	<string name="said_why_whole">, was ganze Zahlen nicht erlauben</string>
 	<string name="said_whole_target">%1$s, das ganze Zahlen zeichnet</string>
 	<string name="said_format_target">%1$s, ein Ziel in format=%2$s</string>
-	<string name="said_whole_start">Eine Ausgabe mit ganzen Zahlen beginnt auch als solche: initial= nennt einen Durchgang, der welche zeichnet</string>
-	<string name="said_stretch_vec4">initial= streckt %1$s, linear%2$s, starte von einem Durchgang, der vec4 schreibt</string>
-	<string name="said_stretch_rgba8">initial= streckt %1$s, linear%2$s, starte von einem Durchgang in format=rgba8</string>
+	<string name="said_whole_start">Eine Ausgabe mit ganzen Zahlen beginnt auch als solche: initial= nennt einen Pass, der welche zeichnet</string>
+	<string name="said_stretch_vec4">initial= streckt %1$s, linear%2$s, starte von einem Pass, der vec4 schreibt</string>
+	<string name="said_stretch_rgba8">initial= streckt %1$s, linear%2$s, starte von einem Pass in format=rgba8</string>
 	<string name="said_present_linear">present=linear skaliert %1$s%2$s, nimm present=nearest</string>
 	<string name="said_whole_out_es3">Eine out-Variable mit ganzen Zahlen braucht OpenGL ES 3.0, das dieses Gerät nicht hat</string>
-	<string name="said_format_tried">format=%1$s braucht ein Gerät, das in %2$s-Texturen zeichnet, was dieses nicht kann: Es nennt %3$s, aber das Zeichnen in eine %2$s-Textur schlug fehl; nimm format=%4$s</string>
 	<string name="said_format_float">format=%1$s braucht ein Gerät, das in 32-Bit-Float-Texturen zeichnet (EXT_color_buffer_float), was dieses nicht hat; nimm format=%2$s</string>
 	<string name="said_format_float_es3">format=%1$s braucht OpenGL ES 3.0 und ein Gerät, das in 32-Bit-Float-Texturen zeichnet (EXT_color_buffer_float), was dieses nicht hat; nimm format=%2$s</string>
 	<string name="said_format_es3">format=%1$s braucht OpenGL ES 3.0, das dieses Gerät nicht hat; nimm format=%2$s</string>
@@ -1468,23 +1466,23 @@
 	<string name="said_mipmap_half">OpenGL ES 2.0 erzeugt Mipmaps von format=%1$s nur, wo Half Floats gefiltert werden (OES_texture_half_float_linear), und dieses Gerät kann das nicht</string>
 	<string name="said_mipmap_npot">OpenGL ES 2.0 erzeugt Mipmaps nur für Größen, die Zweierpotenzen sind, und das Ziel ist %1$s</string>
 	<string name="said_no_mipmaps_input">%1$s liest %2$s mit min=%3$s statt mit Mipmaps: %4$s</string>
-	<string name="said_previous_frame">das vorige Bild</string>
-	<string name="said_previous_frame_of">das vorige Bild von %1$s</string>
+	<string name="said_previous_frame">den vorigen Frame</string>
+	<string name="said_previous_frame_of">den vorigen Frame von %1$s</string>
 	<string name="said_texture_units">Der Shader braucht %1$s Textureinheiten, aber dieses Gerät hat nur %2$s</string>
 	<string name="said_target_not_drawn">In ein Ziel von %1$s in format=%2$s kann nicht gezeichnet werden, %3$s</string>
 	<string name="said_target_no_mipmaps">Für ein Ziel von %1$s in format=%2$s entstehen keine Mipmaps, %3$s; es wird mit dem Basisfilter gelesen</string>
 	<string name="said_camera_no_mipmaps">Kamerabilder haben keine Mipmaps, entferne mipmap=</string>
 	<string name="said_camera_only_clamp">Kamerabilder lassen sich nur mit wrap=clamp lesen, entferne wrap=</string>
 	<string name="said_target_too_large">Die Zielgröße %1$s ist größer als %2$s, die größte Textur dieses Geräts</string>
-	<string name="said_levels_too_many">levels=%1$s passt nicht zu einem Ziel von %2$s, das sich in %3$s Stufen auf 1x1 halbiert; schreib levels=%3$s oder weniger</string>
+	<string name="said_levels_too_many">levels=%1$s passt nicht zu einem Ziel von %2$s, das sich bis 1x1 halbiert (Stufen: %3$s); schreib levels=%3$s oder weniger</string>
 	<string name="said_render_too_large">Die Rendergröße %1$s ist größer als %2$s, die größte Textur dieses Geräts, senke die Qualität</string>
-	<string name="said_vertex_version">Hier ist #version %1$s es nötig, wie in beiden Dateien eines Durchgangs mit Vertex-Shader</string>
+	<string name="said_vertex_version">Hier ist #version %1$s es nötig, wie in beiden Dateien eines Passes mit Vertex-Shader</string>
 	<string name="said_camera_one">%1$s ist schwarz, weil nur eine Kamera offen sein kann und der laufende Shader %2$s liest</string>
-	<string name="said_steps_unread">steps=%1$s lässt diesen Durchgang %1$s-mal je Bild laufen, aber er liest nichts von sich selbst, also zeichnet jeder Lauf dasselbe wie der davor; lies self oder entferne steps=</string>
+	<string name="said_steps_unread">steps=%1$s lässt diesen Pass %1$s-mal je Frame laufen, aber er liest nichts von sich selbst, also zeichnet jeder Lauf dasselbe wie der davor; lies self oder entferne steps=</string>
 	<string name="said_tiles_too_many">%1$s hat %2$s Pixel, und hier ist jedes eine Kachel: höchstens %3$s, verkleinere es mit size= oder scale=</string>
-	<string name="said_sound_mic">Ein Ton kann micAmplitude nicht lesen: Das Mikrofon würde ihn hören; lies es in einem Durchgang des Bildes</string>
+	<string name="said_sound_mic">Ein Ton kann micAmplitude nicht lesen: Das Mikrofon würde ihn hören; lies es in einem Pass des Bildes</string>
 	<string name="said_sound_camera">Ein Ton kann die Kamera nicht lesen, entferne %1$s</string>
-	<string name="said_input_unused">%1$s hat einen Input, aber der Shader benutzt ihn nicht, deshalb ist nichts daran gebunden</string>
+	<string name="said_input_unused">%1$s hat einen Eingang, aber der Shader benutzt ihn nicht, deshalb ist nichts daran gebunden</string>
 	<string name="said_not_a_strip">%1$s ist %2$s groß, aber ein samplerCube liest einen Streifen aus sechs quadratischen Flächen, sechsmal so breit wie hoch</string>
 	<string name="said_image_too_large">%1$s ist %2$s groß, mehr als %3$s, die größte Textur dieses Geräts</string>
 	<string name="said_faces_too_large">%1$s hat Flächen von %2$s, mehr als %3$s, die größte Cubemap-Fläche dieses Geräts</string>
@@ -1493,8 +1491,8 @@
 	<string name="said_image_settings">%1$s (%2$s) und %3$s lesen %4$s mit verschiedenen Einstellungen, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
 	<string name="said_sound_settings">%1$s (%2$s) und %3$s lesen %4$s mit verschiedenen Einstellungen, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
 	<string name="said_pass_settings">%1$s und %2$s lesen %3$s mit verschiedenen Einstellungen, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
-	<string name="said_reset_settings">%1$s und %2$s lesen %3$s mit verschiedenen Einstellungen, wenn ein Reset %4$s zeichnet, wo das jetzige und das vorige Bild von %3$s eine Textur sind, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
-	<string name="said_npot_target_own">%1$s liest das vorige Bild eines Ziels von %2$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Einstellungen von %1$s oder die Größe des Ziels</string>
+	<string name="said_reset_settings">%1$s und %2$s lesen %3$s mit verschiedenen Einstellungen, wenn ein Reset %4$s zeichnet, wo der jetzige und der vorige Frame von %3$s eine Textur sind, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_npot_target_own">%1$s liest den vorigen Frame eines Ziels von %2$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Einstellungen von %1$s oder die Größe des Ziels</string>
 	<string name="said_npot_target">%1$s liest %2$s, ein Ziel von %3$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Einstellungen von %1$s oder die Größe des Ziels</string>
 	<string name="said_sound_row_too_wide">liest %1$s Samples in einer Reihe, breiter als %2$s, die breiteste Textur dieses Geräts</string>
 	<string name="said_sound_no_samples">bekommt seine Samples nicht: %1$s</string>
@@ -1508,13 +1506,15 @@
 	<string name="said_too_many_pixels">%1$s hat %2$s Pixel, mehr als die Grenze von %3$s</string>
 	<string name="said_decode_failed">%1$s kann nicht dekodiert werden</string>
 	<string name="said_too_large_to_run">zu groß, um auf diesem Gerät zu laufen</string>
-	<string name="said_initial_unused">initial bewirkt nichts, weil niemand das vorige Bild von %1$s liest; lies es mit frame=previous oder entferne initial</string>
+	<string name="said_initial_unused">initial bewirkt nichts, weil niemand den vorigen Frame von %1$s liest; lies es mit frame=previous oder entferne initial</string>
 	<string name="said_entry_missing">Der Eintrag %1$s in %2$s existiert nicht</string>
 	<string name="said_included_from">%1$s (eingebunden von %2$s)</string>
 	<string name="said_is_twice">%1$s ist doppelt da: %2$s und %3$s</string>
 	<string name="said_load_textures">Die Texturen können nicht geladen werden: %1$s</string>
 	<string name="said_sound_vertex_unused">%1$s wird nicht benutzt: Ein Ton hat keinen Vertex-Shader</string>
 	<string name="said_reads_silence">%1$s liest Stille, weil %2$s keinen Ton hat; nenne dort einen mit se sound \"Song.frag\"</string>
+	<string name="said_format_tried_half">format=%1$s braucht ein Gerät, das in Half-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
+	<string name="said_format_tried_float">format=%1$s braucht ein Gerät, das in 32-Bit-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
 	<string name="describe">Beschreiben</string>
 	<string name="description_change">Beschreibung ändern</string>
 	<string name="description_hint">Was macht dieser Shader?</string>
