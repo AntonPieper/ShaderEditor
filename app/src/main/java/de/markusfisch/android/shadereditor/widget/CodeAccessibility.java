@@ -164,6 +164,11 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 							? R.string.describe
 							: R.string.description_change)));
 		}
+		if (names != null && names.showsValue()) {
+			info.addAction(new AccessibilityAction(R.id.name_value,
+					host.getContext().getString(R.string.value) + ": " +
+							host.getContext().getString(R.string.look_close)));
+		}
 		// The name at the caret, without a selection: what its strip
 		// and the keys offer.
 		if (name != null) {
@@ -173,7 +178,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				info.addAction(new AccessibilityAction(R.id.name_definition,
 						context.getString(R.string.a11y_definition_of, name)));
 			}
-			if (names.offersValue()) {
+			if (names.offersValue() && !names.showsValue()) {
 				info.addAction(new AccessibilityAction(R.id.name_value,
 						context.getString(R.string.a11y_value_of, name)));
 			}
@@ -482,7 +487,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			return true;
 		} else if (action == R.id.name_value) {
 			CodeView.Names names = view.names();
-			if (names == null || !names.offersValue()) {
+			if (names == null ||
+					!names.offersValue() && !names.showsValue()) {
 				return false;
 			}
 			names.value();

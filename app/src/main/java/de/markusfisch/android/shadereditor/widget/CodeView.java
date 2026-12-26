@@ -149,7 +149,10 @@ public class CodeView extends View {
 		/** Whether the value of the name can be asked. */
 		boolean offersValue();
 
-		/** Show it under its line, or take it away again. */
+		/** Whether a value is shown, of this name or another. */
+		boolean showsValue();
+
+		/** Show it under its line, or take away the one shown. */
 		void value();
 
 		/** Go where it is declared (F12, a click with Ctrl). */
@@ -262,7 +265,7 @@ public class CodeView extends View {
 
 	public static final int MAX_FIXES = 2;
 	// The most lines of what setSaid() shows.
-	private static final int SAID_LINES = 6;
+	private static final int SAID_LINES = 14;
 
 	private static final int[] NO_LINES = new int[0];
 
@@ -1374,6 +1377,9 @@ public class CodeView extends View {
 
 	@Nullable
 	private Below said;
+	// The most lines of text its row had: it keeps that height, as what is
+	// said may change by itself and the code below is to stay.
+	private int saidLines;
 
 	/**
 	 * Show lines under line, with a button labelled close that runs
@@ -1381,6 +1387,9 @@ public class CodeView extends View {
 	 */
 	public void setSaid(int line, @Nullable List<String> lines,
 			@NonNull String close, @NonNull Runnable onClose) {
+		if (lines == null || said == null || said.line() != line) {
+			saidLines = 0;
+		}
 		said = lines != null
 				? new Below(line, List.copyOf(lines), Fix.of(close), onClose)
 				: null;
@@ -4732,6 +4741,12 @@ public class CodeView extends View {
 		shown = worded(shown);
 		String[] text = MessageRow.lines(shown, Math.max(1, width), rowStyle,
 				says ? SAID_LINES : MessageRow.MAX_LINES);
+		if (says) {
+			int count = text.length;
+			saidLines = Math.max(saidLines, count);
+			text = Arrays.copyOf(text, saidLines);
+			Arrays.fill(text, count, saidLines, "");
+		}
 		int hint = hintFor(line);
 		int hintFrom = text.length;
 		if (hint >= 0) {

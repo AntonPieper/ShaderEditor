@@ -616,20 +616,20 @@ class GlDevice {
 		GLES20.glDisable(GLES20.GL_BLEND);
 	}
 
-	// GLES3. A texture of 1 x 1 pixel of four whole numbers.
+	// GLES3. A texture of 2 x 2 pixels of four whole numbers.
 	@NonNull
 	GlTexture2D createWholeTexture() {
 		var texture = createTexture2D();
-		allocateTexture2D(texture, 1, 1, GLES30.GL_RGBA32UI,
+		allocateTexture2D(texture, 2, 2, GLES30.GL_RGBA32UI,
 				GLES30.GL_RGBA_INTEGER, GLES20.GL_UNSIGNED_INT);
 		return texture;
 	}
 
-	// GLES3. The first pixel of the attachment at location of the bound
+	// GLES3. A pixel of the attachment at location of the bound
 	// framebuffer, of whole numbers.
-	void readWhole(int location, @NonNull Buffer into) {
+	void readWhole(int location, int x, int y, @NonNull Buffer into) {
 		GLES30.glReadBuffer(GLES20.GL_COLOR_ATTACHMENT0 + location);
-		GLES20.glReadPixels(0, 0, 1, 1, GLES30.GL_RGBA_INTEGER,
+		GLES20.glReadPixels(x, y, 1, 1, GLES30.GL_RGBA_INTEGER,
 				GLES20.GL_UNSIGNED_INT, into);
 		GLES30.glReadBuffer(GLES20.GL_COLOR_ATTACHMENT0);
 	}

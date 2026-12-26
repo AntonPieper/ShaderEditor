@@ -335,7 +335,7 @@ final class CodeViewSourceEditor {
 			@Nullable
 			@Override
 			public Runnable value(int offset) {
-				return offersValue()
+				return offersValue(offset)
 						? () -> askValue(offset)
 						: null;
 			}
@@ -1134,13 +1134,13 @@ final class CodeViewSourceEditor {
 	}
 
 	// Of the text that runs alone: its lines are the build's.
-	private boolean offersValue() {
-		return values.offered() && builtText != null &&
+	private boolean offersValue(int offset) {
+		return values.offered(document, offset) && builtText != null &&
 				document.text() == builtText;
 	}
 
 	private void askValue(int offset) {
-		if (offersValue()) {
+		if (offersValue(offset)) {
 			values.ask(document, offset);
 		}
 	}
@@ -1463,7 +1463,13 @@ final class CodeViewSourceEditor {
 
 		@Override
 		public boolean offersValue() {
-			return name() != null && CodeViewSourceEditor.this.offersValue();
+			return name() != null && CodeViewSourceEditor.this.offersValue(
+					document.selection().head());
+		}
+
+		@Override
+		public boolean showsValue() {
+			return values.isOpen();
 		}
 
 		@Override

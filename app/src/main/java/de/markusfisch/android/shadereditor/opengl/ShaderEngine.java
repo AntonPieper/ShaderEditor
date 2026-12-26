@@ -91,9 +91,11 @@ public final class ShaderEngine {
 		}
 	}
 
+	private static final float[] MIDDLE = {.5f, .5f};
+
 	public interface ValueListener {
-		// Called on the GL thread once a second at most, and for a new
-		// ask: the value of the name askValue() was given.
+		// Called on the GL thread once a second at most, and at once for a
+		// new ask, vertex or pixel: the value of the name asked.
 		void onValue(@NonNull ValueFacts facts);
 	}
 
@@ -1252,7 +1254,7 @@ public final class ShaderEngine {
 		if (build.lookAt(shown)) {
 			againAsked.set(true);
 		}
-		if (build.askValue(valueAsk, askedPixel(), lastVertex)) {
+		if (askValue(build)) {
 			againAsked.set(true);
 		}
 		// The picture that was waited for is drawn like a tuned value.
@@ -1456,10 +1458,17 @@ public final class ShaderEngine {
 		int width = inputs.getSurfaceWidth();
 		int height = inputs.getSurfaceHeight();
 		if (at == null || width <= 0 || height <= 0) {
-			return new float[]{.5f, .5f};
+			return MIDDLE.clone();
 		}
 		return new float[]{Math.max(0f, Math.min(1f, at[0] / width)),
 				Math.max(0f, Math.min(1f, 1f - at[1] / height))};
+	}
+
+	// GL thread. Costs nothing while none is asked.
+	private boolean askValue(@NonNull PlanRuntime build) {
+		var ask = valueAsk;
+		return build.askValue(ask, ask != null ? askedPixel() : MIDDLE,
+				lastVertex);
 	}
 
 	// GL thread.
@@ -1722,6 +1731,9 @@ public final class ShaderEngine {
 		}
 		if (touch.count() > 0) {
 			lastTouch = new float[]{touch.pointers()[0], touch.pointers()[1]};
+			if (valueAsk != null) {
+				requestRender();
+			}
 		}
 		// A picture that stands does not see a touch, so it asks nothing.
 		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,

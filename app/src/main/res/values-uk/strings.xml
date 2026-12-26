@@ -1889,11 +1889,13 @@
 	<string name="description_beside">Опис тим часом змінився. Ваш додано над ним.</string>
 	<string name="readme_beside">README тим часом змінився. Ваш текст додано в кінець.</string>
 	<string name="value">Значення</string>
-	<string name="value_close">Закрити</string>
 	<string name="value_none">%1$s тут не має значення</string>
-	<string name="value_not_reached">%1$s: сюди виконання не доходить</string>
+	<string name="value_not_reached">%1$s: для цієї вершини не виконується</string>
+	<string name="value_not_reached_pixel">%1$s: для цього пікселя не виконується, або його відкинуто</string>
+	<string name="value_last">Останнє з %1$s виконань</string>
+	<string name="value_pixel">Піксель %1$s, %2$s від лівого нижнього кута</string>
 	<string name="value_old">Для значень потрібен #version 300 es</string>
-	<string name="value_all">усі: %1$s</string>
+	<string name="value_all">Усі вершини: %1$s</string>
 	<string name="value_range">від %1$s до %2$s</string>
 	<string name="a11y_value_of">Значення %1$s</string>
 </resources>

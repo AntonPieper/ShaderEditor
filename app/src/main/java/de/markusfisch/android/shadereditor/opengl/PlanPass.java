@@ -537,7 +537,6 @@ final class PlanPass {
 		device.useProgram(program);
 	}
 
-	// After drawing, so the units sample by texture parameters again.
 	// The pixel a probe of the fragment shader stands for (ValueProbe), once
 	// bound.
 	void setPixel(int x, int y) {
@@ -548,6 +547,7 @@ final class PlanPass {
 		}
 	}
 
+	// After drawing, so the units sample by texture parameters again.
 	void unbind() {
 		if (samplers == null) {
 			return;

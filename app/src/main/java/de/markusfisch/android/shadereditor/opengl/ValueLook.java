@@ -7,6 +7,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -15,14 +16,14 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Draw;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
-import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.project.SourceText;
-import de.markusfisch.android.shadereditor.project.ValueProbe;
+import de.markusfisch.android.shadereditor.tree.ValueProbe;
 
 // GL thread. The value of one name, while it is asked: the shader of its
 // pass with one line more (ValueProbe). A vertex shader's goes over
 // transform feedback for every vertex, a fragment shader's is drawn into
-// one pixel of whole numbers. It is taken at most once a second.
+// a few pixels of whole numbers. It is taken at most once a second, and at
+// once for another pixel.
 final class ValueLook {
 	// As of the look at vertices.
 	private static final int MAX_VERTICES = 1 << 18;
@@ -49,8 +50,8 @@ final class ValueLook {
 	private GlTexture2D bits;
 	@Nullable
 	private GlTexture2D kinds;
-	// Of the pixel asked, 0 to 1 from the bottom left, and the pixel of
-	// the last capture.
+	// The place asked, 0 to 1 from the bottom left, and its pixel in the
+	// last capture.
 	private final float[] at;
 	private int x;
 	private int y;
@@ -61,69 +62,82 @@ final class ValueLook {
 	private long capturedAt;
 	private int chosen;
 
-	// Where the file and line are compiled by a pass of the plan; null for
-	// no such place.
+	// The pass that compiles what is asked, and its shader with one line
+	// more; probe is null where the name has no value there.
 	record Spot(int pass, boolean vertex, @NonNull PlanSource source,
-			int offset) {
+			@Nullable ValueProbe probe) {
+		int version() {
+			return CompiledSource.version(PreprocessorScan.scan(
+					SourceText.lines(vertex ? source.vertex()
+							: source.fragment()), null));
+		}
 	}
 
+	// Null where no pass compiles the line as it was asked.
 	@Nullable
 	static Spot find(@NonNull RenderPlan plan, int language,
 			@NonNull List<Tuning> tunings, @NonNull ValueAsk ask,
 			@NonNull PassSchedule schedule) {
-		// The pass whose own file it is, before one that includes it.
-		for (int own = 1; own >= 0; --own) {
-			for (int i = 0; i < plan.passes().size(); ++i) {
-				var program = plan.programs()
-						.get(plan.passes().get(i).program());
-				var vertex = program.vertex();
-				boolean isVertex = vertex != null &&
-						vertex.file().equals(ask.file());
-				if (!schedule.hasTarget(i) || own == 1 && !isVertex &&
-						!program.file().equals(ask.file())) {
-					continue;
+		Spot found = null;
+		for (int i = 0; i < plan.passes().size(); ++i) {
+			var source = schedule.hasTarget(i) ? PlanSource.of(plan.programs()
+							.get(plan.passes().get(i).program()), language,
+					tunings, null, new ArrayList<>()) : null;
+			for (int stage = 0; stage < 2 && source != null; ++stage) {
+				var spot = spot(i, stage == 0, source, ask);
+				if (spot != null && spot.probe != null &&
+						spot.probe.called()) {
+					return spot;
 				}
-				var source = PlanSource.of(program, language, tunings, null,
-						new ArrayList<>());
-				if (source == null) {
-					continue;
+				// Of what several passes include, one that has the name
+				// and does not get there is better than none.
+				found = found == null || found.probe == null && spot != null
+						? spot : found;
+			}
+		}
+		return found;
+	}
+
+	@Nullable
+	private static Spot spot(int pass, boolean vertex,
+			@NonNull PlanSource source, @NonNull ValueAsk ask) {
+		String text = vertex ? source.vertex() : source.fragment();
+		var map = vertex ? source.vertexSourceMap() : source.sourceMap();
+		int start = 0;
+		for (var line : map != null ? map.lines()
+				: List.<SourceLocation>of()) {
+			if (!line.isGenerated() && line.file().equals(ask.file()) &&
+					line.line() == ask.line() + 1) {
+				if (!text.startsWith(ask.before() + ask.name(), start)) {
+					return null;
 				}
-				if (vertex != null) {
-					int offset = offset(source.vertex(),
-							source.vertexSourceMap(), ask);
-					if (offset >= 0) {
-						return new Spot(i, true, source, offset);
-					}
-				}
-				int offset = offset(source.fragment(), source.sourceMap(),
-						ask);
-				if (offset >= 0) {
-					return new Spot(i, false, source, offset);
-				}
+				return new Spot(pass, vertex, source, probe(text,
+						start + ask.before().length(), vertex));
+			}
+			start = text.indexOf('\n', start) + 1;
+			if (start == 0) {
+				break;
 			}
 		}
 		return null;
 	}
 
-	private static int offset(String text, @Nullable SourceMap map,
-			ValueAsk ask) {
-		if (map == null) {
-			return -1;
+	@Nullable
+	private static ValueProbe probe(@NonNull String text, int offset,
+			boolean vertex) {
+		var scan = PreprocessorScan.scan(SourceText.lines(text), null);
+		if (CompiledSource.version(scan) < 300) {
+			return null;
 		}
-		int start = 0;
-		for (SourceLocation line : map.lines()) {
-			int end = text.indexOf('\n', start);
-			end = end < 0 ? text.length() : end;
-			if (!line.isGenerated() && line.file().equals(ask.file()) &&
-					line.line() == ask.line() + 1) {
-				return Math.min(start + ask.column(), end);
-			}
-			if (end == text.length()) {
+		int head = 0;
+		for (var directive : scan.directives()) {
+			if (directive.kind() == PreprocessorScan.Kind.VERSION) {
+				head = directive.end();
 				break;
 			}
-			start = end + 1;
 		}
-		return -1;
+		return ValueProbe.of(text, offset, vertex,
+				PlanSource.declarationLine(scan, head));
 	}
 
 	// at: where the pixel lies in a fragment shader's picture.
@@ -137,28 +151,23 @@ final class ValueLook {
 		pass = spot.pass;
 		stage = spot.vertex;
 		draw = plan.passes().get(pass).draw();
-		var source = spot.source;
-		var probe = ValueProbe.of(stage ? source.vertex() : source.fragment(),
-				spot.offset, stage);
-		if (probe == null || !(stage ? linkVertex(plan, source, probe)
-				: linkFragment(plan, source, probe))) {
+		if (spot.probe == null || !(stage ? linkVertex(plan, spot)
+				: linkFragment(plan, spot))) {
 			release();
-			facts = ValueFacts.none(ask, CompiledSource.version(
-					PreprocessorScan.scan(SourceText.lines(stage
-							? source.vertex() : source.fragment()), null)) < 300
+			facts = ValueFacts.none(ask, spot.version() < 300
 					? ValueFacts.Status.OLD : ValueFacts.Status.NONE);
 			unread = true;
 			return;
 		}
-		expression = probe.expression();
+		expression = spot.probe.expression();
 		program.applyTuning(tunings);
 	}
 
-	private boolean linkVertex(RenderPlan plan, PlanSource source,
-			ValueProbe.Probe probe) {
-		var linked = device.createCaptureProgram(probe.text(),
+	private boolean linkVertex(RenderPlan plan, Spot spot) {
+		var source = spot.source;
+		var linked = device.createCaptureProgram(spot.probe.text(),
 				source.vertexSourceMap(),
-				"#version 300 es\nvoid main() {}\n",
+				"#version " + spot.version() + " es\nvoid main() {}\n",
 				new String[]{"se_bits", "se_kind"}).getProgram();
 		if (linked == null) {
 			return false;
@@ -177,10 +186,11 @@ final class ValueLook {
 		return records > 0 && device.takeError("glBufferData") == null;
 	}
 
-	private boolean linkFragment(RenderPlan plan, PlanSource source,
-			ValueProbe.Probe probe) {
+	private boolean linkFragment(RenderPlan plan, Spot spot) {
+		var source = spot.source;
 		var linked = device.createProgram(source.vertex(),
-				source.vertexSourceMap(), probe.text(), source.sourceMap())
+				source.vertexSourceMap(), spot.probe.text(),
+				source.sourceMap())
 				.getProgram();
 		if (linked == null) {
 			return false;
@@ -214,6 +224,17 @@ final class ValueLook {
 		}
 	}
 
+	// Asks for another pixel; true where it has to be drawn for it.
+	boolean move(@NonNull float[] to) {
+		if (stage || program == null || Arrays.equals(at, to)) {
+			return false;
+		}
+		at[0] = to[0];
+		at[1] = to[1];
+		held = false;
+		return true;
+	}
+
 	// Whether there is nothing left to capture for a first value.
 	boolean isHeld() {
 		return held || program == null;
@@ -243,10 +264,12 @@ final class ValueLook {
 			y = Math.min(height - 1, (int) (at[1] * height));
 			var bound = device.boundTarget();
 			device.bindFramebuffer(framebuffer);
-			device.setViewport(-x, -y, width, height);
+			// At its place among the 2 x 2 pixels the GPU works out as one,
+			// for the derivatives.
+			device.setViewport(-(x & ~1), -(y & ~1), width, height);
 			device.clearWhole(0);
 			device.clearWhole(1);
-			program.setPixel(x, y);
+			program.setPixel(x & ~1, y & ~1);
 			if (draw != null) {
 				device.drawArrays(GlDevice.glMode(draw.mode()),
 						draw.vertices(), draw.copies());
@@ -291,7 +314,8 @@ final class ValueLook {
 	static ValueFacts vertices(@NonNull ByteBuffer data, int records,
 			@NonNull Draw draw, int chosen, @NonNull ValueAsk ask,
 			@NonNull String expression) {
-		int at = Math.max(0, Math.min(chosen, records - 1));
+		int at = chosen >= 0 && chosen < records ? chosen : 0;
+		long all = (long) draw.vertices() * draw.copies();
 		int code = 0;
 		for (int i = 0; i < records && code == 0; ++i) {
 			code = data.getInt(i * STRIDE * 4 + 16);
@@ -301,9 +325,9 @@ final class ValueLook {
 		if (code == 0) {
 			return new ValueFacts(ask, ValueFacts.Status.NOT_REACHED,
 					expression, ValueProbe.FLOAT, null, null, null, 0, true,
-					at % n, instance);
+					at % n, instance, 0, records, all);
 		}
-		int kind = code >> 4, size = code & 15;
+		int kind = ValueProbe.kind(code), size = ValueProbe.size(code);
 		var low = new double[size];
 		var high = new double[size];
 		for (int k = 0; k < size; ++k) {
@@ -339,7 +363,9 @@ final class ValueLook {
 		}
 		return new ValueFacts(ask, value != null ? ValueFacts.Status.VALUE
 				: ValueFacts.Status.NOT_REACHED, expression, kind, value, low,
-				high, nan, true, at % n, instance);
+				high, nan, true, at % n, instance,
+				ValueProbe.times(data.getInt(at * STRIDE * 4 + 16)), records,
+				all);
 	}
 
 	@NonNull
@@ -348,10 +374,11 @@ final class ValueLook {
 		var code = IntBuffer.allocate(4);
 		var bound = device.boundTarget();
 		device.bindFramebuffer(framebuffer);
-		device.readWhole(0, read);
-		device.readWhole(1, code);
+		device.readWhole(0, x & 1, y & 1, read);
+		device.readWhole(1, x & 1, y & 1, code);
 		device.restoreTarget(bound);
-		int kind = code.get(0) >> 4, size = code.get(0) & 15;
+		int kind = ValueProbe.kind(code.get(0));
+		int size = ValueProbe.size(code.get(0));
 		double[] value = null;
 		if (size > 0) {
 			value = new double[size];
@@ -361,7 +388,7 @@ final class ValueLook {
 		}
 		return new ValueFacts(ask, size > 0 ? ValueFacts.Status.VALUE
 				: ValueFacts.Status.NOT_REACHED, expression, kind, value,
-				null, null, 0, false, x, y);
+				null, null, 0, false, x, y, ValueProbe.times(code.get(0)), 0, 0);
 	}
 
 	void release() {

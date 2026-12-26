@@ -10,7 +10,7 @@ import java.nio.ByteOrder;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.ValueProbe;
+import de.markusfisch.android.shadereditor.tree.ValueProbe;
 
 public class ValueLookTest {
 	// Records of se_bits and se_kind: two floats each, kind 0 unreached.
@@ -22,7 +22,8 @@ public class ValueLookTest {
 				data.putInt(value != null && k < value.length
 						? Float.floatToRawIntBits(value[k]) : 0);
 			}
-			data.putInt(value != null ? value.length : 0);
+			// Reached twice.
+			data.putInt(value != null ? 512 + value.length : 0);
 		}
 		return data;
 	}
@@ -32,7 +33,7 @@ public class ValueLookTest {
 				new HostDirective.Draw(ProjectPath.of("a.vert"), 1,
 						HostDirective.Mode.TRIANGLES, 2, 2,
 						HostDirective.Blend.MIX),
-				chosen, new ValueAsk(ProjectPath.of("a.vert"), 0, 0), "v");
+				chosen, new ValueAsk(ProjectPath.of("a.vert"), 0, "", "v"), "v");
 	}
 
 	@Test
@@ -47,6 +48,8 @@ public class ValueLookTest {
 		assertEquals(1, facts.nan());
 		assertEquals(1, facts.first());
 		assertEquals(1, facts.second());
+		assertEquals(2, facts.times());
+		assertEquals(4, facts.seen());
 	}
 
 	@Test

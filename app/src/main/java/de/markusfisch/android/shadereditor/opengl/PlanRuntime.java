@@ -157,19 +157,20 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// The look at a vertex shader while one is shown, and its pass or -1.
 	@Nullable
 	private VertexLook look;
-	@Nullable
-	private ValueFacts unasked;
-	// The value of a name while one is asked, and what it is asked with.
-	private ValueLook value;
-	@Nullable
-	private ValueAsk valueAsked;
-	private final float[] valuePixel = {.5f, .5f};
-	private boolean probing;
-	// Whether the frame drawn is one that no other follows.
-	private boolean probeFresh;
 	private int lookPass = -1;
 	// Whether the run being drawn is the one the look captures.
 	private boolean capturing;
+	// The value of a name while one is asked, or what there is to tell where
+	// no pass has it.
+	@Nullable
+	private ValueLook value;
+	@Nullable
+	private ValueFacts unasked;
+	@Nullable
+	private ValueAsk valueAsked;
+	private boolean probing;
+	// Whether the frame drawn is one that no other follows.
+	private boolean probeFresh;
 	// The pass shown() found for shownFile last.
 	@Nullable
 	private ProjectPath shownFile;
@@ -2005,22 +2006,27 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread, before a frame: takes the value ask names from the pass
 	// that compiles it, with null none. at is the pixel a fragment shader is
 	// asked about, 0 to 1 from the bottom left, chosen the vertex of one.
-	// True when a probe began: what a pass drew before was not captured.
+	// True when a probe began or moved: what a pass drew before was not
+	// captured.
 	boolean askValue(@Nullable ValueAsk ask, @NonNull float[] at,
 			int chosen) {
-		if (java.util.Objects.equals(ask, valueAsked)) {
-			if (value != null) {
-				value.choose(chosen);
+		if (Objects.equals(ask, valueAsked)) {
+			if (value == null) {
+				return false;
 			}
-			return false;
+			value.choose(chosen);
+			if (!value.move(at)) {
+				return false;
+			}
+			stillDrawn = false;
+			drawAll();
+			return true;
 		}
 		releaseValue();
 		valueAsked = ask;
 		if (ask == null) {
 			return false;
 		}
-		valuePixel[0] = at[0];
-		valuePixel[1] = at[1];
 		var spot = glesVersion >= 3 ? ValueLook.find(plan,
 				CompiledSource.language(glesVersion, device.minorVersion()),
 				tunings, ask, schedule) : null;
@@ -2028,8 +2034,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			unasked = ValueFacts.none(ask);
 			return false;
 		}
-		value = new ValueLook(device, plan, spot, ask, tunings, valuePixel,
-				chosen);
+		value = new ValueLook(device, plan, spot, ask, tunings, at, chosen);
 		stillDrawn = false;
 		drawAll();
 		return true;
@@ -2129,8 +2134,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (value != null) {
 			value.discard();
 			value = null;
-			valueAsked = null;
 		}
+		valueAsked = null;
 		for (var linked : passes) {
 			linked.discard();
 		}

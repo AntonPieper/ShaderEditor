@@ -1815,11 +1815,13 @@
 	<string name="description_beside">The description was changed meanwhile. Yours was added above it.</string>
 	<string name="readme_beside">The README was changed meanwhile. Your text was added at its end.</string>
 	<string name="value">Value</string>
-	<string name="value_close">Close</string>
 	<string name="value_none">%1$s has no value here</string>
-	<string name="value_not_reached">%1$s: not reached here</string>
+	<string name="value_not_reached">%1$s: not reached for this vertex</string>
+	<string name="value_not_reached_pixel">%1$s: not reached for this pixel, or the pixel is discarded</string>
+	<string name="value_last">The last of %1$s times</string>
+	<string name="value_pixel">Pixel %1$s, %2$s from the bottom left</string>
 	<string name="value_old">Values need #version 300 es</string>
-	<string name="value_all">all: %1$s</string>
+	<string name="value_all">All vertices: %1$s</string>
 	<string name="value_range">%1$s to %2$s</string>
 	<string name="a11y_value_of">Value of %1$s</string>
 </resources>

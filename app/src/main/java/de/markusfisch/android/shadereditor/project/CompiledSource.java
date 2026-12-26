@@ -137,7 +137,7 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	// a space here, at the last step before the compiler, and never in
 	// the stored text. In a comment that changes nothing; in code
 	// preparation warned of it. A line of ASCII is returned as it is.
-	private static String removeNonAscii(String line) {
+	public static String removeNonAscii(String line) {
 		for (int i = 0; i < line.length(); ++i) {
 			if (!isAscii(line.charAt(i))) {
 				return withoutNonAscii(line);
