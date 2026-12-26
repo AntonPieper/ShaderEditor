@@ -137,6 +137,36 @@ public class KeptStoreTest {
 				.isEmpty());
 	}
 
+	// The phone is full as the shader is renamed: where it is cannot be
+	// noted until there is room again.
+	private void renamedWhileFull() throws IOException {
+		write(POND, values(1, 2));
+		assertTrue(new File(large().getParentFile(), "path.tmp").mkdir());
+		store.kept().follow(new Journal.Move(ProjectPath.of("Pond"),
+				ProjectPath.of("Sea")));
+		// The attempt took what was in its way along.
+		assertFalse(new File(large().getParentFile(), "path.tmp").exists());
+		assertTrue(store.follow());
+	}
+
+	@Test
+	public void theRenameAfterOneCutShortTakesItAlong() throws IOException {
+		renamedWhileFull();
+		move("Sea", "Ocean");
+		assertEquals(2, kept.read(kept.open(
+				ProjectPath.of("Ocean/main.frag"))).values().size());
+	}
+
+	@Test
+	public void aNewShaderHasNothingOfADeletedOneThatWasCutShort()
+			throws IOException {
+		renamedWhileFull();
+		assertTrue(store.kept().follow(new Journal.Move(
+				ProjectPath.of("Sea"), null)));
+		assertEquals(Map.of(), kept.read(kept.open(
+				ProjectPath.of("Sea/main.frag"))).values());
+	}
+
 	private void move(String from, String to) {
 		assertTrue(store.kept().follow(new Journal.Move(
 				ProjectPath.of(from), ProjectPath.of(to))));

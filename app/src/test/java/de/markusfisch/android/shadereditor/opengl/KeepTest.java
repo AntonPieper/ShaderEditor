@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.KeptStore;
@@ -43,6 +44,7 @@ public class KeepTest extends StateFixture {
 		private Map<String, KeptStore.Value> aside = Map.of();
 		private boolean damaged;
 		private boolean unreadable;
+		private boolean bytesFail;
 		private boolean fails;
 		private int writes;
 		private int reads;
@@ -57,7 +59,11 @@ public class KeepTest extends StateFixture {
 		}
 
 		@Override
-		public synchronized byte[] bytes(@NonNull KeptStore.Value value) {
+		public synchronized byte[] bytes(@NonNull KeptStore.Value value)
+				throws IOException {
+			if (bytesFail) {
+				throw new IOException("locked");
+			}
 			++reads;
 			return bytes.get(value);
 		}
@@ -436,6 +442,79 @@ public class KeepTest extends StateFixture {
 		assertEquals(0, storage.writes);
 		leave();
 		assertEquals(1, storage.writes);
+	}
+
+	// Too little memory, or an error of the GPU.
+	@Test
+	public void whatCannotBeReadAtAPauseIsSaidAndTriedAgain()
+			throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.setPaused(true);
+		frame();
+		settle();
+		frame();
+		assertEquals(0, storage.writes);
+		assertEquals(said.toString(), 1, count("cannot be written"));
+		// The picture that stands, as no frame is drawn before.
+		device.readsBack = true;
+		leave();
+		assertEquals(1, storage.writes);
+		frame();
+		assertEquals(said.toString(), 0, count("cannot be written"));
+	}
+
+	// Also of the same picture, which has nothing to write.
+	@Test
+	public void theWarningGoesOnceItWasReadAgain() throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		keep.take(keep.nextLook(), 0, Map.of("a\n", new byte[]{1}), false);
+		keep.missed();
+		settle();
+		assertNotNull(keep.problem());
+		keep.take(keep.nextLook(), 0, Map.of("a\n", new byte[]{1}), false);
+		settle();
+		assertNull(keep.problem());
+		assertEquals(1, storage.writes);
+	}
+
+	@Test
+	public void aRestartBehindALoadThatFailsEndsNothing() throws Exception {
+		var first = new Keep(storage);
+		first.load(List.of());
+		first.take(first.nextLook(), 0, Map.of("a\n", new byte[]{1}), false);
+		settle();
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		var held = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				held.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		var crash = new AtomicReference<Throwable>();
+		var before = Thread.getDefaultUncaughtExceptionHandler();
+		Thread.setDefaultUncaughtExceptionHandler((t, e) -> crash.set(e));
+		try {
+			storage.bytesFail = true;
+			var loader = new Thread(() -> keep.load(List.of("a\n")));
+			loader.start();
+			while (loader.getState() != Thread.State.WAITING) {
+				Thread.yield();
+			}
+			keep.restart();
+			held.countDown();
+			loader.join();
+			settle();
+		} finally {
+			Thread.setDefaultUncaughtExceptionHandler(before);
+		}
+		assertNull(crash.get());
 	}
 
 	@Test

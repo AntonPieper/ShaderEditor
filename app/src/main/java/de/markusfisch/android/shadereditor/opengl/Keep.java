@@ -270,7 +270,22 @@ public final class Keep {
 		DISK.execute(() -> compare(named));
 	}
 
+	// GL thread. What was to be kept could not be read: told until a look
+	// can. Behind the looks before it, which would take that back.
+	void missed() {
+		DISK.execute(() -> {
+			synchronized (this) {
+				// Else it is told that nothing is kept.
+				if (values == null) {
+					return;
+				}
+			}
+			set(Said.of(Said.Kind.KEEP_NOT_WRITTEN));
+		});
+	}
+
 	private void compare(@NonNull Map<String, byte[]> all) {
+		boolean stored;
 		var now = new HashMap<String, KeptStore.Value>();
 		for (var one : all.entrySet()) {
 			now.put(one.getKey(), KeptStore.Value.of(one.getValue()));
@@ -296,9 +311,13 @@ public final class Keep {
 			running = names;
 			unwritten |= changed;
 			changing = unwritten;
+			stored = !unwritten;
 			pause = changing ? Math.min(2 * pause, LONGEST_NS) : SHORTEST_NS;
 		}
 		write();
+		if (stored) {
+			takeBack(Said.Kind.KEEP_NOT_WRITTEN);
+		}
 	}
 
 	// GL thread. Restart: all that is kept goes aside, with what the look
@@ -320,7 +339,10 @@ public final class Keep {
 			}
 			synchronized (this) {
 				--restarting;
-				values.clear();
+				// Null where a load before this one failed.
+				if (values != null) {
+					values.clear();
+				}
 				held.clear();
 				pause = SHORTEST_NS;
 				// So that what could not go aside does not come back.
