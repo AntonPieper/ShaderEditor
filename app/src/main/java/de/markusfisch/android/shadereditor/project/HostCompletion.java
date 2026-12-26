@@ -140,7 +140,7 @@ public final class HostCompletion {
 		if (tokens.command == null) {
 			List<String> commands = new ArrayList<>(COMMANDS);
 			// Its own line, its outputs and a sound are a pass's, what is drawn
-			// its vertex shader's; an include has controls alone.
+			// its vertex shader's; an include has inputs and controls.
 			if (stage != ShaderStage.FRAGMENT) {
 				commands.remove("pass");
 				commands.remove("output");
@@ -150,9 +150,6 @@ public final class HostCompletion {
 			}
 			if (stage != ShaderStage.VERTEX) {
 				commands.remove("draw");
-			}
-			if (stage == ShaderStage.BOTH) {
-				commands.remove("input");
 			}
 			return words(commands, at, line, column, "", " ");
 		}

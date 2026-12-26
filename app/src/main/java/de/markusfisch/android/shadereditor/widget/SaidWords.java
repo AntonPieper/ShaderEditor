@@ -401,7 +401,7 @@ public final class SaidWords {
 			case NO_BLOCK_COMMENT -> R.string.said_no_block_comment;
 			case NOT_IN_INCLUDE -> R.string.said_not_in_include;
 			case NOT_IN_CONDITIONAL -> R.string.said_not_in_conditional;
-			case OR_CONTROL_GUARD -> R.string.said_or_control_guard;
+			case OR_GUARD -> R.string.said_or_guard;
 			case OR_ABOVE_OUT -> R.string.said_or_above_out;
 			case NOT_ASCII -> R.string.said_not_ascii;
 			case NOT_ASCII_JOINED -> R.string.said_not_ascii_joined;

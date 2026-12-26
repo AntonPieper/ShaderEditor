@@ -72,6 +72,18 @@ public class ShaderInputsTest {
 	}
 
 	@Test
+	public void aFileReadsWhatItsIncludesBring() {
+		stored.put(path("shader-project.json"), "{}");
+		stored.put(path("a.frag"), "#include <pen/pen.glsl>\n");
+		stored.put(path("lib/pen/pen.glsl"), "#include \"more.glsl\"\n");
+		stored.put(path("lib/pen/more.glsl"), "#include \"pen.glsl\"\n" +
+				input("../../b.frag"));
+		stored.put(path("b.frag"), "void main() {}");
+		assertTrue(inputs.reads(path("a.frag"), path("b.frag")));
+		assertFalse(inputs.reads(path("a.frag"), MAIN));
+	}
+
+	@Test
 	public void aFileReadsItDirectlyOrThroughOthers() {
 		stored.put(path("near.frag"), input("main.frag"));
 		stored.put(path("sub/far.frag"), input("../near.frag"));

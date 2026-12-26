@@ -1705,7 +1705,7 @@
 	<string name="said_no_block_comment">У рядку з директивою блокові коментарі заборонені, використовуйте // в кінці</string>
 	<string name="said_not_in_include">З директив хоста в підключуваних файлах дозволені лише se input і se control (підключено з %1$s), цю напишіть у шейдері, що підключає файл</string>
 	<string name="said_not_in_conditional">Директиви заборонені всередині #if, #ifdef і #ifndef, винесіть з умовного блоку%1$s</string>
-	<string name="said_or_control_guard">\u0020(control може стояти в include guard підключуваного файлу)</string>
+	<string name="said_or_guard">\u0020(input або control може стояти в include guard підключуваного файлу)</string>
 	<string name="said_or_above_out">\u0020або прямо над її out-змінною</string>
 	<string name="said_not_ascii">Символ %1$s (U+%2$s) поза коментарем читається як пробіл: компілятори шейдерів читають лише ASCII; замініть його</string>
 	<string name="said_not_ascii_joined">Символ %1$s (U+%2$s) поза коментарем пропускається, щоб рядок продовжився після зворотної косої риски: компілятори шейдерів читають лише ASCII; замініть його</string>

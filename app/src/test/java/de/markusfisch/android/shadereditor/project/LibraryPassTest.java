@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -67,6 +69,8 @@ public class LibraryPassTest {
 				.put("p.glsl", MAIN));
 		assertEquals(Said.Kind.NOT_IN_CONDITIONAL,
 				graph.diagnostics.get(0).said().kind());
+		assertTrue(graph.diagnostics.get(0).message(), graph.diagnostics
+				.get(0).message().contains("guard of an included file"));
 	}
 
 	@Test
@@ -147,6 +151,77 @@ public class LibraryPassTest {
 		assertAt(problem, "main.frag", 2);
 		assertTrue(problem.message(),
 				problem.message().contains("touchState"));
+	}
+
+	// Told where the include stands in the pass that has the problem, not in
+	// another that includes the same file.
+	@Test
+	public void eachPassIsToldAtItsOwnInclude() {
+		PassGraph graph = discover(touch(files()
+				.put("main.frag", "#include <touch/touch.glsl>\n" +
+						"#include <touch 2/touch.glsl>\n" +
+						"#pragma se input \"b.frag\"\n" +
+						"uniform sampler2D b;\n" + MAIN)
+				.put("b.frag", "// b\n// b\n// b\n" +
+						"#include <touch 2/touch.glsl>\n" + MAIN))
+				.put("lib/touch 2/touch.glsl", TOUCH)
+				.put("lib/touch 2/touch.frag", MAIN));
+		assertEquals(1, graph.diagnostics.size());
+		assertAt(graph.diagnostics.get(0), "main.frag", 2);
+	}
+
+	@Test
+	public void aSoundIsToldAtItsOwnInclude() {
+		PassGraph graph = discover(touch(files()
+				.put("main.frag", "#pragma se sound \"tone.frag\"\n" +
+						"#include <touch/touch.glsl>\n" + MAIN)
+				.put("tone.frag", "// a tone\n// of mine\n\n" +
+						"#include <touch/touch.glsl>\n" + MAIN)));
+		assertEquals(1, graph.diagnostics.size());
+		ProjectDiagnostic problem = graph.diagnostics.get(0);
+		assertAt(problem, "tone.frag", 4);
+		assertTrue(problem.message(), problem.message().contains("no passes"));
+	}
+
+	@Test
+	public void bothFilesOfAPassMayIncludeIt() {
+		PassGraph graph = discover(touch(files()
+				.put("main.frag", "#include <touch/touch.glsl>\n" + MAIN)
+				.put("main.vert", "#pragma se draw points vertices=1 " +
+						"blend=add\n#include <touch/touch.glsl>\n" + MAIN)));
+		assertEquals(List.of(), graph.diagnostics);
+		assertEquals(1, graph.entry.inputs.size());
+	}
+
+	@Test
+	public void theUsersOwnNameIsToldAtTheInclude() {
+		PassGraph graph = discover(touch(files()
+				.put("main.frag", "#pragma se input self frame=previous\n" +
+						"uniform sampler2D touchState;\n" +
+						"#include <touch/touch.glsl>\n" + MAIN)));
+		assertEquals(1, graph.diagnostics.size());
+		assertAt(graph.diagnostics.get(0), "main.frag", 3);
+	}
+
+	@Test
+	public void twoPassesShareOneMemory() {
+		PassGraph graph = discover(touch(files()
+				.put("main.frag", "#include <touch/touch.glsl>\n" +
+						"#pragma se input \"b.frag\"\n" +
+						"uniform sampler2D b;\n" + MAIN)
+				.put("b.frag", "#include <touch/touch.glsl>\n" + MAIN))
+				.put("lib/touch/touch.frag", "#pragma se output keep=yes\n" +
+						"#pragma se input self frame=previous\n" +
+						"uniform sampler2D self;\n" + MAIN));
+		assertEquals(List.of(), graph.diagnostics);
+		assertEquals(List.of("lib/touch/touch.frag", "b.frag", "main.frag"),
+				paths(graph));
+		PassGraph.Node touch = graph.nodes.get(0);
+		assertTrue(touch.history);
+		assertNotNull(touch.keep());
+		for (int i = 1; i < 3; ++i) {
+			assertSame(touch, graph.nodes.get(i).inputs.get(0).producer());
+		}
 	}
 
 	private static MemoryProjectFiles files() {
