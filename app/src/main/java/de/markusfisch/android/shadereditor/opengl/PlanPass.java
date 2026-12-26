@@ -209,6 +209,22 @@ final class PlanPass {
 		return linked;
 	}
 
+	// The pass with program, the look's own link of its vertex shader.
+	@NonNull
+	static PlanPass capture(
+			@NonNull GlDevice device,
+			@NonNull RenderPlan plan,
+			int index,
+			@NonNull GlProgram program,
+			@NonNull PlanSource source) {
+		var pass = plan.passes().get(index);
+		var bindings = PlanBindings.of(plan, index, program.getSamplers(),
+				code(source));
+		return new PlanPass(device, pass, program, bindings,
+				bindings.declared(program.getUniforms()), new ArrayList<>(),
+				source, plan.programs().get(pass.program()), false);
+	}
+
 	// Returns null and adds why when it does not compile or link.
 	@Nullable
 	private static GlProgram create(
