@@ -9,7 +9,11 @@ import java.util.Arrays;
 // file that asks reads at its own pace (SPEC 3.2.1). Any thread adds; the
 // thread that draws takes a snapshot and reads up to it.
 final class Readings {
+	// Readings of a sensor, or moves of fingers, that are kept.
 	static final int MOST = 256;
+	// Presses and lifts, kept apart: those that every file read long ago
+	// must take no room from the moves.
+	static final int OTHERS = 64;
 	static final int FINGERS = FrameInputs.MAX_POINTERS;
 	// What a finger does, as a row says it: 4 * finger + what.
 	static final int GONE = 0;
@@ -56,11 +60,13 @@ final class Readings {
 	private final int stride;
 	private final boolean touches;
 	private final float[] values;
-	private final long[] times = new long[MOST];
-	private final long[] order = new long[MOST];
+	private final long[] times;
+	private final long[] order;
 	// 4 * finger + what, of a touch.
-	private final int[] tags = new int[MOST];
+	private final int[] tags;
 	private int size;
+	// How many of them are presses and lifts.
+	private int others;
 	private long end;
 	private int epoch;
 	private volatile boolean missing;
@@ -75,7 +81,11 @@ final class Readings {
 	Readings(int stride, boolean touches) {
 		this.stride = stride;
 		this.touches = touches;
-		values = new float[MOST * stride];
+		int room = touches ? MOST + OTHERS : MOST;
+		values = new float[room * stride];
+		times = new long[room];
+		order = new long[room];
+		tags = new int[room];
 		down = new boolean[touches ? FINGERS : 0];
 		at = new float[down.length * stride];
 		newest = new float[stride];
@@ -124,17 +134,18 @@ final class Readings {
 	// again with its next frame.
 	synchronized void skip() {
 		size = 0;
+		others = 0;
 		++epoch;
 	}
 
 	private void put(@NonNull float[] from, int tag, long nanos) {
-		if (size == MOST) {
-			// A move goes first, then the oldest.
+		boolean other = touches && (tag & 3) != THERE;
+		if (other ? others == OTHERS : size - others == MOST) {
+			// The oldest of its kind goes.
 			int drop = 0;
-			while (drop < size && (!touches || (tags[drop] & 3) != THERE)) {
+			while (touches && ((tags[drop] & 3) != THERE) != other) {
 				++drop;
 			}
-			drop = drop == size ? 0 : drop;
 			int after = size - drop - 1;
 			System.arraycopy(values, (drop + 1) * stride, values,
 					drop * stride, after * stride);
@@ -142,7 +153,9 @@ final class Readings {
 			System.arraycopy(order, drop + 1, order, drop, after);
 			System.arraycopy(tags, drop + 1, tags, drop, after);
 			--size;
+			others -= other ? 1 : 0;
 		}
+		others += other ? 1 : 0;
 		int copied = Math.min(stride, from.length);
 		for (int i = 0; i < stride; ++i) {
 			values[size * stride + i] = i < copied ? from[i] : 0;
@@ -198,7 +211,7 @@ final class Readings {
 			int most, int a, int b, float sx, float sy, boolean start,
 			boolean take) {
 		boolean fresh = start || reader.of != this || reader.epoch != epoch;
-		int room = Math.min(most, MOST + 2 * FINGERS);
+		int room = Math.min(most, MOST + OTHERS);
 		reader.rows = rows(reader.rows, room);
 		var known = reader.known.clone();
 		int knows = fresh ? 0 : reader.knows;

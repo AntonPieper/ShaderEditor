@@ -125,6 +125,22 @@ public class ListsTest extends StateFixture {
 	}
 
 	@Test
+	public void tapsReadLongAgoTakeNoRoomFromTheMoves() {
+		show(touches(""), 1);
+		for (int i = 0; i < 200; ++i) {
+			hear(Touch.DOWN, 0, Touch.COMES, i * MS, 2, 1);
+			hear(Touch.UP, 0, Touch.GOES, i * MS, 2, 1);
+			frame();
+		}
+		hear(Touch.DOWN, 0, Touch.COMES, 300 * MS, 0, 0);
+		for (int i = 1; i <= 3; ++i) {
+			hear(2, 0, Touch.THERE, (300 + i) * MS, i, 0);
+		}
+		frame();
+		assertEquals(4, (int) drawn("fingersCount")[0]);
+	}
+
+	@Test
 	public void aMoveThatChangesNothingAskedIsLeftOut() {
 		show(touches(" axes=x,y"), 1);
 		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
@@ -235,5 +251,84 @@ public class ListsTest extends StateFixture {
 				fake.sources.withWarnings(List.of()).stream()
 						.map(d -> d.file() + ":" + d.line() + " " +
 								d.message()).toList());
+	}
+
+	// A file of its own that lists the touches, shown by main.
+	private static Preparation two(String options) {
+		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;", "#pragma se input touches",
+						"uniform vec4 fingers[32];",
+						"uniform int fingersCount;",
+						"void main() { gl_FragColor = fingers[0] + " +
+								"texture2D(sim, vec2(0.0)) " +
+								"+ float(fingersCount); }"),
+				"sim.frag", lines("#pragma se pass " + options,
+						"#pragma se input touches", "uniform vec4 others[32];",
+						"uniform int othersCount;",
+						"void main() { gl_FragColor = others[0] + " +
+								"float(othersCount); }"));
+	}
+
+	private List<Integer> counts(String name, int from) {
+		return device.draws.subList(from, device.draws.size()).stream()
+				.filter(d -> d.uniforms().containsKey(name))
+				.map(d -> (int) d.uniforms().get(name)[0]).toList();
+	}
+
+	@Test
+	public void eachFileListsWhatCameSinceItWasDrawn() {
+		show(two("fps=1"), 1);
+		int from = device.draws.size();
+		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
+		frames(2);
+		hear(Touch.UP, 0, Touch.GOES, MS, 2, 1);
+		frames(2);
+		assertEquals(List.of(1, 0, 1, 0), counts("fingersCount", from));
+		assertEquals(List.of(2), counts("othersCount", from));
+	}
+
+	@Test
+	public void onlyTheFirstRunOfStepsGetsTheRows() {
+		show(two("steps=3"), 1);
+		int from = device.draws.size();
+		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
+		frame();
+		assertEquals(List.of(1, 0, 0), counts("othersCount", from));
+	}
+
+	@Test
+	public void afterComingBackEveryFingerIsSaidAnew() {
+		// sim.frag reads its own last frame, so it may remember a finger
+		var past = prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;",
+						"void main() { gl_FragColor = texture2D(sim, vec2(0.0)); }"),
+				"sim.frag", lines("#pragma se input self frame=previous",
+						"uniform sampler2D self;", "#pragma se input touches",
+						"uniform vec4 others[32];", "uniform int othersCount;",
+						"void main() { gl_FragColor = others[0] + " +
+								"texture2D(self, vec2(0.0)) + " +
+								"float(othersCount); }"));
+		show(past, 1);
+		hear(Touch.DOWN, 3, Touch.COMES, 0, 2, 1);
+		frame();
+		pause();
+		int from = device.draws.size();
+		resume();
+		var rows = drawn("others[0]");
+		// ten gone but for the one that is down, and then that one
+		int count = counts("othersCount", from).get(0);
+		assertEquals(10, count);
+		assertEquals(4 * 3 + 2, rows[(count - 1) * 4 + 2], 0);
+		for (int i = 0; i < count - 1; ++i) {
+			assertEquals(0, rows[i * 4 + 2] % 4, 0);
+		}
+	}
+
+	@Test
+	public void anEleventhFingerIsNotListed() {
+		show(touches(""), 1);
+		hear(Touch.DOWN, 10, Touch.COMES, 0, 2, 1);
+		frame();
+		assertRows();
 	}
 }
