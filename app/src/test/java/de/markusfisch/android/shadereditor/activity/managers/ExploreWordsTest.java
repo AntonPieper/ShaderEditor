@@ -171,6 +171,14 @@ public class ExploreWordsTest extends DrawerOnScreen {
 				"Texture", "Touch"), names);
 	}
 
+	@Test
+	public void aWordIsSaidAsAButtonWithoutAState() {
+		examples();
+		var node = chip("Wasser").createAccessibilityNodeInfo();
+		assertFalse(node.isCheckable());
+		assertTrue(node.isEnabled());
+	}
+
 	// The word that stands first in view.
 	private int first() {
 		return ((LinearLayoutManager) line(list()).getLayoutManager())
