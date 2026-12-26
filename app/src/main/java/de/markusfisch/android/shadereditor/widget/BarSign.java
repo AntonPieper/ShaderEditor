@@ -45,6 +45,8 @@ public class BarSign extends LinearLayout {
 	private final int onLit;
 	private final int onBar;
 	private float part = -1;
+	@Nullable
+	private TextView word;
 	private boolean marked;
 	@Nullable
 	private Drawable heard;
@@ -138,10 +140,9 @@ public class BarSign extends LinearLayout {
 
 	private void addWord(@NonNull Context context,
 			@NonNull CharSequence text, float dp) {
-		TextView word = new TextView(context);
+		word = new TextView(context);
 		word.setText(text);
-		word.setTextSize(TypedValue.COMPLEX_UNIT_PX,
-				wordSize(getResources()));
+		setWordGrows(true);
 		word.setTextColor(color(com.google.android.material.R.attr
 				.colorOnSurfaceVariant));
 		word.setMaxLines(1);
@@ -150,6 +151,24 @@ public class BarSign extends LinearLayout {
 				LayoutParams.WRAP_CONTENT);
 		under.topMargin = Math.round(3 * dp);
 		addView(word, under);
+	}
+
+	/**
+	 * Take whether the word grows with the font, or the name needs that;
+	 * returns whether that changed its size.
+	 */
+	public boolean setWordGrows(boolean grows) {
+		if (word == null) {
+			return false;
+		}
+		float size = grows ? wordSize(getResources())
+				: Math.min(wordSize(getResources()),
+						11 * getResources().getDisplayMetrics().density);
+		if (word.getTextSize() == size) {
+			return false;
+		}
+		word.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+		return true;
 	}
 
 	/**

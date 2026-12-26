@@ -12,6 +12,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.widget.BarSign;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.SoundSign;
@@ -29,6 +30,8 @@ final class StateButtons {
 	private static final int ALL = 320;
 	// As wide as the layout has Code and Shaders, in dp.
 	private static final int END = 64;
+	// From here the words of the signs grow beside Adjust, too, in dp.
+	private static final int WIDE = 400;
 
 	private final Context context;
 	private final MaterialButton inBar;
@@ -36,7 +39,7 @@ final class StateButtons {
 	private final View names;
 	private final SoundSign sound;
 	private final View adjust;
-	private final View[] ends;
+	private final BarSign[] signs;
 	private boolean adjusts;
 	@NonNull
 	private BarState state = BarState.NONE;
@@ -50,8 +53,9 @@ final class StateButtons {
 		names = bar.findViewById(R.id.bar_names);
 		sound = bar.findViewById(R.id.bar_sound);
 		adjust = bar.findViewById(R.id.bar_adjust);
-		ends = new View[]{bar.findViewById(R.id.bar_code),
-				bar.findViewById(R.id.bar_shaders)};
+		signs = new BarSign[]{bar.findViewById(R.id.bar_code),
+				bar.findViewById(R.id.bar_shaders),
+				bar.findViewById(R.id.bar_adjust)};
 		inKeys = keys.findViewById(R.id.tool_state);
 		inBar.setOnClickListener(v -> tap.run());
 		inKeys.setOnClickListener(v -> tap.run());
@@ -80,20 +84,24 @@ final class StateButtons {
 		}
 	}
 
-	// Beside the way to the controls, Code and Shaders keep no air around
-	// their tiles: the name has it.
+	// Beside the way to the controls the name has the air around the tiles
+	// of Code and Shaders, and in a narrow bar what a large font would add
+	// to the words.
 	private boolean fitEnds(@NonNull FittingLinearLayout bar) {
 		int width = adjusts
 				? context.getResources().getDimensionPixelSize(
 						R.dimen.code_tile_width)
 				: Math.round(END * context.getResources()
 						.getDisplayMetrics().density);
+		boolean grows = !adjusts || bar.getMeasuredWidth() >= WIDE *
+				context.getResources().getDisplayMetrics().density;
 		boolean changed = false;
-		for (View end : ends) {
-			if (end.getMinimumWidth() != width) {
-				end.setMinimumWidth(width);
-				changed = true;
-			}
+		for (BarSign sign : signs) {
+			int before = sign.getMinimumWidth();
+			// Adjust is as wide as its tile anyway.
+			sign.setMinimumWidth(sign == adjust ? before : width);
+			changed |= sign.setWordGrows(grows);
+			changed |= before != sign.getMinimumWidth();
 		}
 		return changed;
 	}
