@@ -91,6 +91,12 @@ final class GoToFile {
 		private final AtomicInteger read = new AtomicInteger();
 		private boolean cut;
 		private volatile boolean stopped;
+		// The examples' root, once read, and the list of Community that
+		// was taken beside it.
+		@Nullable
+		private Finding.Root examples;
+		@Nullable
+		private Object listed;
 
 		private Walk(@NonNull Finding finding) {
 			this.finding = finding;
@@ -137,6 +143,10 @@ final class GoToFile {
 		field = view.findViewById(R.id.navigation_search_field);
 		View.OnClickListener opens = v -> {
 			open();
+			OtherShaders others = browser.others();
+			if (others != null) {
+				others.search();
+			}
 			browser.refresh();
 			SoftKeyboard.show(context, field);
 		};
@@ -197,6 +207,13 @@ final class GoToFile {
 	Listing found(@NonNull Listing listing) {
 		if (!isOpen()) {
 			return null;
+		}
+		// The list came, or another one, while the search is open.
+		if (walk != null && !walk.stopped && walk.examples != null &&
+				browser.others() != null &&
+				browser.others().list() != walk.listed) {
+			takeOthers(walk);
+			ask();
 		}
 		boolean answered = result != null && walk != null;
 		return new Listing(listing.title(), listing.subtitle(),
@@ -521,8 +538,8 @@ final class GoToFile {
 							walk.finding.call(root, called);
 						});
 						if (explore && browser.others() != null) {
-							walk.found.add(browser.others().into(
-									walk.finding, root));
+							walk.examples = root;
+							takeOthers(walk);
 						}
 						ask();
 					});
@@ -535,6 +552,12 @@ final class GoToFile {
 				});
 			});
 		});
+	}
+
+	private void takeOthers(@NonNull Walk walk) {
+		OtherShaders others = browser.others();
+		walk.listed = others.list();
+		walk.found.add(others.into(walk.finding, walk.examples));
 	}
 
 	// Reads the shader files among items for their tags, off the main

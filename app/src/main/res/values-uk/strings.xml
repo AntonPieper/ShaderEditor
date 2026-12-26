@@ -830,6 +830,17 @@
 	<string name="passes_on_change">при зміні</string>
 	<string name="passes_showing">Показано %1$s</string>
 	<string name="passes_back_to_output">Показати результат</string>
+	<string name="vertex_nan">З NaN або ∞: %1$s</string>
+	<string name="vertex_behind">З w ≤ 0: %1$s</string>
+	<string name="vertex_depth">З |z| &gt; w: %1$s</string>
+	<string name="vertex_outside">Поза зображенням: %1$s</string>
+	<string name="vertex_one_place">Усі в одному місці</string>
+	<string name="vertex_captured">Переглядаються лише перші %1$s із %2$s вершин</string>
+	<string name="vertex_hidden">Не показано: %1$s</string>
+	<string name="vertex_refused">Цей пристрій не може показати цей вершинний шейдер</string>
+	<string name="vertex_previous">Попередній %1$s</string>
+	<string name="vertex_next">Наступний %1$s</string>
+	<string name="vertex_mesh">Сітка %1$s</string>
 	<string name="passes_outputs">Результати</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
 	<string name="passes_warning_line">попередження в рядку %1$d</string>

@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.util.HashMap;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -678,6 +679,34 @@ public class FindingTest {
 		finding.add(root(false, false), items("c.frag"), Map.of());
 		finding.tag(root(false, false), Map.of("c.frag", Set.of("water")));
 		assertEquals(List.of("b.frag", "c.frag"), names(finding, "water"));
+	}
+
+	@Test
+	public void anotherListOfCommunityMovesNothingThatStands() {
+		Finding finding = mine("z.frag");
+		other(finding, "Tide wave", "");
+		other(finding, "Moon", "Pulls the tide");
+		assertEquals(List.of("Tide wave", "Moon"), names(finding, "tide"));
+
+		finding.forgetOthers(root(true, false));
+		other(finding, "Tide", "");
+		other(finding, "Moon", "Pulls the tide");
+		other(finding, "Tide wave", "");
+		assertEquals(List.of("Tide wave", "Moon", "Tide"),
+				names(finding, "tide"));
+
+		// What its author no longer says finds it no more.
+		finding.forgetOthers(root(true, false));
+		other(finding, "Moon", "");
+		assertEquals(List.of(), names(finding, "tide"));
+		assertEquals(List.of("z.frag"), names(finding, "z"));
+	}
+
+	private static void other(Finding finding, String name, String said) {
+		finding.add(root(true, false), new Row("mira/" + name,
+				Row.Kind.SHADER, Row.Picture.of(Row.Picture.Icon.CLOSED),
+				name, null, 0, null, EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class)), "mira", said);
 	}
 
 	private static Finding.Root at(String here) {

@@ -34,7 +34,8 @@ final class RepoLines {
 
 	// The files changed in a repository and its commits not pushed, or that
 	// a merge is open.
-	private record Count(int files, int waiting, boolean merging) {
+	private record Count(int files, int waiting, boolean merging,
+			boolean unpublished) {
 	}
 
 	// Counts so many wide are reckoned with for the room of what is to be
@@ -61,6 +62,13 @@ final class RepoLines {
 		this.git = git;
 	}
 
+	/** Read anew what the folder at path, and those in it, are. */
+	static void forget(String path) {
+		KNOWN.keySet().removeIf(known ->
+				known.equals(path) || known.startsWith(path + "/"));
+		COUNTS.remove(path);
+	}
+
 	/** What a clone just made of url is, without reading it. */
 	static void put(String path, String url) {
 		KNOWN.put(path, new Line(path, Address.shown(url)));
@@ -77,6 +85,23 @@ final class RepoLines {
 		return line == null || path != null && !path.equals(line.repository())
 				? null
 				: line.repository();
+	}
+
+	/**
+	 * The folder level shows, where Initialize is offered: one of the
+	 * library in no repository.
+	 */
+	@Nullable
+	String plain(@NonNull Level level) {
+		String at = libraryPath(level);
+		Line line = at != null && !at.isEmpty() ? KNOWN.get(at) : null;
+		return line != null && line.repository() == null ? at : null;
+	}
+
+	/** Whether repository has commits and nowhere to push them to yet. */
+	boolean unpublished(String repository) {
+		Count count = COUNTS.get(repository);
+		return count != null && count.unpublished();
 	}
 
 	@NonNull
@@ -157,6 +182,7 @@ final class RepoLines {
 		Count count = COUNTS.get(repository);
 		int files = count != null ? count.files() : 0;
 		int waiting = count != null && files == 0 ? count.waiting() : 0;
+		boolean first = count != null && files == 0 && count.unpublished();
 		String push = git.activity.getString(R.string.git_push);
 		boolean merging = count != null && count.merging();
 		String more = git.activity.getString(R.string.git_continue_merge);
@@ -164,7 +190,7 @@ final class RepoLines {
 				? more
 				: files > 0
 				? words(R.plurals.git_commit_files, files)
-				: waiting > 0 ? push : "";
+				: waiting > 0 || first ? push : "";
 		float room = 0;
 		for (String wide : new String[]{text, push, more,
 				words(R.plurals.git_commit_files, WIDEST)}) {
@@ -180,7 +206,7 @@ final class RepoLines {
 		action.setOnClickListener(v -> {
 			if (merging) {
 				git.merge.start(repository);
-			} else if (waiting > 0) {
+			} else if (waiting > 0 || first) {
 				git.pull.push(repository);
 			} else {
 				git.commit.start(repository);
@@ -205,11 +231,11 @@ final class RepoLines {
 			try {
 				Changes.Look look = Changes.look(folder, Set.of());
 				count = new Count(look.files().size(), look.waiting(),
-						false);
+						false, look.unpublished());
 			} catch (Repo.Failure e) {
 				// Of anything else Commit says why.
 				count = new Count(0, 0,
-						e.problem == Repo.Problem.MERGE_OPEN);
+						e.problem == Repo.Problem.MERGE_OPEN, false);
 			}
 			Count counted = count;
 			DrawerGit.MAIN.post(() -> counted(repository, counted));

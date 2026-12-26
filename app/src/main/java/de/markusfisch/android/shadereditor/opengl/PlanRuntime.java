@@ -1937,15 +1937,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// of the passes has it, and no longer at any other. True when a look
 	// began: what a pass drew before it was not captured.
 	boolean lookAt(@Nullable ProjectPath file) {
-		int pass = -1;
-		for (int i = 0; file != null && pass < 0 && i < passes.size(); ++i) {
-			var vertex = plan.programs().get(plan.passes().get(i).program())
-					.vertex();
-			if (vertex != null && file.equals(vertex.file()) &&
-					schedule.hasTarget(i)) {
-				pass = i;
-			}
-		}
+		int pass = VertexLook.passOf(plan, schedule, file);
 		if (pass == lookPass) {
 			return false;
 		}
@@ -1962,17 +1954,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread, after the screen was drawn: the net over it.
-	void showLook(int surfaceWidth, int surfaceHeight) {
+	void showLook(int surfaceWidth, int surfaceHeight,
+			@NonNull float[] view) {
 		if (look != null && targets[lookPass] != null) {
 			look.show(surfaceWidth, surfaceHeight,
-					targets[lookPass].size().width());
+					targets[lookPass].size().width(), view);
 		}
 	}
 
 	// GL thread. What a watcher is to be told of the vertices, or null.
 	@Nullable
-	VertexFacts vertexFacts(long now, int chosen, boolean last, boolean all) {
-		return look != null ? look.facts(now, chosen, last, all) : null;
+	VertexFacts vertexFacts(long now, int chosen, @Nullable float[] pick,
+			boolean last, boolean all) {
+		return look != null
+				? look.facts(now, chosen, pick, last, all)
+				: null;
 	}
 
 	private void releaseLook() {
