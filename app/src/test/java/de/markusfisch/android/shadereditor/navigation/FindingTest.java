@@ -319,9 +319,10 @@ public class FindingTest {
 		Finding.Root explore = root(true, false);
 		finding.add(explore, items("Wallpapers/Rain/main.frag"), Map.of());
 		finding.add(explore, Others.row("mira/Wet/Rainy day", "Rainy day",
-				"by mira", true, true), "mira", "Umbrellas cross the street");
+				"by mira", true, true), "mira", "Umbrellas cross the street",
+				List.of());
 		finding.add(explore, Others.row("tomoko/Koi", "Koi", "by tomoko",
-				true, false), "tomoko", "A pond in the rain");
+				true, false), "tomoko", "A pond in the rain", List.of());
 
 		assertEquals(List.of("Rain"), names(finding, "rain", "Examples"));
 		assertEquals(List.of("Rainy day", "Koi"),
@@ -339,9 +340,58 @@ public class FindingTest {
 		assertEquals("mira/Wet/Rainy day", Others.id(rows.get(0).key()));
 		// One that says nothing of itself says who made it.
 		finding.add(explore, Others.row("ben/Fog", "Fog", "by ben", true,
-				false), "ben", "");
+				false), "ben", "", List.of());
 		assertEquals("by ben", finding.find("fog", 10, Map.of()).sections().get(0)
 				.rows().get(0).detail());
+	}
+
+	@Test
+	public void theTagsOfOtherPeopleAreFoundAsThoseOfFiles() {
+		Finding finding = new Finding(words());
+		finding.speak(1);
+		Finding.Root explore = root(true, false);
+		finding.add(explore, Others.row("mira/Tide", "Tide", "by mira",
+				true, false), "mira", "Slow waves", List.of("water", "seagull"));
+		finding.add(explore, Others.row("ben/Fog", "Fog", "by ben", true,
+				false), "ben", "", List.of("water"));
+
+		assertEquals(List.of("Fog", "Tide"),
+				names(finding, "wasser", "Community"));
+		assertEquals(List.of("Tide"), names(finding, "#seag"));
+		List<Row> rows = finding.find("#water", 10, Map.of()).sections()
+				.get(0).rows();
+		assertEquals("#Wasser", rows.get(0).detail());
+		assertEquals("#Wasser \u00b7 Slow waves", rows.get(1).detail());
+		assertEquals("#Wasser \u00b7 Slow waves",
+				rows.get(1).picture().under());
+
+		finding.forgetOthers(explore);
+		assertEquals(List.of(), names(finding, "wasser"));
+	}
+
+	@Test
+	public void twoShadersOfOneNameKeepTheirOwnTagsAndSentences() {
+		Finding finding = new Finding(words());
+		Finding.Root explore = root(true, false);
+		finding.add(explore, Others.row("mira/A/Tide", "Tide", "by mira",
+				true, false), "mira", "Slow waves", List.of("seagull"));
+		finding.add(explore, Others.row("mira/B/Tide", "Tide", "by mira",
+				true, false), "mira", "", List.of());
+
+		for (String query : List.of("seagull", "waves")) {
+			List<Row> rows = finding.find(query, 10, Map.of()).sections()
+					.get(0).rows();
+			assertEquals(1, rows.size());
+			assertEquals("mira/A/Tide", Others.id(rows.get(0).key()));
+		}
+	}
+
+	@Test
+	public void aWideBlankPartsWordsToo() {
+		assertEquals(List.of("水", "夜"), Finding.words("\u3000水\u3000 夜\u00a0"));
+		assertEquals(List.of(), Finding.words("\u3000"));
+		assertEquals(List.of("Rain"), names(explore("a/Rain/main.frag"),
+				"\u3000rain", "Examples"));
 	}
 
 	// A search looks through a place from its row, whose key therefore
@@ -706,7 +756,7 @@ public class FindingTest {
 		finding.add(root(true, false), new Row("mira/" + name,
 				Row.Kind.SHADER, Row.Picture.of(Row.Picture.Icon.CLOSED),
 				name, null, 0, null, EnumSet.noneOf(Row.Mark.class),
-				EnumSet.noneOf(Row.Action.class)), "mira", said);
+				EnumSet.noneOf(Row.Action.class)), "mira", said, List.of());
 	}
 
 	private static Finding.Root at(String here) {
