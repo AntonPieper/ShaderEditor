@@ -552,6 +552,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void wentBack(@NonNull String then) {
+						undo.wentBack(then);
+					}
+
+					@Override
 					public void share(@NonNull SharedState.Outgoing state) {
 						if (open instanceof ProjectFile file) {
 							share.share(file, files.key(), state);

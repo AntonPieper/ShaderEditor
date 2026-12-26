@@ -70,6 +70,27 @@ public final class Keep {
 				@NonNull Map<Integer, byte[]> fresh) throws IOException {
 		}
 
+		default void setThumb(@NonNull byte[] picture) throws IOException {
+		}
+
+		@Nullable
+		default byte[] thumb(int id) throws IOException {
+			return null;
+		}
+
+		default List<KeptStore.Picture> earlier() throws IOException {
+			return List.of();
+		}
+
+		default void goBack(int id) throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default void goBack(@NonNull Map<String, KeptStore.Value> values,
+				@NonNull KeptStore.Bytes bytes, long when) throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
 		// See KeptStore, for a shader that has states.
 		default List<KeptStore.State> states() throws IOException {
 			throw new UnsupportedOperationException();
@@ -136,6 +157,30 @@ public final class Keep {
 	}
 
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
+	}
+
+	/** The small picture of what is on the screen, made when it is written. */
+	interface Shot {
+		@Nullable
+		byte[] encode();
+	}
+
+	/** An earlier picture as the sheet shows it. */
+	public record Earlier(int id, long when, long stood, boolean left,
+			@Nullable byte[] thumb) {
+	}
+
+	/**
+	 * Where one can go back to from now: present is what is kept now, by the
+	 * names of the store; walk the last seconds, null where there are none;
+	 * earlier the earlier pictures, the one left last first, then the newest.
+	 */
+	public record Way(@NonNull Map<String, byte[]> present,
+			@Nullable Seconds.Walk walk, @NonNull List<Earlier> earlier,
+			@Nullable Object of) {
+		public boolean isEmpty() {
+			return walk == null && earlier.isEmpty();
+		}
 	}
 
 	// The clock on the wall.
@@ -252,6 +297,9 @@ public final class Keep {
 	private Seconds seconds;
 	private volatile boolean timed;
 	private volatile long lookPause = SHORTEST_NS;
+	// The picture of the last look that writes; on DISK only.
+	@Nullable
+	private Shot shot;
 
 	public Keep(@NonNull Storage storage) {
 		this(storage, System::currentTimeMillis);
@@ -462,6 +510,13 @@ public final class Keep {
 	synchronized void take(int look, int era,
 			@NonNull Map<String, byte[]> all, boolean needed,
 			boolean write) {
+		take(look, era, all, needed, write, null);
+	}
+
+	// shot: what is on the screen of this look, null for none.
+	synchronized void take(int look, int era,
+			@NonNull Map<String, byte[]> all, boolean needed,
+			boolean write, @Nullable Shot shot) {
 		if (values == null || look <= taken) {
 			return;
 		}
@@ -476,6 +531,9 @@ public final class Keep {
 		DISK.execute(() -> {
 			// Another state runs by now: this one was written before.
 			if (of == turn) {
+				if (shot != null) {
+					this.shot = shot;
+				}
 				compare(named, write);
 			}
 		});
@@ -630,6 +688,140 @@ public final class Keep {
 		}
 	}
 
+	// Waits for the storage, behind what was looked at: call it once what is
+	// on the screen was (ShaderEngine.keepNow()).
+	@NonNull
+	public Way way() throws IOException {
+		return onDisk(() -> {
+			read(List.of());
+			Map<String, KeptStore.Value> now;
+			Map<String, Boolean> names;
+			synchronized (this) {
+				if (values == null) {
+					throw new IOException("what is kept cannot be read");
+				}
+				now = new LinkedHashMap<>(values);
+				names = running;
+			}
+			var present = new LinkedHashMap<String, byte[]>();
+			for (var one : now.entrySet()) {
+				if (!names.isEmpty() && !names.containsKey(one.getKey())) {
+					continue;
+				}
+				byte[] bytes;
+				synchronized (this) {
+					bytes = held.get(one.getValue());
+				}
+				if (bytes == null) {
+					bytes = storage.bytes(one.getValue());
+				}
+				if (bytes != null) {
+					present.put(one.getKey(), bytes);
+				}
+			}
+			var own = KeptStore.part(present, false);
+			long length = 0;
+			for (var bytes : own.values()) {
+				length += bytes.length;
+			}
+			Seconds.Walk walk = null;
+			if (!own.isEmpty() && length <= Seconds.LARGEST) {
+				prepareSeconds(own);
+				walk = seconds != null && !seconds.isEmpty()
+						? seconds.walk() : null;
+			}
+			var earlier = new ArrayList<Earlier>();
+			for (var picture : storage.earlier()) {
+				var one = new Earlier(picture.id(), picture.when(),
+						picture.stood(), picture.left(),
+						storage.thumb(picture.id()));
+				earlier.add(picture.left() ? 0 : earlier.size(), one);
+			}
+			return new Way(present, walk, earlier, seconds);
+		});
+	}
+
+	// The earlier picture id, of what present names; what it has not stays
+	// as it is now.
+	@NonNull
+	public Map<String, byte[]> picture(@NonNull Way way, int id)
+			throws IOException {
+		return onDisk(() -> {
+			var picture = new LinkedHashMap<>(way.present);
+			for (var earlier : storage.earlier()) {
+				if (earlier.id() != id) {
+					continue;
+				}
+				for (var one : earlier.values().entrySet()) {
+					if (!picture.containsKey(one.getKey())) {
+						continue;
+					}
+					byte[] bytes = storage.bytes(one.getValue());
+					if (bytes != null) {
+						picture.put(one.getKey(), bytes);
+					}
+				}
+				return picture;
+			}
+			throw new IOException("that picture is gone");
+		});
+	}
+
+	// Goes back to the earlier picture id; what was is kept as left, and
+	// undo() brings it back. Call it once what is on the screen was looked
+	// at, as goTo().
+	public void goBack(int id) throws IOException {
+		onDisk(() -> {
+			write();
+			storage.goBack(id);
+			wentBack();
+			return null;
+		});
+	}
+
+	// The same to a place of way's walk; way is used up.
+	public void goBack(@NonNull Way way, int place) throws IOException {
+		var walk = way.walk;
+		if (walk == null) {
+			throw new IOException("there are no seconds");
+		}
+		onDisk(() -> {
+			write();
+			var picture = walk.to(place);
+			Map<String, KeptStore.Value> now;
+			synchronized (this) {
+				if (values == null) {
+					throw new IOException("what is kept cannot be read");
+				}
+				now = new LinkedHashMap<>(KeptStore.part(values, false));
+			}
+			var bytes = new HashMap<KeptStore.Value, byte[]>();
+			for (var one : picture.entrySet()) {
+				if (now.containsKey(one.getKey())) {
+					var value = KeptStore.Value.of(one.getValue());
+					now.put(one.getKey(), value);
+					bytes.put(value, one.getValue());
+				}
+			}
+			storage.goBack(now, bytes::get, walk.when(place));
+			if (seconds != null && seconds == way.of) {
+				seconds.cut(walk, clock.millis());
+				writeSeconds();
+			}
+			wentBack();
+			return null;
+		});
+	}
+
+	// The picture starts anew from what the storage holds, and that can be
+	// undone as a Restart can.
+	private void wentBack() {
+		reload(null, null);
+		synchronized (this) {
+			undoable = true;
+		}
+	}
+
 	// Any thread, as the app is left: what is new of the last seconds goes
 	// to the storage, behind what was taken before.
 	void saveSeconds() {
@@ -651,6 +843,7 @@ public final class Keep {
 	// Another picture than the one they led to is about to run.
 	private void forgetSeconds() {
 		seconds = null;
+		shot = null;
 		lookPause = SHORTEST_NS;
 	}
 
@@ -819,6 +1012,16 @@ public final class Keep {
 			}
 		} catch (IOException e) {
 			failed = true;
+		}
+		if (written != null && shot != null && !all.isEmpty()) {
+			try {
+				byte[] picture = shot.encode();
+				if (picture != null) {
+					storage.setThumb(picture);
+				}
+			} catch (IOException | OutOfMemoryError e) {
+				// That one shows its time alone.
+			}
 		}
 		synchronized (this) {
 			if (written == null) {

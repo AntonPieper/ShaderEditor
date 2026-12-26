@@ -118,7 +118,7 @@ public class EarlierTest {
 			earlier.shots.add(shot);
 		}
 		earlier.thin(current, now,
-				value -> lengths.get(Integer.parseInt(value.content())));
+				value -> lengths.get(Integer.parseInt(value.content())), id -> 0);
 		List<Integer> stays = new ArrayList<>();
 		for (var shot : earlier.shots) {
 			stays.add(shot.id);

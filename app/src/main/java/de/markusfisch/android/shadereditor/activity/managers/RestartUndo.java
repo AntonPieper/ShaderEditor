@@ -33,6 +33,9 @@ public final class RestartUndo {
 		private String shader;
 		// The message is still to be shown.
 		private boolean untold;
+		// What it says: went back to then, null for a Restart.
+		@Nullable
+		private String wentTo;
 	}
 
 	private final AppCompatActivity activity;
@@ -78,10 +81,22 @@ public final class RestartUndo {
 	/** It was: whether what the shader kept is aside, for Undo. */
 	void restarted(boolean undoable) {
 		restarting = false;
+		model.wentTo = null;
 		ProjectFile file = open.get();
 		if (undoable && file != null &&
 				file.getProject().running() != null) {
 			model.undoable = shader(file, file.getProject().running());
+			model.untold = true;
+			tell();
+		}
+	}
+
+	/** What the shader kept went back to then, which can be undone. */
+	void wentBack(@NonNull String then) {
+		ProjectFile file = open.get();
+		if (file != null && file.getProject().running() != null) {
+			model.undoable = shader(file, file.getProject().running());
+			model.wentTo = then;
 			model.untold = true;
 			tell();
 		}
@@ -118,8 +133,10 @@ public final class RestartUndo {
 			return;
 		}
 		model.untold = false;
-		Snackbar bar = Message.make(activity,
-				activity.getString(R.string.restarted), Snackbar.LENGTH_LONG);
+		Snackbar bar = Message.make(activity, model.wentTo != null
+				? activity.getString(R.string.go_back_went, model.wentTo)
+				: activity.getString(R.string.restarted),
+				Snackbar.LENGTH_LONG);
 		said = bar;
 		Message.hold(bar.setAction(R.string.undo, v -> {
 			model.undoable = null;

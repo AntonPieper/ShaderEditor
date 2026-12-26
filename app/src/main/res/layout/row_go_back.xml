@@ -1,0 +1,35 @@
+<!-- An earlier picture: what it showed, if known, and when. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="80dp"
+	android:layout_height="wrap_content"
+	android:layout_marginEnd="4dp"
+	android:focusable="true"
+	android:foreground="@drawable/tile_touched"
+	android:orientation="vertical"
+	android:padding="4dp">
+
+	<com.google.android.material.imageview.ShapeableImageView
+		android:id="@+id/earlier_picture"
+		android:layout_width="match_parent"
+		android:layout_height="90dp"
+		android:background="@drawable/picture_placeholder"
+		android:importantForAccessibility="no"
+		android:scaleType="centerCrop"
+		app:shapeAppearance="?attr/shapeAppearanceCornerSmall" />
+
+	<View
+		android:id="@+id/earlier_stood"
+		android:layout_width="match_parent"
+		android:layout_height="3dp"
+		android:layout_marginTop="2dp"
+		android:background="@color/se_warning" />
+
+	<TextView
+		android:id="@+id/earlier_when"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:textAppearance="?attr/textAppearanceBodySmall"
+		android:textColor="?attr/colorOnSurfaceVariant" />
+</LinearLayout>

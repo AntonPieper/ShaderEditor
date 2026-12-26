@@ -41,9 +41,9 @@ public class KeepTest extends StateFixture {
 			"#pragma se output keep=yes";
 
 	// A storage in memory, which a new app finds as the old one left it.
-	private static final class Storage implements Keep.Storage {
-		private Map<String, KeptStore.Value> stored = Map.of();
-		private final Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
+	private static class Storage implements Keep.Storage {
+		Map<String, KeptStore.Value> stored = Map.of();
+		final Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
 		private Map<String, KeptStore.Value> left = Map.of();
 		private boolean damaged;
 		private boolean unreadable;
@@ -428,6 +428,66 @@ public class KeepTest extends StateFixture {
 		keep.saveSeconds();
 		keep.settle();
 		assertEquals(2, storage.steps.size());
+	}
+
+	@Test
+	public void theWayBackGoesBackAndCanBeUndone() throws Exception {
+		var back = new ArrayList<Map<String, KeptStore.Value>>();
+		var store = new Storage() {
+			@Override
+			public synchronized void goBack(
+					@NonNull Map<String, KeptStore.Value> values,
+					@NonNull KeptStore.Bytes of, long when) {
+				back.add(values);
+				stored = values;
+				for (var one : values.values()) {
+					bytes.put(one, of.of(one));
+				}
+			}
+		};
+		var keep = new Keep(store);
+		keep.load(List.of());
+		take(keep, new byte[]{1});
+		take(keep, new byte[]{2});
+		take(keep, new byte[]{3});
+		var way = keep.way();
+		assertEquals(2, way.walk().count());
+		assertArrayEquals(new byte[]{3}, way.present().get("a\n"));
+		int turn = keep.turn();
+		keep.goBack(way, 0);
+		assertEquals(1, back.size());
+		assertArrayEquals(new byte[]{1}, keep.get("a\n"));
+		assertTrue(keep.turn() != turn);
+		assertTrue(keep.undo());
+	}
+
+	// What is looked at is in the textures alone, and goes as it came.
+	@Test
+	public void aPreviewIsPutBackAndWrittenNowhere() throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		settle();
+		var way = run.keep.way();
+		var name = way.present().keySet().iterator().next();
+		var other = new LinkedHashMap<>(way.present());
+		other.put(name, new byte[way.present().get(name).length]);
+		var ended = new boolean[1];
+		assertTrue(engine.preview(run.keep, other, way.present(),
+				() -> ended[0] = true));
+		assertTexels("shown", new float[pixels.length],
+				device.texels.get(completed()));
+		int writes = storage.writes;
+		engine.endPreview();
+		assertTexels("put back", pixels, device.texels.get(completed()));
+		assertFalse(ended[0]);
+		// The engine ends it where it has to look, as on leaving.
+		engine.preview(run.keep, other, way.present(), () -> ended[0] = true);
+		leave();
+		assertTrue(ended[0]);
+		assertEquals(writes, storage.writes);
+		startApp(kept("rgba8"), 1);
+		assertTexels("opened again", pixels,
+				device.texels.get(readBySim()));
 	}
 
 	private static void take(@NonNull Keep keep, byte[] bytes) {
@@ -980,7 +1040,7 @@ public class KeepTest extends StateFixture {
 		var look = new KeepLook(device);
 		assertFalse(look.begin(List.of(new KeepLook.Part("a",
 				ProjectPath.of("sim.frag"), 0, HostDirective.Format.R16F, null,
-				0, 2048, 4096)), keep, 0, true));
+				0, 2048, 4096)), keep, 0, true, null));
 		assertFalse(look.isBusy());
 	}
 

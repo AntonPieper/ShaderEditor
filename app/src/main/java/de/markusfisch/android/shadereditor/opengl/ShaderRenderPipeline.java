@@ -25,6 +25,9 @@ final class ShaderRenderPipeline {
 					? Bitmap.CompressFormat.WEBP_LOSSY
 					: Bitmap.CompressFormat.WEBP;
 	private static final int WEBP_QUALITY = 80;
+	// The small picture of an earlier one of what is kept, at most 256.
+	private static final int SMALL_WIDTH = 204;
+	private static final int SMALL_HEIGHT = 255;
 	static final float[] WHOLE = {0f, 0f, 1f, 1f};
 	// The one shader that presents, stretches, cuts a thumbnail and draws
 	// a cell of the inspector's atlas, but for whole numbers
@@ -72,6 +75,7 @@ final class ShaderRenderPipeline {
 	private final FullScreenQuad quad = new FullScreenQuad();
 	@Nullable
 	private GlFramebuffer thumbnailFramebuffer;
+	private GlFramebuffer screenFramebuffer;
 	@Nullable
 	private GlTexture2D thumbnailTexture;
 	private final SurfacePrograms surfaces;
@@ -124,6 +128,19 @@ final class ShaderRenderPipeline {
 		presented = null;
 		thumbnailFramebuffer = null;
 		thumbnailTexture = null;
+		screenFramebuffer = null;
+	}
+
+	private GlFramebuffer createScreenFramebuffer() {
+		var texture = device.createTexture2D();
+		device.applySampling(texture, Sampling.IMAGE);
+		device.allocateTexture2D(texture, SMALL_WIDTH, SMALL_HEIGHT);
+		var framebuffer = device.createFramebuffer();
+		boolean whole = device.attachColor(framebuffer, texture) == null &&
+				device.checkFramebufferStatus(framebuffer) ==
+						GLES20.GL_FRAMEBUFFER_COMPLETE;
+		device.bindFramebuffer(null);
+		return whole ? framebuffer : null;
 	}
 
 	boolean hasSurfaceProgram() {
@@ -216,9 +233,45 @@ final class ShaderRenderPipeline {
 		return rgba;
 	}
 
+	// GL thread, GLES3. The middle of the screen, small, for an earlier
+	// picture of what is kept; null when there is none.
+	@Nullable
+	int[] readScreen(int width, int height) {
+		if (width <= 0 || height <= 0) {
+			return null;
+		}
+		if (screenFramebuffer == null) {
+			screenFramebuffer = createScreenFramebuffer();
+		}
+		if (screenFramebuffer == null) {
+			return null;
+		}
+		var cut = ThumbnailCut.of(width, height);
+		device.blitScreen(screenFramebuffer, Math.round(cut[0] * width),
+				Math.round(cut[1] * height), Math.round(cut[2] * width),
+				Math.round(cut[3] * height));
+		var rgba = new int[SMALL_WIDTH * SMALL_HEIGHT];
+		device.readPixels(0, 0, SMALL_WIDTH, SMALL_HEIGHT,
+				IntBuffer.wrap(rgba));
+		device.bindFramebuffer(null);
+		return rgba;
+	}
+
+	// Any thread.
+	@Nullable
+	byte[] encodeSmall(@NonNull int[] rgba) {
+		return encode(rgba, SMALL_WIDTH, SMALL_HEIGHT);
+	}
+
 	// Any thread.
 	@Nullable
 	byte[] encodeThumbnail(@NonNull int[] rgba) {
+		return encode(rgba, thumbnailWidth, thumbnailHeight);
+	}
+
+	@Nullable
+	private static byte[] encode(@NonNull int[] rgba, int thumbnailWidth,
+			int thumbnailHeight) {
 		Bitmap bitmap = null;
 		try (var out = new ByteArrayOutputStream()) {
 			int[] argb = new int[rgba.length];

@@ -187,6 +187,88 @@ public class KeptStoreTest {
 		assertEquals(0, kept.seconds(open).size());
 	}
 
+	// Gone back to, a picture keeps its own time; its small picture goes
+	// with it, and what is shared comes back only from the last Restart.
+	@Test
+	public void goingBackKeepsTheTimeAndThePictureGoesAlong()
+			throws IOException {
+		var open = kept.open(POND);
+		long day = 24 * 3600_000L;
+		long start = System.currentTimeMillis() - 2 * day;
+		var first = values(1, 1);
+		var second = values(2, 2);
+		writeAt(open, first, start);
+		kept.setThumb(open, new byte[]{1});
+		writeAt(open, second, start + day);
+		kept.setThumb(open, new byte[]{2});
+		var earlier = kept.earlier(open);
+		assertEquals(1, earlier.size());
+		assertArrayEquals(new byte[]{1},
+				kept.thumb(open, earlier.get(0).id()));
+		long when = earlier.get(0).when();
+		kept.goBack(open, earlier.get(0).id());
+		assertArrayEquals(new byte[]{1}, kept.thumb(open, 0));
+		var after = kept.earlier(open);
+		assertEquals(1, after.size());
+		assertTrue(after.get(0).left());
+		assertArrayEquals(new byte[]{2},
+				kept.thumb(open, after.get(0).id()));
+		// Drawn on: what one went back to is there with its own time.
+		writeAt(open, values(3, 3), start + 2 * day);
+		assertTrue(kept.earlier(open).stream()
+				.anyMatch(one -> one.when() == when));
+	}
+
+	@Test
+	public void theLastSecondsPlaceIsGoneBackToAsOneOfThePast()
+			throws IOException {
+		var open = kept.open(POND);
+		write(open, values(1, 1));
+		var then = values(7, 7);
+		Map<String, KeptStore.Value> named = new LinkedHashMap<>();
+		for (var one : then.entrySet()) {
+			named.put(one.getKey(), KeptStore.Value.of(one.getValue()));
+		}
+		kept.goBack(open, named, bytes(then), 5000);
+		assertValues(7, 7, POND);
+		assertTrue(kept.earlier(open).get(0).left());
+		kept.undo(open);
+		assertValues(1, 1, POND);
+		assertEquals(5000, kept.earlier(open).get(0).when());
+	}
+
+	@Test
+	public void whatIsSharedComesBackOnlyWithWhatTheLastRestartLeft()
+			throws IOException {
+		var open = kept.open(POND);
+		String name = SCORE + KeptStore.SHARED;
+		writeAt(open, Map.of(SAND, sand(1), name, new byte[]{1}), 1000);
+		writeAt(open, Map.of(SAND, sand(2), name, new byte[]{2}), 2000);
+		kept.leave(open, false);
+		writeAt(open, Map.of(SAND, sand(3), name, new byte[]{3}), 3000);
+		var earlier = kept.earlier(open);
+		var left = earlier.stream().filter(KeptStore.Picture::left)
+				.findFirst().orElseThrow(AssertionError::new);
+		var older = earlier.stream().filter(one -> !one.left())
+				.findFirst().orElseThrow(AssertionError::new);
+		kept.goBack(open, older.id());
+		assertEquals(KeptStore.Value.of(new byte[]{3}),
+				kept.read(open).values().get(name));
+		kept.goBack(open, left.id());
+		assertEquals(KeptStore.Value.of(new byte[]{2}),
+				kept.read(open).values().get(name));
+	}
+
+	private void writeAt(KeptStore.Open open, Map<String, byte[]> values,
+			long now) throws IOException {
+		Map<String, KeptStore.Value> named = new LinkedHashMap<>();
+		for (var one : values.entrySet()) {
+			named.put(one.getKey(), KeptStore.Value.of(one.getValue()));
+		}
+		kept.write(open, named, bytes(values),
+				new KeptStore.Since(now, 60_000, 0, 0));
+	}
+
 	private void move(String from, String to) {
 		assertTrue(store.kept().follow(new Journal.Move(
 				ProjectPath.of(from), ProjectPath.of(to))));

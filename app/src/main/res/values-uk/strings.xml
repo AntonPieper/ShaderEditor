@@ -1892,4 +1892,19 @@
 	<string name="value_all">Усі вершини: %1$s</string>
 	<string name="value_range">від %1$s до %2$s</string>
 	<string name="a11y_value_of">Значення %1$s</string>
+	<string name="go_back">Назад</string>
+	<string name="go_back_knob">Показаний час</string>
+	<string name="go_back_every_second">щосекунди</string>
+	<string name="go_back_now">зараз</string>
+	<string name="go_back_earlier">Раніше: окремі знімки</string>
+	<string name="go_back_nothing">Поки що нема куди повертатися.</string>
+	<string name="go_back_confirm">Продовжити звідси</string>
+	<string name="go_back_went">Повернення до %1$s</string>
+	<string name="go_back_left">залишено\n%1$s</string>
+	<string name="go_back_left_at">залишено о %1$s</string>
+	<string name="go_back_stood_minutes">без змін %1$d хв</string>
+	<string name="go_back_stood_hours">без змін %1$d год</string>
+	<string name="go_back_seconds_ago">%1$d с тому</string>
+	<string name="go_back_minutes_ago">%1$d хв тому</string>
+	<string name="go_back_yesterday">учора %1$s</string>
 </resources>
