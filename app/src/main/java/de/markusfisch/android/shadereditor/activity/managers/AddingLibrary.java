@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.FileTexts;
@@ -472,12 +473,18 @@ final class AddingLibrary {
 			}
 			// The lines that are not there yet, as one step. The first goes
 			// where an include is being typed at the caret, which it
-			// takes away when the file has it already.
+			// takes away when the file has it already. A pass is not
+			// included: the file reads it.
 			Matcher typed = typed(document);
 			document.beginBatch();
 			String line = null;
+			List<ProjectPath> passes = new ArrayList<>();
 			boolean wrote = false;
 			for (String include : link.added().includes()) {
+				if (LibraryAdding.isPass(include)) {
+					passes.add(pass(link, include));
+					continue;
+				}
 				line = "#include <" + include + ">";
 				boolean there = find(document.text(), line) > -1;
 				if (typed != null) {
@@ -489,12 +496,34 @@ final class AddingLibrary {
 					wrote = true;
 				}
 			}
+			// Where the lines of the last pass that is new start.
+			int[] read = null;
+			for (ProjectPath pass : passes) {
+				String text = document.text().toString();
+				if (InsertTexture.reads(text, link.file(), pass)) {
+					continue;
+				}
+				InsertTexture.Lines lines = InsertTexture.of(text,
+						link.file().toString(), pass.toString());
+				int at = AddUniform.apply(document, lines.statement());
+				read = new int[]{at + lines.statement().length()};
+				wrote = true;
+			}
 			if (wrote && link.added().copied()) {
 				document.link(link);
 				link.changed().put(link.file(), document);
 			}
 			document.endBatch();
-			show(link, document, find(document.text(), line), line);
+			if (line != null) {
+				show(link, document, find(document.text(), line), line);
+			} else {
+				if (read != null) {
+					int row = document.text().lineOf(read[0]);
+					host.caret(row + 1,
+							read[0] - document.text().lineStart(row));
+				}
+				host.changed(link.key());
+			}
 			if (!link.moves().isEmpty()) {
 				RenameReferences.Rename move = link.moves().get(0);
 				String folder = move.to.getFolder();
@@ -510,6 +539,15 @@ final class AddingLibrary {
 			}
 			host.release(project);
 		});
+	}
+
+	// The pass chosen, "noise/pass.frag", in the lib/ beside the manifest.
+	@NonNull
+	private static ProjectPath pass(@NonNull Link link,
+			@NonNull String include) {
+		String folder = link.added().manifest().getFolder();
+		return ProjectPath.of((folder.isEmpty() ? "" : folder + "/") +
+				"lib/" + include);
 	}
 
 	// The caret before the closing bracket, where the names and Open show.

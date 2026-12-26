@@ -194,6 +194,28 @@ public class AddingLibraryTest {
 	}
 
 	@Test
+	public void aPassChosenIsReadNotIncludedAndUndoTakesItBack()
+			throws IOException {
+		Files.write(new File(libraries, "noise/soft.frag").toPath(),
+				"void main() {}\n".getBytes(StandardCharsets.UTF_8));
+		adding.add("key", disk.project, main, null,
+				LibraryAdding.Source.bundled(
+						new DirectoryProjectFiles(libraries), "noise"),
+				List.of("noise.glsl", "soft.frag"), null);
+		run();
+		String text = document(main).text().toString();
+		assertTrue(text, text.contains("#include <noise/noise.glsl>\n"));
+		assertTrue(text, text.contains("#pragma se input " +
+				"\"lib/noise/soft.frag\"\nuniform sampler2D soft;"));
+		assertFalse(text, text.contains("#include <noise/soft.frag>"));
+		assertTrue(new File(root, "lib/noise/soft.frag").exists());
+		undo.run();
+		run();
+		assertEquals(SHADER, document(main).text().toString());
+		assertFalse(copied());
+	}
+
+	@Test
 	public void anEditInEitherDocumentKeepsAll() {
 		add();
 		run();
