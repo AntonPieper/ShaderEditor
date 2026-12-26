@@ -186,6 +186,11 @@ public enum ShaderLanguage {
 		return Glsl.declaration(kind, name);
 	}
 
+	// Whether the version of pass has samplers of whole numbers.
+	boolean readsWholeNumbers(PassSource pass) {
+		return Glsl.readsWholeNumbers(pass);
+	}
+
 	/** Return the type of that declaration alone. */
 	String type(TextureKind kind) {
 		return HostDirectives.keyword(kind);

@@ -295,8 +295,10 @@ public final class InsertTexture {
 					new SourceLocation(edited, pragma.line(), null));
 			if (directive.command() == HostDirective.Command.INPUT &&
 					!directive.paths().isEmpty() && !(sameFrame &&
-					directive.input() != null && directive.input().frame() ==
-					HostDirective.Frame.PREVIOUS)) {
+					directive.input() != null && (directive.input().frame() ==
+					HostDirective.Frame.PREVIOUS ||
+					// A text is read, not drawn.
+					directive.input().readsText()))) {
 				inputs.addAll(directive.paths());
 			} else if (sameFrame && directive.target() != null &&
 					directive.target().tiles() != null) {

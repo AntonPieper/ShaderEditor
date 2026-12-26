@@ -337,6 +337,7 @@
 	<string name="nav_role_first_frame">First frame of %1$s</string>
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
+	<string name="nav_role_text">Text of %1$s</string>
 	<string name="nav_role_vertex">Vertex shader of %1$s</string>
 	<string name="nav_role_sound">Sound of %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
@@ -1285,11 +1286,17 @@
 	<string name="said_snapshot_not_removed">the snapshot of the wallpaper cannot be removed</string>
 	<string name="said_as_values">as= is glsl or text</string>
 	<string name="said_as_word">as= does not apply to the %1$s, remove it</string>
-	<string name="said_as_needs_file">as= says what a file is, write the file in quotes or remove it</string>
-	<string name="said_text_not_yet">%1$s is read as text, which this version does not do yet; write as=glsl if it is a shader</string>
+	<string name="said_as_needs_file">as= says what a file is, write the file in quotes or remove as=</string>
 	<string name="said_picture_as_text">%1$s is a picture, not a text; remove as=text</string>
 	<string name="said_picture_as_glsl">%1$s is a picture, not a shader; remove as=glsl</string>
 	<string name="said_other_shading_language">%1$s is named as another shading language: write as=text, or as=glsl if it is GLSL</string>
+	<string name="said_text_declare">%1$s is read as text: declare uniform highp usampler2D %2$s</string>
+	<string name="said_text_declare_or_glsl">%1$s is read as text: declare uniform highp usampler2D %2$s, or write as=glsl if it is a shader</string>
+	<string name="said_draws_colours">%1$s draws colours: declare uniform sampler2D %2$s, or write as=text to read its text</string>
+	<string name="said_input_without_main">%1$s defines no %2$s, so it draws nothing; include it, or write as=text to read its text</string>
+	<string name="said_text_has_no">A text has no %1$s=; remove it, or write as=glsl if %2$s is a shader</string>
+	<string name="said_text_needs_300">%1$s is read as text, which needs #version 300 es</string>
+	<string name="said_text_past_device">%1$s has %2$s lines, the longest of %3$s characters: this device reads a text of at most %4$s by %4$s and %5$s places</string>
 	<string name="said_ask_no_pass">%1$s is not a shader that can be read, so a tap here saves and opens nothing</string>
 	<string name="said_ask_size">%1$s must draw one pixel in every frame, so a tap here saves and opens nothing; write only #pragma se pass size=1x1 in it</string>
 	<string name="said_no_listing">this storage cannot list folders</string>
@@ -1673,7 +1680,7 @@
 	<string name="said_sound_all_heard">A sound cannot read all that was heard; the block of samples before is se input self frame=previous</string>
 	<string name="said_sound_hears_it">A sound cannot read the %1$s, which would hear it; read it in a pass of the picture</string>
 	<string name="said_sound_no_camera_it">A sound cannot read the camera, remove it</string>
-	<string name="said_sound_no_passes">A sound reads pictures but no passes; the block of samples before is se input self frame=previous</string>
+	<string name="said_sound_no_passes">A sound reads pictures and texts but no passes; the block of samples before is se input self frame=previous</string>
 	<string name="said_is_model">%1$s is a model, which this version does not use yet; it cannot be an input</string>
 	<string name="said_without_quotes">%1$s (the %2$s is read without quotes)</string>
 	<string name="said_neither">%1$s is neither a picture (PNG, JPEG) nor text</string>

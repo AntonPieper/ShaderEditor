@@ -18,8 +18,11 @@ import java.security.Signature;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.spec.ECGenParameterSpec;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * This phone's key for one repository. The private half never leaves
@@ -71,6 +74,30 @@ final class PhoneKey implements Identity {
 			secret = maker.generateKeyPair().getPrivate();
 		}
 		return new PhoneKey(secret, store.getCertificate(alias), fresh);
+	}
+
+	/** The repositories this device has a key for, from A to Z. */
+	static List<String> repositories()
+			throws GeneralSecurityException, IOException {
+		KeyStore store = KeyStore.getInstance(STORE);
+		store.load(null);
+		List<String> repositories = new ArrayList<>();
+		for (String alias : Collections.list(store.aliases())) {
+			// The key of the sign-ins starts alike.
+			if (alias.startsWith("git ") && !alias.equals(Logins.ALIAS)) {
+				repositories.add(alias.substring("git ".length()));
+			}
+		}
+		Collections.sort(repositories);
+		return repositories;
+	}
+
+	/** Delete the key of repository; another is made when one is needed. */
+	static synchronized void delete(String repository)
+			throws GeneralSecurityException, IOException {
+		KeyStore store = KeyStore.getInstance(STORE);
+		store.load(null);
+		store.deleteEntry("git " + repository);
 	}
 
 	/** The public half, as a forge takes it. */

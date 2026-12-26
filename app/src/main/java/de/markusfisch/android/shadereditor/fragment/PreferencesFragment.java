@@ -38,6 +38,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.git.GitFeature;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.activity.managers.CommunityHold;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryStart;
@@ -213,6 +214,9 @@ public class PreferencesFragment
 		wireHidden();
 		wireImportExport();
 		wireFirstSteps();
+		if (getResources().getBoolean(R.bool.project_mode)) {
+			GitFeature.addSettings(getPreferenceScreen());
+		}
 		setDatabaseOperationInProgress(databaseOperationInProgress);
 	}
 

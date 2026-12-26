@@ -13,6 +13,9 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * reaches the GLSL classes, through {@link ShaderLanguage}.
  */
 final class Glsl {
+	private static final Pattern VERSION_3 = Pattern.compile(
+			"#\\s*version\\s+3");
+
 	/** What a pass must define, as messages name it. */
 	static final String ENTRY_POINT = "main";
 
@@ -153,6 +156,12 @@ final class Glsl {
 
 	static String directive(String command) {
 		return "#pragma se " + command;
+	}
+
+	// GLSL ES 3.00 or later, by the #version line.
+	static boolean readsWholeNumbers(PassSource pass) {
+		return pass.head() > 0 && VERSION_3.matcher(
+				pass.lines().get(pass.head() - 1)).find();
 	}
 
 	static String declaration(TextureKind kind, String name) {

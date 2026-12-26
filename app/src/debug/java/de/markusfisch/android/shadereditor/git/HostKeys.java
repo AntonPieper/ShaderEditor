@@ -15,6 +15,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -50,6 +51,46 @@ final class HostKeys implements HostKeyRepository {
 			lines.addAll(Files.readAllLines(file.toPath()));
 		}
 		return lines;
+	}
+
+	/** A host somebody chose to know, and its key's fingerprint. */
+	record Known(String host, String fingerprint) {
+	}
+
+	/** Those that were trusted here; not the ones the app brings. */
+	List<Known> known() {
+		List<Known> known = new ArrayList<>();
+		try {
+			for (String line : lines()) {
+				String[] parts = line.split(" ");
+				// A line that is none hides no other.
+				if (!OWN.contains(line) && parts.length == 3) {
+					try {
+						known.add(new Known(parts[0],
+								fingerprintOf(parts[2])));
+					} catch (IllegalArgumentException e) {
+						// Not a key.
+					}
+				}
+			}
+		} catch (IOException e) {
+			// Nothing to list; connecting says what is wrong.
+		}
+		return known;
+	}
+
+	/** Know host no more, as when its server has a new key. */
+	void forget(String host) throws IOException {
+		synchronized (HostKeys.class) {
+			List<String> lines = lines();
+			lines.removeAll(OWN);
+			for (Iterator<String> i = lines.iterator(); i.hasNext(); ) {
+				if (i.next().startsWith(host + " ")) {
+					i.remove();
+				}
+			}
+			write(lines);
+		}
 	}
 
 	// The type and the key host is known by, or null.
@@ -90,20 +131,27 @@ final class HostKeys implements HostKeyRepository {
 			List<String> lines = lines();
 			lines.removeAll(OWN);
 			lines.add(met);
-			file.getParentFile().mkdirs();
-			Path whole = new File(file.getPath() + ".new").toPath();
-			Files.write(whole, lines);
-			Files.move(whole, file.toPath(), StandardCopyOption.ATOMIC_MOVE);
+			write(lines);
 		}
+	}
+
+	private void write(List<String> lines) throws IOException {
+		file.getParentFile().mkdirs();
+		Path whole = new File(file.getPath() + ".new").toPath();
+		Files.write(whole, lines);
+		Files.move(whole, file.toPath(), StandardCopyOption.ATOMIC_MOVE);
 	}
 
 	/** Of the key that was refused, as ssh and the forges write it. */
 	String fingerprint() {
+		return fingerprintOf(met.split(" ")[2]);
+	}
+
+	private static String fingerprintOf(String key) {
 		try {
 			return "SHA256:" + Base64.getEncoder().withoutPadding()
 					.encodeToString(MessageDigest.getInstance("SHA-256")
-							.digest(Base64.getDecoder().decode(
-									met.split(" ")[2])));
+							.digest(Base64.getDecoder().decode(key)));
 		} catch (NoSuchAlgorithmException e) {
 			throw new IllegalStateException(e);
 		}

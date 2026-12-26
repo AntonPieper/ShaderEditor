@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -462,6 +464,41 @@ public class KeepTest extends StateFixture {
 		assertTexels("turn", pixels, device.texels.get(readBySim()));
 	}
 
+	// A text an input reads is a file of the build like any other.
+	@Test
+	public void anEditOfATextKeepsThePainting() throws Exception {
+		startApp(painting("one"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		engine.setPlan(painting("three"), 1f, run, null);
+		// The text is made off the GL thread.
+		frame();
+		for (var thread : Thread.getAllStackTraces().keySet()) {
+			if (thread.getName().equals("PlanImageDecoder")) {
+				thread.join();
+			}
+		}
+		frames(2);
+		assertTexels("text", pixels, device.texels.get(readBySim()));
+		assertEquals(5, device.wholes.get(device.wholes.size() - 1).width());
+	}
+
+	@NonNull
+	private Preparation painting(@NonNull String text) {
+		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+				"uniform sampler2D sim;",
+				"void main() { gl_FragColor = texture2D(sim, vec2(0.0)); }"),
+				"sim.frag", lines("#version 300 es",
+						"precision highp float;", KEEP,
+						"out vec4 c;",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;",
+						"#pragma se input \"a.txt\"",
+						"uniform highp usampler2D a;",
+						"void main() { c = texture(self, vec2(0)) + " +
+								"vec4(texelFetch(a, ivec2(0), 0).r); }"),
+				"a.txt", text);
+	}
+
 	// Nor is anything read, neither from the GPU nor from the storage.
 	@Test
 	public void anEditElsewhereWaitsForNothing() throws Exception {
@@ -813,7 +850,7 @@ public class KeepTest extends StateFixture {
 		var look = new KeepLook(device);
 		assertFalse(look.begin(List.of(new KeepLook.Part("a",
 				ProjectPath.of("sim.frag"), 0, HostDirective.Format.R16F, null,
-				0, 2048, 4096)), keep));
+				0, 2048, 4096)), keep, 0));
 		assertFalse(look.isBusy());
 	}
 

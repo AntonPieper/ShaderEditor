@@ -202,7 +202,12 @@ public final class HostCompletion {
 
 	// closed: whether the path has its closing quote or angle; else it is
 	// still being typed.
-	public record Named(ProjectPath path, Kind kind, boolean closed) {
+	// text: an input that reads the file as text.
+	public record Named(ProjectPath path, Kind kind, boolean closed,
+			boolean text) {
+		public Named(ProjectPath path, Kind kind, boolean closed) {
+			this(path, kind, closed, false);
+		}
 	}
 
 	// The lib/ a <...> of file looks in, by the build's own search of the
@@ -276,10 +281,18 @@ public final class HostCompletion {
 		Path path = pathAt(line, column);
 		ProjectPath named = path != null
 				? target(line, path, file, listing) : null;
-		return named != null && lists(listing.list(folderOf(named)),
-				named.getFileName())
-				? new Named(named, path.kind(), path.closed())
-				: null;
+		if (named == null || !lists(listing.list(folderOf(named)),
+				named.getFileName())) {
+			return null;
+		}
+		boolean text = false;
+		if (path.kind() == Kind.INPUT) {
+			Tokens tokens = Tokens.of(line, column);
+			text = tokens.says("as", "text") ||
+					ShaderLanguage.textByDefault(named.toString()) &&
+					!tokens.says("as", "glsl");
+		}
+		return new Named(named, path.kind(), path.closed(), text);
 	}
 
 	// As named does for a caret in the path.
@@ -511,6 +524,7 @@ public final class HostCompletion {
 		String lower = name.toLowerCase(Locale.ROOT);
 		List<Choice> first = new ArrayList<>();
 		List<Choice> then = new ArrayList<>();
+		List<Choice> texts = new ArrayList<>();
 		List<Choice> folders = new ArrayList<>();
 		for (Entry entry : entries) {
 			String n = entry.name();
@@ -541,7 +555,7 @@ public final class HostCompletion {
 			}
 			// The options are offered after the closing quote.
 			String text = n + (library ? ">" : "\"");
-			(rank == 0 ? first : then).add(new Choice(n, nameStart,
+			(rank == 0 ? first : rank == 1 ? then : texts).add(new Choice(n, nameStart,
 					path.closed ? path.end + 1 : path.end, text,
 					nameStart + text.length()));
 		}
@@ -555,13 +569,15 @@ public final class HostCompletion {
 		List<Choice> all = new ArrayList<>(library ? folders : first);
 		all.addAll(library ? first : then);
 		all.addAll(library ? then : folders);
+		// Behind the other files.
+		all.addAll(library ? all.size() : all.size() - folders.size(), texts);
 		return new Offer(all, name.length());
 	}
 
 	// 0 for the files a line names first, 1 for others it can name, -1 for
 	// files it cannot: a pass or an initial frame names shaders before
-	// pictures, an include names text, .glsl first. A file whose ending is
-	// not GLSL is not offered.
+	// pictures, an include names text, .glsl first. 2 for the texts an
+	// input reads, last.
 	private static int rank(Kind kind, String name) {
 		boolean picture = FileKind.hint(name, null) == FileKind.PICTURE;
 		if (kind == Kind.INCLUDE) {
@@ -574,7 +590,9 @@ public final class HostCompletion {
 				kind == Kind.SIZE || kind == Kind.WHERE)) {
 			return -1;
 		}
-		return Naming.namesShader(name) ? 0 : picture ? 1 : -1;
+		return Naming.namesShader(name) ? 0 : picture ? 1
+				: kind == Kind.INPUT && ShaderLanguage.textByDefault(name)
+				? 2 : -1;
 	}
 
 	private static Offer options(String line, int column, Token at,
@@ -637,6 +655,12 @@ public final class HostCompletion {
 		String source = tokens.source;
 		boolean picture = source != null &&
 				FileKind.hint(source, null) == FileKind.PICTURE;
+		// A text is read as it is: nothing but as= says more of it.
+		if (tokens.command.equals("input") && !key.equals("as") && (source != null
+				&& ShaderLanguage.textByDefault(source) &&
+				!tokens.says("as", "glsl") || tokens.says("as", "text"))) {
+			return false;
+		}
 		return switch (key) {
 			case "filter" -> !tokens.has("min") && !tokens.has("mag");
 			case "min", "mag" -> !tokens.has("filter");
@@ -895,6 +919,17 @@ public final class HostCompletion {
 		}
 
 		// A word other than the caret's.
+		private boolean says(String key, String value) {
+			for (Token token : words) {
+				if (token != at && token.index >= 2 &&
+						line.substring(token.start, token.end)
+								.equals(key + "=" + value)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 		private boolean has(String key) {
 			for (Token token : words) {
 				if (token != at && token.index >= 2 &&

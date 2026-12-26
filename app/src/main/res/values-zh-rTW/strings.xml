@@ -312,6 +312,7 @@
 	<string name="nav_role_first_frame">%1$s 的第一個影格</string>
 	<string name="nav_role_include">被 %1$s 引用</string>
 	<string name="nav_role_texture">%1$s 的紋理</string>
+	<string name="nav_role_text">%1$s 的文字</string>
 	<string name="nav_role_vertex">%1$s 的頂點著色器</string>
 	<string name="nav_role_sound">%1$s 的聲音</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
@@ -1235,11 +1236,17 @@
 	<string name="said_snapshot_not_removed">無法刪除桌布用的副本</string>
 	<string name="said_as_values">as= 只能是 glsl 或 text</string>
 	<string name="said_as_word">as= 不適用於 %1$s，請刪除</string>
-	<string name="said_as_needs_file">as= 用於說明檔案是什麼，請用引號寫出檔案或刪除它</string>
-	<string name="said_text_not_yet">%1$s 按文字讀取，此版本尚不支援；如果是著色器，請寫 as=glsl</string>
+	<string name="said_as_needs_file">as= 用於說明檔案是什麼，請用引號寫出檔案或移除 as=</string>
 	<string name="said_picture_as_text">%1$s 是圖片，不是文字；請移除 as=text</string>
 	<string name="said_picture_as_glsl">%1$s 是圖片，不是著色器；請移除 as=glsl</string>
 	<string name="said_other_shading_language">%1$s 的名稱屬於另一種著色語言：請寫 as=text；如果它是 GLSL，請寫 as=glsl</string>
+	<string name="said_text_declare">%1$s 以文字讀取：請宣告 uniform highp usampler2D %2$s</string>
+	<string name="said_text_declare_or_glsl">%1$s 以文字讀取：請宣告 uniform highp usampler2D %2$s；如果它是著色器，請寫 as=glsl</string>
+	<string name="said_draws_colours">%1$s 繪製的是顏色：請宣告 uniform sampler2D %2$s，或寫 as=text 讀取它的文字</string>
+	<string name="said_input_without_main">%1$s 沒有定義 %2$s，因此什麼也不繪製；請用 #include 引入它，或寫 as=text 讀取它的文字</string>
+	<string name="said_text_has_no">文字沒有 %1$s=；請移除它；如果 %2$s 是著色器，請寫 as=glsl</string>
+	<string name="said_text_needs_300">%1$s 以文字讀取，這需要 #version 300 es</string>
+	<string name="said_text_past_device">%1$s 有 %2$s 行，最長的一行有 %3$s 個字元：本裝置能讀取的文字最多為 %4$s × %4$s，共 %5$s 個位置</string>
 	<string name="said_ask_no_pass">%1$s 不是可讀取的著色器，因此在此點按不會儲存或開啟任何內容</string>
 	<string name="said_ask_size">%1$s 必須在每一幀只繪製一個像素，因此在此點按不會儲存或開啟任何內容；請在其中只寫 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此儲存空間無法列出資料夾內容</string>
@@ -1619,7 +1626,7 @@
 	<string name="said_sound_all_heard">聲音不能讀取全部已聽到的內容；前一個取樣區塊是 se input self frame=previous</string>
 	<string name="said_sound_hears_it">聲音不能讀取 %1$s，否則會聽到自身；請在畫面的通道中讀取</string>
 	<string name="said_sound_no_camera_it">聲音不能讀取相機，請移除</string>
-	<string name="said_sound_no_passes">聲音可以讀取圖片但不能讀取通道；前一個取樣區塊是 se input self frame=previous</string>
+	<string name="said_sound_no_passes">聲音可以讀取圖片和文字但不能讀取通道；前一個取樣區塊是 se input self frame=previous</string>
 	<string name="said_is_model">%1$s 是模型，目前版本尚不使用；不能作為輸入</string>
 	<string name="said_without_quotes">%1$s（%2$s 讀取時不加引號）</string>
 	<string name="said_neither">%1$s 既不是圖片（PNG、JPEG）也不是文字</string>

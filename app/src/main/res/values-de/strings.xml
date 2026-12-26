@@ -336,6 +336,7 @@
 	<string name="nav_role_first_frame">Erster Frame von %1$s</string>
 	<string name="nav_role_include">Eingebunden von %1$s</string>
 	<string name="nav_role_texture">Textur von %1$s</string>
+	<string name="nav_role_text">Text von %1$s</string>
 	<string name="nav_role_vertex">Vertex-Shader von %1$s</string>
 	<string name="nav_role_sound">Ton von %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
@@ -1291,11 +1292,17 @@
 	<string name="said_snapshot_not_removed">die Kopie fürs Hintergrundbild lässt sich nicht entfernen</string>
 	<string name="said_as_values">as= ist glsl oder text</string>
 	<string name="said_as_word">as= gilt nicht für %1$s, entferne es</string>
-	<string name="said_as_needs_file">as= sagt, was eine Datei ist: schreib die Datei in Anführungszeichen oder entferne es</string>
-	<string name="said_text_not_yet">%1$s wird als Text gelesen, das kann diese Version noch nicht; schreib as=glsl, wenn es ein Shader ist</string>
+	<string name="said_as_needs_file">as= sagt, was eine Datei ist: schreib die Datei in Anführungszeichen oder entferne as=</string>
 	<string name="said_picture_as_text">%1$s ist ein Bild, kein Text; entferne as=text</string>
 	<string name="said_picture_as_glsl">%1$s ist ein Bild, kein Shader; entferne as=glsl</string>
 	<string name="said_other_shading_language">%1$s ist wie eine andere Shader-Sprache benannt: schreib as=text, oder as=glsl, wenn es GLSL ist</string>
+	<string name="said_text_declare">%1$s wird als Text gelesen: deklariere uniform highp usampler2D %2$s</string>
+	<string name="said_text_declare_or_glsl">%1$s wird als Text gelesen: deklariere uniform highp usampler2D %2$s, oder schreib as=glsl, wenn es ein Shader ist</string>
+	<string name="said_draws_colours">%1$s zeichnet Farben: deklariere uniform sampler2D %2$s, oder schreib as=text, um den Text zu lesen</string>
+	<string name="said_input_without_main">%1$s definiert kein %2$s und zeichnet deshalb nichts; binde es mit #include ein, oder schreib as=text, um den Text zu lesen</string>
+	<string name="said_text_has_no">Ein Text hat kein %1$s=; entferne es, oder schreib as=glsl, wenn %2$s ein Shader ist</string>
+	<string name="said_text_needs_300">%1$s wird als Text gelesen, das braucht #version 300 es</string>
+	<string name="said_text_past_device">%1$s hat %2$s Zeilen, die längste mit %3$s Zeichen: dieses Gerät liest einen Text von höchstens %4$s mal %4$s und %5$s Plätzen</string>
 	<string name="said_ask_no_pass">%1$s ist kein lesbarer Shader, deshalb speichert und öffnet ein Tippen hier nichts</string>
 	<string name="said_ask_size">%1$s muss in jedem Bild genau ein Pixel zeichnen, deshalb speichert und öffnet ein Tippen hier nichts; schreib darin nur #pragma se pass size=1x1</string>
 	<string name="said_no_listing">dieser Speicher kann keine Ordner auflisten</string>
@@ -1675,7 +1682,7 @@
 	<string name="said_sound_all_heard">Ein Ton kann nicht alles Gehörte lesen; der Sample-Block davor ist se input self frame=previous</string>
 	<string name="said_sound_hears_it">Ein Ton kann %1$s nicht lesen, das ihn hören würde; lies es in einem Pass des Bildes</string>
 	<string name="said_sound_no_camera_it">Ein Ton kann die Kamera nicht lesen, entferne sie</string>
-	<string name="said_sound_no_passes">Ein Ton liest Bilder, aber keine Pässe; der Sample-Block davor ist se input self frame=previous</string>
+	<string name="said_sound_no_passes">Ein Ton liest Bilder und Texte, aber keine Pässe; der Sample-Block davor ist se input self frame=previous</string>
 	<string name="said_is_model">%1$s ist ein Modell, das diese Version noch nicht nutzt; es kann kein Eingang sein</string>
 	<string name="said_without_quotes">%1$s (%2$s wird ohne Anführungszeichen gelesen)</string>
 	<string name="said_neither">%1$s ist weder ein Bild (PNG, JPEG) noch Text</string>
