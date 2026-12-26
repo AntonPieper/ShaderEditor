@@ -380,7 +380,7 @@ public record HostDirectives(
 			}
 			var asked = new HostDirective.Ask(ask.file(), ask.line(),
 					ask.what(), ask.a(), ask.b(), uniform.group(1),
-					uniform.group(2) != null);
+					rows(uniform.group(2)));
 			for (String name : new String[]{asked.uniform(), asked.count()}) {
 				if (builtins.names().contains(name)) {
 					error(at, Said.Kind.BUILTIN_NAME, name);
@@ -389,6 +389,15 @@ public record HostDirectives(
 			}
 			asks.add(asked);
 			return true;
+		}
+
+		// Of [32]; 0 without it.
+		private static int rows(String brackets) {
+			if (brackets == null) {
+				return 0;
+			}
+			String size = brackets.substring(1, brackets.length() - 1).strip();
+			return size.matches("[1-9]\\d{0,4}") ? Integer.parseInt(size) : -1;
 		}
 
 		private boolean input(Input parsed, boolean valid, int line,

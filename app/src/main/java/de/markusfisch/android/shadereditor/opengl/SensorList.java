@@ -32,7 +32,7 @@ final class SensorList implements UniformSource {
 		var found = sources.sensors().find(type);
 		if (found != null) {
 			listener = new AnySensorListener(sources.sensors(),
-					(values, nanos) -> {
+					found.type(), (values, nanos) -> {
 						readings.add(values, nanos);
 						sources.changed();
 					});
@@ -40,6 +40,7 @@ final class SensorList implements UniformSource {
 		if (found == null || !listener.register(found)) {
 			readings.setMissing();
 		} else if (found.wakes()) {
+			readings.setStays();
 			sources.reading(listener);
 		} else {
 			sources.moving(listener);

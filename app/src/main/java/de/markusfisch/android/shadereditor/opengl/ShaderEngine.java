@@ -1552,8 +1552,7 @@ public final class ShaderEngine {
 			@NonNull ActiveBuiltins builtins, long now) {
 		inputs.goOn(state.clock, revision.shader().origin(), now);
 		// The state may remember fingers: the files that ask begin again.
-		inputs.skipPlaces();
-		sources.skipLists();
+		skipLists();
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
 		frame.soundSample = state.sample;
 		frame.canSave = canSave();
@@ -1567,6 +1566,13 @@ public final class ShaderEngine {
 		waits = paused && sources.cameraUnseen();
 		putBack = waits && state.ofCamera;
 		return true;
+	}
+
+	// What fingers and sensors did until now is told to nobody; also for a
+	// host that asked for no frames for a while, as a page out of sight.
+	void skipLists() {
+		inputs.skipPlaces();
+		sources.skipLists();
 	}
 
 	// Whether what a camera's shader shows came from a camera.
@@ -1678,6 +1684,8 @@ public final class ShaderEngine {
 			// No frame comes for it: what another shader, or this one
 			// played again, draws later has no tap of long ago.
 			inputs.release();
+		}
+		if (paused || hidden || stands && !rests()) {
 			inputs.skipPlaces();
 		}
 		changed(Change.TOUCH);

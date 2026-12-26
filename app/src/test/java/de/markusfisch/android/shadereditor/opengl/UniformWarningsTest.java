@@ -243,8 +243,8 @@ public class UniformWarningsTest {
 	@Test
 	public void warningsWithoutASourceMapKeepTheirLine() {
 		var warnings = UniformWarnings.check(
-				List.of(uniform("tmie", GLES20.GL_FLOAT)), Set.of(),
-				ADD_TEXTURE,
+				List.of(uniform("tmie", GLES20.GL_FLOAT)),
+				UniformTable.BUILTINS, Set.of(), ADD_TEXTURE,
 				"#define SHADER_EDITOR 1\nprecision mediump float;\n" +
 						"uniform float tmie;\n",
 				null);
@@ -268,7 +268,7 @@ public class UniformWarningsTest {
 		var warnings = UniformWarnings.check(
 				List.of(uniform("photo", GLES20.GL_SAMPLER_2D),
 						uniform("tmie", GLES20.GL_FLOAT)),
-				Set.of(), UniformWarnings.ADD_INPUT,
+				UniformTable.BUILTINS, Set.of(), UniformWarnings.ADD_INPUT,
 				"#version 300 es\n#define SHADER_EDITOR 1\n" +
 						"// inputs\nuniform sampler2D photo;\nvoid main() {}\n",
 				sourceMap);
@@ -292,7 +292,8 @@ public class UniformWarningsTest {
 				new SourceLocation(middle, 4,
 						new SourceLocation(main, 2, null)))));
 		var warnings = UniformWarnings.check(
-				List.of(uniform("photo", GLES20.GL_SAMPLER_2D)), Set.of(),
+				List.of(uniform("photo", GLES20.GL_SAMPLER_2D)),
+				UniformTable.BUILTINS, Set.of(),
 				UniformWarnings.ADD_INPUT, "uniform sampler2D photo;\n",
 				sourceMap);
 		assertEquals("Nothing provides photo, so it reads black; move its " +
@@ -341,7 +342,7 @@ public class UniformWarningsTest {
 				List.of(uniform("tmie", GLES20.GL_FLOAT),
 						uniform("time", GLES20.GL_FLOAT_VEC3),
 						uniform("photo", GLES20.GL_SAMPLER_2D)),
-				Set.of(), ADD_TEXTURE,
+				UniformTable.BUILTINS, Set.of(), ADD_TEXTURE,
 				"uniform float tmie;\nuniform vec3 time;\n" +
 						"uniform sampler2D photo;\n",
 				null);
