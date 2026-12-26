@@ -634,6 +634,11 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void onRestarted(boolean undoable) {
+				screen.onRestarted(undoable);
+			}
+
+			@Override
 			public void onNothingReported() {
 				runOnUiThread(() -> {
 					screen.forgetErrors();

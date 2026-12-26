@@ -166,6 +166,20 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private boolean onScreen;
 	private boolean complete;
 	private boolean failed;
+	// What outlives the app of the outputs that say so, null where nothing
+	// does; and whether one of them was drawn since it was looked at.
+	@Nullable
+	private Keep keep;
+	private boolean drewKept;
+	// The names of what the storage is asked for.
+	@NonNull
+	private Set<String> toLoad = Set.of();
+	// Its files have the names of then: Keep.now().
+	private int era;
+	// By pass, until its first frame: whether its target came with what is
+	// kept in it.
+	@NonNull
+	private final boolean[] goesOn;
 
 	PlanRuntime(
 			@NonNull GlDevice device,
@@ -194,6 +208,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 								? targets[pass].completed(location)
 								: targets[pass].drawn(location);
 		clocks = new PassClock[passes.size()];
+		goesOn = new boolean[passes.size()];
 		for (int i = 0; i < clocks.length; ++i) {
 			var target = plan.passes().get(i).target();
 			// The running pass is paced by the host, not held.
@@ -363,6 +378,210 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return link.end(errors);
 	}
 
+	// Before loadTextures(). keep is of the shader that runs; before draws
+	// until then: what both keep goes from texture to texture.
+	void setKeep(@NonNull Keep keep, @Nullable PlanRuntime before) {
+		this.keep = keep;
+		era = keep.era();
+		toLoad = keptNames();
+		if (toLoad.isEmpty()) {
+			this.keep = null;
+			return;
+		}
+		if (before != null && before.keep == keep && before.hasTargets()) {
+			toLoad.removeAll(before.keptNames());
+		}
+		keep.need();
+	}
+
+	// GL thread. What looksAt() gave was not read.
+	void missedKept() {
+		drewKept = true;
+	}
+
+	@Nullable
+	Keep keep() {
+		return keep;
+	}
+
+	// The outputs of pass that are kept, as bits.
+	private int keeps(int pass) {
+		var keep = plan.passes().get(pass).keep();
+		return keep != null && schedule.hasTarget(pass) &&
+				(schedule.keepsHistory(pass) || masks[pass] != null)
+				? keep.locations() & schedule.locations(pass) : 0;
+	}
+
+	// GL thread. Whether what is kept may have changed since looksAt().
+	boolean drewKept() {
+		return drewKept;
+	}
+
+	// GL thread. What is kept of the frame drawn last, to be read.
+	@NonNull
+	List<KeepLook.Part> looksAt() {
+		drewKept = false;
+		var parts = new ArrayList<KeepLook.Part>();
+		for (int pass : schedule.frame) {
+			if (keeps(pass) != 0 && holdsKept(pass)) {
+				parts.addAll(partsOf(pass));
+			}
+		}
+		return parts;
+	}
+
+	// Whether the target of pass has what is kept, not only room for it.
+	private boolean holdsKept(int pass) {
+		return targets[pass] != null &&
+				(goesOn[pass] || drawn && !reset);
+	}
+
+	// The outputs and levels kept of pass, in the frame completed last.
+	@NonNull
+	private List<KeepLook.Part> partsOf(int pass) {
+		var target = targets[pass];
+		var names = names(pass);
+		var parts = new ArrayList<KeepLook.Part>();
+		for (int at = 0; at < Integer.SIZE; ++at) {
+			for (int level = 0; (keeps(pass) & 1 << at) != 0 &&
+					level < target.levels(); ++level) {
+				var size = target.size().level(level);
+				parts.add(new KeepLook.Part(names.get(parts.size()),
+						fileOf(pass), at, target.format(at),
+						target.completed(at), level, size.width(),
+						size.height()));
+			}
+		}
+		return parts;
+	}
+
+	// What partsOf() is kept under, also before there is a target: the
+	// file and what that calls the output, so that it may go to another
+	// location, with its size and format, as only that fits.
+	@NonNull
+	private List<String> names(int pass) {
+		var target = plan.passes().get(pass).target();
+		var outputs = plan.programs().get(plan.passes().get(pass).program())
+				.outputs();
+		var names = new ArrayList<String>();
+		var file = keep != null ? keep.now(fileOf(pass), era) : fileOf(pass);
+		for (int at = 0; at < Integer.SIZE; ++at) {
+			if ((keeps(pass) & 1 << at) == 0) {
+				continue;
+			}
+			String name = "";
+			for (var output : outputs) {
+				name = Math.max(0, output.location()) == at ? output.name()
+						: name;
+			}
+			// The same on every screen.
+			var size = target.size(new RenderPlan.Size(1, 1));
+			for (int level = 0; level < target.levels(size); ++level) {
+				names.add(file + "\n" + name + " " + size.width() +
+						"x" + size.height() + " " + plan.format(pass, at) +
+						(level > 0 ? " " + level : ""));
+			}
+		}
+		return names;
+	}
+
+	// Of all it keeps.
+	@NonNull
+	Set<String> keptNames() {
+		var names = new LinkedHashSet<String>();
+		for (int pass : schedule.frame) {
+			names.addAll(names(pass));
+		}
+		return names;
+	}
+
+	// GL thread. What there is to tell of what it keeps, at the first line
+	// that says so; or null.
+	@Nullable
+	ProjectDiagnostic keepProblem() {
+		var said = keep != null ? keep.problem() : null;
+		for (int i = 0; said != null && i < passes.size(); ++i) {
+			var kept = plan.passes().get(i).keep();
+			if (keeps(i) != 0 && kept != null) {
+				return new ProjectDiagnostic(ProjectDiagnostic.Severity
+						.WARNING, said, kept.file(), kept.line());
+			}
+		}
+		return null;
+	}
+
+	// GL thread. Whether other draws into all that this one keeps, so that
+	// nothing of it has to be read before this one goes.
+	boolean handsOnKept(@NonNull PlanRuntime other) {
+		for (int pass : schedule.frame) {
+			if (keeps(pass) != 0 && targets[pass] != null &&
+					!Arrays.asList(other.targets).contains(targets[pass])) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// GL thread. The same of its own targets, once they are made anew.
+	boolean staysKept() {
+		for (int pass : schedule.frame) {
+			if (keeps(pass) != 0 && !isWhollyKept(pass)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private boolean isWhollyKept(int pass) {
+		return keeps(pass) == schedule.locations(pass) && !takesTurns(pass);
+	}
+
+	// By pass, the target of from that has what this one keeps there and is
+	// the one it would make, shared; else null.
+	@NonNull
+	private PassTarget[] shareKept(@NonNull PlanRuntime from,
+			@NonNull RenderPlan.Size[] sizes, @NonNull int[] mipmaps) {
+		var shared = new PassTarget[targets.length];
+		for (int i = 0; keep != null && keep == from.keep &&
+				i < shared.length; ++i) {
+			if (keeps(i) == 0 || !isWhollyKept(i)) {
+				continue;
+			}
+			for (int j = 0; j < from.targets.length; ++j) {
+				var target = from.targets[j];
+				if (target != null && from.keeps(j) != 0 && from.isWhollyKept(j) &&
+						from.holdsKept(j) && from.names(j).equals(names(i)) &&
+						target.fits(plan.passes().get(i).target(), sizes[i],
+								schedule.textures(i), schedule.keepsHistory(i),
+								schedule.locations(i), mipmaps[i],
+								plan.formats(i, schedule.locations(i))) &&
+						(target.tiles() != null) == (masks[i] != null)) {
+					shared[i] = target.share();
+					drewKept |= from.drewKept;
+				}
+			}
+		}
+		return shared;
+	}
+
+	// Of pass, in place of what it starts as.
+	private void putKept(int pass) {
+		if (keep == null || keeps(pass) == 0) {
+			return;
+		}
+		boolean put = goesOn[pass];
+		for (var part : put ? List.<KeepLook.Part>of() : partsOf(pass)) {
+			var texels = keep.get(part.name());
+			put |= texels != null && ShaderState.write(device, part.texture(),
+					part.level(), texels, part.format(),
+					formats.layout(part.format()),
+					formats.type(part.format()));
+		}
+		if (put) {
+			targets[pass].goOnFromKept();
+		}
+	}
+
 	// Once every error and warning that needs a source line is told.
 	void forgetSources() {
 		for (var pass : passes) {
@@ -476,11 +695,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		int generation = decoded.begin();
 		int maxPixels = ProjectLimits.DEFAULT.imagePixels();
-		if (files.isEmpty()) {
+		if (files.isEmpty() && (keep == null || keep.isLoaded(toLoad))) {
 			decoded.deliver(generation, DecodedImages.decode(files, maxPixels));
 			return;
 		}
 		new Thread(() -> {
+			if (keep != null) {
+				keep.load(toLoad);
+			}
 			// A build that was released, with its view perhaps, asks for no
 			// frame.
 			if (decoded.deliver(generation,
@@ -633,7 +855,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int width,
 			int height,
 			@NonNull List<ProjectDiagnostic> errors) {
-		return createTargets(width, height, null, null, errors);
+		return createTargets(width, height, null, this, null, errors);
 	}
 
 	// As above, but what the targets hold goes on: one of another size
@@ -645,7 +867,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int height,
 			@NonNull ShaderRenderPipeline pipeline,
 			@NonNull List<ProjectDiagnostic> errors) {
-		return createTargets(width, height, null,
+		return createTargets(width, height, null, this,
 				needsFrame() ? null : pipeline, errors);
 	}
 
@@ -661,12 +883,24 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return createTargets(width, height, from, null, errors);
 	}
 
+	// As above, but what this build keeps and kept has goes on in any case.
+	@NonNull
+	ShaderSwap.Allocation createTargets(
+			int width,
+			int height,
+			@Nullable PlanRuntime from,
+			@Nullable PlanRuntime kept,
+			@NonNull List<ProjectDiagnostic> errors) {
+		return createTargets(width, height, from, kept, null, errors);
+	}
+
 	// With stretcher, the targets go on as resizeTargets() says.
 	@NonNull
 	private ShaderSwap.Allocation createTargets(
 			int width,
 			int height,
 			@Nullable PlanRuntime from,
+			@Nullable PlanRuntime kept,
 			@Nullable ShaderRenderPipeline stretcher,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var invalid = new ArrayList<ProjectDiagnostic>();
@@ -709,7 +943,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return ShaderSwap.Allocation.KEPT;
 		}
 		if (stretcher == null) {
+			var shared = kept != null ? shareKept(kept, sizes, mipmaps)
+					: new PassTarget[targets.length];
 			releaseTargets();
+			for (int i = 0; i < shared.length; ++i) {
+				targets[i] = shared[i];
+				goesOn[i] = shared[i] != null;
+			}
 		}
 		madeSizes = sizes;
 		madeMipmaps = mipmaps;
@@ -884,6 +1124,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		boolean alike = Arrays.deepEquals(until, from.until);
+		// What was shared of from as kept is among them.
+		releaseTargets();
+		madeSizes = sizes;
 		for (int i = 0; i < targets.length; ++i) {
 			var target = from.targets[i];
 			targets[i] = target != null && (alike || !takesTurns(i) &&
@@ -900,6 +1143,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				clocks[i] = clock;
 			}
 		}
+		System.arraycopy(from.goesOn, 0, goesOn, 0, goesOn.length);
+		drewKept = from.drewKept;
 		// They hold the frame from drew last, if it drew one.
 		drawn = from.drawn && !from.reset;
 		return true;
@@ -1513,6 +1758,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		reset = false;
 		drawn = true;
+		drewKept = keep != null;
 		stillDrawn = false;
 		lastFrame = paused ? frame : null;
 		Arrays.fill(held, false);
@@ -1558,6 +1804,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	void restart() {
 		if (madeSizes != null) {
 			reset = true;
+			Arrays.fill(goesOn, false);
+			drewKept = false;
 		}
 	}
 
@@ -1711,15 +1959,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame) {
 		for (int pass = 0; pass < targets.length; ++pass) {
-			if (targets[pass] != null) {
+			if (targets[pass] != null && !goesOn[pass]) {
 				clear(pass, true, false);
 				targets[pass].updateHistoryMipmaps();
 			}
 		}
 		drawAll();
+		for (int pass : schedule.frame) {
+			putKept(pass);
+		}
 		// A shader is drawn once for all that start as it.
 		var drawn = new boolean[targets.length];
 		for (int pass : schedule.reset) {
+			if (goesOn[pass]) {
+				continue;
+			}
 			for (var start : plan.passes().get(pass).starts()) {
 				var source = start.source();
 				GlTexture picture;
@@ -1743,7 +1997,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			// Before the next one is drawn, which may read it.
 			targets[pass].updateHistoryMipmaps();
+			putKept(pass);
 		}
+		Arrays.fill(goesOn, false);
 	}
 
 	// Every level of its target, each as many times as steps= says. On
@@ -1757,6 +2013,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var target = targets[pass];
 		int runs = initializing || still[pass] && schedule.textures(pass) == 1
 				? 1 : plan.passes().get(pass).target().steps();
+		drewKept |= keep != null && !initializing && keeps(pass) != 0;
 		drawing = pass;
 		asked = false;
 		this.turn = turn;

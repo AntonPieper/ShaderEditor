@@ -27,13 +27,20 @@ public final class Json {
 	private final String text;
 	private int pos;
 
-	private Json(String text) {
+	private Json(String text, int from) {
 		this.text = text;
-		pos = !text.isEmpty() && text.charAt(0) == 0xFEFF ? 1 : 0;
+		pos = from;
 	}
 
 	public static Object parse(String text) throws Malformed {
-		Json json = new Json(text);
+		return parse(text, !text.isEmpty() && text.charAt(0) == 0xFEFF
+				? 1
+				: 0);
+	}
+
+	/** As {@link #parse(String)}, of what stands from that place on. */
+	public static Object parse(String text, int from) throws Malformed {
+		Json json = new Json(text, from);
 		Object value = json.value(0);
 		json.skipWhitespace();
 		if (json.pos < text.length()) {
