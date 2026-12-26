@@ -18,6 +18,7 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.MarkdownKeys;
 import de.markusfisch.android.shadereditor.widget.PictureKey;
 
 /**
@@ -51,11 +52,15 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	private final MaterialButton lookUp;
 	private final MaterialButton open;
 	private final PictureKey pictureKey;
+	private final View commentLines;
+	private final View commentTools;
+	private final MarkdownKeys commentKeys;
 	private final Map<MaterialButton, Face> actions = new LinkedHashMap<>();
 	private final int min;
 	private final int max;
 	private final int widest;
 	private final int tools;
+	private final int widestTool;
 	private int signs;
 	private boolean words;
 	@Nullable
@@ -64,14 +69,17 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	private String form = "";
 
 	KeysRow(@NonNull FittingLinearLayout row,
-			@NonNull CompletionsAdapter adapter) {
+			@NonNull CompletionsAdapter adapter,
+			@NonNull MarkdownKeys commentKeys) {
 		this.row = row;
+		this.commentKeys = commentKeys;
 		this.adapter = adapter;
 		Resources resources = row.getResources();
 		min = resources.getDimensionPixelSize(R.dimen.se_key_min_width);
 		max = resources.getDimensionPixelSize(R.dimen.se_key_height);
 		widest = resources.getDimensionPixelSize(
 				R.dimen.strip_word_max_width);
+		widestTool = resources.getDimensionPixelSize(R.dimen.se_tap_target);
 		tools = 2 * resources.getDimensionPixelSize(R.dimen.tool_width) +
 				resources.getDimensionPixelSize(R.dimen.typing_row) +
 				2 * row.findViewById(R.id.tool_divider)
@@ -83,6 +91,8 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		lookUp = row.findViewById(R.id.reference_look_up);
 		open = row.findViewById(R.id.reference_open);
 		pictureKey = row.findViewById(R.id.tool_picture);
+		commentLines = row.findViewById(R.id.comment_lines);
+		commentTools = row.findViewById(R.id.comment_tools);
 		for (int id : new int[]{R.id.reference_replace, R.id.reference_show,
 				R.id.reference_look_up, R.id.reference_open, R.id.name_action,
 				R.id.insert_semicolon, R.id.tune, R.id.add_library,
@@ -155,9 +165,16 @@ final class KeysRow implements FittingLinearLayout.Fit {
 				: picture.getVisibility() == View.VISIBLE
 				? outer(picture, picture.getLayoutParams().width) : 0;
 		boolean changed = false;
+		if (commentTools.getVisibility() == View.VISIBLE) {
+			changed = commentKeys.setWidth(StripKeys.width(width - tools -
+					wide(SIGNS), commentKeys.count(), min, widestTool));
+		}
 		if (pictureKey.isWanted()) {
 			int own = pictureKey.width();
-			boolean fits = wide(SIGNS) + least + own <= room;
+			// In a comment it makes room for the tools, and also while the
+			// lines show, so that the key of those keeps its place.
+			boolean fits = commentLines.getVisibility() != View.VISIBLE &&
+					wide(SIGNS) + least + own <= room;
 			if (fits != (pictureKey.getVisibility() == View.VISIBLE)) {
 				pictureKey.setVisibility(fits ? View.VISIBLE : View.GONE);
 				changed = true;

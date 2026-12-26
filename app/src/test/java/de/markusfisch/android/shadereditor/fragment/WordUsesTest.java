@@ -263,6 +263,52 @@ public class WordUsesTest {
 				"float ab\\")), d.places());
 	}
 
+	@Test
+	public void theDescriptionOfAParameterIsRenamedWithIt() {
+		String text = "/// @param r of r\nfloat g(float r) { return r; }\n" +
+				"/// Two\n///\n/// @param r the r\n/// @param s no r\n" +
+				"float f(float r, float s) { float t = r; return t; }\n";
+		Document document = new Document(Text.of(text));
+		int at = text.indexOf("t = r") + 4;
+		WordUses.Found found = WordUses.one(document.text(), Analysis.of(
+				GlslSyntax.INSTANCE, document.text(), 0, null), at, "r",
+				null, null, UNIFORMS);
+		WordUses.write(document, new ArrayList<>(found.content().ticked()),
+				"r", "radius", null);
+		assertEquals("/// @param r of r\nfloat g(float r) { return r; }\n" +
+				"/// Two\n///\n/// @param radius the r\n/// @param s no r\n" +
+				"float f(float radius, float s) { float t = radius; " +
+				"return t; }\n", document.text().toString());
+	}
+
+	// What the description says after r at behind of text is q.
+	private static String renamed(String text, String behind) {
+		Document document = new Document(Text.of(text));
+		int at = text.indexOf(behind) + behind.length();
+		WordUses.Found found = WordUses.one(document.text(), Analysis.of(
+				GlslSyntax.INSTANCE, document.text(), 0, null), at, "r",
+				null, null, UNIFORMS);
+		WordUses.write(document, new ArrayList<>(found.content().ticked()),
+				"r", "q", null);
+		return document.text().toString();
+	}
+
+	@Test
+	public void theDescriptionIsOfTheParameterAlone() {
+		String local = "/// @param r the r\nfloat f(float r) {\n" +
+				"\t{ float r = 1.; r += 2.; }\n\treturn r;\n}\n";
+		assertEquals(local.replace("float r = 1.; r +", "float q = 1.; q +"),
+				renamed(local, "{ float "));
+		String f = "float f(float r) { return r; }\n";
+		for (String above : new String[]{"/// @param r a\n///\n",
+				"/** @param r a */ ",
+				"/// @param r a\n// Plain\n", "/**\n * @param r a\n */ "}) {
+			assertEquals(above.replace("r a", "q a") +
+							"float f(float q) { return q; }\n",
+					renamed(above + f, "f(float "));
+		}
+	}
+
 	static WordUses.Found one(String word, String before) {
 		Text text = Text.of(ONE);
 		return WordUses.one(text, Analysis.of(GlslSyntax.INSTANCE, text, 0,

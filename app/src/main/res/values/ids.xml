@@ -4,6 +4,9 @@
 	<item name="look_up" type="id" />
 	<!-- And the one that moves the selected functions into a library. -->
 	<item name="to_library" type="id" />
+	<!-- And those that describe the function whose name is selected. -->
+	<item name="describe" type="id" />
+	<item name="description_change" type="id" />
 	<item name="name_definition" type="id" />
 	<item name="name_uses" type="id" />
 	<item name="name_rename" type="id" />

@@ -894,6 +894,20 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public int describes() {
+				int action = screen.open().hasText() &&
+						editorFragment.canFind()
+						? editorFragment.describes() : 0;
+				return action == 0 ? 0 : action == R.id.describe
+						? R.string.describe : R.string.description_change;
+			}
+
+			@Override
+			public void onDescribe() {
+				editorFragment.describe();
+			}
+
+			@Override
 			public boolean canGoTo() {
 				return screen.open().hasText() &&
 						editorFragment.canFind() &&

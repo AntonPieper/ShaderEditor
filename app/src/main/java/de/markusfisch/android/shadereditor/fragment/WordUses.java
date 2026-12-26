@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.syntax.FunctionDoc;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
@@ -602,6 +603,17 @@ final class WordUses {
 			ticked.add(rows.get(i));
 		}
 		WordPlaces.Function in = listed.function();
+		if (in != null && renamesParameter(known, in, word, file, ticked)) {
+			// Its description goes with it.
+			List<Integer> named = FunctionDoc.named(texts.get(file),
+					in.from(), word);
+			for (WordPlaces.Place place : rows) {
+				if (place.comment() && place.file().equals(file) &&
+						named.contains(place.start())) {
+					ticked.add(place);
+				}
+			}
+		}
 		List<WordPlaces.Function> held = in == null ? null
 				: functions(known, null, ticked, file);
 		if (held != null && held.isEmpty()) {
@@ -613,6 +625,27 @@ final class WordUses {
 				: means.isEmpty() ? null : means, ticked,
 				uses != null ? uses.refused() : null), texts, held,
 				connected);
+	}
+
+	// Not a local of the same name.
+	private static boolean renamesParameter(@NonNull Knowledge known,
+			@NonNull WordPlaces.Function in, @NonNull String word,
+			@NonNull String file, @NonNull Set<WordPlaces.Place> ticked) {
+		int declared = -1;
+		for (Knowledge.Symbol symbol : known.symbols()) {
+			if (symbol.from() == in.from() && symbol.to() == in.to()) {
+				for (Knowledge.Symbol part : symbol.parts()) {
+					declared = part.name().equals(word) ? part.start()
+							: declared;
+				}
+			}
+		}
+		for (WordPlaces.Place place : ticked) {
+			if (place.start() == declared && place.file().equals(file)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// What OneText tells of places of text, as a build tells it of its

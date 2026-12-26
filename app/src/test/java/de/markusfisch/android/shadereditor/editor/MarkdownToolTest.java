@@ -11,6 +11,8 @@ public class MarkdownToolTest {
 	@Test
 	public void headingGoesOnAndOff() {
 		assertApply(MarkdownTool.HEADING, "Use |it", "## Use |it");
+		assertApply(MarkdownTool.HEADING, "- a\n- o|ne", "- a\n## o|ne");
+		assertApply(MarkdownTool.HEADING, "  1. |", "## |");
 		assertApply(MarkdownTool.HEADING, "## Use |it", "Use |it");
 		assertApply(MarkdownTool.HEADING, "# Us|e", "Us|e");
 		assertApply(MarkdownTool.HEADING, "a\n\n|", "a\n\n## |");

@@ -34,6 +34,14 @@ public class MainMenuManager {
 
 		void onFind();
 
+		/**
+		 * What describing the function the caret is in is called: a text's
+		 * id, 0 for in none.
+		 */
+		int describes();
+
+		void onDescribe();
+
 		/** Whether there are declarations to go to. */
 		boolean canGoTo();
 
