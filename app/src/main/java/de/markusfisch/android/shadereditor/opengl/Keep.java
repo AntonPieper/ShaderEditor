@@ -46,12 +46,13 @@ public final class Keep {
 		@Nullable
 		Map<String, KeptStore.Value> write(
 				@NonNull Map<String, KeptStore.Value> values,
-				@NonNull KeptStore.Bytes bytes) throws IOException;
+				@NonNull KeptStore.Bytes bytes,
+				@NonNull KeptStore.Since since) throws IOException;
 
-		// See KeptStore.setAside().
-		void setAside(boolean again) throws IOException;
+		// See KeptStore.leave() and undo().
+		void leave(boolean again) throws IOException;
 
-		void back() throws IOException;
+		void undo() throws IOException;
 
 		// See KeptStore, for a shader that has states.
 		default List<KeptStore.State> states() throws IOException {
@@ -121,8 +122,13 @@ public final class Keep {
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
 	}
 
-	// What a Restart is still to put aside, the first one or one after it.
-	private enum Aside {
+	// The clock on the wall.
+	interface Clock {
+		long millis();
+	}
+
+	// What a Restart is still to leave, the first one or one after it.
+	private enum Leaving {
 		NOTHING, FIRST, AGAIN
 	}
 
@@ -156,6 +162,16 @@ public final class Keep {
 
 	@NonNull
 	private final Storage storage;
+	@NonNull
+	private final Clock clock;
+	// For the earlier pictures (KeptStore.Since): the last look, whether it
+	// found all as before, what changed since the last write, how long the
+	// one before stood, and when a hand first came. On DISK only, but still.
+	private long lookedAt;
+	private long changedFor;
+	private long stoodUntil;
+	private volatile boolean still = true;
+	private volatile long handAt;
 	// What is kept, the one that changed last at the end; null until it was
 	// read, and where it could not be: it is not written over then, and not
 	// read again, as the shader started without it.
@@ -172,8 +188,8 @@ public final class Keep {
 	private boolean unwritten;
 	// Until that is done nothing is written over it. On DISK only.
 	@NonNull
-	private Aside aside = Aside.NOTHING;
-	// What aside in the storage would have, had it been written: only here,
+	private Leaving leaving = Leaving.NOTHING;
+	// What the storage would hold as left, had it been written: only here,
 	// until Undo or another Restart. On DISK only.
 	@Nullable
 	private Unwritten lost;
@@ -196,7 +212,7 @@ public final class Keep {
 	private int restarting;
 	// The turn() the last of them was asked in.
 	private int restartingTurn;
-	// Whether what went aside is from a Restart of this run of the app.
+	// Whether what was left is from a Restart of this run of the app.
 	private boolean undoable;
 	@Nullable
 	private Said problem;
@@ -208,7 +224,12 @@ public final class Keep {
 	private volatile long pause = SHORTEST_NS;
 
 	public Keep(@NonNull Storage storage) {
+		this(storage, System::currentTimeMillis);
+	}
+
+	Keep(@NonNull Storage storage, @NonNull Clock clock) {
 		this.storage = storage;
+		this.clock = clock;
 	}
 
 	static void later(@NonNull Runnable work) {
@@ -424,6 +445,32 @@ public final class Keep {
 		});
 	}
 
+	// Of a look that found the picture changed, or as before: the seconds it
+	// changed count no longer than the pause to a look, and what stood until
+	// the change is told with the next write.
+	private void looked(boolean changed) {
+		long now = clock.millis();
+		if (changed) {
+			long most = still ? SHORTEST_NS : LONGEST_NS;
+			changedFor += lookedAt == 0 ? SHORTEST_NS / 1000000
+					: Math.max(0, Math.min(now - lookedAt, most / 1000000));
+			if (stoodUntil == 0 && still) {
+				stoodUntil = now;
+			}
+		}
+		still = !changed;
+		lookedAt = now;
+	}
+
+	// Another picture than the one looked at last is about to run.
+	private void forgetPace() {
+		lookedAt = 0;
+		changedFor = 0;
+		stoodUntil = 0;
+		still = true;
+		handAt = 0;
+	}
+
 	private void compare(@NonNull Map<String, byte[]> all) {
 		boolean stored;
 		var now = new HashMap<String, KeptStore.Value>();
@@ -448,6 +495,7 @@ public final class Keep {
 				}
 			}
 			held.keySet().retainAll(values.values());
+			looked(changed);
 			running = names;
 			unwritten |= changed;
 			changing = unwritten;
@@ -460,9 +508,9 @@ public final class Keep {
 		}
 	}
 
-	// GL thread. Restart: all that is kept goes aside, with what the look
+	// GL thread. Restart: all that is kept is left, with what the look
 	// just taken found, and nothing is kept of a look begun before. again:
-	// what the Restart before put aside stays there, if it did. False where
+	// what the Restart before left stays marked, if it did. False where
 	// there is nothing to undo.
 	synchronized boolean restart(boolean again) {
 		return restart(again, turn);
@@ -507,9 +555,10 @@ public final class Keep {
 				}
 				held.clear();
 				pause = SHORTEST_NS;
+				forgetPace();
 				// One that is still to be done has the painting.
-				aside = aside == Aside.FIRST || !stays
-						? Aside.FIRST : Aside.AGAIN;
+				leaving = leaving == Leaving.FIRST || !stays
+						? Leaving.FIRST : Leaving.AGAIN;
 				unwritten = values != null;
 			}
 			write();
@@ -518,10 +567,10 @@ public final class Keep {
 		return true;
 	}
 
-	// GL thread. Undo of the last restart(): what went aside is kept again,
+	// GL thread. Undo of the last restart(): what was left is kept again,
 	// in place of what was found since. Waits for the storage. False where
 	// that cannot be done, and what runs is kept as before.
-	boolean back() {
+	boolean undo() {
 		int of;
 		synchronized (this) {
 			of = turn;
@@ -543,19 +592,19 @@ public final class Keep {
 	}
 
 	private boolean bringBack() {
-		// Else it never went.
-		if (aside != Aside.FIRST) {
+		// Else it never was.
+		if (leaving != Leaving.FIRST) {
 			try {
-				storage.back();
+				storage.undo();
 			} catch (IOException e) {
-				// Nothing went aside where nothing was ever written.
+				// Nothing was left where nothing was ever written.
 				if (lost == null) {
 					set(Said.of(Said.Kind.KEEP_NOT_WRITTEN));
 					return false;
 				}
 			}
 		}
-		aside = Aside.NOTHING;
+		leaving = Leaving.NOTHING;
 		var lost = this.lost;
 		this.lost = null;
 		synchronized (this) {
@@ -569,6 +618,7 @@ public final class Keep {
 				held.putAll(lost.held);
 			}
 			pause = SHORTEST_NS;
+			forgetPace();
 		}
 		if (lost != null) {
 			// Undo does not wait for that.
@@ -599,12 +649,26 @@ public final class Keep {
 		Map<String, KeptStore.Value> written = null;
 		boolean failed = false;
 		try {
-			if (aside != Aside.NOTHING) {
-				storage.setAside(aside == Aside.AGAIN);
-				aside = Aside.NOTHING;
+			if (leaving != Leaving.NOTHING) {
+				storage.leave(leaving == Leaving.AGAIN);
+				leaving = Leaving.NOTHING;
 			}
 			// Nothing kept is no list.
-			written = all.isEmpty() ? all : storage.write(all, bytes::get);
+			if (all.isEmpty()) {
+				written = all;
+			} else {
+				long hand = handAt;
+				written = storage.write(all, bytes::get, new KeptStore.Since(
+						clock.millis(), changedFor, stoodUntil, hand));
+				if (written != null) {
+					changedFor = 0;
+					stoodUntil = 0;
+					// One that came meanwhile is for the next.
+					if (handAt == hand) {
+						handAt = 0;
+					}
+				}
+			}
 		} catch (IOException e) {
 			failed = true;
 		}
@@ -752,6 +816,13 @@ public final class Keep {
 			untouched = true;
 		} catch (IOException e) {
 			// The next New makes another state.
+		}
+	}
+
+	// Any thread: something came in from a hand (Change.fromHand()).
+	public void hand() {
+		if (handAt == 0) {
+			handAt = clock.millis();
 		}
 	}
 
@@ -943,13 +1014,14 @@ public final class Keep {
 			unread = !known;
 			changing = false;
 			pause = SHORTEST_NS;
+			forgetPace();
 			// What was left unwritten is still to be told.
 			problem = !known ? Said.of(Said.Kind.KEEP_NOT_READ)
 					: left.isEmpty() ? null
 					: Said.of(Said.Kind.KEEP_NOT_WRITTEN);
 			++turn;
 		}
-		aside = Aside.NOTHING;
+		leaving = Leaving.NOTHING;
 		lost = null;
 		onProblem.run();
 		read(List.of());

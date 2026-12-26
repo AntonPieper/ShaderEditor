@@ -17,10 +17,18 @@ enum Change {
 	CLOCK_SECOND,
 	TOUCH,
 	OFFSET,
+	// When a sensor that a hand moves in front of says so, as TOLD.
+	SENSED,
 	// When its source calls UniformSources.changed().
 	TOLD,
 	// With new targets, a new build or Restart only, which draw anyway.
 	BUILD;
+
+	// Whether it comes in from a hand: where one stopped is where nothing of
+	// this came for long.
+	boolean fromHand() {
+		return this == TOUCH || this == OFFSET || this == SENSED;
+	}
 
 	static final long NEVER = Long.MAX_VALUE;
 

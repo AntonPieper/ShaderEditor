@@ -36,8 +36,8 @@ public class ChangeTest {
 			Change.TOUCH, Set.of("touch", "touchStart", "mouse",
 					"pointerCount", "pointers"),
 			Change.OFFSET, Set.of("offset"),
-			Change.TOLD, Set.of("light", "pressure", "proximity",
-					"nightMode", "notificationCount", "screenTurn", "battery",
+			Change.SENSED, Set.of("light", "pressure", "proximity"),
+			Change.TOLD, Set.of("nightMode", "notificationCount", "screenTurn", "battery",
 					"powerConnected"),
 			Change.BUILD, Set.of("resolution", "level", "soundRate",
 					"startRandom", "screen", "wallpaper"));

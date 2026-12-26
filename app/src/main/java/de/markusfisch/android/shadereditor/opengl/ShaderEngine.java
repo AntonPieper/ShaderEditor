@@ -81,7 +81,8 @@ public final class ShaderEngine {
 		}
 
 		// Called on the GL thread once a Restart was made: whether what the
-		// shader kept (keep=yes) is aside, and undoRestart() brings it back.
+		// shader kept (keep=yes) is an earlier picture, and undoRestart() brings
+		// it back.
 		default void onRestarted(boolean undoable) {
 		}
 	}
@@ -464,6 +465,7 @@ public final class ShaderEngine {
 		look = new KeepLook(device);
 		sources = new UniformSources(host);
 		sources.setOnChange(() -> changed(Change.TOLD));
+		sources.setOnSensed(() -> changed(Change.SENSED));
 		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
 				this::requestRender, why -> {
@@ -815,7 +817,7 @@ public final class ShaderEngine {
 		requestRender();
 	}
 
-	// Any thread. What the last Restart put aside is kept again, and the
+	// Any thread. What the last Restart left is kept again, and the
 	// shader starts with it, as when it is opened; see onKeptAside().
 	public void undoRestart() {
 		undoAsked.set(true);
@@ -1388,7 +1390,7 @@ public final class ShaderEngine {
 	// it in a Drawn.
 	private void undoRestart(@NonNull PlanRuntime build, long now) {
 		if (undoAsked.getAndSet(false) && build.keep() != null &&
-				build.keep().back()) {
+				build.keep().undo()) {
 			startAnew(build, now);
 		}
 	}
@@ -1601,6 +1603,10 @@ public final class ShaderEngine {
 	// Any thread. Paused, the next frame played has the new value.
 	private void changed(@NonNull Change change) {
 		stirred = true;
+		var keep = keeping;
+		if (keep != null && change.fromHand() && reads.contains(change)) {
+			keep.hand();
+		}
 		var pacer = this.pacer;
 		if (pacer != null && !paused && rests() && reads.contains(change)) {
 			forTimes = false;

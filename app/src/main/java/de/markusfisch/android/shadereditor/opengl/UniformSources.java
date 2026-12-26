@@ -32,6 +32,8 @@ final class UniformSources {
 	private CameraSource.Binding cameraBinding;
 	@Nullable
 	private volatile Runnable onChange;
+	@Nullable
+	private volatile Runnable onSensed;
 	// The motion sensors, which rest while the host draws on demand.
 	private final ArrayList<AbstractListener> motion = new ArrayList<>();
 	// The microphone, which rests then too, and while the picture is paused,
@@ -150,6 +152,12 @@ final class UniformSources {
 
 	void setOnChange(@Nullable Runnable onChange) {
 		this.onChange = onChange;
+	}
+
+	// For what changes of a sensor a hand moves in front of; else as
+	// onChange.
+	void setOnSensed(@Nullable Runnable onSensed) {
+		this.onSensed = onSensed;
 	}
 
 	// A source of motion tells its listener, which then rests and wakes
@@ -287,6 +295,15 @@ final class UniformSources {
 		var told = onChange;
 		if (told != null) {
 			told.run();
+		}
+	}
+
+	void sensed() {
+		var told = onSensed;
+		if (told != null) {
+			told.run();
+		} else {
+			changed();
 		}
 	}
 

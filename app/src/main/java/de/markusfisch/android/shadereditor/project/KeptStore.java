@@ -31,8 +31,8 @@ import java.util.zip.ZipException;
  * can have several states, each a number and a list of its own, "list" for
  * the first and "list-2" on, replaced in one rename once all it names is
  * whole, so that all in it is of one frame. Which one runs is in "now", also
- * replaced in one rename. Beside a list there can be "aside", what was kept
- * before Restart, "name" and "shot", its picture, and "deleted", what a
+ * replaced in one rename. Beside a list there can be "earlier", its earlier
+ * pictures (Earlier), "name" and "shot", its picture, and "deleted", what a
  * deleted list was until nobody can undo that. The list says of what kind
  * each entry is: named values and the clocks can be more kinds. The bytes
  * lie beside the lists, each in a file named by its content, written before
@@ -56,6 +56,19 @@ public final class KeptStore implements PictureStore.Follower {
 	public record State(int number, String name, long written) {
 	}
 
+	/**
+	 * What happened since the write before, for the earlier pictures: at now
+	 * (the clock on the wall, which may have been set back), the picture
+	 * changed for run milliseconds, the one before stood until stoodUntil
+	 * (0: it was still changing), and handAt is when something first came in
+	 * from a hand (0: nothing).
+	 */
+	public record Since(long now, long run, long stoodUntil, long handAt) {
+		public static Since nothing() {
+			return new Since(System.currentTimeMillis(), 0, 0, 0);
+		}
+	}
+
 	/** damaged: whether the list was there and could not be read. */
 	public record Kept(Map<String, Value> values, boolean damaged) {
 	}
@@ -68,19 +81,17 @@ public final class KeptStore implements PictureStore.Follower {
 
 	static final String FOLDER = "kept";
 	private static final String LIST = "list";
-	private static final String ASIDE = "aside";
+	private static final String EARLIER = "earlier";
 	private static final String NAME = "name";
 	private static final String SHOT = "shot";
 	private static final String DELETED = "deleted";
 	private static final String NOW = "now";
 	// There while nobody has touched the state since it was begun.
 	private static final String NEW = "new";
-	// What all states have in common, and what of it went aside.
+	// What all states have in common.
 	private static final String COMMON = "shared";
-	private static final String COMMON_ASIDE = "aside-shared";
-	// Those that name bytes.
-	private static final String[] LISTS =
-			{LIST, ASIDE, DELETED, COMMON, COMMON_ASIDE};
+	// Those that name bytes, beside EARLIER.
+	private static final String[] LISTS = {LIST, DELETED, COMMON};
 	/** How a name ends that all states of a shader share. */
 	public static final String SHARED = "\nshared";
 	// The only kind of entry there is.
@@ -256,7 +267,7 @@ public final class KeptStore implements PictureStore.Follower {
 					states(shader).size() > 1) {
 				throw unwritable();
 			}
-			for (String kind : new String[]{LIST, ASIDE, NAME, SHOT, NEW}) {
+			for (String kind : new String[]{LIST, EARLIER, NAME, SHOT, NEW}) {
 				StateFile.remove(new File(place, file(kind, number)));
 			}
 			clean(place);
@@ -328,6 +339,12 @@ public final class KeptStore implements PictureStore.Follower {
 	 */
 	public Map<String, Value> write(Open shader,
 			Map<String, Value> values, Bytes bytes) throws IOException {
+		return write(shader, values, bytes, Since.nothing());
+	}
+
+	/** since: what the earlier pictures are to say of the one before. */
+	public Map<String, Value> write(Open shader, Map<String, Value> values,
+			Bytes bytes, Since since) throws IOException {
 		synchronized (store.lock()) {
 			File place = make(shader);
 			if (place == null) {
@@ -338,7 +355,8 @@ public final class KeptStore implements PictureStore.Follower {
 			if (!common.isEmpty() || new File(place, COMMON).isFile()) {
 				common = write(place, COMMON, common, bytes);
 			}
-			common.putAll(write(place, running(place), values, bytes));
+			common.putAll(write(place, file(LIST, running(place)),
+					part(values, false), bytes, since, running(place)));
 			return common;
 		}
 	}
@@ -369,11 +387,20 @@ public final class KeptStore implements PictureStore.Follower {
 
 	private static Map<String, Value> write(File place, int number,
 			Map<String, Value> values, Bytes bytes) throws IOException {
-		return write(place, file(LIST, number), part(values, false), bytes);
+		return write(place, file(LIST, number), part(values, false), bytes,
+				Since.nothing(), number);
 	}
 
 	private static Map<String, Value> write(File place, String list,
 			Map<String, Value> values, Bytes bytes) throws IOException {
+		return write(place, list, values, bytes, null, 0);
+	}
+
+	// since: null where no earlier picture is kept of the list, as of what is
+	// shared.
+	private static Map<String, Value> write(File place, String list,
+			Map<String, Value> values, Bytes bytes, Since since,
+			int number) throws IOException {
 		Map<String, Value> whole = new LinkedHashMap<>();
 		for (Map.Entry<String, Value> entry : values.entrySet()) {
 			Value value = entry.getValue();
@@ -393,18 +420,78 @@ public final class KeptStore implements PictureStore.Follower {
 			}
 			whole.put(entry.getKey(), value);
 		}
+		if (since != null) {
+			remember(place, number, whole, since);
+		}
 		list(place, list, whole);
 		clean(place);
 		return whole;
 	}
 
+	// What the list of number held and whole does not stays as an earlier
+	// picture. One that cannot be written is given up: what runs matters more.
+	private static void remember(File place, int number,
+			Map<String, Value> whole, Since since) throws IOException {
+		// The first write of a list replaces nothing.
+		if (!new File(place, file(LIST, number)).isFile()) {
+			return;
+		}
+		Kept before = read(place, file(LIST, number));
+		if (before.values().equals(whole)) {
+			return;
+		}
+		File file = new File(place, file(EARLIER, number));
+		Earlier earlier = Earlier.read(file);
+		if (earlier.when == 0) {
+			earlier.when = new File(place, file(LIST, number)).lastModified();
+		}
+		earlier.replaced(before.values(), !before.values().isEmpty() &&
+				!whole.values().containsAll(before.values().values()), since);
+		thin(place, earlier, whole, since.now());
+		StateFile.replace(file, earlier.serialize());
+	}
+
+	private static void thin(File place, Earlier earlier,
+			Map<String, Value> current, long now) {
+		earlier.thin(current, now,
+				value -> new File(place, value.content).length());
+	}
+
+	/** An earlier picture of the state that runs. */
+	public record Picture(int id, long when, long stood, boolean left,
+			Map<String, Value> values) {
+	}
+
+	/** The earlier pictures of the state that runs, the newest first. */
+	public List<Picture> earlier(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			return place != null ? pictures(Earlier.read(new File(place,
+					file(EARLIER, running(place)))),
+					System.currentTimeMillis()) : new ArrayList<>();
+		}
+	}
+
+	static List<Picture> pictures(Earlier earlier, long now) {
+		List<Picture> pictures = new ArrayList<>();
+		for (int i = earlier.shots.size() - 1; i >= 0; --i) {
+			var shot = earlier.shots.get(i);
+			Map<String, Value> values = new LinkedHashMap<>(shot.values);
+			if (shot.common != null) {
+				values.putAll(shot.common);
+			}
+			pictures.add(new Picture(shot.id, shot.when, shot.stoodAt(now),
+					shot.left, values));
+		}
+		return pictures;
+	}
+
 	/**
-	 * What the state that runs keeps is what was kept before its Restart, in
-	 * place of what was so far, and nothing is kept of it now. again: a
-	 * Restart while the one before can be undone: what that put aside stays,
-	 * and what is kept since goes.
+	 * Restart: what the state that runs keeps stays as the picture that was
+	 * left, and nothing is kept of it now. again: a Restart while the one
+	 * before can be undone, so that one stays marked.
 	 */
-	public void setAside(Open shader, boolean again) throws IOException {
+	public void leave(Open shader, boolean again) throws IOException {
 		synchronized (store.lock()) {
 			File place = store.enter() == null ? stored(shader) : null;
 			if (place == null) {
@@ -413,51 +500,83 @@ public final class KeptStore implements PictureStore.Follower {
 			int running = running(place);
 			File list = new File(place, file(LIST, running));
 			File common = new File(place, COMMON);
-			if (!list.isFile()) {
-				if (!common.isFile()) {
-					return;
-				}
-				// A state just begun has only what is shared.
-				list(place, list.getName(), new LinkedHashMap<>());
+			if (!list.isFile() && !common.isFile()) {
+				return;
 			}
-			File aside = new File(place, file(ASIDE, running));
-			boolean stays = again && aside.isFile();
-			File commonAside = new File(place, COMMON_ASIDE);
-			if (common.isFile()) {
-				if (!(stays ? common.delete() : common.renameTo(commonAside))) {
-					throw unwritable();
-				}
-			} else if (!stays && !StateFile.remove(commonAside)) {
-				throw unwritable();
+			File file = new File(place, file(EARLIER, running));
+			Earlier earlier = Earlier.read(file);
+			long now = System.currentTimeMillis();
+			boolean marked = !again || earlier.left() == null;
+			Map<String, Value> values = read(place, list.getName()).values();
+			if (marked || !values.isEmpty()) {
+				earlier.add(values,
+						marked ? read(place, COMMON).values() : null,
+						now, 0, 0, marked);
 			}
-			// In one rename: it is one or the other.
-			if (!(stays ? list.delete() : list.renameTo(aside))) {
+			earlier.when = now;
+			earlier.took = false;
+			thin(place, earlier, new LinkedHashMap<>(), now);
+			if (!StateFile.replace(file, earlier.serialize()) ||
+					!StateFile.remove(list) || !StateFile.remove(common)) {
 				throw unwritable();
 			}
 			clean(place);
 		}
 	}
 
-	/** Undo: what went aside is kept again, in place of what is now. */
-	public void back(Open shader) throws IOException {
+	/** Undo of leave(): goes back to the picture that was left. */
+	public void undo(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			var left = place == null ? null : Earlier.read(new File(place,
+					file(EARLIER, running(place)))).left();
+			if (left == null) {
+				throw unwritable();
+			}
+			goBack(shader, left.id);
+		}
+	}
+
+	/**
+	 * The state that runs keeps the earlier picture id again. What it kept
+	 * until then stays, marked as the one that was left. Each step leaves all
+	 * of both on the storage.
+	 */
+	public void goBack(Open shader, int id) throws IOException {
 		synchronized (store.lock()) {
 			File place = store.enter() == null ? stored(shader) : null;
 			if (place == null) {
 				throw unwritable();
 			}
 			int running = running(place);
-			File aside = new File(place, file(ASIDE, running));
-			if (!aside.isFile()) {
+			File file = new File(place, file(EARLIER, running));
+			Earlier earlier = Earlier.read(file);
+			var target = earlier.shot(id);
+			if (target == null) {
 				throw unwritable();
+			}
+			File list = new File(place, file(LIST, running));
+			long now = System.currentTimeMillis();
+			if (list.isFile()) {
+				earlier.add(read(place, list.getName()).values(),
+						target.common != null ? read(place, COMMON).values()
+								: null, now, 0, 0, true);
+				if (!StateFile.replace(file, earlier.serialize())) {
+					throw unwritable();
+				}
 			}
 			File common = new File(place, COMMON);
-			File commonAside = new File(place, COMMON_ASIDE);
-			// Where there was none before, there is none again.
-			if (commonAside.isFile() ? !commonAside.renameTo(common)
-					: !StateFile.remove(common)) {
+			if (target.common != null && !(target.common.isEmpty()
+					? StateFile.remove(common) : StateFile.replace(common,
+					serialize(target.common)))) {
 				throw unwritable();
 			}
-			if (!aside.renameTo(new File(place, file(LIST, running)))) {
+			list(place, list.getName(), target.values);
+			earlier.shots.remove(earlier.shot(id));
+			earlier.when = now;
+			earlier.took = false;
+			thin(place, earlier, target.values, now);
+			if (!StateFile.replace(file, earlier.serialize())) {
 				throw unwritable();
 			}
 			clean(place);
@@ -510,7 +629,7 @@ public final class KeptStore implements PictureStore.Follower {
 	private static int next(File place) throws IOException {
 		int last = running(place);
 		for (File file : files(place)) {
-			for (String kind : new String[]{LIST, ASIDE, DELETED, NAME, SHOT}) {
+			for (String kind : new String[]{LIST, EARLIER, DELETED, NAME, SHOT}) {
 				last = Math.max(last, number(file.getName(), kind));
 			}
 		}
@@ -520,7 +639,7 @@ public final class KeptStore implements PictureStore.Follower {
 	/**
 	 * number runs from now on; one that has no list starts anew. What runs
 	 * until then has to be written: its list stays, empty if there was
-	 * none, and no Restart of it can be undone.
+	 * none.
 	 */
 	public void run(Open shader, int number) throws IOException {
 		synchronized (store.lock()) {
@@ -540,8 +659,6 @@ public final class KeptStore implements PictureStore.Follower {
 					.getBytes(StandardCharsets.US_ASCII))) {
 				throw unwritable();
 			}
-			StateFile.remove(new File(place, file(ASIDE, before)));
-			StateFile.remove(new File(place, COMMON_ASIDE));
 			clean(place);
 		}
 	}
@@ -614,7 +731,7 @@ public final class KeptStore implements PictureStore.Follower {
 		for (File file : files(place)) {
 			int number = number(file.getName(), DELETED);
 			if (number > 0) {
-				for (String kind : new String[]{DELETED, ASIDE, NAME, SHOT, NEW}) {
+				for (String kind : new String[]{DELETED, EARLIER, NAME, SHOT, NEW}) {
 					StateFile.remove(new File(place, file(kind, number)));
 				}
 			}
@@ -903,15 +1020,19 @@ public final class KeptStore implements PictureStore.Follower {
 		Set<String> named = new HashSet<>();
 		File[] files = files(place);
 		for (File file : files) {
-			if (isList(file.getName())) {
-				try {
-					for (Value value : read(place, file.getName()).values
-							.values()) {
-						named.add(value.content);
+			try {
+				if (isList(file.getName())) {
+					name(named, read(place, file.getName()).values);
+				} else if (number(file.getName(), EARLIER) > 0) {
+					for (var shot : Earlier.read(file).shots) {
+						name(named, shot.values);
+						if (shot.common != null) {
+							name(named, shot.common);
+						}
 					}
-				} catch (IOException e) {
-					return;
 				}
+			} catch (IOException e) {
+				return;
 			}
 		}
 		for (File file : files) {
@@ -919,6 +1040,12 @@ public final class KeptStore implements PictureStore.Follower {
 					!named.contains(file.getName())) {
 				file.delete();
 			}
+		}
+	}
+
+	private static void name(Set<String> named, Map<String, Value> values) {
+		for (Value value : values.values()) {
+			named.add(value.content);
 		}
 	}
 
@@ -975,7 +1102,10 @@ public final class KeptStore implements PictureStore.Follower {
 			try {
 				for (File file : files(place)) {
 					String list = file.getName();
-					if (!isList(list)) {
+					if (number(list, EARLIER) > 0) {
+						follow(file, move);
+						continue;
+					} else if (!isList(list)) {
 						continue;
 					}
 					Kept kept = read(place, list);
@@ -990,5 +1120,31 @@ public final class KeptStore implements PictureStore.Follower {
 			}
 		}
 		return followed;
+	}
+
+	private static void follow(File file, Journal.Move move)
+			throws IOException {
+		Earlier earlier = Earlier.read(file);
+		boolean changed = false;
+		for (var shot : earlier.shots) {
+			changed |= follow(shot.values, move);
+			if (shot.common != null) {
+				changed |= follow(shot.common, move);
+			}
+		}
+		if (changed && !StateFile.replace(file, earlier.serialize())) {
+			throw unwritable();
+		}
+	}
+
+	private static boolean follow(Map<String, Value> values,
+			Journal.Move move) {
+		var renamed = renamed(values, move.from(), move.to());
+		if (renamed.keySet().equals(values.keySet())) {
+			return false;
+		}
+		values.clear();
+		values.putAll(renamed);
+		return true;
 	}
 }
