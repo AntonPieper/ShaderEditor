@@ -565,9 +565,60 @@ public class SoundMakerTest {
 		assertEquals(device.sample(at), device.sample(at - 1));
 	}
 
+	// The loudspeaker takes nothing between the turns, so the second would
+	// make the block anew in which the first fades in.
+	@Test
+	public void twoTurnsRightAfterEachOtherMakeNoStep() {
+		String name = hear("uniform float time;");
+		device.read.acquireUninterruptibly(48000 / BLOCK);
+		turn.accept(.25);
+		int first = drawnWith(name, .25f, 0);
+		int block = device.sample(first) / BLOCK;
+		// The one after it, too.
+		drawnWith(name, .25f, first + 1);
+		turn.accept(0.);
+		drawnWith(name, 0f, first + 2);
+		host.take.release(block + 10);
+		assertNoStepUpTo(block + 2);
+	}
+
+	// The first draw from the one at on that has value.
+	private int drawnWith(String name, float value, int at) {
+		while (at >= device.blocks.size() || device.blocks.get(at).uniforms()
+				.get(name)[0] != value) {
+			if (at < device.blocks.size()) {
+				++at;
+			} else {
+				device.read.acquireUninterruptibly();
+			}
+		}
+		return at;
+	}
+
 	// Turns a control of a heard sound that reads what reads declares;
 	// returns the first draw with the new value.
 	private int turned(String... reads) {
+		String name = hear(reads);
+		until(10);
+		int made = device.blocks.size();
+		turn.accept(.25);
+		host.take.release();
+		int at = made;
+		while (at >= device.blocks.size() ||
+				device.blocks.get(at).uniforms().get(name)[0] != .25f) {
+			if (at < device.blocks.size()) {
+				++at;
+			} else {
+				host.take.release();
+				device.read.acquireUninterruptibly();
+			}
+		}
+		return at;
+	}
+
+	// Lets a sound out that reads what reads declares and is as loud as its
+	// control, which turn sets; returns the uniform of that.
+	private String hear(String... reads) {
 		var song = new ArrayList<>(List.of(reads));
 		song.add("#pragma se control min=0 max=1");
 		song.add("const float LOUD = 0.5;");
@@ -584,23 +635,15 @@ public class SoundMakerTest {
 		sound.show(new PlanShader(open.preparation(), 1f, "fix",
 				open.build().tunings(), null), true);
 		sound.setAudible(true);
-		until(10);
-		int made = device.blocks.size();
-		assertTrue(open.build().set(key, new double[]{.25}));
-		sound.applyTuning();
-		host.take.release();
-		int at = made;
-		while (at >= device.blocks.size() ||
-				device.blocks.get(at).uniforms().get(name)[0] != .25f) {
-			if (at < device.blocks.size()) {
-				++at;
-			} else {
-				host.take.release();
-				device.read.acquireUninterruptibly();
-			}
-		}
-		return at;
+		turn = value -> {
+			assertTrue(open.build().set(key, new double[]{value}));
+			sound.applyTuning();
+		};
+		return name;
 	}
+
+	// Sets the control of what hear() lets out.
+	private Consumer<Double> turn;
 
 	private void assertNoStepUpTo(int block) {
 		host.began.acquireUninterruptibly(block + 3);
