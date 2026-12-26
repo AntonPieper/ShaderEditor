@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
@@ -35,6 +36,12 @@ public final class LibraryAdding {
 	private static final String OFFICIAL = "shadereditor/";
 	// A folder in lib/ while it is written; hidden, so no list shows it.
 	private static final String ADDING = ".adding-";
+	// A function declared at the start of a line, where no body is around it:
+	// its head, type and name.
+	private static final Pattern DECLARED = Pattern.compile(
+			"(?m)^((?:(?:lowp|mediump|highp)\\s+)?" +
+			"(void|float|u?int|bool|[biu]?vec[234]|mat[234](?:x[234])?)\\s+" +
+			"(\\w+)\\s*\\([^(){};]*\\))\\s*;");
 	// What lies above a library's folder and goes along.
 	static final Pattern NOTICE = Pattern.compile(
 			"(?i)(licen[cs]e|notice|copying)([.-].*)?(?<!\\.(frag|glsl|vert))");
@@ -132,11 +139,19 @@ public final class LibraryAdding {
 	}
 
 	/**
-	 * What was done: whether files were copied, the paths to include, and
+	 * A function that include calls and leaves to its user, with the comment
+	 * on it and a body to begin from: without one no shader builds.
+	 */
+	public record Owed(String include, String name, String text) {
+	}
+
+	/**
+	 * What was done: whether files were copied, the paths to include, what
+	 * these leave to write, and
 	 * the entries that a manifest that was there before still has to get,
 	 * see {@link #named}.
 	 */
-	public record Added(boolean copied, List<String> includes,
+	public record Added(boolean copied, List<String> includes, List<Owed> owed,
 			ProjectPath manifest, Map<String, String> names,
 			Library.Copy copy, Map<ProjectPath, byte[]> written) {
 		public boolean wrote(ProjectPath path) {
@@ -295,9 +310,10 @@ public final class LibraryAdding {
 			if (text == null) {
 				continue;
 			}
+			// In 3.00, so that what only that has is told too.
 			Set<String> functions = new LinkedHashSet<>();
 			for (Knowledge.Symbol symbol : GlslKnowledge.outline(
-					ShaderTree.read(text), text, new int[0])) {
+					ShaderTree.readIn(text, 300), text, new int[0])) {
 				if (symbol.kind() == Knowledge.Kind.FUNCTION) {
 					functions.add(symbol.name());
 				}
@@ -446,6 +462,7 @@ public final class LibraryAdding {
 		Map<ProjectPath, byte[]> written = new LinkedHashMap<>();
 		Map<String, String> entries = new LinkedHashMap<>();
 		List<String> includes = new ArrayList<>();
+		List<Owed> owed = new ArrayList<>();
 		for (Found one : found(library, at)) {
 			String there = into.there(one.name());
 			String folder = there != null ? there : one.name();
@@ -483,10 +500,11 @@ public final class LibraryAdding {
 							" stayed as it is");
 				}
 				includes.add(folder + "/" + include);
+				owed.addAll(owed(one.files(), include, folder));
 			}
 		}
 		if (written.isEmpty() && entries.isEmpty()) {
-			return new Added(false, includes, at, Map.of(),
+			return new Added(false, includes, owed, at, Map.of(),
 					new Library.Copy(files, Map.of()), Map.of());
 		}
 		if (!files.offers(at.getFolder().isEmpty() ? null
@@ -500,7 +518,7 @@ public final class LibraryAdding {
 		}
 		boolean copied = !copies.isEmpty();
 		if (into.manifest() != null) {
-			return new Added(copied, includes, at, entries, made, written);
+			return new Added(copied, includes, owed, at, entries, made, written);
 		}
 		if (!marked || !entries.isEmpty()) {
 			byte[] bytes = named(marked ? "{}\n" : "{\"entry\": " +
@@ -513,7 +531,7 @@ public final class LibraryAdding {
 			made.wrote(at);
 			written.put(at, bytes);
 		}
-		return new Added(copied, includes, at, Map.of(), made, written);
+		return new Added(copied, includes, owed, at, Map.of(), made, written);
 	}
 
 	/**
@@ -977,6 +995,48 @@ public final class LibraryAdding {
 		int at = value.lastIndexOf('@');
 		return value.startsWith("../") || at < 0
 				? value : value.substring(0, at);
+	}
+
+	// What include, of files, declares and none of them defines.
+	private static List<Owed> owed(Map<String, byte[]> files, String include,
+			String folder) {
+		String text = include.endsWith(ShaderLanguage.INCLUDE)
+				? SourceText.decode(files.get(include)) : null;
+		List<Owed> owed = new ArrayList<>();
+		if (text == null) {
+			return owed;
+		}
+		// At the same offsets.
+		String code = PreprocessorScan.code(text);
+		Matcher declared = DECLARED.matcher(code);
+		while (declared.find()) {
+			String type = declared.group(2), name = declared.group(3);
+			Pattern defined = Pattern.compile("\\b" + name +
+					"\\s*\\([^(){};]*\\)\\s*\\{");
+			boolean open = true;
+			for (Map.Entry<String, byte[]> one : files.entrySet()) {
+				String other = one.getKey().endsWith(ShaderLanguage.INCLUDE)
+						? SourceText.decode(one.getValue()) : null;
+				open &= other == null || !defined.matcher(
+						PreprocessorScan.code(other)).find();
+			}
+			if (!open) {
+				continue;
+			}
+			// The comment right above it says what to write.
+			int from = declared.start(1);
+			while (from > 0) {
+				int line = text.lastIndexOf('\n', from - 2) + 1;
+				if (!text.substring(line, from).trim().startsWith("//")) {
+					break;
+				}
+				from = line;
+			}
+			owed.add(new Owed(folder + "/" + include, name, text.substring(
+					from, declared.end(1)) + " {\n" + (type.equals("void")
+					? "" : "\treturn " + type + "(0);\n") + "}"));
+		}
+		return owed;
 	}
 
 	// The file an include line is written for: name.glsl, else the first

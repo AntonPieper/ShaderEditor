@@ -61,7 +61,9 @@ public final class LibrarySheet {
 				R.layout.sheet_library, null);
 		((TextView) view.findViewById(R.id.library_name)).setText(name);
 		((TextView) view.findViewById(R.id.library_from)).setText(from);
-		set(view.findViewById(R.id.library_comment), look.comment());
+		// A sheet shows no code in other letters, so no marks of it.
+		set(view.findViewById(R.id.library_comment), look.comment() == null
+				? null : look.comment().replace("`", ""));
 		LibraryAdding.Home home = look.home();
 		moves(view, home, target);
 		if (home != null) {
@@ -147,6 +149,23 @@ public final class LibrarySheet {
 		});
 		dialog.show();
 		return dialog;
+	}
+
+	/** Puts demo into the sheet of show(), under who it is from. */
+	public static void demo(@NonNull BottomSheetDialog dialog,
+			@NonNull View demo) {
+		LinearLayout content = dialog.findViewById(R.id.library_content);
+		int at = content.indexOfChild(content.findViewById(
+				R.id.library_from)) + 1;
+		LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+				LinearLayout.LayoutParams.MATCH_PARENT,
+				LinearLayout.LayoutParams.WRAP_CONTENT);
+		params.topMargin = content.getResources().getDimensionPixelSize(
+				R.dimen.se_margin_screen);
+		params.setMarginStart(content.getResources().getDimensionPixelSize(
+				R.dimen.se_margin_sheet));
+		params.setMarginEnd(params.getMarginStart());
+		content.addView(demo, at, params);
 	}
 
 	/**

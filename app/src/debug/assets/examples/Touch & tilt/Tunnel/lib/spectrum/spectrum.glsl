@@ -1,4 +1,7 @@
-// How loud each tone of a sound is, and when it beats.
+// How loud each tone of a sound is, and when it beats. To see it, tick
+// notes.frag too and draw texture2D(notes, vec2(x, 0.5)).g, the loudness from
+// low (x = 0) to high (x = 1). With #version 300 es it is texture(...), and
+// the functions of this file work only there.
 //
 // You need no theory: a pass of this library listens, and your shader reads
 // a row of pixels. Read what you need:
@@ -36,6 +39,9 @@
 
 #ifndef LIB_SPECTRUM_GLSL
 #define LIB_SPECTRUM_GLSL
+
+// An older shader builds with this in it, but has none of it.
+#if __VERSION__ >= 300
 
 const int FFT_SIZE = 2048; // samples, and pixels of fft.frag
 const int FFT_LATER = 32; // samples between the two looks at a tone
@@ -164,4 +170,5 @@ vec4 beatOf(sampler2D notes, sampler2D before, int x, float timeDelta) {
 		beat ? 1.0 : was.g * exp(-timeDelta / 0.18), peak, mod(was.a + float(beat), 1024.0));
 }
 
+#endif
 #endif

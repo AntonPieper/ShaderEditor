@@ -26,9 +26,11 @@ public final class BundledVersions {
 					MIT + "a130c1d26fcfd950 745bb22620810dc3 " +
 					"0b24aa4398b43f50 776d4e09d1ca15f5"}),
 			Map.entry("fft", new String[]{
-					MIT + "9d144f3b978dcc31"}),
+					MIT + "9d144f3b978dcc31",
+					MIT + "8d79f776d8e5b7be"}),
 			Map.entry("glow", new String[]{
-					MIT + "8cc673c499af0ffe cae79246b54930c9"}),
+					MIT + "8cc673c499af0ffe cae79246b54930c9 " +
+					"cf4a181c1e1f62bd"}),
 			Map.entry("march", new String[]{
 					MIT + "95d60b9b39254c2d"}),
 			Map.entry("noise", new String[]{
@@ -41,11 +43,16 @@ public final class BundledVersions {
 			Map.entry("spectrum", new String[]{
 					MIT + "1f5e12516cfe36b6 " +
 					"024b548d00ac89ff e31422691178a18d 05ea7254e0e9f941 " +
+					"ef4d511976973aa9 d95dc27346fcde54",
+					MIT + "aa6d65f37ab91010 " +
+					"024b548d00ac89ff e31422691178a18d 05ea7254e0e9f941 " +
 					"ef4d511976973aa9 d95dc27346fcde54"}),
 			// Its licence names the font's too.
 			Map.entry("text", new String[]{
 					"133615f6ea4c2dbb 0580f0ca0c23d659 " +
-					"cb81de90909aa222 b15fa73288c3058c"}),
+					"cb81de90909aa222 b15fa73288c3058c",
+					"133615f6ea4c2dbb 0580f0ca0c23d659 " +
+					"43035efa685e3b58 8cd267852b087e41"}),
 			Map.entry("sense", new String[]{
 					MIT + "e0d340bdc4193ef4 9b3915d7d12cc69e " +
 					"61aca5a9eda4519a"}),

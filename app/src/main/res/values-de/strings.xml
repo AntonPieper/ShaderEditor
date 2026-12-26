@@ -1175,6 +1175,9 @@
 	<string name="library_call_twice">%1$s hast du auch, und in %2$s ist es neu</string>
 	<string name="library_comparing">%1$s wird verglichen…</string>
 	<string name="library_half">%1$s wurde nur zum Teil geändert: %2$s</string>
+	<string name="library_demo">Was %1$s macht</string>
+	<string name="library_demo_live">Läuft</string>
+	<string name="library_demo_touch">Läuft · berühren</string>
 	<string name="library_community">Community · im Netz</string>
 	<string name="library_community_look">In Community nachsehen</string>
 	<string name="library_community_none">In Community gibt es noch keine Bibliotheken</string>
@@ -1185,6 +1188,7 @@
 	<string name="library_news_drag">drag bringt jetzt seinen eigenen Pass mit: Include und dragged() genügen. Deine eigene Input-Zeile funktioniert weiter. Ein eigener Pass bindet drag/read.glsl ein.</string>
 	<string name="library_look_update">Update suchen</string>
 	<string name="library_update">%1$s aktualisieren</string>
+	<string name="library_looks">Dein Shader kann danach anders aussehen.</string>
 	<string name="library_up_to_date">%1$s ist auf dem neuesten Stand</string>
 	<string name="library_is_version">%1$s ist jetzt Version %2$d</string>
 	<string name="library_older">%1$s bleibt in Version %2$d. Es gibt eine Version %3$d</string>
