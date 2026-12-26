@@ -34,7 +34,8 @@ public final class WallpaperSnapshots {
 			ProjectStore files = new DirectoryProjectFiles(folder);
 			List<ProjectPath> paths = new ArrayList<>();
 			OpenProject.collect(() -> true, files, null, paths,
-					new ArrayList<>());
+					new ArrayList<>(), () -> {
+					});
 			String problem = null;
 			for (ProjectPath path : paths) {
 				if (!(files.read(path) instanceof ProjectFiles.Content was) ||
