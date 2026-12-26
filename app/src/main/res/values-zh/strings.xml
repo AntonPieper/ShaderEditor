@@ -867,11 +867,16 @@
 	<string name="sound_turn_off">关闭声音</string>
 	<string name="state_on">开启</string>
 	<string name="state_off">关闭</string>
+	<string name="sound_on">声音开</string>
+	<string name="sound_off">声音关</string>
+	<string name="sound_no_volume">音量 0</string>
+	<string name="sound_offer_hide">隐藏</string>
 	<string name="sound_off_app">声音已关闭：其他应用正在播放</string>
 	<string name="sound_off_headphones">声音已关闭：耳机已拔出</string>
 	<string name="sound_off_failed">声音已关闭：手机目前无法播放</string>
 	<string name="sound_volume_zero">媒体音量为 0</string>
 	<string name="turn_on">打开</string>
+	<string name="turn_off">关闭</string>
 	<string name="tuning_building">正在编译</string>
 	<string name="fix_add_uniform_name">添加 uniform %1$s</string>
 	<string name="fix_add_uniform_short">添加 uniform</string>
@@ -1263,7 +1268,7 @@
 	<string name="said_playback_not_here">%1$s 读到静音：这里无法读取设备正在播放的声音</string>
 	<string name="said_keep_size">要保留的内容在每个屏幕上必须一样大：请给它的通道写上 size=宽x高</string>
 	<string name="said_keep_large">这个通道要保留 %1$s MB，最多只能保留 %2$s MB；请把它改小</string>
-	<string name="said_keep_no_history">keep=yes 不起作用，因为没有代码读取 %1$s 的上一帧；请用 frame=previous 读取它，或删除 keep=yes</string>
+	<string name="said_keep_no_history">keep= 不起作用，因为没有代码读取 %1$s 的上一帧；请用 frame=previous 读取它，或删除 keep=</string>
 	<string name="said_keep_damaged">这个着色器保留的内容有一部分已损坏，这部分会重新开始</string>
 	<string name="said_keep_not_read">现在读不出这个着色器保留的内容，所以它重新开始，这次不保留任何内容</string>
 	<string name="said_keep_not_written">这个着色器要保留的内容写不进去，手机可能已满；应用结束后这些内容就会丢失</string>
@@ -1582,6 +1587,7 @@
 	<string name="said_unknown_key">#pragma se %2$s 不认识键 \'%1$s\'，可用：%3$s</string>
 	<string name="said_repeated_key">键 %1$s 重复，只需写一次</string>
 	<string name="said_bad_choice">%1$s=%2$s 无效，请用 %1$s=%3$s</string>
+	<string name="said_bad_keep">keep=%1$s 无效，请使用 keep=yes 或 keep=shared</string>
 	<string name="said_bad_wrap">wrap=%1$s 无效，请用 wrap=MODE 或 wrap=MODE,MODE，MODE 为 %2$s</string>
 	<string name="said_write_path">路径 %1$s 无效，请用双引号书写，例如 \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se 不能用 \\ 续行，请写在一行内</string>

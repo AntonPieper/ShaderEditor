@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.git;
 
 import android.app.Activity;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Menu;
@@ -12,6 +13,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
+import androidx.savedstate.SavedStateRegistry;
+import androidx.savedstate.SavedStateRegistryOwner;
 
 import org.eclipse.jgit.util.FS;
 
@@ -43,6 +47,9 @@ final class DrawerGit implements GitDrawer {
 	static final Handler MAIN = new Handler(Looper.getMainLooper());
 	// The screen that shows what runs, or null.
 	static DrawerGit screen;
+	// Whether a screen of this process was there before: what it had saved
+	// is older than what the process holds, then.
+	private static boolean begun;
 
 	final Activity activity;
 	final ProjectHolds holds;
@@ -99,6 +106,30 @@ final class DrawerGit implements GitDrawer {
 		discarded = new Discarded(this);
 		publish = new PublishScreen(this);
 		branches = new BranchSheet(this);
+		begun = true;
+	}
+
+	/**
+	 * Keep under state what save gives: a question leads into the browser,
+	 * behind which Android may end the process. The first screen of the next
+	 * one gets it back. Never a password or token.
+	 */
+	void keep(String state, Consumer<Bundle> restore, Supplier<Bundle> save) {
+		if (!(activity instanceof SavedStateRegistryOwner owner)) {
+			return;
+		}
+		SavedStateRegistry registry = owner.getSavedStateRegistry();
+		Bundle saved = registry.consumeRestoredStateForKey(state);
+		if (!begun && saved != null) {
+			restore.accept(saved);
+		}
+		registry.unregisterSavedStateProvider(state);
+		registry.registerSavedStateProvider(state, save::get);
+	}
+
+	/** Whether the repository at path is still there. */
+	boolean has(String path) {
+		return new File(library, path + "/.git").exists();
 	}
 
 	@Override

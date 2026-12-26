@@ -191,12 +191,17 @@ public class ScreensFitTest {
 			at.await(() -> at.find(
 					v -> v.getId() == R.id.full_screen_foot_hint));
 			at.await(() -> at.find(
-					v -> v.getId() == R.id.full_screen_foot_adjust));
+					v -> v.getId() == R.id.bar_adjust));
 		}),
 		FULL_SCREEN_ADJUST(at -> {
 			State.FULL_SCREEN.way.go(at);
-			at.tapId(R.id.full_screen_foot_adjust);
+			at.tapId(R.id.bar_adjust);
 			at.await(() -> at.find(at.saying("Lighthouse")));
+		}),
+		SOUND_AND_ADJUST(at -> {
+			State.FULL_SCREEN_ADJUST.way.go(at);
+			at.sound(true);
+			at.await(() -> at.find(v -> v.getId() == R.id.control_sound));
 		}),
 		LOOK(at -> {
 			at.definition("fbm(float");
@@ -393,12 +398,12 @@ public class ScreensFitTest {
 				screen.get(), "shaderViewManager"), "soundListener");
 	}
 
+	// By the switch in the panel, where the bar has no room for it.
 	private void sound(boolean heard) {
 		sound().onSound(true);
-		View sign = screen.get().findViewById(R.id.bar_sound);
-		assertEquals(View.VISIBLE, sign.getVisibility());
+		settle();
 		if (heard) {
-			sign.performClick();
+			screen.get().findViewById(R.id.control_sound).performClick();
 		}
 		settle();
 	}
