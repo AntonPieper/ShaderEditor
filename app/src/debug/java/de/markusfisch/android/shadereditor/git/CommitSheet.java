@@ -523,7 +523,11 @@ final class CommitSheet {
 				change.kind() != Changes.Kind.DELETED;
 		view.findViewById(R.id.git_chevron).setVisibility(opens
 				? View.VISIBLE : View.INVISIBLE);
-		open.setContentDescription(name + ", " + state);
+		// Beside the box, which says the file and its state: what a tap
+		// here opens.
+		open.setContentDescription(opens
+				? git.activity.getString(R.string.git_changes_in, name, state)
+				: name + ", " + state);
 		if (opens) {
 			ViewCompat.replaceAccessibilityAction(open,
 					AccessibilityNodeInfoCompat.AccessibilityActionCompat

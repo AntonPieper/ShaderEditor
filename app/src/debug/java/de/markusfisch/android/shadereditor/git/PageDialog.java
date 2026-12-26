@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.git;
 
 import android.app.Activity;
+import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -49,8 +50,14 @@ final class PageDialog extends AppCompatDialog {
 
 	void title(@NonNull CharSequence title, @NonNull CharSequence below) {
 		setTitle(title);
-		((TextView) findViewById(R.id.git_page_title)).setText(title);
-		((TextView) findViewById(R.id.git_page_subtitle)).setText(below);
+		TextView first = findViewById(R.id.git_page_title);
+		TextView second = findViewById(R.id.git_page_subtitle);
+		if (!TextUtils.equals(first.getText(), title) ||
+				!TextUtils.equals(second.getText(), below)) {
+			findViewById(R.id.git_page_head).scrollTo(0, 0);
+		}
+		first.setText(title);
+		second.setText(below);
 	}
 
 	void note(@Nullable CharSequence text) {
