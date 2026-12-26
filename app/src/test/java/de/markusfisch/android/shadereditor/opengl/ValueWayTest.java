@@ -158,6 +158,19 @@ public class ValueWayTest extends StateFixture {
 	}
 
 	@Test
+	public void closeGivesTheRowsRoomBack() {
+		askOnTheCard();
+		answered();
+		ReflectionHelpers.callInstanceMethod(code, "applyRowFix",
+				ClassParameter.from(int.class, 0));
+		Object lines = ReflectionHelpers.getField(code, "lines");
+		assertEquals(-1, (int) ReflectionHelpers.callInstanceMethod(lines,
+				"rowLine"));
+		assertEquals(0, (int) ReflectionHelpers.callInstanceMethod(lines,
+				"rowHeight"));
+	}
+
+	@Test
 	public void theRowGoesToTheNextNameAndItsValueAlone() {
 		askOnTheCard();
 		// Before the first has answered.
