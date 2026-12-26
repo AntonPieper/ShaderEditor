@@ -464,6 +464,28 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
+	/**
+	 * The files at and under from were copied to to: each shader among them
+	 * goes on in its copy with what its state that runs keeps.
+	 */
+	public void copyBeside(ProjectPath from, ProjectPath to)
+			throws IOException {
+		synchronized (store.lock()) {
+			if (store.enter() != null) {
+				throw unwritable();
+			}
+			var copied = new Journal.Move(from, to);
+			for (File place : places.all()) {
+				ProjectPath shader = ShaderPlaces.shader(place);
+				if (shader != null && copied.touches(shader)) {
+					copyRunning(open(shader), this,
+							open(copied.moved(shader)),
+							file -> renamed(file, from, to));
+				}
+			}
+		}
+	}
+
 	private void copy(Open from, KeptStore to, Open shader, Places at)
 			throws IOException {
 		var values = read(from).values();

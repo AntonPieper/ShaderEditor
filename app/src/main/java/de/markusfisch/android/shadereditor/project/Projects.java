@@ -381,13 +381,39 @@ public final class Projects {
 		moment.copyBeside(() -> files(key), from, to, folder,
 				numbers(moment.project(), builtins),
 				new Unzip.Unfinished(unfinishedCopy(), key), problem -> {
-					if (problem != null || !own) {
+					if (problem != null) {
 						done.done(new Beside(problem, null));
 						return;
 					}
-					copyLooks(from, to, unkept -> done.done(
-							new Beside(null, unkept)));
+					QUEUE.execute(() -> {
+						Said lost = guarded(() -> keepStates(key, from, to),
+								Projects::said);
+						main.post(() -> {
+							if (!own) {
+								done.done(new Beside(null, lost));
+								return;
+							}
+							copyLooks(from, to, unlooked -> done.done(
+									new Beside(null, unlooked != null
+											? unlooked : lost)));
+						});
+					});
 				});
+	}
+
+	// On the queue: what the shaders at and under from keep, for their
+	// copies at to. Returns why not, or null.
+	private Said keepStates(String id, ProjectPath from, ProjectPath to) {
+		KeptStore kept = kept(id);
+		if (kept == null) {
+			return null;
+		}
+		try {
+			kept.copyBeside(from, to);
+			return null;
+		} catch (IOException e) {
+			return StoreProblem.said(e);
+		}
 	}
 
 	// On the queue; the next step waits its turn there.
@@ -708,12 +734,22 @@ public final class Projects {
 			Library.Created made = guarded(() -> {
 				try {
 					Map<ProjectPath, byte[]> files = contents(whole, builtins);
-					return whole.zip() == null
+					Library.Created copy = whole.zip() == null
 							? library().copyExample(files, whole.entry(),
 									whole.name())
 							: library().copyWhole(new File(context.getFilesDir(),
 									COPYING), files, whole.entry(), whole.about(),
 									whole.name());
+					ProjectPath runs = copy.path();
+					// One that was open before may keep something.
+					String id = sessionOf(whole);
+					if (runs == null || id == null) {
+						return copy;
+					}
+					return new Library.Created(runs, keepStates(id,
+							whole.entry(), library(), runs, whole.zip() == null
+									? beside(whole.entry(), runs)
+									: under(whole.entry(), runs)));
 				} catch (IOException e) {
 					return new Library.Created(null, e.getMessage());
 				}
@@ -779,10 +815,7 @@ public final class Projects {
 					ProjectPath runs = made.path();
 					Said lost = runs == null ? null : keepStates(
 							moment.project().id(), entry, library, runs,
-							file -> ProjectPath.parse(runs.toString().substring(
-									0, runs.toString().length() -
-											entry.toString().length()) + file)
-									.value());
+							under(entry, runs));
 					Said unlooked = runs == null ? made.problem() : guarded(
 							() -> library.keepLooks(runs, looks.quality(),
 									looks.frameRateLimit()),
@@ -798,6 +831,27 @@ public final class Projects {
 				}));
 			});
 		});
+	}
+
+	// Where each file is in a copy that has all of them under a folder of
+	// its own, entry at runs.
+	private static KeptStore.Places under(ProjectPath entry, ProjectPath runs) {
+		String top = runs.toString().substring(0,
+				runs.toString().length() - entry.toString().length());
+		return file -> ProjectPath.parse(top + file).value();
+	}
+
+	// Where each file is in a copy that keeps them as they lie beside
+	// entry, which is at runs.
+	private static KeptStore.Places beside(ProjectPath entry,
+			ProjectPath runs) {
+		String from = entry.getFolder().isEmpty() ? ""
+				: entry.getFolder() + "/";
+		String to = runs.getFolder().isEmpty() ? "" : runs.getFolder() + "/";
+		return file -> file.equals(entry) ? runs
+				: file.toString().startsWith(from) ? ProjectPath.parse(
+						to + file.toString().substring(from.length())).value()
+				: file;
 	}
 
 	// The copy at runs in library goes on with what entry of the project of

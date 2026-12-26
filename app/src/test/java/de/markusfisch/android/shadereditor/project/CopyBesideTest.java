@@ -13,10 +13,13 @@ import org.robolectric.annotation.Config;
 
 import android.app.Application;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 
@@ -126,5 +129,86 @@ public class CopyBesideTest {
 		copy("Sun.frag", "Sun copy.frag", "Sun.frag", false);
 
 		isAsTuned("Sun copy.frag");
+
+		theCopyHasTheStateOfWhatItIsACopyOf();
 	}
+
+	// Every copy of a shader goes on with what the state that runs keeps.
+	private void theCopyHasTheStateOfWhatItIsACopyOf() throws Exception {
+		String library = projects.libraryKey();
+
+		write("Pond.frag");
+		keep(library, "Pond.frag", "Pond.frag");
+		taken("Pond.frag", "Pond copy.frag", false);
+		has("Pond copy.frag", "Pond copy.frag");
+
+		write("Sea/main.frag");
+		write("Sea/sand.frag");
+		keep(library, "Sea/main.frag", "Sea/sand.frag");
+		taken("Sea", "Sea copy", true);
+		has("Sea copy/main.frag", "Sea copy/sand.frag");
+
+		// One of a list, not open: an example, and a fetched one.
+		write("Ink/main.frag");
+		keep(library, "Ink/main.frag", "Ink/main.frag");
+		ProjectPath made = copy(new Projects.Whole(library, null,
+				ProjectPath.of("Ink/main.frag"), "Rain", null));
+		has(made.toString(), made.toString());
+
+		var zip = ZipProjectFiles.of(new Zips().add("main.frag", SHADER)
+				.end());
+		var fetched = new Projects.Whole("sum/a/pond", zip,
+				ProjectPath.of("main.frag"), "Fetched", "");
+		String session = projects.sessions().open(new ProjectSessions.Locator(
+				ProjectSessions.Kind.COMMUNITY, fetched.key()));
+		keep(session, "main.frag", "main.frag");
+		made = copy(fetched);
+		has(made.toString(), made.toString());
+	}
+
+	private void write(String path) {
+		boolean[] done = {false};
+		projects.change(projects.libraryKey(), store -> {
+			store.write(ProjectPath.of(path),
+					SHADER.getBytes(StandardCharsets.UTF_8), null);
+			return new ProjectStore.Done(null);
+		}, change -> done[0] = true);
+		until("the file", () -> done[0]);
+	}
+
+	private void keep(String id, String shader, String pass)
+			throws IOException {
+		KeptStore kept = projects.kept(id);
+		var values = new LinkedHashMap<String, KeptStore.Value>();
+		values.put(pass + "\nc 4x2 RGBA8", KeptStore.Value.of(new byte[32]));
+		kept.write(kept.open(ProjectPath.of(shader)), values,
+				value -> new byte[32]);
+	}
+
+	private void has(String shader, String pass) throws IOException {
+		KeptStore kept = projects.kept(projects.libraryKey());
+		assertEquals(Set.of(pass + "\nc 4x2 RGBA8"),
+				kept.read(kept.open(ProjectPath.of(shader))).values()
+						.keySet());
+	}
+
+	private void taken(String from, String to, boolean folder) {
+		Projects.Beside[] told = {null};
+		projects.copyBeside(project.moment(), projects.libraryKey(),
+				ProjectPath.of(from), ProjectPath.of(to), folder,
+				UniformTable.builtins(), beside -> told[0] = beside);
+		until("what is told", () -> told[0] != null);
+		assertNull(told[0].problem());
+		assertNull(told[0].unkept());
+	}
+
+	private ProjectPath copy(Projects.Whole whole) {
+		Library.Created[] made = {null};
+		projects.copy(whole, UniformTable.builtins(),
+				created -> made[0] = created);
+		until("the copy", () -> made[0] != null);
+		assertNull(made[0].problem());
+		return made[0].path();
+	}
+
 }

@@ -89,6 +89,14 @@ final class FolderActions {
 		default void tell(@NonNull String message) {
 			tell(message, null, null);
 		}
+
+		/**
+		 * Runs then once what the running shader keeps is written as it is
+		 * drawn now, so that a copy of it is of this moment.
+		 */
+		default void written(@NonNull Runnable then) {
+			then.run();
+		}
 	}
 
 	/** Takes the folder of level, named name, chosen in chooser. */
@@ -167,8 +175,8 @@ final class FolderActions {
 	void saveCopies(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths) {
 		holds.hold(project);
-		saveCopy(key, project, paths, 0, new ArrayList<>(),
-				new ArrayList<>(), new HashMap<>());
+		host.written(() -> saveCopy(key, project, paths, 0, new ArrayList<>(),
+				new ArrayList<>(), new HashMap<>()));
 	}
 
 	/**
