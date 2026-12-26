@@ -17,6 +17,7 @@
 	<string name="git_no_connection">沒有網路連線</string>
 	<string name="git_unreachable">無法連線到 %s</string>
 	<string name="git_host_ed25519">%s 只提供 Ed25519 主機金鑰，本應用程式無法驗證</string>
+	<string name="git_other_sign_in">%s 要求使用本應用程式不支援的登入方式，例如 Kerberos</string>
 	<string name="git_broken">連線中斷。未保留任何內容</string>
 	<string name="git_no_storage">儲存空間不足。未保留任何內容</string>
 	<string name="git_not_cloned">複製失敗：%s</string>

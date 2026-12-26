@@ -293,6 +293,9 @@ final class PullMessage {
 								R.string.git_parted, failure.getMessage());
 						case HOST_ED25519 -> git.activity.getString(
 								R.string.git_host_ed25519, failure.getMessage());
+						case OTHER_SIGN_IN -> git.activity.getString(
+								R.string.git_other_sign_in,
+								failure.getMessage());
 						case UNRELATED -> git.activity.getString(
 								R.string.git_unrelated);
 						default -> MergeSheet.reason(git.activity, failure);

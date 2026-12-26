@@ -17,6 +17,7 @@
 	<string name="git_no_connection">Немає з’єднання</string>
 	<string name="git_unreachable">%s недоступний</string>
 	<string name="git_host_ed25519">%s пропонує лише ключ хоста Ed25519, який цей застосунок не може перевірити</string>
+	<string name="git_other_sign_in">%s вимагає вхід, якого немає в цьому застосунку, наприклад Kerberos</string>
 	<string name="git_broken">З’єднання перервалося. Нічого не збережено</string>
 	<string name="git_no_storage">Бракує місця. Нічого не збережено</string>
 	<string name="git_not_cloned">Не клоновано: %s</string>
