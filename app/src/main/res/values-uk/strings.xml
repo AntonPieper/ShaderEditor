@@ -1514,10 +1514,9 @@
 	<string name="said_frame_highp">frame рахує запуски цього проходу, по %1$s у кожному кадрі, і без highp може бути 16-бітним і переповнитися через %2$s с; оголосіть uniform highp int frame;</string>
 	<string name="said_whole_backbuffer">Цей прохід малює цілі числа, напишіть: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">Цей прохід не малює цілі числа, напишіть: uniform sampler2D backbuffer;</string>
-	<string name="said_output_location">%1$s стоїть на location %2$s, а цей пристрій пише щонайбільше %3$s виходів за прохід (location від 0 до %4$s)</string>
+	<string name="said_output_location">%1$s стоїть на location %2$s, а найбільша кількість виходів за прохід на цьому пристрої: %3$s (location від 0 до %4$s)</string>
 	<string name="said_levels_es3">levels= потребує OpenGL ES 3.0, а на цьому пристрої лише OpenGL ES 2.0, який малює тільки в перший рівень текстури</string>
 	<string name="said_where_es3">where= потребує OpenGL ES 3.0, а на цьому пристрої лише OpenGL ES 2.0</string>
-	<string name="said_sound_of">%1$s %2$s</string>
 	<string name="said_sound_no_half">читає %1$s як half-float-текстури (OES_texture_half_float), яких немає на цьому пристрої</string>
 	<string name="said_sound_no_filter">читає %1$s з лінійним фільтром, для цього потрібне OES_texture_half_float_linear; на цьому пристрої його немає, читайте з filter=nearest</string>
 	<string name="said_linear_input">%1$s читає %2$s, з лінійним фільтром%3$s, читайте з filter=nearest</string>
@@ -1531,12 +1530,11 @@
 	<string name="said_stretch_rgba8">initial= розтягує %1$s, лінійно%2$s, почніть із проходу у format=rgba8</string>
 	<string name="said_present_linear">present=linear масштабує %1$s%2$s, використовуйте present=nearest</string>
 	<string name="said_whole_out_es3">out-змінна з цілими числами потребує OpenGL ES 3.0, якого немає на цьому пристрої</string>
-	<string name="said_format_tried">format=%1$s потребує пристрою, що малює в текстури %2$s, а цей не може: він заявляє %3$s, але малювання в текстуру %2$s не вдалося; використовуйте format=%4$s</string>
-	<string name="said_format_float">format=%1$s потребує пристрою, що малює в текстури 32-bit float (EXT_color_buffer_float), а на цьому його немає; використовуйте format=%2$s</string>
-	<string name="said_format_float_es3">format=%1$s потребує OpenGL ES 3.0 і пристрою, що малює в текстури 32-bit float (EXT_color_buffer_float), а на цьому його немає; використовуйте format=%2$s</string>
+	<string name="said_format_float">format=%1$s потребує пристрою, що малює в текстури 32-bit float (EXT_color_buffer_float), а цей пристрій так не вміє; використовуйте format=%2$s</string>
+	<string name="said_format_float_es3">format=%1$s потребує OpenGL ES 3.0 і пристрою, що малює в текстури 32-bit float (EXT_color_buffer_float), а цей пристрій так не вміє; використовуйте format=%2$s</string>
 	<string name="said_format_es3">format=%1$s потребує OpenGL ES 3.0, якого немає на цьому пристрої; використовуйте format=%2$s</string>
-	<string name="said_format_half">format=%1$s потребує пристрою, що малює в half-float-текстури (EXT_color_buffer_half_float), а на цьому його немає; використовуйте format=%2$s</string>
-	<string name="said_format_half_or">format=%1$s потребує пристрою, що малює в half-float-текстури (EXT_color_buffer_half_float або EXT_color_buffer_float), а на цьому його немає; використовуйте format=%2$s</string>
+	<string name="said_format_half">format=%1$s потребує пристрою, що малює в half-float-текстури (EXT_color_buffer_half_float), а цей пристрій так не вміє; використовуйте format=%2$s</string>
+	<string name="said_format_half_or">format=%1$s потребує пристрою, що малює в half-float-текстури (EXT_color_buffer_half_float або EXT_color_buffer_float), а цей пристрій так не вміє; використовуйте format=%2$s</string>
 	<string name="said_format_half_textures">format=%1$s потребує half-float-текстур (OES_texture_half_float), яких немає на цьому пристрої; використовуйте format=%2$s</string>
 	<string name="said_mipmap_float32">format=%1$s читається лише з filter=nearest</string>
 	<string name="said_mipmap_half">OpenGL ES 2.0 будує mipmap-рівні для format=%1$s лише там, де фільтруються half float (OES_texture_half_float_linear), а цей пристрій так не вміє</string>
@@ -1544,19 +1542,19 @@
 	<string name="said_no_mipmaps_input">%1$s читає %2$s з min=%3$s замість mipmap: %4$s</string>
 	<string name="said_previous_frame">попередній кадр</string>
 	<string name="said_previous_frame_of">попередній кадр %1$s</string>
-	<string name="said_texture_units">Шейдеру потрібно %1$s текстурних блоків, а на цьому пристрої їх лише %2$s</string>
+	<string name="said_texture_units">Шейдеру потрібно текстурних блоків: %1$s, а на цьому пристрої їх: %2$s</string>
 	<string name="said_target_not_drawn">Не вдається малювати в ціль %1$s у format=%2$s, %3$s</string>
 	<string name="said_target_no_mipmaps">Не вдається побудувати mipmap для цілі %1$s у format=%2$s, %3$s; вона читається з базовим фільтром</string>
 	<string name="said_camera_no_mipmaps">У зображень камери немає mipmap, приберіть mipmap=</string>
 	<string name="said_camera_only_clamp">Зображення камери читаються лише з wrap=clamp, приберіть wrap=</string>
 	<string name="said_target_too_large">Розмір цілі %1$s більший за %2$s, найбільшу текстуру цього пристрою</string>
-	<string name="said_levels_too_many">levels=%1$s не підходить для цілі %2$s, яка зменшується вдвічі до 1x1 за %3$s рівнів; напишіть levels=%3$s або менше</string>
+	<string name="said_levels_too_many">levels=%1$s не підходить для цілі %2$s, яка зменшується вдвічі до 1x1 (рівнів: %3$s); напишіть levels=%3$s або менше</string>
 	<string name="said_render_too_large">Розмір рендера %1$s більший за %2$s, найбільшу текстуру цього пристрою, зменште якість</string>
 	<string name="said_vertex_version">Тут потрібен #version %1$s es, як в обох файлах проходу з вершинним шейдером</string>
 	<string name="said_camera_one">%1$s читається як чорний: відкритою може бути лише одна камера, а запущений шейдер читає %2$s</string>
-	<string name="said_steps_unread">steps=%1$s запускає цей прохід %1$s разів за кадр, але він нічого не читає з себе, тож кожен запуск малює те саме, що попередній; читайте self або приберіть steps=</string>
-	<string name="said_tiles_too_many">У %1$s %2$s пікселів, і тут кожен із них плитка: щонайбільше %3$s, зменште через size= або scale=</string>
-	<string name="said_sound_mic">Звук не може читати micAmplitude: мікрофон почув би його; читайте в проході зображення</string>
+	<string name="said_steps_unread">steps=%1$s: запусків цього проходу за кадр: %1$s, але він нічого не читає з себе, тож кожен запуск малює те саме, що попередній; читайте self або приберіть steps=</string>
+	<string name="said_tiles_too_many">Пікселів у %1$s: %2$s, і тут кожен із них плитка: щонайбільше %3$s, зменште через size= або scale=</string>
+	<string name="said_sound_mic">Звук не може читати micAmplitude: мікрофон почув би його; читайте в проході картинки</string>
 	<string name="said_sound_camera">Звук не може читати камеру, приберіть %1$s</string>
 	<string name="said_input_unused">У %1$s є вхід, але шейдер його не використовує, тому до нього нічого не прив’язано</string>
 	<string name="said_not_a_strip">%1$s має розмір %2$s, а samplerCube читає смугу з шести квадратних граней, у шість разів ширшу за висоту</string>
@@ -1579,7 +1577,7 @@
 	<string name="said_decode_no_memory">Не вдається декодувати %1$s: не вміщається в пам’ять</string>
 	<string name="said_decode_failed_says">Не вдається декодувати %1$s: %2$s</string>
 	<string name="said_not_an_image">Не вдається декодувати %1$s: це не PNG і не JPEG</string>
-	<string name="said_too_many_pixels">У %1$s %2$s пікселів, більше за межу %3$s</string>
+	<string name="said_too_many_pixels">Пікселів у %1$s: %2$s, це більше за межу %3$s</string>
 	<string name="said_decode_failed">Не вдається декодувати %1$s</string>
 	<string name="said_too_large_to_run">занадто велике для запуску на цьому пристрої</string>
 	<string name="said_initial_unused">initial нічого не дає, бо ніхто не читає попередній кадр %1$s; читайте його з frame=previous або приберіть initial</string>
@@ -1612,7 +1610,7 @@
 	<string name="said_output_needs">#pragma se output потрібен формат або початковий вміст, наприклад #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop потрібно число кіл і файли, що чергуються з цим, наприклад #pragma se loop 8 \"magnetic.frag\"</string>
 	<string name="said_loop_turns">У циклі щонайменше 2 і щонайбільше %1$s кіл, а не %2$s</string>
-	<string name="said_loop_alone">Цикл складається з кількох файлів, назвіть інші; щоб лише цей прохід виконати %1$s разів, напишіть #pragma se pass steps=%1$s</string>
+	<string name="said_loop_alone">Цикл складається з кількох файлів, назвіть інші; щоб лише цей прохід виконувати кілька разів (%1$s), напишіть #pragma se pass steps=%1$s</string>
 	<string name="said_loop_itself">Цей файл і так у своєму циклі, приберіть %1$s</string>
 	<string name="said_loop_twice">%1$s названо двічі, але ходить по черзі один раз; щоб виконувати його 2 рази за коло, напишіть там #pragma se pass steps=2</string>
 	<string name="said_sound_needs">#pragma se sound потрібен шейдер, що створює звук, наприклад #pragma se sound \"Song.frag\"</string>
@@ -1682,6 +1680,8 @@
 	<string name="said_one_sound_line">Лише один #pragma se sound, приберіть цей або той, що в рядку %1$s</string>
 	<string name="said_one_ask_line">Лише один #pragma se ask, приберіть цей або той, що в рядку %1$s</string>
 	<string name="said_one_loop_line">Лише один #pragma se loop на файл, файл входить в один цикл; об’єднайте з тим, що в рядку %1$s</string>
+	<string name="said_format_tried_half">format=%1$s потребує пристрою, що малює в half-float-текстури, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
+	<string name="said_format_tried_float">format=%1$s потребує пристрою, що малює в текстури 32-bit float, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
 	<string name="describe">Описати</string>
 	<string name="description_change">Змінити опис</string>
 	<string name="description_hint">Що робить цей шейдер?</string>

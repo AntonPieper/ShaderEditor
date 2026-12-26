@@ -137,7 +137,6 @@ record TargetFormats(
 		if (draws(format)) {
 			return null;
 		}
-		String kind = format.bits == 16 ? "half-float" : "32-bit float";
 		if (format.whole) {
 			// Nothing else holds them.
 			return Said.of(Said.Kind.WHOLE_OUT_ES3);
@@ -145,9 +144,11 @@ record TargetFormats(
 		String name = name(format);
 		String other = name(nearest(format));
 		if (tried.containsKey(format)) {
-			return Said.of(Said.Kind.FORMAT_TRIED, name, kind,
-					format.bits == 16 ? drawingExtension
-							: "EXT_color_buffer_float", other);
+			return format.bits == 16
+					? Said.of(Said.Kind.FORMAT_TRIED_HALF, name,
+					drawingExtension, other)
+					: Said.of(Said.Kind.FORMAT_TRIED_FLOAT, name,
+					"EXT_color_buffer_float", other);
 		}
 		Said.Kind why;
 		if (format.bits == 32) {

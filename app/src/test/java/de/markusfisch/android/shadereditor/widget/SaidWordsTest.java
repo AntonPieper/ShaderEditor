@@ -13,7 +13,6 @@ import org.robolectric.RuntimeEnvironment;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.HostDirective;
-import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 
@@ -54,7 +53,7 @@ public class SaidWordsTest {
 	@Test
 	public void aDirectiveLineIsWordedInTheReadersLanguage() {
 		var problem = HostDirective.parse("se pass",
-				new SourceLocation(new ProjectPath("main.frag"), 1, null))
+				new SourceLocation(null, 1, null))
 				.diagnostics().get(0);
 		RuntimeEnvironment.setQualifiers("de");
 		assertEquals("#pragma se pass braucht mindestens eine Eigenschaft, " +
