@@ -34,6 +34,8 @@ abstract class StateFixture {
 	long now = 5 * SECOND;
 	ShaderEngine engine;
 	int glesVersion = 3;
+	// The sensors of the device, for an engine made after it is set.
+	SensorRegistry phone = new FakeSensors();
 
 	StateFixture() {
 		device.extensions = "GL_OES_texture_half_float " +
@@ -224,8 +226,12 @@ abstract class StateFixture {
 
 	@NonNull
 	ShaderEngine engine() {
-		var sensors = new FakeSensors();
-		return new ShaderEngine(new EngineHost() {
+		return new ShaderEngine(host(), device);
+	}
+
+	@NonNull
+	EngineHost host() {
+		return new EngineHost() {
 			@NonNull
 			@Override
 			public Context context() {
@@ -262,8 +268,8 @@ abstract class StateFixture {
 			@NonNull
 			@Override
 			public SensorRegistry sensors() {
-				return sensors;
+				return phone;
 			}
-		}, device);
+		};
 	}
 }
