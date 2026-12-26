@@ -23,10 +23,10 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.project.BundledVersions;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.BundledVersions;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
@@ -228,9 +228,9 @@ final class UpdatingLibrary {
 	private final Projects projects;
 	private final Threads threads;
 	@Nullable
+	private final CommunityLibraries.Fetcher community;
 	// The libraries the app brings.
 	private final ProjectStore bundled;
-	private final CommunityLibraries.Fetcher community;
 	// A tap while one is compared or done asks for nothing more.
 	private boolean busy;
 
@@ -238,8 +238,8 @@ final class UpdatingLibrary {
 			@NonNull Projects projects, @NonNull Threads threads,
 			@Nullable CommunityLibraries.Fetcher community,
 			@NonNull ProjectStore bundled) {
-		this.bundled = bundled;
 		this.community = community;
+		this.bundled = bundled;
 		this.host = host;
 		this.projects = projects;
 		this.threads = threads;

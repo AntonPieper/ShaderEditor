@@ -18,10 +18,10 @@ public final class BundledVersions {
 	private static final Map<String, String[]> SHIPPED = Map.of(
 			"color", new String[]{MIT + "edaa609d8836fb35 fbf757ec1df10eb5"},
 			"digits", new String[]{MIT + "9797abf5890df32a 3f6b826287f63105"},
-			"drag", new String[]{MIT + "a130c1d26fcfd950 3eb0313493e5bbdf " +
-					"4c452536989f4af8"},
-			"glow", new String[]{MIT + "d6b49f978927aae3 7965677acf31e786"},
-			"march", new String[]{MIT + "99d691bcdbfcb19b"},
+			"drag", new String[]{MIT + "a130c1d26fcfd950 5764d69ba9630be1 " +
+					"5b3c888a604698d7"},
+			"glow", new String[]{MIT + "8cc673c499af0ffe cae79246b54930c9"},
+			"march", new String[]{MIT + "95d60b9b39254c2d"},
 			"noise", new String[]{MIT + "92afb047c57c56d6 825b6da5c74c771e",
 					MIT + "0f84f3432a2f7cde"},
 			"pack", new String[]{MIT + "b18c7c1ed86956ed ed11f5b775a8f104"},

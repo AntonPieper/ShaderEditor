@@ -708,4 +708,42 @@ public class LibAddTest {
 		assertTrue(new File(project, "lib/glow/glow.glsl").exists());
 		assertFalse(new File(project, "shader-project.json").exists());
 	}
+
+	// Two libraries of others that need one of the app's, each with its own
+	// copy: the one that is there stays, whichever is older, and is told.
+	@Test
+	public void aLibraryTwoNeedStaysInTheVersionThatIsThere()
+			throws Exception {
+		String[] versions = {"@1", "@2"};
+		for (String first : versions) {
+			project("Sunset/main.frag", "void main() {}\n");
+			libraries("glow/glow.glsl", "#include <noise/noise.glsl>\n",
+					"glow/lib/noise/noise.glsl", "float first;\n",
+					"glow/shader-project.json", "{\"libraries\": " +
+							"{\"noise\": \"shadereditor/noise" + first + "\"}}",
+					"fog/fog.glsl", "#include <noise/noise.glsl>\n",
+					"fog/lib/noise/noise.glsl", "float second;\n",
+					"fog/shader-project.json", "{\"libraries\": " +
+							"{\"noise\": \"shadereditor/noise" + (first.equals(
+							"@1") ? "@2" : "@1") + "\"}}");
+			add("Sunset/main.frag", published("glow"));
+			LibraryAdding.Look look = look("Sunset/main.frag",
+					published("fog"));
+			assertNull(look.taken());
+			assertEquals(first.equals("@1") ? List.of(
+					new LibraryAdding.Older("noise", 1, 2)) : List.of(),
+					look.older());
+			add("Sunset/main.frag", published("fog"));
+			assertEquals("float first;\n",
+					read("Sunset/lib/noise/noise.glsl"));
+			assertEquals("shadereditor/noise" + first, ProjectManifest.parse(
+					read("Sunset/shader-project.json")).value().libraries()
+					.get("noise"));
+		}
+	}
+
+	private LibraryAdding.Source published(String name) {
+		return new LibraryAdding.Source(store(), ProjectPath.of(name), name,
+				"mira/" + name + "@1", false, Set.of());
+	}
 }
