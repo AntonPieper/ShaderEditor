@@ -23,9 +23,7 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.ColorUtils;
-import androidx.core.view.ViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 
@@ -48,10 +46,6 @@ public class BarSign extends LinearLayout {
 	@Nullable
 	private TextView word;
 	private boolean marked;
-	private boolean heard;
-	// Whether it is heard, of a shader with a sound.
-	@Nullable
-	private Drawable speaker;
 
 	public BarSign(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
@@ -99,44 +93,14 @@ public class BarSign extends LinearLayout {
 		}
 	}
 
-	/**
-	 * Take whether the shader has a sound, and whether it is heard: a small
-	 * speaker, crossed out while it is silent, which is also said.
-	 */
-	public void setSound(boolean there, boolean heard) {
-		if (there == (speaker != null) && heard == this.heard) {
-			return;
-		}
-		this.heard = heard;
-		speaker = there ? AppCompatResources.getDrawable(getContext(), heard
-				? R.drawable.ic_volume_up : R.drawable.ic_volume_off) : null;
-		if (speaker != null) {
-			speaker = speaker.mutate();
-			speaker.setTint(heard ? dot.getColor() : onBar);
-		}
-		ViewCompat.setStateDescription(this, there
-				? getContext().getString(R.string.passes_sound) + " " +
-						getContext().getString(heard ? R.string.state_on
-								: R.string.state_off)
-				: null);
-		invalidate();
-	}
-
 	@Override
 	protected void dispatchDraw(@NonNull Canvas canvas) {
 		super.dispatchDraw(canvas);
 		float dp = getResources().getDisplayMetrics().density;
-		if (speaker != null) {
-			// At the start of the tile, clear of the sign and the dot.
-			int left = Math.round(sign.getLeft() + 3 * dp);
-			int top = Math.round(sign.getTop() + 1 * dp);
-			int size = Math.round(12 * dp);
-			speaker.setBounds(left, top, left + size, top + size);
-			speaker.draw(canvas);
-		}
 		if (marked) {
-			canvas.drawCircle(sign.getLeft() + sign.getWidth() / 2f + 13 * dp,
-					sign.getTop() + 5 * dp, 3 * dp, dot);
+			// Clear of the sign, or the two run into each other.
+			canvas.drawCircle(sign.getLeft() + sign.getWidth() / 2f + 15 * dp,
+					sign.getTop() + 5 * dp, 4 * dp, dot);
 		}
 	}
 

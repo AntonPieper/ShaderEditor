@@ -398,12 +398,10 @@ public class ScreensFitTest {
 				screen.get(), "shaderViewManager"), "soundListener");
 	}
 
-	// The shader has controls: its switch is the first of their panel.
+	// By the switch in the panel, where the bar has no room for it.
 	private void sound(boolean heard) {
 		sound().onSound(true);
 		settle();
-		assertEquals(View.GONE, screen.get().findViewById(R.id.bar_sound)
-				.getVisibility());
 		if (heard) {
 			screen.get().findViewById(R.id.control_sound).performClick();
 		}

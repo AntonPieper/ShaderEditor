@@ -36,7 +36,10 @@ final class BarFoot implements FullScreenBar {
 	private final ExtraKeysManager keys;
 	private final View room;
 	private final View navbar;
+	// Over the picture alone, with the hint in it.
 	private final View over;
+	private final View hint;
+	private final SoundOffer sound;
 	private final BarSign adjust;
 	private final StateButtons states;
 	private final CodeRoom codeRoom;
@@ -74,6 +77,8 @@ final class BarFoot implements FullScreenBar {
 		over = activity.getLayoutInflater().inflate(R.layout.full_screen_foot,
 				screen, false);
 		screen.addView(over);
+		hint = over.findViewById(R.id.full_screen_foot_hint);
+		sound = new SoundOffer(activity, layout, over);
 		adjust = sheet.bar().findViewById(R.id.bar_adjust);
 		adjust.setOnClickListener(v -> {
 			// The panel stands where the list does beside the shader.
@@ -163,9 +168,12 @@ final class BarFoot implements FullScreenBar {
 				? shownAlone && !adjusting
 				: !keyboard && !finds() && !covered());
 		states.setAdjusts(adjusts && !pictureCovered);
-		boolean belongs = alone && shownAlone && !adjusting && says();
-		over.setVisibility(!belongs ? View.GONE
-				: over.getAlpha() == 0 ? View.INVISIBLE : View.VISIBLE);
+		sound.place(!alone && !keyboard && !finds() && !covered(),
+				alone && !adjusting);
+		hint.setVisibility(alone && shownAlone && !adjusting && says()
+				? View.VISIBLE : View.GONE);
+		over.setVisibility(over.getAlpha() == 0 ? View.INVISIBLE
+				: View.VISIBLE);
 	}
 
 	// The strip behind the keyboard goes with it, and leaves that behind
@@ -176,6 +184,12 @@ final class BarFoot implements FullScreenBar {
 				WindowInsetsCompat.Type.navigationBars()).bottom;
 		navbar.setTranslationY(passes && keyboard
 				? Math.max(0, navbar.getLayoutParams().height - bar) : 0);
+	}
+
+	/** What offers the sound, to be placed by {@link #update()}. */
+	@NonNull
+	SoundOffer sound() {
+		return sound;
 	}
 
 	/** Take how far the sheet is open: what stands on the shader goes. */
@@ -208,12 +222,16 @@ final class BarFoot implements FullScreenBar {
 		set(topBars, !aside);
 		update();
 		int bar = barHeight();
+		// The insets come later than the height of the bar.
+		var params = (ViewGroup.MarginLayoutParams) over.getLayoutParams();
+		int margin = bar + layout.getPaddingBottom();
+		if (params.bottomMargin != margin) {
+			params.bottomMargin = margin;
+			over.post(over::requestLayout);
+		}
 		if (room.getLayoutParams().height != bar) {
 			room.getLayoutParams().height = bar;
 			sheet.setBarHeight(bar);
-			var params = (ViewGroup.MarginLayoutParams)
-					over.getLayoutParams();
-			params.bottomMargin = bar + layout.getPaddingBottom();
 			return true;
 		}
 		return before != shape();
@@ -222,7 +240,8 @@ final class BarFoot implements FullScreenBar {
 	private int shape() {
 		return (topBars.getVisibility() == View.VISIBLE ? 1 : 0) |
 				(keys.isShown() ? 2 : 0) |
-				(room.getVisibility() == View.VISIBLE ? 4 : 0);
+				(room.getVisibility() == View.VISIBLE ? 4 : 0) |
+				(sound.hasStrip() ? 8 : 0);
 	}
 
 	// Asked of the bar itself, whose words grow with the font: its room is

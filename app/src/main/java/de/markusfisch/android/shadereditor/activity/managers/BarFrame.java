@@ -6,6 +6,7 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.CompoundButton;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -157,9 +158,32 @@ public final class BarFrame implements Frame {
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, () -> toggleAdjust.run());
 		foot.setFullScreen(fullScreen);
+		View inSheet = sheet.page().find(R.id.sheet_sound);
 		sound = new SoundSwitch(activity, shaderViewManager, fullScreen,
-				() -> !sheet.isOpen() && !foot.covered() &&
-						ProjectDiagnostic.errorCount(problems) == 0);
+				(CompoundButton) inSheet, new SoundSwitch.Host() {
+			@Override
+			public boolean isRunning() {
+				return !paused && !waits &&
+						ProjectDiagnostic.errorCount(problems) == 0;
+			}
+
+			@Override
+			public void setThere(boolean there) {
+				sheet.atRest(() -> inSheet.setVisibility(
+						there ? View.VISIBLE : View.GONE));
+			}
+
+			@NonNull
+			@Override
+			public SoundOffer offer() {
+				return foot.sound();
+			}
+
+			@Override
+			public void offerChanged() {
+				foot.update();
+			}
+		});
 		extraKeysManager.setName(sheet.bar().findViewById(R.id.bar_names));
 		codeSwitch.setOnClickListener(v -> tapCode());
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
@@ -442,7 +466,6 @@ public final class BarFrame implements Frame {
 		foot.setAdjust(wanted, open, changed);
 		fullScreen.setAdjusting(open);
 		fullScreen.setAdjusts(wanted);
-		sound.setControls(wanted);
 	}
 
 	@Override

@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Intent;
 import android.media.AudioManager;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -19,9 +20,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
-import androidx.preference.PreferenceManager;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -51,6 +50,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.activity.PreviewActivity;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer.Loss;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -58,6 +58,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 // The speaker in the bar on the real screen. The test is the engine: it says
@@ -120,7 +121,6 @@ public class SoundSwitchTest {
 				""");
 		write(new File(folder, "notes.md"), "# Notes\n");
 		volume(5);
-		letOut(true);
 		// As the manifest of androidx.core gives it before Android 13.
 		var app = RuntimeEnvironment.getApplication();
 		Shadows.shadowOf(app).grantPermissions(app.getPackageName() +
@@ -155,24 +155,27 @@ public class SoundSwitchTest {
 		assertSilent();
 	}
 
+	// The bar goes for the panel: its first row is the same switch.
 	@Test
-	public void withControlsTheBarHasAdjustAloneAndThePanelTheSwitchFirst() {
+	public void theBarHasTheSwitchBesideAdjustAndThePanelTheSameFirst() {
 		open("Knob/main.frag");
 		sounds(true);
 		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
-		assertFalse(shows(R.id.bar_sound));
-		assertEquals(sound(R.string.state_off), heardSaid());
+		assertTrue(shows(R.id.bar_sound));
+		assertEquals(text(R.string.sound_off), chip(R.id.bar_sound));
 		view(R.id.bar_adjust).performClick();
 		settle();
 		CompoundButton sound = screen.get().findViewById(R.id.control_sound);
 		assertTrue(sound.isShown());
 		assertFalse(sound.isChecked());
+		assertEquals(text(R.string.sound_off), chip(R.id.control_sound));
 		ViewGroup list = screen.get().findViewById(R.id.control_list);
 		assertEquals(view(R.id.control_sound_row), list.getChildAt(0));
 		assertEquals(2, list.getChildCount());
 		sound.performClick();
 		settle();
 		assertTrue(audible());
+		assertEquals(text(R.string.sound_on), chip(R.id.control_sound));
 		// Reset all is for the controls.
 		view(R.id.control_reset).performClick();
 		settle();
@@ -180,134 +183,372 @@ public class SoundSwitchTest {
 		assertTrue(sound.isChecked());
 		view(R.id.control_done).performClick();
 		settle();
-		assertFalse(shows(R.id.bar_sound));
-		assertEquals(sound(R.string.state_on), heardSaid());
-		// What takes the sound shows in the panel and on the sign.
+		assertEquals(text(R.string.sound_on), chip(R.id.bar_sound));
+		tap();
+		assertFalse(audible());
+		tap();
+		// What takes the sound shows in the panel, too.
 		view(R.id.bar_adjust).performClick();
 		listener().onSilenced(Loss.APP);
 		settle();
 		assertFalse(sound.isChecked());
-		assertEquals(sound(R.string.state_off), heardSaid());
 		assertEquals(text(R.string.sound_off_app), words(message()));
-		sounds(false);
-		assertNull(heardSaid());
 	}
 
 	@Test
-	public void untilOneWasLetOutEachOpenedShaderSaysOnceThatItHasASound() {
-		letOut(false);
+	public void theButtonStandsUntilSomebodyDecided() {
 		for (String name : new String[]{"Harp/main.frag", "Knob/main.frag"}) {
 			open("other.frag");
-			assertNull(message());
+			assertFalse(offered());
 			open(name);
-			assertNull(message());
+			assertFalse(offered());
 			sounds(true);
-			assertEquals(text(R.string.sound_there), words(message()));
+			assertTrue(offered());
 			assertFalse(audible());
-			message().dismiss();
-			settle();
-			// An edit is the same shader.
-			sounds(true);
-			assertNull(message());
 		}
+		strip(R.id.sound_offer_on).performClick();
+		settle();
+		assertHeard();
+		assertFalse(offered());
+		// The switch beside it says it already.
+		assertNull(message());
+		tap();
+		assertFalse(offered());
 		open("Harp/main.frag");
 		sounds(true);
-		message().getView().findViewById(com.google.android.material.R.id
-				.snackbar_action).performClick();
-		settle();
-		assertHeard();
-		assertNull(message());
-		open("Knob/main.frag");
-		sounds(true);
-		assertNull(message());
-		assertFalse(audible());
+		assertFalse(offered());
 	}
 
 	@Test
-	public void theSwitchItselfTakesThatMessageAwayForGood() {
-		letOut(false);
-		reopen();
+	public void theSwitchTakesTheButtonAwayForGoodAsWell() {
 		sounds(true);
+		assertTrue(offered());
 		tap();
-		assertHeard();
-		assertNull(message());
-		reopen();
+		tap();
+		assertSilent();
+		assertFalse(offered());
+		open("Knob/main.frag");
 		sounds(true);
-		assertNull(message());
+		assertFalse(offered());
 	}
 
 	@Test
-	public void thatItHasASoundWaitsForWhatIsOverTheShader() {
-		letOut(false);
-		reopen();
-		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
-		frame.openShaders();
-		settle();
+	public void itsCrossHidesItAndNoMore() {
 		sounds(true);
-		assertNull(message());
-		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		View hide = strip(R.id.sound_offer_hide);
+		assertEquals(text(R.string.sound_offer_hide),
+				hide.getContentDescription().toString());
+		hide.performClick();
 		settle();
-		assertEquals(text(R.string.sound_there), words(message()));
-		// What comes over it takes it away, and it does not come again.
-		frame.openShaders();
-		settle();
-		assertNull(message());
-		screen.get().getOnBackPressedDispatcher().onBackPressed();
-		settle();
-		assertNull(message());
-	}
-
-	@Test
-	public void thatItHasASoundIsNotSaidOverAnErrorOrTheControls() {
-		letOut(false);
-		reopen();
-		listener().onDiagnostics(List.of(new ProjectDiagnostic(
-				ProjectDiagnostic.Severity.ERROR, "Wrong", null, 2)));
-		settle();
-		sounds(true);
+		assertFalse(offered());
+		assertSilent();
 		assertNull(message());
 		open("Knob/main.frag");
-		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
-		view(R.id.bar_adjust).performClick();
 		sounds(true);
-		assertNull(message());
-		view(R.id.control_sound).performClick();
+		assertFalse(offered());
+	}
+
+	@Test
+	public void theButtonGivesWayToWhatIsWrongAPauseAndTheControls() {
+		open("Knob/main.frag");
+		sounds(true);
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		assertTrue(offered());
+		fails(true);
+		assertFalse(offered());
+		fails(false);
+		assertTrue(offered());
+		frame().setPicture(false, 1, true);
+		assertFalse(offered());
+		frame().setPicture(false, 1, false);
+		assertTrue(offered());
+		view(R.id.bar_adjust).performClick();
 		settle();
+		assertFalse(offered());
 		view(R.id.control_done).performClick();
 		settle();
-		assertNull(message());
+		assertTrue(offered());
+		type();
+		assertFalse(offered());
 	}
 
 	@Test
-	public void afterATurnOrOutOfSightItIsNotSaidThatItHasASound() {
-		letOut(false);
-		reopen();
+	public void theButtonHidesNeitherTheCodeNorItsFilesNorAMessage() {
+		open("Knob/main.frag");
 		sounds(true);
-		assertEquals(text(R.string.sound_there), words(message()));
+		View strip = view(R.id.sound_strip);
+		assertEquals(screen.get().findViewById(R.id.content_frame)
+				.getBottom(), strip.getTop());
+		assertTrue(view(R.id.file_row).isShown());
+		assertEquals(strip.getBottom(), view(R.id.file_row).getTop());
+		Snackbar bar = Message.make(screen.get(), "Told", 1000);
+		assertEquals(strip, bar.getAnchorView());
+	}
+
+	@Test
+	public void aTurnAndOutOfSightLeaveTheButton() {
+		sounds(true);
 		screen.recreate();
 		awaitOpen("Harp/main.frag");
 		sounds(true);
-		assertNull(message());
+		assertTrue(offered());
 		screen.pause().stop();
 		screen.start().resume();
 		settle();
 		sounds(true);
+		assertTrue(offered());
+	}
+
+	@Test
+	public void inFullScreenWithoutTheBarTheTapIsSaidWithTheWayBack() {
+		sounds(true);
+		frame().fullScreen().start();
+		foot().show(false, false);
+		settle();
+		over().performClick();
+		settle();
+		assertTrue(audible());
+		assertFalse(over().isShown());
+		assertEquals(text(R.string.sound_on), words(message()));
+		message().getView().findViewById(com.google.android.material.R.id
+				.snackbar_action).performClick();
+		settle();
+		assertSilent();
 		assertNull(message());
 	}
 
-	private void reopen() {
+	@Test
+	public void inFullScreenTheBarsSwitchTurnsItBothWays() {
+		sounds(true);
+		frame().fullScreen().start();
+		foot().show(true, false);
+		settle();
+		int[] bar = new int[2];
+		view(R.id.shader_bar).getLocationInWindow(bar);
+		int[] button = new int[2];
+		over().getLocationInWindow(button);
+		assertTrue(button[1] + over().getHeight() <= bar[1]);
+		over().performClick();
+		settle();
+		assertHeard();
+		assertNull(message());
+		assertTrue(shows(R.id.bar_sound));
+		tap();
+		assertSilent();
+		assertFalse(over().isShown());
+	}
+
+	// It takes 48 dp each way, and nothing of what stands beside it.
+	@Test
+	@Config(qualifiers = "ru-w320dp-h640dp-port-xhdpi", fontScale = 2f)
+	public void itsTouchIsItsOwnInTheNarrowestBar() {
+		open("Knob/main.frag");
+		sounds(true);
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		settle();
+		View chip = view(R.id.bar_sound);
+		float dp = chip.getResources().getDisplayMetrics().density;
+		assertTrue(chip.isShown());
+		assertTrue(chip.getHeight() >= 48 * dp);
+		assertTrue(chip.getWidth() >= 48 * dp);
+		assertTrue(view(R.id.bar_names).getWidth() >= 72 * dp);
+		assertTrue(view(R.id.bar_names).getRight() <= chip.getLeft());
+		assertTrue(chip.getRight() <= view(R.id.bar_adjust).getLeft());
+		// Before the name does, it gives way to what the shader needs.
+		fails(true);
+		assertTrue(view(R.id.bar_state).isShown());
+		assertFalse(chip.isShown());
+		fails(false);
+		assertTrue(chip.isShown());
+	}
+
+	// Play must not keep its word for the room of a switch that goes.
+	@Test
+	@Config(qualifiers = "de-w360dp-h780dp-port-xhdpi", fontScale = 2f)
+	public void pausedTheNameKeepsItsRoom() {
+		open("Knob/main.frag");
+		sounds(true);
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		frame().setPicture(false, 1, true);
+		settle();
+		assertTrue(view(R.id.bar_state).isShown());
+		assertTrue(view(R.id.bar_adjust).isShown());
+		assertTrue(view(R.id.bar_names).getWidth() >= 72 *
+				view(R.id.bar_names).getResources().getDisplayMetrics()
+						.density);
+	}
+
+	@Test
+	public void aTapOnTheNameOpensTheSheetAndTurnsNothing() {
+		sounds(true);
+		view(R.id.bar_names).performClick();
+		settle();
+		assertTrue(frame().isSheetOpen());
+		assertFalse(audible());
+	}
+
+	private View over() {
+		return view(R.id.sound_over).findViewById(R.id.sound_offer_on);
+	}
+
+	private BarFoot foot() {
+		return ReflectionHelpers.getField(frame(), "foot");
+	}
+
+	private String chip(int id) {
+		return ((TextView) view(id)).getText().toString();
+	}
+
+	@Test
+	public void theButtonStaysInFullScreenWhenTheBarGoes() {
+		sounds(true);
+		frame().fullScreen().start();
+		foot().show(false, false);
+		settle();
+		assertTrue(view(R.id.sound_over).findViewById(R.id.sound_offer)
+				.isShown());
+	}
+
+	@Test
+	public void theSheetHasItsSwitch() {
+		CompoundButton row = inSheet();
+		assertEquals(View.GONE, row.getVisibility());
+		open("Knob/main.frag");
+		sounds(true);
+		assertEquals(View.VISIBLE, row.getVisibility());
+		assertFalse(row.isChecked());
+		row.performClick();
+		settle();
+		assertTrue(audible());
+		assertTrue(row.isChecked());
+		row.performClick();
+		settle();
+		assertFalse(audible());
+	}
+
+	// No false yes: neither a sign, a word nor a button.
+
+	@Test
+	public void aShaderWithoutASoundShowsNothingOfOneBesideAdjust()
+			throws IOException {
+		add("Turned/main.frag", """
+				#pragma se control min=0 max=1
+				const float SIZE = 0.5;
+				void main() {
+					gl_FragColor = vec4(SIZE);
+				}
+				""");
+		open("Turned/main.frag");
+		Screens.until("Adjust", () -> shows(R.id.bar_adjust));
+		sounds(false);
+		assertNoSound();
+		view(R.id.bar_adjust).performClick();
+		settle();
+		assertNoSound();
+	}
+
+	@Test
+	public void aShaderThatOnlyListensShowsNothingOfASound()
+			throws IOException {
+		add("Listens/main.frag", """
+				#pragma se input microphone
+				uniform sampler2D mic;
+				uniform float micAmplitude;
+				void main() {
+					gl_FragColor = texture2D(mic, vec2(micAmplitude));
+				}
+				""");
+		add("Plays/main.frag", """
+				#pragma se input playback
+				uniform sampler2D played;
+				void main() {
+					gl_FragColor = texture2D(played, vec2(0.0));
+				}
+				""");
+		for (String name : new String[]{"Listens", "Plays"}) {
+			open(name + "/main.frag");
+			sounds(false);
+			assertNoSound();
+		}
+	}
+
+	@Test
+	public void aSoundTakenOutOrThatDoesNotBuildLeavesNothing() {
+		sounds(true);
+		tap();
+		sounds(false);
+		assertNoSound();
+		assertFalse(audible());
+	}
+
+	@Test
+	public void aFileOfAnotherShaderShowsNothingOfTheOneBefore() {
+		sounds(true);
+		tap();
 		open("other.frag");
-		open("Harp/main.frag");
+		assertNoSound();
+		open("notes.md");
+		assertNoSound();
 	}
 
-	private static void letOut(boolean ever) {
-		var app = RuntimeEnvironment.getApplication();
-		PreferenceManager.getDefaultSharedPreferences(app).edit()
-				.putBoolean("sound_let_out", ever).commit();
+	@Test
+	public void theListAndItsTilesShowNothingOfASound() {
+		sounds(true);
+		frame().openShaders();
+		settle();
+		assertNoSound();
 	}
 
-	private String sound(int state) {
-		return text(R.string.passes_sound) + " " + text(state);
+	@Test
+	public void thePreviewOnItsOwnShowsNothingOfASound() {
+		var preview = screens.build(PreviewActivity.class).setup().get();
+		for (int id : new int[]{R.id.bar_sound, R.id.sound_strip,
+				R.id.sound_over, R.id.sheet_sound}) {
+			assertNull(preview.findViewById(id));
+		}
+	}
+
+	private void assertNoSound() {
+		frame().setFrameRate("60 fps");
+		settle();
+		assertFalse(offered());
+		for (int id : new int[]{R.id.bar_sound, R.id.tool_sound,
+				R.id.control_sound_row}) {
+			assertFalse(shows(id));
+		}
+		assertEquals(View.GONE, inSheet().getVisibility());
+		assertNull(message());
+	}
+
+	private static void add(String name, String text) throws IOException {
+		File file = new File((File) ReflectionHelpers.callInstanceMethod(
+				new Projects(RuntimeEnvironment.getApplication()).library(),
+				"folder"), name);
+		file.getParentFile().mkdirs();
+		write(file, text);
+	}
+
+	private boolean offered() {
+		return view(R.id.sound_strip).isShown();
+	}
+
+	private View strip(int id) {
+		return view(R.id.sound_strip).findViewById(id);
+	}
+
+	private CompoundButton inSheet() {
+		return ReflectionHelpers.getField(sound(), "inSheet");
+	}
+
+	private BarFrame frame() {
+		return ReflectionHelpers.getField(screen.get(), "frame");
+	}
+
+	private void fails(boolean fails) {
+		listener().onDiagnostics(fails ? List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, "Wrong", null, 2))
+				: List.of());
+		settle();
 	}
 
 	// In Full screen the panel lies over the screen the messages are in.
@@ -351,14 +592,6 @@ public class SoundSwitchTest {
 		bar.getLocationOnScreen(at);
 		assertTrue(bar.getWidth() > 0);
 		assertTrue(at[0] + bar.getWidth() <= panel[0]);
-	}
-
-	@Nullable
-	private String heardSaid() {
-		CharSequence said = AccessibilityNodeInfoCompat.wrap(
-				view(R.id.bar_adjust).createAccessibilityNodeInfo())
-				.getStateDescription();
-		return said == null ? null : said.toString();
 	}
 
 	@Test
@@ -662,13 +895,23 @@ public class SoundSwitchTest {
 		sounds(true);
 		volume(0);
 		tap();
-		assertHeard();
+		// Nothing says that one hears it.
+		assertTrue(audible());
+		assertFalse(isChecked());
+		assertFalse(inSheet().isChecked());
+		assertEquals(text(R.string.sound_no_volume), chip(R.id.bar_sound));
 		assertEquals(List.of(SLIDER), Volume.asked);
 		assertEquals(text(R.string.sound_volume_zero), words(message()));
 		// The keys raise it: nothing else to do.
 		volume(3);
-		settle();
+		volumeTold();
 		assertHeard();
+		assertTrue(inSheet().isChecked());
+		volume(0);
+		volumeTold();
+		assertFalse(isChecked());
+		volume(3);
+		volumeTold();
 		tap();
 		assertNull(message());
 		tap();
@@ -864,6 +1107,13 @@ public class SoundSwitchTest {
 		RuntimeEnvironment.getApplication().getSystemService(
 				AudioManager.class).setStreamVolume(
 				AudioManager.STREAM_MUSIC, level, 0);
+	}
+
+	// As Android's settings keep it.
+	private void volumeTold() {
+		screen.get().getContentResolver().notifyChange(
+				Settings.System.CONTENT_URI, null);
+		settle();
 	}
 
 	private void type() {

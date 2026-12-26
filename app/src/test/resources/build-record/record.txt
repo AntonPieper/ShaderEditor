@@ -25,7 +25,7 @@ examples/Touch & tilt/Harp/main.frag d288f03e318cbb2a
 examples/Touch & tilt/Meters/main.frag 5aac7d7416ac3a31
 examples/Touch & tilt/Mirror/main.frag ab55c418d4b05dbb
 examples/Touch & tilt/Notifications/main.frag 2a9dd36c067b7064
-examples/Touch & tilt/Sound/main.frag 16370095aaddd08c
+examples/Touch & tilt/Sound/main.frag 57e4228d8f7e974e
 examples/Touch & tilt/Tilt/main.frag ad36f1cbcc015b45
 examples/Touch & tilt/Trails/main.frag 775b052cab5ba6d0
 examples/Touch & tilt/Zen garden/main.frag 49b1b2a6a08acf09

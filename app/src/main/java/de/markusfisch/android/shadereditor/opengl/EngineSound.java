@@ -186,16 +186,16 @@ final class EngineSound implements SoundTexture.Samples {
 		return maker != null && maker.takeFresh();
 	}
 
-	// Whether there is a sound that this device can make; null while its
-	// context is not open yet.
+	// Whether there is a sound that was built and that this device can make;
+	// null while that is not known yet.
 	@Nullable
 	synchronized Boolean runs() {
 		return maker != null ? maker.runs() : Boolean.FALSE;
 	}
 
 	// Whether that became known since this was asked last.
-	synchronized boolean takeOpened() {
-		return maker != null && maker.takeOpened();
+	synchronized boolean takeKnown() {
+		return maker != null && maker.takeKnown();
 	}
 
 	@NonNull
