@@ -4,6 +4,7 @@ import android.app.Activity;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.preference.PreferenceScreen;
 
 import java.io.File;
 
@@ -20,6 +21,9 @@ public final class GitFeature {
 	public static GitDrawer of(@NonNull Activity activity,
 			@NonNull ProjectHolds holds, @NonNull GitDrawer.Host host) {
 		return null;
+	}
+
+	public static void addSettings(@NonNull PreferenceScreen screen) {
 	}
 
 	@Nullable
