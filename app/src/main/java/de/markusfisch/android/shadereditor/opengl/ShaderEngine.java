@@ -93,8 +93,9 @@ public final class ShaderEngine {
 
 	public interface PassWatcher {
 		// Called on the GL thread while the shown file is a vertex shader,
-		// at most once a second and when the chosen vertex changes.
-		default void onVertices(@NonNull VertexFacts facts) {
+		// at most once a second and when the chosen vertex changes. paused:
+		// they are of the very mesh on the screen, which stands.
+		default void onVertices(@NonNull VertexFacts facts, boolean paused) {
 		}
 
 		// Called on the GL thread about four times a second, and after every
@@ -358,7 +359,9 @@ public final class ShaderEngine {
 	@Nullable
 	private volatile ProjectPath shown;
 	private volatile int shownLocation;
-	private volatile int chosenVertex = -1;
+	private final AtomicInteger chosenVertex = new AtomicInteger(-1);
+	private final AtomicReference<float[]> pickAsked = new AtomicReference<>();
+	private volatile float[] lookView = {1f, 0f, 0f};
 	private volatile boolean paused;
 	// How fast the clock goes (SPEC 3.3), and what the GL thread told
 	// the inputs and the host of it last.
@@ -766,7 +769,23 @@ public final class ShaderEngine {
 	// index among all (VertexFacts), or none with -1, while showPass shows a
 	// vertex shader: the net of what it hands on is drawn over the screen.
 	public void lookAtVertex(int index) {
-		chosenVertex = index;
+		chosenVertex.set(index);
+		pickAsked.set(null);
+		requestRender();
+	}
+
+	// Any thread. The vertex of the look nearest to x, y within the radius,
+	// all in the picture's clip space over w, is chosen from now on as by
+	// lookAtVertex(), and none with none near; the watcher is told.
+	public void pickVertex(float x, float y, float radiusX, float radiusY) {
+		pickAsked.set(new float[]{x, y, radiusX, radiusY});
+		requestRender();
+	}
+
+	// Any thread. Where the net of a vertex shader is drawn: the picture's
+	// clip space times scale, moved by x and y.
+	public void setLookView(float scale, float x, float y) {
+		lookView = new float[]{scale, x, y};
 		requestRender();
 	}
 
@@ -1236,7 +1255,8 @@ public final class ShaderEngine {
 		if (draw == Playback.Draw.PRESENT) {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
-			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight());
+			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
+					lookView);
 			thumbnails.onFrame(revision.number());
 			encodeThumbnails(host.thumbnailEncoder());
 			if (framed != revision.number()) {
@@ -1268,7 +1288,8 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
-		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight());
+		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
+				lookView);
 		if (frame.tap >= 0) {
 			answerTap(build, revision.number(), frame);
 		}
@@ -2152,9 +2173,17 @@ public final class ShaderEngine {
 			return Change.NEVER;
 		}
 		// Before the pictures' pace: a vertex chosen is told at once.
-		var vertices = build.vertexFacts(now, chosenVertex,
+		int asked = chosenVertex.get();
+		var pick = pickAsked.getAndSet(null);
+		var vertices = build.vertexFacts(now, asked, pick,
 				paused || rests(), fresh || watcher != told);
-		if (vertices != null && !watching.vertices(watcher, vertices)) {
+		if (pick != null && vertices != null) {
+			var chosen = vertices.chosen();
+			// Unless another was asked for meanwhile.
+			chosenVertex.compareAndSet(asked,
+					chosen != null ? chosen.number() : -1);
+		}
+		if (vertices != null && !watching.vertices(watcher, vertices, paused)) {
 			return Change.NEVER;
 		}
 		if (!fresh && watcher == told &&
