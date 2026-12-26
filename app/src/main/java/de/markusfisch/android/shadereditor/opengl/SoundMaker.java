@@ -63,9 +63,10 @@ final class SoundMaker {
 	private boolean stands;
 	private boolean sourcesPaused;
 	private boolean ready;
-	private boolean opened;
-	private boolean freshlyOpened;
-	private boolean runs;
+	// Null until its first build is over.
+	@Nullable
+	private Boolean runs;
+	private boolean freshlyKnown;
 	private volatile boolean readsTouch;
 	// The thread's own.
 	private final FrameInputs frame = new FrameInputs();
@@ -120,6 +121,9 @@ final class SoundMaker {
 				offered != null && offered.restarts);
 		diagnostics = List.of();
 		fresh = false;
+		if (offer.restarts) {
+			runs = null;
+		}
 		player.wake();
 	}
 
@@ -168,26 +172,22 @@ final class SoundMaker {
 		return result;
 	}
 
-	// Any thread. Whether this device can sound it; null until that is known.
+	// Any thread. Whether there is a sound to hear: one that was built, on a
+	// device that can make it; null until that is known.
 	@Nullable
 	synchronized Boolean runs() {
-		return opened ? runs : null;
+		return runs;
 	}
 
 	// Any thread. Whether that became known since this was asked last.
-	synchronized boolean takeOpened() {
-		boolean result = freshlyOpened;
-		freshlyOpened = false;
+	synchronized boolean takeKnown() {
+		boolean result = freshlyKnown;
+		freshlyKnown = false;
 		return result;
 	}
 
 	private void run() {
 		refusal = open();
-		synchronized (this) {
-			runs = refusal == null;
-			opened = freshlyOpened = true;
-		}
-		told.run();
 		while (true) {
 			long first = current != null ? player.next() : player.sleep();
 			if (first == SoundPlayer.ENDED) {
@@ -252,21 +252,21 @@ final class SoundMaker {
 			stop();
 		}
 		if (refusal != null) {
-			tell(List.of(atLine(Said.of(Said.Kind.NO_SOUND, refusal))));
+			fail(List.of(atLine(Said.of(Said.Kind.NO_SOUND, refusal))));
 			return;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
 		next = PlanRuntime.link(device, offer.shader, current,
 				formats, () -> false, errors);
 		if (next == null) {
-			tell(errors);
+			fail(errors);
 			return;
 		}
 		var refused = notInASound(next);
 		if (!refused.isEmpty()) {
 			release(next);
 			next = null;
-			tell(refused);
+			fail(refused);
 			return;
 		}
 		next.forgetSources();
@@ -284,7 +284,7 @@ final class SoundMaker {
 				errors) != ShaderSwap.Allocation.MADE) {
 			release(build);
 			next = null;
-			tell(errors);
+			fail(errors);
 			return;
 		}
 		built = errors;
@@ -313,6 +313,7 @@ final class SoundMaker {
 		rest();
 		player.setAhead(isAhead(current));
 		setReady(true);
+		tellRuns(true);
 	}
 
 	private void stop() {
@@ -421,6 +422,27 @@ final class SoundMaker {
 	private ProjectDiagnostic atLine(@NonNull Said message) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 				message, asked.sound.file(), asked.sound.line());
+	}
+
+	// The sound before it, if any, is heard on.
+	private void fail(@NonNull List<ProjectDiagnostic> problems) {
+		tell(problems);
+		if (current == null) {
+			tellRuns(false);
+		}
+	}
+
+	// Unless a newer one was offered that begins anew.
+	private void tellRuns(boolean now) {
+		synchronized (this) {
+			if (runs != null && runs == now ||
+					offered != null && offered.restarts) {
+				return;
+			}
+			runs = now;
+			freshlyKnown = true;
+		}
+		told.run();
 	}
 
 	// Unless a newer one was offered.

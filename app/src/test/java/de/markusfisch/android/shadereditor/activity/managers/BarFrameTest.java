@@ -751,11 +751,11 @@ public class BarFrameTest {
 		if (!view(R.id.shader_bar).isShown()) {
 			fullScreen().back(false);
 		}
-		assertTrue(view(R.id.full_screen_foot_adjust).isShown());
+		assertTrue(view(R.id.bar_adjust).isShown());
 		openSheet();
-		assertFalse(view(R.id.full_screen_foot_adjust).isShown());
+		assertFalse(view(R.id.bar_adjust).isShown());
 		close();
-		assertTrue(view(R.id.full_screen_foot_adjust).isShown());
+		assertTrue(view(R.id.bar_adjust).isShown());
 	}
 
 	@Test
