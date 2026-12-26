@@ -232,4 +232,17 @@
 	<string name="git_line">Zeile %1$d: %2$s</string>
 	<string name="git_reading">Liest %s…</string>
 	<string name="git_show">Änderungen zeigen</string>
+	<string name="git_commits_more">Commits…</string>
+	<string name="git_commits">Commits</string>
+	<string name="git_commits_of">%1$s, %2$s</string>
+	<string name="git_not_pushed_mark">nicht gepusht</string>
+	<string name="git_no_commit">Noch kein Commit</string>
+	<string name="git_older_missing">Ältere Commits sind nicht auf diesem Handy</string>
+	<string name="git_no_files">Keine Datei geändert</string>
+	<string name="git_today">heute, %s</string>
+	<string name="git_yesterday">gestern, %s</string>
+	<string name="git_changed_in">geändert in „%s“</string>
+	<string name="git_new_in">neu in „%s“</string>
+	<string name="git_deleted_in">gelöscht in „%s“</string>
+	<string name="git_renamed_in">umbenannt in „%s“</string>
 </resources>

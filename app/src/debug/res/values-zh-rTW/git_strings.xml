@@ -220,4 +220,17 @@
 	<string name="git_line">第 %1$d 行：%2$s</string>
 	<string name="git_reading">正在讀取 %s…</string>
 	<string name="git_show">顯示變更</string>
+	<string name="git_commits_more">提交紀錄…</string>
+	<string name="git_commits">提交紀錄</string>
+	<string name="git_commits_of">%1$s，%2$s</string>
+	<string name="git_not_pushed_mark">未推送</string>
+	<string name="git_no_commit">尚無提交</string>
+	<string name="git_older_missing">更早的提交不在此手機上</string>
+	<string name="git_no_files">沒有檔案變更</string>
+	<string name="git_today">今天 %s</string>
+	<string name="git_yesterday">昨天 %s</string>
+	<string name="git_changed_in">在「%s」中變更</string>
+	<string name="git_new_in">在「%s」中新增</string>
+	<string name="git_deleted_in">在「%s」中刪除</string>
+	<string name="git_renamed_in">在「%s」中重新命名</string>
 </resources>
