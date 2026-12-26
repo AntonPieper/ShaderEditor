@@ -146,7 +146,9 @@ final class LibraryShare {
 					}
 					String root = library || file.isSingle()
 							? null : project.name();
+					boolean[] sent = {false};
 					Runnable send = () -> {
+						sent[0] = true;
 						sharing = true;
 						pack(files -> {
 							try {
@@ -164,7 +166,12 @@ final class LibraryShare {
 					if (shared.missing().isEmpty()) {
 						send.run();
 					} else {
-						ask(shared.missing(), List.of(), send);
+						ask(shared.missing(), List.of(), send)
+								.setOnDismissListener(d -> {
+									if (!sent[0]) {
+										state.discard();
+									}
+								});
 					}
 				});
 	}

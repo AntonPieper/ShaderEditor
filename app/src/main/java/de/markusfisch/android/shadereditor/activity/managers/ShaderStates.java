@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SharedState;
 import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -380,8 +381,10 @@ public final class ShaderStates {
 	// What keep=yes marks in what runs goes along, of the state number.
 	private void share(@NonNull Shader shader, int number,
 			@NonNull String name) {
+		// Where what is shared is put, which is emptied after a day: a send
+		// that never ends leaves no copy for good.
 		var folder = new File(activity.getCacheDir(),
-				"share-state-" + System.nanoTime());
+				"share/state-" + System.nanoTime());
 		SharedState.Outgoing[] out = {null};
 		view.onKept(shader.keep, () -> out[0] = shader.keep.share(number,
 				view.keptNames(shader.keep), name, folder), problem -> {
@@ -405,6 +408,9 @@ public final class ShaderStates {
 		SharedState state = zip.state();
 		if (library == null || state == null) {
 			done.run();
+			Message.show(activity, activity.getString(
+					R.string.states_not_taken, SaidWords.of(activity,
+							Said.of(Said.Kind.NO_LIBRARY_LISTING))));
 			return;
 		}
 		holds.projects().arrive(zip, library, arrival -> {
@@ -419,24 +425,36 @@ public final class ShaderStates {
 			}
 			holds.look(arrival.key(), opened -> {
 				OpenProject project = opened.project();
-				if (project == null || destroyed) {
-					done.run();
+				// The screen made again starts it over.
+				if (destroyed) {
 					if (project != null) {
 						holds.release(project);
 					}
+				} else if (project == null) {
+					done.run();
 					failed();
-					return;
+				} else {
+					join(project, arrival, state, done);
 				}
-				join(project, arrival, state, done);
 			});
 		});
 	}
 
+	// What runs is written, so that it is known whether it holds the same;
+	// then the state is added, off the thread that draws, and gone to as by
+	// a tap.
 	private void join(@NonNull OpenProject project,
 			@NonNull Projects.Arrival arrival, @NonNull SharedState state,
 			@NonNull Runnable done) {
 		Keep keep = holds.picture(project, arrival.entry()).keep();
-		Keep.Taken[] taken = {null};
+		KeptStore store = holds.projects().kept(arrival.key());
+		if (store == null) {
+			holds.release(project);
+			done.run();
+			failed();
+			return;
+		}
+		KeptStore.Open open = store.open(arrival.entry());
 		// A name the app gave says nothing, and this phone may have it: the
 		// state is then called as the next one here is.
 		String stem = StateActions.stem(arrival.entry(), project.name());
@@ -444,9 +462,61 @@ public final class ShaderStates {
 		String own = sent == null || sent.matches(Pattern.quote(
 				StateActions.stem(state.entry(), project.name())) +
 				"( [0-9]+)?") ? null : sent;
-		// The names are those of the shader there, the bytes as they came.
-		view.onKept(keep, () -> taken[0] = keep.takeIn(arrival.values(),
-				state::bytes, own, state.shot()), problem -> {
+		view.onKept(keep, keep::settle, unwritten -> {
+			if (destroyed || unwritten != null) {
+				holds.release(project);
+				if (!destroyed) {
+					done.run();
+					failed();
+				}
+				return;
+			}
+			disk.execute(() -> {
+				KeptStore.Arrived arrived = null;
+				try {
+					arrived = store.arrive(open, arrival.values(),
+							state::bytes, own, state.shot(), arrival.added());
+					if (arrived.added() && arrived.number() == arrived.ran()) {
+						keep.forget();
+					}
+				} catch (IOException e) {
+					arrived = null;
+				}
+				KeptStore.Arrived result = arrived;
+				main.post(() -> {
+					if (destroyed) {
+						holds.release(project);
+					} else if (result == null) {
+						holds.release(project);
+						done.run();
+						failed();
+					} else {
+						goToArrived(project, arrival, keep, store, open,
+								result, own != null ? own
+										: result.number() == 1 ? stem
+										: stem + " " + result.number(), done);
+					}
+				});
+			});
+		});
+	}
+
+	private void goToArrived(@NonNull OpenProject project,
+			@NonNull Projects.Arrival arrival, @NonNull Keep keep,
+			@NonNull KeptStore store, @NonNull KeptStore.Open open,
+			@NonNull KeptStore.Arrived arrived, @NonNull String name,
+			@NonNull Runnable done) {
+		view.onKept(keep, () -> {
+			try {
+				keep.goTo(arrived.number());
+			} catch (IOException e) {
+				// Then it did not arrive at all.
+				if (arrived.added()) {
+					store.remove(open, arrived.number());
+				}
+				throw e;
+			}
+		}, problem -> {
 			done.run();
 			holds.release(project);
 			if (problem != null) {
@@ -459,31 +529,30 @@ public final class ShaderStates {
 			}
 			screen.states.show(arrival.key(), arrival.entry());
 			screen.states.wentElsewhere();
-			if (taken[0].added() && !arrival.added()) {
-				int number = taken[0].number();
-				screen.offerArrived(keep, taken[0], own != null ? own
-						: number == 1 ? stem : stem + " " + number);
+			if (arrived.added() && !arrival.added()) {
+				screen.offerArrived(keep, arrived, name);
 			}
 		});
 	}
 
 	// The message with Undo of a state that joined a shader.
-	private void offerArrived(@NonNull Keep keep, @NonNull Keep.Taken taken,
-			@NonNull String name) {
+	private void offerArrived(@NonNull Keep keep,
+			@NonNull KeptStore.Arrived arrived, @NonNull String name) {
 		said = Message.make(activity, activity.getString(
 				R.string.states_added, name), Snackbar.LENGTH_LONG);
 		Message.hold(said.setAction(R.string.undo, v -> {
 			leaving(keep);
-			view.onKept(keep, () -> keep.drop(taken), problem -> {
-				ShaderStates screen = model.screen;
-				if (screen == null) {
-					return;
-				} else if (problem != null) {
-					screen.failed();
-				} else if (!screen.another(keep)) {
-					screen.states.wentElsewhere();
-				}
-			});
+			view.onKept(keep, () -> keep.drop(arrived.number(), arrived.ran()),
+					problem -> {
+						ShaderStates screen = model.screen;
+						if (screen == null) {
+							return;
+						} else if (problem != null) {
+							screen.failed();
+						} else if (!screen.another(keep)) {
+							screen.states.wentElsewhere();
+						}
+					});
 		}));
 	}
 

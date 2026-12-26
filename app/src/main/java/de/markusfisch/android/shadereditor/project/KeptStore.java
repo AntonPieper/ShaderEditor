@@ -207,6 +207,32 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
+	/** Which state holds what arrived, the one that ran, and whether new. */
+	public record Arrived(int number, int ran, boolean added) {
+	}
+
+	/**
+	 * A state from elsewhere: the one that holds the same already, else a
+	 * new one. The one that runs stays. fresh: the shader is new, so that
+	 * what arrives is its first state.
+	 */
+	public Arrived arrive(Open shader, Map<String, Value> values, Bytes bytes,
+			String name, byte[] shot, boolean fresh) throws IOException {
+		synchronized (store.lock()) {
+			int ran = running(shader);
+			for (State state : states(shader)) {
+				// What waits under other names beside it says nothing.
+				if (values(shader, state.number()).entrySet()
+						.containsAll(values.entrySet())) {
+					return new Arrived(state.number(), ran, false);
+				}
+			}
+			int number = fresh && isEmpty(shader) ? ran : next(shader);
+			add(shader, number, values, bytes, name, shot);
+			return new Arrived(number, ran, true);
+		}
+	}
+
 	/**
 	 * Takes back add(): for good. The one that runs cannot go while there is
 	 * another one to run.

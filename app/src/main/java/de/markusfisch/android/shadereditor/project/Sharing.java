@@ -453,9 +453,10 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		zipped.put(SharedState.ENTRY, (in + entry)
 				.getBytes(StandardCharsets.UTF_8));
 		zipped.put(SharedState.LIST, KeptStore.serialize(values));
-		if (state.name() != null) {
+		String name = SharedState.called(state.name());
+		if (name != null) {
 			zipped.put(SharedState.NAME,
-					state.name().getBytes(StandardCharsets.UTF_8));
+					name.getBytes(StandardCharsets.UTF_8));
 		}
 		if (state.shot() != null) {
 			zipped.put(SharedState.SHOT, state.shot());

@@ -121,23 +121,6 @@ public final class KeptStorage implements Keep.Storage {
 	}
 
 	@Override
-	public Map<String, KeptStore.Value> values(int number) throws IOException {
-		return store().values(shader, number);
-	}
-
-	@Override
-	public boolean isEmpty() throws IOException {
-		return store().isEmpty(shader);
-	}
-
-	@Override
-	public void add(int number, @NonNull Map<String, KeptStore.Value> values,
-			@NonNull KeptStore.Bytes bytes, String name, byte[] shot)
-			throws IOException {
-		store().add(shader, number, values, bytes, name, shot);
-	}
-
-	@Override
 	public void remove(int number) throws IOException {
 		store().remove(shader, number);
 	}

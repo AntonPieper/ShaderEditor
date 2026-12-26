@@ -42,6 +42,8 @@ public record SharedState(ProjectPath entry,
 
 	// The most one pass keeps, all its outputs and levels (SPEC 5).
 	static final int MOST_PASS = 1 << 24;
+	// And all passes of a state together: it is packed again when taken in.
+	private static final long MOST_STATE = 8L * MOST_PASS;
 	private static final int MOST_PICTURES = 256;
 	private static final int MOST_LIST = 1 << 17;
 	private static final int MOST_SHOT = 1 << 20;
@@ -89,6 +91,7 @@ public record SharedState(ProjectPath entry,
 		private final Map<String, File> parts = new HashMap<>();
 		// The content each picture has, by the name it came under.
 		private final Map<String, KeptStore.Value> pictures = new HashMap<>();
+		private long all;
 
 		Parts(File folder) {
 			this.folder = folder;
@@ -118,7 +121,7 @@ public record SharedState(ProjectPath entry,
 			parts.put(name, file);
 			MessageDigest digest = sha256();
 			int[] length = {0};
-			try (OutputStream out = new FileOutputStream(file)) {
+			try (OutputStream out = opened(file)) {
 				copy.to(in, new OutputStream() {
 					@Override
 					public void write(int b) throws IOException {
@@ -133,13 +136,22 @@ public record SharedState(ProjectPath entry,
 						}
 						length[0] += count;
 						digest.update(bytes, offset, count);
-						out.write(bytes, offset, count);
+						try {
+							out.write(bytes, offset, count);
+						} catch (IOException e) {
+							throw new Full();
+						}
 					}
 				});
 			} catch (TooLong e) {
 				throw damaged();
+			} catch (Full e) {
+				throw noRoom();
 			}
 			if (picture) {
+				if ((all += length[0]) > MOST_STATE) {
+					throw damaged();
+				}
 				StringBuilder content = new StringBuilder("p-");
 				for (byte b : digest.digest()) {
 					content.append(Character.forDigit((b >> 4) & 15, 16))
@@ -152,6 +164,18 @@ public record SharedState(ProjectPath entry,
 						new KeptStore.Value(content.toString(), length[0]));
 			}
 			return true;
+		}
+
+		private static OutputStream opened(File file) throws Refused {
+			try {
+				return new FileOutputStream(file);
+			} catch (IOException e) {
+				throw noRoom();
+			}
+		}
+
+		private static Refused noRoom() {
+			return new Refused(Said.of(Said.Kind.NO_ROOM_TO_UNPACK));
 		}
 
 		/**
@@ -221,20 +245,20 @@ public record SharedState(ProjectPath entry,
 					? new String(bytes, StandardCharsets.UTF_8) : null;
 		}
 
-		// Somebody else's words, on one line and not endless.
-		private static String called(String name) {
-			if (name == null) {
-				return null;
-			}
-			String line = name.replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
-			if (line.length() > LONGEST_NAME) {
-				int end = Character.isHighSurrogate(
-						line.charAt(LONGEST_NAME - 1))
-						? LONGEST_NAME - 1 : LONGEST_NAME;
-				line = line.substring(0, end);
-			}
-			return line.isEmpty() ? null : line;
+	}
+
+	// Somebody's words for a state, on one line and not endless.
+	static String called(String name) {
+		if (name == null) {
+			return null;
 		}
+		String line = name.replaceAll("[\\p{Cc}\\p{Cf}]", " ").trim();
+		if (line.length() > LONGEST_NAME) {
+			int end = Character.isHighSurrogate(line.charAt(LONGEST_NAME - 1))
+					? LONGEST_NAME - 1 : LONGEST_NAME;
+			line = line.substring(0, end);
+		}
+		return line.isEmpty() ? null : line;
 	}
 
 	/** Reads in to its end into out, counting what an archive may hold. */
@@ -243,6 +267,9 @@ public record SharedState(ProjectPath entry,
 	}
 
 	private static final class TooLong extends IOException {
+	}
+
+	private static final class Full extends IOException {
 	}
 
 	private static MessageDigest sha256() {

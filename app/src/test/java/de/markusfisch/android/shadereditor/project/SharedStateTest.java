@@ -85,6 +85,51 @@ public class SharedStateTest {
 				library.folder(), "Pond/main.frag").toPath())));
 	}
 
+	// A file beside the shader that is another here: the shader would read
+	// that one, so it goes into a folder of its own, and is found there.
+	@Test
+	public void anotherFileBesideItMakesANewShader() throws Exception {
+		Map<String, byte[]> files = files("main", "sand");
+		files.put("noise.glsl", "theirs".getBytes());
+		File zip = new Sharing(POND, files, List.of()).write(temp.newFolder(),
+				"Pond", null, null, 1f, "1", ++made, pond("main", "sand"));
+		Library library = library();
+		write(library, "Pond/main.frag", "main");
+		write(library, "Pond/sand.frag", "sand");
+		write(library, "noise.glsl", "mine");
+		StateArrival.Place first = place(zip, library, null);
+		assertTrue(first.added());
+		assertEquals("Pond 2/Pond/main.frag", first.entry().toString());
+		assertEquals(Set.of("Pond 2/Pond/sand.frag\nc 4x4 RGBA8"),
+				first.values().keySet());
+		StateArrival.Place again = place(zip, library, null);
+		assertFalse(again.added());
+		assertEquals(first.entry(), again.entry());
+		assertEquals(List.of("Pond", "Pond 2", "noise.glsl"),
+				names(library));
+	}
+
+	// A folder's number is at its end, also after a dot; a long name is cut.
+	@Test
+	public void aFolderWithADotIsFoundAgain() throws Exception {
+		Map<String, byte[]> files = new LinkedHashMap<>();
+		files.put("Pond v1.2/main.frag", "main".getBytes());
+		files.put("Pond v1.2/sand.frag", "sand".getBytes());
+		var path = ProjectPath.of("Pond v1.2/main.frag");
+		SharedState.Outgoing state = pond("main", "sand");
+		Map<String, KeptStore.Value> values = new LinkedHashMap<>();
+		values.put("Pond v1.2/sand.frag\nc", state.values().get(SAND));
+		File zip = new Sharing(path, files, List.of()).write(temp.newFolder(),
+				"Pond", null, null, 1f, "1", ++made, new SharedState.Outgoing(
+						values, state.folder(), "n".repeat(5000), null));
+		Library library = library();
+		write(library, "Pond v1.2/main.frag", "mine");
+		assertEquals("Pond v1.2 2/main.frag",
+				place(zip, library, null).entry().toString());
+		assertFalse(place(zip, library, null).added());
+		assertEquals(80, read(zip).state().name().length());
+	}
+
 	@Test
 	public void theExampleOfTheSameFilesTakesIt() throws Exception {
 		File zip = shared(pond("main", "sand"));

@@ -89,22 +89,6 @@ public final class Keep {
 			throw new UnsupportedOperationException();
 		}
 
-		default Map<String, KeptStore.Value> values(int number)
-				throws IOException {
-			throw new UnsupportedOperationException();
-		}
-
-		default boolean isEmpty() throws IOException {
-			throw new UnsupportedOperationException();
-		}
-
-		default void add(int number,
-				@NonNull Map<String, KeptStore.Value> values,
-				@NonNull KeptStore.Bytes bytes, @Nullable String name,
-				@Nullable byte[] shot) throws IOException {
-			throw new UnsupportedOperationException();
-		}
-
 		default void remove(int number) throws IOException {
 			throw new UnsupportedOperationException();
 		}
@@ -133,10 +117,6 @@ public final class Keep {
 	// What delete() took, for restore(): the state that ran then, and the one
 	// that runs since.
 	public record Deleted(int number, int ran, int instead) {
-	}
-
-	/** What takeIn() did: the state that runs now, and the one before. */
-	public record Taken(int number, int ran, boolean added) {
 	}
 
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
@@ -844,59 +824,21 @@ public final class Keep {
 		});
 	}
 
-	// A state that arrived from elsewhere runs. One that holds the same is
-	// only gone to; one of a shader that never kept anything is its first.
-	// What runs is written before, and an IOException leaves it all as it
-	// was. Call it as goTo().
-	@NonNull
-	public Taken takeIn(@NonNull Map<String, KeptStore.Value> arrived,
-			@NonNull KeptStore.Bytes bytes, @Nullable String name,
-			@Nullable byte[] shot) throws IOException {
-		return onDisk(() -> {
-			read(List.of());
-			write();
-			synchronized (this) {
-				if (values == null) {
-					throw new IOException("what is kept cannot be read");
-				}
-			}
-			int ran = storage.running();
-			for (var state : storage.states()) {
-				// What waits under other names beside it says nothing.
-				if (storage.values(state.number()).entrySet()
-						.containsAll(arrived.entrySet())) {
-					go(state.number());
-					return new Taken(state.number(), ran, false);
-				}
-			}
-			boolean first = storage.isEmpty();
-			synchronized (this) {
-				// The first one takes the place of nothing that is painted.
-				first &= !unwritten;
-			}
-			int number = first ? ran : storage.next();
-			storage.add(number, arrived, bytes, name, shot);
-			if (first) {
-				reload(null);
-			} else {
-				go(number);
-			}
-			return new Taken(number, ran, true);
+	// Undo of a state that arrived: ran runs again, and number is gone.
+	public void drop(int number, int ran) throws IOException {
+		onDisk(() -> {
+			go(ran);
+			storage.remove(number);
+			left.remove(number);
+			return null;
 		});
 	}
 
-	// Undo of takeIn() where it added a state.
-	public void drop(@NonNull Taken taken) throws IOException {
+	// What the storage holds of the state that runs was written by another:
+	// what is in memory is let go, and the picture starts anew from it.
+	public void forget() throws IOException {
 		onDisk(() -> {
-			if (taken.number == taken.ran) {
-				// It was the shader's first: nothing is kept again.
-				storage.remove(taken.number);
-				reload(null);
-				return null;
-			}
-			go(taken.ran);
-			storage.remove(taken.number);
-			left.remove(taken.number);
+			reload(null);
 			return null;
 		});
 	}
