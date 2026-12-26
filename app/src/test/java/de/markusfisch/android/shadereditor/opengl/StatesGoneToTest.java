@@ -100,6 +100,21 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", first, shown());
 	}
 
+	@Test
+	public void whatIsSharedStaysWhicheverStateRuns() throws Exception {
+		start(sim(KEEP.replace("keep=yes", "keep=shared")));
+		float[] first = paint();
+		int second = begin();
+		assertTexels("rgba8", first, shown());
+		goTo(1);
+		assertTexels("rgba8", first, shown());
+		leave();
+		start(sim(KEEP.replace("keep=yes", "keep=shared")));
+		assertTexels("rgba8", first, shown());
+		goTo(second);
+		assertTexels("rgba8", first, shown());
+	}
+
 	// A twin stays as it was while the one that runs goes on, and a state
 	// that was deleted comes back, also the one that ran.
 	@Test
@@ -270,6 +285,46 @@ public class StatesGoneToTest extends StateFixture {
 		start(sim(KEEP));
 		goTo(1);
 		assertTexels("rgba8", painted, shown());
+	}
+
+	// The phone is full and what the other state kept cannot be read for a
+	// while: nothing is written over it.
+	@Test
+	public void whatCannotBeReadIsNotWrittenOver() throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		int second = begin();
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		paint();
+		var full = block("list-2.tmp");
+		var list = new File(full.getParentFile(), "list");
+		var away = new File(folder.getRoot(), "away");
+		assertTrue(list.renameTo(away));
+		var broken = block("list");
+		goTo(1);
+		for (var block : List.of(full, broken)) {
+			assertTrue(new File(block, "x").delete());
+			assertTrue(block.delete());
+		}
+		assertTrue(away.renameTo(list));
+		paint();
+		leave();
+		start(sim(KEEP));
+		assertTexels("rgba8", first, shown());
+		assertEquals(2, second);
+	}
+
+	// New where nobody touched the state starts it over with Restart, which
+	// would empty what all states share.
+	@Test
+	public void newTwiceLeavesWhatIsShared() throws Exception {
+		start(sim(KEEP.replace("keep=yes", "keep=shared")));
+		float[] first = paint();
+		int second = begin();
+		assertTrue(second != begin());
+		assertTexels("rgba8", first, shown());
 	}
 
 	// A look, a Restart or a saved frame of the state left goes into no

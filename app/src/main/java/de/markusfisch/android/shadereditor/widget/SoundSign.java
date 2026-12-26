@@ -9,13 +9,11 @@ import androidx.annotation.Nullable;
 import de.markusfisch.android.shadereditor.R;
 
 /**
- * Whether the shader is heard: a speaker, crossed out while it is silent.
- * Never lit, as that says where one is.
+ * Whether the shader is heard, beside the keys: a speaker, crossed out while
+ * it is silent. Never lit, as that says where one is.
  */
 public final class SoundSign extends BarSwitch {
 	private boolean heard;
-	private boolean wanted;
-	private boolean givesWay;
 
 	public SoundSign(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs, R.string.passes_sound, R.string.sound_turn_on,
@@ -26,18 +24,7 @@ public final class SoundSign extends BarSwitch {
 
 	/** Take whether there is a sound to let out or to silence. */
 	public void setWanted(boolean wanted) {
-		this.wanted = wanted;
-		setVisibility(wanted && !givesWay ? VISIBLE : GONE);
-	}
-
-	/** Take whether there is no room for it; returns whether that is new. */
-	public boolean setGivesWay(boolean givesWay) {
-		if (givesWay == this.givesWay) {
-			return false;
-		}
-		this.givesWay = givesWay;
-		setWanted(wanted);
-		return wanted;
+		setVisibility(wanted ? VISIBLE : GONE);
 	}
 
 	/** Take whether the shader is heard. */

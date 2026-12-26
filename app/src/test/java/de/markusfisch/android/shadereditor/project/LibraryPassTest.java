@@ -243,11 +243,12 @@ public class LibraryPassTest {
 	@Test
 	public void theBundledTouchAndSenseLibrariesBuild() throws IOException {
 		for (String[] use : new String[][]{
+				{"", "touch/touch", "finger(0).at"},
 				{"#version 300 es\n", "touch/touch", "finger(0).at"},
 				{"", "was/touch", "wasTouch(vec2(1.0))"},
 				{"#version 300 es\n", "was/touch", "wasTouch(vec2(1.0))"},
 				{"", "sense/attitude", "attitude().xy"},
-				{"", "sense/turn", "vec2(dipOf(vec3(0.0), vec3(0.0)))"}}) {
+				{"", "sense/turn", "anglesOf(turnOf(attitude(), 0)).xy"}}) {
 			MemoryProjectFiles files = files().put("shader-project.json", "{}")
 					.put("main.frag", use[0] + "#ifdef GL_ES\n" +
 							"precision mediump float;\n#endif\n" +

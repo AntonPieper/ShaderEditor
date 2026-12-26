@@ -150,7 +150,9 @@ public final class ShaderStates {
 			boolean keeps = false;
 			if (plan != null) {
 				for (var pass : plan.passes()) {
-					keeps |= pass.keep() != null;
+					// What is shared makes no states of its own.
+					keeps |= pass.keep() != null &&
+							(pass.keep().locations() & ~pass.keep().shared()) != 0;
 				}
 			}
 			Shader shader = shader(project, running);

@@ -23,9 +23,10 @@ highp vec4 attitude() {
 	// The black of a new picture reads as -1 four times, which is no quaternion.
 	return abs(dot(q, q) - 1.0) > 0.1 ? vec4(0.0) : normalize(q);
 }
-/// Where up is for the phone, 9.81 long: what `gravity` was.
+/// Where up is for the phone, 9.81 long: what `gravity` was. All 0 until the sensors
+/// have said something.
 highp vec3 gravity() {
 	highp vec4 q = attitude();
-	return 9.81 * vec3(2.0 * (q.x * q.z - q.y * q.w), 2.0 * (q.y * q.z + q.x * q.w), 1.0 - 2.0 * (q.x * q.x + q.y * q.y));
+	return 9.81 * vec3(2.0 * (q.x * q.z - q.y * q.w), 2.0 * (q.y * q.z + q.x * q.w), q.w * q.w + q.z * q.z - q.x * q.x - q.y * q.y);
 }
 #endif

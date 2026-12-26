@@ -1,4 +1,3 @@
-#version 300 es
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -21,7 +20,6 @@ const float RING = 0.13; // how large the ring around a finger is
 
 uniform vec2 resolution; // size of the screen in pixels
 uniform float time; // seconds since the start
-out vec4 pixelColor;
 
 #include <touch/touch.glsl>
 
@@ -58,5 +56,5 @@ void main(void) {
 	float inside = 1.0 - smoothstep(size - pixel, size, distance(p, middle));
 	vec3 color = mix(BACK, mix(DOT * (0.5 + wave), FINGER, near), inside);
 	color = mix(color, FINGER, ring);
-	pixelColor = vec4(color, 1.0);
+	gl_FragColor = vec4(color, 1.0);
 }

@@ -4,7 +4,8 @@
 // Include this file and ask, with the size of the picture:
 //   vec2 touch = wasTouch(resolution);
 // wasStart, wasMouse, wasPointer(i, resolution) and wasCounted() are the
-// others. A new shader takes touch/touch.glsl instead.
+// others. The pressure, z of a pointer, is always 1 here. A new shader takes
+// touch/touch.glsl instead.
 //
 // MIT licence. Runs in GLSL ES 1.00 and 3.00.
 #ifndef LIB_WAS_TOUCH_GLSL

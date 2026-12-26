@@ -47,12 +47,12 @@ public final class BundledVersions {
 					"133615f6ea4c2dbb 0580f0ca0c23d659 " +
 					"cb81de90909aa222 b15fa73288c3058c"}),
 			Map.entry("sense", new String[]{
-					MIT + "3802789f8bdff772 b9be4f80a768026f " +
-					"37b6b90732057f20"}),
+					MIT + "e0d340bdc4193ef4 9b3915d7d12cc69e " +
+					"61aca5a9eda4519a"}),
 			Map.entry("touch", new String[]{
-					MIT + "7480c3c1ddb15468 b96b7a616500f75e"}),
+					MIT + "58e47edcfbffbaed 782990c98f7e4ce9"}),
 			Map.entry("was", new String[]{
-					MIT + "f7431e181f827e66 ffd350f8350b7a15"}));
+					MIT + "f7431e181f827e66 8f842ef7b08e3fd8"}));
 
 	private BundledVersions() {
 	}

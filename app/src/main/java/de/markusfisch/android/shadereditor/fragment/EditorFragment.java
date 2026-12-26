@@ -69,6 +69,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	private CodeViewSourceEditor editor;
+	@Nullable
+	private ValueSource valueSource;
 	// What runs once Find can find in the code, or null.
 	@Nullable
 	private FindableCode whenFindable;
@@ -192,6 +194,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			}
 		});
 		editor = new CodeViewSourceEditor(code);
+		editor.setValueSource(valueSource);
 		pageView = view.findViewById(R.id.markdown_page);
 		int side = pageView.getPaddingLeft();
 		ViewCompat.setOnApplyWindowInsetsListener(pageView,
@@ -579,6 +582,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	/** Hears when the text has become a shader from ShaderToy as JSON. */
 	public interface OnShaderToyShaderListener {
 		void onShaderToyShader(@NonNull String json);
+	}
+
+	/** Where the editor asks for the value of a name; kept across views. */
+	public void setValueSource(@Nullable ValueSource source) {
+		valueSource = source;
+		if (editor != null) {
+			editor.setValueSource(source);
+		}
 	}
 
 	public void setOnShaderToyShaderListener(

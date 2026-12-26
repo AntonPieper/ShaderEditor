@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -305,7 +306,21 @@ public final class Message {
 			params.leftMargin += page.getWidth() - page.getWide() -
 					page.getInsetLeft();
 			bar.getView().setLayoutParams(params);
+			return;
 		}
+		// Sideways the controls stand at the end, as high as the screen.
+		View controls = activity.findViewById(R.id.control_panel);
+		if (controls != null && controls.isShown() && isLandscape(activity)) {
+			var params = (ViewGroup.MarginLayoutParams)
+					bar.getView().getLayoutParams();
+			params.rightMargin += controls.getWidth();
+			bar.getView().setLayoutParams(params);
+		}
+	}
+
+	private static boolean isLandscape(@NonNull Activity activity) {
+		return activity.getResources().getConfiguration().orientation ==
+				Configuration.ORIENTATION_LANDSCAPE;
 	}
 
 	// What stands at the foot of the list of all shaders while that is in
@@ -337,10 +352,17 @@ public final class Message {
 		if (list != null) {
 			return list;
 		}
-		// The uppermost at the foot: tuning, Find, the row of the keys, the
-		// bar.
-		for (int id : new int[]{R.id.tuning_bar, R.id.find_bar,
-				R.id.extra_keys, R.id.bar_room, R.id.navbar}) {
+		// In Full screen the controls lie over the screen and its messages.
+		View controls = activity.findViewById(R.id.control_panel);
+		if (controls != null && controls.isShown() &&
+				!isLandscape(activity)) {
+			return controls;
+		}
+		// The uppermost at the foot: the sound, tuning, Find, the row of the
+		// keys, the bar.
+		for (int id : new int[]{R.id.sound_over, R.id.tuning_bar,
+				R.id.find_bar, R.id.sound_strip, R.id.extra_keys,
+				R.id.bar_room, R.id.navbar}) {
 			View foot = activity.findViewById(id);
 			if (foot != null && foot.getVisibility() == View.VISIBLE) {
 				return foot;
