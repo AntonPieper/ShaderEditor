@@ -97,22 +97,22 @@ public class RepoLineTest {
 		assertTrue(line.getText().toString().endsWith("pocket-shaders"));
 	}
 
-	// What is to be done stands beside the address, or under it where there
-	// is no room, and what comes does not move the list.
+	// What is to be done stands beside the branch, whose name is cut short
+	// for it, and what comes does not move the list.
 	@Test
 	@Config(qualifiers = "w360dp-h640dp-xhdpi")
 	public void theLineSaysWhatIsToBeDone() throws Exception {
-		theLineSaysWhatIsToBeDone("github.com/anna/sea", true);
+		theLineSaysWhatIsToBeDone("github.com/anna/sea", "main");
 	}
 
 	@Test
 	@Config(qualifiers = "w360dp-h640dp-xhdpi")
-	public void underALongAddressItsRoomIsKeptToo() throws Exception {
-		theLineSaysWhatIsToBeDone("github.com/AntonPieper/pocket-shaders",
-				false);
+	public void underALongBranchNameItsRoomIsKeptToo() throws Exception {
+		theLineSaysWhatIsToBeDone("github.com/anna/pocket-shaders",
+				"feature/sunset-with-many-clouds");
 	}
 
-	private void theLineSaysWhatIsToBeDone(String address, boolean beside)
+	private void theLineSaysWhatIsToBeDone(String address, String branch)
 			throws Exception {
 		// What was counted is kept by the process, so each has its own.
 		String name = address.substring(address.lastIndexOf('/') + 1);
@@ -166,7 +166,8 @@ public class RepoLineTest {
 		File here = new File(git.library, name);
 		Repo.delete(here);
 		String url = "https://" + address;
-		try (Git repository = Git.init().setDirectory(here).call()) {
+		try (Git repository = Git.init().setInitialBranch(branch)
+				.setDirectory(here).call()) {
 			repository.remoteAdd().setName("origin")
 					.setUri(new URIish(url)).call();
 		}
@@ -208,21 +209,22 @@ public class RepoLineTest {
 		// Listing again alone says nothing: a push that ends asks for it too.
 		until("the count of one file", () -> "Commit 1 file".contentEquals(action.getText()));
 		wait.countDown();
-		assertEquals(address,
+		assertEquals(branch,
 				git.decorate(level, empty, line, action).subtitle());
 		assertEquals(View.VISIBLE, action.getVisibility());
 		assertEquals("Commit 1 file", action.getText().toString());
 
 		assertEquals("the list moves", room, roomOf(action, drawer, activity));
-		assertEquals(beside, bottomOf(line, drawer, activity) >
+		assertTrue(bottomOf(line, drawer, activity) >
 				topOf(action, drawer) + action.getPaddingTop());
 
 		Files.writeString(new File(here, "a.frag").toPath(), "a");
 		git.decorate(level, empty, line, action);
 		until("the count of one commit to push", () -> "Push".contentEquals(action.getText()));
-		assertEquals(address,
+		assertEquals(branch,
 				git.decorate(level, empty, line, action).subtitle());
-		assertEquals("Repository, " + address, line.getContentDescription());
+		assertEquals("Branch " + branch + ", Repository, " + address,
+				line.getContentDescription());
 		assertEquals("Push", action.getText().toString());
 		assertEquals(View.VISIBLE, action.getVisibility());
 		assertEquals("the list moves", room, roomOf(action, drawer, activity));

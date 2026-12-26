@@ -53,9 +53,10 @@ public class TranslationsTest {
 			"uses_in_function", "git_repository_spoken", "git_pull", "git_push",
 			"git_commit", "git_commit_more", "git_commits",
 			"git_commits_more", "git_name", "git_merge",
-			"git_merge_more", "git_token", "write_link", "write_code"),
-			"ru", Set.of("docs_uniform", "git_pull", "git_push"),
-			"uk", Set.of("docs_uniform", "git_pull", "git_push"));
+			"git_merge_more", "git_token", "git_branches", "git_fetch",
+			"git_branch_spoken", "write_link", "write_code"),
+			"ru", Set.of("docs_uniform", "git_pull", "git_push", "git_fetch"),
+			"uk", Set.of("docs_uniform", "git_pull", "git_push", "git_fetch"));
 
 	@Test
 	public void nothingStaysEnglish() throws Exception {

@@ -31,6 +31,14 @@ app or cannot be read: one sentence and what can be done about it. -->
 		android:paddingStart="8dp"
 		android:paddingEnd="8dp">
 
+		<!-- Only where a change of branches took the file -->
+		<Button
+			android:id="@+id/conflict_branch"
+			style="@style/Widget.ShaderEditor.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:visibility="gone" />
+
 		<Button
 			android:id="@+id/conflict_reload"
 			style="@style/Widget.ShaderEditor.Button.TextButton"

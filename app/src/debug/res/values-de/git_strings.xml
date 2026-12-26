@@ -280,4 +280,33 @@
 	<string name="git_delete_key_title">Schlüssel für %s löschen?</string>
 	<string name="git_delete_key_message">Auf %s bleibt er eingetragen, bis du ihn dort entfernst. Zum Pullen und Pushen braucht es dann einen neuen.\n\nDeine Repositories bleiben hier.</string>
 	<string name="git_sign_ins_none">Noch nichts gespeichert.</string>
+	<string name="git_branches">Branches</string>
+	<string name="git_branch_new_more">Neuer Branch…</string>
+	<string name="git_branch_new">Neuer Branch</string>
+	<string name="git_create">Erstellen</string>
+	<string name="git_only_on">Nur auf %s</string>
+	<string name="git_fetch">Fetch</string>
+	<string name="git_branch_bad_name">So kann ein Branch nicht heißen</string>
+	<string name="git_branch_taken">%s gibt es schon</string>
+	<string name="git_branch_will_be">Wird „%s“.</string>
+	<string name="git_branch_starts">Beginnt bei %s.</string>
+	<plurals name="git_branch_takes">
+		<item quantity="one">Deine %d Änderung kommt mit</item>
+		<item quantity="other">Deine %d Änderungen kommen mit</item>
+	</plurals>
+	<string name="git_not_changed">Branch nicht gewechselt: %s</string>
+	<string name="git_something_runs">ein Pull oder Push läuft</string>
+	<string name="git_no_change_to">Kein Wechsel zu %s</string>
+	<string name="git_branch_would_lose">Die ausgecheckten Commits sind auf keinem Branch und blieben zurück. Lege zuerst einen neuen Branch an.</string>
+	<string name="git_branch_unsaved">%s hat Text, der sich nicht speichern ließ, und ist dort anders.</string>
+	<string name="git_branch_in_way">Der Wechsel würde deine Änderung an %s überschreiben.\n\nCommitte oder verwirf sie zuerst.</string>
+	<string name="git_no_change_merge">Kein Wechsel: ein Merge ist offen</string>
+	<string name="git_commit_change">Commit und Wechsel</string>
+	<string name="git_not_on">%1$s gibt es auf %2$s nicht</string>
+	<string name="git_change_to">Zu %s wechseln</string>
+	<string name="git_not_on_host">%1$s ist noch nicht auf %2$s</string>
+	<string name="git_branch_spoken">Branch %1$s, %2$s</string>
+	<string name="git_show_branches">Branches anzeigen</string>
+	<string name="git_branch_move">Wechseln würde %s überschreiben.\n\nVerschiebe oder benenne es zuerst um.</string>
+	<string name="git_switch_cut">Der Wechsel zu %2$s wurde unterbrochen. Verschiebe oder benenne %1$s um und committe dann.</string>
 </resources>

@@ -280,4 +280,33 @@
 	<string name="git_delete_key_title">Delete the key for %s?</string>
 	<string name="git_delete_key_message">At %s it stays entered until you remove it there. Pull and push need a new key then.\n\nYour repositories stay here.</string>
 	<string name="git_sign_ins_none">Nothing is kept yet.</string>
+	<string name="git_branches">Branches</string>
+	<string name="git_branch_new_more">New branch…</string>
+	<string name="git_branch_new">New branch</string>
+	<string name="git_create">Create</string>
+	<string name="git_only_on">Only on %s</string>
+	<string name="git_fetch">Fetch</string>
+	<string name="git_branch_bad_name">That cannot be a branch’s name</string>
+	<string name="git_branch_taken">%s exists already</string>
+	<string name="git_branch_will_be">Will be “%s”.</string>
+	<string name="git_branch_starts">Starts at %s.</string>
+	<plurals name="git_branch_takes">
+		<item quantity="one">Your %d change comes along</item>
+		<item quantity="other">Your %d changes come along</item>
+	</plurals>
+	<string name="git_not_changed">Branch not changed: %s</string>
+	<string name="git_something_runs">a pull or push is running</string>
+	<string name="git_no_change_to">Not changed to %s</string>
+	<string name="git_branch_would_lose">The commits checked out are on no branch and would be left behind. Make a new branch first.</string>
+	<string name="git_branch_unsaved">%s has text that could not be saved, and differs there.</string>
+	<string name="git_branch_in_way">Changing would overwrite your change to %s.\n\nCommit or discard it first.</string>
+	<string name="git_no_change_merge">Branch not changed: a merge is open</string>
+	<string name="git_commit_change">Commit and change</string>
+	<string name="git_not_on">%1$s does not exist on %2$s</string>
+	<string name="git_change_to">Change to %s</string>
+	<string name="git_not_on_host">%1$s is not on %2$s yet</string>
+	<string name="git_branch_spoken">Branch %1$s, %2$s</string>
+	<string name="git_show_branches">Show branches</string>
+	<string name="git_branch_move">Changing would overwrite %s.\n\nMove or rename it first.</string>
+	<string name="git_switch_cut">The change to %2$s was cut short. Move or rename %1$s, then commit.</string>
 </resources>

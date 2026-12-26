@@ -15,6 +15,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /** Git in this build, from Android 8 on, which JGit needs. */
 public final class GitFeature {
@@ -40,6 +41,37 @@ public final class GitFeature {
 		entry.setIntent(new Intent(screen.getContext(),
 				SignInsActivity.class));
 		screen.addPreference(entry);
+	}
+
+	/**
+	 * Why the file at path of the library is gone, where the branch left
+	 * last has it and the one checked out has not; else null.
+	 */
+	@Nullable
+	public static GitDrawer.Away away(@NonNull Activity activity,
+			@NonNull ProjectPath path) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+			return null;
+		}
+		File root = UserFilesProvider.getUserFilesDir(activity);
+		String repository = Repo.of(root, path.getFolder());
+		if (repository == null) {
+			return null;
+		}
+		File folder = new File(root, repository);
+		String full = path.toString();
+		String[] left = Branches.left(folder,
+				full.substring(repository.length() + 1));
+		if (left == null || !Repo.branch(folder).equals(left[1])) {
+			return null;
+		}
+		return new GitDrawer.Away(activity.getString(R.string.git_not_on,
+				full.substring(full.lastIndexOf('/') + 1), left[1]),
+				activity.getString(R.string.git_change_to, left[0]), () -> {
+			if (DrawerGit.screen != null) {
+				DrawerGit.screen.branches.change(repository, left[0]);
+			}
+		});
 	}
 
 	/** As {@code ProjectStore.undecided}, of path below root. */

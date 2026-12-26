@@ -142,31 +142,41 @@ final class Init {
 	 */
 	static void join(File folder, String url, String branch)
 			throws Repo.Failure {
-		try (Git git = Changes.open(folder)) {
-			Repository repository = git.getRepository();
-			File joining = new File(repository.getDirectory(), Repo.JOINING);
-			if (!joining.isFile()) {
-				Files.write(joining.toPath(), new byte[0]);
-			}
-			String mine = repository.getBranch();
-			if (!mine.equals(branch) && repository.exactRef(
-					Constants.R_HEADS + branch) == null) {
-				RefRename rename = repository.renameRef(
-						Constants.R_HEADS + mine, Constants.R_HEADS + branch);
-				if (rename.rename() != RefUpdate.Result.RENAMED) {
-					throw new IOException("cannot rename " + mine);
+		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
+			try (Git git = Changes.open(folder)) {
+				Repository repository = git.getRepository();
+				File joining = new File(repository.getDirectory(), Repo.JOINING);
+				List<String> before = Repo.joining(repository.getDirectory());
+				String was = repository.getBranch();
+				String mine = was;
+				if (before == null) {
+					Files.write(joining.toPath(), new byte[0]);
 				}
-				mine = branch;
-				// Nobody chose that one either.
-				Files.write(joining.toPath(),
-						mine.getBytes(StandardCharsets.UTF_8));
+				if (!mine.equals(branch) && repository.exactRef(
+						Constants.R_HEADS + branch) == null) {
+					RefRename rename = repository.renameRef(
+							Constants.R_HEADS + mine, Constants.R_HEADS + branch);
+					if (rename.rename() != RefUpdate.Result.RENAMED) {
+						throw new IOException("cannot rename " + mine);
+					}
+					mine = branch;
+				}
+				// Nobody chose a name that was taken on, or is only followed.
+				if (!was.equals(branch)) {
+					Files.write(joining.toPath(), (mine + "\n" + branch + "\n")
+							.getBytes(StandardCharsets.UTF_8));
+				} else if (before == null || before.isEmpty() ||
+						!before.get(0).equals(mine)) {
+					Files.write(joining.toPath(), (mine + "\n")
+							.getBytes(StandardCharsets.UTF_8));
+				}
+				Repo.follow(repository, mine, branch);
+				// Last: with a remote it is not asked about again.
+				Repo.addRemote(repository, url);
+			} catch (IOException | URISyntaxException | RuntimeException |
+					OutOfMemoryError e) {
+				throw Repo.local(e);
 			}
-			Repo.follow(repository, mine, branch);
-			// Last: with a remote it is not asked about again.
-			Repo.addRemote(repository, url);
-		} catch (IOException | URISyntaxException | RuntimeException |
-				OutOfMemoryError e) {
-			throw Repo.local(e);
 		}
 	}
 }

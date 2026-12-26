@@ -29,6 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.git.GitFeature;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
@@ -1366,7 +1367,24 @@ public final class ProjectFileManager {
 					: R.string.conflict_unreadable;
 			case JOURNAL, JOURNAL_UNREAD -> R.string.conflict_journal;
 		}, shown.getTitle());
+		// Gone because the branch changed: saving would put it there.
+		GitDrawer.Away away = !unsaved &&
+				(kind == ProjectFile.Outside.Kind.GONE ||
+						kind == ProjectFile.Outside.Kind.DELETED) &&
+				holds.projects().isLibrary(key)
+				? GitFeature.away(activity, shown.getPath())
+				: null;
+		if (away != null) {
+			sentence = away.sentence;
+		}
 		text.setText(sentence);
+		if (away != null) {
+			((TextView) bar.findViewById(R.id.conflict_branch))
+					.setText(away.action);
+		}
+		offer(R.id.conflict_branch, away != null,
+				away != null ? away.go : () -> {
+				});
 		if (!sentence.equals(pointed)) {
 			pointed = sentence;
 			point(text);
@@ -1384,7 +1402,8 @@ public final class ProjectFileManager {
 			});
 		});
 		offer(R.id.conflict_keep, decides ||
-						kind == ProjectFile.Outside.Kind.DELETED, () -> {
+						kind == ProjectFile.Outside.Kind.DELETED &&
+								away == null, () -> {
 			Runnable back = focusBack();
 			shown.resolve(outside, OpenProject.Choice.KEEP, () -> {
 				back.run();
@@ -1397,10 +1416,11 @@ public final class ProjectFileManager {
 		offer(R.id.conflict_retry,
 				kind == ProjectFile.Outside.Kind.JOURNAL_UNREAD,
 				() -> reread(shown));
-		offer(R.id.conflict_copy, unsaved &&
+		offer(R.id.conflict_copy, away == null && unsaved &&
 						shown.can(OpenItem.Action.SAVE_COPY),
 				shown::saveCopy);
-		offer(R.id.conflict_save, kind == ProjectFile.Outside.Kind.GONE &&
+		offer(R.id.conflict_save, away == null &&
+						kind == ProjectFile.Outside.Kind.GONE &&
 						shown.can(OpenItem.Action.SAVE),
 				() -> shown.save(true));
 	}
