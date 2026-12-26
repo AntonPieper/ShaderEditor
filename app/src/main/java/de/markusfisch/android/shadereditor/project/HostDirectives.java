@@ -173,8 +173,11 @@ public record HostDirectives(
 						HostDirective.Command.CONTROL;
 				boolean output = parsed.command() ==
 						HostDirective.Command.OUTPUT;
-				// Both stand at a declaration, wherever that is.
-				boolean attached = control || output;
+				// Each stands at a declaration, wherever that is: an
+				// included file may bring what it reads, a library its pass,
+				// inside its include guard too.
+				boolean attached = control || output || parsed.command() ==
+						HostDirective.Command.INPUT;
 				if (here.blockComment()) {
 					error(at, Said.Kind.NO_BLOCK_COMMENT);
 				} else if (at.includedFrom() != null && !attached) {
@@ -184,9 +187,9 @@ public record HostDirectives(
 						at.includedFrom() != null && here.guarded() ? 1 : 0) &&
 						!(output && above(line) > 0)) {
 					error(at, Said.Kind.NOT_IN_CONDITIONAL,
-							control
-							? Said.of(Said.Kind.OR_CONTROL_GUARD)
-							: output ? Said.of(Said.Kind.OR_ABOVE_OUT)
+							output ? Said.of(Said.Kind.OR_ABOVE_OUT)
+							: control || attached && at.includedFrom() != null
+							? Said.of(Said.Kind.OR_GUARD)
 							: Said.reason(""));
 				} else if (apply(parsed, line, at)) {
 					continue;
@@ -387,7 +390,10 @@ public record HostDirectives(
 					return false;
 				}
 			}
-			asks.add(asked);
+			// Of a file included twice, once.
+			if (!asks.contains(asked)) {
+				asks.add(asked);
+			}
 			return true;
 		}
 
@@ -457,6 +463,14 @@ public record HostDirectives(
 			}
 			if (diagnostics.size() > errors) {
 				return false;
+			}
+			// A file included twice says its line once.
+			for (Input other : inputs) {
+				if (other.line() == parsed.line() &&
+						other.file().equals(parsed.file()) &&
+						other.uniform().equals(name)) {
+					return true;
+				}
 			}
 			inputs.add(new Input(parsed.file(), parsed.line(), name, texture,
 					source, word, source == null && word == null &&

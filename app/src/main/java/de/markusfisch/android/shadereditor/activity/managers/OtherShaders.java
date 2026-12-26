@@ -11,11 +11,16 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.util.Consumer;
 import androidx.lifecycle.ViewModelProvider;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
@@ -30,7 +35,6 @@ import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
-import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -38,6 +42,11 @@ import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.TagWords;
+import de.markusfisch.android.shadereditor.navigation.Tags;
+import de.markusfisch.android.shadereditor.navigation.WordLine;
+import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
@@ -187,7 +196,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		}
 		String below = Explore.below(level.path());
 		return below.isEmpty() || Explore.place(level.path()) != null &&
-				(Others.subject(below) != null ||
+				(Others.subject(below) != null || WordLine.isLevel(below) ||
 						Explore.COMMUNITY.equals(Explore.place(level.path())) &&
 								Explore.KEPT.equals(below));
 	}
@@ -275,8 +284,14 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** Whether the rows of level are still to come. */
 	boolean isReading(@NonNull Level level) {
-		return areIn(level) && catalog.isReading() &&
-				!Explore.EXAMPLES.equals(Explore.place(level.path()));
+		if (!areIn(level)) {
+			return false;
+		}
+		// The line and what words narrow to wait for what the examples say.
+		return Explore.EXAMPLES.equals(Explore.place(level.path()))
+				? hold.words == null &&
+				!isSubject(Explore.below(level.path()))
+				: catalog.isReading();
 	}
 
 	/** The drawer closed: what is listed from now on nobody sees. */
@@ -315,18 +330,10 @@ final class OtherShaders implements FolderSource.Decoration,
 				root, shown);
 	}
 
-	/** Where the shader the site knows by id is listed below root. */
+	/** Where a shader of somebody else is listed below root. */
 	@NonNull
-	Level levelOf(@NonNull Level root, @NonNull String id) {
-		Level place = root.enter(Explore.COMMUNITY);
-		Index.Shader shader = catalog.find(id);
-		for (String subject : Explore.SUBJECTS) {
-			if (shader != null &&
-					Others.subject(subject).equals(shader.subject())) {
-				return place.enter(subject);
-			}
-		}
-		return place;
+	Level levelOf(@NonNull Level root) {
+		return root.enter(Explore.COMMUNITY);
 	}
 
 	/**
@@ -424,6 +431,9 @@ final class OtherShaders implements FolderSource.Decoration,
 		changed = () -> {
 		};
 		hold.pictures.forget();
+		// It would keep this screen.
+		hold.read = () -> {
+		};
 		opening.cancel();
 		link.leave();
 		catalog.setListener(null);
@@ -457,9 +467,14 @@ final class OtherShaders implements FolderSource.Decoration,
 		return chosen != null && orders.contains(chosen)
 				? chosen
 				: Explore.COMMUNITY.equals(Explore.place(level.path())) &&
-				!Explore.below(level.path()).isEmpty()
+				isSubject(Explore.below(level.path()))
 				? orders.get(0)
 				: Catalog.Order.NAME;
+	}
+
+	// Whether below is a subject or "On this phone", not a place or words.
+	private static boolean isSubject(@NonNull String below) {
+		return !below.isEmpty() && !WordLine.isLevel(below);
 	}
 
 	@StringRes
@@ -935,45 +950,134 @@ final class OtherShaders implements FolderSource.Decoration,
 				listing.bar(), null, sections, listing.notice());
 	}
 
-	// The examples: their folders, then all of them in the chosen order.
+	// The examples: the line of words, then all of them in the chosen
+	// order. A subject, where an older link or place leads, lists its own.
 	@NonNull
 	private Listing examples(@NonNull Level level, @NonNull Listing listing) {
-		String subject = Explore.below(level.path());
+		String below = Explore.below(level.path());
 		List<Row> examples = examplesIn(listing);
 		Catalog.Order order = order(level);
 		List<Listing.Section> sections = new ArrayList<>();
-		for (Listing.Section section : listing.sections()) {
-			List<Row> rows = section.rows();
-			if (!examples.isEmpty() && rows.contains(examples.get(0))) {
-				List<Row> about = new ArrayList<>();
-				for (Row row : ordered(examples, order)) {
-					about.add(Others.about(row));
+		String title = activity.getString(R.string.nav_examples);
+		Listing.Intro intro = null;
+		if (isSubject(below)) {
+			title = listing.title();
+			intro = listing.intro();
+			for (Listing.Section section : listing.sections()) {
+				if (!examples.isEmpty() &&
+						section.rows().contains(examples.get(0))) {
+					List<Row> about = about(ordered(examples, order));
+					section = list(holds(about.size()), -1, about);
 				}
-				section = list(subject.isEmpty()
-						? activity.getString(R.string.nav_explore_all)
-						: holds(about.size()), subject.isEmpty()
-						? about.size()
-						: -1, about);
-			} else if (subject.isEmpty()) {
-				rows = new ArrayList<>();
-				for (Row row : section.rows()) {
-					rows.add(examplesFolder(row, examples, order));
-				}
-				section = new Listing.Section(section.heading(),
-						section.count(), section.ordered(), section.listed(),
-						rows, section.link());
+				sections.add(section);
 			}
-			sections.add(section);
+		} else {
+			List<String> chosen = WordLine.chosen(below);
+			Map<String, Set<String>> said = examplesSay();
+			boolean waits = examples.isEmpty() ||
+					!chosen.isEmpty() && said == null;
+			List<Row> rows = waits ? Latest.waiting() : new ArrayList<>();
+			if (!waits) {
+				WordLine line = new WordLine(chosen);
+				for (Row row : ordered(examples, order)) {
+					Set<String> words = said == null ? null : said.get(
+							row.key().substring(0, row.key().lastIndexOf('/')));
+					words = words != null ? words : Collections.emptySet();
+					if (line.has(words)) {
+						rows.add(Others.about(row));
+						line.add("", words);
+					}
+				}
+				addLine(sections, level, line.wordsFromStart());
+			}
+			sections.add(chosen.isEmpty()
+					? list(activity.getString(R.string.nav_explore_all),
+					waits ? -1 : rows.size(), rows)
+					: list(waits ? title : holds(rows.size()), -1, rows));
+			if (!chosen.isEmpty()) {
+				title = TagWords.name(chosen.get(chosen.size() - 1),
+						TagWords.language(Locale.getDefault()));
+			}
 		}
-		return new Listing(subject.isEmpty()
-				? activity.getString(R.string.nav_examples)
-				: listing.title(), activity.getString(R.string.nav_examples_line),
+		return new Listing(title,
+				activity.getString(R.string.nav_examples_line),
 				listing.readOnly(), listing.sortable(), listing.bar(),
-				listing.intro(), sections, listing.notice());
+				intro, sections, listing.notice());
 	}
 
-	// What other people made: what is new, the subjects that hold some of
-	// it, and all of it.
+	@NonNull
+	private static List<Row> about(@NonNull List<Row> rows) {
+		List<Row> about = new ArrayList<>(rows.size());
+		for (Row row : rows) {
+			about.add(Others.about(row));
+		}
+		return about;
+	}
+
+	private void addLine(@NonNull List<Listing.Section> sections,
+			@NonNull Level level, @NonNull List<String> words) {
+		Row row = WordLine.row(words,
+				TagWords.language(Locale.getDefault()), level);
+		if (row != null) {
+			sections.add(0, WordLine.section(row));
+		}
+	}
+
+	// What each example says, by its folder, or null while that is read:
+	// once, off the main thread, as they change only with the app.
+	@Nullable
+	private Map<String, Set<String>> examplesSay() {
+		CommunityHold hold = this.hold;
+		hold.read = () -> changed.run();
+		if (hold.words == null && !hold.reading) {
+			hold.reading = true;
+			AssetProjectFiles files = AssetProjectFiles.of(activity
+					.getApplicationContext().getAssets(), Projects.EXAMPLES);
+			Executor main = this.main;
+			FolderSource.LOOKS.execute(() -> {
+				Map<String, Set<String>> words = words(files);
+				main.execute(() -> {
+					hold.words = words;
+					hold.read.run();
+				});
+			});
+		}
+		return hold.words;
+	}
+
+	@NonNull
+	private static Map<String, Set<String>> words(
+			@NonNull AssetProjectFiles files) {
+		Map<String, Set<String>> words = new HashMap<>();
+		List<String> paths;
+		try {
+			paths = files.files();
+		} catch (IOException e) {
+			return words;
+		}
+		for (String path : paths) {
+			// Subject, example, file.
+			String[] names = path.split("/", 3);
+			ProjectPath at = ProjectPath.parse(path).value();
+			if (names.length < 3 || at == null || !Tags.reads(path)) {
+				continue;
+			}
+			byte[] text = files.head(at, GoToFile.TAGGED);
+			if (text != null) {
+				String folder = names[0] + "/" + names[1];
+				Set<String> one = words.get(folder);
+				if (one == null) {
+					one = new LinkedHashSet<>();
+					words.put(folder, one);
+				}
+				one.addAll(Tags.of(new String(text, StandardCharsets.UTF_8)));
+			}
+		}
+		return words;
+	}
+
+	// What other people made: the line of words, what is new, and all of
+	// it.
 	@NonNull
 	private Listing community(@NonNull Level level,
 			@NonNull Listing listing) {
@@ -982,12 +1086,26 @@ final class OtherShaders implements FolderSource.Decoration,
 		boolean onPhone = Explore.KEPT.equals(below);
 		boolean stranded = catalog.isOffline();
 		Catalog.Order order = order(level);
-		String subject = root || onPhone ? null : Others.subject(below);
+		List<String> chosen = WordLine.chosen(below);
+		boolean narrowed = !chosen.isEmpty();
+		String subject = root || onPhone || narrowed
+				? null
+				: Others.subject(below);
 		List<Row> every = every(order, subject);
+		WordLine line = new WordLine(chosen);
+		if (narrowed) {
+			List<Row> having = new ArrayList<>();
+			for (Row row : every) {
+				if (line.has(said(row))) {
+					having.add(row);
+				}
+			}
+			every = having;
+		}
 		List<Row> all = had(every);
 		List<Row> kept = marked(every);
 		int need = every.size() - kept.size();
-		if (subject == null) {
+		if (subject == null && !narrowed) {
 			// And what the site has no more, which only the phone lists.
 			for (Index.Shader shader : catalog.unlisted()) {
 				kept.add(Others.kept(Others.row(shader.id(), shader.name(),
@@ -1028,30 +1146,27 @@ final class OtherShaders implements FolderSource.Decoration,
 			if (seen) {
 				catalog.see();
 			}
-			List<Row> folders = new ArrayList<>();
-			for (String name : Explore.SUBJECTS) {
-				List<Row> in = community(order, Others.subject(name));
-				if (!in.isEmpty()) {
-					Row folder = Others.subjectFolder(level, name,
-							holds(in.size()));
-					String called = Kept.of(level.key()).called.get(name);
-					folders.add(Others.folder(called != null
-							? folder.called(called)
-							: folder, in));
-				}
-			}
-			if (!folders.isEmpty()) {
-				sections.add(new Listing.Section(activity.getString(
-						R.string.nav_search_folders), folders));
-			}
 		}
 		if (catalog.isReading()) {
 			all = Latest.waiting();
 		}
-		if (!all.isEmpty()) {
+		// What the words shown narrow to, also where that is nothing, once
+		// there is a list.
+		if (!all.isEmpty() || narrowed && !stranded && catalog.isKnown()) {
 			sections.add(list(root
 					? activity.getString(R.string.nav_explore_all)
 					: holds(all.size()), root ? all.size() : -1, all));
+		}
+		if ((root || narrowed) && !catalog.isReading()) {
+			for (Row row : stranded ? kept : all) {
+				Index.Shader shader = catalog.find(Others.id(row.key()));
+				if (shader != null) {
+					line.add(shader.author(), shader.tags());
+				} else {
+					line.add("", List.of());
+				}
+			}
+			addLine(sections, level, line.words());
 		}
 		Notice notice = stranded && !onPhone && need > 0
 				? new Notice(Notice.Kind.OFFLINE, activity.getResources()
@@ -1063,17 +1178,26 @@ final class OtherShaders implements FolderSource.Decoration,
 		if (notice == null && sections.isEmpty()) {
 			notice = nothing();
 		}
-		String line = line();
+		String says = line();
 		return new Listing(root
 				? activity.getString(R.string.nav_community)
 				: onPhone ? activity.getString(R.string.nav_kept)
+				: narrowed ? TagWords.name(chosen.get(chosen.size() - 1),
+				TagWords.language(Locale.getDefault()))
 				: listing.title(),
-				line != null
-						? line
+				says != null
+						? says
 						: activity.getString(communityLine(onPhone,
 						catalog.isOffline())),
 				listing.readOnly(), true, listing.bar(), null, sections,
 				notice);
+	}
+
+	// What the list says of the shader of row, as its words.
+	@NonNull
+	private List<String> said(@NonNull Row row) {
+		Index.Shader shader = catalog.find(Others.id(row.key()));
+		return shader != null ? shader.tags() : List.of();
 	}
 
 	// What stands under the path: what is true of the level shown. What
@@ -1145,23 +1269,6 @@ final class OtherShaders implements FolderSource.Decoration,
 			}
 		}
 		return own;
-	}
-
-	// The folder of a subject shows the first that are in it, and how many.
-	@NonNull
-	private Row examplesFolder(@NonNull Row folder,
-			@NonNull List<Row> examples, @NonNull Catalog.Order order) {
-		if (Others.subject(folder.key()) == null) {
-			return folder;
-		}
-		List<Row> own = new ArrayList<>();
-		for (Row row : examples) {
-			if (row.key().startsWith(folder.key() + "/")) {
-				own.add(row);
-			}
-		}
-		return own.isEmpty() ? folder : Others.folder(folder, holds(own.size()),
-				ordered(own, order));
 	}
 
 	// Those of the site that are not the app's own, of subject or of all,

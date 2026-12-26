@@ -179,6 +179,9 @@
 	<string name="daytime">Stunde, Minute und Sekunden</string>
 	<string name="start_random">Zufallswert von 0.0 bis 1.0, beim Laden gesetzt</string>
 	<string name="can_save">Ob hier Zustände gespeichert und geöffnet werden: 1 oder 0</string>
+	<string name="screen_in_pixels">Größe des ganzen Bildes in Pixeln, auch in einem kleineren Pass</string>
+	<string name="screen_turn">Wie der Bildschirm gedreht ist: 0 bis 3 Vierteldrehungen</string>
+	<string name="is_wallpaper">Ob der Shader als Live-Hintergrund läuft: 1 oder 0</string>
 	<string name="media_volume_level">Medienlautstärke von 0.0 bis 1.0</string>
 	<string name="microphone_amplitude">Pegel am Mikrofon von 0.0 bis 1.0</string>
 	<string name="sound_sample">In einem Ton-Shader das erste Sample des gerechneten Blocks, in einem Bild das gerade hörbare</string>
@@ -464,6 +467,7 @@
 	<string name="nav_reading">Ordner wird gelesen…</string>
 	<string name="nav_search_close">Suche schließen</string>
 	<string name="nav_search_folders">Ordner</string>
+	<string name="nav_words">Wörter</string>
 	<string name="nav_searching">Suche läuft noch…</string>
 	<string name="nav_search_stopped">Suche angehalten</string>
 	<string name="search_none">Nichts hier passt zu „%1$s“</string>
@@ -790,12 +794,14 @@
 	<string name="vertex_behind">%1$s mit w ≤ 0</string>
 	<string name="vertex_depth">%1$s mit |z| &gt; w</string>
 	<string name="vertex_outside">%1$s außerhalb des Bildes</string>
+	<string name="vertex_inside">Alles im Bild</string>
 	<string name="vertex_one_place">Alle an einer Stelle</string>
 	<string name="vertex_captured">Nur die ersten %1$s von %2$s Vertices werden angesehen</string>
 	<string name="vertex_hidden">Nicht gezeigt: %1$s</string>
 	<string name="vertex_refused">Dieses Gerät kann diesen Vertex-Shader nicht ansehen</string>
 	<string name="vertex_previous">Vorige %1$s</string>
 	<string name="vertex_next">Nächste %1$s</string>
+	<string name="vertex_tap">Tippe auf einen Punkt im Bild</string>
 	<string name="vertex_mesh">Netz von %1$s</string>
 	<string name="passes_outputs">Ausgaben</string>
 	<string name="passes_error_line">Fehler in Zeile %1$d</string>
@@ -833,7 +839,7 @@
 	<string name="playback_why">Dieser Shader zeigt, was dein Handy spielt. Android fragt dafür nach dem Mikrofon; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
 	<string name="passes_sound">Ton</string>
 	<string name="microphone_notes">Noten</string>
-	<string name="microphone_notes_rationale">Lautstärke jeder Note, tief bis hoch, aus einem eigenen Pass</string>
+	<string name="microphone_notes_rationale">Lautstärke jeder Note, tief bis hoch, aus der Bibliothek spectrum</string>
 	<string name="microphone_samples">Samples</string>
 	<string name="microphone_samples_rationale">Die neuesten 2048 Samples des Tons, unverändert</string>
 	<string name="passes_read_by">Gelesen von</string>
@@ -1640,9 +1646,9 @@
 	<string name="said_write_path">Ungültiger Pfad %1$s, schreib ihn in doppelten Anführungszeichen, etwa \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se lässt sich nicht mit \\ fortsetzen, schreib die Host-Direktive in eine Zeile</string>
 	<string name="said_no_block_comment">In einer Zeile mit Host-Direktive sind keine Blockkommentare erlaubt, nimm einen //-Kommentar am Ende</string>
-	<string name="said_not_in_include">Host-Direktiven sind in eingebundenen Dateien nicht erlaubt (eingebunden von %1$s), schreib sie in den Shader, der diese Datei einbindet, und übergib Sampler als Parameter</string>
+	<string name="said_not_in_include">Von den Host-Direktiven sind in eingebundenen Dateien nur se input und se control erlaubt (eingebunden von %1$s), schreib diese in den Shader, der die Datei einbindet</string>
 	<string name="said_not_in_conditional">Host-Direktiven sind in #if, #ifdef oder #ifndef nicht erlaubt, setze sie vor oder hinter den Block%1$s</string>
-	<string name="said_or_control_guard">\u0020(ein control darf im Include-Guard einer eingebundenen Datei stehen)</string>
+	<string name="said_or_guard">\u0020(ein input oder control darf im Include-Guard einer eingebundenen Datei stehen)</string>
 	<string name="said_or_above_out">\u0020oder direkt über ihre out-Variable</string>
 	<string name="said_not_ascii">Das Zeichen %1$s (U+%2$s) außerhalb eines Kommentars wird als Leerzeichen gelesen: Shader-Compiler lesen nur ASCII; ersetze es</string>
 	<string name="said_not_ascii_joined">Das Zeichen %1$s (U+%2$s) außerhalb eines Kommentars wird weggelassen, damit die Zeile hinter dem Backslash weitergeht: Shader-Compiler lesen nur ASCII; ersetze es</string>

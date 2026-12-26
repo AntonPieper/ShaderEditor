@@ -87,6 +87,7 @@ import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
 /**
  * The passes sheet, opened from the frame-rate chip where the shaders
@@ -530,6 +531,11 @@ public final class PassesSheet {
 	// what lies over the picture.
 	private final VertexPanel vertexPanel;
 	private final VertexView vertexView;
+	private final View fit;
+	// What the system's bars take at the sheet's foot, and the navigation
+	// bar alone.
+	private int footBars;
+	private int footNavigation;
 	// The frame's word below, what a pass has and a vertex shader has not.
 	private final TextView word;
 	private final View steps;
@@ -628,8 +634,11 @@ public final class PassesSheet {
 			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.systemBars() |
 							WindowInsetsCompat.Type.displayCutout());
+			footBars = bars.bottom;
+			footNavigation = SystemBarMetrics.navigationInset(insets);
 			v.setPadding(sideways ? 0 : bars.left, 0, bars.right,
-					bars.bottom);
+					v.getPaddingBottom());
+			placeFoot();
 			return insets;
 		});
 		if (sideways) {
@@ -768,6 +777,9 @@ public final class PassesSheet {
 			}
 		});
 		vertexView = addVertexView();
+		fit = sheet.findViewById(R.id.passes_fit);
+		fit.setOnClickListener(v -> vertexView.fit());
+		ViewCompat.setTooltipText(fit, fit.getContentDescription());
 		renderText = sheet.findViewById(R.id.passes_render_size);
 		// The picture is smaller while the keyboard is up. Posted, as a text
 		// set during a layout keeps the width of the one before.
@@ -883,6 +895,13 @@ public final class PassesSheet {
 				askedVertex = askedFirst = -1;
 				view.pickVertex(x, y, radiusX, radiusY);
 			}
+
+			@Override
+			public void canFit(boolean can) {
+				if (lookedAt != null) {
+					fit.setVisibility(can ? View.VISIBLE : View.INVISIBLE);
+				}
+			}
 		});
 		over.setVisibility(View.GONE);
 		parent.addView(over, 0, new CoordinatorLayout.LayoutParams(
@@ -911,8 +930,20 @@ public final class PassesSheet {
 			free.bottom = Math.min(free.bottom, at[1] - origin[1]);
 		} else {
 			free.right = Math.min(free.right, at[0] - origin[0]);
+			free.bottom = Math.min(free.bottom,
+					over.getHeight() - footNavigation);
 		}
 		return free;
+	}
+
+	// Keep the sheet's foot above the system's bars. In a side sheet nothing
+	// lies below what scrolls while a vertex shader is shown: that runs on
+	// under the navigation bar, and its end comes up above it.
+	private void placeFoot() {
+		boolean under = side != null && lookedAt != null;
+		sheet.setPadding(sheet.getPaddingLeft(), 0, sheet.getPaddingRight(),
+				under ? 0 : footBars);
+		scroll.setPadding(0, 0, 0, under ? footNavigation : 0);
 	}
 
 	private void pauseToLook() {
@@ -987,13 +1018,15 @@ public final class PassesSheet {
 			askedVertex = askedFirst = -1;
 			vertexPanel.clear();
 			view.lookAtVertex(-1);
-			vertexView.reset(draw);
 			boolean looks = file != null;
+			fit.setVisibility(looks ? View.INVISIBLE : View.GONE);
+			vertexView.reset(draw);
 			vertexView.setVisibility(looks ? View.VISIBLE : View.GONE);
 			vertexPanel.setVisibility(looks ? View.VISIBLE : View.GONE);
 			steps.setVisibility(looks ? View.GONE : View.VISIBLE);
 			about.setVisibility(looks ? View.GONE : View.VISIBLE);
 			adds.setVisibility(looks ? View.GONE : View.VISIBLE);
+			placeFoot();
 			if (looks) {
 				vertexView.setContentDescription(activity.getString(
 						R.string.vertex_mesh, file.getFileName()));

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.EditorLanguage;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -24,9 +25,12 @@ import de.markusfisch.android.shadereditor.project.SourceText;
 public final class ShaderInputs {
 	private final ProjectFiles files;
 	private final Map<ProjectPath, String> unsaved;
-	// What each file read so far reads of the same frame.
-	private final Map<ProjectPath, Set<ProjectPath>> inputs =
-			new HashMap<>();
+	// What a file reads of the same frame, and what it includes.
+	private record Read(Set<ProjectPath> inputs, List<ProjectPath> includes) {
+	}
+
+	// Of each file read so far.
+	private final Map<ProjectPath, Read> reads = new HashMap<>();
 
 	ShaderInputs(ProjectFiles files,
 			Map<ProjectPath, String> unsaved) {
@@ -92,7 +96,8 @@ public final class ShaderInputs {
 	 * Whether file needs edited drawn first, as it or a file it reads
 	 * reads edited: read by edited in the same frame it would make a
 	 * circle (SPEC 6). What is read with frame=previous makes none. A
-	 * vertex shader is its pass, which reads what either of its files does.
+	 * vertex shader is its pass, which reads what either of its files does
+	 * and what they include.
 	 * Null where a file does not fit into memory, so it is not known. Reads
 	 * files: off the main thread, by one thread at a time.
 	 */
@@ -108,13 +113,27 @@ public final class ShaderInputs {
 				return true;
 			} else if (seen.add(at)) {
 				String vertex = ShaderLanguage.vertexOf(at.toString());
-				for (ProjectPath source : vertex != null
-						? List.of(at, ProjectPath.parse(vertex).value())
-						: List.of(at)) {
-					Set<ProjectPath> read = inputs(source);
-					known &= read != null;
-					for (ProjectPath input : read != null ? read
-							: Set.<ProjectPath>of()) {
+				Deque<ProjectPath> sources = new ArrayDeque<>();
+				if (Naming.namesShader(at.getFileName()) ||
+						unsaved.containsKey(at)) {
+					sources.add(at);
+				}
+				if (vertex != null) {
+					sources.add(ProjectPath.parse(vertex).value());
+				}
+				Set<ProjectPath> included = new HashSet<>();
+				while (!sources.isEmpty()) {
+					ProjectPath source = sources.remove();
+					if (!included.add(source)) {
+						continue;
+					}
+					Read read = reads(source);
+					if (read == null) {
+						known = false;
+						continue;
+					}
+					sources.addAll(read.includes());
+					for (ProjectPath input : read.inputs()) {
 						next.add(ShaderLanguage.passFile(input));
 					}
 				}
@@ -124,21 +143,20 @@ public final class ShaderInputs {
 	}
 
 	// Null where it does not fit into memory now.
-	private Set<ProjectPath> inputs(ProjectPath file) {
-		Set<ProjectPath> read = inputs.get(file);
+	private Read reads(ProjectPath file) {
+		Read read = reads.get(file);
 		if (read == null) {
 			read = Room.orElse(() -> read(file), null);
 			if (read != null) {
-				inputs.put(file, read);
+				reads.put(file, read);
 			}
 		}
 		return read;
 	}
 
-	private Set<ProjectPath> read(ProjectPath file) {
+	private Read read(ProjectPath file) {
 		String text = unsaved.get(file);
-		if (text == null && (Naming.namesShader(file.getFileName()) ||
-				ShaderLanguage.passOf(file.toString()) != null)) {
+		if (text == null) {
 			ProjectFiles.Read read = files.read(file, Document.MAX_BYTES);
 			if (ProjectFiles.isNoMemory(read)) {
 				return null;
@@ -148,7 +166,8 @@ public final class ShaderInputs {
 					: null;
 		}
 		return text != null
-				? InsertTexture.inputs(text, file, true)
-				: Set.of();
+				? new Read(InsertTexture.inputs(text, file, true),
+						EditorLanguage.includes(file, Text.of(text), files))
+				: new Read(Set.of(), List.of());
 	}
 }

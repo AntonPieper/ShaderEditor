@@ -445,12 +445,12 @@ public class ControlLineTest {
 	}
 
 	@Test
-	public void inputAndTargetStillStayOutOfIncludes() {
+	public void targetStillStaysOutOfIncludes() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines("#include \"lib.glsl\"", MAIN))
 				.put("lib.glsl", "#pragma se pass scale=0.5\n");
-		assertTrue(onlyError(prepare(files)).contains("not allowed in " +
-				"included files"));
+		assertTrue(onlyError(prepare(files)).contains("se control are " +
+				"allowed in included files"));
 	}
 
 	@Test
