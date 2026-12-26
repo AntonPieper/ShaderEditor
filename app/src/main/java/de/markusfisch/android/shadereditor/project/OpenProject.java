@@ -296,7 +296,7 @@ public final class OpenProject {
 			String unkept,
 			Map<ProjectPath, FileTexts.Found> found,
 			Map<ProjectPath, Runs> runs, Map<ProjectPath, Said> unreadable,
-			int moves) {
+			int moves, Map<ProjectPath, ShaderLanguage> languages) {
 	}
 
 	// The files opened, being opened or worked on in storage.
@@ -4464,7 +4464,7 @@ public final class OpenProject {
 		}
 		return new State(unsaved(), stuck(), conflicts, running, used,
 				diagnostics, unprotected(), unkept, found, runs, unreadable,
-				moves);
+				moves, languages.all());
 	}
 
 	// Unless nothing it hears about changed or a call is on its way.
