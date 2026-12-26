@@ -21,6 +21,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.OwnNumbers;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -71,6 +72,7 @@ public final class LibraryLooks {
 	private ProjectPath ranPath;
 	@Nullable
 	private OpenProject.Build ranBuild;
+	private OpenProject ranProject;
 	private int ranGiven;
 	// Asks for the picture of what runs, while storage has not said yet
 	// whether there is one.
@@ -219,15 +221,17 @@ public final class LibraryLooks {
 		}
 		ranKey = key;
 		ranPath = path;
+		ranProject = project;
 		ranBuild = build;
 		int given = ranGiven = view.given();
 		String stored = build.isCurrent(project, path)
 				? project.stored(path) : null;
 		// The pass files it runs through have no other time to get one.
 		Map<ProjectPath, String> passes = passes(path, project, build);
+		boolean stays = stays(key, build);
 		Runnable ask = undecided = () -> {
 			// Not of what took over meanwhile.
-			if (!destroyed && view.given() == given) {
+			if (!stays && !destroyed && view.given() == given) {
 				capture(key, path, null, stored);
 			}
 		};
@@ -259,6 +263,55 @@ public final class LibraryLooks {
 				}
 			});
 		});
+	}
+
+	/**
+	 * The picture of what runs once more, where it goes on from the one
+	 * before: its first was taken before there was a past, such as what
+	 * is painted later.
+	 */
+	public void retake() {
+		if (destroyed || ranBuild == null || view.given() != ranGiven ||
+				!ranBuild.isCurrent(ranProject, ranPath) ||
+				stays(ranKey, ranBuild)) {
+			return;
+		}
+		Preparation preparation = ranBuild.preparation();
+		String stored = ranProject.stored(ranPath);
+		if (stored == null || preparation == null ||
+				preparation.plan() == null) {
+			return;
+		}
+		for (RenderPlan.Pass pass : preparation.plan().passes()) {
+			if (pass.history() || pass.loop() != null) {
+				capture(ranKey, ranPath, null, stored);
+				return;
+			}
+		}
+	}
+
+	// The picture that came with an example of sound shows it with music; a
+	// run here likely hears none, and its picture is dark.
+	private boolean stays(@NonNull String key,
+			@NonNull OpenProject.Build build) {
+		return projects.isExamples(key) && hears(build);
+	}
+
+	private static boolean hears(@NonNull OpenProject.Build build) {
+		Preparation preparation = build.preparation();
+		if (preparation == null || preparation.plan() == null) {
+			return false;
+		}
+		for (RenderPlan.Pass pass : preparation.plan().passes()) {
+			for (RenderPlan.Input input : pass.inputs()) {
+				String word = input.source().word();
+				if (HostDirective.MICROPHONE.equals(word) ||
+						HostDirective.PLAYBACK.equals(word)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	// One that came with the app is replaced by what it draws here.
