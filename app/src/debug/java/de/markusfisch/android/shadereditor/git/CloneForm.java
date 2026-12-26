@@ -2,10 +2,14 @@ package de.markusfisch.android.shadereditor.git;
 
 import android.content.Context;
 import android.text.Editable;
+import android.text.InputFilter;
+import android.text.Spanned;
 import android.text.TextWatcher;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
+
+import androidx.core.util.Consumer;
 
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -45,13 +49,30 @@ final class CloneForm {
 		return view;
 	}
 
-	void bind(String typed, String name, Changed changed) {
+	/**
+	 * A name or token in the address never stays in the field, where it
+	 * would be saved, shown and read aloud: given is told.
+	 */
+	void bind(String typed, String name, Consumer<Login> given,
+			Changed changed) {
 		followed = Address.folderOf(typed);
 		address.setText(typed);
 		folder.setText(name);
 		Runnable tell = () -> changed.to(address.getText().toString(),
 				folder.getText().toString());
+		takesOut(given);
 		address.addTextChangedListener(watch(() -> {
+			// What came letter by letter; a paste is clean already.
+			Address.Taken taken = Address.takeOut(
+					address.getText().toString());
+			if (!taken.text().equals(address.getText().toString())) {
+				if (taken.login() != null) {
+					given.accept(taken.login());
+				}
+				address.setText(taken.text());
+				address.setSelection(address.length());
+				return;
+			}
 			boolean follows = folder.getText().toString().equals(followed);
 			followed = Address.folderOf(address.getText().toString());
 			if (follows) {
@@ -61,6 +82,34 @@ final class CloneForm {
 		}));
 		folder.addTextChangedListener(watch(tell));
 		address.requestFocus();
+	}
+
+	// Before a paste lands, or anything is told of it.
+	private void takesOut(Consumer<Login> given) {
+		InputFilter clean = (source, start, end, dest, from, to) -> {
+			if (end - start < 2) {
+				return null;
+			}
+			String before = dest.subSequence(0, from).toString();
+			String after = dest.subSequence(to, dest.length()).toString();
+			String whole = before + source.subSequence(start, end) + after;
+			Address.Taken taken = Address.takeOut(whole);
+			String text = taken.text();
+			if (text.equals(whole) || !text.startsWith(before) ||
+					!text.endsWith(after) ||
+					text.length() < before.length() + after.length()) {
+				return null;
+			}
+			if (taken.login() != null) {
+				given.accept(taken.login());
+			}
+			return text.substring(before.length(),
+					text.length() - after.length());
+		};
+		InputFilter[] set = address.getFilters();
+		InputFilter[] all = java.util.Arrays.copyOf(set, set.length + 1);
+		all[set.length] = clean;
+		address.setFilters(all);
 	}
 
 	/** The names the folder, at the top of the library, may not have. */

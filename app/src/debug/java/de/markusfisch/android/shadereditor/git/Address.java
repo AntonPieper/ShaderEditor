@@ -1,10 +1,13 @@
 package de.markusfisch.android.shadereditor.git;
 
+import java.io.UnsupportedEncodingException;
 import java.net.IDN;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLDecoder;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -26,6 +29,75 @@ public record Address(String url, String host, String path,
 	// ssh. is for networks that let only port 443 through.
 	private static final Set<String> GITHUBS =
 			Set.of(GITHUB, "www." + GITHUB, "ssh." + GITHUB);
+
+	// A name and password before a host: greedy, as either may hold an @.
+	private static final Pattern IN_URL =
+			Pattern.compile("(?i)\\b(https?://)([^/\\s]*)@");
+	// The same before an address without a scheme, which is over https; and
+	// not git@host:path, which ssh takes.
+	private static final Pattern BARE = Pattern.compile(
+			"^\\s*()(?![a-zA-Z][a-zA-Z0-9+.-]*://)" +
+					"([^/\\s@]*:[^/\\s]*|[^/\\s@:]+(?=@[^/:\\s]+/))@");
+	// A password before the host of an ssh:// address, which ssh takes none.
+	private static final Pattern IN_SSH =
+			Pattern.compile("(?i)\\b(ssh://[^/\\s@:]*):([^/\\s]*)@");
+	// Where a token is taken for one that stands alone, not a name.
+	private static final Pattern TOKEN = Pattern.compile(
+			"(ghp_|gho_|ghu_|github_pat_|glpat-).*|(?=.*\\d)[\\w-]{20,}");
+
+	/** An address without what signs in, and that: null where none. */
+	record Taken(String text, Login login) {
+		@Override
+		public String toString() {
+			return text;
+		}
+	}
+
+	/** Take a name, password or token out of what was typed or pasted. */
+	static Taken takeOut(String typed) {
+		Matcher found = IN_URL.matcher(typed);
+		if (!found.find()) {
+			found = BARE.matcher(typed);
+			if (!found.find()) {
+				Matcher ssh = IN_SSH.matcher(typed);
+				return new Taken(ssh.replaceFirst("$1@"), null);
+			}
+		}
+		String text = typed.substring(0, found.end(1)) +
+				typed.substring(found.end());
+		String given = found.group(2);
+		int colon = given.indexOf(':');
+		String user = decoded(colon < 0 ? given : given.substring(0, colon));
+		String secret = colon < 0 ? null : decoded(given.substring(colon + 1));
+		// Codeberg writes its token where the name stands.
+		if ((secret == null || secret.isEmpty()) &&
+				TOKEN.matcher(user).matches()) {
+			secret = user;
+			user = "git";
+		} else if (secret != null && secret.isEmpty()) {
+			secret = null;
+		}
+		return new Taken(text, given.isEmpty() ? null
+				: new Login(originOf(text), user, secret));
+	}
+
+	// Of a whole address only: a host that is still being typed is bound
+	// when it is used.
+	private static String originOf(String text) {
+		try {
+			return Login.originOf(of(text).url());
+		} catch (Refused e) {
+			return null;
+		}
+	}
+
+	private static String decoded(String text) {
+		try {
+			return URLDecoder.decode(text.replace("+", "%2B"), "UTF-8");
+		} catch (UnsupportedEncodingException | IllegalArgumentException e) {
+			return text;
+		}
+	}
 
 	public static final class Refused extends Exception {
 		public final Problem problem;
@@ -78,6 +150,9 @@ public record Address(String url, String host, String path,
 		}
 		if (ssh && user == null) {
 			user = "git";
+		} else if (!ssh) {
+			// A name or token in it signs in, and is nowhere written.
+			user = null;
 		}
 		path = bare(path);
 		return new Address((scp ? "" : scheme + "://") +
@@ -132,6 +207,38 @@ public record Address(String url, String host, String path,
 
 	String folder() {
 		return folderOf(path);
+	}
+
+	/** Owner and name, as the host writes a repository. */
+	String name() {
+		return path.substring(1);
+	}
+
+	/**
+	 * Where the host makes a token, filled in where it takes that, or null
+	 * where the app knows of no page.
+	 */
+	String tokenPage() {
+		if (gitHub()) {
+			return "https://github.com/settings/personal-access-tokens/new" +
+					"?name=ShaderEditor&target_name=" + name().split("/")[0] +
+					"&expires_in=366&contents=write";
+		}
+		return switch (host) {
+			case "gitlab.com" -> "https://gitlab.com/-/user_settings/" +
+					"personal_access_tokens?name=ShaderEditor" +
+					"&scopes=read_repository,write_repository";
+			case "codeberg.org" ->
+					"https://codeberg.org/user/settings/applications";
+			default -> null;
+		};
+	}
+
+	/** Where the tokens that are there are changed, or null. */
+	String tokensPage() {
+		return gitHub()
+				? "https://github.com/settings/personal-access-tokens"
+				: tokenPage();
 	}
 
 	/** The folder git clone would make for what is typed so far. */

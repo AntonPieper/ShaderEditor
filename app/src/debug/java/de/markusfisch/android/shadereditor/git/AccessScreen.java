@@ -25,14 +25,23 @@ import java.util.Queue;
 import de.markusfisch.android.shadereditor.R;
 
 /**
- * What stands between this phone and a repository over ssh: its key, which
- * somebody has to add there, or the host's, which somebody has to know.
+ * What stands between this phone and a repository: over https a sign-in,
+ * over ssh its key, which somebody has to add there, or the host's, which
+ * somebody has to know.
  */
 @RequiresApi(26)
 final class AccessScreen {
-	// go names what then does, once nothing stands between any more.
+	/**
+	 * What goes on once nothing stands between any more: with what was
+	 * typed for a sign-in over https, or with the key instead of it.
+	 */
+	interface Then {
+		void go(DrawerGit git, Login typed, boolean key);
+	}
+
+	// go names what then does.
 	private record Asked(Repo.Failure failure, @StringRes int go,
-			Consumer<DrawerGit> then) {
+			Then then, SignInScreen.Typed typed) {
 	}
 
 	// One after the other. Belongs to the process, as what failed does.
@@ -45,9 +54,15 @@ final class AccessScreen {
 		this.git = git;
 	}
 
-	static void ask(Repo.Failure failure, @StringRes int go,
-			Consumer<DrawerGit> then) {
-		ASKED.add(new Asked(failure, go, then));
+	static void ask(Repo.Failure failure, @StringRes int go, Login given,
+			Then then) {
+		SignInScreen.Typed typed = new SignInScreen.Typed();
+		// A token the host did not take stays in the field.
+		if (failure.problem == Repo.Problem.REFUSED && given != null) {
+			typed.user = given.user;
+			typed.secret = given.secret;
+		}
+		ASKED.add(new Asked(failure, go, then, typed));
 		if (DrawerGit.screen != null) {
 			DrawerGit.screen.show();
 		}
@@ -77,6 +92,16 @@ final class AccessScreen {
 		if (ask == null) {
 			return;
 		}
+		if (ask.failure.https != null) {
+			dialog = new SignInScreen(git, ask.failure, ask.typed, ask.go,
+					(on, login, key) -> {
+						// It has been answered; what was typed goes on.
+						dialog.dismiss();
+						dialog = null;
+						answer(next -> ask.then.go(next, login, key));
+					}, () -> answer(null)).show();
+			return;
+		}
 		Ssh ssh = ask.failure.ssh;
 		String forge = ssh.address.forge();
 		MaterialAlertDialogBuilder builder =
@@ -97,7 +122,7 @@ final class AccessScreen {
 						} catch (IOException e) {
 							// Not kept, so it is asked again.
 						}
-						answer(ask.then);
+						answer(on -> ask.then.go(on, null, false));
 					});
 			case HOST_CHANGED -> builder
 					.setTitle(git.activity.getString(
@@ -110,8 +135,8 @@ final class AccessScreen {
 							ssh.address.folder()))
 					.setView(keyPage(ssh, forge, ask.failure.problem,
 							ask.go == R.string.git_push))
-					.setPositiveButton(ask.go,
-							(d, which) -> answer(ask.then));
+					.setPositiveButton(ask.go, (d, which) -> answer(
+							on -> ask.then.go(on, null, false)));
 		}
 		dialog = builder.show();
 	}

@@ -24,6 +24,7 @@ final class PullMessage {
 		final AtomicBoolean cancelled = new AtomicBoolean();
 		// The files are being changed: there is no Cancel any more.
 		boolean merging;
+		Login given;
 		// What to tell once it ended.
 		Repo.Pulled pulled;
 		Repo.Pushed pushed;
@@ -88,10 +89,17 @@ final class PullMessage {
 	}
 
 	private void start(String repository, Task task) {
+		start(repository, task, null, false);
+	}
+
+	// given signs in over https; with key, the key does from now on.
+	private void start(String repository, Task task, Login given,
+			boolean key) {
 		if (pulling != null && pulling.runs()) {
 			return;
 		}
 		Pulling pull = new Pulling(repository, task);
+		pull.given = given;
 		pulling = pull;
 		show();
 		File folder = new File(git.library, repository);
@@ -105,16 +113,21 @@ final class PullMessage {
 				return pull.cancelled.get();
 			}
 		};
+		Logins logins = git.logins;
 		DrawerGit.NETWORK.execute(() -> {
 			try {
+				if (key) {
+					Repo.useKey(folder, pull.push);
+				}
 				if (pull.push) {
-					Repo.Pushed done = Repo.push(folder, progress);
+					Repo.Pushed done = Repo.push(folder, progress, logins,
+							given);
 					DrawerGit.MAIN.post(() -> {
 						pull.pushed = done;
 						ended(pull);
 					});
 				} else {
-					Repo.fetch(folder, progress);
+					Repo.fetch(folder, progress, logins, given);
 					DrawerGit.MAIN.post(() -> merge(pull, folder));
 				}
 			} catch (Repo.Failure e) {
@@ -164,12 +177,13 @@ final class PullMessage {
 			return;
 		}
 		Repo.Failure failure = pull.failure;
-		if (failure != null && failure.ssh != null) {
+		if (failure != null &&
+				(failure.ssh != null || failure.https != null)) {
 			pulling = null;
 			AccessScreen.ask(failure, pull.push
 					? R.string.git_push
-					: R.string.git_pull, git -> {
-				git.pull.start(pull.path, pull.task);
+					: R.string.git_pull, pull.given, (git, typed, key) -> {
+				git.pull.start(pull.path, pull.task, typed, key);
 				git.clone.showClone();
 			});
 			return;

@@ -303,7 +303,7 @@ public class SshTest {
 	}
 
 	@Test
-	public void aCloneOverHttpsIsPushedOverSshAndStillFetchedAsBefore()
+	public void aCloneOverHttpsGivenTheKeyIsPushedOverSshAndFetchedAsBefore()
 			throws Exception {
 		File sky = known("sky.git", "sky");
 		change(sky, "b.frag", "star");
@@ -314,6 +314,7 @@ public class SshTest {
 			git.getRepository().getConfig().save();
 		}
 		// An ended process left it.
+		Repo.useKey(sky, true);
 		Files.createFile(new File(sky, ".git/config.lock").toPath());
 		Repo.Failure failure = notPushed(Repo.Problem.KEY_NEW, sky);
 		assertEquals("github.com/anna/sky", failure.ssh.address.repository());

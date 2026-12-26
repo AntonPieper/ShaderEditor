@@ -30,6 +30,7 @@ import org.eclipse.jgit.lib.RepositoryBuilder;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.transport.FetchResult;
 import org.eclipse.jgit.transport.PushResult;
 import org.eclipse.jgit.transport.RefSpec;
 import org.eclipse.jgit.transport.RemoteConfig;
@@ -101,6 +102,10 @@ public final class Repo {
 		HOST_CHANGED,
 		// Its message is the host.
 		HOST_ED25519,
+		// These five come with the https that is asked about: the host wants
+		// a sign-in, does not take what was typed or what it took before,
+		// lets it read only, or not at this repository.
+		SIGN_IN, REFUSED, EXPIRED, MAY_NOT_WRITE, NOT_FOR_REPOSITORY,
 		OTHER
 	}
 
@@ -115,15 +120,25 @@ public final class Repo {
 		public final Problem problem;
 		// Not null where the key or the host is the problem.
 		final Ssh ssh;
+		// Not null where a sign-in over https is.
+		final Https https;
 
 		Failure(Problem problem, Throwable cause) {
-			this(problem, cause, null);
+			this(problem, cause, (Ssh) null);
 		}
 
 		Failure(Problem problem, Throwable cause, Ssh ssh) {
 			super(reason(cause), cause);
 			this.problem = problem;
 			this.ssh = ssh;
+			https = null;
+		}
+
+		Failure(Problem problem, Throwable cause, Https https) {
+			super(reason(cause), cause);
+			this.problem = problem;
+			ssh = null;
+			this.https = https;
 		}
 	}
 
@@ -255,13 +270,25 @@ public final class Repo {
 	/** Clone url into the empty folder into; a failure leaves it to discard. */
 	public static void clone(String url, File into, Progress progress)
 			throws Failure {
+		clone(url, into, progress, null, null);
+	}
+
+	/**
+	 * As above, with a sign-in over https: with given where it is for this
+	 * host, else with what logins keeps for it.
+	 */
+	static void clone(String url, File into, Progress progress,
+			Logins logins, Login given) throws Failure {
 		Monitor monitor = new Monitor(progress);
 		progress.step(Step.CONNECTING, 0, 0);
 		Ssh ssh = Ssh.of(url);
+		Https https = Https.of(url, logins, given);
 		try (Git git = Git.cloneRepository().setURI(url).setDirectory(into)
 				.setProgressMonitor(monitor).setTimeout(TIMEOUT_SECONDS)
-				.setTransportConfigCallback(ssh)
+				.setTransportConfigCallback(https != null ? https : ssh)
+				.setCredentialsProvider(https)
 				.call()) {
+			taken(https);
 			// The checkout does not stop by itself.
 			if (progress.cancelled()) {
 				throw new Failure(Problem.CANCELLED, null);
@@ -280,25 +307,37 @@ public final class Repo {
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			// Out of memory: an object larger than this device can hold.
-			throw failure(e, monitor, ssh);
+			throw failure(e, monitor, ssh, https);
 		}
 	}
 
 	/** Fetch what the remote of the repository at folder has. */
 	public static void fetch(File folder, Progress progress) throws Failure {
+		fetch(folder, progress, null, null);
+	}
+
+	/** As above, with a sign-in over https, as for a clone. */
+	static void fetch(File folder, Progress progress, Logins logins,
+			Login given) throws Failure {
 		Monitor monitor = new Monitor(progress);
-		Ssh ssh = Ssh.of(remote(folder));
 		// A cancelled Pull's fetch may still run: after it, never beside.
 		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
+			Login held = takeOut(folder);
+			Ssh ssh = Ssh.of(remote(folder));
+			Https https = Https.of(remote(folder), logins,
+					given != null ? given : held);
 			try (Git git = Git.open(folder)) {
 				Merge.refuse(git.getRepository());
 				unlock(git.getRepository().getDirectory(), false);
 				try {
-					for (TrackingRefUpdate update : git.fetch()
+					FetchResult fetched = git.fetch()
 							.setRemoveDeletedRefs(true)
 							.setProgressMonitor(monitor)
 							.setTimeout(TIMEOUT_SECONDS)
-							.setTransportConfigCallback(ssh).call()
+							.setTransportConfigCallback(https != null ? https : ssh)
+							.setCredentialsProvider(https).call();
+					taken(https);
+					for (TrackingRefUpdate update : fetched
 							.getTrackingRefUpdates()) {
 						switch (update.getResult()) {
 							case NEW, FAST_FORWARD, FORCED, NO_CHANGE,
@@ -314,7 +353,7 @@ public final class Repo {
 				}
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
-				throw failure(e, monitor, ssh);
+				throw failure(e, monitor, ssh, https);
 			}
 		}
 	}
@@ -347,9 +386,17 @@ public final class Repo {
 	 * force.
 	 */
 	public static Pushed push(File folder, Progress progress) throws Failure {
+		return push(folder, progress, null, null);
+	}
+
+	/** As above, with a sign-in over https, as for a clone. */
+	static Pushed push(File folder, Progress progress, Logins logins,
+			Login given) throws Failure {
 		Monitor monitor = new Monitor(progress);
 		Ssh ssh = null;
+		Https https = null;
 		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
+			Login held = takeOut(folder);
 			try (Git git = Git.open(folder)) {
 				Repository repository = git.getRepository();
 				Merge.refuse(repository);
@@ -365,6 +412,7 @@ public final class Repo {
 				unlock(repository.getDirectory(), false);
 				String url = pushAddress(repository);
 				ssh = Ssh.of(url);
+				https = Https.of(url, logins, given != null ? given : held);
 				String merges = repository.getConfig().getString(
 						ConfigConstants.CONFIG_BRANCH_SECTION, branch,
 						ConfigConstants.CONFIG_KEY_MERGE);
@@ -378,7 +426,10 @@ public final class Repo {
 						.setRefSpecs(new RefSpec(head.name() + ":" + to))
 						.setProgressMonitor(monitor)
 						.setTimeout(TIMEOUT_SECONDS)
-						.setTransportConfigCallback(ssh).call()) {
+						.setTransportConfigCallback(
+								https != null ? https : ssh)
+						.setCredentialsProvider(https).call()) {
+					taken(https);
 					for (RemoteRefUpdate update : result.getRemoteUpdates()) {
 						switch (update.getStatus()) {
 							case OK -> moved = true;
@@ -407,7 +458,7 @@ public final class Repo {
 				return new Pushed(moved, moved ? commits : 0, branch);
 			} catch (IOException | GitAPIException | URISyntaxException |
 					RuntimeException | OutOfMemoryError e) {
-				Failure failure = failure(e, monitor, ssh);
+				Failure failure = failure(e, monitor, ssh, https);
 				throw failure.problem == Problem.NO_REPOSITORY && ssh != null
 						? refused(failure, monitor, ssh)
 						: failure;
@@ -432,7 +483,7 @@ public final class Repo {
 					? new Failure(Problem.BROKEN, failure)
 					: new Failure(Problem.OTHER, new IOException(words));
 		} catch (IOException | GitAPIException | RuntimeException e) {
-			Failure now = failure(e, monitor, ssh);
+			Failure now = failure(e, monitor, ssh, null);
 			return now.problem == Problem.NO_REPOSITORY ? failure : now;
 		}
 	}
@@ -480,13 +531,11 @@ public final class Repo {
 		}
 	}
 
-	// Where the repository is pushed to. Only a key signs in, so what is
-	// cloned over https gets Git's own pushurl over ssh beside its url, from
-	// which it is fetched as before.
+	// Where the repository is pushed to: Git's pushurl where there is one,
+	// else where it is fetched from.
 	private static String pushAddress(Repository repository)
 			throws IOException, URISyntaxException {
-		StoredConfig config = repository.getConfig();
-		RemoteConfig remote = new RemoteConfig(config,
+		RemoteConfig remote = new RemoteConfig(repository.getConfig(),
 				Constants.DEFAULT_REMOTE_NAME);
 		List<URIish> there = !remote.getPushURIs().isEmpty()
 				? remote.getPushURIs()
@@ -494,19 +543,66 @@ public final class Repo {
 		if (there.isEmpty()) {
 			throw new IOException("no remote");
 		}
-		String url = there.get(0).toString();
-		try {
-			Address address = Address.of(url);
-			if (!address.ssh()) {
-				url = address.overSsh().url();
+		return there.get(0).toString();
+	}
+
+	/**
+	 * From now on the key signs in to the repository at folder instead of
+	 * https: to push over ssh, which Git's pushurl says, or to fetch too.
+	 */
+	static void useKey(File folder, boolean push) throws Failure {
+		try (Git git = Git.open(folder)) {
+			Repository repository = git.getRepository();
+			StoredConfig config = repository.getConfig();
+			String url = push ? pushAddress(repository) : remote(folder);
+			config.setString(ConfigConstants.CONFIG_REMOTE_SECTION,
+					Constants.DEFAULT_REMOTE_NAME,
+					push ? "pushurl" : "url",
+					Address.of(url).overSsh().url());
+			config.save();
+		} catch (IOException | URISyntaxException | Address.Refused |
+				RuntimeException e) {
+			throw local(e);
+		}
+	}
+
+	// A name or password an address over https holds does not stay in the
+	// config: it is taken out, and signs in as if typed. Whoever wrote it
+	// there, an older build or a PC, has the token still.
+	private static Login takeOut(File folder) throws Failure {
+		Login held = null;
+		try (Repository repository = new RepositoryBuilder()
+				.setGitDir(new File(folder, Constants.DOT_GIT))
+				.setMustExist(true).build()) {
+			StoredConfig config = repository.getConfig();
+			boolean changed = false;
+			for (String key : List.of("url", "pushurl")) {
+				String url = config.getString(
+						ConfigConstants.CONFIG_REMOTE_SECTION,
+						Constants.DEFAULT_REMOTE_NAME, key);
+				Address.Taken taken = url != null
+						? Address.takeOut(url) : null;
+				if (taken == null || taken.login() == null) {
+					continue;
+				}
 				config.setString(ConfigConstants.CONFIG_REMOTE_SECTION,
-						Constants.DEFAULT_REMOTE_NAME, "pushurl", url);
+						Constants.DEFAULT_REMOTE_NAME, key, taken.text());
+				held = taken.login();
+				changed = true;
+			}
+			if (changed) {
 				config.save();
 			}
-		} catch (Address.Refused e) {
-			// As it is, then: JGit says what is wrong with it.
+		} catch (IOException | RuntimeException e) {
+			// Not a repository: the caller says so.
 		}
-		return url;
+		return held;
+	}
+
+	private static void taken(Https https) {
+		if (https != null) {
+			https.taken();
+		}
 	}
 
 	// The locks an ended process left. No fetch or merge of this one runs: a
@@ -865,9 +961,22 @@ public final class Repo {
 		}
 	}
 
-	private static Failure failure(Throwable e, Monitor monitor, Ssh ssh) {
+	private static Failure failure(Throwable e, Monitor monitor, Ssh ssh,
+			Https https) {
 		if (monitor.progress.cancelled()) {
 			return new Failure(Problem.CANCELLED, e);
+		}
+		Failure signIn = https != null ? signIn(e, https) : null;
+		if (signIn != null) {
+			// Signed in and then refused, or objects came: it was taken.
+			if (signIn.problem == Problem.MAY_NOT_WRITE ||
+					signIn.problem == Problem.NOT_FOR_REPOSITORY) {
+				https.taken();
+			}
+			return signIn;
+		}
+		if (monitor.transferring) {
+			taken(https);
 		}
 		Problem access = ssh != null ? ssh.problem(e) : null;
 		if (access == Problem.HOST_ED25519) {
@@ -927,6 +1036,32 @@ public final class Repo {
 			}
 		}
 		return new Failure(Problem.OTHER, e);
+	}
+
+	// What the sign-in over https is at fault for in e, or null.
+	private static Failure signIn(Throwable e, Https https) {
+		// What another host answers says nothing about this one.
+		if (https.elsewhere) {
+			return new Failure(Problem.OTHER, e);
+		}
+		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+			String message = String.valueOf(cause.getMessage());
+			if (message.contains("not authorized") ||
+					message.contains("Authentication is required")) {
+				return new Failure(!https.sent ? Problem.SIGN_IN
+						: https.typed ? Problem.REFUSED
+						: Problem.EXPIRED, e, https);
+			}
+			if (https.sent && message.contains("not permitted")) {
+				return new Failure(message.contains("git-receive-pack")
+						? Problem.MAY_NOT_WRITE
+						: Problem.NOT_FOR_REPOSITORY, e, https);
+			}
+			if (https.sent && cause instanceof NoRemoteRepositoryException) {
+				return new Failure(Problem.NOT_FOR_REPOSITORY, e, https);
+			}
+		}
+		return null;
 	}
 
 	private static boolean full(Throwable e) {
