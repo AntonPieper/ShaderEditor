@@ -339,6 +339,11 @@ final class ShaderSheet {
 		return open && page.isAtList();
 	}
 
+	/** Whether the list is what one looks at, beside the shader. */
+	boolean isListBeside() {
+		return page.isBeside() && isAtList();
+	}
+
 	/** Open the page at the list, where that was left; open, go there. */
 	void openList() {
 		if (kept.list) {
