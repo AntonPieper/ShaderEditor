@@ -253,6 +253,19 @@ public class KeptStatesTest {
 		assertSlot(8);
 	}
 
+	// The state just begun has no list of its own yet.
+	@Test
+	public void aRestartRightAfterNewPutsWhatIsSharedAside()
+			throws IOException {
+		put(1, 7);
+		kept.run(open(POND), 2);
+		kept.setAside(open(POND), false);
+		assertTrue(kept.read(open(POND)).values().isEmpty());
+		put(2, 8);
+		kept.back(open(POND));
+		assertSlot(7);
+	}
+
 	@Test
 	public void aCopyOfTheShaderTakesWhatIsShared() throws IOException {
 		put(1, 7);

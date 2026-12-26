@@ -412,12 +412,16 @@ public final class KeptStore implements PictureStore.Follower {
 			}
 			int running = running(place);
 			File list = new File(place, file(LIST, running));
+			File common = new File(place, COMMON);
 			if (!list.isFile()) {
-				return;
+				if (!common.isFile()) {
+					return;
+				}
+				// A state just begun has only what is shared.
+				list(place, list.getName(), new LinkedHashMap<>());
 			}
 			File aside = new File(place, file(ASIDE, running));
 			boolean stays = again && aside.isFile();
-			File common = new File(place, COMMON);
 			File commonAside = new File(place, COMMON_ASIDE);
 			if (common.isFile()) {
 				if (!(stays ? common.delete() : common.renameTo(commonAside))) {
