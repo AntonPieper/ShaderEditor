@@ -8,6 +8,8 @@ precision highp float;
 /// the middle and flies past you. A drum is a ring, a held note a rail, a
 /// tune a rail that bends.
 /// Change first: SPEED, TWIST and the two colours.
+///
+/// #sound #music #3D
 
 // The walls are soft: fewer pixels look the same and cost half as much.
 #pragma se pass scale=0.7 present=linear

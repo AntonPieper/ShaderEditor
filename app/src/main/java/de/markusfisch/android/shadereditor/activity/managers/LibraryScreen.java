@@ -164,6 +164,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private final LibraryShare share;
 	private final Describing describing;
 	private final StateActions states;
+	private final ShaderStates keptStates;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
 	private List<LibraryMove.Failed> notMoved = List.of();
@@ -172,6 +173,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// Also while the screen made again has nothing open yet: the page
 	// shows again once its file is shown.
 	private final Eye eye = new Eye();
+	private boolean paged;
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
@@ -561,6 +563,24 @@ public final class LibraryScreen implements ShaderScreen {
 						if (project != null && drawer != null) {
 							drawer.delete(key, project, path);
 						}
+					}
+				});
+		keptStates = new ShaderStates(activity, holds, shaderViewManager,
+				() -> open instanceof ProjectFile file ? file : null,
+				new ShaderStates.States() {
+					@Override
+					public void leaving() {
+						states.leaving();
+					}
+
+					@Override
+					public void wentElsewhere() {
+						states.wentElsewhere();
+					}
+
+					@Override
+					public void restart() {
+						shaderViewManager.restart();
 					}
 				});
 		shaderViewManager.setRestartListener(states::restarts);
@@ -1107,6 +1127,7 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		libraryAdd.destroy();
 		states.destroy();
+		keptStates.destroy();
 		looks.destroy();
 		passes.destroy();
 		shaderManager.destroy();
@@ -1285,6 +1306,11 @@ public final class LibraryScreen implements ShaderScreen {
 				? looks.isWallpaper(files.key(),
 						file.getProject().running())
 				: open.isWallpaper();
+	}
+
+	@NonNull
+	ShaderStates keptStates() {
+		return keptStates;
 	}
 
 	/** Saves what runs remembers, or opens it. */
@@ -2213,8 +2239,8 @@ public final class LibraryScreen implements ShaderScreen {
 					public void onWhole(@NonNull OpenItem.Action action,
 							@NonNull Projects.Whole whole) {
 						switch (action) {
-							case WALLPAPER -> looks.setWallpaper(whole,
-									problem -> {
+							case WALLPAPER -> written(() -> looks.setWallpaper(
+									whole, problem -> {
 								if (problem != null) {
 									Message.show(activity, activity.getString(
 											R.string.cannot_install_wallpaper,
@@ -2222,7 +2248,7 @@ public final class LibraryScreen implements ShaderScreen {
 								} else {
 									host.showWallpaper();
 								}
-							});
+							}));
 							case SAVE_COPY -> libraryAdd.saveWhole(whole);
 							case SHARE -> share.share(whole);
 							default -> {
@@ -2494,6 +2520,11 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onMoved(@NonNull String key) {
 				holds.whenStill(key, () -> drawer.reread(key));
+			}
+
+			@Override
+			public void onLanguage() {
+				showEye();
 			}
 
 			// The file the wallpaper shows may have a new name, or be back.
@@ -2774,12 +2805,26 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	// Runs then once what the running shader keeps is written as it is
+	// drawn now, so that a copy of it is of this moment.
+	private void written(@NonNull Runnable then) {
+		if (open instanceof ProjectFile file &&
+				file.getProject().running() != null) {
+			OpenProject project = file.getProject();
+			shaderViewManager.keepNow(
+					holds.picture(project, project.running()).keep(), then);
+		} else {
+			then.run();
+		}
+	}
+
 	// A file of a folder, or a shader that was not moved while a file may
 	// be the wallpaper.
 	private void updateFileWallpaper() {
 		if (open instanceof ProjectFile file) {
 			// What the editor shows, as one build.
-			looks.setWallpaper(files.key(), file.getProject(),
+			String key = files.key();
+			written(() -> looks.setWallpaper(key, file.getProject(),
 					file.getQuality(), problem -> {
 						if (problem != null) {
 							Message.show(activity, activity.getString(
@@ -2788,7 +2833,7 @@ public final class LibraryScreen implements ShaderScreen {
 						} else {
 							host.showWallpaper();
 						}
-					});
+					}));
 			return;
 		}
 		OpenItem item = open;
@@ -2900,6 +2945,15 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	/** Whether the file in the editor has a page beside its text. */
+	boolean hasPage() {
+		return paged;
+	}
+
+	void showErrorList() {
+		editorFragment.showErrors();
+	}
+
 	// The text of what is shown now, or the page the eye shows in its
 	// place.
 	private void showEye() {
@@ -2911,11 +2965,21 @@ public final class LibraryScreen implements ShaderScreen {
 		if (writing) {
 			writes = null;
 		}
-		frame.setOpaqueText(!ShaderLanguage.of(name).changesPicture());
-		if ((eye.show(name, hidden) && !writing) != hidden) {
+		ShaderLanguage language = file != null
+				? file.getProject().language(file.getPath())
+				: ShaderLanguage.of(name);
+		// A file said to be Markdown has a page too.
+		boolean paged = Eye.renders(name) || file != null &&
+				file.getProject().chosenLanguage(file.getPath()) ==
+						ShaderLanguage.MARKDOWN;
+		this.paged = paged;
+		frame.setOpaqueText(!(file != null
+				? file.getProject().changesPicture(file.getPath())
+				: language.changesPicture()));
+		if ((eye.show(name, paged, hidden) && !writing) != hidden) {
 			frame.toggleCodeVisibility();
 		}
-		frame.setPage(!Eye.renders(name) ? null : new MarkdownPage(
+		frame.setPage(!paged ? null : new MarkdownPage(
 				file.getProject(), file.getPath(), new MarkdownPage.Host() {
 					@Override
 					public void open(@NonNull ProjectPath path) {

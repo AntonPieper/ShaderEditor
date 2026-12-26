@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #circle
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform float time; // seconds since load
 uniform vec2 mouse; // last touch, 0..1 across the surface; 0,0 before any touch

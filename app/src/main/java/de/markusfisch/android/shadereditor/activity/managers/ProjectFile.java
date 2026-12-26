@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.FileLine;
 import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.project.FileTexts;
@@ -311,8 +310,7 @@ public final class ProjectFile implements OpenItem {
 				action == Action.SAVE_COPY && (readOnly || atRisk()) ||
 				action == Action.DELETE && !single && !readOnly ||
 				action == Action.WALLPAPER && project.running() != null ||
-				action == Action.RUN_THIS_FILE && FileActions.offersRun(
-						path.equals(project.running()), project.runs(path));
+				action == Action.RUN_THIS_FILE && project.offersRun(path);
 	}
 
 	// Until the user decides.

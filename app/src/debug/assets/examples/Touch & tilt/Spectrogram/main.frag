@@ -7,6 +7,8 @@ precision highp float;
 /// piano with every C; the numbers below are seconds ago. A sung tone is a
 /// ladder of lines, a clap a wall, a whistle one thin line.
 /// Change first: RANGE in History.frag, SECONDS, LOW and HIGH in scale.glsl.
+///
+/// #sound #music #tool
 
 #pragma se input "History.frag" filter=linear
 uniform sampler2D history;

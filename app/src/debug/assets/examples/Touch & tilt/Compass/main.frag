@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #tool
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform vec3 orientation; // radians; x: azimuth -pi..pi, 0 facing north, pi/2 east
 uniform vec3 magnetic; // microtesla per axis; 0 without a sensor

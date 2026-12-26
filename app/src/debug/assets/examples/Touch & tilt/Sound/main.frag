@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #sound
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform float micAmplitude; // mean level of the last ~40 ms, 0..1; 0 without permission
 uniform float mediaVolume; // media volume 0..1 as set by the volume keys; read once a second

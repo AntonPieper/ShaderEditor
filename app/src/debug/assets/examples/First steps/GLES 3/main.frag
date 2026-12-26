@@ -8,6 +8,8 @@ precision highp int;
 precision mediump float;
 #endif
 
+/// #hash #tiles #truchet
+
 uniform vec2 resolution; // size of the surface in pixels
 uniform float time; // seconds since load
 #pragma se input "textures/noise.png"

@@ -156,7 +156,8 @@ final class LibraryChoice {
 			int limit = library.settings().frameRateLimit(path);
 			MAIN.post(() -> projects.setWallpaper(preparation, path,
 					quality, limit, path, null,
-					projects.savedNumbers(UniformTable.builtins()), problem -> {
+					projects.savedNumbers(UniformTable.builtins()), null,
+					problem -> {
 						if (problem == null) {
 							LibraryLooks.showsInstalled();
 						}
