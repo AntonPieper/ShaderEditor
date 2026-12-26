@@ -560,6 +560,15 @@ public final class ShaderEngine {
 				goesOn ? state : null, restarts);
 	}
 
+	// GL thread, before another state of keep is gone to, or one is copied:
+	// hands it what was drawn last of it. False where that cannot be read,
+	// and then nothing is to be done.
+	public boolean keepNow(@NonNull Keep keep) {
+		var build = shaders.current();
+		return build == null || build.keep() != keep || lookNow(build, null,
+				false);
+	}
+
 	// GL thread, before the context goes, as when the view pauses: takes
 	// the state of a shader with a past, or of any while paused, for a build
 	// in the next context.
@@ -1051,6 +1060,10 @@ public final class ShaderEngine {
 		boolean showsCamera = ofCamera() ||
 				kept != null && kept.ofCamera;
 		boolean canRestart = !(paused && showsCamera);
+		// Another state runs, also one another window went to.
+		if (canRestart && build.isOfAnotherState()) {
+			startAnew(build, now);
+		}
 		if (canRestart && undoFirst) {
 			undoFirst = false;
 			undoRestart(build, now);
@@ -1258,7 +1271,7 @@ public final class ShaderEngine {
 				canLook()) {
 			looked = now;
 			stirred = false;
-			if (!look.begin(build.looksAt(), keep)) {
+			if (!look.begin(build.looksAt(), keep, build.stateTurn())) {
 				build.missedKept();
 			}
 		}
@@ -1280,17 +1293,19 @@ public final class ShaderEngine {
 	// What the frame drawn last kept, at once: before its textures go or
 	// the app leaves, where no next frame is waited for. pasts: what was
 	// read of that frame already; needed: a build may ask for it soon.
-	private void lookNow(@Nullable PlanRuntime build,
+	private boolean lookNow(@Nullable PlanRuntime build,
 			@Nullable List<ShaderState.Past> pasts, boolean needed) {
 		var keep = build != null ? build.keep() : null;
 		if (keep != null && (build.drewKept() || look.isBusy()) &&
 				build.hasTargets()) {
 			look.drop();
-			if (!look.now(build.looksAt(), keep, pasts, needed)) {
+			if (!look.now(build.looksAt(), keep, build.stateTurn(), pasts, needed)) {
 				build.missedKept();
 				keep.missed();
+				return false;
 			}
 		}
+		return true;
 	}
 
 	private void presentStanding(@NonNull PlanRuntime build) {
@@ -1324,6 +1339,9 @@ public final class ShaderEngine {
 
 	private void startAnew(@NonNull PlanRuntime build, long now) {
 		drop();
+		// Taken before, it is of what ran then.
+		took = false;
+		captured = null;
 		build.restart();
 		inputs.restart(now);
 		sound.restart();

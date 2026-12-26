@@ -1,0 +1,111 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import androidx.annotation.NonNull;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
+// Keep's way to the KeptStore of one shader. Used on Keep's thread.
+public final class KeptStorage implements Keep.Storage {
+	/** The shader, found when it is first needed. */
+	public interface Shader {
+		@NonNull
+		KeptStore store() throws IOException;
+
+		@NonNull
+		ProjectPath path();
+	}
+
+	@NonNull
+	private final Shader source;
+	// It goes with the file by itself, also while the engine still draws a
+	// deleted one.
+	private KeptStore.Open shader;
+
+	public KeptStorage(@NonNull Shader source) {
+		this.source = source;
+	}
+
+	@NonNull
+	private KeptStore store() throws IOException {
+		var store = source.store();
+		if (shader == null) {
+			shader = store.open(source.path());
+		}
+		return store;
+	}
+
+	@NonNull
+	@Override
+	public KeptStore.Kept read() throws IOException {
+		return store().read(shader);
+	}
+
+	@Override
+	public byte[] bytes(@NonNull KeptStore.Value value) throws IOException {
+		return store().bytes(shader, value);
+	}
+
+	@Override
+	public Map<String, KeptStore.Value> write(
+			@NonNull Map<String, KeptStore.Value> values,
+			@NonNull KeptStore.Bytes bytes) throws IOException {
+		return store().write(shader, values, bytes);
+	}
+
+	@Override
+	public void setAside(boolean again) throws IOException {
+		store().setAside(shader, again);
+	}
+
+	@Override
+	public void back() throws IOException {
+		store().back(shader);
+	}
+
+	@Override
+	public List<KeptStore.State> states() throws IOException {
+		return store().states(shader);
+	}
+
+	@Override
+	public int running() throws IOException {
+		return store().running(shader);
+	}
+
+	@Override
+	public int next() throws IOException {
+		return store().next(shader);
+	}
+
+	@Override
+	public void run(int number) throws IOException {
+		store().run(shader, number);
+	}
+
+	@Override
+	public Map<String, KeptStore.Value> write(int number,
+			@NonNull Map<String, KeptStore.Value> values,
+			@NonNull KeptStore.Bytes bytes) throws IOException {
+		return store().write(shader, number, values, bytes);
+	}
+
+	@Override
+	public int copy(int number) throws IOException {
+		return store().copy(shader, number);
+	}
+
+	@Override
+	public void delete(int number) throws IOException {
+		store().delete(shader, number);
+	}
+
+	@Override
+	public void restore(int number) throws IOException {
+		store().restore(shader, number);
+	}
+}

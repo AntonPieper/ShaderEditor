@@ -66,7 +66,8 @@ final class KeepLook {
 	}
 
 	// False where it cannot.
-	boolean begin(@NonNull List<Part> parts, @NonNull Keep keep) {
+	// turn: of what the textures hold (Keep.turn()).
+	boolean begin(@NonNull List<Part> parts, @NonNull Keep keep, int turn) {
 		long all = 0;
 		for (var part : parts) {
 			all += part.size();
@@ -81,7 +82,7 @@ final class KeepLook {
 		size = (int) all;
 		this.parts = parts;
 		this.keep = keep;
-		number = keep.nextLook();
+		number = keep.nextLook(turn);
 		era = keep.era();
 		found = new LinkedHashMap<>();
 		buffer = device.createReadBuffer(size);
@@ -150,9 +151,10 @@ final class KeepLook {
 	// The same at once, waiting for the GPU but for what pasts, read of the
 	// same frame, have. All of it or nothing: what is kept is of one frame.
 	// False for nothing.
-	boolean now(@NonNull List<Part> parts, @NonNull Keep keep,
+	boolean now(@NonNull List<Part> parts, @NonNull Keep keep, int turn,
 			@Nullable List<ShaderState.Past> pasts, boolean needed) {
 		int era = keep.era();
+		int number = keep.nextLook(turn);
 		var found = new LinkedHashMap<String, byte[]>();
 		try {
 			for (var part : parts) {
@@ -170,7 +172,7 @@ final class KeepLook {
 			return false;
 		}
 		if (!found.isEmpty()) {
-			keep.take(keep.nextLook(), era, found, needed);
+			keep.take(number, era, found, needed);
 		}
 		return true;
 	}

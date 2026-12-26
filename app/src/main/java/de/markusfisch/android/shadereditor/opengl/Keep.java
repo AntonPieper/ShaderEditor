@@ -26,6 +26,10 @@ import de.markusfisch.android.shadereditor.project.Said;
 // until a build has them, and while the app is out of sight, as the context
 // may go then. What was kept under names the text no longer has waits, as
 // somebody who types a name or a size writes many that are none.
+//
+// A shader can have several states (KeptStore), and this is always of the one
+// that runs: going to another writes it first. All that was begun for the one
+// before is of an earlier turn and is left out, also in another window.
 public final class Keep {
 	// Used on one thread of Keep's own.
 	public interface Storage {
@@ -46,7 +50,48 @@ public final class Keep {
 		void setAside(boolean again) throws IOException;
 
 		void back() throws IOException;
+
+		// See KeptStore, for a shader that has states.
+		default List<KeptStore.State> states() throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default int running() throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default int next() throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default void run(int number) throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default Map<String, KeptStore.Value> write(int number,
+				@NonNull Map<String, KeptStore.Value> values,
+				@NonNull KeptStore.Bytes bytes) throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default int copy(int number) throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default void delete(int number) throws IOException {
+			throw new UnsupportedOperationException();
+		}
+
+		default void restore(int number) throws IOException {
+			throw new UnsupportedOperationException();
+		}
 	}
+
+	// What delete() took, for restore(): the state that ran then, and whether
+	// that was begun for it.
+	public record Deleted(int number, int ran, int instead, boolean begun) {
+	}
+
 
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
 	}
@@ -71,8 +116,9 @@ public final class Keep {
 	// changed, as a world that always moves need not be written every second.
 	private static final long SHORTEST_NS = 1000000000L;
 	private static final long LONGEST_NS = 64 * SHORTEST_NS;
-	// Most bytes that wait under names the text does not have.
-	private static final long MOST_WAITING = 1 << 24;
+	// Most bytes a state holds beside its picture: what waits under names the
+	// text does not have, and nothing else so far.
+	private static final long MOST_BESIDE = 1 << 24;
 
 	// In the order they were asked for, also of two screens: the next reads
 	// what the one before wrote.
@@ -106,6 +152,13 @@ public final class Keep {
 	// until Undo or another Restart. On DISK only.
 	@Nullable
 	private Unwritten lost;
+	// The states left while they could not be written, and what could not be
+	// of the one delete() took last. On DISK only.
+	private final Map<Integer, Unwritten> left = new HashMap<>();
+	@Nullable
+	private Unwritten deleted;
+	// How often another state was gone to.
+	private volatile int turn;
 	// Of the looks begun, the newest that was taken.
 	private int looks;
 	private int taken;
@@ -270,8 +323,22 @@ public final class Keep {
 		}
 	}
 
+	// The number of a look at what the textures of turn() hold, or one that
+	// take() leaves out where that is of the turn before. Taken before they
+	// are read.
+	synchronized int nextLook(int turn) {
+		return turn == this.turn ? ++looks : 0;
+	}
+
+	@VisibleForTesting
 	synchronized int nextLook() {
 		return ++looks;
+	}
+
+	// Changes when another state runs: what was drawn until then is of the
+	// one before, and a picture starts anew.
+	public int turn() {
+		return turn;
 	}
 
 	// Any thread. What look found of all the build keeps, under the names of
@@ -447,6 +514,7 @@ public final class Keep {
 	}
 
 	private void write() {
+		writeLeft();
 		Map<String, KeptStore.Value> all;
 		Map<KeptStore.Value, byte[]> bytes;
 		synchronized (this) {
@@ -496,19 +564,211 @@ public final class Keep {
 
 	// What waits longest goes first.
 	private void dropWaiting(@NonNull Map<String, KeptStore.Value> values) {
-		long waiting = 0;
-		for (var one : values.entrySet()) {
-			waiting += running.containsKey(one.getKey()) ? 0
-					: one.getValue().length();
+		var waiting = new LinkedHashMap<>(values);
+		waiting.keySet().removeAll(running.keySet());
+		long bytes = length(waiting.values());
+		for (var it = waiting.keySet().iterator(); bytes > MOST_BESIDE; ) {
+			bytes -= values.remove(it.next()).length();
 		}
-		for (Iterator<Map.Entry<String, KeptStore.Value>> it =
-				values.entrySet().iterator(); waiting > MOST_WAITING; ) {
+	}
+
+	// What all of values take, as counts against MOST_BESIDE.
+	private static long length(@NonNull Collection<KeptStore.Value> values) {
+		long length = 0;
+		for (var value : values) {
+			length += value.length();
+		}
+		return length;
+	}
+
+	// What could not be written when its state was left, once more.
+	private void writeLeft() {
+		for (var it = left.entrySet().iterator(); it.hasNext(); ) {
 			var one = it.next();
-			if (!running.containsKey(one.getKey())) {
-				waiting -= one.getValue().length();
+			try {
+				writeLeft(one.getKey(), one.getValue());
 				it.remove();
+			} catch (IOException e) {
+				// The next write tries again.
 			}
 		}
+	}
+
+	private void writeLeft(int number, @NonNull Unwritten state)
+			throws IOException {
+		if (storage.write(number, state.values, state.held::get) == null) {
+			throw new IOException("the shader is gone");
+		}
+	}
+
+	private interface Work<T> {
+		T run() throws IOException;
+	}
+
+	// Waits for the storage, behind all it was asked before.
+	private <T> T onDisk(@NonNull Work<T> work) throws IOException {
+		try {
+			return DISK.submit(work::run).get();
+		} catch (ExecutionException e) {
+			if (e.getCause() instanceof IOException cause) {
+				throw cause;
+			}
+			throw new IllegalStateException(e);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IOException("interrupted");
+		}
+	}
+
+	// Whether this has read what its shader keeps: else it never ran with
+	// keep=yes.
+	public synchronized boolean isUsed() {
+		return values != null;
+	}
+
+	// Once all that was looked at so far is written, or cannot be.
+	public void settle() {
+		try {
+			onDisk(() -> null);
+		} catch (IOException e) {
+			// Interrupted: what is written is all there is.
+		}
+	}
+
+	@NonNull
+	public List<KeptStore.State> states() throws IOException {
+		return onDisk(storage::states);
+	}
+
+	public int running() throws IOException {
+		return onDisk(storage::running);
+	}
+
+	// Goes to the state number, after what runs was written. An IOException
+	// leaves all as it was. Call it once what is on the screen was looked at
+	// (ShaderEngine.keepNow()).
+	public void goTo(int number) throws IOException {
+		onDisk(() -> {
+			go(number);
+			return null;
+		});
+	}
+
+	// Goes to a new state, which starts as the shader does the first time.
+	public int begin() throws IOException {
+		return onDisk(() -> {
+			int number = storage.next();
+			go(number);
+			return number;
+		});
+	}
+
+	// A twin of the state number. What runs stays.
+	public int copy(int number) throws IOException {
+		return onDisk(() -> {
+			read(List.of());
+			if (number == storage.running()) {
+				write();
+				synchronized (this) {
+					if (unwritten || values == null) {
+						throw new IOException("what runs is not written");
+					}
+				}
+			} else if (left.containsKey(number)) {
+				writeLeft(number, left.get(number));
+				left.remove(number);
+			}
+			return storage.copy(number);
+		});
+	}
+
+	// Deletes the state number; where it runs, the one before it runs first,
+	// or the one after it, or a new one where it is the only one.
+	@NonNull
+	public Deleted delete(int number) throws IOException {
+		return onDisk(() -> {
+			int ran = storage.running();
+			boolean begun = false;
+			if (number == ran) {
+				int other = 0;
+				for (var state : storage.states()) {
+					if (state.number() != number &&
+							(other == 0 || state.number() < number)) {
+						other = state.number();
+					}
+				}
+				begun = other == 0;
+				go(begun ? storage.next() : other);
+			}
+			storage.delete(number);
+			deleted = left.remove(number);
+			return new Deleted(number, ran, storage.running(), begun);
+		});
+	}
+
+	// Undo of delete(). A state that ran then runs again if nothing else was
+	// gone to since, and the one begun for it goes.
+	public void restore(@NonNull Deleted was) throws IOException {
+		onDisk(() -> {
+			int now = storage.running();
+			storage.restore(was.number);
+			if (deleted != null) {
+				left.put(was.number, deleted);
+				deleted = null;
+			}
+			if (was.number == was.ran && now == was.instead) {
+				go(was.number);
+				if (was.begun) {
+					storage.delete(now);
+				}
+			}
+			return null;
+		});
+	}
+
+	private void go(int number) throws IOException {
+		read(List.of());
+		synchronized (this) {
+			if (values == null) {
+				throw new IOException("what is kept cannot be read");
+			}
+		}
+		int before = storage.running();
+		if (number == before) {
+			return;
+		}
+		write();
+		Unwritten pending;
+		synchronized (this) {
+			pending = unwritten && values != null ? new Unwritten(
+					new LinkedHashMap<>(values), new HashMap<>(held)) : null;
+		}
+		// The one rename: an IOException leaves all as it was.
+		storage.run(number);
+		if (pending != null) {
+			left.put(before, pending);
+		}
+		var back = left.remove(number);
+		synchronized (this) {
+			values = back != null ? back.values : null;
+			held.clear();
+			if (back != null) {
+				held.putAll(back.held);
+			}
+			unwritten = back != null;
+			found = new HashMap<>();
+			taken = looks;
+			undoable = false;
+			unread = false;
+			changing = false;
+			pause = SHORTEST_NS;
+			problem = null;
+			++turn;
+		}
+		aside = Aside.NOTHING;
+		lost = null;
+		onProblem.run();
+		read(List.of());
 	}
 
 	// Any thread, once the project renamed from. What is under way has the
@@ -525,14 +785,21 @@ public final class Keep {
 					values = KeptStore.renamed(values, from, to);
 					unwritten = true;
 				}
-				if (lost != null) {
-					lost = new Unwritten(KeptStore.renamed(lost.values,
-							from, to), lost.held);
+				lost = renamed(lost, from, to);
+				deleted = renamed(deleted, from, to);
+				for (var one : left.entrySet()) {
+					one.setValue(renamed(one.getValue(), from, to));
 				}
 				running = KeptStore.renamed(running, from, to);
 			}
 			write();
 		});
+	}
+
+	private static Unwritten renamed(@Nullable Unwritten state,
+			@NonNull ProjectPath from, @NonNull ProjectPath to) {
+		return state == null ? null : new Unwritten(
+				KeptStore.renamed(state.values, from, to), state.held);
 	}
 
 	// Nanoseconds from one look to the next.

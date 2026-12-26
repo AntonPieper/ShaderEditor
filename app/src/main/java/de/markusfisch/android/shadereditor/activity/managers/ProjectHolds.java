@@ -14,6 +14,7 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.opengl.Keep;
+import de.markusfisch.android.shadereditor.opengl.KeptStorage;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.KeptStore;
@@ -97,52 +98,23 @@ public final class ProjectHolds {
 				@NonNull ProjectPath path) {
 			this.project = project;
 			this.path = path;
-			keep = new Keep(new Keep.Storage() {
-				// It goes with the file by itself, also while the engine
-				// still draws a deleted one.
-				private KeptStore.Open shader;
-
+			keep = new Keep(new KeptStorage(new KeptStorage.Shader() {
 				@NonNull
 				@Override
-				public KeptStore.Kept read() throws IOException {
-					return store().read(shader);
-				}
-
-				@Override
-				public byte[] bytes(@NonNull KeptStore.Value value)
-						throws IOException {
-					return store().bytes(shader, value);
-				}
-
-				@Override
-				public Map<String, KeptStore.Value> write(
-						@NonNull Map<String, KeptStore.Value> values,
-						@NonNull KeptStore.Bytes bytes) throws IOException {
-					return store().write(shader, values, bytes);
-				}
-
-				@Override
-				public void setAside(boolean again) throws IOException {
-					store().setAside(shader, again);
-				}
-
-				@Override
-				public void back() throws IOException {
-					store().back(shader);
-				}
-
-				@NonNull
-				private KeptStore store() throws IOException {
+				public KeptStore store() throws IOException {
 					var store = projects.kept(project);
 					if (store == null) {
 						throw new IOException("the folder is gone");
 					}
-					if (shader == null) {
-						shader = store.open(Picture.this.path);
-					}
 					return store;
 				}
-			});
+
+				@NonNull
+				@Override
+				public ProjectPath path() {
+					return Picture.this.path;
+				}
+			}));
 		}
 
 		@NonNull
