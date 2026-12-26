@@ -25,7 +25,9 @@ case examples/First_steps/Shapes/main.frag#0 bd302f720edc92aa a35250f56106d0a4 a
 rename agrees
 case examples/First_steps/Texture/main.frag#0 7cd37761018e21e5 4cd4163694417c92 agrees
 rename agrees
-case examples/First_steps/Touch/main.frag#0 9a53091e637abf72 9f9df0978d10aef0 agrees
+case examples/First_steps/Touch/main.frag#0 7438a0dd61574197 75f712a3fd7a5fef agrees
+rename agrees
+case examples/First_steps/Touch/main.frag#1 ded21fa5eb7983b9 7f7cbc2e6b53a65b agrees
 rename agrees
 case examples/Patterns/Blobs/main.frag#0 4547dede95e461c7 5919357fd2aad5b5 agrees
 rename agrees
@@ -73,7 +75,9 @@ case examples/Touch_&_tilt/Bloom/main.frag#2 bc9532d1c7045a30 8472a2c9d263e7ac a
 rename agrees
 case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52 73164dce0de0cf71 agrees
 rename agrees
-case examples/Touch_&_tilt/Compass/main.frag#0 7e760c7b794c4aeb 56c7f32af9a16982 agrees
+case examples/Touch_&_tilt/Compass/main.frag#0 44ffcfc2a207d44e cbe04c68ab61e773 agrees
+rename agrees
+case examples/Touch_&_tilt/Compass/main.frag#1 451ab93096c51f24 979373474a59bde4 agrees
 rename agrees
 case examples/Touch_&_tilt/Harp/main.frag#0 ba8b9972a51beab5 f1fea5f1f1af1a23 agrees
 rename agrees
@@ -101,7 +105,9 @@ case examples/Touch_&_tilt/Spectrogram/main.frag#4 3749564702b73271 97765988db30
 rename agrees
 case examples/Touch_&_tilt/Spectrogram/main.frag#5 8b91881f0c21afe7 9748d7e70b0b16e4 agrees
 rename agrees
-case examples/Touch_&_tilt/Tilt/main.frag#0 e34c581e7aee6a99 323d3a78ecd004df agrees
+case examples/Touch_&_tilt/Tilt/main.frag#0 44ffcfc2a207d44e cbe04c68ab61e773 agrees
+rename agrees
+case examples/Touch_&_tilt/Tilt/main.frag#1 25da26fa5c4dbd51 a91cc4feb57a1514 agrees
 rename agrees
 case examples/Touch_&_tilt/Trails/main.frag#0 4867a02bb1fad194 7679b039814affb3 agrees
 rename agrees
