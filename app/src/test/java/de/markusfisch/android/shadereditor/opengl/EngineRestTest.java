@@ -120,6 +120,34 @@ public class EngineRestTest {
 		untilItRests();
 	}
 
+	private void finger(int action, int what, float x) {
+		var values = new float[Touch.AXES.size()];
+		values[0] = x;
+		engine.pointer(new Touch(action, new float[]{x, 1f, 1f}, 1, null,
+				List.of(new Touch.Place(0, what, now, values))));
+	}
+
+	// Its rows are in one frame, and the next says that there are none.
+	@Test
+	public void aFingerThatOnlyMovesIsListedInOneFrame() {
+		engine.setPlan(prepare("main.frag", lines("#version 300 es",
+				"#pragma se input touches", "uniform highp vec4 rows[4];",
+				"uniform highp int rowsCount;", "out highp vec4 color;",
+				"void main() {}")), 1f, "main.frag", null);
+		frame();
+		finger(Touch.DOWN, Touch.COMES, 2f);
+		frame();
+		frame();
+		assertEquals(List.of(Change.NEVER), due);
+		finger(2, Touch.THERE, 3f);
+		frame();
+		assertEquals("one more", List.of(now), due);
+		frame();
+		assertEquals(0, device.draws.get(device.draws.size() - 1).uniforms()
+				.get("rowsCount")[0], 0f);
+		assertEquals(List.of(Change.NEVER), due);
+	}
+
 	@Test
 	public void whatMovesNeverRests() {
 		device.samples = 1;

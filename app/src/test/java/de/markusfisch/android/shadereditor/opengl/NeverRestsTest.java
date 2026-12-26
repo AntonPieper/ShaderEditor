@@ -139,4 +139,14 @@ public class NeverRestsTest {
 					!device.compares(draw));
 		}
 	}
+
+	// Nobody waits for a driver that never says, and nothing piles up.
+	@Test
+	public void withoutAnAnswerAllIsDrawnAndNoMoreIsAsked() {
+		show("main.frag", lines("#version 300 es", OWN, BODY));
+		device.samples = -1;
+		assertEquals(FRAMES, drawn("main.frag", FRAMES, false));
+		assertEquals(1, device.draws.stream().filter(device::compares)
+				.count());
+	}
 }

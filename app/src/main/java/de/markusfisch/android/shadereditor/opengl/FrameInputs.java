@@ -56,6 +56,8 @@ final class FrameInputs {
 	// whether it draws on reset only, before the frame.
 	boolean first = true;
 	boolean begins;
+	// Whether a list had rows since this was cleared: the next one has not.
+	boolean listed;
 	// Which write of the builtins this is, so that the two uniforms of a
 	// list are worked out together.
 	long write;

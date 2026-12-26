@@ -708,8 +708,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return changes;
 	}
 
-	// Whether a pass with fps= was not due in the frame drawn last, so it
-	// may not have seen what that frame came for.
+	// Whether the frame drawn last is not the whole answer to what it came
+	// for: a pass with fps= was not due, or drew rows that are in no other.
 	boolean holds() {
 		return holds;
 	}
@@ -1436,7 +1436,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			initialize(pipeline, builtins, frame);
 		}
-		holds = false;
+		holds = passFrame.listed = false;
 		Arrays.fill(held, false);
 		if (rest != null) {
 			if (again) {
@@ -1468,6 +1468,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			drawTurns(Arrays.copyOfRange(order, from, to), first.turns(),
 					builtins, frame, again, redraws);
 		}
+		holds |= passFrame.listed;
 		if (look != null && !look.isHeld() &&
 				!plan.passes().get(lookPass).perFrame()) {
 			// Drawn on reset only, before the look: captured as there, and

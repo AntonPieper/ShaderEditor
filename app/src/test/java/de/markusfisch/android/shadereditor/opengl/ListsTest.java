@@ -425,6 +425,40 @@ public class ListsTest extends StateFixture {
 		assertEquals(List.of(1, 0), counts("othersCount", from));
 	}
 
+	// What came since is looked at in every frame, to know whether the file
+	// rests, and taken by none in which it is not drawn.
+	@Test
+	public void aSlowFileDrawnAgainInAPauseHasTheRowsItWasDrawnWith() {
+		device.samples = 0;
+		show(prepare("main.frag", lines("#version 300 es",
+						"#pragma se input \"sim.frag\"",
+						"uniform highp sampler2D sim;", "out highp vec4 color;",
+						"void main() {}"),
+				"sim.frag", lines("#version 300 es", "#pragma se pass fps=1",
+						"#pragma se input self frame=previous",
+						"uniform highp sampler2D own;",
+						"#pragma se input touches",
+						"uniform highp vec4 others[8];",
+						"uniform highp int othersCount;",
+						"out highp vec4 color;", "void main() {}")), 1);
+		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
+		frames(4);
+		assertEquals(1, drawn("othersCount")[0], 0);
+		hear(Touch.UP, 0, Touch.GOES, MS, 3, 1);
+		hear(Touch.DOWN, 0, Touch.COMES, 2 * MS, 3, 1);
+		frame();
+		engine.setPaused(true);
+		frame();
+		int from = device.draws.size();
+		engine.applyTuning();
+		frame();
+		assertEquals(List.of(1), counts("othersCount", from));
+		engine.setPaused(false);
+		from = device.draws.size();
+		frames(4);
+		assertEquals("none is lost", List.of(2), counts("othersCount", from));
+	}
+
 	@Test
 	public void whatChangedInAPauseIsSaidAfterIt() {
 		phone = new Phone();
