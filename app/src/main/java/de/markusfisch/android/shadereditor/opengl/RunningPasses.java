@@ -21,10 +21,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
  * reads, and every first-frame shader in a row of its own directly
  * above the first pass it seeds. A pass is named by its file, which
  * stays its name from one build to the next.
- *
- * @param remembers whether it has a past: a state to save
  */
-public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
+public record RunningPasses(@NonNull List<Row> rows) {
 	public static final RunningPasses NONE = new RunningPasses(List.of());
 
 	public enum Kind {
@@ -146,10 +144,6 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 
 	public RunningPasses {
 		rows = List.copyOf(rows);
-	}
-
-	public RunningPasses(@NonNull List<Row> rows) {
-		this(rows, false);
 	}
 
 	/** The output's row, null when nothing draws. */
@@ -279,11 +273,7 @@ public record RunningPasses(@NonNull List<Row> rows, boolean remembers) {
 					vertex != null && VertexLook.passOf(plan, schedule,
 							vertex.file()) == index ? vertex.file() : null));
 		}
-		boolean remembers = false;
-		for (int pass : schedule.frame) {
-			remembers |= schedule.carries(pass);
-		}
-		return new RunningPasses(rows, remembers);
+		return new RunningPasses(rows);
 	}
 
 	// The out variables of a program with several that are read.

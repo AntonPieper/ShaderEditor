@@ -36,7 +36,6 @@ public class PresetUniformAdapterTest {
 				"cameraBack",
 				"cameraFront",
 				"cameraOrientation",
-				"canSave",
 				"date",
 				"daytime",
 				"frame",

@@ -27,6 +27,8 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -88,9 +90,6 @@ public final class ShaderStates {
 
 	/** What else a change of the state concerns. */
 	interface States {
-		// Another state may run soon.
-		void leaving();
-
 		// It does: what was offered for the one before ends.
 		void wentElsewhere();
 
@@ -189,7 +188,7 @@ public final class ShaderStates {
 		KeptStore store = holds.projects().kept(project.id());
 		return store == null ? null : new Shader(
 				holds.picture(project, running).keep(), store,
-				store.open(running), StateActions.stem(running,
+				store.open(running), stem(running,
 						project.name()));
 	}
 
@@ -205,29 +204,7 @@ public final class ShaderStates {
 		if (shader == null) {
 			return;
 		}
-		// Of what runs now, for its tile and for the one it is gone from.
-		int turn = shader.keep.turn();
-		view.requestThumbnail(picture -> {
-			if (picture != null && !destroyed) {
-				disk.execute(() -> {
-					try {
-						int number = shader.keep.running();
-						// Else it may be of another state.
-						if (turn != shader.keep.turn()) {
-							return;
-						}
-						shader.store.setPicture(shader.open, number, picture);
-						main.post(() -> {
-							if (sheet != null && !destroyed) {
-								StatesSheet.refresh(sheet);
-							}
-						});
-					} catch (IOException e) {
-						// Its tile has none.
-					}
-				});
-			}
-		});
+		shoot(shader.keep, shader.store, shader.open);
 		disk.execute(() -> {
 			try {
 				int running = shader.keep.running();
@@ -237,6 +214,42 @@ public final class ShaderStates {
 			} catch (IOException e) {
 				main.post(this::failed);
 			}
+		});
+	}
+
+	// Takes the picture of what runs now, for its tile, also where it is gone
+	// from right after.
+	private void shoot(@NonNull Keep keep, @NonNull KeptStore store,
+			@NonNull KeptStore.Open open) {
+		int turn = keep.turn();
+		view.requestThumbnail(picture -> {
+			if (picture == null || destroyed) {
+				return;
+			}
+			int number;
+			try {
+				// Asked here: once this returns another state may run.
+				number = keep.running();
+			} catch (IOException e) {
+				// Its tile has none.
+				return;
+			}
+			// Else it may be of another state.
+			if (turn != keep.turn()) {
+				return;
+			}
+			disk.execute(() -> {
+				try {
+					store.setPicture(open, number, picture);
+					main.post(() -> {
+						if (sheet != null && !destroyed) {
+							StatesSheet.refresh(sheet);
+						}
+					});
+				} catch (IOException e) {
+					// As above.
+				}
+			});
 		});
 	}
 
@@ -359,21 +372,13 @@ public final class ShaderStates {
 				holds.picture(project, running).keep() != keep;
 	}
 
-	private void leaving(@NonNull Keep keep) {
-		if (!another(keep)) {
-			states.leaving();
-		}
-	}
-
 	private void goTo(@NonNull Shader shader, int number) {
-		leaving(shader.keep);
 		work(shader, () -> shader.keep.goTo(number), null);
 	}
 
 	// One that nobody touched starts anew as with Restart, which has Undo:
 	// it may hold a picture that came without a finger.
 	private void begin(@NonNull Shader shader) {
-		leaving(shader.keep);
 		int turn = shader.keep.turn();
 		work(shader, () -> shader.keep.begin(), () -> {
 			if (turn == shader.keep.turn() && !destroyed &&
@@ -477,11 +482,15 @@ public final class ShaderStates {
 		KeptStore.Open open = store.open(arrival.entry());
 		// A name the app gave says nothing, and this phone may have it: the
 		// state is then called as the next one here is.
-		String stem = StateActions.stem(arrival.entry(), project.name());
+		String stem = stem(arrival.entry(), project.name());
 		String sent = state.name();
 		String own = sent == null || sent.matches(Pattern.quote(
-				StateActions.stem(state.entry(), project.name())) +
+				stem(state.entry(), project.name())) +
 				"( [0-9]+)?") ? null : sent;
+		if (!another(keep)) {
+			// The state that arrives takes its place.
+			shoot(keep, store, open);
+		}
 		view.onKept(keep, keep::settle, unwritten -> {
 			if (destroyed || unwritten != null) {
 				holds.release(project);
@@ -571,7 +580,6 @@ public final class ShaderStates {
 		said = Message.make(activity, activity.getString(
 				R.string.states_added, name), Snackbar.LENGTH_LONG);
 		Message.hold(said.setAction(R.string.undo, v -> {
-			leaving(keep);
 			view.onKept(keep, () -> keep.drop(arrived.number(), arrived.ran()),
 					problem -> {
 						ShaderStates screen = model.screen;
@@ -611,7 +619,6 @@ public final class ShaderStates {
 	private void delete(@NonNull Shader shader, int number,
 			@NonNull String name) {
 		Keep.Deleted[] deleted = {null};
-		leaving(shader.keep);
 		work(shader, () -> deleted[0] = shader.keep.delete(number), () -> {
 			// Also where the screen turned meanwhile.
 			model.gone = new Gone(shader.keep, deleted[0], name);
@@ -636,7 +643,6 @@ public final class ShaderStates {
 		said = Message.make(activity, text, Snackbar.LENGTH_LONG);
 		Message.hold(said.setAction(R.string.undo, v -> {
 			int turn = gone.keep.turn();
-			leaving(gone.keep);
 			view.onKept(gone.keep, () -> gone.keep.restore(gone.deleted),
 					problem -> {
 						ShaderStates screen = model.screen;
@@ -654,5 +660,17 @@ public final class ShaderStates {
 						}
 					});
 		}));
+	}
+
+	// What the shader is called: a main.frag as its folder, the project of
+	// name where it lies at the root.
+	@NonNull
+	private static String stem(@NonNull ProjectPath running,
+			@Nullable String name) {
+		String folder = running.getFolder();
+		return Naming.stem(!running.getFileName().equals(
+				ProjectManifest.MAIN.toString()) ? running.getFileName()
+				: folder.isEmpty() ? name
+				: folder.substring(folder.lastIndexOf('/') + 1), "main");
 	}
 }

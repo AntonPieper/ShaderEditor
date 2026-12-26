@@ -44,8 +44,8 @@ public class ExampleCoverageTest {
 		EXEMPT.put("runtime", "new from upstream; a wallpaper example follows separately");
 		EXEMPT.put("locked", "no example looks different on the lock screen");
 		EXEMPT.put("utcOffset", "the Moon of pocket-shaders reads it");
-		EXEMPT.put("wallpaper", "takes the place of canSave with the rewrite "
-				+ "of Zen garden");
+		EXEMPT.put("wallpaper", "for buttons a wallpaper cannot use, which "
+				+ "no example draws yet");
 	}
 
 	private static final Pattern COMMENTS = Pattern.compile(
