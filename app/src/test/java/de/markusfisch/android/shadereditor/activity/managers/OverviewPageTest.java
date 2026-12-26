@@ -191,6 +191,23 @@ public class OverviewPageTest {
 		assertNull(view(R.id.page_pull).getTooltipText());
 	}
 
+	// What changes in the head while something else stands over the page,
+	// as the path after "Save a copy", is laid out then or later.
+	@Test
+	public void theHeadIsStillLaidOutAfterTheActs() throws IOException {
+		start(3);
+		openShader();
+		View path = view(R.id.navigation_path);
+		view(R.id.sheet_more).performClick();
+		settle();
+		path.requestLayout();
+		settle();
+		back();
+		path.requestLayout();
+		settle();
+		assertFalse(path.isLayoutRequested());
+	}
+
 	// The head of the raised page takes a pull wherever it begins.
 	@Test
 	public void aPullFromAnywhereOnTheHeadLeadsToTheList() throws IOException {
