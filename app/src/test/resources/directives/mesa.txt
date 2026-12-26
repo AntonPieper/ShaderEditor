@@ -48,49 +48,49 @@ inactive 4,34
 off 0 0 0
 on 290 1
 end
-case examples/First_steps/GLES_3/main.frag#0 22a7a60aafe6d130
+case examples/First_steps/GLES_3/main.frag#0 0cc8d29dde473608
 clean
 active 1-6,10-74
 inactive 8
 off 1 1 0
 on 71 0
 end
-case examples/First_steps/Loop/main.frag#0 d15bce00dd9ea83d
+case examples/First_steps/Loop/main.frag#0 44b99ba48ea7796f
 clean
 active 0-2,6-44,46-59
 inactive 4
 off 0 0 0
 on 57 1
 end
-case examples/First_steps/Menu/main.frag#0 cb44518c11026de5
+case examples/First_steps/Menu/main.frag#0 4c989c039cca27b6
 clean
-active 1-36,38-57,59-77,79-80
+active 1-39,41-60,62-80,82-83
 inactive -
 off 0 0 0
-on 77 0
+on 80 0
 end
-case examples/First_steps/Plot/main.frag#0 5b048227c4093fad
+case examples/First_steps/Plot/main.frag#0 ae03f33e1408eb86
 clean
 active 0-2,6-61,63,66,68,71,74,76,78,80,82-85,89-92,95,97,99-138,140-244,246-256
 inactive 4
 off 0 0 0
 on 234 1
 end
-case examples/First_steps/Shapes/main.frag#0 fdc349a914f8fb2d
+case examples/First_steps/Shapes/main.frag#0 bd302f720edc92aa
 clean
 active 0-2,6-51
 inactive 4
 off 0 0 0
 on 50 1
 end
-case examples/First_steps/Texture/main.frag#0 6245b0e116f62e79
+case examples/First_steps/Texture/main.frag#0 7cd37761018e21e5
 clean
 active 0-2,6-46
 inactive 4
 off 0 0 0
 on 45 1
 end
-case examples/First_steps/Touch/main.frag#0 c26dc359f4df2eb5
+case examples/First_steps/Touch/main.frag#0 9a53091e637abf72
 clean
 active 0-2,6-60
 inactive 4

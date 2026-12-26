@@ -437,6 +437,7 @@
 	<string name="nav_reading">正在讀取此資料夾…</string>
 	<string name="nav_search_close">關閉搜尋</string>
 	<string name="nav_search_folders">資料夾</string>
+	<string name="nav_words">詞語</string>
 	<string name="nav_searching">仍在搜尋…</string>
 	<string name="nav_search_stopped">已停止搜尋</string>
 	<string name="search_none">沒有符合「%1$s」的內容</string>
@@ -749,12 +750,14 @@
 	<string name="vertex_behind">%1$s 個 w ≤ 0</string>
 	<string name="vertex_depth">%1$s 個 |z| &gt; w</string>
 	<string name="vertex_outside">%1$s 個在畫面外</string>
+	<string name="vertex_inside">全部在畫面內</string>
 	<string name="vertex_one_place">全部位於同一處</string>
 	<string name="vertex_captured">僅檢視前 %1$s 個頂點（共 %2$s 個）</string>
 	<string name="vertex_hidden">未顯示：%1$s</string>
 	<string name="vertex_refused">此裝置無法檢視這個頂點著色器</string>
 	<string name="vertex_previous">上一個 %1$s</string>
 	<string name="vertex_next">下一個 %1$s</string>
+	<string name="vertex_tap">輕觸畫面中的一個點</string>
 	<string name="vertex_mesh">%1$s 的網格</string>
 	<string name="passes_outputs">輸出</string>
 	<string name="passes_error_line">第 %1$d 行有錯誤</string>
@@ -1583,9 +1586,9 @@
 	<string name="said_write_path">路徑 %1$s 無效，請用雙引號書寫，例如 \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se 不能用 \\ 續行，請寫在一行內</string>
 	<string name="said_no_block_comment">帶指令的行不允許區塊註解，請在行尾使用 // 註解</string>
-	<string name="said_not_in_include">被引入的檔案中不允許指令（從 %1$s 引入），請寫在引入本檔案的著色器中，並把取樣器作為參數傳入</string>
+	<string name="said_not_in_include">被引入的檔案中只允許 se input 和 se control 這兩種指令（從 %1$s 引入），這一條請寫在引入該檔案的著色器中</string>
 	<string name="said_not_in_conditional">#if、#ifdef、#ifndef 內不允許指令，請移到條件區塊之外%1$s</string>
-	<string name="said_or_control_guard">（control 可以位於被引入檔案的引入防護中）</string>
+	<string name="said_or_guard">（input 或 control 可以位於被引入檔案的引入防護中）</string>
 	<string name="said_or_above_out">，或直接寫在其 out 變數上方</string>
 	<string name="said_not_ascii">註解外的字元 %1$s（U+%2$s）按空格讀取：著色器編譯器只讀 ASCII 程式碼；請替換</string>
 	<string name="said_not_ascii_joined">註解外的字元 %1$s（U+%2$s）被略去，使該行在反斜線後繼續：著色器編譯器只讀 ASCII 程式碼；請替換</string>

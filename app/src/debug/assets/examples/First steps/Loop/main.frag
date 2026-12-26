@@ -4,7 +4,7 @@ precision highp float;
 precision mediump float;
 #endif
 
-/// #animation
+/// #start #animation
 
 // ftime repeats every FTIME_PERIOD seconds.
 #define FTIME_PERIOD 4.0
