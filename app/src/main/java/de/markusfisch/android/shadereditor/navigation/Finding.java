@@ -138,10 +138,12 @@ public final class Finding {
 	// What a folder is called other than it is named, by root and path.
 	private final Map<String, String> called = new HashMap<>();
 	// The tags of the files, and by root and path those of each shader:
-	// of a project, those of all its files. Made anew when either changed.
+	// of a project, those of all its files. So many of the files are in
+	// it, for so many projects; made anew when there are more of these.
 	private final List<Filed> filed = new ArrayList<>();
-	private Map<String, Set<String>> tags = new HashMap<>();
-	private boolean stale;
+	private final Map<String, Set<String>> tags = new HashMap<>();
+	private int joined;
+	private int joinedFor;
 	// Which of the names of a tag is the reader's (TagWords.language).
 	private int language;
 	// What the tags that the words asked last match are called, by the
@@ -183,7 +185,6 @@ public final class Finding {
 			String project = item.folder() ? null : project(root, path);
 			Found entry = new Found(root, item, path, null, project);
 			found.add(entry);
-			stale = true;
 			if (project != null) {
 				projects.add(root.key() + project);
 			}
@@ -239,7 +240,6 @@ public final class Finding {
 		for (Map.Entry<String, Set<String>> file : files.entrySet()) {
 			filed.add(new Filed(root, file.getKey(), file.getValue()));
 		}
-		stale = true;
 	}
 
 	/** Takes which of the names of a tag the reader sees. */
@@ -515,27 +515,39 @@ public final class Finding {
 	}
 
 	private void tagged() {
-		if (!stale) {
-			return;
+		if (joinedFor != projects.size()) {
+			joinedFor = projects.size();
+			joined = 0;
+			tags.clear();
 		}
-		stale = false;
-		tags = new HashMap<>();
-		for (Filed file : filed) {
+		for (; joined < filed.size(); ++joined) {
+			Filed file = filed.get(joined);
 			String root = file.root.key();
-			String shown = file.path;
-			// The outermost project the file is part of.
-			for (int end = shown.lastIndexOf('/'); end > 0;
-					end = shown.lastIndexOf('/', end - 1)) {
-				if (projects.contains(root + file.path.substring(0, end))) {
-					shown = file.path.substring(0, end);
+			boolean part = false;
+			// Every project it is in, as one can be in another.
+			for (int end = file.path.lastIndexOf('/'); end > 0;
+					end = file.path.lastIndexOf('/', end - 1)) {
+				String project = root + file.path.substring(0, end);
+				if (projects.contains(project)) {
+					join(project, file.words);
+					part = true;
 				}
 			}
-			Set<String> words = tags.get(root + shown);
-			if (words == null) {
-				words = new LinkedHashSet<>();
-				tags.put(root + shown, words);
+			if (!part) {
+				join(root + file.path, file.words);
 			}
-			words.addAll(file.words);
+		}
+	}
+
+	// Most have one set, which many share.
+	private void join(String key, Set<String> words) {
+		Set<String> had = tags.get(key);
+		if (had == null) {
+			tags.put(key, words);
+		} else if (!had.containsAll(words)) {
+			Set<String> all = new LinkedHashSet<>(had);
+			all.addAll(words);
+			tags.put(key, all);
 		}
 	}
 
@@ -555,12 +567,13 @@ public final class Finding {
 		}
 		for (String word : wanted) {
 			String plain = Tags.plain(word);
-			boolean any = word.charAt(0) == Tags.SIGN ||
-					plain.length() > 1 ||
-					!plain.isEmpty() && plain.charAt(0) >= 0x2e80;
+			// A # alone stands for any tag, on the way to one.
+			boolean any = plain.isEmpty()
+					? word.length() == 1 && word.charAt(0) == Tags.SIGN
+					: word.charAt(0) == Tags.SIGN || plain.length() > 1 ||
+							plain.charAt(0) >= 0x2e80;
 			Map<String, String> names = new HashMap<>();
 			for (String tag : all) {
-				// A # alone stands for any tag, on the way to one.
 				String name = any
 						? TagWords.match(tag, plain, language) : null;
 				if (name != null) {

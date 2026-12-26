@@ -235,7 +235,8 @@ public final class Tags {
 		return words;
 	}
 
-	// Not a number, a colour such as #0af, or a directive.
+	// Not a number, a directive, or a colour: of hex digits, with a number
+	// or an ff in it, as #0af and #ffffff, which #fade has not.
 	private static boolean isTag(String word) {
 		boolean digit = false;
 		boolean letter = false;
@@ -247,7 +248,8 @@ public final class Tags {
 			hex &= Character.digit(c, 16) > -1 && c < 0x80;
 		}
 		int length = word.length();
-		return letter && !DIRECTIVES.contains(word) && !(hex && digit &&
+		return letter && !DIRECTIVES.contains(word) && !(hex && (digit ||
+				word.toLowerCase(Locale.ROOT).contains("ff")) &&
 				(length == 3 || length == 4 || length == 6 || length == 8));
 	}
 

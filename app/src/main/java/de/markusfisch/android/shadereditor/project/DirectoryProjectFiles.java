@@ -52,6 +52,9 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	// By folder, the entry each NFC name names, as each was listed first;
 	// null where every look-up lists again.
 	private final Map<File, Map<String, String>> listed;
+	// In a walk, the folders it found, by their paths: each is looked up
+	// and checked once, not for every file in it.
+	private final Map<String, File> found = new HashMap<>();
 
 	private final String noProject;
 
@@ -448,7 +451,19 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	// name, and when a folder cannot be listed.
 	File find(ProjectPath path) throws IOException {
 		String[] segments = StoreProblem.segments(path);
-		return find(segments, segments.length);
+		int last = segments.length - 1;
+		if (listed == null) {
+			return find(segments, last + 1);
+		}
+		File folder = found.get(path.getFolder());
+		if (folder == null) {
+			folder = find(segments, last);
+			if (folder == null || !folder.isDirectory()) {
+				return null;
+			}
+			found.put(path.getFolder(), folder);
+		}
+		return child(folder, segments[last]);
 	}
 
 	private File find(String[] segments, int count) throws IOException {

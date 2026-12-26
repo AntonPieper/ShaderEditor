@@ -71,6 +71,39 @@ public class SearchTagsTest extends DrawerOnScreen {
 	}
 
 	@Test
+	public void aFileIsReadAgainOnlyWhenItChanged() throws IOException {
+		start();
+		file("Teich/main.frag", "/// #water\n" + CODE, 5);
+		openDrawer();
+		screen.findViewById(R.id.navigation_search).performClick();
+		search("#wasser");
+		until("Teich|#Wasser");
+
+		// Listed as it was, it is not read: what it said stands.
+		screen.findViewById(R.id.navigation_search_close).performClick();
+		file("Teich/main.frag", "/// #night\n" + CODE, 5);
+		screen.findViewById(R.id.navigation_search).performClick();
+		search("#wasser");
+		until("Teich|#Wasser");
+
+		// Saved here since it was listed, it is longer than it says.
+		file("Teich/main.frag", CODE + CODE + "/// #calm\n", 4);
+		browser.folder().saved(Set.of(ProjectPath.of("Teich/main.frag")));
+		screen.findViewById(R.id.navigation_search_close).performClick();
+		screen.findViewById(R.id.navigation_search).performClick();
+		search("#ruhig");
+		until("Teich|#Ruhig");
+		screen.findViewById(R.id.navigation_search_close).performClick();
+
+		// Changed by another app, it is listed anew.
+		file("Teich/main.frag", "/// #night\n" + CODE, 3);
+		enter("Teich");
+		screen.findViewById(R.id.navigation_search).performClick();
+		search("#nacht");
+		until("Teich|#Nacht");
+	}
+
+	@Test
 	public void theExamplesAreFoundInTheReadersLanguage() throws IOException {
 		start();
 		openDrawer();

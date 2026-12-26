@@ -613,6 +613,31 @@ public class FindingTest {
 		assertEquals(List.of("water.frag"), names(finding, "w"));
 		assertEquals(List.of("Pond", "rain.frag"), names(finding, "水"));
 		assertEquals(List.of("Pond", "rain.frag"), names(finding, "#"));
+		// Nothing of these is in a tag.
+		assertEquals(List.of(), names(finding, "#!"));
+		assertEquals(List.of(), names(finding, "\uD83D\uDE00"));
+	}
+
+	@Test
+	public void aProjectInAnotherKeepsItsOwnTags() {
+		Finding finding = mine("Box/", "Box/main.frag", "Box/Sea/",
+				"Box/Sea/main.frag");
+		finding.tag(root(false, false), Map.of(
+				"Box/main.frag", Set.of("night"),
+				"Box/Sea/main.frag", Set.of("water")));
+
+		assertEquals(List.of("Box", "Sea"), names(finding, "#water"));
+		assertEquals(List.of("Box"), names(finding, "#night"));
+	}
+
+	@Test
+	public void tagsReadBeforeTheProjectIsKnownBecomeIts() {
+		Finding finding = mine("Pond/", "Pond/sim.frag");
+		finding.tag(root(false, false), Map.of("Pond/sim.frag",
+				Set.of("water")));
+		assertEquals(List.of("sim.frag"), names(finding, "#water"));
+		finding.add(root(false, false), items("Pond/main.frag"), Map.of());
+		assertEquals(List.of("Pond"), names(finding, "#water"));
 	}
 
 	@Test

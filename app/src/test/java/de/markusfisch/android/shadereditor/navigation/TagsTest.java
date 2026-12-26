@@ -33,6 +33,8 @@ public class TagsTest {
 		for (String text : new String[]{
 				"#define A 1\n", "/// #define\n", "/// #endif\n",
 				"/// #include \"a.glsl\"\n", "/// #0af\n", "/// #ff8800\n",
+				"/// #ffffff\n", "/// #FFF\n",
+				"/// #ffccaa80\n", "/// #12, #7\n", "/// #a/b.png\n",
 				"/// #123\n", "/// # Title\n", "/// ## Title\n",
 				"/// see #123\n", "/// #water is nice\n",
 				"/// #water, #0af\n", "// #water\n", "/* #water */\n",
@@ -44,6 +46,12 @@ public class TagsTest {
 		}
 		assertEquals(List.of("night"),
 				of("/// ```\n/// #water\n/// ```\n/// #night\n"));
+	}
+
+	@Test
+	public void aWordOfHexLettersIsATag() {
+		assertEquals(List.of("fade", "facade", "cafe"),
+				of("/// #fade #facade #cafe\n"));
 	}
 
 	@Test

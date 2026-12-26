@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-
 import android.os.Looper;
 import android.widget.TextView;
 
