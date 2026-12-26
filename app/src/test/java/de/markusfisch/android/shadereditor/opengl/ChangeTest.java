@@ -37,10 +37,10 @@ public class ChangeTest {
 					"pointerCount", "pointers"),
 			Change.OFFSET, Set.of("offset"),
 			Change.TOLD, Set.of("light", "pressure", "proximity",
-					"nightMode", "notificationCount", "battery",
+					"nightMode", "notificationCount", "screenTurn", "battery",
 					"powerConnected"),
 			Change.BUILD, Set.of("resolution", "level", "soundRate",
-					"startRandom", "canSave"));
+					"startRandom", "canSave", "screen", "wallpaper"));
 
 	@Test
 	public void everyBuiltinSaysWhenItChanges() {
