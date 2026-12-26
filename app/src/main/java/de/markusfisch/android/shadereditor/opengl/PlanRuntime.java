@@ -153,6 +153,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Whether the targets hold a frame drawn, its passes' frames their
 	// completed ones; also when adopted with one.
 	private boolean drawn;
+	// The look at a vertex shader while one is shown, and its pass or -1.
+	@Nullable
+	private VertexLook look;
+	private int lookPass = -1;
+	// Whether the run being drawn is the one the look captures.
+	private boolean capturing;
 	// The pass shown() found for shownFile last.
 	@Nullable
 	private ProjectPath shownFile;
@@ -621,6 +627,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		drawAll();
 		for (var pass : passes) {
 			pass.applyTuning(tunings);
+		}
+		if (look != null) {
+			look.applyTuning(tunings);
 		}
 	}
 
@@ -1266,6 +1275,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		lastFrame = frame;
 		lastBuiltins = builtins;
 		onScreen = how == Playback.Draw.FRAME && !watched && direct &&
+				look == null &&
 				pipeline.showsAsDrawn() && shown == plan.output() &&
 				output.size().width() == frame.surfaceWidth &&
 				output.size().height() == frame.surfaceHeight;
@@ -1424,6 +1434,24 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			drawTurns(Arrays.copyOfRange(order, from, to), first.turns(),
 					builtins, frame, again, redraws);
+		}
+		if (look != null && !look.isHeld() &&
+				!plan.passes().get(lookPass).perFrame()) {
+			// Drawn on reset only, before the look: captured as there, and
+			// not drawn, so its picture stays.
+			initializing = true;
+			drawing = lookPass;
+			passFrame.scale(frame, targets[lookPass].size().width(),
+					targets[lookPass].size().height());
+			passFrame.level = 0;
+			passFrame.fTimeMax = passes.get(lookPass).fTimeMax;
+			passFrame.time = 0;
+			passFrame.frame = 0;
+			device.bindFramebuffer(null);
+			look.capture(builtins, passFrame, textures, camera, sounds,
+					outputs);
+			drawing = -1;
+			initializing = false;
 		}
 	}
 
@@ -1880,6 +1908,56 @@ final class PlanRuntime implements ShaderSwap.Build {
 		shownLocation = location;
 	}
 
+	// GL thread, before a frame: looks at the vertex shader of file, if one
+	// of the passes has it, and no longer at any other. True when a look
+	// began: what a pass drew before it was not captured.
+	boolean lookAt(@Nullable ProjectPath file) {
+		int pass = -1;
+		for (int i = 0; file != null && pass < 0 && i < passes.size(); ++i) {
+			var vertex = plan.programs().get(plan.passes().get(i).program())
+					.vertex();
+			if (vertex != null && file.equals(vertex.file()) &&
+					schedule.hasTarget(i)) {
+				pass = i;
+			}
+		}
+		if (pass == lookPass) {
+			return false;
+		}
+		releaseLook();
+		lookPass = pass;
+		if (pass < 0) {
+			return false;
+		}
+		look = new VertexLook(device, plan, pass, glesVersion, tunings);
+		// Also one that stands or sleeps.
+		stillDrawn = false;
+		drawAll();
+		return true;
+	}
+
+	// GL thread, after the screen was drawn: the net over it.
+	void showLook(int surfaceWidth, int surfaceHeight) {
+		if (look != null && targets[lookPass] != null) {
+			look.show(surfaceWidth, surfaceHeight,
+					targets[lookPass].size().width());
+		}
+	}
+
+	// GL thread. What a watcher is to be told of the vertices, or null.
+	@Nullable
+	VertexFacts vertexFacts(long now, int chosen, boolean last, boolean all) {
+		return look != null ? look.facts(now, chosen, last, all) : null;
+	}
+
+	private void releaseLook() {
+		if (look != null) {
+			look.release();
+			look = null;
+		}
+		lookPass = -1;
+	}
+
 	int shown(@Nullable ProjectPath file) {
 		if (file == null) {
 			return plan.output();
@@ -1910,6 +1988,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Override
 	public void release() {
 		decoded.cancel();
+		releaseLook();
 		for (var linked : passes) {
 			linked.release();
 		}
@@ -1936,6 +2015,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Override
 	public void discard() {
 		decoded.cancel();
+		if (look != null) {
+			look.discard();
+			look = null;
+			lookPass = -1;
+		}
 		for (var linked : passes) {
 			linked.discard();
 		}
@@ -2046,6 +2130,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int at = 0; at < target.levels(); ++at) {
 			for (int run = 0; run < runs; ++run) {
 				target.start(at, run, runs);
+				// The finest level's last run, of a loop's last turn: what
+				// the picture was drawn with last.
+				capturing = pass == lookPass && target.level() == 0 &&
+						run == runs - 1 &&
+						turn == plan.passes().get(pass).turns() - 1;
 				drawRun(pass, builtins, frame, turn * runs + run);
 			}
 		}
@@ -2087,6 +2176,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			clocks[pass].write(passFrame, run);
 		}
 		builtins.write(pass, passFrame);
+		if (capturing) {
+			// First, as it binds units the pass binds anew.
+			look.capture(builtins, passFrame, textures, camera, sounds,
+					outputs);
+		}
 		linked.bind(textures, camera, sounds, outputs);
 		var draw = linked.pass.draw();
 		if (masks[pass] != null) {

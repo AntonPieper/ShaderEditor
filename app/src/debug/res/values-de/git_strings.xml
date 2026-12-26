@@ -264,4 +264,18 @@
 		<item quantity="other">%1$s und %2$d weitere</item>
 	</plurals>
 	<string name="git_none_at_address">unter dieser Adresse gibt es kein Repository</string>
+	<string name="git_sign_ins">Git-Anmeldungen</string>
+	<string name="git_signed_in_to">Angemeldet bei</string>
+	<string name="git_keys_heading">SSH-Schlüssel dieses Geräts</string>
+	<string name="git_hosts_heading">Bekannte SSH-Hosts</string>
+	<string name="git_token_of">Token vom %s</string>
+	<string name="git_password_of">%s, Passwort oder Token</string>
+	<string name="git_sign_out">Abmelden</string>
+	<string name="git_forget">Vergessen</string>
+	<string name="git_sign_out_title">Von %s abmelden?</string>
+	<string name="git_sign_out_token">Das Token wird von diesem Gerät gelöscht. Auf %s gilt es weiter, bis du es auch dort löschst.\n\nDeine Repositories bleiben hier.</string>
+	<string name="git_sign_out_password">Passwort oder Token wird von diesem Gerät gelöscht. Auf %s gilt es weiter, bis du es dort änderst oder löschst.\n\nDeine Repositories bleiben hier.</string>
+	<string name="git_delete_key_title">Schlüssel für %s löschen?</string>
+	<string name="git_delete_key_message">Auf %s bleibt er eingetragen, bis du ihn dort entfernst. Zum Pullen und Pushen braucht es dann einen neuen.\n\nDeine Repositories bleiben hier.</string>
+	<string name="git_sign_ins_none">Noch nichts gespeichert.</string>
 </resources>

@@ -250,4 +250,18 @@
 		<item quantity="other">%1$s 等另外 %2$d 項</item>
 	</plurals>
 	<string name="git_none_at_address">此網址沒有版本庫</string>
+	<string name="git_sign_ins">Git 登入</string>
+	<string name="git_signed_in_to">已登入</string>
+	<string name="git_keys_heading">本裝置的 SSH 金鑰</string>
+	<string name="git_hosts_heading">已知的 SSH 主機</string>
+	<string name="git_token_of">%s 的權杖</string>
+	<string name="git_password_of">%s，密碼或權杖</string>
+	<string name="git_sign_out">登出</string>
+	<string name="git_forget">忘記</string>
+	<string name="git_sign_out_title">要登出 %s 嗎？</string>
+	<string name="git_sign_out_token">權杖將從本裝置刪除。在 %s 上它仍然有效，直到你也在那裡刪除它。\n\n你的儲存庫仍保留在這裡。</string>
+	<string name="git_sign_out_password">密碼或權杖將從本裝置刪除。在 %s 上它仍然有效，直到你在那裡變更或刪除它。\n\n你的儲存庫仍保留在這裡。</string>
+	<string name="git_delete_key_title">要刪除 %s 的金鑰嗎？</string>
+	<string name="git_delete_key_message">在 %s 上它仍然保留，直到你在那裡移除。之後拉取和推送需要新金鑰。\n\n你的儲存庫仍保留在這裡。</string>
+	<string name="git_sign_ins_none">尚未儲存任何內容。</string>
 </resources>

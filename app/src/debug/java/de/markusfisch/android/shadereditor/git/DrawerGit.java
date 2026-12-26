@@ -84,8 +84,7 @@ final class DrawerGit implements GitDrawer {
 		this.host = host;
 		library = UserFilesProvider.getUserFilesDir(activity);
 		// Where no backup takes it.
-		logins = new Logins(new File(activity.getNoBackupFilesDir(),
-				"git-logins"));
+		logins = Logins.in(activity);
 		access = new AccessScreen(this);
 		clone = new CloneScreen(this);
 		commit = new CommitSheet(this);
