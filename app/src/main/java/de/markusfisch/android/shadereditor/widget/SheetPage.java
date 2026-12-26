@@ -692,6 +692,9 @@ public final class SheetPage extends FrameLayout {
 		bar.measure(all, free);
 		choosing.measure(across, free);
 		make.measure(within);
+		// Also under the acts: laid out without it, what asks for a layout
+		// inside it is not heard any more.
+		top.measure(across, free);
 		int whole;
 		if (acts) {
 			scroll.measure(across, MeasureSpec.makeMeasureSpec(height,
@@ -700,7 +703,6 @@ public final class SheetPage extends FrameLayout {
 			room = 0;
 			tone.measure(across, exactly(whole));
 		} else {
-			top.measure(across, free);
 			int begins = top.getMeasuredHeight();
 			int inside = exactly(within);
 			column.measure(inside, free);
@@ -747,8 +749,11 @@ public final class SheetPage extends FrameLayout {
 	protected void onLayout(boolean changed, int l, int t, int r, int b) {
 		int left = getMeasuredWidth() - wide;
 		for (View view : new View[]{plain, tone, top, foot, scroll}) {
-			view.layout(left, 0, left + view.getMeasuredWidth(),
-					view.getMeasuredHeight());
+			// What is gone was not measured, see onMeasure.
+			if (view.getVisibility() != GONE) {
+				view.layout(left, 0, left + view.getMeasuredWidth(),
+						view.getMeasuredHeight());
+			}
 		}
 		int height = getMeasuredHeight();
 		// Where they stand at the list, not only moved there: the keys and a
@@ -774,8 +779,10 @@ public final class SheetPage extends FrameLayout {
 				under + handle.getMeasuredHeight());
 		int begins = raised && !acts ? top.getMeasuredHeight() : 0;
 		int first = beside ? left : bars.left;
-		lists.layout(first, begins, first + lists.getMeasuredWidth(),
-				begins + lists.getMeasuredHeight());
+		if (lists.getVisibility() != GONE) {
+			lists.layout(first, begins, first + lists.getMeasuredWidth(),
+					begins + lists.getMeasuredHeight());
+		}
 		pull.layout(0, begins, pull.getMeasuredWidth(),
 				begins + pull.getMeasuredHeight());
 	}
