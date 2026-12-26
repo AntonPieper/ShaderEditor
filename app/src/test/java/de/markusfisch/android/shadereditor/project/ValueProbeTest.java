@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -77,7 +78,8 @@ public class ValueProbeTest {
 	public void theFragmentShaderWritesTheValueAlone() {
 		String text = HEAD + "void main() { color = vec4(gl_FragCoord.x); }\n";
 		var probe = ValueProbe.of(text, text.indexOf("color ="), false);
-		assertTrue(probe.text().contains("     vec4 color;"));
+		assertTrue(probe.text().contains("    vec4 color;"));
+		assertFalse(probe.text().contains("out vec4 color"));
 		assertTrue(probe.text().contains("(gl_FragCoord + se_pixel).x"));
 		assertTrue(probe.text().contains("{ color ="));
 	}

@@ -4690,10 +4690,11 @@ public class CodeView extends View {
 		float x = getScrollX() + textLeft;
 		float y = top + a.rowPaddingVertical + a.rowBaseline;
 		String[] text = row.text();
-		boolean warns = said != null || marks.severity(line) ==
+		boolean warns = said == null && marks.severity(line) ==
 				ProjectDiagnostic.Severity.WARNING;
 		for (int i = 0; i < text.length; ++i) {
-			a.rowPaint.setColor(!warns && i < row.hintFrom() ? a.markColor
+			a.rowPaint.setColor(said != null ? a.textColor
+					: !warns && i < row.hintFrom() ? a.markColor
 					: a.hintColor);
 			canvas.drawText(text[i], x, y, a.rowPaint);
 			y += a.rowLineHeight;

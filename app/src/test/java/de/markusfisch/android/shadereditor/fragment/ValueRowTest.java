@@ -28,7 +28,7 @@ public class ValueRowTest {
 				ValueProbe.FLOAT, new double[]{.00219}, new double[]{-.4689},
 				new double[]{.399}, 8280, true, 7, 412);
 		assertEquals(List.of("bend = 0.0022",
-						"all: \u22120.4689 to 0.3990 \u00b7 8,280 with NaN",
+						"all: \u22120.4689 to 0.3990 \u00b7 8,280 with NaN or \u221e",
 						"gl_VertexID 7 \u00b7 gl_InstanceID 412"),
 				ValueRow.lines(context, facts, "bend"));
 	}
