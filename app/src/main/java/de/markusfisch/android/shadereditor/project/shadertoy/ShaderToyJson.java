@@ -37,8 +37,8 @@ public final class ShaderToyJson {
 	/**
 	 * Whether text is ShaderToy's JSON by its content, so that
 	 * {@link #read} speaks for it: after any comments it begins as JSON
-	 * does, and has the list of passes, or is an error the API answered. Any other text
-	 * is not ShaderToy's, whatever its file was called.
+	 * does, and has the list of passes, or is an error the API answered.
+	 * Any other text is not ShaderToy's, whatever its file was called.
 	 */
 	public static boolean recognizes(String text) {
 		int start = start(text);
