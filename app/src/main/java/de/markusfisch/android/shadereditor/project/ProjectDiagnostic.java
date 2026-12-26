@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * A problem shown to the user. file may be null; line is from 1, 0 when
@@ -163,6 +164,21 @@ public record ProjectDiagnostic(
 			return lineNumber == null ? "" : lineNumber;
 		}
 		return lineNumber == null ? file.toString() : file + ":" + lineNumber;
+	}
+
+	// said is how message is worded, not what the problem is.
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof ProjectDiagnostic that &&
+				severity == that.severity && line == that.line &&
+				Objects.equals(message, that.message) &&
+				Objects.equals(file, that.file) &&
+				Objects.equals(raw, that.raw);
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hash(severity, message, file, line, raw);
 	}
 
 	@Override

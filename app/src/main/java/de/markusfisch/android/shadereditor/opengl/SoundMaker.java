@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // Makes the sound of a shader, on a thread and in a GL context of its own:
@@ -443,11 +444,8 @@ final class SoundMaker {
 			for (var name : NOT_IN_A_SOUND) {
 				if (pass.uniforms.containsKey(name)) {
 					errors.add(pass.error(name, name.startsWith("mic")
-							? "A sound cannot read micAmplitude: the " +
-							"microphone would hear it; read it in a pass " +
-							"of the picture"
-							: "A sound cannot read the camera, remove " +
-							name));
+							? Said.of(Said.Kind.SOUND_MIC)
+							: Said.of(Said.Kind.SOUND_CAMERA, name)));
 				}
 			}
 		}

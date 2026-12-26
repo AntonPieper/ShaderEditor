@@ -13,6 +13,14 @@ public record ProjectParseResult<T>(T value, ProjectDiagnostic diagnostic) {
 				ProjectDiagnostic.Severity.ERROR, message, file, line));
 	}
 
+	static <T> ProjectParseResult<T> error(
+			Said said,
+			ProjectPath file,
+			int line) {
+		return new ProjectParseResult<>(null, new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, said, file, line));
+	}
+
 	public boolean isSuccess() {
 		return diagnostic == null;
 	}

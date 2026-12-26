@@ -1383,6 +1383,58 @@
 	<string name="said_not_removed_now">无法删除 %1$s：%2$s</string>
 	<string name="said_of_library_not_read">无法读取库中的 %1$s：%2$s</string>
 	<string name="said_case_clash">库中已有仅大小写不同的 %1$s，手机无法区分</string>
+	<string name="said_where_needs_300">where= 需要在此文件第一行写 #version 300 es</string>
+	<string name="said_needs_gles">#version %1$s es 需要 OpenGL ES %2$s，但此设备只有 OpenGL ES %3$s</string>
+	<string name="said_no_compute">本应用不支持计算着色器、image 变量和存储缓冲区</string>
+	<string name="said_no_multisample">本应用不支持多重采样纹理</string>
+	<string name="said_ftime_not_number">FTIME_PERIOD %1$s 不是数字；周期为 3 秒</string>
+	<string name="said_frame_highp">frame 计算此通道的运行次数，每帧 %1$s 次；不写 highp 时它可能只有 16 位，%2$s 秒后回绕；请声明为 uniform highp int frame;</string>
+	<string name="said_whole_backbuffer">此通道绘制整数，请写：uniform highp usampler2D backbuffer;</string>
+	<string name="said_plain_backbuffer">此通道不绘制整数，请写：uniform sampler2D backbuffer;</string>
+	<string name="said_output_location">%1$s 位于 location %2$s，而此设备每个通道最多写 %3$s 个输出（location 0 到 %4$s）</string>
+	<string name="said_levels_es3">levels= 需要 OpenGL ES 3.0，而此设备只有 OpenGL ES 2.0，只能绘制到纹理的第一层</string>
+	<string name="said_where_es3">where= 需要 OpenGL ES 3.0，而此设备只有 OpenGL ES 2.0</string>
+	<string name="said_sound_no_half">以半精度浮点纹理（OES_texture_half_float）读取 %1$s，而此设备没有该功能</string>
+	<string name="said_sound_no_filter">以线性过滤读取 %1$s，需要 OES_texture_half_float_linear；此设备没有，请用 filter=nearest 读取</string>
+	<string name="said_linear_input">%1$s 以线性过滤读取 %2$s%3$s，请用 filter=nearest 读取</string>
+	<string name="said_why_no_half_filter">，需要 OES_texture_half_float_linear，此设备没有</string>
+	<string name="said_why_float">，而 32 位浮点目标不允许这样做</string>
+	<string name="said_why_whole">，而整数不允许这样做</string>
+	<string name="said_whole_target">%1$s（绘制整数）</string>
+	<string name="said_format_target">%1$s（format=%2$s 的目标）</string>
+	<string name="said_whole_start">整数输出的初始内容也必须是整数：initial= 应指向绘制整数的通道</string>
+	<string name="said_stretch_vec4">initial= 以线性方式拉伸 %1$s%2$s，请从写 vec4 的通道开始</string>
+	<string name="said_stretch_rgba8">initial= 以线性方式拉伸 %1$s%2$s，请从 format=rgba8 的通道开始</string>
+	<string name="said_present_linear">present=linear 会缩放 %1$s%2$s，请使用 present=nearest</string>
+	<string name="said_whole_out_es3">整数 out 变量需要 OpenGL ES 3.0，此设备没有</string>
+	<string name="said_format_float">format=%1$s 需要能绘制到 32 位浮点纹理的设备（EXT_color_buffer_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_float_es3">format=%1$s 需要 OpenGL ES 3.0 和能绘制到 32 位浮点纹理的设备（EXT_color_buffer_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_es3">format=%1$s 需要 OpenGL ES 3.0，此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_half">format=%1$s 需要能绘制到半精度浮点纹理的设备（EXT_color_buffer_half_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_half_or">format=%1$s 需要能绘制到半精度浮点纹理的设备（EXT_color_buffer_half_float 或 EXT_color_buffer_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_half_textures">format=%1$s 需要半精度浮点纹理（OES_texture_half_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_mipmap_float32">format=%1$s 只能用 filter=nearest 读取</string>
+	<string name="said_mipmap_half">OpenGL ES 2.0 只有在半精度浮点可过滤（OES_texture_half_float_linear）时才为 format=%1$s 生成 mipmap，而此设备不支持</string>
+	<string name="said_mipmap_npot">OpenGL ES 2.0 只为 2 的幂尺寸生成 mipmap，而目标尺寸为 %1$s</string>
+	<string name="said_no_mipmaps_input">%1$s 以 min=%3$s 而不是 mipmap 读取 %2$s：%4$s</string>
+	<string name="said_previous_frame">上一帧</string>
+	<string name="said_previous_frame_of">%1$s 的上一帧</string>
+	<string name="said_texture_units">着色器需要 %1$s 个纹理单元，但此设备只有 %2$s 个</string>
+	<string name="said_target_not_drawn">无法绘制到 %1$s、format=%2$s 的目标，%3$s</string>
+	<string name="said_target_no_mipmaps">无法为 %1$s、format=%2$s 的目标生成 mipmap，%3$s；将用基本过滤读取</string>
+	<string name="said_camera_no_mipmaps">相机图像没有 mipmap，请移除 mipmap=</string>
+	<string name="said_camera_only_clamp">相机图像只能用 wrap=clamp 读取，请移除 wrap=</string>
+	<string name="said_target_too_large">目标尺寸 %1$s 大于 %2$s，即此设备支持的最大纹理</string>
+	<string name="said_levels_too_many">levels=%1$s 不适用于 %2$s 的目标，它减半到 1x1 只需 %3$s 层；请写 levels=%3$s 或更小</string>
+	<string name="said_render_too_large">渲染尺寸 %1$s 大于 %2$s（此设备支持的最大纹理），请降低画质</string>
+	<string name="said_vertex_version">这里需要 #version %1$s es，带顶点着色器的通道的两个文件都要如此</string>
+	<string name="said_camera_one">%1$s 读出为黑色，因为只能打开一个相机，而正在运行的着色器读取 %2$s</string>
+	<string name="said_steps_unread">steps=%1$s 让此通道每帧运行 %1$s 次，但它不读取自身，因此每次都画出和上次一样的内容；请读取 self 或移除 steps=</string>
+	<string name="said_tiles_too_many">%1$s 有 %2$s 像素，这里每个像素是一个图块：最多 %3$s，请用 size= 或 scale= 缩小</string>
+	<string name="said_sound_mic">声音不能读取 micAmplitude：麦克风会听到它；请在画面的通道中读取</string>
+	<string name="said_sound_camera">声音不能读取相机，请移除 %1$s</string>
+	<string name="said_format_tried_half">format=%1$s 需要能绘制到半精度浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
+	<string name="said_format_tried_float">format=%1$s 需要能绘制到 32 位浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
 	<string name="describe">添加说明</string>
 	<string name="description_change">修改说明</string>
 	<string name="description_hint">这个着色器做什么？</string>
