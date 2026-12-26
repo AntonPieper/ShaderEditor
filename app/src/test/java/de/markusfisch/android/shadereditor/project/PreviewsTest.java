@@ -16,6 +16,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.nio.file.Files;
 import java.util.List;
@@ -132,6 +133,47 @@ public class PreviewsTest {
 		assertEquals(other, previews().shot(path("b.frag")));
 	}
 
+	// Else a list decodes it anew, and its tile is empty meanwhile.
+	@Test
+	public void aRenamedFilesPictureIsTheSameOneBeforeAndOnceItFollowed() {
+		File folder = new File(temp.getRoot(), "previews");
+		previews().put(path("a.frag"), "r", Pictures.png(1));
+		Shot before = previews().shot(path("a.frag"));
+		Journal.Move move = new Journal.Move(path("a.frag"), path("b.frag"));
+		Shot pending = new Previews(folder,
+				new Following(null, List.of(move))).shot(path("b.frag"));
+		assertEquals(before, pending);
+		// A list that looked before it followed, and asks after.
+		Previews listed = new Previews(folder,
+				new Following(null, List.of(move))).listed();
+		assertTrue(previews().follow(move));
+		assertEquals(before, listed.shot(path("b.frag")));
+		assertEquals(before, previews().shot(path("b.frag")));
+		// One who still holds it from before reads it where it went.
+		assertArrayEquals(Pictures.png(1), before.read());
+		// Another kept under the old name is another.
+		previews().put(path("a.frag"), "r", Pictures.png(2));
+		assertNotEquals(before, previews().shot(path("a.frag")));
+	}
+
+	// A list that reads nothing for one does not ask for it again.
+	@Test
+	public void aPictureReadWhileItsRenameIsFollowedIsThere() {
+		File root = temp.getRoot();
+		Shot[] held = new Shot[1];
+		List<byte[]> read = new ArrayList<>();
+		PictureStore.Follower reader = move -> read.add(held[0].read());
+		PictureStore store = new PictureStore(root, null, List.of(reader,
+				Previews.follower(root), reader));
+		Previews.of(store).put(path("a.frag"), "r", Pictures.png(1));
+		held[0] = Previews.of(store).shot(path("a.frag"));
+		store.follow(new Journal.Move(path("a.frag"), path("b.frag")));
+		assertEquals(2, read.size());
+		for (byte[] png : read) {
+			assertArrayEquals(Pictures.png(1), png);
+		}
+	}
+
 	// b.frag was deleted and a.frag renamed to it, and the pictures could
 	// not follow yet.
 	@Test
@@ -141,7 +183,7 @@ public class PreviewsTest {
 		previews().put(path("b.frag"), "r", Pictures.png(2));
 		// Kept before this start of the app.
 		ReflectionHelpers.<Map<?, ?>>getStaticField(Previews.class,
-				"CHANGES").clear();
+				"TAKEN").clear();
 		Shot before = previews().shot(path("b.frag"));
 		Shot now = new Previews(folder, new Following(null, List.of(
 				new Journal.Move(path("b.frag"), null),

@@ -138,6 +138,11 @@ public class LibraryRemoveTest {
 					}
 
 					@Override
+					public void changed(@NonNull String key) {
+						changed[0] = true;
+					}
+
+					@Override
 					public void show(@NonNull String key,
 							@NonNull ProjectPath path) {
 					}

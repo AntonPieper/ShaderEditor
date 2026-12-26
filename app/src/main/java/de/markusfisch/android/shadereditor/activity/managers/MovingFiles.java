@@ -109,6 +109,7 @@ final class MovingFiles {
 				if (chooser.shows(level)) {
 					// Until Undo is gone, which needs the documents changed.
 					holds.hold(project);
+					holds.changing(key);
 					chooser.setBusy(activity.getString(R.string.nav_moving));
 					run(new Job(key, project, paths, asked.told, level, name,
 							chooser, new Moves()), 0);
@@ -179,6 +180,7 @@ final class MovingFiles {
 				return;
 			}
 			takeBack(job.moves.done, (stuck, at) -> {
+				holds.still(job.key);
 				changed(job.key, job.moves.done);
 				holds.release(project);
 				if (stuck == null && job.chooser.shows(job.level) &&
@@ -203,6 +205,7 @@ final class MovingFiles {
 			done.get(i).otherLibraries(other -> done(job, i + 1, other));
 			return;
 		}
+		holds.still(job.key);
 		changed(job.key, done);
 		if (done.isEmpty()) {
 			// All of it went meanwhile.
@@ -284,8 +287,10 @@ final class MovingFiles {
 		}
 		OpenProject project = first.project;
 		holds.hold(project);
+		holds.changing(first.key);
 		first.taking = true;
 		TakenBack told = (stuck, at) -> {
+			holds.still(first.key);
 			first.taking = false;
 			if (stuck == null) {
 				host.tell(activity.getString(moves
@@ -330,6 +335,7 @@ final class MovingFiles {
 			return new ProjectStore.Done(null);
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
+				holds.still(first.key);
 				first.taking = false;
 				host.tell(activity.getString(refused.refusal() ==
 								ProjectStore.Refusal.ABSENT

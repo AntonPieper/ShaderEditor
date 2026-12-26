@@ -449,6 +449,36 @@ public class WritingSheetTest {
 	}
 
 	@Test
+	public void afterATurnTheCaretsLineIsInSight() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		// Paragraphs above, so that the long one is not measured before it
+		// is asked for.
+		type("Rain.\n\n".repeat(40) +
+				"drops run down the window ".repeat(200).trim());
+		RuntimeEnvironment.setQualifiers("+w800dp-h360dp-land");
+		screen.configurationChange();
+		settle();
+		focusSheet();
+		assertTrue("before the keyboard", caretInSight());
+		// The keyboard, which comes after the first layout.
+		writing().findViewById(com.google.android.material.R.id.container)
+				.dispatchApplyWindowInsets(new WindowInsets.Builder()
+						.setInsets(WindowInsets.Type.ime(),
+								Insets.of(0, 0, 0, 440))
+						.setVisible(WindowInsets.Type.ime(), true)
+						.build());
+		settle();
+		assertTrue("with the keyboard", caretInSight());
+	}
+
+	private boolean caretInSight() {
+		CodeView text = writing().findViewById(R.id.write_text);
+		return (text.scroll()[2] & 1) != 0;
+	}
+
+	@Test
 	@Config(sdk = {23, 35})
 	public void theWordsStandUnderTheName() {
 		openSheetOf("none.frag");

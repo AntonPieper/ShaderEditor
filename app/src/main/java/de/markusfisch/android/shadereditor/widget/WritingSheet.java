@@ -113,6 +113,9 @@ public final class WritingSheet {
 		code.setDocument(document, new LineStyles(document,
 				MarkdownSyntax.INSTANCE, LineStyles.BUDGET), null);
 		code.setEnter(() -> MarkdownTool.enter(document));
+		// Also made anew, as by a turn: it waits for the first size, and a
+		// keyboard that comes later keeps it in sight.
+		code.bringCaretIntoView();
 		hint = view.findViewById(R.id.write_hint);
 		// Where the first character will stand.
 		code.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
