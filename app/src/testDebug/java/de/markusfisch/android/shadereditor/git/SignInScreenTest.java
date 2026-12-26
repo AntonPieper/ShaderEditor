@@ -32,6 +32,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
@@ -64,6 +65,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(application = Application.class, sdk = 35)
 public class SignInScreenTest {
 	@Rule

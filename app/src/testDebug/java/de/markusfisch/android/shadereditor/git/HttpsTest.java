@@ -20,6 +20,7 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.ConscryptMode;
 
 import java.io.File;
 import java.io.PrintWriter;
@@ -36,6 +37,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 /** Signing in over https, against a server on this machine. */
 @RunWith(RobolectricTestRunner.class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(application = Application.class, sdk = 35)
 public class HttpsTest {
 	private static final String GOOD = "tok_GOOD_7f3a91";

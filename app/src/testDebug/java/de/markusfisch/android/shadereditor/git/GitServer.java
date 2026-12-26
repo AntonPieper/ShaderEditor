@@ -40,7 +40,8 @@ import javax.net.ssl.TrustManagerFactory;
  * Git's smart HTTP protocol over the bare repositories of a folder:
  * http://…/name.git, or https:// with a certificate of its own that this
  * JVM trusts while the server runs. (The JDK's HttpServer is not on the
- * classpath of Android unit tests.)
+ * classpath of Android unit tests.) A test that runs it over TLS turns
+ * Robolectric's Conscrypt off, whose handshake fails on a Linux JVM.
  */
 final class GitServer implements AutoCloseable {
 	private final File root;
@@ -133,24 +134,22 @@ final class GitServer implements AutoCloseable {
 			InterruptedException {
 		KeyStore keys = certificate();
 		char[] password = "testtest".toCharArray();
-		// The JDK's own TLS: Robolectric puts Conscrypt first where it has
-		// it, as on Linux, and that fails a handshake on the JVM.
 		KeyManagerFactory own = KeyManagerFactory.getInstance(
-				"SunX509", "SunJSSE");
+				KeyManagerFactory.getDefaultAlgorithm());
 		own.init(keys, password);
 		KeyStore trusted = KeyStore.getInstance("PKCS12");
 		trusted.load(null);
 		Certificate certificate = keys.getCertificate("t");
 		trusted.setCertificateEntry("t", certificate);
 		TrustManagerFactory trust = TrustManagerFactory.getInstance(
-				"PKIX", "SunJSSE");
+				TrustManagerFactory.getDefaultAlgorithm());
 		trust.init(trusted);
-		SSLContext client = SSLContext.getInstance("TLS", "SunJSSE");
+		SSLContext client = SSLContext.getInstance("TLS");
 		client.init(null, trust.getTrustManagers(), null);
 		before = HttpsURLConnection.getDefaultSSLSocketFactory();
 		HttpsURLConnection.setDefaultSSLSocketFactory(
 				client.getSocketFactory());
-		SSLContext server = SSLContext.getInstance("TLS", "SunJSSE");
+		SSLContext server = SSLContext.getInstance("TLS");
 		server.init(own.getKeyManagers(), null, null);
 		return server;
 	}
