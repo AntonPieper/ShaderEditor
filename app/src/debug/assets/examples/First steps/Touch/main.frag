@@ -5,7 +5,7 @@ precision highp float;
 precision mediump float;
 #endif
 
-/// #multitouch
+/// #start #multitouch
 
 // Every finger on the screen gets a ring, and the dots around it grow.
 // Change first: the colours, or how far apart the dots are.

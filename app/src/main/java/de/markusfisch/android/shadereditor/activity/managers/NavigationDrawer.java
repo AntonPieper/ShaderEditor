@@ -1795,7 +1795,7 @@ public class NavigationDrawer implements ShaderList {
 			return back != null && !back.equals(explore)
 					? browser.shown(back)
 					: openOther != null && others != null && explore != null
-					? others.levelOf(explore, openOther)
+					? others.levelOf(explore)
 					: browser.shown(outsideProject(open.level()));
 		}
 		return Explore.start(first, examplesKey, libraryKey != null
