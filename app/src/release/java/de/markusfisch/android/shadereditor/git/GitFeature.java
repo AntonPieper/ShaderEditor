@@ -27,6 +27,12 @@ public final class GitFeature {
 	}
 
 	@Nullable
+	public static GitDrawer.Away away(@NonNull Activity activity,
+			@NonNull ProjectPath path) {
+		return null;
+	}
+
+	@Nullable
 	public static String undecided(@NonNull File root,
 			@NonNull ProjectPath path) {
 		return null;
