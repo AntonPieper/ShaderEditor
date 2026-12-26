@@ -41,9 +41,9 @@ public class KeepTest extends StateFixture {
 			"#pragma se output keep=yes";
 
 	// A storage in memory, which a new app finds as the old one left it.
-	private static final class Storage implements Keep.Storage {
-		private Map<String, KeptStore.Value> stored = Map.of();
-		private final Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
+	private static class Storage implements Keep.Storage {
+		Map<String, KeptStore.Value> stored = Map.of();
+		final Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
 		private Map<String, KeptStore.Value> left = Map.of();
 		private boolean damaged;
 		private boolean unreadable;
@@ -56,6 +56,21 @@ public class KeepTest extends StateFixture {
 		private int writes;
 		private KeptStore.Since since;
 		private int reads;
+		private final Map<Integer, byte[]> steps = new LinkedHashMap<>();
+		private int stepsSaved;
+
+		@Override
+		public synchronized List<byte[]> seconds() {
+			return new ArrayList<>(steps.values());
+		}
+
+		@Override
+		public synchronized void saveSeconds(@NonNull List<Integer> ids,
+				@NonNull Map<Integer, byte[]> fresh) {
+			steps.keySet().retainAll(ids);
+			steps.putAll(fresh);
+			stepsSaved += fresh.size();
+		}
 
 		@NonNull
 		@Override
@@ -346,6 +361,138 @@ public class KeepTest extends StateFixture {
 		look(keep, 4);
 		assertEquals(0, storage.since.run());
 		assertEquals(0, storage.since.handAt());
+	}
+
+	// The looks between two writes add to the last seconds only, and these
+	// reach the storage as the app is left, what is new alone.
+	@Test
+	public void theLastSecondsAreLookedAtAndSavedAsTheAppIsLeft()
+			throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		for (int i = 1; i <= 4; ++i) {
+			keep.take(keep.nextLook(), 0,
+					Map.of("a\n", new byte[]{(byte) i}), false, i == 1);
+		}
+		keep.settle();
+		assertEquals(1, storage.writes);
+		assertTrue(storage.steps.isEmpty());
+		keep.take(keep.nextLook(), 0, Map.of("a\n", new byte[]{5}), true);
+		keep.saveSeconds();
+		keep.settle();
+		assertEquals(4, storage.steps.size());
+		keep.saveSeconds();
+		keep.settle();
+		assertEquals(4, storage.stepsSaved);
+		// A process that starts finds them beside what it reads.
+		var again = new Keep(storage);
+		again.load(List.of("a\n"));
+		again.take(again.nextLook(), 0, Map.of("a\n", new byte[]{6}), true);
+		again.saveSeconds();
+		again.settle();
+		assertEquals(5, storage.steps.size());
+	}
+
+	@Test
+	public void aLargeStepPutsTheNextLookLaterAndNoneIsTooLarge()
+			throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		var random = new java.util.Random(1);
+		byte[] picture = new byte[200_000];
+		take(keep, picture.clone());
+		assertEquals(1_000_000_000L, keep.pause());
+		random.nextBytes(picture);
+		take(keep, picture.clone());
+		assertEquals(4_000_000_000L, keep.pause());
+		keep.saveSeconds();
+		keep.settle();
+		assertEquals(1, storage.steps.size());
+		take(keep, new byte[(1 << 24) + 1]);
+		assertEquals(keep.writePause(), keep.pause());
+		Keep.trimMemory();
+		keep.settle();
+	}
+
+	@Test
+	public void memoryThatRunsShortWritesTheSecondsAndReadsThemBack()
+			throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		take(keep, new byte[]{1});
+		take(keep, new byte[]{2});
+		Keep.trimMemory();
+		keep.settle();
+		assertEquals(1, storage.steps.size());
+		take(keep, new byte[]{3});
+		keep.saveSeconds();
+		keep.settle();
+		assertEquals(2, storage.steps.size());
+	}
+
+	@Test
+	public void theWayBackGoesBackAndCanBeUndone() throws Exception {
+		var back = new ArrayList<Map<String, KeptStore.Value>>();
+		var store = new Storage() {
+			@Override
+			public synchronized void goBack(
+					@NonNull Map<String, KeptStore.Value> values,
+					@NonNull KeptStore.Bytes of, long when) {
+				back.add(values);
+				stored = values;
+				for (var one : values.values()) {
+					bytes.put(one, of.of(one));
+				}
+			}
+		};
+		var keep = new Keep(store);
+		keep.load(List.of());
+		take(keep, new byte[]{1});
+		take(keep, new byte[]{2});
+		take(keep, new byte[]{3});
+		var way = keep.way();
+		assertEquals(2, way.walk().count());
+		assertArrayEquals(new byte[]{3}, way.present().get("a\n"));
+		int turn = keep.turn();
+		keep.goBack(way, 0);
+		assertEquals(1, back.size());
+		assertArrayEquals(new byte[]{1}, keep.get("a\n"));
+		assertTrue(keep.turn() != turn);
+		assertTrue(keep.undo());
+	}
+
+	// What is looked at is in the textures alone, and goes as it came.
+	@Test
+	public void aPreviewIsPutBackAndWrittenNowhere() throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		settle();
+		var way = run.keep.way();
+		var name = way.present().keySet().iterator().next();
+		var other = new LinkedHashMap<>(way.present());
+		other.put(name, new byte[way.present().get(name).length]);
+		var ended = new boolean[1];
+		assertTrue(engine.preview(run.keep, other, way.present(),
+				() -> ended[0] = true));
+		assertTexels("shown", new float[pixels.length],
+				device.texels.get(completed()));
+		int writes = storage.writes;
+		engine.endPreview();
+		assertTexels("put back", pixels, device.texels.get(completed()));
+		assertFalse(ended[0]);
+		// The engine ends it where it has to look, as on leaving.
+		engine.preview(run.keep, other, way.present(), () -> ended[0] = true);
+		leave();
+		assertTrue(ended[0]);
+		assertEquals(writes, storage.writes);
+		startApp(kept("rgba8"), 1);
+		assertTexels("opened again", pixels,
+				device.texels.get(readBySim()));
+	}
+
+	private static void take(@NonNull Keep keep, byte[] bytes) {
+		keep.take(keep.nextLook(), 0, Map.of("a\n", bytes), false);
+		keep.settle();
 	}
 
 	private static void look(@NonNull Keep keep, int pixel) {
@@ -893,7 +1040,7 @@ public class KeepTest extends StateFixture {
 		var look = new KeepLook(device);
 		assertFalse(look.begin(List.of(new KeepLook.Part("a",
 				ProjectPath.of("sim.frag"), 0, HostDirective.Format.R16F, null,
-				0, 2048, 4096)), keep, 0));
+				0, 2048, 4096)), keep, 0, true, null));
 		assertFalse(look.isBusy());
 	}
 

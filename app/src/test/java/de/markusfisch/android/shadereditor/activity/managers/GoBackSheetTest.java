@@ -1,0 +1,227 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.core.view.ViewCompat;
+import androidx.core.widget.NestedScrollView;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.slider.Slider;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TimeZone;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.opengl.Keep;
+import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.Seconds;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class GoBackSheetTest {
+	@Rule
+	public final Screens screens = new Screens();
+
+	// What the sheet asked to see, and the done of each.
+	private final List<Map<String, byte[]>> asked = new ArrayList<>();
+	private final List<Runnable> done = new ArrayList<>();
+	private final List<String> went = new ArrayList<>();
+	private boolean ended;
+
+	@Test
+	public void theKnobShowsOneAtATimeAndAllOfThemAreSaid() {
+		var sheet = show(way(120, List.of(earlier(1, 3 * 60_000, 0, false),
+				earlier(2, 9 * 60_000, 3_600_000, false))));
+		Slider knob = sheet.findViewById(R.id.go_back_knob);
+		assertEquals(120, (int) knob.getValueTo());
+		View confirm = sheet.findViewById(R.id.go_back_confirm);
+		assertFalse(confirm.isEnabled());
+		done.remove(0).run();
+
+		// A fast finger: the ones between are left out.
+		knob.setValue(100);
+		knob.setValue(40);
+		knob.setValue(3);
+		ShadowLooper.idleMainLooper();
+		assertEquals(2, asked.size());
+		assertEquals(100, asked.get(1).get("a")[0]);
+		done.remove(0).run();
+		ShadowLooper.idleMainLooper();
+		assertEquals(3, asked.size());
+		assertEquals(3, asked.get(2).get("a")[0]);
+		done.remove(0).run();
+		ShadowLooper.idleMainLooper();
+		assertEquals(3, asked.size());
+		TextView when = sheet.findViewById(R.id.go_back_shown);
+		assertEquals(when.getText(), ViewCompat.getStateDescription(knob));
+		assertTrue(when.getText().toString(),
+				when.getText().toString().contains("min"));
+		assertTrue(confirm.isEnabled());
+
+		ViewGroup row = sheet.findViewById(R.id.go_back_pictures);
+		assertTrue(row.getChildAt(1).getContentDescription().toString()
+				.contains("stood 1 h"));
+		confirm.performClick();
+		assertEquals(List.of("seconds 3"), went);
+		assertFalse(sheet.isShowing());
+		assertFalse(ended);
+	}
+
+	@Test
+	public void cancelEndsWhatItShowedAndAskedForNothing() {
+		var sheet = show(way(5, List.of(earlier(7, 60_000, 0, true))));
+		assertTrue(sheet.findViewById(R.id.go_back_pictures) != null);
+		sheet.findViewById(R.id.go_back_cancel).performClick();
+		ShadowLooper.idleMainLooper();
+		assertTrue(ended);
+		assertTrue(went.isEmpty());
+	}
+
+	@Test
+	public void withoutSecondsOrPicturesItSaysThereIsNothingYet() {
+		var sheet = show(way(0, List.of()));
+		assertEquals(View.GONE,
+				sheet.findViewById(R.id.go_back_seconds).getVisibility());
+		assertEquals(View.GONE,
+				sheet.findViewById(R.id.go_back_confirm).getVisibility());
+		assertEquals(View.VISIBLE,
+				sheet.findViewById(R.id.go_back_none).getVisibility());
+	}
+
+	// A low window with the largest text: all of it scrolls.
+	@Test
+	@Config(qualifiers = "de-w640dp-h320dp-land-xhdpi", fontScale = 2f)
+	public void inALowWindowTheButtonsCanBeScrolledTo() {
+		var sheet = show(way(5, List.of(earlier(1, 60_000, 0, false))));
+		NestedScrollView scroll = sheet.findViewById(R.id.go_back_scroll);
+		scroll.scrollBy(0, 100_000);
+		ShadowLooper.idleMainLooper();
+		View confirm = sheet.findViewById(R.id.go_back_confirm);
+		int[] at = new int[2];
+		confirm.getLocationInWindow(at);
+		assertTrue(at[1] + confirm.getHeight() <=
+				sheet.getWindow().getDecorView().getHeight());
+		assertTrue(confirm.getHeight() > 0 && at[1] >= 0);
+	}
+
+	// After midnight what was before it is yesterday's, in the zone of the
+	// phone.
+	@Test
+	public void theDayIsThatOfThePhone() {
+		var screen = screens.build(MainActivity.class).setup();
+		var zone = TimeZone.getDefault();
+		try {
+			TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Auckland"));
+			long noon = 1_800_000_000_000L;
+			long day = 24 * 3_600_000L;
+			assertFalse(GoBackSheet.at(screen.get(), noon, noon)
+					.contains("yesterday"));
+			assertTrue(GoBackSheet.at(screen.get(), noon - day, noon)
+					.startsWith("yesterday"));
+		} finally {
+			TimeZone.setDefault(zone);
+		}
+	}
+
+	private static Keep.Earlier earlier(int id, long ago, long stood,
+			boolean left) {
+		return new Keep.Earlier(id, System.currentTimeMillis() - ago, stood,
+				left, null);
+	}
+
+	// A way with places places, each a second apart, holding its number.
+	private static Keep.Way way(int places,
+			List<Keep.Earlier> earlier) {
+		var seconds = new Seconds();
+		long now = System.currentTimeMillis();
+		for (int i = 0; i <= places; ++i) {
+			seconds.add(Map.of("a", new byte[]{(byte) i}),
+					now - (places - i + 1) * 3000L);
+		}
+		return new Keep.Way(Map.of("a", new byte[]{(byte) places}),
+				places > 0 ? seconds.walk() : null, earlier, null);
+	}
+
+	@NonNull
+	private BottomSheetDialog show(Keep.Way way) {
+		var screen = screens.build(MainActivity.class).setup();
+		var sheet = GoBackSheet.show(screen.get(), new Keep(new Nothing()),
+				way, new GoBackSheet.Picture() {
+					@Override
+					public void show(@NonNull Map<String, byte[]> picture,
+							@NonNull Runnable then, @NonNull Runnable gone) {
+						// A copy: the sheet's own goes on changing.
+						asked.add(Map.of("a", picture.get("a").clone()));
+						done.add(then);
+					}
+
+					@Override
+					public void end() {
+						ended = true;
+					}
+				}, new GoBackSheet.Choice() {
+					@Override
+					public void earlier(int id, @NonNull String said) {
+						went.add("earlier " + id);
+					}
+
+					@Override
+					public void seconds(int place, @NonNull String said) {
+						went.add("seconds " + place);
+					}
+				}, () -> {
+				}, Runnable::run);
+		ShadowLooper.idleMainLooper();
+		return sheet;
+	}
+
+	private static final class Nothing implements Keep.Storage {
+		@NonNull
+		@Override
+		public KeptStore.Kept read() throws IOException {
+			throw new IOException("none");
+		}
+
+		@Override
+		public byte[] bytes(@NonNull KeptStore.Value value) {
+			return null;
+		}
+
+		@Override
+		public Map<String, KeptStore.Value> write(
+				@NonNull Map<String, KeptStore.Value> values,
+				@NonNull KeptStore.Bytes bytes,
+				@NonNull KeptStore.Since since) {
+			return null;
+		}
+
+		@Override
+		public void leave(boolean again) {
+		}
+
+		@Override
+		public void undo() {
+		}
+	}
+}

@@ -85,6 +85,43 @@ public final class KeptStorage implements Keep.Storage {
 	}
 
 	@Override
+	public List<byte[]> seconds() throws IOException {
+		return store().seconds(shader);
+	}
+
+	@Override
+	public void saveSeconds(@NonNull List<Integer> ids,
+			@NonNull Map<Integer, byte[]> fresh) throws IOException {
+		store().saveSeconds(shader, ids, fresh);
+	}
+
+	@Override
+	public void setThumb(@NonNull byte[] picture) throws IOException {
+		store().setThumb(shader, picture);
+	}
+
+	@Override
+	public byte[] thumb(int id) throws IOException {
+		return store().thumb(shader, id);
+	}
+
+	@Override
+	public List<KeptStore.Picture> earlier() throws IOException {
+		return store().earlier(shader);
+	}
+
+	@Override
+	public void goBack(int id) throws IOException {
+		store().goBack(shader, id);
+	}
+
+	@Override
+	public void goBack(@NonNull Map<String, KeptStore.Value> values,
+			@NonNull KeptStore.Bytes bytes, long when) throws IOException {
+		store().goBack(shader, values, bytes, when);
+	}
+
+	@Override
 	public List<KeptStore.State> states() throws IOException {
 		return store().states(shader);
 	}

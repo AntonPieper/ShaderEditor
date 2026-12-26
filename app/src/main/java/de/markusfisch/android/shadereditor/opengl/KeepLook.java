@@ -46,6 +46,10 @@ final class KeepLook {
 	private Keep keep;
 	private int number;
 	private int era;
+	// Whether the look is also to be written.
+	private boolean write;
+	@Nullable
+	private Keep.Shot shot;
 	// 0 for none.
 	private int buffer;
 	private int size;
@@ -66,8 +70,9 @@ final class KeepLook {
 	}
 
 	// False where it cannot.
-	// turn: of what the textures hold (Keep.turn()).
-	boolean begin(@NonNull List<Part> parts, @NonNull Keep keep, int turn) {
+	// turn: of what the textures hold (Keep.turn()). write: see Keep.take().
+	boolean begin(@NonNull List<Part> parts, @NonNull Keep keep, int turn,
+			boolean write, @Nullable Keep.Shot shot) {
 		long all = 0;
 		for (var part : parts) {
 			all += part.size();
@@ -82,6 +87,8 @@ final class KeepLook {
 		size = (int) all;
 		this.parts = parts;
 		this.keep = keep;
+		this.write = write;
+		this.shot = shot;
 		number = keep.nextLook(turn);
 		era = keep.era();
 		found = new LinkedHashMap<>();
@@ -142,7 +149,7 @@ final class KeepLook {
 		mapped = null;
 		boolean whole = device.unmapBuffer(buffer);
 		if (whole) {
-			keep.take(number, era, found, false);
+			keep.take(number, era, found, false, write, shot);
 		}
 		drop();
 		return whole;
@@ -214,5 +221,6 @@ final class KeepLook {
 		found = null;
 		parts = null;
 		keep = null;
+		shot = null;
 	}
 }

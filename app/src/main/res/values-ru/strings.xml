@@ -1893,4 +1893,18 @@
 	<string name="value_all">Все вершины: %1$s</string>
 	<string name="value_range">от %1$s до %2$s</string>
 	<string name="a11y_value_of">Значение %1$s</string>
+	<string name="go_back">Назад</string>
+	<string name="go_back_knob">Показанное время</string>
+	<string name="go_back_every_second">каждую секунду</string>
+	<string name="go_back_now">сейчас</string>
+	<string name="go_back_earlier">Раньше: отдельные снимки</string>
+	<string name="go_back_nothing">Пока некуда возвращаться.</string>
+	<string name="go_back_confirm">Продолжить отсюда</string>
+	<string name="go_back_went">Возврат к %1$s</string>
+	<string name="go_back_left">оставлено\n%1$s</string>
+	<string name="go_back_left_at">оставлено в %1$s</string>
+	<string name="go_back_stood_minutes">без изменений %1$d мин</string>
+	<string name="go_back_stood_hours">без изменений %1$d ч</string>
+	<string name="go_back_seconds_ago">%1$d с назад</string>
+	<string name="go_back_yesterday">вчера %1$s</string>
 </resources>

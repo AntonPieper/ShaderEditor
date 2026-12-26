@@ -604,6 +604,27 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return shared;
 	}
 
+	// GL thread. Puts picture, by the names of the store, into what is
+	// kept, as the next frame is to go on from it.
+	void showKept(@NonNull Map<String, byte[]> picture) {
+		for (int pass : schedule.frame) {
+			if (keeps(pass) == 0 || !holdsKept(pass)) {
+				continue;
+			}
+			boolean put = false;
+			for (var part : partsOf(pass)) {
+				var texels = picture.get(part.name());
+				put |= texels != null && ShaderState.write(device,
+						part.texture(), part.level(), texels, part.format(),
+						formats.layout(part.format()),
+						formats.type(part.format()));
+			}
+			if (put) {
+				targets[pass].goOnFromKept();
+			}
+		}
+	}
+
 	// Of pass, in place of what it starts as.
 	private void putKept(int pass) {
 		if (keep == null || keeps(pass) == 0) {
