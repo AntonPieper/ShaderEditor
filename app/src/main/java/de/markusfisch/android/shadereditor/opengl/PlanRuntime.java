@@ -1918,7 +1918,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread, after the screen was drawn: the net over it.
 	void showLook(int surfaceWidth, int surfaceHeight) {
 		if (look != null && targets[lookPass] != null) {
-			look.show(surfaceWidth, surfaceHeight, targets[lookPass].width());
+			look.show(surfaceWidth, surfaceHeight,
+					targets[lookPass].size().width());
 		}
 	}
 
@@ -2110,7 +2111,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				target.start(at, run, runs);
 				// The finest level's last run, of a loop's last turn: what
 				// the picture was drawn with last.
-				capturing = pass == lookPass && at == 0 && run == runs - 1 &&
+				capturing = pass == lookPass && target.level() == 0 &&
+						run == runs - 1 &&
 						turn == plan.passes().get(pass).turns() - 1;
 				drawRun(pass, builtins, frame, turn * runs + run);
 			}

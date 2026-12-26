@@ -209,6 +209,33 @@ public class VertexLookTest {
 		assertEquals(1, engine.device.captures.size());
 	}
 
+	// Also where that is the last one drawn.
+	@Test
+	public void aPyramidIsCapturedAtItsFinestLevel() {
+		for (var order : List.of("down", "up")) {
+			var engine = new FakeEngine(prepare("main.frag", lines(
+					"#version 300 es",
+					"precision highp float;",
+					"#pragma se input \"p.frag\"",
+					"uniform sampler2D p;",
+					"out vec4 color;",
+					"void main() {",
+					"	color = texelFetch(p, ivec2(0), 0);",
+					"}"), "p.frag", FRAG.replace("precision",
+					"#pragma se pass levels=3 order=" + order +
+							"\nprecision"), "p.vert", VERT.replace("time",
+					"resolution").replace("float", "vec2").replace(
+					"vec3(resolution)", "vec3(resolution, 0.0)")), 3);
+			assertNotNull(engine.diagnostics.toString(), engine.runtime);
+			engine.resize(8, 4);
+			engine.runtime.lookAt(path("p.vert"));
+			engine.draw(0f);
+			assertEquals(List.of("4x3"), engine.device.captures);
+			assertArrayEquals(order, new float[]{8f, 4f},
+					engine.device.captureUniforms.get("resolution"), 0);
+		}
+	}
+
 	// Its picture was drawn before the look and is not drawn again.
 	@Test
 	public void aPassDrawnOnlyOnResetIsCapturedWithoutADraw() {
