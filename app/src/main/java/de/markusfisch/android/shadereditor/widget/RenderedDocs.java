@@ -419,7 +419,7 @@ final class RenderedDocs implements Document.Folds {
 			}
 		}
 		if (line > -1) {
-			view.moveTo(Math.round(view.lineTop(line) - y), true);
+			view.moveTo(Math.round(view.lineTop(line) - y));
 		}
 		view.drawAnew();
 		view.tellComment();
@@ -1122,7 +1122,7 @@ final class RenderedDocs implements Document.Folds {
 		if (blocks.uncovers(change, before, after)) {
 			int line = before.lineOf(change.start());
 			float y = view.lineTop(line) - view.getScrollY();
-			keeping(move, y >= 0 && y < view.getHeight() ? line : -1, true);
+			keeping(move, y >= 0 && y < view.getHeight() ? line : -1);
 		} else {
 			move.run();
 		}
@@ -1283,7 +1283,7 @@ final class RenderedDocs implements Document.Folds {
 		ahead = null;
 		if (lay.isCurrent()) {
 			waiting = false;
-			take(lay.laid, atCaret ? view.caretLineInSight() : -1, false);
+			take(lay.laid, atCaret ? view.caretLineInSight() : -1);
 			readLater(0);
 		} else {
 			// Of a text, a size or a setting that is gone.
@@ -1326,7 +1326,7 @@ final class RenderedDocs implements Document.Folds {
 			handler.post(() -> {
 				// A newer text or size is read in its turn.
 				if (lay.isCurrent()) {
-					complete = take(laid, view.caretLineInSight(), true);
+					complete = take(laid, view.caretLineInSight());
 				} else if (lay.of == document && !complete) {
 					readLater(0);
 				}
@@ -1431,7 +1431,7 @@ final class RenderedDocs implements Document.Folds {
 	// One that is new in a text read before was just written: it closes as
 	// any other.
 	// Returns false if they came too late: they are read once more.
-	private boolean take(List<Doc> docs, int line, boolean rests) {
+	private boolean take(List<Doc> docs, int line) {
 		int revision = document.revision();
 		lookAtLeft();
 		if (document.revision() != revision) {
@@ -1453,13 +1453,13 @@ final class RenderedDocs implements Document.Folds {
 			}
 			writing = null;
 		}
-		taken(docs, line, rests);
+		taken(docs, line);
 		write();
 		view.tellComment();
 		return true;
 	}
 
-	private void taken(List<Doc> docs, int line, boolean rests) {
+	private void taken(List<Doc> docs, int line) {
 		LineBlocks before = blocks;
 		int was = before != null ? before.size() : 0;
 		boolean same = docs.size() == was;
@@ -1488,17 +1488,17 @@ final class RenderedDocs implements Document.Folds {
 				fail();
 			}
 			openSelected(false);
-		}, line, rests);
+		}, line);
 		closeLater();
 	}
 
 	private void keeping(Runnable change) {
-		keeping(change, view.caretLineInSight(), true);
+		keeping(change, view.caretLineInSight());
 	}
 
 	// Runs change and keeps line where it is on screen, else what is at the
-	// top. With rests the view may stay beyond an end of the text for that.
-	private void keeping(Runnable change, int line, boolean rests) {
+	// top. As far as the text goes.
+	private void keeping(Runnable change, int line) {
 		int scrollY = view.getScrollY();
 		int plain = lines.plain(scrollY);
 		float at = line < 0 ? 0 : hiding(line) != null && !Float.isNaN(finger)
@@ -1509,7 +1509,7 @@ final class RenderedDocs implements Document.Folds {
 		boolean wasSet = held < 0 || hiding(held) != null;
 		change.run();
 		view.moveTo(line < 0 ? lines.placed(plain)
-				: Math.round(view.lineTop(line) - at), rests);
+				: Math.round(view.lineTop(line) - at));
 		if (!wasSet && hiding(held) != null) {
 			view.sidewaysLineSet();
 		}

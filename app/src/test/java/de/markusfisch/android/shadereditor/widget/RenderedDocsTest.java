@@ -845,8 +845,11 @@ public class RenderedDocsTest {
 			tap(150, y);
 			if (page) {
 				assertFalse(isHidden(caretLine()));
-				assertEquals(y, y(caretLine()) + view.getLineHeight() / 2f,
-						1);
+				// At the top of the text it may not be able to stay.
+				if (view.getScrollY() > 0) {
+					assertEquals(y,
+							y(caretLine()) + view.getLineHeight() / 2f, 1);
+				}
 			}
 			frame();
 			caret(13);
@@ -856,26 +859,38 @@ public class RenderedDocsTest {
 		}
 	}
 
+	// Also where the tapped line would stay under the finger there.
 	@Test
-	public void restingAboveTheTopEndsWithTheNextScroll() {
-		show(INTRO + PART.repeat(9));
-		caret(13);
-		tap(150, y(5) - 15);
-		int resting = view.getScrollY();
-		frame();
-		settle();
-		assertEquals(resting, view.getScrollY());
-		view.scrollBy(0, 2000);
-		view.scrollTo(0, -500);
-		assertEquals(0, view.getScrollY());
-		if (resting < 0) {
-			assertTrue(view.scroll()[1] >= 0);
+	public void noTapLeavesRoomAboveTheFirstLineOrBelowTheLast() {
+		for (String text : new String[]{INTRO + PART, PART + INTRO}) {
+			show(text);
+			for (int end : new int[]{0, Integer.MAX_VALUE / 2}) {
+				for (float y = 20; y < 780; y += 13) {
+					caret(8);
+					settle();
+					view.scrollTo(0, end);
+					frame();
+					tap(150, y);
+					assertInTheText();
+					frame();
+					settle();
+					assertInTheText();
+				}
+			}
 		}
+	}
+
+	private void assertInTheText() {
+		int last = view.computeVerticalScrollRange() - view.getHeight();
+		int y = view.getScrollY();
+		assertTrue("at " + y + " of " + last, y >= 0 && y <= last);
 	}
 
 	@Test
 	public void aNewCommentIsRenderedOnceTheCaretLeftAndTheEditRested() {
-		show("float a;\n".repeat(20));
+		show("float a;\n".repeat(60));
+		// Room above, so that line 8 can stay where it is.
+		view.scrollTo(0, (int) view.lineTop(2));
 		document.replace(start(3), start(3), Text.of("/// Words\n"));
 		caret(3);
 		settle();
@@ -894,7 +909,8 @@ public class RenderedDocsTest {
 
 	@Test
 	public void anEditOutsideMovesARenderedCommentAndOneInsideOpensIt() {
-		show(INTRO + "float z;\n" + PART);
+		show(INTRO + "float z;\n" + PART.repeat(9));
+		view.scrollTo(0, (int) view.lineTop(2));
 		caret(13);
 		document.replace(start(13), start(13), Text.of("\n\n"));
 		document.replace(start(5), start(5), Text.of("float b;\n"));
