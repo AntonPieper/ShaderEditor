@@ -1,57 +1,91 @@
-#version 300 es
+#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
-precision highp int;
+#else
+precision mediump float;
+#endif
 
-/// The fingers, remembered. A column a finger; row 0: where it is and where it came
-/// down; row 1: how fast it goes, how long it is down, and how it stands (1 comes,
-/// 2 is down, 3 goes, 0 is not there); row 2: how often it came, tapped and swiped,
-/// so that a file drawn once a second still sees each; row 3: where it was a frame ago.
-#pragma se pass size=10x4
+/// The fingers, remembered: a column a finger, a number a pixel, in three bytes, so
+/// that every phone can keep it. From the bottom: where it is (x, y), where it came
+/// down, where it was a frame ago, how fast it goes, how long it is down, the seconds
+/// since it was heard of; how often it came, tapped and swiped, so that a file drawn
+/// once a second still sees each; and for how many frames it said nothing. The fourth
+/// byte is how it stands: 2 comes, 3 is down, 4 goes, 1 is not there, 0 in a new picture.
+#pragma se pass size=10x14
 #pragma se input self frame=previous
-uniform highp usampler2D before;
+uniform sampler2D before;
 uniform vec2 resolution;
+uniform vec2 screen; // the size of the whole picture
 // What came since this file was drawn last, the oldest first: x, y, 4 * finger + what
 // (0 taken away, 1 comes, 2 is there or moves, 3 goes), seconds since the one before.
 #pragma se input touches
 uniform vec4 touches[32];
 uniform int touchesCount;
-out uvec4 state;
+
+const float ONE = 131072.0; // steps of a place or a time; what is counted has steps of 1
+const float NONE = 8388608.0; // kept for 0, so that a speed may be below
+
+vec4 old(float row) { return texture2D(before, vec2(gl_FragCoord.x / 10.0, (row + 0.5) / 14.0)); }
+float number(float row) {
+	vec4 c = floor(old(row) * 255.0 + 0.5);
+	return c.a > 0.0 ? dot(c.rgb, vec3(65536.0, 256.0, 1.0)) - NONE : 0.0;
+}
+vec2 two(float row) { return vec2(number(row), number(row + 1.0)) / ONE; }
+vec3 bytes(float n) {
+	n = clamp(floor(n + 0.5) + NONE, 0.0, 16777215.0);
+	float r = floor(n / 65536.0), g = floor((n - r * 65536.0) / 256.0);
+	return vec3(r, g, n - r * 65536.0 - g * 256.0) / 255.0;
+}
 
 void main() {
-	ivec2 at = ivec2(gl_FragCoord.xy);
-	vec4 place = uintBitsToFloat(texelFetch(before, ivec2(at.x, 0), 0));
-	vec4 how = uintBitsToFloat(texelFetch(before, ivec2(at.x, 1), 0)); // speed, age, stands
-	uvec4 often = texelFetch(before, ivec2(at.x, 2), 0);
-	if (how.w == 1.0) { how.w = 2.0; } else if (how.w == 3.0) { how.w = 0.0; }
-	vec2 was = place.xy;
-	float since = 0.0; // seconds since this finger was heard of
-	bool moved = false;
-	for (int i = 0; i < touchesCount; ++i) {
+	vec2 at = two(0.0), from = two(2.0), was = at, speed = two(6.0);
+	float age = number(8.0) / ONE, since = number(9.0) / ONE;
+	float came = number(10.0), taps = number(11.0), swipes = number(12.0), quiet = number(13.0) + 1.0;
+	float stands = max(floor(old(0.0).a * 255.0 + 0.5) - 1.0, 0.0); // 1 comes, 2 is down, 3 goes
+	if (stands == 1.0) { stands = 2.0; } else if (stands > 2.5) { stands = 0.0; }
+	vec2 wide = screen / min(screen.x, screen.y); // 1 is the short side
+	for (int i = 0; i < 32; ++i) {
+		if (i >= touchesCount) { break; }
 		vec4 t = touches[i];
-		int what = int(t.z) % 4;
+		float finger = floor(t.z / 4.0), what = t.z - 4.0 * finger;
 		since += t.w;
-		if (int(t.z) / 4 != at.x) { continue; }
+		if (finger != floor(gl_FragCoord.x)) { continue; }
 		vec2 p = t.xy / resolution;
-		if (what == 1) { place = vec4(p, p); how = vec4(0.0, 0.0, 0.0, 1.0); ++often.x; was = p; }
-		else if (what == 2) {
-			if (how.w == 0.0) { place = vec4(p, p); how = vec4(0.0, 0.0, 0.0, 2.0); was = p; }
-			// The speed of the last tenth of a second.
-			float share = 1.0 - exp(-since / 0.03);
-			how.xy = mix(how.xy, (p - place.xy) / max(since, 1.0e-3), share);
-			how.z += since;
-			place.xy = p;
-			moved = true;
-		} else if (what == 3) {
-			how.z += since;
-			place.xy = p;
-			bool far = distance(place.xy * vec2(1.0, 2.0), place.zw * vec2(1.0, 2.0)) > 0.04;
-			if (!far && how.z < 0.3) { ++often.y; }
-			if (far && length(how.xy) > 0.3) { ++often.z; }
-			how.w = 3.0;
-		} else { how = vec4(0.0); }
-		since = 0.0;
+		if (what < 0.5) {
+			stands = age = 0.0;
+			speed = vec2(0.0);
+		} else if (what < 1.5 || (what < 2.5 && stands < 0.5)) {
+			at = from = was = p;
+			speed = vec2(0.0);
+			age = 0.0;
+			stands = what;
+			if (what < 1.5) { ++came; }
+		} else if (stands > 0.5) {
+			age += since;
+			if (what < 2.5) {
+				// The speed of the last tenth of a second.
+				speed = mix(speed, (p - at) / max(since, 1.0e-3), 1.0 - exp(-since / 0.03));
+			} else {
+				if (since > 0.1) { speed = vec2(0.0); } // it lay still
+				bool far = length((p - from) * wide) > 0.04;
+				if (!far && age < 0.3) { ++taps; }
+				if (far && length(speed * wide) > 0.3) { ++swipes; }
+				stands = 3.0;
+			}
+			at = p;
+		}
+		since = quiet = 0.0;
 	}
-	// Android says nothing of a finger that lies still. No timeDelta here: a file that reads it never rests.
-	if (!moved && how.w == 2.0) { how.xy = length(how.xy) < 1.0e-3 ? vec2(0.0) : how.xy * 0.6; }
-	state = at.y == 0 ? floatBitsToUint(place) : at.y == 1 ? floatBitsToUint(how) : at.y == 2 ? often : uvec4(floatBitsToUint(was), 0u, 0u);
+	// Android says nothing of a finger that lies still, and some phones skip a frame or two of
+	// one that moves. No timeDelta here: a file that reads it never rests.
+	quiet = min(quiet, 4.0);
+	if (stands == 2.0 && quiet > 3.0) { speed = length(speed) < 1.0e-3 ? vec2(0.0) : speed * 0.6; }
+	if (stands != 1.0 && stands != 2.0) { since = 0.0; }
+	since = min(since, 60.0);
+	age = min(age, 60.0);
+
+	float row = floor(gl_FragCoord.y);
+	vec2 pair = row < 2.0 ? at : row < 4.0 ? from : row < 6.0 ? was : row < 8.0 ? speed : vec2(age, since);
+	float n = row < 10.0 ? (mod(row, 2.0) < 0.5 ? pair.x : pair.y) * ONE
+		: row < 11.0 ? came : row < 12.0 ? taps : row < 13.0 ? swipes : quiet;
+	gl_FragColor = vec4(bytes(n), (stands + 1.0) / 255.0);
 }

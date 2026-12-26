@@ -44,8 +44,6 @@ public class ExampleCoverageTest {
 		EXEMPT.put("runtime", "new from upstream; a wallpaper example follows separately");
 		EXEMPT.put("screen", "for a smaller pass that must know the whole "
 				+ "picture, which no example has yet");
-		EXEMPT.put("screenTurn", "for turning sensor vectors with the screen, "
-				+ "which no example does by hand yet");
 		EXEMPT.put("wallpaper", "takes the place of canSave with the rewrite "
 				+ "of Zen garden");
 	}

@@ -11,7 +11,8 @@ precision mediump float;
 #pragma se pass size=8x1
 #pragma se input self frame=previous
 uniform sampler2D before;
-// What came since this file was drawn last, the oldest first; w is the seconds since the one before.
+// What came since this file was drawn last, the oldest first; w is the seconds since the one before,
+// 0 for the first and for the first after a pause.
 #pragma se input android.sensor.gyroscope
 uniform vec4 spin[32]; // radians a second; the count is -1 where the phone has no such sensor
 uniform int spinCount;
@@ -54,24 +55,30 @@ void main() {
 	vec4 q = vec4(kept(0.0), kept(1.0), kept(2.0), kept(3.0));
 	vec3 off = vec3(kept(4.0), kept(5.0), kept(6.0)) * FAR;
 	float age = (kept(7.0) + 1.0) * 2.0;
-	// A new picture is black: then these are no quaternion.
-	if (abs(dot(q, q) - 1.0) > 0.1) {
-		// The first reading says where down is and where north is.
+	// Nobody knows how the phone was turned in a gap or a pause.
+	for (int i = 0; i < 32; ++i) { if (i < spinCount && spin[i].w > 0.25) { age = 0.0; } }
+	if (accelerationCount > 0 && acceleration[0].w == 0.0) { age = 0.0; }
+	bool known = abs(dot(q, q) - 1.0) < 0.1; // a new picture is black, and that is no quaternion
+	if (age == 0.0) {
+		// The first reading says where down is and where north is. Until then all stays.
 		vec3 a = vec3(0.0), m = vec3(0.0);
 		for (int i = 0; i < 32; ++i) { if (i < accelerationCount) { a = acceleration[i].xyz; } }
 		for (int i = 0; i < 16; ++i) { if (i < fieldCount) { m = field[i].xyz; } }
-		if (dot(a, a) < 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+		if (dot(a, a) < 1.0) {
+			gl_FragColor = gl_FragCoord.x < 7.0 ? texture2D(before, gl_FragCoord.xy / vec2(8.0, 1.0)) : vec4(0.0, 0.0, 0.0, 1.0);
+			return;
+		}
 		vec3 up = normalize(a), east = cross(m, up);
-		if (dot(east, east) < 1.0) { east = cross(abs(up.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, -1.0), up); }
+		// Without a compass north is where it was, at first where the phone's top points.
+		if (dot(east, east) < 1.0) { east = cross(known ? turned(vec4(-q.xyz, q.w), vec3(0.0, 1.0, 0.0)) : vec3(0.0, 1.0, 0.0), up); }
+		if (dot(east, east) < 0.01) { east = cross(abs(up.z) < 0.9 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0), up); }
 		east = normalize(east);
 		q = standing(east, cross(up, east), up);
-		off = vec3(0.0);
-		age = 0.0;
+		if (!known) { off = vec3(0.0); }
+		age = 0.01;
 	} else {
 		q = normalize(q);
-		// For two seconds it is set right quickly, and nothing is learned of the gyroscope;
-		// again after a gap, as nobody knows what was turned in it.
-		for (int i = 0; i < 32; ++i) { if (i < spinCount && spin[i].w > 0.25) { age = 0.0; } }
+		// For two seconds it is set right quickly, and nothing is learned of the gyroscope.
 		bool bare = spinCount < 0;
 		float soon = max(0.0, 1.0 - age * 0.5) * 4.0 + (bare ? 15.0 : 0.0), learn = age < 2.0 ? 0.0 : LEARN;
 		for (int i = 0; i < 32; ++i) {

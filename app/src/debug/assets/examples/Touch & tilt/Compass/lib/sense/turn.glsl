@@ -1,13 +1,15 @@
-// How the phone is held, from `attitude()` of sense/attitude.glsl: where it
-// points, as a compass, and how steeply the earth's field goes down.
+// How the phone is held: where it points, as a compass, and how steeply the
+// earth's field goes down. It brings attitude.glsl along.
 //
-//   vec3 angles = anglesOf(turnOf(attitude(), 0)); // azimuth, pitch, roll
-// `0` is the screen as the phone holds it naturally, 1 to 3 the quarter turns.
+//   uniform int screenTurn;
+//   vec3 angles = anglesOf(turnOf(attitude(), screenTurn)); // azimuth, pitch, roll
+// So north stays north when the screen turns; with 0 it goes by the phone.
 // dipOf(gravity(), magnetic) is the inclination.
 //
 // MIT licence. Runs in GLSL ES 1.00 and 3.00.
 #ifndef LIB_SENSE_TURN_GLSL
 #define LIB_SENSE_TURN_GLSL
+#include "attitude.glsl"
 
 /// The phone's axes in east, north and up, a column each, turned with the
 /// screen. Without a reading `q` is 0, and so is all of this.

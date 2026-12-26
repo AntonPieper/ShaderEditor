@@ -8,10 +8,10 @@ precision mediump float;
 
 uniform vec2 resolution; // size of the surface in pixels
 uniform vec3 magnetic; // microtesla per axis; 0 without a sensor
+uniform int screenTurn; // quarter turns of the screen, 0 to 3
 
 // The library sense says how the phone is held: attitude() from a pass of
 // its own, and what turns that into angles.
-#include <sense/attitude.glsl>
 #include <sense/turn.glsl>
 
 float line(vec2 p, vec2 a, vec2 b) {
@@ -28,9 +28,9 @@ void main(void) {
 	vec2 meter = p - 0.45 * along - vec2(0.17, 0.0);
 	vec2 dip = p - 0.45 * along + vec2(0.17, 0.0);
 
-	// Azimuth of the phone's top, -pi..pi, 0 facing north, pi/2 east; and how
+	// Azimuth of the screen's top, -pi..pi, 0 facing north, pi/2 east; and how
 	// far the field rises above level, -pi/2..pi/2.
-	float azimuth = anglesOf(turnOf(attitude(), 0)).x;
+	float azimuth = anglesOf(turnOf(attitude(), screenTurn)).x;
 	float inclination = dipOf(gravity(), magnetic);
 
 	// Shape. North lies the azimuth back the other way, so the needle
