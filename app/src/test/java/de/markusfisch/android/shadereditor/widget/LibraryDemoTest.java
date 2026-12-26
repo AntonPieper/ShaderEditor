@@ -8,18 +8,24 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.res.AssetManager;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -28,6 +34,9 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 @RunWith(RobolectricTestRunner.class)
 public class LibraryDemoTest {
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
 	private static final String HEAD = "precision mediump float;\n";
 
 	private static Preparation prepare(ProjectFiles files, String entry) {
@@ -64,6 +73,52 @@ public class LibraryDemoTest {
 			assertTrue(name, new File("src/debug/assets/" +
 					LibraryDemo.DEMOS + "/" + name + "/picture.webp")
 					.length() > 0);
+		}
+	}
+
+	// What one gets who only taps Add: drag does not drag without its pass.
+	@Test
+	public void theTickedFilesOfEveryBundledLibraryMakeAShaderThatRuns()
+			throws Exception {
+		DirectoryProjectFiles bundled = new DirectoryProjectFiles(
+				new File("src/debug/assets/" + LibraryAdding.BUNDLED));
+		for (String name : new File("src/debug/assets/" +
+				LibraryAdding.BUNDLED).list()) {
+			File project = folder.newFolder();
+			File shader = new File(project, "New/main.frag");
+			assertTrue(shader.getParentFile().mkdir());
+			Files.write(shader.toPath(), (HEAD + "void main() {\n" +
+					"\tgl_FragColor = vec4(0.0);\n}\n")
+					.getBytes(StandardCharsets.UTF_8));
+			DirectoryProjectFiles files = new DirectoryProjectFiles(project);
+			ProjectPath main = ProjectPath.of("New/main.frag");
+			LibraryAdding.Source source =
+					LibraryAdding.Source.bundled(bundled, name);
+			LibraryAdding.Look look = LibraryAdding.look(files, main,
+					path -> null, source);
+			List<String> ticked = new ArrayList<>();
+			for (LibraryAdding.Include include : look.files()) {
+				if (LibraryAdding.ticked(name, look.entry(),
+						include.file())) {
+					ticked.add(include.file());
+				}
+			}
+			// The lines, as AddingLibrary writes them for what was added.
+			StringBuilder lines = new StringBuilder(HEAD);
+			for (String include : LibraryAdding.add(files, main,
+					path -> null, source, ticked).includes()) {
+				lines.append(LibraryAdding.isPass(include)
+						? InsertTexture.of("", "New/main.frag",
+								"New/lib/" + include).statement()
+						: "#include <" + include + ">").append('\n');
+			}
+			Files.write(shader.toPath(), lines.append("void main() {\n" +
+					"\tgl_FragColor = vec4(0.0);\n}\n").toString()
+					.getBytes(StandardCharsets.UTF_8));
+			Preparation preparation = prepare(files, "New/main.frag");
+			assertEquals(name, List.of(), preparation.diagnostics());
+			assertEquals(name, name.equals("drag") ? 2 : 1,
+					preparation.plan().passes().size());
 		}
 	}
 

@@ -957,6 +957,15 @@ public final class LibraryAdding {
 				? value : value.substring(0, at);
 	}
 
+	/**
+	 * Whether the sheet of the library name ticks file before its user
+	 * does: the file the include is for, and the ready pass of that name,
+	 * without which the include does nothing.
+	 */
+	public static boolean ticked(String name, String entry, String file) {
+		return file.equals(entry) || file.equals(name + ".frag");
+	}
+
 	// The file an include line is written for: name.glsl, else the first
 	// of the folder's .glsl files.
 	static String entry(String name, Collection<String> files)

@@ -13,5 +13,5 @@ uniform sampler2D self;
 #include <glow/glowing.glsl>
 
 void main(void) {
-	gl_FragColor = glowing(scene, self, 0.45, 0.85, 0.2);
+	gl_FragColor = glowing(scene, self, 0.45, 0.85, 0.45);
 }

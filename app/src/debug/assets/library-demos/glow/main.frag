@@ -15,5 +15,5 @@ uniform vec2 resolution;
 
 void main(void) {
 	vec2 uv = gl_FragCoord.xy / resolution;
-	gl_FragColor = vec4(texture2D(scene, uv).rgb + 5.0 * glowOf(glow, uv), 1.0);
+	gl_FragColor = vec4(texture2D(scene, uv).rgb + 9.0 * glowOf(glow, uv), 1.0);
 }
