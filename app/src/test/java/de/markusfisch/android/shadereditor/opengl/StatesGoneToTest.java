@@ -224,14 +224,13 @@ public class StatesGoneToTest extends StateFixture {
 		// What that run still writes is written before it is cleared.
 		run.keep.settle();
 		TestStores.clear(folder.getRoot(), MAIN);
-		run = new Run(new Keep(storage()));
-		start(sim(KEEP));
-		assertTexels("rgba8", new float[first.length], shown());
-
+		// Nothing runs the new shader before its state is there: a run would
+		// write a state of its own, sooner or later.
 		var taken = arrive(sent, true);
 		assertEquals(1, taken.number());
+		run = new Run(new Keep(storage()));
 		run.keep.forget();
-		redraw();
+		again(sim(KEEP));
 		assertTexels("rgba8", first, shown());
 	}
 
