@@ -27,7 +27,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 ## 2. Structure
 
-**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: section headings, and learning order instead of alphabetical order. The examples' `README.md` has six, and the drawer shows them:
+**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: section headings, and learning order instead of alphabetical order. The examples' `README.md` has six, and the files lie in a folder each; the drawer shows one line of words over all of them instead (NAVIGATION 6.2.2):
 
 1. **First steps**: coordinates, time, touch, a texture, a graph, GLSL ES 3.00.
 2. **Wallpapers**: finished pieces, each cheap in its own way.
@@ -38,7 +38,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 The classic "Load sample" list keeps its own headings.
 
-No tabs or difficulty levels; a list of this length does not need them. The drawer's search finds examples by tags: each `main.frag` has one line of `#words` in a doc comment (NAVIGATION 6.7.1), which adds to what its code says, and the six folders' names go on being found. The description line is written as "do this, see that" ("Tilt the phone; the ball rolls downhill"), so it is also the instruction for a by-eye check.
+No tabs or difficulty levels; a list of this length does not need them. The drawer's search finds examples by tags: each `main.frag` has one line of `#words` in a doc comment (NAVIGATION 6.7.1), which adds to what its code says, the six folders' names go on being found, and an older link or place in one still leads there. The description line is written as "do this, see that" ("Tilt the phone; the ball rolls downhill"), so it is also the instruction for a by-eye check.
 
 **Today (database shaders).** Unchanged: a tap inserts a copy. Its known flaw, that browsing five samples leaves five shaders in the list, is not worth fixing in code that project mode replaces.
 

@@ -1,6 +1,6 @@
 # Beispiele
 
-Shader zum Anschauen und zum Lernen. Sie liegen in sechs Ordnern; öffne eine Datei und sieh nach, wie sie gemacht ist.
+Shader zum Anschauen und zum Lernen. Öffne eine Datei und sieh nach, wie sie gemacht ist.
 
 - [Hintergründe](Wallpapers/) Shader für die Startseite
 - [Tippen & Neigen](Touch%20%26%20tilt/) Was Bildschirm und Sensoren können

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
@@ -38,6 +39,8 @@ import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.WordLine;
+import de.markusfisch.android.shadereditor.navigation.TagWords;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -100,6 +103,7 @@ final class FolderBrowser {
 
 	private static final String LEVEL = "level";
 	private static final String SCROLL = "scroll";
+	private static final String LINES = "navigationWords";
 	private static final String SHOWN = "shown_of_all";
 	private static final long SLIDE_MILLIS = 200;
 
@@ -120,6 +124,8 @@ final class FolderBrowser {
 	private final FolderSource.Opener opener;
 	private final Host host;
 	private final Breadcrumbs path;
+	// Where the line of words of each level was scrolled to.
+	private final Bundle lines = new Bundle();
 	private final View readOnly;
 	private final TextView subtitle;
 	private final TextView lineAction;
@@ -275,6 +281,7 @@ final class FolderBrowser {
 	void save(@NonNull Bundle state) {
 		state.putString(LEVEL, level.name());
 		state.putParcelable(SCROLL, scroll());
+		state.putBundle(LINES, lines);
 		state.putInt(SHOWN, folder != null ? folder.shownOfAll()
 				: restoredShown);
 		if (search != null) {
@@ -300,6 +307,10 @@ final class FolderBrowser {
 		if (restored != null) {
 			level = restored;
 			this.restored = true;
+			Bundle kept = state.getBundle(LINES);
+			if (kept != null) {
+				lines.putAll(kept);
+			}
 			restoredShown = state.getInt(SHOWN);
 			pendingScroll = BundleCompat.getParcelable(state, SCROLL,
 					Parcelable.class);
@@ -480,9 +491,7 @@ final class FolderBrowser {
 				search.query(), rows(), level, mounts(), at) : null;
 		if (Others.id(row.key()) != null) {
 			Level root = storageRoot.mounts().get(0).enters().up();
-			go(others != null
-					? others.levelOf(root, Others.id(row.key()))
-					: root);
+			go(others != null ? others.levelOf(root) : root);
 			host.onTap(new Item(null, row, false, row.marks(),
 					Tap.of(row.kind(), false)));
 			return;
@@ -766,6 +775,14 @@ final class FolderBrowser {
 						: (Explore.COMMUNITY + "/" + Explore.KEPT).equals(path)
 						? R.string.nav_kept
 						: 0;
+				String below = Explore.below(path);
+				if (WordLine.isLevel(below)) {
+					List<String> chosen = WordLine.chosen(below);
+					crumbs.set(i, new Crumb(TagWords.name(
+							chosen.get(chosen.size() - 1),
+							TagWords.language(Locale.getDefault())),
+							crumb.level()));
+				}
 				if (name != 0) {
 					crumbs.set(i, new Crumb(context.getString(name),
 							crumb.level()));
@@ -968,6 +985,7 @@ final class FolderBrowser {
 						? View.VISIBLE
 						: hasLine ? View.INVISIBLE : View.GONE);
 		adapter(list).setOf(Arrays.asList(folder, level));
+		adapter(list).setLinePlaces(lines, level.name());
 		adapter(list).setQuery(finding ? search.query() : null);
 		adapter(list).setPlaceComes(pendingScroll != null);
 		boolean tiles = host.showsPictures();
@@ -1028,7 +1046,19 @@ final class FolderBrowser {
 					public void onTap(@NonNull Item item) {
 						forgetTap();
 						switch (item.tap()) {
-							case ENTER -> enter(item.row());
+							case ENTER -> {
+								// A word of the empty search leads
+								// nowhere: it is typed.
+								if (finding && item.row().enters() == null) {
+									search.type(item.row());
+								} else {
+									if (WordLine.isWord(item.row())) {
+										list.announceForAccessibility(
+												item.row().name());
+									}
+									enter(item.row());
+								}
+							}
 							case MORE -> {
 								if (finding) {
 									search.more(item.row().key());
