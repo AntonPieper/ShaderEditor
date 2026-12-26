@@ -22,9 +22,8 @@ import de.markusfisch.android.shadereditor.project.Said;
 // once they are there, it lays them down as bytes. Before a block the sound
 // takes the newest bytes into textures of its own.
 //
-// Bytes and not shared textures: contexts that share also share locks of the
-// driver and the order of the GPU's work, and a slow picture then held up
-// the sound (ENGINE.md).
+// Bytes and not shared textures: with contexts that share, a slow picture
+// held up the sound, and the sound the picture (ENGINE.md).
 //
 // The lock is held for who has which bytes and never over a GL call or a
 // copy.
