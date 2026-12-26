@@ -17,6 +17,7 @@ import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -39,6 +40,10 @@ public class SoundInputTest {
 		final BlockingQueue<short[]> blocks = new LinkedBlockingQueue<>();
 		final Semaphore reading = new Semaphore(0);
 		int opened;
+		boolean allowed = true;
+		final List<String> asked = new ArrayList<>();
+		// What the last question was given for its answer.
+		Runnable granted;
 		// What playback() gives; null on a host that has none.
 		Microphone played;
 
@@ -68,7 +73,17 @@ public class SoundInputTest {
 		@Override
 		public boolean onPermissionNeeded(@NonNull String permission,
 				@NonNull Runnable granted, @NonNull Runnable denied) {
-			return false;
+			asked.add("microphone");
+			this.granted = granted;
+			return true;
+		}
+
+		@Override
+		public boolean onPlaybackPermissionNeeded(@NonNull Runnable granted,
+				@NonNull Runnable denied) {
+			asked.add("playback");
+			this.granted = granted;
+			return true;
 		}
 
 		@Override
@@ -83,7 +98,7 @@ public class SoundInputTest {
 
 		@Override
 		public boolean allowed() {
-			return true;
+			return allowed;
 		}
 
 		@Nullable
@@ -292,6 +307,26 @@ public class SoundInputTest {
 		mic.played.reading.acquire();
 		assertEquals(1, mic.opened);
 		assertEquals(1, mic.played.opened);
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	// Android tells only the last that asked.
+	@Test
+	public void oneAnswerStartsTheMicrophoneAndPlayback() throws Exception {
+		var mic = new Microphone();
+		mic.played = new Microphone();
+		mic.allowed = mic.played.allowed = false;
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS, lines(
+				"#pragma se input playback",
+				"uniform highp sampler2D music;",
+				"uniform float micAmplitude;", MAIN));
+		assertEquals(List.of("microphone", "playback"), mic.asked);
+		mic.allowed = mic.played.allowed = true;
+		mic.granted.run();
+		engine.sources.update(0);
+		mic.reading.acquire();
+		mic.played.reading.acquire();
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
 		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
 	}

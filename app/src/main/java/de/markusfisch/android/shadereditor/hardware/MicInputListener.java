@@ -124,7 +124,7 @@ public class MicInputListener extends AbstractListener {
 		return reading;
 	}
 
-	// Whether the newest try to open it got nothing.
+	// Whether the newest try to open it got nothing, or its read failed.
 	public boolean failedToOpen() {
 		return failed;
 	}
@@ -169,6 +169,7 @@ public class MicInputListener extends AbstractListener {
 			while (on) {
 				int read = recorder.read(block, BLOCK);
 				if (read < 0) {
+					failed = on;
 					break;
 				}
 				if (read > 0 && on) {

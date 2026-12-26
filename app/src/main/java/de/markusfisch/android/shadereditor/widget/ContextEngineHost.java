@@ -110,7 +110,8 @@ final class ContextEngineHost implements EngineHost {
 				ask.run();
 			} else if (!explained) {
 				explained = true;
-				explain(activity, ask, denied);
+				explain(activity, ask, () ->
+						refused(activity, permission, granted, denied));
 			} else {
 				refused(activity, permission, granted, denied);
 			}

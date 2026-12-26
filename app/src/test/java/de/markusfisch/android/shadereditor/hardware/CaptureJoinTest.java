@@ -100,7 +100,7 @@ public class CaptureJoinTest {
 		};
 		// 1000 samples a second, and 100 ms from one capture to the next.
 		var time = new long[1];
-		var recorder = PlaybackCapture.recorder(tap,
+		var recorder = PlaybackCapture.recorder(() -> tap,
 				() -> time[0] += 100_000_000L);
 		var block = new short[200];
 		assertEquals(200, recorder.read(block, 200));
@@ -110,7 +110,10 @@ public class CaptureJoinTest {
 		end[0] = 1100;
 		assertEquals(100, recorder.read(block, 200));
 		assertEquals(((stream[1000] & 0xff) - 128) << 8, block[0]);
+		// A failure after samples opens another, one before any ends it.
 		end[0] = 1300;
+		assertEquals(0, recorder.read(block, 200));
+		assertEquals(true, tap.released);
 		assertEquals(-1, recorder.read(block, 200));
 		recorder.stop();
 		assertEquals(true, tap.released);

@@ -11,7 +11,9 @@ it: it is never saved or sent anywhere.
 
 A shader can also read what your phone plays (`#pragma se input playback`),
 all apps together. Android allows that only with the microphone permission;
-the app says so before it asks, and the microphone is not used. It is read
+the app says so before it asks, and such a shader does not use the
+microphone. It is one permission for both: once you gave it, a shader that
+listens to the microphone does not ask again. What the phone plays is read
 only while such a shader is shown and the picture is not paused, stays in
 memory for the picture, and is never saved or sent anywhere.
 

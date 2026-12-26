@@ -143,8 +143,6 @@ final class ActiveBuiltins {
 		this.sources = sources;
 		this.outputs = outputs;
 		var keys = new LinkedHashSet<UniformSource.Key<?>>();
-		// Read by an input, not by a uniform of the table.
-		keys.addAll(inputs);
 		var active = new ArrayList<List<Slot>>();
 		for (var uniforms : reflected) {
 			var program = new ArrayList<Slot>();
@@ -166,6 +164,10 @@ final class ActiveBuiltins {
 				}
 			}
 		}
+		// Read by an input, not by a uniform of the table. Last, so that a
+		// shader that also reads micAmplitude asks for the microphone as
+		// one that uses it, before it asks for what the phone plays.
+		keys.addAll(inputs);
 		// Runs what these shaders read and stops what they do not.
 		sources.run(keys);
 		slots = new Slot[active.size()][];

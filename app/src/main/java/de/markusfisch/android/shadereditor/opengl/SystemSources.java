@@ -303,11 +303,11 @@ final class SystemSources {
 			this.listener = listener;
 			sources.listening(listener);
 			if (!listener.register() && !(playback
-					? host.onPlaybackPermissionNeeded(listener::register,
+					? host.onPlaybackPermissionNeeded(sources::allowed,
 							() -> denied = true)
 					: host.onPermissionNeeded(
 							android.Manifest.permission.RECORD_AUDIO,
-							listener::register, () -> denied = true))) {
+							sources::allowed, () -> denied = true))) {
 				sources.warn(ask());
 			}
 			if (!playback && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

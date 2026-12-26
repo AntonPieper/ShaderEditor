@@ -8,6 +8,9 @@ import android.media.audiofx.Visualizer;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.util.Supplier;
+
+import java.util.Arrays;
 
 // What the phone plays, as the samples of a microphone: Android's
 // Visualizer on the output mix, all apps together and this one too, mono,
@@ -53,8 +56,8 @@ public final class PlaybackCapture implements MicInputListener.Opener {
 	@Nullable
 	@Override
 	public MicInputListener.Recorder open() {
-		var tap = tap(Visualizer.SCALING_MODE_AS_PLAYED);
-		return tap == null ? null : recorder(tap, System::nanoTime);
+		return recorder(() -> tap(Visualizer.SCALING_MODE_AS_PLAYED),
+				System::nanoTime);
 	}
 
 	@Override
@@ -67,7 +70,8 @@ public final class PlaybackCapture implements MicInputListener.Opener {
 		return MicInputListener.BLOCK;
 	}
 
-	// scaling only holds where no other capture of this app is open.
+	// All apps share the one effect of the output mix: its newest holder
+	// controls it, scaling included, and is the only one that can read it.
 	@Nullable
 	public static Tap tap(int scaling) {
 		Visualizer visualizer;
@@ -79,9 +83,9 @@ public final class PlaybackCapture implements MicInputListener.Opener {
 		try {
 			if (!visualizer.getEnabled()) {
 				visualizer.setCaptureSize(Visualizer.getCaptureSizeRange()[1]);
-				visualizer.setScalingMode(scaling);
 				visualizer.setEnabled(true);
 			}
+			visualizer.setScalingMode(scaling);
 			if (!visualizer.getEnabled()) {
 				visualizer.release();
 				return null;
@@ -100,18 +104,28 @@ public final class PlaybackCapture implements MicInputListener.Opener {
 					return mix;
 				}
 
+				// Silence while a newer holder has the effect.
 				@Override
 				public boolean capture(@NonNull byte[] window) {
 					try {
-						return visualizer.getWaveForm(window)
-								== Visualizer.SUCCESS;
+						if (!visualizer.getEnabled()) {
+							// The newer holder turned it off, which this
+							// object does not know: on alone does nothing.
+							visualizer.setEnabled(false);
+							visualizer.setEnabled(true);
+						}
+						int status = visualizer.getWaveForm(window);
+						if (status == Visualizer.ERROR_INVALID_OPERATION) {
+							Arrays.fill(window, (byte) 128);
+							return true;
+						}
+						return status == Visualizer.SUCCESS;
 					} catch (IllegalStateException e) {
 						return false;
 					}
 				}
 
-				// Not disabled first: another capture of this app may
-				// hold the same effect.
+				// Not disabled first: another holder may read it next.
 				@Override
 				public void release() {
 					visualizer.release();
@@ -127,46 +141,84 @@ public final class PlaybackCapture implements MicInputListener.Opener {
 		long nanoTime();
 	}
 
-	// Gives the samples each window adds, at most count at a time.
-	@NonNull
-	static MicInputListener.Recorder recorder(@NonNull Tap tap,
+	// Gives the samples each window adds, at most count at a time. A tap
+	// that fails after it gave something, as when Android's audio service
+	// starts again, is replaced. Null if there is none.
+	@Nullable
+	static MicInputListener.Recorder recorder(@NonNull Supplier<Tap> taps,
 			@NonNull Clock clock) {
-		var window = new byte[tap.size()];
-		var join = new CaptureJoin(window.length);
-		return new MicInputListener.Recorder() {
-			private long last = clock.nanoTime();
-			// Where the samples not given out yet begin.
-			private int next = window.length;
+		var first = taps.get();
+		return first == null ? null : new Joined(taps, first, clock);
+	}
 
-			@Override
-			public int read(@NonNull short[] block, int count) {
-				if (next == window.length) {
-					try {
-						Thread.sleep(POLL_MILLIS);
-					} catch (InterruptedException e) {
-						return -1;
-					}
-					if (!tap.capture(window)) {
-						return -1;
-					}
-					long now = clock.nanoTime();
-					int expected = (int) Math.min(window.length,
-							(now - last) * tap.rate() / 1_000_000_000L);
-					last = now;
-					next = window.length - join.add(window, expected);
-				}
-				int n = Math.min(count, window.length - next);
-				for (int i = 0; i < n; ++i) {
-					block[i] = (short) (((window[next + i] & 0xff) - 128) << 8);
-				}
-				next += n;
-				return n;
-			}
+	private static final class Joined implements MicInputListener.Recorder {
+		private final Supplier<Tap> taps;
+		private final Clock clock;
+		private Tap tap;
+		private byte[] window;
+		private CaptureJoin join;
+		// Where the samples not given out yet begin.
+		private int next;
+		private long last;
+		private boolean gave;
 
-			@Override
-			public void stop() {
-				tap.release();
+		Joined(Supplier<Tap> taps, Tap first, Clock clock) {
+			this.taps = taps;
+			this.clock = clock;
+			use(first);
+		}
+
+		private void use(Tap tap) {
+			this.tap = tap;
+			window = new byte[tap.size()];
+			join = new CaptureJoin(window.length);
+			next = window.length;
+			last = clock.nanoTime();
+			gave = false;
+		}
+
+		@Override
+		public int read(@NonNull short[] block, int count) {
+			if (next == window.length) {
+				try {
+					Thread.sleep(POLL_MILLIS);
+				} catch (InterruptedException e) {
+					return -1;
+				}
+				if (!tap.capture(window)) {
+					return replace() ? 0 : -1;
+				}
+				gave = true;
+				long now = clock.nanoTime();
+				int expected = (int) Math.min(window.length,
+						(now - last) * tap.rate() / 1_000_000_000L);
+				last = now;
+				next = window.length - join.add(window, expected);
 			}
-		};
+			int n = Math.min(count, window.length - next);
+			for (int i = 0; i < n; ++i) {
+				block[i] = (short) (((window[next + i] & 0xff) - 128) << 8);
+			}
+			next += n;
+			return n;
+		}
+
+		private boolean replace() {
+			if (!gave) {
+				return false;
+			}
+			tap.release();
+			var other = taps.get();
+			if (other == null) {
+				return false;
+			}
+			use(other);
+			return true;
+		}
+
+		@Override
+		public void stop() {
+			tap.release();
+		}
 	}
 }
