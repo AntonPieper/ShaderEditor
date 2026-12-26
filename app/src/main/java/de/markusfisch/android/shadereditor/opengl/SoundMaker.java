@@ -33,7 +33,8 @@ final class SoundMaker {
 			"cameraAddent");
 	private static final Set<String> AHEAD = Set.of("soundSample",
 			"soundRate", "time", "runtime", "second", "subsecond", "ftime",
-			"frame", "timeDelta", "frameRate", "resolution", "startRandom");
+			"frame", "timeDelta", "frameRate", "resolution", "startRandom",
+			"wallpaper");
 	private static final int BLOCK = SoundPlayer.BLOCK;
 
 	// shader draws the sound; sound has the line that names it.
@@ -459,6 +460,9 @@ final class SoundMaker {
 
 	private static boolean isAhead(@NonNull PlanRuntime build) {
 		var pass = build.passes().get(0);
+		if (pass.table != UniformTable.BUILTINS) {
+			return false;
+		}
 		for (var builtin : UniformTable.BUILTINS) {
 			if (pass.uniforms.containsKey(builtin.getName()) &&
 					!AHEAD.contains(builtin.getName())) {

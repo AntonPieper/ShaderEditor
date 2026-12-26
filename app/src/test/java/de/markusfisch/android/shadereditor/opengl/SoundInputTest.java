@@ -311,6 +311,33 @@ public class SoundInputTest {
 		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
 	}
 
+	// The compiler leaves out what the constant of a choice says no to: that
+	// source stays shut, and nobody is told that a line was forgotten.
+	@Test
+	public void onlyTheChosenSourceIsOpened() throws Exception {
+		var mic = new Microphone();
+		mic.played = new Microphone();
+		var device = new FakeGlDevice();
+		device.droppedUniform = "music";
+		var engine = engine(mic, device, HALF_FLOATS, lines(
+				"#version 300 es",
+				"precision highp float;",
+				"const bool ROOM = true;",
+				"#pragma se input microphone",
+				"uniform highp sampler2D room;",
+				"#pragma se input playback",
+				"uniform highp sampler2D music;",
+				"out vec4 c;",
+				"void main() { c = ROOM ? texture(room, vec2(0.0)) " +
+						": texture(music, vec2(0.0)); }"));
+		engine.draw(0);
+		mic.reading.acquire();
+		assertEquals(1, mic.opened);
+		assertEquals(0, mic.played.opened);
+		assertEquals(List.of(), engine.diagnostics);
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
 	// Android tells only the last that asked.
 	@Test
 	public void oneAnswerStartsTheMicrophoneAndPlayback() throws Exception {

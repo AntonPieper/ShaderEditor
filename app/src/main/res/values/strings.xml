@@ -180,6 +180,9 @@
 	<string name="daytime">Hour, minute and seconds</string>
 	<string name="start_random">Random value from 0.0 to 1.0, initialized at load</string>
 	<string name="can_save">Whether this screen saves and opens states: 1 or 0</string>
+	<string name="screen_in_pixels">Size of the whole picture in pixels, also in a smaller pass</string>
+	<string name="screen_turn">How the screen is turned: 0 to 3 quarter turns</string>
+	<string name="is_wallpaper">Whether the shader runs as a live wallpaper: 1 or 0</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>
 	<string name="sound_sample">In a sound the first sample of the block drawn, in a picture the one heard now</string>
@@ -467,6 +470,7 @@
 	<string name="nav_reading">Reading this folder…</string>
 	<string name="nav_search_close">Close search</string>
 	<string name="nav_search_folders">Folders</string>
+	<string name="nav_words">Words</string>
 	<string name="nav_searching">Still searching…</string>
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">Nothing here matches “%1$s”</string>
@@ -676,6 +680,7 @@
 	<string name="docs_microphone_kind">Source of an input</string>
 	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
 	<string name="docs_playback">The newest 2048 samples of what the phone plays, from all apps, as one row, the newest at the right, from -1 to 1, in red and green alike. Android asks for the microphone permission; the microphone is not used and nothing is recorded.</string>
+	<string name="docs_touches">The touches since this file was drawn last, the newest last: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. A sensor\'s Android type, such as android.sensor.gyroscope, gives x, y, z instead. A count of -1 means the device has none.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>
 	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
 	<string name="docs_previous_kind">Which picture an input reads</string>
@@ -793,12 +798,14 @@
 	<string name="vertex_behind">%1$s with w ≤ 0</string>
 	<string name="vertex_depth">%1$s with |z| &gt; w</string>
 	<string name="vertex_outside">%1$s outside the picture</string>
+	<string name="vertex_inside">All inside the picture</string>
 	<string name="vertex_one_place">All in one place</string>
 	<string name="vertex_captured">Only the first %1$s of %2$s vertices are looked at</string>
 	<string name="vertex_hidden">Not shown: %1$s</string>
 	<string name="vertex_refused">This device cannot look at this vertex shader</string>
 	<string name="vertex_previous">Previous %1$s</string>
 	<string name="vertex_next">Next %1$s</string>
+	<string name="vertex_tap">Tap a point in the picture</string>
 	<string name="vertex_mesh">Mesh of %1$s</string>
 	<string name="passes_outputs">Outputs</string>
 	<string name="passes_error_line">error in line %1$d</string>
@@ -836,7 +843,7 @@
 	<string name="playback_why">This shader shows what your phone plays. Android asks for the microphone for that; the microphone is not used and nothing is recorded.</string>
 	<string name="passes_sound">Sound</string>
 	<string name="microphone_notes">Notes</string>
-	<string name="microphone_notes_rationale">How loud each note is, low to high, from a pass of its own</string>
+	<string name="microphone_notes_rationale">How loud each note is, low to high, from the library spectrum</string>
 	<string name="microphone_samples">Samples</string>
 	<string name="microphone_samples_rationale">The newest 2048 samples of the sound, as they are</string>
 	<string name="passes_read_by">Read by</string>
@@ -1572,7 +1579,12 @@
 	<string name="said_no_command">#pragma se needs a command, write #pragma se input, pass, output, loop, control, draw, sound or ask</string>
 	<string name="said_unknown_command">Unknown command se %1$s, only #pragma se input, pass, output, loop, control, draw, sound and ask exist</string>
 	<string name="said_path_unclosed">Path has no closing quote</string>
-	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s and %5$s; write a file in quotes, \"%1$s\"</string>
+	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s, %5$s and %6$s, or a sensor\'s type such as android.sensor.gyroscope; write a file in quotes, \"%1$s\"</string>
+	<string name="said_axes">axes=%1$s: write two of %2$s</string>
+	<string name="said_write_as_vec4">write it as: uniform vec4 name[32];</string>
+	<string name="said_asks_vec4">#pragma se input %1$s needs a uniform vec4 on the next line, not \'%2$s\'</string>
+	<string name="said_builtin_name">%1$s is the name of a built-in uniform, give this one another name</string>
+	<string name="said_no_sensor">No sensor %1$s here: %2$s is -1</string>
 	<string name="said_one_row">%1$s= does not apply to the %2$s, whose samples are one row in this frame; remove it</string>
 	<string name="said_filter_both">filter sets min and mag together, write either filter=... or min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input needs a path or an option, for example #pragma se input \"assets/noise.png\"</string>
@@ -1626,9 +1638,9 @@
 	<string name="said_write_path">Invalid path %1$s, write it in double quotes such as \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se cannot be continued with \\, write the host directive on one line</string>
 	<string name="said_no_block_comment">Block comments are not allowed on a line with a host directive, use a trailing // comment</string>
-	<string name="said_not_in_include">Host directives are not allowed in included files (included from %1$s), write them in the shader that includes this file and pass samplers as parameters</string>
+	<string name="said_not_in_include">Of the host directives only se input and se control are allowed in included files (included from %1$s), write this one in the shader that includes this file</string>
 	<string name="said_not_in_conditional">Host directives are not allowed inside #if, #ifdef or #ifndef, move it outside the conditional block%1$s</string>
-	<string name="said_or_control_guard">\u0020(a control may stand in the guard of an included file)</string>
+	<string name="said_or_guard">\u0020(an input or a control may stand in the guard of an included file)</string>
 	<string name="said_or_above_out">\u0020or right above its out variable</string>
 	<string name="said_not_ascii">Character %1$s (U+%2$s) outside a comment is read as a space: shader compilers read only ASCII code; replace it</string>
 	<string name="said_not_ascii_joined">Character %1$s (U+%2$s) outside a comment is left out, so that the line goes on behind its backslash: shader compilers read only ASCII code; replace it</string>
@@ -1823,4 +1835,14 @@
 	<string name="write_code">Code</string>
 	<string name="description_beside">The description was changed meanwhile. Yours was added above it.</string>
 	<string name="readme_beside">The README was changed meanwhile. Your text was added at its end.</string>
+	<string name="value">Value</string>
+	<string name="value_none">%1$s has no value here</string>
+	<string name="value_not_reached">%1$s: not reached for this vertex</string>
+	<string name="value_not_reached_pixel">%1$s: not reached for this pixel, or the pixel is discarded</string>
+	<string name="value_last">The last of %1$s times</string>
+	<string name="value_pixel">Pixel %1$s, %2$s from the bottom left</string>
+	<string name="value_old">Values need #version 300 es</string>
+	<string name="value_all">All vertices: %1$s</string>
+	<string name="value_range">%1$s to %2$s</string>
+	<string name="a11y_value_of">Value of %1$s</string>
 </resources>

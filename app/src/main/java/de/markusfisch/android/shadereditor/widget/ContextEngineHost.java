@@ -5,6 +5,8 @@ import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.service.wallpaper.WallpaperService;
 import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
@@ -263,6 +265,12 @@ final class ContextEngineHost implements EngineHost {
 		return windowManager != null
 				? windowManager.getDefaultDisplay().getRotation()
 				: 0;
+	}
+
+	@Override
+	public boolean isWallpaper() {
+		return context instanceof ContextWrapper wrapper &&
+				wrapper.getBaseContext() instanceof WallpaperService;
 	}
 
 	@Override

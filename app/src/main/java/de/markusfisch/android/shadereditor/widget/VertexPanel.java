@@ -52,6 +52,8 @@ public final class VertexPanel extends LinearLayout {
 	private final FlowLayout facts;
 	private final LinearLayout ids;
 	private final LinearLayout values;
+	// How to choose, while none is chosen.
+	private final TextView tap;
 	// One for each count and each note, there all the time: a button under a
 	// finger or a reader stays the same while the counts of a running picture
 	// change.
@@ -90,6 +92,13 @@ public final class VertexPanel extends LinearLayout {
 		ids.setPadding(dp(10), 0, dp(10), 0);
 		addView(ids, new LayoutParams(LayoutParams.MATCH_PARENT,
 				LayoutParams.WRAP_CONTENT));
+		tap = text(context.getString(R.string.vertex_tap), com.google.android
+				.material.R.attr.textAppearanceBodyMedium, com.google.android
+				.material.R.attr.colorOnSurfaceVariant);
+		tap.setPadding(dp(16), dp(4), dp(16), dp(4));
+		tap.setVisibility(GONE);
+		addView(tap, new LayoutParams(LayoutParams.MATCH_PARENT,
+				LayoutParams.WRAP_CONTENT));
 		values = new LinearLayout(context);
 		values.setOrientation(VERTICAL);
 		values.setPadding(dp(16), dp(4), dp(16), dp(4));
@@ -108,6 +117,7 @@ public final class VertexPanel extends LinearLayout {
 		say(null);
 		ids.removeAllViews();
 		values.removeAllViews();
+		tap.setVisibility(GONE);
 	}
 
 	/** Say found, and of chosen (-1 for none) what it has. */
@@ -118,6 +128,7 @@ public final class VertexPanel extends LinearLayout {
 		this.found = found;
 		this.chosen = chosen;
 		renderIds(found);
+		tap.setVisibility(chosen < 0 && numbers > 0 ? VISIBLE : GONE);
 		// Until the engine answers, those of the one before stay.
 		if (said != null || chosen < 0) {
 			renderValues(said);
@@ -131,6 +142,16 @@ public final class VertexPanel extends LinearLayout {
 		for (int kind = 0; kind < of.length; ++kind) {
 			say(counts[kind], of[kind] == 0 ? null : getContext().getString(
 					COUNTS[kind], count(of[kind])));
+		}
+		// The line of those outside stays at 0: without it all below would
+		// jump, and a screen reader on it would lose its place.
+		if (found != null && !found.refused() && found.captured() > 0) {
+			say(counts[OUTSIDE], found.nan() == 0 && found.behind() == 0 &&
+					found.depth() == 0 && found.outside() == 0
+					? getContext().getString(R.string.vertex_inside)
+					: getContext().getString(COUNTS[OUTSIDE],
+					count(found.outside())));
+			counts[OUTSIDE].setClickable(found.outside() > 0);
 		}
 		say(counts[ONE_PLACE], found == null || !found.onePlace() ? null
 				: getContext().getString(COUNTS[ONE_PLACE]));
@@ -197,7 +218,8 @@ public final class VertexPanel extends LinearLayout {
 		for (int i = 0; i < ids.getChildCount(); ++i) {
 			var number = (TextView) ids.getChildAt(i)
 					.findViewById(R.id.vertex_number);
-			String said = chosen < 0 ? "\u2013"
+			// Empty, and as high, while none is chosen.
+			String said = chosen < 0 ? ""
 					: String.valueOf(i == 0 ? chosen % n : chosen / n);
 			if (!said.contentEquals(number.getText())) {
 				number.setText(said);
@@ -360,7 +382,7 @@ public final class VertexPanel extends LinearLayout {
 	// As short as tells it: whole numbers without a point, all that an int
 	// or uint can be, else about four figures.
 	@NonNull
-	static String number(double value) {
+	public static String number(double value) {
 		String said;
 		double size = Math.abs(value);
 		if (Double.isNaN(value)) {

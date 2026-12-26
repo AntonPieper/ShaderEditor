@@ -332,9 +332,9 @@ final class MergeSheet {
 		// Somebody's work, which nothing else has.
 		MaterialAlertDialogBuilder ask =
 				new MaterialAlertDialogBuilder(git.activity)
-						.setTitle(git.activity.getString(
-								R.string.git_overwrite_ask, conflict.path()))
-						.setMessage(R.string.git_overwrite_what)
+						.setTitle(R.string.git_overwrite_ask)
+						.setMessage(git.activity.getString(
+								R.string.git_overwrite_what, conflict.path()))
 						.setNegativeButton(android.R.string.cancel, null)
 						.setPositiveButton((there
 								? conflict.there()

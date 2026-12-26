@@ -48,6 +48,10 @@ public class VertexViewTest {
 			public void pickVertex(float x, float y, float radiusX,
 					float radiusY) {
 			}
+
+			@Override
+			public void canFit(boolean can) {
+			}
 		});
 		view.measure(View.MeasureSpec.makeMeasureSpec(400,
 				View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(

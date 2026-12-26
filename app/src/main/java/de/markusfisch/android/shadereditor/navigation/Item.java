@@ -16,10 +16,18 @@ import java.util.Set;
  * @param link    what stands at the end of a heading to go on, or null;
  *                a row has that of the section it stands in, so that it
  *                is known to be one of Recent whatever its picture is
+ * @param batch   see {@link Listing.Section}
  */
 public record Item(String heading, int count, boolean ordered, Row row,
 		boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap,
-		String link) {
+		String link, int batch) {
+	public Item(String heading, int count, boolean ordered, Row row,
+			boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap,
+			String link) {
+		this(heading, count, ordered, row, tile, selected, marks, tap, link,
+				0);
+	}
+
 	public Item(String heading, int count, boolean ordered, Row row,
 			boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap) {
 		this(heading, count, ordered, row, tile, selected, marks, tap, null);
@@ -33,7 +41,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 	/** The same line for row, which is the same file. */
 	Item with(Row row) {
 		return new Item(heading, count, ordered, row, tile, selected, marks,
-				tap, link);
+				tap, link, batch);
 	}
 
 	/** The same without its pictures: whether two differ in more. */
@@ -136,7 +144,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 						// One has no order.
 						section.ordered() && section.count() != 1, null,
 						false, false, EnumSet.noneOf(Row.Mark.class),
-						Tap.NOTHING, section.link()));
+						Tap.NOTHING, section.link(), section.batch()));
 			}
 			for (Row row : section.rows()) {
 				// A row of a folder opened before is its file, wherever
@@ -154,8 +162,9 @@ public record Item(String heading, int count, boolean ordered, Row row,
 				items.add(new Item(null, -1, false, row,
 						!section.listed() && Tiles.is(row),
 						place.equals(open) || holds(row, open), marks,
+						WordLine.isLine(row) ? Tap.NOTHING
 						// A folder that leads nowhere yet says why.
-						row.kind() == Row.Kind.FOLDER && row.enters() == null
+						: row.kind() == Row.Kind.FOLDER && row.enters() == null
 								? Tap.SAY_WHY
 								// Where a shader will stand, not read yet.
 								: row.kind() == Row.Kind.SHADER &&
@@ -166,7 +175,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 										? Row.Kind.SHADER
 										: row.kind(),
 										runs || used.contains(place)),
-						section.link()));
+						section.link(), section.batch()));
 			}
 		}
 		return items;

@@ -51,6 +51,11 @@ final class MessageRow {
 	// in an ellipsis if a message is cut, and in the hint for the messages left
 	// out.
 	static String[] lines(List<String> messages, float width, Style style) {
+		return lines(messages, width, style, MAX_LINES);
+	}
+
+	static String[] lines(List<String> messages, float width, Style style,
+			int most) {
 		List<String> lines = new ArrayList<>();
 		// The message and offset the last line starts at.
 		int lastMessage = 0;
@@ -59,8 +64,8 @@ final class MessageRow {
 			String message = messages.get(m).trim();
 			int pos = 0;
 			do {
-				if (lines.size() == MAX_LINES) {
-					lines.set(MAX_LINES - 1, cut(
+				if (lines.size() == most) {
+					lines.set(most - 1, cut(
 							messages.get(lastMessage).trim().substring(lastStart),
 							pos == 0, count - m - (pos > 0 ? 1 : 0), width,
 							style));

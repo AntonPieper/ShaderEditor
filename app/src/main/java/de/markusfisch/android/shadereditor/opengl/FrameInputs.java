@@ -19,6 +19,9 @@ final class FrameInputs {
 	int surfaceHeight;
 	float width;
 	float height;
+	// Of the whole picture, whatever size the pass that reads it has.
+	float screenWidth;
+	float screenHeight;
 	float touchX;
 	float touchY;
 	float touchStartX;
@@ -47,6 +50,18 @@ final class FrameInputs {
 	// The finger of a tap is here for the last time, which began over the
 	// build of this number, -1 for no tap: se ask is read after the frame.
 	int tap;
+	// What fingers did, up to placed; see Readings.
+	Readings places;
+	final Readings.Snapshot placed = new Readings.Snapshot();
+	// The paused frame that is drawn again, which has the rows it had.
+	boolean again;
+	// The first run of a pass in this frame, which alone gets rows, and
+	// whether it draws on reset only, before the frame.
+	boolean first = true;
+	boolean begins;
+	// Which write of the builtins this is, so that the two uniforms of a
+	// list are worked out together.
+	long write;
 
 	// Appends fingers, x and y as shares of the picture and size, as far
 	// as there is room.
@@ -75,6 +90,8 @@ final class FrameInputs {
 		surfaceHeight = project.surfaceHeight;
 		this.width = width;
 		this.height = height;
+		screenWidth = project.screenWidth;
+		screenHeight = project.screenHeight;
 		touchX = project.touchX * sx;
 		touchY = project.touchY * sy;
 		touchStartX = project.touchStartX * sx;
@@ -95,5 +112,9 @@ final class FrameInputs {
 		startRandom = project.startRandom;
 		soundSample = project.soundSample;
 		canSave = project.canSave;
+		places = project.places;
+		if (places != null) {
+			placed.set(project.placed);
+		}
 	}
 }

@@ -280,6 +280,52 @@ public class FindingTest {
 				names(finding.find("noise.", 10, Map.of())));
 	}
 
+	// Neither mine found after the examples, nor a tile found after a row,
+	// comes above what is seen; and it is seen again as it stood.
+	@Test
+	public void whatComesLaterIsSeenBelowInPicturesToo() {
+		Finding finding = new Finding(words());
+		finding.add(root(false, false), items("a.frag", "b.frag",
+				"water.glsl", "c.frag"), Map.of());
+		finding.tag(root(false, false), Map.of("a.frag", Set.of("water")));
+		finding.add(root(true, false), items("Wallpapers/Water/main.frag"),
+				Map.of());
+		finding.hold(true);
+		assertEquals(List.of("[My shaders]", "<a.frag>", "water.glsl"),
+				seen(finding));
+		finding.tag(root(false, false), Map.of("b.frag", Set.of("water")));
+		List<String> mine = List.of("[My shaders]", "<a.frag>", "water.glsl",
+				"<b.frag>");
+		assertEquals(mine, seen(finding));
+
+		finding.hold(false);
+		List<String> all = new ArrayList<>(mine);
+		all.addAll(List.of("[Examples]", "<Water>"));
+		assertEquals(all, seen(finding));
+		finding.tag(root(false, false), Map.of("c.frag", Set.of("water")));
+		all.addAll(List.of("[My shaders]", "<c.frag>"));
+		assertEquals(all, seen(finding));
+		assertEquals(all, seen(finding));
+
+		// Other words rank anew.
+		names(finding, "a");
+		assertEquals(List.of("[My shaders]", "<a.frag>", "<b.frag>",
+				"<c.frag>", "water.glsl", "[Examples]", "<Water>"),
+				seen(finding));
+	}
+
+	private static List<String> seen(Finding finding) {
+		List<String> seen = new ArrayList<>();
+		for (Item item : Tiles.arrange(Item.of(new Listing("", null, false,
+				false, null, finding.find("water", 30, Map.of()).sections(),
+				null), Level.TOP, null, null, Set.of()))) {
+			seen.add(item.row() == null ? "[" + item.heading() + "]"
+					: item.tile() ? "<" + item.row().name() + ">"
+					: item.row().name());
+		}
+		return seen;
+	}
+
 	// What Enter goes to: only what is there by exactly that path.
 	@Test
 	public void onlyAWholePathIsExact() {

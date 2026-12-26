@@ -72,6 +72,12 @@ public class UniformTableTest {
 		}
 
 		@Override
+		public void setVec4Array(@NonNull float[] values, int count) {
+			record("vec4[" + count + "]",
+					java.util.Arrays.copyOf(values, count * 4));
+		}
+
+		@Override
 		public void setMat2(@NonNull float[] values) {
 			record("mat2", values.clone());
 		}
@@ -229,7 +235,7 @@ public class UniformTableTest {
 
 	@Test
 	public void describesDeclarations() {
-		assertEquals(46, UniformTable.BUILTINS.size());
+		assertEquals(49, UniformTable.BUILTINS.size());
 		assertEquals(R.string.time_delta,
 				UniformTable.get("timeDelta").getDescription());
 		assertEquals(R.string.frame_rate,

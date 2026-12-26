@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -89,6 +90,14 @@ public final class ShaderEngine {
 		// shader kept (keep=yes) is aside, and undoRestart() brings it back.
 		default void onRestarted(boolean undoable) {
 		}
+	}
+
+	private static final float[] MIDDLE = {.5f, .5f};
+
+	public interface ValueListener {
+		// Called on the GL thread once a second at most, and at once for a
+		// new ask, vertex or pixel: the value of the name asked.
+		void onValue(@NonNull ValueFacts facts);
 	}
 
 	public interface PassWatcher {
@@ -360,6 +369,15 @@ public final class ShaderEngine {
 	private volatile ProjectPath shown;
 	private volatile int shownLocation;
 	private final AtomicInteger chosenVertex = new AtomicInteger(-1);
+	// For askValue(): the last vertex chosen and place touched, in the
+	// surface's pixels from the top left, or null.
+	private volatile int lastVertex;
+	@Nullable
+	private volatile float[] lastTouch;
+	@Nullable
+	private volatile ValueAsk valueAsk;
+	@Nullable
+	private volatile ValueListener valueListener;
 	private final AtomicReference<float[]> pickAsked = new AtomicReference<>();
 	private volatile float[] lookView = {1f, 0f, 0f};
 	private volatile boolean paused;
@@ -779,6 +797,9 @@ public final class ShaderEngine {
 	// vertex shader: the net of what it hands on is drawn over the screen.
 	public void lookAtVertex(int index) {
 		chosenVertex.set(index);
+		if (index >= 0) {
+			lastVertex = index;
+		}
 		pickAsked.set(null);
 		requestRender();
 	}
@@ -795,6 +816,17 @@ public final class ShaderEngine {
 	// clip space times scale, moved by x and y.
 	public void setLookView(float scale, float x, float y) {
 		lookView = new float[]{scale, x, y};
+		requestRender();
+	}
+
+	// Any thread. The name whose value listener is told while the shader
+	// runs, with null none: of a vertex shader that of the vertex last
+	// chosen (lookAtVertex), else the first; of a fragment shader that of
+	// the pixel last touched, else the middle one.
+	public void askValue(@Nullable ValueAsk ask,
+			@Nullable ValueListener listener) {
+		valueListener = listener;
+		valueAsk = ask;
 		requestRender();
 	}
 
@@ -1232,6 +1264,9 @@ public final class ShaderEngine {
 		if (build.lookAt(shown)) {
 			againAsked.set(true);
 		}
+		if (askValue(build, now)) {
+			againAsked.set(true);
+		}
 		// The picture that was waited for is drawn like a tuned value.
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false) || awaited,
@@ -1266,6 +1301,7 @@ public final class ShaderEngine {
 					inputs.getSurfaceHeight(), shownPass);
 			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 					lookView);
+			tellValue(build);
 			thumbnails.onFrame(revision.number());
 			encodeThumbnails(host.thumbnailEncoder());
 			if (framed != revision.number()) {
@@ -1299,6 +1335,7 @@ public final class ShaderEngine {
 				watched);
 		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 				lookView);
+		tellValue(build);
 		if (frame.tap >= 0) {
 			answerTap(build, revision.number(), frame);
 		}
@@ -1421,6 +1458,35 @@ public final class ShaderEngine {
 		} else {
 			device.bindFramebuffer(null);
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+		}
+	}
+
+	// Where askValue() asks a fragment shader, from the bottom left, 0 to 1.
+	@NonNull
+	private float[] askedPixel() {
+		var at = lastTouch;
+		int width = inputs.getSurfaceWidth();
+		int height = inputs.getSurfaceHeight();
+		if (at == null || width <= 0 || height <= 0) {
+			return MIDDLE.clone();
+		}
+		return new float[]{Math.max(0f, Math.min(1f, at[0] / width)),
+				Math.max(0f, Math.min(1f, 1f - at[1] / height))};
+	}
+
+	// GL thread. Costs nothing while none is asked.
+	private boolean askValue(@NonNull PlanRuntime build, long now) {
+		var ask = valueAsk;
+		return build.askValue(ask, ask != null ? askedPixel() : MIDDLE,
+				lastVertex, now);
+	}
+
+	// GL thread.
+	private void tellValue(@NonNull PlanRuntime build) {
+		var facts = build.valueFacts();
+		var listener = valueListener;
+		if (facts != null && listener != null) {
+			listener.onValue(facts);
 		}
 	}
 
@@ -1559,6 +1625,8 @@ public final class ShaderEngine {
 			@NonNull ShaderSwap.Revision<Offer> revision,
 			@NonNull ActiveBuiltins builtins, long now) {
 		inputs.goOn(state.clock, revision.shader().origin(), now);
+		// The state may remember fingers: the files that ask begin again.
+		skipLists();
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
 		frame.soundSample = state.sample;
 		frame.canSave = canSave();
@@ -1572,6 +1640,13 @@ public final class ShaderEngine {
 		waits = paused && sources.cameraUnseen();
 		putBack = waits && state.ofCamera;
 		return true;
+	}
+
+	// What fingers and sensors did until now is told to nobody; also for a
+	// host that asked for no frames for a while, as a page out of sight.
+	void skipLists() {
+		inputs.skipPlaces();
+		sources.skipLists();
 	}
 
 	// Whether what a camera's shader shows came from a camera.
@@ -1603,6 +1678,7 @@ public final class ShaderEngine {
 		wasStands = stands;
 		wasSourcesPaused = paused;
 		sources.comeBack(stands, paused);
+		inputs.skipPlaces();
 		sound.rest(stands, paused);
 		sound.setHidden(false);
 		settled = 0;
@@ -1673,6 +1749,12 @@ public final class ShaderEngine {
 		if (keep != null) {
 			keep.touched();
 		}
+		if (touch.count() > 0) {
+			lastTouch = new float[]{touch.pointers()[0], touch.pointers()[1]};
+			if (valueAsk != null) {
+				requestRender();
+			}
+		}
 		// A picture that stands does not see a touch, so it asks nothing.
 		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
 				framed);
@@ -1682,6 +1764,9 @@ public final class ShaderEngine {
 			// No frame comes for it: what another shader, or this one
 			// played again, draws later has no tap of long ago.
 			inputs.release();
+		}
+		if (paused || hidden || stands && !rests()) {
+			inputs.skipPlaces();
 		}
 		changed(Change.TOUCH);
 		if (waits) {
@@ -2191,6 +2276,9 @@ public final class ShaderEngine {
 			// Unless another was asked for meanwhile.
 			chosenVertex.compareAndSet(asked,
 					chosen != null ? chosen.number() : -1);
+			if (chosen != null) {
+				lastVertex = chosen.number();
+			}
 		}
 		if (vertices != null && !watching.vertices(watcher, vertices, paused)) {
 			return Change.NEVER;
@@ -2282,7 +2370,12 @@ public final class ShaderEngine {
 		wasSourcesPaused = paused;
 		sources.rest(stands, paused);
 		sound.rest(stands, paused);
-		pace(build.changes(), build.running().fps());
+		var changes = build.changes();
+		if (sources.moves()) {
+			changes = EnumSet.copyOf(changes);
+			changes.add(Change.ALWAYS);
+		}
+		pace(changes, build.running().fps());
 	}
 
 	// How far a sound that is not heard goes in this frame: as far as
