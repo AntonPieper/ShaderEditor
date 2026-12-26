@@ -467,6 +467,7 @@
 	<string name="nav_reading">Reading this folder…</string>
 	<string name="nav_search_close">Close search</string>
 	<string name="nav_search_folders">Folders</string>
+	<string name="nav_words">Words</string>
 	<string name="nav_searching">Still searching…</string>
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">Nothing here matches “%1$s”</string>
