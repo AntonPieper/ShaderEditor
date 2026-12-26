@@ -279,26 +279,26 @@ inactive 4
 off 0 0 0
 on 59 1
 end
-case examples/Touch_&_tilt/Harp/main.frag#0 3384b5fa71ecd605
+case examples/Touch_&_tilt/Harp/main.frag#0 ba8b9972a51beab5
 clean
-active 1-44
+active 1-48
 inactive -
 off 0 0 0
-on 44 0
+on 48 0
 end
-case examples/Touch_&_tilt/Harp/main.frag#1 31d04681ca24ec4f
+case examples/Touch_&_tilt/Harp/main.frag#1 03bcebf5c03f879b
 clean
-active 1-41,44-58,60-126
+active 1-41,44-58,60-130
 inactive -
 off 0 0 0
-on 123 0
+on 127 0
 end
-case examples/Touch_&_tilt/Harp/main.frag#2 5378e50a2ba4e794
+case examples/Touch_&_tilt/Harp/main.frag#2 c9865b17de58b236
 clean
-active 1-40,43-57,59-155
+active 1-40,43-57,59-164
 inactive -
 off 0 0 0
-on 152 0
+on 161 0
 end
 case examples/Touch_&_tilt/Meters/main.frag#0 1ea4aff768959d0d
 clean
