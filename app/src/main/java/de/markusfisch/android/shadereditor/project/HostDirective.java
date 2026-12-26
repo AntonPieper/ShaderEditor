@@ -587,7 +587,8 @@ public record HostDirective(
 			Map<String, String> options = options(tokens, 3,
 					what.equals(Ask.TOUCHES) ? List.of("axes") : List.of(),
 					"input");
-			String said = options.getOrDefault("axes", "x,y");
+			String said = options.containsKey("axes")
+				? options.get("axes") : "x,y";
 			String[] axes = said.split(",", -1);
 			int a = axes.length == 2 ? AXES.indexOf(axes[0]) : -1;
 			int b = axes.length == 2 ? AXES.indexOf(axes[1]) : -1;
