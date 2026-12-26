@@ -47,10 +47,12 @@ final class ConflictBands implements CodeView.Bands {
 	private Name phone = new Name("", "");
 	private Name there = phone;
 
-	/** Where both sides are branches. */
-	void branches() {
-		phoneIcon = icon(R.drawable.ic_git_branch, R.color.git_on_phone_band);
-		thereIcon = icon(R.drawable.ic_git_branch, R.color.git_on_there_band);
+	/** Whether both sides are branches, not this phone and the host. */
+	void branches(boolean both) {
+		phoneIcon = icon(both ? R.drawable.ic_git_branch
+				: R.drawable.ic_git_phone, R.color.git_on_phone_band);
+		thereIcon = icon(both ? R.drawable.ic_git_branch
+				: R.drawable.ic_git_cloud, R.color.git_on_there_band);
 	}
 
 	ConflictBands(Context context, Supplier<Conflicts> conflicts,

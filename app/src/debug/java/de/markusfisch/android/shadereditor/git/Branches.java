@@ -20,6 +20,7 @@ import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevObject;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.revwalk.filter.RevFilter;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.treewalk.filter.TreeFilter;
@@ -381,12 +382,18 @@ final class Branches {
 								? "" : " into " + into);
 				// Going forward writes no merge commit, so the text is
 				// looked at here.
-				List<String> typed = differ(repository, head,
-						there.getObjectId());
-				typed.retainAll(unsaved);
+				List<String> typed = new ArrayList<>();
+				for (String path : differ(repository,
+						base(repository, head, there.getObjectId()),
+						there.getObjectId())) {
+					if (unsaved.contains(Normalizer.normalize(path,
+							Normalizer.Form.NFC))) {
+						typed.add(path);
+					}
+				}
 				if (!typed.isEmpty()) {
-					return new Merged(stopped(repository.getWorkTree(),
-							typed), false, false);
+					return new Merged(new Changed(List.of(), typed, false,
+							List.of(), false), false, false);
 				}
 				// With the commit it names: one left over names no other.
 				File named = new File(repository.getDirectory(), Merge.BRANCH);
@@ -398,8 +405,9 @@ final class Branches {
 					brought = Repo.bring(git, there.getObjectId(), message,
 							unsaved);
 				} finally {
-					if (brought == null || brought.stopped() == null ||
-							!brought.stopped().open()) {
+					// One that failed while it was open keeps its name.
+					if (!new File(repository.getDirectory(),
+							Constants.MERGE_HEAD).exists()) {
 						named.delete();
 					}
 				}
@@ -418,6 +426,18 @@ final class Branches {
 					OutOfMemoryError e) {
 				throw Repo.local(e);
 			}
+		}
+	}
+
+	// What both sides come from, or null for none.
+	private static ObjectId base(Repository repository, ObjectId one,
+			ObjectId other) throws IOException {
+		try (RevWalk walk = new RevWalk(repository)) {
+			walk.setRevFilter(RevFilter.MERGE_BASE);
+			walk.markStart(walk.parseCommit(one));
+			walk.markStart(walk.parseCommit(other));
+			RevCommit base = walk.next();
+			return base != null ? base.copy() : null;
 		}
 	}
 

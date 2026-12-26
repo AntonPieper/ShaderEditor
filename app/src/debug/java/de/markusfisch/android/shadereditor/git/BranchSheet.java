@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.git;
 import android.annotation.SuppressLint;
 import android.content.DialogInterface;
 import android.content.res.ColorStateList;
-import android.os.SystemClock;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
@@ -76,17 +75,20 @@ final class BranchSheet {
 	}
 
 	// A branch that went, for its Undo.
-	private record Gone(String path, Branches.Deleted branch, long until) {
+	private record Gone(String path, Branches.Deleted branch) {
 	}
 
 	private static Asked asked;
 	private static Gone gone;
-	// As long as Undo stands.
-	private static final int UNDO_MS = 10_000;
+	// How long another message has, before Undo comes back.
+	private static final int OTHER_MS = 4_000;
+	private static final Runnable COME_BACK = BranchSheet::comeBack;
 
 	private final DrawerGit git;
 	BottomSheetDialog sheet;
 	private Snackbar undo;
+	// The sheet undo is on, or null for the screen.
+	private BottomSheetDialog undoOn;
 	AlertDialog dialog;
 
 	BranchSheet(DrawerGit git) {
@@ -377,6 +379,14 @@ final class BranchSheet {
 			return;
 		}
 		Branches.Changed change = merged.changed();
+		if (!change.unsaved().isEmpty()) {
+			refused = new Refused(path, name, git.activity.getString(
+					R.string.git_no_merge_of), git.activity.getString(
+					R.string.git_branch_unsaved, change.unsaved().get(0)),
+					false, false);
+			showRefused(refused);
+			return;
+		}
 		if (change.done()) {
 			moved(path, change.written());
 			tell(git.activity.getString(R.string.git_merged_into, name, into));
@@ -469,39 +479,78 @@ final class BranchSheet {
 				}
 				return;
 			}
-			gone = new Gone(path, (Branches.Deleted) result,
-					SystemClock.uptimeMillis() + UNDO_MS);
+			gone = new Gone(path, (Branches.Deleted) result);
 			if (on != null) {
-				on.undo = null;
+				on.dropUndo();
 				on.refresh();
 				on.offerUndo();
 			}
 		});
 	}
 
-	// The bar of Undo, while it stands: in the sheet, or on the screen.
+	// Undo stands until it has had its time or is swiped away: over another
+	// message, a turn and the sheet coming and going.
 	private void offerUndo() {
-		if (gone == null || undo != null && undo.isShownOrQueued()) {
+		if (gone == null || undo != null && undo.isShownOrQueued() &&
+				undoOn == sheet) {
 			return;
 		}
-		long left = gone.until() - SystemClock.uptimeMillis();
-		if (left <= 0) {
-			gone = null;
-			return;
-		}
-		Gone of = gone;
-		undo = bar(git.activity.getString(R.string.git_branch_deleted,
-				of.branch().name()), (int) left);
-		undo.setAction(R.string.undo, v -> restore(of)).show();
+		offerUndo(git.activity.getString(R.string.git_branch_deleted,
+				gone.branch().name()));
 	}
 
-	// The sheet goes, and Undo with it unless it moves to the screen.
-	private void undoMoves() {
-		if (undo != null) {
-			undo.dismiss();
-			undo = null;
-			offerUndo();
+	private void offerUndo(String said) {
+		Gone of = gone;
+		dropUndo();
+		Snackbar bar = bar(said, Snackbar.LENGTH_LONG);
+		bar.setAction(R.string.undo, v -> restore(of));
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar dismissed, int event) {
+				if (undo != dismissed) {
+					return;
+				}
+				undo = null;
+				if (event == DISMISS_EVENT_TIMEOUT ||
+						event == DISMISS_EVENT_SWIPE) {
+					if (gone == of) {
+						gone = null;
+					}
+				} else if (event == DISMISS_EVENT_CONSECUTIVE) {
+					DrawerGit.MAIN.postDelayed(COME_BACK, OTHER_MS);
+				}
+			}
+		});
+		undo = bar;
+		undoOn = sheet;
+		Message.hold(bar);
+	}
+
+	// Not over another message that offers something.
+	private static void comeBack() {
+		DrawerGit on = DrawerGit.screen;
+		if (on == null) {
+			return;
 		}
+		if (Message.isHeld()) {
+			DrawerGit.MAIN.postDelayed(COME_BACK, OTHER_MS);
+		} else {
+			on.branches.offerUndo();
+		}
+	}
+
+	private void dropUndo() {
+		Snackbar bar = undo;
+		undo = null;
+		if (bar != null) {
+			Message.dismiss(bar);
+		}
+	}
+
+	// The sheet goes, and Undo moves to the screen.
+	private void undoMoves() {
+		dropUndo();
+		offerUndo();
 	}
 
 	// Over the sheet where it is open, which hides the screen.
@@ -511,17 +560,8 @@ final class BranchSheet {
 				? sheet.findViewById(R.id.git_branch_local)
 				: null;
 		return list != null
-				? Snackbar.make(list, said, duration)
+				? Message.whole(Snackbar.make(list, said, duration))
 				: Message.make(git.activity, said, duration);
-	}
-
-	// Refused or failed: said, with Undo still to be had.
-	private void offerUndoAgain(Gone of, String said) {
-		gone = new Gone(of.path(), of.branch(),
-				SystemClock.uptimeMillis() + UNDO_MS);
-		Gone again = gone;
-		undo = bar(said, UNDO_MS);
-		undo.setAction(R.string.undo, v -> restore(again)).show();
 	}
 
 	private void restore(Gone of) {
@@ -529,12 +569,12 @@ final class BranchSheet {
 			return;
 		}
 		if (changing || git.pull.runs(of.path())) {
-			offerUndoAgain(of, git.activity.getString(R.string.git_undo_failed,
+			offerUndo(git.activity.getString(R.string.git_undo_failed,
 					git.activity.getString(R.string.git_something_runs)));
 			return;
 		}
 		gone = null;
-		undo = null;
+		dropUndo();
 		changing = true;
 		File folder = new File(git.library, of.path());
 		git.projects.<Object>onLibrary(files -> {
@@ -551,7 +591,8 @@ final class BranchSheet {
 				return;
 			}
 			if (result instanceof Repo.Failure failure) {
-				on.offerUndoAgain(of, on.git.activity.getString(
+				gone = of;
+				on.offerUndo(on.git.activity.getString(
 						R.string.git_undo_failed,
 						MergeSheet.reason(on.git.activity, failure)));
 			}

@@ -656,7 +656,7 @@ public class BranchesTest {
 		Branches.Merged stopped = Branches.merge(sky, "glow",
 				Set.of("changed.frag"));
 
-		assertEquals(List.of("changed.frag"), stopped.changed().inTheWay());
+		assertEquals(List.of("changed.frag"), stopped.changed().unsaved());
 		assertFalse(new File(sky, ".git/MERGE_BRANCH").exists());
 	}
 

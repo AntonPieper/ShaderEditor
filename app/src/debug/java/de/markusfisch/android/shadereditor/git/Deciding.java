@@ -228,9 +228,7 @@ final class Deciding {
 		boolean show = listed() != null && makeBar();
 		if (show) {
 			String phone = MergeSheet.mine(activity, look);
-			if (look != null && look.branch() != null) {
-				bands.branches();
-			}
+			bands.branches(look != null && look.branch() != null);
 			bands.name(new ConflictBands.Name(drawn
 							? phone + " · " + activity.getString(
 									R.string.git_band_drawn)

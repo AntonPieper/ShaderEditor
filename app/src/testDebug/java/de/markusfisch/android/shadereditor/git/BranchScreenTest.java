@@ -230,6 +230,26 @@ public class BranchScreenTest {
 		});
 	}
 
+	@Test
+	public void anotherMessageDoesNotEndUndo() throws Exception {
+		open("sky");
+		ReflectionHelpers.callInstanceMethod(git.branches, "remove",
+				ReflectionHelpers.ClassParameter.from(String.class, "sky"),
+				ReflectionHelpers.ClassParameter.from(String.class, "glow"));
+		until("gone", () -> rows().equals(List.of("main")));
+
+		ReflectionHelpers.callInstanceMethod(git.branches, "tell",
+				ReflectionHelpers.ClassParameter.from(String.class, "other"));
+
+		// It comes back after a while, so the clock goes on.
+		Screens.untilOnClock("back", () -> {
+			TextView said = git.branches.sheet.findViewById(
+					com.google.android.material.R.id.snackbar_text);
+			return said != null && said.getText().toString()
+					.equals("glow deleted");
+		});
+	}
+
 	private View undoIn(View root) {
 		return root.findViewById(
 				com.google.android.material.R.id.snackbar_action);
