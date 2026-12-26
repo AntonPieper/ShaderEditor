@@ -37,25 +37,18 @@ import de.markusfisch.android.shadereditor.widget.Message;
  */
 @RequiresApi(26)
 final class MergeSheet {
-	private static final class Merging {
-		final String path;
+	private static final class Merging extends WhoCommits {
 		final AtomicBoolean keeping = new AtomicBoolean();
 		// Null until it is read first.
 		Merge.Look look;
 		volatile String message = "";
-		String name = "";
-		String mail = "";
-		boolean asksWho;
 		int shown = PAGE;
 		boolean names;
 		String problem;
 		// Something is read or written: nothing can be changed.
 		boolean busy;
-		// The sheet was closed meanwhile.
-		boolean closed;
-
 		Merging(String path) {
-			this.path = path;
+			super(path);
 		}
 	}
 
@@ -68,9 +61,6 @@ final class MergeSheet {
 	private static final int PAGE = 20;
 	private static final int MORE = 100;
 	private static final String STATE = "git-merge";
-	private static final String PATH = "path";
-	private static final String NAME = "name";
-	private static final String MAIL = "mail";
 
 	// It belongs to the process, so it goes on over a new screen.
 	private static Merging merging;
@@ -83,32 +73,7 @@ final class MergeSheet {
 
 	MergeSheet(DrawerGit git) {
 		this.git = git;
-		git.keep(STATE, state -> {
-			String path = state.getString(PATH);
-			if (path != null && git.has(path)) {
-				ended = state;
-			}
-		}, MergeSheet::save);
-	}
-
-	// Name and address, where they were asked for and typed.
-	private static Bundle save() {
-		Bundle state = new Bundle();
-		Merging merge = merging;
-		if (merge == null || merge.closed) {
-			return state;
-		}
-		Changes.Author author = merge.look == null
-				? new Changes.Author("", "")
-				: merge.look.author();
-		if ((merge.look == null || merge.asksWho) &&
-				!(merge.name.equals(author.name()) &&
-						merge.mail.equals(author.mail()))) {
-			state.putString(PATH, merge.path);
-			state.putString(NAME, merge.name);
-			state.putString(MAIL, merge.mail);
-		}
-		return state;
+		WhoCommits.keep(git, STATE, () -> merging, kept -> ended = kept);
 	}
 
 	private static MergeSheet shownBy() {
@@ -150,13 +115,7 @@ final class MergeSheet {
 		merging = merge;
 		run(merge, null, folder -> Merge.look(folder), look -> {
 			merge.message = merge.look.message();
-			merge.asksWho = !merge.look.author().known();
-			// What an ended process had typed stays.
-			if (!merge.asksWho ||
-					merge.name.isEmpty() && merge.mail.isEmpty()) {
-				merge.name = merge.look.author().name();
-				merge.mail = merge.look.author().mail();
-			}
+			merge.found(merge.look.author());
 			// What an ended process left was made whole.
 			lookAgain(begun ? merge : null);
 		});
@@ -271,9 +230,8 @@ final class MergeSheet {
 		if (ended != null) {
 			Bundle kept = ended;
 			ended = null;
-			start(kept.getString(PATH));
-			merging.name = kept.getString(NAME);
-			merging.mail = kept.getString(MAIL);
+			start(WhoCommits.path(kept));
+			merging.typed(kept);
 			return;
 		}
 		Merging merge = merging;
