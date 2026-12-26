@@ -1175,6 +1175,7 @@
 	<string name="library_versions">von %1$s · Version %2$d → Version %3$d</string>
 	<string name="library_look_update">Update suchen</string>
 	<string name="library_update">%1$s aktualisieren</string>
+	<string name="library_looks">Dein Shader kann danach anders aussehen.</string>
 	<string name="library_up_to_date">%1$s ist auf dem neuesten Stand</string>
 	<string name="library_is_version">%1$s ist jetzt Version %2$d</string>
 	<string name="library_older">%1$s bleibt in Version %2$d. Es gibt eine Version %3$d</string>

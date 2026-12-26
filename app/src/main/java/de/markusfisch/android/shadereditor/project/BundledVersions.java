@@ -20,7 +20,8 @@ public final class BundledVersions {
 			"digits", new String[]{MIT + "9797abf5890df32a 3f6b826287f63105"},
 			"drag", new String[]{MIT + "a130c1d26fcfd950 5764d69ba9630be1 " +
 					"5b3c888a604698d7"},
-			"glow", new String[]{MIT + "8cc673c499af0ffe cae79246b54930c9"},
+			"glow", new String[]{MIT + "8cc673c499af0ffe cae79246b54930c9 " +
+					"cf4a181c1e1f62bd"},
 			"march", new String[]{MIT + "95d60b9b39254c2d"},
 			"noise", new String[]{MIT + "92afb047c57c56d6 825b6da5c74c771e",
 					MIT + "0f84f3432a2f7cde"},

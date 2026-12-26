@@ -1123,6 +1123,7 @@
 	<string name="library_versions">作者 %1$s · 版本 %2$d → 版本 %3$d</string>
 	<string name="library_look_update">檢查更新</string>
 	<string name="library_update">更新 %1$s</string>
+	<string name="library_looks">之後，你的著色器畫面可能會有變化。</string>
 	<string name="library_up_to_date">%1$s 已是最新</string>
 	<string name="library_is_version">%1$s 現在是版本 %2$d</string>
 	<string name="library_older">%1$s 維持版本 %2$d，已有版本 %3$d</string>

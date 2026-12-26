@@ -1241,6 +1241,7 @@
 	<string name="library_versions">автор: %1$s · версія %2$d → версія %3$d</string>
 	<string name="library_look_update">Перевірити оновлення</string>
 	<string name="library_update">Оновити %1$s</string>
+	<string name="library_looks">Після цього шейдер може виглядати інакше.</string>
 	<string name="library_up_to_date">%1$s: новішої версії немає</string>
 	<string name="library_is_version">%1$s: тепер версія %2$d</string>
 	<string name="library_older">%1$s залишається у версії %2$d. Є версія %3$d</string>

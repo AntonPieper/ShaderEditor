@@ -1180,6 +1180,7 @@
 	<string name="library_versions">by %1$s · version %2$d → version %3$d</string>
 	<string name="library_look_update">Look for an update</string>
 	<string name="library_update">Update %1$s</string>
+	<string name="library_looks">Your shader may look different afterwards.</string>
 	<string name="library_up_to_date">%1$s is up to date</string>
 	<string name="library_is_version">%1$s is version %2$d now</string>
 	<string name="library_older">%1$s stays in version %2$d. There is a version %3$d</string>
