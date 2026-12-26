@@ -56,6 +56,8 @@ final class DrawerGit implements GitDrawer {
 	final PullMessage pull;
 	final RepoLines lines;
 	final CommunityEntry community;
+	final DiffPage diff;
+	final Discarded discarded;
 
 	static DrawerGit attach(Activity activity, ProjectHolds holds,
 			Host host) {
@@ -66,6 +68,8 @@ final class DrawerGit implements GitDrawer {
 		DrawerGit git = new DrawerGit(activity, holds, host);
 		screen = git;
 		MAIN.post(git::show);
+		// Also what an ended process discarded.
+		MAIN.post(git.discarded::offer);
 		return git;
 	}
 
@@ -83,6 +87,8 @@ final class DrawerGit implements GitDrawer {
 		pull = new PullMessage(this);
 		lines = new RepoLines(this);
 		community = new CommunityEntry(this);
+		diff = new DiffPage(this);
+		discarded = new Discarded(this);
 	}
 
 	@Override
@@ -155,6 +161,8 @@ final class DrawerGit implements GitDrawer {
 		deciding.setShown(null, false);
 		pull.destroy();
 		community.destroy();
+		diff.destroy();
+		discarded.dismiss();
 	}
 
 	// What the screen shows of what runs.
@@ -164,6 +172,7 @@ final class DrawerGit implements GitDrawer {
 			access.show();
 			clone.showClone();
 			commit.show();
+			diff.show();
 			merge.show();
 			pull.show();
 		}

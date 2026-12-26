@@ -15,6 +15,8 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -57,6 +59,8 @@ final class CommitSheet {
 		// Null until they are read first.
 		List<Row> rows;
 		int shown = PAGE;
+		// The file whose lines open once it is saved.
+		String opens;
 		volatile String message = "";
 		String name = "";
 		String mail = "";
@@ -236,9 +240,32 @@ final class CommitSheet {
 		commit.open = open;
 		commit.problem = problem;
 		if (commit.rows.isEmpty()) {
-			end(commit, git.activity.getString(R.string.git_nothing_to_commit));
+			// The last change went by a discard, which says so itself.
+			end(commit, Discard.kept(git.discarded.store()) != null
+					? null
+					: git.activity.getString(R.string.git_nothing_to_commit));
 		} else if (on != null) {
 			on.show();
+			on.openSaved(commit);
+		}
+	}
+
+	// The lines of the file that was saved for that.
+	private void openSaved(Committing commit) {
+		String path = commit.opens;
+		commit.opens = null;
+		for (Row row : commit.rows) {
+			if (row.path().equals(path) && !row.unsaved() &&
+					row.change() != null && commit.problem == null) {
+				git.diff.open(commit.path, row.change());
+			}
+		}
+	}
+
+	/** Look anew, where files changed beside the sheet. */
+	void refresh() {
+		if (committing != null && !committing.busy) {
+			read(committing, null);
 		}
 	}
 
@@ -277,6 +304,7 @@ final class CommitSheet {
 		if (on.dialog != null) {
 			on.dialog.dismiss();
 			on.dialog = null;
+			on.git.discarded.move();
 		}
 		on.dismissBar();
 		if (message != null) {
@@ -338,10 +366,12 @@ final class CommitSheet {
 					R.string.git_commit);
 			dialog.setOnCancelListener(d -> {
 				dialog = null;
+				git.discarded.move();
 				close(commit);
 			});
 			bind(commit);
 			dialog.show();
+			git.discarded.move();
 		}
 		list(commit);
 		update(commit);
@@ -467,7 +497,7 @@ final class CommitSheet {
 					state;
 		}
 		CompoundButton box = view.findViewById(R.id.git_file);
-		box.setText(name);
+		((TextView) view.findViewById(R.id.git_name_of_file)).setText(name);
 		box.setContentDescription(name + ", " + state);
 		// Without a saved change there is nothing of it to commit yet.
 		box.setEnabled(change != null);
@@ -479,6 +509,21 @@ final class CommitSheet {
 				commit.out.add(row.path());
 			}
 			update(commit);
+		});
+		View open = view.findViewById(R.id.git_open);
+		open.setContentDescription(name + ", " + state);
+		ViewCompat.replaceAccessibilityAction(open,
+				AccessibilityNodeInfoCompat.AccessibilityActionCompat
+						.ACTION_CLICK,
+				git.activity.getString(R.string.git_show), null);
+		open.setOnClickListener(v -> {
+			if (row.unsaved()) {
+				// What is shown, and can be discarded, is the saved file.
+				commit.opens = row.path();
+				save(commit, row);
+			} else {
+				git.diff.open(commit.path, change);
+			}
 		});
 		TextView says = view.findViewById(R.id.git_state);
 		says.setText(state);

@@ -1,42 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A file to commit: its state goes under it where both do not fit side
-	by side. -->
+<!-- A file to commit: the box takes it in or leaves it out, the rest of the
+	row opens what changed. Save goes under it where both do not fit side by
+	side. -->
 <de.markusfisch.android.shadereditor.widget.ButtonRow
 	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content">
 
-	<com.google.android.material.checkbox.MaterialCheckBox
-		android:id="@+id/git_file"
+	<LinearLayout
 		android:layout_width="wrap_content"
 		android:layout_height="wrap_content"
 		android:layout_gravity="start|center_vertical"
 		android:layout_weight="1"
-		android:minHeight="48dp"
-		android:saveEnabled="false" />
+		android:orientation="horizontal">
 
-	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		<com.google.android.material.checkbox.MaterialCheckBox
+			android:id="@+id/git_file"
+			android:layout_width="48dp"
+			android:layout_height="wrap_content"
+			android:layout_gravity="center_vertical"
+			android:minHeight="48dp"
+			android:minWidth="48dp"
+			android:saveEnabled="false" />
+
+		<LinearLayout
+			android:id="@+id/git_open"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:background="?attr/selectableItemBackground"
+			android:focusable="true"
+			android:gravity="center_vertical"
+			android:minHeight="56dp"
+			android:orientation="horizontal"
+			android:paddingVertical="4dp">
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:orientation="vertical">
+
+				<TextView
+					android:id="@+id/git_name_of_file"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:importantForAccessibility="no"
+					android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+				<TextView
+					android:id="@+id/git_state"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:importantForAccessibility="no"
+					android:textAppearance="?attr/textAppearanceBodyMedium" />
+			</LinearLayout>
+
+			<ImageView
+				android:id="@+id/git_chevron"
+				android:layout_width="24dp"
+				android:layout_height="24dp"
+				android:importantForAccessibility="no"
+				android:src="@drawable/ic_chevron_right"
+				app:tint="?attr/colorOnSurfaceVariant" />
+		</LinearLayout>
+	</LinearLayout>
+
+	<Button
+		android:id="@+id/git_save"
+		style="@style/Widget.Material3.Button.TextButton"
 		android:layout_width="wrap_content"
 		android:layout_height="wrap_content"
 		android:layout_gravity="start|center_vertical"
-		android:layout_marginStart="8dp">
-
-		<!-- Said with the file. -->
-		<TextView
-			android:id="@+id/git_state"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:layout_gravity="start|center_vertical"
-			android:importantForAccessibility="no"
-			android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-		<Button
-			android:id="@+id/git_save"
-			style="@style/Widget.Material3.Button.TextButton"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:layout_gravity="start|center_vertical"
-			android:minWidth="48dp"
-			android:text="@string/git_save" />
-	</de.markusfisch.android.shadereditor.widget.ButtonRow>
+		android:layout_marginStart="8dp"
+		android:minWidth="48dp"
+		android:text="@string/git_save" />
 </de.markusfisch.android.shadereditor.widget.ButtonRow>
