@@ -29,6 +29,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.time.Duration;
 import java.util.EnumSet;
@@ -1075,6 +1076,42 @@ public class WrittenDocsTest {
 			}
 			is(comment);
 		}
+	}
+
+	@Test
+	public void aLinkWithAMarkBesideTheCaretShowsAllOfIt() {
+		for (String link : new String[]{"[picture]()", "![picture](a.png)",
+				"[**pic**](https://a.b/c)"}) {
+			// In the link's end, behind its "[" and before its "]".
+			for (int at : new int[]{link.length() - 1, link.indexOf('[') + 1,
+					link.lastIndexOf(']')}) {
+				for (String lead : new String[]{"/// Das ", "/// - "}) {
+					write(lead + link + " hier\n");
+					int caret = HEAD.length() + lead.length() + at;
+					document.select(caret, caret);
+					frame();
+					String shown = shown();
+					// Inside the bold of the last nothing is beside it.
+					if (link.contains("**") && at < link.length() - 1) {
+						continue;
+					}
+					assertTrue(lead + link + " at " + at + ": " + shown,
+							shown.contains(link + " hier"));
+				}
+			}
+		}
+	}
+
+	// The text of the first page's paragraphs, as it is drawn.
+	private String shown() {
+		StringBuilder shown = new StringBuilder();
+		for (Object part : (List<?>) ReflectionHelpers.getField(page(),
+				"parts")) {
+			DocParagraph paragraph = ReflectionHelpers.getField(part,
+					"paragraph");
+			shown.append(paragraph.text());
+		}
+		return shown.toString();
 	}
 
 	@Test
