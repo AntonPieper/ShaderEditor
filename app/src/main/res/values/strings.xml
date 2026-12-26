@@ -1179,6 +1179,7 @@
 	<string name="library_by_version">by %1$s · version %2$d</string>
 	<string name="library_by_licence">by %1$s · version %2$d · %3$s licence</string>
 	<string name="library_versions">by %1$s · version %2$d → version %3$d</string>
+	<string name="library_news_drag">drag now brings its own pass: the include and dragged() are enough. Your own input line still works. A pass of your own includes drag/read.glsl.</string>
 	<string name="library_look_update">Look for an update</string>
 	<string name="library_update">Update %1$s</string>
 	<string name="library_up_to_date">%1$s is up to date</string>

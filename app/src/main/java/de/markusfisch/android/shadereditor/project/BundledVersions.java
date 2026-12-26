@@ -22,7 +22,9 @@ public final class BundledVersions {
 					MIT + "9797abf5890df32a 3f6b826287f63105"}),
 			Map.entry("drag", new String[]{
 					MIT + "a130c1d26fcfd950 5764d69ba9630be1 " +
-					"5b3c888a604698d7"}),
+					"5b3c888a604698d7",
+					MIT + "a130c1d26fcfd950 745bb22620810dc3 " +
+					"0b24aa4398b43f50 776d4e09d1ca15f5"}),
 			Map.entry("fft", new String[]{
 					MIT + "9d144f3b978dcc31"}),
 			Map.entry("glow", new String[]{

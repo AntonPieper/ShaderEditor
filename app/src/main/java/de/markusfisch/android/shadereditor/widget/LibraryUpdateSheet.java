@@ -86,6 +86,12 @@ public final class LibraryUpdateSheet {
 					: context.getString(R.string.library_versions, author,
 							LibraryAdding.version(compared.was()),
 							LibraryAdding.version(published)));
+			// What a user of drag@1 need not write any more.
+			if ("shadereditor/drag@2".equals(published) &&
+					LibraryAdding.version(compared.was()) < 2) {
+				from.append("\n" + context.getString(
+						R.string.library_news_drag));
+			}
 			view.findViewById(R.id.library_sides).setVisibility(View.GONE);
 			choose(compared.take());
 		} else {
