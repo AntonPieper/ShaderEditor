@@ -1232,7 +1232,7 @@
 	<string name="said_snapshot_not_removed">无法删除壁纸用的副本</string>
 	<string name="said_as_values">as= 只能是 glsl 或 text</string>
 	<string name="said_as_word">as= 不适用于 %1$s，请删除</string>
-	<string name="said_as_needs_file">as= 用于说明文件是什么，请用引号写出文件或删除它</string>
+	<string name="said_as_needs_file">as= 用于说明文件是什么，请用引号写出文件或删除 as=</string>
 	<string name="said_text_not_yet">%1$s 按文本读取，此版本尚不支持；如果是着色器，请写 as=glsl</string>
 	<string name="said_picture_as_text">%1$s 是图片，不是文本；请删除 as=text</string>
 	<string name="said_picture_as_glsl">%1$s 是图片，不是着色器；请删除 as=glsl</string>

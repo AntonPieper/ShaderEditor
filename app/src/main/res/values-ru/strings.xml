@@ -1362,7 +1362,7 @@
 	<string name="said_snapshot_not_removed">не удаётся удалить копию для обоев</string>
 	<string name="said_as_values">as= может быть glsl или text</string>
 	<string name="said_as_word">as= не применяется к %1$s, удалите его</string>
-	<string name="said_as_needs_file">as= говорит, чем является файл: напишите файл в кавычках или удалите его</string>
+	<string name="said_as_needs_file">as= говорит, чем является файл: напишите файл в кавычках или уберите as=</string>
 	<string name="said_text_not_yet">%1$s читается как текст, чего эта версия ещё не умеет; напишите as=glsl, если это шейдер</string>
 	<string name="said_picture_as_text">%1$s — это изображение, а не текст; уберите as=text</string>
 	<string name="said_picture_as_glsl">%1$s — это изображение, а не шейдер; уберите as=glsl</string>

@@ -1288,7 +1288,7 @@
 	<string name="said_snapshot_not_removed">die Kopie fürs Hintergrundbild lässt sich nicht entfernen</string>
 	<string name="said_as_values">as= ist glsl oder text</string>
 	<string name="said_as_word">as= gilt nicht für %1$s, entferne es</string>
-	<string name="said_as_needs_file">as= sagt, was eine Datei ist: schreib die Datei in Anführungszeichen oder entferne es</string>
+	<string name="said_as_needs_file">as= sagt, was eine Datei ist: schreib die Datei in Anführungszeichen oder entferne as=</string>
 	<string name="said_text_not_yet">%1$s wird als Text gelesen, das kann diese Version noch nicht; schreib as=glsl, wenn es ein Shader ist</string>
 	<string name="said_picture_as_text">%1$s ist ein Bild, kein Text; entferne as=text</string>
 	<string name="said_picture_as_glsl">%1$s ist ein Bild, kein Shader; entferne as=glsl</string>

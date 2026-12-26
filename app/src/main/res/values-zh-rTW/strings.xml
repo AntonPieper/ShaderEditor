@@ -1232,7 +1232,7 @@
 	<string name="said_snapshot_not_removed">無法刪除桌布用的副本</string>
 	<string name="said_as_values">as= 只能是 glsl 或 text</string>
 	<string name="said_as_word">as= 不適用於 %1$s，請刪除</string>
-	<string name="said_as_needs_file">as= 用於說明檔案是什麼，請用引號寫出檔案或刪除它</string>
+	<string name="said_as_needs_file">as= 用於說明檔案是什麼，請用引號寫出檔案或移除 as=</string>
 	<string name="said_text_not_yet">%1$s 按文字讀取，此版本尚不支援；如果是著色器，請寫 as=glsl</string>
 	<string name="said_picture_as_text">%1$s 是圖片，不是文字；請移除 as=text</string>
 	<string name="said_picture_as_glsl">%1$s 是圖片，不是著色器；請移除 as=glsl</string>

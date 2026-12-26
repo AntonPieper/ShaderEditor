@@ -67,7 +67,7 @@ public record Said(Kind kind, List<Object> values) {
 		AS_VALUES("as= is glsl or text"),
 		AS_WORD("as= does not apply to the %1$s, remove it"),
 		AS_NEEDS_FILE("as= says what a file is, write the file in quotes " +
-				"or remove it"),
+				"or remove as="),
 		TEXT_NOT_YET("%1$s is read as text, which this version does not do " +
 				"yet; write as=glsl if it is a shader"),
 		PICTURE_AS_TEXT("%1$s is a picture, not a text; remove as=text"),

@@ -1282,7 +1282,7 @@
 	<string name="said_snapshot_not_removed">the snapshot of the wallpaper cannot be removed</string>
 	<string name="said_as_values">as= is glsl or text</string>
 	<string name="said_as_word">as= does not apply to the %1$s, remove it</string>
-	<string name="said_as_needs_file">as= says what a file is, write the file in quotes or remove it</string>
+	<string name="said_as_needs_file">as= says what a file is, write the file in quotes or remove as=</string>
 	<string name="said_text_not_yet">%1$s is read as text, which this version does not do yet; write as=glsl if it is a shader</string>
 	<string name="said_picture_as_text">%1$s is a picture, not a text; remove as=text</string>
 	<string name="said_picture_as_glsl">%1$s is a picture, not a shader; remove as=glsl</string>
