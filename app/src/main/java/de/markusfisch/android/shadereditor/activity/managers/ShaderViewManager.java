@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.opengl.ShaderState;
 import de.markusfisch.android.shadereditor.opengl.StateRefused;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
@@ -398,6 +399,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	@Override
 	public void showPass(@Nullable ProjectPath file, int location) {
 		shaderView.showPass(file, location);
+	}
+
+	public void askValue(@Nullable ValueAsk ask,
+			@Nullable ShaderEngine.ValueListener listener) {
+		shaderView.askValue(ask, listener);
 	}
 
 	@Override
