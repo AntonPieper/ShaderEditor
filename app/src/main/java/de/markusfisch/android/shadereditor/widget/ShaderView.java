@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.Pace;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.opengl.Touch;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -590,6 +591,12 @@ public class ShaderView extends GLSurfaceView {
 	// Of a pass with several out variables, the one at location.
 	public void showPass(@Nullable ProjectPath file, int location) {
 		engine.showPass(file, location);
+	}
+
+	// ShaderEngine.askValue().
+	public void askValue(@Nullable ValueAsk ask,
+			@Nullable ShaderEngine.ValueListener listener) {
+		engine.askValue(ask, listener);
 	}
 
 	public void lookAtVertex(int index) {

@@ -1758,4 +1758,12 @@
 	<string name="write_code">代码</string>
 	<string name="description_beside">说明在此期间已被修改。你写的内容已添加在它上方。</string>
 	<string name="readme_beside">README 在此期间已被修改。你写的内容已添加到末尾。</string>
+	<string name="value">值</string>
+	<string name="value_close">关闭</string>
+	<string name="value_none">%1$s 在此处没有值</string>
+	<string name="value_not_reached">%1$s：此处未执行到</string>
+	<string name="value_old">查看值需要 #version 300 es</string>
+	<string name="value_all">全部：%1$s</string>
+	<string name="value_range">%1$s 至 %2$s</string>
+	<string name="a11y_value_of">%1$s 的值</string>
 </resources>

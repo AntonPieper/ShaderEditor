@@ -38,6 +38,9 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import de.markusfisch.android.shadereditor.opengl.ValueAsk;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.fragment.ValueSource;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
@@ -698,6 +701,20 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		editorFragment.setOnErrorSelectedListener(this::goToError);
 		editorFragment.setOnShaderToyShaderListener(this::askToImport);
+		editorFragment.setValueSource(new ValueSource() {
+			@Nullable
+			@Override
+			public ProjectPath file() {
+				ProjectFile file = files.file();
+				return file != null ? file.getPath() : null;
+			}
+
+			@Override
+			public void ask(@Nullable ValueAsk ask,
+					@Nullable ShaderEngine.ValueListener listener) {
+				shaderViewManager.askValue(ask, listener);
+			}
+		});
 		passes = new PassesSheet(activity, shaderViewManager, editorFragment,
 				frame, new PassesSheet.Host() {
 					@Override

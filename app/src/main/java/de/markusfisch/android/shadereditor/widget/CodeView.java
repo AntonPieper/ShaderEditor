@@ -146,6 +146,12 @@ public class CodeView extends View {
 		@Nullable
 		String name();
 
+		/** Whether the value of the name can be asked. */
+		boolean offersValue();
+
+		/** Show it under its line, or take it away again. */
+		void value();
+
 		/** Go where it is declared (F12, a click with Ctrl). */
 		void definition();
 
@@ -255,6 +261,8 @@ public class CodeView extends View {
 	}
 
 	public static final int MAX_FIXES = 2;
+	// The most lines of what setSaid() shows.
+	private static final int SAID_LINES = 6;
 
 	private static final int[] NO_LINES = new int[0];
 
@@ -842,6 +850,7 @@ public class CodeView extends View {
 				: null);
 		docs.setDocument(document, styles.syntax(), marks);
 		row = Row.NONE;
+		said = null;
 		fixPressed = -1;
 		// A mark of the last document's lines is not one of these.
 		markedLines = NO_LINES;
@@ -1355,6 +1364,29 @@ public class CodeView extends View {
 	// tells services of it, with what changed.
 	public void tell(int done, @NonNull Runnable edit) {
 		accessibility.tell(done, edit);
+	}
+
+	// What stands in the row under a line in place of what is said of the
+	// open line, with one button.
+	private record Below(int line, @NonNull List<String> lines,
+			@NonNull Fix close, @NonNull Runnable onClose) {
+	}
+
+	@Nullable
+	private Below said;
+
+	/**
+	 * Show lines under line, with a button labelled close that runs
+	 * onClose; with null lines take them away.
+	 */
+	public void setSaid(int line, @Nullable List<String> lines,
+			@NonNull String close, @NonNull Runnable onClose) {
+		said = lines != null
+				? new Below(line, List.copyOf(lines), Fix.of(close), onClose)
+				: null;
+		row = Row.NONE;
+		placeRow();
+		invalidate();
 	}
 
 	public void fixesChanged() {
@@ -4557,19 +4589,22 @@ public class CodeView extends View {
 		if (document == null) {
 			return;
 		}
-		int line = marks != null ? marks.open() : -1;
+		boolean says = said != null &&
+				said.line() < document.text().lineCount();
+		int line = says ? said.line() : marks != null ? marks.open() : -1;
 		if (line != row.line()) {
 			// A rendered comment may hide it, or no longer show it.
 			refused += docs.marksChanged();
 		}
-		List<String> messages = line >= 0 ? marks.messages(line) : null;
+		List<String> messages = says ? said.lines()
+				: line >= 0 ? marks.messages(line) : null;
 		// The text wraps short of the edge, or of the widest a row is.
 		int width = Math.round(Math.min(getWidth() - insets.right -
 						textLeft(document.text().lineCount()),
 				appearance.rowMaxWidth) - appearance.rowPadding);
 		if (line == row.line() && messages == row.messages() &&
 				(line < 0 || (width == row.width() &&
-						marks.hintFor(line) == row.hint()))) {
+						hintFor(line) == row.hint()))) {
 			return;
 		}
 		int anchor = anchorLine();
@@ -4655,7 +4690,7 @@ public class CodeView extends View {
 		float x = getScrollX() + textLeft;
 		float y = top + a.rowPaddingVertical + a.rowBaseline;
 		String[] text = row.text();
-		boolean warns = marks.severity(line) ==
+		boolean warns = said != null || marks.severity(line) ==
 				ProjectDiagnostic.Severity.WARNING;
 		for (int i = 0; i < text.length; ++i) {
 			a.rowPaint.setColor(!warns && i < row.hintFrom() ? a.markColor
@@ -4679,26 +4714,33 @@ public class CodeView extends View {
 		}
 	}
 
+	private int hintFor(int line) {
+		return said != null || marks == null ? -1 : marks.hintFor(line);
+	}
+
 	// Lays out the row of line with messages for text width wide: its
 	// lines of text, and its fixes end-aligned short of its edge.
 	@NonNull
 	private Row layRow(int line, @NonNull List<String> messages,
 			int width) {
 		CodeAppearance a = appearance;
-		List<String> shown = rowFix != null
+		boolean says = said != null && messages == said.lines();
+		List<String> shown = rowFix != null && !says
 				? rowFix.shown(line, messages)
 				: messages;
 		shown = worded(shown);
-		String[] text = MessageRow.lines(shown, Math.max(1, width), rowStyle);
-		int hint = marks.hintFor(line);
+		String[] text = MessageRow.lines(shown, Math.max(1, width), rowStyle,
+				says ? SAID_LINES : MessageRow.MAX_LINES);
+		int hint = hintFor(line);
 		int hintFrom = text.length;
 		if (hint >= 0) {
 			List<String> both = new ArrayList<>(shown);
 			both.add(errorOnLine(hint, worded(marks.hintMessage())));
 			text = MessageRow.lines(both, Math.max(1, width), rowStyle);
 		}
-		List<MessageRow.Placed> placed = MessageRow.place(fixes(line,
-						messages), width + a.rowPadding - a.fixInset,
+		List<MessageRow.Placed> placed = MessageRow.place(says
+						? Collections.singletonList(said.close())
+						: fixes(line, messages), width + a.rowPadding - a.fixInset,
 				new MessageRow.FixMetrics(a.fixPadding, a.fixGap,
 						a.fixPaint::measureText, "\u2026"));
 		int fixLines = 0;
@@ -4767,7 +4809,9 @@ public class CodeView extends View {
 	}
 
 	private void applyRowFix(int index) {
-		if (rowFix != null && row.messages() != null) {
+		if (said != null) {
+			said.onClose().run();
+		} else if (rowFix != null && row.messages() != null) {
 			applyFix(row.line(), row.messages(), index);
 		}
 	}

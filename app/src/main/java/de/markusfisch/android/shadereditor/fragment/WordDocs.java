@@ -69,6 +69,10 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// As the syntax trees of what runs say it.
 		void definition(@NonNull String word, int offset);
 
+		/** Show the value of the name at offset, or null for none. */
+		@Nullable
+		Runnable value(int offset);
+
 		// What waited for the docs can be asked again.
 		void onDocsRead();
 
@@ -471,7 +475,8 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// of what runs know it, and Definition asks them there.
 		sheet.setActions(name != null && from >= 0 && definable(name)
 				? view.getContext().getString(R.string.definition) : null,
-				() -> host.definition(name, from), uses, rename);
+				() -> host.definition(name, from), uses, rename,
+				from >= 0 ? host.value(from) : null);
 		sheet.setOnDismiss(() -> {
 			if (handedOn[0]) {
 				SoftKeyboard.releaseRoom(view);

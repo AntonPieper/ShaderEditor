@@ -1888,4 +1888,12 @@
 	<string name="write_code">Код</string>
 	<string name="description_beside">Описание тем временем изменилось. Ваше добавлено над ним.</string>
 	<string name="readme_beside">README тем временем изменился. Ваш текст добавлен в конец.</string>
+	<string name="value">Значение</string>
+	<string name="value_close">Закрыть</string>
+	<string name="value_none">У %1$s здесь нет значения</string>
+	<string name="value_not_reached">%1$s: сюда выполнение не доходит</string>
+	<string name="value_old">Для значений нужен #version 300 es</string>
+	<string name="value_all">все: %1$s</string>
+	<string name="value_range">от %1$s до %2$s</string>
+	<string name="a11y_value_of">Значение %1$s</string>
 </resources>

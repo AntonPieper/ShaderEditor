@@ -616,6 +616,40 @@ class GlDevice {
 		GLES20.glDisable(GLES20.GL_BLEND);
 	}
 
+	// GLES3. A texture of 1 x 1 pixel of four whole numbers.
+	@NonNull
+	GlTexture2D createWholeTexture() {
+		var texture = createTexture2D();
+		allocateTexture2D(texture, 1, 1, GLES30.GL_RGBA32UI,
+				GLES30.GL_RGBA_INTEGER, GLES20.GL_UNSIGNED_INT);
+		return texture;
+	}
+
+	// GLES3. The first pixel of the attachment at location of the bound
+	// framebuffer, of whole numbers.
+	void readWhole(int location, @NonNull Buffer into) {
+		GLES30.glReadBuffer(GLES20.GL_COLOR_ATTACHMENT0 + location);
+		GLES20.glReadPixels(0, 0, 1, 1, GLES30.GL_RGBA_INTEGER,
+				GLES20.GL_UNSIGNED_INT, into);
+		GLES30.glReadBuffer(GLES20.GL_COLOR_ATTACHMENT0);
+	}
+
+	// The framebuffer bound and the viewport, for restoreTarget().
+	@NonNull
+	int[] boundTarget() {
+		var target = new int[5];
+		GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, target, 0);
+		var viewport = new int[4];
+		GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, viewport, 0);
+		System.arraycopy(viewport, 0, target, 1, 4);
+		return target;
+	}
+
+	void restoreTarget(@NonNull int[] target) {
+		GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, target[0]);
+		GLES20.glViewport(target[1], target[2], target[3], target[4]);
+	}
+
 	// GLES3. The same without blending: count vertices, copies times.
 	void drawArrays(int mode, int count, int copies) {
 		GLES20.glDisableVertexAttribArray(FullScreenQuad.POSITION_LOCATION);

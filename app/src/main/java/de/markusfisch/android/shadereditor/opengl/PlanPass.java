@@ -538,6 +538,16 @@ final class PlanPass {
 	}
 
 	// After drawing, so the units sample by texture parameters again.
+	// The pixel a probe of the fragment shader stands for (ValueProbe), once
+	// bound.
+	void setPixel(int x, int y) {
+		var uniform = program.getUniforms().get("se_pixel");
+		if (uniform != null) {
+			device.uniform4fv(uniform.location(), 1,
+					new float[]{x, y, 0f, 0f});
+		}
+	}
+
 	void unbind() {
 		if (samplers == null) {
 			return;

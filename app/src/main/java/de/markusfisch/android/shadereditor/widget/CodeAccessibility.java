@@ -173,6 +173,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				info.addAction(new AccessibilityAction(R.id.name_definition,
 						context.getString(R.string.a11y_definition_of, name)));
 			}
+			if (names.offersValue()) {
+				info.addAction(new AccessibilityAction(R.id.name_value,
+						context.getString(R.string.a11y_value_of, name)));
+			}
 			if (names.listsUses()) {
 				info.addAction(new AccessibilityAction(R.id.name_uses,
 						context.getString(R.string.a11y_uses_of, name)));
@@ -475,6 +479,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			} else {
 				names.uses(action == R.id.name_rename);
 			}
+			return true;
+		} else if (action == R.id.name_value) {
+			CodeView.Names names = view.names();
+			if (names == null || !names.offersValue()) {
+				return false;
+			}
+			names.value();
 			return true;
 		} else if (action == R.id.way_back) {
 			CodeView.Names names = view.names();

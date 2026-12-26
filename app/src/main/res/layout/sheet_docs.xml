@@ -84,7 +84,15 @@
 				style="@style/Widget.ShaderEditor.Button.TonalButton"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
+				android:layout_marginEnd="8dp"
 				android:text="@string/nav_rename" />
+
+			<Button
+				android:id="@+id/docs_value"
+				style="@style/Widget.ShaderEditor.Button.TonalButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="@string/value" />
 		</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
 		<TextView
