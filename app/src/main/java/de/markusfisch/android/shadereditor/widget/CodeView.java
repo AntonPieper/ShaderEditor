@@ -4601,7 +4601,7 @@ public class CodeView extends View {
 		boolean says = said != null &&
 				said.line() < document.text().lineCount();
 		int line = says ? said.line() : marks != null ? marks.open() : -1;
-		if (line != row.line()) {
+		if (line != row.line() || line < 0 && lines.rowLine() >= 0) {
 			// A rendered comment may hide it, or no longer show it.
 			refused += docs.marksChanged();
 		}
@@ -4611,9 +4611,10 @@ public class CodeView extends View {
 		int width = Math.round(Math.min(getWidth() - insets.right -
 						textLeft(document.text().lineCount()),
 				appearance.rowMaxWidth) - appearance.rowPadding);
+		// A forgotten row may still have its room under a line.
 		if (line == row.line() && messages == row.messages() &&
-				(line < 0 || (width == row.width() &&
-						hintFor(line) == row.hint()))) {
+				(line < 0 ? lines.rowLine() < 0 : width == row.width() &&
+						hintFor(line) == row.hint())) {
 			return;
 		}
 		int anchor = anchorLine();

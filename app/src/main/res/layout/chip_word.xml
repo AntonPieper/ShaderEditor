@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One word of the line over the pictures: a button, drawn 36dp high in
-	the 48dp it is touched in. -->
+	the 48dp it is touched in. Not checkable, as the style has it: a screen
+	reader said "not checked" of it. -->
 <com.google.android.material.chip.Chip
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	style="@style/Widget.Material3.Chip.Suggestion"
 	android:layout_width="wrap_content"
 	android:layout_height="wrap_content"
+	android:checkable="false"
 	android:ellipsize="end"
 	android:textAppearance="?attr/textAppearanceLabelLarge"
 	android:textColor="?attr/colorOnSurface"
