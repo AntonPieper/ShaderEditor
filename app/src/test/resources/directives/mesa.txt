@@ -237,19 +237,19 @@ inactive 4
 off 0 0 0
 on 143 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#1 4de21909912c1302
+case examples/Touch_&_tilt/Bloom/main.frag#1 57e45b4991c0e665
 clean
-active 0-2,6-38,40-56,59,61-67,69-77,79-108,110-114
-inactive 4,57
+active 0-2,6-38,40-57,60,62-68,70-78,80-109,111-115
+inactive 4,58
 off 0 0 0
-on 106 1
+on 107 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#2 a1aa674e210d61b1
+case examples/Touch_&_tilt/Bloom/main.frag#2 bc9532d1c7045a30
 clean
-active 0-2,6-39,42-56,58-73,76,78-84,86-103
-inactive 4,74
+active 0-2,6-39,42-56,58-74,77,79-85,87-104
+inactive 4,75
 off 0 0 0
-on 95 1
+on 96 1
 end
 case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52
 clean

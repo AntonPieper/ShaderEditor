@@ -67,9 +67,9 @@ case examples/Touch_&_tilt/Battery/main.frag#0 621355b9ef9b3b14 a4d38a008bf2d8d8
 rename agrees
 case examples/Touch_&_tilt/Bloom/main.frag#0 3c644d6b037a15be 6ffa53a64f4c21e8 agrees
 rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#1 4de21909912c1302 f3672c6c1c4b32be agrees
+case examples/Touch_&_tilt/Bloom/main.frag#1 57e45b4991c0e665 5897c6088647df59 agrees
 rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#2 a1aa674e210d61b1 9d899923f5389238 agrees
+case examples/Touch_&_tilt/Bloom/main.frag#2 bc9532d1c7045a30 8472a2c9d263e7ac agrees
 rename agrees
 case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52 73164dce0de0cf71 agrees
 rename agrees

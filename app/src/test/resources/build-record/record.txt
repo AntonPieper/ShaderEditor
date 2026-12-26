@@ -18,7 +18,7 @@ examples/Simulations/Sand/main.frag 5870c2e4c8ff84a4
 examples/Simulations/Shoal/main.frag f7f96e27ac9294ba
 examples/Touch & tilt/Back camera/main.frag 567b6a64709556ba
 examples/Touch & tilt/Battery/main.frag d86df75f49b7aef5
-examples/Touch & tilt/Bloom/main.frag a8873664bedcfcfd
+examples/Touch & tilt/Bloom/main.frag aa9a5e55c8eb4b03
 examples/Touch & tilt/Clock/main.frag f33226eea8e09e6b
 examples/Touch & tilt/Compass/main.frag d2eb383925d3e359
 examples/Touch & tilt/Harp/main.frag d288f03e318cbb2a
