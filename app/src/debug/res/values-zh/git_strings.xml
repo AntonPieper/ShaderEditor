@@ -266,4 +266,30 @@
 	<string name="git_delete_key_title">要删除 %s 的密钥吗？</string>
 	<string name="git_delete_key_message">在 %s 上它仍然保留，直到你在那里移除。之后拉取和推送需要新密钥。\n\n你的仓库仍保留在这里。</string>
 	<string name="git_sign_ins_none">尚未保存任何内容。</string>
+	<string name="git_branches">分支</string>
+	<string name="git_branch_new_more">新建分支…</string>
+	<string name="git_branch_new">新建分支</string>
+	<string name="git_create">创建</string>
+	<string name="git_only_on">仅在 %s 上</string>
+	<string name="git_fetch">获取</string>
+	<string name="git_branch_bad_name">不能用作分支名称</string>
+	<string name="git_branch_taken">%s 已存在</string>
+	<string name="git_branch_will_be">将命名为“%s”。</string>
+	<string name="git_branch_starts">从 %s 开始。</string>
+	<plurals name="git_branch_takes">
+		<item quantity="other">你的 %d 处更改会一起带过去</item>
+	</plurals>
+	<string name="git_not_changed">未切换分支：%s</string>
+	<string name="git_something_runs">正在进行 pull 或推送</string>
+	<string name="git_no_change_to">未切换到 %s</string>
+	<string name="git_branch_would_lose">当前检出的提交不在任何分支上，会被丢下。请先新建分支。</string>
+	<string name="git_branch_unsaved">%s 有无法保存的文本，并且在那边内容不同。</string>
+	<string name="git_branch_in_way">切换会覆盖你对 %s 的更改。\n\n请先提交或放弃它。</string>
+	<string name="git_no_change_merge">未切换分支：有未完成的合并</string>
+	<string name="git_commit_change">提交并切换</string>
+	<string name="git_not_on">%2$s 上没有 %1$s</string>
+	<string name="git_change_to">切换到 %s</string>
+	<string name="git_not_on_host">%1$s 还不在 %2$s 上</string>
+	<string name="git_branch_spoken">分支 %1$s，%2$s</string>
+	<string name="git_show_branches">显示分支</string>
 </resources>

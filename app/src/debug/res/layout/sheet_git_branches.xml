@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The branches: a new one, those here, those only the host has. -->
+<androidx.core.widget.NestedScrollView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:paddingBottom="16dp">
+
+		<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+
+		<TextView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:accessibilityHeading="true"
+			android:paddingHorizontal="@dimen/se_margin_sheet"
+			android:text="@string/git_branches"
+			android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+		<TextView
+			android:id="@+id/git_branches_of"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:paddingHorizontal="@dimen/se_margin_sheet"
+			android:paddingTop="4dp"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<Button
+			android:id="@+id/git_branch_new"
+			style="@style/Widget.Material3.Button.TextButton.Icon"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="start|center_vertical"
+			android:minHeight="48dp"
+			android:paddingHorizontal="@dimen/se_margin_sheet"
+			android:text="@string/git_branch_new_more" />
+
+		<LinearLayout
+			android:id="@+id/git_branch_local"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical" />
+
+		<LinearLayout
+			android:id="@+id/git_branch_host"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingEnd="8dp"
+			android:paddingStart="@dimen/se_margin_sheet">
+
+			<TextView
+				android:id="@+id/git_branch_host_name"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:accessibilityHeading="true"
+				android:textAppearance="?attr/textAppearanceTitleSmall"
+				android:textColor="?attr/colorOnSurfaceVariant" />
+
+			<Button
+				android:id="@+id/git_branch_fetch"
+				style="@style/Widget.Material3.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:minHeight="48dp"
+				android:text="@string/git_fetch" />
+		</LinearLayout>
+
+		<LinearLayout
+			android:id="@+id/git_branch_remote"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical" />
+	</LinearLayout>
+</androidx.core.widget.NestedScrollView>

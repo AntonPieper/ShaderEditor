@@ -1,0 +1,279 @@
+package de.markusfisch.android.shadereditor.git;
+
+import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.DialogInterface;
+import android.view.Menu;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.PopupMenu;
+
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.util.FS;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
+import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+
+/** Making and changing branches by the sheet. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class, sdk = 35)
+public class BranchScreenTest {
+	@Rule
+	public final Screens screens = new Screens();
+
+	@Rule
+	public final FreshLines lines = new FreshLines();
+
+	@Rule
+	public final TemporaryFolder temporary = new TemporaryFolder();
+
+	private AppCompatActivity activity;
+	private Projects projects;
+	private DrawerGit git;
+	private File sky;
+	private TextView line;
+	private TextView action;
+
+	@Before
+	public void open() throws Exception {
+		ReflectionHelpers.setStaticField(CommitSheet.class, "committing", null);
+		ReflectionHelpers.setStaticField(BranchSheet.class, "shown", null);
+		ReflectionHelpers.setStaticField(BranchSheet.class, "naming", null);
+		ReflectionHelpers.setStaticField(BranchSheet.class, "refused", null);
+		ReflectionHelpers.setStaticField(BranchSheet.class, "changing", false);
+		FS.DETECTED.setUserHome(temporary.getRoot());
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		activity = controller.setup().get();
+		projects = new Projects(activity);
+		git = attach();
+		ChangesTest.home(temporary.newFolder("home"));
+		sky = new File(git.library, "sky");
+		Repo.delete(sky);
+		sky.mkdirs();
+		boolean[] opened = {false};
+		projects.openLibrary(library -> {
+			library.project().close();
+			opened[0] = true;
+		});
+		until("the library", () -> opened[0]);
+		try (Git repository = Git.init().setInitialBranch("main")
+				.setDirectory(sky).call()) {
+			write("sky.glsl", "main");
+			commit(repository, "first");
+			repository.checkout().setCreateBranch(true).setName("glow").call();
+			write("sky.glsl", "glow");
+			commit(repository, "glow");
+			repository.checkout().setName("main").call();
+		}
+		View drawer = activity.getLayoutInflater()
+				.inflate(R.layout.navigation_path, null);
+		line = drawer.findViewById(R.id.navigation_subtitle);
+		action = drawer.findViewById(R.id.navigation_line_action);
+	}
+
+	@After
+	public void close() {
+		git.destroy();
+	}
+
+	@Test
+	public void aNewBranchIsMadeByItsNameAndOneTakenIsSaid()
+			throws Exception {
+		open("sky");
+		assertEquals(List.of("glow", "main"), rows());
+
+		git.branches.sheet.findViewById(R.id.git_branch_new).performClick();
+		EditText name = git.branches.dialog.findViewById(
+				R.id.git_branch_name);
+		View make = git.branches.dialog.getButton(
+				DialogInterface.BUTTON_POSITIVE);
+		assertFalse(make.isEnabled());
+		name.setText("glow");
+		assertFalse(make.isEnabled());
+		name.setText("blue waves");
+		assertTrue(make.isEnabled());
+
+		// A turn keeps what was typed.
+		git.destroy();
+		git = attach();
+		until("asked again", () -> git.branches.dialog != null);
+		assertEquals("blue waves", ((EditText) git.branches.dialog
+				.findViewById(R.id.git_branch_name)).getText().toString());
+
+		git.branches.dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+				.performClick();
+		until("on it", () -> "blue-waves".equals(Repo.branch(sky)) &&
+				git.branches.sheet == null);
+	}
+
+	@Test
+	public void whatIsInTheWayIsSaidAndCommittedFirst() throws Exception {
+		write("sky.glsl", "mine");
+		open("sky");
+		row("glow").performClick();
+		until("refused", () -> git.branches.dialog != null);
+		assertEquals("Not changed to glow", title());
+		assertEquals("main", Repo.branch(sky));
+
+		git.branches.dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+				.performClick();
+		until("the sheet to commit", () -> git.commit.dialog != null);
+		((TextView) git.commit.dialog.findViewById(R.id.git_message))
+				.setText("mine");
+		((TextView) git.commit.dialog.findViewById(R.id.git_name))
+				.setText("anna");
+		((TextView) git.commit.dialog.findViewById(R.id.git_mail))
+				.setText("a@example.org");
+		git.commit.dialog.findViewById(R.id.git_commit).performClick();
+		until("committed and changed", () -> "glow".equals(Repo.branch(sky)));
+		assertEquals("glow", read("sky.glsl"));
+	}
+
+	@Test
+	public void theLineNamesTheBranchAndOpensTheList() throws Exception {
+		until("the branch", () -> "main".equals(String.valueOf(decorate().subtitle())));
+		line.performClick();
+		until("the list", () -> git.branches.sheet != null);
+	}
+
+	// The sentence of the bar over a file that only the branch left has.
+	@Test
+	public void aFileTheBranchHasNotLeadsBackToTheOneThatHas()
+			throws Exception {
+		try (Git repository = Git.open(sky)) {
+			repository.checkout().setName("glow").call();
+			write("only.glsl", "glow");
+			commit(repository, "only on glow");
+		}
+		open("sky");
+		row("main").performClick();
+		until("on main", () -> "main".equals(Repo.branch(sky)));
+
+		GitDrawer.Away away = GitFeature.away(activity,
+				ProjectPath.parse("sky/only.glsl").value());
+
+		assertEquals("only.glsl does not exist on main", away.sentence);
+		away.go.run();
+		until("back", () -> "glow".equals(Repo.branch(sky)));
+		assertEquals("glow", read("only.glsl"));
+	}
+
+	private void open(String path) throws Exception {
+		git.branches.open(path);
+		until("the list", () -> git.branches.sheet != null);
+	}
+
+	private ViewGroup local() {
+		return git.branches.sheet.findViewById(R.id.git_branch_local);
+	}
+
+	private List<String> rows() {
+		List<String> names = new ArrayList<>();
+		for (int i = 0; i < local().getChildCount(); ++i) {
+			names.add(((TextView) local().getChildAt(i)
+					.findViewById(R.id.git_row_title)).getText().toString());
+		}
+		return names;
+	}
+
+	private View row(String name) {
+		return local().getChildAt(rows().indexOf(name));
+	}
+
+	private CharSequence title() {
+		TextView title = git.branches.dialog.findViewById(
+				androidx.appcompat.R.id.alertTitle);
+		return title.getText().toString();
+	}
+
+	private void write(String path, String text) throws Exception {
+		Files.writeString(new File(sky, path).toPath(), text);
+	}
+
+	private String read(String path) throws Exception {
+		return Files.readString(new File(sky, path).toPath());
+	}
+
+	private static void commit(Git repository, String message)
+			throws Exception {
+		repository.add().addFilepattern(".").call();
+		repository.commit().setMessage(message).setSign(false)
+				.setAuthor("b", "b@example.org")
+				.setCommitter("b", "b@example.org").call();
+	}
+
+	private Listing decorate() {
+		return git.decorate(Level.folder(projects.libraryKey(), "sky"),
+				new Listing("sky", null, false, false, Listing.Bar.NEW, null,
+						List.of(), null), line, action);
+	}
+
+	private DrawerGit attach() {
+		return DrawerGit.attach(activity,
+				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
+				new GitDrawer.Host() {
+					@Override
+					public void goTo(Level level) {
+					}
+
+					@Override
+					public void relist() {
+						if (line != null) {
+							decorate();
+						}
+					}
+
+					@Override
+					public void readAgain() {
+					}
+
+					@Override
+					public void edit(ProjectPath path) {
+					}
+
+					@Override
+					public boolean isCodeCovered() {
+						return false;
+					}
+
+					@Override
+					public void buildAgain() {
+					}
+
+					@Override
+					public CodeView code() {
+						return null;
+					}
+				});
+	}
+}

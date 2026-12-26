@@ -305,4 +305,33 @@
 	<string name="git_delete_key_title">Видалити ключ для %s?</string>
 	<string name="git_delete_key_message">На %s він лишається доданим, доки ви не приберете його там. Для pull і push тоді потрібен новий ключ.\n\nВаші репозиторії залишаться тут.</string>
 	<string name="git_sign_ins_none">Поки нічого не збережено.</string>
+	<string name="git_branches">Гілки</string>
+	<string name="git_branch_new_more">Нова гілка…</string>
+	<string name="git_branch_new">Нова гілка</string>
+	<string name="git_create">Створити</string>
+	<string name="git_only_on">Лише на %s</string>
+	<string name="git_fetch">Fetch</string>
+	<string name="git_branch_bad_name">Така назва гілки не підходить</string>
+	<string name="git_branch_taken">%s уже є</string>
+	<string name="git_branch_will_be">Буде «%s».</string>
+	<string name="git_branch_starts">Починається від %s.</string>
+	<plurals name="git_branch_takes">
+		<item quantity="one">Ваша %d зміна перейде з вами</item>
+		<item quantity="few">Ваші %d зміни перейдуть з вами</item>
+		<item quantity="many">Ваших %d змін перейде з вами</item>
+		<item quantity="other">Ваші %d зміни перейдуть з вами</item>
+	</plurals>
+	<string name="git_not_changed">Гілку не перемкнено: %s</string>
+	<string name="git_something_runs">триває pull або push</string>
+	<string name="git_no_change_to">Не перемкнено на %s</string>
+	<string name="git_branch_would_lose">Вибрані коміти не належать жодній гілці й лишилися б позаду. Спершу створіть нову гілку.</string>
+	<string name="git_branch_unsaved">У %s є текст, який не вдалося зберегти, а там файл інший.</string>
+	<string name="git_branch_in_way">Перемикання перезаписало б вашу зміну в %s.\n\nСпершу зробіть коміт або відхиліть її.</string>
+	<string name="git_no_change_merge">Гілку не перемкнено: відкрите злиття</string>
+	<string name="git_commit_change">Коміт і перемикання</string>
+	<string name="git_not_on">%1$s немає в гілці %2$s</string>
+	<string name="git_change_to">Перемкнутися на %s</string>
+	<string name="git_not_on_host">%1$s ще немає на %2$s</string>
+	<string name="git_branch_spoken">Гілка %1$s, %2$s</string>
+	<string name="git_show_branches">Показати гілки</string>
 </resources>

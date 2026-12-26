@@ -99,6 +99,8 @@ public final class Repo {
 		// The remote has commits that are not here; in PARTED this phone has
 		// some too that are not there. The message is who the remote is.
 		BEHIND, PARTED,
+		// The branch was never pushed: there is nothing to pull.
+		NOT_PUSHED,
 		// These five, and NO_REPOSITORY over ssh, come with the ssh that is
 		// asked about.
 		KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY, HOST_UNKNOWN,
@@ -492,11 +494,11 @@ public final class Repo {
 			return mine;
 		}
 		File joining = new File(repository.getDirectory(), JOINING);
-		if (names.isEmpty() || !mine.equals(repository.getBranch()) ||
-				!mine.equals("main") && !mine.equals("master") &&
-				!(joining.isFile() && mine.equals(new String(Files
-						.readAllBytes(joining.toPath()),
-						StandardCharsets.UTF_8)))) {
+		boolean joined = joining.isFile() && mine.equals(new String(Files
+				.readAllBytes(joining.toPath()), StandardCharsets.UTF_8));
+		boolean given = mine.equals(repository.getBranch()) &&
+				(mine.equals("main") || mine.equals("master"));
+		if (names.isEmpty() || !joined && !given) {
 			return null;
 		}
 		Collections.sort(names);
@@ -919,6 +921,12 @@ public final class Repo {
 					}
 					changed = advance(git, to);
 				} else if (head != null) {
+					if (new BranchConfig(repository.getConfig(),
+							repository.getBranch())
+							.getTrackingBranch() == null) {
+						throw new Failure(Problem.NOT_PUSHED,
+								new IOException(there(repository)));
+					}
 					throw new IOException(
 							"the branch is not on the server any more");
 				}
@@ -945,6 +953,15 @@ public final class Repo {
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			throw local(e);
+		}
+	}
+
+	/** As {@link #finish}, of a repository that is open. */
+	static void finishPull(Git git)
+			throws IOException, GitAPIException, Failure {
+		ObjectId cut = pulling(git.getRepository());
+		if (cut != null) {
+			advance(git, cut);
 		}
 	}
 
@@ -1030,7 +1047,7 @@ public final class Repo {
 	}
 
 	// The index as HEAD has it.
-	private static void clean(Git git)
+	static void clean(Git git)
 			throws IOException, GitAPIException {
 		Repository repository = git.getRepository();
 		// The index is only Git's cache of the folder: what a pull cut short
@@ -1201,6 +1218,24 @@ public final class Repo {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The branch checked out at folder, the commit's short name where none
+	 * is, "" where it cannot be read.
+	 */
+	static String branch(File folder) {
+		try (Repository repository = new RepositoryBuilder()
+				.setGitDir(new File(folder, Constants.DOT_GIT))
+				.setMustExist(true).build()) {
+			String branch = repository.getBranch();
+			if (branch == null) {
+				return "";
+			}
+			return ObjectId.isId(branch) ? branch.substring(0, 7) : branch;
+		} catch (IOException | RuntimeException e) {
+			return "";
+		}
 	}
 
 	/** Where the repository at folder is fetched from, or null. */

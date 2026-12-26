@@ -43,6 +43,24 @@ public interface GitDrawer {
 	}
 
 	/**
+	 * Why the file in the editor is gone: the branch changed, and only the
+	 * one left has it.
+	 */
+	final class Away {
+		public final String sentence;
+		// What action says, and does.
+		public final String action;
+		public final Runnable go;
+
+		public Away(@NonNull String sentence, @NonNull String action,
+				@NonNull Runnable go) {
+			this.sentence = sentence;
+			this.action = action;
+			this.go = go;
+		}
+	}
+
+	/**
 	 * The editor shows the file at path of the library, or with null
 	 * another one or none; drawn where it is part of the picture.
 	 */

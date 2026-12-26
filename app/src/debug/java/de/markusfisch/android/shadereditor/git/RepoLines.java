@@ -9,17 +9,27 @@ import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
+import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+
+import com.google.android.material.color.MaterialColors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.widget.ButtonRow;
 
 /**
  * The line under the path: which repository a folder of the library is in,
@@ -29,7 +39,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 final class RepoLines {
 	// The repository a folder of the library is in, and where that came
 	// from; repository null where it is in none.
-	private record Line(String repository, String address) {
+	private record Line(String repository, String address, String branch) {
 	}
 
 	// The files changed in a repository and its commits not pushed, or that
@@ -69,9 +79,14 @@ final class RepoLines {
 		COUNTS.remove(path);
 	}
 
+	/** The files of repository changed: count them anew. */
+	static void forgetCount(String repository) {
+		COUNTS.remove(repository);
+	}
+
 	/** What a clone just made of url is, without reading it. */
 	static void put(String path, String url) {
-		KNOWN.put(path, new Line(path, Address.shown(url)));
+		KNOWN.put(path, new Line(path, Address.shown(url), ""));
 	}
 
 	/**
@@ -104,11 +119,18 @@ final class RepoLines {
 		return count != null && count.unpublished();
 	}
 
+	/** The branch of repository, as last read, or "". */
+	String branch(String repository) {
+		Line line = KNOWN.get(repository);
+		return line != null && line.branch() != null ? line.branch() : "";
+	}
+
 	@NonNull
 	Listing decorate(@NonNull Level level, @NonNull Listing listing,
 			@NonNull View view, @NonNull TextView action) {
 		view.setContentDescription(null);
 		action.setVisibility(View.GONE);
+		plain(view, action);
 		shown = libraryPath(level);
 		String key = git.projects.libraryKey();
 		if (key == null || !key.equals(level.key())) {
@@ -141,14 +163,95 @@ final class RepoLines {
 			count(line.repository());
 		}
 		show(line.repository(), action);
-		view.setContentDescription(line.address().equals(
+		String branch = line.branch();
+		String spoken = line.address().equals(
 				git.activity.getString(R.string.git_repository))
 				? line.address()
 				: git.activity.getString(R.string.git_repository_spoken,
-						line.address()));
-		return new Listing(listing.title(), line.address(),
+						line.address());
+		if (branch.isEmpty()) {
+			view.setContentDescription(spoken);
+		} else {
+			chip(view, action, line.repository(), branch, spoken);
+		}
+		return new Listing(listing.title(),
+				branch.isEmpty() ? line.address() : branch,
 				listing.readOnly(), listing.sortable(), listing.bar(),
 				listing.intro(), listing.sections(), listing.notice());
+	}
+
+	// The line is the branch, and a tap on it lists the others.
+	private void chip(View view, TextView action, String repository,
+			String branch, String spoken) {
+		TextView line = (TextView) view;
+		view.setContentDescription(git.activity.getString(
+				R.string.git_branch_spoken, branch, spoken));
+		int accent = git.activity.getColor(R.color.se_accent);
+		line.setTextColor(accent);
+		line.setSingleLine();
+		line.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+		line.setGravity(Gravity.CENTER_VERTICAL);
+		line.setMinHeight(dp(48));
+		line.setCompoundDrawablesRelative(sign(R.drawable.ic_git_branch,
+				accent, 18), null, sign(R.drawable.ic_arrow_drop_down,
+				accent, 20), null);
+		line.setOnClickListener(v -> git.branches.open(repository));
+		ViewCompat.replaceAccessibilityAction(line,
+				AccessibilityNodeInfoCompat.AccessibilityActionCompat
+						.ACTION_CLICK,
+				git.activity.getString(R.string.git_show_branches), null);
+		// The line, high enough to be tapped, takes the room below it too:
+		// the row is as high as with an address, so nothing moves. Side by
+		// side both stand in its middle.
+		bottom((View) line.getParent(), 0);
+		bottom(action, 0);
+		action.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+		if (action.getParent() instanceof ButtonRow row) {
+			// A long name is cut before the action goes below.
+			row.setShrinks(dp(140));
+		}
+	}
+
+	// As the layout has it, for a folder in no repository.
+	private void plain(View view, TextView action) {
+		if (!(view instanceof TextView line)) {
+			return;
+		}
+		line.setOnClickListener(null);
+		line.setClickable(false);
+		line.setFocusable(false);
+		line.setSingleLine(false);
+		line.setEllipsize(null);
+		line.setMinHeight(0);
+		line.setCompoundDrawablesRelative(null, null, null, null);
+		line.setTextColor(MaterialColors.getColor(line,
+				com.google.android.material.R.attr.colorOnSurfaceVariant));
+		if (line.getParent() instanceof View around) {
+			bottom(around, dp(8));
+		}
+		bottom(action, dp(8));
+		action.setGravity(Gravity.END | Gravity.TOP);
+		if (action.getParent() instanceof ButtonRow row) {
+			row.setShrinks(0);
+		}
+	}
+
+	private static void bottom(View view, int room) {
+		view.setPaddingRelative(view.getPaddingStart(), view.getPaddingTop(),
+				view.getPaddingEnd(), room);
+	}
+
+	private Drawable sign(@DrawableRes int icon, int color, int size) {
+		Drawable drawable = AppCompatResources
+				.getDrawable(git.activity, icon).mutate();
+		drawable.setTint(color);
+		drawable.setBounds(0, 0, dp(size), dp(size));
+		return drawable;
+	}
+
+	private int dp(int value) {
+		return Math.round(value * git.activity.getResources()
+				.getDisplayMetrics().density);
 	}
 
 	/** Where the repository at path came from, or null if unknown. */
@@ -227,6 +330,9 @@ final class RepoLines {
 		COUNTING.put(repository, false);
 		File folder = new File(git.library, repository);
 		READER.execute(() -> {
+			if (Branches.unfinished(folder)) {
+				DrawerGit.MAIN.post(() -> finish(repository));
+			}
 			Count count;
 			try {
 				Changes.Look look = Changes.look(folder, Set.of());
@@ -239,6 +345,30 @@ final class RepoLines {
 			}
 			Count counted = count;
 			DrawerGit.MAIN.post(() -> counted(repository, counted));
+		});
+	}
+
+	// A change of branches that was cut short, on the queue.
+	private static void finish(String repository) {
+		DrawerGit on = DrawerGit.screen;
+		if (on == null) {
+			return;
+		}
+		File folder = new File(on.library, repository);
+		on.projects.<Object>onLibrary(files -> {
+			try {
+				return Branches.finish(folder);
+			} catch (Repo.Failure e) {
+				return e;
+			}
+		}, CommitSheet::failure, result -> {
+			DrawerGit screen = DrawerGit.screen;
+			if (screen != null && result instanceof Branches.Changed changed
+					&& changed.done()) {
+				forgetCount(repository);
+				screen.lookAgain(null);
+				screen.host.relist();
+			}
 		});
 	}
 
@@ -281,7 +411,9 @@ final class RepoLines {
 					? Repo.remote(new File(library, repository))
 					: null;
 			Line line = new Line(repository, repository == null ? null
-					: remote != null ? Address.shown(remote) : unnamed);
+					: remote != null ? Address.shown(remote) : unnamed,
+					repository == null ? null
+							: Repo.branch(new File(library, repository)));
 			DrawerGit.MAIN.post(() -> {
 				READING.remove(path);
 				Line before = KNOWN.put(path, line);

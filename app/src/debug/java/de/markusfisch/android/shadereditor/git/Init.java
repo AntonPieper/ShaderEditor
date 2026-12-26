@@ -148,7 +148,8 @@ final class Init {
 			if (!joining.isFile()) {
 				Files.write(joining.toPath(), new byte[0]);
 			}
-			String mine = repository.getBranch();
+			String was = repository.getBranch();
+			String mine = was;
 			if (!mine.equals(branch) && repository.exactRef(
 					Constants.R_HEADS + branch) == null) {
 				RefRename rename = repository.renameRef(
@@ -157,9 +158,12 @@ final class Init {
 					throw new IOException("cannot rename " + mine);
 				}
 				mine = branch;
-				// Nobody chose that one either.
+			}
+			if (!was.equals(branch)) {
+				// Nobody chose that name, whether it was taken on or is
+				// only followed.
 				Files.write(joining.toPath(),
-						mine.getBytes(StandardCharsets.UTF_8));
+						branch.getBytes(StandardCharsets.UTF_8));
 			}
 			Repo.follow(repository, mine, branch);
 			// Last: with a remote it is not asked about again.
