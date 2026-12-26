@@ -193,14 +193,126 @@ public class PassesSheetVertexTest {
 		assertEquals(View.GONE, view(R.id.passes_vertex).getVisibility());
 	}
 
+	// A row that went would move all below, and a screen reader's place.
 	@Test
-	@Config(qualifiers = "w320dp-h568dp", fontScale = 2f)
-	public void nothingIsCutInANarrowWindowWithLargeText() {
+	public void theLineOfThoseOutsideStaysAtNone() {
 		open();
 		tile(1).performClick();
-		tell(facts(1000, 1000, 1000, 999), true);
+		tell(facts(0, 3, 1000, -1));
+		View line = button("3 outside the picture");
 
+		tell(facts(0, 0, 1000, -1));
+
+		assertSame(line, button("All inside the picture"));
+		assertEquals(View.VISIBLE, line.getVisibility());
+		assertFalse(line.isClickable());
+
+		// Others are not in the picture either: it does not say all are.
+		tell(facts(2, 0, 1000, -1));
+		assertSame(line, button("0 outside the picture"));
+	}
+
+	@Test
+	public void itSaysHowToChooseUntilOneIsChosen() {
+		open();
+		tile(1).performClick();
+		tell(facts(0, 0, 1000, -1), true);
+
+		assertTrue(shown("Tap a point in the picture"));
+		assertFalse(texts().contains("\u2013"));
+
+		tell(facts(0, 0, 1000, 7), true);
+		assertFalse(shown("Tap a point in the picture"));
+	}
+
+	@Test
+	public void fitIsInTheSheetsRowOnlyWhileItWouldChange() {
+		open();
+		assertEquals(View.GONE, view(R.id.passes_fit).getVisibility());
+
+		tile(1).performClick();
+		assertEquals(View.INVISIBLE, view(R.id.passes_fit).getVisibility());
+		drag();
+		assertEquals(View.VISIBLE, view(R.id.passes_fit).getVisibility());
+
+		view(R.id.passes_fit).performClick();
+		assertEquals(View.INVISIBLE, view(R.id.passes_fit).getVisibility());
+
+		tile(2).performClick();
+		assertEquals(View.GONE, view(R.id.passes_fit).getVisibility());
+	}
+
+	// A finger on the mesh, which moves it.
+	private void drag() {
+		View mesh = ((ViewGroup) view(R.id.main_coordinator)).getChildAt(0);
+		long now = SystemClock.uptimeMillis();
+		for (int i = 0; i < 4; ++i) {
+			mesh.dispatchTouchEvent(MotionEvent.obtain(now, now + i * 16,
+					i == 0 ? MotionEvent.ACTION_DOWN : i == 3
+							? MotionEvent.ACTION_UP
+							: MotionEvent.ACTION_MOVE, 40 + i * 40, 100, 0));
+		}
+		settle();
+	}
+
+	@Test
+	@Config(qualifiers = "w891dp-h411dp-land")
+	public void besideASideSheetTheNavigationBarCoversNoneOfIt() {
+		open();
+		var bars = android.graphics.Insets.of(0, 0, 0, 24);
+		activity.getWindow().getDecorView().dispatchApplyWindowInsets(
+				new android.view.WindowInsets.Builder()
+						.setInsets(android.view.WindowInsets.Type
+								.navigationBars(), bars)
+						.setInsetsIgnoringVisibility(android.view.WindowInsets
+								.Type.navigationBars(), bars)
+						.build());
+		settle();
+		View scroll = view(R.id.passes_scroll);
+		View sheetView = (View) scroll.getParent();
+		assertEquals(24, sheetView.getPaddingBottom());
+
+		tile(1).performClick();
+		settle();
+		// What scrolls runs under the bar, and its end comes up above it.
+		assertEquals(0, sheetView.getPaddingBottom());
+		assertEquals(24, scroll.getPaddingBottom());
+
+		tile(2).performClick();
+		settle();
+		assertEquals(24, sheetView.getPaddingBottom());
+		assertEquals(0, scroll.getPaddingBottom());
+	}
+
+	@Test
+	@Config(qualifiers = "de-w320dp-h568dp", fontScale = 2f)
+	public void nothingIsCutInANarrowWindowWithLargeGermanText() {
+		assertNothingCut();
+	}
+
+	@Test
+	@Config(qualifiers = "ru-w320dp-h568dp", fontScale = 2f)
+	public void nothingIsCutInANarrowWindowWithLargeRussianText() {
+		assertNothingCut();
+	}
+
+	// With none chosen and with one, with counts and with none.
+	private void assertNothingCut() {
+		open();
+		tile(1).performClick();
+		tell(facts(1000, 1000, 1000, -1), true);
 		assertUncut(view(R.id.passes_vertex));
+		tell(facts(0, 0, 1000, 999), true);
+		assertUncut(view(R.id.passes_vertex));
+		assertUncut((View) view(R.id.passes_fit).getParent());
+	}
+
+	private boolean shown(String words) {
+		var found = new ArrayList<View>();
+		view(R.id.passes_vertex).findViewsWithText(found, words,
+				View.FIND_VIEWS_WITH_TEXT);
+		return !found.isEmpty() && found.get(0).getVisibility() ==
+				View.VISIBLE;
 	}
 
 	private static void assertUncut(View view) {
