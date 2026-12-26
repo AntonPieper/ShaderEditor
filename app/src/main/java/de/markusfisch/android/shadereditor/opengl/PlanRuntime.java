@@ -1892,8 +1892,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		look = new VertexLook(device, plan, pass, glesVersion, tunings,
 				formats);
-		// Also one that stands.
+		// Also one that stands or sleeps.
 		stillDrawn = false;
+		drawAll();
 		return true;
 	}
 
