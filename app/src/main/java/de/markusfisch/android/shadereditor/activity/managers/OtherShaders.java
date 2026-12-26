@@ -978,17 +978,17 @@ final class OtherShaders implements FolderSource.Decoration,
 					!chosen.isEmpty() && said == null;
 			List<Row> rows = waits ? Latest.waiting() : new ArrayList<>();
 			if (!waits) {
-				List<Set<String>> shown = new ArrayList<>();
+				WordLine line = new WordLine(chosen);
 				for (Row row : ordered(examples, order)) {
 					Set<String> words = said == null ? null : said.get(
 							row.key().substring(0, row.key().lastIndexOf('/')));
 					words = words != null ? words : Collections.emptySet();
-					if (WordLine.has(words, chosen)) {
+					if (line.has(words)) {
 						rows.add(Others.about(row));
-						shown.add(words);
+						line.add("", words);
 					}
 				}
-				addLine(sections, level, shown, chosen);
+				addLine(sections, level, line);
 			}
 			sections.add(chosen.isEmpty()
 					? list(activity.getString(R.string.nav_explore_all),
@@ -1015,12 +1015,11 @@ final class OtherShaders implements FolderSource.Decoration,
 	}
 
 	private void addLine(@NonNull List<Listing.Section> sections,
-			@NonNull Level level, @NonNull List<Set<String>> said,
-			@NonNull List<String> chosen) {
-		Row line = WordLine.row(WordLine.line(said, chosen),
+			@NonNull Level level, @NonNull WordLine line) {
+		Row row = WordLine.row(line.words(),
 				TagWords.language(Locale.getDefault()), level);
-		if (line != null) {
-			sections.add(0, WordLine.section(line));
+		if (row != null) {
+			sections.add(0, WordLine.section(row));
 		}
 	}
 
@@ -1093,10 +1092,11 @@ final class OtherShaders implements FolderSource.Decoration,
 				? null
 				: Others.subject(below);
 		List<Row> every = every(order, subject);
+		WordLine line = new WordLine(chosen);
 		if (narrowed) {
 			List<Row> having = new ArrayList<>();
 			for (Row row : every) {
-				if (WordLine.has(said(row), chosen)) {
+				if (line.has(said(row))) {
 					having.add(row);
 				}
 			}
@@ -1150,18 +1150,23 @@ final class OtherShaders implements FolderSource.Decoration,
 		if (catalog.isReading()) {
 			all = Latest.waiting();
 		}
-		// What the words shown narrow to, also where that is nothing.
-		if (!all.isEmpty() || narrowed && !stranded) {
+		// What the words shown narrow to, also where that is nothing, once
+		// there is a list.
+		if (!all.isEmpty() || narrowed && !stranded && catalog.isKnown()) {
 			sections.add(list(root
 					? activity.getString(R.string.nav_explore_all)
 					: holds(all.size()), root ? all.size() : -1, all));
 		}
 		if ((root || narrowed) && !catalog.isReading()) {
-			List<Set<String>> shown = new ArrayList<>();
 			for (Row row : stranded ? kept : all) {
-				shown.add(said(row));
+				Index.Shader shader = catalog.find(Others.id(row.key()));
+				if (shader != null) {
+					line.add(shader.author(), shader.tags());
+				} else {
+					line.add("", List.of());
+				}
 			}
-			addLine(sections, level, shown, chosen);
+			addLine(sections, level, line);
 		}
 		Notice notice = stranded && !onPhone && need > 0
 				? new Notice(Notice.Kind.OFFLINE, activity.getResources()
@@ -1173,15 +1178,15 @@ final class OtherShaders implements FolderSource.Decoration,
 		if (notice == null && sections.isEmpty()) {
 			notice = nothing();
 		}
-		String line = line();
+		String says = line();
 		return new Listing(root
 				? activity.getString(R.string.nav_community)
 				: onPhone ? activity.getString(R.string.nav_kept)
 				: narrowed ? TagWords.name(chosen.get(chosen.size() - 1),
 				TagWords.language(Locale.getDefault()))
 				: listing.title(),
-				line != null
-						? line
+				says != null
+						? says
 						: activity.getString(communityLine(onPhone,
 						catalog.isOffline())),
 				listing.readOnly(), true, listing.bar(), null, sections,
@@ -1190,15 +1195,9 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	// What the list says of the shader of row, as its words.
 	@NonNull
-	private Set<String> said(@NonNull Row row) {
+	private List<String> said(@NonNull Row row) {
 		Index.Shader shader = catalog.find(Others.id(row.key()));
-		return shader != null ? words(shader) : Collections.emptySet();
-	}
-
-	// The site's list says no words yet: this is where they will come in.
-	@NonNull
-	private static Set<String> words(@NonNull Index.Shader shader) {
-		return Collections.emptySet();
+		return shader != null ? shader.tags() : List.of();
 	}
 
 	// What stands under the path: what is true of the level shown. What

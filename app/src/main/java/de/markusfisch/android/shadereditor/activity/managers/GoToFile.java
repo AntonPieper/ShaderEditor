@@ -760,20 +760,23 @@ final class GoToFile {
 		});
 	}
 
-	// The words of what was read, off the main thread.
+	// The words of what was read, off the main thread. Not before all of it
+	// is: with every folder they would come in another order.
 	private void askWords(@NonNull Walk walk) {
-		if (walk.worded && walk.found.isEmpty()) {
+		if (walk.reading > 0 && !walk.stopped ||
+				walk.worded && walk.found.isEmpty()) {
 			return;
 		}
 		walk.asking = true;
 		walk.worded = true;
 		List<Runnable> found = walk.found;
 		walk.found = new ArrayList<>();
+		List<String> stood = words;
 		FolderSource.LOOKS.execute(() -> {
 			for (Runnable add : found) {
 				add.run();
 			}
-			List<String> said = walk.finding.words();
+			List<String> said = walk.finding.words(stood);
 			handler.post(() -> {
 				walk.asking = false;
 				if (walk != this.walk) {

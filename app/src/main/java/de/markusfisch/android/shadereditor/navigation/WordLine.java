@@ -2,12 +2,13 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,7 +18,12 @@ import java.util.Set;
  * the empty search: which words stand in it, and in which order. A word is
  * a level of the path, "Examples/#water/#night", as a folder is, so that
  * Back takes one away. Nobody keeps a list: those that stand beside the
- * most other words come first, the author's before what the code says.
+ * most other words come first, the author's before what the code says, and
+ * those that several people say before those of one, who could else fill
+ * the line alone. A name of {@link TagWords} is one word in any language.
+ * One stands for one level: it takes what is listed there, and is asked
+ * for its words then. All of Community goes through it on the main thread,
+ * so each spelling is looked at once.
  */
 public final class WordLine {
 	/** The key of the row of the words; no file name holds its first one. */
@@ -30,12 +36,28 @@ public final class WordLine {
 	static final int SEEN = 9;
 	// What one shader counts for, however many it says.
 	private static final int SAID = 32;
-	// The libraries of the app, which the code includes: names that say
-	// nothing of what a shader shows.
-	private static final Set<String> NEVER = new HashSet<>(Arrays.asList(
-			"noise", "color", "pack", "sdf", "digits", "text"));
+	// Only so many, of the most shaders, are ranked: what they stand beside
+	// is kept for each.
+	private static final int RANKED = 512;
+	/**
+	 * The libraries of the app, which the code includes: names that say
+	 * nothing of what a shader shows. Glow does.
+	 */
+	static final Set<String> NEVER = new HashSet<>(Arrays.asList(
+			"noise", "color", "pack", "sdf", "digits", "text", "march",
+			"drag"));
 
-	private WordLine() {
+	private final Map<String, Word> bySpelling = new HashMap<>();
+	private final Map<String, Word> byPlain = new HashMap<>();
+	private final Set<Word> chosen = new HashSet<>();
+	// The words of each shader taken.
+	private final List<List<Word>> shaders = new ArrayList<>();
+
+	/** The line of the level that chosen narrows to. */
+	public WordLine(List<String> chosen) {
+		for (String word : chosen) {
+			this.chosen.add(word(word));
+		}
 	}
 
 	/** Whether below, what a path has under its place, is one of words. */
@@ -61,90 +83,136 @@ public final class WordLine {
 		return Tags.SIGN + word;
 	}
 
-	/** Whether a shader with the words said has all of chosen. */
-	public static boolean has(Set<String> said, List<String> chosen) {
-		Set<String> plain = new HashSet<>();
-		for (String word : said) {
-			plain.add(Tags.plain(word));
+	private Word word(String written) {
+		Word word = bySpelling.get(written);
+		if (word == null) {
+			String kept = TagWords.of(written);
+			String plain = Tags.plain(kept);
+			word = byPlain.get(plain);
+			if (word == null) {
+				word = new Word(kept, plain, byPlain.size());
+				byPlain.put(plain, word);
+			}
+			bySpelling.put(written, word);
 		}
-		for (String word : chosen) {
-			if (!plain.contains(Tags.plain(word))) {
-				return false;
+		return word;
+	}
+
+	/** Whether a shader with the words said has all that are chosen. */
+	public boolean has(Collection<String> said) {
+		if (chosen.isEmpty()) {
+			return true;
+		}
+		Set<Word> had = new HashSet<>();
+		for (String written : said) {
+			Word word = word(written);
+			if (chosen.contains(word)) {
+				had.add(word);
 			}
 		}
-		return true;
+		return had.size() == chosen.size();
 	}
 
-	/**
-	 * The words that narrow these shaders, by what each says, further: not
-	 * one that only one of them says, or every one, and none at all over
-	 * {@link #SEEN} or fewer.
-	 */
-	public static List<String> line(Collection<Set<String>> shaders,
-			List<String> chosen) {
-		return line(shaders, chosen, MOST);
-	}
-
-	// The same, at most most words.
-	static List<String> line(Collection<Set<String>> shaders,
-			List<String> chosen, int most) {
-		if (shaders.size() <= SEEN) {
-			return Collections.emptyList();
-		}
-		// By the plain form of each word, as it is written first.
-		Map<String, Word> words = new LinkedHashMap<>();
-		for (Set<String> said : shaders) {
-			Map<String, Word> here = new LinkedHashMap<>();
-			for (String written : said) {
-				String plain = Tags.plain(written);
-				if (NEVER.contains(plain) || here.containsKey(plain)) {
-					continue;
+	/** Takes a shader that is listed: who made it, and what it says. */
+	public void add(String author, Collection<String> said) {
+		Set<Word> here = new LinkedHashSet<>();
+		for (String written : said) {
+			// A level's name ends at a slash.
+			if (written.indexOf('/') >= 0) {
+				continue;
+			}
+			Word word = word(written);
+			if (!NEVER.contains(word.plain) && here.add(word)) {
+				++word.count;
+				if (word.author == null) {
+					word.author = author;
+				} else if (!word.author.equals(author)) {
+					word.shared = true;
 				}
-				Word word = words.get(plain);
-				if (word == null) {
-					word = new Word(written, plain);
-					words.put(plain, word);
-				}
-				here.put(plain, word);
 				if (here.size() == SAID) {
 					break;
 				}
 			}
-			for (Map.Entry<String, Word> one : here.entrySet()) {
-				++one.getValue().count;
-				for (Map.Entry<String, Word> other : here.entrySet()) {
-					if (other != one &&
-							!Tags.isRead(other.getValue().written)) {
-						one.getValue().beside.add(other.getKey());
+		}
+		shaders.add(new ArrayList<>(here));
+	}
+
+	/**
+	 * The words that narrow the shaders taken further: not one that only
+	 * one of them says, or every one, and none at all over {@link #SEEN}
+	 * or fewer.
+	 */
+	public List<String> words() {
+		return words(MOST, Collections.<String>emptyList());
+	}
+
+	/**
+	 * The same, at most most words. Those of stood, shown before, keep
+	 * their place, and what is new comes behind them.
+	 */
+	List<String> words(int most, List<String> stood) {
+		if (shaders.size() <= SEEN) {
+			return Collections.emptyList();
+		}
+		List<Word> top = new ArrayList<>();
+		for (Word word : byPlain.values()) {
+			if (word.count > 1 && word.count < shaders.size() &&
+					!chosen.contains(word)) {
+				top.add(word);
+			}
+		}
+		if (top.size() > RANKED) {
+			Collections.sort(top, (a, b) -> a.count != b.count
+					? Integer.compare(b.count, a.count)
+					: a.plain.compareTo(b.plain));
+			top = new ArrayList<>(top.subList(0, RANKED));
+		}
+		for (Word word : top) {
+			word.beside = new BitSet(byPlain.size());
+		}
+		for (List<Word> here : shaders) {
+			for (Word one : here) {
+				for (Word other : one.beside != null ? here
+						: Collections.<Word>emptyList()) {
+					if (other != one && !other.read) {
+						one.beside.set(other.number);
 					}
 				}
 			}
 		}
-		for (String word : chosen) {
-			words.remove(Tags.plain(word));
-		}
-		List<Word> top = new ArrayList<>();
-		for (Word word : words.values()) {
-			if (word.count > 1 && word.count < shaders.size()) {
-				top.add(word);
-			}
+		for (Word word : top) {
+			word.rank = word.beside.cardinality();
+			word.beside = null;
 		}
 		Collections.sort(top, (a, b) -> {
-			int order = Boolean.compare(Tags.isRead(a.written),
-					Tags.isRead(b.written));
+			int order = Boolean.compare(a.read, b.read);
 			if (order == 0) {
-				order = Integer.compare(b.beside.size(), a.beside.size());
+				order = Boolean.compare(b.shared, a.shared);
+			}
+			if (order == 0) {
+				order = Integer.compare(b.rank, a.rank);
 			}
 			if (order == 0) {
 				order = Integer.compare(b.count, a.count);
 			}
 			return order != 0 ? order : a.plain.compareTo(b.plain);
 		});
-		List<String> line = new ArrayList<>();
-		for (Word word : top.subList(0, Math.min(most, top.size()))) {
-			line.add(word.written);
+		Set<Word> line = new LinkedHashSet<>();
+		for (String word : stood) {
+			line.add(word(word));
 		}
-		return line;
+		line.retainAll(new HashSet<>(top));
+		for (Word word : top) {
+			if (line.size() >= most) {
+				break;
+			}
+			line.add(word);
+		}
+		List<String> words = new ArrayList<>();
+		for (Word word : line) {
+			words.add(word.kept);
+		}
+		return words;
 	}
 
 	/**
@@ -191,14 +259,23 @@ public final class WordLine {
 	}
 
 	private static final class Word {
-		private final String written;
+		private final String kept;
 		private final String plain;
-		private final Set<String> beside = new HashSet<>();
+		private final int number;
+		// Whether the code says it.
+		private final boolean read;
 		private int count;
+		private String author;
+		// Whether more than one author says it.
+		private boolean shared;
+		private BitSet beside;
+		private int rank;
 
-		private Word(String written, String plain) {
-			this.written = written;
+		private Word(String kept, String plain, int number) {
+			this.kept = kept;
 			this.plain = plain;
+			this.number = number;
+			read = Tags.isRead(kept);
 		}
 	}
 }
