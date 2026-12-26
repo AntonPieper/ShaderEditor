@@ -28,12 +28,16 @@ public final class PassOutputs {
 	 * line, null where nothing says it.
 	 */
 	public record Output(String name, int location, String type,
-			boolean array, boolean conditional, int line, String fault,
+			boolean array, boolean conditional, int line, Said fault,
 			Format format) {
 	}
 
 	/** An error of a file's outputs, at line of its text. */
-	record Problem(int line, String message) {
+	record Problem(int line, Said said) {
+		// In English, as the tests read it.
+		String message() {
+			return said.english();
+		}
 	}
 
 	static final Pattern DECLARATION = Pattern.compile(
@@ -118,21 +122,18 @@ public final class PassOutputs {
 			Matcher where = match.group(1) != null
 					? LOCATION.matcher(match.group(1)) : null;
 			int location = -1;
-			String fault = null;
+			Said fault = null;
 			if (where != null && where.find()) {
 				String token = where.group(1).trim();
 				Integer number = number(token);
 				if (number != null) {
 					location = number;
 				} else if (isBadOctal(token)) {
-					fault = "the location " + token + " is octal, because " +
-							"of its leading 0, and octal has no 8 or 9";
+					fault = Said.of(Said.Kind.LOCATION_OCTAL, token);
 				} else if (isNumber(token)) {
-					fault = "the location is too large, write a small " +
-							"number as in layout(location = 1)";
+					fault = Said.of(Said.Kind.LOCATION_TOO_LARGE);
 				} else {
-					fault = "the location must be a number, as in " +
-							"layout(location = 1)";
+					fault = Said.of(Said.Kind.LOCATION_NOT_NUMBER);
 				}
 			}
 			boolean conditional = depths != null && line <= depths.size() &&
@@ -292,10 +293,9 @@ public final class PassOutputs {
 			}
 			Output first = first(outputs, o.location());
 			if (o.location() >= 0 && o.format() != first.format()) {
-				problems.add(new Problem(o.line(), o.name() + " is " +
-						o.type() + " here and " + first.name() + " is " +
-						first.type() + " at the same location: write the " +
-						"same type in every branch"));
+				problems.add(new Problem(o.line(), Said.of(
+						Said.Kind.BRANCH_TYPES, o.name(), o.type(),
+						first.name(), first.type())));
 			}
 		}
 		if (own.size() == 1 && noFormat(own.get(0)) != null) {
@@ -307,27 +307,23 @@ public final class PassOutputs {
 		}
 		for (int i = 0; i < own.size(); ++i) {
 			Output o = own.get(i);
-			String message = null;
+			Said message = null;
 			if (o.array()) {
-				message = o.name() + " is an array: write one out " +
-						"variable for each output, each with its own " +
-						"layout(location = n)";
+				message = Said.of(Said.Kind.OUTPUT_ARRAY, o.name());
 			} else if (o.fault() != null) {
-				message = o.name() + ": " + o.fault();
+				message = Said.of(Said.Kind.OUTPUT_FAULT, o.name(),
+						o.fault());
 			} else if (o.location() < 0) {
-				message = o.name() + " has no location: with several " +
-						"outputs each needs layout(location = n)";
+				message = Said.of(Said.Kind.NO_LOCATION, o.name());
 			} else if (noFormat(o) != null) {
 				message = noFormat(o);
 			} else if (o.format() == null && !o.type().equals("vec4")) {
-				message = o.name() + " is a " + o.type() + ": an output " +
-						"is drawn into a texture of four numbers, write " +
-						"out vec4 " + o.name() + ";";
+				message = Said.of(Said.Kind.NOT_VEC4, o.name(), o.type());
 			} else {
 				for (int j = 0; j < i && message == null; ++j) {
 					message = own.get(j).location() == o.location()
-							? o.name() + " and " + own.get(j).name() +
-							" are both at location " + o.location()
+							? Said.of(Said.Kind.SAME_LOCATION, o.name(),
+									own.get(j).name(), o.location())
 							: null;
 				}
 			}
@@ -349,16 +345,18 @@ public final class PassOutputs {
 
 	// Whole numbers that no target holds: what GL draws then is undefined,
 	// and it says so to nobody. Null for what a target holds.
-	private static String noFormat(Output o) {
+	private static Said noFormat(Output o) {
 		String write = switch (o.type()) {
 			case "int" -> "uint";
 			case "ivec2" -> "uvec2";
 			case "ivec3", "ivec4", "uvec3" -> "uvec4";
 			default -> null;
 		};
-		return write == null ? null : o.name() + (o.type().equals("uvec3")
-				? " is a uvec3: whole numbers are held as one, two or four"
-				: " is an " + o.type() + ": whole numbers are held without " +
-				"a sign") + ", write out " + write + " " + o.name() + ";";
+		if (write == null) {
+			return null;
+		}
+		return o.type().equals("uvec3")
+				? Said.of(Said.Kind.UVEC3, o.name(), write)
+				: Said.of(Said.Kind.SIGNED, o.name(), o.type(), write);
 	}
 }

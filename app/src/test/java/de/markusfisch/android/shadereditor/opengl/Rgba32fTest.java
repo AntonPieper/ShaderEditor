@@ -50,7 +50,7 @@ public class Rgba32fTest {
 		assertNull(engine.runtime);
 		assertEquals(List.of(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.ERROR,
-						formats.refusal(Format.RGBA32F),
+						formats.refusal(Format.RGBA32F).english(),
 						path("main.frag"), 1)),
 				engine.diagnostics);
 	}

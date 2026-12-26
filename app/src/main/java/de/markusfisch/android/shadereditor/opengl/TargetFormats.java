@@ -18,6 +18,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // What a context can do with the formats of targets, from its version
 // and the extensions it names, never from its version alone. A device
@@ -132,41 +133,36 @@ record TargetFormats(
 	}
 
 	@Nullable
-	String refusal(@NonNull Format format) {
+	Said refusal(@NonNull Format format) {
 		if (draws(format)) {
 			return null;
 		}
-		String kind = format.bits == 16 ? "half-float" : "32-bit float";
 		if (format.whole) {
 			// Nothing else holds them.
-			return "An out variable of whole numbers needs OpenGL ES 3.0, " +
-					"which this device does not have";
+			return Said.of(Said.Kind.WHOLE_OUT_ES3);
 		}
-		String needs = "format=" + name(format) + " needs ";
-		String why;
+		String name = name(format);
+		String other = name(nearest(format));
 		if (tried.containsKey(format)) {
-			why = needs + "a device that draws into " + kind + " textures, " +
-					"which this device cannot do: it names " +
-					(format.bits == 16 ? drawingExtension
-					: "EXT_color_buffer_float") + ", but drawing into a " +
-					kind + " texture failed";
-		} else if (format.bits == 32) {
-			why = needs + (glesVersion >= 3
-					? "a device that draws into"
-					: "OpenGL ES 3.0 and a device that draws into") +
-					" 32-bit float textures (EXT_color_buffer_float), " +
-					"which this device does not have";
-		} else if (glesVersion < 3 && format.channels < 4) {
-			why = needs + "OpenGL ES 3.0, which this device does not have";
-		} else {
-			why = needs + (halfFloatTextures
-					? "a device that draws into half-float textures " +
-					"(EXT_color_buffer_half_float" + (glesVersion >= 3
-					? " or EXT_color_buffer_float)" : ")")
-					: "half-float textures (OES_texture_half_float)") +
-					", which this device does not have";
+			return format.bits == 16
+					? Said.of(Said.Kind.FORMAT_TRIED_HALF, name,
+					drawingExtension, other)
+					: Said.of(Said.Kind.FORMAT_TRIED_FLOAT, name,
+					"EXT_color_buffer_float", other);
 		}
-		return why + "; use format=" + name(nearest(format));
+		Said.Kind why;
+		if (format.bits == 32) {
+			why = glesVersion >= 3 ? Said.Kind.FORMAT_FLOAT
+					: Said.Kind.FORMAT_FLOAT_ES3;
+		} else if (glesVersion < 3 && format.channels < 4) {
+			why = Said.Kind.FORMAT_ES3;
+		} else if (!halfFloatTextures) {
+			why = Said.Kind.FORMAT_HALF_TEXTURES;
+		} else {
+			why = glesVersion >= 3 ? Said.Kind.FORMAT_HALF_OR
+					: Said.Kind.FORMAT_HALF;
+		}
+		return Said.of(why, name, other);
 	}
 
 	// The format this device draws into that is the closest to this one,
@@ -190,17 +186,14 @@ record TargetFormats(
 	// sampling says on this device, or null: half floats are textures here
 	// as for rgba16f, and a linear filter needs them filterable.
 	@Nullable
-	String soundRefusal(@NonNull String word,
+	Said soundRefusal(@NonNull String word,
 			@NonNull RenderPlan.Sampling sampling) {
 		if (!halfFloatTextures) {
-			return "reads the " + word + " as half-float textures " +
-					"(OES_texture_half_float), which this device does not have";
+			return Said.of(Said.Kind.SOUND_NO_HALF, word);
 		} else if (!halfFloatFiltering &&
 				(sampling.min() == HostDirective.Filter.LINEAR ||
 						sampling.mag() == HostDirective.Filter.LINEAR)) {
-			return "reads the " + word + " with a linear filter, which " +
-					"needs OES_texture_half_float_linear; this device does " +
-					"not have it, read it with filter=nearest";
+			return Said.of(Said.Kind.SOUND_NO_FILTER, word);
 		}
 		return null;
 	}
@@ -218,22 +211,16 @@ record TargetFormats(
 	// is a power of two, unless the device names OES_texture_npot, and of
 	// a half-float target only where half floats filter.
 	@Nullable
-	String noMipmaps(@NonNull Format format, int width, int height) {
+	Said noMipmaps(@NonNull Format format, int width, int height) {
 		if (format.bits == 32) {
-			return "format=" + name(format) + " is read with " +
-					"filter=nearest only";
+			return Said.of(Said.Kind.MIPMAP_FLOAT32, name(format));
 		} else if (glesVersion >= 3) {
 			return null;
 		} else if (!filters(format)) {
-			return "OpenGL ES 2.0 makes mipmaps of format=" +
-					name(format) + " only where half floats filter " +
-					"(OES_texture_half_float_linear), which this device " +
-					"does not";
+			return Said.of(Said.Kind.MIPMAP_HALF, name(format));
 		} else if (!npotMipmaps &&
 				!(isPowerOfTwo(width) && isPowerOfTwo(height))) {
-			return "OpenGL ES 2.0 makes mipmaps only of a size that is a " +
-					"power of two, and the target is " + width + "x" +
-					height;
+			return Said.of(Said.Kind.MIPMAP_NPOT, width + "x" + height);
 		}
 		return null;
 	}

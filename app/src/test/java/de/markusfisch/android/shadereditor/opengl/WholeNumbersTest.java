@@ -193,7 +193,7 @@ public class WholeNumbersTest {
 	public void openGlEs2RefusesItAndNamesNoOther() {
 		assertEquals("An out variable of whole numbers needs OpenGL ES 3.0, " +
 				"which this device does not have", TargetFormats.of(2, "").refusal(
-				Format.R32UI));
+				Format.R32UI).english());
 	}
 
 	@NonNull

@@ -106,7 +106,7 @@ public final class LibraryMove {
 
 	/**
 	 * A shader an earlier run moved, to path, which follows the renames
-	 * made in the app; the file may have been deleted since.
+	 * made in the app; null when the file was deleted since.
 	 */
 	public record Skipped(long id, ProjectPath path) {
 	}
@@ -198,9 +198,8 @@ public final class LibraryMove {
 		Naming names = null;
 		Said stopped = null;
 		for (Shader shader : shaders) {
-			ProjectPath before = note.moved(shader.id());
-			if (before != null) {
-				skipped.add(new Skipped(shader.id(), before));
+			if (note.wasMoved(shader.id())) {
+				skipped.add(new Skipped(shader.id(), note.moved(shader.id())));
 				continue;
 			}
 			if (names == null && stopped == null) {

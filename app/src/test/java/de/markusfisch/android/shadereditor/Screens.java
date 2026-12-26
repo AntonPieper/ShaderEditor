@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.ViewGroup;
 
 import androidx.core.content.FileProvider;
 
@@ -17,10 +18,17 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.lang.reflect.Field;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -201,6 +209,51 @@ public final class Screens extends ExternalResource {
 				// other is asked for until it was drawn.
 				Shadows.shadowOf(Looper.getMainLooper()).idleFor(frame);
 			}
+		}
+	}
+
+	// What waits on each of the app's threads, done when this returns. Every
+	// executor that the app's objects under roots hold is found, so that no
+	// list of them goes out of date.
+	public static void finishThreads(Collection<?> roots) {
+		Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+		Deque<Object> next = new ArrayDeque<>(roots);
+		while (!next.isEmpty()) {
+			Object object = next.pop();
+			if (!seen.add(object)) {
+				continue;
+			} else if (object instanceof ExecutorService threads) {
+				if (!threads.isShutdown()) {
+					finish(threads);
+				}
+			} else if (object instanceof ViewGroup group) {
+				for (int i = 0; i < group.getChildCount(); ++i) {
+					next.add(group.getChildAt(i));
+				}
+			}
+			for (Class<?> type = object.getClass(); type != null;
+					type = type.getSuperclass()) {
+				if (!type.getName().startsWith("de.markusfisch")) {
+					continue;
+				}
+				for (Field field : type.getDeclaredFields()) {
+					if (!field.getType().isPrimitive()) {
+						Object value = value(field, object);
+						if (value != null) {
+							next.add(value);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private static Object value(Field field, Object object) {
+		try {
+			field.setAccessible(true);
+			return field.get(object);
+		} catch (IllegalAccessException e) {
+			throw new AssertionError(e);
 		}
 	}
 

@@ -45,7 +45,7 @@ public class ShaderLanguageTest {
 			assertEquals(name + " is named as a shader in another " +
 					"language than GLSL, which ShaderEditor does not run; " +
 					"rename it if it is GLSL", language.refusal(
-					ProjectPath.parse(name).value()));
+					ProjectPath.parse(name).value()).english());
 		}
 		assertNull(ShaderLanguage.GLSL.refusal(
 				ProjectPath.parse("main.frag").value()));

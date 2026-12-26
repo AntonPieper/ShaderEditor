@@ -14,6 +14,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // The images of a plan, decoded off the GL thread from the bytes its
 // preparation captured: RGBA8 with straight alpha and, for 8-bit files,
@@ -27,11 +28,11 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 	final Map<ProjectPath, Image> images;
 	// Why an image could not be decoded, by path.
 	@NonNull
-	final Map<ProjectPath, String> problems;
+	final Map<ProjectPath, Said> problems;
 
 	private DecodedImages(
 			@NonNull Map<ProjectPath, Image> images,
-			@NonNull Map<ProjectPath, String> problems) {
+			@NonNull Map<ProjectPath, Said> problems) {
 		this.images = images;
 		this.problems = problems;
 	}
@@ -42,7 +43,7 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 			@NonNull Map<ProjectPath, byte[]> files,
 			int maxPixels) {
 		var images = new HashMap<ProjectPath, Image>();
-		var problems = new HashMap<ProjectPath, String>();
+		var problems = new HashMap<ProjectPath, Said>();
 		for (var file : files.entrySet()) {
 			var path = file.getKey();
 			try {
@@ -51,10 +52,11 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 					images.put(path, image);
 				}
 			} catch (OutOfMemoryError e) {
-				problems.put(path, "Cannot decode " + path + ", it does " +
-						"not fit into memory");
+				problems.put(path, Said.of(Said.Kind.DECODE_NO_MEMORY,
+						path.toString()));
 			} catch (RuntimeException e) {
-				problems.put(path, "Cannot decode " + path + ": " + e);
+				problems.put(path, Said.of(Said.Kind.DECODE_FAILED_SAYS,
+						path.toString(), e.toString()));
 			}
 		}
 		return new DecodedImages(images, problems);
@@ -81,18 +83,18 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 			@NonNull ProjectPath path,
 			@NonNull byte[] bytes,
 			int maxPixels,
-			@NonNull Map<ProjectPath, String> problems) {
+			@NonNull Map<ProjectPath, Said> problems) {
 		var options = new BitmapFactory.Options();
 		options.inJustDecodeBounds = true;
 		BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
 		long pixels = (long) options.outWidth * options.outHeight;
 		if (options.outWidth < 1 || options.outHeight < 1) {
-			problems.put(path, "Cannot decode " + path + ", it is not a " +
-					"PNG or JPEG image");
+			problems.put(path, Said.of(Said.Kind.NOT_AN_IMAGE,
+					path.toString()));
 			return null;
 		} else if (pixels > maxPixels) {
-			problems.put(path, path + " has " + pixels + " pixels, more " +
-					"than the limit of " + maxPixels);
+			problems.put(path, Said.of(Said.Kind.TOO_MANY_PIXELS,
+					path.toString(), pixels, maxPixels));
 			return null;
 		}
 		options = new BitmapFactory.Options();
@@ -102,7 +104,8 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length,
 				options);
 		if (bitmap == null) {
-			problems.put(path, "Cannot decode " + path);
+			problems.put(path, Said.of(Said.Kind.DECODE_FAILED,
+					path.toString()));
 			return null;
 		}
 		int width = bitmap.getWidth();
@@ -120,7 +123,8 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 					stored[i] = little ? Integer.reverseBytes(rgba) : rgba;
 				}
 			} else if (bitmap.getRowBytes() != width * 4) {
-				problems.put(path, "Cannot decode " + path + " to RGBA8");
+				problems.put(path, Said.reason(
+						"Cannot decode " + path + " to RGBA8"));
 				return null;
 			} else {
 				// The bytes as stored, unlike getPixels(), which converts to

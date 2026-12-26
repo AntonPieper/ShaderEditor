@@ -24,7 +24,7 @@ public class KeepLineTest {
 				"keep=yes", SELF);
 		assertSaid("no effect because nothing reads", "size=8x4", "keep=yes",
 				"");
-		assertSaid("write keep=yes or remove it", "size=8x4", "keep=no",
+		assertSaid("use keep=yes", "size=8x4", "keep=no",
 				SELF);
 	}
 

@@ -29,15 +29,16 @@ public class TargetFormatsTest {
 		assertEquals("format=rgba16f needs half-float textures " +
 						"(OES_texture_half_float), which this device does not " +
 						"have; use format=rgba8",
-				TargetFormats.of(2, "").refusal(Format.RGBA16F));
+				TargetFormats.of(2, "").refusal(Format.RGBA16F).english());
 		assertEquals("format=rgba16f needs a device that draws into " +
 						"half-float textures (EXT_color_buffer_half_float), " +
 						"which this device does not have; use format=rgba8",
 				TargetFormats.of(2, "GL_OES_texture_half_float")
-						.refusal(Format.RGBA16F));
+						.refusal(Format.RGBA16F).english());
 		// That extension needs OpenGL ES 3.0.
 		assertTrue(TargetFormats.of(2, "GL_OES_texture_half_float " +
-				"GL_EXT_color_buffer_float").refusal(Format.RGBA16F) != null);
+				"GL_EXT_color_buffer_float").refusal(Format.RGBA16F)
+						.english() != null);
 		var drawn = TargetFormats.of(2, " GL_OES_texture_half_float  " +
 				"GL_EXT_color_buffer_half_float ");
 		assertNull(drawn.refusal(Format.RGBA16F));
@@ -52,14 +53,15 @@ public class TargetFormatsTest {
 						"(EXT_color_buffer_float), which this device does " +
 						"not have; use format=rgba8",
 				TargetFormats.of(2, "GL_EXT_color_buffer_float")
-						.refusal(Format.RGBA32F));
+						.refusal(Format.RGBA32F).english());
 		assertEquals("format=rgba32f needs a device that draws into 32-bit " +
 						"float textures (EXT_color_buffer_float), which this " +
 						"device does not have; use format=rgba8",
-				TargetFormats.of(3, "").refusal(Format.RGBA32F));
+				TargetFormats.of(3, "").refusal(Format.RGBA32F).english());
 		// Where half floats are drawn, they are what to use instead.
 		assertTrue(TargetFormats.of(3, "GL_EXT_color_buffer_half_float")
-				.refusal(Format.RGBA32F).endsWith("; use format=rgba16f"));
+				.refusal(Format.RGBA32F)
+						.english().endsWith("; use format=rgba16f"));
 		var drawn = TargetFormats.of(3, "GL_EXT_color_buffer_float");
 		assertNull(drawn.refusal(Format.RGBA32F));
 		assertEquals(GLES30.GL_RGBA32F, drawn.internalFormat(Format.RGBA32F));
@@ -82,7 +84,7 @@ public class TargetFormatsTest {
 		assertFalse(formats.filters(Format.RGBA32F));
 		assertTrue(formats.filters(Format.RGBA16F));
 		assertEquals("format=rgba32f is read with filter=nearest only",
-				formats.noMipmaps(Format.RGBA32F, 8, 4));
+				formats.noMipmaps(Format.RGBA32F, 8, 4).english());
 	}
 
 	@Test
@@ -104,7 +106,7 @@ public class TargetFormatsTest {
 						"half-float textures (EXT_color_buffer_half_float or " +
 						"EXT_color_buffer_float), which this device does not " +
 						"have; use format=rgba8",
-				bare.refusal(Format.RGBA16F));
+				bare.refusal(Format.RGBA16F).english());
 		assertTrue(bare.filters(Format.RGBA16F));
 		for (var extension : new String[]{"GL_EXT_color_buffer_float",
 				"GL_EXT_color_buffer_half_float"}) {

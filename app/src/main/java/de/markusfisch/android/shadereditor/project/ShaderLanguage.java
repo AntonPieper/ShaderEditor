@@ -119,10 +119,9 @@ public enum ShaderLanguage {
 
 	// Why a place that runs or draws file refuses it, for the user; null
 	// for a name that is no other shading language's.
-	String refusal(ProjectPath file) {
-		return this == UNSUPPORTED ? file + " is named as a shader in " +
-				"another language than GLSL, which ShaderEditor does not " +
-				"run; rename it if it is GLSL" : null;
+	Said refusal(ProjectPath file) {
+		return this == UNSUPPORTED
+				? Said.of(Said.Kind.OTHER_LANGUAGE, file.toString()) : null;
 	}
 
 	public boolean runs() {

@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // What a pass draws into: one texture, or two when its previous frame is
 // read, which change roles at swap(). A pass that runs several times in a
@@ -179,10 +180,9 @@ final class PassTarget {
 				device.bindFramebuffer(null);
 				pass.release();
 				errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-						"Cannot draw into a target of " + size.width() + "x" +
-								size.height() + " in format=" +
-								names(kinds) + ", " +
-								(message != null
+						Said.of(Said.Kind.TARGET_NOT_DRAWN,
+								size.width() + "x" + size.height(),
+								names(kinds), message != null
 										? message
 										: "framebuffer incomplete: 0x" +
 										Integer.toHexString(status)),
@@ -202,10 +202,9 @@ final class PassTarget {
 				pass.mipmaps = 0;
 				errors.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.WARNING,
-						"Cannot make mipmaps of a target of " + size.width() +
-								"x" + size.height() + " in format=" +
-								names(kinds) + ", " + message +
-								"; it is read with its base filter",
+						Said.of(Said.Kind.TARGET_NO_MIPMAPS,
+								size.width() + "x" + size.height(),
+								names(kinds), message),
 						target.file(), target.line()));
 			}
 		}

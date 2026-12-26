@@ -49,20 +49,14 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Deque;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -763,56 +757,9 @@ public class ScreensFitTest {
 
 	// What waits on each of the app's threads, done when this returns.
 	private void work() {
-		for (ExecutorService threads : threads()) {
-			if (!threads.isShutdown()) {
-				Screens.finish(threads);
-			}
-		}
-	}
-
-	// Every executor the app's objects hold, found so that no list of them
-	// goes out of date.
-	private List<ExecutorService> threads() {
-		List<ExecutorService> found = new ArrayList<>();
-		Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-		Deque<Object> next = new ArrayDeque<>(windows());
-		next.add(screen.get());
-		while (!next.isEmpty()) {
-			Object object = next.pop();
-			if (!seen.add(object)) {
-				continue;
-			} else if (object instanceof ExecutorService threads) {
-				found.add(threads);
-			} else if (object instanceof ViewGroup group) {
-				for (int i = 0; i < group.getChildCount(); ++i) {
-					next.add(group.getChildAt(i));
-				}
-			}
-			for (Class<?> type = object.getClass(); type != null;
-					type = type.getSuperclass()) {
-				if (!type.getName().startsWith("de.markusfisch")) {
-					continue;
-				}
-				for (Field field : type.getDeclaredFields()) {
-					if (!field.getType().isPrimitive()) {
-						Object value = value(field, object);
-						if (value != null) {
-							next.add(value);
-						}
-					}
-				}
-			}
-		}
-		return found;
-	}
-
-	private static Object value(Field field, Object object) {
-		try {
-			field.setAccessible(true);
-			return field.get(object);
-		} catch (IllegalAccessException e) {
-			throw new AssertionError(e);
-		}
+		List<Object> roots = new ArrayList<>(windows());
+		roots.add(screen.get());
+		Screens.finishThreads(roots);
 	}
 
 	private String dump() {

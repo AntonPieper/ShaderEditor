@@ -1287,6 +1287,9 @@
 	<string name="said_snapshot_not_published">die Kopie fürs Hintergrundbild lässt sich nicht speichern</string>
 	<string name="said_snapshot_not_removed">die Kopie fürs Hintergrundbild lässt sich nicht entfernen</string>
 	<string name="said_as_values">as= ist glsl oder text</string>
+	<string name="said_as_word">as= gilt nicht für %1$s, entferne es</string>
+	<string name="said_as_needs_file">as= sagt, was eine Datei ist: schreib die Datei in Anführungszeichen oder entferne es</string>
+	<string name="said_text_not_yet">%1$s wird als Text gelesen, das kann diese Version noch nicht; schreib as=glsl, wenn es ein Shader ist</string>
 	<string name="said_picture_as_text">%1$s ist ein Bild, kein Text; entferne as=text</string>
 	<string name="said_picture_as_glsl">%1$s ist ein Bild, kein Shader; entferne as=glsl</string>
 	<string name="said_other_shading_language">%1$s ist wie eine andere Shader-Sprache benannt: schreib as=text, oder as=glsl, wenn es GLSL ist</string>
@@ -1443,6 +1446,325 @@
 	<string name="said_not_removed_now">%1$s lässt sich nicht entfernen: %2$s</string>
 	<string name="said_of_library_not_read">%1$s aus der Bibliothek lässt sich nicht lesen: %2$s</string>
 	<string name="said_case_clash">in der Bibliothek gibt es %1$s schon mit anderer Groß- und Kleinschreibung, das kann ein Handy nicht auseinanderhalten</string>
+	<string name="said_where_needs_300">where= braucht #version 300 es in der ersten Zeile dieser Datei</string>
+	<string name="said_needs_gles">#version %1$s es braucht OpenGL ES %2$s, aber dieses Gerät hat nur OpenGL ES %3$s</string>
+	<string name="said_no_compute">Die App hat keine Compute-Shader, Images oder Storage-Buffer</string>
+	<string name="said_no_multisample">Die App hat keine Multisample-Texturen</string>
+	<string name="said_ftime_not_number">FTIME_PERIOD %1$s ist keine Zahl; die Periode ist 3 Sekunden</string>
+	<string name="said_frame_highp">frame zählt die Läufe dieses Passes, %1$s in jedem Frame, und ohne highp kann es 16 Bit haben und nach %2$s Sekunden überlaufen; deklariere es als uniform highp int frame;</string>
+	<string name="said_whole_backbuffer">Dieser Pass zeichnet ganze Zahlen, schreib: uniform highp usampler2D backbuffer;</string>
+	<string name="said_plain_backbuffer">Dieser Pass zeichnet keine ganzen Zahlen, schreib: uniform sampler2D backbuffer;</string>
+	<string name="said_output_location">%1$s liegt auf Location %2$s, und dieses Gerät schreibt höchstens %3$s Ausgaben je Pass (Locations 0 bis %4$s)</string>
+	<string name="said_levels_es3">levels= braucht OpenGL ES 3.0, und dieses Gerät hat nur OpenGL ES 2.0, das in keine Stufe einer Textur außer der ersten zeichnet</string>
+	<string name="said_where_es3">where= braucht OpenGL ES 3.0, und dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_sound_no_half">liest %1$s als Half-Float-Texturen (OES_texture_half_float), die dieses Gerät nicht hat</string>
+	<string name="said_sound_no_filter">liest %1$s mit linearem Filter, was OES_texture_half_float_linear braucht; dieses Gerät hat es nicht, lies es mit filter=nearest</string>
+	<string name="said_linear_input">%1$s liest %2$s, mit linearem Filter%3$s, lies es mit filter=nearest</string>
+	<string name="said_why_no_half_filter">, was OES_texture_half_float_linear braucht; dieses Gerät hat es nicht</string>
+	<string name="said_why_float">, was ein 32-Bit-Float-Ziel nicht erlaubt</string>
+	<string name="said_why_whole">, was ganze Zahlen nicht erlauben</string>
+	<string name="said_whole_target">%1$s, das ganze Zahlen zeichnet</string>
+	<string name="said_format_target">%1$s, ein Ziel in format=%2$s</string>
+	<string name="said_whole_start">Eine Ausgabe mit ganzen Zahlen beginnt auch als solche: initial= nennt einen Pass, der welche zeichnet</string>
+	<string name="said_stretch_vec4">initial= streckt %1$s, linear%2$s, starte von einem Pass, der vec4 schreibt</string>
+	<string name="said_stretch_rgba8">initial= streckt %1$s, linear%2$s, starte von einem Pass in format=rgba8</string>
+	<string name="said_present_linear">present=linear skaliert %1$s%2$s, nimm present=nearest</string>
+	<string name="said_whole_out_es3">Eine out-Variable mit ganzen Zahlen braucht OpenGL ES 3.0, das dieses Gerät nicht hat</string>
+	<string name="said_format_float">format=%1$s braucht ein Gerät, das in 32-Bit-Float-Texturen zeichnet (EXT_color_buffer_float), was dieses nicht hat; nimm format=%2$s</string>
+	<string name="said_format_float_es3">format=%1$s braucht OpenGL ES 3.0 und ein Gerät, das in 32-Bit-Float-Texturen zeichnet (EXT_color_buffer_float), was dieses nicht hat; nimm format=%2$s</string>
+	<string name="said_format_es3">format=%1$s braucht OpenGL ES 3.0, das dieses Gerät nicht hat; nimm format=%2$s</string>
+	<string name="said_format_half">format=%1$s braucht ein Gerät, das in Half-Float-Texturen zeichnet (EXT_color_buffer_half_float), was dieses nicht hat; nimm format=%2$s</string>
+	<string name="said_format_half_or">format=%1$s braucht ein Gerät, das in Half-Float-Texturen zeichnet (EXT_color_buffer_half_float oder EXT_color_buffer_float), was dieses nicht hat; nimm format=%2$s</string>
+	<string name="said_format_half_textures">format=%1$s braucht Half-Float-Texturen (OES_texture_half_float), die dieses Gerät nicht hat; nimm format=%2$s</string>
+	<string name="said_mipmap_float32">format=%1$s wird nur mit filter=nearest gelesen</string>
+	<string name="said_mipmap_half">OpenGL ES 2.0 erzeugt Mipmaps von format=%1$s nur, wo Half Floats gefiltert werden (OES_texture_half_float_linear), und dieses Gerät kann das nicht</string>
+	<string name="said_mipmap_npot">OpenGL ES 2.0 erzeugt Mipmaps nur für Größen, die Zweierpotenzen sind, und das Ziel ist %1$s</string>
+	<string name="said_no_mipmaps_input">%1$s liest %2$s mit min=%3$s statt mit Mipmaps: %4$s</string>
+	<string name="said_previous_frame">den vorigen Frame</string>
+	<string name="said_previous_frame_of">den vorigen Frame von %1$s</string>
+	<string name="said_texture_units">Der Shader braucht %1$s Textureinheiten, aber dieses Gerät hat nur %2$s</string>
+	<string name="said_target_not_drawn">In ein Ziel von %1$s in format=%2$s kann nicht gezeichnet werden, %3$s</string>
+	<string name="said_target_no_mipmaps">Für ein Ziel von %1$s in format=%2$s entstehen keine Mipmaps, %3$s; es wird mit dem Basisfilter gelesen</string>
+	<string name="said_camera_no_mipmaps">Kamerabilder haben keine Mipmaps, entferne mipmap=</string>
+	<string name="said_camera_only_clamp">Kamerabilder lassen sich nur mit wrap=clamp lesen, entferne wrap=</string>
+	<string name="said_target_too_large">Die Zielgröße %1$s ist größer als %2$s, die größte Textur dieses Geräts</string>
+	<string name="said_levels_too_many">levels=%1$s passt nicht zu einem Ziel von %2$s, das sich bis 1x1 halbiert (Stufen: %3$s); schreib levels=%3$s oder weniger</string>
+	<string name="said_render_too_large">Die Rendergröße %1$s ist größer als %2$s, die größte Textur dieses Geräts, senke die Qualität</string>
+	<string name="said_vertex_version">Hier ist #version %1$s es nötig, wie in beiden Dateien eines Passes mit Vertex-Shader</string>
+	<string name="said_camera_one">%1$s ist schwarz, weil nur eine Kamera offen sein kann und der laufende Shader %2$s liest</string>
+	<string name="said_steps_unread">steps=%1$s lässt diesen Pass %1$s-mal je Frame laufen, aber er liest nichts von sich selbst, also zeichnet jeder Lauf dasselbe wie der davor; lies self oder entferne steps=</string>
+	<string name="said_tiles_too_many">%1$s hat %2$s Pixel, und hier ist jedes eine Kachel: höchstens %3$s, verkleinere es mit size= oder scale=</string>
+	<string name="said_sound_mic">Ein Ton kann micAmplitude nicht lesen: Das Mikrofon würde ihn hören; lies es in einem Pass des Bildes</string>
+	<string name="said_sound_camera">Ein Ton kann die Kamera nicht lesen, entferne %1$s</string>
+	<string name="said_input_unused">%1$s hat einen Eingang, aber der Shader benutzt ihn nicht, deshalb ist nichts daran gebunden</string>
+	<string name="said_not_a_strip">%1$s ist %2$s groß, aber ein samplerCube liest einen Streifen aus sechs quadratischen Flächen, sechsmal so breit wie hoch</string>
+	<string name="said_image_too_large">%1$s ist %2$s groß, mehr als %3$s, die größte Textur dieses Geräts</string>
+	<string name="said_faces_too_large">%1$s hat Flächen von %2$s, mehr als %3$s, die größte Cubemap-Fläche dieses Geräts</string>
+	<string name="said_not_pow2">%1$s ist %2$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp und mipmap=none, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Bildgröße oder die Einstellungen von %3$s</string>
+	<string name="said_faces_not_pow2">%1$s hat Flächen von %2$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp und mipmap=none, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Bildgröße oder die Einstellungen von %3$s</string>
+	<string name="said_image_settings">%1$s (%2$s) und %3$s lesen %4$s mit verschiedenen Einstellungen, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_sound_settings">%1$s (%2$s) und %3$s lesen %4$s mit verschiedenen Einstellungen, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_pass_settings">%1$s und %2$s lesen %3$s mit verschiedenen Einstellungen, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_reset_settings">%1$s und %2$s lesen %3$s mit verschiedenen Einstellungen, wenn ein Reset %4$s zeichnet, wo der jetzige und der vorige Frame von %3$s eine Textur sind, was OpenGL ES 3.0 braucht; dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_npot_target_own">%1$s liest den vorigen Frame eines Ziels von %2$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Einstellungen von %1$s oder die Größe des Ziels</string>
+	<string name="said_npot_target">%1$s liest %2$s, ein Ziel von %3$s, keine Zweierpotenz, deshalb liest OpenGL ES 2.0 es nur mit wrap=clamp, und dieses Gerät hat kein OpenGL ES 3.0; ändere die Einstellungen von %1$s oder die Größe des Ziels</string>
+	<string name="said_sound_row_too_wide">liest %1$s Samples in einer Reihe, breiter als %2$s, die breiteste Textur dieses Geräts</string>
+	<string name="said_sound_no_samples">bekommt seine Samples nicht: %1$s</string>
+	<string name="said_sound_no_context">dieses Gerät gibt ihm keinen eigenen OpenGL-ES-3.0-Kontext</string>
+	<string name="said_sound_needs_half">er braucht OpenGL ES 3.0 und ein Gerät, das in Half-Float-Texturen zeichnet</string>
+	<string name="said_no_sound">Kein Ton: %1$s</string>
+	<string name="said_sound_stopped">Der Ton wurde angehalten: %1$s</string>
+	<string name="said_decode_no_memory">%1$s kann nicht dekodiert werden, es passt nicht in den Speicher</string>
+	<string name="said_decode_failed_says">%1$s kann nicht dekodiert werden: %2$s</string>
+	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG- oder JPEG-Bild</string>
+	<string name="said_too_many_pixels">%1$s hat %2$s Pixel, mehr als die Grenze von %3$s</string>
+	<string name="said_decode_failed">%1$s kann nicht dekodiert werden</string>
+	<string name="said_too_large_to_run">zu groß, um auf diesem Gerät zu laufen</string>
+	<string name="said_initial_unused">initial bewirkt nichts, weil niemand den vorigen Frame von %1$s liest; lies es mit frame=previous oder entferne initial</string>
+	<string name="said_entry_missing">Der Eintrag %1$s in %2$s existiert nicht</string>
+	<string name="said_included_from">%1$s (eingebunden von %2$s)</string>
+	<string name="said_is_twice">%1$s ist doppelt da: %2$s und %3$s</string>
+	<string name="said_load_textures">Die Texturen können nicht geladen werden: %1$s</string>
+	<string name="said_sound_vertex_unused">%1$s wird nicht benutzt: Ein Ton hat keinen Vertex-Shader</string>
+	<string name="said_reads_silence">%1$s liest Stille, weil %2$s keinen Ton hat; nenne dort einen mit se sound \"Song.frag\"</string>
+	<string name="said_spelling">Die Schreibweise se%1$s wird nicht unterstützt, schreib #pragma se %2$s</string>
+	<string name="said_before_se">Zwischen #pragma und se %1$s darf nichts stehen, schreib die Host-Direktive direkt hinter #pragma</string>
+	<string name="said_no_command">#pragma se braucht einen Befehl: schreib #pragma se input, pass, output, loop, control, draw, sound oder ask</string>
+	<string name="said_unknown_command">Unbekannter Befehl se %1$s, es gibt nur #pragma se input, pass, output, loop, control, draw, sound und ask</string>
+	<string name="said_path_unclosed">Beim Pfad fehlt das schließende Anführungszeichen</string>
+	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s und %4$s; eine Datei schreibst du in Anführungszeichen, \"%1$s\"</string>
+	<string name="said_one_row">%1$s= gilt nicht für %2$s, dessen Samples in diesem Frame eine Reihe sind; entferne es</string>
+	<string name="said_filter_both">filter setzt min und mag zusammen, schreib entweder filter=... oder min=... mag=...</string>
+	<string name="said_input_needs">#pragma se input braucht einen Pfad oder eine Option, zum Beispiel #pragma se input \"assets/noise.png\"</string>
+	<string name="said_frame_needs_pass">frame= braucht den Pass, zu dem es gehört, eine Datei in Anführungszeichen oder self für diesen: #pragma se input self frame=previous</string>
+	<string name="said_output_only_pass">output= gilt nur für einen Pass, entferne es</string>
+	<string name="said_bad_output">Ungültig: output=%1$s; schreib den Namen einer out-Variablen, etwa output=ink</string>
+	<string name="said_belongs_to_output">%1$s= gehört zu einer Ausgabe: schreib #pragma se output %2$s darüber</string>
+	<string name="said_pass_needs">#pragma se pass braucht mindestens eine Eigenschaft, zum Beispiel #pragma se pass scale=0.5</string>
+	<string name="said_scale_and_size">scale und size=WIDTHxHEIGHT gehen nicht zusammen, schreib eines; scale= ist ein Anteil am Bildschirm oder an einem mit size=\"matter.frag\" genannten Pass</string>
+	<string name="said_order_needs_levels">order= sagt, wie levels= gezeichnet werden, schreib beides, zum Beispiel levels=7 order=up</string>
+	<string name="said_where_or_levels">where= zeichnet Teile eines Bildes und levels= mehrere Bilder, schreib nur eines</string>
+	<string name="said_target_gone">#pragma se target gibt es nicht mehr, schreib %1$s</string>
+	<string name="said_target_gone_output">#pragma se target gibt es nicht mehr, schreib #pragma se output%1$s über die Ausgabe</string>
+	<string name="said_target_gone_both">#pragma se target gibt es nicht mehr, schreib #pragma se pass%1$s und über die Ausgabe #pragma se output%2$s</string>
+	<string name="said_output_needs">#pragma se output braucht ein Format oder den Anfangsinhalt, zum Beispiel #pragma se output format=rgba16f</string>
+	<string name="said_loop_needs">#pragma se loop braucht eine Anzahl Runden und die Dateien, die sich mit dieser abwechseln, zum Beispiel #pragma se loop 8 \"magnetic.frag\"</string>
+	<string name="said_loop_turns">Eine Schleife hat mindestens 2 und höchstens %1$s Runden, nicht %2$s</string>
+	<string name="said_loop_alone">Eine Schleife besteht aus mehreren Dateien, nenne die anderen; um nur diesen Pass %1$s-mal laufen zu lassen, schreib #pragma se pass steps=%1$s</string>
+	<string name="said_loop_itself">Diese Datei ist von selbst in ihrer Schleife, entferne %1$s</string>
+	<string name="said_loop_twice">%1$s ist zweimal genannt, hat aber je Runde nur einen Zug; soll sie in jeder 2-mal laufen, schreib dort #pragma se pass steps=2</string>
+	<string name="said_sound_needs">#pragma se sound braucht den Shader, der den Ton macht, zum Beispiel #pragma se sound \"Song.frag\"</string>
+	<string name="said_sound_only_path">#pragma se sound nimmt nur einen Pfad, entferne %1$s</string>
+	<string name="said_ask_needs">#pragma se ask braucht den Pass von einem Pixel, der sagt, was unter dem Finger ist, zum Beispiel #pragma se ask \"ask.frag\"</string>
+	<string name="said_ask_only_path">#pragma se ask nimmt nur einen Pfad, entferne %1$s</string>
+	<string name="said_draw_later_key">%1$s= kommt in einer späteren Version, diese zeichnet vertices=N</string>
+	<string name="said_draw_needs_mode">#pragma se draw braucht zuerst, was es zeichnet, eines von %1$s, zum Beispiel #pragma se draw points vertices=1000 blend=add</string>
+	<string name="said_draw_needs_vertices">#pragma se draw braucht die Anzahl der Vertices, zum Beispiel #pragma se draw %1$s vertices=1000 blend=add</string>
+	<string name="said_write_whole">Ungültig: %1$s=%2$s; schreib eine ganze Zahl, etwa %1$s=%3$s</string>
+	<string name="said_out_of_range">%1$s=%2$s muss mindestens 1 und höchstens %3$s sein</string>
+	<string name="said_write_quoted">Ungültig: %1$s %2$s; schreib es in doppelten Anführungszeichen, etwa \"Drops\"</string>
+	<string name="said_write_quoted_name">Ungültiger Name %1$s; schreib ihn in doppelten Anführungszeichen, etwa \"Drops\"</string>
+	<string name="said_name_length">Der Name %1$s braucht 1 bis %2$s Zeichen, darunter sichtbare</string>
+	<string name="said_write_number">Ungültig: %1$s=%2$s; schreib eine Zahl, etwa %1$s=%3$s</string>
+	<string name="said_choice_length">Jede Auswahl hat 1 bis %1$s Zeichen, schreib choices=\"Street, Neon\"</string>
+	<string name="said_choice_twice">Die Auswahl %1$s gibt es zweimal, eine Auswahl wird nach ihrem Wort gemerkt</string>
+	<string name="said_choices_two">choices= braucht mindestens zwei, schreib choices=\"Street, Neon\"</string>
+	<string name="said_whole_format">format=%1$s: Das sagt schon der Typ der out-Variablen, uint, uvec2 oder uvec4; entferne es</string>
+	<string name="said_write_scale">Ungültig: scale=%1$s; schreib eine Dezimalzahl, etwa scale=0.5</string>
+	<string name="said_scale_digits">scale=%1$s hat mehr als sechs Nachkommastellen</string>
+	<string name="said_scale_range">scale=%1$s muss größer als 0 und höchstens 1 sein, für andere Größen nimm size=WIDTHxHEIGHT</string>
+	<string name="said_write_size">Ungültig: size=%1$s; schreib size=WIDTHxHEIGHT, etwa size=256x256, oder den Pass, dessen Größe es übernimmt, size=\"matter.frag\"</string>
+	<string name="said_size_positive">size=%1$s muss in beiden Richtungen positiv sein</string>
+	<string name="said_size_too_large">size=%1$s ist zu groß</string>
+	<string name="said_name_first">Der Name muss direkt hinter #pragma se %1$s stehen, vor jeder Option</string>
+	<string name="said_path_first">Der Pfad muss direkt hinter #pragma se %1$s stehen, vor jeder Option</string>
+	<string name="said_unexpected_token">Unerwartetes \'%1$s\' in #pragma se %2$s, schreib Optionen als key=value</string>
+	<string name="said_unknown_key">Unbekannter Schlüssel \'%1$s\' für #pragma se %2$s, nimm einen von %3$s</string>
+	<string name="said_repeated_key">Der Schlüssel %1$s steht doppelt, schreib ihn einmal</string>
+	<string name="said_bad_choice">Ungültig: %1$s=%2$s; nimm %1$s=%3$s</string>
+	<string name="said_bad_wrap">Ungültig: wrap=%1$s; nimm wrap=MODE oder wrap=MODE,MODE, MODE ist %2$s</string>
+	<string name="said_write_path">Ungültiger Pfad %1$s, schreib ihn in doppelten Anführungszeichen, etwa \"assets/noise.png\"</string>
+	<string name="said_no_continuation">#pragma se lässt sich nicht mit \\ fortsetzen, schreib die Host-Direktive in eine Zeile</string>
+	<string name="said_no_block_comment">In einer Zeile mit Host-Direktive sind keine Blockkommentare erlaubt, nimm einen //-Kommentar am Ende</string>
+	<string name="said_not_in_include">Host-Direktiven sind in eingebundenen Dateien nicht erlaubt (eingebunden von %1$s), schreib sie in den Shader, der diese Datei einbindet, und übergib Sampler als Parameter</string>
+	<string name="said_not_in_conditional">Host-Direktiven sind in #if, #ifdef oder #ifndef nicht erlaubt, setze sie vor oder hinter den Block%1$s</string>
+	<string name="said_or_control_guard">\u0020(ein control darf im Include-Guard einer eingebundenen Datei stehen)</string>
+	<string name="said_or_above_out">\u0020oder direkt über ihre out-Variable</string>
+	<string name="said_not_ascii">Das Zeichen %1$s (U+%2$s) außerhalb eines Kommentars wird als Leerzeichen gelesen: Shader-Compiler lesen nur ASCII; ersetze es</string>
+	<string name="said_not_ascii_joined">Das Zeichen %1$s (U+%2$s) außerhalb eines Kommentars wird weggelassen, damit die Zeile hinter dem Backslash weitergeht: Shader-Compiler lesen nur ASCII; ersetze es</string>
+	<string name="said_control_needs">#pragma se control braucht eine Deklaration in der nächsten Zeile, schreib sie so: const float NAME = 0.5;</string>
+	<string name="said_control_again">%1$s ist schon in Zeile %2$s derselben Datei als control deklariert</string>
+	<string name="said_no_wrap_cube">wrap= gilt nicht für samplerCube, entferne es</string>
+	<string name="said_file_sampler">Eine Datei wird als sampler2D, samplerCube oder, ein Pass mit ganzen Zahlen, als usampler2D gelesen, nicht als %1$s</string>
+	<string name="said_pass_sampler">Ein Pass wird als sampler2D gelesen, nicht als %1$s, schreib: uniform highp sampler2D %2$s;</string>
+	<string name="said_word_sampler">%1$s wird als sampler2D gelesen, nicht als %2$s, schreib: uniform highp sampler2D %3$s;</string>
+	<string name="said_engine_self">%1$s ist ein Sampler der Engine, benenne das Uniform um, um %2$s zu binden</string>
+	<string name="said_engine_word">%1$s ist ein Sampler der Engine, benenne das Uniform um, um %2$s zu binden</string>
+	<string name="said_engine_type">%1$s ist ein Sampler der Engine vom Typ %2$s, deklariere es als uniform %2$s %1$s</string>
+	<string name="said_say_source">Sag, was %1$s liest: eine Datei, #pragma se input \"assets/%1$s.png\", oder diesen Pass, #pragma se input self frame=previous</string>
+	<string name="said_not_adjacent">Die Deklaration nach #pragma se %1$s muss in derselben Datei folgen, ohne #include dazwischen, %2$s</string>
+	<string name="said_write_as_uniform">schreib sie so: uniform sampler2D name;</string>
+	<string name="said_write_as_const">schreib sie so: const float NAME = 0.5;</string>
+	<string name="said_only_one_annotation">Nur ein #pragma se %1$s darf an einer Deklaration stehen, entferne eines</string>
+	<string name="said_only_comments">Zwischen #pragma se %1$s und seiner Deklaration dürfen nur Kommentare stehen, gefunden: #%2$s in Zeile %3$s</string>
+	<string name="said_input_next_line">#pragma se input braucht eine Deklaration in der nächsten Zeile, schreib sie so: uniform sampler2D name;</string>
+	<string name="said_no_layout">Layout-Angaben werden an einer Eingangs-Deklaration nicht unterstützt, schreib sie so: uniform sampler2D name;</string>
+	<string name="said_not_a_uniform">Auf #pragma se input muss direkt eine uniform-Deklaration folgen, nicht \'%1$s\'; aus Makros erzeugte Deklarationen werden nicht unterstützt, schreib sie so: uniform sampler2D name;</string>
+	<string name="said_no_struct">Struct-Uniforms können keine Eingänge sein, schreib sie so: uniform sampler2D name;</string>
+	<string name="said_needs_sampler">Ein Eingang braucht ein Uniform vom Typ sampler2D oder samplerCube, nicht \'%1$s\', schreib so: uniform sampler2D name;</string>
+	<string name="said_expected_name">Nach %1$s fehlt der Name des Uniforms, schreib so: uniform sampler2D name;</string>
+	<string name="said_no_array">Array-Uniforms können keine Eingänge sein, deklariere ein Uniform je Eingang, schreib so: uniform sampler2D name;</string>
+	<string name="said_one_uniform">Ein Eingang gehört zu genau einem Uniform, schreib statt der Deklaration mit Kommas für jedes eine eigene, so: uniform sampler2D name;</string>
+	<string name="said_expected_semicolon">Nach uniform %1$s fehlt \';\', schreib so: uniform sampler2D name;</string>
+	<string name="said_one_pass_line">Nur ein #pragma se pass je Datei, führe es in das in Zeile %1$s zusammen</string>
+	<string name="said_one_draw_line">Nur ein #pragma se draw je Datei, führe es in das in Zeile %1$s zusammen</string>
+	<string name="said_one_sound_line">Nur ein #pragma se sound, entferne dieses oder das in Zeile %1$s</string>
+	<string name="said_one_ask_line">Nur ein #pragma se ask, entferne dieses oder das in Zeile %1$s</string>
+	<string name="said_one_loop_line">Nur ein #pragma se loop je Datei, eine Datei ist in einer Schleife; führe es in das in Zeile %1$s zusammen</string>
+	<string name="said_format_tried_half">format=%1$s braucht ein Gerät, das in Half-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
+	<string name="said_format_tried_float">format=%1$s braucht ein Gerät, das in 32-Bit-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
+	<string name="said_no_entry_point">definiert kein %1$s und kann deshalb nicht laufen</string>
+	<string name="said_no_pass_size">%1$s definiert kein %2$s, ist also kein Pass und hat keine Größe</string>
+	<string name="said_link_sized">%1$s:%2$s hat die Größe von %3$s</string>
+	<string name="said_link_starts">%1$s:%2$s beginnt als %3$s</string>
+	<string name="said_link_reads">%1$s:%2$s liest %3$s</string>
+	<string name="said_size_cycle">Größen im Kreis, schreib in eine davon size=WIDTHxHEIGHT: %1$s (%2$s)</string>
+	<string name="said_current_cycle">Kreis im selben Frame, lies eine davon mit frame=previous: %1$s (%2$s)</string>
+	<string name="said_loop_cycle">Wird zwischen zwei Dateien einer Schleife gezeichnet, nenne sie auch in der Schleife oder lies eine davon mit frame=previous: %1$s (%2$s)</string>
+	<string name="said_initial_cycle">Anfangsinhalte im Kreis, lass eine davon mit einem Bild oder schwarz beginnen: %1$s (%2$s)</string>
+	<string name="said_time_control_twice">time ist schon ein control, in %1$s:%2$s; die Geschwindigkeit wird je Shader einmal gesetzt</string>
+	<string name="said_draw_in_vertex">%1$s gehört in den Vertex-Shader eines Passes, eine Datei %2$s.vert neben %2$s.frag</string>
+	<string name="said_no_output_to_start">%1$s hat die Ausgaben %2$s: begonnen wird mit der gleichnamigen</string>
+	<string name="said_no_output_named">%1$s hat die Ausgaben %2$s: begonnen wird mit der gleichnamigen, %3$s, die fehlt</string>
+	<string name="said_is_picture_not_shader">%1$s ist ein Bild, kein Shader</string>
+	<string name="said_entry_picture">ist ein Bild, kein Shader</string>
+	<string name="said_is_not_text">%1$s ist kein Text</string>
+	<string name="said_entry_not_text">ist kein Text</string>
+	<string name="said_other_language">%1$s ist wie ein Shader einer anderen Sprache als GLSL benannt, die ShaderEditor nicht ausführt; benenne es um, wenn es GLSL ist</string>
+	<string name="said_entry_other_language">ist wie ein Shader einer anderen Sprache als GLSL benannt, die ShaderEditor nicht ausführt; benenne es um, wenn es GLSL ist</string>
+	<string name="said_tiles_name">%1$s ist der Name, unter dem where= gelesen wird, gib ihm einen anderen</string>
+	<string name="said_reads_itself">%1$s liest sich selbst über den Namen: schreib se input self</string>
+	<string name="said_reads_itself_previous">%1$s liest sich selbst über den Namen: schreib se input self frame=previous</string>
+	<string name="said_input_twice">%1$s ist schon in %2$s:%3$s ein Eingang, der es anders liest; schreib ihn einmal</string>
+	<string name="said_own_tiles">%1$s kann seine eigenen Kacheln nicht angeben: nenne einen kleinen Pass, der es mit frame=previous liest</string>
+	<string name="said_tiles_picture">%1$s ist ein Bild; where= nennt einen Pass, dessen Rot sagt, wo dieser gezeichnet wird</string>
+	<string name="said_tiles_outputs">where= braucht einen Pass mit einer Ausgabe, %1$s hat aber %2$s</string>
+	<string name="said_tiles_vertex">where= gilt für einen Pass, der sein Ziel ganz bedeckt, und %1$s sagt, was dieser zeichnet; entferne where=</string>
+	<string name="said_tiles_fps">Ein Pass und seine Kacheln werden zusammen gezeichnet, schreib fps=%1$s auch in %2$s</string>
+	<string name="said_target_in_fragment">Das Ziel eines Passes wird in seinem Fragment-Shader festgelegt, verschiebe diese Zeile nach %1$s</string>
+	<string name="said_sound_in_fragment">Der Ton eines Shaders wird in seinem Fragment-Shader genannt, verschiebe diese Zeile nach %1$s</string>
+	<string name="said_ask_in_fragment">Der se-ask-Pass eines Shaders wird in seinem Fragment-Shader genannt, verschiebe diese Zeile nach %1$s</string>
+	<string name="said_loop_in_fragment">Die Schleife eines Passes wird in seinem Fragment-Shader angegeben, verschiebe diese Zeile nach %1$s</string>
+	<string name="said_not_vertex">definiert kein %1$s und kann deshalb nicht der Vertex-Shader von %2$s sein</string>
+	<string name="said_says_no_draw">%1$s sagt nicht, was es zeichnet: füge %2$s points vertices=1000 blend=add hinzu</string>
+	<string name="said_needs_blend">Ohne blend= zeichnet eine spätere Version das Nähere über das Fernere; diese braucht blend=add oder blend=mix</string>
+	<string name="said_blend_whole">blend=%1$s in ganze Zahlen ist nicht möglich</string>
+	<string name="said_blend_float">blend=%1$s in ein 32-Bit-Float-Ziel ist nicht möglich; schreib format=%2$s in %3$s</string>
+	<string name="said_not_sound_shader">%1$s ist kein Shader; nenne einen, der in jedes Pixel ein Sample schreibt</string>
+	<string name="said_makes_no_sound">%1$s definiert kein %2$s und macht deshalb keinen Ton</string>
+	<string name="said_sound_has_sound">Ein Ton hat selbst keinen Ton, entferne die Zeile</string>
+	<string name="said_sound_has_ask">Ein Ton hat keine Knöpfe, entferne se ask</string>
+	<string name="said_sound_has_pass">Ein Ton wird immer in Blöcken zu 256 Samples gezeichnet, entferne se pass</string>
+	<string name="said_sound_has_output">Ein Ton besteht immer aus denselben Zahlen und beginnt mit keinen, entferne se output</string>
+	<string name="said_sound_whole">%1$s zeichnet ganze Zahlen und macht keinen Ton, schreib dort out vec4</string>
+	<string name="said_sound_has_loop">Ein Ton wechselt sich nicht ab, entferne se loop</string>
+	<string name="said_sound_has_draw">Ein Ton ist kein Vertex-Shader, entferne se draw</string>
+	<string name="said_sound_all_heard">Ein Ton kann nicht alles Gehörte lesen; der Sample-Block davor ist se input self frame=previous</string>
+	<string name="said_sound_hears_it">Ein Ton kann %1$s nicht lesen, das ihn hören würde; lies es in einem Pass des Bildes</string>
+	<string name="said_sound_no_camera_it">Ein Ton kann die Kamera nicht lesen, entferne sie</string>
+	<string name="said_sound_no_passes">Ein Ton liest Bilder, aber keine Pässe; der Sample-Block davor ist se input self frame=previous</string>
+	<string name="said_is_model">%1$s ist ein Modell, das diese Version noch nicht nutzt; es kann kein Eingang sein</string>
+	<string name="said_without_quotes">%1$s (%2$s wird ohne Anführungszeichen gelesen)</string>
+	<string name="said_neither">%1$s ist weder ein Bild (PNG, JPEG) noch Text</string>
+	<string name="said_toy_input">%1$s ist Shadertoy-Code; öffne es, um es umzuwandeln</string>
+	<string name="said_no_entry_input">%1$s definiert kein %2$s und kann deshalb kein Eingang sein; binde es stattdessen mit #include ein</string>
+	<string name="said_self_once">self ist, was der Lauf davor in diesem Frame gezeichnet hat, und dieser Pass läuft nur einmal: schreib self frame=previous</string>
+	<string name="said_read_whole">%1$s zeichnet ganze Zahlen, die als %2$s gelesen werden, nicht als %3$s</string>
+	<string name="said_read_pass_as">Ein Pass wird als %1$s gelesen, nicht als %2$s</string>
+	<string name="said_picture_not_whole">%1$s ist ein Bild und enthält keine ganzen Zahlen, lies es als %2$s</string>
+	<string name="said_frame_only_pass">frame= gilt nur für einen Pass, %1$s ist ein Bild; entferne es</string>
+	<string name="said_output_only_pass_picture">output= gilt nur für einen Pass, %1$s ist ein Bild; entferne es</string>
+	<string name="said_no_out_variable">output=%1$s: %2$s hat keine out-Variable</string>
+	<string name="said_has_out_variables">output=%1$s: %2$s hat die out-Variablen %3$s</string>
+	<string name="said_name_output">%1$s hat die Ausgaben %2$s: nenne die zu lesende mit output=</string>
+	<string name="said_loop_already">%1$s wechselt schon in der Schleife bei %2$s:%3$s ab; eine Schleife wird einmal angegeben, in einer ihrer Dateien</string>
+	<string name="said_loop_same_fps">Die Dateien einer Schleife werden zusammen gezeichnet, schreib dasselbe fps= in %1$s und %2$s</string>
+	<string name="said_same_turns">Jede Runde zeichnet dasselbe wie die davor, weil keine Datei der Schleife eine andere oder sich selbst mit frame=previous liest</string>
+	<string name="said_too_many_runs">Die Pässe dieses Builds würden mehr als %1$s-mal je Frame laufen; senke steps=, levels= oder die Runden einer Schleife, hier oder in einem anderen Pass</string>
+	<string name="said_too_many_vertices">Die Pässe dieses Builds würden mehr als %1$s Vertices je Frame zeichnen, Kopien mitgezählt; senke vertices= oder copies=, hier oder in einem anderen Pass</string>
+	<string name="said_location_octal">die Location %1$s ist wegen der führenden 0 oktal, und oktal gibt es keine 8 und 9</string>
+	<string name="said_location_too_large">die Location ist zu groß, schreib eine kleine Zahl wie in layout(location = 1)</string>
+	<string name="said_location_not_number">die Location muss eine Zahl sein, wie in layout(location = 1)</string>
+	<string name="said_branch_types">%1$s ist hier %2$s und %3$s ist %4$s an derselben Location: schreib in jedem Zweig denselben Typ</string>
+	<string name="said_output_array">%1$s ist ein Array: schreib je Ausgabe eine out-Variable mit eigenem layout(location = n)</string>
+	<string name="said_no_location">%1$s hat keine Location: bei mehreren Ausgaben braucht jede layout(location = n)</string>
+	<string name="said_not_vec4">%1$s ist ein %2$s: eine Ausgabe wird in eine Textur mit vier Zahlen gezeichnet, schreib out vec4 %1$s;</string>
+	<string name="said_same_location">%1$s und %2$s liegen beide auf Location %3$s</string>
+	<string name="said_uvec3">%1$s ist ein uvec3: ganze Zahlen gibt es zu eins, zwei oder vier, schreib out %2$s %1$s;</string>
+	<string name="said_signed">%1$s ist ein %2$s: ganze Zahlen werden ohne Vorzeichen gehalten, schreib out %3$s %1$s;</string>
+	<string name="said_out_and_builtin">%1$s ist zugleich out-Variable und eingebautes Uniform: benenne die out-Variable um</string>
+	<string name="said_output_in_fragment">Die Ausgabe eines Passes steht in seinem Fragment-Shader, verschiebe diese Zeile dorthin</string>
+	<string name="said_write_output_here">Dieser Pass hat keine out-Variable: schreib #pragma se output in den Shader selbst, außerhalb von #if, #ifdef und #ifndef</string>
+	<string name="said_write_above">Dieser Pass hat die Ausgaben %1$s: schreib #pragma se output direkt über die gemeinte</string>
+	<string name="said_one_per_output">Nur ein #pragma se output je Ausgabe, führe es in das in Zeile %1$s zusammen</string>
+	<string name="said_whole_is_format">Bei ganzen Zahlen ist der Typ das Format, entferne format=</string>
+	<string name="said_no_block_at_include">In einer Zeile mit #include sind keine Blockkommentare erlaubt, nimm einen //-Kommentar am Ende</string>
+	<string name="said_include_literal">#include braucht wörtlich \"relative/path\", Makros werden nicht aufgelöst: %1$s</string>
+	<string name="said_include_no_quote">Beim Include-Pfad fehlt das schließende Anführungszeichen</string>
+	<string name="said_include_no_angle">Beim Include-Pfad fehlt das schließende ></string>
+	<string name="said_include_after">Unerwarteter Text nach dem Include-Pfad: %1$s</string>
+	<string name="said_include_cycle">Include-Kreis: %1$s</string>
+	<string name="said_include_depth">Includes sind tiefer verschachtelt als die Grenze von %1$s</string>
+	<string name="said_include_expansions">Includes werden öfter eingefügt als die Grenze von %1$s</string>
+	<string name="said_looks_in">%1$s (&lt;...> sucht in lib/ des Projektordners, des obersten, markiert durch %2$s)</string>
+	<string name="said_looks_in_folder">%1$s (&lt;...> sucht in lib/ des Projektordners %2$s, markiert durch %3$s)</string>
+	<string name="said_looked_for">%1$s wird in lib/ des Projektordners gesucht. %2$s</string>
+	<string name="said_no_own_folder">Dieser Shader hat noch keinen eigenen Ordner: „Bibliothek hinzufügen“ legt einen an, wo der Speicher Dateien verschieben kann</string>
+	<string name="said_version_in_include">#version gehört in den laufenden Shader, nicht in eine eingebundene Datei</string>
+	<string name="said_pragma_once">#pragma once wird nicht unterstützt, nimm einen Include-Guard: #ifndef NAME, #define NAME, #endif</string>
+	<string name="said_source_too_large">Der zusammengesetzte Quelltext ist größer als die Grenze von %1$s Bytes</string>
+	<string name="said_file_not_utf8">Die Datei ist kein UTF-8-Text: %1$s</string>
+	<string name="said_if_missing">#%1$s ohne #if in dieser Datei</string>
+	<string name="said_comment_unclosed">Ein Blockkommentar wird in dieser Datei nicht geschlossen</string>
+	<string name="said_conditional_unclosed">Eine Bedingung wird in dieser Datei nicht mit #endif geschlossen</string>
+	<string name="said_read_limit">der Build liest mehr als die Grenze von %1$s Dateien</string>
+	<string name="said_path_empty">Der Pfad ist leer</string>
+	<string name="said_path_quote">Der Pfad enthält ein Anführungszeichen: %1$s</string>
+	<string name="said_path_backslash">Der Pfad enthält einen Backslash, nimm /: %1$s</string>
+	<string name="said_path_control">Der Pfad enthält ein Steuerzeichen: %1$s</string>
+	<string name="said_path_absolute">Der Pfad ist absolut: %1$s</string>
+	<string name="said_path_drive">Der Pfad hat einen Laufwerksbuchstaben: %1$s</string>
+	<string name="said_path_uri">Der Pfad ist eine URI, kein Projektpfad: %1$s</string>
+	<string name="said_path_leaves">Der Pfad führt aus dem Projektordner hinaus: %1$s</string>
+	<string name="said_path_leaves_lib">Der Pfad führt aus lib/ hinaus: %1$s</string>
+	<string name="said_path_folder">Der Pfad nennt den Projektordner, keine Datei: %1$s</string>
+	<string name="said_path_folder_lib">Der Pfad nennt lib/, keine Datei: %1$s</string>
+	<string name="said_path_vcs">Der Pfad liegt in einem Versionsverwaltungsordner: %1$s</string>
+	<string name="said_only_time">Nur uniform float time kann ein control sein, für einen anderen Wert schreib eine Konstante: const float NAME = 0.5;</string>
+	<string name="said_control_followed">Auf #pragma se control muss in der nächsten Zeile eine Deklaration folgen, schreib sie so: const float NAME = 0.5;</string>
+	<string name="said_control_line">Ein control ist eine Zeile für sich, eine const float, int oder vec3 mit schlichten Zahlen, schreib sie so: const float NAME = 0.5;</string>
+	<string name="said_time_no_choices">choices= gilt nicht für time, schreib min= und max=</string>
+	<string name="said_time_needs_range">time braucht min= und max=, zum Beispiel #pragma se control min=0 max=2</string>
+	<string name="said_time_min">min=%1$s von time muss mindestens 0 sein</string>
+	<string name="said_time_one">Der Bereich von time muss 1 enthalten, die jetzige Geschwindigkeit</string>
+	<string name="said_vec3_colour">Ein vec3-control ist eine Farbe mit Anteilen von 0 bis 1: es nimmt weder min=, max= noch choices=</string>
+	<string name="said_choices_int">choices= gilt für int, float nimmt min= und max=</string>
+	<string name="said_choices_or_range">Schreib entweder choices= oder min= und max=</string>
+	<string name="said_no_choice">Der Wert %1$s ist keine Auswahl, sie werden von 0 bis %2$s gezählt</string>
+	<string name="said_needs_range">Ein %1$s-control braucht min= und max=, zum Beispiel #pragma se control min=0 max=1</string>
+	<string name="said_needs_range_or_choices">Ein %1$s-control braucht min= und max= oder choices=, zum Beispiel #pragma se control min=0 max=1</string>
+	<string name="said_outside_range">Der Wert %1$s liegt außerhalb des Bereichs min=%2$s max=%3$s</string>
+	<string name="said_min_below_max">min=%1$s muss kleiner als max=%2$s sein</string>
+	<string name="said_fits_int">min= und max= müssen in einen int passen</string>
+	<string name="said_fits_float">min= und max= müssen in einen float passen</string>
+	<string name="said_int_whole_range">min= und max= eines int sind ganze Zahlen</string>
+	<string name="said_float_value">Der Wert eines float-control ist eine Zahl mit Punkt, etwa 0.5 oder 1.0, nicht \'%1$s\'</string>
+	<string name="said_value_too_large">Der Wert %1$s ist zu groß für einen float</string>
+	<string name="said_int_value">Der Wert eines int-control ist eine ganze Dezimalzahl, etwa 3, nicht \'%1$s\'</string>
+	<string name="said_int_no_fit">Der Wert %1$s passt nicht in einen int</string>
+	<string name="said_colour_form">Der Wert einer Farbe ist vec3(r, g, b) oder vec3(v) mit schlichten Zahlen, etwa vec3(0.5, 0.6, 0.8), nicht \'%1$s\'</string>
+	<string name="said_no_number">\'%1$s\' ist keine Zahl, schreib eine schlichte Zahl wie 0.5</string>
+	<string name="said_colour_part">Ein Farbanteil liegt zwischen 0 und 1, nicht %1$s</string>
 	<string name="describe">Beschreiben</string>
 	<string name="description_change">Beschreibung ändern</string>
 	<string name="description_hint">Was macht dieser Shader?</string>

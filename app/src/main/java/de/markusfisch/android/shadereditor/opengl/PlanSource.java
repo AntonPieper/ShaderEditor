@@ -12,6 +12,7 @@ import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.project.Word;
@@ -87,8 +88,8 @@ record PlanSource(
 		}
 		if (tiles != null && version < 300) {
 			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-					"where= needs #version 300 es in the first line of this " +
-							"file", tiles.file(), tiles.line()));
+					Said.of(Said.Kind.WHERE_NEEDS_300), tiles.file(),
+					tiles.line()));
 			return null;
 		}
 		// GL links only shaders of one version, and the engine's vertex
@@ -99,9 +100,8 @@ record PlanSource(
 			errors.add(atVersion(fragment ? scan : vertexScan, fragment
 					? program.head() : vertex.head(), fragment
 					? program.sourceMap() : vertex.sourceMap(), fragment
-					? program.file() : vertex.file(), "#version " + shared +
-					" es is needed here, as in both files of a pass with a " +
-					"vertex shader"));
+					? program.file() : vertex.file(),
+					Said.of(Said.Kind.VERTEX_VERSION, shared)));
 			return null;
 		}
 		ProjectDiagnostic unoffered = unoffered(scan, version,
@@ -194,12 +194,11 @@ record PlanSource(
 	}
 
 	@NonNull
-	private static String needs(int version, int language) {
-		return "#version " + version + " es needs OpenGL ES " +
-				(version == 310 || version == 320
-						? CompiledSource.openGlEs(version) : "3.0") + ", but this device only " +
-				"has OpenGL ES " + (language < 300 ? "2.0"
-				: CompiledSource.openGlEs(language));
+	private static Said needs(int version, int language) {
+		return Said.of(Said.Kind.NEEDS_GLES, version,
+				version == 310 || version == 320
+						? CompiledSource.openGlEs(version) : "3.0",
+				language < 300 ? "2.0" : CompiledSource.openGlEs(language));
 	}
 
 	// GLSL ES 3.10 also has compute shaders, images, storage buffers and
@@ -234,11 +233,10 @@ record PlanSource(
 			if (depth > 0 || i < directive) {
 				continue;
 			}
-			String message = UNOFFERED.matcher(code.get(i)).find()
-					? "The app has no compute shaders, images or storage " +
-					"buffers"
+			Said message = UNOFFERED.matcher(code.get(i)).find()
+					? Said.of(Said.Kind.NO_COMPUTE)
 					: MULTISAMPLE.matcher(code.get(i)).find()
-					? "The app has no multisample textures"
+					? Said.of(Said.Kind.NO_MULTISAMPLE)
 					: null;
 			if (message != null) {
 				SourceLocation at = sourceMap.locate(i + 1);
@@ -256,7 +254,7 @@ record PlanSource(
 	@NonNull
 	private static ProjectDiagnostic atVersion(@NonNull PreprocessorScan scan,
 			int head, @NonNull SourceMap sourceMap, @NonNull ProjectPath file,
-			@NonNull String message) {
+			@NonNull Said message) {
 		int line = head;
 		for (var directive : scan.directives()) {
 			if (directive.kind() == PreprocessorScan.Kind.VERSION) {
@@ -345,8 +343,7 @@ record PlanSource(
 			@NonNull ProjectPath file, int line, @NonNull String period) {
 		SourceLocation at = map.locate(line);
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
-				"FTIME_PERIOD " + period + " is not a number; the period " +
-						"is 3 seconds",
+				Said.of(Said.Kind.FTIME_NOT_NUMBER, period),
 				at != null ? at.file() : file,
 				at != null ? at.line() : 0);
 	}

@@ -65,6 +65,11 @@ public record Said(Kind kind, List<Object> values) {
 		SNAPSHOT_NOT_REMOVED("the snapshot of the wallpaper cannot be removed"),
 		// What an input says of its file, or does not.
 		AS_VALUES("as= is glsl or text"),
+		AS_WORD("as= does not apply to the %1$s, remove it"),
+		AS_NEEDS_FILE("as= says what a file is, write the file in quotes " +
+				"or remove it"),
+		TEXT_NOT_YET("%1$s is read as text, which this version does not do " +
+				"yet; write as=glsl if it is a shader"),
 		PICTURE_AS_TEXT("%1$s is a picture, not a text; remove as=text"),
 		PICTURE_AS_GLSL("%1$s is a picture, not a shader; remove as=glsl"),
 		OTHER_SHADING_LANGUAGE("%1$s is named as another shading language: " +
@@ -213,23 +218,29 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_UTF8("%1$s is not UTF-8 text"),
 		// Why the library was not changed, moved into or unpacked into.
 		NOTE_NOT_WRITTEN("the note of the move cannot be written"),
-		TOO_LARGE_TEXT("it is larger than %1$s MiB, the most text a file may hold"),
-		NOTE_NOT_READ("the note of what was moved before cannot be read, so nothing is moved"),
+		TOO_LARGE_TEXT("it is larger than %1$s MiB, the most text a file " +
+				"may hold"),
+		NOTE_NOT_READ("the note of what was moved before cannot be read, so " +
+				"nothing is moved"),
 		DATABASE_NOT_READ("the database cannot be read: %1$s"),
 		LIBRARY_NOT_LISTED_SAYS("the library cannot be listed: %1$s"),
 		NOT_READABLE("it cannot be read: %1$s"),
 		GONE_FROM_DATABASE("it is gone from the database"),
 		NO_TEXT("it has no text"),
-		TEXTURE_GONE_FROM_LIBRARY("The library texture \"%1$s\" is gone from the library"),
+		TEXTURE_GONE_FROM_LIBRARY("The library texture \"%1$s\" is gone from " +
+				"the library"),
 		NOT_WRITTEN("%1$s cannot be written: %2$s"),
-		OTHER_FILE_MOVE("%1$s is another file than the one this shader reads; rename it, then the shader is moved at the next start"),
+		OTHER_FILE_MOVE("%1$s is another file than the one this shader " +
+				"reads; rename it, then the shader is moved at the next start"),
 		NOT_A_FILE_NAME("%1$s is not a file name"),
-		OTHER_SHADER("%1$s is another file than this shader; it is moved as %2$s at the next start"),
+		OTHER_SHADER("%1$s is another file than this shader; it is moved as " +
+				"%2$s at the next start"),
 		PICTURE_OF_NOT_KEPT("the picture of %1$s cannot be kept"),
 		SETTINGS_OF_NOT_KEPT("the settings of %1$s cannot be kept"),
 		SETTINGS_NOT_READ("the settings of the library cannot be read"),
 		SETTINGS_NOT_WRITTEN("the settings of the library cannot be written"),
-		TEMPLATE_NOT_ROOT("the shader new ones are copied from must be in the library itself, not in a folder of it"),
+		TEMPLATE_NOT_ROOT("the shader new ones are copied from must be in " +
+				"the library itself, not in a folder of it"),
 		LOOKS_NOT_KEPT("the quality or the picture of %1$s could not be kept"),
 		PICTURE_OF_LOST("the picture of %1$s could not be kept"),
 		QUALITY_OF_LOST("the quality of %1$s could not be kept"),
@@ -239,8 +250,10 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_REMOVED("%1$s could not be removed"),
 		NO_UNUSED_NAME("no unused name was found for %1$s"),
 		TEXTURE_GONE("the texture \"%1$s\" is gone"),
-		OTHER_FILE_READ("%1$s is another file than the one this shader reads; rename it and try again"),
-		TEMPLATE_NOT_READ("%1$s, which new shaders are copied from, cannot be read: %2$s"),
+		OTHER_FILE_READ("%1$s is another file than the one this shader " +
+				"reads; rename it and try again"),
+		TEMPLATE_NOT_READ("%1$s, which new shaders are copied from, cannot " +
+				"be read: %2$s"),
 		NO_SHADER("there is no shader in it"),
 		TARGET_NOT_LISTED("the folder it goes into cannot be listed"),
 		NO_ROOM_TO_UNPACK("there is no room to unpack it"),
@@ -248,12 +261,677 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_REMOVED_SAYS("%1$s could not be removed: %2$s"),
 		NOT_ZIP_SAYS("it cannot be read as a zip file%1$s"),
 		NOT_A_ZIP("it is not a zip file, or it is empty"),
-		CUT_OFF("it is cut off or damaged: its end does not list the %1$s entries that were read"),
+		CUT_OFF("it is cut off or damaged: its end does not list the %1$s " +
+				"entries that were read"),
 		HOLDS_NO_FILES("it holds no files"),
 		PART_TOO_LARGE("%1$s is too large"),
 		NOT_REMOVED_NOW("%1$s cannot be removed: %2$s"),
 		OF_LIBRARY_NOT_READ("%1$s of the library cannot be read: %2$s"),
-		CASE_CLASH("the library has %1$s under a name that differs only by case, which a phone cannot keep apart"),
+		CASE_CLASH("the library has %1$s under a name that differs only by " +
+				"case, which a phone cannot keep apart"),
+		WHERE_NEEDS_300("where= needs #version 300 es in the first line " +
+				"of this " +
+				"file"),
+		NEEDS_GLES("#version %1$s es needs OpenGL ES %2$s, but this device " +
+				"only has OpenGL ES %3$s"),
+		NO_COMPUTE("The app has no compute shaders, images or storage buffers"),
+		NO_MULTISAMPLE("The app has no multisample textures"),
+		FTIME_NOT_NUMBER("FTIME_PERIOD %1$s is not a number; the period is 3 " +
+				"seconds"),
+		FRAME_HIGHP("frame counts the runs of this pass, %1$s in each frame, " +
+				"and without highp it may be 16 bits and wrap after %2$s " +
+				"seconds; declare it uniform highp int frame;"),
+		WHOLE_BACKBUFFER("This pass draws whole numbers, write: " +
+				"uniform highp " +
+				"usampler2D backbuffer;"),
+		PLAIN_BACKBUFFER("This pass draws no whole numbers, write: uniform " +
+				"sampler2D backbuffer;"),
+		OUTPUT_LOCATION("%1$s is at location %2$s, and this device writes at " +
+				"most %3$s outputs a pass (locations 0 to %4$s)"),
+		LEVELS_ES3("levels= needs OpenGL ES 3.0, and this device only has " +
+				"OpenGL ES 2.0, which draws into no level of a texture " +
+				"but the first"),
+		WHERE_ES3("where= needs OpenGL ES 3.0, and this device only has " +
+				"OpenGL ES 2.0"),
+		SOUND_OF("%1$s %2$s"),
+		SOUND_NO_HALF("reads the %1$s as half-float textures " +
+				"(OES_texture_half_float), which this device does not " +
+				"have"),
+		SOUND_NO_FILTER("reads the %1$s with a linear filter, which needs " +
+				"OES_texture_half_float_linear; this device does not " +
+				"have it, read it with filter=nearest"),
+		LINEAR_INPUT("%1$s reads %2$s, with a linear filter%3$s, read " +
+				"it with " +
+				"filter=nearest"),
+		WHY_NO_HALF_FILTER(", which needs " +
+				"OES_texture_half_float_linear; this " +
+				"device does not have it"),
+		WHY_FLOAT(", which a 32-bit float target does not allow"),
+		WHY_WHOLE(", which whole numbers do not allow"),
+		WHOLE_TARGET("%1$s, which draws whole numbers"),
+		FORMAT_TARGET("%1$s, a target in format=%2$s"),
+		WHOLE_START("An output of whole numbers starts as one of whole " +
+				"numbers too: initial= names a pass that draws them"),
+		STRETCH_VEC4("initial= stretches %1$s, linearly%2$s, start from a " +
+				"pass that writes a vec4"),
+		STRETCH_RGBA8("initial= stretches %1$s, linearly%2$s, start from a " +
+				"pass in format=rgba8"),
+		PRESENT_LINEAR("present=linear scales %1$s%2$s, use present=nearest"),
+		WHOLE_OUT_ES3("An out variable of whole numbers needs OpenGL ES 3.0, " +
+				"which this device does not have"),
+		FORMAT_FLOAT("format=%1$s needs a device that draws into " +
+				"32-bit float " +
+				"textures (EXT_color_buffer_float), which this device " +
+				"does not have; use format=%2$s"),
+		FORMAT_FLOAT_ES3("format=%1$s needs OpenGL ES 3.0 and a device " +
+				"that draws " +
+				"into 32-bit float textures (EXT_color_buffer_float), " +
+				"which this device does not have; use format=%2$s"),
+		FORMAT_ES3("format=%1$s needs OpenGL ES 3.0, which this device does " +
+				"not have; use format=%2$s"),
+		FORMAT_HALF("format=%1$s needs a device that draws into half-float " +
+				"textures (EXT_color_buffer_half_float), which this " +
+				"device does not have; use format=%2$s"),
+		FORMAT_HALF_OR("format=%1$s needs a device that draws into " +
+				"half-float " +
+				"textures (EXT_color_buffer_half_float or " +
+				"EXT_color_buffer_float), which this device does not " +
+				"have; use format=%2$s"),
+		FORMAT_HALF_TEXTURES("format=%1$s needs half-float textures " +
+				"(OES_texture_half_float), which this device does not " +
+				"have; use format=%2$s"),
+		MIPMAP_FLOAT32("format=%1$s is read with filter=nearest only"),
+		MIPMAP_HALF("OpenGL ES 2.0 makes mipmaps of format=%1$s only where " +
+				"half floats filter (OES_texture_half_float_linear), " +
+				"which this device does not"),
+		MIPMAP_NPOT("OpenGL ES 2.0 makes mipmaps only of a size that is a " +
+				"power of two, and the target is %1$s"),
+		NO_MIPMAPS_INPUT("%1$s reads %2$s with min=%3$s instead of " +
+				"mipmaps: %4$s"),
+		PREVIOUS_FRAME("the previous frame"),
+		PREVIOUS_FRAME_OF("the previous frame of %1$s"),
+		TEXTURE_UNITS("The shader needs %1$s texture units, but this device " +
+				"has only %2$s"),
+		TARGET_NOT_DRAWN("Cannot draw into a target of %1$s in " +
+				"format=%2$s, %3$s"),
+		TARGET_NO_MIPMAPS("Cannot make mipmaps of a target of %1$s in " +
+				"format=%2$s, " +
+				"%3$s; it is read with its base filter"),
+		CAMERA_NO_MIPMAPS("Camera images have no mipmaps, remove mipmap="),
+		CAMERA_ONLY_CLAMP("Camera images can only be read with " +
+				"wrap=clamp, remove " +
+				"wrap="),
+		TARGET_TOO_LARGE("Target size %1$s is larger than %2$s, the largest " +
+				"texture this device supports"),
+		LEVELS_TOO_MANY("levels=%1$s does not fit a target of %2$s, " +
+				"which halves " +
+				"down to 1x1 in %3$s; write levels=%3$s or less"),
+		RENDER_TOO_LARGE("Render size %1$s is larger than %2$s, the largest " +
+				"texture this device supports, lower the quality"),
+		VERTEX_VERSION("#version %1$s es is needed here, as in both " +
+				"files of a " +
+				"pass with a vertex shader"),
+		CAMERA_ONE("%1$s reads black, because only one camera can be open " +
+				"and the running shader reads %2$s"),
+		STEPS_UNREAD("steps=%1$s runs this pass %1$s times a frame, but it " +
+				"reads nothing of itself, so a run draws what the run " +
+				"before did; read self or remove steps="),
+		TILES_TOO_MANY("%1$s has %2$s pixels, and each is a tile here: " +
+				"at most " +
+				"%3$s, make it smaller with size= or scale="),
+		SOUND_MIC("A sound cannot read micAmplitude: the microphone would " +
+				"hear it; read it in a pass of the picture"),
+		SOUND_CAMERA("A sound cannot read the camera, remove %1$s"),
+		INPUT_UNUSED("%1$s has an input but the shader does not use it, so " +
+				"nothing is bound to it"),
+		NOT_A_STRIP("%1$s is %2$s, but a samplerCube reads a strip of six " +
+				"square faces, six times as wide as high"),
+		IMAGE_TOO_LARGE("%1$s is %2$s, larger than %3$s, the largest texture " +
+				"this device supports"),
+		FACES_TOO_LARGE("%1$s has faces of %2$s, larger than %3$s, the " +
+				"largest " +
+				"cubemap face this device supports"),
+		NOT_POW2("%1$s is %2$s, not a power of two, so OpenGL ES 2.0 " +
+				"reads it only with wrap=clamp and mipmap=none, and this " +
+				"device has no OpenGL ES 3.0; resize the image or change " +
+				"the settings of %3$s"),
+		FACES_NOT_POW2("%1$s has faces of %2$s, not a power of two, " +
+				"so OpenGL " +
+				"ES 2.0 reads it only with wrap=clamp and mipmap=none, " +
+				"and this device has no OpenGL ES 3.0; resize the image " +
+				"or change the settings of %3$s"),
+		IMAGE_SETTINGS("%1$s (%2$s) and %3$s read %4$s with different " +
+				"settings, " +
+				"which needs OpenGL ES 3.0; this device only has OpenGL " +
+				"ES 2.0"),
+		SOUND_SETTINGS("%1$s (%2$s) and %3$s read the %4$s with different " +
+				"settings, which needs OpenGL ES 3.0; this device only " +
+				"has OpenGL ES 2.0"),
+		PASS_SETTINGS("%1$s and %2$s read %3$s with different " +
+				"settings, which " +
+				"needs OpenGL ES 3.0; this device only has OpenGL ES 2.0"),
+		RESET_SETTINGS("%1$s and %2$s read %3$s with different " +
+				"settings when a " +
+				"reset draws %4$s, where the current and previous frame " +
+				"of %3$s are one texture, which needs OpenGL ES 3.0; " +
+				"this device only has OpenGL ES 2.0"),
+		NPOT_TARGET_OWN("%1$s reads the previous frame of a target of " +
+				"%2$s, not " +
+				"a power of two, so OpenGL ES 2.0 reads it only with " +
+				"wrap=clamp, and this device has no OpenGL ES 3.0; " +
+				"change the settings of %1$s or the size of the target"),
+		NPOT_TARGET("%1$s reads %2$s, a target of %3$s, not a power of two, " +
+				"so OpenGL ES 2.0 reads it only with wrap=clamp, and " +
+				"this device has no OpenGL ES 3.0; change the settings " +
+				"of %1$s or the size of the target"),
+		SOUND_ROW_TOO_WIDE("reads %1$s samples in a row, wider than " +
+				"%2$s, the " +
+				"widest texture this device supports"),
+		SOUND_NO_SAMPLES("cannot get its samples: %1$s"),
+		SOUND_NO_CONTEXT("this device gives it no OpenGL ES 3.0 context " +
+				"of its own"),
+		SOUND_NEEDS_HALF("it needs OpenGL ES 3.0 and a device that " +
+				"draws into " +
+				"half-float textures"),
+		NO_SOUND("No sound: %1$s"),
+		SOUND_STOPPED("The sound stopped: %1$s"),
+		DECODE_NO_MEMORY("Cannot decode %1$s, it does not fit into memory"),
+		DECODE_FAILED_SAYS("Cannot decode %1$s: %2$s"),
+		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG or JPEG image"),
+		TOO_MANY_PIXELS("%1$s has %2$s pixels, more than the limit of %3$s"),
+		DECODE_FAILED("Cannot decode %1$s"),
+		TOO_LARGE_TO_RUN("too large to run on this device"),
+		INITIAL_UNUSED("initial has no effect because nothing reads the " +
+				"previous frame of %1$s, read it with frame=previous or " +
+				"remove initial"),
+		ENTRY_MISSING("Entry %1$s in %2$s does not exist"),
+		INCLUDED_FROM("%1$s (included from %2$s)"),
+		IS_TWICE("%1$s is there twice: %2$s and %3$s"),
+		LOAD_TEXTURES("Cannot load the textures: %1$s"),
+		SOUND_VERTEX_UNUSED("%1$s is not used: a sound has no vertex shader"),
+		READS_SILENCE("%1$s reads silence, because %2$s has no sound; " +
+				"name one " +
+				"there with se sound \"Song.frag\""),
+		SPELLING("Unsupported spelling se%1$s, write #pragma se %2$s"),
+		BEFORE_SE("Nothing may stand between #pragma and se %1$s, write " +
+				"the host directive right after #pragma"),
+		NO_COMMAND("#pragma se needs a command, write #pragma se input, " +
+				"pass, output, loop, control, draw, sound or ask"),
+		UNKNOWN_COMMAND("Unknown command se %1$s, only #pragma se " +
+				"input, pass, " +
+				"output, loop, control, draw, sound and ask exist"),
+		PATH_UNCLOSED("Path has no closing quote"),
+		UNKNOWN_SOURCE("Unknown source %1$s in #pragma se input, the " +
+				"words are " +
+				"%2$s, %3$s and %4$s; write a file in quotes, \"%1$s\""),
+		ONE_ROW("%1$s= does not apply to the %2$s, whose samples are one " +
+				"row in this frame; remove it"),
+		FILTER_BOTH("filter sets min and mag together, write either " +
+				"filter=... or min=... mag=..."),
+		INPUT_NEEDS("#pragma se input needs a path or an option, for example " +
+				"#pragma se input \"assets/noise.png\""),
+		FRAME_NEEDS_PASS("frame= needs the pass it is of, a file in " +
+				"quotes or " +
+				"self for this one: #pragma se input self frame=previous"),
+		OUTPUT_ONLY_PASS("output= applies only to a pass, remove it"),
+		BAD_OUTPUT("Invalid output=%1$s, write the name of an out variable " +
+				"such as output=ink"),
+		BELONGS_TO_OUTPUT("%1$s= belongs to an output: write #pragma " +
+				"se output " +
+				"%2$s above it"),
+		PASS_NEEDS("#pragma se pass needs at least one property, for " +
+				"example #pragma se pass scale=0.5"),
+		SCALE_AND_SIZE("scale and size=WIDTHxHEIGHT cannot be " +
+				"combined, write " +
+				"one; scale= is a share of the screen or of a pass named " +
+				"by size=\"matter.frag\""),
+		ORDER_NEEDS_LEVELS("order= says how levels= are drawn, write " +
+				"both, for " +
+				"example levels=7 order=up"),
+		WHERE_OR_LEVELS("where= draws parts of one picture and levels= " +
+				"several " +
+				"pictures, write one of them"),
+		TARGET_GONE("#pragma se target is gone, write %1$s"),
+		TARGET_GONE_OUTPUT("#pragma se target is gone, write #pragma se " +
+				"output%1$s " +
+				"above the output"),
+		TARGET_GONE_BOTH("#pragma se target is gone, write #pragma se " +
+				"pass%1$s " +
+				"and #pragma se output%2$s above the output"),
+		OUTPUT_NEEDS("#pragma se output needs a format or what it starts as, " +
+				"for example #pragma se output format=rgba16f"),
+		LOOP_NEEDS("#pragma se loop needs a number of turns and the files " +
+				"that take turns with this one, for example #pragma se " +
+				"loop 8 \"magnetic.frag\""),
+		LOOP_TURNS("A loop has at least 2 and at most %1$s turns, not %2$s"),
+		LOOP_ALONE("A loop is of several files, name the others; to run " +
+				"this pass alone %1$s times write #pragma se pass " +
+				"steps=%1$s"),
+		LOOP_ITSELF("This file is in its loop by itself, remove %1$s"),
+		LOOP_TWICE("%1$s is named twice, but has one turn after the other; " +
+				"to run it 2 times in each write #pragma se pass steps=2 " +
+				"there"),
+		SOUND_NEEDS("#pragma se sound needs the shader that makes the sound, " +
+				"for example #pragma se sound \"Song.frag\""),
+		SOUND_ONLY_PATH("#pragma se sound takes only a path, remove %1$s"),
+		ASK_NEEDS("#pragma se ask needs the pass of one pixel that says " +
+				"what is under the finger, for example #pragma se ask " +
+				"\"ask.frag\""),
+		ASK_ONLY_PATH("#pragma se ask takes only a path, remove %1$s"),
+		DRAW_LATER_KEY("%1$s= comes in a later version, this one draws " +
+				"vertices=N"),
+		DRAW_NEEDS_MODE("#pragma se draw needs what it draws first, one " +
+				"of %1$s, " +
+				"for example #pragma se draw points vertices=1000 " +
+				"blend=add"),
+		DRAW_NEEDS_VERTICES("#pragma se draw needs how many vertices it " +
+				"draws, for " +
+				"example #pragma se draw %1$s vertices=1000 blend=add"),
+		WRITE_WHOLE("Invalid %1$s=%2$s, write a whole number such as " +
+				"%1$s=%3$s"),
+		OUT_OF_RANGE("%1$s=%2$s must be at least 1 and at most %3$s"),
+		WRITE_QUOTED("Invalid %1$s %2$s, write it in double quotes such as " +
+				"\"Drops\""),
+		WRITE_QUOTED_NAME("Invalid name %1$s, write it in double quotes " +
+				"such as \"Drops\""),
+		NAME_LENGTH("The name %1$s must have 1 to %2$s characters, and some " +
+				"that show"),
+		WRITE_NUMBER("Invalid %1$s=%2$s, write a number such as %1$s=%3$s"),
+		CHOICE_LENGTH("Each choice has 1 to %1$s characters, write " +
+				"choices=\"Street, Neon\""),
+		CHOICE_TWICE("The choice %1$s is there twice, a choice is " +
+				"kept by its " +
+				"word"),
+		CHOICES_TWO("choices= needs at least two, write choices=\"Street, " +
+				"Neon\""),
+		WHOLE_FORMAT("format=%1$s: the type of the out variable says that " +
+				"alone, uint, uvec2 or uvec4; remove it"),
+		WRITE_SCALE("Invalid scale=%1$s, write a decimal number such as " +
+				"scale=0.5"),
+		SCALE_DIGITS("scale=%1$s has more than six digits after the decimal " +
+				"point"),
+		SCALE_RANGE("scale=%1$s must be greater than 0 and at most 1, use " +
+				"size=WIDTHxHEIGHT for other sizes"),
+		WRITE_SIZE("Invalid size=%1$s, write size=WIDTHxHEIGHT such as " +
+				"size=256x256, or the pass whose size it takes, " +
+				"size=\"matter.frag\""),
+		SIZE_POSITIVE("size=%1$s must be positive in both dimensions"),
+		SIZE_TOO_LARGE("size=%1$s is too large"),
+		NAME_FIRST("The name must come right after #pragma se %1$s, before " +
+				"any option"),
+		PATH_FIRST("The path must come right after #pragma se %1$s, before " +
+				"any option"),
+		UNEXPECTED_TOKEN("Unexpected '%1$s' in #pragma se %2$s, write " +
+				"options as " +
+				"key=value"),
+		UNKNOWN_KEY("Unknown key '%1$s' for #pragma se %2$s, use one of %3$s"),
+		REPEATED_KEY("Repeated key %1$s, write it once"),
+		BAD_CHOICE("Invalid %1$s=%2$s, use %1$s=%3$s"),
+		BAD_WRAP("Invalid wrap=%1$s, use wrap=MODE or wrap=MODE,MODE with " +
+				"MODE %2$s"),
+		WRITE_PATH("Invalid path %1$s, write it in double quotes such as " +
+				"\"assets/noise.png\""),
+		NO_CONTINUATION("#pragma se cannot be continued with \\, write " +
+				"the host " +
+				"directive on one line"),
+		NO_BLOCK_COMMENT("Block comments are not allowed on a line " +
+				"with a host " +
+				"directive, use a trailing // comment"),
+		NOT_IN_INCLUDE("Host directives are not allowed in included files " +
+				"(included from %1$s), write them in the shader that " +
+				"includes this file and pass samplers as parameters"),
+		NOT_IN_CONDITIONAL("Host directives are not allowed inside #if, " +
+				"#ifdef or " +
+				"#ifndef, move it outside the conditional block%1$s"),
+		OR_CONTROL_GUARD(" (a control may stand in the guard of an " +
+				"included file)"),
+		OR_ABOVE_OUT(" or right above its out variable"),
+		NOT_ASCII("Character %1$s (U+%2$s) outside a comment is read as a " +
+				"space: shader compilers read only ASCII code; replace it"),
+		NOT_ASCII_JOINED("Character %1$s (U+%2$s) outside a comment is " +
+				"left out, " +
+				"so that the line goes on behind its backslash: shader " +
+				"compilers read only ASCII code; replace it"),
+		CONTROL_NEEDS("#pragma se control needs a declaration on the next " +
+				"line, write it as: const float NAME = 0.5;"),
+		CONTROL_AGAIN("%1$s is declared as a control on line %2$s of " +
+				"the same " +
+				"file already"),
+		NO_WRAP_CUBE("wrap= does not apply to samplerCube, remove it"),
+		FILE_SAMPLER("A file is read as sampler2D, samplerCube or, a pass of " +
+				"whole numbers, usampler2D, not %1$s"),
+		PASS_SAMPLER("A pass is read as sampler2D, not %1$s, write: uniform " +
+				"highp sampler2D %2$s;"),
+		WORD_SAMPLER("The %1$s is read as sampler2D, not %2$s, write: " +
+				"uniform " +
+				"highp sampler2D %3$s;"),
+		ENGINE_SELF("%1$s is an engine sampler, rename the uniform to " +
+				"bind %2$s"),
+		ENGINE_WORD("%1$s is an engine sampler, rename the uniform to bind " +
+				"the %2$s"),
+		ENGINE_TYPE("%1$s is an engine sampler of type %2$s, declare it as " +
+				"uniform %2$s %1$s"),
+		SAY_SOURCE("Say what %1$s reads: a file, #pragma se input " +
+				"\"assets/%1$s.png\", or this pass, #pragma se input " +
+				"self frame=previous"),
+		NOT_ADJACENT("The declaration after #pragma se %1$s must " +
+				"follow it in " +
+				"the same file, with no #include in between, %2$s"),
+		WRITE_AS_UNIFORM("write it as: uniform sampler2D name;"),
+		WRITE_AS_CONST("write it as: const float NAME = 0.5;"),
+		ONLY_ONE_ANNOTATION("Only one #pragma se %1$s may annotate a " +
+				"declaration, " +
+				"remove one of them"),
+		ONLY_COMMENTS("Only comments may separate #pragma se %1$s from its " +
+				"declaration, found #%2$s on line %3$s"),
+		INPUT_NEXT_LINE("#pragma se input needs a declaration on the " +
+				"next line, " +
+				"write it as: uniform sampler2D name;"),
+		NO_LAYOUT("Layout qualifiers are not supported on an input " +
+				"declaration, write it as: uniform sampler2D name;"),
+		NOT_A_UNIFORM("#pragma se input must be followed by a direct uniform " +
+				"declaration, not '%1$s'; macro-generated declarations " +
+				"are not supported, write it as: uniform sampler2D name;"),
+		NO_STRUCT("Struct uniforms cannot be inputs, write it as: uniform " +
+				"sampler2D name;"),
+		NEEDS_SAMPLER("An input needs a sampler2D or samplerCube " +
+				"uniform, not " +
+				"'%1$s', write it as: uniform sampler2D name;"),
+		EXPECTED_NAME("Expected a uniform name after %1$s, write it as: " +
+				"uniform sampler2D name;"),
+		NO_ARRAY("Array uniforms cannot be inputs, declare one uniform " +
+				"per input, write it as: uniform sampler2D name;"),
+		ONE_UNIFORM("An input annotates exactly one uniform, split the " +
+				"comma-separated declaration, write it as: uniform " +
+				"sampler2D name;"),
+		EXPECTED_SEMICOLON("Expected ';' after uniform %1$s, write it as: " +
+				"uniform " +
+				"sampler2D name;"),
+		ONE_PASS_LINE("Only one #pragma se pass per file, merge it into the " +
+				"one on line %1$s"),
+		ONE_DRAW_LINE("Only one #pragma se draw per file, merge it into the " +
+				"one on line %1$s"),
+		ONE_SOUND_LINE("Only one #pragma se sound, remove this one or " +
+				"the one " +
+				"on line %1$s"),
+		ONE_ASK_LINE("Only one #pragma se ask, remove this one or the one on " +
+				"line %1$s"),
+		ONE_LOOP_LINE("Only one #pragma se loop per file, a file is in one " +
+				"loop; merge it into the one on line %1$s"),
+		FORMAT_TRIED_HALF("format=%1$s needs a device that draws into " +
+				"half-float " +
+				"textures, which this device cannot do: it names %2$s, " +
+				"but drawing into a half-float texture failed; use " +
+				"format=%3$s"),
+		FORMAT_TRIED_FLOAT("format=%1$s needs a device that draws into " +
+				"32-bit float " +
+				"textures, which this device cannot do: it names %2$s, " +
+				"but drawing into a 32-bit float texture failed; use " +
+				"format=%3$s"),
+		NO_ENTRY_POINT("defines no %1$s, so it cannot run"),
+		NO_PASS_SIZE("%1$s defines no %2$s, so it is no pass and has no size"),
+		LINK_SIZED("%1$s:%2$s is sized as %3$s"),
+		LINK_STARTS("%1$s:%2$s starts as %3$s"),
+		LINK_READS("%1$s:%2$s reads %3$s"),
+		LIST_COMMA("%1$s, %2$s"),
+		SIZE_CYCLE("Size cycle, write size=WIDTHxHEIGHT in one of them: " +
+				"%1$s (%2$s)"),
+		CURRENT_CYCLE("Current-frame cycle, read one of them with " +
+				"frame=previous: %1$s (%2$s)"),
+		LOOP_CYCLE("Drawn between two files of a loop, name it in the loop " +
+				"too, or read one of them with frame=previous: %1$s " +
+				"(%2$s)"),
+		INITIAL_CYCLE("Initial source cycle, start one of them from an image " +
+				"or from black: %1$s (%2$s)"),
+		TIME_CONTROL_TWICE("time is a control already, in %1$s:%2$s; the " +
+				"speed is " +
+				"set once in a shader"),
+		DRAW_IN_VERTEX("%1$s belongs in the vertex shader of a pass, a file " +
+				"%2$s.vert beside %2$s.frag"),
+		NO_OUTPUT_TO_START("%1$s has the outputs %2$s: the one this " +
+				"starts as is " +
+				"the one of the same name"),
+		NO_OUTPUT_NAMED("%1$s has the outputs %2$s: the one this " +
+				"starts as is " +
+				"the one of the same name, %3$s, which it lacks"),
+		IS_PICTURE_NOT_SHADER("%1$s is a picture, not a shader"),
+		ENTRY_PICTURE("is a picture, not a shader"),
+		IS_NOT_TEXT("%1$s is not text"),
+		ENTRY_NOT_TEXT("is not text"),
+		OTHER_LANGUAGE("%1$s is named as a shader in another language than " +
+				"GLSL, which ShaderEditor does not run; rename it if it " +
+				"is GLSL"),
+		ENTRY_OTHER_LANGUAGE("is named as a shader in another language " +
+				"than GLSL, " +
+				"which ShaderEditor does not run; rename it if it is GLSL"),
+		TILES_NAME("%1$s is what where= is read by, give it another name"),
+		READS_ITSELF("%1$s reads itself by its name: write se input self"),
+		READS_ITSELF_PREVIOUS("%1$s reads itself by its name: write se " +
+				"input self " +
+				"frame=previous"),
+		INPUT_TWICE("%1$s is an input in %2$s:%3$s already, which reads it " +
+				"otherwise; write it once"),
+		OWN_TILES("%1$s cannot say its own tiles: name a small pass that " +
+				"reads it with frame=previous"),
+		TILES_PICTURE("%1$s is a picture; where= names a pass, whose " +
+				"red says " +
+				"where this one is drawn"),
+		TILES_OUTPUTS("where= needs a pass with one output, and %1$s has %2$s"),
+		TILES_VERTEX("where= is of a pass that covers its target, and %1$s " +
+				"says what this one draws; remove where="),
+		TILES_FPS("A pass and its tiles are drawn together, write fps=%1$s " +
+				"in %2$s too"),
+		TARGET_IN_FRAGMENT("The target of a pass is set in its fragment " +
+				"shader, " +
+				"move this line to %1$s"),
+		SOUND_IN_FRAGMENT("The sound of a shader is named in its fragment " +
+				"shader, " +
+				"move this line to %1$s"),
+		ASK_IN_FRAGMENT("The se ask pass of a shader is named in its " +
+				"fragment " +
+				"shader, move this line to %1$s"),
+		LOOP_IN_FRAGMENT("The loop of a pass is said in its fragment " +
+				"shader, move " +
+				"this line to %1$s"),
+		NOT_VERTEX("defines no %1$s, so it cannot be the vertex " +
+				"shader of %2$s"),
+		SAYS_NO_DRAW("%1$s does not say what it draws: add %2$s points " +
+				"vertices=1000 blend=add"),
+		NEEDS_BLEND("Without blend= a later version draws what is nearer " +
+				"over what is behind; this one needs blend=add or " +
+				"blend=mix"),
+		BLEND_WHOLE("blend=%1$s into whole numbers is not possible"),
+		BLEND_FLOAT("blend=%1$s into a 32-bit float target is not possible; " +
+				"write format=%2$s in %3$s"),
+		NOT_SOUND_SHADER("%1$s is not a shader; name one that writes " +
+				"a sample " +
+				"into each pixel"),
+		MAKES_NO_SOUND("%1$s defines no %2$s, so it makes no sound"),
+		SOUND_HAS_SOUND("A sound has no sound itself, remove the line"),
+		SOUND_HAS_ASK("A sound has no buttons, remove se ask"),
+		SOUND_HAS_PASS("A sound is always drawn 256 samples at a " +
+				"time, remove " +
+				"se pass"),
+		SOUND_HAS_OUTPUT("A sound is always made of the same numbers " +
+				"and starts " +
+				"with none, remove se output"),
+		SOUND_WHOLE("%1$s draws whole numbers and makes no sound, write out " +
+				"vec4 there"),
+		SOUND_HAS_LOOP("A sound takes no turns, remove se loop"),
+		SOUND_HAS_DRAW("A sound is no vertex shader, remove se draw"),
+		SOUND_ALL_HEARD("A sound cannot read all that was heard; the " +
+				"block of " +
+				"samples before is se input self frame=previous"),
+		SOUND_HEARS_IT("A sound cannot read the %1$s, which would hear " +
+				"it; read " +
+				"it in a pass of the picture"),
+		SOUND_NO_CAMERA_IT("A sound cannot read the camera, remove it"),
+		SOUND_NO_PASSES("A sound reads pictures but no passes; the block of " +
+				"samples before is se input self frame=previous"),
+		IS_MODEL("%1$s is a model, which this version does not use yet; " +
+				"it cannot be an input"),
+		WITHOUT_QUOTES("%1$s (the %2$s is read without quotes)"),
+		NEITHER("%1$s is neither a picture (PNG, JPEG) nor text"),
+		TOY_INPUT("%1$s is Shadertoy's form; open it to convert it"),
+		NO_ENTRY_INPUT("%1$s defines no %2$s, so it cannot be an input; " +
+				"include " +
+				"it instead"),
+		SELF_ONCE("self is what the run just before drew in this frame, " +
+				"and this pass runs once: write self frame=previous"),
+		READ_WHOLE("%1$s draws whole numbers, which are read as %2$s, " +
+				"not %3$s"),
+		READ_PASS_AS("A pass is read as %1$s, not %2$s"),
+		PICTURE_NOT_WHOLE("%1$s is a picture and holds no whole numbers, " +
+				"read it " +
+				"as %2$s"),
+		FRAME_ONLY_PASS("frame= applies only to a pass, %1$s is a picture; " +
+				"remove it"),
+		OUTPUT_ONLY_PASS_PICTURE("output= applies only to a pass, %1$s is a " +
+				"picture; " +
+				"remove it"),
+		NO_OUT_VARIABLE("output=%1$s: %2$s has no out variable"),
+		HAS_OUT_VARIABLES("output=%1$s: %2$s has the out variables %3$s"),
+		NAME_OUTPUT("%1$s has the outputs %2$s: name the one to read with " +
+				"output="),
+		LOOP_ALREADY("%1$s takes turns in the loop on %2$s:%3$s already; a " +
+				"loop is said once, in one of its files"),
+		LOOP_SAME_FPS("The files of a loop are drawn together, write " +
+				"the same " +
+				"fps= in %1$s and %2$s"),
+		SAME_TURNS("Every turn draws what the one before did, because no " +
+				"file of the loop reads another or itself with " +
+				"frame=previous"),
+		TOO_MANY_RUNS("The passes of this build would run more than " +
+				"%1$s times " +
+				"a frame; lower steps=, levels= or the turns of a loop, " +
+				"here or in another pass"),
+		TOO_MANY_VERTICES("The passes of this build would draw more " +
+				"than %1$s " +
+				"vertices a frame, copies counted; lower vertices= or " +
+				"copies= here or in another pass"),
+		LOCATION_OCTAL("the location %1$s is octal, because of its " +
+				"leading 0, " +
+				"and octal has no 8 or 9"),
+		LOCATION_TOO_LARGE("the location is too large, write a small " +
+				"number as in " +
+				"layout(location = 1)"),
+		LOCATION_NOT_NUMBER("the location must be a number, as in " +
+				"layout(location = " +
+				"1)"),
+		BRANCH_TYPES("%1$s is %2$s here and %3$s is %4$s at the same " +
+				"location: write the same type in every branch"),
+		OUTPUT_ARRAY("%1$s is an array: write one out variable for each " +
+				"output, each with its own layout(location = n)"),
+		OUTPUT_FAULT("%1$s: %2$s"),
+		NO_LOCATION("%1$s has no location: with several outputs each needs " +
+				"layout(location = n)"),
+		NOT_VEC4("%1$s is a %2$s: an output is drawn into a texture of " +
+				"four numbers, write out vec4 %1$s;"),
+		SAME_LOCATION("%1$s and %2$s are both at location %3$s"),
+		UVEC3("%1$s is a uvec3: whole numbers are held as one, two or " +
+				"four, write out %2$s %1$s;"),
+		SIGNED("%1$s is an %2$s: whole numbers are held without a sign, " +
+				"write out %3$s %1$s;"),
+		OUT_AND_BUILTIN("%1$s is an out variable and the builtin uniform " +
+				"%1$s at " +
+				"once: rename the out variable"),
+		OUTPUT_IN_FRAGMENT("An output of a pass is written in its fragment " +
+				"shader, " +
+				"move this line there"),
+		WRITE_OUTPUT_HERE("This pass has no out variable: write #pragma " +
+				"se output " +
+				"in the shader itself, outside #if, #ifdef or #ifndef"),
+		WRITE_ABOVE("This pass has the outputs %1$s: write #pragma se output " +
+				"right above the one it is of"),
+		ONE_PER_OUTPUT("Only one #pragma se output for each output, merge it " +
+				"into the one on line %1$s"),
+		WHOLE_IS_FORMAT("The type of a whole number is its format, " +
+				"remove format="),
+		NO_BLOCK_AT_INCLUDE("Block comments are not allowed on a line with " +
+				"#include, " +
+				"use a trailing // comment"),
+		INCLUDE_LITERAL("#include needs a literal \"relative/path\", " +
+				"macros are " +
+				"not expanded: %1$s"),
+		INCLUDE_NO_QUOTE("Include path has no closing quote"),
+		INCLUDE_NO_ANGLE("Include path has no closing >"),
+		INCLUDE_AFTER("Unexpected text after include path: %1$s"),
+		INCLUDE_CYCLE("Include cycle: %1$s"),
+		INCLUDE_DEPTH("Includes are nested deeper than the limit of %1$s"),
+		INCLUDE_EXPANSIONS("Includes are expanded more often than the " +
+				"limit of %1$s"),
+		LOOKS_IN("%1$s (<...> looks in lib/ of the project folder, the " +
+				"top one, marked by %2$s)"),
+		LOOKS_IN_FOLDER("%1$s (<...> looks in lib/ of the project " +
+				"folder %2$s, " +
+				"marked by %3$s)"),
+		LOOKED_FOR("%1$s is looked for in lib/ of the project folder. %2$s"),
+		NO_OWN_FOLDER("This shader has no folder of its own yet: Add library " +
+				"makes one where the storage can move files"),
+		VERSION_IN_INCLUDE("#version belongs in the running shader, " +
+				"not in an " +
+				"included file"),
+		PRAGMA_ONCE("#pragma once is not supported, use an include guard: " +
+				"#ifndef NAME, #define NAME, #endif"),
+		SOURCE_TOO_LARGE("Assembled source is larger than the limit of " +
+				"%1$s bytes"),
+		FILE_NOT_UTF8("File is not UTF-8 text: %1$s"),
+		IF_MISSING("#%1$s without #if in this file"),
+		COMMENT_UNCLOSED("Block comment is not closed in this file"),
+		CONDITIONAL_UNCLOSED("Conditional is not closed by #endif in " +
+				"this file"),
+		READ_LIMIT("the build reads more than the limit of %1$s files"),
+		PATH_EMPTY("Path is empty"),
+		PATH_QUOTE("Path contains a double quote: %1$s"),
+		PATH_BACKSLASH("Path contains a backslash, use / instead: %1$s"),
+		PATH_CONTROL("Path contains a control character: %1$s"),
+		PATH_ABSOLUTE("Path is absolute: %1$s"),
+		PATH_DRIVE("Path has a drive letter: %1$s"),
+		PATH_URI("Path is a URI, not a project path: %1$s"),
+		PATH_LEAVES("Path leaves the project folder: %1$s"),
+		PATH_LEAVES_LIB("Path leaves lib/: %1$s"),
+		PATH_FOLDER("Path names the project folder, not a file: %1$s"),
+		PATH_FOLDER_LIB("Path names lib/, not a file: %1$s"),
+		PATH_VCS("Path is inside a version-control folder: %1$s"),
+		ONLY_TIME("Only uniform float time can be a control, for another " +
+				"value write a constant: const float NAME = 0.5;"),
+		CONTROL_FOLLOWED("#pragma se control must be followed by a " +
+				"declaration on " +
+				"the next line, write it as: const float NAME = 0.5;"),
+		CONTROL_LINE("A control is one line with nothing else on it, a const " +
+				"float, int or vec3 of a plain number, write it as: " +
+				"const float NAME = 0.5;"),
+		TIME_NO_CHOICES("choices= does not apply to time, write min= and max="),
+		TIME_NEEDS_RANGE("time needs min= and max=, for example #pragma se " +
+				"control min=0 max=2"),
+		TIME_MIN("min=%1$s of time must be at least 0"),
+		TIME_ONE("The range of time must include 1, the speed it has now"),
+		VEC3_COLOUR("A vec3 control is a colour, its parts are 0 to 1: it " +
+				"takes no min=, max= or choices="),
+		CHOICES_INT("choices= applies to an int, a float takes min= and max="),
+		CHOICES_OR_RANGE("Write either choices= or min= and max="),
+		NO_CHOICE("The value %1$s is no choice, they are counted from " +
+				"0 to %2$s"),
+		NEEDS_RANGE("A %1$s control needs min= and max=, for example #pragma " +
+				"se control min=0 max=1"),
+		NEEDS_RANGE_OR_CHOICES("A %1$s control needs min= and max= or " +
+				"choices=, for " +
+				"example #pragma se control min=0 max=1"),
+		OUTSIDE_RANGE("The value %1$s is outside the range min=%2$s max=%3$s"),
+		MIN_BELOW_MAX("min=%1$s must be below max=%2$s"),
+		FITS_INT("min= and max= must fit an int"),
+		FITS_FLOAT("min= and max= must fit a float"),
+		INT_WHOLE_RANGE("min= and max= of an int are whole numbers"),
+		FLOAT_VALUE("The value of a float control is a number with a point, " +
+				"such as 0.5 or 1.0, not '%1$s'"),
+		VALUE_TOO_LARGE("The value %1$s is too large for a float"),
+		INT_VALUE("The value of an int control is a whole number in " +
+				"decimal, such as 3, not '%1$s'"),
+		INT_NO_FIT("The value %1$s does not fit an int"),
+		COLOUR_FORM("The value of a colour is vec3(r, g, b) or vec3(v) of " +
+				"plain numbers, such as vec3(0.5, 0.6, 0.8), not '%1$s'"),
+		NO_NUMBER("'%1$s' is no number, write a plain number such as 0.5"),
+		COLOUR_PART("A part of a colour is 0 to 1, not %1$s"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 

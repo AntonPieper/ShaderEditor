@@ -2198,6 +2198,11 @@ public class CodeView extends View {
 		if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() &&
 				(tabIndents ||
 						document != null && !document.isReadOnly())) {
+			// A selection with no toolbar, as a writing tool leaves it: the
+			// next key would replace it.
+			if (document != null && !document.selection().isEmpty()) {
+				dropSelection();
+			}
 			return true;
 		}
 		if (keys == null ||
@@ -3145,14 +3150,18 @@ public class CodeView extends View {
 	// platform's does, or something else closed it.
 	void toolbarClosed(boolean dismissed) {
 		if (dismissed && touched != null) {
-			// The document's end: a change may have moved it since.
-			int end = document.selection().end();
-			move(end, end, true);
-			touched = null;
-			invalidate();
+			dropSelection();
 		} else {
 			showCaretHandle();
 		}
+	}
+
+	private void dropSelection() {
+		// The document's end: a change may have moved it since.
+		int end = document.selection().end();
+		move(end, end, true);
+		touched = null;
+		invalidate();
 	}
 
 	// What other apps offer for the selected text.

@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Size;
 
@@ -460,7 +461,8 @@ public class PlanBindingsTest {
 						"uniform sampler2D a;"),
 				"a");
 		assertEquals(error("Cannot decode a.png", 2),
-				bindings.locate(path("a.png"), "Cannot decode a.png"));
+				bindings.locate(path("a.png"), Said.of(
+						Said.Kind.DECODE_FAILED, "a.png")));
 	}
 
 	@Test

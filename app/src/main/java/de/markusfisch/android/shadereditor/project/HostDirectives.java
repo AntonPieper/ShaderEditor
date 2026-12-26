@@ -74,9 +74,6 @@ public record HostDirectives(
 			"lowp", "mediump", "highp");
 	private static final Pattern TOKEN = Pattern.compile(
 			"[A-Za-z_][A-Za-z0-9_]*|\\S");
-	private static final String SHAPE =
-			"write it as: uniform sampler2D name;";
-
 	public HostDirectives {
 		lines = List.copyOf(lines);
 		inputs = List.copyOf(inputs);
@@ -158,8 +155,7 @@ public record HostDirectives(
 					continue;
 				} else if (argument.endsWith("\\") &&
 						HostDirective.readsAsHost(continued(line))) {
-					error(at, "#pragma se cannot be continued with \\, " +
-							"write the host directive on one line");
+					error(at, Said.Kind.NO_CONTINUATION);
 					continue;
 				} else if (!HostDirective.isHostPragma(argument)) {
 					continue;
@@ -173,22 +169,18 @@ public record HostDirectives(
 				// Both stand at a declaration, wherever that is.
 				boolean attached = control || output;
 				if (here.blockComment()) {
-					error(at, "Block comments are not allowed on a line " +
-							"with a host directive, use a trailing // comment");
+					error(at, Said.Kind.NO_BLOCK_COMMENT);
 				} else if (at.includedFrom() != null && !attached) {
-					error(at, "Host directives are not allowed in included " +
-							"files (included from " + at.includedFrom() +
-							"), write them in the shader that includes " +
-							"this file and pass samplers as parameters");
+					error(at, Said.Kind.NOT_IN_INCLUDE,
+							at.includedFrom().toString());
 				} else if (directive.depth() > (attached &&
 						at.includedFrom() != null && here.guarded() ? 1 : 0) &&
 						!(output && above(line) > 0)) {
-					error(at, "Host directives are not allowed inside " +
-							"#if, #ifdef or #ifndef, move it outside the " +
-							"conditional block" + (control ? " (a control " +
-							"may stand in the guard of an included file)"
-							: output ? " or right above its out variable"
-							: ""));
+					error(at, Said.Kind.NOT_IN_CONDITIONAL,
+							control
+							? Said.of(Said.Kind.OR_CONTROL_GUARD)
+							: output ? Said.of(Said.Kind.OR_ABOVE_OUT)
+							: Said.reason(""));
 				} else if (apply(parsed, line, at)) {
 					continue;
 				}
@@ -219,18 +211,13 @@ public record HostDirectives(
 							WHITESPACE.indexOf(character) < 0)) {
 						diagnostics.add(new ProjectDiagnostic(
 								ProjectDiagnostic.Severity.WARNING,
-								String.format(Locale.ROOT,
-										"Character %s (U+%04X) outside a " +
-												"comment is " + (tail > -1 &&
-												c >= tail
-												? "left out, so that the " +
-														"line goes on behind " +
-														"its backslash: "
-												: "read as a space: ") +
-												"shader compilers read only " +
-												"ASCII code; replace it",
+								Said.of(tail > -1 && c >= tail
+										? Said.Kind.NOT_ASCII_JOINED
+										: Said.Kind.NOT_ASCII,
 										new String(Character.toChars(
-												character)), character),
+												character)),
+										String.format(Locale.ROOT, "%04X",
+												character)),
 								source.get(i).at().file(),
 								source.get(i).at().line()));
 						break;
@@ -260,16 +247,16 @@ public record HostDirectives(
 				SourceLocation at) {
 			if (directive.command() == HostDirective.Command.PASS) {
 				if (targetLine > 0) {
-					error(at, "Only one #pragma se pass per file, merge " +
-							"it into the one on line " + targetLine);
+					error(at, Said.Kind.ONE_PASS_LINE,
+							targetLine);
 					return false;
 				}
 				targetLine = at.line();
 				target = directive.target();
 			} else if (directive.command() == HostDirective.Command.DRAW) {
 				if (drawLine > 0) {
-					error(at, "Only one #pragma se draw per file, merge it " +
-							"into the one on line " + drawLine);
+					error(at, Said.Kind.ONE_DRAW_LINE,
+							drawLine);
 					return false;
 				}
 				drawLine = at.line();
@@ -278,8 +265,8 @@ public record HostDirectives(
 			diagnostics.addAll(directive.diagnostics());
 			if (directive.command() == HostDirective.Command.SOUND) {
 				if (sound != null) {
-					error(at, "Only one #pragma se sound, remove this one " +
-							"or the one on line " + sound.line());
+					error(at, Said.Kind.ONE_SOUND_LINE,
+							sound.line());
 				} else if (directive.diagnostics().isEmpty()) {
 					sound = new Reference(directive.paths().get(0), at.file(),
 							at.line());
@@ -289,8 +276,8 @@ public record HostDirectives(
 			}
 			if (directive.command() == HostDirective.Command.ASK) {
 				if (ask != null) {
-					error(at, "Only one #pragma se ask, remove this one " +
-							"or the one on line " + ask.line());
+					error(at, Said.Kind.ONE_ASK_LINE,
+							ask.line());
 				} else if (directive.diagnostics().isEmpty()) {
 					ask = new Reference(directive.paths().get(0), at.file(),
 							at.line());
@@ -300,8 +287,7 @@ public record HostDirectives(
 			}
 			if (directive.loop() != null) {
 				if (loop != null) {
-					error(at, "Only one #pragma se loop per file, a file is " +
-							"in one loop; merge it into the one on line " +
+					error(at, Said.Kind.ONE_LOOP_LINE,
 							loop.line());
 				} else {
 					loop = directive.loop();
@@ -346,10 +332,9 @@ public record HostDirectives(
 		private boolean control(HostDirective.ControlLine pragma, int line,
 				SourceLocation at) {
 			String text = attach(line, at, "control",
-					ControlDeclaration.SHAPE, true);
+					Said.of(Said.Kind.WRITE_AS_CONST), true);
 			if (text != null && found == 0) {
-				error(at, "#pragma se control needs a declaration on the " +
-						"next line, " + ControlDeclaration.SHAPE);
+				error(at, Said.Kind.CONTROL_NEEDS);
 			}
 			int next = found;
 			Control control = null;
@@ -360,9 +345,8 @@ public record HostDirectives(
 			}
 			Control seen = control != null ? controls.get(control.key()) : null;
 			if (seen != null && seen.line() != control.line()) {
-				error(source.get(next - 1).at(), control.constant() + " is " +
-						"declared as a control on line " + seen.line() +
-						" of the same file already");
+				error(source.get(next - 1).at(), Said.Kind.CONTROL_AGAIN,
+							control.constant(), seen.line());
 				return false;
 			} else if (control != null && seen == null) {
 				controls.put(control.key(), control);
@@ -372,7 +356,8 @@ public record HostDirectives(
 
 		private boolean input(Input parsed, boolean valid, int line,
 				SourceLocation at) {
-			String text = attach(line, at, "input", SHAPE, false);
+			String text = attach(line, at, "input",
+					Said.of(Said.Kind.WRITE_AS_UNIFORM), false);
 			Declaration declaration = text != null ? declaration(text, at)
 					: null;
 			if (declaration == null || !valid) {
@@ -384,28 +369,30 @@ public record HostDirectives(
 			ProjectPath source = parsed.source();
 			String word = parsed.word();
 			if (parsed.wrapS() != null && type.equals("samplerCube")) {
-				error(at, "wrap= does not apply to samplerCube, remove it");
+				error(at, Said.Kind.NO_WRAP_CUBE);
 			}
 			// Whether the file is a picture or a pass narrows this once
 			// it is read.
 			if (source != null && type.equals("samplerExternalOES")) {
-				error(at, "A file is read as sampler2D, samplerCube or, " +
-						"a pass of whole numbers, usampler2D, not " + type);
+				error(at, Said.Kind.FILE_SAMPLER,
+							type);
 			}
 			boolean self = HostDirective.SELF.equals(word);
 			if (self ? !type.equals("sampler2D") && !type.equals("usampler2D")
 					: word != null && !type.equals("sampler2D")) {
-				error(at, (self ? "A pass" : "The " + word) + " is read as " +
-						"sampler2D, not " + type + ", write: uniform highp " +
-						"sampler2D " + name + ";");
+				if (self) {
+					error(at, Said.Kind.PASS_SAMPLER, type, name);
+				} else {
+					error(at, Said.Kind.WORD_SAMPLER, word, type, name);
+				}
 			}
 			TextureKind texture = SAMPLER_TYPES.get(type);
 			TextureKind sampler = builtins.samplers().get(name);
 			if (word != null) {
 				if (sampler != null && !(self &&
 						sampler == TextureKind.FLAT)) {
-					error(at, name + " is an engine sampler, rename the " +
-							"uniform to bind " + (self ? word : "the " + word));
+					error(at, self ? Said.Kind.ENGINE_SELF
+							: Said.Kind.ENGINE_WORD, name, word);
 				}
 			} else if (source == null && sampler != null &&
 					sampler != texture && !(sampler == TextureKind.FLAT &&
@@ -413,15 +400,14 @@ public record HostDirectives(
 				// Whether backbuffer holds whole numbers is known with
 				// the pass's target.
 				String builtin = keyword(sampler);
-				error(at, name + " is an engine sampler of type " + builtin +
-						", declare it as uniform " + builtin + " " + name);
+				error(at, Said.Kind.ENGINE_TYPE,
+							name, builtin);
 			} else if (source == null && sampler == null) {
-				error(at, "Say what " + name + " reads: a file, #pragma se " +
-						"input \"assets/" + name + ".png\", or this pass, " +
-						"#pragma se input self frame=previous");
+				error(at, Said.Kind.SAY_SOURCE,
+							name);
 			} else if (source != null && sampler != null) {
-				error(at, name + " is an engine sampler, rename the " +
-						"uniform to bind " + source);
+				error(at, Said.Kind.ENGINE_SELF,
+							name, source.toString());
 			}
 			if (diagnostics.size() > errors) {
 				return false;
@@ -440,7 +426,7 @@ public record HostDirectives(
 		// declaration, or the first line of code when single. Null after
 		// an error; "" when nothing follows. found is where it starts.
 		private String attach(int line, SourceLocation at, String command,
-				String shape, boolean single) {
+				Said shape, boolean single) {
 			StringBuilder text = new StringBuilder();
 			found = 0;
 			for (int l = line + 1; l <= source.size(); ++l) {
@@ -449,9 +435,8 @@ public record HostDirectives(
 				if (here.isGenerated()) {
 					continue;
 				} else if (next.boundary()) {
-					error(at, "The declaration after #pragma se " + command +
-							" must follow it in the same file, with no " +
-							"#include in between, " + shape);
+					error(at, Said.Kind.NOT_ADJACENT,
+							command, shape);
 					return null;
 				}
 				PreprocessorScan.Directive directive = next.directive();
@@ -460,12 +445,12 @@ public record HostDirectives(
 							PreprocessorScan.Kind.PRAGMA &&
 							directive.argument().matches("se\\s+" + command +
 									"\\b.*");
-					error(at, same
-							? "Only one #pragma se " + command + " may " +
-							"annotate a declaration, remove one of them"
-							: "Only comments may separate #pragma se " +
-							command + " from its declaration, found #" +
-							directive.name() + " on line " + here.line());
+					if (same) {
+						error(at, Said.Kind.ONLY_ONE_ANNOTATION, command);
+					} else {
+						error(at, Said.Kind.ONLY_COMMENTS, command,
+								directive.name(), here.line());
+					}
 					return null;
 				}
 				String code = next.code();
@@ -488,18 +473,14 @@ public record HostDirectives(
 			int i = 0;
 			String first = tokens.get(0);
 			if (first.isEmpty()) {
-				error(at, "#pragma se input needs a declaration on the " +
-						"next line, " + SHAPE);
+				error(at, Said.Kind.INPUT_NEXT_LINE);
 				return null;
 			} else if (first.equals("layout")) {
-				error(at, "Layout qualifiers are not supported on an " +
-						"input declaration, " + SHAPE);
+				error(at, Said.Kind.NO_LAYOUT);
 				return null;
 			} else if (!first.equals("uniform")) {
-				error(at, "#pragma se input must be followed by a direct " +
-						"uniform declaration, not '" + first + "'; " +
-						"macro-generated declarations are not supported, " +
-						SHAPE);
+				error(at, Said.Kind.NOT_A_UNIFORM,
+							first);
 				return null;
 			}
 			if (PRECISIONS.contains(tokens.get(++i))) {
@@ -507,38 +488,37 @@ public record HostDirectives(
 			}
 			String type = tokens.get(i++);
 			if (type.equals("struct")) {
-				error(at, "Struct uniforms cannot be inputs, " + SHAPE);
+				error(at, Said.Kind.NO_STRUCT);
 				return null;
 			} else if (!SAMPLER_TYPES.containsKey(type)) {
-				error(at, "An input needs a sampler2D or samplerCube " +
-						"uniform, not '" + type + "', " + SHAPE);
+				error(at, Said.Kind.NEEDS_SAMPLER,
+							type);
 				return null;
 			}
 			String name = tokens.get(i++);
 			String end = tokens.get(i);
 			if (!Character.isJavaIdentifierStart(
 					name.isEmpty() ? ' ' : name.charAt(0))) {
-				error(at, "Expected a uniform name after " + type + ", " +
-						SHAPE);
+				error(at, Said.Kind.EXPECTED_NAME,
+							type);
 			} else if (end.equals("[")) {
-				error(at, "Array uniforms cannot be inputs, declare one " +
-						"uniform per input, " + SHAPE);
+				error(at, Said.Kind.NO_ARRAY);
 			} else if (end.equals(",")) {
-				error(at, "An input annotates exactly one uniform, split " +
-						"the comma-separated declaration, " + SHAPE);
+				error(at, Said.Kind.ONE_UNIFORM);
 			} else if (!end.equals(";")) {
-				error(at, "Expected ';' after uniform " + name + ", " +
-						SHAPE);
+				error(at, Said.Kind.EXPECTED_SEMICOLON,
+							name);
 			} else {
 				return new Declaration(type, name);
 			}
 			return null;
 		}
 
-		private void error(SourceLocation at, String message) {
+		private void error(SourceLocation at, Said.Kind kind,
+				Object... values) {
 			diagnostics.add(new ProjectDiagnostic(
-					ProjectDiagnostic.Severity.ERROR, message, at.file(),
-					at.line()));
+					ProjectDiagnostic.Severity.ERROR, Said.of(kind, values),
+					at.file(), at.line()));
 		}
 	}
 }
