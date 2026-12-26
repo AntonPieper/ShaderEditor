@@ -21,6 +21,11 @@ uniform int pointerCount; // fingers on the screen, 0..10
 uniform vec3 pointers[10]; // where they are, in pixels of this block
 out vec4 color;
 
+#pragma se control "Ringing" min=0.25 max=3
+const float RINGING = 1.0; // how long a string is heard
+#pragma se control "Brightness of tone" min=0 max=2
+const float BRIGHT = 1.0; // 0 is soft, 2 is sharp
+
 // In steps the picture keeps exactly, so that a finger that rests on a
 // string is never taken for one that crosses it.
 float finger(int i) {
@@ -75,7 +80,7 @@ void main() {
 		vec2 swing = texelFetch(before, ivec2(i, 0), 0).ab;
 		swing.x = 1.0 - swing.x; // alpha starts as 1, and that is silence
 		float a = mix(swing.x, swing.y, gl_FragCoord.x / 256.0);
-		float tone = dot(sin(swung), a * vec4(1.0, 0.5 * a, 0.4 * a * a, 0.3 * a * a * a));
+		float tone = dot(sin(swung), a * vec4(1.0, 0.5 * a * BRIGHT, 0.4 * a * a * BRIGHT, 0.3 * a * a * a * BRIGHT));
 		float right = place(i);
 		color.rg += 0.30 * tone * vec2(1.0 - 0.6 * right, 0.4 + 0.6 * right);
 	}
@@ -85,7 +90,7 @@ void main() {
 	int f = pixel - STRINGS;
 	if (f < 0) { // high strings die away sooner
 		float was = remembered(pixel);
-		float still = was * exp(-256.0 / float(soundRate) * (0.7 + 0.13 * float(pixel)));
+		float still = was * exp(-256.0 / float(soundRate) * (0.7 + 0.13 * float(pixel)) / RINGING);
 		color.ba = vec2(max(still, pluck(pixel)), 1.0 - was);
 	} else if (f < 10) {
 		color.b = f < pointerCount ? finger(f) : 0.0;

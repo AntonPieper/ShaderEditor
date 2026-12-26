@@ -547,6 +547,75 @@ public class SoundMakerTest {
 		assertTrue(device.sample(at) < made * BLOCK);
 	}
 
+	// A turned control fades in over one block, as a new build does: that
+	// block is drawn with both values.
+	@Test
+	public void aTurnedControlOfASoundMadeAheadMakesNoStep() {
+		int at = turned("uniform float time;");
+		assertEquals(device.sample(at), device.sample(at - 1));
+		int block = device.sample(at) / BLOCK;
+		host.take.release(block + 10);
+		assertNoStepUpTo(block);
+	}
+
+	@Test
+	public void aTurnedControlOfASoundWithAPastDrawsOneBlockWithBoth() {
+		int at = turned("#pragma se input self frame=previous",
+				"uniform sampler2D before;");
+		assertEquals(device.sample(at), device.sample(at - 1));
+	}
+
+	// Turns a control of a heard sound that reads what reads declares;
+	// returns the first draw with the new value.
+	private int turned(String... reads) {
+		var song = new ArrayList<>(List.of(reads));
+		song.add("#pragma se control min=0 max=1");
+		song.add("const float LOUD = 0.5;");
+		song.add("float loud() { return LOUD; }");
+		var author = shader(song.toArray(new String[0])).preparation();
+		var open = ControlValues.prepare(author, path("main.frag"), Map.of(),
+				true, BuiltinNames.ALL);
+		var key = new Control.Key(path("Song.frag"), "LOUD");
+		String name = open.build().uniforms().get(key).tuning().name();
+		device.floats = draw -> {
+			float loud = draw.uniforms().get(name)[0];
+			return new float[]{loud, loud, 0, 0};
+		};
+		sound.show(new PlanShader(open.preparation(), 1f, "fix",
+				open.build().tunings(), null), true);
+		sound.setAudible(true);
+		until(10);
+		int made = device.blocks.size();
+		assertTrue(open.build().set(key, new double[]{.25}));
+		sound.applyTuning();
+		host.take.release();
+		int at = made;
+		while (at >= device.blocks.size() ||
+				device.blocks.get(at).uniforms().get(name)[0] != .25f) {
+			if (at < device.blocks.size()) {
+				++at;
+			} else {
+				host.take.release();
+				device.read.acquireUninterruptibly();
+			}
+		}
+		return at;
+	}
+
+	private void assertNoStepUpTo(int block) {
+		host.began.acquireUninterruptibly(block + 3);
+		int most = 0;
+		for (int b = 0; b < block + 3; ++b) {
+			for (int i = 0; i < 2 * BLOCK; i += 2) {
+				int before = i > 0 ? host.written.get(b)[i - 2]
+						: b > 0 ? host.written.get(b - 1)[2 * BLOCK - 2] : 0;
+				most = Math.max(most, Math.abs(
+						host.written.get(b)[i] - before));
+			}
+		}
+		assertTrue("step of " + most + " of 32767", most < 1000);
+	}
+
 	// A sound made a second ahead is edited while it is heard: what was
 	// ahead is made again, and the old and the new one fade at one block.
 	private int editedAhead() {
@@ -574,17 +643,7 @@ public class SoundMakerTest {
 	public void anEditOfASoundMadeAheadMakesNoStep() {
 		int block = device.sample(editedAhead()) / BLOCK;
 		host.take.release(block + 10);
-		host.began.acquireUninterruptibly(block + 3);
-		int most = 0;
-		for (int b = 0; b < block + 3; ++b) {
-			for (int i = 0; i < 2 * BLOCK; i += 2) {
-				int before = i > 0 ? host.written.get(b)[i - 2]
-						: b > 0 ? host.written.get(b - 1)[2 * BLOCK - 2] : 0;
-				most = Math.max(most, Math.abs(
-						host.written.get(b)[i] - before));
-			}
-		}
-		assertTrue("step of " + most + " of 32767", most < 1000);
+		assertNoStepUpTo(block);
 	}
 
 	private void silentForASecond() {

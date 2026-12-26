@@ -23,7 +23,7 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // Makes the sound of a shader, on a thread and in a GL context of its own:
 // draws a block where SoundPlayer has room, reads it back and gives it
 // away. A new build takes over at the edge of a block, which both draw, so
-// that one fades into the other.
+// that one fades into the other; so does a tuned value.
 final class SoundMaker {
 	// What a build reads when every block of it can be made long before it
 	// is heard. Not the block before: what is thrown away for a new build
@@ -89,6 +89,8 @@ final class SoundMaker {
 	private PlanRuntime next;
 	// The first sample after the block drawn last.
 	private long due;
+	// A tuned value moved and is not heard yet.
+	private boolean retuned;
 
 	// told is run on the sound's thread when diagnostics() or runs() is new.
 	SoundMaker(@NonNull EngineHost host, @NonNull EngineInputs inputs,
@@ -236,7 +238,7 @@ final class SoundMaker {
 			upload(next);
 		}
 		if (tuned.getAndSet(false) && current != null) {
-			current.applyTuning();
+			retuned = true;
 			player.setAhead(isAhead(current));
 		}
 		rest();
@@ -328,8 +330,11 @@ final class SoundMaker {
 		// After a time in which it was not made there is nothing to fade
 		// from: what waits takes over, and says what it needs of the past.
 		// A sample before due is one made again, which both draw.
-		if (first > due && next != null && next.isComplete()) {
-			swap();
+		if (first > due) {
+			if (next != null && next.isComplete()) {
+				swap();
+			}
+			retune();
 		}
 		if (first != 0 && (lacksPast(current) ||
 				first != due && current.readsItself())) {
@@ -352,8 +357,12 @@ final class SoundMaker {
 		if (!draw(false, block)) {
 			return;
 		}
-		if (next != null && next.isComplete()) {
-			swap();
+		boolean swaps = next != null && next.isComplete();
+		if (swaps || retuned) {
+			if (swaps) {
+				swap();
+			}
+			retune();
 			if (!draw(true, other)) {
 				return;
 			}
@@ -363,6 +372,13 @@ final class SoundMaker {
 			}
 		}
 		player.put(first, block);
+	}
+
+	private void retune() {
+		if (retuned) {
+			retuned = false;
+			current.applyTuning();
+		}
 	}
 
 	private boolean draw(boolean again, @NonNull float[] pairs) {
