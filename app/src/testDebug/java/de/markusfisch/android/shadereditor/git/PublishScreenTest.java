@@ -107,6 +107,18 @@ public class PublishScreenTest {
 		server.close();
 	}
 
+	@Test
+	public void theQuestionAboutAHostThatIsNotEmptyWaitsForAScreen() {
+		git.destroy();
+		PublishScreen.held("sky", new Repo.Held("https://github.com/a/sky",
+				"main", List.of("README.md")));
+		git = attach();
+		until("asked", () -> git.publish.dialog != null);
+		assertEquals("a/sky is not empty", title().toString());
+		git.publish.dialog.cancel();
+		until("answered", () -> !git.publish.dialog.isShowing());
+	}
+
 	private DrawerGit attach() {
 		return DrawerGit.attach(activity,
 				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),

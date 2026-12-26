@@ -395,7 +395,9 @@ public final class Repo {
 	/**
 	 * Before the first push of the repository at folder, which has no
 	 * remote, to url: what is there that a push would leave beside it, or
-	 * null where it may go. Nothing of it stays here.
+	 * null where it may go. No ref of it and no address stays here; the
+	 * objects that came stay unused in .git, for the join to take, and
+	 * until Git tidies up.
 	 */
 	static Held look(File folder, String url, Progress progress,
 			Logins logins, Login given, boolean key) throws Failure {
@@ -449,14 +451,21 @@ public final class Repo {
 	// chose, the host's.
 	private static Held held(Repository repository, String url)
 			throws IOException {
-		String mine = repository.getBranch();
+		String local = repository.getBranch();
+		// Where the push goes, which Git on a PC may have said.
+		String goes = repository.getConfig().getString(
+				ConfigConstants.CONFIG_BRANCH_SECTION, local,
+				ConfigConstants.CONFIG_KEY_MERGE);
+		String mine = goes != null
+				? Repository.shortenRefName(goes)
+				: local;
 		List<String> names = new ArrayList<>();
 		for (Ref ref : repository.getRefDatabase().getRefsByPrefix(R_LOOK)) {
 			names.add(ref.getName().substring(R_LOOK.length()));
 		}
 		Collections.sort(names);
 		String there = names.contains(mine) ? mine : null;
-		if (there == null && !names.isEmpty() &&
+		if (there == null && !names.isEmpty() && goes == null &&
 				(mine.equals("main") || mine.equals("master"))) {
 			there = names.contains("main") ? "main"
 					: names.contains("master") ? "master" : names.get(0);
@@ -591,7 +600,9 @@ public final class Repo {
 									hasOwn(repository, head)
 											? Problem.PARTED
 											: Problem.BEHIND,
-									new IOException(there(repository)));
+									new IOException(first != null
+											? forge(url)
+											: there(repository)));
 							default -> throw new Failure(Problem.OTHER,
 									new IOException(update.getMessage() != null
 											? update.getMessage()
@@ -662,10 +673,12 @@ public final class Repo {
 	// The host of the remote, by the name people know it by.
 	private static String there(Repository repository) {
 		String url = remote(repository.getWorkTree());
+		return url != null ? forge(url) : Constants.DEFAULT_REMOTE_NAME;
+	}
+
+	private static String forge(String url) {
 		try {
-			return url != null
-					? Address.of(url).forge()
-					: Constants.DEFAULT_REMOTE_NAME;
+			return Address.of(url).forge();
 		} catch (Address.Refused e) {
 			return Constants.DEFAULT_REMOTE_NAME;
 		}

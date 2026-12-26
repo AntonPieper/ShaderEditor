@@ -190,6 +190,21 @@ public class InitTest {
 	}
 
 	@Test
+	public void aPushThatIsRefusedAfterTheLookSaysWhoHasTheCommits()
+			throws Exception {
+		Init.init(library, sky);
+		commit();
+		host("new.git", "main", "README.md", "theirs");
+		try {
+			Repo.push(sky, QUIET, null, null, false, server.url("new.git"));
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals(Repo.Problem.PARTED, e.problem);
+		}
+		assertNull("no remote to pull from", Repo.remote(sky));
+	}
+
+	@Test
 	public void twoLicencesGoToTheMergeAndNeitherIsLost() throws Exception {
 		Init.init(library, sky);
 		commit();
@@ -265,6 +280,58 @@ public class InitTest {
 		}
 
 		assertNull(Repo.look(sky, url, QUIET, null, null, false));
+	}
+
+	// A look that breaks off or is cancelled leaves no half a pack behind.
+	@Test
+	public void aLookCutShortLeavesNoFilesInTheRepository() throws Exception {
+		Init.init(library, sky);
+		commit();
+		byte[] big = new byte[400_000];
+		new java.util.Random(1).nextBytes(big);
+		host("new.git", "main", "big", new String(big,
+				StandardCharsets.ISO_8859_1));
+		String url = server.url("new.git");
+		List<String> before = files(new File(sky, ".git/objects"));
+
+		server.breakAfter = 50_000;
+		try {
+			Repo.look(sky, url, QUIET, null, null, false);
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals(Repo.Problem.BROKEN, e.problem);
+		}
+		assertEquals(before, files(new File(sky, ".git/objects")));
+
+		server.breakAfter = 0;
+		boolean[] stop = {false};
+		try {
+			Repo.look(sky, url, new Repo.Progress() {
+				@Override
+				public void step(Repo.Step step, int done, int total) {
+					stop[0] = step == Repo.Step.RECEIVING;
+				}
+
+				@Override
+				public boolean cancelled() {
+					return stop[0];
+				}
+			}, null, null, false);
+			fail();
+		} catch (Repo.Failure e) {
+			assertEquals(Repo.Problem.CANCELLED, e.problem);
+		}
+		assertEquals(before, files(new File(sky, ".git/objects")));
+	}
+
+	private static List<String> files(File folder) throws IOException {
+		try (java.util.stream.Stream<java.nio.file.Path> walk =
+				Files.walk(folder.toPath())) {
+			return walk.filter(Files::isRegularFile)
+					.map(folder.toPath()::relativize)
+					.map(Object::toString).sorted()
+					.collect(java.util.stream.Collectors.toList());
+		}
 	}
 
 	private void pullAndPush(String url, Repo.Held held) throws Exception {

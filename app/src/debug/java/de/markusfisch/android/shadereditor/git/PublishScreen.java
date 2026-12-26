@@ -136,10 +136,15 @@ final class PublishScreen {
 		show();
 	}
 
-	/** The host already holds something where the push would go. */
-	void held(String path, Repo.Held held) {
+	/**
+	 * The host already holds something where the push would go; asked by
+	 * the screen there is, or by the next one.
+	 */
+	static void held(String path, Repo.Held held) {
 		full = new Full(path, held);
-		show();
+		if (DrawerGit.screen != null) {
+			DrawerGit.screen.publish.show();
+		}
 	}
 
 	/** The screen goes; what is asked stays. */

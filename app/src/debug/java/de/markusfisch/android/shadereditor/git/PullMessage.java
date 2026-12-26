@@ -171,8 +171,8 @@ final class PullMessage {
 		PullMessage on = shownBy();
 		if (on != null) {
 			on.show();
-			on.git.publish.held(pull.path, held);
 		}
+		PublishScreen.held(pull.path, held);
 	}
 
 	private void merge(Pulling pull, File folder) {
@@ -279,6 +279,13 @@ final class PullMessage {
 			told.setAction(pull.task == Task.MERGED
 							? R.string.git_push
 							: R.string.nav_try_again,
+					v -> start(pull.path, pull.task, pull.given, pull.key,
+							pull.first));
+		} else if (pull.first != null && (problem == Repo.Problem.BEHIND ||
+				problem == Repo.Problem.PARTED)) {
+			// Somebody pushed there since it was looked at. There is no
+			// remote to pull from yet: it is looked at again.
+			told.setAction(R.string.nav_try_again,
 					v -> start(pull.path, pull.task, pull.given, pull.key,
 							pull.first));
 		} else if (problem == Repo.Problem.BEHIND) {

@@ -48,6 +48,8 @@ final class Init {
 			if (new File(folder, Constants.DOT_GIT).exists()) {
 				throw new IOException("there is a " + Constants.DOT_GIT);
 			}
+			// Before: once .git is there, nothing may fail.
+			List<String> inside = inside(folder);
 			try (Git git = Git.init().setDirectory(staged)
 					.setInitialBranch(MAIN).call()) {
 				StoredConfig config = git.getRepository().getConfig();
@@ -61,7 +63,7 @@ final class Init {
 			Files.move(new File(staged, Constants.DOT_GIT).toPath(),
 					new File(folder, Constants.DOT_GIT).toPath(),
 					StandardCopyOption.ATOMIC_MOVE);
-			return inside(folder);
+			return inside;
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			throw Repo.local(e);
