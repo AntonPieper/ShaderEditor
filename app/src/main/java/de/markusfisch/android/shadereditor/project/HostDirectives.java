@@ -168,12 +168,17 @@ public record HostDirectives(
 						HostDirective.Command.OUTPUT;
 				// Both stand at a declaration, wherever that is.
 				boolean attached = control || output;
+				// An included file may bring what it reads, a library its
+				// pass; inside its include guard too.
+				boolean brought = control || parsed.command() ==
+						HostDirective.Command.INPUT;
 				if (here.blockComment()) {
 					error(at, Said.Kind.NO_BLOCK_COMMENT);
-				} else if (at.includedFrom() != null && !attached) {
+				} else if (at.includedFrom() != null && !attached &&
+						!brought) {
 					error(at, Said.Kind.NOT_IN_INCLUDE,
 							at.includedFrom().toString());
-				} else if (directive.depth() > (attached &&
+				} else if (directive.depth() > ((attached || brought) &&
 						at.includedFrom() != null && here.guarded() ? 1 : 0) &&
 						!(output && above(line) > 0)) {
 					error(at, Said.Kind.NOT_IN_CONDITIONAL,
@@ -411,6 +416,14 @@ public record HostDirectives(
 			}
 			if (diagnostics.size() > errors) {
 				return false;
+			}
+			// A file included twice says its line once.
+			for (Input other : inputs) {
+				if (other.line() == parsed.line() &&
+						other.file().equals(parsed.file()) &&
+						other.uniform().equals(name)) {
+					return true;
+				}
 			}
 			inputs.add(new Input(parsed.file(), parsed.line(), name, texture,
 					source, word, source == null && word == null &&

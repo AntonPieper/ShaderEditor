@@ -167,7 +167,9 @@ Not done on purpose: no package renames, no Kotlin or Compose migration, no depe
 
 ## Libraries and textures
 
-Host directives are forbidden in include files, permanently. A library that needs a texture should not choose the image; the shader that includes it does:
+An include may say `se input`, and so a library brings its own pass (the owner's, 2026-12-26: "Ja" to everything computed from the raw lists living in libraries, which may bring their own memory for it; SPEC 8). `#include <touch/touch.glsl>` is then all a shader writes. It was forbidden before, as it hides an input from the pass file; the passes sheet shows the pass, and `pass`, `output` and the other directives stay the pass file's.
+
+A library that needs a texture should still not choose the image; the shader that includes it does:
 
 ```glsl
 // lib/dither/dither.glsl: takes the sampled value, not the sampler
@@ -196,7 +198,7 @@ Made with the maintainer, one by one, after both reviews. The guiding principle 
 | Size of an input in GLSL ES 1.00 | Not provided | `textureSize` exists with `#version 300 es`. Rejected: a companion uniform found by name, which is the inference the format removed everywhere else. |
 | Cubemaps | Supported: an image declared `samplerCube` is a six-face horizontal strip in GL order | The declared type decides, so there is no new syntax. One layout with a one-sentence rule; conversion repacks stored atlases. Rejected: keeping the old 2-by-3 atlas (odd face order forever), the cross layout (ambiguous orientation), and accepting several layouts. |
 | Initial backbuffer content | `se output initial="..."` takes any source: an image, or an ordinary shader drawn once per reset | Exact conversion of presets without the old fit rule entering the format, and procedural initial state for new projects. The shader is unrestricted so there is no special kind of shader to learn. Rejected: a restricted seed shader, a `fit` key, and stretched images only. |
-| Host directives in include files | Forbidden by design | See Libraries and textures. Rejected: allowing them, which needs a merge rule for repeated includes and hides inputs from the pass file. |
+| Host directives in include files | `se control` and `se input`; no other | See Libraries and textures. A line said twice is one input, one uniform with two sources is an error. |
 | Enabling project creation | At Gate A, before multipass | Includes and local textures reach users sooner and feedback arrives before the multipass work. |
 | Existing DB shaders | Convert in memory, migrate to files, remove the database code | No second path in the engine and no legacy flag. Possible because every setting now converts exactly. Rejected: a runtime adapter, permanent or temporary, because the old conventions would then live in two places. Migration and removal need the upstream maintainer's agreement; without it the database view stays and nothing else changes. |
 | Shape of migrated shaders | One library folder with a shared `textures/` folder; a new shader is a file | Each texture is stored once, the shader list looks as before, and shaders can share code at once. Rejected: one folder per shader, which duplicates textures and isolates code. |

@@ -599,9 +599,9 @@ public record Said(Kind kind, List<Object> values) {
 		NO_BLOCK_COMMENT("Block comments are not allowed on a line " +
 				"with a host " +
 				"directive, use a trailing // comment"),
-		NOT_IN_INCLUDE("Host directives are not allowed in included files " +
-				"(included from %1$s), write them in the shader that " +
-				"includes this file and pass samplers as parameters"),
+		NOT_IN_INCLUDE("Of the host directives only se input and se " +
+				"control are allowed in included files (included from " +
+				"%1$s), write this one in the shader that includes this file"),
 		NOT_IN_CONDITIONAL("Host directives are not allowed inside #if, " +
 				"#ifdef or " +
 				"#ifndef, move it outside the conditional block%1$s"),

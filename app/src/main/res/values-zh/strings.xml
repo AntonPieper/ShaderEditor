@@ -1564,7 +1564,7 @@
 	<string name="said_write_path">路径 %1$s 无效，请用双引号书写，例如 \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se 不能用 \\ 续行，请写在一行内</string>
 	<string name="said_no_block_comment">带指令的行不允许块注释，请在行尾使用 // 注释</string>
-	<string name="said_not_in_include">被引入的文件中不允许指令（从 %1$s 引入），请写在引入本文件的着色器中，并把采样器作为参数传入</string>
+	<string name="said_not_in_include">被引入的文件中只允许 se input 和 se control 这两种指令（从 %1$s 引入），这一条请写在引入该文件的着色器中</string>
 	<string name="said_not_in_conditional">#if、#ifdef、#ifndef 内不允许指令，请移到条件块之外%1$s</string>
 	<string name="said_or_control_guard">（control 可以位于被引入文件的包含保护中）</string>
 	<string name="said_or_above_out">，或直接写在其 out 变量上方</string>

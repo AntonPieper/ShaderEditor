@@ -477,7 +477,7 @@ public class HostDirectivesTest {
 						.put("shaders/main.frag", "#include \"lib.glsl\"\n")
 						.put("shaders/lib.glsl", lines(
 								"float a;",
-								"#pragma se input \"a.png\"",
+								"#pragma se pass size=4x4",
 								TEX)),
 				path("shaders/main.frag"), ProjectLimits.DEFAULT), BuiltinNames.ALL);
 		ProjectDiagnostic error = singleError(result);
