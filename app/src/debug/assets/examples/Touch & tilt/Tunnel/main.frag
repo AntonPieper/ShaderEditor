@@ -84,6 +84,6 @@ void main() {
 	// that does not move. A quiet room is louder than nothing.
 	float now = mod(floor(time * 60.0), 512.0);
 	if (texelFetch(history, ivec2(int(now), 0), 0).b > 0.95) {
-		color.rgb = mix(color.rgb, vec3(1.0), words(gl_FragCoord.xy));
+		color.rgb = mix(0.4 * color.rgb, vec3(1.0), words(gl_FragCoord.xy));
 	}
 }

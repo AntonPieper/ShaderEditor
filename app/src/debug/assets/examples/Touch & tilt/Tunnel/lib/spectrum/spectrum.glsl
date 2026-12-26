@@ -143,11 +143,12 @@ vec4 note(sampler2D fft, sampler2D before, float x, float size, int rate, float 
 /// a grows by 1 on each beat. The second is what it needs to remember.
 vec4 beatOf(sampler2D notes, sampler2D before, int x, float timeDelta) {
 	vec4 was = texelFetch(before, ivec2(0), 0), kept = texelFetch(before, ivec2(1, 0), 0);
-	float most = 0.0, rise = 0.0, n = float(textureSize(notes, 0).x);
-	for (float i = 0.5; i < 128.0; ++i) {
-		vec4 a = texelFetch(notes, ivec2(i / 128.0 * n, 0), 0);
+	float most = 0.0, rise = 0.0;
+	int n = textureSize(notes, 0).x;
+	for (int i = 0; i < n; ++i) { // each of them: a whistle is only one
+		vec4 a = texelFetch(notes, ivec2(i, 0), 0);
 		most = max(most, a.r);
-		if (a.r > max(was.b - 0.5, 0.2)) rise += a.b / 128.0;
+		if (a.r > max(was.b - 0.5, 0.2)) rise += a.b / float(n);
 	}
 	// The loudest of late falls 4 decibels a second. In one frame that is less
 	// than a half float can hold, so it is saved up in kept.a.

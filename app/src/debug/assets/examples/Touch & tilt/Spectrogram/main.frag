@@ -40,10 +40,10 @@ vec3 heat(float t) {
 	return mix(c, vec3(1.0, 0.97, 0.80), smoothstep(0.75, 1.0, t));
 }
 
-/// The words of hint.txt in the middle of the screen, 0 to 1.
+/// The words of hint.txt in the middle, between numbers and keys, 0 to 1.
 float words(vec2 pixel) {
-	float height = min(resolution.x, resolution.y) / 16.0; // of a line
-	vec2 p = (pixel - 0.5 * resolution) / height;
+	float height = min(keys, resolution.y) / 18.0; // of a line
+	vec2 p = (pixel - 0.5 * vec2(keys, resolution.y)) / height;
 	float fromTop = 0.5 * float(lineCount(hint)) - p.y;
 	int row = int(floor(fromTop));
 	// Two letters fill the width of a line's height.
