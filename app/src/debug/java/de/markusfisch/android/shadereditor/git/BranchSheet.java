@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.git;
 import android.annotation.SuppressLint;
 import android.content.DialogInterface;
 import android.content.res.ColorStateList;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
@@ -75,7 +76,7 @@ final class BranchSheet {
 	}
 
 	// A branch that went, for its Undo.
-	private record Gone(String path, Branches.Deleted branch) {
+	private record Gone(String path, Branches.Deleted branch, long until) {
 	}
 
 	private static Asked asked;
@@ -85,6 +86,7 @@ final class BranchSheet {
 
 	private final DrawerGit git;
 	BottomSheetDialog sheet;
+	private Snackbar undo;
 	AlertDialog dialog;
 
 	BranchSheet(DrawerGit git) {
@@ -180,6 +182,7 @@ final class BranchSheet {
 			sheet = null;
 		}
 		dismissDialog();
+		undoMoves();
 	}
 
 	void show() {
@@ -193,6 +196,7 @@ final class BranchSheet {
 					sheet = null;
 					shown = null;
 					naming = null;
+					undoMoves();
 				});
 				sheet.show();
 			}
@@ -207,6 +211,7 @@ final class BranchSheet {
 		if (asked != null) {
 			showAsked(asked);
 		}
+		offerUndo();
 	}
 
 	@SuppressLint("InflateParams")
@@ -464,32 +469,72 @@ final class BranchSheet {
 				}
 				return;
 			}
-			gone = new Gone(path, (Branches.Deleted) result);
+			gone = new Gone(path, (Branches.Deleted) result,
+					SystemClock.uptimeMillis() + UNDO_MS);
 			if (on != null) {
+				on.undo = null;
 				on.refresh();
-				on.offerUndo(gone);
+				on.offerUndo();
 			}
 		});
 	}
 
-	private void offerUndo(Gone of) {
-		String said = git.activity.getString(R.string.git_branch_deleted,
-				of.branch().name());
+	// The bar of Undo, while it stands: in the sheet, or on the screen.
+	private void offerUndo() {
+		if (gone == null || undo != null && undo.isShownOrQueued()) {
+			return;
+		}
+		long left = gone.until() - SystemClock.uptimeMillis();
+		if (left <= 0) {
+			gone = null;
+			return;
+		}
+		Gone of = gone;
+		undo = bar(git.activity.getString(R.string.git_branch_deleted,
+				of.branch().name()), (int) left);
+		undo.setAction(R.string.undo, v -> restore(of)).show();
+	}
+
+	// The sheet goes, and Undo with it unless it moves to the screen.
+	private void undoMoves() {
+		if (undo != null) {
+			undo.dismiss();
+			undo = null;
+			offerUndo();
+		}
+	}
+
+	// Over the sheet where it is open, which hides the screen.
+	private Snackbar bar(String said, int duration) {
 		Message.letGo();
 		View list = sheet != null
 				? sheet.findViewById(R.id.git_branch_local)
 				: null;
-		Snackbar bar = list != null
-				? Snackbar.make(list, said, UNDO_MS)
-				: Message.make(git.activity, said, UNDO_MS);
-		bar.setAction(R.string.undo, v -> restore(of)).show();
+		return list != null
+				? Snackbar.make(list, said, duration)
+				: Message.make(git.activity, said, duration);
+	}
+
+	// Refused or failed: said, with Undo still to be had.
+	private void offerUndoAgain(Gone of, String said) {
+		gone = new Gone(of.path(), of.branch(),
+				SystemClock.uptimeMillis() + UNDO_MS);
+		Gone again = gone;
+		undo = bar(said, UNDO_MS);
+		undo.setAction(R.string.undo, v -> restore(again)).show();
 	}
 
 	private void restore(Gone of) {
-		if (gone != of || busy(of.path())) {
+		if (gone != of) {
+			return;
+		}
+		if (changing || git.pull.runs(of.path())) {
+			offerUndoAgain(of, git.activity.getString(R.string.git_undo_failed,
+					git.activity.getString(R.string.git_something_runs)));
 			return;
 		}
 		gone = null;
+		undo = null;
 		changing = true;
 		File folder = new File(git.library, of.path());
 		git.projects.<Object>onLibrary(files -> {
@@ -506,7 +551,8 @@ final class BranchSheet {
 				return;
 			}
 			if (result instanceof Repo.Failure failure) {
-				on.tell(on.git.activity.getString(R.string.git_undo_failed,
+				on.offerUndoAgain(of, on.git.activity.getString(
+						R.string.git_undo_failed,
 						MergeSheet.reason(on.git.activity, failure)));
 			}
 			on.refresh();
@@ -780,7 +826,6 @@ final class BranchSheet {
 	}
 
 	private void tell(String message) {
-		Message.letGo();
-		Message.make(git.activity, message, Snackbar.LENGTH_LONG).show();
+		bar(message, Snackbar.LENGTH_LONG).show();
 	}
 }

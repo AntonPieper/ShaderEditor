@@ -42,10 +42,16 @@ final class ConflictBands implements CodeView.Bands {
 			Typeface.NORMAL);
 	private final Changed changed;
 	private final float underline;
-	private final Drawable phoneIcon;
-	private final Drawable thereIcon;
+	private Drawable phoneIcon;
+	private Drawable thereIcon;
 	private Name phone = new Name("", "");
 	private Name there = phone;
+
+	/** Where both sides are branches. */
+	void branches() {
+		phoneIcon = icon(R.drawable.ic_git_branch, R.color.git_on_phone_band);
+		thereIcon = icon(R.drawable.ic_git_branch, R.color.git_on_there_band);
+	}
 
 	ConflictBands(Context context, Supplier<Conflicts> conflicts,
 			Changed changed) {

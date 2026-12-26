@@ -398,6 +398,14 @@ final class MergeSheet {
 				: git.lines.forge(merge.path);
 		tip(R.id.git_tip_phone, mine(git.activity, look), look.phone());
 		tip(R.id.git_tip_there, there, look.there());
+		if (look.branch() != null) {
+			// Neither side is the host's.
+			for (int id : new int[]{R.id.git_tip_phone, R.id.git_tip_there}) {
+				((TextView) dialog.findViewById(id))
+						.setCompoundDrawablesRelativeWithIntrinsicBounds(
+								R.drawable.ic_git_branch, 0, 0, 0);
+			}
+		}
 		ViewGroup list = dialog.findViewById(R.id.git_conflicts);
 		int shown = Math.min(merge.shown, look.conflicts().size());
 		// Rows stay, or TalkBack would lose its place.

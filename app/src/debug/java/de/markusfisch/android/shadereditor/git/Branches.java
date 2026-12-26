@@ -32,6 +32,8 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -377,15 +379,33 @@ final class Branches {
 				String message = "Merge branch '" + name + "'" +
 						(into.equals("main") || into.equals("master")
 								? "" : " into " + into);
+				// Going forward writes no merge commit, so the text is
+				// looked at here.
+				List<String> typed = differ(repository, head,
+						there.getObjectId());
+				typed.retainAll(unsaved);
+				if (!typed.isEmpty()) {
+					return new Merged(stopped(repository.getWorkTree(),
+							typed), false, false);
+				}
+				// With the commit it names: one left over names no other.
 				File named = new File(repository.getDirectory(), Merge.BRANCH);
 				Files.write(named.toPath(),
-						name.getBytes(StandardCharsets.UTF_8));
-				Repo.Brought brought = Repo.bring(git, there.getObjectId(),
-						message, unsaved);
+						(there.getObjectId().name() + "\n" + name)
+								.getBytes(StandardCharsets.UTF_8));
+				Repo.Brought brought = null;
+				try {
+					brought = Repo.bring(git, there.getObjectId(), message,
+							unsaved);
+				} finally {
+					if (brought == null || brought.stopped() == null ||
+							!brought.stopped().open()) {
+						named.delete();
+					}
+				}
 				if (brought.stopped() != null && brought.stopped().open()) {
 					return new Merged(Changed.NOTHING, true, false);
 				}
-				named.delete();
 				if (!brought.changed().isEmpty()) {
 					return new Merged(stopped(repository.getWorkTree(),
 							brought.changed()), false, false);
@@ -402,7 +422,7 @@ final class Branches {
 	}
 
 	/** A branch deleted, as Undo brings it back. */
-	record Deleted(String name, ObjectId tip, String remote, String merge) {
+	record Deleted(String name, ObjectId tip, Map<String, String[]> config) {
 	}
 
 	/** The commits that only the branch name has: they go with it. */
@@ -449,13 +469,13 @@ final class Branches {
 					throw new IOException("cannot delete " + name);
 				}
 				StoredConfig config = repository.getConfig();
-				Deleted deleted = new Deleted(name, ref.getObjectId(),
-						config.getString(
-								ConfigConstants.CONFIG_BRANCH_SECTION, name,
-								ConfigConstants.CONFIG_KEY_REMOTE),
-						config.getString(
-								ConfigConstants.CONFIG_BRANCH_SECTION, name,
-								ConfigConstants.CONFIG_KEY_MERGE));
+				Map<String, String[]> kept = new LinkedHashMap<>();
+				for (String key : config.getNames(
+						ConfigConstants.CONFIG_BRANCH_SECTION, name)) {
+					kept.put(key, config.getStringList(
+							ConfigConstants.CONFIG_BRANCH_SECTION, name, key));
+				}
+				Deleted deleted = new Deleted(name, ref.getObjectId(), kept);
 				RefUpdate gone = repository.updateRef(full);
 				gone.setForceUpdate(true);
 				gone.setExpectedOldObjectId(ref.getObjectId());
@@ -466,7 +486,12 @@ final class Branches {
 				}
 				config.unsetSection(ConfigConstants.CONFIG_BRANCH_SECTION,
 						name);
-				config.save();
+				try {
+					config.save();
+				} catch (IOException e) {
+					// The branch is gone, so its Undo has to be offered;
+					// a section left behind does no harm.
+				}
 				return deleted;
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
@@ -480,7 +505,11 @@ final class Branches {
 		synchronized (Repo.writing(new File(folder, Constants.DOT_GIT))) {
 			try (Git git = Changes.repository(folder)) {
 				Repository repository = git.getRepository();
-				Repo.unlockOwn(repository.getDirectory());
+				// An open merge is finished by what its lock says.
+				if (!new File(repository.getDirectory(), Constants.MERGE_HEAD)
+						.exists()) {
+					Repo.unlockOwn(repository.getDirectory());
+				}
 				RefUpdate made = repository.updateRef(
 						Constants.R_HEADS + deleted.name());
 				made.setNewObjectId(deleted.tip());
@@ -492,18 +521,14 @@ final class Branches {
 							": " + result);
 				}
 				StoredConfig config = repository.getConfig();
-				if (deleted.remote() != null) {
-					config.setString(ConfigConstants.CONFIG_BRANCH_SECTION,
-							deleted.name(),
-							ConfigConstants.CONFIG_KEY_REMOTE,
-							deleted.remote());
+				deleted.config().forEach((key, values) -> config.setStringList(
+						ConfigConstants.CONFIG_BRANCH_SECTION, deleted.name(),
+						key, Arrays.asList(values)));
+				try {
+					config.save();
+				} catch (IOException e) {
+					// The branch is back.
 				}
-				if (deleted.merge() != null) {
-					config.setString(ConfigConstants.CONFIG_BRANCH_SECTION,
-							deleted.name(), ConfigConstants.CONFIG_KEY_MERGE,
-							deleted.merge());
-				}
-				config.save();
 			} catch (IOException | RuntimeException | OutOfMemoryError e) {
 				throw Repo.local(e);
 			}

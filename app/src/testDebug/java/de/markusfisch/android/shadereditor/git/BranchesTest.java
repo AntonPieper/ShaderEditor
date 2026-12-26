@@ -31,6 +31,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -615,6 +617,47 @@ public class BranchesTest {
 		} catch (Repo.Failure e) {
 			assertEquals("main", branch());
 		}
+	}
+
+	@Test
+	public void undoPutsBackAllTheBranchWasSetTo() throws Exception {
+		git(sky, "config", "branch.glow.rebase", "true");
+		git(sky, "config", "branch.glow.description", "what glows");
+		git(sky, "config", "--add", "branch.glow.merge", "refs/heads/a");
+		git(sky, "config", "--add", "branch.glow.merge", "refs/heads/b");
+		List<String> before = glowConfig();
+
+		Branches.restore(sky, Branches.delete(sky, "glow"));
+
+		assertEquals(before, glowConfig());
+	}
+
+	// In any order of the keys; the values of one keep theirs.
+	private List<String> glowConfig() throws Exception {
+		return Arrays.stream(git(sky, "config", "--get-regexp",
+						"^branch\\.glow").split("\n"))
+				.sorted(Comparator.comparing(line -> line.split(" ")[0]))
+				.collect(Collectors.toList());
+	}
+
+	@Test
+	public void aConfigThatCannotBeWrittenStillLeavesUndo() throws Exception {
+		File lock = new File(sky, ".git/config.lock");
+		assertTrue(new File(lock, "held").mkdirs());
+
+		Branches.Deleted deleted = Branches.delete(sky, "glow");
+		Branches.restore(sky, deleted);
+
+		assertEquals(deleted.tip().name(), git(sky, "rev-parse", "glow"));
+	}
+
+	@Test
+	public void aMergeThatStoppedNamesNoLaterOne() throws Exception {
+		Branches.Merged stopped = Branches.merge(sky, "glow",
+				Set.of("changed.frag"));
+
+		assertEquals(List.of("changed.frag"), stopped.changed().inTheWay());
+		assertFalse(new File(sky, ".git/MERGE_BRANCH").exists());
 	}
 
 	private void assertStopped(String path) throws Exception {

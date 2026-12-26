@@ -70,6 +70,8 @@ public class BranchScreenTest {
 		ReflectionHelpers.setStaticField(BranchSheet.class, "naming", null);
 		ReflectionHelpers.setStaticField(BranchSheet.class, "refused", null);
 		ReflectionHelpers.setStaticField(BranchSheet.class, "changing", false);
+		ReflectionHelpers.setStaticField(BranchSheet.class, "gone", null);
+		ReflectionHelpers.setStaticField(BranchSheet.class, "asked", null);
 		FS.DETECTED.setUserHome(temporary.getRoot());
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
@@ -197,6 +199,40 @@ public class BranchScreenTest {
 				com.google.android.material.R.id.snackbar_action);
 		undo.performClick();
 		until("back", () -> rows().equals(List.of("glow", "main")));
+	}
+
+	@Test
+	public void undoOutlastsATurnAndTheSheet() throws Exception {
+		ReflectionHelpers.setStaticField(BranchSheet.class, "gone", null);
+		open("sky");
+		ReflectionHelpers.callInstanceMethod(git.branches, "remove",
+				ReflectionHelpers.ClassParameter.from(String.class, "sky"),
+				ReflectionHelpers.ClassParameter.from(String.class, "glow"));
+		until("gone", () -> rows().equals(List.of("main")));
+
+		git.destroy();
+		git = attach();
+		until("offered again", () -> git.branches.sheet != null &&
+				undoIn(git.branches.sheet.findViewById(
+						android.R.id.content)) != null);
+
+		git.branches.sheet.cancel();
+		ViewGroup root = activity.findViewById(android.R.id.content);
+		until("on the screen", () -> undoIn(root.getRootView()) != null);
+		undoIn(root.getRootView()).performClick();
+		until("back", () -> {
+			try (Git repository = Git.open(sky)) {
+				return repository.getRepository()
+						.exactRef("refs/heads/glow") != null;
+			} catch (Exception e) {
+				return false;
+			}
+		});
+	}
+
+	private View undoIn(View root) {
+		return root.findViewById(
+				com.google.android.material.R.id.snackbar_action);
 	}
 
 	@Test

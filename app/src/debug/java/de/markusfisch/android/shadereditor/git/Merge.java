@@ -540,9 +540,13 @@ final class Merge {
 			}
 		}
 		File named = new File(repository.getDirectory(), BRANCH);
-		String branch = named.isFile()
+		String[] written = named.isFile()
 				? new String(Files.readAllBytes(named.toPath()),
-						StandardCharsets.UTF_8)
+						StandardCharsets.UTF_8).split("\n", 2)
+				: new String[0];
+		String branch = written.length == 2 &&
+				written[0].equals(plan.there().name())
+				? written[1]
 				: null;
 		return new Look(tip(repository, plan.head()),
 				tip(repository, plan.there()), conflicts, merged,
