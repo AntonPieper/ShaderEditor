@@ -465,7 +465,7 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 - The bar has **Cancel** and **Use this folder**; there is no other way out besides Back and a swipe. For Move… the file's name stands above the path, cut in the middle when long, and while a library is chosen the title **Add a library of mine**, for a ZIP **Unpack Low tide.zip** with **Unpack here**; the New sheet's chooser has no such line. The second waits until the folder is read, and is disabled where New could create nothing (`OpenProject.offers`), with "Nothing can be created in this folder" above it.
 - The last row of the top is **Another folder on this device…**, the one way to Android's picker from here. The folder picked there is used at once; one of the app's own storage is used where it is (6.2.1).
 
-Back closes the chooser, as it closes the drawer; it does not go up. The New sheet under it keeps the name typed, the kind and whether its keyboard was open, over Cancel, Use this folder, Back and a rotation, which keeps the chooser open at its level too.
+Back closes the chooser, as it closes the drawer; it does not go up. While what was asked for is being done (moving, unpacking), only **Cancel** ends it: not Back, not a swipe, not a touch beside it. The New sheet under it keeps the name typed, the kind and whether its keyboard was open, over Cancel, Use this folder, Back and a rotation, which keeps the chooser open at its level too.
 
 ### 6.7 Empty states and how it degrades
 

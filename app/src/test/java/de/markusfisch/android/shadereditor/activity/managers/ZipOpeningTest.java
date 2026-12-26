@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
@@ -14,6 +15,9 @@ import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.view.View;
 import android.widget.TextView;
+
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import org.junit.After;
 import org.junit.Before;
@@ -30,14 +34,17 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Zips;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
@@ -56,8 +63,207 @@ public class ZipOpeningTest {
 		Screens.awaitFirstFile(screen);
 	}
 
+	// Holds the storage's queue until what it returns is counted down.
+	private static CountDownLatch holdStorage() {
+		CountDownLatch go = new CountDownLatch(1);
+		storage().execute(() -> await(go));
+		return go;
+	}
+
+	private static Executor storage() {
+		return ReflectionHelpers.getStaticField(Projects.class, "QUEUE");
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			latch.await();
+		} catch (InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static BottomSheetDialog chooser() {
+		return (BottomSheetDialog) ShadowDialog.getLatestDialog();
+	}
+
+	private static void backAndSwipe() {
+		chooser().onBackPressed();
+		chooser().getBehavior().setState(BottomSheetBehavior.STATE_HIDDEN);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	@Test
+	public void onlyCancelEndsARunningUnpack() {
+		CountDownLatch go = new CountDownLatch(1);
+		byte[] zip = tide();
+		try {
+			// Chosen before the ZIP is read, so that it stays busy.
+			share(uri, () -> {
+				await(go);
+				return new ByteArrayInputStream(zip);
+			});
+			awaitChooser();
+			inChooser(R.id.chooser_use).performClick();
+			backAndSwipe();
+			assertTrue(chooser().isShowing());
+			// Collapsed it would be where it is.
+			assertEquals(chooser().getBehavior().getMaxHeight(),
+					chooser().getBehavior().getPeekHeight());
+			screen.recreate();
+			until("the chooser is back",
+					() -> inChooser(R.id.chooser_cancel) != null);
+			backAndSwipe();
+			assertTrue(chooser().isShowing());
+			inChooser(R.id.chooser_cancel).performClick();
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			assertNull(inChooser(R.id.chooser_use));
+		} finally {
+			go.countDown();
+		}
+	}
+
+	// A folder of the new one that takes nothing and gives nothing up.
+	private static File stuck(File in) {
+		File stuck = new File(in, "stuck");
+		assertTrue(stuck.mkdirs());
+		try {
+			assertTrue(new File(stuck, "file").createNewFile());
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+		assertTrue(stuck.setWritable(false));
+		return stuck;
+	}
+
+	private static String said() {
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		TextView message = dialog != null && dialog.isShowing()
+				? dialog.findViewById(android.R.id.message)
+				: null;
+		return message != null ? message.getText().toString() : null;
+	}
+
+	@Test
+	public void cancelledItSaysThatAHalfFolderStays() {
+		share(tide());
+		awaitChooser();
+		until("the ZIP is read", () -> ReflectionHelpers.getField(job(),
+				"read"));
+		CountDownLatch before = holdStorage();
+		CountDownLatch between = null;
+		File stuck = null;
+		try {
+			inChooser(R.id.chooser_use).performClick();
+			// Held again after the first step, which makes the folder.
+			between = holdStorage();
+			before.countDown();
+			until("the folder is begun", () -> half() != null);
+			stuck = stuck(half());
+			inChooser(R.id.chooser_cancel).performClick();
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			between.countDown();
+			until("it is said", () -> said() != null);
+			assertTrue(said(), said().startsWith(
+					"tide.zip was not unpacked: .shadereditor-unpacking-"));
+		} finally {
+			before.countDown();
+			if (between != null) {
+				between.countDown();
+			}
+			if (stuck != null) {
+				assertTrue(stuck.setWritable(true));
+			}
+		}
+	}
+
+	private static File half() {
+		File[] files = library().listFiles(file -> file.getName()
+				.startsWith(".shadereditor-unpacking-"));
+		return files != null && files.length > 0 ? files[0] : null;
+	}
+
+	private static Object job() {
+		return ReflectionHelpers.getStaticField(ZipOpening.class, "job");
+	}
+
+	// Cancelled after its last step, before that is heard of.
+	@Test
+	public void cancelledLateItSaysThatTheFolderStays() {
+		share(tide());
+		awaitChooser();
+		until("the ZIP is read", () -> ReflectionHelpers.getField(job(),
+				"read"));
+		inChooser(R.id.chooser_use).performClick();
+		while (!new File(library(), "Low tide").exists()) {
+			Thread.yield();
+		}
+		CountDownLatch done = new CountDownLatch(1);
+		storage().execute(done::countDown);
+		await(done);
+		File stuck = stuck(new File(library(), "Low tide"));
+		try {
+			ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+			until("it is said", () -> said() != null);
+			assertTrue(said(), said().startsWith(
+					"tide.zip was not unpacked: Low tide "));
+		} finally {
+			assertTrue(stuck.setWritable(true));
+		}
+	}
+
+	@Test
+	public void theReasonStaysOverATurn() {
+		share(tide());
+		awaitChooser();
+		assertTrue(library().setWritable(false));
+		try {
+			inChooser(R.id.chooser_use).performClick();
+			until("the chooser says why", () -> why() != null);
+			String why = why();
+			// What was wrong is put right.
+			assertTrue(library().setWritable(true));
+			screen.recreate();
+			until("the chooser is back", () -> why() != null);
+			// Listed again, it can be tried again and still says why.
+			until("Use is offered",
+					() -> inChooser(R.id.chooser_use).isEnabled());
+			assertEquals(why, why());
+		} finally {
+			assertTrue(library().setWritable(true));
+		}
+	}
+
+	private static String why() {
+		TextView why = inChooser(R.id.chooser_refused);
+		return why != null && why.getVisibility() == View.VISIBLE &&
+				why.getText().toString().contains("was not unpacked")
+				? why.getText().toString()
+				: null;
+	}
+
+	@Test
+	public void aFinishedUnpackIsNotAskedForAgain() {
+		share(tide());
+		awaitChooser();
+		inChooser(R.id.chooser_use).performClick();
+		// Left before it is done: the state saved then has the ZIP.
+		screen.pause().stop();
+		android.os.Bundle state = new android.os.Bundle();
+		screen.saveInstanceState(state);
+		until("it is done", () -> job() != null &&
+				ReflectionHelpers.getField(job(), "done") != null);
+		screen.destroy();
+		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+		screen = screens.build(MainActivity.class).setup(state);
+		until("the library is known", () -> ReflectionHelpers.getField(
+				ReflectionHelpers.getField(drawer(), "zips"), "ready"));
+		assertNull(job());
+		assertNull(inChooser(R.id.chooser_use));
+	}
+
 	@After
 	public void forget() {
+		ReflectionHelpers.setStaticField(ZipOpening.class, "left", null);
 		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
 	}
 
@@ -228,6 +434,36 @@ public class ZipOpeningTest {
 		until("the ZIP is forgotten", () -> ReflectionHelpers.getStaticField(
 				ZipOpening.class, "job") == null);
 		assertFalse(new File(library(), "Low tide").exists());
+	}
+
+	@Test
+	public void aRefusalAfterATapOnTheHandleStaysInSight() {
+		share(tide());
+		awaitChooser();
+		until("the ZIP is read", () -> ReflectionHelpers.getField(job(),
+				"read"));
+		CountDownLatch go = holdStorage();
+		assertTrue(library().setWritable(false));
+		try {
+			inChooser(R.id.chooser_use).performClick();
+			// What the handle does where it cannot hide the sheet.
+			chooser().getBehavior().setState(
+					BottomSheetBehavior.STATE_COLLAPSED);
+			until("the sheet is collapsed",
+					() -> chooser().getBehavior().getState() ==
+							BottomSheetBehavior.STATE_COLLAPSED);
+			go.countDown();
+			until("the unpack is refused", () -> {
+				TextView why = inChooser(R.id.chooser_refused);
+				return why.getText().toString().contains("was not unpacked");
+			});
+			until("the sheet is expanded",
+					() -> chooser().getBehavior().getState() ==
+							BottomSheetBehavior.STATE_EXPANDED);
+		} finally {
+			go.countDown();
+			assertTrue(library().setWritable(true));
+		}
 	}
 
 	@Test
