@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.fragment;
 
-import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -18,14 +20,17 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
-import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
+import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
- * Add to shader, Microphone or Sound: Notes, the pass that turns the samples into
- * notes with the library it needs, and Samples, the samples as they
- * are. Listed where the file edited is a shader of a folder, else why
- * not, as the page Shaders says it.
+ * Add to shader, Microphone or Sound: Notes, a pass of the bundled library
+ * spectrum, which is added with it, and Samples, the samples as they are.
+ * Listed where the file edited is a shader of a folder, else why not, as the
+ * page Shaders says it.
  */
 public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 	private static final String WORD = "word";
@@ -52,12 +57,22 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		ListView list = view.findViewById(R.id.uniforms);
 		TextView none = view.findViewById(R.id.no_uniforms);
 		layoutOnAttach(list);
+		// The passes of Notes are GLSL ES 3.00: said here, not by a build.
+		String unable = unable(view.getContext());
 		list.setOnItemClickListener((parent, row, position, id) -> {
-			Activity activity = requireActivity();
+			if (position == 0 && unable != null) {
+				return;
+			}
+			AddUniformActivity activity =
+					(AddUniformActivity) requireActivity();
 			String word = requireArguments().getString(WORD, "");
-			AddUniformActivity.setAddUniformResult(activity, position == 0
-					? MicrophoneNotes.notes(word)
-					: MicrophoneNotes.samples(word));
+			if (position == 0) {
+				activity.answer(new Intent().putExtra(
+						AddUniformActivity.LIBRARY, notes(word)));
+			} else {
+				AddUniformActivity.setAddUniformResult(activity,
+						samples(word));
+			}
 			activity.finish();
 		});
 		folder = new FolderInputs(requireContext(),
@@ -67,8 +82,9 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 			public void onFound(@NonNull List<ProjectPath> files) {
 				list.setAdapter(new SimpleAdapter(requireContext(), List.of(
 						Map.of("name", getString(R.string.microphone_notes),
-								"rationale", getString(
-										R.string.microphone_notes_rationale)),
+								"rationale", unable != null ? unable
+									: getString(
+											R.string.microphone_notes_rationale)),
 						Map.of("name", getString(R.string.microphone_samples),
 								"rationale", getString(
 										R.string.microphone_samples_rationale))),
@@ -85,6 +101,33 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 			}
 		});
 		return view;
+	}
+
+	/** The pass of Notes for that word, as LibraryAdding names it. */
+	@NonNull
+	public static String notes(@NonNull String word) {
+		return LibraryAdding.pass("spectrum", HostDirective.SOUND.equals(word)
+				? "notes-sound.frag" : "notes.frag");
+	}
+
+	/** The lines Samples adds for a word of #pragma se input. */
+	@NonNull
+	public static String samples(@NonNull String word) {
+		return "#pragma se input " + word +
+				"\nuniform highp sampler2D samples;";
+	}
+
+	// Why this device cannot run Notes, or null.
+	@Nullable
+	private static String unable(@NonNull Context context) {
+		ActivityManager manager = context.getSystemService(
+				ActivityManager.class);
+		int gles = manager != null
+				? manager.getDeviceConfigurationInfo().reqGlEsVersion
+				: 0x30000;
+		return gles >= 0x30000 ? null : SaidWords.of(context,
+				Said.of(Said.Kind.NEEDS_GLES, 300, "3.0",
+						(gles >> 16) + "." + (gles & 0xffff)));
 	}
 
 	@Override

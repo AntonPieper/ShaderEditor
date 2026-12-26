@@ -16,25 +16,41 @@ public final class BundledVersions {
 
 	// By name: the hashes of version 1, of version 2 and so on.
 	private static final Map<String, String[]> SHIPPED = Map.ofEntries(
-			Map.entry("color", new String[]{MIT + "edaa609d8836fb35 fbf757ec1df10eb5"}),
-			Map.entry("digits", new String[]{MIT + "9797abf5890df32a 3f6b826287f63105"}),
-			Map.entry("drag", new String[]{MIT + "a130c1d26fcfd950 5764d69ba9630be1 " +
+			Map.entry("color", new String[]{
+					MIT + "edaa609d8836fb35 fbf757ec1df10eb5"}),
+			Map.entry("digits", new String[]{
+					MIT + "9797abf5890df32a 3f6b826287f63105"}),
+			Map.entry("drag", new String[]{
+					MIT + "a130c1d26fcfd950 5764d69ba9630be1 " +
 					"5b3c888a604698d7"}),
-			Map.entry("glow", new String[]{MIT + "8cc673c499af0ffe cae79246b54930c9"}),
-			Map.entry("march", new String[]{MIT + "95d60b9b39254c2d"}),
-			Map.entry("noise", new String[]{MIT + "92afb047c57c56d6 825b6da5c74c771e",
+			Map.entry("fft", new String[]{
+					MIT + "9d144f3b978dcc31"}),
+			Map.entry("glow", new String[]{
+					MIT + "8cc673c499af0ffe cae79246b54930c9"}),
+			Map.entry("march", new String[]{
+					MIT + "95d60b9b39254c2d"}),
+			Map.entry("noise", new String[]{
+					MIT + "92afb047c57c56d6 825b6da5c74c771e",
 					MIT + "0f84f3432a2f7cde"}),
-			Map.entry("pack", new String[]{MIT + "b18c7c1ed86956ed ed11f5b775a8f104"}),
-			Map.entry("sdf", new String[]{MIT + "dc21075405851dd0 9b7ede04ce0cab56"}),
+			Map.entry("pack", new String[]{
+					MIT + "b18c7c1ed86956ed ed11f5b775a8f104"}),
+			Map.entry("sdf", new String[]{
+					MIT + "dc21075405851dd0 9b7ede04ce0cab56"}),
+			Map.entry("spectrum", new String[]{
+					MIT + "1f5e12516cfe36b6 " +
+					"024b548d00ac89ff e31422691178a18d 05ea7254e0e9f941 " +
+					"ef4d511976973aa9 d95dc27346fcde54"}),
 			// Its licence names the font's too.
-			Map.entry("text", new String[]{"133615f6ea4c2dbb 0580f0ca0c23d659 " +
+			Map.entry("text", new String[]{
+					"133615f6ea4c2dbb 0580f0ca0c23d659 " +
 					"cb81de90909aa222 b15fa73288c3058c"}),
-			Map.entry("sense", new String[]{MIT + "3802789f8bdff772 b9be4f80a768026f " +
+			Map.entry("sense", new String[]{
+					MIT + "3802789f8bdff772 b9be4f80a768026f " +
 					"37b6b90732057f20"}),
-			Map.entry("touch", new String[]{MIT + "7480c3c1ddb15468 " +
-					"b96b7a616500f75e"}),
-			Map.entry("was", new String[]{MIT + "f7431e181f827e66 " +
-					"ffd350f8350b7a15"}));
+			Map.entry("touch", new String[]{
+					MIT + "7480c3c1ddb15468 b96b7a616500f75e"}),
+			Map.entry("was", new String[]{
+					MIT + "f7431e181f827e66 ffd350f8350b7a15"}));
 
 	private BundledVersions() {
 	}
