@@ -62,6 +62,7 @@ final class DrawerGit implements GitDrawer {
 	final CommitsPage commits;
 	final Discarded discarded;
 	final PublishScreen publish;
+	final BranchSheet branches;
 
 	static DrawerGit attach(Activity activity, ProjectHolds holds,
 			Host host) {
@@ -97,6 +98,7 @@ final class DrawerGit implements GitDrawer {
 		commits = new CommitsPage(this);
 		discarded = new Discarded(this);
 		publish = new PublishScreen(this);
+		branches = new BranchSheet(this);
 	}
 
 	@Override
@@ -179,6 +181,7 @@ final class DrawerGit implements GitDrawer {
 		deciding.setShown(null, false);
 		pull.destroy();
 		publish.destroy();
+		branches.destroy();
 		community.destroy();
 		diff.destroy();
 		commits.destroy();
@@ -197,6 +200,7 @@ final class DrawerGit implements GitDrawer {
 			merge.show();
 			pull.show();
 			publish.show();
+			branches.show();
 			// Last: a question lies over every page and sheet.
 			access.show();
 		}

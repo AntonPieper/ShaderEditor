@@ -1215,6 +1215,7 @@
 	<string name="library_file_changes">зміниться</string>
 	<string name="library_file_new">новий</string>
 	<string name="library_file_goes">зникне</string>
+	<string name="library_file_yours">змінений вами, ваші зміни зникнуть</string>
 	<string name="library_keep">Зберегти й старі файли</string>
 	<string name="library_keep_in">у %1$s</string>
 	<string name="library_where">Де тепер %1$s?</string>
@@ -1321,6 +1322,13 @@
 	<string name="states_duplicate">Дублювати</string>
 	<string name="states_running">запущено</string>
 	<string name="states_failed">Зараз стани не можна змінити. Можливо, у телефоні немає місця.</string>
+	<string name="states_added">Стан додано: %1$s</string>
+	<string name="states_shader_added">Шейдер додано разом зі станом: %1$s</string>
+	<string name="states_only_shader">Шейдер додано без стану. Можливо, у телефоні немає місця.</string>
+	<string name="share_with_state">Шейдер зі станом «%1$s»</string>
+	<string name="states_not_taken">Стан не прийнято: %1$s</string>
+	<string name="said_state_damaged">стан у ньому пошкоджено</string>
+	<string name="said_no_state_to_send">шейдер не працює, або в цьому стані немає зображення, яке до нього підходить</string>
 	<string name="state_save">Зберегти стан</string>
 	<string name="state_open">Відкрити стан…</string>
 	<string name="state_saved">«%s» збережено</string>
@@ -1553,6 +1561,7 @@
 	<string name="said_not_a_zip">це не ZIP-файл, або він порожній</string>
 	<string name="said_cut_off">файл обрізаний або пошкоджений: у його кінці не перелічено прочитані записи (%1$s)</string>
 	<string name="said_holds_no_files">у ньому немає файлів</string>
+	<string name="said_state_not_kept">збережений стан. Можливо, у телефоні немає місця.</string>
 	<string name="said_part_too_large">%1$s завеликий</string>
 	<string name="said_not_removed_now">не вдається видалити %1$s: %2$s</string>
 	<string name="said_of_library_not_read">не читається %1$s з бібліотеки: %2$s</string>

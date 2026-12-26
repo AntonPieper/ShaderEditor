@@ -1154,6 +1154,7 @@
 	<string name="library_file_changes">changes</string>
 	<string name="library_file_new">new</string>
 	<string name="library_file_goes">goes</string>
+	<string name="library_file_yours">you changed it, your changes go</string>
 	<string name="library_keep">Keep the old files too</string>
 	<string name="library_keep_in">in %1$s</string>
 	<string name="library_where">Where is %1$s now?</string>
@@ -1241,6 +1242,13 @@
 	<string name="states_duplicate">Duplicate</string>
 	<string name="states_running">running</string>
 	<string name="states_failed">The states cannot be changed now. The phone may be full.</string>
+	<string name="states_added">State added: %1$s</string>
+	<string name="states_shader_added">Shader added with its state: %1$s</string>
+	<string name="states_only_shader">The shader was added without its state. The phone may be full.</string>
+	<string name="share_with_state">Shader with the state “%1$s”</string>
+	<string name="states_not_taken">State not taken in: %1$s</string>
+	<string name="said_state_damaged">the state in it is damaged</string>
+	<string name="said_no_state_to_send">the shader does not run, or this state has no picture that fits it</string>
 	<string name="state_save">Save state</string>
 	<string name="state_open">Open state…</string>
 	<string name="state_saved">%s saved</string>
@@ -1475,6 +1483,7 @@
 	<string name="said_not_a_zip">it is not a zip file, or it is empty</string>
 	<string name="said_cut_off">it is cut off or damaged: its end does not list the %1$s entries that were read</string>
 	<string name="said_holds_no_files">it holds no files</string>
+	<string name="said_state_not_kept">the saved state. The phone may be full.</string>
 	<string name="said_part_too_large">%1$s is too large</string>
 	<string name="said_not_removed_now">%1$s cannot be removed: %2$s</string>
 	<string name="said_of_library_not_read">%1$s of the library cannot be read: %2$s</string>

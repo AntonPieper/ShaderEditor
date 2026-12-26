@@ -15,7 +15,7 @@ import de.markusfisch.android.shadereditor.widget.Message;
 @RequiresApi(26)
 final class PullMessage {
 	// What was asked for; MERGED pushes a merge just made.
-	private enum Task { PULL, PUSH, PULL_AND_PUSH, MERGED }
+	private enum Task { PULL, PUSH, PULL_AND_PUSH, MERGED, FETCH }
 
 	private static final class Pulling {
 		final String path;
@@ -88,6 +88,17 @@ final class PullMessage {
 		start(repository, Task.PUSH, given, false, url);
 	}
 
+	/** Fetch, for the branches the host has. */
+	void fetch(String repository) {
+		start(repository, Task.FETCH);
+	}
+
+	/** Whether something of the network runs for repository. */
+	boolean runs(String repository) {
+		return pulling != null && pulling.runs() &&
+				pulling.path.equals(repository);
+	}
+
 	void pullAndPush(String repository) {
 		start(repository, Task.PULL_AND_PUSH);
 	}
@@ -151,7 +162,14 @@ final class PullMessage {
 					});
 				} else {
 					Repo.fetch(folder, progress, logins, given, key);
-					DrawerGit.MAIN.post(() -> merge(pull, folder));
+					DrawerGit.MAIN.post(() -> {
+						if (pull.task == Task.FETCH) {
+							pull.pulled = new Repo.Pulled(0, List.of());
+							ended(pull);
+						} else {
+							merge(pull, folder);
+						}
+					});
 				}
 			} catch (Repo.Failure e) {
 				DrawerGit.MAIN.post(() -> {
@@ -257,6 +275,12 @@ final class PullMessage {
 		}
 		// Told once, by the screen there is, which may have come since.
 		pulling = null;
+		if (pull.task == Task.FETCH) {
+			git.branches.refresh();
+			if (pull.failure == null) {
+				return;
+			}
+		}
 		// A merge that failed half way changed files too.
 		if (pull.merging) {
 			git.lookAgain(null);
@@ -291,6 +315,9 @@ final class PullMessage {
 		} else if (problem == Repo.Problem.BEHIND) {
 			told.setAction(R.string.git_pull,
 					v -> start(pull.path, Task.PULL));
+		} else if (problem == Repo.Problem.NOT_PUSHED) {
+			told.setAction(R.string.git_push,
+					v -> start(pull.path, Task.PUSH));
 		} else if (problem == Repo.Problem.PARTED) {
 			told.setAction(R.string.git_pull_push,
 					v -> start(pull.path, Task.PULL_AND_PUSH));
@@ -345,6 +372,10 @@ final class PullMessage {
 								failure.getMessage());
 						case UNRELATED -> git.activity.getString(
 								R.string.git_unrelated);
+						case NOT_PUSHED -> git.activity.getString(
+								R.string.git_not_on_host,
+								git.lines.branch(pull.path),
+								failure.getMessage());
 						default -> MergeSheet.reason(git.activity, failure);
 					});
 		}
