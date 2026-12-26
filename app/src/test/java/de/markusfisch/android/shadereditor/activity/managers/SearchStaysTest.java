@@ -1,0 +1,159 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.widget.TextView;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+
+import de.markusfisch.android.shadereditor.R;
+
+// Nothing the search shows moves because it found more: the examples, read
+// long before my own shaders are, do not come above them.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35, qualifiers = "w411dp-h891dp-xhdpi")
+public class SearchStaysTest extends DrawerOnScreen {
+	// What the search does off the main thread, run here when the test says.
+	private final BlockingQueue<Runnable> jobs = new LinkedBlockingQueue<>();
+	private Executor looks;
+	private List<String> shown = List.of();
+
+	@Before
+	public void hold() {
+		looks = FolderSource.LOOKS;
+	}
+
+	@After
+	public void release() {
+		FolderSource.LOOKS = looks;
+	}
+
+	private void type(String text) {
+		((TextView) screen.findViewById(R.id.navigation_search_field))
+				.setText(text);
+		work();
+	}
+
+	// So many shaders, fifty of them of water, and the search open with the
+	// reading of them held back; returns that reading.
+	private Runnable searching(int count) throws IOException {
+		start();
+		for (int i = 0; i < count; ++i) {
+			file(String.format("Mine%04d.frag", i), (i % (count / 50) == 0
+					? "/// #water\n" : "") + "void main() {}\n", 1);
+		}
+		openDrawer();
+		screen.findViewById(R.id.navigation_search).performClick();
+		work();
+		FolderSource.LOOKS = jobs::add;
+		type("water");
+		// The first question, asked before anything is read.
+		step();
+		Runnable mine = jobs.remove();
+		Runnable examples = jobs.remove();
+		examples.run();
+		work();
+		drain();
+		return mine;
+	}
+
+	private void step() {
+		jobs.remove().run();
+		work();
+		assertStays();
+	}
+
+	private void drain() {
+		while (!jobs.isEmpty()) {
+			step();
+		}
+	}
+
+	// What was shown stands where it stood, but for the row for more.
+	private void assertStays() {
+		List<String> now = names();
+		now.removeIf(name -> name.startsWith("Show "));
+		assertTrue("moved: " + shown + " to " + now, now.size() >= shown.size()
+				&& now.subList(0, shown.size()).equals(shown));
+		shown = now;
+	}
+
+	private void readWhileAsked(Runnable mine) throws InterruptedException {
+		Thread reading = new Thread(mine);
+		reading.start();
+		while (reading.isAlive()) {
+			work();
+			drain();
+		}
+		reading.join();
+		work();
+		drain();
+	}
+
+	private void assertMineThenExamples() {
+		assertEquals("Mine0000.frag", shown.get(0));
+		assertTrue("examples below: " + shown, shown.size() > 50 &&
+				shown.indexOf("Rain") >= 50);
+	}
+
+	@Test
+	public void theExamplesDoNotComeBeforeMyShadersAreRead()
+			throws Exception {
+		Runnable mine = searching(500);
+		assertEquals(List.of(), shown);
+		readWhileAsked(mine);
+		assertMineThenExamples();
+	}
+
+	@Test
+	public void lettersTypedAndTakenBackWhileItReads() throws Exception {
+		Runnable mine = searching(500);
+		type("wate");
+		drain();
+		type("");
+		drain();
+		shown = List.of();
+		type("water");
+		drain();
+		assertEquals(List.of(), shown);
+		readWhileAsked(mine);
+		assertMineThenExamples();
+	}
+
+	@Test
+	public void stoppedItShowsTheExamples() throws Exception {
+		searching(500);
+		ReflectionHelpers.callInstanceMethod(
+				ReflectionHelpers.getField(browser, "search"), "stop");
+		work();
+		drain();
+		assertTrue(names().toString(), names().contains("Rain"));
+	}
+
+	@Test
+	public void namesComeAtOnceAndStayWithFiveThousandThroughATurn()
+			throws Exception {
+		Runnable mine = searching(5000);
+		readWhileAsked(mine);
+		assertMineThenExamples();
+		List<String> before = shown;
+
+		FolderSource.LOOKS = looks;
+		on(controller.recreate());
+		work();
+		assertEquals(before, names());
+	}
+}
