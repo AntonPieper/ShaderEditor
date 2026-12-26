@@ -21,7 +21,7 @@ examples/Touch & tilt/Battery/main.frag d86df75f49b7aef5
 examples/Touch & tilt/Bloom/main.frag 0c09104b0148816d
 examples/Touch & tilt/Clock/main.frag f33226eea8e09e6b
 examples/Touch & tilt/Compass/main.frag d2eb383925d3e359
-examples/Touch & tilt/Harp/main.frag d288f03e318cbb2a
+examples/Touch & tilt/Harp/main.frag 94ff407627645d3f
 examples/Touch & tilt/Meters/main.frag 5aac7d7416ac3a31
 examples/Touch & tilt/Mirror/main.frag ab55c418d4b05dbb
 examples/Touch & tilt/Notifications/main.frag 2a9dd36c067b7064

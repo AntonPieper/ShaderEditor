@@ -79,11 +79,11 @@ case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52 73164dce0de0cf71 a
 rename agrees
 case examples/Touch_&_tilt/Compass/main.frag#0 7e760c7b794c4aeb 56c7f32af9a16982 agrees
 rename agrees
-case examples/Touch_&_tilt/Harp/main.frag#0 3384b5fa71ecd605 89091f8529bb2c99 agrees
+case examples/Touch_&_tilt/Harp/main.frag#0 ba8b9972a51beab5 f1fea5f1f1af1a23 agrees
 rename agrees
-case examples/Touch_&_tilt/Harp/main.frag#1 61c7ffdf2d264dab 99fc7b73cce0370d agrees
+case examples/Touch_&_tilt/Harp/main.frag#1 81b540afc408564a fa6933f081665505 agrees
 rename agrees
-case examples/Touch_&_tilt/Harp/main.frag#2 5378e50a2ba4e794 93e8abc4756939e5 agrees
+case examples/Touch_&_tilt/Harp/main.frag#2 c9865b17de58b236 88f0041351af713c agrees
 rename agrees
 case examples/Touch_&_tilt/Meters/main.frag#0 244f83c207adc88c ca94957f72a96eb4 agrees
 rename agrees
