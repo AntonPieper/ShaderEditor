@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.SharedState;
 import de.markusfisch.android.shadereditor.project.TestStores;
 
 // A shader goes from one of its states to another, with the engine and the
@@ -180,6 +181,69 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", new float[first.length], shown());
 		goTo(1);
 		assertTexels("rgba8", first, shown());
+	}
+
+	// What keep=yes marks of a state is put aside whole, and coming back in
+	// it runs as a state of its own, with the engine.
+	@Test
+	public void aStateThatArrivesRuns() throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
+		var names = engine.keptNames(run.keep);
+		assertEquals(1, names.size());
+		SharedState.Outgoing sent = run.keep.share(1, names, "Sent",
+				folder.newFolder());
+		assertEquals(names, sent.values().keySet());
+		float[] later = paint();
+		assertTrue(engine.keepNow(run.keep));
+		run.keep.settle();
+
+		var taken = arrive(sent, false);
+		assertTrue(taken.added());
+		goTo(taken.number());
+		assertTexels("rgba8", first, shown());
+		goTo(1);
+		assertTexels("rgba8", later, shown());
+		goTo(taken.number());
+		run.keep.drop(taken.number(), 1);
+		redraw();
+		assertTexels("rgba8", later, shown());
+		assertEquals(1, run.keep.states().size());
+	}
+
+	// Into a shader that is new it is the first state.
+	@Test
+	public void theFirstStateTakesThePlaceOfNone() throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		assertTrue(engine.keepNow(run.keep));
+		SharedState.Outgoing sent = run.keep.share(1,
+				engine.keptNames(run.keep), "Sent", folder.newFolder());
+		leave();
+		// What that run still writes is written before it is cleared.
+		run.keep.settle();
+		TestStores.clear(folder.getRoot(), MAIN);
+		// Nothing runs the new shader before its state is there: a run would
+		// write a state of its own, sooner or later.
+		var taken = arrive(sent, true);
+		assertEquals(1, taken.number());
+		run = new Run(new Keep(storage()));
+		run.keep.forget();
+		again(sim(KEEP));
+		assertTexels("rgba8", first, shown());
+	}
+
+	private KeptStore.Arrived arrive(SharedState.Outgoing sent, boolean fresh)
+			throws IOException {
+		KeptStore store = shader().store();
+		return store.arrive(store.open(MAIN), sent.values(), value -> {
+			try {
+				return TestStores.picture(sent, value);
+			} catch (IOException e) {
+				return null;
+			}
+		}, sent.name(), null, fresh);
 	}
 
 	// The phone is full: the state is left all the same, and what could not

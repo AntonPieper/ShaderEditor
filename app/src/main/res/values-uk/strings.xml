@@ -1318,6 +1318,13 @@
 	<string name="states_duplicate">Дублювати</string>
 	<string name="states_running">запущено</string>
 	<string name="states_failed">Зараз стани не можна змінити. Можливо, у телефоні немає місця.</string>
+	<string name="states_added">Стан додано: %1$s</string>
+	<string name="states_shader_added">Шейдер додано разом зі станом: %1$s</string>
+	<string name="states_only_shader">Шейдер додано без стану. Можливо, у телефоні немає місця.</string>
+	<string name="share_with_state">Шейдер зі станом «%1$s»</string>
+	<string name="states_not_taken">Стан не прийнято: %1$s</string>
+	<string name="said_state_damaged">стан у ньому пошкоджено</string>
+	<string name="said_no_state_to_send">шейдер не працює, або в цьому стані немає зображення, яке до нього підходить</string>
 	<string name="state_save">Зберегти стан</string>
 	<string name="state_open">Відкрити стан…</string>
 	<string name="state_saved">«%s» збережено</string>

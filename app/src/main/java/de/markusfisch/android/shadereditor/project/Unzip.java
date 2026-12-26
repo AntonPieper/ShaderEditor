@@ -69,6 +69,15 @@ public final class Unzip {
 		return cancelled;
 	}
 
+	/** The state it carries, or null; null until it was read. */
+	public SharedState state() {
+		return archive != null ? archive.state() : null;
+	}
+
+	LibraryImport.Archive archive() {
+		return archive;
+	}
+
 	/** How many files it holds; 0 until it was read. */
 	public int files() {
 		return files;
@@ -117,6 +126,28 @@ public final class Unzip {
 	 * there is no list to be had, as of a pipe.
 	 */
 	static Said refusal(FileChannel file) {
+		List<String> names = listed(file);
+		if (names == null) {
+			// What does not add up is for read() to tell.
+			return null;
+		}
+		for (String path : names) {
+			// A library's export may hold no shader, it has this.
+			if (isShader(path) || path.equals(LibraryArchive.FACTS)) {
+				return null;
+			}
+		}
+		return names.isEmpty() ? null : NO_SHADER;
+	}
+
+	/** Whether the list of entries of the ZIP in file has a state. */
+	static boolean carriesState(FileChannel file) {
+		List<String> names = listed(file);
+		return names != null && names.contains(SharedState.LIST);
+	}
+
+	// The names the list at the end has, or null.
+	private static List<String> listed(FileChannel file) {
 		try {
 			// The record at the end, after which only a comment may come.
 			ByteBuffer tail = bytes(file, Math.max(0, file.size() - 0x10015),
@@ -137,6 +168,7 @@ public final class Unzip {
 			}
 			ByteBuffer list = bytes(file,
 					tail.getInt(end + 16) & 0xffffffffL, size);
+			List<String> names = new ArrayList<>();
 			for (int i = 0, at = 0; i < entries; ++i) {
 				if (list.getInt(at) != 0x02014b50) {
 					return null;
@@ -144,17 +176,12 @@ public final class Unzip {
 				byte[] name = new byte[list.getShort(at + 28) & 0xffff];
 				list.position(at + 46);
 				list.get(name);
-				String path = new String(name, StandardCharsets.UTF_8);
-				// A library's export may hold no shader, it has this.
-				if (isShader(path) || path.equals(LibraryArchive.FACTS)) {
-					return null;
-				}
+				names.add(new String(name, StandardCharsets.UTF_8));
 				at += 46 + name.length + (list.getShort(at + 30) & 0xffff) +
 						(list.getShort(at + 32) & 0xffff);
 			}
-			return entries > 0 ? NO_SHADER : null;
+			return names;
 		} catch (IOException | RuntimeException e) {
-			// What does not add up is for read() to tell.
 			return null;
 		}
 	}

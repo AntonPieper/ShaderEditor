@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.format.DateUtils;
@@ -15,11 +16,13 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.Keep;
@@ -27,8 +30,13 @@ import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SharedState;
+import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The states of a shader that keeps (keep=yes), in a sheet: a tap goes to
@@ -39,6 +47,8 @@ import de.markusfisch.android.shadereditor.widget.RenameDialog;
 public final class ShaderStates {
 	// From here on the sheet says how much they take.
 	private static final long LARGE = 100_000_000;
+	// The longest side of a tile that came from elsewhere, in pixels.
+	private static final int LARGEST_TILE = 1024;
 
 	/** What a turn keeps: the Undo of the last deletion, and who tells it. */
 	public static final class Model extends ViewModel {
@@ -85,6 +95,13 @@ public final class ShaderStates {
 		void wentElsewhere();
 
 		void restart();
+
+		// Send what runs with this state.
+		void share(@NonNull SharedState.Outgoing state);
+
+		// Open the file at entry of the folder key, which a state arrived
+		// for, and have the drawer read its folder anew.
+		void show(@NonNull String key, @NonNull ProjectPath entry);
 	}
 
 	ShaderStates(@NonNull AppCompatActivity activity,
@@ -246,7 +263,10 @@ public final class ShaderStates {
 							new Act(activity.getString(
 									R.string.states_duplicate),
 									R.drawable.ic_content_copy,
-									() -> duplicate(shader, number))),
+									() -> duplicate(shader, number)),
+							new Act(activity.getString(R.string.share_selection),
+									R.drawable.ic_share,
+									() -> share(shader, number, name))),
 							List.of(Act.delete(activity,
 									() -> delete(shader, number, name))))));
 		}
@@ -255,12 +275,22 @@ public final class ShaderStates {
 			title = activity.getString(R.string.states_title_size, title,
 					Formatter.formatShortFileSize(activity, size));
 		}
+		String runningName = "";
+		for (KeptStore.State state : states) {
+			if (state.number() == running) {
+				runningName = name(shader, state);
+			}
+		}
+		String named = runningName;
 		sheet = StatesSheet.show(activity, title, List.of(
 				new Act(activity.getString(R.string.states_new),
 						R.drawable.ic_add, () -> begin(shader)),
 				new Act(activity.getString(R.string.states_duplicate),
 						R.drawable.ic_content_copy,
-						() -> duplicate(shader, running))), tiles);
+						() -> duplicate(shader, running)),
+				new Act(activity.getString(R.string.share_selection),
+						R.drawable.ic_share,
+						() -> share(shader, running, named))), tiles);
 	}
 
 	@NonNull
@@ -349,6 +379,209 @@ public final class ShaderStates {
 				states.restart();
 			}
 		});
+	}
+
+	// What another phone sent as the tile, or null where that is no picture
+	// of the size of one: a few KB can be one that no memory holds.
+	@Nullable
+	private static byte[] tile(@Nullable byte[] shot) {
+		if (shot == null) {
+			return null;
+		}
+		var bounds = new BitmapFactory.Options();
+		bounds.inJustDecodeBounds = true;
+		BitmapFactory.decodeByteArray(shot, 0, shot.length, bounds);
+		return bounds.outWidth > 0 && bounds.outWidth <= LARGEST_TILE &&
+				bounds.outHeight > 0 && bounds.outHeight <= LARGEST_TILE
+				? shot : null;
+	}
+
+	// What keep=yes marks in what runs goes along, of the state number.
+	private void share(@NonNull Shader shader, int number,
+			@NonNull String name) {
+		// Where what is shared is put, which is emptied after a day: a send
+		// that never ends leaves no copy for good.
+		var folder = new File(activity.getCacheDir(),
+				"share/state-" + System.nanoTime());
+		SharedState.Outgoing[] out = {null};
+		view.onKept(shader.keep, () -> out[0] = shader.keep.share(number,
+				view.keptNames(shader.keep), name, folder), problem -> {
+			if (problem != null) {
+				failed();
+			} else if (destroyed || another(shader.keep)) {
+				out[0].discard();
+			} else {
+				states.share(out[0]);
+			}
+		});
+	}
+
+	/**
+	 * Take in the state zip carries: it joins the shader of the same files
+	 * and runs, else the shader is added with it. done runs in the end, and
+	 * discards zip.
+	 */
+	void takeIn(@NonNull Unzip zip, @NonNull Runnable done) {
+		String library = holds.projects().libraryKey();
+		SharedState state = zip.state();
+		if (library == null || state == null) {
+			done.run();
+			Message.show(activity, activity.getString(
+					R.string.states_not_taken, SaidWords.of(activity,
+							Said.of(Said.Kind.NO_LIBRARY_LISTING))));
+			return;
+		}
+		holds.projects().arrive(zip, library, arrival -> {
+			if (destroyed) {
+				return;
+			} else if (arrival.problem() != null) {
+				done.run();
+				Message.show(activity, activity.getString(
+						R.string.states_not_taken,
+						SaidWords.of(activity, arrival.problem())));
+				return;
+			}
+			holds.look(arrival.key(), opened -> {
+				OpenProject project = opened.project();
+				// The screen made again starts it over.
+				if (destroyed) {
+					if (project != null) {
+						holds.release(project);
+					}
+				} else if (project == null) {
+					done.run();
+					failed();
+				} else {
+					join(project, arrival, state, done);
+				}
+			});
+		});
+	}
+
+	// What runs is written, so that it is known whether it holds the same;
+	// then the state is added, off the thread that draws, and gone to as by
+	// a tap.
+	private void join(@NonNull OpenProject project,
+			@NonNull Projects.Arrival arrival, @NonNull SharedState state,
+			@NonNull Runnable done) {
+		Keep keep = holds.picture(project, arrival.entry()).keep();
+		KeptStore store = holds.projects().kept(arrival.key());
+		if (store == null) {
+			holds.release(project);
+			done.run();
+			failed();
+			return;
+		}
+		KeptStore.Open open = store.open(arrival.entry());
+		// A name the app gave says nothing, and this phone may have it: the
+		// state is then called as the next one here is.
+		String stem = StateActions.stem(arrival.entry(), project.name());
+		String sent = state.name();
+		String own = sent == null || sent.matches(Pattern.quote(
+				StateActions.stem(state.entry(), project.name())) +
+				"( [0-9]+)?") ? null : sent;
+		view.onKept(keep, keep::settle, unwritten -> {
+			if (destroyed || unwritten != null) {
+				holds.release(project);
+				if (!destroyed) {
+					done.run();
+					failed();
+				}
+				return;
+			}
+			disk.execute(() -> {
+				KeptStore.Arrived arrived = null;
+				try {
+					arrived = store.arrive(open, arrival.values(),
+							state::bytes, own, tile(state.shot()),
+							arrival.added());
+					if (arrived.added() && arrived.number() == arrived.ran()) {
+						keep.forget();
+					}
+				} catch (IOException | OutOfMemoryError e) {
+					arrived = null;
+				}
+				KeptStore.Arrived result = arrived;
+				main.post(() -> {
+					if (destroyed) {
+						holds.release(project);
+					} else if (result == null) {
+						holds.release(project);
+						done.run();
+						if (arrival.added()) {
+							states.show(arrival.key(), arrival.entry());
+							Message.show(activity,
+									R.string.states_only_shader);
+						} else {
+							failed();
+						}
+					} else {
+						goToArrived(project, arrival, keep, store, open,
+								result, own != null ? own
+										: result.number() == 1 ? stem
+										: stem + " " + result.number(), stem, done);
+					}
+				});
+			});
+		});
+	}
+
+	private void goToArrived(@NonNull OpenProject project,
+			@NonNull Projects.Arrival arrival, @NonNull Keep keep,
+			@NonNull KeptStore store, @NonNull KeptStore.Open open,
+			@NonNull KeptStore.Arrived arrived, @NonNull String name,
+			@NonNull String stem, @NonNull Runnable done) {
+		view.onKept(keep, () -> {
+			try {
+				keep.goTo(arrived.number());
+			} catch (IOException e) {
+				// Then it did not arrive at all.
+				if (arrived.added()) {
+					store.remove(open, arrived.number());
+				}
+				throw e;
+			}
+		}, problem -> {
+			done.run();
+			holds.release(project);
+			if (problem != null) {
+				failed();
+				return;
+			}
+			ShaderStates screen = model.screen;
+			if (screen == null) {
+				return;
+			}
+			screen.states.show(arrival.key(), arrival.entry());
+			screen.states.wentElsewhere();
+			if (arrival.added()) {
+				Message.show(screen.activity, screen.activity.getString(
+						R.string.states_shader_added, stem));
+			} else if (arrived.added()) {
+				screen.offerArrived(keep, arrived, name);
+			}
+		});
+	}
+
+	// The message with Undo of a state that joined a shader.
+	private void offerArrived(@NonNull Keep keep,
+			@NonNull KeptStore.Arrived arrived, @NonNull String name) {
+		said = Message.make(activity, activity.getString(
+				R.string.states_added, name), Snackbar.LENGTH_LONG);
+		Message.hold(said.setAction(R.string.undo, v -> {
+			leaving(keep);
+			view.onKept(keep, () -> keep.drop(arrived.number(), arrived.ran()),
+					problem -> {
+						ShaderStates screen = model.screen;
+						if (screen == null) {
+							return;
+						} else if (problem != null) {
+							screen.failed();
+						} else if (!screen.another(keep)) {
+							screen.states.wentElsewhere();
+						}
+					});
+		}));
 	}
 
 	private void duplicate(@NonNull Shader shader, int number) {

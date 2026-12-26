@@ -90,7 +90,10 @@ public class FileSeamTest {
 			Map.entry("ShaderPlaces", "the folders of the two before, one" +
 					" for each shader"),
 			Map.entry("Sharing", "the archives handed to other apps, in the" +
-					" app's cache"));
+					" app's cache"),
+			Map.entry("SharedState$Parts", "the parts of a state that comes" +
+					" in an archive, new files in the folder it is unpacked" +
+					" into"));
 
 	@Test
 	public void onlyTheSeamChangesFilesOfASession() throws Exception {

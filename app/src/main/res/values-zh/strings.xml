@@ -1188,6 +1188,13 @@
 	<string name="states_duplicate">复制一份</string>
 	<string name="states_running">运行中</string>
 	<string name="states_failed">现在无法更改状态。手机空间可能已满。</string>
+	<string name="states_added">已添加状态：%1$s</string>
+	<string name="states_shader_added">已添加着色器及其状态：%1$s</string>
+	<string name="states_only_shader">已添加着色器，但不含其状态。手机空间可能已满。</string>
+	<string name="share_with_state">着色器及状态“%1$s”</string>
+	<string name="states_not_taken">未接收状态：%1$s</string>
+	<string name="said_state_damaged">其中的状态已损坏</string>
+	<string name="said_no_state_to_send">着色器未运行，或此状态中没有与其匹配的画面</string>
 	<string name="state_save">保存状态</string>
 	<string name="state_open">打开状态…</string>
 	<string name="state_saved">已保存 %s</string>

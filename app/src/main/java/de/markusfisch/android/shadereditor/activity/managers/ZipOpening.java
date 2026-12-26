@@ -51,6 +51,12 @@ final class ZipOpening {
 
 		/** Show the new folder at path of key. */
 		void onUnpacked(@NonNull String key, @NonNull ProjectPath path);
+
+		/**
+		 * Take in the state zip carries, then run done, which also
+		 * discards it. It goes to no folder that somebody chooses.
+		 */
+		void onState(@NonNull Unzip zip, @NonNull Runnable done);
 	}
 
 	private static final class Job {
@@ -72,6 +78,8 @@ final class ZipOpening {
 		private int written;
 		@Nullable
 		private Unzip.Result done;
+		// It says that it carries a state: nobody chooses where that goes.
+		private boolean state;
 
 		private Job(@NonNull Uri uri, @NonNull String name,
 				@NonNull String id) {
@@ -106,6 +114,10 @@ final class ZipOpening {
 	// Whether the library is known, where a ZIP goes by default.
 	private boolean ready;
 	private boolean destroyed;
+	// The job whose state this screen takes in, so that the one made again
+	// starts it over.
+	@Nullable
+	private Job taking;
 
 	ZipOpening(@NonNull AppCompatActivity activity,
 			@NonNull Projects projects, @NonNull Host host) {
@@ -215,13 +227,19 @@ final class ZipOpening {
 				started.name = told;
 				named();
 			}
+		}, state -> {
+			if (job == started && state) {
+				started.state = true;
+				shown();
+			}
 		}, problem -> {
 			if (job != started) {
 				return;
 			}
 			started.read = true;
 			started.unusable = problem;
-			if (problem == null && started.into != null) {
+			if (problem == null && started.into != null &&
+					started.zip.state() == null) {
 				unpack(projects, started, started.into);
 			}
 			shown();
@@ -351,13 +369,25 @@ final class ZipOpening {
 			}
 			return;
 		}
+		if (of.read && of.zip.state() != null) {
+			take(of);
+			return;
+		} else if (of.state && !of.read) {
+			// The chooser was shown before that was known: it is not wanted,
+			// unless its list names a state it does not have.
+			close();
+			return;
+		}
 		if (chooser == null) {
 			if (!ready && saved == null) {
 				return;
 			}
-			chooser = host.choose(saved, this::use, () -> {
-				// Cancelled, unless it was closed here or with its screen.
-				if (!destroyed && chooser != null && job == of) {
+			FolderChooser[] own = {null};
+			chooser = own[0] = host.choose(saved, this::use, () -> {
+				// Cancelled, unless it was closed here, which is heard of
+				// when another may be open already, or with its screen.
+				if (!destroyed && chooser != null && chooser == own[0] &&
+						job == of) {
 					chooser = null;
 					drop();
 				}
@@ -376,6 +406,21 @@ final class ZipOpening {
 							of.written, of.zip.files())
 					: activity.getString(R.string.nav_unpacking));
 		}
+	}
+
+	private void take(@NonNull Job of) {
+		if (!ready || taking == of) {
+			return;
+		}
+		taking = of;
+		close();
+		host.onState(of.zip, () -> {
+			ShaderEditorApp.preferences.setUnpacked(of.id);
+			projects.discard(of.zip);
+			if (job == of) {
+				job = null;
+			}
+		});
 	}
 
 	private void say(@NonNull String message) {

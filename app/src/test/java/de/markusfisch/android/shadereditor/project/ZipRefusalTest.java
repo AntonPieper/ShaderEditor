@@ -62,6 +62,7 @@ public class ZipRefusalTest {
 		String[] told = {null};
 		Unzip unzip = projects.unzip(Uri.fromFile(file), "a.zip", "Untitled",
 				name -> {
+				}, state -> {
 				}, problem -> told[0] = problem != null
 						? problem.english() : "");
 		until("what is told", () -> told[0] != null);
