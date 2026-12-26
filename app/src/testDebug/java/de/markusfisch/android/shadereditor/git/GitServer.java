@@ -81,9 +81,7 @@ final class GitServer implements AutoCloseable {
 			while (!socket.isClosed()) {
 				try (Socket client = socket.accept()) {
 					answer(client);
-				} catch (Throwable e) {
-					System.err.println("GITSERVER " + e);
-					e.printStackTrace();
+				} catch (IOException e) {
 					// The client went away, or the server closed.
 				}
 			}
@@ -135,22 +133,24 @@ final class GitServer implements AutoCloseable {
 			InterruptedException {
 		KeyStore keys = certificate();
 		char[] password = "testtest".toCharArray();
+		// The JDK's own TLS: Robolectric puts Conscrypt first where it has
+		// it, as on Linux, and that fails a handshake on the JVM.
 		KeyManagerFactory own = KeyManagerFactory.getInstance(
-				KeyManagerFactory.getDefaultAlgorithm());
+				"SunX509", "SunJSSE");
 		own.init(keys, password);
 		KeyStore trusted = KeyStore.getInstance("PKCS12");
 		trusted.load(null);
 		Certificate certificate = keys.getCertificate("t");
 		trusted.setCertificateEntry("t", certificate);
 		TrustManagerFactory trust = TrustManagerFactory.getInstance(
-				TrustManagerFactory.getDefaultAlgorithm());
+				"PKIX", "SunJSSE");
 		trust.init(trusted);
-		SSLContext client = SSLContext.getInstance("TLS");
+		SSLContext client = SSLContext.getInstance("TLS", "SunJSSE");
 		client.init(null, trust.getTrustManagers(), null);
 		before = HttpsURLConnection.getDefaultSSLSocketFactory();
 		HttpsURLConnection.setDefaultSSLSocketFactory(
 				client.getSocketFactory());
-		SSLContext server = SSLContext.getInstance("TLS");
+		SSLContext server = SSLContext.getInstance("TLS", "SunJSSE");
 		server.init(own.getKeyManagers(), null, null);
 		return server;
 	}
@@ -178,8 +178,6 @@ final class GitServer implements AutoCloseable {
 			gzip |= lower.startsWith("content-encoding:") &&
 					lower.contains("gzip");
 		}
-		System.err.println("GITSERVER " + request[0] + " " + request[1] +
-				" signed=" + (password != null));
 		byte[] body = chunked ? chunks(in) : in.readNBytes(length);
 		OutputStream out = client.getOutputStream();
 		String path = request[1].split("\\?")[0];
