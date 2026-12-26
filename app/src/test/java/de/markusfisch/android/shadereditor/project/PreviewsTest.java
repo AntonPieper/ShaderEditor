@@ -132,6 +132,25 @@ public class PreviewsTest {
 		assertEquals(other, previews().shot(path("b.frag")));
 	}
 
+	// Else a list decodes it anew, and its tile is empty meanwhile.
+	@Test
+	public void aRenamedFilesPictureIsTheSameOneBeforeAndOnceItFollowed() {
+		File folder = new File(temp.getRoot(), "previews");
+		previews().put(path("a.frag"), "r", Pictures.png(1));
+		Shot before = previews().shot(path("a.frag"));
+		Journal.Move move = new Journal.Move(path("a.frag"), path("b.frag"));
+		Shot pending = new Previews(folder,
+				new Following(null, List.of(move))).shot(path("b.frag"));
+		assertEquals(before, pending);
+		assertTrue(previews().follow(move));
+		assertEquals(before, previews().shot(path("b.frag")));
+		// One who still holds it from before reads it where it went.
+		assertArrayEquals(Pictures.png(1), before.read());
+		// Another kept under the old name is another.
+		previews().put(path("a.frag"), "r", Pictures.png(2));
+		assertNotEquals(before, previews().shot(path("a.frag")));
+	}
+
 	// b.frag was deleted and a.frag renamed to it, and the pictures could
 	// not follow yet.
 	@Test
@@ -141,7 +160,7 @@ public class PreviewsTest {
 		previews().put(path("b.frag"), "r", Pictures.png(2));
 		// Kept before this start of the app.
 		ReflectionHelpers.<Map<?, ?>>getStaticField(Previews.class,
-				"CHANGES").clear();
+				"TAKEN").clear();
 		Shot before = previews().shot(path("b.frag"));
 		Shot now = new Previews(folder, new Following(null, List.of(
 				new Journal.Move(path("b.frag"), null),
