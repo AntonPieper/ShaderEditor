@@ -300,6 +300,39 @@ public class StatesGoneToTest extends StateFixture {
 		assertNull(run.keep.problem());
 	}
 
+	// A saved state opened in one state, and left before the frame that
+	// would take it, goes into no other.
+	@Test
+	public void aSavedStateOfTheStateLeftIsNotOpened() throws Exception {
+		start(sim(KEEP));
+		paint();
+		int second = begin();
+		float[] other = paint();
+		goTo(1);
+		paint();
+		var saved = engine.state();
+		assertNotNull(saved);
+		var refused = new ArrayList<Object>();
+		assertTrue(engine.keepNow(run.keep));
+		engine.startFrom(saved, refused::add);
+		run.keep.goTo(second);
+		redraw();
+		assertNotNull(refused.get(0));
+		assertTexels("rgba8", other, shown());
+	}
+
+	// A tuned build that swaps in first after New goes on from nothing.
+	@Test
+	public void aTunedBuildAfterNewGoesOnFromNothing() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		run.keep.begin();
+		engine.continuePlan(sim(KEEP), 1f, run, List.of(), null);
+		frame();
+		assertEquals(0f, last("")[2], 0f);
+	}
+
 	@Test
 	public void goingOverFailsWholeWhereItCannotBeSaid() throws Exception {
 		start(sim(KEEP));
