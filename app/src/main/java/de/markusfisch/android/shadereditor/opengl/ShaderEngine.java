@@ -142,14 +142,17 @@ public final class ShaderEngine {
 		final ShaderState state;
 		final Object world;
 		final Started started;
+		// Keep.turn() when it was asked for, -1 where nothing keeps.
+		final int turn;
 		// Until when another size may still come, 0 before one was asked for.
 		long until;
 
 		Start(@NonNull ShaderState state, @NonNull Object world,
-				@NonNull Started started) {
+				@NonNull Started started, int turn) {
 			this.state = state;
 			this.world = world;
 			this.started = started;
+			this.turn = turn;
 		}
 	}
 
@@ -198,13 +201,16 @@ public final class ShaderEngine {
 		private volatile ShaderState state;
 		// A Restart that waits for Play goes with the state.
 		private final boolean restarts;
+		private final int restartTurn;
 
 		private Drawn(@NonNull Offer offer, @NonNull Offer last,
-				@Nullable ShaderState state, boolean restarts) {
+				@Nullable ShaderState state, boolean restarts,
+				int restartTurn) {
 			this.offer = offer;
 			this.last = last;
 			this.state = state;
 			this.restarts = restarts;
+			this.restartTurn = restartTurn;
 		}
 
 		// About what it holds: its state, the files, and the lines of the
@@ -537,7 +543,7 @@ public final class ShaderEngine {
 		if (state != null) {
 			kept = state;
 			if (earlier.restarts) {
-				restartTurn = -1;
+				restartTurn = earlier.restartTurn;
 				restartAsked.set(true);
 			}
 		}
@@ -565,7 +571,7 @@ public final class ShaderEngine {
 				last != null && last.picture().equals(picture);
 		offer = offer.unheard();
 		return new Drawn(offer, goesOn ? last.unheard() : offer,
-				goesOn ? state : null, restarts);
+				goesOn ? state : null, restarts, restartTurn);
 	}
 
 	// GL thread, before another state of keep is gone to, or one is copied:
@@ -650,7 +656,8 @@ public final class ShaderEngine {
 	public void startFrom(@NonNull ShaderState state,
 			@NonNull Started started) {
 		var last = shaders.latest();
-		overtake(last != null ? new Start(state, last.world(), started)
+		overtake(last != null ? new Start(state, last.world(), started,
+				turnAsked())
 				: null);
 		if (last == null) {
 			started.onStarted(StateRefused.noShader());
@@ -791,6 +798,13 @@ public final class ShaderEngine {
 		paceChanged.set(true);
 	}
 
+	// What is asked for now is of this state: Keep.turn(), -1 before anything
+	// that keeps drew.
+	private int turnAsked() {
+		var keep = keeping;
+		return keep != null ? keep.turn() : -1;
+	}
+
 	private boolean isOfStateLeft(int turn) {
 		var keep = keeping;
 		return keep != null && turn >= 0 && turn != keep.turn();
@@ -809,8 +823,7 @@ public final class ShaderEngine {
 		if (!restartAsked.get()) {
 			restartsAgain = again;
 			undoFirst = undoAsked.get();
-			var keep = keeping;
-			restartTurn = keep != null ? keep.turn() : -1;
+			restartTurn = turnAsked();
 		}
 		restartAsked.set(true);
 		requestRender();
@@ -1091,7 +1104,8 @@ public final class ShaderEngine {
 			boolean undoable = false;
 			if (build.keep() != null) {
 				lookNow(build, null, false);
-				undoable = build.keep().restart(restartsAgain);
+				undoable = build.keep().restart(restartsAgain,
+						restartTurn >= 0 ? restartTurn : build.keep().turn());
 			}
 			if (listener != null) {
 				listener.onRestarted(undoable);
@@ -1126,6 +1140,11 @@ public final class ShaderEngine {
 			swap = state.shader.goOnTo(revision.shader().shader());
 		}
 		var start = this.start.get();
+		if (start != null && isOfStateLeft(start.turn)) {
+			// It is of the state that was left.
+			overtake(null);
+			start = null;
+		}
 		if (start != null && startFrom(start, build, revision, builtins, now)) {
 			// Paused, it is shown as it was.
 			swap = Playback.Swap.NONE;
@@ -1781,7 +1800,8 @@ public final class ShaderEngine {
 		var before = shaders.currentRevision();
 		boolean continues = drawing != null && shaders.nextRevision()
 				.shader().world() == before.shader().world() &&
-				next.quality() == drawing.quality();
+				next.quality() == drawing.quality() &&
+				next.stateTurn() == drawing.stateTurn();
 		// Its targets come before the current build goes, so a build
 		// that cannot draw leaves the current one drawing.
 		var targetErrors = new ArrayList<ProjectDiagnostic>();

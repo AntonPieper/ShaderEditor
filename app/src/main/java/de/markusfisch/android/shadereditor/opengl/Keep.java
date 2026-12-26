@@ -182,6 +182,8 @@ public final class Keep {
 	private final List<Move> moves = new ArrayList<>();
 	private int moving;
 	private int restarting;
+	// The turn() the last of them was asked in.
+	private int restartingTurn;
 	// Whether what went aside is from a Restart of this run of the app.
 	private boolean undoable;
 	@Nullable
@@ -207,12 +209,18 @@ public final class Keep {
 	}
 
 	// Whether get() has all of names without a load().
+	// Whether a Restart of the state that runs is still under way: one of a
+	// state that was left empties none.
+	private boolean isRestarting() {
+		return restarting > 0 && restartingTurn == turn;
+	}
+
 	synchronized boolean isLoaded(@NonNull Collection<String> names) {
 		if (values == null || moving > 0) {
 			return unread;
 		}
 		for (var name : names) {
-			var value = restarting > 0 ? null : values.get(name);
+			var value = isRestarting() ? null : values.get(name);
 			if (value != null && !found.containsKey(name) &&
 					!held.containsKey(value)) {
 				return false;
@@ -299,7 +307,7 @@ public final class Keep {
 		}
 		synchronized (this) {
 			var bytes = found.get(name);
-			return bytes != null || values == null || restarting > 0
+			return bytes != null || values == null || isRestarting()
 					? bytes : held.get(values.get(name));
 		}
 	}
@@ -441,6 +449,14 @@ public final class Keep {
 	// what the Restart before put aside stays there, if it did. False where
 	// there is nothing to undo.
 	synchronized boolean restart(boolean again) {
+		return restart(again, turn);
+	}
+
+	// The same, asked in the state of of: false once another one runs.
+	synchronized boolean restart(boolean again, int of) {
+		if (of != turn) {
+			return false;
+		}
 		taken = looks;
 		boolean stays = again && undoable;
 		if (values == null || values.isEmpty() && found.isEmpty()) {
@@ -450,7 +466,7 @@ public final class Keep {
 		found = new HashMap<>();
 		undoable = true;
 		++restarting;
-		int of = turn;
+		restartingTurn = of;
 		DISK.execute(() -> {
 			// It was asked of a state that was left meanwhile.
 			if (of != turn) {
