@@ -125,6 +125,16 @@ final class HostKeys implements HostKeyRepository {
 		return known == null ? NOT_INCLUDED : CHANGED;
 	}
 
+	/** The line of the host that was refused, or null. */
+	String met() {
+		return met;
+	}
+
+	/** As {@link #met()} gave it, in another process. */
+	void met(String line) {
+		met = line;
+	}
+
 	/** Know the host that was refused by the key it showed. */
 	void trust() throws IOException {
 		synchronized (HostKeys.class) {

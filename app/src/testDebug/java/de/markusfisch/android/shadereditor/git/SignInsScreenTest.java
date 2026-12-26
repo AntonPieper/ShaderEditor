@@ -106,7 +106,7 @@ public class SignInsScreenTest {
 		action("Abmelden, GitHub").performClick();
 		shadowOf(Looper.getMainLooper()).idle();
 		AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
-		assertEquals("Von GitHub abmelden?", String.valueOf(
+		assertEquals("Abmelden?", String.valueOf(
 				shadowOf(dialog).getTitle()));
 		assertNotNull(logins.of("https://github.com"));
 		dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
@@ -123,8 +123,12 @@ public class SignInsScreenTest {
 		until("listed", () -> texts().contains("anna/dusk"));
 		action("Löschen, anna/dusk, GitHub").performClick();
 		shadowOf(Looper.getMainLooper()).idle();
-		((AlertDialog) ShadowDialog.getLatestDialog())
-				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		AlertDialog asked = (AlertDialog) ShadowDialog.getLatestDialog();
+		assertEquals("Schlüssel löschen?", String.valueOf(
+				shadowOf(asked).getTitle()));
+		assertTrue(((TextView) asked.findViewById(android.R.id.message))
+				.getText().toString().contains("anna/dusk"));
+		asked.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		until("gone", () -> !texts().contains("anna/dusk") &&
 				action("Vergessen, git.example.org") != null);
 		assertEquals(List.of(), PhoneKey.repositories());
@@ -198,7 +202,7 @@ public class SignInsScreenTest {
 		activity = controller.get();
 		until("asked again", () -> ShadowDialog.getLatestDialog() != first &&
 				ShadowDialog.getLatestDialog().isShowing());
-		assertEquals("Von GitHub abmelden?", String.valueOf(shadowOf(
+		assertEquals("Abmelden?", String.valueOf(shadowOf(
 				(AlertDialog) ShadowDialog.getLatestDialog()).getTitle()));
 		assertNotNull(logins.of("https://github.com"));
 	}

@@ -79,8 +79,8 @@ final class SignInScreen {
 		String title = !asksForIt()
 				? git.activity.getString(at == Repo.Problem.MAY_NOT_WRITE
 				? R.string.git_no_push_title
-				: R.string.git_no_access_title, address.folder())
-				: git.activity.getString(R.string.git_sign_in_title, forge);
+				: R.string.git_no_access_title)
+				: git.activity.getString(R.string.git_sign_in_title);
 		dialog = new MaterialAlertDialogBuilder(git.activity)
 				.setTitle(title)
 				.setView(view)
@@ -146,12 +146,14 @@ final class SignInScreen {
 			boolean push = go == R.string.git_push;
 			// A sentence on what is in the way, then where a token is
 			// made where the host takes no password.
-			String why = mayNot() ? null : push
+			// The title does not say which host this is.
+			String why = mayNot() && tokenOnly(address) ? null : push
 					? git.activity.getString(R.string.git_sign_in_push, forge)
 					: git.activity.getString(R.string.git_sign_in_private,
-					address.name());
+					tokenOnly(address) ? address.name()
+							: forge + "/" + address.name());
 			String make = !tokenOnly(address) ? null
-					: push ? git.activity.getString(
+					: push && why != null ? git.activity.getString(
 					R.string.git_sign_in_make_there, address.folder())
 					: git.activity.getString(R.string.git_sign_in_make, forge,
 					address.folder());

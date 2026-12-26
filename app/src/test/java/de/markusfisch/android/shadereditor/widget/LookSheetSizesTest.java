@@ -22,6 +22,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -78,6 +79,11 @@ public class LookSheetSizesTest {
 					cut.append(lay(sheet, at + " name"));
 					sheet.close();
 					screen.pause().stop().destroy();
+					// Else every screen stays to the end of the test, 5 MB
+					// each: in the looper's queue, which waits to fade its
+					// scrollbar, and in the list of dialogs shown.
+					ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS);
+					ShadowDialog.reset();
 				}
 			}
 		}
