@@ -59,6 +59,8 @@ final class ValueLook {
 	private ValueFacts facts;
 	private boolean held;
 	private boolean unread;
+	// Of the frame being drawn and of the last captured, on the host's clock.
+	private long now;
 	private long capturedAt;
 	private int chosen;
 
@@ -224,6 +226,11 @@ final class ValueLook {
 		}
 	}
 
+	// Before a frame at now.
+	void begin(long now) {
+		this.now = now;
+	}
+
 	// Asks for another pixel; true where it has to be drawn for it.
 	boolean move(@NonNull float[] to) {
 		if (stage || program == null || Arrays.equals(at, to)) {
@@ -249,7 +256,6 @@ final class ValueLook {
 			@NonNull PlanPass.Outputs outputs,
 			@NonNull FullScreenQuad quad, int width, int height,
 			boolean fresh) {
-		long now = System.nanoTime();
 		if (program == null || held && !fresh && now - capturedAt < PERIOD_NS) {
 			return;
 		}

@@ -1263,7 +1263,7 @@ public final class ShaderEngine {
 		if (build.lookAt(shown)) {
 			againAsked.set(true);
 		}
-		if (askValue(build)) {
+		if (askValue(build, now)) {
 			againAsked.set(true);
 		}
 		// The picture that was waited for is drawn like a tuned value.
@@ -1474,10 +1474,10 @@ public final class ShaderEngine {
 	}
 
 	// GL thread. Costs nothing while none is asked.
-	private boolean askValue(@NonNull PlanRuntime build) {
+	private boolean askValue(@NonNull PlanRuntime build, long now) {
 		var ask = valueAsk;
 		return build.askValue(ask, ask != null ? askedPixel() : MIDDLE,
-				lastVertex);
+				lastVertex, now);
 	}
 
 	// GL thread.

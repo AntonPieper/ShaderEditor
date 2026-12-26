@@ -2006,14 +2006,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread, before a frame: takes the value ask names from the pass
 	// that compiles it, with null none. at is the pixel a fragment shader is
 	// asked about, 0 to 1 from the bottom left, chosen the vertex of one.
-	// True when a probe began or moved: what a pass drew before was not
+	// now is the frame's. True when a probe began or moved: what a pass drew before was not
 	// captured.
 	boolean askValue(@Nullable ValueAsk ask, @NonNull float[] at,
-			int chosen) {
+			int chosen, long now) {
 		if (Objects.equals(ask, valueAsked)) {
 			if (value == null) {
 				return false;
 			}
+			value.begin(now);
 			value.choose(chosen);
 			if (!value.move(at)) {
 				return false;
@@ -2035,6 +2036,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return false;
 		}
 		value = new ValueLook(device, plan, spot, ask, tunings, at, chosen);
+		value.begin(now);
 		stillDrawn = false;
 		drawAll();
 		return true;
