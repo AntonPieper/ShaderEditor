@@ -61,7 +61,8 @@ public class HalfFloatProbeTest {
 		device.extensions = "GL_EXT_color_buffer_float";
 		assertEquals(CANNOT.replace("EXT_color_buffer_half_float",
 						"EXT_color_buffer_float"),
-				tried(device, 3, Format.RGBA16F).refusal(Format.RGBA16F).english());
+				tried(device, 3, Format.RGBA16F).refusal(Format.RGBA16F)
+						.english());
 	}
 
 	// 32-bit floats are tried of their own, only where the device names
@@ -101,7 +102,8 @@ public class HalfFloatProbeTest {
 		assertEquals("format=rgba16f needs a device that draws into " +
 						"half-float textures (EXT_color_buffer_half_float), " +
 						"which this device does not have; use format=rgba8",
-				tried(device, 2, Format.RGBA16F).refusal(Format.RGBA16F).english());
+				tried(device, 2, Format.RGBA16F).refusal(Format.RGBA16F)
+						.english());
 		assertFalse(device.calls.contains("createFramebuffer"));
 	}
 

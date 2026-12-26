@@ -205,7 +205,8 @@ public class PassMipmapsTest {
 	public void theRuleOfTheFormats() {
 		assertNull(TargetFormats.of(3, "").noMipmaps(Format.RGBA16F, 6, 4));
 		assertNull(TargetFormats.of(2, "").noMipmaps(Format.RGBA8, 8, 4));
-		assertTrue(TargetFormats.of(2, "").noMipmaps(Format.RGBA8, 6, 4).english()
+		assertTrue(TargetFormats.of(2, "").noMipmaps(Format.RGBA8, 6, 4)
+				.english()
 				.contains("power of two"));
 		assertTrue(TargetFormats.of(2, "GL_OES_texture_half_float " +
 				"GL_EXT_color_buffer_half_float").noMipmaps(Format.RGBA16F,

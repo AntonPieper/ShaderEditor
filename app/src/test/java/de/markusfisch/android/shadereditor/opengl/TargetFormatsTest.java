@@ -37,7 +37,8 @@ public class TargetFormatsTest {
 						.refusal(Format.RGBA16F).english());
 		// That extension needs OpenGL ES 3.0.
 		assertTrue(TargetFormats.of(2, "GL_OES_texture_half_float " +
-				"GL_EXT_color_buffer_float").refusal(Format.RGBA16F).english() != null);
+				"GL_EXT_color_buffer_float").refusal(Format.RGBA16F)
+						.english() != null);
 		var drawn = TargetFormats.of(2, " GL_OES_texture_half_float  " +
 				"GL_EXT_color_buffer_half_float ");
 		assertNull(drawn.refusal(Format.RGBA16F));
@@ -59,7 +60,8 @@ public class TargetFormatsTest {
 				TargetFormats.of(3, "").refusal(Format.RGBA32F).english());
 		// Where half floats are drawn, they are what to use instead.
 		assertTrue(TargetFormats.of(3, "GL_EXT_color_buffer_half_float")
-				.refusal(Format.RGBA32F).english().endsWith("; use format=rgba16f"));
+				.refusal(Format.RGBA32F)
+						.english().endsWith("; use format=rgba16f"));
 		var drawn = TargetFormats.of(3, "GL_EXT_color_buffer_float");
 		assertNull(drawn.refusal(Format.RGBA32F));
 		assertEquals(GLES30.GL_RGBA32F, drawn.internalFormat(Format.RGBA32F));

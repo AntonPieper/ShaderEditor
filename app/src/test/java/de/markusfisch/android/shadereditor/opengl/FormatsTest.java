@@ -73,7 +73,8 @@ public class FormatsTest {
 				"GL_EXT_color_buffer_half_float");
 		assertEquals(EnumSet.of(Format.RGBA8, Format.RGBA16F), es2.drawn());
 		assertEquals("format=r8 needs OpenGL ES 3.0, which this device " +
-				"does not have; use format=rgba8", es2.refusal(Format.R8).english());
+				"does not have; use format=rgba8", es2.refusal(Format.R8)
+						.english());
 		// Never drawn as something wider: rg16f is not rgba16f here.
 		assertEquals("format=rg16f needs OpenGL ES 3.0, which this device " +
 				"does not have; use format=rgba16f",
