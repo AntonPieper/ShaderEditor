@@ -1282,7 +1282,7 @@ public final class ShaderEngine {
 	// frame waits for it; the pause between two looks is Keep's.
 	private void look(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
-		if (keep == null) {
+		if (keep == null || keep.isReadOnly()) {
 			return;
 		} else if (look.isBusy()) {
 			if (!look.step()) {
@@ -1306,7 +1306,7 @@ public final class ShaderEngine {
 	// When a picture that rests is drawn next for what it keeps.
 	private long nextLook(@NonNull PlanRuntime build) {
 		var keep = build.keep();
-		return keep != null && build.drewKept() &&
+		return keep != null && !keep.isReadOnly() && build.drewKept() &&
 				(stirred || keep.isChanging()) && canLook()
 				? looked + keep.pause() : Long.MAX_VALUE;
 	}
@@ -1317,7 +1317,8 @@ public final class ShaderEngine {
 	private boolean lookNow(@Nullable PlanRuntime build,
 			@Nullable List<ShaderState.Past> pasts, boolean needed) {
 		var keep = build != null ? build.keep() : null;
-		if (keep != null && (build.drewKept() || look.isBusy()) &&
+		if (keep != null && !keep.isReadOnly() &&
+				(build.drewKept() || look.isBusy()) &&
 				build.hasTargets()) {
 			look.drop();
 			if (!look.now(build.looksAt(), keep, build.stateTurn(), pasts, needed)) {

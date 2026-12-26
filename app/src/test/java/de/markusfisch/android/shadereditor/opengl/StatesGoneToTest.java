@@ -57,7 +57,12 @@ public class StatesGoneToTest extends StateFixture {
 
 	@NonNull
 	private Keep.Storage storage() {
-		return new KeptStorage(new KeptStorage.Shader() {
+		return new KeptStorage(shader());
+	}
+
+	@NonNull
+	private KeptStorage.Shader shader() {
+		return new KeptStorage.Shader() {
 			@NonNull
 			@Override
 			public KeptStore store() {
@@ -69,7 +74,7 @@ public class StatesGoneToTest extends StateFixture {
 			public ProjectPath path() {
 				return MAIN;
 			}
-		});
+		};
 	}
 
 	@Test
@@ -320,6 +325,22 @@ public class StatesGoneToTest extends StateFixture {
 		paint();
 		assertEquals(3, begin());
 		goTo(1);
+		assertTexels("rgba8", first, shown());
+	}
+
+	// The wallpaper starts from what it was given and writes nothing.
+	@Test
+	public void aReadOnlyOneStartsFromWhatIsKeptAndWritesNone()
+			throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		leave();
+		run = new Run(new Keep(KeptStorage.readOnly(shader())));
+		again(sim(KEEP));
+		assertTexels("rgba8", first, shown());
+		paint();
+		leave();
+		start(sim(KEEP));
 		assertTexels("rgba8", first, shown());
 	}
 

@@ -395,7 +395,7 @@ public final class LibraryLooks {
 			read(key, entry, fallback, (quality, limit) -> projects.setWallpaper(
 					preparation, entry, quality, limit,
 					ofLibrary ? entry : null,
-					ofLibrary ? null : project.name(), numbers,
+					ofLibrary ? null : project.name(), numbers, project.id(),
 					problem -> {
 						if (destroyed) {
 							return;

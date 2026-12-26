@@ -2254,8 +2254,8 @@ public final class LibraryScreen implements ShaderScreen {
 					public void onWhole(@NonNull OpenItem.Action action,
 							@NonNull Projects.Whole whole) {
 						switch (action) {
-							case WALLPAPER -> looks.setWallpaper(whole,
-									problem -> {
+							case WALLPAPER -> written(() -> looks.setWallpaper(
+									whole, problem -> {
 								if (problem != null) {
 									Message.show(activity, activity.getString(
 											R.string.cannot_install_wallpaper,
@@ -2263,7 +2263,7 @@ public final class LibraryScreen implements ShaderScreen {
 								} else {
 									host.showWallpaper();
 								}
-							});
+							}));
 							case SAVE_COPY -> libraryAdd.saveWhole(whole);
 							case SHARE -> share.share(whole);
 							default -> {
@@ -2815,12 +2815,26 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	// Runs then once what the running shader keeps is written as it is
+	// drawn now, so that a copy of it is of this moment.
+	private void written(@NonNull Runnable then) {
+		if (open instanceof ProjectFile file &&
+				file.getProject().running() != null) {
+			OpenProject project = file.getProject();
+			shaderViewManager.keepNow(
+					holds.picture(project, project.running()).keep(), then);
+		} else {
+			then.run();
+		}
+	}
+
 	// A file of a folder, or a shader that was not moved while a file may
 	// be the wallpaper.
 	private void updateFileWallpaper() {
 		if (open instanceof ProjectFile file) {
 			// What the editor shows, as one build.
-			looks.setWallpaper(files.key(), file.getProject(),
+			String key = files.key();
+			written(() -> looks.setWallpaper(key, file.getProject(),
 					file.getQuality(), problem -> {
 						if (problem != null) {
 							Message.show(activity, activity.getString(
@@ -2829,7 +2843,7 @@ public final class LibraryScreen implements ShaderScreen {
 						} else {
 							host.showWallpaper();
 						}
-					});
+					}));
 			return;
 		}
 		OpenItem item = open;

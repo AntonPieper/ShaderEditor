@@ -22,12 +22,25 @@ public final class KeptStorage implements Keep.Storage {
 
 	@NonNull
 	private final Shader source;
+	private boolean readOnly;
 	// It goes with the file by itself, also while the engine still draws a
 	// deleted one.
 	private KeptStore.Open shader;
 
 	public KeptStorage(@NonNull Shader source) {
 		this.source = source;
+	}
+
+	// Over the same store, and nothing is written.
+	public static KeptStorage readOnly(@NonNull Shader source) {
+		var storage = new KeptStorage(source);
+		storage.readOnly = true;
+		return storage;
+	}
+
+	@Override
+	public boolean isReadOnly() {
+		return readOnly;
 	}
 
 	@NonNull

@@ -86,6 +86,12 @@ public final class Keep {
 			throw new UnsupportedOperationException();
 		}
 
+		// Whether it is only read, as by the wallpaper: every start is from
+		// what it holds.
+		default boolean isReadOnly() {
+			return false;
+		}
+
 		default boolean isNew() throws IOException {
 			return false;
 		}
@@ -343,6 +349,11 @@ public final class Keep {
 	@VisibleForTesting
 	synchronized int nextLook() {
 		return ++looks;
+	}
+
+	// Nothing is looked at then, and nothing written.
+	boolean isReadOnly() {
+		return storage.isReadOnly();
 	}
 
 	// Changes when another state runs: what was drawn until then is of the
