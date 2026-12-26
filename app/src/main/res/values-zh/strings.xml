@@ -440,7 +440,7 @@
 	<string name="nav_search_stopped">已停止搜索</string>
 	<string name="search_none">没有与“%1$s”匹配的内容</string>
 	<string name="nav_search_none">未找到“%1$s”</string>
-	<string name="nav_search_what">在你的着色器和“探索”中搜索：名称、文件夹，以及 rain、touch 或 sound 等词。</string>
+	<string name="nav_search_what">在你的着色器和“探索”中搜索：名称、文件夹，以及 水、触摸或声音等词。</string>
 	<string name="nav_search_cut">文件过多：只搜索了最近的部分</string>
 	<plurals name="nav_search_copies">
 		<item quantity="other">另有 %d 个着色器包含</item>

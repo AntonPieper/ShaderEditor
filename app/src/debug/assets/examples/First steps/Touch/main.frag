@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #multitouch
+
 // Every finger on the screen gets a ring, and the dots around it grow.
 // Change first: the colours, or how far apart the dots are.
 const vec3 BACK = vec3(0.05, 0.07, 0.12);

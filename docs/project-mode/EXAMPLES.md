@@ -38,7 +38,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 The classic "Load sample" list keeps its own headings.
 
-No tabs, search, tags or difficulty levels; a list of this length does not need them. The description line is written as "do this, see that" ("Tilt the phone; the ball rolls downhill"), so it is also the instruction for a by-eye check.
+No tabs or difficulty levels; a list of this length does not need them. The drawer's search finds examples by tags: each `main.frag` has one line of `#words` in a doc comment (NAVIGATION 6.7.1), which adds to what its code says, and the six folders' names go on being found. The description line is written as "do this, see that" ("Tilt the phone; the ball rolls downhill"), so it is also the instruction for a by-eye check.
 
 **Today (database shaders).** Unchanged: a tap inserts a copy. Its known flaw, that browsing five samples leaves five shaders in the list, is not worth fixing in code that project mode replaces.
 

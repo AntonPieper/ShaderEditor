@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #hills #landscape #sky
+
 // What keeps it cheap: per pixel, a sky gradient, two discs, four hashes
 // and three ridge lines of three sines each. No loops, no textures and no
 // noise octaves, so it can run all day as a wallpaper.

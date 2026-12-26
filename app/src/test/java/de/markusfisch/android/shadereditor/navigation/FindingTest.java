@@ -585,6 +585,76 @@ public class FindingTest {
 				"Dunes/lib/glow/demo.frag"), seen);
 	}
 
+	@Test
+	public void aShaderIsFoundByItsTagsAndSaysWhy() {
+		Finding finding = mine("Pond/", "Pond/main.frag", "Pond/sim.frag",
+				"rain.frag", "water.frag");
+		finding.speak(1);
+		finding.tag(root(false, false), Map.of(
+				"Pond/main.frag", Set.of("water"),
+				"Pond/sim.frag", Set.of("calm"),
+				"rain.frag", Set.of("water", "night")));
+
+		// By name first, then by tag; a project is one, with the tags of
+		// all of its files.
+		assertEquals(List.of("water.frag", "Pond", "rain.frag"),
+				names(finding, "water"));
+		assertEquals(List.of("Pond", "rain.frag"), names(finding, "wasser"));
+		assertEquals(List.of("Pond", "rain.frag"),
+				names(finding, "#wasser"));
+		assertEquals(List.of("Pond"), names(finding, "#wasser ruhig"));
+		assertEquals(List.of("rain.frag"), names(finding, "water night"));
+		assertEquals(List.of("rain.frag"), names(finding, "rain nacht"));
+		assertEquals(List.of(), names(finding, "#rain"));
+		assertEquals("#Wasser", rows(finding, "wasser").get(0).detail());
+		assertEquals("#Wasser #Ruhig",
+				rows(finding, "wasser ruhig").get(0).detail());
+		// One letter says too little, one sign of Chinese enough.
+		assertEquals(List.of("water.frag"), names(finding, "w"));
+		assertEquals(List.of("Pond", "rain.frag"), names(finding, "水"));
+		assertEquals(List.of("Pond", "rain.frag"), names(finding, "#"));
+	}
+
+	@Test
+	public void aLibraryCopyInAProjectAndAWordOfTwoAreNoNewShader() {
+		Finding finding = mine("Sea/", "Sea/main.frag");
+		finding.tag(root(false, false), Map.of("Sea/main.frag",
+				Set.of("raymarching")));
+
+		assertEquals(List.of("Sea"), names(finding, "ray marching"));
+		assertEquals("#raymarching",
+				rows(finding, "ray marching").get(0).detail());
+		assertEquals(List.of("Sea"), names(finding, "#ray marching"));
+	}
+
+	@Test
+	public void anExampleSaysWhyBeforeWhatItsSubjectSays() {
+		Finding finding = explore("Wallpapers/Rain/main.frag",
+				"Wallpapers/Rain/city.frag");
+		finding.speak(1);
+		finding.say(root(true, false), Map.of("Wallpapers/Rain",
+				"Wisch die Scheibe frei"));
+		finding.tag(root(true, false), Map.of("Wallpapers/Rain/city.frag",
+				Set.of("water")));
+
+		assertEquals(List.of("Rain"), names(finding, "wasser scheibe"));
+		assertEquals("#Wasser \u00b7 Wisch die Scheibe frei",
+				rows(finding, "wasser").get(0).detail());
+		assertEquals("Wisch die Scheibe frei",
+				rows(finding, "scheibe").get(0).detail());
+	}
+
+	@Test
+	public void tagsThatComeLaterAreFound() {
+		Finding finding = mine("a.frag", "b.frag");
+		assertEquals(List.of(), names(finding, "water"));
+		finding.tag(root(false, false), Map.of("b.frag", Set.of("water")));
+		assertEquals(List.of("b.frag"), names(finding, "water"));
+		finding.add(root(false, false), items("c.frag"), Map.of());
+		finding.tag(root(false, false), Map.of("c.frag", Set.of("water")));
+		assertEquals(List.of("b.frag", "c.frag"), names(finding, "water"));
+	}
+
 	private static Finding.Root at(String here) {
 		return new Finding.Root("abcd1234", KEY, Set.of(), Set.of(),
 				Set.of(), null, item -> null, false, here, false);

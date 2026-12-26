@@ -8,6 +8,8 @@ precision mediump float;
 ///
 /// Draw with a finger to pour more. `fall.frag` moves the grains, eight
 /// steps a frame; this file draws them. Change the colours, or Adjust.
+///
+/// #sand #particles #physics #game
 
 #pragma se input "fall.frag"
 uniform sampler2D grains;
