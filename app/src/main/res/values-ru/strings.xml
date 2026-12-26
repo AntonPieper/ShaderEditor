@@ -182,6 +182,8 @@
 	<string name="screen_in_pixels">Размер всего изображения в пикселях, и в меньшем проходе тоже</string>
 	<string name="screen_turn">Как повёрнут экран: от 0 до 3 четвертей оборота</string>
 	<string name="is_wallpaper">Работает ли шейдер как живые обои: 1 или 0</string>
+	<string name="utc_offset">На сколько секунд местное время опережает UTC, с учётом летнего времени</string>
+	<string name="lock_screen">1, пока показан экран блокировки, иначе 0</string>
 	<string name="media_volume_level">Громкость мультимедиа от 0.0 до 1.0</string>
 	<string name="microphone_amplitude">Амплитуда сигнала микрофона от 0.0 до 1.0</string>
 	<string name="sound_sample">В звуке первый отсчёт рисуемого блока, в картинке тот, что слышен сейчас</string>

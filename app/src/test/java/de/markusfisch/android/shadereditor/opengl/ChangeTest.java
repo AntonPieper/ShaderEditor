@@ -32,13 +32,14 @@ public class ChangeTest {
 			// Of the clock, which stands at speed 0.
 			Change.CLOCK, Set.of("time", "subsecond", "ftime", "timeDelta"),
 			Change.PICTURE_SECOND, Set.of("second"),
-			Change.CLOCK_SECOND, Set.of("daytime", "mediaVolume"),
+			Change.CLOCK_SECOND, Set.of("daytime", "mediaVolume",
+					"utcOffset"),
 			Change.TOUCH, Set.of("touch", "touchStart", "mouse",
 					"pointerCount", "pointers"),
 			Change.OFFSET, Set.of("offset"),
 			Change.TOLD, Set.of("light", "pressure", "proximity",
 					"nightMode", "notificationCount", "screenTurn", "battery",
-					"powerConnected"),
+					"powerConnected", "locked"),
 			Change.BUILD, Set.of("resolution", "level", "soundRate",
 					"startRandom", "screen", "wallpaper"));
 
