@@ -1286,6 +1286,13 @@
 	<string name="said_snapshot_not_copied">%1$s lässt sich nicht kopieren: %2$s</string>
 	<string name="said_snapshot_not_published">die Kopie fürs Hintergrundbild lässt sich nicht speichern</string>
 	<string name="said_snapshot_not_removed">die Kopie fürs Hintergrundbild lässt sich nicht entfernen</string>
+	<string name="said_as_values">as= ist glsl oder text</string>
+	<string name="said_as_word">as= gilt nicht für %1$s, entferne es</string>
+	<string name="said_as_needs_file">as= sagt, was eine Datei ist: schreib die Datei in Anführungszeichen oder entferne es</string>
+	<string name="said_text_not_yet">%1$s wird als Text gelesen, das kann diese Version noch nicht; schreib as=glsl, wenn es ein Shader ist</string>
+	<string name="said_picture_as_text">%1$s ist ein Bild, kein Text; entferne as=text</string>
+	<string name="said_picture_as_glsl">%1$s ist ein Bild, kein Shader; entferne as=glsl</string>
+	<string name="said_other_shading_language">%1$s ist wie eine andere Shader-Sprache benannt: schreib as=text, oder as=glsl, wenn es GLSL ist</string>
 	<string name="said_ask_no_pass">%1$s ist kein lesbarer Shader, deshalb speichert und öffnet ein Tippen hier nichts</string>
 	<string name="said_ask_size">%1$s muss in jedem Bild genau ein Pixel zeichnen, deshalb speichert und öffnet ein Tippen hier nichts; schreib darin nur #pragma se pass size=1x1</string>
 	<string name="said_no_listing">dieser Speicher kann keine Ordner auflisten</string>
@@ -1633,8 +1640,6 @@
 	<string name="said_entry_picture">ist ein Bild, kein Shader</string>
 	<string name="said_is_not_text">%1$s ist kein Text</string>
 	<string name="said_entry_not_text">ist kein Text</string>
-	<string name="said_named_as">%1$s ist wie %2$s benannt, das ist kein Shader; benenne es um, wenn es GLSL ist</string>
-	<string name="said_entry_named_as">ist wie %1$s benannt, das ist kein Shader; benenne es um, wenn es GLSL ist</string>
 	<string name="said_other_language">%1$s ist wie ein Shader einer anderen Sprache als GLSL benannt, die ShaderEditor nicht ausführt; benenne es um, wenn es GLSL ist</string>
 	<string name="said_entry_other_language">ist wie ein Shader einer anderen Sprache als GLSL benannt, die ShaderEditor nicht ausführt; benenne es um, wenn es GLSL ist</string>
 	<string name="said_tiles_name">%1$s ist der Name, unter dem where= gelesen wird, gib ihm einen anderen</string>

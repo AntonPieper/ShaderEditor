@@ -6,18 +6,20 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 
 /**
  * What a text file is written in, from its name: the one place where a
- * file name's ending has meaning. An unlisted name is GLSL. Other shading
- * languages are listed as not run, so a file so named never means GLSL,
- * and a version that runs one adds it without changing what a project of
- * today means. The pass graph, preparation and an open project know no
- * shading language themselves; they ask here.
+ * file name's ending has meaning. An unlisted name is GLSL. The place
+ * that names a file says what it is, and the ending is only what an
+ * input takes it as that does not say. Other shading languages are
+ * listed as not run, so a file so named does not mean GLSL unless an
+ * input says so, and a version that runs one adds it without changing
+ * what a project of today means. The pass graph, preparation and an open
+ * project know no shading language themselves; they ask here.
  */
 public enum ShaderLanguage {
-	GLSL(null),
+	GLSL,
 	/** A shading language this version does not run. */
-	UNSUPPORTED(null),
-	JSON("JSON"),
-	MARKDOWN("Markdown");
+	UNSUPPORTED,
+	JSON,
+	MARKDOWN;
 
 	private record Row(String ending, ShaderLanguage language) {
 	}
@@ -93,33 +95,39 @@ public enum ShaderLanguage {
 		return this == GLSL || this == JSON;
 	}
 
-	// The name of a language that is no shader, or null.
-	private final String noun;
-
-	ShaderLanguage(String noun) {
-		this.noun = noun;
-	}
+	// The endings a file is read as text by, where its input does not
+	// say what it is.
+	private static final String[] TEXTS = {
+			".txt", ".md", ".markdown", ".json", ".csv"};
 
 	public static ShaderLanguage of(String name) {
 		ShaderLanguage listed = listed(name);
 		return listed != null ? listed : GLSL;
 	}
 
-	// For the user; null when this version runs the language.
-	Said refusal(ProjectPath file) {
-		if (this == GLSL) {
-			return null;
+	// Whether an input without as= reads the file as text; every other
+	// place that names a file takes GLSL.
+	static boolean textByDefault(String name) {
+		String lower = name.toLowerCase(Locale.ROOT);
+		for (String ending : TEXTS) {
+			if (lower.endsWith(ending)) {
+				return true;
+			}
 		}
-		return noun != null
-				? Said.of(Said.Kind.NAMED_AS, file.toString(), noun)
-				: Said.of(Said.Kind.OTHER_LANGUAGE, file.toString());
+		return false;
+	}
+
+	// Why a place that runs or draws file refuses it, for the user; null
+	// for a name that is no other shading language's.
+	Said refusal(ProjectPath file) {
+		return this == UNSUPPORTED
+				? Said.of(Said.Kind.OTHER_LANGUAGE, file.toString()) : null;
 	}
 
 	public boolean runs() {
 		return this == GLSL;
 	}
 
-	// Only for a language that runs.
 	PassSource pass(ProjectFiles files, ProjectPath file,
 			ProjectLimits limits, Builtins builtins) {
 		return pass(files, file, limits, builtins, false);
@@ -128,9 +136,6 @@ public enum ShaderLanguage {
 	// vertex for the vertex shader of a pass.
 	PassSource pass(ProjectFiles files, ProjectPath file,
 			ProjectLimits limits, Builtins builtins, boolean vertex) {
-		if (this != GLSL) {
-			throw new IllegalStateException(refusal(file).english());
-		}
 		return Glsl.pass(files, file, limits, builtins, vertex);
 	}
 

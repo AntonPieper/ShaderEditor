@@ -220,13 +220,7 @@ public final class SourceAssembly {
 				}
 				target = resolved.value();
 			}
-			Said refusal = ShaderLanguage.of(target.toString())
-					.refusal(target);
-			if (refusal != null) {
-				// Read all the same, so that it stays a dependency.
-				load(target, here, angle);
-				error(here, refusal);
-			} else if (stack.contains(target)) {
+			if (stack.contains(target)) {
 				StringBuilder chain = new StringBuilder();
 				for (ProjectPath path : stack) {
 					chain.append(path).append(" -> ");

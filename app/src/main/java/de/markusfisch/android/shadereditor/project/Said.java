@@ -63,6 +63,17 @@ public record Said(Kind kind, List<Object> values) {
 		SNAPSHOT_NOT_COPIED("%1$s cannot be copied: %2$s"),
 		SNAPSHOT_NOT_PUBLISHED("the snapshot cannot be published"),
 		SNAPSHOT_NOT_REMOVED("the snapshot of the wallpaper cannot be removed"),
+		// What an input says of its file, or does not.
+		AS_VALUES("as= is glsl or text"),
+		AS_WORD("as= does not apply to the %1$s, remove it"),
+		AS_NEEDS_FILE("as= says what a file is, write the file in quotes " +
+				"or remove it"),
+		TEXT_NOT_YET("%1$s is read as text, which this version does not do " +
+				"yet; write as=glsl if it is a shader"),
+		PICTURE_AS_TEXT("%1$s is a picture, not a text; remove as=text"),
+		PICTURE_AS_GLSL("%1$s is a picture, not a shader; remove as=glsl"),
+		OTHER_SHADING_LANGUAGE("%1$s is named as another shading language: " +
+				"write as=text, or as=glsl if it is GLSL"),
 		// The file se ask names, which is then not asked.
 		ASK_NO_PASS("%1$s is not a shader that can be read, so a tap here " +
 				"saves and opens nothing"),
@@ -687,11 +698,6 @@ public record Said(Kind kind, List<Object> values) {
 		ENTRY_PICTURE("is a picture, not a shader"),
 		IS_NOT_TEXT("%1$s is not text"),
 		ENTRY_NOT_TEXT("is not text"),
-		NAMED_AS("%1$s is named as %2$s, which is not a shader; rename it " +
-				"if it is GLSL"),
-		ENTRY_NAMED_AS("is named as %1$s, which is not a shader; " +
-				"rename it if " +
-				"it is GLSL"),
 		OTHER_LANGUAGE("%1$s is named as a shader in another language than " +
 				"GLSL, which ShaderEditor does not run; rename it if it " +
 				"is GLSL"),

@@ -1360,6 +1360,13 @@
 	<string name="said_snapshot_not_copied">не удаётся скопировать %1$s: %2$s</string>
 	<string name="said_snapshot_not_published">не удаётся сохранить копию для обоев</string>
 	<string name="said_snapshot_not_removed">не удаётся удалить копию для обоев</string>
+	<string name="said_as_values">as= может быть glsl или text</string>
+	<string name="said_as_word">as= не применяется к %1$s, удалите его</string>
+	<string name="said_as_needs_file">as= говорит, чем является файл: напишите файл в кавычках или удалите его</string>
+	<string name="said_text_not_yet">%1$s читается как текст, чего эта версия ещё не умеет; напишите as=glsl, если это шейдер</string>
+	<string name="said_picture_as_text">%1$s — это изображение, а не текст; уберите as=text</string>
+	<string name="said_picture_as_glsl">%1$s — это изображение, а не шейдер; уберите as=glsl</string>
+	<string name="said_other_shading_language">%1$s назван как файл на другом языке шейдеров: напишите as=text или as=glsl, если это GLSL</string>
 	<string name="said_ask_no_pass">%1$s — не читаемый шейдер, поэтому нажатие здесь ничего не сохраняет и не открывает</string>
 	<string name="said_ask_size">%1$s должен рисовать один пиксель в каждом кадре, поэтому нажатие здесь ничего не сохраняет и не открывает; напишите в нём только #pragma se pass size=1x1</string>
 	<string name="said_no_listing">это хранилище не умеет показывать содержимое папок</string>
@@ -1707,8 +1714,6 @@
 	<string name="said_entry_picture">это изображение, а не шейдер</string>
 	<string name="said_is_not_text">%1$s не текст</string>
 	<string name="said_entry_not_text">не текст</string>
-	<string name="said_named_as">%1$s назван как %2$s, а это не шейдер; переименуйте, если это GLSL</string>
-	<string name="said_entry_named_as">назван как %1$s, а это не шейдер; переименуйте, если это GLSL</string>
 	<string name="said_other_language">%1$s назван как шейдер не на GLSL, такие ShaderEditor не запускает; переименуйте, если это GLSL</string>
 	<string name="said_entry_other_language">назван как шейдер не на GLSL, такие ShaderEditor не запускает; переименуйте, если это GLSL</string>
 	<string name="said_tiles_name">%1$s служит для чтения where=, дайте другое имя</string>

@@ -39,7 +39,7 @@ The one text file whose output is shown, by convention a `.frag`: the remembered
 _Avoid_: Main shader, root shader, render target, session entry
 
 **Pass File**:
-A text file compiled as its own program: the Running Shader, or any text file named by a shader input. Its identity is its path.
+A text file compiled as its own program: the Running Shader, or a text file that a shader input takes as a shader. Its identity is its path.
 _Avoid_: Buffer, channel, Pass ID
 
 **Include File**:

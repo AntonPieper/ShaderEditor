@@ -1230,6 +1230,13 @@
 	<string name="said_snapshot_not_copied">无法复制 %1$s：%2$s</string>
 	<string name="said_snapshot_not_published">无法保存壁纸用的副本</string>
 	<string name="said_snapshot_not_removed">无法删除壁纸用的副本</string>
+	<string name="said_as_values">as= 只能是 glsl 或 text</string>
+	<string name="said_as_word">as= 不适用于 %1$s，请删除</string>
+	<string name="said_as_needs_file">as= 用于说明文件是什么，请用引号写出文件或删除它</string>
+	<string name="said_text_not_yet">%1$s 按文本读取，此版本尚不支持；如果是着色器，请写 as=glsl</string>
+	<string name="said_picture_as_text">%1$s 是图片，不是文本；请删除 as=text</string>
+	<string name="said_picture_as_glsl">%1$s 是图片，不是着色器；请删除 as=glsl</string>
+	<string name="said_other_shading_language">%1$s 的名称属于另一种着色语言：请写 as=text；如果它是 GLSL，请写 as=glsl</string>
 	<string name="said_ask_no_pass">%1$s 不是可读取的着色器，因此在此点按不会保存或打开任何内容</string>
 	<string name="said_ask_size">%1$s 必须在每一帧只绘制一个像素，因此在此点按不会保存或打开任何内容；请在其中只写 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此存储无法列出文件夹内容</string>
@@ -1577,8 +1584,6 @@
 	<string name="said_entry_picture">是图片，不是着色器</string>
 	<string name="said_is_not_text">%1$s 不是文本</string>
 	<string name="said_entry_not_text">不是文本</string>
-	<string name="said_named_as">%1$s 的命名是 %2$s，它不是着色器；如果是 GLSL，请重命名</string>
-	<string name="said_entry_named_as">被命名为 %1$s，它不是着色器；如果是 GLSL，请重命名</string>
 	<string name="said_other_language">%1$s 的命名是 GLSL 以外语言的着色器，ShaderEditor 不运行它；如果是 GLSL，请重命名</string>
 	<string name="said_entry_other_language">被命名为 GLSL 以外语言的着色器，ShaderEditor 不运行它；如果是 GLSL，请重命名</string>
 	<string name="said_tiles_name">%1$s 供 where= 读取之用，请换个名字</string>
