@@ -601,7 +601,7 @@ public record HostDirective(
 			ProjectPath path = initial != null ? path(initial) : null;
 			String keep = options.get("keep");
 			if (keep != null && !keep.equals("yes")) {
-				error("Invalid keep=" + keep + ", write keep=yes or remove it");
+				error(Said.Kind.BAD_CHOICE, "keep", keep, "yes");
 			}
 			if (diagnostics.size() == errors) {
 				output = new Output(at.file(), at.line(), format, path,
