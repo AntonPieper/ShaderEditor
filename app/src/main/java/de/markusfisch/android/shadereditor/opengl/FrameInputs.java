@@ -19,6 +19,9 @@ final class FrameInputs {
 	int surfaceHeight;
 	float width;
 	float height;
+	// Of the whole picture, whatever size the pass that reads it has.
+	float screenWidth;
+	float screenHeight;
 	float touchX;
 	float touchY;
 	float touchStartX;
@@ -75,6 +78,8 @@ final class FrameInputs {
 		surfaceHeight = project.surfaceHeight;
 		this.width = width;
 		this.height = height;
+		screenWidth = project.screenWidth;
+		screenHeight = project.screenHeight;
 		touchX = project.touchX * sx;
 		touchY = project.touchY * sy;
 		touchStartX = project.touchStartX * sx;

@@ -279,6 +279,12 @@ A game drawn by a shader has its Save and Open buttons where it draws them. The 
 
 **`uniform int canSave`** is 1 where a tap can ask: on the screen of the app, for a shader with a past (a state to save). It is 0 as a wallpaper, in the preview activity and in the release's screen of database shaders; a shader hides its buttons there.
 
+**What the picture is shown on**, the same in every pass:
+
+- `uniform vec2 screen`: the size of the whole picture in pixels, as `resolution` is in a pass of that size. A smaller pass reads here how large the picture it belongs to is.
+- `uniform int screenTurn`: how the screen is turned, Android's rotation, 0 to 3 quarter turns. Half a turn changes no size; the value changes all the same.
+- `uniform int wallpaper`: 1 as a live wallpaper, else 0.
+
 ## 4. Image and sampler semantics
 
 PNG and JPEG are the v1 image formats, told by their signatures (section 2.1). The import UI may decode other formats and copy a PNG into the project. HDR images, video files, and asset sidecars are out of scope. Camera inputs keep their existing engine contract.
@@ -443,12 +449,12 @@ Restart, successful activation of a new project revision, changed render-target 
 
 - in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, what the phone plays, the motion sensors, `lastNotificationTime`, and any read of a previous picture;
 - when a second turns: `second` with `time`; `daytime` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
-- when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`;
-- never while it runs: `resolution`, `level`, `startRandom`, `canSave`.
+- when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`, `screenTurn`;
+- never while it runs: `resolution`, `screen`, `wallpaper`, `level`, `startRandom`, `canSave`.
 
 The limit, the user's else the running file's `fps`, holds for these frames too. A pass with `fps` that was not due when something changed gets another frame when it is. Where the battery is low and *Save battery* is on, a wallpaper that moves by itself stands, also when it is touched or swiped, and one that rests goes on. Held by `ChangeTest` and `RestingPictureTest`.
 
-A pass that reads only `resolution`, `level`, `startRandom`, `canSave`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
+A pass that reads only `resolution`, `screen`, `wallpaper`, `level`, `startRandom`, `canSave`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
 
 ## 8. Includes and source maps
 

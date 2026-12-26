@@ -179,6 +179,9 @@
 	<string name="daytime">Stunde, Minute und Sekunden</string>
 	<string name="start_random">Zufallswert von 0.0 bis 1.0, beim Laden gesetzt</string>
 	<string name="can_save">Ob hier Zustände gespeichert und geöffnet werden: 1 oder 0</string>
+	<string name="screen_in_pixels">Größe des ganzen Bildes in Pixeln</string>
+	<string name="screen_turn">Wie der Bildschirm gedreht ist: 0 bis 3 Vierteldrehungen</string>
+	<string name="is_wallpaper">Ob dies als Live-Hintergrund zeichnet: 1 oder 0</string>
 	<string name="media_volume_level">Medienlautstärke von 0.0 bis 1.0</string>
 	<string name="microphone_amplitude">Pegel am Mikrofon von 0.0 bis 1.0</string>
 	<string name="sound_sample">In einem Ton-Shader das erste Sample des gerechneten Blocks, in einem Bild das gerade hörbare</string>

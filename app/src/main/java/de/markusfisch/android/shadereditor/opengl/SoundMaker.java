@@ -33,7 +33,8 @@ final class SoundMaker {
 			"cameraAddent");
 	private static final Set<String> AHEAD = Set.of("soundSample",
 			"soundRate", "time", "runtime", "second", "subsecond", "ftime",
-			"frame", "timeDelta", "frameRate", "resolution", "startRandom");
+			"frame", "timeDelta", "frameRate", "resolution", "startRandom",
+			"screen", "screenTurn", "wallpaper");
 	private static final int BLOCK = SoundPlayer.BLOCK;
 
 	// shader draws the sound; sound has the line that names it.

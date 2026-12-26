@@ -64,6 +64,15 @@ public final class UniformTable {
 			uniform("resolution", VEC2, R.string.resolution_in_pixels,
 					(in, out) -> out.setVec2(in.width, in.height))
 					.on(Change.BUILD),
+			uniform("screen", VEC2, R.string.screen_in_pixels,
+					(in, out) -> out.setVec2(in.screenWidth, in.screenHeight))
+					.on(Change.BUILD),
+			uniform("screenTurn", INT, R.string.screen_turn, SystemSources.Screen.KEY,
+					(screen, out) -> out.setInt(screen.turn))
+					.on(Change.TOLD),
+			uniform("wallpaper", INT, R.string.is_wallpaper, SystemSources.Screen.KEY,
+					(screen, out) -> out.setInt(screen.wallpaper ? 1 : 0))
+					.on(Change.BUILD),
 			uniform("level", INT, R.string.level_drawn,
 					(in, out) -> out.setInt(in.level))
 					.on(Change.BUILD),
