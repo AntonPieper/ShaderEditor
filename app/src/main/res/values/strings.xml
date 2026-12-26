@@ -180,6 +180,9 @@
 	<string name="daytime">Hour, minute and seconds</string>
 	<string name="start_random">Random value from 0.0 to 1.0, initialized at load</string>
 	<string name="can_save">Whether this screen saves and opens states: 1 or 0</string>
+	<string name="screen_in_pixels">Size of the whole picture in pixels, also in a smaller pass</string>
+	<string name="screen_turn">How the screen is turned: 0 to 3 quarter turns</string>
+	<string name="is_wallpaper">Whether the shader runs as a live wallpaper: 1 or 0</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>
 	<string name="sound_sample">In a sound the first sample of the block drawn, in a picture the one heard now</string>
@@ -467,6 +470,7 @@
 	<string name="nav_reading">Reading this folder…</string>
 	<string name="nav_search_close">Close search</string>
 	<string name="nav_search_folders">Folders</string>
+	<string name="nav_words">Words</string>
 	<string name="nav_searching">Still searching…</string>
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">Nothing here matches “%1$s”</string>
@@ -839,7 +843,7 @@
 	<string name="playback_why">This shader shows what your phone plays. Android asks for the microphone for that; the microphone is not used and nothing is recorded.</string>
 	<string name="passes_sound">Sound</string>
 	<string name="microphone_notes">Notes</string>
-	<string name="microphone_notes_rationale">How loud each note is, low to high, from a pass of its own</string>
+	<string name="microphone_notes_rationale">How loud each note is, low to high, from the library spectrum</string>
 	<string name="microphone_samples">Samples</string>
 	<string name="microphone_samples_rationale">The newest 2048 samples of the sound, as they are</string>
 	<string name="passes_read_by">Read by</string>

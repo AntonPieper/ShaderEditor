@@ -154,8 +154,9 @@ public record Item(String heading, int count, boolean ordered, Row row,
 				items.add(new Item(null, -1, false, row,
 						!section.listed() && Tiles.is(row),
 						place.equals(open) || holds(row, open), marks,
+						WordLine.isLine(row) ? Tap.NOTHING
 						// A folder that leads nowhere yet says why.
-						row.kind() == Row.Kind.FOLDER && row.enters() == null
+						: row.kind() == Row.Kind.FOLDER && row.enters() == null
 								? Tap.SAY_WHY
 								// Where a shader will stand, not read yet.
 								: row.kind() == Row.Kind.SHADER &&

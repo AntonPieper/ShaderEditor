@@ -223,6 +223,29 @@ public class MoveAndAddTest {
 				Arrays.asList(names("")));
 	}
 
+	// Notes on a shader in no project: it moves, and its line reads the
+	// pass from there.
+	@Test
+	public void notesTakeALoneShaderIntoItsFolder() throws Exception {
+		ProjectPath one = open("One.frag", SHADER, "two.frag", SHADER);
+		File bundled = new File("src/debug/assets/libraries");
+		LibraryAdding.Source source = LibraryAdding.Source.bundled(
+				new DirectoryProjectFiles(bundled.isDirectory() ? bundled
+						: new File("app", bundled.getPath())), "spectrum");
+		LibraryAdding.Look look = LibraryAdding.look(store(), one,
+				manifest -> null, source);
+		adding.add("key", disk.project, one, look.home(), source,
+				List.of("notes.frag"), null);
+		run();
+		assertEquals("moved", told.get(told.size() - 1).split(" ")[0]);
+		assertTrue(text("One/main.frag").contains(
+				"#pragma se input \"lib/spectrum/notes.frag\""));
+		assertTrue(there("One/lib/fft/fft.glsl"));
+		undo();
+		assertEquals(SHADER, text("One.frag"));
+		assertFalse(there("One"));
+	}
+
 	@Test
 	public void alreadyAloneInItsFolderNothingMoves() throws Exception {
 		tap(open("Sunset/Sunset.frag", SHADER, "Sunset/Sunset.vert",
