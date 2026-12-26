@@ -2383,6 +2383,24 @@ public class OverviewPageTest {
 		assertTrue(at(R.id.sheet_close)[0] >= dp(28));
 	}
 
+	// The menu scrolls beside the shader no further up than the button of
+	// the folder reaches.
+	@Test
+	@Config(qualifiers = BESIDE)
+	public void besideTheShaderTheMenuStaysUnderTheFolder()
+			throws IOException {
+		start(60);
+		insets(28, 24, 48, 0);
+		openShader();
+		view(R.id.sheet_more).performClick();
+		settle();
+		ViewGroup scroll = (ViewGroup) view(R.id.sheet_scroll);
+		assertTrue(scroll.getClipToPadding());
+		int top = at(R.id.sheet_scroll)[1] + scroll.getPaddingTop();
+		assertTrue(top + " under " + bottom(R.id.sheet_folder),
+				top >= bottom(R.id.sheet_folder));
+	}
+
 	@Test
 	public void theWindowSaysWhereThePageStands() throws IOException {
 		start(60);
