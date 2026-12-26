@@ -13,7 +13,7 @@ uniform sampler2D before;
 uniform highp sampler2D notes;
 #pragma se input "lib/spectrum/beat.frag"
 uniform highp sampler2D beat;
-#include <spectrum/spectrum.glsl>
+#include <spectrum/tones.glsl>
 
 #pragma se control min=20.0 max=90.0
 const float RANGE = 55.0; // decibels from black to the brightest

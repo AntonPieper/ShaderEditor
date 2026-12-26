@@ -11,7 +11,7 @@ precision highp int;
 uniform highp sampler2D notes;
 #pragma se input self frame=previous
 uniform highp sampler2D before;
-#include "spectrum.glsl"
+#include "tones.glsl"
 
 uniform float timeDelta;
 out vec4 color;
