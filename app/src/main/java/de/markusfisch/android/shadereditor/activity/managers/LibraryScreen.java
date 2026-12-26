@@ -114,6 +114,8 @@ public final class LibraryScreen implements ShaderScreen {
 	private static final String PAGE_PATH = "page_path";
 	private static final String PAGE_SINGLE = "page_single";
 	private static final String PAGE_STATE = "page_state";
+	private static final String WAITS = "waits";
+	private static final String ADJUSTS = "adjusts";
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
 	private static final String MOVED_MESSAGE = "moved_message";
 	private static final String PASSES_OPEN = "passes_open";
@@ -228,23 +230,17 @@ public final class LibraryScreen implements ShaderScreen {
 	// Where the page gone back to was read, once its file is open.
 	@Nullable
 	private Parcelable pageState;
-	// What the passes sheet showed, until the file it showed is back.
-	private record PassesLeft(boolean open, @Nullable ProjectPath pass,
-			boolean paused) {
-	}
-
+	// What stood over the file the screen before had open, until that file
+	// is shown again, or another is.
 	@Nullable
-	private PassesLeft passesLeft;
+	private Bundle waits;
 
 	// What the page wrote for a file that is not shown yet.
 	@Nullable
 	private AddedInput added;
-	// The question whether to import the JSON put into a shader, and
-	// whether the screen before was asking it: this one asks again once that
-	// shader is shown.
+	// The question whether to import the JSON put into a shader.
 	@Nullable
 	private AlertDialog importQuestion;
-	private boolean asksImportAgain;
 	// The file shown over the one in the editor, or null.
 	@Nullable
 	private LookSheet look;
@@ -296,6 +292,8 @@ public final class LibraryScreen implements ShaderScreen {
 	});
 	private ControlPanel controlPanel;
 	private boolean codeBeforeAdjusting;
+	// A turn closed it: it opens again once the controls are known.
+	private boolean adjusts;
 	// What runs, named as the drawer names it.
 	@NonNull
 	private String adjustName = "";
@@ -846,18 +844,14 @@ public final class LibraryScreen implements ShaderScreen {
 		restored = state == null
 				? null
 				: OpenState.decode(state.getString(OPEN));
-		asksImportAgain = state != null && state.getBoolean(ASKS_IMPORT);
 		movedMessage = state != null ? state.getString(MOVED_MESSAGE) : null;
 		movedGuide = movedMessage != null;
 		if (state != null) {
-			var pass = state.getString(PASS_SHOWN);
-			var parsed = pass != null ? ProjectPath.parse(pass) : null;
-			passesLeft = new PassesLeft(state.getBoolean(PASSES_OPEN),
-					parsed != null && parsed.isSuccess()
-							? parsed.value()
-							: null,
-					// Only with what was drawn, which a process's end takes.
-					model.left() != null && state.getBoolean(PICTURE_PAUSED));
+			waits = state.getBundle(WAITS);
+			if (waits != null && model.left() == null) {
+				// Only with what was drawn, which a process's end takes.
+				waits.remove(PICTURE_PAUSED);
+			}
 		}
 		// A screen that had a file, a shader or nothing open comes back to
 		// that; one that had not come that far shows what the library shows, as
@@ -921,7 +915,7 @@ public final class LibraryScreen implements ShaderScreen {
 			open = shaderManager;
 			showOpen();
 			// It has no passes to show.
-			settlePasses(null);
+			comeBack(null);
 		} else if (restored != null &&
 				restored.kind() == OpenState.Kind.NOTHING) {
 			settle();
@@ -950,7 +944,6 @@ public final class LibraryScreen implements ShaderScreen {
 		state.putString(OPEN, openState().encode());
 		state.putParcelableArrayList(PAGE_BACK,
 				new ArrayList<>(back.pages()));
-		state.putBoolean(ASKS_IMPORT, importQuestion != null);
 		// The only pointer to the first steps but the settings: a turn
 		// must not take it.
 		if (movedGuide) {
@@ -959,15 +952,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (updateDialogs != null) {
 			updateDialogs.save(state);
 		}
-		// What still waits for its file is kept as it is.
-		var left = passesLeft != null
-				? passesLeft
-				: new PassesLeft(passes.wasOpen(), passes.shownPass(),
-						passes.isPaused());
-		state.putBoolean(PASSES_OPEN, left.open());
-		state.putBoolean(PICTURE_PAUSED, left.paused());
-		state.putString(PASS_SHOWN,
-				left.pass() != null ? left.pass().toString() : null);
+		state.putBundle(WAITS, waits != null ? waits : overFile());
 		shaderManager.savePendingImport(state);
 		share.save(state);
 		state.putBundle(DESCRIPTION, describing.save());
@@ -979,6 +964,17 @@ public final class LibraryScreen implements ShaderScreen {
 		state.putBoolean(ShaderScreen.CODE_VISIBLE, open.hasText()
 				? editorFragment.isCodeVisible()
 				: !eye.restores());
+	}
+
+	@NonNull
+	private Bundle overFile() {
+		Bundle over = new Bundle();
+		over.putBoolean(ASKS_IMPORT, importQuestion != null);
+		over.putBoolean(ADJUSTS, adjusts);
+		over.putBoolean(PASSES_OPEN, passes.wasOpen());
+		over.putBoolean(PICTURE_PAUSED, passes.isPaused());
+		over.putString(PASS_SHOWN, Objects.toString(passes.shownPass(), null));
+		return over;
 	}
 
 	@Override
@@ -1051,6 +1047,8 @@ public final class LibraryScreen implements ShaderScreen {
 		describing.pause();
 		shaderManager.setResumed(false);
 		pausedTuning = files.isTuning();
+		adjusts = activity.isChangingConfigurations() &&
+				(adjusts || adjusting.isOpen());
 		guard.setDraws(false);
 		frame.leave(activity.isChangingConfigurations());
 	}
@@ -1996,19 +1994,6 @@ public final class LibraryScreen implements ShaderScreen {
 				.show();
 	}
 
-	// The screen before was asking when it went: the editor does not tell
-	// of JSON that is there when a file is shown.
-	private void askToImportAgain() {
-		if (!asksImportAgain) {
-			return;
-		}
-		asksImportAgain = false;
-		String text = editorFragment.getText();
-		if (text != null && ShaderToyJson.recognizes(text)) {
-			askToImport(text);
-		}
-	}
-
 	private void showMoved() {
 		if (!movedGuide) {
 			Message.show(activity, movedMessage);
@@ -2332,7 +2317,7 @@ public final class LibraryScreen implements ShaderScreen {
 		hideAdjust();
 		frame.setAdjust(true, false, adjusting.anyChanged());
 		// Once ever it says what stays, where a message can be seen.
-		if (changed && !frame.fullScreen().isActive() &&
+		if (changed && !adjusts && !frame.fullScreen().isActive() &&
 				ShaderEditorApp.preferences.firstKeptControls()) {
 			Message.show(activity, activity.getString(R.string.controls_kept,
 					adjustName));
@@ -2377,6 +2362,12 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		frame.setAdjust(!controls.isEmpty(), adjusting.isOpen(),
 				adjusting.anyChanged());
+		if (adjusts && runs) {
+			adjusts = false;
+			if (!controls.isEmpty()) {
+				openAdjust();
+			}
+		}
 	}
 
 	@NonNull
@@ -2442,7 +2433,7 @@ public final class LibraryScreen implements ShaderScreen {
 				file.setDrawing(drawing);
 				changedSinceRun = false;
 				showOpen();
-				settlePasses(file);
+				comeBack(file);
 				LookSheet.Place looked = model.takeLooked();
 				if (looked != null) {
 					links.look(looked, null, null);
@@ -2451,7 +2442,6 @@ public final class LibraryScreen implements ShaderScreen {
 				editorFragment.keepErrors(file.getProject().diagnostics(),
 						file.getPath(), true);
 				onChanged();
-				askToImportAgain();
 				placeAdded();
 				movingToLibrary.resume(file);
 				libraryPicking.resume(files.key(), file);
@@ -2843,7 +2833,7 @@ public final class LibraryScreen implements ShaderScreen {
 		open = nothing(OpenState.NOTHING);
 		forgetHeldMessage();
 		showOpen();
-		settlePasses(null);
+		comeBack(null);
 	}
 
 	// The editor, or with nothing open a cover over it with a line that says
@@ -3022,24 +3012,36 @@ public final class LibraryScreen implements ShaderScreen {
 		passes.viewChanged();
 	}
 
-	// The sheet comes back as it was only when the file it was in is shown
-	// first (a database shader: null and not moved); what is shown instead
+	// What stood over a file comes back only when that file is shown first
+	// (a database shader: null and not moved); what is shown instead
 	// forgets it.
-	private void settlePasses(@Nullable ProjectFile file) {
-		var left = passesLeft;
-		passesLeft = null;
+	private void comeBack(@Nullable ProjectFile file) {
+		Bundle over = waits;
+		waits = null;
+		adjusts = false;
 		passes.forgetRestored();
 		boolean same = file == null
 				? restored != null && restored.kind() == OpenState.Kind.NOT_MOVED
 				: restored != null && restored.isFile() &&
 						file.getPath().toString().equals(restored.path()) &&
 						Objects.equals(files.key(), restored.key());
-		if (left != null && same) {
+		if (over != null && same) {
+			adjusts = over.getBoolean(ADJUSTS);
 			// Told now, as its run may come after that of one opened since.
 			OpenProject project = file != null ? file.getProject() : null;
 			ProjectPath runs = project != null ? project.running() : null;
-			passes.restore(left.open(), left.pass(), left.paused(),
+			String pass = over.getString(PASS_SHOWN);
+			passes.restore(over.getBoolean(PASSES_OPEN),
+					pass != null ? ProjectPath.of(pass) : null,
+					over.getBoolean(PICTURE_PAUSED),
 					runs != null ? holds.picture(project, runs) : null);
+			// The editor does not tell of JSON that is there when a file is
+			// shown.
+			String text = editorFragment.getText();
+			if (over.getBoolean(ASKS_IMPORT) && text != null &&
+					ShaderToyJson.recognizes(text)) {
+				askToImport(text);
+			}
 		}
 		editorFragment.forgetTypedAside();
 	}

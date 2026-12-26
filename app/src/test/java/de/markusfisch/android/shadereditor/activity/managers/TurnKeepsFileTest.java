@@ -76,6 +76,7 @@ public class TurnKeepsFileTest {
 				RuntimeEnvironment.getApplication()).library(), "folder");
 		folder.mkdirs();
 		write(new File(folder, "main.frag"), CODE);
+		write(new File(folder, "other.frag"), CODE);
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		open("main.frag");
@@ -295,6 +296,49 @@ public class TurnKeepsFileTest {
 		assertEquals(path, file().getPath());
 		assertEquals(text, document().text().toString());
 		assertFalse(file().isModified());
+	}
+
+	// What stood over the file comes back with it, also when the screen is
+	// turned before that file is there; over another file it does not.
+	@Test
+	public void whatStoodOverTheFileWaitsForItOverATurn() {
+		comesBack("main.frag");
+	}
+
+	@Test
+	public void whatStoodOverTheFileStandsOverNoOther() {
+		comesBack("other.frag");
+	}
+
+	private void comesBack(String shown) {
+		document().replace(0, document().text().length(), Text.of(
+				"{\"Shader\":{\"ver\":\"0.1\",\"info\":{},\"renderpass\":[" +
+						"{\"code\":\"void mainImage() {}\"}]}}"));
+		ReflectionHelpers.callInstanceMethod(library(), "askToImport",
+				ClassParameter.from(String.class, "{}"));
+		PassesSheet passes = field(library(), "passes");
+		passes.toggle();
+		String key = files().key();
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state).destroy();
+		hold();
+		screen = screens.build(MainActivity.class).create(state).start()
+				.restoreInstanceState(state).postCreate(state).resume()
+				.visible();
+		screen.recreate();
+		assertNull(file());
+		assertNull(field(library(), "importQuestion"));
+		boolean same = shown.equals("main.frag");
+		if (!same) {
+			files().open(key, ProjectPath.parse(shown).value(), false);
+		}
+		letGo();
+		until("a file open", () -> file() != null);
+		work();
+		assertEquals(shown, file().getPath().toString());
+		passes = field(library(), "passes");
+		assertEquals(same, passes.wasOpen());
+		assertEquals(same, field(library(), "importQuestion") != null);
 	}
 
 	// A file whose doc comments stand as pages is given to the editor once
