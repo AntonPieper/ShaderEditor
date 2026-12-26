@@ -87,7 +87,7 @@ case examples/Touch_&_tilt/Mirror/main.frag#0 40d339cf6c59d533 138ec23d7f36b8b5 
 rename agrees
 case examples/Touch_&_tilt/Notifications/main.frag#0 6ba97ca58a71b398 15c74ed4ddd8c013 agrees
 rename agrees
-case examples/Touch_&_tilt/Sound/main.frag#0 29d34836a6f5d604 855838196e148a83 agrees
+case examples/Touch_&_tilt/Sound/main.frag#0 d5183932ab8d7753 6e39ef9186baa7a5 agrees
 rename agrees
 case examples/Touch_&_tilt/Tilt/main.frag#0 e34c581e7aee6a99 323d3a78ecd004df agrees
 rename agrees
