@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.ConcurrentMap;
 
 /**
  * The preview pictures of the shaders of one project: one PNG a path,
@@ -37,24 +37,34 @@ public final class Previews implements PictureStore.Follower {
 		}
 	}
 
-	/** The picture kept for path, in file, read when it is asked for. */
-	private record Kept(Previews previews, File file, ProjectPath path,
-			long change) implements Shot {
+	/**
+	 * A picture kept, read when it is asked for. The same one as long as
+	 * it is, also where a rename took it, so that who has it decoded
+	 * shows it at once.
+	 */
+	private static final class Taken implements Shot {
+		// The file it is in and the path that one names. Only a rename
+		// changes them, and looking it up never does.
+		private record At(File file, ProjectPath path) {
+		}
+
+		private volatile At at;
+
+		private Taken(At at) {
+			this.at = at;
+		}
+
 		@Override
 		public byte[] read() {
-			Picture picture = previews.get(path);
+			// Of the file itself: a rename being followed leads the path
+			// elsewhere before the picture is there.
+			At read;
+			Picture picture;
+			do {
+				read = at;
+				picture = Previews.read(read.file(), read.path());
+			} while (picture == null && read != at);
 			return picture != null ? picture.png() : null;
-		}
-
-		@Override
-		public boolean equals(Object other) {
-			return other instanceof Kept kept && change == kept.change &&
-					path.equals(kept.path) && file.equals(kept.file);
-		}
-
-		@Override
-		public int hashCode() {
-			return path.hashCode() * 31 + (int) change;
 		}
 	}
 
@@ -79,10 +89,10 @@ public final class Previews implements PictureStore.Follower {
 	private static final String SETTLED = "settled";
 	// Pictures of blanks take less, with the path they are of.
 	private static final int BLANK_BYTES = 8192;
-	// Which change of all the last one of each picture was that this app
-	// made since it started, by its file: only this app changes them.
-	private static final Map<File, Long> CHANGES = new ConcurrentHashMap<>();
-	private static final AtomicLong CHANGE = new AtomicLong();
+	// The picture each file holds, of those asked for or kept since this
+	// app started: only this app changes them.
+	private static final ConcurrentMap<File, Taken> TAKEN =
+			new ConcurrentHashMap<>();
 	private static final char[] HEX = "0123456789abcdef".toCharArray();
 
 	private final File folder;
@@ -90,20 +100,15 @@ public final class Previews implements PictureStore.Follower {
 	private final Following following;
 	// The names of its files where they were asked for once, or null.
 	private final Set<String> names;
-	// These, asked anew each time.
-	private final Previews origin;
-
 	Previews(File folder) {
 		this(folder, null);
 	}
 
 	Previews(File folder, Following following) {
-		this(folder, following, null, null);
+		this(folder, following, null);
 	}
 
-	private Previews(File folder, Following following, Set<String> names,
-			Previews origin) {
-		this.origin = origin != null ? origin : this;
+	private Previews(File folder, Following following, Set<String> names) {
 		this.folder = folder;
 		this.following = following;
 		this.names = names;
@@ -118,7 +123,7 @@ public final class Previews implements PictureStore.Follower {
 		return new Previews(folder,
 				following != null ? following.now() : null, there != null
 				? new HashSet<>(Arrays.asList(there))
-				: Set.of(), this);
+				: Set.of());
 	}
 
 	/**
@@ -179,9 +184,13 @@ public final class Previews implements PictureStore.Follower {
 		if (file == null || !has(file)) {
 			return null;
 		}
-		Long change = CHANGES.get(file);
-		// Not these as they are listed: it may be read when they have moved.
-		return new Kept(origin, file, path, change != null ? change : 0);
+		Taken taken = TAKEN.get(file);
+		if (taken == null) {
+			Taken first = new Taken(new Taken.At(file, stored));
+			taken = TAKEN.putIfAbsent(file, first);
+			taken = taken != null ? taken : first;
+		}
+		return taken;
 	}
 
 	/** Return the picture kept for path, or null when there is none. */
@@ -221,11 +230,12 @@ public final class Previews implements PictureStore.Follower {
 	 * kept.
 	 */
 	boolean put(ProjectPath path, String revision, byte[] png) {
-		return put(path, revision, png, true);
+		return put(path, revision, png, true, null);
 	}
 
+	// moved is the picture where it was, or null for another one.
 	private boolean put(ProjectPath path, String revision, byte[] png,
-			boolean forced) {
+			boolean forced, Taken moved) {
 		// What its folders are named has no picture: one kept there is of
 		// a file that went without the app knowing, and follow() must not
 		// take it for all there is of the folder.
@@ -249,7 +259,13 @@ public final class Previews implements PictureStore.Follower {
 		if (!StateFile.replace(file, bytes.toByteArray(), forced)) {
 			return false;
 		}
-		CHANGES.put(file, CHANGE.incrementAndGet());
+		if (moved != null) {
+			moved.at = new Taken.At(file, path);
+			TAKEN.put(file, moved);
+		} else {
+			// Another, though nobody may have asked for the one before.
+			TAKEN.remove(file);
+		}
 		return true;
 	}
 
@@ -314,8 +330,13 @@ public final class Previews implements PictureStore.Follower {
 		ProjectPath now = move.moved(path);
 		Picture picture = now != null ? get(path) : null;
 		if (picture != null && !put(now, picture.revision(), picture.png(),
-				false)) {
+				false, TAKEN.get(file))) {
 			return false;
+		}
+		// A moved one is left under its old file, for who still looks
+		// there while the move is noted.
+		if (now == null) {
+			TAKEN.remove(file);
 		}
 		return file.delete();
 	}
