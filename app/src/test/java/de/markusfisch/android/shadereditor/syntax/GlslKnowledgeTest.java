@@ -27,7 +27,8 @@ public class GlslKnowledgeTest {
 	private static final Pattern CONSTANT = Pattern.compile(
 			"^const\\s+\\w+\\s+(\\w+)", Pattern.MULTILINE);
 	private static final Pattern FUNCTION = Pattern.compile(
-			"^\\w+\\s+(\\w+)\\s*\\(", Pattern.MULTILINE);
+			"^(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+(\\w+)\\s*\\(",
+			Pattern.MULTILINE);
 
 	@Test
 	public void bundledShaders() throws IOException {

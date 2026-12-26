@@ -29,8 +29,12 @@ public class ExampleCoverageTest {
 				+ "screen, which fps= does now; nothing else needs it");
 		EXEMPT.put("gyroscope", "a direction that turns with the phone, (1, 1, 1) "
 				+ "turned by the rotation since load, which no example uses yet");
+		EXEMPT.put("inclination", "Compass gets the dip from the library sense, "
+				+ "which works it out of the raw sensors");
+		EXEMPT.put("orientation", "Compass gets the angles from the library "
+				+ "sense, which works them out of the raw sensors");
 		EXEMPT.put("inclinationMatrix", "only the rotation by inclination about "
-				+ "the east axis; Compass shows the dip from inclination, and no "
+				+ "the east axis; Compass shows the dip as an angle, and no "
 				+ "picture drawn from the matrix can be checked by looking");
 		EXEMPT.put("level", "of a pass with levels=, which no example has yet; "
 				+ "docs/project-mode/examples/levels shows one");
