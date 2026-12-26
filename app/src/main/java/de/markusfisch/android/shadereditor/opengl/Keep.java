@@ -114,9 +114,9 @@ public final class Keep {
 		}
 	}
 
-	// What delete() took, for restore(): the state that ran then, and the one
-	// that runs since.
-	public record Deleted(int number, int ran, int instead) {
+	// What delete() took, for restore(): the state that ran then, the one that
+	// runs since, and whether that one was begun for it.
+	public record Deleted(int number, int ran, int instead, boolean begun) {
 	}
 
 	private record Move(@NonNull ProjectPath from, @NonNull ProjectPath to) {
@@ -866,6 +866,7 @@ public final class Keep {
 	public Deleted delete(int number) throws IOException {
 		return onDisk(() -> {
 			int ran = storage.running();
+			boolean begun = false;
 			if (number == ran) {
 				int other = 0;
 				for (var state : storage.states()) {
@@ -877,17 +878,18 @@ public final class Keep {
 				go(other == 0 ? storage.next() : other);
 				if (other == 0) {
 					markNew();
+					begun = true;
 				}
 			}
 			storage.delete(number);
 			deleted = left.remove(number);
-			return new Deleted(number, ran, storage.running());
+			return new Deleted(number, ran, storage.running(), begun);
 		});
 	}
 
 	// Undo of delete(). A state that ran then runs again if nothing else was
-	// gone to since. One begun for it stays: it may hold a picture that
-	// came without a finger.
+	// gone to since. One begun for it goes again, unless somebody touched or
+	// named it or made more states since.
 	public void restore(@NonNull Deleted was) throws IOException {
 		onDisk(() -> {
 			int now = storage.running();
@@ -897,10 +899,26 @@ public final class Keep {
 				deleted = null;
 			}
 			if (was.number == was.ran && now == was.instead) {
+				boolean blank = was.begun && untouched;
 				go(was.number);
+				if (blank && isSpare(now)) {
+					storage.remove(now);
+					left.remove(now);
+				}
 			}
 			return null;
 		});
+	}
+
+	// Whether number has no name and only one other state is beside it.
+	private boolean isSpare(int number) throws IOException {
+		var states = storage.states();
+		for (var state : states) {
+			if (state.number() == number && state.name() != null) {
+				return false;
+			}
+		}
+		return states.size() == 2;
 	}
 
 	// Undo of a state that arrived: ran runs again, and number is gone.
