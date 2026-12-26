@@ -191,11 +191,10 @@ public class ExamplesTest {
 		for (File file : files) {
 			// Library functions may call each other.
 			examples.append(text(file).replaceAll(
-					"(?m)^(?:\\w+_HIGH\\s+)?\\w+\\s+\\w+\\s*\\(", ""));
+					"(?m)^\\w+\\s+\\w+\\s*\\(", ""));
 		}
-		// With the precision a library's macro says before the type.
 		Pattern function = Pattern.compile(
-				"^(?:\\w+_HIGH\\s+)?\\w+\\s+(\\w+)\\s*\\(", Pattern.MULTILINE);
+				"^\\w+\\s+(\\w+)\\s*\\(", Pattern.MULTILINE);
 		Pattern impure = Pattern.compile(
 				"\\buniform\\b|\\bprecision\\b|#\\s*version|#\\s*pragma|" +
 						"\\btexture(2D|Cube)?\\s*\\(");

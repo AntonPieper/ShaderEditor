@@ -1,7 +1,24 @@
-// Solids from a distance function: give `float map(vec3 p)`, the distance
-// from p to your nearest surface, and this finds, lights and shades it.
-//   include <march/march.glsl> (a # line)
-//   float map(vec3 p) { return length(p) - 1.0; }
+// Solids from a distance function: you write `map`, how far a point is from
+// your nearest surface, and this finds, lights and shades it.
+//
+// A whole shader, below its precision and the include of march/march.glsl:
+//   uniform vec2 resolution;
+//   float map(vec3 p) { return length(p) - 1.0; } // a ball
+//   void main() {
+//     float side = min(resolution.x, resolution.y), pixel = 0.5 / side;
+//     vec2 p = (gl_FragCoord.xy - 0.5 * resolution) / side;
+//     vec3 middle = vec3(0.0), sun = vec3(-0.6, 0.64, 0.48), eye, ray;
+//     orbit(p, middle, vec2(0.5, 0.4), 5.0, 2.0, eye, ray);
+//     float t = march(eye, ray, inBall(eye, ray, middle, 1.1), pixel);
+//     float light = 0.0;
+//     if (t > 0.0) {
+//       vec3 at = eye + t * ray, n = normalAt(at, pixel * t);
+//       light = 0.2 * occlusion(at, n, 0.5) + max(dot(n, sun), 0.0)
+//         * softShadow(at + 0.01 * n, sun, vec2(0.0, 3.0), 0.1);
+//     }
+//     gl_FragColor = vec4(vec3(light), 1.0);
+//   }
+// Made for solids about 1 large: `k * map(p / k)` makes yours k times as large.
 //
 // From the example Still life of ShaderEditor, MIT licence. Normal, shadow
 // and occlusion follow Inigo Quilez, https://iquilezles.org/articles/ (MIT).
@@ -75,17 +92,19 @@ vec3 normalAt(vec3 p, float size) {
 }
 
 /// How much of a lamp `p` sees, 0..1.
+/// @param p a little off the surface, or it shades itself: `at + 0.01 * n`
 /// @param light the way to the lamp, length 1
 /// @param range from where to where something may be in the way
 /// @param size how large the lamp looks: 0.02 is the sun, 0.2 a window
 float softShadow(vec3 p, vec3 light, vec2 range, float size) {
 	float seen = 1.0, t = max(range.x, 0.02);
+	float most = max(0.25, (range.y - t) / 28.0); // or a long way ends early
 	for (int i = 0; i < 28; ++i) {
 		if (t > range.y) break;
 		float d = map(p + t * light);
 		seen = min(seen, 0.5 + 0.5 * d / (size * t));
 		if (seen < 0.0) return 0.0;
-		t += clamp(d, 0.02, 0.25);
+		t += clamp(d, 0.02, most);
 	}
 	return seen * seen * (3.0 - 2.0 * seen);
 }

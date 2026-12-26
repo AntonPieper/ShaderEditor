@@ -1,12 +1,14 @@
-// The inside of a pass that remembers a drag, for a file of your own:
+// The inside of a pass that remembers a drag, for a file of your own.
+//
 //   #pragma se pass size=6x1
 //   #pragma se input self frame=previous
 //   uniform sampler2D self;
-//   include <drag/dragging.glsl> (a # line)
+// then the include of drag/dragging.glsl, and
 //   void main() {
 //     gl_FragColor = dragging(self, START, WAY, LOW, HIGH, 0.8);
 //   }
-// It has the uniforms it needs: do not declare those again in that file.
+// It has the uniforms it needs, and sets the precision: do not declare
+// frame, timeDelta, mouse and pointerCount again in that file.
 //
 // MIT licence. Runs in GLSL ES 1.00 and 3.00, also where a fragment shader
 // has no highp.
@@ -14,13 +16,13 @@
 #ifndef LIB_DRAGGING_GLSL
 #define LIB_DRAGGING_GLSL
 
-#include "drag.glsl"
-
-// The frame count and the finger's place need all the digits there are.
+// What is remembered needs all the digits there are, in drag.glsl too.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 precision highp int;
 #endif
+
+#include "drag.glsl"
 
 uniform int frame; // frames drawn since load
 uniform float timeDelta; // seconds since the frame before
@@ -48,7 +50,8 @@ vec3 dragBytes(float v) {
 /// @param way how much a drag over the whole width and height changes it;
 ///   below 0 turns it round
 /// @param low the least it can be; -100 for no limit
-/// @param high the most it can be; 100 for no limit
+/// @param high the most it can be; 100 for no limit: from there it goes on at
+///   -100, which nobody sees of an angle in whole turns
 /// @param coast seconds in which it slows down when let go; 0 stops at once
 vec4 dragging(sampler2D self, vec2 start, vec2 way,
 		vec2 low, vec2 high, float coast) {
@@ -75,6 +78,8 @@ vec4 dragging(sampler2D self, vec2 start, vec2 way,
 	} else {
 		speed = vec2(0.0);
 	}
+	value += 200.0 * (step(low, vec2(-100.0)) * step(value, vec2(-100.0))
+		- step(100.0, high) * step(100.0, value));
 	speed *= step(low, value) * step(value, high);
 	value = clamp(value, low, high);
 

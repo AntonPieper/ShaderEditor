@@ -1,17 +1,20 @@
-// The inside of the pass that makes a glow, for a file of your own:
+// The inside of the pass that makes a glow, for a file of your own.
+//
 //   #pragma se pass scale=0.0625 steps=3
 //   #pragma se input "scene.frag" filter=linear
 //   uniform sampler2D scene;
 //   #pragma se input self filter=linear
 //   uniform sampler2D self;
-//   include <glow/glowing.glsl> (a # line)
+// then the include of glow/glowing.glsl, and
 //   void main() { gl_FragColor = glowing(scene, self, 0.45, 0.85, 0.2); }
-// It has the uniforms it needs: do not declare those again in that file.
+// It has the uniform it needs, and sets the precision: do not declare
+// resolution again in that file.
 //
 // It runs three times a frame: what is bright, that blurred to the sides,
-// and that up and down; alpha says which of them a picture holds. A round blur of 17 x 17 reads is the same as 17
-// along x and then 17 along y: 34 instead of 289. A sixteenth of the size
-// is 1/256 of the pixels; the glow is soft, so nothing is lost.
+// and that up and down; alpha says which of them a picture holds. A round
+// blur of 17 x 17 reads is the same as 17 along x and then 17 along y: 34
+// instead of 289. A sixteenth of the size is 1/256 of the pixels; the glow
+// is soft, so nothing is lost.
 //
 // From the example Bloom of ShaderEditor, MIT licence.
 // Runs in GLSL ES 1.00 and 3.00, also where a fragment shader has no highp.
@@ -19,11 +22,11 @@
 #ifndef LIB_GLOWING_GLSL
 #define LIB_GLOWING_GLSL
 
-#include "glow.glsl"
-
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #endif
+
+#include "glow.glsl"
 
 uniform vec2 resolution; // size of this pass's picture
 

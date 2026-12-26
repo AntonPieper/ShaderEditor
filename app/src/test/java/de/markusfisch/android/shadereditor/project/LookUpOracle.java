@@ -254,7 +254,6 @@ public final class LookUpOracle {
 		return read;
 	}
 
-	// Whether symbol is named at place of text.
 	// Whether what Look up shows is a function of this text without a body.
 	private static boolean isPrototype(String text,
 			List<Knowledge.Symbol> look) {
@@ -266,6 +265,7 @@ public final class LookUpOracle {
 		return end >= 0 && (body < 0 || end < body);
 	}
 
+	// Whether symbol is named at place of text.
 	private static boolean at(String text, BuiltTrees.Place place,
 			Knowledge.Symbol symbol) {
 		int start = 0;

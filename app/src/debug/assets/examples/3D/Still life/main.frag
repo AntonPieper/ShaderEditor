@@ -41,15 +41,19 @@ float cone(vec3 p) {
 	return max(dot(vec2(length(p.xz), p.y), vec2(0.953, 0.303)), -p.y - 1.75);
 }
 
+// The table is y = 0. No ray has to march to it, so it lies out of the way
+// until one asks how dark it is where the solids stand on it.
+float lowered = 1e3;
+
 float map(vec3 p) {
-	return min(ball(p), min(box(p), cone(p)));
+	return min(min(p.y + lowered, ball(p)), min(box(p), cone(p)));
 }
 
 void main(void) {
 	float side = min(resolution.x, resolution.y);
 	vec2 p = (gl_FragCoord.xy - 0.5 * resolution) / side;
 	vec3 from, ray;
-	orbit(p, vec3(0.05, 0.62, 0.1), dragged(eye), 6.0, 1.95, from, ray);
+	orbit(p, vec3(0.05, 0.62, 0.1), dragged(eye) * vec2(6.2831853, 1.0), 6.0, 1.95, from, ray);
 
 	// The table is flat, so its distance along the ray is known at once.
 	float table = ray.y < -0.001 ? -from.y / ray.y : 1e3;
@@ -72,6 +76,7 @@ void main(void) {
 		if (sun > 0.0) sun *= softShadow(off, LIGHT, inBall(off, LIGHT, MIDDLE, 1.75), 0.11);
 		// Light the table throws back up, in its own colour.
 		vec3 bounce = vec3(0.2, 0.12, 0.07) * max(0.3 - 0.7 * n.y, 0.0) * exp(-at.y);
+		lowered = 0.0;
 		float open = length(at.xz) > 2.2 ? 1.0 : occlusion(at, n, 0.45);
 		color = paint * (SUN * sun + (ROOM * (0.6 + 0.4 * n.y) + bounce) * open);
 		// A little shine, most on the ball.

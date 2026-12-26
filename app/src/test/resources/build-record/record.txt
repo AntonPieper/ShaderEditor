@@ -1,7 +1,7 @@
-examples/3D/Planet/main.frag 74c145f0cbd823a2
+examples/3D/Planet/main.frag d8b705c568053f05
 examples/3D/Shadow box/main.frag d34309e48d278c03
 examples/3D/Skybox/main.frag f9f0b68c9102476c
-examples/3D/Still life/main.frag c4f9ad9cf2a1d0ad
+examples/3D/Still life/main.frag 10be06306fead139
 examples/First steps/GLES 3/main.frag eea60af77a53b9f5
 examples/First steps/Loop/main.frag 5ddb4fccb7e23f29
 examples/First steps/Menu/main.frag 4ea5a474342521ca
@@ -18,7 +18,7 @@ examples/Simulations/Sand/main.frag 5870c2e4c8ff84a4
 examples/Simulations/Shoal/main.frag f7f96e27ac9294ba
 examples/Touch & tilt/Back camera/main.frag 567b6a64709556ba
 examples/Touch & tilt/Battery/main.frag d86df75f49b7aef5
-examples/Touch & tilt/Bloom/main.frag abe914accd36a254
+examples/Touch & tilt/Bloom/main.frag a8873664bedcfcfd
 examples/Touch & tilt/Clock/main.frag f33226eea8e09e6b
 examples/Touch & tilt/Compass/main.frag d2eb383925d3e359
 examples/Touch & tilt/Harp/main.frag d288f03e318cbb2a

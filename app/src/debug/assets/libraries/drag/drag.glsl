@@ -1,13 +1,15 @@
 // A value one drags with a finger, and that stays where it was left.
-// The pass that remembers it is drag.frag: read that, and ask here.
+//
+// The pass that remembers it is drag.frag. Read that, and ask here, below the
+// include of drag/drag.glsl:
 //   #pragma se input "lib/drag/drag.frag"
 //   uniform sampler2D drag;
-//   include <drag/drag.glsl> (a # line)
 //   vec2 moved = dragged(drag);
 // For a start, limits or no coasting, write such a pass: see dragging.glsl.
+// In a file with `precision mediump float;` it moves in coarser steps.
 //
 // MIT licence. Runs in GLSL ES 1.00 and 3.00, also where a fragment shader
-// has no highp: there a drag moves in coarser steps.
+// has no highp.
 
 #ifndef LIB_DRAG_GLSL
 #define LIB_DRAG_GLSL
