@@ -10,6 +10,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Rule;
 import org.robolectric.Shadows;
+import org.robolectric.shadows.ShadowChoreographer;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -21,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
+import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -38,6 +41,8 @@ import de.markusfisch.android.shadereditor.widget.SheetPage;
 abstract class DrawerOnScreen {
 	// More than any chain of the app's work is long.
 	private static final int ROUNDS = 20;
+	// No chain of the app's work is as long; then it is never there.
+	private static final int FRAMES = 200;
 	private static final long DAY = 86_400_000L;
 
 	@Rule
@@ -76,19 +81,47 @@ abstract class DrawerOnScreen {
 	// What the app's threads have to do is done, and on screen; only the
 	// first looks stay back where a test holds them.
 	void work() {
-		List<Executor> threads = List.of(
-				ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
-				ReflectionHelpers.getStaticField(FolderSource.class, "LOOKS"),
-				ReflectionHelpers.getField(drawer, "listings"));
 		for (int round = 0; round < ROUNDS; ++round) {
-			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			for (Executor thread : threads) {
-				if (thread instanceof ExecutorService pool) {
-					Screens.finish(pool);
-				}
+			run();
+			finishThreads();
+		}
+		run();
+	}
+
+	// What is posted to the main thread. While the clock is held, one
+	// frame with it: a layout asked for stops all else until it is drawn.
+	private static void run() {
+		ShadowLooper main = Shadows.shadowOf(Looper.getMainLooper());
+		if (ShadowChoreographer.isPaused()) {
+			main.idleFor(ShadowChoreographer.getFrameDelay());
+		} else {
+			main.idle();
+		}
+	}
+
+	// See Screens.byFrames. Delete's half second is 31 frames of the clock,
+	// a message's time several hundred.
+	void untilByFrames(String what, BooleanSupplier done) {
+		untilByFrames(what, done, () -> {
+		});
+	}
+
+	void untilByFrames(String what, BooleanSupplier done, Runnable then) {
+		Screens.byFrames(what, FRAMES, this::finishThreads, done, then);
+	}
+
+	private void finishThreads() {
+		for (Executor thread : List.of(
+				ReflectionHelpers.<Executor>getStaticField(Projects.class,
+						"QUEUE"),
+				ReflectionHelpers.<Executor>getStaticField(FolderSource.class,
+						"LOOKS"),
+				ReflectionHelpers.<Executor>getField(drawer, "listings"),
+				ReflectionHelpers.<Executor>getField(drawer, "executor"))) {
+			if (thread instanceof ExecutorService pool) {
+				Screens.finish(pool);
 			}
 		}
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	void file(String path, String text, int daysAgo)

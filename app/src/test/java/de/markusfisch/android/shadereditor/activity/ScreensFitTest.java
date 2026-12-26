@@ -264,8 +264,9 @@ public class ScreensFitTest {
 			// a second brings a question, and the file is to go without one
 			// however fast the machine is.
 			delete.performClick();
-			Screens.until("the message", () ->
-					at.find(at.saying(at.string(R.string.undo))) != null);
+			Screens.byFrames("the message", ROUNDS, at::work, () ->
+					at.find(at.saying(at.string(R.string.undo))) != null, () -> {
+			});
 		}),
 		CHOOSING(at -> {
 			at.drawer();

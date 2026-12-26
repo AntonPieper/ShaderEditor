@@ -434,14 +434,18 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		work();
 		openDrawer();
 		enter("Water");
-		Marking.delete(screen, drawer, rows().get(
-				names().indexOf("Loose.frag")),
-				() -> !loose.exists() && undo() != null);
-		work();
-		afterPond(() -> {
-			int asked = asked();
-			undo().performClick();
-			Screens.until("Loose.frag again", () -> asked() > asked);
+		// Nobody reads it: it goes without a question.
+		Marking.press(screen, drawer, rows().get(
+				names().indexOf("Loose.frag")), R.id.choosing_delete);
+		// The clock is held until Undo is tapped, so that it still stands.
+		untilByFrames("it went", () -> !loose.exists() && undo() != null,
+				() -> {
+			work();
+			afterPond(() -> {
+				int asked = asked();
+				undo().performClick();
+				untilByFrames("Loose.frag again", () -> asked() > asked);
+			});
 		});
 		assertEquals("Water/Loose.frag", open());
 	}

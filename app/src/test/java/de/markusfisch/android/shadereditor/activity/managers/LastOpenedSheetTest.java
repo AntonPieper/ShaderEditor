@@ -39,18 +39,20 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 	public void aDeletedShaderGoesAndUndoBringsItBackToItsPlace()
 			throws IOException {
 		threeOpened();
-		delete("Box/b.frag", false);
-		assertTiles("c.frag", "a.frag");
-		undo();
+		delete("Box/b.frag", false, () -> {
+			assertTiles("c.frag", "a.frag");
+			undo();
+		});
 		assertTiles("c.frag", "b.frag", "a.frag");
 	}
 
 	@Test
 	public void whatADeletedFolderHeldGoesUntilUndo() throws IOException {
 		threeOpened();
-		delete("Box", true);
-		assertTiles();
-		undo();
+		delete("Box", true, () -> {
+			assertTiles();
+			undo();
+		});
 		assertTiles("c.frag", "b.frag", "a.frag");
 	}
 
@@ -77,7 +79,8 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 	public void aDeletedShaderHasNoTileAfterTheAppWasKilled()
 			throws IOException {
 		threeOpened();
-		delete("Box/b.frag", false);
+		delete("Box/b.frag", false, () -> {
+		});
 		controller.pause().stop().destroy();
 		on(screens.build(MainActivity.class).setup());
 		openDrawer();
@@ -120,27 +123,32 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 		return paths;
 	}
 
-	private void delete(String path, boolean folder) {
+	// then runs with the clock held, so that the message with Undo still
+	// stands where then taps it.
+	private void delete(String path, boolean folder, Runnable then) {
 		ReflectionHelpers.<FolderActions>getField(drawer, "folderActions")
 				.delete(browser.folder().key(), browser.folder().project(),
 						List.of(ProjectPath.of(path)), path, folder);
-		work();
 		// A folder is asked about; a file that nothing reads just goes.
 		if (folder) {
+			untilByFrames("a question", () -> ShadowDialog
+					.getLatestDialog() != null);
 			android.widget.Button ok = ((AlertDialog) ShadowDialog
 					.getLatestDialog()).getButton(
 							DialogInterface.BUTTON_POSITIVE);
-			Screens.until("the question", ok::isEnabled);
+			untilByFrames("the question", ok::isEnabled);
 			ok.performClick();
 		}
-		Screens.until(path + " gone", () -> !new File(library, path).exists()
-				&& undoButton() != null);
-		settle();
+		untilByFrames(path + " gone", () -> !new File(library, path).exists()
+				&& undoButton() != null, () -> {
+			settle();
+			then.run();
+		});
 	}
 
 	private void undo() {
 		undoButton().performClick();
-		Screens.until("all back", () -> new File(library, "Box/b.frag")
+		untilByFrames("all back", () -> new File(library, "Box/b.frag")
 				.exists());
 		settle();
 	}
