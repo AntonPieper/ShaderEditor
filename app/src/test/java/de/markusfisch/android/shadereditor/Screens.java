@@ -12,6 +12,7 @@ import androidx.core.content.FileProvider;
 import org.junit.rules.ExternalResource;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
+import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
@@ -166,6 +167,40 @@ public final class Screens extends ExternalResource {
 			}
 			main.poll(left);
 			main.runOneTask();
+		}
+	}
+
+	/**
+	 * As {@link #until}, for what must be there before the clock gets far:
+	 * a deletion's answers before Delete's half second is over, or a
+	 * message before its time is up. finishThreads returns once the app's
+	 * threads did what they were given, then the clock moves by one frame,
+	 * so it goes no further on a slow machine than on a fast one. In
+	 * {@link #until} it moves with every frame drawn while the threads are
+	 * waited for. then runs while the clock is still held, as a tap on the
+	 * message that was waited for.
+	 */
+	public static void byFrames(String what, int rounds,
+			Runnable finishThreads, BooleanSupplier done, Runnable then) {
+		boolean held = ShadowChoreographer.isPaused();
+		ShadowChoreographer.setPaused(true);
+		Duration frame = ShadowChoreographer.getFrameDelay();
+		try {
+			for (int round = 0; !done.getAsBoolean(); ++round) {
+				if (round == rounds) {
+					throw new AssertionError("never there: " + what);
+				}
+				finishThreads.run();
+				Shadows.shadowOf(Looper.getMainLooper()).idleFor(frame);
+			}
+			then.run();
+		} finally {
+			if (!held) {
+				ShadowChoreographer.setPaused(false);
+				// A frame asked for meanwhile waits on the clock, and no
+				// other is asked for until it was drawn.
+				Shadows.shadowOf(Looper.getMainLooper()).idleFor(frame);
+			}
 		}
 	}
 

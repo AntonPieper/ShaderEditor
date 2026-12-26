@@ -187,12 +187,12 @@ public class ChoosingTest extends DrawerOnScreen {
 		// Asked, and nothing else happened.
 		assertTrue(isChoosing());
 		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-		Screens.until("they went", () -> !there("Box/Reef") &&
-				!there("Box/s8.frag") && undo() != null);
-		work();
-		assertFalse(isChoosing());
-		assertTrue(there("Box/s9.frag"));
-		undo().performClick();
+		untilByFrames("they went", () -> !there("Box/Reef") &&
+				!there("Box/s8.frag") && undo() != null, () -> {
+			assertFalse(isChoosing());
+			assertTrue(there("Box/s9.frag"));
+			undo().performClick();
+		});
 		Screens.until("they are back", () -> there("Box/Reef/two.frag") &&
 				there("Box/s0.frag") && there("Box/s8.frag"));
 		work();
@@ -231,23 +231,27 @@ public class ChoosingTest extends DrawerOnScreen {
 		hold("Reef");
 		tap("noise.glsl");
 		tap("uses.frag");
-		moveTo("Target");
-		Screens.until("they moved", () -> there("Target/Reef/one.frag") &&
+		chosenToMove("Target").performClick();
+		untilByFrames("they moved", () -> there("Target/Reef/one.frag") &&
 				there("Target/noise.glsl") && there("Target/uses.frag") &&
-				undo() != null);
-		work();
-		assertFalse(isChoosing());
-		// What the move changed is in the files once a save has answered.
-		// The line is read only then: before, the file has its old text.
-		boolean[] saved = {false};
-		ReflectionHelpers.<ProjectFile>getField(
-				ReflectionHelpers.getField(screen, "screen"), "open")
-				.getProject().save(false, outcomes -> saved[0] = true);
-		Screens.until("saved", () -> saved[0]);
-		assertEquals("#include \"noise.glsl\"\n" + TEXT,
-				text("Target/uses.frag"));
-		assertFalse(there("Box/Reef"));
-		undo().performClick();
+				undo() != null, () -> {
+			assertFalse(isChoosing());
+			// What the move changed is in the files once a save has answered.
+			// The line is read only then: before, the file has its old text.
+			boolean[] saved = {false};
+			ReflectionHelpers.<ProjectFile>getField(
+					ReflectionHelpers.getField(screen, "screen"), "open")
+					.getProject().save(false, outcomes -> saved[0] = true);
+			untilByFrames("saved", () -> saved[0]);
+			try {
+				assertEquals("#include \"noise.glsl\"\n" + TEXT,
+						text("Target/uses.frag"));
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			}
+			assertFalse(there("Box/Reef"));
+			undo().performClick();
+		});
 		Screens.until("they are back", () -> there("Box/Reef/one.frag") &&
 				there("Box/noise.glsl") && there("Box/uses.frag"));
 		work();
@@ -268,6 +272,12 @@ public class ChoosingTest extends DrawerOnScreen {
 	}
 
 	private void moveTo(String folder) {
+		chosenToMove(folder).performClick();
+		work();
+	}
+
+	// The button that moves what is chosen into folder, not yet tapped.
+	private View chosenToMove(String folder) {
 		press(R.id.choosing_move);
 		Screens.until("the chooser", () -> ReflectionHelpers.getField(drawer,
 				"chooser") != null);
@@ -276,8 +286,7 @@ public class ChoosingTest extends DrawerOnScreen {
 		work();
 		View use = ReflectionHelpers.<View>getField(chooser, "use");
 		Screens.until("Use", use::isEnabled);
-		use.performClick();
-		work();
+		return use;
 	}
 
 	@Test
@@ -774,14 +783,17 @@ public class ChoosingTest extends DrawerOnScreen {
 		work();
 		assertEquals(View.GONE, view(R.id.choosing_git).getVisibility());
 		assertWhole(R.id.choosing_hide);
-		press(R.id.choosing_hide);
+		Screens.until("the button", () -> view(R.id.choosing_hide)
+				.isEnabled());
+		view(R.id.choosing_hide).performClick();
 		// The same words for one and for several.
 		String hidden = "2 items hidden";
-		Screens.until("the message", () -> hidden.equals(said()));
-		assertFalse(isChoosing());
-		assertTrue(others.isHidden("mira/Tide"));
-		assertTrue(others.isHidden("ada/Dunes"));
-		undo().performClick();
+		untilByFrames("the message", () -> hidden.equals(said()), () -> {
+			assertFalse(isChoosing());
+			assertTrue(others.isHidden("mira/Tide"));
+			assertTrue(others.isHidden("ada/Dunes"));
+			undo().performClick();
+		});
 		Screens.until("they are back", () -> !others.isHidden("mira/Tide") &&
 				!others.isHidden("ada/Dunes"));
 	}
