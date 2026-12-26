@@ -92,6 +92,33 @@ public class AddressTest {
 				"git@sky:anna/sky", "ssh://anna:secret@github.com/anna/sky");
 	}
 
+	@Test
+	public void whatIsNotAllTypedYetGoesNoFurther() {
+		assertEquals("", Address.folderOf("https://x:ghp_secret"));
+		assertEquals("sky", Address.folderOf("https://host.org/sky?token=ab"));
+		assertEquals("https://x:",
+				Address.toSave("https://x:secret"));
+		assertEquals("https://", Address.toSave(
+				"https://abcdefghij0123456789abc"));
+		assertEquals("", Address.toSave("ghp_secret"));
+		assertEquals("host.org/a?token=",
+				Address.toSave("host.org/a?token=secret"));
+		for (String kept : new String[]{"https://host.org:8443/a",
+				"git@github.com:anna/sky", "ssh://git@host.org/a"}) {
+			assertEquals(kept, Address.toSave(kept));
+		}
+		assertEquals("host.org/a?token=ab", Address.takeOutTyped(
+				"host.org/a?token=ab").text());
+		assertEquals("host.org/a", Address.takeOut(
+				"host.org/a#access_token=ab").text());
+		assertEquals("ttps://host.org/a", Address.takeOut(
+				"ttps://x:secret@host.org/a").text());
+		assertEquals("https:///host.org/a", Address.takeOut(
+				"https:///x:secret@host.org/a").text());
+		assertEquals("ssh://git@host.org/a", Address.takeOut(
+				"ssh://git@host.org/a").text());
+	}
+
 	private static void refused(Address.Problem problem, String... typed) {
 		for (String text : typed) {
 			try {

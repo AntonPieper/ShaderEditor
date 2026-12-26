@@ -82,8 +82,12 @@ final class CloneScreen {
 		saved.registerSavedStateProvider(STATE, () -> {
 			Bundle state = new Bundle();
 			if (cloning != null) {
-				state.putString(ADDRESS, cloning.address);
-				state.putString(FOLDER, cloning.folder);
+				String address = Address.toSave(cloning.address);
+				state.putString(ADDRESS, address);
+				// A folder that follows the address follows what is saved.
+				state.putString(FOLDER, cloning.folder.equals(
+						Address.folderOf(cloning.address))
+						? Address.folderOf(address) : cloning.folder);
 			}
 			return state;
 		});
@@ -158,7 +162,8 @@ final class CloneScreen {
 		View confirm = dialog.getButton(
 				androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE);
 		CloneForm shown = form;
-		shown.bind(clone.address, clone.folder, login -> clone.given = login,
+		shown.bind(clone.address, clone.folder, clone.given,
+				login -> clone.given = login,
 				(address, folder) -> {
 			if (!clone.address.equals(address) ||
 					!clone.folder.equals(folder)) {
@@ -304,6 +309,12 @@ final class CloneScreen {
 
 	private void start(Cloning clone) {
 		Address address;
+		// A token in a query waited for the address to be whole.
+		Address.Taken taken = Address.takeOut(clone.address);
+		if (taken.login() != null) {
+			clone.address = taken.text();
+			clone.given = taken.login();
+		}
 		try {
 			address = Address.of(clone.address);
 		} catch (Address.Refused e) {
@@ -311,13 +322,6 @@ final class CloneScreen {
 			check(clone, form, dialog.getButton(
 					androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE));
 			return;
-		}
-		// Typed by hand, its host was not there yet: it is this one, and
-		// stays it, however the address changes later.
-		if (clone.given != null && clone.given.origin == null &&
-				!address.ssh()) {
-			clone.given = new Login(Login.originOf(address.url()),
-					clone.given.user, clone.given.secret);
 		}
 		AtomicBoolean cancelled = new AtomicBoolean();
 		clone.cancelled = cancelled;

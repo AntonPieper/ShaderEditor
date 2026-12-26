@@ -330,6 +330,30 @@ public class SignInScreenTest {
 		}
 	}
 
+	@Test
+	public void aTokenTypedLetterByLetterStaysWithTheHostTypedAfterIt()
+			throws Exception {
+		try (GitServer server = new GitServer(served, true)) {
+			server.tokens.put("good", "rw");
+			Menu menu = new PopupMenu(activity, new View(activity)).getMenu();
+			first.addClone(menu);
+			menu.performIdentifierAction(R.string.git_clone_more, 0);
+			EditText address = find(R.id.git_address);
+			for (char c : "https://x:good@git.example.invalid/sky"
+					.toCharArray()) {
+				address.getText().append(c);
+				Bundle state = new Bundle();
+				controller.saveInstanceState(state);
+				assertFalse(dump(state), dump(state).contains("goo"));
+			}
+			address.setText(server.url("sky.git"));
+			until("OK enabled", () -> confirm().isEnabled());
+			confirm().performClick();
+			until("asked", () -> find(R.id.git_sign_in_secret) != null);
+			assertEquals(List.of(), server.came);
+		}
+	}
+
 	// Both buttons stay in view; the rest scrolls.
 	@Test
 	@Config(qualifiers = "de-w360dp-h740dp", fontScale = 2f, sdk = 35)

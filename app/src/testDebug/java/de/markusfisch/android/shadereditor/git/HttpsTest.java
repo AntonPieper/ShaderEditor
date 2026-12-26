@@ -304,6 +304,25 @@ public class HttpsTest {
 		assertEquals(before, server.came.size());
 	}
 
+	// The app asks for no host without a dot: JGit signs in from the config.
+	@Test
+	public void aTokenForAHostTheAppAsksForNoneStaysInTheConfig()
+			throws Exception {
+		File folder = temporary.newFolder("nas");
+		try (Git git = Git.init().setDirectory(folder).call()) {
+			git.getRepository().getConfig().setString("remote", "origin",
+					"url", "https://x:kept@nas/sky.git");
+			git.getRepository().getConfig().save();
+		}
+		try {
+			Repo.fetch(folder, QUIET, logins, null, false);
+		} catch (Repo.Failure e) {
+			// No such host.
+		}
+		assertTrue(new String(Files.readAllBytes(new File(folder,
+				".git/config").toPath())).contains("kept@nas"));
+	}
+
 	@Test
 	public void aKeyStoreThatLostTheKeyIsAskedAgain() throws Exception {
 		clone(typed(GOOD));

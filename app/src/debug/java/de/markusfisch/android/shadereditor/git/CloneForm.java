@@ -35,6 +35,8 @@ final class CloneForm {
 	// What the address gave as the folder's name: the field follows the
 	// address as long as it holds that.
 	private String followed;
+	private Login held;
+	private Consumer<Login> given;
 
 	CloneForm(View view) {
 		this.view = view;
@@ -51,28 +53,32 @@ final class CloneForm {
 
 	/**
 	 * A name or token in the address never stays in the field, where it
-	 * would be saved, shown and read aloud: given is told.
+	 * would be saved, shown and read aloud: given is told. held is what was
+	 * taken out before.
 	 */
-	void bind(String typed, String name, Consumer<Login> given,
+	void bind(String typed, String name, Login held, Consumer<Login> given,
 			Changed changed) {
+		this.held = held;
+		this.given = given;
 		followed = Address.folderOf(typed);
 		address.setText(typed);
 		folder.setText(name);
 		Runnable tell = () -> changed.to(address.getText().toString(),
 				folder.getText().toString());
-		takesOut(given);
+		takesOut();
 		address.addTextChangedListener(watch(() -> {
 			// What came letter by letter; a paste is clean already.
-			Address.Taken taken = Address.takeOut(
+			Address.Taken taken = Address.takeOutTyped(
 					address.getText().toString());
 			if (!taken.text().equals(address.getText().toString())) {
 				if (taken.login() != null) {
-					given.accept(taken.login());
+					hold(taken.login());
 				}
 				address.setText(taken.text());
 				address.setSelection(address.length());
 				return;
 			}
+			bindHost();
 			boolean follows = folder.getText().toString().equals(followed);
 			followed = Address.folderOf(address.getText().toString());
 			if (follows) {
@@ -84,11 +90,36 @@ final class CloneForm {
 		address.requestFocus();
 	}
 
+	private void hold(Login login) {
+		held = login;
+		given.accept(login);
+	}
+
+	// A token typed before its host belongs to the first host that is typed
+	// after it, and to none once the address is emptied.
+	private void bindHost() {
+		if (held == null || held.origin != null) {
+			return;
+		}
+		String text = address.getText().toString();
+		String host = Address.hostTyped(text);
+		if (text.isEmpty()) {
+			hold(null);
+		} else if (host != null) {
+			hold(new Login(host, held.user, held.secret));
+		}
+	}
+
 	// Before a paste lands, or anything is told of it.
-	private void takesOut(Consumer<Login> given) {
+	private void takesOut() {
 		InputFilter clean = (source, start, end, dest, from, to) -> {
 			if (end - start < 2) {
 				return null;
+			}
+			// Another address over the whole one: not the token's.
+			if (from == 0 && to == dest.length() && to > 0 && held != null &&
+					held.origin == null) {
+				hold(null);
 			}
 			String before = dest.subSequence(0, from).toString();
 			String after = dest.subSequence(to, dest.length()).toString();
@@ -101,7 +132,7 @@ final class CloneForm {
 				return null;
 			}
 			if (taken.login() != null) {
-				given.accept(taken.login());
+				hold(taken.login());
 			}
 			return text.substring(before.length(),
 					text.length() - after.length());

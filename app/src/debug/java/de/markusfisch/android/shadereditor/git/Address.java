@@ -32,7 +32,8 @@ public record Address(String url, String host, String path,
 
 	// A name and password before a host: greedy, as either may hold an @.
 	private static final Pattern IN_URL = Pattern.compile(
-			"(?i)\\b((?:https?|git):?/{1,2})([^/\\s]*)@");
+			"(?i)\\b((?:https?|git):?/{1,2}|(?!ssh:)[a-z]{2,8}:/{1,3})" +
+			"([^/\\s]*)@");
 	// The same before an address without a scheme, which is over https; and
 	// not git@host:path, which ssh takes. No two ways to split it, so that a
 	// long text of colons takes no longer.
@@ -45,12 +46,14 @@ public record Address(String url, String host, String path,
 	// What only a token starts with.
 	private static final String MARKED =
 			"(?:ghp_|gho_|ghu_|github_pat_|glpat-)";
+	private static final Pattern MARKED_ANYWHERE =
+			Pattern.compile("(?i)" + MARKED);
 	// A token where ssh takes its user, which is git.
 	private static final Pattern SSH_USER = Pattern.compile(
 			"(?i)^\\s*(?:ssh://(?=" + MARKED + ")|(?=" + MARKED +
 					"[^/\\s@:]*@[^/:\\s]+:))([^/\\s@:]*)@");
 	private static final Pattern IN_QUERY = Pattern.compile(
-			"(?i)[?&](?:private_|access_)?token=([^&#\\s]*)");
+			"(?i)[?&#](?:[a-z]+_)?token=([^&#\\s]*)");
 	// Where a token is taken for one that stands alone, not a name.
 	private static final Pattern TOKEN = Pattern.compile(
 			MARKED + ".*|(?=.*\\d)[\\w-]{20,}");
@@ -61,6 +64,48 @@ public record Address(String url, String host, String path,
 		public String toString() {
 			return text;
 		}
+	}
+
+	/**
+	 * As {@link #takeOut}, for what grows letter by letter: a token in a
+	 * query may not be all there yet, so it waits for the whole address.
+	 */
+	static Taken takeOutTyped(String typed) {
+		Matcher query = IN_QUERY.matcher(typed);
+		return query.find() && query.end() == typed.length()
+				? new Taken(typed, null) : takeOut(typed);
+	}
+
+	/** The host of an address that has gone on past it, or null. */
+	static String hostTyped(String typed) {
+		int scheme = typed.indexOf("://");
+		return typed.indexOf('/', scheme < 0 ? 0 : scheme + 3) < 0
+				? null : originOf(typed, 0);
+	}
+
+	/**
+	 * What of an address may go to disk: nothing from where a token, or
+	 * the password before a host still to come, may stand.
+	 */
+	static String toSave(String typed) {
+		Matcher found = MARKED_ANYWHERE.matcher(typed);
+		if (found.find()) {
+			return typed.substring(0, found.start());
+		}
+		found = IN_QUERY.matcher(typed);
+		if (found.find()) {
+			return typed.substring(0, found.start(1));
+		}
+		int scheme = typed.indexOf("://");
+		int from = scheme < 0 ? 0 : scheme + 3;
+		String place = typed.substring(from).split("/", 2)[0];
+		if (TOKEN.matcher(place).matches()) {
+			return typed.substring(0, from);
+		}
+		int colon = place.indexOf(':');
+		return colon < 0 || place.contains("@") ||
+				place.substring(colon + 1).matches("\\d*")
+				? typed : typed.substring(0, from + colon + 1);
 	}
 
 	/** Take a name, password or token out of what was typed or pasted. */
@@ -283,8 +328,14 @@ public record Address(String url, String host, String path,
 
 	/** The folder git clone would make for what is typed so far. */
 	public static String folderOf(String typed) {
-		String text = bare(typed);
-		int cut = Math.max(text.lastIndexOf('/'), text.lastIndexOf(':'));
+		String text = bare(typed.split("[?#]", 2)[0]);
+		int cut = text.lastIndexOf('/');
+		int colon = text.lastIndexOf(':');
+		// Only git@host:path has its folder after a colon.
+		if (colon > cut && !typed.contains("://") &&
+				text.lastIndexOf('@', colon) >= 0) {
+			cut = colon;
+		}
 		// A host alone names no folder yet.
 		return cut < 0 ? "" : text.substring(cut + 1);
 	}

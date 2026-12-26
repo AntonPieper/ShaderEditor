@@ -530,6 +530,23 @@ public class SshTest {
 		assertFalse(new File(sky, ".git/refs").exists());
 	}
 
+	@Test
+	public void aFolderDeletedWhileTheKeyIsTriedDoesNotComeBack()
+			throws Exception {
+		File sky = known("sky.git", "sky");
+		change(sky, "b.frag", "star");
+		server.atPush = () -> {
+			Repo.delete(sky);
+			return null;
+		};
+		try {
+			Repo.push(sky, QUIET, null, null, true);
+		} catch (Repo.Failure e) {
+			// As may be: the folder is gone.
+		}
+		assertFalse(new File(sky, ".git/config").exists());
+	}
+
 	// A clone of what is served by that name, with both keys known.
 	private File known(String served, String name) throws Exception {
 		String url = server.url(served);

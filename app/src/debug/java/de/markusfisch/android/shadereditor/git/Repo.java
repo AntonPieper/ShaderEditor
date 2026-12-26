@@ -576,6 +576,10 @@ public final class Repo {
 	// has taken it, so that Cancel leaves everything as it was.
 	private static void keep(Repository repository, String key, String url)
 			throws IOException {
+		// Not for a folder that was deleted meanwhile: saving would make it.
+		if (!new File(repository.getDirectory(), Constants.HEAD).isFile()) {
+			return;
+		}
 		StoredConfig config = repository.getConfig();
 		config.setString(ConfigConstants.CONFIG_REMOTE_SECTION,
 				Constants.DEFAULT_REMOTE_NAME, key, url);
@@ -588,6 +592,16 @@ public final class Repo {
 			return Address.of(url).overSsh().url();
 		} catch (Address.Refused e) {
 			throw new IOException("no address for a key");
+		}
+	}
+
+	// Whether the app signs in for an address: where not, what it holds in
+	// the config stays there for JGit.
+	private static boolean overHttps(String url) {
+		try {
+			return !Address.of(url).ssh();
+		} catch (Address.Refused e) {
+			return false;
 		}
 	}
 
@@ -613,7 +627,7 @@ public final class Repo {
 					Address.Taken taken = Address.takeOut(urls[i]);
 					Login login = taken.login();
 					if (login == null || login.secret == null ||
-							Login.originOf(urls[i].trim()) == null) {
+							!overHttps(urls[i])) {
 						continue;
 					}
 					if (logins.of(login.origin) == null) {
