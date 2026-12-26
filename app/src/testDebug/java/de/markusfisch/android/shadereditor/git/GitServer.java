@@ -81,7 +81,9 @@ final class GitServer implements AutoCloseable {
 			while (!socket.isClosed()) {
 				try (Socket client = socket.accept()) {
 					answer(client);
-				} catch (IOException e) {
+				} catch (Throwable e) {
+					System.err.println("GITSERVER " + e);
+					e.printStackTrace();
 					// The client went away, or the server closed.
 				}
 			}
@@ -176,6 +178,8 @@ final class GitServer implements AutoCloseable {
 			gzip |= lower.startsWith("content-encoding:") &&
 					lower.contains("gzip");
 		}
+		System.err.println("GITSERVER " + request[0] + " " + request[1] +
+				" signed=" + (password != null));
 		byte[] body = chunked ? chunks(in) : in.readNBytes(length);
 		OutputStream out = client.getOutputStream();
 		String path = request[1].split("\\?")[0];

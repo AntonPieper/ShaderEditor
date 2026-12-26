@@ -126,7 +126,8 @@ android {
 				events(org.gradle.api.tasks.testing.logging.TestLogEvent.STARTED,
 					org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED,
 					org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED,
-					org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED)
+					org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED,
+					org.gradle.api.tasks.testing.logging.TestLogEvent.STANDARD_ERROR)
 				exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 			}
 			it.systemProperty("app.locales", appLocales.joinToString(","))
