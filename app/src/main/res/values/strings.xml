@@ -1428,6 +1428,58 @@
 	<string name="said_not_removed_now">%1$s cannot be removed: %2$s</string>
 	<string name="said_of_library_not_read">%1$s of the library cannot be read: %2$s</string>
 	<string name="said_case_clash">the library has %1$s under a name that differs only by case, which a phone cannot keep apart</string>
+	<string name="said_where_needs_300">where= needs #version 300 es in the first line of this file</string>
+	<string name="said_needs_gles">#version %1$s es needs OpenGL ES %2$s, but this device only has OpenGL ES %3$s</string>
+	<string name="said_no_compute">The app has no compute shaders, images or storage buffers</string>
+	<string name="said_no_multisample">The app has no multisample textures</string>
+	<string name="said_ftime_not_number">FTIME_PERIOD %1$s is not a number; the period is 3 seconds</string>
+	<string name="said_frame_highp">frame counts the runs of this pass, %1$s in each frame, and without highp it may be 16 bits and wrap after %2$s seconds; declare it uniform highp int frame;</string>
+	<string name="said_whole_backbuffer">This pass draws whole numbers, write: uniform highp usampler2D backbuffer;</string>
+	<string name="said_plain_backbuffer">This pass draws no whole numbers, write: uniform sampler2D backbuffer;</string>
+	<string name="said_output_location">%1$s is at location %2$s, and this device writes at most %3$s outputs a pass (locations 0 to %4$s)</string>
+	<string name="said_levels_es3">levels= needs OpenGL ES 3.0, and this device only has OpenGL ES 2.0, which draws into no level of a texture but the first</string>
+	<string name="said_where_es3">where= needs OpenGL ES 3.0, and this device only has OpenGL ES 2.0</string>
+	<string name="said_sound_of">%1$s %2$s</string>
+	<string name="said_sound_no_half">reads the %1$s as half-float textures (OES_texture_half_float), which this device does not have</string>
+	<string name="said_sound_no_filter">reads the %1$s with a linear filter, which needs OES_texture_half_float_linear; this device does not have it, read it with filter=nearest</string>
+	<string name="said_linear_input">%1$s reads %2$s, with a linear filter%3$s, read it with filter=nearest</string>
+	<string name="said_why_no_half_filter">, which needs OES_texture_half_float_linear; this device does not have it</string>
+	<string name="said_why_float">, which a 32-bit float target does not allow</string>
+	<string name="said_why_whole">, which whole numbers do not allow</string>
+	<string name="said_whole_target">%1$s, which draws whole numbers</string>
+	<string name="said_format_target">%1$s, a target in format=%2$s</string>
+	<string name="said_whole_start">An output of whole numbers starts as one of whole numbers too: initial= names a pass that draws them</string>
+	<string name="said_stretch_vec4">initial= stretches %1$s, linearly%2$s, start from a pass that writes a vec4</string>
+	<string name="said_stretch_rgba8">initial= stretches %1$s, linearly%2$s, start from a pass in format=rgba8</string>
+	<string name="said_present_linear">present=linear scales %1$s%2$s, use present=nearest</string>
+	<string name="said_whole_out_es3">An out variable of whole numbers needs OpenGL ES 3.0, which this device does not have</string>
+	<string name="said_format_tried">format=%1$s needs a device that draws into %2$s textures, which this device cannot do: it names %3$s, but drawing into a %2$s texture failed; use format=%4$s</string>
+	<string name="said_format_float">format=%1$s needs a device that draws into 32-bit float textures (EXT_color_buffer_float), which this device does not have; use format=%2$s</string>
+	<string name="said_format_float_es3">format=%1$s needs OpenGL ES 3.0 and a device that draws into 32-bit float textures (EXT_color_buffer_float), which this device does not have; use format=%2$s</string>
+	<string name="said_format_es3">format=%1$s needs OpenGL ES 3.0, which this device does not have; use format=%2$s</string>
+	<string name="said_format_half">format=%1$s needs a device that draws into half-float textures (EXT_color_buffer_half_float), which this device does not have; use format=%2$s</string>
+	<string name="said_format_half_or">format=%1$s needs a device that draws into half-float textures (EXT_color_buffer_half_float or EXT_color_buffer_float), which this device does not have; use format=%2$s</string>
+	<string name="said_format_half_textures">format=%1$s needs half-float textures (OES_texture_half_float), which this device does not have; use format=%2$s</string>
+	<string name="said_mipmap_float32">format=%1$s is read with filter=nearest only</string>
+	<string name="said_mipmap_half">OpenGL ES 2.0 makes mipmaps of format=%1$s only where half floats filter (OES_texture_half_float_linear), which this device does not</string>
+	<string name="said_mipmap_npot">OpenGL ES 2.0 makes mipmaps only of a size that is a power of two, and the target is %1$s</string>
+	<string name="said_no_mipmaps_input">%1$s reads %2$s with min=%3$s instead of mipmaps: %4$s</string>
+	<string name="said_previous_frame">the previous frame</string>
+	<string name="said_previous_frame_of">the previous frame of %1$s</string>
+	<string name="said_texture_units">The shader needs %1$s texture units, but this device has only %2$s</string>
+	<string name="said_target_not_drawn">Cannot draw into a target of %1$s in format=%2$s, %3$s</string>
+	<string name="said_target_no_mipmaps">Cannot make mipmaps of a target of %1$s in format=%2$s, %3$s; it is read with its base filter</string>
+	<string name="said_camera_no_mipmaps">Camera images have no mipmaps, remove mipmap=</string>
+	<string name="said_camera_only_clamp">Camera images can only be read with wrap=clamp, remove wrap=</string>
+	<string name="said_target_too_large">Target size %1$s is larger than %2$s, the largest texture this device supports</string>
+	<string name="said_levels_too_many">levels=%1$s does not fit a target of %2$s, which halves down to 1x1 in %3$s; write levels=%3$s or less</string>
+	<string name="said_render_too_large">Render size %1$s is larger than %2$s, the largest texture this device supports, lower the quality</string>
+	<string name="said_vertex_version">#version %1$s es is needed here, as in both files of a pass with a vertex shader</string>
+	<string name="said_camera_one">%1$s reads black, because only one camera can be open and the running shader reads %2$s</string>
+	<string name="said_steps_unread">steps=%1$s runs this pass %1$s times a frame, but it reads nothing of itself, so a run draws what the run before did; read self or remove steps=</string>
+	<string name="said_tiles_too_many">%1$s has %2$s pixels, and each is a tile here: at most %3$s, make it smaller with size= or scale=</string>
+	<string name="said_sound_mic">A sound cannot read micAmplitude: the microphone would hear it; read it in a pass of the picture</string>
+	<string name="said_sound_camera">A sound cannot read the camera, remove %1$s</string>
 	<string name="said_reason" translatable="false">%1$s</string>
 	<string name="describe">Describe</string>
 	<string name="description_change">Change the description</string>

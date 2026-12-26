@@ -20,6 +20,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Word;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
@@ -363,10 +364,8 @@ final class PlanPass {
 				!UniformWarnings.lacksHighp(source.code(), "frame")) {
 			return null;
 		}
-		return warning("frame", "frame counts the runs of this pass, " +
-				steps + " in each frame, and without highp it may be 16 " +
-				"bits and wrap after " + 32767 / (60 * steps) + " seconds; " +
-				"declare it uniform highp int frame;");
+		return warning("frame", Said.of(Said.Kind.FRAME_HIGHP, steps,
+				32767 / (60 * steps)));
 	}
 
 	// What GL reads in a backbuffer that is not of the kind of numbers the
@@ -379,11 +378,9 @@ final class PlanPass {
 					(whole ? sampler.type() != GLES30.GL_UNSIGNED_INT_SAMPLER_2D
 					: sampler.type() == GLES30.GL_UNSIGNED_INT_SAMPLER_2D ||
 					sampler.type() == GLES30.GL_INT_SAMPLER_2D)) {
-				return error(sampler.name(), whole
-						? "This pass draws whole numbers, write: uniform " +
-						"highp usampler2D backbuffer;"
-						: "This pass draws no whole numbers, write: " +
-						"uniform sampler2D backbuffer;");
+				return error(sampler.name(), Said.of(whole
+						? Said.Kind.WHOLE_BACKBUFFER
+						: Said.Kind.PLAIN_BACKBUFFER));
 			}
 		}
 		return null;
@@ -393,9 +390,9 @@ final class PlanPass {
 	// or in the pass's file where that is not to be found, as behind a
 	// #define.
 	@NonNull
-	ProjectDiagnostic error(@NonNull String name, @NonNull String message) {
+	ProjectDiagnostic error(@NonNull String name, @NonNull Said message) {
 		var code = source.code();
-		var at = UniformWarnings.locate(message,
+		var at = UniformWarnings.locate(message.english(),
 				UniformWarnings.declarationLine(code, name,
 						ShaderTree.read(code).offLines()),
 				source.sourceMap());
@@ -408,7 +405,7 @@ final class PlanPass {
 
 	// A warning at the declaration of the uniform name.
 	@NonNull
-	ProjectDiagnostic warning(@NonNull String name, @NonNull String message) {
+	ProjectDiagnostic warning(@NonNull String name, @NonNull Said message) {
 		return UniformWarnings.locate(message,
 				UniformWarnings.declarationLine(source.code(), name),
 				source.sourceMap());

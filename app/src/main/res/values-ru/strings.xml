@@ -1506,6 +1506,58 @@
 	<string name="said_not_removed_now">не удаётся удалить %1$s: %2$s</string>
 	<string name="said_of_library_not_read">не читается %1$s из библиотеки: %2$s</string>
 	<string name="said_case_clash">в библиотеке %1$s уже есть, но с другим регистром букв, а телефон их не различает</string>
+	<string name="said_where_needs_300">where= требует #version 300 es в первой строке этого файла</string>
+	<string name="said_needs_gles">#version %1$s es требует OpenGL ES %2$s, а на этом устройстве только OpenGL ES %3$s</string>
+	<string name="said_no_compute">В приложении нет вычислительных шейдеров, image-переменных и буферов хранения</string>
+	<string name="said_no_multisample">В приложении нет мультисэмпл-текстур</string>
+	<string name="said_ftime_not_number">FTIME_PERIOD %1$s не число; период равен 3 секундам</string>
+	<string name="said_frame_highp">frame считает запуски этого прохода, по %1$s в каждом кадре, и без highp может быть 16-битным и переполниться через %2$s с; объявите uniform highp int frame;</string>
+	<string name="said_whole_backbuffer">Этот проход рисует целые числа, напишите: uniform highp usampler2D backbuffer;</string>
+	<string name="said_plain_backbuffer">Этот проход не рисует целые числа, напишите: uniform sampler2D backbuffer;</string>
+	<string name="said_output_location">%1$s стоит на location %2$s, а это устройство пишет не больше %3$s выходов за проход (location от 0 до %4$s)</string>
+	<string name="said_levels_es3">levels= требует OpenGL ES 3.0, а на этом устройстве только OpenGL ES 2.0, который рисует лишь в первый уровень текстуры</string>
+	<string name="said_where_es3">where= требует OpenGL ES 3.0, а на этом устройстве только OpenGL ES 2.0</string>
+	<string name="said_sound_of">%1$s %2$s</string>
+	<string name="said_sound_no_half">читает %1$s как half-float-текстуры (OES_texture_half_float), которых нет на этом устройстве</string>
+	<string name="said_sound_no_filter">читает %1$s с линейным фильтром, для этого нужно OES_texture_half_float_linear; на этом устройстве его нет, читайте с filter=nearest</string>
+	<string name="said_linear_input">%1$s читает %2$s, с линейным фильтром%3$s, читайте с filter=nearest</string>
+	<string name="said_why_no_half_filter">, для этого нужно OES_texture_half_float_linear; на этом устройстве его нет</string>
+	<string name="said_why_float">, чего не позволяет цель 32-bit float</string>
+	<string name="said_why_whole">, чего не позволяют целые числа</string>
+	<string name="said_whole_target">%1$s, который рисует целые числа</string>
+	<string name="said_format_target">%1$s, цель в format=%2$s</string>
+	<string name="said_whole_start">Выход с целыми числами и начинается с целых чисел: initial= должен называть проход, который их рисует</string>
+	<string name="said_stretch_vec4">initial= растягивает %1$s, линейно%2$s, начните с прохода, который пишет vec4</string>
+	<string name="said_stretch_rgba8">initial= растягивает %1$s, линейно%2$s, начните с прохода в format=rgba8</string>
+	<string name="said_present_linear">present=linear масштабирует %1$s%2$s, используйте present=nearest</string>
+	<string name="said_whole_out_es3">out-переменная с целыми числами требует OpenGL ES 3.0, которого нет на этом устройстве</string>
+	<string name="said_format_tried">format=%1$s требует устройство, рисующее в текстуры %2$s, а это не может: оно заявляет %3$s, но рисование в текстуру %2$s не удалось; используйте format=%4$s</string>
+	<string name="said_format_float">format=%1$s требует устройство, рисующее в текстуры 32-bit float (EXT_color_buffer_float), а на этом его нет; используйте format=%2$s</string>
+	<string name="said_format_float_es3">format=%1$s требует OpenGL ES 3.0 и устройство, рисующее в текстуры 32-bit float (EXT_color_buffer_float), а на этом его нет; используйте format=%2$s</string>
+	<string name="said_format_es3">format=%1$s требует OpenGL ES 3.0, которого нет на этом устройстве; используйте format=%2$s</string>
+	<string name="said_format_half">format=%1$s требует устройство, рисующее в half-float-текстуры (EXT_color_buffer_half_float), а на этом его нет; используйте format=%2$s</string>
+	<string name="said_format_half_or">format=%1$s требует устройство, рисующее в half-float-текстуры (EXT_color_buffer_half_float или EXT_color_buffer_float), а на этом его нет; используйте format=%2$s</string>
+	<string name="said_format_half_textures">format=%1$s требует half-float-текстуры (OES_texture_half_float), которых нет на этом устройстве; используйте format=%2$s</string>
+	<string name="said_mipmap_float32">format=%1$s читается только с filter=nearest</string>
+	<string name="said_mipmap_half">OpenGL ES 2.0 строит mipmap-уровни для format=%1$s только там, где фильтруются half float (OES_texture_half_float_linear), а это устройство так не умеет</string>
+	<string name="said_mipmap_npot">OpenGL ES 2.0 строит mipmap-уровни только для размеров степени двойки, а цель имеет размер %1$s</string>
+	<string name="said_no_mipmaps_input">%1$s читает %2$s с min=%3$s вместо mipmap: %4$s</string>
+	<string name="said_previous_frame">предыдущий кадр</string>
+	<string name="said_previous_frame_of">предыдущий кадр %1$s</string>
+	<string name="said_texture_units">Шейдеру нужно %1$s текстурных блоков, а на этом устройстве их только %2$s</string>
+	<string name="said_target_not_drawn">Нельзя рисовать в цель %1$s в format=%2$s, %3$s</string>
+	<string name="said_target_no_mipmaps">Нельзя построить mipmap для цели %1$s в format=%2$s, %3$s; она читается с базовым фильтром</string>
+	<string name="said_camera_no_mipmaps">У изображений камеры нет mipmap, уберите mipmap=</string>
+	<string name="said_camera_only_clamp">Изображения камеры читаются только с wrap=clamp, уберите wrap=</string>
+	<string name="said_target_too_large">Размер цели %1$s больше %2$s, наибольшей текстуры этого устройства</string>
+	<string name="said_levels_too_many">levels=%1$s не подходит для цели %2$s, которая уменьшается вдвое до 1x1 за %3$s уровней; напишите levels=%3$s или меньше</string>
+	<string name="said_render_too_large">Размер рендера %1$s больше %2$s, наибольшей текстуры этого устройства, уменьшите качество</string>
+	<string name="said_vertex_version">Здесь нужен #version %1$s es, как в обоих файлах прохода с вершинным шейдером</string>
+	<string name="said_camera_one">%1$s читается как чёрный: открыта может быть только одна камера, а запущенный шейдер читает %2$s</string>
+	<string name="said_steps_unread">steps=%1$s запускает этот проход %1$s раз за кадр, но он ничего не читает из себя, так что каждый запуск рисует то же, что предыдущий; читайте self или уберите steps=</string>
+	<string name="said_tiles_too_many">В %1$s %2$s пикселей, и здесь каждый из них плитка: не больше %3$s, уменьшите через size= или scale=</string>
+	<string name="said_sound_mic">Звук не может читать micAmplitude: микрофон услышал бы его; читайте в проходе изображения</string>
+	<string name="said_sound_camera">Звук не может читать камеру, уберите %1$s</string>
 	<string name="describe">Описать</string>
 	<string name="description_change">Изменить описание</string>
 	<string name="description_hint">Что делает этот шейдер?</string>

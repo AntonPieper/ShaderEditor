@@ -24,6 +24,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Word;
 
 // What each active sampler of a pass reads, decided once after linking
@@ -380,7 +381,7 @@ final class PlanBindings {
 	// why[pass] says why its target has no mipmaps, null where it has them;
 	// an input that reads it with them reads its base filter instead.
 	@NonNull
-	List<ProjectDiagnostic> checkMipmaps(@NonNull String[][] why) {
+	List<ProjectDiagnostic> checkMipmaps(@NonNull Said[][] why) {
 		var warnings = new ArrayList<ProjectDiagnostic>();
 		for (var binding : passes) {
 			var input = binding.input();
@@ -390,11 +391,10 @@ final class PlanBindings {
 					why[binding.pass()][binding.location()] != null) {
 				warnings.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.WARNING,
-						input.uniform() + " reads " + read(binding) +
-								" with min=" + sampling.min().name()
-								.toLowerCase(Locale.ROOT) +
-								" instead of mipmaps: " +
-								why[binding.pass()][binding.location()],
+						Said.of(Said.Kind.NO_MIPMAPS_INPUT, input.uniform(),
+								readSaid(binding), sampling.min().name()
+								.toLowerCase(Locale.ROOT),
+								why[binding.pass()][binding.location()]),
 						input.file(), input.line()));
 			}
 		}
@@ -501,6 +501,18 @@ final class PlanBindings {
 		return binding.frame() == Frame.PREVIOUS
 				? "the previous frame of " + binding.file()
 				: binding.file().toString();
+	}
+
+	// As read(), for the reader's words.
+	@NonNull
+	private static Said readSaid(@NonNull PassBinding binding) {
+		if (readsOwnHistory(binding)) {
+			return Said.of(Said.Kind.PREVIOUS_FRAME);
+		}
+		return binding.frame() == Frame.PREVIOUS
+				? Said.of(Said.Kind.PREVIOUS_FRAME_OF,
+						binding.file().toString())
+				: Said.reason(binding.file().toString());
 	}
 
 	// An input is in the file of its pass.

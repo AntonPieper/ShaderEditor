@@ -193,23 +193,29 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_UTF8("%1$s is not UTF-8 text"),
 		// Why the library was not changed, moved into or unpacked into.
 		NOTE_NOT_WRITTEN("the note of the move cannot be written"),
-		TOO_LARGE_TEXT("it is larger than %1$s MiB, the most text a file may hold"),
-		NOTE_NOT_READ("the note of what was moved before cannot be read, so nothing is moved"),
+		TOO_LARGE_TEXT("it is larger than %1$s MiB, the most text a file " +
+				"may hold"),
+		NOTE_NOT_READ("the note of what was moved before cannot be read, so " +
+				"nothing is moved"),
 		DATABASE_NOT_READ("the database cannot be read: %1$s"),
 		LIBRARY_NOT_LISTED_SAYS("the library cannot be listed: %1$s"),
 		NOT_READABLE("it cannot be read: %1$s"),
 		GONE_FROM_DATABASE("it is gone from the database"),
 		NO_TEXT("it has no text"),
-		TEXTURE_GONE_FROM_LIBRARY("The library texture \"%1$s\" is gone from the library"),
+		TEXTURE_GONE_FROM_LIBRARY("The library texture \"%1$s\" is gone from " +
+				"the library"),
 		NOT_WRITTEN("%1$s cannot be written: %2$s"),
-		OTHER_FILE_MOVE("%1$s is another file than the one this shader reads; rename it, then the shader is moved at the next start"),
+		OTHER_FILE_MOVE("%1$s is another file than the one this shader " +
+				"reads; rename it, then the shader is moved at the next start"),
 		NOT_A_FILE_NAME("%1$s is not a file name"),
-		OTHER_SHADER("%1$s is another file than this shader; it is moved as %2$s at the next start"),
+		OTHER_SHADER("%1$s is another file than this shader; it is moved as " +
+				"%2$s at the next start"),
 		PICTURE_OF_NOT_KEPT("the picture of %1$s cannot be kept"),
 		SETTINGS_OF_NOT_KEPT("the settings of %1$s cannot be kept"),
 		SETTINGS_NOT_READ("the settings of the library cannot be read"),
 		SETTINGS_NOT_WRITTEN("the settings of the library cannot be written"),
-		TEMPLATE_NOT_ROOT("the shader new ones are copied from must be in the library itself, not in a folder of it"),
+		TEMPLATE_NOT_ROOT("the shader new ones are copied from must be in " +
+				"the library itself, not in a folder of it"),
 		LOOKS_NOT_KEPT("the quality or the picture of %1$s could not be kept"),
 		PICTURE_OF_LOST("the picture of %1$s could not be kept"),
 		QUALITY_OF_LOST("the quality of %1$s could not be kept"),
@@ -219,8 +225,10 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_REMOVED("%1$s could not be removed"),
 		NO_UNUSED_NAME("no unused name was found for %1$s"),
 		TEXTURE_GONE("the texture \"%1$s\" is gone"),
-		OTHER_FILE_READ("%1$s is another file than the one this shader reads; rename it and try again"),
-		TEMPLATE_NOT_READ("%1$s, which new shaders are copied from, cannot be read: %2$s"),
+		OTHER_FILE_READ("%1$s is another file than the one this shader " +
+				"reads; rename it and try again"),
+		TEMPLATE_NOT_READ("%1$s, which new shaders are copied from, cannot " +
+				"be read: %2$s"),
 		NO_SHADER("there is no shader in it"),
 		TARGET_NOT_LISTED("the folder it goes into cannot be listed"),
 		NO_ROOM_TO_UNPACK("there is no room to unpack it"),
@@ -228,12 +236,130 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_REMOVED_SAYS("%1$s could not be removed: %2$s"),
 		NOT_ZIP_SAYS("it cannot be read as a zip file%1$s"),
 		NOT_A_ZIP("it is not a zip file, or it is empty"),
-		CUT_OFF("it is cut off or damaged: its end does not list the %1$s entries that were read"),
+		CUT_OFF("it is cut off or damaged: its end does not list the %1$s " +
+				"entries that were read"),
 		HOLDS_NO_FILES("it holds no files"),
 		PART_TOO_LARGE("%1$s is too large"),
 		NOT_REMOVED_NOW("%1$s cannot be removed: %2$s"),
 		OF_LIBRARY_NOT_READ("%1$s of the library cannot be read: %2$s"),
-		CASE_CLASH("the library has %1$s under a name that differs only by case, which a phone cannot keep apart"),
+		CASE_CLASH("the library has %1$s under a name that differs only by " +
+				"case, which a phone cannot keep apart"),
+		WHERE_NEEDS_300("where= needs #version 300 es in the first line " +
+				"of this " +
+				"file"),
+		NEEDS_GLES("#version %1$s es needs OpenGL ES %2$s, but this device " +
+				"only has OpenGL ES %3$s"),
+		NO_COMPUTE("The app has no compute shaders, images or storage buffers"),
+		NO_MULTISAMPLE("The app has no multisample textures"),
+		FTIME_NOT_NUMBER("FTIME_PERIOD %1$s is not a number; the period is 3 " +
+				"seconds"),
+		FRAME_HIGHP("frame counts the runs of this pass, %1$s in each frame, " +
+				"and without highp it may be 16 bits and wrap after %2$s " +
+				"seconds; declare it uniform highp int frame;"),
+		WHOLE_BACKBUFFER("This pass draws whole numbers, write: " +
+				"uniform highp " +
+				"usampler2D backbuffer;"),
+		PLAIN_BACKBUFFER("This pass draws no whole numbers, write: uniform " +
+				"sampler2D backbuffer;"),
+		OUTPUT_LOCATION("%1$s is at location %2$s, and this device writes at " +
+				"most %3$s outputs a pass (locations 0 to %4$s)"),
+		LEVELS_ES3("levels= needs OpenGL ES 3.0, and this device only has " +
+				"OpenGL ES 2.0, which draws into no level of a texture " +
+				"but the first"),
+		WHERE_ES3("where= needs OpenGL ES 3.0, and this device only has " +
+				"OpenGL ES 2.0"),
+		SOUND_OF("%1$s %2$s"),
+		SOUND_NO_HALF("reads the %1$s as half-float textures " +
+				"(OES_texture_half_float), which this device does not " +
+				"have"),
+		SOUND_NO_FILTER("reads the %1$s with a linear filter, which needs " +
+				"OES_texture_half_float_linear; this device does not " +
+				"have it, read it with filter=nearest"),
+		LINEAR_INPUT("%1$s reads %2$s, with a linear filter%3$s, read " +
+				"it with " +
+				"filter=nearest"),
+		WHY_NO_HALF_FILTER(", which needs " +
+				"OES_texture_half_float_linear; this " +
+				"device does not have it"),
+		WHY_FLOAT(", which a 32-bit float target does not allow"),
+		WHY_WHOLE(", which whole numbers do not allow"),
+		WHOLE_TARGET("%1$s, which draws whole numbers"),
+		FORMAT_TARGET("%1$s, a target in format=%2$s"),
+		WHOLE_START("An output of whole numbers starts as one of whole " +
+				"numbers too: initial= names a pass that draws them"),
+		STRETCH_VEC4("initial= stretches %1$s, linearly%2$s, start from a " +
+				"pass that writes a vec4"),
+		STRETCH_RGBA8("initial= stretches %1$s, linearly%2$s, start from a " +
+				"pass in format=rgba8"),
+		PRESENT_LINEAR("present=linear scales %1$s%2$s, use present=nearest"),
+		WHOLE_OUT_ES3("An out variable of whole numbers needs OpenGL ES 3.0, " +
+				"which this device does not have"),
+		FORMAT_TRIED("format=%1$s needs a device that draws into %2$s " +
+				"textures, which this device cannot do: it names %3$s, " +
+				"but drawing into a %2$s texture failed; use format=%4$s"),
+		FORMAT_FLOAT("format=%1$s needs a device that draws into " +
+				"32-bit float " +
+				"textures (EXT_color_buffer_float), which this device " +
+				"does not have; use format=%2$s"),
+		FORMAT_FLOAT_ES3("format=%1$s needs OpenGL ES 3.0 and a device " +
+				"that draws " +
+				"into 32-bit float textures (EXT_color_buffer_float), " +
+				"which this device does not have; use format=%2$s"),
+		FORMAT_ES3("format=%1$s needs OpenGL ES 3.0, which this device does " +
+				"not have; use format=%2$s"),
+		FORMAT_HALF("format=%1$s needs a device that draws into half-float " +
+				"textures (EXT_color_buffer_half_float), which this " +
+				"device does not have; use format=%2$s"),
+		FORMAT_HALF_OR("format=%1$s needs a device that draws into " +
+				"half-float " +
+				"textures (EXT_color_buffer_half_float or " +
+				"EXT_color_buffer_float), which this device does not " +
+				"have; use format=%2$s"),
+		FORMAT_HALF_TEXTURES("format=%1$s needs half-float textures " +
+				"(OES_texture_half_float), which this device does not " +
+				"have; use format=%2$s"),
+		MIPMAP_FLOAT32("format=%1$s is read with filter=nearest only"),
+		MIPMAP_HALF("OpenGL ES 2.0 makes mipmaps of format=%1$s only where " +
+				"half floats filter (OES_texture_half_float_linear), " +
+				"which this device does not"),
+		MIPMAP_NPOT("OpenGL ES 2.0 makes mipmaps only of a size that is a " +
+				"power of two, and the target is %1$s"),
+		NO_MIPMAPS_INPUT("%1$s reads %2$s with min=%3$s instead of " +
+				"mipmaps: %4$s"),
+		PREVIOUS_FRAME("the previous frame"),
+		PREVIOUS_FRAME_OF("the previous frame of %1$s"),
+		TEXTURE_UNITS("The shader needs %1$s texture units, but this device " +
+				"has only %2$s"),
+		TARGET_NOT_DRAWN("Cannot draw into a target of %1$s in " +
+				"format=%2$s, %3$s"),
+		TARGET_NO_MIPMAPS("Cannot make mipmaps of a target of %1$s in " +
+				"format=%2$s, " +
+				"%3$s; it is read with its base filter"),
+		CAMERA_NO_MIPMAPS("Camera images have no mipmaps, remove mipmap="),
+		CAMERA_ONLY_CLAMP("Camera images can only be read with " +
+				"wrap=clamp, remove " +
+				"wrap="),
+		TARGET_TOO_LARGE("Target size %1$s is larger than %2$s, the largest " +
+				"texture this device supports"),
+		LEVELS_TOO_MANY("levels=%1$s does not fit a target of %2$s, " +
+				"which halves " +
+				"down to 1x1 in %3$s; write levels=%3$s or less"),
+		RENDER_TOO_LARGE("Render size %1$s is larger than %2$s, the largest " +
+				"texture this device supports, lower the quality"),
+		VERTEX_VERSION("#version %1$s es is needed here, as in both " +
+				"files of a " +
+				"pass with a vertex shader"),
+		CAMERA_ONE("%1$s reads black, because only one camera can be open " +
+				"and the running shader reads %2$s"),
+		STEPS_UNREAD("steps=%1$s runs this pass %1$s times a frame, but it " +
+				"reads nothing of itself, so a run draws what the run " +
+				"before did; read self or remove steps="),
+		TILES_TOO_MANY("%1$s has %2$s pixels, and each is a tile here: " +
+				"at most " +
+				"%3$s, make it smaller with size= or scale="),
+		SOUND_MIC("A sound cannot read micAmplitude: the microphone would " +
+				"hear it; read it in a pass of the picture"),
+		SOUND_CAMERA("A sound cannot read the camera, remove %1$s"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 

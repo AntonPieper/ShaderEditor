@@ -32,7 +32,7 @@ public class SaidWordsTest {
 			RuntimeEnvironment.setQualifiers(language);
 			for (var kind : Said.Kind.values()) {
 				if (kind == Said.Kind.REASON || kind == Said.Kind.NAMED ||
-						kind == Said.Kind.ALSO) {
+						kind == Said.Kind.ALSO || kind == Said.Kind.SOUND_OF) {
 					// Passed on as they are, or only punctuation.
 					continue;
 				}
