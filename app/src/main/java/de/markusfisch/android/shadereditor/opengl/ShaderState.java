@@ -79,6 +79,12 @@ public final class ShaderState {
 	@Nullable
 	private volatile List<Past> pasts;
 
+	// Of one taken of a shader that keeps: its Keep and which state of it
+	// this was drawn in (Keep.turn()). Neither is in a file.
+	@Nullable
+	private Keep keeper;
+	private int turn;
+
 	ShaderState(
 			@Nullable Object world,
 			@Nullable PlanShader shader,
@@ -111,7 +117,19 @@ public final class ShaderState {
 		var state = new ShaderState(world, shader, all, clocks, clock, sample,
 				savedFrom);
 		state.ofCamera = ofCamera;
+		state.drawnIn(keeper, turn);
 		return state;
+	}
+
+	void drawnIn(@Nullable Keep keeper, int turn) {
+		this.keeper = keeper;
+		this.turn = turn;
+	}
+
+	// Whether another state runs than it is of, which it must not be put
+	// into.
+	boolean isOfAnotherState() {
+		return keeper != null && turn != keeper.turn();
 	}
 
 	// Its files named as entry, the file that ran, sees them, so that it

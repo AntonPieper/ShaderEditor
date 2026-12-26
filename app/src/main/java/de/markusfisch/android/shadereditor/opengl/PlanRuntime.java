@@ -176,6 +176,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private Set<String> toLoad = Set.of();
 	// Its files have the names of then: Keep.now().
 	private int era;
+	// Of what its textures hold: Keep.turn().
+	private int stateTurn;
 	// By pass, until its first frame: whether its target came with what is
 	// kept in it.
 	@NonNull
@@ -383,12 +385,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 	void setKeep(@NonNull Keep keep, @Nullable PlanRuntime before) {
 		this.keep = keep;
 		era = keep.era();
+		stateTurn = keep.turn();
 		toLoad = keptNames();
 		if (toLoad.isEmpty()) {
 			this.keep = null;
 			return;
 		}
-		if (before != null && before.keep == keep && before.hasTargets()) {
+		if (before != null && before.keep == keep && before.stateTurn == stateTurn &&
+				before.hasTargets()) {
 			toLoad.removeAll(before.keptNames());
 		}
 		keep.need();
@@ -402,6 +406,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Nullable
 	Keep keep() {
 		return keep;
+	}
+
+	int stateTurn() {
+		return stateTurn;
+	}
+
+	// Whether another state is to run than the one its textures are of.
+	boolean isOfAnotherState() {
+		return keep != null && stateTurn != keep.turn();
 	}
 
 	// The outputs of pass that are kept, as bits.
@@ -543,6 +556,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull RenderPlan.Size[] sizes, @NonNull int[] mipmaps) {
 		var shared = new PassTarget[targets.length];
 		for (int i = 0; keep != null && keep == from.keep &&
+				from.stateTurn == stateTurn &&
 				i < shared.length; ++i) {
 			if (keeps(i) == 0 || !isWhollyKept(i)) {
 				continue;
@@ -1805,6 +1819,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread. Clears the histories and draws the first frames again
 	// with the next frame.
 	void restart() {
+		if (keep != null) {
+			stateTurn = keep.turn();
+		}
 		if (madeSizes != null) {
 			reset = true;
 			Arrays.fill(goesOn, false);

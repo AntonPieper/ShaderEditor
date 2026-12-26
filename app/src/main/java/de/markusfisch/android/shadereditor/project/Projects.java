@@ -655,10 +655,15 @@ public final class Projects {
 					if (failed == null) {
 						QUEUE.execute(() -> {
 							ProjectPath runs = places.get(entry);
-							Said unkept = guarded(() -> library.keepLooks(
+							Said lost = keepStates(moment.project().id(),
+									entry, library, runs,
+									file -> places.containsKey(file)
+											? places.get(file) : file);
+							Said unlooked = guarded(() -> library.keepLooks(
 									runs, looks.quality(),
 									looks.frameRateLimit()),
 									Projects::said);
+							Said unkept = unlooked != null ? unlooked : lost;
 							main.post(() -> done.done(new Library.Copied(runs,
 									places.containsKey(shown)
 											? places.get(shown) : shown,
@@ -772,10 +777,17 @@ public final class Projects {
 									problem -> new Library.Created(null,
 											problem));
 					ProjectPath runs = made.path();
-					Said unkept = runs == null ? made.problem() : guarded(
+					Said lost = runs == null ? null : keepStates(
+							moment.project().id(), entry, library, runs,
+							file -> ProjectPath.parse(runs.toString().substring(
+									0, runs.toString().length() -
+											entry.toString().length()) + file)
+									.value());
+					Said unlooked = runs == null ? made.problem() : guarded(
 							() -> library.keepLooks(runs, looks.quality(),
 									looks.frameRateLimit()),
 							Projects::said);
+					Said unkept = unlooked != null ? unlooked : lost;
 					ProjectPath copy = runs == null ? null : ProjectPath.parse(
 							runs.toString().substring(0, runs.toString()
 									.length() - entry.toString().length()) +
@@ -786,6 +798,24 @@ public final class Projects {
 				}));
 			});
 		});
+	}
+
+	// The copy at runs in library goes on with what entry of the project of
+	// id keeps. Returns why not, or null.
+	private Said keepStates(String id, ProjectPath entry, Library library,
+			ProjectPath runs, KeptStore.Places at) {
+		KeptStore from = kept(id);
+		if (from == null) {
+			return null;
+		}
+		PictureStore store = library.store();
+		KeptStore to = new KeptStore(store.folder(), store);
+		try {
+			from.copyRunning(from.open(entry), to, to.open(runs), at);
+			return null;
+		} catch (IOException e) {
+			return StoreProblem.said(e);
+		}
 	}
 
 	// Of a ZIP all of it, of a folder what entry reads.
