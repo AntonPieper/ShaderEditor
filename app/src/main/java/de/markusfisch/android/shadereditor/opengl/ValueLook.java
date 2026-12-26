@@ -39,6 +39,9 @@ final class ValueLook {
 	private final boolean stage;
 	@Nullable
 	private final Draw draw;
+	// What the engine fills of the pass as it is drawn.
+	@NonNull
+	private final List<UniformDef> table;
 	@Nullable
 	private PlanPass program;
 	private String expression = "";
@@ -144,13 +147,14 @@ final class ValueLook {
 
 	// at: where the pixel lies in a fragment shader's picture.
 	ValueLook(@NonNull GlDevice device, @NonNull RenderPlan plan,
-			@NonNull Spot spot, @NonNull ValueAsk ask,
+			@NonNull Spot spot, @NonNull List<UniformDef> table, @NonNull ValueAsk ask,
 			@NonNull List<Tuning> tunings, @NonNull float[] at, int chosen) {
 		this.device = device;
 		this.ask = ask;
 		this.at = at;
 		this.chosen = chosen;
 		pass = spot.pass;
+		this.table = table;
 		stage = spot.vertex;
 		draw = plan.passes().get(pass).draw();
 		if (spot.probe == null || !(stage ? linkVertex(plan, spot)
@@ -174,7 +178,8 @@ final class ValueLook {
 		if (linked == null) {
 			return false;
 		}
-		program = PlanPass.capture(device, plan, pass, linked, source);
+		program = PlanPass.capture(device, plan, pass, table, linked,
+				source);
 		if (program.createSamplers() != null) {
 			return false;
 		}
@@ -197,7 +202,8 @@ final class ValueLook {
 		if (linked == null) {
 			return false;
 		}
-		program = PlanPass.capture(device, plan, pass, linked, source);
+		program = PlanPass.capture(device, plan, pass, table, linked,
+				source);
 		if (program.createSamplers() != null) {
 			return false;
 		}
@@ -260,7 +266,14 @@ final class ValueLook {
 			return;
 		}
 		capturedAt = now;
-		builtins.write(frame, device, program);
+		if (!builtins.write(frame, device, program)) {
+			// The compiler dropped from the pass what this name is made of,
+			// so nothing provides it.
+			release();
+			facts = ValueFacts.none(ask);
+			unread = true;
+			return;
+		}
 		program.bind(textures, camera, sounds, outputs);
 		if (stage) {
 			device.capture(buffer, Math.min(records, draw.vertices()),

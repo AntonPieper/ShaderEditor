@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
@@ -7,12 +10,14 @@ import org.junit.Test;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.tree.ValueProbe;
 
-public class ValueLookTest {
+public class ValueLookTest extends StateFixture {
 	// Records of se_bits and se_kind: two floats each, kind 0 unreached.
 	private static ByteBuffer records(float[]... values) {
 		var data = ByteBuffer.allocate(values.length * 20)
@@ -59,5 +64,66 @@ public class ValueLookTest {
 		assertArrayEquals(new double[]{1}, facts.low(), 0);
 		assertEquals(ValueFacts.Status.NOT_REACHED,
 				read(0, null, null).status());
+	}
+
+	// The value of a in a vertex shader that reads declared, as the driver
+	// drops the uniform dropped from the pass.
+	private ValueFacts ask(String dropped, String declared, String value) {
+		device.droppedUniform = dropped;
+		device.captured = new float[]{2f, 0f, 0f, 0f,
+				Float.intBitsToFloat(256 + 1)};
+		show(prepare("main.frag", lines("#version 300 es",
+						"precision highp float;", "out vec4 color;",
+						"void main() { color = vec4(1.0); }"),
+				"main.vert", lines("#version 300 es",
+						"#pragma se draw points vertices=1 copies=1 blend=mix",
+						declared, "void main() {",
+						"	float a = " + value + ";",
+						"	gl_Position = vec4(0.0);", "}")), 1);
+		var told = new ArrayList<ValueFacts>();
+		int line = 4 + declared.split("\n").length - 1;
+		engine.askValue(new ValueAsk(path("main.vert"), line, "	float ",
+				"a"), told::add);
+		frame();
+		assertEquals(1, told.size());
+		return told.get(0);
+	}
+
+	@Test
+	public void theListsOfThePassAreThoseItWasDrawnWith() {
+		String lists = lines("#pragma se input touches",
+				"uniform vec4 fingers[8];", "uniform int fingersCount;")
+				.trim();
+		var facts = ask("", lists, "fingers[0].x + float(fingersCount)");
+		assertEquals(ValueFacts.Status.VALUE, facts.status());
+		var values = new float[Touch.AXES.size()];
+		values[0] = 3f;
+		values[1] = 1f;
+		engine.pointer(new Touch(Touch.DOWN, new float[]{3f, 1f, 1f}, 1, null,
+				List.of(new Touch.Place(0, Touch.COMES, now, values))));
+		now += SECOND;
+		frame();
+		assertEquals(1f, device.captureUniforms.get("fingersCount")[0], 0f);
+		assertEquals(3f, device.captureUniforms.get("fingers")[0], 0f);
+	}
+
+	@Test
+	public void theTimeThatOnlyTheProbeReadsIsThere() {
+		assertEquals(ValueFacts.Status.VALUE,
+				ask("time", "uniform float time;", "time").status());
+	}
+
+	@Test
+	public void aSensorThatOnlyTheProbeReadsGivesNoValue() {
+		assertEquals(ValueFacts.Status.NONE,
+				ask("gravity", "uniform vec3 gravity;", "gravity.x").status());
+	}
+
+	@Test
+	public void aListThatOnlyTheProbeReadsGivesNoValue() {
+		String list = lines("#pragma se input touches",
+				"uniform vec4 fingers[8];").trim();
+		assertEquals(ValueFacts.Status.NONE,
+				ask("fingers", list, "fingers[0].x").status());
 	}
 }
