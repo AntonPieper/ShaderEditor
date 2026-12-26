@@ -276,7 +276,8 @@ public final class Projects {
 	 * or null. {@link #discard} it in the end.
 	 */
 	public Unzip unzip(Uri uri, String name, String untitled,
-			Callback<String> named, Callback<Said> done) {
+			Callback<String> named, Callback<Boolean> peeked,
+			Callback<Said> done) {
 		File folder = new File(context.getCacheDir(), "unzip");
 		String own = Process.myPid() + "-";
 		Unzip zip = new Unzip(new File(folder, own + unzips++));
@@ -293,6 +294,8 @@ public final class Projects {
 				if (told != null) {
 					main.post(() -> named.done(told));
 				}
+				boolean state = carriesState(context.getContentResolver(), uri);
+				main.post(() -> peeked.done(state));
 				Said refusal = refusal(context.getContentResolver(), uri);
 				if (refusal != null) {
 					return refusal;
@@ -313,6 +316,43 @@ public final class Projects {
 			main.post(() -> done.done(problem));
 		});
 		return zip;
+	}
+
+	// Whether the ZIP at uri says that it carries a state. Off the main
+	// thread.
+	private static boolean carriesState(ContentResolver resolver, Uri uri) {
+		try (ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r");
+				FileInputStream in = file != null
+						? new FileInputStream(file.getFileDescriptor())
+						: null) {
+			return in != null && Unzip.carriesState(in.getChannel());
+		} catch (IOException | RuntimeException e) {
+			return false;
+		}
+	}
+
+	/** Where a shared state went: entry runs in the folder key. */
+	public record Arrival(String key, ProjectPath entry,
+			Map<String, KeptStore.Value> values, boolean added,
+			Said problem) {
+	}
+
+	/**
+	 * Find the shader the state of zip, once it was read, belongs to, or add
+	 * it to the library. library is the key of that.
+	 */
+	public void arrive(Unzip zip, String library, Callback<Arrival> done) {
+		QUEUE.execute(() -> {
+			StateArrival.Place place = guarded(() -> StateArrival.place(
+					zip.archive(), library(),
+					examplesId != null ? AssetProjectFiles.of(
+							context.getAssets(), EXAMPLES) : null),
+					problem -> new StateArrival.Place(false, null, null,
+							false, Said.reason(problem)));
+			String key = place.examples() ? examplesId : library;
+			main.post(() -> done.done(new Arrival(key, place.entry(),
+					place.values(), place.added(), place.problem())));
+		});
 	}
 
 	// What is known of a ZIP before it is unpacked, see Unzip.refusal. A

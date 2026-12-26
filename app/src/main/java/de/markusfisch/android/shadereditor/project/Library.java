@@ -319,24 +319,28 @@ public final class Library {
 		}
 		// One left by a process that died.
 		remove(staging);
-		DirectoryProjectFiles files = files();
-		File folder = folder();
 		try {
 			LibraryImport.Archive archive = LibraryImport.read(in, staging);
 			if (!Unzip.isOurs(archive)) {
 				return Imported.refused(Unzip.NO_SHADER);
 			}
-			LibraryMerge.Result merged = LibraryMerge.place(files, archive,
-					settings(), (path, time) -> new File(folder,
-							path.toString()).setLastModified(time));
-			return new Imported(merged.shaders(), merged.files(),
-					merged.there(), merged.renamed(), merged.kept(),
-					archive.hidden(), merged.unkept(), merged.problem());
+			return add(archive);
 		} catch (LibraryArchive.Refused e) {
 			return Imported.refused(e.said());
 		} finally {
 			remove(staging);
 		}
+	}
+
+	// A checked archive, added to the library, see LibraryMerge.
+	Imported add(LibraryImport.Archive archive) {
+		File folder = folder();
+		LibraryMerge.Result merged = LibraryMerge.place(files(), archive,
+				settings(), (path, time) -> new File(folder,
+						path.toString()).setLastModified(time));
+		return new Imported(merged.shaders(), merged.files(), merged.there(),
+				merged.renamed(), merged.kept(), archive.hidden(),
+				merged.unkept(), merged.problem());
 	}
 
 	// With everything in it.

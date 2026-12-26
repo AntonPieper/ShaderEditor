@@ -18,6 +18,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -396,7 +397,64 @@ public class ShaderView extends GLSurfaceView {
 				(event.getFlags() & MotionEvent.FLAG_CANCELED) == 0;
 		return new Touch(event.getActionMasked(), pointers, count,
 				!told ? null : new float[]{event.getX(lifted),
-						event.getY(lifted), event.getTouchMajor(lifted)});
+						event.getY(lifted), event.getTouchMajor(lifted)},
+				places(event));
+	}
+
+	// Android's axes in the order of Touch.AXES.
+	private static final int[] AXES = {MotionEvent.AXIS_X,
+			MotionEvent.AXIS_Y, MotionEvent.AXIS_PRESSURE,
+			MotionEvent.AXIS_SIZE, MotionEvent.AXIS_TOUCH_MAJOR,
+			MotionEvent.AXIS_TOUCH_MINOR, MotionEvent.AXIS_TOOL_MAJOR,
+			MotionEvent.AXIS_TOOL_MINOR, MotionEvent.AXIS_ORIENTATION,
+			MotionEvent.AXIS_TILT, MotionEvent.AXIS_DISTANCE};
+
+	// What each finger did, the places Android held back since the event
+	// before too.
+	@NonNull
+	private static List<Touch.Place> places(@NonNull MotionEvent event) {
+		var places = new ArrayList<Touch.Place>();
+		int action = event.getActionMasked();
+		int at = event.getActionIndex();
+		switch (action) {
+			case MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+					places.add(place(event, at, -1, Touch.COMES));
+			case MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
+					places.add(place(event, at, -1,
+							(event.getFlags() & MotionEvent.FLAG_CANCELED) != 0
+									? Touch.GONE : Touch.GOES));
+			case MotionEvent.ACTION_CANCEL -> {
+				for (int i = 0; i < event.getPointerCount(); ++i) {
+					places.add(place(event, i, -1, Touch.GONE));
+				}
+			}
+			case MotionEvent.ACTION_MOVE -> {
+				for (int h = 0; h <= event.getHistorySize(); ++h) {
+					int past = h < event.getHistorySize() ? h : -1;
+					for (int i = 0; i < event.getPointerCount(); ++i) {
+						places.add(place(event, i, past, Touch.THERE));
+					}
+				}
+			}
+			default -> {
+			}
+		}
+		return places;
+	}
+
+	// Of the pointer at index, at the place held back at past, or now.
+	@NonNull
+	private static Touch.Place place(@NonNull MotionEvent event, int index,
+			int past, int what) {
+		var values = new float[AXES.length];
+		for (int a = 0; a < AXES.length; ++a) {
+			values[a] = past < 0 ? event.getAxisValue(AXES[a], index)
+					: event.getHistoricalAxisValue(AXES[a], index, past);
+		}
+		long millis = past < 0 ? event.getEventTime()
+				: event.getHistoricalEventTime(past);
+		return new Touch.Place(event.getPointerId(index), what,
+				millis * 1000000L, values);
 	}
 
 	// The screen can save and open the state of what runs: canSave is 1,
