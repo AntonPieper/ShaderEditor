@@ -385,11 +385,12 @@ public class CommunityLibraryTest {
 				browser.listing().intro() != null);
 		assertTrue(browser.listing().intro().published());
 		assertEquals("by mira · version 2", browser.listing().intro().text());
-		// The app's own is on no site.
+		// The app's own is on no site, and updates from the app.
 		browser.go(Level.folder(files().key(), "Sun/lib/color"));
-		until("its file", () -> browser.listing() != null &&
-				browser.listing().toString().contains("color.glsl"));
-		assertNull(browser.listing().intro());
+		until("its version", () -> browser.listing() != null &&
+				browser.listing().intro() != null &&
+				browser.listing().intro().key().equals("Sun/lib/color"));
+		assertTrue(browser.listing().intro().published());
 	}
 
 	private FileLinks missing(ProjectPath path) {

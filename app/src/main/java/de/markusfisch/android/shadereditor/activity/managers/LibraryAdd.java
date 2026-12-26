@@ -232,6 +232,10 @@ public final class LibraryAdd {
 			} else if (made.path() == null) {
 				notCopied(made.problem());
 			} else {
+				if (made.problem() != null) {
+					tell(context.getString(R.string.library_not_kept,
+							SaidWords.of(context, made.problem())));
+				}
 				show(made.path(), null, true);
 			}
 		});

@@ -27,7 +27,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 ## 2. Structure
 
-**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: section headings, and learning order instead of alphabetical order. The examples' `README.md` has six, and the drawer shows them:
+**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: section headings, and learning order instead of alphabetical order. The examples' `README.md` has six, and the files lie in a folder each; the drawer shows one line of words over all of them instead (NAVIGATION 6.2.2):
 
 1. **First steps**: coordinates, time, touch, a texture, a graph, GLSL ES 3.00.
 2. **Wallpapers**: finished pieces, each cheap in its own way.
@@ -38,7 +38,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 The classic "Load sample" list keeps its own headings.
 
-No tabs or difficulty levels; a list of this length does not need them. The drawer's search finds examples by tags: each `main.frag` has one line of `#words` in a doc comment (NAVIGATION 6.7.1), which adds to what its code says, and the six folders' names go on being found. The description line is written as "do this, see that" ("Tilt the phone; the ball rolls downhill"), so it is also the instruction for a by-eye check.
+No tabs or difficulty levels; a list of this length does not need them. The drawer's search finds examples by tags: each `main.frag` has one line of `#words` in a doc comment (NAVIGATION 6.7.1), which adds to what its code says, the six folders' names go on being found, and an older link or place in one still leads there. The description line is written as "do this, see that" ("Tilt the phone; the ball rolls downhill"), so it is also the instruction for a by-eye check.
 
 **Today (database shaders).** Unchanged: a tap inserts a copy. Its known flaw, that browsing five samples leaves five shaders in the list, is not worth fixing in code that project mode replaces.
 
@@ -75,6 +75,7 @@ Yes, small, and only from the point where includes exist (Gate A). It answers th
 
 Rules that keep it from becoming a dumping ground:
 
+- **Each has a version**, in `BundledVersions`, with the hashes of the files it has had: a change to a library adds them, under a new number where the code changed (a test asks for it). A copy says its number (`shadereditor/noise@2`), and **Look for an update** in its folder brings the app's files, without the network, names what the user changed, and has Undo. Never back to an older number.
 - **Every function is called by a bundled example.** This bounds the size and means every function has been seen running on a device. A 3D SDF file arrives together with an example that needs it. A ready pass is built by a test.
 - `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette), `digits.glsl` (numbers as distances to strokes), `pack.glsl` (a number in two 8-bit channels, for the simulations and the passes that remember), `text.glsl` with `read.glsl` (letters of a file read as text, SPEC 4, with a font picture), and three that take on what is possible but tedious (2026-12-26): `march` (solids from a distance function: ray, hit, normal, shadow, occlusion), `drag` (a value a finger drags, that stays and coasts) and `glow` (bloom). What an include file holds is one job, short enough to read.
 - **The file `<name>.glsl` is pure**: no uniforms, no `precision`, no `#version`, no host directives. It may read a sampler it is given, through a macro that names `texture2D` in GLSL ES 1.00 and `texture` in 3.00 (`dragged`, `glowOf`). The code of a pass of the library's own (`dragging.glsl`, `glowing.glsl`) may declare uniforms, says so at its head, and a ready pass (`drag.frag`) is a file of the library one input line reads. It works without `highp` in the fragment shader. `text` needs no macro: a text is read as whole numbers, which only GLSL ES 3.00 has, so there is one way to sample.

@@ -437,6 +437,7 @@
 	<string name="nav_reading">正在读取此文件夹…</string>
 	<string name="nav_search_close">关闭搜索</string>
 	<string name="nav_search_folders">文件夹</string>
+	<string name="nav_words">词语</string>
 	<string name="nav_searching">仍在搜索…</string>
 	<string name="nav_search_stopped">已停止搜索</string>
 	<string name="search_none">没有与“%1$s”匹配的内容</string>
@@ -1097,6 +1098,7 @@
 	<string name="library_file_changes">将更改</string>
 	<string name="library_file_new">新增</string>
 	<string name="library_file_goes">将移除</string>
+	<string name="library_file_yours">你改过它，你的改动会移除</string>
 	<string name="library_keep">同时保留旧文件</string>
 	<string name="library_keep_in">在 %1$s 中</string>
 	<string name="library_where">%1$s 现在在哪里？</string>
@@ -1188,6 +1190,13 @@
 	<string name="states_duplicate">复制一份</string>
 	<string name="states_running">运行中</string>
 	<string name="states_failed">现在无法更改状态。手机空间可能已满。</string>
+	<string name="states_added">已添加状态：%1$s</string>
+	<string name="states_shader_added">已添加着色器及其状态：%1$s</string>
+	<string name="states_only_shader">已添加着色器，但不含其状态。手机空间可能已满。</string>
+	<string name="share_with_state">着色器及状态“%1$s”</string>
+	<string name="states_not_taken">未接收状态：%1$s</string>
+	<string name="said_state_damaged">其中的状态已损坏</string>
+	<string name="said_no_state_to_send">着色器未运行，或此状态中没有与其匹配的画面</string>
 	<string name="state_save">保存状态</string>
 	<string name="state_open">打开状态…</string>
 	<string name="state_saved">已保存 %s</string>
@@ -1420,6 +1429,7 @@
 	<string name="said_not_a_zip">它不是 ZIP 文件，或者是空的</string>
 	<string name="said_cut_off">文件被截断或已损坏：末尾没有列出已读取的 %1$s 个条目</string>
 	<string name="said_holds_no_files">其中没有文件</string>
+	<string name="said_state_not_kept">已保存的状态。手机空间可能已满。</string>
 	<string name="said_part_too_large">%1$s 太大</string>
 	<string name="said_not_removed_now">无法删除 %1$s：%2$s</string>
 	<string name="said_of_library_not_read">无法读取库中的 %1$s：%2$s</string>

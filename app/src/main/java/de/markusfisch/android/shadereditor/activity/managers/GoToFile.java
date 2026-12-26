@@ -42,6 +42,7 @@ import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.TagWords;
 import de.markusfisch.android.shadereditor.navigation.Tags;
+import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -76,7 +77,7 @@ final class GoToFile {
 	private static final int COPIES = 20;
 	// So much of a file is read for its tags, and after so many files what
 	// their tags say is told.
-	private static final int TAGGED = 256 * 1024;
+	static final int TAGGED = 256 * 1024;
 	private static final int BATCH = 100;
 	// So long what Explore holds waits for mine, which goes above it. What
 	// comes later goes below: a slow folder holds nothing back. A test has
@@ -92,11 +93,16 @@ final class GoToFile {
 		// What finding has not taken yet, which is asked off this thread.
 		private List<Runnable> found = new ArrayList<>();
 		private boolean asking;
+		// Whether the words of what finding took are asked.
+		private boolean worded;
 		private int reading;
-		// Whether it had its time to read all before Explore is shown.
+		// Whether something was asked, and whether since then it had its
+		// time to read all before Explore is shown.
+		private boolean asked;
 		private boolean waited;
-		// When the first words were asked, or 0.
-		private long began;
+		// Whether it had that before the words of the empty search are.
+		private boolean waitedForWords;
+		private final long began = SystemClock.uptimeMillis();
 		// Folders that cannot be read, and places not known yet.
 		private int unread;
 		private int waiting;
@@ -118,9 +124,9 @@ final class GoToFile {
 			this.finding = finding;
 		}
 
-		// How long after the first key, for a debug build's logcat.
+		// How long after it began, for a debug build's logcat.
 		private void log(@NonNull String step) {
-			if (BuildConfig.DEBUG && began > 0 && steps.add(step)) {
+			if (BuildConfig.DEBUG && steps.add(step)) {
 				Log.d("Search", step + " after " +
 						(SystemClock.uptimeMillis() - began) + " ms");
 			}
@@ -140,6 +146,8 @@ final class GoToFile {
 
 	private String query = "";
 	private int shown = Reading.PAGE;
+	// The words of all, listed while nothing is typed.
+	private List<String> words = List.of();
 	// How many rows are shown under each line of copies that is open.
 	private Map<String, Integer> opened = Map.of();
 	@Nullable
@@ -173,6 +181,10 @@ final class GoToFile {
 			OtherShaders others = browser.others();
 			if (others != null) {
 				others.search();
+			}
+			// Its words are what all of it says.
+			if (walk == null) {
+				begin();
 			}
 			browser.refresh();
 			SoftKeyboard.show(context, field);
@@ -244,13 +256,28 @@ final class GoToFile {
 			ask();
 		}
 		boolean answered = result != null && walk != null;
+		Row line = query.isEmpty()
+				? WordLine.row(words, TagWords.language(Locale.getDefault()), null)
+				: null;
 		return new Listing(listing.title(), listing.subtitle(),
 				listing.readOnly(), false, listing.bar(),
-				answered ? placed(result.sections()) : List.of(),
-				answered ? notice(walk, result) : query.isEmpty()
+				answered ? placed(result.sections())
+						: line != null ? List.of(WordLine.section(line))
+						: List.of(),
+				answered ? notice(walk, result) : line != null
+						? null
+						: query.isEmpty()
 						? new Notice(Notice.Kind.SEARCH_WHAT,
 						context.getString(R.string.nav_search_what))
 						: new Notice(Notice.Kind.SEARCHING, null));
+	}
+
+	/** Types the word of row, as a tap on one of the empty search does. */
+	void type(@NonNull Row row) {
+		// A name of more than one word would be looked for as two.
+		String word = row.name().indexOf(' ') < 0 ? row.name() : row.detail();
+		field.setText(Tags.SIGN + word + " ");
+		field.setSelection(field.length());
 	}
 
 	/** What the rows found are marked with, or null. */
@@ -380,6 +407,9 @@ final class GoToFile {
 			return;
 		}
 		open();
+		if (walk == null) {
+			begin();
+		}
 		field.setText(typed);
 		field.setSelection(typed.length());
 		shown = state.getInt(SHOWN);
@@ -474,7 +504,14 @@ final class GoToFile {
 				shaders -> context.getResources().getQuantityString(
 						R.plurals.nav_search_differ, shaders, shaders)));
 		finding.speak(TagWords.language(Locale.getDefault()));
-		walk = new Walk(finding);
+		Walk walk = new Walk(finding);
+		this.walk = walk;
+		handler.postDelayed(() -> {
+			walk.waitedForWords = true;
+			if (walk == this.walk && query.isEmpty()) {
+				ask();
+			}
+		}, WAIT_MILLIS);
 		mount();
 	}
 
@@ -487,6 +524,7 @@ final class GoToFile {
 	}
 
 	private void end() {
+		words = List.of();
 		if (walk != null) {
 			walk.stopped = true;
 			for (OpenProject project : walk.projects.values()) {
@@ -795,14 +833,20 @@ final class GoToFile {
 	// What comes while it is asked is asked when it was answered.
 	private void ask() {
 		Walk walk = this.walk;
-		if (walk == null || walk.asking || query.isEmpty()) {
+		if (walk == null || walk.asking) {
+			return;
+		}
+		if (query.isEmpty()) {
+			askWords(walk);
 			return;
 		}
 		walk.asking = true;
-		if (walk.began == 0) {
-			walk.began = SystemClock.uptimeMillis();
+		if (!walk.asked) {
+			walk.asked = true;
+			walk.log("first words asked");
 			handler.postDelayed(() -> waited(walk), WAIT_MILLIS);
 		}
+		walk.worded = false;
 		String asked = query;
 		int most = shown;
 		Map<String, Integer> open = opened;
@@ -827,6 +871,40 @@ final class GoToFile {
 						partial && !holds(walk))) {
 					ask();
 				}
+			});
+		});
+	}
+
+	// The words of what was read, off the main thread. Not before all of it
+	// is, or a slow place had its time: with every folder they would come
+	// in another order. Those that come later stand behind them.
+	private void askWords(@NonNull Walk walk) {
+		if (walk.reading > 0 && !walk.stopped && !walk.waitedForWords ||
+				walk.worded && walk.found.isEmpty()) {
+			return;
+		}
+		walk.asking = true;
+		walk.worded = true;
+		List<Runnable> found = walk.found;
+		walk.found = new ArrayList<>();
+		List<String> stood = words;
+		FolderSource.LOOKS.execute(() -> {
+			for (Runnable add : found) {
+				add.run();
+			}
+			List<String> said = walk.finding.words(stood);
+			handler.post(() -> {
+				walk.asking = false;
+				if (walk != this.walk) {
+					return;
+				}
+				if (!said.equals(words)) {
+					words = said;
+					if (query.isEmpty()) {
+						browser.refresh();
+					}
+				}
+				ask();
 			});
 		});
 	}

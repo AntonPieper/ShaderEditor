@@ -44,6 +44,7 @@ import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Rereads;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
@@ -1108,10 +1109,12 @@ final class FolderSource {
 						? naming.toString() : listed.text(namedIn);
 				String origin = namedIn != null ? LibraryUpdate.origin(says,
 						folder.getFileName()) : null;
-				String published = namedIn != null &&
-						CommunityHold.isOffered(context)
-						? LibraryUpdate.published(says, folder.getFileName())
-						: null;
+				String entry = namedIn != null ? LibraryUpdate.published(says,
+						folder.getFileName()) : null;
+				// One the app brings needs no site.
+				String published = entry != null && (LibraryAdding
+						.isBundled(entry) || CommunityHold.isOffered(context))
+						? entry : null;
 				OpenProject.Folder items = listed != null
 						? byName(listed.list(folder))
 						: new OpenProject.Folder(List.of(), closedFor);
@@ -1560,12 +1563,15 @@ final class FolderSource {
 	}
 
 	// The level of the folder that level of the examples is, without the
-	// place it is shown in.
+	// place it is shown in. A level of words is in none: it lists from all.
 	@NonNull
 	private Level real(@NonNull Level level) {
-		return examples && Explore.EXAMPLES.equals(Explore.place(level.path()))
-				? Level.folder(key, Explore.below(level.path()))
-				: level;
+		if (!examples ||
+				!Explore.EXAMPLES.equals(Explore.place(level.path()))) {
+			return level;
+		}
+		String below = Explore.below(level.path());
+		return Level.folder(key, WordLine.isLevel(below) ? "" : below);
 	}
 
 	@NonNull

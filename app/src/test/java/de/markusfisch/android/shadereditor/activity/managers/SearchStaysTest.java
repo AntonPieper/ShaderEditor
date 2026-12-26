@@ -14,6 +14,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Executor;
@@ -22,6 +23,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 // Nothing the search shows moves because it found more: the examples, read
@@ -64,14 +66,14 @@ public class SearchStaysTest extends DrawerOnScreen {
 					? "/// #water\n" : "") + "void main() {}\n", 1);
 		}
 		openDrawer();
+		FolderSource.LOOKS = jobs::add;
 		screen.findViewById(R.id.navigation_search).performClick();
 		work();
-		FolderSource.LOOKS = jobs::add;
+		Runnable mine = jobs.remove();
+		Runnable examples = jobs.remove();
 		type("water");
 		// The first question, asked before anything is read.
 		step();
-		Runnable mine = jobs.remove();
-		Runnable examples = jobs.remove();
 		examples.run();
 		work();
 		drain();
@@ -171,6 +173,51 @@ public class SearchStaysTest extends DrawerOnScreen {
 		}
 	}
 
+	// The words of the empty search neither, and they stay.
+	@Test
+	public void theWordsWaitForASlowPlaceOnlySoLong() throws Exception {
+		GoToFile.WAIT_MILLIS = wait;
+		start();
+		for (int i = 0; i < 40; ++i) {
+			file("Mine" + i + ".frag", i % 2 == 0 ? "/// #zebra\n" : "", 1);
+		}
+		openDrawer();
+		FolderSource.LOOKS = jobs::add;
+		screen.findViewById(R.id.navigation_search).performClick();
+		work();
+		Runnable mine = jobs.remove();
+		untilByFrames("the words", () -> {
+			runJobs();
+			return !words().isEmpty();
+		});
+		List<String> before = words();
+		assertTrue(before.toString(), !before.contains("zebra"));
+
+		mine.run();
+		work();
+		runJobs();
+		assertEquals(before, words().subList(0, before.size()));
+		assertTrue(words().toString(), before.size() == 40 ||
+				words().contains("zebra"));
+	}
+
+	private void runJobs() {
+		while (!jobs.isEmpty()) {
+			jobs.remove().run();
+			work();
+		}
+	}
+
+	private List<String> words() {
+		List<String> words = new ArrayList<>();
+		if (!rows().isEmpty() && WordLine.isLine(rows().get(0))) {
+			for (Row row : rows().get(0).picture().inside().shown()) {
+				words.add(row.name());
+			}
+		}
+		return words;
+	}
+
 	// Other words, typed after that time, are answered with what is there.
 	@Test
 	public void otherWordsTypedLaterDoNotWaitAgain() throws Exception {
@@ -192,12 +239,15 @@ public class SearchStaysTest extends DrawerOnScreen {
 		}
 		openDrawer();
 		ReflectionHelpers.setField(Kept.of(new Projects(screen).libraryKey()), "items", null);
+		FolderSource.LOOKS = jobs::add;
 		screen.findViewById(R.id.navigation_search).performClick();
 		work();
-		FolderSource.LOOKS = jobs::add;
+		Runnable mine = jobs.remove();
 		type("water");
+		// Not the examples, which wait beside it.
+		jobs.remove();
 		step();
-		readWhileAsked(jobs.remove());
+		readWhileAsked(mine);
 		assertEquals(List.of("Water a", "Water b", "Water c"),
 				shown.subList(0, 3));
 		assertTrue(rows().subList(0, 3).stream().allMatch(row ->
