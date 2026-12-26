@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
 
 public class PlanSupportTest {
 	private static final TargetFormats ALL = TargetFormats.of(3,
@@ -79,8 +80,11 @@ public class PlanSupportTest {
 				MAIN));
 		assertTrue(refusals(ALL, plan).isEmpty());
 		assertEquals(List.of(error(TargetFormats.of(3, "")
-						.refusal(Format.RGBA16F), 1)),
+						.refusal(Format.RGBA16F).english(), 1)),
 				refusals(TargetFormats.of(3, ""), plan));
+		// Worded on the screen in the reader's language.
+		assertEquals(Said.Kind.FORMAT_HALF_OR,
+				refusals(TargetFormats.of(3, ""), plan).get(0).said().kind());
 	}
 
 	// Two passes in rgba16f read linearly: by an input, by present and by

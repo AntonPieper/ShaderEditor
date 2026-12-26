@@ -9,6 +9,7 @@ import java.nio.ShortBuffer;
 
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // The newest samples of the microphone, or of the shader's own sound, as
 // one row of half floats, the newest at the right, left in red and blue,
@@ -48,11 +49,10 @@ final class SoundTexture {
 	// GL thread, once: silence, so no pass reads a texture without
 	// pixels. Why it cannot be made, or null.
 	@Nullable
-	String make(int maxTextureSize) {
+	Said make(int maxTextureSize) {
 		if (SIZE > maxTextureSize) {
-			return "reads " + SIZE + " samples in a row, wider than " +
-					maxTextureSize + ", the widest texture this device " +
-					"supports";
+			return Said.of(Said.Kind.SOUND_ROW_TOO_WIDE, SIZE,
+					maxTextureSize);
 		}
 		String problem = device.allocateTexture2D(texture, SIZE, 1,
 				formats.internalFormat(Format.RGBA16F),
@@ -62,14 +62,15 @@ final class SoundTexture {
 			problem = upload();
 		}
 		failed = problem != null;
-		return problem == null ? null : "cannot get its samples: " + problem;
+		return problem == null ? null
+				: Said.of(Said.Kind.SOUND_NO_SAMPLES, problem);
 	}
 
 	// GL thread. Where there is nothing new, as while the microphone
 	// rests, the texture keeps what it has. Why it stopped, the one time
 	// it does, or null.
 	@Nullable
-	String update(@Nullable Samples samples) {
+	Said update(@Nullable Samples samples) {
 		if (samples == null || failed) {
 			return null;
 		}
@@ -80,7 +81,8 @@ final class SoundTexture {
 		var problem = upload();
 		failed = problem != null;
 		uploaded = written;
-		return problem == null ? null : "cannot get its samples: " + problem;
+		return problem == null ? null
+				: Said.of(Said.Kind.SOUND_NO_SAMPLES, problem);
 	}
 
 	@Nullable

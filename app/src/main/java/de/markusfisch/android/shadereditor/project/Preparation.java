@@ -277,16 +277,15 @@ public record Preparation(
 	public static ProjectDiagnostic initialWithoutEffect(ProjectPath pass,
 			ProjectPath file, int line) {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
-				"initial has no effect because nothing reads the previous " +
-						"frame of " + pass + ", read it with frame=previous " +
-						"or remove initial", file, line);
+				Said.of(Said.Kind.INITIAL_UNUSED, pass.toString()), file,
+				line);
 	}
 
 	// For a folder in which nothing runs; none when valid or absent.
 	public static List<ProjectDiagnostic> checkManifest(ProjectFiles files) {
 		ProjectParseResult<ProjectManifest> manifest = Room.orElse(
 				() -> readManifest(files), ProjectParseResult.error(
-						CapturedFiles.problem(ProjectManifest.FILE,
+						CapturedFiles.said(ProjectManifest.FILE,
 								new ProjectFiles.Failed(
 										ProjectFiles.NO_MEMORY)),
 						ProjectManifest.FILE, 0));
@@ -315,9 +314,9 @@ public record Preparation(
 				: path.equals(ProjectManifest.FILE) ? null
 				: new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 						own.diagnostic().message(), path,
-						own.diagnostic().line());
-		return problem == null ? null : new ProjectDiagnostic(
-				problem.severity(), problem.message(), path, problem.line());
+						own.diagnostic().line(), own.diagnostic().raw(),
+						own.diagnostic().said());
+		return problem == null ? null : problem.at(path, problem.line());
 	}
 
 	// Return null when there is no manifest.
@@ -333,13 +332,13 @@ public record Preparation(
 			return null;
 		}
 		if (!(read instanceof ProjectFiles.Content content)) {
-			return ProjectParseResult.error(CapturedFiles.problem(
+			return ProjectParseResult.error(CapturedFiles.said(
 					ProjectManifest.FILE, read), ProjectManifest.FILE, 0);
 		}
 		String text = SourceText.decode(content.bytes());
 		if (text == null) {
-			return ProjectParseResult.error(ProjectManifest.FILE +
-					" is not UTF-8 text", ProjectManifest.FILE, 0);
+			return ProjectParseResult.error(Said.of(Said.Kind.NOT_UTF8,
+					ProjectManifest.FILE.toString()), ProjectManifest.FILE, 0);
 		}
 		return ProjectManifest.parse(text);
 	}
@@ -349,12 +348,14 @@ public record Preparation(
 			ProjectPath configured) {
 		ProjectFiles.Read read = files.read(configured);
 		if (read == null) {
-			return error("Entry " + configured + " in " +
-					ProjectManifest.FILE + " does not exist",
-					ProjectManifest.FILE);
+			return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+					Said.of(Said.Kind.ENTRY_MISSING, configured.toString(),
+							ProjectManifest.FILE.toString()),
+					ProjectManifest.FILE, 0);
 		} else if (!(read instanceof ProjectFiles.Content)) {
-			return error(CapturedFiles.problem(configured, read),
-					ProjectManifest.FILE);
+			return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+					CapturedFiles.said(configured, read), ProjectManifest.FILE,
+					0);
 		}
 		return null;
 	}

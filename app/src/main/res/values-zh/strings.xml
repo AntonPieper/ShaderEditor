@@ -1383,6 +1383,183 @@
 	<string name="said_not_removed_now">无法删除 %1$s：%2$s</string>
 	<string name="said_of_library_not_read">无法读取库中的 %1$s：%2$s</string>
 	<string name="said_case_clash">库中已有仅大小写不同的 %1$s，手机无法区分</string>
+	<string name="said_where_needs_300">where= 需要在此文件第一行写 #version 300 es</string>
+	<string name="said_needs_gles">#version %1$s es 需要 OpenGL ES %2$s，但此设备只有 OpenGL ES %3$s</string>
+	<string name="said_no_compute">本应用不支持计算着色器、image 变量和存储缓冲区</string>
+	<string name="said_no_multisample">本应用不支持多重采样纹理</string>
+	<string name="said_ftime_not_number">FTIME_PERIOD %1$s 不是数字；周期为 3 秒</string>
+	<string name="said_frame_highp">frame 计算此通道的运行次数，每帧 %1$s 次；不写 highp 时它可能只有 16 位，%2$s 秒后回绕；请声明为 uniform highp int frame;</string>
+	<string name="said_whole_backbuffer">此通道绘制整数，请写：uniform highp usampler2D backbuffer;</string>
+	<string name="said_plain_backbuffer">此通道不绘制整数，请写：uniform sampler2D backbuffer;</string>
+	<string name="said_output_location">%1$s 位于 location %2$s，而此设备每个通道最多写 %3$s 个输出（location 0 到 %4$s）</string>
+	<string name="said_levels_es3">levels= 需要 OpenGL ES 3.0，而此设备只有 OpenGL ES 2.0，只能绘制到纹理的第一层</string>
+	<string name="said_where_es3">where= 需要 OpenGL ES 3.0，而此设备只有 OpenGL ES 2.0</string>
+	<string name="said_sound_no_half">以半精度浮点纹理（OES_texture_half_float）读取 %1$s，而此设备没有该功能</string>
+	<string name="said_sound_no_filter">以线性过滤读取 %1$s，需要 OES_texture_half_float_linear；此设备没有，请用 filter=nearest 读取</string>
+	<string name="said_linear_input">%1$s 以线性过滤读取 %2$s%3$s，请用 filter=nearest 读取</string>
+	<string name="said_why_no_half_filter">，需要 OES_texture_half_float_linear，此设备没有</string>
+	<string name="said_why_float">，而 32 位浮点目标不允许这样做</string>
+	<string name="said_why_whole">，而整数不允许这样做</string>
+	<string name="said_whole_target">%1$s（绘制整数）</string>
+	<string name="said_format_target">%1$s（format=%2$s 的目标）</string>
+	<string name="said_whole_start">整数输出的初始内容也必须是整数：initial= 应指向绘制整数的通道</string>
+	<string name="said_stretch_vec4">initial= 以线性方式拉伸 %1$s%2$s，请从写 vec4 的通道开始</string>
+	<string name="said_stretch_rgba8">initial= 以线性方式拉伸 %1$s%2$s，请从 format=rgba8 的通道开始</string>
+	<string name="said_present_linear">present=linear 会缩放 %1$s%2$s，请使用 present=nearest</string>
+	<string name="said_whole_out_es3">整数 out 变量需要 OpenGL ES 3.0，此设备没有</string>
+	<string name="said_format_float">format=%1$s 需要能绘制到 32 位浮点纹理的设备（EXT_color_buffer_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_float_es3">format=%1$s 需要 OpenGL ES 3.0 和能绘制到 32 位浮点纹理的设备（EXT_color_buffer_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_es3">format=%1$s 需要 OpenGL ES 3.0，此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_half">format=%1$s 需要能绘制到半精度浮点纹理的设备（EXT_color_buffer_half_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_half_or">format=%1$s 需要能绘制到半精度浮点纹理的设备（EXT_color_buffer_half_float 或 EXT_color_buffer_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_format_half_textures">format=%1$s 需要半精度浮点纹理（OES_texture_half_float），此设备没有；请使用 format=%2$s</string>
+	<string name="said_mipmap_float32">format=%1$s 只能用 filter=nearest 读取</string>
+	<string name="said_mipmap_half">OpenGL ES 2.0 只有在半精度浮点可过滤（OES_texture_half_float_linear）时才为 format=%1$s 生成 mipmap，而此设备不支持</string>
+	<string name="said_mipmap_npot">OpenGL ES 2.0 只为 2 的幂尺寸生成 mipmap，而目标尺寸为 %1$s</string>
+	<string name="said_no_mipmaps_input">%1$s 以 min=%3$s 而不是 mipmap 读取 %2$s：%4$s</string>
+	<string name="said_previous_frame">上一帧</string>
+	<string name="said_previous_frame_of">%1$s 的上一帧</string>
+	<string name="said_texture_units">着色器需要 %1$s 个纹理单元，但此设备只有 %2$s 个</string>
+	<string name="said_target_not_drawn">无法绘制到 %1$s、format=%2$s 的目标，%3$s</string>
+	<string name="said_target_no_mipmaps">无法为 %1$s、format=%2$s 的目标生成 mipmap，%3$s；将用基本过滤读取</string>
+	<string name="said_camera_no_mipmaps">相机图像没有 mipmap，请移除 mipmap=</string>
+	<string name="said_camera_only_clamp">相机图像只能用 wrap=clamp 读取，请移除 wrap=</string>
+	<string name="said_target_too_large">目标尺寸 %1$s 大于 %2$s，即此设备支持的最大纹理</string>
+	<string name="said_levels_too_many">levels=%1$s 不适用于 %2$s 的目标，它减半到 1x1 只需 %3$s 层；请写 levels=%3$s 或更小</string>
+	<string name="said_render_too_large">渲染尺寸 %1$s 大于 %2$s（此设备支持的最大纹理），请降低画质</string>
+	<string name="said_vertex_version">这里需要 #version %1$s es，带顶点着色器的通道的两个文件都要如此</string>
+	<string name="said_camera_one">%1$s 读出为黑色，因为只能打开一个相机，而正在运行的着色器读取 %2$s</string>
+	<string name="said_steps_unread">steps=%1$s 让此通道每帧运行 %1$s 次，但它不读取自身，因此每次都画出和上次一样的内容；请读取 self 或移除 steps=</string>
+	<string name="said_tiles_too_many">%1$s 有 %2$s 像素，这里每个像素是一个图块：最多 %3$s，请用 size= 或 scale= 缩小</string>
+	<string name="said_sound_mic">声音不能读取 micAmplitude：麦克风会听到它；请在画面的通道中读取</string>
+	<string name="said_sound_camera">声音不能读取相机，请移除 %1$s</string>
+	<string name="said_input_unused">%1$s 有输入，但着色器没有使用它，所以没有绑定任何内容</string>
+	<string name="said_not_a_strip">%1$s 为 %2$s，但 samplerCube 读取由六个正方形面组成的长条，宽是高的六倍</string>
+	<string name="said_image_too_large">%1$s 为 %2$s，大于此设备支持的最大纹理 %3$s</string>
+	<string name="said_faces_too_large">%1$s 的每个面为 %2$s，大于此设备支持的最大立方体贴图面 %3$s</string>
+	<string name="said_not_pow2">%1$s 为 %2$s，不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 读取，而此设备没有 OpenGL ES 3.0；请调整图片尺寸或 %3$s 的设置</string>
+	<string name="said_faces_not_pow2">%1$s 的每个面为 %2$s，不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 和 mipmap=none 读取，而此设备没有 OpenGL ES 3.0；请调整图片尺寸或 %3$s 的设置</string>
+	<string name="said_image_settings">%1$s（%2$s）和 %3$s 以不同设置读取 %4$s，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
+	<string name="said_sound_settings">%1$s（%2$s）和 %3$s 以不同设置读取 %4$s，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
+	<string name="said_pass_settings">%1$s 和 %2$s 以不同设置读取 %3$s，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
+	<string name="said_reset_settings">%1$s 和 %2$s 在重置绘制 %4$s 时以不同设置读取 %3$s，此时 %3$s 的当前帧和上一帧是同一张纹理，这需要 OpenGL ES 3.0；此设备只有 OpenGL ES 2.0</string>
+	<string name="said_npot_target_own">%1$s 读取 %2$s 目标的上一帧，尺寸不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 读取，而此设备没有 OpenGL ES 3.0；请更改 %1$s 的设置或目标尺寸</string>
+	<string name="said_npot_target">%1$s 读取 %2$s，目标尺寸 %3$s 不是 2 的幂，因此 OpenGL ES 2.0 只能用 wrap=clamp 读取，而此设备没有 OpenGL ES 3.0；请更改 %1$s 的设置或目标尺寸</string>
+	<string name="said_sound_row_too_wide">读取一行 %1$s 个采样，超过此设备支持的最大纹理宽度 %2$s</string>
+	<string name="said_sound_no_samples">无法获取采样：%1$s</string>
+	<string name="said_sound_no_context">此设备无法为它提供独立的 OpenGL ES 3.0 上下文</string>
+	<string name="said_sound_needs_half">需要 OpenGL ES 3.0 和能绘制到半精度浮点纹理的设备</string>
+	<string name="said_no_sound">没有声音：%1$s</string>
+	<string name="said_sound_stopped">声音已停止：%1$s</string>
+	<string name="said_decode_no_memory">无法解码 %1$s，内存放不下</string>
+	<string name="said_decode_failed_says">无法解码 %1$s：%2$s</string>
+	<string name="said_not_an_image">无法解码 %1$s，它不是 PNG 或 JPEG 图片</string>
+	<string name="said_too_many_pixels">%1$s 有 %2$s 像素，超过上限 %3$s</string>
+	<string name="said_decode_failed">无法解码 %1$s</string>
+	<string name="said_too_large_to_run">太大，无法在此设备上运行</string>
+	<string name="said_initial_unused">initial 没有效果，因为没有任何内容读取 %1$s 的上一帧；请用 frame=previous 读取，或移除 initial</string>
+	<string name="said_entry_missing">%2$s 中的入口 %1$s 不存在</string>
+	<string name="said_included_from">%1$s（从 %2$s 引入）</string>
+	<string name="said_is_twice">%1$s 出现了两次：%2$s 和 %3$s</string>
+	<string name="said_load_textures">无法加载纹理：%1$s</string>
+	<string name="said_sound_vertex_unused">未使用 %1$s：声音没有顶点着色器</string>
+	<string name="said_reads_silence">%1$s 读到的是静音，因为 %2$s 没有声音；请在其中用 se sound \"Song.frag\" 指定</string>
+	<string name="said_spelling">不支持写法 se%1$s，请写 #pragma se %2$s</string>
+	<string name="said_before_se">#pragma 和 se %1$s 之间不能有任何内容，请紧接 #pragma 写指令</string>
+	<string name="said_no_command">#pragma se 需要命令：请写 #pragma se input、pass、output、loop、control、draw、sound 或 ask</string>
+	<string name="said_unknown_command">未知命令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw、sound 和 ask</string>
+	<string name="said_path_unclosed">路径缺少右引号</string>
+	<string name="said_unknown_source">#pragma se input 中的来源 %1$s 未知，可用的词是 %2$s、%3$s 和 %4$s；文件请加引号，\"%1$s\"</string>
+	<string name="said_one_row">%1$s= 不适用于 %2$s，它的采样在本帧只有一行；请移除</string>
+	<string name="said_filter_both">filter 同时设置 min 和 mag，请写 filter=... 或 min=... mag=... 其中之一</string>
+	<string name="said_input_needs">#pragma se input 需要路径或选项，例如 #pragma se input \"assets/noise.png\"</string>
+	<string name="said_frame_needs_pass">frame= 需要指明所属通道：带引号的文件，或用 self 表示本通道：#pragma se input self frame=previous</string>
+	<string name="said_output_only_pass">output= 只适用于通道，请移除</string>
+	<string name="said_bad_output">output=%1$s 无效，请写 out 变量名，例如 output=ink</string>
+	<string name="said_belongs_to_output">%1$s= 属于某个输出：请在其上方写 #pragma se output %2$s</string>
+	<string name="said_pass_needs">#pragma se pass 至少需要一个属性，例如 #pragma se pass scale=0.5</string>
+	<string name="said_scale_and_size">scale 和 size=WIDTHxHEIGHT 不能同时使用，请写其中一个；scale= 是屏幕或 size=\"matter.frag\" 所指通道的比例</string>
+	<string name="said_order_needs_levels">order= 说明 levels= 如何绘制，两者都要写，例如 levels=7 order=up</string>
+	<string name="said_where_or_levels">where= 绘制一个画面的若干部分，levels= 绘制多个画面，请只写一个</string>
+	<string name="said_target_gone">#pragma se target 已取消，请写 %1$s</string>
+	<string name="said_target_gone_output">#pragma se target 已取消，请在输出上方写 #pragma se output%1$s</string>
+	<string name="said_target_gone_both">#pragma se target 已取消，请写 #pragma se pass%1$s，并在输出上方写 #pragma se output%2$s</string>
+	<string name="said_output_needs">#pragma se output 需要格式或初始内容，例如 #pragma se output format=rgba16f</string>
+	<string name="said_loop_needs">#pragma se loop 需要轮数以及与本文件轮流执行的文件，例如 #pragma se loop 8 \"magnetic.frag\"</string>
+	<string name="said_loop_turns">循环最少 2 轮、最多 %1$s 轮，不能是 %2$s</string>
+	<string name="said_loop_alone">循环由多个文件组成，请列出其他文件；若只让本通道运行 %1$s 次，请写 #pragma se pass steps=%1$s</string>
+	<string name="said_loop_itself">本文件本来就在自己的循环中，请移除 %1$s</string>
+	<string name="said_loop_twice">%1$s 列出了两次，但每轮只轮到一次；若要每轮运行 2 次，请在其中写 #pragma se pass steps=2</string>
+	<string name="said_sound_needs">#pragma se sound 需要生成声音的着色器，例如 #pragma se sound \"Song.frag\"</string>
+	<string name="said_sound_only_path">#pragma se sound 只接受路径，请移除 %1$s</string>
+	<string name="said_ask_needs">#pragma se ask 需要一个单像素通道来说明手指下是什么，例如 #pragma se ask \"ask.frag\"</string>
+	<string name="said_ask_only_path">#pragma se ask 只接受路径，请移除 %1$s</string>
+	<string name="said_draw_later_key">%1$s= 将在以后的版本提供，当前版本绘制 vertices=N</string>
+	<string name="said_draw_needs_mode">#pragma se draw 需要先写绘制内容，取 %1$s 之一，例如 #pragma se draw points vertices=1000 blend=add</string>
+	<string name="said_draw_needs_vertices">#pragma se draw 需要顶点数，例如 #pragma se draw %1$s vertices=1000 blend=add</string>
+	<string name="said_write_whole">%1$s=%2$s 无效，请写整数，例如 %1$s=%3$s</string>
+	<string name="said_out_of_range">%1$s=%2$s 必须在 1 到 %3$s 之间</string>
+	<string name="said_write_quoted">%1$s %2$s 无效，请用双引号书写，例如 \"Drops\"</string>
+	<string name="said_write_quoted_name">名称 %1$s 无效，请用双引号书写，例如 \"Drops\"</string>
+	<string name="said_name_length">名称 %1$s 须有 1 到 %2$s 个字符，且含可见字符</string>
+	<string name="said_write_number">%1$s=%2$s 无效，请写数字，例如 %1$s=%3$s</string>
+	<string name="said_choice_length">每个选项 1 到 %1$s 个字符，请写 choices=\"Street, Neon\"</string>
+	<string name="said_choice_twice">选项 %1$s 出现了两次，选项按其文字保存</string>
+	<string name="said_choices_two">choices= 至少需要两个，请写 choices=\"Street, Neon\"</string>
+	<string name="said_whole_format">format=%1$s：out 变量的类型（uint、uvec2 或 uvec4）本身已说明这一点；请移除</string>
+	<string name="said_write_scale">scale=%1$s 无效，请写小数，例如 scale=0.5</string>
+	<string name="said_scale_digits">scale=%1$s 的小数位超过六位</string>
+	<string name="said_scale_range">scale=%1$s 须大于 0 且不超过 1，其他尺寸请用 size=WIDTHxHEIGHT</string>
+	<string name="said_write_size">size=%1$s 无效，请写 size=WIDTHxHEIGHT（如 size=256x256），或写沿用其尺寸的通道 size=\"matter.frag\"</string>
+	<string name="said_size_positive">size=%1$s 的两个方向都须为正数</string>
+	<string name="said_size_too_large">size=%1$s 过大</string>
+	<string name="said_name_first">名称必须紧跟 #pragma se %1$s，位于所有选项之前</string>
+	<string name="said_path_first">路径必须紧跟 #pragma se %1$s，位于所有选项之前</string>
+	<string name="said_unexpected_token">#pragma se %2$s 中出现意外的 \'%1$s\'，选项请写成 key=value</string>
+	<string name="said_unknown_key">#pragma se %2$s 不认识键 \'%1$s\'，可用：%3$s</string>
+	<string name="said_repeated_key">键 %1$s 重复，只需写一次</string>
+	<string name="said_bad_choice">%1$s=%2$s 无效，请用 %1$s=%3$s</string>
+	<string name="said_bad_wrap">wrap=%1$s 无效，请用 wrap=MODE 或 wrap=MODE,MODE，MODE 为 %2$s</string>
+	<string name="said_write_path">路径 %1$s 无效，请用双引号书写，例如 \"assets/noise.png\"</string>
+	<string name="said_no_continuation">#pragma se 不能用 \\ 续行，请写在一行内</string>
+	<string name="said_no_block_comment">带指令的行不允许块注释，请在行尾使用 // 注释</string>
+	<string name="said_not_in_include">被引入的文件中不允许指令（从 %1$s 引入），请写在引入本文件的着色器中，并把采样器作为参数传入</string>
+	<string name="said_not_in_conditional">#if、#ifdef、#ifndef 内不允许指令，请移到条件块之外%1$s</string>
+	<string name="said_or_control_guard">（control 可以位于被引入文件的包含保护中）</string>
+	<string name="said_or_above_out">，或直接写在其 out 变量上方</string>
+	<string name="said_not_ascii">注释外的字符 %1$s（U+%2$s）按空格读取：着色器编译器只读 ASCII 代码；请替换</string>
+	<string name="said_not_ascii_joined">注释外的字符 %1$s（U+%2$s）被略去，使该行在反斜杠后继续：着色器编译器只读 ASCII 代码；请替换</string>
+	<string name="said_control_needs">#pragma se control 的下一行需要声明，写法：const float NAME = 0.5;</string>
+	<string name="said_control_again">%1$s 已在同一文件第 %2$s 行声明为 control</string>
+	<string name="said_no_wrap_cube">wrap= 不适用于 samplerCube，请移除</string>
+	<string name="said_file_sampler">文件以 sampler2D、samplerCube 读取，整数通道以 usampler2D 读取，不能用 %1$s</string>
+	<string name="said_pass_sampler">通道以 sampler2D 读取，不能用 %1$s，请写：uniform highp sampler2D %2$s;</string>
+	<string name="said_word_sampler">%1$s 以 sampler2D 读取，不能用 %2$s，请写：uniform highp sampler2D %3$s;</string>
+	<string name="said_engine_self">%1$s 是引擎采样器，请重命名 uniform 以绑定 %2$s</string>
+	<string name="said_engine_word">%1$s 是引擎采样器，请重命名 uniform 以绑定 %2$s</string>
+	<string name="said_engine_type">%1$s 是类型为 %2$s 的引擎采样器，请声明为 uniform %2$s %1$s</string>
+	<string name="said_say_source">请说明 %1$s 读取什么：文件 #pragma se input \"assets/%1$s.png\"，或本通道 #pragma se input self frame=previous</string>
+	<string name="said_not_adjacent">#pragma se %1$s 之后的声明必须在同一文件中紧随，中间不能有 #include，%2$s</string>
+	<string name="said_write_as_uniform">写法：uniform sampler2D name;</string>
+	<string name="said_write_as_const">写法：const float NAME = 0.5;</string>
+	<string name="said_only_one_annotation">一个声明只能标注一个 #pragma se %1$s，请移除一个</string>
+	<string name="said_only_comments">#pragma se %1$s 与其声明之间只能有注释，第 %3$s 行发现 #%2$s</string>
+	<string name="said_input_next_line">#pragma se input 的下一行需要声明，写法：uniform sampler2D name;</string>
+	<string name="said_no_layout">输入声明不支持 layout 限定符，写法：uniform sampler2D name;</string>
+	<string name="said_not_a_uniform">#pragma se input 后必须直接声明 uniform，而不是 \'%1$s\'；不支持宏生成的声明，写法：uniform sampler2D name;</string>
+	<string name="said_no_struct">结构体 uniform 不能作为输入，写法：uniform sampler2D name;</string>
+	<string name="said_needs_sampler">输入需要 sampler2D 或 samplerCube 类型的 uniform，而不是 \'%1$s\'，写法：uniform sampler2D name;</string>
+	<string name="said_expected_name">%1$s 之后应为 uniform 名称，写法：uniform sampler2D name;</string>
+	<string name="said_no_array">数组 uniform 不能作为输入，每个输入声明一个 uniform，写法：uniform sampler2D name;</string>
+	<string name="said_one_uniform">一个输入只标注一个 uniform，请拆开逗号分隔的声明，写法：uniform sampler2D name;</string>
+	<string name="said_expected_semicolon">uniform %1$s 之后应有 \';\'，写法：uniform sampler2D name;</string>
+	<string name="said_one_pass_line">每个文件只能有一个 #pragma se pass，请合并到第 %1$s 行的那个</string>
+	<string name="said_one_draw_line">每个文件只能有一个 #pragma se draw，请合并到第 %1$s 行的那个</string>
+	<string name="said_one_sound_line">只能有一个 #pragma se sound，请移除这一个或第 %1$s 行的那个</string>
+	<string name="said_one_ask_line">只能有一个 #pragma se ask，请移除这一个或第 %1$s 行的那个</string>
+	<string name="said_one_loop_line">每个文件只能有一个 #pragma se loop，一个文件只属于一个循环；请合并到第 %1$s 行的那个</string>
+	<string name="said_format_tried_half">format=%1$s 需要能绘制到半精度浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
+	<string name="said_format_tried_float">format=%1$s 需要能绘制到 32 位浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
 	<string name="describe">添加说明</string>
 	<string name="description_change">修改说明</string>
 	<string name="description_hint">这个着色器做什么？</string>

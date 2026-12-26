@@ -1513,6 +1513,183 @@
 	<string name="said_not_removed_now">не удаётся удалить %1$s: %2$s</string>
 	<string name="said_of_library_not_read">не читается %1$s из библиотеки: %2$s</string>
 	<string name="said_case_clash">в библиотеке %1$s уже есть, но с другим регистром букв, а телефон их не различает</string>
+	<string name="said_where_needs_300">where= требует #version 300 es в первой строке этого файла</string>
+	<string name="said_needs_gles">#version %1$s es требует OpenGL ES %2$s, а на этом устройстве только OpenGL ES %3$s</string>
+	<string name="said_no_compute">В приложении нет вычислительных шейдеров, image-переменных и буферов хранения</string>
+	<string name="said_no_multisample">В приложении нет мультисэмпл-текстур</string>
+	<string name="said_ftime_not_number">FTIME_PERIOD %1$s не число; период равен 3 секундам</string>
+	<string name="said_frame_highp">frame считает запуски этого прохода, по %1$s в каждом кадре, и без highp может быть 16-битным и переполниться через %2$s с; объявите uniform highp int frame;</string>
+	<string name="said_whole_backbuffer">Этот проход рисует целые числа, напишите: uniform highp usampler2D backbuffer;</string>
+	<string name="said_plain_backbuffer">Этот проход не рисует целые числа, напишите: uniform sampler2D backbuffer;</string>
+	<string name="said_output_location">%1$s стоит на location %2$s, а это устройство пишет не больше %3$s выходов за проход (location от 0 до %4$s)</string>
+	<string name="said_levels_es3">levels= требует OpenGL ES 3.0, а на этом устройстве только OpenGL ES 2.0, который рисует лишь в первый уровень текстуры</string>
+	<string name="said_where_es3">where= требует OpenGL ES 3.0, а на этом устройстве только OpenGL ES 2.0</string>
+	<string name="said_sound_no_half">читает %1$s как half-float-текстуры (OES_texture_half_float), которых нет на этом устройстве</string>
+	<string name="said_sound_no_filter">читает %1$s с линейным фильтром, для этого нужно OES_texture_half_float_linear; на этом устройстве его нет, читайте с filter=nearest</string>
+	<string name="said_linear_input">%1$s читает %2$s, с линейным фильтром%3$s, читайте с filter=nearest</string>
+	<string name="said_why_no_half_filter">, для этого нужно OES_texture_half_float_linear; на этом устройстве его нет</string>
+	<string name="said_why_float">, чего не позволяет цель 32-bit float</string>
+	<string name="said_why_whole">, чего не позволяют целые числа</string>
+	<string name="said_whole_target">%1$s, который рисует целые числа</string>
+	<string name="said_format_target">%1$s, цель в format=%2$s</string>
+	<string name="said_whole_start">Выход с целыми числами и начинается с целых чисел: initial= должен называть проход, который их рисует</string>
+	<string name="said_stretch_vec4">initial= растягивает %1$s, линейно%2$s, начните с прохода, который пишет vec4</string>
+	<string name="said_stretch_rgba8">initial= растягивает %1$s, линейно%2$s, начните с прохода в format=rgba8</string>
+	<string name="said_present_linear">present=linear масштабирует %1$s%2$s, используйте present=nearest</string>
+	<string name="said_whole_out_es3">out-переменная с целыми числами требует OpenGL ES 3.0, которого нет на этом устройстве</string>
+	<string name="said_format_float">format=%1$s требует устройство, рисующее в текстуры 32-bit float (EXT_color_buffer_float), а это устройство так не умеет; используйте format=%2$s</string>
+	<string name="said_format_float_es3">format=%1$s требует OpenGL ES 3.0 и устройство, рисующее в текстуры 32-bit float (EXT_color_buffer_float), а это устройство так не умеет; используйте format=%2$s</string>
+	<string name="said_format_es3">format=%1$s требует OpenGL ES 3.0, которого нет на этом устройстве; используйте format=%2$s</string>
+	<string name="said_format_half">format=%1$s требует устройство, рисующее в half-float-текстуры (EXT_color_buffer_half_float), а это устройство так не умеет; используйте format=%2$s</string>
+	<string name="said_format_half_or">format=%1$s требует устройство, рисующее в half-float-текстуры (EXT_color_buffer_half_float или EXT_color_buffer_float), а это устройство так не умеет; используйте format=%2$s</string>
+	<string name="said_format_half_textures">format=%1$s требует half-float-текстуры (OES_texture_half_float), которых нет на этом устройстве; используйте format=%2$s</string>
+	<string name="said_mipmap_float32">format=%1$s читается только с filter=nearest</string>
+	<string name="said_mipmap_half">OpenGL ES 2.0 строит mipmap-уровни для format=%1$s только там, где фильтруются half float (OES_texture_half_float_linear), а это устройство так не умеет</string>
+	<string name="said_mipmap_npot">OpenGL ES 2.0 строит mipmap-уровни только для размеров степени двойки, а цель имеет размер %1$s</string>
+	<string name="said_no_mipmaps_input">%1$s читает %2$s с min=%3$s вместо mipmap: %4$s</string>
+	<string name="said_previous_frame">предыдущий кадр</string>
+	<string name="said_previous_frame_of">предыдущий кадр %1$s</string>
+	<string name="said_texture_units">Шейдеру нужно текстурных блоков: %1$s, а на этом устройстве их: %2$s</string>
+	<string name="said_target_not_drawn">Нельзя рисовать в цель %1$s в format=%2$s, %3$s</string>
+	<string name="said_target_no_mipmaps">Нельзя построить mipmap для цели %1$s в format=%2$s, %3$s; она читается с базовым фильтром</string>
+	<string name="said_camera_no_mipmaps">У изображений камеры нет mipmap, уберите mipmap=</string>
+	<string name="said_camera_only_clamp">Изображения камеры читаются только с wrap=clamp, уберите wrap=</string>
+	<string name="said_target_too_large">Размер цели %1$s больше %2$s, наибольшей текстуры этого устройства</string>
+	<string name="said_levels_too_many">levels=%1$s не подходит для цели %2$s, которая уменьшается вдвое до 1x1 (уровней: %3$s); напишите levels=%3$s или меньше</string>
+	<string name="said_render_too_large">Размер рендера %1$s больше %2$s, наибольшей текстуры этого устройства, уменьшите качество</string>
+	<string name="said_vertex_version">Здесь нужен #version %1$s es, как в обоих файлах прохода с вершинным шейдером</string>
+	<string name="said_camera_one">%1$s читается как чёрный: открыта может быть только одна камера, а запущенный шейдер читает %2$s</string>
+	<string name="said_steps_unread">steps=%1$s: запусков этого прохода за кадр: %1$s, но он ничего не читает из себя, так что каждый запуск рисует то же, что предыдущий; читайте self или уберите steps=</string>
+	<string name="said_tiles_too_many">Пикселей в %1$s: %2$s, и здесь каждый из них плитка: не больше %3$s, уменьшите через size= или scale=</string>
+	<string name="said_sound_mic">Звук не может читать micAmplitude: микрофон услышал бы его; читайте в проходе картинки</string>
+	<string name="said_sound_camera">Звук не может читать камеру, уберите %1$s</string>
+	<string name="said_input_unused">У %1$s есть вход, но шейдер его не использует, поэтому к нему ничего не привязано</string>
+	<string name="said_not_a_strip">%1$s имеет размер %2$s, а samplerCube читает полосу из шести квадратных граней, в шесть раз шире высоты</string>
+	<string name="said_image_too_large">%1$s имеет размер %2$s, больше %3$s, наибольшей текстуры этого устройства</string>
+	<string name="said_faces_too_large">У %1$s грани %2$s, больше %3$s, наибольшей грани кубической карты этого устройства</string>
+	<string name="said_not_pow2">%1$s имеет размер %2$s, это не степень двойки, поэтому OpenGL ES 2.0 читает это только с wrap=clamp и mipmap=none, а OpenGL ES 3.0 на этом устройстве нет; измените размер изображения или настройки %3$s</string>
+	<string name="said_faces_not_pow2">%1$s имеет грани %2$s, это не степень двойки, поэтому OpenGL ES 2.0 читает это только с wrap=clamp и mipmap=none, а OpenGL ES 3.0 на этом устройстве нет; измените размер изображения или настройки %3$s</string>
+	<string name="said_image_settings">%1$s (%2$s) и %3$s читают %4$s с разными настройками, для этого нужен OpenGL ES 3.0; на этом устройстве только OpenGL ES 2.0</string>
+	<string name="said_sound_settings">%1$s (%2$s) и %3$s читают %4$s с разными настройками, для этого нужен OpenGL ES 3.0; на этом устройстве только OpenGL ES 2.0</string>
+	<string name="said_pass_settings">%1$s и %2$s читают %3$s с разными настройками, для этого нужен OpenGL ES 3.0; на этом устройстве только OpenGL ES 2.0</string>
+	<string name="said_reset_settings">%1$s и %2$s читают %3$s с разными настройками, когда сброс рисует %4$s, где текущий и предыдущий кадры %3$s это одна текстура, для этого нужен OpenGL ES 3.0; на этом устройстве только OpenGL ES 2.0</string>
+	<string name="said_npot_target_own">%1$s читает предыдущий кадр цели %2$s, это не степень двойки, поэтому OpenGL ES 2.0 читает его только с wrap=clamp, а OpenGL ES 3.0 на этом устройстве нет; измените настройки %1$s или размер цели</string>
+	<string name="said_npot_target">%1$s читает %2$s, цель %3$s, это не степень двойки, поэтому OpenGL ES 2.0 читает это только с wrap=clamp, а OpenGL ES 3.0 на этом устройстве нет; измените настройки %1$s или размер цели</string>
+	<string name="said_sound_row_too_wide">читает %1$s отсчётов в ряд, это шире %2$s, самой широкой текстуры этого устройства</string>
+	<string name="said_sound_no_samples">не получает свои отсчёты: %1$s</string>
+	<string name="said_sound_no_context">это устройство не даёт ему собственный контекст OpenGL ES 3.0</string>
+	<string name="said_sound_needs_half">нужен OpenGL ES 3.0 и устройство, рисующее в half-float-текстуры</string>
+	<string name="said_no_sound">Нет звука: %1$s</string>
+	<string name="said_sound_stopped">Звук остановился: %1$s</string>
+	<string name="said_decode_no_memory">Не удаётся декодировать %1$s: не помещается в память</string>
+	<string name="said_decode_failed_says">Не удаётся декодировать %1$s: %2$s</string>
+	<string name="said_not_an_image">Не удаётся декодировать %1$s: это не PNG и не JPEG</string>
+	<string name="said_too_many_pixels">Пикселей в %1$s: %2$s, это больше предела %3$s</string>
+	<string name="said_decode_failed">Не удаётся декодировать %1$s</string>
+	<string name="said_too_large_to_run">слишком велико для запуска на этом устройстве</string>
+	<string name="said_initial_unused">initial ничего не даёт, потому что никто не читает предыдущий кадр %1$s; читайте его с frame=previous или уберите initial</string>
+	<string name="said_entry_missing">Точка входа %1$s в %2$s не существует</string>
+	<string name="said_included_from">%1$s (подключено из %2$s)</string>
+	<string name="said_is_twice">%1$s определено дважды: %2$s и %3$s</string>
+	<string name="said_load_textures">Не удаётся загрузить текстуры: %1$s</string>
+	<string name="said_sound_vertex_unused">%1$s не используется: у звука нет вершинного шейдера</string>
+	<string name="said_reads_silence">%1$s читает тишину, потому что у %2$s нет звука; назовите его там через se sound \"Song.frag\"</string>
+	<string name="said_spelling">Написание se%1$s не поддерживается, напишите #pragma se %2$s</string>
+	<string name="said_before_se">Между #pragma и se %1$s не может быть ничего, пишите директиву сразу после #pragma</string>
+	<string name="said_no_command">#pragma se нужна команда: напишите #pragma se input, pass, output, loop, control, draw, sound или ask</string>
+	<string name="said_unknown_command">Неизвестная команда se %1$s, есть только #pragma se input, pass, output, loop, control, draw, sound и ask</string>
+	<string name="said_path_unclosed">У пути нет закрывающей кавычки</string>
+	<string name="said_unknown_source">Неизвестный источник %1$s в #pragma se input, есть слова %2$s, %3$s и %4$s; файл пишите в кавычках, \"%1$s\"</string>
+	<string name="said_one_row">%1$s= не применимо к %2$s: его отсчёты в этом кадре — один ряд; уберите это</string>
+	<string name="said_filter_both">filter задаёт min и mag сразу, напишите либо filter=..., либо min=... mag=...</string>
+	<string name="said_input_needs">#pragma se input нужен путь или параметр, например #pragma se input \"assets/noise.png\"</string>
+	<string name="said_frame_needs_pass">frame= нужен проход, к которому он относится: файл в кавычках или self для этого: #pragma se input self frame=previous</string>
+	<string name="said_output_only_pass">output= применимо только к проходу, уберите</string>
+	<string name="said_bad_output">Недопустимое output=%1$s, напишите имя out-переменной, например output=ink</string>
+	<string name="said_belongs_to_output">%1$s= относится к выходу: напишите над ним #pragma se output %2$s</string>
+	<string name="said_pass_needs">#pragma se pass нужно хотя бы одно свойство, например #pragma se pass scale=0.5</string>
+	<string name="said_scale_and_size">scale и size=WIDTHxHEIGHT нельзя сочетать, напишите одно; scale= — доля экрана или прохода, названного в size=\"matter.frag\"</string>
+	<string name="said_order_needs_levels">order= говорит, как рисуются levels=, напишите оба, например levels=7 order=up</string>
+	<string name="said_where_or_levels">where= рисует части одной картинки, а levels= несколько картинок, напишите что-то одно</string>
+	<string name="said_target_gone">#pragma se target больше нет, напишите %1$s</string>
+	<string name="said_target_gone_output">#pragma se target больше нет, напишите #pragma se output%1$s над выходом</string>
+	<string name="said_target_gone_both">#pragma se target больше нет, напишите #pragma se pass%1$s и над выходом #pragma se output%2$s</string>
+	<string name="said_output_needs">#pragma se output нужен формат или начальное содержимое, например #pragma se output format=rgba16f</string>
+	<string name="said_loop_needs">#pragma se loop нужно число кругов и файлы, чередующиеся с этим, например #pragma se loop 8 \"magnetic.frag\"</string>
+	<string name="said_loop_turns">В цикле не меньше 2 и не больше %1$s кругов, а не %2$s</string>
+	<string name="said_loop_alone">Цикл состоит из нескольких файлов, назовите остальные; чтобы один этот проход выполнять несколько раз (%1$s), напишите #pragma se pass steps=%1$s</string>
+	<string name="said_loop_itself">Этот файл и так в своём цикле, уберите %1$s</string>
+	<string name="said_loop_twice">%1$s назван дважды, но ходит по очереди один раз; чтобы выполнять его 2 раза за круг, напишите там #pragma se pass steps=2</string>
+	<string name="said_sound_needs">#pragma se sound нужен шейдер, создающий звук, например #pragma se sound \"Song.frag\"</string>
+	<string name="said_sound_only_path">#pragma se sound принимает только путь, уберите %1$s</string>
+	<string name="said_ask_needs">#pragma se ask нужен проход из одного пикселя, который говорит, что под пальцем, например #pragma se ask \"ask.frag\"</string>
+	<string name="said_ask_only_path">#pragma se ask принимает только путь, уберите %1$s</string>
+	<string name="said_draw_later_key">%1$s= появится в одной из следующих версий, эта рисует vertices=N</string>
+	<string name="said_draw_needs_mode">#pragma se draw нужно сначала указать, что рисовать: одно из %1$s, например #pragma se draw points vertices=1000 blend=add</string>
+	<string name="said_draw_needs_vertices">#pragma se draw нужно число вершин, например #pragma se draw %1$s vertices=1000 blend=add</string>
+	<string name="said_write_whole">Недопустимое %1$s=%2$s, напишите целое число, например %1$s=%3$s</string>
+	<string name="said_out_of_range">%1$s=%2$s должно быть не меньше 1 и не больше %3$s</string>
+	<string name="said_write_quoted">Недопустимое значение %1$s %2$s, напишите в двойных кавычках, например \"Drops\"</string>
+	<string name="said_write_quoted_name">Недопустимое имя %1$s, напишите в двойных кавычках, например \"Drops\"</string>
+	<string name="said_name_length">Имя %1$s: от 1 до %2$s символов, среди них видимые</string>
+	<string name="said_write_number">Недопустимое %1$s=%2$s, напишите число, например %1$s=%3$s</string>
+	<string name="said_choice_length">В каждом варианте от 1 до %1$s символов, напишите choices=\"Street, Neon\"</string>
+	<string name="said_choice_twice">Вариант %1$s указан дважды, вариант запоминается по слову</string>
+	<string name="said_choices_two">choices= нужно не меньше двух, напишите choices=\"Street, Neon\"</string>
+	<string name="said_whole_format">format=%1$s: это задаёт сам тип out-переменной, uint, uvec2 или uvec4; уберите</string>
+	<string name="said_write_scale">Недопустимое scale=%1$s, напишите десятичное число, например scale=0.5</string>
+	<string name="said_scale_digits">в scale=%1$s больше шести знаков после точки</string>
+	<string name="said_scale_range">scale=%1$s должно быть больше 0 и не больше 1, для других размеров используйте size=WIDTHxHEIGHT</string>
+	<string name="said_write_size">Недопустимое size=%1$s, напишите size=WIDTHxHEIGHT, например size=256x256, или проход, чей размер берётся, size=\"matter.frag\"</string>
+	<string name="said_size_positive">size=%1$s должно быть положительным по обеим сторонам</string>
+	<string name="said_size_too_large">size=%1$s слишком велико</string>
+	<string name="said_name_first">Имя должно стоять сразу после #pragma se %1$s, перед параметрами</string>
+	<string name="said_path_first">Путь должен стоять сразу после #pragma se %1$s, перед параметрами</string>
+	<string name="said_unexpected_token">Неожиданное \'%1$s\' в #pragma se %2$s, пишите параметры как key=value</string>
+	<string name="said_unknown_key">Неизвестный ключ \'%1$s\' для #pragma se %2$s, используйте один из %3$s</string>
+	<string name="said_repeated_key">Ключ %1$s повторяется, напишите его один раз</string>
+	<string name="said_bad_choice">Недопустимое %1$s=%2$s, используйте %1$s=%3$s</string>
+	<string name="said_bad_wrap">Недопустимое wrap=%1$s, используйте wrap=MODE или wrap=MODE,MODE, где MODE: %2$s</string>
+	<string name="said_write_path">Недопустимый путь %1$s, напишите в двойных кавычках, например \"assets/noise.png\"</string>
+	<string name="said_no_continuation">#pragma se нельзя переносить через \\, напишите директиву в одну строку</string>
+	<string name="said_no_block_comment">В строке с директивой блочные комментарии запрещены, используйте // в конце</string>
+	<string name="said_not_in_include">Директивы запрещены в подключаемых файлах (подключено из %1$s), пишите их в шейдере, который подключает этот файл, а сэмплеры передавайте параметрами</string>
+	<string name="said_not_in_conditional">Директивы запрещены внутри #if, #ifdef и #ifndef, вынесите из условного блока%1$s</string>
+	<string name="said_or_control_guard">\u0020(control может стоять в include guard подключаемого файла)</string>
+	<string name="said_or_above_out">\u0020или прямо над её out-переменной</string>
+	<string name="said_not_ascii">Символ %1$s (U+%2$s) вне комментария читается как пробел: компиляторы шейдеров читают только ASCII; замените его</string>
+	<string name="said_not_ascii_joined">Символ %1$s (U+%2$s) вне комментария пропускается, чтобы строка продолжилась после обратной косой черты: компиляторы шейдеров читают только ASCII; замените его</string>
+	<string name="said_control_needs">#pragma se control нужно объявление на следующей строке, напишите так: const float NAME = 0.5;</string>
+	<string name="said_control_again">%1$s уже объявлен как control в строке %2$s этого же файла</string>
+	<string name="said_no_wrap_cube">wrap= не применимо к samplerCube, уберите</string>
+	<string name="said_file_sampler">Файл читается как sampler2D, samplerCube или, для прохода с целыми числами, usampler2D, но не %1$s</string>
+	<string name="said_pass_sampler">Проход читается как sampler2D, а не %1$s, напишите: uniform highp sampler2D %2$s;</string>
+	<string name="said_word_sampler">%1$s читается как sampler2D, а не %2$s, напишите: uniform highp sampler2D %3$s;</string>
+	<string name="said_engine_self">%1$s — встроенный сэмплер движка, переименуйте uniform, чтобы привязать %2$s</string>
+	<string name="said_engine_word">%1$s — встроенный сэмплер движка, переименуйте uniform, чтобы привязать %2$s</string>
+	<string name="said_engine_type">%1$s — встроенный сэмплер типа %2$s, объявите его как uniform %2$s %1$s</string>
+	<string name="said_say_source">Укажите, что читает %1$s: файл, #pragma se input \"assets/%1$s.png\", или этот проход, #pragma se input self frame=previous</string>
+	<string name="said_not_adjacent">Объявление после #pragma se %1$s должно следовать в том же файле без #include между ними, %2$s</string>
+	<string name="said_write_as_uniform">напишите так: uniform sampler2D name;</string>
+	<string name="said_write_as_const">напишите так: const float NAME = 0.5;</string>
+	<string name="said_only_one_annotation">У объявления может быть только один #pragma se %1$s, уберите один</string>
+	<string name="said_only_comments">Между #pragma se %1$s и объявлением могут быть только комментарии, найден #%2$s в строке %3$s</string>
+	<string name="said_input_next_line">#pragma se input нужно объявление на следующей строке, напишите так: uniform sampler2D name;</string>
+	<string name="said_no_layout">Квалификаторы layout в объявлении входа не поддерживаются, напишите так: uniform sampler2D name;</string>
+	<string name="said_not_a_uniform">После #pragma se input должно идти прямое объявление uniform, а не \'%1$s\'; объявления из макросов не поддерживаются, напишите так: uniform sampler2D name;</string>
+	<string name="said_no_struct">Uniform-структуры не могут быть входами, напишите так: uniform sampler2D name;</string>
+	<string name="said_needs_sampler">Входу нужен uniform типа sampler2D или samplerCube, а не \'%1$s\', напишите так: uniform sampler2D name;</string>
+	<string name="said_expected_name">После %1$s ожидается имя uniform, напишите так: uniform sampler2D name;</string>
+	<string name="said_no_array">Uniform-массивы не могут быть входами, объявляйте по одному uniform на вход, напишите так: uniform sampler2D name;</string>
+	<string name="said_one_uniform">Вход относится ровно к одному uniform, разделите объявление с запятыми, напишите так: uniform sampler2D name;</string>
+	<string name="said_expected_semicolon">После uniform %1$s ожидается \';\', напишите так: uniform sampler2D name;</string>
+	<string name="said_one_pass_line">Только один #pragma se pass на файл, объедините с тем, что в строке %1$s</string>
+	<string name="said_one_draw_line">Только один #pragma se draw на файл, объедините с тем, что в строке %1$s</string>
+	<string name="said_one_sound_line">Только один #pragma se sound, уберите этот или тот, что в строке %1$s</string>
+	<string name="said_one_ask_line">Только один #pragma se ask, уберите этот или тот, что в строке %1$s</string>
+	<string name="said_one_loop_line">Только один #pragma se loop на файл, файл входит в один цикл; объедините с тем, что в строке %1$s</string>
+	<string name="said_format_tried_half">format=%1$s требует устройство, рисующее в half-float-текстуры, а это не может: оно заявляет %2$s, но рисование в такую текстуру не удалось; используйте format=%3$s</string>
+	<string name="said_format_tried_float">format=%1$s требует устройство, рисующее в текстуры 32-bit float, а это не может: оно заявляет %2$s, но рисование в такую текстуру не удалось; используйте format=%3$s</string>
 	<string name="describe">Описать</string>
 	<string name="description_change">Изменить описание</string>
 	<string name="description_hint">Что делает этот шейдер?</string>

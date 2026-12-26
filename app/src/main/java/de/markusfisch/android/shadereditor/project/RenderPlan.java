@@ -380,14 +380,14 @@ public record RenderPlan(
 			} else {
 				defaults = CAMERA;
 				if (input.mipmap() != null) {
-					return ProjectParseResult.error("Camera images have " +
-									"no mipmaps, remove mipmap=",
+					return ProjectParseResult.error(
+							Said.of(Said.Kind.CAMERA_NO_MIPMAPS),
 							input.file(), input.line());
 				}
 				if ((input.wrapS() != null && input.wrapS() != Wrap.CLAMP) ||
 						(input.wrapT() != null && input.wrapT() != Wrap.CLAMP)) {
-					return ProjectParseResult.error("Camera images can only " +
-									"be read with wrap=clamp, remove wrap=",
+					return ProjectParseResult.error(
+							Said.of(Said.Kind.CAMERA_ONLY_CLAMP),
 							input.file(), input.line());
 				}
 			}
@@ -497,17 +497,15 @@ public record RenderPlan(
 		public ProjectParseResult<Size> size(Size project, int maxSize) {
 			Size size = size(project);
 			if (size.width > maxSize || size.height > maxSize) {
-				return ProjectParseResult.error("Target size " + size.width +
-						"x" + size.height + " is larger than " + maxSize +
-						", the largest texture this device supports", file,
-						line);
+				return ProjectParseResult.error(Said.of(
+						Said.Kind.TARGET_TOO_LARGE,
+						size.width + "x" + size.height, maxSize), file, line);
 			}
 			if (isFixed() && levels > size.levels()) {
-				return ProjectParseResult.error("levels=" + levels +
-						" does not fit a target of " + size.width + "x" +
-						size.height + ", which halves down to 1x1 in " +
-						size.levels() + "; write levels=" + size.levels() +
-						" or less", file, line);
+				return ProjectParseResult.error(Said.of(
+						Said.Kind.LEVELS_TOO_MANY, levels,
+						size.width + "x" + size.height, size.levels()),
+						file, line);
 			}
 			return ProjectParseResult.success(size);
 		}
@@ -557,10 +555,9 @@ public record RenderPlan(
 			int width = Math.max(1, Math.round(surfaceWidth * quality));
 			int height = Math.max(1, Math.round(surfaceHeight * quality));
 			if (width > maxSize || height > maxSize) {
-				return ProjectParseResult.error("Render size " + width + "x" +
-						height + " is larger than " + maxSize + ", the " +
-						"largest texture this device supports, lower the " +
-						"quality", null, 0);
+				return ProjectParseResult.error(Said.of(
+						Said.Kind.RENDER_TOO_LARGE, width + "x" + height,
+						maxSize), null, 0);
 			}
 			return ProjectParseResult.success(new Size(width, height));
 		}

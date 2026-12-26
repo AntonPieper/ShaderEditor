@@ -206,13 +206,14 @@ public class PassMipmapsTest {
 		assertNull(TargetFormats.of(3, "").noMipmaps(Format.RGBA16F, 6, 4));
 		assertNull(TargetFormats.of(2, "").noMipmaps(Format.RGBA8, 8, 4));
 		assertTrue(TargetFormats.of(2, "").noMipmaps(Format.RGBA8, 6, 4)
+				.english()
 				.contains("power of two"));
 		assertTrue(TargetFormats.of(2, "GL_OES_texture_half_float " +
 				"GL_EXT_color_buffer_half_float").noMipmaps(Format.RGBA16F,
-				8, 4).contains("OES_texture_half_float_linear"));
+				8, 4).english().contains("OES_texture_half_float_linear"));
 		assertEquals("format=rgba32f is read with filter=nearest only",
 				TargetFormats.of(3, "GL_EXT_color_buffer_float")
-						.noMipmaps(Format.RGBA32F, 8, 4));
+						.noMipmaps(Format.RGBA32F, 8, 4).english());
 		assertNull(TargetFormats.of(2, "GL_OES_texture_half_float " +
 				"GL_OES_texture_half_float_linear").noMipmaps(
 				Format.RGBA16F, 8, 4));
