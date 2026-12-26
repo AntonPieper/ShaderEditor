@@ -890,6 +890,7 @@
 	<string name="sound_turn_off">Ton ausschalten</string>
 	<string name="state_on">An</string>
 	<string name="state_off">Aus</string>
+	<string name="sound_there">Dieser Shader hat Ton</string>
 	<string name="sound_off_app">Ton aus: Eine andere App spielt</string>
 	<string name="sound_off_headphones">Ton aus: Kopfhörer getrennt</string>
 	<string name="sound_off_failed">Ton aus: Das Telefon kann ihn gerade nicht abspielen</string>

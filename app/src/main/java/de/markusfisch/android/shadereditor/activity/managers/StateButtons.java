@@ -93,15 +93,17 @@ final class StateButtons {
 						R.dimen.code_tile_width)
 				: Math.round(END * context.getResources()
 						.getDisplayMetrics().density);
-		boolean grows = !adjusts || bar.getMeasuredWidth() >= WIDE *
+		boolean grows = !adjusts || width(bar) >= WIDE *
 				context.getResources().getDisplayMetrics().density;
 		boolean changed = false;
 		for (BarSign sign : signs) {
-			int before = sign.getMinimumWidth();
-			// Adjust is as wide as its tile anyway.
-			sign.setMinimumWidth(sign == adjust ? before : width);
+			// Adjust is as wide as its tile anyway. To set the same width
+			// would ask for another layout in every one.
+			if (sign != adjust && sign.getMinimumWidth() != width) {
+				sign.setMinimumWidth(width);
+				changed = true;
+			}
 			changed |= sign.setWordGrows(grows);
-			changed |= before != sign.getMinimumWidth();
 		}
 		return changed;
 	}
@@ -138,11 +140,15 @@ final class StateButtons {
 
 	// Beside the page the bar may be narrower than any phone upright.
 	private boolean fitSound(@NonNull FittingLinearLayout bar) {
-		int width = bar.getMeasuredWidth() - bar.getPaddingLeft() -
-				bar.getPaddingRight();
 		return sound.setGivesWay(inBar.getVisibility() == View.VISIBLE &&
-				width < ALL * context.getResources()
+				width(bar) < ALL * context.getResources()
 						.getDisplayMetrics().density);
+	}
+
+	// Beside the list its padding is the place of that.
+	private static int width(@NonNull FittingLinearLayout bar) {
+		return bar.getMeasuredWidth() - bar.getPaddingLeft() -
+				bar.getPaddingRight();
 	}
 
 	// Decided from what the words need, not from what stands there now.

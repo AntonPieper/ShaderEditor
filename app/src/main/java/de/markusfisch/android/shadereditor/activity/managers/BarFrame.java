@@ -100,6 +100,7 @@ public final class BarFrame implements Frame {
 		sheet = new ShaderSheet(activity, new ShaderSheet.Host() {
 			@Override
 			public void onOpen(boolean open) {
+				sound.update();
 				if (open) {
 					sheet.atRest(() -> sheet.content().readSeen(
 							sheet::atRest));
@@ -156,7 +157,9 @@ public final class BarFrame implements Frame {
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, () -> toggleAdjust.run());
 		foot.setFullScreen(fullScreen);
-		sound = new SoundSwitch(activity, shaderViewManager, fullScreen);
+		sound = new SoundSwitch(activity, shaderViewManager, fullScreen,
+				() -> !sheet.isOpen() && !foot.covered() &&
+						ProjectDiagnostic.errorCount(problems) == 0);
 		extraKeysManager.setName(sheet.bar().findViewById(R.id.bar_names));
 		codeSwitch.setOnClickListener(v -> tapCode());
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
@@ -445,6 +448,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void setTuning(boolean on) {
 		foot.setTuning(on);
+		sound.update();
 	}
 
 	@Override
@@ -464,6 +468,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void setSheet(boolean open) {
 		foot.setPasses(open);
+		sound.update();
 	}
 
 	@Override

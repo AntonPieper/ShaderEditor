@@ -894,6 +894,7 @@
 	<string name="sound_turn_off">Turn sound off</string>
 	<string name="state_on">On</string>
 	<string name="state_off">Off</string>
+	<string name="sound_there">This shader has sound</string>
 	<string name="sound_off_app">Sound off: another app is playing</string>
 	<string name="sound_off_headphones">Sound off: headphones unplugged</string>
 	<string name="sound_off_failed">Sound off: the phone cannot play it now</string>

@@ -46,9 +46,9 @@ import de.markusfisch.android.shadereditor.tuning.Adjusting;
 /**
  * The open panel of a shader's controls: a row each, a number a slider,
  * a choice its words, a colour a colour, and before them the switch of its
- * sound, where it has one. While a finger drags, only that row stays. A changed row has a small arrow beside its name, which
- * brings it back; Reset all brings back every one, then offers to undo
- * that. Main thread.
+ * sound, where it has one. While a finger drags, only that row stays. A
+ * changed row has a small arrow beside its name, which brings it back;
+ * Reset all brings back every one, then offers to undo that. Main thread.
  */
 public final class ControlPanel extends LinearLayout {
 	// A slider goes from 0 to this, a whole number's by its steps: in the
