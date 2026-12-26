@@ -27,6 +27,7 @@ import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -354,12 +355,14 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		}
 	}
 
+	// Of the file an include line of it is written for.
 	@Nullable
-	private static String comment(@NonNull Context context,
-			@NonNull String name) {
+	static String comment(@NonNull Context context, @NonNull String name) {
+		String folder = LibraryAdding.BUNDLED + "/" + name;
 		try (BufferedReader in = new BufferedReader(new InputStreamReader(
-				context.getAssets().open(LibraryAdding.BUNDLED + "/" + name +
-						"/" + name + ".glsl"), StandardCharsets.UTF_8))) {
+				context.getAssets().open(folder + "/" + LibraryAdding.entry(
+						name, Arrays.asList(context.getAssets().list(folder)))),
+				StandardCharsets.UTF_8))) {
 			List<String> lines = new ArrayList<>();
 			// The head of the file is enough.
 			for (String line; lines.size() < 20 &&
@@ -370,7 +373,7 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 			String comment = IncludedNames.comment(lines);
 			return comment != null
 					? WordDocs.sentence(comment).replace("`", "") : null;
-		} catch (IOException e) {
+		} catch (IOException | LibraryAdding.Refused e) {
 			return null;
 		}
 	}
