@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  * and nothing that is not listed here is ever asked of Android. Nothing
  * listed names a person, an account, a place, another app or the device, no
  * argument is text, and none changes anything. A new name is one line here
- * and, for a getter, one in AndroidValues.
+ * and, for a getter, one in AndroidValues. SPEC 3.2.2 says why it is a list
+ * and no rule over the SDK.
  *
  * @param text     as the line wrote it
  * @param getter   "service.method", null for a message
@@ -50,7 +51,9 @@ public record AndroidName(String text, String getter, int argument,
 		GETTERS.put("audio.isMusicActive", null);
 		GETTERS.put("audio.isWiredHeadsetOn", null);
 		// CURRENT_NOW, CURRENT_AVERAGE, CAPACITY, STATUS. Not the
-		// charge and energy counters, which tell the battery's size.
+		// charge and energy counters, which tell the battery's size, nor
+		// what the SDK hides: 7 its making, 8 its first day, 11 its
+		// serial number.
 		GETTERS.put("batterymanager.getIntProperty", new int[]{2, 3, 4, 6});
 		GETTERS.put("batterymanager.isCharging", null);
 		GETTERS.put("keyguard.isKeyguardLocked", null);
@@ -73,8 +76,9 @@ public record AndroidName(String text, String getter, int argument,
 				List.of("android.intent.extra.DOCK_STATE"));
 	}
 
+	// A number has one spelling, so that a name is asked once: not 03, -0.
 	private static final Pattern GETTER = Pattern.compile(
-			"([a-z_]+\\.[A-Za-z]+)\\((-?[0-9]{1,4})?\\)");
+			"([a-z_]+\\.[A-Za-z]+)\\((0|-?[1-9][0-9]{0,3})?\\)");
 	private static final Pattern MESSAGE = Pattern.compile(
 			"([A-Za-z0-9_.]+) ([A-Za-z0-9_.]+)");
 
@@ -157,8 +161,11 @@ public record AndroidName(String text, String getter, int argument,
 		int length = text.length();
 		for (int i = 0; i < length && shown.length() < SAID; ++i) {
 			char c = text.charAt(i);
+			int type = Character.getType(c);
 			shown.append(Character.isISOControl(c) ||
-					Character.getType(c) == Character.FORMAT ? ' ' : c);
+					type == Character.FORMAT ||
+					type == Character.LINE_SEPARATOR ||
+					type == Character.PARAGRAPH_SEPARATOR ? ' ' : c);
 		}
 		if (length > SAID) {
 			shown.append('…');

@@ -306,6 +306,8 @@ The name is in quotes and is one of two forms: a **getter** `service.method()`, 
 
 **The allow rule.** A shader is a stranger's text, so only the names listed in `project/AndroidName.java` are ever asked; any other name, form or number is an error at the line, before anything runs. Listed names tell the state of the device and nothing that names a person, an account, a place, another app or the device itself; no argument is text; none changes anything. Nothing is looked up by reflection: `hardware/AndroidValues.java` writes each getter out. A new name is a line in each, and whoever adds it says why it names nothing of those.
 
+Why a list and no rule over the SDK: the rule "a public getter of a system service, numbers or words in, a number out, no permission, not deprecated" gives 277 getters in the SDK of Android 17. Most tell what a stranger must not learn: the SIM and its carrier, an employer's management, installed apps, a disability, a work profile, the abilities of the Wi-Fi chip (41 names, together close to a model number). A list of refusals would be many times longer than this one, and each SDK brings new names nobody has judged (43 with Android 12, 21 with 14). The rule cannot see into an argument either: `batterymanager.getIntProperty(11)` asks for the battery's serial number, a hidden constant the SDK does not mention. And it would save no app update, since the names would come from the SDK the app was built with. It lacks every message, and `isWiredHeadsetOn`, which is deprecated.
+
 | Getter | Numbers in the brackets |
 |---|---|
 | `audio.getStreamVolume`, `getStreamMaxVolume`, `getStreamMinVolume` (Android 9), `isStreamMute` (6) | a stream: 0 1 2 3 4 5 8 10 (3 is music) |

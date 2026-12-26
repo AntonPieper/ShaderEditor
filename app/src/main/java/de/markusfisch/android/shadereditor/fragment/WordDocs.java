@@ -86,9 +86,9 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 	private static final Pattern SENTENCE_END = Pattern.compile(
 			"[.!?](?=\\s+\\p{Lu}|\\s*$)|\u3002");
-	// Of frame= in the lines that read a pass.
 	// Of #pragma se input android "...".
 	private static final String ANDROID = "android";
+	// Of frame= in the lines that read a pass.
 	private static final String PREVIOUS = "previous";
 	private static final String ASSET = "glsl-docs.txt";
 	// A name in single quotes, as compilers quote the undeclared one.

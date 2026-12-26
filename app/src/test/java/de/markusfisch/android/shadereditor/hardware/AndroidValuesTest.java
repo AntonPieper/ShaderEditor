@@ -18,10 +18,12 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -77,6 +79,39 @@ public class AndroidValuesTest {
 		assertEquals(1, values.count());
 		assertEquals(1, calls.get());
 		beside.shutdown();
+	}
+
+	// A stranger's shader may ask many names, and every restart of the
+	// sources asks anew while a service hangs.
+	@Test
+	public void gettersThatHangTakeFewThreads()
+			throws InterruptedException {
+		var pool = AndroidValues.beside();
+		var release = new CountDownLatch(1);
+		var calls = new AtomicInteger();
+		var asked = new ArrayList<AndroidValues>();
+		for (int i = 0; i < 40; ++i) {
+			var values = new AndroidValues(() -> {
+				calls.incrementAndGet();
+				try {
+					release.await();
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
+				return 1;
+			}, changed, pool);
+			values.ask();
+			asked.add(values);
+		}
+		assertTrue("" + pool.getPoolSize(), pool.getPoolSize() <= 2);
+		for (var values : asked) {
+			values.stop();
+		}
+		release.countDown();
+		pool.shutdown();
+		assertTrue(pool.awaitTermination(1, TimeUnit.MINUTES));
+		// Those that waited are not asked once nobody reads them.
+		assertTrue("" + calls.get(), calls.get() <= 2);
 	}
 
 	@Test

@@ -17,7 +17,9 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.project.AndroidName;
 
@@ -25,16 +27,14 @@ import de.markusfisch.android.shadereditor.project.AndroidName;
  * One number of Android, by a name of {@link AndroidName}, whose allow rule
  * it takes for granted: what is not listed there cannot be made here
  * either, as every getter is written out below and nothing is looked up by
- * reflection. A getter is asked on a thread of its own, since a system
- * service may take as long as it likes to answer.
+ * reflection. A getter is asked on a thread beside, since a system service
+ * may take as long as it likes to answer.
  */
 public final class AndroidValues {
-	private static final Executor BESIDE = Executors.newCachedThreadPool(
-			task -> {
-				Thread thread = new Thread(task, "android-values");
-				thread.setDaemon(true);
-				return thread;
-			});
+	// For all shaders together, however many names they ask and however
+	// often they start again while a service hangs.
+	private static final int THREADS = 2;
+	private static final Executor BESIDE = beside();
 
 	// What a getter answers, NaN where this device has nothing.
 	interface Getter {
@@ -89,6 +89,17 @@ public final class AndroidValues {
 		this.beside = beside;
 	}
 
+	static ThreadPoolExecutor beside() {
+		var pool = new ThreadPoolExecutor(THREADS, THREADS, 10,
+				TimeUnit.SECONDS, new LinkedBlockingQueue<>(), task -> {
+			Thread thread = new Thread(task, "android-values");
+			thread.setDaemon(true);
+			return thread;
+		});
+		pool.allowCoreThreadTimeOut(true);
+		return pool;
+	}
+
 	/** The number, 0 where count() is not 1. */
 	public float value() {
 		return count == 1 ? value : 0f;
@@ -111,6 +122,9 @@ public final class AndroidValues {
 		}
 		asking = true;
 		beside.execute(() -> {
+			if (stopped) {
+				return;
+			}
 			float answer;
 			try {
 				answer = getter.get();

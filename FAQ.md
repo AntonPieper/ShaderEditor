@@ -159,7 +159,8 @@ uniform int heatCount;   // 1: there is one, 0: not yet, -1: not on this device
 A getter (`audio.getStreamVolume(3)`) is asked about once a second, a message
 (an action and one of its values) as soon as Android sends it. Only the names
 the app lists are asked, the completion in the quotes shows them all. None of
-them names you, an account, a place, another app or your device. On a web
+them names you, an account, a place, another app or your device. A shader
+sends nothing, but a picture you share shows what it drew from them. On a web
 page they are not there, and `NAMECount` says -1.
 
 ## How can wallpaper animations continue after a pause?

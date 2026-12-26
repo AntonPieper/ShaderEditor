@@ -53,11 +53,6 @@ final class AndroidSource implements UniformSource {
 		return values != null ? values.count() : -1;
 	}
 
-	// What polls has to be drawn now and then to be asked.
-	boolean polls() {
-		return values != null && values.polls();
-	}
-
 	@Override
 	public void update(long now) {
 		if (values != null) {

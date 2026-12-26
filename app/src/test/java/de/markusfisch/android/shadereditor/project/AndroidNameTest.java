@@ -55,6 +55,16 @@ public class AndroidNameTest {
 				"batterymanager.getIntProperty(1)");
 	}
 
+	// Android keeps the battery's serial number (11), its first day (8) and
+	// its making (7) behind the same public getter; none is in the SDK.
+	@Test
+	public void hiddenNumbersOfAPublicGetterAreRefused() {
+		for (int hidden : new int[]{0, 1, 5, 7, 8, 9, 10, 11, 12}) {
+			assertKind(Said.Kind.ANDROID_ARGUMENT,
+					"batterymanager.getIntProperty(" + hidden + ")");
+		}
+	}
+
 	@Test
 	public void overloadsAndWordsAreNotArguments() {
 		assertKind(Said.Kind.ANDROID_ARGUMENT, "audio.getStreamVolume()");
@@ -64,6 +74,12 @@ public class AndroidNameTest {
 		for (String name : new String[]{"audio.getStreamVolume(3,0)",
 				"audio.getStreamVolume(three)", "audio.getStreamVolume(null)",
 				"audio.getStreamVolume(\"3\")", "audio.getStreamVolume(99999)",
+				// A second spelling is a second source for the same number.
+				"audio.getStreamVolume(03)", "audio.getStreamVolume(0003)",
+				"audio.getStreamVolume(-0)",
+				"audio.getStreamVolume(\u0663)", "\u0430udio.getRingerMode()",
+				"audio.getRingerMode()\u200B", "audio.getRingerMode()\r",
+				"android.intent.action.BATTERY_CHANGED\u00A0level",
 				"audio.getStreamVolume(3).toString()", "audio.getStreamVolume",
 				"audio.getStreamVolume (3)", "audio . getStreamVolume(3)",
 				"power.isPowerSaveMode()  ", " power.isPowerSaveMode()",
@@ -74,12 +90,12 @@ public class AndroidNameTest {
 
 	@Test
 	public void whatIsSaidBackIsShortAndOneLine() {
-		var said = AndroidName.refusal("a.b\u0007\u202E\n" +
+		var said = AndroidName.refusal("a.b\u0007\u202E\n\u2028\u2029" +
 				new String(new char[100_000]).replace('\0', 'x'));
 		assertEquals(Said.Kind.ANDROID_NOT_A_NAME, said.kind());
 		String shown = (String) said.values().get(0);
 		assertEquals(61, shown.length());
-		assertTrue(shown, shown.startsWith("a.b   x"));
+		assertTrue(shown, shown.startsWith("a.b     x"));
 	}
 
 	private static void assertKind(Said.Kind kind, String name) {
