@@ -78,20 +78,22 @@ final class PassGraph {
 			return source != null ? source.target() : null;
 		}
 
-		// What its lines say of keep=yes, or null.
+		// What its lines say of keep=, or null.
 		RenderPlan.Keep keep() {
 			int locations = 0;
+			int shared = 0;
 			HostDirective.Output first = null;
 			for (Map.Entry<Integer, HostDirective.Output> of : source != null
 					? source.said().entrySet()
 					: Map.<Integer, HostDirective.Output>of().entrySet()) {
 				if (of.getValue().keep()) {
 					locations |= 1 << of.getKey();
+					shared |= of.getValue().shared() ? 1 << of.getKey() : 0;
 					first = first == null ? of.getValue() : first;
 				}
 			}
 			return first != null ? new RenderPlan.Keep(locations,
-					first.file(), first.line()) : null;
+					shared, first.file(), first.line()) : null;
 		}
 
 		boolean hasInitial() {

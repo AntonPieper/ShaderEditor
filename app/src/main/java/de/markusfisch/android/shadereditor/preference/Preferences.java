@@ -66,6 +66,7 @@ public class Preferences {
 	public static final String HELD_FILE = "held_file";
 	public static final String OUT_OF_MEMORY_FILE = "out_of_memory_file";
 	private static final String CONTROLS_KEPT = "controls_kept";
+	private static final String SOUND_KNOWN = "sound_known";
 	private static final String FULL_SCREEN_BAR_CALLED =
 			"full_screen_bar_called";
 
@@ -387,6 +388,15 @@ public class Preferences {
 		}
 		preferences.edit().putBoolean(CONTROLS_KEPT, true).apply();
 		return true;
+	}
+
+	/** Whether somebody turned a sound on or off, or hid that offer. */
+	public boolean isSoundKnown() {
+		return preferences.getBoolean(SOUND_KNOWN, false);
+	}
+
+	public void setSoundKnown() {
+		preferences.edit().putBoolean(SOUND_KNOWN, true).apply();
 	}
 
 	/** Whether Full screen's bar was ever called, so it was learned. */
