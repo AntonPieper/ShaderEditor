@@ -27,6 +27,7 @@ import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -221,6 +222,30 @@ public class MoveAndAddTest {
 		assertEquals(shader, text("One.frag"));
 		assertEquals(List.of("One.frag", "a.glsl"),
 				Arrays.asList(names("")));
+	}
+
+	// Notes on a shader in no project: it moves, and its line reads the
+	// pass from there.
+	@Test
+	public void notesTakeALoneShaderIntoItsFolder() throws Exception {
+		ProjectPath one = open("One.frag", SHADER, "two.frag", SHADER);
+		File bundled = new File("src/debug/assets/libraries");
+		LibraryAdding.Source source = LibraryAdding.Source.bundled(
+				new DirectoryProjectFiles(bundled.isDirectory() ? bundled
+						: new File("app", bundled.getPath())), "spectrum");
+		LibraryAdding.Look look = LibraryAdding.look(store(), one,
+				manifest -> null, source);
+		String statement = MicrophoneNotes.notes("microphone");
+		adding.addInput("key", disk.project, one, look.home(), source,
+				MicrophoneNotes.asked(statement), statement);
+		run();
+		assertEquals("moved", told.get(told.size() - 1).split(" ")[0]);
+		assertTrue(text("One/main.frag").contains(
+				"#pragma se input \"lib/spectrum/notes.frag\""));
+		assertTrue(there("One/lib/fft/fft.glsl"));
+		undo();
+		assertEquals(SHADER, text("One.frag"));
+		assertFalse(there("One"));
 	}
 
 	@Test

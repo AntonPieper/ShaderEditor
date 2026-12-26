@@ -865,7 +865,7 @@
 	<string name="playback_why">Этот шейдер показывает то, что воспроизводит телефон. Для этого Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
 	<string name="passes_sound">Звук</string>
 	<string name="microphone_notes">Ноты</string>
-	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, отдельным проходом</string>
+	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, из библиотеки spectrum</string>
 	<string name="microphone_samples">Отсчёты</string>
 	<string name="microphone_samples_rationale">Последние 2048 отсчётов звука, как они есть</string>
 	<string name="passes_read_by">Кто читает</string>

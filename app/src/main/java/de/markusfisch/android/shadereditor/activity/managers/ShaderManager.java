@@ -44,6 +44,7 @@ import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.io.ShaderSourceReader;
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
@@ -212,6 +213,12 @@ public class ShaderManager implements OpenItem {
 								AddUniformActivity.LIBRARY);
 						if (library != null) {
 							placing.place(at, () -> libraries.add(at, library));
+							return;
+						}
+						// Notes is a library too, with its own line.
+						if (asked != null &&
+								MicrophoneNotes.asked(asked) != null) {
+							placing.place(at, () -> libraries.add(at, asked));
 							return;
 						}
 						Consumer<String> place = statement -> {

@@ -780,7 +780,7 @@
 	<string name="playback_why">此着色器显示手机正在播放的声音。为此 Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
 	<string name="passes_sound">声音</string>
 	<string name="microphone_notes">音符</string>
-	<string name="microphone_notes_rationale">每个音符的响度，由低到高，由单独的一遍计算</string>
+	<string name="microphone_notes_rationale">每个音符的响度，由低到高，来自 spectrum 库</string>
 	<string name="microphone_samples">采样</string>
 	<string name="microphone_samples_rationale">最新的 2048 个声音采样，原样提供</string>
 	<string name="passes_read_by">被读取</string>

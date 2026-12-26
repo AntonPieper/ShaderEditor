@@ -3,23 +3,15 @@ package de.markusfisch.android.shadereditor.project;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.nio.charset.StandardCharsets;
-
-import de.markusfisch.android.shadereditor.project.AppTextures.Brought;
-
 /**
- * Add to shader, Microphone or Sound, Notes: the pass that turns the samples
- * into notes, {@value #PASS} or {@value #SOUND_PASS}, and the library it
- * includes, {@value #LIBRARY}, are written beside the file edited, as
- * {@link AppTextures} writes a copy. A file there with the same text is
- * used as it is; another file of that name is never written over, the new
- * one takes the next free name, and the pass then includes it under that
- * name.
+ * Add to shader, Microphone or Sound, Notes: the notes of the bundled
+ * library {@value #LIBRARY}, which is added to the project as any library
+ * is, and the line that reads them.
  */
 public final class MicrophoneNotes {
-	public static final String PASS = "MicrophoneNotes.frag";
-	public static final String SOUND_PASS = "SoundNotes.frag";
-	public static final String LIBRARY = "lib/spectrum.glsl";
+	public static final String LIBRARY = "spectrum";
+	public static final String PASS = "notes.frag";
+	public static final String SOUND_PASS = "notes-sound.frag";
 
 	private MicrophoneNotes() {
 	}
@@ -31,18 +23,22 @@ public final class MicrophoneNotes {
 				"\nuniform highp sampler2D samples;";
 	}
 
-	/** What Notes asks for, for that word. */
+	/**
+	 * What Notes asks for, for that word, with the path as a shader
+	 * beside lib/ says it.
+	 */
 	@NonNull
 	public static String notes(@NonNull String word) {
-		return "#pragma se input \"" + (HostDirective.SOUND.equals(word)
-				? SOUND_PASS : PASS) + "\"\nuniform sampler2D notes;";
+		return "#pragma se input \"" + path(HostDirective.SOUND.equals(word)
+				? SOUND_PASS : PASS) + "\" filter=linear\n" +
+				"uniform sampler2D notes;";
 	}
 
-	/** The pass statement asks for, or null when it is not of Notes. */
+	/** The pass of the library statement asks for, or null for none. */
 	@Nullable
 	public static String asked(@NonNull String statement) {
 		for (String pass : new String[]{PASS, SOUND_PASS}) {
-			if (statement.startsWith("#pragma se input \"" + pass + "\"")) {
+			if (statement.startsWith("#pragma se input \"" + path(pass) + "\"")) {
 				return pass;
 			}
 		}
@@ -50,36 +46,17 @@ public final class MicrophoneNotes {
 	}
 
 	/**
-	 * The two lines that read the pass, once the pass and the library
-	 * are beside edited. The library is written first: where the pass
-	 * cannot be written, no lines are returned and the library stays,
-	 * which is harmless, and the next try uses it.
-	 *
-	 * @param name    the name of the pass, one of the two
-	 * @param pass    the text of the pass as it is bundled
-	 * @param library the text of the library as it is bundled
+	 * statement as it stands in the file edited, whose project has the
+	 * pass at pass.
 	 */
 	@NonNull
-	public static Brought bring(@NonNull ProjectStore target,
-			@NonNull ProjectPath edited, @NonNull String name,
-			@NonNull String pass, @NonNull String library) {
-		String folder = edited.getFolder();
-		String at = folder.isEmpty() ? "" : folder + "/";
-		AppTextures.Placed lib = AppTextures.place(target,
-				at + "lib", "spectrum.glsl",
-				library.getBytes(StandardCharsets.UTF_8));
-		if (lib.path() == null) {
-			return new Brought(null, LIBRARY, lib.problem());
-		}
-		String text = pass.replace("\"" + LIBRARY + "\"", "\"lib/" +
-				lib.path().getFileName() + "\"");
-		AppTextures.Placed placed = AppTextures.place(target, folder, name,
-				text.getBytes(StandardCharsets.UTF_8));
-		if (placed.path() == null) {
-			return new Brought(null, name, placed.problem());
-		}
-		return new Brought("#pragma se input \"" +
-				edited.relative(placed.path()) +
-				"\"\nuniform sampler2D notes;", name, null);
+	public static String placed(@NonNull String statement,
+			@NonNull ProjectPath edited, @NonNull ProjectPath pass) {
+		return statement.replace("\"" + path(asked(statement)) + "\"",
+				"\"" + edited.relative(pass) + "\"");
+	}
+
+	private static String path(String pass) {
+		return "lib/" + LIBRARY + "/" + pass;
 	}
 }

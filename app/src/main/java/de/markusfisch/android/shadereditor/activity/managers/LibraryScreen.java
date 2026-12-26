@@ -26,13 +26,11 @@ import androidx.lifecycle.Lifecycle;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
-import java.io.IOException;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Scanner;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -840,8 +838,14 @@ public final class LibraryScreen implements ShaderScreen {
 				files::file, addingLibrary, this::holdCode);
 		shaderManager.setLibraries((at, name) -> {
 			String key = files.key();
-			if (key != null) {
+			if (key == null) {
+				return;
+			} else if (MicrophoneNotes.asked(name) == null) {
 				libraryPicking.pick(key, name);
+			} else if (files.file() != null && files.file().isReadOnly()) {
+				tellReadOnly(files.file(), R.string.file_read_only_add);
+			} else {
+				libraryPicking.notes(key, name);
 			}
 		});
 		shaderManager.setOnNothingSharedListener(this::nothingCame);
@@ -1595,28 +1599,13 @@ public final class LibraryScreen implements ShaderScreen {
 	private void bring(@NonNull String key, @NonNull String file,
 			@NonNull String statement, @NonNull Consumer<String> done) {
 		ProjectPath edited = ProjectPath.parse(file).value();
-		ProjectFile open = files.file();
-		boolean readOnly = open != null && key.equals(files.key()) &&
-				open.isReadOnly();
-		switch (InsertTexture.bringing(statement, readOnly)) {
-			case PLACE -> {
-				done.accept(statement);
-				return;
-			}
-			case READ_ONLY -> {
-				// Nothing was changed that a copy could keep.
-				tellReadOnly(open, R.string.file_read_only_add);
-				return;
-			}
-			default -> {
-			}
+		if (InsertTexture.readsAWord(statement)) {
+			done.accept(statement);
+			return;
 		}
 		AppTextures.Brought[] brought = {null};
-		String pass = MicrophoneNotes.asked(statement);
 		holds.projects().change(key, store -> {
-			brought[0] = pass != null
-					? notes(store, edited, pass)
-					: AppTextures.bring(dataSource.texture, statement,
+			brought[0] = AppTextures.bring(dataSource.texture, statement,
 					UniformTable.builtins().names(), store, edited);
 			return brought[0].problem() == null
 					? new ProjectStore.Done(null)
@@ -1630,9 +1619,7 @@ public final class LibraryScreen implements ShaderScreen {
 				return;
 			}
 			ProjectFile shown = files.file();
-			// Notes writes files whatever the text says.
-			if ((statement.equals(brought[0].text()) &&
-					pass == null) || shown == null ||
+			if (statement.equals(brought[0].text()) || shown == null ||
 					!key.equals(files.key())) {
 				done.accept(brought[0].text());
 				return;
@@ -1654,25 +1641,6 @@ public final class LibraryScreen implements ShaderScreen {
 						name != null ? name : file.getTitle()),
 				Snackbar.LENGTH_LONG)
 				.setAction(R.string.duplicate_shader, v -> file.saveCopy()));
-	}
-
-	// The pass of Notes and its library, from the app, beside edited.
-	private AppTextures.Brought notes(@NonNull ProjectStore store,
-			@NonNull ProjectPath edited, @NonNull String pass) {
-		try {
-			return MicrophoneNotes.bring(store, edited, pass,
-					asset(pass), asset("spectrum.glsl"));
-		} catch (IOException e) {
-			return new AppTextures.Brought(null, pass,
-					Said.reason(e.getMessage()));
-		}
-	}
-
-	private String asset(@NonNull String name) throws IOException {
-		try (Scanner in = new Scanner(activity.getAssets().open(
-				"microphone/" + name), "UTF-8")) {
-			return in.useDelimiter("\\A").next();
-		}
 	}
 
 	// What the page wrote goes into the file it was opened for, once shown.

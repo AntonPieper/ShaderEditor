@@ -20,6 +20,7 @@ import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -76,6 +77,42 @@ final class LibraryPicking {
 			return;
 		}
 		ask(key, file, name, null);
+	}
+
+	// Notes: the bundled library of the statement, added without another
+	// word, with the statement in place of an include line.
+	void notes(@NonNull String key, @NonNull String statement) {
+		ProjectFile file = shown.get();
+		if (file == null) {
+			return;
+		}
+		LibraryAdding.Source source = bundled(MicrophoneNotes.LIBRARY);
+		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
+		LibraryAdding.Look[] look = {null};
+		holds.projects().change(key, store -> {
+			try {
+				look[0] = LibraryAdding.look(store, file.getPath(), edited,
+						source);
+				return new ProjectStore.Done(null);
+			} catch (LibraryAdding.Refused e) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						e.getMessage());
+			}
+		}, change -> {
+			if (change instanceof ProjectStore.Refused refused) {
+				fail(source.name(), SaidWords.of(activity, refused.said()));
+			} else if (look[0].taken() != null) {
+				fail(source.name(), look[0].taken());
+			} else if (shows(file)) {
+				ProjectFile now = shown.get();
+				adding.addInput(key, now.getProject(), now.getPath(),
+						look[0].home(), source,
+						MicrophoneNotes.asked(statement), statement);
+			} else {
+				fail(source.name(), SaidWords.of(activity, Said.of(
+						Said.Kind.WAS_CLOSED, file.getPath().toString())));
+			}
+		});
 	}
 
 	// The manifest says value of folder, which is not in lib/: it comes

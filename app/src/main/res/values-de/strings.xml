@@ -821,7 +821,7 @@
 	<string name="playback_why">Dieser Shader zeigt, was dein Handy spielt. Android fragt dafür nach dem Mikrofon; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
 	<string name="passes_sound">Ton</string>
 	<string name="microphone_notes">Noten</string>
-	<string name="microphone_notes_rationale">Lautstärke jeder Note, tief bis hoch, aus einem eigenen Pass</string>
+	<string name="microphone_notes_rationale">Lautstärke jeder Note, tief bis hoch, aus der Bibliothek spectrum</string>
 	<string name="microphone_samples">Samples</string>
 	<string name="microphone_samples_rationale">Die neuesten 2048 Samples des Tons, unverändert</string>
 	<string name="passes_read_by">Gelesen von</string>
