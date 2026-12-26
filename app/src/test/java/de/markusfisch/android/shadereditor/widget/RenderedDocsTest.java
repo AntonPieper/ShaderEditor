@@ -839,24 +839,46 @@ public class RenderedDocsTest {
 
 	@Test
 	public void theTappedLineIsUnderTheFingerAlsoAtTheTop() {
-		show(INTRO + PART);
-		for (float y = 20; y < y(11); y += 13) {
+		// Away from the ends, where the view can follow.
+		String above = "float q;\n".repeat(30);
+		show(above + INTRO + PART + "float z;\n".repeat(40));
+		int top = (int) view.lineTop(30);
+		view.scrollTo(0, top);
+		frame();
+		for (float y = 20; y < y(41); y += 13) {
 			boolean page = isHidden(view.lineAt(y + view.getScrollY()));
 			tap(150, y);
 			if (page) {
 				assertFalse(isHidden(caretLine()));
-				// At the top of the text it may not be able to stay.
-				if (view.getScrollY() > 0) {
-					assertEquals(y,
-							y(caretLine()) + view.getLineHeight() / 2f, 1);
-				}
+				assertEquals(y, y(caretLine()) + view.getLineHeight() / 2f,
+						1);
 			}
 			frame();
-			caret(13);
+			caret(43);
 			settle();
-			view.scrollTo(0, 0);
+			view.scrollTo(0, top);
 			frame();
 		}
+	}
+
+	// The page opens for its error before the message has its row.
+	@Test
+	public void anErrorInAPageLeavesTheCaretsLine() {
+		show(PART + PART + INTRO);
+		caret(27);
+		settle();
+		view.scrollTo(0, Integer.MAX_VALUE / 2);
+		frame();
+		float y = y(27);
+		assertTrue("in sight", y >= 0 && y < view.getHeight());
+		marks.set(document.revision(), Collections.singletonList(
+				new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+						"bad words", null, 29, "")));
+		view.marksChanged();
+		// Where it was, or as near as the text now goes.
+		assertEquals(Math.min(view.lineTop(27) - y,
+				view.computeVerticalScrollRange() - view.getHeight()),
+				view.getScrollY(), 1);
 	}
 
 	// Also where the tapped line would stay under the finger there.

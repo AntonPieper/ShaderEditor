@@ -1144,14 +1144,16 @@ final class RenderedDocs implements Document.Folds {
 		closeLater();
 	}
 
-	void marksChanged() {
-		if (blocks != null) {
-			keeping(() -> {
-				fail();
-				openSelected(false);
-			});
-			write();
+	int marksChanged() {
+		if (blocks == null) {
+			return 0;
 		}
+		int refused = keeping(() -> {
+			fail();
+			openSelected(false);
+		});
+		write();
+		return refused;
 	}
 
 	// A comment with an error, with the line of the message that is open, or
@@ -1492,13 +1494,13 @@ final class RenderedDocs implements Document.Folds {
 		closeLater();
 	}
 
-	private void keeping(Runnable change) {
-		keeping(change, view.caretLineInSight());
+	private int keeping(Runnable change) {
+		return keeping(change, view.caretLineInSight());
 	}
 
 	// Runs change and keeps line where it is on screen, else what is at the
 	// top. As far as the text goes.
-	private void keeping(Runnable change, int line) {
+	private int keeping(Runnable change, int line) {
 		int scrollY = view.getScrollY();
 		int plain = lines.plain(scrollY);
 		float at = line < 0 ? 0 : hiding(line) != null && !Float.isNaN(finger)
@@ -1508,7 +1510,7 @@ final class RenderedDocs implements Document.Folds {
 		int held = view.sidewaysLine();
 		boolean wasSet = held < 0 || hiding(held) != null;
 		change.run();
-		view.moveTo(line < 0 ? lines.placed(plain)
+		int refused = view.moveTo(line < 0 ? lines.placed(plain)
 				: Math.round(view.lineTop(line) - at));
 		if (!wasSet && hiding(held) != null) {
 			view.sidewaysLineSet();
@@ -1517,6 +1519,7 @@ final class RenderedDocs implements Document.Folds {
 		if (!before.equals(inSight())) {
 			view.drawAnew();
 		}
+		return refused;
 	}
 
 	// All a frame shows of pages and of where the lines are.

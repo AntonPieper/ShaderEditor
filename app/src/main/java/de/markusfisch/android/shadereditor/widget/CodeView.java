@@ -1045,12 +1045,14 @@ public class CodeView extends View {
 	}
 
 	// Lines have other heights now: to where what one looks at stays, as far
-	// as the text goes.
-	void moveTo(int y) {
+	// as the text goes. Returns how far beyond its end that was.
+	int moveTo(int y) {
+		int refused = y - clamp(y, maxScrollY());
 		accessibility.pagesChanged();
 		int from = getScrollY();
 		scrollInside(getScrollX(), y);
 		flingShift += getScrollY() - from;
+		return refused;
 	}
 
 	// Other lines or pages are in sight.
@@ -1355,13 +1357,13 @@ public class CodeView extends View {
 		if (document == null || marks == null) {
 			return;
 		}
-		docs.marksChanged();
+		int refused = docs.marksChanged();
 		int[] failing = marks.errorLines();
 		if (!Arrays.equals(failing, chosenFor)) {
 			chosenFor = null;
 			chooseRow();
 		}
-		placeRow();
+		placeRow(refused);
 		invalidate();
 		int count = 0;
 		for (int line : failing) {
@@ -4519,13 +4521,19 @@ public class CodeView extends View {
 	// with the scroll position that keeps the caret's line, or else the
 	// first line on screen, where it is.
 	private void placeRow() {
+		placeRow(0);
+	}
+
+	// refused is how far the view could not go while pages opened that the
+	// row has yet to make room for.
+	private void placeRow(int refused) {
 		if (document == null) {
 			return;
 		}
 		int line = marks != null ? marks.open() : -1;
 		if (line != row.line()) {
 			// A rendered comment may hide it, or no longer show it.
-			docs.marksChanged();
+			refused += docs.marksChanged();
 		}
 		List<String> messages = line >= 0 ? marks.messages(line) : null;
 		// The text wraps short of the edge, or of the widest a row is.
@@ -4542,7 +4550,7 @@ public class CodeView extends View {
 		int oldHeight = lines.rowHeight();
 		row = line < 0 ? Row.NONE : layRow(line, messages, width);
 		lines.setRow(line, line < 0 ? 0 : row.height(appearance));
-		int scrollY = getScrollY();
+		int scrollY = getScrollY() + refused;
 		if (!edited || line == oldLine) {
 			scrollY = lines.keep(scrollY, anchor, oldLine, oldHeight);
 		}
