@@ -57,7 +57,12 @@ public class StatesGoneToTest extends StateFixture {
 
 	@NonNull
 	private Keep.Storage storage() {
-		return new KeptStorage(new KeptStorage.Shader() {
+		return new KeptStorage(shader());
+	}
+
+	@NonNull
+	private KeptStorage.Shader shader() {
+		return new KeptStorage.Shader() {
 			@NonNull
 			@Override
 			public KeptStore store() {
@@ -69,7 +74,7 @@ public class StatesGoneToTest extends StateFixture {
 			public ProjectPath path() {
 				return MAIN;
 			}
-		});
+		};
 	}
 
 	@Test
@@ -120,8 +125,8 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", later, shown());
 	}
 
-	// Deleting the only one begins one, which stays after Undo: it may have
-	// been painted on.
+	// Deleting the only one begins one, which stays after Undo: it may hold
+	// a picture that came without a finger.
 	@Test
 	public void theOnlyStateCanBeDeleted() throws Exception {
 		start(sim(KEEP));
@@ -298,6 +303,44 @@ public class StatesGoneToTest extends StateFixture {
 		assertTrue(engine.keepNow(run.keep));
 		settle();
 		assertNull(run.keep.problem());
+	}
+
+	// New in a state nobody has touched makes no second one, and leaves it
+	// as it is: Restart, which has Undo, is what empties it.
+	@Test
+	public void newMakesNoSecondOneWhileNobodyTouchedIt() throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		int second = begin();
+		float[] unasked = paint();
+		assertTrue(engine.keepNow(run.keep));
+		assertEquals(second, run.keep.begin());
+		assertEquals(2, run.keep.states().size());
+		goTo(1);
+		goTo(second);
+		assertTexels("rgba8", unasked, shown());
+		run.keep.touched();
+		settle();
+		paint();
+		assertEquals(3, begin());
+		goTo(1);
+		assertTexels("rgba8", first, shown());
+	}
+
+	// The wallpaper starts from what it was given and writes nothing.
+	@Test
+	public void aReadOnlyOneStartsFromWhatIsKeptAndWritesNone()
+			throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		leave();
+		run = new Run(new Keep(KeptStorage.readOnly(shader())));
+		again(sim(KEEP));
+		assertTexels("rgba8", first, shown());
+		paint();
+		leave();
+		start(sim(KEEP));
+		assertTexels("rgba8", first, shown());
 	}
 
 	// A saved state opened in one state, and left before the frame that

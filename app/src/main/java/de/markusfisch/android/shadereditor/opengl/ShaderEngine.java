@@ -92,6 +92,11 @@ public final class ShaderEngine {
 	}
 
 	public interface PassWatcher {
+		// Called on the GL thread while the shown file is a vertex shader,
+		// at most once a second and when the chosen vertex changes.
+		default void onVertices(@NonNull VertexFacts facts) {
+		}
+
 		// Called on the GL thread about four times a second, and after every
 		// frame drawn while paused: each drawing row of passes(), in order, as
 		// the screen would show it. The next call fills the list and its
@@ -353,6 +358,7 @@ public final class ShaderEngine {
 	@Nullable
 	private volatile ProjectPath shown;
 	private volatile int shownLocation;
+	private volatile int chosenVertex = -1;
 	private volatile boolean paused;
 	// How fast the clock goes (SPEC 3.3), and what the GL thread told
 	// the inputs and the host of it last.
@@ -396,8 +402,9 @@ public final class ShaderEngine {
 	private final AtomicInteger steps = new AtomicInteger();
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
-	// The Keep of what draws, and its turn when the Restart was asked, -1
-	// for any: one asked in a state that was left empties no other.
+	// The Keep of what draws, for any thread; and its turn when the Restart
+	// was asked, -1 for any: one asked in a state that was left empties no
+	// other.
 	@Nullable
 	private volatile Keep keeping;
 	private volatile int restartTurn = -1;
@@ -752,6 +759,14 @@ public final class ShaderEngine {
 	public void showPass(@Nullable ProjectPath file, int location) {
 		shown = file;
 		shownLocation = location;
+		requestRender();
+	}
+
+	// Any thread. The vertex whose values the watcher is told, by its
+	// index among all (VertexFacts), or none with -1, while showPass shows a
+	// vertex shader: the net of what it hands on is drawn over the screen.
+	public void lookAtVertex(int index) {
+		chosenVertex = index;
 		requestRender();
 	}
 
@@ -1184,6 +1199,11 @@ public final class ShaderEngine {
 			tellRate(rests ? rate.rests() : rate.paused(inputs.frameRate()));
 			return;
 		}
+		// A look that begins is at what is drawn from here on: paused, the
+		// frame drawn last is drawn again for it.
+		if (build.lookAt(shown)) {
+			againAsked.set(true);
+		}
 		// The picture that was waited for is drawn like a tuned value.
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false) || awaited,
@@ -1216,6 +1236,7 @@ public final class ShaderEngine {
 		if (draw == Playback.Draw.PRESENT) {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
+			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight());
 			thumbnails.onFrame(revision.number());
 			encodeThumbnails(host.thumbnailEncoder());
 			if (framed != revision.number()) {
@@ -1247,6 +1268,7 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
+		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight());
 		if (frame.tap >= 0) {
 			answerTap(build, revision.number(), frame);
 		}
@@ -1311,7 +1333,7 @@ public final class ShaderEngine {
 	// frame waits for it; the pause between two looks is Keep's.
 	private void look(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
-		if (keep == null) {
+		if (keep == null || keep.isReadOnly()) {
 			return;
 		} else if (look.isBusy()) {
 			if (!look.step()) {
@@ -1335,7 +1357,7 @@ public final class ShaderEngine {
 	// When a picture that rests is drawn next for what it keeps.
 	private long nextLook(@NonNull PlanRuntime build) {
 		var keep = build.keep();
-		return keep != null && build.drewKept() &&
+		return keep != null && !keep.isReadOnly() && build.drewKept() &&
 				(stirred || keep.isChanging()) && canLook()
 				? looked + keep.pause() : Long.MAX_VALUE;
 	}
@@ -1346,7 +1368,8 @@ public final class ShaderEngine {
 	private boolean lookNow(@Nullable PlanRuntime build,
 			@Nullable List<ShaderState.Past> pasts, boolean needed) {
 		var keep = build != null ? build.keep() : null;
-		if (keep != null && (build.drewKept() || look.isBusy()) &&
+		if (keep != null && !keep.isReadOnly() &&
+				(build.drewKept() || look.isBusy()) &&
 				build.hasTargets()) {
 			look.drop();
 			if (!look.now(build.looksAt(), keep, build.stateTurn(), pasts, needed)) {
@@ -1491,6 +1514,10 @@ public final class ShaderEngine {
 		build.restart();
 		thumbnails.onFramesLost();
 		boolean goesOn = resume(state, build, revision, builtins, now);
+		if (goesOn && start.keep != null) {
+			// It holds a picture somebody wanted.
+			start.keep.touched();
+		}
 		answer(start, goesOn ? null : StateRefused.startedAnew());
 		return goesOn;
 	}
@@ -1612,6 +1639,10 @@ public final class ShaderEngine {
 	}
 
 	public void pointer(@NonNull Touch touch) {
+		var keep = this.keeping;
+		if (keep != null) {
+			keep.touched();
+		}
 		// A picture that stands does not see a touch, so it asks nothing.
 		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
 				framed);
@@ -1882,6 +1913,11 @@ public final class ShaderEngine {
 		sound.show(shown.shader().shader(), samePicture);
 		tellSound();
 		built = errors;
+		if (!host.hasPlayback()) {
+			var all = new ArrayList<>(built);
+			all.addAll(next.withoutPlayback());
+			built = all;
+		}
 		sources.takeWarned();
 		rate.start();
 		report(shown, diagnostics());
@@ -2113,6 +2149,12 @@ public final class ShaderEngine {
 		if (watcher == null) {
 			stopWatching();
 			told = null;
+			return Change.NEVER;
+		}
+		// Before the pictures' pace: a vertex chosen is told at once.
+		var vertices = build.vertexFacts(now, chosenVertex,
+				paused || rests(), fresh || watcher != told);
+		if (vertices != null && !watching.vertices(watcher, vertices)) {
 			return Change.NEVER;
 		}
 		if (!fresh && watcher == told &&

@@ -151,6 +151,8 @@ What follows from it, and is tested as such (section 7): **no state exists in wh
 
 The methods reach the files through one interface, `Disk` (read, list, write, sync, rename, delete: there is no operation that cuts a file), and so does everything else that writes or deletes in a session's folder: the undo histories and `ProjectSessions`, which keeps what a session remembers and forgets a session that left Recent. A test reads the compiled classes of the package and fails when a class that is not `Disk` calls `File.delete`, `File.renameTo`, `Files.delete`, `Files.move`, `RandomAccessFile.setLength` or opens a `FileOutputStream` (`FileSeamTest`). The stores of other things are named in that test one by one, with what they write: the user's own files (`DirectoryProjectFiles`, `Library`, `LibraryImport`, `WallpaperSnapshots`) and what the app keeps beside them that is no text of the user (`StateFile`, `Following`, `Previews`, `MoveNote`). They are outside `Disk` and outside this rule on purpose: the rule is about the only copy of something typed, and none of them holds one.
 
+Among what a session remembers is what was said a file is (SPEC 2.1, ⋮ **Language**), in the file `languages`: of the file in the editor and of what runs, so it outlasts a turn and a killed process. It is never written into the user's folder.
+
 Every operation that removes, renames or overwrites, with why it may (none cuts a file: `Disk` has no such operation):
 
 | Operation | Where | What it does to a file | Why it may |
@@ -551,7 +553,7 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 | What happens | What is asked |
 | --- | --- |
 | The app starts; the drawer shows its first level, or a level of Examples; or the site answered since the drawer was opened | nothing |
-| Somebody goes into Explore or Community, or the drawer stands there (also at a first start and after a restart), or a link from the web is opened: once per opening of the drawer, and again as long as no answer came | `index.json`, which says whether the site moved, then `all.json`; a stored file that was current in the last 10 minutes (the site says `max-age=600`) is taken without asking, any other is asked for with its ETag, so a list that is still current costs two short answers |
+| Somebody goes into Explore or Community, or opens the search with a connection, or the drawer stands there (also at a first start and after a restart), or a link from the web is opened: once per opening of the drawer, and again as long as no answer came | `index.json`, which says whether the site moved, then `all.json`; a stored file that was current in the last 10 minutes (the site says `max-age=600`) is taken without asking, any other is asked for with its ETag, so a list that is still current costs two short answers |
 | Somebody taps **Look in Community** on the page of libraries | `index.json` and `all.json`, as they are now; the page itself reads only what is stored |
 | Somebody taps a published library, **Look for an update** in its folder, or **Add** in the error row | `library/<author>/<name>.json` and its ZIP, and the same of each library it needs; no list. For an update the ZIP only where the version is newer; `moved-ids.json` only where the site has no such library |
 

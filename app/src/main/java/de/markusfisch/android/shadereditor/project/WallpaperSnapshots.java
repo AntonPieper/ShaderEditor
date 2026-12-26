@@ -16,6 +16,13 @@ import java.util.Map;
  * it off the main thread.
  */
 public final class WallpaperSnapshots {
+	/** Puts what a snapshot starts from where the wallpaper reads it. */
+	interface Start {
+		void keep(KeptStore store, ProjectPath entry) throws java.io.IOException;
+	}
+
+	private static final String KEPT = ".kept";
+
 	// origin: the file of the library it was taken of, or null when taken
 	// elsewhere. speed: of the clock, the one thing chosen that no file holds.
 	public record Snapshot(File folder, ProjectPath entry, float quality,
@@ -23,6 +30,15 @@ public final class WallpaperSnapshots {
 			float speed) {
 		public ProjectFiles files() {
 			return new DirectoryProjectFiles(folder);
+		}
+
+		/**
+		 * The state the shader kept when the wallpaper was set, beside the
+		 * files and none of them. The wallpaper starts from it each time and
+		 * writes nothing.
+		 */
+		public KeptStore kept() {
+			return store(folder);
 		}
 
 		/**
@@ -228,6 +244,14 @@ public final class WallpaperSnapshots {
 	Said install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, OwnNumbers numbers) {
+		return install(preparation, entry, quality, frameRateLimit, origin,
+				source, numbers, null);
+	}
+
+	// start: null where the shader keeps nothing.
+	Said install(Preparation preparation, ProjectPath entry,
+			float quality, int frameRateLimit, ProjectPath origin,
+			String source, OwnNumbers numbers, Start start) {
 		if (preparation == null || preparation.plan() == null) {
 			return Said.of(Said.Kind.SNAPSHOT_HAS_ERRORS);
 		}
@@ -266,6 +290,15 @@ public final class WallpaperSnapshots {
 						path.toString(), refused.said());
 			}
 		}
+		if (start != null) {
+			try {
+				start.keep(store(folder), entry);
+			} catch (java.io.IOException e) {
+				delete(folder);
+				delete(new File(root, folder.getName() + KEPT));
+				return StoreProblem.said(e);
+			}
+		}
 		// Published in one rename; whoever reads sees the old one or the new one
 		// whole.
 		synchronized (PUBLISHING) {
@@ -286,14 +319,16 @@ public final class WallpaperSnapshots {
 							numbers.speed() + "\n").getBytes(
 							StandardCharsets.UTF_8))) {
 				delete(folder);
+				delete(new File(root, folder.getName() + KEPT));
 				return Said.of(Said.Kind.SNAPSHOT_NOT_PUBLISHED);
 			}
 		}
 		// The one installed until now stays for who is reading it; those before
 		// it go.
 		for (String name : names != null ? names : new String[0]) {
-			if (name.matches("[0-9]+") && (before == null ||
-					!before.folder().getName().equals(name))) {
+			if (name.matches("[0-9]+(\\.kept)?") && (before == null ||
+					!before.folder().getName().equals(
+							name.replace(KEPT, "")))) {
 				delete(new File(root, name));
 			}
 		}
@@ -336,6 +371,11 @@ public final class WallpaperSnapshots {
 		return !current.exists() || current.delete()
 				? null
 				: Said.of(Said.Kind.SNAPSHOT_NOT_REMOVED);
+	}
+
+	private static KeptStore store(File folder) {
+		PictureStore store = Previews.store(new File(folder.getPath() + KEPT));
+		return new KeptStore(store.folder(), store);
 	}
 
 	private static byte[] readOrNull(File file) {

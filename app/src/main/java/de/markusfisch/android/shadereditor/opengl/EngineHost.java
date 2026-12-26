@@ -11,6 +11,7 @@ import java.util.concurrent.Executor;
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.Loudspeaker;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+import de.markusfisch.android.shadereditor.hardware.PlaybackCapture;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 
@@ -31,6 +32,25 @@ public interface EngineHost {
 	@NonNull
 	default MicInputListener.Opener microphone() {
 		return MicInputListener.device(context());
+	}
+
+	// What the phone plays, read where hasPlayback().
+	@NonNull
+	default MicInputListener.Opener playback() {
+		return new PlaybackCapture(context());
+	}
+
+	// False on a host that has no such source, as a web page.
+	default boolean hasPlayback() {
+		return true;
+	}
+
+	// As onPermissionNeeded for RECORD_AUDIO, which Android asks for to
+	// read what the phone plays: the person is told why first.
+	default boolean onPlaybackPermissionNeeded(@NonNull Runnable granted,
+			@NonNull Runnable denied) {
+		return onPermissionNeeded(android.Manifest.permission.RECORD_AUDIO,
+				granted, denied);
 	}
 
 	// The camera a shader reads, unless a test says other.

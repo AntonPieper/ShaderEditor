@@ -36,6 +36,7 @@ import org.eclipse.jgit.transport.PushResult;
 import org.eclipse.jgit.transport.RefSpec;
 import org.eclipse.jgit.transport.RemoteConfig;
 import org.eclipse.jgit.transport.RemoteRefUpdate;
+import org.eclipse.jgit.transport.TagOpt;
 import org.eclipse.jgit.transport.TrackingRefUpdate;
 import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
@@ -108,6 +109,9 @@ public final class Repo {
 		// a sign-in, does not take what was typed or what it took before,
 		// lets it read only, or not at this repository.
 		SIGN_IN, REFUSED, EXPIRED, MAY_NOT_WRITE, NOT_FOR_REPOSITORY,
+		// The host asks for a sign-in that is not here, as Kerberos; its
+		// message is the host.
+		OTHER_SIGN_IN,
 		OTHER
 	}
 
@@ -164,10 +168,23 @@ public final class Repo {
 	public record Pushed(boolean moved, int commits, String branch) {
 	}
 
+	/**
+	 * What a host holds on branch that the repository to be pushed there
+	 * does not: the names at the top of it. url is the address it was asked
+	 * at, over ssh where the key was chosen.
+	 */
+	public record Held(String url, String branch, List<String> files) {
+	}
+
 	/** Where clones are made, hidden, until they are whole. */
 	static final String STAGING = ".cloning";
 	// In a repository's folder, the commit a pull has yet to reach.
 	static final String PULLING = "PULLING";
+	// And that its histories and the remote's may share nothing, with the
+	// name a join gave the branch.
+	static final String JOINING = "JOINING";
+	// Where a look at an address keeps what is there, for a moment.
+	private static final String R_LOOK = Constants.R_REFS + "look/";
 	// The trees of a pull's walk.
 	private static final int HEAD = 0, TARGET = 1, DISK = 2, INDEX = 3;
 	// By a repository's folder, held while it is fetched into or pushed.
@@ -379,6 +396,170 @@ public final class Repo {
 		}
 	}
 
+	/**
+	 * Before the first push of the repository at folder, which has no
+	 * remote, to url: what is there that a push would leave beside it, or
+	 * null where it may go. No ref of it and no address stays here; the
+	 * objects that came stay unused in .git, for the join to take, and
+	 * until Git tidies up.
+	 */
+	static Held look(File folder, String url, Progress progress,
+			Logins logins, Login given, boolean key) throws Failure {
+		Monitor monitor = new Monitor(progress);
+		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
+			Ssh ssh = null;
+			Https https = null;
+			try (Git git = Git.open(folder)) {
+				Repository repository = git.getRepository();
+				Merge.refuse(repository);
+				unlock(repository.getDirectory(), false);
+				if (key) {
+					url = overSsh(url);
+				}
+				ssh = Ssh.of(url);
+				https = Https.of(url, logins, given);
+				// What is there first, so that only the one branch that
+				// is looked into comes.
+				Map<String, Ref> there = Git.lsRemoteRepository()
+						.setRemote(url)
+						.setTimeout(TIMEOUT_SECONDS)
+						.setTransportConfigCallback(
+								https != null ? https : ssh)
+						.setCredentialsProvider(https).callAsMap();
+				taken(https);
+				if (progress.cancelled()) {
+					throw new Failure(Problem.CANCELLED, null);
+				}
+				String branch = passedBy(repository, there);
+				if (branch == null) {
+					return null;
+				}
+				forgetLook(repository);
+				try {
+					git.fetch().setRemote(url)
+							.setRefSpecs(new RefSpec("+" + Constants.R_HEADS +
+									branch + ":" + R_LOOK + branch))
+							.setTagOpt(TagOpt.NO_TAGS)
+							.setProgressMonitor(monitor)
+							.setTimeout(TIMEOUT_SECONDS)
+							.setTransportConfigCallback(
+									https != null ? https : ssh)
+							.setCredentialsProvider(https).call();
+					return held(repository, url, branch);
+				} finally {
+					forgetLook(repository);
+					staysDeleted(folder);
+				}
+			} catch (IOException | GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				throw failure(e, monitor, ssh, https);
+			}
+		}
+	}
+
+	private static void forgetLook(Repository repository) throws IOException {
+		for (Ref ref : repository.getRefDatabase().getRefsByPrefix(R_LOOK)) {
+			RefUpdate update = repository.updateRef(ref.getName());
+			update.setForceUpdate(true);
+			update.delete();
+		}
+	}
+
+	// Where the push of the branch here would go: what Git on a PC may have
+	// said.
+	private static String goes(Repository repository) throws IOException {
+		String merges = repository.getConfig().getString(
+				ConfigConstants.CONFIG_BRANCH_SECTION,
+				repository.getBranch(), ConfigConstants.CONFIG_KEY_MERGE);
+		return merges != null
+				? Repository.shortenRefName(merges)
+				: repository.getBranch();
+	}
+
+	// The branch of the host that the push would pass by: the one of the name
+	// here, and where nobody chose that, as of Git's own default or of one a
+	// join gave, the one the host shows first. null where there is none.
+	private static String passedBy(Repository repository,
+			Map<String, Ref> there) throws IOException {
+		String mine = goes(repository);
+		List<String> names = new ArrayList<>();
+		for (String name : there.keySet()) {
+			if (name.startsWith(Constants.R_HEADS)) {
+				names.add(name.substring(Constants.R_HEADS.length()));
+			}
+		}
+		if (names.contains(mine)) {
+			return mine;
+		}
+		File joining = new File(repository.getDirectory(), JOINING);
+		if (names.isEmpty() || !mine.equals(repository.getBranch()) ||
+				!mine.equals("main") && !mine.equals("master") &&
+				!(joining.isFile() && mine.equals(new String(Files
+						.readAllBytes(joining.toPath()),
+						StandardCharsets.UTF_8)))) {
+			return null;
+		}
+		Collections.sort(names);
+		Ref head = there.get(Constants.HEAD);
+		if (head != null && head.isSymbolic()) {
+			String shown = Repository.shortenRefName(head.getTarget()
+					.getName());
+			if (names.contains(shown)) {
+				return shown;
+			}
+		}
+		for (String name : List.of("main", "master")) {
+			if (names.contains(name)) {
+				return name;
+			}
+		}
+		for (String name : names) {
+			if (head != null && head.getObjectId() != null &&
+					head.getObjectId().equals(there.get(
+							Constants.R_HEADS + name).getObjectId())) {
+				return name;
+			}
+		}
+		return names.get(0);
+	}
+
+	// What the fetched branch holds that the push would leave beside it.
+	private static Held held(Repository repository, String url, String branch)
+			throws IOException {
+		ObjectId theirs = repository.resolve(R_LOOK + branch);
+		ObjectId head = repository.resolve(Constants.HEAD);
+		try (RevWalk walk = new RevWalk(repository);
+				TreeWalk files = new TreeWalk(repository)) {
+			RevCommit commit = walk.parseCommit(theirs);
+			if (head != null && branch.equals(goes(repository)) &&
+					walk.isMergedInto(commit, walk.parseCommit(head))) {
+				return null;
+			}
+			files.addTree(walk.parseCommit(theirs).getTree());
+			List<String> top = new ArrayList<>();
+			while (files.next()) {
+				top.add(files.getPathString());
+			}
+			return new Held(url, branch, top);
+		}
+	}
+
+	// url is where the repository is fetched from and pushed to from now on.
+	static void addRemote(Repository repository, String url)
+			throws IOException, URISyntaxException {
+		StoredConfig config = repository.getConfig();
+		// One that nothing went to yet is replaced.
+		config.unsetSection(ConfigConstants.CONFIG_REMOTE_SECTION,
+				Constants.DEFAULT_REMOTE_NAME);
+		RemoteConfig remote = new RemoteConfig(config,
+				Constants.DEFAULT_REMOTE_NAME);
+		remote.addURI(new URIish(url));
+		remote.addFetchRefSpec(new RefSpec("+" + Constants.R_HEADS + "*:" +
+				Constants.R_REMOTES + Constants.DEFAULT_REMOTE_NAME + "/*"));
+		remote.update(config);
+		config.save();
+	}
+
 	// Where folder was deleted while it was fetched, JGit makes it anew for
 	// what the remote has. Only that goes again, and only where the
 	// repository that was opened is no more: without HEAD, and with nothing
@@ -413,6 +594,15 @@ public final class Repo {
 	/** As above, signing in as for a fetch. */
 	static Pushed push(File folder, Progress progress, Logins logins,
 			Login given, boolean key) throws Failure {
+		return push(folder, progress, logins, given, key, null);
+	}
+
+	/**
+	 * As above; with first, the address of a repository that has none, which
+	 * it keeps once the push went there.
+	 */
+	static Pushed push(File folder, Progress progress, Logins logins,
+			Login given, boolean key, String first) throws Failure {
 		Monitor monitor = new Monitor(progress);
 		Ssh ssh = null;
 		Https https = null;
@@ -431,9 +621,10 @@ public final class Repo {
 					return new Pushed(false, 0, branch);
 				}
 				unlock(repository.getDirectory(), false);
-				String url = key
-						? overSsh(pushAddress(repository))
-						: pushAddress(repository);
+				String url = first != null ? first : pushAddress(repository);
+				if (key) {
+					url = overSsh(url);
+				}
 				ssh = Ssh.of(url);
 				https = Https.of(url, logins, given);
 				String merges = repository.getConfig().getString(
@@ -453,7 +644,7 @@ public final class Repo {
 								https != null ? https : ssh)
 						.setCredentialsProvider(https).call()) {
 					taken(https);
-					if (key) {
+					if (key && first == null) {
 						keep(repository, "pushurl", url);
 					}
 					for (RemoteRefUpdate update : result.getRemoteUpdates()) {
@@ -465,7 +656,9 @@ public final class Repo {
 									hasOwn(repository, head)
 											? Problem.PARTED
 											: Problem.BEHIND,
-									new IOException(there(repository)));
+									new IOException(first != null
+											? forge(url)
+											: there(repository)));
 							default -> throw new Failure(Problem.OTHER,
 									new IOException(update.getMessage() != null
 											? update.getMessage()
@@ -475,11 +668,17 @@ public final class Repo {
 				}
 				if (new File(repository.getDirectory(), Constants.HEAD)
 						.isFile()) {
-					note(repository, to, head);
-					if (merges == null) {
-						// The first push of a repository cloned empty.
-						track(repository, branch);
+					if (first != null) {
+						addRemote(repository, url);
 					}
+					note(repository, to, head);
+					if (merges == null || first != null) {
+						// The first push, or that of a repository cloned
+						// empty.
+						follow(repository, branch,
+								Repository.shortenRefName(to));
+					}
+					new File(repository.getDirectory(), JOINING).delete();
 				}
 				return new Pushed(moved, moved ? commits : 0, branch);
 			} catch (IOException | GitAPIException | URISyntaxException |
@@ -531,10 +730,12 @@ public final class Repo {
 	// The host of the remote, by the name people know it by.
 	private static String there(Repository repository) {
 		String url = remote(repository.getWorkTree());
+		return url != null ? forge(url) : Constants.DEFAULT_REMOTE_NAME;
+	}
+
+	private static String forge(String url) {
 		try {
-			return url != null
-					? Address.of(url).forge()
-					: Constants.DEFAULT_REMOTE_NAME;
+			return Address.of(url).forge();
 		} catch (Address.Refused e) {
 			return Constants.DEFAULT_REMOTE_NAME;
 		}
@@ -952,7 +1153,7 @@ public final class Repo {
 				}
 			}
 			if (ref != null) {
-				follow(repository, ref.getName().substring(
+				checkOut(repository, ref.getName().substring(
 						(Constants.R_REMOTES + Constants.DEFAULT_REMOTE_NAME +
 								"/").length()));
 			}
@@ -960,20 +1161,21 @@ public final class Repo {
 		return ref;
 	}
 
-	private static void follow(Repository repository, String branch)
+	private static void checkOut(Repository repository, String branch)
 			throws IOException {
 		repository.updateRef(Constants.HEAD).link(Constants.R_HEADS + branch);
-		track(repository, branch);
+		follow(repository, branch, branch);
 	}
 
-	private static void track(Repository repository, String branch)
+	// The branch here goes where there is pushed and pulled.
+	static void follow(Repository repository, String branch, String there)
 			throws IOException {
 		StoredConfig config = repository.getConfig();
 		config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch,
 				ConfigConstants.CONFIG_KEY_REMOTE,
 				Constants.DEFAULT_REMOTE_NAME);
 		config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch,
-				ConfigConstants.CONFIG_KEY_MERGE, Constants.R_HEADS + branch);
+				ConfigConstants.CONFIG_KEY_MERGE, Constants.R_HEADS + there);
 		config.save();
 	}
 
@@ -1069,6 +1271,15 @@ public final class Repo {
 		}
 		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
 			String message = String.valueOf(cause.getMessage());
+			// JGit's, after the address: the host offers only what is not
+			// here (Https takes Negotiate out).
+			if (message.endsWith(": authentication not supported")) {
+				return new Failure(Problem.OTHER_SIGN_IN, new IOException(
+						https != null ? https.address.host()
+								// From a config; without a name or token.
+								: message.substring(0, message.lastIndexOf(':'))
+										.replaceFirst("//[^/]*@", "//")));
+			}
 			// What JGit says for 404, 401, 403 and a page that is no
 			// repository; and over ssh, signed in, where the host ends the
 			// command before JGit looks at it.

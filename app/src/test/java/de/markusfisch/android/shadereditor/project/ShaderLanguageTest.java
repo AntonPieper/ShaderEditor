@@ -172,4 +172,30 @@ public class ShaderLanguageTest {
 			}
 		}
 	}
+
+	@Test
+	public void theEndingSaysWhatTheEditorTakesAFileAsUntilSaidOtherwise() {
+		assertEquals(ShaderLanguage.TEXT, ShaderLanguage.shown("a.TXT"));
+		assertEquals(ShaderLanguage.TEXT, ShaderLanguage.shown("a.csv"));
+		assertEquals(ShaderLanguage.MARKDOWN, ShaderLanguage.shown("a.md"));
+		assertEquals(ShaderLanguage.GLSL, ShaderLanguage.shown("noise"));
+		assertEquals(ShaderLanguage.GLSL, ShaderLanguage.shown("a.vert"));
+	}
+
+	@Test
+	public void aTapRunsPassesAndOnlyOpensTexts() {
+		assertEquals(ShaderLanguage.TapRule.RUNS,
+				ShaderLanguage.tapRule("A.FRAG"));
+		assertEquals(ShaderLanguage.TapRule.RUNS,
+				ShaderLanguage.tapRule("a.fsh"));
+		assertEquals(ShaderLanguage.TapRule.BY_MAIN,
+				ShaderLanguage.tapRule("a.glsl"));
+		assertEquals(ShaderLanguage.TapRule.BY_MAIN,
+				ShaderLanguage.tapRule("shader"));
+		for (String name : new String[]{"a.txt", "a.md", "a.markdown",
+				"a.json", "a.csv", "a.wgsl"}) {
+			assertEquals(name, ShaderLanguage.TapRule.OPENS,
+					ShaderLanguage.tapRule(name));
+		}
+	}
 }

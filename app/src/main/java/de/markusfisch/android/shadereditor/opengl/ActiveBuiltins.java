@@ -115,7 +115,7 @@ final class ActiveBuiltins {
 			@NonNull PlanRuntime build,
 			@NonNull UniformSources sources) {
 		this(UniformTable.BUILTINS, uniforms(build), sources,
-				outputs(device, build.passes()), listens(build));
+				outputs(device, build.passes()), inputSources(build));
 	}
 
 	ActiveBuiltins(
@@ -123,7 +123,7 @@ final class ActiveBuiltins {
 			@NonNull Map<String, GlUniform> reflected,
 			@NonNull UniformSources sources,
 			@NonNull Output output) {
-		this(table, List.of(reflected), sources, List.of(output), false);
+		this(table, List.of(reflected), sources, List.of(output), List.of());
 	}
 
 	ActiveBuiltins(
@@ -131,7 +131,7 @@ final class ActiveBuiltins {
 			@NonNull List<Map<String, GlUniform>> reflected,
 			@NonNull UniformSources sources,
 			@NonNull List<Output> outputs) {
-		this(table, reflected, sources, outputs, false);
+		this(table, reflected, sources, outputs, List.of());
 	}
 
 	ActiveBuiltins(
@@ -139,14 +139,10 @@ final class ActiveBuiltins {
 			@NonNull List<Map<String, GlUniform>> reflected,
 			@NonNull UniformSources sources,
 			@NonNull List<Output> outputs,
-			boolean listens) {
+			@NonNull List<UniformSource.Key<?>> inputs) {
 		this.sources = sources;
 		this.outputs = outputs;
 		var keys = new LinkedHashSet<UniformSource.Key<?>>();
-		if (listens) {
-			// Read by an input, not by a uniform of the table.
-			keys.add(SystemSources.Microphone.KEY);
-		}
 		var active = new ArrayList<List<Slot>>();
 		for (var uniforms : reflected) {
 			var program = new ArrayList<Slot>();
@@ -168,6 +164,10 @@ final class ActiveBuiltins {
 				}
 			}
 		}
+		// Read by an input, not by a uniform of the table. Last, so that a
+		// shader that also reads micAmplitude asks for the microphone as
+		// one that uses it, before it asks for what the phone plays.
+		keys.addAll(inputs);
 		// Runs what these shaders read and stops what they do not.
 		sources.run(keys);
 		slots = new Slot[active.size()][];
@@ -189,11 +189,30 @@ final class ActiveBuiltins {
 		return sources.get(SystemSources.Microphone.KEY);
 	}
 
-	private static boolean listens(@NonNull PlanRuntime build) {
+	// Null unless a pass reads what the phone plays.
+	@Nullable
+	SystemSources.Microphone playback() {
+		return sources.get(SystemSources.Microphone.PLAYBACK);
+	}
+
+	@NonNull
+	private static List<UniformSource.Key<?>> inputSources(
+			@NonNull PlanRuntime build) {
+		var keys = new ArrayList<UniformSource.Key<?>>();
+		if (reads(build, HostDirective.MICROPHONE)) {
+			keys.add(SystemSources.Microphone.KEY);
+		}
+		if (reads(build, HostDirective.PLAYBACK)) {
+			keys.add(SystemSources.Microphone.PLAYBACK);
+		}
+		return keys;
+	}
+
+	private static boolean reads(@NonNull PlanRuntime build,
+			@NonNull String word) {
 		var passes = build.passes();
 		for (int i = 0; i < passes.size(); ++i) {
-			if (build.draws(i) &&
-					passes.get(i).bindings.reads(HostDirective.MICROPHONE)) {
+			if (build.draws(i) && passes.get(i).bindings.reads(word)) {
 				return true;
 			}
 		}
@@ -216,6 +235,28 @@ final class ActiveBuiltins {
 		for (var slot : slots[program]) {
 			output.setLocation(slot.location());
 			slot.uniform().write(inputs, slot.source(), output);
+		}
+	}
+
+	// Into a program of no pass, whose uniforms these are. It may read what
+	// the driver dropped from the pass; a source nobody else started is not
+	// started for it.
+	void write(@NonNull FrameInputs inputs, @NonNull GlDevice device,
+			@NonNull PlanPass other) {
+		var output = new GlOutput(device, other.program);
+		output.begin();
+		for (var builtin : UniformTable.BUILTINS) {
+			var uniform = other.uniforms.get(builtin.getName());
+			var fitting = uniform != null ? builtin.fitting(uniform) : null;
+			if (fitting == null || fitting.isDeclarationOnly()) {
+				continue;
+			}
+			var key = fitting.getSource();
+			var source = key != null ? sources.get(key) : null;
+			if (key == null || source != null) {
+				output.setLocation(uniform.location());
+				fitting.write(inputs, source, output);
+			}
 		}
 	}
 

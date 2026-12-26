@@ -57,7 +57,7 @@ public final class InsertTexture {
 				included |= use.path().equals(path) && use.role() != null &&
 						use.role().kind() == FileRole.Kind.INCLUDE;
 			}
-			return new Target(path, text, ShaderLanguage.of(path.toString()),
+			return new Target(path, text, project.language(path),
 					runs == OpenProject.Runs.UNKNOWN
 							? null
 							: runs == OpenProject.Runs.YES,

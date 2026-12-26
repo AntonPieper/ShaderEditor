@@ -28,7 +28,7 @@ public class LastOpenedTest {
 				new FolderListing.Facts(ROOT,
 						Reading.started().listed(List.of()), Map.of(), null,
 						null, null, List.of(), List.of(), null,
-						(key, name) -> null, true, Set.of(""), Set.of(),
+						(key, name) -> true, true, Set.of(""), Set.of(),
 						Set.of(), Set.of(), Set.of(), Set.of(), List.of(mount),
 						List.of(), holdings), Wording.AT_ZERO)) {
 			if (section.leadsToAll()) {

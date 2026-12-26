@@ -4,6 +4,8 @@ precision highp float;
 precision mediump float;
 #endif
 
+/// #water #night #glass
+
 // Rain on a window at night, in three passes:
 // 1. city.frag  the street behind the glass, out of focus, at 1/4;
 // 2. glass.frag the water and the mist on the glass, at 1/2;
