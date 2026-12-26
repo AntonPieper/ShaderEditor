@@ -41,6 +41,11 @@ public final class HostCompletion {
 			return List.of();
 		}
 
+		// The types of the sensors this device has, for se input.
+		default List<String> sensors() {
+			return List.of();
+		}
+
 		// Why the root is no project folder, or null.
 		default String noProject() {
 			return null;
@@ -140,7 +145,7 @@ public final class HostCompletion {
 		if (tokens.command == null) {
 			List<String> commands = new ArrayList<>(COMMANDS);
 			// Its own line, its outputs and a sound are a pass's, what is drawn
-			// its vertex shader's; an include has controls alone.
+			// its vertex shader's; an include has inputs and controls.
 			if (stage != ShaderStage.FRAGMENT) {
 				commands.remove("pass");
 				commands.remove("output");
@@ -151,9 +156,6 @@ public final class HostCompletion {
 			if (stage != ShaderStage.VERTEX) {
 				commands.remove("draw");
 			}
-			if (stage == ShaderStage.BOTH) {
-				commands.remove("input");
-			}
 			return words(commands, at, line, column, "", " ");
 		}
 		int equals = line.indexOf('=', at.start);
@@ -161,7 +163,7 @@ public final class HostCompletion {
 			return values(line, column, at, equals, tokens, drawn, file,
 					listing);
 		}
-		return options(line, column, at, tokens);
+		return options(line, column, at, tokens, listing);
 	}
 
 	/**
@@ -596,7 +598,7 @@ public final class HostCompletion {
 	}
 
 	private static Offer options(String line, int column, Token at,
-			Tokens tokens) {
+			Tokens tokens, Listing listing) {
 		if (tokens.command.equals("sound") || tokens.command.equals("ask")) {
 			return new Offer(List.of(), 0);
 		}
@@ -611,6 +613,14 @@ public final class HostCompletion {
 		}
 		boolean input = tokens.command.equals("input");
 		List<String> keys = new ArrayList<>();
+		if (input && at.index > 2 && tokens.asks()) {
+			if (tokens.reads(HostDirective.Ask.TOUCHES) &&
+					!tokens.has("axes")) {
+				keys.add("axes=");
+			}
+			return words(keys, at, line, column,
+					tokens.spaced ? " " : "", "");
+		}
 		for (String key : input ? INPUT_OPTIONS
 				: tokens.command.equals("control") ? CONTROL_OPTIONS
 				: tokens.command.equals("draw") ? HostDirective.DRAW_KEYS
@@ -627,6 +637,8 @@ public final class HostCompletion {
 		if (input && at.index == 2 && tokens.source == null) {
 			keys.addAll(0, HostDirective.WORDS);
 			keys.add(0, BEFORE);
+			keys.add(HostDirective.Ask.TOUCHES);
+			keys.addAll(listing.sensors());
 		}
 		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
 	}
@@ -706,6 +718,8 @@ public final class HostCompletion {
 			case "levels" -> List.of("10", "8", "6", "4", "2");
 			case "order" -> names(HostDirective.Order.values());
 			case "keep" -> List.of("yes", "shared");
+			// A pen's, and the touch's own.
+			case "axes" -> List.of("pressure,tilt", "x,y");
 			case "output" -> outputsOf(line, tokens, file, listing);
 			case "as" -> names(HostDirective.As.values());
 			case "blend" -> names(HostDirective.Blend.values());
@@ -713,7 +727,7 @@ public final class HostCompletion {
 					drawn.toArray(new HostDirective.Format[0]));
 			default -> null;
 		};
-		boolean known = (switch (tokens.command) {
+		boolean known = key.equals("axes") && tokens.asks() || (switch (tokens.command) {
 			case "input" -> HostDirective.INPUT_KEYS;
 			case "control" -> HostDirective.CONTROL_KEYS;
 			case "draw" -> HostDirective.DRAW_KEYS;
@@ -917,6 +931,13 @@ public final class HostCompletion {
 		// Whether input reads this word, not a file.
 		private boolean reads(String word) {
 			return words.size() > 2 && word(2).equals(word);
+		}
+
+		// Whether input asks for the touches or a sensor.
+		private boolean asks() {
+			return words.size() > 2 && (word(2).equals(
+					HostDirective.Ask.TOUCHES) ||
+					word(2).indexOf('.') > 0 && !word(2).startsWith("\""));
 		}
 
 		// A word other than the caret's.

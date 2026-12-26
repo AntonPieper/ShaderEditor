@@ -4,7 +4,7 @@ precision highp float;
 precision mediump float;
 #endif
 
-/// #math #graph
+/// #start #math #graph
 
 // The graph of a function. Change f, see its curve: smoothstep, sin(x),
 // 1.0 / x, fract(x), sqrt(x), pow(x, 3.0) ... Touch to read a value.

@@ -1,6 +1,9 @@
 #version 300 es
 // A menu from the lines of menu.txt. Add a line there, or touch one.
 precision highp float;
+
+/// #start
+
 #include <text/text.glsl>
 #pragma se input "lib/text/font.png"
 uniform sampler2D font;

@@ -276,6 +276,26 @@ public final class Finding {
 		}
 	}
 
+	/**
+	 * The words of all that was found, for the empty search. Those of
+	 * stood, shown before, keep their place, as more is still read.
+	 */
+	public List<String> words(List<String> stood) {
+		tagged();
+		WordLine line = new WordLine(Collections.<String>emptyList());
+		for (Set<String> said : tags.values()) {
+			line.add("", said);
+		}
+		for (Found entry : found) {
+			if (entry.other != null) {
+				Set<String> said = theirs.get(entry.key());
+				line.add(entry.path.substring(0, entry.path.indexOf('/')),
+						said != null ? said : Collections.<String>emptySet());
+			}
+		}
+		return line.words(WordLine.SEARCHED, stood);
+	}
+
 	/** Takes which of the names of a tag the reader sees. */
 	public void speak(int language) {
 		this.language = language;
