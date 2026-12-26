@@ -141,8 +141,7 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", later, shown());
 	}
 
-	// Deleting the only one begins one, which stays after Undo: it may hold
-	// a picture that came without a finger.
+	// Deleting the only one begins one, which Undo takes away again.
 	@Test
 	public void theOnlyStateCanBeDeleted() throws Exception {
 		start(sim(KEEP));
@@ -154,6 +153,32 @@ public class StatesGoneToTest extends StateFixture {
 		run.keep.restore(gone);
 		redraw();
 		assertTexels("rgba8", first, shown());
+		assertEquals(1, run.keep.states().size());
+	}
+
+	// The name of the one deleted is not one of the one begun.
+	@Test
+	public void theOneBegunGoesBesideANamedOne() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		var store = shader().store();
+		store.name(store.open(MAIN), 1, "Pond at night");
+		var gone = run.keep.delete(1);
+		run.keep.restore(gone);
+		assertEquals(1, run.keep.states().size());
+	}
+
+	// One that was touched since holds what somebody did.
+	@Test
+	public void theOneBegunStaysOnceItWasTouched() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		var gone = run.keep.delete(1);
+		run.keep.touched();
+		run.keep.restore(gone);
 		assertEquals(2, run.keep.states().size());
 	}
 

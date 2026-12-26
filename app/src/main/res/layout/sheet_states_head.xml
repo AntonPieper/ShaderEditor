@@ -1,0 +1,24 @@
+<!-- What stands above the states, and scrolls with them. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical">
+
+	<TextView
+		android:id="@+id/states_title"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:paddingBottom="8dp"
+		android:textAppearance="?attr/textAppearanceTitleLarge"
+		android:accessibilityHeading="true" />
+
+	<!-- 12 dp from the sheet's edges, less than the list's padding. -->
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:id="@+id/states_buttons"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="-12dp"
+		android:layout_marginBottom="8dp"
+		android:visibility="gone" />
+</LinearLayout>
