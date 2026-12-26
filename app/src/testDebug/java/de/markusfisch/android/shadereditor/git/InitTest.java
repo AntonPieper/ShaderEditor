@@ -351,6 +351,23 @@ public class InitTest {
 	}
 
 	@Test
+	public void aNameAWrongHostGaveIsNotTakenForOnesOwn() throws Exception {
+		Init.init(library, sky);
+		commit();
+		host("wrong.git", "develop", "README.md", "wrong");
+		host("right.git", "main", "README.md", "right");
+		Init.join(sky, server.url("wrong.git"), "develop");
+
+		Repo.Held held = Repo.look(sky, server.url("right.git"), QUIET, null,
+				null, false);
+		assertEquals("main", held.branch());
+		Init.join(sky, server.url("right.git"), held.branch());
+		try (Git git = Git.open(sky)) {
+			assertEquals("main", git.getRepository().getBranch());
+		}
+	}
+
+	@Test
 	public void anAddressNothingWentToCanBeReplaced() throws Exception {
 		Init.init(library, sky);
 		commit();

@@ -177,7 +177,8 @@ public final class Repo {
 	static final String STAGING = ".cloning";
 	// In a repository's folder, the commit a pull has yet to reach.
 	static final String PULLING = "PULLING";
-	// And that its histories and the remote's may share nothing.
+	// And that its histories and the remote's may share nothing, with the
+	// name a join gave the branch.
 	static final String JOINING = "JOINING";
 	// Where a look at an address keeps what is there, for a moment.
 	private static final String R_LOOK = Constants.R_REFS + "look/";
@@ -473,8 +474,8 @@ public final class Repo {
 	}
 
 	// The branch of the host that the push would pass by: the one of the name
-	// here, and where that is Git's own default, which nobody chose, the one
-	// the host shows first. null where there is none.
+	// here, and where nobody chose that, as of Git's own default or of one a
+	// join gave, the one the host shows first. null where there is none.
 	private static String passedBy(Repository repository,
 			Map<String, Ref> there) throws IOException {
 		String mine = goes(repository);
@@ -487,8 +488,12 @@ public final class Repo {
 		if (names.contains(mine)) {
 			return mine;
 		}
+		File joining = new File(repository.getDirectory(), JOINING);
 		if (names.isEmpty() || !mine.equals(repository.getBranch()) ||
-				!mine.equals("main") && !mine.equals("master")) {
+				!mine.equals("main") && !mine.equals("master") &&
+				!(joining.isFile() && mine.equals(new String(Files
+						.readAllBytes(joining.toPath()),
+						StandardCharsets.UTF_8)))) {
 			return null;
 		}
 		Collections.sort(names);

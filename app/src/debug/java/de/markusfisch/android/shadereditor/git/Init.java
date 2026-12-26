@@ -15,6 +15,7 @@ import org.eclipse.jgit.lib.StoredConfig;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -143,8 +144,10 @@ final class Init {
 			throws Repo.Failure {
 		try (Git git = Changes.open(folder)) {
 			Repository repository = git.getRepository();
-			Files.write(new File(repository.getDirectory(), Repo.JOINING)
-					.toPath(), new byte[0]);
+			File joining = new File(repository.getDirectory(), Repo.JOINING);
+			if (!joining.isFile()) {
+				Files.write(joining.toPath(), new byte[0]);
+			}
 			String mine = repository.getBranch();
 			if (!mine.equals(branch) && repository.exactRef(
 					Constants.R_HEADS + branch) == null) {
@@ -154,6 +157,9 @@ final class Init {
 					throw new IOException("cannot rename " + mine);
 				}
 				mine = branch;
+				// Nobody chose that one either.
+				Files.write(joining.toPath(),
+						mine.getBytes(StandardCharsets.UTF_8));
 			}
 			Repo.follow(repository, mine, branch);
 			// Last: with a remote it is not asked about again.

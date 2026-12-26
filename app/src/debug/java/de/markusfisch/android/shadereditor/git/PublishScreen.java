@@ -130,11 +130,23 @@ final class PublishScreen {
 
 	/** Where shall the repository at path, which has no remote, go? */
 	void ask(String path) {
-		String address = git.lines.address(path);
-		where = new Where(path, last != null && last.path.equals(path)
-				? last.typed
-				: address != null ? address : "");
-		show();
+		if (last != null && last.path.equals(path)) {
+			where = new Where(path, last.typed);
+			show();
+			return;
+		}
+		File folder = new File(git.library, path);
+		// The address as it is kept, not as the line shows it.
+		git.projects.<String>onLibrary(files -> {
+			String kept = Repo.remote(folder);
+			return kept != null ? Address.toSave(kept) : "";
+		}, problem -> "", kept -> {
+			DrawerGit on = DrawerGit.screen;
+			where = new Where(path, kept);
+			if (on != null) {
+				on.publish.show();
+			}
+		});
 	}
 
 	/** Undo of Initialize is over: something is being done with it. */

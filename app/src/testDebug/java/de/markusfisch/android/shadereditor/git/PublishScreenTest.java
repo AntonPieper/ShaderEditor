@@ -75,6 +75,15 @@ public class PublishScreenTest {
 	@Before
 	public void open() throws Exception {
 		ReflectionHelpers.setStaticField(CommitSheet.class, "committing", null);
+		ReflectionHelpers.setStaticField(PublishScreen.class, "last", null);
+		// What was read for the folder of the test before, and what was
+		// still being read when it ended.
+		for (String map : List.of("KNOWN", "COUNTS", "COUNTING")) {
+			((java.util.Map<?, ?>) ReflectionHelpers.getStaticField(
+					RepoLines.class, map)).clear();
+		}
+		((java.util.Set<?>) ReflectionHelpers.getStaticField(RepoLines.class,
+				"READING")).clear();
 		FS.DETECTED.setUserHome(temporary.getRoot());
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
@@ -156,6 +165,23 @@ public class PublishScreenTest {
 						return null;
 					}
 				});
+	}
+
+	@Test
+	public void theAddressKeptIsFilledInAsItIs() throws Exception {
+		try (Git repository = Git.init().setDirectory(sky).call()) {
+			repository.getRepository().getConfig().setString("remote",
+					"origin", "url", "git@github.com:anna/sky.git");
+			repository.getRepository().getConfig().save();
+		}
+
+		git.publish.ask("sky");
+		until("where", () -> git.publish.dialog != null);
+
+		assertEquals("git@github.com:anna/sky.git", ((EditText)
+				find(R.id.git_where_address)).getText().toString());
+		git.publish.dialog.cancel();
+		until("answered", () -> !git.publish.dialog.isShowing());
 	}
 
 	@Test
