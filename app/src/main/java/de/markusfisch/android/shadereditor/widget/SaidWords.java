@@ -313,6 +313,8 @@ public final class SaidWords {
 			case INCLUDED_FROM -> R.string.said_included_from;
 			case IS_TWICE -> R.string.said_is_twice;
 			case LOAD_TEXTURES -> R.string.said_load_textures;
+			case SOUND_VERTEX_UNUSED -> R.string.said_sound_vertex_unused;
+			case READS_SILENCE -> R.string.said_reads_silence;
 			case REASON -> R.string.said_reason;
 		};
 	}

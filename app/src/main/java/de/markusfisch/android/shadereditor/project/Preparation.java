@@ -285,7 +285,7 @@ public record Preparation(
 	public static List<ProjectDiagnostic> checkManifest(ProjectFiles files) {
 		ProjectParseResult<ProjectManifest> manifest = Room.orElse(
 				() -> readManifest(files), ProjectParseResult.error(
-						CapturedFiles.problem(ProjectManifest.FILE,
+						CapturedFiles.said(ProjectManifest.FILE,
 								new ProjectFiles.Failed(
 										ProjectFiles.NO_MEMORY)),
 						ProjectManifest.FILE, 0));
@@ -314,9 +314,9 @@ public record Preparation(
 				: path.equals(ProjectManifest.FILE) ? null
 				: new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 						own.diagnostic().message(), path,
-						own.diagnostic().line());
-		return problem == null ? null : new ProjectDiagnostic(
-				problem.severity(), problem.message(), path, problem.line());
+						own.diagnostic().line(), own.diagnostic().raw(),
+						own.diagnostic().said());
+		return problem == null ? null : problem.at(path, problem.line());
 	}
 
 	// Return null when there is no manifest.
@@ -332,7 +332,7 @@ public record Preparation(
 			return null;
 		}
 		if (!(read instanceof ProjectFiles.Content content)) {
-			return ProjectParseResult.error(CapturedFiles.problem(
+			return ProjectParseResult.error(CapturedFiles.said(
 					ProjectManifest.FILE, read), ProjectManifest.FILE, 0);
 		}
 		String text = SourceText.decode(content.bytes());
@@ -353,8 +353,9 @@ public record Preparation(
 							ProjectManifest.FILE.toString()),
 					ProjectManifest.FILE, 0);
 		} else if (!(read instanceof ProjectFiles.Content)) {
-			return error(CapturedFiles.problem(configured, read),
-					ProjectManifest.FILE);
+			return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+					CapturedFiles.said(configured, read), ProjectManifest.FILE,
+					0);
 		}
 		return null;
 	}

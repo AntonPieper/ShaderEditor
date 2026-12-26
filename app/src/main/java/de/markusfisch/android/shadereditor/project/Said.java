@@ -426,6 +426,10 @@ public record Said(Kind kind, List<Object> values) {
 		INCLUDED_FROM("%1$s (included from %2$s)"),
 		IS_TWICE("%1$s is there twice: %2$s and %3$s"),
 		LOAD_TEXTURES("Cannot load the textures: %1$s"),
+		SOUND_VERTEX_UNUSED("%1$s is not used: a sound has no vertex shader"),
+		READS_SILENCE("%1$s reads silence, because %2$s has no sound; " +
+				"name one " +
+				"there with se sound \"Song.frag\""),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 

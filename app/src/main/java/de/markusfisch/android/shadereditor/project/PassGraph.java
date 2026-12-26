@@ -700,8 +700,8 @@ final class PassGraph {
 					file.toString()));
 			if (unused != null) {
 				diagnostics.add(new ProjectDiagnostic(
-						ProjectDiagnostic.Severity.WARNING, unused + " is " +
-						"not used: a sound has no vertex shader",
+						ProjectDiagnostic.Severity.WARNING, Said.of(
+						Said.Kind.SOUND_VERTEX_UNUSED, unused.toString()),
 						from.file(), from.line()));
 			}
 		}
@@ -765,9 +765,8 @@ final class PassGraph {
 				if (HostDirective.SOUND.equals(input.word())) {
 					diagnostics.add(new ProjectDiagnostic(
 							ProjectDiagnostic.Severity.WARNING,
-							input.uniform() + " reads silence, because " +
-									entry.file + " has no sound; name one " +
-									"there with se sound \"Song.frag\"",
+							Said.of(Said.Kind.READS_SILENCE, input.uniform(),
+									entry.file.toString()),
 							input.file(), input.line()));
 				}
 			}

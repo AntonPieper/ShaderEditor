@@ -1513,6 +1513,8 @@
 	<string name="said_included_from">%1$s (eingebunden von %2$s)</string>
 	<string name="said_is_twice">%1$s ist doppelt da: %2$s und %3$s</string>
 	<string name="said_load_textures">Die Texturen können nicht geladen werden: %1$s</string>
+	<string name="said_sound_vertex_unused">%1$s wird nicht benutzt: Ein Ton hat keinen Vertex-Shader</string>
+	<string name="said_reads_silence">%1$s liest Stille, weil %2$s keinen Ton hat; nenne dort einen mit se sound \"Song.frag\"</string>
 	<string name="describe">Beschreiben</string>
 	<string name="description_change">Beschreibung ändern</string>
 	<string name="description_hint">Was macht dieser Shader?</string>

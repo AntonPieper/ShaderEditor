@@ -1457,6 +1457,8 @@
 	<string name="said_included_from">%1$s（從 %2$s 引入）</string>
 	<string name="said_is_twice">%1$s 出現了兩次：%2$s 和 %3$s</string>
 	<string name="said_load_textures">無法載入紋理：%1$s</string>
+	<string name="said_sound_vertex_unused">未使用 %1$s：聲音沒有頂點著色器</string>
+	<string name="said_reads_silence">%1$s 讀到的是靜音，因為 %2$s 沒有聲音；請在其中用 se sound \"Song.frag\" 指定</string>
 	<string name="describe">新增說明</string>
 	<string name="description_change">修改說明</string>
 	<string name="description_hint">這個著色器做什麼？</string>

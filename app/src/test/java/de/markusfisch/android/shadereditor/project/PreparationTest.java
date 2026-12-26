@@ -400,6 +400,17 @@ public class PreparationTest {
 				"shader-project.json is not UTF-8 text"), messages(preparation));
 	}
 
+	// Equality ignores the words, so they are asked for themselves.
+	@Test
+	public void aManifestBelowTheTopKeepsItsWords() {
+		var warnings = prepare(new MemoryProjectFiles()
+				.put("Fire/main.frag", MAIN)
+				.put("Fire/shader-project.json", new byte[]{(byte) 0xc3}),
+				"Fire/main.frag").diagnostics();
+		assertEquals(1, warnings.size());
+		assertEquals(Said.Kind.NOT_UTF8, warnings.get(0).said().kind());
+	}
+
 	@Test
 	public void manifestBelowTheRootIsAnOrdinaryFile() {
 		Preparation preparation = Preparation.prepare(new MemoryProjectFiles()
