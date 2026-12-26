@@ -245,11 +245,10 @@ public class SoundMakerTest {
 	private final Semaphore contextClosed = new Semaphore(0);
 	private final AtomicInteger contexts = new AtomicInteger();
 	private int version = 3;
-	private boolean allowsSharing = true;
 	// What happens while the sound is not built yet, on its thread.
 	private Runnable opening = () -> {
 	};
-	private final EngineSound sound = new EngineSound(host, inputs, shares -> {
+	private final EngineSound sound = new EngineSound(host, inputs, () -> {
 		contexts.incrementAndGet();
 		return new SoundContext() {
 			@NonNull
@@ -262,11 +261,6 @@ public class SoundMakerTest {
 			public int open() {
 				opening.run();
 				return version;
-			}
-
-			@Override
-			public boolean shares() {
-				return shares && allowsSharing;
 			}
 
 			@Override
@@ -1162,30 +1156,24 @@ public class SoundMakerTest {
 	private static final String READS_HEAT = lines(
 			"#pragma se input \"heat.frag\"", "uniform sampler2D heat;",
 			"uniform int soundSample;");
-	private final FakeGlDevice picture = new FakeGlDevice() {
-		@Override
-		boolean hasPassed(long fence) {
-			throw new AssertionError("The picture looks at no fence");
-		}
-	};
+	private final FakeGlDevice picture = new FakeGlDevice();
 
-	private FakeEngine draws(String song) {
-		var engine = new FakeEngine(picture, prepare("main.frag",
-				lines("#pragma se sound \"Song.frag\"", MAIN), "Song.frag",
-				song + MAIN, "heat.frag", lines("uniform float time;", MAIN)),
+	private FakeEngine shows(String song) {
+		var preparation = prepare("main.frag",
+				lines("#pragma se sound \"Song.frag\"",
+						"uniform float time;", MAIN),
+				"Song.frag", song + MAIN,
+				"heat.frag", lines("uniform float time;", MAIN));
+		var engine = new FakeEngine(picture, preparation,
 				TargetFormats.of(3, ES3));
 		engine.resize(100, 200);
+		sound.show(new PlanShader(preparation, 1f, "fix"), true,
+				engine.runtime.copies());
 		return engine;
 	}
 
-	private void show(FakeEngine engine, String song) {
-		sound.show(new PlanShader(prepare("main.frag",
-				lines("#pragma se sound \"Song.frag\"", MAIN), "Song.frag",
-				song + MAIN, "heat.frag", lines("uniform float time;", MAIN)),
-				1f, "fix"), true, engine.runtime.copies());
-	}
-
-	private int heat(FakeGlDevice.Draw block) {
+	private int lastHeat() {
+		var block = device.blocks.get(device.blocks.size() - 1);
 		return block.units().get(device.programs.get(block.program())
 				.getTextureUnit("heat"));
 	}
@@ -1193,28 +1181,26 @@ public class SoundMakerTest {
 	// Black while the picture has drawn nothing, or takes long over it; and
 	// never made ahead, as what comes is not known.
 	@Test
-	public void readsTheCopyOfAPassAndNeverWaitsForIt() {
-		var engine = draws(READS_HEAT);
-		show(engine, READS_HEAT);
-		device.fencesPass = false;
+	public void readsWhatAPassDrewAndNeverWaitsForIt() {
+		var engine = shows(READS_HEAT);
+		picture.fencesPass = false;
 		sound.setAudible(true);
 		until(3);
-		assertEquals(FakeGlDevice.EMPTY, heat(device.blocks.get(2)));
+		assertEquals(FakeGlDevice.EMPTY, lastHeat());
 		engine.draw(0);
+		engine.draw(1);
 		until(device.blocks.size() + 4);
-		assertEquals(FakeGlDevice.EMPTY,
-				heat(device.blocks.get(device.blocks.size() - 1)));
-		device.fencesPass = true;
+		assertEquals(FakeGlDevice.EMPTY, lastHeat());
+		picture.fencesPass = true;
+		engine.draw(2);
 		assertTwoAhead(until(device.blocks.size() + 4));
-		int read = heat(device.blocks.get(device.blocks.size() - 1));
-		assertEquals(picture.copies.get(0).into(), read);
+		assertNotEquals(FakeGlDevice.EMPTY, lastHeat());
 	}
 
 	@Test
-	public void aDeviceThatDoesNotShareSaysSoAndSoundsOn() {
-		allowsSharing = false;
-		var engine = draws(READS_HEAT);
-		show(engine, READS_HEAT);
+	public void aDeviceThatCannotSaysSoAndSoundsOn() {
+		picture.copiesTexels = false;
+		var engine = shows(READS_HEAT);
 		sound.setAudible(true);
 		until(3);
 		var problem = sound.problems().get(0);
@@ -1223,19 +1209,16 @@ public class SoundMakerTest {
 		assertEquals("heat reads black: this device does not hand the sound " +
 				"what heat.frag draws", problem.message());
 		engine.draw(0);
-		assertTrue(picture.copies.isEmpty());
+		assertTrue(picture.readBuffers.isEmpty());
 	}
 
-	// A context shares from the start or never.
 	@Test
-	public void aLineThatReadsAPassTakesAnotherContextAndGoesOn() {
+	public void aLineThatReadsAPassGoesOnInTheSameContext() {
 		show();
 		sound.setAudible(true);
 		until(4);
-		show(draws(READS_HEAT), READS_HEAT);
-		assertEquals(2, contexts.get());
-		contextClosed.acquireUninterruptibly();
-		show(draws(READS_HEAT), READS_HEAT);
-		assertEquals(2, contexts.get());
+		shows(READS_HEAT);
+		until(device.blocks.size() + 4);
+		assertEquals(1, contexts.get());
 	}
 }

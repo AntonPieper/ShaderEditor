@@ -1367,6 +1367,10 @@ public final class ShaderEngine {
 				requestRender();
 			}
 		}
+		if (paused && build.owes()) {
+			// Until its sound has this frame, which the next ones present.
+			requestRender();
+		}
 		look(build, now);
 		long unseen = watch(build, now, draw != Playback.Draw.FRAME ||
 				swap != Playback.Swap.NONE || pauseChanged);

@@ -1741,6 +1741,7 @@
 	<string name="said_sound_no_camera_it">Ein Ton kann die Kamera nicht lesen, entferne sie</string>
 	<string name="said_sound_pass_frame">Ein Ton liest das zuletzt fertige Bild, entferne frame=</string>
 	<string name="said_sound_reads_black">%1$s liest Schwarz: dieses Gerät gibt dem Ton nicht, was %2$s zeichnet</string>
+	<string name="said_sound_reads_large">%1$s liest Schwarz: ein Ton liest höchstens 1 MB eines Bildes, zeichne %2$s kleiner</string>
 	<string name="said_is_model">%1$s ist ein Modell, das diese Version noch nicht nutzt; es kann kein Eingang sein</string>
 	<string name="said_without_quotes">%1$s (%2$s wird ohne Anführungszeichen gelesen)</string>
 	<string name="said_neither">%1$s ist weder ein Bild (PNG, JPEG) noch Text</string>

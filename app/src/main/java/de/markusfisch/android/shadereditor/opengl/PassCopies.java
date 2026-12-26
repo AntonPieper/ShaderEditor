@@ -1,10 +1,11 @@
 package de.markusfisch.android.shadereditor.opengl;
 
-import android.opengl.GLES20;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -12,40 +13,38 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // What a sound reads of the picture. The two are drawn on threads of
-// their own, in contexts that share textures, and neither waits for the
-// other: after a frame the picture copies the passes the sound names, all
-// of one frame together, into a set the sound does not hold, with a fence
-// behind; before a block the sound takes the newest set whose fence has
-// passed, and holds it until a newer one has. A frame that finds no set
-// free writes over the copy made last and not the one before, which would
-// never pass where every frame did so.
+// their own, in contexts that share nothing, and neither waits for the
+// other. After a frame the picture asks the GPU for the texels of the
+// passes the sound names, all of one frame together; in a later frame,
+// once they are there, it lays them down as bytes. Before a block the sound
+// takes the newest bytes into textures of its own.
 //
-// The lock is held for who has which set and never over a GL call. A set
-// given up while the sound has it is deleted by the sound.
+// Bytes and not shared textures: contexts that share also share locks of the
+// driver and the order of the GPU's work, and a slow picture then held up
+// the sound (ENGINE.md).
+//
+// The lock is held for who has which bytes and never over a GL call or a
+// copy.
 final class PassCopies {
-	// One the sound holds, one on its way, one to draw into.
-	private static final int COUNT = 3;
+	// Of all a sound reads in one frame. More is no list of numbers but a
+	// picture, and would cost each frame milliseconds.
+	static final int MOST = 1 << 20;
+	// Frames the GPU may be behind; one more is not asked for.
+	private static final int UNDER_WAY = 3;
 
-	private enum Whose {PICTURE, NOBODY, SOUND}
+	private record Level(int read, int level, int width, int height,
+			int offset, int size) {
+	}
 
-	private static final class Copy {
-		private final GlTexture2D[] textures;
-		// By output read, then by level; of the picture's context alone.
-		private final GlFramebuffer[][] framebuffers;
-		// NOBODY's is made, and the sound has not looked at it.
-		private Whose whose = Whose.PICTURE;
-		private long fence;
-		private long number;
-		private boolean gone;
-		// It is of a picture that began anew: not to be read any more.
-		private boolean stale;
+	private record Asked(int buffer, long fence, @NonNull List<Level> levels,
+			int size) {
+	}
 
-		private Copy(int count) {
-			textures = new GlTexture2D[count];
-			framebuffers = new GlFramebuffer[count][];
-		}
+	private record Texels(@NonNull ByteBuffer bytes,
+			@NonNull List<Level> levels) {
 	}
 
 	// What the picture drew into an output of a pass last, or null.
@@ -63,24 +62,31 @@ final class PassCopies {
 	@NonNull
 	private final TargetFormats formats;
 	private volatile boolean wanted;
-	// Why there are none on this device.
-	private volatile boolean refused;
+	// Why the sound reads black.
+	@Nullable
+	private volatile Said.Kind refusal;
 	@Nullable
 	private volatile Runnable onWanted;
-	// The picture's: the sets, null before the first, and which textures
-	// were copied last, with the picture each held.
-	@Nullable
-	private Copy[] copies;
-	@Nullable
-	private GlFramebuffer reader;
+	// The picture's: what the GPU was asked for, the oldest first, and which
+	// textures were asked for last, with the picture each held.
+	private final ArrayDeque<Asked> asked = new ArrayDeque<>();
 	@NonNull
 	private final GlTexture2D[] sources;
 	@NonNull
 	private final int[] sent;
-	private long number;
-	// The sound's.
+	// Under the lock: the newest the sound has not taken, bytes to write
+	// into again, and whether what the sound has is of a picture that began
+	// anew.
 	@Nullable
-	private Copy held;
+	private Texels newest;
+	@Nullable
+	private ByteBuffer spare;
+	private boolean blank;
+	// The sound's, and whether they hold a picture.
+	@NonNull
+	private final GlTexture2D[] textures;
+	private List<Level> made = List.of();
+	private boolean holds;
 
 	PassCopies(@NonNull GlDevice device, @NonNull RenderPlan plan,
 			@NonNull List<RenderPlan.Drawn> reads,
@@ -91,6 +97,7 @@ final class PassCopies {
 		this.formats = formats;
 		sources = new GlTexture2D[reads.size()];
 		sent = new int[2 * reads.size()];
+		textures = new GlTexture2D[reads.size()];
 	}
 
 	// Before the sound knows it: run on the sound's thread when it begins
@@ -110,22 +117,22 @@ final class PassCopies {
 		}
 	}
 
-	// Whether the device had no room for them.
-	boolean isRefused() {
-		return refused;
+	// Why there are none, or null.
+	@Nullable
+	Said.Kind refusal() {
+		return refusal;
 	}
 
-	// The picture's thread, after a frame drew. False when what it drew
-	// could not be copied just now, and is to be offered again.
+	// The picture's thread, after a frame drew. False when the sound does not
+	// have that frame yet, and it is to be offered again.
 	boolean offer(@NonNull Drawn drawn) {
-		if (!wanted || refused) {
-			if (copies != null) {
-				giveUp(true);
-			}
+		if (!wanted || refusal != null) {
+			forgetAsked(true);
+			forget();
 			return true;
 		}
-		boolean sized = copies != null;
-		boolean known = sized;
+		collect();
+		boolean known = true;
 		for (int i = 0; i < sources.length; ++i) {
 			var read = reads.get(i);
 			var source = drawn.of(read.pass(), read.output());
@@ -135,128 +142,175 @@ final class PassCopies {
 			sources[i] = source;
 			known &= sent[2 * i] == source.getId() &&
 					sent[2 * i + 1] == source.picture();
-			sized &= copies != null &&
-					copies[0].textures[i].getWidth() == source.getWidth() &&
-					copies[0].textures[i].getHeight() == source.getHeight();
 		}
-		if (known && sized) {
-			return true;
+		if (known) {
+			return asked.isEmpty() || refusal != null;
 		}
-		if (!sized) {
-			giveUp(false);
-			if (!make()) {
-				refused = true;
-				giveUp(true);
-				return true;
+		if (asked.size() < UNDER_WAY) {
+			ask();
+		}
+		return refusal != null;
+	}
+
+	private void ask() {
+		if (!device.copiesTexels()) {
+			// None is made there (PlanRuntime).
+			return;
+		}
+		var levels = new ArrayList<Level>();
+		long size = 0;
+		for (int i = 0; i < sources.length; ++i) {
+			int width = sources[i].getWidth();
+			int height = sources[i].getHeight();
+			int count = target(i).levels(new RenderPlan.Size(width, height));
+			for (int level = 0; level < count; ++level) {
+				int w = Math.max(1, width >> level);
+				int h = Math.max(1, height >> level);
+				long bytes = 4L * ShaderState.step(format(i)) * w * h;
+				if (size + bytes > MOST) {
+					refusal = Said.Kind.SOUND_READS_LARGE;
+					return;
+				}
+				levels.add(new Level(i, level, w, h, (int) size, (int) bytes));
+				size += bytes;
 			}
 		}
-		var copy = toDraw();
-		if (copy == null) {
-			return false;
-		}
-		if (copy.fence != 0) {
-			device.deleteFence(copy.fence);
-			copy.fence = 0;
+		// A new one each time: see GlDevice.mapBuffer().
+		int buffer = device.createReadBuffer((int) size);
+		for (var level : levels) {
+			var format = format(level.read);
+			device.copyTexels(sources[level.read], level.level, level.width,
+					level.height, ShaderState.layout(format),
+					ShaderState.type(format), buffer, level.offset);
 		}
 		for (int i = 0; i < sources.length; ++i) {
-			for (int level = 0; level < copy.framebuffers[i].length; ++level) {
-				device.copyLevel(sources[i], level, reader,
-						copy.framebuffers[i][level]);
-			}
-			if (generates(i)) {
-				device.updateMipmap(copy.textures[i]);
-			}
 			sent[2 * i] = sources[i].getId();
 			sent[2 * i + 1] = sources[i].picture();
 		}
-		device.bindFramebuffer(null);
-		// The swap that ends the frame sends it to the GPU.
-		copy.fence = device.createFence();
-		synchronized (this) {
-			copy.number = ++number;
-			copy.whose = Whose.NOBODY;
-		}
-		return true;
+		asked.add(new Asked(buffer, device.createFence(), levels, (int) size));
 	}
 
-	// The next frame is copied whatever it holds, as the textures are
-	// others. With blank it is of a picture that began anew, so until then
-	// the sound reads black; else it keeps what it has.
-	void giveUp(boolean blank) {
-		giveUp(blank, true);
-	}
-
-	// After the context was lost with its objects.
-	void discard() {
-		giveUp(true, false);
-	}
-
-	private void giveUp(boolean blank, boolean delete) {
-		var copies = this.copies;
-		var left = new ArrayList<Copy>();
-		synchronized (this) {
-			if (blank && held != null) {
-				held.stale = true;
+	// Lays down the newest that is there.
+	private void collect() {
+		Asked there = null;
+		while (!asked.isEmpty() && device.hasPassed(asked.peek().fence)) {
+			if (there != null) {
+				device.deleteReadBuffer(there.buffer);
 			}
-			for (var copy : copies != null ? copies : new Copy[0]) {
-				copy.gone = true;
-				copy.stale |= blank;
-				if (copy.whose != Whose.SOUND) {
-					left.add(copy);
-				}
-			}
-			this.copies = null;
+			there = asked.remove();
+			device.deleteFence(there.fence);
 		}
-		if (copies == null || !delete) {
+		if (there == null) {
 			return;
 		}
-		for (var copy : copies) {
-			for (var framebuffers : copy.framebuffers) {
-				for (var framebuffer : framebuffers != null ? framebuffers
-						: new GlFramebuffer[0]) {
-					device.deleteFramebuffer(framebuffer);
-				}
+		ByteBuffer bytes;
+		synchronized (this) {
+			bytes = spare;
+			spare = null;
+		}
+		try {
+			if (bytes == null || bytes.capacity() < there.size) {
+				bytes = ByteBuffer.allocateDirect(there.size)
+						.order(ByteOrder.nativeOrder());
+			}
+		} catch (OutOfMemoryError e) {
+			device.deleteReadBuffer(there.buffer);
+			refusal = Said.Kind.SOUND_READS_BLACK;
+			return;
+		}
+		var mapped = device.mapBuffer(there.buffer, there.size);
+		boolean whole = mapped != null;
+		if (whole) {
+			bytes.clear();
+			bytes.put(mapped);
+			whole = device.unmapBuffer(there.buffer);
+		}
+		device.deleteReadBuffer(there.buffer);
+		synchronized (this) {
+			if (!whole) {
+				spare = bytes;
+				return;
+			}
+			if (newest != null) {
+				spare = newest.bytes;
+			}
+			newest = new Texels(bytes, there.levels);
+		}
+	}
+
+	// The picture's thread: its textures are others now, so the next frame
+	// is asked for whatever it holds.
+	void forget() {
+		Arrays.fill(sent, 0);
+	}
+
+	// The picture begins anew: until its first frame the sound reads black.
+	void restart() {
+		forgetAsked(true);
+		forget();
+		blank();
+	}
+
+	// The sound keeps what it has.
+	void release() {
+		forgetAsked(true);
+	}
+
+	// After the picture's context was lost with its objects.
+	void discard() {
+		forgetAsked(false);
+		blank();
+	}
+
+	private synchronized void blank() {
+		newest = null;
+		blank = true;
+	}
+
+	private void forgetAsked(boolean delete) {
+		for (var each : asked) {
+			if (delete) {
+				device.deleteFence(each.fence);
+				device.deleteReadBuffer(each.buffer);
 			}
 		}
-		device.deleteFramebuffer(reader);
-		reader = null;
-		for (var copy : left) {
-			delete(copy, device);
-		}
+		asked.clear();
 	}
 
 	// The sound's thread, before a block: takes the newest that is there.
 	void take(@NonNull GlDevice device) {
-		var waiting = new ArrayList<Copy>();
-		Copy before = held;
+		Texels texels;
 		synchronized (this) {
-			if (before != null && before.stale) {
-				held = null;
-			} else {
-				before = null;
-			}
-			for (var copy : copies != null ? copies : new Copy[0]) {
-				if (copy.whose == Whose.NOBODY) {
-					copy.whose = Whose.SOUND;
-					waiting.add(copy);
-				}
-			}
+			holds &= !blank;
+			blank = false;
+			texels = newest;
+			newest = null;
 		}
-		release(before, Whose.PICTURE, device);
-		waiting.sort((a, b) -> Long.compare(b.number, a.number));
-		boolean found = false;
-		for (var copy : waiting) {
-			if (found) {
-				release(copy, Whose.PICTURE, device);
-			} else if (device.hasPassed(copy.fence)) {
-				found = true;
-				before = held;
-				synchronized (this) {
-					held = copy;
-				}
-				release(before, Whose.PICTURE, device);
-			} else {
-				release(copy, Whose.NOBODY, device);
+		if (texels == null) {
+			return;
+		}
+		if (texels.levels.equals(made) || make(device, texels.levels)) {
+			upload(device, texels);
+			holds = true;
+		}
+		synchronized (this) {
+			spare = texels.bytes;
+		}
+	}
+
+	private void upload(@NonNull GlDevice device, @NonNull Texels texels) {
+		for (var level : texels.levels) {
+			var format = format(level.read);
+			var bytes = texels.bytes.duplicate();
+			bytes.limit(level.offset + level.size).position(level.offset);
+			device.writeTexels(textures[level.read], level.level, 0,
+					level.width, level.height, ShaderState.layout(format),
+					ShaderState.type(format),
+					bytes.slice().order(ByteOrder.nativeOrder()));
+		}
+		for (int i = 0; i < textures.length; ++i) {
+			if (generates(i)) {
+				device.updateMipmap(textures[i]);
 			}
 		}
 	}
@@ -265,16 +319,16 @@ final class PassCopies {
 	// will be.
 	boolean hasArrived(@NonNull GlDevice device) {
 		take(device);
-		return held != null || refused;
+		return holds || refusal != null;
 	}
 
 	// The sound's thread. Null, which reads black, before the first.
 	@Nullable
 	GlTexture2D get(int pass, int output) {
-		for (int i = 0; held != null && i < reads.size(); ++i) {
+		for (int i = 0; holds && i < reads.size(); ++i) {
 			var read = reads.get(i);
 			if (read.pass() == pass && read.output() == output) {
-				return held.textures[i];
+				return textures[i];
 			}
 		}
 		return null;
@@ -283,55 +337,51 @@ final class PassCopies {
 	// The sound's thread, which reads them no more.
 	void leave(@NonNull GlDevice device) {
 		wanted = false;
-		Copy before = held;
-		synchronized (this) {
-			held = null;
-		}
-		release(before, Whose.PICTURE, device);
+		drop(device);
 	}
 
-	private void release(@Nullable Copy copy, @NonNull Whose to,
-			@NonNull GlDevice device) {
-		if (copy == null) {
-			return;
+	private void drop(@NonNull GlDevice device) {
+		for (int i = 0; i < textures.length; ++i) {
+			device.deleteTexture(textures[i]);
+			textures[i] = null;
 		}
-		boolean gone;
-		synchronized (this) {
-			gone = copy.gone;
-			if (!gone) {
-				copy.whose = to;
+		made = List.of();
+		holds = false;
+	}
+
+	// The sound's textures, as large as the passes. False, and the sound
+	// reads black, when the device cannot.
+	private boolean make(@NonNull GlDevice device,
+			@NonNull List<Level> levels) {
+		drop(device);
+		String problem = null;
+		for (var level : levels) {
+			if (level.level > 0) {
+				continue;
 			}
+			int i = level.read;
+			var format = format(i);
+			var texture = textures[i] = device.createTexture2D();
+			int count = target(i).levels(
+					new RenderPlan.Size(level.width, level.height));
+			var refused = count > 1
+					? device.allocateLevels(texture, level.width, level.height,
+							count, formats.internalFormat(format))
+					: device.allocateTexture2D(texture, level.width,
+							level.height, formats.internalFormat(format),
+							formats.layout(format), formats.type(format));
+			problem = problem != null ? problem : refused;
+			texture.setWhole(format.whole);
+			texture.setMipmaps(count > 1 || generates(i));
+			device.applySampling(texture, Sampling.PASS);
 		}
-		if (gone) {
-			delete(copy, device);
+		if (problem != null) {
+			drop(device);
+			refusal = Said.Kind.SOUND_READS_BLACK;
+			return false;
 		}
-	}
-
-	private static void delete(@NonNull Copy copy, @NonNull GlDevice device) {
-		for (var texture : copy.textures) {
-			device.deleteTexture(texture);
-		}
-		if (copy.fence != 0) {
-			device.deleteFence(copy.fence);
-			copy.fence = 0;
-		}
-	}
-
-	@Nullable
-	private synchronized Copy toDraw() {
-		Copy newest = null;
-		for (var copy : copies != null ? copies : new Copy[0]) {
-			if (copy.whose == Whose.PICTURE) {
-				return copy;
-			} else if (copy.whose == Whose.NOBODY &&
-					(newest == null || copy.number > newest.number)) {
-				newest = copy;
-			}
-		}
-		if (newest != null) {
-			newest.whose = Whose.PICTURE;
-		}
-		return newest;
+		made = levels;
+		return true;
 	}
 
 	@NonNull
@@ -344,58 +394,17 @@ final class PassCopies {
 				formats.noMipmaps(format(i), 1, 1) == null;
 	}
 
+	// Of four channels, as texels are read back: what a shader reads of
+	// those a pass has not is in them.
 	@NonNull
 	private HostDirective.Format format(int i) {
-		return plan.format(reads.get(i).pass(), reads.get(i).output());
-	}
-
-	// As large as the sources. False when the device cannot.
-	private boolean make() {
-		reader = device.createFramebuffer();
-		var made = new Copy[COUNT];
-		for (int c = 0; c < COUNT; ++c) {
-			made[c] = new Copy(sources.length);
-		}
-		synchronized (this) {
-			copies = made;
-		}
-		Arrays.fill(sent, 0);
-		boolean whole = true;
-		for (var copy : made) {
-			for (int i = 0; i < sources.length; ++i) {
-				copy.textures[i] = device.createTexture2D();
-				whole = whole && make(copy, i);
+		var format = plan.format(reads.get(i).pass(), reads.get(i).output());
+		for (var four : HostDirective.Format.values()) {
+			if (four.channels == 4 && four.bits == format.bits &&
+					four.whole == format.whole) {
+				return four;
 			}
 		}
-		device.bindFramebuffer(null);
-		return whole;
-	}
-
-	private boolean make(@NonNull Copy copy, int i) {
-		var format = format(i);
-		var texture = copy.textures[i];
-		int width = sources[i].getWidth();
-		int height = sources[i].getHeight();
-		int levels = target(i).levels(new RenderPlan.Size(width, height));
-		var problem = levels > 1
-				? device.allocateLevels(texture, width, height, levels,
-						formats.internalFormat(format))
-				: device.allocateTexture2D(texture, width, height,
-						formats.internalFormat(format), formats.layout(format),
-						formats.type(format));
-		texture.setWhole(format.whole);
-		texture.setMipmaps(levels > 1 || generates(i));
-		device.applySampling(texture, Sampling.PASS);
-		copy.framebuffers[i] = new GlFramebuffer[levels];
-		for (int level = 0; problem == null && level < levels; ++level) {
-			var framebuffer = copy.framebuffers[i][level] =
-					device.createFramebuffer();
-			problem = device.attachColor(framebuffer, texture, 0, level);
-			if (problem == null && device.checkFramebufferStatus(framebuffer) !=
-					GLES20.GL_FRAMEBUFFER_COMPLETE) {
-				return false;
-			}
-		}
-		return problem == null;
+		throw new IllegalStateException(format.name());
 	}
 }

@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -11,9 +10,11 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
+
+import de.markusfisch.android.shadereditor.project.Said;
 
 // What a picture hands its sound, both on one thread: a test says which
 // frames the GPU is through with.
@@ -52,6 +53,8 @@ public class PassCopiesTest {
 	}
 
 	private final Device device = new Device();
+	// The sound's: it shares nothing with the picture's.
+	private final FakeGlDevice heard = new FakeGlDevice();
 	private FakeEngine engine;
 	private PassCopies copies;
 
@@ -75,23 +78,27 @@ public class PassCopiesTest {
 		copies.want(true);
 	}
 
-	private Integer read() {
-		copies.take(device);
-		var texture = copies.get(pass(), 0);
-		return texture != null ? texture.getId() : null;
+	// What the sound reads of an input's first pixel, null for black.
+	private Float read(int pass) {
+		copies.take(heard);
+		var texture = copies.get(pass, 0);
+		return texture != null ? heard.texels.get(texture.getId())[0] * 255
+				: null;
 	}
 
-	private int pass() {
-		return engine.runtime.passes().size() - 2;
+	private Float read() {
+		return read(engine.runtime.passes().size() - 2);
 	}
 
-	// What the texture the sound reads was copied from last.
-	private int from(int texture) {
-		int from = 0;
-		for (var copy : device.copies) {
-			from = copy.into() == texture ? copy.from() : from;
+	// Draws a frame in which every texture holds number, of the 255 that
+	// eight bits have.
+	private void draw(int frame, float number) {
+		for (int id : device.live) {
+			var texels = new float[4 * 200 * 200];
+			Arrays.fill(texels, number / 255);
+			device.texels.put(id, texels);
 		}
-		return from;
+		engine.draw(frame);
 	}
 
 	@Test
@@ -103,25 +110,24 @@ public class PassCopiesTest {
 	@Test
 	public void nothingIsMadeWhileTheSoundIsOff() {
 		show(READS, "heat.frag", lines("uniform float time;", MAIN));
-		int live = device.live.size();
-		engine.draw(0);
-		engine.draw(1);
-		assertTrue(device.copies.isEmpty());
-		assertEquals(live, device.live.size());
+		draw(0, 1);
+		draw(1, 1);
+		assertEquals(0, device.reads);
 		// It draws all the same: it may have a past.
 		assertEquals(2, engine.draws("heat.frag").size());
 	}
 
 	@Test
-	public void switchedOffTheTexturesGo() {
+	public void switchedOffNothingStays() {
 		showHeat();
-		int live = device.live.size();
-		engine.draw(0);
+		draw(0, 1);
+		draw(1, 1);
 		assertNotNull(read());
-		assertTrue(device.live.size() > live);
-		copies.leave(device);
-		engine.draw(1);
-		assertEquals(live, device.live.size());
+		assertFalse(heard.live.isEmpty());
+		copies.leave(heard);
+		draw(2, 1);
+		assertTrue(heard.live.isEmpty());
+		assertTrue(device.readBuffers.isEmpty());
 		assertTrue(device.fences.isEmpty());
 	}
 
@@ -141,137 +147,145 @@ public class PassCopiesTest {
 		showHeat();
 		device.fast = false;
 		assertNull(read());
-		engine.draw(0);
-		// The GPU is not through with it.
+		draw(0, 1);
+		draw(1, 2);
+		assertFalse(copies.hasArrived(heard));
 		assertNull(read());
-		assertFalse(copies.hasArrived(device));
 		device.pass();
-		assertTrue(copies.hasArrived(device));
-		assertNotNull(read());
+		draw(2, 3);
+		assertTrue(copies.hasArrived(heard));
+		assertEquals(2f, read(), 1e-3f);
 	}
 
-	@Test
-	public void itHoldsTheNewestThatIsDoneAndNothingWritesIntoThat() {
-		showHeat();
-		engine.draw(0);
-		int first = read();
-		device.fast = false;
-		for (int i = 1; i < 10; ++i) {
-			engine.draw(i);
-			assertEquals(first, (int) read());
-			assertNotEquals(first, device.copies.get(
-					device.copies.size() - 1).into());
-		}
-		device.pass();
-		engine.draw(10);
-		int later = read();
-		assertNotEquals(first, later);
-	}
-
-	// Were the oldest written over, none would ever be done.
+	// The oldest is not given up for a newer one, or none would ever come.
 	@Test
 	public void aGpuFramesBehindStillGetsPicturesThrough() {
 		showHeat();
 		device.fast = false;
-		var seen = new HashSet<Integer>();
+		var seen = new HashSet<Float>();
 		var behind = new java.util.ArrayDeque<Set<Long>>();
 		for (int i = 0; i < 30; ++i) {
-			engine.draw(i);
+			draw(i, i + 1);
+			assertTrue(device.readBuffers.size() <= 3);
 			behind.add(new HashSet<>(device.fences));
 			if (behind.size() > 5) {
 				device.passed.addAll(behind.remove());
 			}
-			Integer now = read();
-			if (now != null) {
-				seen.add(now);
-			}
+			seen.add(read());
 		}
-		assertEquals(3, seen.size());
+		assertTrue("" + seen, seen.size() > 8);
 	}
 
 	@Test
-	public void aPictureThatStandsIsCopiedOnce() {
+	public void aPictureThatStandsIsReadOnce() {
 		show(READS, "heat.frag", MAIN);
 		copies.want(true);
 		for (int i = 0; i < 4; ++i) {
-			engine.draw(i);
+			draw(i, 1);
 			read();
 		}
-		assertEquals(1, device.copies.size());
+		assertEquals(1, device.reads);
+		assertFalse(engine.runtime.owes());
 		// Restarted, it is another picture.
 		engine.runtime.restart();
 		assertNull(read());
-		engine.draw(5);
-		assertNotNull(read());
-		assertEquals(2, device.copies.size());
+		draw(5, 2);
+		draw(6, 2);
+		assertEquals(2f, read(), 1e-3f);
+		assertEquals(2, device.reads);
 	}
 
+	// A frame of a picture that rests is shown again until the sound has it.
 	@Test
 	public void aSoundThatComesToAPictureThatStandsGetsItWhenPresented() {
 		show(READS, "heat.frag", MAIN);
-		engine.draw(0);
+		draw(0, 1);
 		copies.want(true);
-		assertNull(read());
+		device.fast = false;
+		for (int i = 0; i < 3; ++i) {
+			present();
+			assertTrue(engine.runtime.owes());
+			assertNull(read());
+		}
+		device.pass();
+		present();
+		assertFalse(engine.runtime.owes());
+		assertEquals(1f, read(), 1e-3f);
+		assertEquals(1, device.reads);
+	}
+
+	private void present() {
 		engine.runtime.present(engine.pipeline, 100, 200,
 				engine.runtime.shown(null));
-		assertNotNull(read());
 	}
 
 	@Test
 	public void turnedItKeepsTheOldPictureUntilTheNewOneCame() {
 		showHeat();
-		engine.draw(0);
-		int old = read();
+		draw(0, 1);
+		draw(1, 1);
+		assertEquals(1f, read(), 1e-3f);
 		engine.resize(200, 100);
-		assertEquals(old, (int) read());
-		assertTrue(device.live.contains(old));
-		engine.draw(1);
-		int now = read();
-		assertNotEquals(old, now);
-		// The sound was the last to have it.
-		assertFalse(device.live.contains(old));
-		assertEquals(200, copies.get(pass(), 0).getWidth());
+		assertEquals(1f, read(), 1e-3f);
+		draw(2, 2);
+		assertEquals(100, width());
+		draw(3, 2);
+		assertEquals(2f, read(), 1e-3f);
+		assertEquals(200, width());
+		assertEquals(1, heard.live.size());
+	}
+
+	private int width() {
+		read();
+		return copies.get(engine.runtime.passes().size() - 2, 0).getWidth();
 	}
 
 	@Test
-	public void aFixedSizeStaysOverATurn() {
+	public void aFixedSizeKeepsItsTextureOverATurn() {
 		show(READS, "heat.frag", lines("#pragma se pass size=20x1",
 				"uniform float time;", MAIN));
 		copies.want(true);
-		engine.draw(0);
-		read();
+		draw(0, 1);
+		draw(1, 1);
+		assertEquals(20, width());
+		var live = Set.copyOf(heard.live);
 		engine.resize(200, 100);
-		engine.draw(1);
-		read();
-		assertEquals(20, copies.get(pass(), 0).getWidth());
-		assertEquals(1, copies.get(pass(), 0).getHeight());
+		draw(2, 2);
+		draw(3, 2);
+		assertEquals(2f, read(), 1e-3f);
+		assertEquals(live, heard.live);
 	}
 
 	// The build goes, its sound is heard until the next is there.
 	@Test
-	public void whoLeavesLastDeletesThem() {
+	public void theSoundKeepsWhatItHasOfABuildThatWent() {
 		showHeat();
-		engine.draw(0);
-		int held = read();
+		draw(0, 1);
+		draw(1, 1);
+		draw(2, 1);
 		engine.runtime.release();
-		assertTrue(device.live.contains(held));
-		assertEquals(held, (int) read());
-		copies.leave(device);
-		assertFalse(device.live.contains(held));
+		assertTrue(device.readBuffers.isEmpty());
 		assertTrue(device.fences.isEmpty());
+		assertEquals(1f, read(), 1e-3f);
+		copies.leave(heard);
+		assertTrue(heard.live.isEmpty());
 	}
 
 	@Test
 	public void aLostContextLeavesNothingToRead() {
 		showHeat();
-		engine.draw(0);
+		draw(0, 1);
+		draw(1, 1);
 		assertNotNull(read());
+		int fences = device.fences.size();
 		engine.runtime.discard();
+		// They went with the context.
+		assertEquals(fences, device.fences.size());
 		assertNull(read());
 	}
 
 	@Test
-	public void wholeNumbersStayWholeAndLevelsAreCopiedEach() {
+	public void wholeNumbersStayWholeAndLevelsAreReadEach() {
 		show(lines("#version 300 es", "precision highp float;",
 				"#pragma se input \"cells.frag\"",
 				"uniform highp usampler2D cells;",
@@ -288,25 +302,43 @@ public class PassCopiesTest {
 						"uniform float time;",
 						"out vec4 color;", MAIN));
 		copies.want(true);
-		engine.draw(0);
-		copies.take(device);
-		assertEquals(4, device.copies.size());
+		draw(0, 1);
+		draw(1, 1);
+		copies.take(heard);
 		assertTrue(copies.get(0, 0).isWhole());
-		assertFalse(copies.get(1, 0).isWhole());
-		assertTrue(copies.get(1, 0).hasMipmaps());
+		var levels = copies.get(1, 0);
+		assertFalse(levels.isWhole());
+		assertTrue(levels.hasMipmaps());
+		assertEquals(4 * 2 * 2, heard.texels.get(levels.getId() +
+				2 * FakeGlDevice.LEVEL).length);
+	}
+
+	// One channel is read back as four, and is written as four.
+	@Test
+	public void aPassOfOneChannelReadsAsItIs() {
+		show(READS, "heat.frag", lines("#version 300 es",
+				"precision highp float;", "#pragma se pass size=4x4",
+				"#pragma se output format=r16f", "out vec4 color;",
+				"uniform float time;", MAIN));
+		copies.want(true);
+		draw(0, .3f);
+		draw(1, .3f);
+		assertEquals(.3f, read(), 1e-3f);
 	}
 
 	@Test
-	public void onlyTheCopyGetsTheMipmapsOfTheSound() {
+	public void onlyTheSoundMakesTheMipmapsItReads() {
 		show(lines("#pragma se input \"heat.frag\" mipmap=linear",
 				"uniform sampler2D heat;", MAIN),
 				"heat.frag", lines("uniform float time;", MAIN));
 		copies.want(true);
-		device.calls.clear();
-		engine.draw(0);
-		int texture = read();
-		assertEquals(List.of("mipmap " + texture), device.calls.stream()
-				.filter(call -> call.startsWith("mipmap")).toList());
+		draw(0, 1);
+		draw(1, 1);
+		read();
+		assertTrue(device.calls.stream()
+				.noneMatch(call -> call.startsWith("mipmap")));
+		assertEquals(1, heard.calls.stream()
+				.filter(call -> call.startsWith("mipmap")).count());
 	}
 
 	// The picture itself as an input, and one of a loop with a past.
@@ -321,27 +353,49 @@ public class PassCopiesTest {
 						"uniform sampler2D before;",
 						"uniform float time;", MAIN));
 		copies.want(true);
-		for (int i = 0; i < 3; ++i) {
+		for (int i = 0; i < 4; ++i) {
+			for (int id : device.live) {
+				var texels = new float[4 * 200 * 200];
+				Arrays.fill(texels, id / 255f);
+				device.texels.put(id, texels);
+			}
 			engine.draw(i);
-			copies.take(device);
-			assertEquals(engine.draws("heat.frag").get(4 * i + 3).target(),
-					from(copies.get(0, 0).getId()));
-			assertEquals(engine.draws("main.frag").get(i).target(),
-					from(copies.get(1, 0).getId()));
+			if (i > 0) {
+				assertEquals(engine.draws("heat.frag").get(4 * i - 1).target(),
+						read(0), 1e-3f);
+				assertEquals(engine.draws("main.frag").get(i - 1).target(),
+						read(1), 1e-3f);
+			}
 		}
 	}
 
 	@Test
 	public void withoutRoomItReadsBlackAndThePictureDraws() {
 		showHeat();
-		device.failAt = "allocateTexture2D";
-		engine.draw(0);
-		assertTrue(copies.isRefused());
-		assertTrue(copies.hasArrived(device));
+		heard.failAt = "allocateTexture2D";
+		draw(0, 1);
+		draw(1, 1);
 		assertNull(read());
-		engine.draw(1);
-		assertTrue(device.copies.isEmpty());
-		assertEquals(2, engine.draws("main.frag").size());
+		assertEquals(Said.Kind.SOUND_READS_BLACK, copies.refusal());
+		assertTrue(copies.hasArrived(heard));
+		assertTrue(heard.live.isEmpty());
+		draw(2, 1);
+		assertTrue(device.readBuffers.isEmpty());
+		assertEquals(3, engine.draws("main.frag").size());
+	}
+
+	// 1 MB is 512x512 of rgba8 and nothing beside it.
+	@Test
+	public void moreThanAMegabyteReadsBlack() {
+		for (var size : new String[]{"512x512", "512x513"}) {
+			show(READS, "heat.frag", lines("#pragma se pass size=" + size,
+					"uniform float time;", MAIN));
+			copies.want(true);
+			engine.draw(0);
+			assertEquals(size.equals("512x512") ? null
+					: Said.Kind.SOUND_READS_LARGE, copies.refusal());
+			assertEquals(copies.refusal() == null, engine.runtime.owes());
+		}
 	}
 
 	@Test

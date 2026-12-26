@@ -191,23 +191,6 @@ class FakeGlDevice extends GlDevice {
 		calls.add("stretchWhole " + from.getId() + " " + target());
 	}
 
-	// Which texture each was copied from, and the picture it held.
-	record Copied(int from, int into, int level) {
-	}
-
-	final List<Copied> copies = new ArrayList<>();
-
-	@Override
-	void copyLevel(@NonNull GlTexture2D from, int level,
-			@NonNull GlFramebuffer reader, @NonNull GlFramebuffer into) {
-		copies.add(new Copied(from.getId(), attachments.get(into.getId())
-				.get(0), level));
-	}
-
-	@Override
-	void deleteContextResources() {
-	}
-
 	@Override
 	void finish() {
 		calls.add("finish");
@@ -281,14 +264,6 @@ class FakeGlDevice extends GlDevice {
 			((java.nio.FloatBuffer) buffer).put(i, pixel[i % 4]);
 		}
 		return pixel != null ? null : "glReadPixels failed";
-	}
-
-	@Nullable
-	@Override
-	String readFloatsBeside(int width, int height,
-			@NonNull java.nio.FloatBuffer buffer) {
-		calls.add("readFloatsBeside");
-		return readFloats(width, height, buffer);
 	}
 
 	@NonNull

@@ -24,8 +24,6 @@ final class EngineSound implements SoundTexture.Samples {
 	private SoundMaker maker;
 	@Nullable
 	private ProjectPath file;
-	// Whether maker's context shares with the picture's.
-	private boolean shares;
 	private boolean audible;
 	private boolean paused;
 	private boolean read;
@@ -103,25 +101,14 @@ final class EngineSound implements SoundTexture.Samples {
 		boolean restarts = maker != null &&
 				!(samePicture && named.equals(file));
 		file = named;
-		int at = 0;
-		if (maker != null && shares != (copies != null)) {
-			// A context shares from the start or never.
-			at = restarts ? 0 : position();
-			end();
-		}
 		boolean starts = maker == null;
 		if (starts) {
-			maker = new SoundMaker(host, inputs, contexts.create(
-					copies != null), told,
+			maker = new SoundMaker(host, inputs, contexts.create(), told,
 					this::silence);
 			maker.player.setPlaying(!paused);
 			maker.setAudible(audible);
 			maker.setRead(read && !hidden);
 			maker.setRests(stands, sourcesPaused);
-			shares = copies != null;
-			if (at > 0) {
-				maker.player.startAt(at);
-			}
 		}
 		if (copies != null) {
 			copies.setOnWanted(told);

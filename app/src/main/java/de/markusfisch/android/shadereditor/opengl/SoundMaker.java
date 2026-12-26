@@ -206,7 +206,6 @@ final class SoundMaker {
 		sources.stop();
 		release(next);
 		release(current);
-		device.deleteContextResources();
 		context.close();
 	}
 
@@ -276,7 +275,7 @@ final class SoundMaker {
 			fail(refused);
 			return;
 		}
-		black = next.setCopies(context.shares() ? offer.copies : null);
+		black = next.setCopies(offer.copies);
 		next.forgetSources();
 		next.loadTextures(player::wake);
 	}
@@ -400,9 +399,9 @@ final class SoundMaker {
 				tell(sources.withWarnings(built));
 			}
 		}
-		if (current.copies() != null && current.copies().isRefused()) {
+		if (current.copies() != null && current.copies().refusal() != null) {
 			var all = new ArrayList<>(built);
-			all.addAll(current.setCopies(null));
+			all.addAll(current.setCopies(current.copies()));
 			built = all;
 			tell(sources.withWarnings(built));
 		}

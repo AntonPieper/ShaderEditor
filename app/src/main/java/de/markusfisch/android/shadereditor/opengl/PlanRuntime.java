@@ -5,9 +5,9 @@ import android.opengl.GLES20;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -303,7 +303,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (var read : heard) {
 			outputRead |= read.pass() == output;
 		}
-		copies = heard.isEmpty() || glesVersion < 3 ? null
+		copies = heard.isEmpty() || glesVersion < 3 ||
+				!device.copiesTexels() ? null
 				: new PassCopies(device, plan, heard, formats);
 		// Location 0, the one the screen is, is always among them.
 		direct = !outputRead && schedule.locations(output) == 1 &&
@@ -754,20 +755,24 @@ final class PlanRuntime implements ShaderSwap.Build {
 		});
 	}
 
-	// Of a sound: reads what copies gives, or black. Returns what is to be
-	// said of that, at each line.
+	// Of a sound: reads what copies gives, or black where there are none or
+	// they are refused. Returns what is to be said of that, at each line.
 	@NonNull
 	List<ProjectDiagnostic> setCopies(@Nullable PassCopies copies) {
-		this.copies = copies;
+		var refusal = copies == null ? Said.Kind.SOUND_READS_BLACK
+				: copies.refusal();
+		if (refusal != null && this.copies != null) {
+			this.copies.leave(device);
+		}
+		this.copies = refusal != null ? null : copies;
 		var pass = passes.get(0);
-		pass.copies = copies;
+		pass.copies = this.copies;
 		var black = new ArrayList<ProjectDiagnostic>();
-		for (var binding : copies == null ? pass.bindings.drawn
-				: List.<PlanBindings.PassBinding>of()) {
+		for (var binding : refusal == null
+				? List.<PlanBindings.PassBinding>of() : pass.bindings.drawn) {
 			black.add(new ProjectDiagnostic(
 					ProjectDiagnostic.Severity.WARNING,
-					Said.of(Said.Kind.SOUND_READS_BLACK,
-							binding.input().uniform(),
+					Said.of(refusal, binding.input().uniform(),
 							binding.file().toString()),
 					binding.input().file(), binding.input().line()));
 		}
@@ -1084,7 +1089,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		if (copies != null && plan.sound() != null) {
-			copies.giveUp(false);
+			copies.forget();
 		}
 		madeSizes = sizes;
 		madeMipmaps = mipmaps;
@@ -1486,7 +1491,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Nullable
 	String drawBlock(@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame, boolean again,
-			@NonNull FloatBuffer pixels) {
+			@NonNull Buffer pixels) {
 		// Also one that is always the same: its target is bound to be read.
 		stillDrawn = false;
 		if (copies != null) {
@@ -1495,9 +1500,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		drawPasses(null, builtins, frame, again);
 		drawn = true;
 		swapFrame();
-		return copies != null
-				? device.readFloatsBeside(RenderPlan.SOUND_BLOCK, 1, pixels)
-				: device.readFloats(RenderPlan.SOUND_BLOCK, 1, pixels);
+		return device.readFloats(RenderPlan.SOUND_BLOCK, 1, pixels);
 	}
 
 	private void drawPasses(
@@ -1887,7 +1890,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		update(HostDirective.PLAYBACK, builtins.playback());
 		update(HostDirective.SOUND, own);
 		if (copies != null) {
-			copies.giveUp(true);
+			copies.restart();
 		}
 		initialize(pipeline, builtins, frame);
 		var passes = new HashMap<ProjectPath, Integer>();
@@ -1999,7 +2002,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			stateTurn = keep.turn();
 		}
 		if (copies != null && plan.sound() != null) {
-			copies.giveUp(true);
+			copies.restart();
 		}
 		if (madeSizes != null) {
 			reset = true;
@@ -2196,7 +2199,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		releaseValue();
 		if (copies != null && plan.sound() != null) {
 			// Its sound may be heard until the next is built.
-			copies.giveUp(false);
+			copies.release();
 		} else if (copies != null) {
 			copies.leave(device);
 		}
@@ -2226,7 +2229,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Override
 	public void discard() {
 		decoded.cancel();
-		if (copies != null) {
+		if (copies != null && plan.sound() != null) {
 			copies.discard();
 		}
 		if (look != null) {

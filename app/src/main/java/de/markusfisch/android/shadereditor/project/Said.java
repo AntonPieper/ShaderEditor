@@ -806,6 +806,8 @@ public record Said(Kind kind, List<Object> values) {
 				"frame="),
 		SOUND_READS_BLACK("%1$s reads black: this device does not hand the " +
 				"sound what %2$s draws"),
+		SOUND_READS_LARGE("%1$s reads black: a sound reads at most 1 MB of " +
+				"a frame, so draw %2$s smaller"),
 		IS_MODEL("%1$s is a model, which this version does not use yet; " +
 				"it cannot be an input"),
 		WITHOUT_QUOTES("%1$s (the %2$s is read without quotes)"),
