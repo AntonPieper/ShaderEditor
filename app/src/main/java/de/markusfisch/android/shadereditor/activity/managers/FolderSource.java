@@ -758,26 +758,12 @@ final class FolderSource {
 		return Latest.listing(title(level), sections, notice);
 	}
 
-	// What is known of whether the file at key, named name, can run: a
-	// name of a language that does not run says so, and the text of a
-	// file in memory does; of any other file it is told when it runs.
-	@Nullable
-	private OpenProject.Runs runs(@NonNull String key, @NonNull String name) {
-		return runs(project, key, name);
-	}
-
-	@Nullable
-	static OpenProject.Runs runs(@Nullable OpenProject project,
-			@NonNull String key, @NonNull String name) {
-		ShaderLanguage language = ShaderLanguage.listed(name);
+	// A file in memory or of the project says it; any other by its name.
+	private boolean runs(@NonNull String key, @NonNull String name) {
 		var path = ProjectPath.parse(key);
-		if (language != null && !language.runs()) {
-			return OpenProject.Runs.NO;
-		} else if (project != null && path.isSuccess() &&
-				project.document(path.value()) != null) {
-			return project.runs(path.value());
-		}
-		return null;
+		return project != null && path.isSuccess()
+				? project.offersRun(path.value())
+				: ShaderLanguage.shown(name) == ShaderLanguage.GLSL;
 	}
 
 	// The folders that can be changed and whose names are read, for

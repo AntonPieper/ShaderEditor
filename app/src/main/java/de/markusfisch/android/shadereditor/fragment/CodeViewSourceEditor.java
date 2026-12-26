@@ -529,6 +529,27 @@ final class CodeViewSourceEditor {
 		}
 	}
 
+	/** The document shown is of another language now. */
+	public void setSyntax(@NonNull Syntax syntax) {
+		LineStyles before = styles;
+		styles = new LineStyles(document, syntax, LineStyles.BUDGET);
+		styles.setDimmed(dimmed);
+		dressFor(syntax);
+		view.setStyles(styles);
+		view.setRowFix(syntax == GLSL ? fixes : null);
+		before.close();
+		offerTuning(false);
+		complete();
+	}
+
+	// GLSL's words, in GLSL only.
+	private void dressFor(@NonNull Syntax syntax) {
+		view.setLookUp(syntax == GLSL ? docs : null);
+		view.setToLibrary(syntax == GLSL ? toLibrary : null);
+		view.setNames(syntax == GLSL ? names : null);
+		view.setLineLink(syntax == GLSL ? lineLink : null);
+	}
+
 	/** Run shown once what showDocument will show is made: CodeView.prepare. */
 	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
 			@Nullable int[] scroll, int line, @NonNull Runnable shown) {
@@ -1083,11 +1104,7 @@ final class CodeViewSourceEditor {
 			listener.onName(null);
 		}
 		styles = new LineStyles(document, syntax, LineStyles.BUDGET);
-		// GLSL's words, in GLSL only.
-		view.setLookUp(syntax == GLSL ? docs : null);
-		view.setToLibrary(syntax == GLSL ? toLibrary : null);
-		view.setNames(syntax == GLSL ? names : null);
-		view.setLineLink(syntax == GLSL ? lineLink : null);
+		dressFor(syntax);
 		marks = new LineMarks(document);
 		staleLines = false;
 		dimmed = new DimmedLines(document, () -> staleLines = true);

@@ -30,7 +30,7 @@ public final class EditorLanguage {
 			case JSON -> JsonSyntax.INSTANCE;
 			// A shading language this version does not run is never coloured as
 			// GLSL, which it is not.
-			case UNSUPPORTED -> PlainSyntax.INSTANCE;
+			case UNSUPPORTED, TEXT -> PlainSyntax.INSTANCE;
 			case MARKDOWN -> MarkdownSyntax.INSTANCE;
 		};
 	}
@@ -43,6 +43,17 @@ public final class EditorLanguage {
 		}
 		ShaderTree tree = ShaderTree.read(text.toString());
 		return tree.definesMain() || tree.definesMainImage();
+	}
+
+	/**
+	 * Whether a tap on the file named name, which holds text, runs it, see
+	 * {@link ShaderLanguage#tapRule}.
+	 */
+	static boolean runsTapped(String name, Text text) {
+		ShaderLanguage.TapRule rule = ShaderLanguage.tapRule(name);
+		return rule == ShaderLanguage.TapRule.RUNS ||
+				rule == ShaderLanguage.TapRule.BY_MAIN &&
+						runnable(ShaderLanguage.GLSL, text);
 	}
 
 	// A file a line of a file names.

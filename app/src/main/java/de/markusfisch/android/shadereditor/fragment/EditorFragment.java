@@ -983,6 +983,15 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.setText(text);
 	}
 
+	/** See CodeViewSourceEditor.setSyntax. */
+	public void setSyntax(@NonNull Syntax syntax) {
+		if (editor == null) {
+			pendingSyntax = syntax;
+		} else {
+			editor.setSyntax(syntax);
+		}
+	}
+
 	/**
 	 * Show document itself, with its undo history and selection, without
 	 * telling the listeners of a change, with the syntax of its file's

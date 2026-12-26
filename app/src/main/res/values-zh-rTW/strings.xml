@@ -485,6 +485,9 @@
 	<string name="nav_name_vertex_left">%s 將不再屬於它</string>
 	<string name="nav_cannot_create">無法建立 %1$s：%2$s</string>
 	<string name="nav_cannot_change_folder">無法在此資料夾中建立內容</string>
+	<string name="language">語言</string>
+	<string name="language_of_file">語言：%1$s</string>
+	<string name="language_text">純文字</string>
 	<string name="nav_run_this_file">執行此檔案</string>
 	<string name="nav_new_file_here">在此新增檔案</string>
 	<string name="nav_file_created">已建立 %1$s</string>

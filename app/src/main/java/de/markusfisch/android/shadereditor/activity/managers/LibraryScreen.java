@@ -174,6 +174,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// Also while the screen made again has nothing open yet: the page
 	// shows again once its file is shown.
 	private final Eye eye = new Eye();
+	private boolean paged;
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
@@ -2528,6 +2529,11 @@ public final class LibraryScreen implements ShaderScreen {
 				holds.whenStill(key, () -> drawer.reread(key));
 			}
 
+			@Override
+			public void onLanguage() {
+				showEye();
+			}
+
 			// The file the wallpaper shows may have a new name, or be back.
 			@Override
 			public void onFilesMoved() {
@@ -2932,6 +2938,15 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	/** Whether the file in the editor has a page beside its text. */
+	boolean hasPage() {
+		return paged;
+	}
+
+	void showErrorList() {
+		editorFragment.showErrors();
+	}
+
 	// The text of what is shown now, or the page the eye shows in its
 	// place.
 	private void showEye() {
@@ -2943,11 +2958,21 @@ public final class LibraryScreen implements ShaderScreen {
 		if (writing) {
 			writes = null;
 		}
-		frame.setOpaqueText(!ShaderLanguage.of(name).changesPicture());
-		if ((eye.show(name, hidden) && !writing) != hidden) {
+		ShaderLanguage language = file != null
+				? file.getProject().language(file.getPath())
+				: ShaderLanguage.of(name);
+		// A file said to be Markdown has a page too.
+		boolean paged = Eye.renders(name) || file != null &&
+				file.getProject().chosenLanguage(file.getPath()) ==
+						ShaderLanguage.MARKDOWN;
+		this.paged = paged;
+		frame.setOpaqueText(!(file != null
+				? file.getProject().changesPicture(file.getPath())
+				: language.changesPicture()));
+		if ((eye.show(name, paged, hidden) && !writing) != hidden) {
 			frame.toggleCodeVisibility();
 		}
-		frame.setPage(!Eye.renders(name) ? null : new MarkdownPage(
+		frame.setPage(!paged ? null : new MarkdownPage(
 				file.getProject(), file.getPath(), new MarkdownPage.Host() {
 					@Override
 					public void open(@NonNull ProjectPath path) {

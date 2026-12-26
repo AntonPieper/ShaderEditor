@@ -73,6 +73,10 @@ public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
 		void onShown(@NonNull ProjectFile file);
 
+		// The file in the editor is taken as another language than before.
+		default void onLanguage() {
+		}
+
 		// The file in the editor is about to be left, its project still open.
 		default void onLeaving() {
 		}
@@ -214,6 +218,9 @@ public final class ProjectFileManager {
 	private int adjustAsked;
 	@Nullable
 	private ProjectFile file;
+	// What the editor took the file as when it was last given it.
+	private ShaderLanguage shownAs;
+	private boolean shownWithPicture;
 	// What changed outside the app, once made.
 	@Nullable
 	private View bar;
@@ -579,7 +586,7 @@ public final class ProjectFileManager {
 			quality = file.getQuality();
 		}
 		listener.onShowing();
-		leave(stays);
+		leave(stays, !stays);
 		this.key = key;
 		ProjectFile shown = new ProjectFile(activity, project, path, single,
 				() -> holds.projects().isLibrary(key), listener);
@@ -618,9 +625,36 @@ public final class ProjectFileManager {
 		run();
 	}
 
+	// What the file in the editor is may change with what runs, with the
+	// last build, with a rename, or because it was said.
+	private void recolor() {
+		ProjectFile shown = file;
+		if (shown == null) {
+			return;
+		}
+		OpenProject project = shown.getProject();
+		Document document = project.document(shown.getPath());
+		if (document == null) {
+			return;
+		}
+		boolean picture = project.changesPicture(shown.getPath());
+		if (project.language(shown.getPath()) != shownAs) {
+			endTuning(true);
+			shownAs = project.language(shown.getPath());
+			// The text stays shown, with its marks and Find.
+			editor.setSyntax(project.syntax(shown.getPath()));
+		} else if (picture == shownWithPicture) {
+			return;
+		}
+		shownWithPicture = picture;
+		listener.onLanguage();
+	}
+
 	private void showInEditor(@NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Document document,
 			@Nullable int[] scroll) {
+		shownAs = project.language(path);
+		shownWithPicture = project.changesPicture(path);
 		editor.showDocument(document, project.syntax(path),
 				project.scope(path, UniformTable.builtins()), scroll,
 				holds.projects().isLibrary(key) &&
@@ -961,12 +995,13 @@ public final class ProjectFileManager {
 
 	// As another item is shown there.
 	public void leave() {
-		leave(false);
+		leave(false, true);
 	}
 
 	// stays: another file of the same project comes, and what was built of
 	// it is kept.
-	private void leave(boolean stays) {
+	// forGood: not for a screen made again, which shows the file anew.
+	private void leave(boolean stays, boolean forGood) {
 		ProjectFile left = file;
 		if (left == null) {
 			return;
@@ -981,6 +1016,9 @@ public final class ProjectFileManager {
 		if (undecided != null &&
 				runsTapped(left.getProject(), deciding, true)) {
 			listener.onTapLeft(left, undecided.text());
+		}
+		if (forGood) {
+			left.getProject().leftEditor();
 		}
 		file = null;
 		deciding = null;
@@ -1097,7 +1135,7 @@ public final class ProjectFileManager {
 	}
 
 	public void destroy() {
-		leave();
+		leave(false, false);
 		tuner.destroy();
 		tuning.shutdown();
 		memory.close();
@@ -1274,6 +1312,7 @@ public final class ProjectFileManager {
 			session.projectChanged();
 		}
 		follow();
+		recolor();
 		decide();
 		look();
 		// Another file was chosen or found to run, or a rename made the last
@@ -1483,14 +1522,6 @@ public final class ProjectFileManager {
 			file = new ProjectFile(activity, project, now, shown.isSingle(),
 					() -> holds.projects().isLibrary(key), listener);
 			file.setQuality(shown.getQuality());
-			Document document = project.document(now);
-			if (document != null && ShaderLanguage.of(now.toString()) !=
-					ShaderLanguage.of(shown.getPath().toString())) {
-				// Its ending says how it is coloured and whether it wraps.
-				endTuning(true);
-				showInEditor(project, now, document,
-						editor.getDocumentState());
-			}
 			noteOpen();
 			// A file moved to or from the library's root.
 			onLibrary();
@@ -1526,10 +1557,12 @@ public final class ProjectFileManager {
 		}
 		OpenProject project = tapped.getProject();
 		// A text is known not to run before its build is.
-		OpenProject.Runs runs = ShaderLanguage.of(deciding.toString()) ==
-				ShaderLanguage.GLSL
-				? project.runs(deciding)
-				: OpenProject.Runs.NO;
+		OpenProject.Runs runs = switch (ShaderLanguage.tapRule(
+				deciding.getFileName())) {
+			case RUNS -> OpenProject.Runs.YES;
+			case OPENS -> OpenProject.Runs.NO;
+			case BY_MAIN -> project.runs(deciding);
+		};
 		if (runs == OpenProject.Runs.UNKNOWN) {
 			return;
 		}

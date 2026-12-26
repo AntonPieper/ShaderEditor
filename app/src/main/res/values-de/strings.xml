@@ -515,6 +515,9 @@
 	<string name="nav_name_vertex_left">%s gehört dann nicht mehr dazu</string>
 	<string name="nav_cannot_create">%1$s lässt sich nicht erstellen: %2$s</string>
 	<string name="nav_cannot_change_folder">In diesem Ordner lässt sich nichts erstellen</string>
+	<string name="language">Sprache</string>
+	<string name="language_of_file">Sprache: %1$s</string>
+	<string name="language_text">Text</string>
 	<string name="nav_run_this_file">Diese Datei ausführen</string>
 	<string name="nav_new_file_here">Neue Datei hier</string>
 	<string name="nav_file_created">%1$s angelegt</string>

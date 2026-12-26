@@ -537,6 +537,9 @@
 	<string name="nav_name_vertex_left">%s больше не будет относиться к этому шейдеру</string>
 	<string name="nav_cannot_create">Не удалось создать %1$s: %2$s</string>
 	<string name="nav_cannot_change_folder">В этой папке ничего нельзя создать</string>
+	<string name="language">Язык</string>
+	<string name="language_of_file">Язык: %1$s</string>
+	<string name="language_text">Текст</string>
 	<string name="nav_run_this_file">Запустить этот файл</string>
 	<string name="nav_new_file_here">Новый файл здесь</string>
 	<string name="nav_file_created">%1$s: файл создан</string>
