@@ -1,0 +1,71 @@
+package de.markusfisch.android.shadereditor.project;
+
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Map;
+
+/**
+ * The versions of the libraries the app brings, each with the files it has
+ * had, by the first 16 digits of their SHA-256: a file of a copy that is none
+ * of them was changed by its user. A change to a file of
+ * assets/libraries adds its hash, in a new version where the code changed
+ * (BundledVersionsTest asks for it).
+ */
+public final class BundledVersions {
+	private static final String MIT = "f97454014f68b14a ";
+
+	// By name: the hashes of version 1, of version 2 and so on.
+	private static final Map<String, String[]> SHIPPED = Map.of(
+			"color", new String[]{MIT + "edaa609d8836fb35 fbf757ec1df10eb5"},
+			"digits", new String[]{MIT + "9797abf5890df32a 3f6b826287f63105"},
+			"drag", new String[]{MIT + "a130c1d26fcfd950 5764d69ba9630be1 " +
+					"5b3c888a604698d7"},
+			"glow", new String[]{MIT + "8cc673c499af0ffe cae79246b54930c9"},
+			"march", new String[]{MIT + "95d60b9b39254c2d"},
+			"noise", new String[]{MIT + "92afb047c57c56d6 825b6da5c74c771e",
+					MIT + "0f84f3432a2f7cde"},
+			"pack", new String[]{MIT + "b18c7c1ed86956ed ed11f5b775a8f104"},
+			"sdf", new String[]{MIT + "dc21075405851dd0 9b7ede04ce0cab56"},
+			// Its licence names the font's too.
+			"text", new String[]{"133615f6ea4c2dbb 0580f0ca0c23d659 " +
+					"cb81de90909aa222 b15fa73288c3058c"});
+
+	private BundledVersions() {
+	}
+
+	/** The version the app brings of the library name. */
+	public static int version(String name) {
+		String[] versions = SHIPPED.get(name);
+		return versions != null ? versions.length : 1;
+	}
+
+	/** Whether name has had a file of these bytes in any version. */
+	static boolean shipped(String name, byte[] content) {
+		String[] versions = SHIPPED.get(name);
+		return versions != null &&
+				String.join(" ", versions).contains(hash(content));
+	}
+
+	// Whether the version the app brings has a file of these bytes.
+	static boolean current(String name, byte[] content) {
+		String[] versions = SHIPPED.get(name);
+		return versions != null &&
+				versions[versions.length - 1].contains(hash(content));
+	}
+
+	static String hash(byte[] content) {
+		try {
+			StringBuilder hex = new StringBuilder();
+			byte[] digest = MessageDigest.getInstance("SHA-256")
+					.digest(content);
+			for (int i = 0; i < 8; ++i) {
+				hex.append(Character.forDigit((digest[i] >> 4) & 15, 16))
+						.append(Character.forDigit(digest[i] & 15, 16));
+			}
+			return hex.toString();
+		} catch (NoSuchAlgorithmException e) {
+			// Every Android has it.
+			throw new AssertionError(e);
+		}
+	}
+}
