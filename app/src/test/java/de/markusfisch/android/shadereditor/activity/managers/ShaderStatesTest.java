@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -365,6 +366,37 @@ public class ShaderStatesTest {
 				find(file, found);
 			}
 		}
+	}
+
+	@Test
+	public void theUndoOfABegunStateLeavesTheScreenWithIt() throws Exception {
+		start(KEEPS);
+		world.states().restarted(true);
+		world.work();
+		assertTrue(offers());
+		show();
+		press(0);
+		assertFalse(offers());
+	}
+
+	@Test
+	public void theUndoOfAnOpenedFileLeavesTheScreenWithItsState() throws Exception {
+		start(KEEPS);
+		world.write("Pond/Pond 1.state", States.file(5, POND.toString()));
+		world.opening().open(ProjectPath.of("Pond/Pond 1.state"));
+		world.view.gives(States.of(66));
+		world.work();
+		world.view.started.get(0).onStarted(null);
+		world.work();
+		assertTrue(offers());
+		show();
+		press(0);
+		assertFalse(offers());
+	}
+
+	private boolean offers() {
+		Snackbar said = StateWorld.field(world.states(), "said");
+		return said != null && said.isShownOrQueued();
 	}
 
 	private void start(String text) throws IOException {

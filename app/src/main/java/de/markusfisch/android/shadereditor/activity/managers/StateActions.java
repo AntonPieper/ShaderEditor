@@ -588,9 +588,9 @@ public final class StateActions {
 		opening.forgetUndo();
 		if (model.answer != null && model.answer.action() == R.string.undo) {
 			model.answer = null;
-		}
-		if (said != null && action() == R.string.undo) {
-			said.dismiss();
+			if (said != null) {
+				said.dismiss();
+			}
 		}
 	}
 
