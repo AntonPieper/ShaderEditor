@@ -111,6 +111,8 @@ public class AddressTest {
 		assertEquals("", Address.toSave(hex + "@codeberg.org"));
 		assertEquals("host.org:3000/a",
 				Address.takeOut(hex + "@host.org:3000/a").text());
+		assertEquals("h.org:3000/a", Address.takeOut(
+				"ghp_0123456789abcdefghij@h.org:3000/a").text());
 		assertEquals("host.org/a?token=ab", Address.takeOutTyped(
 				"host.org/a?token=ab").text());
 		assertEquals("host.org/a", Address.takeOut(

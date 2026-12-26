@@ -52,7 +52,8 @@ public record Address(String url, String host, String path,
 	// A token where ssh takes its user, which is git.
 	private static final Pattern SSH_USER = Pattern.compile(
 			"(?i)^\\s*(?:ssh://(?=" + MARKED + ")|(?=" + MARKED +
-					"[^/\\s@:]*@[^/:\\s]+:))([^/\\s@:]*)@");
+					"[^/\\s@:]*@[^/:\\s]+:(?!\\d+/)))" +
+					"([^/\\s@:]*)@");
 	private static final Pattern IN_QUERY = Pattern.compile(
 			"(?i)[?&#](?:[a-z]+_)?token=([^&#\\s]*)");
 	// Where a token is taken for one that stands alone, not a name.

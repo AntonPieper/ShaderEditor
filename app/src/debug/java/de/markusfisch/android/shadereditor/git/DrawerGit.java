@@ -179,7 +179,6 @@ final class DrawerGit implements GitDrawer {
 	void show() {
 		if (screen == this && !activity.isFinishing() &&
 				!activity.isDestroyed()) {
-			access.show();
 			clone.showClone();
 			commit.show();
 			// The lines over the commits.
@@ -187,6 +186,8 @@ final class DrawerGit implements GitDrawer {
 			diff.show();
 			merge.show();
 			pull.show();
+			// Last: a question lies over every page and sheet.
+			access.show();
 		}
 	}
 
