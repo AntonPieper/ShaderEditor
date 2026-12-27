@@ -427,6 +427,23 @@ public class LibraryUpdateCutTest {
 		}
 	}
 
+	@Test
+	public void aMergeThatHoldsMoreThanIsReadIsRefused() throws Exception {
+		open("drag", 1);
+		int most = ZipProjectFiles.LIMITS.entries();
+		for (int i = all().size(); i < most; ++i) {
+			write(copy() + "/mine" + i + ".glsl", "float mine" + i + ";\n");
+		}
+		Map<String, String> before = all();
+		try {
+			compare(texts());
+			fail("not refused");
+		} catch (LibraryAdding.Refused e) {
+			assertEquals(Said.Kind.TOO_MANY_FILES, e.said().kind());
+		}
+		assertEquals(before, all());
+	}
+
 	private LibraryCalls.Calls merged(String was, String is)
 			throws Exception {
 		root = new File(folder.newFolder(), "project");

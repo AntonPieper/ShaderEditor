@@ -478,7 +478,8 @@ final class UpdatingLibrary {
 				gone[0] = e.path;
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
-				return refused(e.getMessage());
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						e.said());
 			} catch (OutOfMemoryError e) {
 				return refused(ProjectFiles.NO_MEMORY.english());
 			}

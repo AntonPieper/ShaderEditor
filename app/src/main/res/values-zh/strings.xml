@@ -1375,6 +1375,7 @@
 	<string name="said_not_open_folder">文件夹未打开</string>
 	<string name="said_no_files_to_send">文件夹中没有可发送的文件</string>
 	<string name="said_was_closed">%1$s 已关闭</string>
+	<string name="said_too_many_files">其中的文件将超过 %1$s 个；请把你自己的文件移出 lib/%2$s</string>
 	<string name="said_changed_since">%1$s 在此期间被修改过；请重新比较</string>
 	<string name="said_changed_elsewhere">%1$s 在别处也被修改了；请打开它并选择保留哪一份</string>
 	<string name="said_too_large">它太大了</string>

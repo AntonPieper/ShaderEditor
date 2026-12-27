@@ -219,6 +219,8 @@ public record Said(Kind kind, List<Object> values) {
 		NO_FILES_TO_SEND("the folder holds no files to send"),
 		WAS_CLOSED("%1$s was closed"),
 		// Why a library was not updated after its sheet was shown.
+		TOO_MANY_FILES("it would hold more than %1$s files; move files of " +
+				"your own out of lib/%2$s"),
 		CHANGED_SINCE("%1$s was changed since; compare again"),
 		CHANGED_ELSEWHERE("%1$s was changed elsewhere too; open it and " +
 				"choose which stays"),

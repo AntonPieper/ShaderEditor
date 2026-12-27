@@ -412,6 +412,7 @@ public final class LibraryUpdate {
 				bundled ? version : 0, base, made, base != null
 						? of + " " + library.value() : unknown ? "" : END, old,
 				was.equals(library.value()));
+		room(files, copy, mine.files().keySet(), take);
 		Compared compared = new Compared(copy, from, manifest, take,
 				new Side(copy, null), was, library.value(),
 				bundled ? yours(take, copy, library.name(), version)
@@ -422,6 +423,34 @@ public final class LibraryUpdate {
 			unmark(stored, copy);
 		}
 		return compared;
+	}
+
+	// A merge keeps the user's files beside the new ones: nothing is written
+	// where the next look could not read them all.
+	private static void room(ProjectStore files, ProjectPath copy,
+			Set<String> there, Side take) throws LibraryAdding.Refused {
+		Set<ProjectPath> then = new HashSet<>();
+		for (String file : there) {
+			then.add(below(copy, file));
+		}
+		for (ProjectPath own : List.of(below(copy, "main.frag"), below(copy,
+				ProjectManifest.FILE.toString()))) {
+			if (files.exists(own)) {
+				then.add(own);
+			}
+		}
+		for (Map.Entry<ProjectPath, byte[]> file : take.written().entrySet()) {
+			if (file.getValue() == null) {
+				then.remove(file.getKey());
+			} else if (file.getKey().toString().startsWith(copy + "/")) {
+				then.add(file.getKey());
+			}
+		}
+		if (then.size() > ZipProjectFiles.LIMITS.entries()) {
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.TOO_MANY_FILES,
+					String.valueOf(ZipProjectFiles.LIMITS.entries()),
+					copy.getFileName()));
+		}
 	}
 
 	// The files of copy that are not those of base: what its user wrote.

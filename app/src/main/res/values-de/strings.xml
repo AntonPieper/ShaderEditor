@@ -1431,6 +1431,7 @@
 	<string name="said_not_open_folder">der Ordner ist nicht geöffnet</string>
 	<string name="said_no_files_to_send">im Ordner ist keine Datei zum Senden</string>
 	<string name="said_was_closed">%1$s wurde geschlossen</string>
+	<string name="said_too_many_files">es hätte mehr als %1$s Dateien; verschiebe eigene Dateien aus lib/%2$s</string>
 	<string name="said_changed_since">%1$s wurde inzwischen geändert; vergleiche erneut</string>
 	<string name="said_changed_elsewhere">%1$s wurde auch anderswo geändert; öffne die Datei und wähle, was bleibt</string>
 	<string name="said_too_large">sie ist zu groß</string>
