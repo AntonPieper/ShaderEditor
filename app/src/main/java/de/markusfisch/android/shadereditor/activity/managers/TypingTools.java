@@ -27,9 +27,7 @@ import de.markusfisch.android.shadereditor.R;
 
 /**
  * What the row at the keyboard has besides what is typed: Undo and a list
- * before it, Redo and the way to the picture behind it. Undo and Redo keep
- * their places, greyed where they would do nothing (KeysRow shows Redo, by
- * the width alone). Without a keyboard on
+ * before it, Redo and the way to the picture behind it. Without a keyboard on
  * the screen the things of the list stand in the row by name.
  */
 final class TypingTools {
@@ -39,6 +37,8 @@ final class TypingTools {
 	private final View divider;
 	private final View redo;
 	private final View end;
+	// The last tap on Redo was its last for now: it stays, greyed.
+	private boolean redone;
 	private final View named;
 	private final ViewGroup namedRow;
 	private final View code;
@@ -86,6 +86,7 @@ final class TypingTools {
 		});
 		redo.setOnClickListener(v -> {
 			edits.onRedo();
+			redone = true;
 			showEdits();
 		});
 	}
@@ -115,10 +116,17 @@ final class TypingTools {
 		showEdits();
 	}
 
+	/** Take that the text is another, by an edit or of another file. */
+	void textChanged() {
+		redone = false;
+		showEdits();
+	}
+
 	/** Show which of Undo and Redo do something now. */
 	void showEdits() {
 		if (edits != null) {
 			undo.setEnabled(edits.canUndo());
+			set(redo, edits.canRedo() || redone);
 			redo.setEnabled(edits.canRedo());
 		}
 	}
