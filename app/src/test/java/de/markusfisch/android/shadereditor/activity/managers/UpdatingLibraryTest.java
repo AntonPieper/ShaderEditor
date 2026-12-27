@@ -545,7 +545,7 @@ public class UpdatingLibraryTest {
 		}
 		String value = id + "@" + version;
 		return new PublishedLibrary(new Index.Library(id, name, "mira",
-				"MIT", version, null, Map.of(), false, null, Map.of()), version <= 3 && !half
+				"MIT", version, null, Map.of(), false, null, Map.of(), List.of()), version <= 3 && !half
 				? null
 				: new LibraryAdding.Source(zip, ProjectPath.of(name), name,
 				value, false, Set.of()));
@@ -610,6 +610,21 @@ public class UpdatingLibraryTest {
 		run();
 		assertEquals("float mine;\n\n\n\nfloat c;\n",
 				disk.stored(file.toString()));
+	}
+
+	// The manifest names a library of somebody else by the time the site
+	// answers.
+	@Test
+	public void anAnswerForAnotherLibraryChangesNothing() throws Exception {
+		publish("mira/glow", 5, "glow.glsl", OLD);
+		updating.compare("key", copy, asker);
+		run(true);
+		String other = MANIFEST.replace("../glow", "zoe/glow@3");
+		disk.write(manifest.toString(), other);
+		waits.run();
+		run();
+		assertEquals(List.of("cannot compare glow"), told);
+		assertEquals(other, disk.stored(manifest.toString()));
 	}
 
 	@Test

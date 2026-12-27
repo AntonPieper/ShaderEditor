@@ -213,7 +213,8 @@ public class SiteLibraryTest {
 		// Before it was renamed, the library had another folder.
 		SiteLibrary one = old("hiss", 1, "1");
 		SiteLibrary two = old("noise", 2, "2");
-		SiteLibrary now = kept(one, two);
+		SiteLibrary now = publish(new SiteLibrary("tim/noise", 3, Map.of(),
+				"noise.glsl", "3").keeping(one, two).renamedFrom("tim/hiss"));
 		Answer answer = update(1, 0);
 		assertEquals("1", read(answer.library().base(), "noise.glsl"));
 		assertEquals("tim/noise@1", answer.library().base().value());
@@ -240,6 +241,64 @@ public class SiteLibraryTest {
 		server.on("/a.test/" + gone.zip, e ->
 				TestServer.reply(e, 404, new byte[0]));
 		assertNull(update(1, 0).library().base());
+	}
+
+	private SiteLibrary needing(int version, String id) throws IOException {
+		Map<String, String> needs = Map.of("clouds", id + "@1");
+		return new SiteLibrary("tim/noise", version, needs,
+				"noise.glsl", "#include <clouds/clouds.glsl>\n",
+				"shader-project.json", "{\"libraries\": {\"clouds\": \"" +
+				id + "@1\"}}");
+	}
+
+	// The site's file says what the newest needs, the ZIP what this one does.
+	@Test
+	public void anUpdateThatGoesOnBringsWhatThatVersionNeeds()
+			throws Exception {
+		publish(new SiteLibrary("mira/clouds", 1, Map.of(), "clouds.glsl",
+				"mira"));
+		publish(new SiteLibrary("zoe/clouds", 1, Map.of(), "clouds.glsl",
+				"zoe"));
+		publish(needing(3, "zoe/clouds").keeping(old("noise", 1, "1"),
+				needing(2, "mira/clouds")));
+		LibraryAdding.Source source = update(1, 2).library().source();
+		assertEquals("tim/noise@2", source.value());
+		assertEquals("mira", read(source, "lib/clouds/clouds.glsl"));
+		kept(old("noise", 1, "1"), needing(2, "mira/clouds"));
+		clock.addAndGet(Shelf.FRESH_MS);
+		source = update(1, 2).library().source();
+		assertEquals("mira", read(source, "lib/clouds/clouds.glsl"));
+	}
+
+	@Test
+	public void oneThatNeedsWhatIsGoneIsPassedOver() throws Exception {
+		kept(old("noise", 1, "1"), needing(2, "mira/clouds"));
+		Answer answer = update(1, 2);
+		assertEquals("tim/noise@3", answer.library().source().value());
+		assertEquals("tim/noise@1", answer.library().base().value());
+	}
+
+	@Test
+	public void anotherLibraryIsNeitherTheOneNorItsBase() throws Exception {
+		kept(new SiteLibrary("eve/light", 1, Map.of(), "noise.glsl", "1"));
+		assertNull(update(1, 0).library().base());
+		SiteLibrary other = publish(new SiteLibrary("zoe/noise", 3, Map.of(),
+				"noise.glsl", "3"));
+		server.on("/a.test/library/tim/noise.json", e ->
+				TestServer.reply(e, 200, other.files.get(other.file)));
+		clock.addAndGet(Shelf.FRESH_MS);
+		assertEquals(Site.Failure.Why.UNREADABLE,
+				update(1, 0).failure().why());
+	}
+
+	@Test
+	public void aBaseThatNoAppCanReadIsNone() throws Exception {
+		kept(new SiteLibrary("noise", "tim/noise", 1, Map.of(),
+				"noise.glsl", "1", "../other.glsl", "1"));
+		Answer answer = update(1, 0);
+		assertNull(answer.failure());
+		assertNull(answer.library().base());
+		assertNotNull(answer.library().source());
 	}
 
 	@Test

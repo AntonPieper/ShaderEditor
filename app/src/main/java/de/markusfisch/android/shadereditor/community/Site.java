@@ -30,6 +30,8 @@ import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLException;
 
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 
@@ -507,20 +509,28 @@ public final class Site {
 				!name.equals(id.substring(id.indexOf('/') + 1)))) {
 			return new PublishedLibrary(library, null);
 		}
-		if (to > 0 && to < library.version() &&
-				library.versions().containsKey(to)) {
-			Index.Library older = library.at(to, library.versions().get(to));
+		Index.Zip zip = to < library.version() ? library.versions().get(to)
+				: null;
+		if (zip != null) {
 			try {
-				// One from before a rename holds the old folder: a base only.
-				libraryZip(older, ZIP_LIMIT, abort);
-				library = older;
+				return whole(library.at(to, zip), true, from, ask, abort);
 			} catch (Failure e) {
+				// It has the folder of before a rename, or needs what the
+				// site has no more: that update cannot go on.
 				if (e.why != Failure.Why.UNUSABLE &&
 						!(ask && e.isMissing())) {
 					throw e;
 				}
 			}
 		}
+		return whole(library, false, from, ask, abort);
+	}
+
+	// The library with all it needs, and the version from. older: it is not
+	// the newest, of which alone the site's file says what it needs.
+	private PublishedLibrary whole(Index.Library library, boolean older,
+			int from, boolean ask, Flight abort) throws Failure {
+		String name = library.name();
 		Map<String, Index.Library> all = new LinkedHashMap<>();
 		Map<String, ZipProjectFiles> parts = new HashMap<>();
 		// The folders in lib/, of which two that differ in case are one.
@@ -541,7 +551,9 @@ public final class Site {
 			if (i > 0) {
 				all.put(folder, one);
 			}
-			for (Map.Entry<String, String> need : one.needs().entrySet()) {
+			Map<String, String> needs = older && i == 0
+					? needsOf(part, name) : one.needs();
+			for (Map.Entry<String, String> need : needs.entrySet()) {
 				String key = need.getKey().toLowerCase(Locale.ROOT);
 				String has = ids.get(key);
 				if (need.getValue().equals(has)) {
@@ -584,8 +596,35 @@ public final class Site {
 				baseOf(library, source, from, ask, abort));
 	}
 
+	// What the manifest in the ZIP of the library name says it needs.
+	private static Map<String, String> needsOf(ZipProjectFiles files,
+			String name) throws Failure {
+		Map<String, String> needs = new LinkedHashMap<>();
+		if (!(files.read(ProjectPath.of(name + "/" + ProjectManifest.FILE))
+				instanceof ProjectFiles.Content content)) {
+			return needs;
+		}
+		ProjectManifest manifest = ProjectManifest.parse(new String(
+				content.bytes(), StandardCharsets.UTF_8)).value();
+		if (manifest == null) {
+			throw new Failure(Failure.Why.UNUSABLE,
+					"its manifest cannot be read", null);
+		}
+		for (Map.Entry<String, String> need :
+				manifest.libraries().entrySet()) {
+			String value = need.getValue();
+			if (value.startsWith("../")) {
+				throw new Failure(Failure.Why.UNUSABLE, "it needs " + value +
+						", which is not in Community", null);
+			}
+			needs.put(need.getKey(),
+					value.substring(0, value.lastIndexOf('@')));
+		}
+		return needs;
+	}
+
 	// The library as it was in version, in a folder of its name; null where
-	// the site has it no more. One ZIP at a time.
+	// the site has none to read. One ZIP at a time.
 	private LibraryAdding.Source baseOf(Index.Library library,
 			LibraryAdding.Source source, int version, boolean ask,
 			Flight abort) throws Failure {
@@ -600,16 +639,18 @@ public final class Site {
 		try {
 			files = zipOf(zip, ZIP_LIMIT, abort);
 		} catch (Failure e) {
-			// Gone from the site, though its own file still names it.
-			if (ask && e.isMissing()) {
+			// Gone from the site, though its own file still names it, or one
+			// that never can be read.
+			if (ask && e.isMissing() || e.why == Failure.Why.UNUSABLE) {
 				return null;
 			}
 			throw e;
 		}
 		String folder = files.folder();
-		if (folder == null) {
-			throw new Failure(Failure.Why.UNUSABLE, "the ZIP of version " +
-					version + " is not one folder", null);
+		// A renamed one has the folder of then; any other is not of it.
+		if (folder == null || !folder.equals(library.name()) &&
+				!library.hadName(folder)) {
+			return null;
 		}
 		String name = library.name();
 		return new LibraryAdding.Source(ZipProjectFiles.library(name,
@@ -627,6 +668,7 @@ public final class Site {
 	private Index.Library published(String id, boolean ask, Flight abort)
 			throws Failure {
 		try {
+			String now = id;
 			String text = asked(libraryFile(id), ask, abort);
 			if (text == null) {
 				String moves = asked("moved-ids.json", true, abort);
@@ -634,8 +676,17 @@ public final class Site {
 						: Index.movedIds(moves).get(id);
 				text = to == null || to.indexOf('/') < 0 ? null
 						: asked(libraryFile(to), ask, abort);
+				now = to;
 			}
-			return text == null ? null : Index.library(text, root);
+			if (text == null) {
+				return null;
+			}
+			Index.Library library = Index.library(text, root);
+			if (!library.id().equals(now)) {
+				throw new Failure(Failure.Why.UNREADABLE, "the file of " + now +
+						" says " + library.id(), null);
+			}
+			return library;
 		} catch (Index.Unreadable e) {
 			throw Failure.unreadable(e);
 		}

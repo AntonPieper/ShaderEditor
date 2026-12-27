@@ -47,6 +47,7 @@ public class LibraryUpdateCommunityTest {
 		Map<String, String> files = new TreeMap<>();
 		files.put("glow.glsl", number == 1 ? ONE : number == 2 ? TWO : THREE);
 		files.put("LICENSE", "MIT\n");
+		files.put("same.glsl", "float same;\n");
 		if (number > 1) {
 			files.put("more.glsl", "float more" + number + ";\n");
 		}
@@ -120,7 +121,7 @@ public class LibraryUpdateCommunityTest {
 		}
 		int to = published.to > 0 ? published.to : newest;
 		return LibraryUpdate.comparePublished(files(), texts,
-				ProjectPath.of(COPY), site(to), gone ? null
+				ProjectPath.of(COPY), published.value, site(to), gone ? null
 						: site(published.base), null, 9_000_000_000_000L,
 				"%s old");
 	}
@@ -235,10 +236,117 @@ public class LibraryUpdateCommunityTest {
 		} catch (Killed e) {
 			OpenProject.FolderTexts texts = texts();
 			LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(
-					files(), texts, ProjectPath.of(COPY), site(3), site(1),
-					null, 0, "%s old");
+					files(), texts, ProjectPath.of(COPY), "mira/glow@1",
+					site(3), site(1), null, 0, "%s old");
 			assertTrue(compared.unknown());
 			assertNull(compared.take().lost());
 		}
+	}
+
+	// What is missing in it is not what the user deleted.
+	@Test
+	public void anEmptyCopyThatWasCutOffStillTakesAll() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			open();
+			for (File file : new File(root, COPY).listFiles()) {
+				assertTrue(file.delete());
+			}
+			try {
+				LibraryUpdate.apply(dying(n), compare(3, false).take(), false);
+				killed = false;
+			} catch (Killed e) {
+				LibraryUpdate.apply(files(), compare(3, false).take(), false);
+			}
+			assertEquals("after " + n, version(3), all());
+		}
+	}
+
+	// Files of several versions are never merged, though the site has the
+	// version the manifest names.
+	@Test
+	public void aReplacementThatWasCutOffIsNotMergedLater() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			open();
+			try {
+				LibraryUpdate.apply(dying(n), compare(2, true).take(), false);
+				killed = false;
+			} catch (Killed e) {
+				// The next look finds the version again.
+			}
+			LibraryUpdate.Compared compared = compare(3, false);
+			assertEquals("after " + n, n > 0, compared.unknown());
+			if (n > 0) {
+				assertNull(compared.take().lost());
+				LibraryUpdate.apply(files(), compared.take(), false);
+				assertEquals("after " + n, version(3), all());
+				manifest(3);
+				// Killed before the mark went: all was done.
+				assertEquals(false, compare(3, false).unknown());
+			}
+		}
+	}
+
+	// As an app of before there was a merge left it.
+	@Test
+	public void theMarkOfAnOlderAppIsOneOfAReplacement() throws Exception {
+		open();
+		write(COPY + "/.updating", "mira/glow@2");
+		assertTrue(compare(3, false).unknown());
+	}
+
+	// Killed once the manifest was stored, before the mark went.
+	@Test
+	public void theMarkOfADoneUpdateHidesNothingOfTheNext() throws Exception {
+		open();
+		LibraryUpdate.apply(files(), compare(2, false).take(), false);
+		manifest(2);
+		LibraryUpdate.Compared compared = compare(3, false);
+		assertEquals(Set.of("glow.glsl", "mine.glsl"), compared.yours());
+		assertEquals(LibraryUpdate.State.MERGED,
+				compared.take().files().get("glow.glsl"));
+	}
+
+	// What was typed into an empty copy that was cut off is the user's.
+	@Test
+	public void whatIsWrittenAfterTheCutCountsAsTheUsers() throws Exception {
+		open();
+		for (File file : new File(root, COPY).listFiles()) {
+			assertTrue(file.delete());
+		}
+		try {
+			LibraryUpdate.apply(dying(3), compare(2, false).take(), false);
+			throw new AssertionError("not killed");
+		} catch (Killed e) {
+			write(COPY + "/glow.glsl", "float mine;\n");
+			assertEquals(Set.of("glow.glsl"), compare(2, false).yours());
+		}
+	}
+
+	// It needs a library whose folder has the name the old files would get.
+	@Test
+	public void whatComesAlongIsNotWrittenOverTheKeptFiles() throws Exception {
+		open();
+		String need = "glow old";
+		SiteLibrary glow = new SiteLibrary("mira/glow", 2, Map.of(),
+				"glow.glsl", ONE.replace("1.0", "7.0"));
+		SiteLibrary helper = new SiteLibrary("tim/helper", 1, Map.of(),
+				"glow.glsl", "float helper;\n");
+		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
+				texts(), ProjectPath.of(COPY), "mira/glow@1",
+				new LibraryAdding.Source(ZipProjectFiles.library("glow",
+						Map.of(need, "tim/helper@1"), Map.of(
+								"glow", ZipProjectFiles.of(
+										glow.files.get(glow.zip)),
+								need, ZipProjectFiles.of(
+										helper.files.get(helper.zip)))),
+						ProjectPath.of("glow"), "glow", "mira/glow@2", false,
+						Set.of()), site(1), null, 0, "%s old").take();
+		assertEquals(Set.of("glow.glsl"), take.lost());
+		LibraryUpdate.apply(files(), take, true);
+		assertEquals(ONE.replace("1.0", "1.5"), new String(
+				Files.readAllBytes(new File(root, take.keep() + "/glow.glsl")
+						.toPath()), StandardCharsets.UTF_8));
 	}
 }

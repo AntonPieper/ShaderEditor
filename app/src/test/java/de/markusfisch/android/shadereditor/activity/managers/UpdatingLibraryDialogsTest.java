@@ -223,7 +223,7 @@ public class UpdatingLibraryDialogsTest {
 		assertTrue(ticked(published("mira/glow@2", Set.of())));
 		assertTrue(((TextView) dialog().findViewById(R.id.library_from))
 				.getText().toString().contains(
-						"Community no longer has version 2"));
+						"What you changed since version 2"));
 		// With what the site kept of it, the copy is known to be untouched.
 		LibraryUpdate.Compared known = published("mira/glow@2", Set.of());
 		assertFalse(ticked(new LibraryUpdate.Compared(known.copy(),

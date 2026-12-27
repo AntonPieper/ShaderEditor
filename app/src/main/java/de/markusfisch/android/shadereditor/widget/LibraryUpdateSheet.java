@@ -88,7 +88,7 @@ public final class LibraryUpdateSheet {
 							LibraryAdding.version(published)));
 			if (compared.unknown()) {
 				from.append("\n" + context.getString(
-						R.string.library_base_gone,
+						R.string.library_base_unknown,
 						LibraryAdding.version(compared.was())));
 			}
 			// What a user of drag@1 need not write any more.
@@ -104,8 +104,9 @@ public final class LibraryUpdateSheet {
 		}
 		view.findViewById(R.id.library_cut).setVisibility(compared.cut()
 				? View.VISIBLE : View.GONE);
-		// Nothing is lost where the user changed nothing. Worked out anew when the sheet comes back, but for what
-		// the person set: the tag says they did.
+		// Nothing is lost where the user changed nothing. Worked out anew when
+		// the sheet comes back, but for what the person set: the tag says they
+		// did.
 		String was = compared.was();
 		MaterialCheckBox keep = view.findViewById(R.id.library_keep);
 		keep.setSaveEnabled(false);

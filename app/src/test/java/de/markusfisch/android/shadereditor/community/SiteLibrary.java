@@ -79,6 +79,14 @@ public final class SiteLibrary {
 		return this;
 	}
 
+	/** Its own file says it had the id was before. */
+	SiteLibrary renamedFrom(String was) {
+		files.put(file, new String(files.get(file), StandardCharsets.UTF_8)
+				.replace("\"was\":[]", "\"was\":[\"" + was + "\"]")
+				.getBytes(StandardCharsets.UTF_8));
+		return this;
+	}
+
 	private static String sha256(byte[] bytes) {
 		try {
 			StringBuilder hex = new StringBuilder();

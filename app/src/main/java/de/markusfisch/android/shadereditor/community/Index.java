@@ -99,15 +99,27 @@ public final class Index {
 	 * library/&lt;author&gt;/&lt;name&gt;.json; needs: the id of each library it
 	 * needs, by the folder it has in lib/; demo: whether its main.frag
 	 * passed the site's checks, and picture is the square one of it, or null.
-	 * versions: the ZIPs of older versions the site still has, by number.
+	 * versions: the ZIPs of older versions the site still has, by number;
+	 * was: the ids it had before.
 	 */
 	public record Library(String id, String name, String author,
 			String licence, int version, Zip zip, Map<String, String> needs,
-			boolean demo, String picture, Map<Integer, Zip> versions) {
+			boolean demo, String picture, Map<Integer, Zip> versions,
+			List<String> was) {
 		/** The same as it was in version, of which zip is the ZIP. */
 		Library at(int version, Zip zip) {
 			return new Library(id, name, author, licence, version, zip, needs,
-					demo, picture, versions);
+					demo, picture, versions, was);
+		}
+
+		/** Whether its folder was name before it was renamed. */
+		boolean hadName(String name) {
+			for (String id : was) {
+				if (id.endsWith("/" + name)) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/** What a manifest says of it. */
@@ -236,7 +248,8 @@ public final class Index {
 				clean(text(entry.get("author")), NAME),
 				clean(text(entry.get("licence")), NAME), version, zip, needs,
 				(name + "/main.frag").equals(text(entry.get("demo"))),
-				inside(site, address(entry.get("square"))), versions);
+				inside(site, address(entry.get("square"))), versions,
+				was(entry));
 	}
 
 	// An id whose two parts can be names of folders, or null.
