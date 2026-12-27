@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -37,8 +38,8 @@ public final class Holdings {
 	}
 
 	private final Map<String, Held> held = new HashMap<>();
-	// The main shaders of folders tapped before they were read.
-	private final Map<String, String> mains = new HashMap<>();
+	// The main shaders of folders listed or tapped, null for none.
+	final Map<String, String> mains = new HashMap<>();
 	// My shaders by when they were changed: the reading that stands, and
 	// the last one, which stands from the next settle. And the pictures
 	// kept of the first of them, and how many of them are shown.
@@ -92,7 +93,19 @@ public final class Holdings {
 		held.putAll(read);
 	}
 
-	/** Takes main, the main shader of the folder at path, not read yet. */
+	/** The main shader of the folder at path as it was listed, or null. */
+	public String main(String path) {
+		return mains.get(path);
+	}
+
+	/** Those of all folders that have one and were listed, by path. */
+	public Map<String, String> mains() {
+		Map<String, String> known = new HashMap<>(mains);
+		known.values().removeAll(Collections.singleton(null));
+		return known;
+	}
+
+	/** Takes main, the main shader of the folder at path, or null. */
 	public void putMain(String path, String main) {
 		mains.put(path, main);
 	}

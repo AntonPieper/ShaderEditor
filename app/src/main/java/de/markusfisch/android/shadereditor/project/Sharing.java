@@ -26,12 +26,19 @@ import java.util.TreeMap;
  * @param files   by path, in their order
  * @param missing the paths of those that do not go along: absent,
  *                unreadable or too large, or with a dot name
+ * @param naming  where entry reads nothing, the manifests that name it, by
+ *                their paths: an archive has them, a text cannot
  */
 public record Sharing(ProjectPath entry, Map<String, byte[]> files,
-		List<String> missing) {
+		List<String> missing, Map<String, byte[]> naming) {
 	// A mail app may read what it was given only when the mail is sent.
 	private static final long KEPT_MILLIS = 24 * 60 * 60 * 1000L;
 	private static final String PUT_AWAY = "it was put away";
+
+	Sharing(ProjectPath entry, Map<String, byte[]> files,
+			List<String> missing) {
+		this(entry, files, missing, Map.of());
+	}
 
 	/**
 	 * Of running, null for none, when it is or reads shown, else of shown
@@ -150,6 +157,29 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				walk::exists);
 		ProjectPath project = marker != null
 				? ProjectManifest.beside(marker) : null;
+		// Entry is the main shader of what holds it by the manifests that
+		// name it, but where that is so by its name.
+		Map<String, byte[]> naming = new TreeMap<>();
+		String path = entry.toString();
+		for (int end = walk.noProject() == null ? 0 : path.indexOf('/');
+				end > -1; end = path.indexOf('/', end + 1)) {
+			String folder = path.substring(0, end);
+			OpenProject.Manifest names = path.substring(end > 0 ? end + 1 : 0)
+					.equals(ProjectManifest.MAIN.toString()) ? null
+					: OpenProject.manifest(folder, walk);
+			if (names == null || !entry.equals(names.entry())) {
+				continue;
+			}
+			ProjectPath manifest = ProjectPath.of((end > 0 ? folder + "/"
+					: "") + ProjectManifest.FILE);
+			if (taken.size() > 1) {
+				manifests.add(manifest);
+			} else if (!taken.containsKey(manifest.toString()) &&
+					walk.read(manifest) instanceof
+							ProjectFiles.Content content) {
+				naming.put(manifest.toString(), sent(content.bytes()));
+			}
+		}
 		for (ProjectPath manifest : manifests) {
 			String at = manifest.toString();
 			// entry as this manifest names it, or null where it names none.
@@ -175,7 +205,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 						: ProjectManifest.standIn(manifest, entry));
 			}
 		}
-		return new Sharing(entry, taken, missing);
+		return new Sharing(entry, taken, missing, naming);
 	}
 
 	// The folders in lib/ that hold one of paths and are named by the
@@ -353,6 +383,11 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			LibraryArchive.Names names = new LibraryArchive.Names();
 			List<String> all = new ArrayList<>(files.keySet());
 			all.addAll(more);
+			for (String manifest : naming.keySet()) {
+				if (!more.contains(manifest)) {
+					all.add(manifest);
+				}
+			}
 			// In a ZIP every project lies in a folder; the library's top is
 			// no project.
 			String in = library == null && (all.contains(
@@ -381,7 +416,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				if (kept != 1f) {
 					qualities.put(in + file, kept);
 				}
-				zipped.put(in + file, files.get(file));
+				zipped.put(in + file, files.containsKey(file)
+						? files.get(file) : naming.get(file));
 			}
 			Map<String, KeptStore.Value> pictures =
 					state != null ? add(state, in, zipped) : Map.of();

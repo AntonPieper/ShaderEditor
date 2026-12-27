@@ -331,7 +331,7 @@ public class LibShareTest {
 
 			List<ProjectPath> paths = reads(disk, "main.frag");
 			Map<ProjectPath, ProjectPath> places = library.places(
-					path("main.frag"), paths, "Rain",
+					path("main.frag"), null, paths, "Rain",
 				OwnNumbers.NONE);
 			Library.Copy copy = library.copy(places);
 			Map<ProjectPath, Said> problems = new LinkedHashMap<>();
@@ -412,7 +412,7 @@ public class LibShareTest {
 				temp.newFolder("state"));
 
 		Map<ProjectPath, ProjectPath> places = library.places(
-				path("main.frag"), List.of(path("main.frag"),
+				path("main.frag"), null, List.of(path("main.frag"),
 						path("lib/noise/n.glsl")), "Rain",
 				OwnNumbers.NONE);
 

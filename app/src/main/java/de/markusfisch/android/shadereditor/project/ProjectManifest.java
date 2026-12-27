@@ -319,14 +319,15 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 
 	/**
 	 * The main shader of folder, "" for the root, by the rule of SPEC 1:
-	 * entry, which a valid manifest in it names, else its main.frag; null
-	 * where that file is not there.
+	 * entry, which a valid manifest in it names, else its main.frag, of
+	 * those that are there; or null.
 	 */
 	public static ProjectPath mainShader(String folder, ProjectPath entry,
 			There there) {
-		ProjectPath main = entry != null ? entry
-				: folder.isEmpty() ? MAIN : ProjectPath.of(folder + "/" + MAIN);
-		return there.at(main) ? main : null;
+		ProjectPath main = folder.isEmpty() ? MAIN
+				: ProjectPath.of(folder + "/" + MAIN);
+		return entry != null && !entry.equals(main) && there.at(entry) ? entry
+				: there.at(main) ? main : null;
 	}
 
 	/** The manifest of the folder that marker marks. */

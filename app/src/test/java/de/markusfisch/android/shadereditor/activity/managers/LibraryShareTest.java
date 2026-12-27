@@ -23,6 +23,6 @@ public class LibraryShareTest {
 	}
 
 	private static String name(String path, String root) {
-		return LibraryShare.name(ProjectPath.parse(path).value(), root);
+		return LibraryShare.name("", ProjectPath.parse(path).value(), root);
 	}
 }

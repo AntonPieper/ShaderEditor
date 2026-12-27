@@ -42,13 +42,9 @@ A file belongs to the project of the nearest folder upwards that holds a `shader
 
 A project is whole when everything it reads lies in its folder: it can then be moved, copied and shared as it is. A `"..."` reference may still leave the project folder with `../`, as in C, up to the root; the app adds one only where it moves or copies a file away from what the file names, and code used by several projects is a library (section 8.1).
 
-Not decided for a project below the root; until it is, the rule below and Set default shader speak of the root:
+A project below the root acts by its main entry as one with a `main.frag` does, whatever the entry is called: it is one shader, called as its folder, and a tap on it starts that entry (`main.frag` where the manifest is not valid or names a file that is not there; the manifest's row says why). What was last run in it does not change what the folder starts: a look at one of its files would else change what its picture stands for. What was last run is remembered for the root. Set default shader is not built. `../` in its files may lead up to the root.
 
-- what the UI and UX do with its entry, such as what a tap or Run starts;
-- whether a remembered Run this file choice wins over its entry, and for which of the two folders it is remembered;
-- which manifest Set default shader writes, and where an invalid manifest below the root is reported.
-
-One rule selects the running shader, and it applies identically on open, reopen, and refresh:
+One rule selects the running shader of the root, and it applies identically on open, reopen, and refresh:
 
 1. the file the user last ran in this folder (by tapping it or with Run this file), if it still exists;
 2. otherwise the `entry` of a valid manifest in the root;

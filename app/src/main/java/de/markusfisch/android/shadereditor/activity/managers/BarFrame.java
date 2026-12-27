@@ -273,6 +273,12 @@ public final class BarFrame implements Frame {
 	}
 
 	@Override
+	public void namesRead() {
+		sheet.atRest(() -> sheet.content().nameSeen());
+		describe();
+	}
+
+	@Override
 	public void drawn() {
 		if (sheet.isOpen()) {
 			sheet.content().opens(this::changed);

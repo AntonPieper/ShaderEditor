@@ -65,6 +65,13 @@ public interface ProjectFiles {
 		return read(path, 0) != null;
 	}
 
+	// As exists, but not for a folder, which some stores find there too.
+	default boolean isFile(ProjectPath path) {
+		Read read = read(path, 0);
+		return read != null && !(read instanceof Failed failed &&
+				failed.said().kind() == Said.Kind.IS_A_FOLDER);
+	}
+
 	// As exists, for a file that then marks a project folder of the build.
 	default boolean marks(ProjectPath path) {
 		return exists(path);

@@ -111,6 +111,31 @@ public class ExamplesCopyTest {
 				copy(library, examples, horizon).places().get(horizon));
 	}
 
+	// As one with a main.frag: its folder goes along and names it there.
+	@Test
+	public void aMainShaderTheManifestNamesTakesItsFolder()
+			throws IOException {
+		File from = temp.newFolder("from");
+		for (String[] file : new String[][]{
+				{"Pond/wide.frag", "#include \"noise.glsl\"\nvoid main() {}\n"},
+				{"Pond/noise.glsl", ""},
+				{"Pond/shader-project.json", "{\"entry\": \"wide.frag\"}"},
+				{"Dot/dot.frag", "void main() {}\n"},
+				{"Dot/shader-project.json", "{\"entry\": \"dot.frag\"}"}}) {
+			File at = new File(from, "Sea/" + file[0]);
+			at.getParentFile().mkdirs();
+			Files.write(at.toPath(), file[1].getBytes(
+					StandardCharsets.UTF_8));
+		}
+		DirectoryProjectFiles source = new DirectoryProjectFiles(from);
+		Library library = library();
+		copy(library, source, path("Sea/Pond/wide.frag"));
+		copy(library, source, path("Sea/Dot/dot.frag"));
+		assertEquals(Set.of("Pond/wide.frag", "Pond/noise.glsl",
+				"Pond/shader-project.json", "Dot.frag"),
+				files(library.folder()));
+	}
+
 	private static void assertBuilds(String name, Preparation preparation) {
 		assertEquals(name, List.of(), preparation.diagnostics());
 		assertNotNull(name, preparation.plan());
@@ -135,8 +160,8 @@ public class ExamplesCopyTest {
 				BuiltinNames.ALL).files().keySet()) {
 			paths.add(path(path));
 		}
-		Map<ProjectPath, ProjectPath> places = library.places(shader, paths, null,
-				OwnNumbers.NONE);
+		Map<ProjectPath, ProjectPath> places = library.places(shader,
+				shader.getFolder(), paths, null, OwnNumbers.NONE);
 		assertNotNull(places);
 		Library.Copy copy = library.copy(places);
 		for (ProjectPath path : paths) {
