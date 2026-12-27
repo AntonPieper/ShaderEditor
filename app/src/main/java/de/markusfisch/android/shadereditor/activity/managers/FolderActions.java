@@ -727,7 +727,19 @@ final class FolderActions {
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
 			boolean folders) {
+		delete(key, project, paths, name, folders, () -> {
+		});
+	}
+
+	/**
+	 * The same; settled runs once it asks or the file goes, but not where
+	 * that is cancelled or the screen goes before.
+	 */
+	void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull List<ProjectPath> paths, @NonNull String name,
+			boolean folders, @NonNull Runnable settled) {
 		if (folders || paths.size() > 1) {
+			settled.run();
 			question(key, project, paths, paths.size() == 1 ? name
 					: name(paths), folders, this::readers,
 					readToDelete(project, paths));
@@ -737,6 +749,7 @@ final class FolderActions {
 		String id = key + "/" + path;
 		if (settle != null && id.equals(settles)) {
 			// The second tap of one.
+			settled.run();
 			return;
 		}
 		Reading asked = readToDelete(project, paths);
@@ -744,6 +757,7 @@ final class FolderActions {
 		// By the question, or the file goes.
 		Runnable now = () -> {
 			settle = null;
+			settled.run();
 			if (asked.ended) {
 				return;
 			} else if (project.closed()) {

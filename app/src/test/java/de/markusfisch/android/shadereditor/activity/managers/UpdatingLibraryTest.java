@@ -283,6 +283,67 @@ public class UpdatingLibraryTest {
 		return disk.project.document(path);
 	}
 
+	// Another window edits the manifest while the files are written.
+	@Test
+	public void aManifestChangedDuringAnUpdateKeepsItsLine() throws Exception {
+		disk.write("glow/glow.glsl", "#include <noise/noise.glsl>\n" + NEW);
+		disk.write("glow/shader-project.json",
+				"{\"libraries\": {\"noise\": \"../noise\"}}\n");
+		new File(root, "glow/lib/noise").mkdirs();
+		disk.write("glow/lib/noise/noise.glsl", "float n;\n");
+		Document names = load(manifest);
+		compare();
+		chosen.apply(compared.take(), false);
+		disk.settle();
+		names.replace(0, names.text().length(), Text.of("{\"libraries\": " +
+				"{\"glow\": \"../glow\", \"noise\": \"zoe/noise@9\"}}\n"));
+		run();
+		assertTrue(told.toString(), told.contains("half glow"));
+		assertTrue(names.text().toString(),
+				names.text().toString().contains("zoe/noise@9"));
+	}
+
+	// The folder was chosen anew, and then another window says a third one.
+	@Test
+	public void aLineWrittenWhileTheSheetIsOpenIsNotWrittenOver()
+			throws Exception {
+		assertTrue(new File(root, "other").mkdir());
+		disk.write("other/glow.glsl", NEW);
+		Document names = load(manifest);
+		updating.compare("key", copy, "key", "other", asker);
+		run();
+		String third = "{\"libraries\": {\"glow\": \"../third\"}}\n";
+		names.replace(0, names.text().length(), Text.of(third));
+		chosen.apply(compared.take(), false);
+		run();
+		assertEquals("not updated glow", told.get(told.size() - 1));
+		assertEquals("CHANGED_SINCE", why);
+		assertEquals(third, names.text().toString());
+		assertEquals(OLD, disk.stored(file.toString()));
+	}
+
+	// The files came and the line did not: Undo leaves nothing to finish.
+	@Test
+	public void anUndoOfAnUpdateInPartTakesItsMark() throws Exception {
+		unchangedNoise();
+		File mark = new File(root, "Sunset/lib/noise/.updating");
+		String old = disk.stored("Sunset/lib/noise/noise.glsl");
+		Document names = load(manifest);
+		String newer = "{\"libraries\": {\"noise\": \"zoe/noise@9\"}}\n";
+		chosen.apply(compared.take(), false);
+		disk.settle();
+		queue.take().run();
+		names.replace(0, names.text().length(), Text.of(newer));
+		run();
+		assertEquals("half noise", told.get(told.size() - 1));
+		assertTrue(mark.exists());
+		undo.run();
+		run();
+		assertEquals(old, disk.stored("Sunset/lib/noise/noise.glsl"));
+		assertEquals(newer, names.text().toString());
+		assertFalse(mark.exists());
+	}
+
 	@Test
 	public void theOpenFileShowsTheNewTextAndUndoTheOld() throws Exception {
 		Document document = load(file);
@@ -721,6 +782,38 @@ public class UpdatingLibraryTest {
 		assertEquals("float mine;\n", disk.stored(file.toString()));
 		compare();
 		assertEquals(1, asked.size());
+		assertFalse(compared.take().isOpen());
+	}
+
+	// Another window wrote the library's line while the files came.
+	@Test
+	public void whatWasDecidedStaysWhereTheLineIsNotWritten()
+			throws Exception {
+		updateWithConflicts();
+		chosen.choose(compared.take().clashes().get(1),
+				HalfUpdate.Choice.YOURS);
+		run();
+		draft(HIDDEN, "float both;\n");
+		compare();
+		Document names = load(manifest);
+		String was = names.text().toString();
+		chosen.apply(compared.take(), false);
+		disk.settle();
+		queue.take().run();
+		names.replace(0, names.text().length(), Text.of(
+				"{\"libraries\": {\"glow\": \"zoe/glow@9\"}}\n"));
+		run();
+		assertEquals("half glow", told.get(told.size() - 1));
+		assertEquals("float both;\n", disk.stored(file.toString()));
+		assertTrue(HalfUpdate.waits(store(), copy));
+		assertEquals("float both;\n", draft(HIDDEN));
+		undo.run();
+		run();
+		assertEquals("float mine;\n", disk.stored(file.toString()));
+		assertEquals("float both;\n", draft(HIDDEN));
+		assertFalse(new File(root, copy + "/.updating").exists());
+		names.replace(0, names.text().length(), Text.of(was));
+		compare();
 		assertFalse(compared.take().isOpen());
 	}
 

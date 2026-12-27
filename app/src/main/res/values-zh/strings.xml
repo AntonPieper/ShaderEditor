@@ -1068,7 +1068,7 @@
 	<string name="libraries">库</string>
 	<string name="library_added">已添加 %1$s</string>
 	<string name="library_cannot_add">无法添加 %1$s：%2$s</string>
-	<string name="library_not_undone">%1$s 仍在着色器中：%2$s 之后被更改过</string>
+	<string name="library_not_undone">%1$s 仍在着色器中：%2$s</string>
 	<string name="to_library">移到库…</string>
 	<string name="to_library_title">移到库</string>
 	<string name="to_library_name">库的名称</string>
