@@ -25,6 +25,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Motion;
 import de.markusfisch.android.shadereditor.editor.Rows;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 
 // What a CodeView tells accessibility services, as the platform's EditText
 // does, besides the pages of DocReader: one editable multi-line node whose text is the lines AccessibleText
@@ -333,9 +334,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				landed = null;
 			}
 		} else if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED &&
-				(arriving || landing)) {
-			// A service would read the lines of the file left, or the
-			// landing before land() says it again.
+				(arriving || landing || MenuFocus.leads(host))) {
+			// A service would read the lines of the file left, the
+			// landing before land() says it again, or the code on its way
+			// back to the button of a menu.
 			return;
 		}
 		super.sendAccessibilityEvent(host, eventType);

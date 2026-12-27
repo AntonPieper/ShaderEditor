@@ -364,6 +364,50 @@ public class TypingRowTest {
 		assertEquals(view(R.id.find_bar), message.getAnchorView());
 	}
 
+	// Android says the focused code again as the window has its focus back,
+	// before the screen reader is sent to the dots (view/MenuFocus).
+	@Test
+	public void theCodeIsNotSaidAsTheListCloses() throws Exception {
+		start();
+		keyboard(true);
+		type("");
+		assertTrue(code().isFocused());
+		var talkBack = (android.view.accessibility.AccessibilityManager)
+				screen.get().getSystemService(
+						android.content.Context.ACCESSIBILITY_SERVICE);
+		org.robolectric.Shadows.shadowOf(talkBack).setEnabled(true);
+		org.robolectric.Shadows.shadowOf(talkBack)
+				.setTouchExplorationEnabled(true);
+		view(R.id.tool_more).performClick();
+		settle();
+		android.widget.PopupWindow list = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(keys(), "tools"), "list");
+		screen.windowFocusChanged(false);
+		list.dismiss();
+		settle();
+		int before = focused(talkBack);
+		screen.windowFocusChanged(true);
+		settle();
+		assertEquals(before, focused(talkBack));
+		// The next focus is said again.
+		code().sendAccessibilityEvent(android.view.accessibility
+				.AccessibilityEvent.TYPE_VIEW_FOCUSED);
+		assertEquals(before + 1, focused(talkBack));
+	}
+
+	private static int focused(
+			android.view.accessibility.AccessibilityManager talkBack) {
+		int count = 0;
+		for (var event : org.robolectric.Shadows.shadowOf(talkBack)
+				.getSentAccessibilityEvents()) {
+			if (event.getEventType() == android.view.accessibility
+					.AccessibilityEvent.TYPE_VIEW_FOCUSED) {
+				++count;
+			}
+		}
+		return count;
+	}
+
 	@Test
 	public void theListLeadsBackToTheShaderBefore() throws Exception {
 		start();
