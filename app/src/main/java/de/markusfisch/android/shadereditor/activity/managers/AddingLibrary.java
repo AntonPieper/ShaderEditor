@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -523,11 +524,12 @@ final class AddingLibrary {
 			int read = -1;
 			for (ProjectPath pass : passes) {
 				String text = document.text().toString();
-				if (InsertTexture.reads(text, link.file(), pass)) {
+				ProjectPath place = HalfUpdate.place(link.file());
+				if (InsertTexture.reads(text, place, pass)) {
 					continue;
 				}
 				InsertTexture.Lines lines = InsertTexture.of(text,
-						link.file().toString(), pass.toString());
+						place.toString(), pass.toString());
 				int at = AddUniform.apply(document, lines.statement());
 				read = at + lines.statement().length();
 				wrote = true;
@@ -661,8 +663,8 @@ final class AddingLibrary {
 			boolean is;
 			if (LibraryAdding.isPass(include.file())) {
 				text = text != null ? text : document.text().toString();
-				is = InsertTexture.reads(text, path, ProjectPath.of(
-						there + "/" + include.file()));
+				is = InsertTexture.reads(text, HalfUpdate.place(path),
+						ProjectPath.of(there + "/" + include.file()));
 			} else {
 				is = find(document.text(), "#include <" + there.getFileName() +
 						"/" + include.file() + ">") > -1;

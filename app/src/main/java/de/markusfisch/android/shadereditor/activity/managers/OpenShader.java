@@ -14,6 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -152,7 +153,7 @@ public final class OpenShader implements SheetContent.Subject {
 		if (file == null || file.isSingle()) {
 			return null;
 		}
-		String folder = file.getPath().getFolder();
+		String folder = HalfUpdate.place(file.getPath()).getFolder();
 		if (!folder.isEmpty()) {
 			return folder.substring(folder.lastIndexOf('/') + 1);
 		}

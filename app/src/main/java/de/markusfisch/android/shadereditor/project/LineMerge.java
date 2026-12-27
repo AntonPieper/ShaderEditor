@@ -7,6 +7,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -21,6 +23,11 @@ final class LineMerge {
 	// Past this many lines inserted and deleted two texts are not compared,
 	// which would take longer than it helps: a clash.
 	private static final int MOST_CHANGES = 4_000;
+	// In the lines and marks of rebased alone: a byte is less.
+	private static final String OWN = "\uffff";
+	private static final byte[] BOM = {(byte) 0xef, (byte) 0xbb, (byte) 0xbf};
+	private static final Pattern PLACE = Pattern.compile(
+			"<<<<<<< -(\\d{1,9}),(\\d{1,9})\n");
 
 	// Lines start to end of the base are now from to to of the other text.
 	record Hunk(int start, int end, int from, int to) {
@@ -118,12 +125,15 @@ final class LineMerge {
 
 	/**
 	 * decided, the text of marks made of the file of, for is, what that file
-	 * is now. A mark of its own is round each place that both changed, with
-	 * the lines of is first; a clash nobody decided counts as one place there,
-	 * and as the lines of its second side, behind those of its first where
-	 * something was typed there. name ends all marks.
+	 * is now; marked is how the merge wrote it, or null. A mark of its own is
+	 * round each place that both changed, with the lines of is first; a clash
+	 * nobody decided counts as one place there, and as the lines of its second
+	 * side, behind those of its first where something was typed there. The
+	 * first mark says where in is its lines were, as in "<<<<<<< -12,3", for
+	 * the next time. name ends all marks.
 	 */
-	static byte[] rebased(byte[] of, byte[] decided, byte[] is, String name) {
+	static byte[] rebased(byte[] of, byte[] marked, byte[] decided,
+			byte[] is, String name) {
 		String end = new String(name.getBytes(StandardCharsets.UTF_8),
 				StandardCharsets.ISO_8859_1);
 		List<String> all = lines(decided);
@@ -133,17 +143,36 @@ final class LineMerge {
 		Conflicts marks = Conflicts.of(Text.of(new String(decided,
 				StandardCharsets.UTF_8)), name);
 		List<String> was = ended(lines(of));
+		List<Hunk> moved = hunks(lines(of), lines(is));
+		Map<String, List<String>> wrote = firsts(marked, name);
 		boolean ruled = isRuled(lines(is));
 		int done = 0;
 		for (int i = 0; i < marks.count(); ++i) {
 			Conflicts.Conflict one = marks.get(i);
 			lines.addAll(all.subList(done, one.start()));
-			lines.add("\0" + open.size() + "\n");
+			lines.add(OWN + open.size() + "\n");
 			done = Math.min(all.size(), one.end() + 1);
-			open.add(all.subList(one.start(), done));
+			String mark = all.get(one.start());
+			int[] place = place(mark, was.size());
+			List<String> same = new ArrayList<>(
+					all.subList(one.start(), done));
+			if (place != null) {
+				String now = moved(place, moved);
+				same.set(0, "<<<<<<<" + now);
+				int middle = one.middle() - one.start();
+				if (same.get(middle).equals("=======" + mark.substring(7))) {
+					same.set(middle, "=======" + now);
+				}
+			}
+			open.add(same);
 			List<String> first = all.subList(one.start() + 1, one.base());
+			List<String> there = place != null
+					? was.subList(place[0], place[0] + place[1])
+					: wrote.get(mark);
 			List<String> second = new ArrayList<>();
-			if (Collections.indexOfSubList(was, first) < 0) {
+			// Of a mark that says nothing any line may be typed.
+			if (there == null ||
+					Collections.indexOfSubList(there, first) < 0) {
 				second.addAll(first);
 			}
 			second.addAll(all.subList(one.middle() + 1, one.end()));
@@ -152,29 +181,76 @@ final class LineMerge {
 		}
 		lines.addAll(all.subList(done, all.size()));
 		ruled |= isRuled(lines);
-		String joined = joined(lines(of), lines(is), lines, "\0");
+		String joined = joined(lines(of), lines(is), lines, OWN);
 		StringBuilder text = new StringBuilder();
 		boolean both = false;
+		String at = "";
 		for (String line : joined != null
-				? lines(joined.getBytes(StandardCharsets.ISO_8859_1))
+				? lines(joined)
 				// Too much changed: all of both.
 				: whole(lines(is), lines)) {
-			if (line.startsWith("<<<<<<< ") && line.endsWith("\0\n")) {
+			if (line.startsWith("<<<<<<< ") && line.endsWith(OWN + "\n")) {
 				both = true;
-				text.append("<<<<<<< -\n");
-			} else if (line.equals("=======\0\n")) {
-				text.append(ruled ? "======= -\n" : "=======\n");
-			} else if (line.equals(">>>>>>> \0\n")) {
+				at = line.substring(7, line.length() - 2);
+				text.append("<<<<<<<").append(at).append("\n");
+			} else if (line.equals("=======" + OWN + "\n")) {
+				text.append("=======").append(ruled ? at : "").append("\n");
+			} else if (line.equals(">>>>>>> " + OWN + "\n")) {
 				both = false;
 				text.append(">>>>>>> ").append(end).append("\n");
-			} else if (line.startsWith("\0")) {
-				append(text, open.get(Integer.parseInt(line.trim()) +
+			} else if (line.startsWith(OWN)) {
+				append(text, open.get(Integer.parseInt(line.trim()
+						.substring(OWN.length())) +
 						(both ? 1 : 0)));
 			} else {
 				text.append(line);
 			}
 		}
 		return text.toString().getBytes(StandardCharsets.ISO_8859_1);
+	}
+
+	// Where in the file of before its lines were, and how many, as a mark of
+	// rebased says; null for any other, or none that can be.
+	private static int[] place(String mark, int size) {
+		Matcher own = PLACE.matcher(mark);
+		if (!own.matches()) {
+			return null;
+		}
+		int from = Integer.parseInt(own.group(1));
+		int count = Integer.parseInt(own.group(2));
+		return from + count <= size ? new int[]{from, count} : null;
+	}
+
+	// What a mark says for place in the file that hunks lead to.
+	private static String moved(int[] place, List<Hunk> hunks) {
+		int by = 0;
+		for (Hunk hunk : hunks != null ? hunks : List.<Hunk>of()) {
+			if (hunk.end <= place[0]) {
+				by = hunk.to - hunk.end;
+			} else if (hunk.start < place[0] + place[1]) {
+				// Changed, yet not where the conflict stands now.
+				return " -\n";
+			}
+		}
+		return " -" + (place[0] + by) + "," + place[1] + "\n";
+	}
+
+	// The first side of each clash in marked by its first mark, which says
+	// where in the base it is; none for null.
+	private static Map<String, List<String>> firsts(byte[] marked,
+			String name) {
+		Map<String, List<String>> firsts = new HashMap<>();
+		if (marked != null) {
+			List<String> lines = lines(marked);
+			Conflicts marks = Conflicts.of(Text.of(new String(marked,
+					StandardCharsets.UTF_8)), name);
+			for (int i = 0; i < marks.count(); ++i) {
+				Conflicts.Conflict one = marks.get(i);
+				firsts.put(lines.get(one.start()), lines.subList(
+						one.start() + 1, one.base()));
+			}
+		}
+		return firsts;
 	}
 
 	private static List<String> ended(List<String> lines) {
@@ -198,8 +274,8 @@ final class LineMerge {
 
 	private static List<String> whole(List<String> one, List<String> two) {
 		StringBuilder text = new StringBuilder();
-		mark(text, 0, 0, one, two, "\0");
-		return lines(text.toString().getBytes(StandardCharsets.ISO_8859_1));
+		mark(text, 0, 0, 0, one, two, OWN);
+		return lines(text.toString());
 	}
 
 	/** The one text with the changes of both, or null: a clash. */
@@ -246,7 +322,8 @@ final class LineMerge {
 				if (name == null) {
 					return null;
 				}
-				mark(merged, start, end, one, two, name);
+				mark(merged, start, end, a.get(i0).from -
+						(a.get(i0).start - start), one, two, name);
 			} else {
 				append(merged, one != null ? one : two);
 			}
@@ -257,8 +334,9 @@ final class LineMerge {
 	}
 
 	// Cut as clashes cuts them: what both wrote alike at the ends is outside.
+	// from: where one is in its text, which the marks of rebased say.
 	private static void mark(StringBuilder merged, int start, int end,
-			List<String> one, List<String> two, String name) {
+			int from, List<String> one, List<String> two, String name) {
 		int most = Math.min(one.size(), two.size());
 		int first = 0;
 		while (first < most && one.get(first).equals(two.get(first))) {
@@ -270,12 +348,18 @@ final class LineMerge {
 			++last;
 		}
 		append(merged, one.subList(0, first));
-		merged.append("<<<<<<< ").append(start).append(",")
-				.append(end - start).append(name.equals("\0") ? "\0\n" : "\n");
+		if (name.equals(OWN)) {
+			merged.append("<<<<<<< -").append(from + first).append(",")
+					.append(one.size() - first - last).append(OWN);
+		} else {
+			merged.append("<<<<<<< ").append(start).append(",")
+					.append(end - start);
+		}
+		merged.append("\n");
 		append(merged, one.subList(first, one.size() - last));
 		endLine(merged);
 		// It says which it is where a side has such a line of its own.
-		merged.append("=======").append(name.equals("\0") ? "\0"
+		merged.append("=======").append(name.equals(OWN) ? OWN
 				: isRuled(one) || isRuled(two)
 				? " " + start + "," + (end - start) : "").append("\n");
 		append(merged, two.subList(first, two.size() - last));
@@ -310,6 +394,18 @@ final class LineMerge {
 				Arrays.equals(plain(one), plain(other));
 	}
 
+	/**
+	 * The length of file whatever its line ends and byte order mark are, also
+	 * of a text that ends within a character.
+	 */
+	static int length(byte[] file) {
+		int length = file.length;
+		for (byte one : file) {
+			length -= one == '\r' ? 1 : 0;
+		}
+		return LibraryUpdate.begins(file, BOM) ? length - BOM.length : length;
+	}
+
 	/** The plain text with line ends as the first of as is. */
 	static byte[] ended(byte[] plain, byte[] as) {
 		int end = 0;
@@ -322,7 +418,7 @@ final class LineMerge {
 						.getBytes(StandardCharsets.UTF_8);
 	}
 
-	private static boolean isText(byte[] bytes) {
+	static boolean isText(byte[] bytes) {
 		for (byte one : bytes) {
 			if (one == 0) {
 				return false;
@@ -333,7 +429,10 @@ final class LineMerge {
 
 	// One byte to a char, so nothing is lost on the way back.
 	private static List<String> lines(byte[] bytes) {
-		String text = new String(bytes, StandardCharsets.ISO_8859_1);
+		return lines(new String(bytes, StandardCharsets.ISO_8859_1));
+	}
+
+	private static List<String> lines(String text) {
 		List<String> lines = new ArrayList<>();
 		for (int start = 0; start < text.length(); ) {
 			int end = text.indexOf('\n', start) + 1;

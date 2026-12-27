@@ -405,8 +405,8 @@ final class ProjectLinks implements FileLinks {
 	String replaceable(@NonNull ProjectPath image) {
 		Document document = canAttachInput() ? project.document(file) : null;
 		return document != null
-				? AttachInput.annotated(document.text().toString(), file,
-						image)
+				? AttachInput.annotated(document.text().toString(),
+						place(), image)
 				: null;
 	}
 
