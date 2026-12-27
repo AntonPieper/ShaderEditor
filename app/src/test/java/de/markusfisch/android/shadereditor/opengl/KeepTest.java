@@ -152,6 +152,7 @@ public class KeepTest extends StateFixture {
 	private final List<String> said = new ArrayList<>();
 	private Run run = new Run(new Keep(storage));
 	private int keptAside;
+	private int restarts;
 	private int held;
 
 	// Gone back to, a picture keeps its time: the row is by that, not by
@@ -315,17 +316,50 @@ public class KeepTest extends StateFixture {
 		read = read.clone();
 		write("rgba8", 4 * 2, completed());
 		device.readsBack = false;
+		engine.restart();
+		frames(3);
+		settle();
+		assertEquals(1, held);
 		engine.restart(false, true);
 		beginAnew(3);
 		settle();
-		assertEquals(0, held);
+		assertEquals(1, held);
 		assertEquals(1, keptAside);
 		engine.restart();
 		frame();
-		assertEquals(1, held);
+		assertEquals(2, held);
 		engine.undoRestart();
 		frame();
 		assertPainted(read);
+	}
+
+	// "Restart anyway" was said of the shader that was held, not of the one
+	// that runs by the time it is tapped.
+	@Test
+	public void restartAnywayOfOneShaderLeavesAnotherAlone() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.restart();
+		frames(3);
+		settle();
+		assertEquals(1, held);
+		// Another shader, with a painting that cannot be read either.
+		device.readsBack = true;
+		engine.setPlan(kept("rgba8"), 1f, new Run(new Keep(new Storage())),
+				null);
+		awaitBuild();
+		write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.restart(false, true);
+		frames(3);
+		settle();
+		assertEquals(0, restarts);
+		assertEquals(1, held);
 	}
 
 	@Test
@@ -1254,6 +1288,7 @@ public class KeepTest extends StateFixture {
 
 			@Override
 			public void onRestarted(boolean undoable) {
+				++restarts;
 				keptAside += undoable ? 1 : 0;
 			}
 

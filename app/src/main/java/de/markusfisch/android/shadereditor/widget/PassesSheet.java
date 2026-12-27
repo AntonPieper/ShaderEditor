@@ -88,6 +88,7 @@ import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
 /**
@@ -2679,6 +2680,7 @@ public final class PassesSheet {
 		menu.setOnMenuItemClickListener(item -> {
 			int chosen = item.getItemId();
 			if (chosen == scales.size()) {
+				MenuFocus.keep();
 				typeSize(line);
 			} else if (chosen != was) {
 				resize(row.file(),
@@ -2686,6 +2688,8 @@ public final class PassesSheet {
 			}
 			return true;
 		});
+		Runnable back = MenuFocus.opened(anchor);
+		menu.setOnDismissListener(closed -> back.run());
 		menu.show();
 	}
 
