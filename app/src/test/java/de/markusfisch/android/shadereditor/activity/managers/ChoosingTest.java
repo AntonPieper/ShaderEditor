@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.Bitmap;
 import android.app.Dialog;
 import android.content.DialogInterface;
 import android.os.Bundle;
@@ -34,6 +35,7 @@ import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -495,6 +497,44 @@ public class ChoosingTest extends DrawerOnScreen {
 		assertTrue(there("Box/s0.frag") && there("Box/s1.frag"));
 		assertFalse(there("Target/s0.frag"));
 		assertTrue(isChoosing());
+	}
+
+	// Delete in the sheet of a picture, turned while it looks for who uses
+	// the file.
+	@Test
+	public void aTurnKeepsADeleteBegunInTheSheetOfAPicture()
+			throws IOException {
+		start();
+		file("Box/p.png", TEXT, 1);
+		try (var out = new FileOutputStream(new File(library, "Box/p.png"))) {
+			Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+					.compress(Bitmap.CompressFormat.PNG, 100, out);
+		}
+		file("Box/s0.frag", TEXT, 2);
+		openDrawer();
+		enter("Box");
+		tap("p.png");
+		Screens.until("its sheet", () -> {
+			Dialog sheet = ShadowDialog.getLatestDialog();
+			return sheet != null &&
+					sheet.findViewById(R.id.image_delete) != null;
+		});
+		FolderActions actions = ReflectionHelpers.getField(ReflectionHelpers
+				.getField(ReflectionHelpers.getField(screen, "screen"),
+						"drawer"), "folderActions");
+		ShadowPausedLooper main = (ShadowPausedLooper) Shadows.shadowOf(
+				Looper.getMainLooper());
+		ShadowDialog.getLatestDialog().findViewById(R.id.image_delete)
+				.performClick();
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+		while (!actions.deletionWaits()) {
+			assertTrue("never waits", System.nanoTime() < end);
+			main.runOneTask();
+		}
+		turn("+land");
+		Screens.until("it goes", () -> !there("Box/p.png"));
+		work();
+		assertTrue(there("Box/s0.frag"));
 	}
 
 	private void moveTo(String folder) {
