@@ -413,7 +413,8 @@ public final class Deciding {
 	private static ConflictWords.Sides sides(Text text, Conflicts.Conflict c) {
 		return new ConflictWords.Sides(
 				Conflicts.side(text, c.start() + 1, c.base()),
-				Conflicts.side(text, c.middle() + 1, c.end()));
+				Conflicts.side(text, c.middle() + 1, c.end()),
+				text.line(c.start()).substring(7).trim());
 	}
 
 	// What is known of the conflicts, and the rest asked for, off the main

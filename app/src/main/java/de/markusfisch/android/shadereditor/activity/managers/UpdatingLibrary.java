@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BundledVersions;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -55,7 +56,10 @@ final class UpdatingLibrary {
 		/** It is not, or both are the same: nothing is asked. */
 		void ended();
 
-		/** Show what was compared; chosen is told which side to do. */
+		/**
+		 * Show what was compared, in the sheet that stands already where one
+		 * does; chosen is told which side to do.
+		 */
 		void show(@NonNull LibraryUpdate.Compared compared,
 				@NonNull String project,
 				@NonNull LibraryUpdateSheet.Chosen chosen);
@@ -65,6 +69,16 @@ final class UpdatingLibrary {
 
 		/** The library was at path: ask for the folder it is in now. */
 		void whereIs(@NonNull ProjectPath copy, @NonNull String path);
+
+		/** Ask to give up its update, so that it stays version: then yes. */
+		void abandon(@NonNull ProjectPath copy, int version,
+				@NonNull Runnable yes);
+
+		/** Decide the conflicts of the file at path of key. */
+		void edit(@NonNull String key, @NonNull ProjectPath path);
+
+		/** What waited for copy goes: show the file it was of instead. */
+		void leave(@NonNull String key, @NonNull ProjectPath copy);
 	}
 
 	/**
@@ -92,6 +106,11 @@ final class UpdatingLibrary {
 		private ProjectPath library;
 		@Nullable
 		private Dialog dialog;
+		// What dialog shows, and what asks over it.
+		@Nullable
+		private LibraryUpdateSheet sheet;
+		@Nullable
+		private Dialog asks;
 		@Nullable
 		private Bundle choice;
 		// The tick the person set, else null.
@@ -181,6 +200,11 @@ final class UpdatingLibrary {
 				dialog.setOnDismissListener(null);
 				dialog.dismiss();
 				dialog = null;
+				sheet = null;
+			}
+			if (asks != null) {
+				asks.dismiss();
+				asks = null;
 			}
 			copy = null;
 		}
@@ -189,9 +213,17 @@ final class UpdatingLibrary {
 		public void show(@NonNull LibraryUpdate.Compared compared,
 				@NonNull String project,
 				@NonNull LibraryUpdateSheet.Chosen chosen) {
+			if (sheet != null) {
+				if (sheet.dialog.isShowing()) {
+					sheet.update(compared, chosen);
+				}
+				return;
+			}
 			ended();
 			copy = compared.copy();
-			set(LibraryUpdateSheet.show(activity, compared, project, chosen));
+			sheet = LibraryUpdateSheet.show(activity, compared, project,
+					chosen);
+			set(sheet.dialog);
 			if (choice != null) {
 				dialog.onRestoreInstanceState(choice);
 				choice = null;
@@ -226,6 +258,29 @@ final class UpdatingLibrary {
 											copy, level.key(), level.path(),
 											this)))
 					.show());
+		}
+
+		@Override
+		public void abandon(@NonNull ProjectPath copy, int version,
+				@NonNull Runnable yes) {
+			asks = new MaterialAlertDialogBuilder(activity)
+					.setTitle(R.string.library_abort_ask)
+					.setMessage(activity.getString(R.string.library_abort_what,
+							copy.getFileName(), version))
+					.setNegativeButton(R.string.library_keep_deciding, null)
+					.setPositiveButton(R.string.library_abort,
+							(d, which) -> yes.run())
+					.show();
+		}
+
+		@Override
+		public void edit(@NonNull String key, @NonNull ProjectPath path) {
+			drawer.decide(key, path);
+		}
+
+		@Override
+		public void leave(@NonNull String key, @NonNull ProjectPath copy) {
+			drawer.leaveUpdate(key, copy);
 		}
 	}
 
@@ -385,6 +440,17 @@ final class UpdatingLibrary {
 			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
 			@NonNull Asker asker) {
 		String name = copy.getFileName();
+		if (published.stale) {
+			busy &= !wanted.get();
+			asker.ended();
+			asker.abandon(copy, LibraryAdding.version(published.value),
+					() -> abort(key, copy, asker));
+			return;
+		} else if (published.half != null) {
+			compare(key, copy, null, published.half.source, null,
+					published.value, wanted, loading, asker);
+			return;
+		}
 		if (LibraryAdding.isBundled(published.value)) {
 			String library = published.id().substring(
 					published.id().indexOf('/') + 1);
@@ -547,7 +613,8 @@ final class UpdatingLibrary {
 		AddingLibrary.name(project, compared.manifest(), names, null,
 				(named, why) -> saved(key, project, named != null
 						? compared.manifest() : null, store ->
-						LibraryUpdate.named(store, compared.copy()), () -> {
+						LibraryUpdate.named(store, compared.copy(),
+								compared.published(), null), () -> {
 					host.changed(key);
 					host.release(project);
 				}));
@@ -645,12 +712,130 @@ final class UpdatingLibrary {
 			@NonNull Asker asker) {
 		String in = compared.manifest().getFolder();
 		asker.show(compared, in.isEmpty() ? project.name()
-				: in.substring(in.lastIndexOf('/') + 1), (side, keep) -> {
-			Map<String, String> names = new LinkedHashMap<>(side.names());
-			if (moved || compared.published() != null) {
-				names.putAll(compared.origin());
+				: in.substring(in.lastIndexOf('/') + 1),
+				new LibraryUpdateSheet.Chosen() {
+			@Override
+			public void apply(@NonNull LibraryUpdate.Side side,
+					boolean keep) {
+				Map<String, String> names = new LinkedHashMap<>(side.names());
+				if (moved || compared.published() != null) {
+					names.putAll(compared.origin());
+				}
+				UpdatingLibrary.this.apply(key, compared, source, side, names,
+						keep, asker);
 			}
-			apply(key, compared, source, side, names, keep);
+
+			@Override
+			public void decide(@Nullable String file) {
+				String first = file;
+				for (HalfUpdate.Clash clash : compared.take().clashes()) {
+					if (first == null && clash.isText() && clash.open() > 0) {
+						first = clash.file();
+					}
+				}
+				ProjectPath path = compared.half().merged(first);
+				begin(key, compared, null, null, asker, () ->
+						asker.edit(key, path));
+			}
+
+			@Override
+			public void choose(@NonNull HalfUpdate.Clash clash,
+					@NonNull HalfUpdate.Choice choice) {
+				begin(key, compared, clash, choice, asker, () -> {
+					busy = true;
+					compare(key, compared.copy(), null, source,
+							compared.base(), compared.was(),
+							new AtomicBoolean(true), new Runnable[]{null},
+							asker);
+				});
+			}
+
+			@Override
+			public void abort() {
+				asker.abandon(compared.copy(), LibraryAdding.version(
+						compared.was()), () -> UpdatingLibrary.this.abort(key,
+						compared.copy(), asker));
+			}
+		});
+	}
+
+	// Write what is decided so far, and choice of clash, if any; then done,
+	// once open files read as they are now.
+	private void begin(@NonNull String key,
+			@NonNull LibraryUpdate.Compared compared,
+			@Nullable HalfUpdate.Clash clash,
+			@Nullable HalfUpdate.Choice choice, @NonNull Asker asker,
+			@NonNull Runnable done) {
+		List<ProjectPath> written = new ArrayList<>();
+		change(key, compared.copy(), store -> {
+			written.addAll(compared.half().write(store,
+					compared.take().clashes()));
+			if (clash != null) {
+				HalfUpdate.choose(store, compared.copy(), clash.file(),
+						clash.yours(), choice);
+			}
+		}, asker, project -> reload(project, written, () -> {
+			host.changed(key);
+			host.release(project);
+			done.run();
+		}));
+	}
+
+	// What is typed in the files that go is of no use, but for its Undo.
+	private void abort(@NonNull String key, @NonNull ProjectPath copy,
+			@NonNull Asker asker) {
+		asker.ended();
+		asker.leave(key, copy);
+		change(key, copy, store -> HalfUpdate.abort(store, copy), asker,
+				project -> project.refresh(read -> {
+					host.changed(key);
+					host.release(project);
+				}));
+	}
+
+	private interface Work {
+		void run(@NonNull ProjectStore store) throws LibraryAdding.Refused;
+	}
+
+	private interface Worked {
+		void done(@NonNull OpenProject project);
+	}
+
+	// work in what waits for copy, on the queue; done releases the project.
+	private void change(@NonNull String key, @NonNull ProjectPath copy,
+			@NonNull Work work, @NonNull Asker asker, @NonNull Worked done) {
+		if (busy) {
+			return;
+		}
+		busy = true;
+		projects.look(key, (project, problem) -> {
+			if (project == null) {
+				busy = false;
+				asker.ended();
+				host.tell(R.string.library_not_updated, null,
+						copy.getFileName(), problem);
+				return;
+			}
+			host.change(key, store -> {
+				try {
+					work.run(store);
+					return new ProjectStore.Done(null);
+				} catch (LibraryAdding.Refused e) {
+					return refused(e.getMessage());
+				} catch (OutOfMemoryError e) {
+					return refused(ProjectFiles.NO_MEMORY.english());
+				}
+			}, change -> {
+				busy = false;
+				if (change instanceof ProjectStore.Refused refused) {
+					asker.ended();
+					host.tell(R.string.library_not_updated, null,
+							copy.getFileName(), refused.said());
+					host.release(project);
+					return;
+				}
+				done.done(project);
+			});
 		});
 	}
 
@@ -662,7 +847,8 @@ final class UpdatingLibrary {
 			@NonNull LibraryUpdate.Compared compared,
 			@Nullable LibraryAdding.Source source,
 			@NonNull LibraryUpdate.Side side,
-			@NonNull Map<String, String> names, boolean keep) {
+			@NonNull Map<String, String> names, boolean keep,
+			@NonNull Asker asker) {
 		if (busy) {
 			return;
 		}
@@ -680,7 +866,7 @@ final class UpdatingLibrary {
 					(texts, changed) -> {
 				if (changed == null) {
 					apply(key, project, texts, compared, source, side, names,
-							keep);
+							keep, asker);
 					return;
 				}
 				busy = false;
@@ -695,7 +881,8 @@ final class UpdatingLibrary {
 			@NonNull LibraryUpdate.Compared compared,
 			@Nullable LibraryAdding.Source source,
 			@NonNull LibraryUpdate.Side shown,
-			@NonNull Map<String, String> names, boolean keep) {
+			@NonNull Map<String, String> names, boolean keep,
+			@NonNull Asker asker) {
 		LibraryUpdate.Applied[] applied = {null};
 		LibraryUpdate.Side[] side = {null};
 		boolean[] half = {false};
@@ -727,28 +914,30 @@ final class UpdatingLibrary {
 				});
 				return;
 			}
+			asker.leave(key, compared.copy());
 			LibraryUpdate.Applied done = applied[0];
 			// The new files show in the editor; Undo there leads back to
 			// what was not saved.
-			reload(project, new ArrayList<>(done.unsaved().keySet()), side[0],
-					() -> named(key, project, compared, names, done));
+			List<ProjectPath> paths = new ArrayList<>();
+			for (ProjectPath path : done.unsaved().keySet()) {
+				// Of a file that goes, the text stays open, as after any delete.
+				if (side[0].written().get(path) != null) {
+					paths.add(path);
+				}
+			}
+			reload(project, paths, () -> named(key, project, compared, names,
+					done));
 		});
 	}
 
 	private static void reload(@NonNull OpenProject project,
-			@NonNull List<ProjectPath> paths, @NonNull LibraryUpdate.Side side,
-			@NonNull Runnable done) {
+			@NonNull List<ProjectPath> paths, @NonNull Runnable done) {
 		if (paths.isEmpty()) {
 			project.refresh(read -> done.run());
 			return;
 		}
 		ProjectPath path = paths.remove(0);
-		if (side.written().get(path) == null) {
-			// Of a file that goes, the text stays open, as after any delete.
-			reload(project, paths, side, done);
-			return;
-		}
-		project.reload(path, problem -> reload(project, paths, side, done));
+		project.reload(path, problem -> reload(project, paths, done));
 	}
 
 	private void named(@NonNull String key, @NonNull OpenProject project,
@@ -765,7 +954,8 @@ final class UpdatingLibrary {
 		AddingLibrary.name(project, manifest, names, null, (named, why) ->
 				saved(key, project, named != null &&
 								compared.published() != null ? manifest : null,
-						store -> LibraryUpdate.named(store, compared.copy()),
+						store -> LibraryUpdate.named(store, compared.copy(),
+								compared.published(), applied),
 						() -> told(key, project, compared, applied, manifest,
 								named)));
 	}

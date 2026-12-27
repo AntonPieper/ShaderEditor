@@ -19,12 +19,14 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.checkbox.MaterialCheckBox;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.ChangeTimes;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryCalls;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
@@ -38,13 +40,26 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 public final class LibraryUpdateSheet {
 	public interface Chosen {
 		void apply(@NonNull LibraryUpdate.Side side, boolean keep);
+
+		/** Open file to decide its conflicts, or, for null, the first. */
+		void decide(@Nullable String file);
+
+		/** What clash, a file that is taken whole, is to be. */
+		void choose(@NonNull HalfUpdate.Clash clash,
+				@NonNull HalfUpdate.Choice choice);
+
+		/** Give up what was decided, once the user says so. */
+		void abort();
 	}
 
 	private final Context context;
 	private final View view;
-	private final LibraryUpdate.Compared compared;
 	private final String project;
+	private LibraryUpdate.Compared compared;
+	private Chosen chosen;
 	private LibraryUpdate.Side side;
+	/** The sheet's window, once it is shown. */
+	public BottomSheetDialog dialog;
 
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -60,15 +75,25 @@ public final class LibraryUpdateSheet {
 
 	/** project: the name of the shader's folder, which has the copy. */
 	@NonNull
-	public static BottomSheetDialog show(@NonNull Context context,
+	public static LibraryUpdateSheet show(@NonNull Context context,
 			@NonNull LibraryUpdate.Compared compared, @NonNull String project,
 			@NonNull Chosen chosen) {
-		return new LibraryUpdateSheet(context, compared, project)
-				.show(chosen);
+		LibraryUpdateSheet sheet = new LibraryUpdateSheet(context, compared,
+				project);
+		sheet.show(chosen);
+		return sheet;
 	}
 
-	@NonNull
-	private BottomSheetDialog show(@NonNull Chosen chosen) {
+	/** More of it is decided: the same sheet, where it was. */
+	public void update(@NonNull LibraryUpdate.Compared compared,
+			@NonNull Chosen chosen) {
+		this.compared = compared;
+		this.chosen = chosen;
+		choose(compared.take());
+	}
+
+	private void show(@NonNull Chosen chosen) {
+		this.chosen = chosen;
 		String name = compared.copy().getFileName();
 		String published = compared.published();
 		String title = context.getString(published != null
@@ -113,17 +138,86 @@ public final class LibraryUpdateSheet {
 		keep.setOnClickListener(v -> v.setTag(true));
 		keep.setChecked(was == null || compared.unknown() ||
 				!compared.yours().isEmpty());
-		BottomSheetDialog dialog = LibrarySheet.dialog(context, view, title);
+		dialog = LibrarySheet.dialog(context, view, title);
 		view.findViewById(R.id.library_apply).setOnClickListener(v -> {
 			// A second tap comes after the sheet was answered.
-			if (dialog.isShowing() && side != null) {
-				dialog.dismiss();
-				chosen.apply(side, ((MaterialCheckBox) view.findViewById(
+			if (!dialog.isShowing() || side == null) {
+				return;
+			}
+			dialog.dismiss();
+			if (isOpen(true)) {
+				this.chosen.decide(null);
+			} else {
+				this.chosen.apply(side, ((MaterialCheckBox) view.findViewById(
 						R.id.library_keep)).isChecked());
 			}
 		});
 		dialog.show();
-		return dialog;
+	}
+
+	// Whether a file of the side is open, one with text, or any.
+	private boolean isOpen(boolean text) {
+		for (HalfUpdate.Clash clash : side.clashes()) {
+			if (clash.open() > 0 && (clash.isText() || !text)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void clashes() {
+		int version = LibraryAdding.version(compared.published());
+		List<HalfUpdate.Clash> clashes = side.clashes();
+		TextView heading = view.findViewById(R.id.library_clashes_heading);
+		heading.setVisibility(clashes.isEmpty() ? View.GONE : View.VISIBLE);
+		heading.setText(context.getString(R.string.library_both_changed,
+				version));
+		LinearLayout list = view.findViewById(R.id.library_clashes);
+		ConflictRow.count(list, clashes.size());
+		for (int i = 0; i < clashes.size(); ++i) {
+			HalfUpdate.Clash clash = clashes.get(i);
+			View row = list.getChildAt(i);
+			boolean open = clash.open() > 0;
+			ConflictRow.bind(row, clash.file(), !open
+					? context.getString(R.string.merge_decided)
+					: clash.isText()
+					? context.getResources().getQuantityString(
+							R.plurals.merge_conflicts, clash.open(),
+							clash.open())
+					: context.getString(R.string.merge_open), open,
+					clash.isText() ? () -> {
+						dialog.dismiss();
+						chosen.decide(clash.file());
+					} : null, true);
+			boolean gone = clash.theirs() == null;
+			side(row, clash, HalfUpdate.Choice.YOURS, gone
+					? context.getString(R.string.merge_keep_it) + "\n" +
+							context.getString(R.string.library_changed_by_you)
+					: context.getString(R.string.merge_yours));
+			side(row, clash, HalfUpdate.Choice.THEIRS, gone
+					? context.getString(R.string.merge_delete_it) + "\n" +
+							context.getString(R.string.library_not_in_version,
+									version)
+					: context.getString(R.string.library_version, version));
+		}
+		TextView cancel = view.findViewById(R.id.library_cancel);
+		boolean begun = compared.half() != null && compared.half().begun();
+		cancel.setText(begun ? R.string.library_abort
+				: android.R.string.cancel);
+		cancel.setOnClickListener(v -> {
+			if (begun) {
+				chosen.abort();
+			} else {
+				dialog.dismiss();
+			}
+		});
+	}
+
+	private void side(@NonNull View row, @NonNull HalfUpdate.Clash clash,
+			@NonNull HalfUpdate.Choice choice, @NonNull String what) {
+		ConflictRow.side(row, choice == HalfUpdate.Choice.YOURS, clash.file(),
+				what, clash.choice() == choice, true,
+				() -> chosen.choose(clash, choice));
 	}
 
 	private void sides(@NonNull String name) {
@@ -164,15 +258,18 @@ public final class LibraryUpdateSheet {
 		view.findViewById(R.id.library_what).setVisibility(side != null
 				? View.VISIBLE : View.GONE);
 		TextView apply = view.findViewById(R.id.library_apply);
-		apply.setEnabled(side != null);
-		apply.setText(compared.published() != null
-				? context.getString(R.string.nav_update)
+		apply.setEnabled(side != null && (isOpen(true) || !isOpen(false)));
+		apply.setText(side != null && isOpen(true)
+				? context.getString(R.string.merge_decide)
+				: compared.published() != null
+				? context.getString(R.string.library_update_now)
 				: side == compared.take()
 				? context.getString(R.string.library_take_now, project)
 				: context.getString(R.string.library_put_now));
 		if (side == null) {
 			return;
 		}
+		clashes();
 		LinearLayout calls = view.findViewById(R.id.library_calls);
 		calls.removeAllViews();
 		for (LibraryCalls.Call call : side.calls().calls()) {
@@ -207,8 +304,15 @@ public final class LibraryUpdateSheet {
 						shown(side.target())));
 		LinearLayout files = view.findViewById(R.id.library_files);
 		files.removeAllViews();
+		Set<String> decided = new HashSet<>();
+		for (HalfUpdate.Clash clash : side.clashes()) {
+			decided.add(clash.file());
+		}
 		for (Map.Entry<String, LibraryUpdate.State> file :
 				side.files().entrySet()) {
+			if (decided.contains(file.getKey())) {
+				continue;
+			}
 			// What the user wrote into a copy is told before it goes.
 			// Without a merge, side.lost() is null: any change goes.
 			boolean lost = (side.lost() != null ? side.lost()
@@ -239,6 +343,8 @@ public final class LibraryUpdateSheet {
 			row(files, R.drawable.ic_package, LibrarySheet.older(context,
 					older));
 		}
+		view.findViewById(R.id.library_files_heading).setVisibility(
+				files.getChildCount() > 0 ? View.VISIBLE : View.GONE);
 		// The shader changes only where its copy takes the other's place.
 		view.findViewById(R.id.library_looks).setVisibility(
 				side == compared.take() ? View.VISIBLE : View.GONE);

@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -101,6 +102,21 @@ public class UpdatingLibraryTest {
 		@Override
 		public void whereIs(ProjectPath of, String path) {
 			told.add("where " + of + " " + path);
+		}
+
+		@Override
+		public void abandon(ProjectPath of, int version, Runnable yes) {
+			told.add("abandon " + of + " " + version);
+			yes.run();
+		}
+
+		@Override
+		public void edit(String key, ProjectPath path) {
+			told.add("edit " + path);
+		}
+
+		@Override
+		public void leave(String key, ProjectPath of) {
 		}
 	};
 
@@ -223,6 +239,10 @@ public class UpdatingLibraryTest {
 	}
 
 	private void compare() {
+		compare(copy);
+	}
+
+	private void compare(ProjectPath copy) {
 		updating.compare("key", copy, asker);
 		run();
 	}
@@ -272,6 +292,13 @@ public class UpdatingLibraryTest {
 		assertEquals(List.of("show Sunset"), told);
 		assertEquals(List.of(), asked);
 		assertEquals(Set.of("noise.glsl"), compared.yours());
+		// All of it is of version 2, but for what the user wrote.
+		chosen.decide(null);
+		run();
+		String hidden = "Sunset/lib/.noise/noise/noise.glsl";
+		disk.write(hidden, disk.stored(hidden).replaceAll(
+				"(?s)<<<<<<<.*?=======\n(.*?)>>>>>>>[^\n]*\n", "$1"));
+		compare(ProjectPath.of("Sunset/lib/noise"));
 		chosen.apply(compared.take(), false);
 		run();
 		assertTrue(disk.stored(mine.toString()).contains("LIB_NOISE"));
@@ -610,6 +637,107 @@ public class UpdatingLibraryTest {
 		run();
 		assertEquals("float mine;\n\n\n\nfloat c;\n",
 				disk.stored(file.toString()));
+	}
+
+	// Both changed the line of one file; the other file goes, and the user
+	// changed it.
+	private void updateWithConflicts() throws Exception {
+		disk.write(file.toString(), "float mine;\n");
+		disk.write("Sunset/lib/glow/rain.glsl", "float my;\n");
+		publish("mira/glow", 5, "glow.glsl", "float its;\n");
+		half = true;
+		LibraryAdding.Source base = published("mira/glow", 3, "glow.glsl",
+				"float a;\n", "rain.glsl", "float r;\n").source();
+		half = false;
+		site = new PublishedLibrary(site.library(), site.source(), null, base);
+		update();
+	}
+
+	private static final String HIDDEN = "Sunset/lib/.glow/glow/glow.glsl";
+
+	@Test
+	public void conflictsAreDecidedAndTheUndoLeadsBackToThem()
+			throws Exception {
+		updateWithConflicts();
+		assertTrue(compared.take().isOpen());
+		HalfUpdate.Clash rain = compared.take().clashes().get(1);
+		chosen.choose(rain, HalfUpdate.Choice.YOURS);
+		run();
+		assertEquals("the same sheet, looked at again", 2, told.size());
+		assertEquals(HalfUpdate.Choice.YOURS,
+				compared.take().clashes().get(1).choice());
+		chosen.decide(null);
+		run();
+		assertEquals("edit " + HIDDEN, told.get(2));
+		assertEquals("float mine;\n", disk.stored(file.toString()));
+		// What the editor has counts, saved or not; no site is asked.
+		Document document = load(ProjectPath.of(HIDDEN));
+		document.replace(0, document.text().length(),
+				Text.of("float both;\n"));
+		site = null;
+		compare();
+		assertEquals(1, asked.size());
+		assertFalse(compared.take().isOpen());
+		chosen.apply(compared.take(), false);
+		run();
+		assertEquals("version 5 glow", told.get(told.size() - 1));
+		assertEquals("float both;\n", disk.stored(file.toString()));
+		assertEquals("float my;\n",
+				disk.stored("Sunset/lib/glow/rain.glsl"));
+		assertFalse(new File(root, "Sunset/lib/.glow").exists());
+		undo.run();
+		run();
+		assertEquals("float mine;\n", disk.stored(file.toString()));
+		compare();
+		assertEquals(1, asked.size());
+		assertFalse(compared.take().isOpen());
+	}
+
+	@Test
+	public void anUpdateIsGivenUpAndOneOfAnotherVersionIsAskedAbout()
+			throws Exception {
+		updateWithConflicts();
+		chosen.decide("glow.glsl");
+		run();
+		chosen.abort();
+		run();
+		assertEquals("abandon " + copy + " 3", told.get(2));
+		assertFalse(new File(root, "Sunset/lib/.glow").exists());
+		assertEquals("float mine;\n", disk.stored(file.toString()));
+		update();
+		chosen.decide(null);
+		run();
+		disk.write(manifest.toString(),
+				"{\"libraries\": {\"glow\": \"mira/glow@4\"}}\n");
+		compare();
+		assertEquals("abandon " + copy + " 4", told.get(told.size() - 1));
+		assertFalse(new File(root, "Sunset/lib/.glow").exists());
+	}
+
+	@Test
+	public void withoutSpaceNothingIsBegunAndItSaysWhy() throws Exception {
+		updateWithConflicts();
+		full = true;
+		chosen.decide(null);
+		run();
+		assertEquals("not updated glow", told.get(1));
+		assertFalse(updating.isBusy());
+		assertFalse(new File(root, "Sunset/lib/.glow").exists());
+	}
+
+	@Test
+	public void whatWaitsGoesAlongWithTheLibrarysName() throws Exception {
+		updateWithConflicts();
+		chosen.decide(null);
+		run();
+		String marked = disk.stored(HIDDEN);
+		OpenProject.Moved[] moved = {null};
+		disk.project.rename(copy, ProjectPath.of("Sunset/lib/light"), null,
+				null, done -> moved[0] = done);
+		run();
+		assertTrue(moved[0] instanceof OpenProject.Renamed);
+		assertEquals(marked, disk.stored("Sunset/lib/.light/glow/glow.glsl"));
+		assertFalse(new File(root, "Sunset/lib/.glow").exists());
 	}
 
 	// The manifest names a library of somebody else by the time the site

@@ -1,9 +1,11 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -14,16 +16,18 @@ import de.markusfisch.android.shadereditor.editor.Text;
  * What an update of a library the app brings does to each file of a copy,
  * with the version the copy is of as the base (SPEC 8.1): what only one side
  * changed is taken from it, what both changed is merged line by line, and a
- * clash goes to the new version.
+ * clash is the user's to decide.
  */
 final class LibraryThreeWay {
 	/**
 	 * files: what the copy is to hold; told: the files that stay or are
 	 * merged with what the user changed; lost: those whose changes go. Each
-	 * by its path in the library.
+	 * by its path in the library. clashes: what both changed, which files
+	 * and told have as far as it is decided.
 	 */
 	record Plan(Map<String, byte[]> files,
-			Map<String, LibraryUpdate.State> told, Set<String> lost) {
+			Map<String, LibraryUpdate.State> told, Set<String> lost,
+			List<HalfUpdate.Clash> clashes) {
 	}
 
 	/**
@@ -48,13 +52,15 @@ final class LibraryThreeWay {
 	 * mine is the copy, base the version it is of, theirs the one that comes,
 	 * of the library name. made is what an update that was cut off made of
 	 * the files: what it wrote is not merged again, what is not there is not
-	 * one the user deleted, and what it wrote in part is not theirs.
+	 * one the user deleted, and what it wrote in part is not theirs. half
+	 * has what was decided, edited the files as the editor has them.
 	 */
 	static Plan of(String name, int version, Map<String, byte[]> mine,
 			Map<String, byte[]> base, Map<String, byte[]> theirs,
-			Map<String, Made> made) {
+			Map<String, Made> made, HalfUpdate half, ProjectFiles edited)
+			throws LibraryAdding.Refused {
 		Plan plan = new Plan(new LinkedHashMap<>(), new HashMap<>(),
-				new HashSet<>());
+				new HashSet<>(), new ArrayList<>());
 		Set<String> all = new TreeSet<>(mine.keySet());
 		all.addAll(theirs.keySet());
 		all.addAll(base.keySet());
@@ -75,6 +81,11 @@ final class LibraryThreeWay {
 				if (!LineMerge.same(is, comes)) {
 					plan.told.put(file, LibraryUpdate.State.KEPT);
 				}
+			} else if (done != null && (is == null || done.isPart(is, hash)) &&
+					half.wrote(edited, file, comes, done.result()) != null) {
+				// Cut off while what was decided was written.
+				result = half.wrote(edited, file, comes, done.result());
+				plan.told.put(file, LibraryUpdate.State.MERGED);
 			} else if (done != null && is != null &&
 					done.isPart(is, hash)) {
 				result = comes;
@@ -107,13 +118,20 @@ final class LibraryThreeWay {
 					merged = LineMerge.same(merged, is) ? is
 							: LineMerge.ended(merged, comes);
 				}
+				if (merged == null && is != null &&
+						(comes != null || !hasTwin(file, theirs))) {
+					HalfUpdate.Clash clash = half.clash(edited, file, is,
+							comes);
+					plan.clashes.add(clash);
+					merged = half.result(clash);
+				} else if (merged == null && is != null) {
+					plan.lost.add(file);
+				}
 				result = merged != null ? merged : comes;
-				if (merged != null) {
+				if (merged != null && merged != comes) {
 					plan.told.put(file, Arrays.equals(merged, is)
 							? LibraryUpdate.State.KEPT
 							: LibraryUpdate.State.MERGED);
-				} else if (is != null) {
-					plan.lost.add(file);
 				}
 			}
 			if (result != null) {

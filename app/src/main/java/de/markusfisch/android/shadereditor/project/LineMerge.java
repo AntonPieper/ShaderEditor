@@ -9,9 +9,9 @@ import java.util.Map;
 
 /**
  * Merges two changes of a text line by line, as git merge-file does: a clash
- * is where the changes of both overlap or touch and differ. There are no
- * marks: a clash has no result. A line keeps its ending, so the bytes are
- * those of one of the three.
+ * is where the changes of both overlap or touch and differ. A clash has no
+ * result, or Git's marks where they are asked for. A line keeps its ending,
+ * so the bytes are those of one of the three.
  */
 final class LineMerge {
 	// Past this many lines inserted and deleted two texts are not compared,
@@ -91,10 +91,23 @@ final class LineMerge {
 
 	/** Both changes in one, or null: a clash, or no text to merge. */
 	static byte[] merge(byte[] base, byte[] ours, byte[] theirs) {
+		return marked(base, ours, theirs, null);
+	}
+
+	/**
+	 * The same with Git's marks round each clash, or null: no texts, or too
+	 * much changed. The first mark says where in the base its lines were, the
+	 * first from 0 and how many, as in "<<<<<<< 12,3"; the last ends with
+	 * name.
+	 */
+	static byte[] marked(byte[] base, byte[] ours, byte[] theirs,
+			String name) {
 		if (!isText(base) || !isText(ours) || !isText(theirs)) {
 			return null;
 		}
-		String joined = joined(lines(base), lines(ours), lines(theirs));
+		String joined = joined(lines(base), lines(ours), lines(theirs),
+				name == null ? null : new String(name.getBytes(
+						StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1));
 		return joined == null ? null
 				: joined.getBytes(StandardCharsets.ISO_8859_1);
 	}
@@ -102,6 +115,12 @@ final class LineMerge {
 	/** The one text with the changes of both, or null: a clash. */
 	static String joined(List<String> was, List<String> mine,
 			List<String> its) {
+		return joined(was, mine, its, null);
+	}
+
+	// name: what ends the marks of a clash, or null for no result then.
+	private static String joined(List<String> was, List<String> mine,
+			List<String> its, String name) {
 		Map<String, Integer> ids = new HashMap<>();
 		int[] b = ids(was, ids);
 		List<Hunk> a = hunks(b, ids(mine, ids));
@@ -134,15 +153,53 @@ final class LineMerge {
 			List<String> two = j > j0 ? side(was, its, c, j0, j, start, end)
 					: null;
 			if (one != null && two != null && !one.equals(two)) {
-				return null;
-			}
-			for (String line : one != null ? one : two) {
-				merged.append(line);
+				if (name == null) {
+					return null;
+				}
+				mark(merged, start, end, one, two, name);
+			} else {
+				append(merged, one != null ? one : two);
 			}
 			done = end;
 		}
 		append(merged, was, done, was.size());
 		return merged.toString();
+	}
+
+	// Cut as clashes cuts them: what both wrote alike at the ends is outside.
+	private static void mark(StringBuilder merged, int start, int end,
+			List<String> one, List<String> two, String name) {
+		int most = Math.min(one.size(), two.size());
+		int first = 0;
+		while (first < most && one.get(first).equals(two.get(first))) {
+			++first;
+		}
+		int last = 0;
+		while (last < most - first && one.get(one.size() - 1 - last)
+				.equals(two.get(two.size() - 1 - last))) {
+			++last;
+		}
+		append(merged, one.subList(0, first));
+		merged.append("<<<<<<< ").append(start).append(",")
+				.append(end - start).append("\n");
+		append(merged, one.subList(first, one.size() - last));
+		endLine(merged);
+		merged.append("=======\n");
+		append(merged, two.subList(first, two.size() - last));
+		endLine(merged);
+		merged.append(">>>>>>> ").append(name).append("\n");
+		append(merged, one.subList(one.size() - last, one.size()));
+	}
+
+	private static void append(StringBuilder to, List<String> lines) {
+		append(to, lines, 0, lines.size());
+	}
+
+	// The last line of a file may have no end.
+	private static void endLine(StringBuilder text) {
+		if (text.charAt(text.length() - 1) != '\n') {
+			text.append("\n");
+		}
 	}
 
 	/**

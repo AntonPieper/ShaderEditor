@@ -2160,7 +2160,24 @@ public final class OpenProject {
 	public void rename(ProjectPath from, ProjectPath to, ProjectPath beside,
 			ProjectPath besideTo, Callback<Moved> done) {
 		if (beside == null) {
-			rename(from, to, done);
+			ProjectPath manifest = LibraryUpdate.manifestOf(from);
+			if (manifest == null ||
+					!manifest.equals(LibraryUpdate.manifestOf(to))) {
+				rename(from, to, done);
+				return;
+			}
+			// What waits for a library goes on under its new name.
+			worker.execute(() -> {
+				boolean waits = HalfUpdate.waits(store, from);
+				main.execute(() -> {
+					if (waits) {
+						rename(from, to, HalfUpdate.folder(from),
+								HalfUpdate.folder(to), done);
+					} else {
+						rename(from, to, done);
+					}
+				});
+			});
 			return;
 		}
 		Refused open = refusal(new Journal.Move(beside, besideTo));

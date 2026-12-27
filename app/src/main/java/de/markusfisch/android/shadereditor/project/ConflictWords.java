@@ -7,13 +7,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * What the two sides of a conflict changed against the file both had, word
  * by word: which words, and the one text with both changes where they do
  * not touch. Git says nothing of the lines before a conflict, so they are
- * found by those of its sides. Anything but the main thread: a long line
- * takes a while.
+ * found by those of its sides; marks of the app's own say where they were.
+ * Anything but the main thread: a long line takes a while.
  */
 public final class ConflictWords {
 	// Of the three blocks together; above it nothing is said.
@@ -23,8 +25,16 @@ public final class ConflictWords {
 	private static final String OPERATORS = " <<= >>= ++ -- << >> <= >= == " +
 			"!= += -= *= /= %= &= |= ^= && || ^^ // /* */ ";
 
-	/** The lines of a conflict's two sides. */
-	public record Sides(List<String> ours, List<String> theirs) {
+	// What the app writes behind the first mark, see LineMerge.marked.
+	private static final Pattern PLACE = Pattern.compile(
+			"(\\d{1,9}),(\\d{1,9})");
+
+	/** The lines of a conflict's two sides, and what its first mark says. */
+	public record Sides(List<String> ours, List<String> theirs,
+			String mark) {
+		public Sides(List<String> ours, List<String> theirs) {
+			this(ours, theirs, "");
+		}
 	}
 
 	/**
@@ -46,15 +56,24 @@ public final class ConflictWords {
 	private final List<String> ours;
 	private final List<String> theirs;
 	private final List<Conflict> conflicts;
+	// Whether the marks say where in base the lines before both were.
+	private final boolean placed;
 	// Whether the file of both ends without a line break.
 	public final boolean cut;
 
 	public ConflictWords(@Nullable String base, @NonNull String ours,
 			@NonNull String theirs) {
+		this(base, ours, theirs, false);
+	}
+
+	/** placed: the marks are those of the app, which say the base's lines. */
+	public ConflictWords(@Nullable String base, @NonNull String ours,
+			@NonNull String theirs, boolean placed) {
+		this.placed = placed;
 		this.base = lines(base != null ? base : "");
 		this.ours = lines(ours);
 		this.theirs = lines(theirs);
-		conflicts = conflicts();
+		conflicts = placed ? List.of() : conflicts();
 		boolean was = cut(base != null ? base : "");
 		cut = cut(ours) != was ? cut(ours) : cut(theirs);
 	}
@@ -75,7 +94,8 @@ public final class ConflictWords {
 	}
 
 	public Reckoned reckon(Sides sides) {
-		List<String> before = before(sides.ours(), sides.theirs());
+		List<String> before = placed ? at(sides.mark())
+				: before(sides.ours(), sides.theirs());
 		if (before == null) {
 			return Reckoned.NONE;
 		}
@@ -100,6 +120,18 @@ public final class ConflictWords {
 				: combine(from, left, right),
 				changed(ours, left, from, sides.ours().size()),
 				changed(theirs, right, from, sides.theirs().size()));
+	}
+
+	// The lines of base that mark says, or null where it was typed over.
+	@Nullable
+	private List<String> at(String mark) {
+		Matcher place = PLACE.matcher(mark);
+		if (!place.matches()) {
+			return null;
+		}
+		int from = Integer.parseInt(place.group(1));
+		int to = from + Integer.parseInt(place.group(2));
+		return to <= base.size() ? base.subList(from, to) : null;
 	}
 
 	// The lines of base that the sides stand for: those of the conflict of

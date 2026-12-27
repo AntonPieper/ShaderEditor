@@ -201,7 +201,8 @@ public class LibraryUpdateCutTest {
 					undo ? files() : dying(n), take(), false);
 			if (undo) {
 				manifest(BundledVersions.version(name));
-				LibraryUpdate.named(files(), copy());
+				LibraryUpdate.named(files(), copy(), null,
+				null);
 				assertNull(applied.takeBack(dying(n)));
 			}
 			return false;
@@ -233,7 +234,8 @@ public class LibraryUpdateCutTest {
 		assertEquals(Map.of("fft", "shadereditor/fft@2"), take().names());
 		// Part of a file, as a storage that writes in place leaves it.
 		manifest(3);
-		LibraryUpdate.named(files(), copy());
+		LibraryUpdate.named(files(), copy(), null,
+				null);
 		write("Sunset/lib/fft/fft.glsl", "");
 		LibraryUpdate.apply(files(), take(), false);
 		assertTrue(all().get("fft/fft.glsl").contains("fftSteps"));
@@ -245,7 +247,8 @@ public class LibraryUpdateCutTest {
 			throws Exception {
 		open("spectrum", 4);
 		LibraryUpdate.apply(files(), take(), false);
-		LibraryUpdate.named(files(), copy());
+		LibraryUpdate.named(files(), copy(), null,
+				null);
 		write("Sunset/shader-project.json", "{\"libraries\": {" +
 				"\"spectrum\": \"shadereditor/spectrum@4\", " +
 				"\"fft\": \"shadereditor/fft@2\"}}\n");
@@ -350,7 +353,7 @@ public class LibraryUpdateCutTest {
 		open("drag", 1);
 		write(copy() + "/read.glsl", all().get("drag/drag.glsl"));
 		compared = compare(texts());
-		assertEquals(Set.of("read.glsl"), compared.take().lost());
+		assertEquals("read.glsl", compared.take().clashes().get(0).file());
 		assertEquals(Set.of("read.glsl"), compared.yours());
 	}
 

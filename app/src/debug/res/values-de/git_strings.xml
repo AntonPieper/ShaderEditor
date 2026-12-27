@@ -115,12 +115,7 @@
 	<string name="git_abort_ask">Merge abbrechen?</string>
 	<string name="git_abort_what">Die Dateien dieses Merges sind danach wieder wie in deinem letzten Commit. Was du entschieden hast, geht verloren. Deine Commits und deine anderen Änderungen bleiben.</string>
 	<string name="git_merge_aborted">Merge abgebrochen</string>
-	<string name="git_decide">Entscheiden</string>
-	<string name="git_open">offen</string>
-	<string name="git_decided">entschieden</string>
 	<string name="git_merged">zusammengeführt</string>
-	<string name="git_keep_it">Behalten</string>
-	<string name="git_delete_it">Löschen</string>
 	<string name="git_changed_phone">auf diesem Handy geändert</string>
 	<string name="git_changed_at">bei %s geändert</string>
 	<string name="git_deleted_phone">auf diesem Handy gelöscht</string>
@@ -153,10 +148,6 @@
 		<item quantity="other">Merge erstellt: %d Commits zu pushen</item>
 	</plurals>
 	<string name="git_to_commit">Weiter zum Commit</string>
-	<plurals name="git_conflicts">
-		<item quantity="one">%d Konflikt</item>
-		<item quantity="other">%d Konflikte</item>
-	</plurals>
 	<string name="git_community_new">Neuer Community-Eintrag auf GitHub</string>
 	<string name="git_community_mine">Mein Community-Eintrag auf GitHub</string>
 	<string name="git_community_never_pushed">Noch ist nichts gepusht, andere sehen also nichts.</string>

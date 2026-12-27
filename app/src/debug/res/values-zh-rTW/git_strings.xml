@@ -108,12 +108,7 @@
 	<string name="git_abort_ask">中止合併？</string>
 	<string name="git_abort_what">此次合併涉及的檔案將恢復到你最近一次提交的狀態。你已做的選擇會遺失。你的提交和其他變更會保留。</string>
 	<string name="git_merge_aborted">合併已中止</string>
-	<string name="git_decide">解決衝突</string>
-	<string name="git_open">待選擇</string>
-	<string name="git_decided">已選擇</string>
 	<string name="git_merged">已合併</string>
-	<string name="git_keep_it">保留</string>
-	<string name="git_delete_it">刪除</string>
 	<string name="git_changed_phone">在這支手機上有變更</string>
 	<string name="git_changed_at">在 %s 上有變更</string>
 	<string name="git_deleted_phone">在這支手機上已刪除</string>
@@ -143,9 +138,6 @@
 		<item quantity="other">已合併：%d 個提交待推送</item>
 	</plurals>
 	<string name="git_to_commit">前往提交</string>
-	<plurals name="git_conflicts">
-		<item quantity="other">%d 處衝突</item>
-	</plurals>
 	<string name="git_community_new">在 GitHub 上新增 Community 項目</string>
 	<string name="git_community_mine">我在 GitHub 上的 Community 項目</string>
 	<string name="git_community_never_pushed">尚未推送任何內容，其他人什麼也看不到。</string>

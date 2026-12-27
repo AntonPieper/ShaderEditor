@@ -126,12 +126,7 @@
 	<string name="git_abort_ask">Прервать слияние?</string>
 	<string name="git_abort_what">Файлы этого слияния снова станут такими, как в вашем последнем коммите. Принятые решения будут потеряны. Ваши коммиты и другие изменения останутся.</string>
 	<string name="git_merge_aborted">Слияние прервано</string>
-	<string name="git_decide">Решить</string>
-	<string name="git_open">не решено</string>
-	<string name="git_decided">выбрано</string>
 	<string name="git_merged">объединён</string>
-	<string name="git_keep_it">Оставить</string>
-	<string name="git_delete_it">Удалить</string>
 	<string name="git_changed_phone">изменён на этом телефоне</string>
 	<string name="git_changed_at">изменён на %s</string>
 	<string name="git_deleted_phone">удалён на этом телефоне</string>
@@ -170,12 +165,6 @@
 		<item quantity="other">Слияние выполнено: %d коммита не отправлено</item>
 	</plurals>
 	<string name="git_to_commit">К коммиту</string>
-	<plurals name="git_conflicts">
-		<item quantity="one">%d конфликт</item>
-		<item quantity="few">%d конфликта</item>
-		<item quantity="many">%d конфликтов</item>
-		<item quantity="other">%d конфликта</item>
-	</plurals>
 	<string name="git_community_new">Новая запись в Community на GitHub</string>
 	<string name="git_community_mine">Моя запись в Community на GitHub</string>
 	<string name="git_community_never_pushed">Ещё ничего не отправлено, поэтому другие ничего не увидят.</string>

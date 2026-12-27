@@ -184,6 +184,10 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 			Map<String, Line> lines) {
 		// Adds the line of entry, right in the folder in.
 		void line(String in, ProjectStore.Entry entry) {
+			if (HalfUpdate.is(files, ProjectPath.of(in + entry.name()))) {
+				// Nobody else can go on with it.
+				return;
+			}
 			List<String> paths = new ArrayList<>();
 			long bytes = collect(in, entry, ProjectPath.isHidden(entry.name()),
 					paths);

@@ -1148,6 +1148,17 @@
 	<string name="library_news_drag">drag 现在自带通道：只需 include 和 dragged()。你原有的 input 行仍然有效。自己编写的通道请 include drag/read.glsl。</string>
 	<string name="library_look_update">检查更新</string>
 	<string name="library_update">更新 %1$s</string>
+	<string name="library_update_now">更新</string>
+	<string name="library_to_update">继续更新</string>
+	<string name="library_go_on">继续更新</string>
+	<string name="library_abort">中止更新</string>
+	<string name="library_abort_ask">中止更新？</string>
+	<string name="library_abort_what">%1$s 仍为版本 %2$d。你已做的选择会丢失。</string>
+	<string name="library_keep_deciding">继续选择</string>
+	<string name="library_both_changed">你和版本 %1$d 都改过</string>
+	<string name="library_version">版本 %1$d</string>
+	<string name="library_changed_by_you">你改过</string>
+	<string name="library_not_in_version">版本 %1$d 中没有</string>
 	<string name="library_looks">之后，你的着色器画面可能会有变化。</string>
 	<string name="library_up_to_date">%1$s 已是最新</string>
 	<string name="library_is_version">%1$s 现在是版本 %2$d</string>
@@ -1819,4 +1830,12 @@
 	<string name="merge_marks_are_text">这些标记属于正文</string>
 	<string name="merge_bring_back">恢复此文件的冲突</string>
 	<string name="merge_all_files_more">所有文件…</string>
+	<string name="merge_decide">解决冲突</string>
+	<string name="merge_open">待选择</string>
+	<string name="merge_decided">已选择</string>
+	<string name="merge_keep_it">保留</string>
+	<string name="merge_delete_it">删除</string>
+	<plurals name="merge_conflicts">
+		<item quantity="other">%d 处冲突</item>
+	</plurals>
 </resources>

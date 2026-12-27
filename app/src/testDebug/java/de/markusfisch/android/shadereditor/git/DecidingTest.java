@@ -156,8 +156,8 @@ public class DecidingTest {
 	@Test
 	public void fromTheSheetThroughEachFileToTheCommit() throws Exception {
 		merge();
-		assertEquals("2 conflicts", row(0, R.id.git_state));
-		assertEquals("1 conflict", row(1, R.id.git_state));
+		assertEquals("2 conflicts", row(0, R.id.conflict_state));
+		assertEquals("1 conflict", row(1, R.id.conflict_state));
 		View dialog = git().merge.dialog.findViewById(R.id.git_commit);
 		assertEquals("nothing is committed with marks left", View.GONE,
 				dialog.getVisibility());
@@ -189,7 +189,7 @@ public class DecidingTest {
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		assertEquals("one\r\ntwo here\r\ntwo there\r\nthree\r\n",
 				read("notes.md"));
-		assertEquals("merged", row(0, R.id.git_state));
+		assertEquals("merged", row(0, R.id.conflict_state));
 		git().merge.dialog.findViewById(R.id.git_commit).performClick();
 		Screens.until("it is committed", () -> git().merge.dialog == null);
 		Screens.until("the bar goes", () -> !shown(R.id.merge_bar));
@@ -266,7 +266,7 @@ public class DecidingTest {
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		assertEquals("Conflict 2 of 2", state());
 		((ViewGroup) git().merge.dialog.findViewById(R.id.git_conflicts))
-				.getChildAt(0).findViewById(R.id.git_file_row).performClick();
+				.getChildAt(0).findViewById(R.id.conflict_file_row).performClick();
 		Screens.until("the first conflict", () ->
 				git().merge.dialog == null &&
 						"Conflict 1 of 2".equals(state()));
@@ -437,7 +437,7 @@ public class DecidingTest {
 		assertEquals("\nhere\n\n\n\n" + SHOWN, built());
 		menu("All files…");
 		Screens.until("the sheet", () -> git().merge.dialog != null);
-		assertEquals("1 conflict", row(0, R.id.git_state));
+		assertEquals("1 conflict", row(0, R.id.conflict_state));
 		assertEquals(View.GONE, git().merge.dialog.findViewById(
 				R.id.git_commit).getVisibility());
 		assertEquals("\nhere\n\n\n\n" + SHOWN, savedBuild());
@@ -566,8 +566,8 @@ public class DecidingTest {
 				document().selection().head()));
 		menu("All files…");
 		Screens.until("the sheet", () -> git().merge.dialog != null);
-		assertEquals("Sun.frag", row(0, R.id.git_file));
-		assertEquals("1 conflict", row(0, R.id.git_state));
+		assertEquals("Sun.frag", row(0, R.id.conflict_file));
+		assertEquals("1 conflict", row(0, R.id.conflict_state));
 		assertEquals(View.VISIBLE, git().merge.dialog.findViewById(
 				R.id.git_next).getVisibility());
 	}

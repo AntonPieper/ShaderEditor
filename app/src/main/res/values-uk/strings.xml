@@ -1266,6 +1266,17 @@
 	<string name="library_news_drag">drag тепер приносить власний прохід: досить include і dragged(). Ваш рядок input і далі працює. Власний прохід підключає drag/read.glsl.</string>
 	<string name="library_look_update">Перевірити оновлення</string>
 	<string name="library_update">Оновити %1$s</string>
+	<string name="library_update_now">Оновити</string>
+	<string name="library_to_update">До оновлення</string>
+	<string name="library_go_on">Продовжити оновлення</string>
+	<string name="library_abort">Перервати оновлення</string>
+	<string name="library_abort_ask">Перервати оновлення?</string>
+	<string name="library_abort_what">%1$s залишиться версією %2$d. Прийняті рішення буде втрачено.</string>
+	<string name="library_keep_deciding">Вирішувати далі</string>
+	<string name="library_both_changed">Змінено вами та версією %1$d</string>
+	<string name="library_version">Версія %1$d</string>
+	<string name="library_changed_by_you">змінений вами</string>
+	<string name="library_not_in_version">немає у версії %1$d</string>
 	<string name="library_looks">Після цього шейдер може виглядати інакше.</string>
 	<string name="library_up_to_date">%1$s: новішої версії немає</string>
 	<string name="library_is_version">%1$s: тепер версія %2$d</string>
@@ -1952,4 +1963,15 @@
 	<string name="merge_marks_are_text">Ці позначки — частина тексту</string>
 	<string name="merge_bring_back">Повернути конфлікти файлу</string>
 	<string name="merge_all_files_more">Усі файли…</string>
+	<string name="merge_decide">Вирішити</string>
+	<string name="merge_open">не вирішено</string>
+	<string name="merge_decided">вибрано</string>
+	<string name="merge_keep_it">Залишити</string>
+	<string name="merge_delete_it">Видалити</string>
+	<plurals name="merge_conflicts">
+		<item quantity="one">%d конфлікт</item>
+		<item quantity="few">%d конфлікти</item>
+		<item quantity="many">%d конфліктів</item>
+		<item quantity="other">%d конфлікту</item>
+	</plurals>
 </resources>

@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -1122,7 +1123,9 @@ final class FolderSource {
 				String entry = namedIn != null ? LibraryUpdate.published(says,
 						folder.getFileName()) : null;
 				// One the app brings needs no site.
-				String published = entry != null && (LibraryAdding
+				boolean waits = entry != null &&
+						HalfUpdate.waits(listed.files(), folder);
+				String published = entry != null && (waits || LibraryAdding
 						.isBundled(entry) || CommunityHold.isOffered(context))
 						? entry : null;
 				OpenProject.Folder items = listed != null
@@ -1202,13 +1205,13 @@ final class FolderSource {
 						origins.put(path, new Listing.Intro(context.getString(
 								R.string.library_copied_from,
 								UpdatingLibrary.shown(folder, origin)), path,
-								true, false));
+								true, false, false));
 					} else if (published != null && changes) {
 						origins.put(path, new Listing.Intro(context.getString(
 								R.string.library_by_version,
 								published.substring(0, published.indexOf('/')),
 								LibraryAdding.version(published)), path, true,
-								true));
+								true, waits));
 					} else {
 						origins.remove(path);
 					}

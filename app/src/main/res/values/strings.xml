@@ -1205,6 +1205,17 @@
 	<string name="library_news_drag">drag now brings its own pass: the include and dragged() are enough. Your own input line still works. A pass of your own includes drag/read.glsl.</string>
 	<string name="library_look_update">Look for an update</string>
 	<string name="library_update">Update %1$s</string>
+	<string name="library_update_now">Update</string>
+	<string name="library_to_update">On to the update</string>
+	<string name="library_go_on">Continue update</string>
+	<string name="library_abort">Abort update</string>
+	<string name="library_abort_ask">Abort update?</string>
+	<string name="library_abort_what">%1$s stays version %2$d. What you decided is lost.</string>
+	<string name="library_keep_deciding">Keep deciding</string>
+	<string name="library_both_changed">Changed by you and by version %1$d</string>
+	<string name="library_version">Version %1$d</string>
+	<string name="library_changed_by_you">changed by you</string>
+	<string name="library_not_in_version">not in version %1$d</string>
 	<string name="library_looks">Your shader may look different afterwards.</string>
 	<string name="library_up_to_date">%1$s is up to date</string>
 	<string name="library_is_version">%1$s is version %2$d now</string>
@@ -1876,4 +1887,13 @@
 	<string name="merge_marks_are_text">These marks belong to the text</string>
 	<string name="merge_bring_back">Bring back the file’s conflicts</string>
 	<string name="merge_all_files_more">All files…</string>
+	<string name="merge_decide">Decide</string>
+	<string name="merge_open">open</string>
+	<string name="merge_decided">decided</string>
+	<string name="merge_keep_it">Keep it</string>
+	<string name="merge_delete_it">Delete it</string>
+	<plurals name="merge_conflicts">
+		<item quantity="one">%d conflict</item>
+		<item quantity="other">%d conflicts</item>
+	</plurals>
 </resources>
