@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.io.IOException;
 
@@ -39,6 +40,12 @@ public interface FileMerge {
 	/** What ends its conflicts, behind the mark: others may be text. */
 	@NonNull
 	String name();
+
+	/** The line that begins each, where no text has it, else null. */
+	@Nullable
+	default String begin() {
+		return null;
+	}
 
 	/** Whether all marks but its own are text. */
 	boolean isSettled();

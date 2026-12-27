@@ -386,15 +386,15 @@ public class FileTextsTest {
 
 		// Not the write the journal holds; then a file that changed
 		// again; then as asked.
-		texts.reload(MAIN, 2, false, null, null, reloaded -> aside.add(
+		texts.reload(MAIN, 2, false, null, null, null, reloaded -> aside.add(
 				reloaded.aside()));
-		texts.reload(MAIN, 1, true, "another", null, reloaded -> aside.add(
+		texts.reload(MAIN, 1, true, "another", null, null, reloaded -> aside.add(
 				reloaded.aside()));
 		worker.run();
 		main.run();
 		assertEquals(List.of(-1, -1), aside);
 		assertEquals("mine", journal.read(MAIN).text().toString());
-		texts.reload(MAIN, 1, true, base, null, reloaded -> aside.add(
+		texts.reload(MAIN, 1, true, base, null, null, reloaded -> aside.add(
 				reloaded.aside()));
 		worker.run();
 		main.run();
@@ -433,7 +433,7 @@ public class FileTextsTest {
 		Opened opened = (Opened) open(MAIN, 6);
 
 		// Every step of it, and the state the text is found at.
-		assertEquals(List.of(new FileRecord.Replaced(1, state, -1)),
+		assertEquals(List.of(new FileRecord.Replaced(1, state, null)),
 				opened.replaced());
 		opened.document().undo();
 		assertEquals("mine", opened.text().toString());

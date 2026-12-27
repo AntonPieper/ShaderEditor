@@ -157,6 +157,25 @@ public final class Conflicts {
 		return left;
 	}
 
+	/**
+	 * These of text, and where none is left over, a line begin that is in no
+	 * whole one is.
+	 */
+	public Conflicts orLeft(Text text, String begin) {
+		if (left > -1) {
+			return this;
+		}
+		int n = 0;
+		Text.Cursor lines = text.cursor(0);
+		do {
+			if (lines.line().equals(begin) && at(n) < 0) {
+				return new Conflicts(all, n);
+			}
+			++n;
+		} while (lines.next());
+		return this;
+	}
+
 	/** The one line is in, or -1. */
 	public int at(int line) {
 		int next = next(line);
@@ -183,7 +202,7 @@ public final class Conflicts {
 		List<String> lines = new ArrayList<>(Math.max(0, to - from));
 		for (int i = from; i < to; ++i) {
 			String line = text.line(i);
-			lines.add(i == from && line.startsWith("\uFEFF")
+			lines.add(i == from && hasBom(text, i)
 					? line.substring(1)
 					: line);
 		}
@@ -267,12 +286,30 @@ public final class Conflicts {
 				: text.lineStart(c.end() + 1), kept);
 	}
 
+	/**
+	 * Whether line, the first of a side, begins with the byte order mark of
+	 * the file: only in a conflict that begins the text. Elsewhere it is a
+	 * character like any.
+	 */
+	public static boolean hasBom(Text text, int line) {
+		if (!text.line(line).startsWith("\uFEFF") ||
+				mark(text.line(0)) != '<') {
+			return false;
+		}
+		for (int i = 1; i < line; ++i) {
+			if (mark(text.line(i)) == '>') {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	// With the line break of the last one; there is always a line behind.
 	// Git's mark stands before the byte order mark of a file. That would
 	// begin the text now, which no file can hold.
 	private static Text lines(Text text, int from, int to) {
 		int start = text.lineStart(from);
-		return text.slice(from < to && text.line(from).startsWith("\uFEFF")
+		return text.slice(from < to && hasBom(text, from)
 				? start + 1
 				: start, text.lineStart(to));
 	}

@@ -103,6 +103,21 @@ public class MergeWithStoredTest {
 		assertFalse(shown(R.id.conflict_bar));
 	}
 
+	@Test
+	public void aDamagedMarkIsNamedAndNotSaved() throws IOException {
+		merge();
+		String text = document().text().toString();
+		int end = text.indexOf('\n', text.indexOf(">>>>>>> "));
+		document().replace(end - 1, end, Text.EMPTY);
+		settle();
+		assertEquals("A conflict mark is left in line 1",
+				text(R.id.merge_bar_state));
+		assertEquals("Go there", text(R.id.merge_bar_next));
+		file().save(false);
+		settle();
+		assertEquals("// theirs\n" + code, read());
+	}
+
 	// The menu's button goes with the last conflict.
 	@Test
 	public void whatTheMenuKeptIsSaidByTheButtonThatIsLeft() {

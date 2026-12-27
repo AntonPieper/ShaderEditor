@@ -528,7 +528,7 @@ public final class Deciding {
 
 	private int[][] behindBom(int first, int[][] side) {
 		if (side.length == 0 || side[0] == null ||
-				!document.text().line(first).startsWith("\uFEFF")) {
+				!Conflicts.hasBom(document.text(), first)) {
 			return side;
 		}
 		int[][] moved = side.clone();
@@ -572,7 +572,10 @@ public final class Deciding {
 
 	// Those that this merge made.
 	private Conflicts ofMerge() {
-		return Conflicts.of(document.text(), merge.name());
+		Conflicts own = Conflicts.of(document.text(), merge.name());
+		return merge.begin() != null
+				? own.orLeft(document.text(), merge.begin())
+				: own;
 	}
 
 	private <T extends View> T view(int id) {

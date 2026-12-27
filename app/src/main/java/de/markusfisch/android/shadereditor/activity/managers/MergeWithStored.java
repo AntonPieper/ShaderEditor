@@ -113,6 +113,12 @@ final class MergeWithStored implements FileMerge {
 		return name;
 	}
 
+	@NonNull
+	@Override
+	public String begin() {
+		return StoredMerge.BEGIN;
+	}
+
 	// Any other marks were in the text before.
 	@Override
 	public boolean isSettled() {

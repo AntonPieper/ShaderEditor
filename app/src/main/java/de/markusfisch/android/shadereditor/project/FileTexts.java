@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
+import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.OpenProject.Outcome;
@@ -44,12 +45,13 @@ public final class FileTexts {
 	 * noted: a note of a rename or a deletion names that journal, so it is
 	 * the text of the file that left the name. A document of unsaved text
 	 * starts modified, whatever its history; replaced are the texts reloads
-	 * replaced, each with the state undo or redo find it at. Made on the
+	 * replaced, each with the state undo or redo find it at; merged: the
+	 * revision its journal says it was merged with, or null. Made on the
 	 * worker, so a device without the memory for it is told there.
 	 */
 	public record Opened(Document document, boolean unsaved,
 			String revision, int journal, long id, boolean noted,
-			Said unreadable, boolean damaged,
+			Said unreadable, boolean damaged, String merged,
 			List<FileRecord.Replaced> replaced)
 			implements Opening {
 		public Text text() {
@@ -168,10 +170,12 @@ public final class FileTexts {
 	 * the journal holds at that write: before main is told, that journal is
 	 * put aside, durable, and only if it holds exactly that write. From then
 	 * on the file has no journal, whatever happens to main. mine, or null,
-	 * is that text where the stored one is to be merged with it.
+	 * is that text where the stored one is to be merged with it, and before
+	 * the merge it is of already, or null.
 	 */
-	public void reload(ProjectPath path, int held, boolean expect,
-			String seen, Text mine, Callback<Reloaded> done) {
+	void reload(ProjectPath path, int held, boolean expect,
+			String seen, Text mine, FileRecord.Merge before,
+			Callback<Reloaded> done) {
 		run(() -> {
 			Opening opening;
 			List<Document.Change> merged = null;
@@ -182,9 +186,9 @@ public final class FileTexts {
 			}
 			try {
 				if (mine != null && opening instanceof Opened opened &&
-						store.undecided(path) == null) {
-					merged = StoredMerge.changes(mine, opened.text(),
-							opened.revision());
+						!isGits(path, opened.text(), mine)) {
+					merged = StoredMerge.changes(mine, before,
+							opened.text(), opened.revision());
 				}
 			} catch (OutOfMemoryError e) {
 				// The file itself could be read: the other ways stay.
@@ -219,8 +223,20 @@ public final class FileTexts {
 	 */
 	public void save(ProjectPath path, Text text, int state, String base,
 			Callback<Save> done) {
+		save(path, text, null, state, base, done);
+	}
+
+	/**
+	 * The same of text that was merged with the one stored at merged, null
+	 * for none: while a mark of that is in it, it is not written. The journal
+	 * tells it of its text.
+	 */
+	void save(ProjectPath path, Text text, String merged, int state,
+			String base, Callback<Save> done) {
 		run(() -> {
-			Save save = save(path, text, base, state);
+			Save save = save(path, text, merged != null
+					? StoredMerge.name(merged)
+					: null, base, state);
 			main.execute(() -> done.done(save));
 		});
 	}
@@ -589,7 +605,8 @@ public final class FileTexts {
 
 	// noted: a note of a rename or a deletion names its journal.
 	record Unsaved(Journal.Header header, Found found, String revision,
-			boolean noted) {
+			boolean noted,
+			boolean merging) {
 	}
 
 	// damaged: journals without a readable header; complete: the folder and
@@ -627,7 +644,8 @@ public final class FileTexts {
 				// file opens as stored, as the user asked, and undo leads to the text.
 			} else {
 				unsaved.add(new Unsaved(header, checked.found(),
-						checked.revision(), noted(path, header.id())));
+						checked.revision(), noted(path, header.id()),
+						checked.merging()));
 			}
 		}
 		// Text a reload replaced, of a file that is gone and has no journal:
@@ -648,7 +666,7 @@ public final class FileTexts {
 				Journal.Header header = journal.header(path);
 				if (header != null) {
 					unsaved.add(new Unsaved(header, Found.MISSING, null,
-							false));
+							false, false));
 				}
 			}
 		}
@@ -749,7 +767,7 @@ public final class FileTexts {
 			// Text typed back to what is stored is saved too.
 			return new Checked(Found.SAME, null, base, unsaved &&
 					holds(content.bytes(), path, mine),
-					store.undecided(path) != null);
+					isGits(path, content.bytes(), mine));
 		} else if (content.bytes().length > Document.MAX_BYTES) {
 			return new Checked(Found.TOO_LARGE, null, revision, false);
 		} else if (unsaved) {
@@ -759,13 +777,31 @@ public final class FileTexts {
 					? new Checked(Found.NOT_TEXT, null, revision, false)
 					: new Checked(Found.CHANGED, null, revision,
 							holds(content.bytes(), path, mine),
-							store.undecided(path) != null);
+							isGits(path, content.bytes(), mine));
 		}
 		Text text = decode(content.bytes());
 		return text != null
 				? new Checked(Found.CHANGED, text, revision, false,
-						store.undecided(path) != null)
+						isGits(path, text, null))
 				: new Checked(Found.NOT_TEXT, null, revision, false);
+	}
+
+	private boolean isGits(ProjectPath path, byte[] stored, Text mine) {
+		String undecided = store.undecided(path);
+		return undecided != null && (undecided.isEmpty() ||
+				isGits(path, decode(stored), mine));
+	}
+
+	// Whether Git has a merge of the file open: in its index, or by conflicts
+	// that end with the commit being merged. Of any other file of the
+	// repository it names that commit, too.
+	private boolean isGits(ProjectPath path, Text stored, Text mine) {
+		String undecided = store.undecided(path);
+		return undecided != null && (undecided.isEmpty() ||
+				stored != null &&
+						Conflicts.of(stored, undecided).count() > 0 ||
+				mine != null &&
+						Conflicts.of(mine, undecided).count() > 0);
 	}
 
 	// mine, or the journal's when null.
@@ -810,7 +846,9 @@ public final class FileTexts {
 		return null;
 	}
 
-	private Save save(ProjectPath path, Text text, String base, int state) {
+	// open: what ends the marks of a merge that may be open in text, or null.
+	private Save save(ProjectPath path, Text text, String open, String base,
+			int state) {
 		Text written = text;
 		if (written == null) {
 			Journal.Recovered recovered = journal.read(path);
@@ -822,11 +860,14 @@ public final class FileTexts {
 						false), null);
 			}
 			written = recovered != null ? recovered.text() : null;
+			if (recovered != null && recovered.header().merged() != null) {
+				open = StoredMerge.name(recovered.header().merged());
+			}
 		}
 		if (written == null) {
 			return new Save(state, null, null);
 		}
-		if (StoredMerge.open(written) != null) {
+		if (open != null && StoredMerge.open(written, open) != null) {
 			return new Save(state, new OpenProject.Conflict(
 					Said.of(Said.Kind.CONFLICTS_OPEN)), null);
 		}
@@ -936,7 +977,8 @@ public final class FileTexts {
 		return reached == null || reached.isEmpty() ? opened : new Opened(
 				document, opened.unsaved(), opened.revision(),
 				opened.journal(), opened.id(), opened.noted(),
-				opened.unreadable(), opened.damaged(), reached);
+				opened.unreadable(), opened.damaged(), opened.merged(),
+				reached);
 	}
 
 	// Null unless storage is at revision.
@@ -1016,24 +1058,26 @@ public final class FileTexts {
 			List<FileRecord.Replaced> reached) {
 		for (int i = sought.size(); i-- > 0; ) {
 			if (same(walked.text(), sought.get(i).text())) {
-				int number = sought.get(i).number();
-				int merged = sought.remove(i).merged()
-						? after(walked.history(), walked.state())
-						: -1;
-				reached.add(new FileRecord.Replaced(
-						number, walked.state(), merged));
+				Journal.Replaced one = sought.remove(i);
+				reached.add(new FileRecord.Replaced(one.number(),
+						walked.state(), one.header().into() != null
+								? merge(walked, one.header())
+								: null));
 			}
 		}
 	}
 
-	// The state of the step made on state, or -1.
-	private static int after(Document.History history, int state) {
-		for (Document.History.Step step : history.redo()) {
-			if (step.stateBefore() == state) {
-				return step.stateAfter();
-			}
+	// The merge that is the next step of walked, of whose text header was the
+	// journal's; null without one.
+	private static FileRecord.Merge merge(Document walked,
+			Journal.Header header) {
+		Document next = new Document(walked.text());
+		if (!next.restore(walked.history()) || !next.canRedo()) {
+			return null;
 		}
-		return -1;
+		next.redo();
+		return new FileRecord.Merge(next.state(), header.base(),
+				header.into(), next.text());
 	}
 
 	// Undo leads to each of replaced, the newest first.
@@ -1045,9 +1089,13 @@ public final class FileTexts {
 		int state = 0;
 		for (int i = 0, n = replaced.size(); i < n; ++i) {
 			Text from = replaced.get(i).text();
+			Journal.Header header = replaced.get(i).header();
 			Text to = i + 1 < n ? replaced.get(i + 1).text() : text;
 			reached.add(new FileRecord.Replaced(replaced.get(i).number(),
-					++state, replaced.get(i).merged() ? state + 1 : -1));
+					++state, header.into() != null
+							? new FileRecord.Merge(state + 1, header.base(),
+									header.into(), null)
+							: null));
 			List<Document.Change> changes = List.of(
 					new Document.Change(0, from, to));
 			steps.add(new Document.History.Step(changes, start, start, state,
@@ -1077,7 +1125,8 @@ public final class FileTexts {
 		Text text = recovered.text();
 		return new Opened(new Document(text, Document.bytes(text)), true,
 				recovered.header().base(), recovered.revision(),
-				recovered.header().id(), noted, null, false, List.of());
+				recovered.header().id(), noted, null, false,
+				recovered.header().merged(), List.of());
 	}
 
 	private record Unread(Said reason, boolean damaged) {
@@ -1126,7 +1175,7 @@ public final class FileTexts {
 		return new Opened(new Document(text, Document.bytes(text)), false,
 				content.revision(), -1, 0, false,
 				unread != null ? unread.reason() : null,
-				unread != null && unread.damaged(), List.of());
+				unread != null && unread.damaged(), null, List.of());
 	}
 
 	// Null when they are not text the editor opens.

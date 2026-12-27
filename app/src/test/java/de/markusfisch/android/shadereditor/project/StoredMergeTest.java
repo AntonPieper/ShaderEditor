@@ -62,7 +62,7 @@ public class StoredMergeTest {
 		conflict();
 		merge();
 
-		String name = StoredMerge.open(document().text());
+		String name = project.openMerge(A);
 		assertEquals("1\n<<<<<<< yours\nmine\n=======\n2\n>>>>>>> " + name +
 				"\n3\n<<<<<<< yours\n4\n=======\ntheirs\n>>>>>>> " + name +
 				"\n5\n", text());
@@ -245,7 +245,7 @@ public class StoredMergeTest {
 
 		// Keep consents to that version, and still writes no marks.
 		merge();
-		String name = StoredMerge.open(document().text());
+		String name = project.openMerge(A);
 		assertEquals("1\n<<<<<<< yours\nmine\n=======\n2\n>>>>>>> " + name +
 				"\n3\n<<<<<<< yours\n4\n=======\ntheirs again\n>>>>>>> " +
 				name + "\n5\n<<<<<<< yours\n=======\n6\n>>>>>>> " + name +
@@ -404,6 +404,158 @@ public class StoredMergeTest {
 		assertNotNull(project.conflict(A));
 	}
 
+	// A keyboard may ask for both before the editor tells of either.
+	@Test
+	public void undoneTwiceInOneBatchItIsAskedAbout() throws IOException {
+		conflict("b", "mine", "file");
+		merge();
+		decide(0, Side.THEIRS);
+		document().beginBatch();
+		document().undo();
+		document().undo();
+		document().endBatch();
+		save(false);
+		assertEquals("mine", text());
+		assertEquals("file", read());
+		assertNotNull(project.conflict(A));
+		document().beginBatch();
+		document().redo();
+		document().undo();
+		document().replace(0, 0, Text.of("0"));
+		document().endBatch();
+		save(false);
+		assertEquals("file", read());
+	}
+
+	// The consent was given for the text with the merge.
+	@Test
+	public void keptAndUndoneBeforeItIsWrittenItIsAskedAbout()
+			throws IOException {
+		conflict();
+		merge();
+		write("newer\n");
+		refresh();
+		choose(Choice.KEEP);
+		document().undo();
+		save(false);
+		assertEquals("newer\n", read());
+		assertNotNull(project.conflict(A));
+		document().redo();
+		steps.settle();
+		assertNull(project.conflict(A));
+	}
+
+	@Test
+	public void aDamagedMarkIsNoDecision() throws IOException {
+		for (boolean begin : new boolean[]{false, true}) {
+			conflict("b", "mine", "file");
+			merge();
+			int at = begin ? 0 : text().length() - 1;
+			document().replace(at, at + 1, Text.EMPTY);
+			save(false);
+			assertEquals("file", read());
+			assertNotNull(project.openMerge(A));
+			// Nor does another Merge take it for one.
+			write("new");
+			refresh();
+			assertEquals(Said.Kind.CANNOT_MERGE,
+					choose(Choice.MERGE).kind());
+			document().undo();
+			decideAll(Side.OURS);
+			choose(Choice.KEEP);
+			save(false);
+			assertEquals("mine", read());
+		}
+	}
+
+	@Test
+	public void whatIsTypedOnTheSideOfTheFileStays() throws IOException {
+		for (boolean again : new boolean[]{false, true}) {
+			conflict();
+			merge();
+			if (again) {
+				flush();
+				kill(false);
+				load();
+			}
+			int at = text().indexOf("theirs");
+			document().replace(at, at, Text.of("typed!"));
+			write("1\n2\n3\nnew\n5\n");
+			refresh();
+			merge();
+			String name = project.openMerge(A);
+			assertEquals("1\n<<<<<<< yours\nmine\n=======\n2\n>>>>>>> " +
+					name + "\n3\n<<<<<<< yours\n4\ntyped!theirs\n" +
+					"=======\nnew\n>>>>>>> " + name + "\n5\n", text());
+		}
+	}
+
+	@Test
+	public void aLineAsAMarkIsTextWithoutAMerge() throws IOException {
+		String line = ">>>>>>> storage 0123456789ab\n<<<<<<< yours\n";
+		write(BASE);
+		project = open(id);
+		load();
+		document().replace(0, 0, Text.of(line));
+		save(false);
+		assertEquals(line + BASE, read());
+		assertNull(project.openMerge(A));
+	}
+
+	@Test
+	public void redoneAfterTheEndOfTheAppItGoesOn() throws IOException {
+		conflict();
+		merge();
+		document().undo();
+		flush();
+		kill(false);
+		load();
+		assertNotNull(project.conflict(A));
+		document().redo();
+		steps.settle();
+		assertNull(project.conflict(A));
+		decide(0, Side.OURS);
+		decide(0, Side.THEIRS);
+		save(false);
+		assertEquals("1\nmine\n3\ntheirs\n5\n", read());
+	}
+
+	@Test
+	public void gitsMergeIsKnownAtOnceAndOfItsFilesOnly()
+			throws IOException {
+		gitMerge = "";
+		conflict();
+		flush();
+		kill(false);
+		steps.settle();
+		assertTrue(project.isMerging(A));
+		load();
+		assertTrue(project.isMerging(A));
+		choose(Choice.KEEP);
+		refresh();
+		assertTrue(project.isMerging(A));
+		// Another file of the repository.
+		gitMerge = "0123456789";
+		conflict();
+		assertFalse(project.isMerging(A));
+		merge();
+		// One of this merge that Git has settled.
+		String git = "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> 0123456789\n";
+		conflict(BASE, MINE + git, THEIRS + git);
+		assertTrue(project.isMerging(A));
+	}
+
+	@Test
+	public void aCharacterAsAByteOrderMarkStays() throws IOException {
+		conflict("first\nb", "first\n\uFEFFmine", "first\n\uFEFFfile");
+		merge();
+		decide(0, Side.OURS);
+		assertEquals("first\n\uFEFFmine", text());
+		document().undo();
+		decide(0, Side.THEIRS);
+		assertEquals("first\n\uFEFFfile", text());
+	}
+
 	@Test
 	public void marksThatArePastedAreNoMerge() throws IOException {
 		conflict();
@@ -421,7 +573,7 @@ public class StoredMergeTest {
 			throws IOException {
 		conflict();
 		merge();
-		gitMerge = "0123456789";
+		gitMerge = "";
 		refresh();
 		assertTrue(project.isMerging(A));
 		gitMerge = null;
@@ -444,21 +596,36 @@ public class StoredMergeTest {
 	@Test
 	public void marksAreFoundWhateverIsTyped() throws IOException {
 		conflict();
-		String mark = ">>>>>>> storage 0123456789ab";
+		merge();
+		String name = project.openMerge(A);
+		String mark = ">>>>>>> " + name;
 		Random random = new Random(7);
 		int open = 0;
+		int steps = 0;
 		for (int i = 0; i < 3000; ++i) {
 			Document document = document();
+			int state = document.state();
 			int length = document.text().length();
 			int from = random.nextInt(length + 1);
 			int to = Math.min(length, from + random.nextInt(4));
 			int cut = random.nextInt(mark.length());
-			switch (random.nextInt(8)) {
-				case 0 -> document.undo();
-				case 1 -> document.redo();
+			int what = random.nextInt(9);
+			switch (what) {
+				case 0 -> {
+					// Never past the merge.
+					if (steps > 0) {
+						document.undo();
+						--steps;
+					}
+				}
+				case 1 -> {
+					steps += document.canRedo() ? 1 : 0;
+					document.redo();
+				}
 				case 2 -> document.replace(from, to, Text.of("\n"));
-				case 3 -> document.replace(from, from,
-						Text.of("\n" + mark + "\n"));
+				case 3 -> document.replace(from, from, Text.of("\n" +
+						(random.nextBoolean() ? mark : StoredMerge.BEGIN) +
+						"\n"));
 				case 4 -> {
 					document.beginBatch();
 					document.replace(from, from,
@@ -467,14 +634,15 @@ public class StoredMergeTest {
 							Text.of(mark.substring(cut) + "\n"));
 					document.endBatch();
 				}
-				case 5 -> document.replace(0, length, Text.of(MINE));
+				case 5, 6 -> document.replace(0, length, Text.of(MINE));
 				default -> document.replace(from, to, Text.EMPTY);
 			}
-			String name = StoredMerge.open(document.text());
-			assertEquals(name, project.openMerge(A));
-			open += name != null ? 1 : 0;
+			steps += what > 1 && document.state() != state ? 1 : 0;
+			String found = StoredMerge.open(document.text(), name);
+			assertEquals(found, project.openMerge(A));
+			open += found != null ? 1 : 0;
 		}
-		assertTrue(open > 100 && open < 2900);
+		assertTrue("" + open, open > 100 && open < 2900);
 	}
 
 	@Test
@@ -592,7 +760,7 @@ public class StoredMergeTest {
 
 	@Test
 	public void aFileGitIsMergingIsLeftToGit() throws IOException {
-		gitMerge = "0123456789";
+		gitMerge = "";
 		conflict();
 		assertTrue(project.isMerging(A));
 		assertEquals(Said.Kind.CANNOT_MERGE, choose(Choice.MERGE).kind());
@@ -647,7 +815,7 @@ public class StoredMergeTest {
 		if (mine.equals(theirs)) {
 			return;
 		}
-		List<Document.Change> changes = StoredMerge.changes(Text.of(mine),
+		List<Document.Change> changes = StoredMerge.changes(Text.of(mine), null,
 				Text.of(theirs), "r");
 		for (Side side : new Side[]{Side.OURS, Side.THEIRS}) {
 			Document document = new Document(Text.of(mine));
@@ -662,7 +830,7 @@ public class StoredMergeTest {
 			document.endBatch();
 			String merged = document.text().toString();
 			Conflicts all = Conflicts.of(document.text(),
-					StoredMerge.open(document.text()));
+					StoredMerge.name("r"));
 			all.decide(document, 0, all.count(), side, false);
 			assertEquals(merged, side == Side.OURS ? mine : theirs,
 					document.text().toString());
@@ -766,7 +934,7 @@ public class StoredMergeTest {
 		private void act() throws IOException {
 			shown();
 			String text = text();
-			int what = random.nextInt(12);
+			int what = random.nextInt(13);
 			told.append(' ').append(what);
 			switch (what) {
 				case 0 -> {
@@ -812,6 +980,16 @@ public class StoredMergeTest {
 				}
 				case 9 -> project.save(random.nextBoolean(), done -> {
 				});
+				case 11 -> {
+					document().beginBatch();
+					for (int n = random.nextInt(4); n-- > 0; ) {
+						document().undo();
+					}
+					for (int n = random.nextInt(3); n-- > 0; ) {
+						document().redo();
+					}
+					document().endBatch();
+				}
 				case 10 -> {
 					Files.deleteIfExists(file().toPath());
 					disk = null;
@@ -950,7 +1128,7 @@ public class StoredMergeTest {
 
 	private void merge() {
 		assertNull(choose(Choice.MERGE));
-		assertNotNull(StoredMerge.open(document().text()));
+		assertNotNull(project.openMerge(A));
 	}
 
 	private Said choose(Choice choice) {
@@ -963,7 +1141,13 @@ public class StoredMergeTest {
 
 	private Conflicts conflicts() {
 		return Conflicts.of(document().text(),
-				StoredMerge.open(document().text()));
+				project.openMerge(A));
+	}
+
+	private void decideAll(Side side) {
+		while (project.openMerge(A) != null) {
+			decide(0, side);
+		}
 	}
 
 	private void decide(int at, Side side) {

@@ -3,7 +3,9 @@ package de.markusfisch.android.shadereditor.project;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -12,13 +14,16 @@ import de.markusfisch.android.shadereditor.editor.Text;
 /**
  * Unsaved text merged with what another app stored: what both have alike
  * stays, and where they differ stand Git's marks round the lines of each.
- * No text before both is kept, so every difference is a conflict. The text
- * is the only state: the last mark names the stored version, and as long
- * as there is one, no save writes the text.
+ * No text before both is kept, so every difference is a conflict. The first
+ * mark and the last, which names the stored version, tell the merge's own
+ * from others: as long as there is one, no save writes the text. They are
+ * marks only in a text that was merged with that version: see
+ * {@link FileRecord#merge}.
  */
 public final class StoredMerge {
 	private static final String END = ">>>>>>> ";
-	private static final String MARK = END + "storage ";
+	/** The line that begins each conflict. */
+	public static final String BEGIN = "<<<<<<< yours";
 	// Of the characters it changes. Undo drops steps beyond four million,
 	// and has to lead back also once all is decided.
 	private static final int MOST = 1_000_000;
@@ -26,19 +31,26 @@ public final class StoredMerge {
 	private StoredMerge() {
 	}
 
-	/** What ends the marks of a merge of text that is open, or null. */
-	public static String open(Text text) {
-		return open(text, 0, text.lineCount() - 1);
+	/** What ends the marks of a merge with the text stored at revision. */
+	static String name(String revision) {
+		// Whatever a store calls its revisions.
+		return "storage " + ProjectFiles.revision(revision.getBytes(
+				StandardCharsets.UTF_8)).substring(7, 19);
 	}
 
-	/** As {@link #open(Text)}, of the lines from to to, inclusive. */
-	static String open(Text text, int from, int to) {
+	/** name while text has a mark of the merge it is of, else null. */
+	static String open(Text text, String name) {
+		return open(text, name, 0, text.lineCount() - 1);
+	}
+
+	/** The same of the lines from from to to, inclusive. */
+	static String open(Text text, String name, int from, int to) {
+		String end = END + name;
 		Text.Cursor lines = text.cursor(from);
 		do {
 			String line = lines.line();
-			if (line.startsWith(MARK) && line.substring(MARK.length())
-					.matches("[0-9a-f]{12}")) {
-				return line.substring(END.length());
+			if (line.equals(BEGIN) || line.equals(end)) {
+				return name;
 			}
 		} while (from++ < to && lines.next());
 		return null;
@@ -46,27 +58,37 @@ public final class StoredMerge {
 
 	/**
 	 * The changes, one after the other, that merge mine with stored, which
-	 * is at revision. Of a merge that is open in mine, what is decided stays
-	 * and the rest is as our side has it. Null where they are not merged: a
-	 * mark stands where they differ, so that nobody could tell the sides, or
-	 * too much does.
+	 * is at revision. Of the merge before, null for none, what is decided
+	 * stays and the rest is as our side has it, with the other's lines where
+	 * somebody typed in them. Null where they are not merged: a mark stands
+	 * where they differ or is left alone, so that nobody could tell the
+	 * sides, or too much does.
 	 */
-	static List<Document.Change> changes(Text mine, Text stored,
-			String revision) {
+	static List<Document.Change> changes(Text mine, FileRecord.Merge before,
+			Text stored, String revision) {
 		List<Document.Change> changes = new ArrayList<>();
 		Document merged = new Document(mine);
 		merged.addListener(new Document.Listener() {
 			@Override
-			public void onChange(Document.Change change, Text before) {
+			public void onChange(Document.Change change, Text was) {
 				changes.add(change);
 			}
 		});
-		for (String name; (name = open(merged.text())) != null; ) {
-			Conflicts open = Conflicts.of(merged.text(), name);
-			if (open.count() == 0) {
-				return null;
+		if (before != null) {
+			String name = name(before.revision());
+			Set<List<String>> written = theirs(before.made(), name);
+			Conflicts open = Conflicts.of(mine, name);
+			for (int i = open.count(); i-- > 0; ) {
+				Conflicts.Conflict one = open.get(i);
+				open.decide(merged, i, i + 1, written.contains(
+						Conflicts.side(mine, one.middle() + 1, one.end()))
+						? Conflicts.Side.OURS
+						: Conflicts.Side.BOTH, false);
 			}
-			open.decide(merged, 0, open.count(), Conflicts.Side.OURS, false);
+		}
+		String name = name(revision);
+		if (open(merged.text(), name) != null) {
+			return null;
 		}
 		List<String> ours = lines(merged.text());
 		List<String> theirs = lines(stored);
@@ -74,9 +96,7 @@ public final class StoredMerge {
 		if (hunks == null) {
 			return null;
 		}
-		// Whatever a store calls its revisions.
-		String end = MARK + ProjectFiles.revision(revision.getBytes(
-				StandardCharsets.UTF_8)).substring(7, 19);
+		String end = END + name;
 		Collections.reverse(hunks);
 		for (LineMerge.Hunk hunk : hunks) {
 			// The last line has no end: a side without it would leave the one
@@ -100,6 +120,19 @@ public final class StoredMerge {
 		return changes;
 	}
 
+	// The other side of each conflict as the merge wrote it.
+	private static Set<List<String>> theirs(Text made, String name) {
+		Set<List<String>> all = new HashSet<>();
+		Conflicts written = made != null
+				? Conflicts.of(made, name)
+				: Conflicts.NONE;
+		for (int i = 0; i < written.count(); ++i) {
+			all.add(Conflicts.side(made, written.get(i).middle() + 1,
+					written.get(i).end()));
+		}
+		return all;
+	}
+
 	private static List<String> lines(Text text) {
 		List<String> lines = new ArrayList<>(text.lineCount());
 		Text.Cursor cursor = text.cursor(0);
@@ -113,7 +146,7 @@ public final class StoredMerge {
 	private static boolean mark(Document merged, List<String> ours,
 			List<String> theirs, int start, String endMark) {
 		List<String> lines = new ArrayList<>();
-		lines.add("<<<<<<< yours");
+		lines.add(BEGIN);
 		lines.addAll(ours);
 		lines.add("=======");
 		lines.addAll(theirs);

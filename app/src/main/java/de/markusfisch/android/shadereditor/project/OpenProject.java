@@ -296,7 +296,8 @@ public final class OpenProject {
 			String unkept,
 			Map<ProjectPath, FileTexts.Found> found,
 			Map<ProjectPath, Runs> runs, Map<ProjectPath, Said> unreadable,
-			int moves, Map<ProjectPath, ShaderLanguage> languages) {
+			int moves, Map<ProjectPath, ShaderLanguage> languages,
+			Set<ProjectPath> merging) {
 	}
 
 	// The files opened, being opened or worked on in storage.
@@ -523,7 +524,8 @@ public final class OpenProject {
 			ProjectPath path = unsaved.header().path();
 			if (!records.containsKey(path)) {
 				record(path).recover(unsaved.header(), unsaved.found(),
-						unsaved.revision(), unsaved.noted());
+						unsaved.revision(), unsaved.noted(),
+						unsaved.merging());
 			}
 		}
 	}
@@ -4041,7 +4043,7 @@ public final class OpenProject {
 		if (records.get(record.path) != record ||
 				!record.adoptOpened(request, document, opened.revision(),
 						opened.journal(), opened.id(), opened.noted(),
-						opened.replaced())) {
+						opened.merged(), opened.replaced())) {
 			return false;
 		}
 		record.historyAt = document.revision();
@@ -4058,7 +4060,6 @@ public final class OpenProject {
 			public void onUpdate() {
 				if (document.revision() != revision) {
 					revision = document.revision();
-					record.followMerge();
 					++generation;
 					// The file shown asks itself after its analysis.
 					if (!record.path.equals(shown)) {
@@ -4092,6 +4093,7 @@ public final class OpenProject {
 		ProjectPath path = record.path;
 		Document document = request.document();
 		texts.save(path, document != null ? document.text() : null,
+				record.merge() != null ? record.merge().revision() : null,
 				request.state(), expected, save -> {
 					if (records.get(path) != record) {
 						// Closed since.
@@ -4213,7 +4215,7 @@ public final class OpenProject {
 		int held = typed ? record.holding() : -1;
 		texts.reload(path, held, expect, seen, merge && typed
 				? document.text()
-				: null, reloaded -> {
+				: null, record.merge(), reloaded -> {
 			FileTexts.Opening opening = reloaded.opening();
 			boolean took = false;
 			Said problem = null;
@@ -4539,7 +4541,11 @@ public final class OpenProject {
 		}
 		Map<ProjectPath, Runs> runs = new HashMap<>();
 		Map<ProjectPath, Said> unreadable = new HashMap<>();
+		Set<ProjectPath> merging = new HashSet<>();
 		for (FileRecord record : records.values()) {
+			if (record.merging) {
+				merging.add(record.path);
+			}
 			// A key does not change what is known until it is known.
 			if (record.document() != null && record.runs != Runs.UNKNOWN) {
 				runs.put(record.path, record.runs);
@@ -4554,7 +4560,7 @@ public final class OpenProject {
 		}
 		return new State(unsaved(), stuck(), conflicts, running, used,
 				diagnostics, unprotected(), unkept, found, runs, unreadable,
-				moves, languages.all());
+				moves, languages.all(), merging);
 	}
 
 	// Unless nothing it hears about changed or a call is on its way.
