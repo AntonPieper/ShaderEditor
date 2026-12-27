@@ -24,6 +24,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
 /**
@@ -457,7 +458,7 @@ public final class BarFrame implements Frame {
 		if (sheet.isOpen() || !foot.hasBar()) {
 			return false;
 		}
-		problem.setAnchorView(R.id.bar_room);
+		Message.follow(problem, activity);
 		return true;
 	}
 
