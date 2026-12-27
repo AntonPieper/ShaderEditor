@@ -24,6 +24,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -423,11 +424,16 @@ final class UpdatingLibrary {
 			}
 			busy = false;
 			asker.ended();
+			// What was cut off has no other version to be finished with.
 			if (failure != null) {
-				host.tell(CommunityLibraries.why(failure), null, name,
+				host.tell(published.cut && failure.why() ==
+								Site.Failure.Why.GONE && !failure.needsNewerApp()
+								? R.string.library_half_gone
+								: CommunityLibraries.why(failure), null, name,
 						failure.getMessage());
 			} else if (!now.equals(was)) {
-				host.tell(R.string.library_renamed, null, name, now);
+				host.tell(published.cut ? R.string.library_half_renamed
+						: R.string.library_renamed, null, name, now);
 			} else {
 				host.tell(R.string.library_up_to_date, null, name);
 			}

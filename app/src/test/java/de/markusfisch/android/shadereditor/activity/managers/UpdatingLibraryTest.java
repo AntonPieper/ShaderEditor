@@ -166,8 +166,15 @@ public class UpdatingLibraryTest {
 								? "now " + args[1] + " "
 						: message == R.string.library_gone ? "gone "
 						: message == R.string.library_half ? "half "
+						: message == R.string.library_half_gone ? "cut, gone "
+						: message == R.string.library_half_renamed
+								? "cut, now " + args[1] + " "
 						: message == R.string.library_not_updated
 								? "not updated " : "cannot compare ") + args[0]);
+				if (message == R.string.library_not_updated &&
+						args[1] instanceof Said said) {
+					why = said.kind().name();
+				}
 				undo = action != null ? action : undo;
 			}
 		}, (key, looked) -> {
@@ -692,6 +699,19 @@ public class UpdatingLibraryTest {
 		assertEquals(OLD, disk.stored(file.toString()));
 		assertEquals("{\"libraries\": {\"glow\": \"mira/glow@3\"}}\n",
 				load(manifest).text().toString());
+	}
+
+	// Nothing can finish it: the copy stays half, and what to do is said.
+	@Test
+	public void aCutOneThatIsRenamedOrTakenDownIsSaidToBeHalf()
+			throws Exception {
+		disk.write("Sunset/lib/glow/.updating", "mira/glow@5");
+		publish("mira/light", 5, "light.glsl", NEW);
+		update();
+		site = null;
+		down = new Site.Failure(Site.Failure.Why.GONE, "gone", null);
+		update();
+		assertEquals(List.of("cut, now light glow", "cut, gone glow"), told);
 	}
 
 	// The files are of two versions, whatever the manifest says: also the
