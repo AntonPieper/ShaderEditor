@@ -500,7 +500,8 @@ public class AddingLibraryTest {
 		String fresh3 = "#version 300 es\nprecision highp float;\n" +
 				"uniform vec2 resolution;\nout vec4 color;\n\n" +
 				"void main() {\n\tcolor = vec4(1.0);\n}\n";
-		for (String name : bundled().list()) {
+		for (String name : bundled().list((folder, file) ->
+				new File(folder, file).isDirectory())) {
 			for (String text : List.of(fresh, fresh3)) {
 				open();
 				Document document = document(main);

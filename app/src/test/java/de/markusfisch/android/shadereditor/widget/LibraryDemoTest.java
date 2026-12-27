@@ -56,7 +56,7 @@ public class LibraryDemoTest {
 	public void everyBundledLibraryHasADemoAndOnlySpectrumsAsks() {
 		AssetManager assets = RuntimeEnvironment.getApplication().getAssets();
 		String[] names = new File("src/debug/assets/" + LibraryAdding.BUNDLED)
-				.list();
+				.list((folder, name) -> new File(folder, name).isDirectory());
 		assertTrue(names.length > 0);
 		for (String name : names) {
 			Preparation preparation = prepare(
