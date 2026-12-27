@@ -91,6 +91,14 @@ public final class RestartUndo {
 		}
 	}
 
+	/** It was not: says so, with the Undo of one before if that stood. */
+	void held() {
+		restarting = false;
+		boolean stood = model.undoable != null && said != null &&
+				said.isShownOrQueued();
+		show(activity.getString(R.string.restart_held), stood);
+	}
+
 	/** What the shader kept went back to then, which can be undone. */
 	void wentBack(@NonNull String then) {
 		ProjectFile file = open.get();
@@ -133,15 +141,21 @@ public final class RestartUndo {
 			return;
 		}
 		model.untold = false;
-		Snackbar bar = Message.make(activity, model.wentTo != null
+		show(model.wentTo != null
 				? activity.getString(R.string.go_back_went, model.wentTo)
-				: activity.getString(R.string.restarted),
-				Snackbar.LENGTH_LONG);
+				: activity.getString(R.string.restarted), true);
+	}
+
+	private void show(@NonNull String text, boolean undo) {
+		Snackbar bar = Message.make(activity, text, Snackbar.LENGTH_LONG);
 		said = bar;
-		Message.hold(bar.setAction(R.string.undo, v -> {
-			model.undoable = null;
-			view.undoRestart();
-		}));
+		if (undo) {
+			bar.setAction(R.string.undo, v -> {
+				model.undoable = null;
+				view.undoRestart();
+			});
+		}
+		Message.hold(bar);
 	}
 
 	@NonNull

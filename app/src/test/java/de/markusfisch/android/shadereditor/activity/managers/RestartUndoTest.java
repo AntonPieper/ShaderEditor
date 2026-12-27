@@ -60,6 +60,18 @@ public class RestartUndoTest {
 		assertFalse(world.undo().restarts());
 	}
 
+	@Test
+	public void aRestartThatIsHeldSaysSoAndKeepsTheUndoBefore() {
+		restart();
+		assertTrue(world.undo().restarts());
+		world.library().onRestartHeld();
+		world.work();
+		assertEquals("Not started again: the picture cannot be read. Try again",
+				message());
+		action().performClick();
+		assertEquals(1, world.view.undone);
+	}
+
 	private void restart() {
 		world.start("Pond/main.frag");
 		assertFalse(world.undo().restarts());

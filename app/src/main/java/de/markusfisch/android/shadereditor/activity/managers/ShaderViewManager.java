@@ -85,6 +85,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		default void onRestarted(boolean undoable) {
 		}
 
+		// One was not made: see ShaderEngine.Listener#onRestartHeld().
+		default void onRestartHeld() {
+		}
+
 		// Another shader takes over: what was reported is not told again.
 		default void onOtherShader() {
 		}
@@ -789,6 +793,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@Override
 			public void onRestarted(boolean undoable) {
 				mainHandler.post(() -> listener.onRestarted(undoable));
+			}
+
+			@Override
+			public void onRestartHeld() {
+				mainHandler.post(listener::onRestartHeld);
 			}
 
 			@Override

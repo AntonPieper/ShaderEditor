@@ -766,6 +766,7 @@
 	<string name="passes_step">Step one frame</string>
 	<string name="passes_restart">Restart</string>
 	<string name="restarted">Started again</string>
+	<string name="restart_held">Not started again: the picture cannot be read. Try again</string>
 	<string name="passes_chip">Passes, %1$s, quality %2$s</string>
 	<string name="passes_chip_quality">Passes, quality %1$s</string>
 	<string name="a11y_quality">Quality %1$s</string>

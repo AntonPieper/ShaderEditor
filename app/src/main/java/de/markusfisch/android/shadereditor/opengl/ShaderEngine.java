@@ -88,6 +88,11 @@ public final class ShaderEngine {
 		// it back.
 		default void onRestarted(boolean undoable) {
 		}
+
+		// On the GL thread: a Restart was not made, as what was painted
+		// could not be read and would be lost.
+		default void onRestartHeld() {
+		}
 	}
 
 	private static final float[] MIDDLE = {.5f, .5f};
@@ -1120,16 +1125,17 @@ public final class ShaderEngine {
 		if (canRestart && restartAsked.getAndSet(false) &&
 				!isOfStateLeft(restartTurn)) {
 			// Back to how it was the first time.
-			boolean undoable = false;
-			if (build.keep() != null) {
-				lookNow(build, null, false);
-				undoable = build.keep().restart(restartsAgain,
-						restartTurn >= 0 ? restartTurn : build.keep().turn());
+			if (lookNow(build, null, false)) {
+				boolean undoable = build.keep() != null &&
+						build.keep().restart(restartsAgain, restartTurn >= 0
+								? restartTurn : build.keep().turn());
+				if (listener != null) {
+					listener.onRestarted(undoable);
+				}
+				startAnew(build, now);
+			} else if (listener != null) {
+				listener.onRestartHeld();
 			}
-			if (listener != null) {
-				listener.onRestarted(undoable);
-			}
-			startAnew(build, now);
 		}
 		if (canRestart) {
 			undoRestart(build, now);

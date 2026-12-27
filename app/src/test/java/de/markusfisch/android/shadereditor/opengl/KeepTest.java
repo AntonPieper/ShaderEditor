@@ -152,6 +152,7 @@ public class KeepTest extends StateFixture {
 	private final List<String> said = new ArrayList<>();
 	private Run run = new Run(new Keep(storage));
 	private int keptAside;
+	private int held;
 
 	// Gone back to, a picture keeps its time: the row is by that, not by
 	// the order they were put aside in, and the one left is before all.
@@ -275,6 +276,30 @@ public class KeepTest extends StateFixture {
 		for (int i = 0; i < size; ++i) {
 			assertEquals("" + i, i % 251, kept[i] & 0xff);
 		}
+	}
+
+	// Else what was painted since the last read would be gone.
+	@Test
+	public void restartWaitsForAPictureThatCanBeRead() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.restart();
+		frames(3);
+		settle();
+		assertEquals(Map.of(), storage.left);
+		assertEquals(0, keptAside);
+		assertEquals(1, held);
+		device.readsBack = true;
+		engine.restart();
+		beginAnew(3);
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
 	}
 
 	@Test
@@ -1204,6 +1229,11 @@ public class KeepTest extends StateFixture {
 			@Override
 			public void onRestarted(boolean undoable) {
 				keptAside += undoable ? 1 : 0;
+			}
+
+			@Override
+			public void onRestartHeld() {
+				++held;
 			}
 		});
 		engine.onContextCreated(glesVersion);

@@ -796,6 +796,7 @@
 	<string name="passes_step">Крок на один кадр</string>
 	<string name="passes_restart">Спочатку</string>
 	<string name="restarted">Запущено спочатку</string>
+	<string name="restart_held">Не запущено спочатку: картинку не вдається прочитати. Спробуйте ще раз</string>
 	<string name="passes_chip">Проходи, %1$s, якість %2$s</string>
 	<string name="passes_chip_quality">Проходи, якість %1$s</string>
 	<string name="a11y_quality">Якість %1$s</string>
