@@ -580,7 +580,7 @@ final class GoToFile {
 			Map<String, String> known = place.called;
 			Map<String, Kept.Named> named = place.named;
 			// The drawer does not read through a provider of the system.
-			boolean reads = !(project.files() instanceof SafProjectFiles);
+			boolean reads = !(project.files().stored() instanceof SafProjectFiles);
 			if (kept != null) {
 				walk.read.addAndGet(kept.size());
 			}

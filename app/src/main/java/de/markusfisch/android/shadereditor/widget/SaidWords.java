@@ -204,6 +204,7 @@ public final class SaidWords {
 			case NO_FILES_TO_SEND -> R.string.said_no_files_to_send;
 			case WAS_CLOSED -> R.string.said_was_closed;
 			case TOO_MANY_FILES -> R.string.said_too_many_files;
+			case NOT_NAMED -> R.string.said_not_named;
 			case CHANGED_SINCE -> R.string.said_changed_since;
 			case CHANGED_ELSEWHERE -> R.string.said_changed_elsewhere;
 			case MOVE_BY_HAND -> R.string.said_move_by_hand;
@@ -224,6 +225,8 @@ public final class SaidWords {
 			case HOLDS_TOO_MANY -> R.string.said_holds_too_many;
 			case NOT_BESIDE -> R.string.said_not_beside;
 			case CHANGED_AFTER -> R.string.said_changed_after;
+			case LATER_UPDATE -> R.string.said_later_update;
+			case UPDATE_DAMAGED -> R.string.said_update_damaged;
 			case TOO_LARGE -> R.string.said_too_large;
 			case PICTURES_NOT_FOLLOWED -> R.string.said_pictures_not_followed;
 			case LIBRARY_NOT_FOLLOWED -> R.string.said_library_not_followed;

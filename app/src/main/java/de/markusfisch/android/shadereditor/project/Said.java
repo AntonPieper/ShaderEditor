@@ -223,6 +223,7 @@ public record Said(Kind kind, List<Object> values) {
 		// Why a library was not updated after its sheet was shown.
 		TOO_MANY_FILES("it would hold more than %1$s files; move files of " +
 				"your own out of lib/%2$s"),
+		NOT_NAMED("%1$s is not one of the libraries of this project any more"),
 		CHANGED_SINCE("%1$s was changed since; compare again"),
 		CHANGED_ELSEWHERE("%1$s was changed elsewhere too; open it and " +
 				"choose which stays"),
@@ -255,6 +256,8 @@ public record Said(Kind kind, List<Object> values) {
 				"beside it"),
 		// Why an update is not undone.
 		CHANGED_AFTER("%1$s was changed since"),
+		LATER_UPDATE("a later update of %1$s waits"),
+		UPDATE_DAMAGED("the update that waits is damaged"),
 		// Why a file was not read for a build or a copy.
 		TOO_LARGE("it is too large"),
 		// Why nothing is kept about a folder's files.

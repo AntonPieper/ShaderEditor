@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.IOException;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.ConflictWords;
 
@@ -41,12 +42,6 @@ public interface FileMerge {
 	@NonNull
 	String name();
 
-	/** The line that begins each, where no text has it, else null. */
-	@Nullable
-	default String begin() {
-		return null;
-	}
-
 	/** Whether all marks but its own are text. */
 	boolean isSettled();
 
@@ -56,6 +51,15 @@ public interface FileMerge {
 	 */
 	default boolean isAlone() {
 		return false;
+	}
+
+	/**
+	 * The lines that look like marks and are text, where the app wrote the
+	 * marks: any other is left of a conflict. Null where nobody can tell.
+	 */
+	@Nullable
+	default Set<String> own() {
+		return null;
 	}
 
 	/** What is behind the last conflict: the next file, or the end. */

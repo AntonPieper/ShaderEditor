@@ -116,12 +116,7 @@
 	<string name="git_abort_ask">Abort merge?</string>
 	<string name="git_abort_what">The files of this merge go back to your last commit. What you resolved is lost. Your commits and your other changes stay.</string>
 	<string name="git_merge_aborted">Merge aborted</string>
-	<string name="git_decide">Decide</string>
-	<string name="git_open">open</string>
-	<string name="git_decided">decided</string>
 	<string name="git_merged">merged</string>
-	<string name="git_keep_it">Keep it</string>
-	<string name="git_delete_it">Delete it</string>
 	<string name="git_changed_phone">changed on this phone</string>
 	<string name="git_changed_at">changed at %s</string>
 	<string name="git_deleted_phone">deleted on this phone</string>
@@ -154,10 +149,6 @@
 		<item quantity="other">Merged: %d commits to push</item>
 	</plurals>
 	<string name="git_to_commit">On to the commit</string>
-	<plurals name="git_conflicts">
-		<item quantity="one">%d conflict</item>
-		<item quantity="other">%d conflicts</item>
-	</plurals>
 	<string name="git_community_new">New Community entry on GitHub</string>
 	<string name="git_community_mine">My Community entry on GitHub</string>
 	<string name="git_community_never_pushed">Nothing is pushed yet, so others will see nothing.</string>

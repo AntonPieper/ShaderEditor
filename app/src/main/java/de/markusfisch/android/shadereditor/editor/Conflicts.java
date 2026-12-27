@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.editor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * The conflicts of a text as Git marks them, found from the text alone:
@@ -37,6 +39,10 @@ public final class Conflicts {
 		}
 	}
 
+	// See LineMerge.
+	private static final Pattern APP = Pattern.compile(
+			"<<<<<<< (\\d{1,9},\\d{1,9}|-)");
+
 	public static final Conflicts NONE = new Conflicts(List.of(), -1);
 
 	// In the order of the text.
@@ -57,12 +63,44 @@ public final class Conflicts {
 	 * text shows these, whatever others belong to it. All where name is "".
 	 */
 	public static Conflicts of(Text text, String name) {
+		return of(text, name, null);
+	}
+
+	/**
+	 * The same where the app wrote the marks: own are the lines that look like
+	 * one and belong to the text, and any other that is in no whole conflict is
+	 * left of one. Null where that cannot be told.
+	 */
+	public static Conflicts of(Text text, String name, Set<String> own) {
+		Conflicts found = find(text, name);
+		if (own == null || found.left > -1) {
+			return found;
+		}
+		int n = 0;
+		Text.Cursor lines = text.cursor(0);
+		do {
+			if (mark(lines.line()) != 0 && !own.contains(lines.line()) &&
+					found.at(n) < 0) {
+				return new Conflicts(found.all, n);
+			}
+			++n;
+		} while (lines.next());
+		return found;
+	}
+
+	private static Conflicts find(Text text, String name) {
 		boolean every = name.isEmpty();
 		List<Conflict> all = new ArrayList<>();
 		int left = -1;
 		int start = -1;
 		int base = -1;
 		int middle = -1;
+		// Whether the app wrote the first mark: it writes no base.
+		boolean app = false;
+		// Its middle one, where that says so, and whether another was found.
+		String parts = "";
+		boolean parted = false;
+		boolean twice = false;
 		Text.Cursor lines = text.cursor(0);
 		int n = 0;
 		do {
@@ -73,8 +111,14 @@ public final class Conflicts {
 					}
 					start = n;
 					base = middle = -1;
+					app = APP.matcher(lines.line()).matches();
+					parts = "=======" + lines.line().substring(7);
+					parted = twice = false;
 				}
 				case '|' -> {
+					if (start > -1 && app) {
+						break;
+					}
 					if (base < 0 && middle < 0) {
 						base = n;
 					} else if (start > -1) {
@@ -83,8 +127,15 @@ public final class Conflicts {
 					}
 				}
 				case '=' -> {
-					if (start > -1 && middle < 0) {
+					if (start > -1 && app && lines.line().equals(parts)) {
 						middle = n;
+						twice = parted;
+						parted = true;
+					} else if (start > -1 && middle < 0) {
+						middle = n;
+					} else if (start > -1 && app) {
+						// Text, if there is one that says it is the middle.
+						twice |= !parted;
 					} else if (start > -1) {
 						left = every && left < 0 ? start : left;
 						start = -1;
@@ -95,7 +146,7 @@ public final class Conflicts {
 						start = -1;
 						break;
 					}
-					if (start > -1 && middle > -1) {
+					if (start > -1 && middle > -1 && !twice) {
 						all.add(new Conflict(start, base > -1 ? base : middle,
 								middle, n));
 					} else {
@@ -155,25 +206,6 @@ public final class Conflicts {
 	/** The first line that begins or ends one that is not whole, or -1. */
 	public int left() {
 		return left;
-	}
-
-	/**
-	 * These of text, and where none is left over, a line begin that is in no
-	 * whole one is.
-	 */
-	public Conflicts orLeft(Text text, String begin) {
-		if (left > -1) {
-			return this;
-		}
-		int n = 0;
-		Text.Cursor lines = text.cursor(0);
-		do {
-			if (lines.line().equals(begin) && at(n) < 0) {
-				return new Conflicts(all, n);
-			}
-			++n;
-		} while (lines.next());
-		return this;
 	}
 
 	/** The one line is in, or -1. */

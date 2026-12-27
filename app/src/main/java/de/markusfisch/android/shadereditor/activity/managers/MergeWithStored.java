@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.Collections;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -115,8 +116,9 @@ final class MergeWithStored implements FileMerge {
 
 	@NonNull
 	@Override
-	public String begin() {
-		return StoredMerge.BEGIN;
+	public Set<String> own() {
+		return StoredMerge.own(file.getProject().document(file.getPath())
+				.text());
 	}
 
 	// Any other marks were in the text before.

@@ -154,6 +154,16 @@ public interface ProjectStore extends ProjectFiles {
 		return null;
 	}
 
+	/** The storage itself, where this adds something to it. */
+	default ProjectStore stored() {
+		return this;
+	}
+
+	/** Where updates of its libraries wait, or null: it has none. */
+	default WaitingUpdates updates() {
+		return null;
+	}
+
 	/** Whether the file at path is one of "\r\n", as {@link LineEnds} says. */
 	default boolean endsWithCr(ProjectPath path) throws IOException {
 		LineEnds ends = new LineEnds();

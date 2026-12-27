@@ -22,8 +22,8 @@ import de.markusfisch.android.shadereditor.editor.Text;
  */
 public final class StoredMerge {
 	private static final String END = ">>>>>>> ";
-	/** The line that begins each conflict. */
-	public static final String BEGIN = "<<<<<<< yours";
+	// The line that begins each conflict.
+	static final String BEGIN = "<<<<<<< yours";
 	// Of the characters it changes. Undo drops steps beyond four million,
 	// and has to lead back also once all is decided.
 	private static final int MOST = 1_000_000;
@@ -36,6 +36,19 @@ public final class StoredMerge {
 		// Whatever a store calls its revisions.
 		return "storage " + ProjectFiles.revision(revision.getBytes(
 				StandardCharsets.UTF_8)).substring(7, 19);
+	}
+
+	/** The lines of text that look like marks and are not of a merge here. */
+	public static Set<String> own(Text text) {
+		Set<String> own = new HashSet<>();
+		Text.Cursor lines = text.cursor(0);
+		do {
+			String line = lines.line();
+			if (Conflicts.mark(line) != 0 && !line.equals(BEGIN)) {
+				own.add(line);
+			}
+		} while (lines.next());
+		return own;
 	}
 
 	/** name while text has a mark of the merge it is of, else null. */

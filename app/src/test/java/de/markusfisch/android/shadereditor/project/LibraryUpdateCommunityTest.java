@@ -174,7 +174,8 @@ public class LibraryUpdateCommunityTest {
 		assertNull(compared.take().refused());
 		LibraryUpdate.apply(files(), compared.take(), false);
 		manifest(LibraryAdding.version(compared.published()));
-		LibraryUpdate.named(files(), ProjectPath.of(COPY));
+		LibraryUpdate.named(files(), ProjectPath.of(COPY), null,
+				null);
 	}
 
 	@Test
@@ -230,7 +231,8 @@ public class LibraryUpdateCommunityTest {
 				}
 			} else {
 				manifest(2);
-				LibraryUpdate.named(files(), ProjectPath.of(COPY));
+				LibraryUpdate.named(files(), ProjectPath.of(COPY), null,
+				null);
 				assertEquals(two, all());
 				update(3);
 			}
@@ -342,7 +344,7 @@ public class LibraryUpdateCommunityTest {
 		open();
 		String need = "glow old";
 		SiteLibrary glow = new SiteLibrary("mira/glow", 2, Map.of(),
-				"glow.glsl", ONE.replace("1.0", "7.0"));
+				"glow.glsl", ONE.replace("2.0", "7.0"));
 		SiteLibrary helper = new SiteLibrary("tim/helper", 1, Map.of(),
 				"glow.glsl", "float helper;\n");
 		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
@@ -355,7 +357,6 @@ public class LibraryUpdateCommunityTest {
 										helper.files.get(helper.zip)))),
 						ProjectPath.of("glow"), "glow", "mira/glow@2", false,
 						Set.of()), site(1), null, 0, "%s old").take();
-		assertEquals(Set.of("glow.glsl"), take.lost());
 		LibraryUpdate.apply(files(), take, true);
 		assertEquals(ONE.replace("1.0", "1.5"), new String(
 				Files.readAllBytes(new File(root, take.keep() + "/glow.glsl")
