@@ -165,6 +165,13 @@ public class FileMergeTest {
 	}
 
 	@Test
+	public void aMarkThatIsLeftIsNamedWithoutGit() {
+		show("x\n=======\n>>>>>>> 4\n");
+		assertEquals("A conflict mark is left in line 3",
+				text(R.id.merge_bar_state));
+	}
+
+	@Test
 	public void aJumpShowsTheWholeConflictWhereItFits() {
 		// More lines than a third of the way down leaves room for.
 		show(marked("a\n", "b\n"));

@@ -606,8 +606,8 @@ public class CodeView extends View {
 	private int[] restored;
 	private long restoredRevision;
 	private Document.Selection restoredSelection;
-	// The lines the last jump showed as one, until somebody selects or types,
-	// and where it put the view for them.
+	// The lines the last jump showed as one, until somebody touches the code,
+	// selects or types, and where it put the view for them.
 	@Nullable
 	private Block block;
 	private int blockScroll;
@@ -2100,6 +2100,7 @@ public class CodeView extends View {
 				action != MotionEvent.ACTION_CANCEL;
 		if (action == MotionEvent.ACTION_DOWN) {
 			restored = null;
+			block = null;
 		}
 		if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
 			return mouse(event) || super.onTouchEvent(event);

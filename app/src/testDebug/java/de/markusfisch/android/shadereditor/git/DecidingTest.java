@@ -560,7 +560,7 @@ public class DecidingTest {
 		int from = text.indexOf("=======\n");
 		document().replace(from, from + 8, Text.of(""));
 		int line = document().text().lineOf(text.indexOf("<<<<<<<")) + 1;
-		assertEquals("A mark of Git is left in line " + line, state());
+		assertEquals("A conflict mark is left in line " + line, state());
 		press(R.id.merge_bar_next);
 		assertEquals(line - 1, document().text().lineOf(
 				document().selection().head()));
