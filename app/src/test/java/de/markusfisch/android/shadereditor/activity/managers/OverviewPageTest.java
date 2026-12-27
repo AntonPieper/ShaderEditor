@@ -2719,8 +2719,10 @@ public class OverviewPageTest {
 		across = 500;
 		swipe(dp(300), dp(60), 12, true);
 		assertAtList("pulled");
-		// That can go on into the list, and then ends where it begins.
-		listTop();
+		// That can go on into the list, and then ends where it begins: a
+		// tap on Shaders would close it here.
+		frame().openShaders();
+		settle();
 		swipe(dp(150), dp(340), 6, true);
 		assertAtShader();
 		swipe(dp(150), dp(340), 6, true);
