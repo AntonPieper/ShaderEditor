@@ -560,11 +560,32 @@ public class LibraryUpdateCutTest {
 	@Test
 	public void aMarkOfAnotherVersionIsNotInTheWay() throws Exception {
 		withOldFft();
-		write("Sunset/lib/fft/.updating", "shadereditor/fft@9\n");
+		write("Sunset/lib/fft/.updating", "shadereditor/fft@9\nneeded");
 		cut(false, 1);
 		LibraryUpdate.apply(files(), take(), false);
 		assertEquals(now("fft/fft.glsl"), all().get("fft/fft.glsl"));
 		assertTrue(!hasMark("fft"));
+	}
+
+	// What tells of an update of its own that was cut off is still wanted.
+	@Test
+	public void aNeededLibraryKeepsTheMarkOfItsOwnUpdate() throws Exception {
+		for (String mark : List.of("shadereditor/fft@2\n", "", "\n" +
+				"shadereditor/fft@1 shadereditor/fft@2\nend")) {
+			for (boolean cut : new boolean[]{false, true}) {
+				withOldFft();
+				LibraryUpdate.apply(files(), take(), false);
+				lines(3, 2);
+				write("Sunset/lib/fft/.updating", mark);
+				if (cut) {
+					cut(false, 1);
+				}
+				LibraryUpdate.apply(files(), take(), false);
+				take();
+				assertEquals(mark, read(new File(root,
+						"Sunset/lib/fft/.updating")));
+			}
+		}
 	}
 
 	// An older version that begins as the new one does is no half of it.

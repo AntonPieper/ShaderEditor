@@ -35,12 +35,13 @@ public final class LibraryUpdate {
 	// Of a merge a line more has the version it is from and the one it goes
 	// to, then each file has one, see LibraryThreeWay.Made; an empty copy has
 	// none of these. END is the last; it stays until the manifest is stored.
-	// A library that comes along has one, too, where the manifest names an
-	// older version of it, until its files are there.
+	// A library that comes along has one that ends in NEEDED where the manifest
+	// names an older version of it, until its files are there.
 	// Where a published one is replaced, as its base is unknown, a line end is
 	// all that follows.
 	private static final String UPDATING = ".updating";
 	private static final String END = "end";
+	private static final String NEEDED = "needed";
 
 	// A file that will be another or go: what it reads as, unsaved text
 	// included, and what is stored.
@@ -522,7 +523,8 @@ public final class LibraryUpdate {
 					lines[lines.length - 1].equals(END);
 			// An app of before there was a merge wrote no line end.
 			boolean replaced = mark != null && (lines.length == 1 ||
-					lines.length == 2 && lines[1].isEmpty());
+					lines.length == 2 && (lines[1].isEmpty() ||
+							lines[1].equals(NEEDED)));
 			if ((ended || replaced && lines.length == 2) &&
 					lines[0].equals(was)) {
 				return new Merging(was, null, false, true, false, Map.of());
@@ -550,6 +552,19 @@ public final class LibraryUpdate {
 	private static void unmark(ProjectStore files, ProjectPath folder) {
 		if (marked(files, folder) != null) {
 			files.delete(mark(folder));
+		}
+	}
+
+	// Whether folder was being written as one that comes along; a mark of its
+	// own update says something else, and stays.
+	private static boolean comes(ProjectStore files, ProjectPath folder) {
+		String mark = marked(files, folder);
+		return mark != null && mark.endsWith("\n" + NEEDED);
+	}
+
+	private static void arrived(ProjectStore files, ProjectPath folder) {
+		if (comes(files, folder)) {
+			unmark(files, folder);
 		}
 	}
 
@@ -641,15 +656,15 @@ public final class LibraryUpdate {
 				boolean cut = marked(stored, its.at()) != null;
 				if (there != null && !(into.entry(there) == null || cut
 						? LibraryAdding.unfinished(files, one, into, cut,
-						marked(stored, ProjectPath.of(into.lib() + "/" +
-								there)) != null)
+						comes(stored, ProjectPath.of(into.lib() + "/" +
+								there)))
 						: LibraryAdding.isEmpty(files, into, there))) {
 					LibraryAdding.requireSame(files, one, into);
 					LibraryAdding.older(one, into, older);
 					if (one.value() != null &&
 							one.value().equals(into.entry(there))) {
-						// Its line says it: a mark there tells nothing more.
-						unmark(stored, ProjectPath.of(into.lib() + "/" +
+						// Its line says it.
+						arrived(stored, ProjectPath.of(into.lib() + "/" +
 								there));
 					}
 					// A kill came between the files and their line.
@@ -675,12 +690,12 @@ public final class LibraryUpdate {
 				}
 				String line = into.entry(there != null ? there : one.name());
 				if (missing.isEmpty()) {
-					unmark(stored, at);
+					arrived(stored, at);
 				} else if (line != null && (!line.equals(one.value()) ||
-						marked(stored, at) != null)) {
+						comes(stored, at))) {
 					// Else what a kill leaves passes for the version named.
-					written.put(mark(at), (one.value() + "\n").getBytes(
-							StandardCharsets.UTF_8));
+					written.put(mark(at), (one.value() + "\n" + NEEDED)
+							.getBytes(StandardCharsets.UTF_8));
 				}
 				written.putAll(missing);
 			}
