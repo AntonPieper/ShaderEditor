@@ -1,18 +1,24 @@
 package de.markusfisch.android.shadereditor.git;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
+import static de.markusfisch.android.shadereditor.Screens.untilOnClock;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.snackbar.Snackbar;
 
 import org.eclipse.jgit.api.Git;
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -22,6 +28,8 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Semaphore;
 
 import de.markusfisch.android.shadereditor.R;
@@ -32,6 +40,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -44,15 +53,118 @@ public class PullMessageTest {
 
 	private boolean opened;
 	private boolean readAgain;
+	private final Semaphore queue = new Semaphore(0);
+	private int builds;
+	private AppCompatActivity activity;
+	private Projects projects;
+	private DrawerGit git;
+	private File there;
+	private File here;
+
+	// Before the screens' end, which waits for the queue.
+	@After
+	public void letTheQueueGo() {
+		queue.release();
+	}
 
 	@Test
 	public void aCancelTooLateDoesNotKeepTheOldTextOnScreen()
 			throws Exception {
+		clone("a.frag", "a there");
+		holdTheQueue();
+		git.pull.start("sky");
+		Snackbar going = git.pull.bar;
+		View cancel = going.getView().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+		until("no Cancel", () -> cancel.getVisibility() == View.GONE);
+		assertSame("a second one would wait for it", going, git.pull.bar);
+		cancel.performClick();
+		queue.release();
+		until("the files read again", () -> readAgain);
+		assertEquals("a there", Files.readString(
+				new File(here, "a.frag").toPath()));
+		assertNotSame(going, git.pull.bar);
+	}
+
+	@Test
+	public void aPullOfAnIncludeAloneBuildsThePictureAgain()
+			throws Exception {
+		clone("colour.glsl", "there");
+		git.pull.start("sky");
+		until("a build", () -> builds > 0);
+	}
+
+	@Test
+	public void whatItSaysWaitsForAnotherActionsUndo() throws Exception {
+		clone("a.frag", "a there");
+		holdTheQueue();
+		git.pull.start("sky");
+		Snackbar undo = Message.make(activity, "Deleted",
+				Snackbar.LENGTH_LONG).setAction("Undo", v -> {
+		});
+		Message.hold(undo);
+		queue.release();
+		until("the files read again", () -> readAgain);
+		assertTrue("the Undo was taken", undo.isShownOrQueued());
+		assertNull(git.pull.bar);
+		undo.dismiss();
+		untilOnClock("what it says", () -> said().contains(activity.getString(
+				R.string.git_up_to_date)) || said().contains("Pulled"));
+	}
+
+	@Test
+	public void aSecondOneSaysWhatRuns() throws Exception {
+		clone("a.frag", "a there");
+		holdTheQueue();
+		git.pull.start("sky");
+		Snackbar undo = Message.make(activity, "Deleted",
+				Snackbar.LENGTH_LONG).setAction("Undo", v -> {
+		});
+		Message.hold(undo);
+		untilOnClock("the Undo", () -> !git.pull.bar.isShownOrQueued());
+		git.pull.start("sea");
+		untilOnClock("what runs", () -> said().equals(activity.getString(
+				R.string.git_pulling, "sky")));
+		queue.release();
+		until("the files read again", () -> readAgain);
+	}
+
+	// The text of the message asked for last.
+	private String said() {
+		View root = activity.findViewById(android.R.id.content);
+		List<View> found = new ArrayList<>();
+		collect(root, found);
+		return found.isEmpty() ? "" : ((TextView) found.get(
+				found.size() - 1)).getText().toString();
+	}
+
+	private static void collect(View view, List<View> into) {
+		if (view.getId() ==
+				com.google.android.material.R.id.snackbar_text) {
+			into.add(view);
+		} else if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				collect(group.getChildAt(i), into);
+			}
+		}
+	}
+
+	// What changes files waits until it is released.
+	private void holdTheQueue() {
+		projects.onLibrary(files -> {
+			queue.acquireUninterruptibly();
+			return null;
+		}, problem -> null, done -> {
+		});
+	}
+
+	// sky in the library, cloned from there, which then wrote text to name.
+	private void clone(String name, String text) throws Exception {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
-		AppCompatActivity activity = controller.setup().get();
-		Projects projects = new Projects(activity);
-		DrawerGit git = DrawerGit.attach(activity,
+		activity = controller.setup().get();
+		projects = new Projects(activity);
+		git = DrawerGit.attach(activity,
 				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
 				new GitDrawer.Host() {
 					@Override
@@ -79,6 +191,7 @@ public class PullMessageTest {
 
 					@Override
 					public void buildAgain() {
+						++builds;
 					}
 
 					@Override
@@ -93,37 +206,20 @@ public class PullMessageTest {
 		});
 		until("the library", () -> opened);
 
-		File there = temporary.newFolder("there");
-		File here = new File(git.library, "sky");
+		there = temporary.newFolder("there");
+		here = new File(git.library, "sky");
 		try (Git author = Git.init().setDirectory(there).call()) {
-			commit(author, there, "a");
+			commit(author, there, "a.frag", "a");
+			commit(author, there, "colour.glsl", "c");
 			Git.cloneRepository().setURI(there.getPath()).setDirectory(here)
 					.call().close();
-			commit(author, there, "a there");
+			commit(author, there, name, text);
 		}
-		Semaphore cancelled = new Semaphore(0);
-		projects.onLibrary(files -> {
-			cancelled.acquireUninterruptibly();
-			return null;
-		}, problem -> null, done -> {
-		});
-		git.pull.start("sky");
-		Snackbar going = git.pull.bar;
-		View cancel = going.getView().findViewById(
-				com.google.android.material.R.id.snackbar_action);
-		until("no Cancel", () -> cancel.getVisibility() == View.GONE);
-		assertSame("a second one would wait for it", going, git.pull.bar);
-		cancel.performClick();
-		cancelled.release();
-		until("the files read again", () -> readAgain);
-		assertEquals("a there", Files.readString(
-				new File(here, "a.frag").toPath()));
-		assertNotSame(going, git.pull.bar);
 	}
 
-	private static void commit(Git author, File folder, String text)
-			throws Exception {
-		Files.writeString(new File(folder, "a.frag").toPath(), text);
+	private static void commit(Git author, File folder, String name,
+			String text) throws Exception {
+		Files.writeString(new File(folder, name).toPath(), text);
 		author.add().addFilepattern(".").call();
 		author.commit().setMessage("change").setSign(false)
 				.setAuthor("a", "a@example.org")

@@ -148,6 +148,27 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		assertTrue(screen.findViewById(R.id.choosing_rename).isShown());
 	}
 
+	// The row for a main shader in a folder below goes with its file.
+	@Test
+	public void aDeletedMainShaderBelowHasNoRowAbove() throws IOException {
+		start();
+		file("Sea/shader-project.json",
+				"{\"entry\": \"passes/main.frag\"}", 3);
+		file("Sea/passes/main.frag", TEXT, 3);
+		enter("Sea");
+		assertEquals("passes/main.frag", names().get(0));
+		String key = browser.level().key();
+		browser.go(browser.level().enter("passes"));
+		work();
+		assertTrue(new File(library, "Sea/passes/main.frag").delete());
+		drawer.reread(key, ProjectPath.of("Sea/passes/main.frag"));
+		work();
+		browser.go(browser.level().up());
+		work();
+		assertFalse(names().toString(),
+				names().contains("passes/main.frag"));
+	}
+
 	// The drawer opens where the project's picture is, whichever of its
 	// files is in the editor.
 	@Test
