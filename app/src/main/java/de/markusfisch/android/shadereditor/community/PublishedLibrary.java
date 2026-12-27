@@ -9,9 +9,10 @@ import de.markusfisch.android.shadereditor.project.LibraryAdding;
  * there is none of the same name. picture is that of its demo, or null.
  */
 public record PublishedLibrary(Index.Library library,
-		LibraryAdding.Source source, byte[] picture) {
+		LibraryAdding.Source source, byte[] picture,
+		LibraryAdding.Source base) {
 	public PublishedLibrary(Index.Library library,
 			LibraryAdding.Source source) {
-		this(library, source, null);
+		this(library, source, null, null);
 	}
 }

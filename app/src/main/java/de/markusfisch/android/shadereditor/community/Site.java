@@ -373,13 +373,24 @@ public final class Site {
 	 * 0 for any.
 	 */
 	public Request library(String id, int above, LibraryDone done) {
-		return share("library " + above + " " + id, f -> {
+		return library(id, above, 0, 0, done);
+	}
+
+	/**
+	 * As above, for an update: with base, the ZIP of the version base where
+	 * the site still has it, see {@link PublishedLibrary#base}; and where to
+	 * is not 0, the library as it was in version to, if the site has that.
+	 */
+	public Request library(String id, int above, int base, int to,
+			LibraryDone done) {
+		return share("library " + above + " " + base + " " + to + " " + id,
+				f -> {
 			try {
-				return libraryOf(id, above, false, f);
+				return libraryOf(id, above, base, to, false, f);
 			} catch (Failure e) {
 				// The stored file names a ZIP that a newer one replaced.
 				if (e.isMissing()) {
-					return libraryOf(id, above, true, f);
+					return libraryOf(id, above, base, to, true, f);
 				}
 				throw e;
 			}
@@ -485,8 +496,8 @@ public final class Site {
 				" anymore", null);
 	}
 
-	private PublishedLibrary libraryOf(String id, int above, boolean ask,
-			Flight abort) throws Failure {
+	private PublishedLibrary libraryOf(String id, int above, int from,
+			int to, boolean ask, Flight abort) throws Failure {
 		Index.Library library = published(id, ask, abort);
 		if (library == null) {
 			throw new Failure(Failure.Why.GONE, "the site has no " + id, null);
@@ -495,6 +506,20 @@ public final class Site {
 		if (above > 0 && (library.version() <= above ||
 				!name.equals(id.substring(id.indexOf('/') + 1)))) {
 			return new PublishedLibrary(library, null);
+		}
+		if (to > 0 && to < library.version() &&
+				library.versions().containsKey(to)) {
+			Index.Library older = library.at(to, library.versions().get(to));
+			try {
+				// One from before a rename holds the old folder: a base only.
+				libraryZip(older, ZIP_LIMIT, abort);
+				library = older;
+			} catch (Failure e) {
+				if (e.why != Failure.Why.UNUSABLE &&
+						!(ask && e.isMissing())) {
+					throw e;
+				}
+			}
 		}
 		Map<String, Index.Library> all = new LinkedHashMap<>();
 		Map<String, ZipProjectFiles> parts = new HashMap<>();
@@ -552,10 +577,44 @@ public final class Site {
 				// The library is as good without it.
 			}
 		}
-		return new PublishedLibrary(library, new LibraryAdding.Source(
+		LibraryAdding.Source source = new LibraryAdding.Source(
 				ZipProjectFiles.library(name, named, parts),
-				ProjectPath.of(name), name, library.value(), false, Set.of()),
-				picture);
+				ProjectPath.of(name), name, library.value(), false, Set.of());
+		return new PublishedLibrary(library, source, picture,
+				baseOf(library, source, from, ask, abort));
+	}
+
+	// The library as it was in version, in a folder of its name; null where
+	// the site has it no more. One ZIP at a time.
+	private LibraryAdding.Source baseOf(Index.Library library,
+			LibraryAdding.Source source, int version, boolean ask,
+			Flight abort) throws Failure {
+		if (version == library.version()) {
+			return source;
+		}
+		Index.Zip zip = library.versions().get(version);
+		if (zip == null) {
+			return null;
+		}
+		ZipProjectFiles files;
+		try {
+			files = zipOf(zip, ZIP_LIMIT, abort);
+		} catch (Failure e) {
+			// Gone from the site, though its own file still names it.
+			if (ask && e.isMissing()) {
+				return null;
+			}
+			throw e;
+		}
+		String folder = files.folder();
+		if (folder == null) {
+			throw new Failure(Failure.Why.UNUSABLE, "the ZIP of version " +
+					version + " is not one folder", null);
+		}
+		String name = library.name();
+		return new LibraryAdding.Source(ZipProjectFiles.library(name,
+				Map.of(), Map.of(name, files)), ProjectPath.of(name), name,
+				library.id() + "@" + version, false, Set.of());
 	}
 
 	private static Failure tooMany() {
@@ -602,7 +661,16 @@ public final class Site {
 	// more than left bytes, or it is refused while it is unpacked.
 	private ZipProjectFiles libraryZip(Index.Library library, long left,
 			Flight abort) throws Failure {
-		Index.Zip zip = library.zip();
+		ZipProjectFiles files = zipOf(library.zip(), left, abort);
+		if (!files.isFolder(library.name())) {
+			throw new Failure(Failure.Why.UNUSABLE,
+					"the ZIP is not the folder " + library.name(), null);
+		}
+		return files;
+	}
+
+	private ZipProjectFiles zipOf(Index.Zip zip, long left, Flight abort)
+			throws Failure {
 		Shelf.Stored stored = shelf.read(zip.url());
 		byte[] bytes = stored != null ? stored.bytes() : null;
 		if (bytes == null || !zip.sha256().equals(sha256(bytes))) {
@@ -613,12 +681,7 @@ public final class Site {
 				// It is fetched again the next time.
 			}
 		}
-		ZipProjectFiles files = opened(bytes, left);
-		if (!files.isFolder(library.name())) {
-			throw new Failure(Failure.Why.UNUSABLE,
-					"the ZIP is not the folder " + library.name(), null);
-		}
-		return files;
+		return opened(bytes, left);
 	}
 
 	// The entry of a shader as the site has it now, under its new id when it

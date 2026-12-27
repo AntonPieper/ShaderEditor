@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import de.markusfisch.android.shadereditor.project.Json;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // What a library of the site asks the site for, and what it brings.
@@ -179,6 +180,80 @@ public class SiteLibraryTest {
 		// It is not kept: the right one is taken once it is there.
 		noise(1);
 		assertNull(ask("mira/clouds", 0).failure());
+	}
+
+	private Answer update(int base, int to) throws InterruptedException {
+		LinkedBlockingQueue<Answer> answers = new LinkedBlockingQueue<>();
+		site.library("tim/noise", 0, base, to, (library, failure) ->
+				answers.add(new Answer(library, failure)));
+		Answer answer = answers.poll(30, TimeUnit.SECONDS);
+		assertNotNull("no answer", answer);
+		return answer;
+	}
+
+	private static String read(LibraryAdding.Source source, String file) {
+		return new String(((ProjectFiles.Content) source.files().read(
+				ProjectPath.of("noise/" + file))).bytes(),
+				StandardCharsets.UTF_8);
+	}
+
+	private SiteLibrary old(String folderName, int version, String text)
+			throws IOException {
+		return new SiteLibrary(folderName, "tim/noise", version, Map.of(),
+				"noise.glsl", text);
+	}
+
+	private SiteLibrary kept(SiteLibrary... older) throws IOException {
+		return publish(new SiteLibrary("tim/noise", 3, Map.of(),
+				"noise.glsl", "3").keeping(older));
+	}
+
+	@Test
+	public void anUpdateBringsTheVersionTheCopyIsOf() throws Exception {
+		// Before it was renamed, the library had another folder.
+		SiteLibrary one = old("hiss", 1, "1");
+		SiteLibrary two = old("noise", 2, "2");
+		SiteLibrary now = kept(one, two);
+		Answer answer = update(1, 0);
+		assertEquals("1", read(answer.library().base(), "noise.glsl"));
+		assertEquals("tim/noise@1", answer.library().base().value());
+		assertEquals("3", read(answer.library().source(), "noise.glsl"));
+		assertEquals(List.of(now.file, now.zip, one.zip), asked());
+		// The same version again is its own base: nothing more is loaded.
+		assertEquals("3", read(update(3, 0).library().base(), "noise.glsl"));
+		assertEquals(3, asked().size());
+		// Where the update that was cut off was going.
+		answer = update(1, 2);
+		assertEquals("tim/noise@2", answer.library().source().value());
+		assertEquals("2", read(answer.library().source(), "noise.glsl"));
+		// One of the old folder is a base only.
+		assertEquals("tim/noise@3", update(2, 1).library().source().value());
+	}
+
+	@Test
+	public void aVersionTheSiteHasNoMoreIsNoBase() throws Exception {
+		kept(old("noise", 2, "2"));
+		assertNull(update(1, 0).library().base());
+		assertNotNull(update(1, 1).library().source());
+		SiteLibrary gone = old("noise", 1, "1");
+		kept(gone);
+		server.on("/a.test/" + gone.zip, e ->
+				TestServer.reply(e, 404, new byte[0]));
+		assertNull(update(1, 0).library().base());
+	}
+
+	@Test
+	public void ofADamagedOrCutOffBaseNothingComes() throws Exception {
+		SiteLibrary one = old("noise", 1, "1");
+		kept(one);
+		byte[] bytes = one.files.get(one.zip).clone();
+		bytes[bytes.length / 2] ^= 1;
+		server.on("/a.test/" + one.zip, e ->
+				TestServer.reply(e, 200, bytes));
+		assertEquals(Site.Failure.Why.DAMAGED,
+				update(1, 0).failure().why());
+		server.on("/a.test/" + one.zip, e -> e.close());
+		assertNull(update(1, 0).library());
 	}
 
 	@Test

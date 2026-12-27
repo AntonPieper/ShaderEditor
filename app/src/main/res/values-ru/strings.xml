@@ -1262,6 +1262,7 @@
 	<string name="library_by_version">автор: %1$s · версия %2$d</string>
 	<string name="library_by_licence">автор: %1$s · версия %2$d · лицензия %3$s</string>
 	<string name="library_versions">автор: %1$s · версия %2$d → версия %3$d</string>
+	<string name="library_base_gone">Версии %1$d больше нет в сообществе: ваши изменения не переносятся</string>
 	<string name="library_news_drag">drag теперь приносит свой проход: достаточно include и dragged(). Ваша строка input по-прежнему работает. Свой проход подключает drag/read.glsl.</string>
 	<string name="library_look_update">Проверить обновление</string>
 	<string name="library_update">Обновить %1$s</string>

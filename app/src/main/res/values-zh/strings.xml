@@ -1144,6 +1144,7 @@
 	<string name="library_by_version">作者 %1$s · 版本 %2$d</string>
 	<string name="library_by_licence">作者 %1$s · 版本 %2$d · %3$s 许可证</string>
 	<string name="library_versions">作者 %1$s · 版本 %2$d → 版本 %3$d</string>
+	<string name="library_base_gone">社区中已没有版本 %1$d：你的改动不会带入新版本</string>
 	<string name="library_news_drag">drag 现在自带通道：只需 include 和 dragged()。你原有的 input 行仍然有效。自己编写的通道请 include drag/read.glsl。</string>
 	<string name="library_look_update">检查更新</string>
 	<string name="library_update">更新 %1$s</string>

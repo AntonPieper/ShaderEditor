@@ -99,10 +99,17 @@ public final class Index {
 	 * library/&lt;author&gt;/&lt;name&gt;.json; needs: the id of each library it
 	 * needs, by the folder it has in lib/; demo: whether its main.frag
 	 * passed the site's checks, and picture is the square one of it, or null.
+	 * versions: the ZIPs of older versions the site still has, by number.
 	 */
 	public record Library(String id, String name, String author,
 			String licence, int version, Zip zip, Map<String, String> needs,
-			boolean demo, String picture) {
+			boolean demo, String picture, Map<Integer, Zip> versions) {
+		/** The same as it was in version, of which zip is the ZIP. */
+		Library at(int version, Zip zip) {
+			return new Library(id, name, author, licence, version, zip, needs,
+					demo, picture, versions);
+		}
+
 		/** What a manifest says of it. */
 		public String value() {
 			return id + "@" + version;
@@ -212,12 +219,24 @@ public final class Index {
 				needs.put(key, from.group(1));
 			}
 		}
+		Map<Integer, Zip> versions = new LinkedHashMap<>();
+		if (entry.get("versions") instanceof Map<?, ?> given) {
+			for (Map.Entry<?, ?> older : given.entrySet()) {
+				// One that cannot be read is one the site does not have.
+				String number = String.valueOf(older.getKey());
+				Zip had = older.getValue() instanceof Map<?, ?> one
+						? zip(Map.of("zip", one), site) : null;
+				if (had != null && number.matches("[1-9][0-9]{0,8}")) {
+					versions.put(Integer.parseInt(number), had);
+				}
+			}
+		}
 		String name = id.substring(id.indexOf('/') + 1);
 		return new Library(id, name,
 				clean(text(entry.get("author")), NAME),
 				clean(text(entry.get("licence")), NAME), version, zip, needs,
 				(name + "/main.frag").equals(text(entry.get("demo"))),
-				inside(site, address(entry.get("square"))));
+				inside(site, address(entry.get("square"))), versions);
 	}
 
 	// An id whose two parts can be names of folders, or null.

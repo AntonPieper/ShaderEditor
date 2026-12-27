@@ -106,7 +106,7 @@ public class LibraryUpdateCutTest {
 	private LibraryUpdate.Compared compare(OpenProject.FolderTexts texts)
 			throws Exception {
 		return LibraryUpdate.comparePublished(files(), texts, copy(),
-				source(), earlier(), 9_000_000_000_000L, "%s old");
+				source(), null, earlier(), 9_000_000_000_000L, "%s old");
 	}
 
 	private LibraryUpdate.Side take() throws Exception {

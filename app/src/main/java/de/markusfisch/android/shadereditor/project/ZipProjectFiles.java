@@ -118,6 +118,17 @@ public final class ZipProjectFiles implements ProjectStore {
 		return !files.isEmpty();
 	}
 
+	/** The one folder all its files are in, or null. */
+	public String folder() {
+		for (ProjectPath path : files.keySet()) {
+			String text = path.toString();
+			int slash = text.indexOf('/');
+			return slash > 0 && isFolder(text.substring(0, slash))
+					? text.substring(0, slash) : null;
+		}
+		return null;
+	}
+
 	/** The paths of its files. */
 	public Set<ProjectPath> paths() {
 		return files.keySet();

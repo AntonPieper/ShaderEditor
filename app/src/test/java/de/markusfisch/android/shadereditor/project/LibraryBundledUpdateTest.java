@@ -112,7 +112,7 @@ public class LibraryBundledUpdateTest {
 		return LibraryUpdate.comparePublished(files(), texts, copy,
 				LibraryAdding.Source.bundled(new DirectoryProjectFiles(
 						new File(assets(), "libraries")), copy.getFileName()),
-				new DirectoryProjectFiles(new File(assets(), "library-old")),
+				null, new DirectoryProjectFiles(new File(assets(), "library-old")),
 				NOW, "%s old");
 	}
 

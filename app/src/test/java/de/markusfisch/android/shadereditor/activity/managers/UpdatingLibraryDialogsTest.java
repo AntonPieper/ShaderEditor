@@ -194,7 +194,9 @@ public class UpdatingLibraryDialogsTest {
 						take.from(), null, take.changed(), Map.of(),
 						Set.of(), take.keep(), null, "", List.of(), List.of(),
 						take.calls(), Map.of(), Map.of(), Map.of()),
-				"mira/glow@2", "mira/glow@3", Set.of()), "Sunset",
+				"mira/glow@2", "mira/glow@3", Set.of("glow.glsl"),
+				null, false),
+				"Sunset",
 				(side, keep) -> asked.add(side.target() + " " + keep));
 		Dialog sheet = dialog();
 		assertEquals("Update glow", ((TextView) sheet.findViewById(
@@ -219,6 +221,14 @@ public class UpdatingLibraryDialogsTest {
 	@Test
 	public void theOldFilesAreKeptWhereOnlyTheUserMayHaveThem() {
 		assertTrue(ticked(published("mira/glow@2", Set.of())));
+		assertTrue(((TextView) dialog().findViewById(R.id.library_from))
+				.getText().toString().contains(
+						"Community no longer has version 2"));
+		// With what the site kept of it, the copy is known to be untouched.
+		LibraryUpdate.Compared known = published("mira/glow@2", Set.of());
+		assertFalse(ticked(new LibraryUpdate.Compared(known.copy(),
+				known.library(), known.manifest(), known.take(), known.put(),
+				known.was(), known.published(), Set.of(), null, false)));
 		assertFalse(ticked(published("shadereditor/glow@1", Set.of())));
 		assertTrue(ticked(published("shadereditor/glow@1",
 				Set.of("glow.glsl"))));
@@ -268,7 +278,8 @@ public class UpdatingLibraryDialogsTest {
 	private LibraryUpdate.Compared published(String was, Set<String> yours) {
 		return new LibraryUpdate.Compared(COPY, ProjectPath.of("mira/glow@3"),
 				compared.manifest(), compared.take(), compared.put(), was,
-				was.substring(0, was.indexOf('@')) + "@3", yours);
+				was.substring(0, was.indexOf('@')) + "@3", yours, null,
+				!was.startsWith("shadereditor/"));
 	}
 
 	private static int tint(View row) {
