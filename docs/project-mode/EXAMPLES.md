@@ -73,6 +73,8 @@ Yes, small, and only from the point where includes exist (Gate A). It answers th
 
 **Built** (SPEC 8.1, 2026-12-23): fourteen libraries, `shadereditor/noise` and so on, each a folder with its files, `LICENSE` and manifest in the assets' `libraries/`, beside the examples' tree and not in it: the drawer does not show them, and nothing reads them until Add to shader offers them. Each example that uses one has a copy in its own `lib/noise/` (without the manifest), names it in its manifest as `shadereditor/noise@1` and says `#include <noise/noise.glsl>`. The copies, and those of a picture, are duplicates on purpose; a test holds them equal. A change to a library is made in `libraries/` and copied to the examples. Each function a user calls has a doc comment (`///`, EDITOR 4.3), with `@param` only where the name does not say it.
 
+**Their sentences** (2026-12-27): `libraries/README.md` and `README.<language>.md` give each library one line, what one can do with it, read as the examples' are. They lie beside the libraries' folders, so none is copied into a shader. The list of Add to shader shows the reader's and searches the English one too; the library's sheet begins with the reader's line and goes on with what its comment says after its first sentence, in English. `BundledLibraryLinesTest` holds that each has a line in every language.
+
 **Demos** (2026-12-26): one sees what a library does before adding it. Each bundled library has a project `library-demos/<name>/` in the assets, whose `lib/<name>/` is the library; it lies beside `libraries/`, so that none of it is copied with one. `fft` and `spectrum` run the `main.frag` of their own folder instead, and have only their picture there. A published library brings its own `main.frag`. Add to shader shows the picture, and its sheet runs the demo, read only and stopped with the sheet. The picture stays where the demo does not build, is too slow, has a sound, or asks for the camera, the microphone or notifications: nobody is asked for anything, and looking makes no noise. The pictures of the bundled ones, 360 x 240, are drawn by the site's build and are drawn again when a demo or its library changes what it shows.
 
 Rules that keep it from becoming a dumping ground:
@@ -217,7 +219,7 @@ Changes to the documents:
 | Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more, and the set is 39; twelve more shaders live in `AntonPieper/pocket-shaders`. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
 | Include library | A few small files; every function is used by a bundled example |
 | Timing | Phase one (X1 to X8) now, beside the engine track |
-| Languages | Titles and descriptions are written in English. The app has no German locale and none is added. The Russian, Ukrainian and Chinese files receive the English text until translators replace it |
+| Languages | Titles (the folders' and files' names) are English. What a README says of an example or a library is in the six languages of the app, a `README.<language>.md` beside `README.md` (NAVIGATION 6.7.1); the search looks in the reader's sentence and the English one. Code comments stay English: they are part of the file |
 
 A broad community library stays out of the app. The folder model already allows one: a library can be its own repository that a user places next to their shaders and includes by relative path.
 

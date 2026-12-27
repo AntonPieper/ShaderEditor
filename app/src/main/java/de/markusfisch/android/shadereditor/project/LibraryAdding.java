@@ -103,6 +103,11 @@ public final class LibraryAdding {
 	public record Look(String comment, List<Include> files, String entry,
 			List<String> needed, String taken, Home home, ProjectPath there,
 			List<Older> older) {
+		/** The same with other words about it. */
+		public Look saying(String comment) {
+			return new Look(comment, files, entry, needed, taken, home, there,
+					older);
+		}
 	}
 
 	/** A library in lib/ in version has, where version is what would come. */

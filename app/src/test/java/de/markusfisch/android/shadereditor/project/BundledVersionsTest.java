@@ -15,7 +15,7 @@ public class BundledVersionsTest {
 	@Test
 	public void everyFileOfALibraryIsOfItsVersion() throws IOException {
 		File[] libraries = new File(ExamplesTest.folder().getParentFile(),
-				"libraries").listFiles();
+				"libraries").listFiles(File::isDirectory);
 		assertNotNull(libraries);
 		for (File library : libraries) {
 			File[] files = library.listFiles((dir, name) ->
