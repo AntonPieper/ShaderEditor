@@ -355,7 +355,7 @@ public final class LibraryAdding {
 				}
 			}
 			if (one.getKey().equals(entry)) {
-				comment = IncludedNames.comment(
+				comment = IncludedNames.commentWithCode(
 						Arrays.asList(text.split("\r\n|\r|\n", -1)));
 			}
 		}

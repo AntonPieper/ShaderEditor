@@ -556,6 +556,20 @@ public class LibAddTest {
 	}
 
 	@Test
+	public void theCodeExampleOfALibrarysCommentStaysLinesOfCode()
+			throws Exception {
+		libraries();
+		project("Sunset.frag", "", "mine/noiselib/noise.glsl",
+				"// Noise for pictures.\n// Use it like this:\n" +
+						"//   float n = noise(uv * 8.0);\n" +
+						"//   color = vec4(vec3(n), 1.0);\n" +
+						"float noise(vec2 p) { return 0.0; }\n");
+		String comment = look("Sunset.frag", own("mine/noiselib")).comment();
+		assertTrue(comment, comment.contains("\nfloat n = noise(uv * 8.0);\n" +
+				"color = vec4(vec3(n), 1.0);\n"));
+	}
+
+	@Test
 	public void aNeededNameTakenIsSaidBeforeAdding() throws Exception {
 		libraries("noise/noise.glsl", "");
 		project("Sunset/main.frag", "", "Sunset/lib/far/far.glsl", "",

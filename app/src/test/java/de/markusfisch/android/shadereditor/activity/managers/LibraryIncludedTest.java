@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -96,6 +97,20 @@ public class LibraryIncludedTest {
 			rows.add(files.getChildAt(i));
 		}
 		return rows;
+	}
+
+	@Test
+	public void theCodeOfTheCommentStandsInABoxOfItsOwn() {
+		BottomSheetDialog dialog = sheet(look("noise", "noise.glsl")
+				.saying("Noise. Use `noise`:\n```\nfloat n = noise(uv);\n```"),
+				Set.of(), false);
+		ViewGroup comment = dialog.findViewById(R.id.library_comment);
+		assertEquals(2, comment.getChildCount());
+		assertEquals("Noise. Use noise:", ((TextView) comment.getChildAt(0))
+				.getText().toString());
+		TextView code = (TextView) comment.getChildAt(1);
+		assertEquals("float n = noise(uv);", code.getText().toString());
+		assertNotNull(code.getBackground());
 	}
 
 	@Test

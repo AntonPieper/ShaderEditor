@@ -182,10 +182,30 @@ public final class IncludedNames {
 	 * line without its marks; null for none.
 	 */
 	public static String comment(List<String> lines) {
+		return comment(lines, false);
+	}
+
+	/**
+	 * As {@link #comment}, but code stays lines of its own between two
+	 * lines "```": what is in such a fence, and what is indented by two
+	 * more than the words the comment begins with and goes on no list item.
+	 */
+	public static String commentWithCode(List<String> lines) {
+		return comment(lines, true);
+	}
+
+	private static String comment(List<String> lines, boolean marks) {
 		StringBuilder text = new StringBuilder();
 		StringBuilder written = new StringBuilder();
 		boolean block = false;
 		boolean doc = false;
+		boolean code = false;
+		boolean fenced = false;
+		boolean item = false;
+		boolean coded = false;
+		// The indent of words behind a mark, and of lines without one.
+		int[] base = {-1, -1};
+		int cut = 0;
 		for (String whole : lines) {
 			String line = whole.trim();
 			boolean opens = !block && line.startsWith("/*");
@@ -199,12 +219,45 @@ public final class IncludedNames {
 			int end = line.indexOf("*/", opens ? 2 : 0);
 			boolean closes = (block || opens) && end > -1;
 			block = (block || opens) && !closes;
-			String words = (closes ? line.substring(0, end) : line)
-					.replaceFirst("^(/[*/!]+|\\*+)", "").trim();
-			if (words.isEmpty() && text.length() > 0) {
+			String marked = closes ? line.substring(0, end) : line;
+			String rest = marked.replaceFirst("^(/[*/!]+|\\*+)", "");
+			String words = rest.trim();
+			int kind = rest.equals(marked) ? 1 : 0;
+			int indent = indent(kind == 1 ? whole : rest);
+			if (words.isEmpty() && text.length() > 0 && !fenced) {
 				break;
-			} else if (!words.isEmpty()) {
-				text.append(text.length() > 0 ? " " : "").append(words);
+			} else if (!words.isEmpty() || fenced) {
+				boolean fence = marks && words.startsWith("```");
+				boolean listed = words.matches("([-*+]|\\d+\\.) .*");
+				boolean further = base[kind] > -1 && indent >= base[kind] + 2;
+				boolean is = fenced && !fence ||
+						marks && !fence && further && !item && !listed;
+				item = !is && (listed || item && further);
+				if (base[kind] < 0) {
+					base[kind] = indent;
+				}
+				if (is && !code) {
+					cut = indent;
+					text.append(text.length() > 0 ? "\n" : "").append("```\n");
+				} else if (!is && code) {
+					text.append("\n```");
+				}
+				if (!fence) {
+					if (is) {
+						if (code) {
+							text.append('\n');
+						}
+						for (int i = indent - cut; i > 0; --i) {
+							text.append(' ');
+						}
+					} else if (text.length() > 0) {
+						text.append(code ? '\n' : ' ');
+					}
+					text.append(words);
+				}
+				coded |= is;
+				code = is;
+				fenced ^= fence;
 				written.append(closes ? line.substring(0, end + 2) : line)
 						.append('\n');
 			}
@@ -212,9 +265,25 @@ public final class IncludedNames {
 				break;
 			}
 		}
-		String words = doc ? DocComment.words(written.toString())
+		if (code) {
+			text.append("\n```");
+		}
+		String words = doc && !coded ? DocComment.words(written.toString())
 				: text.toString();
 		return words.isEmpty() ? null : GlslKnowledge.whole(words);
+	}
+
+	// A tab is as four blanks.
+	private static int indent(String line) {
+		int indent = 0;
+		for (int i = 0; i < line.length(); ++i) {
+			char c = line.charAt(i);
+			if (c != ' ' && c != '\t') {
+				break;
+			}
+			indent += c == '\t' ? 4 : 1;
+		}
+		return indent;
 	}
 
 	// A function gathers its forms from every file; of anything else the
