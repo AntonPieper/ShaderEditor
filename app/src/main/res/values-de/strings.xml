@@ -946,6 +946,7 @@
 	<string name="conflict_gone">%s wurde gelöscht</string>
 	<string name="conflict_unreadable">ShaderEditor kann %s nicht mehr lesen</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor kann %s nicht mehr lesen; der ungespeicherte Text bleibt hier</string>
+	<string name="conflict_not_saved">Nicht gespeichert: %s</string>
 	<string name="conflict_merge">Zusammenführen</string>
 	<string name="conflict_merging">%s wird zusammengeführt…</string>
 	<string name="conflict_reload">Neu laden</string>

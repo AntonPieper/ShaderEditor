@@ -1694,6 +1694,15 @@ public final class OpenProject {
 	}
 
 	/**
+	 * Whether the document of path was merged with the stored text and no
+	 * screen has shown that yet: this one does now.
+	 */
+	public boolean showsMerge(ProjectPath path) {
+		FileRecord record = records.get(path);
+		return record != null && record.showsMerge();
+	}
+
+	/**
 	 * Whether another merge has path: one of Git, as last seen, or the update
 	 * of a library.
 	 */
@@ -4626,7 +4635,9 @@ public final class OpenProject {
 		// bytes written for it.
 		private final boolean exact;
 		private final ProjectStore stored;
-		private boolean runs;
+		// Of what runs: what ends the marks of the texts merged with the
+		// stored one. Null of what does not.
+		private Map<ProjectPath, String> merges;
 
 		private Edited(Map<ProjectPath, Text> snapshot,
 				Set<ProjectPath> journaled) {
@@ -4642,10 +4653,23 @@ public final class OpenProject {
 			this.stored = stored;
 		}
 
-		// Read as what runs, see SideThatRuns.
+		// Read as what runs, see SideThatRuns. On the main thread.
 		private Edited running() {
-			runs = true;
+			merges = new HashMap<>();
+			for (FileRecord record : records.values()) {
+				if (record.merged() != null) {
+					merges.put(record.path, StoredMerge.name(record.merged()));
+				}
+			}
 			return this;
+		}
+
+		@Override
+		public String undecided(ProjectPath path) {
+			String undecided = stored.undecided(path);
+			return undecided != null || merges == null
+					? undecided
+					: merges.get(path);
 		}
 
 		@Override
@@ -4683,7 +4707,7 @@ public final class OpenProject {
 		@Override
 		public Read read(ProjectPath path, long limit) {
 			Read read = readAll(path, limit);
-			return runs ? SideThatRuns.of(stored, path, read) : read;
+			return merges != null ? SideThatRuns.of(this, path, read) : read;
 		}
 
 		private Read readAll(ProjectPath path, long limit) {
@@ -4696,6 +4720,12 @@ public final class OpenProject {
 					return new Failed(recovered.problem());
 				}
 				text = recovered != null ? recovered.text() : null;
+				// A record knows it once the file was opened.
+				if (merges != null && text != null &&
+						recovered.header().merged() != null) {
+					merges.put(path, StoredMerge.name(
+							recovered.header().merged()));
+				}
 			}
 			if (text == null) {
 				return stored.read(path, limit);
@@ -4725,7 +4755,7 @@ public final class OpenProject {
 		public ProjectStore walk() {
 			Edited walk = new Edited(snapshot, journaled, exact,
 					stored.walk());
-			walk.runs = runs;
+			walk.merges = merges;
 			return walk;
 		}
 	}

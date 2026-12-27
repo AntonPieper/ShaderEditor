@@ -950,6 +950,7 @@
 	<string name="conflict_gone">%s was deleted</string>
 	<string name="conflict_unreadable">ShaderEditor cannot read %s anymore</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor cannot read %s anymore; its unsaved text is kept here</string>
+	<string name="conflict_not_saved">Not saved: %s</string>
 	<string name="conflict_merge">Merge</string>
 	<string name="conflict_merging">%s is being merged…</string>
 	<string name="conflict_reload">Reload from file</string>

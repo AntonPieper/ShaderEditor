@@ -57,6 +57,7 @@ import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.Window;
 import de.markusfisch.android.shadereditor.view.MenuFocus;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
@@ -617,6 +618,7 @@ public final class ProjectFileManager {
 		listener.onShown(shown);
 		listener.onOpened();
 		showOutside();
+		merge.showNew();
 		if (line > 0) {
 			editor.navigateTo(line, column);
 			line = 0;
@@ -1333,6 +1335,10 @@ public final class ProjectFileManager {
 		}
 		listener.onChanged();
 		showOutside();
+		// One the screen before a turn asked for.
+		if (merging == null) {
+			merge.showNew();
+		}
 	}
 
 	// The last build's lines hold while every other document has the text
@@ -1391,6 +1397,11 @@ public final class ProjectFileManager {
 					shown.getTitle());
 		}
 		text.setText(sentence);
+		TextView line = activity.findViewById(R.id.conflict_line_text);
+		line.setText(unsaved
+				? activity.getString(R.string.conflict_not_saved, sentence)
+				: sentence);
+		line.setOnClickListener(v -> SoftKeyboard.hide(activity, v));
 		if (away != null) {
 			((TextView) bar.findViewById(R.id.conflict_branch))
 					.setText(away.action);
@@ -1467,7 +1478,7 @@ public final class ProjectFileManager {
 			showOutside();
 			if (shown.outside() == null) {
 				back.run();
-				merge.showFirst();
+				merge.showNew();
 			}
 		});
 	}

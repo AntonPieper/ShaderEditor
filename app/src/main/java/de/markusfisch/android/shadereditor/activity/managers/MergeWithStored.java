@@ -84,8 +84,11 @@ final class MergeWithStored implements FileMerge {
 		}
 	}
 
-	void showFirst() {
-		deciding.showFirst();
+	/** Go to the first conflict of a merge just made, whoever asked for it. */
+	void showNew() {
+		if (name != null && file.getProject().showsMerge(file.getPath())) {
+			deciding.showFirst();
+		}
 	}
 
 	@NonNull

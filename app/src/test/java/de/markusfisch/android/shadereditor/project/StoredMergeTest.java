@@ -82,6 +82,28 @@ public class StoredMergeTest {
 		assertTrue(project.stuck().isEmpty());
 	}
 
+	// The marks and the file's lines are blank to a build, also of a text
+	// that is not in memory, until all is decided.
+	@Test
+	public void yourSideRunsWhileConflictsAreOpen() throws IOException {
+		conflict("void main() {\n}\n// 3\n", "void main() {\n}\n// mine\n",
+				"void main() {\n}\n// theirs\n");
+		project.runThisFile(A);
+		steps.settle();
+		merge();
+		String runs = "void main() {\n}\n\n// mine\n\n\n\n";
+		assertEquals(runs, built());
+		kill(false);
+		project.runThisFile(A);
+		steps.settle();
+		assertNull(project.document(A));
+		assertEquals(runs, built());
+		load();
+		assertEquals(runs, built());
+		decide(0, Side.THEIRS);
+		assertEquals("void main() {\n}\n// theirs\n", built());
+	}
+
 	@Test
 	public void noSaveWritesOpenMarks() throws IOException {
 		conflict();
@@ -1523,6 +1545,14 @@ public class StoredMergeTest {
 		project.flush(() -> {
 		});
 		steps.settle();
+	}
+
+	private String built() {
+		OpenProject.Build[] build = {null};
+		project.prepare(BuiltinNames.ALL, done -> build[0] = done);
+		steps.settle();
+		return new String(build[0].preparation().files().get(A).bytes(),
+				StandardCharsets.UTF_8);
 	}
 
 	private Document document() {

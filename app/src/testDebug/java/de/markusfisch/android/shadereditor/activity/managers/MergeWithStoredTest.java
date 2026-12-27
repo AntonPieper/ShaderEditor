@@ -24,6 +24,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -31,6 +33,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -39,6 +43,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
@@ -59,6 +64,10 @@ public class MergeWithStoredTest {
 		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
 				RuntimeEnvironment.getApplication()).library(), "folder");
 		stored = new File(folder, file().getPath().toString());
+		ask();
+	}
+
+	private void ask() throws IOException {
 		code = document().text().toString();
 		document().replace(0, 0, Text.of("// mine\n"));
 		mine = document().text().toString();
@@ -180,6 +189,110 @@ public class MergeWithStoredTest {
 		Screens.until("the merge", () -> view(R.id.merge_bar) != null &&
 				shown(R.id.merge_bar));
 		assertTrue(document().text().toString().contains("<<<<<<< yours"));
+	}
+
+	// Whichever comes first, the merge or the new screen.
+	@Test
+	public void turnedMeanwhileItStillGoesToTheFirstConflict()
+			throws IOException {
+		for (boolean early : new boolean[]{true, false}) {
+			CountDownLatch latch = new CountDownLatch(1);
+			ExecutorService storage = ReflectionHelpers.getStaticField(
+					Projects.class, "QUEUE");
+			storage.execute(() -> {
+				try {
+					latch.await();
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
+			});
+			document().select(document().text().length(),
+					document().text().length());
+			view(R.id.conflict_merge).performClick();
+			if (early) {
+				latch.countDown();
+			}
+			screen.recreate();
+			settle();
+			latch.countDown();
+			Screens.until("the merge", () -> view(R.id.merge_bar) != null &&
+					shown(R.id.merge_bar));
+			settle();
+			assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
+			assertTrue(shown(R.id.merge_bar_yours));
+			// Only once: another turn leaves the caret where it is.
+			int end = document().text().length();
+			document().select(end, end);
+			screen.recreate();
+			Screens.until("the merge", () -> view(R.id.merge_bar) != null &&
+					shown(R.id.merge_bar));
+			settle();
+			assertEquals(end, document().selection().head());
+			click(R.id.merge_bar_next);
+			click(R.id.merge_bar_yours);
+			click(R.id.merge_bar_next);
+			Screens.until("it is saved", () -> !shown(R.id.merge_bar));
+			if (early) {
+				ask();
+			}
+		}
+	}
+
+	// Robolectric has none to be open.
+	@Implements(SoftKeyboard.class)
+	public static class Keyboard {
+		static boolean open;
+
+		@Implementation
+		protected static boolean isOpen(View view) {
+			return open;
+		}
+	}
+
+	@Test
+	@Config(shadows = Keyboard.class)
+	public void whileOneTypesALineSaysThatNothingIsSaved() {
+		try {
+			assertFalse(shown(R.id.conflict_line));
+			// Room for the code: the bar stays.
+			keyboard(true, 640);
+			assertTrue(shown(R.id.conflict_bar));
+			assertFalse(shown(R.id.conflict_line));
+			keyboard(true, 180);
+			assertFalse(shown(R.id.conflict_bar));
+			assertTrue(shown(R.id.conflict_line));
+			assertTrue(text(R.id.conflict_line_text).startsWith(
+					"Not saved: The stored "));
+			assertTrue(code().getHeight() >= code().getLineHeight());
+			// Laid out again it is the same.
+			keyboard(true, 180);
+			assertTrue(shown(R.id.conflict_line));
+			keyboard(false, 640);
+			assertTrue(shown(R.id.conflict_bar));
+			assertFalse(shown(R.id.conflict_line));
+			keyboard(true, 180);
+			file().resolve(file().outside(), OpenProject.Choice.KEEP, null);
+			Screens.until("it is saved", () -> file().outside() == null);
+			settle();
+			keyboard(true, 180);
+			assertFalse(shown(R.id.conflict_line));
+		} finally {
+			Keyboard.open = false;
+		}
+	}
+
+	// height: what it leaves of the screen, in dp.
+	private void keyboard(boolean open, int height) {
+		Keyboard.open = open;
+		View root = screen.get().getWindow().getDecorView();
+		float density = root.getResources().getDisplayMetrics().density;
+		view(R.id.main_layout).requestLayout();
+		root.measure(View.MeasureSpec.makeMeasureSpec(
+						Math.round(360 * density), View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(
+						Math.round(height * density),
+						View.MeasureSpec.EXACTLY));
+		root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
 	}
 
 	@Test

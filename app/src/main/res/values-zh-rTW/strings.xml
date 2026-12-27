@@ -903,6 +903,7 @@
 	<string name="conflict_gone">%s 已刪除</string>
 	<string name="conflict_unreadable">ShaderEditor 無法再讀取 %s</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor 無法再讀取 %s；未儲存的文字保留在此</string>
+	<string name="conflict_not_saved">未儲存：%s</string>
 	<string name="conflict_merge">合併</string>
 	<string name="conflict_merging">正在合併 %s…</string>
 	<string name="conflict_reload">從檔案重新載入</string>

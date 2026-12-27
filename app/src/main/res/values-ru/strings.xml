@@ -994,6 +994,7 @@
 	<string name="conflict_gone">%s удалён</string>
 	<string name="conflict_unreadable">ShaderEditor больше не может прочитать %s</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor больше не может прочитать %s; несохранённый текст остаётся здесь</string>
+	<string name="conflict_not_saved">Не сохранено: %s</string>
 	<string name="conflict_merge">Объединить</string>
 	<string name="conflict_merging">%s: объединение…</string>
 	<string name="conflict_reload">Загрузить из файла</string>

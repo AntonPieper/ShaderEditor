@@ -93,6 +93,8 @@ final class FileRecord {
 	// once looked.
 	private String marks;
 	private boolean looked;
+	// Whether it was merged and no screen went to the first conflict since.
+	private boolean unshown;
 	private Request op;
 	private int tickets;
 	// The user chose to keep the unsaved text over the base.
@@ -531,7 +533,14 @@ final class FileRecord {
 		document.forgetHistory();
 		// Folded lines may have added to it.
 		made = document.text();
+		unshown = true;
 		return true;
+	}
+
+	boolean showsMerge() {
+		boolean first = unshown;
+		unshown = false;
+		return first;
 	}
 
 	// Past the last line of to, its end.
