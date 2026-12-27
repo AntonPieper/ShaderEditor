@@ -2787,7 +2787,8 @@ public final class OpenProject {
 					? prepared.asTemporary()
 					: prepared;
 			List<ProjectDiagnostic> nothingRuns = entry == null
-					? Preparation.checkManifest(edited)
+					? Preparation.checkManifests(edited,
+							snapshot.keySet())
 					: List.of();
 			// Off the main thread, as it reads every program once more; Definition
 			// reads them as long as the texts are these.

@@ -595,6 +595,49 @@ public class TypingRowTest {
 		}
 	}
 
+	// The panel appears and takes a screen reader's focus, which cut off a
+	// spoken announcement: its pane title is what Android says then.
+	@Test
+	public void theTuningBarNamesItselfForAScreenReader() throws Exception {
+		start();
+		signsOff();
+		State.NUMBER.go(this);
+		tapAt(middle(R.id.tune));
+		CharSequence title = androidx.core.view.ViewCompat
+				.getAccessibilityPaneTitle(view(R.id.tuning_bar));
+		assertTrue(String.valueOf(title),
+				String.valueOf(title).startsWith("Tuning "));
+	}
+
+	// The focus stays on Undo, and the value is that of the pane's title.
+	@Test
+	public void undoWhileTuningSaysTheNumberItBringsBack() throws Exception {
+		start();
+		signsOff();
+		State.NUMBER.go(this);
+		tapAt(middle(R.id.tune));
+		String title = String.valueOf(androidx.core.view.ViewCompat
+				.getAccessibilityPaneTitle(view(R.id.tuning_bar)));
+		var talkBack = (android.view.accessibility.AccessibilityManager)
+				screen.get().getSystemService(
+						android.content.Context.ACCESSIBILITY_SERVICE);
+		org.robolectric.Shadows.shadowOf(talkBack).setEnabled(true);
+		view(R.id.tuning_increase).performClick();
+		settle();
+		((de.markusfisch.android.shadereditor.widget.TuningBar) view(
+				R.id.tuning_bar)).undo();
+		settle();
+		List<String> said = new java.util.ArrayList<>();
+		for (var event : org.robolectric.Shadows.shadowOf(talkBack)
+				.getSentAccessibilityEvents()) {
+			if (event.getEventType() == android.view.accessibility
+					.AccessibilityEvent.TYPE_ANNOUNCEMENT) {
+				said.add(String.valueOf(event.getText().get(0)));
+			}
+		}
+		assertTrue(said + " " + title, said.contains(title));
+	}
+
 	@Test
 	public void aMessageLeavesTheTuningBarFree() throws Exception {
 		messageAboveTuning();

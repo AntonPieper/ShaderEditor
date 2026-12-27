@@ -118,6 +118,10 @@ public interface ShaderScreen {
 	default void onRestarted(boolean undoable) {
 	}
 
+	/** See {@link ShaderViewManager.Listener#onRestartHeld}. */
+	default void onRestartHeld() {
+	}
+
 	// A report of the engine without errors was told.
 	default void onReported() {
 	}

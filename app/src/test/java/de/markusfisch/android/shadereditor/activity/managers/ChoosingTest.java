@@ -310,6 +310,24 @@ public class ChoosingTest extends DrawerOnScreen {
 		assertTrue(there("Box/s1.frag"));
 	}
 
+	// Back ends the marking, not a Delete, as a row tapped does not.
+	@Test
+	public void backKeepsADeleteThatIsOnItsWay() throws IOException {
+		in(2);
+		hold("s0.frag");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		view(R.id.choosing_delete).performClick();
+		back();
+		assertFalse(isChoosing());
+		Screens.until("it goes", () -> !there("Box/s0.frag"));
+		work();
+		deleteThatWaits("s1.frag");
+		back();
+		assertFalse(isChoosing());
+		Screens.until("it goes too", () -> !there("Box/s1.frag"));
+	}
+
 	@Test
 	public void threeHundredAreChosenAndCopied() throws IOException {
 		in(300);

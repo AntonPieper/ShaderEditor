@@ -1799,6 +1799,11 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
+	public void onRestartHeld() {
+		undo.held();
+	}
+
+	@Override
 	public void onFrame() {
 		guard.ran();
 		if (firstPicture && open instanceof ProjectFile) {

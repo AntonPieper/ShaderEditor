@@ -149,12 +149,13 @@ public final class HalfUpdate {
 			Storage<T> storage) throws LibraryAdding.Refused {
 		try {
 			if (files.updates() == null) {
-				throw new IOException("this folder cannot be changed");
+				throw new LibraryAdding.Refused(
+						Said.of(Said.Kind.READ_ONLY_FOLDER));
 			}
 			return storage.ask(files.updates());
 		} catch (IOException e) {
-			throw new LibraryAdding.Refused("the update of " + copy + ": " +
-					StoreProblem.said(e).english());
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.NAMED,
+					copy.toString(), StoreProblem.said(e)));
 		}
 	}
 
@@ -169,8 +170,8 @@ public final class HalfUpdate {
 			all = ZipProjectFiles.of(ask(files, copy, updates ->
 					updates.read(copy, WaitingUpdates.ZIP)), LIMITS);
 		} catch (ZipProjectFiles.Unusable e) {
-			throw new LibraryAdding.Refused("the update of " + copy +
-					" cannot be read: " + e.getMessage());
+			throw new LibraryAdding.Refused(
+					Said.of(Said.Kind.UPDATE_DAMAGED));
 		}
 		String[] says = text(bytes(all, ProjectPath.of(FIRST))).split("\n");
 		Map<String, byte[]> base = new TreeMap<>();
@@ -468,8 +469,8 @@ public final class HalfUpdate {
 			throws LibraryAdding.Refused {
 		HalfUpdate half = read(files, copy);
 		if (half == null) {
-			throw new LibraryAdding.Refused("the update of " + copy +
-					" is gone");
+			throw new LibraryAdding.Refused(Said.of(
+					Said.Kind.CHANGED_SINCE, copy.toString()));
 		}
 		half.choices.remove(file);
 		if (choice != null) {
@@ -566,7 +567,9 @@ public final class HalfUpdate {
 		for (String path : whole.keySet()) {
 			byte[] bytes = bytes(source.files(), ProjectPath.of(path));
 			if (bytes == null) {
-				throw new LibraryAdding.Refused(path + " cannot be read");
+				throw new LibraryAdding.Refused(Said.of(
+						Said.Kind.NAMED, path,
+						Said.of(Said.Kind.CANNOT_BE_READ)));
 			}
 			all.put("new/" + source.name() + "/" +
 					path.substring(folder.length()), bytes);
@@ -582,7 +585,7 @@ public final class HalfUpdate {
 				zip.closeEntry();
 			}
 		} catch (IOException e) {
-			throw new LibraryAdding.Refused(e.getMessage());
+			throw new LibraryAdding.Refused(StoreProblem.said(e));
 		}
 		return out.toByteArray();
 	}

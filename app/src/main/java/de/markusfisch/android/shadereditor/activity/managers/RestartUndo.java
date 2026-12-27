@@ -5,6 +5,7 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.util.Supplier;
 import androidx.lifecycle.ViewModel;
@@ -63,7 +64,8 @@ public final class RestartUndo {
 	void destroy() {
 		destroyed = true;
 		// A turn tells it again, as its Undo is not to be lost.
-		model.untold |= said != null && said.isShownOrQueued();
+		model.untold |= model.undoable != null && said != null &&
+				said.isShownOrQueued();
 	}
 
 	/**
@@ -91,6 +93,20 @@ public final class RestartUndo {
 		}
 	}
 
+	/** It was not: says what would be lost, and offers it all the same. */
+	void held() {
+		restarting = false;
+		if (destroyed) {
+			return;
+		}
+		// The Undo of one before that still stood comes back with the next.
+		if (said == null || !said.isShownOrQueued()) {
+			model.undoable = null;
+		}
+		show(activity.getString(R.string.restart_held),
+				R.string.restart_anyway, view::restartAnyway);
+	}
+
 	/** What the shader kept went back to then, which can be undone. */
 	void wentBack(@NonNull String then) {
 		ProjectFile file = open.get();
@@ -114,7 +130,7 @@ public final class RestartUndo {
 		if (!shader.equals(model.shader)) {
 			model.shader = shader;
 			restarting = false;
-			if (model.undoable != null && !model.undoable.equals(shader)) {
+			if (!shader.equals(model.undoable)) {
 				forget();
 			}
 		}
@@ -133,15 +149,19 @@ public final class RestartUndo {
 			return;
 		}
 		model.untold = false;
-		Snackbar bar = Message.make(activity, model.wentTo != null
+		show(model.wentTo != null
 				? activity.getString(R.string.go_back_went, model.wentTo)
-				: activity.getString(R.string.restarted),
-				Snackbar.LENGTH_LONG);
-		said = bar;
-		Message.hold(bar.setAction(R.string.undo, v -> {
+				: activity.getString(R.string.restarted), R.string.undo, () -> {
 			model.undoable = null;
 			view.undoRestart();
-		}));
+		});
+	}
+
+	private void show(@NonNull String text, @StringRes int action,
+			@NonNull Runnable then) {
+		Snackbar bar = Message.make(activity, text, Snackbar.LENGTH_LONG);
+		said = bar;
+		Message.hold(bar.setAction(action, v -> then.run()));
 	}
 
 	@NonNull
