@@ -1141,6 +1141,8 @@
 	<string name="library_added_moved">%1$s hinzugefügt. %2$s ist jetzt main.frag im Ordner %3$s</string>
 	<string name="library_already">Schon in diesem Shader, in %1$s</string>
 	<string name="library_remove">Entfernen</string>
+	<string name="library_include">Einbinden</string>
+	<string name="library_file_included">schon eingebunden</string>
 	<string name="library_included">Eingebunden von %1$s</string>
 	<string name="library_stays">Der kleine Shader zum Ausprobieren. Bleibt hier</string>
 	<string name="library_copied_from">Kopie meiner Bibliothek %1$s</string>

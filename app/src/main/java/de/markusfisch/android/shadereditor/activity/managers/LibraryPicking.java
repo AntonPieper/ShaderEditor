@@ -19,6 +19,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Site;
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
@@ -312,8 +313,12 @@ final class LibraryPicking {
 				add(key, file, source, List.of(found.entry()), null);
 				return;
 			}
+			Document document = file.getProject().document(file.getPath());
 			BottomSheetDialog dialog = LibrarySheet.show(activity,
 					source.name(), from, file.getPath().getFileName(), found,
+					document == null ? Set.of() : AddingLibrary.included(
+							document, file.getPath(), found),
+					document != null && AddingLibrary.typed(document) != null,
 					chosen -> add(key, file, source, chosen, found.home()),
 					() -> drawer.remove(key, file.getProject(), found.there()));
 			LibraryDemo runs = demo.get();

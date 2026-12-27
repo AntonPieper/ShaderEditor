@@ -1207,6 +1207,8 @@
 	<string name="library_added_moved">Добавлено: %1$s. %2$s теперь main.frag в папке %3$s</string>
 	<string name="library_already">Уже в этом шейдере, в %1$s</string>
 	<string name="library_remove">Убрать</string>
+	<string name="library_include">Подключить</string>
+	<string name="library_file_included">уже подключён</string>
 	<string name="library_included">Подключается: %1$s</string>
 	<string name="library_stays">Маленький шейдер, чтобы её попробовать. Остаётся здесь</string>
 	<string name="library_copied_from">Скопировано из моей библиотеки %1$s</string>

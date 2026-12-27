@@ -139,5 +139,12 @@ public class BundledLibrariesTest {
 							.text().toString()
 							.startsWith("#include <noise/noise.glsl>");
 		});
+
+		// Chosen again, the sheet says that the shader reads it.
+		ShadowDialog.reset();
+		picking.pick(projects.libraryKey(), "noise");
+		until("the sheet", () -> ShadowDialog.getLatestDialog() != null);
+		assertEquals(View.GONE, ShadowDialog.getLatestDialog()
+				.findViewById(R.id.library_add).getVisibility());
 	}
 }

@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -631,11 +632,39 @@ final class AddingLibrary {
 		return -1;
 	}
 
+	// The files of look that the file at path, its text document, reads
+	// already: an include line, or for a pass an input.
+	@NonNull
+	static Set<String> included(@NonNull Document document,
+			@NonNull ProjectPath path, @NonNull LibraryAdding.Look look) {
+		Set<String> included = new HashSet<>();
+		ProjectPath there = look.there();
+		if (there == null) {
+			return included;
+		}
+		String text = null;
+		for (LibraryAdding.Include include : look.files()) {
+			boolean is;
+			if (LibraryAdding.isPass(include.file())) {
+				text = text != null ? text : document.text().toString();
+				is = InsertTexture.reads(text, path, ProjectPath.of(
+						there + "/" + include.file()));
+			} else {
+				is = find(document.text(), "#include <" + there.getFileName() +
+						"/" + include.file() + ">") > -1;
+			}
+			if (is) {
+				included.add(include.file());
+			}
+		}
+		return included;
+	}
+
 	// The include being typed in the line of the caret, from its # to
 	// the end of the path, a comment behind it left out; null where the
 	// line is none.
 	@Nullable
-	private static Matcher typed(@NonNull Document document) {
+	static Matcher typed(@NonNull Document document) {
 		Text text = document.text();
 		int row = text.lineOf(document.selection().head());
 		if (!UNFINISHED.matcher(text.line(row)).lookingAt()) {
