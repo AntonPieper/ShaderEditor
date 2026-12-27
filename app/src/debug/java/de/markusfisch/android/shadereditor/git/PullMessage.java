@@ -317,8 +317,13 @@ final class PullMessage {
 			}
 		}
 		// A merge that failed half way changed files too.
+		// The picture is built again: it may only read one of the files.
 		if (pull.merging) {
-			git.lookAgain(null);
+			git.lookAgain(() -> {
+				if (DrawerGit.screen != null) {
+					DrawerGit.screen.host.buildAgain();
+				}
+			});
 		}
 		Repo.Pulled pulled = pull.pulled;
 		if (pulled != null && pulled.open()) {
