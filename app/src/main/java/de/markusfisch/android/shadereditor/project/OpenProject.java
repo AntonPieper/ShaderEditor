@@ -874,8 +874,7 @@ public final class OpenProject {
 				? new Manifest(folder.isEmpty() ? manifest.value().entry()
 						: ProjectPath.of(folder + "/" +
 								manifest.value().entry()), null)
-				: new Manifest(null,
-						Said.reason(manifest.diagnostic().message()));
+				: new Manifest(null, manifest.diagnostic().words());
 	}
 
 	// The manifest of a folder completes the names of the files in the root
