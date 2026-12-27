@@ -599,6 +599,13 @@ public class CodeView extends View {
 	// An offset in that line, which follows the edits.
 	private int sidewaysAt;
 	private int[] scrollWhenLaidOut;
+	// Where restoreScroll put the view, until somebody scrolls, selects or
+	// types: the sizes the view has in between, as after a turn and back,
+	// do not move the place it is left at.
+	@Nullable
+	private int[] restored;
+	private long restoredRevision;
+	private Document.Selection restoredSelection;
 	// With it, a place is shown as a jump shows it, not just in view.
 	private boolean showWhenLaidOut;
 	// The axis a drag is locked to.
@@ -1750,6 +1757,9 @@ public class CodeView extends View {
 		int[] to = {Math.round(scroll[0] * scale),
 				Math.round(scroll[1] * scale),
 				scroll[2] & 1 | appearance.lineHeight << 1};
+		restored = to.clone();
+		restoredRevision = document.revision();
+		restoredSelection = document.selection();
 		scrollWhenLaidOut = null;
 		sidewaysBefore = -1;
 		scrollToPlain(to[0], to[1]);
@@ -1770,6 +1780,10 @@ public class CodeView extends View {
 		if (scrollWhenLaidOut != null) {
 			return scrollWhenLaidOut.clone();
 		}
+		if (restored != null && restoredRevision == document.revision() &&
+				restoredSelection.equals(document.selection())) {
+			return restored.clone();
+		}
 		boolean seen = caretIntoViewWhenLaidOut || document != null &&
 				caretInSight(getHeight());
 		// Opened again, a comment that shows its lines now is set.
@@ -1785,6 +1799,7 @@ public class CodeView extends View {
 	// Kept inside the range of the text.
 	@Override
 	public void scrollTo(int x, int y) {
+		restored = null;
 		scrollWhenLaidOut = null;
 		caretIntoViewWhenLaidOut = false;
 		sidewaysBefore = -1;
@@ -2039,6 +2054,9 @@ public class CodeView extends View {
 		int action = event.getActionMasked();
 		held = action != MotionEvent.ACTION_UP &&
 				action != MotionEvent.ACTION_CANCEL;
+		if (action == MotionEvent.ACTION_DOWN) {
+			restored = null;
+		}
 		if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
 			return mouse(event) || super.onTouchEvent(event);
 		}
@@ -2147,6 +2165,7 @@ public class CodeView extends View {
 				v = 0;
 			}
 			if (v != 0 || h != 0) {
+				restored = null;
 				ViewConfiguration config = ViewConfiguration.get(getContext());
 				scroller.forceFinished(true);
 				caretIntoViewWhenLaidOut = false;
