@@ -4,7 +4,6 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -196,16 +195,35 @@ public class GoBackTurnTest {
 	}
 
 	@Test
-	public void nothingKeptAnyMoreOpensNoSheetAndSaysNothing()
-			throws IOException {
+	public void withNothingToGoBackToItStaysAsWell() throws IOException {
+		world.write("Pond/main.frag", KEEPS);
+		world.start("Pond/main.frag");
+		keep();
+		states().showGoBack();
+		settle();
+		assertEmpty();
+		turn();
+		assertEmpty();
+		turn();
+		assertEmpty();
+	}
+
+	@Test
+	public void nothingKeptAnyMoreLeavesTheSheetEmpty() throws IOException {
 		open(20, 2);
 		knob().setValue(7);
 		seconds = null;
 		earlier.clear();
 		turn();
-		assertClosed();
-		assertNull(world.activity().findViewById(
-				com.google.android.material.R.id.snackbar_text));
+		assertEmpty();
+	}
+
+	private void assertEmpty() {
+		assertOpen();
+		assertAside(true);
+		assertEquals(View.VISIBLE, sheet().findViewById(R.id.go_back_none)
+				.getVisibility());
+		assertEquals(View.GONE, confirm().getVisibility());
 	}
 
 	@Test
