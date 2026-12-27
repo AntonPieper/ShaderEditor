@@ -220,6 +220,26 @@ public class KeptStoreTest {
 				.anyMatch(one -> one.when() == when));
 	}
 
+	// The first one that is kept has no time of arriving of its own: what
+	// stood counts from when it was written, not from 1970.
+	@Test
+	public void theFirstPictureStoodNoLongerThanItWasThere()
+			throws IOException {
+		var open = kept.open(POND);
+		long before = System.currentTimeMillis();
+		write(open, values(1, 1));
+		var second = values(2, 2);
+		Map<String, KeptStore.Value> named = new LinkedHashMap<>();
+		for (var one : second.entrySet()) {
+			named.put(one.getKey(), KeptStore.Value.of(one.getValue()));
+		}
+		long now = System.currentTimeMillis();
+		kept.write(open, named, bytes(second),
+				new KeptStore.Since(now, 1000, now, 0));
+		// The time of a file is rounded to what its file system keeps.
+		assertTrue(kept.earlier(open).get(0).stood() <= now - before + 2000);
+	}
+
 	// Its small picture stays with what it shows, however often that is
 	// written and left, and no other one gets it.
 	@Test
