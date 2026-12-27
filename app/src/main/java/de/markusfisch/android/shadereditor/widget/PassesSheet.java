@@ -219,6 +219,13 @@ public final class PassesSheet {
 		@NonNull
 		List<OpenProject.Used> reads();
 
+		/**
+		 * What the drawer calls file, a main shader as its folder is, or
+		 * null while no project is open.
+		 */
+		@Nullable
+		String called(@NonNull ProjectPath file);
+
 		/** Show the picture at file of what runs in its sheet. */
 		void showImage(@NonNull ProjectPath file);
 
@@ -1747,7 +1754,7 @@ public final class PassesSheet {
 				state.location != was.location ||
 				state.passes != was.passes) {
 			ui.setShown(shownOutput());
-			outputs.setPasses(state.passes);
+			outputs.setPasses(state.passes, files);
 			outputs.choose(state.shown, state.location);
 		}
 		renderVertex();

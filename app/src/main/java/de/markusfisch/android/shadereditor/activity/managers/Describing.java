@@ -33,9 +33,11 @@ import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.navigation.Description;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -183,10 +185,11 @@ final class Describing {
 		Text text = document.text();
 		ProjectStore files = file.getProject().files();
 		ProjectFiles edited = file.getProject().edited();
-		boolean main = !file.isSingle() &&
-				path.getFileName().equals("main.frag");
+		String main = file.isSingle() ? null
+				: path.equals(ProjectManifest.MAIN) ? ""
+				: Kept.of(file.getProject().id()).folder(path.toString());
 		READING.execute(() -> {
-			Read next = readAll(of, text, files, edited, path, main);
+			Read next = readAll(of, text, files, edited, main);
 			this.main.post(() -> {
 				if (ask != asked || activity.isDestroyed()) {
 					return;
@@ -206,7 +209,7 @@ final class Describing {
 	}
 
 	private static Read readAll(Of of, Text text, ProjectStore files,
-			ProjectFiles edited, ProjectPath path, boolean main) {
+			ProjectFiles edited, String folder) {
 		String source = text.toString();
 		List<String> comments = new ArrayList<>();
 		int line = 0;
@@ -217,10 +220,9 @@ final class Describing {
 			}
 			comments.add(source.substring(range[0], range[1]));
 		}
-		String folder = path.getFolder();
 		String readme = null;
 		String said = null;
-		if (main) {
+		if (folder != null) {
 			List<String> readmes = readmes(files, folder);
 			if (!readmes.isEmpty()) {
 				readme = readmes.get(0);
@@ -229,7 +231,7 @@ final class Describing {
 		}
 		return new Read(of.id(), Description.of(comments,
 				said != null ? readme : null, said,
-				main && of.example()
+				folder != null && of.example()
 						? ownLine(files, edited, folder) : null,
 				of.listed()), line);
 	}

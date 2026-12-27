@@ -32,7 +32,7 @@ import java.util.Objects;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.widget.ShortText;
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.navigation.PathName;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
@@ -335,7 +335,8 @@ public final class SheetContent {
 	/** What the sheet calls it. */
 	@NonNull
 	static String nameOf(@NonNull Projects.Seen seen) {
-		return PathName.called(seen.path().toString(), seen.kind() != null ? seen.name() : null);
+		return Kept.of(seen.id()).called(seen.path().toString(),
+				seen.kind() != null ? seen.name() : null);
 	}
 
 	private static boolean same(@NonNull List<Projects.Seen> a,

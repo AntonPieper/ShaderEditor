@@ -19,7 +19,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.OpenProject;
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 
@@ -361,12 +360,8 @@ final class RowFiles {
 				});
 				return;
 			}
-			Set<ProjectPath> there = new HashSet<>(found);
-			OpenProject.Manifest manifest = project.manifest(folder);
 			List<ProjectPath> ordered = ProjectRow.order(found,
-					ProjectManifest.mainShader(folder, manifest != null
-							? manifest.entry()
-							: null, there::contains));
+					project.mainShader(folder));
 			boolean creates = project.offers(at).create();
 			Set<ProjectPath> all = new LinkedHashSet<>(ordered);
 			all.addAll(opened);

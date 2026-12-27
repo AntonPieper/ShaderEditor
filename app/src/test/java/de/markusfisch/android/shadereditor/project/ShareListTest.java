@@ -182,8 +182,10 @@ public class ShareListTest {
 	@Test
 	public void theManifestSaysTheShader() throws IOException {
 		write("Ink/shader-project.json", "{\"entry\": \"a.frag\"}");
-		write("Ink/main.frag", MAIN);
 		assertEquals(List.of("a.frag 0 0"), names(list("Ink", null).needs()));
+		write("Ink/main.frag", MAIN);
+		assertEquals("Ink/main.frag",
+				list("Ink", null).needed().entry().toString());
 		write("Ink/a.frag", MAIN);
 		assertEquals("Ink/a.frag",
 				list("Ink", null).needed().entry().toString());

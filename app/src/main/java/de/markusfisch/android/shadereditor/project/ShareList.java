@@ -165,17 +165,15 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 
 	// The shader of the project in, null where it is none or names none.
 	private static ProjectPath entry(ProjectStore files, String in) {
-		ProjectPath entry = ProjectManifest.MAIN;
-		if (files.read(ProjectPath.of(in + ProjectManifest.FILE))
-				instanceof ProjectFiles.Content content) {
-			String text = SourceText.decode(content.bytes());
-			ProjectManifest own = text != null
-					? ProjectManifest.parse(text).value() : null;
-			entry = own != null ? own.entry() : entry;
-		}
-		ProjectPath path = ProjectPath.of(in + entry);
-		return entry.equals(ProjectManifest.MAIN) && !files.exists(path)
-				? null : path;
+		ProjectPath manifest = ProjectPath.of(in + ProjectManifest.FILE);
+		String folder = manifest.getFolder();
+		ProjectPath named = files.read(manifest)
+				instanceof ProjectFiles.Content content
+				? OpenProject.manifest(folder, content).entry() : null;
+		ProjectPath main = ProjectManifest.mainShader(folder, named,
+				files::exists);
+		return main != null || named == null || named.toString().equals(
+				in + ProjectManifest.MAIN) ? main : named;
 	}
 
 	// from: the folder listed, with its slash.

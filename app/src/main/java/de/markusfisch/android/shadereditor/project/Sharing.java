@@ -150,6 +150,16 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				walk::exists);
 		ProjectPath project = marker != null
 				? ProjectManifest.beside(marker) : null;
+		// Among other files entry is its folder's main shader only by it.
+		if (taken.size() > 1 && project != null &&
+				!entry.toString().equals(project.toString().replace(
+						ProjectManifest.FILE.toString(),
+						ProjectManifest.MAIN.toString())) &&
+				walk.read(project) instanceof ProjectFiles.Content content &&
+				entry.equals(OpenProject.manifest(project.getFolder(), content)
+						.entry())) {
+			manifests.add(project);
+		}
 		for (ProjectPath manifest : manifests) {
 			String at = manifest.toString();
 			// entry as this manifest names it, or null where it names none.

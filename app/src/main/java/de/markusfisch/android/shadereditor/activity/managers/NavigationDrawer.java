@@ -1352,6 +1352,8 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void onContents() {
 				settle();
+				// What is open may be called as its folder now.
+				host.onOpenedRead();
 			}
 
 			@Override

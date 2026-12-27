@@ -200,7 +200,8 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		work();
 		assertEquals("Water/Lost", browser.level().path());
 		assertEquals(List.of("a.frag", "shader-project.json"), names());
-		assertEquals("Runs gone.frag", rows().get(1).detail());
+		assertEquals("Not valid: Entry gone.frag in shader-project.json " +
+				"does not exist", rows().get(1).detail());
 		// The file is there again.
 		file("Water/Lost/gone.frag", TEXT, 1);
 		enter("Water");

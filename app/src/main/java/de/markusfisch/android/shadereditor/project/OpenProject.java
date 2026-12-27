@@ -830,7 +830,21 @@ public final class OpenProject {
 				: null;
 	}
 
-	private static Manifest manifest(String folder, Content content) {
+	/** The main shader of folder, or null. Off the main thread. */
+	public ProjectPath mainShader(String folder) {
+		Manifest manifest = manifest(folder);
+		return ProjectManifest.mainShader(folder, manifest != null
+				? manifest.entry() : null, store::exists);
+	}
+
+	/** The folder below the root whose main shader file is, or null. */
+	String mainFolder(ProjectPath file) {
+		String folder = projectFolder(file);
+		return folder != null && !folder.isEmpty() &&
+				file.equals(mainShader(folder)) ? folder : null;
+	}
+
+	static Manifest manifest(String folder, Content content) {
 		String text = SourceText.decode(content.bytes());
 		if (text == null) {
 			return new Manifest(null, Said.of(Said.Kind.NOT_TEXT));
@@ -1777,7 +1791,7 @@ public final class OpenProject {
 		/**
 		 * Copy the file or folder at from to to beside it, in the store
 		 * opening makes on the queue: its texts as they were at this moment,
-		 * with the numbers source chose for it, or a folder's main.frag. A
+		 * with the numbers source chose for it, or a folder's main shader. A
 		 * folder appears whole or not at all, see
 		 * {@link ProjectStore#newFolder}; note names it until then. done
 		 * gets null, else why nothing was copied.
@@ -1792,9 +1806,10 @@ public final class OpenProject {
 				Said problem;
 				try {
 					ProjectStore destination = opening.call();
-					OwnNumbers numbers = numbers(source, folder
-							? ProjectPath.of(from + "/" + ProjectManifest.MAIN)
-							: from);
+					ProjectPath entry = folder ? mainShader(from.toString())
+							: from;
+					OwnNumbers numbers = entry != null
+							? numbers(source, entry) : OwnNumbers.NONE;
 					problem = folder
 							? copyFolder(destination, from, to, unsaved,
 									current, numbers, note)

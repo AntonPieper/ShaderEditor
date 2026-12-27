@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
@@ -103,13 +102,8 @@ public final class Chosen {
 	 */
 	private static Entry of(String key, String path, String name,
 			boolean runs, Contents contents) {
-		String folder = path.substring(0, Math.max(0, path.lastIndexOf('/')));
-		Contents.Folder of = contents != null ? contents.of(folder) : null;
-		boolean main = of != null
-				? of.main != null && path.equals(of.main.path())
-				: path.endsWith("/" + ProjectManifest.MAIN);
-		if (main && !folder.isEmpty() &&
-				!("/" + path).endsWith("/" + name)) {
+		String folder = Contents.folder(contents, Map.of(), path);
+		if (folder != null && !("/" + path).endsWith("/" + name)) {
 			return new Entry(key, folder, name, true, path, false);
 		}
 		return new Entry(key, path, name, false, runs ? path : null, false);
