@@ -129,6 +129,10 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	private int asked;
 	// What was asked for is fetched.
 	private boolean fetching;
+	// A Delete has not reached the folder yet.
+	private boolean deleting;
+	// Taps of the X: a Delete on its way is not wanted after one.
+	private int crossed;
 
 	Choosing(@NonNull AppCompatActivity activity, @NonNull PagePanel panel,
 			@NonNull FolderBrowser browser, @NonNull ProjectHolds holds,
@@ -150,7 +154,12 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		title = page.findViewById(R.id.choosing_title);
 		rename = page.findViewById(R.id.choosing_rename);
 		foot = page.findViewById(R.id.choosing_foot);
-		page.findViewById(R.id.choosing_end).setOnClickListener(v -> end());
+		page.findViewById(R.id.choosing_end).setOnClickListener(v -> {
+			// Only this says that a Delete is not wanted any more.
+			actions.cancelDeletion();
+			++crossed;
+			end();
+		});
 		rename.setOnClickListener(v -> rename());
 		for (int i = 0; i < foot.getChildCount(); ++i) {
 			int button = i;
@@ -188,6 +197,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		known.clear();
 		asking.clear();
 		++asked;
+		deleting = false;
 		setFetching(false);
 		if (project != null) {
 			holds.release(project);
@@ -468,7 +478,16 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		}
 	}
 
+	// A Delete goes on: until it asks or what it deletes goes, what else is
+	// tapped does nothing, as that would drop it.
+	private boolean waits() {
+		return deleting || actions.deletionWaits();
+	}
+
 	private void act(int button) {
+		if (waits()) {
+			return;
+		}
 		Chosen.Entry one = chosen.one();
 		List<Chosen.Entry> all = chosen.all();
 		switch (button) {
@@ -611,14 +630,60 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		for (Chosen.Entry entry : all) {
 			folders |= entry.folder();
 		}
-		boolean holds = folders;
-		with((key, project) -> actions.delete(key, project, chosen.paths(),
-				one != null ? called(one) : "", holds));
+		reach(chosen.key(), chosen.paths(),
+				one != null ? called(one) : "", folders);
+	}
+
+	// Delete once the folder is there. Back and closing the list end the
+	// marking, not this; only the X does.
+	private void reach(@NonNull String key, @NonNull List<ProjectPath> paths,
+			@NonNull String name, boolean folders) {
+		// What was asked for before is not wanted any more.
+		int choice = ++asked;
+		if (project != null && key.equals(project.id())) {
+			actions.delete(key, project, paths, name, folders);
+			return;
+		}
+		// Seen while the folder is opened, and none is marked meanwhile.
+		deleting = true;
+		setFetching(true);
+		int cross = crossed;
+		holds.look(key, opened -> {
+			OpenProject found = opened.project();
+			boolean same = choice == asked;
+			if (same) {
+				deleted();
+			}
+			boolean wanted = cross == crossed && !activity.isDestroyed();
+			if (found != null) {
+				if (wanted) {
+					actions.delete(key, found, paths, name, folders);
+				}
+				if (same && state.on) {
+					if (project != null) {
+						holds.release(project);
+					}
+					project = found;
+				} else {
+					holds.release(found);
+				}
+			} else if (wanted && opened.problem() != null) {
+				host.tell(SaidWords.of(activity, opened.problem()), null);
+			}
+		});
+	}
+
+	// The Delete has reached the folder, or never will.
+	private void deleted() {
+		if (deleting) {
+			deleting = false;
+			setFetching(false);
+		}
 	}
 
 	private void rename() {
 		Chosen.Entry one = chosen.one();
-		if (one == null) {
+		if (one == null || waits()) {
 			return;
 		}
 		with((key, project) -> actions.namesBeside(key, one.at(), names -> {

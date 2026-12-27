@@ -71,12 +71,15 @@ public final class LibraryCalls {
 	private static final class Use {
 		final List<Declared> declared = new ArrayList<>();
 		boolean missing;
+		// Not compiled, or it may be something else for a driver.
+		boolean doubted;
 		int start;
 	}
 
 	// A condition may ask for a name that is not there.
 	private static final Pattern ASKS = Pattern.compile(
 			"\\s*#\\s*(if|ifdef|ifndef|elif|undef)\\b.*");
+	private static final Pattern EMPTY = Pattern.compile("\\(\\s*\\)");
 	private static final Pattern GIVES = Pattern.compile("\\b(in)?out\\b");
 	private static final Pattern SIZE = Pattern.compile("\\[([^\\]]*)\\]");
 	private static final Pattern PLAIN = Pattern.compile(
@@ -92,6 +95,8 @@ public final class LibraryCalls {
 	private final Map<ProjectPath, byte[]> written;
 	private final Map<String, Call> found = new TreeMap<>();
 	private final Set<String> unread = new TreeSet<>();
+	// By folder, as storage may be slow to say.
+	private final Map<String, Boolean> asides = new HashMap<>();
 	// Every file a shader reads.
 	private final Set<ProjectPath> included = new HashSet<>();
 	// Read when first asked for: a file of the new ones by what it declares.
@@ -389,10 +394,26 @@ public final class LibraryCalls {
 				uses |= !Collections.disjoint(names,
 						Arrays.asList(line.split("\\W+")));
 			}
-			if (uses) {
+			if (uses && !isAside(file)) {
 				unread.add(file.toString());
 			}
 		}
+	}
+
+	// Whether file lies in a folder that an update laid aside.
+	private boolean isAside(ProjectPath file) {
+		String in = file.getFolder();
+		if (in.isEmpty()) {
+			return false;
+		}
+		Boolean aside = asides.get(in);
+		if (aside == null) {
+			ProjectPath folder = ProjectPath.of(in);
+			aside = files.exists(ProjectPath.of(in + "/" +
+					LibraryUpdate.ASIDE)) || isAside(folder);
+			asides.put(in, aside);
+		}
+		return aside;
 	}
 
 	// The names text declares outside of functions, of what may only be there
@@ -437,6 +458,7 @@ public final class LibraryCalls {
 			BuiltTrees.Place place = use.getKey();
 			String name = place.spelled();
 			if (merged.contains(place.file()) && use.getValue().missing &&
+					!use.getValue().doubted &&
 					use.getValue().declared.isEmpty() &&
 					!missed.contains(name) &&
 					!ASKS.matcher(place.code()).matches()) {
@@ -445,6 +467,8 @@ public final class LibraryCalls {
 						place.line() + 1);
 			}
 		}
+		doubled(now, then, declared, news);
+		refused(then, names, declared, news, later);
 		Code code = new Code(now, then, declared, news);
 		for (Map.Entry<BuiltTrees.Place, Use> use : uses.entrySet()) {
 			BuiltTrees.Place place = use.getKey();
@@ -474,6 +498,141 @@ public final class LibraryCalls {
 							use.getValue().start, code);
 			add(name, called, fate, to, place.file(), place.line() + 1);
 		}
+	}
+
+	// Two functions of one name and the same parameters that the merge made
+	// of one that was: both are told.
+	private void doubled(BuiltTrees.Program now, BuiltTrees.Program then,
+			Map<Integer, Declared> before, Map<Integer, Declared> after) {
+		Map<String, Set<String>> was = bodies(now, before);
+		Map<String, Set<String>> is = bodies(then, after);
+		for (Declared one : after.values()) {
+			String form = form(one.symbol());
+			Set<String> places = is.get(form);
+			if (places != null && places.size() > 1 &&
+					merged.contains(one.file()) &&
+					(!was.containsKey(form) || was.get(form).size() < 2)) {
+				for (Declared other : after.values()) {
+					if (places.contains(other.file() + ":" + other.line())) {
+						add(one.symbol().name(), true, Fate.TWICE,
+								one.file().getFileName(), other.file(),
+								other.line());
+					}
+				}
+			}
+		}
+	}
+
+	// What tells function from the others of its name.
+	private static String form(Knowledge.Symbol function) {
+		StringBuilder form = new StringBuilder(function.name());
+		for (Knowledge.Symbol part : function.parts()) {
+			form.append(' ').append(part.type()).append(sizes(part));
+		}
+		return form.toString();
+	}
+
+	// Where each form of a function of the library that has a body is.
+	private Map<String, Set<String>> bodies(BuiltTrees.Program program,
+			Map<Integer, Declared> declared) {
+		Map<String, Set<String>> bodies = new HashMap<>();
+		for (Declared one : declared.values()) {
+			if (one.symbol().kind() == Knowledge.Kind.FUNCTION &&
+					!isTheirs(one.file()) && program.compiled().text().charAt(
+							one.symbol().to() - 1) == '}') {
+				String form = form(one.symbol());
+				Set<String> places = bodies.get(form);
+				if (places == null) {
+					places = new HashSet<>();
+					bodies.put(form, places);
+				}
+				places.add(one.file() + ":" + one.line());
+			}
+		}
+		return bodies;
+	}
+
+	// The calls in a merged file that a form of the function took before, and
+	// none takes now. What could not be read as a call in either is not told.
+	private void refused(BuiltTrees.Program then, Set<String> names,
+			Map<Integer, Declared> before, Map<Integer, Declared> after,
+			Map<BuiltTrees.Place, Use> uses) {
+		String text = then.compiled().text();
+		Syntax.Names parsed = null;
+		for (Map.Entry<BuiltTrees.Place, Use> use : uses.entrySet()) {
+			BuiltTrees.Place place = use.getKey();
+			String name = place.spelled();
+			String behind = place.code().substring(place.end()).trim();
+			if (!merged.contains(place.file()) || use.getValue().doubted ||
+					after.containsKey(use.getValue().start) ||
+					!names.contains(name) || !behind.startsWith("(")) {
+				continue;
+			}
+			List<Knowledge.Symbol> was = forms(name, before);
+			List<Knowledge.Symbol> is = forms(name, after);
+			if (was.isEmpty() || is.isEmpty()) {
+				continue;
+			}
+			if (parsed == null) {
+				parsed = GlslSyntax.INSTANCE.names(text, Syntax.Names.NONE,
+						then.compiled().version());
+			}
+			List<String> arguments = GlslSyntax.INSTANCE.argumentTypes(
+					use.getValue().start, text.length(), parsed,
+					Syntax.CURRENT, Knowledge.Scope.NONE);
+			if ((!arguments.isEmpty() || EMPTY.matcher(behind).lookingAt()) &&
+					takes(was, arguments, Map.of()) &&
+					!takes(is, arguments, GlslSyntax.INSTANCE.typeAliases(
+							parsed))) {
+				add(name, true, Fate.CHANGED, null, place.file(),
+						place.line() + 1);
+			}
+		}
+	}
+
+	// The functions called name, or none where it is anything else, too.
+	private static List<Knowledge.Symbol> forms(String name,
+			Map<Integer, Declared> declared) {
+		List<Knowledge.Symbol> forms = new ArrayList<>();
+		for (Declared one : declared.values()) {
+			if (one.symbol().name().equals(name)) {
+				if (one.symbol().kind() != Knowledge.Kind.FUNCTION) {
+					return List.of();
+				}
+				forms.add(one.symbol());
+			}
+		}
+		return forms;
+	}
+
+	// Types to compare: what a macro of one word stands for; of a size that
+	// is a name the number is not known, and "[]" fits any; one capital
+	// letter stands for any type in what is told of built-in functions.
+	private static List<String> plainly(List<String> types,
+			Map<String, String> aliases) {
+		List<String> plain = new ArrayList<>();
+		for (String type : types) {
+			for (int i = 0; i < 4 && type != null &&
+					aliases.containsKey(type); ++i) {
+				type = aliases.get(type);
+			}
+			plain.add(type == null ? null : type.replaceAll(
+					"\\[(?!\\d+\\]).*\\]", "[]").replaceAll(
+					"^[A-Z]$", "$0_"));
+		}
+		return plain;
+	}
+
+	private static boolean takes(List<Knowledge.Symbol> forms,
+			List<String> arguments, Map<String, String> aliases) {
+		for (Knowledge.Symbol form : forms) {
+			if (form.parts().size() == arguments.size() &&
+					GlslSyntax.accepts(plainly(types(form), aliases),
+							plainly(arguments, Map.of()))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// What is new in the library and has the name of something of one's own,
@@ -575,6 +734,10 @@ public final class LibraryCalls {
 			}
 			ShaderTree.Meaning.Kind kind = one.meaning().kind();
 			use.missing |= kind == ShaderTree.Meaning.Kind.NOT_DECLARED;
+			use.doubted |= one.meaning().guess() ||
+					one.meaning().orLanguage() ||
+					kind != ShaderTree.Meaning.Kind.DECLARED &&
+							kind != ShaderTree.Meaning.Kind.NOT_DECLARED;
 			Declared meant = kind == ShaderTree.Meaning.Kind.DECLARED ||
 					kind == ShaderTree.Meaning.Kind.MACRO
 					? declared.get(one.meaning().start()) : null;

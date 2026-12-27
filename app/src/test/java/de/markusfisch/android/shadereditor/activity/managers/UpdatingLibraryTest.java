@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
@@ -59,6 +60,8 @@ public class UpdatingLibraryTest {
 	private int working;
 	private Runnable cancel;
 	private final List<String> told = new ArrayList<>();
+	// The kind of the last reason an update was refused with.
+	private String why;
 	private ProjectOnDisk disk;
 	private File root;
 	private Runnable undo;
@@ -163,8 +166,15 @@ public class UpdatingLibraryTest {
 								? "now " + args[1] + " "
 						: message == R.string.library_gone ? "gone "
 						: message == R.string.library_half ? "half "
+						: message == R.string.library_half_gone ? "cut, gone "
+						: message == R.string.library_half_renamed
+								? "cut, now " + args[1] + " "
 						: message == R.string.library_not_updated
 								? "not updated " : "cannot compare ") + args[0]);
+				if (message == R.string.library_not_updated &&
+						args[1] instanceof Said said) {
+					why = said.kind().name();
+				}
 				undo = action != null ? action : undo;
 			}
 		}, (key, looked) -> {
@@ -410,6 +420,7 @@ public class UpdatingLibraryTest {
 		chosen.apply(compared.take(), false);
 		run();
 		assertEquals("not updated noise", told.get(told.size() - 1));
+		assertEquals("CHANGED_SINCE", why);
 		assertEquals("// mine\n",
 				disk.stored("Sunset/lib/noise/noise.glsl"));
 	}
@@ -469,7 +480,7 @@ public class UpdatingLibraryTest {
 		document.replace(0, 0, Text.of("// more\n"));
 		undo.run();
 		run();
-		assertEquals("not undone " + file, told.get(told.size() - 1));
+		assertEquals("not undone " + file + " was changed since", told.get(told.size() - 1));
 		assertEquals("// more\n" + NEW, document.text().toString());
 		assertEquals(NEW, disk.stored(file.toString()));
 	}
@@ -688,6 +699,79 @@ public class UpdatingLibraryTest {
 		assertEquals(OLD, disk.stored(file.toString()));
 		assertEquals("{\"libraries\": {\"glow\": \"mira/glow@3\"}}\n",
 				load(manifest).text().toString());
+	}
+
+	// Nothing can finish it: the copy stays half, and what to do is said.
+	@Test
+	public void aCutOneThatIsRenamedOrTakenDownIsSaidToBeHalf()
+			throws Exception {
+		disk.write("Sunset/lib/glow/.updating", "mira/glow@5");
+		publish("mira/light", 5, "light.glsl", NEW);
+		update();
+		site = null;
+		down = new Site.Failure(Site.Failure.Why.GONE, "gone", null);
+		update();
+		assertEquals(List.of("cut, now light glow", "cut, gone glow"), told);
+	}
+
+	// All was done but for the mark: nothing is half.
+	@Test
+	public void aFinishedOneThatIsRenamedOrTakenDownIsNotSaidToBeHalf()
+			throws Exception {
+		String mark = "mira/glow@3\nmira/glow@2 mira/glow@3\nend";
+		disk.write("Sunset/lib/glow/.updating", mark);
+		publish("mira/light", 5, "light.glsl", NEW);
+		update();
+		disk.write("Sunset/lib/glow/.updating", mark);
+		site = null;
+		down = new Site.Failure(Site.Failure.Why.GONE, "gone", null);
+		update();
+		assertEquals(List.of("now light glow", "gone glow"), told);
+	}
+
+	// The files came, and a kill before the manifest was stored.
+	@Test
+	public void theLineOfANeededLibraryIsWrittenLater() throws Exception {
+		File from = new File(ExamplesTest.folder().getParentFile(),
+				"libraries/spectrum");
+		assertTrue(new File(root, "Sunset/lib/spectrum").mkdirs());
+		for (File file : from.listFiles()) {
+			if (file.isFile() && !file.getName().equals(
+					"shader-project.json") && !file.getName().equals(
+					"main.frag")) {
+				disk.write("Sunset/lib/spectrum/" + file.getName(),
+						new String(Files.readAllBytes(file.toPath()),
+								StandardCharsets.UTF_8));
+			}
+		}
+		disk.write(manifest.toString(), "{\"libraries\": {\"spectrum\": " +
+				"\"shadereditor/spectrum@4\", \"fft\": " +
+				"\"shadereditor/fft@1\"}}\n");
+		ProjectPath spectrum = ProjectPath.of("Sunset/lib/spectrum");
+		updating.compare("key", spectrum, asker);
+		run();
+		LibraryUpdate.apply(store(), compared.take(), false);
+		updating.compare("key", spectrum, asker);
+		run();
+		String text = load(manifest).text().toString();
+		assertTrue(text, text.contains("shadereditor/fft@2"));
+		assertFalse(new File(root, "Sunset/lib/spectrum/.updating").exists());
+	}
+
+	@Test
+	public void undoLeavesAFolderMadeSince() throws Exception {
+		assertTrue(new File(root, "glow/new/inner").mkdirs());
+		disk.write("glow/new/inner/n.glsl", "float n;\n");
+		compare();
+		chosen.apply(compared.take(), false);
+		run();
+		File inner = new File(root, "Sunset/lib/glow/new/inner");
+		assertTrue(new File(inner, "n.glsl").delete());
+		assertTrue(inner.delete());
+		assertTrue(inner.mkdir());
+		undo.run();
+		run();
+		assertTrue(inner.isDirectory());
 	}
 
 	// The files are of two versions, whatever the manifest says: also the

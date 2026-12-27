@@ -147,7 +147,8 @@ public final class LibraryUpdateSheet {
 	private void choice(@NonNull RadioButton button,
 			@NonNull LibraryUpdate.Side of, @NonNull String text) {
 		boolean offered = of.refused() == null && of.changes();
-		button.setText(lines(text, of.refused() != null ? of.refused()
+		button.setText(lines(text, of.refused() != null
+				? SaidWords.of(context, of.refused())
 				: !of.changes() ? context.getString(
 						R.string.library_nothing_to_do)
 				: of.changed() == ProjectStore.UNKNOWN
@@ -195,10 +196,13 @@ public final class LibraryUpdateSheet {
 					lines(title, fits ? context.getString(
 							R.string.library_call_fits) : places(call.lines())));
 		}
-		if (!side.calls().unread().isEmpty()) {
+		List<String> unread = side.calls().unread();
+		if (!unread.isEmpty()) {
 			row(calls, R.drawable.ic_warning, context.getString(
-					R.string.library_unread,
-					TextUtils.join(", ", side.calls().unread())));
+					R.string.library_unread, unread.size() > 3
+							? context.getString(R.string.rename_also_more,
+							unread.get(0), unread.size() - 1)
+							: TextUtils.join(", ", unread)));
 		}
 		view.findViewById(R.id.library_calls_heading).setVisibility(
 				calls.getChildCount() > 0 ? View.VISIBLE : View.GONE);

@@ -218,6 +218,41 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_OPEN_FOLDER("the folder is not open"),
 		NO_FILES_TO_SEND("the folder holds no files to send"),
 		WAS_CLOSED("%1$s was closed"),
+		// Why a library was not updated after its sheet was shown.
+		TOO_MANY_FILES("it would hold more than %1$s files; move files of " +
+				"your own out of lib/%2$s"),
+		CHANGED_SINCE("%1$s was changed since; compare again"),
+		CHANGED_ELSEWHERE("%1$s was changed elsewhere too; open it and " +
+				"choose which stays"),
+		// Why a library is not added or updated (LibraryAdding, -Update).
+		MOVE_BY_HAND("this storage cannot move files: put the shader into a " +
+				"folder of its own as %1$s"),
+		ADD_TO_SHADER("add %1$s to the shader that uses this file"),
+		LIBRARY_OWN_FILE("%1$s is that library's own file; add it to another " +
+				"shader"),
+		COPY_LACKS("%1$s is not there; lib/%2$s stayed as it is; rename " +
+				"lib/%2$s, then add the library again"),
+		INCLUDE_CANNOT_SAY("an include cannot say \"%1$s\"; rename it"),
+		NEEDS_ADDED("%1$s needs %2$s. Open %1$s, add %2$s to it, then add " +
+				"%1$s"),
+		NEEDS_FIRST("%1$s needs %2$s. Open %3$s and add %2$s to it first"),
+		LINE_WRONG("%1$s line %2$s: %3$s; correct that line"),
+		SAVE_FIRST("%1$s has unsaved changes; save it first"),
+		OUTSIDE_LIBRARY("%1$s line %2$s names a file that is not part of the " +
+				"library; change that line"),
+		OTHER_SOURCE("lib/%1$s is %2$s, so %3$s was not added; rename " +
+				"lib/%1$s first"),
+		OTHER_SOURCE_OWN("lib/%1$s is %2$s, so your %3$s was not added; " +
+				"rename lib/%1$s first"),
+		LIBRARY_KEPT("lib/%1$s was there already and stayed as it is; " +
+				"rename it to add this one"),
+		NO_GLSL("%1$s holds no .glsl file; put one into it"),
+		NOT_COPIED("%1$s cannot be copied under this name; rename it"),
+		HOLDS_TOO_MANY("%1$s holds more than %2$s files; move some out of it"),
+		NOT_BESIDE("the chosen folder is not beside the project; choose one " +
+				"beside it"),
+		// Why an update is not undone.
+		CHANGED_AFTER("%1$s was changed since"),
 		// Why a file was not read for a build or a copy.
 		TOO_LARGE("it is too large"),
 		// Why nothing is kept about a folder's files.
