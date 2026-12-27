@@ -252,6 +252,25 @@ public class InsertTextureTest {
 				InsertTexture.atInsert(opened, typed, image));
 	}
 
+	// The text of an update that waits and the file it is of: two files,
+	// whose paths start at the same place.
+	@Test
+	public void aTextOfAnUpdateIsNotTheFileItIsOf() {
+		InsertTexture.Target waits = target(ProjectPath.of(
+				"lib/glow/.shadereditor-update/a.frag"),
+				"#pragma se input \"b.png\"\nuniform sampler2D b;\n" +
+						"void main() {}", ShaderLanguage.GLSL, true, false);
+		InsertTexture.Target file = target(ProjectPath.of("lib/glow/a.frag"),
+				"void main() {}", ShaderLanguage.GLSL, true, false);
+		ProjectPath image = ProjectPath.of("lib/glow/b.png");
+		assertEquals(InsertTexture.Offer.READS_ALREADY,
+				InsertTexture.offer(waits, image));
+		assertEquals(InsertTexture.Offer.ANOTHER_FILE,
+				InsertTexture.atInsert(waits, file, image));
+		assertEquals(InsertTexture.Offer.ANOTHER_FILE,
+				InsertTexture.atInsert(file, waits, image));
+	}
+
 	private static InsertTexture.Offer offer(String name,
 			ShaderLanguage language, Boolean runs) {
 		return InsertTexture.offer(target(path(name), "",

@@ -44,6 +44,7 @@ import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.io.ShaderSourceReader;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
@@ -228,7 +229,8 @@ public class ShaderManager implements OpenItem {
 									int line = edited != null &&
 											edited.isSuccess()
 											? InsertTexture.readAlready(
-											statement, text, edited.value())
+											statement, text,
+											HalfUpdate.place(edited.value()))
 											: 0;
 									// Read once is enough: it says where.
 									if (line > 0) {
