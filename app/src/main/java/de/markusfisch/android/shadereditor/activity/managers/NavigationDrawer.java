@@ -135,6 +135,9 @@ public class NavigationDrawer implements ShaderList {
 		/** Show the file at path of key; what runs stays. */
 		void onShowFile(@NonNull String key, @NonNull ProjectPath path);
 
+		/** The picture reads other files than before. */
+		void onPicture();
+
 		/** Compare the folder at path of key, a copy, with its library. */
 		void onCompareLibrary(@NonNull String key, @NonNull String path);
 
@@ -850,7 +853,7 @@ public class NavigationDrawer implements ShaderList {
 				: null);
 		running = open;
 		used = Collections.emptySet();
-		updateMerge.setShown(null, null);
+		updateMerge.setShown(null, null, false);
 		if (git != null) {
 			git.setShown(null, false);
 		}
@@ -871,6 +874,7 @@ public class NavigationDrawer implements ShaderList {
 	 */
 	public void setOpenFile(@NonNull String key, @NonNull ProjectPath shown,
 			@Nullable ProjectPath running, @NonNull List<ProjectPath> used,
+			boolean inPicture,
 			@Nullable String other, @Nullable String version) {
 		// One of an update is, in the list, the file it is of.
 		boolean updates = HalfUpdate.copyOf(shown) != null;
@@ -888,14 +892,14 @@ public class NavigationDrawer implements ShaderList {
 		this.used = places;
 		// One of the two at most has the code and the bar below it.
 		if (!updates) {
-			updateMerge.setShown(null, null);
+			updateMerge.setShown(null, null, false);
 		}
 		if (git != null) {
 			git.setShown(!updates && projects.isLibrary(key) ? shown : null,
 					shown.equals(running) || used.contains(shown));
 		}
 		if (updates) {
-			updateMerge.setShown(key, shown);
+			updateMerge.setShown(key, shown, inPicture);
 		}
 		if (!panel.isShown()) {
 			// A file that came after the drawer closed is where it opens;
@@ -911,6 +915,11 @@ public class NavigationDrawer implements ShaderList {
 		} else if (browser.listing() != null) {
 			browser.refresh();
 		}
+	}
+
+	/** What waits may have changed: look at it again. */
+	void lookAgain() {
+		updateMerge.look();
 	}
 
 	/** Decide the conflicts of the file at path of key, of an update. */
@@ -1169,7 +1178,7 @@ public class NavigationDrawer implements ShaderList {
 		LibraryBackup.removeOnImported(onImported);
 		rowFiles.destroy();
 		folderActions.destroy();
-		updateMerge.setShown(null, null);
+		updateMerge.setShown(null, null, false);
 		if (git != null) {
 			git.destroy();
 		}
@@ -1202,6 +1211,11 @@ public class NavigationDrawer implements ShaderList {
 			public void show(@NonNull String key, @NonNull ProjectPath path) {
 				host.onShowFile(key, path);
 				close();
+			}
+
+			@Override
+			public void picture() {
+				host.onPicture();
 			}
 
 			@Override

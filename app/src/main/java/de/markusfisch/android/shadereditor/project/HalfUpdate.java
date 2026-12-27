@@ -287,6 +287,13 @@ public final class HalfUpdate {
 			merged = Arrays.equals(draft.yours(), is) ? of
 					: LineMerge.rebased(draft.yours(), of, is, name());
 		}
+		return counted(file, yours, theirs, merged, of);
+	}
+
+	// How many conflicts merged, a text of file, has left.
+	private Clash counted(String file, byte[] yours, byte[] theirs,
+			byte[] merged, byte[] of) {
+		byte[] is = LineMerge.plain(yours);
 		boolean settled = isSettled(file, merged);
 		String mine = text(is);
 		String its = text(LineMerge.plain(theirs));
@@ -295,6 +302,24 @@ public final class HalfUpdate {
 				settled ? null : marks(mine, its));
 		return new Clash(file, yours, theirs, merged,
 				left.count() + (left.left() < 0 ? 0 : 1), null, of);
+	}
+
+	/**
+	 * What the copy gets of the file of clash with typed for its text, which
+	 * was made of the user's file was.
+	 */
+	byte[] result(Clash clash, byte[] was, byte[] typed) {
+		byte[] is = LineMerge.plain(clash.yours());
+		byte[] merged = Arrays.equals(was, is) ? typed
+				: LineMerge.rebased(was, typed, is, name());
+		return result(counted(clash.file(), clash.yours(), clash.theirs(),
+				merged, null));
+	}
+
+	/** The user's file the text of file was made of, or null. */
+	byte[] was(ProjectStore files, String file) throws LibraryAdding.Refused {
+		WaitingUpdates.Draft draft = draft(files, file);
+		return draft != null ? draft.yours() : null;
 	}
 
 	// As the merge writes it, or null where file is taken whole: it is no

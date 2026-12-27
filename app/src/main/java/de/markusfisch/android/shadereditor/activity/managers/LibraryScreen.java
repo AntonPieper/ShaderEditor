@@ -1708,6 +1708,7 @@ public final class LibraryScreen implements ShaderScreen {
 		public void changed(@NonNull String key) {
 			if (key.equals(files.key())) {
 				files.run();
+				drawer.lookAgain();
 			}
 			drawer.reread(key);
 		}
@@ -1862,6 +1863,9 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void showErrors(@NonNull List<ProjectDiagnostic> infoLog) {
+		if (open instanceof ProjectFile && files.build() != null) {
+			infoLog = files.build().placed(infoLog);
+		}
 		passes.setProblems(infoLog);
 		if (open instanceof ProjectFile file) {
 			files.onDiagnostics(infoLog);
@@ -1938,6 +1942,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 			drawer.setOpenFile(files.key(), file.getPath(),
 					drawing ? project.running() : null, used,
+					project.inPicture(file.getPath()),
 					project.madeAs(), project.version());
 		}
 		host.projectChanged();
@@ -2181,6 +2186,11 @@ public final class LibraryScreen implements ShaderScreen {
 					public void onShowFile(@NonNull String key,
 							@NonNull ProjectPath path) {
 						files.show(key, path, false);
+					}
+
+					@Override
+					public void onPicture() {
+						files.run();
 					}
 
 					@Override

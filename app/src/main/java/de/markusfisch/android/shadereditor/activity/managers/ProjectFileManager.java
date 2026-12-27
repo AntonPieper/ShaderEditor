@@ -769,14 +769,20 @@ public final class ProjectFileManager {
 				document.state() == describedState);
 		built = project;
 		builtEntry = project.running();
-		setPicture(builtEntry != null
-				? holds.picture(project, builtEntry) : null);
+		ProjectPath at = shown.getPath();
+		if (!project.tries(at)) {
+			// What was read of an update is let go with its text.
+			project.tryUpdate(null);
+		}
+		setPicture(builtEntry == null ? null
+				: project.tries(at) ? holds.trying(project, builtEntry)
+				: holds.picture(project, builtEntry));
 		listener.onBuilds();
 		// The file tapped may be what runs next.
 		if (deciding == null) {
 			holds.trim(picture);
 		}
-		project.prepare(UniformTable.builtins(), prepared -> {
+		project.preparePicture(UniformTable.builtins(), at, prepared -> {
 			ProjectFile now = file;
 			if (now == null || now.getProject() != project) {
 				return;
@@ -839,6 +845,7 @@ public final class ProjectFileManager {
 		boolean stands = !goesOn && got == handed && preparation != null &&
 				ran != null && Objects.equals(ran.entry(), made.entry()) &&
 				unchanged(ran, made) &&
+				ran.preparation().temporary() == preparation.temporary() &&
 				// Errors are listed by the report of a build.
 				project.errors() == 0;
 		Preparation given = stands ? ran.preparation() : preparation;
