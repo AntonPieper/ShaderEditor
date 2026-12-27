@@ -30,7 +30,9 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
@@ -230,6 +232,54 @@ public class AddingLibraryTest {
 						new DirectoryProjectFiles(libraries), "noise"),
 				List.of(chosen), null);
 		run();
+	}
+
+	// Its paths start at the file it becomes, not where the app keeps it.
+	@Test
+	public void aPassForATextOfAnUpdateIsReadFromTheLibrarysFolder()
+			throws Exception {
+		ProjectPath copy = ProjectPath.of("lib/glow");
+		ProjectPath waits = ProjectPath.of(HalfUpdate.folder(copy) +
+				"/bright.frag");
+		assertTrue(new File(root, copy.toString()).mkdirs());
+		disk.write(copy + "/bright.frag", "// mine\n" + SHADER);
+		disk.write("shader-project.json",
+				"{\"libraries\": {\"glow\": \"mira/glow@1\"}}");
+		disk.restart();
+		OpenProject.FolderTexts[] texts = {null};
+		disk.project.folderTexts(() -> true, read -> texts[0] = read);
+		disk.settle();
+		LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(
+				disk.project.files(), texts[0], copy, "mira/glow@1",
+				glow(2), glow(1), null, 0, "%s old");
+		compared.half().write(disk.project.files(),
+				compared.take().clashes());
+		disk.project.load(waits, ProjectStore.UNKNOWN,
+				problem -> disk.project.show(waits));
+		disk.settle();
+		Files.write(new File(libraries, "noise/soft.frag").toPath(),
+				SHADER.getBytes(StandardCharsets.UTF_8));
+		adding.add("key", disk.project, waits, null,
+				LibraryAdding.Source.bundled(
+						new DirectoryProjectFiles(libraries), "noise"),
+				List.of("soft.frag"), null);
+		run();
+		assertTrue(document(waits).text().toString().contains(
+				"#pragma se input \"../noise/soft.frag\"\n"));
+		assertEquals("// mine\n" + SHADER, disk.stored(
+				copy + "/bright.frag"));
+	}
+
+	private LibraryAdding.Source glow(int version) throws IOException {
+		File site = folder.newFolder();
+		assertTrue(new File(site, "glow").mkdir());
+		Files.write(new File(site, "glow/glow.glsl").toPath(),
+				"float glow;\n".getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(site, "glow/bright.frag").toPath(), ("// " +
+				version + "\n" + SHADER).getBytes(StandardCharsets.UTF_8));
+		return new LibraryAdding.Source(new DirectoryProjectFiles(site),
+				ProjectPath.of("glow"), "glow", "mira/glow@" + version, false,
+				Set.of());
 	}
 
 	private static final String READ = "#pragma se input " +

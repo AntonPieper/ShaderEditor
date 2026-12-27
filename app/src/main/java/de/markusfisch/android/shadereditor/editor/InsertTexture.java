@@ -36,10 +36,9 @@ public final class InsertTexture {
 
 	/**
 	 * The file in the editor, as Add to shader asks: its path from
-	 * the root, for a text of an update that of the library's file,
-	 * its text, its language, whether its text defines what it starts
-	 * at as its project knows (null while that is not known), and
-	 * whether the running shader includes it. Whether its
+	 * the root, its text, its language, whether its text defines what
+	 * it starts at as its project knows (null while that is not
+	 * known), and whether the running shader includes it. Whether its
 	 * folder can be changed is not asked: lines added there stay in
 	 * memory as typed ones do.
 	 */
@@ -60,12 +59,16 @@ public final class InsertTexture {
 				included |= use.path().equals(path) && use.role() != null &&
 						use.role().kind() == FileRole.Kind.INCLUDE;
 			}
-			return new Target(HalfUpdate.place(path), text,
-					project.language(path),
+			return new Target(path, text, project.language(path),
 					runs == OpenProject.Runs.UNKNOWN
 							? null
 							: runs == OpenProject.Runs.YES,
 					included);
+		}
+
+		/** Where the paths in its text start. */
+		public ProjectPath place() {
+			return HalfUpdate.place(path);
 		}
 
 		/**
@@ -161,7 +164,7 @@ public final class InsertTexture {
 		} else if (!target.isShader()) {
 			return Offer.NOT_A_SHADER;
 		} else if (inputs(
-				target.text(), target.path()).contains(image)) {
+				target.text(), target.place()).contains(image)) {
 			return Offer.READS_ALREADY;
 		}
 		return Offer.OFFERED;

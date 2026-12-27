@@ -389,7 +389,7 @@ public class UpdateMergeTest {
 		assertEquals(ProjectPath.of(HIDDEN), links.file());
 		assertEquals(ProjectPath.of(FILE), links.place());
 		assertEquals(ProjectPath.of(FILE), InsertTexture.Target.of(
-				files().file().getProject(), links.file(), "").path());
+				files().file().getProject(), links.file(), "").place());
 		Database.getInstance(RuntimeEnvironment.getApplication())
 				.getDataSource().texture.insertTexture("grain",
 						Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888));
