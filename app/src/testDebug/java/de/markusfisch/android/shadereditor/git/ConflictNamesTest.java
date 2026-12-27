@@ -68,7 +68,7 @@ public class ConflictNamesTest {
 	@Test
 	public void oneFileIsNamed() throws Exception {
 		pull(List.of("a.frag"));
-		assertEquals("Kein Pull: Hier auch geändert: a.frag", message());
+		assertEquals("Kein Pull, hier auch geändert: a.frag", message());
 		assertEquals("Commit…", action().getText().toString());
 		picture("one");
 		lines();
@@ -77,7 +77,7 @@ public class ConflictNamesTest {
 	@Test
 	public void twoFilesAreBothNamed() throws Exception {
 		pull(List.of("a.frag", "b.frag"));
-		assertEquals("Kein Pull: Hier auch geändert: a.frag und b.frag",
+		assertEquals("Kein Pull, hier auch geändert: a.frag und b.frag",
 				message());
 		picture("two");
 		lines();
@@ -86,7 +86,7 @@ public class ConflictNamesTest {
 	@Test
 	public void threeFilesAreCountedAndListed() throws Exception {
 		pull(List.of("a.frag", "b.frag", "c.frag"));
-		assertEquals("Kein Pull: Hier auch geändert: 3 Dateien", message());
+		assertEquals("Kein Pull, 3 Dateien sind hier auch geändert", message());
 		list(3);
 	}
 
@@ -97,7 +97,7 @@ public class ConflictNamesTest {
 			names.add("shader" + (i < 10 ? "0" : "") + i + ".frag");
 		}
 		pull(names);
-		assertEquals("Kein Pull: Hier auch geändert: 40 Dateien", message());
+		assertEquals("Kein Pull, 40 Dateien sind hier auch geändert", message());
 		picture("forty");
 		lines();
 		ListView list = list(40);
@@ -118,7 +118,7 @@ public class ConflictNamesTest {
 		String name = "a".repeat(55) + ".frag";
 		pull(List.of(name));
 		until("the count", () -> message()
-				.equals("Kein Pull: Hier auch geändert: 1 Datei"));
+				.equals("Kein Pull, 1 Datei ist hier auch geändert"));
 		picture("long");
 		lines();
 		assertEquals(name, text(list(1).getChildAt(0), R.id.git_row_title));
