@@ -264,6 +264,47 @@ public class UpdatingLibraryTest {
 				names.text().toString().contains("zoe/noise@9"));
 	}
 
+	// The folder was chosen anew, and then another window says a third one.
+	@Test
+	public void aLineWrittenWhileTheSheetIsOpenIsNotWrittenOver()
+			throws Exception {
+		assertTrue(new File(root, "other").mkdir());
+		disk.write("other/glow.glsl", NEW);
+		Document names = load(manifest);
+		updating.compare("key", copy, "key", "other", asker);
+		run();
+		String third = "{\"libraries\": {\"glow\": \"../third\"}}\n";
+		names.replace(0, names.text().length(), Text.of(third));
+		chosen.apply(compared.take(), false);
+		run();
+		assertEquals("not updated glow", told.get(told.size() - 1));
+		assertEquals("CHANGED_SINCE", why);
+		assertEquals(third, names.text().toString());
+		assertEquals(OLD, disk.stored(file.toString()));
+	}
+
+	// The files came and the line did not: Undo leaves nothing to finish.
+	@Test
+	public void anUndoOfAnUpdateInPartTakesItsMark() throws Exception {
+		unchangedNoise();
+		File mark = new File(root, "Sunset/lib/noise/.updating");
+		String old = disk.stored("Sunset/lib/noise/noise.glsl");
+		Document names = load(manifest);
+		String newer = "{\"libraries\": {\"noise\": \"zoe/noise@9\"}}\n";
+		chosen.apply(compared.take(), false);
+		disk.settle();
+		queue.take().run();
+		names.replace(0, names.text().length(), Text.of(newer));
+		run();
+		assertEquals("half noise", told.get(told.size() - 1));
+		assertTrue(mark.exists());
+		undo.run();
+		run();
+		assertEquals(old, disk.stored("Sunset/lib/noise/noise.glsl"));
+		assertEquals(newer, names.text().toString());
+		assertFalse(mark.exists());
+	}
+
 	@Test
 	public void theOpenFileShowsTheNewTextAndUndoTheOld() throws Exception {
 		Document document = load(file);

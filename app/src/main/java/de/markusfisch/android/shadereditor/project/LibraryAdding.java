@@ -155,7 +155,8 @@ public final class LibraryAdding {
 	 */
 	public record Added(boolean copied, List<String> includes, List<Owed> owed,
 			ProjectPath manifest, Map<String, String> names,
-			Map<String, String> was, Library.Copy copy, Map<ProjectPath, byte[]> written) {
+			Map<String, String> was, Library.Copy copy,
+			Map<ProjectPath, byte[]> written) {
 		public boolean wrote(ProjectPath path) {
 			return written.containsKey(path);
 		}
@@ -793,14 +794,12 @@ public final class LibraryAdding {
 	}
 
 	/**
-	 * Whether manifest says something else of one of entries than it did
-	 * when they were planned, which was is, or than they will: somebody
-	 * changed that line meanwhile.
+	 * Whether a manifest that says now of the libraries says something else
+	 * of one of entries than it did when they were planned, which was is, or
+	 * than they will: somebody changed that line meanwhile.
 	 */
-	public static boolean saysElse(String manifest, ProjectPath at,
-			Map<String, String> entries, Map<String, String> was)
-			throws Refused {
-		Map<String, String> now = libraries(manifest, at);
+	public static boolean saysElse(Map<String, String> now,
+			Map<String, String> entries, Map<String, String> was) {
 		for (Map.Entry<String, String> entry : entries.entrySet()) {
 			String says = entry(now, entry.getKey());
 			if (!entry.getValue().equals(says) &&

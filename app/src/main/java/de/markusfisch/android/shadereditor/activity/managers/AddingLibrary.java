@@ -437,7 +437,8 @@ final class AddingLibrary {
 				return;
 			}
 			try {
-				if (LibraryAdding.saysElse(there, manifest, entries, was)) {
+				if (LibraryAdding.saysElse(LibraryAdding.libraries(there,
+						manifest), entries, was)) {
 					then.done(null, changedSince(manifest));
 					return;
 				}

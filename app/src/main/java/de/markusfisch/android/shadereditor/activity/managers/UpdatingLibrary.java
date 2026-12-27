@@ -513,7 +513,7 @@ final class UpdatingLibrary {
 						if (found == null) {
 							cannot(copy, why, wanted, asker);
 						} else if (wanted.get()) {
-							show(key, project, found, source,
+							show(key, project, found, source, was,
 									library != null, asker);
 						}
 						host.release(project);
@@ -618,11 +618,16 @@ final class UpdatingLibrary {
 				done.run();
 				return;
 			}
-			host.change(key, store -> {
-				marking.done(store);
-				return new ProjectStore.Done(null);
-			}, change -> done.run());
+			mark(key, marking, done);
 		});
+	}
+
+	private void mark(@NonNull String key, @NonNull Marking marking,
+			@NonNull Runnable done) {
+		host.change(key, store -> {
+			marking.done(store);
+			return new ProjectStore.Done(null);
+		}, change -> done.run());
 	}
 
 	// What is no text of the folder, for a thread that is not the queue's:
@@ -688,7 +693,8 @@ final class UpdatingLibrary {
 	// once one of the two is done.
 	private void show(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryUpdate.Compared compared,
-			@Nullable LibraryAdding.Source source, boolean moved,
+			@Nullable LibraryAdding.Source source,
+			@NonNull Map<String, String> was, boolean moved,
 			@NonNull Asker asker) {
 		String in = compared.manifest().getFolder();
 		asker.show(compared, in.isEmpty() ? project.name()
@@ -697,7 +703,7 @@ final class UpdatingLibrary {
 			if (moved || compared.published() != null) {
 				names.putAll(compared.origin());
 			}
-			apply(key, compared, source, side, names, keep);
+			apply(key, compared, source, side, names, was, keep);
 		});
 	}
 
@@ -709,7 +715,8 @@ final class UpdatingLibrary {
 			@NonNull LibraryUpdate.Compared compared,
 			@Nullable LibraryAdding.Source source,
 			@NonNull LibraryUpdate.Side side,
-			@NonNull Map<String, String> names, boolean keep) {
+			@NonNull Map<String, String> names,
+			@NonNull Map<String, String> was, boolean keep) {
 		if (busy) {
 			return;
 		}
@@ -727,7 +734,7 @@ final class UpdatingLibrary {
 					(texts, changed) -> {
 				if (changed == null) {
 					apply(key, project, texts, compared, source, side, names,
-							keep);
+							was, keep);
 					return;
 				}
 				busy = false;
@@ -742,13 +749,18 @@ final class UpdatingLibrary {
 			@NonNull LibraryUpdate.Compared compared,
 			@Nullable LibraryAdding.Source source,
 			@NonNull LibraryUpdate.Side shown,
-			@NonNull Map<String, String> names, boolean keep) {
+			@NonNull Map<String, String> names,
+			@NonNull Map<String, String> was, boolean keep) {
 		LibraryUpdate.Applied[] applied = {null};
 		LibraryUpdate.Side[] side = {null};
 		boolean[] half = {false};
-		Map<String, String> was = new HashMap<>();
 		host.change(key, store -> {
-			was.putAll(libraries(texts, compared.copy()));
+			// A line written while the sheet was open was not shown there.
+			if (LibraryAdding.saysElse(libraries(texts, compared.copy()),
+					names, was)) {
+				return refused(Said.of(Said.Kind.CHANGED_SINCE,
+						compared.manifest().toString()));
+			}
 			try {
 				side[0] = compared.again(shown, compared(store, texts,
 						compared.copy(), compared.library(), source,
@@ -917,12 +929,17 @@ final class UpdatingLibrary {
 			project.refresh(read -> write(project,
 					left[0] != null ? new ArrayList<>()
 							: new ArrayList<>(texts.entrySet()), () -> {
-						saved(key, project, left[0] == null &&
-								names != null ? manifest : null,
-								applied::named, () -> {
-									host.changed(key);
-									host.release(project);
-								});
+						Runnable done = () -> {
+							host.changed(key);
+							host.release(project);
+						};
+						if (left[0] == null && named == null) {
+							// The manifest still says what it said.
+							mark(key, applied::named, done);
+							return;
+						}
+						saved(key, project, left[0] == null ? manifest : null,
+								applied::named, done);
 					}));
 		});
 	}
