@@ -147,7 +147,8 @@ public final class LibraryUpdateSheet {
 	private void choice(@NonNull RadioButton button,
 			@NonNull LibraryUpdate.Side of, @NonNull String text) {
 		boolean offered = of.refused() == null && of.changes();
-		button.setText(lines(text, of.refused() != null ? of.refused()
+		button.setText(lines(text, of.refused() != null
+				? SaidWords.of(context, of.refused())
 				: !of.changes() ? context.getString(
 						R.string.library_nothing_to_do)
 				: of.changed() == ProjectStore.UNKNOWN

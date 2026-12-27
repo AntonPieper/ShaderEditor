@@ -277,7 +277,7 @@ final class LibraryPicking {
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-						e.getMessage());
+						e.said());
 			}
 		}, change -> {
 			if (isPublished(asked.getString(NAME))) {

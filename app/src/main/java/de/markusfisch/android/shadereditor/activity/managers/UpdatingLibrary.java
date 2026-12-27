@@ -289,7 +289,8 @@ final class UpdatingLibrary {
 			@NonNull Asker asker) {
 		if (!key.equals(in) || path == null) {
 			host.tell(R.string.library_cannot_compare, null,
-					copy.getFileName(), "this folder is not beside the project");
+					copy.getFileName(), Said.of(Said.Kind.NOT_BESIDE,
+							path != null ? path : copy.getFileName()));
 			return;
 		}
 		compare(key, copy, ProjectPath.parse(path).value(), asker);
@@ -468,8 +469,10 @@ final class UpdatingLibrary {
 			try {
 				compared[0] = compared(store, texts, copy, library, source,
 						base, asked);
-				String no = compared[0].take().refused();
-				return source != null && no != null ? refused(no)
+				Said no = compared[0].take().refused();
+				return source != null && no != null
+						? new ProjectStore.Refused(
+								ProjectStore.Refusal.FAILED, no)
 						: new ProjectStore.Done(null);
 			} catch (LibraryUpdate.Published e) {
 				published[0] = e;
@@ -481,7 +484,7 @@ final class UpdatingLibrary {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 						e.said());
 			} catch (OutOfMemoryError e) {
-				return refused(ProjectFiles.NO_MEMORY.english());
+				return refused(ProjectFiles.NO_MEMORY);
 			}
 		}, change -> {
 			if (published[0] != null && wanted.get()) {
@@ -663,7 +666,7 @@ final class UpdatingLibrary {
 		});
 	}
 
-	private static ProjectStore.Refused refused(String reason) {
+	private static ProjectStore.Refused refused(Said reason) {
 		return new ProjectStore.Refused(ProjectStore.Refusal.FAILED, reason);
 	}
 
@@ -717,14 +720,18 @@ final class UpdatingLibrary {
 				return new ProjectStore.Done(null);
 			} catch (LibraryUpdate.Half e) {
 				half[0] = true;
-				return refused(e.getMessage());
+				return refused(e.said());
 			} catch (LibraryAdding.Refused e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 						e.said());
-			} catch (LibraryUpdate.Gone | LibraryUpdate.Published e) {
-				return refused(e.getMessage());
+			} catch (LibraryUpdate.Gone e) {
+				// Moved or deleted, or the manifest changed, since the sheet.
+				return refused(Said.of(Said.Kind.CHANGED_SINCE, e.path));
+			} catch (LibraryUpdate.Published e) {
+				return refused(Said.of(Said.Kind.CHANGED_SINCE,
+						compared.manifest().toString()));
 			} catch (OutOfMemoryError e) {
-				return refused(ProjectFiles.NO_MEMORY.english());
+				return refused(ProjectFiles.NO_MEMORY);
 			}
 		}, change -> {
 			busy = false;
@@ -850,7 +857,7 @@ final class UpdatingLibrary {
 			host.release(project);
 			return;
 		}
-		String[] left = {null};
+		Said[] left = {null};
 		host.change(key, store -> {
 			left[0] = applied.takeBack(store);
 			return new ProjectStore.Done(null);

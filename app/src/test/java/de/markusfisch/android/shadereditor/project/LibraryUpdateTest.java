@@ -374,7 +374,8 @@ public class LibraryUpdateTest {
 				compare().take(), false);
 		put("Sunset/lib/glow/glow.glsl", "float later;\n");
 		before = all();
-		assertEquals("Sunset/lib/glow/glow.glsl", applied.takeBack(files()));
+		assertEquals("Sunset/lib/glow/glow.glsl",
+				applied.takeBack(files()).english());
 		assertEquals(before, all());
 	}
 
@@ -467,8 +468,8 @@ public class LibraryUpdateTest {
 			throws Exception {
 		open(shader(""), "#include <rain/rain.glsl>\n" + GLOW, GLOW);
 		LibraryUpdate.Compared compared = compare();
-		assertTrue(compared.put().refused(),
-				compared.put().refused().contains("needs rain"));
+		assertTrue(compared.put().refused().english(),
+				compared.put().refused().english().contains("needs rain"));
 		assertTrue(compared.take().changes());
 		assertFalse(compared.same());
 		// Nor one without a file to include.
@@ -906,7 +907,7 @@ public class LibraryUpdateTest {
 				LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
 						compare().take(), true);
 				int[] left = {n};
-				String problem = applied.takeBack(store((name, call) ->
+				Said problem = applied.takeBack(store((name, call) ->
 						!name.equals(what) || left[0]-- != 0 ? call.run()
 								: what.equals("read")
 								? new ProjectFiles.Failed("I/O error")
