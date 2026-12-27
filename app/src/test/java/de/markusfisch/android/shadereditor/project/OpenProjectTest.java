@@ -1014,7 +1014,7 @@ public class OpenProjectTest {
 		assertEquals("float a;\n", stored("swirl/lib/a.glsl"));
 		assertFalse(new File(root, "swirl copy/.git").exists());
 		assertEquals(Set.of("swirl", "swirl copy"), listed());
-		assertFalse(note.exists());
+		assertEquals(List.of(), Unzip.Unfinished.notes(note));
 	}
 
 	@Test
@@ -1106,7 +1106,9 @@ public class OpenProjectTest {
 					@Override
 					public Change undo() {
 						try {
-							noted[0] = Files.readAllBytes(note.toPath());
+							noted[0] = Files.readAllBytes(
+									Unzip.Unfinished.notes(note).get(0)
+											.toPath());
 						} catch (IOException e) {
 							noted[0] = null;
 						}
@@ -1122,9 +1124,12 @@ public class OpenProjectTest {
 
 		// And the next start removes what it left, by the note as it was.
 		if (noted[0] != null) {
-			Files.write(note.toPath(), noted[0]);
+			assertTrue(note.isDirectory() || note.mkdirs());
+			Files.write(new File(note, "left").toPath(), noted[0]);
 		}
-		Unzip.Unfinished.sweep(note, key -> files);
+		for (File each : Unzip.Unfinished.notes(note)) {
+			Unzip.Unfinished.sweep(each, key -> files);
+		}
 		assertEquals(Set.of("swirl"),
 				new HashSet<>(Arrays.asList(root.list())));
 	}

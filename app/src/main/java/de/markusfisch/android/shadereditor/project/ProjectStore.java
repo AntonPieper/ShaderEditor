@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -204,9 +205,12 @@ public interface ProjectStore extends ProjectFiles {
 
 	/**
 	 * Remove what a process that ended left at {@link NewFolder#at}, and
-	 * nothing else that is there by now.
+	 * nothing else that is there by now; inside are the paths in it that
+	 * were to be made, a folder with a slash at the end. Refused where
+	 * something could not be removed.
 	 */
-	default Change deleteUnfinished(ProjectPath at) {
+	default Change deleteUnfinished(ProjectPath at,
+			Collection<String> inside) {
 		return delete(at);
 	}
 

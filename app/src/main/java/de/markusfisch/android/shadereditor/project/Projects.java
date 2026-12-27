@@ -420,7 +420,7 @@ public final class Projects {
 		boolean own = isLibrary(key);
 		moment.copyBeside(() -> files(key), from, to, folder,
 				numbers(moment.project(), builtins),
-				new Unzip.Unfinished(unfinishedCopy(), key), problem -> {
+				new Unzip.Unfinished(unfinished(), key), problem -> {
 					if (problem != null) {
 						done.done(new Beside(problem, null));
 						return;
@@ -483,13 +483,9 @@ public final class Projects {
 		}
 	}
 
+	// Of notes, one for each folder being made.
 	private File unfinished() {
-		return new File(context.getNoBackupFilesDir(), "unpacking");
-	}
-
-	// A note of its own: a copy may run between two steps of a ZIP.
-	private File unfinishedCopy() {
-		return new File(context.getNoBackupFilesDir(), "copying");
+		return new File(context.getNoBackupFilesDir(), "unfinished");
 	}
 
 	/**
@@ -500,11 +496,12 @@ public final class Projects {
 		QUEUE.execute(() -> {
 			if (!swept) {
 				swept = true;
-				guarded(() -> {
-					Unzip.Unfinished.sweep(unfinished(), this::files);
-					Unzip.Unfinished.sweep(unfinishedCopy(), this::files);
-					return null;
-				}, problem -> null);
+				for (File note : Unzip.Unfinished.notes(unfinished())) {
+					guarded(() -> {
+						Unzip.Unfinished.sweep(note, this::files);
+						return null;
+					}, problem -> null);
+				}
 			}
 		});
 	}

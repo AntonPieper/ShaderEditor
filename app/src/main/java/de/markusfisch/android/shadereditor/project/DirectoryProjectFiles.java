@@ -12,6 +12,7 @@ import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -342,6 +343,16 @@ public final class DirectoryProjectFiles implements ProjectStore {
 				return work.exists() ? delete(at) : new Done(null);
 			}
 		};
+	}
+
+	@Override
+	public Change deleteUnfinished(ProjectPath at,
+			Collection<String> inside) {
+		try {
+			return find(at) != null ? delete(at) : new Done(null);
+		} catch (IOException e) {
+			return refused(e);
+		}
 	}
 
 	@Override

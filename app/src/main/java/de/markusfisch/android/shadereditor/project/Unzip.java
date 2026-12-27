@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 import de.markusfisch.android.shadereditor.project.LibraryArchive.Refused;
 import de.markusfisch.android.shadereditor.project.LibraryImport.Staged;
@@ -347,7 +348,14 @@ public final class Unzip {
 			}
 			check(begun.begin(), null, null);
 			made = begun;
-			if (!unfinished.note(begun.at())) {
+			List<String> planned = new ArrayList<>();
+			for (Staged staged : archive.files()) {
+				planned.add(inside(staged.path()).toString());
+			}
+			for (ProjectPath empty : archive.folders()) {
+				planned.add(inside(empty) + "/");
+			}
+			if (!unfinished.note(begun.at(), planned)) {
 				throw new Refused(Said.of(Said.Kind.NO_ROOM_TO_UNPACK));
 			}
 		}
@@ -379,8 +387,9 @@ public final class Unzip {
 							made.at().toString(), refused.said());
 					problem = problem != null
 							? Said.of(Said.Kind.ALSO, problem, left) : left;
+				} else {
+					unfinished.forget();
 				}
-				unfinished.forget();
 			}
 			return new Result(null, problem, false);
 		}
@@ -407,34 +416,36 @@ public final class Unzip {
 	}
 
 	/**
-	 * What is being unpacked, in a small file, so that the next process
-	 * removes what this one leaves when it ends in between.
+	 * What is being made, in a small file of its own in a folder of them,
+	 * so that the next process removes what this one leaves. The file goes
+	 * only once the new folder is whole or known to be gone.
 	 */
 	static final class Unfinished {
-		private final File file;
+		private final File folder;
 		private final String key;
-		// What this one wrote into it.
-		private byte[] own;
+		private File note;
 
-		/** @param key the session of the folder it is unpacked into */
-		Unfinished(File file, String key) {
-			this.file = file;
+		/** @param key the session of the folder it is made in */
+		Unfinished(File folder, String key) {
+			this.folder = folder;
 			this.key = key;
 		}
 
-		boolean note(ProjectPath at) {
-			own = (key + "\n" + at).getBytes(StandardCharsets.UTF_8);
-			return StateFile.replace(file, own);
+		/** @param inside see {@link ProjectStore#deleteUnfinished} */
+		boolean note(ProjectPath at, Collection<String> inside) {
+			StringBuilder text = new StringBuilder(key).append('\n')
+					.append(at);
+			for (String path : inside) {
+				text.append('\n').append(path);
+			}
+			note = new File(folder, UUID.randomUUID().toString());
+			return StateFile.replace(note,
+					text.toString().getBytes(StandardCharsets.UTF_8));
 		}
 
-		// Only its own: the next one may have begun.
 		void forget() {
-			try {
-				if (Arrays.equals(StateFile.read(file), own)) {
-					StateFile.remove(file);
-				}
-			} catch (IOException e) {
-				// The next process sees what it names.
+			if (note != null) {
+				StateFile.remove(note);
 			}
 		}
 
@@ -442,24 +453,35 @@ public final class Unzip {
 			ProjectStore of(String key);
 		}
 
-		/** Remove what file says was left, from the store it is in. */
-		static void sweep(File file, Stores stores) {
-			byte[] note;
+		/** The notes in folder, which the caller sweeps one by one. */
+		static List<File> notes(File folder) {
+			File[] there = folder.listFiles();
+			return there != null ? Arrays.asList(there) : new ArrayList<>();
+		}
+
+		/**
+		 * Remove what note says was left, from the store it is in; the note
+		 * stays for the next time while that is refused.
+		 */
+		static void sweep(File note, Stores stores) {
+			byte[] bytes;
 			try {
-				note = StateFile.read(file);
+				bytes = StateFile.read(note);
 			} catch (IOException e) {
 				return;
 			}
-			if (note == null) {
+			if (bytes == null) {
 				return;
 			}
-			String[] left = new String(note, StandardCharsets.UTF_8)
-					.split("\n", 2);
-			if (left.length == 2) {
-				stores.of(left[0]).deleteUnfinished(ProjectPath.of(left[1]));
+			String[] left = new String(bytes, StandardCharsets.UTF_8)
+					.split("\n");
+			if (left.length >= 2 && stores.of(left[0]).deleteUnfinished(
+					ProjectPath.of(left[1]), Arrays.asList(left)
+							.subList(2, left.length))
+					instanceof ProjectStore.Refused) {
+				return;
 			}
-			// Once: later it may be somebody's folder.
-			StateFile.remove(file);
+			StateFile.remove(note);
 		}
 	}
 }

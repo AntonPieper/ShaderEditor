@@ -1826,17 +1826,20 @@ public final class OpenProject {
 			}
 			boolean whole = false;
 			try {
-				problem = note.note(made.at())
+				problem = note.note(made.at(), planned(from, files, folders))
 						? fill(made, from, files, folders, current, numbers)
 						: Said.of(Said.Kind.NO_ROOM_TO_COPY);
 				whole = problem == null;
 			} finally {
 				if (!whole && made.undo()
-						instanceof ProjectStore.Refused left) {
-					problem = problem == null ? left.said()
-							: Said.of(Said.Kind.ALSO, problem, left.said());
+						instanceof ProjectStore.Refused refused) {
+					Said left = Said.of(Said.Kind.NOT_REMOVED_SAYS,
+							made.at().toString(), refused.said());
+					problem = problem == null ? left
+							: Said.of(Said.Kind.ALSO, problem, left);
+				} else {
+					note.forget();
 				}
-				note.forget();
 			}
 			return problem;
 		}
@@ -1874,6 +1877,20 @@ public final class OpenProject {
 		}
 
 		// Return why not all of it is in made and that has its name, or null.
+		// What fill makes, as ProjectStore#deleteUnfinished wants it.
+		private List<String> planned(ProjectPath from, Set<ProjectPath> files,
+				List<ProjectPath> folders) {
+			int start = from.toString().length() + 1;
+			List<String> planned = new ArrayList<>();
+			for (ProjectPath path : files) {
+				planned.add(path.toString().substring(start));
+			}
+			for (ProjectPath folder : folders) {
+				planned.add(folder.toString().substring(start) + "/");
+			}
+			return planned;
+		}
+
 		private Said fill(ProjectStore.NewFolder made, ProjectPath from,
 				Set<ProjectPath> files, List<ProjectPath> folders,
 				Edited current, OwnNumbers numbers) {

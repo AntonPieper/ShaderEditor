@@ -8,9 +8,12 @@ import java.io.IOException;
 import java.util.Deque;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.DocumentResolver.Document;
 
@@ -280,6 +283,9 @@ public final class SafProjectFiles implements ProjectStore {
 			// stays when the process ends, as nothing tells it from the
 			// user's.
 			private String mark;
+			// The ids of all else that was made in it, which is what may be
+			// deleted again.
+			private final Set<String> ids = new HashSet<>();
 
 			@Override
 			public Change begin() {
@@ -320,8 +326,10 @@ public final class SafProjectFiles implements ProjectStore {
 			public Change write(ProjectPath inside, Source source,
 					long modified) {
 				try {
-					resolver.write(create(made(inside.getFolder()),
-							inside.getFileName(), false).id(), source);
+					String id = create(made(inside.getFolder()),
+							inside.getFileName(), false).id();
+					ids.add(id);
+					resolver.write(id, source);
 					return new Done(null);
 				} catch (IOException | RuntimeException e) {
 					return refused(e);
@@ -345,6 +353,7 @@ public final class SafProjectFiles implements ProjectStore {
 					made = create(made(path.substring(0, Math.max(0, slash))),
 							path.substring(slash + 1), true);
 					folders.put(path, made);
+					ids.add(made.id());
 				}
 				return made;
 			}
@@ -361,33 +370,108 @@ public final class SafProjectFiles implements ProjectStore {
 
 			@Override
 			public Change undo() {
-				try {
-					resolver.delete(folders.get("").id());
-					return new Done(null);
-				} catch (IOException | RuntimeException e) {
-					return refused(e);
-				} finally {
-					forgetListings();
-				}
+				return remove(folders.get(""), mark,
+						(child, path) -> ids.contains(child.id()));
 			}
 		};
 	}
 
 	@Override
-	public Change deleteUnfinished(ProjectPath at) {
+	public Change deleteUnfinished(ProjectPath at, Collection<String> inside) {
 		try {
 			Document folder = find(changeableRoot(), StoreProblem.segments(at));
-			if (folder == null || !folder.folder() ||
-					child(folder, UNPACKING) == null) {
+			Document mark = folder != null && folder.folder()
+					? child(folder, UNPACKING)
+					: null;
+			if (mark == null) {
 				// Gone, or somebody else's.
 				return new Done(null);
 			}
-			resolver.delete(folder.id());
-			return new Done(null);
+			Set<String> files = new HashSet<>();
+			Set<String> folders = new HashSet<>();
+			for (String path : inside) {
+				if (!path.endsWith("/")) {
+					files.add(path);
+				}
+				for (int i = path.indexOf('/'); i >= 0;
+						i = path.indexOf('/', i + 1)) {
+					folders.add(path.substring(0, i));
+				}
+			}
+			return remove(folder, mark.id(), (child, path) ->
+					(child.folder() ? folders : files).contains(path));
 		} catch (IOException | RuntimeException e) {
 			return refused(e);
 		} finally {
 			forgetListings();
+		}
+	}
+
+	// Whether the app made child, at path in the new folder.
+	private interface Made {
+		boolean is(Document child, String path);
+	}
+
+	/**
+	 * Delete the new folder, or, where somebody else put something into it,
+	 * only what was made in it, and refuse with the name of one such. The
+	 * mark goes last, so that what could not be deleted is found again.
+	 */
+	private Change remove(Document folder, String mark, Made made) {
+		try {
+			String other = other(folder, "", mark, made);
+			if (other == null) {
+				resolver.delete(folder.id());
+				return new Done(null);
+			}
+			clear(folder, "", mark, made);
+			if (mark != null) {
+				deleteQuietly(mark);
+			}
+			return new Refused(Refusal.FAILED,
+					Said.of(Said.Kind.NAME_EXISTS, other));
+		} catch (IOException | RuntimeException e) {
+			return refused(e);
+		} finally {
+			forgetListings();
+		}
+	}
+
+	// The name of something under folder that was not made, or null.
+	private String other(Document folder, String path, String mark, Made made)
+			throws IOException {
+		for (Document child : resolver.children(folder.id())) {
+			if (child.id().equals(mark)) {
+				continue;
+			}
+			String inside = path + StoreProblem.nfc(child.name());
+			if (!made.is(child, inside)) {
+				return child.name();
+			} else if (child.folder()) {
+				String other = other(child, inside + "/", mark, made);
+				if (other != null) {
+					return other;
+				}
+			}
+		}
+		return null;
+	}
+
+	// Delete what was made under folder; a folder only once it is empty.
+	private void clear(Document folder, String path, String mark, Made made)
+			throws IOException {
+		for (Document child : resolver.children(folder.id())) {
+			String inside = path + StoreProblem.nfc(child.name());
+			if (child.id().equals(mark) || !made.is(child, inside)) {
+				continue;
+			}
+			if (child.folder()) {
+				clear(child, inside + "/", mark, made);
+				if (!resolver.children(child.id()).isEmpty()) {
+					continue;
+				}
+			}
+			resolver.delete(child.id());
 		}
 	}
 
