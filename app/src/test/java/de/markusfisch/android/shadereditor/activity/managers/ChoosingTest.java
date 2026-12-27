@@ -279,11 +279,9 @@ public class ChoosingTest extends DrawerOnScreen {
 		assertTrue(there("Box/s0.frag"));
 	}
 
-	// Also while it looks for who uses the file.
-	@Test
-	public void theCrossEndsADeleteThatWaits() throws IOException {
-		in(2);
-		hold("s1.frag");
+	// While it looks for who uses the file.
+	private void deleteThatWaits(String name) {
+		hold(name);
 		FolderActions actions = ReflectionHelpers.getField(ReflectionHelpers
 				.getField(ReflectionHelpers.getField(screen, "screen"),
 						"drawer"), "folderActions");
@@ -295,6 +293,17 @@ public class ChoosingTest extends DrawerOnScreen {
 			assertTrue("never waits", System.nanoTime() < end);
 			main.runOneTask();
 		}
+	}
+
+	@Test
+	public void onlyTheCrossEndsADeleteThatWaits() throws IOException {
+		in(2);
+		View row = shown("s0.frag");
+		deleteThatWaits("s0.frag");
+		row.performClick();
+		Screens.until("it goes", () -> !there("Box/s0.frag"));
+		work();
+		deleteThatWaits("s1.frag");
 		view(R.id.choosing_end).performClick();
 		work();
 		assertFalse(isChoosing());

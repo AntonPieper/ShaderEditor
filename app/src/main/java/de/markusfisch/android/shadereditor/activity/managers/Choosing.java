@@ -153,7 +153,11 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		title = page.findViewById(R.id.choosing_title);
 		rename = page.findViewById(R.id.choosing_rename);
 		foot = page.findViewById(R.id.choosing_foot);
-		page.findViewById(R.id.choosing_end).setOnClickListener(v -> end());
+		page.findViewById(R.id.choosing_end).setOnClickListener(v -> {
+			// Only this says that a Delete is not wanted any more.
+			actions.cancelDeletion();
+			end();
+		});
 		rename.setOnClickListener(v -> rename());
 		for (int i = 0; i < foot.getChildCount(); ++i) {
 			int button = i;
@@ -192,7 +196,6 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		asking.clear();
 		++asked;
 		deleting = false;
-		actions.cancelDeletion();
 		setFetching(false);
 		if (project != null) {
 			holds.release(project);

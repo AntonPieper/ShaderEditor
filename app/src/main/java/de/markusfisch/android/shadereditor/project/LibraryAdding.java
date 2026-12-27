@@ -650,7 +650,7 @@ public final class LibraryAdding {
 				named.startsWith("../"))) {
 			return false;
 		}
-		boolean waits = lags || named == null && library.value() != null;
+		boolean waits = lags || begun || named == null && library.value() != null;
 		ProjectPath folder = ProjectPath.of(into.lib() + "/" + there);
 		if (!only(files, folder, "", library.files().keySet())) {
 			return false;

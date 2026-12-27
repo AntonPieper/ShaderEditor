@@ -646,6 +646,12 @@ public final class LibraryUpdate {
 						: LibraryAdding.isEmpty(files, into, there))) {
 					LibraryAdding.requireSame(files, one, into);
 					LibraryAdding.older(one, into, older);
+					if (one.value() != null &&
+							one.value().equals(into.entry(there))) {
+						// Its line says it: a mark there tells nothing more.
+						unmark(stored, ProjectPath.of(into.lib() + "/" +
+								there));
+					}
 					// A kill came between the files and their line.
 					if (one.value() != null && into.entry(there) == null) {
 						names.put(there, one.value());
@@ -670,7 +676,8 @@ public final class LibraryUpdate {
 				String line = into.entry(there != null ? there : one.name());
 				if (missing.isEmpty()) {
 					unmark(stored, at);
-				} else if (line != null && !line.equals(one.value())) {
+				} else if (line != null && (!line.equals(one.value()) ||
+						marked(stored, at) != null)) {
 					// Else what a kill leaves passes for the version named.
 					written.put(mark(at), (one.value() + "\n").getBytes(
 							StandardCharsets.UTF_8));
@@ -943,6 +950,11 @@ public final class LibraryUpdate {
 					(problem == null && !marked ? 0 : 1); ) {
 				try {
 					ProjectPath path = paths.get(i);
+					if (problem != null &&
+							path.getFileName().equals(UPDATING)) {
+						// Its folder is not as it was.
+						continue;
+					}
 					if (!later || before.get(path) != null ||
 							files.exists(path)) {
 						write(files, path, before.get(path), side.target(),
@@ -1032,7 +1044,9 @@ public final class LibraryUpdate {
 		for (Map.Entry<ProjectPath, byte[]> file : side.written().entrySet()) {
 			ProjectPath path = file.getKey();
 			// Of a needed library that was cut off, part of a file may be there.
-			if (!side.old().containsKey(path) && files.exists(path) &&
+			// What a mark says is the app's own.
+			if (!path.getFileName().equals(UPDATING) &&
+					!side.old().containsKey(path) && files.exists(path) &&
 					(path.toString().startsWith(side.target() + "/") ||
 							!begins(file.getValue(), bytes(files, path)))) {
 				throw changed(path);

@@ -429,9 +429,7 @@ public class LibraryUpdateCutTest {
 
 	private void withOldFft() throws Exception {
 		open("spectrum", 3);
-		write("Sunset/shader-project.json", "{\"libraries\": {" +
-				"\"spectrum\": \"shadereditor/spectrum@3\", " +
-				"\"fft\": \"shadereditor/fft@1\"}}\n");
+		lines(3, 1);
 	}
 
 	// So it is where the Undo was cut off.
@@ -488,6 +486,85 @@ public class LibraryUpdateCutTest {
 								? new ProjectStore.Refused(
 								ProjectStore.Refusal.FAILED, "full")
 								: method.invoke(files, arguments));
+	}
+
+	private void lines(int spectrum, int fft) throws IOException {
+		write("Sunset/shader-project.json", "{\"libraries\": {" +
+				"\"spectrum\": \"shadereditor/spectrum@" + spectrum +
+				"\", \"fft\": \"shadereditor/fft@" + fft + "\"}}\n");
+	}
+
+	private boolean hasMark(String library) {
+		return new File(root, "Sunset/lib/" + library + "/.updating").exists();
+	}
+
+	// The manifest says the new versions until the Undo is done.
+	@Test
+	public void noMarkIsLeftAfterACutUndo() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			withOldFft();
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+					take(), false);
+			lines(4, 2);
+			LibraryUpdate.named(files(), copy());
+			try {
+				assertNull(applied.takeBack(dying(n)));
+				killed = false;
+			} catch (Killed e) {
+				LibraryUpdate.apply(files(), take(), false);
+				LibraryUpdate.named(files(), copy());
+				take();
+				assertEquals(now("fft/fft.glsl"), all().get("fft/fft.glsl"));
+				assertTrue("after " + n, !hasMark("fft") &&
+						!hasMark("spectrum"));
+			}
+		}
+	}
+
+	// Refused halfway, and one file cannot be taken back.
+	@Test
+	public void whatCouldNotBePutBackIsFinished() throws Exception {
+		int halves = 0;
+		for (int n = 0; n < 9; ++n) {
+			withOldFft();
+			int[] writes = {n};
+			ProjectStore files = files();
+			ProjectStore refusing = (ProjectStore) Proxy.newProxyInstance(
+					getClass().getClassLoader(),
+					new Class<?>[]{ProjectStore.class},
+					(proxy, method, arguments) ->
+							method.getName().equals("write") &&
+									writes[0]-- <= 0 ||
+									method.getName().equals("delete") &&
+											arguments[0].toString().endsWith(
+													"LICENSE")
+									? new ProjectStore.Refused(
+									ProjectStore.Refusal.FAILED, "no")
+									: method.invoke(files, arguments));
+			try {
+				LibraryUpdate.apply(refusing, take(), false);
+			} catch (LibraryUpdate.Half e) {
+				++halves;
+				LibraryUpdate.apply(files(), take(), false);
+				assertEquals("after " + n, now("fft/fft.glsl"),
+						all().get("fft/fft.glsl"));
+			} catch (LibraryAdding.Refused e) {
+				// All was put back.
+			}
+		}
+		assertTrue(halves > 0);
+	}
+
+	// At the retry the site has a newer one of what comes along.
+	@Test
+	public void aMarkOfAnotherVersionIsNotInTheWay() throws Exception {
+		withOldFft();
+		write("Sunset/lib/fft/.updating", "shadereditor/fft@9\n");
+		cut(false, 1);
+		LibraryUpdate.apply(files(), take(), false);
+		assertEquals(now("fft/fft.glsl"), all().get("fft/fft.glsl"));
+		assertTrue(!hasMark("fft"));
 	}
 
 	// An older version that begins as the new one does is no half of it.
