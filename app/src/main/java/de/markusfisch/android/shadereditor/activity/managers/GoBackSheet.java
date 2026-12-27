@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
@@ -46,7 +47,8 @@ import de.markusfisch.android.shadereditor.opengl.Keep;
  * pictures. The picture stands while it is open and shows what the knob or
  * a tapped one says, one upload at a time, so that a fast finger never
  * queues more. Nothing changes until "go on from here"; the sheet goes as
- * the app is left or the screen turns. Main thread only.
+ * the app is left or the screen is made again, which hears the time that was
+ * chosen. Main thread only.
  */
 final class GoBackSheet {
 	// Younger places say their seconds too: they are told apart by them.
@@ -64,11 +66,19 @@ final class GoBackSheet {
 		void end();
 	}
 
+	/** A chosen time: of an earlier picture, or else of the knob. */
+	record Time(long when, boolean tile) {
+	}
+
 	/** What "go on from here" was asked for; said names it. */
 	interface Choice {
 		void earlier(int id, @NonNull String said);
 
 		void seconds(int place, @NonNull String said);
+
+		/** The screen is made again with the sheet open; null for now. */
+		default void turned(@Nullable Time chosen) {
+		}
 	}
 
 	private final Context context;
@@ -103,7 +113,7 @@ final class GoBackSheet {
 	private GoBackSheet(@NonNull Context context, @NonNull Keep keep,
 			@NonNull Keep.Way way, @NonNull Picture picture,
 			@NonNull Choice choice, @NonNull Runnable gone,
-			@NonNull Executor worker) {
+			@Nullable Time wanted, @NonNull Executor worker) {
 		this.worker = worker;
 		this.context = context;
 		this.keep = keep;
@@ -175,10 +185,15 @@ final class GoBackSheet {
 				choice.seconds(chosen, at(way.walk().when(chosen), then));
 			}
 		});
-		// As the app is left, or the screen turns.
+		// As the app is left, or the screen is made again.
 		DefaultLifecycleObserver leaving = new DefaultLifecycleObserver() {
 			@Override
 			public void onPause(@NonNull LifecycleOwner owner) {
+				// Not one that was closed and has yet to hear of it.
+				if (dialog.isShowing() && context instanceof Activity a &&
+						a.isChangingConfigurations()) {
+					choice.turned(chosenTime());
+				}
 				dialog.dismiss();
 			}
 		};
@@ -201,10 +216,43 @@ final class GoBackSheet {
 		});
 		dialog.getBehavior().setSkipCollapsed(true);
 		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+		if (wanted != null) {
+			chosen = nearest(wanted);
+			if (chosen >= 0 && way.walk() != null) {
+				resting = true;
+				knob.setValue(chosen);
+				resting = false;
+			}
+		}
 		update();
 		// Also so that the engine says when it can no longer show one.
 		busy = true;
 		picture.show(null, this::showNext, this::ended);
+	}
+
+	@Nullable
+	private Time chosenTime() {
+		if (chosen < 0) {
+			return new Time(way.earlier().get(~chosen).when(), true);
+		}
+		return chosen == present ? null
+				: new Time(way.walk().when(chosen), false);
+	}
+
+	// The choice closest in time to wanted, which may be gone; one of its own
+	// kind where two are as close.
+	private int nearest(@NonNull Time wanted) {
+		int best = present;
+		long least = Long.MAX_VALUE;
+		for (int i = ~(way.earlier().size() - 1); i < present; ++i) {
+			long off = Math.abs(wanted.when() - (i < 0
+					? way.earlier().get(~i).when() : way.walk().when(i)));
+			if (off < least || off == least && i < 0 == wanted.tile()) {
+				best = i;
+				least = off;
+			}
+		}
+		return best;
 	}
 
 	/** gone: the sheet was closed without going back. */
@@ -213,7 +261,16 @@ final class GoBackSheet {
 			@NonNull Keep keep, @NonNull Keep.Way way,
 			@NonNull Picture picture, @NonNull Choice choice,
 			@NonNull Runnable gone) {
-		return show(context, keep, way, picture, choice, gone,
+		return show(context, keep, way, picture, choice, gone, (Time) null);
+	}
+
+	/** As above, open at the choice closest to wanted, or at now for null. */
+	@NonNull
+	static BottomSheetDialog show(@NonNull Context context,
+			@NonNull Keep keep, @NonNull Keep.Way way,
+			@NonNull Picture picture, @NonNull Choice choice,
+			@NonNull Runnable gone, @Nullable Time wanted) {
+		return open(context, keep, way, picture, choice, gone, wanted,
 				Executors.newSingleThreadExecutor());
 	}
 
@@ -222,8 +279,17 @@ final class GoBackSheet {
 			@NonNull Keep keep, @NonNull Keep.Way way,
 			@NonNull Picture picture, @NonNull Choice choice,
 			@NonNull Runnable gone, @NonNull Executor worker) {
+		return open(context, keep, way, picture, choice, gone, null, worker);
+	}
+
+	@NonNull
+	private static BottomSheetDialog open(@NonNull Context context,
+			@NonNull Keep keep, @NonNull Keep.Way way,
+			@NonNull Picture picture, @NonNull Choice choice,
+			@NonNull Runnable gone, @Nullable Time wanted,
+			@NonNull Executor worker) {
 		var sheet = new GoBackSheet(context, keep, way, picture, choice,
-				gone, worker);
+				gone, wanted, worker);
 		sheet.dialog.show();
 		return sheet.dialog;
 	}
