@@ -27,7 +27,8 @@ import de.markusfisch.android.shadereditor.widget.PictureKey;
  * at once. The tools at both ends keep theirs. What acts keeps its word as
  * long as there is room, then its sign alone; what explains is cut; the
  * signs keep one and a half of them in sight and scroll. Where even that has
- * no room, the picture's key goes.
+ * no room, the picture's key goes, and after it Redo. Redo stands wherever
+ * Undo does, also greyed: what there is to redo moves nothing.
  */
 final class KeysRow implements FittingLinearLayout.Fit {
 	// What gives way in turn: the icons, the word of Add library, which is
@@ -52,6 +53,9 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	private final MaterialButton lookUp;
 	private final MaterialButton open;
 	private final PictureKey pictureKey;
+	private final View undo;
+	private final View redo;
+	private final int redoWidth;
 	private final View commentLines;
 	private final View commentTools;
 	private final MarkdownKeys commentKeys;
@@ -80,7 +84,7 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		widest = resources.getDimensionPixelSize(
 				R.dimen.strip_word_max_width);
 		widestTool = resources.getDimensionPixelSize(R.dimen.se_tap_target);
-		tools = 2 * resources.getDimensionPixelSize(R.dimen.tool_width) +
+		tools = 3 * resources.getDimensionPixelSize(R.dimen.tool_width) +
 				resources.getDimensionPixelSize(R.dimen.typing_row) +
 				2 * row.findViewById(R.id.tool_divider)
 						.getLayoutParams().width;
@@ -93,6 +97,9 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		pictureKey = row.findViewById(R.id.tool_picture);
 		commentLines = row.findViewById(R.id.comment_lines);
 		commentTools = row.findViewById(R.id.comment_tools);
+		undo = row.findViewById(R.id.tool_undo);
+		redo = row.findViewById(R.id.tool_redo);
+		redoWidth = resources.getDimensionPixelSize(R.dimen.tool_width);
 		for (int id : new int[]{R.id.reference_replace, R.id.reference_show,
 				R.id.reference_look_up, R.id.reference_open, R.id.name_action,
 				R.id.insert_semicolon, R.id.tune, R.id.add_library,
@@ -153,8 +160,7 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		adapter.setKeyWidth(key);
 		int room = width;
 		for (int id : new int[]{R.id.tool_undo, R.id.tool_more,
-				R.id.tool_divider, R.id.tool_redo,
-				R.id.tool_sound, R.id.tool_end}) {
+				R.id.tool_divider, R.id.tool_sound, R.id.tool_end}) {
 			View tool = row.findViewById(id);
 			if (tool.getVisibility() == View.VISIBLE) {
 				room -= outer(tool, tool.getMeasuredWidth());
@@ -174,13 +180,20 @@ final class KeysRow implements FittingLinearLayout.Fit {
 			// In a comment it makes room for the tools, and also while the
 			// lines show, so that the key of those keeps its place.
 			boolean fits = commentLines.getVisibility() != View.VISIBLE &&
-					wide(SIGNS) + least + own <= room;
+					wide(SIGNS) + least + own + redoWidth <= room;
 			if (fits != (pictureKey.getVisibility() == View.VISIBLE)) {
 				pictureKey.setVisibility(fits ? View.VISIBLE : View.GONE);
 				changed = true;
 			}
 			room -= fits ? own : 0;
 		}
+		boolean redoes = undo.getVisibility() == View.VISIBLE &&
+				wide(SIGNS) + least + redoWidth <= room;
+		if (redoes != (redo.getVisibility() == View.VISIBLE)) {
+			redo.setVisibility(redoes ? View.VISIBLE : View.GONE);
+			changed = true;
+		}
+		room -= redoes ? redoWidth : 0;
 		int step = ICONS;
 		while (step < SIGNS && wide(step) + least > room) {
 			++step;
