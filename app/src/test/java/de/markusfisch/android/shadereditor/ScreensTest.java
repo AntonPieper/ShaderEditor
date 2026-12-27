@@ -17,6 +17,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryAdd;
@@ -57,6 +58,15 @@ public class ScreensTest {
 			}
 		}, 100);
 		Screens.untilOnClock("three steps", () -> steps[0] == 3);
+	}
+
+	// A thread that posts nothing counts: the wait ends with it, where it
+	// would sleep to the end of its time and fail.
+	@Test
+	public void whatAnotherThreadCountsDownWakes() {
+		CountDownLatch counted = new CountDownLatch(1);
+		new Thread(counted::countDown).start();
+		Screens.until("counted down", counted);
 	}
 
 	@Test
