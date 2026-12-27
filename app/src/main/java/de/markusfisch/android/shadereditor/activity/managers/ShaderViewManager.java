@@ -331,7 +331,16 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 	/** Draw the first frames again, from time and frame 0, without a build. */
 	public void restart() {
-		shaderView.restart(restarted != null && restarted.get());
+		restart(false);
+	}
+
+	/** The same where what was painted cannot be read, which is lost then. */
+	void restartAnyway() {
+		restart(true);
+	}
+
+	private void restart(boolean anyway) {
+		shaderView.restart(restarted != null && restarted.get(), anyway);
 	}
 
 	/** What is done with what a shader keeps, on the GL thread. */

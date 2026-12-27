@@ -2,10 +2,13 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
 import android.widget.TextView;
+
+import com.google.android.material.snackbar.Snackbar;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -61,15 +64,55 @@ public class RestartUndoTest {
 	}
 
 	@Test
-	public void aRestartThatIsHeldSaysSoAndKeepsTheUndoBefore() {
+	public void aRestartThatIsHeldSaysWhatIsLostAndCanBeMade() {
+		held();
+		assertEquals("Not started again: the picture cannot be read and " +
+				"would be lost", message());
+		action().performClick();
+		assertEquals(1, world.view.restarted);
+		assertEquals(0, world.view.undone);
+	}
+
+	// Made anyway, it leaves the Undo to the one before.
+	@Test
+	public void theUndoBeforeStandsOverOneThatIsHeld() {
 		restart();
 		assertTrue(world.undo().restarts());
 		world.library().onRestartHeld();
 		world.work();
-		assertEquals("Not started again: the picture cannot be read. Try again",
-				message());
+		assertTrue(world.undo().restarts());
+		world.library().onRestarted(true);
+		world.work();
 		action().performClick();
 		assertEquals(1, world.view.undone);
+	}
+
+	// Nothing was started again, and nothing is to be undone.
+	@Test
+	public void aTurnDoesNotMakeAStartOfOneThatIsHeld() {
+		held();
+		world.turn();
+		world.work();
+		assertNull(world.activity().findViewById(
+				com.google.android.material.R.id.snackbar_text));
+	}
+
+	// Its button would start the other one.
+	@Test
+	public void anotherShaderTakesOneThatIsHeldAway() {
+		held();
+		Snackbar said = StateWorld.field(world.undo(), "said");
+		assertTrue(said.isShownOrQueued());
+		world.open("Sea/main.frag");
+		world.work();
+		assertFalse(said.isShownOrQueued());
+	}
+
+	private void held() {
+		world.start("Pond/main.frag");
+		assertFalse(world.undo().restarts());
+		world.library().onRestartHeld();
+		world.work();
 	}
 
 	private void restart() {

@@ -302,6 +302,32 @@ public class KeepTest extends StateFixture {
 		assertPainted(painted);
 	}
 
+	// On a device that never reads it, nothing else would start it again;
+	// what was read before is still for Undo.
+	@Test
+	public void restartAnywayLeavesWhatCouldNotBeRead() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		var read = write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 3);
+		device.texels.put(completed(), read.clone());
+		read = read.clone();
+		write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.restart(false, true);
+		beginAnew(3);
+		settle();
+		assertEquals(0, held);
+		assertEquals(1, keptAside);
+		engine.restart();
+		frame();
+		assertEquals(1, held);
+		engine.undoRestart();
+		frame();
+		assertPainted(read);
+	}
+
 	@Test
 	public void restartGoesBackToTheFirstStart() throws Exception {
 		startApp(kept("rgba8"), 3);
@@ -340,7 +366,7 @@ public class KeepTest extends StateFixture {
 		var painted = write("rgba8", 4 * 2, completed());
 		engine.restart();
 		beginAnew(3);
-		engine.restart(true);
+		engine.restart(true, false);
 		beginAnew(3);
 		assertEquals(2, keptAside);
 		engine.undoRestart();
@@ -398,7 +424,7 @@ public class KeepTest extends StateFixture {
 			engine.restart();
 			beginAnew(3);
 			// The second one leaves it to the first.
-			engine.restart(true);
+			engine.restart(true, false);
 			beginAnew(3);
 			engine.undoRestart();
 			frame();
@@ -702,10 +728,10 @@ public class KeepTest extends StateFixture {
 			throws Exception {
 		startApp(kept("rgba8"), 3);
 		var painted = write("rgba8", 4 * 2, completed());
-		engine.restart(false);
+		engine.restart(false, false);
 		beginAnew(3);
 		engine.undoRestart();
-		engine.restart(false);
+		engine.restart(false, false);
 		beginAnew(3);
 		settle();
 		engine.undoRestart();
@@ -717,12 +743,12 @@ public class KeepTest extends StateFixture {
 	public void againWithoutAnUndoPutsThePaintingAside() throws Exception {
 		startApp(kept("rgba8"), 3);
 		var painted = write("rgba8", 4 * 2, completed());
-		engine.restart(true);
+		engine.restart(true, false);
 		beginAnew(3);
 		engine.undoRestart();
 		frame();
 		painted = write("rgba8", 4 * 2, completed());
-		engine.restart(true);
+		engine.restart(true, false);
 		beginAnew(3);
 		engine.undoRestart();
 		frame();
