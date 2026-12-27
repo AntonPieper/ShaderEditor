@@ -234,6 +234,24 @@ public class DeleteWaitsTest {
 				read("Sun/one.glsl") == null || asked);
 	}
 
+	// Rename and Move of the very file, asked within the wait.
+	@Test(timeout = 60000)
+	public void nothingElseOfTheFileWithinTheWait() {
+		write("Sun/one.glsl", "float a;\n");
+		hold();
+		drawer.delete(key, project, path("Sun/one.glsl"));
+		drawer.rename(key, project, path("Sun/one.glsl"));
+		drawer.move(key, project, path("Sun/one.glsl"));
+		assertFalse("a dialog for a file that goes",
+				ShadowDialog.getShownDialogs().stream()
+						.anyMatch(Dialog::isShowing));
+		held.countDown();
+		drain();
+		waited();
+		drain();
+		assertNull(read("Sun/one.glsl"));
+	}
+
 	@Test(timeout = 60000)
 	public void aPassNamedByItsVertexShader() {
 		write("Sun/user.frag", "#pragma se input \"blur.vert\"\n" +

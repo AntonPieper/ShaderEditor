@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -39,9 +40,10 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  * What the app keeps of files besides their text, as the database
  * kept it of its shaders: the picture of a shader of any folder, and
  * for the library's files the quality each runs at and whether the
- * wallpaper shows it. A picture is kept with the revision of the text
- * it shows. A file that runs without a picture of the text it has in
- * storage gets one of its first frame, as do the pass files it runs
+ * wallpaper shows it. A picture is kept with the revision of what it
+ * was made of: the text it shows and the files that text was built
+ * with. A file that runs without a picture of what storage holds of
+ * these gets one of its first frame, as do the pass files it runs
  * through, and a file written one of what
  * it draws, while that is made of the texts written. Call it on the
  * main thread; nothing it hears after it was destroyed does anything.
@@ -225,7 +227,8 @@ public final class LibraryLooks {
 		ranBuild = build;
 		int given = ranGiven = view.given();
 		String stored = build.isCurrent(project, path)
-				? project.stored(path) : null;
+				? made(path, project.stored(path), project, build)
+				: null;
 		// The pass files it runs through have no other time to get one.
 		Map<ProjectPath, String> passes = passes(path, project, build);
 		boolean stays = stays(key, build);
@@ -277,7 +280,8 @@ public final class LibraryLooks {
 			return;
 		}
 		Preparation preparation = ranBuild.preparation();
-		String stored = ranProject.stored(ranPath);
+		String stored = made(ranPath, ranProject.stored(ranPath),
+				ranProject, ranBuild);
 		if (stored == null || preparation == null ||
 				preparation.plan() == null) {
 			return;
@@ -321,6 +325,37 @@ public final class LibraryLooks {
 		return picture == null || !picture.shows(stored);
 	}
 
+	// What a picture of path made of build is of: own, the revision of its
+	// text in storage, and behind it one of the other files read, so that a
+	// changed include makes the picture an old one. Null while one of them
+	// is not written.
+	@Nullable
+	private static String made(@NonNull ProjectPath path,
+			@Nullable String own, @NonNull OpenProject project,
+			@NonNull OpenProject.Build build) {
+		Preparation preparation = build.preparation();
+		if (own == null || preparation == null) {
+			return own;
+		}
+		Map<String, String> others = new TreeMap<>();
+		for (SourceAssembly.Dependency used : preparation.uses()) {
+			ProjectPath file = used.path();
+			if (file.equals(path)) {
+				continue;
+			}
+			String revision = used.revision();
+			if (project.document(file) != null) {
+				revision = project.stored(file);
+				if (revision == null) {
+					return null;
+				}
+			}
+			others.put(file.toString(), String.valueOf(revision));
+		}
+		return others.isEmpty() ? own
+				: own + " " + Integer.toHexString(others.toString().hashCode());
+	}
+
 	// The pass files of build beside path, each with the revision of its
 	// text in storage; not one whose text is not written.
 	@NonNull
@@ -342,8 +377,9 @@ public final class LibraryLooks {
 			String revision = document == null ? read.get(file)
 					: document.text() == build.texts().get(file)
 					? project.stored(file) : null;
-			if (!file.equals(path) && revision != null) {
-				passes.put(file, revision);
+			String made = made(file, revision, project, build);
+			if (!file.equals(path) && made != null) {
+				passes.put(file, made);
 			}
 		}
 		return passes;
@@ -361,12 +397,13 @@ public final class LibraryLooks {
 				view.given() != ranGiven) {
 			return;
 		}
-		String stored = project.stored(ranPath);
+		String stored = made(ranPath, project.stored(ranPath),
+				project, ranBuild);
 		if (stored != null) {
 			capture(key, ranPath, null, stored);
 		}
 		for (ProjectPath path : saved) {
-			stored = project.stored(path);
+			stored = made(path, project.stored(path), project, ranBuild);
 			if (stored != null && !path.equals(ranPath)) {
 				capture(key, path, path, stored);
 			}

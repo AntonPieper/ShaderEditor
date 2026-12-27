@@ -9,18 +9,18 @@ import org.junit.Test;
 // How many files a ZIP that is opened may hold.
 public class ZipLimitTest {
 	@Test
-	public void aZipHolds512Files() throws Exception {
-		assertEquals(512, ZipProjectFiles.of(zip(512)).paths().size());
+	public void aZipHolds640Files() throws Exception {
+		assertEquals(640, ZipProjectFiles.of(zip(640)).paths().size());
 	}
 
 	@Test
 	public void oneMoreIsRefused() {
 		try {
-			ZipProjectFiles.of(zip(513));
+			ZipProjectFiles.of(zip(641));
 			fail("opened");
 		} catch (ZipProjectFiles.Unusable e) {
 			assertTrue(e.tooLarge());
-			assertEquals("it holds more than 512 files", e.getMessage());
+			assertEquals("it holds more than 640 files", e.getMessage());
 		}
 	}
 

@@ -21,7 +21,8 @@ public record ProjectLimits(
 		int includeExpansions,
 		int filesRead,
 		int imagePixels) {
-	// What the editor holds, a build takes.
+	// What the editor holds, a build takes. A pass is a file, so a build
+	// reads about as many files as a frame has runs.
 	public static final ProjectLimits DEFAULT = new ProjectLimits(
-			16, (int) Document.MAX_BYTES, 20000, 256, 4096 * 4096);
+			16, (int) Document.MAX_BYTES, 20000, 512, 4096 * 4096);
 }
