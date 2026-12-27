@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.slider.Slider;
@@ -86,6 +87,31 @@ public class GoBackTurnTest {
 		assertOpen();
 		assertEquals(20, (int) knob().getValue());
 		assertFalse(confirm().isEnabled());
+	}
+
+	// Set aside, the code loses the focus; Cancel gives it back.
+	@Test
+	public void theCodeHasItsFocusAgainAfterATurnAndCancel()
+			throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start();
+		code().requestFocus();
+		states().showGoBack();
+		settle();
+		assertAside(true);
+		assertFalse(code().isFocused());
+		turn();
+		assertOpen();
+		sheet().findViewById(R.id.go_back_cancel).performClick();
+		settle();
+		assertClosed();
+		assertTrue(code().isFocused());
+	}
+
+	private View code() {
+		EditorFragment editor = StateWorld.field(world.library(),
+				"editorFragment");
+		return editor.requireView().findViewById(R.id.code_view);
 	}
 
 	// What else makes the screen again.

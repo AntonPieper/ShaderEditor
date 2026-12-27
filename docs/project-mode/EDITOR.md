@@ -298,6 +298,8 @@ The whole-text types `Tokens` and `GlslCompletion` stay as they are; `Outline` i
 
 **Scrolling.** The view is the size of its place on screen and scrolls itself with the `View` scroll offsets, an `OverScroller` for flings and the standard scroll bars. The vertical range is `lineCount × lineHeight`, plus the message row's height while one is open, plus the view's padding above and below: the text scrolls no further than the last line (or the open row under it, if that is the last thing) resting at the bottom edge of the space above the keyboard and the extra-keys row, as in today's editor; a text shorter than the view does not scroll. (Until 2026-11-14 the last line could scroll up to the middle of the visible space; on a phone that read as scrolling past the end.) The caret's line and its row stay reachable above the keys (section 14). The horizontal range is the widest line laid out so far, never less than the tree's longest line in characters times the character width (the tree can keep the longest line length per node; the prototype does). Edge effects are standard `EdgeEffect`s.
 
+**After a turn the code is where it was** (2026-12-27). The place a view is left at is the one it was restored to until somebody scrolls, selects or types: what the other orientation shows to keep the caret in sight is not remembered.
+
 ### 4.5 Input
 
 Everything the user does becomes one of a small set of commands on the `Document` (insert, delete, move, select, undo). The commands and the movement arithmetic (next word, line start, page) are pure functions and are tested on the JVM. The view only translates events into commands.
