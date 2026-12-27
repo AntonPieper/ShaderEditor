@@ -1,0 +1,216 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Dialog;
+import android.content.DialogInterface;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+
+// The conflicts of a library's update, on the screen: its sheet, the editor,
+// and the sheet again.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35})
+public class UpdateMergeTest {
+	private static final String MINE =
+			"float hash21(vec2 p) { return 0.5; }\n";
+	private static final String FILE = "Sun/lib/noise/noise.glsl";
+	private static final String HIDDEN = "Sun/lib/.noise/noise/noise.glsl";
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	private ActivityController<MainActivity> screen;
+	private File folder;
+
+	@Before
+	public void open() throws IOException {
+		folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		write("Sun/main.frag", "void main() { gl_FragColor = vec4(1.0); }\n");
+		write("Sun/shader-project.json", "{\"libraries\": " +
+				"{\"noise\": \"shadereditor/noise@1\"}}\n");
+		write(FILE, MINE);
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+	}
+
+	private void write(String file, String text) throws IOException {
+		File to = new File(folder, file);
+		to.getParentFile().mkdirs();
+		Files.write(to.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private String read(String file) throws IOException {
+		return new String(Files.readAllBytes(new File(folder, file).toPath()),
+				StandardCharsets.UTF_8);
+	}
+
+	private Object library() {
+		return ReflectionHelpers.getField(screen.get(), "screen");
+	}
+
+	private ProjectFileManager files() {
+		return ReflectionHelpers.getField(library(), "files");
+	}
+
+	private CodeView code() {
+		return screen.get().findViewById(R.id.code_view);
+	}
+
+	private boolean bar() {
+		View bar = screen.get().findViewById(R.id.merge_bar);
+		return bar != null && bar.getVisibility() == View.VISIBLE;
+	}
+
+	private String said(int id) {
+		return screen.get().<TextView>findViewById(id).getText().toString();
+	}
+
+	private void press(int id) {
+		assertTrue(screen.get().findViewById(id).performClick());
+	}
+
+	private static TextView button(int id) {
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		return dialog != null && dialog.isShowing() ? dialog.findViewById(id)
+				: null;
+	}
+
+	private static void untilSheet(String says) {
+		Screens.until("the sheet says " + says, () -> {
+			TextView apply = button(R.id.library_apply);
+			return apply != null && says.contentEquals(apply.getText());
+		});
+	}
+
+	private void shows(String path) {
+		Screens.until(path, () -> files().file() != null &&
+				files().file().getPath().toString().equals(path));
+	}
+
+	private void decide() {
+		Screens.until("the library", () -> files().key() != null);
+		compare();
+		untilSheet("Decide");
+		button(R.id.library_apply).performClick();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+	}
+
+	private void compare() {
+		ReflectionHelpers.callInstanceMethod(library(), "compareLibrary",
+				ClassParameter.from(String.class, files().key()),
+				ClassParameter.from(ProjectPath.class,
+						ProjectPath.of("Sun/lib/noise")),
+				ClassParameter.from(boolean.class, false));
+	}
+
+	@Test
+	public void aConflictIsDecidedInTheEditorAndTheUpdateIsWritten()
+			throws IOException {
+		decide();
+		assertEquals("Conflict 1 of 1", said(R.id.merge_bar_state));
+		assertEquals("Version 2", said(R.id.merge_bar_theirs));
+		assertEquals("nothing is decided yet", MINE, read(FILE));
+		press(R.id.merge_bar_yours);
+		assertFalse(code().getDocument().text().toString().contains("<<<"));
+		assertEquals("On to the update", said(R.id.merge_bar_next));
+		press(R.id.merge_bar_next);
+		untilSheet("Update");
+		View row = ((ViewGroup) ShadowDialog.getLatestDialog().findViewById(
+				R.id.library_clashes)).getChildAt(0);
+		assertEquals("decided", row.<TextView>findViewById(
+				R.id.conflict_state).getText().toString());
+		String decided = read(HIDDEN);
+		button(R.id.library_apply).performClick();
+		shows(FILE);
+		Screens.until("it is over", () ->
+				!new File(folder, "Sun/lib/.noise").exists());
+		assertEquals(decided, read(FILE));
+		assertTrue(read(FILE).contains("return 0.5;"));
+		Screens.until("the bar goes", () -> !bar());
+	}
+
+	@Test
+	public void aNewScreenGoesOnAndTheMarksComeBack() {
+		decide();
+		String marked = code().getDocument().text().toString();
+		press(R.id.merge_bar_theirs);
+		screen.recreate();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		assertEquals("No conflicts left", said(R.id.merge_bar_state));
+		UpdateMerge merge = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(library(), "drawer"),
+				"updateMerge");
+		merge.bringBack();
+		Screens.until("the marks", () -> marked.equals(
+				code().getDocument().text().toString()));
+	}
+
+	@Test
+	public void itsFolderOffersToGoOnAndShowsNothingOfIt() {
+		decide();
+		FolderBrowser browser = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(library(), "drawer"), "browser");
+		browser.go(Level.folder(files().key(), "Sun/lib/noise"));
+		Screens.until("the offer", () -> browser.listing() != null &&
+				browser.listing().intro() != null);
+		assertTrue(browser.listing().intro().waits());
+		browser.go(Level.folder(files().key(), "Sun/lib"));
+		Screens.until("the libraries", () -> browser.listing() != null &&
+				browser.listing().toString().contains("Sun/lib/noise"));
+		assertFalse(browser.listing().toString().contains(".noise"));
+	}
+
+	@Test
+	public void abortAsksAndLeadsBackToTheLibrarysFile() throws IOException {
+		decide();
+		compare();
+		untilSheet("Decide");
+		assertEquals("Abort update",
+				button(R.id.library_cancel).getText().toString());
+		button(R.id.library_cancel).performClick();
+		AlertDialog asks = (AlertDialog) ShadowDialog.getLatestDialog();
+		assertEquals("noise stays version 1. What you decided is lost.",
+				asks.<TextView>findViewById(android.R.id.message).getText()
+						.toString());
+		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		shows(FILE);
+		Screens.until("it is gone", () ->
+				!new File(folder, "Sun/lib/.noise").exists());
+		assertEquals(MINE, read(FILE));
+		Screens.until("the bar goes", () -> !bar());
+	}
+}

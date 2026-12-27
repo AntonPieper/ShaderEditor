@@ -77,9 +77,18 @@ public final class LibraryUpdate {
 			// What the user wrote and stays calls the library as a shader does.
 			Set<ProjectPath> library = new HashSet<>(old.keySet());
 			Set<ProjectPath> merged = new HashSet<>();
+			Set<String> open = new HashSet<>();
+			for (HalfUpdate.Clash clash : clashes) {
+				if (clash.open() > 0) {
+					open.add(clash.file());
+				}
+			}
 			for (String file : yours) {
 				ProjectPath path = below(target, file);
-				if (!written.containsKey(path)) {
+				if (open.contains(file)) {
+					// What it calls is not decided yet.
+					continue;
+				} else if (!written.containsKey(path)) {
 					library.remove(path);
 				} else if (this.files.get(file) == State.MERGED) {
 					merged.add(path);

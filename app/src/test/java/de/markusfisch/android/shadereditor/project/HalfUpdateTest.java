@@ -12,6 +12,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -44,10 +45,13 @@ public class HalfUpdateTest {
 	// How many changes are left until the app is killed, or no space.
 	private int left = Integer.MAX_VALUE;
 	private boolean full;
+	// Of a folder picked, which is no folder of files.
+	private FakeDocuments documents;
 
 	@Before
 	public void open() throws IOException {
 		root = new File(folder.newFolder(), "project");
+		documents = documents != null ? new FakeDocuments() : null;
 		site = folder.newFolder();
 		for (int version = 1; version <= 3; ++version) {
 			String of = version == 1 ? "" : " of" + version;
@@ -82,7 +86,18 @@ public class HalfUpdateTest {
 	}
 
 	private void write(String path, String text) throws IOException {
-		write(root, path, text);
+		if (documents == null) {
+			write(root, path, text);
+			return;
+		}
+		String in = path.substring(0, path.lastIndexOf('/'));
+		for (FakeDocuments.Node node :
+				documents.children(documents.folder(in))) {
+			if (path.equals(in + "/" + node.name)) {
+				documents.nodes.remove(node.id);
+			}
+		}
+		documents.put(path, text);
 	}
 
 	private static Map<String, String> read(File folder) throws IOException {
@@ -104,14 +119,33 @@ public class HalfUpdateTest {
 		return all;
 	}
 
+	private Map<String, String> read(String path) throws IOException {
+		return documents == null ? read(new File(root, path))
+				: read(documents.folder(path));
+	}
+
+	private Map<String, String> read(FakeDocuments.Node folder) {
+		Map<String, String> all = new TreeMap<>();
+		for (FakeDocuments.Node node : documents.children(folder)) {
+			if (node.folder) {
+				for (Map.Entry<String, String> one : read(node).entrySet()) {
+					all.put(node.name + "/" + one.getKey(), one.getValue());
+				}
+			} else {
+				all.put(node.name, documents.text(node));
+			}
+		}
+		return all;
+	}
+
 	private Map<String, String> copy() throws IOException {
-		Map<String, String> all = read(new File(root, COPY.toString()));
+		Map<String, String> all = read(COPY.toString());
 		all.remove(".updating");
 		return all;
 	}
 
 	private Map<String, String> hidden() throws IOException {
-		return read(new File(root, HIDDEN));
+		return read(HIDDEN);
 	}
 
 	private void manifest(int version) throws IOException {
@@ -121,7 +155,9 @@ public class HalfUpdateTest {
 
 	// The folder, with the kill or the full disk that is to come.
 	private ProjectStore files() {
-		ProjectStore files = new DirectoryProjectFiles(root);
+		ProjectStore files = documents == null
+				? new DirectoryProjectFiles(root)
+				: new SafProjectFiles(documents, documents.root.id, true);
 		return (ProjectStore) Proxy.newProxyInstance(
 				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
 				(proxy, method, arguments) -> {
@@ -150,6 +186,13 @@ public class HalfUpdateTest {
 	}
 
 	private OpenProject.FolderTexts texts() throws IOException {
+		if (documents != null) {
+			root = new File(folder.newFolder(), "project");
+			for (Map.Entry<String, String> file :
+					read(documents.root).entrySet()) {
+				write(root, file.getKey(), file.getValue());
+			}
+		}
 		ProjectOnDisk disk = new ProjectOnDisk(root.getParentFile());
 		OpenProject.FolderTexts[] texts = {null};
 		disk.project.folderTexts(() -> true, read -> texts[0] = read);
@@ -288,6 +331,17 @@ public class HalfUpdateTest {
 	@Test
 	public void aKillLosesNoDecisionAndLeavesNoHalfLibrary()
 			throws Exception {
+		killAnywhere();
+	}
+
+	@Test
+	public void aKillLosesNothingInAFolderPicked() throws Exception {
+		documents = new FakeDocuments();
+		open();
+		killAnywhere();
+	}
+
+	private void killAnywhere() throws Exception {
 		Map<String, String> before = copy();
 		for (int first : new int[]{0, 2}) {
 			boolean killed = true;
@@ -306,8 +360,8 @@ public class HalfUpdateTest {
 						left = Integer.MAX_VALUE;
 						// A version that came since changes nothing.
 						assertTrue("after " + n, copy().equals(before) ||
-								new File(root, COPY + "/.updating")
-										.exists() || copy().equals(END));
+								read(COPY.toString())
+										.containsKey(".updating") || copy().equals(END));
 					}
 				}
 				left = Integer.MAX_VALUE;
@@ -379,6 +433,73 @@ public class HalfUpdateTest {
 		end.remove("gone.glsl");
 		assertEquals(end, copy());
 		assertEquals(Map.of(), hidden());
+	}
+
+	// Away and brought again, and in a project of another name.
+	@Test
+	public void theLibraryOrItsProjectGoesWhileAnUpdateWaits()
+			throws Exception {
+		decide(2, new TreeSet<>());
+		Map<String, String> was = copy();
+		File lib = new File(root, COPY.toString());
+		File away = new File(root, "away");
+		assertTrue(lib.renameTo(away));
+		Map<String, String> waits = hidden();
+		try {
+			compare(2);
+			fail("compared with nothing");
+		} catch (LibraryAdding.Refused e) {
+			assertEquals(waits, hidden());
+		}
+		assertTrue(away.renameTo(lib));
+		assertEquals(was, copy());
+		assertEquals(Set.of(), open(compare(2)));
+		assertTrue(new File(root, "Sunset").renameTo(
+				new File(root, "Dawn")));
+		assertTrue(HalfUpdate.waits(files(), ProjectPath.of("Dawn/lib/glow")));
+		assertNotNull(HalfUpdate.shown(files(),
+				ProjectPath.of("Dawn/lib/.glow/glow/glow.glsl")));
+		// Added anew in the version it waited for.
+		open();
+		decide(2, new TreeSet<>());
+		assertTrue(new File(root, COPY.toString()).renameTo(
+				new File(root, "away")));
+		write(COPY + "/glow.glsl", "a of2\n");
+		manifest(2);
+		assertTrue(published().stale);
+		assertEquals(waits, hidden());
+	}
+
+	@Test
+	public void whatWaitsIsInNoZipAndNoListOfFiles() throws Exception {
+		write("Sunset/main.frag", "#include <glow/glow.glsl>\n" +
+				"void main() {}\n");
+		LibraryUpdate.Compared compared = compare(2);
+		compared.half().write(files(), compared.take().clashes());
+		ShareList list = ShareList.of(files(), ProjectPath.of("Sunset"),
+				null, null, Set.of(), (files, entry) -> OwnNumbers.NONE,
+				BuiltinNames.ALL);
+		for (List<ShareList.Line> lines :
+				List.of(list.needs(), list.others())) {
+			for (ShareList.Line line : lines) {
+				assertFalse(line.files().toString(),
+						line.files().toString().contains(".glow"));
+			}
+		}
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		assertEquals("main, the manifest and the library's four", 6,
+				LibraryExport.write(new DirectoryProjectFiles(root),
+						new LibrarySettings(
+						folder.newFile()).read(), "1", 0,
+						LibraryArchive.Limits.DEFAULT, out).files());
+		// As the upload, and the ZIP of what is needed.
+		Map<String, byte[]> whole = new TreeMap<>();
+		Sharing.add(files(), ProjectPath.of("Sunset"), whole,
+				new ArrayList<>(), Integer.MAX_VALUE, null);
+		assertEquals(6, whole.size());
+		String searched = texts().texts().keySet().toString();
+		assertTrue(searched, searched.contains("lib/glow/glow.glsl"));
+		assertFalse(searched, searched.contains(".glow"));
 	}
 
 	@Test

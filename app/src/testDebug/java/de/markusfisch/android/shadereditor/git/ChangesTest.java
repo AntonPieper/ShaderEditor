@@ -131,6 +131,15 @@ public class ChangesTest {
 		assertEquals("DELETED deep/Rain.frag\n", look());
 	}
 
+	// Its own .gitignore says so, and it is none itself.
+	@Test
+	public void anUpdateOfALibraryThatWaitsIsNothingNew() throws Exception {
+		write(here, "deep/lib/.glow/.gitignore", "*\n");
+		write(here, "deep/lib/.glow/.update.zip", "zip");
+		write(here, "deep/lib/.glow/glow/glow.glsl", "<<<<<<< 0,1\n");
+		assertEquals("", look());
+	}
+
 	@Test
 	public void unsavedTextIsNamedWhereItsFileCounts() throws Exception {
 		write(here, "a.log", "ignored");

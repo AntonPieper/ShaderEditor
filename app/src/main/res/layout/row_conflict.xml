@@ -19,7 +19,7 @@
 			android:id="@+id/conflict_file"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:layout_gravity="start"
+			android:layout_gravity="start|center_vertical"
 			android:layout_weight="1"
 			android:textAppearance="?attr/textAppearanceBodyLarge" />
 

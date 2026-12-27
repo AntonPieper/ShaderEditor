@@ -12,16 +12,18 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.textfield.TextInputLayout;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Buttons side by side at the end of a row, or one under another, each
  * at the end, when they do not fit side by side with their whole text,
  * as a dialog's buttons are stacked. A field that takes the rest of the
  * row ({@code layout_weight}) takes a line of its own then; it fits beside
- * the buttons while its hint does.
+ * the buttons while its hint does. Several such share the row evenly.
  */
 public final class ButtonRow extends LinearLayout {
-	@Nullable
-	private View field;
+	private final List<View> fields = new ArrayList<>();
 	private boolean stacks = true;
 	private int wanted;
 	// The width the field may shrink to before the row stacks, or 0.
@@ -37,7 +39,7 @@ public final class ButtonRow extends LinearLayout {
 		super.onFinishInflate();
 		for (int i = 0; i < getChildCount(); ++i) {
 			if (((LayoutParams) getChildAt(i).getLayoutParams()).weight > 0) {
-				field = getChildAt(i);
+				fields.add(getChildAt(i));
 			}
 		}
 	}
@@ -86,7 +88,7 @@ public final class ButtonRow extends LinearLayout {
 				wanted + getPaddingLeft() + getPaddingRight() <=
 						MeasureSpec.getSize(widthMeasureSpec);
 		setOrientation(beside ? HORIZONTAL : VERTICAL);
-		if (field != null) {
+		for (View field : fields) {
 			LayoutParams params = (LayoutParams) field.getLayoutParams();
 			params.width = beside ? 0 : LayoutParams.MATCH_PARENT;
 			params.weight = beside ? 1 : 0;
@@ -109,7 +111,7 @@ public final class ButtonRow extends LinearLayout {
 			LayoutParams params = (LayoutParams) child.getLayoutParams();
 			width += (child instanceof TextInputLayout input
 					? hintWidth(input.getEditText())
-					: child == field && shrinks > 0
+					: fields.contains(child) && shrinks > 0
 					? Math.min(shrinks, child.getMeasuredWidth())
 					: child.getMeasuredWidth()) + params.leftMargin +
 					params.rightMargin;
