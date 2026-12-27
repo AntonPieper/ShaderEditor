@@ -184,7 +184,7 @@ public class UpdatingLibraryTest {
 			public void main(Runnable task) {
 				queue.add(task);
 			}
-		}, (id, above, done) -> {
+		}, (id, above, base, to, done) -> {
 			asked.add(id + " above " + above);
 			waits = () -> done.done(site, down);
 			return () -> asked.add("ended");
@@ -545,7 +545,7 @@ public class UpdatingLibraryTest {
 		}
 		String value = id + "@" + version;
 		return new PublishedLibrary(new Index.Library(id, name, "mira",
-				"MIT", version, null, Map.of(), false, null), version <= 3 && !half
+				"MIT", version, null, Map.of(), false, null, Map.of(), List.of()), version <= 3 && !half
 				? null
 				: new LibraryAdding.Source(zip, ProjectPath.of(name), name,
 				value, false, Set.of()));
@@ -589,6 +589,42 @@ public class UpdatingLibraryTest {
 		assertFalse(new File(root, "Sunset/lib/glow/rain.glsl").exists());
 		assertTrue(load(manifest).text().toString()
 				.contains("\"mira/glow@3\""));
+	}
+
+	// The tap compares again, and has to have the base then too.
+	@Test
+	public void theUsersLineStaysInAPublishedOne() throws Exception {
+		String old = "float a;\n\n\n\nfloat b;\n";
+		disk.write(file.toString(), old.replace("float a", "float mine"));
+		publish("mira/glow", 5, "glow.glsl", old.replace("float b", "float c"));
+		// The fake hands out an old version only of one that is half.
+		half = true;
+		LibraryAdding.Source base =
+				published("mira/glow", 3, "glow.glsl", old).source();
+		half = false;
+		site = new PublishedLibrary(site.library(), site.source(), null, base);
+		update();
+		assertEquals(LibraryUpdate.State.MERGED,
+				compared.take().files().get("glow.glsl"));
+		chosen.apply(compared.take(), false);
+		run();
+		assertEquals("float mine;\n\n\n\nfloat c;\n",
+				disk.stored(file.toString()));
+	}
+
+	// The manifest names a library of somebody else by the time the site
+	// answers.
+	@Test
+	public void anAnswerForAnotherLibraryChangesNothing() throws Exception {
+		publish("mira/glow", 5, "glow.glsl", OLD);
+		updating.compare("key", copy, asker);
+		run(true);
+		String other = MANIFEST.replace("../glow", "zoe/glow@3");
+		disk.write(manifest.toString(), other);
+		waits.run();
+		run();
+		assertEquals(List.of("cannot compare glow"), told);
+		assertEquals(other, disk.stored(manifest.toString()));
 	}
 
 	@Test

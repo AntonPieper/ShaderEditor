@@ -88,13 +88,14 @@ public final class BundledVersions {
 		return SHIPPED.get(name)[version - 1].split(" ");
 	}
 
-	/** Whether version, from 1, of name has had these bytes at path. */
+	/** Whether version, from 1, of name has had this text at path. */
 	static boolean shipped(String name, int version, String path,
 			byte[] content) {
 		String[] versions = SHIPPED.get(name);
 		return versions != null && version > 0 &&
 				version <= versions.length &&
-				versions[version - 1].contains(hash(path, content));
+				versions[version - 1].contains(hash(path,
+						LineMerge.plain(content)));
 	}
 
 	/**

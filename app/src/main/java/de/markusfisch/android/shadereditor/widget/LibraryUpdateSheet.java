@@ -86,6 +86,11 @@ public final class LibraryUpdateSheet {
 					: context.getString(R.string.library_versions, author,
 							LibraryAdding.version(compared.was()),
 							LibraryAdding.version(published)));
+			if (compared.unknown()) {
+				from.append("\n" + context.getString(
+						R.string.library_base_unknown,
+						LibraryAdding.version(compared.was())));
+			}
 			// What a user of drag@1 need not write any more.
 			if ("shadereditor/drag@2".equals(published) &&
 					LibraryAdding.version(compared.was()) < 2) {
@@ -99,14 +104,14 @@ public final class LibraryUpdateSheet {
 		}
 		view.findViewById(R.id.library_cut).setVisibility(compared.cut()
 				? View.VISIBLE : View.GONE);
-		// Nothing of a library the app brings is lost where the user changed
-		// nothing. Worked out anew when the sheet comes back, but for what
-		// the person set: the tag says they did.
+		// Nothing is lost where the user changed nothing. Worked out anew when
+		// the sheet comes back, but for what the person set: the tag says they
+		// did.
 		String was = compared.was();
 		MaterialCheckBox keep = view.findViewById(R.id.library_keep);
 		keep.setSaveEnabled(false);
 		keep.setOnClickListener(v -> v.setTag(true));
-		keep.setChecked(was == null || !LibraryAdding.isBundled(was) ||
+		keep.setChecked(was == null || compared.unknown() ||
 				!compared.yours().isEmpty());
 		BottomSheetDialog dialog = LibrarySheet.dialog(context, view, title);
 		view.findViewById(R.id.library_apply).setOnClickListener(v -> {

@@ -309,13 +309,16 @@ final class UpdatingLibrary {
 				loading[0].run();
 			}
 		});
-		compare(key, copy, library, null, wanted, loading, asker);
+		compare(key, copy, library, null, null, null, wanted, loading, asker);
 	}
 
-	// source: the published library as the site has it, else null.
+	// source: the published library as the site has it, else null; base: the
+	// version the copy is of, as the site has it, else null; asked: what the
+	// manifest said when they were asked for.
 	private void compare(@NonNull String key, @NonNull ProjectPath copy,
 			@Nullable ProjectPath library,
 			@Nullable LibraryAdding.Source source,
+			@Nullable LibraryAdding.Source base, @Nullable String asked,
 			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
 			@NonNull Asker asker) {
 		projects.look(key, (project, problem) -> {
@@ -326,8 +329,8 @@ final class UpdatingLibrary {
 			}
 			read(project, copy, copy, (texts, changed) -> {
 				if (changed == null) {
-					compare(key, project, texts, copy, library, source, wanted,
-							loading, asker);
+					compare(key, project, texts, copy, library, source, base,
+							asked, wanted, loading, asker);
 					return;
 				}
 				busy &= !wanted.get();
@@ -365,13 +368,14 @@ final class UpdatingLibrary {
 	private LibraryUpdate.Compared compared(@NonNull ProjectStore store,
 			@NonNull OpenProject.FolderTexts texts, @NonNull ProjectPath copy,
 			@Nullable ProjectPath library,
-			@Nullable LibraryAdding.Source source)
+			@Nullable LibraryAdding.Source source,
+			@Nullable LibraryAdding.Source base, @Nullable String asked)
 			throws LibraryAdding.Refused, LibraryUpdate.Gone,
 			LibraryUpdate.Published {
 		long now = System.currentTimeMillis();
 		return source != null ? LibraryUpdate.comparePublished(store, texts,
-				copy, source, earlier, now, old) : LibraryUpdate.compare(store,
-				texts, copy, library, now, old);
+				copy, asked, source, base, earlier, now, old)
+				: LibraryUpdate.compare(store, texts, copy, library, now, old);
 	}
 
 	// Ask the site for what published names; no more than its version comes
@@ -393,7 +397,7 @@ final class UpdatingLibrary {
 				return;
 			}
 			compare(key, copy, null, LibraryAdding.Source.bundled(bundled,
-					library), wanted, loading, asker);
+					library), null, published.value, wanted, loading, asker);
 			return;
 		}
 		if (community == null) {
@@ -403,8 +407,8 @@ final class UpdatingLibrary {
 		}
 		int version = LibraryAdding.version(published.value);
 		loading[0] = community.fetch(published.id(),
-				published.cut || asker.isHalf() ? 0 : version,
-				(found, failure) -> {
+				published.cut || asker.isHalf() ? 0 : version, published.base,
+				published.to, (found, failure) -> {
 			if (!wanted.get()) {
 				return;
 			}
@@ -413,8 +417,8 @@ final class UpdatingLibrary {
 					published.id().indexOf('/') + 1);
 			if (now != null && now.equals(was) && found.source() != null &&
 					found.library().version() >= version) {
-				compare(key, copy, null, found.source(), wanted, loading,
-						asker);
+				compare(key, copy, null, found.source(), found.base(),
+						published.value, wanted, loading, asker);
 				return;
 			}
 			busy = false;
@@ -444,6 +448,7 @@ final class UpdatingLibrary {
 			@NonNull OpenProject.FolderTexts texts, @NonNull ProjectPath copy,
 			@Nullable ProjectPath library,
 			@Nullable LibraryAdding.Source source,
+			@Nullable LibraryAdding.Source base, @Nullable String asked,
 			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
 			@NonNull Asker asker) {
 		if (!wanted.get()) {
@@ -455,7 +460,8 @@ final class UpdatingLibrary {
 		LibraryUpdate.Published[] published = {null};
 		host.change(key, store -> {
 			try {
-				compared[0] = compared(store, texts, copy, library, source);
+				compared[0] = compared(store, texts, copy, library, source,
+						base, asked);
 				String no = compared[0].take().refused();
 				return source != null && no != null ? refused(no)
 						: new ProjectStore.Done(null);
@@ -696,7 +702,8 @@ final class UpdatingLibrary {
 		host.change(key, store -> {
 			try {
 				side[0] = compared.again(shown, compared(store, texts,
-						compared.copy(), compared.library(), source));
+						compared.copy(), compared.library(), source,
+						compared.base(), compared.was()));
 				applied[0] = LibraryUpdate.apply(store, side[0], keep);
 				return new ProjectStore.Done(null);
 			} catch (LibraryUpdate.Half e) {

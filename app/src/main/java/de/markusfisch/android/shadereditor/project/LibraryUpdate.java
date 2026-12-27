@@ -35,6 +35,8 @@ public final class LibraryUpdate {
 	// Of a merge a line more has the version it is from and the one it goes
 	// to, then each file has one, see LibraryThreeWay.Made; an empty copy has
 	// none of these. END is the last; it stays until the manifest is stored.
+	// Where a published one is replaced, as its base is unknown, a line end is
+	// all that follows.
 	private static final String UPDATING = ".updating";
 	private static final String END = "end";
 
@@ -105,7 +107,8 @@ public final class LibraryUpdate {
 
 		// Whether both do the same to the same files.
 		private boolean is(Side other) {
-			if (!files.equals(other.files) || !names.equals(other.names) ||
+			if (!files.equals(other.files) ||
+					!Objects.equals(lost, other.lost) || !names.equals(other.names) ||
 					!written.keySet().equals(other.written.keySet()) ||
 					!old.keySet().equals(other.old.keySet())) {
 				return false;
@@ -130,10 +133,14 @@ public final class LibraryUpdate {
 	 * take puts the library's files into the copy, put the copy's there. Of
 	 * a published library, published is what the manifest says of it once
 	 * it is taken, else null, was what it says now, and nothing is put.
+	 * base is what the site has of the version the copy is of, else null;
+	 * unknown: what the user changed cannot be told, as the site has that no
+	 * more, or the files are of several versions.
 	 */
 	public record Compared(ProjectPath copy, ProjectPath library,
 			ProjectPath manifest, Side take, Side put, String was,
-			String published, Set<String> yours) {
+			String published, Set<String> yours, LibraryAdding.Source base,
+			boolean unknown) {
 		public boolean same() {
 			return take.refused() == null && put.refused() == null &&
 					!take.changes() && !put.changes();
@@ -156,7 +163,7 @@ public final class LibraryUpdate {
 					: put.looked(folder, files, builtins, wanted, Set.of());
 			return given == null || given.calls() == null ? null
 					: new Compared(copy, library, manifest, taken, given, was,
-							published, yours);
+							published, yours, base, unknown);
 		}
 
 		/**
@@ -214,11 +221,17 @@ public final class LibraryUpdate {
 		public final String value;
 		/** Whether an update of it, or its undo, was cut off halfway. */
 		public final boolean cut;
+		/** The version the copy is of, the base of a merge, or 0 for none. */
+		public final int base;
+		/** The version an update that was cut off was going to, or 0. */
+		public final int to;
 
-		Published(String value, boolean cut) {
+		Published(String value, boolean cut, int base, int to) {
 			super(value);
 			this.value = value;
 			this.cut = cut;
+			this.base = base;
+			this.to = to;
 		}
 
 		public String id() {
@@ -287,7 +300,13 @@ public final class LibraryUpdate {
 			String text = text(files, manifest);
 			String published = published(text, copy.getFileName());
 			if (published != null) {
-				throw new Published(published, marked(stored, copy) != null);
+				String mark = marked(stored, copy);
+				Merging merging = Merging.read(mark, published);
+				throw new Published(published, mark != null,
+						merging.all() || merging.mixed() ? 0
+								: LibraryAdding.version(merging.of()),
+						merging.to() != null
+								? LibraryAdding.version(merging.to()) : 0);
 			}
 			String value = origin(text, copy.getFileName());
 			if (value == null) {
@@ -315,9 +334,9 @@ public final class LibraryUpdate {
 		LibraryAdding.entry(name, whole.keySet());
 		Compared compared = new Compared(copy, library, manifest,
 				take(stored, folder, source, manifest, whole, mine, its, 0,
-						null, Map.of(), "", old, false),
+						null, Map.of(), null, old, false),
 				put(stored, source, whole, mine, its, old), null, null,
-				Set.of());
+				Set.of(), null, false);
 		if (compared.same()) {
 			unmark(stored, copy);
 			unmark(stored, library);
@@ -327,16 +346,20 @@ public final class LibraryUpdate {
 
 	/**
 	 * Compare the copy with library, the published one it is a copy of, as
-	 * the site has it now. What is put into its place is that alone.
+	 * the site has it now. What is put into its place is that alone. came is
+	 * the version the copy is of as the site has it, of one the app does not
+	 * bring, or null where it has it no more. asked is what the manifest said
+	 * of the copy when the two were asked for.
 	 */
 	public static Compared comparePublished(ProjectStore stored,
-			OpenProject.FolderTexts folder, ProjectPath copy,
-			LibraryAdding.Source library, ProjectStore earlier, long now,
-			String old) throws LibraryAdding.Refused {
+			OpenProject.FolderTexts folder, ProjectPath copy, String asked,
+			LibraryAdding.Source library, LibraryAdding.Source came,
+			ProjectStore earlier, long now, String old)
+			throws LibraryAdding.Refused {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
 		String was = published(text(files, manifest), copy.getFileName());
-		if (was == null) {
+		if (was == null || !was.equals(asked)) {
 			throw changed(manifest);
 		}
 		Map<String, byte[]> whole = LibraryAdding.files(library,
@@ -345,53 +368,77 @@ public final class LibraryUpdate {
 		ProjectPath from = ProjectPath.of(library.value());
 		Folder mine = folder(stored, source(files, copy, copy.getFileName()),
 				now);
-		// What the app brought before is the base of a merge. An empty copy
+		// The version the copy is of is the base of a merge. An empty copy
 		// takes all.
+		boolean bundled = LibraryAdding.isBundled(was);
 		Map<String, byte[]> base = null;
 		Map<String, LibraryThreeWay.Made> made = Map.of();
 		String of = was;
-		if (LibraryAdding.isBundled(was) && !mine.files().isEmpty()) {
-			String mark = marked(stored, copy);
-			String[] lines = (mark != null ? mark : "").split("\n", -1);
-			String to = " " + library.value();
-			boolean ended = lines.length > 1 &&
-					lines[lines.length - 1].equals(END);
-			boolean all = false;
-			if (ended && lines[0].equals(was)) {
+		// Whether what the user changed cannot be told.
+		boolean unknown = false;
+		if (!mine.files().isEmpty()) {
+			Merging merging = Merging.read(marked(stored, copy), was);
+			// Cut off on the way to a version that does not come now.
+			boolean elsewhere = merging.to() != null && LibraryAdding.version(
+					merging.to()) != LibraryAdding.version(library.value());
+			if (!elsewhere) {
+				of = merging.of();
+				made = merging.made();
+			}
+			if (merging.done()) {
 				// All was done, but for the mark.
 				unmark(stored, copy);
-			} else if (ended && lines.length == 2) {
-				// An empty copy that was cut off is still one that takes all.
-				all = true;
-				of = library.value();
-			} else if (ended && lines[1].endsWith(to) &&
-					(lines[1].equals(was + to) || was.equals(library.value()))) {
-				// The manifest may say the new version where an Undo was cut off.
-				of = lines[1].substring(0, lines[1].length() - to.length());
-				made = new HashMap<>();
-				for (int i = 2; i < lines.length - 1; ++i) {
-					String[] parts = lines[i].split(" ", 4);
-					made.put(parts[3], new LibraryThreeWay.Made(parts[0],
-							Integer.parseInt(parts[1]), parts[2]));
-				}
 			}
-			base = all ? null : BundledVersions.base(library.name(),
-					LibraryAdding.version(of), whole, earlier);
+			if (merging.all()) {
+				// An empty copy that was cut off is still one that takes all.
+				of = library.value();
+			} else if (bundled) {
+				base = BundledVersions.base(library.name(),
+						LibraryAdding.version(of), whole, earlier);
+			} else {
+				// Of such a cut, what the files are of is not known.
+				if (!elsewhere && !merging.mixed() && came != null && LibraryAdding.version(
+						came.value()) == LibraryAdding.version(of)) {
+					base = LibraryAdding.files(came, came.folder(), true,
+							limit());
+				}
+				unknown = base == null;
+			}
 		}
 		int version = LibraryAdding.version(of);
+		// No version of a published library has the hashes of the app's.
 		Side take = take(stored, folder, library, manifest, whole,
-				new Folder(from, whole, ProjectStore.UNKNOWN), mine, version,
-				base, made, LibraryAdding.isBundled(was)
-						? of + " " + library.value() : "", old,
+				new Folder(from, whole, ProjectStore.UNKNOWN), mine,
+				bundled ? version : 0, base, made, base != null
+						? of + " " + library.value() : unknown ? "" : END, old,
 				was.equals(library.value()));
 		Compared compared = new Compared(copy, from, manifest, take,
 				new Side(copy, null), was, library.value(),
-				LibraryAdding.isBundled(was)
-						? yours(take, copy, library.name(), version) : Set.of());
+				bundled ? yours(take, copy, library.name(), version)
+						: unknown ? Set.of()
+						: yours(take, copy, base != null ? base : whole),
+				came, unknown);
 		if (compared.same() && was.equals(library.value())) {
 			unmark(stored, copy);
 		}
 		return compared;
+	}
+
+	// The files of copy that are not those of base: what its user wrote.
+	private static Set<String> yours(Side take, ProjectPath copy,
+			Map<String, byte[]> base) {
+		Set<String> yours = new HashSet<>();
+		for (Map.Entry<ProjectPath, Old> file : take.old().entrySet()) {
+			String path = file.getKey().toString()
+					.substring(copy.toString().length() + 1);
+			byte[] was = base.get(path);
+			byte[] is = file.getValue().text();
+			if (was == null || !LineMerge.same(sent(file.getKey(), was),
+					sent(file.getKey(), is))) {
+				yours.add(path);
+			}
+		}
+		return yours;
 	}
 
 	// The files of copy that are none that version of the library name has had:
@@ -423,6 +470,43 @@ public final class LibraryUpdate {
 	private static String marked(ProjectStore files, ProjectPath folder) {
 		return files.read(mark(folder)) instanceof ProjectFiles.Content content
 				? String.valueOf(SourceText.decode(content.bytes())) : null;
+	}
+
+	// What the mark of a merge says of the copy, of which the manifest says
+	// was: of is the version the files are of, to where they were going, or
+	// null; all: an empty copy that takes all; done: nothing is left to do;
+	// mixed: it was being replaced, so its files are of several versions.
+	private record Merging(String of, String to, boolean all, boolean done,
+			boolean mixed, Map<String, LibraryThreeWay.Made> made) {
+		static Merging read(String mark, String was) {
+			String[] lines = (mark != null ? mark : "").split("\n", -1);
+			boolean ended = lines.length > 1 &&
+					lines[lines.length - 1].equals(END);
+			// An app of before there was a merge wrote no line end.
+			boolean replaced = mark != null && (lines.length == 1 ||
+					lines.length == 2 && lines[1].isEmpty());
+			if ((ended || replaced && lines.length == 2) &&
+					lines[0].equals(was)) {
+				return new Merging(was, null, false, true, false, Map.of());
+			} else if (replaced) {
+				return new Merging(was, null, false, false, true, Map.of());
+			} else if (ended && lines.length == 2) {
+				return new Merging(was, null, true, false, false, Map.of());
+			}
+			String[] line = ended ? lines[1].split(" ") : new String[0];
+			// The manifest may say the new version where an Undo was cut off.
+			if (line.length != 2 || !(line[0].equals(was) ||
+					line[1].equals(was))) {
+				return new Merging(was, null, false, false, false, Map.of());
+			}
+			Map<String, LibraryThreeWay.Made> made = new HashMap<>();
+			for (int i = 2; i < lines.length - 1; ++i) {
+				String[] parts = lines[i].split(" ", 4);
+				made.put(parts[3], new LibraryThreeWay.Made(parts[0],
+						Integer.parseInt(parts[1]), parts[2]));
+			}
+			return new Merging(line[0], line[1], false, false, false, made);
+		}
 	}
 
 	private static void unmark(ProjectStore files, ProjectPath folder) {
@@ -479,8 +563,8 @@ public final class LibraryUpdate {
 	}
 
 	// mine is the library, its the copy; base: what both come from, of
-	// version, or null; made: see LibraryThreeWay, note: the first line of the
-	// mark's; says: the manifest names the version that comes already.
+	// version, or null; made: see LibraryThreeWay, note: the second line of the
+	// mark, or null; says: the manifest names the version that comes already.
 	private static Side take(ProjectStore stored,
 			OpenProject.FolderTexts folder, LibraryAdding.Source source,
 			ProjectPath manifest, Map<String, byte[]> whole, Folder mine,
@@ -558,13 +642,13 @@ public final class LibraryUpdate {
 				}
 				for (Map.Entry<String, byte[]> file : all.entrySet()) {
 					byte[] is = its.files().get(file.getKey());
-					String before = is != null ? BundledVersions.hash(
+					String before = is != null ? LibraryThreeWay.hash(
 							file.getKey(), is) : "-";
 					LibraryThreeWay.Made one = made.get(file.getKey());
 					if (one != null && is != null && one.isPart(is, before)) {
 						before = one.before();
 					}
-					noted.append("\n").append(BundledVersions.hash(
+					noted.append("\n").append(LibraryThreeWay.hash(
 							file.getKey(), file.getValue())).append(" ")
 							.append(file.getValue().length).append(" ")
 							.append(before).append(" ").append(file.getKey());
@@ -572,9 +656,8 @@ public final class LibraryUpdate {
 				noted.append("\n").append(END);
 			} else {
 				lost = null;
-				if (!note.isEmpty()) {
-					// An empty copy takes all.
-					noted.append("\n").append(END);
+				if (note != null) {
+					noted.append("\n").append(note);
 				}
 			}
 			return side(stored, its, mine, written, needed, older, names,
@@ -652,6 +735,8 @@ public final class LibraryUpdate {
 				taken.add(entry.name());
 			}
 		}
+		// Those that come along lie beside it too.
+		taken.addAll(needed);
 		String mark = marked(stored, target.at());
 		mark = mark != null ? mark.split("\n", -1)[0] : null;
 		return new Side(target.at(), from.at(), null, from.changed(), files,

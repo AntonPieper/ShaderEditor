@@ -110,9 +110,13 @@ public class LibraryBundledUpdateTest {
 	private LibraryUpdate.Compared compare(OpenProject.FolderTexts texts,
 			ProjectPath copy) throws Exception {
 		return LibraryUpdate.comparePublished(files(), texts, copy,
+				LibraryUpdate.published(SourceText.decode(
+						((ProjectFiles.Content) texts.files().read(
+								LibraryUpdate.manifestOf(copy))).bytes()),
+						copy.getFileName()),
 				LibraryAdding.Source.bundled(new DirectoryProjectFiles(
 						new File(assets(), "libraries")), copy.getFileName()),
-				new DirectoryProjectFiles(new File(assets(), "library-old")),
+				null, new DirectoryProjectFiles(new File(assets(), "library-old")),
 				NOW, "%s old");
 	}
 
@@ -334,5 +338,12 @@ public class LibraryBundledUpdateTest {
 			}
 			assertEquals("after " + n, end, copies());
 		}
+	}
+
+	@Test
+	public void lineEndsOfGitAreNoChangeOfTheUsers() throws Exception {
+		open();
+		put("drag.glsl", old("drag.glsl").replace("\n", "\r\n"));
+		assertEquals(Set.of(), compare().yours());
 	}
 }

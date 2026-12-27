@@ -64,22 +64,22 @@ final class LibraryThreeWay {
 			byte[] comes = theirs.get(file);
 			// A text the version has had is not the user's, nor is an empty one.
 			byte[] held = is != null && was != null && (is.length == 0 ||
+					LineMerge.same(is, was) ||
 					BundledVersions.shipped(name, version, file, is)) ? was : is;
 			byte[] result;
 			Made done = made.get(file);
 			String hash = done != null && is != null
-					? BundledVersions.hash(file, is) : "";
+					? hash(file, is) : "";
 			if (done != null && hash.equals(done.result())) {
 				result = is;
-				if (!Arrays.equals(is, comes)) {
+				if (!LineMerge.same(is, comes)) {
 					plan.told.put(file, LibraryUpdate.State.KEPT);
 				}
 			} else if (done != null && is != null &&
 					done.isPart(is, hash)) {
 				result = comes;
 				if (comes == null || !LibraryUpdate.begins(comes, is) ||
-						!done.result().equals(BundledVersions.hash(file,
-								comes))) {
+						!done.result().equals(hash(file, comes))) {
 					plan.lost.add(file);
 				}
 			} else if (was == null && comes == null &&
@@ -89,7 +89,9 @@ final class LibraryThreeWay {
 				plan.lost.add(file);
 			} else if (is == null && (done != null || hasTwin(file, mine))) {
 				result = comes;
-			} else if (Arrays.equals(is, comes) || Arrays.equals(held, was)) {
+			} else if (LineMerge.same(is, comes)) {
+				result = is;
+			} else if (Arrays.equals(held, was)) {
 				result = comes;
 			} else if (Arrays.equals(comes, was)) {
 				result = is;
@@ -98,7 +100,13 @@ final class LibraryThreeWay {
 				}
 			} else {
 				byte[] merged = is != null && was != null && comes != null
-						? LineMerge.merge(was, is, comes) : null;
+						? LineMerge.merge(LineMerge.plain(was),
+								LineMerge.plain(is), LineMerge.plain(comes))
+						: null;
+				if (merged != null) {
+					merged = LineMerge.same(merged, is) ? is
+							: LineMerge.ended(merged, comes);
+				}
 				result = merged != null ? merged : comes;
 				if (merged != null) {
 					plan.told.put(file, Arrays.equals(merged, is)
@@ -113,6 +121,11 @@ final class LibraryThreeWay {
 			}
 		}
 		return plan;
+	}
+
+	/** What a mark says of a file: the same whatever its line ends are. */
+	static String hash(String file, byte[] content) {
+		return BundledVersions.hash(file, LineMerge.plain(content));
 	}
 
 	// Whether the name of one of files is file but for its case.

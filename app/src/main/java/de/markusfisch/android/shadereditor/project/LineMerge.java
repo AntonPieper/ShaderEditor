@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +74,33 @@ final class LineMerge {
 		}
 		append(merged, was, done, was.size());
 		return merged.toString().getBytes(StandardCharsets.ISO_8859_1);
+	}
+
+	/**
+	 * A text as the editor has it, with neither its line ends nor a byte
+	 * order mark; any other file as it is.
+	 */
+	static byte[] plain(byte[] file) {
+		return file == null || !isText(file) ? file
+				: SourceText.decode(file).getBytes(StandardCharsets.UTF_8);
+	}
+
+	/** Whether two files say the same, whatever their line ends are. */
+	static boolean same(byte[] one, byte[] other) {
+		return Arrays.equals(one, other) ||
+				Arrays.equals(plain(one), plain(other));
+	}
+
+	/** The plain text with line ends as the first of as is. */
+	static byte[] ended(byte[] plain, byte[] as) {
+		int end = 0;
+		while (end < as.length && as[end] != '\n') {
+			++end;
+		}
+		return end == 0 || end == as.length || as[end - 1] != '\r' ? plain
+				: new String(plain, StandardCharsets.UTF_8)
+						.replace("\n", "\r\n")
+						.getBytes(StandardCharsets.UTF_8);
 	}
 
 	private static boolean isText(byte[] bytes) {
