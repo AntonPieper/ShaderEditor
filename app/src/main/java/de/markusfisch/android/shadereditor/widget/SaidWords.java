@@ -609,6 +609,16 @@ public final class SaidWords {
 			case COLOUR_FORM -> R.string.said_colour_form;
 			case NO_NUMBER -> R.string.said_no_number;
 			case COLOUR_PART -> R.string.said_colour_part;
+			case MANIFEST_COLON -> R.string.said_manifest_colon;
+			case MANIFEST_COMMA -> R.string.said_manifest_comma;
+			case MANIFEST_QUOTED -> R.string.said_manifest_quoted;
+			case MANIFEST_OPEN_STRING -> R.string.said_manifest_open_string;
+			case MANIFEST_NOT_OBJECT -> R.string.said_manifest_not_object;
+			case MANIFEST_VALUE -> R.string.said_manifest_value;
+			case MANIFEST_AFTER -> R.string.said_manifest_after;
+			case MANIFEST_KEY -> R.string.said_manifest_key;
+			case MANIFEST_ENTRY -> R.string.said_manifest_entry;
+			case MANIFEST_LIBRARY -> R.string.said_manifest_library;
 			case REASON -> R.string.said_reason;
 		};
 	}

@@ -1910,6 +1910,16 @@
 	<string name="said_colour_form">Значення кольору це vec3(r, g, b) або vec3(v) зі звичайних чисел, наприклад vec3(0.5, 0.6, 0.8), а не \'%1$s\'</string>
 	<string name="said_no_number">\'%1$s\' не число, напишіть звичайне число, наприклад 0.5</string>
 	<string name="said_colour_part">Компонента кольору від 0 до 1, а не %1$s</string>
+	<string name="said_manifest_colon">Після ключа очікується \':\'</string>
+	<string name="said_manifest_comma">Очікується \',\' або \'}\'</string>
+	<string name="said_manifest_quoted">Очікується рядок у подвійних лапках</string>
+	<string name="said_manifest_open_string">Рядок не закрито</string>
+	<string name="said_manifest_not_object">Маніфест має бути об’єктом JSON</string>
+	<string name="said_manifest_value">Значення мають бути рядками або числами</string>
+	<string name="said_manifest_after">Після об’єкта JSON є зайвий текст</string>
+	<string name="said_manifest_key">Невідомий ключ \"%1$s\"</string>
+	<string name="said_manifest_entry">\"entry\" має бути рядком, а знайдено %1$s</string>
+	<string name="said_manifest_library">Бібліотека \"%1$s\": вкажіть її як автор/назва@версія або шляхом, що починається з ../</string>
 	<string name="describe">Описати</string>
 	<string name="description_change">Змінити опис</string>
 	<string name="description_hint">Що робить цей шейдер?</string>

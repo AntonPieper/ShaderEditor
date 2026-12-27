@@ -1835,6 +1835,16 @@
 	<string name="said_colour_form">The value of a colour is vec3(r, g, b) or vec3(v) of plain numbers, such as vec3(0.5, 0.6, 0.8), not \'%1$s\'</string>
 	<string name="said_no_number">\'%1$s\' is no number, write a plain number such as 0.5</string>
 	<string name="said_colour_part">A part of a colour is 0 to 1, not %1$s</string>
+	<string name="said_manifest_colon">Expected \':\' after key</string>
+	<string name="said_manifest_comma">Expected \',\' or \'}\'</string>
+	<string name="said_manifest_quoted">Expected a string in double quotes</string>
+	<string name="said_manifest_open_string">Unterminated string</string>
+	<string name="said_manifest_not_object">The manifest must be a JSON object</string>
+	<string name="said_manifest_value">Values must be strings or numbers</string>
+	<string name="said_manifest_after">Unexpected text after the JSON object</string>
+	<string name="said_manifest_key">Unknown key \"%1$s\"</string>
+	<string name="said_manifest_entry">\"entry\" must be a string, found %1$s</string>
+	<string name="said_manifest_library">Library \"%1$s\": name it author/name@version or by a path that begins with ../</string>
 	<string name="said_reason" translatable="false">%1$s</string>
 	<string name="describe">Describe</string>
 	<string name="description_change">Change the description</string>

@@ -1780,6 +1780,16 @@
 	<string name="said_colour_form">颜色值应是由普通数字构成的 vec3(r, g, b) 或 vec3(v)，如 vec3(0.5, 0.6, 0.8)，而不是 \'%1$s\'</string>
 	<string name="said_no_number">\'%1$s\' 不是数字，请写普通数字，如 0.5</string>
 	<string name="said_colour_part">颜色分量为 0 到 1，而不是 %1$s</string>
+	<string name="said_manifest_colon">键后应有 \':\'</string>
+	<string name="said_manifest_comma">应有 \',\' 或 \'}\'</string>
+	<string name="said_manifest_quoted">应有双引号括起的字符串</string>
+	<string name="said_manifest_open_string">字符串未结束</string>
+	<string name="said_manifest_not_object">清单必须是一个 JSON 对象</string>
+	<string name="said_manifest_value">值必须是字符串或数字</string>
+	<string name="said_manifest_after">JSON 对象之后还有多余的文本</string>
+	<string name="said_manifest_key">未知的键 \"%1$s\"</string>
+	<string name="said_manifest_entry">\"entry\" 必须是字符串，实际是 %1$s</string>
+	<string name="said_manifest_library">库 \"%1$s\"：请写成 作者/名称@版本，或写成以 ../ 开头的路径</string>
 	<string name="describe">添加说明</string>
 	<string name="description_change">修改说明</string>
 	<string name="description_hint">这个着色器做什么？</string>

@@ -1003,6 +1003,16 @@ public record Said(Kind kind, List<Object> values) {
 				"plain numbers, such as vec3(0.5, 0.6, 0.8), not '%1$s'"),
 		NO_NUMBER("'%1$s' is no number, write a plain number such as 0.5"),
 		COLOUR_PART("A part of a colour is 0 to 1, not %1$s"),
+		MANIFEST_COLON("Expected ':' after key"),
+		MANIFEST_COMMA("Expected ',' or '}'"),
+		MANIFEST_QUOTED("Expected a string in double quotes"),
+		MANIFEST_OPEN_STRING("Unterminated string"),
+		MANIFEST_NOT_OBJECT("The manifest must be a JSON object"),
+		MANIFEST_VALUE("Values must be strings or numbers"),
+		MANIFEST_AFTER("Unexpected text after the JSON object"),
+		MANIFEST_KEY("Unknown key \"%1$s\""),
+		MANIFEST_ENTRY("\"entry\" must be a string, found %1$s"),
+		MANIFEST_LIBRARY("Library \"%1$s\": name it author/name@version or by a path that begins with ../"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
