@@ -68,6 +68,8 @@ final class FileRecord {
 	// the user's consent make it the base.
 	FileTexts.Found found = FileTexts.Found.SAME;
 	String seen;
+	// Whether Git has a merge of it open, as last seen.
+	boolean merging;
 	// Callers about to be told that the document is there.
 	int awaited;
 	OpenProject.Runs runs = OpenProject.Runs.UNKNOWN;
@@ -81,6 +83,12 @@ final class FileRecord {
 	private final List<Runnable> waiting = new ArrayList<>();
 	private Document document;
 	private String base;
+	// Where a merge with the stored text is undone: the base it gave. Until
+	// the user decides anew, the text has none that storage could be at.
+	private String undone;
+	private static final String NO_REVISION = "";
+	// Whether the last step was such a merge.
+	private boolean merged;
 	private Request op;
 	private int tickets;
 	// The user chose to keep the unsaved text over the base.
@@ -423,6 +431,8 @@ final class FileRecord {
 		writes = acked = Math.max(journal, 0);
 		flushed = opened = document.revision();
 		changes = new ArrayList<>();
+		undone = null;
+		merged = StoredMerge.isMade(document.lastChanges());
 		this.replaced.clear();
 		this.replaced.addAll(replaced);
 		return true;
@@ -447,10 +457,12 @@ final class FileRecord {
 	 * is still asked at revision at: as when the user asked for the stored
 	 * text, or when a check started. Unsaved text goes from the screen only
 	 * when its journal, as write held left it, was put aside under number
-	 * aside; -1 for a document without unsaved text.
+	 * aside; -1 for a document without unsaved text. merge, or null, are
+	 * changes that merge its text with text: it is unsaved, on revision.
 	 */
 	boolean adoptStored(Request request, Document asked, int at, Text text,
-			String revision, int aside, int held) {
+			List<Document.Change> merge, String revision, int aside,
+			int held) {
 		if (request != op || document == null || document != asked ||
 				document.revision() != at ||
 				document.isModified() != aside >= 0) {
@@ -468,13 +480,22 @@ final class FileRecord {
 		}
 		Text before = document.text();
 		document.beginBatch();
-		document.replace(0, before.length(), text);
-		document.select(sameLine(before, selection.anchor(), text),
-				sameLine(before, selection.head(), text));
-		document.markSaved(document.state());
+		if (merge != null) {
+			for (Document.Change change : merge) {
+				document.replace(change.start(), change.start() +
+						change.removed().length(), change.inserted());
+			}
+			document.markSaved(-1);
+		} else {
+			document.replace(0, before.length(), text);
+			document.select(sameLine(before, selection.anchor(), text),
+					sameLine(before, selection.head(), text));
+			document.markSaved(document.state());
+		}
 		base = revision;
 		see(FileTexts.Found.SAME, revision);
 		kept = false;
+		undone = null;
 		document.endBatch();
 		return true;
 	}
@@ -512,6 +533,7 @@ final class FileRecord {
 	// save.
 	void consent(String revision) {
 		goOn();
+		undone = null;
 		base = revision;
 		kept = true;
 		// No text the document had is what storage holds there.
@@ -533,6 +555,12 @@ final class FileRecord {
 		base = revision;
 		see(FileTexts.Found.SAME, revision);
 		kept = false;
+		if (undone != null && !NO_REVISION.equals(request.base())) {
+			// Undone while it was written: what is stored now is of the merge.
+			unmerge();
+		} else {
+			undone = null;
+		}
 		// The journal header names the new base.
 		at = -1;
 		if (document != null) {
@@ -542,6 +570,35 @@ final class FileRecord {
 			journal = Journaled.SAVED;
 		}
 		return true;
+	}
+
+	/**
+	 * After each change: Undo of a merge with the stored text leads back to
+	 * where the user had yet to decide, and Redo to the merge, while storage
+	 * is still at what was merged.
+	 */
+	void followMerge() {
+		boolean was = merged;
+		merged = StoredMerge.isMade(document.lastChanges());
+		if (was && StoredMerge.isMade(document.nextChanges())) {
+			unmerge();
+		} else if (merged && !was && undone != null &&
+				undone.equals(seen)) {
+			base = undone;
+			undone = null;
+			see(FileTexts.Found.CHANGED, seen);
+			at = -1;
+		}
+	}
+
+	private void unmerge() {
+		undone = base;
+		base = NO_REVISION;
+		kept = false;
+		// What was found is all the same, but no more what the text is of.
+		see(found, seen);
+		// The journal header names the base.
+		at = -1;
 	}
 
 	void collect(Document.Change change) {

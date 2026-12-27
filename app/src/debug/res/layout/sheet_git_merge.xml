@@ -58,7 +58,7 @@
 					android:drawablePadding="12dp"
 					android:gravity="center_vertical"
 					android:textAppearance="?attr/textAppearanceBodyMedium"
-					app:drawableStartCompat="@drawable/ic_git_phone"
+					app:drawableStartCompat="@drawable/ic_phone"
 					app:drawableTint="?attr/colorOnSurfaceVariant" />
 
 				<TextView

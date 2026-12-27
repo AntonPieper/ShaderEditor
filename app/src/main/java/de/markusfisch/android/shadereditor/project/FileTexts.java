@@ -75,8 +75,12 @@ public final class FileTexts {
 
 	// revision is null when none is known; text only when it changed and
 	// was asked for; equal: storage holds exactly the unsaved text.
+	// merging: Git has a merge of it open.
 	public record Checked(Found found, Text text, String revision,
-			boolean equal) {
+			boolean equal, boolean merging) {
+		Checked(Found found, Text text, String revision, boolean equal) {
+			this(found, text, revision, equal, false);
+		}
 	}
 
 	private final ProjectStore store;
@@ -152,8 +156,10 @@ public final class FileTexts {
 		});
 	}
 
-	// aside: the number the journal was put aside under, else -1.
-	public record Reloaded(Opening opening, int aside) {
+	// aside: the number the journal was put aside under, else -1; merged:
+	// what merges the text with the one stored, null where nothing does.
+	public record Reloaded(Opening opening, int aside,
+			List<Document.Change> merged) {
 	}
 
 	/**
@@ -161,22 +167,30 @@ public final class FileTexts {
 	 * With held at 0 or more, the stored text is to replace unsaved text
 	 * the journal holds at that write: before main is told, that journal is
 	 * put aside, durable, and only if it holds exactly that write. From then
-	 * on the file has no journal, whatever happens to main.
+	 * on the file has no journal, whatever happens to main. mine, or null,
+	 * is that text where the stored one is to be merged with it.
 	 */
 	public void reload(ProjectPath path, int held, boolean expect,
-			String seen, Callback<Reloaded> done) {
+			String seen, Text mine, Callback<Reloaded> done) {
 		run(() -> {
 			Opening opening;
+			List<Document.Change> merged = null;
 			try {
 				opening = read(path, ProjectStore.UNKNOWN, null);
+				if (mine != null && opening instanceof Opened opened &&
+						store.undecided(path) == null) {
+					merged = StoredMerge.changes(mine, opened.text(),
+							opened.revision());
+				}
 			} catch (OutOfMemoryError e) {
 				opening = tooLargeHere(path, null);
 			}
 			Reloaded reloaded = new Reloaded(opening, held >= 0 &&
 					opening instanceof Opened opened && (!expect ||
-					Objects.equals(seen, opened.revision()))
+					Objects.equals(seen, opened.revision())) &&
+					(mine == null || merged != null)
 					? journal.putAside(path, held)
-					: -1);
+					: -1, merged);
 			main.execute(() -> done.done(reloaded));
 		});
 	}
@@ -738,11 +752,13 @@ public final class FileTexts {
 			return decode(content.bytes()) == null
 					? new Checked(Found.NOT_TEXT, null, revision, false)
 					: new Checked(Found.CHANGED, null, revision,
-							holds(content.bytes(), path, mine));
+							holds(content.bytes(), path, mine),
+							store.undecided(path) != null);
 		}
 		Text text = decode(content.bytes());
 		return text != null
-				? new Checked(Found.CHANGED, text, revision, false)
+				? new Checked(Found.CHANGED, text, revision, false,
+						store.undecided(path) != null)
 				: new Checked(Found.NOT_TEXT, null, revision, false);
 	}
 
@@ -803,6 +819,10 @@ public final class FileTexts {
 		}
 		if (written == null) {
 			return new Save(state, null, null);
+		}
+		if (StoredMerge.open(written) != null) {
+			return new Save(state, new OpenProject.Conflict(
+					Said.of(Said.Kind.CONFLICTS_OPEN)), null);
 		}
 		// Not written as another text and then called saved.
 		Said problem = unstorable(written);

@@ -901,6 +901,8 @@
 	<string name="conflict_gone">%s 已刪除</string>
 	<string name="conflict_unreadable">ShaderEditor 無法再讀取 %s</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor 無法再讀取 %s；未儲存的文字保留在此</string>
+	<string name="conflict_merge">合併</string>
+	<string name="conflict_merging">正在合併 %s…</string>
 	<string name="conflict_reload">從檔案重新載入</string>
 	<string name="a11y_reloaded">已重新載入 %1$s</string>
 	<string name="conflict_keep">保留我的修改</string>
@@ -1340,6 +1342,8 @@
 	<string name="said_not_read_says">無法讀取 %1$s：%2$s</string>
 	<string name="said_cannot_be_read">無法讀取它</string>
 	<string name="said_changed_again">檔案又發生了變更</string>
+	<string name="said_conflicts_open">其中有尚未解決的衝突</string>
+	<string name="said_cannot_merge">這兩份文字無法在此合併</string>
 	<string name="said_not_kept_first">無法先保留其未儲存的文字</string>
 	<string name="said_not_recovered">無法復原 %1$s 的未儲存文字：%2$s</string>
 	<string name="said_too_large_for_device">內容對此裝置來說過大</string>
@@ -1797,6 +1801,7 @@
 	<string name="go_back_minutes_ago">%1$d 分鐘前</string>
 	<string name="go_back_yesterday">昨天 %1$s</string>
 	<string name="merge_yours">你的</string>
+	<string name="merge_file">檔案</string>
 	<string name="merge_next_conflict">下一處衝突</string>
 	<string name="merge_previous_conflict">上一處衝突</string>
 	<string name="merge_conflict_of">衝突 %1$d / %2$d</string>

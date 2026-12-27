@@ -177,6 +177,8 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_READ_SAYS("Could not read %1$s: %2$s"),
 		CANNOT_BE_READ("it cannot be read"),
 		CHANGED_AGAIN("the file changed again"),
+		CONFLICTS_OPEN("it has conflicts that are not decided"),
+		CANNOT_MERGE("the two texts cannot be merged here"),
 		NOT_KEPT_FIRST("its unsaved text cannot be kept first"),
 		// Why a journal was not read: the path, and a Said.
 		NOT_RECOVERED("the unsaved text of %1$s cannot be recovered: %2$s"),

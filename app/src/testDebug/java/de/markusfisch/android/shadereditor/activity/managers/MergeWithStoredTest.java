@@ -1,0 +1,216 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.view.View;
+import android.widget.TextView;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35}, qualifiers = "w360dp-h640dp-xhdpi")
+public class MergeWithStoredTest {
+	@Rule
+	public final Screens screens = new Screens();
+
+	private ActivityController<MainActivity> screen;
+	private File stored;
+	private String code;
+	private String mine;
+
+	@Before
+	public void changeBoth() throws IOException {
+		screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		stored = new File(folder, file().getPath().toString());
+		code = document().text().toString();
+		document().replace(0, 0, Text.of("// mine\n"));
+		mine = document().text().toString();
+		write("// theirs\n" + code);
+		look();
+		Screens.until("the bar", () -> shown(R.id.conflict_bar));
+	}
+
+	@Test
+	public void theBarOffersItAndSaveEndsIt() throws IOException {
+		assertTrue(shown(R.id.conflict_merge));
+		assertTrue(shown(R.id.conflict_reload));
+		assertTrue(shown(R.id.conflict_keep));
+		assertFalse(shown(R.id.conflict_copy));
+		merge();
+		assertFalse(shown(R.id.conflict_bar));
+		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
+		assertEquals("Yours", text(R.id.merge_bar_yours));
+		assertEquals("File", text(R.id.merge_bar_theirs));
+		assertEquals("Both", text(R.id.merge_bar_both));
+		// Nothing is written, also not on leaving.
+		file().save(false);
+		settle();
+		assertEquals("// theirs\n" + code, read());
+
+		click(R.id.merge_bar_both);
+		assertEquals("No conflicts left", text(R.id.merge_bar_state));
+		assertEquals("Save", text(R.id.merge_bar_next));
+		assertFalse(shown(R.id.merge_bar_more));
+		click(R.id.merge_bar_next);
+		Screens.until("it is saved", () -> !shown(R.id.merge_bar));
+		assertEquals(mine.replace(code, "// theirs\n" + code), read());
+	}
+
+	@Test
+	public void undoBringsTheBarBack() {
+		merge();
+		document().undo();
+		Screens.until("the bar", () -> shown(R.id.conflict_bar));
+		assertFalse(shown(R.id.merge_bar));
+		assertEquals(mine, document().text().toString());
+		document().redo();
+		Screens.until("the merge", () -> shown(R.id.merge_bar));
+		assertFalse(shown(R.id.conflict_bar));
+	}
+
+	@Test
+	public void whatCannotBeMergedIsToldAndTheBarStays() throws IOException {
+		document().replace(0, 0, Text.of("=======\n"));
+		mine = document().text().toString();
+		click(R.id.conflict_merge);
+		Screens.until("it is told", () -> {
+			TextView told = screen.get().findViewById(
+					com.google.android.material.R.id.snackbar_text);
+			return told != null && told.getText().toString().contains(
+					"cannot be merged here");
+		});
+		assertTrue(shown(R.id.conflict_merge));
+		assertTrue(view(R.id.conflict_merge).isEnabled());
+		assertEquals(mine, document().text().toString());
+	}
+
+	@Test
+	public void aTurnGoesOnWithIt() {
+		merge();
+		screen.recreate();
+		Screens.until("the merge", () -> view(R.id.merge_bar) != null &&
+				shown(R.id.merge_bar));
+		assertTrue(document().text().toString().contains("<<<<<<< yours"));
+	}
+
+	@Test
+	public void changedOnceMoreBothBarsAsk() throws IOException {
+		merge();
+		write("// newer\n" + code);
+		look();
+		Screens.until("the bar", () -> shown(R.id.conflict_bar));
+		assertTrue(shown(R.id.merge_bar));
+		click(R.id.conflict_merge);
+		Screens.until("the newer", () -> document().text().toString()
+				.contains("// newer"));
+		settle();
+		assertFalse(document().text().toString().contains("// theirs"));
+		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
+		click(R.id.merge_bar_theirs);
+		assertEquals("// newer\n" + code, document().text().toString());
+	}
+
+	@Test
+	public void theBarSaysThatALargeOneTakesAWhile() {
+		ProjectFileManager files = files();
+		ReflectionHelpers.setField(files, "merging", file());
+		ReflectionHelpers.callInstanceMethod(files, "showOutside");
+		assertTrue(text(R.id.conflict_text).endsWith("is being merged…"));
+		assertFalse(view(R.id.conflict_merge).isEnabled());
+		assertFalse(view(R.id.conflict_keep).isEnabled());
+		ReflectionHelpers.setField(files, "merging", null);
+		ReflectionHelpers.callInstanceMethod(files, "showOutside");
+		assertTrue(view(R.id.conflict_keep).isEnabled());
+	}
+
+	private void merge() {
+		click(R.id.conflict_merge);
+		Screens.until("the merge", () -> view(R.id.merge_bar) != null &&
+				shown(R.id.merge_bar));
+		settle();
+	}
+
+	// As on coming back to the app.
+	private void look() {
+		boolean[] done = {false};
+		OpenProject project = file().getProject();
+		project.refresh(read -> done[0] = true);
+		Screens.until("storage is looked at", () -> done[0]);
+	}
+
+	private void click(int id) {
+		view(id).performClick();
+		settle();
+	}
+
+	private static void settle() {
+		ShadowLooper.idleMainLooper();
+	}
+
+	private View view(int id) {
+		return screen.get().findViewById(id);
+	}
+
+	private boolean shown(int id) {
+		View view = view(id);
+		return view != null && view.isShown();
+	}
+
+	private String text(int id) {
+		return ((TextView) view(id)).getText().toString();
+	}
+
+	private ProjectFileManager files() {
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "screen"), "files");
+	}
+
+	private ProjectFile file() {
+		return files().file();
+	}
+
+	private Document document() {
+		return code().getDocument();
+	}
+
+	private CodeView code() {
+		return screen.get().findViewById(R.id.code_view);
+	}
+
+	private String read() throws IOException {
+		return new String(Files.readAllBytes(stored.toPath()),
+				StandardCharsets.UTF_8);
+	}
+
+	private void write(String text) throws IOException {
+		Files.write(stored.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+}

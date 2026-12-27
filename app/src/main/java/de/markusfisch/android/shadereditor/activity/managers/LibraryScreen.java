@@ -2421,6 +2421,11 @@ public final class LibraryScreen implements ShaderScreen {
 				describing.keep();
 			}
 
+			@Override
+			public boolean isCodeCovered() {
+				return frame.isCodeCovered();
+			}
+
 			// What the engine said of another shader is not of this one,
 			// which may take seconds to build.
 			@Override

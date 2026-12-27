@@ -208,11 +208,6 @@ public final class Deciding {
 					: yours, theirs);
 			name(R.id.merge_bar_yours, yours);
 			name(R.id.merge_bar_theirs, theirs);
-			if (!shows) {
-				shows = true;
-				document.addListener(listener);
-			}
-			code.setBands(bands);
 			FileMerge.Texts of = merge.texts();
 			if (!of.equals(wordsOf)) {
 				wordsOf = of;
@@ -222,6 +217,12 @@ public final class Deciding {
 			wanted = wordsOf;
 			read = null;
 			shown = Collections.emptyList();
+			// The bands may move the caret, which is heard at once.
+			if (!shows) {
+				shows = true;
+				document.addListener(listener);
+			}
+			code.setBands(bands);
 			show();
 			if (path.equals(coming)) {
 				coming = null;
@@ -384,6 +385,7 @@ public final class Deciding {
 				: activity.getString(R.string.merge_keep, label));
 		place();
 		visible(R.id.merge_bar_up, count > 0);
+		visible(R.id.merge_bar_more, count > 0 || !merge.isAlone());
 		visible(R.id.merge_bar_down, count > 0);
 		// The button pressed may go: a screen reader and keys go on with the
 		// one in its place.
@@ -650,6 +652,9 @@ public final class Deciding {
 			add(menu, activity.getString(R.string.merge_rest,
 							merge.theirs().name()),
 					() -> rest(Conflicts.Side.THEIRS));
+		}
+		if (merge.isAlone()) {
+			return;
 		}
 		Conflicts own = ofMerge();
 		if ((conflicts.count() > 0 || conflicts.left() > -1) &&

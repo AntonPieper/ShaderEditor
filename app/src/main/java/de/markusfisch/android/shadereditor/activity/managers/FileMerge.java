@@ -43,6 +43,14 @@ public interface FileMerge {
 	/** Whether all marks but its own are text. */
 	boolean isSettled();
 
+	/**
+	 * Whether it is the one file of its merge: then only Undo brings its
+	 * conflicts back, and there is no list to show.
+	 */
+	default boolean isAlone() {
+		return false;
+	}
+
 	/** What is behind the last conflict: the next file, or the end. */
 	@NonNull
 	String onwards();

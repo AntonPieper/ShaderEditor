@@ -166,6 +166,8 @@ public final class SaidWords {
 			case NOT_READ_SAYS -> R.string.said_not_read_says;
 			case CANNOT_BE_READ -> R.string.said_cannot_be_read;
 			case CHANGED_AGAIN -> R.string.said_changed_again;
+			case CONFLICTS_OPEN -> R.string.said_conflicts_open;
+			case CANNOT_MERGE -> R.string.said_cannot_merge;
 			case NOT_KEPT_FIRST -> R.string.said_not_kept_first;
 			case NOT_RECOVERED -> R.string.said_not_recovered;
 			case TOO_LARGE_FOR_DEVICE -> R.string.said_too_large_for_device;

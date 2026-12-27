@@ -150,7 +150,7 @@ public final class OpenProject {
 	}
 
 	public enum Choice {
-		RELOAD, KEEP
+		RELOAD, KEEP, MERGE
 	}
 
 	public interface Outcome {
@@ -1355,6 +1355,9 @@ public final class OpenProject {
 			record.whenIdle(() -> save(record, explicit, false, outcome -> {
 				boolean news = record.refuse(outcome instanceof Failed failed
 						? failed.said()
+						: outcome instanceof Conflict open &&
+								record.conflict() == null
+						? open.said()
 						: outcome instanceof Unreadable unread
 								? unread.said() : null);
 				if (outcome != null && (explicit || news)) {
@@ -1505,11 +1508,11 @@ public final class OpenProject {
 	 * is as it was.
 	 */
 	public void reload(ProjectPath path, Callback<Said> done) {
-		reload(path, false, null, done);
+		reload(path, false, null, false, done);
 	}
 
 	private void reload(ProjectPath path, boolean expect, String seen,
-			Callback<Said> done) {
+			boolean merge, Callback<Said> done) {
 		FileRecord record = record(path);
 		if (record.document() == null && record.edited()) {
 			// The user consents to losing the unsaved text as the journal has it:
@@ -1523,7 +1526,7 @@ public final class OpenProject {
 				Document asked = record.document();
 				int at = record.opened();
 				record.whenIdle(() -> reload(record, asked, at, expect,
-						seen, done));
+						seen, merge, done));
 			});
 			return;
 		}
@@ -1532,16 +1535,17 @@ public final class OpenProject {
 		Document asked = record.document();
 		int at = asked != null ? asked.revision() : -1;
 		record.whenIdle(() -> reload(record, asked, at, expect, seen,
-				done));
+				merge, done));
 	}
 
 	/**
 	 * Resolve the conflict of path as the user saw it at revision seen:
-	 * reload the stored text, or keep the unsaved text so the next save
-	 * overwrites that revision. Nothing happens when the file is not in
-	 * conflict at seen anymore, or when what storage holds in its place is
-	 * no text: a picture, or a file too large, is neither reloaded nor
-	 * written over by consent.
+	 * reload the stored text, keep the unsaved text so the next save
+	 * overwrites that revision, or merge both, see {@link StoredMerge}, as
+	 * one change that can be undone like a reload. Nothing happens when the
+	 * file is not in conflict at seen anymore, or when what storage holds in
+	 * its place is no text: a picture, or a file too large, is neither
+	 * reloaded nor written over by consent.
 	 */
 	public void resolve(ProjectPath path, Choice choice, String seen) {
 		resolve(path, choice, seen, problem -> {
@@ -1559,8 +1563,8 @@ public final class OpenProject {
 				!Objects.equals(seen, record.seen)) {
 			done.done(null);
 			return;
-		} else if (choice == Choice.RELOAD) {
-			reload(path, true, seen, done);
+		} else if (choice != Choice.KEEP) {
+			reload(path, true, seen, choice == Choice.MERGE, done);
 			return;
 		}
 		record.consent(seen);
@@ -1634,6 +1638,12 @@ public final class OpenProject {
 			}
 			changed();
 		});
+	}
+
+	/** Whether Git has a merge of path open, as last seen. */
+	public boolean isMerging(ProjectPath path) {
+		FileRecord record = records.get(path);
+		return record != null && record.merging;
 	}
 
 	// While path is in conflict, else null; null too when the file was
@@ -4007,6 +4017,7 @@ public final class OpenProject {
 			public void onUpdate() {
 				if (document.revision() != revision) {
 					revision = document.revision();
+					record.followMerge();
 					++generation;
 					// The file shown asks itself after its analysis.
 					if (!record.path.equals(shown)) {
@@ -4048,6 +4059,7 @@ public final class OpenProject {
 					} else if (save.outcome() instanceof Unreadable damage) {
 						record.unread(damage.said(), damage.damaged());
 					} else if (save.found() != null) {
+						record.merging = save.found().merging();
 						record.observe(request, save.found().found(),
 								save.found().revision());
 					}
@@ -4117,9 +4129,10 @@ public final class OpenProject {
 				record.adoptSaved(request, checked.revision());
 			} else if (checked.text() != null && record.adoptStored(
 					request, request.document(), request.revision(),
-					checked.text(), checked.revision(), -1, -1)) {
+					checked.text(), null, checked.revision(), -1, -1)) {
 				reread.add(path);
 			} else {
+				record.merging = checked.merging();
 				record.observe(request, checked.found(),
 						checked.revision());
 			}
@@ -4140,7 +4153,8 @@ public final class OpenProject {
 	// Only while its document is still asked at revision at; when expect,
 	// only if storage is still at seen.
 	private void reload(FileRecord record, Document asked, int at,
-			boolean expect, String seen, Callback<Said> done) {
+			boolean expect, String seen, boolean merge,
+			Callback<Said> done) {
 		FileRecord.Request request = record.start(FileRecord.Kind.RELOAD);
 		ProjectPath path = record.path;
 		// Unsaved text is held before it is replaced: its journal is written
@@ -4153,7 +4167,9 @@ public final class OpenProject {
 			flush(record);
 		}
 		int held = typed ? record.holding() : -1;
-		texts.reload(path, held, expect, seen, reloaded -> {
+		texts.reload(path, held, expect, seen, merge && typed
+				? document.text()
+				: null, reloaded -> {
 			FileTexts.Opening opening = reloaded.opening();
 			boolean took = false;
 			Said problem = null;
@@ -4168,6 +4184,9 @@ public final class OpenProject {
 				problem = Said.of(Said.Kind.CANNOT_BE_READ);
 			} else if (expect && !Objects.equals(seen, opened.revision())) {
 				problem = Said.of(Said.Kind.CHANGED_AGAIN);
+			} else if (merge && reloaded.merged() == null) {
+				// Typed on meanwhile, it is only asked again.
+				problem = typed ? Said.of(Said.Kind.CANNOT_MERGE) : null;
 			} else if (typed && reloaded.aside() < 0) {
 				problem = Said.of(Said.Kind.NOT_KEPT_FIRST);
 			} else {
@@ -4176,8 +4195,8 @@ public final class OpenProject {
 						!record.edited()
 						? take(record, request, opened)
 						: record.adoptStored(request, asked, at,
-								opened.text(), opened.revision(),
-								reloaded.aside(), held);
+								opened.text(), reloaded.merged(),
+								opened.revision(), reloaded.aside(), held);
 			}
 			// What was read and not taken is what storage was seen to hold.
 			if (!took && opening instanceof FileTexts.Opened opened) {
