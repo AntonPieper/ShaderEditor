@@ -61,6 +61,7 @@ import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.project.ConflictWords;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SourceText;
@@ -625,7 +626,8 @@ final class Merge {
 	}
 
 	/** The three files of conflict, by which its sides are held. */
-	static Words words(File folder, Conflict conflict) throws Repo.Failure {
+	static ConflictWords words(File folder, Conflict conflict)
+			throws Repo.Failure {
 		try (Git git = Changes.repository(folder);
 				ObjectReader reader = git.getRepository().newObjectReader()) {
 			String[] texts = new String[3];
@@ -642,7 +644,8 @@ final class Merge {
 					throw new IOException(conflict.path());
 				}
 			}
-			return new Words(texts[0], texts[1] != null ? texts[1] : "",
+			return new ConflictWords(texts[0],
+					texts[1] != null ? texts[1] : "",
 					texts[2] != null ? texts[2] : "");
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			throw Repo.local(e);
