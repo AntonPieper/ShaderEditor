@@ -398,4 +398,49 @@ public class LibraryUpdateCommunityTest {
 		assertEquals(TWO.replace("1.0", "1.5"), all().get("glow.glsl"));
 		assertEquals("float same;\r\n", all().get("same.glsl"));
 	}
+
+	// Beside the first line, which a mark is on, the library changes one.
+	@Test
+	public void aByteOrderMarkIsNoChangeEither() throws Exception {
+		open();
+		String old = "float a;\nfloat b;\n\n\nfloat c;\n";
+		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
+				write(old.replace("float c", "float mine")),
+				ProjectPath.of(COPY), "mira/glow@1",
+				glow(2, "\ufeff" + old.replace("float b", "float d")),
+				glow(1, "\ufeff" + old), null, 0, "%s old").take();
+		assertEquals(LibraryUpdate.State.MERGED,
+				take.files().get("glow.glsl"));
+		LibraryUpdate.apply(files(), take, false);
+		assertEquals("float a;\nfloat d;\n\n\nfloat mine;\n",
+				all().get("glow.glsl"));
+	}
+
+	@Test
+	public void aLibraryMayChangeAllItsLineEnds() throws Exception {
+		open();
+		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
+				texts(), ProjectPath.of(COPY), "mira/glow@1",
+				glow(2, TWO.replace("\n", "\r\n")), glow(1, ONE), null, 0,
+				"%s old").take();
+		assertEquals(Set.of(), take.lost());
+		LibraryUpdate.apply(files(), take, false);
+		assertEquals(TWO.replace("1.0", "1.5").replace("\n", "\r\n"),
+				all().get("glow.glsl"));
+	}
+
+	private OpenProject.FolderTexts write(String glow) throws IOException {
+		write(COPY + "/glow.glsl", glow);
+		return texts();
+	}
+
+	private static LibraryAdding.Source glow(int version, String text)
+			throws Exception {
+		SiteLibrary made = new SiteLibrary("mira/glow", version, Map.of(),
+				"glow.glsl", text);
+		return new LibraryAdding.Source(ZipProjectFiles.library("glow",
+				Map.of(), Map.of("glow", ZipProjectFiles.of(
+						made.files.get(made.zip)))), ProjectPath.of("glow"),
+				"glow", "mira/glow@" + version, false, Set.of());
+	}
 }

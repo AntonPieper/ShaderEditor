@@ -91,21 +91,16 @@ final class LineMerge {
 				Arrays.equals(plain(one), plain(other));
 	}
 
-	/** The text with the line ends of as. */
-	static byte[] ended(byte[] text, byte[] as) {
-		return !isText(text) || hasCr(text) == hasCr(as) ? text
-				: SourceText.decode(text).replace("\n", hasCr(as) ? "\r\n"
-						: "\n").getBytes(StandardCharsets.UTF_8);
-	}
-
-	// Whether its first line ends with both.
-	private static boolean hasCr(byte[] text) {
-		for (int i = 0; i < text.length; ++i) {
-			if (text[i] == '\n') {
-				return i > 0 && text[i - 1] == '\r';
-			}
+	/** The plain text with line ends as the first of as is. */
+	static byte[] ended(byte[] plain, byte[] as) {
+		int end = 0;
+		while (end < as.length && as[end] != '\n') {
+			++end;
 		}
-		return false;
+		return end == 0 || end == as.length || as[end - 1] != '\r' ? plain
+				: new String(plain, StandardCharsets.UTF_8)
+						.replace("\n", "\r\n")
+						.getBytes(StandardCharsets.UTF_8);
 	}
 
 	private static boolean isText(byte[] bytes) {

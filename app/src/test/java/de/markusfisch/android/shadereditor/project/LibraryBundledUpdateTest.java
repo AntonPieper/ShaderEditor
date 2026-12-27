@@ -339,4 +339,11 @@ public class LibraryBundledUpdateTest {
 			assertEquals("after " + n, end, copies());
 		}
 	}
+
+	@Test
+	public void lineEndsOfGitAreNoChangeOfTheUsers() throws Exception {
+		open();
+		put("drag.glsl", old("drag.glsl").replace("\n", "\r\n"));
+		assertEquals(Set.of(), compare().yours());
+	}
 }

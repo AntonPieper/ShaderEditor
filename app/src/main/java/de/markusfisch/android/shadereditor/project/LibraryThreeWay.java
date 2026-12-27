@@ -99,12 +99,13 @@ final class LibraryThreeWay {
 					plan.told.put(file, LibraryUpdate.State.KEPT);
 				}
 			} else {
-				byte[] ended = is != null && was != null
-						? LineMerge.ended(is, was) : null;
-				byte[] merged = ended != null && comes != null
-						? LineMerge.merge(was, ended, comes) : null;
-				if (Arrays.equals(merged, ended)) {
-					merged = ended != null ? is : null;
+				byte[] merged = is != null && was != null && comes != null
+						? LineMerge.merge(LineMerge.plain(was),
+								LineMerge.plain(is), LineMerge.plain(comes))
+						: null;
+				if (merged != null) {
+					merged = LineMerge.same(merged, is) ? is
+							: LineMerge.ended(merged, comes);
 				}
 				result = merged != null ? merged : comes;
 				if (merged != null) {
