@@ -1,11 +1,14 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
@@ -112,6 +115,12 @@ public final class Deciding {
 	private boolean combines;
 	private DecidingBar bar;
 	private List<Object> shown = Collections.emptyList();
+	// The button that says what was decided, or null; what it said before,
+	// and what the bar showed then.
+	@Nullable
+	private View saying;
+	private CharSequence saidBefore;
+	private List<Object> saidAt;
 
 	public Deciding(@NonNull Activity activity, @NonNull Host host,
 			@NonNull Consumer<Consumer<OpenProject>> library) {
@@ -194,6 +203,7 @@ public final class Deciding {
 			wanted = null;
 			document.removeListener(listener);
 			code.setBands(null);
+			unsay();
 		}
 	}
 
@@ -301,6 +311,25 @@ public final class Deciding {
 			code.bringCaretIntoView();
 		});
 		on(R.id.merge_bar_more, this::showMenu);
+		// What a button was made to say is heard once. That the focus left
+		// comes only this way on all versions: newer ones skip
+		// sendAccessibilityEvent.
+		for (int id : new int[]{R.id.merge_bar_next, R.id.merge_bar_more}) {
+			bar.findViewById(id).setAccessibilityDelegate(
+					new View.AccessibilityDelegate() {
+						@Override
+						public void sendAccessibilityEventUnchecked(
+								@NonNull View host,
+								@NonNull AccessibilityEvent event) {
+							if (host == saying && event.getEventType() ==
+									AccessibilityEvent
+									.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED) {
+								unsay();
+							}
+							super.sendAccessibilityEventUnchecked(host, event);
+						}
+					});
+		}
 		return true;
 	}
 
@@ -356,6 +385,9 @@ public final class Deciding {
 			return;
 		}
 		shown = now;
+		if (!now.equals(saidAt)) {
+			unsay();
+		}
 		this.<TextView>view(R.id.merge_bar_state).setText(at > -1
 				? activity.getString(R.string.merge_conflict_of, at + 1, count)
 				: count > 0
@@ -367,11 +399,16 @@ public final class Deciding {
 		// With a width by weight it would keep that of the text before, by
 		// which the bar decides whether one row is enough.
 		view(R.id.merge_bar_state).requestLayout();
-		this.<TextView>view(R.id.merge_bar_next).setText(count > 0
+		TextView next = view(R.id.merge_bar_next);
+		String leads = count > 0
 				? activity.getString(R.string.merge_next_conflict)
 				: left > -1
 				? activity.getString(R.string.merge_go_there)
-				: merge.onwards());
+				: merge.onwards();
+		if (saying == next && !leads.contentEquals(next.getText())) {
+			unsay();
+		}
+		next.setText(leads);
 		TextView third = view(R.id.merge_bar_both);
 		String label = activity.getString(combines
 				? R.string.merge_combine
@@ -529,7 +566,7 @@ public final class Deciding {
 		}
 		conflicts.decide(document, at, reckoned[at].combined(),
 				words != null && words.cut);
-		kept(activity.getString(R.string.merge_combined));
+		kept(activity.getString(R.string.merge_combined), R.id.merge_bar_next);
 	}
 
 	// Those that this merge made.
@@ -552,7 +589,7 @@ public final class Deciding {
 	private void keep(Conflicts.Side side) {
 		int at = conflicts.at(caretLine());
 		if (at > -1) {
-			keep(conflicts, at, at + 1, side);
+			kept(keep(conflicts, at, at + 1, side), R.id.merge_bar_next);
 		}
 	}
 
@@ -560,28 +597,57 @@ public final class Deciding {
 	private void rest(Conflicts.Side side) {
 		Conflicts own = ofMerge();
 		Conflicts rest = own.count() > 0 ? own : conflicts;
-		keep(rest, 0, rest.count(), side);
+		kept(keep(rest, 0, rest.count(), side), R.id.merge_bar_more);
+		// Once the menu is gone: by itself a screen reader may go to the
+		// code then.
+		ProjectFileManager.point(view(R.id.merge_bar_more));
 	}
 
-	private void keep(Conflicts conflicts, int from, int to,
+	// What was kept, in words.
+	private String keep(Conflicts conflicts, int from, int to,
 			Conflicts.Side side) {
 		FileMerge.Side yours = merge.yours();
 		FileMerge.Side theirs = merge.theirs();
 		conflicts.decide(document, from, to, side,
 				(side == Conflicts.Side.OURS ? yours : theirs).cut());
-		kept(activity.getString(R.string.merge_kept, switch (side) {
+		return activity.getString(R.string.merge_kept, switch (side) {
 			case OURS -> yours.name();
 			case THEIRS -> theirs.name();
 			case BOTH -> activity.getString(R.string.merge_both);
-		}));
+		});
 	}
 
-	// Once a decision is in the text.
-	private void kept(String said) {
+	// Once a decision is in the text. Said by the button the focus of a
+	// screen reader comes to: what it says drops an announcement. In a
+	// conflict that begins in the place of the one decided, the focus stays.
+	private void kept(String said, int button) {
 		// The code above it stays where it is, unless that is out of sight.
 		code.bringCaretIntoView();
-		bar.announceForAccessibility(said + ". " +
-				this.<TextView>view(R.id.merge_bar_state).getText());
+		unsay();
+		AccessibilityManager manager = (AccessibilityManager) activity
+				.getSystemService(Context.ACCESSIBILITY_SERVICE);
+		CharSequence state = this.<TextView>view(R.id.merge_bar_state)
+				.getText();
+		if (!manager.isTouchExplorationEnabled() ||
+				button == R.id.merge_bar_next &&
+						view(button).getVisibility() != View.VISIBLE) {
+			bar.announceForAccessibility(said + ". " + state);
+			return;
+		}
+		saying = view(button);
+		saidBefore = saying.getContentDescription();
+		saidAt = shown;
+		saying.setContentDescription(said + ". " + state + ". " +
+				(saidBefore != null
+						? saidBefore
+						: ((TextView) saying).getText()));
+	}
+
+	private void unsay() {
+		if (saying != null) {
+			saying.setContentDescription(saidBefore);
+			saying = null;
+		}
 	}
 
 	// To the conflict above or below the caret, round the ends.

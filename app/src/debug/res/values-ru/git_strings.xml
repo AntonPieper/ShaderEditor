@@ -42,6 +42,7 @@
 	<string name="git_pull">Pull</string>
 	<string name="git_pulling">Pull: %s…</string>
 	<string name="git_up_to_date">Изменений нет</string>
+	<string name="git_local_network">Android не пускает Shader Editor в локальную сеть: разрешите «Устройства поблизости» в настройках приложения</string>
 	<string name="git_not_pulled_offline">Pull не выполнен: нет соединения</string>
 	<string name="git_not_pulled">Pull не выполнен: %s</string>
 	<string name="git_storage_full">не хватает места</string>

@@ -42,6 +42,7 @@
 	<string name="git_pull">拉取</string>
 	<string name="git_pulling">正在拉取 %s…</string>
 	<string name="git_up_to_date">已是最新</string>
+	<string name="git_local_network">Android 不允许 Shader Editor 访问局域网：请在应用设置中允许“附近的设备”</string>
 	<string name="git_not_pulled_offline">拉取失败：无网络连接</string>
 	<string name="git_not_pulled">拉取失败：%s</string>
 	<string name="git_storage_full">存储空间不足</string>
