@@ -516,8 +516,10 @@ public final class Site {
 				return whole(library.at(to, zip), true, from, ask, abort);
 			} catch (Failure e) {
 				// It has the folder of before a rename, or needs what the
-				// site has no more: that update cannot go on.
+				// site has no more or what has become too large since: that
+				// update cannot go on.
 				if (e.why != Failure.Why.UNUSABLE &&
+						e.why != Failure.Why.TOO_LARGE &&
 						!(ask && e.isMissing())) {
 					throw e;
 				}

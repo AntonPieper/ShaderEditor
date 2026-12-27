@@ -279,6 +279,17 @@ public class SiteLibraryTest {
 	}
 
 	@Test
+	public void oneThatNeedsTooMuchByNowIsPassedOver() throws Exception {
+		Map<String, String> needs = new TreeMap<>();
+		for (int i = 0; i < 50; ++i) {
+			needs.put("n" + i, "mira/n" + i + "@1");
+		}
+		publish(new SiteLibrary("mira/clouds", 2, needs, "clouds.glsl", "2"));
+		kept(old("noise", 1, "1"), needing(2, "mira/clouds"));
+		assertEquals("tim/noise@3", update(1, 2).library().source().value());
+	}
+
+	@Test
 	public void anotherLibraryIsNeitherTheOneNorItsBase() throws Exception {
 		kept(new SiteLibrary("eve/light", 1, Map.of(), "noise.glsl", "1"));
 		assertNull(update(1, 0).library().base());
