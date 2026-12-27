@@ -125,6 +125,40 @@ public class UnzipTest {
 		assertTrue(new File(root, ".shadereditor-unpacking-0").isDirectory());
 	}
 
+	// Made, and then it cannot be asked about.
+	@Test
+	public void whatCannotBeAskedAboutIsDeletedOrTold() {
+		for (boolean stuck : new boolean[]{false, true}) {
+			for (String name : new String[]{"Low tide", "main.frag"}) {
+				FakeDocuments storage = new FakeDocuments() {
+					@Override
+					public Document document(String id) throws IOException {
+						if (nodes.containsKey(id) &&
+								nodes.get(id).name.equals(name)) {
+							throw new IOException("cannot be asked");
+						}
+						return super.document(id);
+					}
+
+					@Override
+					public void delete(String id) throws IOException {
+						if (stuck && nodes.get(id).name.equals(name)) {
+							throw new IOException("busy");
+						}
+						super.delete(id);
+					}
+				};
+				Unzip.Result result = run(into(unzip(tide(), "x.zip"),
+						new SafProjectFiles(storage, storage.root.id, true),
+						null));
+				assertEquals(stuck, result.problem().english().contains(
+						name + " could not be removed"));
+				assertEquals(stuck, !storage.children(storage.root)
+						.isEmpty());
+			}
+		}
+	}
+
 	@Test
 	public void theOneFolderAroundEverythingIsTheNewFolder() {
 		for (ProjectStore store : new ProjectStore[]{own, granted}) {

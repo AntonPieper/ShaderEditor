@@ -733,17 +733,19 @@ public final class SafProjectFiles implements ProjectStore {
 			throw new StoreProblem(Refusal.UNSUPPORTED,
 					Said.Kind.STORAGE_CANNOT_CREATE, name);
 		}
-		Document created = resolver.document(resolver.create(folder.id(),
-				name, isFolder));
+		String id = resolver.create(folder.id(), name, isFolder);
 		try {
+			Document created = resolver.document(id);
 			expectName(created, name);
-		} catch (StoreProblem e) {
-			if (!deleteQuietly(created.id())) {
-				throw partial(e, LOST);
+			return created;
+		} catch (IOException | RuntimeException e) {
+			// Nobody else knows of it yet, so it goes, or is told.
+			if (!deleteQuietly(id)) {
+				throw new StoreProblem(Refusal.PARTIAL, Said.of(
+						Said.Kind.NOT_REMOVED_SAYS, name, said(e, LOST)));
 			}
 			throw e;
 		}
-		return created;
 	}
 
 	// A provider may store a name it cannot keep apart from an existing
