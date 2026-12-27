@@ -50,6 +50,9 @@ public final class RestartUndo {
 	private Snackbar said;
 	// A Restart was asked for and is not made yet.
 	private boolean restarting;
+	// The shader it was asked for, null on a screen made again since.
+	@Nullable
+	private String asked;
 	private boolean destroyed;
 
 	RestartUndo(@NonNull AppCompatActivity activity,
@@ -79,6 +82,7 @@ public final class RestartUndo {
 		boolean again = restarting || model.undoable != null &&
 				said != null && said.isShownOrQueued();
 		restarting = true;
+		asked = inFront();
 		return again;
 	}
 
@@ -98,14 +102,14 @@ public final class RestartUndo {
 	/** It was not: says what would be lost, and offers it all the same. */
 	void held() {
 		restarting = false;
-		if (destroyed) {
+		String of = inFront();
+		if (destroyed || asked != null && !asked.equals(of)) {
 			return;
 		}
 		// The Undo of one before that still stood stands again after this.
 		if (said == null || !said.isShownOrQueued()) {
 			model.undoable = null;
 		}
-		String of = inFront();
 		show(activity.getString(R.string.restart_held),
 				R.string.restart_anyway, () -> {
 			// Another may be in front, with nothing that runs.

@@ -143,6 +143,17 @@ public class RestartUndoTest {
 		assertEquals(0, world.view.restarted);
 	}
 
+	// The word of it comes when another one runs already.
+	@Test
+	public void oneThatIsHeldLateSaysNothingOfAnotherShader() {
+		world.start("Pond/main.frag");
+		assertFalse(world.undo().restarts());
+		world.open("Sea/main.frag");
+		world.library().onRestartHeld();
+		world.work();
+		assertNull(StateWorld.field(world.undo(), "said"));
+	}
+
 	private void held() {
 		world.start("Pond/main.frag");
 		assertFalse(world.undo().restarts());
