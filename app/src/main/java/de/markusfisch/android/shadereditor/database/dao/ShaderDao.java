@@ -6,8 +6,8 @@ import android.database.Cursor;
 import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.util.Log;
 import android.os.Build;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -358,7 +358,7 @@ public class ShaderDao {
 					}
 				} catch (IOException e) {
 					// This should not happen with packaged resources.
-					Toast.makeText(context, "Failed to load initial shaders", Toast.LENGTH_SHORT).show();
+					Log.e("ShaderDao", "Failed to load initial shaders", e);
 				}
 			}
 		};

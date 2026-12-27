@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.Json;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Input;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Kind;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Pass;
@@ -23,8 +24,8 @@ public final class ShaderToyJson {
 	 * What reading found: the shader with what to tell about the
 	 * reading, or why there is none.
 	 */
-	public record Read(ShaderToyShader shader, List<String> notes,
-			String refusal) {
+	public record Read(ShaderToyShader shader, List<Said> notes,
+			Said refusal) {
 	}
 
 	// An answer of the API that is an error and nothing else.
@@ -80,18 +81,16 @@ public final class ShaderToyJson {
 		try {
 			root = Json.parse(text, start(text));
 		} catch (Json.Malformed e) {
-			return refuse("the JSON is cut off or broken (" +
-					e.getMessage() + ")");
+			return refuse(Said.of(Said.Kind.TOY_BROKEN, e.line));
 		} catch (OutOfMemoryError | StackOverflowError e) {
-			return refuse("the JSON is too large to read");
+			return refuse(Said.of(Said.Kind.TOY_TOO_LARGE));
 		}
-		List<String> notes = new ArrayList<>();
+		List<Said> notes = new ArrayList<>();
 		if (root instanceof List<?> list) {
 			if (list.isEmpty()) {
-				return refuse("the list holds no shader");
+				return refuse(Said.of(Said.Kind.TOY_NOT_A_SHADER));
 			} else if (list.size() > 1) {
-				notes.add("The text holds " + list.size() +
-						" shaders; the first was imported.");
+				notes.add(Said.of(Said.Kind.TOY_SEVERAL, list.size()));
 			}
 			root = list.get(0);
 		}
@@ -100,17 +99,17 @@ public final class ShaderToyJson {
 			root = shader;
 		}
 		if (!(root instanceof Map<?, ?> shader)) {
-			return refuse("it is not a shader of ShaderToy");
+			return refuse(Said.of(Said.Kind.TOY_NOT_A_SHADER));
 		} else if (!(shader.get("renderpass") instanceof List<?> list)) {
 			return refuse(shader.get("Error") instanceof String error
-					? "ShaderToy answered with an error: " + error
-					: "it has no list of passes (\"renderpass\")");
+					? Said.of(Said.Kind.TOY_ERROR, error)
+					: Said.of(Said.Kind.TOY_NO_PASSES));
 		} else if (list.isEmpty()) {
-			return refuse("it has no passes");
+			return refuse(Said.of(Said.Kind.TOY_NO_PASSES));
 		} else {
 			List<Pass> passes = new ArrayList<>();
 			for (int i = 0; i < list.size(); ++i) {
-				String refusal = pass(list.get(i), i + 1, passes, notes);
+				Said refusal = pass(list.get(i), i + 1, passes, notes);
 				if (refusal != null) {
 					return refuse(refusal);
 				}
@@ -124,16 +123,16 @@ public final class ShaderToyJson {
 		}
 	}
 
-	private static Read refuse(String refusal) {
+	private static Read refuse(Said refusal) {
 		return new Read(null, List.of(), refusal);
 	}
 
 	// Add the pass that value is, the number-th. Return why it is none,
 	// or null.
-	private static String pass(Object value, int number, List<Pass> passes,
-			List<String> notes) {
+	private static Said pass(Object value, int number, List<Pass> passes,
+			List<Said> notes) {
 		if (!(value instanceof Map<?, ?> pass)) {
-			return "pass " + number + " is not an object";
+			return Said.of(Said.Kind.TOY_NOT_A_SHADER);
 		}
 		String type = string(pass, "type");
 		String name = string(pass, "name");
@@ -142,25 +141,24 @@ public final class ShaderToyJson {
 			name = type != null ? type : "pass " + number;
 		}
 		if (!(pass.get("code") instanceof String code)) {
-			return name + " (pass " + number + ") has no code";
+			return Said.of(Said.Kind.TOY_NO_CODE, name, number);
 		}
 		Object listed = pass.get("inputs");
 		List<Input> inputs = new ArrayList<>();
 		if (listed instanceof List<?> list) {
 			for (Object item : list) {
 				if (!(item instanceof Map<?, ?> input)) {
-					return "an input of " + name + " is not an object";
+					return Said.of(Said.Kind.TOY_NOT_A_SHADER);
 				}
 				Input read = input(input);
 				if (read == null) {
-					notes.add("An input of " + name + " names no channel " +
-							"from 0 to 3 and was left out.");
+					notes.add(Said.of(Said.Kind.TOY_NO_CHANNEL, name));
 				} else {
 					inputs.add(read);
 				}
 			}
 		} else if (listed != null && listed != Json.NULL) {
-			return "the inputs of " + name + " are not a list";
+			return Said.of(Said.Kind.TOY_NOT_A_SHADER);
 		}
 		String output = pass.get("outputs") instanceof List<?> outputs &&
 				!outputs.isEmpty() &&

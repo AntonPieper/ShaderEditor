@@ -322,6 +322,75 @@ public record Said(Kind kind, List<Object> values) {
 		HOLDS_NO_FILES("it holds no files"),
 		HOLDS_MORE_FILES("it holds more than %1$s files"),
 		HOLDS_MORE_BYTES("it holds more than %1$s"),
+		NAME_TWICE("%1$s is in it twice"),
+		NAME_FILE_AND_FOLDER("%1$s is a file and a folder"),
+		NAME_PATH_TOO_LONG("%1$s is longer than a path may be"),
+		NAME_OUTSIDE("%1$s is not a name inside a library"),
+		NAME_BAD_CHARACTER("%1$s has a character no folder holds in a name"),
+		NAME_TOO_LONG("%1$s is longer than a name may be"),
+		NAMES_BY_CASE("%1$s and %2$s differ only by case, which a phone cannot keep " +
+				"apart"),
+		FOLDER_NAMES_TOO_LONG("the names of its folders are too long"),
+		MADE_NEWER("it was made by a newer version of ShaderEditor (format %1$s)"),
+		LIBRARY_EMPTY("the library holds no files"),
+		NO_ROOM_FOR_MORE("%1$s, and this phone has no room for more"),
+		NEEDS_UNKNOWN("it needs %1$s, which is not in Community"),
+		NEEDS_TWO("it needs %1$s and %2$s, and lib/ has room for one %3$s"),
+		NEEDS_MANY("it needs more than %1$s other libraries"),
+		NEEDS_UNREADABLE("its manifest cannot be read"),
+		ZIP_NOT_FOLDER("the ZIP is not the folder %1$s"),
+		ZIP_TOO_LARGE("the ZIP is too large"),
+		FILE_TOO_LARGE("the file is too large"),
+		TOY_BROKEN("the JSON is cut off or broken in line %1$s"),
+		TOY_TOO_LARGE("the JSON is too large to read"),
+		TOY_NOT_A_SHADER("it is not a shader of ShaderToy"),
+		TOY_ERROR("ShaderToy answered with an error: %1$s"),
+		TOY_NO_PASSES("it has no passes"),
+		TOY_NO_CODE("%1$s (pass %2$s) has no code"),
+		TOY_TWO_IMAGES("it has two Image passes"),
+		TOY_TOO_MANY_BUFFERS("it has more buffers than there are letters"),
+		TOY_SAME_BUFFER("two passes write Buffer %1$s"),
+		TOY_NO_IMAGE("it has no Image pass"),
+		TOY_SEVERAL("The text holds %1$s shaders; the first was imported."),
+		TOY_NO_CHANNEL("An input of %1$s names no channel from 0 to 3 and was left " +
+				"out."),
+		TOY_CUBEMAP_TAB("The %1$s tab draws a cubemap, which the app cannot do. Its " +
+				"code is kept in %2$s and is not run."),
+		TOY_VOLUME_TAB("The %1$s tab draws a volume texture, which the app cannot do. " +
+				"Its code is kept in %2$s and is not run."),
+		TOY_SOUND_TAB("The %1$s tab makes sound, which the app does not do. Its code " +
+				"is kept in %2$s and is not run."),
+		TOY_OTHER_TAB("The tab %1$s is of a kind the import does not know. Its code " +
+				"is kept in %2$s and is not run."),
+		TOY_OWN_MAIN("%1$s defines main itself, so it was kept as it is, without " +
+				"ShaderToy's inputs."),
+		TOY_TEXTURE("%1$s read a texture of ShaderToy%2$s, which is not part of " +
+				"the shader. It reads black until you attach a picture; the " +
+				"file says how."),
+		TOY_CUBE_A("%1$s read Cube A, a pass that draws a cubemap, which the app " +
+				"cannot do. It reads black."),
+		TOY_CUBEMAP("%1$s read a cubemap of ShaderToy%2$s, which is not part of " +
+				"the shader. It reads black until you attach a picture; the " +
+				"file says how."),
+		TOY_VOLUME("%1$s read a volume texture of ShaderToy%2$s, which the app " +
+				"cannot load. It reads black."),
+		TOY_KEYBOARD("%1$s read the keyboard, which the app does not have. It reads " +
+				"black: no key is down."),
+		TOY_WEBCAM("%1$s read the webcam, which the import does not attach the " +
+				"app's camera to. It reads black."),
+		TOY_MIC("%1$s read the microphone, which the app does not turn into a " +
+				"picture. It reads black."),
+		TOY_MUSIC("%1$s read music%2$s, which the app does not turn into a " +
+				"picture. It reads black."),
+		TOY_VIDEO("%1$s read a video%2$s, which the app does not play. It reads " +
+				"black."),
+		TOY_BUFFER("%1$s read a buffer, which this shader does not have. It reads " +
+				"black."),
+		TOY_KIND("%1$s read something of the kind \"%2$s\", which the import " +
+				"does not know. It reads black."),
+		TOY_UNKNOWN("%1$s is not attached, because the code does not say what a " +
+				"channel reads. It reads black; the file lists the lines to " +
+				"choose from."),
 		STATE_DAMAGED("the state in it is damaged"),
 		NO_STATE_TO_SEND("the shader does not run, or this state has no " +
 				"picture that fits it"),

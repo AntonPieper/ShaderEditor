@@ -58,7 +58,7 @@ public class ShaderToyChannelTest {
 		assertEquals("iChannel1 read a texture of ShaderToy " +
 				"(/media/a/stone.jpg), which is not part of the shader. " +
 				"It reads black until you attach a picture; the file " +
-				"says how.", texture.warning());
+				"says how.", texture.warning().english());
 		// What is neither linear nor mipmap is nearest.
 		ShaderToyChannel flipped = ShaderToyChannel.missing(0, input(
 				"texture", "", "none", "clamp", false));
@@ -123,7 +123,7 @@ public class ShaderToyChannelTest {
 			ShaderToyChannel channel = ShaderToyChannel.missing(3,
 					input(kind[0], kind[1], "linear", "clamp", true));
 			assertEquals(kind[0], kind[2], channel.sampler());
-			assertEquals("iChannel3 read " + kind[3], channel.warning());
+			assertEquals("iChannel3 read " + kind[3], channel.warning().english());
 			String[] lines = channel.lines().split("\n");
 			assertEquals(kind[0], 3, lines.length);
 			assertEquals("uniform " + kind[2] + " iChannel3;", lines[2]);
@@ -147,7 +147,7 @@ public class ShaderToyChannelTest {
 				"uniform sampler2D iChannel0;\n", unknown.lines());
 		assertEquals("iChannel0 is not attached, because the code does " +
 				"not say what a channel reads. It reads black; the file " +
-				"lists the lines to choose from.", unknown.warning());
+				"lists the lines to choose from.", unknown.warning().english());
 	}
 
 	private static Input input(String kind, String source, String filter,

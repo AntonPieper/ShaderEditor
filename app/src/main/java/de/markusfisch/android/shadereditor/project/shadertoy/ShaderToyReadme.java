@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project.shadertoy;
 
+import de.markusfisch.android.shadereditor.project.Said;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -79,7 +80,7 @@ final class ShaderToyReadme {
 	 *                or null
 	 */
 	static String text(ShaderToyShader shader, Map<String, String> files,
-			boolean buffers, String licence, List<String> warnings) {
+			boolean buffers, String licence, List<Said> warnings) {
 		String name = shader.name() != null &&
 				!shader.name().trim().isEmpty()
 				? ShaderToyHeader.line(shader.name())
@@ -126,8 +127,8 @@ final class ShaderToyReadme {
 		}
 		if (!warnings.isEmpty()) {
 			sb.append("\n## Not carried over\n");
-			for (String warning : warnings) {
-				sb.append("- ").append(warning).append('\n');
+			for (Said warning : warnings) {
+				sb.append("- ").append(warning.english()).append('\n');
 			}
 		}
 		return sb.toString();
