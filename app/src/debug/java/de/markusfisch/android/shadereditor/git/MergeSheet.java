@@ -4,10 +4,8 @@ import android.content.Context;
 import android.app.Activity;
 import android.os.Bundle;
 import android.text.format.Formatter;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -16,8 +14,6 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.core.util.Consumer;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -28,6 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.ChangeTimes;
+import de.markusfisch.android.shadereditor.widget.ConflictRow;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
@@ -344,7 +341,7 @@ final class MergeSheet {
 								? conflict.there()
 								: conflict.phone()) != null
 								? R.string.git_overwrite
-								: R.string.git_delete_it, (d, which) -> run(
+								: R.string.merge_delete_it, (d, which) -> run(
 								merge, null, choose, look -> lookAgain(null)));
 		if (conflict.keepable()) {
 			ask.setNeutralButton(R.string.git_leave_it, (d, which) -> run(
@@ -414,15 +411,8 @@ final class MergeSheet {
 		}
 		ViewGroup list = dialog.findViewById(R.id.git_conflicts);
 		int shown = Math.min(merge.shown, look.conflicts().size());
-		// Rows stay, or TalkBack would lose its place.
-		while (list.getChildCount() > shown) {
-			list.removeViewAt(shown);
-		}
+		ConflictRow.count(list, shown);
 		for (int i = 0; i < shown; ++i) {
-			if (i == list.getChildCount()) {
-				LayoutInflater.from(git.activity).inflate(
-						R.layout.row_git_conflict, list);
-			}
 			bind(merge, look.conflicts().get(i), there, list.getChildAt(i));
 		}
 		more(R.id.git_more, R.plurals.git_more_files,
@@ -483,54 +473,40 @@ final class MergeSheet {
 
 	private void bind(Merging merge, Merge.Conflict conflict, String host,
 			View row) {
-		((TextView) row.findViewById(R.id.git_file)).setText(conflict.path());
 		boolean open = conflict.choice() == Merge.Choice.OPEN;
 		// Git merged it, and somebody changed it since: nothing to choose.
 		boolean sides = conflict.phone() != null || conflict.there() != null;
 		// Neither side deleted it, or that would be the choice.
 		boolean gone = conflict.choice() == Merge.Choice.BY_HAND &&
 				conflict.is() == null;
-		TextView state = row.findViewById(R.id.git_state);
 		// Decided in the editor, also once more; else a file is taken whole.
 		boolean edits = conflict.text() &&
 				(conflict.marks() > 0 || !open);
-		state.setText(conflict.inEditor()
+		ConflictRow.bind(row, conflict.path(), conflict.inEditor()
 				? git.activity.getResources().getQuantityString(
-						R.plurals.git_conflicts, conflict.marks(),
+						R.plurals.merge_conflicts, conflict.marks(),
 						conflict.marks())
 				: git.activity.getString(switch (conflict.choice()) {
-					case OPEN -> R.string.git_open;
+					case OPEN -> R.string.merge_open;
 					case BY_HAND -> gone
 							? R.string.git_deleted
 							: sides
 							? R.string.git_merged
 							: R.string.git_changed;
-					default -> R.string.git_decided;
-				}));
-		View file = row.findViewById(R.id.git_file_row);
-		file.setOnClickListener(edits ? v -> edit(merge, conflict) : null);
-		file.setClickable(edits);
-		file.setFocusable(edits);
-		state.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
-				edits ? R.drawable.ic_chevron_right : 0, 0);
-		state.setTextColor(git.activity.getColor(open || gone
-				? R.color.se_warning
-				: R.color.se_shared));
-		((View) row.findViewById(R.id.git_phone_card).getParent())
-				.setVisibility(sides && !edits ? View.VISIBLE : View.GONE);
+					default -> R.string.merge_decided;
+				}), open || gone, edits ? () -> edit(merge, conflict) : null,
+				sides);
 		if (!sides) {
 			return;
 		}
 		boolean there = conflict.phone() == null;
 		// The file that is still there stands first.
-		bind(merge, conflict, there, host, row.findViewById(R.id.git_phone),
-				row.findViewById(R.id.git_phone_card));
-		bind(merge, conflict, !there, host, row.findViewById(R.id.git_there),
-				row.findViewById(R.id.git_there_card));
+		bind(merge, conflict, there, host, row, true);
+		bind(merge, conflict, !there, host, row, false);
 	}
 
 	private void bind(Merging merge, Merge.Conflict conflict, boolean there,
-			String host, CompoundButton button, MaterialCardView card) {
+			String host, View row, boolean first) {
 		Merge.Side side = there ? conflict.there() : conflict.phone();
 		String what;
 		if (conflict.phone() != null && conflict.there() != null) {
@@ -539,8 +515,8 @@ final class MergeSheet {
 					", " + time(side.time());
 		} else {
 			what = git.activity.getString(side != null
-					? R.string.git_keep_it
-					: R.string.git_delete_it) + "\n" + (there ||
+					? R.string.merge_keep_it
+					: R.string.merge_delete_it) + "\n" + (there ||
 					merge.look.into() != null
 					? git.activity.getString(side != null
 							? R.string.git_changed_at
@@ -550,22 +526,10 @@ final class MergeSheet {
 							? R.string.git_changed_phone
 							: R.string.git_deleted_phone));
 		}
-		boolean chosen = conflict.choice() == (there
-				? Merge.Choice.THERE
-				: Merge.Choice.PHONE);
-		button.setText(what);
-		button.setContentDescription(conflict.path() + ", " +
-				what.replace("\n", ", "));
-		button.setChecked(chosen);
-		button.setEnabled(!merge.busy);
-		button.setOnClickListener(v -> {
-			// Shown once it is so.
-			button.setChecked(chosen);
-			choose(merge, conflict, there);
-		});
-		card.setOnClickListener(v -> button.performClick());
-		card.setStrokeColor(MaterialColors.getColor(card, chosen
-				? androidx.appcompat.R.attr.colorPrimary
-				: com.google.android.material.R.attr.colorOutline));
+		ConflictRow.side(row, first, conflict.path(), what,
+				conflict.choice() == (there
+						? Merge.Choice.THERE
+						: Merge.Choice.PHONE), !merge.busy,
+				() -> choose(merge, conflict, there));
 	}
 }

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -45,9 +46,14 @@ public final class ProjectRow {
 
 	/**
 	 * The names of the files, with as much of the folders above as tells
-	 * two of one name apart.
+	 * two of one name apart. A file of an update that waits is called as the
+	 * library's own (HalfUpdate).
 	 */
-	public static List<String> names(List<ProjectPath> paths) {
+	public static List<String> names(List<ProjectPath> files) {
+		List<ProjectPath> paths = new ArrayList<>();
+		for (ProjectPath file : files) {
+			paths.add(named(file));
+		}
 		String[] names = new String[paths.size()];
 		List<Integer> open = new ArrayList<>();
 		for (int i = 0; i < names.length; ++i) {
@@ -75,6 +81,25 @@ public final class ProjectRow {
 			}
 			open = shared;
 		}
+		for (int i = 0; i < names.length; ++i) {
+			if (ProjectPath.isHidden(names[i]) &&
+					HalfUpdate.copyOf(files.get(i)) != null) {
+				names[i] = names[i].substring(names[i].indexOf('/') + 1);
+			}
+		}
 		return List.of(names);
+	}
+
+	// A text of an update with the folder of its library below the hidden one,
+	// which is cut from the name.
+	private static ProjectPath named(ProjectPath file) {
+		ProjectPath copy = HalfUpdate.copyOf(file);
+		if (copy == null) {
+			return file;
+		}
+		String in = copy.getFolder().isEmpty() ? "" : copy.getFolder() + "/";
+		return ProjectPath.of(in + HalfUpdate.folder(copy).getFileName() +
+				"/" + HalfUpdate.target(file).toString().substring(
+						in.length()));
 	}
 }

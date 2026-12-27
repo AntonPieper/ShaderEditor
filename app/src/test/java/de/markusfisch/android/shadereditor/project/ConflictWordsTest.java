@@ -31,6 +31,20 @@ public class ConflictWordsTest {
 		assertEquals("[3.]", marked("x = 3.;", both.theirs()[0]));
 	}
 
+	// The mark says it, so a side typed anew needs no guess.
+	@Test
+	public void theMarkSaysWhichLinesOfTheBaseTheyWere() {
+		ConflictWords words = new ConflictWords("f(a, b);\nf(a, b);\n",
+				"f(a, b);\nf(x, b);\n", "f(a, b);\nf(a, y);\n", true);
+		assertEquals("f(x, y);\n", words.reckon(new ConflictWords.Sides(
+				List.of("f(x, b);"), List.of("f(a, y);"), "1,1")).combined());
+		for (String mark : List.of("", "0,1", "2,1", "-", "HEAD", "99999999999,1")) {
+			assertNull(words.reckon(new ConflictWords.Sides(
+					List.of("f(x, b);"), List.of("f(a, y);"), mark))
+					.combined());
+		}
+	}
+
 	@Test
 	public void changesThatTouchAreNotCombined() {
 		assertNull(reckon("f(a, b)", "f(x, b)", "f(ay b)").combined());

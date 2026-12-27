@@ -1150,6 +1150,22 @@
 	<string name="library_news_drag">drag 现在自带通道：只需 include 和 dragged()。你原有的 input 行仍然有效。自己编写的通道请 include drag/read.glsl。</string>
 	<string name="library_look_update">检查更新</string>
 	<string name="library_update">更新 %1$s</string>
+	<string name="library_update_now">更新</string>
+	<string name="library_to_update">继续更新</string>
+	<string name="library_go_on">继续更新</string>
+	<string name="library_abort">中止更新</string>
+	<string name="library_abort_ask">中止更新？</string>
+	<string name="library_abort_what">%1$s 仍为版本 %2$d。你已做的选择会丢失。</string>
+	<string name="library_abort_lost">你所做的选择将会丢失。</string>
+	<string name="library_abort_not">保留</string>
+	<string name="library_waits">它的一个更新在等待</string>
+	<string name="library_keep_deciding">继续选择</string>
+	<string name="library_decided_goes">你之后又改过它，已做的选择会移除</string>
+	<string name="library_delete_update">已开始的更新和你做的选择也会一并删除。</string>
+	<string name="library_both_changed">你和版本 %1$d 都改过</string>
+	<string name="library_version">版本 %1$d</string>
+	<string name="library_changed_by_you">你改过</string>
+	<string name="library_not_in_version">版本 %1$d 中没有</string>
 	<string name="library_looks">之后，你的着色器画面可能会有变化。</string>
 	<string name="library_up_to_date">%1$s 已是最新</string>
 	<string name="library_is_version">%1$s 现在是版本 %2$d</string>
@@ -1378,6 +1394,7 @@
 	<string name="said_no_files_to_send">文件夹中没有可发送的文件</string>
 	<string name="said_was_closed">%1$s 已关闭</string>
 	<string name="said_too_many_files">其中的文件将超过 %1$s 个；请把你自己的文件移出 lib/%2$s</string>
+	<string name="said_not_named">%1$s 不再是此项目的库</string>
 	<string name="said_changed_since">%1$s 在此期间被修改过；请重新比较</string>
 	<string name="said_changed_elsewhere">%1$s 在别处也被修改了；请打开它并选择保留哪一份</string>
 	<string name="said_move_by_hand">此存储无法移动文件：请把着色器以 %1$s 的名字放进单独的文件夹</string>
@@ -1398,6 +1415,8 @@
 	<string name="said_holds_too_many">%1$s 中的文件超过 %2$s 个；请移出一些</string>
 	<string name="said_not_beside">所选文件夹不在项目旁；请选择项目旁的一个</string>
 	<string name="said_changed_after">%1$s 之后已更改</string>
+	<string name="said_later_update">%1$s 有一个较新的更新在等待</string>
+	<string name="said_update_damaged">等待中的更新已损坏</string>
 	<string name="said_too_large">它太大了</string>
 	<string name="said_pictures_not_followed">此文件夹的图片尚未跟上重命名，请重试</string>
 	<string name="said_library_not_followed">库中文件的记录尚未跟上重命名，请重试</string>
@@ -1854,4 +1873,12 @@
 	<string name="merge_marks_are_text">这些标记属于正文</string>
 	<string name="merge_bring_back">恢复此文件的冲突</string>
 	<string name="merge_all_files_more">所有文件…</string>
+	<string name="merge_decide">解决冲突</string>
+	<string name="merge_open">待选择</string>
+	<string name="merge_decided">已选择</string>
+	<string name="merge_keep_it">保留</string>
+	<string name="merge_delete_it">删除</string>
+	<plurals name="merge_conflicts">
+		<item quantity="other">%d 处冲突</item>
+	</plurals>
 </resources>

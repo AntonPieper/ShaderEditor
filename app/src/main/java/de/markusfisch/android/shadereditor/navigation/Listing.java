@@ -15,12 +15,12 @@ public record Listing(String title, String subtitle, boolean readOnly,
 	/**
 	 * The first words of the README whose row has key; or, with library,
 	 * where the library in the folder key was copied from: published, from
-	 * Community.
+	 * Community, or waits, its update having begun.
 	 */
 	public record Intro(String text, String key, boolean library,
-			boolean published) {
+			boolean published, boolean waits) {
 		public Intro(String text, String key) {
-			this(text, key, false, false);
+			this(text, key, false, false, false);
 		}
 	}
 

@@ -757,7 +757,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 		Item item = item(position);
 		return item.tap() == Tap.READ_README || item.tap() == Tap.COMPARE ||
-				item.tap() == Tap.UPDATE
+				item.tap() == Tap.UPDATE || item.tap() == Tap.GO_ON
 				? INTRO
 				: item.row() == null
 				? HEADING
@@ -844,6 +844,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			introHolder.text.setText(intro.heading());
 			introHolder.read.setText(intro.tap() == Tap.COMPARE
 					? R.string.library_compare
+					: intro.tap() == Tap.GO_ON
+					? R.string.library_go_on
 					: intro.tap() == Tap.UPDATE
 					? R.string.library_look_update : R.string.nav_read_readme);
 			introHolder.read.setOnClickListener(v -> listener.onTap(intro));
