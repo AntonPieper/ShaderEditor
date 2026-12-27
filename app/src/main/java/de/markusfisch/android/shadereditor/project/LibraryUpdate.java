@@ -588,9 +588,9 @@ public final class LibraryUpdate {
 			for (LibraryAdding.Found one : found.subList(1, found.size())) {
 				String there = into.there(one.name());
 				// One that is named was only cut off where the mark says so.
-				if (there != null && !(into.entry(there) == null ||
-						marked(stored, its.at()) != null
-						? LibraryAdding.unfinished(files, one, into)
+				boolean cut = marked(stored, its.at()) != null;
+				if (there != null && !(into.entry(there) == null || cut
+						? LibraryAdding.unfinished(files, one, into, cut)
 						: LibraryAdding.isEmpty(files, into, there))) {
 					LibraryAdding.requireSame(files, one, into);
 					LibraryAdding.older(one, into, older);

@@ -611,6 +611,16 @@ public final class LibraryAdding {
 	 */
 	static boolean unfinished(ProjectStore files, Found library,
 			Into into) {
+		return unfinished(files, library, into, false);
+	}
+
+	/**
+	 * cut: an update of what needs the library was cut off; a line of an older
+	 * version is then left from before its folder was removed, and the files of
+	 * the new one, whole or not, still wait for theirs.
+	 */
+	static boolean unfinished(ProjectStore files, Found library,
+			Into into, boolean cut) {
 		String there = into.there(library.name());
 		if (there == null) {
 			return false;
@@ -618,11 +628,14 @@ public final class LibraryAdding {
 			return true;
 		}
 		String named = into.entry(there);
-		if (named != null && (!named.equals(library.value()) ||
+		boolean lags = cut && version(named) > 0 &&
+				version(named) < version(library.value()) &&
+				unversioned(named).equals(unversioned(library.value()));
+		if (named != null && !lags && (!named.equals(library.value()) ||
 				named.startsWith("../"))) {
 			return false;
 		}
-		boolean waits = named == null && library.value() != null;
+		boolean waits = lags || named == null && library.value() != null;
 		ProjectPath folder = ProjectPath.of(into.lib() + "/" + there);
 		if (!only(files, folder, "", library.files().keySet())) {
 			return false;
@@ -646,7 +659,7 @@ public final class LibraryAdding {
 				part = true;
 			}
 		}
-		return part;
+		return part || lags;
 	}
 
 	// Whether there, a folder in lib/, holds no file: as good as none.

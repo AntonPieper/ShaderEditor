@@ -406,4 +406,23 @@ public class LibraryUpdateCutTest {
 		}
 		assertEquals(0, new File(root, "Sunset/lib/fft").list().length);
 	}
+
+	// The manifest still names the version from before the folder went.
+	@Test
+	public void aNeededLibraryWithAnOldLineIsFinished() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			open("spectrum", 3);
+			write("Sunset/shader-project.json", "{\"libraries\": {" +
+					"\"spectrum\": \"shadereditor/spectrum@3\", " +
+					"\"fft\": \"shadereditor/fft@1\"}}\n");
+			killed = cut(false, n);
+			LibraryUpdate.Side take = take();
+			LibraryUpdate.apply(files(), take, false);
+			assertEquals("after " + n, now("fft/fft.glsl"),
+					all().get("fft/fft.glsl"));
+			assertEquals("after " + n, "shadereditor/fft@2",
+					take.names().get("fft"));
+		}
+	}
 }
