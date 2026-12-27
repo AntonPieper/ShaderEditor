@@ -29,6 +29,7 @@ import java.io.Serializable;
 import java.text.Normalizer;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 /**
  * Other…: the one field in which a number of one's own is typed. The line
@@ -207,6 +208,11 @@ public final class NumberDialog extends DialogFragment {
 					WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE |
 							WindowManager.LayoutParams
 									.SOFT_INPUT_ADJUST_RESIZE);
+		}
+		if (state == null) {
+			// What the window asks for Android refuses in landscape, where a
+			// keyboard may take the whole screen. After a turn it is as it was.
+			SoftKeyboard.restore(field, true);
 		}
 		return dialog;
 	}
