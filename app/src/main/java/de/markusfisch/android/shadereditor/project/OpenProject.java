@@ -475,6 +475,7 @@ public final class OpenProject {
 			journal.release();
 			return null;
 		}
+		WaitingUpdates updates = sessions.updates(id);
 		Storage storage;
 		if (store == null) {
 			storage = new Storage(Access.UNAVAILABLE, problem);
@@ -493,11 +494,13 @@ public final class OpenProject {
 			storage = new Storage(store.offers(lone).any()
 					? Access.AVAILABLE
 					: Access.READ_ONLY, null);
+			store = WaitingUpdates.in(store, updates);
 		}
 		OpenProject project = new OpenProject(id, store, sessions, journal,
 				sessions.histories(id), sessions.recent(id), worker, main,
 				later, lone, storage, budget);
-		project.texts.kept = kept;
+		project.texts.kept = move -> updates.follow(move) &&
+				(kept == null || kept.follow(move));
 		journal.removeLeftovers();
 		// A rename or deletion the process died in is finished or dropped
 		// before the journals are looked at.
@@ -1009,6 +1012,12 @@ public final class OpenProject {
 		keepSelection(false);
 	}
 
+	/** The update of copy is over: its texts leave every row. */
+	public void forgetUpdate(ProjectPath copy) {
+		openedFiles.follow(new Journal.Move(HalfUpdate.folder(copy), null));
+		keepSelection(false);
+	}
+
 	/**
 	 * Run runs, the copy of what ran, and load shown, the copy of the file
 	 * in the editor, with the selection and the scroll that file had,
@@ -1100,7 +1109,7 @@ public final class OpenProject {
 	 */
 	public boolean offersRun(ProjectPath path) {
 		ShaderLanguage listed = ShaderLanguage.listed(path.getFileName());
-		return !path.equals(running) &&
+		return !path.equals(running) && HalfUpdate.copyOf(path) == null &&
 				listed != ShaderLanguage.UNSUPPORTED &&
 				(listed == ShaderLanguage.GLSL ||
 						language(path) == ShaderLanguage.GLSL);
@@ -2160,20 +2169,7 @@ public final class OpenProject {
 	public void rename(ProjectPath from, ProjectPath to, ProjectPath beside,
 			ProjectPath besideTo, Callback<Moved> done) {
 		if (beside == null) {
-			if (LibraryUpdate.manifestOf(from) == null ||
-					LibraryUpdate.manifestOf(to) == null) {
-				rename(from, to, done);
-				return;
-			}
-			// What waits for a library goes on where that is.
-			waiting(List.of(from), waits -> {
-				if (waits.isEmpty()) {
-					rename(from, to, done);
-				} else {
-					rename(from, to, waits.get(0), HalfUpdate.folder(to),
-							done);
-				}
-			});
+			rename(from, to, done);
 			return;
 		}
 		Refused open = refusal(new Journal.Move(beside, besideTo));
@@ -2225,18 +2221,15 @@ public final class OpenProject {
 		});
 	}
 
-	/** Tell done where updates of the libraries among paths wait. */
-	public void waiting(List<ProjectPath> paths,
-			Callback<List<ProjectPath>> done) {
+	/** Tell done whether updates of libraries in paths wait. */
+	public void waiting(List<ProjectPath> paths, Callback<Boolean> done) {
 		worker.execute(() -> {
-			List<ProjectPath> waits = new ArrayList<>();
+			boolean waits = false;
 			for (ProjectPath path : paths) {
-				if (LibraryUpdate.manifestOf(path) != null &&
-						HalfUpdate.waits(store, path)) {
-					waits.add(HalfUpdate.folder(path));
-				}
+				waits |= HalfUpdate.waitsIn(store, path);
 			}
-			main.execute(() -> done.done(waits));
+			boolean found = waits;
+			main.execute(() -> done.done(found));
 		});
 	}
 

@@ -1572,7 +1572,8 @@ public final class Projects {
 	public ProjectStore files(String id) {
 		SafProjects.Opened opened = openFiles(id);
 		return opened != null && opened.files() != null
-				? opened.files()
+				? opened.files() instanceof ZipProjectFiles ? opened.files()
+				: WaitingUpdates.in(opened.files(), sessions.updates(id))
 				: new ProjectStore() {
 					@Override
 					public Read read(ProjectPath path) {

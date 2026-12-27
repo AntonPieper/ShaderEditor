@@ -19,7 +19,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -530,8 +529,9 @@ final class FolderActions {
 		boolean beyond;
 		// Null until it is known.
 		Boolean undoable;
-		// The updates that wait for one of them and go too: known by then.
-		List<ProjectPath> waiting = List.of();
+		// Whether an update of a library waits in one and goes too: known by
+		// then.
+		boolean waiting;
 		// Asked for one file that may go without a question.
 		Boolean there;
 		// Only asked while the app is the wallpaper.
@@ -844,14 +844,11 @@ final class FolderActions {
 				// Replaced once the dialog is there.
 				.setMessage(say(count, R.string.nav_reading_by,
 						R.string.nav_reading_by_several))
-				.setPositiveButton(R.string.nav_delete, (d, which) -> {
-					List<ProjectPath> all = new ArrayList<>(paths);
-					all.addAll(asked.waiting);
-					// Asked again where Undo went since this was told.
-					Deleting.delete(activity, holds, project, all, name,
-							Boolean.FALSE.equals(asked.undoable),
-							results -> deleted(key, project, results));
-				})
+				.setPositiveButton(R.string.nav_delete, (d, which) ->
+						// Asked again where Undo went since this was told.
+						Deleting.delete(activity, holds, project, paths, name,
+								Boolean.FALSE.equals(asked.undoable),
+								results -> deleted(key, project, results)))
 				.setNegativeButton(android.R.string.cancel, null)
 				.create();
 		// What asked for it, a sheet or a menu, closes as this opens: the
@@ -894,7 +891,7 @@ final class FolderActions {
 				told = join(activity.getString(
 						R.string.nav_delete_no_undo), told);
 			}
-			if (!asked.waiting.isEmpty()) {
+			if (asked.waiting) {
 				told = join(activity.getString(
 						R.string.library_delete_update), told);
 			}
@@ -918,32 +915,21 @@ final class FolderActions {
 
 	// What went is told with one Undo, which goes with the message.
 	private void deleted(@NonNull String key, @NonNull OpenProject project,
-			@NonNull Map<ProjectPath, OpenProject.Moved> all) {
-		// An update that went with its library is told as that.
-		Map<ProjectPath, OpenProject.Moved> results = new LinkedHashMap<>();
-		List<OpenProject.Undo> undos = new ArrayList<>();
-		for (Map.Entry<ProjectPath, OpenProject.Moved> one : all.entrySet()) {
-			if (!ProjectPath.isHidden(one.getKey().getFileName())) {
-				results.put(one.getKey(), one.getValue());
-			} else if (one.getValue() instanceof OpenProject.Deleted gone &&
-					gone.undo() != null) {
-				undos.add(gone.undo());
-			}
-		}
+			@NonNull Map<ProjectPath, OpenProject.Moved> results) {
 		if (results.size() == 1) {
 			ProjectPath path = results.keySet().iterator().next();
 			OpenProject.Moved moved = results.get(path);
 			if (moved instanceof OpenProject.Deleted deleted &&
 					deleted.undo() != null) {
-				undos.add(deleted.undo());
-				holds.offer(new ProjectHolds.Offer(key, project, undos,
-						activity.getString(
+				holds.offer(new ProjectHolds.Offer(key, project,
+						List.of(deleted.undo()), activity.getString(
 								R.string.nav_deleted, path.getFileName())));
 			}
 			answered(key, path, moved, R.string.nav_cannot_delete);
 			return;
 		}
 		List<ProjectPath> gone = new ArrayList<>();
+		List<OpenProject.Undo> undos = new ArrayList<>();
 		String failed = null;
 		for (Map.Entry<ProjectPath, OpenProject.Moved> result :
 				results.entrySet()) {

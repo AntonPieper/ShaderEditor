@@ -34,11 +34,11 @@ public class ConflictWordsTest {
 	// The mark says it, so a side typed anew needs no guess.
 	@Test
 	public void theMarkSaysWhichLinesOfTheBaseTheyWere() {
-		ConflictWords words = new ConflictWords("f(a, b);\nf(a, b);\n", "", "",
-				true);
+		ConflictWords words = new ConflictWords("f(a, b);\nf(a, b);\n",
+				"f(a, b);\nf(x, b);\n", "f(a, b);\nf(a, y);\n", true);
 		assertEquals("f(x, y);\n", words.reckon(new ConflictWords.Sides(
 				List.of("f(x, b);"), List.of("f(a, y);"), "1,1")).combined());
-		for (String mark : List.of("", "2,1", "HEAD", "99999999999,1")) {
+		for (String mark : List.of("", "0,1", "2,1", "-", "HEAD", "99999999999,1")) {
 			assertNull(words.reckon(new ConflictWords.Sides(
 					List.of("f(x, b);"), List.of("f(a, y);"), mark))
 					.combined());

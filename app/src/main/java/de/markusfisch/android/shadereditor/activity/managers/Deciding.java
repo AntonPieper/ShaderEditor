@@ -333,7 +333,8 @@ public final class Deciding {
 		if (text != read) {
 			read = text;
 			// What is settled is text, but for what Undo brings back.
-			conflicts = merge.isSettled() ? ofMerge() : Conflicts.of(text);
+			conflicts = merge.isSettled() ? ofMerge()
+					: Conflicts.of(text, "", merge.own());
 			code.bandsChanged();
 			sides.clear();
 			for (int i = 0; i < conflicts.count(); ++i) {
@@ -533,7 +534,8 @@ public final class Deciding {
 
 	// Those that this merge made.
 	private Conflicts ofMerge() {
-		return Conflicts.of(document.text(), merge.name());
+		return Conflicts.of(document.text(), merge.name(),
+				merge.isSettled() ? merge.own() : null);
 	}
 
 	private <T extends View> T view(int id) {

@@ -53,11 +53,12 @@ final class LibraryThreeWay {
 	 * of the library name. made is what an update that was cut off made of
 	 * the files: what it wrote is not merged again, what is not there is not
 	 * one the user deleted, and what it wrote in part is not theirs. half
-	 * has what was decided, edited the files as the editor has them.
+	 * has what was decided, in stored: a file with that is asked for again
+	 * where the user changed the copy there, whatever it is now.
 	 */
 	static Plan of(String name, int version, Map<String, byte[]> mine,
 			Map<String, byte[]> base, Map<String, byte[]> theirs,
-			Map<String, Made> made, HalfUpdate half, ProjectFiles edited)
+			Map<String, Made> made, HalfUpdate half, ProjectStore stored)
 			throws LibraryAdding.Refused {
 		Plan plan = new Plan(new LinkedHashMap<>(), new HashMap<>(),
 				new HashSet<>(), new ArrayList<>());
@@ -82,17 +83,27 @@ final class LibraryThreeWay {
 					plan.told.put(file, LibraryUpdate.State.KEPT);
 				}
 			} else if (done != null && (is == null || done.isPart(is, hash)) &&
-					half.wrote(edited, file, comes, done.result()) != null) {
+					half.wrote(stored, file, comes, done.result(), is)
+							!= null) {
 				// Cut off while what was decided was written.
-				result = half.wrote(edited, file, comes, done.result());
+				result = half.wrote(stored, file, comes, done.result(), is);
 				plan.told.put(file, LibraryUpdate.State.MERGED);
 			} else if (done != null && is != null &&
-					done.isPart(is, hash)) {
+					done.isPart(is, hash) &&
+					!half.isDecided(stored, file)) {
 				result = comes;
 				if (comes == null || !LibraryUpdate.begins(comes, is) ||
 						!done.result().equals(hash(file, comes))) {
 					plan.lost.add(file);
 				}
+			} else if (is != null && comes != null &&
+					half.isDecided(stored, file)) {
+				HalfUpdate.Clash clash = half.clash(stored, file, is, comes);
+				plan.clashes.add(clash);
+				result = half.result(clash);
+				plan.told.put(file, LineMerge.same(result, is)
+						? LibraryUpdate.State.KEPT
+						: LibraryUpdate.State.MERGED);
 			} else if (was == null && comes == null &&
 					hasTwin(file, theirs)) {
 				// Not every storage has room for both names.
@@ -120,7 +131,7 @@ final class LibraryThreeWay {
 				}
 				if (merged == null && is != null &&
 						(comes != null || !hasTwin(file, theirs))) {
-					HalfUpdate.Clash clash = half.clash(edited, file, is,
+					HalfUpdate.Clash clash = half.clash(stored, file, is,
 							comes);
 					plan.clashes.add(clash);
 					merged = half.result(clash);

@@ -408,10 +408,13 @@ final class UpdatingLibrary {
 	private static void read(@NonNull OpenProject project,
 			@NonNull ProjectPath copy, @NonNull ProjectPath library,
 			@NonNull Read read) {
-		save(project, copy, () -> project.refresh(reread -> {
+		save(project, copy, unsaved -> project.refresh(reread -> {
+			if (unsaved != null) {
+				read.done(null, unsaved);
+				return;
+			}
 			for (ProjectPath path : project.conflicts().keySet()) {
 				if (path.equals(LibraryUpdate.manifestOf(copy)) ||
-						copy.equals(HalfUpdate.copyOf(path)) ||
 						path.toString().startsWith(copy + "/") ||
 						path.toString().startsWith(library + "/")) {
 					read.done(null, Said.of(Said.Kind.CHANGED_ELSEWHERE,
@@ -423,19 +426,31 @@ final class UpdatingLibrary {
 		}));
 	}
 
-	// What is typed in the update that waits for copy.
+	private interface Kept {
+		void done(@Nullable Said problem);
+	}
+
+	// What is typed in the update that waits for copy; done gets why some of
+	// it is not saved.
 	private static void save(@NonNull OpenProject project,
-			@NonNull ProjectPath copy, @NonNull Runnable done) {
+			@NonNull ProjectPath copy, @NonNull Kept done) {
 		int[] left = {1};
+		Said[] problem = {null};
 		Runnable saved = () -> {
 			if (--left[0] == 0) {
-				done.run();
+				done.done(problem[0]);
 			}
 		};
 		for (ProjectPath path : project.unsaved()) {
 			if (copy.equals(HalfUpdate.copyOf(path))) {
 				++left[0];
-				project.save(path, outcome -> saved.run());
+				project.save(path, outcome -> {
+					problem[0] = outcome instanceof OpenProject.Failed failed
+							? failed.said()
+							: outcome instanceof OpenProject.Conflict changed
+							? changed.said() : problem[0];
+					saved.run();
+				});
 			}
 		}
 		saved.run();
@@ -817,6 +832,7 @@ final class UpdatingLibrary {
 		asker.leave(key, copy);
 		change(key, copy, store -> HalfUpdate.abort(store, copy), asker,
 				project -> project.refresh(read -> {
+					project.forgetUpdate(copy);
 					host.changed(key);
 					host.release(project);
 				}));
@@ -845,12 +861,13 @@ final class UpdatingLibrary {
 						copy.getFileName(), problem);
 				return;
 			}
-			save(project, copy, () -> host.change(key, store -> {
+			save(project, copy, unsaved -> host.change(key, store -> {
 				try {
 					work.run(store);
 					return new ProjectStore.Done(null);
 				} catch (LibraryAdding.Refused e) {
-					return refused(e.getMessage());
+					return new ProjectStore.Refused(
+							ProjectStore.Refusal.FAILED, e.said());
 				} catch (OutOfMemoryError e) {
 					return refused(ProjectFiles.NO_MEMORY.english());
 				}
@@ -946,6 +963,7 @@ final class UpdatingLibrary {
 				return;
 			}
 			asker.leave(key, compared.copy());
+			project.forgetUpdate(compared.copy());
 			LibraryUpdate.Applied done = applied[0];
 			// The new files show in the editor; Undo there leads back to
 			// what was not saved.

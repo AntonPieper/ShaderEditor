@@ -885,7 +885,7 @@ final class FolderSource {
 	// for every folder.
 	private boolean readsBelow() {
 		return contents != null && project != null && !file &&
-				!(project.files() instanceof SafProjectFiles);
+				!(project.files().stored() instanceof SafProjectFiles);
 	}
 
 	// What the folders at paths of project hold, as far as it is known.

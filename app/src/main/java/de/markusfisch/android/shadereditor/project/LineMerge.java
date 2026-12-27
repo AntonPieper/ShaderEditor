@@ -7,6 +7,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Conflicts;
+import de.markusfisch.android.shadereditor.editor.Text;
+
 /**
  * Merges two changes of a text line by line, as git merge-file does: a clash
  * is where the changes of both overlap or touch and differ. A clash has no
@@ -112,6 +115,60 @@ final class LineMerge {
 				: joined.getBytes(StandardCharsets.ISO_8859_1);
 	}
 
+	/**
+	 * decided, the text of marks made of the file of, for is, what that file
+	 * is now. A mark of its own is round each place that both changed, with
+	 * the lines of is first; a clash nobody decided counts as one place there,
+	 * and as the lines of its second side. name ends all marks.
+	 */
+	static byte[] rebased(byte[] of, byte[] decided, byte[] is, String name) {
+		String end = new String(name.getBytes(StandardCharsets.UTF_8),
+				StandardCharsets.ISO_8859_1);
+		List<String> all = lines(decided);
+		List<String> lines = new ArrayList<>();
+		// Each open one as one line, which no text can hold.
+		List<List<String>> open = new ArrayList<>();
+		Conflicts marks = Conflicts.of(Text.of(new String(decided,
+				StandardCharsets.UTF_8)), name);
+		int done = 0;
+		for (int i = 0; i < marks.count(); ++i) {
+			Conflicts.Conflict one = marks.get(i);
+			lines.addAll(all.subList(done, one.start()));
+			lines.add("\0" + open.size() + "\n");
+			done = Math.min(all.size(), one.end() + 1);
+			open.add(all.subList(one.start(), done));
+			open.add(all.subList(one.middle() + 1, one.end()));
+		}
+		lines.addAll(all.subList(done, all.size()));
+		String joined = joined(lines(of), lines(is), lines, "\0");
+		StringBuilder text = new StringBuilder();
+		boolean both = false;
+		for (String line : joined != null
+				? lines(joined.getBytes(StandardCharsets.ISO_8859_1))
+				// Too much changed: all of both.
+				: whole(lines(is), lines)) {
+			if (line.startsWith("<<<<<<< ") && line.endsWith("\0\n")) {
+				both = true;
+				text.append("<<<<<<< -\n");
+			} else if (line.equals(">>>>>>> \0\n")) {
+				both = false;
+				text.append(">>>>>>> ").append(end).append("\n");
+			} else if (line.startsWith("\0")) {
+				append(text, open.get(Integer.parseInt(line.trim()) +
+						(both ? 1 : 0)));
+			} else {
+				text.append(line);
+			}
+		}
+		return text.toString().getBytes(StandardCharsets.ISO_8859_1);
+	}
+
+	private static List<String> whole(List<String> one, List<String> two) {
+		StringBuilder text = new StringBuilder();
+		mark(text, 0, 0, one, two, "\0");
+		return lines(text.toString().getBytes(StandardCharsets.ISO_8859_1));
+	}
+
 	/** The one text with the changes of both, or null: a clash. */
 	static String joined(List<String> was, List<String> mine,
 			List<String> its) {
@@ -181,7 +238,7 @@ final class LineMerge {
 		}
 		append(merged, one.subList(0, first));
 		merged.append("<<<<<<< ").append(start).append(",")
-				.append(end - start).append("\n");
+				.append(end - start).append(name.equals("\0") ? "\0\n" : "\n");
 		append(merged, one.subList(first, one.size() - last));
 		endLine(merged);
 		merged.append("=======\n");

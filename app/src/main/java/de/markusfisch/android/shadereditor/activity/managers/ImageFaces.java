@@ -222,7 +222,7 @@ public final class ImageFaces {
 	@Nullable
 	private Bitmap thumbnail(@NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull CancellationSignal cancel) {
-		if (!(project.files() instanceof SafProjectFiles folder)) {
+		if (!(project.files().stored() instanceof SafProjectFiles folder)) {
 			return null;
 		}
 		try {

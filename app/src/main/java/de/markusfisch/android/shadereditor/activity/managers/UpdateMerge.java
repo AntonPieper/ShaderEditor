@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
+import java.util.Set;
+
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.ConflictWords;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
@@ -196,6 +198,12 @@ final class UpdateMerge implements FileMerge {
 	@Override
 	public boolean isSettled() {
 		return shown.settled();
+	}
+
+	@Nullable
+	@Override
+	public Set<String> own() {
+		return shown.own();
 	}
 
 	@NonNull

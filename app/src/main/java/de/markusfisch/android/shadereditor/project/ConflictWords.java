@@ -48,7 +48,7 @@ public final class ConflictWords {
 	}
 
 	private record Conflict(List<String> ours, List<String> theirs,
-			List<String> base) {
+			List<String> base, int start) {
 	}
 
 	// The lines of the three files; base has none where there was no file.
@@ -73,7 +73,7 @@ public final class ConflictWords {
 		this.base = lines(base != null ? base : "");
 		this.ours = lines(ours);
 		this.theirs = lines(theirs);
-		conflicts = placed ? List.of() : conflicts();
+		conflicts = conflicts();
 		boolean was = cut(base != null ? base : "");
 		cut = cut(ours) != was ? cut(ours) : cut(theirs);
 	}
@@ -131,7 +131,13 @@ public final class ConflictWords {
 		}
 		int from = Integer.parseInt(place.group(1));
 		int to = from + Integer.parseInt(place.group(2));
-		return to <= base.size() ? base.subList(from, to) : null;
+		for (Conflict conflict : conflicts) {
+			if (conflict.start() == from &&
+					conflict.base().size() == to - from) {
+				return conflict.base();
+			}
+		}
+		return null;
 	}
 
 	// The lines of base that the sides stand for: those of the conflict of
@@ -170,7 +176,8 @@ public final class ConflictWords {
 			conflicts.add(new Conflict(
 					ours.subList(clash.from(), clash.to()),
 					theirs.subList(clash.in(), clash.out()),
-					base.subList(clash.start(), clash.end())));
+					base.subList(clash.start(), clash.end()),
+					clash.start()));
 		}
 		return conflicts;
 	}

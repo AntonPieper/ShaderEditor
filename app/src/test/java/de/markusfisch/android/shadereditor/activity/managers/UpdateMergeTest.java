@@ -29,13 +29,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
@@ -47,7 +52,8 @@ public class UpdateMergeTest {
 	private static final String MINE =
 			"float hash21(vec2 p) { return 0.5; }\n";
 	private static final String FILE = "Sun/lib/noise/noise.glsl";
-	private static final String HIDDEN = "Sun/lib/.noise/noise/noise.glsl";
+	private static final String HIDDEN =
+			"Sun/lib/noise/.shadereditor-update/noise.glsl";
 
 	@Rule
 	public final Screens screens = new Screens();
@@ -76,6 +82,30 @@ public class UpdateMergeTest {
 	private String read(String file) throws IOException {
 		return new String(Files.readAllBytes(new File(folder, file).toPath()),
 				StandardCharsets.UTF_8);
+	}
+
+	// As the next task of the queue finds it.
+	private <T> T ask(Function<ProjectStore, T> question) {
+		AtomicReference<T> answer = new AtomicReference<>();
+		boolean[] told = {false};
+		new Projects(RuntimeEnvironment.getApplication()).change(files().key(),
+				store -> {
+					answer.set(question.apply(store));
+					return new ProjectStore.Done(null);
+				}, done -> told[0] = true);
+		Screens.until("the queue", () -> told[0]);
+		return answer.get();
+	}
+
+	private String draft() {
+		return ask(store -> store.read(ProjectPath.of(HIDDEN))
+				instanceof ProjectFiles.Content content
+				? new String(content.bytes(), StandardCharsets.UTF_8) : null);
+	}
+
+	private boolean waits() {
+		return ask(store -> HalfUpdate.waits(store,
+				ProjectPath.of("Sun/lib/noise")));
 	}
 
 	private Object library() {
@@ -154,11 +184,11 @@ public class UpdateMergeTest {
 				R.id.library_clashes)).getChildAt(0);
 		assertEquals("decided", row.<TextView>findViewById(
 				R.id.conflict_state).getText().toString());
-		String decided = read(HIDDEN);
+		String decided = draft();
 		button(R.id.library_apply).performClick();
 		shows(FILE);
 		Screens.until("it is over", () ->
-				!new File(folder, "Sun/lib/.noise").exists());
+				!waits());
 		assertEquals(decided, read(FILE));
 		assertTrue(read(FILE).contains("return 0.5;"));
 		Screens.until("the bar goes", () -> !bar());
@@ -193,7 +223,7 @@ public class UpdateMergeTest {
 		browser.go(Level.folder(files().key(), "Sun/lib"));
 		Screens.until("the libraries", () -> browser.listing() != null &&
 				browser.listing().toString().contains("Sun/lib/noise"));
-		assertFalse(browser.listing().toString().contains(".noise"));
+		assertFalse(browser.listing().toString().contains("-update"));
 	}
 
 	@Test
@@ -211,7 +241,7 @@ public class UpdateMergeTest {
 		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		shows(FILE);
 		Screens.until("it is gone", () ->
-				!new File(folder, "Sun/lib/.noise").exists());
+				!waits());
 		assertEquals(MINE, read(FILE));
 		Screens.until("the bar goes", () -> !bar());
 	}
@@ -220,7 +250,7 @@ public class UpdateMergeTest {
 	public void deletingTheLibraryNamesItsUpdateAndUndoBringsBoth()
 			throws IOException {
 		decide();
-		String marked = read(HIDDEN);
+		String marked = draft();
 		Object drawer = ReflectionHelpers.getField(library(), "drawer");
 		FolderActions actions = ReflectionHelpers.getField(drawer,
 				"folderActions");
@@ -238,14 +268,14 @@ public class UpdateMergeTest {
 		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		Screens.until("both are gone", () ->
 				!new File(folder, "Sun/lib/noise").exists() &&
-						!new File(folder, "Sun/lib/.noise").exists());
+						!waits());
 		Screens.until("its Undo", () -> screen.get().findViewById(
 				com.google.android.material.R.id.snackbar_action) != null);
 		press(com.google.android.material.R.id.snackbar_action);
 		Screens.until("both are back", () ->
 				new File(folder, FILE).exists() &&
-						new File(folder, HIDDEN).exists());
+						waits());
 		assertEquals(MINE, read(FILE));
-		assertEquals(marked, read(HIDDEN));
+		assertEquals(marked, draft());
 	}
 }

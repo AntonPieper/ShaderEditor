@@ -140,7 +140,7 @@ public final class LibraryUpdateSheet {
 				!compared.yours().isEmpty());
 		dialog = LibrarySheet.dialog(context, view, title);
 		view.findViewById(R.id.library_cancel).setOnClickListener(v -> {
-			if (isBegun()) {
+			if (compared.canAbort()) {
 				this.chosen.abort();
 			} else {
 				dialog.dismiss();
@@ -207,12 +207,8 @@ public final class LibraryUpdateSheet {
 									version)
 					: context.getString(R.string.library_version, version));
 		}
-		((TextView) view.findViewById(R.id.library_cancel)).setText(isBegun()
+		((TextView) view.findViewById(R.id.library_cancel)).setText(compared.canAbort()
 				? R.string.library_abort : android.R.string.cancel);
-	}
-
-	private boolean isBegun() {
-		return compared.half() != null && compared.half().begun();
 	}
 
 	private void side(@NonNull View row, @NonNull HalfUpdate.Clash clash,

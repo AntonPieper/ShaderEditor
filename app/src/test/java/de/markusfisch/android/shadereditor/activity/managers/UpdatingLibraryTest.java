@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -222,12 +223,26 @@ public class UpdatingLibraryTest {
 
 	// Without room, nothing can be written.
 	private ProjectStore store() {
-		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		ProjectStore files = disk.updating(new DirectoryProjectFiles(root), full);
 		return !full ? files : (ProjectStore) Proxy.newProxyInstance(
 				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
 				(proxy, method, arguments) -> method.getName().equals("write")
 						? new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 								"full") : method.invoke(files, arguments));
+	}
+
+	private String draft(String path) {
+		return store().read(ProjectPath.of(path))
+				instanceof ProjectFiles.Content content
+				? new String(content.bytes(), StandardCharsets.UTF_8) : null;
+	}
+
+	private void draft(String path, String text) {
+		ProjectStore files = store();
+		ProjectPath at = ProjectPath.of(path);
+		assertTrue(files.write(at, text.getBytes(StandardCharsets.UTF_8),
+				((ProjectFiles.Content) files.read(at)).revision())
+				instanceof ProjectStore.Done);
 	}
 
 	private void run() {
@@ -305,8 +320,8 @@ public class UpdatingLibraryTest {
 		// All of it is of version 2, but for what the user wrote.
 		chosen.decide(null);
 		run();
-		String hidden = "Sunset/lib/.noise/noise/noise.glsl";
-		disk.write(hidden, disk.stored(hidden).replaceAll(
+		String hidden = "Sunset/lib/noise/.shadereditor-update/noise.glsl";
+		draft(hidden, draft(hidden).replaceAll(
 				"(?s)<<<<<<<.*?=======\n(.*?)>>>>>>>[^\n]*\n", "$1"));
 		compare(ProjectPath.of("Sunset/lib/noise"));
 		chosen.apply(compared.take(), false);
@@ -664,7 +679,8 @@ public class UpdatingLibraryTest {
 		update();
 	}
 
-	private static final String HIDDEN = "Sunset/lib/.glow/glow/glow.glsl";
+	private static final String HIDDEN =
+			"Sunset/lib/glow/.shadereditor-update/glow.glsl";
 
 	@Test
 	public void conflictsAreDecidedAndTheUndoLeadsBackToThem()
@@ -695,7 +711,7 @@ public class UpdatingLibraryTest {
 		assertEquals("float both;\n", disk.stored(file.toString()));
 		assertEquals("float my;\n",
 				disk.stored("Sunset/lib/glow/rain.glsl"));
-		assertFalse(new File(root, "Sunset/lib/.glow").exists());
+		assertFalse(HalfUpdate.waits(store(), copy));
 		undo.run();
 		run();
 		assertEquals("float mine;\n", disk.stored(file.toString()));
@@ -713,7 +729,7 @@ public class UpdatingLibraryTest {
 		chosen.abort();
 		run();
 		assertEquals("abandon " + copy + " 3", told.get(2));
-		assertFalse(new File(root, "Sunset/lib/.glow").exists());
+		assertFalse(HalfUpdate.waits(store(), copy));
 		assertEquals("float mine;\n", disk.stored(file.toString()));
 		update();
 		chosen.decide(null);
@@ -722,7 +738,7 @@ public class UpdatingLibraryTest {
 				"{\"libraries\": {\"glow\": \"mira/glow@4\"}}\n");
 		compare();
 		assertEquals("abandon " + copy + " 4", told.get(told.size() - 1));
-		assertFalse(new File(root, "Sunset/lib/.glow").exists());
+		assertFalse(HalfUpdate.waits(store(), copy));
 	}
 
 	@Test
@@ -733,7 +749,7 @@ public class UpdatingLibraryTest {
 		run();
 		assertEquals("not updated glow", told.get(1));
 		assertFalse(updating.isBusy());
-		assertFalse(new File(root, "Sunset/lib/.glow").exists());
+		assertFalse(HalfUpdate.waits(store(), copy));
 	}
 
 	@Test
@@ -741,14 +757,14 @@ public class UpdatingLibraryTest {
 		updateWithConflicts();
 		chosen.decide(null);
 		run();
-		String marked = disk.stored(HIDDEN);
+		String marked = draft(HIDDEN);
 		OpenProject.Moved[] moved = {null};
 		disk.project.rename(copy, ProjectPath.of("Sunset/lib/light"), null,
 				null, done -> moved[0] = done);
 		run();
 		assertTrue(moved[0] instanceof OpenProject.Renamed);
-		assertEquals(marked, disk.stored("Sunset/lib/.light/glow/glow.glsl"));
-		assertFalse(new File(root, "Sunset/lib/.glow").exists());
+		assertEquals(marked, draft(HIDDEN.replace("lib/glow", "lib/light")));
+		assertFalse(HalfUpdate.waits(store(), copy));
 	}
 
 	// Its text was typed and not saved when the update was written.
@@ -771,23 +787,72 @@ public class UpdatingLibraryTest {
 			run();
 			assertEquals(Set.of(), disk.project.unsaved());
 			assertEquals(Map.of(), disk.project.conflicts());
-			assertFalse(new File(root, "Sunset/lib/.glow").exists());
+			assertFalse(HalfUpdate.waits(store(), copy));
 		}
 	}
 
 	@Test
-	public void aDecidedTextChangedElsewhereIsAskedForFirst()
+	public void itsTextIsInNoRowOnceItIsOver() throws Exception {
+		ProjectPath draft = ProjectPath.of(HIDDEN);
+		disk.build(ProjectPath.of("Sunset/main.frag"));
+		for (boolean abort : new boolean[]{true, false}) {
+			updateWithConflicts();
+			chosen.choose(compared.take().clashes().get(1),
+					HalfUpdate.Choice.YOURS);
+			run();
+			load(draft);
+			for (ProjectPath path : List.of(draft, file)) {
+				disk.project.show(path);
+				disk.project.look(path);
+			}
+			assertTrue(disk.project.row().contains(draft));
+			assertFalse(disk.project.offersRun(draft));
+			draft(HIDDEN, "float both;\n");
+			compare();
+			if (abort) {
+				chosen.abort();
+			} else {
+				chosen.apply(compared.take(), false);
+			}
+			run();
+			assertFalse(disk.project.row().contains(draft));
+		}
+	}
+
+	// The library is the new version by hand, but something was decided.
+	@Test
+	public void aDraftIsNotGivenUpWithoutATap() throws Exception {
+		updateWithConflicts();
+		chosen.decide(null);
+		run();
+		draft(HIDDEN, "important draft\n");
+		disk.write(file.toString(), "float its;\n");
+		assertTrue(new File(root, copy + "/rain.glsl").delete());
+		compare();
+		assertTrue(compared.take().isOpen());
+		assertEquals("important draft\n", draft(HIDDEN));
+	}
+
+	@Test
+	public void deletingTheProjectKeepsWhatWaitsForItsUndo()
 			throws Exception {
 		updateWithConflicts();
-		chosen.choose(compared.take().clashes().get(1),
-				HalfUpdate.Choice.YOURS);
+		chosen.decide(null);
 		run();
-		Document document = load(ProjectPath.of(HIDDEN));
-		document.replace(0, document.text().length(),
-				Text.of("float both;\n"));
-		disk.write(HIDDEN, "float elsewhere;\n");
-		compare();
-		assertEquals("cannot compare glow", told.get(told.size() - 1));
+		ProjectPath project = ProjectPath.of("Sunset");
+		boolean[] waits = {false};
+		disk.project.waiting(List.of(project), found -> waits[0] = found);
+		disk.settle();
+		assertTrue(waits[0]);
+		String marked = draft(HIDDEN);
+		OpenProject.Moved[] moved = {null};
+		disk.project.delete(project, Map.of(), done -> moved[0] = done);
+		run();
+		assertFalse(HalfUpdate.waits(store(), copy));
+		disk.project.restore(((OpenProject.Deleted) moved[0]).undo(), done -> {
+		});
+		run();
+		assertEquals(marked, draft(HIDDEN));
 	}
 
 	// The manifest names a library of somebody else by the time the site

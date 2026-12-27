@@ -179,6 +179,14 @@ public final class LibraryUpdate {
 		}
 
 		/**
+		 * Whether an update waits that can be given up: not once files are
+		 * written, as only the update makes the copy whole again.
+		 */
+		public boolean canAbort() {
+			return half != null && half.begun() && !cut();
+		}
+
+		/**
 		 * With the calls of both sides, or null once they are not wanted;
 		 * files reads what is no text of folder. On any one thread.
 		 */
@@ -344,8 +352,8 @@ public final class LibraryUpdate {
 				HalfUpdate half = HalfUpdate.read(stored, copy);
 				boolean stale = half != null &&
 						!half.was.equals(merging.of());
-				if (stale && half.isDone(stored, copy, published)) {
-					half.delete(stored);
+				if (stale && half.isDone(stored, published)) {
+					HalfUpdate.abort(stored, copy);
 					half = null;
 				}
 				throw new Published(published, mark != null,
@@ -625,12 +633,9 @@ public final class LibraryUpdate {
 		try {
 			HalfUpdate half = HalfUpdate.read(files, copy);
 			if (half != null && (applied != null
-					? half.source.value().equals(version)
-					: half.isDone(files, copy, version))) {
-				Map<ProjectPath, byte[]> gone = half.delete(files);
-				if (applied != null) {
-					applied.half = gone;
-				}
+					? HalfUpdate.is(files, copy, applied.half)
+					: half.isDone(files, version))) {
+				HalfUpdate.abort(files, copy);
 			}
 		} catch (LibraryAdding.Refused | OutOfMemoryError e) {
 			// The next compare takes it away.
@@ -706,7 +711,7 @@ public final class LibraryUpdate {
 					manifest);
 			LibraryThreeWay.Plan plan = base != null
 					? LibraryThreeWay.of(source.name(), version, its.files(),
-							base, whole, made, half, files) : null;
+							base, whole, made, half, stored) : null;
 			Map<ProjectPath, byte[]> written = changes(its,
 					plan != null ? plan.files() : whole);
 			List<String> needed = new ArrayList<>();
@@ -811,7 +816,7 @@ public final class LibraryUpdate {
 			return side(stored, its, mine, written, needed, older, names,
 					told, lost, noted.toString(), says, old,
 					plan != null ? plan.clashes() : List.of(),
-					plan != null ? half.dropped(files, plan)
+					plan != null ? half.dropped(stored, plan)
 							: Set.of());
 		} catch (LibraryAdding.Refused e) {
 			return new Side(its.at(), e.getMessage());
@@ -953,7 +958,7 @@ public final class LibraryUpdate {
 		private final Map<ProjectPath, byte[]> before = new LinkedHashMap<>();
 		private final Map<ProjectPath, byte[]> after = new LinkedHashMap<>();
 		// Where it was decided, which goes on once it is undone.
-		private Map<ProjectPath, byte[]> half = Map.of();
+		private Map<String, byte[]> half = Map.of();
 		// The folders that were there: putting back leaves them.
 		private final Set<String> stood = new HashSet<>();
 
@@ -990,8 +995,12 @@ public final class LibraryUpdate {
 						return path.toString();
 					}
 				}
-				if (HalfUpdate.isOther(files, side.target(), half)) {
-					return HalfUpdate.folder(side.target()).toString();
+				boolean waits = HalfUpdate.waits(files, side.target());
+				// Its own is there where this failed before, or a change of it
+				// kept it.
+				if (waits && !half.isEmpty() && !HalfUpdate.is(files,
+						side.target(), half)) {
+					return "a later update of " + side.target() + " waits";
 				}
 				write(files, mark(side.target()), side.undoing().getBytes(
 						StandardCharsets.UTF_8), side.target(), stood);
@@ -999,7 +1008,9 @@ public final class LibraryUpdate {
 					write(files, mark, side.written().get(mark),
 							side.target(), stood);
 				}
-				HalfUpdate.restore(files, half);
+				if (!waits && !half.isEmpty()) {
+					HalfUpdate.restore(files, side.target(), half);
+				}
 			} catch (LibraryAdding.Refused e) {
 				return e.getMessage();
 			} catch (OutOfMemoryError e) {
@@ -1150,6 +1161,7 @@ public final class LibraryUpdate {
 			throw changed(side.keep());
 		}
 		Applied applied = new Applied(side);
+		applied.half = HalfUpdate.all(files, side.target());
 		String problem;
 		try {
 			applied.run(files, keep);
