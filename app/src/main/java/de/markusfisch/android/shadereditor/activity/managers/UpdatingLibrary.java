@@ -39,6 +39,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.WaitDialog;
 
 /**
@@ -73,7 +74,7 @@ final class UpdatingLibrary {
 
 		/** Ask to give up its update, so that it stays version: then yes. */
 		void abandon(@NonNull ProjectPath copy, int version,
-				@NonNull Runnable yes);
+				@Nullable Said why, @NonNull Runnable yes);
 
 		/** Decide the conflicts of the file at path of key. */
 		void edit(@NonNull String key, @NonNull ProjectPath path);
@@ -263,12 +264,19 @@ final class UpdatingLibrary {
 
 		@Override
 		public void abandon(@NonNull ProjectPath copy, int version,
-				@NonNull Runnable yes) {
+				@Nullable Said why, @NonNull Runnable yes) {
+			String name = copy.getFileName();
 			asks = new MaterialAlertDialogBuilder(activity)
 					.setTitle(R.string.library_abort_ask)
-					.setMessage(activity.getString(R.string.library_abort_what,
-							copy.getFileName(), version))
-					.setNegativeButton(R.string.library_keep_deciding, null)
+					.setMessage(why == null ? activity.getString(
+							R.string.library_abort_what, name, version)
+							: activity.getString(R.string.library_cannot_compare,
+									name, SaidWords.of(activity, why)) +
+									"\n\n" + activity.getString(
+									R.string.library_abort_lost))
+					.setNegativeButton(why == null
+							? R.string.library_keep_deciding
+							: R.string.library_abort_not, null)
 					.setPositiveButton(R.string.library_abort,
 							(d, which) -> yes.run())
 					.show();
@@ -479,7 +487,7 @@ final class UpdatingLibrary {
 		if (published.stale) {
 			busy &= !wanted.get();
 			asker.ended();
-			asker.abandon(copy, LibraryAdding.version(published.value),
+			asker.abandon(copy, LibraryAdding.version(published.value), null,
 					() -> abort(key, copy, asker));
 			return;
 		} else if (published.half != null) {
@@ -565,7 +573,9 @@ final class UpdatingLibrary {
 		LibraryUpdate.Compared[] compared = {null};
 		String[] gone = {null};
 		LibraryUpdate.Published[] published = {null};
+		boolean[] waits = {false};
 		host.change(key, store -> {
+			waits[0] = LibraryUpdate.canAbort(store, copy);
 			try {
 				compared[0] = compared(store, texts, copy, library, source,
 						base, asked);
@@ -617,7 +627,13 @@ final class UpdatingLibrary {
 				return;
 			}
 			busy &= !wanted.get();
-			if (change instanceof ProjectStore.Refused refused) {
+			if (change instanceof ProjectStore.Refused refused &&
+					waits[0] && wanted.get()) {
+				// Else nothing could end it.
+				asker.ended();
+				asker.abandon(copy, 0, refused.said(),
+						() -> abort(key, copy, asker));
+			} else if (change instanceof ProjectStore.Refused refused) {
 				cannot(copy, refused.said(), wanted, asker);
 			} else if (wanted.get() && gone[0] != null) {
 				asker.whereIs(copy, shown(copy, gone[0]));
@@ -797,7 +813,7 @@ final class UpdatingLibrary {
 			@Override
 			public void abort() {
 				asker.abandon(compared.copy(), LibraryAdding.version(
-						compared.was()), () -> UpdatingLibrary.this.abort(key,
+						compared.was()), null, () -> UpdatingLibrary.this.abort(key,
 						compared.copy(), asker));
 			}
 		});

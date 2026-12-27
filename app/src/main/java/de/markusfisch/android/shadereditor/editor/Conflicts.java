@@ -97,6 +97,10 @@ public final class Conflicts {
 		int middle = -1;
 		// Whether the app wrote the first mark: it writes no base.
 		boolean app = false;
+		// Its middle one, where that says so, and whether another was found.
+		String parts = "";
+		boolean parted = false;
+		boolean twice = false;
 		Text.Cursor lines = text.cursor(0);
 		int n = 0;
 		do {
@@ -108,6 +112,8 @@ public final class Conflicts {
 					start = n;
 					base = middle = -1;
 					app = APP.matcher(lines.line()).matches();
+					parts = "=======" + lines.line().substring(7);
+					parted = twice = false;
 				}
 				case '|' -> {
 					if (start > -1 && app) {
@@ -121,8 +127,15 @@ public final class Conflicts {
 					}
 				}
 				case '=' -> {
-					if (start > -1 && middle < 0) {
+					if (start > -1 && app && lines.line().equals(parts)) {
 						middle = n;
+						twice = parted;
+						parted = true;
+					} else if (start > -1 && middle < 0) {
+						middle = n;
+					} else if (start > -1 && app) {
+						// Text, if there is one that says it is the middle.
+						twice |= !parted;
 					} else if (start > -1) {
 						left = every && left < 0 ? start : left;
 						start = -1;
@@ -133,7 +146,7 @@ public final class Conflicts {
 						start = -1;
 						break;
 					}
-					if (start > -1 && middle > -1) {
+					if (start > -1 && middle > -1 && !twice) {
 						all.add(new Conflict(start, base > -1 ? base : middle,
 								middle, n));
 					} else {

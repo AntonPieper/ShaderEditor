@@ -1132,9 +1132,11 @@ final class FolderSource {
 						folder.getFileName()) : null;
 				String entry = namedIn != null ? LibraryUpdate.published(says,
 						folder.getFileName()) : null;
-				// One the app brings needs no site.
-				boolean waits = entry != null &&
+				// Also where nothing names it any more, so that it can be
+				// given up.
+				boolean waits = folder != null && listed != null &&
 						HalfUpdate.waits(listed.files(), folder);
+				// One the app brings needs no site.
 				String published = entry != null && (waits || LibraryAdding
 						.isBundled(entry) || CommunityHold.isOffered(context))
 						? entry : null;
@@ -1224,13 +1226,17 @@ final class FolderSource {
 						origins.put(path, new Listing.Intro(context.getString(
 								R.string.library_copied_from,
 								UpdatingLibrary.shown(folder, origin)), path,
-								true, false, false));
+								true, false, waits && changes));
 					} else if (published != null && changes) {
 						origins.put(path, new Listing.Intro(context.getString(
 								R.string.library_by_version,
 								published.substring(0, published.indexOf('/')),
 								LibraryAdding.version(published)), path, true,
 								true, waits));
+					} else if (waits && changes) {
+						origins.put(path, new Listing.Intro(context.getString(
+								R.string.library_waits), path, true, true,
+								true));
 					} else {
 						origins.remove(path);
 					}

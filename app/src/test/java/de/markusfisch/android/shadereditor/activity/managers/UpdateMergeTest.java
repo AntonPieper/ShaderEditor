@@ -227,6 +227,30 @@ public class UpdateMergeTest {
 	}
 
 	@Test
+	public void itsFolderShowsItAlsoWhereNothingNamesIt() throws IOException {
+		decide();
+		write("Sun/shader-project.json", "{}\n");
+		FolderBrowser browser = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(library(), "drawer"), "browser");
+		browser.go(Level.folder(files().key(), "Sun/lib/noise"));
+		Screens.until("the offer", () -> browser.listing() != null &&
+				browser.listing().intro() != null &&
+				browser.listing().intro().text().equals(
+						"An update of it waits"));
+		assertTrue(browser.listing().intro().waits());
+		compare();
+		Screens.until("the question", () ->
+				ShadowDialog.getLatestDialog() instanceof AlertDialog asks &&
+						asks.isShowing() && asks.<TextView>findViewById(
+						android.R.id.message).getText().toString().endsWith(
+						"\n\nWhat you decided is lost."));
+		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+				DialogInterface.BUTTON_POSITIVE).performClick();
+		Screens.until("it is gone", () -> !waits());
+		assertEquals(MINE, read(FILE));
+	}
+
+	@Test
 	public void abortAsksAndLeadsBackToTheLibrarysFile() throws IOException {
 		decide();
 		compare();

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,8 +101,8 @@ final class LineMerge {
 	/**
 	 * The same with Git's marks round each clash, or null: no texts, or too
 	 * much changed. The first mark says where in the base its lines were, the
-	 * first from 0 and how many, as in "<<<<<<< 12,3"; the last ends with
-	 * name.
+	 * first from 0 and how many, as in "<<<<<<< 12,3", and so does the middle
+	 * one where a side has a line like it; the last ends with name.
 	 */
 	static byte[] marked(byte[] base, byte[] ours, byte[] theirs,
 			String name) {
@@ -119,7 +120,8 @@ final class LineMerge {
 	 * decided, the text of marks made of the file of, for is, what that file
 	 * is now. A mark of its own is round each place that both changed, with
 	 * the lines of is first; a clash nobody decided counts as one place there,
-	 * and as the lines of its second side. name ends all marks.
+	 * and as the lines of its second side, behind those of its first where
+	 * something was typed there. name ends all marks.
 	 */
 	static byte[] rebased(byte[] of, byte[] decided, byte[] is, String name) {
 		String end = new String(name.getBytes(StandardCharsets.UTF_8),
@@ -130,6 +132,8 @@ final class LineMerge {
 		List<List<String>> open = new ArrayList<>();
 		Conflicts marks = Conflicts.of(Text.of(new String(decided,
 				StandardCharsets.UTF_8)), name);
+		List<String> was = ended(lines(of));
+		boolean ruled = isRuled(lines(is));
 		int done = 0;
 		for (int i = 0; i < marks.count(); ++i) {
 			Conflicts.Conflict one = marks.get(i);
@@ -137,9 +141,17 @@ final class LineMerge {
 			lines.add("\0" + open.size() + "\n");
 			done = Math.min(all.size(), one.end() + 1);
 			open.add(all.subList(one.start(), done));
-			open.add(all.subList(one.middle() + 1, one.end()));
+			List<String> first = all.subList(one.start() + 1, one.base());
+			List<String> second = new ArrayList<>();
+			if (Collections.indexOfSubList(was, first) < 0) {
+				second.addAll(first);
+			}
+			second.addAll(all.subList(one.middle() + 1, one.end()));
+			open.add(second);
+			ruled |= isRuled(second);
 		}
 		lines.addAll(all.subList(done, all.size()));
+		ruled |= isRuled(lines);
 		String joined = joined(lines(of), lines(is), lines, "\0");
 		StringBuilder text = new StringBuilder();
 		boolean both = false;
@@ -150,6 +162,8 @@ final class LineMerge {
 			if (line.startsWith("<<<<<<< ") && line.endsWith("\0\n")) {
 				both = true;
 				text.append("<<<<<<< -\n");
+			} else if (line.equals("=======\0\n")) {
+				text.append(ruled ? "======= -\n" : "=======\n");
 			} else if (line.equals(">>>>>>> \0\n")) {
 				both = false;
 				text.append(">>>>>>> ").append(end).append("\n");
@@ -161,6 +175,25 @@ final class LineMerge {
 			}
 		}
 		return text.toString().getBytes(StandardCharsets.ISO_8859_1);
+	}
+
+	private static List<String> ended(List<String> lines) {
+		int last = lines.size() - 1;
+		if (last >= 0 && !lines.get(last).endsWith("\n")) {
+			lines.set(last, lines.get(last) + "\n");
+		}
+		return lines;
+	}
+
+	// Whether one of lines looks like the mark between two sides.
+	private static boolean isRuled(List<String> lines) {
+		for (String line : lines) {
+			if (line.startsWith("=======") &&
+					Conflicts.mark(line.trim()) == '=') {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static List<String> whole(List<String> one, List<String> two) {
@@ -241,7 +274,10 @@ final class LineMerge {
 				.append(end - start).append(name.equals("\0") ? "\0\n" : "\n");
 		append(merged, one.subList(first, one.size() - last));
 		endLine(merged);
-		merged.append("=======\n");
+		// It says which it is where a side has such a line of its own.
+		merged.append("=======").append(name.equals("\0") ? "\0"
+				: isRuled(one) || isRuled(two)
+				? " " + start + "," + (end - start) : "").append("\n");
 		append(merged, two.subList(first, two.size() - last));
 		endLine(merged);
 		merged.append(">>>>>>> ").append(name).append("\n");

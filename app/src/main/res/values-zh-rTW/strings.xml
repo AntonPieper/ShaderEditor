@@ -1154,6 +1154,9 @@
 	<string name="library_abort">中止更新</string>
 	<string name="library_abort_ask">中止更新？</string>
 	<string name="library_abort_what">%1$s 仍為版本 %2$d。你已做的選擇會遺失。</string>
+	<string name="library_abort_lost">你所做的選擇將會遺失。</string>
+	<string name="library_abort_not">保留</string>
+	<string name="library_waits">它的一個更新正在等待</string>
 	<string name="library_keep_deciding">繼續選擇</string>
 	<string name="library_decided_goes">你之後又改過它，已做的選擇會移除</string>
 	<string name="library_delete_update">已開始的更新和你做的選擇也會一併刪除。</string>
@@ -1389,6 +1392,7 @@
 	<string name="said_no_files_to_send">資料夾中沒有可傳送的檔案</string>
 	<string name="said_was_closed">%1$s 已關閉</string>
 	<string name="said_too_many_files">其中的檔案將超過 %1$s 個；請把你自己的檔案移出 lib/%2$s</string>
+	<string name="said_not_named">%1$s 不再是此專案的函式庫</string>
 	<string name="said_changed_since">%1$s 在此期間被修改過；請重新比較</string>
 	<string name="said_changed_elsewhere">%1$s 在別處也被修改了；請開啟它並選擇保留哪一份</string>
 	<string name="said_too_large">它太大了</string>

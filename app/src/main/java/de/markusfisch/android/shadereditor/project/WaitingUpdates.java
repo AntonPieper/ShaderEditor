@@ -1,5 +1,9 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -15,13 +19,15 @@ import java.util.TreeMap;
  * folder that has the path of the copy, and follows that as the journals do.
  * An update is there once its ZIP is, which is written last and goes first.
  * The rest are its choices and a file for each text, which has the user's
- * file it was made of and the text itself, so the two are always a pair.
+ * file it was made of and the text itself, so the two are always a pair, and
+ * what the last Update or Undo of it was to write.
  */
 public final class WaitingUpdates implements FileTexts.Kept {
 	/** Where the editor finds the texts, in the copy: no storage has it. */
 	static final String FOLDER = ".shadereditor-update";
 	static final String ZIP = "zip";
 	static final String CHOICES = "choices";
+	private static final String WRITING = "writing";
 	private static final String TEXT = "text-";
 
 	/** A text with the user's file it was made of. */
@@ -29,6 +35,23 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		byte[] bytes() {
 			return ByteBuffer.allocate(4 + yours.length + merged.length)
 					.putInt(yours.length).put(yours).put(merged).array();
+		}
+	}
+
+	/**
+	 * A file that is written over another: the two, whole, and what was there
+	 * in truth, which a kill may have cut off. Null where there is none.
+	 */
+	record Writing(byte[] before, byte[] after, byte[] there) {
+		/** Whether is was left by a kill, and is neither of the two. */
+		boolean isCut(byte[] is) {
+			return !Arrays.equals(is, before) && !Arrays.equals(is, after) &&
+					(is == null || Arrays.equals(is, there) ||
+							begins(before, is) || begins(after, is));
+		}
+
+		private static boolean begins(byte[] whole, byte[] is) {
+			return whole != null && LibraryUpdate.begins(whole, is);
 		}
 	}
 
@@ -94,6 +117,47 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	void write(ProjectPath copy, String file, Draft draft)
 			throws IOException {
 		write(copy, name(file), draft.bytes());
+	}
+
+	/** Before the first of them is written; by their paths in the copy. */
+	void writing(ProjectPath copy, Map<String, Writing> files)
+			throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		DataOutputStream out = new DataOutputStream(bytes);
+		out.writeInt(files.size());
+		for (Map.Entry<String, Writing> file : files.entrySet()) {
+			out.writeUTF(file.getKey());
+			for (byte[] one : new byte[][]{file.getValue().before(),
+					file.getValue().after(), file.getValue().there()}) {
+				out.writeInt(one != null ? one.length : -1);
+				out.write(one != null ? one : new byte[0]);
+			}
+		}
+		write(copy, WRITING, bytes.toByteArray());
+	}
+
+	Map<String, Writing> writing(ProjectPath copy) throws IOException {
+		Map<String, Writing> files = new TreeMap<>();
+		byte[] bytes = read(copy, WRITING);
+		if (bytes != null) {
+			DataInputStream in = new DataInputStream(
+					new ByteArrayInputStream(bytes));
+			for (int i = in.readInt(); i-- > 0; ) {
+				files.put(in.readUTF(), new Writing(one(in), one(in),
+						one(in)));
+			}
+		}
+		return files;
+	}
+
+	private static byte[] one(DataInputStream in) throws IOException {
+		int length = in.readInt();
+		if (length < 0) {
+			return null;
+		}
+		byte[] bytes = new byte[length];
+		in.readFully(bytes);
+		return bytes;
 	}
 
 	// Any path is a name, whatever the storage takes for one.

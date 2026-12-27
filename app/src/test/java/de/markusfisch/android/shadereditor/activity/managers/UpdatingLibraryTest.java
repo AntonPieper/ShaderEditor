@@ -14,11 +14,13 @@ import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.stream.Stream;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.community.Index;
@@ -109,8 +111,10 @@ public class UpdatingLibraryTest {
 		}
 
 		@Override
-		public void abandon(ProjectPath of, int version, Runnable yes) {
-			told.add("abandon " + of + " " + version);
+		public void abandon(ProjectPath of, int version, Said because,
+				Runnable yes) {
+			told.add("abandon " + of + " " + (because != null
+					? because.english() : version));
 			yes.run();
 		}
 
@@ -831,6 +835,58 @@ public class UpdatingLibraryTest {
 		compare();
 		assertTrue(compared.take().isOpen());
 		assertEquals("important draft\n", draft(HIDDEN));
+	}
+
+	private static final String UNNAMED =
+			"glow is not one of the libraries of this project any more";
+
+	// Its line is gone, or it was moved where no manifest names it.
+	@Test
+	public void anUpdateOfALibraryNobodyNamesCanBeGivenUp()
+			throws Exception {
+		for (String to : new String[]{"Sunset/lib/glow", "Sunset/glow"}) {
+			updateWithConflicts();
+			chosen.decide(null);
+			run();
+			ProjectPath at = ProjectPath.of(to);
+			if (at.equals(copy)) {
+				disk.write(manifest.toString(), "{}\n");
+			} else {
+				disk.project.rename(copy, at, null, null, done -> {
+				});
+				run();
+			}
+			assertTrue(HalfUpdate.waits(store(), at));
+			compare(at);
+			assertEquals("abandon " + at + " " + UNNAMED,
+					told.get(told.size() - 1));
+			assertFalse(HalfUpdate.waits(store(), at));
+			assertEquals("float mine;\n", disk.stored(at + "/glow.glsl"));
+			disk.write(manifest.toString(), MANIFEST);
+		}
+	}
+
+	@Test
+	public void anUpdateThatCannotBeReadCanBeGivenUpUnlessItIsCutOff()
+			throws Exception {
+		updateWithConflicts();
+		chosen.decide(null);
+		run();
+		try (Stream<Path> all = Files.walk(root.getParentFile().toPath())) {
+			for (Path zip : all.filter(path -> path.endsWith(
+					".shadereditor-update/zip")).toList()) {
+				Files.write(zip, new byte[]{'P', 'K'});
+			}
+		}
+		disk.write(copy + "/.updating", "\nmira/glow@3 mira/glow@5\nend");
+		compare();
+		assertEquals("cannot compare glow", told.get(told.size() - 1));
+		assertTrue(HalfUpdate.waits(store(), copy));
+		assertTrue(new File(root, copy + "/.updating").delete());
+		compare();
+		assertTrue(told.get(told.size() - 1).startsWith("abandon " + copy +
+				" the update of "));
+		assertFalse(HalfUpdate.waits(store(), copy));
 	}
 
 	@Test

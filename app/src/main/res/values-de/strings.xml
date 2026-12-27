@@ -1206,6 +1206,9 @@
 	<string name="library_abort">Update abbrechen</string>
 	<string name="library_abort_ask">Update abbrechen?</string>
 	<string name="library_abort_what">%1$s bleibt Version %2$d. Was du entschieden hast, geht verloren.</string>
+	<string name="library_abort_lost">Was du entschieden hast, geht verloren.</string>
+	<string name="library_abort_not">So lassen</string>
+	<string name="library_waits">Ein Update davon wartet</string>
 	<string name="library_keep_deciding">Weiter entscheiden</string>
 	<string name="library_decided_goes">von dir seitdem geändert, deine Entscheidung fällt weg</string>
 	<string name="library_delete_update">Das begonnene Update fällt mit weg, auch was du entschieden hast.</string>
@@ -1445,6 +1448,7 @@
 	<string name="said_no_files_to_send">im Ordner ist keine Datei zum Senden</string>
 	<string name="said_was_closed">%1$s wurde geschlossen</string>
 	<string name="said_too_many_files">es hätte mehr als %1$s Dateien; verschiebe eigene Dateien aus lib/%2$s</string>
+	<string name="said_not_named">%1$s ist keine der Bibliotheken dieses Projekts mehr</string>
 	<string name="said_changed_since">%1$s wurde inzwischen geändert; vergleiche erneut</string>
 	<string name="said_changed_elsewhere">%1$s wurde auch anderswo geändert; öffne die Datei und wähle, was bleibt</string>
 	<string name="said_too_large">sie ist zu groß</string>

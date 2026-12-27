@@ -205,13 +205,27 @@ public final class HalfUpdate {
 			return false;
 		}
 		for (String file : texts(files)) {
-			if (isDecided(files, file) && !LineMerge.same(
-					draft(files, file).merged(),
+			if (isDecided(files, file) && !isIn(files, file,
 					bytes(files, below(copy, file)))) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	// Whether is has what was decided of file, with what the user had changed
+	// in the copy when it was written.
+	private boolean isIn(ProjectStore files, String file, byte[] is)
+			throws LibraryAdding.Refused {
+		WaitingUpdates.Draft draft = draft(files, file);
+		if (LineMerge.same(draft.merged(), is)) {
+			return true;
+		}
+		WaitingUpdates.Writing written = writing(files, copy).get(file);
+		return written != null && written.before() != null &&
+				LineMerge.same(LineMerge.rebased(draft.yours(),
+						draft.merged(), LineMerge.plain(written.before()),
+						name()), is);
 	}
 
 	// The files decided in their text.
@@ -314,17 +328,24 @@ public final class HalfUpdate {
 		Set<String> dropped = new TreeSet<>();
 		Set<String> asked = new HashSet<>();
 		for (Clash clash : plan.clashes()) {
-			if (clash.isText()) {
-				asked.add(clash.file());
-			} else if (clash.choice() == null &&
+			asked.add(clash.file());
+			if (!clash.isText() && clash.choice() == null &&
 					choices.containsKey(clash.file())) {
 				dropped.add(clash.file());
 			}
 		}
+		for (Map.Entry<String, String> one : choices.entrySet()) {
+			// It goes on being theirs without a word, or is the user's still.
+			if (!asked.contains(one.getKey()) &&
+					one.getValue().startsWith(Choice.YOURS + ":") &&
+					!one.getValue().equals(said(Choice.YOURS,
+							plan.files().get(one.getKey())))) {
+				dropped.add(one.getKey());
+			}
+		}
 		for (String file : texts(files)) {
 			if (!asked.contains(file) && isDecided(files, file) &&
-					!LineMerge.same(draft(files, file).merged(),
-							plan.files().get(file))) {
+					!isIn(files, file, plan.files().get(file))) {
 				dropped.add(file);
 			}
 		}
@@ -333,21 +354,6 @@ public final class HalfUpdate {
 
 	byte[] result(Clash clash) {
 		return clash.result(name());
-	}
-
-	/**
-	 * What was decided of file, where its hash is made and is a part of it,
-	 * or null.
-	 */
-	byte[] wrote(ProjectStore files, String file, byte[] theirs, String made,
-			byte[] is) throws LibraryAdding.Refused {
-		WaitingUpdates.Draft draft = theirs != null ? draft(files, file)
-				: null;
-		byte[] merged = draft != null
-				? LineMerge.ended(draft.merged(), theirs) : null;
-		return merged != null && (is == null ||
-				LibraryUpdate.begins(merged, is)) && LibraryThreeWay.hash(
-				file, merged).equals(made) ? merged : null;
 	}
 
 	// Said of this text: with others in it, it is asked again.
@@ -521,6 +527,22 @@ public final class HalfUpdate {
 			updates.restore(copy, all);
 			return null;
 		});
+	}
+
+	/** What is to be written of copy, before the first file is. */
+	static void writing(ProjectStore files, ProjectPath copy,
+			Map<String, WaitingUpdates.Writing> writing)
+			throws LibraryAdding.Refused {
+		ask(files, copy, updates -> {
+			updates.writing(copy, writing);
+			return null;
+		});
+	}
+
+	/** The files of copy that the last Update or Undo was to write. */
+	static Map<String, WaitingUpdates.Writing> writing(ProjectStore files,
+			ProjectPath copy) throws LibraryAdding.Refused {
+		return ask(files, copy, updates -> updates.writing(copy));
 	}
 
 	/** Give up what waits for copy, whatever it is. */

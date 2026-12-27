@@ -51,6 +51,8 @@ public class HalfUpdateTest {
 	// How many changes are left until the app is killed, or no space.
 	private int left = Integer.MAX_VALUE;
 	private boolean full;
+	// How much of glow.glsl a picked folder has when the app is killed.
+	private int part = -1;
 	// Of a folder picked, which is no folder of files.
 	private FakeDocuments documents;
 
@@ -191,6 +193,13 @@ public class HalfUpdateTest {
 				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
 				(proxy, method, arguments) -> {
 					boolean writes = method.getName().equals("write");
+					if (writes && part >= 0 && arguments[0].equals(
+							ProjectPath.of(COPY + "/glow.glsl"))) {
+						files.write((ProjectPath) arguments[0], Arrays.copyOf(
+								(byte[]) arguments[1], part),
+								(String) arguments[2]);
+						throw new Killed();
+					}
 					if ((writes || method.getName().equals("delete")) &&
 							left-- <= 0) {
 						if (!full) {
@@ -780,6 +789,180 @@ public class HalfUpdateTest {
 		LibraryUpdate.apply(files(), compare(2).take(), false);
 		write(COPY + "/glow.glsl", "new\n");
 		assertEquals(Set.of("glow.glsl"), open(compare(2)));
+	}
+
+	private static final String LONG =
+			"a mine\nsame\nsame\nb mine\nend\nl1\nl2\nmy last\n";
+
+	private void onPickedFolder() throws IOException {
+		documents = new FakeDocuments();
+		open();
+	}
+
+	private String result(LibraryUpdate.Compared compared) {
+		return new String(compared.take().written().get(ProjectPath.of(COPY +
+				"/glow.glsl")), StandardCharsets.UTF_8);
+	}
+
+	// A picked folder may write a file in part: whatever part it is, the
+	// file ends as if nothing had been cut off, and so does its Undo.
+	@Test
+	public void aFileWrittenInPartByAnUpdateIsFinished() throws Exception {
+		for (int part : new int[]{0, 9, 30, 41}) {
+			onPickedFolder();
+			decide(2, new TreeSet<>());
+			write(COPY + "/glow.glsl", LONG);
+			LibraryUpdate.Compared compared = compare(2);
+			String whole = result(compared);
+			assertTrue(whole.contains("my last"));
+			cut(() -> LibraryUpdate.apply(files(), compared.take(), false),
+					part);
+			// Cut off once more in the same file.
+			LibraryUpdate.Compared again = compare(2);
+			assertEquals(whole, result(again));
+			cut(() -> LibraryUpdate.apply(files(), again.take(), false), 4);
+			LibraryUpdate.Applied applied = finish(2);
+			assertEquals(whole, copy().get("glow.glsl"));
+			manifest(1);
+			assertNull(applied.takeBack(files()));
+			assertEquals(LONG, copy().get("glow.glsl"));
+		}
+	}
+
+	@Test
+	public void aFileWrittenInPartByAnUndoIsWhole() throws Exception {
+		for (int part : new int[]{0, 9, 30, 41}) {
+			onPickedFolder();
+			write(COPY + "/glow.glsl", LONG);
+			decide(2, new TreeSet<>());
+			LibraryUpdate.Applied applied = finish(2);
+			String whole = copy().get("glow.glsl");
+			cut(() -> applied.takeBack(files()), part);
+			assertEquals(whole, result(compare(2)));
+			// Decided anew as it was: nothing differs but the part.
+			draft("glow.glsl", LONG);
+			assertEquals(LONG, result(compare(2)));
+			finish(2);
+			assertEquals(LONG, copy().get("glow.glsl"));
+		}
+	}
+
+	// Killed before the manifest was stored: what was decided is in the file,
+	// though that has a change of the copy too.
+	@Test
+	public void whatIsWrittenWithAChangeOfTheCopyIsNoDecisionThatGoes()
+			throws Exception {
+		decide(2, new TreeSet<>());
+		write(COPY + "/glow.glsl", LONG);
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		LibraryUpdate.Compared compared = compare(2);
+		assertEquals(Set.of(), compared.take().dropped());
+		manifest(2);
+		LibraryUpdate.named(files(), COPY, compared.published(), null);
+		assertFalse(waits());
+	}
+
+	// A version may take lines away: a whole file is no part of the other.
+	@Test
+	public void aWholeFileThatBeginsTheOtherIsNoPart() throws Exception {
+		write(COPY + "/glow.glsl", LONG);
+		decide(2, new TreeSet<>());
+		String shorter = LONG.substring(0, LONG.indexOf("l1"));
+		draft("glow.glsl", shorter);
+		LibraryUpdate.Compared compared = compare(2);
+		cut(() -> LibraryUpdate.apply(files(), compared.take(), false),
+				shorter.length());
+		finish(2);
+		assertEquals(shorter, copy().get("glow.glsl"));
+	}
+
+	private interface Change {
+		void run() throws Exception;
+	}
+
+	// Killed when so much of glow.glsl is written.
+	private void cut(Change change, int at) throws Exception {
+		part = at;
+		try {
+			change.run();
+			fail("not cut");
+		} catch (Killed e) {
+			assertEquals(at, copy().get("glow.glsl").length());
+		} finally {
+			part = -1;
+		}
+	}
+
+	@Test
+	public void whatIsTypedInAnOpenConflictIsCarriedAlong()
+			throws Exception {
+		begin();
+		draft("glow.glsl", waiting().get("glow.glsl").replace("b mine\n",
+				"b mine\nmy note\n"));
+		write(COPY + "/glow.glsl", "a mine\nsame\nsame\nb other\nend\n");
+		begin();
+		String text = waiting().get("glow.glsl");
+		assertTrue(text, text.contains("b other\n=======\nb mine\nmy note\n" +
+				"b of2\n>>>>>>>"));
+		assertEquals(Set.of("glow.glsl", "more.glsl", "gone.glsl"),
+				open(compare(2)));
+	}
+
+	@Test
+	public void whatWasDecidedOfAnEmptiedCopyIsNamed() throws Exception {
+		decide(2, new TreeSet<>());
+		for (String file : copy().keySet()) {
+			assertTrue(new File(root, COPY + "/" + file).delete());
+		}
+		LibraryUpdate.Compared compared = compare(2);
+		assertEquals(Set.of("glow.glsl", "more.glsl", "gone.glsl"),
+				compared.take().dropped());
+		assertTrue(compared.canAbort());
+		LibraryUpdate.Applied applied = finish(2);
+		assertFalse(waits());
+		manifest(1);
+		assertNull(applied.takeBack(files()));
+		assertTrue(waits());
+	}
+
+	@Test
+	public void aChoiceOfAFileDeletedSinceIsNamed() throws Exception {
+		write(site, "2/glow/pic.png", "\0of2");
+		write(COPY + "/pic.png", "\0mine");
+		decide(2, new TreeSet<>());
+		assertEquals(Set.of(), compare(2).take().dropped());
+		assertTrue(new File(root, COPY + "/pic.png").delete());
+		assertEquals(Set.of("pic.png"), compare(2).take().dropped());
+	}
+
+	// As under a title in a README: no mark, on either side, also where the
+	// conflict is made anew.
+	@Test
+	public void aLineLikeTheMiddleOfAConflictIsText() throws Exception {
+		String title = "Title\n=======\nmore mine\n=======\n";
+		write(COPY + "/more.glsl", title);
+		write(site, "2/glow/more.glsl", "Other\n=======\nmore of2\n");
+		begin();
+		sides("Title\n=======\nmore mine\n=======",
+				"Other\n=======\nmore of2");
+		draft("more.glsl", "chosen\n=======\n");
+		write(COPY + "/more.glsl", "Later\n=======\n");
+		begin();
+		sides("Later", "chosen");
+	}
+
+	private void sides(String yours, String theirs) throws Exception {
+		HalfUpdate.Shown shown = HalfUpdate.shown(files(),
+				ProjectPath.of(HalfUpdate.folder(COPY) + "/more.glsl"));
+		Text text = Text.of(waiting().get("more.glsl"));
+		Conflicts found = Conflicts.of(text, "", shown.own());
+		assertEquals(text.toString(), 1, found.count());
+		assertEquals(-1, found.left());
+		Conflicts.Conflict one = found.get(0);
+		assertEquals(yours, String.join("\n", Conflicts.side(text,
+				one.start() + 1, one.base())));
+		assertEquals(theirs, String.join("\n", Conflicts.side(text,
+				one.middle() + 1, one.end())));
 	}
 
 	@Test
