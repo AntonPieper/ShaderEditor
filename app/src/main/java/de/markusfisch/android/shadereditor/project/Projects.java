@@ -496,12 +496,17 @@ public final class Projects {
 		QUEUE.execute(() -> {
 			if (!swept) {
 				swept = true;
-				for (File note : Unzip.Unfinished.notes(unfinished())) {
-					guarded(() -> {
-						Unzip.Unfinished.sweep(note, this::files);
-						return null;
-					}, problem -> null);
-				}
+				// Listed here, before this process makes any; removed
+				// beside the queue, as a provider may not answer.
+				List<File> notes = Unzip.Unfinished.notes(unfinished());
+				OPENING.execute(() -> {
+					for (File note : notes) {
+						guarded(() -> {
+							Unzip.Unfinished.sweep(note, this::files);
+							return null;
+						}, problem -> null);
+					}
+				});
 			}
 		});
 	}
