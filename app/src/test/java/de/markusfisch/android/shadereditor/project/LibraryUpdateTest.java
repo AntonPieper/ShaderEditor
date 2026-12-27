@@ -306,6 +306,7 @@ public class LibraryUpdateTest {
 		after.remove("Sunset/lib/glow/old/");
 		after.remove("Sunset/lib/glow/old/a.glsl");
 		after.put("Sunset/lib/glow old/", "");
+		after.put("Sunset/lib/glow old/.aside", "");
 		after.put("Sunset/lib/glow old/glow.glsl", GLOW);
 		after.put("Sunset/lib/glow old/old/", "");
 		after.put("Sunset/lib/glow old/old/a.glsl", "float a;\n");
@@ -313,6 +314,16 @@ public class LibraryUpdateTest {
 		assertTrue(compare().same());
 		assertNull(applied.takeBack(files()));
 		assertEquals(before, all());
+	}
+
+	// Nobody runs or includes it, and the app laid it there.
+	@Test
+	public void theOldCopyKeptAsideIsNoWarning() throws Exception {
+		open(shader("gl_FragColor = vec4(glow(vec2(1.0), 1.0));"), GLOW,
+				GLOW + FOG);
+		LibraryUpdate.apply(files(), compare().take(), true);
+		put("glow/glow.glsl", GLOW + FOG + "float more;\n");
+		assertEquals(List.of(), compare().take().calls().unread());
 	}
 
 	@Test
@@ -328,6 +339,7 @@ public class LibraryUpdateTest {
 		LibraryUpdate.apply(files(), side, true);
 		after.put("glow/glow.glsl", GLOW + FOG);
 		after.put("glow old 2/", "");
+		after.put("glow old 2/.aside", "");
 		after.put("glow old 2/glow.glsl", GLOW);
 		assertEquals(after, all());
 	}
@@ -398,8 +410,8 @@ public class LibraryUpdateTest {
 				assertEquals(before, all());
 			}
 		}
-		// The mark twice, two kept, one changed, one new, one gone.
-		assertEquals(8, changes);
+		// The mark twice, two kept and theirs, one changed, one new, one gone.
+		assertEquals(9, changes);
 	}
 
 	private ProjectStore failing(int[] left) {
@@ -848,7 +860,7 @@ public class LibraryUpdateTest {
 			put("Sunset/lib/glow/glow.glsl", work);
 			LibraryUpdate.apply(files(), compare().take(), true);
 			assertTrue("after " + n, isKept(work));
-			assertTrue(isKept("float mine1;\n") || n < 3);
+			assertTrue(isKept("float mine1;\n") || n < 4);
 			assertTrue(isKept("float mine2;\n"));
 		}
 	}

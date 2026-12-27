@@ -392,10 +392,21 @@ public final class LibraryCalls {
 				uses |= !Collections.disjoint(names,
 						Arrays.asList(line.split("\\W+")));
 			}
-			if (uses) {
+			if (uses && !isAside(file)) {
 				unread.add(file.toString());
 			}
 		}
+	}
+
+	// Whether file lies in a folder that an update laid aside.
+	private boolean isAside(ProjectPath file) {
+		for (String in = file.getFolder(); !in.isEmpty();
+				in = ProjectPath.of(in).getFolder()) {
+			if (files.exists(ProjectPath.of(in + "/" + LibraryUpdate.ASIDE))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// The names text declares outside of functions, of what may only be there

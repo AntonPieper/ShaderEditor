@@ -40,6 +40,8 @@ public final class LibraryUpdate {
 	// Where a published one is replaced, as its base is unknown, a line end is
 	// all that follows.
 	private static final String UPDATING = ".updating";
+	/** Hidden in a folder of old files kept: the app laid it aside. */
+	static final String ASIDE = ".aside";
 	private static final String END = "end";
 	private static final String NEEDED = "needed";
 
@@ -1016,6 +1018,9 @@ public final class LibraryUpdate {
 			before.put(mark, bytes(files, mark));
 			write(files, mark, side.note().getBytes(
 					StandardCharsets.UTF_8), side.target(), Set.of());
+			if (keep) {
+				put(files, below(side.keep(), ASIDE), new byte[0]);
+			}
 			for (Map.Entry<ProjectPath, Old> old : keep
 					? side.old().entrySet()
 					: Set.<Map.Entry<ProjectPath, Old>>of()) {
