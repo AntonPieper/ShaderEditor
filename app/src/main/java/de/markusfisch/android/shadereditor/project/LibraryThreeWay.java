@@ -48,7 +48,15 @@ final class LibraryThreeWay {
 			byte[] held = is != null && was != null &&
 					BundledVersions.shipped(name, is) ? was : is;
 			byte[] result;
-			if (Arrays.equals(is, comes) || Arrays.equals(held, was)) {
+			if (was == null && comes == null && twin(file, theirs) != null) {
+				// Not every storage has room for both names.
+				result = null;
+				if (!BundledVersions.shipped(name, is)) {
+					plan.lost.add(file);
+				}
+			} else if (is == null && twin(file, mine) != null) {
+				result = comes;
+			} else if (Arrays.equals(is, comes) || Arrays.equals(held, was)) {
 				result = comes;
 			} else if (Arrays.equals(comes, was)) {
 				result = is;
@@ -57,7 +65,7 @@ final class LibraryThreeWay {
 				}
 			} else {
 				byte[] merged = is != null && was != null && comes != null
-						? LineMerge.merge(was, is, comes) : null;
+						? merge(was, is, comes) : null;
 				result = merged != null ? merged : comes;
 				if (merged != null) {
 					plan.told.put(file, Arrays.equals(merged, is)
@@ -72,6 +80,25 @@ final class LibraryThreeWay {
 			}
 		}
 		return plan;
+	}
+
+	// The other of files whose name is file but for its case, or null.
+	private static String twin(String file, Map<String, byte[]> files) {
+		for (String other : files.keySet()) {
+			if (other.equalsIgnoreCase(file) && !other.equals(file)) {
+				return other;
+			}
+		}
+		return null;
+	}
+
+	// An update that was cut off runs again, on what it has merged: that is
+	// the merge of comes with what is left of it without comes, and stays.
+	private static byte[] merge(byte[] was, byte[] is, byte[] comes) {
+		byte[] own = LineMerge.merge(comes, is, was);
+		return own != null &&
+				Arrays.equals(LineMerge.merge(was, own, comes), is)
+				? is : LineMerge.merge(was, is, comes);
 	}
 
 	/**

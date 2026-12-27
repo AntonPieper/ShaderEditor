@@ -60,10 +60,18 @@ public final class LibraryUpdate {
 
 		private Side looked(OpenProject.FolderTexts folder,
 				ProjectFiles files, Builtins builtins,
-				OpenProject.Wanted wanted) {
+				OpenProject.Wanted wanted, Set<String> yours) {
+			// What the user wrote and stays calls the library as a shader does.
+			Set<ProjectPath> library = new HashSet<>(old.keySet());
+			for (String file : yours) {
+				ProjectPath path = below(target, file);
+				if (!written.containsKey(path)) {
+					library.remove(path);
+				}
+			}
 			return new Side(target, from, refused, changed, this.files, lost,
 					keep, mark, needed, older, !changes() ? LibraryCalls.NONE
-							: LibraryCalls.of(folder, files, target, old.keySet(), written,
+							: LibraryCalls.of(folder, files, target, library, written,
 							builtins, wanted), names, written, old);
 		}
 
@@ -97,9 +105,9 @@ public final class LibraryUpdate {
 		public Compared looked(OpenProject.FolderTexts folder,
 				ProjectFiles files, Builtins builtins,
 				OpenProject.Wanted wanted) {
-			Side taken = take.looked(folder, files, builtins, wanted);
+			Side taken = take.looked(folder, files, builtins, wanted, yours);
 			Side given = taken.calls() == null ? null
-					: put.looked(folder, files, builtins, wanted);
+					: put.looked(folder, files, builtins, wanted, Set.of());
 			return given == null || given.calls() == null ? null
 					: new Compared(copy, library, manifest, taken, given, was,
 							published, yours);
@@ -297,8 +305,8 @@ public final class LibraryUpdate {
 		return compared;
 	}
 
-	// The files of copy that go or become others and are none that the
-	// library name has had: what its user wrote.
+	// The files of copy that are none that the library name has had: what its
+	// user wrote.
 	private static Set<String> yours(Side take, ProjectPath copy,
 			String name) {
 		Set<String> yours = new HashSet<>();
@@ -413,10 +421,7 @@ public final class LibraryUpdate {
 				Map<ProjectPath, byte[]> deleted = new LinkedHashMap<>();
 				for (Map.Entry<String, byte[]> file : whole.entrySet()) {
 					ProjectPath path = below(its.at(), file.getKey());
-					if (!its.files().containsKey(file.getKey()) &&
-							Arrays.equals(base.get(file.getKey()),
-									file.getValue())) {
-						written.remove(path);
+					if (!plan.files().containsKey(file.getKey())) {
 						deleted.put(path, sent(path, file.getValue()));
 					}
 				}

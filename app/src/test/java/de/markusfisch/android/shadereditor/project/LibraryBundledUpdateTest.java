@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static de.markusfisch.android.shadereditor.project.LibraryUpdate.State.CHANGES;
+import static de.markusfisch.android.shadereditor.project.LibraryUpdate.State.GOES;
 import static de.markusfisch.android.shadereditor.project.LibraryUpdate.State.KEPT;
 import static de.markusfisch.android.shadereditor.project.LibraryUpdate.State.MERGED;
 import static de.markusfisch.android.shadereditor.project.LibraryUpdate.State.NEW;
@@ -23,6 +24,8 @@ import java.nio.file.Files;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
 
 // drag from version 1 to 2, with what the user did to their copy.
 public class LibraryBundledUpdateTest {
@@ -93,13 +96,22 @@ public class LibraryBundledUpdateTest {
 		return new DirectoryProjectFiles(root);
 	}
 
-	private LibraryUpdate.Compared compare() throws Exception {
+	private OpenProject.FolderTexts texts() {
 		OpenProject.FolderTexts[] texts = {null};
 		disk.project.folderTexts(() -> true, read -> texts[0] = read);
 		disk.settle();
-		return LibraryUpdate.comparePublished(files(), texts[0], COPY,
+		return texts[0];
+	}
+
+	private LibraryUpdate.Compared compare() throws Exception {
+		return compare(texts(), COPY);
+	}
+
+	private LibraryUpdate.Compared compare(OpenProject.FolderTexts texts,
+			ProjectPath copy) throws Exception {
+		return LibraryUpdate.comparePublished(files(), texts, copy,
 				LibraryAdding.Source.bundled(new DirectoryProjectFiles(
-						new File(assets(), "libraries")), "drag"),
+						new File(assets(), "libraries")), copy.getFileName()),
 				new DirectoryProjectFiles(new File(assets(), "library-old")),
 				NOW, "%s old");
 	}
@@ -176,6 +188,110 @@ public class LibraryBundledUpdateTest {
 		} catch (LibraryAdding.Refused e) {
 			assertEquals("// later\n", copy("drag.frag"));
 			assertEquals(old("drag.glsl"), copy("drag.glsl"));
+		}
+	}
+
+	// Version 2 of sense calls gravity() senseGravity().
+	@Test
+	public void aFileThatStaysIsLookedAtAsACaller() throws Exception {
+		File at = folder.newFolder();
+		disk = new ProjectOnDisk(at, Long.MAX_VALUE,
+				"Sunset/main.frag", "void main() {}\n",
+				"Sunset/shader-project.json",
+				"{\"libraries\": {\"sense\": \"shadereditor/sense@1\"}}\n",
+				"Sunset/lib/sense/attitude.glsl",
+				asset("library-old/sense/1/attitude.glsl"),
+				"Sunset/lib/sense/attitude.frag",
+				asset("library-old/sense/1/attitude.frag"),
+				"Sunset/lib/sense/mine.frag",
+				"precision highp float;\n#include \"attitude.glsl\"\n" +
+						"void main() {\n" +
+						"\tgl_FragColor = vec4(gravity(), 1.0);\n}\n");
+		root = new File(at, "project");
+		ProjectPath copy = ProjectPath.of("Sunset/lib/sense");
+		OpenProject.FolderTexts texts = texts();
+		LibraryCalls.Calls calls = compare(texts, copy).looked(texts,
+				texts.files(), UniformTable.builtins(), () -> true).take()
+				.calls();
+		LibraryCalls.Call gone = calls.calls().get(0);
+		assertEquals("gravity", gone.name());
+		assertEquals(LibraryCalls.Fate.GONE, gone.fate());
+		assertEquals(Map.of(ProjectPath.of("Sunset/lib/sense/mine.frag"),
+				Set.of(4)), gone.lines());
+	}
+
+	// One whose name the library has in other case cannot lie beside it on
+	// every storage.
+	@Test
+	public void aNameInOtherCaseMakesWayAndIsNamed() throws Exception {
+		open();
+		put("READ.glsl", "float mine;\n");
+		assertTrue(new File(root, COPY + "/drag.frag").renameTo(
+				new File(root, COPY + "/Drag.frag")));
+		Map<String, String> before = copies();
+		LibraryUpdate.Side take = compare().take();
+		assertEquals(GOES, take.files().get("READ.glsl"));
+		assertEquals(NEW, take.files().get("read.glsl"));
+		assertEquals(Set.of("READ.glsl"), take.lost());
+		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(), take,
+				true);
+		assertEquals(now("read.glsl"), copies().get("read.glsl"));
+		assertEquals(now("drag.frag"), copies().get("drag.frag"));
+		assertFalse(copies().containsKey("READ.glsl"));
+		assertEquals("float mine;\n", new String(Files.readAllBytes(
+				new File(root, take.keep() + "/READ.glsl").toPath()),
+				StandardCharsets.UTF_8));
+		assertNull(applied.takeBack(files()));
+		assertEquals(before, copies());
+	}
+
+	// As Add ... of the line that includes it asks, in each version.
+	@Test
+	public void whatTheShaderNeedsOfAHalfFolderComesBack() throws Exception {
+		for (String version : new String[]{"1", "2"}) {
+			for (String left : new String[]{"LICENSE", "drag.frag",
+					"drag.glsl", "read.glsl"}) {
+				open();
+				for (String file : new String[]{"LICENSE", "drag.frag",
+						"drag.glsl", "dragging.glsl", "read.glsl"}) {
+					File at = new File(root, COPY + "/" + file);
+					if (!file.equals(left)) {
+						at.delete();
+					} else if (version.equals("2")) {
+						put(file, now(file));
+					}
+				}
+				Files.write(new File(root, "Sunset/shader-project.json")
+						.toPath(), ("{\"libraries\": {\"drag\": " +
+						"\"shadereditor/drag@" + version + "\"}}\n")
+						.getBytes(StandardCharsets.UTF_8));
+				LibraryUpdate.Side take = compare().take();
+				if (take.changes()) {
+					LibraryUpdate.apply(files(), take, false);
+				}
+				assertEquals(version + left, now("drag.glsl"),
+						copy("drag.glsl"));
+				assertEquals(version + left, now("read.glsl"),
+						copy("read.glsl"));
+			}
+		}
+	}
+
+	// Cut off before the manifest is written, the merge comes again to its
+	// own result, in which the lines that repeat lie otherwise.
+	@Test
+	public void whatWasMergedIsNotMergedTwice() {
+		byte[] was = "}\n}\nfloat a;\nfloat b;\n".getBytes();
+		byte[] mine = "}\nfloat a;\nfloat b;\n".getBytes();
+		byte[] comes = "}\n}\nfloat a;\nfloat a;\nfloat b;\n".getBytes();
+		byte[] merged = "}\nfloat a;\nfloat a;\nfloat b;\n".getBytes();
+		for (byte[] is : new byte[][]{mine, merged}) {
+			LibraryThreeWay.Plan plan = LibraryThreeWay.of("drag",
+					Map.of("x.glsl", is), Map.of("x.glsl", was),
+					Map.of("x.glsl", comes));
+			assertEquals(Set.of(), plan.lost());
+			assertEquals(new String(merged),
+					new String(plan.files().get("x.glsl")));
 		}
 	}
 
