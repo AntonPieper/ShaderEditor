@@ -51,9 +51,12 @@
 	<plurals name="git_pulled">
 		<item quantity="other">已提取：%d 個檔案有變更</item>
 	</plurals>
-	<plurals name="git_changed_here_more">
-		<item quantity="other">提取失敗：%1$s 和另外 %2$d 個檔案在本機也有變更</item>
+	<string name="git_changed_here_two">提取失敗：%1$s 和 %2$s 在本機也有變更</string>
+	<plurals name="git_changed_here_count">
+		<item quantity="other">提取失敗：%d 個檔案在本機也有變更</item>
 	</plurals>
+	<string name="git_show_files">查看</string>
+	<string name="git_in_the_way">本機也有變更</string>
 	<string name="git_commit_more">提交…</string>
 	<string name="git_commit">提交</string>
 	<string name="git_commit_to">%1$s，到 %2$s</string>

@@ -54,12 +54,15 @@
 		<item quantity="many">Получено %d изменённых файлов</item>
 		<item quantity="other">Получено изменённых файлов: %d</item>
 	</plurals>
-	<plurals name="git_changed_here_more">
-		<item quantity="one">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
-		<item quantity="few">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
-		<item quantity="many">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
-		<item quantity="other">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
+	<string name="git_changed_here_two">Pull не выполнен: %1$s и %2$s изменены и здесь</string>
+	<plurals name="git_changed_here_count">
+		<item quantity="one">Pull не выполнен: %d файл изменён и здесь</item>
+		<item quantity="few">Pull не выполнен: %d файла изменены и здесь</item>
+		<item quantity="many">Pull не выполнен: %d файлов изменены и здесь</item>
+		<item quantity="other">Pull не выполнен: изменённых и здесь файлов: %d</item>
 	</plurals>
+	<string name="git_show_files">Показать</string>
+	<string name="git_in_the_way">Изменено и здесь</string>
 	<string name="git_commit_more">Коммит…</string>
 	<string name="git_commit">Коммит</string>
 	<string name="git_commit_to">%1$s, в %2$s</string>

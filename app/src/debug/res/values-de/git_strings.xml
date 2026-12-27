@@ -48,15 +48,18 @@
 	<string name="git_storage_full">nicht genug Speicher</string>
 	<string name="git_none_there">unter der Adresse ist kein Repository mehr lesbar</string>
 	<string name="git_merge_open">ein Merge ist offen</string>
-	<string name="git_changed_here">Kein Pull: %s wurde auch hier geändert</string>
+	<string name="git_changed_here">Kein Pull, hier auch geändert: %s</string>
 	<plurals name="git_pulled">
 		<item quantity="one">Pull: %d Datei geändert</item>
 		<item quantity="other">Pull: %d Dateien geändert</item>
 	</plurals>
-	<plurals name="git_changed_here_more">
-		<item quantity="one">Kein Pull: %1$s und %2$d weitere wurden auch hier geändert</item>
-		<item quantity="other">Kein Pull: %1$s und %2$d weitere wurden auch hier geändert</item>
+	<string name="git_changed_here_two">Kein Pull, hier auch geändert: %1$s und %2$s</string>
+	<plurals name="git_changed_here_count">
+		<item quantity="one">Kein Pull, %d Datei ist hier auch geändert</item>
+		<item quantity="other">Kein Pull, %d Dateien sind hier auch geändert</item>
 	</plurals>
+	<string name="git_show_files">Zeigen</string>
+	<string name="git_in_the_way">Hier auch geändert</string>
 	<string name="git_commit_more">Commit…</string>
 	<string name="git_commit">Commit</string>
 	<string name="git_commit_to">%1$s, nach %2$s</string>
