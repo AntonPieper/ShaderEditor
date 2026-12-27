@@ -1397,7 +1397,8 @@ public final class OpenProject {
 				boolean news = record.refuse(outcome instanceof Failed failed
 						? failed.said()
 						: outcome instanceof Conflict open &&
-								record.conflict() == null
+								open.said().kind() ==
+										Said.Kind.CONFLICTS_OPEN
 						? open.said()
 						: outcome instanceof Unreadable unread
 								? unread.said() : null);
