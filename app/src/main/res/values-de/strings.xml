@@ -1855,6 +1855,16 @@
 	<string name="said_colour_form">Der Wert einer Farbe ist vec3(r, g, b) oder vec3(v) mit schlichten Zahlen, etwa vec3(0.5, 0.6, 0.8), nicht \'%1$s\'</string>
 	<string name="said_no_number">\'%1$s\' ist keine Zahl, schreib eine schlichte Zahl wie 0.5</string>
 	<string name="said_colour_part">Ein Farbanteil liegt zwischen 0 und 1, nicht %1$s</string>
+	<string name="said_manifest_colon">Nach dem Schlüssel fehlt \':\'</string>
+	<string name="said_manifest_comma">\',\' oder \'}\' erwartet</string>
+	<string name="said_manifest_quoted">Ein Text in doppelten Anführungszeichen erwartet</string>
+	<string name="said_manifest_open_string">Ein Text wird nicht geschlossen</string>
+	<string name="said_manifest_not_object">Das Manifest muss ein JSON-Objekt sein</string>
+	<string name="said_manifest_value">Werte müssen Texte oder Zahlen sein</string>
+	<string name="said_manifest_after">Nach dem JSON-Objekt steht noch Text</string>
+	<string name="said_manifest_key">Unbekannter Schlüssel \"%1$s\"</string>
+	<string name="said_manifest_entry">\"entry\" muss ein Text sein, gefunden: %1$s</string>
+	<string name="said_manifest_library">Bibliothek \"%1$s\": gib sie als autor/name@version oder mit einem Pfad an, der mit ../ beginnt</string>
 	<string name="describe">Beschreiben</string>
 	<string name="description_change">Beschreibung ändern</string>
 	<string name="description_hint">Was macht dieser Shader?</string>

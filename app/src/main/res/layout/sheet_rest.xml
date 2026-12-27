@@ -11,12 +11,15 @@
 	android:paddingTop="8dp"
 	android:paddingBottom="16dp">
 
-	<TextView
+	<!-- Two lines, so that what the sheet offers stays above the fold. -->
+	<de.markusfisch.android.shadereditor.widget.FileNameView
 		android:id="@+id/sheet_name"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="16dp"
 		android:accessibilityHeading="true"
+		android:ellipsize="end"
+		android:maxLines="2"
 		android:textAppearance="?attr/textAppearanceHeadlineMedium"
 		android:textColor="?attr/colorOnSurface"
 		android:textFontWeight="500"
