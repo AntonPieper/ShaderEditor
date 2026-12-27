@@ -28,11 +28,13 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -212,5 +214,38 @@ public class UpdateMergeTest {
 				!new File(folder, "Sun/lib/.noise").exists());
 		assertEquals(MINE, read(FILE));
 		Screens.until("the bar goes", () -> !bar());
+	}
+
+	@Test
+	public void deletingTheLibraryNamesItsUpdateAndUndoBringsBoth()
+			throws IOException {
+		decide();
+		String marked = read(HIDDEN);
+		Object drawer = ReflectionHelpers.getField(library(), "drawer");
+		FolderActions actions = ReflectionHelpers.getField(drawer,
+				"folderActions");
+		ProjectHolds holds = ReflectionHelpers.getField(drawer, "holds");
+		OpenProject[] project = {null};
+		holds.look(files().key(), opened -> project[0] = opened.project());
+		Screens.until("the project", () -> project[0] != null);
+		actions.delete(files().key(), project[0],
+				List.of(ProjectPath.of("Sun/lib/noise")), "noise", true);
+		AlertDialog asks = (AlertDialog) ShadowDialog.getLatestDialog();
+		Screens.until("it is known what goes", () -> asks.getButton(
+				DialogInterface.BUTTON_POSITIVE).isEnabled());
+		assertTrue(asks.<TextView>findViewById(android.R.id.message).getText()
+				.toString().contains("The update you began goes too"));
+		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		Screens.until("both are gone", () ->
+				!new File(folder, "Sun/lib/noise").exists() &&
+						!new File(folder, "Sun/lib/.noise").exists());
+		Screens.until("its Undo", () -> screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_action) != null);
+		press(com.google.android.material.R.id.snackbar_action);
+		Screens.until("both are back", () ->
+				new File(folder, FILE).exists() &&
+						new File(folder, HIDDEN).exists());
+		assertEquals(MINE, read(FILE));
+		assertEquals(marked, read(HIDDEN));
 	}
 }

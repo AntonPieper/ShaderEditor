@@ -208,11 +208,11 @@ public class UpdatingLibraryDialogsTest {
 								new LibraryAdding.Older("mist", 1, 2)),
 						take.calls(), take.names(), take.written(),
 						take.old(),
-						List.of()), new LibraryUpdate.Side(take.target(),
+						List.of(), Set.of("mine.glsl")), new LibraryUpdate.Side(take.target(),
 						take.from(), null, take.changed(), Map.of(),
 						Set.of(), take.keep(), null, "", List.of(), List.of(),
 						take.calls(), Map.of(), Map.of(), Map.of(),
-						List.of()),
+						List.of(), Set.of()),
 				"mira/glow@2", "mira/glow@3", Set.of("glow.glsl"),
 				null, false, null),
 				"Sunset",
@@ -226,6 +226,8 @@ public class UpdatingLibraryDialogsTest {
 		assertEquals(View.GONE, sheet.findViewById(R.id.library_sides)
 				.getVisibility());
 		ViewGroup files = sheet.findViewById(R.id.library_files);
+		assertEquals("mine.glsl\nyou changed it since, what you decided goes",
+				((TextView) files.getChildAt(0)).getText().toString());
 		assertEquals("mist stays in version 1. There is a version 2",
 				((TextView) files.getChildAt(files.getChildCount() - 1))
 						.getText().toString());

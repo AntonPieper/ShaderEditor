@@ -306,7 +306,11 @@ public final class LibraryUpdateSheet {
 						shown(side.target())));
 		LinearLayout files = view.findViewById(R.id.library_files);
 		files.removeAllViews();
-		Set<String> decided = new HashSet<>();
+		for (String file : side.dropped()) {
+			row(files, R.drawable.ic_warning, lines(file, context.getString(
+					R.string.library_decided_goes)));
+		}
+		Set<String> decided = new HashSet<>(side.dropped());
 		for (HalfUpdate.Clash clash : side.clashes()) {
 			decided.add(clash.file());
 		}

@@ -2160,23 +2160,19 @@ public final class OpenProject {
 	public void rename(ProjectPath from, ProjectPath to, ProjectPath beside,
 			ProjectPath besideTo, Callback<Moved> done) {
 		if (beside == null) {
-			ProjectPath manifest = LibraryUpdate.manifestOf(from);
-			if (manifest == null ||
-					!manifest.equals(LibraryUpdate.manifestOf(to))) {
+			if (LibraryUpdate.manifestOf(from) == null ||
+					LibraryUpdate.manifestOf(to) == null) {
 				rename(from, to, done);
 				return;
 			}
-			// What waits for a library goes on under its new name.
-			worker.execute(() -> {
-				boolean waits = HalfUpdate.waits(store, from);
-				main.execute(() -> {
-					if (waits) {
-						rename(from, to, HalfUpdate.folder(from),
-								HalfUpdate.folder(to), done);
-					} else {
-						rename(from, to, done);
-					}
-				});
+			// What waits for a library goes on where that is.
+			waiting(List.of(from), waits -> {
+				if (waits.isEmpty()) {
+					rename(from, to, done);
+				} else {
+					rename(from, to, waits.get(0), HalfUpdate.folder(to),
+							done);
+				}
 			});
 			return;
 		}
@@ -2226,6 +2222,21 @@ public final class OpenProject {
 					});
 				});
 			});
+		});
+	}
+
+	/** Tell done where updates of the libraries among paths wait. */
+	public void waiting(List<ProjectPath> paths,
+			Callback<List<ProjectPath>> done) {
+		worker.execute(() -> {
+			List<ProjectPath> waits = new ArrayList<>();
+			for (ProjectPath path : paths) {
+				if (LibraryUpdate.manifestOf(path) != null &&
+						HalfUpdate.waits(store, path)) {
+					waits.add(HalfUpdate.folder(path));
+				}
+			}
+			main.execute(() -> done.done(waits));
 		});
 	}
 

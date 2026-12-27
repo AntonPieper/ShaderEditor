@@ -58,7 +58,7 @@ public final class LibraryUpdate {
 	 * changes by the user go. note is what the mark in target says while it
 	 * is written, one line where nothing is merged. calls is null until they
 	 * are looked at. clashes are the files that both changed, which the user
-	 * decides.
+	 * decides; dropped those of which something decided goes.
 	 */
 	public record Side(ProjectPath target, ProjectPath from, String refused,
 			long changed, Map<String, State> files, Set<String> lost,
@@ -66,12 +66,13 @@ public final class LibraryUpdate {
 			List<LibraryAdding.Older> older,
 			LibraryCalls.Calls calls, Map<String, String> names,
 			Map<ProjectPath, byte[]> written,
-			Map<ProjectPath, Old> old, List<HalfUpdate.Clash> clashes) {
+			Map<ProjectPath, Old> old, List<HalfUpdate.Clash> clashes,
+			Set<String> dropped) {
 		private Side(ProjectPath target, String refused) {
 			this(target, target, refused, ProjectStore.UNKNOWN, Map.of(),
 					Set.of(), target, null, "", List.of(), List.of(),
 					LibraryCalls.NONE, Map.of(), Map.of(), Map.of(),
-					List.of());
+					List.of(), Set.of());
 		}
 
 		private Side looked(OpenProject.FolderTexts folder,
@@ -102,7 +103,7 @@ public final class LibraryUpdate {
 							? LibraryCalls.NONE
 							: LibraryCalls.of(folder, files, target, library,
 							merged, written, builtins, wanted), names, written,
-					old, clashes);
+					old, clashes, dropped);
 		}
 
 		public boolean changes() {
@@ -132,7 +133,8 @@ public final class LibraryUpdate {
 		// Whether both do the same to the same files.
 		private boolean is(Side other) {
 			if (!files.equals(other.files) ||
-					!Objects.equals(lost, other.lost) || !names.equals(other.names) ||
+					!Objects.equals(lost, other.lost) ||
+					!dropped.equals(other.dropped) || !names.equals(other.names) ||
 					!written.keySet().equals(other.written.keySet()) ||
 					!old.keySet().equals(other.old.keySet())) {
 				return false;
@@ -614,20 +616,23 @@ public final class LibraryUpdate {
 
 	/**
 	 * The manifest says now that the files of copy are of version, by
-	 * applied, or null: no file was another. What waited for that is over.
+	 * applied, or null: no file was another. What waited for that is over,
+	 * but for what was decided since and is in no file.
 	 */
 	public static void named(ProjectStore files, ProjectPath copy,
 			String version, Applied applied) {
 		unmark(files, copy);
 		try {
 			HalfUpdate half = HalfUpdate.read(files, copy);
-			if (half != null && half.source.value().equals(version)) {
+			if (half != null && (applied != null
+					? half.source.value().equals(version)
+					: half.isDone(files, copy, version))) {
 				Map<ProjectPath, byte[]> gone = half.delete(files);
 				if (applied != null) {
 					applied.half = gone;
 				}
 			}
-		} catch (LibraryAdding.Refused e) {
+		} catch (LibraryAdding.Refused | OutOfMemoryError e) {
 			// The next compare takes it away.
 		}
 	}
@@ -805,7 +810,9 @@ public final class LibraryUpdate {
 			}
 			return side(stored, its, mine, written, needed, older, names,
 					told, lost, noted.toString(), says, old,
-					plan != null ? plan.clashes() : List.of());
+					plan != null ? plan.clashes() : List.of(),
+					plan != null ? half.dropped(files, plan)
+							: Set.of());
 		} catch (LibraryAdding.Refused e) {
 			return new Side(its.at(), e.getMessage());
 		}
@@ -836,7 +843,7 @@ public final class LibraryUpdate {
 			}
 			return side(stored, mine, its, changes(mine, files),
 					List.of(), List.of(), Map.of(), Map.of(), Set.of(), "",
-					false, old, List.of());
+					false, old, List.of(), Set.of());
 		} catch (LibraryAdding.Refused e) {
 			return new Side(mine.at(), e.getMessage());
 		}
@@ -846,7 +853,8 @@ public final class LibraryUpdate {
 			Folder from, Map<ProjectPath, byte[]> written, List<String> needed,
 			List<LibraryAdding.Older> older, Map<String, String> names,
 			Map<String, State> told, Set<String> lost, String note,
-			boolean says, String pattern, List<HalfUpdate.Clash> clashes)
+			boolean says, String pattern, List<HalfUpdate.Clash> clashes,
+			Set<String> dropped)
 			throws LibraryAdding.Refused {
 		if (!stored.offers(target.at()).create()) {
 			throw new LibraryAdding.Refused("this folder cannot be changed");
@@ -888,7 +896,7 @@ public final class LibraryUpdate {
 				lost, beside(target.at(), new Naming(taken).copyOf(
 						target.at().getFileName(), true, pattern)), mark,
 				(says ? "" : from.at()) + note,
-				needed, older, null, names, written, old, clashes);
+				needed, older, null, names, written, old, clashes, dropped);
 	}
 
 	// What has to be written so that target holds files; null for one that
@@ -981,6 +989,9 @@ public final class LibraryUpdate {
 							!is(files, path, before.get(path))) {
 						return path.toString();
 					}
+				}
+				if (HalfUpdate.isOther(files, side.target(), half)) {
+					return HalfUpdate.folder(side.target()).toString();
 				}
 				write(files, mark(side.target()), side.undoing().getBytes(
 						StandardCharsets.UTF_8), side.target(), stood);

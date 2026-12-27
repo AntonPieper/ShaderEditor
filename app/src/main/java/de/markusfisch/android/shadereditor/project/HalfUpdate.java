@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -45,6 +46,7 @@ public final class HalfUpdate {
 	// The first entry, whose name tells the app's ZIP from any other.
 	private static final String FIRST = "shadereditor-update";
 	private static final int NAME_AT = 30;
+	private static final byte[] LOCAL = {'P', 'K', 3, 4};
 	private static final LibraryArchive.Limits LIMITS =
 			new LibraryArchive.Limits(LibraryArchive.Limits.DEFAULT.entries(),
 					3 * ZipProjectFiles.LIMITS.bytes());
@@ -131,6 +133,12 @@ public final class HalfUpdate {
 	/** Whether an update of the library in the folder copy waits. */
 	public static boolean waits(ProjectFiles files, ProjectPath copy) {
 		return is(files, folder(copy));
+	}
+
+	/** The library whose update waits in folder, one that {@link #is}. */
+	public static ProjectPath library(ProjectPath folder) {
+		return ProjectPath.of(folder.getFolder() + "/" +
+				folder.getFileName().substring(1));
 	}
 
 	/** The copy whose update the file at path belongs to, or null. */
@@ -227,7 +235,7 @@ public final class HalfUpdate {
 	}
 
 	// The files decided in their text.
-	private List<String> texts(ProjectStore files)
+	private List<String> texts(ProjectFiles files)
 			throws LibraryAdding.Refused {
 		List<String> texts = new ArrayList<>();
 		for (String file : theirs().keySet()) {
@@ -255,15 +263,13 @@ public final class HalfUpdate {
 	/**
 	 * How far file is, which both changed, from edited, the files as the
 	 * editor has them. One the user changed in the copy since takes that
-	 * along, or begins anew where that touches what was decided.
+	 * along, or begins anew where that touches what was decided, see
+	 * {@link #dropped}.
 	 */
 	Clash clash(ProjectFiles edited, String file, byte[] yours,
 			byte[] theirs) throws LibraryAdding.Refused {
 		byte[] is = LineMerge.plain(yours);
-		byte[] fresh = yours == null || theirs == null ? null
-				: LineMerge.marked(LineMerge.plain(base.containsKey(file)
-						? base.get(file) : new byte[0]), is,
-						LineMerge.plain(theirs), name());
+		byte[] fresh = marked(file, is, theirs);
 		if (fresh == null) {
 			String said = choices.get(file);
 			Choice choice = null;
@@ -287,6 +293,55 @@ public final class HalfUpdate {
 				text(is), text(LineMerge.plain(theirs))) ? name() : "");
 		return new Clash(file, yours, theirs, merged,
 				left.count() + (left.left() < 0 ? 0 : 1), null);
+	}
+
+	// As the merge writes it, or null where file is taken whole.
+	private byte[] marked(String file, byte[] yours, byte[] theirs) {
+		return yours == null || theirs == null ? null
+				: LineMerge.marked(LineMerge.plain(base.containsKey(file)
+						? base.get(file) : new byte[0]), yours,
+						LineMerge.plain(theirs), name());
+	}
+
+	// Whether the merged file of file is other than the merge wrote it.
+	private boolean isDecided(ProjectFiles files, String file)
+			throws LibraryAdding.Refused {
+		byte[] merged = plain(files, merged(file));
+		return merged != null && !Arrays.equals(merged, marked(file,
+				plain(files, yours(file)), theirs().get(file)));
+	}
+
+	/**
+	 * The files of which something was decided that is not in plan, as the
+	 * user changed them in the copy since.
+	 */
+	Set<String> dropped(ProjectFiles edited, LibraryThreeWay.Plan plan)
+			throws LibraryAdding.Refused {
+		Set<String> dropped = new TreeSet<>();
+		if (!begun) {
+			return dropped;
+		}
+		Map<String, Clash> open = new HashMap<>();
+		for (Clash clash : plan.clashes()) {
+			open.put(clash.file(), clash);
+			if (!clash.isText() && clash.choice() == null &&
+					choices.containsKey(clash.file())) {
+				dropped.add(clash.file());
+			}
+		}
+		for (String file : texts(edited)) {
+			Clash clash = open.get(file);
+			byte[] of = plain(edited, yours(file));
+			byte[] is = clash != null ? LineMerge.plain(clash.yours()) : null;
+			byte[] merged = plain(edited, merged(file));
+			if (isDecided(edited, file) && (clash == null || !clash.isText()
+					? !LineMerge.same(merged, plan.files().get(file))
+					: !Arrays.equals(of, is) &&
+							LineMerge.merge(of, merged, is) == null)) {
+				dropped.add(file);
+			}
+		}
+		return dropped;
 	}
 
 	byte[] result(Clash clash) {
@@ -352,7 +407,8 @@ public final class HalfUpdate {
 	/**
 	 * Write what is not there yet, or not as clashes say; return the files
 	 * that are others now. What is there and is not the app's stays, and
-	 * nothing is begun.
+	 * nothing is begun. One made of the same file of the user stays too:
+	 * clashes may be older than what was decided in it.
 	 */
 	public List<ProjectPath> write(ProjectStore files, List<Clash> clashes)
 			throws LibraryAdding.Refused {
@@ -371,17 +427,24 @@ public final class HalfUpdate {
 				if (!clash.isText()) {
 					continue;
 				}
-				over.remove(clash.file());
 				ProjectPath merged = merged(clash.file());
+				byte[] yours = LineMerge.plain(clash.yours());
+				if (over.remove(clash.file()) && files.exists(merged) &&
+						Arrays.equals(yours, bytes(files,
+								yours(clash.file())))) {
+					continue;
+				}
 				if (put(files, merged, clash.merged())) {
 					written.add(merged);
 				}
-				put(files, yours(clash.file()), LineMerge.plain(clash.yours()));
+				put(files, yours(clash.file()), yours);
 			}
 			// Those that only one side changed by now.
 			for (String file : over) {
-				put(files, merged(file), null);
-				put(files, yours(file), null);
+				if (!isDecided(files, file)) {
+					put(files, merged(file), null);
+					put(files, yours(file), null);
+				}
 			}
 		} catch (LibraryAdding.Refused | OutOfMemoryError e) {
 			if (!begun) {
@@ -456,6 +519,16 @@ public final class HalfUpdate {
 		return gone;
 	}
 
+	/** Whether another update waits beside copy than gone was of. */
+	static boolean isOther(ProjectStore files, ProjectPath copy,
+			Map<ProjectPath, byte[]> gone) throws LibraryAdding.Refused {
+		ProjectPath zip = below(folder(copy), ZIP);
+		byte[] is = bytes(files, zip);
+		// Part of its own is what an Undo that failed left.
+		return is != null && !gone.isEmpty() && (gone.get(zip) == null ||
+				!LibraryUpdate.begins(gone.get(zip), is));
+	}
+
 	/** Write what {@link #delete} took, the ZIP first. */
 	static void restore(ProjectStore files, Map<ProjectPath, byte[]> gone)
 			throws LibraryAdding.Refused {
@@ -497,8 +570,11 @@ public final class HalfUpdate {
 
 	private static boolean isOurs(byte[] zip) {
 		byte[] name = FIRST.getBytes(StandardCharsets.US_ASCII);
-		return zip.length < NAME_AT + name.length || Arrays.equals(name,
-				Arrays.copyOfRange(zip, NAME_AT, NAME_AT + name.length));
+		return zip.length < NAME_AT + name.length
+				? LibraryUpdate.begins(LOCAL, Arrays.copyOf(zip,
+						Math.min(zip.length, LOCAL.length)))
+				: Arrays.equals(name, Arrays.copyOfRange(zip, NAME_AT,
+						NAME_AT + name.length));
 	}
 
 	private byte[] zip() throws LibraryAdding.Refused {

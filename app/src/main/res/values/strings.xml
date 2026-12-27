@@ -1212,6 +1212,8 @@
 	<string name="library_abort_ask">Abort update?</string>
 	<string name="library_abort_what">%1$s stays version %2$d. What you decided is lost.</string>
 	<string name="library_keep_deciding">Keep deciding</string>
+	<string name="library_decided_goes">you changed it since, what you decided goes</string>
+	<string name="library_delete_update">The update you began goes too, with what you decided.</string>
 	<string name="library_both_changed">Changed by you and by version %1$d</string>
 	<string name="library_version">Version %1$d</string>
 	<string name="library_changed_by_you">changed by you</string>

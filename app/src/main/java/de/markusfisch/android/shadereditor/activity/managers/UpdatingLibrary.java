@@ -401,15 +401,17 @@ final class UpdatingLibrary {
 				@Nullable Said changed);
 	}
 
-	// The texts of project as they are now. changed: unsaved text of either,
-	// or of the manifest that names the copy, lies over a file that somebody
-	// else changed since, so that one would go without a word.
+	// The texts of project as they are now; what is decided is saved first, so
+	// its Undo has it. changed: unsaved text of either, of that, or of the
+	// manifest that names the copy, lies over a file that somebody else
+	// changed since, so that one would go without a word.
 	private static void read(@NonNull OpenProject project,
 			@NonNull ProjectPath copy, @NonNull ProjectPath library,
 			@NonNull Read read) {
-		project.refresh(reread -> {
+		save(project, copy, () -> project.refresh(reread -> {
 			for (ProjectPath path : project.conflicts().keySet()) {
 				if (path.equals(LibraryUpdate.manifestOf(copy)) ||
+						copy.equals(HalfUpdate.copyOf(path)) ||
 						path.toString().startsWith(copy + "/") ||
 						path.toString().startsWith(library + "/")) {
 					read.done(null, Said.of(Said.Kind.CHANGED_ELSEWHERE,
@@ -418,7 +420,25 @@ final class UpdatingLibrary {
 				}
 			}
 			project.folderTexts(() -> true, texts -> read.done(texts, null));
-		});
+		}));
+	}
+
+	// What is typed in the update that waits for copy.
+	private static void save(@NonNull OpenProject project,
+			@NonNull ProjectPath copy, @NonNull Runnable done) {
+		int[] left = {1};
+		Runnable saved = () -> {
+			if (--left[0] == 0) {
+				done.run();
+			}
+		};
+		for (ProjectPath path : project.unsaved()) {
+			if (copy.equals(HalfUpdate.copyOf(path))) {
+				++left[0];
+				project.save(path, outcome -> saved.run());
+			}
+		}
+		saved.run();
 	}
 
 	private LibraryUpdate.Compared compared(@NonNull ProjectStore store,
@@ -825,7 +845,7 @@ final class UpdatingLibrary {
 						copy.getFileName(), problem);
 				return;
 			}
-			host.change(key, store -> {
+			save(project, copy, () -> host.change(key, store -> {
 				try {
 					work.run(store);
 					return new ProjectStore.Done(null);
@@ -844,7 +864,7 @@ final class UpdatingLibrary {
 					return;
 				}
 				done.done(project);
-			});
+			}));
 		});
 	}
 

@@ -751,6 +751,45 @@ public class UpdatingLibraryTest {
 		assertFalse(new File(root, "Sunset/lib/.glow").exists());
 	}
 
+	// Its text was typed and not saved when the update was written.
+	@Test
+	public void noTextIsLeftOfAnUpdateThatIsOver() throws Exception {
+		for (boolean abort : new boolean[]{true, false}) {
+			updateWithConflicts();
+			chosen.choose(compared.take().clashes().get(1),
+					HalfUpdate.Choice.YOURS);
+			run();
+			Document document = load(ProjectPath.of(HIDDEN));
+			document.replace(0, document.text().length(),
+					Text.of("float both;\n"));
+			compare();
+			if (abort) {
+				chosen.abort();
+			} else {
+				chosen.apply(compared.take(), false);
+			}
+			run();
+			assertEquals(Set.of(), disk.project.unsaved());
+			assertEquals(Map.of(), disk.project.conflicts());
+			assertFalse(new File(root, "Sunset/lib/.glow").exists());
+		}
+	}
+
+	@Test
+	public void aDecidedTextChangedElsewhereIsAskedForFirst()
+			throws Exception {
+		updateWithConflicts();
+		chosen.choose(compared.take().clashes().get(1),
+				HalfUpdate.Choice.YOURS);
+		run();
+		Document document = load(ProjectPath.of(HIDDEN));
+		document.replace(0, document.text().length(),
+				Text.of("float both;\n"));
+		disk.write(HIDDEN, "float elsewhere;\n");
+		compare();
+		assertEquals("cannot compare glow", told.get(told.size() - 1));
+	}
+
 	// The manifest names a library of somebody else by the time the site
 	// answers.
 	@Test

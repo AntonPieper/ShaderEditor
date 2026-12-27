@@ -525,11 +525,12 @@ public class HalfUpdateTest {
 
 	@Test
 	public void aFolderOfTheUsersStaysAsItIs() throws Exception {
+		for (String text : new String[]{"This is mine, and longer than the " +
+				"first bytes of any ZIP that the app writes.\n", "mine\n"})
 		for (String file : new String[]{"note.txt", ".gitignore",
 				".update.zip"}) {
 			open();
-			write(HIDDEN + "/" + file, "This is mine, and longer than the " +
-					"first bytes of any ZIP that the app writes.\n");
+			write(HIDDEN + "/" + file, text);
 			Map<String, String> theirs = hidden();
 			LibraryUpdate.Compared compared = compare(2);
 			try {
@@ -611,6 +612,64 @@ public class HalfUpdateTest {
 		assertEquals("\0of2", copy().get("pic.png"));
 		assertEquals("new mine\nnew of2\n", copy().get("new.glsl"));
 		assertFalse(copy().containsKey("gone.glsl"));
+	}
+
+	@Test
+	public void aDecisionThatGoesIsNamedAndOneThatStaysIsNot()
+			throws Exception {
+		decide(2, new TreeSet<>());
+		write(COPY + "/glow.glsl",
+				"a mine\nsame\nsame\nb mine\nend\nnew\n");
+		assertEquals(Set.of(), compare(2).take().dropped());
+		write(COPY + "/more.glsl", "more other\n");
+		write(COPY + "/gone.glsl", "gone other\n");
+		assertEquals(Set.of("more.glsl", "gone.glsl"),
+				compare(2).take().dropped());
+		// Nothing of it is in conflict any more.
+		write(COPY + "/more.glsl", "more\n");
+		LibraryUpdate.Compared compared = compare(2);
+		assertEquals(Set.of("more.glsl", "gone.glsl"),
+				compared.take().dropped());
+		String decided = hidden().get("glow/more.glsl");
+		compared.half().write(files(), compared.take().clashes());
+		assertEquals(decided, hidden().get("glow/more.glsl"));
+	}
+
+	// The sheet of a second window still has the text of before.
+	@Test
+	public void whatAnotherWindowDecidedMeanwhileStays() throws Exception {
+		LibraryUpdate.Compared old = compare(2);
+		old.half().write(files(), old.take().clashes());
+		decide(2, new TreeSet<>());
+		Map<String, String> decided = hidden();
+		old.half().write(files(), old.take().clashes());
+		assertEquals(decided, hidden());
+	}
+
+	// Killed before the manifest was stored, the editor has the text still.
+	@Test
+	public void whatIsTypedAfterACutUpdateIsNotDeleted() throws Exception {
+		decide(2, new TreeSet<>());
+		LibraryUpdate.Compared compared = compare(2);
+		LibraryUpdate.apply(files(), compared.take(), false);
+		save(compared.half().merged("glow.glsl"), "typed\n");
+		compared = compare(2);
+		assertEquals(Set.of("glow.glsl"), compared.take().dropped());
+		manifest(2);
+		LibraryUpdate.named(files(), COPY, compared.published(), null);
+		assertEquals("typed\n", hidden().get("glow/glow.glsl"));
+	}
+
+	@Test
+	public void anOldUndoDoesNotReplaceALaterUpdateThatWaits()
+			throws Exception {
+		decide(2, new TreeSet<>());
+		LibraryUpdate.Applied applied = finish(2);
+		LibraryUpdate.Compared later = compare(3);
+		later.half().write(files(), later.take().clashes());
+		Map<String, String> waits = hidden();
+		assertNotNull(applied.takeBack(files()));
+		assertEquals(waits, hidden());
 	}
 
 	@Test

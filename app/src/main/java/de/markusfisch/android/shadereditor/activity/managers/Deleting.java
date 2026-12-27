@@ -20,6 +20,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -105,6 +106,12 @@ final class Deleting {
 			return;
 		}
 		ProjectPath path = paths.get(i);
+		if (ProjectPath.isHidden(path.getFileName()) && !(results.get(
+				HalfUpdate.library(path)) instanceof OpenProject.Deleted)) {
+			// The update of a library that stays.
+			delete(paths, i + 1, discard);
+			return;
+		}
 		FileTexts.Callback<OpenProject.Moved> next = moved -> {
 			if (moved instanceof OpenProject.Unsaved) {
 				ask(paths.subList(i, paths.size()), discard);
