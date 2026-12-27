@@ -35,8 +35,10 @@ public final class ZipProjectFiles implements ProjectStore {
 		}
 	}
 
-	// Of one shader, far above what one needs.
-	static final Limits LIMITS = new Limits(200, 16L << 20);
+	// Of one shader: the files a build reads (ProjectLimits) and as many
+	// that it does not, such as texts and pictures.
+	static final Limits LIMITS = new Limits(
+			2 * ProjectLimits.DEFAULT.filesRead(), 16L << 20);
 
 	private final Map<ProjectPath, byte[]> files;
 

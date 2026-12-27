@@ -461,7 +461,7 @@ public class LibAddTest {
 				why("main.frag", own("c")));
 	}
 
-	// Its own lib/ is what comes along, not part of its 200 files.
+	// Its own lib/ is what comes along, not part of its 512 files.
 	@Test
 	public void theFilesOfItsLibDoNotCount() throws Exception {
 		project("Sunset/main.frag", "", "glow/glow.glsl", "");
@@ -724,7 +724,7 @@ public class LibAddTest {
 		} catch (LibraryAdding.Refused e) {
 			assertTrue(e.getMessage(), e.getMessage().contains("more than"));
 		}
-		assertTrue("listed " + lists[0], lists[0] < 30);
+		assertTrue("listed " + lists[0], lists[0] < 60);
 	}
 
 	@Test

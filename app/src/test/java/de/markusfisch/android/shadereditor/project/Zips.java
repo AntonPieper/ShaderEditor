@@ -20,6 +20,11 @@ public final class Zips {
 	private final ByteArrayOutputStream out = new ByteArrayOutputStream();
 	private final List<byte[]> central = new ArrayList<>();
 
+	/** The most files of a ZIP that is opened. */
+	public static int mostFiles() {
+		return ZipProjectFiles.LIMITS.entries();
+	}
+
 	public Zips add(String name, String text) {
 		return add(name.getBytes(StandardCharsets.UTF_8),
 				text.getBytes(StandardCharsets.UTF_8), 0x800, 0, -1);

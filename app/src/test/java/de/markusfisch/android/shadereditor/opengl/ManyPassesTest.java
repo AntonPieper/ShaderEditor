@@ -66,12 +66,12 @@ public class ManyPassesTest {
 
 	@Test
 	public void moreRunsThanAFrameDrawsSaysSo() {
-		var preparation = chain(59, "#pragma se pass steps=5");
+		var preparation = chain(59, "#pragma se pass steps=9");
 
 		assertNull(preparation.plan());
 		assertTrue(preparation.diagnostics().toString(), preparation
 				.diagnostics().get(0).message().contains(
-						"would run more than 256 times a frame"));
+						"would run more than 512 times a frame"));
 	}
 
 	@Test
