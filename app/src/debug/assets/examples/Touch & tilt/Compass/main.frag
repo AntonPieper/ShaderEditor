@@ -31,7 +31,7 @@ void main(void) {
 	// Azimuth of the screen's top, -pi..pi, 0 facing north, pi/2 east; and how
 	// far the field rises above level, -pi/2..pi/2.
 	float azimuth = anglesOf(turnOf(attitude(), screenTurn)).x;
-	float inclination = dipOf(gravity(), magnetic);
+	float inclination = dipOf(senseGravity(), magnetic);
 
 	// Shape. North lies the azimuth back the other way, so the needle
 	// turns against the phone. Earth's field is 25..65 microtesla, so

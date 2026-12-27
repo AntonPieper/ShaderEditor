@@ -12,6 +12,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AbstractSubsequentActivity;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
@@ -68,7 +69,11 @@ public class UniformPresetPageFragment extends AddUniformPageFragment {
 	}
 
 	private void addUniform(PresetUniformAdapter.Uniform uniform) {
-		if (uniform.isSampler()) {
+		if (ListWords.SAMPLES.contains(uniform.name)) {
+			AddUniformActivity.setAddUniformResult(requireActivity(),
+					UniformMicrophonePageFragment.samples(uniform.name));
+			requireActivity().finish();
+		} else if (uniform.isSampler()) {
 			AbstractSubsequentActivity.addFragment(
 					requireParentFragment().getParentFragmentManager(),
 					TextureParametersFragment.newInstance(

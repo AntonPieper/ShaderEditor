@@ -101,8 +101,14 @@ public final class KeptStorage implements Keep.Storage {
 	}
 
 	@Override
-	public byte[] thumb(int id) throws IOException {
-		return store().thumb(shader, id);
+	public boolean hasThumb() throws IOException {
+		return store().hasThumb(shader);
+	}
+
+	@Override
+	public byte[] thumb(@NonNull Map<String, KeptStore.Value> values)
+			throws IOException {
+		return store().thumb(shader, values);
 	}
 
 	@Override

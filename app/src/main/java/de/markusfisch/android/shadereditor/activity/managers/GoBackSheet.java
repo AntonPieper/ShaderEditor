@@ -7,10 +7,10 @@ import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.format.DateFormat;
-import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -49,6 +49,8 @@ import de.markusfisch.android.shadereditor.opengl.Keep;
  * the app is left or the screen turns. Main thread only.
  */
 final class GoBackSheet {
+	// Younger places say their seconds too: they are told apart by them.
+	private static final long EXACT_S = 10 * 60;
 	// From here on a picture is one where somebody stopped.
 	private static final long STOOD_MS = 5 * 60 * 1000;
 
@@ -82,6 +84,10 @@ final class GoBackSheet {
 	private final ColorStateList knobColour;
 	private final ColorStateList trackColour;
 	private final List<View> tiles = new ArrayList<>();
+	// What each tile says of its time, which is also the header for it.
+	private final List<String> times = new ArrayList<>();
+	// All times are told as of when the sheet opened: the picture stands.
+	private final long opened = System.currentTimeMillis();
 	private final int present;
 	// The one choice: a place of the knob from 0 on, or below 0 the earlier
 	// picture ~chosen.
@@ -108,12 +114,14 @@ final class GoBackSheet {
 		shown = present;
 		dialog = new BottomSheetDialog(context);
 		dialog.setContentView(R.layout.sheet_go_back);
+		// The picture above the sheet is what one looks at.
+		dialog.getWindow().clearFlags(
+				WindowManager.LayoutParams.FLAG_DIM_BEHIND);
 		shownWhen = find(R.id.go_back_shown);
 		knob = find(R.id.go_back_knob);
 		knobColour = knob.getThumbTintList();
 		trackColour = knob.getTrackActiveTintList();
 		confirm = find(R.id.go_back_confirm);
-		long now = System.currentTimeMillis();
 
 		View seconds = find(R.id.go_back_seconds);
 		if (way.walk() == null) {
@@ -122,10 +130,10 @@ final class GoBackSheet {
 			knob.setValueTo(present);
 			knob.setStepSize(1);
 			knob.setValue(present);
-			knob.setLabelFormatter(value -> placeSaid((int) value,
-					System.currentTimeMillis()));
+			knob.setLabelFormatter(value -> placeSaid((int) value));
+			// Short, under the knob's end.
 			((TextView) find(R.id.go_back_oldest))
-					.setText(ago(way.walk().when(0), now));
+					.setText(ago(way.walk().when(0), false));
 			knob.addOnChangeListener((slider, value, fromUser) -> {
 				if (!resting) {
 					choose((int) value);
@@ -146,7 +154,7 @@ final class GoBackSheet {
 
 		ViewGroup row = find(R.id.go_back_pictures);
 		for (var earlier : way.earlier()) {
-			row.addView(tile(row, earlier, now));
+			row.addView(tile(row, earlier));
 		}
 		int rowSeen = way.earlier().isEmpty() ? View.GONE : View.VISIBLE;
 		find(R.id.go_back_before).setVisibility(rowSeen);
@@ -227,8 +235,7 @@ final class GoBackSheet {
 	}
 
 	@NonNull
-	private View tile(@NonNull ViewGroup row, @NonNull Keep.Earlier earlier,
-			long now) {
+	private View tile(@NonNull ViewGroup row, @NonNull Keep.Earlier earlier) {
 		View tile = LayoutInflater.from(row.getContext())
 				.inflate(R.layout.row_go_back, row, false);
 		// Wider with larger text, so that no word of the time is split.
@@ -242,11 +249,12 @@ final class GoBackSheet {
 		boolean stood = earlier.stood() >= STOOD_MS;
 		tile.findViewById(R.id.earlier_stood)
 				.setVisibility(stood ? View.VISIBLE : View.INVISIBLE);
-		String when = earlier.left()
-				? "\u21a9 " + context.getString(R.string.go_back_left,
-						at(earlier.when(), now))
-				: now - earlier.when() < 60 * 60 * 1000
-				? ago(earlier.when(), now) : at(earlier.when(), now);
+		String time = opened - earlier.when() < 60 * 60 * 1000
+				? ago(earlier.when(), true) : at(earlier.when(), opened);
+		String when = earlier.left() ? "\u21a9 " +
+				context.getString(R.string.go_back_left, time) : time;
+		times.add(earlier.left() ? context.getString(R.string.go_back_left,
+				time).replace('\n', ' ') : time);
 		if (stood && !earlier.left()) {
 			long minutes = earlier.stood() / 60000;
 			when += "\n" + (minutes < 60
@@ -286,19 +294,8 @@ final class GoBackSheet {
 	}
 
 	private void update() {
-		long now = System.currentTimeMillis();
 		boolean ofKnob = chosen >= 0;
-		String said;
-		if (!ofKnob) {
-			var earlier = way.earlier().get(~chosen);
-			String at = at(earlier.when(), now);
-			said = !earlier.left() ? at : DateUtils.isToday(earlier.when())
-					? context.getString(R.string.go_back_left_at, at)
-					: context.getString(R.string.go_back_left, at)
-							.replace('\n', ' ');
-		} else {
-			said = placeSaid(chosen, now);
-		}
+		String said = ofKnob ? placeSaid(chosen) : times.get(~chosen);
 		shownWhen.setText(said);
 		// The one that is chosen has the accent, the others none.
 		ViewCompat.setStateDescription(knob, ofKnob ? said
@@ -315,9 +312,9 @@ final class GoBackSheet {
 	}
 
 	@NonNull
-	private String placeSaid(int place, long now) {
+	private String placeSaid(int place) {
 		return place >= present ? context.getString(R.string.go_back_now)
-				: ago(way.walk().when(place), now);
+				: ago(way.walk().when(place), true);
 	}
 
 	// The next upload once the one before is done; what was chosen meanwhile
@@ -360,16 +357,24 @@ final class GoBackSheet {
 		dialog.dismiss();
 	}
 
-	/** "9 s ago" within a minute, "2 min. ago" within the hour. */
+	/**
+	 * "9 s ago" within a minute, "2 min 5 s ago" within ten if exact,
+	 * "12 min ago" within the hour.
+	 */
 	@NonNull
-	private String ago(long when, long now) {
-		long seconds = Math.max(1, (now - when) / 1000);
-		return seconds < 60
-				? context.getString(R.string.go_back_seconds_ago, seconds)
-				: seconds < 60 * 60
+	private String ago(long when, boolean exact) {
+		long seconds = Math.max(1, (opened - when) / 1000);
+		if (seconds < 60) {
+			return context.getString(R.string.go_back_seconds_ago, seconds);
+		}
+		if (seconds < EXACT_S && exact) {
+			return context.getString(R.string.go_back_minutes_seconds_ago,
+					seconds / 60, seconds % 60);
+		}
+		return seconds < 60 * 60
 				? context.getString(R.string.go_back_minutes_ago,
 						seconds / 60)
-				: at(when, now);
+				: at(when, opened);
 	}
 
 	/** The time, with the day where it is not today's. */

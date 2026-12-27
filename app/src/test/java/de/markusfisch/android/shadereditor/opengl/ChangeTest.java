@@ -20,7 +20,8 @@ public class ChangeTest {
 	private static final Map<Change, Set<String>> TABLE = Map.of(
 			Change.ALWAYS, Set.of("runtime",
 					"frame", "frameRate", "backbuffer",
-					"cameraBack", "cameraFront", "cameraOrientation",
+					"cameraBack", "cameraFront", "cameraBackCount",
+					"cameraFrontCount", "cameraOrientation",
 					"cameraAddent", "micAmplitude", "soundSample", "gravity", "linear",
 					"gyroscope", "magnetic", "rotationVector",
 					"rotationMatrix", "orientation", "inclinationMatrix",
@@ -143,12 +144,11 @@ public class ChangeTest {
 	// Asked for as a list, a sensor counts as from a hand as its uniform.
 	@Test
 	public void anAskedSensorIsFromAHandAsItsUniformIs() {
-		for (String type : new String[]{"light", "proximity", "pressure"}) {
-			assertEquals(type, Change.SENSED,
-					SensorList.change("android.sensor." + type));
+		for (String word : new String[]{"rawLight", "rawProximity",
+				"rawPressure"}) {
+			assertEquals(word, Change.SENSED, SensorList.change(word));
 		}
-		assertEquals(Change.TOLD,
-				SensorList.change("android.sensor.gyroscope"));
+		assertEquals(Change.TOLD, SensorList.change("rawGyroscope"));
 		assertFalse(Change.TOLD.fromHand());
 		assertTrue(Change.SENSED.fromHand());
 		assertTrue(Change.TOUCH.fromHand());

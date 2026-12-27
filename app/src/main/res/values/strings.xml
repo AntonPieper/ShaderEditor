@@ -172,6 +172,8 @@
 	<string name="power_connected">1 when power cable is connected, 0 otherwise</string>
 	<string name="wallpaper_offset">Wallpaper offset from 0.0 to 1.0</string>
 	<string name="previous_frame">This shader\'s last frame, for feedback</string>
+	<string name="camera_back_count">New pictures of the back camera since the last draw, -1 without it</string>
+	<string name="camera_front_count">New pictures of the front camera since the last draw, -1 without it</string>
 	<string name="camera_back">Back camera</string>
 	<string name="camera_front">Front camera</string>
 	<string name="camera_addent">Addent to camera texture coordinate, see also cameraOrientation</string>
@@ -683,7 +685,8 @@
 	<string name="docs_microphone_kind">Source of an input</string>
 	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
 	<string name="docs_playback">The newest 2048 samples of what the phone plays, from all apps, as one row, the newest at the right, from -1 to 1, in red and green alike. Android asks for the microphone permission; the microphone is not used and nothing is recorded.</string>
-	<string name="docs_touches">The touches since this file was drawn last, the newest last: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. A sensor\'s Android type, such as android.sensor.gyroscope, gives x, y, z instead. A count of -1 means the device has none.</string>
+	<string name="docs_touches">The touches since this file was drawn last, the oldest first: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. The row after the last has w = -1. rawTouchesCount says how many rows there are.</string>
+	<string name="docs_list">Every reading of the sensor since this file was drawn last, the oldest first: x, y, z and in w the seconds since the row before. The row after the last has w = -1. The count, its name with Count, is -1 where the device has no such sensor.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>
 	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
 	<string name="docs_previous_kind">Which picture an input reads</string>
@@ -1560,12 +1563,17 @@
 	<string name="said_no_command">#pragma se needs a command, write #pragma se input, pass, output, loop, control, draw, sound or ask</string>
 	<string name="said_unknown_command">Unknown command se %1$s, only #pragma se input, pass, output, loop, control, draw, sound and ask exist</string>
 	<string name="said_path_unclosed">Path has no closing quote</string>
-	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s, %5$s and %6$s, or a sensor\'s type such as android.sensor.gyroscope; write a file in quotes, \"%1$s\"</string>
+	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s, %5$s and %6$s; write a file in quotes, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: write two of %2$s</string>
 	<string name="said_write_as_vec4">write it as: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s needs a uniform vec4 on the next line, not \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s is the name of a built-in uniform, give this one another name</string>
 	<string name="said_no_sensor">No sensor %1$s here: %2$s is -1</string>
+	<string name="said_list_sizes">%1$s[%2$s] here and %1$s[%3$s] at %4$s:%5$s: one shader has one %1$s, remove one of them</string>
+	<string name="said_old_word">%1$s is %2$s now: write %3$s; a line is only for an option, #pragma se input %2$s</string>
+	<string name="said_samples_line">%1$s needs no line: write uniform highp sampler2D %1$s; a line with filter= or wrap= stays</string>
+	<string name="said_sensor_line">#pragma se input %1$s is gone, a sensor needs no line: write uniform vec4 rawGyroscope[32]; with the name of one of %2$s</string>
+	<string name="said_touches_line">The touches need no line: write uniform vec4 rawTouches[32]; a line with axes= stays</string>
 	<string name="said_one_row">%1$s= does not apply to the %2$s, whose samples are one row in this frame; remove it</string>
 	<string name="said_filter_both">filter sets min and mag together, write either filter=... or min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input needs a path or an option, for example #pragma se input \"assets/noise.png\"</string>
@@ -1833,10 +1841,10 @@
 	<string name="go_back_confirm">Go on from here</string>
 	<string name="go_back_went">Back to %1$s</string>
 	<string name="go_back_left">left\n%1$s</string>
-	<string name="go_back_left_at">left at %1$s</string>
 	<string name="go_back_stood_minutes">stood %1$d min</string>
 	<string name="go_back_stood_hours">stood %1$d h</string>
 	<string name="go_back_seconds_ago">%1$d s ago</string>
+	<string name="go_back_minutes_seconds_ago">%1$d\u00a0min %2$d\u00a0s ago</string>
 	<string name="go_back_minutes_ago">%1$d\u00a0min ago</string>
 	<string name="go_back_yesterday">yesterday %1$s</string>
 </resources>

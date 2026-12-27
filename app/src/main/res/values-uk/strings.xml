@@ -172,6 +172,8 @@
 	<string name="power_connected">1, коли кабель живлення підключено, 0 в іншому випадку</string>
 	<string name="wallpaper_offset">Зміщення шпалер від 0,0 до 1,0</string>
 	<string name="previous_frame">Останній кадр цього шейдера, для зворотного зв\'язку</string>
+	<string name="camera_back_count">Нові кадри задньої камери з минулого малювання, -1 без неї</string>
+	<string name="camera_front_count">Нові кадри передньої камери з минулого малювання, -1 без неї</string>
 	<string name="camera_back">Задня камера</string>
 	<string name="camera_front">Фронтальна камера</string>
 	<string name="camera_addent">Доданок до координати текстури камери, див. також орієнтацію камери</string>
@@ -709,7 +711,8 @@
 	<string name="docs_microphone_kind">Джерело входу</string>
 	<string name="docs_microphone">Останні 2048 відліків мікрофона в одному рядку, найновіший справа, від -1 до 1, однаково в червоному й зеленому. Запис іде, лише якщо його читає прохід.</string>
 	<string name="docs_playback">Останні 2048 відліків того, що відтворює телефон, з усіх застосунків, в одному ряду, найновіші праворуч, від -1 до 1, однаково в червоному й зеленому. Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
-	<string name="docs_touches">Дотики з минулого малювання цього файлу, останній наприкінці: x і y у пікселях, z 4 × палець + що (0 забрано, 1 з\'являється, 2 на місці, 3 зникає), w секунди від попереднього рядка. Тип датчика Android, наприклад android.sensor.gyroscope, дає натомість x, y, z. Кількість -1 означає, що в пристрої його немає.</string>
+	<string name="docs_touches">Дотики з минулого малювання цього файлу, спершу старіші: x і y у пікселях, z 4 × палець + дія (0 скасовано, 1 з\'явився, 2 на екрані, 3 прибраний), w секунди від попереднього рядка. Рядок після останнього має w = -1. rawTouchesCount повідомляє кількість рядків.</string>
+	<string name="docs_list">Усі показники датчика з минулого малювання цього файлу, спершу старіші: x, y, z і в w секунди від попереднього рядка. Рядок після останнього має w = -1. Лічильник, ім\'я з Count, дорівнює -1, якщо на пристрої немає такого датчика.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, який створює звук цього шейдера. Кожен його піксель — один відлік від -1 до 1, червоний для лівого каналу, зелений для правого: int n = soundSample + int(gl_FragCoord.x). Звуку немає, доки ви його не ввімкнете. Як вхід: 2048 останніх почутих відліків, найновіший праворуч, зі звуком і без.</string>
 	<string name="docs_previous_kind">Яку картинку читає вхід</string>
@@ -1637,12 +1640,17 @@
 	<string name="said_no_command">#pragma se потрібна команда: напишіть #pragma se input, pass, output, loop, control, draw, sound або ask</string>
 	<string name="said_unknown_command">Невідома команда se %1$s, є лише #pragma se input, pass, output, loop, control, draw, sound і ask</string>
 	<string name="said_path_unclosed">У шляху немає закривальної лапки</string>
-	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, є слова %2$s, %3$s, %4$s, %5$s і %6$s або тип датчика, наприклад android.sensor.gyroscope; файл пишіть у лапках, \"%1$s\"</string>
+	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, слова: %2$s, %3$s, %4$s, %5$s і %6$s; файл пишеться в лапках, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: напишіть два з %2$s</string>
 	<string name="said_write_as_vec4">напишіть так: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s потребує в наступному рядку uniform vec4, а не \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s — назва вбудованої uniform-змінної, назвіть цю інакше</string>
 	<string name="said_no_sensor">Тут немає датчика %1$s: %2$s дорівнює -1</string>
+	<string name="said_list_sizes">%1$s[%2$s] тут і %1$s[%3$s] у %4$s:%5$s: у шейдера один %1$s, приберіть один з них</string>
+	<string name="said_old_word">%1$s тепер називається %2$s: напишіть %3$s; рядок потрібен лише для параметра, #pragma se input %2$s</string>
+	<string name="said_samples_line">%1$s рядок не потрібен: напишіть uniform highp sampler2D %1$s; рядок з filter= або wrap= лишається</string>
+	<string name="said_sensor_line">#pragma se input %1$s більше немає, датчику рядок не потрібен: напишіть uniform vec4 rawGyroscope[32]; з одним з імен %2$s</string>
+	<string name="said_touches_line">Дотикам рядок не потрібен: напишіть uniform vec4 rawTouches[32]; рядок з axes= лишається</string>
 	<string name="said_one_row">%1$s= не стосується %2$s: його відліки в цьому кадрі — один ряд; приберіть це</string>
 	<string name="said_filter_both">filter задає min і mag разом, напишіть або filter=..., або min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input потрібен шлях або параметр, наприклад #pragma se input \"assets/noise.png\"</string>
@@ -1907,10 +1915,10 @@
 	<string name="go_back_confirm">Продовжити звідси</string>
 	<string name="go_back_went">Повернення до %1$s</string>
 	<string name="go_back_left">залишено\n%1$s</string>
-	<string name="go_back_left_at">залишено о %1$s</string>
 	<string name="go_back_stood_minutes">без змін %1$d хв</string>
 	<string name="go_back_stood_hours">без змін %1$d год</string>
 	<string name="go_back_seconds_ago">%1$d с тому</string>
+	<string name="go_back_minutes_seconds_ago">%1$d\u00a0хв %2$d\u00a0с тому</string>
 	<string name="go_back_minutes_ago">%1$d\u00a0хв тому</string>
 	<string name="go_back_yesterday">учора %1$s</string>
 </resources>

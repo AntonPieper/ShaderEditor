@@ -120,6 +120,29 @@ public class StatesGoneToTest extends StateFixture {
 		goTo(second);
 	}
 
+	// Gone back to a second, the picture stands, and no write of it comes:
+	// what Undo leaves is it, with its small picture.
+	@Test
+	public void whatIsLeftByUndoHasItsSmallPicture() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		var way = run.keep.way();
+		assertTrue(engine.keepNow(run.keep));
+		run.keep.goBackTo(way, 0);
+		frames(4 * 60);
+		settle();
+		engine.undoRestart();
+		frames(2);
+		settle();
+		var left = run.keep.way().earlier().get(0);
+		assertTrue(left.left());
+		assertNotNull(left.thumb());
+	}
+
 	@Test
 	public void whatIsSharedStaysWhicheverStateRuns() throws Exception {
 		start(sim(KEEP.replace("keep=yes", "keep=shared")));
