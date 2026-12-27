@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 // The tile of a picture with a past was taken while it was still empty: the
@@ -37,7 +38,12 @@ public class RetakenTileTest {
 	private int asked(String path, String text) throws IOException {
 		world.write(path, text);
 		world.start(path);
-		world.work();
+		// The run asks for a picture of its own once storage, on a thread
+		// no round waits for, has said it has none.
+		Object looks = StateWorld.field(world.library(), "looks");
+		world.until(() -> ProjectPath.of(path).equals(
+				StateWorld.field(looks, "ranPath")) &&
+				StateWorld.field(looks, "undecided") == null);
 		ShaderView view = world.activity().findViewById(R.id.preview);
 		Object requests = ReflectionHelpers.getField(
 				ReflectionHelpers.getField(view.getEngine(), "thumbnails"),
