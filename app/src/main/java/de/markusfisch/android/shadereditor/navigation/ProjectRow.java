@@ -49,7 +49,11 @@ public final class ProjectRow {
 	 * two of one name apart. A file of an update that waits is called as the
 	 * library's own (HalfUpdate).
 	 */
-	public static List<String> names(List<ProjectPath> paths) {
+	public static List<String> names(List<ProjectPath> files) {
+		List<ProjectPath> paths = new ArrayList<>();
+		for (ProjectPath file : files) {
+			paths.add(named(file));
+		}
 		String[] names = new String[paths.size()];
 		List<Integer> open = new ArrayList<>();
 		for (int i = 0; i < names.length; ++i) {
@@ -79,10 +83,23 @@ public final class ProjectRow {
 		}
 		for (int i = 0; i < names.length; ++i) {
 			if (ProjectPath.isHidden(names[i]) &&
-					HalfUpdate.copyOf(paths.get(i)) != null) {
+					HalfUpdate.copyOf(files.get(i)) != null) {
 				names[i] = names[i].substring(names[i].indexOf('/') + 1);
 			}
 		}
 		return List.of(names);
+	}
+
+	// A text of an update with the folder of its library below the hidden one,
+	// which is cut from the name.
+	private static ProjectPath named(ProjectPath file) {
+		ProjectPath copy = HalfUpdate.copyOf(file);
+		if (copy == null) {
+			return file;
+		}
+		String in = copy.getFolder().isEmpty() ? "" : copy.getFolder() + "/";
+		return ProjectPath.of(in + HalfUpdate.folder(copy).getFileName() +
+				"/" + HalfUpdate.target(file).toString().substring(
+						in.length()));
 	}
 }
