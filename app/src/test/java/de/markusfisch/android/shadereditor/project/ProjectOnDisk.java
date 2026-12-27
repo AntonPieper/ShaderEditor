@@ -2,10 +2,14 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** A project in a folder, for tests of other packages; its tasks run when asked. */
 public final class ProjectOnDisk {
@@ -39,7 +43,7 @@ public final class ProjectOnDisk {
 		ProjectSessions sessions = new ProjectSessions(sessionsFolder);
 		return OpenProject.open(sessions.open(new ProjectSessions.Locator(
 						ProjectSessions.Kind.DIRECTORY, root.getPath())),
-				new DirectoryProjectFiles(root), null, null, sessions,
+				counted(new DirectoryProjectFiles(root)), null, null, sessions,
 				steps.worker, steps.main, steps.timers, budget, null);
 	}
 
@@ -51,6 +55,25 @@ public final class ProjectOnDisk {
 		ProjectSessions sessions = new ProjectSessions(sessionsFolder);
 		sessions.disk = disk;
 		return WaitingUpdates.in(files, sessions.updates(project.id()));
+	}
+
+	/** What storage was asked, by the method. */
+	public final Map<String, Integer> asked = new ConcurrentHashMap<>();
+
+	private ProjectStore counted(ProjectStore store) {
+		return (ProjectStore) Proxy.newProxyInstance(
+				ProjectStore.class.getClassLoader(),
+				new Class<?>[]{ProjectStore.class}, (proxy, method, args) -> {
+					asked.merge(method.getName(), 1, Integer::sum);
+					Object said;
+					try {
+						said = method.invoke(store, args);
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+					return method.getName().equals("walk")
+							? counted((ProjectStore) said) : said;
+				});
 	}
 
 	// What waits for a moment, as the journals do, ran.

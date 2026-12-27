@@ -150,35 +150,85 @@ final class PlanPass {
 		return changes;
 	}
 
-	// Any thread with the context. Returns null and adds why when it does
-	// not link. textureFix is the fix its warnings name for a sampler
-	// without an image. before are untuned passes of the build that draws,
-	// whose programs are held for this one: that of one with the same text
-	// is taken over with its hold, and that pass removed, so that no two
-	// passes of a build write into one program.
-	@Nullable
-	static PlanPass link(
+	// Any thread with the context. Gives the program of a pass to the
+	// driver. before are untuned passes of the build that draws, whose
+	// programs are held for this one: that of one with the same text is
+	// taken over with its hold, and the caller takes that pass, replaces(),
+	// out of before, so that no two passes of a build write into one program.
+	@NonNull
+	static Making start(
 			@NonNull GlDevice device,
 			@NonNull RenderPlan plan,
 			int index,
 			int glesVersion,
-			@NonNull String textureFix,
 			@NonNull List<Tuning> tunings,
-			@NonNull List<PlanPass> before,
-			@NonNull List<ProjectDiagnostic> errors) {
+			@NonNull List<PlanPass> before) {
 		var pass = plan.passes().get(index);
 		var compiled = plan.programs().get(pass.program());
+		var errors = new ArrayList<ProjectDiagnostic>();
 		var source = PlanSource.of(compiled, CompiledSource.language(
 				glesVersion, device.minorVersion()), tunings,
 				Tiles.of(pass), errors);
+		boolean tuned = source != null && names(code(source), tunings);
+		var same = source == null || tuned ? null
+				: findSame(before, compiled, tiles(pass));
+		var started = source == null || same != null ? null
+				: device.startProgram(source.vertex(),
+						source.vertexSourceMap(), source.fragment(),
+						source.sourceMap());
+		return new Making(device, plan, index, source, tuned, same, started,
+				errors);
+	}
+
+	// A pass whose program the driver may still be making.
+	record Making(
+			@NonNull GlDevice device,
+			@NonNull RenderPlan plan,
+			int index,
+			// Null when it cannot be compiled, as errors say.
+			@Nullable PlanSource source,
+			boolean tuned,
+			@Nullable PlanPass replaces,
+			@Nullable GlDevice.Started started,
+			@NonNull List<ProjectDiagnostic> errors) {
+		// Never waits. When it is, finish() does not either.
+		boolean isMade() {
+			return started == null || device.isMade(started);
+		}
+
+		// Instead of finish(), or once that ran out of memory.
+		void drop() {
+			if (started != null) {
+				device.dropProgram(started);
+			} else if (replaces != null && replaces.program.release()) {
+				device.deleteProgram(replaces.program);
+			}
+		}
+	}
+
+	// The thread of start(), once. Returns null and adds why when it does
+	// not link. textureFix is the fix its warnings name for a sampler
+	// without an image.
+	@Nullable
+	static PlanPass finish(
+			@NonNull Making making,
+			@NonNull String textureFix,
+			@NonNull List<Tuning> tunings,
+			@NonNull List<ProjectDiagnostic> errors) {
+		errors.addAll(making.errors());
+		var device = making.device();
+		var plan = making.plan();
+		int index = making.index();
+		var pass = plan.passes().get(index);
+		var compiled = plan.programs().get(pass.program());
+		var source = making.source();
 		if (source == null) {
 			return null;
 		}
-		boolean tuned = names(code(source), tunings);
-		var same = tuned ? null : findSame(before, compiled, tiles(pass));
-		var program = same != null
-				? same.program
-				: create(device, source, compiled, errors);
+		var program = making.replaces() != null
+				? making.replaces().program
+				: program(device.finishProgram(making.started()), source,
+						compiled, errors);
 		if (program == null) {
 			return null;
 		}
@@ -212,13 +262,8 @@ final class PlanPass {
 				textureFix, source.code(), source.sourceMap()));
 		warnings.addAll(UniformWarnings.check(vertex, table, inputs,
 				textureFix, source.vertexCode(), source.vertexSourceMap()));
-		var linked = new PlanPass(device, pass, program, bindings, uniforms,
-				table, warnings, source, compiled, tuned);
-		if (same != null) {
-			// Once there is who releases it: memory may run out before.
-			before.remove(same);
-		}
-		return linked;
+		return new PlanPass(device, pass, program, bindings, uniforms,
+				table, warnings, source, compiled, making.tuned());
 	}
 
 	// The pass with program, the look's own link of its vertex shader, which
@@ -242,14 +287,11 @@ final class PlanPass {
 
 	// Returns null and adds why when it does not compile or link.
 	@Nullable
-	private static GlProgram create(
-			@NonNull GlDevice device,
+	private static GlProgram program(
+			@NonNull GlProgramBuildResult result,
 			@NonNull PlanSource source,
 			@NonNull RenderPlan.Program compiled,
 			@NonNull List<ProjectDiagnostic> errors) {
-		var result = device.createProgram(source.vertex(),
-				source.vertexSourceMap(), source.fragment(),
-				source.sourceMap());
 		if (result.succeeded()) {
 			return result.getProgram();
 		}

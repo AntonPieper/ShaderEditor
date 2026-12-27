@@ -13,7 +13,9 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // that draws, which alone counts who owns a program; run() may be on
 // another, in a context that shares its objects. In one that shares nothing
 // it is rehearse(): the driver keeps what it compiled, and the thread that
-// draws makes the same programs from that, one a frame, with next().
+// draws makes the same programs from that, one a frame, with next(). That
+// also makes them where there is no other thread: a driver that says when a
+// program is made is given all of them at once, any other one a frame.
 final class PlanLink {
 	// Whether a newer request replaced the build being made. Not
 	// BooleanSupplier, which Android 6 does not have.
@@ -38,6 +40,8 @@ final class PlanLink {
 	private final List<ProjectDiagnostic> reasons = new ArrayList<>();
 	// By the index of the pass in the plan; null for one that failed.
 	private final List<PlanPass> passes = new ArrayList<>();
+	// The same, those in passes and some more; null where memory ran out.
+	private final List<PlanPass.Making> started = new ArrayList<>();
 	private boolean linked = true;
 	private boolean stopped;
 	// From rehearse(), to warm up with: null where a program failed.
@@ -99,7 +103,8 @@ final class PlanLink {
 			var kept = programs(before);
 			stopped = stops();
 			for (int i = 0; i < plan.passes().size() && !stopped; ++i) {
-				link(i);
+				start(i);
+				finish(i);
 				stopped = stops();
 			}
 			if (warm && linked && !stopped) {
@@ -139,45 +144,78 @@ final class PlanLink {
 		rehearsed = true;
 	}
 
-	// GL thread, before each frame. Once it was rehearsed: makes programs up
-	// to the first new one, and draws once with that. Whether another frame
-	// has to come for the next.
+	// GL thread, before each frame. Once it was rehearsed: goes on until
+	// it would have to wait, or up to the first new program, and draws once
+	// with that. Whether another frame has to come for the next.
 	boolean next() {
 		if (done || !rehearsed) {
 			return false;
 		}
 		stopped = stops();
-		while (plan != null && !stopped &&
-				passes.size() < plan.passes().size()) {
+		done = plan == null || stopped || !waits(plan.passes().size());
+		return !done;
+	}
+
+	private boolean waits(int count) {
+		// Rehearsed, the driver has them, and gives them back at once.
+		boolean ahead = warmth == null && device.tellsWhenMade();
+		while (passes.size() < count) {
 			int index = passes.size();
-			var kept = programs(before);
-			link(index);
-			var pass = passes.get(index);
-			if (pass == null || !kept.contains(pass.program)) {
+			while (started.size() < (ahead ? count : index + 1)) {
+				start(started.size());
+			}
+			var making = started.get(index);
+			if (making != null && !making.isMade()) {
+				return true;
+			}
+			finish(index);
+			if (making == null || making.replaces() == null) {
+				var pass = passes.get(index);
 				if (pass != null && warmth != null) {
 					warmth.give(pass, index);
 				}
-				if (passes.size() < plan.passes().size()) {
+				if (!ahead && passes.size() < count) {
 					return true;
 				}
 			}
 		}
-		done = true;
 		return false;
 	}
 
-	// Instead of run() and rehearse(), when the other context cannot be
-	// entered: next() makes the programs, which takes its time there.
+	// Instead of run() and rehearse(), when there is no other context or it
+	// cannot be entered: next() makes the programs.
 	void runWhereItIsDrawn() {
 		rehearsed = true;
 	}
 
-	private void link(int index) {
-		PlanPass pass = null;
+	private void start(int index) {
+		PlanPass.Making making = null;
 		try {
-			pass = PlanPass.link(device, plan, index, formats.glesVersion(),
-					shader.textureFix(), shader.tunings(), before, reasons);
+			making = PlanPass.start(device, plan, index, formats.glesVersion(),
+					shader.tunings(), before);
 		} catch (OutOfMemoryError e) {
+			// finish() says so.
+		}
+		started.add(making);
+		if (making != null && making.replaces() != null) {
+			// Once there is who releases it.
+			before.remove(making.replaces());
+		}
+	}
+
+	private void finish(int index) {
+		PlanPass pass = null;
+		var making = started.get(index);
+		try {
+			if (making != null) {
+				pass = PlanPass.finish(making, shader.textureFix(),
+						shader.tunings(), reasons);
+			}
+		} catch (OutOfMemoryError e) {
+			making.drop();
+			making = null;
+		}
+		if (making == null) {
 			reasons.add(ProjectDiagnostic.error(
 					"too large to run on this device"));
 		}
@@ -260,6 +298,11 @@ final class PlanLink {
 		for (var pass : before) {
 			if (pass.program.release()) {
 				device.deleteProgram(pass.program);
+			}
+		}
+		for (var making : started.subList(passes.size(), started.size())) {
+			if (making != null) {
+				making.drop();
 			}
 		}
 		if (plan != null && linked && !stopped) {

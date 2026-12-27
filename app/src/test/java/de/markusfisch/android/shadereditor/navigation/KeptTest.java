@@ -57,4 +57,15 @@ public class KeptTest {
 		assertEquals(true, Tiles.is(again));
 		assertEquals("1 shaders", again.picture().under());
 	}
+
+	@Test
+	public void aMainFileIsCalledAsWhatItIsTheMainFileOf() {
+		Kept kept = Kept.of("place-d");
+		assertEquals("Sand", kept.called("Toys/Sand/main.frag", "Mine"));
+		assertEquals("grain.frag",
+				kept.called("Toys/Sand/grain.frag", "Mine"));
+		assertEquals("Mine", kept.called("main.frag", "Mine"));
+		assertEquals("main.frag", kept.called("main.frag", null));
+		assertEquals("plain.frag", kept.called("plain.frag", "Mine"));
+	}
 }

@@ -854,6 +854,54 @@ class FakeGlDevice extends GlDevice {
 				: GLES20.GL_FRAMEBUFFER_COMPLETE;
 	}
 
+	// Whether the driver says when a program is made; it is once the test
+	// takes it out of here.
+	boolean tellsWhenMade;
+	final List<Started> beingMade = new ArrayList<>();
+
+	@Override
+	boolean tellsWhenMade() {
+		return tellsWhenMade;
+	}
+
+	@NonNull
+	@Override
+	Started startProgram(@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
+			@NonNull String fragmentSource,
+			@Nullable SourceMap fragmentSourceMap) {
+		var started = new Started(vertexSource, vertexSourceMap,
+				fragmentSource, fragmentSourceMap, 0, 0,
+				tellsWhenMade ? liveName("startProgram") : 0, null);
+		if (tellsWhenMade) {
+			beingMade.add(started);
+		}
+		return started;
+	}
+
+	@Override
+	boolean isMade(@NonNull Started started) {
+		return !beingMade.contains(started);
+	}
+
+	@NonNull
+	@Override
+	GlProgramBuildResult finishProgram(@NonNull Started started) {
+		if (beingMade.contains(started)) {
+			throw new AssertionError("The picture waits for the compiler");
+		}
+		live.remove(started.program());
+		return createProgram(started.vertexSource(),
+				started.vertexSourceMap(), started.fragmentSource(),
+				started.fragmentSourceMap());
+	}
+
+	@Override
+	void dropProgram(@NonNull Started started) {
+		beingMade.remove(started);
+		live.remove(started.program());
+	}
+
 	@NonNull
 	@Override
 	GlProgramBuildResult createProgram(

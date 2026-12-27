@@ -170,18 +170,17 @@ public class HoldingsTest {
 		hold(contents, "P", "D", "Gone", "Bad", "glow");
 		assertEquals("P/wide.frag", row("P").main());
 		assertEquals("D/in/blur.frag", row("D").main());
-		for (String folder : new String[]{"Gone", "Bad"}) {
-			assertNull(row(folder).main());
-			assertEquals("No main shader", row(folder).detail().split(
-					" \u00b7 ")[0]);
-		}
+		assertEquals("Gone/main.frag", row("Gone").main());
+		assertNull(row("Bad").main());
+		assertEquals("No main shader", row("Bad").detail().split(
+				" \u00b7 ")[0]);
 		// A library needs none.
 		assertEquals("Library", row("glow").detail());
 		assertEquals(Set.of(), row("glow").marks());
 		// One each, by its folder's name and newest part; the others are
 		// loose shaders.
-		assertEquals(List.of("D 9", "Bad/a.frag 6", "Gone/main.frag 5",
-				"Gone/a.frag 4", "P 3"), contents.of("").entries.stream()
+		assertEquals(List.of("D 9", "Bad/a.frag 6", "Gone 5", "P 3"),
+				contents.of("").entries.stream()
 				.map(entry -> (entry.hasParts() ? entry.name()
 						: entry.path()) + " " + entry.changed()).toList());
 		assertEquals("in/blur.frag", contents.of("D").main.part());

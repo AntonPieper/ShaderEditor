@@ -62,6 +62,10 @@ public interface Frame extends PassesSheet.Line {
 	default void openedChanged() {
 	}
 
+	/** What the folders hold was read: what lies in one may be its shader. */
+	default void namesRead() {
+	}
+
 	/** What runs drew its first picture: more can be done with it now. */
 	default void drawn() {
 	}
