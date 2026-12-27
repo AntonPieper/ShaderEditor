@@ -72,8 +72,8 @@ public class ShaderToyRefusalTest {
 				"\"code\":\"void mainImage(out vec4 c, in vec2 p) {}\"}";
 		add.importShaderToy("{\"renderpass\":[" + image + "," + image + "]}");
 		until("what is told", () -> failed != null);
-		assertEquals("Nicht aus ShaderToy importiert: er hat zwei " +
-				"Image-Passes", failed);
+		assertEquals("Nicht aus ShaderToy importiert: der Shader hat " +
+				"zwei Image-Passes", failed);
 	}
 
 	@Test

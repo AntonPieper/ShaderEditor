@@ -1,11 +1,12 @@
 package de.markusfisch.android.shadereditor.project.shadertoy;
 
-import de.markusfisch.android.shadereditor.project.Said;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+
+import de.markusfisch.android.shadereditor.project.Said;
 
 /**
  * The README of an imported shader: whose work it is, what each file

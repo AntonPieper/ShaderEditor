@@ -338,7 +338,7 @@ public record Said(Kind kind, List<Object> values) {
 		NEEDS_TWO("it needs %1$s and %2$s, and lib/ has room for one %3$s"),
 		NEEDS_MANY("it needs more than %1$s other libraries"),
 		NEEDS_UNREADABLE("its manifest cannot be read"),
-		ZIP_NOT_FOLDER("the ZIP is not the folder %1$s"),
+		ZIP_NOT_FOLDER("the ZIP has no folder %1$s"),
 		ZIP_TOO_LARGE("the ZIP is too large"),
 		FILE_TOO_LARGE("the file is too large"),
 		TOY_BROKEN("the JSON is cut off or broken in line %1$s"),

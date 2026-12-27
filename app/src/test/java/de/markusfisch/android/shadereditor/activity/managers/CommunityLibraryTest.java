@@ -352,7 +352,7 @@ public class CommunityLibraryTest {
 		open();
 		picking().pick(files().key(), "mira/clouds");
 		until("the message", () -> message() != null);
-		assertEquals("clouds lässt sich nicht hinzufügen: es braucht " +
+		assertEquals("clouds lässt sich nicht hinzufügen: dafür braucht es " +
 				"tim/mist und ada/mist, aber in lib/ ist nur Platz für ein " +
 				"mist", message().getText().toString());
 	}

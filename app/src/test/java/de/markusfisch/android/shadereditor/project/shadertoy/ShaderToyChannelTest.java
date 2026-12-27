@@ -85,6 +85,26 @@ public class ShaderToyChannelTest {
 				"uniform samplerCube iChannel2;\n", cubemap.lines());
 	}
 
+	// The comment breaks after what was read, whatever that is called.
+	@Test
+	public void aNameLikeTheSentenceDoesNotMoveTheBreak() {
+		for (String odd : List.of("a, b", ", ", ",", "a", "e, which",
+				"\", which", "\"", "%s %1$s %", "$1", "iChannel1", "")) {
+			String kind = ShaderToyHeader.line(odd);
+			assertEquals("// iChannel1 read something of the kind \"" + kind +
+							"\",\n// which the import does not know. It reads " +
+							"black.\nuniform sampler2D iChannel1;\n",
+					ShaderToyChannel.missing(1, input(odd, "",
+							"linear", "repeat", true)).lines());
+			String source = odd.isEmpty() ? "" : " (" + kind + ")";
+			assertEquals("// iChannel1 read a video" + source +
+							",\n// which the app does not play. It reads " +
+							"black.\nuniform sampler2D iChannel1;\n",
+					ShaderToyChannel.missing(1, input("video", odd,
+							"linear", "repeat", true)).lines());
+		}
+	}
+
 	@Test
 	public void everyKindTheAppDoesNotHaveSaysSo() {
 		String[][] kinds = {

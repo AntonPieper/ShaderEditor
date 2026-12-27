@@ -1535,7 +1535,7 @@
 	<string name="said_needs_two">it needs %1$s and %2$s, and lib/ has room for one %3$s</string>
 	<string name="said_needs_many">it needs more than %1$s other libraries</string>
 	<string name="said_needs_unreadable">its manifest cannot be read</string>
-	<string name="said_zip_not_folder">the ZIP is not the folder %1$s</string>
+	<string name="said_zip_not_folder">the ZIP has no folder %1$s</string>
 	<string name="said_zip_too_large">the ZIP is too large</string>
 	<string name="said_file_too_large">the file is too large</string>
 	<string name="said_toy_broken">the JSON is cut off or broken in line %1$s</string>

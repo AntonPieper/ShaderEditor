@@ -23,7 +23,6 @@ public final class ZipProjectFiles implements ProjectStore {
 	/** Why there is no project in it, for the user. */
 	public static final class Unusable extends Exception {
 		private final boolean tooLarge;
-
 		private final Said said;
 
 		private Unusable(Said said, boolean tooLarge) {
@@ -32,11 +31,11 @@ public final class ZipProjectFiles implements ProjectStore {
 			this.tooLarge = tooLarge;
 		}
 
-		/** It holds more files or bytes than the limits allow. */
 		public Said said() {
 			return said;
 		}
 
+		/** It holds more files or bytes than the limits allow. */
 		public boolean tooLarge() {
 			return tooLarge;
 		}
