@@ -129,6 +129,8 @@ public class PullMessageTest {
 		answer(askForHome(), PackageManager.PERMISSION_DENIED);
 		untilOnClock("why not", () -> said().contains(activity.getString(
 				R.string.git_local_network)));
+		// Four lines and a button: it is not gone as one line is.
+		assertTrue(Message.isHeld());
 	}
 
 	@Test

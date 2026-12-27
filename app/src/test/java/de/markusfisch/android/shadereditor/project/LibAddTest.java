@@ -396,8 +396,8 @@ public class LibAddTest {
 		libraries("noise/noise.glsl", "", "noise/more.glsl", "");
 		LibraryAdding.Added added = add("main.frag", "noise");
 		put(project, "lib/noise/more.glsl", "typed");
-		assertEquals("lib/noise/more.glsl",
-				added.takeBack(files()));
+		assertEquals("lib/noise/more.glsl was changed since",
+				added.takeBack(files()).english());
 		assertTrue(new File(project, "lib/noise/noise.glsl").isFile());
 	}
 

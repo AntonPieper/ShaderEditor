@@ -247,13 +247,12 @@ final class FileRow {
 		}
 		dismissMenu();
 		files.stay();
-		ListPopupWindow shown = ActMenu.show(anchor, acts);
-		shown.setOnDismissListener(() -> {
-			if (menu == shown) {
+		// Another menu is open by the time this one says it is gone.
+		menu = ActMenu.show(anchor, acts, () -> {
+			if (menu != null && !menu.isShowing()) {
 				menu = null;
 			}
 		});
-		menu = shown;
 		atName = anchor == name;
 		return true;
 	}

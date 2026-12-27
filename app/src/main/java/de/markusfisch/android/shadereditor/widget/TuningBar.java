@@ -49,6 +49,7 @@ import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.TuningStep;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
@@ -191,6 +192,8 @@ public class TuningBar extends LinearLayout {
 	// The ruler takes a screen reader's focus once the bar shows and no
 	// keyboard covers it: a service moves its focus off a view under one.
 	private boolean focusing;
+	// The id of the number the pane was last about.
+	private int named;
 	private boolean keyboardMoves;
 	// The view the bar stays below, so the bars above it can be read.
 	@Nullable
@@ -683,8 +686,9 @@ public class TuningBar extends LinearLayout {
 		show();
 		// Before it shows: Android says it as the pane appears. An
 		// announcement was cut off by the focus, which moves here.
-		ViewCompat.setAccessibilityPaneTitle(this, getContext().getString(
-				R.string.a11y_tuning_open, place.literalWithSign()));
+		TuningSession.Tuned opened = session.tuned();
+		named = opened != null ? opened.id() : -1;
+		namePane(place.literalWithSign());
 		// Fades in and rises 16 dp, emphasized decelerate, 200 ms.
 		setVisibility(VISIBLE);
 		animate().cancel();
@@ -701,6 +705,18 @@ public class TuningBar extends LinearLayout {
 			post(this::focusRuler);
 		}
 		ruler.requestFocus();
+	}
+
+	// Whether that is another title than the pane had.
+	private boolean namePane(@NonNull String number) {
+		String title = getContext().getString(R.string.a11y_tuning_open,
+				number);
+		if (title.contentEquals(String.valueOf(
+				ViewCompat.getAccessibilityPaneTitle(this)))) {
+			return false;
+		}
+		ViewCompat.setAccessibilityPaneTitle(this, title);
+		return true;
 	}
 
 	// A screen reader's focus was on the code the bar replaces. A service
@@ -745,7 +761,12 @@ public class TuningBar extends LinearLayout {
 		flipped = false;
 		showParts();
 		show();
-		if (announce) {
+		// The title follows to another number, and Android says a title
+		// that changes: not said a second time here.
+		boolean said = number.id() != named &&
+				namePane(shownValue(tuned));
+		named = number.id();
+		if (announce && !said) {
 			// The focus stays, and a pane title says only what is new: not
 			// the value Undo brings back.
 			announceForAccessibility(getContext().getString(
@@ -1287,10 +1308,13 @@ public class TuningBar extends LinearLayout {
 			if (item.getItemId() < steps.size()) {
 				setStep(steps.get(item.getItemId()));
 			} else {
+				MenuFocus.keep();
 				typeStep();
 			}
 			return true;
 		});
+		Runnable back = MenuFocus.opened(stepView);
+		menu.setOnDismissListener(closed -> back.run());
 		menu.show();
 	}
 

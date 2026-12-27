@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Search;
 import de.markusfisch.android.shadereditor.editor.SearchStart;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 /**
@@ -884,6 +885,10 @@ public class FindBar extends LinearLayout {
 		}
 		popup.setOnMenuItemClickListener(item -> {
 			int id = item.getItemId();
+			if (id == R.string.show_errors || id == R.string.go_to ||
+					id == R.string.replace) {
+				MenuFocus.keep();
+			}
 			if (id == R.string.show_errors) {
 				// Their list opens in place of typing.
 				typeOn[0] = false;
@@ -915,7 +920,9 @@ public class FindBar extends LinearLayout {
 			search();
 			return true;
 		});
+		Runnable back = MenuFocus.opened(anchor);
 		popup.setOnDismissListener(menu -> {
+			back.run();
 			if (typeOn[0] && state.open()) {
 				// For the field that has the focus now: Replace moves
 				// it.

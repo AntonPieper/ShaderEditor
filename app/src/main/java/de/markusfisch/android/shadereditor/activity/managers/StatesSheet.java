@@ -218,7 +218,9 @@ final class StatesSheet {
 				holder.itemView.setSelected(tile.marked());
 				holder.itemView.setOnLongClickListener(tile.held().isEmpty()
 						? null : v -> {
-							ActMenu.show(v, closing(dialog, tile.held()));
+							ActMenu.show(v, closing(dialog, tile.held()),
+									() -> {
+									});
 							return true;
 						});
 				holder.itemView.setLongClickable(!tile.held().isEmpty());

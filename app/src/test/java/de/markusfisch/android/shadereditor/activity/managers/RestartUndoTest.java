@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
@@ -14,6 +15,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+
+import java.time.Duration;
 
 // Restart of a shader that keeps a picture (keep=yes) offers its Undo.
 @RunWith(RobolectricTestRunner.class)
@@ -106,6 +110,48 @@ public class RestartUndoTest {
 		world.open("Sea/main.frag");
 		world.work();
 		assertFalse(said.isShownOrQueued());
+	}
+
+	// The held message takes the place of "Started again · Undo"; after it,
+	// that Undo stands again.
+	@Test
+	public void theUndoBeforeStandsAgainOnceTheHeldMessageEnds() {
+		restart();
+		assertTrue(world.undo().restarts());
+		world.library().onRestartHeld();
+		world.work();
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(11));
+		world.work();
+		assertEquals("Started again", message());
+		action().performClick();
+		assertEquals(1, world.view.undone);
+	}
+
+	// Nothing of the other one runs, and the one that does is not to be
+	// started by a button that was said of it while another is in front.
+	@Test
+	public void restartAnywayDoesNothingForAnotherShader() throws Exception {
+		world.write("Bad/main.frag", "#include \"missing.glsl\"\n" +
+				"void main() {}\n");
+		held();
+		Snackbar said = StateWorld.field(world.undo(), "said");
+		world.open("Bad/main.frag");
+		said.getView().findViewById(
+				com.google.android.material.R.id.snackbar_action)
+				.performClick();
+		assertEquals(0, world.view.restarted);
+	}
+
+	// The word of it comes when another one runs already.
+	@Test
+	public void oneThatIsHeldLateSaysNothingOfAnotherShader() {
+		world.start("Pond/main.frag");
+		assertFalse(world.undo().restarts());
+		world.open("Sea/main.frag");
+		world.library().onRestartHeld();
+		world.work();
+		assertNull(StateWorld.field(world.undo(), "said"));
 	}
 
 	private void held() {
