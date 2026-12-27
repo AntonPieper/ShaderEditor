@@ -1484,7 +1484,7 @@ public final class ProjectFileManager {
 	// short, and the same sentence within half a minute is dropped. The
 	// input focus stays; the window must have the focus first, or the
 	// screen reader puts its own focus back over this one.
-	private static void point(@NonNull View view) {
+	static void point(@NonNull View view) {
 		AccessibilityManager manager = (AccessibilityManager) view
 				.getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
 		if (manager == null || !manager.isTouchExplorationEnabled()) {

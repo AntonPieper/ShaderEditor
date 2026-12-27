@@ -94,6 +94,17 @@ public class ShareListTest {
 		write("elsewhere.frag", MAIN);
 	}
 
+	// Only the app knows its mark of old files it laid aside.
+	@Test
+	public void theMarkOfAnOldCopyIsNotOffered() throws IOException {
+		write("Ink/main.frag", MAIN);
+		write("Ink/lib/glow old/.aside", "");
+		write("Ink/lib/glow old/glow.glsl", "1");
+		assertEquals(List.of("lib 1 1"), names(list("Ink", null).others()));
+		assertEquals(List.of("glow.glsl 1 1"),
+				names(list("Ink/lib/glow old", null).others()));
+	}
+
 	@Test
 	public void whatIsNeededIsApartFromEveryOtherFile() throws IOException {
 		ink();

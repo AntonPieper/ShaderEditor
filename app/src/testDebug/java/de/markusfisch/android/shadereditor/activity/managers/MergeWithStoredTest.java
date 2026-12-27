@@ -4,9 +4,15 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
+import android.content.Context;
+import android.view.Menu;
 import android.view.View;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.TextView;
+
+import androidx.appcompat.widget.PopupMenu;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -95,6 +101,27 @@ public class MergeWithStoredTest {
 		document().redo();
 		Screens.until("the merge", () -> shown(R.id.merge_bar));
 		assertFalse(shown(R.id.conflict_bar));
+	}
+
+	// The menu's button goes with the last conflict.
+	@Test
+	public void whatTheMenuKeptIsSaidByTheButtonThatIsLeft() {
+		AccessibilityManager manager = (AccessibilityManager) screen.get()
+				.getSystemService(Context.ACCESSIBILITY_SERVICE);
+		shadowOf(manager).setEnabled(true);
+		shadowOf(manager).setTouchExplorationEnabled(true);
+		screen.windowFocusChanged(true);
+		merge();
+		Deciding deciding = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(files(), "merge"), "deciding");
+		Menu menu = new PopupMenu(screen.get(), code()).getMenu();
+		deciding.fill(menu);
+		menu.performIdentifierAction(menu.getItem(0).getItemId(), 0);
+		settle();
+		assertFalse(shown(R.id.merge_bar_more));
+		assertEquals("Kept: Yours. No conflicts left. Save",
+				view(R.id.merge_bar_next).getContentDescription());
+		assertTrue(view(R.id.merge_bar_next).isAccessibilityFocused());
 	}
 
 	// As those of Git's merge, which may be there before this one goes.

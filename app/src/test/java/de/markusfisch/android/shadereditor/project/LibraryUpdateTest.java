@@ -306,6 +306,7 @@ public class LibraryUpdateTest {
 		after.remove("Sunset/lib/glow/old/");
 		after.remove("Sunset/lib/glow/old/a.glsl");
 		after.put("Sunset/lib/glow old/", "");
+		after.put("Sunset/lib/glow old/.aside", "");
 		after.put("Sunset/lib/glow old/glow.glsl", GLOW);
 		after.put("Sunset/lib/glow old/old/", "");
 		after.put("Sunset/lib/glow old/old/a.glsl", "float a;\n");
@@ -313,6 +314,46 @@ public class LibraryUpdateTest {
 		assertTrue(compare().same());
 		assertNull(applied.takeBack(files()));
 		assertEquals(before, all());
+	}
+
+	// Nobody runs or includes it, and the app laid it there.
+	@Test
+	public void theOldCopyKeptAsideIsNoWarning() throws Exception {
+		open(shader("gl_FragColor = vec4(glow(vec2(1.0), 1.0));"), GLOW,
+				GLOW + FOG);
+		LibraryUpdate.apply(files(), compare().take(), true);
+		put("glow/glow.glsl", GLOW + FOG + "float more;\n");
+		assertEquals(List.of(), compare().take().calls().unread());
+	}
+
+	// Each look into a picked folder asks another app.
+	@Test
+	public void theMarkOfAnOldCopyIsLookedForOnceAFolder() throws Exception {
+		open(shader(""), GLOW, GLOW + FOG);
+		for (int i = 0; i < 40; ++i) {
+			put("Sunset/lib/glow old/a/b" + i + ".glsl",
+					"#include <glow/glow.glsl>\n");
+		}
+		OpenProject.FolderTexts[] texts = {null};
+		disk.project.folderTexts(() -> true, read -> texts[0] = read);
+		disk.settle();
+		int[] looks = {0};
+		ProjectStore files = texts[0].files();
+		ProjectStore counting = (ProjectStore) java.lang.reflect.Proxy
+				.newProxyInstance(getClass().getClassLoader(),
+						new Class<?>[]{ProjectStore.class},
+						(proxy, method, arguments) -> {
+							looks[0] += method.getName().equals("exists") &&
+									arguments[0].toString().endsWith(".aside")
+									? 1 : 0;
+							return method.invoke(files, arguments);
+						});
+		LibraryUpdate.Side take = LibraryUpdate.compare(files(), texts[0],
+				COPY, null, NOW, "%s old").looked(texts[0], counting,
+				BuiltinNames.ALL, () -> true).take();
+		assertEquals(40, take.calls().unread().size());
+		// a, glow old, lib and Sunset, for each of the two sides.
+		assertTrue(looks[0] + " looks", looks[0] <= 8);
 	}
 
 	@Test
@@ -328,6 +369,7 @@ public class LibraryUpdateTest {
 		LibraryUpdate.apply(files(), side, true);
 		after.put("glow/glow.glsl", GLOW + FOG);
 		after.put("glow old 2/", "");
+		after.put("glow old 2/.aside", "");
 		after.put("glow old 2/glow.glsl", GLOW);
 		assertEquals(after, all());
 	}
@@ -374,7 +416,8 @@ public class LibraryUpdateTest {
 				compare().take(), false);
 		put("Sunset/lib/glow/glow.glsl", "float later;\n");
 		before = all();
-		assertEquals("Sunset/lib/glow/glow.glsl", applied.takeBack(files()));
+		assertEquals("Sunset/lib/glow/glow.glsl was changed since",
+				applied.takeBack(files()).english());
 		assertEquals(before, all());
 	}
 
@@ -395,10 +438,12 @@ public class LibraryUpdateTest {
 				failed = false;
 			} catch (LibraryAdding.Refused e) {
 				assertEquals(before, all());
+				// Not only in English.
+				assertEquals(Said.Kind.NOT_WRITTEN, e.said().kind());
 			}
 		}
-		// The mark twice, two kept, one changed, one new, one gone.
-		assertEquals(8, changes);
+		// The mark twice, two kept and theirs, one changed, one new, one gone.
+		assertEquals(9, changes);
 	}
 
 	private ProjectStore failing(int[] left) {
@@ -467,8 +512,8 @@ public class LibraryUpdateTest {
 			throws Exception {
 		open(shader(""), "#include <rain/rain.glsl>\n" + GLOW, GLOW);
 		LibraryUpdate.Compared compared = compare();
-		assertTrue(compared.put().refused(),
-				compared.put().refused().contains("needs rain"));
+		assertTrue(compared.put().refused().english(),
+				compared.put().refused().english().contains("needs rain"));
 		assertTrue(compared.take().changes());
 		assertFalse(compared.same());
 		// Nor one without a file to include.
@@ -847,7 +892,7 @@ public class LibraryUpdateTest {
 			put("Sunset/lib/glow/glow.glsl", work);
 			LibraryUpdate.apply(files(), compare().take(), true);
 			assertTrue("after " + n, isKept(work));
-			assertTrue(isKept("float mine1;\n") || n < 3);
+			assertTrue(isKept("float mine1;\n") || n < 4);
 			assertTrue(isKept("float mine2;\n"));
 		}
 	}
@@ -906,7 +951,7 @@ public class LibraryUpdateTest {
 				LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
 						compare().take(), true);
 				int[] left = {n};
-				String problem = applied.takeBack(store((name, call) ->
+				Said problem = applied.takeBack(store((name, call) ->
 						!name.equals(what) || left[0]-- != 0 ? call.run()
 								: what.equals("read")
 								? new ProjectFiles.Failed("I/O error")

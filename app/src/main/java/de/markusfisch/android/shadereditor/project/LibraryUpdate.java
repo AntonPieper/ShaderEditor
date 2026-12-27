@@ -40,6 +40,8 @@ public final class LibraryUpdate {
 	// Where a published one is replaced, as its base is unknown, a line end is
 	// all that follows.
 	private static final String UPDATING = ".updating";
+	/** Hidden in a folder of old files kept: the app laid it aside. */
+	static final String ASIDE = ".aside";
 	private static final String END = "end";
 	private static final String NEEDED = "needed";
 
@@ -59,14 +61,14 @@ public final class LibraryUpdate {
 	 * is written, one line where nothing is merged. calls is null until they
 	 * are looked at.
 	 */
-	public record Side(ProjectPath target, ProjectPath from, String refused,
+	public record Side(ProjectPath target, ProjectPath from, Said refused,
 			long changed, Map<String, State> files, Set<String> lost,
 			ProjectPath keep, String mark, String note, List<String> needed,
 			List<LibraryAdding.Older> older,
 			LibraryCalls.Calls calls, Map<String, String> names,
 			Map<ProjectPath, byte[]> written,
 			Map<ProjectPath, Old> old) {
-		private Side(ProjectPath target, String refused) {
+		private Side(ProjectPath target, Said refused) {
 			this(target, target, refused, ProjectStore.UNKNOWN, Map.of(),
 					Set.of(), target, null, "", List.of(), List.of(),
 					LibraryCalls.NONE, Map.of(), Map.of(), Map.of());
@@ -244,8 +246,15 @@ public final class LibraryUpdate {
 
 	/** Not done, and not all could be put back. */
 	public static final class Half extends Exception {
-		Half(String message) {
-			super(message);
+		private final Said said;
+
+		Half(Said said) {
+			super(said.english());
+			this.said = said;
+		}
+
+		public Said said() {
+			return said;
 		}
 	}
 
@@ -329,8 +338,7 @@ public final class LibraryUpdate {
 		}
 		if (library.equals(copy) ||
 				LibraryAdding.path(manifest, library) == null) {
-			throw new LibraryAdding.Refused(library +
-					" is not a folder beside the project");
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_BESIDE));
 		}
 		String name = copy.getFileName();
 		LibraryAdding.Source source = source(files, library, name);
@@ -747,7 +755,7 @@ public final class LibraryUpdate {
 			return side(stored, its, mine, written, needed, older, names,
 					told, lost, noted.toString(), says, old);
 		} catch (LibraryAdding.Refused e) {
-			return new Side(its.at(), e.getMessage());
+			return new Side(its.at(), e.said());
 		}
 	}
 
@@ -769,16 +777,16 @@ public final class LibraryUpdate {
 				if (!need.equalsIgnoreCase(name) && !(source.files().list(
 						below(mine.at(), "lib/" + need))
 						instanceof ProjectStore.Entries)) {
-					throw new LibraryAdding.Refused(name + " needs " + need +
-							". Open " + mine.at() + " and add " + need +
-							" to it first");
+					throw new LibraryAdding.Refused(Said.of(
+							Said.Kind.NEEDS_FIRST, name, need,
+							mine.at().toString()));
 				}
 			}
 			return side(stored, mine, its, changes(mine, files),
 					List.of(), List.of(), Map.of(), Map.of(), Set.of(), "",
 					false, old);
 		} catch (LibraryAdding.Refused e) {
-			return new Side(mine.at(), e.getMessage());
+			return new Side(mine.at(), e.said());
 		}
 	}
 
@@ -788,7 +796,8 @@ public final class LibraryUpdate {
 			Map<String, State> told, Set<String> lost, String note,
 			boolean says, String pattern) throws LibraryAdding.Refused {
 		if (!stored.offers(target.at()).create()) {
-			throw new LibraryAdding.Refused("this folder cannot be changed");
+			throw new LibraryAdding.Refused(
+					Said.of(Said.Kind.READ_ONLY_FOLDER));
 		}
 		Map<ProjectPath, Old> old = new LinkedHashMap<>();
 		for (Map.Entry<String, byte[]> file : target.files().entrySet()) {
@@ -872,8 +881,7 @@ public final class LibraryUpdate {
 			ProjectPath path) throws LibraryAdding.Refused {
 		ProjectFiles.Read read = files.read(path);
 		if (read instanceof ProjectFiles.Failed failed) {
-			throw new LibraryAdding.Refused(path + " cannot be read: " +
-					failed.reason());
+			throw new LibraryAdding.Refused(CapturedFiles.said(path, failed));
 		}
 		return (ProjectFiles.Content) read;
 	}
@@ -907,16 +915,17 @@ public final class LibraryUpdate {
 		}
 
 		/**
-		 * Puts all back, or returns the file that was changed since, or
-		 * cannot be read or written, and why; then it may be asked again.
+		 * Puts all back, or returns why not: a file was changed since, or
+		 * cannot be read or written; then it may be asked again.
 		 */
-		public String takeBack(ProjectStore files) {
+		public Said takeBack(ProjectStore files) {
 			try {
 				for (Map.Entry<ProjectPath, byte[]> file : after.entrySet()) {
 					ProjectPath path = file.getKey();
 					if (!is(files, path, file.getValue()) &&
 							!is(files, path, before.get(path))) {
-						return path.toString();
+						return Said.of(Said.Kind.CHANGED_AFTER,
+								path.toString());
 					}
 				}
 				write(files, mark(side.target()), side.undoing().getBytes(
@@ -926,9 +935,9 @@ public final class LibraryUpdate {
 							side.target(), stood);
 				}
 			} catch (LibraryAdding.Refused e) {
-				return e.getMessage();
+				return e.said();
 			} catch (OutOfMemoryError e) {
-				return ProjectFiles.NO_MEMORY.english();
+				return ProjectFiles.NO_MEMORY;
 			}
 			return restore(files, side.merges(), true);
 		}
@@ -956,9 +965,9 @@ public final class LibraryUpdate {
 
 		// marked: the mark stays, as it does with a mix. later: what is there
 		// without a file that came was made since.
-		private String restore(ProjectStore files, boolean marked,
+		private Said restore(ProjectStore files, boolean marked,
 				boolean later) {
-			String problem = null;
+			Said problem = null;
 			List<ProjectPath> paths = new ArrayList<>(before.keySet());
 			// The first is the mark.
 			for (int i = paths.size(); i-- >
@@ -976,9 +985,10 @@ public final class LibraryUpdate {
 								stood);
 					}
 				} catch (LibraryAdding.Refused e) {
-					problem = e.getMessage();
+					problem = e.said();
 				} catch (OutOfMemoryError e) {
-					problem = paths.get(i) + ": " + ProjectFiles.NO_MEMORY;
+					problem = Said.of(Said.Kind.NAMED,
+							paths.get(i).toString(), ProjectFiles.NO_MEMORY);
 				}
 			}
 			return problem;
@@ -1008,6 +1018,9 @@ public final class LibraryUpdate {
 			before.put(mark, bytes(files, mark));
 			write(files, mark, side.note().getBytes(
 					StandardCharsets.UTF_8), side.target(), Set.of());
+			if (keep) {
+				put(files, below(side.keep(), ASIDE), new byte[0]);
+			}
 			for (Map.Entry<ProjectPath, Old> old : keep
 					? side.old().entrySet()
 					: Set.<Map.Entry<ProjectPath, Old>>of()) {
@@ -1071,18 +1084,18 @@ public final class LibraryUpdate {
 			throw changed(side.keep());
 		}
 		Applied applied = new Applied(side);
-		String problem;
+		Said problem;
 		try {
 			applied.run(files, keep);
 			return applied;
 		} catch (LibraryAdding.Refused e) {
-			problem = e.getMessage();
+			problem = e.said();
 		} catch (OutOfMemoryError e) {
-			problem = ProjectFiles.NO_MEMORY.english();
+			problem = ProjectFiles.NO_MEMORY;
 		}
-		String left = applied.restore(files, false, false);
+		Said left = applied.restore(files, false, false);
 		if (left != null) {
-			throw new Half(problem + "; " + left);
+			throw new Half(Said.of(Said.Kind.ALSO, problem, left));
 		}
 		throw new LibraryAdding.Refused(problem);
 	}
@@ -1145,8 +1158,8 @@ public final class LibraryUpdate {
 			change = goes != null ? files.delete(goes) : null;
 		}
 		if (change instanceof ProjectStore.Refused refused) {
-			throw new LibraryAdding.Refused(path + " cannot be written: " +
-					refused.reason());
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_WRITTEN,
+					path.toString(), refused.said()));
 		}
 	}
 }

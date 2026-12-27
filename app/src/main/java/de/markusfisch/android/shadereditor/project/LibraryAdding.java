@@ -103,7 +103,7 @@ public final class LibraryAdding {
 	 * needs that are there in an older version, which stay.
 	 */
 	public record Look(String comment, List<Include> files, String entry,
-			List<String> needed, String taken, Home home, ProjectPath there,
+			List<String> needed, Said taken, Home home, ProjectPath there,
 			List<Older> older) {
 		/** The same with other words about it. */
 		public Look saying(String comment) {
@@ -245,7 +245,8 @@ public final class LibraryAdding {
 		public void create() throws Refused {
 			if (LibraryAdding.create(source.files(), source.folder(), text,
 					main) instanceof ProjectStore.Refused refused) {
-				throw new Refused(source.folder() + ": " + refused.reason());
+				throw new Refused(Said.of(Said.Kind.NAMED,
+						source.folder().toString(), refused.said()));
 			}
 			made = true;
 		}
@@ -370,7 +371,7 @@ public final class LibraryAdding {
 		}
 		List<String> needed = new ArrayList<>();
 		List<Older> older = new ArrayList<>();
-		String taken = null;
+		Said taken = null;
 		for (Found one : found) {
 			if (into.there(one.name()) != null &&
 					!unfinished(files, one, into)) {
@@ -378,7 +379,7 @@ public final class LibraryAdding {
 					requireSame(files, one, into);
 					older(one, into, older);
 				} catch (Refused e) {
-					taken = e.getMessage();
+					taken = e.said();
 				}
 			} else if (one != found.get(0)) {
 				needed.add(one.name());
@@ -414,12 +415,10 @@ public final class LibraryAdding {
 			String alone = files.noProject();
 			throw new Refused(alone != null &&
 					!alone.equals(ProjectManifest.NONE)
-					? alone : "this storage cannot move files: put the " +
-					"shader into a folder of its own as " +
-					ProjectManifest.MAIN);
+					? Said.told(alone) : Said.of(Said.Kind.MOVE_BY_HAND,
+					ProjectManifest.MAIN.toString()));
 		} else if (!name.endsWith(ShaderLanguage.PASS)) {
-			throw new Refused("add " + library +
-					" to the shader that uses this file");
+			throw new Refused(Said.of(Said.Kind.ADD_TO_SHADER, library));
 		}
 		if (alone(files, file)) {
 			return null;
@@ -428,7 +427,7 @@ public final class LibraryAdding {
 		ProjectPath at = parent.isEmpty() ? null : ProjectPath.of(parent);
 		if (!files.offers(at).create() || !(files.list(at)
 				instanceof ProjectStore.Entries entries)) {
-			throw new Refused("this folder cannot be changed");
+			throw new Refused(Said.of(Said.Kind.READ_ONLY_FOLDER));
 		}
 		List<String> names = new ArrayList<>();
 		for (ProjectStore.Entry entry : entries.entries()) {
@@ -514,11 +513,11 @@ public final class LibraryAdding {
 				ProjectPath path = ProjectPath.of(into.lib() + "/" + folder +
 						"/" + include);
 				if (file.equals(path)) {
-					throw new Refused(file.getFileName() +
-							" is that library's own file");
+					throw new Refused(Said.of(Said.Kind.LIBRARY_OWN_FILE,
+							file.getFileName()));
 				} else if (kept && !files.exists(path)) {
-					throw new Refused(path + " is not there; lib/" + folder +
-							" stayed as it is");
+					throw new Refused(Said.of(Said.Kind.COPY_LACKS,
+							path.toString(), folder));
 				}
 				includes.add(folder + "/" + include);
 				owed.addAll(owed(one.files(), include, folder));
@@ -530,7 +529,7 @@ public final class LibraryAdding {
 		}
 		if (!files.offers(at.getFolder().isEmpty() ? null
 				: ProjectPath.of(at.getFolder())).create()) {
-			throw new Refused("this folder cannot be changed");
+			throw new Refused(Said.of(Said.Kind.READ_ONLY_FOLDER));
 		}
 		Library.Copy made = new Library.Copy(files, places);
 		for (Map.Entry<String, Boolean> one : copies.entrySet()) {
@@ -758,7 +757,8 @@ public final class LibraryAdding {
 				manifest = SourceText.decode(content.bytes());
 			}
 			if (read != null && manifest == null) {
-				throw new Refused(at + " cannot be read");
+				throw new Refused(Said.of(Said.Kind.NOT_READ,
+						at.toString()));
 			}
 		}
 		Map<String, String> there = new HashMap<>();
@@ -792,8 +792,7 @@ public final class LibraryAdding {
 			throws Refused {
 		String name = library.name();
 		if (ProjectManifest.folderName(name) == null) {
-			throw new Refused("an include cannot say \"" + name +
-					"\"; rename the folder");
+			throw new Refused(Said.of(Said.Kind.INCLUDE_CANNOT_SAY, name));
 		}
 		long[] left = {ZipProjectFiles.LIMITS.bytes()};
 		String folder = library.folder() != null
@@ -816,8 +815,8 @@ public final class LibraryAdding {
 			ProjectPath copy = ProjectPath.of(prefix(folder) + "lib/" + need);
 			if (!(library.files().list(copy)
 					instanceof ProjectStore.Entries)) {
-				throw new Refused(name + " needs " + need + ". Open " + name +
-						", add " + need + " to it, then add " + name);
+				throw new Refused(Said.of(Said.Kind.NEEDS_ADDED, name,
+						need));
 			}
 			value = named.get(need);
 			if (value != null && value.startsWith("../")) {
@@ -866,10 +865,15 @@ public final class LibraryAdding {
 			throws Refused {
 		ProjectParseResult<ProjectManifest> read = ProjectManifest.parse(text);
 		if (!read.isSuccess()) {
-			throw new Refused(at + " line " + read.diagnostic().line() + ": " +
-					read.diagnostic().message());
+			throw wrong(at, read.diagnostic());
 		}
 		return read.value();
+	}
+
+	private static Refused wrong(ProjectPath at, ProjectDiagnostic problem) {
+		return new Refused(Said.of(Said.Kind.LINE_WRONG, at.toString(),
+				String.valueOf(problem.line()), problem.said() != null
+				? problem.said() : Said.reason(problem.message())));
 	}
 
 	// The libraries the library's own manifest names.
@@ -877,7 +881,7 @@ public final class LibraryAdding {
 			throws Refused {
 		ProjectPath at = ProjectPath.of(folder + ProjectManifest.FILE);
 		if (source.unsaved().contains(at)) {
-			throw new Refused(at + " has unsaved changes");
+			throw new Refused(Said.of(Said.Kind.SAVE_FIRST, at.toString()));
 		}
 		ProjectFiles.Read read = source.files().read(at);
 		if (read == null) {
@@ -886,12 +890,11 @@ public final class LibraryAdding {
 		String text = read instanceof ProjectFiles.Content content
 				? SourceText.decode(content.bytes()) : null;
 		if (text == null) {
-			throw new Refused(at + " cannot be read");
+			throw new Refused(Said.of(Said.Kind.NOT_READ, at.toString()));
 		}
 		ProjectManifest manifest = parse(text, at);
 		if (manifest.problem() != null) {
-			throw new Refused(at + " line " + manifest.problem().line() +
-					": " + manifest.problem().message());
+			throw wrong(at, manifest.problem());
 		}
 		return manifest.libraries();
 	}
@@ -908,8 +911,8 @@ public final class LibraryAdding {
 				continue;
 			}
 			if (file.getKey().contains(">")) {
-				throw new Refused("an include cannot say \"" + file.getKey() +
-						"\"; rename the file");
+				throw new Refused(Said.of(Said.Kind.INCLUDE_CANNOT_SAY,
+						file.getKey()));
 			}
 			// Read as below a folder, so that a way out of the library
 			// ends beside it, where nothing is copied.
@@ -943,9 +946,9 @@ public final class LibraryAdding {
 					}
 				}
 				if (outside) {
-					throw new Refused(name + "/" + file.getKey() +
-							" line " + directive.line() + " names a file " +
-							"that is not part of the library");
+					throw new Refused(Said.of(Said.Kind.OUTSIDE_LIBRARY,
+							name + "/" + file.getKey(),
+							String.valueOf(directive.line())));
 				}
 			}
 		}
@@ -970,8 +973,10 @@ public final class LibraryAdding {
 	private static void refuse(Library.Copy copy, ProjectPath path,
 			ProjectStore.Refused refused) throws Refused {
 		Said left = copy.undo();
-		throw new Refused(path + " cannot be written: " +
-				refused.reason() + (left != null ? "; " + left : ""));
+		Said why = Said.of(Said.Kind.NOT_WRITTEN, path.toString(),
+				refused.said());
+		throw new Refused(left != null
+				? Said.of(Said.Kind.ALSO, why, left) : why);
 	}
 
 	// The folder in lib/ of the name of library is that library, of
@@ -986,9 +991,10 @@ public final class LibraryAdding {
 					.equals(unversioned(value))) {
 				return;
 			}
-			throw new Refused("lib/" + there + " is " + named + ", so " +
-					(value != null ? value : "your " + library.name()) +
-					" was not added");
+			throw new Refused(value != null
+					? Said.of(Said.Kind.OTHER_SOURCE, there, named, value)
+					: Said.of(Said.Kind.OTHER_SOURCE_OWN, there, named,
+							library.name()));
 		}
 		// The manifest names no source: the same files are the library.
 		for (Map.Entry<String, byte[]> one : library.files().entrySet()) {
@@ -998,8 +1004,7 @@ public final class LibraryAdding {
 					!(files.read(path)
 							instanceof ProjectFiles.Content content &&
 							Arrays.equals(content.bytes(), one.getValue()))) {
-				throw new Refused("lib/" + there +
-						" was there already and stayed as it is");
+				throw new Refused(Said.of(Said.Kind.LIBRARY_KEPT, there));
 			}
 		}
 	}
@@ -1088,7 +1093,7 @@ public final class LibraryAdding {
 			}
 		}
 		if (first == null) {
-			throw new Refused(name + " holds no .glsl file");
+			throw new Refused(Said.of(Said.Kind.NO_GLSL, name));
 		}
 		return first;
 	}
@@ -1106,18 +1111,20 @@ public final class LibraryAdding {
 			boolean notices, long[] left, int most) throws Refused {
 		ProjectStore walk = library.files().walk();
 		if (!(walk.list(folder) instanceof ProjectStore.Entries)) {
-			throw new Refused(folder + " cannot be read");
+			throw new Refused(Said.of(Said.Kind.NOT_READ,
+					String.valueOf(folder)));
 		}
 		Map<String, byte[]> paths = new TreeMap<>();
 		List<String> missing = new ArrayList<>();
 		Sharing.add(walk, folder, paths, missing, most,
 				(folder != null ? folder + "/" : "") + "lib");
 		if (!missing.isEmpty()) {
-			throw new Refused(missing.get(0) + " cannot be copied");
+			throw new Refused(Said.of(Said.Kind.NOT_COPIED,
+					missing.get(0)));
 		}
 		if (paths.size() > most) {
-			throw new Refused(library.name() + " holds more than " + most +
-					" files");
+			throw new Refused(Said.of(Said.Kind.HOLDS_TOO_MANY, library.name(),
+					String.valueOf(most)));
 		}
 		Map<String, byte[]> copy = new TreeMap<>();
 		int top = folder != null ? folder.toString().length() + 1 : 0;
@@ -1156,11 +1163,11 @@ public final class LibraryAdding {
 		ProjectPath at = ProjectPath.of(path);
 		// What is on disk is not what the user last saw.
 		if (library.unsaved().contains(at)) {
-			throw new Refused(path + " has unsaved changes");
+			throw new Refused(Said.of(Said.Kind.SAVE_FIRST, path));
 		}
 		ProjectFiles.Read read = files.read(at, left[0]);
 		if (!(read instanceof ProjectFiles.Content content)) {
-			throw new Refused(CapturedFiles.problem(at, read));
+			throw new Refused(CapturedFiles.said(at, read));
 		}
 		left[0] -= content.bytes().length;
 		return content.bytes();

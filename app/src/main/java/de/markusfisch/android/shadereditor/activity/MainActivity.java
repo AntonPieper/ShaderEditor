@@ -639,6 +639,11 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void onRestartHeld() {
+				screen.onRestartHeld();
+			}
+
+			@Override
 			public void onNothingReported() {
 				runOnUiThread(() -> {
 					screen.forgetErrors();

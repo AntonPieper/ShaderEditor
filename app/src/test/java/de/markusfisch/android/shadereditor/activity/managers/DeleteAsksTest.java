@@ -276,8 +276,9 @@ public class DeleteAsksTest {
 						ShadowDialog.getLatestDialog() != null);
 	}
 
+	// Back ends the marking, which held the folder: only the X ends Delete.
 	@Test(timeout = 60000)
-	public void theProjectClosesWithinTheWait() throws IOException {
+	public void theFolderIsLetGoWithinTheWait() throws IOException {
 		File folder = temp.newFolder("linked");
 		assertTrue(new File(folder, "x.glsl").createNewFile());
 		String linked = projects.sessions().open(new ProjectSessions.Locator(
@@ -289,15 +290,17 @@ public class DeleteAsksTest {
 		hold();
 		drawer.delete(linked, opened[0], path("x.glsl"));
 		holds.release(opened[0]);
-		assertTrue(opened[0].closed());
+		assertFalse("dropped", opened[0].closed());
 		held.countDown();
 		drain();
 		waited();
 		drain();
 		AlertDialog asked = latest();
-		assertTrue("gone with no Undo", new File(folder, "x.glsl").exists()
-				|| undo() != null);
-		assertNull("a question of a closed project", asked);
+		assertFalse(new File(folder, "x.glsl").exists());
+		assertNull("a question", asked);
+		undo().performClick();
+		until("it is back", () -> new File(folder, "x.glsl").exists());
+		until("the folder closes", opened[0]::closed);
 	}
 
 	// Home right after the tap, back after a while.

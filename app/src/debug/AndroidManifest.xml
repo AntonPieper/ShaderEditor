@@ -8,6 +8,10 @@
 		question. -->
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
+	<!-- Android 17: for Git to a server in the local network. Asked for only
+		when an address is one there. -->
+	<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
+
 	<application>
 		<!-- A shader from ShaderToy as JSON, which becomes a folder of
 			the library: files are shaders only where project mode is

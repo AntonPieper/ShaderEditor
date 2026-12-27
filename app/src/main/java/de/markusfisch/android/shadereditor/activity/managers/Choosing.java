@@ -131,6 +131,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	private boolean fetching;
 	// A Delete has not reached the folder yet.
 	private boolean deleting;
+	// Taps of the X: a Delete on its way is not wanted after one.
+	private int crossed;
 
 	Choosing(@NonNull AppCompatActivity activity, @NonNull PagePanel panel,
 			@NonNull FolderBrowser browser, @NonNull ProjectHolds holds,
@@ -155,6 +157,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		page.findViewById(R.id.choosing_end).setOnClickListener(v -> {
 			// Only this says that a Delete is not wanted any more.
 			actions.cancelDeletion();
+			++crossed;
 			end();
 		});
 		rename.setOnClickListener(v -> rename());
@@ -627,14 +630,46 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		for (Chosen.Entry entry : all) {
 			folders |= entry.folder();
 		}
-		boolean holds = folders;
+		reach(chosen.key(), chosen.paths(),
+				one != null ? called(one) : "", folders);
+	}
+
+	// Delete once the folder is there. Back and closing the list end the
+	// marking, not this; only the X does.
+	private void reach(@NonNull String key, @NonNull List<ProjectPath> paths,
+			@NonNull String name, boolean folders) {
+		// What was asked for before is not wanted any more.
+		int choice = ++asked;
+		if (project != null && key.equals(project.id())) {
+			actions.delete(key, project, paths, name, folders);
+			return;
+		}
 		// Seen while the folder is opened, and none is marked meanwhile.
 		deleting = true;
 		setFetching(true);
-		with((key, project) -> {
-			deleted();
-			actions.delete(key, project, chosen.paths(),
-					one != null ? called(one) : "", holds);
+		int cross = crossed;
+		holds.look(key, opened -> {
+			OpenProject found = opened.project();
+			boolean same = choice == asked;
+			if (same) {
+				deleted();
+			}
+			boolean wanted = cross == crossed && !activity.isDestroyed();
+			if (found != null) {
+				if (wanted) {
+					actions.delete(key, found, paths, name, folders);
+				}
+				if (same && state.on) {
+					if (project != null) {
+						holds.release(project);
+					}
+					project = found;
+				} else {
+					holds.release(found);
+				}
+			} else if (wanted && opened.problem() != null) {
+				host.tell(SaidWords.of(activity, opened.problem()), null);
+			}
 		});
 	}
 
@@ -688,8 +723,6 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 					holds.release(found);
 				}
 			} else if (found == null) {
-				// Where it cannot be had, the Delete is over.
-				deleted();
 				if (opened.problem() != null) {
 					host.tell(SaidWords.of(activity, opened.problem()),
 							null);

@@ -102,7 +102,7 @@ public final class LibrarySheet {
 		}
 		// A taken name says why nothing can be added.
 		set(view.findViewById(R.id.library_needed), look.taken() != null
-				? look.taken()
+				? SaidWords.of(context, look.taken())
 				: notes.isEmpty() ? null : String.join("\n", notes));
 		LinearLayout files = view.findViewById(R.id.library_files);
 		View add = view.findViewById(R.id.library_add);

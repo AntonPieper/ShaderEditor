@@ -480,7 +480,7 @@ public class UpdatingLibraryTest {
 		document.replace(0, 0, Text.of("// more\n"));
 		undo.run();
 		run();
-		assertEquals("not undone " + file, told.get(told.size() - 1));
+		assertEquals("not undone " + file + " was changed since", told.get(told.size() - 1));
 		assertEquals("// more\n" + NEW, document.text().toString());
 		assertEquals(NEW, disk.stored(file.toString()));
 	}
