@@ -96,16 +96,18 @@ public final class Screens extends ExternalResource {
 	}
 
 	/**
-	 * End the build the engine was asked for last, as the GL thread does
-	 * once it drew: no GL runs here, so the line of the bar would go on
-	 * saying "Building".
+	 * Take "Building" off the bar, as once the picture is built: no GL runs
+	 * here, so no build ends by itself. Nothing else follows, as the first
+	 * picture's Full screen would.
 	 */
 	public static void built(ActivityController<?> screen) {
 		ShaderEngine engine = ((ShaderView) screen.get()
 				.findViewById(R.id.preview)).getEngine();
-		ShaderEngine.Listener listener =
-				ReflectionHelpers.getField(engine, "listener");
-		listener.onSettled(engine.requested(), true);
+		// The plan of what just opened may still be on its way.
+		until("a build was asked for", () -> engine.requested() > 0);
+		ReflectionHelpers.callInstanceMethod(ReflectionHelpers
+				.<Object>getField(screen.get(), "shaderViewManager"),
+				"endBuild");
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 

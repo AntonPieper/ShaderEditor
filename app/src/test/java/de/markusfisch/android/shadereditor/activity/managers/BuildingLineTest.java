@@ -63,6 +63,7 @@ public class BuildingLineTest {
 		Shadows.shadowOf(manager).setEnabled(true);
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
+		Screens.built(screen);
 		open("one.frag");
 		settled(true);
 		rate("58 fps");
