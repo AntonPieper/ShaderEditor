@@ -1,0 +1,169 @@
+package de.markusfisch.android.shadereditor.activity;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.math.BigDecimal;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+
+// A turn keeps the tuning bar and its step field (EDITOR 16).
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35}, qualifiers = "w411dp-h923dp-port-420dpi")
+public class TuningOverTurnTest {
+	private static final String TEXT =
+			"void main() {\n\tgl_FragColor = vec4(0.5, 0.0, 0.0, 1.0);\n}\n";
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	private ActivityController<MainActivity> screen;
+
+	@Before
+	public void tune() throws Exception {
+		screen = screens.build(MainActivity.class).setup();
+		screen.windowFocusChanged(true);
+		Screens.awaitFirstFile(screen);
+		CodeView code = KeysStepAsideTest.shownCode(screen.get());
+		InputConnection keyboard = code.onCreateInputConnection(
+				new EditorInfo());
+		keyboard.setSelection(0, code.getDocument().text().length());
+		keyboard.commitText(TEXT, 1);
+		int at = TEXT.indexOf("0.5") + 1;
+		keyboard.setSelection(at, at);
+		idle();
+		ReflectionHelpers.callInstanceMethod(library(), "tune");
+		idle();
+		assertEquals("0.5", value());
+	}
+
+	@Test
+	public void theBarStandsAgainAtTheNumberWithItsStep() {
+		step("0.01");
+		turn();
+		assertEquals(View.VISIBLE, bar().getVisibility());
+		assertEquals("0.5", value());
+		assertEquals("0.01", stepText());
+		assertNull(dialog());
+	}
+
+	@Test
+	public void theStepFieldStandsAgainWithWhatWasTyped() {
+		ReflectionHelpers.callInstanceMethod(bar(), "typeStep");
+		idle();
+		field().setText("0.25");
+		turn();
+		turn();
+		assertEquals(View.VISIBLE, bar().getVisibility());
+		assertEquals("0.25", field().getText().toString());
+		((AlertDialog) dialog().requireDialog())
+				.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+		idle();
+		assertEquals("0.25", stepText());
+	}
+
+	// What was tried is written once, one step of Undo.
+	@Test
+	public void theValueTriedOverATurnIsOneStepOfUndo() {
+		bar().findViewById(R.id.tuning_increase).performClick();
+		idle();
+		String tried = value();
+		turn();
+		assertEquals(tried, value());
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		idle();
+		var document = code().getDocument();
+		assertEquals(TEXT.replace("0.5", tried), document.text().toString());
+		document.undo();
+		assertEquals(TEXT, document.text().toString());
+	}
+
+	// Written in another length, with a sign, in parentheses.
+	@Test
+	public void aNegativeValueIsFoundAgain() {
+		((TextView) bar().findViewById(R.id.tuning_value)).setText("-0.25");
+		ReflectionHelpers.callInstanceMethod(bar(), "settle");
+		idle();
+		turn();
+		assertEquals(View.VISIBLE, bar().getVisibility());
+		assertEquals("-0.25", value());
+	}
+
+	private void turn() {
+		screen.recreate();
+		screen.windowFocusChanged(true);
+		Screens.awaitFirstFile(screen);
+		idle();
+	}
+
+	private void step(String step) {
+		ReflectionHelpers.callInstanceMethod(bar(), "setStep",
+				ReflectionHelpers.ClassParameter.from(BigDecimal.class,
+						new BigDecimal(step)));
+	}
+
+	private String value() {
+		return ((TextView) bar().findViewById(R.id.tuning_value)).getText()
+				.toString();
+	}
+
+	private String stepText() {
+		Object tuned = ReflectionHelpers.getField(bar(), "tuned");
+		return ((BigDecimal) ReflectionHelpers.callInstanceMethod(tuned,
+				"step")).toPlainString();
+	}
+
+	private DialogFragment dialog() {
+		Fragment found = screen.get().getSupportFragmentManager()
+				.findFragmentByTag("tuning_step");
+		return (DialogFragment) found;
+	}
+
+	private EditText field() {
+		assertNotNull(dialog());
+		return dialog().requireDialog().findViewById(R.id.number);
+	}
+
+	private View bar() {
+		return screen.get().findViewById(R.id.tuning_bar);
+	}
+
+	private Object library() {
+		return ReflectionHelpers.getField(screen.get(), "screen");
+	}
+
+	private CodeView code() {
+		Object fragment = ReflectionHelpers.getField(screen.get(),
+				"editorFragment");
+		return ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(fragment, "editor"), "view");
+	}
+
+	private static void idle() {
+		ShadowLooper.idleMainLooper(500,
+				java.util.concurrent.TimeUnit.MILLISECONDS);
+	}
+}

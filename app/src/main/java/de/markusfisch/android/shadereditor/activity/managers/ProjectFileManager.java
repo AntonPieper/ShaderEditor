@@ -1153,6 +1153,29 @@ public final class ProjectFileManager {
 				: null;
 	}
 
+	/**
+	 * The number that stands at from as text, or null where it does not
+	 * any more.
+	 */
+	@Nullable
+	public TunedPlace numberAt(int from, @NonNull String text) {
+		ProjectFile shown = file;
+		Document document = shown != null
+				? shown.getProject().document(shown.getPath())
+				: null;
+		int end = from + text.length();
+		if (document == null || text.isEmpty() ||
+				end > document.text().length() || !text.equals(
+						document.text().substring(from, end))) {
+			return null;
+		}
+		TunedPlace place = Window.around(document.text(), end - 1,
+				editor::lineState).place(end - 1);
+		return place != null && place.end == end && place.signStart >= from
+				? place
+				: null;
+	}
+
 	// Not while its session changes the text.
 	public boolean isTuning() {
 		return tuner.open() != null && !tuningEdits;
