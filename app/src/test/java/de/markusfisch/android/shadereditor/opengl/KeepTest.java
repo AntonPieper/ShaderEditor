@@ -147,6 +147,8 @@ public class KeepTest extends StateFixture {
 	}
 
 	private final Storage storage = new Storage();
+	// What the code layer limits the screen to.
+	private int ceiling = 255;
 	private final List<String> said = new ArrayList<>();
 	private Run run = new Run(new Keep(storage));
 	private int keptAside;
@@ -181,6 +183,37 @@ public class KeepTest extends StateFixture {
 			// The app carries bytes, no clock.
 			assertEquals(0f, last("state")[2], 0f);
 		}
+	}
+
+	// Behind the code the screen is darkened. The picture of an earlier
+	// state is taken from what the shader drew, not from the screen.
+	@Test
+	public void theSmallPictureIsNotDarkenedAsTheScreenBehindTheCode()
+			throws Exception {
+		ceiling = PictureLimit.BALANCED;
+		startApp(kept("rgba8"), 40);
+		settle();
+		assertEquals(1, storage.writes);
+		assertFalse(device.calls.contains("blitScreen"));
+		assertTrue(device.draws.stream().anyMatch(draw ->
+				"204x255".equals(draw.viewport()) &&
+						draw.uniforms().get("limit")[0] == 0f));
+	}
+
+	// The Keep outlives the screen, and must not hold on to it.
+	@Test
+	public void aDetachedEngineIsNotToldOfProblems() throws Exception {
+		startApp(kept("rgba8"), 1);
+		settle();
+		engine.onDetached();
+		var asked = new int[1];
+		engine.setRenderRequester(() -> ++asked[0]);
+		storage.fails = true;
+		run.keep.take(run.keep.nextLook(), 0, Map.of("a\n", new byte[]{1}),
+				false);
+		settle();
+		assertNotNull(run.keep.problem());
+		assertEquals(0, asked[0]);
 	}
 
 	// Nobody leaves: it is killed. No frame waited for the GPU.
@@ -1175,6 +1208,7 @@ public class KeepTest extends StateFixture {
 		});
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(8, 4);
+		engine.limitPicture(ceiling, false);
 		engine.setPlan(preparation, 1f, run, null);
 		boolean keeps = false;
 		for (var pass : preparation.plan().passes()) {

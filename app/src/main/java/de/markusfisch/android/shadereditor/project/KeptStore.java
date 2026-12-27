@@ -551,8 +551,11 @@ public final class KeptStore implements PictureStore.Follower {
 			return;
 		}
 		Earlier earlier = past(file);
+		// The first picture of all: it was written, and got, when the list
+		// was. With no time of arriving, what stood would count from 1970.
 		if (earlier.when == 0) {
-			earlier.when = list.lastModified();
+			long written = list.lastModified();
+			earlier.put(written, written);
 		}
 		earlier.replaced(before.values(), !before.values().isEmpty() &&
 				!whole.values().containsAll(before.values().values()), since);

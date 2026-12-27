@@ -12,7 +12,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
-import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.slider.Slider;
@@ -179,13 +178,11 @@ public class GoBackSheetTest {
 				sheet.findViewById(R.id.go_back_none).getVisibility());
 	}
 
-	// A low window with the largest text: all of it scrolls.
+	// A low window with the largest text: all but the buttons scrolls.
 	@Test
 	@Config(qualifiers = "de-w640dp-h320dp-land-xhdpi", fontScale = 2f)
-	public void inALowWindowTheButtonsCanBeScrolledTo() {
+	public void inALowWindowTheButtonsAreInSightAtOnce() {
 		var sheet = show(way(5, List.of(earlier(1, 60_000, 0, false))));
-		NestedScrollView scroll = sheet.findViewById(R.id.go_back_scroll);
-		scroll.scrollBy(0, 100_000);
 		ShadowLooper.idleMainLooper();
 		View confirm = sheet.findViewById(R.id.go_back_confirm);
 		int[] at = new int[2];

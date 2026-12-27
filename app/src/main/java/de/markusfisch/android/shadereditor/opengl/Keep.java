@@ -1512,8 +1512,16 @@ public final class Keep {
 
 	// The one that hears of a new problem(), or that there is none now, on
 	// any thread.
-	void setOnProblem(@NonNull Runnable onProblem) {
+	synchronized void setOnProblem(@NonNull Runnable onProblem) {
 		this.onProblem = onProblem;
+	}
+
+	// The one that heard is gone; another one may have taken its place.
+	synchronized void dropOnProblem(@NonNull Runnable gone) {
+		if (onProblem == gone) {
+			onProblem = () -> {
+			};
+		}
 	}
 
 	// While a build waits for load(), which has it told once it draws.

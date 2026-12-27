@@ -1,17 +1,24 @@
 <!-- The way back: the knob of the last seconds, the earlier pictures and
-	what is done with the one chosen. All of it scrolls. -->
-<androidx.core.widget.NestedScrollView
+	what is done with the one chosen. Where the window is low, as in
+	landscape, all but the buttons scrolls. -->
+<LinearLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical"
+	android:paddingBottom="@dimen/se_margin_sheet">
+
+<androidx.core.widget.NestedScrollView
 	android:id="@+id/go_back_scroll"
 	android:layout_width="match_parent"
-	android:layout_height="wrap_content">
+	android:layout_height="wrap_content"
+	android:layout_weight="1">
 
 	<LinearLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:orientation="vertical"
-		android:paddingBottom="@dimen/se_margin_sheet">
+		android:orientation="vertical">
 
 		<com.google.android.material.bottomsheet.BottomSheetDragHandleView
 			android:layout_width="match_parent"
@@ -125,29 +132,30 @@
 			android:text="@string/go_back_nothing"
 			android:textAppearance="?attr/textAppearanceBodyMedium"
 			android:visibility="gone" />
-
-		<de.markusfisch.android.shadereditor.widget.ButtonRow
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:layout_marginHorizontal="@dimen/se_margin_sheet"
-			android:layout_marginTop="@dimen/se_margin_screen"
-			android:gravity="end">
-
-			<Button
-				android:id="@+id/go_back_cancel"
-				style="@style/Widget.Material3.Button.TextButton"
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:minWidth="64dp"
-				android:text="@android:string/cancel" />
-
-			<Button
-				android:id="@+id/go_back_confirm"
-				style="@style/Widget.Material3.Button"
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:layout_marginStart="8dp"
-				android:text="@string/go_back_confirm" />
-		</de.markusfisch.android.shadereditor.widget.ButtonRow>
 	</LinearLayout>
 </androidx.core.widget.NestedScrollView>
+
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="@dimen/se_margin_sheet"
+		android:layout_marginTop="@dimen/se_margin_screen"
+		android:gravity="end">
+
+		<Button
+			android:id="@+id/go_back_cancel"
+			style="@style/Widget.Material3.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:minWidth="64dp"
+			android:text="@android:string/cancel" />
+
+		<Button
+			android:id="@+id/go_back_confirm"
+			style="@style/Widget.Material3.Button"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:text="@string/go_back_confirm" />
+	</de.markusfisch.android.shadereditor.widget.ButtonRow>
+</LinearLayout>
