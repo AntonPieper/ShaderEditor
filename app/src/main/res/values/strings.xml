@@ -1224,6 +1224,17 @@
 	<string name="library_version">Version %1$d</string>
 	<string name="library_changed_by_you">changed by you</string>
 	<string name="library_not_in_version">not in version %1$d</string>
+	<string name="library_merge">Merge both</string>
+	<string name="library_merge_what">The result goes into %1$s. My library stays as it is</string>
+	<string name="library_merge_now">Merge</string>
+	<string name="library_to_merge">On to the merge</string>
+	<string name="library_merge_go_on">Continue merge</string>
+	<string name="library_merge_abort">Abort merge</string>
+	<string name="library_merge_abort_ask">Abort merge?</string>
+	<string name="library_merge_abort_what">%1$s stays as it is. What you decided is lost.</string>
+	<string name="library_both_have">In both, but not the same</string>
+	<string name="library_side">Library</string>
+	<string name="library_file_only">stays, only in this copy</string>
 	<string name="library_looks">Your shader may look different afterwards.</string>
 	<string name="library_up_to_date">%1$s is up to date</string>
 	<string name="library_is_version">%1$s is version %2$d now</string>

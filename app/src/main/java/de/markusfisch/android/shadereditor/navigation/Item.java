@@ -135,7 +135,8 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		if (listing.intro() != null) {
 			items.add(new Item(listing.intro().text(), null, false,
 					EnumSet.noneOf(Row.Mark.class),
-					listing.intro().waits() ? Tap.GO_ON
+					listing.intro().waits() ? listing.intro().published()
+							? Tap.GO_ON : Tap.MERGE_ON
 							: listing.intro().published() ? Tap.UPDATE
 							: listing.intro().library() ? Tap.COMPARE
 							: Tap.READ_README));

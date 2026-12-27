@@ -211,16 +211,21 @@ final class UpdateMerge implements FileMerge {
 	@NonNull
 	@Override
 	public Side yours() {
-		return new Side(activity.getString(R.string.merge_yours),
+		OpenProject project = shown.isOwn() ? holds.held(key) : null;
+		String shader = project != null ? UpdatingLibrary.shader(
+				HalfUpdate.copyOf(deciding.path()), project) : null;
+		return new Side(shader != null ? shader : activity.getString(R.string.merge_yours),
 				R.drawable.ic_phone, "", cut(shown.yours()));
 	}
 
 	@NonNull
 	@Override
 	public Side theirs() {
-		return new Side(activity.getString(R.string.library_version,
-				shown.version()), R.drawable.ic_package, "",
-				cut(shown.theirs()));
+		return new Side(shown.isOwn()
+				? activity.getString(R.string.library_side)
+				: activity.getString(R.string.library_version,
+						shown.version()), shown.isOwn()
+				? R.drawable.ic_book_2 : R.drawable.ic_package, "", cut(shown.theirs()));
 	}
 
 	private static boolean cut(String text) {
@@ -255,6 +260,7 @@ final class UpdateMerge implements FileMerge {
 	public String onwards() {
 		return activity.getString(shown.next() != null
 				? R.string.merge_next_file
+				: shown.isOwn() ? R.string.library_to_merge
 				: R.string.library_to_update);
 	}
 

@@ -31,6 +31,13 @@ import de.markusfisch.android.shadereditor.editor.Text;
 public final class HalfUpdate {
 	// The first entry: the versions, and the name of the library.
 	private static final String FIRST = "shadereditor-update";
+	/**
+	 * What a copy and a library of one's own are, in place of the versions, as
+	 * the two are merged into the copy: no id begins so. Nothing is known of
+	 * before both.
+	 */
+	static final String COPY = ".mine/library@0";
+	static final String LIBRARY = ".mine/library@1";
 	private static final LibraryArchive.Limits LIMITS =
 			new LibraryArchive.Limits(LibraryArchive.Limits.DEFAULT.entries(),
 					3 * ZipProjectFiles.LIMITS.bytes());
@@ -77,6 +84,10 @@ public final class HalfUpdate {
 	public record Shown(String base, String yours, String theirs,
 			String marked, String name, int version, boolean settled,
 			Set<String> own, ProjectPath next) {
+		/** Whether it is with a library of one's own, which has none. */
+		public boolean isOwn() {
+			return name.equals(LIBRARY);
+		}
 	}
 
 	/** The new version, with the libraries it needs. */
@@ -135,6 +146,11 @@ public final class HalfUpdate {
 		return copyOf(path) != null ? target(path) : path;
 	}
 
+	/** Whether it merges a copy with the library of one's own it is of. */
+	boolean isOwn() {
+		return source.value().equals(LIBRARY);
+	}
+
 	/** Whether it is written, so that Abort has something to lose. */
 	public boolean begun() {
 		return begun;
@@ -181,13 +197,15 @@ public final class HalfUpdate {
 		String[] says = text(bytes(all, ProjectPath.of(FIRST))).split("\n");
 		Map<String, byte[]> base = new TreeMap<>();
 		for (ProjectPath path : all.paths()) {
-			if (path.toString().startsWith("base/")) {
+			if (says.length < 4 && path.toString().startsWith("base/")) {
 				base.put(path.toString().substring(5), bytes(all, path));
 			}
 		}
 		HalfUpdate half = new HalfUpdate(copy, says[0],
-				new LibraryAdding.Source(all, ProjectPath.of("new/" + says[2]),
-						says[2], says[1], false, Set.of()), base);
+				// One of one's own lies where it was: its paths lead from there.
+				new LibraryAdding.Source(all, ProjectPath.of(says.length > 3
+						? says[3] : "new/" + says[2]), says[2], says[1],
+						says.length > 3, Set.of()), base);
 		half.begun = true;
 		byte[] choices = ask(files, copy, updates ->
 				updates.read(copy, WaitingUpdates.CHOICES));
@@ -203,11 +221,12 @@ public final class HalfUpdate {
 
 	/**
 	 * Whether all that was decided is in the copy, of which the manifest says
-	 * now, and only the end of taking it away was cut off.
+	 * now, null for a merge that no manifest tells of, and only the end of
+	 * taking it away was cut off.
 	 */
 	boolean isDone(ProjectStore files, String now)
 			throws LibraryAdding.Refused {
-		if (!now.equals(source.value())) {
+		if (!source.value().equals(now != null ? now : LIBRARY)) {
 			return false;
 		}
 		for (String file : texts(files)) {
@@ -348,6 +367,8 @@ public final class HalfUpdate {
 	// text, or one no editor opens.
 	private byte[] marked(String file, byte[] yours, byte[] theirs) {
 		byte[] marked = yours == null || theirs == null ? null
+				: isOwn() ? LineMerge.apart(yours, LineMerge.plain(theirs),
+						name())
 				: LineMerge.marked(LineMerge.plain(base.containsKey(file)
 						? base.get(file) : new byte[0]), yours,
 						LineMerge.plain(theirs), name());
@@ -594,6 +615,54 @@ public final class HalfUpdate {
 		return ask(files, copy, updates -> updates.writing(copy));
 	}
 
+	/** Keep of my library what it was as this was done. */
+	void remember(ProjectStore files) throws LibraryAdding.Refused {
+		byte[] library = hash(theirs());
+		ask(files, copy, updates -> {
+			updates.write(copy, WaitingUpdates.MERGED, library);
+			return null;
+		});
+	}
+
+	/** Whether that was done with library, the files of mine. */
+	static boolean isMerged(ProjectStore files, ProjectPath copy,
+			Map<String, byte[]> library) throws LibraryAdding.Refused {
+		return files.updates() != null && Arrays.equals(hash(library),
+				ask(files, copy, updates ->
+						updates.read(copy, WaitingUpdates.MERGED)));
+	}
+
+	/** Whether this was, but for the end of taking it away. */
+	boolean isMerged(ProjectStore files) throws LibraryAdding.Refused {
+		return isMerged(files, copy, theirs());
+	}
+
+	private static byte[] hash(Map<String, byte[]> files) {
+		StringBuilder all = new StringBuilder();
+		for (Map.Entry<String, byte[]> file : files.entrySet()) {
+			all.append(LibraryThreeWay.hash("", file.getValue())).append(" ")
+					.append(file.getKey()).append("\n");
+		}
+		return all.toString().getBytes(StandardCharsets.UTF_8);
+	}
+
+	/** It is in the copy: what waits goes, but for what it was done with. */
+	void end(ProjectStore files) throws LibraryAdding.Refused {
+		ask(files, copy, updates -> {
+			updates.end(copy);
+			return null;
+		});
+	}
+
+	/** Its Undo begins: it is not done any more. */
+	static void undo(ProjectStore files, ProjectPath copy)
+			throws LibraryAdding.Refused {
+		ask(files, copy, updates -> {
+			updates.forget(copy);
+			return null;
+		});
+	}
+
 	/** Give up what waits for copy, whatever it is. */
 	public static void abort(ProjectStore files, ProjectPath copy)
 			throws LibraryAdding.Refused {
@@ -605,8 +674,11 @@ public final class HalfUpdate {
 
 	private byte[] zip() throws LibraryAdding.Refused {
 		Map<String, byte[]> all = new LinkedHashMap<>();
+		String to = isOwn() ? source.folder().toString()
+				: "new/" + source.name();
 		all.put(FIRST, (was + "\n" + source.value() + "\n" + source.name() +
-				"\n").getBytes(StandardCharsets.UTF_8));
+				"\n" + (isOwn() ? to + "\n" : "")).getBytes(
+				StandardCharsets.UTF_8));
 		Map<String, byte[]> whole = new TreeMap<>();
 		List<String> missing = new ArrayList<>();
 		Sharing.add(source.files(), source.folder(), whole, missing,
@@ -619,8 +691,11 @@ public final class HalfUpdate {
 						Said.Kind.NAMED, path,
 						Said.of(Said.Kind.CANNOT_BE_READ)));
 			}
-			all.put("new/" + source.name() + "/" +
-					path.substring(folder.length()), bytes);
+			all.put(to + "/" + path.substring(folder.length()), bytes);
+		}
+		for (Map.Entry<String, byte[]> file : theirs().entrySet()) {
+			// Also a licence from above it, as it was looked at.
+			all.put(to + "/" + file.getKey(), file.getValue());
 		}
 		for (Map.Entry<String, byte[]> file : base.entrySet()) {
 			all.put("base/" + file.getKey(), file.getValue());

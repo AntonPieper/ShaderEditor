@@ -267,9 +267,14 @@ final class UpdatingLibrary {
 		public void abandon(@NonNull ProjectPath copy, int version,
 				@Nullable Said why, @NonNull Runnable yes) {
 			String name = copy.getFileName();
+			// Of one's own there is no version.
+			boolean own = why == null && version == 0;
 			asks = new MaterialAlertDialogBuilder(activity)
-					.setTitle(R.string.library_abort_ask)
-					.setMessage(why == null ? activity.getString(
+					.setTitle(own ? R.string.library_merge_abort_ask
+							: R.string.library_abort_ask)
+					.setMessage(own ? activity.getString(
+							R.string.library_merge_abort_what, name)
+							: why == null ? activity.getString(
 							R.string.library_abort_what, name, version)
 							: activity.getString(R.string.library_cannot_compare,
 									name, SaidWords.of(activity, why)) +
@@ -278,7 +283,8 @@ final class UpdatingLibrary {
 					.setNegativeButton(why == null
 							? R.string.library_keep_deciding
 							: R.string.library_abort_not, null)
-					.setPositiveButton(R.string.library_abort,
+					.setPositiveButton(own ? R.string.library_merge_abort
+							: R.string.library_abort,
 							(d, which) -> yes.run())
 					.show();
 		}
@@ -473,7 +479,9 @@ final class UpdatingLibrary {
 			throws LibraryAdding.Refused, LibraryUpdate.Gone,
 			LibraryUpdate.Published {
 		long now = System.currentTimeMillis();
-		return source != null ? LibraryUpdate.comparePublished(store, texts,
+		return LibraryUpdate.isMerge(asked)
+				? LibraryUpdate.merging(store, texts, copy, library, now, old)
+				: source != null ? LibraryUpdate.comparePublished(store, texts,
 				copy, asked, source, base, earlier, now, old)
 				: LibraryUpdate.compare(store, texts, copy, library, now, old);
 	}
@@ -584,7 +592,7 @@ final class UpdatingLibrary {
 				compared[0] = compared(store, texts, copy, library, source,
 						base, asked);
 				Said no = compared[0].take().refused();
-				return source != null && no != null
+				return (source != null || compared[0].merges()) && no != null
 						? new ProjectStore.Refused(
 								ProjectStore.Refusal.FAILED, no)
 						: new ProjectStore.Done(null);
@@ -657,7 +665,11 @@ final class UpdatingLibrary {
 			@NonNull Asker asker) {
 		asker.ended();
 		String name = compared.copy().getFileName();
-		if (compared.published() == null) {
+		if (compared.merges()) {
+			// All was written, but for the end of it.
+			host.tell(R.string.library_updated, null, name);
+			moved = true;
+		} else if (compared.published() == null) {
 			host.tell(R.string.library_same, null, name);
 		} else if (compared.published().equals(compared.was())) {
 			host.tell(R.string.library_up_to_date, null, name);
@@ -676,7 +688,9 @@ final class UpdatingLibrary {
 		// Asked for once: the manifest says it from now on.
 		Map<String, String> names = new LinkedHashMap<>(
 				compared.take().names());
-		names.putAll(compared.origin());
+		if (!compared.merges()) {
+			names.putAll(compared.origin());
+		}
 		AddingLibrary.name(project, compared.manifest(), names, was, null,
 				(named, why) -> {
 					if (why != null) {
@@ -814,9 +828,10 @@ final class UpdatingLibrary {
 			@Nullable LibraryAdding.Source source,
 			@NonNull Map<String, String> was, boolean moved,
 			@NonNull Asker asker) {
-		String in = compared.manifest().getFolder();
-		asker.show(compared, in.isEmpty() ? project.name()
-				: in.substring(in.lastIndexOf('/') + 1),
+		// The only one of a sheet with sides that has files to decide.
+		LibraryUpdate.Compared merge = compared.merge() != null
+				? compared.merge() : compared;
+		asker.show(compared, shader(compared.copy(), project),
 				new LibraryUpdateSheet.Chosen() {
 			@Override
 			public void apply(@NonNull LibraryUpdate.Side side,
@@ -825,30 +840,30 @@ final class UpdatingLibrary {
 				if (moved || compared.published() != null) {
 					names.putAll(compared.origin());
 				}
-				UpdatingLibrary.this.apply(key, compared, source, side, names,
+				UpdatingLibrary.this.apply(key, compared.of(side), source, side, names,
 						was, keep, asker);
 			}
 
 			@Override
 			public void decide(@Nullable String file) {
 				String first = file;
-				for (HalfUpdate.Clash clash : compared.take().clashes()) {
+				for (HalfUpdate.Clash clash : merge.take().clashes()) {
 					if (first == null && clash.isText() && clash.open() > 0) {
 						first = clash.file();
 					}
 				}
-				ProjectPath path = compared.half().merged(first);
-				begin(key, compared, null, null, asker, () ->
+				ProjectPath path = merge.half().merged(first);
+				begin(key, merge, null, null, asker, () ->
 						asker.edit(key, path));
 			}
 
 			@Override
 			public void choose(@NonNull HalfUpdate.Clash clash,
 					@NonNull HalfUpdate.Choice choice) {
-				begin(key, compared, clash, choice, asker, () -> {
+				begin(key, merge, clash, choice, asker, () -> {
 					busy = true;
 					compare(key, compared.copy(), null, source,
-							compared.base(), compared.was(),
+							merge.base(), merge.was(),
 							new AtomicBoolean(true), new Runnable[]{null},
 							asker);
 				});
@@ -861,6 +876,16 @@ final class UpdatingLibrary {
 						compared.copy(), asker));
 			}
 		});
+	}
+
+	// What the shader that has copy in its lib/ is called; null for a folder
+	// that has no name.
+	@Nullable
+	static String shader(@NonNull ProjectPath copy,
+			@NonNull OpenProject project) {
+		String in = LibraryUpdate.manifestOf(copy).getFolder();
+		return in.isEmpty() ? project.name()
+				: in.substring(in.lastIndexOf('/') + 1);
 	}
 
 	// Write what is decided so far, and choice of clash, if any; then done,
@@ -1067,7 +1092,14 @@ final class UpdatingLibrary {
 			@NonNull Map<String, String> was,
 			@NonNull LibraryUpdate.Applied applied) {
 		if (names.isEmpty()) {
-			told(key, project, compared, applied, null, null, null);
+			Runnable told = () -> told(key, project, compared, applied, null,
+					null, null);
+			if (compared.merges()) {
+				mark(key, store -> LibraryUpdate.named(store, compared.copy(),
+						null, applied), told);
+			} else {
+				told.run();
+			}
 			return;
 		}
 		// The library runs without its line, so a manifest that cannot be
@@ -1075,7 +1107,8 @@ final class UpdatingLibrary {
 		ProjectPath manifest = compared.manifest();
 		AddingLibrary.name(project, manifest, names, was, null,
 				(named, why) -> saved(key, project, named != null &&
-								compared.published() != null ? manifest : null,
+								(compared.published() != null ||
+										compared.merges()) ? manifest : null,
 						store -> LibraryUpdate.named(store, compared.copy(),
 								compared.published(), applied),
 						() -> told(key, project, compared, applied, manifest,

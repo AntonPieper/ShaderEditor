@@ -56,7 +56,9 @@ final class LibraryThreeWay {
 	 * not one the user deleted, and what it wrote in part is not theirs: of a
 	 * file with something decided mine has the whole one already. half has what
 	 * was decided, in stored: a file with that is asked for again where the
-	 * user changed the copy there, whatever it is now.
+	 * user changed the copy there, whatever it is now. Of a library of one's
+	 * own nothing is known of before both, and base is empty: each stays that
+	 * only one has, and what differs is the user's to decide.
 	 */
 	static Plan of(String name, int version, Map<String, byte[]> mine,
 			Map<String, byte[]> base, Map<String, byte[]> theirs,
@@ -71,6 +73,13 @@ final class LibraryThreeWay {
 			byte[] is = mine.get(file);
 			byte[] was = base.get(file);
 			byte[] comes = theirs.get(file);
+			boolean own = half.isOwn();
+			if (own && (is == null || comes == null) &&
+					hasTwin(file, is == null ? mine : theirs)) {
+				// Not every storage has room for both, and none may go.
+				throw new LibraryAdding.Refused(Said.of(
+						Said.Kind.NAME_TAKEN_ALIKE, file));
+			}
 			// A text the version has had is not the user's, nor is an empty one.
 			byte[] held = is != null && was != null && (is.length == 0 ||
 					LineMerge.same(is, was) ||
@@ -114,13 +123,17 @@ final class LibraryThreeWay {
 				result = comes;
 			} else if (LineMerge.same(comes, was)) {
 				result = is;
-				if (is != null && was != null) {
-					plan.told.put(file, LibraryUpdate.State.KEPT);
+				if (is != null && (was != null || own)) {
+					plan.told.put(file, own ? LibraryUpdate.State.ONLY
+							: LibraryUpdate.State.KEPT);
 				}
 			} else {
 				byte[] merged = is != null && was != null && comes != null
 						? LineMerge.merge(LineMerge.plain(was),
 								LineMerge.plain(is), LineMerge.plain(comes))
+						: own && is != null && comes != null
+						? LineMerge.apart(LineMerge.plain(is),
+								LineMerge.plain(comes), null)
 						: null;
 				if (merged != null) {
 					merged = LineMerge.same(merged, is) ? is

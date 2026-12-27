@@ -1219,6 +1219,17 @@
 	<string name="library_version">Version %1$d</string>
 	<string name="library_changed_by_you">von dir geändert</string>
 	<string name="library_not_in_version">fehlt in Version %1$d</string>
+	<string name="library_merge">Beide zusammenführen</string>
+	<string name="library_merge_what">Das Ergebnis kommt in %1$s. Meine Bibliothek bleibt, wie sie ist</string>
+	<string name="library_merge_now">Zusammenführen</string>
+	<string name="library_to_merge">Weiter zur Übersicht</string>
+	<string name="library_merge_go_on">Zusammenführen fortsetzen</string>
+	<string name="library_merge_abort">Zusammenführen abbrechen</string>
+	<string name="library_merge_abort_ask">Zusammenführen abbrechen?</string>
+	<string name="library_merge_abort_what">%1$s bleibt, wie es ist. Was du entschieden hast, geht verloren.</string>
+	<string name="library_both_have">In beiden, aber nicht gleich</string>
+	<string name="library_side">Bibliothek</string>
+	<string name="library_file_only">bleibt, nur in dieser Kopie</string>
 	<string name="library_looks">Dein Shader kann danach anders aussehen.</string>
 	<string name="library_up_to_date">%1$s ist auf dem neuesten Stand</string>
 	<string name="library_is_version">%1$s ist jetzt Version %2$d</string>

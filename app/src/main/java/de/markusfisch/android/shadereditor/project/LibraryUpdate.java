@@ -22,6 +22,7 @@ public final class LibraryUpdate {
 	/**
 	 * KEPT and MERGED: what the user changed stays in the file. CUT: so does
 	 * what they typed after a kill cut it off, but its end may be missing.
+	 * ONLY: my library has no such file, and it stays.
 	 */
 	public enum State {
 		CHANGES,
@@ -29,7 +30,8 @@ public final class LibraryUpdate {
 		GOES,
 		KEPT,
 		MERGED,
-		CUT
+		CUT,
+		ONLY
 	}
 
 	// In a folder while its files are replaced, hidden: what a kill left has
@@ -172,12 +174,32 @@ public final class LibraryUpdate {
 	 * base is what the site has of the version the copy is of, else null;
 	 * unknown: what the user changed cannot be told, as the site has that no
 	 * more, or the files are of several versions. half is where the files
-	 * that both changed are decided, or null: there is no base.
+	 * that both changed are decided, or null: there is no base. merge is, for
+	 * a library of one's own, what putting both into the copy does, or null:
+	 * one of the two has all there is, or that merge is this, as it waits.
 	 */
 	public record Compared(ProjectPath copy, ProjectPath library,
 			ProjectPath manifest, Side take, Side put, String was,
 			String published, Set<String> yours, LibraryAdding.Source base,
-			boolean unknown, HalfUpdate half) {
+			boolean unknown, HalfUpdate half, Compared merge) {
+		public Compared(ProjectPath copy, ProjectPath library,
+				ProjectPath manifest, Side take, Side put, String was,
+				String published, Set<String> yours,
+				LibraryAdding.Source base, boolean unknown, HalfUpdate half) {
+			this(copy, library, manifest, take, put, was, published, yours,
+					base, unknown, half, null);
+		}
+
+		/** Whether take puts what my library has into the copy, beside it. */
+		public boolean merges() {
+			return isMerge(was);
+		}
+
+		/** The one of which side is: this, or merge. */
+		public Compared of(Side side) {
+			return merge != null && merge.take == side ? merge : this;
+		}
+
 		public boolean same() {
 			return take.refused() == null && put.refused() == null &&
 					!take.changes() && !put.changes();
@@ -206,9 +228,12 @@ public final class LibraryUpdate {
 			Side taken = take.looked(folder, files, builtins, wanted, yours);
 			Side given = taken.calls() == null ? null
 					: put.looked(folder, files, builtins, wanted, Set.of());
-			return given == null || given.calls() == null ? null
+			Compared both = merge == null || given == null ? null
+					: merge.looked(folder, files, builtins, wanted);
+			return given == null || given.calls() == null ||
+					merge != null && both == null ? null
 					: new Compared(copy, library, manifest, taken, given, was,
-							published, yours, base, unknown, half);
+							published, yours, base, unknown, half, both);
 		}
 
 		/**
@@ -357,8 +382,19 @@ public final class LibraryUpdate {
 			throws LibraryAdding.Refused, Gone, Published {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
+		String text = manifest != null ? text(files, manifest) : null;
+		if (origin(text, copy.getFileName()) != null &&
+				HalfUpdate.waits(stored, copy)) {
+			HalfUpdate half = HalfUpdate.read(stored, copy);
+			if (half.isOwn() && marked(stored, copy) == null &&
+					half.isMerged(stored)) {
+				// All was done, but for the end of taking it away.
+				half.end(stored);
+			} else if (half.isOwn()) {
+				return merging(stored, folder, copy, library, now, old);
+			}
+		}
 		if (library == null) {
-			String text = manifest != null ? text(files, manifest) : null;
 			String published = published(text, copy.getFileName());
 			if (published == null && HalfUpdate.waits(stored, copy)) {
 				// Moved, or its line went: nothing says what it goes on with.
@@ -403,6 +439,11 @@ public final class LibraryUpdate {
 				LibraryAdding.path(manifest, library) == null) {
 			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_BESIDE));
 		}
+		String mark = marked(stored, copy);
+		if (mark != null && mark.contains("\n" + HalfUpdate.COPY + " ")) {
+			// Cut off, of one that had nothing to decide.
+			return merging(stored, folder, copy, library, now, old);
+		}
 		String name = copy.getFileName();
 		LibraryAdding.Source source = source(files, library, name);
 		Folder mine = folder(stored, source, now);
@@ -415,12 +456,76 @@ public final class LibraryUpdate {
 				take(stored, folder, source, manifest, whole, mine, its, 0,
 						null, Map.of(), null, old, false, null),
 				put(stored, source, whole, mine, its, old), null, null,
-				Set.of(), null, false, null);
+				Set.of(), null, false, null, mark == null &&
+				marked(stored, library) == null && add(whole, its.files()) &&
+				add(its.files(), whole) &&
+				!HalfUpdate.isMerged(stored, copy, whole)
+						? offered(stored, folder, copy, library, now, old)
+						: null);
 		if (compared.same()) {
 			unmark(stored, copy);
 			unmark(stored, library);
 		}
 		return compared;
+	}
+
+	// Whether files have a file or a line that others have not.
+	private static boolean add(Map<String, byte[]> files,
+			Map<String, byte[]> others) {
+		for (Map.Entry<String, byte[]> file : files.entrySet()) {
+			if (LineMerge.adds(file.getValue(), others.get(file.getKey()))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Where it cannot be, the sheet says why, as of the other two.
+	private static Compared offered(ProjectStore stored,
+			OpenProject.FolderTexts folder, ProjectPath copy,
+			ProjectPath library, long now, String old) {
+		try {
+			return merging(stored, folder, copy, library, now, old);
+		} catch (LibraryAdding.Refused e) {
+			return new Compared(copy, library, manifestOf(copy),
+					new Side(copy, e.said()), new Side(copy, null),
+					HalfUpdate.COPY, null, Set.of(), null, false, null);
+		}
+	}
+
+	/**
+	 * What putting both into the copy does: library is the one of one's own
+	 * it is of, and stays. Where such a merge waits, it goes on with what the
+	 * library was as it began, and library may be null.
+	 */
+	public static Compared merging(ProjectStore stored,
+			OpenProject.FolderTexts folder, ProjectPath copy,
+			ProjectPath library, long now, String old)
+			throws LibraryAdding.Refused {
+		HalfUpdate half = HalfUpdate.read(stored, copy);
+		if (half == null && library == null) {
+			// Another window gave it up.
+			throw changed(copy);
+		}
+		return comparePublished(stored, folder, copy, HalfUpdate.COPY,
+				half != null && half.isOwn() ? half.source
+						: new LibraryAdding.Source(folder.files(), library,
+						copy.getFileName(), HalfUpdate.LIBRARY, true,
+						Set.of()), null, null, now, old);
+	}
+
+	/** Whether was, of {@link Compared}, is that of a merge. */
+	public static boolean isMerge(String was) {
+		return HalfUpdate.COPY.equals(was);
+	}
+
+	// The version that the manifest names, or what stands for one of a copy
+	// of a library of one's own; null for none.
+	private static String version(ProjectStore files, ProjectPath manifest,
+			ProjectPath copy) {
+		String value = named(text(files, manifest), copy.getFileName());
+		return value != null && value.startsWith("../") ? HalfUpdate.COPY
+				: value;
 	}
 
 	/**
@@ -429,7 +534,8 @@ public final class LibraryUpdate {
 	 * the version the copy is of as the site has it, of one the app does not
 	 * bring, or null where it has it no more. asked is what the manifest said
 	 * of the copy when the two were asked for. Where the update waits,
-	 * library is its source, and its base is that of the merge.
+	 * library is its source, and its base is that of the merge. See
+	 * {@link #merging} for one of one's own.
 	 */
 	public static Compared comparePublished(ProjectStore stored,
 			OpenProject.FolderTexts folder, ProjectPath copy, String asked,
@@ -438,7 +544,7 @@ public final class LibraryUpdate {
 			throws LibraryAdding.Refused {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
-		String was = published(text(files, manifest), copy.getFileName());
+		String was = version(files, manifest, copy);
 		if (was == null || !was.equals(asked)) {
 			throw changed(manifest);
 		}
@@ -452,6 +558,7 @@ public final class LibraryUpdate {
 		// The version the copy is of is the base of a merge. An empty copy
 		// takes all.
 		boolean bundled = LibraryAdding.isBundled(was);
+		boolean own = library.value().equals(HalfUpdate.LIBRARY);
 		Map<String, byte[]> base = null;
 		Map<String, LibraryThreeWay.Made> made = Map.of();
 		String of = was;
@@ -483,6 +590,8 @@ public final class LibraryUpdate {
 					// Also where the mark was cut off itself.
 					mend(stored, copy, mine);
 				}
+			} else if (own) {
+				base = Map.of();
 			} else if (bundled) {
 				base = BundledVersions.base(library.name(),
 						LibraryAdding.version(of), whole, earlier);
@@ -513,8 +622,9 @@ public final class LibraryUpdate {
 						? of + " " + library.value() : unknown ? "" : END, old,
 				was.equals(library.value()), half);
 		room(files, copy, mine.files().keySet(), take);
-		Compared compared = new Compared(copy, from, manifest, take,
-				new Side(copy, null), was, library.value(),
+		Compared compared = new Compared(copy, own ? library.folder() : from,
+				manifest, take,
+				new Side(copy, null), was, own ? null : library.value(),
 				bundled ? yours(take, copy, library.name(), version)
 						: unknown ? Set.of()
 						: yours(take, copy, base != null ? base : whole),
@@ -536,8 +646,7 @@ public final class LibraryUpdate {
 		HalfUpdate half = HalfUpdate.read(stored, copy);
 		ProjectPath manifest = manifestOf(copy);
 		String was = manifest == null ? null
-				: published(text(folder.files(), manifest),
-						copy.getFileName());
+				: version(folder.files(), manifest, copy);
 		if (half == null || was == null) {
 			return null;
 		}
@@ -725,16 +834,22 @@ public final class LibraryUpdate {
 	 */
 	public static void named(ProjectStore files, ProjectPath copy,
 			String version, Applied applied) {
-		unmark(files, copy);
 		try {
 			HalfUpdate half = HalfUpdate.read(files, copy);
-			if (half != null && (applied != null
+			boolean done = half != null && (applied != null
 					? HalfUpdate.is(files, copy, applied.half)
-					: half.isDone(files, version))) {
-				HalfUpdate.abort(files, copy);
+					: half.isDone(files, version));
+			if (done && half.isOwn()) {
+				// Its manifest does not say it, so this comes first.
+				half.remember(files);
+			}
+			unmark(files, copy);
+			if (done) {
+				half.end(files);
 			}
 		} catch (LibraryAdding.Refused | OutOfMemoryError e) {
 			// The next compare takes it away.
+			unmark(files, copy);
 		}
 	}
 
@@ -1125,6 +1240,9 @@ public final class LibraryUpdate {
 				for (ProjectPath mark : marks()) {
 					write(files, mark, side.written().get(mark),
 							side.target(), stood);
+				}
+				if (!half.isEmpty()) {
+					HalfUpdate.undo(files, side.target());
 				}
 				if (!waits && !half.isEmpty()) {
 					HalfUpdate.restore(files, side.target(), half);

@@ -1167,6 +1167,17 @@
 	<string name="library_version">版本 %1$d</string>
 	<string name="library_changed_by_you">你改過</string>
 	<string name="library_not_in_version">版本 %1$d 中沒有</string>
+	<string name="library_merge">合併兩者</string>
+	<string name="library_merge_what">結果放入 %1$s。我的函式庫保持不變</string>
+	<string name="library_merge_now">合併</string>
+	<string name="library_to_merge">前往合併</string>
+	<string name="library_merge_go_on">繼續合併</string>
+	<string name="library_merge_abort">中止合併</string>
+	<string name="library_merge_abort_ask">中止合併？</string>
+	<string name="library_merge_abort_what">%1$s 保持不變。你已做的選擇會遺失。</string>
+	<string name="library_both_have">兩邊都有，但不相同</string>
+	<string name="library_side">函式庫</string>
+	<string name="library_file_only">保留，僅此副本中有</string>
 	<string name="library_looks">之後，你的著色器畫面可能會有變化。</string>
 	<string name="library_up_to_date">%1$s 已是最新</string>
 	<string name="library_is_version">%1$s 現在是版本 %2$d</string>

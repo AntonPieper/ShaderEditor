@@ -89,7 +89,24 @@ public final class LibraryUpdateSheet {
 			@NonNull Chosen chosen) {
 		this.compared = compared;
 		this.chosen = chosen;
+		view.findViewById(R.id.library_sides).setVisibility(View.GONE);
+		what();
 		choose(compared.take());
+	}
+
+	// Whether what is chosen puts both into the copy.
+	private boolean merges() {
+		return side != null && compared.of(side).merges();
+	}
+
+	// Of a merge that waits there is nothing to choose; else its side says it.
+	private void what() {
+		if (compared.merges()) {
+			TextView what = view.findViewById(R.id.library_from);
+			what.setVisibility(View.VISIBLE);
+			what.setText(context.getString(R.string.library_merge_what,
+					project));
+		}
 	}
 
 	private void show(@NonNull Chosen chosen) {
@@ -124,6 +141,8 @@ public final class LibraryUpdateSheet {
 			}
 			view.findViewById(R.id.library_sides).setVisibility(View.GONE);
 			choose(compared.take());
+		} else if (compared.merges()) {
+			update(compared, chosen);
 		} else {
 			sides(name);
 		}
@@ -177,8 +196,9 @@ public final class LibraryUpdateSheet {
 		List<HalfUpdate.Clash> clashes = side.clashes();
 		TextView heading = view.findViewById(R.id.library_clashes_heading);
 		heading.setVisibility(clashes.isEmpty() ? View.GONE : View.VISIBLE);
-		heading.setText(context.getString(R.string.library_both_changed,
-				version));
+		heading.setText(merges()
+				? context.getString(R.string.library_both_have)
+				: context.getString(R.string.library_both_changed, version));
 		LinearLayout list = view.findViewById(R.id.library_clashes);
 		ConflictRow.count(list, clashes.size());
 		for (int i = 0; i < clashes.size(); ++i) {
@@ -200,15 +220,19 @@ public final class LibraryUpdateSheet {
 			side(row, clash, HalfUpdate.Choice.YOURS, gone
 					? context.getString(R.string.merge_keep_it) + "\n" +
 							context.getString(R.string.library_changed_by_you)
-					: context.getString(R.string.merge_yours));
+					: merges() ? project : context.getString(
+							R.string.merge_yours));
 			side(row, clash, HalfUpdate.Choice.THEIRS, gone
 					? context.getString(R.string.merge_delete_it) + "\n" +
 							context.getString(R.string.library_not_in_version,
 									version)
+					: merges() ? context.getString(R.string.library_side)
 					: context.getString(R.string.library_version, version));
 		}
-		((TextView) view.findViewById(R.id.library_cancel)).setText(compared.canAbort()
-				? R.string.library_abort : android.R.string.cancel);
+		((TextView) view.findViewById(R.id.library_cancel)).setText(
+				!compared.canAbort() ? android.R.string.cancel : merges()
+						? R.string.library_merge_abort
+						: R.string.library_abort);
 	}
 
 	private void side(@NonNull View row, @NonNull HalfUpdate.Clash clash,
@@ -221,6 +245,15 @@ public final class LibraryUpdateSheet {
 	private void sides(@NonNull String name) {
 		RadioButton put = view.findViewById(R.id.library_put);
 		RadioButton take = view.findViewById(R.id.library_take);
+		RadioButton both = view.findViewById(R.id.library_both);
+		LibraryUpdate.Compared merge = compared.merge();
+		both.setVisibility(merge != null ? View.VISIBLE : View.GONE);
+		if (merge != null) {
+			choice(both, merge.take(), context.getString(
+					R.string.library_merge));
+			both.setOnCheckedChangeListener((button, checked) ->
+					choose(checked ? merge.take() : side));
+		}
 		choice(put, compared.put(), context.getString(R.string.library_put,
 				project, name));
 		choice(take, compared.take(), context.getString(R.string.library_take,
@@ -243,6 +276,8 @@ public final class LibraryUpdateSheet {
 				? SaidWords.of(context, of.refused())
 				: !of.changes() ? context.getString(
 						R.string.library_nothing_to_do)
+				: compared.of(of).merges() ? context.getString(
+						R.string.library_merge_what, project)
 				: of.changed() == ProjectStore.UNKNOWN
 				? context.getString(R.string.library_changed_unknown)
 				: context.getString(R.string.library_changed,
@@ -262,6 +297,7 @@ public final class LibraryUpdateSheet {
 				? context.getString(R.string.merge_decide)
 				: compared.published() != null
 				? context.getString(R.string.library_update_now)
+				: merges() ? context.getString(R.string.library_merge_now)
 				: side == compared.take()
 				? context.getString(R.string.library_take_now, project)
 				: context.getString(R.string.library_put_now));
@@ -327,6 +363,7 @@ public final class LibraryUpdateSheet {
 				continue;
 			}
 			boolean stays = state == LibraryUpdate.State.KEPT ||
+					state == LibraryUpdate.State.ONLY ||
 					state == LibraryUpdate.State.MERGED;
 			row(files, lost || cut ? R.drawable.ic_warning : stays
 							? R.drawable.ic_check : R.drawable.ic_code,
@@ -339,6 +376,7 @@ public final class LibraryUpdateSheet {
 								case KEPT -> R.string.library_file_kept;
 								case MERGED -> R.string.library_file_merged;
 								case CUT -> R.string.library_file_cut;
+								case ONLY -> R.string.library_file_only;
 							})));
 		}
 		if (!side.needed().isEmpty()) {
@@ -355,7 +393,7 @@ public final class LibraryUpdateSheet {
 				files.getChildCount() > 0 ? View.VISIBLE : View.GONE);
 		// The shader changes only where its copy takes the other's place.
 		view.findViewById(R.id.library_looks).setVisibility(
-				side == compared.take() ? View.VISIBLE : View.GONE);
+				side == compared.put() ? View.GONE : View.VISIBLE);
 		((MaterialCheckBox) view.findViewById(R.id.library_keep)).setText(
 				lines(context.getString(R.string.library_keep),
 						context.getString(R.string.library_keep_in,

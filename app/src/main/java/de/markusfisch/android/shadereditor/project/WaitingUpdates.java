@@ -28,6 +28,9 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	static final String ZIP = "zip";
 	static final String CHOICES = "choices";
 	private static final String WRITING = "writing";
+	// Stays when the rest goes: what a library of one's own was as a merge
+	// with it was done.
+	static final String MERGED = "merged";
 	private static final String TEXT = "text-";
 
 	/** A text with the user's file it was made of. */
@@ -218,11 +221,27 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	}
 
 	void delete(ProjectPath copy) throws IOException {
+		end(copy);
+		deleteAll(folder(copy));
+	}
+
+	/** It is done: all but MERGED goes. */
+	void end(ProjectPath copy) throws IOException {
 		if (!disk.delete(new File(folder(copy), ZIP))) {
 			throw new IOException("the app's storage cannot be written");
 		}
 		// What stays is nothing without it.
-		deleteAll(folder(copy));
+		File[] files = disk.list(folder(copy));
+		for (File file : files != null ? files : new File[0]) {
+			if (!file.getName().equals(MERGED)) {
+				disk.delete(file);
+			}
+		}
+	}
+
+	/** What it was done with. */
+	void forget(ProjectPath copy) {
+		disk.delete(new File(folder(copy), MERGED));
 	}
 
 	void deleteAll() {
