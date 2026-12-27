@@ -101,7 +101,7 @@ Options are checked against the kind once it is known: `frame=` on a picture, `m
 **Whether a text file is a shader or a text is said where it is used.** The content never decides it; what is in a file only makes errors. A picture stays a picture whatever a line says of it, since kind comes first.
 
 1. The running shader (Run this file, the manifest's `entry`, `main.frag`), `#include`, `initial=`, `se sound`, `se loop`, `size=` and `where=` take GLSL, whatever the file is called.
-2. Only an input can mean two things, so it takes `as=glsl` or `as=text`. `as=` is nothing else, and it says what a file is: beside `microphone`, `sound` or no source at all it is an error, and so it is on a picture, `noise.png is a picture, not a text; remove as=text`.
+2. Only an input can mean two things, so it takes `as=glsl` or `as=text`. `as=` is nothing else, and it says what a file is: beside `rawMicrophone`, `rawSound` or no source at all it is an error, and so it is on a picture, `noise.png is a picture, not a text; remove as=text`.
 3. Without `as=` the name gives an input its default: `.txt`, `.md`, `.markdown`, `.json` and `.csv` are read as text, anything else is a shader. What reading a text is, section 4.
 4. Which language a name says, for the editor and for what follows, is one table:
 
@@ -193,7 +193,7 @@ declaration     := uniform [lowp|mediump|highp] sampler-type identifier ;
 
 The sampling options are three independent choices, as in GL: the base filter, the mipmap mode, and the wrap mode. `filter` sets minification and magnification together; `min` and `mag` set them separately and cannot be combined with `filter`. `wrap` with one value sets both axes; with two values it sets the horizontal axis, then the vertical one.
 
-For a pass, sampler-type is `sampler2D`, or `usampler2D` when what it reads is whole numbers (section 5); a text is read with `usampler2D`; for `microphone`, `sound` and `playback` it is `sampler2D`. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (the supported camera sampler type). Validate capabilities through existing engine providers.
+For a pass, sampler-type is `sampler2D`, or `usampler2D` when what it reads is whole numbers (section 5); a text is read with `usampler2D`; for `rawMicrophone`, `rawSound` and `rawPlayback` it is `sampler2D`. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (the supported camera sampler type). Validate capabilities through existing engine providers.
 
 An input annotation applies to exactly one immediately following direct uniform declaration in the same file. Allow comments, whitespace, and a multiline declaration, but not another declaration, another directive, or a file boundary in between. Do not support annotated comma-separated declarations, arrays, structs, layout qualifiers, or macro-generated declarations in v1. Give a targeted error explaining the supported shape. Unannotated GLSL may use ordinary legal constructs independently of this attachment grammar.
 
