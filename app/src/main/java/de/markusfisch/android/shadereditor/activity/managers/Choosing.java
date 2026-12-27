@@ -192,6 +192,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		asking.clear();
 		++asked;
 		deleting = false;
+		actions.cancelDeletion();
 		setFetching(false);
 		if (project != null) {
 			holds.release(project);
@@ -630,12 +631,22 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			folders |= entry.folder();
 		}
 		boolean holds = folders;
+		// Seen while the folder is opened, and none is marked meanwhile.
 		deleting = true;
+		setFetching(true);
 		with((key, project) -> {
-			deleting = false;
+			deleted();
 			actions.delete(key, project, chosen.paths(),
 					one != null ? called(one) : "", holds);
 		});
+	}
+
+	// The Delete has reached the folder, or never will.
+	private void deleted() {
+		if (deleting) {
+			deleting = false;
+			setFetching(false);
+		}
 	}
 
 	private void rename() {
@@ -674,14 +685,14 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			return;
 		}
 		holds.look(key, opened -> {
-			// Where it cannot be had, the Delete is over.
-			deleting = false;
 			OpenProject found = opened.project();
 			if (ask != asked || activity.isDestroyed()) {
 				if (found != null) {
 					holds.release(found);
 				}
 			} else if (found == null) {
+				// Where it cannot be had, the Delete is over.
+				deleted();
 				if (opened.problem() != null) {
 					host.tell(SaidWords.of(activity, opened.problem()),
 							null);
