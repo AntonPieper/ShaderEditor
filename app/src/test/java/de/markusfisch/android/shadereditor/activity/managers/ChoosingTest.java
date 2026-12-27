@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Dialog;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.view.KeyEvent;
@@ -199,6 +200,33 @@ public class ChoosingTest extends DrawerOnScreen {
 				there("Box/s0.frag") && there("Box/s8.frag"));
 		work();
 		assertEquals(14, names().size());
+	}
+
+	// The pencil once dropped a Delete that had not reached the folder.
+	@Test
+	public void whatIsTappedAfterDeleteWaitsForIt() throws IOException {
+		int[] later = {R.id.choosing_rename, R.id.choosing_move,
+				R.id.choosing_copy, R.id.choosing_share};
+		in(later.length);
+		for (int i = 0; i < later.length; ++i) {
+			String name = "s" + i + ".frag";
+			int before = names().size();
+			hold(name);
+			Screens.until("the button",
+					() -> view(later[0]).isEnabled() &&
+							view(R.id.choosing_delete).isEnabled());
+			view(R.id.choosing_delete).performClick();
+			view(later[i]).performClick();
+			work();
+			String path = "Box/" + name;
+			Screens.until("Delete went on after " + i, () -> !there(path) &&
+					!view(R.id.choosing_foot).isShown());
+			work();
+			Dialog dialog = ShadowDialog.getLatestDialog();
+			assertFalse("a dialog after " + i,
+					dialog != null && dialog.isShowing());
+			assertEquals(before - 1, names().size());
+		}
 	}
 
 	@Test
