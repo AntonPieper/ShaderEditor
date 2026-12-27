@@ -1651,9 +1651,12 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void tellReadOnly(@NonNull ProjectFile file, @StringRes int said) {
-		String name = file.getProject().name();
+		// The shader, as the bar calls it, not the folder it is opened from,
+		// which is Explore for an example.
+		ProjectPath running = file.getProject().running();
 		Message.hold(Message.make(activity, activity.getString(said,
-						name != null ? name : file.getTitle()),
+						file.called(running != null ? running
+								: file.getPath())),
 				Snackbar.LENGTH_LONG)
 				.setAction(R.string.duplicate_shader, v -> file.saveCopy()));
 	}
