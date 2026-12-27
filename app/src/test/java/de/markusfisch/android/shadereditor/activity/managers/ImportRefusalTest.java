@@ -102,4 +102,14 @@ public class ImportRefusalTest {
 		assertTrue(failed, failed.contains("Zeile 1 hat das Zeichen \u200b " +
 				"mitten im Code"));
 	}
+
+	@Test
+	public void whatToTakeOutOfAnOldShaderIsNamed() {
+		add.add(null, "uniform sampler2D noise; ///min:l;mag:l; \u2603\n" +
+				"void main() {}\n", 1f, null);
+		until("what is told", () -> failed != null);
+		assertEquals("Der Shader ließ sich nicht erstellen: Zeile 1 hat " +
+				"das Zeichen \u2603 in einem Kommentar, den die Umwandlung " +
+				"entfernt; entferne das Zeichen", failed);
+	}
 }
