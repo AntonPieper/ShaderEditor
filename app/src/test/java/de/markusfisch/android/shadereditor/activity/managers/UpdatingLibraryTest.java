@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
@@ -59,6 +60,8 @@ public class UpdatingLibraryTest {
 	private int working;
 	private Runnable cancel;
 	private final List<String> told = new ArrayList<>();
+	// The kind of the last reason an update was refused with.
+	private String why;
 	private ProjectOnDisk disk;
 	private File root;
 	private Runnable undo;
@@ -410,6 +413,7 @@ public class UpdatingLibraryTest {
 		chosen.apply(compared.take(), false);
 		run();
 		assertEquals("not updated noise", told.get(told.size() - 1));
+		assertEquals("CHANGED_SINCE", why);
 		assertEquals("// mine\n",
 				disk.stored("Sunset/lib/noise/noise.glsl"));
 	}

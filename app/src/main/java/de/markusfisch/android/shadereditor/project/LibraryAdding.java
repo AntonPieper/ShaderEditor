@@ -198,8 +198,22 @@ public final class LibraryAdding {
 
 	// Why nothing was added.
 	public static final class Refused extends Exception {
+		// The same for the reader's words, or null.
+		private final Said said;
+
 		Refused(String message) {
 			super(message);
+			said = null;
+		}
+
+		Refused(Said said) {
+			super(said.english());
+			this.said = said;
+		}
+
+		/** What a screen words. */
+		public Said said() {
+			return said != null ? said : Said.reason(getMessage());
 		}
 	}
 

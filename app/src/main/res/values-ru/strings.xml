@@ -1503,6 +1503,8 @@
 	<string name="said_not_open_folder">папка не открыта</string>
 	<string name="said_no_files_to_send">в папке нет файлов для отправки</string>
 	<string name="said_was_closed">%1$s закрыли</string>
+	<string name="said_changed_since">%1$s с тех пор изменён; сравните ещё раз</string>
+	<string name="said_changed_elsewhere">%1$s изменён и в другом месте; откройте файл и выберите, что останется</string>
 	<string name="said_too_large">файл слишком большой</string>
 	<string name="said_pictures_not_followed">картинки папки ещё не учли переименование; попробуйте снова</string>
 	<string name="said_library_not_followed">сведения о файлах библиотеки ещё не учли переименование; попробуйте снова</string>

@@ -1503,6 +1503,8 @@
 	<string name="said_not_open_folder">папку не відкрито</string>
 	<string name="said_no_files_to_send">у папці немає файлів для надсилання</string>
 	<string name="said_was_closed">%1$s закрили</string>
+	<string name="said_changed_since">%1$s відтоді змінено; порівняйте ще раз</string>
+	<string name="said_changed_elsewhere">%1$s змінено і в іншому місці; відкрийте файл і виберіть, що залишиться</string>
 	<string name="said_too_large">файл завеликий</string>
 	<string name="said_pictures_not_followed">зображення папки ще не врахували перейменування; спробуйте знову</string>
 	<string name="said_library_not_followed">відомості про файли бібліотеки ще не врахували перейменування; спробуйте знову</string>

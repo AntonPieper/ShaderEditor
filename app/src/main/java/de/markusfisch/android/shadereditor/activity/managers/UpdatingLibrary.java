@@ -342,7 +342,7 @@ final class UpdatingLibrary {
 
 	private interface Read {
 		void done(@Nullable OpenProject.FolderTexts texts,
-				@Nullable String changed);
+				@Nullable Said changed);
 	}
 
 	// The texts of project as they are now. changed: unsaved text of either,
@@ -356,8 +356,8 @@ final class UpdatingLibrary {
 				if (path.equals(LibraryUpdate.manifestOf(copy)) ||
 						path.toString().startsWith(copy + "/") ||
 						path.toString().startsWith(library + "/")) {
-					read.done(null, path + " was changed elsewhere too; open it " +
-							"and choose which stays");
+					read.done(null, Said.of(Said.Kind.CHANGED_ELSEWHERE,
+							path.toString()));
 					return;
 				}
 			}
@@ -709,8 +709,10 @@ final class UpdatingLibrary {
 			} catch (LibraryUpdate.Half e) {
 				half[0] = true;
 				return refused(e.getMessage());
-			} catch (LibraryAdding.Refused | LibraryUpdate.Gone |
-					LibraryUpdate.Published e) {
+			} catch (LibraryAdding.Refused e) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						e.said());
+			} catch (LibraryUpdate.Gone | LibraryUpdate.Published e) {
 				return refused(e.getMessage());
 			} catch (OutOfMemoryError e) {
 				return refused(ProjectFiles.NO_MEMORY.english());

@@ -985,8 +985,8 @@ public final class LibraryUpdate {
 	}
 
 	private static LibraryAdding.Refused changed(ProjectPath path) {
-		return new LibraryAdding.Refused(path +
-				" was changed since; compare again");
+		return new LibraryAdding.Refused(Said.of(Said.Kind.CHANGED_SINCE,
+				path.toString()));
 	}
 
 	static boolean begins(byte[] whole, byte[] part) {
