@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
 import de.markusfisch.android.shadereditor.widget.WaitDialog;
 
@@ -464,7 +465,10 @@ final class UpdatingLibrary {
 		LibraryUpdate.Compared[] compared = {null};
 		String[] gone = {null};
 		LibraryUpdate.Published[] published = {null};
+		// Before: a line written meanwhile is not to be written over.
+		Map<String, String> was = new HashMap<>();
 		host.change(key, store -> {
+			was.putAll(libraries(texts, copy));
 			try {
 				compared[0] = compared(store, texts, copy, library, source,
 						base, asked);
@@ -523,7 +527,7 @@ final class UpdatingLibrary {
 			} else if (wanted.get() && gone[0] != null) {
 				asker.whereIs(copy, shown(copy, gone[0]));
 			} else if (wanted.get()) {
-				same(key, project, compared[0], library != null, asker);
+				same(key, project, compared[0], was, library != null, asker);
 				return;
 			}
 			host.release(project);
@@ -531,7 +535,8 @@ final class UpdatingLibrary {
 	}
 
 	private void same(@NonNull String key, @NonNull OpenProject project,
-			@NonNull LibraryUpdate.Compared compared, boolean moved,
+			@NonNull LibraryUpdate.Compared compared,
+			@NonNull Map<String, String> was, boolean moved,
 			@NonNull Asker asker) {
 		asker.ended();
 		String name = compared.copy().getFileName();
@@ -555,13 +560,44 @@ final class UpdatingLibrary {
 		Map<String, String> names = new LinkedHashMap<>(
 				compared.take().names());
 		names.putAll(compared.origin());
-		AddingLibrary.name(project, compared.manifest(), names, null,
-				(named, why) -> saved(key, project, named != null
-						? compared.manifest() : null, store ->
-						LibraryUpdate.named(store, compared.copy()), () -> {
-					host.changed(key);
-					host.release(project);
-				}));
+		AddingLibrary.name(project, compared.manifest(), names, was, null,
+				(named, why) -> {
+					if (why != null) {
+						host.tell(R.string.library_not_updated, null, name,
+								why);
+					}
+					saved(key, project, named != null
+							? compared.manifest() : null, store ->
+							LibraryUpdate.named(store, compared.copy()), () -> {
+						host.changed(key);
+						host.release(project);
+					});
+				});
+	}
+
+	// What the manifest of copy says of the libraries, as texts has it; none
+	// where that cannot be read.
+	@NonNull
+	private static Map<String, String> libraries(
+			@NonNull OpenProject.FolderTexts texts, @NonNull ProjectPath copy) {
+		ProjectPath manifest = LibraryUpdate.manifestOf(copy);
+		if (manifest == null) {
+			return Map.of();
+		}
+		Text open = texts.texts().get(manifest);
+		String text = open != null ? open.toString() : null;
+		if (text == null && texts.files().read(manifest)
+				instanceof ProjectFiles.Content content) {
+			text = SourceText.decode(content.bytes());
+		}
+		if (text != null) {
+			try {
+				return LibraryAdding.libraries(text, manifest);
+			} catch (LibraryAdding.Refused e) {
+				// It is told as what it is, where it is read for the update.
+			}
+		}
+		return Map.of();
 	}
 
 	private interface Marking {
@@ -710,7 +746,9 @@ final class UpdatingLibrary {
 		LibraryUpdate.Applied[] applied = {null};
 		LibraryUpdate.Side[] side = {null};
 		boolean[] half = {false};
+		Map<String, String> was = new HashMap<>();
 		host.change(key, store -> {
+			was.putAll(libraries(texts, compared.copy()));
 			try {
 				side[0] = compared.again(shown, compared(store, texts,
 						compared.copy(), compared.library(), source,
@@ -748,7 +786,7 @@ final class UpdatingLibrary {
 			// The new files show in the editor; Undo there leads back to
 			// what was not saved.
 			reload(project, new ArrayList<>(done.unsaved().keySet()), side[0],
-					() -> named(key, project, compared, names, done));
+					() -> named(key, project, compared, names, was, done));
 		});
 	}
 
@@ -771,32 +809,40 @@ final class UpdatingLibrary {
 	private void named(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryUpdate.Compared compared,
 			@NonNull Map<String, String> names,
+			@NonNull Map<String, String> was,
 			@NonNull LibraryUpdate.Applied applied) {
 		if (names.isEmpty()) {
-			told(key, project, compared, applied, null, null);
+			told(key, project, compared, applied, null, null, null);
 			return;
 		}
 		// The library runs without its line, so a manifest that cannot be
 		// read now undoes nothing.
 		ProjectPath manifest = compared.manifest();
-		AddingLibrary.name(project, manifest, names, null, (named, why) ->
-				saved(key, project, named != null &&
+		AddingLibrary.name(project, manifest, names, was, null,
+				(named, why) -> saved(key, project, named != null &&
 								compared.published() != null ? manifest : null,
 						store -> LibraryUpdate.named(store, compared.copy()),
 						() -> told(key, project, compared, applied, manifest,
-								named)));
+								named, why)));
 	}
 
 	private void told(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryUpdate.Compared compared,
 			@NonNull LibraryUpdate.Applied applied,
-			@Nullable ProjectPath manifest, @Nullable AddingLibrary.Named named) {
+			@Nullable ProjectPath manifest, @Nullable AddingLibrary.Named named,
+			@Nullable Said why) {
 		host.changed(key);
 		String published = compared.published();
-		host.tell(published != null ? R.string.library_is_version
-				: R.string.library_updated, undo(key, applied, manifest,
-				named), compared.copy().getFileName(),
-				LibraryAdding.version(published));
+		Runnable undo = undo(key, applied, manifest, named);
+		String name = compared.copy().getFileName();
+		if (why != null) {
+			// The files are there, the manifest's lines are not.
+			host.tell(R.string.library_half, undo, name, why);
+		} else {
+			host.tell(published != null ? R.string.library_is_version
+					: R.string.library_updated, undo, name,
+					LibraryAdding.version(published));
+		}
 		host.release(project);
 	}
 

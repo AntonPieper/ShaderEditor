@@ -244,6 +244,26 @@ public class UpdatingLibraryTest {
 		return disk.project.document(path);
 	}
 
+	// Another window edits the manifest while the files are written.
+	@Test
+	public void aManifestChangedDuringAnUpdateKeepsItsLine() throws Exception {
+		disk.write("glow/glow.glsl", "#include <noise/noise.glsl>\n" + NEW);
+		disk.write("glow/shader-project.json",
+				"{\"libraries\": {\"noise\": \"../noise\"}}\n");
+		new File(root, "glow/lib/noise").mkdirs();
+		disk.write("glow/lib/noise/noise.glsl", "float n;\n");
+		Document names = load(manifest);
+		compare();
+		chosen.apply(compared.take(), false);
+		disk.settle();
+		names.replace(0, names.text().length(), Text.of("{\"libraries\": " +
+				"{\"glow\": \"../glow\", \"noise\": \"zoe/noise@9\"}}\n"));
+		run();
+		assertTrue(told.toString(), told.contains("half glow"));
+		assertTrue(names.text().toString(),
+				names.text().toString().contains("zoe/noise@9"));
+	}
+
 	@Test
 	public void theOpenFileShowsTheNewTextAndUndoTheOld() throws Exception {
 		Document document = load(file);

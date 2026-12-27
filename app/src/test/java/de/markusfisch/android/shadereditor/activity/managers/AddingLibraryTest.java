@@ -190,6 +190,23 @@ public class AddingLibraryTest {
 		document.replace(end, end, Text.of("x"));
 	}
 
+	// Another app named something else meanwhile: not written over.
+	@Test
+	public void aManifestChangedMeanwhileIsNotWrittenOver()
+			throws IOException {
+		meanwhile = () -> {
+			meanwhile = () -> {
+			};
+			disk.write("shader-project.json",
+					"{\"libraries\": {\"noise\": \"zoe/noise@9\"}}\n");
+		};
+		add();
+		run();
+		assertTrue(told.toString(), told.contains("cannot add noise"));
+		assertTrue(disk.stored("shader-project.json").contains("zoe/noise@9"));
+		assertFalse(copied());
+	}
+
 	@Test
 	public void theLineGoesInAndOneUndoTakesAllBack() {
 		add();

@@ -136,12 +136,7 @@ public final class LibraryAdding {
 
 		// What the manifest says of the folder, or null.
 		String entry(String folder) {
-			for (Map.Entry<String, String> entry : named.entrySet()) {
-				if (entry.getKey().equalsIgnoreCase(folder)) {
-					return entry.getValue();
-				}
-			}
-			return null;
+			return LibraryAdding.entry(named, folder);
 		}
 	}
 
@@ -160,7 +155,7 @@ public final class LibraryAdding {
 	 */
 	public record Added(boolean copied, List<String> includes, List<Owed> owed,
 			ProjectPath manifest, Map<String, String> names,
-			Library.Copy copy, Map<ProjectPath, byte[]> written) {
+			Map<String, String> was, Library.Copy copy, Map<ProjectPath, byte[]> written) {
 		public boolean wrote(ProjectPath path) {
 			return written.containsKey(path);
 		}
@@ -528,7 +523,7 @@ public final class LibraryAdding {
 			}
 		}
 		if (written.isEmpty() && entries.isEmpty()) {
-			return new Added(false, includes, owed, at, Map.of(),
+			return new Added(false, includes, owed, at, Map.of(), Map.of(),
 					new Library.Copy(files, Map.of()), Map.of());
 		}
 		if (!files.offers(at.getFolder().isEmpty() ? null
@@ -542,7 +537,8 @@ public final class LibraryAdding {
 		}
 		boolean copied = !copies.isEmpty();
 		if (into.manifest() != null) {
-			return new Added(copied, includes, owed, at, entries, made, written);
+			return new Added(copied, includes, owed, at, entries, into.named(),
+					made, written);
 		}
 		if (!marked || !entries.isEmpty()) {
 			byte[] bytes = named(marked ? "{}\n" : "{\"entry\": " +
@@ -555,7 +551,8 @@ public final class LibraryAdding {
 			made.wrote(at);
 			written.put(at, bytes);
 		}
-		return new Added(copied, includes, owed, at, Map.of(), made, written);
+		return new Added(copied, includes, owed, at, Map.of(), Map.of(), made,
+				written);
 	}
 
 	/**
@@ -787,6 +784,40 @@ public final class LibraryAdding {
 					entry.getValue());
 		}
 		return manifest;
+	}
+
+	/** What the manifest at, which is manifest now, says of the libraries. */
+	public static Map<String, String> libraries(String manifest,
+			ProjectPath at) throws Refused {
+		return parse(manifest, at).libraries();
+	}
+
+	/**
+	 * Whether manifest says something else of one of entries than it did
+	 * when they were planned, which was is, or than they will: somebody
+	 * changed that line meanwhile.
+	 */
+	public static boolean saysElse(String manifest, ProjectPath at,
+			Map<String, String> entries, Map<String, String> was)
+			throws Refused {
+		Map<String, String> now = libraries(manifest, at);
+		for (Map.Entry<String, String> entry : entries.entrySet()) {
+			String says = entry(now, entry.getKey());
+			if (!entry.getValue().equals(says) &&
+					!Objects.equals(entry(was, entry.getKey()), says)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String entry(Map<String, String> named, String folder) {
+		for (Map.Entry<String, String> entry : named.entrySet()) {
+			if (entry.getKey().equalsIgnoreCase(folder)) {
+				return entry.getValue();
+			}
+		}
+		return null;
 	}
 
 	// The library and those it needs, itself first, each with what is
