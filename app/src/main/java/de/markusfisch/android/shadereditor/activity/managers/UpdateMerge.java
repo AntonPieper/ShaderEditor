@@ -155,7 +155,7 @@ final class UpdateMerge implements FileMerge {
 							}
 							return new ProjectStore.Done(null);
 						}, change -> {
-							if (path.equals(deciding.path())) {
+							if (of.equals(key) && path.equals(deciding.path())) {
 								project.tryUpdate(found[0]);
 								host.picture();
 								// What runs may read the same files as before.
@@ -200,9 +200,8 @@ final class UpdateMerge implements FileMerge {
 			}
 			shown = found[0];
 			deciding.show(shown != null ? this : null);
-			if (shown != null) {
-				picture();
-			}
+			// Also where none waits any more, as another window ended it.
+			picture();
 			if (then != null && shown != null) {
 				then.run();
 			}

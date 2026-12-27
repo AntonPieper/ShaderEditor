@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -60,6 +61,12 @@ public class KeepTest extends StateFixture {
 		private List<KeptStore.Picture> past = List.of();
 		private final Map<Integer, byte[]> steps = new LinkedHashMap<>();
 		private int stepsSaved;
+		private boolean readOnly;
+
+		@Override
+		public boolean isReadOnly() {
+			return readOnly;
+		}
 
 		@Override
 		public synchronized List<KeptStore.Picture> earlier() {
@@ -154,6 +161,27 @@ public class KeepTest extends StateFixture {
 	private int keptAside;
 	private int restarts;
 	private int held;
+
+	// Such as while an update of a library is decided: a Restart starts it
+	// anew, its Undo has the painting again, and the storage hears of neither.
+	@Test
+	public void aRestartOfWhatIsOnlyReadLeavesTheStorage() throws Exception {
+		storage.stored = Map.of("a", new KeptStore.Value("x", 1));
+		storage.bytes.put(storage.stored.get("a"), new byte[]{7});
+		var stored = storage.stored;
+		storage.readOnly = true;
+		var keep = new Keep(storage);
+		keep.load(List.of("a"));
+		assertArrayEquals(new byte[]{7}, keep.get("a"));
+		assertTrue(keep.restart(false));
+		keep.settle();
+		assertNull(keep.get("a"));
+		assertSame(stored, storage.stored);
+		assertTrue(keep.undo());
+		assertArrayEquals(new byte[]{7}, keep.get("a"));
+		assertSame(stored, storage.stored);
+		assertEquals(0, storage.writes);
+	}
 
 	// Gone back to, a picture keeps its time: the row is by that, not by
 	// the order they were put aside in, and the one left is before all.

@@ -467,7 +467,9 @@ public final class ProjectFileManager {
 			editor.navigateTo(line, column);
 			return;
 		}
-		open(key, path, shown.isSingle(), false, null);
+		// What is shown stays where that cannot be opened, as a file that comes
+		// only with an update of its library.
+		open(key, path, shown.isSingle(), false, 1f, null, null);
 		this.line = line;
 		this.column = column;
 		landing = true;
@@ -771,9 +773,9 @@ public final class ProjectFileManager {
 			// What was read of an update is let go with its text.
 			project.tryUpdate(null);
 		}
-		setPicture(builtEntry == null ? null
-				: project.tries(at) ? holds.trying(project, builtEntry)
-				: holds.picture(project, builtEntry));
+		if (!project.tries(at)) {
+			showPictureOf(project, false);
+		}
 		listener.onBuilds();
 		// The file tapped may be what runs next.
 		if (deciding == null) {
@@ -786,6 +788,8 @@ public final class ProjectFileManager {
 			}
 			build = prepared;
 			stale = false;
+			// Whether the update changes what runs is known only now.
+			showPictureOf(project, prepared.isTried());
 			chosen(project, prepared.preparation(), made -> {
 				// Another file of the project may show meanwhile.
 				if (build == prepared && file != null &&
@@ -794,6 +798,17 @@ public final class ProjectFileManager {
 				}
 			});
 		});
+	}
+
+	private void showPictureOf(@NonNull OpenProject project,
+			boolean tried) {
+		ProjectPath entry = project.running();
+		setPicture(entry == null ? null
+				: tried ? holds.trying(project, entry)
+				: holds.picture(project, entry));
+		if (!tried) {
+			holds.tried();
+		}
 	}
 
 	// A build with what somebody chose for its controls.

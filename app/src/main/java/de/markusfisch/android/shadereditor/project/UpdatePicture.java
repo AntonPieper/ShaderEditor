@@ -63,6 +63,17 @@ public final class UpdatePicture {
 		return copy;
 	}
 
+	/** Whether one of read, by a build over this, is other than without. */
+	boolean changes(List<SourceAssembly.Dependency> read) {
+		for (SourceAssembly.Dependency one : read) {
+			if (written.containsKey(one.path()) ||
+					texts.containsKey(one.path())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** files, the editor's, with the library as Update would leave it. */
 	ProjectFiles over(ProjectFiles files) {
 		return new ProjectFiles() {

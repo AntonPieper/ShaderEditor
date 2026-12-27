@@ -323,13 +323,17 @@ public final class ProjectHolds {
 	private Picture trying;
 
 	@NonNull
-	public Picture trying(@NonNull OpenProject project,
-			@NonNull ProjectPath path) {
+	Picture trying(@NonNull OpenProject project, @NonNull ProjectPath path) {
 		if (trying == null || !trying.project.equals(project.id()) ||
 				!trying.path.equals(path)) {
 			trying = new Picture(shared.projects, project.id(), path, false);
 		}
 		return trying;
+	}
+
+	// The next one reads again what is kept.
+	void tried() {
+		trying = null;
 	}
 
 	// Unless its file was deleted.
