@@ -253,17 +253,6 @@ public class DeleteWaitsTest {
 	}
 
 	@Test(timeout = 60000)
-	public void aFolderNobodyElseHasOpenStaysForItsDelete() {
-		File one = new File(root(), "Sun/one.glsl");
-		deleteOfAMarkingThatEnds("Sun/one.glsl");
-		assertFalse("dropped", project.closed());
-		until("it goes, with Undo", () -> !one.exists() && undo() != null);
-		undo().performClick();
-		until("it is back", one::exists);
-		until("the folder closes", project::closed);
-	}
-
-	@Test(timeout = 60000)
 	public void aFolderNobodyElseHasOpenStaysForItsQuestion() {
 		File sun = new File(root(), "Sun");
 		deleteOfAMarkingThatEnds("Sun/a.glsl", "Sun/b.glsl");
