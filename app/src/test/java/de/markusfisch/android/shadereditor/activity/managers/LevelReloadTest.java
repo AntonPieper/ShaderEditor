@@ -119,7 +119,6 @@ public class LevelReloadTest extends DrawerOnScreen {
 		menu.performItemClick(null, at, at);
 	}
 
-	// Open has no button on the page: its entries stand here, together.
 	// TalkBack goes to the code by itself, which has the input focus.
 	@Test
 	public void aMenuClosedWithoutAChoiceHasAScreenReaderAtItsButton()
@@ -143,6 +142,7 @@ public class LevelReloadTest extends DrawerOnScreen {
 				.isAccessibilityFocused());
 	}
 
+	// Open has no button on the page: its entries stand here, together.
 	@Test
 	public void opensWhatLiesElsewhere() throws IOException {
 		gitFolder();

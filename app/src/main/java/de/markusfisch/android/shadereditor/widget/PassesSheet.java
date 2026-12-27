@@ -2681,8 +2681,6 @@ public final class PassesSheet {
 			int chosen = item.getItemId();
 			if (chosen == scales.size()) {
 				MenuFocus.keep();
-			}
-			if (chosen == scales.size()) {
 				typeSize(line);
 			} else if (chosen != was) {
 				resize(row.file(),

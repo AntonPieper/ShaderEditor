@@ -193,7 +193,10 @@ final class DrawerGit implements GitDrawer {
 			item.setIcon(icon);
 		}
 		item.setOnMenuItemClickListener(chosen -> {
-			MenuFocus.keep();
+			// Those two open nothing: a bar says how it goes.
+			if (title != R.string.git_push && title != R.string.git_pull) {
+				MenuFocus.keep();
+			}
 			action.run();
 			return true;
 		});
