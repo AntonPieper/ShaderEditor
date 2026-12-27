@@ -1598,14 +1598,14 @@
 	<string name="said_holds_no_files">в нём нет файлов</string>
 	<string name="said_holds_more_files">в нём больше %1$s файлов</string>
 	<string name="said_holds_more_bytes">его содержимое занимает больше %1$s</string>
-	<string name="said_name_twice">%1$s встречается в нём дважды</string>
+	<string name="said_name_twice">%1$s встречается в ZIP-файле дважды</string>
 	<string name="said_name_file_and_folder">%1$s — одновременно файл и папка</string>
 	<string name="said_name_path_too_long">%1$s длиннее, чем может быть путь</string>
 	<string name="said_name_outside">%1$s — не имя внутри библиотеки</string>
 	<string name="said_name_bad_character">%1$s: в имени есть символ, недопустимый в папке</string>
 	<string name="said_name_too_long">%1$s длиннее, чем может быть имя</string>
 	<string name="said_names_by_case">%1$s и %2$s различаются только регистром букв, а телефон их не различает</string>
-	<string name="said_folder_names_too_long">имена его папок слишком длинные</string>
+	<string name="said_folder_names_too_long">имена папок слишком длинные</string>
 	<string name="said_made_newer">ZIP-файл создан более новой версией ShaderEditor (формат %1$s), обновите приложение</string>
 	<string name="said_library_empty">библиотека пуста</string>
 	<string name="said_no_room_for_more">%1$s, а на этом телефоне больше нет места</string>
@@ -1626,7 +1626,7 @@
 	<string name="said_toy_too_many_buffers">буферов больше, чем букв</string>
 	<string name="said_toy_same_buffer">два прохода пишут в Buffer %1$s</string>
 	<string name="said_toy_no_image">в шейдере нет прохода Image</string>
-	<string name="said_toy_several">В тексте %1$s шейдеров; импортирован первый.</string>
+	<string name="said_toy_several">Шейдеров в тексте: %1$s; импортирован первый.</string>
 	<string name="said_toy_no_channel">У %1$s есть вход без канала от 0 до 3, он пропущен.</string>
 	<string name="said_toy_cubemap_tab">Вкладка %1$s рисует кубическую карту, приложение этого не умеет. Код сохранён в %2$s и не выполняется.</string>
 	<string name="said_toy_volume_tab">Вкладка %1$s рисует объёмную текстуру, приложение этого не умеет. Код сохранён в %2$s и не выполняется.</string>

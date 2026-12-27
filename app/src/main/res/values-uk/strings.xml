@@ -1598,14 +1598,14 @@
 	<string name="said_holds_no_files">у ньому немає файлів</string>
 	<string name="said_holds_more_files">у ньому понад %1$s файлів</string>
 	<string name="said_holds_more_bytes">його вміст займає понад %1$s</string>
-	<string name="said_name_twice">%1$s трапляється в ньому двічі</string>
+	<string name="said_name_twice">%1$s трапляється в ZIP-файлі двічі</string>
 	<string name="said_name_file_and_folder">%1$s — водночас файл і папка</string>
 	<string name="said_name_path_too_long">%1$s довший, ніж може бути шлях</string>
 	<string name="said_name_outside">%1$s — не назва всередині бібліотеки</string>
 	<string name="said_name_bad_character">%1$s: у назві є символ, неприпустимий у папці</string>
 	<string name="said_name_too_long">%1$s довший, ніж може бути назва</string>
 	<string name="said_names_by_case">%1$s і %2$s відрізняються лише регістром літер, а телефон їх не розрізняє</string>
-	<string name="said_folder_names_too_long">назви його папок задовгі</string>
+	<string name="said_folder_names_too_long">назви папок задовгі</string>
 	<string name="said_made_newer">ZIP-файл створено новішою версією ShaderEditor (формат %1$s), оновіть застосунок</string>
 	<string name="said_library_empty">бібліотека порожня</string>
 	<string name="said_no_room_for_more">%1$s, а на цьому телефоні більше немає місця</string>
@@ -1626,7 +1626,7 @@
 	<string name="said_toy_too_many_buffers">буферів більше, ніж літер</string>
 	<string name="said_toy_same_buffer">два проходи пишуть у Buffer %1$s</string>
 	<string name="said_toy_no_image">у шейдері немає проходу Image</string>
-	<string name="said_toy_several">У тексті %1$s шейдерів; імпортовано перший.</string>
+	<string name="said_toy_several">Шейдерів у тексті: %1$s; імпортовано перший.</string>
 	<string name="said_toy_no_channel">У %1$s є вхід без каналу від 0 до 3, його пропущено.</string>
 	<string name="said_toy_cubemap_tab">Вкладка %1$s малює кубічну карту, застосунок цього не вміє. Код збережено в %2$s і не виконується.</string>
 	<string name="said_toy_volume_tab">Вкладка %1$s малює об’ємну текстуру, застосунок цього не вміє. Код збережено в %2$s і не виконується.</string>
