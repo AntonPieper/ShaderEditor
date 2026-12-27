@@ -66,6 +66,8 @@ final class PullMessage {
 		final AtomicBoolean cancelled = new AtomicBoolean();
 		// The files are being changed: there is no Cancel any more.
 		boolean merging;
+		// What it changed was looked at; only the message may be left.
+		boolean looked;
 		Login given;
 		// The key was chosen instead of https, and is not yet kept.
 		boolean key;
@@ -163,10 +165,20 @@ final class PullMessage {
 		start(repository, task, null, false, null);
 	}
 
-	// given signs in over https; with key, the key does from now on.
 	private void start(String repository, Task task, Login given,
 			boolean key, String first) {
+		start(repository, task, given, key, first, true);
+	}
+
+	// given signs in over https; with key, the key does from now on. asked:
+	// the user did, else it goes on from what ran before.
+	private void start(String repository, Task task, Login given,
+			boolean key, String first, boolean asked) {
 		if (pulling != null && pulling.runs()) {
+			// One at a time: say which, also where its bar was replaced.
+			if (bar == null || !bar.isShownOrQueued()) {
+				show(true);
+			}
 			return;
 		}
 		Pulling pull = new Pulling(repository, task);
@@ -174,7 +186,7 @@ final class PullMessage {
 		pull.key = key;
 		pull.first = first;
 		pulling = pull;
-		show();
+		show(asked);
 		File folder = new File(git.library, repository);
 		Repo.Progress progress = new Repo.Progress() {
 			@Override
@@ -287,7 +299,14 @@ final class PullMessage {
 	}
 
 	void show() {
+		show(false);
+	}
+
+	// What comes by itself takes no other message's place; asked, the user
+	// just did something.
+	private void show(boolean asked) {
 		Pulling pull = pulling;
+		boolean another = !asked && Message.holdsAnother(bar);
 		if (bar != null) {
 			Message.dismiss(bar);
 			bar = null;
@@ -295,8 +314,11 @@ final class PullMessage {
 		if (pull == null) {
 			return;
 		}
-		Message.letGo();
 		if (pull.runs()) {
+			if (another) {
+				return;
+			}
+			Message.letGo();
 			bar = Message.make(git.activity, git.activity.getString(
 					pull.push ? R.string.git_pushing : R.string.git_pulling,
 					pull.name()),
@@ -310,27 +332,51 @@ final class PullMessage {
 			Message.hold(bar);
 			return;
 		}
-		// Told once, by the screen there is, which may have come since.
-		pulling = null;
-		if (pull.task == Task.FETCH) {
-			git.branches.refresh();
-			if (pull.failure == null) {
+		if (!pull.looked) {
+			pull.looked = true;
+			if (pull.task == Task.FETCH) {
+				git.branches.refresh();
+			}
+			// A merge that failed half way changed files too. The picture
+			// is built again: it may only read one of them.
+			if (pull.merging) {
+				git.lookAgain(() -> {
+					if (DrawerGit.screen != null) {
+						DrawerGit.screen.host.buildAgain();
+					}
+				});
+			}
+			Repo.Pulled pulled = pull.pulled;
+			if (pulled != null && pulled.open()) {
+				pulling = null;
+				git.merge.start(pull.path, true);
+				return;
+			} else if (pulled != null && pulled.changed().isEmpty() &&
+					pull.task == Task.PULL_AND_PUSH) {
+				pulling = null;
+				start(pull.path, pulled.merged() ? Task.MERGED : Task.PUSH,
+						null, false, null, false);
 				return;
 			}
 		}
-		// A merge that failed half way changed files too.
-		if (pull.merging) {
-			git.lookAgain(null);
+		if (pull.task == Task.FETCH && pull.failure == null) {
+			pulling = null;
+			return;
 		}
+		if (another) {
+			// Another action's Undo goes first.
+			Message.whenFree(() -> {
+				PullMessage on = shownBy();
+				if (on != null && pulling == pull) {
+					on.show();
+				}
+			});
+			return;
+		}
+		// Told once, by the screen there is, which may have come since.
+		pulling = null;
+		Message.letGo();
 		Repo.Pulled pulled = pull.pulled;
-		if (pulled != null && pulled.open()) {
-			git.merge.start(pull.path, true);
-			return;
-		} else if (pulled != null && pulled.changed().isEmpty() &&
-				pull.task == Task.PULL_AND_PUSH) {
-			start(pull.path, pulled.merged() ? Task.MERGED : Task.PUSH);
-			return;
-		}
 		Snackbar told = Message.make(git.activity, outcome(pull),
 				Snackbar.LENGTH_LONG);
 		Repo.Problem problem = pull.failure != null

@@ -2218,8 +2218,11 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void onReadOtherwise() {
-						// As after an edit.
-						onEditPaused("");
+						// As after an edit, of a file: any other shader
+						// takes its text from here.
+						if (open instanceof ProjectFile) {
+							onEditPaused("");
+						}
 					}
 
 					@Override

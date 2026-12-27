@@ -445,6 +445,16 @@ final class FolderSource {
 		}
 		put(path, reading.again());
 		handler.post(() -> read(path));
+		// A folder above has a row for a main shader in here, which may be
+		// gone.
+		String in = path.isEmpty() ? "" : path + "/";
+		for (String above : new ArrayList<>(readings.keySet())) {
+			String main = mains.get(above);
+			if (!above.equals(path) && main != null && main.startsWith(in)) {
+				put(above, readings.get(above).again());
+				handler.post(() -> read(above));
+			}
+		}
 	}
 
 	/**
