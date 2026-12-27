@@ -681,6 +681,8 @@ public class TuningBar extends LinearLayout {
 		typing = false;
 		showParts();
 		show();
+		// Before it shows: Android says it as the pane appears.
+		namePane(place.literalWithSign());
 		// Fades in and rises 16 dp, emphasized decelerate, 200 ms.
 		setVisibility(VISIBLE);
 		animate().cancel();
@@ -697,8 +699,13 @@ public class TuningBar extends LinearLayout {
 			post(this::focusRuler);
 		}
 		ruler.requestFocus();
-		announceForAccessibility(getContext().getString(
-				R.string.a11y_tuning_open, place.literalWithSign()));
+	}
+
+	// What a screen reader says when the bar appears or turns to another
+	// number. An announcement was cut off by its focus, which moves here.
+	private void namePane(@NonNull String number) {
+		ViewCompat.setAccessibilityPaneTitle(this,
+				getContext().getString(R.string.a11y_tuning_open, number));
 	}
 
 	// A screen reader's focus was on the code the bar replaces. A service
@@ -744,8 +751,7 @@ public class TuningBar extends LinearLayout {
 		showParts();
 		show();
 		if (announce) {
-			announceForAccessibility(getContext().getString(
-					R.string.a11y_tuning_open, shownValue(tuned)));
+			namePane(shownValue(tuned));
 		}
 		host.retargeted(number);
 	}

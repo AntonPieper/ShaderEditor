@@ -595,6 +595,20 @@ public class TypingRowTest {
 		}
 	}
 
+	// The panel appears and takes a screen reader's focus, which cut off a
+	// spoken announcement: its pane title is what Android says then.
+	@Test
+	public void theTuningBarNamesItselfForAScreenReader() throws Exception {
+		start();
+		signsOff();
+		State.NUMBER.go(this);
+		tapAt(middle(R.id.tune));
+		CharSequence title = androidx.core.view.ViewCompat
+				.getAccessibilityPaneTitle(view(R.id.tuning_bar));
+		assertTrue(String.valueOf(title),
+				String.valueOf(title).startsWith("Tuning "));
+	}
+
 	@Test
 	public void aMessageLeavesTheTuningBarFree() throws Exception {
 		messageAboveTuning();
