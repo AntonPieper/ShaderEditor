@@ -31,6 +31,14 @@ final class LibraryThreeWay {
 	 * was to write, of so many bytes, and of what was there before.
 	 */
 	record Made(String result, int length, String before) {
+		/**
+		 * Whether is, of that hash, was written in part: not every storage
+		 * writes a file as a whole.
+		 */
+		boolean isPart(byte[] is, String hash) {
+			return is.length < length && !hash.equals(result) &&
+					!hash.equals(before);
+		}
 	}
 
 	private LibraryThreeWay() {
@@ -67,9 +75,7 @@ final class LibraryThreeWay {
 					plan.told.put(file, LibraryUpdate.State.KEPT);
 				}
 			} else if (done != null && is != null &&
-					is.length < done.length() &&
-					!hash.equals(done.before())) {
-				// Not every storage writes a file as a whole.
+					done.isPart(is, hash)) {
 				result = comes;
 				if (comes == null || !LibraryUpdate.begins(comes, is) ||
 						!done.result().equals(BundledVersions.hash(file,

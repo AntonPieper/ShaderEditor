@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -151,9 +152,9 @@ public class LibraryUpdateCutTest {
 		void make() throws Exception;
 	}
 
-	// Cut off at each change, and then with only the manifest left to write,
-	// an update, and one that goes on after its Undo was cut off, comes to
-	// the end of one that is not.
+	// Cut off at each change, an update, and one that goes on after its Undo
+	// was cut off, comes to the end of one that is not; also where that is
+	// cut off at each change, too.
 	private void cutAnywhere(String name, int version, Change change)
 			throws Exception {
 		open(name, version);
@@ -165,31 +166,43 @@ public class LibraryUpdateCutTest {
 		for (boolean undo : new boolean[]{false, true}) {
 			boolean killed = true;
 			for (int n = 0; killed; ++n) {
-				open(name, version);
-				change.make();
-				try {
-					LibraryUpdate.Applied applied = LibraryUpdate.apply(
-							undo ? files() : dying(n), take(), false);
-					if (undo) {
-						manifest(BundledVersions.version(name));
-						LibraryUpdate.named(files(), copy());
-						assertNull(applied.takeBack(dying(n)));
-					}
-					killed = false;
-				} catch (Killed e) {
-					// Again, and that is cut off, too.
+				boolean again = true;
+				for (int m = 0; again && killed; ++m) {
+					open(name, version);
+					change.make();
+					killed = cut(undo, n);
+					String at = name + " undo " + undo + " after " + n + ", " +
+							m;
 					try {
-						LibraryUpdate.apply(dying(3), take(), false);
-					} catch (Killed again) {
-						// As it was.
+						LibraryUpdate.apply(dying(m), take(), false);
+						again = false;
+					} catch (Killed e) {
+						// Once more.
 					}
+					LibraryUpdate.Compared compared = compare(texts());
+					LibraryUpdate.Side take = compared.take();
+					assertEquals(at, Set.of(), take.lost() != null
+							? take.lost() : compared.yours());
+					LibraryUpdate.apply(files(), take, false);
+					assertEquals(at, end, all());
 				}
-				String at = name + " undo " + undo + " after " + n;
-				LibraryUpdate.Side take = take();
-				assertEquals(at, Set.of(), take.lost());
-				LibraryUpdate.apply(files(), take, false);
-				assertEquals(at, end, all());
 			}
+		}
+	}
+
+	// Whether the update, or its Undo, was killed after n changes.
+	private boolean cut(boolean undo, int n) throws Exception {
+		try {
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(
+					undo ? files() : dying(n), take(), false);
+			if (undo) {
+				manifest(BundledVersions.version(name));
+				LibraryUpdate.named(files(), copy());
+				assertNull(applied.takeBack(dying(n)));
+			}
+			return false;
+		} catch (Killed e) {
+			return true;
 		}
 	}
 
@@ -243,6 +256,19 @@ public class LibraryUpdateCutTest {
 		cutIn(copy() + "/dragging.glsl", end.get("drag/dragging.glsl"));
 		take = take();
 		assertEquals(Set.of("dragging.glsl"), take.lost());
+		// The next one is cut off before it comes to that file.
+		try {
+			LibraryUpdate.apply(dying(1), take, false);
+			fail("not killed");
+		} catch (Killed e) {
+			LibraryUpdate.apply(files(), take(), false);
+			assertEquals(now("drag/dragging.glsl"),
+					all().get("drag/dragging.glsl"));
+		}
+	}
+
+	private static String now(String file) throws IOException {
+		return read(new File(assets(), "libraries/" + file));
 	}
 
 	@Test
@@ -263,22 +289,14 @@ public class LibraryUpdateCutTest {
 	@Test
 	public void anEmptyCopyThatWasCutOffStillTakesAll() throws Exception {
 		for (int version = 1; version <= 2; ++version) {
-			boolean killed = true;
-			for (int n = 0; killed; ++n) {
-				open("drag", 2);
-				Map<String, String> end = all();
-				manifest(version);
-				for (String file : end.keySet()) {
+			int is = version;
+			cutAnywhere("drag", version, () -> {
+				for (String file : all().keySet()) {
 					assertTrue(new File(root, "Sunset/lib/" + file).delete());
 				}
-				try {
-					LibraryUpdate.apply(dying(n), take(), false);
-					killed = false;
-				} catch (Killed e) {
-					LibraryUpdate.apply(files(), take(), false);
-				}
-				assertEquals("after " + n, end, all());
-			}
+				manifest(is);
+			});
+			assertEquals(5, all().size());
 		}
 	}
 
