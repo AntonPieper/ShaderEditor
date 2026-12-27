@@ -9,6 +9,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.util.Supplier;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -25,6 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
@@ -52,13 +55,40 @@ public final class ShaderStates {
 	// The longest side of a tile that came from elsewhere, in pixels.
 	private static final int LARGEST_TILE = 1024;
 
-	/** What a turn keeps: the Undo of the last deletion, and who tells it. */
+	/**
+	 * What a turn keeps: the Undo of the last deletion, who tells it, and the
+	 * way back it closed or cut off.
+	 */
 	public static final class Model extends ViewModel {
 		@Nullable
 		private Gone gone;
 		private boolean told = true;
 		@Nullable
 		private ShaderStates screen;
+		@Nullable
+		private Sought sought;
+	}
+
+	// The way back that is to stand again: of which shader, with the texts it
+	// had, and at which time, null for now.
+	private record Sought(@NonNull String project,
+			@NonNull ProjectPath running,
+			@NonNull Map<ProjectPath, Text> texts,
+			@Nullable GoBackSheet.Time time) {
+		// Whether file still runs that shader, none of it edited.
+		boolean isOf(@Nullable ProjectFile file) {
+			if (file == null || !project.equals(file.getProject().id()) ||
+					!running.equals(file.getProject().running())) {
+				return false;
+			}
+			for (var text : texts.entrySet()) {
+				var document = file.getProject().document(text.getKey());
+				if (document != null && document.text() != text.getValue()) {
+					return false;
+				}
+			}
+			return true;
+		}
 	}
 
 	private record Gone(@NonNull Keep keep, @NonNull Keep.Deleted deleted,
@@ -86,6 +116,8 @@ public final class ShaderStates {
 	private int count;
 	// Which look the count is of.
 	private int looks;
+	// Whether the way back is being read for its sheet.
+	private boolean opening;
 	private volatile boolean destroyed;
 
 	/** What else a change of the state concerns. */
@@ -122,6 +154,38 @@ public final class ShaderStates {
 		model = new ViewModelProvider(activity).get(Model.class);
 		model.screen = this;
 		main.post(this::tell);
+		activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
+			@Override
+			public void onPause(@NonNull LifecycleOwner owner) {
+				if (!activity.isChangingConfigurations()) {
+					model.sought = null;
+				} else if (opening && model.sought == null) {
+					model.sought = sought(null);
+				}
+			}
+		});
+	}
+
+	@Nullable
+	private Sought sought(@Nullable GoBackSheet.Time time) {
+		ProjectFile file = open.get();
+		OpenProject project = file != null ? file.getProject() : null;
+		return project == null || project.running() == null ? null
+				: new Sought(project.id(), project.running(),
+						project.texts(), time);
+	}
+
+	/** A picture was drawn: a way back that a turn closed stands again. */
+	void drawn() {
+		Sought sought = model.sought;
+		if (sought == null || opening) {
+			return;
+		}
+		if (sought.isOf(open.get())) {
+			showGoBack(sought);
+		} else {
+			model.sought = null;
+		}
 	}
 
 	void destroy() {
@@ -201,6 +265,11 @@ public final class ShaderStates {
 
 	/** Shows the way back of what runs. */
 	void showGoBack() {
+		showGoBack((Sought) null);
+	}
+
+	// again: the way back to stand again, which says nothing if it cannot.
+	private void showGoBack(@Nullable Sought again) {
 		ProjectFile file = open.get();
 		if (destroyed || file == null ||
 				file.getProject().running() == null) {
@@ -212,20 +281,30 @@ public final class ShaderStates {
 			return;
 		}
 		view.setHeld(true);
+		opening = true;
 		Keep.Way[] way = {null};
 		view.onKept(shader.keep, () -> way[0] = shader.keep.way(), problem -> {
-			if (problem != null || destroyed || another(shader.keep)) {
+			// The screen made again asks anew.
+			if (destroyed) {
 				view.setHeld(false);
-				if (problem != null) {
+				return;
+			}
+			opening = false;
+			model.sought = null;
+			if (problem != null || another(shader.keep) ||
+					again != null && way[0].isEmpty()) {
+				view.setHeld(false);
+				if (problem != null && again == null) {
 					failed();
 				}
 				return;
 			}
-			showGoBack(shader, way[0]);
+			showGoBack(shader, way[0], again != null ? again.time() : null);
 		});
 	}
 
-	private void showGoBack(@NonNull Shader shader, @NonNull Keep.Way way) {
+	private void showGoBack(@NonNull Shader shader, @NonNull Keep.Way way,
+			@Nullable GoBackSheet.Time wanted) {
 		var keep = shader.keep;
 		states.setAside(true);
 		GoBackSheet.show(activity, keep, way, new GoBackSheet.Picture() {
@@ -251,10 +330,15 @@ public final class ShaderStates {
 				states.setAside(false);
 				goBack(shader, () -> keep.goBackTo(way, place), said);
 			}
+
+			@Override
+			public void turned(@Nullable GoBackSheet.Time chosen) {
+				model.sought = sought(chosen);
+			}
 		}, () -> {
 			states.setAside(false);
 			view.setHeld(false);
-		});
+		}, wanted);
 	}
 
 	private void goBack(@NonNull Shader shader, @NonNull Work work,
