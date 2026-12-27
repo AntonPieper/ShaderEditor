@@ -433,7 +433,7 @@ public class FileTextsTest {
 		Opened opened = (Opened) open(MAIN, 6);
 
 		// Every step of it, and the state the text is found at.
-		assertEquals(List.of(new FileRecord.Replaced(1, state)),
+		assertEquals(List.of(new FileRecord.Replaced(1, state, -1)),
 				opened.replaced());
 		opened.document().undo();
 		assertEquals("mine", opened.text().toString());

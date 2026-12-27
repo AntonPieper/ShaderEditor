@@ -1640,6 +1640,15 @@ public final class OpenProject {
 		});
 	}
 
+	/**
+	 * What ends the marks of a merge with the stored text that is open in
+	 * the document of path, see {@link StoredMerge}, or null.
+	 */
+	public String openMerge(ProjectPath path) {
+		FileRecord record = records.get(path);
+		return record != null ? record.marks() : null;
+	}
+
 	/** Whether Git has a merge of path open, as last seen. */
 	public boolean isMerging(ProjectPath path) {
 		FileRecord record = records.get(path);
@@ -4123,6 +4132,7 @@ public final class OpenProject {
 		ProjectPath path = record.path;
 		boolean unsaved = record.edited();
 		Callback<FileTexts.Checked> adopt = checked -> {
+			record.merging = checked.merging();
 			if (records.get(path) != record) {
 				// Closed since.
 			} else if (checked.equal()) {
@@ -4132,7 +4142,6 @@ public final class OpenProject {
 					checked.text(), null, checked.revision(), -1, -1)) {
 				reread.add(path);
 			} else {
-				record.merging = checked.merging();
 				record.observe(request, checked.found(),
 						checked.revision());
 			}
@@ -4164,6 +4173,9 @@ public final class OpenProject {
 		boolean typed = document != null && document == asked &&
 				document.revision() == at && document.isModified();
 		if (typed) {
+			if (merge) {
+				flush(record, record.flushToMerge());
+			}
 			flush(record);
 		}
 		int held = typed ? record.holding() : -1;
@@ -4203,11 +4215,14 @@ public final class OpenProject {
 				record.observe(request, FileTexts.Found.CHANGED,
 						opened.revision());
 			}
-			if (!took && reloaded.aside() >= 0 &&
-					records.get(path) == record) {
-				// Not replaced after all: the journal is put back.
+			if (!took && records.get(path) == record &&
+					(reloaded.aside() >= 0 || merge && typed)) {
+				// Not replaced after all: the journal is put back, and what a merge
+				// had it hold is written anew.
 				record.putBack();
-				texts.putBack(path, reloaded.aside());
+				if (reloaded.aside() >= 0) {
+					texts.putBack(path, reloaded.aside());
+				}
 			}
 			end(record, request);
 			flush(record);
@@ -4358,7 +4373,14 @@ public final class OpenProject {
 		for (int number : record.unreachable()) {
 			texts.forget(record.path, number);
 		}
-		FileRecord.Flush flush = record.flush(fence);
+		flush(record, record.flush(fence));
+		// The history goes with the text, so undo survives the process
+		// being killed whenever the text does, also in front. After it:
+		// the text never waits for the history to be written.
+		keepHistory(record);
+	}
+
+	private void flush(FileRecord record, FileRecord.Flush flush) {
 		if (flush != null) {
 			texts.journal(record.path, flush, written -> {
 				record.acknowledge(flush, written);
@@ -4370,10 +4392,6 @@ public final class OpenProject {
 				changed();
 			});
 		}
-		// The history goes with the text, so undo survives the process
-		// being killed whenever the text does, also in front. After it:
-		// the text never waits for the history to be written.
-		keepHistory(record);
 	}
 
 	private void afterWorker(Runnable then) {

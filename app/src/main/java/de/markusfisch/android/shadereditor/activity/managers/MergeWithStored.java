@@ -9,7 +9,6 @@ import java.util.Collections;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
-import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ConflictWords;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.StoredMerge;
@@ -33,11 +32,6 @@ final class MergeWithStored implements FileMerge {
 	// or left. Null without a merge.
 	@Nullable
 	private String name;
-	// The text last looked at, and what was found.
-	@Nullable
-	private Text read;
-	@Nullable
-	private String open;
 
 	MergeWithStored(@NonNull Activity activity,
 			@NonNull ProjectFileManager.Listener listener) {
@@ -73,12 +67,10 @@ final class MergeWithStored implements FileMerge {
 				false)) {
 			before = name = null;
 		}
-		Text text = deciding.path() != null ? document.text() : null;
-		if (text != read) {
-			read = text;
-			open = text != null ? StoredMerge.open(text) : null;
-		}
-		if (text == null || file.getProject().isMerging(file.getPath())) {
+		String open = deciding.path() != null
+				? file.getProject().openMerge(file.getPath())
+				: null;
+		if (deciding.path() == null || file.getProject().isMerging(file.getPath())) {
 			name = null;
 		} else if (open != null) {
 			name = open;

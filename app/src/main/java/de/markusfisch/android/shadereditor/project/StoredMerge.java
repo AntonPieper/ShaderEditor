@@ -28,25 +28,20 @@ public final class StoredMerge {
 
 	/** What ends the marks of a merge of text that is open, or null. */
 	public static String open(Text text) {
-		Text.Cursor lines = text.cursor(0);
+		return open(text, 0, text.lineCount() - 1);
+	}
+
+	/** As {@link #open(Text)}, of the lines from to to, inclusive. */
+	static String open(Text text, int from, int to) {
+		Text.Cursor lines = text.cursor(from);
 		do {
 			String line = lines.line();
 			if (line.startsWith(MARK) && line.substring(MARK.length())
 					.matches("[0-9a-f]{12}")) {
 				return line.substring(END.length());
 			}
-		} while (lines.next());
+		} while (from++ < to && lines.next());
 		return null;
-	}
-
-	/** Whether changes are those of a merge, which bring its marks. */
-	static boolean isMade(List<Document.Change> changes) {
-		for (Document.Change change : changes) {
-			if (open(change.inserted()) != null) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	/**

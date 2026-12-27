@@ -146,9 +146,10 @@ final class Journal {
 	 * Text a reload replaced, kept beside the journal of its file under
 	 * number; a later one has a higher number. The number is unique in the
 	 * folder and stays with the text through renames: it is part of the
-	 * file name, so what is kept is told from the files alone.
+	 * file name, so what is kept is told from the files alone. merged: a
+	 * merge put it aside, see {@link FileRecord#flushToMerge}.
 	 */
-	record Replaced(int number, Text text) {
+	record Replaced(int number, Text text, boolean merged) {
 	}
 
 	// Why a file of the folder may go; there is no other reason.
@@ -530,7 +531,9 @@ final class Journal {
 				continue;
 			}
 			if (recovered.text() != null) {
-				replaced.add(new Replaced(number(file), recovered.text()));
+				replaced.add(new Replaced(number(file), recovered.text(),
+						FileRecord.NO_REVISION.equals(
+								recovered.header().base())));
 			}
 		}
 		return replaced;

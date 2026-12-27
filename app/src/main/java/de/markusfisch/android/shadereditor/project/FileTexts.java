@@ -177,13 +177,18 @@ public final class FileTexts {
 			List<Document.Change> merged = null;
 			try {
 				opening = read(path, ProjectStore.UNKNOWN, null);
+			} catch (OutOfMemoryError e) {
+				opening = tooLargeHere(path, null);
+			}
+			try {
 				if (mine != null && opening instanceof Opened opened &&
 						store.undecided(path) == null) {
 					merged = StoredMerge.changes(mine, opened.text(),
 							opened.revision());
 				}
 			} catch (OutOfMemoryError e) {
-				opening = tooLargeHere(path, null);
+				// The file itself could be read: the other ways stay.
+				merged = null;
 			}
 			Reloaded reloaded = new Reloaded(opening, held >= 0 &&
 					opening instanceof Opened opened && (!expect ||
@@ -743,7 +748,8 @@ public final class FileTexts {
 		if (revision.equals(base)) {
 			// Text typed back to what is stored is saved too.
 			return new Checked(Found.SAME, null, base, unsaved &&
-					holds(content.bytes(), path, mine));
+					holds(content.bytes(), path, mine),
+					store.undecided(path) != null);
 		} else if (content.bytes().length > Document.MAX_BYTES) {
 			return new Checked(Found.TOO_LARGE, null, revision, false);
 		} else if (unsaved) {
@@ -1010,10 +1016,24 @@ public final class FileTexts {
 			List<FileRecord.Replaced> reached) {
 		for (int i = sought.size(); i-- > 0; ) {
 			if (same(walked.text(), sought.get(i).text())) {
+				int number = sought.get(i).number();
+				int merged = sought.remove(i).merged()
+						? after(walked.history(), walked.state())
+						: -1;
 				reached.add(new FileRecord.Replaced(
-						sought.remove(i).number(), walked.state()));
+						number, walked.state(), merged));
 			}
 		}
+	}
+
+	// The state of the step made on state, or -1.
+	private static int after(Document.History history, int state) {
+		for (Document.History.Step step : history.redo()) {
+			if (step.stateBefore() == state) {
+				return step.stateAfter();
+			}
+		}
+		return -1;
 	}
 
 	// Undo leads to each of replaced, the newest first.
@@ -1027,7 +1047,7 @@ public final class FileTexts {
 			Text from = replaced.get(i).text();
 			Text to = i + 1 < n ? replaced.get(i + 1).text() : text;
 			reached.add(new FileRecord.Replaced(replaced.get(i).number(),
-					++state));
+					++state, replaced.get(i).merged() ? state + 1 : -1));
 			List<Document.Change> changes = List.of(
 					new Document.Change(0, from, to));
 			steps.add(new Document.History.Step(changes, start, start, state,

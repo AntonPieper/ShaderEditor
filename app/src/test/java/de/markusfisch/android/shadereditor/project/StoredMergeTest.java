@@ -18,8 +18,10 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 
@@ -43,6 +45,7 @@ public class StoredMergeTest {
 	private File sessions;
 	private String id;
 	private String gitMerge;
+	private boolean noMemory;
 	private OpenProject project;
 
 	@Before
@@ -257,6 +260,221 @@ public class StoredMergeTest {
 		decide(0, Side.OURS);
 		save(false);
 		assertEquals(MINE, read());
+	}
+
+	// Undone past a second merge, a text knows only what the first gave.
+	@Test
+	public void undoneToAnEarlierMergeTheNewerFileIsNotWrittenOver()
+			throws IOException {
+		conflict();
+		merge();
+		String first = text();
+		decide(0, Side.OURS);
+		String newer = "1\n2\n3\ntheirs again\n5\n6\n";
+		write(newer);
+		refresh();
+		merge();
+		String second = text();
+		document().undo();
+		document().undo();
+		steps.settle();
+		assertEquals(first, text());
+		assertNotNull(project.conflict(A));
+		decide(0, Side.OURS);
+		decide(0, Side.THEIRS);
+		save(true);
+		assertEquals(newer, read());
+		document().undo();
+		document().undo();
+		document().undo();
+		document().redo();
+		steps.settle();
+		assertEquals(first, text());
+		assertNotNull(project.conflict(A));
+		document().undo();
+		assertEquals(MINE, text());
+		assertNotNull(project.conflict(A));
+		assertFalse(second.equals(first));
+	}
+
+	@Test
+	public void redoneToTheSecondMergeItGoesOn() throws IOException {
+		conflict();
+		merge();
+		decide(0, Side.OURS);
+		write("newer\n");
+		refresh();
+		merge();
+		String second = text();
+		for (int i = 0; i < 3; ++i) {
+			document().undo();
+		}
+		steps.settle();
+		assertEquals(MINE, text());
+		assertNotNull(project.conflict(A));
+		for (int i = 0; i < 3; ++i) {
+			document().redo();
+		}
+		steps.settle();
+		assertEquals(second, text());
+		assertNull(project.conflict(A));
+	}
+
+	// The history is lost with the process, and no mark is left to tell.
+	@Test
+	public void endedOnceAllIsDecidedUndoIsStillAskedAbout()
+			throws IOException {
+		conflict();
+		merge();
+		decide(0, Side.THEIRS);
+		decide(0, Side.OURS);
+		document().replace(0, 0, Text.of("0"));
+		flush();
+		kill(true);
+		load();
+		document().undo();
+		steps.settle();
+		assertEquals(MINE, text());
+		assertNotNull(project.conflict(A));
+		save(false);
+		assertEquals(THEIRS, read());
+	}
+
+	// Ended after the typed text was put aside, before the merge was kept.
+	@Test
+	public void endedInTheMergeUndoIsStillAskedAbout() throws IOException {
+		boolean over = false;
+		for (int at = 0; !over; ++at) {
+			conflict();
+			project.resolve(A, Choice.MERGE, project.seen(A), said -> {
+			});
+			for (int i = 0; i < at && !over; ++i) {
+				over = !steps.worker.step() && !steps.main.step();
+			}
+			kill(false);
+			load();
+			if (!text().equals(MINE)) {
+				document().undo();
+			}
+			refresh();
+			save(false);
+			assertEquals("ended after " + at, MINE, text());
+			assertEquals("ended after " + at, THEIRS, read());
+		}
+	}
+
+	// The newer file is as our side: the merge only takes marks away.
+	@Test
+	public void aMergeWithoutMarksIsUndoneToTheQuestion()
+			throws IOException {
+		conflict();
+		merge();
+		String first = text();
+		write(MINE);
+		refresh();
+		assertNull(choose(Choice.MERGE));
+		assertEquals(MINE, text());
+		document().undo();
+		steps.settle();
+		assertEquals(first, text());
+		assertNotNull(project.conflict(A));
+	}
+
+	@Test
+	public void undoneWhileADeletedFileIsMadeAgainItIsAskedAbout()
+			throws IOException {
+		conflict();
+		merge();
+		decide(0, Side.THEIRS);
+		decide(0, Side.THEIRS);
+		assertTrue(file().delete());
+		refresh();
+		choose(Choice.KEEP);
+		project.save(false, done -> {
+		});
+		steps.worker.run();
+		assertEquals(THEIRS, read());
+		for (int i = 0; i < 3; ++i) {
+			document().undo();
+		}
+		steps.settle();
+		assertEquals(MINE, text());
+		save(false);
+		assertEquals(THEIRS, read());
+		assertNotNull(project.conflict(A));
+	}
+
+	@Test
+	public void marksThatArePastedAreNoMerge() throws IOException {
+		conflict();
+		merge();
+		String merged = text();
+		document().replace(0, 0, Text.of(merged));
+		document().undo();
+		steps.settle();
+		assertEquals(merged, text());
+		assertNull(project.conflict(A));
+	}
+
+	@Test
+	public void gitsMergeIsSeenAlsoWhereTheFileIsTheSame()
+			throws IOException {
+		conflict();
+		merge();
+		gitMerge = "0123456789";
+		refresh();
+		assertTrue(project.isMerging(A));
+		gitMerge = null;
+		refresh();
+		assertFalse(project.isMerging(A));
+	}
+
+	@Test
+	public void withoutMemoryToMergeTheBarStays() throws IOException {
+		conflict();
+		noMemory = true;
+		assertEquals(Said.Kind.CANNOT_MERGE, choose(Choice.MERGE).kind());
+		noMemory = false;
+		assertEquals(MINE, text());
+		assertNull(choose(Choice.RELOAD));
+		assertEquals(THEIRS, text());
+	}
+
+	// It is not read whole after each key, and never told wrong.
+	@Test
+	public void marksAreFoundWhateverIsTyped() throws IOException {
+		conflict();
+		String mark = ">>>>>>> storage 0123456789ab";
+		Random random = new Random(7);
+		int open = 0;
+		for (int i = 0; i < 3000; ++i) {
+			Document document = document();
+			int length = document.text().length();
+			int from = random.nextInt(length + 1);
+			int to = Math.min(length, from + random.nextInt(4));
+			int cut = random.nextInt(mark.length());
+			switch (random.nextInt(8)) {
+				case 0 -> document.undo();
+				case 1 -> document.redo();
+				case 2 -> document.replace(from, to, Text.of("\n"));
+				case 3 -> document.replace(from, from,
+						Text.of("\n" + mark + "\n"));
+				case 4 -> {
+					document.beginBatch();
+					document.replace(from, from,
+							Text.of("\n" + mark.substring(0, cut)));
+					document.replace(from + 1 + cut, from + 1 + cut,
+							Text.of(mark.substring(cut) + "\n"));
+					document.endBatch();
+				}
+				case 5 -> document.replace(0, length, Text.of(MINE));
+				default -> document.replace(from, to, Text.EMPTY);
+			}
+			String name = StoredMerge.open(document.text());
+			assertEquals(name, project.openMerge(A));
+			open += name != null ? 1 : 0;
+		}
+		assertTrue(open > 100 && open < 2900);
 	}
 
 	@Test
@@ -482,6 +700,189 @@ public class StoredMergeTest {
 		assertNotNull(project.conflict(A));
 	}
 
+	/**
+	 * Whatever is done in whatever order, also while the worker is at it
+	 * and over the end of the process: a save writes only over a version
+	 * its text was merged with, or that the user gave up by Reload or Keep;
+	 * and in the end the text can be saved.
+	 */
+	@Test
+	public void noOrderWritesOverWhatWasNotSeen() throws IOException {
+		for (int seed = 0; seed < 200; ++seed) {
+			new Sequence(seed).run();
+		}
+	}
+
+	private final class Sequence {
+		private final Random random;
+		private final StringBuilder told = new StringBuilder();
+		// The other app's versions in each text, and those given up.
+		private final Map<String, Set<String>> known = new HashMap<>();
+		private final Set<String> given = new HashSet<>();
+		private String disk;
+		private int written;
+
+		Sequence(int seed) {
+			random = new Random(seed);
+			told.append(seed).append(':');
+		}
+
+		void run() throws IOException {
+			conflict();
+			disk = read();
+			known.put(null, Set.of());
+			known.put(BASE, Set.of());
+			known.put(MINE, Set.of());
+			known.put(disk, Set.of(disk));
+			for (int i = 0; i < 25; ++i) {
+				act();
+				if (random.nextInt(3) > 0) {
+					settle();
+				} else {
+					for (int n = random.nextInt(4); n-- > 0; ) {
+						step();
+					}
+				}
+			}
+			settle();
+			look();
+			if (project.conflict(A) != null) {
+				giveUp();
+				choose(Choice.KEEP);
+			}
+			while (project.openMerge(A) != null) {
+				int before = text().length();
+				change(() -> StoredMergeTest.this.decide(0, Side.OURS));
+				assertTrue(told.toString(), text().length() < before);
+			}
+			project.save(false, done -> {
+			});
+			settle();
+			if (disk != null || !project.unsaved().isEmpty()) {
+				assertEquals(told.toString(), text(), read());
+			}
+		}
+
+		private void act() throws IOException {
+			shown();
+			String text = text();
+			int what = random.nextInt(12);
+			told.append(' ').append(what);
+			switch (what) {
+				case 0 -> {
+					String[] lines = (disk != null ? disk : BASE).split("\n", -1);
+					lines[random.nextInt(lines.length)] =
+							"theirs " + ++written;
+					disk = String.join("\n", lines);
+					write(disk);
+					known.put(disk, Set.of(disk));
+				}
+				case 1 -> change(() -> document().replace(0, 0,
+						Text.of("typed " + ++written + "\n")));
+				case 2, 3 -> document().undo();
+				case 4 -> document().redo();
+				case 5, 6 -> {
+					if (project.openMerge(A) != null &&
+							conflicts().count() > 0) {
+						change(() -> conflicts().decide(document(), 0, 1,
+								random.nextBoolean() ? Side.OURS
+										: Side.THEIRS, false));
+					}
+				}
+				case 7 -> {
+					settle();
+					look();
+					text = text();
+					String over = disk;
+					if (disk != null && project.conflict(A) != null &&
+							choose(Choice.MERGE) == null) {
+						Set<String> both = new HashSet<>(known.get(text));
+						both.addAll(known.get(over));
+						known.merge(text(), both, Sequence::both);
+					}
+				}
+				case 8 -> {
+					settle();
+					look();
+					if (project.conflict(A) != null) {
+						giveUp();
+						choose(random.nextBoolean() ? Choice.KEEP
+								: Choice.RELOAD);
+					}
+				}
+				case 9 -> project.save(random.nextBoolean(), done -> {
+				});
+				case 10 -> {
+					Files.deleteIfExists(file().toPath());
+					disk = null;
+				}
+				default -> {
+					settle();
+					if (disk == null) {
+						// Without unsaved text there is nothing to open.
+						return;
+					}
+					flush();
+					kill(random.nextBoolean());
+					look();
+					load();
+				}
+			}
+		}
+
+		private void change(Runnable edit) {
+			Set<String> before = known.get(text());
+			assertNotNull(told + " / " + text(), before);
+			edit.run();
+			known.merge(text(), before, Sequence::both);
+		}
+
+		private static Set<String> both(Set<String> one, Set<String> two) {
+			Set<String> both = new HashSet<>(one);
+			both.addAll(two);
+			return both;
+		}
+
+		private void giveUp() {
+			given.addAll(known.get(disk));
+		}
+
+		private void look() throws IOException {
+			project.refresh(done -> {
+			});
+			settle();
+		}
+
+		private void settle() throws IOException {
+			while (step()) {
+			}
+		}
+
+		private boolean step() throws IOException {
+			boolean more = steps.worker.step() || steps.main.step();
+			String now = file().exists() ? read() : null;
+			if (!Objects.equals(now, disk)) {
+				Set<String> lost = new HashSet<>(known.get(disk));
+				lost.removeAll(given);
+				assertNotNull(told + " / " + now, known.get(now));
+				lost.removeAll(known.get(now));
+				assertTrue(told + "\nwrote\n" + now + "\nover\n" + disk,
+						lost.isEmpty());
+				disk = now;
+			}
+			shown();
+			return more;
+		}
+
+		// Without unsaved text it takes the stored one, as by Reload.
+		private void shown() {
+			if (document() != null && !document().isModified() &&
+					text().equals(disk)) {
+				giveUp();
+			}
+		}
+	}
+
 	// MINE is typed on BASE, while another app stores THEIRS.
 	private void conflict() throws IOException {
 		conflict(BASE, MINE, THEIRS);
@@ -517,10 +918,17 @@ public class StoredMergeTest {
 				getClass().getClassLoader(),
 				new Class<?>[]{ProjectStore.class}, (proxy, method, args) ->
 						method.getName().equals("undecided")
-								? gitMerge
+								? undecided()
 								: method.invoke(files, args));
 		return OpenProject.open(id, merging, null, null, new ProjectSessions(sessions), steps.worker,
 				steps.main, steps.timers, OpenProject.MAX_BUDGET, null);
+	}
+
+	private String undecided() {
+		if (noMemory) {
+			throw new OutOfMemoryError();
+		}
+		return gitMerge;
 	}
 
 	// What was not done yet never is.

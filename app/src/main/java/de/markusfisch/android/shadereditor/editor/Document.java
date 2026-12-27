@@ -588,15 +588,6 @@ public final class Document {
 		return !redo.isEmpty();
 	}
 
-	// Of the last step and of the one Redo makes next; none without one.
-	public List<Change> lastChanges() {
-		return undo.isEmpty() ? List.of() : undo.peekLast().changes;
-	}
-
-	public List<Change> nextChanges() {
-		return redo.isEmpty() ? List.of() : redo.peekLast().changes;
-	}
-
 	// Call it inside a batch, after its edits; a batch without edits has no
 	// step to link.
 	public void link(Link link) {

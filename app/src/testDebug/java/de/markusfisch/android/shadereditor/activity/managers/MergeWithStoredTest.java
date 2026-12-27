@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -94,6 +95,18 @@ public class MergeWithStoredTest {
 		document().redo();
 		Screens.until("the merge", () -> shown(R.id.merge_bar));
 		assertFalse(shown(R.id.conflict_bar));
+	}
+
+	// As those of Git's merge, which may be there before this one goes.
+	@Test
+	public void theBandsOfAnotherMergeStay() {
+		merge();
+		CodeView.Bands other = ReflectionHelpers.createNullProxy(
+				CodeView.Bands.class);
+		code().setBands(other);
+		document().undo();
+		Screens.until("the bar", () -> !shown(R.id.merge_bar));
+		assertSame(other, ReflectionHelpers.getField(code(), "bands"));
 	}
 
 	@Test

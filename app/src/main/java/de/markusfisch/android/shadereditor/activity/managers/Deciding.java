@@ -193,7 +193,8 @@ public final class Deciding {
 			shows = false;
 			wanted = null;
 			document.removeListener(listener);
-			code.setBands(null);
+			// Another merge of the file may have come before this one goes.
+			code.removeBands(bands);
 		}
 	}
 

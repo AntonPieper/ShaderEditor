@@ -53,9 +53,20 @@ final class FileRecord {
 	}
 
 	// state: the document state that was this text; it is kept while undo
-	// or redo lead there.
-	record Replaced(int number, int state) {
+	// or redo lead there. merged: the state a merge with the stored text made
+	// of it, -1 where the stored text took its place.
+	record Replaced(int number, int state, int merged) {
 	}
+
+	// A merge by the state it made, with the base its text had.
+	private record Undone(int state, String base) {
+	}
+
+	/**
+	 * The base of a text that a merge with the stored one was undone to:
+	 * storage is at no such revision, so the user has yet to decide.
+	 */
+	static final String NO_REVISION = "";
 
 	// A rename gives it another path.
 	ProjectPath path;
@@ -83,12 +94,14 @@ final class FileRecord {
 	private final List<Runnable> waiting = new ArrayList<>();
 	private Document document;
 	private String base;
-	// Where a merge with the stored text is undone: the base it gave. Until
-	// the user decides anew, the text has none that storage could be at.
-	private String undone;
-	private static final String NO_REVISION = "";
-	// Whether the last step was such a merge.
-	private boolean merged;
+	// The merge last undone, for Redo; null once the user decided anew.
+	private Undone undone;
+	// The state of the document as last heard of.
+	private int state;
+	// What ends the marks of a merge that is open in the text, or null; it
+	// holds once looked.
+	private String marks;
+	private boolean looked;
 	private Request op;
 	private int tickets;
 	// The user chose to keep the unsaved text over the base.
@@ -432,7 +445,8 @@ final class FileRecord {
 		flushed = opened = document.revision();
 		changes = new ArrayList<>();
 		undone = null;
-		merged = StoredMerge.isMade(document.lastChanges());
+		state = document.state();
+		looked = false;
 		this.replaced.clear();
 		this.replaced.addAll(replaced);
 		return true;
@@ -469,8 +483,8 @@ final class FileRecord {
 			return false;
 		}
 		Document.Selection selection = document.selection();
+		int was = document.state();
 		if (aside >= 0) {
-			replaced.add(new Replaced(aside, document.state()));
 			// No journal now, unless one was sent since, as a fence does: that one
 			// goes by the next write.
 			if (this.at == held) {
@@ -497,6 +511,12 @@ final class FileRecord {
 		kept = false;
 		undone = null;
 		document.endBatch();
+		if (aside >= 0) {
+			replaced.add(new Replaced(aside, was,
+					merge != null && document.state() != was
+							? document.state()
+							: -1));
+		}
 		return true;
 	}
 
@@ -557,7 +577,7 @@ final class FileRecord {
 		kept = false;
 		if (undone != null && !NO_REVISION.equals(request.base())) {
 			// Undone while it was written: what is stored now is of the merge.
-			unmerge();
+			unmerge(undone.state());
 		} else {
 			undone = null;
 		}
@@ -578,21 +598,32 @@ final class FileRecord {
 	 * is still at what was merged.
 	 */
 	void followMerge() {
-		boolean was = merged;
-		merged = StoredMerge.isMade(document.lastChanges());
-		if (was && StoredMerge.isMade(document.nextChanges())) {
-			unmerge();
-		} else if (merged && !was && undone != null &&
-				undone.equals(seen)) {
-			base = undone;
-			undone = null;
-			see(FileTexts.Found.CHANGED, seen);
-			at = -1;
+		int was = state;
+		state = document.state();
+		for (Replaced one : replaced) {
+			if (one.merged() < 0) {
+				continue;
+			} else if (was == one.merged() && state == one.state()) {
+				unmerge(was);
+				return;
+			} else if (was == one.state() && state == one.merged() &&
+					undone != null && undone.state() == state &&
+					undone.base() != null && undone.base().equals(seen)) {
+				base = undone.base();
+				undone = null;
+				see(FileTexts.Found.CHANGED, seen);
+				at = -1;
+				return;
+			}
 		}
 	}
 
-	private void unmerge() {
-		undone = base;
+	private void unmerge(int merged) {
+		if (NO_REVISION.equals(base)) {
+			// A later merge was undone before this one.
+			return;
+		}
+		undone = new Undone(merged, base);
 		base = NO_REVISION;
 		kept = false;
 		// What was found is all the same, but no more what the text is of.
@@ -603,6 +634,37 @@ final class FileRecord {
 
 	void collect(Document.Change change) {
 		changes.add(change);
+		if (looked && marks == null) {
+			// Only the lines it touches can have become a mark.
+			Text text = document.text();
+			marks = StoredMerge.open(text, text.lineOf(change.start()),
+					text.lineOf(change.start() +
+							change.inserted().length()));
+		} else {
+			looked = false;
+		}
+	}
+
+	/** What ends the marks of a merge that is open in its text, or null. */
+	String marks() {
+		if (!looked && document != null) {
+			marks = StoredMerge.open(document.text());
+			looked = true;
+		}
+		return document != null ? marks : null;
+	}
+
+	/**
+	 * What the journal is to hold before a merge puts it aside: whole, and
+	 * on no revision, which tells it from text a reload replaced.
+	 */
+	Flush flushToMerge() {
+		String is = base;
+		base = NO_REVISION;
+		at = -1;
+		Flush flush = flush();
+		base = is;
+		return flush;
 	}
 
 	// What the journal is to write, or null when it is as it should be; it
