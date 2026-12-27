@@ -21,16 +21,16 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.lifecycle.ViewModelProvider;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -40,14 +40,17 @@ import de.markusfisch.android.shadereditor.activity.managers.CommunityHold;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Site;
-import de.markusfisch.android.shadereditor.project.IncludedNames;
+import de.markusfisch.android.shadereditor.navigation.Readme;
+import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.LibraryDemo;
 
 /**
- * The libraries that can be added, each with what its comment says: one's
- * own, those of the app, and those of Community that the list on the phone
+ * The libraries that can be added: one's own, those of the app with the
+ * lines of their READMEs, and those of Community that the list on the phone
  * has. The site is asked for that list on a tap only.
  */
 public class UniformLibraryPageFragment extends AddUniformPageFragment {
@@ -63,14 +66,22 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 			this(answer, title, line, icon, null);
 		}
 
-		boolean has(@NonNull String query) {
-			return title.toLowerCase(Locale.getDefault()).contains(query) ||
-					line != null && line.toLowerCase(Locale.getDefault())
-							.contains(query);
+		// english: searched beside the line, or null.
+		boolean has(@NonNull String query, @Nullable String english) {
+			return holds(title, query) || holds(line, query) ||
+					holds(english, query);
+		}
+
+		private static boolean holds(@Nullable String text,
+				@NonNull String query) {
+			return text != null && text.toLowerCase(Locale.getDefault())
+					.contains(query);
 		}
 	}
 
 	private final List<Row> bundled = new ArrayList<>();
+	// The English lines of the app's libraries, by name.
+	private Map<String, String> english = Map.of();
 	private final List<Row> rows = new ArrayList<>();
 	private final BaseAdapter adapter = new Rows();
 	// The pictures there are: of the app's libraries by name, of those of
@@ -99,9 +110,13 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		Context context = view.getContext();
 		none = view.findViewById(R.id.no_uniforms);
 		bundled.clear();
-		for (String name : bundled(context)) {
+		// No README is in Locale.ROOT: the one without a language.
+		english = bundled(context, Locale.ROOT);
+		for (Map.Entry<String, String> library : bundled(context,
+				Locale.getDefault()).entrySet()) {
+			String name = library.getKey();
 			pictures.put(name, LibraryDemo.picture(context.getAssets(), name));
-			bundled.add(new Row(name, name, comment(context, name),
+			bundled.add(new Row(name, name, library.getValue(),
 					R.drawable.ic_package));
 		}
 		if (CommunityHold.isOffered(context)) {
@@ -252,7 +267,7 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		boolean first = true;
 		for (Row row : all) {
 			if (query != null && !row.has(query.toLowerCase(
-					Locale.getDefault()))) {
+					Locale.getDefault()), english.get(row.answer()))) {
 				continue;
 			}
 			if (first) {
@@ -343,35 +358,49 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		}
 	}
 
-	// Those the app brings, which a release build has none of: a few.
+	// Those the app brings, which a release build has none of, by name,
+	// with the line its README says of each for reader.
 	@NonNull
-	private static String[] bundled(@NonNull Context context) {
-		try {
-			String[] names = context.getAssets().list(LibraryAdding.BUNDLED);
-			return names != null ? names : new String[0];
-		} catch (IOException e) {
-			return new String[0];
+	static Map<String, String> bundled(@NonNull Context context,
+			@NonNull Locale reader) {
+		AssetProjectFiles files = AssetProjectFiles.of(context.getAssets(),
+				LibraryAdding.BUNDLED);
+		// The READMEs lie beside the libraries' folders.
+		Set<String> folders = new LinkedHashSet<>();
+		Set<String> beside = new HashSet<>();
+		if (files.list(null) instanceof ProjectStore.Entries entries) {
+			for (ProjectStore.Entry entry : entries.entries()) {
+				(entry.folder() ? folders : beside).add(entry.name());
+			}
 		}
+		Map<String, String> bundled = new LinkedHashMap<>();
+		for (String folder : folders) {
+			bundled.put(folder, null);
+		}
+		Readme.Page page = Readme.page(Readme.of(beside, reader), folders,
+				name -> files.head(ProjectPath.of(name), Readme.HEAD));
+		if (page != null) {
+			for (Readme.Linked linked : page.linked()) {
+				bundled.put(linked.name(), linked.line());
+			}
+		}
+		return bundled;
 	}
 
+	/**
+	 * What the sheet of the library name of the app says for comment, its
+	 * first: the list's line for reader, then what the comment says after
+	 * its first sentence.
+	 */
 	@Nullable
-	private static String comment(@NonNull Context context,
-			@NonNull String name) {
-		try (BufferedReader in = new BufferedReader(new InputStreamReader(
-				context.getAssets().open(LibraryAdding.BUNDLED + "/" + name +
-						"/" + name + ".glsl"), StandardCharsets.UTF_8))) {
-			List<String> lines = new ArrayList<>();
-			// The head of the file is enough.
-			for (String line; lines.size() < 20 &&
-					(line = in.readLine()) != null; ) {
-				lines.add(line);
-			}
-			// The list says one sentence, the library's sheet all of it.
-			String comment = IncludedNames.comment(lines);
-			return comment != null
-					? WordDocs.sentence(comment).replace("`", "") : null;
-		} catch (IOException e) {
-			return null;
+	public static String said(@NonNull Context context, @NonNull String name,
+			@Nullable String comment, @NonNull Locale reader) {
+		String line = bundled(context, reader).get(name);
+		if (line == null) {
+			return comment;
 		}
+		return comment == null ? line
+				: line + comment.substring(
+						WordDocs.sentence(comment).length());
 	}
 }

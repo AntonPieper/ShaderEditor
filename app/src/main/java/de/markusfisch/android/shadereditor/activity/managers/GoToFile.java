@@ -645,12 +645,17 @@ final class GoToFile {
 								new Contents("", items, ContentsReader.named(
 										project, items, named)));
 				Map<String, String> said = explore
-						? sentences(project, items)
+						? sentences(project, items, Locale.getDefault())
+						: Map.of();
+				// No README is in Locale.ROOT: the one without a language.
+				Map<String, String> english = explore
+						? sentences(project, items, Locale.ROOT)
 						: Map.of();
 				if (!called.isEmpty() || explore) {
 					handler.post(() -> {
 						walk.found.add(() -> {
 							walk.finding.say(root, said);
+							walk.finding.also(root, english);
 							walk.finding.call(root, called);
 						});
 						if (explore && browser.others() != null) {
@@ -791,17 +796,18 @@ final class GoToFile {
 	}
 
 	// What the README of each subject of Explore says of its examples, by
-	// their paths: the line after the link to one.
+	// their paths, for reader: the line after the link to one.
 	@NonNull
 	private static Map<String, String> sentences(
 			@NonNull OpenProject project,
-			@NonNull List<OpenProject.Item> items) {
+			@NonNull List<OpenProject.Item> items,
+			@NonNull Locale reader) {
 		Set<String> names = new HashSet<>();
 		for (OpenProject.Item item : items) {
 			names.add(item.path().getFileName());
 		}
 		Map<String, String> said = new HashMap<>();
-		List<String> readmes = Readme.of(names, Locale.getDefault());
+		List<String> readmes = Readme.of(names, reader);
 		for (String subject : Explore.SUBJECTS) {
 			Readme.Page page = Readme.page(readmes, names, name ->
 					project.files().head(ProjectPath.parse(

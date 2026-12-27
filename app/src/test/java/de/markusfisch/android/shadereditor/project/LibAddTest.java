@@ -369,7 +369,8 @@ public class LibAddTest {
 	@Test
 	public void everyBundledLibraryCanBeAdded() throws Exception {
 		libraries = new File("src/debug/assets/libraries");
-		for (String name : libraries.list()) {
+		for (String name : libraries.list((folder, file) ->
+				new File(folder, file).isDirectory())) {
 			project("main.frag", "");
 			// Two have no file of their own name: the first is written.
 			String entry = name.equals("sense") ? "attitude"

@@ -14,12 +14,14 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.fragment.UniformLibraryPageFragment;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
@@ -293,7 +295,7 @@ final class LibraryPicking {
 			if (activity.isFinishing() || activity.isDestroyed()) {
 				return;
 			}
-			LibraryAdding.Look found = look[0];
+			LibraryAdding.Look found = worded(source, look[0]);
 			// No sheet over another file than the one it is about.
 			if (!shows(file)) {
 				fail(source.name(), SaidWords.of(activity, Said.of(
@@ -327,6 +329,17 @@ final class LibraryPicking {
 			}
 			sheet.show(dialog, asked);
 		});
+	}
+
+	// One the app brings begins with the line its list says.
+	@NonNull
+	private LibraryAdding.Look worded(@NonNull LibraryAdding.Source source,
+			@NonNull LibraryAdding.Look look) {
+		return source.value() == null ||
+				!LibraryAdding.isBundled(source.value())
+				? look
+				: look.saying(UniformLibraryPageFragment.said(activity,
+						source.name(), look.comment(), Locale.getDefault()));
 	}
 
 	// What is asked of a sheet about file, kept over a turn.

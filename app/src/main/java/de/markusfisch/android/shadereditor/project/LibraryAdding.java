@@ -103,6 +103,11 @@ public final class LibraryAdding {
 	public record Look(String comment, List<Include> files, String entry,
 			List<String> needed, String taken, Home home, ProjectPath there,
 			List<Older> older) {
+		/** The same with other words about it. */
+		public Look saying(String comment) {
+			return new Look(comment, files, entry, needed, taken, home, there,
+					older);
+		}
 	}
 
 	/** A library in lib/ in version has, where version is what would come. */
@@ -1041,7 +1046,7 @@ public final class LibraryAdding {
 
 	// The file an include line is written for: name.glsl, else the first
 	// of the folder's .glsl files.
-	static String entry(String name, Collection<String> files)
+	public static String entry(String name, Collection<String> files)
 			throws Refused {
 		String first = null;
 		for (String file : files) {

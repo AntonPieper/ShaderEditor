@@ -196,7 +196,13 @@ public final class BarFrame implements Frame {
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
 		keysSwitch.setOnClickListener(v -> tapCode());
 		sheet.bar().findViewById(R.id.bar_shaders).setOnClickListener(
-				v -> openShaders());
+				v -> {
+					if (sheet.isListBeside()) {
+						sheet.close();
+					} else {
+						openShaders();
+					}
+				});
 		screen.setTouchThru(() -> editorFragment.isPictureBare() ||
 				fullScreen.isActive());
 		shaderViewManager.setOnPictureListener(this::showSwitch);
