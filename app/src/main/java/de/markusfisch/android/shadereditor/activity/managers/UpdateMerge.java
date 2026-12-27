@@ -140,10 +140,10 @@ final class UpdateMerge implements FileMerge {
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-						e.getMessage());
+						e.said());
 			} catch (OutOfMemoryError e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-						ProjectFiles.NO_MEMORY.english());
+						ProjectFiles.NO_MEMORY);
 			}
 		}, change -> {
 			if (!of.equals(key) || !path.equals(deciding.path())) {

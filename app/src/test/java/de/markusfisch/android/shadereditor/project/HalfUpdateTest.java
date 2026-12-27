@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -616,6 +617,30 @@ public class HalfUpdateTest {
 		assertTrue(HalfUpdate.shown(files(), glow).settled());
 		HalfUpdate.settle(files(), glow, false);
 		assertTrue(open(compare(2)).contains("glow.glsl"));
+	}
+
+	@Test
+	public void whatAnotherWindowGaveUpSinceTheSheetIsNotWritten()
+			throws Exception {
+		// Only a whole file is to be decided, and stays as it is.
+		write(COPY + "/glow.glsl", "a\nsame\nsame\nb\nend\n");
+		write(COPY + "/more.glsl", "more\n");
+		LibraryUpdate.Compared compared = compare(2);
+		assertEquals(Set.of("gone.glsl"), open(compared));
+		compared.half().write(files(), compared.take().clashes());
+		decide(2, new TreeSet<>());
+		LibraryUpdate.Compared shown = compare(2);
+		assertFalse(shown.take().isOpen());
+		HalfUpdate.abort(files(), COPY);
+		Map<String, String> before = copy();
+		LibraryUpdate.Side again = shown.again(shown.take(), compare(2));
+		assertTrue(again.isOpen());
+		LibraryAdding.Refused refused = assertThrows(
+				LibraryAdding.Refused.class, () ->
+						LibraryUpdate.apply(files(), again, false));
+		assertEquals(Said.of(Said.Kind.CHANGED_SINCE, COPY.toString()),
+				refused.said());
+		assertEquals(before, copy());
 	}
 
 	@Test

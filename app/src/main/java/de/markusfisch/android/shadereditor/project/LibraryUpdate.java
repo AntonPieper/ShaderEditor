@@ -1237,8 +1237,8 @@ public final class LibraryUpdate {
 	public static Applied apply(ProjectStore files, Side side, boolean keep)
 			throws LibraryAdding.Refused, Half {
 		if (side.isOpen()) {
-			throw new LibraryAdding.Refused(side.target() +
-					" has conflicts that are not decided");
+			// Another window gave up what was decided.
+			throw changed(side.target());
 		}
 		for (Map.Entry<ProjectPath, Old> old : side.old().entrySet()) {
 			// Saved meanwhile is not changed.

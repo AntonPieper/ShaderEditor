@@ -26,14 +26,17 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -225,10 +228,7 @@ public class UpdateMergeTest {
 		shows(HIDDEN);
 		Screens.until("the bar", this::bar);
 		assertEquals("No conflicts left", said(R.id.merge_bar_state));
-		UpdateMerge merge = ReflectionHelpers.getField(
-				ReflectionHelpers.getField(library(), "drawer"),
-				"updateMerge");
-		merge.bringBack();
+		merge().bringBack();
 		Screens.until("the marks", () -> marked.equals(
 				code().getDocument().text().toString()));
 	}
@@ -321,5 +321,48 @@ public class UpdateMergeTest {
 				new File(folder, FILE).exists() && waits(store));
 		assertEquals(MINE, read(FILE));
 		assertEquals(marked, draft());
+	}
+
+	private UpdateMerge merge() {
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(
+				library(), "drawer"), "updateMerge");
+	}
+
+	private void untilMessage(String says) {
+		Screens.until(says, () -> screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_text)
+				instanceof TextView message &&
+				says.contentEquals(message.getText()));
+	}
+
+	@Test
+	public void whyItCannotBeDecidedIsSaidInTheReadersLanguage()
+			throws Exception {
+		decide();
+		RuntimeEnvironment.setQualifiers("+de");
+		screen.recreate();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		Class<?> work = Class.forName(UpdateMerge.class.getName() + "$Work");
+		ReflectionHelpers.callInstanceMethod(merge(), "change",
+				ClassParameter.from((Class<Object>) work,
+						Proxy.newProxyInstance(work.getClassLoader(),
+								new Class<?>[]{work}, (proxy, method, given) -> {
+									throw new OutOfMemoryError();
+								})),
+				ClassParameter.from(Runnable.class, null));
+		untilMessage("noise bleibt, wie es war: " + screen.get().getString(
+				R.string.said_too_large_for_device));
+		try (Stream<Path> all = Files.walk(RuntimeEnvironment
+				.getApplication().getFilesDir().getParentFile().toPath())) {
+			for (Path zip : (Iterable<Path>) all.filter(file ->
+					file.endsWith("noise/.shadereditor-update/zip"))
+					::iterator) {
+				Files.write(zip, new byte[]{1});
+			}
+		}
+		merge().bringBack();
+		untilMessage("noise bleibt, wie es war: " +
+				"das wartende Update ist beschädigt");
 	}
 }
