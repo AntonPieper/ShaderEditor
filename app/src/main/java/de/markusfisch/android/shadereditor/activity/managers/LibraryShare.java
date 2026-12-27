@@ -19,12 +19,12 @@ import java.util.HashSet;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.BuildConfig;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -110,7 +110,7 @@ final class LibraryShare {
 		ProjectPath running = project.running();
 		project.share(UniformTable.builtins(), file.getPath(),
 				projects.numbers(project, UniformTable.builtins()),
-				(shared, problem) -> shared(shared, problem, library ||
+				(shared, problem) -> shared(shared, problem, project.id(), library ||
 						file.isSingle() ? null : project.name(), library,
 						// What another folder runs at is known of what runs.
 						shared != null && shared.entry().equals(running)
@@ -146,6 +146,7 @@ final class LibraryShare {
 					}
 					String root = library || file.isSingle()
 							? null : project.name();
+					String name = name(project.id(), shared.entry(), root);
 					boolean[] sent = {false};
 					Runnable send = () -> {
 						sent[0] = true;
@@ -154,7 +155,7 @@ final class LibraryShare {
 							try {
 								return shared.write(new File(
 										activity.getCacheDir(), FOLDER),
-										name(shared.entry(), root), root,
+										name, root,
 										library ? files.settings() : null,
 										quality, BuildConfig.VERSION_NAME,
 										System.currentTimeMillis(), state);
@@ -203,7 +204,7 @@ final class LibraryShare {
 				project.share(UniformTable.builtins(), paths.get(0), numbers,
 						(shared, problem) -> {
 							holds.release(project);
-							shared(shared, problem, root, library, shared != null
+							shared(shared, problem, key, root, library, shared != null
 									? quality(project, shared.entry()) : 1f,
 									more(key, shared));
 						});
@@ -252,7 +253,7 @@ final class LibraryShare {
 		}
 		sharing = true;
 		projects.share(whole, UniformTable.builtins(), (shared, problem) ->
-				shared(shared, problem, whole.name(), false, 1f,
+				shared(shared, problem, whole.key(), whole.name(), false, 1f,
 						whole.zip() == null ? more(whole.key(), shared) : null));
 	}
 
@@ -311,7 +312,7 @@ final class LibraryShare {
 			problem = Said.of(Said.Kind.NO_FILES_TO_SEND);
 		}
 		boolean library = projects.isLibrary(key);
-		shared(needed, problem, library ? null : project.name(), library,
+		shared(needed, problem, key, library ? null : project.name(), library,
 				needed != null ? quality(project, needed.entry()) : 1f,
 				null);
 	}
@@ -342,7 +343,8 @@ final class LibraryShare {
 						Bundle again = asks.save(sheet.ticked());
 						if (more.isEmpty()) {
 							sheet.dismiss();
-							send(needed, name(needed.entry(), root), root,
+							send(needed, name(asks.key(),
+									needed.entry(), root), root,
 									library, quality, again);
 							return;
 						}
@@ -458,9 +460,9 @@ final class LibraryShare {
 		}
 	}
 
-	// root: the name of the project's folder, or null.
+	// root: the name of the folder of key, or null.
 	private void shared(@Nullable Sharing shared, @Nullable Said problem,
-			@Nullable String root, boolean library, float quality,
+			@NonNull String key, @Nullable String root, boolean library, float quality,
 			@Nullable Bundle more) {
 		if (!answers()) {
 			return;
@@ -468,7 +470,7 @@ final class LibraryShare {
 			failed(problem);
 			return;
 		}
-		String name = name(shared.entry(), root);
+		String name = name(key, shared.entry(), root);
 		Runnable send = () -> send(shared, name, root, library, quality,
 				more);
 		if (shared.missing().isEmpty()) {
@@ -478,18 +480,13 @@ final class LibraryShare {
 		}
 	}
 
-	// As the drawer calls it: a main.frag by its folder; root is the
-	// name of the project's, or null.
+	// As the drawer calls it; root is the name of the project's folder of
+	// key, or null.
 	@NonNull
-	static String name(@NonNull ProjectPath entry, @Nullable String root) {
-		String name = entry.getFileName();
-		if (name.equals(ProjectManifest.MAIN.toString())) {
-			String folder = entry.getFolder();
-			name = !folder.isEmpty()
-					? folder.substring(folder.lastIndexOf('/') + 1)
-					: root != null ? root : name;
-		}
-		return Naming.stem(name, "Shader");
+	static String name(@NonNull String key, @NonNull ProjectPath entry,
+			@Nullable String root) {
+		return Naming.stem(Kept.of(key).called(entry.toString(), root),
+				"Shader");
 	}
 
 	// unticked: there, in the list, but not ticked.

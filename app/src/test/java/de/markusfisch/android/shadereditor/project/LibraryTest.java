@@ -459,12 +459,12 @@ public class LibraryTest {
 		ProjectPath tilt = path("Tilt.frag");
 		ProjectPath sdf = path("lib/sdf.glsl");
 		assertEquals(Map.of(tilt, path("Tilt 2.frag"), sdf, sdf),
-				library.places(tilt, List.of(tilt, sdf), null,
+				library.places(tilt, null, List.of(tilt, sdf), null,
 				OwnNumbers.NONE));
 
 		// A README open with nothing run is copied as itself.
 		ProjectPath readme = path("README.md");
-		assertEquals(Map.of(readme, readme), library.places(readme,
+		assertEquals(Map.of(readme, readme), library.places(readme, null,
 				List.of(readme), null, OwnNumbers.NONE));
 
 		ProjectPath ink = path("Ink/main.frag");
@@ -472,7 +472,7 @@ public class LibraryTest {
 		ProjectPath noise = path("lib/noise.glsl");
 		assertEquals(Map.of(ink, path("Ink 2/main.frag"),
 						pass, path("Ink 2/ink.frag")),
-				library.places(ink, List.of(ink, pass, noise), null,
+				library.places(ink, "Ink", List.of(ink, pass, noise), null,
 				OwnNumbers.NONE));
 	}
 
@@ -487,7 +487,8 @@ public class LibraryTest {
 		ProjectPath pass = path("a/b/Waves/wave.frag");
 		ProjectPath shared = path("a/b/shared.glsl");
 		Map<ProjectPath, ProjectPath> places = library.places(waves,
-				List.of(waves, pass, shared), null, OwnNumbers.NONE);
+				waves.getFolder(), List.of(waves, pass, shared), null,
+				OwnNumbers.NONE);
 		assertEquals(Map.of(waves, path("Waves/main.frag"),
 				pass, path("Waves/wave.frag"), shared, shared), places);
 		Library.Copy copy = library.copy(places);
@@ -501,19 +502,20 @@ public class LibraryTest {
 
 		ProjectPath alone = path("x/Waves/main.frag");
 		assertEquals(Map.of(alone, path("Waves.frag"), shared, shared),
-				library.places(alone, List.of(alone, shared), null,
-				OwnNumbers.NONE));
+				library.places(alone, alone.getFolder(),
+				List.of(alone, shared), null, OwnNumbers.NONE));
 		assertEquals(Map.of(alone, path("Waves.frag")),
-				library.places(alone, List.of(alone), null,
-				OwnNumbers.NONE));
+				library.places(alone, alone.getFolder(),
+				List.of(alone), null, OwnNumbers.NONE));
 		// Another entry keeps the rule of the first folder.
 		ProjectPath other = path("x/Waves/other.frag");
 		assertEquals(Map.of(other, other),
-				library.places(other, List.of(other), null,
+				library.places(other, null, List.of(other), null,
 				OwnNumbers.NONE));
 		new File(library.folder(), "Waves").mkdirs();
 		assertEquals(path("Waves 2/main.frag"), library.places(waves,
-				List.of(waves, pass), null, OwnNumbers.NONE).get(waves));
+				waves.getFolder(), List.of(waves, pass), null,
+				OwnNumbers.NONE).get(waves));
 	}
 
 	// A shader somebody else made is put together aside, in the app's own
@@ -589,7 +591,7 @@ public class LibraryTest {
 		ProjectPath ink = path("Ink/main.frag");
 		ProjectPath pass = path("Ink/ink.frag");
 		ProjectPath noise = path("lib/noise.glsl");
-		Library.Copy copy = library.copy(library.places(ink,
+		Library.Copy copy = library.copy(library.places(ink, "Ink",
 				List.of(ink, pass, noise), null, OwnNumbers.NONE));
 		byte[] main = MAIN.getBytes(StandardCharsets.UTF_8);
 		for (ProjectPath path : List.of(ink, pass, noise)) {
@@ -617,7 +619,7 @@ public class LibraryTest {
 		ProjectPath pass = path("Ink/ink.frag");
 		ProjectPath noise = path("lib/noise.glsl");
 		ProjectPath same = path("lib/same.glsl");
-		Map<ProjectPath, ProjectPath> places = library.places(ink,
+		Map<ProjectPath, ProjectPath> places = library.places(ink, "Ink",
 				List.of(ink, pass, noise, same), null,
 				OwnNumbers.NONE);
 
@@ -647,7 +649,7 @@ public class LibraryTest {
 			throws IOException {
 		Library library = library();
 		ProjectPath ink = path("Ink/main.frag");
-		ProjectPath copied = library.places(ink, List.of(ink), null,
+		ProjectPath copied = library.places(ink, "Ink", List.of(ink), null,
 				OwnNumbers.NONE).get(ink);
 		Library.Copy copy = library.copy(Map.of(ink, copied));
 		assertTrue(copy.write(ink, MAIN.getBytes(StandardCharsets.UTF_8),

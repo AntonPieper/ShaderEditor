@@ -32,7 +32,7 @@ import java.util.Objects;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.widget.ShortText;
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.navigation.PathName;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
@@ -270,6 +270,7 @@ public final class SheetContent {
 		find(R.id.sheet_seen_head).setVisibility(visibility);
 		find(R.id.sheet_seen_scroll).setVisibility(visibility);
 		if (same(opened, shown)) {
+			nameSeen();
 			return;
 		}
 		shown = List.copyOf(opened);
@@ -277,12 +278,7 @@ public final class SheetContent {
 		LayoutInflater inflater = activity.getLayoutInflater();
 		for (Projects.Seen one : shown) {
 			View tile = inflater.inflate(R.layout.sheet_seen_tile, seen, false);
-			FileNameView name = tile.findViewById(R.id.seen_name);
-			// As the list's pictures: a shader without its ending, and the
-			// whole name to hear.
-			name.setTwoLines(true);
-			name.setName(Naming.shown(nameOf(one)));
-			tile.setContentDescription(nameOf(one));
+			tile.<FileNameView>findViewById(R.id.seen_name).setTwoLines(true);
 			byte[] png = one.png();
 			if (png != null) {
 				((ImageView) tile.findViewById(R.id.seen_picture))
@@ -329,13 +325,31 @@ public final class SheetContent {
 			});
 			seen.addView(tile);
 		}
+		nameSeen();
 		choiceChanged();
+	}
+
+	/** Calls the tiles as what the folders hold says now; reads nothing. */
+	void nameSeen() {
+		for (int i = 0; i < seen.getChildCount(); ++i) {
+			View tile = seen.getChildAt(i);
+			String called = nameOf(shown.get(i));
+			if (!called.contentEquals(String.valueOf(
+					tile.getContentDescription()))) {
+				// As the list's pictures: a shader without its ending, and
+				// the whole name to hear.
+				tile.<FileNameView>findViewById(R.id.seen_name).setName(
+						Naming.shown(called));
+				tile.setContentDescription(called);
+			}
+		}
 	}
 
 	/** What the sheet calls it. */
 	@NonNull
 	static String nameOf(@NonNull Projects.Seen seen) {
-		return PathName.called(seen.path().toString(), seen.kind() != null ? seen.name() : null);
+		return Kept.of(seen.id()).called(seen.path().toString(),
+				seen.kind() != null ? seen.name() : null);
 	}
 
 	private static boolean same(@NonNull List<Projects.Seen> a,

@@ -742,6 +742,13 @@ public final class LibraryScreen implements ShaderScreen {
 								: List.of();
 					}
 
+					@Nullable
+					@Override
+					public String called(@NonNull ProjectPath path) {
+						ProjectFile file = files.file();
+						return file != null ? file.called(path) : null;
+					}
+
 					@Override
 					public void showImage(@NonNull ProjectPath path) {
 						drawer.showImage(path);
@@ -2145,6 +2152,12 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onNamesRead() {
+						showOpenTitle();
+						frame.namesRead();
+					}
+
+					@Override
 					public boolean onOpenFile(@NonNull String key,
 							@NonNull ProjectPath path, boolean single,
 							@Nullable Bundle from, @Nullable OpenedFrom list) {
@@ -2383,7 +2396,7 @@ public final class LibraryScreen implements ShaderScreen {
 		String key = files.key();
 		boolean runs = file != null && key != null && shader != null;
 		if (runs) {
-			adjustName = LibraryShare.name(shader,
+			adjustName = LibraryShare.name(key, shader,
 					holds.projects().isLibrary(key) || file.isSingle()
 							? null
 							: file.getProject().name());

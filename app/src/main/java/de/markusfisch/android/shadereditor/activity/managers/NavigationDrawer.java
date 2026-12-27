@@ -122,6 +122,12 @@ public class NavigationDrawer implements ShaderList {
 		/** What was opened was read again. */
 		void onOpenedRead();
 
+		/**
+		 * What the folders hold was read: a file may be called as its
+		 * folder now, or no longer.
+		 */
+		void onNamesRead();
+
 		/** Open a file, as one just made in a folder, to write in. */
 		void onOpenMade(@NonNull String key, @NonNull ProjectPath path);
 
@@ -1352,6 +1358,7 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void onContents() {
 				settle();
+				host.onNamesRead();
 			}
 
 			@Override

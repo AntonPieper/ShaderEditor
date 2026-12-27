@@ -1157,6 +1157,8 @@
 	<string name="library_offline">%1$s 未變更：無法連線到社群。連線後請再試一次</string>
 	<string name="library_gone">%1$s 已不在社群中。著色器中的副本會保留並可繼續使用</string>
 	<string name="library_renamed">%1$s 在社群中現名為 %2$s。未做任何變更。要使用新的函式庫，請加入 %2$s</string>
+	<string name="library_half_gone">%1$s 只更新了一部分，且已不在社群中。請把舊檔案放回 lib/%1$s，或將其刪除</string>
+	<string name="library_half_renamed">%1$s 只更新了一部分，現在在社群中名為 %2$s。請儲存你在 lib/%1$s 中的變更，刪除該資料夾，新增 %2$s 並修改 include 行</string>
 	<string name="library_newer_app">%1$s 需要較新版本的本應用程式</string>
 	<string name="library_damaged">%1$s 下載後已損毀。未做任何變更，請再試一次</string>
 	<string name="nav_update">有更新</string>
@@ -1377,6 +1379,9 @@
 	<string name="said_not_open_folder">資料夾未開啟</string>
 	<string name="said_no_files_to_send">資料夾中沒有可傳送的檔案</string>
 	<string name="said_was_closed">%1$s 已關閉</string>
+	<string name="said_too_many_files">其中的檔案將超過 %1$s 個；請把你自己的檔案移出 lib/%2$s</string>
+	<string name="said_changed_since">%1$s 在此期間被修改過；請重新比較</string>
+	<string name="said_changed_elsewhere">%1$s 在別處也被修改了；請開啟它並選擇保留哪一份</string>
 	<string name="said_too_large">它太大了</string>
 	<string name="said_pictures_not_followed">此資料夾的圖片尚未跟上重新命名，請再試一次</string>
 	<string name="said_library_not_followed">著色器庫中檔案的紀錄尚未跟上重新命名，請再試一次</string>

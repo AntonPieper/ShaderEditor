@@ -26,11 +26,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -259,8 +259,7 @@ public final class ShaderStates {
 		KeptStore store = holds.projects().kept(project.id());
 		return store == null ? null : new Shader(
 				holds.picture(project, running).keep(), store,
-				store.open(running), stem(running,
-						project.name()));
+				store.open(running), stem(project, running));
 	}
 
 	/** Shows the way back of what runs. */
@@ -643,10 +642,10 @@ public final class ShaderStates {
 		KeptStore.Open open = store.open(arrival.entry());
 		// A name the app gave says nothing, and this phone may have it: the
 		// state is then called as the next one here is.
-		String stem = stem(arrival.entry(), project.name());
+		String stem = stem(project, arrival.entry());
 		String sent = state.name();
 		String own = sent == null || sent.matches(Pattern.quote(
-				stem(state.entry(), project.name())) +
+				stem(project, state.entry())) +
 				"( [0-9]+)?") ? null : sent;
 		if (!another(keep)) {
 			// The state that arrives takes its place.
@@ -823,15 +822,11 @@ public final class ShaderStates {
 		}));
 	}
 
-	// What the shader is called: a main.frag as its folder, the project of
-	// name where it lies at the root.
+	// What the shader of project is called.
 	@NonNull
-	private static String stem(@NonNull ProjectPath running,
-			@Nullable String name) {
-		String folder = running.getFolder();
-		return Naming.stem(!running.getFileName().equals(
-				ProjectManifest.MAIN.toString()) ? running.getFileName()
-				: folder.isEmpty() ? name
-				: folder.substring(folder.lastIndexOf('/') + 1), "main");
+	private static String stem(@NonNull OpenProject project,
+			@NonNull ProjectPath running) {
+		return Naming.stem(Kept.of(project.id()).called(running.toString(),
+				project.name()), "main");
 	}
 }

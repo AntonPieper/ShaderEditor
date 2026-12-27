@@ -130,6 +130,31 @@ public class SharedStateTest {
 		assertEquals(80, read(zip).state().name().length());
 	}
 
+	// A shader of one file that its folder's manifest names, with a state.
+	@Test
+	public void aShaderNamedByItsManifestArrivesAsOne() throws Exception {
+		File from = temp.newFolder();
+		new File(from, "Pond").mkdirs();
+		Files.write(new File(from, "Pond/wide.frag").toPath(),
+				"void main() {}\n".getBytes());
+		Files.write(new File(from, "Pond/shader-project.json").toPath(),
+				"{\"entry\": \"wide.frag\"}".getBytes());
+		var wide = ProjectPath.of("Pond/wide.frag");
+		SharedState.Outgoing pond = pond("main", "sand");
+		File zip = Sharing.of(new DirectoryProjectFiles(from), null, wide,
+				BuiltinNames.ALL).write(temp.newFolder(), "Pond", null, null,
+				1f, "1", ++made, new SharedState.Outgoing(Map.of(
+						"Pond/wide.frag\nc", pond.values().get(SAND)),
+						pond.folder(), "Dunes", null));
+		Library library = library();
+		write(library, "Pond/main.frag", "mine");
+		StateArrival.Place first = place(zip, library, null);
+		assertEquals("Pond 2/wide.frag", first.entry().toString());
+		assertTrue(new File(library.folder(),
+				"Pond 2/shader-project.json").exists());
+		assertFalse(place(zip, library, null).added());
+	}
+
 	@Test
 	public void theExampleOfTheSameFilesTakesIt() throws Exception {
 		File zip = shared(pond("main", "sand"));

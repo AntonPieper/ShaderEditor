@@ -33,10 +33,7 @@ public final class Contents {
 			String project) {
 		/** One of which only its path is known: a main.frag is its folder. */
 		public Entry(String path, boolean image, long changed) {
-			this(path, image, changed,
-					isMain(path) && !parent(path).isEmpty()
-							? parent(path)
-							: null);
+			this(path, image, changed, folder(null, Map.of(), path));
 		}
 
 		/** Its name; a shader with parts is called as its folder is. */
@@ -181,6 +178,28 @@ public final class Contents {
 				it.remove();
 			}
 		}
+	}
+
+	/**
+	 * The folder below the root whose main shader the file at path is, the
+	 * outermost of several, or null. A folder that known, null where
+	 * nothing was read, does not have goes by mains, its main shader or
+	 * null, and what neither has by the name main.frag.
+	 */
+	static String folder(Contents known, Map<String, String> mains,
+			String path) {
+		for (int end = path.indexOf('/'); end > 0;
+				end = path.indexOf('/', end + 1)) {
+			String at = path.substring(0, end);
+			Folder folder = known != null ? known.of(at) : null;
+			if (folder == null && !mains.containsKey(at)
+					? at.equals(parent(path)) && isMain(path)
+					: path.equals(folder == null ? mains.get(at)
+							: folder.main != null ? folder.main.path : null)) {
+				return at;
+			}
+		}
+		return null;
 	}
 
 	/** What the folder at path holds, or null where it was not read. */

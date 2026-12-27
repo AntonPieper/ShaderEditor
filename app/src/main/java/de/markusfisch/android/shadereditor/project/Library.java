@@ -665,7 +665,7 @@ public final class Library {
 	/**
 	 * Where Save a copy puts the files of a read-only folder: entry in its
 	 * root becomes a root file named as a new shader is ("Tilt 2.frag"
-	 * when "Tilt.frag" is taken). A main.frag in a folder takes that folder
+	 * when "Tilt.frag" is taken). The main shader of of takes that folder
 	 * along, wherever it lies, under its own name unless that is taken
 	 * ("Wallpapers/Ink/main.frag" becomes "Ink/main.frag", then "Ink
 	 * 2/main.frag"); when nothing else of that folder is copied it
@@ -679,7 +679,7 @@ public final class Library {
 	 * folder named root: the top of the library is no project; null when it
 	 * is none. Null when the root cannot be listed.
 	 */
-	Map<ProjectPath, ProjectPath> places(ProjectPath entry,
+	Map<ProjectPath, ProjectPath> places(ProjectPath entry, String of,
 			Collection<ProjectPath> paths, String root, OwnNumbers numbers) {
 		ProjectStore files = files();
 		ProjectStore.Listing listing = files.list(null);
@@ -701,18 +701,16 @@ public final class Library {
 		}
 		String path = entry.toString();
 		int slash = path.indexOf('/');
-		boolean main = slash > 0 && entry.getFileName().equals(
-				ProjectManifest.MAIN.toString());
 		// The folder that is taken along, with its slash, and its own name.
-		String folder = main
-				? path.substring(0, path.lastIndexOf('/') + 1)
+		String folder = of != null
+				? of + "/"
 				: slash > 0 ? path.substring(0, slash + 1) : null;
 		String own = folder != null
 				? folder.substring(folder.lastIndexOf('/', folder.length() - 2)
 				+ 1, folder.length() - 1)
 				: null;
 		// A shader of one file in its folder is one file in the library.
-		boolean alone = main;
+		boolean alone = of != null;
 		for (ProjectPath copied : paths) {
 			alone = alone && (copied.equals(entry) ||
 					!copied.toString().startsWith(folder));
@@ -808,7 +806,8 @@ public final class Library {
 	Created copyExample(Map<ProjectPath, byte[]> files, ProjectPath entry,
 			String name) {
 		Map<ProjectPath, ProjectPath> places = enter() == null
-				? places(entry, files.keySet(), name, OwnNumbers.NONE)
+				? places(entry, entry.getFolder(), files.keySet(), name,
+						OwnNumbers.NONE)
 				: null;
 		if (places == null) {
 			return new Created(null,

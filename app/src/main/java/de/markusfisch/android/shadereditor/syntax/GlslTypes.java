@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * What GLSL ES 1.00 and 3.00 say of types. A type is the text GLSL writes
@@ -12,6 +13,8 @@ import java.util.Map;
  * nothing here guesses.
  */
 final class GlslTypes {
+	private static final Pattern SQUARE = Pattern.compile(
+			"^(mat([234]))x\\2\\b");
 	private static final String[] SETS = {"xyzw", "rgba", "stpq"};
 	// What a built-in function returns: the type of its first argument
 	// (a) or its last (l), a float (f), a vec3 (3), what a texture holds
@@ -356,10 +359,16 @@ final class GlslTypes {
 		return true;
 	}
 
+	// "mat3x3" is another word for "mat3".
+	private static String square(String type) {
+		return SQUARE.matcher(type).replaceFirst("$1");
+	}
+
 	// Whether types a and b are the same; the size of an array only
 	// where both write it.
 	private static boolean same(String a, String b) {
-		return a.equals(b) || isArray(a) && isArray(b) &&
+		return a.equals(b) || square(a).equals(square(b)) ||
+				isArray(a) && isArray(b) &&
 				element(a).equals(element(b)) &&
 				(a.endsWith("[]") || b.endsWith("[]"));
 	}

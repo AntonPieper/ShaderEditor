@@ -51,6 +51,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.RateEvents;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.opengl.PassPicture;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -781,6 +782,8 @@ public class PassesSheetLowTest {
 			case "getFrameRateLimit" -> limit;
 			case "getQuality" -> quality;
 			case "reads" -> List.of();
+			case "called" -> Kept.of("place").called(args[0].toString(),
+					null);
 			default -> result == boolean.class ? (Object) false
 					: result == int.class ? (Object) 4096
 					: result == float.class ? (Object) 1f : null;

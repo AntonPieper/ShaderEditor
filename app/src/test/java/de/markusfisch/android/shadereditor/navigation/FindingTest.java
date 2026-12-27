@@ -914,7 +914,8 @@ public class FindingTest {
 	}
 
 	// As in the list: what the manifest names is the folder's picture,
-	// also in a folder below, and where that is gone nothing is.
+	// also in a folder below, and where that is gone, which is not told,
+	// its main.frag.
 	@Test
 	public void aProjectNamedByItsManifestIsOneShader() {
 		Finding finding = new Finding(words());
@@ -925,8 +926,7 @@ public class FindingTest {
 				Map.of("Pond", ProjectPath.of("Pond/wide.frag")));
 		finding.add(root(false, false), items("Pool/main.frag"), Map.of());
 		finding.add(root(false, false), items("Gone/shader-project.json",
-				"Gone/main.frag"),
-				Map.of("Gone", ProjectPath.of("Gone/lost.frag")));
+				"Gone/main.frag"), Map.of());
 		finding.add(root(false, false), items("Deep/shader-project.json",
 				"Deep/in/"),
 				Map.of("Deep", ProjectPath.of("Deep/in/main.frag")));
@@ -939,7 +939,7 @@ public class FindingTest {
 				rows(finding, "pond").get(0).key());
 		assertEquals(Row.Kind.SHADER, rows(finding, "pond").get(0).kind());
 		assertEquals(List.of("Pool"), names(finding, "pool"));
-		assertEquals(Row.Kind.FOLDER, rows(finding, "gone").get(0).kind());
+		assertEquals(Row.Kind.SHADER, rows(finding, "gone").get(0).kind());
 		assertEquals("Deep", names(finding, "deep").get(0));
 		assertEquals(Row.Kind.SHADER, rows(finding, "deep").get(0).kind());
 	}

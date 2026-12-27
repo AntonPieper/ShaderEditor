@@ -203,6 +203,9 @@ public final class SaidWords {
 			case NOT_OPEN_FOLDER -> R.string.said_not_open_folder;
 			case NO_FILES_TO_SEND -> R.string.said_no_files_to_send;
 			case WAS_CLOSED -> R.string.said_was_closed;
+			case TOO_MANY_FILES -> R.string.said_too_many_files;
+			case CHANGED_SINCE -> R.string.said_changed_since;
+			case CHANGED_ELSEWHERE -> R.string.said_changed_elsewhere;
 			case TOO_LARGE -> R.string.said_too_large;
 			case PICTURES_NOT_FOLLOWED -> R.string.said_pictures_not_followed;
 			case LIBRARY_NOT_FOLLOWED -> R.string.said_library_not_followed;

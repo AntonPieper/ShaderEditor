@@ -817,17 +817,47 @@ public final class OpenProject {
 	 * from the root; null where there is none. Off the main thread.
 	 */
 	public Manifest manifest(String folder) {
-		if (lone != null) {
-			return null;
-		}
+		return lone != null ? null : manifest(folder, store);
+	}
+
+	static Manifest manifest(String folder, ProjectFiles files) {
 		ProjectPath path = folder.isEmpty() ? ProjectManifest.FILE
 				: ProjectPath.of(folder + "/" + ProjectManifest.FILE);
-		Read read = store.read(path, Document.MAX_BYTES);
+		Read read = files.read(path, Document.MAX_BYTES);
 		return ProjectFiles.isNoMemory(read) ? Manifest.NO_MEMORY
 				: read instanceof Content content
 				? Room.orElse(() -> manifest(folder, content),
 						Manifest.NO_MEMORY)
 				: null;
+	}
+
+	/** The main shader of folder, or null. Off the main thread. */
+	public ProjectPath mainShader(String folder) {
+		return mainShader(folder, store::isFile);
+	}
+
+	/** The same where there says which files are there. */
+	public ProjectPath mainShader(String folder,
+			ProjectManifest.There there) {
+		Manifest manifest = manifest(folder);
+		return ProjectManifest.mainShader(folder, manifest != null
+				? manifest.entry() : null, there);
+	}
+
+	/**
+	 * The folder below the root whose main shader file is, the outermost
+	 * of several, or null.
+	 */
+	String mainFolder(ProjectPath file) {
+		String path = file.toString();
+		for (int end = path.indexOf('/'); end > 0;
+				end = path.indexOf('/', end + 1)) {
+			String folder = path.substring(0, end);
+			if (file.equals(mainShader(folder))) {
+				return folder;
+			}
+		}
+		return null;
 	}
 
 	private static Manifest manifest(String folder, Content content) {
@@ -1796,7 +1826,7 @@ public final class OpenProject {
 		/**
 		 * Copy the file or folder at from to to beside it, in the store
 		 * opening makes on the queue: its texts as they were at this moment,
-		 * with the numbers source chose for it, or a folder's main.frag. A
+		 * with the numbers source chose for it, or a folder's main shader. A
 		 * folder appears whole or not at all, see
 		 * {@link ProjectStore#newFolder}; note names it until then. done
 		 * gets null, else why nothing was copied.
@@ -1811,9 +1841,10 @@ public final class OpenProject {
 				Said problem;
 				try {
 					ProjectStore destination = opening.call();
-					OwnNumbers numbers = numbers(source, folder
-							? ProjectPath.of(from + "/" + ProjectManifest.MAIN)
-							: from);
+					ProjectPath entry = folder ? mainShader(from.toString())
+							: from;
+					OwnNumbers numbers = entry != null
+							? numbers(source, entry) : OwnNumbers.NONE;
 					problem = folder
 							? copyFolder(destination, from, to, unsaved,
 									current, numbers, note)
