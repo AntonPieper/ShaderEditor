@@ -5,7 +5,6 @@ import android.provider.DocumentsContract;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.util.Deque;
@@ -38,8 +37,8 @@ public final class SafProjectFiles implements ProjectStore {
 	// A file in a new folder until everything is in it. The name of each is
 	// its own, so that a note finds no other folder by it.
 	private static final String UNPACKING = ".shadereditor-unpacking-";
-	// By how much a storage may round down when a file was changed.
-	private static final long ROUNDED = 2000;
+
+	private static final String EMPTY = ProjectFiles.revision(new byte[0]);
 
 	static final String LOST_FOLDER =
 			Said.of(Said.Kind.LOST_FOLDER).english();
@@ -338,18 +337,18 @@ public final class SafProjectFiles implements ProjectStore {
 					String id = create(folder(inside.getFolder()),
 							inside.getFileName(), false).id();
 					String path = inside.toString();
-					Proof proof = new Proof();
+					MessageDigest digest = ProjectFiles.sha256();
 					try {
-						resolver.write(id, out ->
-								source.writeTo(proof.of(out)));
+						resolver.write(id, out -> source.writeTo(
+								new DigestOutputStream(out, digest)));
 					} catch (IOException | RuntimeException e) {
 						// At once, while it cannot be anybody else's.
 						if (!deleteQuietly(id)) {
-							made.put(path, proof.toString());
+							made.put(path, ProjectFiles.revision(digest));
 						}
 						throw e;
 					}
-					made.put(path, proof.toString());
+					made.put(path, ProjectFiles.revision(digest));
 					return new Done(made.get(path));
 				} catch (IOException | RuntimeException e) {
 					return refused(e);
@@ -401,9 +400,10 @@ public final class SafProjectFiles implements ProjectStore {
 	public Change deleteUnfinished(ProjectPath at, String mark,
 			Map<String, String> made) {
 		try {
-			Document folder = find(changeableRoot(), StoreProblem.segments(at));
+			Document folder = findLoaded(at);
 			Document marked = folder != null && folder.folder()
-					? child(folder, mark) : null;
+					? child(resolver.loadedChildren(folder.id()), mark)
+					: null;
 			if (marked == null) {
 				// Gone, or somebody else's.
 				return new Done(null);
@@ -421,63 +421,13 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
-	// What proves that a file is as it was written: how much, from when to
-	// when and which bytes.
-	private static final class Proof {
-		private final MessageDigest digest = ProjectFiles.sha256();
-		private final long from = System.currentTimeMillis();
-		private long size;
-
-		private OutputStream of(OutputStream out) {
-			return new DigestOutputStream(out, digest) {
-				@Override
-				public void write(int b) throws IOException {
-					super.write(b);
-					++size;
-				}
-
-				@Override
-				public void write(byte[] bytes, int offset, int count)
-						throws IOException {
-					super.write(bytes, offset, count);
-					size += count;
-				}
-			};
-		}
-
-		// Once, when it is written.
-		@Override
-		public String toString() {
-			return size + " " + from + " " + System.currentTimeMillis() +
-					" " + ProjectFiles.revision(digest);
-		}
-	}
-
 	// Whether made has child, at path in the new folder, and nobody changed
-	// it. A file is read only where the storage does not say that it was
-	// last changed while it was written.
+	// it. A file is read for that: its size and time may stay the same.
 	private boolean isOwn(Document child, String path,
 			Map<String, String> made) throws IOException {
 		String proof = made.get(child.folder() ? path + "/" : path);
-		if (proof == null || child.folder()) {
-			return proof != null;
-		} else if (proof.isEmpty()) {
-			return resolver.read(child.id(), 0) != null;
-		}
-		String[] written = proof.split(" ");
-		long size = Long.parseLong(written[0]);
-		if (child.size() == size && child.modified() >=
-				Long.parseLong(written[1]) - ROUNDED &&
-				child.modified() <= Long.parseLong(written[2])) {
-			return true;
-		}
-		try {
-			byte[] bytes = resolver.read(child.id(), size);
-			return bytes != null &&
-					ProjectFiles.revision(bytes).equals(written[3]);
-		} catch (OutOfMemoryError e) {
-			return false;
-		}
+		return proof != null && (child.folder() || resolver.revision(
+				child.id()).equals(proof.isEmpty() ? EMPTY : proof));
 	}
 
 	/**
@@ -490,7 +440,7 @@ public final class SafProjectFiles implements ProjectStore {
 			String markId, Map<String, String> made) {
 		try {
 			if (markId != null && !isThere(markId) &&
-					!holdsOwn(folder, made)) {
+					!holdsOwn(folder, mark, made)) {
 				// Gone, and another has its name or even its id.
 				return new Done(null);
 			}
@@ -500,7 +450,7 @@ public final class SafProjectFiles implements ProjectStore {
 				return new Done(null);
 			}
 			clear(folder, "", mark, made);
-			Document last = child(folder, mark);
+			Document last = child(resolver.loadedChildren(folder.id()), mark);
 			if (last != null) {
 				deleteQuietly(last.id());
 			}
@@ -508,10 +458,11 @@ public final class SafProjectFiles implements ProjectStore {
 					Said.of(Said.Kind.NAME_EXISTS, other));
 		} catch (IOException | RuntimeException e) {
 			try {
-				if (find(changeableRoot(), StoreProblem.segments(at)) == null) {
+				if (findLoaded(at) == null) {
 					// Whoever deleted it.
 					return new Done(null);
-				} else if (markId != null && child(folder, mark) == null) {
+				} else if (markId != null && child(resolver.loadedChildren(
+						folder.id()), mark) == null) {
 					create(folder, mark, false);
 				}
 			} catch (IOException | RuntimeException unmarked) {
@@ -533,10 +484,11 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
-	private boolean holdsOwn(Document folder, Map<String, String> made)
-			throws IOException {
+	private boolean holdsOwn(Document folder, String mark,
+			Map<String, String> made) throws IOException {
 		for (Document child : resolver.loadedChildren(folder.id())) {
-			if (isOwn(child, StoreProblem.nfc(child.name()), made)) {
+			String name = StoreProblem.nfc(child.name());
+			if (name.equals(mark) || isOwn(child, name, made)) {
 				return true;
 			}
 		}
@@ -903,9 +855,26 @@ public final class SafProjectFiles implements ProjectStore {
 		return folder;
 	}
 
+	// As find, where nothing may be missed.
+	private Document findLoaded(ProjectPath path) throws IOException {
+		Document document = changeableRoot();
+		for (String name : StoreProblem.segments(path)) {
+			if (!document.folder() || (document = child(
+					resolver.loadedChildren(document.id()), name)) == null) {
+				return null;
+			}
+		}
+		return document;
+	}
+
 	private Document child(Document folder, String name) throws IOException {
+		return child(resolver.children(folder.id()), name);
+	}
+
+	private static Document child(List<Document> children, String name)
+			throws StoreProblem {
 		Document found = null;
-		for (Document child : resolver.children(folder.id())) {
+		for (Document child : children) {
 			if (StoreProblem.nfc(child.name()).equals(name)) {
 				if (found != null) {
 					throw new StoreProblem(Refusal.FAILED,

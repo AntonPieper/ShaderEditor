@@ -83,18 +83,27 @@ public final class ContentDocumentResolver implements DocumentResolver {
 	@Override
 	public List<Document> loadedChildren(String folderId)
 			throws IOException {
+		return loadedChildren(folderId, TimeUnit.SECONDS.toNanos(
+				LOADING_SECONDS));
+	}
+
+	// Asked once more when nanos are over, as not every provider gives
+	// notice.
+	List<Document> loadedChildren(String folderId, long nanos)
+			throws IOException {
 		if (tree == null) {
 			return children(folderId);
 		}
 		Uri uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree,
 				folderId);
-		long until = System.nanoTime() +
-				TimeUnit.SECONDS.toNanos(LOADING_SECONDS);
-		while (true) {
+		long until = System.nanoTime() + nanos;
+		for (boolean last = false; ; ) {
 			CountDownLatch changed = new CountDownLatch(1);
 			try (Cursor cursor = query(uri)) {
 				if (!isLoading(cursor)) {
 					return documents(cursor);
+				} else if (last) {
+					throw stillLoading();
 				}
 				// How a provider says that there is more.
 				cursor.registerContentObserver(new ContentObserver(null) {
@@ -109,10 +118,8 @@ public final class ContentDocumentResolver implements DocumentResolver {
 						return documents(again);
 					}
 				}
-				if (!changed.await(until - System.nanoTime(),
-						TimeUnit.NANOSECONDS)) {
-					throw stillLoading();
-				}
+				last = !changed.await(until - System.nanoTime(),
+						TimeUnit.NANOSECONDS) || System.nanoTime() >= until;
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 				throw stillLoading();
@@ -152,6 +159,16 @@ public final class ContentDocumentResolver implements DocumentResolver {
 			}
 			return DirectoryProjectFiles.readBytes(in, file.getLength(),
 					limit);
+		}
+	}
+
+	@Override
+	public String revision(String id) throws IOException {
+		try (InputStream in = resolver.openInputStream(uri(id))) {
+			if (in == null) {
+				throw new FileNotFoundException(id);
+			}
+			return DirectoryProjectFiles.revision(in);
 		}
 	}
 

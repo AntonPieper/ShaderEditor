@@ -40,6 +40,11 @@ public interface DocumentResolver {
 
 	byte[] read(String id, long limit) throws IOException;
 
+	/** The {@link ProjectFiles#revision} of what it holds, of any size. */
+	default String revision(String id) throws IOException {
+		return ProjectFiles.revision(read(id));
+	}
+
 	default byte[] head(String id, int count) throws IOException {
 		byte[] bytes = read(id);
 		return java.util.Arrays.copyOf(bytes,

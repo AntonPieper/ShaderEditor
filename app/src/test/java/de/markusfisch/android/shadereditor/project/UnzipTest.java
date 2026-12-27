@@ -256,7 +256,7 @@ public class UnzipTest {
 	@Test
 	public void whatOthersChangedInTheNewFolderStays() {
 		for (long time : new long[]{ProjectStore.UNKNOWN, 1000,
-				Long.MAX_VALUE}) {
+				System.currentTimeMillis()}) {
 			for (boolean ended : new boolean[]{false, true}) {
 				FakeDocuments storage = new FakeDocuments();
 				ProjectStore store = new SafProjectFiles(storage,
@@ -296,30 +296,6 @@ public class UnzipTest {
 		assertEquals(List.of("Low tide could not be removed: " +
 				"main.frag exists"), sweep(key -> granted));
 		assertEquals("mine", all(granted).get("Low tide/main.frag"));
-	}
-
-	// Of a storage that says when a file was changed, no file is read to
-	// see that it is still the app's.
-	@Test
-	public void cancelReadsNoFileAgain() {
-		FakeDocuments storage = new FakeDocuments() {
-			@Override
-			public void write(String id, byte[] bytes) throws IOException {
-				super.write(id, bytes);
-				nodes.get(id).modified = System.currentTimeMillis();
-			}
-		};
-		Unzip unzip = unzip(tide(), "x.zip");
-		Unzip.Writing writing = into(unzip, new SafProjectFiles(storage,
-				storage.root.id, true), null);
-		assertNull(step(writing));
-		assertNull(step(writing));
-		assertNull(step(writing));
-		unzip.cancel();
-		assertEquals(new Unzip.Result(null, null, false), step(writing));
-		assertEquals(List.of(), storage.children(storage.root));
-		assertEquals(List.of(), storage.calls.stream().filter(call ->
-				call.startsWith("read")).toList());
 	}
 
 	// The process ends within a file. Nothing in it is nobody's; a part
@@ -526,6 +502,81 @@ public class UnzipTest {
 			assertEquals(new Unzip.Result(null, null, false),
 					step(writing));
 			assertEquals(List.of(), storage.children(storage.root));
+		}
+	}
+
+	// Cancelled before its first file, of the mark alone.
+	@Test
+	public void anEmptyFolderWithItsMarkGoes() {
+		for (boolean renamed : new boolean[]{false, true}) {
+			boolean[] fails = {false};
+			FakeDocuments storage = new FakeDocuments() {
+				@Override
+				public Document document(String id) throws IOException {
+					if (fails[0] && nodes.get(id).name.startsWith(".")) {
+						throw new IOException("no answer");
+					}
+					return super.document(id);
+				}
+			};
+			Unzip unzip = unzip(tide(), "x.zip");
+			Unzip.Writing writing = into(unzip, new SafProjectFiles(storage,
+					storage.root.id, true), null);
+			assertNull(step(writing));
+			if (renamed) {
+				FakeDocuments.Node folder = storage.folder("Low tide");
+				FakeDocuments.Node mark = storage.children(folder).get(0);
+				storage.nodes.remove(mark.id);
+				storage.add(folder, mark.name, false);
+			} else {
+				fails[0] = true;
+			}
+			unzip.cancel();
+			assertEquals(new Unzip.Result(null, null, false),
+					step(writing));
+			assertEquals(List.of(), storage.children(storage.root));
+		}
+	}
+
+	// While a provider is loading, only who waits gets a listing.
+	@Test
+	public void whatIsStillLoadingIsWaitedFor() {
+		for (boolean ended : new boolean[]{false, true}) {
+			boolean[] loading = {false};
+			FakeDocuments storage = new FakeDocuments() {
+				@Override
+				public List<Document> children(String id)
+						throws IOException {
+					if (loading[0]) {
+						throw new IOException("still loading");
+					}
+					return super.children(id);
+				}
+
+				@Override
+				public List<Document> loadedChildren(String id)
+						throws IOException {
+					return super.children(id);
+				}
+			};
+			ProjectStore store = new SafProjectFiles(storage,
+					storage.root.id, true);
+			Unzip unzip = unzip(tide(), "x.zip");
+			Unzip.Writing writing = into(unzip, store, null);
+			assertNull(step(writing));
+			assertNull(step(writing));
+			storage.put("Low tide/notes.txt", "mine");
+			loading[0] = true;
+			String told = "Low tide could not be removed: notes.txt exists";
+			if (ended) {
+				assertEquals(List.of(told), sweep(key -> store));
+			} else {
+				unzip.cancel();
+				assertEquals(told, step(writing).problem().english());
+			}
+			assertEquals(List.of("notes.txt"), storage.children(
+					storage.folder("Low tide")).stream().map(node ->
+					node.name).toList());
 		}
 	}
 

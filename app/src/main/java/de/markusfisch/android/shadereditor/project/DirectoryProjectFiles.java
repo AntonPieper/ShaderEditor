@@ -661,12 +661,16 @@ public final class DirectoryProjectFiles implements ProjectStore {
 
 	// A buffer at a time.
 	private static String revision(File file) throws IOException {
-		MessageDigest digest = ProjectFiles.sha256();
 		try (InputStream in = new FileInputStream(file)) {
-			byte[] buffer = new byte[8192];
-			for (int n; (n = in.read(buffer)) > -1; ) {
-				digest.update(buffer, 0, n);
-			}
+			return revision(in);
+		}
+	}
+
+	static String revision(InputStream in) throws IOException {
+		MessageDigest digest = ProjectFiles.sha256();
+		byte[] buffer = new byte[8192];
+		for (int n; (n = in.read(buffer)) > -1; ) {
+			digest.update(buffer, 0, n);
 		}
 		return ProjectFiles.revision(digest);
 	}

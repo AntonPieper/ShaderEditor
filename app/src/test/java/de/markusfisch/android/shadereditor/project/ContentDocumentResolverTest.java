@@ -42,8 +42,27 @@ public class ContentDocumentResolverTest {
 		assertEquals(3, provider.asked);
 	}
 
+	@Test
+	public void itIsAskedOnceMoreWhenTheTimeIsOver() throws IOException {
+		Loading provider = Robolectric.buildContentProvider(Loading.class)
+				.create("loading").get();
+		ContentDocumentResolver resolver = ContentDocumentResolver.forTree(
+				RuntimeEnvironment.getApplication().getContentResolver(),
+				TREE);
+		provider.silent = true;
+		assertEquals(1, resolver.loadedChildren("root", 0).size());
+
+		// One that gives notice and is never done.
+		provider.silent = false;
+		provider.asked = Integer.MIN_VALUE;
+		assertThrows(IOException.class, () ->
+				resolver.loadedChildren("root", 0));
+		assertEquals(Integer.MIN_VALUE + 3, provider.asked);
+	}
+
 	public static final class Loading extends ContentProvider {
 		private int asked;
+		private boolean silent;
 
 		@Override
 		public boolean onCreate() {
@@ -65,7 +84,7 @@ public class ContentDocumentResolverTest {
 			Bundle loading = new Bundle();
 			loading.putBoolean(DocumentsContract.EXTRA_LOADING, true);
 			cursor.setExtras(loading);
-			if (asked == 2) {
+			if (!silent && (asked == 2 || asked < 0)) {
 				getContext().getContentResolver().notifyChange(TREE, null);
 			}
 			return cursor;
