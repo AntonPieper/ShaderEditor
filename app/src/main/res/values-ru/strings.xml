@@ -1937,7 +1937,7 @@
 		<item quantity="other">Ещё %d конфликта</item>
 	</plurals>
 	<string name="merge_no_conflicts">Конфликтов больше нет</string>
-	<string name="merge_mark_left">В строке %d осталась метка Git</string>
+	<string name="merge_mark_left">В строке %d осталась метка конфликта</string>
 	<string name="merge_go_there">Перейти</string>
 	<string name="merge_next_file">Следующий файл</string>
 	<string name="merge_both">Обе</string>

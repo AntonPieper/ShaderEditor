@@ -1861,7 +1861,7 @@
 		<item quantity="other">Noch %d Konflikte</item>
 	</plurals>
 	<string name="merge_no_conflicts">Keine Konflikte mehr</string>
-	<string name="merge_mark_left">In Zeile %d steht noch eine Markierung von Git</string>
+	<string name="merge_mark_left">In Zeile %d steht noch eine Konfliktmarkierung</string>
 	<string name="merge_go_there">Dorthin</string>
 	<string name="merge_next_file">Nächste Datei</string>
 	<string name="merge_both">Beide</string>

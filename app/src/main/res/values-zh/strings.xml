@@ -1804,7 +1804,7 @@
 		<item quantity="other">还有 %d 处冲突</item>
 	</plurals>
 	<string name="merge_no_conflicts">没有冲突了</string>
-	<string name="merge_mark_left">第 %d 行还留有 Git 的标记</string>
+	<string name="merge_mark_left">第 %d 行还留有冲突标记</string>
 	<string name="merge_go_there">转到该行</string>
 	<string name="merge_next_file">下一个文件</string>
 	<string name="merge_both">两者</string>

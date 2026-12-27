@@ -331,6 +331,60 @@ public class WrappedLinesTest {
 		}
 	}
 
+	// From above and from below, over lines that were never laid out.
+	@Test
+	public void aJumpToSeveralLinesShowsThemAll() {
+		show(README);
+		int count = document.text().lineCount();
+		for (int[] block : new int[][]{{200, 204}, {100, 105}, {0, 2},
+				{count - 5, count - 1}, {300, 305}}) {
+			jump(block[0], block[1]);
+			assertSettled();
+			assertTrue("from " + block[0], top(block[0]) >= 0);
+			assertTrue("to " + block[1], bottom(block[1]) <= HEIGHT);
+			// As the bar under the code comes with the jump.
+			layout(WIDTH, HEIGHT - 100);
+			assertTrue("from " + block[0], top(block[0]) >= 0);
+			assertTrue("to " + block[1], bottom(block[1]) <= HEIGHT - 100);
+			layout(WIDTH, HEIGHT);
+		}
+		// Higher than the view: from its first line on.
+		jump(100, 180);
+		assertSettled();
+		assertEquals(0, top(100), 1);
+	}
+
+	@Test
+	public void aKeyboardAfterATapAtTheCaretMovesNoLine() {
+		show("float a;\n".repeat(200), PlainSyntax.INSTANCE);
+		int fits = HEIGHT / view.getLineHeight() - 1;
+		jump(100, 99 + fits);
+		int before = view.getScrollY();
+		long now = SystemClock.uptimeMillis();
+		for (int action : new int[]{MotionEvent.ACTION_DOWN,
+				MotionEvent.ACTION_CANCEL}) {
+			MotionEvent event = MotionEvent.obtain(now, now, action, 60,
+					top(100) + 3, 0);
+			view.dispatchTouchEvent(event);
+			event.recycle();
+		}
+		layout(WIDTH, HEIGHT / 2);
+		assertEquals(before, view.getScrollY());
+	}
+
+	private void jump(int first, int last) {
+		caret(document.text().lineStart(first + 1));
+		view.jumped(first, last);
+	}
+
+	private float top(int line) {
+		return view.lineTop(line) - view.getScrollY();
+	}
+
+	private float bottom(int line) {
+		return top(line) + view.layoutOf(line).height();
+	}
+
 	@Test
 	public void aRowOfALineHigherThanTheViewIsBroughtIntoView() {
 		show(PROSE.concat(" ").repeat(50));
