@@ -26,15 +26,16 @@ import org.robolectric.util.ReflectionHelpers;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
-// What an import from ShaderToy did not do is said in the reader's language.
+// What an import did not do is said in the reader's language.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "de")
-public class ShaderToyRefusalTest {
+public class ImportRefusalTest {
 	private String failed;
 	private LibraryAdd add;
 
@@ -42,6 +43,7 @@ public class ShaderToyRefusalTest {
 	public void setUp() {
 		ReflectionHelpers.setStaticField(Projects.class, "libraryId", null);
 		ReflectionHelpers.setStaticField(Projects.class, "live", null);
+		ShaderEditorApp.preferences.init(RuntimeEnvironment.getApplication());
 		FragmentActivity activity = Robolectric
 				.buildActivity(FragmentActivity.class).get();
 		activity.setTheme(R.style.Theme_ShaderEditor);
@@ -90,5 +92,14 @@ public class ShaderToyRefusalTest {
 		assertTrue(said, said.contains("main.frag: iChannel0 las die " +
 				"Tastatur, die es in der App nicht gibt. Es liest Schwarz: " +
 				"keine Taste ist gedr\u00fcckt."));
+	}
+
+	// An old shader with a character the old renderer read as nothing.
+	@Test
+	public void whyAnOldShaderWasNotAddedIsSaidInGerman() {
+		add.add(null, "float a\u200bb;\nvoid main() {}\n", 1f, null);
+		until("what is told", () -> failed != null);
+		assertTrue(failed, failed.contains("Zeile 1 hat das Zeichen \u200b " +
+				"mitten im Code"));
 	}
 }

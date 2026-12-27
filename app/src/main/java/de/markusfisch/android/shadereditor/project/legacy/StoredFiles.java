@@ -7,6 +7,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.database.DataRecords.TextureInfo;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.LibraryTexture;
 
 /**
@@ -78,12 +79,10 @@ public final class StoredFiles {
 	 * Return why an image of this size is not the one the conversion
 	 * used, or null when it is.
 	 */
-	public static String changed(Stored stored, int width, int height) {
+	public static Said changed(Stored stored, int width, int height) {
 		return width != stored.width() || height != stored.height()
-				? "The library texture \"" + stored.name() + "\" changed " +
-						"from " + stored.width() + "x" + stored.height() +
-						" to " + width + "x" + height + " pixels after the " +
-						"shader was opened; open the shader again"
+				? Said.of(Said.Kind.TEXTURE_CHANGED, stored.name(),
+						stored.width(), stored.height(), width, height)
 				: null;
 	}
 
@@ -92,10 +91,10 @@ public final class StoredFiles {
 	 * of decoded pixels, as a cubemap strip if cubemap is set, or null
 	 * when it can. Called before the image is decoded.
 	 */
-	public static String check(String name, int width, int height,
+	public static Said check(String name, int width, int height,
 			boolean cubemap, int limit) {
 		if (width < 1 || height < 1) {
-			return "The library texture \"" + name + "\" has no pixels";
+			return Said.of(Said.Kind.TEXTURE_EMPTY, name);
 		}
 		limit = Math.max(limit, 0);
 		if (cubemap && CubemapAtlas.faceSize(width, height) < 1) {
@@ -103,28 +102,20 @@ public final class StoredFiles {
 		}
 		long pixels = (long) width * height;
 		return pixels > limit
-				? "The library texture \"" + name + "\" needs " + pixels +
-						" decoded pixels, more than the limit of " + limit +
-						" pixels per image; use a smaller texture"
+				? Said.of(Said.Kind.TEXTURE_TOO_BIG, name, pixels, limit)
 				: null;
 	}
 
 	/** Return the reason for a problem with a library texture. */
-	public static String reason(Problem problem, String name) {
-		String texture = "The library texture \"" + name + "\" ";
-		return texture + switch (problem) {
-			case UNREADABLE -> "is gone from the library or could not " +
-					"be decoded; import it again";
-			case REMOVED -> "was removed from the library after the " +
-					"shader was opened; open the shader again";
-			case NOT_A_CUBEMAP -> "cannot be cut into the six faces of a " +
-					"cubemap; import it again as a cubemap";
-			case NOT_ENCODED -> "could not be encoded as PNG";
-			case NO_MEMORY -> "does not fit into memory; close other " +
-					"apps or use a smaller texture";
-			case DATABASE -> "could not be read from the database; " +
-					"try again";
-		};
+	public static Said reason(Problem problem, String name) {
+		return Said.of(switch (problem) {
+			case UNREADABLE -> Said.Kind.TEXTURE_UNREADABLE;
+			case REMOVED -> Said.Kind.TEXTURE_REMOVED;
+			case NOT_A_CUBEMAP -> Said.Kind.TEXTURE_NOT_CUBEMAP;
+			case NOT_ENCODED -> Said.Kind.TEXTURE_NOT_ENCODED;
+			case NO_MEMORY -> Said.Kind.TEXTURE_NO_MEMORY;
+			case DATABASE -> Said.Kind.TEXTURE_DATABASE;
+		}, name);
 	}
 
 	private static void add(Map<String, TextureInfo> rows,

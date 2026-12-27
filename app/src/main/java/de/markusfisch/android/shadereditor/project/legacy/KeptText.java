@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceText;
 
 /**
@@ -20,7 +21,7 @@ public final class KeptText {
 	 * The text for the file, or null and why the shader cannot be
 	 * written as a file that says the same.
 	 */
-	public record Kept(String shader, String loss) {
+	public record Kept(String shader, Said loss) {
 	}
 
 	// The most cells of a table that aligns two lines.
@@ -43,9 +44,9 @@ public final class KeptText {
 		List<String> lines = SourceText.lines(text);
 		List<String> converted = SourceText.lines(shader);
 		if (converted.size() != origins.size()) {
-			return lost("its lines cannot be told apart after conversion");
+			return lost(Said.of(Said.Kind.OLD_LINES_APART));
 		}
-		String inCode = insideCode(lines);
+		Said inCode = insideCode(lines);
 		if (inCode != null) {
 			return lost(inCode);
 		}
@@ -76,15 +77,13 @@ public final class KeptText {
 			}
 			String lost = keep(lines.get(line - 1), out, pieces);
 			if (lost != null) {
-				return lost("line " + line + " has the character " + lost +
-						" in text the conversion rewrites");
+				return lost(Said.of(Said.Kind.OLD_REWRITTEN, line, lost));
 			}
 		}
 		for (int line = 1; line <= lines.size(); ++line) {
 			if (head[line] == 0 && !ascii(lines.get(line - 1))) {
-				return lost("line " + line + " has the character " +
-						first(lines.get(line - 1)) + " and is not part " +
-						"of the converted shader");
+				return lost(Said.of(Said.Kind.OLD_OUTSIDE, line,
+						first(lines.get(line - 1))));
 			}
 		}
 		// A comment the conversion takes away must not leave what it
@@ -93,9 +92,8 @@ public final class KeptText {
 		int[] after = outsideComments(List.of(out), origins, lines.size());
 		for (int line = 1; line <= lines.size(); ++line) {
 			if (before[line] != after[line]) {
-				return lost("line " + line + " has the character " +
-						first(lines.get(line - 1)) + " in a comment the " +
-						"conversion takes away");
+				return lost(Said.of(Said.Kind.OLD_COMMENT, line,
+						first(lines.get(line - 1))));
 			}
 		}
 		StringBuilder sb = new StringBuilder();
@@ -108,7 +106,7 @@ public final class KeptText {
 		return new Kept(sb.toString(), null);
 	}
 
-	private static Kept lost(String why) {
+	private static Kept lost(Said why) {
 		return new Kept(null, why);
 	}
 
@@ -256,7 +254,7 @@ public final class KeptText {
 	// The engine reads a character outside ASCII in code as a space,
 	// where the old renderer read nothing: the same unless it stands
 	// between two characters of code. Return where one does, or null.
-	private static String insideCode(List<String> lines) {
+	private static Said insideCode(List<String> lines) {
 		List<String> code = PreprocessorScan.scan(lines, null).code();
 		for (int n = 0; n < code.size(); ++n) {
 			String line = code.get(n);
@@ -270,11 +268,8 @@ public final class KeptText {
 			}
 			if (tail < raw.length() && tail > line.length() &&
 					raw.charAt(tail - 1) == '\\') {
-				return "line " + (n + 1) + " ends a comment in a " +
-						"backslash and the character " +
-						first(raw.substring(tail)) + ", which the old " +
-						"renderer dropped, so that the comment went on " +
-						"in the next line";
+				return Said.of(Said.Kind.OLD_BACKSLASH, n + 1,
+						first(raw.substring(tail)));
 			}
 			for (int i = 0; i < line.length(); ++i) {
 				if (kept(line.charAt(i))) {
@@ -287,11 +282,9 @@ public final class KeptText {
 				if (i > 0 && end < line.length() &&
 						!blank(line.charAt(i - 1)) &&
 						!blank(line.charAt(end))) {
-					return "line " + (n + 1) + " has the character " +
+					return Said.of(Said.Kind.OLD_IN_CODE, n + 1,
 							new String(Character.toChars(
-									line.codePointAt(i))) +
-							" inside code, where the old renderer " +
-							"dropped it and a file reads a space";
+									line.codePointAt(i))));
 				}
 				i = end;
 			}
