@@ -15,6 +15,7 @@ import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityEvent;
 import android.widget.TextView;
 
 import androidx.appcompat.view.menu.MenuItemImpl;
@@ -613,6 +614,35 @@ public class DecidingTest {
 		view(R.id.merge_bar_yours).requestFocus();
 		press(R.id.merge_bar_yours);
 		assertTrue(view(R.id.merge_bar_next).isFocused());
+		// What the focus says next: an announcement would be dropped for it.
+		assertEquals("Kept: Yours. 1 more conflict. Next conflict",
+				said(R.id.merge_bar_next));
+		// Heard once: gone with the focus, or with the next step.
+		view(R.id.merge_bar_next).sendAccessibilityEvent(
+				AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
+		press(R.id.merge_bar_next);
+		press(R.id.merge_bar_both);
+		assertEquals("Kept: Both. No conflicts left. Next file",
+				said(R.id.merge_bar_next));
+		press(R.id.merge_bar_next);
+		Screens.until("the next file", () ->
+				"Conflict 1 of 1".equals(state()));
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
+	}
+
+	// From the menu the focus comes back to its button, which says it.
+	@Test
+	public void theRestIsSpokenByTheMenusButton() throws Exception {
+		merge();
+		start();
+		menu("Rest of the file: Yours");
+		assertEquals("Kept: Yours. No conflicts left. More options",
+				said(R.id.merge_bar_more));
+		press(R.id.merge_bar_next);
+		Screens.until("the next file", () ->
+				"Conflict 1 of 1".equals(state()));
+		assertEquals("More options", said(R.id.merge_bar_more));
 	}
 
 	@Test

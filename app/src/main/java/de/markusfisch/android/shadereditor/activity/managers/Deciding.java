@@ -6,6 +6,7 @@ import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
@@ -112,6 +113,12 @@ public final class Deciding {
 	private boolean combines;
 	private DecidingBar bar;
 	private List<Object> shown = Collections.emptyList();
+	// The button that says what was decided, or null; what it said before,
+	// and what the bar showed then.
+	@Nullable
+	private View saying;
+	private CharSequence saidBefore;
+	private List<Object> saidAt;
 
 	public Deciding(@NonNull Activity activity, @NonNull Host host,
 			@NonNull Consumer<Consumer<OpenProject>> library) {
@@ -194,6 +201,7 @@ public final class Deciding {
 			wanted = null;
 			document.removeListener(listener);
 			code.setBands(null);
+			unsay();
 		}
 	}
 
@@ -301,6 +309,22 @@ public final class Deciding {
 			code.bringCaretIntoView();
 		});
 		on(R.id.merge_bar_more, this::showMenu);
+		// What a button was made to say is heard once.
+		for (int id : new int[]{R.id.merge_bar_yours, R.id.merge_bar_next,
+				R.id.merge_bar_more}) {
+			bar.findViewById(id).setAccessibilityDelegate(
+					new View.AccessibilityDelegate() {
+						@Override
+						public void sendAccessibilityEvent(@NonNull View host,
+								int type) {
+							if (host == saying && type == AccessibilityEvent
+									.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED) {
+								unsay();
+							}
+							super.sendAccessibilityEvent(host, type);
+						}
+					});
+		}
 		return true;
 	}
 
@@ -355,6 +379,9 @@ public final class Deciding {
 			return;
 		}
 		shown = now;
+		if (!now.equals(saidAt)) {
+			unsay();
+		}
 		this.<TextView>view(R.id.merge_bar_state).setText(at > -1
 				? activity.getString(R.string.merge_conflict_of, at + 1, count)
 				: count > 0
@@ -527,7 +554,7 @@ public final class Deciding {
 		}
 		conflicts.decide(document, at, reckoned[at].combined(),
 				words != null && words.cut);
-		kept(activity.getString(R.string.merge_combined));
+		kept(activity.getString(R.string.merge_combined), focused());
 	}
 
 	// Those that this merge made.
@@ -549,7 +576,7 @@ public final class Deciding {
 	private void keep(Conflicts.Side side) {
 		int at = conflicts.at(caretLine());
 		if (at > -1) {
-			keep(conflicts, at, at + 1, side);
+			kept(keep(conflicts, at, at + 1, side), focused());
 		}
 	}
 
@@ -557,28 +584,52 @@ public final class Deciding {
 	private void rest(Conflicts.Side side) {
 		Conflicts own = ofMerge();
 		Conflicts rest = own.count() > 0 ? own : conflicts;
-		keep(rest, 0, rest.count(), side);
+		// The menu gives the focus back to its button.
+		kept(keep(rest, 0, rest.count(), side), R.id.merge_bar_more);
 	}
 
-	private void keep(Conflicts conflicts, int from, int to,
+	// What was kept, in words.
+	private String keep(Conflicts conflicts, int from, int to,
 			Conflicts.Side side) {
 		FileMerge.Side yours = merge.yours();
 		FileMerge.Side theirs = merge.theirs();
 		conflicts.decide(document, from, to, side,
 				(side == Conflicts.Side.OURS ? yours : theirs).cut());
-		kept(activity.getString(R.string.merge_kept, switch (side) {
+		return activity.getString(R.string.merge_kept, switch (side) {
 			case OURS -> yours.name();
 			case THEIRS -> theirs.name();
 			case BOTH -> activity.getString(R.string.merge_both);
-		}));
+		});
 	}
 
-	// Once a decision is in the text.
-	private void kept(String said) {
+	// The button that show() has the focus go on with.
+	private int focused() {
+		return conflicts.at(caretLine()) > -1
+				? R.id.merge_bar_yours
+				: R.id.merge_bar_next;
+	}
+
+	// Once a decision is in the text. Said by the button the focus comes to:
+	// what it says drops an announcement.
+	private void kept(String said, int button) {
 		// The code above it stays where it is, unless that is out of sight.
 		code.bringCaretIntoView();
-		bar.announceForAccessibility(said + ". " +
-				this.<TextView>view(R.id.merge_bar_state).getText());
+		unsay();
+		saying = view(button);
+		saidBefore = saying.getContentDescription();
+		saidAt = shown;
+		saying.setContentDescription(said + ". " +
+				this.<TextView>view(R.id.merge_bar_state).getText() + ". " +
+				(saidBefore != null
+						? saidBefore
+						: ((TextView) saying).getText()));
+	}
+
+	private void unsay() {
+		if (saying != null) {
+			saying.setContentDescription(saidBefore);
+			saying = null;
+		}
 	}
 
 	// To the conflict above or below the caret, round the ends.
