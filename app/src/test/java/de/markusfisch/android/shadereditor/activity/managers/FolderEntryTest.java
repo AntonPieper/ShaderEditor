@@ -282,6 +282,34 @@ public class FolderEntryTest extends DrawerOnScreen {
 				null, Map.of("Pond", "Pond/wide.frag")).get("Pond"));
 	}
 
+	// The folder, entered, has its entry's picture from then on.
+	@Test
+	public void aFolderEnteredTakesThePictureOfItsEntry() throws IOException {
+		start();
+		folder("Both", "main.frag", "{\"entry\": \"other.frag\"}");
+		enter("Water");
+		Shot other = Shot.of(new byte[]{1});
+		Shot main = Shot.of(new byte[]{2});
+		browser.folder().setLooks(new FolderSource.Looks() {
+			@Override
+			public Shot picture(ProjectPath path) {
+				return path.getFileName().equals("other.frag") ? other : main;
+			}
+
+			@Override
+			public ProjectPath wallpaper() {
+				return null;
+			}
+		}, browser.level());
+		work();
+		Map<String, Shot> pictures = ReflectionHelpers.getField(
+				browser.folder(), "pictures");
+		assertEquals(main, pictures.get("Water/Both"));
+		browser.go(browser.level().enter("Both"));
+		work();
+		assertEquals(other, pictures.get("Water/Both"));
+	}
+
 	// The tiles of Last opened are there before the folders are read, and
 	// their names follow.
 	@Test

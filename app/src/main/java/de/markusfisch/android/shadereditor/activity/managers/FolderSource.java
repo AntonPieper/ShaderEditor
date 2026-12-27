@@ -1207,6 +1207,14 @@ final class FolderSource {
 					// the gone file's picture.
 					forgetPictures(path);
 					pictures.putAll(read);
+					if (folder != null && main != null) {
+						Shot shows = read.get(main.toString());
+						if (shows != null) {
+							pictures.put(path, shows);
+						} else {
+							pictures.remove(path);
+						}
+					}
 					holdings.put(held);
 					readmes.put(path, readme);
 					if (origin != null) {
