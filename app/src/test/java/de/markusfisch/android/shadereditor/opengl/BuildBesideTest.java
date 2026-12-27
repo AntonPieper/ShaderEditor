@@ -38,6 +38,8 @@ public class BuildBesideTest {
 	private ShaderEngine engine;
 	private int asked;
 	private int warmedBefore;
+	// The host has no other thread.
+	private boolean alone;
 
 	private interface Way {
 		void make(@NonNull PlanLink link);
@@ -60,10 +62,16 @@ public class BuildBesideTest {
 	@NonNull
 	private ShaderEngine engine() {
 		var engine = new ShaderEngine(UniformSourcesTest.HOST, device,
-				(link, glesVersion, done) -> compiler.add(() -> {
-					way.make(link);
-					done.run();
-				}));
+				(link, glesVersion, done) -> {
+					if (alone) {
+						Builder.BETWEEN_FRAMES.build(link, glesVersion, done);
+						return;
+					}
+					compiler.add(() -> {
+						way.make(link);
+						done.run();
+					});
+				});
 		engine.setRenderRequester(() -> ++asked);
 		engine.setListener(new ShaderEngine.Listener() {
 			@Override
@@ -495,6 +503,153 @@ public class BuildBesideTest {
 		assertEquals(PASSES, there());
 	}
 
+	@Test
+	public void aloneItIsMadeOneAFrameAndBeginsAtOnce() {
+		alone = true;
+		set("2");
+		for (int i = 1; i < PASSES; ++i) {
+			asked = 0;
+			assertShows("1");
+			assertEquals(i, compiled());
+			assertTrue(asked > 0);
+		}
+		assertShows("2");
+		assertEquals(PASSES, compiled());
+		assertEquals(PASSES, there());
+	}
+
+	// FakeGlDevice refuses to finish what is not made: that would wait.
+	@Test
+	public void aDriverThatSaysWhenIsGivenAllAtOnce() {
+		tells();
+		set("2");
+		for (int i = 0; i < 3; ++i) {
+			asked = 0;
+			assertShows("1");
+			assertEquals(PASSES, device.beingMade.size());
+			assertTrue(asked > 0);
+		}
+		// In any order; the picture comes whole.
+		while (device.beingMade.size() > 1) {
+			device.beingMade.remove(device.beingMade.size() - 1);
+			assertShows("1");
+		}
+		device.beingMade.clear();
+		assertShows("2");
+		assertEquals(PASSES, there());
+		assertEquals(List.of(), told);
+	}
+
+	@Test
+	public void ofAnEditOnlyWhatItChangedIsGiven() {
+		tells();
+		engine.setPlan(project("1", "// edited"), 1f, "", null);
+		engine.drawFrame();
+		assertEquals(1, device.beingMade.size());
+		device.beingMade.clear();
+		assertShows("1");
+		assertEquals(1, compiled());
+		assertEquals(PASSES, there());
+	}
+
+	@Test
+	public void aNewerEditDropsWhatTheDriverStillMakes() {
+		tells();
+		int objects = device.live.size();
+		for (int made = 0; made < PASSES; ++made) {
+			set("2");
+			assertShows("1");
+			device.beingMade.subList(0, made).clear();
+			assertShows("1");
+			set("3");
+			assertShows("1");
+			assertEquals(PASSES, device.beingMade.size());
+			for (var program : device.beingMade) {
+				assertTrue(program.fragmentSource().contains("/3/"));
+			}
+			// The kept programs of an edit go back to what draws.
+			set("1");
+			engine.drawFrame();
+			assertEquals(0, device.beingMade.size());
+			assertShows("1");
+			assertEquals(PASSES, there());
+			assertEquals(objects, device.live.size());
+		}
+		assertEquals(List.of(), told);
+	}
+
+	@Test
+	public void errorsComeInTheOrderOfThePassesWhicheverIsMadeFirst() {
+		var expected = errors(() -> {
+		});
+		tells();
+		assertEquals(PASSES, expected.size());
+		assertEquals(expected, errors(() -> {
+			assertEquals(PASSES, device.beingMade.size());
+			while (!device.beingMade.isEmpty()) {
+				device.beingMade.remove(device.beingMade.size() - 1);
+				engine.drawFrame();
+			}
+		}));
+		assertShows("1");
+		assertEquals(PASSES, there());
+	}
+
+	// What a build that cannot work says, once made has let it be made.
+	@NonNull
+	private List<ProjectDiagnostic> errors(@NonNull Runnable made) {
+		var errors = new ArrayList<ProjectDiagnostic>();
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(
+					@NonNull List<ProjectDiagnostic> diagnostics) {
+				errors.addAll(diagnostics);
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+			}
+		});
+		alone = true;
+		set("not_compiled");
+		engine.drawFrame();
+		made.run();
+		for (int i = 0; i < PASSES; ++i) {
+			engine.drawFrame();
+		}
+		return errors;
+	}
+
+	// Lost with none made, some, and all but one; and out of sight without
+	// a loss, where the driver goes on.
+	@Test
+	public void theContextIsLostWhileTheDriverMakes() {
+		tells();
+		for (int made = 0; made < PASSES; ++made) {
+			for (boolean lost : new boolean[]{true, false}) {
+				var name = "a" + made + lost;
+				set(name);
+				engine.drawFrame();
+				device.beingMade.subList(0, made).clear();
+				engine.drawFrame();
+				engine.onHidden();
+				if (lost) {
+					device.beingMade.clear();
+					device.there.clear();
+					engine.onContextCreated(3);
+				}
+				engine.onSurfaceChanged(8, 4);
+				engine.drawFrame();
+				assertEquals(lost ? PASSES : PASSES - made,
+						device.beingMade.size());
+				device.beingMade.clear();
+				assertShows(name);
+				assertEquals(PASSES, there());
+			}
+		}
+		assertEquals(List.of(), told);
+	}
+
 	// Another engine may hold the compiler for seconds.
 	@Test
 	public void anErrorThatNeedsNoCompilerDoesNotWaitForIt() {
@@ -547,6 +702,11 @@ public class BuildBesideTest {
 				"mask.frag", lines("#version 300 es",
 				"#pragma se pass size=2x2", "uniform highp int frame;",
 				"out highp vec4 c;", "void main() {}"));
+	}
+
+	private void tells() {
+		alone = true;
+		device.tellsWhenMade = true;
 	}
 
 	private void rehearses() {
