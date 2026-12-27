@@ -424,7 +424,7 @@ public class MoveAndAddTest {
 		run();
 		type("One/main.frag", " ");
 		undo();
-		assertEquals("not undone [noise, One/main.frag]",
+		assertEquals("not undone [noise, One/main.frag was changed since]",
 				told.get(told.size() - 1));
 		assertTrue(there("One/lib/noise/noise.glsl"));
 	}
@@ -438,7 +438,7 @@ public class MoveAndAddTest {
 		type("One/main.frag", " ");
 		run();
 		undo();
-		assertEquals("not undone [noise, One/main.frag]",
+		assertEquals("not undone [noise, One/main.frag was changed since]",
 				told.get(told.size() - 1));
 		assertTrue(there("One/lib/noise/noise.glsl"));
 	}
@@ -449,7 +449,7 @@ public class MoveAndAddTest {
 		run();
 		write(new File(root, "One.frag"), "new\n");
 		undo();
-		assertEquals("not undone [noise, One.frag]",
+		assertEquals("not undone [noise, One.frag exists]",
 				told.get(told.size() - 1));
 		assertTrue(there("One/lib/noise/noise.glsl"));
 		assertEquals("new\n", disk.stored("One.frag"));

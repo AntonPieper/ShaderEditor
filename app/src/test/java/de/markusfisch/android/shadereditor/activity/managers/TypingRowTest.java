@@ -638,6 +638,37 @@ public class TypingRowTest {
 		assertTrue(said + " " + title, said.contains(title));
 	}
 
+	// Else the title that is read with the pane keeps the first number.
+	@Test
+	public void thePaneTitleFollowsToAnotherNumberAndSaysItOnce()
+			throws Exception {
+		start();
+		signsOff();
+		State.NUMBER.go(this);
+		tapAt(middle(R.id.tune));
+		var bar = view(R.id.tuning_bar);
+		var talkBack = (android.view.accessibility.AccessibilityManager)
+				screen.get().getSystemService(
+						android.content.Context.ACCESSIBILITY_SERVICE);
+		org.robolectric.Shadows.shadowOf(talkBack).setEnabled(true);
+		ReflectionHelpers.callInstanceMethod(
+				ReflectionHelpers.getField(screen.get(), "screen"),
+				"tapTuningCode", ReflectionHelpers.ClassParameter.from(
+						int.class, code().getDocument().text().toString()
+								.indexOf("0.02")));
+		settle();
+		assertEquals("Tuning 0.02", String.valueOf(androidx.core.view.ViewCompat
+				.getAccessibilityPaneTitle(bar)));
+		for (var event : org.robolectric.Shadows.shadowOf(talkBack)
+				.getSentAccessibilityEvents()) {
+			if (event.getEventType() == android.view.accessibility
+					.AccessibilityEvent.TYPE_ANNOUNCEMENT) {
+				assertFalse("said twice", String.valueOf(event.getText())
+						.contains("0.02"));
+			}
+		}
+	}
+
 	@Test
 	public void aMessageLeavesTheTuningBarFree() throws Exception {
 		messageAboveTuning();

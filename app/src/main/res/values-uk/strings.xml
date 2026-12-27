@@ -1188,7 +1188,7 @@
 	<string name="libraries">Бібліотеки</string>
 	<string name="library_added">Додано: %1$s</string>
 	<string name="library_cannot_add">Не вдалося додати %1$s: %2$s</string>
-	<string name="library_not_undone">%1$s залишається в шейдері: %2$s відтоді змінено</string>
+	<string name="library_not_undone">%1$s залишається в шейдері: %2$s</string>
 	<string name="to_library">До бібліотеки…</string>
 	<string name="to_library_title">До бібліотеки</string>
 	<string name="to_library_name">Назва бібліотеки</string>

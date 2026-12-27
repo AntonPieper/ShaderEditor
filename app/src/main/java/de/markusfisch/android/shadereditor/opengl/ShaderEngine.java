@@ -407,6 +407,10 @@ public final class ShaderEngine {
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
 	private volatile boolean restartsAnyway;
+	// GL thread: of what the last held Restart was said, its state by turn.
+	@Nullable
+	private Keep heldOf;
+	private int heldTurn;
 	// The Keep of what draws, for any thread; and its turn when the Restart
 	// was asked, -1 for any: one asked in a state that was left empties no
 	// other.
@@ -1125,8 +1129,11 @@ public final class ShaderEngine {
 			undoRestart(build, now);
 		}
 		keeping = build.keep();
+		// "Restart anyway" is of the shader and state it was said of.
 		if (canRestart && restartAsked.getAndSet(false) &&
-				!isOfStateLeft(restartTurn)) {
+				!isOfStateLeft(restartTurn) && (!restartsAnyway ||
+				heldOf == build.keep() && heldOf != null &&
+						heldTurn == heldOf.turn())) {
 			// Back to how it was the first time.
 			if (lookNow(build, null, false) || restartsAnyway) {
 				boolean undoable = build.keep() != null &&
@@ -1137,6 +1144,8 @@ public final class ShaderEngine {
 				}
 				startAnew(build, now);
 			} else if (listener != null) {
+				heldOf = Objects.requireNonNull(build.keep());
+				heldTurn = heldOf.turn();
 				listener.onRestartHeld();
 			}
 		}

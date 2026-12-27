@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 
 /** The dialog Clone repository and the clone that runs. */
 @RequiresApi(26)
@@ -110,6 +111,7 @@ final class CloneScreen {
 	void addEntry(@NonNull Menu menu) {
 		menu.add(Menu.NONE, R.string.git_clone_more, Menu.NONE,
 				R.string.git_clone_more).setOnMenuItemClickListener(item -> {
+			MenuFocus.keep();
 			if (cloning == null) {
 				cloning = new Cloning();
 			}

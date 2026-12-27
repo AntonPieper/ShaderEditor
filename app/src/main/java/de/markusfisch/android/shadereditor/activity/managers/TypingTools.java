@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 
 /**
  * What the row at the keyboard has besides what is typed: Undo and a list
@@ -206,6 +207,7 @@ final class TypingTools {
 			item.setText(act.title());
 			((MaterialButton) item).setIconResource(act.icon());
 			item.setOnClickListener(v -> {
+				MenuFocus.keep();
 				closeList();
 				act.run().run();
 			});
@@ -242,7 +244,11 @@ final class TypingTools {
 		int height = Math.min(wanted, up ? above : below);
 		popup.setWidth(scroll.getMeasuredWidth());
 		popup.setHeight(height);
-		popup.setOnDismissListener(() -> list = null);
+		Runnable back = MenuFocus.opened(more);
+		popup.setOnDismissListener(() -> {
+			list = null;
+			back.run();
+		});
 		list = popup;
 		popup.showAtLocation(row, Gravity.TOP | Gravity.LEFT, left,
 				up ? at[1] - gap - height : at[1] + row.getHeight() + gap);

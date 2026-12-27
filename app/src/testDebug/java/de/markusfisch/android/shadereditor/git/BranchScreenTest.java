@@ -11,6 +11,7 @@ import android.content.DialogInterface;
 import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -46,6 +47,7 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import com.google.android.material.snackbar.Snackbar;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
@@ -186,6 +188,63 @@ public class BranchScreenTest {
 		until("the branch", () -> "main".equals(String.valueOf(decorate().subtitle())));
 		line.performClick();
 		until("the list", () -> git.branches.sheet != null);
+	}
+
+	@Test
+	public void theMenuOfABranchClosedHasAScreenReaderAtItsButton()
+			throws Exception {
+		readScreen();
+		open("sky");
+		View more = row("glow").findViewById(R.id.git_branch_more);
+		more.performClick();
+		shadowOf((Application) activity.getApplicationContext())
+				.getLatestPopupWindow().dismiss();
+		windowFocused(more);
+		assertTrue(more.isAccessibilityFocused());
+	}
+
+	// Pull and Push open nothing: all that shows is a bar.
+	@Test
+	public void afterPullAScreenReaderIsAtTheButtonOfTheMenu()
+			throws Exception {
+		readScreen();
+		try (Git repository = Git.open(sky)) {
+			var config = repository.getRepository().getConfig();
+			config.setString("remote", "origin", "url",
+					temporary.newFolder("there").getPath());
+			config.save();
+		}
+		Level level = Level.folder(projects.libraryKey(), "sky");
+		until("the remote", () -> {
+			decorate();
+			return git.lines.address("sky") != null;
+		});
+		View button = new View(activity);
+		((ViewGroup) activity.findViewById(android.R.id.content))
+				.addView(button);
+		Menu menu = new PopupMenu(activity, button).getMenu();
+		git.addActions(menu, null, level);
+		Runnable closed = MenuFocus.opened(button);
+		assertTrue(menu.performIdentifierAction(R.string.git_pull, 0));
+		closed.run();
+		windowFocused(button);
+		assertTrue(button.isAccessibilityFocused());
+		until("it ends", () -> !git.pull.runs("sky"));
+	}
+
+	private void readScreen() {
+		AccessibilityManager manager = activity.getSystemService(
+				AccessibilityManager.class);
+		shadowOf(manager).setEnabled(true);
+		shadowOf(manager).setTouchExplorationEnabled(true);
+	}
+
+	// As Android gives the window its focus back.
+	private static void windowFocused(View view) {
+		ReflectionHelpers.callInstanceMethod(view.getViewTreeObserver(),
+				"dispatchOnWindowFocusChange",
+				ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	@Test

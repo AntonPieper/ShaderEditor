@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ConflictWords;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.DecidingBar;
@@ -608,7 +609,7 @@ public final class Deciding {
 		kept(said, button);
 		// Once the menu is gone: by itself a screen reader may go to the
 		// code then.
-		ProjectFileManager.point(view(button));
+		MenuFocus.point(view(button));
 	}
 
 	// What was kept, in words.
@@ -716,6 +717,8 @@ public final class Deciding {
 	private void showMenu() {
 		PopupMenu popup = new PopupMenu(activity, view(R.id.merge_bar_more));
 		fill(popup.getMenu());
+		Runnable back = MenuFocus.opened(view(R.id.merge_bar_more));
+		popup.setOnDismissListener(closed -> back.run());
 		popup.show();
 	}
 
@@ -745,6 +748,7 @@ public final class Deciding {
 
 	private void add(Menu menu, String title, Runnable action) {
 		menu.add(title).setOnMenuItemClickListener(item -> {
+			MenuFocus.keep();
 			if (shows) {
 				action.run();
 			}
