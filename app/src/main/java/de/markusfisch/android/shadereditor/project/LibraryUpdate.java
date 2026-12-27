@@ -32,9 +32,10 @@ public final class LibraryUpdate {
 	// the date of today, so it would pass for the later one. It goes where
 	// the folder goes, and names the folder the files are from; nothing there
 	// is an Undo. Of a merge a line more has the version it is from and the
-	// one it goes to, and one for each file what is made of it, see
-	// BundledVersions.hash; it stays until the manifest says the version.
+	// one it goes to, then each file has one, see LibraryThreeWay.Made; an
+	// empty copy has none of these. END is the last; it stays until the manifest says the version.
 	private static final String UPDATING = ".updating";
+	private static final String END = "end";
 
 	// A file that will be another or go: what it reads as, unsaved text
 	// included, and what is stored.
@@ -335,33 +336,40 @@ public final class LibraryUpdate {
 		// What the app brought before is the base of a merge. An empty copy
 		// takes all.
 		Map<String, byte[]> base = null;
-		Map<String, String> made = Map.of();
+		Map<String, LibraryThreeWay.Made> made = Map.of();
 		String of = was;
 		if (LibraryAdding.isBundled(was) && !mine.files().isEmpty()) {
 			String mark = marked(stored, copy);
 			String[] lines = (mark != null ? mark : "").split("\n", -1);
 			String to = " " + library.value();
-			if (was.equals(library.value()) && lines[0].equals(was)) {
+			boolean ended = lines.length > 2 &&
+					lines[lines.length - 1].equals(END);
+			if (ended && lines[0].equals(was)) {
 				// All was done, but for the mark.
 				unmark(stored, copy);
-			} else if (lines.length > 1 && lines[1].endsWith(to) &&
+			} else if (ended && lines[1].endsWith(to) &&
 					(lines[1].equals(was + to) || was.equals(library.value()))) {
 				// The manifest may say the new version where an Undo was cut off.
 				of = lines[1].substring(0, lines[1].length() - to.length());
 				made = new HashMap<>();
-				for (int i = 2; i < lines.length; ++i) {
-					int end = lines[i].indexOf(' ');
-					made.put(lines[i].substring(end + 1),
-							lines[i].substring(0, end));
+				for (int i = 2; i < lines.length - 1; ++i) {
+					String[] parts = lines[i].split(" ", 4);
+					made.put(parts[3], new LibraryThreeWay.Made(parts[0],
+							Integer.parseInt(parts[1]), parts[2]));
 				}
 			}
-			base = BundledVersions.base(library.name(),
-					LibraryAdding.version(of), whole, earlier);
+			// An empty copy that was cut off is still one that takes all.
+			if (lines.length != 2 || !lines[1].equals(END) ||
+					!lines[0].equals(library.value())) {
+				base = BundledVersions.base(library.name(),
+						LibraryAdding.version(of), whole, earlier);
+			}
 		}
 		int version = LibraryAdding.version(of);
 		Side take = take(stored, folder, library, manifest, whole,
 				new Folder(from, whole, ProjectStore.UNKNOWN), mine, version,
-				base, made, of + " " + library.value(), old);
+				base, made, LibraryAdding.isBundled(was)
+						? of + " " + library.value() : "", old);
 		Compared compared = new Compared(copy, from, manifest, take,
 				new Side(copy, null), was, library.value(),
 				LibraryAdding.isBundled(was)
@@ -463,7 +471,8 @@ public final class LibraryUpdate {
 			OpenProject.FolderTexts folder, LibraryAdding.Source source,
 			ProjectPath manifest, Map<String, byte[]> whole, Folder mine,
 			Folder its, int version, Map<String, byte[]> base,
-			Map<String, String> made, String note, String old) {
+			Map<String, LibraryThreeWay.Made> made, String note,
+			String old) {
 		try {
 			ProjectStore files = folder.files();
 			LibraryAdding.Into into = LibraryAdding.into(files,
@@ -484,6 +493,10 @@ public final class LibraryUpdate {
 						!LibraryAdding.unfinished(files, one, into)) {
 					LibraryAdding.requireSame(files, one, into);
 					LibraryAdding.older(one, into, older);
+					// A kill came between the files and their line.
+					if (one.value() != null && into.entry(there) == null) {
+						names.put(there, one.value());
+					}
 					continue;
 				}
 				needed.add(one.name());
@@ -527,12 +540,21 @@ public final class LibraryUpdate {
 					}
 				}
 				for (Map.Entry<String, byte[]> file : all.entrySet()) {
+					byte[] is = its.files().get(file.getKey());
 					noted.append("\n").append(BundledVersions.hash(
 							file.getKey(), file.getValue())).append(" ")
+							.append(file.getValue().length).append(" ")
+							.append(is != null ? BundledVersions.hash(
+									file.getKey(), is) : "-").append(" ")
 							.append(file.getKey());
 				}
+				noted.append("\n").append(END);
 			} else {
 				lost = null;
+				if (!note.isEmpty()) {
+					// An empty copy takes all.
+					noted.append("\n").append(END);
+				}
 			}
 			return side(stored, its, mine, written, needed, older, names,
 					told, lost, noted.toString(), old);
@@ -800,8 +822,12 @@ public final class LibraryUpdate {
 				throw changed(old.getKey());
 			}
 		}
-		for (ProjectPath path : side.written().keySet()) {
-			if (!side.old().containsKey(path) && files.exists(path)) {
+		for (Map.Entry<ProjectPath, byte[]> file : side.written().entrySet()) {
+			ProjectPath path = file.getKey();
+			// Of a needed library that was cut off, part of a file may be there.
+			if (!side.old().containsKey(path) && files.exists(path) &&
+					(path.toString().startsWith(side.target() + "/") ||
+							!begins(file.getValue(), bytes(files, path)))) {
 				throw changed(path);
 			}
 		}
@@ -843,6 +869,11 @@ public final class LibraryUpdate {
 	private static LibraryAdding.Refused changed(ProjectPath path) {
 		return new LibraryAdding.Refused(path +
 				" was changed since; compare again");
+	}
+
+	static boolean begins(byte[] whole, byte[] part) {
+		return part.length <= whole.length && Arrays.equals(part,
+				Arrays.copyOf(whole, part.length));
 	}
 
 	private static boolean is(ProjectStore files, ProjectPath path,

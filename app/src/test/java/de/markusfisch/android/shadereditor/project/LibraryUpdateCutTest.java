@@ -212,6 +212,92 @@ public class LibraryUpdateCutTest {
 	public void whatComesAlongIsFinishedToo() throws Exception {
 		cutAnywhere("spectrum", 3, () -> write(copy() + "/mine.glsl",
 				"float mine;\n"));
+		// Its line in the manifest, too.
+		assertEquals(Map.of("fft", "shadereditor/fft@2"), take().names());
+		// Part of a file, as a storage that writes in place leaves it.
+		manifest(3);
+		LibraryUpdate.named(files(), copy());
+		write("Sunset/lib/fft/fft.glsl", "");
+		LibraryUpdate.apply(files(), take(), false);
+		assertTrue(all().get("fft/fft.glsl").contains("fftSteps"));
+	}
+
+	private void cutIn(String path, String whole) throws IOException {
+		write(path, whole.substring(0, whole.length() / 2));
+	}
+
+	@Test
+	public void aFileThatIsThereInPartIsNotTheUsers() throws Exception {
+		open("drag", 1);
+		edit("dragging.glsl", "-dt / 0.047", "-dt / 0.1");
+		Map<String, String> mine = all();
+		LibraryUpdate.apply(files(), take(), false);
+		Map<String, String> end = all();
+		// Not yet written, it is merged; written in part, the rest is gone.
+		cutIn(copy() + "/drag.glsl", end.get("drag/drag.glsl"));
+		write(copy() + "/dragging.glsl", mine.get("drag/dragging.glsl"));
+		LibraryUpdate.Side take = take();
+		assertEquals(Set.of(), take.lost());
+		LibraryUpdate.apply(files(), take, false);
+		assertEquals(end, all());
+		cutIn(copy() + "/dragging.glsl", end.get("drag/dragging.glsl"));
+		take = take();
+		assertEquals(Set.of("dragging.glsl"), take.lost());
+	}
+
+	@Test
+	public void aMarkThatIsThereInPartIsNone() throws Exception {
+		open("drag", 1);
+		edit("drag.frag", "0.8)", "2.5)");
+		LibraryUpdate.apply(files(), take(), false);
+		Map<String, String> end = all();
+		String mark = copy() + "/.updating";
+		String text = read(new File(root, mark));
+		for (int n = 0; n < text.length(); ++n) {
+			write(mark, text.substring(0, n));
+			LibraryUpdate.apply(files(), take(), false);
+			assertEquals("of " + n, end, all());
+		}
+	}
+
+	@Test
+	public void anEmptyCopyThatWasCutOffStillTakesAll() throws Exception {
+		for (int version = 1; version <= 2; ++version) {
+			boolean killed = true;
+			for (int n = 0; killed; ++n) {
+				open("drag", 2);
+				Map<String, String> end = all();
+				manifest(version);
+				for (String file : end.keySet()) {
+					assertTrue(new File(root, "Sunset/lib/" + file).delete());
+				}
+				try {
+					LibraryUpdate.apply(dying(n), take(), false);
+					killed = false;
+				} catch (Killed e) {
+					LibraryUpdate.apply(files(), take(), false);
+				}
+				assertEquals("after " + n, end, all());
+			}
+		}
+	}
+
+	@Test
+	public void anEmptyFileHasNothingOfTheUsers() throws Exception {
+		open("drag", 2);
+		Map<String, String> end = all();
+		write(copy() + "/drag.glsl", "");
+		LibraryUpdate.apply(files(), take(), false);
+		assertEquals(end, all());
+	}
+
+	// The next version of the library may come before the mark went.
+	@Test
+	public void aMarkOfADoneUpdateSaysNothingLater() throws Exception {
+		open("spectrum", 3);
+		write(copy() + "/.updating", "shadereditor/spectrum@3\n" +
+				"shadereditor/spectrum@2 shadereditor/spectrum@3\nend");
+		assertNull(take().mark());
 	}
 
 	// It counts as changed by what the manifest says it is, name for name.

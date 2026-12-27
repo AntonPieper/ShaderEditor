@@ -26,18 +26,25 @@ final class LibraryThreeWay {
 			Map<String, LibraryUpdate.State> told, Set<String> lost) {
 	}
 
+	/**
+	 * What an update that was cut off had for a file: the hashes of what it
+	 * was to write, of so many bytes, and of what was there before.
+	 */
+	record Made(String result, int length, String before) {
+	}
+
 	private LibraryThreeWay() {
 	}
 
 	/**
 	 * mine is the copy, base the version it is of, theirs the one that comes,
 	 * of the library name. made is what an update that was cut off made of
-	 * the files, by their hashes: what it wrote is not merged again, and what
-	 * is not there is not one the user deleted.
+	 * the files: what it wrote is not merged again, what is not there is not
+	 * one the user deleted, and what it wrote in part is not theirs.
 	 */
 	static Plan of(String name, int version, Map<String, byte[]> mine,
 			Map<String, byte[]> base, Map<String, byte[]> theirs,
-			Map<String, String> made) {
+			Map<String, Made> made) {
 		Plan plan = new Plan(new LinkedHashMap<>(), new HashMap<>(),
 				new HashSet<>());
 		Set<String> all = new TreeSet<>(mine.keySet());
@@ -47,16 +54,27 @@ final class LibraryThreeWay {
 			byte[] is = mine.get(file);
 			byte[] was = base.get(file);
 			byte[] comes = theirs.get(file);
-			// A text the version has had is not the user's.
-			byte[] held = is != null && was != null &&
-					BundledVersions.shipped(name, version, file, is) ? was : is;
+			// A text the version has had is not the user's, nor is an empty one.
+			byte[] held = is != null && was != null && (is.length == 0 ||
+					BundledVersions.shipped(name, version, file, is)) ? was : is;
 			byte[] result;
-			String done = made.get(file);
-			if (done != null && is != null &&
-					done.equals(BundledVersions.hash(file, is))) {
+			Made done = made.get(file);
+			String hash = done != null && is != null
+					? BundledVersions.hash(file, is) : "";
+			if (done != null && hash.equals(done.result())) {
 				result = is;
 				if (!Arrays.equals(is, comes)) {
 					plan.told.put(file, LibraryUpdate.State.KEPT);
+				}
+			} else if (done != null && is != null &&
+					is.length < done.length() &&
+					!hash.equals(done.before())) {
+				// Not every storage writes a file as a whole.
+				result = comes;
+				if (comes == null || !LibraryUpdate.begins(comes, is) ||
+						!done.result().equals(BundledVersions.hash(file,
+								comes))) {
+					plan.lost.add(file);
 				}
 			} else if (was == null && comes == null &&
 					hasTwin(file, theirs)) {

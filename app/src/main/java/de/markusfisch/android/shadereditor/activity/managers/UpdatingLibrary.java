@@ -534,8 +534,11 @@ final class UpdatingLibrary {
 			return;
 		}
 		// Asked for once: the manifest says it from now on.
-		AddingLibrary.name(project, compared.manifest(), compared.origin(),
-				null, (named, why) -> saved(key, project, named != null
+		Map<String, String> names = new LinkedHashMap<>(
+				compared.take().names());
+		names.putAll(compared.origin());
+		AddingLibrary.name(project, compared.manifest(), names, null,
+				(named, why) -> saved(key, project, named != null
 						? compared.manifest() : null, store ->
 						LibraryUpdate.named(store, compared.copy()), () -> {
 					host.changed(key);
