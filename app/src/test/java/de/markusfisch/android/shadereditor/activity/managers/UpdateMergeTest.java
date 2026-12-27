@@ -453,11 +453,23 @@ public class UpdateMergeTest {
 		assertEquals(1, error.line());
 		assertEquals(FILE + ":1", error.location());
 		// As the engine reports it, which draws nothing here.
-		ReflectionHelpers.callInstanceMethod(library(), "showErrors",
-				ClassParameter.from(List.class, files().build().preparation()
-						.diagnostics()));
+		tellErrors();
 		assertFalse(files().file().getProject()
 				.diagnostics(ProjectPath.of(HIDDEN)).isEmpty());
+		// "Line 1" in the bar leads there, not to the library's file.
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		BarState state = ReflectionHelpers.getField(frame, "state");
+		assertTrue(state.goesToLine());
+		assertEquals(ProjectPath.of(HIDDEN), state.first().file());
+	}
+
+	private void tellErrors() {
+		ShaderViewManager pictures = ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager");
+		ReflectionHelpers.<ShaderViewManager.Listener>getField(pictures,
+				"listener").onInfoLog(files().build().preparation()
+				.diagnostics());
+		ShadowLooper.idleMainLooper();
 	}
 
 	@Test
