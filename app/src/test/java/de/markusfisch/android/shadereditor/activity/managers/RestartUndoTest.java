@@ -128,6 +128,21 @@ public class RestartUndoTest {
 		assertEquals(1, world.view.undone);
 	}
 
+	// Nothing of the other one runs, and the one that does is not to be
+	// started by a button that was said of it while another is in front.
+	@Test
+	public void restartAnywayDoesNothingForAnotherShader() throws Exception {
+		world.write("Bad/main.frag", "#include \"missing.glsl\"\n" +
+				"void main() {}\n");
+		held();
+		Snackbar said = StateWorld.field(world.undo(), "said");
+		world.open("Bad/main.frag");
+		said.getView().findViewById(
+				com.google.android.material.R.id.snackbar_action)
+				.performClick();
+		assertEquals(0, world.view.restarted);
+	}
+
 	private void held() {
 		world.start("Pond/main.frag");
 		assertFalse(world.undo().restarts());

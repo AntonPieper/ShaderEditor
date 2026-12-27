@@ -13,6 +13,8 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.snackbar.Snackbar;
 
+import java.util.Objects;
+
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -103,8 +105,14 @@ public final class RestartUndo {
 		if (said == null || !said.isShownOrQueued()) {
 			model.undoable = null;
 		}
+		String of = inFront();
 		show(activity.getString(R.string.restart_held),
-				R.string.restart_anyway, view::restartAnyway);
+				R.string.restart_anyway, () -> {
+			// Another may be in front, with nothing that runs.
+			if (Objects.equals(of, inFront())) {
+				view.restartAnyway();
+			}
+		});
 		Snackbar held = said;
 		held.addCallback(new Snackbar.Callback() {
 			@Override
@@ -117,6 +125,14 @@ public final class RestartUndo {
 				}
 			}
 		});
+	}
+
+	@Nullable
+	private String inFront() {
+		ProjectFile file = open.get();
+		ProjectPath running = file != null
+				? file.getProject().running() : null;
+		return running != null ? shader(file, running) : null;
 	}
 
 	/** What the shader kept went back to then, which can be undone. */
