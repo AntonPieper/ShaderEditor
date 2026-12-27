@@ -134,15 +134,23 @@ android {
 			it.systemProperty("robolectric.offline", "true")
 			it.systemProperty("robolectric.dependency.dir",
 				layout.buildDirectory.dir("robolectric").get().asFile.path)
-			// CI shares the tests among machines: "1/2" runs the classes whose
-			// path hashes to the first of two. Every class is in exactly one,
-			// new ones too. Without it, all of them run.
+			// CI shares the tests among machines: "3/3" runs ScreensFitTest,
+			// which takes as long as a whole share of the rest and runs in
+			// one JVM; "1/3" the classes whose path hashes to the first of
+			// the two others. Every class is in exactly one, new ones too.
+			// Without it, all of them run.
 			providers.gradleProperty("testShard").orNull?.let { shard ->
 				val (number, count) = shard.split("/").map(String::toInt)
-				require(number in 1..count) { "testShard is like 1/2, not $shard" }
+				require(count > 1 && number in 1..count) {
+					"testShard is like 1/3, not $shard"
+				}
 				it.exclude { file ->
-					!file.isDirectory && file.path.substringBefore('$')
-						.removeSuffix(".class").hashCode().mod(count) != number - 1
+					val name = file.path.substringBefore('$').removeSuffix(".class")
+					!file.isDirectory && number != if (name.endsWith("/ScreensFitTest")) {
+						count
+					} else {
+						name.hashCode().mod(count - 1) + 1
+					}
 				}
 			}
 		}

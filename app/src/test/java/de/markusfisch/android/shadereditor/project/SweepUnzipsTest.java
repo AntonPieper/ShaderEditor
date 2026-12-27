@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 // What a process that ended left in a provider's folder is removed beside
 // everything else: the library opens although the provider never answers.
@@ -65,7 +66,7 @@ public class SweepUnzipsTest {
 			boolean[] opened = {false};
 			projects.openLibrary(library -> opened[0] = true);
 			until("the library opened", () -> opened[0]);
-			until("the provider was asked", () -> ASKED.getCount() == 0);
+			awaitAsked(ASKED);
 		} finally {
 			ANSWER.countDown();
 		}
@@ -118,7 +119,7 @@ public class SweepUnzipsTest {
 						(FileTexts.Callback<Unzip.Result>) done ->
 								result[0] = done)));
 		try {
-			until("the provider was asked", () -> asked.getCount() == 0);
+			awaitAsked(asked);
 			boolean[] opened = {false};
 			projects.openLibrary(library -> opened[0] = true);
 			until("the library opened", () -> opened[0]);
@@ -128,6 +129,14 @@ public class SweepUnzipsTest {
 		until("it is taken back", () -> result[0] != null);
 		assertEquals(new Unzip.Result(null, null, false), result[0]);
 		assertEquals(List.of(), documents.children(documents.root));
+	}
+
+	// Counted down on the thread that asks, which tells the main thread
+	// nothing: until() would sleep its whole time and only then look.
+	private static void awaitAsked(CountDownLatch asked)
+			throws InterruptedException {
+		assertTrue("the provider was not asked",
+				asked.await(2, TimeUnit.MINUTES));
 	}
 
 	public static final class Hanging extends ContentProvider {

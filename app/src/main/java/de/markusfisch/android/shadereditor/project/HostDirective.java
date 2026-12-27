@@ -326,7 +326,7 @@ public record HostDirective(
 	public static final int MAX_FPS = 240;
 	/** Most runs of one pass in a frame, and of all passes of a build. */
 	public static final int MAX_STEPS = 64;
-	public static final int MAX_RUNS = 256;
+	public static final int MAX_RUNS = 512;
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
