@@ -1,0 +1,270 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+
+import android.os.Looper;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.TextView;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.ShaderView;
+
+// The bar's line says "Building" while the newest build has neither drawn
+// nor failed for 300 ms. No GL runs here, so a build ends when the test says.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35}, qualifiers = "w360dp-h780dp-port-420dpi")
+public class BuildingLineTest {
+	@Rule
+	public final Screens screens = new Screens();
+
+	private ActivityController<MainActivity> screen;
+	private int announced;
+
+	@Before
+	public void start() throws IOException {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		folder.mkdirs();
+		for (String name : new String[]{"one.frag", "two.frag",
+				"three.frag"}) {
+			Files.write(new File(folder, name).toPath(),
+					"void main() {}\n".getBytes(StandardCharsets.UTF_8));
+		}
+		var manager = RuntimeEnvironment.getApplication()
+				.getSystemService(AccessibilityManager.class);
+		Shadows.shadowOf(manager).setEnabled(true);
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		open("one.frag");
+		settled(true);
+		rate("58 fps");
+		assertLine("58 fps");
+		announced();
+	}
+
+	@Test
+	public void aQuickBuildShowsNothing() {
+		open("two.frag");
+		after(299);
+		assertLine("58 fps");
+		settled(true);
+		after(2000);
+		assertLine("58 fps");
+		assertEquals(0, announced());
+	}
+
+	@Test
+	public void aSlowBuildSaysSoUntilItDrewAndIsSpokenOnceOfAnOpening() {
+		open("two.frag");
+		after(299);
+		assertLine("58 fps");
+		after(1);
+		assertLine(building());
+		after(20_000);
+		// The old picture draws on and reports its rate.
+		rate("57 fps");
+		assertLine(building());
+		assertEquals(1, announced());
+		settled(true);
+		assertLine("57 fps");
+		assertEquals(0, announced());
+	}
+
+	@Test
+	public void ofTwoInARowOnlyTheNewestEndsIt() {
+		open("two.frag");
+		int first = engine().requested();
+		open("three.frag");
+		after(300);
+		assertLine(building());
+		assertEquals(1, announced());
+		settled(first, true);
+		assertLine(building());
+		settled(true);
+		assertLine("58 fps");
+	}
+
+	@Test
+	public void aFailedBuildEndsIt() {
+		open("two.frag");
+		after(300);
+		settled(false);
+		assertLine("58 fps");
+	}
+
+	@Test
+	public void aTypedBuildIsNeverSpoken() {
+		int before = engine().requested();
+		var code = (CodeView) screen.get().findViewById(R.id.code_view);
+		var input = code.onCreateInputConnection(new EditorInfo());
+		input.commitText("float a;\n", 1);
+		Screens.untilOnClock("the typed text runs",
+				() -> engine().requested() != before);
+		after(300);
+		assertLine(building());
+		assertEquals(0, announced());
+		settled(true);
+		assertLine("58 fps");
+	}
+
+	@Test
+	public void aPausedShaderSaysItWhileItBuilds() {
+		Frame frame = frame();
+		frame.setPicture(false, 1, true);
+		String paused = screen.get().getString(R.string.passes_paused);
+		assertLine(paused);
+		open("two.frag");
+		frame.setPicture(false, 1, true);
+		after(300);
+		assertLine(building());
+		settled(true);
+		assertLine(paused);
+	}
+
+	@Test
+	public void aTurnKeepsSayingIt() {
+		open("two.frag");
+		after(300);
+		screen.recreate();
+		round();
+		Screens.awaitFirstFile(screen);
+		after(300);
+		assertLine(building());
+		settled(true);
+		assertNotEquals(building(), line());
+	}
+
+	@Test
+	public void leavingEndsItAndComingBackAsksAgain() {
+		open("two.frag");
+		after(300);
+		announced();
+		screen.pause();
+		assertNotEquals(building(), line());
+		after(2000);
+		assertNotEquals(building(), line());
+		screen.resume();
+		round();
+		after(300);
+		assertLine(building());
+		assertEquals(0, announced());
+		settled(true);
+		assertNotEquals(building(), line());
+	}
+
+	private String building() {
+		return screen.get().getString(R.string.tuning_building);
+	}
+
+	private String line() {
+		return ((TextView) screen.get().findViewById(R.id.bar_line))
+				.getText().toString();
+	}
+
+	private void assertLine(String expected) {
+		assertEquals(expected, line());
+	}
+
+	private Frame frame() {
+		return ReflectionHelpers.getField(screen.get(), "frame");
+	}
+
+	private void rate(String rate) {
+		frame().setFrameRate(rate);
+		round();
+	}
+
+	// Runs what is due, then lets millis pass.
+	private void after(int millis) {
+		round();
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(millis));
+	}
+
+	private ShaderEngine engine() {
+		return ((ShaderView) screen.get().findViewById(R.id.preview))
+				.getEngine();
+	}
+
+	private void settled(boolean drew) {
+		settled(engine().requested(), drew);
+	}
+
+	private void settled(int request, boolean drew) {
+		ShaderEngine.Listener listener = ReflectionHelpers.getField(engine(),
+				"listener");
+		listener.onSettled(request, drew);
+		round();
+	}
+
+	// Opens name and returns once it is given to the engine, with no time
+	// passed.
+	private void open(String name) {
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		ProjectPath path = ProjectPath.parse(name).value();
+		int before = engine().requested();
+		files.open(files.key(), path, false);
+		Screens.until(name + " runs", () -> path.equals(
+				files.file().getPath()) && engine().requested() != before);
+		round();
+	}
+
+	// How often a screen reader was told "Building" since the last call.
+	private int announced() {
+		var manager = RuntimeEnvironment.getApplication()
+				.getSystemService(AccessibilityManager.class);
+		int count = 0;
+		for (AccessibilityEvent event : Shadows.shadowOf(manager)
+				.getSentAccessibilityEvents()) {
+			if (event.getEventType() ==
+					AccessibilityEvent.TYPE_ANNOUNCEMENT &&
+					event.getText().toString().contains(building())) {
+				++count;
+			}
+		}
+		int since = count - announced;
+		announced = count;
+		return since;
+	}
+
+	private static void round() {
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		try {
+			ReflectionHelpers.<ExecutorService>getStaticField(Projects.class,
+					"QUEUE").submit(() -> {
+			}).get();
+		} catch (InterruptedException | ExecutionException e) {
+			throw new AssertionError(e);
+		}
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+}

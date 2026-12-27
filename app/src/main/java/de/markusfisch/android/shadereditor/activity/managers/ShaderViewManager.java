@@ -75,6 +75,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		// draw one. Invoked on the main thread.
 		void onShaderSettled(boolean drew);
 
+		// The newest build has neither drawn nor failed for BUILDING_MS,
+		// or no longer is building; opened, of a shader just opened.
+		default void onBuilding(boolean building, boolean opened) {
+		}
+
 		// Warnings for what runs that are read after its picture, beside
 		// the info log and in place of those told before.
 		default void onLateWarnings(
@@ -147,6 +152,15 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// The request of the engine that settled last.
 	private int settledRequest = -1;
 	private int given;
+	// A build quicker than this is not said to be one.
+	static final long BUILDING_MS = 300;
+	private final Runnable sayBuilding = this::sayBuilding;
+	private boolean building;
+	// The picture of the plan set last, and whether it is a new one whose
+	// build has not been said yet.
+	@Nullable
+	private Object planned;
+	private boolean opened;
 	// What the engine was given last, or null for a plan or nothing.
 	@Nullable
 	private String shaderSource;
@@ -203,6 +217,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		// gone already, or count for the shader loaded on resume. The GL
 		// thread is paused now and tells nothing more.
 		mainHandler.removeCallbacksAndMessages(null);
+		endBuild();
 	}
 
 	/** Run leaving before a pause, while the last frame can be asked for. */
@@ -216,6 +231,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		if (visible) {
 			listener.onShaderLoading(shaderSource);
 			shaderView.onResume();
+			awaitBuild();
 		}
 	}
 
@@ -227,6 +243,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		listener.onShaderLoading(text);
 		shaderView.setShader(text, quality);
 		showPicture(true);
+		awaitBuild();
 	}
 
 	/** Return the source the engine was given last, null for a plan. */
@@ -260,6 +277,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		listener.onShaderLoading(null);
 		shaderView.setPlan(preparation, quality, picture, earlier);
 		showPicture(true);
+		awaitBuild();
 	}
 
 	/**
@@ -277,6 +295,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		++given;
 		shaderView.continuePlan(preparation, quality, picture, tunings,
 				heard);
+		awaitBuild();
 	}
 
 	/**
@@ -455,7 +474,37 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		soundListener = listener;
 	}
 
+	// Counts from the newest request; once said, it stays until it ends.
+	private void awaitBuild() {
+		mainHandler.removeCallbacks(sayBuilding);
+		if (!building || opened) {
+			mainHandler.postDelayed(sayBuilding, BUILDING_MS);
+		}
+	}
+
+	private void sayBuilding() {
+		if (showsPicture() && shaderView.getEngine().requested() > 0 &&
+				!hasShaderSettled()) {
+			building = true;
+			listener.onBuilding(true, opened);
+			opened = false;
+		}
+	}
+
+	private void endBuild() {
+		mainHandler.removeCallbacks(sayBuilding);
+		opened = false;
+		if (building) {
+			building = false;
+			listener.onBuilding(false, false);
+		}
+	}
+
 	private void tellPlan(@Nullable Object picture) {
+		if (picture != null && !picture.equals(planned)) {
+			opened = true;
+		}
+		planned = picture;
 		SoundListener told = soundListener;
 		if (told != null) {
 			told.onPlan(picture);
@@ -505,6 +554,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderSource = null;
 		tellPlan(null);
 		showPicture(false);
+		endBuild();
 		listener.onLastPicture(false);
 		errors.forget();
 		listener.onNothingReported();
@@ -513,6 +563,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void setVisibility(boolean visible) {
 		this.visible = visible;
 		apply();
+		if (!visible) {
+			endBuild();
+		}
 	}
 
 	/** Whether a picture is on screen: the run mode shows it, and runs. */
@@ -662,6 +715,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		listener.onShaderLoading(shaderSource);
 		listener.onQualityChanged(quality);
 		shaderView.setQuality(quality);
+		awaitBuild();
 	}
 
 	// The entry of quality in the chip, made or changed for one that is
@@ -840,6 +894,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				mainHandler.post(() -> {
 					settledRequest = request;
 					if (hasShaderSettled()) {
+						endBuild();
 						listener.onShaderSettled(drew);
 					}
 				});
