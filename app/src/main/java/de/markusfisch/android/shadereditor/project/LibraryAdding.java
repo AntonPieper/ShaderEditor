@@ -165,29 +165,33 @@ public final class LibraryAdding {
 			return written.containsKey(path);
 		}
 
-		/** The file of what was written that was changed since, or null. */
-		public String changed(ProjectStore files) {
+		/**
+		 * Why what was written cannot go: a file of it was changed since,
+		 * or cannot be read; or null.
+		 */
+		public Said changed(ProjectStore files) {
 			for (Map.Entry<ProjectPath, byte[]> file : written.entrySet()) {
-				if (!(files.read(file.getKey())
-						instanceof ProjectFiles.Content content &&
+				ProjectFiles.Read read = files.read(file.getKey());
+				if (read instanceof ProjectFiles.Failed failed) {
+					return Said.of(Said.Kind.NOT_READ_SAYS,
+							file.getKey().toString(), failed.said());
+				}
+				if (!(read instanceof ProjectFiles.Content content &&
 						Arrays.equals(content.bytes(), file.getValue()))) {
-					return file.getKey().toString();
+					return Said.of(Said.Kind.CHANGED_AFTER,
+							file.getKey().toString());
 				}
 			}
 			return null;
 		}
 
 		/**
-		 * Removes what was written, or returns the file that was changed
-		 * since and leaves all of it.
+		 * Removes what was written, or returns why not and leaves all of
+		 * it.
 		 */
-		public String takeBack(ProjectStore files) {
-			String changed = changed(files);
-			if (changed != null) {
-				return changed;
-			}
-			Said left = copy.undo();
-			return left != null ? left.english() : null;
+		public Said takeBack(ProjectStore files) {
+			Said changed = changed(files);
+			return changed != null ? changed : copy.undo();
 		}
 	}
 

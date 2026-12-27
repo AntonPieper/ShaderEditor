@@ -732,18 +732,23 @@ final class AddingLibrary {
 			if (link.project().document(path) != step.getKey() ||
 					!step.getKey().endsWith(step.getValue())) {
 				host.tell(R.string.library_not_undone, null, link.name(),
-						path.toString());
+						changedSince(path));
 				return;
 			}
 		}
 		for (ProjectPath unsaved : link.project().unsaved()) {
 			if (link.added().wrote(unsaved)) {
 				host.tell(R.string.library_not_undone, null, link.name(),
-						unsaved.toString());
+						changedSince(unsaved));
 				return;
 			}
 		}
 		takeBack(link);
+	}
+
+	@NonNull
+	private static Said changedSince(@NonNull ProjectPath path) {
+		return Said.of(Said.Kind.CHANGED_AFTER, path.toString());
 	}
 
 	// First the lines, then the files: only once the text without the lines
@@ -757,21 +762,21 @@ final class AddingLibrary {
 			for (RenameReferences.Rename move : link.moves()) {
 				if (store.exists(move.from)) {
 					return new ProjectStore.Refused(
-							ProjectStore.Refusal.FAILED,
-							move.from.toString());
+							ProjectStore.Refusal.FAILED, Said.of(
+							Said.Kind.NAME_EXISTS, move.from.toString()));
 				}
 			}
-			String changed = link.added().changed(store);
+			Said changed = link.added().changed(store);
 			return changed == null ? new ProjectStore.Done(null)
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 							changed);
 		}, change -> {
-			Object why = change instanceof ProjectStore.Refused refused
+			Said why = change instanceof ProjectStore.Refused refused
 					? refused.said() : null;
 			for (Map.Entry<ProjectPath, Document> changed :
 					link.changed().entrySet()) {
 				if (why == null && !changed.getValue().endsWith(link)) {
-					why = changed.getKey().toString();
+					why = changedSince(changed.getKey());
 				}
 			}
 			if (why != null) {
@@ -811,7 +816,7 @@ final class AddingLibrary {
 	}
 
 	private void removeCopy(@NonNull Link link) {
-		String[] changed = {null};
+		Said[] changed = {null};
 		host.change(link.key(), store -> {
 			changed[0] = link.added().takeBack(store);
 			return new ProjectStore.Done(null);

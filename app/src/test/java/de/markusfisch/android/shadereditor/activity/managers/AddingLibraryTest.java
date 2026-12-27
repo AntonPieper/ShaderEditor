@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceAssembly;
@@ -145,7 +146,8 @@ public class AddingLibraryTest {
 						: message == R.string.library_added_moved
 								? "added and moved " + args[1] + " to " + args[2]
 						: message == R.string.library_not_undone
-								? "not undone " + args[0] + " " + args[1]
+								? "not undone " + args[0] + " " +
+							((Said) args[1]).english()
 						: message == R.string.to_library_done
 								? "moved " + args[0] + " to " + args[1]
 						: message == R.string.to_library_kept
@@ -271,7 +273,8 @@ public class AddingLibraryTest {
 			type(document(edited));
 			undo.run();
 			run();
-			assertEquals("not undone noise " + edited, told.get(told.size() - 1));
+			assertEquals("not undone noise " + edited + " was changed since",
+					told.get(told.size() - 1));
 			assertTrue(copied());
 			assertTrue(document(main).text().toString().contains("noise"));
 			assertTrue(document(manifest).text().toString()
@@ -651,7 +654,7 @@ public class AddingLibraryTest {
 		assertNull("left memory", document(manifest));
 		undo.run();
 		run();
-		assertEquals("not undone noise shader-project.json",
+		assertEquals("not undone noise shader-project.json was changed since",
 				told.get(told.size() - 1));
 		assertTrue(copied());
 		assertTrue(document(main).text().toString().contains("noise"));
@@ -966,7 +969,8 @@ public class AddingLibraryTest {
 				boolean back = isKept(where);
 				undone.add(back);
 				assertEquals(where, !back,
-						told.contains("not undone glow main.frag"));
+						told.contains(
+						"not undone glow main.frag was changed since"));
 				disk.restart();
 				disk.load(main);
 				assertEquals(where, back, isKept(where));
