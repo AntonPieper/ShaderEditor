@@ -939,6 +939,18 @@ public final class OpenProject {
 	}
 
 	// With its text, selection and undo history, while in memory, else null.
+	/** The texts of the files in memory, to tell later which were edited. */
+	public Map<ProjectPath, Text> texts() {
+		var texts = new HashMap<ProjectPath, Text>();
+		for (var path : records.keySet()) {
+			Document document = document(path);
+			if (document != null) {
+				texts.put(path, document.text());
+			}
+		}
+		return texts;
+	}
+
 	public Document document(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null ? record.document() : null;

@@ -52,6 +52,8 @@ final class StateWorld extends ExternalResource {
 		Runnable done;
 		ShaderEngine.ThumbnailCallback callback;
 		int undone;
+		// What the way back asked to see last.
+		Map<String, byte[]> previewed;
 		// What keep=yes marks in what runs.
 		Set<String> marked;
 
@@ -65,7 +67,8 @@ final class StateWorld extends ExternalResource {
 			return marked;
 		}
 
-		// The way back holds the picture and shows none: nothing draws here.
+		// The way back holds the picture, and what it shows is only noted:
+		// nothing draws here.
 		@Override
 		void setHeld(boolean held) {
 		}
@@ -73,6 +76,8 @@ final class StateWorld extends ExternalResource {
 		@Override
 		void preview(@NonNull Keep keep, @Nullable Map<String, byte[]> picture,
 				@NonNull Runnable done, @NonNull Runnable ended) {
+			previewed = picture;
+			done.run();
 		}
 
 		@Override
@@ -178,6 +183,17 @@ final class StateWorld extends ExternalResource {
 		ReflectionHelpers.setField(undo(), "view", view);
 		ReflectionHelpers.setField(field(library(), "keptStates"), "view",
 				view);
+	}
+
+	// Android ends the process and brings the screen back from what it saved.
+	void restore() {
+		var saved = new android.os.Bundle();
+		screen.pause().stop().saveInstanceState(saved).destroy();
+		screen = screens.build(MainActivity.class).create(saved).start()
+				.restoreInstanceState(saved).postCreate(saved).resume()
+				.visible();
+		fake();
+		work();
 	}
 
 	// Behind another app, and in front again.
