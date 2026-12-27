@@ -540,7 +540,7 @@ final class UpdatingLibrary {
 								Site.Failure.Why.GONE && !failure.needsNewerApp()
 								? R.string.library_half_gone
 								: CommunityLibraries.why(failure), null, name,
-						failure.getMessage());
+						failure.said());
 			} else if (!now.equals(was)) {
 				host.tell(published.cut ? R.string.library_half_renamed
 						: R.string.library_renamed, null, name, now);

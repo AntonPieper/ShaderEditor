@@ -435,7 +435,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 						public InputStream open(String path)
 								throws LibraryArchive.Refused {
 							if (!wanted.still()) {
-								throw new LibraryArchive.Refused(PUT_AWAY);
+								throw new LibraryArchive.Refused(
+										Said.reason(PUT_AWAY));
 							}
 							byte[] bytes = pictures.containsKey(path)
 									? picture(state, pictures.get(path))
@@ -451,7 +452,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 						}
 					}, out);
 			if (!wanted.still()) {
-				throw new LibraryArchive.Refused(PUT_AWAY);
+				throw new LibraryArchive.Refused(Said.reason(PUT_AWAY));
 			}
 			return zip;
 		} catch (LibraryArchive.Refused e) {

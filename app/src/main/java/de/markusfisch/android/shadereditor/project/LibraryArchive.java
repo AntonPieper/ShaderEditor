@@ -33,10 +33,6 @@ final class LibraryArchive {
 	static class Refused extends Exception {
 		private final Said said;
 
-		Refused(String reason) {
-			this(Said.reason(reason));
-		}
-
 		Refused(Said said) {
 			super(said.english());
 			this.said = said;
@@ -133,8 +129,7 @@ final class LibraryArchive {
 			try {
 				if (fields.length == 2 && fields[0].equals("format") &&
 						Integer.parseInt(fields[1]) > FORMAT) {
-					throw new Refused("it was made by a newer version of " +
-							"ShaderEditor (format " + fields[1] + ")");
+					throw new Refused(Said.of(Said.Kind.MADE_NEWER, fields[1]));
 				} else if (fields.length == 2 &&
 						fields[0].equals("template")) {
 					template = fields[1];
@@ -180,10 +175,11 @@ final class LibraryArchive {
 			String taken = files.get(key);
 			if (taken != null) {
 				throw new Refused(taken.equals(path.toString())
-						? show(name) + " is in it twice"
+						? Said.of(Said.Kind.NAME_TWICE, show(name))
 						: clash(taken, path));
 			} else if (folders.containsKey(key)) {
-				throw new Refused(show(name) + " is a file and a folder");
+				throw new Refused(Said.of(
+						Said.Kind.NAME_FILE_AND_FOLDER, show(name)));
 			}
 			files.put(key, path.toString());
 			return path;
@@ -217,7 +213,8 @@ final class LibraryArchive {
 		private ProjectPath path(String name) throws Refused {
 			if (name.length() > LONGEST_PATH || name.getBytes(
 					StandardCharsets.UTF_8).length > LONGEST_PATH) {
-				throw new Refused(show(name) + " is longer than a path may be");
+				throw new Refused(
+						Said.of(Said.Kind.NAME_PATH_TOO_LONG, show(name)));
 			}
 			String[] parts = name.split("/", -1);
 			boolean hidden = false;
@@ -226,15 +223,15 @@ final class LibraryArchive {
 						: NAMING.check(part);
 				if (problem == Naming.Problem.EMPTY || part.equals(".") ||
 						part.equals("..")) {
-					throw new Refused(show(name) +
-							" is not a name inside a library");
+					throw new Refused(
+							Said.of(Said.Kind.NAME_OUTSIDE, show(name)));
 				} else if (problem == Naming.Problem.INVALID_CHARACTER) {
-					throw new Refused(show(name) + " has a character no " +
-							"folder holds in a name");
+					throw new Refused(Said.of(
+							Said.Kind.NAME_BAD_CHARACTER, show(name)));
 				} else if (part.getBytes(StandardCharsets.UTF_8).length >
 						LONGEST) {
-					throw new Refused(show(name) + " is longer than a " +
-							"name may be");
+					throw new Refused(
+							Said.of(Said.Kind.NAME_TOO_LONG, show(name)));
 				}
 				hidden |= problem == Naming.Problem.HIDDEN;
 			}
@@ -253,8 +250,8 @@ final class LibraryArchive {
 			}
 			ProjectParseResult<ProjectPath> path = ProjectPath.parse(name);
 			if (!path.isSuccess()) {
-				throw new Refused(show(name) +
-						" is not a name inside a library");
+				throw new Refused(
+						Said.of(Said.Kind.NAME_OUTSIDE, show(name)));
 			}
 			return path.value();
 		}
@@ -264,22 +261,23 @@ final class LibraryArchive {
 			String key = fold(folder);
 			String taken = folders.get(key);
 			if (files.containsKey(key)) {
-				throw new Refused(show(folder) + " is a file and a folder");
+				throw new Refused(Said.of(
+						Said.Kind.NAME_FILE_AND_FOLDER, show(folder)));
 			} else if (taken != null && !taken.equals(folder)) {
-				throw new Refused(show(taken) + " and " + show(folder) +
-						" differ only by case, which a phone cannot keep " +
-						"apart");
+				throw new Refused(Said.of(Said.Kind.NAMES_BY_CASE,
+						show(taken), show(folder)));
 			}
 			if (taken == null && (held += folder.length()) > MOST_FOLDERS) {
-				throw new Refused("the names of its folders are too long");
+				throw new Refused(
+						Said.of(Said.Kind.FOLDER_NAMES_TOO_LONG));
 			}
 			folders.put(key, folder);
 			return key;
 		}
 
-		private static String clash(String taken, ProjectPath path) {
-			return show(taken) + " and " + show(path.toString()) +
-					" differ only by case, which a phone cannot keep apart";
+		private static Said clash(String taken, ProjectPath path) {
+			return Said.of(Said.Kind.NAMES_BY_CASE, show(taken),
+					show(path.toString()));
 		}
 
 		// The name two names share that an archive does not tell apart.

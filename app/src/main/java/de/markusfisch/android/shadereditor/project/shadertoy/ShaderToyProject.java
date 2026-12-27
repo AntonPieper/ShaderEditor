@@ -12,6 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Input;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Kind;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Pass;
@@ -40,7 +41,7 @@ public final class ShaderToyProject {
 	 * @param name the shader's title, or null
 	 */
 	public record Converted(String name, Map<String, String> files,
-			List<String> warnings, String refusal) {
+			List<Said> warnings, Said refusal) {
 	}
 
 	// A tab that is drawn, by its file; order is its place among the
@@ -72,7 +73,7 @@ public final class ShaderToyProject {
 
 	private final ShaderToyShader shader;
 	private final Map<String, String> files = new LinkedHashMap<>();
-	private final List<String> warnings = new ArrayList<>();
+	private final List<Said> warnings = new ArrayList<>();
 	private final List<Drawn> buffers = new ArrayList<>();
 	// The code of Common without its comments, or "".
 	private String common = "";
@@ -128,7 +129,7 @@ public final class ShaderToyProject {
 			return new Converted(null, Map.of(), List.of(), read.refusal());
 		}
 		Converted converted = of(read.shader());
-		List<String> warnings = new ArrayList<>(read.notes());
+		List<Said> warnings = new ArrayList<>(read.notes());
 		warnings.addAll(converted.warnings());
 		return new Converted(converted.name(), converted.files(), warnings,
 				converted.refusal());
@@ -136,7 +137,7 @@ public final class ShaderToyProject {
 
 	public static Converted of(ShaderToyShader shader) {
 		ShaderToyProject project = new ShaderToyProject(shader);
-		String refusal = project.convert();
+		Said refusal = project.convert();
 		String name = shader.name() != null && !shader.name().trim().isEmpty()
 				? ShaderToyHeader.line(shader.name())
 				: null;
@@ -146,7 +147,7 @@ public final class ShaderToyProject {
 	}
 
 	// Return why there is no project, or null.
-	private String convert() {
+	private Said convert() {
 		Pass image = null;
 		// ShaderToy puts every Common above a tab's code, in their
 		// order: one file here.
@@ -157,7 +158,7 @@ public final class ShaderToyProject {
 			switch (pass.kind()) {
 				case IMAGE:
 					if (image != null) {
-						return "it has two Image passes";
+						return Said.of(Said.Kind.TOY_TWO_IMAGES);
 					}
 					image = pass;
 					break;
@@ -169,9 +170,9 @@ public final class ShaderToyProject {
 				case BUFFER:
 					String letter = letter(pass, letters);
 					if (letter == null) {
-						return "it has more buffers than there are letters";
+						return Said.of(Said.Kind.TOY_TOO_MANY_BUFFERS);
 					} else if (!letters.add(letter)) {
-						return "two passes write Buffer " + letter;
+						return Said.of(Said.Kind.TOY_SAME_BUFFER, letter);
 					}
 					buffers.add(new Drawn(pass, "buffer" + letter + ".frag",
 							"Buffer " + letter, buffers.size()));
@@ -183,26 +184,18 @@ public final class ShaderToyProject {
 							: pass.kind() == Kind.SOUND ? "sound"
 							: pass.name().replaceAll("[^A-Za-z0-9 _-]", "_"));
 					kept.put(file, pass.code());
-					warnings.add(pass.kind() == Kind.CUBEMAP ||
-							pass.kind() == Kind.VOLUME
-							? "The " + pass.name() + " tab draws a " +
-							(pass.kind() == Kind.CUBEMAP
-									? "cubemap"
-									: "volume texture") +
-							", which the app cannot do. Its code is kept in " +
-							file + " and is not run."
+					warnings.add(Said.of(pass.kind() == Kind.CUBEMAP
+							? Said.Kind.TOY_CUBEMAP_TAB
+							: pass.kind() == Kind.VOLUME
+							? Said.Kind.TOY_VOLUME_TAB
 							: pass.kind() == Kind.SOUND
-							? "The " + pass.name() + " tab makes sound, " +
-							"which the app does not do. Its code is kept " +
-							"in " + file + " and is not run."
-							: "The tab " + pass.name() + " is of a kind the " +
-							"import does not know. Its code is kept in " +
-							file + " and is not run.");
+							? Said.Kind.TOY_SOUND_TAB
+							: Said.Kind.TOY_OTHER_TAB, pass.name(), file));
 					break;
 			}
 		}
 		if (image == null) {
-			return "it has no Image pass";
+			return Said.of(Said.Kind.TOY_NO_IMAGE);
 		}
 		if (shared != null) {
 			hasCommon = true;
@@ -307,8 +300,7 @@ public final class ShaderToyProject {
 	private String text(Drawn drawn) {
 		String code = ShaderToyHeader.code(drawn.pass().code(), false);
 		if (MAIN.matcher(code).find()) {
-			warnings.add(drawn.file() + " defines main itself, so it was " +
-					"kept as it is, without ShaderToy's inputs.");
+			warnings.add(Said.of(Said.Kind.TOY_OWN_MAIN, drawn.file()));
 			return ended(drawn.pass().code());
 		}
 		String all = common + "\n" + code;
@@ -330,7 +322,8 @@ public final class ShaderToyProject {
 			// A pasted tab's channels are only declared, side by side.
 			sb.append(pasted ? "" : "\n").append(channel.lines());
 			if (channel.warning() != null) {
-				warnings.add(drawn.file() + ": " + channel.warning());
+				warnings.add(Said.of(Said.Kind.NAMED, drawn.file(),
+						channel.warning()));
 			}
 		}
 		sb.append('\n').append(ShaderToyHeader.inputs(all, channels));

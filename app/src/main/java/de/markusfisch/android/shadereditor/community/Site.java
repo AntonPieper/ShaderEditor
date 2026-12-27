@@ -33,6 +33,7 @@ import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 
 /**
@@ -121,6 +122,8 @@ public final class Site {
 
 		private final Why why;
 		private final int status;
+		// What a person is told; null where no screen shows it.
+		private Said said;
 		private final boolean newer;
 
 		private Failure(Why why, int status, String message, Throwable cause,
@@ -135,10 +138,21 @@ public final class Site {
 			this(why, 0, message, cause, false);
 		}
 
+		/** With a reason a screen words. */
+		public Failure(Why why, Said said, Throwable cause) {
+			this(why, 0, said.english(), cause, false);
+			this.said = said;
+		}
+
 		/** A file that arrived and is not one of Community's. */
 		static Failure unreadable(Index.Unreadable e) {
 			return new Failure(Why.UNREADABLE, 0, e.getMessage(), e,
 					e.needsNewerApp());
+		}
+
+		/** Why, for a screen to word. */
+		public Said said() {
+			return said != null ? said : Said.reason(getMessage());
 		}
 
 		public Why why() {
@@ -565,16 +579,15 @@ public final class Site {
 				}
 				Index.Library needed = published(need.getValue(), ask, abort);
 				if (needed == null) {
-					throw new Failure(Failure.Why.UNUSABLE, "it needs " +
-							need.getValue() + ", which is not in Community",
-							null);
+					throw new Failure(Failure.Why.UNUSABLE, Said.of(
+							Said.Kind.NEEDS_UNKNOWN, need.getValue()), null);
 				} else if (has == null) {
 					ids.put(key, needed.id());
 					todo.add(Map.entry(need.getKey(), needed));
 				} else if (!has.equals(needed.id())) {
-					throw new Failure(Failure.Why.UNUSABLE, "it needs " + has +
-							" and " + needed.id() + ", and lib/ has room for " +
-							"one " + need.getKey(), null);
+					throw new Failure(Failure.Why.UNUSABLE, Said.of(
+							Said.Kind.NEEDS_TWO, has, needed.id(),
+							need.getKey()), null);
 				}
 			}
 		}
@@ -610,14 +623,14 @@ public final class Site {
 				content.bytes(), StandardCharsets.UTF_8)).value();
 		if (manifest == null) {
 			throw new Failure(Failure.Why.UNUSABLE,
-					"its manifest cannot be read", null);
+					Said.of(Said.Kind.NEEDS_UNREADABLE), null);
 		}
 		for (Map.Entry<String, String> need :
 				manifest.libraries().entrySet()) {
 			String value = need.getValue();
 			if (value.startsWith("../")) {
-				throw new Failure(Failure.Why.UNUSABLE, "it needs " + value +
-						", which is not in Community", null);
+				throw new Failure(Failure.Why.UNUSABLE,
+						Said.of(Said.Kind.NEEDS_UNKNOWN, value), null);
 			}
 			needs.put(need.getKey(),
 					value.substring(0, value.lastIndexOf('@')));
@@ -661,8 +674,8 @@ public final class Site {
 	}
 
 	private static Failure tooMany() {
-		return new Failure(Failure.Why.TOO_LARGE, "it needs more than " +
-				(LIBRARIES - 1) + " other libraries", null);
+		return new Failure(Failure.Why.TOO_LARGE,
+				Said.of(Said.Kind.NEEDS_MANY, LIBRARIES - 1), null);
 	}
 
 	// The library as its own file says it, under its new id when it was
@@ -716,8 +729,8 @@ public final class Site {
 			Flight abort) throws Failure {
 		ZipProjectFiles files = zipOf(library.zip(), left, abort);
 		if (!files.isFolder(library.name())) {
-			throw new Failure(Failure.Why.UNUSABLE,
-					"the ZIP is not the folder " + library.name(), null);
+			throw new Failure(Failure.Why.UNUSABLE, Said.of(
+					Said.Kind.ZIP_NOT_FOLDER, library.name()), null);
 		}
 		return files;
 	}
@@ -859,8 +872,8 @@ public final class Site {
 	// The ZIP from the site, if it is the one the site's data says.
 	private byte[] checked(Index.Zip zip, Flight abort) throws Failure {
 		if (zip.bytes() > ZIP_LIMIT) {
-			throw new Failure(Failure.Why.TOO_LARGE, "the ZIP is too large",
-					null);
+			throw new Failure(Failure.Why.TOO_LARGE,
+					Said.of(Said.Kind.ZIP_TOO_LARGE), null);
 		}
 		Download d;
 		try {
@@ -887,7 +900,7 @@ public final class Site {
 			return ZipProjectFiles.of(zip, most);
 		} catch (ZipProjectFiles.Unusable e) {
 			throw new Failure(e.tooLarge() ? Failure.Why.TOO_LARGE
-					: Failure.Why.UNUSABLE, e.getMessage(), e);
+					: Failure.Why.UNUSABLE, e.said(), e);
 		}
 	}
 
@@ -1015,8 +1028,8 @@ public final class Site {
 			throws IOException, Failure {
 		int declared = c.getContentLength();
 		if (declared > limit) {
-			throw new Failure(Failure.Why.TOO_LARGE, "the file is too large",
-					null);
+			throw new Failure(Failure.Why.TOO_LARGE,
+					Said.of(Said.Kind.FILE_TOO_LARGE), null);
 		}
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		try (InputStream in = c.getInputStream()) {
@@ -1028,7 +1041,7 @@ public final class Site {
 				}
 				if (out.size() > limit) {
 					throw new Failure(Failure.Why.TOO_LARGE,
-							"the file is too large", null);
+							Said.of(Said.Kind.FILE_TOO_LARGE), null);
 				}
 			}
 		}

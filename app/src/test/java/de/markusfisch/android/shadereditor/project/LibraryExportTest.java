@@ -146,7 +146,7 @@ public class LibraryExportTest {
 		assertEquals("No space left on device", assertThrows(
 				IOException.class, () -> zip(new ByteArrayInputStream(noise),
 						full)).getMessage());
-		assertEquals("a.png cannot be read", assertThrows(Refused.class,
+		assertEquals("a.png: it cannot be read", assertThrows(Refused.class,
 				() -> zip(new java.io.InputStream() {
 					@Override
 					public int read() throws IOException {

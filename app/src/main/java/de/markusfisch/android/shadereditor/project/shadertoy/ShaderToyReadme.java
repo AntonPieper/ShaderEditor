@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.project.Said;
+
 /**
  * The README of an imported shader: whose work it is, what each file
  * of the folder is, in the order the drawer lists them by, and what
@@ -79,7 +81,7 @@ final class ShaderToyReadme {
 	 *                or null
 	 */
 	static String text(ShaderToyShader shader, Map<String, String> files,
-			boolean buffers, String licence, List<String> warnings) {
+			boolean buffers, String licence, List<Said> warnings) {
 		String name = shader.name() != null &&
 				!shader.name().trim().isEmpty()
 				? ShaderToyHeader.line(shader.name())
@@ -126,8 +128,8 @@ final class ShaderToyReadme {
 		}
 		if (!warnings.isEmpty()) {
 			sb.append("\n## Not carried over\n");
-			for (String warning : warnings) {
-				sb.append("- ").append(warning).append('\n');
+			for (Said warning : warnings) {
+				sb.append("- ").append(warning.english()).append('\n');
 			}
 		}
 		return sb.toString();
