@@ -76,12 +76,28 @@ final class PictureCover implements ViewTreeObserver.OnPreDrawListener {
 	public boolean onPreDraw() {
 		if (changed != null && !held) {
 			WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(picture);
-			look(insets == null ? Insets.NONE : insets.getInsets(
-					WindowInsetsCompat.Type.systemBars() |
-							WindowInsetsCompat.Type.displayCutout() |
-							WindowInsetsCompat.Type.ime()));
+			look(insets == null ? Insets.NONE : shown(insets));
 		}
 		return true;
+	}
+
+	// The insets of what shows. Before Android 11 a window laid out under
+	// the bars gets theirs also while they are hidden, and androidx takes a
+	// bar with insets as shown: what hid them says it.
+	@SuppressWarnings("deprecation")
+	@NonNull
+	private Insets shown(@NonNull WindowInsetsCompat insets) {
+		int flags = picture.getWindowSystemUiVisibility();
+		int types = WindowInsetsCompat.Type.captionBar() |
+				WindowInsetsCompat.Type.displayCutout() |
+				WindowInsetsCompat.Type.ime();
+		if ((flags & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
+			types |= WindowInsetsCompat.Type.statusBars();
+		}
+		if ((flags & View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) == 0) {
+			types |= WindowInsetsCompat.Type.navigationBars();
+		}
+		return insets.getInsets(types);
 	}
 
 	// Takes what covers the picture now, with taken at the window's edges.
