@@ -1047,12 +1047,13 @@ class GlDevice {
 				fragmentSourceMap, null);
 	}
 
-	// Never waits. When it is, finishProgram() does not either.
+	// Never waits. When it is, finishProgram() does not either. A driver
+	// that gives no answer, as in a lost context, is not asked for ever.
 	boolean isMade(@NonNull Started started) {
 		if (!tellsWhenMade || started.failure() != null) {
 			return true;
 		}
-		int[] made = new int[1];
+		int[] made = {GLES20.GL_TRUE};
 		GLES20.glGetProgramiv(started.program(), COMPLETION_STATUS, made, 0);
 		return made[0] != 0;
 	}
