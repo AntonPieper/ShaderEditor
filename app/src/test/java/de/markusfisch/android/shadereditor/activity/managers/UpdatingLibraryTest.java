@@ -282,6 +282,50 @@ public class UpdatingLibraryTest {
 				.contains("shadereditor/noise@1"));
 	}
 
+	// A copy of one the app brings in which nothing was changed. Its file
+	// has bytes the app has shipped, which are not those of today.
+	private void unchangedNoise() throws IOException {
+		assertTrue(new File(root, "Sunset/lib/noise").mkdir());
+		Files.copy(new File(ExamplesTest.folder().getParentFile(),
+				"libraries/noise/LICENSE").toPath(),
+				new File(root, "Sunset/lib/noise/noise.glsl").toPath());
+		disk.write(manifest.toString(),
+				"{\"libraries\": {\"noise\": \"shadereditor/noise@1\"}}\n");
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertEquals(Set.of(), compared.yours());
+	}
+
+	@Test
+	public void oldFilesThatAreNotKeptComeBackWithUndo() throws Exception {
+		unchangedNoise();
+		String old = disk.stored("Sunset/lib/noise/noise.glsl");
+		chosen.apply(compared.take(), false);
+		run();
+		assertTrue(disk.stored("Sunset/lib/noise/noise.glsl")
+				.contains("LIB_NOISE"));
+		assertFalse(new File(root, "Sunset/lib/noise old").exists());
+		undo.run();
+		run();
+		assertEquals(old, disk.stored("Sunset/lib/noise/noise.glsl"));
+		// Compared again, it is the same question.
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertEquals(Set.of(), compared.yours());
+	}
+
+	@Test
+	public void aFileChangedWhileTheSheetIsOpenIsNotDeleted()
+			throws Exception {
+		unchangedNoise();
+		disk.write("Sunset/lib/noise/noise.glsl", "// mine\n");
+		chosen.apply(compared.take(), false);
+		run();
+		assertEquals("not updated noise", told.get(told.size() - 1));
+		assertEquals("// mine\n",
+				disk.stored("Sunset/lib/noise/noise.glsl"));
+	}
+
 	@Test
 	public void aBundledVersionOfANewerAppIsNotPutBack() throws Exception {
 		Files.write(new File(root, manifest.toString()).toPath(),
