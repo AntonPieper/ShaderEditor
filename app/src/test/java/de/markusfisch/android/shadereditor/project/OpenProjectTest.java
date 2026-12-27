@@ -1837,6 +1837,23 @@ public class OpenProjectTest {
 				path("shader-project.json"), 1)), build.nothingRuns());
 	}
 
+	// Of a folder below it is told only while it is open: no other is read.
+	@Test
+	public void anOpenManifestBelowTheTopShowsWhenNothingRuns()
+			throws IOException {
+		write("a/shader-project.json", "{\n\"entri\": \"a.frag\"}");
+		write("b/shader-project.json", "{");
+		OpenProject project = open();
+		assertEquals(List.of(), build(project).nothingRuns());
+		load(project, "a/shader-project.json");
+		OpenProject.Build build = build(project);
+
+		assertNull(build.preparation());
+		assertEquals(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.WARNING, "Unknown key \"entri\"",
+				path("a/shader-project.json"), 2)), build.nothingRuns());
+	}
+
 	@Test
 	public void theManifestOfTheRootIsEditedAsTheManifest()
 			throws IOException {

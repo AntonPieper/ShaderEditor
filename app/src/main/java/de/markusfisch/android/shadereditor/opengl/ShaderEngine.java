@@ -88,6 +88,11 @@ public final class ShaderEngine {
 		// it back.
 		default void onRestarted(boolean undoable) {
 		}
+
+		// On the GL thread: a Restart was not made, as what was painted
+		// could not be read and would be lost.
+		default void onRestartHeld() {
+		}
 	}
 
 	private static final float[] MIDDLE = {.5f, .5f};
@@ -401,6 +406,7 @@ public final class ShaderEngine {
 	private final AtomicInteger steps = new AtomicInteger();
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
+	private volatile boolean restartsAnyway;
 	// The Keep of what draws, for any thread; and its turn when the Restart
 	// was asked, -1 for any: one asked in a state that was left empties no
 	// other.
@@ -830,15 +836,17 @@ public final class ShaderEngine {
 	// Any thread. Clears the histories and the clock, without a build;
 	// under a pause of a camera's picture, with Play.
 	public void restart() {
-		restart(false);
+		restart(false, false);
 	}
 
 	// The same; again: while the one before can still be undone, and is to
-	// stay the one that undoRestart() takes back.
-	public void restart(boolean again) {
+	// stay the one that undoRestart() takes back; anyway: also where what was
+	// painted cannot be read, which is lost then.
+	public void restart(boolean again, boolean anyway) {
 		// Of two before a frame, the first one's.
 		if (!restartAsked.get()) {
 			restartsAgain = again;
+			restartsAnyway = anyway;
 			undoFirst = undoAsked.get();
 			restartTurn = turnAsked();
 		}
@@ -1120,16 +1128,17 @@ public final class ShaderEngine {
 		if (canRestart && restartAsked.getAndSet(false) &&
 				!isOfStateLeft(restartTurn)) {
 			// Back to how it was the first time.
-			boolean undoable = false;
-			if (build.keep() != null) {
-				lookNow(build, null, false);
-				undoable = build.keep().restart(restartsAgain,
-						restartTurn >= 0 ? restartTurn : build.keep().turn());
+			if (lookNow(build, null, false) || restartsAnyway) {
+				boolean undoable = build.keep() != null &&
+						build.keep().restart(restartsAgain, restartTurn >= 0
+								? restartTurn : build.keep().turn());
+				if (listener != null) {
+					listener.onRestarted(undoable);
+				}
+				startAnew(build, now);
+			} else if (listener != null) {
+				listener.onRestartHeld();
 			}
-			if (listener != null) {
-				listener.onRestarted(undoable);
-			}
-			startAnew(build, now);
 		}
 		if (canRestart) {
 			undoRestart(build, now);

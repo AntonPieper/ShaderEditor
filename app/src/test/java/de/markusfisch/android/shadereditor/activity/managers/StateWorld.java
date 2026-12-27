@@ -52,6 +52,7 @@ final class StateWorld extends ExternalResource {
 		Runnable done;
 		ShaderEngine.ThumbnailCallback callback;
 		int undone;
+		int restarted;
 		// What the way back asked to see last.
 		Map<String, byte[]> previewed;
 		// What keep=yes marks in what runs.
@@ -87,6 +88,11 @@ final class StateWorld extends ExternalResource {
 		@Override
 		void undoRestart() {
 			++undone;
+		}
+
+		@Override
+		void restartAnyway() {
+			++restarted;
 		}
 
 		@Override
