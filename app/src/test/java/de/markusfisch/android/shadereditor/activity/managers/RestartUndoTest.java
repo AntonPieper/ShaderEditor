@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
@@ -14,6 +15,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+
+import java.time.Duration;
 
 // Restart of a shader that keeps a picture (keep=yes) offers its Undo.
 @RunWith(RobolectricTestRunner.class)
@@ -106,6 +110,22 @@ public class RestartUndoTest {
 		world.open("Sea/main.frag");
 		world.work();
 		assertFalse(said.isShownOrQueued());
+	}
+
+	// The held message takes the place of "Started again · Undo"; after it,
+	// that Undo stands again.
+	@Test
+	public void theUndoBeforeStandsAgainOnceTheHeldMessageEnds() {
+		restart();
+		assertTrue(world.undo().restarts());
+		world.library().onRestartHeld();
+		world.work();
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(11));
+		world.work();
+		assertEquals("Started again", message());
+		action().performClick();
+		assertEquals(1, world.view.undone);
 	}
 
 	private void held() {

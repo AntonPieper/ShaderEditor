@@ -99,12 +99,24 @@ public final class RestartUndo {
 		if (destroyed) {
 			return;
 		}
-		// The Undo of one before that still stood comes back with the next.
+		// The Undo of one before that still stood stands again after this.
 		if (said == null || !said.isShownOrQueued()) {
 			model.undoable = null;
 		}
 		show(activity.getString(R.string.restart_held),
 				R.string.restart_anyway, view::restartAnyway);
+		Snackbar held = said;
+		held.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar bar, int event) {
+				if ((event == DISMISS_EVENT_TIMEOUT ||
+						event == DISMISS_EVENT_SWIPE) &&
+						said == held && model.undoable != null) {
+					model.untold = true;
+					tell();
+				}
+			}
+		});
 	}
 
 	/** What the shader kept went back to then, which can be undone. */
