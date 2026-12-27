@@ -338,8 +338,7 @@ public final class LibraryUpdate {
 		}
 		if (library.equals(copy) ||
 				LibraryAdding.path(manifest, library) == null) {
-			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_BESIDE,
-					library.toString()));
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_BESIDE));
 		}
 		String name = copy.getFileName();
 		LibraryAdding.Source source = source(files, library, name);
@@ -916,8 +915,8 @@ public final class LibraryUpdate {
 		}
 
 		/**
-		 * Puts all back, or returns the file that was changed since, or
-		 * cannot be read or written, and why; then it may be asked again.
+		 * Puts all back, or returns why not: a file was changed since, or
+		 * cannot be read or written; then it may be asked again.
 		 */
 		public Said takeBack(ProjectStore files) {
 			try {
@@ -925,7 +924,8 @@ public final class LibraryUpdate {
 					ProjectPath path = file.getKey();
 					if (!is(files, path, file.getValue()) &&
 							!is(files, path, before.get(path))) {
-						return Said.reason(path.toString());
+						return Said.of(Said.Kind.CHANGED_AFTER,
+								path.toString());
 					}
 				}
 				write(files, mark(side.target()), side.undoing().getBytes(
@@ -1158,8 +1158,8 @@ public final class LibraryUpdate {
 			change = goes != null ? files.delete(goes) : null;
 		}
 		if (change instanceof ProjectStore.Refused refused) {
-			throw new LibraryAdding.Refused(path + " cannot be written: " +
-					refused.reason());
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_WRITTEN,
+					path.toString(), refused.said()));
 		}
 	}
 }

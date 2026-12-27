@@ -289,8 +289,7 @@ final class UpdatingLibrary {
 			@NonNull Asker asker) {
 		if (!key.equals(in) || path == null) {
 			host.tell(R.string.library_cannot_compare, null,
-					copy.getFileName(), Said.of(Said.Kind.NOT_BESIDE,
-							path != null ? path : copy.getFileName()));
+					copy.getFileName(), Said.of(Said.Kind.NOT_BESIDE));
 			return;
 		}
 		compare(key, copy, ProjectPath.parse(path).value(), asker);
@@ -853,7 +852,8 @@ final class UpdatingLibrary {
 		}
 		if (changed != null) {
 			host.tell(R.string.library_not_put_back, undo(key, applied,
-					manifest, named), changed);
+					manifest, named), Said.of(Said.Kind.CHANGED_AFTER,
+					changed));
 			host.release(project);
 			return;
 		}

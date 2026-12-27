@@ -325,6 +325,8 @@ public class LibAddTest {
 		project("main.frag", "", "lib/noise/noise.glsl", "other");
 		why = refusal("main.frag", "noise");
 		assertTrue(why, why.contains("lib/noise was there already"));
+		// It may be the user's own work.
+		assertTrue(why, why.endsWith("rename it to add this one"));
 	}
 
 	@Test
@@ -674,7 +676,8 @@ public class LibAddTest {
 			fail("included");
 		} catch (LibraryAdding.Refused e) {
 			assertEquals("Sunset/lib/glow/soft.glsl is not there; lib/glow " +
-					"stayed as it is; remove it and add it again",
+					"stayed as it is; rename lib/glow, then add the library " +
+					"again",
 					e.getMessage());
 		}
 	}

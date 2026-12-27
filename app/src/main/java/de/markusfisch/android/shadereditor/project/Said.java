@@ -230,8 +230,8 @@ public record Said(Kind kind, List<Object> values) {
 		ADD_TO_SHADER("add %1$s to the shader that uses this file"),
 		LIBRARY_OWN_FILE("%1$s is that library's own file; add it to another " +
 				"shader"),
-		COPY_LACKS("%1$s is not there; lib/%2$s stayed as it is; remove " +
-				"it and add it again"),
+		COPY_LACKS("%1$s is not there; lib/%2$s stayed as it is; rename " +
+				"lib/%2$s, then add the library again"),
 		INCLUDE_CANNOT_SAY("an include cannot say \"%1$s\"; rename it"),
 		NEEDS_ADDED("%1$s needs %2$s. Open %1$s, add %2$s to it, then add " +
 				"%1$s"),
@@ -240,17 +240,19 @@ public record Said(Kind kind, List<Object> values) {
 		SAVE_FIRST("%1$s has unsaved changes; save it first"),
 		OUTSIDE_LIBRARY("%1$s line %2$s names a file that is not part of the " +
 				"library; change that line"),
-		OTHER_SOURCE("lib/%1$s is %2$s, so %3$s was not added; remove " +
+		OTHER_SOURCE("lib/%1$s is %2$s, so %3$s was not added; rename " +
 				"lib/%1$s first"),
 		OTHER_SOURCE_OWN("lib/%1$s is %2$s, so your %3$s was not added; " +
-				"remove lib/%1$s first"),
+				"rename lib/%1$s first"),
 		LIBRARY_KEPT("lib/%1$s was there already and stayed as it is; " +
-				"remove it to add this one"),
+				"rename it to add this one"),
 		NO_GLSL("%1$s holds no .glsl file; put one into it"),
-		NOT_COPIED("%1$s cannot be copied; open it and check it"),
+		NOT_COPIED("%1$s cannot be copied under this name; rename it"),
 		HOLDS_TOO_MANY("%1$s holds more than %2$s files; move some out of it"),
-		NOT_BESIDE("%1$s is not a folder beside the project; choose one " +
+		NOT_BESIDE("the chosen folder is not beside the project; choose one " +
 				"beside it"),
+		// Why an update is not undone.
+		CHANGED_AFTER("%1$s was changed since"),
 		// Why a file was not read for a build or a copy.
 		TOO_LARGE("it is too large"),
 		// Why nothing is kept about a folder's files.

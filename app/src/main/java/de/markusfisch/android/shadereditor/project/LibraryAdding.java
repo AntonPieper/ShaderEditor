@@ -973,8 +973,8 @@ public final class LibraryAdding {
 	private static void refuse(Library.Copy copy, ProjectPath path,
 			ProjectStore.Refused refused) throws Refused {
 		Said left = copy.undo();
-		Said why = Said.of(Said.Kind.NAMED, path.toString(), Said.of(
-				Said.Kind.FILE_NOT_WRITTEN_SAYS, refused.said()));
+		Said why = Said.of(Said.Kind.NOT_WRITTEN, path.toString(),
+				refused.said());
 		throw new Refused(left != null
 				? Said.of(Said.Kind.ALSO, why, left) : why);
 	}
