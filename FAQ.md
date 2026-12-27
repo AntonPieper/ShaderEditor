@@ -88,6 +88,14 @@ first, and the row after the last has `w = -1`. `uniform int rawTouchesCount;`
 says how many rows there are, -1 where the device has no such sensor. The
 plain `vec3 gyroscope` and the like stay the newest value.
 
+## How does a shader keep its text clear of the bars?
+
+`uniform vec4 covered;` holds how many pixels of the picture something lies
+over at the left, bottom, right and top: Android's bars while they show, a
+camera cutout, the keyboard and the app's own bars and sheets. Put what must
+be seen inside `covered.x` to `resolution.x - covered.z` and `covered.y` to
+`resolution.y - covered.w`. It is 0 where nothing is in the way.
+
 ## `time` uniform loses accuracy / framerate drops over time
 
 Most probably `time` is medium precision float in fragment shader.

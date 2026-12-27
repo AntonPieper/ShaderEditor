@@ -80,6 +80,17 @@ public final class UniformDef {
 				.on(change);
 	}
 
+	// A builtin of a source whose value depends on the pass that reads it.
+	static <S extends UniformSource> UniformDef scaled(
+			@NonNull String name,
+			@NonNull GlslType type,
+			@StringRes int description,
+			@NonNull UniformSource.Key<S> source,
+			@NonNull AskedWriter<? super S> writer) {
+		return new UniformDef(name, type, 0, description, source,
+				(Body) (in, s, out) -> writer.write(source.cast(s), in, out));
+	}
+
 	interface AskedWriter<S extends UniformSource> {
 		void write(@Nullable S source, @NonNull FrameInputs in,
 				@NonNull UniformOutput out);

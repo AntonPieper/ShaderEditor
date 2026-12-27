@@ -186,6 +186,7 @@
 	<string name="is_wallpaper">Чи працює шейдер як живі шпалери: 1 або 0</string>
 	<string name="utc_offset">На скільки секунд місцевий час випереджає UTC, з урахуванням літнього часу</string>
 	<string name="lock_screen">1, доки показано екран блокування, інакше 0</string>
+	<string name="covered">Пікселі зображення, поверх яких щось лежить: ліворуч, знизу, праворуч, зверху</string>
 	<string name="media_volume_level">Рівень гучності медіа від 0,0 до 1,0</string>
 	<string name="microphone_amplitude">Амплітуда вхідного сигналу мікрофона від 0,0 до 1,0</string>
 	<string name="sound_sample">У звуці перший відлік блока, що малюється, у картинці той, що чути зараз</string>

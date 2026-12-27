@@ -16,10 +16,13 @@ import android.service.wallpaper.WallpaperService;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
+import android.view.WindowInsets;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LifecycleRegistry;
@@ -109,6 +112,7 @@ public class ShaderWallpaperService extends WallpaperService {
 		private final WallpaperSnapshotLoader snapshots =
 				new WallpaperSnapshotLoader(ShaderWallpaperService.this, this);
 		private ShaderWallpaperView view;
+		private Insets covered = Insets.NONE;
 		private long runtimeShaderId;
 		// GL thread only.
 		private String shownDiagnostics = "";
@@ -127,6 +131,7 @@ public class ShaderWallpaperService extends WallpaperService {
 			super.onCreate(holder);
 			lifecycle.setCurrentState(Lifecycle.State.CREATED);
 			view = new ShaderWallpaperView();
+			tellCovered();
 			view.getEngine().setListener(new ShaderEngine.Listener() {
 				@Override
 				public void onDiagnostics(
@@ -192,6 +197,24 @@ public class ShaderWallpaperService extends WallpaperService {
 			super.onTouchEvent(e);
 			if (view != null) {
 				view.pointer(e);
+			}
+		}
+
+		// What Android says covers a wallpaper: the bars it keeps room for
+		// and a camera cutout.
+		@Override
+		public void onApplyWindowInsets(WindowInsets insets) {
+			super.onApplyWindowInsets(insets);
+			covered = WindowInsetsCompat.toWindowInsetsCompat(insets)
+					.getInsets(WindowInsetsCompat.Type.systemBars() |
+							WindowInsetsCompat.Type.displayCutout());
+			tellCovered();
+		}
+
+		private void tellCovered() {
+			if (view != null) {
+				view.setCovered(covered.left, covered.bottom,
+						covered.right, covered.top);
 			}
 		}
 

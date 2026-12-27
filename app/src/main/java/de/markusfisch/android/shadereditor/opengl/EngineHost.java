@@ -110,6 +110,21 @@ public interface EngineHost {
 		return 0;
 	}
 
+	// What lies over the picture, in pixels of its surface from the left,
+	// bottom, right and top edge; all 0 where a host tells nothing.
+	@NonNull
+	default int[] covered() {
+		return new int[4];
+	}
+
+	// Calls changed on the main thread when covered() is other than it was,
+	// until what returns runs. Any thread.
+	@NonNull
+	default Runnable watchCovered(@NonNull Runnable changed) {
+		return () -> {
+		};
+	}
+
 	// Whether the lock screen shows; false where a host has none.
 	default boolean isLocked() {
 		return false;

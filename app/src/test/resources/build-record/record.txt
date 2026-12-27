@@ -5,7 +5,7 @@ examples/3D/Still life/main.frag 016fdcaaa3640fe0
 examples/First steps/GLES 3/main.frag d8ee6de1e03955b1
 examples/First steps/Loop/main.frag ce300197b40c86f2
 examples/First steps/Menu/main.frag 8692265dc46f1bf1
-examples/First steps/Plot/main.frag b624e9e7e24ab2b4
+examples/First steps/Plot/main.frag 2f155efc5bfb800e
 examples/First steps/Shapes/main.frag 432693929f113f7e
 examples/First steps/Texture/main.frag 32583d124e2be67d
 examples/First steps/Touch/main.frag 24bbe0596a76c6a0

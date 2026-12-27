@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -94,6 +95,33 @@ final class SystemSources {
 					sources.changed();
 				}
 			});
+		}
+
+		@Override
+		public void stop() {
+			unwatch.run();
+		}
+	}
+
+	// What lies over the picture, in pixels of the surface, asked of the
+	// host.
+	static final class Cover implements UniformSource {
+		static final Key<Cover> KEY = Cover::new;
+
+		// Set on the main thread when it changes; left, bottom, right, top.
+		volatile int[] covered = new int[4];
+		private Runnable unwatch;
+
+		@Override
+		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			unwatch = host.watchCovered(() -> {
+				int[] now = host.covered();
+				if (!Arrays.equals(now, covered)) {
+					covered = now;
+					sources.changed();
+				}
+			});
+			covered = host.covered();
 		}
 
 		@Override
@@ -470,7 +498,7 @@ final class SystemSources {
 		public long newest(@NonNull float[] left, @NonNull float[] right) {
 			long taken = 0;
 			if (listener == null) {
-				java.util.Arrays.fill(left, 0f);
+				Arrays.fill(left, 0f);
 			} else {
 				taken = listener.ring().newest(left);
 				total = taken;

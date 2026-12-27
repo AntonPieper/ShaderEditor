@@ -22,6 +22,7 @@ const vec3 CURVE = vec3(1.0, 0.72, 0.3);
 #include <digits/digits.glsl>
 
 uniform vec2 resolution; // size of the surface in pixels
+uniform vec4 covered; // pixels that something lies over: left, bottom, right, top
 uniform vec2 touch; // last touch in pixels; 0,0 before any; kept after the finger lifts
 
 // False for infinity and for "not a number", which fails every comparison.
@@ -84,7 +85,8 @@ void main(void) {
 	int decimals = grid < 0.0999 ? 2 : grid < 0.999 ? 1 : 0;
 	float size = 12.0 * dp;
 	vec2 at = floor(p / grid + 0.5) * grid; // the nearest crossing of two lines
-	vec2 low = corner + 34.0 * dp, high = 2.0 * CENTRE - corner - 34.0 * dp;
+	vec2 low = corner + covered.xy * px + 34.0 * dp;
+	vec2 high = 2.0 * CENTRE - corner - covered.zw * px - 34.0 * dp;
 	vec2 axis = clamp(vec2(0.0), low, high);
 	float text = 1e3;
 	// None at 0, where both axes meet, and none the screen's edge would cut.
@@ -116,10 +118,10 @@ void main(void) {
 	}
 
 	// Above, large, because the finger covers the dot: x and y, on a veil
-	// that keeps the curve out of the digits. In portrait there is room
-	// to stay below the editor's toolbar.
-	float below = resolution.y > resolution.x ? 135.0 : 70.0;
-	vec2 q = (p - vec2(CENTRE.x, 2.0 * CENTRE.y - corner.y - below * dp)) / (30.0 * dp);
+	// that keeps the curve out of the digits, below what covers the top
+	// and in the middle of what is free of both sides.
+	vec2 q = (p - vec2(CENTRE.x + 0.5 * (covered.x - covered.z) * px,
+		2.0 * CENTRE.y - corner.y - covered.w * px - 45.0 * dp)) / (30.0 * dp);
 	color = mix(color, PAPER, 0.95 * (1.0 - smoothstep(0.7, 1.4, length(max(abs(q) - vec2(5.0, 0.1), 0.0)))));
 	bool left = q.x < 0.0;
 	q.x += left ? 4.7 : -1.3; // the letter's middle

@@ -178,6 +178,7 @@
 	<string name="is_wallpaper">著色器是否作為動態桌布執行：1 或 0</string>
 	<string name="utc_offset">本地時間比 UTC 快的秒數，包含日光節約時間</string>
 	<string name="lock_screen">鎖定畫面顯示時為 1，否則為 0</string>
+	<string name="covered">畫面中被遮住的像素：左、下、右、上</string>
 	<string name="media_volume_level">媒體音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麥克風輸入振幅 (0.0 到 1.0)</string>
 	<string name="sound_sample">在聲音著色器中是所繪區塊的第一個取樣，在畫面中是此刻聽到的取樣</string>

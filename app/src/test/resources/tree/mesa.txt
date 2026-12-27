@@ -19,7 +19,7 @@ case examples/First_steps/Loop/main.frag#0 44b99ba48ea7796f 035fdc673197332e agr
 rename agrees
 case examples/First_steps/Menu/main.frag#0 84a0357d1409c2b6 c57fc782e09f88a1 agrees
 rename agrees
-case examples/First_steps/Plot/main.frag#0 ae03f33e1408eb86 6ebd6f10d3f9cd3f agrees
+case examples/First_steps/Plot/main.frag#0 9f406405ac0514d7 7cdde1ac4cdc3e8f agrees
 rename agrees
 case examples/First_steps/Shapes/main.frag#0 bd302f720edc92aa a35250f56106d0a4 agrees
 rename agrees
