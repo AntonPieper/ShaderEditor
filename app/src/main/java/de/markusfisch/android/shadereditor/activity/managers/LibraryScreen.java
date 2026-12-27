@@ -1808,6 +1808,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 		}
 		frame.drawn();
+		keptStates.drawn();
 		// The picture is there: now what the engine does not tell.
 		files.readWarnings(shaderViewListener::onLateWarnings);
 	}

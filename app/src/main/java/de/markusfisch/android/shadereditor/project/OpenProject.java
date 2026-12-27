@@ -938,6 +938,18 @@ public final class OpenProject {
 		record.whenIdle(() -> open(record, size));
 	}
 
+	/** The texts of the files in memory, to tell later which were edited. */
+	public Map<ProjectPath, Text> texts() {
+		var texts = new HashMap<ProjectPath, Text>();
+		for (var path : records.keySet()) {
+			Document document = document(path);
+			if (document != null) {
+				texts.put(path, document.text());
+			}
+		}
+		return texts;
+	}
+
 	// With its text, selection and undo history, while in memory, else null.
 	public Document document(ProjectPath path) {
 		FileRecord record = records.get(path);
