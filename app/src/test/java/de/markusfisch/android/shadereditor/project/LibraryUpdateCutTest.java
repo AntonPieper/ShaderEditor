@@ -427,6 +427,129 @@ public class LibraryUpdateCutTest {
 		}
 	}
 
+	private void withOldFft() throws Exception {
+		open("spectrum", 3);
+		write("Sunset/shader-project.json", "{\"libraries\": {" +
+				"\"spectrum\": \"shadereditor/spectrum@3\", " +
+				"\"fft\": \"shadereditor/fft@1\"}}\n");
+	}
+
+	// So it is where the Undo was cut off.
+	@Test
+	public void aNeededLibraryIsFinishedAfterACutUndo() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			withOldFft();
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+					take(), false);
+			try {
+				assertNull(applied.takeBack(dying(n)));
+				killed = false;
+			} catch (Killed e) {
+				// Once more, below.
+			}
+			LibraryUpdate.Side take = take();
+			LibraryUpdate.apply(files(), take, false);
+			assertEquals("after " + n, now("fft/fft.glsl"),
+					all().get("fft/fft.glsl"));
+			assertEquals("after " + n, "shadereditor/fft@2",
+					take.names().get("fft"));
+			assertEquals(List.of(), List.of(new File(root, "Sunset/lib/fft")
+					.list((at, name) -> name.startsWith("."))));
+		}
+	}
+
+	// An Undo that the storage refused is asked for again.
+	@Test
+	public void anUndoThatFailedGoesOn() throws Exception {
+		for (int n = 0; n < 6; ++n) {
+			withOldFft();
+			Map<String, String> before = all();
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+					take(), false);
+			applied.takeBack(refusing(n));
+			assertNull("after " + n, applied.takeBack(files()));
+			applied.named(files());
+			assertEquals("after " + n, before, all());
+			assertTrue(!new File(root, "Sunset/lib/fft").exists());
+		}
+	}
+
+	// A store that refuses the change after left more, and all that follow.
+	private ProjectStore refusing(int left) {
+		int[] changes = {left};
+		ProjectStore files = files();
+		return (ProjectStore) Proxy.newProxyInstance(
+				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
+				(proxy, method, arguments) ->
+						(method.getName().equals("write") ||
+								method.getName().equals("delete")) &&
+								changes[0]-- <= 0
+								? new ProjectStore.Refused(
+								ProjectStore.Refusal.FAILED, "full")
+								: method.invoke(files, arguments));
+	}
+
+	// An older version that begins as the new one does is no half of it.
+	@Test
+	public void anOlderOneThatWasThereStaysAfterACut() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			withOldFft();
+			String old = now("fft/fft.glsl").substring(0, 40);
+			write("Sunset/lib/fft/fft.glsl", old);
+			assertEquals(1, take().older().size());
+			killed = cut(false, n);
+			LibraryUpdate.Side take = take();
+			assertEquals("after " + n, List.of(), take.needed());
+			assertEquals("after " + n, 1, take.older().size());
+			LibraryUpdate.apply(files(), take, false);
+			assertEquals("after " + n, old, all().get("fft/fft.glsl"));
+		}
+	}
+
+	// Cut off, it holds what goes beside what came: one more than is read.
+	@Test
+	public void aFullLibraryThatWasCutOffIsFinished() throws Exception {
+		name = "glow";
+		root = new File(folder.newFolder(), "project");
+		write("Sunset/main.frag", "void main() {}\n");
+		write("Sunset/shader-project.json",
+				"{\"libraries\": {\"glow\": \"mira/glow@1\"}}\n");
+		for (String at : List.of("base/glow", "new/glow", copy().toString())) {
+			write(at + "/glow.glsl", "float glow;\n");
+			write(at + (at.startsWith("new") ? "/next.glsl" : "/prev.glsl"),
+					"float a;\n");
+		}
+		int most = ZipProjectFiles.LIMITS.entries();
+		for (int i = 2; i < most; ++i) {
+			write(copy() + "/mine" + i + ".glsl", "float mine" + i + ";\n");
+		}
+		try {
+			LibraryUpdate.apply(dying(2), community(), false);
+			fail("not cut off");
+		} catch (Killed e) {
+			assertEquals(most + 1, all().size());
+		}
+		LibraryUpdate.apply(files(), community(), false);
+		assertEquals(most, new File(root, copy().toString()).list(
+				(at, name) -> !name.startsWith(".")).length);
+	}
+
+	private LibraryUpdate.Side community() throws Exception {
+		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
+				new OpenProject.FolderTexts(Map.of(), Map.of(), List.of(),
+						null, files()), copy(), "mira/glow@1", glow("new", 2),
+				glow("base", 1), null, 9_000_000_000_000L, "%s old").take();
+		assertNull(take.refused());
+		return take;
+	}
+
+	private LibraryAdding.Source glow(String at, int version) {
+		return new LibraryAdding.Source(files(), ProjectPath.of(at + "/glow"),
+				"glow", "mira/glow@" + version, false, Set.of());
+	}
+
 	@Test
 	public void aMergeThatHoldsMoreThanIsReadIsRefused() throws Exception {
 		open("drag", 1);

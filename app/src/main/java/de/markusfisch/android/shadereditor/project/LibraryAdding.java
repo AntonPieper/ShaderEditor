@@ -625,16 +625,17 @@ public final class LibraryAdding {
 	 */
 	static boolean unfinished(ProjectStore files, Found library,
 			Into into) {
-		return unfinished(files, library, into, false);
+		return unfinished(files, library, into, false, false);
 	}
 
 	/**
-	 * cut: an update of what needs the library was cut off; a line of an older
-	 * version is then left from before its folder was removed, and the files of
-	 * the new one, whole or not, still wait for theirs.
+	 * cut: an update of what needs the library was cut off, begun: while it
+	 * wrote this one. A line of an older version is then left from before, and
+	 * waits for the new one. Where it was not begun, what is there in part may
+	 * be the older version, and the user's.
 	 */
 	static boolean unfinished(ProjectStore files, Found library,
-			Into into, boolean cut) {
+			Into into, boolean cut, boolean begun) {
 		String there = into.there(library.name());
 		if (there == null) {
 			return false;
@@ -673,7 +674,7 @@ public final class LibraryAdding {
 				part = true;
 			}
 		}
-		return part || lags;
+		return lags ? begun || !part : part;
 	}
 
 	// Whether there, a folder in lib/, holds no file: as good as none.
@@ -1097,21 +1098,26 @@ public final class LibraryAdding {
 	// the licence and notices from above.
 	static Map<String, byte[]> files(Source library,
 			ProjectPath folder, boolean notices, long[] left) throws Refused {
+		return files(library, folder, notices, left,
+				ZipProjectFiles.LIMITS.entries());
+	}
+
+	static Map<String, byte[]> files(Source library, ProjectPath folder,
+			boolean notices, long[] left, int most) throws Refused {
 		ProjectStore walk = library.files().walk();
 		if (!(walk.list(folder) instanceof ProjectStore.Entries)) {
 			throw new Refused(folder + " cannot be read");
 		}
 		Map<String, byte[]> paths = new TreeMap<>();
 		List<String> missing = new ArrayList<>();
-		Sharing.add(walk, folder, paths, missing,
-				ZipProjectFiles.LIMITS.entries(),
+		Sharing.add(walk, folder, paths, missing, most,
 				(folder != null ? folder + "/" : "") + "lib");
 		if (!missing.isEmpty()) {
 			throw new Refused(missing.get(0) + " cannot be copied");
 		}
-		if (paths.size() > ZipProjectFiles.LIMITS.entries()) {
-			throw new Refused(library.name() + " holds more than " +
-					ZipProjectFiles.LIMITS.entries() + " files");
+		if (paths.size() > most) {
+			throw new Refused(library.name() + " holds more than " + most +
+					" files");
 		}
 		Map<String, byte[]> copy = new TreeMap<>();
 		int top = folder != null ? folder.toString().length() + 1 : 0;

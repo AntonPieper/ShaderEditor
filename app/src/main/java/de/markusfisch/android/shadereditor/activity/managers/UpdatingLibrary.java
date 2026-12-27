@@ -537,6 +537,8 @@ final class UpdatingLibrary {
 			host.tell(R.string.library_same, null, name);
 		} else if (compared.published().equals(compared.was())) {
 			host.tell(R.string.library_up_to_date, null, name);
+			// A library that came along may lack its line.
+			moved = !compared.take().names().isEmpty();
 		} else {
 			// No file differs: only the manifest says another version.
 			host.tell(R.string.library_is_version, null, name,

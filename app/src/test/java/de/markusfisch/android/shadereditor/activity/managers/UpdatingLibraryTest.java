@@ -714,6 +714,66 @@ public class UpdatingLibraryTest {
 		assertEquals(List.of("cut, now light glow", "cut, gone glow"), told);
 	}
 
+	// All was done but for the mark: nothing is half.
+	@Test
+	public void aFinishedOneThatIsRenamedOrTakenDownIsNotSaidToBeHalf()
+			throws Exception {
+		String mark = "mira/glow@3\nmira/glow@2 mira/glow@3\nend";
+		disk.write("Sunset/lib/glow/.updating", mark);
+		publish("mira/light", 5, "light.glsl", NEW);
+		update();
+		disk.write("Sunset/lib/glow/.updating", mark);
+		site = null;
+		down = new Site.Failure(Site.Failure.Why.GONE, "gone", null);
+		update();
+		assertEquals(List.of("now light glow", "gone glow"), told);
+	}
+
+	// The files came, and a kill before the manifest was stored.
+	@Test
+	public void theLineOfANeededLibraryIsWrittenLater() throws Exception {
+		File from = new File(ExamplesTest.folder().getParentFile(),
+				"libraries/spectrum");
+		assertTrue(new File(root, "Sunset/lib/spectrum").mkdirs());
+		for (File file : from.listFiles()) {
+			if (file.isFile() && !file.getName().equals(
+					"shader-project.json") && !file.getName().equals(
+					"main.frag")) {
+				disk.write("Sunset/lib/spectrum/" + file.getName(),
+						new String(Files.readAllBytes(file.toPath()),
+								StandardCharsets.UTF_8));
+			}
+		}
+		disk.write(manifest.toString(), "{\"libraries\": {\"spectrum\": " +
+				"\"shadereditor/spectrum@4\", \"fft\": " +
+				"\"shadereditor/fft@1\"}}\n");
+		ProjectPath spectrum = ProjectPath.of("Sunset/lib/spectrum");
+		updating.compare("key", spectrum, asker);
+		run();
+		LibraryUpdate.apply(store(), compared.take(), false);
+		updating.compare("key", spectrum, asker);
+		run();
+		String text = load(manifest).text().toString();
+		assertTrue(text, text.contains("shadereditor/fft@2"));
+		assertFalse(new File(root, "Sunset/lib/spectrum/.updating").exists());
+	}
+
+	@Test
+	public void undoLeavesAFolderMadeSince() throws Exception {
+		assertTrue(new File(root, "glow/new/inner").mkdirs());
+		disk.write("glow/new/inner/n.glsl", "float n;\n");
+		compare();
+		chosen.apply(compared.take(), false);
+		run();
+		File inner = new File(root, "Sunset/lib/glow/new/inner");
+		assertTrue(new File(inner, "n.glsl").delete());
+		assertTrue(inner.delete());
+		assertTrue(inner.mkdir());
+		undo.run();
+		run();
+		assertTrue(inner.isDirectory());
+	}
+
 	// The files are of two versions, whatever the manifest says: also the
 	// version it names is fetched whole.
 	@Test
