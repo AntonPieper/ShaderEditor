@@ -1169,6 +1169,8 @@
 	<string name="library_file_changes">ändert sich</string>
 	<string name="library_file_new">neu</string>
 	<string name="library_file_goes">fällt weg</string>
+	<string name="library_file_kept">bleibt, mit deinen Änderungen</string>
+	<string name="library_file_merged">ändert sich, deine Änderungen bleiben drin</string>
 	<string name="library_file_yours">von dir geändert, deine Änderungen fallen weg</string>
 	<string name="library_keep">Die alten Dateien auch behalten</string>
 	<string name="library_keep_in">als %1$s</string>

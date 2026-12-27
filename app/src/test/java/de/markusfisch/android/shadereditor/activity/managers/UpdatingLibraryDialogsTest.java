@@ -68,7 +68,7 @@ public class UpdatingLibraryDialogsTest {
 		activity = screen();
 		// Nothing answers: a comparison runs until it is cancelled.
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null, null, "%s old");
+				null, null, null, null, "%s old");
 		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key",
 				true);
 		File at = folder.newFolder();
@@ -108,7 +108,7 @@ public class UpdatingLibraryDialogsTest {
 		assertTrue(shown == null || !shown.isShowing());
 		activity = screen();
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null, null, "%s old");
+				null, null, null, null, "%s old");
 		dialogs = UpdatingLibrary.Dialogs.restore(activity, null, updating,
 				state);
 	}
@@ -120,8 +120,7 @@ public class UpdatingLibraryDialogsTest {
 		CompoundButton take = dialog().findViewById(R.id.library_take);
 		assertFalse(take.isChecked());
 		take.setChecked(true);
-		((CompoundButton) dialog().findViewById(R.id.library_keep))
-				.setChecked(false);
+		dialog().findViewById(R.id.library_keep).performClick();
 		turn();
 		assertEquals(List.of("key"), asked);
 		assertTrue(dialogs.isHalf());
@@ -186,13 +185,14 @@ public class UpdatingLibraryDialogsTest {
 		dialogs.show(new LibraryUpdate.Compared(COPY,
 				ProjectPath.of("mira/glow@3"), compared.manifest(),
 				new LibraryUpdate.Side(take.target(), take.from(), null,
-						take.changed(), take.files(), take.keep(), null,
+						take.changed(), take.files(), Set.of(),
+						take.keep(), null, "",
 						take.needed(), List.of(
 								new LibraryAdding.Older("mist", 1, 2)),
 						take.calls(), take.names(), take.written(),
 						take.old()), new LibraryUpdate.Side(take.target(),
 						take.from(), null, take.changed(), Map.of(),
-						take.keep(), null, List.of(), List.of(),
+						Set.of(), take.keep(), null, "", List.of(), List.of(),
 						take.calls(), Map.of(), Map.of(), Map.of()),
 				"mira/glow@2", "mira/glow@3", Set.of()), "Sunset",
 				(side, keep) -> asked.add(side.target() + " " + keep));
@@ -238,14 +238,24 @@ public class UpdatingLibraryDialogsTest {
 					"key", true);
 			dialogs.show(found, "Sunset", (side, keep) -> {
 			});
-			((CompoundButton) dialog().findViewById(R.id.library_keep))
-					.setChecked(set);
+			dialog().findViewById(R.id.library_keep).performClick();
 			turn();
 			List<Boolean> kept = new ArrayList<>();
 			dialogs.show(found, "Sunset", (side, keep) -> kept.add(keep));
 			dialog().findViewById(R.id.library_apply).performClick();
 			assertEquals(List.of(set), kept);
 		}
+	}
+
+	// A file of the copy may change from outside while the screen turns.
+	@Test
+	public void aTickNobodySetIsWorkedOutAnew() {
+		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key",
+				true);
+		assertFalse(ticked(published("shadereditor/glow@1", Set.of())));
+		turn();
+		assertTrue(ticked(published("shadereditor/glow@1",
+				Set.of("glow.glsl"))));
 	}
 
 	private boolean ticked(LibraryUpdate.Compared found) {

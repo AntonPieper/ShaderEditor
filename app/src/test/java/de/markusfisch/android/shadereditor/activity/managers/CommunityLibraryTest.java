@@ -427,6 +427,24 @@ public class CommunityLibraryTest {
 		assertEquals("mine\n", read("Sun/lib/clouds old/LICENSE"));
 	}
 
+	// Also of one the app brings.
+	@Test
+	public void ofAHalfOneOfTheAppTheSheetComesToo() throws IOException {
+		write("Sun/main.frag", "#include <drag/drag.glsl>\n" + CODE);
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"drag\": \"shadereditor/drag@2\"}}\n");
+		write("Sun/lib/drag/drag.frag", "// mine\n");
+		ProjectPath path = ProjectPath.of("Sun/lib/drag/drag.glsl");
+		missing(path).bringLibrary(path);
+		until("the sheet", () -> from() != null);
+		ShadowDialog.getLatestDialog().findViewById(R.id.library_apply)
+				.performClick();
+		until("the files", () ->
+				new File(folder, "Sun/lib/drag/read.glsl").isFile() &&
+						new File(folder, "Sun/lib/drag/drag.glsl").isFile());
+		assertEquals("// mine\n", read("Sun/lib/drag/drag.frag"));
+	}
+
 	@Test
 	public void anEmptyFolderOfAnotherNameGetsItsFiles() throws IOException {
 		write("Sun/main.frag", "#include <sky/clouds.glsl>\n" + CODE);

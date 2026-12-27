@@ -843,6 +843,8 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				}, community, AssetProjectFiles.of(activity.getAssets(),
 						LibraryAdding.BUNDLED),
+				AssetProjectFiles.of(activity.getAssets(),
+						LibraryAdding.EARLIER),
 				activity.getString(R.string.library_old_name));
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
 				files::file, addingLibrary, community, this::holdCode);

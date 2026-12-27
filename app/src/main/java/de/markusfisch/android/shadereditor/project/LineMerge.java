@@ -1,0 +1,347 @@
+package de.markusfisch.android.shadereditor.project;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Merges two changes of a text line by line, as git merge-file does: a clash
+ * is where the changes of both overlap or touch and differ. There are no
+ * marks: a clash has no result. A line keeps its ending, so the bytes are
+ * those of one of the three.
+ */
+final class LineMerge {
+	// Past this many lines inserted and deleted two texts are not compared,
+	// which would take longer than it helps: a clash.
+	private static final int MOST_CHANGES = 4_000;
+
+	// Lines start to end of the base are now from to to of the other text.
+	private record Hunk(int start, int end, int from, int to) {
+	}
+
+	private LineMerge() {
+	}
+
+	/** Both changes in one, or null: a clash, or no text to merge. */
+	static byte[] merge(byte[] base, byte[] ours, byte[] theirs) {
+		if (!isText(base) || !isText(ours) || !isText(theirs)) {
+			return null;
+		}
+		Map<String, Integer> ids = new HashMap<>();
+		List<String> was = lines(base);
+		List<String> mine = lines(ours);
+		List<String> its = lines(theirs);
+		int[] b = ids(was, ids);
+		List<Hunk> a = hunks(b, ids(mine, ids));
+		List<Hunk> c = hunks(b, ids(its, ids));
+		if (a == null || c == null) {
+			return null;
+		}
+		StringBuilder merged = new StringBuilder();
+		int done = 0;
+		for (int i = 0, j = 0; i < a.size() || j < c.size(); ) {
+			int start = i < a.size() && (j >= c.size() ||
+					a.get(i).start <= c.get(j).start)
+					? a.get(i).start : c.get(j).start;
+			int end = start;
+			int i0 = i;
+			int j0 = j;
+			// Every change that overlaps or touches those before.
+			while (true) {
+				if (i < a.size() && a.get(i).start <= end) {
+					end = Math.max(end, a.get(i++).end);
+				} else if (j < c.size() && c.get(j).start <= end) {
+					end = Math.max(end, c.get(j++).end);
+				} else {
+					break;
+				}
+			}
+			append(merged, was, done, start);
+			List<String> one = i > i0 ? side(was, mine, a, i0, i, start, end)
+					: null;
+			List<String> two = j > j0 ? side(was, its, c, j0, j, start, end)
+					: null;
+			if (one != null && two != null && !one.equals(two)) {
+				return null;
+			}
+			for (String line : one != null ? one : two) {
+				merged.append(line);
+			}
+			done = end;
+		}
+		append(merged, was, done, was.size());
+		return merged.toString().getBytes(StandardCharsets.ISO_8859_1);
+	}
+
+	private static boolean isText(byte[] bytes) {
+		for (byte one : bytes) {
+			if (one == 0) {
+				return false;
+			}
+		}
+		return SourceText.decode(bytes) != null;
+	}
+
+	// One byte to a char, so nothing is lost on the way back.
+	private static List<String> lines(byte[] bytes) {
+		String text = new String(bytes, StandardCharsets.ISO_8859_1);
+		List<String> lines = new ArrayList<>();
+		for (int start = 0; start < text.length(); ) {
+			int end = text.indexOf('\n', start) + 1;
+			if (end == 0) {
+				end = text.length();
+			}
+			lines.add(text.substring(start, end));
+			start = end;
+		}
+		return lines;
+	}
+
+	private static int[] ids(List<String> lines, Map<String, Integer> ids) {
+		int[] out = new int[lines.size()];
+		for (int i = 0; i < out.length; ++i) {
+			Integer id = ids.get(lines.get(i));
+			if (id == null) {
+				id = ids.size();
+				ids.put(lines.get(i), id);
+			}
+			out[i] = id;
+		}
+		return out;
+	}
+
+	private static void append(StringBuilder to, List<String> lines,
+			int from, int end) {
+		for (int i = from; i < end; ++i) {
+			to.append(lines.get(i));
+		}
+	}
+
+	// What lines start to end of the base are in the text of hunks from to
+	// to, which all lie within.
+	private static List<String> side(List<String> base, List<String> text,
+			List<Hunk> hunks, int from, int to, int start, int end) {
+		Hunk first = hunks.get(from);
+		Hunk last = hunks.get(to - 1);
+		return text.subList(first.from - (first.start - start),
+				last.to + (end - last.end));
+	}
+
+	// How other differs from base, or null where that is too much.
+	private static List<Hunk> hunks(int[] base, int[] other) {
+		boolean[] gone = new boolean[base.length + 1];
+		boolean[] came = new boolean[other.length + 1];
+		if (!new Diff(base, other, gone, came).run(0, base.length, 0,
+				other.length)) {
+			return null;
+		}
+		compact(base, gone, came);
+		compact(other, came, gone);
+		List<Hunk> hunks = new ArrayList<>();
+		for (int i = 0, j = 0; i < base.length || j < other.length; ) {
+			if (gone[i] || came[j]) {
+				int start = i;
+				int from = j;
+				while (gone[i]) {
+					++i;
+				}
+				while (came[j]) {
+					++j;
+				}
+				hunks.add(new Hunk(start, i, from, j));
+			} else {
+				++i;
+				++j;
+			}
+		}
+		return hunks;
+	}
+
+	// The shortest script of Myers, in linear space.
+	private static final class Diff {
+		private final int[] a;
+		private final int[] b;
+		private final boolean[] gone;
+		private final boolean[] came;
+		private final int[] forth = new int[2 * MOST_CHANGES + 3];
+		private final int[] back = new int[2 * MOST_CHANGES + 3];
+
+		Diff(int[] a, int[] b, boolean[] gone, boolean[] came) {
+			this.a = a;
+			this.b = b;
+			this.gone = gone;
+			this.came = came;
+		}
+
+		boolean run(int al, int ah, int bl, int bh) {
+			while (al < ah && bl < bh && a[al] == b[bl]) {
+				++al;
+				++bl;
+			}
+			while (al < ah && bl < bh && a[ah - 1] == b[bh - 1]) {
+				--ah;
+				--bh;
+			}
+			if (al == ah || bl == bh) {
+				for (int i = al; i < ah; ++i) {
+					gone[i] = true;
+				}
+				for (int i = bl; i < bh; ++i) {
+					came[i] = true;
+				}
+				return true;
+			}
+			int n = ah - al;
+			int m = bh - bl;
+			int delta = n - m;
+			boolean odd = (delta & 1) != 0;
+			int most = Math.min((n + m + 1) / 2, MOST_CHANGES / 2);
+			int o = MOST_CHANGES + 1;
+			forth[o + 1] = 0;
+			back[o + 1] = 0;
+			// The furthest points of both ends, until they meet.
+			for (int d = 0; d <= most; ++d) {
+				// From the top, as git does, so that the same is found.
+				for (int k = d; k >= -d; k -= 2) {
+					int x = k == -d || k != d && forth[o + k - 1] <
+							forth[o + k + 1]
+							? forth[o + k + 1] : forth[o + k - 1] + 1;
+					int y = x - k;
+					while (x < n && y < m && a[al + x] == b[bl + y]) {
+						++x;
+						++y;
+					}
+					forth[o + k] = x;
+					int other = delta - k;
+					if (odd && other >= 1 - d && other <= d - 1 &&
+							x <= n && y >= 0 && y <= m &&
+							x + back[o + other] >= n) {
+						return run(al, al + x, bl, bl + y) &&
+								run(al + x, ah, bl + y, bh);
+					}
+				}
+				for (int k = -d; k <= d; k += 2) {
+					int x = k == -d || k != d && back[o + k - 1] <
+							back[o + k + 1]
+							? back[o + k + 1] : back[o + k - 1] + 1;
+					int y = x - k;
+					while (x < n && y < m && a[ah - 1 - x] == b[bh - 1 - y]) {
+						++x;
+						++y;
+					}
+					back[o + k] = x;
+					int other = delta - k;
+					if (!odd && other >= -d && other <= d &&
+							x <= n && y >= 0 && y <= m &&
+							x + forth[o + other] >= n) {
+						return run(al, ah - x, bl, bh - y) &&
+								run(ah - x, ah, bh - y, bh);
+					}
+				}
+			}
+			return false;
+		}
+	}
+
+	// A run of changed lines that can lie in several places goes where git
+	// puts it: beside a change of the other text, else as low as it can.
+	private static void compact(int[] lines, boolean[] changed,
+			boolean[] others) {
+		Group group = new Group(changed);
+		Group other = new Group(others);
+		do {
+			if (group.end == group.start) {
+				continue;
+			}
+			int size;
+			int earliest;
+			int matching;
+			do {
+				size = group.end - group.start;
+				matching = -1;
+				while (group.up(lines)) {
+					other.previous();
+				}
+				earliest = group.end;
+				if (other.end > other.start) {
+					matching = group.end;
+				}
+				while (group.down(lines)) {
+					other.next();
+					if (other.end > other.start) {
+						matching = group.end;
+					}
+				}
+			} while (size != group.end - group.start);
+			if (group.end != earliest && matching != -1) {
+				while (other.end == other.start) {
+					group.up(lines);
+					other.previous();
+				}
+			}
+		} while (group.next() && other.next());
+	}
+
+	// The changed lines between two unchanged ones, perhaps none.
+	private static final class Group {
+		private final boolean[] changed;
+		// The last of changed is beyond the text and never set.
+		private final int count;
+		int start;
+		int end;
+
+		Group(boolean[] changed) {
+			this.changed = changed;
+			count = changed.length - 1;
+			while (changed[end]) {
+				++end;
+			}
+		}
+
+		boolean next() {
+			if (end == count) {
+				return false;
+			}
+			start = end + 1;
+			for (end = start; changed[end]; ++end) {
+			}
+			return true;
+		}
+
+		boolean previous() {
+			if (start == 0) {
+				return false;
+			}
+			end = start - 1;
+			for (start = end; start > 0 && changed[start - 1]; --start) {
+			}
+			return true;
+		}
+
+		boolean down(int[] lines) {
+			if (end >= count || lines[start] != lines[end]) {
+				return false;
+			}
+			changed[start++] = false;
+			changed[end++] = true;
+			while (changed[end]) {
+				++end;
+			}
+			return true;
+		}
+
+		boolean up(int[] lines) {
+			if (start == 0 || lines[start - 1] != lines[end - 1]) {
+				return false;
+			}
+			changed[--start] = true;
+			changed[--end] = false;
+			while (start > 0 && changed[start - 1]) {
+				--start;
+			}
+			return true;
+		}
+	}
+}

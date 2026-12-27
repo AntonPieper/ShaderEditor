@@ -349,8 +349,8 @@ final class ProjectLinks implements FileLinks {
 		if (source == null) {
 			return;
 		}
-		List<HostCompletion.Entry> there = list(folder);
-		if (LibraryAdding.isBundled(source) || there.isEmpty()) {
+		// What is there may be the user's: the sheet of an update names it.
+		if (list(folder).isEmpty()) {
 			host.bringLibrary(folder.getFileName(), source);
 		} else {
 			host.compareLibrary(folder);

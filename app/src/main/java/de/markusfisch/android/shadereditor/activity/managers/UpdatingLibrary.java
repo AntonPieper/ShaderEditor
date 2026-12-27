@@ -5,6 +5,7 @@ import android.app.Dialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.CompoundButton;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -76,6 +77,7 @@ final class UpdatingLibrary {
 		private static final String KEY = "updates_key";
 		private static final String CHOICE = "updates_choice";
 		private static final String HALF = "updates_half";
+		private static final String KEEP = "updates_keep";
 
 		private final Activity activity;
 		private final NavigationDrawer drawer;
@@ -92,6 +94,9 @@ final class UpdatingLibrary {
 		private Dialog dialog;
 		@Nullable
 		private Bundle choice;
+		// The tick the person set, else null.
+		@Nullable
+		private Boolean keep;
 
 		Dialogs(@NonNull Activity activity, @NonNull NavigationDrawer drawer,
 				@NonNull UpdatingLibrary updating, @NonNull String key,
@@ -115,6 +120,8 @@ final class UpdatingLibrary {
 			Dialogs dialogs = new Dialogs(activity, drawer, updating, key,
 					state.getBoolean(HALF));
 			dialogs.choice = state.getBundle(CHOICE);
+			dialogs.keep = state.containsKey(KEEP)
+					? state.getBoolean(KEEP) : null;
 			String library = state.getString(LIBRARY);
 			updating.compare(key, ProjectPath.of(state.getString(COPY)),
 					library != null ? ProjectPath.of(library) : null, dialogs);
@@ -132,6 +139,14 @@ final class UpdatingLibrary {
 					: null);
 			state.putBundle(CHOICE, dialog instanceof BottomSheetDialog
 					? dialog.onSaveInstanceState() : choice);
+			Boolean set = keep;
+			if (dialog instanceof BottomSheetDialog) {
+				CompoundButton box = dialog.findViewById(R.id.library_keep);
+				set = box.getTag() != null ? box.isChecked() : null;
+			}
+			if (set != null) {
+				state.putBoolean(KEEP, set);
+			}
 		}
 
 		/** The screen goes: nothing more is asked, no window is left. */
@@ -181,6 +196,12 @@ final class UpdatingLibrary {
 				dialog.onRestoreInstanceState(choice);
 				choice = null;
 			}
+			if (keep != null) {
+				CompoundButton box = dialog.findViewById(R.id.library_keep);
+				box.setChecked(keep);
+				box.setTag(true);
+				keep = null;
+			}
 		}
 
 		@Override
@@ -229,8 +250,9 @@ final class UpdatingLibrary {
 	private final Threads threads;
 	@Nullable
 	private final CommunityLibraries.Fetcher community;
-	// The libraries the app brings.
+	// The libraries the app brings, and what it brought before.
 	private final ProjectStore bundled;
+	private final ProjectStore earlier;
 	// The folder that keeps the old files, %s the one they are from.
 	private final String old;
 	// A tap while one is compared or done asks for nothing more.
@@ -239,7 +261,9 @@ final class UpdatingLibrary {
 	UpdatingLibrary(@NonNull AddingLibrary.Host host,
 			@NonNull Projects projects, @NonNull Threads threads,
 			@Nullable CommunityLibraries.Fetcher community,
-			@NonNull ProjectStore bundled, @NonNull String old) {
+			@NonNull ProjectStore bundled, @NonNull ProjectStore earlier,
+			@NonNull String old) {
+		this.earlier = earlier;
 		this.old = old;
 		this.community = community;
 		this.bundled = bundled;
@@ -300,9 +324,54 @@ final class UpdatingLibrary {
 				cannot(copy, problem, wanted, asker);
 				return;
 			}
-			project.folderTexts(() -> true, texts -> compare(key, project,
-					texts, copy, library, source, wanted, loading, asker));
+			read(project, copy, copy, (texts, changed) -> {
+				if (changed == null) {
+					compare(key, project, texts, copy, library, source, wanted,
+							loading, asker);
+					return;
+				}
+				busy &= !wanted.get();
+				cannot(copy, changed, wanted, asker);
+				host.release(project);
+			});
 		});
+	}
+
+	private interface Read {
+		void done(@Nullable OpenProject.FolderTexts texts,
+				@Nullable String changed);
+	}
+
+	// The texts of project as they are now. changed: unsaved text of either,
+	// or of the manifest that names the copy, lies over a file that somebody
+	// else changed since, so that one would go without a word.
+	private static void read(@NonNull OpenProject project,
+			@NonNull ProjectPath copy, @NonNull ProjectPath library,
+			@NonNull Read read) {
+		project.refresh(reread -> {
+			for (ProjectPath path : project.conflicts().keySet()) {
+				if (path.equals(LibraryUpdate.manifestOf(copy)) ||
+						path.toString().startsWith(copy + "/") ||
+						path.toString().startsWith(library + "/")) {
+					read.done(null, path + " was changed elsewhere too; open it " +
+							"and choose which stays");
+					return;
+				}
+			}
+			project.folderTexts(() -> true, texts -> read.done(texts, null));
+		});
+	}
+
+	private LibraryUpdate.Compared compared(@NonNull ProjectStore store,
+			@NonNull OpenProject.FolderTexts texts, @NonNull ProjectPath copy,
+			@Nullable ProjectPath library,
+			@Nullable LibraryAdding.Source source)
+			throws LibraryAdding.Refused, LibraryUpdate.Gone,
+			LibraryUpdate.Published {
+		long now = System.currentTimeMillis();
+		return source != null ? LibraryUpdate.comparePublished(store, texts,
+				copy, source, earlier, now, old) : LibraryUpdate.compare(store,
+				texts, copy, library, now, old);
 	}
 
 	// Ask the site for what published names; no more than its version comes
@@ -386,12 +455,7 @@ final class UpdatingLibrary {
 		LibraryUpdate.Published[] published = {null};
 		host.change(key, store -> {
 			try {
-				long now = System.currentTimeMillis();
-				compared[0] = source != null
-						? LibraryUpdate.comparePublished(store, texts, copy,
-								source, now, old)
-						: LibraryUpdate.compare(store, texts, copy, library,
-								now, old);
+				compared[0] = compared(store, texts, copy, library, source);
 				String no = compared[0].take().refused();
 				return source != null && no != null ? refused(no)
 						: new ProjectStore.Done(null);
@@ -430,7 +494,8 @@ final class UpdatingLibrary {
 						if (found == null) {
 							cannot(copy, why, wanted, asker);
 						} else if (wanted.get()) {
-							show(key, project, found, library != null, asker);
+							show(key, project, found, source,
+									library != null, asker);
 						}
 						host.release(project);
 					});
@@ -470,11 +535,41 @@ final class UpdatingLibrary {
 			return;
 		}
 		// Asked for once: the manifest says it from now on.
-		AddingLibrary.name(project, compared.manifest(), compared.origin(),
-				null, (named, why) -> {
+		Map<String, String> names = new LinkedHashMap<>(
+				compared.take().names());
+		names.putAll(compared.origin());
+		AddingLibrary.name(project, compared.manifest(), names, null,
+				(named, why) -> saved(key, project, named != null
+						? compared.manifest() : null, store ->
+						LibraryUpdate.named(store, compared.copy()), () -> {
 					host.changed(key);
 					host.release(project);
-				});
+				}));
+	}
+
+	private interface Marking {
+		void done(@NonNull ProjectStore store);
+	}
+
+	// The mark of a merge goes once the manifest, which says what the files
+	// are, is stored; null: it could not be written.
+	private void saved(@NonNull String key, @NonNull OpenProject project,
+			@Nullable ProjectPath manifest, @NonNull Marking marking,
+			@NonNull Runnable done) {
+		if (manifest == null) {
+			done.run();
+			return;
+		}
+		project.save(manifest, outcome -> {
+			if (outcome != null && !(outcome instanceof OpenProject.Saved)) {
+				done.run();
+				return;
+			}
+			host.change(key, store -> {
+				marking.done(store);
+				return new ProjectStore.Done(null);
+			}, change -> done.run());
+		});
 	}
 
 	// What is no text of the folder, for a thread that is not the queue's:
@@ -539,7 +634,8 @@ final class UpdatingLibrary {
 	// moved: the library is where it was chosen, which the manifest says
 	// once one of the two is done.
 	private void show(@NonNull String key, @NonNull OpenProject project,
-			@NonNull LibraryUpdate.Compared compared, boolean moved,
+			@NonNull LibraryUpdate.Compared compared,
+			@Nullable LibraryAdding.Source source, boolean moved,
 			@NonNull Asker asker) {
 		String in = compared.manifest().getFolder();
 		asker.show(compared, in.isEmpty() ? project.name()
@@ -548,7 +644,7 @@ final class UpdatingLibrary {
 			if (moved || compared.published() != null) {
 				names.putAll(compared.origin());
 			}
-			apply(key, compared, side, names, keep);
+			apply(key, compared, source, side, names, keep);
 		});
 	}
 
@@ -558,6 +654,7 @@ final class UpdatingLibrary {
 
 	private void apply(@NonNull String key,
 			@NonNull LibraryUpdate.Compared compared,
+			@Nullable LibraryAdding.Source source,
 			@NonNull LibraryUpdate.Side side,
 			@NonNull Map<String, String> names, boolean keep) {
 		if (busy) {
@@ -572,36 +669,62 @@ final class UpdatingLibrary {
 						problem);
 				return;
 			}
-			LibraryUpdate.Applied[] applied = {null};
-			boolean[] half = {false};
-			host.change(key, store -> {
-				try {
-					applied[0] = LibraryUpdate.apply(store, side, keep);
-					return new ProjectStore.Done(null);
-				} catch (LibraryUpdate.Half e) {
-					half[0] = true;
-					return refused(e.getMessage());
-				} catch (LibraryAdding.Refused e) {
-					return refused(e.getMessage());
-				}
-			}, change -> {
-				busy = false;
-				if (change instanceof ProjectStore.Refused refused) {
-					host.tell(half[0] ? R.string.library_half
-							: R.string.library_not_updated, null, name,
-							refused.said());
-					project.refresh(read -> {
-						host.changed(key);
-						host.release(project);
-					});
+			// What was typed or written since the sheet came up was not shown.
+			read(project, compared.copy(), compared.library(),
+					(texts, changed) -> {
+				if (changed == null) {
+					apply(key, project, texts, compared, source, side, names,
+							keep);
 					return;
 				}
-				LibraryUpdate.Applied done = applied[0];
-				// The new files show in the editor; Undo there leads back to
-				// what was not saved.
-				reload(project, new ArrayList<>(done.unsaved().keySet()), side,
-						() -> named(key, project, compared, names, done));
+				busy = false;
+				host.tell(R.string.library_not_updated, null, name, changed);
+				host.release(project);
 			});
+		});
+	}
+
+	private void apply(@NonNull String key, @NonNull OpenProject project,
+			@NonNull OpenProject.FolderTexts texts,
+			@NonNull LibraryUpdate.Compared compared,
+			@Nullable LibraryAdding.Source source,
+			@NonNull LibraryUpdate.Side shown,
+			@NonNull Map<String, String> names, boolean keep) {
+		LibraryUpdate.Applied[] applied = {null};
+		LibraryUpdate.Side[] side = {null};
+		boolean[] half = {false};
+		host.change(key, store -> {
+			try {
+				side[0] = compared.again(shown, compared(store, texts,
+						compared.copy(), compared.library(), source));
+				applied[0] = LibraryUpdate.apply(store, side[0], keep);
+				return new ProjectStore.Done(null);
+			} catch (LibraryUpdate.Half e) {
+				half[0] = true;
+				return refused(e.getMessage());
+			} catch (LibraryAdding.Refused | LibraryUpdate.Gone |
+					LibraryUpdate.Published e) {
+				return refused(e.getMessage());
+			} catch (OutOfMemoryError e) {
+				return refused(ProjectFiles.NO_MEMORY.english());
+			}
+		}, change -> {
+			busy = false;
+			if (change instanceof ProjectStore.Refused refused) {
+				host.tell(half[0] ? R.string.library_half
+						: R.string.library_not_updated, null,
+						compared.copy().getFileName(), refused.said());
+				project.refresh(read -> {
+					host.changed(key);
+					host.release(project);
+				});
+				return;
+			}
+			LibraryUpdate.Applied done = applied[0];
+			// The new files show in the editor; Undo there leads back to
+			// what was not saved.
+			reload(project, new ArrayList<>(done.unsaved().keySet()), side[0],
+					() -> named(key, project, compared, names, done));
 		});
 	}
 
@@ -633,7 +756,11 @@ final class UpdatingLibrary {
 		// read now undoes nothing.
 		ProjectPath manifest = compared.manifest();
 		AddingLibrary.name(project, manifest, names, null, (named, why) ->
-				told(key, project, compared, applied, manifest, named));
+				saved(key, project, named != null &&
+								compared.published() != null ? manifest : null,
+						store -> LibraryUpdate.named(store, compared.copy()),
+						() -> told(key, project, compared, applied, manifest,
+								named)));
 	}
 
 	private void told(@NonNull String key, @NonNull OpenProject project,
@@ -719,8 +846,12 @@ final class UpdatingLibrary {
 			project.refresh(read -> write(project,
 					left[0] != null ? new ArrayList<>()
 							: new ArrayList<>(texts.entrySet()), () -> {
-						host.changed(key);
-						host.release(project);
+						saved(key, project, left[0] == null &&
+								names != null ? manifest : null,
+								applied::named, () -> {
+									host.changed(key);
+									host.release(project);
+								});
 					}));
 		});
 	}

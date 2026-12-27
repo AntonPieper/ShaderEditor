@@ -33,6 +33,8 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
 public final class LibraryAdding {
 	// The folder of the app's assets that holds its libraries.
 	public static final String BUNDLED = "libraries";
+	/** What BUNDLED held before, see BundledVersions. */
+	public static final String EARLIER = "library-old";
 	private static final String OFFICIAL = "shadereditor/";
 	// A folder in lib/ while it is written; hidden, so no list shows it.
 	private static final String ADDING = ".adding-";
@@ -607,7 +609,7 @@ public final class LibraryAdding {
 	 * user cut: it counts where it is empty, or where the manifest still waits
 	 * for the line that a whole copy gets.
 	 */
-	private static boolean unfinished(ProjectStore files, Found library,
+	static boolean unfinished(ProjectStore files, Found library,
 			Into into) {
 		String there = into.there(library.name());
 		if (there == null) {

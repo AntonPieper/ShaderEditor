@@ -1117,6 +1117,8 @@
 	<string name="library_file_changes">将更改</string>
 	<string name="library_file_new">新增</string>
 	<string name="library_file_goes">将移除</string>
+	<string name="library_file_kept">保留，含你的改动</string>
+	<string name="library_file_merged">将更改，你的改动会保留</string>
 	<string name="library_file_yours">你改过它，你的改动会移除</string>
 	<string name="library_keep">同时保留旧文件</string>
 	<string name="library_keep_in">在 %1$s 中</string>

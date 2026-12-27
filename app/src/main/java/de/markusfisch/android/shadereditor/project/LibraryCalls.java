@@ -87,6 +87,8 @@ public final class LibraryCalls {
 	private final OpenProject.FolderTexts folder;
 	private final ProjectFiles files;
 	private final Set<ProjectPath> old;
+	// Files of written that have what the user wrote, too.
+	private final Set<ProjectPath> merged;
 	private final Map<ProjectPath, byte[]> written;
 	private final Map<String, Call> found = new TreeMap<>();
 	private final Set<String> unread = new TreeSet<>();
@@ -96,7 +98,9 @@ public final class LibraryCalls {
 	private Map<String, ProjectPath> places;
 
 	private LibraryCalls(OpenProject.FolderTexts folder, ProjectFiles files,
-			Set<ProjectPath> old, Map<ProjectPath, byte[]> written) {
+			Set<ProjectPath> old, Set<ProjectPath> merged,
+			Map<ProjectPath, byte[]> written) {
+		this.merged = merged;
 		this.folder = folder;
 		this.files = files;
 		this.old = old;
@@ -105,16 +109,20 @@ public final class LibraryCalls {
 
 	/**
 	 * The uses of the files old, which lie in target, by the others of
-	 * folder once written is there, where null stands for a file that goes.
+	 * folder once written is there, where null stands for a file that goes;
+	 * merged are those of written in which the user's lines stay: what these
+	 * miss then is told, by the lines they get.
 	 * Those that do not fit come first. files reads what is no text of
 	 * folder. It ends between two shaders, with null, once it is not
 	 * wanted.
 	 */
 	static Calls of(OpenProject.FolderTexts folder, ProjectFiles files,
 			ProjectPath target, Set<ProjectPath> old,
-			Map<ProjectPath, byte[]> written, Builtins builtins,
+			Set<ProjectPath> merged, Map<ProjectPath, byte[]> written,
+			Builtins builtins,
 			OpenProject.Wanted wanted) {
-		LibraryCalls calls = new LibraryCalls(folder, files, old, written);
+		LibraryCalls calls = new LibraryCalls(folder, files, old, merged,
+				written);
 		calls.includes();
 		if (!calls.shaders(builtins, wanted)) {
 			return null;
@@ -292,7 +300,8 @@ public final class LibraryCalls {
 	}
 
 	private ProjectFiles.Content content(ProjectPath path, String text) {
-		return new ProjectFiles.Content((isTheirs(path) ? text
+		return new ProjectFiles.Content((isTheirs(path) ||
+				merged.contains(path) ? text
 				: withoutBodies(text)).getBytes(StandardCharsets.UTF_8), "now");
 	}
 
@@ -418,6 +427,24 @@ public final class LibraryCalls {
 		twice(declared, news);
 		Map<BuiltTrees.Place, Use> uses = uses(now, names, declared);
 		Map<BuiltTrees.Place, Use> later = uses(then, names, news);
+		Set<String> missed = new HashSet<>();
+		for (Map.Entry<BuiltTrees.Place, Use> use : uses.entrySet()) {
+			if (use.getValue().missing) {
+				missed.add(use.getKey().spelled());
+			}
+		}
+		for (Map.Entry<BuiltTrees.Place, Use> use : later.entrySet()) {
+			BuiltTrees.Place place = use.getKey();
+			String name = place.spelled();
+			if (merged.contains(place.file()) && use.getValue().missing &&
+					use.getValue().declared.isEmpty() &&
+					!missed.contains(name) &&
+					!ASKS.matcher(place.code()).matches()) {
+				add(name, place.code().substring(place.end()).trim()
+						.startsWith("("), Fate.GONE, null, place.file(),
+						place.line() + 1);
+			}
+		}
 		Code code = new Code(now, then, declared, news);
 		for (Map.Entry<BuiltTrees.Place, Use> use : uses.entrySet()) {
 			BuiltTrees.Place place = use.getKey();
@@ -427,7 +454,7 @@ public final class LibraryCalls {
 					meant.add(one);
 				}
 			}
-			if (meant.isEmpty() || ASKS.matcher(place.code()).matches()) {
+			if (meant.isEmpty() || merged.contains(place.file()) || ASKS.matcher(place.code()).matches()) {
 				continue;
 			}
 			boolean called = place.code().substring(place.end()).trim()
@@ -536,7 +563,8 @@ public final class LibraryCalls {
 		for (ShaderTree.Reference one : program.tree().references(names)) {
 			BuiltTrees.Place place = one.meaning() == null ? null
 					: program.place(one.start(), one.end());
-			if (place == null || !isTheirs(place.file())) {
+			if (place == null || !isTheirs(place.file()) &&
+					!merged.contains(place.file())) {
 				continue;
 			}
 			Use use = uses.get(place);
