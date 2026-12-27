@@ -1,15 +1,20 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.Application;
 import android.content.Context;
+import android.os.Looper;
 import android.view.Menu;
 import android.view.View;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.ListView;
+import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -199,6 +204,37 @@ public class FileMergeTest {
 				view(R.id.merge_bar_more).getContentDescription());
 		focus(R.id.merge_bar_next);
 		assertEquals("More options",
+				view(R.id.merge_bar_more).getContentDescription());
+	}
+
+	// While the menu closes, a screen reader may go to the code by itself:
+	// its focus is asked for once the window has its own back.
+	@Test
+	@Config(sdk = {23, 35})
+	public void afterTheMenuTheFocusComesToItsButton() {
+		AccessibilityManager manager = (AccessibilityManager) screen.get()
+				.getSystemService(Context.ACCESSIBILITY_SERVICE);
+		shadowOf(manager).setEnabled(true);
+		shadowOf(manager).setTouchExplorationEnabled(true);
+		screen.windowFocusChanged(true);
+		show(marked("a\n", "b\n") + "x\n" + marked("c\n", "d\n"));
+		view(R.id.merge_bar_more).performClick();
+		PopupWindow popup = shadowOf((Application) screen.get()
+				.getApplicationContext()).getLatestPopupWindow();
+		assertTrue(popup.isShowing());
+		screen.windowFocusChanged(false);
+		ListView entries = (ListView) popup.getContentView();
+		entries.performItemClick(null, 0, 0);
+		shadowOf(Looper.getMainLooper()).idle();
+		assertFalse(popup.isShowing());
+		assertFalse("too early, the screen reader goes elsewhere",
+				view(R.id.merge_bar_more).isAccessibilityFocused());
+		code().performAccessibilityAction(
+				AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+		screen.windowFocusChanged(true);
+		shadowOf(Looper.getMainLooper()).idle();
+		assertTrue(view(R.id.merge_bar_more).isAccessibilityFocused());
+		assertEquals("Kept: Yours. No conflicts left. More options",
 				view(R.id.merge_bar_more).getContentDescription());
 	}
 

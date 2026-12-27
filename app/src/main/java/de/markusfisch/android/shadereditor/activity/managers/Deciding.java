@@ -594,8 +594,10 @@ public final class Deciding {
 	private void rest(Conflicts.Side side) {
 		Conflicts own = ofMerge();
 		Conflicts rest = own.count() > 0 ? own : conflicts;
-		// The menu gives the focus back to its button.
 		kept(keep(rest, 0, rest.count(), side), R.id.merge_bar_more);
+		// Once the menu is gone: by itself a screen reader may go to the
+		// code then.
+		ProjectFileManager.point(view(R.id.merge_bar_more));
 	}
 
 	// What was kept, in words.
