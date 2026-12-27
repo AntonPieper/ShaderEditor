@@ -73,6 +73,22 @@ public final class Message {
 		return held.get() != own && stands();
 	}
 
+	/** Run then once no held message is there, at once where none is. */
+	public static void whenFree(@NonNull Runnable then) {
+		Snackbar bar = held.get();
+		if (bar == null || !stands()) {
+			then.run();
+			return;
+		}
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar dismissed, int event) {
+				// Another may have taken its place.
+				MAIN.post(() -> whenFree(then));
+			}
+		});
+	}
+
 	private static boolean stands() {
 		Snackbar bar = held.get();
 		if (bar == null || !bar.isShownOrQueued()) {

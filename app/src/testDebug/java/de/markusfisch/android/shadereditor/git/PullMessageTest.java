@@ -1,12 +1,17 @@
 package de.markusfisch.android.shadereditor.git;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
+import static de.markusfisch.android.shadereditor.Screens.untilOnClock;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -23,6 +28,8 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Semaphore;
 
 import de.markusfisch.android.shadereditor.R;
@@ -33,6 +40,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -102,6 +110,26 @@ public class PullMessageTest {
 		undo.dismiss();
 		untilOnClock("what it says", () -> said().contains(activity.getString(
 				R.string.git_up_to_date)) || said().contains("Pulled"));
+	}
+
+	// The text of the message asked for last.
+	private String said() {
+		View root = activity.findViewById(android.R.id.content);
+		List<View> found = new ArrayList<>();
+		collect(root, found);
+		return found.isEmpty() ? "" : ((TextView) found.get(
+				found.size() - 1)).getText().toString();
+	}
+
+	private static void collect(View view, List<View> into) {
+		if (view.getId() ==
+				com.google.android.material.R.id.snackbar_text) {
+			into.add(view);
+		} else if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				collect(group.getChildAt(i), into);
+			}
+		}
 	}
 
 	// What changes files waits until it is released.
