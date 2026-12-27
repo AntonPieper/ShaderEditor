@@ -386,4 +386,24 @@ public class LibraryUpdateCutTest {
 		assertEquals(Set.of(ProjectPath.of(copy() + "/attitude.glsl")),
 				gone.lines().keySet());
 	}
+
+	@Test
+	public void undoKeepsAFolderThatWasThereEmpty() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			open("spectrum", 3);
+			File fft = new File(root, "Sunset/lib/fft");
+			assertTrue(fft.mkdirs());
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+					take(), false);
+			try {
+				assertNull(applied.takeBack(dying(n)));
+				killed = false;
+			} catch (Killed e) {
+				// Where it was is what matters.
+			}
+			assertTrue("after " + n, fft.isDirectory());
+		}
+		assertEquals(0, new File(root, "Sunset/lib/fft").list().length);
+	}
 }

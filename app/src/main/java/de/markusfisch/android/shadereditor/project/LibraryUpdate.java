@@ -799,6 +799,8 @@ public final class LibraryUpdate {
 		private final Side side;
 		private final Map<ProjectPath, byte[]> before = new LinkedHashMap<>();
 		private final Map<ProjectPath, byte[]> after = new LinkedHashMap<>();
+		// The folders that were there: putting back leaves them.
+		private final Set<String> stood = new HashSet<>();
 
 		private Applied(Side side) {
 			this.side = side;
@@ -834,7 +836,7 @@ public final class LibraryUpdate {
 					}
 				}
 				write(files, mark(side.target()), side.undoing().getBytes(
-						StandardCharsets.UTF_8), side.target());
+						StandardCharsets.UTF_8), side.target(), stood);
 			} catch (LibraryAdding.Refused e) {
 				return e.getMessage();
 			} catch (OutOfMemoryError e) {
@@ -847,7 +849,7 @@ public final class LibraryUpdate {
 		public void named(ProjectStore files) {
 			ProjectPath mark = mark(side.target());
 			try {
-				write(files, mark, before.get(mark), side.target());
+				write(files, mark, before.get(mark), side.target(), stood);
 			} catch (LibraryAdding.Refused e) {
 				// It tells of an Undo that was cut off, which merges as well.
 			}
@@ -862,7 +864,7 @@ public final class LibraryUpdate {
 					(problem == null && !marked ? 0 : 1); ) {
 				try {
 					write(files, paths.get(i), before.get(paths.get(i)),
-							side.target());
+							side.target(), stood);
 				} catch (LibraryAdding.Refused e) {
 					problem = e.getMessage();
 				} catch (OutOfMemoryError e) {
@@ -876,15 +878,24 @@ public final class LibraryUpdate {
 				throws LibraryAdding.Refused {
 			before.put(path, bytes(files, path));
 			after.put(path, bytes);
-			write(files, path, bytes, side.target());
+			write(files, path, bytes, side.target(), Set.of());
 		}
 
 		private void run(ProjectStore files, boolean keep)
 				throws LibraryAdding.Refused {
 			ProjectPath mark = mark(side.target());
+			for (ProjectPath path : side.written().keySet()) {
+				for (String folder = path.getFolder(); !folder.isEmpty();
+						folder = ProjectPath.of(folder).getFolder()) {
+					if (files.list(ProjectPath.of(folder))
+							instanceof ProjectStore.Entries) {
+						stood.add(folder);
+					}
+				}
+			}
 			before.put(mark, bytes(files, mark));
 			write(files, mark, side.note().getBytes(
-					StandardCharsets.UTF_8), side.target());
+					StandardCharsets.UTF_8), side.target(), Set.of());
 			for (Map.Entry<ProjectPath, Old> old : keep
 					? side.old().entrySet()
 					: Set.<Map.Entry<ProjectPath, Old>>of()) {
@@ -910,7 +921,7 @@ public final class LibraryUpdate {
 				put(files, mark(side.from()), null);
 			}
 			if (!side.merges()) {
-				write(files, mark, null, side.target());
+				write(files, mark, null, side.target(), Set.of());
 			}
 		}
 	}
@@ -990,10 +1001,11 @@ public final class LibraryUpdate {
 	}
 
 	// Null for bytes: no file there, nor the folders that leaves empty, but
-	// for stays. They go with it: a kill leaves no empty one, which a storage
-	// may take for that of a new file in other case.
+	// for stays and kept. They go with it: a kill leaves no empty one, which a
+	// storage may take for that of a new file in other case.
 	private static void write(ProjectStore files, ProjectPath path,
-			byte[] bytes, ProjectPath stays) throws LibraryAdding.Refused {
+			byte[] bytes, ProjectPath stays, Set<String> kept)
+			throws LibraryAdding.Refused {
 		ProjectStore.Change change = null;
 		if (bytes != null) {
 			ProjectFiles.Content is = content(files, path);
@@ -1004,6 +1016,7 @@ public final class LibraryUpdate {
 			String folder = path.getFolder();
 			while (!folder.isEmpty() && !folder.equals(stays.toString()) &&
 					!folder.equals(stays.getFolder()) &&
+					!kept.contains(folder) &&
 					files.list(ProjectPath.of(folder))
 							instanceof ProjectStore.Entries entries &&
 					entries.entries().size() == (goes != null ? 1 : 0) &&
