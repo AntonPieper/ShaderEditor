@@ -370,6 +370,23 @@ public class UpdatingLibraryTest {
 		assertEquals(newer, document.text().toString());
 	}
 
+	// It could not be stored with the version of the files.
+	@Test
+	public void aManifestInConflictIsAskedForFirst() throws Exception {
+		unchangedNoise();
+		String old = disk.stored("Sunset/lib/noise/noise.glsl");
+		load(manifest).replace(0, 0, Text.of(" "));
+		disk.write(manifest.toString(), "{\"entry\": \"a.frag\", " +
+				"\"libraries\": {\"noise\": \"shadereditor/noise@1\"}}\n");
+		chosen.apply(compared.take(), false);
+		run();
+		assertEquals("not updated noise", told.get(told.size() - 1));
+		assertEquals(old, disk.stored("Sunset/lib/noise/noise.glsl"));
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertEquals("cannot compare noise", told.get(told.size() - 1));
+	}
+
 	@Test
 	public void theMarkOfAMergeGoesOnceTheManifestIsStored()
 			throws Exception {

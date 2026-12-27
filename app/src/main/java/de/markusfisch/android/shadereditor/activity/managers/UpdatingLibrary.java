@@ -342,15 +342,16 @@ final class UpdatingLibrary {
 				@Nullable String changed);
 	}
 
-	// The texts of project as they are now. changed: unsaved text of either
-	// lies over a file that somebody else changed since, so that either would
-	// go without a word.
+	// The texts of project as they are now. changed: unsaved text of either,
+	// or of the manifest that names the copy, lies over a file that somebody
+	// else changed since, so that one would go without a word.
 	private static void read(@NonNull OpenProject project,
 			@NonNull ProjectPath copy, @NonNull ProjectPath library,
 			@NonNull Read read) {
 		project.refresh(reread -> {
 			for (ProjectPath path : project.conflicts().keySet()) {
-				if (path.toString().startsWith(copy + "/") ||
+				if (path.equals(LibraryUpdate.manifestOf(copy)) ||
+						path.toString().startsWith(copy + "/") ||
 						path.toString().startsWith(library + "/")) {
 					read.done(null, path + " was changed elsewhere too; open it " +
 							"and choose which stays");
