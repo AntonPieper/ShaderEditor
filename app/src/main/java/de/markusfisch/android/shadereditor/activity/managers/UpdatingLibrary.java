@@ -5,6 +5,7 @@ import android.app.Dialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.CompoundButton;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -76,6 +77,7 @@ final class UpdatingLibrary {
 		private static final String KEY = "updates_key";
 		private static final String CHOICE = "updates_choice";
 		private static final String HALF = "updates_half";
+		private static final String KEEP = "updates_keep";
 
 		private final Activity activity;
 		private final NavigationDrawer drawer;
@@ -92,6 +94,9 @@ final class UpdatingLibrary {
 		private Dialog dialog;
 		@Nullable
 		private Bundle choice;
+		// The tick the person set, else null.
+		@Nullable
+		private Boolean keep;
 
 		Dialogs(@NonNull Activity activity, @NonNull NavigationDrawer drawer,
 				@NonNull UpdatingLibrary updating, @NonNull String key,
@@ -115,6 +120,8 @@ final class UpdatingLibrary {
 			Dialogs dialogs = new Dialogs(activity, drawer, updating, key,
 					state.getBoolean(HALF));
 			dialogs.choice = state.getBundle(CHOICE);
+			dialogs.keep = state.containsKey(KEEP)
+					? state.getBoolean(KEEP) : null;
 			String library = state.getString(LIBRARY);
 			updating.compare(key, ProjectPath.of(state.getString(COPY)),
 					library != null ? ProjectPath.of(library) : null, dialogs);
@@ -132,6 +139,14 @@ final class UpdatingLibrary {
 					: null);
 			state.putBundle(CHOICE, dialog instanceof BottomSheetDialog
 					? dialog.onSaveInstanceState() : choice);
+			Boolean set = keep;
+			if (dialog instanceof BottomSheetDialog) {
+				CompoundButton box = dialog.findViewById(R.id.library_keep);
+				set = box.getTag() != null ? box.isChecked() : null;
+			}
+			if (set != null) {
+				state.putBoolean(KEEP, set);
+			}
 		}
 
 		/** The screen goes: nothing more is asked, no window is left. */
@@ -180,6 +195,12 @@ final class UpdatingLibrary {
 			if (choice != null) {
 				dialog.onRestoreInstanceState(choice);
 				choice = null;
+			}
+			if (keep != null) {
+				CompoundButton box = dialog.findViewById(R.id.library_keep);
+				box.setChecked(keep);
+				box.setTag(true);
+				keep = null;
 			}
 		}
 

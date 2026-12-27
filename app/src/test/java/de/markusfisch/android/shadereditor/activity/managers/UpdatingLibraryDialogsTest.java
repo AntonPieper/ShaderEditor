@@ -120,8 +120,7 @@ public class UpdatingLibraryDialogsTest {
 		CompoundButton take = dialog().findViewById(R.id.library_take);
 		assertFalse(take.isChecked());
 		take.setChecked(true);
-		((CompoundButton) dialog().findViewById(R.id.library_keep))
-				.setChecked(false);
+		dialog().findViewById(R.id.library_keep).performClick();
 		turn();
 		assertEquals(List.of("key"), asked);
 		assertTrue(dialogs.isHalf());
@@ -239,14 +238,24 @@ public class UpdatingLibraryDialogsTest {
 					"key", true);
 			dialogs.show(found, "Sunset", (side, keep) -> {
 			});
-			((CompoundButton) dialog().findViewById(R.id.library_keep))
-					.setChecked(set);
+			dialog().findViewById(R.id.library_keep).performClick();
 			turn();
 			List<Boolean> kept = new ArrayList<>();
 			dialogs.show(found, "Sunset", (side, keep) -> kept.add(keep));
 			dialog().findViewById(R.id.library_apply).performClick();
 			assertEquals(List.of(set), kept);
 		}
+	}
+
+	// A file of the copy may change from outside while the screen turns.
+	@Test
+	public void aTickNobodySetIsWorkedOutAnew() {
+		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key",
+				true);
+		assertFalse(ticked(published("shadereditor/glow@1", Set.of())));
+		turn();
+		assertTrue(ticked(published("shadereditor/glow@1",
+				Set.of("glow.glsl"))));
 	}
 
 	private boolean ticked(LibraryUpdate.Compared found) {

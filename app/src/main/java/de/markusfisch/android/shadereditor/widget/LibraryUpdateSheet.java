@@ -100,12 +100,14 @@ public final class LibraryUpdateSheet {
 		view.findViewById(R.id.library_cut).setVisibility(compared.cut()
 				? View.VISIBLE : View.GONE);
 		// Nothing of a library the app brings is lost where the user changed
-		// nothing. Set here once: what the person sets stays, also when the
-		// sheet comes back.
+		// nothing. Worked out anew when the sheet comes back, but for what
+		// the person set: the tag says they did.
 		String was = compared.was();
-		((MaterialCheckBox) view.findViewById(R.id.library_keep)).setChecked(
-				was == null || !LibraryAdding.isBundled(was) ||
-						!compared.yours().isEmpty());
+		MaterialCheckBox keep = view.findViewById(R.id.library_keep);
+		keep.setSaveEnabled(false);
+		keep.setOnClickListener(v -> v.setTag(true));
+		keep.setChecked(was == null || !LibraryAdding.isBundled(was) ||
+				!compared.yours().isEmpty());
 		BottomSheetDialog dialog = LibrarySheet.dialog(context, view, title);
 		view.findViewById(R.id.library_apply).setOnClickListener(v -> {
 			// A second tap comes after the sheet was answered.

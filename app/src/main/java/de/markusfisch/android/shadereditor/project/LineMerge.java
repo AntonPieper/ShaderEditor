@@ -203,7 +203,8 @@ final class LineMerge {
 			back[o + 1] = 0;
 			// The furthest points of both ends, until they meet.
 			for (int d = 0; d <= most; ++d) {
-				for (int k = -d; k <= d; k += 2) {
+				// From the top, as git does, so that the same is found.
+				for (int k = d; k >= -d; k -= 2) {
 					int x = k == -d || k != d && forth[o + k - 1] <
 							forth[o + k + 1]
 							? forth[o + k + 1] : forth[o + k - 1] + 1;

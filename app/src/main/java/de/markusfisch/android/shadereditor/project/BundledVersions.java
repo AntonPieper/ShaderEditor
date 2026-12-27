@@ -82,6 +82,11 @@ public final class BundledVersions {
 		return versions != null ? versions.length : 1;
 	}
 
+	// The hashes of the files of version, from 1, of name.
+	static String[] hashes(String name, int version) {
+		return SHIPPED.get(name)[version - 1].split(" ");
+	}
+
 	/** Whether name has had a file of these bytes in any version. */
 	static boolean shipped(String name, byte[] content) {
 		String[] versions = SHIPPED.get(name);
