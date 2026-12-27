@@ -48,6 +48,8 @@ public final class NumberDialog extends DialogFragment {
 	private static final String LABEL = "label";
 	private static final String TEXT = "text";
 	private static final String INPUT = "input";
+	// Whether the keyboard was open before a turn.
+	private static final String KEYBOARD = "keyboard";
 
 	/** What the field accepts. */
 	public interface Rule extends Serializable {
@@ -202,19 +204,33 @@ public final class NumberDialog extends DialogFragment {
 			return true;
 		});
 		field.requestFocus();
+		// After a turn the keyboard is as it was; a window that asked for it
+		// each time would bring back one closed by hand.
+		boolean open = state == null || state.getBoolean(KEYBOARD);
 		var window = dialog.getWindow();
 		if (window != null) {
-			window.setSoftInputMode(
-					WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE |
-							WindowManager.LayoutParams
-									.SOFT_INPUT_ADJUST_RESIZE);
+			window.setSoftInputMode(WindowManager.LayoutParams
+					.SOFT_INPUT_ADJUST_RESIZE | (state == null
+					? WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+					: WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED));
+			if (!open) {
+				SoftKeyboard.keepClosed(window, field);
+			}
 		}
-		if (state == null) {
+		if (open) {
 			// What the window asks for Android refuses in landscape, where a
-			// keyboard may take the whole screen. After a turn it is as it was.
+			// keyboard may take the whole screen.
 			SoftKeyboard.restore(field, true);
 		}
 		return dialog;
+	}
+
+	@Override
+	public void onSaveInstanceState(@NonNull Bundle state) {
+		super.onSaveInstanceState(state);
+		if (field != null) {
+			state.putBoolean(KEYBOARD, SoftKeyboard.isOpen(field));
+		}
 	}
 
 	@Override
