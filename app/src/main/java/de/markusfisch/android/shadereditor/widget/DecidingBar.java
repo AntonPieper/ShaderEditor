@@ -1,4 +1,4 @@
-package de.markusfisch.android.shadereditor.git;
+package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.util.AttributeSet;
@@ -31,12 +31,12 @@ public final class DecidingBar extends LinearLayout {
 	}
 
 	/** Whether nothing of it may change what it says. */
-	boolean isHeld() {
+	public boolean isHeld() {
 		return held;
 	}
 
 	/** released runs once no finger is on it, behind its tap. */
-	void setOnReleased(Runnable released) {
+	public void setOnReleased(@NonNull Runnable released) {
 		this.released = released;
 	}
 
@@ -59,8 +59,8 @@ public final class DecidingBar extends LinearLayout {
 	@Override
 	protected void onFinishInflate() {
 		super.onFinishInflate();
-		line = findViewById(R.id.git_bar_line);
-		buttons = findViewById(R.id.git_bar_buttons);
+		line = findViewById(R.id.merge_bar_line);
+		buttons = findViewById(R.id.merge_bar_buttons);
 	}
 
 	@Override

@@ -108,8 +108,8 @@
 	<string name="git_abort_ask">中止合并？</string>
 	<string name="git_abort_what">此次合并涉及的文件将恢复到你最近一次提交的状态。你已做的选择会丢失。你的提交和其他改动会保留。</string>
 	<string name="git_merge_aborted">合并已中止</string>
-	<string name="git_this_phone">这部手机</string>
-	<string name="git_decide">待选择</string>
+	<string name="git_decide">解决冲突</string>
+	<string name="git_open">待选择</string>
 	<string name="git_decided">已选择</string>
 	<string name="git_merged">已合并</string>
 	<string name="git_keep_it">保留</string>
@@ -142,32 +142,10 @@
 	<plurals name="git_merged_waiting">
 		<item quantity="other">已合并：%d 个提交待推送</item>
 	</plurals>
-	<string name="git_next_conflict">下一处冲突</string>
-	<string name="git_previous_conflict">上一处冲突</string>
-	<string name="git_conflict_of">冲突 %1$d / %2$d</string>
-	<string name="git_no_conflicts">没有冲突了</string>
-	<string name="git_mark_left">第 %d 行还留有 Git 的标记</string>
-	<string name="git_go_there">转到该行</string>
-	<string name="git_save_next">保存，下一个文件</string>
-	<string name="git_save_commit">保存，提交…</string>
-	<string name="git_both">两者</string>
-	<string name="git_combine">组合</string>
-	<string name="git_combined">已组合</string>
-	<string name="git_keep">保留：%s</string>
-	<string name="git_kept">已保留：%s</string>
-	<string name="git_band_drawn">画面所用</string>
-	<string name="git_band_before">双方更改之前</string>
-	<string name="git_end_of_conflict">冲突结束</string>
-	<string name="git_rest">文件其余部分：%s</string>
-	<string name="git_bring_back">恢复此文件的冲突</string>
-	<string name="git_all_files_more">所有文件…</string>
+	<string name="git_to_commit">前往提交</string>
 	<plurals name="git_conflicts">
 		<item quantity="other">%d 处冲突</item>
 	</plurals>
-	<plurals name="git_more_conflicts">
-		<item quantity="other">还有 %d 处冲突</item>
-	</plurals>
-	<string name="git_marks_are_text">这些标记属于正文</string>
 	<string name="git_community_new">在 GitHub 上新建 Community 条目</string>
 	<string name="git_community_mine">我在 GitHub 上的 Community 条目</string>
 	<string name="git_community_never_pushed">尚未推送任何内容，其他人什么也看不到。</string>

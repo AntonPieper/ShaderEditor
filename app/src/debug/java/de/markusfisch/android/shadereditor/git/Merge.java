@@ -625,15 +625,12 @@ final class Merge {
 				DirCacheEntry.STAGE_1 ? index.getEntry(at).getObjectId() : null;
 	}
 
-	/** The three files of conflict, by which its sides are held. */
-	static ConflictWords words(File folder, Conflict conflict)
-			throws Repo.Failure {
+	/** What the file before both, here and there says; null for none. */
+	static ConflictWords words(File folder, ObjectId... ids)
+			throws IOException, Repo.Failure {
+		String[] texts = new String[3];
 		try (Git git = Changes.repository(folder);
 				ObjectReader reader = git.getRepository().newObjectReader()) {
-			String[] texts = new String[3];
-			ObjectId[] ids = {conflict.base(),
-					conflict.phone() != null ? conflict.phone().id() : null,
-					conflict.there() != null ? conflict.there().id() : null};
 			for (int i = 0; i < ids.length; ++i) {
 				if (ids[i] == null) {
 					continue;
@@ -641,15 +638,12 @@ final class Merge {
 				texts[i] = SourceText.decode(reader.open(ids[i])
 						.getCachedBytes((int) Document.MAX_BYTES));
 				if (texts[i] == null) {
-					throw new IOException(conflict.path());
+					throw new IOException(ids[i].name());
 				}
 			}
-			return new ConflictWords(texts[0],
-					texts[1] != null ? texts[1] : "",
-					texts[2] != null ? texts[2] : "");
-		} catch (IOException | RuntimeException | OutOfMemoryError e) {
-			throw Repo.local(e);
 		}
+		return new ConflictWords(texts[0], texts[1] != null ? texts[1] : "",
+				texts[2] != null ? texts[2] : "");
 	}
 
 	private static boolean cut(ObjectLoader file) throws IOException {

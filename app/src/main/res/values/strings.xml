@@ -1852,4 +1852,28 @@
 	<string name="go_back_minutes_seconds_ago">%1$d\u00a0min %2$d\u00a0s ago</string>
 	<string name="go_back_minutes_ago">%1$d\u00a0min ago</string>
 	<string name="go_back_yesterday">yesterday %1$s</string>
+	<string name="merge_yours">Yours</string>
+	<string name="merge_next_conflict">Next conflict</string>
+	<string name="merge_previous_conflict">Previous conflict</string>
+	<string name="merge_conflict_of">Conflict %1$d of %2$d</string>
+	<plurals name="merge_more_conflicts">
+		<item quantity="one">%d more conflict</item>
+		<item quantity="other">%d more conflicts</item>
+	</plurals>
+	<string name="merge_no_conflicts">No conflicts left</string>
+	<string name="merge_mark_left">A conflict mark is left in line %d</string>
+	<string name="merge_go_there">Go there</string>
+	<string name="merge_next_file">Next file</string>
+	<string name="merge_both">Both</string>
+	<string name="merge_combine">Combine</string>
+	<string name="merge_combined">Combined</string>
+	<string name="merge_keep">Keep: %s</string>
+	<string name="merge_kept">Kept: %s</string>
+	<string name="merge_band_drawn">in the picture</string>
+	<string name="merge_band_before">Before both changes</string>
+	<string name="merge_end_of_conflict">End of conflict</string>
+	<string name="merge_rest">Rest of the file: %s</string>
+	<string name="merge_marks_are_text">These marks belong to the text</string>
+	<string name="merge_bring_back">Bring back the file’s conflicts</string>
+	<string name="merge_all_files_more">All files…</string>
 </resources>

@@ -115,8 +115,8 @@
 	<string name="git_abort_ask">Merge abbrechen?</string>
 	<string name="git_abort_what">Die Dateien dieses Merges sind danach wieder wie in deinem letzten Commit. Was du entschieden hast, geht verloren. Deine Commits und deine anderen Änderungen bleiben.</string>
 	<string name="git_merge_aborted">Merge abgebrochen</string>
-	<string name="git_this_phone">Dieses Handy</string>
-	<string name="git_decide">entscheiden</string>
+	<string name="git_decide">Entscheiden</string>
+	<string name="git_open">offen</string>
 	<string name="git_decided">entschieden</string>
 	<string name="git_merged">zusammengeführt</string>
 	<string name="git_keep_it">Behalten</string>
@@ -152,34 +152,11 @@
 		<item quantity="one">Merge erstellt: %d Commit zu pushen</item>
 		<item quantity="other">Merge erstellt: %d Commits zu pushen</item>
 	</plurals>
-	<string name="git_next_conflict">Nächster Konflikt</string>
-	<string name="git_previous_conflict">Vorheriger Konflikt</string>
-	<string name="git_conflict_of">Konflikt %1$d von %2$d</string>
-	<string name="git_no_conflicts">Keine Konflikte mehr</string>
-	<string name="git_mark_left">In Zeile %d steht noch eine Markierung von Git</string>
-	<string name="git_go_there">Dorthin</string>
-	<string name="git_save_next">Speichern, nächste Datei</string>
-	<string name="git_save_commit">Speichern, Commit…</string>
-	<string name="git_both">Beide</string>
-	<string name="git_combine">Kombinieren</string>
-	<string name="git_combined">Kombiniert</string>
-	<string name="git_keep">Behalten: %s</string>
-	<string name="git_kept">Behalten wurde: %s</string>
-	<string name="git_band_drawn">im Bild</string>
-	<string name="git_band_before">Vor beiden Änderungen</string>
-	<string name="git_end_of_conflict">Ende des Konflikts</string>
-	<string name="git_rest">Rest der Datei: %s</string>
-	<string name="git_bring_back">Konflikte der Datei zurückholen</string>
-	<string name="git_all_files_more">Alle Dateien…</string>
+	<string name="git_to_commit">Weiter zum Commit</string>
 	<plurals name="git_conflicts">
 		<item quantity="one">%d Konflikt</item>
 		<item quantity="other">%d Konflikte</item>
 	</plurals>
-	<plurals name="git_more_conflicts">
-		<item quantity="one">Noch %d Konflikt</item>
-		<item quantity="other">Noch %d Konflikte</item>
-	</plurals>
-	<string name="git_marks_are_text">Diese Markierungen gehören zum Text</string>
 	<string name="git_community_new">Neuer Community-Eintrag auf GitHub</string>
 	<string name="git_community_mine">Mein Community-Eintrag auf GitHub</string>
 	<string name="git_community_never_pushed">Noch ist nichts gepusht, andere sehen also nichts.</string>

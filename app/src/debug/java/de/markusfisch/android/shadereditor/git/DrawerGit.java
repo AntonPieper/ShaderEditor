@@ -27,6 +27,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.managers.Deciding;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -62,6 +63,7 @@ final class DrawerGit implements GitDrawer {
 	final CommitSheet commit;
 	final MergeSheet merge;
 	final Deciding deciding;
+	final OpenMerge open;
 	final PullMessage pull;
 	final InTheWayPage inTheWay;
 	final RepoLines lines;
@@ -98,7 +100,8 @@ final class DrawerGit implements GitDrawer {
 		clone = new CloneScreen(this);
 		commit = new CommitSheet(this);
 		merge = new MergeSheet(this);
-		deciding = new Deciding(this);
+		deciding = new Deciding(activity, host, this::withLibrary);
+		open = new OpenMerge(this);
 		pull = new PullMessage(this);
 		inTheWay = new InTheWayPage(this);
 		lines = new RepoLines(this);
@@ -199,7 +202,7 @@ final class DrawerGit implements GitDrawer {
 
 	@Override
 	public void setShown(@Nullable ProjectPath path, boolean drawn) {
-		deciding.setShown(path, drawn);
+		open.setShown(path, drawn);
 	}
 
 	@Override
@@ -211,7 +214,7 @@ final class DrawerGit implements GitDrawer {
 		clone.destroy();
 		commit.destroy();
 		merge.destroy();
-		deciding.setShown(null, false);
+		open.setShown(null, false);
 		pull.destroy();
 		publish.destroy();
 		branches.destroy();

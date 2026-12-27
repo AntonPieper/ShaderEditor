@@ -126,8 +126,8 @@
 	<string name="git_abort_ask">Прервать слияние?</string>
 	<string name="git_abort_what">Файлы этого слияния снова станут такими, как в вашем последнем коммите. Принятые решения будут потеряны. Ваши коммиты и другие изменения останутся.</string>
 	<string name="git_merge_aborted">Слияние прервано</string>
-	<string name="git_this_phone">Этот телефон</string>
-	<string name="git_decide">выберите</string>
+	<string name="git_decide">Решить</string>
+	<string name="git_open">не решено</string>
 	<string name="git_decided">выбрано</string>
 	<string name="git_merged">объединён</string>
 	<string name="git_keep_it">Оставить</string>
@@ -169,38 +169,13 @@
 		<item quantity="many">Слияние выполнено: %d коммитов не отправлено</item>
 		<item quantity="other">Слияние выполнено: %d коммита не отправлено</item>
 	</plurals>
-	<string name="git_next_conflict">Следующий конфликт</string>
-	<string name="git_previous_conflict">Предыдущий конфликт</string>
-	<string name="git_conflict_of">Конфликт %1$d из %2$d</string>
-	<string name="git_no_conflicts">Конфликтов больше нет</string>
-	<string name="git_mark_left">В строке %d осталась метка Git</string>
-	<string name="git_go_there">Перейти</string>
-	<string name="git_save_next">Сохранить, следующий файл</string>
-	<string name="git_save_commit">Сохранить, коммит…</string>
-	<string name="git_both">Обе</string>
-	<string name="git_combine">Совместить</string>
-	<string name="git_combined">Совмещено</string>
-	<string name="git_keep">Оставить: %s</string>
-	<string name="git_kept">Оставлено: %s</string>
-	<string name="git_band_drawn">на картинке</string>
-	<string name="git_band_before">До обоих изменений</string>
-	<string name="git_end_of_conflict">Конец конфликта</string>
-	<string name="git_rest">Остаток файла: %s</string>
-	<string name="git_bring_back">Вернуть конфликты файла</string>
-	<string name="git_all_files_more">Все файлы…</string>
+	<string name="git_to_commit">К коммиту</string>
 	<plurals name="git_conflicts">
 		<item quantity="one">%d конфликт</item>
 		<item quantity="few">%d конфликта</item>
 		<item quantity="many">%d конфликтов</item>
 		<item quantity="other">%d конфликта</item>
 	</plurals>
-	<plurals name="git_more_conflicts">
-		<item quantity="one">Ещё %d конфликт</item>
-		<item quantity="few">Ещё %d конфликта</item>
-		<item quantity="many">Ещё %d конфликтов</item>
-		<item quantity="other">Ещё %d конфликта</item>
-	</plurals>
-	<string name="git_marks_are_text">Эти метки — часть текста</string>
 	<string name="git_community_new">Новая запись в Community на GitHub</string>
 	<string name="git_community_mine">Моя запись в Community на GitHub</string>
 	<string name="git_community_never_pushed">Ещё ничего не отправлено, поэтому другие ничего не увидят.</string>

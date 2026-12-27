@@ -150,7 +150,7 @@ final class MergeSheet {
 			if (result instanceof Merge.Look look) {
 				merge.look = look;
 				if (DrawerGit.screen != null) {
-					DrawerGit.screen.deciding.looked(merge.path, look);
+					DrawerGit.screen.open.looked(merge.path, look);
 				}
 			}
 			done.accept(result);
@@ -216,7 +216,7 @@ final class MergeSheet {
 			on.dialog.dismiss();
 			on.dialog = null;
 		}
-		on.git.deciding.look(null);
+		on.git.open.look(null);
 		if (message != null) {
 			Message.letGo();
 			Message.make(on.git.activity, message, Snackbar.LENGTH_LONG)
@@ -304,7 +304,7 @@ final class MergeSheet {
 	// Its conflicts are decided in its text.
 	private void edit(Merging merge, Merge.Conflict conflict) {
 		dialog.cancel();
-		git.deciding.edit(merge.path, conflict.path());
+		git.open.edit(merge.path, conflict.path());
 	}
 
 	private void abort(Merging merge) {
@@ -390,7 +390,7 @@ final class MergeSheet {
 	static String mine(Context context, @Nullable Merge.Look look) {
 		return look != null && look.into() != null
 				? look.into()
-				: context.getString(R.string.git_this_phone);
+				: context.getString(R.string.merge_yours);
 	}
 
 	// What follows from what is decided.
@@ -499,7 +499,7 @@ final class MergeSheet {
 						R.plurals.git_conflicts, conflict.marks(),
 						conflict.marks())
 				: git.activity.getString(switch (conflict.choice()) {
-					case OPEN -> R.string.git_decide;
+					case OPEN -> R.string.git_open;
 					case BY_HAND -> gone
 							? R.string.git_deleted
 							: sides

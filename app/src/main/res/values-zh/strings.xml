@@ -1796,4 +1796,27 @@
 	<string name="go_back_minutes_seconds_ago">%1$d 分 %2$d 秒前</string>
 	<string name="go_back_minutes_ago">%1$d 分钟前</string>
 	<string name="go_back_yesterday">昨天 %1$s</string>
+	<string name="merge_yours">你的</string>
+	<string name="merge_next_conflict">下一处冲突</string>
+	<string name="merge_previous_conflict">上一处冲突</string>
+	<string name="merge_conflict_of">冲突 %1$d / %2$d</string>
+	<plurals name="merge_more_conflicts">
+		<item quantity="other">还有 %d 处冲突</item>
+	</plurals>
+	<string name="merge_no_conflicts">没有冲突了</string>
+	<string name="merge_mark_left">第 %d 行还留有冲突标记</string>
+	<string name="merge_go_there">转到该行</string>
+	<string name="merge_next_file">下一个文件</string>
+	<string name="merge_both">两者</string>
+	<string name="merge_combine">组合</string>
+	<string name="merge_combined">已组合</string>
+	<string name="merge_keep">保留：%s</string>
+	<string name="merge_kept">已保留：%s</string>
+	<string name="merge_band_drawn">画面所用</string>
+	<string name="merge_band_before">双方更改之前</string>
+	<string name="merge_end_of_conflict">冲突结束</string>
+	<string name="merge_rest">文件其余部分：%s</string>
+	<string name="merge_marks_are_text">这些标记属于正文</string>
+	<string name="merge_bring_back">恢复此文件的冲突</string>
+	<string name="merge_all_files_more">所有文件…</string>
 </resources>
