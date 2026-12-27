@@ -68,7 +68,7 @@ public class UpdatingLibraryDialogsTest {
 		activity = screen();
 		// Nothing answers: a comparison runs until it is cancelled.
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null, null);
+				null, null, null, "%s old");
 		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key",
 				true);
 		File at = folder.newFolder();
@@ -84,7 +84,7 @@ public class UpdatingLibraryDialogsTest {
 		disk.project.folderTexts(() -> true, read -> texts[0] = read);
 		disk.settle();
 		compared = LibraryUpdate.compare(new DirectoryProjectFiles(root),
-				texts[0], COPY, null, 1).looked(texts[0], texts[0].files(),
+				texts[0], COPY, null, 1, "%s old").looked(texts[0], texts[0].files(),
 				UniformTable.builtins(), () -> true);
 	}
 
@@ -108,7 +108,7 @@ public class UpdatingLibraryDialogsTest {
 		assertTrue(shown == null || !shown.isShowing());
 		activity = screen();
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null, null);
+				null, null, null, "%s old");
 		dialogs = UpdatingLibrary.Dialogs.restore(activity, null, updating,
 				state);
 	}

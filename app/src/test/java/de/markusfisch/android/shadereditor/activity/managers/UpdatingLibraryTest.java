@@ -189,7 +189,7 @@ public class UpdatingLibraryTest {
 			waits = () -> done.done(site, down);
 			return () -> asked.add("ended");
 		}, new DirectoryProjectFiles(new File(
-				ExamplesTest.folder().getParentFile(), "libraries")));
+				ExamplesTest.folder().getParentFile(), "libraries")), "%s old");
 	}
 
 	// Without room, nothing can be written.
@@ -240,12 +240,12 @@ public class UpdatingLibraryTest {
 		run();
 		assertEquals(List.of("show Sunset", "updated glow"), told);
 		assertEquals(NEW, document.text().toString());
-		assertEquals(OLD, disk.stored("Sunset/lib/glow 2/glow.glsl"));
+		assertEquals(OLD, disk.stored("Sunset/lib/glow old/glow.glsl"));
 		undo.run();
 		run();
 		assertEquals(OLD, disk.stored(file.toString()));
 		assertEquals(OLD, document.text().toString());
-		assertFalse(new File(root, "Sunset/lib/glow 2").exists());
+		assertFalse(new File(root, "Sunset/lib/glow old").exists());
 		// A second tap does nothing.
 		undo.run();
 		run();
@@ -352,7 +352,7 @@ public class UpdatingLibraryTest {
 		run();
 		assertEquals("// mine\n" + OLD, disk.stored("glow/glow.glsl"));
 		assertEquals("// mine\n" + OLD, document.text().toString());
-		assertEquals(NEW, disk.stored("glow 2/glow.glsl"));
+		assertEquals(NEW, disk.stored("glow old/glow.glsl"));
 		compare();
 		assertEquals("same glow", told.get(told.size() - 1));
 	}
@@ -446,7 +446,7 @@ public class UpdatingLibraryTest {
 		run();
 		assertEquals("version 5 glow", told.get(1));
 		assertEquals(NEW, document.text().toString());
-		assertEquals(OLD, disk.stored("Sunset/lib/glow 2/fog.glsl"));
+		assertEquals(OLD, disk.stored("Sunset/lib/glow old/fog.glsl"));
 		assertFalse(new File(root, "Sunset/lib/glow/fog.glsl").exists());
 		assertTrue(load(manifest).text().toString()
 				.contains("\"mira/glow@5\""));
@@ -468,7 +468,7 @@ public class UpdatingLibraryTest {
 		chosen.apply(compared.take(), true);
 		run();
 		assertEquals("// mine\n" + OLD,
-				disk.stored("Sunset/lib/glow 2/glow.glsl"));
+				disk.stored("Sunset/lib/glow old/glow.glsl"));
 		undo.run();
 		run();
 		assertEquals("// mine\n" + OLD, document.text().toString());
@@ -497,7 +497,7 @@ public class UpdatingLibraryTest {
 		chosen.apply(compared.take(), true);
 		run();
 		assertEquals(NEW, disk.stored("Sunset/lib/glow/fog.glsl"));
-		assertEquals(OLD, disk.stored("Sunset/lib/glow 2/glow.glsl"));
+		assertEquals(OLD, disk.stored("Sunset/lib/glow old/glow.glsl"));
 	}
 
 	@Test

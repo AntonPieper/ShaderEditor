@@ -80,7 +80,7 @@ public class LibraryUpdateTest {
 		OpenProject.FolderTexts[] texts = {null};
 		disk.project.folderTexts(() -> true, read -> texts[0] = read);
 		disk.settle();
-		return LibraryUpdate.compare(files(), texts[0], COPY, library, NOW)
+		return LibraryUpdate.compare(files(), texts[0], COPY, library, NOW, "%s old")
 				.looked(texts[0], texts[0].files(), BuiltinNames.ALL, wanted);
 	}
 
@@ -305,10 +305,10 @@ public class LibraryUpdateTest {
 		after.put("Sunset/lib/glow/new/b.glsl", "float b;\n");
 		after.remove("Sunset/lib/glow/old/");
 		after.remove("Sunset/lib/glow/old/a.glsl");
-		after.put("Sunset/lib/glow 2/", "");
-		after.put("Sunset/lib/glow 2/glow.glsl", GLOW);
-		after.put("Sunset/lib/glow 2/old/", "");
-		after.put("Sunset/lib/glow 2/old/a.glsl", "float a;\n");
+		after.put("Sunset/lib/glow old/", "");
+		after.put("Sunset/lib/glow old/glow.glsl", GLOW);
+		after.put("Sunset/lib/glow old/old/", "");
+		after.put("Sunset/lib/glow old/old/a.glsl", "float a;\n");
 		assertEquals(after, all());
 		assertTrue(compare().same());
 		assertNull(applied.takeBack(files()));
@@ -321,14 +321,14 @@ public class LibraryUpdateTest {
 		put("glow/shader-project.json", "{ \"entry\":\"main.frag\"}\n");
 		put("LICENSE", "newer\n");
 		put("Sunset/lib/glow/LICENSE", "older\n");
-		put("glow 2/a.txt", "taken\n");
+		put("glow old/a.txt", "taken\n");
 		Map<String, String> after = all();
 		LibraryUpdate.Side side = compare().put();
-		assertEquals(ProjectPath.of("glow 3"), side.keep());
+		assertEquals(ProjectPath.of("glow old 2"), side.keep());
 		LibraryUpdate.apply(files(), side, true);
 		after.put("glow/glow.glsl", GLOW + FOG);
-		after.put("glow 3/", "");
-		after.put("glow 3/glow.glsl", GLOW);
+		after.put("glow old 2/", "");
+		after.put("glow old 2/glow.glsl", GLOW);
 		assertEquals(after, all());
 	}
 
@@ -348,7 +348,7 @@ public class LibraryUpdateTest {
 		LibraryUpdate.Applied taken = LibraryUpdate.apply(files(),
 				compared.take(), true);
 		assertEquals(Map.of(file, FOG + GLOW), taken.unsaved());
-		assertEquals(FOG + GLOW, all().get("Sunset/lib/glow 2/glow.glsl"));
+		assertEquals(FOG + GLOW, all().get("Sunset/lib/glow old/glow.glsl"));
 		assertNull(taken.takeBack(files()));
 		LibraryUpdate.apply(files(), compared.put(), false);
 		assertEquals(FOG + GLOW, all().get("glow/glow.glsl"));
@@ -974,7 +974,7 @@ public class LibraryUpdateTest {
 	private static LibraryUpdate.Compared compareIn(ProjectStore store)
 			throws Exception {
 		return LibraryUpdate.compare(store, new OpenProject.FolderTexts(
-				Map.of(), Map.of(), List.of(), null, store), COPY, null, NOW);
+				Map.of(), Map.of(), List.of(), null, store), COPY, null, NOW, "%s old");
 	}
 
 	// Of each, the first text of the library is replaced by the second.

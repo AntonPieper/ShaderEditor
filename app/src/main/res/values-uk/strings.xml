@@ -1233,6 +1233,7 @@
 	<string name="library_file_yours">змінений вами, ваші зміни зникнуть</string>
 	<string name="library_keep">Зберегти й старі файли</string>
 	<string name="library_keep_in">у %1$s</string>
+	<string name="library_old_name">%s (стара версія)</string>
 	<string name="library_where">Де тепер %1$s?</string>
 	<string name="library_moved_away">Скопійовано з %1$s. Цієї теки більше немає.\n\nКопія %2$s залишається і працює.</string>
 	<string name="library_choose_folder">Вибрати теку</string>

@@ -1115,6 +1115,7 @@
 	<string name="library_file_yours">你改过它，你的改动会移除</string>
 	<string name="library_keep">同时保留旧文件</string>
 	<string name="library_keep_in">在 %1$s 中</string>
+	<string name="library_old_name">%s 旧版</string>
 	<string name="library_where">%1$s 现在在哪里？</string>
 	<string name="library_moved_away">它复制自 %1$s。该文件夹已不存在。\n\n%2$s 的副本保留并可继续使用。</string>
 	<string name="library_choose_folder">选择文件夹</string>

@@ -1172,6 +1172,7 @@
 	<string name="library_file_yours">you changed it, your changes go</string>
 	<string name="library_keep">Keep the old files too</string>
 	<string name="library_keep_in">in %1$s</string>
+	<string name="library_old_name">%s old</string>
 	<string name="library_where">Where is %1$s now?</string>
 	<string name="library_moved_away">It was copied from %1$s. That folder is not there any more.\n\nThe copy of %2$s stays and works.</string>
 	<string name="library_choose_folder">Choose folder</string>
