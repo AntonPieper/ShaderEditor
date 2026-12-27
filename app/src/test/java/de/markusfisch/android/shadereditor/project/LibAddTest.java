@@ -724,7 +724,9 @@ public class LibAddTest {
 		} catch (LibraryAdding.Refused e) {
 			assertTrue(e.getMessage(), e.getMessage().contains("more than"));
 		}
-		assertTrue("listed " + lists[0], lists[0] < 60);
+		// Ten files a folder, and the folders above them.
+		assertTrue("listed " + lists[0],
+				lists[0] < ZipProjectFiles.LIMITS.entries() / 10 + 5);
 	}
 
 	@Test

@@ -766,6 +766,35 @@ public class PreparationTest {
 	}
 
 	@Test
+	public void aBuildReads512Files() {
+		// The manifest, main.frag and 510 more.
+		Preparation preparation = includes(510);
+		assertEquals(List.of(), messages(preparation));
+		assertNotNull(preparation.plan());
+	}
+
+	@Test
+	public void aBuildDoesNotReadThe513thFile() {
+		Preparation preparation = includes(511);
+		assertNull(preparation.plan());
+		assertEquals(List.of("ERROR main.frag:511 Could not read " +
+				"f510.glsl: the build reads more than the limit of 512 " +
+				"files"), messages(preparation));
+	}
+
+	// Of a main.frag that includes so many files.
+	private static Preparation includes(int count) {
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		StringBuilder main = new StringBuilder();
+		for (int i = 0; i < count; ++i) {
+			main.append("#include \"f").append(i).append(".glsl\"\n");
+			files.put("f" + i + ".glsl", "float f" + i + ";\n");
+		}
+		files.put("main.frag", main + MAIN);
+		return prepare(files);
+	}
+
+	@Test
 	public void fileLimitIsCheckedBeforeReading() {
 		StringBuilder main = new StringBuilder();
 		for (int i = 0; i < 6; ++i) {
