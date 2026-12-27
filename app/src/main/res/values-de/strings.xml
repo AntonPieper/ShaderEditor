@@ -1140,6 +1140,7 @@
 	<string name="library_needed">Kommt mit, weil %1$s es braucht</string>
 	<string name="library_add_mine">Eigene Bibliothek hinzufügen</string>
 	<string name="library_was_there">%1$s war schon da und blieb unverändert</string>
+	<string name="library_there_used">%1$s war schon da; %2$s benutzt es jetzt</string>
 	<string name="library_moves">%1$s zieht in einen eigenen Ordner</string>
 	<string name="library_until_now">bisher %1$s</string>
 	<string name="library_move_add">Verschieben und hinzufügen</string>

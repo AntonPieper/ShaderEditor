@@ -1088,6 +1088,7 @@
 	<string name="library_needed">因 %1$s 需要而一并添加</string>
 	<string name="library_add_mine">添加我的库</string>
 	<string name="library_was_there">%1$s 已经存在，保持原样</string>
+	<string name="library_there_used">%1$s 原本就在；%2$s 现在用上了它</string>
 	<string name="library_moves">%1$s 将移入单独的文件夹</string>
 	<string name="library_until_now">原为 %1$s</string>
 	<string name="library_move_add">移动并添加</string>
