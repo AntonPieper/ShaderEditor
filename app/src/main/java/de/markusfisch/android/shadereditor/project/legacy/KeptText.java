@@ -35,11 +35,13 @@ public final class KeptText {
 	 */
 	public static Kept of(String original,
 			LegacyShaderConverter.Result conversion) {
+		return of(original, conversion.shader(), conversion.lines());
+	}
+
+	static Kept of(String original, String shader, List<Integer> origins) {
 		String text = original.replace("\r\n", "\n").replace('\r', '\n');
 		List<String> lines = SourceText.lines(text);
-		String shader = conversion.shader();
 		List<String> converted = SourceText.lines(shader);
-		List<Integer> origins = conversion.lines();
 		if (converted.size() != origins.size()) {
 			return lost("its lines cannot be told apart after conversion");
 		}
@@ -48,18 +50,29 @@ public final class KeptText {
 			return lost(inCode);
 		}
 		String[] out = converted.toArray(new String[0]);
-		boolean[] placed = new boolean[lines.size() + 1];
+		// The pieces made of each original line, as chains through out:
+		// the first piece of a line, and behind each the next, both
+		// counted from 1. A search for each line would take the square
+		// of the lines.
+		int[] head = new int[lines.size() + 1];
+		int[] next = new int[out.length];
+		for (int k = out.length - 1; k >= 0; --k) {
+			int line = origins.get(k);
+			if (line >= 1 && line <= lines.size()) {
+				next[k] = head[line];
+				head[line] = k + 1;
+			}
+		}
+		// Each chain from where its line comes first, which tells which
+		// loss is named.
 		for (int k = 0; k < out.length; ++k) {
 			int line = origins.get(k);
-			if (line < 1 || line > lines.size() || placed[line]) {
+			if (line < 1 || line > lines.size() || head[line] != k + 1) {
 				continue;
 			}
-			placed[line] = true;
-			List<Integer> pieces = new ArrayList<>();
-			for (int j = k; j < out.length; ++j) {
-				if (origins.get(j) == line) {
-					pieces.add(j);
-				}
+			List<Integer> pieces = new ArrayList<>(1);
+			for (int j = k + 1; j > 0; j = next[j - 1]) {
+				pieces.add(j - 1);
 			}
 			String lost = keep(lines.get(line - 1), out, pieces);
 			if (lost != null) {
@@ -68,7 +81,7 @@ public final class KeptText {
 			}
 		}
 		for (int line = 1; line <= lines.size(); ++line) {
-			if (!placed[line] && !ascii(lines.get(line - 1))) {
+			if (head[line] == 0 && !ascii(lines.get(line - 1))) {
 				return lost("line " + line + " has the character " +
 						first(lines.get(line - 1)) + " and is not part " +
 						"of the converted shader");
