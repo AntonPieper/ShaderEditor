@@ -501,6 +501,19 @@ public class UnzipTest {
 		assertFalse(noted());
 	}
 
+	// For a provider whose ids are paths it has the id of the first one.
+	@Test
+	public void anEmptyFolderOfTheUserInItsPlaceStays() {
+		Unzip unzip = unzip(tide(), "x.zip");
+		Unzip.Writing writing = into(unzip, granted, null);
+		assertNull(step(writing));
+		FakeDocuments.Node folder = documents.folder("Low tide");
+		documents.nodes.remove(documents.children(folder).get(0).id);
+		unzip.cancel();
+		assertEquals(new Unzip.Result(null, null, false), step(writing));
+		assertEquals(with(Map.of(), "Low tide", null), all(granted));
+	}
+
 	@Test
 	public void theNoteOfASessionThatIsGoneGoes() {
 		assertNull(into(unzip(tide(), "x.zip"), granted, null).step());

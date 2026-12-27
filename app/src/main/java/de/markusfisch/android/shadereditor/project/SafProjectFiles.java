@@ -404,9 +404,7 @@ public final class SafProjectFiles implements ProjectStore {
 			Map<String, String> made) {
 		try {
 			Document folder = find(changeableRoot(), StoreProblem.segments(at));
-			if (folder == null || !folder.folder() ||
-					child(folder, mark) == null) {
-				// Gone, or somebody else's.
+			if (folder == null || !folder.folder()) {
 				return new Done(null);
 			}
 			Map<String, String> all = new HashMap<>(made);
@@ -495,6 +493,10 @@ public final class SafProjectFiles implements ProjectStore {
 	private Change remove(ProjectPath at, Document folder, String mark,
 			boolean marked, Made made) {
 		try {
+			if (marked && child(folder, mark) == null) {
+				// Gone, and another has its name or even its id.
+				return new Done(null);
+			}
 			String other = other(folder, "", mark, made);
 			if (other == null) {
 				resolver.delete(folder.id());
