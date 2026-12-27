@@ -127,8 +127,6 @@ public class ReferenceRowTest {
 	// file's actions and Add library.
 	@Test
 	public void addLibraryHasItsRoomAndGivesItBack() {
-		// At 360 dp the icon gives way to Undo and Redo.
-		RuntimeEnvironment.setQualifiers("w411dp-h640dp");
 		lay(1);
 		keys.showAddLibrary(() -> {
 		});
