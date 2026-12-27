@@ -689,6 +689,32 @@ public class StoredMergeTest {
 				new File(root, "b.glsl").toPath()), StandardCharsets.UTF_8));
 	}
 
+	// Keep my edits writes only the header of a journal then.
+	@Test
+	public void keptWhileNotInMemoryTheMarksAreNotWritten()
+			throws IOException {
+		conflict();
+		merge();
+		kill(false);
+		String again = "1\n2\n3\nagain\n5\n";
+		write(again);
+		refresh();
+		assertNull(document());
+		assertNull(choose(Choice.KEEP));
+		assertNull(project.conflict(A));
+		save(false);
+		assertEquals(again, read());
+
+		kill(false);
+		load();
+		assertNotNull(project.openMerge(A));
+		save(false);
+		assertEquals(again, read());
+		decideAll(Side.OURS);
+		save(false);
+		assertEquals(MINE, read());
+	}
+
 	// Open here and by itself, as from another app's file list.
 	@Test
 	public void aFileOpenInTwoPlacesIsWrittenOverByNeither()

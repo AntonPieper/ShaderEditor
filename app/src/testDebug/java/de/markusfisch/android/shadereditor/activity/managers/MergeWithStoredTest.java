@@ -245,6 +245,32 @@ public class MergeWithStoredTest {
 		assertEquals("// theirs\n" + code, read());
 	}
 
+	// What the keyboard writes next takes no line of either side.
+	@Test
+	public void aWordBeingComposedEndsAtTheMerge() {
+		InputConnection input = code().onCreateInputConnection(
+				new EditorInfo());
+		assertTrue(input.setSelection(7, 7));
+		assertTrue(input.setComposingRegion(3, 7));
+		assertTrue(input.setComposingText("mined", 1));
+		settle();
+		merge();
+		String merged = document().text().toString();
+		assertTrue(merged, merged.contains("\n// mined\n"));
+		assertTrue(merged, merged.contains("\n// theirs\n"));
+		assertTrue(input.setComposingText("X", 1));
+		assertTrue(input.finishComposingText());
+		settle();
+		String typed = document().text().toString();
+		assertTrue(typed, typed.contains("X"));
+		assertTrue(typed, typed.contains("// mined\n"));
+		assertTrue(typed, typed.contains("// theirs\n"));
+		while (document().canUndo()) {
+			document().undo();
+		}
+		assertEquals(merged, document().text().toString());
+	}
+
 	@Test
 	public void undoneWhileItIsSavedTheBarStays() throws IOException {
 		merge();
