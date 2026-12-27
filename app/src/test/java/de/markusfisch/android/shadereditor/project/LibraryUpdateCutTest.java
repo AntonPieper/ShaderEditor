@@ -235,6 +235,21 @@ public class LibraryUpdateCutTest {
 		assertTrue(all().get("fft/fft.glsl").contains("fftSteps"));
 	}
 
+	// Nothing was cut off: the user deleted it, and it stays so.
+	@Test
+	public void aFileDeletedFromANeededLibraryStaysDeleted()
+			throws Exception {
+		open("spectrum", 4);
+		LibraryUpdate.apply(files(), take(), false);
+		LibraryUpdate.named(files(), copy());
+		write("Sunset/shader-project.json", "{\"libraries\": {" +
+				"\"spectrum\": \"shadereditor/spectrum@4\", " +
+				"\"fft\": \"shadereditor/fft@2\"}}\n");
+		assertTrue(compare(texts()).same());
+		assertTrue(new File(root, "Sunset/lib/fft/LICENSE").delete());
+		assertTrue(compare(texts()).same());
+	}
+
 	private void cutIn(String path, String whole) throws IOException {
 		write(path, whole.substring(0, whole.length() / 2));
 	}

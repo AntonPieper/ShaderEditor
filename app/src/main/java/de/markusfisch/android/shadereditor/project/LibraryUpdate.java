@@ -503,8 +503,11 @@ public final class LibraryUpdate {
 					manifest);
 			for (LibraryAdding.Found one : found.subList(1, found.size())) {
 				String there = into.there(one.name());
-				if (there != null &&
-						!LibraryAdding.unfinished(files, one, into)) {
+				// One that is named was only cut off where the mark says so.
+				if (there != null && !(into.entry(there) == null ||
+						marked(stored, its.at()) != null
+						? LibraryAdding.unfinished(files, one, into)
+						: LibraryAdding.isEmpty(files, into, there))) {
 					LibraryAdding.requireSame(files, one, into);
 					LibraryAdding.older(one, into, older);
 					// A kill came between the files and their line.
