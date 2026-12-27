@@ -19,6 +19,10 @@ public final class ConflictWords {
 	// Of the three blocks together; above it nothing is said.
 	static final int LIMIT = 15_000;
 
+	// Two words of these would give a+==b from a==b and a+=b.
+	private static final String OPERATORS = " <<= >>= ++ -- << >> <= >= == " +
+			"!= += -= *= /= %= &= |= ^= && || ^^ // /* */ ";
+
 	/** The lines of a conflict's two sides. */
 	public record Sides(List<String> ours, List<String> theirs) {
 	}
@@ -75,11 +79,14 @@ public final class ConflictWords {
 		if (before == null) {
 			return Reckoned.NONE;
 		}
-		List<String> from = words(before);
-		List<String> left = words(sides.ours());
-		List<String> right = words(sides.theirs());
+		List<String> from = new ArrayList<>();
+		List<String> left = new ArrayList<>();
+		List<String> right = new ArrayList<>();
 		// Where words repeat, the time grows with the square of their number.
-		if (from.size() + left.size() + right.size() > LIMIT) {
+		if (!words(before, from, LIMIT) ||
+				!words(sides.ours(), left, LIMIT - from.size()) ||
+				!words(sides.theirs(), right,
+						LIMIT - from.size() - left.size())) {
 			return Reckoned.NONE;
 		}
 		List<LineMerge.Hunk> ours = LineMerge.hunks(from, left);
@@ -136,12 +143,16 @@ public final class ConflictWords {
 		return conflicts;
 	}
 
-	// The names, numbers, runs of blanks and single other characters, and a
-	// line break behind each line.
-	private static List<String> words(List<String> lines) {
-		List<String> words = new ArrayList<>();
+	// Adds the names, numbers, operators, runs of blanks and single other
+	// characters of lines to words, and a line break behind each line. false
+	// once they are more than most: those of a long file would fill the heap.
+	private static boolean words(List<String> lines, List<String> words,
+			int most) {
 		for (String line : lines) {
 			for (int i = 0, end; i < line.length(); i = end) {
+				if (words.size() >= most) {
+					return false;
+				}
 				int c = line.codePointAt(i);
 				end = i + Character.charCount(c);
 				boolean number = Character.isDigit(c) || c == '.' &&
@@ -160,19 +171,28 @@ public final class ConflictWords {
 							line.charAt(end) == '\t')) {
 						++end;
 					}
+				} else if (operator(line, i, 3)) {
+					end = i + 3;
+				} else if (operator(line, i, 2)) {
+					end = i + 2;
 				}
 				words.add(line.substring(i, end));
 			}
 			words.add("\n");
 		}
-		return words;
+		return words.size() <= most;
+	}
+
+	private static boolean operator(String line, int start, int length) {
+		return start + length <= line.length() && OPERATORS.contains(
+				" " + line.substring(start, start + length) + " ");
 	}
 
 	// Behind the number that begins at start: its digits and point, its
 	// exponent with the sign, and its suffix.
 	private static int number(String line, int start) {
 		boolean hex = line.regionMatches(true, start, "0x", 0, 2);
-		int end = start + 1;
+		int end = start + Character.charCount(line.codePointAt(start));
 		for (; end < line.length(); ++end) {
 			char c = line.charAt(end);
 			boolean sign = !hex && (c == '+' || c == '-') &&

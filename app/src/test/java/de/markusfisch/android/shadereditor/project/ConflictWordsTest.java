@@ -192,7 +192,6 @@ public class ConflictWordsTest {
 		assertEquals(0, count(both.ours()) + count(both.theirs()));
 	}
 
-	// The one line between two others, as each side has it.
 	// Within the limit of words, but too many of them changed to compare.
 	@Test
 	public void nothingIsSaidWhereTooMuchChanged() {
@@ -208,6 +207,27 @@ public class ConflictWordsTest {
 		assertEquals(0, both.ours().length);
 	}
 
+	@Test
+	public void anOperatorIsOneWord() {
+		assertNull(reckon("a = b;", "a == b;", "a += b;").combined());
+		assertNull(reckon("a < b;", "a << b;", "a <= b;").combined());
+		assertNull(reckon("a >> b;", "a > b;", "a >>= b;").combined());
+		assertEquals("[+=]", marked("a += b;",
+				reckon("a = b;", "a = c;", "a += b;").theirs()[0]));
+		// What only stands side by side is not one.
+		assertEquals("a<=-c;\n",
+				reckon("a<-b;", "a<=-b;", "a<-c;").combined());
+	}
+
+	// It is two chars long.
+	@Test
+	public void aDigitBeyondTheFirstPlaneIsNotCutInTwo() {
+		String two = "// \uD835\uDFD0";
+		assertEquals("[\uD835\uDFD0]", marked(two,
+				reckon("// \uD835\uDFCF", two, "/ \uD835\uDFCF").ours()[0]));
+	}
+
+	// The one line between two others, as each side has it.
 	private static ConflictWords.Reckoned reckon(String line, String ours,
 			String theirs) {
 		return new ConflictWords(file(line), file(ours), file(theirs))
