@@ -25,11 +25,25 @@ public interface DocumentResolver {
 
 	List<Document> children(String folderId) throws IOException;
 
+	/**
+	 * All of them, for whoever must not miss one: waits where the provider
+	 * says that it is still loading them, which {@link #children} refuses.
+	 */
+	default List<Document> loadedChildren(String folderId)
+			throws IOException {
+		return children(folderId);
+	}
+
 	default byte[] read(String id) throws IOException {
 		return read(id, Long.MAX_VALUE);
 	}
 
 	byte[] read(String id, long limit) throws IOException;
+
+	/** The {@link ProjectFiles#revision} of what it holds, of any size. */
+	default String revision(String id) throws IOException {
+		return ProjectFiles.revision(read(id));
+	}
 
 	default byte[] head(String id, int count) throws IOException {
 		byte[] bytes = read(id);

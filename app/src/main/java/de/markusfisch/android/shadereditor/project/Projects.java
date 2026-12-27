@@ -420,7 +420,7 @@ public final class Projects {
 		boolean own = isLibrary(key);
 		moment.copyBeside(() -> files(key), from, to, folder,
 				numbers(moment.project(), builtins),
-				new Unzip.Unfinished(unfinishedCopy(), key), problem -> {
+				new Unzip.Unfinished(unfinished(), key), problem -> {
 					if (problem != null) {
 						done.done(new Beside(problem, null));
 						return;
@@ -466,10 +466,29 @@ public final class Projects {
 		}
 	}
 
-	// On the queue; the next step waits its turn there.
+	/**
+	 * Remove what zip was written into last, when nobody wants it any more
+	 * after its last step; done gets whether all of it is gone.
+	 */
+	public void takeBack(Unzip zip, Callback<ProjectStore.Change> done) {
+		OPENING.execute(() -> {
+			ProjectStore.Change gone = zip.undo();
+			main.post(() -> done.done(gone));
+		});
+	}
+
+	// On the queue; the next step waits its turn there. What a failed one
+	// made is removed beside it.
 	private void step(Unzip.Writing writing, Callback<Integer> written,
 			Callback<Unzip.Result> done) {
 		Unzip.Result result = writing.step();
+		if (writing.isFailed()) {
+			OPENING.execute(() -> {
+				Unzip.Result undone = writing.undone();
+				main.post(() -> done.done(undone));
+			});
+			return;
+		}
 		int count = writing.written();
 		main.post(() -> {
 			if (result != null) {
@@ -483,28 +502,33 @@ public final class Projects {
 		}
 	}
 
+	// Of notes, one for each folder being made.
 	private File unfinished() {
-		return new File(context.getNoBackupFilesDir(), "unpacking");
-	}
-
-	// A note of its own: a copy may run between two steps of a ZIP.
-	private File unfinishedCopy() {
-		return new File(context.getNoBackupFilesDir(), "copying");
+		return new File(context.getNoBackupFilesDir(), "unfinished");
 	}
 
 	/**
 	 * Remove what a process that ended left of a ZIP it unpacked or a
-	 * folder it copied. Before this one unpacks any.
+	 * folder it copied. Before this one makes any. stays gets why something
+	 * could not be removed, once for each.
 	 */
-	public void sweepUnzips() {
+	public void sweepUnzips(Callback<Said> stays) {
 		QUEUE.execute(() -> {
 			if (!swept) {
 				swept = true;
-				guarded(() -> {
-					Unzip.Unfinished.sweep(unfinished(), this::files);
-					Unzip.Unfinished.sweep(unfinishedCopy(), this::files);
-					return null;
-				}, problem -> null);
+				// Listed here, before this process makes any; each removed
+				// beside the queue and the others, as a provider may not
+				// answer.
+				for (File note : Unzip.Unfinished.notes(unfinished())) {
+					OPENING.execute(() -> {
+						Said why = guarded(() -> Unzip.Unfinished.sweep(note,
+								id -> sessions.locator(id) != null
+										? files(id) : null), problem -> null);
+						if (why != null) {
+							main.post(() -> stays.done(why));
+						}
+					});
+				}
 			}
 		});
 	}

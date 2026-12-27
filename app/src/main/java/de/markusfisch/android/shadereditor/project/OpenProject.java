@@ -1820,25 +1820,25 @@ public final class OpenProject {
 			if (made == null) {
 				return Said.of(Said.Kind.NOTHING_CREATED);
 			}
+			made = note.noting(made, Said.Kind.NO_ROOM_TO_COPY);
 			ProjectStore.Change change = made.begin();
 			if (change instanceof ProjectStore.Refused refused) {
 				return refused.said();
 			}
-			boolean whole = false;
 			try {
-				problem = note.note(made.at())
-						? fill(made, from, files, folders, current, numbers)
-						: Said.of(Said.Kind.NO_ROOM_TO_COPY);
-				whole = problem == null;
-			} finally {
-				if (!whole && made.undo()
-						instanceof ProjectStore.Refused left) {
-					problem = problem == null ? left.said()
-							: Said.of(Said.Kind.ALSO, problem, left.said());
-				}
-				note.forget();
+				problem = fill(made, from, files, folders, current, numbers);
+			} catch (OutOfMemoryError e) {
+				problem = Said.of(Said.Kind.OUT_OF_MEMORY);
+			} catch (RuntimeException e) {
+				problem = SafProjectFiles.said(e,
+						Said.of(Said.Kind.LOST_FOLDER));
 			}
-			return problem;
+			return problem != null &&
+					made.undo() instanceof ProjectStore.Refused refused
+					? Said.of(Said.Kind.ALSO, problem, Said.of(
+							Said.Kind.NOT_REMOVED_SAYS, made.at().toString(),
+							refused.said()))
+					: problem;
 		}
 
 		// Return why not everything in the folder is listed, or null.
