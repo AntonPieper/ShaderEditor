@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.project;
 import androidx.core.util.Supplier;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -547,8 +546,9 @@ public final class Unzip {
 
 		// Not forced to the disk: it is for a process that ends.
 		private static boolean add(File note, String path, String proof) {
-			try (FileOutputStream out = new FileOutputStream(note, true)) {
-				out.write(fields(path, proof));
+			try {
+				Disk.REAL.write(note, out -> out.write(fields(path, proof)),
+						true);
 				return true;
 			} catch (IOException e) {
 				return false;
