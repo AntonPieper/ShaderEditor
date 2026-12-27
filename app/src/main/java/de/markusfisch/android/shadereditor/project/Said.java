@@ -334,6 +334,35 @@ public record Said(Kind kind, List<Object> values) {
 		MADE_NEWER("it was made by a newer version of ShaderEditor (format %1$s)"),
 		LIBRARY_EMPTY("the library holds no files"),
 		NO_ROOM_FOR_MORE("%1$s, and this phone has no room for more"),
+		OLD_LINES_APART("its lines cannot be told apart after conversion"),
+		OLD_REWRITTEN("line %1$s has the character %2$s in text the conversion " +
+				"rewrites"),
+		OLD_OUTSIDE("line %1$s has the character %2$s and is not part of the " +
+				"converted shader"),
+		OLD_COMMENT("line %1$s has the character %2$s in a comment the conversion " +
+				"takes away"),
+		OLD_BACKSLASH("line %1$s ends a comment in a backslash and the character " +
+				"%2$s, which the old renderer dropped, so that the comment " +
+				"went on in the next line"),
+		OLD_IN_CODE("line %1$s has the character %2$s inside code, where the old " +
+				"renderer dropped it and a file reads a space"),
+		TEXTURE_CHANGED("The library texture \"%1$s\" changed from %2$sx%3$s to " +
+				"%4$sx%5$s pixels after the shader was opened; open the shader " +
+				"again"),
+		TEXTURE_EMPTY("The library texture \"%1$s\" has no pixels"),
+		TEXTURE_TOO_BIG("The library texture \"%1$s\" needs %2$s decoded pixels, more " +
+				"than the limit of %3$s pixels per image; use a smaller texture"),
+		TEXTURE_UNREADABLE("The library texture \"%1$s\" is gone from the library or " +
+				"could not be decoded; import it again"),
+		TEXTURE_REMOVED("The library texture \"%1$s\" was removed from the library " +
+				"after the shader was opened; open the shader again"),
+		TEXTURE_NOT_CUBEMAP("The library texture \"%1$s\" cannot be cut into the six faces " +
+				"of a cubemap; import it again as a cubemap"),
+		TEXTURE_NOT_ENCODED("The library texture \"%1$s\" could not be encoded as PNG"),
+		TEXTURE_NO_MEMORY("The library texture \"%1$s\" does not fit into memory; close " +
+				"other apps or use a smaller texture"),
+		TEXTURE_DATABASE("The library texture \"%1$s\" could not be read from the " +
+				"database; try again"),
 		NEEDS_UNKNOWN("it needs %1$s, which is not in Community"),
 		NEEDS_TWO("it needs %1$s and %2$s, and lib/ has room for one %3$s"),
 		NEEDS_MANY("it needs more than %1$s other libraries"),

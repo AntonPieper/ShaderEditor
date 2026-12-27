@@ -488,7 +488,7 @@ public final class Library {
 			return new Created(null, barrier);
 		} else if (converted.text() == null) {
 			return new Created(null, converted.loss() != null
-					? Said.reason(converted.loss())
+					? converted.loss()
 					: Said.of(Said.Kind.NO_TEXT));
 		}
 		byte[] bytes = converted.text().getBytes(StandardCharsets.UTF_8);

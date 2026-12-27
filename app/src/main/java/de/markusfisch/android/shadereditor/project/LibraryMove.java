@@ -63,7 +63,7 @@ public final class LibraryMove {
 	 * @param thumbnail  its picture as a PNG, or null
 	 */
 	public record Converted(LegacyShaderConverter.Result conversion,
-			String text, String loss, ProjectFiles files,
+			String text, Said loss, ProjectFiles files,
 			byte[] thumbnail) {
 	}
 
@@ -285,7 +285,7 @@ public final class LibraryMove {
 			throw new Stop(Said.of(Said.Kind.GONE_FROM_DATABASE));
 		} else if (converted.text() == null) {
 			throw new Stop(converted.loss() != null
-					? Said.reason(converted.loss())
+					? converted.loss()
 					: Said.of(Said.Kind.NO_TEXT));
 		}
 		byte[] bytes = converted.text().getBytes(StandardCharsets.UTF_8);
