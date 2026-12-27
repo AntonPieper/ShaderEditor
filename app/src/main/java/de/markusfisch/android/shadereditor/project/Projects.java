@@ -466,10 +466,18 @@ public final class Projects {
 		}
 	}
 
-	// On the queue; the next step waits its turn there.
+	// On the queue; the next step waits its turn there. What a failed one
+	// made is removed beside it.
 	private void step(Unzip.Writing writing, Callback<Integer> written,
 			Callback<Unzip.Result> done) {
 		Unzip.Result result = writing.step();
+		if (writing.isFailed()) {
+			OPENING.execute(() -> {
+				Unzip.Result undone = writing.undone();
+				main.post(() -> done.done(undone));
+			});
+			return;
+		}
 		int count = writing.written();
 		main.post(() -> {
 			if (result != null) {
@@ -490,23 +498,26 @@ public final class Projects {
 
 	/**
 	 * Remove what a process that ended left of a ZIP it unpacked or a
-	 * folder it copied. Before this one unpacks any.
+	 * folder it copied. Before this one makes any. stays gets why something
+	 * could not be removed, once for each.
 	 */
-	public void sweepUnzips() {
+	public void sweepUnzips(Callback<Said> stays) {
 		QUEUE.execute(() -> {
 			if (!swept) {
 				swept = true;
-				// Listed here, before this process makes any; removed
-				// beside the queue, as a provider may not answer.
-				List<File> notes = Unzip.Unfinished.notes(unfinished());
-				OPENING.execute(() -> {
-					for (File note : notes) {
-						guarded(() -> {
-							Unzip.Unfinished.sweep(note, this::files);
-							return null;
-						}, problem -> null);
-					}
-				});
+				// Listed here, before this process makes any; each removed
+				// beside the queue and the others, as a provider may not
+				// answer.
+				for (File note : Unzip.Unfinished.notes(unfinished())) {
+					OPENING.execute(() -> {
+						Said why = guarded(() -> Unzip.Unfinished.sweep(note,
+								id -> sessions.locator(id) != null
+										? files(id) : null), problem -> null);
+						if (why != null) {
+							main.post(() -> stays.done(why));
+						}
+					});
+				}
 			}
 		});
 	}

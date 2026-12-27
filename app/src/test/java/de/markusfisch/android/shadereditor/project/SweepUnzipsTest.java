@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -18,10 +19,14 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 
 // What a process that ended left in a provider's folder is removed beside
 // everything else: the library opens although the provider never answers.
@@ -44,13 +49,19 @@ public class SweepUnzipsTest {
 		Projects projects = new Projects(app);
 		ProjectSessions sessions = ReflectionHelpers.getField(projects,
 				"sessions");
+		FakeDocuments documents = new FakeDocuments();
 		File notes = new File(app.getNoBackupFilesDir(), "unfinished");
-		assertTrue(new Unzip.Unfinished(notes, sessions.open(
-				new ProjectSessions.Locator(ProjectSessions.Kind.TREE,
-						tree.toString())))
-				.note(ProjectPath.of("Low tide"), List.of("main.frag")));
+		Unzip.Unfinished unfinished = new Unzip.Unfinished(notes,
+				sessions.open(new ProjectSessions.Locator(
+						ProjectSessions.Kind.TREE, tree.toString())));
+		assertTrue(unfinished.noting(new SafProjectFiles(documents,
+						documents.root.id, true).newFolder(
+						ProjectPath.of("Low tide")),
+				Said.Kind.NO_ROOM_TO_UNPACK).begin()
+				instanceof ProjectStore.Done);
 		try {
-			projects.sweepUnzips();
+			projects.sweepUnzips(why -> {
+			});
 			boolean[] opened = {false};
 			projects.openLibrary(library -> opened[0] = true);
 			until("the library opened", () -> opened[0]);
@@ -60,6 +71,63 @@ public class SweepUnzipsTest {
 		}
 		// It gave nothing, so what is there is not known to be gone.
 		assertEquals(1, Unzip.Unfinished.notes(notes).size());
+	}
+
+	// Nor does a ZIP that is cancelled.
+	@Test
+	public void whatIsTakenBackHoldsUpNothing() throws Exception {
+		CountDownLatch answer = new CountDownLatch(1);
+		CountDownLatch asked = new CountDownLatch(1);
+		boolean[] hangs = {false};
+		FakeDocuments documents = new FakeDocuments() {
+			@Override
+			public List<Document> children(String id) throws IOException {
+				if (hangs[0]) {
+					asked.countDown();
+					try {
+						answer.await();
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+					}
+				}
+				return super.children(id);
+			}
+		};
+		Application app = RuntimeEnvironment.getApplication();
+		Unzip unzip = new Unzip(new File(app.getCacheDir(), "taken-back"));
+		assertNull(unzip.read(new ByteArrayInputStream(new Zips()
+				.add("Low tide/main.frag", "main").end()), "x.zip", "u"));
+		Unzip.Writing writing = unzip.into(new SafProjectFiles(documents,
+						documents.root.id, true), null, List.of(), () -> null,
+				null, new Unzip.Unfinished(new File(app.getCacheDir(),
+						"notes"), "key"));
+		assertNull(writing.step());
+		assertNull(writing.step());
+		unzip.cancel();
+		hangs[0] = true;
+		Projects projects = new Projects(app);
+		Unzip.Result[] result = {null};
+		Executor queue = ReflectionHelpers.getStaticField(Projects.class,
+				"QUEUE");
+		queue.execute(() -> ReflectionHelpers.callInstanceMethod(projects,
+				"step", ClassParameter.from(Unzip.Writing.class, writing),
+				ClassParameter.from(FileTexts.Callback.class,
+						(FileTexts.Callback<Integer>) count -> {
+						}),
+				ClassParameter.from(FileTexts.Callback.class,
+						(FileTexts.Callback<Unzip.Result>) done ->
+								result[0] = done)));
+		try {
+			until("the provider was asked", () -> asked.getCount() == 0);
+			boolean[] opened = {false};
+			projects.openLibrary(library -> opened[0] = true);
+			until("the library opened", () -> opened[0]);
+		} finally {
+			answer.countDown();
+		}
+		until("it is taken back", () -> result[0] != null);
+		assertEquals(new Unzip.Result(null, null, false), result[0]);
+		assertEquals(List.of(), documents.children(documents.root));
 	}
 
 	public static final class Hanging extends ContentProvider {

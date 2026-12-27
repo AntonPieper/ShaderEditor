@@ -1188,6 +1188,7 @@ public class OpenProjectTest {
 		assertFalse(new File(root, "swirl copy").exists());
 		assertNotNull("told as copied", told);
 		assertTrue(told, told.contains("memory"));
+		assertTrue(told, told.endsWith("could not be removed: stays"));
 	}
 
 	private File note;

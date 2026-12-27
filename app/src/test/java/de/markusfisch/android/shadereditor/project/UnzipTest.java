@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
@@ -52,10 +53,15 @@ public class UnzipTest {
 	}
 
 	// As the next process does.
-	private void sweep(Unzip.Unfinished.Stores stores) {
+	private List<String> sweep(Unzip.Unfinished.Stores stores) {
+		List<String> told = new ArrayList<>();
 		for (File each : Unzip.Unfinished.notes(note)) {
-			Unzip.Unfinished.sweep(each, stores);
+			Said why = Unzip.Unfinished.sweep(each, stores);
+			if (why != null) {
+				told.add(why.english());
+			}
 		}
+		return told;
 	}
 
 	private static byte[] tide() {
@@ -88,10 +94,15 @@ public class UnzipTest {
 
 	private static Unzip.Result run(Unzip.Writing writing) {
 		for (Unzip.Result result; ; ) {
-			if ((result = writing.step()) != null) {
+			if ((result = step(writing)) != null) {
 				return result;
 			}
 		}
+	}
+
+	private static Unzip.Result step(Unzip.Writing writing) {
+		Unzip.Result result = writing.step();
+		return writing.isFailed() ? writing.undone() : result;
 	}
 
 	// What store holds, by path; a folder with null.
@@ -140,13 +151,13 @@ public class UnzipTest {
 	public void whatOthersPutIntoTheNewFolderStaysOnCancel() {
 		Unzip unzip = unzip(tide(), "x.zip");
 		Unzip.Writing writing = into(unzip, granted, null);
-		assertNull(writing.step());
-		assertNull(writing.step());
-		assertNull(writing.step());
+		assertNull(step(writing));
+		assertNull(step(writing));
+		assertNull(step(writing));
 		documents.put("Low tide/lib/mine.frag", "mine");
 		unzip.cancel();
 		assertEquals("Low tide could not be removed: mine.frag exists",
-				writing.step().problem().english());
+				step(writing).problem().english());
 		assertEquals(with(Map.of(), "Low tide", null, "Low tide/lib", null,
 				"Low tide/lib/mine.frag", "mine"), all(granted));
 	}
@@ -155,8 +166,8 @@ public class UnzipTest {
 	@Test
 	public void whatOthersPutIntoTheNewFolderStaysAfterAnEnd() {
 		Unzip.Writing writing = into(unzip(tide(), "x.zip"), granted, null);
-		assertNull(writing.step());
-		assertNull(writing.step());
+		assertNull(step(writing));
+		assertNull(step(writing));
 		documents.put("Low tide/lib/mine.frag", "mine");
 
 		sweep(key -> granted);
@@ -217,10 +228,10 @@ public class UnzipTest {
 				true);
 		Unzip unzip = unzip(tide(), "x.zip");
 		Unzip.Writing writing = into(unzip, store, null);
-		assertNull(writing.step());
-		assertNull(writing.step());
+		assertNull(step(writing));
+		assertNull(step(writing));
 		unzip.cancel();
-		assertTrue(writing.step().problem().english().startsWith(
+		assertTrue(step(writing).problem().english().startsWith(
 				"Low tide could not be removed: "));
 		assertTrue(noted());
 		// The next ZIP has a note of its own.
@@ -237,6 +248,336 @@ public class UnzipTest {
 		assertFalse(noted());
 		assertEquals(List.of("Low tide 2"), storage.children(storage.root)
 				.stream().map(node -> node.name).toList());
+	}
+
+	// Edited or replaced where it was half made: the same document, for a
+	// provider whose ids are paths. The time, where there is one, may be an
+	// old one that a copy kept.
+	@Test
+	public void whatOthersChangedInTheNewFolderStays() {
+		for (long time : new long[]{ProjectStore.UNKNOWN, 1000,
+				Long.MAX_VALUE}) {
+			for (boolean ended : new boolean[]{false, true}) {
+				FakeDocuments storage = new FakeDocuments();
+				ProjectStore store = new SafProjectFiles(storage,
+						storage.root.id, true);
+				Unzip unzip = unzip(tide(), "x.zip");
+				Unzip.Writing writing = into(unzip, store, null);
+				assertNull(step(writing));
+				assertNull(step(writing));
+				assertNull(step(writing));
+				FakeDocuments.Node edited = storage.children(storage.folder(
+						"Low tide")).stream().filter(node ->
+						node.name.equals("main.frag")).findFirst().get();
+				edited.bytes = "MINE".getBytes(StandardCharsets.UTF_8);
+				edited.modified = time;
+
+				String told = "Low tide could not be removed: " +
+						"main.frag exists";
+				if (ended) {
+					assertEquals(List.of(told), sweep(key -> store));
+				} else {
+					unzip.cancel();
+					assertEquals(told, step(writing).problem().english());
+				}
+				assertEquals(with(Map.of(), "Low tide", null,
+						"Low tide/main.frag", "MINE"), all(store));
+				assertEquals(List.of(), sweep(key -> store));
+				assertFalse(noted());
+			}
+		}
+	}
+
+	// Where the process ended before it wrote that file.
+	@Test
+	public void aFileNamedLikeOneOfTheZipStays() {
+		assertNull(step(into(unzip(tide(), "x.zip"), granted, null)));
+		documents.put("Low tide/main.frag", "mine");
+		assertEquals(List.of("Low tide could not be removed: " +
+				"main.frag exists"), sweep(key -> granted));
+		assertEquals("mine", all(granted).get("Low tide/main.frag"));
+	}
+
+	// Of a storage that says when a file was changed, no file is read to
+	// see that it is still the app's.
+	@Test
+	public void cancelReadsNoFileAgain() {
+		FakeDocuments storage = new FakeDocuments() {
+			@Override
+			public void write(String id, byte[] bytes) throws IOException {
+				super.write(id, bytes);
+				nodes.get(id).modified = System.currentTimeMillis();
+			}
+		};
+		Unzip unzip = unzip(tide(), "x.zip");
+		Unzip.Writing writing = into(unzip, new SafProjectFiles(storage,
+				storage.root.id, true), null);
+		assertNull(step(writing));
+		assertNull(step(writing));
+		assertNull(step(writing));
+		unzip.cancel();
+		assertEquals(new Unzip.Result(null, null, false), step(writing));
+		assertEquals(List.of(), storage.children(storage.root));
+		assertEquals(List.of(), storage.calls.stream().filter(call ->
+				call.startsWith("read")).toList());
+	}
+
+	// The process ends within a file. Nothing in it is nobody's; a part
+	// cannot be told from what somebody else put there.
+	@Test
+	public void aFileThatWasBeingWrittenGoesWhereItIsEmpty() {
+		for (String part : new String[]{"", "ma"}) {
+			FakeDocuments storage = new FakeDocuments() {
+				@Override
+				public void write(String id, byte[] bytes) {
+					nodes.get(id).bytes = part.getBytes(
+							StandardCharsets.UTF_8);
+					throw new ThreadDeath();
+				}
+			};
+			ProjectStore store = new SafProjectFiles(storage,
+					storage.root.id, true);
+			Unzip.Writing writing = into(unzip(tide(), "x.zip"), store, null);
+			assertNull(step(writing));
+			assertThrows(ThreadDeath.class, () -> step(writing));
+
+			assertEquals(part.isEmpty() ? List.of() : List.of(
+							"Low tide could not be removed: main.frag exists"),
+					sweep(key -> store));
+			assertEquals(part.isEmpty(), storage.children(storage.root)
+					.isEmpty());
+		}
+	}
+
+	// The process ended, the half folder was removed by hand, and the ZIP
+	// is unpacked again while what is left of the first is looked for.
+	@Test
+	public void aNoteFindsNoLaterFolderOfTheSameName() {
+		Unzip unzip = unzip(tide(), "x.zip");
+		Unzip.Writing first = into(unzip, granted, null);
+		assertNull(step(first));
+		assertNull(step(first));
+		granted.delete(ProjectPath.of("Low tide"));
+		List<File> before = Unzip.Unfinished.notes(note);
+		Unzip.Writing next = into(unzip, granted, null);
+		assertNull(step(next));
+		assertNull(step(next));
+
+		for (File each : before) {
+			Unzip.Unfinished.sweep(each, key -> granted);
+		}
+		assertEquals("Low tide", run(next).folder().toString());
+		assertEquals("main", all(granted).get("Low tide/main.frag"));
+	}
+
+	// The provider stops after the first file, which is the one that marks
+	// the folder.
+	@Test
+	public void aDeletionThatStopsHalfwayIsTakenUpAgain() {
+		boolean[] stops = {true};
+		FakeDocuments storage = new FakeDocuments() {
+			@Override
+			public void delete(String id) throws IOException {
+				if (stops[0] && nodes.get(id).folder) {
+					super.delete(children(nodes.get(id)).get(0).id);
+					throw new IOException("busy");
+				}
+				super.delete(id);
+			}
+		};
+		ProjectStore store = new SafProjectFiles(storage, storage.root.id,
+				true);
+		Unzip unzip = unzip(tide(), "x.zip");
+		Unzip.Writing writing = into(unzip, store, null);
+		assertNull(step(writing));
+		assertNull(step(writing));
+		unzip.cancel();
+		assertTrue(step(writing).problem().english().startsWith(
+				"Low tide could not be removed: "));
+		stops[0] = false;
+		sweep(key -> store);
+		assertEquals(List.of(), storage.children(storage.root));
+		assertFalse(noted());
+	}
+
+	// The process ends as soon as the folder is there.
+	@Test
+	public void whatWasOnlyBegunIsRemoved() {
+		ProjectStore dies = new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return own.read(path);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				return own.list(folder);
+			}
+
+			@Override
+			public NewFolder newFolder(ProjectPath folder) {
+				NewFolder real = own.newFolder(folder);
+				return new NewFolder() {
+					@Override
+					public Change begin() {
+						real.begin();
+						throw new ThreadDeath();
+					}
+
+					@Override
+					public ProjectPath at() {
+						return real.at();
+					}
+
+					@Override
+					public Change write(ProjectPath inside, Source source,
+							long modified) {
+						return real.write(inside, source, modified);
+					}
+
+					@Override
+					public Change createFolder(ProjectPath inside) {
+						return real.createFolder(inside);
+					}
+
+					@Override
+					public Change end() {
+						return real.end();
+					}
+
+					@Override
+					public Change undo() {
+						return real.undo();
+					}
+				};
+			}
+		};
+		assertThrows(ThreadDeath.class, () -> into(unzip(tide(), "x.zip"),
+				dies, null).step());
+		assertEquals(1, root.list().length);
+		sweep(key -> own);
+		assertEquals(0, root.list().length);
+	}
+
+	// Once, though it is tried again by every process.
+	@Test
+	public void whatCannotBeRemovedAfterAnEndIsToldOnce() {
+		boolean[] stuck = {true};
+		FakeDocuments storage = new FakeDocuments() {
+			@Override
+			public void delete(String id) throws IOException {
+				if (stuck[0]) {
+					throw new IOException("busy");
+				}
+				super.delete(id);
+			}
+		};
+		ProjectStore store = new SafProjectFiles(storage, storage.root.id,
+				true);
+		Unzip.Writing writing = into(unzip(tide(), "x.zip"), store, null);
+		assertNull(step(writing));
+		assertNull(step(writing));
+		List<String> told = sweep(key -> store);
+		assertEquals(1, told.size());
+		assertTrue(told.get(0), told.get(0).startsWith(
+				"Low tide could not be removed: "));
+		assertEquals(List.of(), sweep(key -> store));
+		assertTrue(noted());
+		stuck[0] = false;
+		assertEquals(List.of(), sweep(key -> store));
+		assertEquals(List.of(), storage.children(storage.root));
+		assertFalse(noted());
+	}
+
+	@Test
+	public void aFolderDeletedByHandIsNotToldAsLeft() {
+		Unzip unzip = unzip(tide(), "x.zip");
+		Unzip.Writing writing = into(unzip, granted, null);
+		assertNull(step(writing));
+		assertNull(step(writing));
+		granted.delete(ProjectPath.of("Low tide"));
+		unzip.cancel();
+		assertEquals(new Unzip.Result(null, null, false), step(writing));
+		assertFalse(noted());
+	}
+
+	@Test
+	public void theNoteOfASessionThatIsGoneGoes() {
+		assertNull(into(unzip(tide(), "x.zip"), granted, null).step());
+		assertEquals(List.of(), sweep(key -> null));
+		assertFalse(noted());
+	}
+
+	// The device went down while the note was written.
+	@Test
+	public void aNoteThatWasCutShortNamesNothing() throws IOException {
+		assertTrue(new File(root, ".shadereditor-unpacking-").mkdir());
+		assertTrue(note.mkdir());
+		Files.write(new File(note, "a.tmp").toPath(),
+				"key\0.shadereditor-unpacking-".getBytes(
+						StandardCharsets.UTF_8));
+		assertEquals(List.of(), sweep(key -> own));
+		assertFalse(noted());
+		assertEquals(1, root.list().length);
+	}
+
+	// Cancelled while the folder was made, of which the provider can then
+	// tell nothing.
+	@Test
+	public void whatStaysOfTheFolderIsToldAlsoWhenCancelled() {
+		Unzip unzip = unzip(tide(), "x.zip");
+		FakeDocuments storage = new FakeDocuments() {
+			@Override
+			public Document document(String id) throws IOException {
+				if (nodes.get(id) != root) {
+					unzip.cancel();
+					throw new IOException("cannot be asked");
+				}
+				return super.document(id);
+			}
+
+			@Override
+			public void delete(String id) throws IOException {
+				throw new IOException("busy");
+			}
+		};
+		assertTrue(run(into(unzip, new SafProjectFiles(storage,
+				storage.root.id, true), null)).problem().english()
+				.contains("Low tide could not be removed"));
+	}
+
+	// A provider may allow it.
+	@Test
+	public void aLineBreakInTheFolderAboveHidesNothing() {
+		documents.folder("a\nb");
+		Unzip.Writing writing = into(unzip(tide(), "x.zip"), granted,
+				"a\nb");
+		assertNull(step(writing));
+		assertNull(step(writing));
+		sweep(key -> granted);
+		assertEquals(with(Map.of(), "a\nb", null), all(granted));
+	}
+
+	// Cancelled after its last step.
+	@Test
+	public void takenBackWholeItLeavesWhatOthersPutThere() {
+		Unzip unzip = unzip(tide(), "x.zip");
+		for (ProjectStore store : new ProjectStore[]{own, granted}) {
+			run(into(unzip, store, null));
+			assertTrue(unzip.undo() instanceof ProjectStore.Done);
+			assertEquals(Map.of(), all(store));
+		}
+		run(into(unzip, own, null));
+		File mine = new File(root, "Low tide/lib/a.glsl");
+		assertTrue(mine.setLastModified(System.currentTimeMillis() + 5000));
+		assertTrue(unzip.undo() instanceof ProjectStore.Refused);
+		assertTrue(mine.exists());
+
+		run(into(unzip, granted, null));
+		documents.put("Low tide/lib/mine.frag", "mine");
+		assertTrue(unzip.undo() instanceof ProjectStore.Refused);
+		assertEquals(with(Map.of(), "Low tide", null, "Low tide/lib", null,
+				"Low tide/lib/mine.frag", "mine"), all(granted));
 	}
 
 	@Test
@@ -363,11 +704,11 @@ public class UnzipTest {
 				Unzip unzip = unzip(tide(), "x.zip");
 				Unzip.Writing writing = into(unzip, store, null);
 				for (int i = 0; i < steps; ++i) {
-					assertNull(writing.step());
+					assertNull(step(writing));
 				}
 				unzip.cancel();
 				assertEquals(new Unzip.Result(null, null, false),
-						writing.step());
+						step(writing));
 				assertEquals(Map.of(), all(store));
 				assertFalse(noted());
 				unzip.discard();
@@ -392,8 +733,8 @@ public class UnzipTest {
 					"mine".getBytes(StandardCharsets.UTF_8), null);
 			Map<String, String> before = all(store);
 			Unzip.Writing writing = into(unzip(tide(), "x.zip"), store, null);
-			assertNull(writing.step());
-			assertNull(writing.step());
+			assertNull(step(writing));
+			assertNull(step(writing));
 			assertFalse(before.equals(all(store)));
 
 			sweep(key -> {
@@ -413,8 +754,8 @@ public class UnzipTest {
 	@Test
 	public void aFolderTheUserMadeMeanwhileStays() {
 		Unzip.Writing writing = into(unzip(tide(), "x.zip"), granted, null);
-		assertNull(writing.step());
-		assertNull(writing.step());
+		assertNull(step(writing));
+		assertNull(step(writing));
 		granted.delete(ProjectPath.of("Low tide"));
 		documents.put("Low tide/mine.frag", "mine");
 
@@ -451,7 +792,7 @@ public class UnzipTest {
 			ProjectStore store = new SafProjectFiles(storage,
 					storage.root.id, true);
 			Unzip.Writing writing = into(unzip(tide(), "x.zip"), store, null);
-			assertNull(writing.step());
+			assertNull(step(writing));
 			List<FakeDocuments.Node> marks = storage.children(
 					storage.folder("Low tide"));
 			assertEquals(refuses.equals("create") ? 0 : 1, marks.size());
@@ -480,19 +821,19 @@ public class UnzipTest {
 		for (ProjectStore store : new ProjectStore[]{own, granted}) {
 			Unzip first = unzip(tide(), "x.zip");
 			Unzip.Writing cancelled = into(first, store, null);
-			assertNull(cancelled.step());
-			assertNull(cancelled.step());
+			assertNull(step(cancelled));
+			assertNull(step(cancelled));
 			first.cancel();
 			Unzip second = new Unzip(new File(temp.getRoot(), "second"));
 			assertNull(second.read(new ByteArrayInputStream(new Zips()
 					.add("Ebb/main.frag", "main").add("Ebb/b.frag", "b")
 					.end()), "y.zip", "Untitled"));
 			Unzip.Writing next = into(second, store, null);
-			assertNull(next.step());
-			assertNull(next.step());
+			assertNull(step(next));
+			assertNull(step(next));
 
 			assertEquals(new Unzip.Result(null, null, false),
-					cancelled.step());
+					step(cancelled));
 			boolean noted = noted();
 			assertEquals("Ebb", run(next).folder().toString());
 			assertEquals(with(Map.of(), "Ebb", null, "Ebb/main.frag", "main",
@@ -530,8 +871,8 @@ public class UnzipTest {
 				"/".repeat(1 << 20)).end(), "x.zip");
 		Unzip.Writing writing = into(unzip[0], new SafProjectFiles(slow,
 				slow.root.id, true), null);
-		assertNull(writing.step());
-		assertEquals(new Unzip.Result(null, null, false), writing.step());
+		assertNull(step(writing));
+		assertEquals(new Unzip.Result(null, null, false), step(writing));
 		assertTrue("wrote " + written[0], written[0] < 1 << 16);
 		assertEquals(List.of(), slow.children(slow.root));
 	}

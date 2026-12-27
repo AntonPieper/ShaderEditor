@@ -12,7 +12,6 @@ import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -273,6 +272,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		ProjectPath at = ProjectPath.of(UNPACKING + UUID.randomUUID());
 		return new NewFolder() {
 			private File work;
+			// When it got its name, 0 before.
+			private long ended;
 
 			@Override
 			public Change begin() {
@@ -335,19 +336,42 @@ public final class DirectoryProjectFiles implements ProjectStore {
 
 			@Override
 			public Change end() {
-				return rename(at, folder);
+				Change change = rename(at, folder);
+				if (change instanceof Done) {
+					ended = System.currentTimeMillis();
+				}
+				return change;
 			}
 
 			@Override
 			public Change undo() {
-				return work.exists() ? delete(at) : new Done(null);
+				if (ended == 0) {
+					return work.exists() ? delete(at) : new Done(null);
+				}
+				try {
+					// It can be seen since, and be somebody else's.
+					File file = find(folder);
+					List<File> tree = new ArrayList<>();
+					if (file != null) {
+						tree(file, tree);
+					}
+					for (File each : tree) {
+						if (each.lastModified() > ended) {
+							throw new StoreProblem(Refusal.FAILED,
+									Said.Kind.FILE_CHANGED);
+						}
+					}
+					return file != null ? delete(folder) : new Done(null);
+				} catch (IOException e) {
+					return refused(e);
+				}
 			}
 		};
 	}
 
 	@Override
-	public Change deleteUnfinished(ProjectPath at,
-			Collection<String> inside) {
+	public Change deleteUnfinished(ProjectPath at, String mark,
+			Map<String, String> made) {
 		try {
 			return find(at) != null ? delete(at) : new Done(null);
 		} catch (IOException e) {
