@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -893,7 +894,7 @@ final class FolderSource {
 	// for every folder.
 	private boolean readsBelow() {
 		return contents != null && project != null && !file &&
-				!(project.files() instanceof SafProjectFiles);
+				!(project.files().stored() instanceof SafProjectFiles);
 	}
 
 	// What the folders at paths of project hold, as far as it is known.
@@ -1131,8 +1132,12 @@ final class FolderSource {
 						folder.getFileName()) : null;
 				String entry = namedIn != null ? LibraryUpdate.published(says,
 						folder.getFileName()) : null;
+				// Also where nothing names it any more, so that it can be
+				// given up.
+				boolean waits = folder != null && listed != null &&
+						HalfUpdate.waits(listed.files(), folder);
 				// One the app brings needs no site.
-				String published = entry != null && (LibraryAdding
+				String published = entry != null && (waits || LibraryAdding
 						.isBundled(entry) || CommunityHold.isOffered(context))
 						? entry : null;
 				OpenProject.Folder items = listed != null
@@ -1221,12 +1226,16 @@ final class FolderSource {
 						origins.put(path, new Listing.Intro(context.getString(
 								R.string.library_copied_from,
 								UpdatingLibrary.shown(folder, origin)), path,
-								true, false));
+								true, false, waits && changes));
 					} else if (published != null && changes) {
 						origins.put(path, new Listing.Intro(context.getString(
 								R.string.library_by_version,
 								published.substring(0, published.indexOf('/')),
 								LibraryAdding.version(published)), path, true,
+								true, waits));
+					} else if (waits && changes) {
+						origins.put(path, new Listing.Intro(context.getString(
+								R.string.library_waits), path, true, true,
 								true));
 					} else {
 						origins.remove(path);

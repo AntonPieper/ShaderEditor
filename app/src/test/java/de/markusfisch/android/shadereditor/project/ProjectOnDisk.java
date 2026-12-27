@@ -47,6 +47,16 @@ public final class ProjectOnDisk {
 				steps.worker, steps.main, steps.timers, budget, null);
 	}
 
+	// files, those of the project, with the updates that wait beside them.
+	// full: the app's storage has no room.
+	public ProjectStore updating(ProjectStore files, boolean full) {
+		FaultyDisk disk = new FaultyDisk();
+		disk.full = full;
+		ProjectSessions sessions = new ProjectSessions(sessionsFolder);
+		sessions.disk = disk;
+		return WaitingUpdates.in(files, sessions.updates(project.id()));
+	}
+
 	/** What storage was asked, by the method. */
 	public final Map<String, Integer> asked = new ConcurrentHashMap<>();
 

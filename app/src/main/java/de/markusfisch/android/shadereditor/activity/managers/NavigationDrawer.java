@@ -79,6 +79,7 @@ import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -220,6 +221,7 @@ public class NavigationDrawer implements ShaderList {
 	private final AboutShader about;
 	@Nullable
 	private final GitDrawer git;
+	private final UpdateMerge updateMerge;
 	private final StorageRoot storageRoot;
 	private final Projects projects;
 	private final ProjectHolds holds;
@@ -522,6 +524,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 		handler.post(() -> holds.onOffer(folderActions::sayOffered));
 		git = GitFeature.of(activity, holds, gitHost());
+		updateMerge = new UpdateMerge(activity, holds, updateHost());
 		browser.setGit(git);
 		choosing = new Choosing(activity, panel, browser, holds, folderActions,
 				others, git, choosingHost());
@@ -847,6 +850,7 @@ public class NavigationDrawer implements ShaderList {
 				: null);
 		running = open;
 		used = Collections.emptySet();
+		updateMerge.setShown(null, null);
 		if (git != null) {
 			git.setShown(null, false);
 		}
@@ -868,8 +872,11 @@ public class NavigationDrawer implements ShaderList {
 	public void setOpenFile(@NonNull String key, @NonNull ProjectPath shown,
 			@Nullable ProjectPath running, @NonNull List<ProjectPath> used,
 			@Nullable String other, @Nullable String version) {
+		// One of an update is, in the list, the file it is of.
+		boolean updates = HalfUpdate.copyOf(shown) != null;
 		openOther = other;
-		setOpen(Item.Place.file(key, shown.toString()));
+		setOpen(Item.Place.file(key, (updates ? HalfUpdate.target(shown)
+				: shown).toString()));
 		this.shown = new Others.Shown(open, other, version);
 		this.running = running != null
 				? Item.Place.file(key, running.toString())
@@ -879,9 +886,16 @@ public class NavigationDrawer implements ShaderList {
 			places.add(Item.Place.file(key, path.toString()));
 		}
 		this.used = places;
+		// One of the two at most has the code and the bar below it.
+		if (!updates) {
+			updateMerge.setShown(null, null);
+		}
 		if (git != null) {
-			git.setShown(projects.isLibrary(key) ? shown : null,
+			git.setShown(!updates && projects.isLibrary(key) ? shown : null,
 					shown.equals(running) || used.contains(shown));
+		}
+		if (updates) {
+			updateMerge.setShown(key, shown);
 		}
 		if (!panel.isShown()) {
 			// A file that came after the drawer closed is where it opens;
@@ -896,6 +910,19 @@ public class NavigationDrawer implements ShaderList {
 			}
 		} else if (browser.listing() != null) {
 			browser.refresh();
+		}
+	}
+
+	/** Decide the conflicts of the file at path of key, of an update. */
+	void decide(@NonNull String key, @NonNull ProjectPath path) {
+		updateMerge.edit(key, path);
+	}
+
+	/** The update of copy goes: the file of it in the editor does too. */
+	void leaveUpdate(@NonNull String key, @NonNull ProjectPath copy) {
+		ProjectPath path = updateMerge.path(key);
+		if (path != null && copy.equals(HalfUpdate.copyOf(path))) {
+			host.onShowFile(key, HalfUpdate.target(path));
 		}
 	}
 
@@ -1141,6 +1168,7 @@ public class NavigationDrawer implements ShaderList {
 		LibraryBackup.removeOnImported(onImported);
 		rowFiles.destroy();
 		folderActions.destroy();
+		updateMerge.setShown(null, null);
 		if (git != null) {
 			git.destroy();
 		}
@@ -1164,6 +1192,34 @@ public class NavigationDrawer implements ShaderList {
 		executor.shutdownNow();
 		listings.shutdownNow();
 		handler.removeCallbacksAndMessages(null);
+	}
+
+	@NonNull
+	private UpdateMerge.Host updateHost() {
+		return new UpdateMerge.Host() {
+			@Override
+			public void show(@NonNull String key, @NonNull ProjectPath path) {
+				host.onShowFile(key, path);
+				close();
+			}
+
+			@Override
+			public void compare(@NonNull String key,
+					@NonNull ProjectPath copy) {
+				host.onCompareLibrary(key, copy.toString());
+			}
+
+			@Nullable
+			@Override
+			public CodeView code() {
+				return activity.findViewById(R.id.code_view);
+			}
+
+			@Override
+			public boolean isCodeCovered() {
+				return host.isCodeCovered();
+			}
+		};
 	}
 
 	@NonNull
@@ -1900,7 +1956,7 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		switch (item.tap()) {
-			case COMPARE, UPDATE -> host.onCompareLibrary(browser.level().key(),
+			case COMPARE, UPDATE, GO_ON -> host.onCompareLibrary(browser.level().key(),
 					browser.listing().intro().key());
 			case READ_README -> showReadme(
 					browser.listing().intro().key(), null);

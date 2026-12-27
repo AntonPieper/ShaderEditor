@@ -52,10 +52,13 @@ public final class ZipProjectFiles implements ProjectStore {
 
 	/** As above, where its files may have most bytes together. */
 	public static ZipProjectFiles of(byte[] zip, long most) throws Unusable {
+		return of(zip, new Limits(LIMITS.entries(), most));
+	}
+
+	static ZipProjectFiles of(byte[] zip, Limits limits) throws Unusable {
 		try {
 			return new ZipProjectFiles(LibraryImport.contents(
-					new ByteArrayInputStream(zip),
-					new Limits(LIMITS.entries(), most)));
+					new ByteArrayInputStream(zip), limits));
 		} catch (LibraryArchive.TooLarge | LibraryArchive.TooMany e) {
 			throw new Unusable(e.getMessage(), true);
 		} catch (LibraryArchive.Refused e) {

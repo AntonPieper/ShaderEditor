@@ -149,7 +149,7 @@ final class OpenMerge implements FileMerge {
 	@Override
 	public Side yours() {
 		return side(MergeSheet.mine(git.activity, look), look.phone(),
-				listed().phone(), R.drawable.ic_git_phone);
+				listed().phone(), R.drawable.ic_phone);
 	}
 
 	@NonNull

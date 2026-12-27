@@ -389,9 +389,9 @@ public class BranchScreenTest {
 		git.branches.merge("sky", "glow", "main");
 
 		until("asked which", () -> git.merge.dialog != null &&
-				git.merge.dialog.findViewById(R.id.git_there) != null);
+				git.merge.dialog.findViewById(R.id.conflict_theirs) != null);
 		List<String> said = new ArrayList<>();
-		for (int id : new int[]{R.id.git_phone, R.id.git_there}) {
+		for (int id : new int[]{R.id.conflict_yours, R.id.conflict_theirs}) {
 			said.add(((TextView) git.merge.dialog.findViewById(id)).getText()
 					.toString().split("\n")[1]);
 		}
