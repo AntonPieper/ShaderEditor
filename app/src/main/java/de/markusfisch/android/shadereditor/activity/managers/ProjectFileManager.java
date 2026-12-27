@@ -1,13 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.ActivityManager;
-import android.content.Context;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewStub;
-import android.view.accessibility.AccessibilityManager;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -59,7 +56,7 @@ import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.Window;
-import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
@@ -1387,7 +1384,12 @@ public final class ProjectFileManager {
 				});
 		if (!sentence.equals(pointed)) {
 			pointed = sentence;
-			point(text);
+			// A screen reader goes to the bar's sentence when it appears
+			// or changes, as the app comes back to the front. A live
+			// region was not heard then whenever the code had the input
+			// focus: the reading of the code cut it short, and the same
+			// sentence within half a minute is dropped.
+			MenuFocus.point(text);
 		}
 		boolean decides = kind == ProjectFile.Outside.Kind.CHANGED;
 		// The bar goes with its button: a screen reader hears that the file's
@@ -1436,27 +1438,6 @@ public final class ProjectFileManager {
 				editor.focusCode();
 			}
 		};
-	}
-
-	// A screen reader goes to the bar's sentence when it appears or changes,
-	// as the app comes back to the front. A live region was not heard then
-	// whenever the code had the input focus: the reading of the code cut it
-	// short, and the same sentence within half a minute is dropped. The
-	// input focus stays; the window must have the focus first, or the
-	// screen reader puts its own focus back over this one.
-	static void point(@NonNull View view) {
-		AccessibilityManager manager = (AccessibilityManager) view
-				.getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
-		if (manager == null || !manager.isTouchExplorationEnabled()) {
-			return;
-		}
-		Runnable go = () -> {
-			if (view.isShown()) {
-				view.performAccessibilityAction(
-						AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
-			}
-		};
-		SoftKeyboard.whenWindowFocused(view, () -> view.post(go));
 	}
 
 	// Unsaved text that is given up is gone for good: only after a yes.

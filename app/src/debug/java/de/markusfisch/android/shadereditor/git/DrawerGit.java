@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 
 /**
  * Git in the drawer: a folder of the library that holds .git is a
@@ -192,6 +193,7 @@ final class DrawerGit implements GitDrawer {
 			item.setIcon(icon);
 		}
 		item.setOnMenuItemClickListener(chosen -> {
+			MenuFocus.keep();
 			action.run();
 			return true;
 		});

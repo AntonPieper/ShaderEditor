@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 
 /**
  * A small menu of acts by the view that was held, drawn as a menu of
@@ -31,10 +32,10 @@ final class ActMenu {
 	private ActMenu() {
 	}
 
-	/** Show groups by anchor, a line between them. */
+	/** Show groups by anchor, a line between them; gone as it closes. */
 	@NonNull
 	static ListPopupWindow show(@NonNull View anchor,
-			@NonNull List<List<Act>> groups) {
+			@NonNull List<List<Act>> groups, @NonNull Runnable gone) {
 		Context context = anchor.getContext();
 		Acts acts = new Acts(context, groups);
 		ListPopupWindow popup = new ListPopupWindow(context, null,
@@ -44,11 +45,17 @@ final class ActMenu {
 		popup.setContentWidth(acts.width());
 		popup.setModal(true);
 		popup.setOnItemClickListener((list, row, at, id) -> {
+			MenuFocus.keep();
 			popup.dismiss();
 			Act act = acts.getItem(at);
 			if (act.run() != null) {
 				act.run().run();
 			}
+		});
+		Runnable back = MenuFocus.opened(anchor);
+		popup.setOnDismissListener(() -> {
+			back.run();
+			gone.run();
 		});
 		popup.show();
 		return popup;

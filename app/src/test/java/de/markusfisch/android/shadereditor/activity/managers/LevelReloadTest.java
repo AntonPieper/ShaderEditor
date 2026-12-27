@@ -120,6 +120,29 @@ public class LevelReloadTest extends DrawerOnScreen {
 	}
 
 	// Open has no button on the page: its entries stand here, together.
+	// TalkBack goes to the code by itself, which has the input focus.
+	@Test
+	public void aMenuClosedWithoutAChoiceHasAScreenReaderAtItsButton()
+			throws IOException {
+		start();
+		openDrawer();
+		var manager = Shadows.shadowOf(screen.getSystemService(
+				AccessibilityManager.class));
+		manager.setEnabled(true);
+		manager.setTouchExplorationEnabled(true);
+		menu();
+		Shadows.shadowOf((Application) screen.getApplicationContext())
+				.getLatestPopupWindow().dismiss();
+		// As Android gives the window its focus back.
+		ReflectionHelpers.callInstanceMethod(
+				screen.findViewById(R.id.navigation_menu).getViewTreeObserver(),
+				"dispatchOnWindowFocusChange",
+				ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		Shadows.shadowOf(screen.getMainLooper()).idle();
+		assertTrue(screen.findViewById(R.id.navigation_menu)
+				.isAccessibilityFocused());
+	}
+
 	@Test
 	public void opensWhatLiesElsewhere() throws IOException {
 		gitFolder();

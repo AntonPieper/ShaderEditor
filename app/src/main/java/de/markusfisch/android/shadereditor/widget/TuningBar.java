@@ -49,6 +49,7 @@ import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.TuningStep;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
@@ -1287,10 +1288,13 @@ public class TuningBar extends LinearLayout {
 			if (item.getItemId() < steps.size()) {
 				setStep(steps.get(item.getItemId()));
 			} else {
+				MenuFocus.keep();
 				typeStep();
 			}
 			return true;
 		});
+		Runnable back = MenuFocus.opened(stepView);
+		menu.setOnDismissListener(closed -> back.run());
 		menu.show();
 	}
 
