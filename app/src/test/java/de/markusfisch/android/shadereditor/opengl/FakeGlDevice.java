@@ -883,7 +883,7 @@ class FakeGlDevice extends GlDevice {
 			int size = matcher.group(3) != null
 					? Integer.parseInt(matcher.group(3))
 					: 1;
-			uniforms.add(new GlUniform(size > 1
+			uniforms.add(new GlUniform(matcher.group(3) != null
 					? matcher.group(2) + "[0]"
 					: matcher.group(2), type(matcher.group(1)), size,
 					location));

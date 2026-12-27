@@ -101,7 +101,7 @@ Options are checked against the kind once it is known: `frame=` on a picture, `m
 **Whether a text file is a shader or a text is said where it is used.** The content never decides it; what is in a file only makes errors. A picture stays a picture whatever a line says of it, since kind comes first.
 
 1. The running shader (Run this file, the manifest's `entry`, `main.frag`), `#include`, `initial=`, `se sound`, `se loop`, `size=` and `where=` take GLSL, whatever the file is called.
-2. Only an input can mean two things, so it takes `as=glsl` or `as=text`. `as=` is nothing else, and it says what a file is: beside `microphone`, `sound` or no source at all it is an error, and so it is on a picture, `noise.png is a picture, not a text; remove as=text`.
+2. Only an input can mean two things, so it takes `as=glsl` or `as=text`. `as=` is nothing else, and it says what a file is: beside `rawMicrophone`, `rawSound` or no source at all it is an error, and so it is on a picture, `noise.png is a picture, not a text; remove as=text`.
 3. Without `as=` the name gives an input its default: `.txt`, `.md`, `.markdown`, `.json` and `.csv` are read as text, anything else is a shader. What reading a text is, section 4.
 4. Which language a name says, for the editor and for what follows, is one table:
 
@@ -177,7 +177,7 @@ Use a comment-aware lexer. A pragma-looking string inside a comment is not a dir
 
 ```text
 input-directive := #pragma se input [quoted-path | word] [input-option ...]
-word            := self | microphone | sound | playback | touches | SENSOR
+word            := self | rawMicrophone | rawSound | rawPlayback | rawTouches
 input-option    := frame=current|previous
                  | output=NAME
                  | as=glsl|text
@@ -193,7 +193,7 @@ declaration     := uniform [lowp|mediump|highp] sampler-type identifier ;
 
 The sampling options are three independent choices, as in GL: the base filter, the mipmap mode, and the wrap mode. `filter` sets minification and magnification together; `min` and `mag` set them separately and cannot be combined with `filter`. `wrap` with one value sets both axes; with two values it sets the horizontal axis, then the vertical one.
 
-For a pass, sampler-type is `sampler2D`, or `usampler2D` when what it reads is whole numbers (section 5); a text is read with `usampler2D`; for `microphone`, `sound` and `playback` it is `sampler2D`. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (the supported camera sampler type). Validate capabilities through existing engine providers.
+For a pass, sampler-type is `sampler2D`, or `usampler2D` when what it reads is whole numbers (section 5); a text is read with `usampler2D`; for `rawMicrophone`, `rawSound` and `rawPlayback` it is `sampler2D`. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (the supported camera sampler type). Validate capabilities through existing engine providers.
 
 An input annotation applies to exactly one immediately following direct uniform declaration in the same file. Allow comments, whitespace, and a multiline declaration, but not another declaration, another directive, or a file boundary in between. Do not support annotated comma-separated declarations, arrays, structs, layout qualifiers, or macro-generated declarations in v1. Give a targeted error explaining the supported shape. Unannotated GLSL may use ordinary legal constructs independently of this attachment grammar.
 
@@ -227,56 +227,53 @@ uniform sampler2D previousState;
 uniform sampler2D before;
 ```
 
-A word without quotes names what is no file: `self`, or what the engine makes the texture of; `"microphone"` in quotes is still a file. The words are `self`, `microphone`, `sound`, `playback`, `touches` and a sensor's type (3.2.1); any other is an error that says the word is unknown and that a file goes in quotes. `#pragma se input microphone` is complete as it stands, and takes `filter=`, `min=`, `mag=` and `wrap=` as for an image. `frame=` and `mipmap=` are errors that say they do not apply, and so is a sampler type other than `sampler2D`, or a uniform of a builtin's name, as for a file. The sampler's name is the author's.
+**Raw names need no line.** What a device measures or tells, untouched, is `raw` and a word, and the uniform's name alone says it: `uniform sampler2D rawMicrophone`, `rawPlayback` and `rawSound` here, the lists of 3.2.1 there. The plain names (`gravity`, `gyroscope`, `light` ...) keep their types and meanings, and `microphone`, `playback`, `sound` and `touches` are ordinary names of the shader's. A raw name with another type follows the rule of every builtin name, so that a released shader with its own `uniform float rawLight` still runs: it is warned about, with how to write it, and reads zero; any other name that begins with `raw` is the shader's own.
+
+A line stays where an option must be said, and then its word is the raw name and the sampler's name is the author's. A word without quotes names what is no file: `self`, or one of `rawMicrophone`, `rawSound`, `rawPlayback` and `rawTouches` (3.2.1); any other is an error that says the word is unknown and that a file goes in quotes, and `"rawMicrophone"` in quotes is a file. A line with no option, and one that names a sensor or one of the words of before (`microphone`, `android.sensor.gyroscope` ...), is one error that says the new form. It takes `filter=`, `min=`, `mag=` and `wrap=` as for an image; `frame=` and `mipmap=` are errors that say they do not apply, and so is a sampler type other than `sampler2D`. A line above a raw name is what reads it, also a file's.
 
 ```glsl
-#pragma se input microphone
-uniform highp sampler2D samples;
+uniform highp sampler2D rawMicrophone;
+#pragma se input rawMicrophone filter=linear
+uniform highp sampler2D smoothed;
 ```
 
-`samples` is a texture of 2048x1 half floats: the newest 2048 samples of the microphone, the newest at the right (x = 1), from -1 to 1, the same in `.r` and `.g` (and `.b`); the older the further left, and before the first sample 0. `highp` belongs on the declaration: without it GLSL makes the sampler `lowp`. The new uniform `int soundRate` is the samples a second, of the microphone and of the shader's own sound alike: the phone's own rate (mostly 48000), or 44100 where its microphone does not give that; a shader that has a uniform of that name follows the rule of every builtin name: an `int` is the builtin, another type is warned about and reads zero. The engine gives samples, never a spectrum: a pass makes one of them from the samples. Two passes of one frame read the same numbers; a pass with its own `fps` reads the newest at its draw. A pass that reads it is drawn in every frame, so the picture never rests, and nothing is recorded, uploaded or allocated per frame when no pass reads it. While the microphone is off (no permission, another app records, the picture is paused, a wallpaper stands still) the samples are the last ones, and silence before the first; a Step while paused shows the samples of the pause. A device without half-float textures refuses the input on its line, as for `rgba16f`; `filter=linear` needs half floats that filter (`OES_texture_half_float_linear` on OpenGL ES 2.0).
+`rawMicrophone` is a texture of 2048x1 half floats: the newest 2048 samples of the microphone, the newest at the right (x = 1), from -1 to 1, the same in `.r` and `.g` (and `.b`); the older the further left, and before the first sample 0. `highp` belongs on the declaration: without it GLSL makes the sampler `lowp`. The new uniform `int soundRate` is the samples a second, of the microphone and of the shader's own sound alike: the phone's own rate (mostly 48000), or 44100 where its microphone does not give that; a shader that has a uniform of that name follows the rule of every builtin name: an `int` is the builtin, another type is warned about and reads zero. The engine gives samples, never a spectrum: a pass makes one of them from the samples. Two passes of one frame read the same numbers; a pass with its own `fps` reads the newest at its draw. A pass that reads it is drawn in every frame, so the picture never rests, and nothing is recorded, uploaded or allocated per frame when no pass reads it. While the microphone is off (no permission, another app records, the picture is paused, a wallpaper stands still) the samples are the last ones, and silence before the first; a Step while paused shows the samples of the pause. A device without half-float textures refuses the input on its line, as for `rgba16f`; `filter=linear` needs half floats that filter (`OES_texture_half_float_linear` on OpenGL ES 2.0).
 
-`#pragma se input playback` reads what the phone plays, as `microphone` reads the room: the same texture and the same options, from Android's `Visualizer` on the output mix. It holds every app together, this shader's own sound too (it is what the phone plays), mono in `.r` and `.g`, 8 bits, at the level it is played, so a low volume is coarse, the lowest steps and 0 are silence, and a phone that sets the volume behind the mix (some Bluetooth and USB outputs) gives it at full level. A call is another output and is not promised. `soundRate` is the rate of the phone's main output; an output that mixes at another, as some Bluetooth ones, gives that many samples instead. All apps share one `Visualizer` there, and only the one that opened it last can read it: while another does, the samples are silence. A shader may read `playback` and `microphone` side by side; neither opens the other. Android gives this only with the microphone's permission; before the app first asks for it, it says why and that nothing is recorded. Refused, or on a phone without the effect, the samples are silence, with a warning; so it is while music plays at media volume 0, until sound arrives. A host that has no such source (a web page) warns on the input's line. It is released as soon as no shader that reads it is drawn (paused, out of sight, saving power), because while it is attached Android may play music it had offloaded to the audio chip through its mixer, which can leave a short gap when it starts and costs some power; Android gives an app no means to prevent that, it depends on whether the phone's own effect can work on the chip.
+`rawPlayback` reads what the phone plays, as `rawMicrophone` reads the room: the same texture and the same options, from Android's `Visualizer` on the output mix. It holds every app together, this shader's own sound too (it is what the phone plays), mono in `.r` and `.g`, 8 bits, at the level it is played, so a low volume is coarse, the lowest steps and 0 are silence, and a phone that sets the volume behind the mix (some Bluetooth and USB outputs) gives it at full level. A call is another output and is not promised. `soundRate` is the rate of the phone's main output; an output that mixes at another, as some Bluetooth ones, gives that many samples instead. All apps share one `Visualizer` there, and only the one that opened it last can read it: while another does, the samples are silence. A shader may read `rawPlayback` and `rawMicrophone` side by side; neither opens the other. Android gives this only with the microphone's permission; before the app first asks for it, it says why and that nothing is recorded. Refused, or on a phone without the effect, the samples are silence, with a warning; so it is while music plays at media volume 0, until sound arrives. A host that has no such source (a web page) warns on the input's line. It is released as soon as no shader that reads it is drawn (paused, out of sight, saving power), because while it is attached Android may play music it had offloaded to the audio chip through its mixer, which can leave a short gap when it starts and costs some power; Android gives an app no means to prevent that, it depends on whether the phone's own effect can work on the chip.
+
+**How much is new.** Beside a sampler of the microphone or the playback, `uniform int NAMECount;` (NAME is the sampler's: `rawMicrophoneCount`) says how many samples came since **this file** was drawn last; beside a camera, `uniform int cameraBackCount;` and `cameraFrontCount` say how many new pictures it got. They follow the rule of 3.2.1: each file counts for itself, whatever its `fps=`; of a frame's several runs of a pass the first gets the number and the others 0; a paused picture drawn again has the number it had; and -1 means not there or not allowed (no permission, another app records, no such source or lens, the camera that is not the open one, only one can be). A file that begins is told of the newest there is: at most 2048 samples, at most one picture. A count above 2048 says that samples were lost in the row, which holds only the newest. A camera of 30 pictures a second on a 120 Hz screen gives 0, 0, 0, 1. While the source rests (paused, out of sight, saving power) nothing new comes. A uniform of a builtin's name keeps the builtin.
 
 #### 3.2.1 Lists: touches and sensors
 
-What is one value keeps its built-in name (`time`, `battery`, `nightMode` ...) and needs no line. A list, and a sensor by its type, are asked for by one line above a uniform of any name:
+What is one value keeps its built-in name (`time`, `battery`, `gyroscope` ...). What came one reading after another is a list, asked for by its name alone:
 
 ```glsl
-#pragma se input touches
-uniform vec4 fingers[32];   // x, y, 4 * finger + what (0 taken away, 1 comes, 2 is there, 3 goes), seconds since the row before
-uniform int fingersCount;   // so many rows came since this file was drawn last, the oldest first
-#pragma se input touches axes=pressure,tilt
-uniform vec4 pen[32];       // the same rows, with pressure and tilt in place of x, y
-#pragma se input android.sensor.gyroscope
-uniform vec4 spin[32];      // x, y, z, seconds since the row before
-uniform int spinCount;      // -1: this device has none
-#pragma se input android.sensor.light
-uniform vec4 lux;           // without [n]: the newest reading, which stays
+uniform vec4 rawTouches[32];       // x, y, 4 * finger + what (0 taken away, 1 comes, 2 is there, 3 goes), seconds since the row before
+uniform int rawTouchesCount;       // only for who wants the number
+uniform vec4 rawGyroscope[32];     // x, y, z, seconds since the row before
+uniform int rawGyroscopeCount;     // -1: this device has none
+#pragma se input rawTouches axes=pressure,tilt
+uniform vec4 pen[32];              // the same rows, with pressure and tilt in place of x, y
 ```
 
-The word is `touches`, or a sensor's type string as Android has it (`Sensor.getStringType()`, a maker's own too); it is a sensor's when it holds a dot. The declaration is `uniform [precision] vec4 NAME[n];` for a list (`n` written as a number; for a macro or a constant, `n` is as many rows as the driver keeps of the array) or `uniform vec4 NAME;` for the newest reading, and `uniform int NAMECount;` says how many there are. Neither `NAME` nor `NAMECount` may be a built-in uniform's name. The line takes no option but `axes=` on `touches`, and stands where an input may (3.1): in a pass file, its vertex shader or an include, whose list is then that of the pass that includes it. Nothing of a list is a texture.
+The names are `rawTouches`, `rawAccelerometer`, `rawGyroscope`, `rawMagnetic`, `rawLight`, `rawPressure` and `rawProximity`. There is none for what a device computes (`gravity`, `linear`, `rotationVector`, the turn without north): a library works those out of the raw ones. The declaration is `uniform [precision] vec4 NAME[n];` (`n` written as a number; for a macro or a constant, `n` is as many rows as the driver keeps of the array), and `uniform int NAMECount;` says how many there are, also alone. The line with `axes=` stands where an input may (3.1), above a uniform of any name that is no built-in's, in a pass file, its vertex shader or an include, whose list is then that of the pass that includes it. Nothing of a list is a texture.
 
-**A list** holds the readings since **this file** was drawn last, oldest first, in the rows 0 to `NAMECount - 1`; rows from `NAMECount` on are not to be read. `NAMECount` is never more than `n`, whichever rows the text reads. Where more came than `n` (256 readings or moves are kept at most, and 64 presses and lifts), the newest stay, and of touches the moves are left out first. Each pass, and each file that asks, counts for itself, whatever its `fps=`. Of a frame's several runs of a pass (`steps=`, `levels=`) the first gets them and the others get none. A paused picture drawn again has the rows it had. `w` of every row is the seconds since the row before it that the file got, also across rows left out; it is 0 for the first row a file ever gets and for the first after a pause.
+**One program declares a name once** (GLSL). Two files of one program with different `n` outside conditional blocks are an error at the second declaration; a library that reads a list does so in a pass of its own.
 
-A file that begins to read a sensor gets its newest reading, if there is one. What came while the picture was paused or out of sight is not listed; of a sensor that tells only what changed (`light`), the newest reading is, as it still holds.
+**A list** holds the readings since **this file** was drawn last, oldest first, and **the row after the last has `w = -1`**, so a loop needs no count: `for (int i = 0; i < 32; ++i) { if (rawTouches[i].w < 0.0) break; ...`. A full list has no room for that row: the loop's own bound ends it. Rows behind it are not to be read. No other `w` is negative. `NAMECount` is never more than `n`, whichever rows the text reads. Where more came than `n` (256 readings or moves are kept at most, and 64 presses and lifts), the newest stay, and of touches the moves are left out first. Each pass, and each file that asks, counts for itself, whatever its `fps=`. Of a frame's several runs of a pass (`steps=`, `levels=`) the first gets them and the others get none. A paused picture drawn again has the rows it had. `w` of every row is the seconds since the row before it that the file got, also across rows left out; it is 0 for the first row a file ever gets and for the first after a pause.
 
-**The newest** (the plain `vec4`) is the last reading there was, and stays; it is all 0 before the first. `NAMECount` is 1 then, and 0 before.
+A file that begins to read a sensor gets its newest reading, if there is one. What came while the picture was paused or out of sight is not listed; of a sensor that tells only what changed (`rawLight`), the newest reading is, as it still holds.
 
-**`NAMECount` is -1** where the device lacks the sensor or does not let it be read (a permission it needs; a one-shot sensor such as `significant_motion`), and the editor says so at the line as a hint, never an error. A sensor that is there and has said nothing yet gives 0.
+**`NAMECount` is -1** where the device lacks the sensor or does not let it be read, the list is empty then, and the editor says so at the line as a hint, never an error. A sensor that is there and has said nothing yet gives 0.
 
 **A sensor's row** is `x, y, z, seconds`, the first three values Android gives (0 for those it lacks), in Android's units, axes and signs. The axes are the device's own in its natural orientation and do **not** turn with the screen: x to the right, y to the top, z out of the screen towards the person.
 
-| Type (`android.sensor.` before each) | x, y, z |
+| Name | x, y, z |
 |---|---|
-| `accelerometer` | m/s², with gravity: lying flat, screen up, reads 0, 0, +9.81 |
-| `gravity` | m/s², as the accelerometer of a device at rest |
-| `linear_acceleration` | m/s², the accelerometer without gravity |
-| `gyroscope` | rad/s about x, y and z, positive counterclockwise seen from the end of the axis |
-| `magnetic_field` | µT |
-| `rotation_vector` | the unit axis times sin(angle / 2) of the turn from the world (x east, y north, z up) to the device; the scalar is `sqrt(1 - x² - y² - z²)`: where Android gives a negative one, x, y and z are negated, which is the same turn |
-| `game_rotation_vector` | the same, with a y of the world that need not be north |
-| `light`, `pressure`, `proximity` | lux, hPa, cm in x |
+| `rawAccelerometer` | m/s², with gravity: lying flat, screen up, reads 0, 0, +9.81 |
+| `rawGyroscope` | rad/s about x, y and z, positive counterclockwise seen from the end of the axis |
+| `rawMagnetic` | µT |
+| `rawLight`, `rawPressure`, `rawProximity` | lux, hPa, cm in x |
 
 A sensor that reports continuously is asked for 200 readings a second (the most Android gives without a permission), any other at Android's normal rate. It is registered only while a shader that asks for it is drawn: not while out of sight, and not on a wallpaper that stands for a low battery. A reading wakes a resting picture; one that reports continuously keeps it from resting.
 
@@ -286,7 +283,7 @@ A file that begins with its first frame gets a 2 for each finger that is down. T
 
 `axes=A,B` puts two other values of the touch in `x` and `y`, by Android's names: `x`, `y`, `pressure` (0 to about 1), `size` (0 to 1), `touch_major`, `touch_minor`, `tool_major`, `tool_minor` (pixels of the screen), `orientation` (radians, 0 towards the top of the screen, positive clockwise), `tilt` (radians, 0 upright over the screen, π/2 flat) and `distance`. Only `x` and `y` are scaled to the picture, whichever place they stand in. A pen is `axes=pressure,tilt`. A device that lacks one gives 0 or what it reports for a finger.
 
-**What a host gives.** The engine takes touches as `Touch.places` (finger, what, the time in ns, the values in the order of `Touch.AXES`, `x` and `y` from the top left in the surface's pixels) and sensors through `SensorRegistry.find(type)` and `register`, with Android's values and timestamps. A host without a sensor answers `find` with null. A web page fills the same rows from what a browser tells, with these differences: about 60 readings a second; a sensor's first reading is that of a phone held still, and on a computer the only one; `size`, `tool_major`, `tool_minor` and `distance` are 0, and `orientation` and `tilt` are a pen's alone; a sensor no browser has counts -1.
+**What a host gives.** The engine takes touches as `Touch.places` (finger, what, the time in ns, the values in the order of `Touch.AXES`, `x` and `y` from the top left in the surface's pixels) and sensors through `SensorRegistry.find(word)` (the words of `ListWords.SENSORS`; the app maps them to Android's sensors) and `register`, with Android's values and timestamps. A host without a sensor answers `find` with null. A web page fills the same rows from what a browser tells, with these differences: about 60 readings a second; a sensor's first reading is that of a phone held still, and on a computer the only one; `size`, `tool_major`, `tool_minor` and `distance` are 0, and `orientation` and `tilt` are a pen's alone; a sensor no browser has counts -1.
 
 `backbuffer` and `self frame=previous` read the same history texture. Other engine uniforms continue to work under their existing names and types. An unannotated arbitrary sampler does not trigger file/library lookup.
 
@@ -362,7 +359,7 @@ The shader that runs may name one other shader that makes its sound, at conditio
 
 Each pixel is one sample, from -1 to 1, `.r` left and `.g` right, 256 of them in a target of 256x1 `rgba16f`. The new uniform `int soundSample` is the first sample of the block, so a pixel's own is `soundSample + int(gl_FragCoord.x)`; in a pass of the picture it is the sample heard as the frame is drawn. Nothing is left out of a sound while it is made, because the block before would be missing: one made too slowly goes on from where it is and may stay behind `time`, so a picture that follows the sound reads `soundSample`, not `time`. `self frame=previous` is the block before. Where a sound that reads it has none, as after a time in which it was not made, or when an edit adds the line, it begins anew at sample 0; a sound that does not read it goes on from the picture's time. A sound reads pictures as a pass does, and the uniforms. These are errors on their line, each with its fix: a second `se sound`; one in a sound or in a vertex shader; `se pass` in the sound's file, `steps=` among it, because a sound is drawn once a block; the microphone and the camera as inputs of a sound, and `micAmplitude` and the camera's uniforms where the linked sound reads them, as GL says, so a `#define` hides none and a declaration in `#if 0` is none; another shader as its input; a file that is no shader.
 
-`#pragma se input sound` in a pass of the picture reads what was heard last: the 2048 samples up to `soundSample`, as the microphone's, but left in `.r` and right in `.g`. It is made while silent too, as long as a pass reads it, and goes by the picture's time then. Where the running file has no `se sound` it is silence, with a warning on the line.
+`uniform sampler2D rawSound` in a pass of the picture reads what was heard last: the 2048 samples up to `soundSample`, as the microphone's, but left in `.r` and right in `.g`. It is made while silent too, as long as a pass reads it, and goes by the picture's time then. Where the running file has no `se sound` it is silence, with a warning on the line.
 
 ## 5. A pass and its target
 

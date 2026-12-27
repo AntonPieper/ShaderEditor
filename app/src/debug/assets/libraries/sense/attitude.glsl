@@ -1,5 +1,5 @@
 // How the phone lies in space: `vec4 q = attitude();`, and where up is,
-// `vec3 up = gravity();`.
+// `vec3 up = senseGravity();`.
 //
 // The pass attitude.frag comes along and works it out of the gyroscope, the
 // accelerometer and the compass. turn.glsl makes a compass of it.
@@ -25,7 +25,7 @@ highp vec4 attitude() {
 }
 /// Where up is for the phone, 9.81 long: what `gravity` was. All 0 until the sensors
 /// have said something.
-highp vec3 gravity() {
+highp vec3 senseGravity() {
 	highp vec4 q = attitude();
 	return 9.81 * vec3(2.0 * (q.x * q.z - q.y * q.w), 2.0 * (q.y * q.z + q.x * q.w), q.w * q.w + q.z * q.z - q.x * q.x - q.y * q.y);
 }

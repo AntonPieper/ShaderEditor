@@ -461,7 +461,15 @@ final class PassGraph {
 								other.input.line() == input.line())
 						? other : same;
 			}
-			if (same != null) {
+			if (same != null && input.word() != null &&
+					input.word().equals(same.input.word()) &&
+					(input.byName() || same.input.byName())) {
+				// The line says more than the name in the other file.
+				if (same.input.byName()) {
+					node.inputs.set(node.inputs.indexOf(same), edge);
+				}
+				continue;
+			} else if (same != null) {
 				if (resolved(same) && resolved(edge) &&
 						!sameRead(same, edge)) {
 					HostDirective.Input first = same.input;

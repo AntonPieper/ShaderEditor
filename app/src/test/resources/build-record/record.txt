@@ -8,7 +8,7 @@ examples/First steps/Menu/main.frag 8692265dc46f1bf1
 examples/First steps/Plot/main.frag 2f155efc5bfb800e
 examples/First steps/Shapes/main.frag 432693929f113f7e
 examples/First steps/Texture/main.frag 32583d124e2be67d
-examples/First steps/Touch/main.frag 82434832ab2a3c80
+examples/First steps/Touch/main.frag 24bbe0596a76c6a0
 examples/Patterns/Blobs/main.frag c9f8fe03c3ef38f0
 examples/Patterns/Julia/main.frag 2661267a888aa439
 examples/Patterns/Swirl/main.frag aa1958c2e1949f2d
@@ -20,16 +20,16 @@ examples/Touch & tilt/Back camera/main.frag 567b6a64709556ba
 examples/Touch & tilt/Battery/main.frag d86df75f49b7aef5
 examples/Touch & tilt/Bloom/main.frag aa9a5e55c8eb4b03
 examples/Touch & tilt/Clock/main.frag f33226eea8e09e6b
-examples/Touch & tilt/Compass/main.frag 8db0972fd6527240
-examples/Touch & tilt/Harp/main.frag 94ff407627645d3f
+examples/Touch & tilt/Compass/main.frag 1abb5a623f595621
+examples/Touch & tilt/Harp/main.frag fc20dcf2de4e95c7
 examples/Touch & tilt/Meters/main.frag 5aac7d7416ac3a31
-examples/Touch & tilt/Mirror/main.frag ab55c418d4b05dbb
+examples/Touch & tilt/Mirror/main.frag 8e3f5b5a4976d828
 examples/Touch & tilt/Notifications/main.frag 2a9dd36c067b7064
 examples/Touch & tilt/Sound/main.frag 57e4228d8f7e974e
-examples/Touch & tilt/Spectrogram/main.frag 74ad1d0b1c214307
-examples/Touch & tilt/Tilt/main.frag 476f8ec05fd33be6
+examples/Touch & tilt/Spectrogram/main.frag ce35e1f0097715f6
+examples/Touch & tilt/Tilt/main.frag afaf747777106210
 examples/Touch & tilt/Trails/main.frag 775b052cab5ba6d0
-examples/Touch & tilt/Tunnel/main.frag d80a2000634e8776
+examples/Touch & tilt/Tunnel/main.frag acc89baeb6f49b6c
 examples/Touch & tilt/Zen garden/main.frag b79f61e0de14cb3a
 examples/Wallpapers/Contours/main.frag e4eaaec9ee2b7955
 examples/Wallpapers/Horizon/main.frag 667f35bb5360bd25

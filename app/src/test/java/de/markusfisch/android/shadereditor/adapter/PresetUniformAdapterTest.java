@@ -12,6 +12,7 @@ import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.ListWords;
 
 public class PresetUniformAdapterTest {
 	private static final List<PresetUniformAdapter.Uniform> UNIFORMS =
@@ -23,6 +24,10 @@ public class PresetUniformAdapterTest {
 		for (var uniform : UniformTable.BUILTINS) {
 			expected.add(uniform.getDeclarator());
 		}
+		for (var list : ListWords.LISTS) {
+			expected.add(list + "[32]");
+		}
+		expected.addAll(ListWords.SAMPLES);
 		expected.sort(String::compareTo);
 		var names = new ArrayList<String>();
 		for (var uniform : UNIFORMS) {
@@ -34,7 +39,9 @@ public class PresetUniformAdapterTest {
 				"battery",
 				"cameraAddent",
 				"cameraBack",
+				"cameraBackCount",
 				"cameraFront",
+				"cameraFrontCount",
 				"cameraOrientation",
 				"covered",
 				"date",
@@ -64,6 +71,16 @@ public class PresetUniformAdapterTest {
 				"powerConnected",
 				"pressure",
 				"proximity",
+				"rawAccelerometer[32]",
+				"rawGyroscope[32]",
+				"rawLight[32]",
+				"rawMagnetic[32]",
+				"rawMicrophone",
+				"rawPlayback",
+				"rawPressure[32]",
+				"rawProximity[32]",
+				"rawSound",
+				"rawTouches[32]",
 				"resolution",
 				"rotationMatrix",
 				"rotationVector",

@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -69,6 +70,16 @@ public record HostDirectives(
 			"samplerExternalOES", TextureKind.EXTERNAL);
 	// What GLSL reads as whitespace besides the space and line ends.
 	private static final String WHITESPACE = "\t\u000b\f\r";
+	// A declaration of uniforms: its type, an array's size at the type, and
+	// the names.
+	private static final Pattern UNIFORMS = Pattern.compile(
+			"(?<![\\w.])uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?(\\w+)" +
+					"\\s*(\\[[^\\]]*\\])?\\s*([^;{}]*);");
+	// Those among them that say what they read, without a line.
+	private static final Pattern NAMED = Pattern.compile("\\b(" +
+			String.join("|", ListWords.LISTS) + "|" +
+			String.join("|", ListWords.SAMPLES) +
+			")\\b\\s*(\\[[^\\]]*\\])?\\s*(?=,|$)");
 	private static final Pattern ASKING = Pattern.compile(
 			"\\s*uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?vec4\\s+" +
 					"(\\w+)\\s*(\\[[^\\]]*\\])?\\s*;");
@@ -196,7 +207,107 @@ public record HostDirectives(
 							SAYS_AS.matcher(argument).find()));
 				}
 			}
+			named();
 			checkCharacters();
+		}
+
+		// The lists and samples that uniforms ask for by their names. Those a
+		// line stands above are the line's. The table takes them by what GL
+		// says of the program, so one that is compiled out reads nothing.
+		private void named() {
+			StringBuilder code = new StringBuilder();
+			List<Integer> starts = new ArrayList<>();
+			// How deep in conditions each line is, but in an include guard.
+			List<Integer> depths = new ArrayList<>();
+			int depth = 0;
+			for (int i = 0; i < source.size(); ++i) {
+				SourceAssembly.Line here = source.get(i);
+				starts.add(code.length());
+				PreprocessorScan.Directive directive = here.directive();
+				if (directive != null) {
+					// A directive's depth is that of its own line.
+					depth = switch (directive.kind()) {
+						case IF, IFDEF, IFNDEF -> directive.depth() + 1;
+						case ENDIF -> directive.depth() - 1;
+						default -> directive.depth();
+					};
+				}
+				depths.add(depth - (here.guarded() ? 1 : 0));
+				code.append(directive != null || here.at().isGenerated()
+						? "" : here.code()).append('\n');
+			}
+			// Where a list is declared first, by its line and its rows.
+			Map<String, int[]> first = new HashMap<>();
+			Matcher uniform = UNIFORMS.matcher(code);
+			while (uniform.find()) {
+				Matcher names = NAMED.matcher(uniform.group(3));
+				while (names.find()) {
+					int i = Collections.binarySearch(starts,
+							uniform.start(3) + names.start());
+					named(uniform.group(1), names.group(1),
+							names.group(2) != null ? names.group(2)
+									: uniform.group(2),
+							i < 0 ? -i - 2 : i, depths, first);
+				}
+			}
+		}
+
+		// One of another type is no list and no samples: that it reads zero
+		// is a warning once GL says it is read, as for every builtin.
+		private void named(String type, String name, String brackets,
+				int i, List<Integer> depths, Map<String, int[]> first) {
+			SourceLocation at = source.get(i).at();
+			if (isInput(name)) {
+				// A line says what it reads.
+				return;
+			} else if (ListWords.SAMPLES.contains(name)) {
+				if (type.equals("sampler2D") && brackets == null) {
+					samples(name, at);
+				}
+				return;
+			} else if (!type.equals("vec4") || brackets == null) {
+				return;
+			}
+			int rows = rows(brackets);
+			int[] before = first.get(name);
+			if (before == null) {
+				first.put(name, new int[]{i, rows});
+			} else if (depths.get(i) <= 0 && depths.get(before[0]) <= 0 &&
+					rows > 0 && before[1] > 0 && rows != before[1]) {
+				// No condition keeps them apart.
+				SourceLocation other = source.get(before[0]).at();
+				error(at, Said.Kind.LIST_SIZES, name, rows, before[1],
+						other.file(), other.line());
+			}
+			int same = 0;
+			while (same < asks.size() &&
+					!asks.get(same).uniform().equals(name)) {
+				++same;
+			}
+			if (same == asks.size()) {
+				asks.add(new HostDirective.Ask(at.file(), at.line(), name,
+						0, 1, name, rows));
+			} else if (asks.get(same).rows() != rows) {
+				var was = asks.get(same);
+				asks.set(same, new HostDirective.Ask(was.file(), was.line(),
+						was.what(), was.a(), was.b(), name, -1));
+			}
+		}
+
+		private boolean isInput(String name) {
+			for (Input input : inputs) {
+				if (input.uniform().equals(name)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		// The microphone, the playback or the sound, by the uniform's name.
+		private void samples(String word, SourceLocation at) {
+			inputs.add(new Input(at.file(), at.line(), word, TextureKind.FLAT,
+					null, word, null, null, null, null, null, null, null,
+					null));
 		}
 
 		// Shader compilers read ASCII, and some crash on other characters,
@@ -363,7 +474,7 @@ public record HostDirectives(
 				return false;
 			}
 			Matcher uniform = ASKING.matcher(text);
-			if (!uniform.lookingAt()) {
+			if (!uniform.lookingAt() || uniform.group(2) == null) {
 				error(at, Said.Kind.ASKS_VEC4, ask.what(), text.strip());
 				return false;
 			}

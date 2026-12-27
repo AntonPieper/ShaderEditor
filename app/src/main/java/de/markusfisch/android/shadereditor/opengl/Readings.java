@@ -27,21 +27,11 @@ final class Readings {
 		private long end;
 		private boolean[] down;
 		private float[] at;
-		private long newestNanos;
-		private long beforeNanos;
-		private float[] newest;
-		private boolean told;
-		private int tag;
 
 		void set(@NonNull Snapshot from) {
 			end = from.end;
 			down = from.down;
 			at = from.at;
-			newest = from.newest;
-			newestNanos = from.newestNanos;
-			beforeNanos = from.beforeNanos;
-			told = from.told;
-			tag = from.tag;
 		}
 	}
 
@@ -78,13 +68,7 @@ final class Readings {
 	// The same when skip() was called last.
 	private final boolean[] skippedDown;
 	private final float[] skippedAt;
-	private final float[] newest;
 	private long newestNanos;
-	private long beforeNanos;
-	private boolean told;
-	// Whether skip() was called since.
-	private boolean broken;
-	private int newestTag;
 	private boolean stays;
 
 	Readings(int stride, boolean touches) {
@@ -99,7 +83,6 @@ final class Readings {
 		at = new float[down.length * stride];
 		skippedDown = new boolean[down.length];
 		skippedAt = new float[at.length];
-		newest = new float[stride];
 	}
 
 	void setMissing() {
@@ -170,7 +153,6 @@ final class Readings {
 		others = 0;
 		System.arraycopy(down, 0, skippedDown, 0, down.length);
 		System.arraycopy(at, 0, skippedAt, 0, at.length);
-		broken = true;
 		++epoch;
 	}
 
@@ -200,45 +182,17 @@ final class Readings {
 		order[size] = end++;
 		tags[size] = tag;
 		++size;
-		beforeNanos = told && !broken ? newestNanos : nanos;
-		broken = false;
-		System.arraycopy(values, (size - 1) * stride, newest, 0, stride);
 		newestNanos = nanos;
-		newestTag = tag;
-		told = true;
 	}
 
 	synchronized void snapshot(@NonNull Snapshot into) {
 		into.end = end;
-		if (into.newest == null || into.newest.length != stride) {
-			into.newest = new float[stride];
+		if (into.down == null) {
 			into.down = new boolean[down.length];
 			into.at = new float[at.length];
 		}
 		System.arraycopy(down, 0, into.down, 0, down.length);
 		System.arraycopy(at, 0, into.at, 0, at.length);
-		System.arraycopy(newest, 0, into.newest, 0, stride);
-		into.newestNanos = newestNanos;
-		into.beforeNanos = beforeNanos;
-		into.told = told;
-		into.tag = newestTag;
-	}
-
-	// The newest reading of a plain vec4: it stays, and is all 0 before the
-	// first. a and b are the two values in x and y, scaled by sx and sy.
-	synchronized void newest(@NonNull Reader reader,
-			@NonNull Snapshot snapshot, int a, int b, float sx, float sy) {
-		reader.rows = rows(reader.rows, 1);
-		reader.count = missing ? -1 : snapshot.told ? 1 : 0;
-		float[] row = reader.rows;
-		if (!snapshot.told) {
-			Arrays.fill(row, 0);
-			return;
-		}
-		row[0] = snapshot.newest[a] * sx;
-		row[1] = snapshot.newest[b] * sy;
-		row[2] = touches ? snapshot.tag : snapshot.newest[2];
-		row[3] = (snapshot.newestNanos - snapshot.beforeNanos) / 1e9f;
 	}
 
 	// The readings since reader was given some, up to snapshot and at most
@@ -250,7 +204,8 @@ final class Readings {
 		boolean knew = !begins && reader.of == this;
 		boolean goesOn = knew && reader.epoch == epoch;
 		int room = Math.min(most, MOST + OTHERS);
-		reader.rows = rows(reader.rows, room);
+		// And one for the row that says the end.
+		reader.rows = rows(reader.rows, room + 1);
 		int until = size;
 		while (until > 0 && order[until - 1] >= snapshot.end) {
 			--until;
@@ -318,7 +273,7 @@ final class Readings {
 			reader.rows[to + 1] = values[at * stride + b] * sy;
 			reader.rows[to + 2] = touches ? tags[at] : values[at * stride + 2];
 			reader.rows[to + 3] = previous == NONE ? 0
-					: (times[at] - previous) / 1e9f;
+					: Math.max(0, times[at] - previous) / 1e9f;
 			previous = times[at];
 		}
 		reader.count = missing ? -1 : count;

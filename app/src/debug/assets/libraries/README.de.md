@@ -9,7 +9,7 @@
 - [noise](noise/) Zufallszahlen und weiches Rauschen, für Wolken und Körnung.
 - [pack](pack/) Eine Zahl in zwei Farbkanälen, viel feiner als in einem.
 - [sdf](sdf/) Kreise, Kästen und andere Formen zeichnen und verbinden.
-- [sense](sense/) Wie das Handy liegt, attitude(), und wo oben ist, gravity().
+- [sense](sense/) Wie das Handy liegt, attitude(), und wo oben ist, senseGravity().
 - [spectrum](spectrum/) Wie laut jeder Ton ist und wann der Takt schlägt (Mikrofon).
 - [text](text/) Wörter aus einer Textdatei ins Bild schreiben.
 - [touch](touch/) Bis zu zehn Finger, mit Tempo, Tippen und Wischen.

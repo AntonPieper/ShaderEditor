@@ -4,7 +4,7 @@
 //   uniform int screenTurn;
 //   vec3 angles = anglesOf(turnOf(attitude(), screenTurn)); // azimuth, pitch, roll
 // So north stays north when the screen turns; with 0 it goes by the phone.
-// dipOf(gravity(), magnetic) is the inclination.
+// dipOf(senseGravity(), magnetic) is the inclination.
 //
 // MIT licence. Runs in GLSL ES 1.00 and 3.00.
 #ifndef LIB_SENSE_TURN_GLSL

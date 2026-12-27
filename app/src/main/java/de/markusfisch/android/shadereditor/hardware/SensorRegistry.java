@@ -33,10 +33,10 @@ public interface SensorRegistry {
 	record Found(int type, int period, boolean wakes) {
 	}
 
-	// The sensor of the type Android, or the device's maker, names so, or
-	// null where there is none, or none that is read this way.
+	// The sensor of a word of ListWords.SENSORS, or null where the device
+	// has none, or none that is read this way.
 	@Nullable
-	default Found find(@NonNull String type) {
+	default Found find(@NonNull String word) {
 		return null;
 	}
 
@@ -95,8 +95,9 @@ public interface SensorRegistry {
 
 			@Nullable
 			@Override
-			public Found find(@NonNull String type) {
-				if (sensorManager == null) {
+			public Found find(@NonNull String word) {
+				String type = type(word);
+				if (sensorManager == null || type == null) {
 					return null;
 				}
 				for (var sensor : sensorManager.getSensorList(Sensor.TYPE_ALL)) {
@@ -111,6 +112,20 @@ public interface SensorRegistry {
 							wakes);
 				}
 				return null;
+			}
+
+			// Android's name for the sensor of a word.
+			private static String type(String word) {
+				return switch (word) {
+					case "rawAccelerometer" ->
+							Sensor.STRING_TYPE_ACCELEROMETER;
+					case "rawGyroscope" -> Sensor.STRING_TYPE_GYROSCOPE;
+					case "rawMagnetic" -> Sensor.STRING_TYPE_MAGNETIC_FIELD;
+					case "rawLight" -> Sensor.STRING_TYPE_LIGHT;
+					case "rawPressure" -> Sensor.STRING_TYPE_PRESSURE;
+					case "rawProximity" -> Sensor.STRING_TYPE_PROXIMITY;
+					default -> null;
+				};
 			}
 
 			@Override
