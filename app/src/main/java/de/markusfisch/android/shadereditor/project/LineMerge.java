@@ -19,7 +19,71 @@ final class LineMerge {
 	private static final int MOST_CHANGES = 4_000;
 
 	// Lines start to end of the base are now from to to of the other text.
-	private record Hunk(int start, int end, int from, int to) {
+	record Hunk(int start, int end, int from, int to) {
+	}
+
+	/**
+	 * What both changed otherwise: lines start to end of the base are lines
+	 * from to to of ours and in to out of theirs.
+	 */
+	record Clash(int start, int end, int from, int to, int in,
+			int out) {
+	}
+
+	/** The clashes of three texts by their lines, or null: too much. */
+	static List<Clash> clashes(List<String> base, List<String> ours,
+			List<String> theirs) {
+		Map<String, Integer> ids = new HashMap<>();
+		int[] b = ids(base, ids);
+		List<Hunk> a = hunks(b, ids(ours, ids));
+		List<Hunk> c = hunks(b, ids(theirs, ids));
+		if (a == null || c == null) {
+			return null;
+		}
+		List<Clash> found = new ArrayList<>();
+		for (int i = 0, j = 0; i < a.size() && j < c.size(); ) {
+			int start = Math.min(a.get(i).start, c.get(j).start);
+			int end = start;
+			int i0 = i;
+			int j0 = j;
+			while (true) {
+				if (i < a.size() && a.get(i).start <= end) {
+					end = Math.max(end, a.get(i++).end);
+				} else if (j < c.size() && c.get(j).start <= end) {
+					end = Math.max(end, c.get(j++).end);
+				} else {
+					break;
+				}
+			}
+			if (i == i0 || j == j0) {
+				continue;
+			}
+			int from = a.get(i0).from - (a.get(i0).start - start);
+			int to = a.get(i - 1).to + (end - a.get(i - 1).end);
+			int in = c.get(j0).from - (c.get(j0).start - start);
+			int out = c.get(j - 1).to + (end - c.get(j - 1).end);
+			// What both wrote alike at its ends is no clash.
+			while (from < to && in < out &&
+					ours.get(from).equals(theirs.get(in))) {
+				++from;
+				++in;
+			}
+			while (from < to && in < out &&
+					ours.get(to - 1).equals(theirs.get(out - 1))) {
+				--to;
+				--out;
+			}
+			if (from < to || in < out) {
+				found.add(new Clash(start, end, from, to, in, out));
+			}
+		}
+		return found;
+	}
+
+	/** How other differs from base, word by word or line by line. */
+	static List<Hunk> hunks(List<String> base, List<String> other) {
+		Map<String, Integer> ids = new HashMap<>();
+		return hunks(ids(base, ids), ids(other, ids));
 	}
 
 	private LineMerge() {
@@ -30,10 +94,15 @@ final class LineMerge {
 		if (!isText(base) || !isText(ours) || !isText(theirs)) {
 			return null;
 		}
+		String joined = joined(lines(base), lines(ours), lines(theirs));
+		return joined == null ? null
+				: joined.getBytes(StandardCharsets.ISO_8859_1);
+	}
+
+	/** The one text with the changes of both, or null: a clash. */
+	static String joined(List<String> was, List<String> mine,
+			List<String> its) {
 		Map<String, Integer> ids = new HashMap<>();
-		List<String> was = lines(base);
-		List<String> mine = lines(ours);
-		List<String> its = lines(theirs);
 		int[] b = ids(was, ids);
 		List<Hunk> a = hunks(b, ids(mine, ids));
 		List<Hunk> c = hunks(b, ids(its, ids));
@@ -73,7 +142,7 @@ final class LineMerge {
 			done = end;
 		}
 		append(merged, was, done, was.size());
-		return merged.toString().getBytes(StandardCharsets.ISO_8859_1);
+		return merged.toString();
 	}
 
 	/**

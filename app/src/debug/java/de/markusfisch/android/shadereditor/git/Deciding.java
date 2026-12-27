@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.ConflictWords;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
@@ -88,16 +89,17 @@ final class Deciding {
 	private boolean undoes;
 	// The files of wordsOf, once read, and what they say of each block.
 	@Nullable
-	private Words words;
+	private ConflictWords words;
 	private List<Object> wordsOf = List.of();
 	// Those of the file shown, or null: what reckons for another stops.
 	@Nullable
 	private volatile List<Object> wanted;
-	private final Map<Words.Sides, Words.Reckoned> known = new HashMap<>();
+	private final Map<ConflictWords.Sides, ConflictWords.Reckoned> known =
+			new HashMap<>();
 	private boolean reckons;
 	// Of each conflict of read: its lines, and what is known of them.
-	private final List<Words.Sides> sides = new ArrayList<>();
-	private Words.Reckoned[] reckoned = {};
+	private final List<ConflictWords.Sides> sides = new ArrayList<>();
+	private ConflictWords.Reckoned[] reckoned = {};
 	// Whether the third button says Combine.
 	private boolean combines;
 	private DecidingBar bar;
@@ -359,7 +361,7 @@ final class Deciding {
 			for (int i = 0; i < conflicts.count(); ++i) {
 				sides.add(sides(text, conflicts.get(i)));
 			}
-			reckoned = new Words.Reckoned[sides.size()];
+			reckoned = new ConflictWords.Reckoned[sides.size()];
 			reckon();
 		}
 		int at = conflicts.at(caretLine());
@@ -440,8 +442,8 @@ final class Deciding {
 		}
 	}
 
-	private static Words.Sides sides(Text text, Conflicts.Conflict c) {
-		return new Words.Sides(
+	private static ConflictWords.Sides sides(Text text, Conflicts.Conflict c) {
+		return new ConflictWords.Sides(
 				Conflicts.side(text, c.start() + 1, c.base()),
 				Conflicts.side(text, c.middle() + 1, c.end()));
 	}
@@ -449,7 +451,7 @@ final class Deciding {
 	// What is known of the conflicts, and the rest asked for, off the main
 	// thread; what comes back is shown, and asks for what was typed since.
 	private void reckon() {
-		List<Words.Sides> missing = new ArrayList<>();
+		List<ConflictWords.Sides> missing = new ArrayList<>();
 		for (int i = 0; i < reckoned.length; ++i) {
 			reckoned[i] = behindBom(i, known.get(sides.get(i)));
 			if (reckoned[i] == null) {
@@ -462,17 +464,18 @@ final class Deciding {
 		reckons = true;
 		known.keySet().retainAll(new HashSet<>(sides));
 		List<Object> of = wordsOf;
-		Words files = words;
+		ConflictWords files = words;
 		Merge.Conflict file = listed();
 		File folder = new File(git.library, repository);
 		reckoner.execute(() -> {
-			Words found = files;
-			Map<Words.Sides, Words.Reckoned> results = new HashMap<>();
+			ConflictWords found = files;
+			Map<ConflictWords.Sides, ConflictWords.Reckoned> results =
+					new HashMap<>();
 			try {
 				if (found == null) {
 					found = Merge.words(folder, file);
 				}
-				for (Words.Sides block : missing) {
+				for (ConflictWords.Sides block : missing) {
 					if (!of.equals(wanted)) {
 						break;
 					}
@@ -480,17 +483,17 @@ final class Deciding {
 				}
 			} catch (Repo.Failure | RuntimeException | OutOfMemoryError e) {
 				// Then nothing is said of them, and Both stays.
-				for (Words.Sides block : missing) {
-					results.put(block, Words.Reckoned.NONE);
+				for (ConflictWords.Sides block : missing) {
+					results.put(block, ConflictWords.Reckoned.NONE);
 				}
 			}
-			Words read = found;
+			ConflictWords read = found;
 			activity.runOnUiThread(() -> reckoned(of, read, results));
 		});
 	}
 
-	private void reckoned(List<Object> of, @Nullable Words files,
-			Map<Words.Sides, Words.Reckoned> results) {
+	private void reckoned(List<Object> of, @Nullable ConflictWords files,
+			Map<ConflictWords.Sides, ConflictWords.Reckoned> results) {
 		reckons = false;
 		if (DrawerGit.screen != git) {
 			return;
@@ -509,12 +512,13 @@ final class Deciding {
 	// A side is reckoned without the byte order mark that the text has before
 	// its first line, where the file had one.
 	@Nullable
-	private Words.Reckoned behindBom(int at, @Nullable Words.Reckoned of) {
+	private ConflictWords.Reckoned behindBom(int at,
+			@Nullable ConflictWords.Reckoned of) {
 		if (of == null) {
 			return null;
 		}
 		Conflicts.Conflict c = conflicts.get(at);
-		return new Words.Reckoned(of.combined(),
+		return new ConflictWords.Reckoned(of.combined(),
 				behindBom(c.start() + 1, of.ours()),
 				behindBom(c.middle() + 1, of.theirs()));
 	}
