@@ -75,6 +75,25 @@ public class FindingTest {
 		assertEquals(List.of(), names(finding, "rain boat"));
 	}
 
+	// The English sentence finds too; the row says the reader's, and marks
+	// nothing the word is not in.
+	@Test
+	public void theEnglishSentenceFindsAndTheReadersIsShown() {
+		Finding finding = explore("Wallpapers/Rain/main.frag");
+		finding.say(root(true, false), Map.of("Wallpapers/Rain",
+				"Regen an Lichtern vorbei"));
+		finding.also(root(true, false), Map.of("Wallpapers/Rain",
+				"Drops run past the lights"));
+
+		assertEquals(List.of("Rain"), names(finding, "regen"));
+		assertEquals(List.of("Rain"), names(finding, "rain drops"));
+		assertEquals("Regen an Lichtern vorbei",
+				rows(finding, "drops").get(0).detail());
+		assertEquals(List.of(), Finding.marks(
+				rows(finding, "drops").get(0).detail(), "drops"));
+		assertEquals(List.of(), names(finding, "drops boat"));
+	}
+
 	// By its own name, by what its folder is called and by that folder's name.
 	@Test
 	public void anExampleIsFoundByWhatItsFolderIsCalled() {
