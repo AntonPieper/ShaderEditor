@@ -468,7 +468,8 @@ public final class LibraryUpdate {
 			} else if (half != null && half.was.equals(of) &&
 					half.source.value().equals(library.value())) {
 				base = half.base;
-				if (merging.to() != null) {
+				if (marked(stored, copy) != null) {
+					// Also where the mark was cut off itself.
 					mend(stored, copy, mine);
 				}
 			} else if (bundled) {
@@ -495,7 +496,7 @@ public final class LibraryUpdate {
 		// No version of a published library has the hashes of the app's.
 		Side take = take(stored, folder, library, manifest, whole,
 				new Folder(from, whole, ProjectStore.UNKNOWN, Set.of()),
-						mine,
+				mine,
 				bundled ? version : 0, base, made, base != null
 						? of + " " + library.value() : unknown ? "" : END, old,
 				was.equals(library.value()), half);

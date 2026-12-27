@@ -821,6 +821,9 @@ public class HalfUpdateTest {
 			LibraryUpdate.Compared again = compare(2);
 			assertEquals(whole, result(again));
 			cut(() -> LibraryUpdate.apply(files(), again.take(), false), 4);
+			// And in the mark, before the file is written a third time.
+			String mark = read(COPY.toString()).get(".updating");
+			write(COPY + "/.updating", mark.substring(0, mark.length() / 2));
 			LibraryUpdate.Applied applied = finish(2);
 			assertEquals(whole, copy().get("glow.glsl"));
 			manifest(1);
