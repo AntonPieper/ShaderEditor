@@ -1,16 +1,7 @@
-package de.markusfisch.android.shadereditor.git;
+package de.markusfisch.android.shadereditor.project;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-
-import org.eclipse.jgit.diff.Edit;
-import org.eclipse.jgit.diff.EditList;
-import org.eclipse.jgit.diff.HistogramDiff;
-import org.eclipse.jgit.diff.Sequence;
-import org.eclipse.jgit.diff.SequenceComparator;
-import org.eclipse.jgit.merge.MergeAlgorithm;
-import org.eclipse.jgit.merge.MergeChunk;
-import org.eclipse.jgit.merge.MergeResult;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -24,48 +15,27 @@ import java.util.List;
  * found by those of its sides. Anything but the main thread: a long line
  * takes a while.
  */
-final class Words {
+public final class ConflictWords {
 	// Of the three blocks together; above it nothing is said.
 	static final int LIMIT = 15_000;
 
+	// Two words of these would give a+==b from a==b and a+=b.
+	private static final String OPERATORS = " <<= >>= ++ -- << >> <= >= == " +
+			"!= += -= *= /= %= &= |= ^= && || ^^ // /* */ ";
+
 	/** The lines of a conflict's two sides. */
-	record Sides(List<String> ours, List<String> theirs) {
+	public record Sides(List<String> ours, List<String> theirs) {
 	}
 
 	/**
 	 * The one text with both changes, or null where there is none; for each
 	 * line of a side its changed words, each as its start and end in it.
 	 */
-	record Reckoned(@Nullable String combined, int[][] ours, int[][] theirs) {
-		static final Reckoned NONE =
+	public record Reckoned(@Nullable String combined, int[][] ours,
+			int[][] theirs) {
+		public static final Reckoned NONE =
 				new Reckoned(null, new int[0][], new int[0][]);
 	}
-
-	private static final class Items extends Sequence {
-		final List<String> items;
-
-		Items(List<String> items) {
-			this.items = items;
-		}
-
-		@Override
-		public int size() {
-			return items.size();
-		}
-	}
-
-	private static final SequenceComparator<Items> SAME =
-			new SequenceComparator<>() {
-				@Override
-				public boolean equals(Items a, int i, Items b, int j) {
-					return a.items.get(i).equals(b.items.get(j));
-				}
-
-				@Override
-				public int hash(Items of, int i) {
-					return of.items.get(i).hashCode();
-				}
-			};
 
 	private record Conflict(List<String> ours, List<String> theirs,
 			List<String> base) {
@@ -77,9 +47,9 @@ final class Words {
 	private final List<String> theirs;
 	private final List<Conflict> conflicts;
 	// Whether the file of both ends without a line break.
-	final boolean cut;
+	public final boolean cut;
 
-	Words(@Nullable String base, @NonNull String ours,
+	public ConflictWords(@Nullable String base, @NonNull String ours,
 			@NonNull String theirs) {
 		this.base = lines(base != null ? base : "");
 		this.ours = lines(ours);
@@ -104,31 +74,33 @@ final class Words {
 		return lines;
 	}
 
-	private static EditList diff(List<String> from, List<String> to) {
-		return new HistogramDiff().diff(SAME, new Items(from), new Items(to));
-	}
-
-	Reckoned reckon(Sides sides) {
+	public Reckoned reckon(Sides sides) {
 		List<String> before = before(sides.ours(), sides.theirs());
 		if (before == null) {
 			return Reckoned.NONE;
 		}
-		Items from = new Items(words(before));
-		Items left = new Items(words(sides.ours()));
-		Items right = new Items(words(sides.theirs()));
+		List<String> from = new ArrayList<>();
+		List<String> left = new ArrayList<>();
+		List<String> right = new ArrayList<>();
 		// Where words repeat, the time grows with the square of their number.
-		if (from.size() + left.size() + right.size() > LIMIT) {
+		if (!words(before, from, LIMIT) ||
+				!words(sides.ours(), left, LIMIT - from.size()) ||
+				!words(sides.theirs(), right,
+						LIMIT - from.size() - left.size())) {
 			return Reckoned.NONE;
 		}
-		EditList ours = new HistogramDiff().diff(SAME, from, left);
-		EditList theirs = new HistogramDiff().diff(SAME, from, right);
+		List<LineMerge.Hunk> ours = LineMerge.hunks(from, left);
+		List<LineMerge.Hunk> theirs = LineMerge.hunks(from, right);
+		// Too much changed to be compared.
+		if (ours == null || theirs == null) {
+			return Reckoned.NONE;
+		}
 		return new Reckoned(mixes(from, ours, theirs)
 				? null
 				: combine(from, left, right),
 				changed(ours, left, from, sides.ours().size()),
 				changed(theirs, right, from, sides.theirs().size()));
 	}
-
 
 	// The lines of base that the sides stand for: those of the conflict of
 	// the files that has them. A side that is in no lines of its file was
@@ -154,54 +126,33 @@ final class Words {
 		return found;
 	}
 
-	// Those of the three files, as Git marks them; what it reckons the lines
-	// before them does not tell, so these are read off the changes.
+	// Cut as git merge-file cuts them. Where JGit cuts a conflict elsewhere,
+	// no lines before it are found, and nothing is said of it.
 	private List<Conflict> conflicts() {
 		List<Conflict> conflicts = new ArrayList<>();
-		EditList one = diff(base, ours);
-		EditList other = diff(base, theirs);
-		MergeChunk first = null;
-		for (MergeChunk chunk : new MergeAlgorithm().merge(SAME,
-				new Items(base), new Items(ours), new Items(theirs))) {
-			switch (chunk.getConflictState()) {
-				case FIRST_CONFLICTING_RANGE -> first = chunk;
-				case NEXT_CONFLICTING_RANGE -> conflicts.add(new Conflict(
-						ours.subList(first.getBegin(), first.getEnd()),
-						theirs.subList(chunk.getBegin(), chunk.getEnd()),
-						base.subList(
-								Math.min(inBase(one, first.getBegin(), false),
-										inBase(other, chunk.getBegin(), false)),
-								Math.max(inBase(one, first.getEnd(), true),
-										inBase(other, chunk.getEnd(), true)))));
-				default -> {
-				}
-			}
+		List<LineMerge.Clash> found = LineMerge.clashes(base, ours, theirs);
+		if (found == null) {
+			return conflicts;
+		}
+		for (LineMerge.Clash clash : found) {
+			conflicts.add(new Conflict(
+					ours.subList(clash.from(), clash.to()),
+					theirs.subList(clash.in(), clash.out()),
+					base.subList(clash.start(), clash.end())));
 		}
 		return conflicts;
 	}
 
-	// The line of base at line of a side; an edit that reaches it is taken
-	// whole, up to its end or from its start.
-	private static int inBase(EditList edits, int line, boolean end) {
-		int shift = 0;
-		for (Edit edit : edits) {
-			if (edit.getBeginB() > line) {
-				break;
-			}
-			if (edit.getEndB() >= line) {
-				return end ? edit.getEndA() : edit.getBeginA();
-			}
-			shift = edit.getEndA() - edit.getEndB();
-		}
-		return line + shift;
-	}
-
-	// The names, numbers, runs of blanks and single other characters, and a
-	// line break behind each line.
-	private static List<String> words(List<String> lines) {
-		List<String> words = new ArrayList<>();
+	// Adds the names, numbers, operators, runs of blanks and single other
+	// characters of lines to words, and a line break behind each line. false
+	// once they are more than most: those of a long file would fill the heap.
+	private static boolean words(List<String> lines, List<String> words,
+			int most) {
 		for (String line : lines) {
 			for (int i = 0, end; i < line.length(); i = end) {
+				if (words.size() >= most) {
+					return false;
+				}
 				int c = line.codePointAt(i);
 				end = i + Character.charCount(c);
 				boolean number = Character.isDigit(c) || c == '.' &&
@@ -220,19 +171,28 @@ final class Words {
 							line.charAt(end) == '\t')) {
 						++end;
 					}
+				} else if (operator(line, i, 3)) {
+					end = i + 3;
+				} else if (operator(line, i, 2)) {
+					end = i + 2;
 				}
 				words.add(line.substring(i, end));
 			}
 			words.add("\n");
 		}
-		return words;
+		return words.size() <= most;
+	}
+
+	private static boolean operator(String line, int start, int length) {
+		return start + length <= line.length() && OPERATORS.contains(
+				" " + line.substring(start, start + length) + " ");
 	}
 
 	// Behind the number that begins at start: its digits and point, its
 	// exponent with the sign, and its suffix.
 	private static int number(String line, int start) {
 		boolean hex = line.regionMatches(true, start, "0x", 0, 2);
-		int end = start + 1;
+		int end = start + Character.charCount(line.codePointAt(start));
 		for (; end < line.length(); ++end) {
 			char c = line.charAt(end);
 			boolean sign = !hex && (c == '+' || c == '-') &&
@@ -247,7 +207,8 @@ final class Words {
 
 	// Whether one side keeps no name and no number of a line that the other
 	// changes: the other's operator would end up in what it wrote instead.
-	private static boolean mixes(Items base, EditList ours, EditList theirs) {
+	private static boolean mixes(List<String> base,
+			List<LineMerge.Hunk> ours, List<LineMerge.Hunk> theirs) {
 		boolean[] one = replaced(ours, base);
 		boolean[] other = replaced(theirs, base);
 		boolean names = false;
@@ -256,7 +217,7 @@ final class Words {
 		boolean changedOne = false;
 		boolean changedOther = false;
 		for (int i = 0; i < base.size(); ++i) {
-			String word = base.items.get(i);
+			String word = base.get(i);
 			changedOne |= one[i];
 			changedOther |= other[i];
 			if (word.equals("\n")) {
@@ -276,14 +237,15 @@ final class Words {
 
 	// The words of base that edits take away, or add something before or
 	// between; whole lines added are of no line.
-	private static boolean[] replaced(EditList edits, Items base) {
+	private static boolean[] replaced(List<LineMerge.Hunk> edits,
+			List<String> base) {
 		boolean[] replaced = new boolean[base.size()];
-		for (Edit edit : edits) {
-			int at = edit.getBeginA();
-			Arrays.fill(replaced, at, edit.getEndA(), true);
-			if (edit.getLengthA() == 0 && at < base.size() &&
-					(at > 0 && !base.items.get(at - 1).equals("\n") ||
-							!base.items.get(at).equals("\n"))) {
+		for (LineMerge.Hunk edit : edits) {
+			int at = edit.start();
+			Arrays.fill(replaced, at, edit.end(), true);
+			if (edit.start() == edit.end() && at < base.size() &&
+					(at > 0 && !base.get(at - 1).equals("\n") ||
+							!base.get(at).equals("\n"))) {
 				replaced[at] = true;
 			}
 		}
@@ -297,37 +259,26 @@ final class Words {
 	}
 
 	@Nullable
-	private static String combine(Items base, Items ours, Items theirs) {
-		MergeResult<Items> merge = new MergeAlgorithm().merge(SAME, base,
-				ours, theirs);
-		if (merge.containsConflicts()) {
-			return null;
-		}
-		StringBuilder text = new StringBuilder();
-		for (MergeChunk chunk : merge) {
-			Items of = merge.getSequences().get(chunk.getSequenceIndex());
-			for (String word : of.items.subList(chunk.getBegin(),
-					chunk.getEnd())) {
-				text.append(word);
-			}
-		}
+	private static String combine(List<String> base, List<String> ours,
+			List<String> theirs) {
+		String text = LineMerge.joined(base, ours, theirs);
 		// Whole lines, as each side is.
-		return text.length() == 0 || text.charAt(text.length() - 1) == '\n'
-				? text.toString()
+		return text == null || text.isEmpty() || text.endsWith("\n")
+				? text
 				: null;
 	}
 
 	// The words of side that are not of base, by line; none where no word
 	// of it is, as all of it is new then.
-	private static int[][] changed(EditList edits, Items side, Items base,
-			int lines) {
+	private static int[][] changed(List<LineMerge.Hunk> edits,
+			List<String> side, List<String> base, int lines) {
 		boolean[] changed = new boolean[side.size()];
-		for (Edit edit : edits) {
-			Arrays.fill(changed, edit.getBeginB(), edit.getEndB(), true);
+		for (LineMerge.Hunk edit : edits) {
+			Arrays.fill(changed, edit.from(), edit.to(), true);
 		}
 		boolean kept = false;
 		for (int i = 0; i < changed.length; ++i) {
-			kept |= !changed[i] && !blank(side.items.get(i));
+			kept |= !changed[i] && !blank(side.get(i));
 		}
 		int[][] marked = new int[lines][];
 		if (!kept) {
@@ -340,7 +291,7 @@ final class Words {
 		int line = 0;
 		int column = 0;
 		for (int i = 0; i < changed.length; ++i) {
-			String word = side.items.get(i);
+			String word = side.get(i);
 			if (word.equals("\n")) {
 				if (!spans.isEmpty()) {
 					marked[line] = new int[spans.size()];
