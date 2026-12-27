@@ -57,6 +57,10 @@ final class BarLine {
 		show();
 	}
 
+	boolean isUnseen() {
+		return unseen;
+	}
+
 	/** Whether a picture runs. */
 	boolean hasRate() {
 		return rate != null;

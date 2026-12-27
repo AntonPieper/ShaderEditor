@@ -448,7 +448,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void setBuilding(boolean building, boolean opened) {
 		line.setBuilding(building);
-		if (building && opened) {
+		if (building && opened && !line.isUnseen()) {
 			statusbar.announceForAccessibility(
 					activity.getText(R.string.tuning_building));
 		}

@@ -17,6 +17,9 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.lifecycle.ViewModelStoreOwner;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -156,11 +159,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	static final long BUILDING_MS = 300;
 	private final Runnable sayBuilding = this::sayBuilding;
 	private boolean building;
-	// The picture of the plan set last, and whether it is a new one whose
-	// build has not been said yet.
-	@Nullable
-	private Object planned;
-	private boolean opened;
+	// Between onResume() and onPause().
+	private boolean resumed;
+	private final Opened opened;
 	// What the engine was given last, or null for a plan or nothing.
 	@Nullable
 	private String shaderSource;
@@ -181,7 +182,17 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private int passCount;
 	private boolean passesLong;
 
-	public ShaderViewManager(@NonNull Activity activity,
+	/** What a turn keeps, so that what was open before it is not opened. */
+	public static final class Opened extends ViewModel {
+		// The picture of the plan set last, and whether it is a new one
+		// whose build was neither said nor ended.
+		@Nullable
+		private Object picture;
+		private boolean untold;
+	}
+
+	public <A extends Activity & ViewModelStoreOwner> ShaderViewManager(
+			@NonNull A activity,
 			@NonNull ShaderView shaderView,
 			@NonNull QualityChip qualitySpinner,
 			@NonNull Listener listener) {
@@ -189,6 +200,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		this.qualitySpinner = qualitySpinner;
 		this.listener = listener;
 		errors = new RestedErrors(mainHandler, listener);
+		opened = new ViewModelProvider(activity).get(Opened.class);
 
 		initQualitySpinner(activity);
 		initShaderView();
@@ -207,6 +219,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// The GL thread follows the screen also while there is no picture,
 	// so that one shown later draws.
 	public void onPause() {
+		resumed = false;
 		if (visible) {
 			if (leaving != null) {
 				leaving.run();
@@ -228,6 +241,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void onResume() {
 		// The engine loads the shader again when it resumes.
 		settledRequest = -1;
+		resumed = true;
 		if (visible) {
 			listener.onShaderLoading(shaderSource);
 			shaderView.onResume();
@@ -477,23 +491,23 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// Counts from the newest request; once said, it stays until it ends.
 	private void awaitBuild() {
 		mainHandler.removeCallbacks(sayBuilding);
-		if (!building || opened) {
+		if (!building || opened.untold) {
 			mainHandler.postDelayed(sayBuilding, BUILDING_MS);
 		}
 	}
 
 	private void sayBuilding() {
-		if (showsPicture() && shaderView.getEngine().requested() > 0 &&
+		if (resumed && showsPicture() &&
+				shaderView.getEngine().requested() > 0 &&
 				!hasShaderSettled()) {
 			building = true;
-			listener.onBuilding(true, opened);
-			opened = false;
+			listener.onBuilding(true, opened.untold);
+			opened.untold = false;
 		}
 	}
 
 	private void endBuild() {
 		mainHandler.removeCallbacks(sayBuilding);
-		opened = false;
 		if (building) {
 			building = false;
 			listener.onBuilding(false, false);
@@ -501,10 +515,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	private void tellPlan(@Nullable Object picture) {
-		if (picture != null && !picture.equals(planned)) {
-			opened = true;
+		// None stays the one before: a turn waits for its file, and typing
+		// may leave nothing to run for a while.
+		if (picture != null && !picture.equals(opened.picture)) {
+			opened.picture = picture;
+			opened.untold = true;
 		}
-		planned = picture;
 		SoundListener told = soundListener;
 		if (told != null) {
 			told.onPlan(picture);
@@ -554,6 +570,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderSource = null;
 		tellPlan(null);
 		showPicture(false);
+		opened.untold = false;
 		endBuild();
 		listener.onLastPicture(false);
 		errors.forget();
@@ -894,6 +911,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				mainHandler.post(() -> {
 					settledRequest = request;
 					if (hasShaderSettled()) {
+						opened.untold = false;
 						endBuild();
 						listener.onShaderSettled(drew);
 					}

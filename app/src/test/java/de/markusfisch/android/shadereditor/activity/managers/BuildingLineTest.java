@@ -154,11 +154,14 @@ public class BuildingLineTest {
 	public void aTurnKeepsSayingIt() {
 		open("two.frag");
 		after(300);
+		assertEquals(1, announced());
 		screen.recreate();
 		round();
 		Screens.awaitFirstFile(screen);
 		after(300);
 		assertLine(building());
+		// It was opened before the turn, and said then.
+		assertEquals(0, announced());
 		settled(true);
 		assertNotEquals(building(), line());
 	}
@@ -179,6 +182,46 @@ public class BuildingLineTest {
 		assertEquals(0, announced());
 		settled(true);
 		assertNotEquals(building(), line());
+	}
+
+	@Test
+	public void whatIsTypedAfterNothingRanIsNotSpoken() {
+		ShaderViewManager picture = ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager");
+		picture.showNothing();
+		int before = engine().requested();
+		var code = (CodeView) screen.get().findViewById(R.id.code_view);
+		code.onCreateInputConnection(new EditorInfo())
+				.commitText("float a;\n", 1);
+		Screens.untilOnClock("the typed text runs",
+				() -> engine().requested() != before);
+		after(300);
+		assertLine(building());
+		assertEquals(0, announced());
+	}
+
+	@Test
+	public void aPictureNobodySeesIsNotSpokenOf() {
+		ReflectionHelpers.callInstanceMethod(frame(), "pictureCovered",
+				ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		open("two.frag");
+		after(300);
+		assertNotEquals(building(), line());
+		assertEquals(0, announced());
+	}
+
+	@Test
+	public void whatOpensBehindAnotherAppIsSaidOnTheReturn() {
+		screen.pause();
+		open("two.frag");
+		after(2000);
+		assertNotEquals(building(), line());
+		assertEquals(0, announced());
+		screen.resume();
+		round();
+		after(300);
+		assertLine(building());
+		assertEquals(1, announced());
 	}
 
 	private String building() {
