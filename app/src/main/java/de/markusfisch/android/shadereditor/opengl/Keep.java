@@ -74,8 +74,13 @@ public final class Keep {
 		default void setThumb(@NonNull byte[] picture) throws IOException {
 		}
 
+		default boolean hasThumb() throws IOException {
+			return true;
+		}
+
 		@Nullable
-		default byte[] thumb(int id) throws IOException {
+		default byte[] thumb(@NonNull Map<String, KeptStore.Value> values)
+				throws IOException {
 			return null;
 		}
 
@@ -615,6 +620,10 @@ public final class Keep {
 			}
 			held.keySet().retainAll(values.values());
 			looked(changed);
+			// A picture of what was there before shows the wrong one.
+			if (changed && !write) {
+				shot = null;
+			}
 			running = names;
 			unwritten |= changed;
 			changing = unwritten;
@@ -740,7 +749,7 @@ public final class Keep {
 			for (var picture : storage.earlier()) {
 				var one = new Earlier(picture.id(), picture.when(),
 						picture.stood(), picture.left(),
-						storage.thumb(picture.id()));
+						storage.thumb(picture.values()));
 				earlier.add(picture.left() ? 0 : earlier.size(), one);
 			}
 			return new Way(present, walk, earlier, turn);
@@ -993,6 +1002,15 @@ public final class Keep {
 		writeLeft();
 		Map<String, KeptStore.Value> all;
 		Map<KeptStore.Value, byte[]> bytes;
+		boolean stored;
+		synchronized (this) {
+			stored = !unwritten && values != null;
+		}
+		if (stored) {
+			// What is stored may have none yet, as after going back to the
+			// last seconds.
+			pictureStored();
+		}
 		synchronized (this) {
 			if (!unwritten || values == null) {
 				drop();
@@ -1029,16 +1047,8 @@ public final class Keep {
 		} catch (IOException e) {
 			failed = true;
 		}
-		if (written != null && shot != null && !all.isEmpty()) {
-			try {
-				byte[] picture = shot.encode();
-				if (picture != null) {
-					storage.setThumb(picture);
-				}
-				shot = null;
-			} catch (IOException | OutOfMemoryError e) {
-				// That one shows its time alone.
-			}
+		if (written != null && !all.isEmpty()) {
+			takePicture();
 		}
 		synchronized (this) {
 			if (written == null) {
@@ -1060,6 +1070,33 @@ public final class Keep {
 			set(Said.of(Said.Kind.KEEP_NOT_WRITTEN));
 		} else if (written != null) {
 			takeBack(Said.Kind.KEEP_NOT_WRITTEN);
+		}
+	}
+
+	private void pictureStored() {
+		try {
+			if (shot != null && !storage.hasThumb()) {
+				takePicture();
+			}
+		} catch (IOException e) {
+			// As below.
+		}
+	}
+
+	// The picture of the screen at the last look that writes, for what the
+	// storage holds now.
+	private void takePicture() {
+		if (shot == null) {
+			return;
+		}
+		try {
+			byte[] picture = shot.encode();
+			if (picture != null) {
+				storage.setThumb(picture);
+			}
+			shot = null;
+		} catch (IOException | OutOfMemoryError e) {
+			// That one shows its time alone.
 		}
 	}
 
