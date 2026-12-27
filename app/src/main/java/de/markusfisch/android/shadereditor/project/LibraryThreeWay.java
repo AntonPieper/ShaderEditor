@@ -32,7 +32,8 @@ final class LibraryThreeWay {
 
 	/**
 	 * What an update that was cut off had for a file: the hashes of what it
-	 * was to write, of so many bytes, and of what was there before.
+	 * was to write, of so many bytes when plain, and of what was there
+	 * before.
 	 */
 	record Made(String result, int length, String before) {
 		/**
@@ -40,7 +41,7 @@ final class LibraryThreeWay {
 		 * writes a file as a whole.
 		 */
 		boolean isPart(byte[] is, String hash) {
-			return is.length < length && !hash.equals(result) &&
+			return LineMerge.plain(is).length < length && !hash.equals(result) &&
 					!hash.equals(before);
 		}
 	}

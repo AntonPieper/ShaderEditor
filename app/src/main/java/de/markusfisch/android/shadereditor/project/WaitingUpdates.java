@@ -63,8 +63,8 @@ public final class WaitingUpdates implements FileTexts.Kept {
 					!hasEnd(after, text);
 		}
 
-		// From its last two lines with a word on: any text may end in a
-		// brace, and one line, as "#endif", is soon typed again.
+		// From its last three lines with a word on: any text may end in a
+		// brace, and "return x;" with an "#endif" is soon typed again.
 		private static boolean hasEnd(byte[] of, byte[] is) {
 			if (of == null) {
 				return false;
@@ -73,7 +73,7 @@ public final class WaitingUpdates implements FileTexts.Kept {
 			byte[] whole = LineMerge.plain(of);
 			byte[] text = LineMerge.plain(is);
 			int at = whole.length;
-			for (int lines = 0; lines < 2; ++lines) {
+			for (int lines = 0; lines < 3; ++lines) {
 				while (at > 0 && !Character.isLetterOrDigit(whole[at - 1])) {
 					--at;
 				}

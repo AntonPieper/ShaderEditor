@@ -1167,7 +1167,7 @@ public class HalfUpdateTest {
 		// Whole, with a change of it, nothing is missing.
 		for (String text : new String[]{whole + "typed\n",
 				"typed\n" + whole, LONG + "typed\n",
-				whole.replace("l1\n", "")}) {
+				whole.replace("b of2\n", "")}) {
 			write(COPY + "/glow.glsl", text);
 			assertFalse(text, isCut("glow.glsl"));
 		}
@@ -1185,13 +1185,33 @@ public class HalfUpdateTest {
 	public void theLastLineTypedAgainIsNotTheEnd() throws Exception {
 		onPickedFolder();
 		decide(2, new TreeSet<>());
-		write(COPY + "/glow.glsl", LONG + "}\n\n#endif\n");
+		write(COPY + "/glow.glsl", LONG + "return x;\n}\n\n#endif\n");
 		LibraryUpdate.Compared compared = compare(2);
 		String whole = result(compared);
 		cut(() -> LibraryUpdate.apply(files(), compared.take(), false), 41);
-		write(COPY + "/glow.glsl", whole.substring(0, 41) +
-				"typed\n}\n\n#endif\n");
-		assertTrue(isCut("glow.glsl"));
+		for (String typed : new String[]{"#endif\n",
+				"return x;\n}\n\n#endif\n"}) {
+			write(COPY + "/glow.glsl", whole.substring(0, 41) + typed);
+			assertTrue(isCut("glow.glsl"));
+		}
+	}
+
+	// Shorter by them alone, it is no part of what was written.
+	@Test
+	public void aFileSavedWithOtherLineEndsKeepsItsChanges()
+			throws Exception {
+		String base = "calm\nc1\nc2\nc3\nc4\n";
+		write(site, "1/glow/calm.glsl", base);
+		write(site, "2/glow/calm.glsl", base.replace("calm", "calm of2")
+				.replace("\n", "\r\n"));
+		write(COPY + "/calm.glsl", base + "my last\n");
+		decide(2, new TreeSet<>());
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		write(COPY + "/calm.glsl", copy().get("calm.glsl")
+				.replace("\r", "").replace("c3", "c3 y"));
+		assertEquals(Set.of(), compare(2).take().lost());
+		finish(2);
+		assertTrue(copy().get("calm.glsl").contains("my last"));
 	}
 
 	// The editor saves without the line ends a file had.

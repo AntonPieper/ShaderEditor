@@ -885,7 +885,8 @@ public final class LibraryUpdate {
 					}
 					noted.append("\n").append(LibraryThreeWay.hash(
 							file.getKey(), file.getValue())).append(" ")
-							.append(file.getValue().length).append(" ")
+							.append(LineMerge.plain(file.getValue())
+									.length).append(" ")
 							.append(before).append(" ").append(file.getKey());
 				}
 				noted.append("\n").append(END);
