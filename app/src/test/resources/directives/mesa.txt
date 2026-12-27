@@ -272,7 +272,7 @@ inactive 4
 off 0 0 0
 on 105 1
 end
-case examples/Touch_&_tilt/Compass/main.frag#1 451ab93096c51f24
+case examples/Touch_&_tilt/Compass/main.frag#1 987865ef2db3edec
 clean
 active 0-2,6-37,40,42-56,58-86,88-137,139-143
 inactive 4,38
@@ -377,7 +377,7 @@ inactive 4
 off 0 0 0
 on 105 1
 end
-case examples/Touch_&_tilt/Tilt/main.frag#1 25da26fa5c4dbd51
+case examples/Touch_&_tilt/Tilt/main.frag#1 d0a17b599eb8eff7
 clean
 active 0-2,6-25,28,30-44,46-80,82-98
 inactive 4,26

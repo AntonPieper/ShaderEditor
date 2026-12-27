@@ -342,9 +342,8 @@ public record HostDirective(
 	private static final Map<String, String> OLD_WORDS = Map.of(
 			"touches", ListWords.TOUCHES, "microphone", MICROPHONE,
 			"playback", PLAYBACK, "sound", SOUND);
-	// A type of Android, as sensors were named before.
-	private static final Pattern SENSOR = Pattern.compile(
-			"[A-Za-z]\\w*(\\.\\w+)+");
+	// How sensors were named before, by the type Android gives them.
+	private static final String ANDROID_SENSOR = "android.sensor.";
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
 	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 	private static final Pattern SIZE = Pattern.compile(
@@ -531,8 +530,7 @@ public record HostDirective(
 						: "uniform highp sampler2D " + now);
 				return;
 			} else if (ListWords.SENSORS.contains(written) ||
-					SENSOR.matcher(written).matches()) {
-				// Also an old line that names the type Android gives it.
+					written.startsWith(ANDROID_SENSOR)) {
 				error(Said.Kind.SENSOR_LINE, written,
 						String.join(", ", ListWords.SENSORS));
 				return;

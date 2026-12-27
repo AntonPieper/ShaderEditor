@@ -156,8 +156,6 @@ final class ProjectLinks implements FileLinks {
 	private final List<OpenProject.Renamed> renames = new ArrayList<>();
 	@NonNull
 	private final Context context;
-	// Listed once, when a line first asks.
-	@Nullable
 	@NonNull
 	private final ProjectHolds holds;
 	@NonNull

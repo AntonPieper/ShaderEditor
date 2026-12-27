@@ -77,7 +77,7 @@ case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52 73164dce0de0cf71 a
 rename agrees
 case examples/Touch_&_tilt/Compass/main.frag#0 311b9963ed025566 90d508ebf9a3a8d7 agrees
 rename agrees
-case examples/Touch_&_tilt/Compass/main.frag#1 451ab93096c51f24 979373474a59bde4 agrees
+case examples/Touch_&_tilt/Compass/main.frag#1 987865ef2db3edec d11bdad05c9597a1 agrees
 rename agrees
 case examples/Touch_&_tilt/Harp/main.frag#0 e6bd3f3c8cf62778 9c15841485c1dcca agrees
 rename agrees
@@ -107,7 +107,7 @@ case examples/Touch_&_tilt/Spectrogram/main.frag#5 7edb208a2c39fb76 bcac6c292fbd
 rename agrees
 case examples/Touch_&_tilt/Tilt/main.frag#0 311b9963ed025566 90d508ebf9a3a8d7 agrees
 rename agrees
-case examples/Touch_&_tilt/Tilt/main.frag#1 25da26fa5c4dbd51 a91cc4feb57a1514 agrees
+case examples/Touch_&_tilt/Tilt/main.frag#1 d0a17b599eb8eff7 fad9c51737a2ceae agrees
 rename agrees
 case examples/Touch_&_tilt/Trails/main.frag#0 4867a02bb1fad194 7679b039814affb3 agrees
 rename agrees

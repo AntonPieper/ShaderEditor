@@ -73,29 +73,77 @@ public class ListNamesTest {
 		assertEquals(List.of(), read(own));
 	}
 
+	// A released shader may have them; GL says whether it reads them
+	// (UnmetNamesTest).
 	@Test
-	public void anotherTypeIsSaidAtItsLine() {
-		assertEquals(List.of("main.frag:2 rawLight is the engine's: write " +
-				"it as uniform vec4 rawLight[32]"), said(prepare("main.frag",
-				shader("precision mediump float;",
-						"uniform float rawLight;"))));
-		assertEquals(List.of("main.frag:1 rawMicrophone is the engine's: " +
-				"write it as uniform highp sampler2D rawMicrophone"),
-				said(prepare("main.frag", shader(
-						"uniform samplerCube rawMicrophone;"))));
-		// What a condition keeps out is not judged.
-		assertEquals(List.of(), said(prepare("main.frag", shader("#ifdef X",
-				"uniform float rawLight;", "#endif"))));
+	public void anotherTypeIsNoError() {
+		for (String type : new String[]{"float ", "int ", "vec4 ", "vec3 ",
+				"sampler2D "}) {
+			for (String name : ListWords.LISTS) {
+				var own = prepare("main.frag", shader("uniform " + type +
+						name + ";"));
+				assertEquals(List.of(), said(own));
+				assertEquals(List.of(), asked(own));
+			}
+		}
+		for (String declared : new String[]{"float N", "vec4 N[4]",
+				"samplerCube N", "sampler2D N[2]"}) {
+			for (String name : ListWords.SAMPLES) {
+				var own = prepare("main.frag", shader("uniform " +
+						declared.replace("N", name) + ";"));
+				assertEquals(List.of(), said(own));
+				assertEquals(List.of(), read(own));
+			}
+		}
+	}
+
+	@Test
+	public void onlyAUniformAsks() {
+		var own = prepare("main.frag", shader("// uniform vec4 rawLight[2];",
+				"struct S { vec4 rawLight[2]; };",
+				"uniform S s;", "vec4 rawTouches[2];",
+				"float f(vec4 rawGyroscope[2]) { return 1.0; }",
+				"uniform vec4 myrawLight[2], rawLights[2];"));
+		assertEquals(List.of(), said(own));
+		assertEquals(List.of(), asked(own));
+	}
+
+	@Test
+	public void everyWayToDeclareAsks() {
+		var many = prepare("main.frag", shader("#define N 8",
+				"uniform highp vec4 a, rawTouches[1], rawLight [ N ],",
+				"	rawPressure[33];",
+				"uniform vec4[5] rawMagnetic;",
+				"uniform highp sampler2D b, rawMicrophone;"));
+		assertEquals(List.of("rawTouches[1]", "rawLight[-1]",
+				"rawPressure[33]", "rawMagnetic[5]"), asked(many));
+		assertEquals(List.of("rawMicrophone rawMicrophone"), read(many));
+		assertEquals(3, many.plan().programs().get(0).asks().get(2).line());
 	}
 
 	@Test
 	public void twoSizesOfOneListAreSaidAtTheSecond() {
-		var two = prepare("main.frag", shader("#include \"a.glsl\"",
-				"uniform vec4 rawTouches[16];"),
-				"a.glsl", "uniform vec4 rawTouches[32];\n");
-		assertEquals(List.of("main.frag:2 rawTouches[16] here and " +
-				"rawTouches[32] at a.glsl:1: one shader has one rawTouches, " +
-				"remove one of them"), said(two));
+		for (String first : new String[]{"uniform vec4 rawTouches[32];\n",
+				"uniform vec4\nrawTouches[32];\n"}) {
+			var two = prepare("main.frag", shader("#include \"a.glsl\"",
+					"uniform vec4 rawTouches[16];"), "a.glsl", first);
+			int line = first.split("\n").length;
+			assertEquals(List.of("main.frag:2 rawTouches[16] here and " +
+					"rawTouches[32] at a.glsl:" + line + ": one shader has " +
+					"one rawTouches, remove one of them"), said(two));
+		}
+		// A macro may be the same number: the driver knows.
+		assertEquals(List.of(), said(prepare("main.frag", shader(
+				"#define N 16", "uniform vec4 rawTouches[16];",
+				"uniform vec4 rawTouches[N];"))));
+	}
+
+	@Test
+	public void aFileWithoutItsQuotesIsNoSensor() {
+		var said = said(prepare("main.frag", shader(
+				"#pragma se input noise.png", "uniform sampler2D noise;")));
+		assertEquals(1, said.size());
+		assertTrue(said.get(0), !said.get(0).contains("sensor"));
 	}
 
 	@Test

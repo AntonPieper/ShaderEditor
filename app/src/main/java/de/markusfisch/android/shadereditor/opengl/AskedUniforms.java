@@ -37,6 +37,10 @@ final class AskedUniforms {
 			var slot = reflected.get(name);
 			boolean list = slot != null && slot.name().endsWith("[0]") &&
 					GlslType.VEC4.accepts(slot.type());
+			if (slot != null && !list && ListWords.LISTS.contains(name) &&
+					!isInput(inputs, name) && !has(table, name)) {
+				table.add(UniformDef.unmet(name, GlslType.VEC4, 32));
+			}
 			if (done.contains(name) ||
 					!list && !reflected.containsKey(ask.count())) {
 				continue;
@@ -47,10 +51,28 @@ final class AskedUniforms {
 					: list ? slot.size() : Readings.MOST;
 			add(table, ask, most, list);
 		}
+		for (var word : ListWords.SAMPLES) {
+			var slot = reflected.get(word);
+			if (slot != null && !isInput(inputs, word) &&
+					!(GlslType.SAMPLER_2D.accepts(slot.type()) &&
+							slot.size() == 1)) {
+				table.add(UniformDef.unmet(word, GlslType.SAMPLER_2D, 0));
+			}
+		}
 		// Where nothing is added, the builtins themselves: by that a sound
 		// knows it may be made ahead.
 		return table.equals(UniformTable.BUILTINS)
 				? UniformTable.BUILTINS : table;
+	}
+
+	private static boolean isInput(@NonNull List<RenderPlan.Input> inputs,
+			@NonNull String name) {
+		for (var input : inputs) {
+			if (input.uniform().equals(name)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static void addCounts(@NonNull List<UniformDef> table,

@@ -62,8 +62,8 @@ public final class BundledVersions {
 			Map.entry("sense", new String[]{
 					MIT + "e0d340bdc4193ef4 9b3915d7d12cc69e " +
 					"61aca5a9eda4519a",
-					MIT + "c6e46cace5bb9f41 9b3915d7d12cc69e " +
-					"61aca5a9eda4519a"}),
+					MIT + "c6e46cace5bb9f41 59deafd08a2a7e6b " +
+					"cf9c56274e069a02"}),
 			Map.entry("touch", new String[]{
 					MIT + "58e47edcfbffbaed 954509516e3a2cc4",
 					MIT + "84d15c42289d5ddd 954509516e3a2cc4"}),

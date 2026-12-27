@@ -1568,7 +1568,6 @@
 	<string name="said_no_sensor">No sensor %1$s here: %2$s is -1</string>
 	<string name="said_list_sizes">%1$s[%2$s] here and %1$s[%3$s] at %4$s:%5$s: one shader has one %1$s, remove one of them</string>
 	<string name="said_old_word">%1$s is %2$s now: write %3$s; a line is only for an option, #pragma se input %2$s</string>
-	<string name="said_engine_name">%1$s is the engine\'s: write it as %2$s</string>
 	<string name="said_samples_line">%1$s needs no line: write uniform highp sampler2D %1$s; a line with filter= or wrap= stays</string>
 	<string name="said_sensor_line">#pragma se input %1$s is gone, a sensor needs no line: write uniform vec4 rawGyroscope[32]; with the name of one of %2$s</string>
 	<string name="said_touches_line">The touches need no line: write uniform vec4 rawTouches[32]; a line with axes= stays</string>

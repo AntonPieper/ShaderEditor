@@ -1645,7 +1645,6 @@
 	<string name="said_no_sensor">Тут немає датчика %1$s: %2$s дорівнює -1</string>
 	<string name="said_list_sizes">%1$s[%2$s] тут і %1$s[%3$s] у %4$s:%5$s: у шейдера один %1$s, приберіть один з них</string>
 	<string name="said_old_word">%1$s тепер називається %2$s: напишіть %3$s; рядок потрібен лише для параметра, #pragma se input %2$s</string>
-	<string name="said_engine_name">%1$s належить застосунку: напишіть %2$s</string>
 	<string name="said_samples_line">%1$s рядок не потрібен: напишіть uniform highp sampler2D %1$s; рядок з filter= або wrap= лишається</string>
 	<string name="said_sensor_line">#pragma se input %1$s більше немає, датчику рядок не потрібен: напишіть uniform vec4 rawGyroscope[32]; з одним з імен %2$s</string>
 	<string name="said_touches_line">Дотикам рядок не потрібен: напишіть uniform vec4 rawTouches[32]; рядок з axes= лишається</string>

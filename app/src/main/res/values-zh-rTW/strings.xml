@@ -1515,7 +1515,6 @@
 	<string name="said_no_sensor">這裡沒有感測器 %1$s：%2$s 為 -1</string>
 	<string name="said_list_sizes">此處是 %1$s[%2$s]，%4$s:%5$s 處是 %1$s[%3$s]：一個著色器只有一個 %1$s，請刪掉其中一個</string>
 	<string name="said_old_word">%1$s 現在叫 %2$s：請寫 %3$s; 只有帶選項時才需要一行 #pragma se input %2$s</string>
-	<string name="said_engine_name">%1$s 是應用程式的名稱：請寫成 %2$s</string>
 	<string name="said_samples_line">%1$s 不需要這一行：寫 uniform highp sampler2D %1$s; 即可；帶 filter= 或 wrap= 的行保留</string>
 	<string name="said_sensor_line">#pragma se input %1$s 已取消，感測器不需要這一行：寫 uniform vec4 rawGyroscope[32]; 名稱為 %2$s 之一</string>
 	<string name="said_touches_line">觸控不需要這一行：寫 uniform vec4 rawTouches[32]; 即可；帶 axes= 的行保留</string>

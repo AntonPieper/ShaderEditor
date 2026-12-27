@@ -503,7 +503,6 @@ public record Said(Kind kind, List<Object> values) {
 				"%1$s; a line with filter= or wrap= stays"),
 		OLD_WORD("%1$s is %2$s now: write %3$s; a line is only for an " +
 				"option, #pragma se input %2$s"),
-		ENGINE_NAME("%1$s is the engine's: write it as %2$s"),
 		LIST_SIZES("%1$s[%2$s] here and %1$s[%3$s] at %4$s:%5$s: one shader " +
 				"has one %1$s, remove one of them"),
 		ONE_ROW("%1$s= does not apply to the %2$s, whose samples are one " +

@@ -126,4 +126,11 @@ public class ValueLookTest extends StateFixture {
 		assertEquals(ValueFacts.Status.NONE,
 				ask("fingers", list, "fingers[0].x").status());
 	}
+
+	@Test
+	public void aCountThatOnlyTheProbeReadsGivesNoValue() {
+		assertEquals(ValueFacts.Status.NONE, ask("cameraBackCount",
+				"uniform int cameraBackCount;", "float(cameraBackCount)")
+				.status());
+	}
 }

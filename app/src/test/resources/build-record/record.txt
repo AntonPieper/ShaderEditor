@@ -20,14 +20,14 @@ examples/Touch & tilt/Back camera/main.frag 567b6a64709556ba
 examples/Touch & tilt/Battery/main.frag d86df75f49b7aef5
 examples/Touch & tilt/Bloom/main.frag aa9a5e55c8eb4b03
 examples/Touch & tilt/Clock/main.frag f33226eea8e09e6b
-examples/Touch & tilt/Compass/main.frag 2fcbaa4531d5760a
+examples/Touch & tilt/Compass/main.frag 1abb5a623f595621
 examples/Touch & tilt/Harp/main.frag fc20dcf2de4e95c7
 examples/Touch & tilt/Meters/main.frag 5aac7d7416ac3a31
 examples/Touch & tilt/Mirror/main.frag 8e3f5b5a4976d828
 examples/Touch & tilt/Notifications/main.frag 2a9dd36c067b7064
 examples/Touch & tilt/Sound/main.frag 57e4228d8f7e974e
 examples/Touch & tilt/Spectrogram/main.frag ce35e1f0097715f6
-examples/Touch & tilt/Tilt/main.frag fe8fe12bd33e230c
+examples/Touch & tilt/Tilt/main.frag afaf747777106210
 examples/Touch & tilt/Trails/main.frag 775b052cab5ba6d0
 examples/Touch & tilt/Tunnel/main.frag acc89baeb6f49b6c
 examples/Touch & tilt/Zen garden/main.frag b79f61e0de14cb3a

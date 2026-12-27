@@ -70,13 +70,16 @@ public record HostDirectives(
 			"samplerExternalOES", TextureKind.EXTERNAL);
 	// What GLSL reads as whitespace besides the space and line ends.
 	private static final String WHITESPACE = "\t\u000b\f\r";
-	// A uniform that says by its name what it reads, without a line, with
-	// its type and what stands behind the name.
-	private static final Pattern NAMED = Pattern.compile(
+	// A declaration of uniforms: its type, an array's size at the type, and
+	// the names.
+	private static final Pattern UNIFORMS = Pattern.compile(
 			"(?<![\\w.])uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?(\\w+)" +
-					"\\s+(" + String.join("|", ListWords.LISTS) + "|" +
-					String.join("|", ListWords.SAMPLES) +
-					")\\b\\s*(?:\\[\\s*([^\\]]*?)\\s*\\])?");
+					"\\s*(\\[[^\\]]*\\])?\\s*([^;{}]*);");
+	// Those among them that say what they read, without a line.
+	private static final Pattern NAMED = Pattern.compile("\\b(" +
+			String.join("|", ListWords.LISTS) + "|" +
+			String.join("|", ListWords.SAMPLES) +
+			")\\b\\s*(\\[[^\\]]*\\])?\\s*(?=,|$)");
 	private static final Pattern ASKING = Pattern.compile(
 			"\\s*uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?vec4\\s+" +
 					"(\\w+)\\s*(\\[[^\\]]*\\])?\\s*;");
@@ -233,65 +236,61 @@ public record HostDirectives(
 				code.append(directive != null || here.at().isGenerated()
 						? "" : here.code()).append('\n');
 			}
-			Map<String, Integer> first = new HashMap<>();
-			Matcher uniform = NAMED.matcher(code);
+			// Where a list is declared first, by its line and its rows.
+			Map<String, int[]> first = new HashMap<>();
+			Matcher uniform = UNIFORMS.matcher(code);
 			while (uniform.find()) {
-				int i = Collections.binarySearch(starts, uniform.start());
-				i = i < 0 ? -i - 2 : i;
-				SourceLocation at = source.get(i).at();
-				String type = uniform.group(1);
-				String name = uniform.group(2);
-				boolean list = ListWords.LISTS.contains(name);
-				boolean fits = list
-						? type.equals("vec4") && uniform.group(3) != null
-						: type.equals("sampler2D") && uniform.group(3) == null;
-				if (isInput(name)) {
-					// A line says what it reads.
-					continue;
-				} else if (!fits) {
-					if (depths.get(i) <= 0) {
-						error(at, Said.Kind.ENGINE_NAME, name, list
-								? "uniform vec4 " + name + "[32]"
-								: "uniform highp sampler2D " + name);
-					}
-					continue;
-				} else if (!list) {
-					samples(name, at);
-					continue;
-				}
-				int rows = rows("[" + uniform.group(3) + "]");
-				Integer before = first.get(name);
-				if (before == null) {
-					first.put(name, i);
-				} else if (depths.get(i) <= 0 && depths.get(before) <= 0) {
-					sizes(name, before, i, rows);
-				}
-				int at0 = 0;
-				while (at0 < asks.size() &&
-						!asks.get(at0).uniform().equals(name)) {
-					++at0;
-				}
-				if (at0 == asks.size()) {
-					asks.add(new HostDirective.Ask(at.file(), at.line(), name,
-							0, 1, name, rows));
-				} else if (asks.get(at0).rows() != rows) {
-					var was = asks.get(at0);
-					asks.set(at0, new HostDirective.Ask(was.file(), was.line(),
-							was.what(), was.a(), was.b(), name, -1));
+				Matcher names = NAMED.matcher(uniform.group(3));
+				while (names.find()) {
+					int i = Collections.binarySearch(starts,
+							uniform.start(3) + names.start());
+					named(uniform.group(1), names.group(1),
+							names.group(2) != null ? names.group(2)
+									: uniform.group(2),
+							i < 0 ? -i - 2 : i, depths, first);
 				}
 			}
 		}
 
-		// Two declarations of one list that no condition keeps apart.
-		private void sizes(String name, int first, int second, int rows) {
-			Matcher before = Pattern.compile("\\b" + name +
-					"\\s*\\[\\s*([^\\]]*?)\\s*\\]")
-					.matcher(source.get(first).code());
-			if (before.find() && rows("[" + before.group(1) + "]") != rows) {
-				SourceLocation at = source.get(first).at();
-				error(source.get(second).at(), Said.Kind.LIST_SIZES, name,
-						rows, rows("[" + before.group(1) + "]"), at.file(),
-						at.line());
+		// One of another type is no list and no samples: that it reads zero
+		// is a warning once GL says it is read, as for every builtin.
+		private void named(String type, String name, String brackets,
+				int i, List<Integer> depths, Map<String, int[]> first) {
+			SourceLocation at = source.get(i).at();
+			if (isInput(name)) {
+				// A line says what it reads.
+				return;
+			} else if (ListWords.SAMPLES.contains(name)) {
+				if (type.equals("sampler2D") && brackets == null) {
+					samples(name, at);
+				}
+				return;
+			} else if (!type.equals("vec4") || brackets == null) {
+				return;
+			}
+			int rows = rows(brackets);
+			int[] before = first.get(name);
+			if (before == null) {
+				first.put(name, new int[]{i, rows});
+			} else if (depths.get(i) <= 0 && depths.get(before[0]) <= 0 &&
+					rows > 0 && before[1] > 0 && rows != before[1]) {
+				// No condition keeps them apart.
+				SourceLocation other = source.get(before[0]).at();
+				error(at, Said.Kind.LIST_SIZES, name, rows, before[1],
+						other.file(), other.line());
+			}
+			int same = 0;
+			while (same < asks.size() &&
+					!asks.get(same).uniform().equals(name)) {
+				++same;
+			}
+			if (same == asks.size()) {
+				asks.add(new HostDirective.Ask(at.file(), at.line(), name,
+						0, 1, name, rows));
+			} else if (asks.get(same).rows() != rows) {
+				var was = asks.get(same);
+				asks.set(same, new HostDirective.Ask(was.file(), was.line(),
+						was.what(), was.a(), was.b(), name, -1));
 			}
 		}
 

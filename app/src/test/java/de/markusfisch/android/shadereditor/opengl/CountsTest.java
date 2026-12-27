@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertEquals;
 
@@ -18,6 +19,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import java.util.ArrayList;
 import java.util.concurrent.Semaphore;
 
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
@@ -148,6 +150,32 @@ public class CountsTest {
 		microphone.hear(1);
 		frame(100);
 		assertEquals(256, count("samplesCount"));
+	}
+
+	// The driver dropped it from the pass, so the pass was told none.
+	@Test
+	public void aCountThatOnlyAProbeReadsGivesNoValue() {
+		device.droppedUniform = "rawMicrophoneCount";
+		device.captured = new float[]{2f, 0f, 0f, 0f,
+				Float.intBitsToFloat(256 + 1)};
+		engine.setPlan(prepare("main.frag", lines("#version 300 es",
+						"precision highp float;", "out vec4 color;",
+						"void main() { color = vec4(1.0); }"),
+				"main.vert", lines("#version 300 es",
+						"#pragma se draw points vertices=1 copies=1 blend=mix",
+						"uniform highp sampler2D rawMicrophone;",
+						"uniform int rawMicrophoneCount;", "void main() {",
+						"	float a = float(rawMicrophoneCount);",
+						"	gl_Position = texelFetch(rawMicrophone, " +
+								"ivec2(0), 0);", "}")),
+				1f, "main.frag", null);
+		frame(100);
+		var told = new ArrayList<ValueFacts>();
+		engine.askValue(new ValueAsk(path("main.vert"), 5, "	float ",
+				"a"), told::add);
+		frame(100);
+		assertEquals(1, told.size());
+		assertEquals(ValueFacts.Status.NONE, told.get(0).status());
 	}
 
 	private void play() {
