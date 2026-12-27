@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
-import android.text.Layout;
 import android.text.SpannableStringBuilder;
 import android.text.StaticLayout;
 import android.text.TextPaint;
@@ -147,7 +146,7 @@ public class FileNameView extends AppCompatTextView {
 			float room = width -
 					getCompoundPaddingLeft() - getCompoundPaddingRight() - 1;
 			NameCut.Fits fits = wraps
-					? text -> lines(text, (int) room) <= getMaxLines()
+					? text -> lines(text, (int) room + 1) <= getMaxLines()
 					: text -> getPaint().measureText(text) <= room;
 			if (twoLines) {
 				float wanted = fitting(whole, room);
@@ -174,10 +173,14 @@ public class FileNameView extends AppCompatTextView {
 		super.onMeasure(widthSpec, heightSpec);
 	}
 
-	@SuppressWarnings("deprecation")
+	// Broken as the view breaks it: else a name taken to fit may need one
+	// line more, and the view cuts its end off.
 	private int lines(String text, int room) {
-		return new StaticLayout(text, getPaint(), Math.max(1, room),
-				Layout.Alignment.ALIGN_NORMAL, 1, 0, false).getLineCount();
+		return StaticLayout.Builder.obtain(text, 0, text.length(), getPaint(),
+						Math.max(1, room))
+				.setBreakStrategy(getBreakStrategy())
+				.setHyphenationFrequency(getHyphenationFrequency())
+				.build().getLineCount();
 	}
 
 	// The largest size, down to three quarters, at which a name without a
