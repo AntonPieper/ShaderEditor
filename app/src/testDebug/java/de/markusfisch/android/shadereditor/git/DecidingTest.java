@@ -16,7 +16,6 @@ import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.TextView;
 
@@ -622,11 +621,8 @@ public class DecidingTest {
 		// What the focus says next: an announcement would be dropped for it.
 		assertEquals("Kept: Yours. 1 more conflict. Next conflict",
 				said(R.id.merge_bar_next));
-		// Heard once: gone with the focus, or with the next step.
-		view(R.id.merge_bar_next).sendAccessibilityEvent(
-				AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
-		assertNull(view(R.id.merge_bar_next).getContentDescription());
 		press(R.id.merge_bar_next);
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
 		press(R.id.merge_bar_both);
 		assertEquals("Kept: Both. No conflicts left. Next file",
 				said(R.id.merge_bar_next));

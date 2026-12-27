@@ -1,12 +1,19 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
+import android.content.Context;
+import android.view.Menu;
 import android.view.View;
+import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.widget.PopupMenu;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -162,6 +169,43 @@ public class FileMergeTest {
 		Screens.until("it goes on", () -> !done.isEmpty());
 		assertEquals(Arrays.asList("on"), done);
 		assertTrue(project.unsaved().isEmpty());
+	}
+
+	// Android tells that the focus left in one way up to some version, and in
+	// another since.
+	@Test
+	@Config(sdk = {23, 35})
+	public void whatWasKeptIsGoneOnceTheFocusOfAScreenReaderLeaves() {
+		AccessibilityManager manager = (AccessibilityManager) screen.get()
+				.getSystemService(Context.ACCESSIBILITY_SERVICE);
+		shadowOf(manager).setEnabled(true);
+		shadowOf(manager).setTouchExplorationEnabled(true);
+		show(marked("a\n", "b\n") + "x\n" + marked("c\n", "d\n"));
+		focus(R.id.merge_bar_yours);
+		view(R.id.merge_bar_yours).performClick();
+		Screens.until("the focus goes on", () ->
+				view(R.id.merge_bar_next).isAccessibilityFocused());
+		assertEquals("Kept: Yours. 1 more conflict. Next conflict",
+				view(R.id.merge_bar_next).getContentDescription());
+		focus(R.id.merge_bar_more);
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
+
+		Menu menu = new PopupMenu(screen.get(), code()).getMenu();
+		deciding.fill(menu);
+		focus(R.id.merge_bar_undo);
+		menu.performIdentifierAction(menu.getItem(0).getItemId(), 0);
+		focus(R.id.merge_bar_more);
+		assertEquals("Kept: Yours. No conflicts left. More options",
+				view(R.id.merge_bar_more).getContentDescription());
+		focus(R.id.merge_bar_next);
+		assertEquals("More options",
+				view(R.id.merge_bar_more).getContentDescription());
+	}
+
+	// As a screen reader moves its own.
+	private void focus(int id) {
+		assertTrue(view(id).performAccessibilityAction(
+				AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
 	}
 
 	@Test

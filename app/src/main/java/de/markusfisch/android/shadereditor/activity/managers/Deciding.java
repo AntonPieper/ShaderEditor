@@ -311,18 +311,22 @@ public final class Deciding {
 			code.bringCaretIntoView();
 		});
 		on(R.id.merge_bar_more, this::showMenu);
-		// What a button was made to say is heard once.
+		// What a button was made to say is heard once. That the focus left
+		// comes only this way on all versions: newer ones skip
+		// sendAccessibilityEvent.
 		for (int id : new int[]{R.id.merge_bar_next, R.id.merge_bar_more}) {
 			bar.findViewById(id).setAccessibilityDelegate(
 					new View.AccessibilityDelegate() {
 						@Override
-						public void sendAccessibilityEvent(@NonNull View host,
-								int type) {
-							if (host == saying && type == AccessibilityEvent
+						public void sendAccessibilityEventUnchecked(
+								@NonNull View host,
+								@NonNull AccessibilityEvent event) {
+							if (host == saying && event.getEventType() ==
+									AccessibilityEvent
 									.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED) {
 								unsay();
 							}
-							super.sendAccessibilityEvent(host, type);
+							super.sendAccessibilityEventUnchecked(host, event);
 						}
 					});
 		}
