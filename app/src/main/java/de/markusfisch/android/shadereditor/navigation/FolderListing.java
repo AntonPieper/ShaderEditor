@@ -212,8 +212,9 @@ public final class FolderListing {
 		}
 		if (main != null && main.indexOf('/') >= 0) {
 			// As a manifest's "passes/main.frag", named by its path.
-			rows.add(0, withDetail(fileRow(facts, facts.main(), main,
-					Row.Kind.TEXT), words.mainShader()));
+			Row row = withDetail(fileRow(facts, facts.main(), main,
+					Row.Kind.TEXT), words.mainShader());
+			rows.add(0, marked(List.of(row), facts).get(0));
 		}
 		return rows;
 	}

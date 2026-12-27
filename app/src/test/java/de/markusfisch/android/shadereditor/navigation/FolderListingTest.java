@@ -364,8 +364,14 @@ public class FolderListingTest {
 
 	private static FolderListing.Facts facts(Level level, Reading reading,
 			Set<String> unsaved, Set<String> outside, Set<String> gone) {
+		return facts(level, reading, unsaved, outside, gone, null);
+	}
+
+	private static FolderListing.Facts facts(Level level, Reading reading,
+			Set<String> unsaved, Set<String> outside, Set<String> gone,
+			String main) {
 		return new FolderListing.Facts(level, reading,
-				Map.of(), null, null, null, List.of(), List.of(), null,
+				Map.of(), null, null, main, List.of(), List.of(), null,
 				(key, name) -> true, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of(), List.of(), null);
 	}
 
@@ -395,6 +401,17 @@ public class FolderListingTest {
 			assertEquals("Main shader", rows.get(0).detail());
 			assertEquals("passes", rows.get(1).name());
 		}
+	}
+
+	// Its row above the folder it lies in says what its row in there says.
+	@Test
+	public void aNestedEntryHasItsMarks() {
+		Level level = ROOT.enter("fx");
+		List<Row> rows = FolderListing.sections(facts(level,
+				Reading.started().listed(entries()),
+				Set.of("fx/passes/main.frag"), Set.of(), Set.of(),
+				"fx/passes/main.frag"), Wording.AT_ZERO).get(0).rows();
+		assertEquals(Set.of(Row.Mark.UNSAVED), rows.get(0).marks());
 	}
 
 	private static List<Listing.Section> sections(Level level,
