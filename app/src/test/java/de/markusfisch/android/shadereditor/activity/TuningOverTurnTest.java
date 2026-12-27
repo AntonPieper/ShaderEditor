@@ -47,17 +47,21 @@ public class TuningOverTurnTest {
 		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
+		tune(TEXT);
+		assertEquals("0.5", value());
+	}
+
+	private void tune(String text) throws Exception {
 		CodeView code = KeysStepAsideTest.shownCode(screen.get());
 		InputConnection keyboard = code.onCreateInputConnection(
 				new EditorInfo());
 		keyboard.setSelection(0, code.getDocument().text().length());
-		keyboard.commitText(TEXT, 1);
-		int at = TEXT.indexOf("0.5") + 1;
+		keyboard.commitText(text, 1);
+		int at = text.indexOf("0.5") + 1;
 		keyboard.setSelection(at, at);
 		idle();
 		ReflectionHelpers.callInstanceMethod(library(), "tune");
 		idle();
-		assertEquals("0.5", value());
 	}
 
 	@Test
@@ -101,7 +105,7 @@ public class TuningOverTurnTest {
 		assertEquals(TEXT, document.text().toString());
 	}
 
-	// Written in another length, with a sign, in parentheses.
+	// Written in another length, with a sign.
 	@Test
 	public void aNegativeValueIsFoundAgain() {
 		((TextView) bar().findViewById(R.id.tuning_value)).setText("-0.25");
@@ -110,6 +114,58 @@ public class TuningOverTurnTest {
 		turn();
 		assertEquals(View.VISIBLE, bar().getVisibility());
 		assertEquals("-0.25", value());
+	}
+
+	// After a minus it is written in parentheses.
+	@Test
+	public void aValueInParenthesesIsFoundAgain() throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		String text = TEXT.replace("0.5", "1.0 - 0.5");
+		tune(text);
+		((TextView) bar().findViewById(R.id.tuning_value)).setText("-0.25");
+		turn();
+		assertEquals(text.replace("0.5", "(-0.25)"),
+				code().getDocument().text().toString());
+		assertEquals(View.VISIBLE, bar().getVisibility());
+		assertEquals("-0.25", value());
+		turn();
+		assertEquals("-0.25", value());
+	}
+
+	// Both change their length; one only looked at writes nothing.
+	@Test
+	public void theNumbersBeforeItOnItsLineMoveIt() {
+		((TextView) bar().findViewById(R.id.tuning_value)).setText("0.12345");
+		ReflectionHelpers.callInstanceMethod(bar(), "step",
+				ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		((TextView) bar().findViewById(R.id.tuning_value)).setText("-7.25");
+		turn();
+		assertEquals("-7.25", value());
+		turn();
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		idle();
+		assertEquals(true, ReflectionHelpers.callInstanceMethod(
+				ReflectionHelpers.getField(screen.get(), "editorFragment"),
+				"isCodeVisible"));
+		var document = code().getDocument();
+		assertEquals(TEXT.replace("0.5, 0.0", "0.12345, -7.25"),
+				document.text().toString());
+		document.undo();
+		document.undo();
+		assertEquals(TEXT, document.text().toString());
+	}
+
+	// The first screen goes before its bar stood again.
+	@Test
+	public void twoTurnsAtOnceKeepTheBarAndTheStepField() {
+		ReflectionHelpers.callInstanceMethod(bar(), "typeStep");
+		idle();
+		field().setText("0.25");
+		screen.recreate();
+		screen.recreate();
+		turn();
+		assertEquals(View.VISIBLE, bar().getVisibility());
+		assertEquals("0.25", field().getText().toString());
 	}
 
 	private void turn() {

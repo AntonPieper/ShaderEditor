@@ -1169,6 +1169,10 @@ public final class ProjectFileManager {
 						document.text().substring(from, end))) {
 			return null;
 		}
+		if (text.startsWith("(")) {
+			// A negative value after a sign (TunedPlace.text).
+			--end;
+		}
 		TunedPlace place = Window.around(document.text(), end - 1,
 				editor::lineState).place(end - 1);
 		return place != null && place.end == end && place.signStart >= from
