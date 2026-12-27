@@ -403,7 +403,7 @@ public class ZipOpeningTest {
 		} finally {
 			late.countDown();
 		}
-		until("the slow one answers", () -> read.getCount() == 0);
+		until("the slow one answers", read);
 		assertEquals("Unpack tide.zip", title());
 		inChooser(R.id.chooser_use).performClick();
 		awaitFolder();

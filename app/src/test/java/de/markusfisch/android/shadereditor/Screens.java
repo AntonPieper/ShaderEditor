@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.ViewGroup;
@@ -29,6 +30,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -123,17 +125,50 @@ public final class Screens extends ExternalResource {
 		until(() -> what, done);
 	}
 
+	/**
+	 * As {@link #until}, for what another thread counts down: a message
+	 * tells the main thread when it has.
+	 */
+	public static void until(String what, CountDownLatch latch) {
+		Handler handler = new Handler(Looper.getMainLooper());
+		Thread waker = new Thread(() -> {
+			try {
+				latch.await();
+				handler.post(() -> {
+				});
+			} catch (InterruptedException e) {
+				// The wait is over.
+			}
+		});
+		waker.start();
+		try {
+			until(what, () -> latch.getCount() == 0);
+		} finally {
+			waker.interrupt();
+		}
+	}
+
 	private static void until(Supplier<String> what, BooleanSupplier done) {
 		ShadowPausedLooper main = (ShadowPausedLooper)
 				Shadows.shadowOf(Looper.getMainLooper());
 		long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(2);
 		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
-			if (left <= 0) {
-				throw new AssertionError("not after two minutes: " +
-						what.get());
-			}
-			main.poll(left);
+			sleep(main, end, what);
+		}
+	}
+
+	// Until a message is there, which is all that wakes the main thread. One
+	// that slept until the end fails, also where what it waits for is there
+	// by now: nothing told it, so the test would only have passed late.
+	private static void sleep(ShadowPausedLooper main, long end,
+			Supplier<String> what) {
+		long left = end - System.nanoTime();
+		if (left > 0) {
+			// Rounded up: woken by the time means past the end.
+			main.poll(TimeUnit.NANOSECONDS.toMillis(left) + 1);
+		}
+		if (System.nanoTime() >= end) {
+			throw new AssertionError("not after two minutes: " + what.get());
 		}
 	}
 
@@ -147,13 +182,11 @@ public final class Screens extends ExternalResource {
 				Shadows.shadowOf(Looper.getMainLooper());
 		long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(2);
 		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
-			if (left <= 0) {
-				throw new AssertionError("not after two minutes: " + what);
-			}
 			Duration next = main.getNextScheduledTaskTime();
 			if (next.isZero()) {
-				main.poll(left);
+				sleep(main, end, () -> what);
+			} else if (System.nanoTime() >= end) {
+				throw new AssertionError("not after two minutes: " + what);
 			} else {
 				main.idleFor(next.minusMillis(SystemClock.uptimeMillis()));
 			}
@@ -169,11 +202,7 @@ public final class Screens extends ExternalResource {
 				Shadows.shadowOf(Looper.getMainLooper());
 		long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(2);
 		while (!done.getAsBoolean()) {
-			long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
-			if (left <= 0) {
-				throw new AssertionError("not after two minutes: " + what);
-			}
-			main.poll(left);
+			sleep(main, end, () -> what);
 			main.runOneTask();
 		}
 	}
