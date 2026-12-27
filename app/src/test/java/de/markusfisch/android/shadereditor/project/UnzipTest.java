@@ -116,6 +116,15 @@ public class UnzipTest {
 		return all;
 	}
 
+	// The provider of the app lets anybody make a folder that is named
+	// like where a ZIP is unpacked.
+	@Test
+	public void onlyItsOwnFolderIsDeleted() {
+		assertTrue(new File(root, ".shadereditor-unpacking-0").mkdir());
+		run(into(unzip(tide(), "x.zip"), own, null));
+		assertTrue(new File(root, ".shadereditor-unpacking-0").isDirectory());
+	}
+
 	@Test
 	public void theOneFolderAroundEverythingIsTheNewFolder() {
 		for (ProjectStore store : new ProjectStore[]{own, granted}) {

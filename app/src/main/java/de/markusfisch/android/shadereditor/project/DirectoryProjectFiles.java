@@ -17,7 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.UUID;
 
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.git.GitFeature;
@@ -36,10 +36,9 @@ import de.markusfisch.android.shadereditor.git.GitFeature;
 public final class DirectoryProjectFiles implements ProjectStore {
 	private static final String TEMP_PREFIX = ".shadereditor-";
 	private static final String TEMP_SUFFIX = ".tmp";
-	// Where a new folder is filled before it appears, each in one of its own:
-	// one that was cancelled may still have to remove its.
+	// Where a new folder is filled before it appears. The name of each is its
+	// own, so that whoever knows it made it, and may delete it.
 	private static final String UNPACKING = ".shadereditor-unpacking-";
-	private static final AtomicInteger UNPACKED = new AtomicInteger();
 	// The names of the temporary files being written now. Every writer is
 	// in this process, as the folders are in the app's own storage, so any
 	// other such file is left by a write cut short.
@@ -270,8 +269,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	 */
 	@Override
 	public NewFolder newFolder(ProjectPath folder) {
-		ProjectPath at = ProjectPath.of(UNPACKING +
-				UNPACKED.getAndIncrement());
+		ProjectPath at = ProjectPath.of(UNPACKING + UUID.randomUUID());
 		return new NewFolder() {
 			private File work;
 
@@ -282,17 +280,6 @@ public final class DirectoryProjectFiles implements ProjectStore {
 					if (find(folder) != null) {
 						throw new StoreProblem(Refusal.EXISTS,
 								Said.Kind.NAME_EXISTS, folder.toString());
-					}
-					// Left by a process that ended, or cancelled: only one
-					// is filled at a time.
-					String[] names = root().list();
-					for (String name : names != null ? names
-							: new String[0]) {
-						if (name.startsWith(UNPACKING) && delete(
-								ProjectPath.of(name)) instanceof
-								Refused refused) {
-							return refused;
-						}
 					}
 					work = new File(root(), at.toString());
 					if (!work.mkdir()) {
@@ -352,7 +339,6 @@ public final class DirectoryProjectFiles implements ProjectStore {
 
 			@Override
 			public Change undo() {
-				// The next one may have removed it.
 				return work.exists() ? delete(at) : new Done(null);
 			}
 		};
