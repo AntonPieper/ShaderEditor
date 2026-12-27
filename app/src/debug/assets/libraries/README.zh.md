@@ -9,7 +9,7 @@
 - [noise](noise/) 随机数和柔和噪声，适合做云和颗粒。
 - [pack](pack/) 用画面的两个通道存一个数，比一个通道精细得多。
 - [sdf](sdf/) 绘制圆、方框等形状，并把它们组合起来。
-- [sense](sense/) 手机的姿态 attitude()，以及哪边朝上 gravity()。
+- [sense](sense/) 手机的姿态 attitude()，以及哪边朝上 senseGravity()。
 - [spectrum](spectrum/) 声音中每个音的响度，以及节拍何时响起（麦克风）。
 - [text](text/) 把文本文件里的文字写到画面上。
 - [touch](touch/) 最多十根手指，含速度、点击和滑动。

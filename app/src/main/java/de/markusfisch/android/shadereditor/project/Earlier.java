@@ -192,7 +192,7 @@ final class Earlier {
 
 	/** What the small picture beside a shot takes. */
 	interface Beside {
-		long of(int id);
+		long of(Map<String, KeptStore.Value> values);
 	}
 
 	private long bytes(Map<String, KeptStore.Value> current, Length length,
@@ -200,7 +200,7 @@ final class Earlier {
 		Set<String> counted = new HashSet<>();
 		long bytes = 0;
 		for (Shot shot : shots) {
-			bytes += beside.of(shot.id);
+			bytes += beside.of(shot.values);
 		}
 		List<Map<String, KeptStore.Value>> all = new ArrayList<>();
 		all.add(current);

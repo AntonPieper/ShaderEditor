@@ -35,10 +35,11 @@ public final class Tags {
 	private static final Map<String, String> READS = new HashMap<>();
 
 	static {
-		reads("touch", "touch touchStart mouse pointerCount pointers");
+		reads("touch", "touch touchStart mouse pointerCount pointers rawTouches");
 		reads("tilt", "gravity linear gyroscope magnetic rotationVector " +
-				"rotationMatrix orientation inclinationMatrix inclination");
-		reads("microphone", "micAmplitude");
+				"rotationMatrix orientation inclinationMatrix inclination " +
+				"rawAccelerometer rawGyroscope rawMagnetic");
+		reads("microphone", "micAmplitude rawMicrophone");
 		reads("camera", "cameraBack cameraFront cameraOrientation " +
 				"cameraAddent");
 		reads("clock", "date daytime");
@@ -278,9 +279,7 @@ public final class Tags {
 					words.add("vertices");
 					break;
 				case "input":
-					if (parts.length > 3 && parts[3].equals("microphone")) {
-						words.add("microphone");
-					} else if (parts.length > 3 && parts[3].equals("self") ||
+					if (parts.length > 3 && parts[3].equals("self") ||
 							line.contains("frame=previous")) {
 						words.add("feedback");
 					}

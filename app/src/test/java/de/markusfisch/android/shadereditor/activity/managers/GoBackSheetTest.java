@@ -90,6 +90,34 @@ public class GoBackSheetTest {
 		assertFalse(ended);
 	}
 
+	// Seconds and neighbours are told apart up to ten minutes, and the header
+	// says of a chosen picture what its tile does.
+	@Test
+	public void eachPlaceSaysItsOwnTime() {
+		var sheet = show(way(600, List.of(
+				earlier(1, 4 * 60_000 + 10_000, 0, false),
+				earlier(2, 30_000, 0, false),
+				earlier(3, 12 * 60_000, 0, false))));
+		Slider knob = sheet.findViewById(R.id.go_back_knob);
+		TextView said = sheet.findViewById(R.id.go_back_shown);
+		ViewGroup row = sheet.findViewById(R.id.go_back_pictures);
+		String[] times = {"4\u00a0min 10\u00a0s ago", "30 s ago",
+				"12\u00a0min ago"};
+		for (int i = 0; i < times.length; ++i) {
+			TextView when = row.getChildAt(i).findViewById(R.id.earlier_when);
+			assertEquals(times[i], when.getText().toString());
+			row.getChildAt(i).performClick();
+			assertEquals(times[i], said.getText().toString());
+		}
+		// A place a second for 3 seconds of the clock each, 250 of them back.
+		knob.setValue(350);
+		assertTrue(said.getText().toString(), said.getText().toString()
+				.matches("12\u00a0min ago"));
+		knob.setValue(500);
+		assertTrue(said.getText().toString(), said.getText().toString()
+				.matches("5\u00a0min \\d+\u00a0s ago"));
+	}
+
 	@Test
 	public void cancelEndsWhatItShowedAndAskedForNothing() {
 		var sheet = show(way(5, List.of(earlier(7, 60_000, 0, true))));

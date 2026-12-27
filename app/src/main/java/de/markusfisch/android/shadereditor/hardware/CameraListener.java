@@ -97,6 +97,10 @@ public class CameraListener {
 	// Guarded by surfaceLock: a frame came, and one is in the texture.
 	private boolean arrived;
 	private boolean pictured;
+	// Guarded by surfaceLock: the time of the picture in the texture, and
+	// whether it is one not told of.
+	private long latched;
+	private boolean fresh;
 	// When the first frame came, and when the camera failed or opened: the
 	// host has something new to draw.
 	private Runnable onPicture = () -> {
@@ -397,12 +401,27 @@ public class CameraListener {
 		return result;
 	}
 
+	// GL thread. Whether update() put another picture into the texture
+	// since this was asked last.
+	public boolean takeFresh() {
+		synchronized (surfaceLock) {
+			boolean result = fresh;
+			fresh = false;
+			return result;
+		}
+	}
+
 	// GL thread. True once the texture has a picture.
 	public boolean update() {
 		synchronized (surfaceLock) {
 			if (surfaceTexture != null) {
 				surfaceTexture.updateTexImage();
 				pictured |= arrived;
+				long at = surfaceTexture.getTimestamp();
+				if (pictured && at != latched) {
+					latched = at;
+					fresh = true;
+				}
 			}
 			return pictured;
 		}

@@ -196,7 +196,8 @@ final class PlanPass {
 		for (var tuning : tunings) {
 			inputs.add(tuning.name);
 		}
-		var table = AskedUniforms.table(compiled.asks(), uniforms);
+		var table = AskedUniforms.table(compiled.asks(), pass.inputs(),
+				uniforms);
 		// Each at its declaration: one the fragment shader lacks in the
 		// vertex shader.
 		var fragment = new ArrayList<GlUniform>();

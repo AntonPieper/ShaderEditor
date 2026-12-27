@@ -977,8 +977,8 @@ public class SoundMakerTest {
 	@Test
 	public void aPictureThatOnlyListensHasNone() {
 		for (String reads : new String[]{"uniform float micAmplitude;",
-				"#pragma se input microphone\nuniform sampler2D heard;",
-				"#pragma se input playback\nuniform sampler2D heard;"}) {
+				"#pragma se input rawMicrophone filter=nearest\nuniform sampler2D heard;",
+				"#pragma se input rawPlayback filter=nearest\nuniform sampler2D heard;"}) {
 			sound.show(new PlanShader(prepare("main.frag",
 					lines(reads, MAIN)), 1f, "fix"), false);
 			assertEquals(false, sound.runs());

@@ -202,7 +202,7 @@ public class LibraryPassTest {
 				.put("main.frag", "#include \"pen.glsl\"\n" +
 						"#include \"pen.glsl\"\n" + MAIN)
 				.put("pen.glsl", "#ifndef PEN\n#define PEN\n" +
-						"#pragma se input touches\n" +
+						"#pragma se input rawTouches axes=x,y\n" +
 						"uniform vec4 pen[8];\n#endif"));
 		assertEquals(List.of(), graph.diagnostics);
 		assertEquals(1, graph.entry.source.asks().size());

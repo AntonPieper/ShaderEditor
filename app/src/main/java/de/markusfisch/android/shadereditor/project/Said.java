@@ -485,8 +485,7 @@ public record Said(Kind kind, List<Object> values) {
 		PATH_UNCLOSED("Path has no closing quote"),
 		UNKNOWN_SOURCE("Unknown source %1$s in #pragma se input, the " +
 				"words are " +
-				"%2$s, %3$s, %4$s, %5$s and %6$s, or a sensor's type such " +
-				"as android.sensor.gyroscope; write a file in quotes, " +
+				"%2$s, %3$s, %4$s, %5$s and %6$s; write a file in quotes, " +
 				"\"%1$s\""),
 		AXES("axes=%1$s: write two of %2$s"),
 		WRITE_AS_VEC4("write it as: uniform vec4 name[32];"),
@@ -495,6 +494,17 @@ public record Said(Kind kind, List<Object> values) {
 		BUILTIN_NAME("%1$s is the name of a built-in uniform, give this one " +
 				"another name"),
 		NO_SENSOR("No sensor %1$s here: %2$s is -1"),
+		TOUCHES_LINE("The touches need no line: write uniform vec4 " +
+				"rawTouches[32]; a line with axes= stays"),
+		SENSOR_LINE("#pragma se input %1$s is gone, a sensor needs no line: " +
+				"write uniform vec4 rawGyroscope[32]; with the name of one " +
+				"of %2$s"),
+		SAMPLES_LINE("%1$s needs no line: write uniform highp sampler2D " +
+				"%1$s; a line with filter= or wrap= stays"),
+		OLD_WORD("%1$s is %2$s now: write %3$s; a line is only for an " +
+				"option, #pragma se input %2$s"),
+		LIST_SIZES("%1$s[%2$s] here and %1$s[%3$s] at %4$s:%5$s: one shader " +
+				"has one %1$s, remove one of them"),
 		ONE_ROW("%1$s= does not apply to the %2$s, whose samples are one " +
 				"row in this frame; remove it"),
 		FILTER_BOTH("filter sets min and mag together, write either " +

@@ -32,6 +32,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.community.PublishedLibrary;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -169,8 +170,8 @@ public final class LibraryDemo extends FrameLayout
 		for (RenderPlan.Pass pass : plan.passes()) {
 			for (RenderPlan.Input input : pass.inputs()) {
 				RenderPlan.Source source = input.source();
-				if ("microphone".equals(source.word()) ||
-						"playback".equals(source.word()) ||
+				if (HostDirective.MICROPHONE.equals(source.word()) ||
+						HostDirective.PLAYBACK.equals(source.word()) ||
 						source.kind() == RenderPlan.Source.Kind.ENGINE &&
 								input.uniform().startsWith("camera")) {
 					return true;
