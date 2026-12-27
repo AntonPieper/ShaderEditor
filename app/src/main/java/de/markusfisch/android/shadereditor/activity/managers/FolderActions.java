@@ -745,6 +745,7 @@ final class FolderActions {
 		String id = key + "/" + path;
 		if (settle != null && id.equals(settles)) {
 			// The second tap of one.
+			settled.run();
 			return;
 		}
 		Reading asked = readToDelete(project, paths);
