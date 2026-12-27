@@ -90,6 +90,7 @@ import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Shot;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -2481,6 +2482,9 @@ public class NavigationDrawer implements ShaderList {
 		}
 		items.add(3, R.string.settings, Menu.NONE, R.string.settings);
 		popup.setOnMenuItemClickListener(item -> {
+			if (item.getItemId() != R.string.nav_reload) {
+				MenuFocus.keep();
+			}
 			if (item.getItemId() == R.string.settings) {
 				close();
 				host.onSettings();
@@ -2494,6 +2498,8 @@ public class NavigationDrawer implements ShaderList {
 			}
 			return true;
 		});
+		Runnable back = MenuFocus.opened(panel.menu());
+		popup.setOnDismissListener(closed -> back.run());
 		popup.show();
 	}
 
@@ -2556,6 +2562,8 @@ public class NavigationDrawer implements ShaderList {
 			browser.refresh();
 			return true;
 		});
+		Runnable back = MenuFocus.opened(anchor);
+		popup.setOnDismissListener(closed -> back.run());
 		browser.stay(popup::show);
 	}
 

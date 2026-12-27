@@ -39,6 +39,7 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.ChoosingFoot;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
@@ -565,6 +566,9 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			case GIT_HUB -> {
 				PopupMenu menu = gitMenu();
 				if (menu != null) {
+					Runnable back = MenuFocus.opened(
+							foot.getChildAt(GIT_HUB));
+					menu.setOnDismissListener(closed -> back.run());
 					menu.show();
 				}
 			}
