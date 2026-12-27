@@ -175,7 +175,7 @@ final class LineGeometry {
 
 	// Where scrollY stays or goes to show it as a jump shows it: where it is
 	// when all of it is between visibleTop and visibleBottom, else with a
-	// third of the space above it.
+	// third of the space above it, or with what a high part leaves of that.
 	int landing(int scrollY, int n, int from, int to, float visibleTop,
 			float visibleBottom) {
 		float bottom = top(n) + to;
@@ -184,7 +184,9 @@ final class LineGeometry {
 				bottom <= scrollY + visibleBottom) {
 			return scrollY;
 		}
-		return Math.round(top - visibleTop - (visibleBottom - visibleTop) / 3f);
+		float space = visibleBottom - visibleTop;
+		return Math.round(top - visibleTop -
+				Math.min(space / 3f, Math.max(0, space - (bottom - top))));
 	}
 
 	// above and below: padding and what covers the view's bottom. The last

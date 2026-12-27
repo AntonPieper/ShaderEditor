@@ -1926,4 +1926,30 @@
 	<string name="go_back_minutes_seconds_ago">%1$d\u00a0хв %2$d\u00a0с тому</string>
 	<string name="go_back_minutes_ago">%1$d\u00a0хв тому</string>
 	<string name="go_back_yesterday">учора %1$s</string>
+	<string name="merge_yours">Ваша</string>
+	<string name="merge_next_conflict">Наступний конфлікт</string>
+	<string name="merge_previous_conflict">Попередній конфлікт</string>
+	<string name="merge_conflict_of">Конфлікт %1$d з %2$d</string>
+	<plurals name="merge_more_conflicts">
+		<item quantity="one">Ще %d конфлікт</item>
+		<item quantity="few">Ще %d конфлікти</item>
+		<item quantity="many">Ще %d конфліктів</item>
+		<item quantity="other">Ще %d конфлікту</item>
+	</plurals>
+	<string name="merge_no_conflicts">Конфліктів більше немає</string>
+	<string name="merge_mark_left">У рядку %d залишилася позначка Git</string>
+	<string name="merge_go_there">Перейти</string>
+	<string name="merge_next_file">Наступний файл</string>
+	<string name="merge_both">Обидві</string>
+	<string name="merge_combine">Поєднати</string>
+	<string name="merge_combined">Поєднано</string>
+	<string name="merge_keep">Залишити: %s</string>
+	<string name="merge_kept">Залишено: %s</string>
+	<string name="merge_band_drawn">на зображенні</string>
+	<string name="merge_band_before">До обох змін</string>
+	<string name="merge_end_of_conflict">Кінець конфлікту</string>
+	<string name="merge_rest">Решта файлу: %s</string>
+	<string name="merge_marks_are_text">Ці позначки — частина тексту</string>
+	<string name="merge_bring_back">Повернути конфлікти файлу</string>
+	<string name="merge_all_files_more">Усі файли…</string>
 </resources>

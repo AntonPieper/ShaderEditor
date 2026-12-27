@@ -606,6 +606,11 @@ public class CodeView extends View {
 	private int[] restored;
 	private long restoredRevision;
 	private Document.Selection restoredSelection;
+	// The lines the last jump showed as one, until somebody selects or types,
+	// and where it put the view for them.
+	@Nullable
+	private Block block;
+	private int blockScroll;
 	// With it, a place is shown as a jump shows it, not just in view.
 	private boolean showWhenLaidOut;
 	// The axis a drag is locked to.
@@ -870,6 +875,7 @@ public class CodeView extends View {
 		gutterLast = -1;
 		wrapAnew(getHeight());
 		if (!again) {
+			block = null;
 			scrollTo(0, 0);
 		}
 		if (isAttachedToWindow()) {
@@ -1582,6 +1588,35 @@ public class CodeView extends View {
 		accessibility.jumped();
 	}
 
+	// As jumped, with all lines from first to last, the caret's among them,
+	// where they fit.
+	public void jumped(int first, int last) {
+		block = new Block(first, last, document.revision(),
+				document.selection());
+		jumped();
+	}
+
+	private record Block(int first, int last, long revision,
+			Document.Selection selection) {
+	}
+
+	private boolean hasBlock() {
+		return block != null && document != null &&
+				block.revision == document.revision() &&
+				block.selection.equals(document.selection());
+	}
+
+	// Where lines wrap no more of it is measured than space has room for.
+	private int blockHeight(float space) {
+		float top = lines.top(block.first);
+		for (int i = block.first; lines.wrapped() != null &&
+				i <= block.last && lines.top(i) - top <= space; ++i) {
+			know(i);
+		}
+		return Math.round(lines.top(block.last) +
+				lines.heightOf(block.last) - top);
+	}
+
 	// A jump is about to move the caret: a service hears its landing only.
 	public void jumping() {
 		accessibility.jumping();
@@ -1691,13 +1726,19 @@ public class CodeView extends View {
 		int found = document.selection().start();
 		int n = document.text().lineOf(found);
 		float textTop = textTop();
-		int scrollY = lines.landing(getScrollY(), n, rowTop(found),
-				rowBottom(found), insets.top - textTop,
-				getHeight() - insets.bottom - textTop);
+		float visibleTop = insets.top - textTop;
+		float visibleBottom = getHeight() - insets.bottom - textTop;
+		int scrollY = hasBlock()
+				? lines.landing(getScrollY(), block.first, 0,
+						blockHeight(visibleBottom - visibleTop),
+						visibleTop, visibleBottom)
+				: lines.landing(getScrollY(), n, rowTop(found),
+						rowBottom(found), visibleTop, visibleBottom);
 		scroller.forceFinished(true);
 		scrollInside(fitsFromTheLineStart(n) ? 0 : getScrollX(), scrollY,
 				false, n);
 		bringCaretIntoView();
+		blockScroll = getScrollY();
 		if (hides(n)) {
 			return;
 		}
@@ -1823,6 +1864,9 @@ public class CodeView extends View {
 		} else if (h < oldh && !isFocused() && !found.isEmpty()) {
 			// The keyboard came up for Find's field after the jump: the
 			// match goes where Find puts one.
+			showFound();
+		} else if (h < oldh && hasBlock() && getScrollY() == blockScroll) {
+			// As the bar that decides a conflict comes with the jump to it.
 			showFound();
 		} else if (caretIntoViewWhenLaidOut &&
 				(oldw == 0 || oldh == 0 || h < oldh)) {

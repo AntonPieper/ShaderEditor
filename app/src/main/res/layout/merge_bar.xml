@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Under the code of a file in conflict: which one the caret is in, the
 	way to the others, and whose lines stay (DecidingBar). -->
-<de.markusfisch.android.shadereditor.git.DecidingBar
+<de.markusfisch.android.shadereditor.widget.DecidingBar
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
-	android:id="@+id/git_bar"
+	android:id="@+id/merge_bar"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:background="?attr/colorSurfaceContainerLow"
@@ -14,14 +14,14 @@
 	android:orientation="vertical">
 
 	<de.markusfisch.android.shadereditor.widget.ButtonRow
-		android:id="@+id/git_bar_line"
+		android:id="@+id/merge_bar_line"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:minHeight="48dp"
 		android:paddingStart="12dp">
 
 		<TextView
-			android:id="@+id/git_bar_state"
+			android:id="@+id/merge_bar_state"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_gravity="start|center_vertical"
@@ -36,7 +36,7 @@
 			android:orientation="horizontal">
 
 			<ImageButton
-				android:id="@+id/git_bar_undo"
+				android:id="@+id/merge_bar_undo"
 				android:layout_width="48dp"
 				android:layout_height="48dp"
 				android:background="?attr/selectableItemBackgroundBorderless"
@@ -45,25 +45,25 @@
 				app:tint="?attr/colorOnSurface" />
 
 			<ImageButton
-				android:id="@+id/git_bar_up"
+				android:id="@+id/merge_bar_up"
 				android:layout_width="48dp"
 				android:layout_height="48dp"
 				android:background="?attr/selectableItemBackgroundBorderless"
-				android:contentDescription="@string/git_previous_conflict"
+				android:contentDescription="@string/merge_previous_conflict"
 				android:src="@drawable/ic_keyboard_arrow_up"
 				app:tint="?attr/colorOnSurface" />
 
 			<ImageButton
-				android:id="@+id/git_bar_down"
+				android:id="@+id/merge_bar_down"
 				android:layout_width="48dp"
 				android:layout_height="48dp"
 				android:background="?attr/selectableItemBackgroundBorderless"
-				android:contentDescription="@string/git_next_conflict"
+				android:contentDescription="@string/merge_next_conflict"
 				android:src="@drawable/ic_keyboard_arrow_down"
 				app:tint="?attr/colorOnSurface" />
 
 			<ImageButton
-				android:id="@+id/git_bar_more"
+				android:id="@+id/merge_bar_more"
 				android:layout_width="48dp"
 				android:layout_height="48dp"
 				android:background="?attr/selectableItemBackgroundBorderless"
@@ -75,7 +75,7 @@
 
 	<!-- Whose lines stay, or the one thing that comes next. -->
 	<LinearLayout
-		android:id="@+id/git_bar_buttons"
+		android:id="@+id/merge_bar_buttons"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:orientation="horizontal"
@@ -83,46 +83,43 @@
 		android:paddingBottom="4dp">
 
 		<Button
-			android:id="@+id/git_bar_phone"
+			android:id="@+id/merge_bar_yours"
 			style="@style/Widget.Material3.Button.Icon"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="4dp"
 			android:paddingHorizontal="12dp"
-			android:text="@string/git_this_phone"
-			android:textColor="@color/git_on_phone_band"
-			app:backgroundTint="@color/git_phone_band"
+			android:textColor="@color/merge_on_yours_band"
+			app:backgroundTint="@color/merge_yours_band"
 			app:cornerRadius="@dimen/se_corner"
-			app:icon="@drawable/ic_git_phone"
 			app:iconGravity="textStart"
-			app:iconTint="@color/git_on_phone_band" />
+			app:iconTint="@color/merge_on_yours_band" />
 
 		<Button
-			android:id="@+id/git_bar_there"
+			android:id="@+id/merge_bar_theirs"
 			style="@style/Widget.Material3.Button.Icon"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="4dp"
 			android:paddingHorizontal="12dp"
-			android:textColor="@color/git_on_there_band"
-			app:backgroundTint="@color/git_there_band"
+			android:textColor="@color/merge_on_theirs_band"
+			app:backgroundTint="@color/merge_theirs_band"
 			app:cornerRadius="@dimen/se_corner"
-			app:icon="@drawable/ic_git_cloud"
 			app:iconGravity="textStart"
-			app:iconTint="@color/git_on_there_band" />
+			app:iconTint="@color/merge_on_theirs_band" />
 
 		<Button
-			android:id="@+id/git_bar_both"
+			android:id="@+id/merge_bar_both"
 			style="@style/Widget.Material3.Button.OutlinedButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="4dp"
 			android:paddingHorizontal="12dp"
-			android:text="@string/git_both"
+			android:text="@string/merge_both"
 			app:cornerRadius="@dimen/se_corner" />
 
 		<Button
-			android:id="@+id/git_bar_next"
+			android:id="@+id/merge_bar_next"
 			style="@style/Widget.Material3.Button"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
@@ -130,4 +127,4 @@
 			android:paddingHorizontal="12dp"
 			app:cornerRadius="@dimen/se_corner" />
 	</LinearLayout>
-</de.markusfisch.android.shadereditor.git.DecidingBar>
+</de.markusfisch.android.shadereditor.widget.DecidingBar>

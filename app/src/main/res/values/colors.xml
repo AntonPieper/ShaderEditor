@@ -56,4 +56,15 @@
 		<item>#98f093</item>
 		<item>#f8c8f4</item>
 	</array>
+	<!-- The sides of a conflict in the code, never without their names. -->
+	<color name="merge_yours_band">#4b3b86</color>
+	<color name="merge_yours_lines">#c7382968</color>
+	<color name="merge_on_yours_band">#efeaff</color>
+	<color name="merge_theirs_band">#0d5a51</color>
+	<color name="merge_theirs_lines">#c709423c</color>
+	<color name="merge_theirs_end">#74d3bd</color>
+	<color name="merge_on_theirs_band">#dcf7f0</color>
+	<!-- Behind and under the words a side changed. -->
+	<color name="merge_word">#61000000</color>
+	<color name="merge_yours_word">#b9a5ff</color>
 </resources>

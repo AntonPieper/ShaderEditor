@@ -202,7 +202,7 @@ public class MergeSheetTest {
 				!index.exists() && shadowOf(Looper.getMainLooper()).isIdle());
 		comeBack();
 		until(() -> git.merge.dialog != null);
-		assertEquals("decide", text(row(0), R.id.git_state));
+		assertEquals("open", text(row(0), R.id.git_state));
 	}
 
 	@Test
@@ -215,7 +215,7 @@ public class MergeSheetTest {
 		until(() -> button(0, R.id.git_phone).isEnabled());
 		assertEquals("Not merged: files changed meanwhile. Look at the list " +
 				"again", text(R.id.git_merge_problem));
-		assertEquals("decide", text(row(0), R.id.git_state));
+		assertEquals("open", text(row(0), R.id.git_state));
 		assertEquals("an hour of work\n", read("Rain.frag"));
 
 		button(0, R.id.git_phone).performClick();
@@ -329,19 +329,19 @@ public class MergeSheetTest {
 		until(() -> git.merge.dialog != null);
 
 		assertTrue(text(R.id.git_tip_phone).startsWith(
-				"This phone\nWarmer sky · "));
+				"Yours\nWarmer sky · "));
 		assertTrue(text(R.id.git_tip_there).contains("\nPulsing sun · "));
 		assertEquals("1 more file, merged by Git",
 				text(R.id.git_merged_files));
 		view(R.id.git_merged_files).performClick();
 		assertEquals("Star.frag", text(R.id.git_merged_names));
 		assertEquals("Rain.frag", text(row(0), R.id.git_file));
-		assertEquals("decide", text(row(0), R.id.git_state));
+		assertEquals("open", text(row(0), R.id.git_state));
 		assertEquals("Keep it\nchanged on this phone",
 				text(row(0), R.id.git_phone));
 		assertTrue(text(row(0), R.id.git_there).startsWith(
 				"Delete it\ndeleted at "));
-		assertTrue(text(row(1), R.id.git_phone).startsWith("This phone\n"));
+		assertTrue(text(row(1), R.id.git_phone).startsWith("Yours\n"));
 		assertFalse(view(R.id.git_commit).isEnabled());
 		assertFalse(view(R.id.git_commit_push).isEnabled());
 		assertEquals(View.GONE, view(R.id.git_message_box).getVisibility());
