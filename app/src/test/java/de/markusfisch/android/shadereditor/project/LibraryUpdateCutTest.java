@@ -15,6 +15,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -389,4 +390,326 @@ public class LibraryUpdateCutTest {
 		assertEquals(Set.of(ProjectPath.of(copy() + "/attitude.glsl")),
 				gone.lines().keySet());
 	}
+
+	@Test
+	public void undoKeepsAFolderThatWasThereEmpty() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			open("spectrum", 3);
+			File fft = new File(root, "Sunset/lib/fft");
+			assertTrue(fft.mkdirs());
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+					take(), false);
+			try {
+				assertNull(applied.takeBack(dying(n)));
+				killed = false;
+			} catch (Killed e) {
+				// Where it was is what matters.
+			}
+			assertTrue("after " + n, fft.isDirectory());
+		}
+		assertEquals(0, new File(root, "Sunset/lib/fft").list().length);
+	}
+
+	// The manifest still names the version from before the folder went.
+	@Test
+	public void aNeededLibraryWithAnOldLineIsFinished() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			open("spectrum", 3);
+			write("Sunset/shader-project.json", "{\"libraries\": {" +
+					"\"spectrum\": \"shadereditor/spectrum@3\", " +
+					"\"fft\": \"shadereditor/fft@1\"}}\n");
+			killed = cut(false, n);
+			LibraryUpdate.Side take = take();
+			LibraryUpdate.apply(files(), take, false);
+			assertEquals("after " + n, now("fft/fft.glsl"),
+					all().get("fft/fft.glsl"));
+			assertEquals("after " + n, "shadereditor/fft@2",
+					take.names().get("fft"));
+		}
+	}
+
+	private void withOldFft() throws Exception {
+		open("spectrum", 3);
+		lines(3, 1);
+	}
+
+	// So it is where the Undo was cut off.
+	@Test
+	public void aNeededLibraryIsFinishedAfterACutUndo() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			withOldFft();
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+					take(), false);
+			try {
+				assertNull(applied.takeBack(dying(n)));
+				killed = false;
+			} catch (Killed e) {
+				// Once more, below.
+			}
+			LibraryUpdate.Side take = take();
+			LibraryUpdate.apply(files(), take, false);
+			assertEquals("after " + n, now("fft/fft.glsl"),
+					all().get("fft/fft.glsl"));
+			assertEquals("after " + n, "shadereditor/fft@2",
+					take.names().get("fft"));
+			assertEquals(List.of(), List.of(new File(root, "Sunset/lib/fft")
+					.list((at, name) -> name.startsWith("."))));
+		}
+	}
+
+	// An Undo that the storage refused is asked for again.
+	@Test
+	public void anUndoThatFailedGoesOn() throws Exception {
+		for (int n = 0; n < 6; ++n) {
+			withOldFft();
+			Map<String, String> before = all();
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+					take(), false);
+			applied.takeBack(refusing(n));
+			assertNull("after " + n, applied.takeBack(files()));
+			applied.named(files());
+			assertEquals("after " + n, before, all());
+			assertTrue(!new File(root, "Sunset/lib/fft").exists());
+		}
+	}
+
+	// A store that refuses the change after left more, and all that follow.
+	private ProjectStore refusing(int left) {
+		int[] changes = {left};
+		ProjectStore files = files();
+		return (ProjectStore) Proxy.newProxyInstance(
+				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
+				(proxy, method, arguments) ->
+						(method.getName().equals("write") ||
+								method.getName().equals("delete")) &&
+								changes[0]-- <= 0
+								? new ProjectStore.Refused(
+								ProjectStore.Refusal.FAILED, "full")
+								: method.invoke(files, arguments));
+	}
+
+	private void lines(int spectrum, int fft) throws IOException {
+		write("Sunset/shader-project.json", "{\"libraries\": {" +
+				"\"spectrum\": \"shadereditor/spectrum@" + spectrum +
+				"\", \"fft\": \"shadereditor/fft@" + fft + "\"}}\n");
+	}
+
+	private boolean hasMark(String library) {
+		return new File(root, "Sunset/lib/" + library + "/.updating").exists();
+	}
+
+	// The manifest says the new versions until the Undo is done.
+	@Test
+	public void noMarkIsLeftAfterACutUndo() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			withOldFft();
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+					take(), false);
+			lines(4, 2);
+			LibraryUpdate.named(files(), copy(), null, null);
+			try {
+				assertNull(applied.takeBack(dying(n)));
+				killed = false;
+			} catch (Killed e) {
+				LibraryUpdate.apply(files(), take(), false);
+				LibraryUpdate.named(files(), copy(), null, null);
+				take();
+				assertEquals(now("fft/fft.glsl"), all().get("fft/fft.glsl"));
+				assertTrue("after " + n, !hasMark("fft") &&
+						!hasMark("spectrum"));
+			}
+		}
+	}
+
+	// Refused halfway, and one file cannot be taken back.
+	@Test
+	public void whatCouldNotBePutBackIsFinished() throws Exception {
+		int halves = 0;
+		for (int n = 0; n < 9; ++n) {
+			withOldFft();
+			int[] writes = {n};
+			ProjectStore files = files();
+			ProjectStore refusing = (ProjectStore) Proxy.newProxyInstance(
+					getClass().getClassLoader(),
+					new Class<?>[]{ProjectStore.class},
+					(proxy, method, arguments) ->
+							method.getName().equals("write") &&
+									writes[0]-- <= 0 ||
+									method.getName().equals("delete") &&
+											arguments[0].toString().endsWith(
+													"LICENSE")
+									? new ProjectStore.Refused(
+									ProjectStore.Refusal.FAILED, "no")
+									: method.invoke(files, arguments));
+			try {
+				LibraryUpdate.apply(refusing, take(), false);
+			} catch (LibraryUpdate.Half e) {
+				++halves;
+				LibraryUpdate.apply(files(), take(), false);
+				assertEquals("after " + n, now("fft/fft.glsl"),
+						all().get("fft/fft.glsl"));
+			} catch (LibraryAdding.Refused e) {
+				// All was put back.
+			}
+		}
+		assertTrue(halves > 0);
+	}
+
+	// At the retry the site has a newer one of what comes along.
+	@Test
+	public void aMarkOfAnotherVersionIsNotInTheWay() throws Exception {
+		withOldFft();
+		write("Sunset/lib/fft/.updating", "shadereditor/fft@9\nneeded");
+		cut(false, 1);
+		LibraryUpdate.apply(files(), take(), false);
+		assertEquals(now("fft/fft.glsl"), all().get("fft/fft.glsl"));
+		assertTrue(!hasMark("fft"));
+	}
+
+	// What tells of an update of its own that was cut off is still wanted.
+	@Test
+	public void aNeededLibraryKeepsTheMarkOfItsOwnUpdate() throws Exception {
+		for (String mark : List.of("shadereditor/fft@2\n", "", "\n" +
+				"shadereditor/fft@1 shadereditor/fft@2\nend")) {
+			for (boolean cut : new boolean[]{false, true}) {
+				withOldFft();
+				LibraryUpdate.apply(files(), take(), false);
+				lines(3, 2);
+				write("Sunset/lib/fft/.updating", mark);
+				if (cut) {
+					cut(false, 1);
+				}
+				LibraryUpdate.apply(files(), take(), false);
+				take();
+				assertEquals(mark, read(new File(root,
+						"Sunset/lib/fft/.updating")));
+			}
+		}
+	}
+
+	// An older version that begins as the new one does is no half of it.
+	@Test
+	public void anOlderOneThatWasThereStaysAfterACut() throws Exception {
+		boolean killed = true;
+		for (int n = 0; killed; ++n) {
+			withOldFft();
+			String old = now("fft/fft.glsl").substring(0, 40);
+			write("Sunset/lib/fft/fft.glsl", old);
+			assertEquals(1, take().older().size());
+			killed = cut(false, n);
+			LibraryUpdate.Side take = take();
+			assertEquals("after " + n, List.of(), take.needed());
+			assertEquals("after " + n, 1, take.older().size());
+			LibraryUpdate.apply(files(), take, false);
+			assertEquals("after " + n, old, all().get("fft/fft.glsl"));
+		}
+	}
+
+	// Cut off, it holds what goes beside what came: one more than is read.
+	@Test
+	public void aFullLibraryThatWasCutOffIsFinished() throws Exception {
+		name = "glow";
+		root = new File(folder.newFolder(), "project");
+		write("Sunset/main.frag", "void main() {}\n");
+		write("Sunset/shader-project.json",
+				"{\"libraries\": {\"glow\": \"mira/glow@1\"}}\n");
+		for (String at : List.of("base/glow", "new/glow", copy().toString())) {
+			write(at + "/glow.glsl", "float glow;\n");
+			write(at + (at.startsWith("new") ? "/next.glsl" : "/prev.glsl"),
+					"float a;\n");
+		}
+		int most = ZipProjectFiles.LIMITS.entries();
+		for (int i = 2; i < most; ++i) {
+			write(copy() + "/mine" + i + ".glsl", "float mine" + i + ";\n");
+		}
+		try {
+			LibraryUpdate.apply(dying(2), community(), false);
+			fail("not cut off");
+		} catch (Killed e) {
+			assertEquals(most + 1, all().size());
+		}
+		LibraryUpdate.apply(files(), community(), false);
+		assertEquals(most, new File(root, copy().toString()).list(
+				(at, name) -> !name.startsWith(".")).length);
+	}
+
+	private LibraryUpdate.Side community() throws Exception {
+		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
+				new OpenProject.FolderTexts(Map.of(), Map.of(), List.of(),
+						null, files()), copy(), "mira/glow@1", glow("new", 2),
+				glow("base", 1), null, 9_000_000_000_000L, "%s old").take();
+		assertNull(take.refused());
+		return take;
+	}
+
+	private LibraryAdding.Source glow(String at, int version) {
+		return new LibraryAdding.Source(files(), ProjectPath.of(at + "/glow"),
+				"glow", "mira/glow@" + version, false, Set.of());
+	}
+
+	@Test
+	public void aMergeThatHoldsMoreThanIsReadIsRefused() throws Exception {
+		open("drag", 1);
+		int most = ZipProjectFiles.LIMITS.entries();
+		for (int i = all().size(); i < most; ++i) {
+			write(copy() + "/mine" + i + ".glsl", "float mine" + i + ";\n");
+		}
+		Map<String, String> before = all();
+		try {
+			compare(texts());
+			fail("not refused");
+		} catch (LibraryAdding.Refused e) {
+			assertEquals(Said.Kind.TOO_MANY_FILES, e.said().kind());
+		}
+		assertEquals(before, all());
+	}
+
+	private LibraryCalls.Calls merged(String was, String is)
+			throws Exception {
+		root = new File(folder.newFolder(), "project");
+		write("Sunset/lib/a/a.glsl", was);
+		write("Sunset/main.frag", "#include <a/a.glsl>\nvoid main() {}\n");
+		OpenProject.FolderTexts texts = texts();
+		ProjectPath at = ProjectPath.of("Sunset/lib/a/a.glsl");
+		return LibraryCalls.of(texts, texts.files(), ProjectPath.of(
+				"Sunset/lib/a"), Set.of(at), Set.of(at), Map.of(at,
+				is.getBytes(StandardCharsets.UTF_8)), UniformTable.builtins(),
+				() -> true);
+	}
+
+	// What the merge made of a file of the user's: two of one function, or
+	// a call that the new one does not take.
+	@Test
+	public void aMergedFileIsLookedInto() throws Exception {
+		String f = "float f(float x) {\n\treturn x;\n}\n";
+		LibraryCalls.Calls two = merged(f, f + "float g() {\n\treturn 1.0;" +
+				"\n}\nfloat f(float y) {\n\treturn y;\n}\n");
+		assertEquals(LibraryCalls.Fate.TWICE, two.calls().get(0).fate());
+		assertEquals("f", two.calls().get(0).name());
+		assertTrue(two.calls().get(0).lines().values().iterator().next()
+				.contains(1));
+		String caller = "float g() {\n\treturn f(1.0);\n}\n";
+		LibraryCalls.Calls changed = merged(f + caller,
+				"float f(vec2 x) {\n\treturn x.x;\n}\n" + caller);
+		assertEquals(LibraryCalls.Fate.CHANGED,
+				changed.calls().get(0).fate());
+		assertEquals(Set.of(5), changed.calls().get(0).lines().values()
+				.iterator().next());
+		// One that was changed with it, and other forms beside, are fine.
+		assertEquals(List.of(), merged(f + caller, "float f(vec2 x) {\n" +
+				"\treturn x.x;\n}\nfloat g() {\n\treturn f(vec2(1.0));\n}\n")
+				.calls());
+		assertEquals(List.of(), merged(f + caller, f + "float f(vec2 x) {" +
+				"\n\treturn x.x;\n}\n" + caller).calls());
+		// One in each branch of a condition.
+		assertEquals(List.of(), merged(f, "#ifdef GL_ES\n" + f + "#else\n" + f +
+				"#endif\n").calls());
+		// A prototype and its body.
+		assertEquals(List.of(), merged(f, "float f(float x);\n" + f).calls());
+	}
+
 }

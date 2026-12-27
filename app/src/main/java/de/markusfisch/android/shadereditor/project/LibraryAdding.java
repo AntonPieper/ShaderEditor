@@ -198,8 +198,22 @@ public final class LibraryAdding {
 
 	// Why nothing was added.
 	public static final class Refused extends Exception {
+		// The same for the reader's words, or null.
+		private final Said said;
+
 		Refused(String message) {
 			super(message);
+			said = null;
+		}
+
+		Refused(Said said) {
+			super(said.english());
+			this.said = said;
+		}
+
+		/** What a screen words. */
+		public Said said() {
+			return said != null ? said : Said.reason(getMessage());
 		}
 	}
 
@@ -611,6 +625,17 @@ public final class LibraryAdding {
 	 */
 	static boolean unfinished(ProjectStore files, Found library,
 			Into into) {
+		return unfinished(files, library, into, false, false);
+	}
+
+	/**
+	 * cut: an update of what needs the library was cut off, begun: while it
+	 * wrote this one. A line of an older version is then left from before, and
+	 * waits for the new one. Where it was not begun, what is there in part may
+	 * be the older version, and the user's.
+	 */
+	static boolean unfinished(ProjectStore files, Found library,
+			Into into, boolean cut, boolean begun) {
 		String there = into.there(library.name());
 		if (there == null) {
 			return false;
@@ -618,11 +643,14 @@ public final class LibraryAdding {
 			return true;
 		}
 		String named = into.entry(there);
-		if (named != null && (!named.equals(library.value()) ||
+		boolean lags = cut && version(named) > 0 &&
+				version(named) < version(library.value()) &&
+				unversioned(named).equals(unversioned(library.value()));
+		if (named != null && !lags && (!named.equals(library.value()) ||
 				named.startsWith("../"))) {
 			return false;
 		}
-		boolean waits = named == null && library.value() != null;
+		boolean waits = lags || begun || named == null && library.value() != null;
 		ProjectPath folder = ProjectPath.of(into.lib() + "/" + there);
 		if (!only(files, folder, "", library.files().keySet())) {
 			return false;
@@ -646,7 +674,7 @@ public final class LibraryAdding {
 				part = true;
 			}
 		}
-		return part;
+		return lags ? begun || !part : part;
 	}
 
 	// Whether there, a folder in lib/, holds no file: as good as none.
@@ -1070,21 +1098,26 @@ public final class LibraryAdding {
 	// the licence and notices from above.
 	static Map<String, byte[]> files(Source library,
 			ProjectPath folder, boolean notices, long[] left) throws Refused {
+		return files(library, folder, notices, left,
+				ZipProjectFiles.LIMITS.entries());
+	}
+
+	static Map<String, byte[]> files(Source library, ProjectPath folder,
+			boolean notices, long[] left, int most) throws Refused {
 		ProjectStore walk = library.files().walk();
 		if (!(walk.list(folder) instanceof ProjectStore.Entries)) {
 			throw new Refused(folder + " cannot be read");
 		}
 		Map<String, byte[]> paths = new TreeMap<>();
 		List<String> missing = new ArrayList<>();
-		Sharing.add(walk, folder, paths, missing,
-				ZipProjectFiles.LIMITS.entries(),
+		Sharing.add(walk, folder, paths, missing, most,
 				(folder != null ? folder + "/" : "") + "lib");
 		if (!missing.isEmpty()) {
 			throw new Refused(missing.get(0) + " cannot be copied");
 		}
-		if (paths.size() > ZipProjectFiles.LIMITS.entries()) {
-			throw new Refused(library.name() + " holds more than " +
-					ZipProjectFiles.LIMITS.entries() + " files");
+		if (paths.size() > most) {
+			throw new Refused(library.name() + " holds more than " + most +
+					" files");
 		}
 		Map<String, byte[]> copy = new TreeMap<>();
 		int top = folder != null ? folder.toString().length() + 1 : 0;

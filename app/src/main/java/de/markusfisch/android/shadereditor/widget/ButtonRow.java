@@ -20,7 +20,8 @@ import java.util.List;
  * at the end, when they do not fit side by side with their whole text,
  * as a dialog's buttons are stacked. A field that takes the rest of the
  * row ({@code layout_weight}) takes a line of its own then; it fits beside
- * the buttons while its hint does. Several such share the row evenly.
+ * the buttons while its hint does. Several such share the row evenly,
+ * where the widest fits its share.
  */
 public final class ButtonRow extends LinearLayout {
 	private final List<View> fields = new ArrayList<>();
@@ -100,6 +101,8 @@ public final class ButtonRow extends LinearLayout {
 	// its hint, not with what was typed into it.
 	private int wanted() {
 		int width = 0;
+		int widest = 0;
+		int shares = 0;
 		int unspecified = MeasureSpec.makeMeasureSpec(0,
 				MeasureSpec.UNSPECIFIED);
 		for (int i = 0, n = getChildCount(); i < n; ++i) {
@@ -109,14 +112,20 @@ public final class ButtonRow extends LinearLayout {
 			}
 			child.measure(unspecified, unspecified);
 			LayoutParams params = (LayoutParams) child.getLayoutParams();
-			width += (child instanceof TextInputLayout input
+			int one = (child instanceof TextInputLayout input
 					? hintWidth(input.getEditText())
 					: fields.contains(child) && shrinks > 0
 					? Math.min(shrinks, child.getMeasuredWidth())
 					: child.getMeasuredWidth()) + params.leftMargin +
 					params.rightMargin;
+			if (fields.contains(child)) {
+				widest = Math.max(widest, one);
+				++shares;
+			} else {
+				width += one;
+			}
 		}
-		return width;
+		return width + shares * widest;
 	}
 
 	private static int hintWidth(@NonNull EditText field) {

@@ -542,7 +542,8 @@ public final class HalfUpdate {
 		}
 		String lib = path.toString();
 		lib = lib.substring(0, ("/" + lib).lastIndexOf("/lib/.") + 3);
-		LibraryUpdate.write(files, path, bytes, ProjectPath.of(lib));
+		LibraryUpdate.write(files, path, bytes, ProjectPath.of(lib),
+				Set.of());
 		return true;
 	}
 

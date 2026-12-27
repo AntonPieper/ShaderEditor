@@ -130,6 +130,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	private int asked;
 	// What was asked for is fetched.
 	private boolean fetching;
+	// A Delete has not reached the folder yet.
+	private boolean deleting;
 
 	Choosing(@NonNull AppCompatActivity activity, @NonNull PagePanel panel,
 			@NonNull FolderBrowser browser, @NonNull ProjectHolds holds,
@@ -151,7 +153,11 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		title = page.findViewById(R.id.choosing_title);
 		rename = page.findViewById(R.id.choosing_rename);
 		foot = page.findViewById(R.id.choosing_foot);
-		page.findViewById(R.id.choosing_end).setOnClickListener(v -> end());
+		page.findViewById(R.id.choosing_end).setOnClickListener(v -> {
+			// Only this says that a Delete is not wanted any more.
+			actions.cancelDeletion();
+			end();
+		});
 		rename.setOnClickListener(v -> rename());
 		for (int i = 0; i < foot.getChildCount(); ++i) {
 			int button = i;
@@ -189,6 +195,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		known.clear();
 		asking.clear();
 		++asked;
+		deleting = false;
 		setFetching(false);
 		if (project != null) {
 			holds.release(project);
@@ -474,7 +481,16 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		}
 	}
 
+	// A Delete goes on: until it asks or what it deletes goes, what else is
+	// tapped does nothing, as that would drop it.
+	private boolean waits() {
+		return deleting || actions.deletionWaits();
+	}
+
 	private void act(int button) {
+		if (waits()) {
+			return;
+		}
 		Chosen.Entry one = chosen.one();
 		List<Chosen.Entry> all = chosen.all();
 		switch (button) {
@@ -618,13 +634,27 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			folders |= entry.folder();
 		}
 		boolean holds = folders;
-		with((key, project) -> actions.delete(key, project, chosen.paths(),
-				one != null ? called(one) : "", holds));
+		// Seen while the folder is opened, and none is marked meanwhile.
+		deleting = true;
+		setFetching(true);
+		with((key, project) -> {
+			deleted();
+			actions.delete(key, project, chosen.paths(),
+					one != null ? called(one) : "", holds);
+		});
+	}
+
+	// The Delete has reached the folder, or never will.
+	private void deleted() {
+		if (deleting) {
+			deleting = false;
+			setFetching(false);
+		}
 	}
 
 	private void rename() {
 		Chosen.Entry one = chosen.one();
-		if (one == null) {
+		if (one == null || waits()) {
 			return;
 		}
 		with((key, project) -> actions.namesBeside(key, one.at(), names -> {
@@ -664,6 +694,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 					holds.release(found);
 				}
 			} else if (found == null) {
+				// Where it cannot be had, the Delete is over.
+				deleted();
 				if (opened.problem() != null) {
 					host.tell(SaidWords.of(activity, opened.problem()),
 							null);
