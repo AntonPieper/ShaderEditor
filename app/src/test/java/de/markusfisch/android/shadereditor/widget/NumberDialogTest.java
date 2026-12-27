@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
+import android.os.Build;
 import android.text.InputType;
 import android.view.View;
 import android.view.WindowManager;
@@ -58,7 +59,9 @@ public class NumberDialogTest {
 
 		@Implementation
 		protected static boolean isOpen(View view) {
-			return open;
+			// Before Android 11 a window that floats above it hears nothing.
+			return open && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ||
+					view.getRootView().findViewById(R.id.number) == null);
 		}
 	}
 
@@ -119,10 +122,20 @@ public class NumberDialogTest {
 	}
 
 	private static void focusWindow(View view) {
+		ReflectionHelpers.setField(ReflectionHelpers.<Object>getField(view,
+				"mAttachInfo"), "mHasWindowFocus", true);
 		ReflectionHelpers.callInstanceMethod(view.getViewTreeObserver(),
 				"dispatchOnWindowFocusChange",
 				ReflectionHelpers.ClassParameter.from(boolean.class, true));
 		ShadowLooper.idleMainLooper();
+	}
+
+	// The keyboard is up, and the field is drawn over it.
+	private static void see(AlertDialog dialog) {
+		Keyboard.open = true;
+		View field = dialog.findViewById(R.id.number);
+		focusWindow(field);
+		field.getViewTreeObserver().dispatchOnPreDraw();
 	}
 
 	// Android refuses a keyboard that only the window asks for where it may
@@ -138,6 +151,8 @@ public class NumberDialogTest {
 		assertTrue(field.isFocused());
 		assertTrue(keyboard.isSoftInputVisible());
 		// Closed, it stays closed over a turn.
+		see(dialog);
+		Keyboard.open = false;
 		SoftKeyboard.hide(dialog.getContext(), field);
 		controller.recreate();
 		focusWindow(dialog().findViewById(R.id.number));
@@ -146,8 +161,10 @@ public class NumberDialogTest {
 
 	// A window that asks for the keyboard brings back one closed by hand.
 	@Test
+	@Config(sdk = {23, 35})
 	public void aTurnLeavesAClosedKeyboardClosed() {
-		ask(new WholeNumberRule(1, 240, 0, "", 60), "30");
+		see(ask(new WholeNumberRule(1, 240, 0, "", 60), "30"));
+		Keyboard.open = false;
 		controller.recreate();
 		int mode = dialog().getWindow().getAttributes().softInputMode;
 		assertEquals(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN,
@@ -156,17 +173,30 @@ public class NumberDialogTest {
 
 	// As at a turn to landscape, where Android would not bring it.
 	@Test
+	@Config(sdk = {23, 35})
 	public void aTurnBringsAnOpenKeyboardAlong() {
 		var dialog = ask(new WholeNumberRule(1, 240, 0, "", 60), "30");
+		see(dialog);
 		focusWindow(dialog.findViewById(R.id.number));
 		var keyboard = Shadows.shadowOf((InputMethodManager) dialog
 				.getContext().getSystemService(Context.INPUT_METHOD_SERVICE));
-		Keyboard.open = true;
 		SoftKeyboard.hide(dialog.getContext(),
 				dialog.findViewById(R.id.number));
 		controller.recreate();
 		focusWindow(dialog().findViewById(R.id.number));
 		assertTrue(keyboard.isSoftInputVisible());
+	}
+
+	// The second comes before the keyboard is back from the first.
+	@Test
+	public void twoQuickTurnsBringAnOpenKeyboardAlong() {
+		see(ask(new WholeNumberRule(1, 240, 0, "", 60), "30"));
+		controller.recreate();
+		Keyboard.open = false;
+		controller.recreate();
+		int mode = dialog().getWindow().getAttributes().softInputMode;
+		assertEquals(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED,
+				mode & WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE);
 	}
 
 	@Test
