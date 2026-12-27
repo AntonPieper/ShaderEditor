@@ -293,6 +293,57 @@ public class SoundSwitchTest {
 	}
 
 	@Test
+	public void aMessageHidesNoneOfTheFiles() {
+		open("Knob/main.frag");
+		View files = view(R.id.file_row);
+		assertTrue(files.isShown());
+		Snackbar bar = Message.make(screen.get(), "Told",
+				Snackbar.LENGTH_INDEFINITE);
+		bar.show();
+		settle();
+		assertEquals(files, bar.getAnchorView());
+		assertTrue(bottomOf(bar.getView()) <= topOf(files));
+	}
+
+	// The row of the keys takes the place of the files, and the message
+	// moves there with it.
+	@Test
+	public void aMessageMovesToTheKeysWhenTheyTakeThePlaceOfTheFiles() {
+		open("Knob/main.frag");
+		Snackbar bar = Message.make(screen.get(), "Told",
+				Snackbar.LENGTH_INDEFINITE);
+		bar.show();
+		settle();
+		type();
+		assertFalse(view(R.id.file_row).isShown());
+		assertEquals(view(R.id.extra_keys), bar.getAnchorView());
+		assertTrue(bottomOf(bar.getView()) <= topOf(view(R.id.extra_keys)));
+	}
+
+	@Test
+	public void theMessageOfAnErrorHidesNoneOfTheFiles() {
+		open("Knob/main.frag");
+		Snackbar bar = Snackbar.make(view(R.id.main_coordinator), "Wrong",
+				Snackbar.LENGTH_INDEFINITE);
+		assertTrue(((Frame) frame()).place(bar));
+		bar.show();
+		settle();
+		assertEquals(view(R.id.file_row), bar.getAnchorView());
+		type();
+		assertEquals(view(R.id.extra_keys), bar.getAnchorView());
+	}
+
+	private static int topOf(View view) {
+		int[] at = new int[2];
+		view.getLocationInWindow(at);
+		return at[1];
+	}
+
+	private static int bottomOf(View view) {
+		return topOf(view) + view.getHeight();
+	}
+
+	@Test
 	public void aTurnAndOutOfSightLeaveTheButton() {
 		sounds(true);
 		screen.recreate();
@@ -609,7 +660,7 @@ public class SoundSwitchTest {
 		assertEquals(view(R.id.control_panel), message().getAnchorView());
 		view(R.id.control_done).performClick();
 		settle();
-		assertEquals(view(R.id.bar_room), message().getAnchorView());
+		assertEquals(view(R.id.file_row), message().getAnchorView());
 	}
 
 	// Sideways the panel is as high as the screen: beside it, then.

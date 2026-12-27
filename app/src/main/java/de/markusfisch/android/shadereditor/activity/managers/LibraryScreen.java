@@ -834,7 +834,8 @@ public final class LibraryScreen implements ShaderScreen {
 						new Handler(Looper.getMainLooper()).post(task);
 					}
 				}, community, AssetProjectFiles.of(activity.getAssets(),
-						LibraryAdding.BUNDLED));
+						LibraryAdding.BUNDLED),
+				activity.getString(R.string.library_old_name));
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
 				files::file, addingLibrary, community, this::holdCode);
 		movingToLibrary = new MovingToLibrary(activity, holds, files::key,

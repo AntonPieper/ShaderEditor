@@ -1141,6 +1141,8 @@
 	<string name="library_added_moved">%1$s hinzugefügt. %2$s ist jetzt main.frag im Ordner %3$s</string>
 	<string name="library_already">Schon in diesem Shader, in %1$s</string>
 	<string name="library_remove">Entfernen</string>
+	<string name="library_include">Einbinden</string>
+	<string name="library_file_included">schon eingebunden</string>
 	<string name="library_included">Eingebunden von %1$s</string>
 	<string name="library_stays">Der kleine Shader zum Ausprobieren. Bleibt hier</string>
 	<string name="library_copied_from">Kopie meiner Bibliothek %1$s</string>
@@ -1167,6 +1169,7 @@
 	<string name="library_file_yours">von dir geändert, deine Änderungen fallen weg</string>
 	<string name="library_keep">Die alten Dateien auch behalten</string>
 	<string name="library_keep_in">als %1$s</string>
+	<string name="library_old_name">%s alt</string>
 	<string name="library_where">Wo ist %1$s jetzt?</string>
 	<string name="library_moved_away">Es wurde aus %1$s kopiert. Diesen Ordner gibt es nicht mehr.\n\nDie Kopie von %2$s bleibt und funktioniert.</string>
 	<string name="library_choose_folder">Ordner wählen</string>

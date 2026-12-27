@@ -424,7 +424,7 @@ public class CommunityLibraryTest {
 		until("the files", () ->
 				new File(folder, "Sun/lib/clouds/clouds.glsl").isFile() &&
 						new File(folder, "Sun/lib/mist/mist.glsl").isFile());
-		assertEquals("mine\n", read("Sun/lib/clouds 2/LICENSE"));
+		assertEquals("mine\n", read("Sun/lib/clouds old/LICENSE"));
 	}
 
 	@Test

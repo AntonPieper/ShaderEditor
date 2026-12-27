@@ -1089,6 +1089,8 @@
 	<string name="library_added_moved">已添加 %1$s。%2$s 现在是文件夹 %3$s 中的 main.frag</string>
 	<string name="library_already">已在此着色器中：%1$s</string>
 	<string name="library_remove">移除</string>
+	<string name="library_include">引入</string>
+	<string name="library_file_included">已引入</string>
 	<string name="library_included">引用处：%1$s</string>
 	<string name="library_stays">用来试用它的小着色器。留在这里</string>
 	<string name="library_copied_from">复制自我的库 %1$s</string>
@@ -1115,6 +1117,7 @@
 	<string name="library_file_yours">你改过它，你的改动会移除</string>
 	<string name="library_keep">同时保留旧文件</string>
 	<string name="library_keep_in">在 %1$s 中</string>
+	<string name="library_old_name">%s 旧版</string>
 	<string name="library_where">%1$s 现在在哪里？</string>
 	<string name="library_moved_away">它复制自 %1$s。该文件夹已不存在。\n\n%2$s 的副本保留并可继续使用。</string>
 	<string name="library_choose_folder">选择文件夹</string>

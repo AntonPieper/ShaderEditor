@@ -38,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -263,7 +264,7 @@ public class LibraryRemoveTest {
 					"", "main.frag", new LibraryAdding.Look(null,
 							List.of(new LibraryAdding.Include("noise.glsl",
 									List.of())), "noise.glsl", List.of(), null,
-							null, there, List.of()), files -> {
+							null, there, List.of()), Set.of(), false, files -> {
 					}, () -> {
 					});
 			assertEquals(there != null ? View.VISIBLE : View.GONE,
@@ -284,7 +285,8 @@ public class LibraryRemoveTest {
 		for (int id : new int[]{R.id.library_remove, R.id.library_add}) {
 			int[] asked = {0};
 			BottomSheetDialog dialog = LibrarySheet.show(activity, "noise",
-					"", "main.frag", look, files -> ++asked[0],
+					"", "main.frag", look, Set.of(), false,
+					files -> ++asked[0],
 					() -> ++asked[0]);
 			View button = dialog.findViewById(id);
 			button.performClick();

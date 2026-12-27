@@ -203,11 +203,12 @@ public final class LibraryUpdate {
 	/**
 	 * Compare the copy with library, or, for null, with the folder its
 	 * manifest names. stored are the files as stored, folder their texts as
-	 * the editor has them, now the time.
+	 * the editor has them, now the time, old the name of the folder that
+	 * keeps the old files, %s the name of the folder they are from.
 	 */
 	public static Compared compare(ProjectStore stored,
 			OpenProject.FolderTexts folder, ProjectPath copy,
-			ProjectPath library, long now)
+			ProjectPath library, long now, String old)
 			throws LibraryAdding.Refused, Gone, Published {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
@@ -242,8 +243,8 @@ public final class LibraryUpdate {
 				limit());
 		LibraryAdding.entry(name, whole.keySet());
 		Compared compared = new Compared(copy, library, manifest,
-				take(stored, files, source, manifest, whole, mine, its),
-				put(stored, source, whole, mine, its), null, null,
+				take(stored, files, source, manifest, whole, mine, its, old),
+				put(stored, source, whole, mine, its, old), null, null,
 				Set.of());
 		if (compared.same()) {
 			unmark(stored, copy);
@@ -258,7 +259,7 @@ public final class LibraryUpdate {
 	 */
 	public static Compared comparePublished(ProjectStore stored,
 			OpenProject.FolderTexts folder, ProjectPath copy,
-			LibraryAdding.Source library, long now)
+			LibraryAdding.Source library, long now, String old)
 			throws LibraryAdding.Refused {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
@@ -272,7 +273,7 @@ public final class LibraryUpdate {
 		ProjectPath from = ProjectPath.of(library.value());
 		Side take = take(stored, files, library, manifest, whole,
 				new Folder(from, whole, ProjectStore.UNKNOWN),
-				folder(stored, source(files, copy, copy.getFileName()), now));
+				folder(stored, source(files, copy, copy.getFileName()), now), old);
 		Compared compared = new Compared(copy, from, manifest, take,
 				new Side(copy, null), was, library.value(),
 				LibraryAdding.isBundled(was)
@@ -356,7 +357,7 @@ public final class LibraryUpdate {
 
 	private static Side take(ProjectStore stored, ProjectStore files,
 			LibraryAdding.Source source, ProjectPath manifest,
-			Map<String, byte[]> whole, Folder mine, Folder its) {
+			Map<String, byte[]> whole, Folder mine, Folder its, String old) {
 		try {
 			LibraryAdding.Into into = LibraryAdding.into(files,
 					manifest);
@@ -384,7 +385,7 @@ public final class LibraryUpdate {
 					written.put(path, sent(path, file.getValue()));
 				}
 			}
-			return side(stored, its, mine, written, needed, older, names);
+			return side(stored, its, mine, written, needed, older, names, old);
 		} catch (LibraryAdding.Refused e) {
 			return new Side(its.at(), e.getMessage());
 		}
@@ -392,7 +393,7 @@ public final class LibraryUpdate {
 
 	private static Side put(ProjectStore stored,
 			LibraryAdding.Source source, Map<String, byte[]> whole,
-			Folder mine, Folder its) {
+			Folder mine, Folder its, String old) {
 		try {
 			String name = source.name();
 			LibraryAdding.entry(name, its.files().keySet());
@@ -414,7 +415,7 @@ public final class LibraryUpdate {
 				}
 			}
 			return side(stored, mine, its, changes(mine, files),
-					List.of(), List.of(), Map.of());
+					List.of(), List.of(), Map.of(), old);
 		} catch (LibraryAdding.Refused e) {
 			return new Side(mine.at(), e.getMessage());
 		}
@@ -422,8 +423,8 @@ public final class LibraryUpdate {
 
 	private static Side side(ProjectStore stored, Folder target,
 			Folder from, Map<ProjectPath, byte[]> written, List<String> needed,
-			List<LibraryAdding.Older> older, Map<String, String> names)
-			throws LibraryAdding.Refused {
+			List<LibraryAdding.Older> older, Map<String, String> names,
+			String pattern) throws LibraryAdding.Refused {
 		if (!stored.offers(target.at()).create()) {
 			throw new LibraryAdding.Refused("this folder cannot be changed");
 		}
@@ -457,8 +458,8 @@ public final class LibraryUpdate {
 					? String.valueOf(SourceText.decode(content.bytes())) : "";
 		}
 		return new Side(target.at(), from.at(), null, from.changed(), files,
-				beside(target.at(), new Naming(taken).unused(
-						target.at().getFileName(), "")), mark, needed, older, null,
+				beside(target.at(), new Naming(taken).copyOf(
+						target.at().getFileName(), true, pattern)), mark, needed, older, null,
 				names, written, old);
 	}
 

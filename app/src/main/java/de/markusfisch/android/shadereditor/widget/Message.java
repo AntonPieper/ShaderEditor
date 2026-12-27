@@ -207,19 +207,28 @@ public final class Message {
 			@NonNull CharSequence text, int duration) {
 		Snackbar snackbar = whole(Snackbar.make(root(activity), text,
 				duration));
-		snackbar.setAnchorView(anchor(activity));
+		follow(snackbar, activity);
 		stand(snackbar, activity);
-		// The keyboard, coming or going while it shows, moves the strip
-		// and shows or hides the extra keys: it moves with them.
-		snackbar.setAnchorViewLayoutListenerEnabled(true);
+		return snackbar;
+	}
+
+	/**
+	 * Put bar above what stands at the foot of the screen, and keep it
+	 * there: the keyboard, coming or going while it shows, moves the strip
+	 * and swaps the row of the files for that of the keys.
+	 */
+	public static void follow(@NonNull Snackbar bar,
+			@NonNull Activity activity) {
+		bar.setAnchorView(anchor(activity));
+		bar.setAnchorViewLayoutListenerEnabled(true);
 		ViewTreeObserver.OnGlobalLayoutListener follow = () -> {
 			View anchor = anchor(activity);
-			if (anchor != snackbar.getAnchorView()) {
-				snackbar.setAnchorView(anchor);
-				snackbar.getView().requestLayout();
+			if (anchor != bar.getAnchorView()) {
+				bar.setAnchorView(anchor);
+				bar.getView().requestLayout();
 			}
 		};
-		snackbar.getView().addOnAttachStateChangeListener(
+		bar.getView().addOnAttachStateChangeListener(
 				new View.OnAttachStateChangeListener() {
 					@Override
 					public void onViewAttachedToWindow(@NonNull View v) {
@@ -231,7 +240,6 @@ public final class Message {
 						v.getViewTreeObserver().removeOnGlobalLayoutListener(follow);
 					}
 				});
-		return snackbar;
 	}
 
 	/**
@@ -366,10 +374,11 @@ public final class Message {
 				!isLandscape(activity)) {
 			return controls;
 		}
-		// The uppermost at the foot: the sound, tuning, Find, the row of the
-		// keys, the bar.
+		// The uppermost at the foot: the sound, tuning, Find, the sound's
+		// strip, the files, the row of the keys, the bar.
 		for (int id : new int[]{R.id.sound_over, R.id.tuning_bar,
-				R.id.find_bar, R.id.sound_strip, R.id.extra_keys,
+				R.id.find_bar, R.id.sound_strip, R.id.file_row,
+				R.id.extra_keys,
 				R.id.bar_room, R.id.navbar}) {
 			View foot = activity.findViewById(id);
 			if (foot != null && foot.getVisibility() == View.VISIBLE) {

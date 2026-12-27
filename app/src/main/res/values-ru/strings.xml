@@ -1207,6 +1207,8 @@
 	<string name="library_added_moved">Добавлено: %1$s. %2$s теперь main.frag в папке %3$s</string>
 	<string name="library_already">Уже в этом шейдере, в %1$s</string>
 	<string name="library_remove">Убрать</string>
+	<string name="library_include">Подключить</string>
+	<string name="library_file_included">уже подключён</string>
 	<string name="library_included">Подключается: %1$s</string>
 	<string name="library_stays">Маленький шейдер, чтобы её попробовать. Остаётся здесь</string>
 	<string name="library_copied_from">Скопировано из моей библиотеки %1$s</string>
@@ -1233,6 +1235,7 @@
 	<string name="library_file_yours">изменён вами, ваши изменения исчезнут</string>
 	<string name="library_keep">Сохранить и старые файлы</string>
 	<string name="library_keep_in">в %1$s</string>
+	<string name="library_old_name">%s (старая версия)</string>
 	<string name="library_where">Где теперь %1$s?</string>
 	<string name="library_moved_away">Скопировано из %1$s. Этой папки больше нет.\n\nКопия %2$s остаётся и работает.</string>
 	<string name="library_choose_folder">Выбрать папку</string>
