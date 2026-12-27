@@ -433,7 +433,7 @@ public final class LibraryUpdate {
 					.substring(copy.toString().length() + 1);
 			byte[] was = base.get(path);
 			byte[] is = file.getValue().text();
-			if (was == null || !Arrays.equals(sent(file.getKey(), was),
+			if (was == null || !LineMerge.same(sent(file.getKey(), was),
 					sent(file.getKey(), is))) {
 				yours.add(path);
 			}
@@ -642,13 +642,13 @@ public final class LibraryUpdate {
 				}
 				for (Map.Entry<String, byte[]> file : all.entrySet()) {
 					byte[] is = its.files().get(file.getKey());
-					String before = is != null ? BundledVersions.hash(
+					String before = is != null ? LibraryThreeWay.hash(
 							file.getKey(), is) : "-";
 					LibraryThreeWay.Made one = made.get(file.getKey());
 					if (one != null && is != null && one.isPart(is, before)) {
 						before = one.before();
 					}
-					noted.append("\n").append(BundledVersions.hash(
+					noted.append("\n").append(LibraryThreeWay.hash(
 							file.getKey(), file.getValue())).append(" ")
 							.append(file.getValue().length).append(" ")
 							.append(before).append(" ").append(file.getKey());

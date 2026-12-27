@@ -39,11 +39,14 @@ public class LibraryUpdateCommunityTest {
 	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private File root;
+	// How the lines of the library end, and a file the editor has open.
+	private String end = "\n";
+	private String open;
 
 	private static final class Killed extends RuntimeException {
 	}
 
-	private static Map<String, String> version(int number) {
+	private Map<String, String> version(int number) {
 		Map<String, String> files = new TreeMap<>();
 		files.put("glow.glsl", number == 1 ? ONE : number == 2 ? TWO : THREE);
 		files.put("LICENSE", "MIT\n");
@@ -51,10 +54,13 @@ public class LibraryUpdateCommunityTest {
 		if (number > 1) {
 			files.put("more.glsl", "float more" + number + ";\n");
 		}
+		for (Map.Entry<String, String> file : files.entrySet()) {
+			file.setValue(file.getValue().replace("\n", end));
+		}
 		return files;
 	}
 
-	private static LibraryAdding.Source site(int number) throws Exception {
+	private LibraryAdding.Source site(int number) throws Exception {
 		Map<String, String> files = version(number);
 		String[] pairs = new String[2 * files.size()];
 		int i = 0;
@@ -90,7 +96,8 @@ public class LibraryUpdateCommunityTest {
 		for (Map.Entry<String, String> file : version(1).entrySet()) {
 			write(COPY + "/" + file.getKey(), file.getValue());
 		}
-		write(COPY + "/glow.glsl", ONE.replace("1.0", "1.5"));
+		write(COPY + "/glow.glsl", ONE.replace("1.0", "1.5")
+				.replace("\n", end));
 		write(COPY + "/mine.glsl", "float mine;\n");
 	}
 
@@ -100,6 +107,11 @@ public class LibraryUpdateCommunityTest {
 
 	private OpenProject.FolderTexts texts() throws IOException {
 		ProjectOnDisk disk = new ProjectOnDisk(root.getParentFile());
+		if (open != null) {
+			disk.project.load(ProjectPath.of(COPY + "/" + open),
+					ProjectStore.UNKNOWN, problem -> assertNull(problem));
+			disk.settle();
+		}
 		OpenProject.FolderTexts[] texts = {null};
 		disk.project.folderTexts(() -> true, read -> texts[0] = read);
 		disk.settle();
@@ -348,5 +360,42 @@ public class LibraryUpdateCommunityTest {
 		assertEquals(ONE.replace("1.0", "1.5"), new String(
 				Files.readAllBytes(new File(root, take.keep() + "/glow.glsl")
 						.toPath()), StandardCharsets.UTF_8));
+	}
+
+	// The editor's text has no such line ends, the library's files do.
+	@Test
+	public void lineEndsAreNoChangeOfTheUsers() throws Exception {
+		end = "\r\n";
+		for (String file : new String[]{null, "glow.glsl", "same.glsl"}) {
+			open();
+			open = file;
+			LibraryUpdate.Compared compared = compare(2, false);
+			assertEquals(file, Set.of("glow.glsl", "mine.glsl"),
+					compared.yours());
+			assertEquals(file, Map.of("glow.glsl", LibraryUpdate.State.MERGED,
+					"more.glsl", LibraryUpdate.State.NEW),
+					compared.take().files());
+			update(2);
+			assertEquals(file, TWO.replace("1.0", "1.5").replace("\n", end),
+					all().get("glow.glsl"));
+			// The same again, with the file open after a kill.
+			open();
+			LibraryUpdate.apply(files(), compare(2, false).take(), false);
+			assertTrue(file, compare(2, false).same());
+		}
+	}
+
+	// As Git on Windows may leave them, though the library has others.
+	@Test
+	public void aCopyWithOtherLineEndsIsMerged() throws Exception {
+		open();
+		write(COPY + "/glow.glsl", ONE.replace("1.0", "1.5")
+				.replace("\n", "\r\n"));
+		write(COPY + "/same.glsl", "float same;\r\n");
+		assertEquals(Set.of("glow.glsl", "mine.glsl"),
+				compare(2, false).yours());
+		update(2);
+		assertEquals(TWO.replace("1.0", "1.5"), all().get("glow.glsl"));
+		assertEquals("float same;\r\n", all().get("same.glsl"));
 	}
 }
