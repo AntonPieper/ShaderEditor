@@ -47,29 +47,23 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 
 	/** A shader: the key of its folder opened before, and its path. */
 	public record Entry(@NonNull String key, @NonNull String path) {
-		/** Its name; a shader with parts is called as its folder is. */
-		@NonNull
-		public String name() {
-			int slash = path.lastIndexOf('/');
-			String shown = Contents.isMain(path) &&
-					slash > 0 ? path.substring(0, slash) : path;
-			return shown.substring(shown.lastIndexOf('/') + 1);
-		}
-
 		/** The folder its file lies in, "" for the root. */
 		@NonNull
 		public String parent() {
-			return path.substring(0, Math.max(0, path.lastIndexOf('/')));
+			return above(path);
 		}
 
-		/** The folder it lies in, a shader with parts above its own. */
-		@NonNull
-		public String folder() {
-			int slash = path.lastIndexOf('/');
-			String in = path.substring(0, Math.max(0, slash));
-			return Contents.isMain(path)
-					? in.substring(0, Math.max(0, in.lastIndexOf('/')))
-					: in;
+		// The folder it is listed in once from became to: a shader with
+		// parts above its own, while it is in it.
+		private String listed(String from, String to) {
+			String own = Kept.of(key).folder(path);
+			String now = Moves.renamed(path, from, to);
+			String folder = own != null ? Moves.renamed(own, from, to) : now;
+			return above(Moves.within(now, folder) ? folder : now);
+		}
+
+		private static String above(String path) {
+			return path.substring(0, Math.max(0, path.lastIndexOf('/')));
 		}
 	}
 
@@ -196,33 +190,31 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 	@NonNull
 	public OpenedFrom renamed(@NonNull String key, @NonNull String from,
 			@NonNull String to) {
-		List<Entry> now = new ArrayList<>(entries.size());
-		for (Entry entry : entries) {
-			now.add(key.equals(entry.key)
-					? new Entry(key, Moves.renamed(entry.path, from, to))
-					: entry);
-		}
 		Level tapped = level != null ? Level.of(level) : null;
 		String path = tapped != null && key.equals(tapped.key()) &&
 				!tapped.isAll() ? tapped.path() : null;
 		String moved = path != null ? Moves.renamed(path, from, to) : null;
 		boolean renamed = moved != null && !moved.equals(path);
 		String at = renamed ? Level.folder(key, moved).name() : level;
-		if (kind != Kind.FOLDER) {
-			return new OpenedFrom(kind, label, now, at);
-		}
-		if (tapped != null && key.equals(tapped.key()) && !tapped.isAll()) {
-			String folder = moved != null ? moved : "";
+		String folder = kind == Kind.FOLDER && tapped != null &&
+				key.equals(tapped.key()) && !tapped.isAll()
+				? moved != null ? moved : ""
+				: null;
+		List<Entry> now = new ArrayList<>(entries.size());
+		for (Entry was : entries) {
+			boolean here = key.equals(was.key);
+			Entry entry = here
+					? new Entry(key, Moves.renamed(was.path, from, to))
+					: was;
 			// A shader with parts lies in the folder above its own, and is
 			// also tapped inside its own.
-			for (Iterator<Entry> i = now.iterator(); i.hasNext(); ) {
-				Entry entry = i.next();
-				if (key.equals(entry.key) &&
-						!folder.equals(entry.folder()) &&
-						!folder.equals(entry.parent())) {
-					i.remove();
-				}
+			if (!here || folder == null || folder.equals(entry.parent()) ||
+					folder.equals(was.listed(from, to))) {
+				now.add(entry);
 			}
+		}
+		if (kind != Kind.FOLDER) {
+			return new OpenedFrom(kind, label, now, at);
 		}
 		return new OpenedFrom(kind, renamed
 				? line(moved.substring(moved.lastIndexOf('/') + 1))

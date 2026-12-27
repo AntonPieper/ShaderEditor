@@ -9,6 +9,19 @@ import org.junit.Test;
 
 public class ProjectManifestTest {
 	@Test
+	public void theMainShaderIsTheEntryElseMainFrag() {
+		ProjectPath wide = ProjectPath.of("Pond/src/wide.frag");
+		ProjectPath main = ProjectPath.of("Pond/main.frag");
+		assertEquals(wide, ProjectManifest.mainShader("Pond", wide,
+				at -> true));
+		assertEquals(main, ProjectManifest.mainShader("Pond", wide,
+				main::equals));
+		assertEquals(main, ProjectManifest.mainShader("Pond", null,
+				main::equals));
+		assertNull(ProjectManifest.mainShader("Pond", wide, at -> false));
+	}
+
+	@Test
 	public void absentManifestIsVersionOneWithMainEntry() {
 		assertEquals(1, ProjectManifest.DEFAULT.projectVersion());
 		assertEquals("main.frag", ProjectManifest.DEFAULT.entry().toString());

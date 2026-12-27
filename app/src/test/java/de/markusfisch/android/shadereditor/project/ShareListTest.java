@@ -179,11 +179,67 @@ public class ShareListTest {
 				() -> true));
 	}
 
+	// A main.frag makes its folder one shader in the archive too; another
+	// name does so only with the manifest, which goes once, without the path
+	// to a library of one's own.
+	@Test
+	public void anArchiveOfAMainShaderNamesIt() throws IOException {
+		String manifest = "{\"entry\": \"wide.frag\", \"libraries\": " +
+				"{\"mine\": \"../mine\"}}";
+		write("Ink/shader-project.json", manifest);
+		write("Ink/wide.frag", MAIN);
+		write("Ink/README.md", "12345");
+		ShareList list = list("Ink", null);
+		assertEquals(MAIN, list.needed().text());
+		String wide = "Ink/wide.frag";
+		String names = "Ink/shader-project.json";
+		File zip = zip(list, List.of("Ink/README.md"));
+		assertTrue(entries(zip).containsAll(Set.of(wide, names)));
+		try (ZipFile read = new ZipFile(zip)) {
+			assertFalse(new String(read.getInputStream(read.getEntry(names))
+					.readAllBytes(), StandardCharsets.UTF_8)
+					.contains("../mine"));
+		}
+		assertTrue(entries(zip(list, List.of("Ink/README.md", names)))
+				.containsAll(Set.of(wide, names)));
+		// Alone in one, as a text too long to be handed over is.
+		assertTrue(entries(list.needed().write(new File(temp.getRoot(),
+				"shared"), "Ink", null, null, 1f, "1", 1794751402000L))
+				.contains(names));
+	}
+
+	// The outer folder is the shader, though the inner one is one too.
+	@Test
+	public void anEntryInAFolderThatIsAShaderBringsItsOwn()
+			throws IOException {
+		write("Ink/shader-project.json", "{\"entry\": \"in/main.frag\"}");
+		write("Ink/in/main.frag", "#include \"a.glsl\"\n" + MAIN);
+		write("Ink/in/a.glsl", "");
+		assertTrue(list("Ink", null).needed().files().containsKey(
+				"Ink/shader-project.json"));
+	}
+
+	// Of a name that is a folder's, and none by case.
+	@Test
+	public void anEntryIsAFile() throws IOException {
+		write("Ink/main.frag", MAIN);
+		write("Ink/src/a.frag", MAIN);
+		for (String entry : new String[]{"src", "Main.frag", "../a.frag",
+				"/main.frag"}) {
+			write("Ink/shader-project.json", "{\"entry\": \"" + entry +
+					"\"}");
+			assertEquals(entry, "Ink/main.frag", list("Ink", null).needed()
+					.entry().toString());
+		}
+	}
+
 	@Test
 	public void theManifestSaysTheShader() throws IOException {
 		write("Ink/shader-project.json", "{\"entry\": \"a.frag\"}");
-		write("Ink/main.frag", MAIN);
 		assertEquals(List.of("a.frag 0 0"), names(list("Ink", null).needs()));
+		write("Ink/main.frag", MAIN);
+		assertEquals("Ink/main.frag",
+				list("Ink", null).needed().entry().toString());
 		write("Ink/a.frag", MAIN);
 		assertEquals("Ink/a.frag",
 				list("Ink", null).needed().entry().toString());

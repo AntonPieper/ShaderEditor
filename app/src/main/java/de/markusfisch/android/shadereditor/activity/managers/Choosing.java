@@ -28,7 +28,6 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.navigation.Chosen;
-import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Kept;
@@ -255,19 +254,14 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	private Chosen.Entry entry(@NonNull Row row) {
 		Item.Place place = browser.placeOf(row);
 		String key = place.level().key();
-		return Chosen.of(row, place, contents(key), projects.isExamples(key));
+		return Chosen.of(row, place, projects.isExamples(key));
 	}
 
 	@NonNull
 	private Chosen.Entry entry(@NonNull Projects.Seen seen) {
 		return Chosen.seen(seen.id(), seen.path().toString(),
-				SheetContent.nameOf(seen), seen.site(), contents(seen.id()),
+				SheetContent.nameOf(seen), seen.site(),
 				projects.isExamples(seen.id()));
-	}
-
-	@Nullable
-	private static Contents contents(@Nullable String key) {
-		return key != null ? Kept.of(key).known : null;
 	}
 
 	private void toggle(@NonNull Chosen.Entry entry) {

@@ -158,8 +158,6 @@ final class FolderSource {
 	// The pictures of the files read, by path, and the wallpaper's file.
 	private final Map<String, Shot> pictures = new HashMap<>();
 	private String wallpaper;
-	// The shader each folder is, if it is one, by the folder's path.
-	private final Map<String, String> mains = new HashMap<>();
 	// What the manifests of the folders say, by the folder's path.
 	private final Map<String, OpenProject.Manifest> manifests =
 			new HashMap<>();
@@ -449,7 +447,7 @@ final class FolderSource {
 		// gone.
 		String in = path.isEmpty() ? "" : path + "/";
 		for (String above : new ArrayList<>(readings.keySet())) {
-			String main = mains.get(above);
+			String main = holdings.main(above);
 			if (!above.equals(path) && main != null && main.startsWith(in)) {
 				put(above, readings.get(above).again());
 				handler.post(() -> read(above));
@@ -486,18 +484,16 @@ final class FolderSource {
 	}
 
 	/**
-	 * Takes the picture kept for the file at path, and for its folder
-	 * when it is that folder's main.frag; its rows change, and what the
-	 * folders above it show.
+	 * Takes the picture kept for the file at path, and for the folder it
+	 * is the main shader of; its rows change, and what the folders above
+	 * it show.
 	 */
 	void setPicture(@NonNull ProjectPath path, @NonNull Shot shot) {
 		String file = path.toString();
 		pictures.put(file, shot);
-		if (path.getFileName().equals(ProjectManifest.MAIN.toString())) {
-			int slash = file.lastIndexOf('/');
-			if (slash > 0) {
-				pictures.put(file.substring(0, slash), shot);
-			}
+		String folder = Kept.of(key).folder(file);
+		if (folder != null) {
+			pictures.put(folder, shot);
 		}
 		hold(above(file), false);
 	}
@@ -666,20 +662,28 @@ final class FolderSource {
 		List<OpenProject.Used> used = used(project);
 		// What the manifest says: what it runs, or why not.
 		OpenProject.Manifest manifest = manifests.get(path);
-		String manifestLine = manifest == null
+		String main = holdings.main(path);
+		ProjectPath entry = manifest != null ? manifest.entry() : null;
+		String names = entry == null ? null : entry.toString().substring(
+				path.isEmpty() ? 0 : path.length() + 1);
+		// Without its main.frag it is no shader, as a library is none.
+		String manifestLine = manifest == null || main == null &&
+				ProjectManifest.MAIN.toString().equals(names)
 				? null
-				: manifest.entry() != null
-				? words.runs(manifest.entry().toString().substring(
-						path.isEmpty() ? 0 : path.length() + 1))
+				: entry != null && entry.toString().equals(main)
+				? words.runs(names)
 				: context.getString(R.string.nav_manifest_invalid,
-						SaidWords.of(context, manifest.problem()));
+						SaidWords.of(context, entry == null
+								? manifest.problem()
+								: Said.of(Said.Kind.ENTRY_MISSING, names,
+										ProjectManifest.FILE.toString())));
 		if (readsBelow()) {
 			holdings.setOpened(folders.opened());
 		}
 		List<Listing.Section> sections = FolderListing.sections(
 				new FolderListing.Facts(in, reading.called(path,
 						Kept.of(key).called), pictures,
-						wallpaper, manifestLine, mains.get(path), ordered != null
+						wallpaper, manifestLine, main, ordered != null
 								? ordered.linked()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
@@ -833,14 +837,19 @@ final class FolderSource {
 	}
 
 	// The pictures of items by path, and that of runs, the file that runs,
-	// when it is in a folder below them.
+	// when it is in a folder below them. mains: the main shaders known of
+	// folders, by their paths.
 	@NonNull
 	static Map<String, Shot> pictures(@NonNull Looks looks,
 			@NonNull List<OpenProject.Item> items,
-			@Nullable ProjectPath runs) {
+			@Nullable ProjectPath runs, @NonNull Map<String, String> mains) {
 		Map<String, Shot> read = new HashMap<>();
 		for (OpenProject.Item item : items) {
-			Shot shot = picture(looks, item);
+			// What the folder was seen to run, else its main.frag.
+			String main = item.folder() ? mains.get(item.path().toString())
+					: null;
+			Shot shot = main != null ? looks.picture(ProjectPath.of(main))
+					: picture(looks, item);
 			if (shot != null) {
 				read.put(item.path().toString(), shot);
 			}
@@ -1104,6 +1113,7 @@ final class FolderSource {
 		Contents known = readsBelow() ? contents.known() : null;
 		// Which read this is: one asked for later replaces it.
 		int generation = reading.generation();
+		Map<String, String> mains = holdings.mains();
 		ProjectPath folder = path.isEmpty()
 				? null
 				: ProjectPath.parse(path).value();
@@ -1147,9 +1157,10 @@ final class FolderSource {
 								? said.entry()
 								: null, at -> at.getFolder().equals(path)
 								? has(items, at.getFileName())
-								: listed.files().exists(at))
+								: listed.files().isFile(at))
 						: null;
-				Map<String, Shot> read = pictures(looks, items.items(), main);
+				Map<String, Shot> read = pictures(looks, items.items(), main,
+						mains);
 				List<String> folders = new ArrayList<>();
 				for (OpenProject.Item item : items.items()) {
 					if (item.folder()) {
@@ -1196,6 +1207,14 @@ final class FolderSource {
 					// the gone file's picture.
 					forgetPictures(path);
 					pictures.putAll(read);
+					if (folder != null && main != null) {
+						Shot shows = read.get(main.toString());
+						if (shows != null) {
+							pictures.put(path, shows);
+						} else {
+							pictures.remove(path);
+						}
+					}
 					holdings.put(held);
 					readmes.put(path, readme);
 					if (origin != null) {
@@ -1213,7 +1232,8 @@ final class FolderSource {
 						origins.remove(path);
 					}
 					manifests.put(path, said);
-					mains.put(path, main != null ? main.toString() : null);
+					holdings.putMain(path, main != null ? main.toString()
+							: null);
 					wallpaper = wallpaperFile != null
 							? wallpaperFile.toString()
 							: null;
@@ -1254,10 +1274,7 @@ final class FolderSource {
 		}
 		try {
 			listings.execute(() -> {
-				OpenProject.Manifest manifest = in.manifest(path);
-				ProjectPath main = ProjectManifest.mainShader(path,
-						manifest != null ? manifest.entry() : null,
-						in.files()::exists);
+				ProjectPath main = in.mainShader(path);
 				handler.post(() -> {
 					if (!closed) {
 						holdings.putMain(path, main != null

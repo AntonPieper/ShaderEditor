@@ -383,7 +383,7 @@ public class OwnNumbersTest {
 				path("Plasma.frag"));
 
 		Map<ProjectPath, ProjectPath> places = library.places(
-				path("Plasma.frag"), paths, null, numbers);
+				path("Plasma.frag"), null, paths, null, numbers);
 		moment.copyTo(library.copy(places), paths, numbers,
 				problems -> problems.values().forEach(
 						org.junit.Assert::assertNull));

@@ -731,7 +731,9 @@ public final class Projects {
 					});
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
 					numbers != null && library.enter() == null
-							? library.places(entry, paths, root, numbers)
+							? library.places(entry,
+									moment.project().mainFolder(entry),
+									paths, root, numbers)
 							: null, problem -> null);
 			Library.Copy copy = places != null ? library.copy(places) : null;
 			main.post(() -> {
