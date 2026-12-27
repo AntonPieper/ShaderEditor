@@ -114,6 +114,8 @@ public final class Repo {
 		// a sign-in, does not take what was typed or what it took before,
 		// lets it read only, or not at this repository.
 		SIGN_IN, REFUSED, EXPIRED, MAY_NOT_WRITE, NOT_FOR_REPOSITORY,
+		// Android 17 has yet to let the app reach the local network.
+		LOCAL_NETWORK,
 		// The host asks for a sign-in that is not here, as Kerberos; its
 		// message is the host.
 		OTHER_SIGN_IN,
@@ -305,6 +307,7 @@ public final class Repo {
 			Logins logins, Login given) throws Failure {
 		Monitor monitor = new Monitor(progress);
 		progress.step(Step.CONNECTING, 0, 0);
+		LocalNetwork.guard(url);
 		Ssh ssh = Ssh.of(url);
 		Https https = Https.of(url, logins, given);
 		try (Git git = Git.cloneRepository().setURI(url).setDirectory(into)
@@ -360,6 +363,7 @@ public final class Repo {
 				if (key) {
 					url = overSsh(url);
 				}
+				LocalNetwork.guard(url);
 				ssh = Ssh.of(url);
 				https = Https.of(url, logins, given);
 				try {
@@ -423,6 +427,7 @@ public final class Repo {
 				if (key) {
 					url = overSsh(url);
 				}
+				LocalNetwork.guard(url);
 				ssh = Ssh.of(url);
 				https = Https.of(url, logins, given);
 				// What is there first, so that only the one branch that
@@ -653,6 +658,7 @@ public final class Repo {
 				if (key) {
 					url = overSsh(url);
 				}
+				LocalNetwork.guard(url);
 				ssh = Ssh.of(url);
 				https = Https.of(url, logins, given);
 				String merges = repository.getConfig().getString(

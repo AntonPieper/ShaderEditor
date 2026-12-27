@@ -43,6 +43,7 @@
 	<string name="git_pull">Pull</string>
 	<string name="git_pulling">Pulling %s…</string>
 	<string name="git_up_to_date">Already up to date</string>
+	<string name="git_local_network">Android keeps Shader Editor off the local network: allow “Nearby devices” in the app’s settings</string>
 	<string name="git_not_pulled_offline">Not pulled: no connection</string>
 	<string name="git_not_pulled">Not pulled: %s</string>
 	<string name="git_storage_full">not enough storage</string>
