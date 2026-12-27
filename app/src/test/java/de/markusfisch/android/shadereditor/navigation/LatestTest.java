@@ -157,6 +157,30 @@ public class LatestTest {
 		assertTrue(Tiles.is(rows.get(0)));
 	}
 
+	// The first level lists both: the folder and its shader say one thing,
+	// what lies deeper, in lib/ or with a hidden name counted in or not.
+	@Test
+	public void aShaderWithPartsSaysWhatItsFoldersRowSays() {
+		Wording words = new Wording(SUNDAY, UTC);
+		Contents contents = read("P/", "P/main.frag 5", "P/.hidden 1",
+				"P/lib/", "P/lib/n/", "P/lib/n/n.glsl 1", "glow/",
+				"glow/main.frag 4", "glow/glow.glsl 3", "one/",
+				"one/main.frag 2");
+		List<String> said = new ArrayList<>();
+		for (Row row : Latest.of(contents).firstRows(Map.of(), words)) {
+			Holdings holdings = new Holdings();
+			holdings.put(Map.of(row.name(), Holdings.hold(
+					contents.of(row.name()), path -> null)));
+			assertEquals(row.name(), holdings.row(new Row(row.name(),
+							Row.Kind.FOLDER, row.picture(), row.name(), null, 0,
+							null, row.marks(), row.actions()), null, words)
+							.picture().under(), row.detail());
+			said.add(row.name() + ": " + row.detail());
+		}
+		assertEquals(List.of("P: 3 files", "glow: Library", "one: 1 files"),
+				said);
+	}
+
 	// Its folder's name ends as no shader's does: the sign is its main
 	// shader's, the empty frame of one that never ran, not that of a file.
 	@Test

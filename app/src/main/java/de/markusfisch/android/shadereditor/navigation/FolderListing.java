@@ -64,9 +64,6 @@ public final class FolderListing {
 		/** The heading over the places of Explore. */
 		String explore();
 
-		/** The line of a folder that is a library, whatever it holds. */
-		String library();
-
 		/** Of one without a file. */
 		String holdsNothing();
 
