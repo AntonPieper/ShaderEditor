@@ -292,7 +292,7 @@ public final class BarFrame implements Frame {
 
 	@Override
 	public void textChanged() {
-		extraKeysManager.tools().textChanged();
+		extraKeysManager.tools().showEdits();
 		// Unseen, once the typing rests: the line has its place when the
 		// sheet opens.
 		statusbar.removeCallbacks(readLater);
@@ -422,7 +422,7 @@ public final class BarFrame implements Frame {
 		Object id = sheet.content().id();
 		if (!Objects.equals(id, shown)) {
 			shown = id;
-			extraKeysManager.tools().textChanged();
+			extraKeysManager.tools().showEdits();
 			sheet.content().readSeen(sheet::atRest);
 			// Before the sheet opens, so that nothing on it moves then.
 			// Another file's line goes at once.

@@ -145,6 +145,79 @@ public class TypingRowTest {
 		}
 	}
 
+	// Where a finger found a button it finds it after an Undo, and after
+	// the Redo that follows: among the signs and among a comment's tools.
+	@Test
+	public void noButtonChangesItsPlaceAsUndoAndRedoBecomePossible()
+			throws Exception {
+		start();
+		for (float font : new float[]{1, 2}) {
+			RuntimeEnvironment.setFontScale(font);
+			for (int dp : new int[]{411, 360, 320}) {
+				RuntimeEnvironment.setQualifiers("+w" + dp + "dp");
+				turn();
+				for (State state : new State[]{State.SIGNS,
+						State.COMMENT_SET}) {
+					if (Build.VERSION.SDK_INT < 28 &&
+							state == State.COMMENT_SET) {
+						continue;
+					}
+					String at = dp + "-" + font + "-" + state;
+					state.go(this);
+					settle();
+					List<String> before = places();
+					// Another place ends the run of typing: Undo takes back
+					// the letter alone.
+					int typed = connection().getTextBeforeCursor(
+							TEXT.length() * 2, 0).length();
+					caret(0);
+					caret(typed);
+					connection().commitText("y", 1);
+					settle();
+					view(R.id.tool_undo).performClick();
+					caret(typed);
+					settle();
+					until(() -> !words() && view(R.id.tool_redo).isEnabled());
+					assertEquals(at + " after Undo", before, places());
+					view(R.id.tool_redo).performClick();
+					settle();
+					until(() -> !words());
+					view(R.id.tool_undo).performClick();
+					caret(typed);
+					settle();
+					until(() -> !words());
+					assertEquals(at + " after Redo", before, places());
+					state.leave(this);
+				}
+			}
+		}
+	}
+
+	// Every button of the row that shows, where it is and how wide.
+	private List<String> places() {
+		ViewGroup row = (ViewGroup) view(R.id.extra_keys);
+		List<String> places = new ArrayList<>();
+		for (int i = 0; i < row.getChildCount(); ++i) {
+			View child = row.getChildAt(i);
+			if (child.getVisibility() == View.VISIBLE) {
+				places.add(row.getResources().getResourceEntryName(
+						child.getId()) + " " + child.getLeft() + " " +
+						child.getWidth());
+			}
+		}
+		if (shows(R.id.comment_tools)) {
+			ViewGroup tools = (ViewGroup) view(R.id.comment_tools_row);
+			for (int i = 0; i < tools.getChildCount(); ++i) {
+				View tool = tools.getChildAt(i);
+				if (tool.getVisibility() == View.VISIBLE) {
+					places.add(i + " " + tool.getLeft() + " " +
+							tool.getWidth());
+				}
+			}
+		}
+		return places;
+	}
+
 	private void everyStateFits(String language) throws Exception {
 		RuntimeEnvironment.setQualifiers("+" + language);
 		start();
@@ -981,7 +1054,7 @@ public class TypingRowTest {
 		assertTrue(now(), now().contains(typed + "\n"));
 		// Also where the user scrolled them to.
 		type("");
-		items().scrollBy(3 * signWidth(), 0);
+		items().scrollBy(4 * signWidth(), 0);
 		until(() -> inRow("}") != null);
 		int[] scrolled = middle(inRow("}"));
 		tapAt(scrolled);
@@ -1038,7 +1111,7 @@ public class TypingRowTest {
 	public void aSignRightAfterALetterIsTaken() throws Exception {
 		start();
 		for (String[] typed : new String[][]{{"si", "n", "("},
-				{"ab", "s", "("}, {"tim", "e", ";"}, {"s", "m", "("},
+				{"ab", "s", "("}, {"tim", "e", ";"}, {"ta", "n", "("},
 				{"smoothste", "x", ")"}}) {
 			type(typed[0]);
 			until(this::words);
