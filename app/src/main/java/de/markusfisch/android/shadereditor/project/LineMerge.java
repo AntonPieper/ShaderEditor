@@ -20,7 +20,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 final class LineMerge {
 	// Past this many lines inserted and deleted two texts are not compared,
 	// which would take longer than it helps: a clash.
-	private static final int MOST_CHANGES = 4_000;
+	static final int MOST_CHANGES = 4_000;
 
 	// Lines start to end of the base are now from to to of the other text.
 	record Hunk(int start, int end, int from, int to) {

@@ -43,6 +43,9 @@ public final class Conflicts {
 	private static final Pattern APP = Pattern.compile(
 			"<<<<<<< (\\d{1,9},\\d{1,9}|-)");
 
+	/** How the name of a merge with what another app stored begins. */
+	public static final String STORED = "storage ";
+
 	public static final Conflicts NONE = new Conflicts(List.of(), -1);
 
 	// In the order of the text.
@@ -320,20 +323,20 @@ public final class Conflicts {
 
 	/**
 	 * Whether line, the first of a side, begins with the byte order mark of
-	 * the file: only in a conflict that begins the text. Elsewhere it is a
-	 * character like any.
+	 * the file: only in a conflict of Git's that begins the text. Elsewhere it
+	 * is a character like any; what another app stored was read without it.
 	 */
 	public static boolean hasBom(Text text, int line) {
 		if (!text.line(line).startsWith("\uFEFF") ||
 				mark(text.line(0)) != '<') {
 			return false;
 		}
-		for (int i = 1; i < line; ++i) {
+		for (int i = 1; i < text.lineCount(); ++i) {
 			if (mark(text.line(i)) == '>') {
-				return false;
+				return i > line && !text.line(i).startsWith(STORED, 8);
 			}
 		}
-		return true;
+		return false;
 	}
 
 	// With the line break of the last one; there is always a line behind.

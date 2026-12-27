@@ -1582,11 +1582,13 @@ public final class OpenProject {
 	/**
 	 * Resolve the conflict of path as the user saw it at revision seen:
 	 * reload the stored text, keep the unsaved text so the next save
-	 * overwrites that revision, or merge both, see {@link StoredMerge}, as
-	 * one change that can be undone like a reload. Nothing happens when the
-	 * file is not in conflict at seen anymore, or when what storage holds in
-	 * its place is no text: a picture, or a file too large, is neither
-	 * reloaded nor written over by consent.
+	 * overwrites that revision, or merge both, see {@link StoredMerge}, which
+	 * begins a new history, as a pull with conflicts does: Undo ends there.
+	 * What is typed meanwhile, or a batch that is open, leaves the text as
+	 * it is and in conflict. Nothing happens when the file is not in
+	 * conflict at seen anymore, or when what storage holds in its place is
+	 * no text: a picture, or a file too large, is neither reloaded nor
+	 * written over by consent.
 	 */
 	public void resolve(ProjectPath path, Choice choice, String seen) {
 		resolve(path, choice, seen, problem -> {
@@ -4118,8 +4120,7 @@ public final class OpenProject {
 		ProjectPath path = record.path;
 		Document document = request.document();
 		texts.save(path, document != null ? document.text() : null,
-				record.merge() != null ? record.merge().revision() : null,
-				request.state(), expected, save -> {
+				record.merged(), request.state(), expected, save -> {
 					if (records.get(path) != record) {
 						// Closed since.
 					} else if (save.outcome() instanceof Saved saved) {
@@ -4198,7 +4199,7 @@ public final class OpenProject {
 				record.adoptSaved(request, checked.revision());
 			} else if (checked.text() != null && record.adoptStored(
 					request, request.document(), request.revision(),
-					checked.text(), null, checked.revision(), -1, -1)) {
+					checked.text(), checked.revision(), -1, -1)) {
 				reread.add(path);
 			} else {
 				record.observe(request, checked.found(),
@@ -4232,15 +4233,12 @@ public final class OpenProject {
 		boolean typed = document != null && document == asked &&
 				document.revision() == at && document.isModified();
 		if (typed) {
-			if (merge) {
-				flush(record, record.flushToMerge());
-			}
 			flush(record);
 		}
 		int held = typed ? record.holding() : -1;
 		texts.reload(path, held, expect, seen, merge && typed
 				? document.text()
-				: null, record.merge(), reloaded -> {
+				: null, record.merged(), record.made(), reloaded -> {
 			FileTexts.Opening opening = reloaded.opening();
 			boolean took = false;
 			Said problem = null;
@@ -4255,9 +4253,14 @@ public final class OpenProject {
 				problem = Said.of(Said.Kind.CANNOT_BE_READ);
 			} else if (expect && !Objects.equals(seen, opened.revision())) {
 				problem = Said.of(Said.Kind.CHANGED_AGAIN);
-			} else if (merge && reloaded.merged() == null) {
+			} else if (merge) {
 				// Typed on meanwhile, it is only asked again.
-				problem = typed ? Said.of(Said.Kind.CANNOT_MERGE) : null;
+				took = reloaded.merged() != null && record.adoptMerge(
+						request, asked, at, reloaded.merged(),
+						opened.revision());
+				problem = typed && reloaded.merged() == null
+						? Said.of(Said.Kind.CANNOT_MERGE)
+						: null;
 			} else if (typed && reloaded.aside() < 0) {
 				problem = Said.of(Said.Kind.NOT_KEPT_FIRST);
 			} else {
@@ -4266,22 +4269,19 @@ public final class OpenProject {
 						!record.edited()
 						? take(record, request, opened)
 						: record.adoptStored(request, asked, at,
-								opened.text(), reloaded.merged(),
-								opened.revision(), reloaded.aside(), held);
+								opened.text(), opened.revision(),
+								reloaded.aside(), held);
 			}
 			// What was read and not taken is what storage was seen to hold.
 			if (!took && opening instanceof FileTexts.Opened opened) {
 				record.observe(request, FileTexts.Found.CHANGED,
 						opened.revision());
 			}
-			if (!took && records.get(path) == record &&
-					(reloaded.aside() >= 0 || merge && typed)) {
-				// Not replaced after all: the journal is put back, and what a merge
-				// had it hold is written anew.
+			if (!took && reloaded.aside() >= 0 &&
+					records.get(path) == record) {
+				// Not replaced after all: the journal is put back.
 				record.putBack();
-				if (reloaded.aside() >= 0) {
-					texts.putBack(path, reloaded.aside());
-				}
+				texts.putBack(path, reloaded.aside());
 			}
 			end(record, request);
 			flush(record);
@@ -4372,7 +4372,7 @@ public final class OpenProject {
 			texts.forgetHistory(record.path);
 		} else {
 			texts.keepHistory(record.path, document.text(),
-					document.history());
+					document.history(), record.merged());
 		}
 	}
 
@@ -4428,18 +4428,7 @@ public final class OpenProject {
 		if (records.get(record.path) != record) {
 			return;
 		}
-		// What a reload replaced is kept while undo or redo lead to it.
-		for (int number : record.unreachable()) {
-			texts.forget(record.path, number);
-		}
-		flush(record, record.flush(fence));
-		// The history goes with the text, so undo survives the process
-		// being killed whenever the text does, also in front. After it:
-		// the text never waits for the history to be written.
-		keepHistory(record);
-	}
-
-	private void flush(FileRecord record, FileRecord.Flush flush) {
+		FileRecord.Flush flush = record.flush(fence);
 		if (flush != null) {
 			texts.journal(record.path, flush, written -> {
 				record.acknowledge(flush, written);
@@ -4451,6 +4440,14 @@ public final class OpenProject {
 				changed();
 			});
 		}
+		// What a reload replaced is kept while undo or redo lead to it.
+		for (int number : record.unreachable()) {
+			texts.forget(record.path, number);
+		}
+		// The history goes with the text, so undo survives the process
+		// being killed whenever the text does, also in front. After it:
+		// the text never waits for the history to be written.
+		keepHistory(record);
 	}
 
 	private void afterWorker(Runnable then) {
@@ -4568,7 +4565,8 @@ public final class OpenProject {
 		Map<ProjectPath, Said> unreadable = new HashMap<>();
 		Set<ProjectPath> merging = new HashSet<>();
 		for (FileRecord record : records.values()) {
-			if (record.merging) {
+			// Also one with what is stored: Undo may bring its marks back.
+			if (record.merging || record.marks() != null) {
 				merging.add(record.path);
 			}
 			// A key does not change what is known until it is known.

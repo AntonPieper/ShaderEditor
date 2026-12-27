@@ -154,6 +154,14 @@ public interface ProjectStore extends ProjectFiles {
 		return null;
 	}
 
+	/**
+	 * Whether a merge that is open there has the file at path in conflict, or
+	 * had it and it is settled: that merge decides it.
+	 */
+	default boolean isMerging(ProjectPath path) {
+		return false;
+	}
+
 	/** The storage itself, where this adds something to it. */
 	default ProjectStore stored() {
 		return this;

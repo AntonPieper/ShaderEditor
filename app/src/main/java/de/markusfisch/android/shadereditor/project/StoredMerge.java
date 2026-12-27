@@ -18,14 +18,14 @@ import de.markusfisch.android.shadereditor.editor.Text;
  * mark and the last, which names the stored version, tell the merge's own
  * from others: as long as there is one, no save writes the text. They are
  * marks only in a text that was merged with that version: see
- * {@link FileRecord#merge}.
+ * {@link Journal.Header}.
  */
 public final class StoredMerge {
 	private static final String END = ">>>>>>> ";
 	// The line that begins each conflict.
 	static final String BEGIN = "<<<<<<< yours";
-	// Of the characters it changes. Undo drops steps beyond four million,
-	// and has to lead back also once all is decided.
+	// Of the characters it changes. The history keeps four million: all
+	// decisions have to be in reach of Undo.
 	private static final int MOST = 1_000_000;
 
 	private StoredMerge() {
@@ -34,7 +34,7 @@ public final class StoredMerge {
 	/** What ends the marks of a merge with the text stored at revision. */
 	static String name(String revision) {
 		// Whatever a store calls its revisions.
-		return "storage " + ProjectFiles.revision(revision.getBytes(
+		return Conflicts.STORED + ProjectFiles.revision(revision.getBytes(
 				StandardCharsets.UTF_8)).substring(7, 19);
 	}
 
@@ -71,14 +71,15 @@ public final class StoredMerge {
 
 	/**
 	 * The changes, one after the other, that merge mine with stored, which
-	 * is at revision. Of the merge before, null for none, what is decided
-	 * stays and the rest is as our side has it, with the other's lines where
-	 * somebody typed in them. Null where they are not merged: a mark stands
+	 * is at revision. Of the merge with before, null for none, which gave
+	 * made, null where that is not known, what is decided stays and the rest
+	 * is as our side has it, with the other's lines where somebody may have
+	 * typed in them. Null where they are not merged: a mark stands
 	 * where they differ or is left alone, so that nobody could tell the
 	 * sides, or too much does.
 	 */
-	static List<Document.Change> changes(Text mine, FileRecord.Merge before,
-			Text stored, String revision) {
+	static List<Document.Change> changes(Text mine, String before,
+			Text made, Text stored, String revision) {
 		List<Document.Change> changes = new ArrayList<>();
 		Document merged = new Document(mine);
 		merged.addListener(new Document.Listener() {
@@ -88,13 +89,11 @@ public final class StoredMerge {
 			}
 		});
 		if (before != null) {
-			String name = name(before.revision());
-			Set<List<String>> written = theirs(before.made(), name);
-			Conflicts open = Conflicts.of(mine, name);
+			Conflicts open = Conflicts.of(mine, name(before));
+			List<Sides> written = sides(made, name(before));
+			List<Sides> now = sides(mine, name(before));
 			for (int i = open.count(); i-- > 0; ) {
-				Conflicts.Conflict one = open.get(i);
-				open.decide(merged, i, i + 1, written.contains(
-						Conflicts.side(mine, one.middle() + 1, one.end()))
+				open.decide(merged, i, i + 1, untouched(now, i, written)
 						? Conflicts.Side.OURS
 						: Conflicts.Side.BOTH, false);
 			}
@@ -107,6 +106,14 @@ public final class StoredMerge {
 		List<String> theirs = lines(stored);
 		List<LineMerge.Hunk> hunks = LineMerge.hunks(ours, theirs);
 		if (hunks == null) {
+			return null;
+		}
+		// Also those with nothing in their place, which are not searched for.
+		int differ = 0;
+		for (LineMerge.Hunk hunk : hunks) {
+			differ += hunk.end() - hunk.start() + hunk.to() - hunk.from();
+		}
+		if (differ > LineMerge.MOST_CHANGES) {
 			return null;
 		}
 		String end = END + name;
@@ -133,17 +140,41 @@ public final class StoredMerge {
 		return changes;
 	}
 
-	// The other side of each conflict as the merge wrote it.
-	private static Set<List<String>> theirs(Text made, String name) {
-		Set<List<String>> all = new HashSet<>();
-		Conflicts written = made != null
-				? Conflicts.of(made, name)
+	private record Sides(List<String> ours, List<String> theirs) {
+	}
+
+	private static List<Sides> sides(Text text, String name) {
+		List<Sides> sides = new ArrayList<>();
+		Conflicts all = text != null
+				? Conflicts.of(text, name)
 				: Conflicts.NONE;
-		for (int i = 0; i < written.count(); ++i) {
-			all.add(Conflicts.side(made, written.get(i).middle() + 1,
-					written.get(i).end()));
+		for (int i = 0; i < all.count(); ++i) {
+			Conflicts.Conflict one = all.get(i);
+			sides.add(new Sides(
+					Conflicts.side(text, one.start() + 1, one.base()),
+					Conflicts.side(text, one.middle() + 1, one.end())));
 		}
-		return all;
+		return sides;
+	}
+
+	// Whether the file's side of the conflict at at is as written. Those
+	// decided are gone and the others in order, so it is one of a few; where
+	// some have its other side, one of these. In doubt it is not.
+	private static boolean untouched(List<Sides> now, int at,
+			List<Sides> written) {
+		Sides one = now.get(at);
+		int last = at + written.size() - now.size();
+		boolean known = false;
+		for (int i = at; i <= last; ++i) {
+			known |= written.get(i).ours().equals(one.ours());
+		}
+		for (int i = at; i <= last; ++i) {
+			if ((!known || written.get(i).ours().equals(one.ours())) &&
+					!written.get(i).theirs().equals(one.theirs())) {
+				return false;
+			}
+		}
+		return at <= last;
 	}
 
 	private static List<String> lines(Text text) {

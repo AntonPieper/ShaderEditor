@@ -231,9 +231,10 @@ public final class ProjectFileManager {
 	@Nullable
 	private View bar;
 	private final MergeWithStored merge;
-	// The file whose merge takes long enough to be told.
+	// The file being merged, and whether that takes long enough to be told.
 	@Nullable
 	private ProjectFile merging;
+	private boolean mergesLong;
 	// The sentence of the bar a screen reader was sent to last.
 	@Nullable
 	private String pointed;
@@ -1388,10 +1389,11 @@ public final class ProjectFileManager {
 		if (away != null) {
 			sentence = away.sentence;
 		}
-		text.setText(merging == shown
-				? activity.getString(R.string.conflict_merging,
-						shown.getTitle())
-				: sentence);
+		if (merging == shown && mergesLong) {
+			sentence = activity.getString(R.string.conflict_merging,
+					shown.getTitle());
+		}
+		text.setText(sentence);
 		if (away != null) {
 			((TextView) bar.findViewById(R.id.conflict_branch))
 					.setText(away.action);
@@ -1446,14 +1448,17 @@ public final class ProjectFileManager {
 	private void mergeStored(@NonNull ProjectFile shown,
 			@NonNull ProjectFile.Outside outside) {
 		Runnable back = focusBack();
+		merging = shown;
+		showOutside();
 		Runnable tell = () -> {
-			merging = shown;
+			mergesLong = true;
 			showOutside();
 		};
 		bar.postDelayed(tell, 300);
 		shown.resolve(outside, OpenProject.Choice.MERGE, () -> {
 			bar.removeCallbacks(tell);
 			merging = null;
+			mergesLong = false;
 			if (file != shown || destroyed) {
 				return;
 			}

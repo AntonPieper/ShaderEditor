@@ -10,6 +10,8 @@ import android.content.Context;
 import android.view.Menu;
 import android.view.View;
 import android.view.accessibility.AccessibilityManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.widget.TextView;
 
 import androidx.appcompat.widget.PopupMenu;
@@ -92,16 +94,22 @@ public class MergeWithStoredTest {
 	}
 
 	@Test
-	public void undoBringsTheBarBack() {
+	public void undoEndsAtTheMergeAndTheMenuHasTheWayBack() {
 		merge();
+		String merged = document().text().toString();
 		document().undo();
-		Screens.until("the bar", () -> shown(R.id.conflict_bar));
-		assertFalse(shown(R.id.merge_bar));
-		assertEquals(mine, document().text().toString());
-		document().redo();
-		Screens.until("the merge", () -> shown(R.id.merge_bar));
+		settle();
+		assertEquals(merged, document().text().toString());
+		assertTrue(shown(R.id.merge_bar));
 		assertFalse(shown(R.id.conflict_bar));
+		Menu menu = menu();
+		assertEquals("Rest of the file: Yours",
+				menu.getItem(0).getTitle().toString());
+		menu.performIdentifierAction(menu.getItem(0).getItemId(), 0);
+		settle();
+		assertEquals(mine, document().text().toString());
 	}
+
 
 	@Test
 	public void aDamagedMarkIsNamedAndNotSaved() throws IOException {
@@ -127,10 +135,7 @@ public class MergeWithStoredTest {
 		shadowOf(manager).setTouchExplorationEnabled(true);
 		screen.windowFocusChanged(true);
 		merge();
-		Deciding deciding = ReflectionHelpers.getField(
-				ReflectionHelpers.getField(files(), "merge"), "deciding");
-		Menu menu = new PopupMenu(screen.get(), code()).getMenu();
-		deciding.fill(menu);
+		Menu menu = menu();
 		menu.performIdentifierAction(menu.getItem(0).getItemId(), 0);
 		settle();
 		assertFalse(shown(R.id.merge_bar_more));
@@ -146,8 +151,9 @@ public class MergeWithStoredTest {
 		CodeView.Bands other = ReflectionHelpers.createNullProxy(
 				CodeView.Bands.class);
 		code().setBands(other);
-		document().undo();
-		Screens.until("the bar", () -> !shown(R.id.merge_bar));
+		click(R.id.merge_bar_yours);
+		click(R.id.merge_bar_next);
+		Screens.until("it is saved", () -> !shown(R.id.merge_bar));
 		assertSame(other, ReflectionHelpers.getField(code(), "bands"));
 	}
 
@@ -189,6 +195,15 @@ public class MergeWithStoredTest {
 		settle();
 		assertFalse(document().text().toString().contains("// theirs"));
 		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
+		// Once more, and Undo: no bar takes the marks of either for damaged.
+		write("// third\n" + code);
+		look();
+		document().undo();
+		settle();
+		assertTrue(shown(R.id.conflict_bar));
+		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
+		write("// newer\n" + code);
+		look();
 		click(R.id.merge_bar_theirs);
 		assertEquals("// newer\n" + code, document().text().toString());
 	}
@@ -198,12 +213,59 @@ public class MergeWithStoredTest {
 		ProjectFileManager files = files();
 		ReflectionHelpers.setField(files, "merging", file());
 		ReflectionHelpers.callInstanceMethod(files, "showOutside");
+		assertFalse(view(R.id.conflict_keep).isEnabled());
+		assertTrue(text(R.id.conflict_text).contains("unsaved text here"));
+		ReflectionHelpers.setField(files, "mergesLong", true);
+		ReflectionHelpers.callInstanceMethod(files, "showOutside");
 		assertTrue(text(R.id.conflict_text).endsWith("is being merged…"));
 		assertFalse(view(R.id.conflict_merge).isEnabled());
 		assertFalse(view(R.id.conflict_keep).isEnabled());
 		ReflectionHelpers.setField(files, "merging", null);
 		ReflectionHelpers.callInstanceMethod(files, "showOutside");
 		assertTrue(view(R.id.conflict_keep).isEnabled());
+	}
+
+	@Test
+	public void inTheKeyboardsBatchTheBarStays() throws IOException {
+		InputConnection input = code().onCreateInputConnection(
+				new EditorInfo());
+		assertTrue(input.beginBatchEdit());
+		click(R.id.conflict_merge);
+		Screens.until("it is over", () -> view(R.id.conflict_merge)
+				.isEnabled());
+		assertTrue(input.commitText("X", 1));
+		input.endBatchEdit();
+		settle();
+		assertFalse(document().text().toString().contains("<<<<<<<"));
+		assertTrue(input.performContextMenuAction(android.R.id.undo));
+		assertEquals(mine, document().text().toString());
+		assertTrue(shown(R.id.conflict_bar));
+		file().save(false);
+		settle();
+		assertEquals("// theirs\n" + code, read());
+	}
+
+	@Test
+	public void undoneWhileItIsSavedTheBarStays() throws IOException {
+		merge();
+		click(R.id.merge_bar_both);
+		String chosen = document().text().toString();
+		view(R.id.merge_bar_next).performClick();
+		document().undo();
+		look();
+		settle();
+		assertEquals(chosen, read());
+		assertTrue(document().text().toString().contains("<<<<<<<"));
+		assertTrue(shown(R.id.merge_bar));
+		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
+	}
+
+	private Menu menu() {
+		Deciding deciding = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(files(), "merge"), "deciding");
+		Menu menu = new PopupMenu(screen.get(), code()).getMenu();
+		deciding.fill(menu);
+		return menu;
 	}
 
 	private void merge() {

@@ -580,27 +580,16 @@ public final class Document {
 		}
 	}
 
+	public boolean isInBatch() {
+		return batches > 0;
+	}
+
 	public boolean canUndo() {
 		return !undo.isEmpty() || batchStep != null;
 	}
 
 	public boolean canRedo() {
 		return !redo.isEmpty();
-	}
-
-	// Whether Redo leads to state, and the state the last step made, or -1:
-	// also while a listener hears of one change of many.
-	public boolean redoes(int state) {
-		for (Step step : redo) {
-			if (step.stateAfter == state) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	public int lastState() {
-		return undo.isEmpty() ? -1 : undo.peekLast().stateAfter;
 	}
 
 	// Call it inside a batch, after its edits; a batch without edits has no

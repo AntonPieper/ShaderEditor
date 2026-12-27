@@ -76,7 +76,7 @@ final class MergeWithStored implements FileMerge {
 		} else if (open != null) {
 			name = open;
 		} else if (file.outside() != null) {
-			// Undone: the bar above the code asks again.
+			// All is decided, and the bar above the code asks again.
 			name = null;
 		}
 		if (name == null ? before != null : !name.equals(before)) {
@@ -144,6 +144,8 @@ final class MergeWithStored implements FileMerge {
 		deciding.show(null);
 		listener.onWritten(file, Collections.singleton(file.getPath()));
 		listener.onSaved(1);
+		// Undo may have brought marks back while it was written.
+		look(file);
 	}
 
 	// Not offered of a file that is alone.
