@@ -15,6 +15,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -425,4 +426,49 @@ public class LibraryUpdateCutTest {
 					take.names().get("fft"));
 		}
 	}
+
+	private LibraryCalls.Calls merged(String was, String is)
+			throws Exception {
+		root = new File(folder.newFolder(), "project");
+		write("Sunset/lib/a/a.glsl", was);
+		write("Sunset/main.frag", "#include <a/a.glsl>\nvoid main() {}\n");
+		OpenProject.FolderTexts texts = texts();
+		ProjectPath at = ProjectPath.of("Sunset/lib/a/a.glsl");
+		return LibraryCalls.of(texts, texts.files(), ProjectPath.of(
+				"Sunset/lib/a"), Set.of(at), Set.of(at), Map.of(at,
+				is.getBytes(StandardCharsets.UTF_8)), UniformTable.builtins(),
+				() -> true);
+	}
+
+	// What the merge made of a file of the user's: two of one function, or
+	// a call that the new one does not take.
+	@Test
+	public void aMergedFileIsLookedInto() throws Exception {
+		String f = "float f(float x) {\n\treturn x;\n}\n";
+		LibraryCalls.Calls two = merged(f, f + "float g() {\n\treturn 1.0;" +
+				"\n}\nfloat f(float y) {\n\treturn y;\n}\n");
+		assertEquals(LibraryCalls.Fate.TWICE, two.calls().get(0).fate());
+		assertEquals("f", two.calls().get(0).name());
+		assertTrue(two.calls().get(0).lines().values().iterator().next()
+				.contains(1));
+		String caller = "float g() {\n\treturn f(1.0);\n}\n";
+		LibraryCalls.Calls changed = merged(f + caller,
+				"float f(vec2 x) {\n\treturn x.x;\n}\n" + caller);
+		assertEquals(LibraryCalls.Fate.CHANGED,
+				changed.calls().get(0).fate());
+		assertEquals(Set.of(5), changed.calls().get(0).lines().values()
+				.iterator().next());
+		// One that was changed with it, and other forms beside, are fine.
+		assertEquals(List.of(), merged(f + caller, "float f(vec2 x) {\n" +
+				"\treturn x.x;\n}\nfloat g() {\n\treturn f(vec2(1.0));\n}\n")
+				.calls());
+		assertEquals(List.of(), merged(f + caller, f + "float f(vec2 x) {" +
+				"\n\treturn x.x;\n}\n" + caller).calls());
+		// One in each branch of a condition.
+		assertEquals(List.of(), merged(f, "#ifdef GL_ES\n" + f + "#else\n" + f +
+				"#endif\n").calls());
+		// A prototype and its body.
+		assertEquals(List.of(), merged(f, "float f(float x);\n" + f).calls());
+	}
+
 }

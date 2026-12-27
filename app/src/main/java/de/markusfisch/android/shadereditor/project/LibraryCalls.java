@@ -77,6 +77,9 @@ public final class LibraryCalls {
 	// A condition may ask for a name that is not there.
 	private static final Pattern ASKS = Pattern.compile(
 			"\\s*#\\s*(if|ifdef|ifndef|elif|undef)\\b.*");
+	// What stands before a name that is declared: a type.
+	private static final Pattern DECLARES = Pattern.compile(
+			".*\\b(?!(return|else)\\b)\\w+\\s+");
 	private static final Pattern GIVES = Pattern.compile("\\b(in)?out\\b");
 	private static final Pattern SIZE = Pattern.compile("\\[([^\\]]*)\\]");
 	private static final Pattern PLAIN = Pattern.compile(
@@ -445,6 +448,8 @@ public final class LibraryCalls {
 						place.line() + 1);
 			}
 		}
+		doubled(then, declared, news);
+		refused(then, names, declared, news, later);
 		Code code = new Code(now, then, declared, news);
 		for (Map.Entry<BuiltTrees.Place, Use> use : uses.entrySet()) {
 			BuiltTrees.Place place = use.getKey();
@@ -473,6 +478,101 @@ public final class LibraryCalls {
 					? Fate.UNKNOWN : fate(meant, at.declared, called,
 							use.getValue().start, code);
 			add(name, called, fate, to, place.file(), place.line() + 1);
+		}
+	}
+
+	// Two functions of one name and the same parameters that the merge made
+	// of one that was: both are told.
+	private void doubled(BuiltTrees.Program then,
+			Map<Integer, Declared> before, Map<Integer, Declared> after) {
+		Map<String, Set<String>> was = bodies(null, before);
+		Map<String, Set<String>> is = bodies(then, after);
+		for (Declared one : after.values()) {
+			String form = one.symbol().name() + types(one.symbol());
+			Set<String> places = is.get(form);
+			if (places != null && places.size() > 1 &&
+					merged.contains(one.file()) &&
+					(!was.containsKey(form) || was.get(form).size() < 2)) {
+				for (Declared other : after.values()) {
+					if (places.contains(other.file() + ":" + other.line())) {
+						add(one.symbol().name(), true, Fate.TWICE,
+								one.file().getFileName(), other.file(),
+								other.line());
+					}
+				}
+			}
+		}
+	}
+
+	// Where each form of a function of the library is, of those with a body
+	// where program is given.
+	private Map<String, Set<String>> bodies(BuiltTrees.Program program,
+			Map<Integer, Declared> declared) {
+		Map<String, Set<String>> bodies = new HashMap<>();
+		for (Declared one : declared.values()) {
+			if (one.symbol().kind() == Knowledge.Kind.FUNCTION &&
+					!isTheirs(one.file()) && (program == null ||
+					program.compiled().text().charAt(
+							one.symbol().to() - 1) == '}')) {
+				String form = one.symbol().name() + types(one.symbol());
+				Set<String> places = bodies.get(form);
+				if (places == null) {
+					places = new HashSet<>();
+					bodies.put(form, places);
+				}
+				places.add(one.file() + ":" + one.line());
+			}
+		}
+		return bodies;
+	}
+
+	// The calls in a merged file that no form of the function there now takes.
+	private void refused(BuiltTrees.Program then, Set<String> names,
+			Map<Integer, Declared> before, Map<Integer, Declared> after,
+			Map<BuiltTrees.Place, Use> uses) {
+		String text = then.compiled().text();
+		Syntax.Names parsed = null;
+		for (Map.Entry<BuiltTrees.Place, Use> use : uses.entrySet()) {
+			BuiltTrees.Place place = use.getKey();
+			String name = place.spelled();
+			if (!merged.contains(place.file()) ||
+					after.containsKey(use.getValue().start) ||
+					!names.contains(name) || !place.code().substring(
+					place.end()).trim().startsWith("(") ||
+					ASKS.matcher(place.code()).matches() ||
+					// A declaration the compiler does not see is no call.
+					DECLARES.matcher(place.code().substring(0,
+							place.end() - name.length())).matches()) {
+				continue;
+			}
+			List<Knowledge.Symbol> forms = new ArrayList<>();
+			boolean other = false;
+			for (Declared one : after.values()) {
+				if (one.symbol().name().equals(name)) {
+					forms.add(one.symbol());
+					other |= one.symbol().kind() != Knowledge.Kind.FUNCTION;
+				}
+			}
+			if (forms.isEmpty() || other) {
+				continue;
+			}
+			if (parsed == null) {
+				parsed = GlslSyntax.INSTANCE.names(text, Syntax.Names.NONE,
+						then.compiled().version());
+			}
+			List<String> arguments = GlslSyntax.INSTANCE.argumentTypes(
+					use.getValue().start, text.length(), parsed,
+					Syntax.CURRENT, Knowledge.Scope.NONE);
+			boolean taken = false;
+			for (Knowledge.Symbol one : forms) {
+				taken |= one.parts().size() == arguments.size() &&
+						(arguments.contains(null) ||
+								GlslSyntax.accepts(types(one), arguments));
+			}
+			if (!taken) {
+				add(name, true, Fate.CHANGED, null, place.file(),
+						place.line() + 1);
+			}
 		}
 	}
 
