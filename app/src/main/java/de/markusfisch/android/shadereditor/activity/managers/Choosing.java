@@ -638,6 +638,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	// marking, not this; only the X does.
 	private void reach(@NonNull String key, @NonNull List<ProjectPath> paths,
 			@NonNull String name, boolean folders) {
+		// What was asked for before is not wanted any more.
+		int choice = ++asked;
 		if (project != null && key.equals(project.id())) {
 			actions.delete(key, project, paths, name, folders);
 			return;
@@ -645,7 +647,6 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		// Seen while the folder is opened, and none is marked meanwhile.
 		deleting = true;
 		setFetching(true);
-		int choice = asked;
 		int cross = crossed;
 		holds.look(key, opened -> {
 			OpenProject found = opened.project();
