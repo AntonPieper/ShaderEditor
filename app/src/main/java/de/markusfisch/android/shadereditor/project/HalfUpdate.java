@@ -239,9 +239,15 @@ public final class HalfUpdate {
 		WaitingUpdates.Writing written = writing(files, copy).get(file);
 		return written != null && written.before() != null &&
 				LineMerge.isText(written.before()) &&
-				LineMerge.same(LineMerge.rebased(draft.yours(),
-						draft.merged(), LineMerge.plain(written.before()),
-						name()), is);
+				LineMerge.same(rebased(file, draft,
+						LineMerge.plain(written.before())), is);
+	}
+
+	// draft for is, the user's file as it is now.
+	private byte[] rebased(String file, WaitingUpdates.Draft draft, byte[] is)
+			throws LibraryAdding.Refused {
+		return LineMerge.rebased(draft.yours(), marked(file, draft.yours(),
+				theirs().get(file)), draft.merged(), is, name());
 	}
 
 	// The files decided in their text.
@@ -300,7 +306,7 @@ public final class HalfUpdate {
 		byte[] of = draft != null ? draft.merged() : null;
 		if (isDecided(draft, file)) {
 			merged = Arrays.equals(draft.yours(), is) ? of
-					: LineMerge.rebased(draft.yours(), of, is, name());
+					: rebased(file, draft, is);
 		}
 		boolean settled = isSettled(file, merged);
 		String mine = text(is);

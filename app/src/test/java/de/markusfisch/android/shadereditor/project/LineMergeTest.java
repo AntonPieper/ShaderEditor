@@ -112,6 +112,23 @@ public class LineMergeTest {
 				marked("a\nb\nc\n", "one\nb\nc\n", "a\nb\ntwo\n"));
 	}
 
+	// The line of the first side stands above it as well.
+	@Test
+	public void aClashNobodyTypedInHasOnlyTheLinesOfTheOtherAsDecided() {
+		String merged = marked("a\n", "a\n}\n", "}\na\nt\n");
+		assertEquals("}\na\n<<<<<<< 1,0\n}\n=======\nt\n>>>>>>> n\n",
+				merged);
+		assertEquals("<<<<<<< -\nnew\n=======\n}\na\nt\n>>>>>>> n\n",
+				rebased(merged, merged));
+		assertEquals("<<<<<<< -\nnew\n=======\n}\na\na\nt\n>>>>>>> n\n",
+				rebased(merged, merged.replace("1,0\n}\n", "1,0\na\n")));
+	}
+
+	private static String rebased(String merged, String decided) {
+		return new String(LineMerge.rebased(bytes("a\n}\n"), bytes(merged),
+				bytes(decided), bytes("new\n"), "n"), StandardCharsets.UTF_8);
+	}
+
 	private static String marked(String base, String ours, String theirs) {
 		return new String(LineMerge.marked(bytes(base), bytes(ours),
 				bytes(theirs), "n"), StandardCharsets.UTF_8);

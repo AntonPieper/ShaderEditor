@@ -19,13 +19,17 @@ import java.util.TreeMap;
  * queue, but for {@link Compared#looked}.
  */
 public final class LibraryUpdate {
-	/** KEPT and MERGED: what the user changed stays in the file. */
+	/**
+	 * KEPT and MERGED: what the user changed stays in the file. CUT: so does
+	 * what they typed after a kill cut it off, but its end may be missing.
+	 */
 	public enum State {
 		CHANGES,
 		NEW,
 		GOES,
 		KEPT,
-		MERGED
+		MERGED,
+		CUT
 	}
 
 	// In a folder while its files are replaced, hidden: what a kill left has
@@ -97,7 +101,8 @@ public final class LibraryUpdate {
 					continue;
 				} else if (!written.containsKey(path)) {
 					library.remove(path);
-				} else if (this.files.get(file) == State.MERGED) {
+				} else if (this.files.get(file) == State.MERGED ||
+						this.files.get(file) == State.CUT) {
 					merged.add(path);
 				}
 			}
@@ -300,7 +305,7 @@ public final class LibraryUpdate {
 
 	// A folder with its files, and when they were changed last; cut are those
 	// that a kill cut off, of which files has the whole ones of before, typed
-	// those that the user may have typed in then: their ends go.
+	// those that the user may have typed in then: their ends may be missing.
 	private record Folder(ProjectPath at, Map<String, byte[]> files,
 			long changed, Set<String> cut, Set<String> typed) {
 	}
@@ -894,7 +899,9 @@ public final class LibraryUpdate {
 					plan != null ? plan : new LibraryThreeWay.Plan(whole,
 							Map.of(), Set.of(), List.of())) : Set.of();
 			for (String file : its.typed()) {
-				(half.isDecided(stored, file) ? dropped : lost).add(file);
+				if (!dropped.contains(file) && !lost.contains(file)) {
+					told.put(file, State.CUT);
+				}
 			}
 			return side(stored, its, mine, written, needed, older, names,
 					told, lost, noted.toString(), says, old,

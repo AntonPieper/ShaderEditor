@@ -313,7 +313,7 @@ final class Describing {
 				readme && description.readme() == null) {
 			return;
 		}
-		ProjectPath file = of.file().getPath();
+		ProjectPath file = HalfUpdate.place(of.file().getPath());
 		ProjectPath beside = readme ? beside(file, description.readme())
 				: file;
 		boolean toCode = !readme && !description.comments().isEmpty();
@@ -690,7 +690,7 @@ final class Describing {
 			sheet.dismiss();
 			return;
 		}
-		ProjectPath file = of.file().getPath();
+		ProjectPath file = HalfUpdate.place(of.file().getPath());
 		if (onReadme) {
 			file = beside(file, description.readme());
 		}

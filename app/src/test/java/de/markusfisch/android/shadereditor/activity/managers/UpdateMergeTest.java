@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Dialog;
 import android.content.DialogInterface;
+import android.graphics.Bitmap;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -41,6 +42,8 @@ import java.util.stream.Stream;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -385,6 +388,21 @@ public class UpdateMergeTest {
 		ProjectLinks links = ReflectionHelpers.getField(library(), "links");
 		assertEquals(ProjectPath.of(HIDDEN), links.file());
 		assertEquals(ProjectPath.of(FILE), links.place());
+		assertEquals(ProjectPath.of(FILE), InsertTexture.Target.of(
+				files().file().getProject(), links.file(), "").path());
+		Database.getInstance(RuntimeEnvironment.getApplication())
+				.getDataSource().texture.insertTexture("grain",
+						Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888));
+		String[] added = {null};
+		ReflectionHelpers.callInstanceMethod(library(), "bring",
+				ClassParameter.from(String.class, files().key()),
+				ClassParameter.from(String.class, HIDDEN),
+				ClassParameter.from(String.class, "uniform sampler2D grain;"),
+				ClassParameter.from(androidx.core.util.Consumer.class,
+						(androidx.core.util.Consumer<String>) text ->
+								added[0] = text));
+		Screens.until("the texture", () -> added[0] != null);
+		assertTrue(added[0], added[0].contains("\"../../../textures/"));
 		screen.recreate();
 		shows(HIDDEN);
 		press(R.id.bar_names);

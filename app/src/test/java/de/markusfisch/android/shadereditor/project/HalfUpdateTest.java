@@ -1163,14 +1163,72 @@ public class HalfUpdateTest {
 		String whole = result(compared);
 		cut(() -> LibraryUpdate.apply(files(), compared.take(), false), 41);
 		write(COPY + "/glow.glsl", whole.substring(0, 41) + "typed\n}\n");
-		assertEquals(Set.of("glow.glsl"), compare(2).take().dropped());
-		// Whole, with a change of it, nothing goes.
+		assertTrue(isCut("glow.glsl"));
+		// Whole, with a change of it, nothing is missing.
 		for (String text : new String[]{whole + "typed\n",
 				"typed\n" + whole, LONG + "typed\n",
 				whole.replace("l1\n", "")}) {
 			write(COPY + "/glow.glsl", text);
-			assertEquals(text, Set.of(), compare(2).take().dropped());
+			assertFalse(text, isCut("glow.glsl"));
 		}
+	}
+
+	private boolean isCut(String file) throws Exception {
+		LibraryUpdate.Side take = compare(2).take();
+		assertFalse("named twice", take.dropped().contains(file) &&
+				take.files().get(file) == LibraryUpdate.State.CUT);
+		return take.files().get(file) == LibraryUpdate.State.CUT;
+	}
+
+	// What a compiler asks for in a file cut off is how it ended.
+	@Test
+	public void theLastLineTypedAgainIsNotTheEnd() throws Exception {
+		onPickedFolder();
+		decide(2, new TreeSet<>());
+		write(COPY + "/glow.glsl", LONG + "}\n\n#endif\n");
+		LibraryUpdate.Compared compared = compare(2);
+		String whole = result(compared);
+		cut(() -> LibraryUpdate.apply(files(), compared.take(), false), 41);
+		write(COPY + "/glow.glsl", whole.substring(0, 41) +
+				"typed\n}\n\n#endif\n");
+		assertTrue(isCut("glow.glsl"));
+	}
+
+	// The editor saves without the line ends a file had.
+	@Test
+	public void aFileWithOtherLineEndsIsWhole() throws Exception {
+		write(site, "2/glow/glow.glsl",
+				"a of2\r\nsame\r\nsame\r\nb of2\r\nend\r\n");
+		decide(2, new TreeSet<>());
+		write(COPY + "/glow.glsl", LONG.replace("\n", "\r\n"));
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		write(COPY + "/glow.glsl", "typed\n" + LONG);
+		assertFalse(isCut("glow.glsl"));
+	}
+
+	// It is asked for, which says nothing of an end that is missing.
+	@Test
+	public void aFileCutOffAndInConflictIsNamedAsCutToo() throws Exception {
+		String base = "calm\nc1\nc2\nc3\nc4\n";
+		write(site, "1/glow/calm.glsl", base);
+		write(site, "2/glow/calm.glsl", base.replace("calm", "calm of2"));
+		write(COPY + "/calm.glsl", base + "my last\n");
+		decide(2, new TreeSet<>());
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		write(COPY + "/calm.glsl",
+				"calm typed\nc1\nc2\ntyped a lot, so it is longer\n");
+		assertTrue(open(compare(2)).contains("calm.glsl"));
+		assertTrue(isCut("calm.glsl"));
+	}
+
+	@Test
+	public void aLineWithASignNoTextHasEndsNoLook() throws Exception {
+		begin();
+		draft("glow.glsl", waiting().get("glow.glsl") + "\0" + "1\n\0x\n");
+		write(COPY + "/glow.glsl", "a other\nsame\nsame\nb mine\nend\n");
+		begin();
+		assertTrue(waiting().get("glow.glsl").endsWith("end\n\0" +
+				"1\n\0x\n"));
 	}
 
 	// Decided nothing in it: the change of the copy alone is merged.
@@ -1187,7 +1245,7 @@ public class HalfUpdateTest {
 		LibraryUpdate.apply(files(), compare(2).take(), false);
 		write(COPY + "/calm.glsl",
 				"calm of2\nc1\ntyped a lot, so it is longer\n");
-		assertEquals(Set.of("calm.glsl"), compare(2).take().lost());
+		assertTrue(isCut("calm.glsl"));
 	}
 
 	// The manifest says the new version until an Undo has ended.

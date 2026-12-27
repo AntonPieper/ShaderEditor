@@ -63,20 +63,29 @@ public final class WaitingUpdates implements FileTexts.Kept {
 					!hasEnd(after, text);
 		}
 
-		// From its last line with a word on, as any text may end in a brace.
-		private static boolean hasEnd(byte[] whole, byte[] text) {
-			int at = whole != null ? whole.length : 0;
-			while (at > 0 && !Character.isLetterOrDigit(whole[at - 1])) {
-				--at;
+		// From its last two lines with a word on: any text may end in a
+		// brace, and one line, as "#endif", is soon typed again.
+		private static boolean hasEnd(byte[] of, byte[] is) {
+			if (of == null) {
+				return false;
 			}
-			while (at > 0 && whole[at - 1] != '\n') {
-				--at;
+			// The editor keeps no line ends.
+			byte[] whole = LineMerge.plain(of);
+			byte[] text = LineMerge.plain(is);
+			int at = whole.length;
+			for (int lines = 0; lines < 2; ++lines) {
+				while (at > 0 && !Character.isLetterOrDigit(whole[at - 1])) {
+					--at;
+				}
+				while (at > 0 && whole[at - 1] != '\n') {
+					--at;
+				}
 			}
-			return whole != null && (LibraryUpdate.begins(text, whole) ||
+			return LibraryUpdate.begins(text, whole) ||
 					whole.length - at <= text.length && Arrays.equals(
 							Arrays.copyOfRange(whole, at, whole.length),
 							Arrays.copyOfRange(text, text.length -
-									(whole.length - at), text.length)));
+									(whole.length - at), text.length));
 		}
 
 		private static boolean begins(byte[] whole, byte[] is) {

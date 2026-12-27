@@ -1179,6 +1179,7 @@
 	<string name="library_file_kept">stays, with your changes</string>
 	<string name="library_file_merged">changes, your changes stay in</string>
 	<string name="library_file_yours">you changed it, your changes go</string>
+	<string name="library_file_cut">cut off, then changed by you: its end may be missing</string>
 	<string name="library_keep">Keep the old files too</string>
 	<string name="library_keep_in">in %1$s</string>
 	<string name="library_old_name">%s old</string>
