@@ -141,6 +141,28 @@ public class BarFrameTest {
 		assertEquals(View.GONE, view(R.id.sheet_wallpaper).getVisibility());
 	}
 
+	// ⌄, the folder and ⋮ stand in one row over the picture.
+	@Test
+	public void theRowOverThePictureCoversItsStrip() {
+		Object cover = field(view(R.id.preview), "cover");
+		ReflectionHelpers.callInstanceMethod(cover, "watch",
+				ReflectionHelpers.ClassParameter.from(Runnable.class,
+						(Runnable) () -> {
+						}));
+		openSheet();
+		view(R.id.preview).invalidate();
+		settle();
+		View row = view(R.id.sheet_signs);
+		assertTrue(row.isShown());
+		int[] of = new int[2];
+		row.getLocationInWindow(of);
+		int[] at = new int[2];
+		view(R.id.preview).getLocationInWindow(at);
+		int[] covered = ReflectionHelpers.callInstanceMethod(cover,
+				"covered");
+		assertEquals(of[1] + row.getHeight() - at[1], covered[3]);
+	}
+
 	@Test
 	public void anEntryClosesTheSheetAndDoesWhatItSays() {
 		openSheet();

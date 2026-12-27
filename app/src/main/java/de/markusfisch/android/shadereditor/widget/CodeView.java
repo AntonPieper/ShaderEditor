@@ -1387,18 +1387,20 @@ public class CodeView extends View {
 	 */
 	public void setSaid(int line, @Nullable List<String> lines,
 			@NonNull String close, @NonNull Runnable onClose) {
-		int before = said == null ? -1 : said.line();
+		Rect before = saidButton();
 		if (lines == null || said == null || said.line() != line) {
 			saidLines = 0;
 		}
 		said = lines != null
 				? new Below(line, List.copyOf(lines), Fix.of(close), onClose)
 				: null;
-		row = Row.NONE;
+		// The old row stays until the new one is laid: that moves rendered
+		// comments, whereupon a screen reader reads the button, and keeps
+		// a place without bounds for its frame.
 		placeRow();
 		invalidate();
 		// Its button is a node of its own.
-		if (before != (said == null ? -1 : said.line())) {
+		if (!Objects.equals(before, saidButton())) {
 			accessibility.pagesChanged();
 		}
 	}

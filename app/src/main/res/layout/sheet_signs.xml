@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Over the shader above the open sheet: close, the folder, more. -->
+<!-- Over the shader above the open sheet: close, the folder, more. In one row
+across it, so the whole row covers the picture, see PictureCover. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/sheet_signs"
+	android:tag="covers"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:gravity="center_vertical"

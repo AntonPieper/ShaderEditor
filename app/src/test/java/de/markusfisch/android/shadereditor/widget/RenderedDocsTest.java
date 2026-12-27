@@ -1292,6 +1292,44 @@ public class RenderedDocsTest {
 		}
 	}
 
+	// The frame is drawn where Android last read the focused node, also
+	// while the box's values change. Android 6 takes the focus away here at
+	// the next layout, as its window is not visible in this test.
+	@Test
+	@Config(sdk = 35)
+	public void theRowsButtonKeepsItsFrameWhileWhatIsSaidChanges() {
+		explore();
+		show(PART);
+		// Under the first line of code, in view however long it grows.
+		int line = 7;
+		view.setSaid(line, List.of("a = 1"), "Close", () -> {
+		});
+		frame();
+		settle();
+		view.getAccessibilityNodeProvider().performAction(1 << 30, FOCUS,
+				null);
+		assertFrame();
+		for (List<String> lines : List.of(List.of("a = 2"),
+				List.of("a = 3", "of 3", "at 1, 1"), List.of("a = 4"))) {
+			view.setSaid(line, lines, "Close", () -> {
+			});
+			frame();
+			settle();
+			assertFrame();
+		}
+	}
+
+	private void assertFrame() {
+		Rect drawn = new Rect();
+		assertTrue("no frame", ReflectionHelpers.callInstanceMethod(
+				view.getRootView().getParent(),
+				"getAccessibilityFocusedRect",
+				ReflectionHelpers.ClassParameter.from(Rect.class, drawn)));
+		Rect button = new Rect();
+		node(1 << 30).getBoundsInScreen(button);
+		assertEquals(button, drawn);
+	}
+
 	// Swipes on from id until nothing is left, and returns all it heard.
 	private List<String> swipe(int id, int step) {
 		List<String> heard = new ArrayList<>();
