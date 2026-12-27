@@ -364,8 +364,10 @@ public final class PageRows extends KeptFocusLayout {
 			super.scrollToPositionWithOffset(0, -page.rest());
 		}
 		super.onLayoutChildren(recycler, state);
-		if (!page.isRaised() || moves || getChildCount() == 0 ||
-				state.isPreLayout()) {
+		// Closed it is at the shader, whoever went to a row meanwhile: where
+		// it is scrolled says that the bar gives way to the list.
+		boolean free = page.isRaised() ? moves : page.isAtList();
+		if (free || getChildCount() == 0 || state.isPreLayout()) {
 			return;
 		}
 		if (followed >= 0 && page.isAtList() && followed != seen()) {

@@ -208,6 +208,30 @@ public class OverviewPageTest {
 		assertFalse(path.isLayoutRequested());
 	}
 
+	// Another file, as after "Save a copy", takes the list up a level while
+	// the sheet is closed: it goes to the folder it left, which only peeks
+	// out there. Scrolled for it the page took the bar away.
+	@Test
+	public void theClosedPageStaysAtTheShaderAsItsListGoesUp()
+			throws IOException {
+		File inner = new File(library, "Nest/inner");
+		assertTrue(inner.isDirectory() || inner.mkdirs());
+		shader(new File(inner, "deep.frag"));
+		start(3);
+		FolderBrowser browser = ReflectionHelpers.<NavigationDrawer>getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "drawer")
+				.browser();
+		browser.go(Level.folder(new Projects(RuntimeEnvironment
+				.getApplication()).libraryKey(), "Nest/inner"));
+		settle();
+		browser.goUp();
+		settle();
+		assertEquals("inner", browser.rows().get(0).name());
+		assertClosed();
+		assertEquals(0, page().scrolled());
+		assertTrue(view(R.id.shader_bar).isShown());
+	}
+
 	// Scrolled away the first row is in no window, and the page measures
 	// it: it hears every change there, not only the first.
 	@Test
