@@ -264,10 +264,22 @@ public class AddingLibraryTest {
 		// Chosen again, it is there.
 		addPass("noise.glsl", "soft.frag");
 		assertEquals(text, document(main).text().toString());
+		assertEquals("was there lib/noise", told.get(told.size() - 1));
 		undo.run();
 		run();
 		assertEquals(SHADER, document(main).text().toString());
 		assertFalse(copied());
+	}
+
+	@Test
+	public void aPassThatIsReadAgainIsNotCalledUnchanged() throws IOException {
+		addPass("soft.frag");
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(SHADER));
+		addPass("soft.frag");
+		assertTrue(document.text().toString().contains(READ));
+		assertEquals("used lib/noise in main.frag",
+				told.get(told.size() - 1));
 	}
 
 	@Test

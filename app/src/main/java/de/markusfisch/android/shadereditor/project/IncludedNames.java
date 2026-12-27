@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.syntax.DocComment;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
@@ -34,6 +35,11 @@ public final class IncludedNames {
 
 	// The most names a file completes from other files.
 	static final int MAX_NAMES = 2000;
+	// How a line of code looks beside words: a directive, a statement or
+	// a brace at its end, a value given to a name, or nothing but a call.
+	private static final Pattern CODE = Pattern.compile("^#\\s*[a-z]+\\b|" +
+			"^(?![-*+] |\\d+\\. ).*[;{}]\\s*(//.*)?$|" +
+			"^(\\w+ ){0,3}[\\w.\\[\\]]+ ?[-+*/]?= ?[^= ]|^\\w+\\(.*\\)$");
 
 	private final ProjectPath path;
 	// In the order of its lines.
@@ -187,30 +193,31 @@ public final class IncludedNames {
 
 	/**
 	 * As {@link #comment}, but code stays lines of its own between two
-	 * lines "```": what is in such a fence, and what is indented by two
-	 * more than the words the comment begins with and goes on no list item.
+	 * lines "```": what is in such a fence, and what is indented further
+	 * than the words and begins as {@link #CODE} does. Not by the indent
+	 * alone: notes, tables and licences are indented too.
 	 */
 	public static String commentWithCode(List<String> lines) {
 		return comment(lines, true);
 	}
 
 	private static String comment(List<String> lines, boolean marks) {
-		StringBuilder text = new StringBuilder();
+		StringBuilder said = new StringBuilder();
+		// The words, or the code, since the other of them ended.
+		StringBuilder part = new StringBuilder();
 		StringBuilder written = new StringBuilder();
 		boolean block = false;
 		boolean doc = false;
 		boolean code = false;
 		boolean fenced = false;
-		boolean item = false;
-		boolean coded = false;
-		// The indent of words behind a mark, and of lines without one.
-		int[] base = {-1, -1};
+		// The columns where words begin, and the code.
+		int base = Integer.MAX_VALUE;
 		int cut = 0;
 		for (String whole : lines) {
 			String line = whole.trim();
 			boolean opens = !block && line.startsWith("/*");
 			if (!block && !opens && !line.startsWith("//")) {
-				if (line.isEmpty() && text.length() == 0) {
+				if (line.isEmpty() && said.length() + part.length() == 0) {
 					continue;
 				}
 				break;
@@ -219,71 +226,65 @@ public final class IncludedNames {
 			int end = line.indexOf("*/", opens ? 2 : 0);
 			boolean closes = (block || opens) && end > -1;
 			block = (block || opens) && !closes;
-			String marked = closes ? line.substring(0, end) : line;
-			String rest = marked.replaceFirst("^(/[*/!]+|\\*+)", "");
-			String words = rest.trim();
-			int kind = rest.equals(marked) ? 1 : 0;
-			int indent = indent(kind == 1 ? whole : rest);
-			if (words.isEmpty() && text.length() > 0 && !fenced) {
+			String words = (closes ? line.substring(0, end) : line)
+					.replaceFirst("^(/[*/!]+|\\*+)", "").trim();
+			if (words.isEmpty() && !fenced &&
+					said.length() + part.length() > 0) {
 				break;
-			} else if (!words.isEmpty() || fenced) {
-				boolean fence = marks && words.startsWith("```");
-				boolean listed = words.matches("([-*+]|\\d+\\.) .*");
-				boolean further = base[kind] > -1 && indent >= base[kind] + 2;
-				boolean is = fenced && !fence ||
-						marks && !fence && further && !item && !listed;
-				item = !is && (listed || item && further);
-				if (base[kind] < 0) {
-					base[kind] = indent;
-				}
-				if (is && !code) {
-					cut = indent;
-					text.append(text.length() > 0 ? "\n" : "").append("```\n");
-				} else if (!is && code) {
-					text.append("\n```");
-				}
-				if (!fence) {
-					if (is) {
-						if (code) {
-							text.append('\n');
-						}
-						for (int i = indent - cut; i > 0; --i) {
-							text.append(' ');
-						}
-					} else if (text.length() > 0) {
-						text.append(code ? '\n' : ' ');
-					}
-					text.append(words);
-				}
-				coded |= is;
+			}
+			boolean fence = marks && words.startsWith("```");
+			int column = column(whole, words);
+			boolean is = marks && !fence && (fenced || column > base &&
+					(code || CODE.matcher(words).find()));
+			if (is != code) {
+				end(said, part, written, code, doc);
 				code = is;
-				fenced ^= fence;
+			}
+			fenced ^= fence;
+			if (!fence && !words.isEmpty()) {
+				if (!is) {
+					base = Math.min(base, column);
+				} else if (part.length() == 0) {
+					cut = column;
+				}
+				part.append(part.length() == 0 ? "" : is ? "\n" : " ");
+				for (int i = is ? cut : column; i < column; ++i) {
+					part.append(' ');
+				}
+				part.append(words);
 				written.append(closes ? line.substring(0, end + 2) : line)
 						.append('\n');
+			} else if (is && part.length() > 0) {
+				part.append('\n');
 			}
 			if (closes) {
 				break;
 			}
 		}
-		if (code) {
-			text.append("\n```");
-		}
-		String words = doc && !coded ? DocComment.words(written.toString())
-				: text.toString();
-		return words.isEmpty() ? null : GlslKnowledge.whole(words);
+		end(said, part, written, code, doc);
+		return said.length() == 0 ? null : GlslKnowledge.whole(said.toString());
 	}
 
-	// A tab is as four blanks.
-	private static int indent(String line) {
-		int indent = 0;
-		for (int i = 0; i < line.length(); ++i) {
-			char c = line.charAt(i);
-			if (c != ' ' && c != '\t') {
-				break;
-			}
-			indent += c == '\t' ? 4 : 1;
+	// Part, as written in the file, goes behind what was said before.
+	private static void end(StringBuilder said, StringBuilder part,
+			StringBuilder written, boolean code, boolean doc) {
+		String words = code ? "```\n" + part + "\n```"
+				: doc ? DocComment.words(written.toString())
+				: part.toString();
+		if (part.length() > 0 && !words.isEmpty()) {
+			said.append(said.length() > 0 ? "\n" : "").append(words);
 		}
-		return indent;
+		part.setLength(0);
+		written.setLength(0);
+	}
+
+	// Where words begin in line; a tab is as four blanks.
+	private static int column(String line, String words) {
+		int column = 0;
+		for (int i = line.indexOf(words); i > 0; --i) {
+			column += line.charAt(i - 1) == '\t' ? 4 : 1;
+		}
+		return column;
 	}
 
 	// A function gathers its forms from every file; of anything else the

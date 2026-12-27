@@ -569,6 +569,50 @@ public class LibAddTest {
 				"color = vec4(vec3(n), 1.0);\n"));
 	}
 
+	private static String said(String... lines) {
+		return IncludedNames.commentWithCode(List.of(lines));
+	}
+
+	// What is indented and no code: as LYGIA, licences and tables have it.
+	@Test
+	public void indentedWordsOfACommentAreNoCode() {
+		for (String[] words : new String[][]{
+				{"/*", "contributors: Ann", "description: |",
+						"    Gamma, as in Photoshop.",
+						"    From Bo (http://b.org/?p=94)",
+						"use: gamma(<vec3> color)", "*/"},
+				{"/** Noise.", " * @param p the place, in units, that",
+						" *          is asked for", " */"},
+				{"// MIT License", "//   Copyright (c) 2020 Ann; all rights",
+						"//   reserved"},
+				{"// Kinds:", "//   0  sky, far (never near)",
+						"//   1  sea"},
+				{"// - one;", "//   goes on", "//   1. two;"},
+				{"// +----+", "//   |  |", "//   +--+"}}) {
+			assertEquals(IncludedNames.comment(List.of(words)), said(words));
+		}
+	}
+
+	@Test
+	public void codeOfACommentKeepsItsLinesAndTheWordsTheirs() {
+		assertEquals("Use:\n```\nif (a) {\n    b = 1.0;\n}\n```\nThat is all.",
+				said("/* Use:", "     if (a) {", "         b = 1.0;",
+						"     }", "   That is all. */"));
+		assertEquals("Use:\n```\nx = f(p,\n  q)\n```", said("/** Use:",
+				" *   x = f(p,", " *     q)", " */"));
+		assertEquals("Use:\n```\nany words\n\nmore\n```\nEnd.", said("// Use:",
+				"// ```glsl", "// any words", "//", "// more", "// ```",
+				"// End."));
+		// The tags of a doc comment read as they do without code.
+		assertEquals("Noise.\n```\nn = noise(p);\n```\np: the place",
+				said("/**", " * Noise.", " *   n = noise(p);",
+						" * @param p the place", " */"));
+		assertEquals("```\nx\n```", said("// ```", "// x", "// ```", "",
+				"// Another."));
+		// One that never ends.
+		assertEquals("Use:\n```\nx\n```", said("// Use:", "// ```", "// x"));
+	}
+
 	@Test
 	public void aNeededNameTakenIsSaidBeforeAdding() throws Exception {
 		libraries("noise/noise.glsl", "");
