@@ -3122,7 +3122,7 @@ public class OverviewPageTest {
 		content.dispatchApplyWindowInsets(made);
 	}
 
-	private static WindowInsets bars(int left, int top, int right,
+	static WindowInsets bars(int left, int top, int right,
 			int bottom, int keyboard) {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
 			var bars = new android.graphics.Rect(left, top, right, bottom);
