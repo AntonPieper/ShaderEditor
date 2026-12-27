@@ -40,6 +40,7 @@ import java.util.stream.Collectors;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 /** The sheet Branches, and what changing and making one says. */
@@ -330,6 +331,8 @@ final class BranchSheet {
 						delete(of.path, name);
 						return true;
 					});
+			Runnable back = MenuFocus.opened(more);
+			menu.setOnDismissListener(closed -> back.run());
 			menu.show();
 		});
 		row.addView(more, new LinearLayout.LayoutParams(size, size));

@@ -39,6 +39,7 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.ChoosingFoot;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
@@ -86,6 +87,15 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		boolean on;
 		// Where it began: another level ends it.
 		Level level;
+		// Until each asks or its file goes: the X takes them back, and after
+		// a turn the next screen goes on with them.
+		private final List<Deletion> going = new ArrayList<>();
+	}
+
+	/** A Delete of what is at paths of the folder key, one shown as name. */
+	private record Deletion(@NonNull String key,
+			@NonNull List<ProjectPath> paths, @NonNull String name,
+			boolean folders) {
 	}
 
 	/** What storage says of one of them. */
@@ -131,8 +141,6 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	private boolean fetching;
 	// A Delete has not reached the folder yet.
 	private boolean deleting;
-	// Taps of the X: a Delete on its way is not wanted after one.
-	private int crossed;
 
 	Choosing(@NonNull AppCompatActivity activity, @NonNull PagePanel panel,
 			@NonNull FolderBrowser browser, @NonNull ProjectHolds holds,
@@ -157,7 +165,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		page.findViewById(R.id.choosing_end).setOnClickListener(v -> {
 			// Only this says that a Delete is not wanted any more.
 			actions.cancelDeletion();
-			++crossed;
+			state.going.clear();
 			end();
 		});
 		rename.setOnClickListener(v -> rename());
@@ -170,6 +178,9 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		panel.strip().setChoice(this);
 		if (state.on) {
 			show();
+		}
+		for (Deletion deletion : new ArrayList<>(state.going)) {
+			reach(deletion);
 		}
 	}
 
@@ -555,6 +566,9 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			case GIT_HUB -> {
 				PopupMenu menu = gitMenu();
 				if (menu != null) {
+					Runnable back = MenuFocus.opened(
+							foot.getChildAt(GIT_HUB));
+					menu.setOnDismissListener(closed -> back.run());
 					menu.show();
 				}
 			}
@@ -630,34 +644,59 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		for (Chosen.Entry entry : all) {
 			folders |= entry.folder();
 		}
-		reach(chosen.key(), chosen.paths(),
+		var deletion = new Deletion(chosen.key(), chosen.paths(),
 				one != null ? called(one) : "", folders);
+		if (goes(deletion)) {
+			reach(deletion);
+		}
+	}
+
+	/** Delete the file at path of project, as its row says. */
+	void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		var deletion = new Deletion(key, List.of(path), path.getFileName(),
+				false);
+		if (goes(deletion)) {
+			delete(project, deletion);
+		}
+	}
+
+	// Whether deletion begins: the second tap of one does nothing.
+	private boolean goes(@NonNull Deletion deletion) {
+		return !state.going.contains(deletion) && state.going.add(deletion);
+	}
+
+	private void delete(@NonNull OpenProject project,
+			@NonNull Deletion deletion) {
+		actions.delete(deletion.key, project, deletion.paths, deletion.name,
+				deletion.folders, () -> state.going.remove(deletion));
 	}
 
 	// Delete once the folder is there. Back and closing the list end the
 	// marking, not this; only the X does.
-	private void reach(@NonNull String key, @NonNull List<ProjectPath> paths,
-			@NonNull String name, boolean folders) {
+	private void reach(@NonNull Deletion deletion) {
 		// What was asked for before is not wanted any more.
 		int choice = ++asked;
-		if (project != null && key.equals(project.id())) {
-			actions.delete(key, project, paths, name, folders);
+		if (project != null && deletion.key.equals(project.id())) {
+			delete(project, deletion);
 			return;
 		}
-		// Seen while the folder is opened, and none is marked meanwhile.
-		deleting = true;
-		setFetching(true);
-		int cross = crossed;
-		holds.look(key, opened -> {
+		if (state.on) {
+			// Seen while the folder is opened, and none is marked meanwhile.
+			deleting = true;
+			setFetching(true);
+		}
+		holds.look(deletion.key, opened -> {
 			OpenProject found = opened.project();
 			boolean same = choice == asked;
 			if (same) {
 				deleted();
 			}
-			boolean wanted = cross == crossed && !activity.isDestroyed();
+			boolean wanted = state.going.contains(deletion) &&
+					!activity.isDestroyed();
 			if (found != null) {
 				if (wanted) {
-					actions.delete(key, found, paths, name, folders);
+					delete(found, deletion);
 				}
 				if (same && state.on) {
 					if (project != null) {
@@ -667,8 +706,11 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 				} else {
 					holds.release(found);
 				}
-			} else if (wanted && opened.problem() != null) {
-				host.tell(SaidWords.of(activity, opened.problem()), null);
+			} else if (wanted) {
+				state.going.remove(deletion);
+				if (opened.problem() != null) {
+					host.tell(SaidWords.of(activity, opened.problem()), null);
+				}
 			}
 		});
 	}

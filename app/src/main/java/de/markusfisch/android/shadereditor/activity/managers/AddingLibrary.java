@@ -389,7 +389,8 @@ final class AddingLibrary {
 	// that reads now.
 	private void name(@NonNull Link link, @NonNull String name) {
 		ProjectPath manifest = link.added().manifest();
-		name(link.project(), manifest, link.added().names(), link,
+		name(link.project(), manifest, link.added().names(), link.added().was(),
+				link,
 				(named, why) -> {
 					if (named != null) {
 						link.changed().put(manifest, named.document());
@@ -414,10 +415,13 @@ final class AddingLibrary {
 	}
 
 	// The manifest names entries, in its document as that reads now, with
-	// link if not null; or why it cannot.
+	// link if not null; or why it cannot. was: what it said of the libraries
+	// when the change that leads here began: where another app or window has
+	// written one of those lines since, nothing is written over it.
 	static void name(@NonNull OpenProject project,
 			@NonNull ProjectPath manifest,
-			@NonNull Map<String, String> entries, @Nullable Document.Link link,
+			@NonNull Map<String, String> entries,
+			@NonNull Map<String, String> was, @Nullable Document.Link link,
 			@NonNull NamedThen then) {
 		project.load(manifest, ProjectStore.UNKNOWN, problem -> {
 			Document document = project.document(manifest);
@@ -427,7 +431,17 @@ final class AddingLibrary {
 			}
 			String there = document.text().toString();
 			String text;
+			if (project.conflict(manifest) != null) {
+				then.done(null, Said.of(Said.Kind.CHANGED_ELSEWHERE,
+						manifest.toString()));
+				return;
+			}
 			try {
+				if (LibraryAdding.saysElse(LibraryAdding.libraries(there,
+						manifest), entries, was)) {
+					then.done(null, changedSince(manifest));
+					return;
+				}
 				text = LibraryAdding.named(there, manifest, entries);
 			} catch (LibraryAdding.Refused e) {
 				then.done(null, e.said());
@@ -732,18 +746,23 @@ final class AddingLibrary {
 			if (link.project().document(path) != step.getKey() ||
 					!step.getKey().endsWith(step.getValue())) {
 				host.tell(R.string.library_not_undone, null, link.name(),
-						path.toString());
+						changedSince(path));
 				return;
 			}
 		}
 		for (ProjectPath unsaved : link.project().unsaved()) {
 			if (link.added().wrote(unsaved)) {
 				host.tell(R.string.library_not_undone, null, link.name(),
-						unsaved.toString());
+						changedSince(unsaved));
 				return;
 			}
 		}
 		takeBack(link);
+	}
+
+	@NonNull
+	private static Said changedSince(@NonNull ProjectPath path) {
+		return Said.of(Said.Kind.CHANGED_AFTER, path.toString());
 	}
 
 	// First the lines, then the files: only once the text without the lines
@@ -757,21 +776,21 @@ final class AddingLibrary {
 			for (RenameReferences.Rename move : link.moves()) {
 				if (store.exists(move.from)) {
 					return new ProjectStore.Refused(
-							ProjectStore.Refusal.FAILED,
-							move.from.toString());
+							ProjectStore.Refusal.FAILED, Said.of(
+							Said.Kind.NAME_EXISTS, move.from.toString()));
 				}
 			}
-			String changed = link.added().changed(store);
+			Said changed = link.added().changed(store);
 			return changed == null ? new ProjectStore.Done(null)
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 							changed);
 		}, change -> {
-			Object why = change instanceof ProjectStore.Refused refused
+			Said why = change instanceof ProjectStore.Refused refused
 					? refused.said() : null;
 			for (Map.Entry<ProjectPath, Document> changed :
 					link.changed().entrySet()) {
 				if (why == null && !changed.getValue().endsWith(link)) {
-					why = changed.getKey().toString();
+					why = changedSince(changed.getKey());
 				}
 			}
 			if (why != null) {
@@ -811,7 +830,7 @@ final class AddingLibrary {
 	}
 
 	private void removeCopy(@NonNull Link link) {
-		String[] changed = {null};
+		Said[] changed = {null};
 		host.change(link.key(), store -> {
 			changed[0] = link.added().takeBack(store);
 			return new ProjectStore.Done(null);

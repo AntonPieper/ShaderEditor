@@ -273,6 +273,23 @@ public class DeleteWaitsTest {
 		assertTrue(new File(root(), "Sun/one.glsl").exists());
 	}
 
+	// The sheet of a picture began it: the second one leaves nothing behind
+	// that would drop the next.
+	@Test(timeout = 60000)
+	public void theSecondDeleteOfAFileDoesNotStopALaterOne() {
+		write("Sun/one.glsl", "float a;\n");
+		hold();
+		actions.delete(key, project, List.of(path("Sun/one.glsl")),
+				"one.glsl", false);
+		drawer.delete(key, project, path("Sun/one.glsl"));
+		held.countDown();
+		until("it goes", () -> read("Sun/one.glsl") == null);
+		drain();
+		write("Sun/one.glsl", "float a;\n");
+		drawer.delete(key, project, path("Sun/one.glsl"));
+		until("it goes again", () -> read("Sun/one.glsl") == null);
+	}
+
 	// Rename and Move of the very file, asked within the wait.
 	@Test(timeout = 60000)
 	public void nothingElseOfTheFileWithinTheWait() {

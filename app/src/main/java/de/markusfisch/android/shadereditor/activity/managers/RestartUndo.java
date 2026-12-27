@@ -13,6 +13,8 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.snackbar.Snackbar;
 
+import java.util.Objects;
+
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -48,6 +50,9 @@ public final class RestartUndo {
 	private Snackbar said;
 	// A Restart was asked for and is not made yet.
 	private boolean restarting;
+	// The shader it was asked for, null on a screen made again since.
+	@Nullable
+	private String asked;
 	private boolean destroyed;
 
 	RestartUndo(@NonNull AppCompatActivity activity,
@@ -77,6 +82,7 @@ public final class RestartUndo {
 		boolean again = restarting || model.undoable != null &&
 				said != null && said.isShownOrQueued();
 		restarting = true;
+		asked = inFront();
 		return again;
 	}
 
@@ -96,15 +102,41 @@ public final class RestartUndo {
 	/** It was not: says what would be lost, and offers it all the same. */
 	void held() {
 		restarting = false;
-		if (destroyed) {
+		String of = inFront();
+		if (destroyed || asked != null && !asked.equals(of)) {
 			return;
 		}
-		// The Undo of one before that still stood comes back with the next.
+		// The Undo of one before that still stood stands again after this.
 		if (said == null || !said.isShownOrQueued()) {
 			model.undoable = null;
 		}
 		show(activity.getString(R.string.restart_held),
-				R.string.restart_anyway, view::restartAnyway);
+				R.string.restart_anyway, () -> {
+			// Another may be in front, with nothing that runs.
+			if (Objects.equals(of, inFront())) {
+				view.restartAnyway();
+			}
+		});
+		Snackbar held = said;
+		held.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar bar, int event) {
+				if ((event == DISMISS_EVENT_TIMEOUT ||
+						event == DISMISS_EVENT_SWIPE) &&
+						said == held && model.undoable != null) {
+					model.untold = true;
+					tell();
+				}
+			}
+		});
+	}
+
+	@Nullable
+	private String inFront() {
+		ProjectFile file = open.get();
+		ProjectPath running = file != null
+				? file.getProject().running() : null;
+		return running != null ? shader(file, running) : null;
 	}
 
 	/** What the shader kept went back to then, which can be undone. */
