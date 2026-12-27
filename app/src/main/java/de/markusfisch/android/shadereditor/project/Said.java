@@ -282,6 +282,8 @@ public record Said(Kind kind, List<Object> values) {
 		CUT_OFF("it is cut off or damaged: its end does not list the %1$s " +
 				"entries that were read"),
 		HOLDS_NO_FILES("it holds no files"),
+		HOLDS_MORE_FILES("it holds more than %1$s files"),
+		HOLDS_MORE_BYTES("it holds more than %1$s"),
 		STATE_DAMAGED("the state in it is damaged"),
 		NO_STATE_TO_SEND("the shader does not run, or this state has no " +
 				"picture that fits it"),

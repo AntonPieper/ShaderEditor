@@ -51,15 +51,17 @@ final class LibraryArchive {
 	static final class TooLarge extends Refused {
 		TooLarge(long most) {
 			// As the list of what is shared says its own.
-			super("it holds more than " + (most == ShareList.MOST_BYTES
-					? most / 1_000_000 + " MB" : (most >> 20) + " MiB"));
+			super(Said.of(Said.Kind.HOLDS_MORE_BYTES,
+					most == ShareList.MOST_BYTES
+							? most / 1_000_000 + " MB"
+							: (most >> 20) + " MiB"));
 		}
 	}
 
 	/** It holds more entries than the limit. */
 	static final class TooMany extends Refused {
 		TooMany(Limits limits) {
-			super("it holds more than " + limits.entries() + " files");
+			super(Said.of(Said.Kind.HOLDS_MORE_FILES, limits.entries()));
 		}
 	}
 

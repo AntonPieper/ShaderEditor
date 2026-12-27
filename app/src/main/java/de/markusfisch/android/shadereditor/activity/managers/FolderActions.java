@@ -294,6 +294,9 @@ final class FolderActions {
 	void rename(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull List<String> names,
 			@Nullable String shownAs) {
+		if (deletionAsked(key, List.of(path))) {
+			return;
+		}
 		Reading asked = read(project, List.of(path));
 		// Its own name, also where a row names it by its path.
 		String old = path.getFileName();
@@ -449,6 +452,9 @@ final class FolderActions {
 	/** Ask where to move paths to. */
 	void move(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull Level from) {
+		if (deletionAsked(key, paths)) {
+			return;
+		}
 		moving.move(key, project, paths, from);
 	}
 
@@ -636,6 +642,19 @@ final class FolderActions {
 	// Of the Deletes that ask, which go on when something else is asked.
 	private final List<Reading> forced = new ArrayList<>();
 	private boolean destroyed;
+
+	// Whether one of paths is what a Delete waits for. Until it asks or the
+	// file goes, nothing else is begun with that file: its name would change
+	// under the question, or be gone when confirmed.
+	private boolean deletionAsked(@NonNull String key,
+			@NonNull List<ProjectPath> paths) {
+		for (ProjectPath path : paths) {
+			if (settle != null && (key + "/" + path).equals(settles)) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	// Only what was asked last is acted on.
 	void last(@Nullable Reading next) {
