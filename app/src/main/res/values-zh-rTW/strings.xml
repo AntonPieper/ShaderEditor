@@ -1774,10 +1774,10 @@
 	<string name="go_back_confirm">從這裡繼續</string>
 	<string name="go_back_went">已返回到 %1$s</string>
 	<string name="go_back_left">離開於\n%1$s</string>
-	<string name="go_back_left_at">離開於 %1$s</string>
 	<string name="go_back_stood_minutes">停留 %1$d 分鐘</string>
 	<string name="go_back_stood_hours">停留 %1$d 小時</string>
 	<string name="go_back_seconds_ago">%1$d 秒前</string>
+	<string name="go_back_minutes_seconds_ago">%1$d 分 %2$d 秒前</string>
 	<string name="go_back_minutes_ago">%1$d 分鐘前</string>
 	<string name="go_back_yesterday">昨天 %1$s</string>
 </resources>

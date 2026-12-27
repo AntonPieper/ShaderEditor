@@ -1830,10 +1830,10 @@
 	<string name="go_back_confirm">Go on from here</string>
 	<string name="go_back_went">Back to %1$s</string>
 	<string name="go_back_left">left\n%1$s</string>
-	<string name="go_back_left_at">left at %1$s</string>
 	<string name="go_back_stood_minutes">stood %1$d min</string>
 	<string name="go_back_stood_hours">stood %1$d h</string>
 	<string name="go_back_seconds_ago">%1$d s ago</string>
+	<string name="go_back_minutes_seconds_ago">%1$d\u00a0min %2$d\u00a0s ago</string>
 	<string name="go_back_minutes_ago">%1$d\u00a0min ago</string>
 	<string name="go_back_yesterday">yesterday %1$s</string>
 </resources>

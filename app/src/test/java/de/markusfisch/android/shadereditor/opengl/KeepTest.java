@@ -57,8 +57,14 @@ public class KeepTest extends StateFixture {
 		private int writes;
 		private KeptStore.Since since;
 		private int reads;
+		private List<KeptStore.Picture> past = List.of();
 		private final Map<Integer, byte[]> steps = new LinkedHashMap<>();
 		private int stepsSaved;
+
+		@Override
+		public synchronized List<KeptStore.Picture> earlier() {
+			return past;
+		}
 
 		@Override
 		public synchronized List<byte[]> seconds() {
@@ -144,6 +150,23 @@ public class KeepTest extends StateFixture {
 	private final List<String> said = new ArrayList<>();
 	private Run run = new Run(new Keep(storage));
 	private int keptAside;
+
+	// Gone back to, a picture keeps its time: the row is by that, not by
+	// the order they were put aside in, and the one left is before all.
+	@Test
+	public void theEarlierOnesStandByAgeAfterTheOneLeft() throws Exception {
+		storage.past = List.of(picture(3, 200, false), picture(2, 300, false),
+				picture(4, 100, true), picture(1, 250, false));
+		var ids = new ArrayList<Integer>();
+		for (var one : run.keep.way().earlier()) {
+			ids.add(one.id());
+		}
+		assertEquals(List.of(4, 2, 1, 3), ids);
+	}
+
+	private static KeptStore.Picture picture(int id, long when, boolean left) {
+		return new KeptStore.Picture(id, when, 0, left, Map.of());
+	}
 
 	@Test
 	public void aPictureIsThereAgainAfterTheAppWasLeft() throws Exception {

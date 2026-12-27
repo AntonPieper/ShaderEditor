@@ -750,8 +750,11 @@ public final class Keep {
 				var one = new Earlier(picture.id(), picture.when(),
 						picture.stood(), picture.left(),
 						storage.thumb(picture.values()));
-				earlier.add(picture.left() ? 0 : earlier.size(), one);
+				earlier.add(one);
 			}
+			// The one that was left first, then by age.
+			Collections.sort(earlier, (a, b) -> a.left != b.left
+					? a.left ? -1 : 1 : Long.compare(b.when, a.when));
 			return new Way(present, walk, earlier, turn);
 		});
 	}
