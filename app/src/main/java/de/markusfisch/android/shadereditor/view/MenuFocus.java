@@ -64,7 +64,9 @@ public final class MenuFocus {
 						AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 			}
 		};
-		SoftKeyboard.whenWindowFocused(view, () -> view.post(go));
+		// The root's focus: by then view may be hidden.
+		View root = view.getRootView();
+		SoftKeyboard.whenWindowFocused(root, () -> root.post(go));
 	}
 
 	/**

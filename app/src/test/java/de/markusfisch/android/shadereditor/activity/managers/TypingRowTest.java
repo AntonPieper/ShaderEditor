@@ -395,6 +395,32 @@ public class TypingRowTest {
 		assertEquals(before + 1, focused(talkBack));
 	}
 
+	// The row can be gone as the window has its focus back: the code is
+	// said again all the same.
+	@Test
+	public void theCodeIsSaidAgainWhereTheDotsAreGone() throws Exception {
+		start();
+		keyboard(true);
+		type("");
+		var talkBack = (android.view.accessibility.AccessibilityManager)
+				screen.get().getSystemService(
+						android.content.Context.ACCESSIBILITY_SERVICE);
+		org.robolectric.Shadows.shadowOf(talkBack).setEnabled(true);
+		org.robolectric.Shadows.shadowOf(talkBack)
+				.setTouchExplorationEnabled(true);
+		View dots = view(R.id.tool_more);
+		screen.windowFocusChanged(false);
+		de.markusfisch.android.shadereditor.view.MenuFocus.point(dots);
+		dots.setVisibility(View.GONE);
+		screen.windowFocusChanged(true);
+		settle();
+		dots.setVisibility(View.VISIBLE);
+		int before = focused(talkBack);
+		code().sendAccessibilityEvent(android.view.accessibility
+				.AccessibilityEvent.TYPE_VIEW_FOCUSED);
+		assertEquals(before + 1, focused(talkBack));
+	}
+
 	private static int focused(
 			android.view.accessibility.AccessibilityManager talkBack) {
 		int count = 0;
