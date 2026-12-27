@@ -299,9 +299,10 @@ public final class LibraryUpdate {
 	}
 
 	// A folder with its files, and when they were changed last; cut are those
-	// that a kill cut off, of which files has the whole ones of before.
+	// that a kill cut off, of which files has the whole ones of before, typed
+	// those that the user may have typed in then: their ends go.
 	private record Folder(ProjectPath at, Map<String, byte[]> files,
-			long changed, Set<String> cut) {
+			long changed, Set<String> cut, Set<String> typed) {
 	}
 
 	private LibraryUpdate() {
@@ -366,6 +367,7 @@ public final class LibraryUpdate {
 					mark = null;
 				}
 				HalfUpdate half = HalfUpdate.read(stored, copy);
+				merging = merging.of(half, mark, published);
 				boolean stale = half != null &&
 						!half.was.equals(merging.of());
 				if (stale && half.isDone(stored, published)) {
@@ -450,7 +452,8 @@ public final class LibraryUpdate {
 		boolean unknown = false;
 		HalfUpdate half = HalfUpdate.read(stored, copy);
 		if (!mine.files().isEmpty()) {
-			Merging merging = Merging.read(marked(stored, copy), was);
+			String mark = marked(stored, copy);
+			Merging merging = Merging.read(mark, was).of(half, mark, was);
 			// Cut off on the way to a version that does not come now.
 			boolean elsewhere = merging.to() != null && LibraryAdding.version(
 					merging.to()) != LibraryAdding.version(library.value());
@@ -461,6 +464,7 @@ public final class LibraryUpdate {
 			if (merging.done()) {
 				// All was done, but for the mark.
 				unmark(stored, copy);
+				mark = null;
 			}
 			if (merging.all()) {
 				// An empty copy that was cut off is still one that takes all.
@@ -468,7 +472,7 @@ public final class LibraryUpdate {
 			} else if (half != null && half.was.equals(of) &&
 					half.source.value().equals(library.value())) {
 				base = half.base;
-				if (marked(stored, copy) != null) {
+				if (mark != null) {
 					// Also where the mark was cut off itself.
 					mend(stored, copy, mine);
 				}
@@ -495,7 +499,8 @@ public final class LibraryUpdate {
 		int version = LibraryAdding.version(of);
 		// No version of a published library has the hashes of the app's.
 		Side take = take(stored, folder, library, manifest, whole,
-				new Folder(from, whole, ProjectStore.UNKNOWN, Set.of()),
+				new Folder(from, whole, ProjectStore.UNKNOWN, Set.of(),
+						Set.of()),
 				mine,
 				bundled ? version : 0, base, made, base != null
 						? of + " " + library.value() : unknown ? "" : END, old,
@@ -527,6 +532,9 @@ public final class LibraryUpdate {
 					LineMerge.same(text, is)) {
 				mine.files().put(file.getKey(), file.getValue().before());
 				mine.cut().add(file.getKey());
+			} else if (file.getValue().before() != null && text != null &&
+					file.getValue().lacksEnd(text)) {
+				mine.typed().add(file.getKey());
 			}
 		}
 	}
@@ -643,6 +651,16 @@ public final class LibraryUpdate {
 			}
 			return new Merging(line[0], line[1], false, false, false, made);
 		}
+
+		// A mark that was cut off itself is of half, the one that waits: only
+		// that makes the copy whole again.
+		Merging of(HalfUpdate half, String mark, String was) {
+			return half == null || mark == null || to != null || all || done ||
+					!was.equals(half.was) &&
+							!was.equals(half.source.value()) ? this
+					: new Merging(half.was, half.source.value(), false, false,
+							false, Map.of());
+		}
 	}
 
 	/**
@@ -743,7 +761,8 @@ public final class LibraryUpdate {
 				}
 			}
 		}
-		return new Folder(source.folder(), files, changed, new HashSet<>());
+		return new Folder(source.folder(), files, changed, new HashSet<>(),
+				new HashSet<>());
 	}
 
 	// mine is the library, its the copy; base: what both come from, of
@@ -871,12 +890,15 @@ public final class LibraryUpdate {
 					noted.append("\n").append(note);
 				}
 			}
+			Set<String> dropped = half != null ? half.dropped(stored,
+					plan != null ? plan : new LibraryThreeWay.Plan(whole,
+							Map.of(), Set.of(), List.of())) : Set.of();
+			for (String file : its.typed()) {
+				(half.isDecided(stored, file) ? dropped : lost).add(file);
+			}
 			return side(stored, its, mine, written, needed, older, names,
 					told, lost, noted.toString(), says, old,
-					plan != null ? plan.clashes() : List.of(),
-					half != null ? half.dropped(stored, plan != null ? plan
-							: new LibraryThreeWay.Plan(whole, Map.of(),
-							Set.of(), List.of())) : Set.of());
+					plan != null ? plan.clashes() : List.of(), dropped);
 		} catch (LibraryAdding.Refused e) {
 			return new Side(its.at(), e.said());
 		}
@@ -1020,6 +1042,8 @@ public final class LibraryUpdate {
 		private final Map<ProjectPath, byte[]> after = new LinkedHashMap<>();
 		// Where it was decided, which goes on once it is undone.
 		private Map<String, byte[]> half = Map.of();
+		// What one that was cut off before wrote of it.
+		private Map<String, WaitingUpdates.Writing> earlier = Map.of();
 		// The folders that were there: putting back leaves them.
 		private final Set<String> stood = new HashSet<>();
 
@@ -1157,7 +1181,8 @@ public final class LibraryUpdate {
 		// file that was cut off from one the user changed.
 		private void writing(ProjectStore files)
 				throws LibraryAdding.Refused {
-			Map<String, WaitingUpdates.Writing> writing = new TreeMap<>();
+			Map<String, WaitingUpdates.Writing> writing =
+					new TreeMap<>(earlier);
 			String in = side.target() + "/";
 			for (Map.Entry<ProjectPath, byte[]> file :
 					side.written().entrySet()) {
@@ -1263,6 +1288,9 @@ public final class LibraryUpdate {
 		}
 		Applied applied = new Applied(side);
 		applied.half = HalfUpdate.all(files, side.target());
+		if (side.mark() != null && !applied.half.isEmpty()) {
+			applied.earlier = HalfUpdate.writing(files, side.target());
+		}
 		Said problem;
 		try {
 			applied.run(files, keep);

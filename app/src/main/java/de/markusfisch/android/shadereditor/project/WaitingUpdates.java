@@ -43,11 +43,40 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	 * in truth, which a kill may have cut off. Null where there is none.
 	 */
 	record Writing(byte[] before, byte[] after, byte[] there) {
-		/** Whether is was left by a kill, and is neither of the two. */
+		/**
+		 * Whether is was left by a kill, and is neither of the two. No write
+		 * leaves none: the user deleted that. One the user cut short is not
+		 * told from it.
+		 */
 		boolean isCut(byte[] is) {
-			return !Arrays.equals(is, before) && !Arrays.equals(is, after) &&
-					(is == null || Arrays.equals(is, there) ||
+			return is != null && !Arrays.equals(is, before) &&
+					!Arrays.equals(is, after) && (Arrays.equals(is, there) ||
 							begins(before, is) || begins(after, is));
+		}
+
+		/**
+		 * Whether text may be what a kill left, with what the user typed
+		 * there since: it has the end of neither.
+		 */
+		boolean lacksEnd(byte[] text) {
+			return LineMerge.isText(text) && !hasEnd(before, text) &&
+					!hasEnd(after, text);
+		}
+
+		// From its last line with a word on, as any text may end in a brace.
+		private static boolean hasEnd(byte[] whole, byte[] text) {
+			int at = whole != null ? whole.length : 0;
+			while (at > 0 && !Character.isLetterOrDigit(whole[at - 1])) {
+				--at;
+			}
+			while (at > 0 && whole[at - 1] != '\n') {
+				--at;
+			}
+			return whole != null && (LibraryUpdate.begins(text, whole) ||
+					whole.length - at <= text.length && Arrays.equals(
+							Arrays.copyOfRange(whole, at, whole.length),
+							Arrays.copyOfRange(text, text.length -
+									(whole.length - at), text.length)));
 		}
 
 		private static boolean begins(byte[] whole, byte[] is) {

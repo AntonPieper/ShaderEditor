@@ -141,16 +141,30 @@ final class LineMerge {
 			lines.add("\0" + open.size() + "\n");
 			done = Math.min(all.size(), one.end() + 1);
 			open.add(all.subList(one.start(), done));
-			List<String> first = all.subList(one.start() + 1, one.base());
-			List<String> second = new ArrayList<>();
-			if (Collections.indexOfSubList(was, first) < 0) {
-				second.addAll(first);
-			}
-			second.addAll(all.subList(one.middle() + 1, one.end()));
-			open.add(second);
-			ruled |= isRuled(second);
+			open.add(new ArrayList<>(all.subList(one.middle() + 1,
+					one.end())));
 		}
 		lines.addAll(all.subList(done, all.size()));
+		List<Hunk> hunks = hunks(was, lines);
+		for (int i = 0, n = 0; i < lines.size(); ++i) {
+			if (!lines.get(i).startsWith("\0")) {
+				continue;
+			}
+			Conflicts.Conflict one = marks.get(n++);
+			List<String> first = all.subList(one.start() + 1, one.base());
+			// Typed is what is not in the lines it stands for.
+			boolean typed = true;
+			for (Hunk hunk : hunks != null ? hunks : List.<Hunk>of()) {
+				typed &= i < hunk.from || i >= hunk.to ||
+						Collections.indexOfSubList(was.subList(hunk.start,
+								hunk.end), first) < 0;
+			}
+			List<String> second = open.get(2 * n - 1);
+			if (typed) {
+				second.addAll(0, first);
+			}
+			ruled |= isRuled(second);
+		}
 		ruled |= isRuled(lines);
 		String joined = joined(lines(of), lines(is), lines, "\0");
 		StringBuilder text = new StringBuilder();
@@ -322,7 +336,7 @@ final class LineMerge {
 						.getBytes(StandardCharsets.UTF_8);
 	}
 
-	private static boolean isText(byte[] bytes) {
+	static boolean isText(byte[] bytes) {
 		for (byte one : bytes) {
 			if (one == 0) {
 				return false;

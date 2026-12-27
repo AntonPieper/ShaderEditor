@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -31,6 +32,12 @@ public interface FileLinks extends HostCompletion.Listing {
 	@NonNull
 	ProjectPath file();
 
+	// Where the paths in the file shown start.
+	@NonNull
+	default ProjectPath place() {
+		return HalfUpdate.place(file());
+	}
+
 	// Whether a link in a description of self is offered name beside it.
 	static boolean isTarget(@NonNull String name, @NonNull String self) {
 		return !name.equals(self) && !name.startsWith(".") &&
@@ -42,7 +49,7 @@ public interface FileLinks extends HostCompletion.Listing {
 	@NonNull
 	default List<String> targets() {
 		List<String> targets = new ArrayList<>();
-		String folder = file().getFolder();
+		String folder = place().getFolder();
 		// Shaders at the top of a root are not each other's files.
 		List<HostCompletion.Entry> entries = folder.isEmpty() ? null
 				: list(ProjectPath.of(folder));

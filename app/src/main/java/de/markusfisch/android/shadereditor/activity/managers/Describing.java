@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Readme;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
@@ -516,7 +517,7 @@ final class Describing {
 			return;
 		}
 		ProjectStore files = writing.project.files();
-		String folder = writing.path.getFolder();
+		String folder = HalfUpdate.place(writing.path).getFolder();
 		String self = writing.path.getFileName();
 		READING.execute(() -> {
 			List<String> names = new ArrayList<>();

@@ -875,8 +875,8 @@ public class NavigationDrawer implements ShaderList {
 		// One of an update is, in the list, the file it is of.
 		boolean updates = HalfUpdate.copyOf(shown) != null;
 		openOther = other;
-		setOpen(Item.Place.file(key, (updates ? HalfUpdate.target(shown)
-				: shown).toString()));
+		setOpen(Item.Place.file(key, HalfUpdate.place(shown)
+				.toString()));
 		this.shown = new Others.Shown(open, other, version);
 		this.running = running != null
 				? Item.Place.file(key, running.toString())
@@ -953,13 +953,14 @@ public class NavigationDrawer implements ShaderList {
 			showNewShader();
 			return;
 		}
-		showNew(Item.Place.file(key, path.toString()).level(),
+		showNew(Item.Place.file(key, HalfUpdate.place(path).toString()).level(),
 				NewSheet.Kind.SHADER);
 	}
 
 	/** Shows it for a pass beside the shader at path, which it reads. */
 	public void showNewPass(@NonNull String key, @NonNull ProjectPath path) {
-		Item.Place at = Item.Place.file(key, path.toString());
+		Item.Place at = Item.Place.file(key, HalfUpdate.place(path)
+				.toString());
 		showNew(at.level(), NewSheet.Kind.SHADER);
 		askPass(at.key());
 	}
@@ -2711,7 +2712,7 @@ public class NavigationDrawer implements ShaderList {
 
 	/** Shows the folder the file at path of key lies in. */
 	void showFolderOf(@NonNull String key, @NonNull ProjectPath path) {
-		String folder = path.getFolder();
+		String folder = HalfUpdate.place(path).getFolder();
 		enter(folder.isEmpty()
 				? Level.root(key)
 				: Level.folder(key, folder));

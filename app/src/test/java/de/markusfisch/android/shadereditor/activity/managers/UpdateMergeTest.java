@@ -365,4 +365,30 @@ public class UpdateMergeTest {
 		untilMessage("noise bleibt, wie es war: " +
 				"das wartende Update ist beschädigt");
 	}
+
+	// Its text is in no folder: all that names or opens one takes that of
+	// the library's file.
+	@Test
+	public void itsFolderIsThatOfTheLibrarysFile() {
+		decide();
+		press(R.id.bar_names);
+		Screens.until("its folder", () -> "noise".equals(said(
+				R.id.sheet_folder)));
+		press(R.id.sheet_folder);
+		FolderBrowser browser = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(library(), "drawer"), "browser");
+		Screens.until("the library", () -> browser.listing() != null &&
+				browser.listing().toString().contains(FILE));
+		assertEquals(Level.folder(files().key(), "Sun/lib/noise"),
+				browser.level());
+		assertFalse(files().file().getSubtitle().contains("-update"));
+		ProjectLinks links = ReflectionHelpers.getField(library(), "links");
+		assertEquals(ProjectPath.of(HIDDEN), links.file());
+		assertEquals(ProjectPath.of(FILE), links.place());
+		screen.recreate();
+		shows(HIDDEN);
+		press(R.id.bar_names);
+		Screens.until("its folder", () -> "noise".equals(said(
+				R.id.sheet_folder)));
+	}
 }

@@ -50,12 +50,12 @@ final class LibraryThreeWay {
 
 	/**
 	 * mine is the copy, base the version it is of, theirs the one that comes,
-	 * of the library name. made is what an update that was cut off made of
-	 * the files: what it wrote is not merged again, what is not there is not
-	 * one the user deleted, and what it wrote in part is not theirs: of a
-	 * file with something decided mine has the whole one already. half
-	 * has what was decided, in stored: a file with that is asked for again
-	 * where the user changed the copy there, whatever it is now.
+	 * of the library name. made is what an update that was cut off made of the
+	 * files: what it wrote is not merged again, what was not there before is
+	 * not one the user deleted, and what it wrote in part is not theirs: of a
+	 * file with something decided mine has the whole one already. half has what
+	 * was decided, in stored: a file with that is asked for again where the
+	 * user changed the copy there, whatever it is now.
 	 */
 	static Plan of(String name, int version, Map<String, byte[]> mine,
 			Map<String, byte[]> base, Map<String, byte[]> theirs,
@@ -104,7 +104,8 @@ final class LibraryThreeWay {
 				// Not every storage has room for both names.
 				result = null;
 				plan.lost.add(file);
-			} else if (is == null && (done != null || hasTwin(file, mine))) {
+			} else if (is == null && (done != null &&
+					done.before().equals("-") || hasTwin(file, mine))) {
 				result = comes;
 			} else if (LineMerge.same(is, comes)) {
 				result = is;
