@@ -214,6 +214,53 @@ public class UpdatingLibraryDialogsTest {
 		assertEquals(List.of("Sunset/lib/glow true"), asked);
 	}
 
+	// Old files of what the app brings are kept only where the user wrote
+	// into one; those of another library always.
+	@Test
+	public void theOldFilesAreKeptWhereOnlyTheUserMayHaveThem() {
+		assertTrue(ticked(published("mira/glow@2", Set.of())));
+		assertFalse(ticked(published("shadereditor/glow@1", Set.of())));
+		assertTrue(ticked(published("shadereditor/glow@1",
+				Set.of("glow.glsl"))));
+		// One's own.
+		assertTrue(ticked(compared));
+	}
+
+	@Test
+	public void whatThePersonSetsStaysOverATurn() {
+		for (Set<String> yours : List.of(Set.<String>of(),
+				Set.of("glow.glsl"))) {
+			LibraryUpdate.Compared found = published("shadereditor/glow@1",
+					yours);
+			boolean set = yours.isEmpty();
+			// An answered one leaves none after a turn.
+			dialogs = new UpdatingLibrary.Dialogs(activity, null, updating,
+					"key", true);
+			dialogs.show(found, "Sunset", (side, keep) -> {
+			});
+			((CompoundButton) dialog().findViewById(R.id.library_keep))
+					.setChecked(set);
+			turn();
+			List<Boolean> kept = new ArrayList<>();
+			dialogs.show(found, "Sunset", (side, keep) -> kept.add(keep));
+			dialog().findViewById(R.id.library_apply).performClick();
+			assertEquals(List.of(set), kept);
+		}
+	}
+
+	private boolean ticked(LibraryUpdate.Compared found) {
+		dialogs.show(found, "Sunset", (side, keep) -> {
+		});
+		return ((CompoundButton) dialog().findViewById(R.id.library_keep))
+				.isChecked();
+	}
+
+	private LibraryUpdate.Compared published(String was, Set<String> yours) {
+		return new LibraryUpdate.Compared(COPY, ProjectPath.of("mira/glow@3"),
+				compared.manifest(), compared.take(), compared.put(), was,
+				was.substring(0, was.indexOf('@')) + "@3", yours);
+	}
+
 	private static int tint(View row) {
 		ColorStateList tint = TextViewCompat.getCompoundDrawableTintList(
 				(TextView) row);

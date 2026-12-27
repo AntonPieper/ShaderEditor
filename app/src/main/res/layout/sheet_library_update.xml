@@ -125,7 +125,6 @@
 				android:id="@+id/library_keep"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:checked="true"
 				android:minHeight="56dp" />
 		</LinearLayout>
 
