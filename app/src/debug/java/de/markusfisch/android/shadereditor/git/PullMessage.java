@@ -442,7 +442,12 @@ final class PullMessage {
 			inTheWay(told, pull.path, pulled.changed());
 			return;
 		}
-		told.show();
+		if (problem == Repo.Problem.LOCAL_NETWORK) {
+			// Four lines and a button take longer to read than one.
+			Message.hold(told);
+		} else {
+			told.show();
+		}
 	}
 
 	// Up to two files are named, more are counted and listed by a tap. So
