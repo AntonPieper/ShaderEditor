@@ -2,13 +2,17 @@ package de.markusfisch.android.shadereditor.git;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static de.markusfisch.android.shadereditor.Screens.untilOnClock;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -25,6 +29,7 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -110,6 +115,31 @@ public class PullMessageTest {
 		undo.dismiss();
 		untilOnClock("what it says", () -> said().contains(activity.getString(
 				R.string.git_up_to_date)) || said().contains("Pulled"));
+	}
+
+	@Test
+	public void aServerAtHomeAsksForTheNetworkAndSaysWhyNot()
+			throws Exception {
+		clone("a.frag", "a there");
+		try (Git repository = Git.open(here)) {
+			var config = repository.getRepository().getConfig();
+			config.setString("remote", "origin", "url",
+					"https://192.168.1.2/sky.git");
+			config.save();
+		}
+		ReflectionHelpers.setStaticField(Build.VERSION.class, "SDK_INT", 37);
+		assertNull(shadowOf(activity).getLastRequestedPermission());
+		git.pull.start("sky");
+		until("it asks", () ->
+				shadowOf(activity).getLastRequestedPermission() != null);
+		var asked = shadowOf(activity).getLastRequestedPermission();
+		assertArrayEquals(new String[]{LocalNetwork.PERMISSION},
+				asked.requestedPermissions);
+		activity.onRequestPermissionsResult(asked.requestCode,
+				asked.requestedPermissions,
+				new int[]{PackageManager.PERMISSION_DENIED});
+		untilOnClock("why not", () -> said().contains(activity.getString(
+				R.string.git_local_network)));
 	}
 
 	@Test

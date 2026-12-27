@@ -295,6 +295,26 @@ final class PullMessage {
 		if (on == null) {
 			return;
 		}
+		if (failure != null &&
+				failure.problem == Repo.Problem.LOCAL_NETWORK) {
+			LocalNetwork.ask(on.git.activity, granted -> {
+				PullMessage now = shownBy();
+				if (now == null) {
+					return;
+				}
+				if (granted) {
+					// What was told meanwhile is over.
+					if (pulling == pull) {
+						pulling = null;
+					}
+					now.start(pull.path, pull.task, pull.given, pull.key,
+							pull.first);
+				} else {
+					now.show();
+				}
+			});
+			return;
+		}
 		on.show();
 	}
 
@@ -382,7 +402,10 @@ final class PullMessage {
 		Repo.Problem problem = pull.failure != null
 				? pull.failure.problem
 				: null;
-		if (offline(problem)) {
+		if (problem == Repo.Problem.LOCAL_NETWORK) {
+			told.setAction(R.string.settings,
+					v -> LocalNetwork.settings(git.activity));
+		} else if (offline(problem)) {
 			told.setAction(pull.task == Task.MERGED
 							? R.string.git_push
 							: R.string.nav_try_again,
@@ -489,6 +512,8 @@ final class PullMessage {
 								R.string.git_not_on_host,
 								git.lines.branch(pull.path),
 								failure.getMessage());
+						case LOCAL_NETWORK -> git.activity.getString(
+								R.string.git_local_network);
 						default -> MergeSheet.reason(git.activity, failure);
 					});
 		}

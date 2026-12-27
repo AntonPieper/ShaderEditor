@@ -247,6 +247,8 @@ final class CloneScreen {
 			case HOST_ED25519 -> git.activity.getString(
 					R.string.git_host_ed25519, clone.host);
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
+			case LOCAL_NETWORK -> git.activity.getString(
+					R.string.git_local_network);
 			case OTHER_SIGN_IN -> git.activity.getString(
 					R.string.git_other_sign_in, clone.host);
 			case OTHER -> git.activity.getString(R.string.git_not_cloned,
@@ -455,8 +457,17 @@ final class CloneScreen {
 			return;
 		}
 		CloneScreen on = shownBy();
-		if (on != null) {
-			on.showClone();
+		if (on == null) {
+			return;
+		}
+		on.showClone();
+		if (failure.problem == Repo.Problem.LOCAL_NETWORK) {
+			LocalNetwork.ask(on.git.activity, granted -> {
+				CloneScreen now = shownBy();
+				if (granted && now != null && cloning == clone) {
+					now.start(clone);
+				}
+			});
 		}
 	}
 }

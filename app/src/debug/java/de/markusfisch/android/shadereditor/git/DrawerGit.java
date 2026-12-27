@@ -80,6 +80,7 @@ final class DrawerGit implements GitDrawer {
 		// beside the first clone.
 		FS.DETECTED.setUserHome(new File(activity.getFilesDir(), "git"));
 		FS.FileStoreAttributes.setBackground(true);
+		LocalNetwork.context = activity.getApplicationContext();
 		DrawerGit git = new DrawerGit(activity, holds, host);
 		screen = git;
 		MAIN.post(git::show);
