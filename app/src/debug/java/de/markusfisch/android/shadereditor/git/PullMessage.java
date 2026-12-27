@@ -173,6 +173,10 @@ final class PullMessage {
 	private void start(String repository, Task task, Login given,
 			boolean key, String first, boolean asked) {
 		if (pulling != null && pulling.runs()) {
+			// One at a time: say which, also where its bar was replaced.
+			if (bar == null || !bar.isShownOrQueued()) {
+				show(true);
+			}
 			return;
 		}
 		Pulling pull = new Pulling(repository, task);

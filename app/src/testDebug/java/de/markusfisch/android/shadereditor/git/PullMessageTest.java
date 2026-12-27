@@ -112,6 +112,23 @@ public class PullMessageTest {
 				R.string.git_up_to_date)) || said().contains("Pulled"));
 	}
 
+	@Test
+	public void aSecondOneSaysWhatRuns() throws Exception {
+		clone("a.frag", "a there");
+		holdTheQueue();
+		git.pull.start("sky");
+		Snackbar undo = Message.make(activity, "Deleted",
+				Snackbar.LENGTH_LONG).setAction("Undo", v -> {
+		});
+		Message.hold(undo);
+		untilOnClock("the Undo", () -> !git.pull.bar.isShownOrQueued());
+		git.pull.start("sea");
+		untilOnClock("what runs", () -> said().equals(activity.getString(
+				R.string.git_pulling, "sky")));
+		queue.release();
+		until("the files read again", () -> readAgain);
+	}
+
 	// The text of the message asked for last.
 	private String said() {
 		View root = activity.findViewById(android.R.id.content);
