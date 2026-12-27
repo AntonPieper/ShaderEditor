@@ -578,6 +578,20 @@ public class BuildBesideTest {
 		assertEquals(List.of(), told);
 	}
 
+	// The programs it took over wait behind the one that is not made.
+	@Test
+	public void aDroppedEditGivesBackWhatItTookOver() {
+		tells();
+		engine.setPlan(edited("1", PASSES - 1, "// edited"), 1f, "", null);
+		engine.drawFrame();
+		assertEquals(1, device.beingMade.size());
+		set("3");
+		assertShows("1");
+		device.beingMade.clear();
+		assertShows("3");
+		assertEquals(PASSES, there());
+	}
+
 	@Test
 	public void errorsComeInTheOrderOfThePassesWhicheverIsMadeFirst() {
 		var expected = errors(() -> {
@@ -780,6 +794,13 @@ public class BuildBesideTest {
 	@NonNull
 	private static Preparation project(@NonNull String name,
 			@NonNull String... more) {
+		return edited(name, 0, String.join("\n", more));
+	}
+
+	// The last file is the first pass to be made.
+	@NonNull
+	private static Preparation edited(@NonNull String name, int file,
+			@NonNull String more) {
 		var files = new ArrayList<String>();
 		for (int i = 0; i < PASSES; ++i) {
 			boolean last = i == PASSES - 1;
@@ -789,7 +810,7 @@ public class BuildBesideTest {
 					last ? "" : "uniform sampler2D next;",
 					"uniform float time;",
 					"#define NAME /" + name + "/",
-					i == 0 ? String.join("\n", more) : "",
+					i == file ? more : "",
 					"void main() { gl_FragColor = vec4(time); }"));
 		}
 		return prepare(files.toArray(new String[0]));
