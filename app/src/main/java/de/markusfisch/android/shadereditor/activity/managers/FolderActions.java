@@ -643,6 +643,19 @@ final class FolderActions {
 	private final List<Reading> forced = new ArrayList<>();
 	private boolean destroyed;
 
+	/** Whether a Delete neither asks nor has deleted yet. */
+	boolean deletionWaits() {
+		return settle != null;
+	}
+
+	/** A Delete that waits is not wanted any more. */
+	void cancelDeletion() {
+		if (settle != null) {
+			settle = null;
+			last(null);
+		}
+	}
+
 	// Whether one of paths is what a Delete waits for. Until it asks or the
 	// file goes, nothing else is begun with that file: its name would change
 	// under the question, or be gone when confirmed.

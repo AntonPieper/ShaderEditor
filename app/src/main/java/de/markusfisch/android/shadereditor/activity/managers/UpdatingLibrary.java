@@ -24,6 +24,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -342,7 +343,7 @@ final class UpdatingLibrary {
 
 	private interface Read {
 		void done(@Nullable OpenProject.FolderTexts texts,
-				@Nullable String changed);
+				@Nullable Said changed);
 	}
 
 	// The texts of project as they are now. changed: unsaved text of either,
@@ -356,8 +357,8 @@ final class UpdatingLibrary {
 				if (path.equals(LibraryUpdate.manifestOf(copy)) ||
 						path.toString().startsWith(copy + "/") ||
 						path.toString().startsWith(library + "/")) {
-					read.done(null, path + " was changed elsewhere too; open it " +
-							"and choose which stays");
+					read.done(null, Said.of(Said.Kind.CHANGED_ELSEWHERE,
+							path.toString()));
 					return;
 				}
 			}
@@ -423,11 +424,16 @@ final class UpdatingLibrary {
 			}
 			busy = false;
 			asker.ended();
+			// What was cut off has no other version to be finished with.
 			if (failure != null) {
-				host.tell(CommunityLibraries.why(failure), null, name,
+				host.tell(published.cut && failure.why() ==
+								Site.Failure.Why.GONE && !failure.needsNewerApp()
+								? R.string.library_half_gone
+								: CommunityLibraries.why(failure), null, name,
 						failure.getMessage());
 			} else if (!now.equals(was)) {
-				host.tell(R.string.library_renamed, null, name, now);
+				host.tell(published.cut ? R.string.library_half_renamed
+						: R.string.library_renamed, null, name, now);
 			} else {
 				host.tell(R.string.library_up_to_date, null, name);
 			}
@@ -472,7 +478,8 @@ final class UpdatingLibrary {
 				gone[0] = e.path;
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
-				return refused(e.getMessage());
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						e.said());
 			} catch (OutOfMemoryError e) {
 				return refused(ProjectFiles.NO_MEMORY.english());
 			}
@@ -530,6 +537,8 @@ final class UpdatingLibrary {
 			host.tell(R.string.library_same, null, name);
 		} else if (compared.published().equals(compared.was())) {
 			host.tell(R.string.library_up_to_date, null, name);
+			// A library that came along may lack its line.
+			moved = !compared.take().names().isEmpty();
 		} else {
 			// No file differs: only the manifest says another version.
 			host.tell(R.string.library_is_version, null, name,
@@ -709,8 +718,10 @@ final class UpdatingLibrary {
 			} catch (LibraryUpdate.Half e) {
 				half[0] = true;
 				return refused(e.getMessage());
-			} catch (LibraryAdding.Refused | LibraryUpdate.Gone |
-					LibraryUpdate.Published e) {
+			} catch (LibraryAdding.Refused e) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						e.said());
+			} catch (LibraryUpdate.Gone | LibraryUpdate.Published e) {
 				return refused(e.getMessage());
 			} catch (OutOfMemoryError e) {
 				return refused(ProjectFiles.NO_MEMORY.english());
