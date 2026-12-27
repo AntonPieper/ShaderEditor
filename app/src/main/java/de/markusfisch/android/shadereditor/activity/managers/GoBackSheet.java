@@ -11,6 +11,7 @@ import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -108,6 +109,9 @@ final class GoBackSheet {
 		shown = present;
 		dialog = new BottomSheetDialog(context);
 		dialog.setContentView(R.layout.sheet_go_back);
+		// The picture above the sheet is what one looks at.
+		dialog.getWindow().clearFlags(
+				WindowManager.LayoutParams.FLAG_DIM_BEHIND);
 		shownWhen = find(R.id.go_back_shown);
 		knob = find(R.id.go_back_knob);
 		knobColour = knob.getThumbTintList();

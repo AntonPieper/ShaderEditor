@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
 import org.junit.rules.ExternalResource;
@@ -16,6 +17,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -61,6 +63,20 @@ final class StateWorld extends ExternalResource {
 		@Override
 		Set<String> keptNames(@NonNull Keep keep) {
 			return marked;
+		}
+
+		// The way back holds the picture and shows none: nothing draws here.
+		@Override
+		void setHeld(boolean held) {
+		}
+
+		@Override
+		void preview(@NonNull Keep keep, @Nullable Map<String, byte[]> picture,
+				@NonNull Runnable done, @NonNull Runnable ended) {
+		}
+
+		@Override
+		void endPreview() {
 		}
 
 		@Override

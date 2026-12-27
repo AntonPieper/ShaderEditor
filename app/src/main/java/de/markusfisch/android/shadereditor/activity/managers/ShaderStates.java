@@ -98,6 +98,10 @@ public final class ShaderStates {
 		// What the shader keeps went back to then.
 		void wentBack(@NonNull String then);
 
+		// Put the code aside while the picture is looked at, or give it
+		// back as it was.
+		void setAside(boolean aside);
+
 		// Send what runs with this state.
 		void share(@NonNull SharedState.Outgoing state);
 
@@ -223,6 +227,7 @@ public final class ShaderStates {
 
 	private void showGoBack(@NonNull Shader shader, @NonNull Keep.Way way) {
 		var keep = shader.keep;
+		states.setAside(true);
 		GoBackSheet.show(activity, keep, way, new GoBackSheet.Picture() {
 			@Override
 			public void show(@Nullable Map<String, byte[]> picture,
@@ -237,14 +242,19 @@ public final class ShaderStates {
 		}, new GoBackSheet.Choice() {
 			@Override
 			public void earlier(int id, @NonNull String said) {
+				states.setAside(false);
 				goBack(shader, () -> keep.goBack(way, id), said);
 			}
 
 			@Override
 			public void seconds(int place, @NonNull String said) {
+				states.setAside(false);
 				goBack(shader, () -> keep.goBackTo(way, place), said);
 			}
-		}, () -> view.setHeld(false));
+		}, () -> {
+			states.setAside(false);
+			view.setHeld(false);
+		});
 	}
 
 	private void goBack(@NonNull Shader shader, @NonNull Work work,

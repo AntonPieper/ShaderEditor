@@ -86,6 +86,7 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -554,6 +555,13 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void wentBack(@NonNull String then) {
 						undo.wentBack(then);
+					}
+
+					@Override
+					public void setAside(boolean aside) {
+						editorFragment.setAside(aside,
+								Motion.animates(activity.findViewById(
+										R.id.preview)));
 					}
 
 					@Override
