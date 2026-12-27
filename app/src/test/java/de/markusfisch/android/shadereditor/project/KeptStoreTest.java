@@ -205,19 +205,42 @@ public class KeptStoreTest {
 		var earlier = kept.earlier(open);
 		assertEquals(1, earlier.size());
 		assertArrayEquals(new byte[]{1},
-				kept.thumb(open, earlier.get(0).id()));
+				kept.thumb(open, earlier.get(0).values()));
 		long when = earlier.get(0).when();
 		kept.goBack(open, earlier.get(0).id());
-		assertArrayEquals(new byte[]{1}, kept.thumb(open, 0));
+		assertArrayEquals(new byte[]{1}, kept.thumb(open, kept.read(open).values()));
 		var after = kept.earlier(open);
 		assertEquals(1, after.size());
 		assertTrue(after.get(0).left());
 		assertArrayEquals(new byte[]{2},
-				kept.thumb(open, after.get(0).id()));
+				kept.thumb(open, after.get(0).values()));
 		// Drawn on: what one went back to is there with its own time.
 		writeAt(open, values(3, 3), start + 2 * day);
 		assertTrue(kept.earlier(open).stream()
 				.anyMatch(one -> one.when() == when));
+	}
+
+	// Its small picture stays with what it shows, however often that is
+	// written and left, and no other one gets it.
+	@Test
+	public void aSmallPictureGoesWithWhatItShows() throws IOException {
+		var open = kept.open(POND);
+		long start = System.currentTimeMillis() - 24 * 3600_000L;
+		var first = values(1, 1);
+		var second = values(2, 2);
+		writeAt(open, first, start);
+		kept.setThumb(open, new byte[]{1});
+		writeAt(open, second, start + 60_000);
+		assertNull(kept.thumb(open, kept.read(open).values()));
+		kept.setThumb(open, new byte[]{2});
+		// The first again, of which no new picture is taken.
+		writeAt(open, first, start + 120_000);
+		assertArrayEquals(new byte[]{1},
+				kept.thumb(open, kept.read(open).values()));
+		writeAt(open, second, start + 180_000);
+		for (var one : kept.earlier(open)) {
+			assertNotNull(kept.thumb(open, one.values()));
+		}
 	}
 
 	@Test

@@ -1907,10 +1907,10 @@
 	<string name="go_back_confirm">Продолжить отсюда</string>
 	<string name="go_back_went">Возврат к %1$s</string>
 	<string name="go_back_left">оставлено\n%1$s</string>
-	<string name="go_back_left_at">оставлено в %1$s</string>
 	<string name="go_back_stood_minutes">без изменений %1$d мин</string>
 	<string name="go_back_stood_hours">без изменений %1$d ч</string>
 	<string name="go_back_seconds_ago">%1$d с назад</string>
+	<string name="go_back_minutes_seconds_ago">%1$d\u00a0мин %2$d\u00a0с назад</string>
 	<string name="go_back_minutes_ago">%1$d\u00a0мин назад</string>
 	<string name="go_back_yesterday">вчера %1$s</string>
 </resources>

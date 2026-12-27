@@ -42,8 +42,8 @@ import java.util.zip.ZipException;
  * alike. What keep=shared marks is in one more list, "shared", which belongs
  * to no state: its names end in SHARED. The last seconds of a state (Seconds)
  * are a file a step, "step1.17" for the state 1, written as the app is left.
- * "thumb1.0" is a small picture of what the list of state 1 holds, and
- * "thumb1.3" of its earlier picture 3.
+ * "thumb1.<hash>" is a small picture of the bytes that hash is of, held by the
+ * list of state 1 or by one of its earlier pictures.
  */
 public final class KeptStore implements PictureStore.Follower {
 	/** Bytes, as the list names them: by their content. */
@@ -554,12 +554,8 @@ public final class KeptStore implements PictureStore.Follower {
 		if (earlier.when == 0) {
 			earlier.when = list.lastModified();
 		}
-		var added = earlier.replaced(before.values(),
-				!before.values().isEmpty() &&
+		earlier.replaced(before.values(), !before.values().isEmpty() &&
 				!whole.values().containsAll(before.values().values()), since);
-		if (added != null) {
-			rethumb(place, number, 0, added.id);
-		}
 		thin(place, number, earlier, whole, since.now());
 		StateFile.replace(file, earlier.serialize());
 	}
@@ -568,7 +564,7 @@ public final class KeptStore implements PictureStore.Follower {
 			Map<String, Value> current, long now) {
 		earlier.thin(current, now,
 				value -> new File(place, value.content).length(),
-				id -> thumb(place, number, id).length());
+				values -> thumb(place, number, values).length());
 	}
 
 	/** An earlier picture of the state that runs. */
@@ -632,7 +628,6 @@ public final class KeptStore implements PictureStore.Follower {
 					}
 					shot.restarted = true;
 				}
-				rethumb(place, running, 0, shot.id);
 			}
 			earlier.put(now, now);
 			thin(place, running, earlier, new LinkedHashMap<>(), now);
@@ -700,9 +695,9 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	// Those of earlier pictures that are no more.
+	// Those of pictures that no list and no earlier one holds any more.
 	private static void cleanThumbs(File place) throws IOException {
-		Map<Integer, Set<Integer>> known = new LinkedHashMap<>();
+		Map<Integer, Set<String>> known = new LinkedHashMap<>();
 		for (File file : files(place)) {
 			String name = file.getName();
 			int dot = name.indexOf('.');
@@ -710,62 +705,86 @@ public final class KeptStore implements PictureStore.Follower {
 				continue;
 			}
 			int number;
-			int id;
 			try {
 				number = Integer.parseInt(
 						name.substring(THUMB.length(), dot));
-				id = Integer.parseInt(name.substring(dot + 1));
 			} catch (NumberFormatException e) {
 				continue;
 			}
-			if (id == 0) {
-				continue;
-			}
-			Set<Integer> ids = known.get(number);
-			if (ids == null) {
-				ids = new HashSet<>();
+			Set<String> keys = known.get(number);
+			if (keys == null) {
+				keys = new HashSet<>();
+				File list = new File(place, file(LIST, number));
+				if (list.isFile()) {
+					keys.add(shown(read(place, list.getName()).values()));
+				}
 				for (var shot : Earlier.read(new File(place,
 						file(EARLIER, number))).shots) {
-					ids.add(shot.id);
+					keys.add(shown(shot.values));
 				}
-				known.put(number, ids);
+				known.put(number, keys);
 			}
-			if (!ids.contains(id)) {
+			if (!keys.contains(name.substring(dot + 1))) {
 				file.delete();
 			}
 		}
+	}
+
+	// What a small picture is filed under: the bytes it shows, whatever they
+	// are called and whatever list holds them. So it can neither get lost
+	// where they move nor show others.
+	private static String shown(Map<String, Value> values) {
+		var contents = new TreeSet<String>();
+		for (Value value : part(values, false).values()) {
+			contents.add(value.content);
+		}
+		return Value.of(contents.toString().getBytes(StandardCharsets.UTF_8))
+				.content;
 	}
 
 	/** The small picture of what the state that runs holds now. */
 	public void setThumb(Open shader, byte[] picture) throws IOException {
 		synchronized (store.lock()) {
 			File place = make(shader);
-			if (place == null || !StateFile.replace(
-					thumb(place, running(place), 0), picture, false)) {
+			if (place == null) {
+				throw unwritable();
+			}
+			int running = running(place);
+			File list = new File(place, file(LIST, running));
+			if (list.isFile() && !StateFile.replace(thumb(place, running,
+					read(place, list.getName()).values()), picture, false)) {
 				throw unwritable();
 			}
 		}
 	}
 
-	/** The small picture of the earlier one id, or null. */
-	public byte[] thumb(Open shader, int id) throws IOException {
+	/** Whether what the state that runs holds now has its small picture. */
+	public boolean hasThumb(Open shader) throws IOException {
+		synchronized (store.lock()) {
+			File place = stored(shader);
+			if (place == null) {
+				return false;
+			}
+			int running = running(place);
+			File list = new File(place, file(LIST, running));
+			return list.isFile() && thumb(place, running,
+					read(place, list.getName()).values()).isFile();
+		}
+	}
+
+	/** The small picture of values in the state that runs, or null. */
+	public byte[] thumb(Open shader, Map<String, Value> values)
+			throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
 			return place != null ? StateFile.read(
-					thumb(place, running(place), id)) : null;
+					thumb(place, running(place), values)) : null;
 		}
 	}
 
-	private static File thumb(File place, int number, int id) {
-		return new File(place, THUMB + number + "." + id);
-	}
-
-	// The picture of from goes with what it shows.
-	private static void rethumb(File place, int number, int from, int to) {
-		File file = thumb(place, number, from);
-		if (from != to && !file.renameTo(thumb(place, number, to))) {
-			StateFile.remove(thumb(place, number, to));
-		}
+	private static File thumb(File place, int number,
+			Map<String, Value> values) {
+		return new File(place, THUMB + number + "." + shown(values));
 	}
 
 	// The files of the steps of the state number, by their id.
@@ -873,10 +892,9 @@ public final class KeptStore implements PictureStore.Follower {
 		File list = new File(place, file(LIST, running));
 		long now = System.currentTimeMillis();
 		if (list.isFile()) {
-			var left = earlier.add(read(place, list.getName()).values(),
+			earlier.add(read(place, list.getName()).values(),
 					common != null ? read(place, COMMON).values() : null,
 					earlier.when != 0 ? earlier.when : now, 0, 0, true);
-			rethumb(place, running, 0, left.id);
 			if (!StateFile.replace(file, earlier.serialize())) {
 				throw unwritable();
 			}
@@ -892,7 +910,6 @@ public final class KeptStore implements PictureStore.Follower {
 		// It is done: what fails now leaves it in the past too.
 		if (id >= 0) {
 			earlier.shots.remove(earlier.shot(id));
-			rethumb(place, running, id, 0);
 		}
 		earlier.put(when, now);
 		thin(place, running, earlier, values, now);

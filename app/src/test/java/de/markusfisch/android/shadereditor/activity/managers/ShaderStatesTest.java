@@ -8,8 +8,10 @@ import static org.junit.Assert.assertTrue;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -27,6 +29,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.shadows.ShadowDialog;
 
 import java.io.ByteArrayOutputStream;
@@ -43,6 +46,7 @@ import java.util.concurrent.TimeUnit;
 import org.robolectric.shadows.ShadowLooper;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // The list of the states of a shader that keeps.
@@ -65,6 +69,68 @@ public class ShaderStatesTest {
 		assertEquals(0, count());
 		start(KEEPS);
 		assertEquals(1, count());
+	}
+
+	// What one looks at going back is the picture: no code and no dim over it,
+	// and all as before once the sheet is closed.
+	@Test
+	public void thePictureIsSeenWhileGoingBack() throws IOException {
+		start(KEEPS);
+		// The fade is setAside()'s own, and here no frame carries it on.
+		Settings.Global.putFloat(world.activity().getContentResolver(),
+				Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+		EditorFragment editor = StateWorld.field(world.library(),
+				"editorFragment");
+		// What is put aside is all the fragment shows, and the Code key hides
+		// the code in it.
+		View all = editor.requireView();
+		View code = StateWorld.<View>field(
+				StateWorld.field(editor, "editor"), "view");
+		for (boolean hidden : new boolean[]{false, true}) {
+			if (hidden) {
+				editor.toggleCode();
+			}
+			states().showGoBack();
+			settle();
+			ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+			assertEquals(0, sheet().getWindow().getAttributes().flags &
+					WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+			assertTrue(all.getVisibility() != View.VISIBLE);
+			sheet().dismiss();
+			settle();
+			ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+			assertEquals(hidden ? View.GONE : View.VISIBLE,
+					code.getVisibility());
+			assertEquals(View.VISIBLE, all.getVisibility());
+			assertEquals(1f, all.getAlpha(), 0f);
+		}
+	}
+
+	// From Full screen it stays: nothing but the picture is to be seen.
+	@Test
+	public void goingBackLeavesFullScreenAsItIs() throws IOException {
+		start(KEEPS);
+		BarFrame frame = StateWorld.field(world.activity(), "frame");
+		frame.fullScreen().start();
+		world.work();
+		assertTrue(frame.fullScreen().isActive());
+		Object sheet = StateWorld.field(frame, "sheet");
+		Object content = StateWorld.field(sheet, "content");
+		OpenShader subject = StateWorld.field(content, "subject");
+		List<Act> acts = ReflectionHelpers.callInstanceMethod(subject,
+				"thePicture");
+		String goBack = world.activity().getString(R.string.go_back);
+		for (Act act : acts) {
+			if (goBack.contentEquals(act.title())) {
+				act.run().run();
+			}
+		}
+		settle();
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		assertTrue(sheet().isShowing());
+		assertTrue(frame.fullScreen().isActive());
+		sheet().dismiss();
+		settle();
 	}
 
 	@Test

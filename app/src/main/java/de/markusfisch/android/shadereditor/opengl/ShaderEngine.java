@@ -1423,7 +1423,7 @@ public final class ShaderEngine {
 		dropPreview();
 		var keep = build != null ? build.keep() : null;
 		if (keep != null && !keep.isReadOnly() &&
-				(build.drewKept() || look.isBusy()) &&
+				(build.drewKept() || look.isBusy() || keep.isChanging()) &&
 				build.hasTargets()) {
 			look.drop();
 			var parts = build.looksAt();
