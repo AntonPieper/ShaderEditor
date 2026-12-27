@@ -12,7 +12,9 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.pm.PackageManager;
+import android.net.NetworkCapabilities;
 import android.os.Build;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -28,7 +30,9 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -60,6 +64,7 @@ public class PullMessageTest {
 	private boolean readAgain;
 	private final Semaphore queue = new Semaphore(0);
 	private int builds;
+	private ActivityController<AppCompatActivity> controller;
 	private AppCompatActivity activity;
 	private Projects projects;
 	private DrawerGit git;
@@ -121,12 +126,35 @@ public class PullMessageTest {
 	public void aServerAtHomeAsksForTheNetworkAndSaysWhyNot()
 			throws Exception {
 		clone("a.frag", "a there");
+		answer(askForHome(), PackageManager.PERMISSION_DENIED);
+		untilOnClock("why not", () -> said().contains(activity.getString(
+				R.string.git_local_network)));
+	}
+
+	@Test
+	public void anAnswerAfterATurnOfTheScreenIsHeard() throws Exception {
+		clone("a.frag", "a there");
+		var asked = askForHome();
+		git.destroy();
+		controller.recreate();
+		activity = controller.get();
+		attach();
+		shadowOf(Looper.getMainLooper()).idle();
+		assertEquals("nothing is refused yet", "", said());
+		answer(asked, PackageManager.PERMISSION_DENIED);
+		untilOnClock("why not", () -> said().contains(activity.getString(
+				R.string.git_local_network)));
+	}
+
+	// Pull where the remote is at home, until Android asks.
+	private ShadowActivity.PermissionsRequest askForHome() throws Exception {
 		try (Git repository = Git.open(here)) {
 			var config = repository.getRepository().getConfig();
 			config.setString("remote", "origin", "url",
 					"https://192.168.1.2/sky.git");
 			config.save();
 		}
+		LocalNetworkTest.on(NetworkCapabilities.TRANSPORT_WIFI);
 		ReflectionHelpers.setStaticField(Build.VERSION.class, "SDK_INT", 37);
 		assertNull(shadowOf(activity).getLastRequestedPermission());
 		git.pull.start("sky");
@@ -135,11 +163,12 @@ public class PullMessageTest {
 		var asked = shadowOf(activity).getLastRequestedPermission();
 		assertArrayEquals(new String[]{LocalNetwork.PERMISSION},
 				asked.requestedPermissions);
+		return asked;
+	}
+
+	private void answer(ShadowActivity.PermissionsRequest asked, int answer) {
 		activity.onRequestPermissionsResult(asked.requestCode,
-				asked.requestedPermissions,
-				new int[]{PackageManager.PERMISSION_DENIED});
-		untilOnClock("why not", () -> said().contains(activity.getString(
-				R.string.git_local_network)));
+				asked.requestedPermissions, new int[]{answer});
 	}
 
 	@Test
@@ -190,9 +219,29 @@ public class PullMessageTest {
 
 	// sky in the library, cloned from there, which then wrote text to name.
 	private void clone(String name, String text) throws Exception {
-		var controller = screens.build(AppCompatActivity.class);
+		controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.setup().get();
+		attach();
+		ChangesTest.home(temporary.newFolder("home"));
+		projects.openLibrary(library -> {
+			library.project().close();
+			opened = true;
+		});
+		until("the library", () -> opened);
+
+		there = temporary.newFolder("there");
+		here = new File(git.library, "sky");
+		try (Git author = Git.init().setDirectory(there).call()) {
+			commit(author, there, "a.frag", "a");
+			commit(author, there, "colour.glsl", "c");
+			Git.cloneRepository().setURI(there.getPath()).setDirectory(here)
+					.call().close();
+			commit(author, there, name, text);
+		}
+	}
+
+	private void attach() {
 		projects = new Projects(activity);
 		git = DrawerGit.attach(activity,
 				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
@@ -229,22 +278,6 @@ public class PullMessageTest {
 						return null;
 					}
 				});
-		ChangesTest.home(temporary.newFolder("home"));
-		projects.openLibrary(library -> {
-			library.project().close();
-			opened = true;
-		});
-		until("the library", () -> opened);
-
-		there = temporary.newFolder("there");
-		here = new File(git.library, "sky");
-		try (Git author = Git.init().setDirectory(there).call()) {
-			commit(author, there, "a.frag", "a");
-			commit(author, there, "colour.glsl", "c");
-			Git.cloneRepository().setURI(there.getPath()).setDirectory(here)
-					.call().close();
-			commit(author, there, name, text);
-		}
 	}
 
 	private static void commit(Git author, File folder, String name,

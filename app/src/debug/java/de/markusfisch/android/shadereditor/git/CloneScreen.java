@@ -462,7 +462,7 @@ final class CloneScreen {
 		}
 		on.showClone();
 		if (failure.problem == Repo.Problem.LOCAL_NETWORK) {
-			LocalNetwork.ask(on.git.activity, granted -> {
+			LocalNetwork.ask(on.git, granted -> {
 				CloneScreen now = shownBy();
 				if (granted && now != null && cloning == clone) {
 					now.start(clone);

@@ -297,7 +297,7 @@ final class PullMessage {
 		}
 		if (failure != null &&
 				failure.problem == Repo.Problem.LOCAL_NETWORK) {
-			LocalNetwork.ask(on.git.activity, granted -> {
+			LocalNetwork.ask(on.git, granted -> {
 				PullMessage now = shownBy();
 				if (now == null) {
 					return;
@@ -381,6 +381,11 @@ final class PullMessage {
 		}
 		if (pull.task == Task.FETCH && pull.failure == null) {
 			pulling = null;
+			return;
+		}
+		if (LocalNetwork.asks() && pull.failure != null &&
+				pull.failure.problem == Repo.Problem.LOCAL_NETWORK) {
+			// It is not refused yet: a turn of the screen comes here.
 			return;
 		}
 		if (another) {

@@ -9,6 +9,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
@@ -73,6 +74,7 @@ final class DrawerGit implements GitDrawer {
 	final Discarded discarded;
 	final PublishScreen publish;
 	final BranchSheet branches;
+	final ActivityResultLauncher<String> localNetwork;
 
 	static DrawerGit attach(Activity activity, ProjectHolds holds,
 			Host host) {
@@ -112,6 +114,7 @@ final class DrawerGit implements GitDrawer {
 		discarded = new Discarded(this);
 		publish = new PublishScreen(this);
 		branches = new BranchSheet(this);
+		localNetwork = LocalNetwork.launcher(activity);
 		begun = true;
 	}
 
