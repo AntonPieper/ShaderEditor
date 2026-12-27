@@ -609,7 +609,7 @@ public final class LibraryAdding {
 	 * user cut: it counts where it is empty, or where the manifest still waits
 	 * for the line that a whole copy gets.
 	 */
-	private static boolean unfinished(ProjectStore files, Found library,
+	static boolean unfinished(ProjectStore files, Found library,
 			Into into) {
 		String there = into.there(library.name());
 		if (there == null) {

@@ -186,13 +186,13 @@ public class UpdatingLibraryDialogsTest {
 				ProjectPath.of("mira/glow@3"), compared.manifest(),
 				new LibraryUpdate.Side(take.target(), take.from(), null,
 						take.changed(), take.files(), Set.of(),
-						take.keep(), null,
+						take.keep(), null, "",
 						take.needed(), List.of(
 								new LibraryAdding.Older("mist", 1, 2)),
 						take.calls(), take.names(), take.written(),
 						take.old()), new LibraryUpdate.Side(take.target(),
 						take.from(), null, take.changed(), Map.of(),
-						Set.of(), take.keep(), null, List.of(), List.of(),
+						Set.of(), take.keep(), null, "", List.of(), List.of(),
 						take.calls(), Map.of(), Map.of(), Map.of()),
 				"mira/glow@2", "mira/glow@3", Set.of()), "Sunset",
 				(side, keep) -> asked.add(side.target() + " " + keep));

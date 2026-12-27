@@ -30,11 +30,13 @@ public class BundledVersionsTest {
 			assertNotNull(files);
 			for (File file : files) {
 				byte[] bytes = Files.readAllBytes(file.toPath());
-				assertTrue("add " + BundledVersions.hash(bytes) + " of " +
+				assertTrue("add " + BundledVersions.hash(file.getName(),
+								bytes) + " of " +
 						library.getName() + "/" + file.getName() +
 						" to BundledVersions, in a new version where the " +
-						"code changed", BundledVersions.current(
-						library.getName(), bytes));
+						"code changed", BundledVersions.shipped(
+						library.getName(), BundledVersions.version(
+								library.getName()), file.getName(), bytes));
 			}
 		}
 	}
@@ -43,9 +45,9 @@ public class BundledVersionsTest {
 	// comments, before every new text became a new version. No more of them:
 	// an update could not merge from the version.
 	private static final Set<String> GONE = new HashSet<>(Arrays.asList(
-			"edaa609d8836fb35", "9797abf5890df32a", "8d79f776d8e5b7be",
-			"8cc673c499af0ffe", "92afb047c57c56d6", "b18c7c1ed86956ed",
-			"dc21075405851dd0"));
+			"d72a2bfe02ddb63e", "cc9661b1d3a52b0e", "47a448895f67a0bc",
+			"6b8bbc395053bfa5", "8397e395fcfbd983", "9d9a522c76fe7ce4",
+			"5d1741fc853f06d7"));
 
 	// An update merges from the version a copy is of, so the app has every
 	// text of every version.
@@ -67,9 +69,10 @@ public class BundledVersionsTest {
 			}
 			for (int v = 1; v <= BundledVersions.version(name); ++v) {
 				Set<String> had = new HashSet<>();
-				for (byte[] bytes : BundledVersions.base(name, v, current,
-						earlier).values()) {
-					had.add(BundledVersions.hash(bytes));
+				for (Map.Entry<String, byte[]> file : BundledVersions.base(name,
+						v, current, earlier).entrySet()) {
+					had.add(BundledVersions.hash(file.getKey(),
+							file.getValue()));
 				}
 				for (String hash : BundledVersions.hashes(name, v)) {
 					assertTrue("assets/library-old/" + name + "/" + v +
@@ -80,5 +83,4 @@ public class BundledVersionsTest {
 			}
 		}
 	}
-
 }

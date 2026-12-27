@@ -1,0 +1,266 @@
+package de.markusfisch.android.shadereditor.project;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+
+// Copies of libraries the app brings that their user changed: an update, or
+// its Undo, that is cut off anywhere, and what counts as changed.
+public class LibraryUpdateCutTest {
+	private static final class Killed extends Error {
+	}
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	private String name;
+	private File root;
+
+	private static File assets() {
+		return ExamplesTest.folder().getParentFile();
+	}
+
+	private static String read(File file) throws IOException {
+		return new String(Files.readAllBytes(file.toPath()),
+				StandardCharsets.UTF_8);
+	}
+
+	private void write(String path, String text) throws IOException {
+		File file = new File(root, path);
+		assertTrue(file.getParentFile().isDirectory() ||
+				file.getParentFile().mkdirs());
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void manifest(int version) throws IOException {
+		write("Sunset/shader-project.json", "{\"libraries\": {\"" + name +
+				"\": \"shadereditor/" + name + "@" + version + "\"}}\n");
+	}
+
+	// A project with a copy of version of the library name.
+	private void open(String name, int version) throws Exception {
+		this.name = name;
+		root = new File(folder.newFolder(), "project");
+		write("Sunset/main.frag", "void main() {}\n");
+		manifest(version);
+		Map<String, byte[]> now = LibraryAdding.files(source(), source()
+				.folder(), true, new long[]{1 << 24});
+		for (Map.Entry<String, byte[]> file : BundledVersions.base(name,
+				version, now, earlier()).entrySet()) {
+			File at = new File(root, copy() + "/" + file.getKey());
+			assertTrue(at.getParentFile().isDirectory() ||
+					at.getParentFile().mkdirs());
+			Files.write(at.toPath(), file.getValue());
+		}
+	}
+
+	private ProjectPath copy() {
+		return ProjectPath.of("Sunset/lib/" + name);
+	}
+
+	private LibraryAdding.Source source() {
+		return LibraryAdding.Source.bundled(new DirectoryProjectFiles(
+				new File(assets(), "libraries")), name);
+	}
+
+	private static ProjectStore earlier() {
+		return new DirectoryProjectFiles(new File(assets(), "library-old"));
+	}
+
+	private void edit(String file, String from, String to)
+			throws IOException {
+		String text = read(new File(root, copy() + "/" + file));
+		assertTrue(from, text.contains(from));
+		write(copy() + "/" + file, text.replace(from, to));
+	}
+
+	private DirectoryProjectFiles files() {
+		return new DirectoryProjectFiles(root);
+	}
+
+	private OpenProject.FolderTexts texts() throws IOException {
+		ProjectOnDisk disk = new ProjectOnDisk(root.getParentFile());
+		OpenProject.FolderTexts[] texts = {null};
+		disk.project.folderTexts(() -> true, read -> texts[0] = read);
+		disk.settle();
+		return texts[0];
+	}
+
+	private LibraryUpdate.Compared compare(OpenProject.FolderTexts texts)
+			throws Exception {
+		return LibraryUpdate.comparePublished(files(), texts, copy(),
+				source(), earlier(), 9_000_000_000_000L, "%s old");
+	}
+
+	private LibraryUpdate.Side take() throws Exception {
+		LibraryUpdate.Side take = compare(texts()).take();
+		assertNull(take.refused());
+		return take;
+	}
+
+	private Map<String, String> all() throws IOException {
+		Map<String, String> all = new TreeMap<>();
+		for (File library : new File(root, "Sunset/lib").listFiles()) {
+			for (File file : library.listFiles()) {
+				if (!file.getName().startsWith(".")) {
+					all.put(library.getName() + "/" + file.getName(),
+							read(file));
+				}
+			}
+		}
+		return all;
+	}
+
+	// A store that ends the app at the change after left more of them.
+	private ProjectStore dying(int left) {
+		int[] changes = {left};
+		ProjectStore files = files();
+		return (ProjectStore) Proxy.newProxyInstance(
+				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
+				(proxy, method, arguments) -> {
+					if ((method.getName().equals("write") ||
+							method.getName().equals("delete")) &&
+							changes[0]-- <= 0) {
+						throw new Killed();
+					}
+					try {
+						return method.invoke(files, arguments);
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+				});
+	}
+
+	private interface Change {
+		void make() throws Exception;
+	}
+
+	// Cut off at each change, and then with only the manifest left to write,
+	// an update, and one that goes on after its Undo was cut off, comes to
+	// the end of one that is not.
+	private void cutAnywhere(String name, int version, Change change)
+			throws Exception {
+		open(name, version);
+		change.make();
+		LibraryUpdate.apply(files(), take(), false);
+		Map<String, String> end = all();
+		assertEquals("only the manifest is missing", Map.of(),
+				take().written());
+		for (boolean undo : new boolean[]{false, true}) {
+			boolean killed = true;
+			for (int n = 0; killed; ++n) {
+				open(name, version);
+				change.make();
+				try {
+					LibraryUpdate.Applied applied = LibraryUpdate.apply(
+							undo ? files() : dying(n), take(), false);
+					if (undo) {
+						manifest(BundledVersions.version(name));
+						LibraryUpdate.named(files(), copy());
+						assertNull(applied.takeBack(dying(n)));
+					}
+					killed = false;
+				} catch (Killed e) {
+					// Again, and that is cut off, too.
+					try {
+						LibraryUpdate.apply(dying(3), take(), false);
+					} catch (Killed again) {
+						// As it was.
+					}
+				}
+				String at = name + " undo " + undo + " after " + n;
+				LibraryUpdate.Side take = take();
+				assertEquals(at, Set.of(), take.lost());
+				LibraryUpdate.apply(files(), take, false);
+				assertEquals(at, end, all());
+			}
+		}
+	}
+
+	// Without its empty line, the lines that repeat lie otherwise.
+	@Test
+	public void whatWasMergedIsNotMergedTwice() throws Exception {
+		cutAnywhere("text", 1, () -> edit("read.glsl", "}\n\n#endif\n",
+				"}\n#endif\n"));
+	}
+
+	@Test
+	public void aNewFileComesAndADeletedOneStaysAway() throws Exception {
+		cutAnywhere("drag", 1, () -> {
+			edit("drag.frag", "0.8)", "2.5)");
+			assertTrue(new File(root, copy() + "/LICENSE").delete());
+		});
+	}
+
+	@Test
+	public void whatComesAlongIsFinishedToo() throws Exception {
+		cutAnywhere("spectrum", 3, () -> write(copy() + "/mine.glsl",
+				"float mine;\n"));
+	}
+
+	// It counts as changed by what the manifest says it is, name for name.
+	@Test
+	public void anotherTextOfTheLibraryIsTheUsersToo() throws Exception {
+		open("noise", 1);
+		String old = all().get("noise/noise.glsl");
+		open("noise", 2);
+		write(copy() + "/noise.glsl", old);
+		LibraryUpdate.Compared compared = compare(texts());
+		assertEquals(Set.of("noise.glsl"), compared.yours());
+		assertTrue(compared.same());
+		open("drag", 1);
+		write(copy() + "/read.glsl", all().get("drag/drag.glsl"));
+		compared = compare(texts());
+		assertEquals(Set.of("read.glsl"), compared.take().lost());
+		assertEquals(Set.of("read.glsl"), compared.yours());
+	}
+
+	@Test
+	public void aFolderWithTheNameOfTheMarkStays() throws Exception {
+		open("drag", 2);
+		write(copy() + "/.updating/mine.glsl", "float mine;\n");
+		assertTrue(compare(texts()).same());
+		assertEquals("float mine;\n", read(new File(root, copy() +
+				"/.updating/mine.glsl")));
+	}
+
+	// Version 2 of sense calls gravity() senseGravity().
+	@Test
+	public void whatTheUsersLinesInAMergedFileMissIsTold() throws Exception {
+		open("sense", 1);
+		String text = read(new File(root, copy() + "/attitude.glsl"));
+		int end = text.lastIndexOf("#endif");
+		write(copy() + "/attitude.glsl", text.substring(0, end) +
+				"highp vec3 down() { return -gravity(); }\n" +
+				text.substring(end));
+		write("Sunset/main.frag", "precision highp float;\n" +
+				"#include <sense/attitude.glsl>\nvoid main() {\n" +
+				"\tgl_FragColor = vec4(down(), 1.0);\n}\n");
+		OpenProject.FolderTexts texts = texts();
+		LibraryUpdate.Side take = compare(texts).looked(texts, texts.files(),
+				UniformTable.builtins(), () -> true).take();
+		assertEquals(LibraryUpdate.State.MERGED,
+				take.files().get("attitude.glsl"));
+		LibraryCalls.Call gone = take.calls().calls().get(0);
+		assertEquals("gravity", gone.name());
+		assertEquals(LibraryCalls.Fate.GONE, gone.fate());
+		assertEquals(Set.of(ProjectPath.of(copy() + "/attitude.glsl")),
+				gone.lines().keySet());
+	}
+}

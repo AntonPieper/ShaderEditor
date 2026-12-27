@@ -284,12 +284,11 @@ public class UpdatingLibraryTest {
 				.contains("shadereditor/noise@1"));
 	}
 
-	// A copy of one the app brings in which nothing was changed. Its file
-	// has bytes the app has shipped, which are not those of today.
+	// A copy of one the app brought in which nothing was changed.
 	private void unchangedNoise() throws IOException {
 		assertTrue(new File(root, "Sunset/lib/noise").mkdir());
 		Files.copy(new File(ExamplesTest.folder().getParentFile(),
-				"libraries/noise/LICENSE").toPath(),
+				"library-old/noise/1/noise.glsl").toPath(),
 				new File(root, "Sunset/lib/noise/noise.glsl").toPath());
 		disk.write(manifest.toString(),
 				"{\"libraries\": {\"noise\": \"shadereditor/noise@1\"}}\n");
@@ -314,6 +313,76 @@ public class UpdatingLibraryTest {
 		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
 		run();
 		assertEquals(Set.of(), compared.yours());
+	}
+
+	private Document noise() throws Exception {
+		Document document = load(ProjectPath.of(
+				"Sunset/lib/noise/noise.glsl"));
+		document.replace(0, 0, Text.of("// first\n"));
+		return document;
+	}
+
+	@Test
+	public void whatIsTypedWhileTheSheetIsOpenIsNotLost() throws Exception {
+		unchangedNoise();
+		Document document = noise();
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		document.replace(0, 0, Text.of("// second\n"));
+		chosen.apply(compared.take(), true);
+		run();
+		assertEquals("not updated noise", told.get(told.size() - 1));
+		assertTrue(document.text().toString()
+				.startsWith("// second\n// first\n"));
+	}
+
+	@Test
+	public void whatAnotherWroteIsSeenAndNeverWrittenOver() throws Exception {
+		unchangedNoise();
+		ProjectPath path = ProjectPath.of("Sunset/lib/noise/noise.glsl");
+		String was = load(path).text().toString();
+		disk.write(path.toString(), "// other\n" + was);
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertEquals(Set.of("noise.glsl"), compared.yours());
+		chosen.apply(compared.take(), false);
+		run();
+		assertTrue(disk.stored(path.toString()).startsWith("// other\n"));
+		// Beside unsaved text only the user can say which stays.
+		disk.project.document(path).replace(0, 0, Text.of("// mine\n"));
+		disk.write(path.toString(), "// third\n" + was);
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertEquals("cannot compare noise", told.get(told.size() - 1));
+	}
+
+	@Test
+	public void aManifestThatSaysAnotherVersionSinceIsNotChanged()
+			throws Exception {
+		unchangedNoise();
+		String newer = "{\"libraries\": {\"noise\": " +
+				"\"shadereditor/noise@99\"}}\n";
+		Document document = load(manifest);
+		document.replace(0, document.text().length(), Text.of(newer));
+		chosen.apply(compared.take(), false);
+		run();
+		assertEquals("not updated noise", told.get(told.size() - 1));
+		assertEquals(newer, document.text().toString());
+	}
+
+	@Test
+	public void theMarkOfAMergeGoesOnceTheManifestIsStored()
+			throws Exception {
+		unchangedNoise();
+		File mark = new File(root, "Sunset/lib/noise/.updating");
+		chosen.apply(compared.take(), false);
+		run();
+		assertTrue(disk.stored(manifest.toString()).contains("noise@2"));
+		assertFalse(mark.exists());
+		undo.run();
+		run();
+		assertTrue(disk.stored(manifest.toString()).contains("noise@1"));
+		assertFalse(mark.exists());
 	}
 
 	@Test

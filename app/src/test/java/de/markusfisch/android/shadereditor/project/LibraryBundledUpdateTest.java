@@ -232,7 +232,7 @@ public class LibraryBundledUpdateTest {
 		LibraryUpdate.Side take = compare().take();
 		assertEquals(GOES, take.files().get("READ.glsl"));
 		assertEquals(NEW, take.files().get("read.glsl"));
-		assertEquals(Set.of("READ.glsl"), take.lost());
+		assertEquals(Set.of("READ.glsl", "Drag.frag"), take.lost());
 		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(), take,
 				true);
 		assertEquals(now("read.glsl"), copies().get("read.glsl"));
@@ -274,24 +274,6 @@ public class LibraryBundledUpdateTest {
 				assertEquals(version + left, now("read.glsl"),
 						copy("read.glsl"));
 			}
-		}
-	}
-
-	// Cut off before the manifest is written, the merge comes again to its
-	// own result, in which the lines that repeat lie otherwise.
-	@Test
-	public void whatWasMergedIsNotMergedTwice() {
-		byte[] was = "}\n}\nfloat a;\nfloat b;\n".getBytes();
-		byte[] mine = "}\nfloat a;\nfloat b;\n".getBytes();
-		byte[] comes = "}\n}\nfloat a;\nfloat a;\nfloat b;\n".getBytes();
-		byte[] merged = "}\nfloat a;\nfloat a;\nfloat b;\n".getBytes();
-		for (byte[] is : new byte[][]{mine, merged}) {
-			LibraryThreeWay.Plan plan = LibraryThreeWay.of("drag",
-					Map.of("x.glsl", is), Map.of("x.glsl", was),
-					Map.of("x.glsl", comes));
-			assertEquals(Set.of(), plan.lost());
-			assertEquals(new String(merged),
-					new String(plan.files().get("x.glsl")));
 		}
 	}
 
