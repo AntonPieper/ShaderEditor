@@ -50,7 +50,7 @@ public class FileFixesTest {
 		FileLinks links = (FileLinks) Proxy.newProxyInstance(
 				FileLinks.class.getClassLoader(), new Class<?>[]{FileLinks.class},
 				(proxy, method, args) -> switch (method.getName()) {
-					case "file" -> ProjectPath.of("Sun/main.frag");
+					case "file", "place" -> ProjectPath.of("Sun/main.frag");
 					case "list" -> "Sun".equals(String.valueOf(args[0]))
 							? List.of(new HostCompletion.Entry("main.frag",
 									false)) : List.of();
