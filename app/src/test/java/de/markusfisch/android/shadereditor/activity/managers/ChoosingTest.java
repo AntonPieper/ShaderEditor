@@ -40,6 +40,8 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
@@ -326,6 +328,31 @@ public class ChoosingTest extends DrawerOnScreen {
 		back();
 		assertFalse(isChoosing());
 		Screens.until("it goes too", () -> !there("Box/s1.frag"));
+	}
+
+	// The folder is still looked at as the screen turns.
+	@Test
+	public void aTurnKeepsADeleteThatIsOnItsWay()
+			throws IOException, InterruptedException {
+		in(2);
+		hold("s0.frag");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		CountDownLatch turned = new CountDownLatch(1);
+		ExecutorService storage = ReflectionHelpers.getStaticField(
+				Projects.class, "QUEUE");
+		storage.execute(() -> {
+			try {
+				turned.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		view(R.id.choosing_delete).performClick();
+		RuntimeEnvironment.setQualifiers("+land");
+		on(controller.recreate());
+		turned.countDown();
+		Screens.until("it goes", () -> !there("Box/s0.frag"));
 	}
 
 	@Test

@@ -86,6 +86,11 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		boolean on;
 		// Where it began: another level ends it.
 		Level level;
+		// Taps of the X: a Delete on its way is not wanted after one.
+		private int crossed;
+		// That of the screen there is now.
+		@Nullable
+		private Choosing now;
 	}
 
 	/** What storage says of one of them. */
@@ -131,8 +136,6 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	private boolean fetching;
 	// A Delete has not reached the folder yet.
 	private boolean deleting;
-	// Taps of the X: a Delete on its way is not wanted after one.
-	private int crossed;
 
 	Choosing(@NonNull AppCompatActivity activity, @NonNull PagePanel panel,
 			@NonNull FolderBrowser browser, @NonNull ProjectHolds holds,
@@ -150,6 +153,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		this.host = host;
 		state = new ViewModelProvider(activity).get(State.class);
 		chosen = state.chosen;
+		state.now = this;
 		top = page.findViewById(R.id.choosing_top);
 		title = page.findViewById(R.id.choosing_title);
 		rename = page.findViewById(R.id.choosing_rename);
@@ -157,7 +161,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		page.findViewById(R.id.choosing_end).setOnClickListener(v -> {
 			// Only this says that a Delete is not wanted any more.
 			actions.cancelDeletion();
-			++crossed;
+			++state.crossed;
 			end();
 		});
 		rename.setOnClickListener(v -> rename());
@@ -225,6 +229,9 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 
 	void destroy() {
 		++asked;
+		if (state.now == this) {
+			state.now = null;
+		}
 		if (project != null) {
 			holds.release(project);
 			project = null;
@@ -647,14 +654,24 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		// Seen while the folder is opened, and none is marked meanwhile.
 		deleting = true;
 		setFetching(true);
-		int cross = crossed;
+		int cross = state.crossed;
 		holds.look(key, opened -> {
 			OpenProject found = opened.project();
 			boolean same = choice == asked;
 			if (same) {
 				deleted();
 			}
-			boolean wanted = cross == crossed && !activity.isDestroyed();
+			boolean wanted = cross == state.crossed && !activity.isDestroyed();
+			// The screen turned meanwhile: that of now does it.
+			Choosing now = state.now;
+			if (cross == state.crossed && activity.isChangingConfigurations() &&
+					activity.isDestroyed() && now != null) {
+				if (found != null) {
+					holds.release(found);
+				}
+				now.reach(key, paths, name, folders);
+				return;
+			}
 			if (found != null) {
 				if (wanted) {
 					actions.delete(key, found, paths, name, folders);
