@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.LibraryCalls;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
@@ -176,6 +177,28 @@ public class UpdatingLibraryDialogsTest {
 		assertNotEquals(amber, tint(calls.getChildAt(1)));
 		assertEquals(View.GONE, dialog().findViewById(R.id.library_cut)
 				.getVisibility());
+	}
+
+	// A list of paths is a wall: the first and how many more.
+	@Test
+	public void manyFilesThatCannotBeCheckedAreToldShortly() {
+		LibraryUpdate.Side take = compared.take();
+		var calls = new LibraryCalls.Calls(List.of(),
+				List.of("a.glsl", "b.glsl", "c.glsl", "d.glsl"));
+		dialogs.show(new LibraryUpdate.Compared(COPY,
+				ProjectPath.of("glow"), compared.manifest(),
+				new LibraryUpdate.Side(take.target(), take.from(), null,
+						take.changed(), take.files(), take.lost(),
+						take.keep(), take.mark(), take.note(), take.needed(),
+						take.older(), calls, take.names(), take.written(),
+						take.old()), compared.put(), compared.was(), null,
+				Set.of(), null, false), "Sunset", (side, keep) -> {
+		});
+		((CompoundButton) dialog().findViewById(R.id.library_take))
+				.setChecked(true);
+		ViewGroup rows = dialog().findViewById(R.id.library_calls);
+		assertEquals("Could not be checked: a.glsl and 3 more",
+				((TextView) rows.getChildAt(0)).getText().toString());
 	}
 
 	// Only the copy may change, so there is nothing to choose.

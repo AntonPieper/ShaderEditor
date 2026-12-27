@@ -523,6 +523,8 @@ final class FolderActions {
 		volatile boolean wanted = true;
 		// Nothing more is done with an answer.
 		private boolean ended;
+		// Held for a Delete until it ends: what asked for it may let it go.
+		private OpenProject held;
 		// Of each path, in their order.
 		List<OpenProject.Readers> told;
 		// More than is looked through before a deletion goes ahead.
@@ -586,6 +588,11 @@ final class FolderActions {
 		void end() {
 			ended = true;
 			wanted = false;
+			OpenProject project = held;
+			held = null;
+			if (project != null) {
+				holds.release(project);
+			}
 		}
 
 		// Whether all is told that says whether one file has to be asked
@@ -699,6 +706,15 @@ final class FolderActions {
 		return asked;
 	}
 
+	@NonNull
+	private Reading readToDelete(@NonNull OpenProject project,
+			@NonNull List<ProjectPath> paths) {
+		Reading asked = read(project, paths);
+		holds.hold(project);
+		asked.held = project;
+		return asked;
+	}
+
 	/**
 	 * Delete the files and folders at paths, one shown as name. One file
 	 * that Undo brings back, that nothing reads and that is not the
@@ -710,7 +726,7 @@ final class FolderActions {
 		if (folders || paths.size() > 1) {
 			question(key, project, paths, paths.size() == 1 ? name
 					: name(paths), folders, this::readers,
-					read(project, paths));
+					readToDelete(project, paths));
 			return;
 		}
 		ProjectPath path = paths.get(0);
@@ -719,7 +735,7 @@ final class FolderActions {
 			// The second tap of one.
 			return;
 		}
-		Reading asked = read(project, paths);
+		Reading asked = readToDelete(project, paths);
 		settles = id;
 		// By the question, or the file goes.
 		Runnable now = () -> {
@@ -744,9 +760,9 @@ final class FolderActions {
 					readers(asked.told) == null &&
 					uses(project, path) == null &&
 					!isWallpaper(key, asked, paths)) {
-				asked.end();
 				Deleting.delete(activity, holds, project, paths, name, false,
 						results -> deleted(key, project, results));
+				asked.end();
 			} else {
 				// The dialog follows its answers, whatever is asked next.
 				if (chosen == asked) {

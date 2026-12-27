@@ -339,7 +339,7 @@ final class AddingLibrary {
 					made.own.takeBack();
 				}
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-						e.getMessage());
+						e.said());
 			}
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
@@ -430,7 +430,7 @@ final class AddingLibrary {
 			try {
 				text = LibraryAdding.named(there, manifest, entries);
 			} catch (LibraryAdding.Refused e) {
-				then.done(null, Said.reason(e.getMessage()));
+				then.done(null, e.said());
 				return;
 			}
 			if (link != null || !text.equals(there)) {
