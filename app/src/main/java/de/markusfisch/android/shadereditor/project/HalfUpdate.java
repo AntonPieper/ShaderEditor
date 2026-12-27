@@ -196,8 +196,8 @@ public final class HalfUpdate {
 	}
 
 	/**
-	 * Whether all of it is in the copy, of which the manifest says now, and only
-	 * the end of taking it away was cut off.
+	 * Whether all that was decided is in the copy, of which the manifest says
+	 * now, and only the end of taking it away was cut off.
 	 */
 	boolean isDone(ProjectStore files, String now)
 			throws LibraryAdding.Refused {
@@ -205,7 +205,8 @@ public final class HalfUpdate {
 			return false;
 		}
 		for (String file : texts(files)) {
-			if (!LineMerge.same(draft(files, file).merged(),
+			if (isDecided(files, file) && !LineMerge.same(
+					draft(files, file).merged(),
 					bytes(files, below(copy, file)))) {
 				return false;
 			}

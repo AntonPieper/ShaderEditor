@@ -682,6 +682,15 @@ public class HalfUpdateTest {
 		assertEquals("typed\n", waiting().get("glow.glsl"));
 	}
 
+	// Another app updated the library while nothing was decided yet.
+	@Test
+	public void whatTheMergeWroteAloneIsNoDecisionToKeep() throws Exception {
+		begin();
+		manifest(2);
+		LibraryUpdate.named(files(), COPY, compare(2).published(), null);
+		assertEquals(Map.of(), waiting());
+	}
+
 	@Test
 	public void anOldUndoDoesNotReplaceALaterUpdateThatWaits()
 			throws Exception {

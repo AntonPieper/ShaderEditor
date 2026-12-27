@@ -388,9 +388,9 @@ public final class ProjectSessions {
 
 	/**
 	 * A session without unsaved text or an update that waits, that no project
-	 * is open on, is forgotten; any other keeps its locator and journal, unlisted, until
-	 * the text is saved or discarded, and opening its project again finds
-	 * it by its locator.
+	 * is open on, is forgotten; any other keeps its locator and journal,
+	 * unlisted, until the text is saved or discarded, and opening its project
+	 * again finds it by its locator.
 	 */
 	public synchronized boolean remove(String id) {
 		File dir = file(id, null);
@@ -446,10 +446,9 @@ public final class ProjectSessions {
 
 	/**
 	 * Forget session id, which has no unsaved text, nor an update that waits:
-	 * else it stays. The folder of its
-	 * journal is removed only empty, and before anything else: when it holds
-	 * a file, also one no listing shows, it stays, and with it everything
-	 * that opens the session again.
+	 * else it stays. The folder of its journal is removed only empty, and
+	 * before anything else: when it holds a file, also one no listing shows,
+	 * it stays, and with it everything that opens the session again.
 	 */
 	public synchronized boolean discard(String id) {
 		if (file(id, null) == null) {
