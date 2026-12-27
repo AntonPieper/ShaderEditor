@@ -29,8 +29,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -88,13 +91,34 @@ public class UpdateMergeTest {
 	private <T> T ask(Function<ProjectStore, T> question) {
 		AtomicReference<T> answer = new AtomicReference<>();
 		boolean[] told = {false};
-		new Projects(RuntimeEnvironment.getApplication()).change(files().key(),
-				store -> {
-					answer.set(question.apply(store));
-					return new ProjectStore.Done(null);
-				}, done -> told[0] = true);
+		ask(store -> {
+			answer.set(question.apply(store));
+		}, () -> told[0] = true);
 		Screens.until("the queue", () -> told[0]);
 		return answer.get();
+	}
+
+	private void ask(Consumer<ProjectStore> question, Runnable told) {
+		new Projects(RuntimeEnvironment.getApplication()).change(files().key(),
+				store -> {
+					question.accept(store);
+					return new ProjectStore.Done(null);
+				}, done -> told.run());
+	}
+
+	// Asks anew after every no: with the last answer the main thread may have
+	// taken all that would wake it again.
+	private void until(String what, Predicate<ProjectStore> question) {
+		AtomicBoolean yes = new AtomicBoolean();
+		ask(store -> yes.set(question.test(store)), new Runnable() {
+			@Override
+			public void run() {
+				if (!yes.get()) {
+					ask(store -> yes.set(question.test(store)), this);
+				}
+			}
+		});
+		Screens.until(what, yes::get);
 	}
 
 	private String draft() {
@@ -103,9 +127,8 @@ public class UpdateMergeTest {
 				? new String(content.bytes(), StandardCharsets.UTF_8) : null);
 	}
 
-	private boolean waits() {
-		return ask(store -> HalfUpdate.waits(store,
-				ProjectPath.of("Sun/lib/noise")));
+	private static boolean waits(ProjectStore store) {
+		return HalfUpdate.waits(store, ProjectPath.of("Sun/lib/noise"));
 	}
 
 	private Object library() {
@@ -187,8 +210,7 @@ public class UpdateMergeTest {
 		String decided = draft();
 		button(R.id.library_apply).performClick();
 		shows(FILE);
-		Screens.until("it is over", () ->
-				!waits());
+		until("it is over", store -> !waits(store));
 		assertEquals(decided, read(FILE));
 		assertTrue(read(FILE).contains("return 0.5;"));
 		Screens.until("the bar goes", () -> !bar());
@@ -246,7 +268,7 @@ public class UpdateMergeTest {
 						"\n\nWhat you decided is lost."));
 		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
 				DialogInterface.BUTTON_POSITIVE).performClick();
-		Screens.until("it is gone", () -> !waits());
+		until("it is gone", store -> !waits(store));
 		assertEquals(MINE, read(FILE));
 	}
 
@@ -264,8 +286,7 @@ public class UpdateMergeTest {
 						.toString());
 		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		shows(FILE);
-		Screens.until("it is gone", () ->
-				!waits());
+		until("it is gone", store -> !waits(store));
 		assertEquals(MINE, read(FILE));
 		Screens.until("the bar goes", () -> !bar());
 	}
@@ -290,15 +311,14 @@ public class UpdateMergeTest {
 		assertTrue(asks.<TextView>findViewById(android.R.id.message).getText()
 				.toString().contains("The update you began goes too"));
 		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-		Screens.until("both are gone", () ->
+		until("both are gone", store ->
 				!new File(folder, "Sun/lib/noise").exists() &&
-						!waits());
+						!waits(store));
 		Screens.until("its Undo", () -> screen.get().findViewById(
 				com.google.android.material.R.id.snackbar_action) != null);
 		press(com.google.android.material.R.id.snackbar_action);
-		Screens.until("both are back", () ->
-				new File(folder, FILE).exists() &&
-						waits());
+		until("both are back", store ->
+				new File(folder, FILE).exists() && waits(store));
 		assertEquals(MINE, read(FILE));
 		assertEquals(marked, draft());
 	}
