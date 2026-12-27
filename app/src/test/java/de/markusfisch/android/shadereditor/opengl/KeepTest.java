@@ -200,6 +200,22 @@ public class KeepTest extends StateFixture {
 						draw.uniforms().get("limit")[0] == 0f));
 	}
 
+	// The Keep outlives the screen, and must not hold on to it.
+	@Test
+	public void aDetachedEngineIsNotToldOfProblems() throws Exception {
+		startApp(kept("rgba8"), 1);
+		settle();
+		engine.onDetached();
+		var asked = new int[1];
+		engine.setRenderRequester(() -> ++asked[0]);
+		storage.fails = true;
+		run.keep.take(run.keep.nextLook(), 0, Map.of("a\n", new byte[]{1}),
+				false);
+		settle();
+		assertNotNull(run.keep.problem());
+		assertEquals(0, asked[0]);
+	}
+
 	// Nobody leaves: it is killed. No frame waited for the GPU.
 	@Test
 	public void itIsLookedAtWhileItRunsWithoutAWait() throws Exception {
