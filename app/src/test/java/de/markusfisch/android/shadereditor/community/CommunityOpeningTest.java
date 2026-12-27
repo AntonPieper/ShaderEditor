@@ -781,7 +781,7 @@ public class CommunityOpeningTest {
 			zip.write(new byte[(16 << 20) + 1]);
 		}
 		Zips many = new Zips().add("A.frag", MAIN);
-		for (int i = 0; i < 200; ++i) {
+		for (int i = 0; i < Zips.mostFiles(); ++i) {
 			many.add("lib/" + i + ".glsl", "");
 		}
 		App app = app();
