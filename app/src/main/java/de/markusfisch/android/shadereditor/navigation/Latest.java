@@ -4,6 +4,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +44,12 @@ public final class Latest {
 		/** Of a shader whose time is not known. */
 		String undated();
 
+		/** "7 files", as a folder's line says it. */
+		String holdsFiles(int count);
+
+		/** The line of a folder that is a library, whatever it holds. */
+		String library();
+
 		/** "in Water". */
 		String in(String folder);
 
@@ -57,15 +64,34 @@ public final class Latest {
 
 	private final List<Contents.Entry> all;
 
+	// What each folder that is one shader holds, by its path.
+	private final Map<String, Contents.Folder> projects;
+
 	/** @param all the shaders of the place, the one changed last first */
 	public Latest(List<Contents.Entry> all) {
+		this(all, Map.of());
+	}
+
+	private Latest(List<Contents.Entry> all,
+			Map<String, Contents.Folder> projects) {
 		this.all = all;
+		this.projects = projects;
 	}
 
 	/** What the folders of a reading hold, or null when it is none. */
 	public static Latest of(Contents contents) {
 		Contents.Folder root = contents != null ? contents.of("") : null;
-		return root != null ? new Latest(root.entries) : null;
+		if (root == null) {
+			return null;
+		}
+		Map<String, Contents.Folder> projects = new HashMap<>();
+		for (Contents.Entry entry : root.entries) {
+			if (entry.hasParts()) {
+				projects.put(entry.project(),
+						contents.of(entry.project()));
+			}
+		}
+		return new Latest(root.entries, projects);
 	}
 
 	public List<Contents.Entry> all() {
@@ -160,11 +186,15 @@ public final class Latest {
 		return rows;
 	}
 
-	/** "in Water", "main.frag" for one with parts, else null. */
-	static String line(Contents.Entry entry, String day, Words words) {
+	/** "in Water", what its folder's row says for one with parts, or null. */
+	String line(Contents.Entry entry, String day, Words words) {
 		String folder = place(entry);
+		Contents.Folder project = entry.hasParts()
+				? projects.get(entry.project()) : null;
 		String where = entry.hasParts()
-				? entry.part()
+				? project == null ? null
+				: project.library ? words.library()
+				: words.holdsFiles(project.files)
 				: folder.isEmpty() ? null : words.in(folder);
 		return day == null ? where : where == null ? day : day + ", " + where;
 	}

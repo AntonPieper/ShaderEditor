@@ -26,6 +26,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedTextRequest;
@@ -73,6 +74,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 
@@ -139,6 +141,27 @@ public class BarFrameTest {
 				text(R.string.resolution), text(R.string.nav_delete)),
 				acts());
 		assertEquals(View.GONE, view(R.id.sheet_wallpaper).getVisibility());
+	}
+
+	// What the sheet offers stays above the fold: the name takes two lines
+	// and is cut in its middle, and is heard and written on whole.
+	@Test
+	// On 35 alone: Robolectric breaks no lines on 23.
+	@Config(sdk = 35, qualifiers = "w360dp-h640dp", fontScale = 2f)
+	public void aLongNameTakesTwoLinesOfTheSheet() {
+		open(LONG);
+		openSheet();
+		TextView name = (TextView) view(R.id.sheet_name);
+		assertTrue(name.getLineCount() + " lines", name.getLineCount() <= 2);
+		assertTrue(name.getText().toString(), name.getText().toString()
+				.contains("\u2026"));
+		AccessibilityNodeInfo heard = AccessibilityNodeInfo.obtain();
+		name.onInitializeAccessibilityNodeInfo(heard);
+		assertEquals(LONG, String.valueOf(heard.getText()));
+		view(R.id.sheet_describe).performClick();
+		settle();
+		assertEquals(LONG, ((FileNameView) ShadowDialog.getLatestDialog()
+				.findViewById(R.id.write_name)).getName());
 	}
 
 	// ⌄, the folder and ⋮ stand in one row over the picture.

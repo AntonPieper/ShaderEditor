@@ -128,8 +128,8 @@ final class LibraryImport {
 					Math.min(most.bytes(), room)));
 		} catch (LibraryArchive.TooLarge e) {
 			throw room < most.bytes()
-					? new Refused(e.getMessage() +
-							", and this phone has no room for more")
+					? new Refused(
+							Said.of(Said.Kind.NO_ROOM_FOR_MORE, e.said()))
 					: e;
 		}
 	}

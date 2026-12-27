@@ -115,7 +115,7 @@ final class ShaderSheet {
 	private final View signs;
 	private final View more;
 	private final View close;
-	private final TextView name;
+	private final FileNameView name;
 	private final RateText line;
 	private final View over;
 	private final SheetContent content;
@@ -193,6 +193,7 @@ final class ShaderSheet {
 		close = signs.findViewById(R.id.sheet_close);
 		more = signs.findViewById(R.id.sheet_more);
 		name = rest.findViewById(R.id.sheet_name);
+		name.setWraps(true);
 		line = rest.findViewById(R.id.sheet_line);
 		path = new SheetPath(page, over, signs,
 				activity.findViewById(R.id.preview));
@@ -503,7 +504,7 @@ final class ShaderSheet {
 
 	void setName(@NonNull CharSequence text) {
 		barName.setName(text);
-		name.setText(text);
+		name.setName(text);
 		((TextView) list.findViewById(R.id.list_name)).setText(text);
 	}
 

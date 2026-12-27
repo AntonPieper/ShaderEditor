@@ -336,6 +336,33 @@ public class CommunityLibraryTest {
 	}
 
 	@Test
+	@Config(sdk = 35, qualifiers = "de")
+	public void whyOneCannotBeAddedIsSaidInGerman() throws IOException {
+		Shelf shelf = new Projects(RuntimeEnvironment.getApplication())
+				.shelf();
+		for (SiteLibrary library : List.of(new SiteLibrary("tim/mist", 1,
+				Map.of("mist", "ada/mist@1"), "mist.glsl", MIST, "LICENSE",
+				"MIT\n"), new SiteLibrary("ada/mist", 1, Map.of(),
+				"mist.glsl", MIST, "LICENSE", "MIT\n"))) {
+			for (Map.Entry<String, byte[]> file : library.files.entrySet()) {
+				shelf.write(CommunityHold.HOME.resolve(file.getKey())
+						.toString(), file.getValue(), null);
+			}
+		}
+		open();
+		picking().pick(files().key(), "mira/clouds");
+		until("the message", () -> message() != null);
+		assertEquals("clouds lässt sich nicht hinzufügen: dafür braucht es " +
+				"tim/mist und ada/mist, aber in lib/ ist nur Platz für ein " +
+				"mist", message().getText().toString());
+	}
+
+	private TextView message() {
+		return screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_text);
+	}
+
+	@Test
 	public void aTurnWhileItLoadsAsksAgain() {
 		open();
 		hold();

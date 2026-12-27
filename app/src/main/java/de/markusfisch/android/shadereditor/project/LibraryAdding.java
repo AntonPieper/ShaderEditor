@@ -906,8 +906,7 @@ public final class LibraryAdding {
 
 	private static Refused wrong(ProjectPath at, ProjectDiagnostic problem) {
 		return new Refused(Said.of(Said.Kind.LINE_WRONG, at.toString(),
-				String.valueOf(problem.line()), problem.said() != null
-				? problem.said() : Said.reason(problem.message())));
+				String.valueOf(problem.line()), problem.words()));
 	}
 
 	// The libraries the library's own manifest names.
