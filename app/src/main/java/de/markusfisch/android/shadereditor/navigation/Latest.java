@@ -4,6 +4,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +44,9 @@ public final class Latest {
 		/** Of a shader whose time is not known. */
 		String undated();
 
+		/** "7 files", as a folder's line says it. */
+		String holdsFiles(int count);
+
 		/** "in Water". */
 		String in(String folder);
 
@@ -57,15 +61,33 @@ public final class Latest {
 
 	private final List<Contents.Entry> all;
 
+	// How many files each folder that is one shader holds, by its path.
+	private final Map<String, Integer> files;
+
 	/** @param all the shaders of the place, the one changed last first */
 	public Latest(List<Contents.Entry> all) {
+		this(all, Map.of());
+	}
+
+	private Latest(List<Contents.Entry> all, Map<String, Integer> files) {
 		this.all = all;
+		this.files = files;
 	}
 
 	/** What the folders of a reading hold, or null when it is none. */
 	public static Latest of(Contents contents) {
 		Contents.Folder root = contents != null ? contents.of("") : null;
-		return root != null ? new Latest(root.entries) : null;
+		if (root == null) {
+			return null;
+		}
+		Map<String, Integer> files = new HashMap<>();
+		for (Contents.Entry entry : root.entries) {
+			if (entry.hasParts()) {
+				files.put(entry.project(),
+						contents.of(entry.project()).files);
+			}
+		}
+		return new Latest(root.entries, files);
 	}
 
 	public List<Contents.Entry> all() {
@@ -160,11 +182,12 @@ public final class Latest {
 		return rows;
 	}
 
-	/** "in Water", "main.frag" for one with parts, else null. */
-	static String line(Contents.Entry entry, String day, Words words) {
+	/** "in Water", "7 files" for one with parts, else null. */
+	String line(Contents.Entry entry, String day, Words words) {
 		String folder = place(entry);
+		Integer count = entry.hasParts() ? files.get(entry.project()) : null;
 		String where = entry.hasParts()
-				? entry.part()
+				? count != null ? words.holdsFiles(count) : null
 				: folder.isEmpty() ? null : words.in(folder);
 		return day == null ? where : where == null ? day : day + ", " + where;
 	}

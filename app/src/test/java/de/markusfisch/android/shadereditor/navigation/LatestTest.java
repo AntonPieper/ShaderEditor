@@ -147,10 +147,11 @@ public class LatestTest {
 		assertEquals(3, latest.all().size());
 		List<Row> rows = latest.firstRows(Map.of(), new Wording(SUNDAY, UTC));
 		assertEquals(List.of("P", "w.frag", "L"), names(rows));
-		// A folder that is one shader says so, loose or not.
-		assertEquals("main.frag", rows.get(0).detail());
+		// A folder that is one shader says what its row in a folder says,
+		// loose or not.
+		assertEquals("3 files", rows.get(0).detail());
 		assertEquals("in Water", rows.get(1).detail());
-		assertEquals("main.frag", rows.get(2).detail());
+		assertEquals("1 files", rows.get(2).detail());
 		assertEquals("P/main.frag", rows.get(0).key());
 		assertEquals(Row.Kind.SHADER, rows.get(0).kind());
 		assertTrue(Tiles.is(rows.get(0)));
@@ -220,12 +221,12 @@ public class LatestTest {
 				"P/p.frag 4"));
 		List<String> rows = new ArrayList<>();
 		for (Contents.Entry entry : latest.all()) {
-			Row row = Latest.row(entry, null, Latest.line(entry, null,
+			Row row = Latest.row(entry, null, latest.line(entry, null,
 					new Wording(SUNDAY, UTC)));
 			rows.add(row.name() + " | " + row.detail() + " | " + row.kind());
 		}
 		assertEquals(List.of("z.frag | in T | TEXT",
-				"P | main.frag | SHADER", "main.frag | null | TEXT",
+				"P | 2 files | SHADER", "main.frag | null | TEXT",
 				"A.frag | null | TEXT"), rows);
 	}
 
