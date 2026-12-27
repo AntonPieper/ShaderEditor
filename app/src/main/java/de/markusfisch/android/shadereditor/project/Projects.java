@@ -466,6 +466,17 @@ public final class Projects {
 		}
 	}
 
+	/**
+	 * Remove what zip was written into last, when nobody wants it any more
+	 * after its last step; done gets whether all of it is gone.
+	 */
+	public void takeBack(Unzip zip, Callback<ProjectStore.Change> done) {
+		OPENING.execute(() -> {
+			ProjectStore.Change gone = zip.undo();
+			main.post(() -> done.done(gone));
+		});
+	}
+
 	// On the queue; the next step waits its turn there. What a failed one
 	// made is removed beside it.
 	private void step(Unzip.Writing writing, Callback<Integer> written,

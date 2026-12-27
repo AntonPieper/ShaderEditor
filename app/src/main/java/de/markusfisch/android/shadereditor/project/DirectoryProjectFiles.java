@@ -272,8 +272,10 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		ProjectPath at = ProjectPath.of(UNPACKING + UUID.randomUUID());
 		return new NewFolder() {
 			private File work;
-			// When it got its name, 0 before.
+			// When it got its name, 0 before, or a later time that a file
+			// was given.
 			private long ended;
+			private long latest;
 
 			@Override
 			public Change begin() {
@@ -310,6 +312,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 					if (modified >= 0) {
 						//noinspection ResultOfMethodCallIgnored
 						file.setLastModified(modified);
+						latest = Math.max(latest, modified);
 					}
 					return new Done(null);
 				} catch (IOException e) {
@@ -338,7 +341,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			public Change end() {
 				Change change = rename(at, folder);
 				if (change instanceof Done) {
-					ended = System.currentTimeMillis();
+					ended = Math.max(latest, System.currentTimeMillis());
 				}
 				return change;
 			}

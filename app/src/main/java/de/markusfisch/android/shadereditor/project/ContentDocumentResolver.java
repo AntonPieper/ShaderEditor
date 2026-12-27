@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import android.content.ContentResolver;
 import android.content.res.AssetFileDescriptor;
+import android.database.ContentObserver;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -14,6 +15,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Asks a documents provider through a ContentResolver, by the document
@@ -28,6 +31,8 @@ public final class ContentDocumentResolver implements DocumentResolver {
 			DocumentsContract.Document.COLUMN_SIZE,
 			DocumentsContract.Document.COLUMN_LAST_MODIFIED,
 	};
+
+	private static final int LOADING_SECONDS = 30;
 
 	private final ContentResolver resolver;
 	private final Uri tree;
@@ -68,17 +73,69 @@ public final class ContentDocumentResolver implements DocumentResolver {
 		}
 		try (Cursor cursor = query(DocumentsContract
 				.buildChildDocumentsUriUsingTree(tree, folderId))) {
-			Bundle extras = cursor.getExtras();
-			if (extras != null &&
-					extras.getBoolean(DocumentsContract.EXTRA_LOADING)) {
-				throw new IOException("the folder is still loading, try again");
+			if (isLoading(cursor)) {
+				throw stillLoading();
 			}
-			List<Document> documents = new ArrayList<>();
-			while (cursor.moveToNext()) {
-				documents.add(document(cursor));
-			}
-			return documents;
+			return documents(cursor);
 		}
+	}
+
+	@Override
+	public List<Document> loadedChildren(String folderId)
+			throws IOException {
+		if (tree == null) {
+			return children(folderId);
+		}
+		Uri uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree,
+				folderId);
+		long until = System.nanoTime() +
+				TimeUnit.SECONDS.toNanos(LOADING_SECONDS);
+		while (true) {
+			CountDownLatch changed = new CountDownLatch(1);
+			try (Cursor cursor = query(uri)) {
+				if (!isLoading(cursor)) {
+					return documents(cursor);
+				}
+				// How a provider says that there is more.
+				cursor.registerContentObserver(new ContentObserver(null) {
+					@Override
+					public void onChange(boolean self) {
+						changed.countDown();
+					}
+				});
+				// It may have said so before anybody listened.
+				try (Cursor again = query(uri)) {
+					if (!isLoading(again)) {
+						return documents(again);
+					}
+				}
+				if (!changed.await(until - System.nanoTime(),
+						TimeUnit.NANOSECONDS)) {
+					throw stillLoading();
+				}
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw stillLoading();
+			}
+		}
+	}
+
+	private static IOException stillLoading() {
+		return new IOException("the folder is still loading, try again");
+	}
+
+	private static boolean isLoading(Cursor cursor) {
+		Bundle extras = cursor.getExtras();
+		return extras != null &&
+				extras.getBoolean(DocumentsContract.EXTRA_LOADING);
+	}
+
+	private static List<Document> documents(Cursor cursor) {
+		List<Document> documents = new ArrayList<>();
+		while (cursor.moveToNext()) {
+			documents.add(document(cursor));
+		}
+		return documents;
 	}
 
 	@Override

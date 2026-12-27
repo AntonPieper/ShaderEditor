@@ -278,7 +278,7 @@ public final class Unzip {
 	 * Remove the folder it was written into last, with what was made in it,
 	 * when nobody wants it any more after the last step.
 	 */
-	public ProjectStore.Change undo() {
+	ProjectStore.Change undo() {
 		return last.made.undo();
 	}
 

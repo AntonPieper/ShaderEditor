@@ -288,8 +288,7 @@ final class ZipOpening {
 						// Cancelled: before its last step, or between that
 						// and this.
 						if (folder != null) {
-							projects.change(key, files ->
-									of.zip.undo(), gone -> {
+							projects.takeBack(of.zip, gone -> {
 								if (gone instanceof
 										ProjectStore.Refused refused) {
 									leave(of, Said.of(

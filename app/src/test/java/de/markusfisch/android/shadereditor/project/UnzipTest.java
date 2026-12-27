@@ -501,6 +501,67 @@ public class UnzipTest {
 		assertFalse(noted());
 	}
 
+	// The hidden file was removed by hand, or no listing has it yet.
+	@Test
+	public void cancelNeedsNoMarkInTheListing() {
+		for (boolean removed : new boolean[]{false, true}) {
+			FakeDocuments storage = new FakeDocuments() {
+				@Override
+				public List<Document> children(String id)
+						throws IOException {
+					return super.children(id).stream().filter(document ->
+							!document.name().startsWith(".")).toList();
+				}
+			};
+			Unzip unzip = unzip(tide(), "x.zip");
+			Unzip.Writing writing = into(unzip, new SafProjectFiles(storage,
+					storage.root.id, true), null);
+			assertNull(step(writing));
+			assertNull(step(writing));
+			if (removed) {
+				storage.nodes.values().removeIf(node ->
+						node.name.startsWith("."));
+			}
+			unzip.cancel();
+			assertEquals(new Unzip.Result(null, null, false),
+					step(writing));
+			assertEquals(List.of(), storage.children(storage.root));
+		}
+	}
+
+	// As one may once it has uploaded it.
+	@Test
+	public void aProviderMayGiveAFileAnotherId() {
+		FakeDocuments storage = new FakeDocuments() {
+			@Override
+			public void write(String id, byte[] bytes) throws IOException {
+				super.write(id, bytes);
+				Node old = nodes.remove(id);
+				add(old.parent, old.name, false).bytes = bytes;
+			}
+		};
+		Unzip unzip = unzip(tide(), "x.zip");
+		Unzip.Writing writing = into(unzip, new SafProjectFiles(storage,
+				storage.root.id, true), null);
+		assertNull(step(writing));
+		assertNull(step(writing));
+		unzip.cancel();
+		assertEquals(new Unzip.Result(null, null, false), step(writing));
+		assertEquals(List.of(), storage.children(storage.root));
+	}
+
+	// A ZIP from a time zone ahead: nobody changed its files since.
+	@Test
+	public void aTimeToComeIsNoChange() {
+		ProjectStore.NewFolder made = own.newFolder(ProjectPath.of("sea"));
+		made.begin();
+		made.write(ProjectPath.of("a.frag"), out -> out.write(1),
+				System.currentTimeMillis() + 3 * 3600_000L);
+		made.end();
+		assertTrue(made.undo() instanceof ProjectStore.Done);
+		assertEquals(0, root.list().length);
+	}
+
 	// For a provider whose ids are paths it has the id of the first one.
 	@Test
 	public void anEmptyFolderOfTheUserInItsPlaceStays() {
