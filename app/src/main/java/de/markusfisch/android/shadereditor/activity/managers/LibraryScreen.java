@@ -1862,11 +1862,17 @@ public final class LibraryScreen implements ShaderScreen {
 		return open instanceof ProjectFile;
 	}
 
+	@NonNull
+	@Override
+	public List<ProjectDiagnostic> placed(
+			@NonNull List<ProjectDiagnostic> infoLog) {
+		return open instanceof ProjectFile && files.build() != null
+				? files.build().placed(infoLog)
+				: infoLog;
+	}
+
 	@Override
 	public void showErrors(@NonNull List<ProjectDiagnostic> infoLog) {
-		if (open instanceof ProjectFile && files.build() != null) {
-			infoLog = files.build().placed(infoLog);
-		}
 		passes.setProblems(infoLog);
 		if (open instanceof ProjectFile file) {
 			files.onDiagnostics(infoLog);

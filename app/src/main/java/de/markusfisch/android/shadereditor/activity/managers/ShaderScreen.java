@@ -129,6 +129,13 @@ public interface ShaderScreen {
 	// What runs will draw no frame.
 	void onFailed();
 
+	/** infoLog, each in the text that shows its line. */
+	@NonNull
+	default List<ProjectDiagnostic> placed(
+			@NonNull List<ProjectDiagnostic> infoLog) {
+		return infoLog;
+	}
+
 	void showErrors(@NonNull List<ProjectDiagnostic> infoLog);
 
 	/** Whether warnings are read after the picture, beside the report. */
