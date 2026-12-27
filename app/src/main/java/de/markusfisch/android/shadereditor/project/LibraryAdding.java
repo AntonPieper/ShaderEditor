@@ -1041,7 +1041,7 @@ public final class LibraryAdding {
 
 	// The file an include line is written for: name.glsl, else the first
 	// of the folder's .glsl files.
-	static String entry(String name, Collection<String> files)
+	public static String entry(String name, Collection<String> files)
 			throws Refused {
 		String first = null;
 		for (String file : files) {
