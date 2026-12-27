@@ -7,11 +7,13 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -371,6 +373,11 @@ public final class ShaderEngine {
 	private final KeepLook look;
 	// Of the builds made since one drew.
 	private final Set<Keep> asked = new HashSet<>();
+	// A Keep outlives the screen: it hears of this engine until it is
+	// detached. redraw is one object, so that it can be taken back.
+	private final Set<Keep> heard =
+			Collections.newSetFromMap(new WeakHashMap<>());
+	private final Runnable redraw = this::requestRender;
 	private long looked;
 	// When a look that writes began last (Keep.writePause()).
 	private long wrote = Long.MIN_VALUE;
@@ -1330,7 +1337,7 @@ public final class ShaderEngine {
 				wrote = now;
 			}
 			if (!look.begin(build.looksAt(), keep, build.stateTurn(), write,
-					write ? renderPipeline.shootScreen(
+					write ? build.shootSmall(renderPipeline,
 							inputs.getSurfaceWidth(),
 							inputs.getSurfaceHeight()) : null)) {
 				build.missedKept();
@@ -1659,6 +1666,10 @@ public final class ShaderEngine {
 		discardContextResources();
 		shaders.cancel();
 		answerThumbnails(thumbnails.close(), null);
+		for (var keep : heard) {
+			keep.dropOnProblem(redraw);
+		}
+		heard.clear();
 	}
 
 	// A shader with nothing to keep drops what an earlier one left.
@@ -2041,7 +2052,8 @@ public final class ShaderEngine {
 			build.setKeep(holder.keep(), shaders.current());
 		}
 		if (build.keep() != null) {
-			build.keep().setOnProblem(this::requestRender);
+			build.keep().setOnProblem(redraw);
+			heard.add(build.keep());
 			asked.add(build.keep());
 		}
 		shaders.built(revision, build);

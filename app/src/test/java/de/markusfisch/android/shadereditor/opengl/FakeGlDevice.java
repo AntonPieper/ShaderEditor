@@ -475,6 +475,12 @@ class FakeGlDevice extends GlDevice {
 		calls.add("drawVertices " + target());
 	}
 
+	@Override
+	void blitScreen(@NonNull GlFramebuffer framebuffer, int x, int y,
+			int width, int height) {
+		calls.add("blitScreen");
+	}
+
 	// drawn says what it was told, of the engine's own vertices.
 	@Override
 	void drawArrays(int mode, int count, int copies) {

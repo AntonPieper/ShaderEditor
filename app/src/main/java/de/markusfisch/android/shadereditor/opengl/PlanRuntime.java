@@ -1423,6 +1423,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 				presentSampling);
 	}
 
+	// GL thread, GLES3. The small picture of an earlier state. Only a frame
+	// drawn straight to the screen is read there: the screen has also what
+	// is not the shader's, the limit behind the code and a fit.
+	@Nullable
+	GlTexture2D shootSmall(@NonNull ShaderRenderPipeline pipeline,
+			int width, int height) {
+		return onScreen ? pipeline.shootScreen(width, height)
+				: pipeline.shoot(picture());
+	}
+
 	// GL thread. What the running pass drew last.
 	@Nullable
 	GlTexture2D picture() {
