@@ -41,7 +41,7 @@ public final class Conflicts {
 
 	// See LineMerge.
 	private static final Pattern APP = Pattern.compile(
-			"<<<<<<< (\\d{1,9},\\d{1,9}|-)");
+			"<<<<<<< (-?\\d{1,9},\\d{1,9}|-)");
 
 	public static final Conflicts NONE = new Conflicts(List.of(), -1);
 

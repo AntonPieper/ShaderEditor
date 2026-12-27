@@ -318,14 +318,14 @@ public final class LibraryUpdateSheet {
 				side.files().entrySet()) {
 			LibraryUpdate.State state = file.getValue();
 			boolean cut = state == LibraryUpdate.State.CUT;
-			if (decided.contains(file.getKey()) && !cut) {
-				continue;
-			}
 			// What the user wrote into a copy is told before it goes.
 			// Without a merge, side.lost() is null: any change goes.
 			boolean lost = (side.lost() != null ? side.lost()
 					: compared.yours()).contains(file.getKey()) &&
-					file.getValue() != LibraryUpdate.State.NEW;
+					state != LibraryUpdate.State.NEW;
+			if (decided.contains(file.getKey()) && !cut && !lost) {
+				continue;
+			}
 			boolean stays = state == LibraryUpdate.State.KEPT ||
 					state == LibraryUpdate.State.MERGED;
 			row(files, lost || cut ? R.drawable.ic_warning : stays

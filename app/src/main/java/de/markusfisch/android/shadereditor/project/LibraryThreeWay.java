@@ -32,7 +32,7 @@ final class LibraryThreeWay {
 
 	/**
 	 * What an update that was cut off had for a file: the hashes of what it
-	 * was to write, of so many bytes when plain, and of what was there
+	 * was to write, of that {@link LineMerge#length}, and of what was there
 	 * before.
 	 */
 	record Made(String result, int length, String before) {
@@ -41,7 +41,7 @@ final class LibraryThreeWay {
 		 * writes a file as a whole.
 		 */
 		boolean isPart(byte[] is, String hash) {
-			return LineMerge.plain(is).length < length && !hash.equals(result) &&
+			return LineMerge.length(is) < length && !hash.equals(result) &&
 					!hash.equals(before);
 		}
 	}
@@ -105,14 +105,14 @@ final class LibraryThreeWay {
 				// Not every storage has room for both names.
 				result = null;
 				plan.lost.add(file);
-			} else if (is == null && (done != null &&
+			} else if (is == null && (done != null && was == null &&
 					done.before().equals("-") || hasTwin(file, mine))) {
 				result = comes;
 			} else if (LineMerge.same(is, comes)) {
 				result = is;
 			} else if (Arrays.equals(held, was)) {
 				result = comes;
-			} else if (Arrays.equals(comes, was)) {
+			} else if (LineMerge.same(comes, was)) {
 				result = is;
 				if (is != null && was != null) {
 					plan.told.put(file, LibraryUpdate.State.KEPT);

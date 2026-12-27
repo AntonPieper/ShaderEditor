@@ -291,6 +291,30 @@ public class UpdatingLibraryDialogsTest {
 		}
 	}
 
+	// Both go: what was decided of it, and what was typed in it since.
+	@Test
+	public void allThatGoesOfAFileIsNamed() {
+		LibraryUpdate.Side take = compared.take();
+		dialogs.ended();
+		dialogs.show(new LibraryUpdate.Compared(COPY,
+				ProjectPath.of("mira/glow@3"), compared.manifest(),
+				new LibraryUpdate.Side(take.target(), take.from(), null,
+						take.changed(), Map.of("glow.glsl",
+						LibraryUpdate.State.CHANGES), Set.of("glow.glsl"),
+						take.keep(), "mira/glow@3", "", List.of(), List.of(),
+						take.calls(), Map.of(), take.written(), take.old(),
+						List.of(), Set.of("glow.glsl")), compared.put(),
+				"mira/glow@2", "mira/glow@3", Set.of("glow.glsl"), null,
+				false, null), "Sunset", (OnApply) (side, keep) -> {
+		});
+		ViewGroup files = dialog().findViewById(R.id.library_files);
+		assertEquals(2, files.getChildCount());
+		assertEquals("glow.glsl\nyou changed it since, what you decided goes",
+				((TextView) files.getChildAt(0)).getText().toString());
+		assertEquals("glow.glsl\nyou changed it, your changes go",
+				((TextView) files.getChildAt(1)).getText().toString());
+	}
+
 	// Old files of what the app brings are kept only where the user wrote
 	// into one; those of another library always.
 	@Test

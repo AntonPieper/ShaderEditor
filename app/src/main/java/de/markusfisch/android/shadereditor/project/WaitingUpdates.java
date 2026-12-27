@@ -55,37 +55,24 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		}
 
 		/**
-		 * Whether text may be what a kill left, with what the user typed
-		 * there since: it has the end of neither.
+		 * Whether text, which the user changed, may be of what a kill left.
+		 * Its end does not say it, as any lines may stand there twice: it is
+		 * told of each that does not begin with the whole of one of the two.
 		 */
 		boolean lacksEnd(byte[] text) {
-			return LineMerge.isText(text) && !hasEnd(before, text) &&
-					!hasEnd(after, text);
+			byte[] is = LineMerge.plain(text);
+			byte[] old = LineMerge.plain(before);
+			byte[] now = LineMerge.plain(after);
+			return LineMerge.isText(text) && !Arrays.equals(is, old) &&
+					!Arrays.equals(is, now) && !isWhole(old, now, is) &&
+					!isWhole(now, old, is);
 		}
 
-		// From its last three lines with a word on: any text may end in a
-		// brace, and "return x;" with an "#endif" is soon typed again.
-		private static boolean hasEnd(byte[] of, byte[] is) {
-			if (of == null) {
-				return false;
-			}
-			// The editor keeps no line ends.
-			byte[] whole = LineMerge.plain(of);
-			byte[] text = LineMerge.plain(is);
-			int at = whole.length;
-			for (int lines = 0; lines < 3; ++lines) {
-				while (at > 0 && !Character.isLetterOrDigit(whole[at - 1])) {
-					--at;
-				}
-				while (at > 0 && whole[at - 1] != '\n') {
-					--at;
-				}
-			}
-			return LibraryUpdate.begins(text, whole) ||
-					whole.length - at <= text.length && Arrays.equals(
-							Arrays.copyOfRange(whole, at, whole.length),
-							Arrays.copyOfRange(text, text.length -
-									(whole.length - at), text.length));
+		// Whether is begins with one, and is no part of the longer other.
+		private static boolean isWhole(byte[] one, byte[] other, byte[] is) {
+			return one != null && LibraryUpdate.begins(is, one) &&
+					(other == null || one.length >= other.length ||
+							!LibraryUpdate.begins(other, one));
 		}
 
 		private static boolean begins(byte[] whole, byte[] is) {

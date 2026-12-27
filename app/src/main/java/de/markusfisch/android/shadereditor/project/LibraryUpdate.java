@@ -115,7 +115,9 @@ public final class LibraryUpdate {
 		}
 
 		public boolean changes() {
-			return !written.isEmpty() || !clashes.isEmpty();
+			// What is only told is told before the mark goes too.
+			return !written.isEmpty() || !clashes.isEmpty() ||
+					!dropped.isEmpty() || files.containsValue(State.CUT);
 		}
 
 		/** Whether one of its files is not decided yet. */
@@ -885,8 +887,8 @@ public final class LibraryUpdate {
 					}
 					noted.append("\n").append(LibraryThreeWay.hash(
 							file.getKey(), file.getValue())).append(" ")
-							.append(LineMerge.plain(file.getValue())
-									.length).append(" ")
+							.append(LineMerge.length(file.getValue()))
+							.append(" ")
 							.append(before).append(" ").append(file.getKey());
 				}
 				noted.append("\n").append(END);
@@ -900,7 +902,7 @@ public final class LibraryUpdate {
 					plan != null ? plan : new LibraryThreeWay.Plan(whole,
 							Map.of(), Set.of(), List.of())) : Set.of();
 			for (String file : its.typed()) {
-				if (!dropped.contains(file) && !lost.contains(file)) {
+				if (!lost.contains(file)) {
 					told.put(file, State.CUT);
 				}
 			}
