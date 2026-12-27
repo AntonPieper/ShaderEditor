@@ -170,7 +170,8 @@ final class LibraryExport {
 		for (ProjectStore.Entry entry : entries.entries()) {
 			String name = prefix + entry.name();
 			if (entry.name().startsWith(".")) {
-				++hidden;
+				// Nobody misses what only the app put there.
+				hidden += entry.name().equals(LibraryUpdate.ASIDE) ? 0 : 1;
 				continue;
 			}
 			empty = false;

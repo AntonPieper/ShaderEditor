@@ -95,6 +95,8 @@ public final class LibraryCalls {
 	private final Map<ProjectPath, byte[]> written;
 	private final Map<String, Call> found = new TreeMap<>();
 	private final Set<String> unread = new TreeSet<>();
+	// By folder, as storage may be slow to say.
+	private final Map<String, Boolean> asides = new HashMap<>();
 	// Every file a shader reads.
 	private final Set<ProjectPath> included = new HashSet<>();
 	// Read when first asked for: a file of the new ones by what it declares.
@@ -400,13 +402,18 @@ public final class LibraryCalls {
 
 	// Whether file lies in a folder that an update laid aside.
 	private boolean isAside(ProjectPath file) {
-		for (String in = file.getFolder(); !in.isEmpty();
-				in = ProjectPath.of(in).getFolder()) {
-			if (files.exists(ProjectPath.of(in + "/" + LibraryUpdate.ASIDE))) {
-				return true;
-			}
+		String in = file.getFolder();
+		if (in.isEmpty()) {
+			return false;
 		}
-		return false;
+		Boolean aside = asides.get(in);
+		if (aside == null) {
+			ProjectPath folder = ProjectPath.of(in);
+			aside = files.exists(ProjectPath.of(in + "/" +
+					LibraryUpdate.ASIDE)) || isAside(folder);
+			asides.put(in, aside);
+		}
+		return aside;
 	}
 
 	// The names text declares outside of functions, of what may only be there

@@ -180,6 +180,9 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 			Map<String, Line> lines) {
 		// Adds the line of entry, right in the folder in.
 		void line(String in, ProjectStore.Entry entry) {
+			if (entry.name().equals(LibraryUpdate.ASIDE)) {
+				return;
+			}
 			List<String> paths = new ArrayList<>();
 			long bytes = collect(in, entry, ProjectPath.isHidden(entry.name()),
 					paths);

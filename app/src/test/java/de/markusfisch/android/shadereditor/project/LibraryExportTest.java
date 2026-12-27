@@ -48,6 +48,8 @@ public class LibraryExportTest {
 		put(root, "README.md", "# Mine");
 		put(root, ".hidden", "no");
 		put(root, ".git/config", "no");
+		// The app's own: nobody misses it.
+		put(root, "Ink/.aside", "");
 		assertTrue(new File(root, "ideas").mkdir());
 		LibrarySettings settings = new LibrarySettings(
 				temp.newFile("settings"));
