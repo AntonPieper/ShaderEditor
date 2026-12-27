@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
@@ -16,6 +17,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.TextView;
 
 import androidx.appcompat.view.menu.MenuItemImpl;
@@ -38,6 +40,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -51,6 +54,7 @@ import java.util.concurrent.Executor;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.activity.managers.FileMerge;
 import de.markusfisch.android.shadereditor.activity.managers.Deciding;
 import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -604,6 +608,7 @@ public class DecidingTest {
 
 	@Test
 	public void eachDecisionIsSpoken() throws Exception {
+		explore();
 		merge();
 		start();
 		assertEquals("Keep: Yours", said(R.id.merge_bar_yours));
@@ -634,6 +639,7 @@ public class DecidingTest {
 	// From the menu the focus comes back to its button, which says it.
 	@Test
 	public void theRestIsSpokenByTheMenusButton() throws Exception {
+		explore();
 		merge();
 		start();
 		menu("Rest of the file: Yours");
@@ -643,6 +649,61 @@ public class DecidingTest {
 		Screens.until("the next file", () ->
 				"Conflict 1 of 1".equals(state()));
 		assertEquals("More options", said(R.id.merge_bar_more));
+	}
+
+	// Voice Access knows a button by its name, and no focus takes back what
+	// it was made to say.
+	@Test
+	public void withoutTouchExplorationTheButtonsKeepTheirNames()
+			throws Exception {
+		merge();
+		start();
+		press(R.id.merge_bar_yours);
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
+		menu("Rest of the file: Yours");
+		assertEquals("More options", said(R.id.merge_bar_more));
+	}
+
+	// Nothing is left of the first, and the second begins in its place: the
+	// focus stays on the button pressed, whose name is its own.
+	@Test
+	public void aConflictRightBehindLeavesTheButtonsTheirNames()
+			throws Exception {
+		explore();
+		merge();
+		start();
+		String second = "<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> " +
+				merged.split(">>>>>>> ")[1].split("\n")[0] + "\n";
+		git().deciding.put(second.replace("x\n", "") + second + SUN);
+		press(R.id.merge_bar_down);
+		assertEquals("Conflict 1 of 2", state());
+		press(R.id.merge_bar_yours);
+		assertEquals("Conflict 1 of 1", state());
+		assertEquals("Keep: Yours", said(R.id.merge_bar_yours));
+	}
+
+	// The last other file is decided elsewhere before the focus came.
+	@Test
+	public void aButtonThatLeadsElsewhereNowSaysSo() throws Exception {
+		explore();
+		merge();
+		start();
+		menu("Rest of the file: Yours");
+		press(R.id.merge_bar_undo);
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
+		press(R.id.merge_bar_yours);
+		assertEquals("Kept: Yours. No conflicts left. Next file",
+				said(R.id.merge_bar_next));
+		FileMerge merge = ReflectionHelpers.getField(git().deciding, "merge");
+		git().deciding.show((FileMerge) Proxy.newProxyInstance(
+				FileMerge.class.getClassLoader(),
+				new Class<?>[]{FileMerge.class}, (proxy, method, with) ->
+						method.getName().equals("onwards")
+								? "On to the commit"
+								: method.invoke(merge, with)));
+		assertEquals("On to the commit", text(R.id.merge_bar_next));
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
 	}
 
 	@Test
@@ -1066,6 +1127,12 @@ public class DecidingTest {
 
 	private boolean shown(int id) {
 		return view(id) != null && view(id).isShown();
+	}
+
+	// As with TalkBack.
+	private void explore() {
+		shadowOf(screen.get().getSystemService(AccessibilityManager.class))
+				.setTouchExplorationEnabled(true);
 	}
 
 	private void press(int id) {
