@@ -1027,8 +1027,7 @@ public class NavigationDrawer implements ShaderList {
 	/** Delete the file at path as its row does: asked about where needed. */
 	public void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
-		folderActions.delete(key, project, List.of(path), path.getFileName(),
-				false);
+		choosing.delete(key, project, path);
 	}
 
 	/** Ask for another name of the file at path, as its row does. */

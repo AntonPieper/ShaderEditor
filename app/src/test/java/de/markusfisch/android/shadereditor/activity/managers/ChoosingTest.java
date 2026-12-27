@@ -355,6 +355,75 @@ public class ChoosingTest extends DrawerOnScreen {
 		Screens.until("it goes", () -> !there("Box/s0.frag"));
 	}
 
+	// Holds the storage until what is returned is counted down.
+	private static CountDownLatch slowStorage() {
+		CountDownLatch goesOn = new CountDownLatch(1);
+		ExecutorService storage = ReflectionHelpers.getStaticField(
+				Projects.class, "QUEUE");
+		storage.execute(() -> {
+			try {
+				goesOn.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		return goesOn;
+	}
+
+	private void turn(String to) {
+		RuntimeEnvironment.setQualifiers(to);
+		on(controller.recreate());
+	}
+
+	// Turned twice, and tapped again on the new screen: a folder is asked
+	// about once.
+	@Test
+	public void aDeleteThatTurnedIsAskedAboutOnce() throws IOException {
+		in(2);
+		hold("Reef");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		CountDownLatch goesOn = slowStorage();
+		view(R.id.choosing_delete).performClick();
+		turn("+land");
+		view(R.id.choosing_delete).performClick();
+		turn("+port");
+		view(R.id.choosing_delete).performClick();
+		int before = ShadowDialog.getShownDialogs().size();
+		goesOn.countDown();
+		Screens.until("it asks", () ->
+				ShadowDialog.getShownDialogs().size() > before);
+		work();
+		assertEquals(before + 1, ShadowDialog.getShownDialogs().size());
+		assertTrue(there("Box/Reef"));
+	}
+
+	@Test
+	public void theCrossAfterATurnEndsADelete() throws IOException {
+		in(2);
+		hold("s0.frag");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		CountDownLatch goesOn = slowStorage();
+		view(R.id.choosing_delete).performClick();
+		turn("+land");
+		view(R.id.choosing_end).performClick();
+		goesOn.countDown();
+		work();
+		assertTrue(there("Box/s0.frag"));
+	}
+
+	// While it looks for who uses the file.
+	@Test
+	public void aTurnKeepsADeleteThatWaits() throws IOException {
+		in(2);
+		deleteThatWaits("s0.frag");
+		turn("+land");
+		Screens.until("it goes", () -> !there("Box/s0.frag"));
+		work();
+		assertTrue(there("Box/s1.frag"));
+	}
+
 	@Test
 	public void threeHundredAreChosenAndCopied() throws IOException {
 		in(300);
