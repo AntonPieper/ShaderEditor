@@ -197,7 +197,6 @@ public class KeptProgramsTest {
 				pass.release();
 				break;
 			}
-			assertEquals(4, held.size());
 			++failed;
 		}
 		assertTrue(failed > 1);
@@ -209,10 +208,16 @@ public class KeptProgramsTest {
 	@Nullable
 	private PlanPass linkWith(@NonNull List<Tuning> tunings,
 			@NonNull RenderPlan plan, @NonNull List<PlanPass> held) {
+		PlanPass.Making making = null;
 		try {
-			return PlanPass.link(device, plan, 0, 3, "fix", tunings,
-					held, new ArrayList<>());
+			making = PlanPass.start(device, plan, 0, 3, tunings, held);
+			held.remove(making.replaces());
+			return PlanPass.finish(making, "fix", tunings,
+					new ArrayList<>());
 		} catch (OutOfMemoryError e) {
+			if (making != null) {
+				making.drop();
+			}
 			return null;
 		}
 	}

@@ -1275,6 +1275,8 @@
 	<string name="library_offline">%1$s: нічого не змінено, спільнота недоступна. Повторіть, коли буде з’єднання</string>
 	<string name="library_gone">%1$s більше немає у спільноті. Копія у вашому шейдері залишається й працює</string>
 	<string name="library_renamed">%1$s у спільноті тепер називається %2$s. Нічого не змінено. Щоб узяти нову, додайте %2$s</string>
+	<string name="library_half_gone">%1$s оновлено лише частково, і її більше немає у спільноті. Поверніть старі файли до lib/%1$s або видаліть її</string>
+	<string name="library_half_renamed">%1$s оновлено лише частково, і тепер вона називається у спільноті %2$s. Збережіть свої зміни з lib/%1$s, видаліть цю теку, додайте %2$s і змініть рядки include</string>
 	<string name="library_newer_app">Для %1$s потрібна новіша версія застосунку</string>
 	<string name="library_damaged">%1$s: дані пошкоджено. Нічого не змінено, повторіть</string>
 	<string name="nav_update">Оновлення</string>
@@ -1505,6 +1507,9 @@
 	<string name="said_not_open_folder">папку не відкрито</string>
 	<string name="said_no_files_to_send">у папці немає файлів для надсилання</string>
 	<string name="said_was_closed">%1$s закрили</string>
+	<string name="said_too_many_files">у ній було б понад %1$s файлів; перенесіть власні файли з lib/%2$s</string>
+	<string name="said_changed_since">%1$s відтоді змінено; порівняйте ще раз</string>
+	<string name="said_changed_elsewhere">%1$s змінено і в іншому місці; відкрийте файл і виберіть, що залишиться</string>
 	<string name="said_too_large">файл завеликий</string>
 	<string name="said_pictures_not_followed">зображення папки ще не врахували перейменування; спробуйте знову</string>
 	<string name="said_library_not_followed">відомості про файли бібліотеки ще не врахували перейменування; спробуйте знову</string>

@@ -39,7 +39,7 @@ final class BuildThread implements Builder {
 		boolean apart = renderer != null && renderer.startsWith("ANGLE");
 		var context = Beside.make(glesVersion, apart);
 		if (context == null) {
-			IN_PLACE.build(link, glesVersion, told);
+			BETWEEN_FRAMES.build(link, glesVersion, told);
 			return;
 		}
 		COMPILER.execute(() -> {

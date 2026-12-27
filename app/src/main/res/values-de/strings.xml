@@ -1209,6 +1209,8 @@
 	<string name="library_offline">%1$s bleibt, wie es ist: Community ist nicht erreichbar. Versuche es mit einer Verbindung erneut</string>
 	<string name="library_gone">%1$s gibt es in Community nicht mehr. Eine Kopie in deinem Shader bleibt und funktioniert</string>
 	<string name="library_renamed">%1$s heißt in Community jetzt %2$s. Nichts wurde geändert. Für die neue füge %2$s hinzu</string>
+	<string name="library_half_gone">%1$s wurde nur zum Teil aktualisiert und ist nicht mehr in Community. Lege deine alten Dateien zurück nach lib/%1$s oder entferne es</string>
+	<string name="library_half_renamed">%1$s wurde nur zum Teil aktualisiert und heißt in Community jetzt %2$s. Sichere deine Änderungen in lib/%1$s, lösche es, füge %2$s hinzu und ändere die Include-Zeilen</string>
 	<string name="library_newer_app">%1$s braucht eine neuere Version dieser App</string>
 	<string name="library_damaged">%1$s kam beschädigt an. Nichts wurde geändert, versuche es erneut</string>
 	<string name="nav_update">Update</string>
@@ -1431,6 +1433,9 @@
 	<string name="said_not_open_folder">der Ordner ist nicht geöffnet</string>
 	<string name="said_no_files_to_send">im Ordner ist keine Datei zum Senden</string>
 	<string name="said_was_closed">%1$s wurde geschlossen</string>
+	<string name="said_too_many_files">es hätte mehr als %1$s Dateien; verschiebe eigene Dateien aus lib/%2$s</string>
+	<string name="said_changed_since">%1$s wurde inzwischen geändert; vergleiche erneut</string>
+	<string name="said_changed_elsewhere">%1$s wurde auch anderswo geändert; öffne die Datei und wähle, was bleibt</string>
 	<string name="said_too_large">sie ist zu groß</string>
 	<string name="said_pictures_not_followed">die Bilder des Ordners haben eine Umbenennung noch nicht übernommen; versuch es noch einmal</string>
 	<string name="said_library_not_followed">was zu den Dateien der Bibliothek gemerkt ist, hat eine Umbenennung noch nicht übernommen; versuch es noch einmal</string>

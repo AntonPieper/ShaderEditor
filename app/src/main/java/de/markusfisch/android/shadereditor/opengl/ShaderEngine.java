@@ -2029,6 +2029,9 @@ public final class ShaderEngine {
 		making = new Making(revision, link);
 		if (link.compiles()) {
 			builder.build(link, glesVersion, this::requestRender);
+			if (link.next()) {
+				requestRender();
+			}
 		} else {
 			// Not behind a build of another engine.
 			link.run(false);

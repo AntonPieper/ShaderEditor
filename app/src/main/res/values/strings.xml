@@ -1214,6 +1214,8 @@
 	<string name="library_offline">%1$s stays as it is: Community cannot be reached. Try again with a connection</string>
 	<string name="library_gone">%1$s is not in Community any more. A copy in your shader stays and works</string>
 	<string name="library_renamed">%1$s is called %2$s in Community now. Nothing was changed. To use the new one, add %2$s</string>
+	<string name="library_half_gone">%1$s was updated only in part and is not in Community any more. Put your old files back into lib/%1$s, or remove it</string>
+	<string name="library_half_renamed">%1$s was updated only in part and is called %2$s in Community now. Save what you changed in lib/%1$s, delete it, add %2$s and change the include lines</string>
 	<string name="library_newer_app">%1$s needs a newer version of this app</string>
 	<string name="library_damaged">%1$s arrived damaged. Nothing was changed, try again</string>
 	<string name="nav_update">Update</string>
@@ -1425,6 +1427,9 @@
 	<string name="said_not_open_folder">the folder is not open</string>
 	<string name="said_no_files_to_send">the folder holds no files to send</string>
 	<string name="said_was_closed">%1$s was closed</string>
+	<string name="said_too_many_files">it would hold more than %1$s files; move files of your own out of lib/%2$s</string>
+	<string name="said_changed_since">%1$s was changed since; compare again</string>
+	<string name="said_changed_elsewhere">%1$s was changed elsewhere too; open it and choose which stays</string>
 	<string name="said_named" translatable="false">%1$s: %2$s</string>
 	<string name="said_also" translatable="false">%1$s; %2$s</string>
 	<string name="said_too_large">it is too large</string>

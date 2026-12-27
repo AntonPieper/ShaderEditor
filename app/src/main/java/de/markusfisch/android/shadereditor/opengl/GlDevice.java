@@ -44,6 +44,10 @@ class GlDevice {
 	private static final int TIME_ELAPSED = 0x88BF;
 	private static final int GPU_DISJOINT = 0x8FBB;
 
+	private static final String PARALLEL_COMPILE =
+			"GL_KHR_parallel_shader_compile";
+	private static final int COMPLETION_STATUS = 0x91B1;
+
 	private static final String NO_NAME = "GL gave the object no name";
 	// The side of the target that tries a format.
 	private static final int PROBE_SIZE = 4;
@@ -64,12 +68,22 @@ class GlDevice {
 	@Nullable
 	private volatile CompileHint hint;
 
-	private record ShaderCompileResult(
-			@Nullable GlShader shader,
-			@NonNull List<ProjectDiagnostic> infoLog) {
+	// A program given to the driver, until finishProgram() or
+	// dropProgram().
+	record Started(
+			@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
+			@NonNull String fragmentSource,
+			@Nullable SourceMap fragmentSourceMap,
+			int vertex,
+			int fragment,
+			int program,
+			// Not null when it failed already, and nothing is left of it.
+			@Nullable GlProgramBuildResult failure) {
 	}
 
 	private int minorVersion;
+	private boolean tellsWhenMade;
 
 	// Call once for every new context of this GLES major version, before
 	// anything else.
@@ -80,6 +94,7 @@ class GlDevice {
 			GLES20.glGetIntegerv(GLES30.GL_MINOR_VERSION, minor, 0);
 		}
 		minorVersion = minor[0];
+		tellsWhenMade = names(PARALLEL_COMPILE);
 		int[] units = new int[1];
 		GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_IMAGE_UNITS, units, 0);
 		maxTextureUnits = units[0];
@@ -219,7 +234,11 @@ class GlDevice {
 
 	// Whether the context names a timer; its answers may still be nonsense.
 	boolean hasTimer() {
-		return (" " + extensions() + " ").contains(" " + TIMER + " ");
+		return names(TIMER);
+	}
+
+	private boolean names(@NonNull String extension) {
+		return (" " + extensions() + " ").contains(" " + extension + " ");
 	}
 
 	// 0 when it could not be made.
@@ -766,8 +785,8 @@ class GlDevice {
 			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource,
 			@NonNull String[] names) {
-		return link(vertexSource, vertexSourceMap, fragmentSource, null,
-				names);
+		return finishProgram(start(vertexSource, vertexSourceMap,
+				fragmentSource, null, names));
 	}
 
 	// GLES3. Of size bytes: these, or with null what the GPU writes.
@@ -1007,57 +1026,123 @@ class GlDevice {
 			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource,
 			@Nullable SourceMap fragmentSourceMap) {
-		return link(vertexSource, vertexSourceMap, fragmentSource,
-				fragmentSourceMap, null);
+		return finishProgram(startProgram(vertexSource, vertexSourceMap,
+				fragmentSource, fragmentSourceMap));
+	}
+
+	// Whether the driver makes programs beside this thread and says when one
+	// is made, so that many can be started at once. Else startProgram() may
+	// take as long as the compiler does.
+	boolean tellsWhenMade() {
+		return tellsWhenMade;
 	}
 
 	@NonNull
-	private GlProgramBuildResult link(
+	Started startProgram(
+			@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
+			@NonNull String fragmentSource,
+			@Nullable SourceMap fragmentSourceMap) {
+		return start(vertexSource, vertexSourceMap, fragmentSource,
+				fragmentSourceMap, null);
+	}
+
+	// Never waits. When it is, finishProgram() does not either. A driver
+	// that gives no answer, as in a lost context, is not asked for ever.
+	boolean isMade(@NonNull Started started) {
+		if (!tellsWhenMade || started.failure() != null) {
+			return true;
+		}
+		int[] made = {GLES20.GL_TRUE};
+		GLES20.glGetProgramiv(started.program(), COMPLETION_STATUS, made, 0);
+		return made[0] != 0;
+	}
+
+	void dropProgram(@NonNull Started started) {
+		if (started.failure() == null) {
+			GLES20.glDeleteShader(started.vertex());
+			GLES20.glDeleteShader(started.fragment());
+			GLES20.glDeleteProgram(started.program());
+		}
+	}
+
+	@NonNull
+	private Started start(
 			@NonNull String vertexSource,
 			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource,
 			@Nullable SourceMap fragmentSourceMap,
 			@Nullable String[] captured) {
-		ShaderCompileResult vertexCompile = compileShader(
-				GLES20.GL_VERTEX_SHADER,
-				vertexSource,
-				vertexSourceMap);
-		if (vertexCompile.shader == null) {
-			return GlProgramBuildResult.vertexFailure(vertexCompile.infoLog);
+		GlProgramBuildResult failure = null;
+		int fragment = 0;
+		int program = 0;
+		int vertex = startShader(GLES20.GL_VERTEX_SHADER, vertexSource);
+		// To ask how it went is to wait for it.
+		var refusal = vertex != 0 && tellsWhenMade ? null
+				: refusal(vertex, vertexSource, vertexSourceMap, false);
+		if (refusal != null) {
+			failure = GlProgramBuildResult.vertexFailure(refusal);
+		} else {
+			fragment = startShader(GLES20.GL_FRAGMENT_SHADER, fragmentSource);
+			refusal = fragment != 0 && tellsWhenMade ? null
+					: refusal(fragment, fragmentSource, fragmentSourceMap,
+							true);
+			if (refusal != null) {
+				failure = GlProgramBuildResult.failure(refusal);
+			} else {
+				program = GLES20.glCreateProgram();
+				if (program == 0) {
+					failure = GlProgramBuildResult.failure(List.of(
+							ProjectDiagnostic.error("Cannot create program")));
+				}
+			}
 		}
-
-		ShaderCompileResult fragmentCompile = compileShader(
-				GLES20.GL_FRAGMENT_SHADER,
-				fragmentSource,
-				fragmentSourceMap);
-		if (fragmentCompile.shader == null) {
-			deleteShader(vertexCompile.shader);
-			return GlProgramBuildResult.failure(fragmentCompile.infoLog);
+		if (failure != null) {
+			GLES20.glDeleteShader(vertex);
+			GLES20.glDeleteShader(fragment);
+		} else {
+			GLES20.glAttachShader(program, vertex);
+			GLES20.glAttachShader(program, fragment);
+			GLES20.glBindAttribLocation(
+					program,
+					FullScreenQuad.POSITION_LOCATION,
+					FullScreenQuad.POSITION);
+			if (captured != null) {
+				GLES30.glTransformFeedbackVaryings(program, captured,
+						GLES30.GL_INTERLEAVED_ATTRIBS);
+			}
+			GLES20.glLinkProgram(program);
 		}
+		return new Started(vertexSource, vertexSourceMap, fragmentSource,
+				fragmentSourceMap, vertex, fragment, program, failure);
+	}
 
-		int programId = GLES20.glCreateProgram();
-		if (programId == 0) {
-			deleteShader(vertexCompile.shader);
-			deleteShader(fragmentCompile.shader);
-			return GlProgramBuildResult.failure(
-					List.of(ProjectDiagnostic.error("Cannot create program")));
+	// Waits until it is made.
+	@NonNull
+	GlProgramBuildResult finishProgram(@NonNull Started started) {
+		if (started.failure() != null) {
+			return started.failure();
 		}
-
-		GLES20.glAttachShader(programId, vertexCompile.shader.getId());
-		GLES20.glAttachShader(programId, fragmentCompile.shader.getId());
-		GLES20.glBindAttribLocation(
-				programId,
-				FullScreenQuad.POSITION_LOCATION,
-				FullScreenQuad.POSITION);
-		if (captured != null) {
-			GLES30.glTransformFeedbackVaryings(programId, captured,
-					GLES30.GL_INTERLEAVED_ATTRIBS);
+		var vertexSourceMap = started.vertexSourceMap();
+		var fragmentSourceMap = started.fragmentSourceMap();
+		if (tellsWhenMade) {
+			var refusal = refusal(started.vertex(), started.vertexSource(),
+					vertexSourceMap, false);
+			if (refusal != null) {
+				dropProgram(started);
+				return GlProgramBuildResult.vertexFailure(refusal);
+			}
+			refusal = refusal(started.fragment(), started.fragmentSource(),
+					fragmentSourceMap, true);
+			if (refusal != null) {
+				dropProgram(started);
+				return GlProgramBuildResult.failure(refusal);
+			}
 		}
-		GLES20.glLinkProgram(programId);
+		GLES20.glDeleteShader(started.vertex());
+		GLES20.glDeleteShader(started.fragment());
 
-		deleteShader(vertexCompile.shader);
-		deleteShader(fragmentCompile.shader);
-
+		int programId = started.program();
 		int[] linkStatus = new int[1];
 		GLES20.glGetProgramiv(programId, GLES20.GL_LINK_STATUS, linkStatus, 0);
 		if (linkStatus[0] != GLES20.GL_TRUE) {
@@ -1255,66 +1340,58 @@ class GlDevice {
 		return takeError("glReadPixels");
 	}
 
+	// 0 when none could be made.
+	private static int startShader(int type, @NonNull String source) {
+		int shader = GLES20.glCreateShader(type);
+		if (shader != 0) {
+			GLES20.glShaderSource(shader, source);
+			GLES20.glCompileShader(shader);
+		}
+		return shader;
+	}
+
+	// Waits until it is compiled. Null when it is, else why it is not.
 	@Nullable
-	private ShaderCompileResult compileShader(int type,
+	private List<ProjectDiagnostic> refusal(int shader,
 			@NonNull String source,
-			@Nullable SourceMap sourceMap) {
-		int shaderId = GLES20.glCreateShader(type);
-		if (shaderId == 0) {
-			return new ShaderCompileResult(
-					null,
-					List.of(ProjectDiagnostic.error("Cannot create shader")));
+			@Nullable SourceMap sourceMap,
+			boolean ofFragment) {
+		if (shader == 0) {
+			return List.of(ProjectDiagnostic.error("Cannot create shader"));
 		}
-
-		GLES20.glShaderSource(shaderId, source);
-		GLES20.glCompileShader(shaderId);
-
 		int[] compiled = new int[1];
-		GLES20.glGetShaderiv(shaderId, GLES20.GL_COMPILE_STATUS, compiled, 0);
-		if (compiled[0] == 0) {
-			String log = GLES20.glGetShaderInfoLog(shaderId);
-			GLES20.glDeleteShader(shaderId);
-			List<ProjectDiagnostic> infoLog = EqualNames.tell(
-					DriverLog.parse(log, sourceMap), source, sourceMap);
-			var hint = this.hint;
-			if (type == GLES20.GL_FRAGMENT_SHADER && sourceMap != null &&
-					hint != null) {
-				ProjectDiagnostic first = DriverLog.firstError(
-						DriverLog.parse(log, null));
-				ProjectDiagnostic more = first != null
-						? hint.explain(source, sourceMap, first.line(),
-								this::firstErrorLine)
-						: null;
-				if (more != null) {
-					infoLog.add(1, more);
-				}
-			}
-			return new ShaderCompileResult(null, infoLog);
+		GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, compiled, 0);
+		if (compiled[0] != 0) {
+			return null;
 		}
-
-		return new ShaderCompileResult(
-				new GlShader(shaderId, type, source),
-				java.util.Collections.emptyList());
+		String log = GLES20.glGetShaderInfoLog(shader);
+		List<ProjectDiagnostic> infoLog = EqualNames.tell(
+				DriverLog.parse(log, sourceMap), source, sourceMap);
+		var hint = this.hint;
+		if (ofFragment && sourceMap != null && hint != null) {
+			ProjectDiagnostic first = DriverLog.firstError(
+					DriverLog.parse(log, null));
+			ProjectDiagnostic more = first != null
+					? hint.explain(source, sourceMap, first.line(),
+							this::firstErrorLine)
+					: null;
+			if (more != null) {
+				infoLog.add(1, more);
+			}
+		}
+		return infoLog;
 	}
 
 	// CompileHint.Trial: compiles text as a fragment shader.
 	private int firstErrorLine(@NonNull String text) {
-		ShaderCompileResult trial = compileShader(GLES20.GL_FRAGMENT_SHADER,
-				text, null);
-		deleteShader(trial.shader);
-		if (trial.shader != null) {
+		int trial = startShader(GLES20.GL_FRAGMENT_SHADER, text);
+		var refusal = refusal(trial, text, null, true);
+		GLES20.glDeleteShader(trial);
+		if (refusal == null) {
 			return Integer.MAX_VALUE;
 		}
-		ProjectDiagnostic error = DriverLog.firstError(trial.infoLog);
+		ProjectDiagnostic error = DriverLog.firstError(refusal);
 		return error != null ? error.line() : 0;
-	}
-
-	private void deleteShader(@Nullable GlShader shader) {
-		if (shader == null || !shader.isValid()) {
-			return;
-		}
-		GLES20.glDeleteShader(shader.getId());
-		shader.invalidate();
 	}
 
 	// 0 when none could be made.
