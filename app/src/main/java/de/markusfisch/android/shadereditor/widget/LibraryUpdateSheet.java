@@ -219,6 +219,8 @@ public final class LibraryUpdateSheet {
 		// The shader changes only where its copy takes the other's place.
 		view.findViewById(R.id.library_looks).setVisibility(
 				side == compared.take() ? View.VISIBLE : View.GONE);
+		// The layout ticks it, also for a library the app brings of which
+		// compared.yours() is empty.
 		((MaterialCheckBox) view.findViewById(R.id.library_keep)).setText(
 				lines(context.getString(R.string.library_keep),
 						context.getString(R.string.library_keep_in,
