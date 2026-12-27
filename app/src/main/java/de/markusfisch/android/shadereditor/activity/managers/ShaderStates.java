@@ -290,8 +290,7 @@ public final class ShaderStates {
 			}
 			opening = false;
 			model.sought = null;
-			if (problem != null || another(shader.keep) ||
-					again != null && way[0].isEmpty()) {
+			if (problem != null || another(shader.keep)) {
 				view.setHeld(false);
 				if (problem != null && again == null) {
 					failed();

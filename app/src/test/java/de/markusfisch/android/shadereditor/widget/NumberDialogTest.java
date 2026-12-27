@@ -7,8 +7,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.content.Context;
 import android.text.InputType;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 
@@ -22,9 +25,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +37,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 // The one field a number of one's own is typed in.
 @RunWith(RobolectricTestRunner.class)
@@ -89,6 +95,32 @@ public class NumberDialogTest {
 
 	private static TextInputLayout layout(AlertDialog dialog) {
 		return dialog.findViewById(R.id.number_layout);
+	}
+
+	private static void focusWindow(View view) {
+		ReflectionHelpers.callInstanceMethod(view.getViewTreeObserver(),
+				"dispatchOnWindowFocusChange",
+				ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		ShadowLooper.idleMainLooper();
+	}
+
+	// Android refuses a keyboard that only the window asks for where it may
+	// take the whole screen, as in landscape.
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
+	public void theFieldItselfAsksForTheKeyboard() {
+		var dialog = ask(new WholeNumberRule(1, 240, 60, "main.frag", 120), "");
+		var field = dialog.findViewById(R.id.number);
+		var keyboard = Shadows.shadowOf((InputMethodManager) dialog
+				.getContext().getSystemService(Context.INPUT_METHOD_SERVICE));
+		focusWindow(field);
+		assertTrue(field.isFocused());
+		assertTrue(keyboard.isSoftInputVisible());
+		// Closed, it stays closed over a turn.
+		SoftKeyboard.hide(dialog.getContext(), field);
+		controller.recreate();
+		focusWindow(dialog().findViewById(R.id.number));
+		assertFalse(keyboard.isSoftInputVisible());
 	}
 
 	@Test
