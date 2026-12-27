@@ -38,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
@@ -232,6 +233,55 @@ public class DeleteWaitsTest {
 				.anyMatch(d -> d instanceof AlertDialog && d.isShowing());
 		assertTrue("one.glsl stays and nothing was said",
 				read("Sun/one.glsl") == null || asked);
+	}
+
+	// The marking that asked for it was all that held the folder, and ends.
+	private void deleteOfAMarkingThatEnds(String... files) {
+		List<ProjectPath> paths = new ArrayList<>();
+		for (String file : files) {
+			write(file, "float a;\n");
+			paths.add(path(file));
+		}
+		Object held = ReflectionHelpers.<Map<?, ?>>getField(
+				ReflectionHelpers.getField(holds(), "shared"), "held")
+				.get(project);
+		int others = ReflectionHelpers.getField(held, "count");
+		actions.delete(key, project, paths, "", false);
+		for (int i = 0; i < others; ++i) {
+			holds().release(project);
+		}
+	}
+
+	@Test(timeout = 60000)
+	public void aFolderNobodyElseHasOpenStaysForItsDelete() {
+		File one = new File(root(), "Sun/one.glsl");
+		deleteOfAMarkingThatEnds("Sun/one.glsl");
+		assertFalse("dropped", project.closed());
+		until("it goes, with Undo", () -> !one.exists() && undo() != null);
+		undo().performClick();
+		until("it is back", one::exists);
+		until("the folder closes", project::closed);
+	}
+
+	@Test(timeout = 60000)
+	public void aFolderNobodyElseHasOpenStaysForItsQuestion() {
+		File sun = new File(root(), "Sun");
+		deleteOfAMarkingThatEnds("Sun/a.glsl", "Sun/b.glsl");
+		assertFalse("dropped", project.closed());
+		View delete = latest().getButton(DialogInterface.BUTTON_POSITIVE);
+		until("who uses them", delete::isEnabled);
+		delete.performClick();
+		until("both go", () -> !new File(sun, "a.glsl").exists() &&
+				!new File(sun, "b.glsl").exists());
+	}
+
+	@Test(timeout = 60000)
+	public void aCancelledDeleteLetsItsFolderClose() {
+		deleteOfAMarkingThatEnds("Sun/one.glsl");
+		assertFalse(project.closed());
+		actions.cancelDeletion();
+		assertTrue(project.closed());
+		assertTrue(new File(root(), "Sun/one.glsl").exists());
 	}
 
 	// Rename and Move of the very file, asked within the wait.
