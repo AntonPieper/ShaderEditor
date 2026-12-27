@@ -231,13 +231,16 @@ final class UpdatingLibrary {
 	private final CommunityLibraries.Fetcher community;
 	// The libraries the app brings.
 	private final ProjectStore bundled;
+	// The folder that keeps the old files, %s the one they are from.
+	private final String old;
 	// A tap while one is compared or done asks for nothing more.
 	private boolean busy;
 
 	UpdatingLibrary(@NonNull AddingLibrary.Host host,
 			@NonNull Projects projects, @NonNull Threads threads,
 			@Nullable CommunityLibraries.Fetcher community,
-			@NonNull ProjectStore bundled) {
+			@NonNull ProjectStore bundled, @NonNull String old) {
+		this.old = old;
 		this.community = community;
 		this.bundled = bundled;
 		this.host = host;
@@ -386,9 +389,9 @@ final class UpdatingLibrary {
 				long now = System.currentTimeMillis();
 				compared[0] = source != null
 						? LibraryUpdate.comparePublished(store, texts, copy,
-								source, now)
+								source, now, old)
 						: LibraryUpdate.compare(store, texts, copy, library,
-								now);
+								now, old);
 				String no = compared[0].take().refused();
 				return source != null && no != null ? refused(no)
 						: new ProjectStore.Done(null);
