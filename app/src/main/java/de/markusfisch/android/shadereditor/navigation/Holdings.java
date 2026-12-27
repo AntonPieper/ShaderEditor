@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -95,6 +96,13 @@ public final class Holdings {
 	/** The main shader of the folder at path as it was listed, or null. */
 	public String main(String path) {
 		return mains.get(path);
+	}
+
+	/** Those of all folders that have one and were listed, by path. */
+	public Map<String, String> mains() {
+		Map<String, String> known = new HashMap<>(mains);
+		known.values().removeAll(Collections.singleton(null));
+		return known;
 	}
 
 	/** Takes main, the main shader of the folder at path, or null. */

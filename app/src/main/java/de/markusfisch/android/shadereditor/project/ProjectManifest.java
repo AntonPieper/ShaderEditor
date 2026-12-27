@@ -326,7 +326,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			There there) {
 		ProjectPath main = folder.isEmpty() ? MAIN
 				: ProjectPath.of(folder + "/" + MAIN);
-		return entry != null && there.at(entry) ? entry
+		return entry != null && !entry.equals(main) && there.at(entry) ? entry
 				: there.at(main) ? main : null;
 	}
 

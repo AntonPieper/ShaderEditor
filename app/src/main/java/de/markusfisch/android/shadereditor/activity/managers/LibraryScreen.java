@@ -2148,8 +2148,13 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void onOpenedRead() {
-						showOpenTitle();
 						frame.openedChanged();
+					}
+
+					@Override
+					public void onNamesRead() {
+						showOpenTitle();
+						frame.namesRead();
 					}
 
 					@Override

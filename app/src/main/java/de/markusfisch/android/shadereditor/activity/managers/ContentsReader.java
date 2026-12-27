@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -197,8 +198,9 @@ final class ContentsReader {
 				new HashMap<>())).of(path);
 	}
 
-	// The shaders the manifests among items name, by their folders. Only
-	// a manifest that is not in read as it is now is opened.
+	// The shaders the manifests among items name, by their folders, of those
+	// that are there: the files of a folder are in items together. Only a
+	// manifest that is not in read as it is now is opened.
 	@NonNull
 	static Map<String, ProjectPath> named(@NonNull OpenProject project,
 			@NonNull List<OpenProject.Item> items,
@@ -221,6 +223,24 @@ final class ContentsReader {
 			}
 			if (named.entry() != null) {
 				entries.put(folder, named.entry());
+			}
+		}
+		if (entries.isEmpty()) {
+			return entries;
+		}
+		Set<ProjectPath> files = new HashSet<>();
+		for (OpenProject.Item item : items) {
+			if (!item.folder()) {
+				files.add(item.path());
+			}
+		}
+		for (Iterator<Map.Entry<String, ProjectPath>> each =
+				entries.entrySet().iterator(); each.hasNext(); ) {
+			Map.Entry<String, ProjectPath> one = each.next();
+			ProjectPath entry = one.getValue();
+			if (!files.contains(entry) && (entry.getFolder().equals(
+					one.getKey()) || !project.files().isFile(entry))) {
+				each.remove();
 			}
 		}
 		return entries;

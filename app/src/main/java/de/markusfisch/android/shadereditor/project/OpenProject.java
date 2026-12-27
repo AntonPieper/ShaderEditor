@@ -817,12 +817,13 @@ public final class OpenProject {
 	 * from the root; null where there is none. Off the main thread.
 	 */
 	public Manifest manifest(String folder) {
-		if (lone != null) {
-			return null;
-		}
+		return lone != null ? null : manifest(folder, store);
+	}
+
+	static Manifest manifest(String folder, ProjectFiles files) {
 		ProjectPath path = folder.isEmpty() ? ProjectManifest.FILE
 				: ProjectPath.of(folder + "/" + ProjectManifest.FILE);
-		Read read = store.read(path, Document.MAX_BYTES);
+		Read read = files.read(path, Document.MAX_BYTES);
 		return ProjectFiles.isNoMemory(read) ? Manifest.NO_MEMORY
 				: read instanceof Content content
 				? Room.orElse(() -> manifest(folder, content),
@@ -832,19 +833,34 @@ public final class OpenProject {
 
 	/** The main shader of folder, or null. Off the main thread. */
 	public ProjectPath mainShader(String folder) {
+		return mainShader(folder, store::isFile);
+	}
+
+	/** The same where there says which files are there. */
+	public ProjectPath mainShader(String folder,
+			ProjectManifest.There there) {
 		Manifest manifest = manifest(folder);
 		return ProjectManifest.mainShader(folder, manifest != null
-				? manifest.entry() : null, store::exists);
+				? manifest.entry() : null, there);
 	}
 
-	/** The folder below the root whose main shader file is, or null. */
+	/**
+	 * The folder below the root whose main shader file is, the outermost
+	 * of several, or null.
+	 */
 	String mainFolder(ProjectPath file) {
-		String folder = projectFolder(file);
-		return folder != null && !folder.isEmpty() &&
-				file.equals(mainShader(folder)) ? folder : null;
+		String path = file.toString();
+		for (int end = path.indexOf('/'); end > 0;
+				end = path.indexOf('/', end + 1)) {
+			String folder = path.substring(0, end);
+			if (file.equals(mainShader(folder))) {
+				return folder;
+			}
+		}
+		return null;
 	}
 
-	static Manifest manifest(String folder, Content content) {
+	private static Manifest manifest(String folder, Content content) {
 		String text = SourceText.decode(content.bytes());
 		if (text == null) {
 			return new Manifest(null, Said.of(Said.Kind.NOT_TEXT));

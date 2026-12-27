@@ -360,8 +360,9 @@ final class RowFiles {
 				});
 				return;
 			}
+			Set<ProjectPath> there = new HashSet<>(found);
 			List<ProjectPath> ordered = ProjectRow.order(found,
-					project.mainShader(folder));
+					project.mainShader(folder, there::contains));
 			boolean creates = project.offers(at).create();
 			Set<ProjectPath> all = new LinkedHashSet<>(ordered);
 			all.addAll(opened);

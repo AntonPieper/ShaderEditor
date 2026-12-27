@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import org.junit.Test;
@@ -25,7 +26,6 @@ import java.util.concurrent.CountDownLatch;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Chosen;
-import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
@@ -33,6 +33,8 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Shot;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // A folder whose manifest names its main shader is what its twin with a
 // main.frag is, on the real screen.
@@ -93,9 +95,7 @@ public class FolderEntryTest extends DrawerOnScreen {
 				ShaderStates.class, "stem", ClassParameter.from(
 						OpenProject.class, file.getProject()),
 				ClassParameter.from(ProjectPath.class, file.getPath())));
-		Contents known = Kept.of(key).known;
-		Chosen.Entry chosen = Chosen.seen(key, path, name, null, known,
-				false);
+		Chosen.Entry chosen = Chosen.seen(key, path, name, null, false);
 		said.put("chosen", chosen.path() + " " + chosen.folder());
 		List<String> seen = new ArrayList<>();
 		CountDownLatch read = new CountDownLatch(1);
@@ -222,5 +222,100 @@ public class FolderEntryTest extends DrawerOnScreen {
 		assertTrue(manifest.delete());
 		enter("Water");
 		assertEquals("wide.frag", text(R.id.bar_name));
+	}
+
+	private OpenProject project() {
+		return browser.folder().project();
+	}
+
+	// The search knows what the list does.
+	@Test
+	public void theSearchFindsWhatTheListShows() throws IOException {
+		start();
+		folder("Gone", "main.frag", "{\"entry\": \"gone.frag\"}");
+		folder("Dir", "main.frag", "{\"entry\": \"src\"}");
+		file("Water/Dir/src/a.frag", TEXT, 1);
+		folder("Pond", "wide.frag", "{\"entry\": \"wide.frag\"}");
+		file("Water/Deep/src/wide.frag", TEXT, 1);
+		file("Water/Deep/shader-project.json",
+				"{\"entry\": \"src/wide.frag\"}", 1);
+		enter("Water");
+		List<OpenProject.Item> items = new ArrayList<>();
+		project().walk(null, folder -> {
+			items.addAll(folder.items());
+			return true;
+		});
+		assertEquals(Map.of("Water/Pond", ProjectPath.of(
+				"Water/Pond/wide.frag"), "Water/Deep", ProjectPath.of(
+				"Water/Deep/src/wide.frag")), new TreeMap<>(
+				ContentsReader.named(project(), items, new TreeMap<>())));
+		assertEquals("Water/Dir/main.frag", main("Dir"));
+		assertEquals("Water/Dir/main.frag",
+				project().mainShader("Water/Dir").toString());
+	}
+
+	// Where only the folder was entered, as in one Android gave access to:
+	// what is marked is the folder, and its picture is its entry's.
+	@Test
+	public void aFolderThatWasEnteredIsKnown() {
+		String key = "a place not walked";
+		Kept.of(key).holdings.putMain("Pond", "Pond/wide.frag");
+		Chosen.Entry chosen = Chosen.seen(key, "Pond/wide.frag", "Pond",
+				null, false);
+		assertEquals("Pond", chosen.path());
+		assertTrue(chosen.folder());
+		Shot wide = Shot.of(new byte[]{1});
+		Shot main = Shot.of(new byte[]{2});
+		FolderSource.Looks looks = new FolderSource.Looks() {
+			@Override
+			public Shot picture(ProjectPath path) {
+				return path.getFileName().equals("wide.frag") ? wide : main;
+			}
+
+			@Override
+			public ProjectPath wallpaper() {
+				return null;
+			}
+		};
+		assertEquals(wide, FolderSource.pictures(looks, List.of(
+				new OpenProject.Item(ProjectPath.of("Pond"), true, 0, 0)),
+				null, Map.of("Pond", "Pond/wide.frag")).get("Pond"));
+	}
+
+	// The tiles of Last opened are there before the folders are read, and
+	// their names follow.
+	@Test
+	public void theTilesAreCalledAnewOnceTheFoldersAreRead()
+			throws IOException {
+		start();
+		folder("Pond", "wide.frag", "{\"entry\": \"wide.frag\"}");
+		enter("Water");
+		shown("Pond").performClick();
+		work();
+		enter("Water");
+		shown("Pond").performClick();
+		work();
+		file("Water/z.frag", TEXT, 1);
+		enter("Water");
+		shown("z.frag").performClick();
+		work();
+		openDrawer();
+		assertTrue(tiles().toString(), tiles().contains("Pond"));
+		file("Water/Pond/shader-project.json",
+				"{\"entry\": \"other.frag\"}", 1);
+		enter("Water");
+		assertTrue(tiles().toString(), tiles().contains("wide.frag"));
+	}
+
+	private List<String> tiles() {
+		// The page may have scrolled it away.
+		SheetPage sheet = screen.findViewById(R.id.shader_sheet);
+		ViewGroup row = sheet.find(R.id.sheet_seen);
+		List<String> tiles = new ArrayList<>();
+		for (int i = 0; i < row.getChildCount(); ++i) {
+			tiles.add(String.valueOf(row.getChildAt(i)
+					.getContentDescription()));
+		}
+		return tiles;
 	}
 }

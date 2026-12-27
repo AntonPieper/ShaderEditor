@@ -46,12 +46,10 @@ public final class Chosen {
 
 	/**
 	 * What row, listed at place, stands for, or null for a line that is
-	 * nothing one can do something with. contents is what is known of the
-	 * folders of its place, or null; examples says that these are the
-	 * app's own, of which only the shaders are.
+	 * nothing one can do something with. examples says that its place is
+	 * the app's own, of which only the shaders are.
 	 */
-	public static Entry of(Row row, Item.Place place, Contents contents,
-			boolean examples) {
+	public static Entry of(Row row, Item.Place place, boolean examples) {
 		if (row.kind() == Row.Kind.MORE || row.key().isEmpty() ||
 				Explore.isLine(row)) {
 			return null;
@@ -79,20 +77,19 @@ public final class Chosen {
 			return new Entry(key, path, row.name(), true, below(path, row),
 					false);
 		}
-		return of(key, path, row.name(), row.group() == Row.Group.SHADER,
-				contents);
+		return of(key, path, row.name(), row.group() == Row.Group.SHADER);
 	}
 
 	/**
 	 * What the shader at path of key, opened before, stands for: site is
-	 * what Community calls it, or null; examples and contents are as above.
+	 * what Community calls it, or null; examples is as above.
 	 */
 	public static Entry seen(String key, String path, String name,
-			String site, Contents contents, boolean examples) {
+			String site, boolean examples) {
 		return site != null ? new Entry(Others.PLACE, site, name, false,
 				site, true)
 				: examples ? new Entry(key, path, name, false, path, false)
-				: of(key, path, name, true, contents);
+				: of(key, path, name, true);
 	}
 
 	/**
@@ -101,8 +98,8 @@ public final class Chosen {
 	 * what the folder holds is not known.
 	 */
 	private static Entry of(String key, String path, String name,
-			boolean runs, Contents contents) {
-		String folder = Contents.folder(contents, Map.of(), path);
+			boolean runs) {
+		String folder = Kept.of(key).folder(path);
 		if (folder != null && !("/" + path).endsWith("/" + name)) {
 			return new Entry(key, folder, name, true, path, false);
 		}

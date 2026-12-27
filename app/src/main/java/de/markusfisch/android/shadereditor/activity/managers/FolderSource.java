@@ -837,14 +837,19 @@ final class FolderSource {
 	}
 
 	// The pictures of items by path, and that of runs, the file that runs,
-	// when it is in a folder below them.
+	// when it is in a folder below them. mains: the main shaders known of
+	// folders, by their paths.
 	@NonNull
 	static Map<String, Shot> pictures(@NonNull Looks looks,
 			@NonNull List<OpenProject.Item> items,
-			@Nullable ProjectPath runs) {
+			@Nullable ProjectPath runs, @NonNull Map<String, String> mains) {
 		Map<String, Shot> read = new HashMap<>();
 		for (OpenProject.Item item : items) {
-			Shot shot = picture(looks, item);
+			// What the folder was seen to run, else its main.frag.
+			String main = item.folder() ? mains.get(item.path().toString())
+					: null;
+			Shot shot = main != null ? looks.picture(ProjectPath.of(main))
+					: picture(looks, item);
 			if (shot != null) {
 				read.put(item.path().toString(), shot);
 			}
@@ -1108,6 +1113,7 @@ final class FolderSource {
 		Contents known = readsBelow() ? contents.known() : null;
 		// Which read this is: one asked for later replaces it.
 		int generation = reading.generation();
+		Map<String, String> mains = holdings.mains();
 		ProjectPath folder = path.isEmpty()
 				? null
 				: ProjectPath.parse(path).value();
@@ -1151,9 +1157,10 @@ final class FolderSource {
 								? said.entry()
 								: null, at -> at.getFolder().equals(path)
 								? has(items, at.getFileName())
-								: listed.files().exists(at))
+								: listed.files().isFile(at))
 						: null;
-				Map<String, Shot> read = pictures(looks, items.items(), main);
+				Map<String, Shot> read = pictures(looks, items.items(), main,
+						mains);
 				List<String> folders = new ArrayList<>();
 				for (OpenProject.Item item : items.items()) {
 					if (item.folder()) {
