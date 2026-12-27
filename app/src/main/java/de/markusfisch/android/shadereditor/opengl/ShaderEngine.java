@@ -1330,7 +1330,7 @@ public final class ShaderEngine {
 				wrote = now;
 			}
 			if (!look.begin(build.looksAt(), keep, build.stateTurn(), write,
-					write ? renderPipeline.shootScreen(
+					write ? build.shootSmall(renderPipeline,
 							inputs.getSurfaceWidth(),
 							inputs.getSurfaceHeight()) : null)) {
 				build.missedKept();
