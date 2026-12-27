@@ -80,6 +80,7 @@ public final class ProjectSessions {
 	private static final int MAX_BYTES = 256 * 1024;
 	private static final String LOCATOR = "locator";
 	private static final String DRAFTS = "drafts";
+	private static final String UPDATES = "updates";
 	private static final String HISTORY = "history";
 	private static final String RUNNING = "running";
 	private static final String LANGUAGES = "languages";
@@ -187,6 +188,12 @@ public final class ProjectSessions {
 	// that names no session.
 	File folder(String id) {
 		return file(id, null);
+	}
+
+	// Of the libraries of its files; null for an id that names no session.
+	WaitingUpdates updates(String id) {
+		File folder = file(id, UPDATES);
+		return folder != null ? new WaitingUpdates(folder, disk) : null;
 	}
 
 	Histories histories(String id) {
@@ -380,10 +387,10 @@ public final class ProjectSessions {
 	}
 
 	/**
-	 * A session without unsaved text that no project is open on is
-	 * forgotten; any other keeps its locator and journal, unlisted, until
-	 * the text is saved or discarded, and opening its project again finds
-	 * it by its locator.
+	 * A session without unsaved text or an update that waits, that no project
+	 * is open on, is forgotten; any other keeps its locator and journal,
+	 * unlisted, until the text is saved or discarded, and opening its project
+	 * again finds it by its locator.
 	 */
 	public synchronized boolean remove(String id) {
 		File dir = file(id, null);
@@ -433,14 +440,15 @@ public final class ProjectSessions {
 				delete(file);
 			}
 		}
+		updates(id).deleteAll();
 		return remove(id);
 	}
 
 	/**
-	 * Forget session id, which has no unsaved text. The folder of its
-	 * journal is removed only empty, and before anything else: when it holds
-	 * a file, also one no listing shows, it stays, and with it everything
-	 * that opens the session again.
+	 * Forget session id, which has no unsaved text, nor an update that waits:
+	 * else it stays. The folder of its journal is removed only empty, and
+	 * before anything else: when it holds a file, also one no listing shows,
+	 * it stays, and with it everything that opens the session again.
 	 */
 	public synchronized boolean discard(String id) {
 		if (file(id, null) == null) {
@@ -454,6 +462,8 @@ public final class ProjectSessions {
 		}
 		if (!disk.exists(dir)) {
 			return true;
+		} else if (!isLink(dir) && updates(id).waitsIn(null)) {
+			return false;
 		} else if (!isLink(dir) && !disk.delete(new File(dir, DRAFTS))) {
 			// It holds a file: unsaved text, for all that is known.
 			return false;

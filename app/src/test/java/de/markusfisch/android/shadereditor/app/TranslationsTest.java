@@ -54,7 +54,8 @@ public class TranslationsTest {
 			"git_commit", "git_commit_more", "git_commits",
 			"git_commits_more", "git_name", "git_merge",
 			"git_merge_more", "git_token", "git_branches", "git_fetch",
-			"git_branch_spoken", "write_link", "write_code"),
+			"git_branch_spoken", "write_link", "write_code",
+			"library_version"),
 			"ru", Set.of("docs_uniform", "git_pull", "git_push", "git_fetch"),
 			"uk", Set.of("docs_uniform", "git_pull", "git_push", "git_fetch"));
 

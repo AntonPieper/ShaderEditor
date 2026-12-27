@@ -17,6 +17,7 @@ import de.markusfisch.android.shadereditor.navigation.FileLine;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -305,6 +306,11 @@ public final class ProjectFile implements OpenItem {
 	@Override
 	public boolean can(@NonNull Action action) {
 		boolean readOnly = isReadOnly();
+		if (HalfUpdate.copyOf(path) != null) {
+			// It is no file until its library is updated.
+			return action == Action.SAVE ||
+					action == Action.WALLPAPER && project.running() != null;
+		}
 		return action == Action.SHARE ||
 				action == Action.SAVE && !readOnly ||
 				action == Action.SAVE_COPY && (readOnly || atRisk()) ||

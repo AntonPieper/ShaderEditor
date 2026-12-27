@@ -531,6 +531,9 @@ final class FolderActions {
 		boolean beyond;
 		// Null until it is known.
 		Boolean undoable;
+		// Whether an update of a library waits in one and goes too: known by
+		// then.
+		boolean waiting;
 		// Asked for one file that may go without a question.
 		Boolean there;
 		// Only asked while the app is the wallpaper.
@@ -555,6 +558,7 @@ final class FolderActions {
 							news();
 						});
 			}
+			project.waiting(paths, waiting -> this.waiting = waiting);
 			boolean[] all = {true};
 			int[] waiting = {paths.size()};
 			for (ProjectPath path : paths) {
@@ -902,6 +906,10 @@ final class FolderActions {
 			if (Boolean.FALSE.equals(asked.undoable)) {
 				told = join(activity.getString(
 						R.string.nav_delete_no_undo), told);
+			}
+			if (asked.waiting) {
+				told = join(activity.getString(
+						R.string.library_delete_update), told);
 			}
 			if (folders) {
 				told = join(say(count, R.string.nav_delete_folder,

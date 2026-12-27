@@ -127,12 +127,7 @@
 	<string name="git_abort_ask">Перервати злиття?</string>
 	<string name="git_abort_what">Файли цього злиття знову стануть такими, як у вашому останньому коміті. Ваші рішення буде втрачено. Ваші коміти й інші зміни залишаться.</string>
 	<string name="git_merge_aborted">Злиття перервано</string>
-	<string name="git_decide">Вирішити</string>
-	<string name="git_open">не вирішено</string>
-	<string name="git_decided">вибрано</string>
 	<string name="git_merged">об’єднано</string>
-	<string name="git_keep_it">Залишити</string>
-	<string name="git_delete_it">Видалити</string>
 	<string name="git_changed_phone">змінено на цьому телефоні</string>
 	<string name="git_changed_at">змінено на %s</string>
 	<string name="git_deleted_phone">видалено на цьому телефоні</string>
@@ -171,12 +166,6 @@
 		<item quantity="other">Злиття виконано: %d коміту не надіслано</item>
 	</plurals>
 	<string name="git_to_commit">До коміту</string>
-	<plurals name="git_conflicts">
-		<item quantity="one">%d конфлікт</item>
-		<item quantity="few">%d конфлікти</item>
-		<item quantity="many">%d конфліктів</item>
-		<item quantity="other">%d конфлікту</item>
-	</plurals>
 	<string name="git_community_new">Новий запис у Community на GitHub</string>
 	<string name="git_community_mine">Мій запис у Community на GitHub</string>
 	<string name="git_community_never_pushed">Ще нічого не надіслано, тож інші нічого не побачать.</string>

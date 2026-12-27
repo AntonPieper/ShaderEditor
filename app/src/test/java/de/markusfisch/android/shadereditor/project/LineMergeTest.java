@@ -98,4 +98,22 @@ public class LineMergeTest {
 		assertNull(LineMerge.merge(bytes(base),
 				bytes("y;\n".repeat(300_000)), bytes(theirs)));
 	}
+
+	// What both wrote alike is outside the marks, and the first says which
+	// lines of the base the sides stand for.
+	@Test
+	public void aClashIsMarkedWithItsPlaceInTheBase() {
+		assertEquals("a\n<<<<<<< 1,2\none\n=======\ntwo\n>>>>>>> n\nend\nz\n",
+				marked("a\nb\nc\nz\n", "a\none\nend\nz\n",
+						"a\ntwo\nend\nz\n"));
+		assertEquals("a\n<<<<<<< 1,1\n=======\nc\n>>>>>>> n\n",
+				marked("a\nb\n", "a\n", "a\nc"));
+		assertEquals("one\nb\ntwo\n",
+				marked("a\nb\nc\n", "one\nb\nc\n", "a\nb\ntwo\n"));
+	}
+
+	private static String marked(String base, String ours, String theirs) {
+		return new String(LineMerge.marked(bytes(base), bytes(ours),
+				bytes(theirs), "n"), StandardCharsets.UTF_8);
+	}
 }

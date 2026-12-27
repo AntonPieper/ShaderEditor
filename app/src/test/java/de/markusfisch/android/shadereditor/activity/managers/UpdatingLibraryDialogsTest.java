@@ -40,12 +40,14 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryCalls;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
 
 // The dialogs as the screen has them; what they compare is given.
 @RunWith(RobolectricTestRunner.class)
@@ -89,6 +91,21 @@ public class UpdatingLibraryDialogsTest {
 				UniformTable.builtins(), () -> true);
 	}
 
+	// The rest is of an update with conflicts.
+	private interface OnApply extends LibraryUpdateSheet.Chosen {
+		@Override
+		default void decide(String file) {
+		}
+
+		@Override
+		default void choose(HalfUpdate.Clash clash, HalfUpdate.Choice choice) {
+		}
+
+		@Override
+		default void abort() {
+		}
+	}
+
 	private AppCompatActivity screen() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
@@ -116,7 +133,7 @@ public class UpdatingLibraryDialogsTest {
 
 	@Test
 	public void aTurnComparesAgainAndKeepsTheChoice() {
-		dialogs.show(compared, "Sunset", (side, keep) -> {
+		dialogs.show(compared, "Sunset", (OnApply) (side, keep) -> {
 		});
 		CompoundButton take = dialog().findViewById(R.id.library_take);
 		assertFalse(take.isChecked());
@@ -128,7 +145,7 @@ public class UpdatingLibraryDialogsTest {
 		// Turned once more before that is done.
 		turn();
 		List<LibraryUpdate.Side> chosen = new ArrayList<>();
-		dialogs.show(compared, "Sunset", (side, keep) -> {
+		dialogs.show(compared, "Sunset", (OnApply) (side, keep) -> {
 			assertFalse(keep);
 			chosen.add(side);
 		});
@@ -166,7 +183,7 @@ public class UpdatingLibraryDialogsTest {
 
 	@Test
 	public void theWarningIsAmberAndTheTickIsNot() {
-		dialogs.show(compared, "Sunset", (side, keep) -> {
+		dialogs.show(compared, "Sunset", (OnApply) (side, keep) -> {
 		});
 		((CompoundButton) dialog().findViewById(R.id.library_take))
 				.setChecked(true);
@@ -191,8 +208,8 @@ public class UpdatingLibraryDialogsTest {
 						take.changed(), take.files(), take.lost(),
 						take.keep(), take.mark(), take.note(), take.needed(),
 						take.older(), calls, take.names(), take.written(),
-						take.old()), compared.put(), compared.was(), null,
-				Set.of(), null, false), "Sunset", (side, keep) -> {
+						take.old(), take.clashes(), take.dropped()), compared.put(), compared.was(), null,
+				Set.of(), null, false, null), "Sunset", (OnApply) (side, keep) -> {
 		});
 		((CompoundButton) dialog().findViewById(R.id.library_take))
 				.setChecked(true);
@@ -213,14 +230,16 @@ public class UpdatingLibraryDialogsTest {
 						take.needed(), List.of(
 								new LibraryAdding.Older("mist", 1, 2)),
 						take.calls(), take.names(), take.written(),
-						take.old()), new LibraryUpdate.Side(take.target(),
+						take.old(),
+						List.of(), Set.of("mine.glsl")), new LibraryUpdate.Side(take.target(),
 						take.from(), null, take.changed(), Map.of(),
 						Set.of(), take.keep(), null, "", List.of(), List.of(),
-						take.calls(), Map.of(), Map.of(), Map.of()),
+						take.calls(), Map.of(), Map.of(), Map.of(),
+						List.of(), Set.of()),
 				"mira/glow@2", "mira/glow@3", Set.of("glow.glsl"),
-				null, false),
+				null, false, null),
 				"Sunset",
-				(side, keep) -> asked.add(side.target() + " " + keep));
+				(OnApply) (side, keep) -> asked.add(side.target() + " " + keep));
 		Dialog sheet = dialog();
 		assertEquals("Update glow", ((TextView) sheet.findViewById(
 				R.id.library_name)).getText().toString());
@@ -230,6 +249,8 @@ public class UpdatingLibraryDialogsTest {
 		assertEquals(View.GONE, sheet.findViewById(R.id.library_sides)
 				.getVisibility());
 		ViewGroup files = sheet.findViewById(R.id.library_files);
+		assertEquals("mine.glsl\nyou changed it since, what you decided goes",
+				((TextView) files.getChildAt(0)).getText().toString());
 		assertEquals("mist stays in version 1. There is a version 2",
 				((TextView) files.getChildAt(files.getChildCount() - 1))
 						.getText().toString());
@@ -251,7 +272,7 @@ public class UpdatingLibraryDialogsTest {
 		LibraryUpdate.Compared known = published("mira/glow@2", Set.of());
 		assertFalse(ticked(new LibraryUpdate.Compared(known.copy(),
 				known.library(), known.manifest(), known.take(), known.put(),
-				known.was(), known.published(), Set.of(), null, false)));
+				known.was(), known.published(), Set.of(), null, false, null)));
 		assertFalse(ticked(published("shadereditor/glow@1", Set.of())));
 		assertTrue(ticked(published("shadereditor/glow@1",
 				Set.of("glow.glsl"))));
@@ -269,12 +290,12 @@ public class UpdatingLibraryDialogsTest {
 			// An answered one leaves none after a turn.
 			dialogs = new UpdatingLibrary.Dialogs(activity, null, updating,
 					"key", true);
-			dialogs.show(found, "Sunset", (side, keep) -> {
+			dialogs.show(found, "Sunset", (OnApply) (side, keep) -> {
 			});
 			dialog().findViewById(R.id.library_keep).performClick();
 			turn();
 			List<Boolean> kept = new ArrayList<>();
-			dialogs.show(found, "Sunset", (side, keep) -> kept.add(keep));
+			dialogs.show(found, "Sunset", (OnApply) (side, keep) -> kept.add(keep));
 			dialog().findViewById(R.id.library_apply).performClick();
 			assertEquals(List.of(set), kept);
 		}
@@ -292,7 +313,8 @@ public class UpdatingLibraryDialogsTest {
 	}
 
 	private boolean ticked(LibraryUpdate.Compared found) {
-		dialogs.show(found, "Sunset", (side, keep) -> {
+		dialogs.ended();
+		dialogs.show(found, "Sunset", (OnApply) (side, keep) -> {
 		});
 		return ((CompoundButton) dialog().findViewById(R.id.library_keep))
 				.isChecked();
@@ -302,7 +324,7 @@ public class UpdatingLibraryDialogsTest {
 		return new LibraryUpdate.Compared(COPY, ProjectPath.of("mira/glow@3"),
 				compared.manifest(), compared.take(), compared.put(), was,
 				was.substring(0, was.indexOf('@')) + "@3", yours, null,
-				!was.startsWith("shadereditor/"));
+				!was.startsWith("shadereditor/"), null);
 	}
 
 	private static int tint(View row) {

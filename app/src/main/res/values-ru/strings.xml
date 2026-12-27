@@ -1268,6 +1268,22 @@
 	<string name="library_news_drag">drag теперь приносит свой проход: достаточно include и dragged(). Ваша строка input по-прежнему работает. Свой проход подключает drag/read.glsl.</string>
 	<string name="library_look_update">Проверить обновление</string>
 	<string name="library_update">Обновить %1$s</string>
+	<string name="library_update_now">Обновить</string>
+	<string name="library_to_update">К обновлению</string>
+	<string name="library_go_on">Продолжить обновление</string>
+	<string name="library_abort">Прервать обновление</string>
+	<string name="library_abort_ask">Прервать обновление?</string>
+	<string name="library_abort_what">%1$s останется версией %2$d. Принятые решения будут потеряны.</string>
+	<string name="library_abort_lost">Ваши решения будут потеряны.</string>
+	<string name="library_abort_not">Оставить</string>
+	<string name="library_waits">Её обновление ожидает</string>
+	<string name="library_keep_deciding">Решать дальше</string>
+	<string name="library_decided_goes">изменён вами позже, принятые решения исчезнут</string>
+	<string name="library_delete_update">Начатое обновление и принятые решения тоже будут удалены.</string>
+	<string name="library_both_changed">Изменено вами и версией %1$d</string>
+	<string name="library_version">Версия %1$d</string>
+	<string name="library_changed_by_you">изменён вами</string>
+	<string name="library_not_in_version">нет в версии %1$d</string>
 	<string name="library_looks">После этого шейдер может выглядеть иначе.</string>
 	<string name="library_up_to_date">%1$s: новее версии нет</string>
 	<string name="library_is_version">%1$s: теперь версия %2$d</string>
@@ -1508,6 +1524,7 @@
 	<string name="said_no_files_to_send">в папке нет файлов для отправки</string>
 	<string name="said_was_closed">%1$s закрыли</string>
 	<string name="said_too_many_files">в ней было бы больше %1$s файлов; перенесите свои файлы из lib/%2$s</string>
+	<string name="said_not_named">%1$s больше не входит в библиотеки этого проекта</string>
 	<string name="said_changed_since">%1$s с тех пор изменён; сравните ещё раз</string>
 	<string name="said_changed_elsewhere">%1$s изменён и в другом месте; откройте файл и выберите, что останется</string>
 	<string name="said_move_by_hand">это хранилище не умеет перемещать файлы: положите шейдер в отдельную папку под именем %1$s</string>
@@ -1528,6 +1545,8 @@
 	<string name="said_holds_too_many">в %1$s больше %2$s файлов; уберите часть</string>
 	<string name="said_not_beside">выбранная папка не рядом с проектом; выберите папку рядом с ним</string>
 	<string name="said_changed_after">%1$s с тех пор изменён</string>
+	<string name="said_later_update">ожидает более позднее обновление %1$s</string>
+	<string name="said_update_damaged">ожидающее обновление повреждено</string>
 	<string name="said_too_large">файл слишком большой</string>
 	<string name="said_pictures_not_followed">картинки папки ещё не учли переименование; попробуйте снова</string>
 	<string name="said_library_not_followed">сведения о файлах библиотеки ещё не учли переименование; попробуйте снова</string>
@@ -1977,4 +1996,15 @@
 	<string name="merge_marks_are_text">Эти метки — часть текста</string>
 	<string name="merge_bring_back">Вернуть конфликты файла</string>
 	<string name="merge_all_files_more">Все файлы…</string>
+	<string name="merge_decide">Решить</string>
+	<string name="merge_open">не решено</string>
+	<string name="merge_decided">выбрано</string>
+	<string name="merge_keep_it">Оставить</string>
+	<string name="merge_delete_it">Удалить</string>
+	<plurals name="merge_conflicts">
+		<item quantity="one">%d конфликт</item>
+		<item quantity="few">%d конфликта</item>
+		<item quantity="many">%d конфликтов</item>
+		<item quantity="other">%d конфликта</item>
+	</plurals>
 </resources>

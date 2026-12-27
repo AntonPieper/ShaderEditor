@@ -24,6 +24,13 @@ public class ProjectRowTest {
 		assertEquals(List.of("a.frag", "x/a.frag", "y/x/a.frag"),
 				names("a.frag", "x/a.frag", "y/x/a.frag"));
 		assertEquals(List.of(), names());
+		// The one of an update that waits is called as the library's.
+		assertEquals(List.of("lib/glow/a.frag", "glow/a.frag", "b.frag"),
+				names("S/lib/glow/a.frag",
+						"S/lib/glow/.shadereditor-update/a.frag",
+						"S/lib/glow/.shadereditor-update/b.frag"));
+		assertEquals(List.of("S/a.frag", "glow/a.frag"), names("S/a.frag",
+				"S/lib/glow/.shadereditor-update/a.frag"));
 	}
 
 	@Test

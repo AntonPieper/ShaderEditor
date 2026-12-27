@@ -8,6 +8,7 @@ import static de.markusfisch.android.shadereditor.project.LibraryUpdate.State.NE
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -151,15 +152,18 @@ public class LibraryBundledUpdateTest {
 	}
 
 	@Test
-	public void aClashGoesToTheNewVersionAndIsSaid() throws Exception {
+	public void aClashIsLeftToTheUser() throws Exception {
 		open();
 		put("dragging.glsl", edit(old("dragging.glsl"),
 				"#include \"drag.glsl\"", "#include \"mine.glsl\""));
 		LibraryUpdate.Side take = compare().take();
-		assertEquals(CHANGES, take.files().get("dragging.glsl"));
-		assertEquals(Set.of("dragging.glsl"), take.lost());
-		LibraryUpdate.apply(files(), take, false);
-		assertEquals(now("dragging.glsl"), copy("dragging.glsl"));
+		assertTrue(take.isOpen());
+		assertEquals("dragging.glsl", take.clashes().get(0).file());
+		assertEquals(Set.of(), take.lost());
+		String mine = copy("dragging.glsl");
+		assertThrows(LibraryAdding.Refused.class, () ->
+				LibraryUpdate.apply(files(), take, false));
+		assertEquals(mine, copy("dragging.glsl"));
 	}
 
 	@Test

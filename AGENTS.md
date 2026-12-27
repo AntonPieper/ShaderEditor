@@ -53,7 +53,7 @@ This document captures how the app is structured today so you can change it conf
   - `ShaderListManager` (ListView + background loader for saved shaders).
   - One `Frame` (`activity/managers/Frame.java:1`), what stands round the code: `BarFrame` where the shaders are files (the bar at the foot, `BarFoot`, which becomes `ShaderSheet`, one page with the list of all shaders, `SheetPage`, beside the shader in a wide window; what it offers is `OpenShader`), `UIManager` in the release (the toolbar, the drawer, the extra keys). Screens and the passes sheet know only `Frame`.
   - `Choosing` (project mode: marks shaders, folders and files in that list; `navigation/Chosen` what is marked, `widget/ChoosingFoot` its six buttons, `FolderActions`, `MovingFiles` and `Deleting` what they do; `docs/project-mode/NAVIGATION.md` 6.3.1).
-  - `Deciding` (project mode: the conflicts of the file in the editor, its bands `ConflictBands` and bar `widget/DecidingBar`; what merges gives it a `FileMerge`, today only Git's `git/OpenMerge` in debug builds).
+  - `Deciding` (project mode: the conflicts of the file in the editor, its bands `ConflictBands` and bar `widget/DecidingBar`; what merges gives it a `FileMerge`: a library's update `UpdateMerge`, whose files are `project/HalfUpdate`'s, in app data (`project/WaitingUpdates`), and in debug builds Git's `git/OpenMerge`).
   - `MainMenuManager` (release only: popup menu with editor actions, navigation to Add Uniform, samples, settings).
   - `NavigationManager` (previews, FAQ link, share intent).
   - `ExtraKeysManager` (the row at the keyboard: words, signs, what the caret's place offers; `TypingTools` its Undo, list and end, `KeysRow` how it shares its width).
