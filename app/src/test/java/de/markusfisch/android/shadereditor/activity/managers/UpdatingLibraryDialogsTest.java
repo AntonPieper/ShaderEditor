@@ -68,7 +68,7 @@ public class UpdatingLibraryDialogsTest {
 		activity = screen();
 		// Nothing answers: a comparison runs until it is cancelled.
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null, null, "%s old");
+				null, null, null, null, "%s old");
 		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key",
 				true);
 		File at = folder.newFolder();
@@ -108,7 +108,7 @@ public class UpdatingLibraryDialogsTest {
 		assertTrue(shown == null || !shown.isShowing());
 		activity = screen();
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null, null, "%s old");
+				null, null, null, null, "%s old");
 		dialogs = UpdatingLibrary.Dialogs.restore(activity, null, updating,
 				state);
 	}
@@ -186,13 +186,14 @@ public class UpdatingLibraryDialogsTest {
 		dialogs.show(new LibraryUpdate.Compared(COPY,
 				ProjectPath.of("mira/glow@3"), compared.manifest(),
 				new LibraryUpdate.Side(take.target(), take.from(), null,
-						take.changed(), take.files(), take.keep(), null,
+						take.changed(), take.files(), Set.of(),
+						take.keep(), null,
 						take.needed(), List.of(
 								new LibraryAdding.Older("mist", 1, 2)),
 						take.calls(), take.names(), take.written(),
 						take.old()), new LibraryUpdate.Side(take.target(),
 						take.from(), null, take.changed(), Map.of(),
-						take.keep(), null, List.of(), List.of(),
+						Set.of(), take.keep(), null, List.of(), List.of(),
 						take.calls(), Map.of(), Map.of(), Map.of()),
 				"mira/glow@2", "mira/glow@3", Set.of()), "Sunset",
 				(side, keep) -> asked.add(side.target() + " " + keep));

@@ -196,14 +196,23 @@ public final class LibraryUpdateSheet {
 		for (Map.Entry<String, LibraryUpdate.State> file :
 				side.files().entrySet()) {
 			// What the user wrote into a copy is told before it goes.
-			boolean yours = compared.yours().contains(file.getKey());
-			row(files, yours ? R.drawable.ic_warning : R.drawable.ic_code,
-					lines(file.getKey(), context.getString(yours
+			// Without a merge, side.lost() is null: any change goes.
+			boolean lost = (side.lost() != null ? side.lost()
+					: compared.yours()).contains(file.getKey()) &&
+					file.getValue() != LibraryUpdate.State.NEW;
+			LibraryUpdate.State state = file.getValue();
+			boolean stays = state == LibraryUpdate.State.KEPT ||
+					state == LibraryUpdate.State.MERGED;
+			row(files, lost ? R.drawable.ic_warning : stays
+							? R.drawable.ic_check : R.drawable.ic_code,
+					lines(file.getKey(), context.getString(lost
 							? R.string.library_file_yours
-							: switch (file.getValue()) {
+							: switch (state) {
 								case CHANGES -> R.string.library_file_changes;
 								case NEW -> R.string.library_file_new;
 								case GOES -> R.string.library_file_goes;
+								case KEPT -> R.string.library_file_kept;
+								case MERGED -> R.string.library_file_merged;
 							})));
 		}
 		if (!side.needed().isEmpty()) {

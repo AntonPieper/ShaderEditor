@@ -20,7 +20,7 @@ val robolectricJars = tasks.register<Sync>("robolectricJars") {
 }
 
 // The asset folders the app lists, see AssetProjectFiles.
-val listedAssets = listOf("examples", "libraries")
+val listedAssets = listOf("examples", "libraries", "library-old")
 
 // Writes <folder>.index for each of them: their files, listed once by the
 // build, as the app cannot list its assets cheaply. One that a variant does

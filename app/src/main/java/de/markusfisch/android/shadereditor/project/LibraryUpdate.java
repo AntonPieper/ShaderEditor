@@ -17,10 +17,13 @@ import java.util.TreeMap;
  * queue, but for {@link Compared#looked}.
  */
 public final class LibraryUpdate {
+	/** KEPT and MERGED: what the user changed stays in the file. */
 	public enum State {
 		CHANGES,
 		NEW,
-		GOES
+		GOES,
+		KEPT,
+		MERGED
 	}
 
 	// In a folder while its files are replaced, hidden: what a kill left has
@@ -40,26 +43,26 @@ public final class LibraryUpdate {
 	 * changed last, or {@link ProjectStore#UNKNOWN}. keep is a free folder
 	 * for the old files, mark what a kill left in target, or null; needed are
 	 * the libraries that come along, names what the manifest has to say of
-	 * them, older those that stay in an older version. calls is null until
-	 * they are looked at.
+	 * them, older those that stay in an older version. lost are the files whose
+	 * changes by the user go. calls is null until they are looked at.
 	 */
 	public record Side(ProjectPath target, ProjectPath from, String refused,
-			long changed, Map<String, State> files, ProjectPath keep, String mark,
-			List<String> needed, List<LibraryAdding.Older> older,
+			long changed, Map<String, State> files, Set<String> lost,
+			ProjectPath keep, String mark, List<String> needed, List<LibraryAdding.Older> older,
 			LibraryCalls.Calls calls, Map<String, String> names,
 			Map<ProjectPath, byte[]> written,
 			Map<ProjectPath, Old> old) {
 		private Side(ProjectPath target, String refused) {
-			this(target, target, refused, ProjectStore.UNKNOWN, Map.of(), target,
-					null, List.of(), List.of(), LibraryCalls.NONE, Map.of(),
+			this(target, target, refused, ProjectStore.UNKNOWN, Map.of(),
+					Set.of(), target, null, List.of(), List.of(), LibraryCalls.NONE, Map.of(),
 					Map.of(), Map.of());
 		}
 
 		private Side looked(OpenProject.FolderTexts folder,
 				ProjectFiles files, Builtins builtins,
 				OpenProject.Wanted wanted) {
-			return new Side(target, from, refused, changed, this.files, keep,
-					mark, needed, older, !changes() ? LibraryCalls.NONE
+			return new Side(target, from, refused, changed, this.files, lost,
+					keep, mark, needed, older, !changes() ? LibraryCalls.NONE
 							: LibraryCalls.of(folder, files, target, old.keySet(), written,
 							builtins, wanted), names, written, old);
 		}
@@ -243,7 +246,8 @@ public final class LibraryUpdate {
 				limit());
 		LibraryAdding.entry(name, whole.keySet());
 		Compared compared = new Compared(copy, library, manifest,
-				take(stored, files, source, manifest, whole, mine, its, old),
+				take(stored, folder, source, manifest, whole, mine, its, null,
+						old),
 				put(stored, source, whole, mine, its, old), null, null,
 				Set.of());
 		if (compared.same()) {
@@ -259,8 +263,8 @@ public final class LibraryUpdate {
 	 */
 	public static Compared comparePublished(ProjectStore stored,
 			OpenProject.FolderTexts folder, ProjectPath copy,
-			LibraryAdding.Source library, long now, String old)
-			throws LibraryAdding.Refused {
+			LibraryAdding.Source library, ProjectStore earlier, long now,
+			String old) throws LibraryAdding.Refused {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
 		String was = published(text(files, manifest), copy.getFileName());
@@ -271,9 +275,18 @@ public final class LibraryUpdate {
 				library.folder(), true, limit());
 		// What an update that is cut off says it was doing.
 		ProjectPath from = ProjectPath.of(library.value());
-		Side take = take(stored, files, library, manifest, whole,
-				new Folder(from, whole, ProjectStore.UNKNOWN),
-				folder(stored, source(files, copy, copy.getFileName()), now), old);
+		Folder mine = folder(stored, source(files, copy, copy.getFileName()),
+				now);
+		// What the app brought before is the base of a merge. An empty copy
+		// takes all.
+		Map<String, byte[]> base = null;
+		if (LibraryAdding.isBundled(was) && !mine.files().isEmpty()) {
+			base = BundledVersions.base(library.name(),
+					LibraryAdding.version(was), whole, earlier);
+		}
+		Side take = take(stored, folder, library, manifest, whole,
+				new Folder(from, whole, ProjectStore.UNKNOWN), mine, base,
+				old);
 		Compared compared = new Compared(copy, from, manifest, take,
 				new Side(copy, null), was, library.value(),
 				LibraryAdding.isBundled(was)
@@ -355,13 +368,20 @@ public final class LibraryUpdate {
 		return new Folder(source.folder(), files, changed);
 	}
 
-	private static Side take(ProjectStore stored, ProjectStore files,
-			LibraryAdding.Source source, ProjectPath manifest,
-			Map<String, byte[]> whole, Folder mine, Folder its, String old) {
+	// mine is the library, its the copy; base: what both come from, or null.
+	private static Side take(ProjectStore stored,
+			OpenProject.FolderTexts folder, LibraryAdding.Source source,
+			ProjectPath manifest, Map<String, byte[]> whole, Folder mine,
+			Folder its, Map<String, byte[]> base, String old) {
 		try {
+			ProjectStore files = folder.files();
 			LibraryAdding.Into into = LibraryAdding.into(files,
 					manifest);
-			Map<ProjectPath, byte[]> written = changes(its, whole);
+			LibraryThreeWay.Plan plan = base != null
+					? LibraryThreeWay.of(source.name(), its.files(), base,
+							whole) : null;
+			Map<ProjectPath, byte[]> written = changes(its,
+					plan != null ? plan.files() : whole);
 			List<String> needed = new ArrayList<>();
 			List<LibraryAdding.Older> older = new ArrayList<>();
 			Map<String, String> names = new LinkedHashMap<>();
@@ -385,7 +405,29 @@ public final class LibraryUpdate {
 					written.put(path, sent(path, file.getValue()));
 				}
 			}
-			return side(stored, its, mine, written, needed, older, names, old);
+			Map<String, State> told = Map.of();
+			Set<String> lost;
+			if (plan != null) {
+				// Deleted by the user and not changed since: it stays so,
+				// unless a file that stays includes it.
+				Map<ProjectPath, byte[]> deleted = new LinkedHashMap<>();
+				for (Map.Entry<String, byte[]> file : whole.entrySet()) {
+					ProjectPath path = below(its.at(), file.getKey());
+					if (!its.files().containsKey(file.getKey()) &&
+							Arrays.equals(base.get(file.getKey()),
+									file.getValue())) {
+						written.remove(path);
+						deleted.put(path, sent(path, file.getValue()));
+					}
+				}
+				LibraryThreeWay.include(folder, written, deleted);
+				told = plan.told();
+				lost = plan.lost();
+			} else {
+				lost = null;
+			}
+			return side(stored, its, mine, written, needed, older, names,
+					told, lost, old);
 		} catch (LibraryAdding.Refused e) {
 			return new Side(its.at(), e.getMessage());
 		}
@@ -415,7 +457,7 @@ public final class LibraryUpdate {
 				}
 			}
 			return side(stored, mine, its, changes(mine, files),
-					List.of(), List.of(), Map.of(), old);
+					List.of(), List.of(), Map.of(), Map.of(), Set.of(), old);
 		} catch (LibraryAdding.Refused e) {
 			return new Side(mine.at(), e.getMessage());
 		}
@@ -424,6 +466,7 @@ public final class LibraryUpdate {
 	private static Side side(ProjectStore stored, Folder target,
 			Folder from, Map<ProjectPath, byte[]> written, List<String> needed,
 			List<LibraryAdding.Older> older, Map<String, String> names,
+			Map<String, State> told, Set<String> lost,
 			String pattern) throws LibraryAdding.Refused {
 		if (!stored.offers(target.at()).create()) {
 			throw new LibraryAdding.Refused("this folder cannot be changed");
@@ -443,6 +486,12 @@ public final class LibraryUpdate {
 						? State.CHANGES : State.NEW);
 			}
 		}
+		if (!told.isEmpty()) {
+			// What stays is named too, in the order of the folder.
+			Map<String, State> all = new TreeMap<>(files);
+			all.putAll(told);
+			files = new LinkedHashMap<>(all);
+		}
 		String parent = target.at().getFolder();
 		List<String> taken = new ArrayList<>();
 		if (stored.list(parent.isEmpty() ? null : ProjectPath.of(parent))
@@ -458,7 +507,7 @@ public final class LibraryUpdate {
 					? String.valueOf(SourceText.decode(content.bytes())) : "";
 		}
 		return new Side(target.at(), from.at(), null, from.changed(), files,
-				beside(target.at(), new Naming(taken).copyOf(
+				lost, beside(target.at(), new Naming(taken).copyOf(
 						target.at().getFileName(), true, pattern)), mark, needed, older, null,
 				names, written, old);
 	}

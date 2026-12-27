@@ -189,7 +189,9 @@ public class UpdatingLibraryTest {
 			waits = () -> done.done(site, down);
 			return () -> asked.add("ended");
 		}, new DirectoryProjectFiles(new File(
-				ExamplesTest.folder().getParentFile(), "libraries")), "%s old");
+				ExamplesTest.folder().getParentFile(), "libraries")),
+				new DirectoryProjectFiles(new File(ExamplesTest.folder()
+						.getParentFile(), "library-old")), "%s old");
 	}
 
 	// Without room, nothing can be written.

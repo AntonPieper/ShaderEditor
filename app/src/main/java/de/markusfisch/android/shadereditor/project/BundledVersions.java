@@ -2,14 +2,16 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * The versions of the libraries the app brings, each with the files it has
  * had, by the first 16 digits of their SHA-256: a file of a copy that is none
  * of them was changed by its user. A change to a file of
- * assets/libraries adds its hash, in a new version where the code changed
- * (BundledVersionsTest asks for it).
+ * assets/libraries is a new version, with its hash here and the old text in
+ * assets/library-old, the base an update merges from (BundledVersionsTest
+ * asks for it).
  */
 public final class BundledVersions {
 	private static final String MIT = "f97454014f68b14a ";
@@ -85,6 +87,43 @@ public final class BundledVersions {
 		String[] versions = SHIPPED.get(name);
 		return versions != null &&
 				String.join(" ", versions).contains(hash(content));
+	}
+
+	/**
+	 * The files of version of the library name, of which current are those
+	 * the app brings now and earlier holds what it brought before, in
+	 * folders name/version; null where that version is not one.
+	 */
+	static Map<String, byte[]> base(String name, int version,
+			Map<String, byte[]> current, ProjectStore earlier) {
+		String[] versions = SHIPPED.get(name);
+		if (versions == null || version < 1 || version > versions.length) {
+			return null;
+		}
+		if (version == versions.length) {
+			return current;
+		}
+		String had = versions[version - 1];
+		Map<String, byte[]> base = new LinkedHashMap<>();
+		for (Map.Entry<String, byte[]> file : current.entrySet()) {
+			if (had.contains(hash(file.getValue()))) {
+				base.put(file.getKey(), file.getValue());
+			}
+		}
+		// Each text is stored once, under the first version that had it.
+		for (int i = 1; i < versions.length; ++i) {
+			ProjectPath folder = ProjectPath.of(name + "/" + i);
+			if (earlier.list(folder) instanceof ProjectStore.Entries entries) {
+				for (ProjectStore.Entry entry : entries.entries()) {
+					if (earlier.read(ProjectPath.of(folder + "/" +
+							entry.name())) instanceof ProjectFiles.Content c &&
+							had.contains(hash(c.bytes()))) {
+						base.put(entry.name(), c.bytes());
+					}
+				}
+			}
+		}
+		return base;
 	}
 
 	// Whether the version the app brings has a file of these bytes.
