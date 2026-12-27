@@ -1,0 +1,16 @@
+# Libraries
+
+- [color](color/) Colours from one number, for gradients and palettes.
+- [digits](digits/) Write numbers on the picture, thin or bold, at any size.
+- [drag](drag/) A value to drag with a finger; it stays where you leave it.
+- [fft](fft/) Take a picture or numbers apart into waves, as for a wide blur.
+- [glow](glow/) Let what is bright shine over its surroundings.
+- [march](march/) Light and shade 3D solids; you write map, how far they are.
+- [noise](noise/) Random numbers and soft noise, for clouds and grain.
+- [pack](pack/) Keep a number in two channels of a picture, far finer than in one.
+- [sdf](sdf/) Draw circles, boxes and other shapes, and join them.
+- [sense](sense/) How the phone lies, attitude(), and where up is, gravity().
+- [spectrum](spectrum/) How loud each tone of a sound is, and when it beats (microphone).
+- [text](text/) Write words from a text file on the picture.
+- [touch](touch/) Up to ten fingers, with their speed, taps and swipes.
+- [was](was/) touch, mouse and pointers as the app once had them, for old shaders.

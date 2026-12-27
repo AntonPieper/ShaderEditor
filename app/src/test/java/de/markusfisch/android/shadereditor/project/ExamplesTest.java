@@ -104,7 +104,7 @@ public class ExamplesTest {
 	/** The libraries the examples have their copies from. */
 	private static File[] libraries() {
 		File[] libraries = new File(folder().getParentFile(), "libraries")
-				.listFiles();
+				.listFiles(File::isDirectory);
 		assertNotNull(libraries);
 		return libraries;
 	}

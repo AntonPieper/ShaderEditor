@@ -122,6 +122,24 @@ public class SearchTagsTest extends DrawerOnScreen {
 	}
 
 	@Test
+	public void anExampleIsFoundByEitherSentence() throws IOException {
+		start();
+		openDrawer();
+		screen.findViewById(R.id.navigation_search).performClick();
+		String rain = "Rain|Wisch die Scheibe frei; Regen läuft an " +
+				"Lichtern vorbei";
+
+		search("Regen");
+		until(rain);
+		// Its tag says glass.
+		search("rain glass");
+		until("Rain|#Glas · " + rain.substring(5));
+		// Only the English sentence says these.
+		search("misted window");
+		until(rain);
+	}
+
+	@Test
 	public void ofAFolderOfAndroidsDialogOnlyTheShadersShownAreRead() {
 		Set<String> shaders = Set.of("Box/Sea");
 		assertTrue(shown("Box/a.frag", "Box", shaders));

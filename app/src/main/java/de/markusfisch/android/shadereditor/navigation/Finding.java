@@ -26,7 +26,8 @@ import de.markusfisch.android.shadereditor.project.Shot;
  * of it the words of a query find: each word by itself, in any order,
  * ignoring case, in the path of a file or folder (its name, and the
  * folders above it), in the tags of a shader ({@link Tags}) and, for an
- * example of Explore, in the sentence its subject's README says of it. A
+ * example of Explore, in the sentence its subject's README says of it, in
+ * the reader's language and in English. A
  * word that starts with # is looked for in the tags only. Nothing is read
  * here but the pictures of the rows shown. Used by one thread at a
  * time.
@@ -145,6 +146,8 @@ public final class Finding {
 	private final Set<String> holders = new HashSet<>();
 	// What the README of a subject says of an entry, by root and path.
 	private final Map<String, String> says = new HashMap<>();
+	// The same in English, searched and never shown.
+	private final Map<String, String> also = new HashMap<>();
 	// What a folder is called other than it is named, by root and path.
 	private final Map<String, String> called = new HashMap<>();
 	// The tags of the files, and by root and path those of each shader:
@@ -316,6 +319,13 @@ public final class Finding {
 	public void say(Root root, Map<String, String> sentences) {
 		for (Map.Entry<String, String> sentence : sentences.entrySet()) {
 			says.put(root.key() + sentence.getKey(), sentence.getValue());
+		}
+	}
+
+	/** Takes what finds entries of root as well, by their paths. */
+	public void also(Root root, Map<String, String> sentences) {
+		for (Map.Entry<String, String> sentence : sentences.entrySet()) {
+			also.put(root.key() + sentence.getKey(), sentence.getValue());
 		}
 	}
 
@@ -608,7 +618,9 @@ public final class Finding {
 				return Math.min(at, 1);
 			} else if (indexOf(path, word, 0) > -1) {
 				return 2;
-			} else if (said != null && indexOf(said, word, 0) > -1) {
+			} else if (said != null && indexOf(said, word, 0) > -1 ||
+					also.containsKey(key) &&
+							indexOf(also.get(key), word, 0) > -1) {
 				return 3;
 			}
 		}
