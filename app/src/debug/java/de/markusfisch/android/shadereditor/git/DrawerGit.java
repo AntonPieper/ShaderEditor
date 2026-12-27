@@ -63,6 +63,7 @@ final class DrawerGit implements GitDrawer {
 	final MergeSheet merge;
 	final Deciding deciding;
 	final PullMessage pull;
+	final InTheWayPage inTheWay;
 	final RepoLines lines;
 	final CommunityEntry community;
 	final DiffPage diff;
@@ -99,6 +100,7 @@ final class DrawerGit implements GitDrawer {
 		merge = new MergeSheet(this);
 		deciding = new Deciding(this);
 		pull = new PullMessage(this);
+		inTheWay = new InTheWayPage(this);
 		lines = new RepoLines(this);
 		community = new CommunityEntry(this);
 		diff = new DiffPage(this);
@@ -216,6 +218,7 @@ final class DrawerGit implements GitDrawer {
 		community.destroy();
 		diff.destroy();
 		commits.destroy();
+		inTheWay.destroy();
 		discarded.dismiss();
 	}
 
@@ -227,6 +230,7 @@ final class DrawerGit implements GitDrawer {
 			commit.show();
 			// The lines over the commits.
 			commits.show();
+			inTheWay.show();
 			diff.show();
 			merge.show();
 			pull.show();

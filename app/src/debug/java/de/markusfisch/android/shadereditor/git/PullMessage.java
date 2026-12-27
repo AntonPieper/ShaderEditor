@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import android.os.Bundle;
+import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.RequiresApi;
 
@@ -362,11 +364,41 @@ final class PullMessage {
 		} else if (problem == Repo.Problem.UNSAVED) {
 			told.setAction(R.string.git_commit_more,
 					v -> git.commit.start(pull.path));
-		} else if (pull.pulled != null && !pull.pulled.changed().isEmpty()) {
-			told.setAction(R.string.git_commit_more,
-					v -> git.commit.start(pull.path));
+		} else if (pulled != null && !pulled.changed().isEmpty()) {
+			inTheWay(told, pull.path, pulled.changed());
+			return;
 		}
 		told.show();
+	}
+
+	// Up to two files are named, more are counted and listed by a tap. So
+	// are names too long for three lines, which is known once laid out.
+	private void inTheWay(Snackbar told, String repository,
+			List<String> changed) {
+		View.OnClickListener list =
+				v -> git.inTheWay.open(repository, changed);
+		if (changed.size() > 2) {
+			told.setAction(R.string.git_show_files, list);
+		} else {
+			told.setAction(R.string.git_commit_more,
+					v -> git.commit.start(repository));
+			TextView text = told.getView().findViewById(
+					com.google.android.material.R.id.snackbar_text);
+			String counted = counted(changed.size());
+			text.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+				if (text.getLineCount() > 3 &&
+						!counted.contentEquals(text.getText())) {
+					v.post(() -> told.setText(counted)
+							.setAction(R.string.git_show_files, list));
+				}
+			});
+		}
+		Message.hold(told);
+	}
+
+	private String counted(int files) {
+		return git.activity.getResources().getQuantityString(
+				R.plurals.git_changed_here_count, files, files);
 	}
 
 	private static boolean offline(Repo.Problem problem) {
@@ -431,10 +463,11 @@ final class PullMessage {
 		if (changed.size() == 1) {
 			return git.activity.getString(R.string.git_changed_here,
 					changed.get(0));
+		} else if (changed.size() == 2) {
+			return git.activity.getString(R.string.git_changed_here_two,
+					changed.get(0), changed.get(1));
 		} else if (!changed.isEmpty()) {
-			return git.activity.getResources().getQuantityString(
-					R.plurals.git_changed_here_more, changed.size() - 1,
-					changed.get(0), changed.size() - 1);
+			return counted(changed.size());
 		}
 		int files = pull.pulled.files();
 		return files == 0

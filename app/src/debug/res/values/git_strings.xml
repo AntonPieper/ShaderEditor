@@ -53,10 +53,13 @@
 		<item quantity="one">Pulled: %d file changed</item>
 		<item quantity="other">Pulled: %d files changed</item>
 	</plurals>
-	<plurals name="git_changed_here_more">
-		<item quantity="one">Not pulled: %1$s and %2$d more are changed here too</item>
-		<item quantity="other">Not pulled: %1$s and %2$d more are changed here too</item>
+	<string name="git_changed_here_two">Not pulled: %1$s and %2$s are changed here too</string>
+	<plurals name="git_changed_here_count">
+		<item quantity="one">Not pulled: %d file is changed here too</item>
+		<item quantity="other">Not pulled: %d files are changed here too</item>
 	</plurals>
+	<string name="git_show_files">Show</string>
+	<string name="git_in_the_way">Changed here too</string>
 	<string name="git_commit_more">Commit…</string>
 	<string name="git_commit">Commit</string>
 	<string name="git_commit_to">%1$s, to %2$s</string>

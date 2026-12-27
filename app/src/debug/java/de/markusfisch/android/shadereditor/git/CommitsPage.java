@@ -278,25 +278,44 @@ final class CommitsPage {
 						: DateUtils.FORMAT_SHOW_YEAR));
 	}
 
-	private View row(@Nullable View row, ViewGroup parent, String title,
-			String below, int color, @Nullable Runnable tapped) {
+	/** A row of a page, which opens something where tapped is not null. */
+	static View row(Activity activity, @Nullable View row, ViewGroup parent,
+			String title, String below, int color,
+			@Nullable Runnable tapped) {
 		if (row == null) {
-			row = LayoutInflater.from(git.activity).inflate(
+			row = LayoutInflater.from(activity).inflate(
 					R.layout.row_git_commit, parent, false);
 		}
 		((TextView) row.findViewById(R.id.git_row_title)).setText(title);
 		TextView second = row.findViewById(R.id.git_row_below);
 		second.setText(below);
-		second.setTextColor(git.activity.getColor(color));
+		second.setTextColor(activity.getColor(color));
 		row.findViewById(R.id.git_chevron).setVisibility(tapped != null
 				? View.VISIBLE : View.GONE);
-		row.setContentDescription(title + ", " + below);
+		row.setContentDescription(below.isEmpty()
+				? title
+				: title + ", " + below);
 		row.setOnClickListener(tapped != null ? v -> tapped.run() : null);
 		row.setClickable(tapped != null);
 		return row;
 	}
 
-	private abstract static class Rows extends BaseAdapter {
+	static String name(Changes.Change change) {
+		return change.from() != null
+				? change.from() + " → " + change.path()
+				: change.path();
+	}
+
+	static int state(Changes.Change change) {
+		return switch (change.kind()) {
+			case CHANGED -> R.string.git_changed;
+			case NEW -> R.string.git_new;
+			case DELETED -> R.string.git_deleted;
+			case RENAMED -> R.string.git_renamed;
+		};
+	}
+
+	abstract static class Rows extends BaseAdapter {
 		@Override
 		public Object getItem(int position) {
 			return position;
@@ -324,7 +343,7 @@ final class CommitsPage {
 		@Override
 		public View getView(int position, View row, ViewGroup parent) {
 			if (position >= of.entries.size()) {
-				return row(row, parent, git.activity.getString(
+				return row(git.activity, row, parent, git.activity.getString(
 						R.string.git_older_missing), "",
 						R.color.se_on_surface_dim, null);
 			}
@@ -332,7 +351,7 @@ final class CommitsPage {
 				more(of);
 			}
 			History.Entry entry = of.entries.get(position);
-			return row(row, parent, entry.title(), by(entry),
+			return row(git.activity, row, parent, entry.title(), by(entry),
 					R.color.se_on_surface_dim, () -> openCommit(of, entry));
 		}
 	}
@@ -352,16 +371,8 @@ final class CommitsPage {
 		@Override
 		public View getView(int position, View row, ViewGroup parent) {
 			Changes.Change change = of.files.files().get(position);
-			String name = change.from() != null
-					? change.from() + " → " + change.path()
-					: change.path();
-			return row(row, parent, name, git.activity.getString(
-					switch (change.kind()) {
-						case CHANGED -> R.string.git_changed;
-						case NEW -> R.string.git_new;
-						case DELETED -> R.string.git_deleted;
-						case RENAMED -> R.string.git_renamed;
-					}), R.color.se_shared,
+			return row(git.activity, row, parent, name(change),
+					git.activity.getString(state(change)), R.color.se_shared,
 					() -> git.diff.open(of.repository, change,
 							of.open.id()));
 		}

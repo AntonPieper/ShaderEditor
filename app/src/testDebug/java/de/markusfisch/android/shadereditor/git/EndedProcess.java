@@ -15,7 +15,7 @@ final class EndedProcess {
 		for (Class<?> type : new Class<?>[]{DrawerGit.class,
 				CloneScreen.class, AccessScreen.class, PullMessage.class,
 				PublishScreen.class, MergeSheet.class,
-				CommitSheet.class}) {
+				CommitSheet.class, InTheWayPage.class}) {
 			for (Field field : type.getDeclaredFields()) {
 				if (!Modifier.isStatic(field.getModifiers())) {
 					continue;
