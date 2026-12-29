@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -157,7 +158,15 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private int given;
 	// A build quicker than this is not said to be one.
 	static final long BUILDING_MS = 300;
+	// Once said, it stands long enough to be read; and a picture that drew
+	// tells its rate within RATE_MS, until then there is nothing to say.
+	static final long SAID_MS = 600;
+	static final long RATE_MS = 1000;
 	private final Runnable sayBuilding = this::sayBuilding;
+	private final Runnable ended = this::endBuild;
+	private long saidAt;
+	// It drew, and the word still stands.
+	private boolean ending;
 	private boolean building;
 	// A shader tapped is still read, so the engine has nothing of it yet;
 	// whether it was said meanwhile, and whether sayBuilding is posted.
@@ -522,8 +531,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 	// Counts from the newest request; once said, it stays until it ends.
 	private void awaitBuild() {
+		boolean drew = ending;
+		ending = false;
+		mainHandler.removeCallbacks(ended);
 		mainHandler.removeCallbacks(sayBuilding);
-		if (!building || opened.untold) {
+		if (!building || opened.untold || drew && opening) {
 			sayPosted = true;
 			mainHandler.postDelayed(sayBuilding, BUILDING_MS);
 		}
@@ -532,6 +544,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private void sayBuilding() {
 		sayPosted = false;
 		if (resumed && (opening || showsPicture() && !engineIdle())) {
+			if (!building) {
+				saidAt = SystemClock.uptimeMillis();
+			}
 			building = true;
 			listener.onBuilding(true, opening ? !saidOpening : opened.untold);
 			saidOpening |= opening;
@@ -539,7 +554,27 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		}
 	}
 
+	private void awaitRate() {
+		ending = true;
+		mainHandler.removeCallbacks(ended);
+		mainHandler.postDelayed(ended, Math.max(RATE_MS, unread()));
+	}
+
+	private void rateTold() {
+		if (ending) {
+			mainHandler.removeCallbacks(ended);
+			mainHandler.postDelayed(ended, unread());
+		}
+	}
+
+	// How long the word has yet to stand.
+	private long unread() {
+		return Math.max(0, saidAt + SAID_MS - SystemClock.uptimeMillis());
+	}
+
 	private void endBuild() {
+		ending = false;
+		mainHandler.removeCallbacks(ended);
 		sayPosted = false;
 		mainHandler.removeCallbacks(sayBuilding);
 		if (building) {
@@ -874,6 +909,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				rate = fps;
 				tellRate(fps > 0 ? fps + " fps" : null);
 				listener.onFramesPerSecond(fps);
+				// After the listener's own post of the rate.
+				mainHandler.post(ShaderViewManager.this::rateTold);
 				DrawingListener told = drawing;
 				if (told != null) {
 					told.onDrawing(fps > 0);
@@ -886,6 +923,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				tellRate(shaderView.getContext().getString(
 						R.string.passes_on_change));
 				listener.onDrawnOnChange();
+				mainHandler.post(ShaderViewManager.this::rateTold);
 				DrawingListener told = drawing;
 				if (told != null) {
 					told.onDrawing(true);
@@ -952,7 +990,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 						// Not of the one being read.
 						if (!opening) {
 							opened.untold = false;
-							endBuild();
+							if (drew && building) {
+								awaitRate();
+							} else {
+								endBuild();
+							}
 						}
 						listener.onShaderSettled(drew);
 					}

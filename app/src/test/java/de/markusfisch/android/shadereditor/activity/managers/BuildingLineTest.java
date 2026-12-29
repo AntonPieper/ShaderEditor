@@ -97,7 +97,7 @@ public class BuildingLineTest {
 		rate("57 fps");
 		assertLine(building());
 		assertEquals(1, announced());
-		settled(true);
+		drawn(57);
 		assertLine("57 fps");
 		assertEquals(0, announced());
 	}
@@ -112,7 +112,7 @@ public class BuildingLineTest {
 		assertEquals(1, announced());
 		settled(first, true);
 		assertLine(building());
-		settled(true);
+		drawn(58);
 		assertLine("58 fps");
 	}
 
@@ -135,7 +135,7 @@ public class BuildingLineTest {
 		after(300);
 		assertLine(building());
 		assertEquals(0, announced());
-		settled(true);
+		drawn(58);
 		assertLine("58 fps");
 	}
 
@@ -149,7 +149,7 @@ public class BuildingLineTest {
 		frame.setPicture(false, 1, true);
 		after(300);
 		assertLine(building());
-		settled(true);
+		drawn(0);
 		assertLine(paused);
 	}
 
@@ -165,7 +165,7 @@ public class BuildingLineTest {
 		assertLine(building());
 		// It was opened before the turn, and said then.
 		assertEquals(0, announced());
-		settled(true);
+		drawn(58);
 		assertNotEquals(building(), line());
 	}
 
@@ -183,7 +183,7 @@ public class BuildingLineTest {
 		after(300);
 		assertLine(building());
 		assertEquals(0, announced());
-		settled(true);
+		drawn(58);
 		assertNotEquals(building(), line());
 	}
 
@@ -246,7 +246,7 @@ public class BuildingLineTest {
 		after(300);
 		assertLine(building());
 		assertEquals(0, announced());
-		settled(true);
+		drawn(58);
 		assertLine("58 fps");
 	}
 
@@ -278,6 +278,49 @@ public class BuildingLineTest {
 		ProjectFileManager files = ReflectionHelpers.getField(
 				ReflectionHelpers.getField(screen.get(), "screen"), "files");
 		files.open(files.key(), ProjectPath.parse(name).value(), false);
+	}
+
+	// A build just over the delay must not flash the word, and the rate that
+	// follows it comes a moment after the first frame.
+	@Test
+	public void theWordStaysToBeReadUntilTheNewRateIsThere() {
+		open("two.frag");
+		afterTap(300);
+		assertLine(building());
+		after(100);
+		settled(true);
+		assertLine(building());
+		engineRate(31);
+		assertLine(building());
+		after(450);
+		assertLine(building());
+		after(100);
+		assertLine("31 fps");
+	}
+
+	@Test
+	public void theWordWaitsForARateNotForever() {
+		open("two.frag");
+		after(5000);
+		settled(true);
+		after(900);
+		assertLine(building());
+		after(200);
+		assertNotEquals(building(), line());
+	}
+
+	// The first frame, the rate after it, and the word's time is up.
+	private void drawn(int fps) {
+		settled(true);
+		engineRate(fps);
+		after(700);
+	}
+
+	private void engineRate(int fps) {
+		ShaderEngine.Listener listener = ReflectionHelpers.getField(engine(),
+				"listener");
+		listener.onFramesPerSecond(fps);
+		round();
 	}
 
 	private String building() {
