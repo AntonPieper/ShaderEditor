@@ -13,8 +13,9 @@ import de.markusfisch.android.shadereditor.R;
 
 /**
  * The line under the name, one thing at a time: a message, that what is
- * typed cannot be saved, what keeps the shader from running, the rate, and only without any of these what is said
- * of the file itself.
+ * typed cannot be saved, that the newest build is still being made, what
+ * keeps the shader from running, the rate, and only without any of these
+ * what is said of the file itself.
  */
 final class BarLine {
 	private final ShaderSheet sheet;
@@ -31,6 +32,7 @@ final class BarLine {
 	private boolean stuck;
 	private boolean fails;
 	private boolean paused;
+	private boolean building;
 
 	/** view tells the time and the colours. */
 	BarLine(@NonNull ShaderSheet sheet, @NonNull View view) {
@@ -55,6 +57,10 @@ final class BarLine {
 		show();
 	}
 
+	boolean isUnseen() {
+		return unseen;
+	}
+
 	/** Whether a picture runs. */
 	boolean hasRate() {
 		return rate != null;
@@ -63,6 +69,11 @@ final class BarLine {
 	void setState(boolean fails, boolean paused) {
 		this.fails = fails;
 		this.paused = paused;
+		show();
+	}
+
+	void setBuilding(boolean building) {
+		this.building = building;
 		show();
 	}
 
@@ -76,14 +87,17 @@ final class BarLine {
 
 	private void show() {
 		boolean says = SystemClock.uptimeMillis() < noticeUntil;
+		// Of a picture nobody sees, nothing is claimed.
+		boolean builds = building && !unseen && !says && !stuck;
 		CharSequence line = says ? notice
 				: stuck ? view.getContext().getText(R.string.unsaved_changes)
+				: builds ? view.getContext().getText(R.string.tuning_building)
 				: fails ? view.getContext().getText(R.string.bar_fails)
 				: paused ? view.getContext().getText(R.string.passes_paused)
 				: rate != null && !unseen ? rate : own;
-		sheet.setLine(line, (fails || stuck) && !says
+		sheet.setLine(line, (fails || stuck) && !says && !builds
 				? ContextCompat.getColor(view.getContext(), R.color.se_warning)
 				: MaterialColors.getColor(view, com.google.android.material
-						.R.attr.colorOnSurfaceVariant), line == rate);
+						.R.attr.colorOnSurfaceVariant), line == rate || builds);
 	}
 }

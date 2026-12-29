@@ -31,6 +31,13 @@ public interface Frame extends PassesSheet.Line {
 	/** Set the frame rate, null for none; any thread. */
 	void setFrameRate(@Nullable String frameRate);
 
+	/**
+	 * Say in place of the rate that the newest build is still being made;
+	 * opened, to a screen reader too.
+	 */
+	default void setBuilding(boolean building, boolean opened) {
+	}
+
 	/** Say text for a while where the line of what is open stands. */
 	void showNotice(@NonNull CharSequence text, long millis);
 

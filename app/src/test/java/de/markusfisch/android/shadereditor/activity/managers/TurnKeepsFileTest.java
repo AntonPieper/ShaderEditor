@@ -534,6 +534,7 @@ public class TurnKeepsFileTest {
 		ui.setFrameRate("60 fps");
 		work();
 		TextView line = screen.get().findViewById(R.id.bar_line);
+		Screens.built(screen);
 		assertEquals("60 fps", String.valueOf(line.getText()));
 		open("a.md");
 		ui.setFrameRate("60 fps");
@@ -542,6 +543,7 @@ public class TurnKeepsFileTest {
 		open("main.frag");
 		ui.setFrameRate("60 fps");
 		work();
+		Screens.built(screen);
 		assertEquals("60 fps", String.valueOf(line.getText()));
 	}
 

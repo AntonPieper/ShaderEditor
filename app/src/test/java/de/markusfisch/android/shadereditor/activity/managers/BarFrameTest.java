@@ -370,6 +370,7 @@ public class BarFrameTest {
 		fails(Severity.ERROR, 3);
 		assertEquals(screen.get().getString(R.string.go_to_line_row, 3),
 				state());
+		Screens.built(screen);
 		assertEquals(text(R.string.bar_fails), name(R.id.bar_line));
 		view(R.id.bar_state).performClick();
 		settle();
@@ -392,6 +393,7 @@ public class BarFrameTest {
 		fails(Severity.ERROR, 3);
 		settle();
 		assertTrue(sheet().isOpen());
+		Screens.built(screen);
 		assertEquals(text(R.string.bar_fails), name(R.id.sheet_line));
 		close();
 		assertTrue(view(R.id.bar_state).isShown());
@@ -622,6 +624,7 @@ public class BarFrameTest {
 		assertEquals(text(R.string.unsaved_changes), name(R.id.bar_line));
 		frame.showOpen("plain.frag", null, List.of(), false);
 		settle();
+		Screens.built(screen);
 		assertEquals("60 fps", name(R.id.bar_line));
 	}
 
@@ -974,6 +977,7 @@ public class BarFrameTest {
 				"Wrong", ProjectPath.of("notes.md"), 1)));
 		settle();
 		assertEquals(text(R.string.markdown_show_rendered), state());
+		Screens.built(screen);
 		assertEquals(text(R.string.bar_fails), name(R.id.bar_line));
 		openSheet();
 		assertTrue(acts().contains(screen.get().getResources()
