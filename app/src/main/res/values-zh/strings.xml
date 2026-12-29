@@ -1160,10 +1160,10 @@
 	<string name="library_abort_what">%1$s 仍为版本 %2$d。你已做的选择会丢失。</string>
 	<string name="library_abort_lost">你所做的选择将会丢失。</string>
 	<string name="library_abort_not">保留</string>
-	<string name="library_waits">它的一个更新在等待</string>
+	<string name="library_waits">它有一个更新或合并在等待</string>
 	<string name="library_keep_deciding">继续选择</string>
 	<string name="library_decided_goes">你之后又改过它，已做的选择会移除</string>
-	<string name="library_delete_update">已开始的更新和你做的选择也会一并删除。</string>
+	<string name="library_delete_update">已开始的更新或合并和你做的选择也会一并删除。</string>
 	<string name="library_both_changed">你和版本 %1$d 都改过</string>
 	<string name="library_version">版本 %1$d</string>
 	<string name="library_changed_by_you">你改过</string>

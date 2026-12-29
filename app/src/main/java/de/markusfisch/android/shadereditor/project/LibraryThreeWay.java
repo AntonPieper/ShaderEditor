@@ -75,7 +75,7 @@ final class LibraryThreeWay {
 			byte[] comes = theirs.get(file);
 			boolean own = half.isOwn();
 			if (own && (is == null || comes == null) &&
-					hasTwin(file, is == null ? mine : theirs)) {
+					isInTheWay(file, is == null ? mine : theirs)) {
 				// Not every storage has room for both, and none may go.
 				throw new LibraryAdding.Refused(Said.of(
 						Said.Kind.NAME_TAKEN_ALIKE, file));
@@ -165,6 +165,34 @@ final class LibraryThreeWay {
 	/** What a mark says of a file: the same whatever its line ends are. */
 	static String hash(String file, byte[] content) {
 		return BundledVersions.hash(file, LineMerge.plain(content));
+	}
+
+	// Whether one of files has a folder that file has in other case, or is
+	// one of its folders, or the other way round: one cannot be beside it.
+	private static boolean isInTheWay(String file, Map<String, byte[]> files) {
+		String path = file + "/";
+		for (String one : files.keySet()) {
+			String other = one + "/";
+			int same = 0;
+			while (same < path.length() && same < other.length() &&
+					path.charAt(same) == other.charAt(same)) {
+				++same;
+			}
+			if (same == path.length() || same == other.length()) {
+				if (!one.equals(file)) {
+					return true;
+				}
+				continue;
+			}
+			// The first name that is another.
+			int from = path.lastIndexOf('/', same - 1) + 1;
+			if (path.substring(from, path.indexOf('/', same))
+					.equalsIgnoreCase(other.substring(from,
+							other.indexOf('/', same)))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether the name of one of files is file but for its case.

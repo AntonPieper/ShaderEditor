@@ -440,6 +440,13 @@ public final class LibraryUpdate {
 			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_BESIDE));
 		}
 		String mark = marked(stored, copy);
+		if (mark != null && (mark.startsWith(".") || mark.startsWith("\n")) &&
+				!mark.endsWith("\n" + END)) {
+			// Of a merge or its Undo, and cut off itself: it is written before
+			// any file.
+			unmark(stored, copy);
+			mark = null;
+		}
 		if (mark != null && mark.contains("\n" + HalfUpdate.COPY + " ")) {
 			// Cut off, of one that had nothing to decide.
 			return merging(stored, folder, copy, library, now, old);
@@ -456,8 +463,8 @@ public final class LibraryUpdate {
 				take(stored, folder, source, manifest, whole, mine, its, 0,
 						null, Map.of(), null, old, false, null),
 				put(stored, source, whole, mine, its, old), null, null,
-				Set.of(), null, false, null, mark == null &&
-				marked(stored, library) == null && add(whole, its.files()) &&
+				Set.of(), null, false, null,
+				(mark == null || mark.isEmpty()) && marked(stored, library) == null && add(whole, its.files()) &&
 				add(its.files(), whole) &&
 				!HalfUpdate.isMerged(stored, copy, whole)
 						? offered(stored, folder, copy, library, now, old)
@@ -611,7 +618,7 @@ public final class LibraryUpdate {
 				half.source.value().equals(library.value());
 		half = goes || half != null && base != null && base == half.base
 				? half : base == null ? null
-				: new HalfUpdate(copy, of, library, base);
+				: new HalfUpdate(copy, of, library, base, whole);
 		int version = LibraryAdding.version(of);
 		// No version of a published library has the hashes of the app's.
 		Side take = take(stored, folder, library, manifest, whole,

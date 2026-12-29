@@ -1278,10 +1278,10 @@
 	<string name="library_abort_what">%1$s останется версией %2$d. Принятые решения будут потеряны.</string>
 	<string name="library_abort_lost">Ваши решения будут потеряны.</string>
 	<string name="library_abort_not">Оставить</string>
-	<string name="library_waits">Её обновление ожидает</string>
+	<string name="library_waits">Её обновление или объединение ожидает</string>
 	<string name="library_keep_deciding">Решать дальше</string>
 	<string name="library_decided_goes">изменён вами позже, принятые решения исчезнут</string>
-	<string name="library_delete_update">Начатое обновление и принятые решения тоже будут удалены.</string>
+	<string name="library_delete_update">Начатое обновление или объединение и принятые решения тоже будут удалены.</string>
 	<string name="library_both_changed">Изменено вами и версией %1$d</string>
 	<string name="library_version">Версия %1$d</string>
 	<string name="library_changed_by_you">изменён вами</string>

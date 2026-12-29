@@ -100,12 +100,15 @@ public final class HalfUpdate {
 	private Map<String, byte[]> theirs;
 	private boolean begun;
 
+	// theirs: the files of source as they were looked at, as one's own may
+	// change until this is written; null: they are read once needed.
 	HalfUpdate(ProjectPath copy, String was, LibraryAdding.Source source,
-			Map<String, byte[]> base) {
+			Map<String, byte[]> base, Map<String, byte[]> theirs) {
 		this.copy = copy;
 		this.was = was;
 		this.source = source;
 		this.base = base;
+		this.theirs = theirs;
 	}
 
 	/** Whether an update of the library in the folder copy waits. */
@@ -205,7 +208,7 @@ public final class HalfUpdate {
 				// One of one's own lies where it was: its paths lead from there.
 				new LibraryAdding.Source(all, ProjectPath.of(says.length > 3
 						? says[3] : "new/" + says[2]), says[2], says[1],
-						says.length > 3, Set.of()), base);
+						says.length > 3, Set.of()), base, null);
 		half.begun = true;
 		byte[] choices = ask(files, copy, updates ->
 				updates.read(copy, WaitingUpdates.CHOICES));
@@ -709,6 +712,12 @@ public final class HalfUpdate {
 			}
 		} catch (IOException e) {
 			throw new LibraryAdding.Refused(StoreProblem.said(e));
+		}
+		try {
+			// A folder of one's own may hold what no ZIP is read with.
+			ZipProjectFiles.of(out.toByteArray(), LIMITS);
+		} catch (ZipProjectFiles.Unusable e) {
+			throw new LibraryAdding.Refused(e.said());
 		}
 		return out.toByteArray();
 	}

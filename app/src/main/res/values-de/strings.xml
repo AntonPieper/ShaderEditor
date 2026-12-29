@@ -1212,10 +1212,10 @@
 	<string name="library_abort_what">%1$s bleibt Version %2$d. Was du entschieden hast, geht verloren.</string>
 	<string name="library_abort_lost">Was du entschieden hast, geht verloren.</string>
 	<string name="library_abort_not">So lassen</string>
-	<string name="library_waits">Ein Update davon wartet</string>
+	<string name="library_waits">Ein Update oder Zusammenführen davon wartet</string>
 	<string name="library_keep_deciding">Weiter entscheiden</string>
 	<string name="library_decided_goes">von dir seitdem geändert, deine Entscheidung fällt weg</string>
-	<string name="library_delete_update">Das begonnene Update fällt mit weg, auch was du entschieden hast.</string>
+	<string name="library_delete_update">Das begonnene Update oder Zusammenführen fällt mit weg, auch was du entschieden hast.</string>
 	<string name="library_both_changed">Von dir und von Version %1$d geändert</string>
 	<string name="library_version">Version %1$d</string>
 	<string name="library_changed_by_you">von dir geändert</string>

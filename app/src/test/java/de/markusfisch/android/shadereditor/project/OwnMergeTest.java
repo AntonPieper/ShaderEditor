@@ -442,6 +442,99 @@ public class OwnMergeTest {
 		assertNull(sheet.put().refused());
 	}
 
+	// Else all would be decided first, and refused then.
+	@Test
+	public void aFolderInTheWayIsToldBeforeAnythingIsDecided()
+			throws Exception {
+		for (String[] two : new String[][]{{"shapes", "shapes/box.glsl"},
+				{"shapes/box.glsl", "shapes"},
+				{"Shapes/a.glsl", "shapes/b.glsl"}}) {
+			open();
+			write(COPY + "/" + two[0], "mine\n");
+			write("glow/" + two[1], "its\n");
+			assertEquals(two[0], Said.Kind.NAME_TAKEN_ALIKE,
+					sheet().merge().take().refused().kind());
+			delete(new File(root, COPY + "/" + two[0].split("/")[0]));
+			delete(new File(root, "glow/" + two[1].split("/")[0]));
+		}
+		write(COPY + "/shapes/a.glsl", "mine\n");
+		write("glow/shapes/ab.glsl", "its\n");
+		write("glow/shapes.glsl", "its\n");
+		assertNull(merge().take().refused());
+	}
+
+	private static void delete(File file) {
+		File[] files = file.listFiles();
+		for (File one : files != null ? files : new File[0]) {
+			delete(one);
+		}
+		assertTrue(file.delete());
+	}
+
+	@Test
+	public void whatCouldNotBeReadAgainIsNotBegun() throws Exception {
+		Map<String, String> before = read(COPY.toString());
+		assertTrue(new File(root, "glow").renameTo(
+				new File(root, "shadereditor-update")));
+		write("Sunset/shader-project.json", "{\"libraries\": " +
+				"{\"glow\": \"../shadereditor-update\"}}\n");
+		LibraryUpdate.Compared merge = merge();
+		assertThrows(LibraryAdding.Refused.class, () -> begin(merge));
+		assertFalse(HalfUpdate.waits(files(), COPY));
+		assertEquals(before, read(COPY.toString()));
+	}
+
+	@Test
+	public void whatTheLibraryBecomesBeforeItBeginsIsAskedForNext()
+			throws Exception {
+		LibraryUpdate.Compared merge = merge();
+		write("glow/glow.glsl", "top\nits\nsame\nnew\nend\nlate\n");
+		begin(merge);
+		decide("$1$2");
+		apply();
+		assertEquals("as it was shown", END, read(COPY.toString()));
+		assertEquals(Set.of("glow.glsl"), open(merge()));
+		assertTrue(draftOf(merge(), "glow.glsl").contains("\nlate\n"));
+	}
+
+	private static String draftOf(LibraryUpdate.Compared merge,
+			String file) {
+		for (HalfUpdate.Clash clash : merge.take().clashes()) {
+			if (clash.file().equals(file)) {
+				return string(clash.merged());
+			}
+		}
+		return "";
+	}
+
+	// Not every storage writes a file as a whole.
+	@Test
+	public void aMarkCutOffItselfHidesNoMerge() throws Exception {
+		alike = true;
+		begun();
+		LibraryUpdate.Compared merge = merge();
+		String note = merge.take().note();
+		Map<String, String> before = read(COPY.toString());
+		for (int length = 0; length < note.length(); ++length) {
+			write(COPY + "/.updating", note.substring(0, length));
+			LibraryUpdate.Compared again = merge();
+			assertNotNull("at " + length, again);
+			assertEquals("at " + length, Set.of(), open(again));
+		}
+		apply();
+		Map<String, String> end = read(COPY.toString());
+		assertFalse(before.equals(end));
+		// Of an Undo: nothing was put back yet.
+		String undo = note.substring(note.indexOf('\n'));
+		for (int length = 1; length < undo.length(); ++length) {
+			write(COPY + "/.updating", undo.substring(0, length));
+			LibraryUpdate.Compared sheet = sheet();
+			assertFalse("at " + length, sheet.cut());
+			assertNull("at " + length, sheet.merge());
+			assertFalse("at " + length, sheet.merges());
+		}
+	}
+
 	@Test
 	public void ofManyFilesEachIsAskedForOnce() throws Exception {
 		for (int i = 0; i < 150; ++i) {

@@ -12,6 +12,7 @@ import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -270,7 +271,7 @@ public class UpdateMergeTest {
 		Screens.until("the offer", () -> browser.listing() != null &&
 				browser.listing().intro() != null &&
 				browser.listing().intro().text().equals(
-						"An update of it waits"));
+						"An update or merge of it waits"));
 		assertTrue(browser.listing().intro().waits());
 		compare();
 		Screens.until("the question", () ->
@@ -321,7 +322,7 @@ public class UpdateMergeTest {
 		Screens.until("it is known what goes", () -> asks.getButton(
 				DialogInterface.BUTTON_POSITIVE).isEnabled());
 		assertTrue(asks.<TextView>findViewById(android.R.id.message).getText()
-				.toString().contains("The update you began goes too"));
+				.toString().contains("What you began to update or merge goes too"));
 		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		until("both are gone", store ->
 				!new File(folder, "Sun/lib/noise").exists() &&
@@ -672,6 +673,32 @@ public class UpdateMergeTest {
 				return false;
 			}
 		});
+	}
+
+	@Test
+	public void aTurnKeepsTheThirdChoiceAndTheOldFilesAreKept()
+			throws IOException {
+		ownLibrary();
+		button(R.id.library_both).performClick();
+		untilSheet("Decide");
+		Dialog before = ShadowDialog.getLatestDialog();
+		screen.recreate();
+		Screens.until("another sheet", () -> ShadowDialog.getLatestDialog() !=
+				before && button(R.id.library_both) != null);
+		untilSheet("Decide");
+		assertTrue(((CompoundButton) button(R.id.library_both)).isChecked());
+		button(R.id.library_apply).performClick();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		press(R.id.merge_bar_theirs);
+		press(R.id.merge_bar_next);
+		untilSheet("Merge");
+		assertTrue(((CompoundButton) button(R.id.library_keep)).isChecked());
+		button(R.id.library_apply).performClick();
+		until("it is over", store -> !waits(store));
+		assertEquals("float a;\nfloat its;\nfloat z;\n", read(FILE));
+		assertEquals("float a;\nfloat mine;\nfloat z;\n",
+				read("Sun/lib/noise old/noise.glsl"));
 	}
 
 	@Test
