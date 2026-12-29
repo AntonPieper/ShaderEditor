@@ -436,6 +436,7 @@ public final class SaidWords {
 			case NOT_AN_IMAGE -> R.string.said_not_an_image;
 			case TOO_MANY_PIXELS -> R.string.said_too_many_pixels;
 			case DECODE_FAILED -> R.string.said_decode_failed;
+			case TOO_LARGE_TO_RUN -> R.string.said_too_large_to_run;
 			case INITIAL_UNUSED -> R.string.said_initial_unused;
 			case ENTRY_MISSING -> R.string.said_entry_missing;
 			case INCLUDED_FROM -> R.string.said_included_from;

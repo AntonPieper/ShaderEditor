@@ -51,7 +51,8 @@ public record Preparation(
 		roles = Collections.unmodifiableMap(new LinkedHashMap<>(roles));
 	}
 
-	public static final String NO_MEMORY = "too large to run on this device";
+	public static final String NO_MEMORY =
+			Said.of(Said.Kind.TOO_LARGE_TO_RUN).english();
 
 	/** A preparation of no files at all, as for a shader of the database. */
 	public Preparation(RenderPlan plan, List<ProjectDiagnostic> diagnostics,

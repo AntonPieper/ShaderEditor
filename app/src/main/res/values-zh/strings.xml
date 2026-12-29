@@ -1630,6 +1630,7 @@
 	<string name="said_not_an_image">无法解码 %1$s，它不是 PNG 或 JPEG 图片</string>
 	<string name="said_too_many_pixels">%1$s 有 %2$s 像素，超过上限 %3$s</string>
 	<string name="said_decode_failed">无法解码 %1$s</string>
+	<string name="said_too_large_to_run">太大，无法在此设备上运行</string>
 	<string name="said_initial_unused">initial 没有效果，因为没有任何内容读取 %1$s 的上一帧；请用 frame=previous 读取，或移除 initial</string>
 	<string name="said_entry_missing">%2$s 中的入口 %1$s 不存在</string>
 	<string name="said_included_from">%1$s（从 %2$s 引入）</string>

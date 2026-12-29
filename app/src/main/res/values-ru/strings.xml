@@ -1760,6 +1760,7 @@
 	<string name="said_not_an_image">Не удаётся декодировать %1$s: это не PNG и не JPEG</string>
 	<string name="said_too_many_pixels">Пикселей в %1$s: %2$s, это больше предела %3$s</string>
 	<string name="said_decode_failed">Не удаётся декодировать %1$s</string>
+	<string name="said_too_large_to_run">слишком велико для запуска на этом устройстве</string>
 	<string name="said_initial_unused">initial ничего не даёт, потому что никто не читает предыдущий кадр %1$s; читайте его с frame=previous или уберите initial</string>
 	<string name="said_entry_missing">Точка входа %1$s в %2$s не существует</string>
 	<string name="said_included_from">%1$s (подключено из %2$s)</string>

@@ -1557,7 +1557,7 @@
 	<string name="said_old_scale_filter">Die Ausgabe wird auch bei einer Qualität über 1 mit %1$s-Filterung auf den Bildschirm skaliert; dort verwendete der alte Renderer min=%2$s des Backbuffers</string>
 	<string name="said_old_edge_pixels">Beim Skalieren auf den Bildschirm werden die Randpixel der Ausgabe nicht mehr mit dem gegenüberliegenden Rand gemischt, wie es wrap=repeat des Backbuffers tat</string>
 	<string name="said_old_texture_name">Der Name der Bibliothekstextur „%1$s“ kann kein Dateiname sein, deshalb heißt ihre Kopie %2$s</string>
-	<string name="said_old_other_type">Der alte Renderer band %1$s ab Zeile %3$s als %2$s, deshalb las uniform %4$s %1$s nicht die Textur, sondern was die Textureinheit noch vom früheren Zeichnen enthielt; jetzt liest es Schwarz</string>
+	<string name="said_old_other_type">Der alte Renderer band %1$s nach Zeile %3$s als %2$s, deshalb las uniform %4$s %1$s nicht die Textur, sondern was die Textureinheit noch vom früheren Zeichnen enthielt; jetzt liest es Schwarz</string>
 	<string name="said_old_declared_twice">%1$s ist mehr als einmal deklariert, deshalb bleibt diese Deklaration in #if, #ifdef oder #ifndef, wo #pragma se input nicht stehen kann, ohne Textur und Einstellungen wie geschrieben; deklariere es einmal außerhalb des bedingten Blocks</string>
 	<string name="said_old_over_lines">%1$s ist in #if, #ifdef oder #ifndef über mehrere Zeilen deklariert, wo #pragma se input nicht stehen kann; es bleibt ohne Textur und Einstellungen wie geschrieben; deklariere es in einer Zeile außerhalb des bedingten Blocks</string>
 	<string name="said_old_after_backslash">%1$s bekäme #pragma se input hinter einer Zeile, die auf einen Backslash endet und darin weiterliefe; es bleibt ohne Textur und Einstellungen wie geschrieben; entferne den Backslash</string>
@@ -1686,6 +1686,7 @@
 	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG- oder JPEG-Bild</string>
 	<string name="said_too_many_pixels">%1$s hat %2$s Pixel, mehr als die Grenze von %3$s</string>
 	<string name="said_decode_failed">%1$s kann nicht dekodiert werden</string>
+	<string name="said_too_large_to_run">zu groß, um auf diesem Gerät zu laufen</string>
 	<string name="said_initial_unused">initial bewirkt nichts, weil niemand den vorigen Frame von %1$s liest; lies es mit frame=previous oder entferne initial</string>
 	<string name="said_entry_missing">Der Eintrag %1$s in %2$s existiert nicht</string>
 	<string name="said_included_from">%1$s (eingebunden von %2$s)</string>

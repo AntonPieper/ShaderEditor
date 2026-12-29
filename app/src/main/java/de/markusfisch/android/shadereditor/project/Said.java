@@ -645,6 +645,7 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG or JPEG image"),
 		TOO_MANY_PIXELS("%1$s has %2$s pixels, more than the limit of %3$s"),
 		DECODE_FAILED("Cannot decode %1$s"),
+		TOO_LARGE_TO_RUN("too large to run on this device"),
 		INITIAL_UNUSED("initial has no effect because nothing reads the " +
 				"previous frame of %1$s, read it with frame=previous or " +
 				"remove initial"),

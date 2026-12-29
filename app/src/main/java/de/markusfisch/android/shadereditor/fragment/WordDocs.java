@@ -635,15 +635,14 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// not also that of a function right below it.
 		Map<String, String> forms = new LinkedHashMap<>();
 		boolean first = true;
-		// The words of the header before its first code.
-		String begins = header != null ? header.split("\n?```", 2)[0] : "";
+		String begins = header != null ? letters(header) : "";
 		for (Knowledge.Symbol symbol : declared) {
 			if (symbol.kind() != Knowledge.Kind.FUNCTION) {
 				continue;
 			}
 			String comment = symbol.documentation();
 			if (first && !begins.isEmpty() && comment != null &&
-					comment.startsWith(begins)) {
+					letters(comment).startsWith(begins)) {
 				comment = null;
 			}
 			first = false;
@@ -659,6 +658,14 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return header == null && functions.isEmpty() ? null
 				: new DocsSheet.Content(path.getFileName(), path.toString(),
 				header, null, null, null, null, null, functions);
+	}
+
+	// What a comment says however its code is read: as lines in a fence, as
+	// words behind each other or as Markdown.
+	@NonNull
+	private static String letters(@NonNull String comment) {
+		return comment.replaceAll("```\\w*", "")
+				.replaceAll("[^\\p{L}\\p{N}]+", "");
 	}
 
 	// To the first full stop that a new sentence or nothing follows, so

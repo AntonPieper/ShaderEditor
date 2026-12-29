@@ -1683,6 +1683,7 @@
 	<string name="said_not_an_image">Cannot decode %1$s, it is not a PNG or JPEG image</string>
 	<string name="said_too_many_pixels">%1$s has %2$s pixels, more than the limit of %3$s</string>
 	<string name="said_decode_failed">Cannot decode %1$s</string>
+	<string name="said_too_large_to_run">too large to run on this device</string>
 	<string name="said_initial_unused">initial has no effect because nothing reads the previous frame of %1$s, read it with frame=previous or remove initial</string>
 	<string name="said_entry_missing">Entry %1$s in %2$s does not exist</string>
 	<string name="said_included_from">%1$s (included from %2$s)</string>
