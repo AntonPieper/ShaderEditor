@@ -2,9 +2,11 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import android.opengl.GLES20;
 import android.opengl.GLES30;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -304,23 +306,33 @@ final class WorldWindow {
 			var strip = new Strip(place, (int) size);
 			inHand.addAndGet(size);
 			strips.add(strip);
-			if (!device.copiesTexels()) {
-				read(strip, part, pictures);
-				put(strip);
+			if (device.copiesTexels()) {
+				copy(strip, part, pictures);
 				continue;
 			}
-			strip.buffer = device.createReadBuffer(strip.size);
-			int offset = 0;
-			for (var layer : layers) {
-				int unit = layer.unit();
-				device.copyTexels(pictures.of(layer), 0, part.x * unit,
-						part.y * unit, part.width * unit, part.height * unit,
-						ShaderState.layout(layer.format()),
-						ShaderState.type(layer.format()), strip.buffer, offset);
-				offset += (int) size(part, layer);
+			try {
+				read(strip, part, pictures);
+			} catch (OutOfMemoryError e) {
+				// It is forgotten.
 			}
-			strip.fence = device.createFence();
+			put(strip);
 		}
+	}
+
+	@RequiresApi(Build.VERSION_CODES.N)
+	private void copy(@NonNull Strip strip, @NonNull Part part,
+			@NonNull Pictures pictures) {
+		strip.buffer = device.createReadBuffer(strip.size);
+		int offset = 0;
+		for (var layer : layers) {
+			int unit = layer.unit();
+			device.copyTexels(pictures.of(layer), 0, part.x * unit,
+					part.y * unit, part.width * unit, part.height * unit,
+					ShaderState.layout(layer.format()),
+					ShaderState.type(layer.format()), strip.buffer, offset);
+			offset += (int) size(part, layer);
+		}
+		strip.fence = device.createFence();
 	}
 
 	private static long size(@NonNull Part part, @NonNull Layer layer) {
