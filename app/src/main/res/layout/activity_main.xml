@@ -1,4 +1,5 @@
-<merge xmlns:android="http://schemas.android.com/apk/res/android">
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto">
 	<!-- ShaderView as the background -->
 	<de.markusfisch.android.shadereditor.widget.ShaderView
 		android:id="@+id/preview"
@@ -50,6 +51,31 @@
 					android:layout_height="wrap_content"
 					android:layout="@layout/conflict_bar" />
 			</LinearLayout>
+
+			<!-- The conflict bar in one line, while the top bars are
+				aside: saving has stopped. A tap closes the keyboard, and
+				the bar is back. -->
+			<FrameLayout
+				android:id="@+id/conflict_line"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:background="?attr/colorSurfaceContainerLow"
+				android:visibility="gone">
+
+				<TextView
+					android:id="@+id/conflict_line_text"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:drawablePadding="8dp"
+					android:ellipsize="end"
+					android:maxLines="1"
+					android:paddingHorizontal="@dimen/se_margin_screen"
+					android:paddingVertical="4dp"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:textColor="?attr/colorOnSurface"
+					app:drawableStartCompat="@drawable/ic_sync_problem"
+					app:drawableTint="@color/se_warning" />
+			</FrameLayout>
 
 			<!-- DrawerLayout with main content -->
 			<de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout

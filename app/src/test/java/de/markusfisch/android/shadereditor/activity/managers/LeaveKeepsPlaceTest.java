@@ -47,6 +47,11 @@ public class LeaveKeepsPlaceTest {
 				new Class<?>[]{ProjectFileManager.Listener.class},
 				(proxy, method, args) -> null));
 
+		MergeWithStored merge = allocate(MergeWithStored.class);
+		set(MergeWithStored.class, merge, "deciding",
+				allocate(Deciding.class));
+		set(ProjectFileManager.class, files, "merge", merge);
+
 		files.leave();
 
 		assertArrayEquals(new int[]{3, 40, 1}, disk.project.scroll(main));

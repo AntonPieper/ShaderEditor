@@ -22,7 +22,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 final class LineMerge {
 	// Past this many lines inserted and deleted two texts are not compared,
 	// which would take longer than it helps: a clash.
-	private static final int MOST_CHANGES = 4_000;
+	static final int MOST_CHANGES = 4_000;
 	// In the lines and marks of rebased alone: a byte is less.
 	private static final String OWN = "\uffff";
 	private static final byte[] BOM = {(byte) 0xef, (byte) 0xbb, (byte) 0xbf};

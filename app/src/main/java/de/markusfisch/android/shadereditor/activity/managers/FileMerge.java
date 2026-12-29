@@ -46,6 +46,14 @@ public interface FileMerge {
 	boolean isSettled();
 
 	/**
+	 * Whether it is the one file of its merge: then only Undo brings its
+	 * conflicts back, and there is no list to show.
+	 */
+	default boolean isAlone() {
+		return false;
+	}
+
+	/**
 	 * The lines that look like marks and are text, where the app wrote the
 	 * marks: any other is left of a conflict. Null where nobody can tell.
 	 */

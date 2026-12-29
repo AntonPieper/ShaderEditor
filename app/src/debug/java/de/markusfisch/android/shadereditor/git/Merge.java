@@ -734,6 +734,27 @@ final class Merge {
 		}
 	}
 
+	/** As ProjectStore.isMerging, of path, in NFC: whether a look has it. */
+	static boolean lists(File folder, String path) {
+		String undecided = undecided(folder, path);
+		if (undecided == null || undecided.isEmpty()) {
+			return undecided != null;
+		}
+		try (Git git = Changes.repository(folder)) {
+			for (String one : open(git.getRepository()).conflicts()
+					.keySet()) {
+				if (Normalizer.normalize(one, Normalizer.Form.NFC)
+						.equals(path)) {
+					return true;
+				}
+			}
+			return false;
+		} catch (IOException | RuntimeException | Repo.Failure e) {
+			// Nothing says that it is not.
+			return true;
+		}
+	}
+
 	/**
 	 * The file at path as the merge wrote it, with all its conflicts, which
 	 * Git has again where the file was settled.
