@@ -717,6 +717,9 @@ public class MainActivity extends AppCompatActivity {
 				if (infoLog.isEmpty() && !reported.isEmpty()) {
 					return;
 				}
+				// Once, before anyone is told: all lead to the same text.
+				infoLog = screen.placed(infoLog);
+				var read = screen.placed(lateWarnings);
 				// A build that failed tells none of them.
 				editorFragment.awaitsWarnings(awaited ||
 						ProjectDiagnostic.errorCount(infoLog) > 0);
@@ -752,13 +755,13 @@ public class MainActivity extends AppCompatActivity {
 					// picture that runs now.
 					if (warningBar != null &&
 							!infoLog.contains(barWarning) &&
-							!(awaited && lateWarnings.contains(barWarning))) {
+							!(awaited && read.contains(barWarning))) {
 						warningBar.getView().setVisibility(View.GONE);
 						warningBar.dismiss();
 						warningBar = null;
 					}
 					var shown = new ArrayList<>(infoLog);
-					for (var warning : lateWarnings) {
+					for (var warning : read) {
 						if (awaited && shownWarnings.contains(warning)) {
 							shown.add(warning);
 						}

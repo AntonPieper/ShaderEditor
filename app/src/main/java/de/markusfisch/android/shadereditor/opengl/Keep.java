@@ -1002,6 +1002,10 @@ public final class Keep {
 	}
 
 	private void write() {
+		if (storage.isReadOnly()) {
+			// Also a Restart empties only what runs.
+			return;
+		}
 		writeLeft();
 		Map<String, KeptStore.Value> all;
 		Map<KeptStore.Value, byte[]> bytes;
@@ -1239,7 +1243,7 @@ public final class Keep {
 	// Any thread: a finger came down on the picture, or a saved one was
 	// put into it.
 	public void touched() {
-		if (untouched) {
+		if (untouched && !storage.isReadOnly()) {
 			untouched = false;
 			DISK.execute(() -> {
 				try {

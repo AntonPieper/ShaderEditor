@@ -94,11 +94,12 @@ public final class ProjectHolds {
 		private final Keep keep;
 		private ShaderEngine.Drawn drawn;
 
+		// kept: what is kept of it is written, too.
 		private Picture(@NonNull Projects projects, @NonNull String project,
-				@NonNull ProjectPath path) {
+				@NonNull ProjectPath path, boolean kept) {
 			this.project = project;
 			this.path = path;
-			keep = new Keep(new KeptStorage(new KeptStorage.Shader() {
+			KeptStorage.Shader shader = new KeptStorage.Shader() {
 				@NonNull
 				@Override
 				public KeptStore store() throws IOException {
@@ -114,7 +115,9 @@ public final class ProjectHolds {
 				public ProjectPath path() {
 					return Picture.this.path;
 				}
-			}));
+			};
+			keep = new Keep(kept ? new KeptStorage(shader)
+					: KeptStorage.readOnly(shader));
 		}
 
 		@NonNull
@@ -309,9 +312,28 @@ public final class ProjectHolds {
 				return picture;
 			}
 		}
-		Picture picture = new Picture(shared.projects, project.id(), path);
+		Picture picture = new Picture(shared.projects, project.id(), path,
+				true);
 		shared.pictures.add(picture);
 		return picture;
+	}
+
+	// Of an update that is being decided: it starts from what is kept of the
+	// file at path, and nothing of it stays.
+	private Picture trying;
+
+	@NonNull
+	Picture trying(@NonNull OpenProject project, @NonNull ProjectPath path) {
+		if (trying == null || !trying.project.equals(project.id()) ||
+				!trying.path.equals(path)) {
+			trying = new Picture(shared.projects, project.id(), path, false);
+		}
+		return trying;
+	}
+
+	// The next one reads again what is kept.
+	void tried() {
+		trying = null;
 	}
 
 	// Unless its file was deleted.
