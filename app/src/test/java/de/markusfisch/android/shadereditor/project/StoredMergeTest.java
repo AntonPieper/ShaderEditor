@@ -869,6 +869,23 @@ public class StoredMergeTest {
 				StoredMerge.name("2")));
 	}
 
+	// Though the one below, a deletion, has no place that is known.
+	@Test
+	public void askedAgainAboveADeletionYoursIsYoursAlone()
+			throws IOException {
+		conflict("a\n2\n3\n4\nz\n6\n", "mine\n2\n3\n4\nours\n6\n",
+				"file\n2\n3\n4\n6\n");
+		merge();
+		assertEquals(2, conflicts().count());
+		write("file\n2\n3\n4\n6\nnew\n");
+		refresh();
+		merge();
+		assertTrue(plain(), plain().startsWith("<<<<<<< yours\nmine\n" +
+				"=======\nfile\n>>>>>>> "));
+		conflicts().decide(document(), 0, 2, Side.OURS, false);
+		assertTrue(text(), text().startsWith("mine\n2\n3\n4\nours\n6\n"));
+	}
+
 	// The save came back, so the file is what Redo leads to.
 	@Test
 	public void redoneAfterASaveThatCameBackItGoesOn() throws IOException {

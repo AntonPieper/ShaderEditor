@@ -872,7 +872,7 @@ final class FileRecord {
 		Document dropped = document;
 		document = null;
 		readText = null;
-		other = null;
+		other = historyOther = null;
 		replaced.clear();
 		return dropped;
 	}

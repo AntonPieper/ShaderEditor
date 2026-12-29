@@ -115,20 +115,22 @@ public final class StoredMerge {
 			}
 		});
 		List<String> base = was != null ? lines(was) : null;
+		// Whole, also where the places in base are lost.
+		List<String> read = was != null ? lines(was) : null;
 		if (before != null) {
 			Conflicts open = Conflicts.of(mine, name(before));
 			for (int i = open.count(), below = Integer.MAX_VALUE; i-- > 0; ) {
 				Conflicts.Conflict one = open.get(i);
 				Matcher place = PLACE.matcher(mine.line(one.start()));
-				boolean said = placed && base != null && place.matches();
+				boolean said = placed && read != null && place.matches();
 				int from = said ? Integer.parseInt(place.group(1)) : 0;
 				int to = said ? from + Integer.parseInt(place.group(2)) : 0;
 				// A deletion leaves no line that would hold its place.
-				boolean known = said && from < to &&
+				boolean known = said && base != null && from < to &&
 						to <= Math.min(below, base.size());
-				open.decide(merged, i, i + 1, known && base.subList(from, to)
-						.equals(Conflicts.side(mine, one.middle() + 1,
-								one.end()))
+				open.decide(merged, i, i + 1, said && to <= read.size() &&
+						read.subList(from, to).equals(Conflicts.side(mine,
+								one.middle() + 1, one.end()))
 						? Conflicts.Side.OURS
 						: Conflicts.Side.BOTH, false);
 				if (known) {
