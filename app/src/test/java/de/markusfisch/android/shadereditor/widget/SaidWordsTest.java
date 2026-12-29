@@ -13,6 +13,8 @@ import org.robolectric.RuntimeEnvironment;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 
@@ -61,6 +63,27 @@ public class SaidWordsTest {
 		assertEquals("#pragma se pass braucht mindestens eine Eigenschaft, " +
 						"zum Beispiel #pragma se pass scale=0.5",
 				SaidWords.of(context(), problem));
+	}
+
+	// Made from its English, which the build of a shader reports.
+	@Test
+	public void aShaderTooLargeToRunIsSaidInGerman() {
+		RuntimeEnvironment.setQualifiers("de");
+		assertEquals("zu gro\u00df, um auf diesem Ger\u00e4t zu laufen",
+				SaidWords.of(context(), ProjectDiagnostic.error(
+						Preparation.NO_MEMORY)));
+	}
+
+	// The line is the declaration the old renderer went by, not where the
+	// binding began.
+	@Test
+	public void theLineATextureWasBoundByIsNotWhereItBegan() {
+		RuntimeEnvironment.setQualifiers("de");
+		String words = SaidWords.of(context(), Said.of(
+				Said.Kind.OLD_OTHER_TYPE, "noise", "sampler2D", 3,
+				"samplerCube"));
+		assertTrue(words, words.startsWith("Der alte Renderer band noise " +
+				"nach Zeile 3 als sampler2D"));
 	}
 
 	// A lost folder's notice has a title and this reason under it.

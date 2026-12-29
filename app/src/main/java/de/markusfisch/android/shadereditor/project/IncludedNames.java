@@ -180,7 +180,7 @@ public final class IncludedNames {
 				own.add(program.lines().get(n));
 			}
 		}
-		return comment(own);
+		return commentWithCode(own);
 	}
 
 	/**

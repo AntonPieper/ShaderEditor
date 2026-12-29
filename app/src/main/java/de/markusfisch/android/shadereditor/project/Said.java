@@ -348,6 +348,49 @@ public record Said(Kind kind, List<Object> values) {
 				"went on in the next line"),
 		OLD_IN_CODE("line %1$s has the character %2$s inside code, where the old " +
 				"renderer dropped it and a file reads a space"),
+		OLD_CAMERA_NAME("%1$s is the camera's name, so it cannot read the library " +
+				"texture %1$s; rename the uniform and the texture to bind it"),
+		OLD_MACRO_TEXTURE("%1$s is declared by a macro, which #pragma se input cannot " +
+				"annotate, so it is left as written and does not read the " +
+				"library texture %1$s"),
+		OLD_UNDECLARED_TEXTURE("%1$s read the library texture %1$s, but it has no declaration " +
+				"like uniform %2$s %1$s; to attach #pragma se input to, so it " +
+				"is not bound"),
+		OLD_MACRO_SETTINGS("%1$s is declared by a macro, which #pragma se input cannot " +
+				"annotate, so it is left as written and does not get its " +
+				"settings"),
+		OLD_UNDECLARED_SETTINGS("backbuffer has settings, but it has no declaration like " +
+				"uniform sampler2D backbuffer; to attach #pragma se input to, " +
+				"so they are not applied"),
+		OLD_CAMERA_TWICE("The old renderer showed no camera image for %1$s, because it " +
+				"found the name more than once, comments included; it now " +
+				"shows the camera"),
+		OLD_SCALE_FILTER("The output is scaled to the screen with %1$s filtering also " +
+				"when the quality is above 1, where the old renderer used the " +
+				"backbuffer's min=%2$s"),
+		OLD_EDGE_PIXELS("The edge pixels of the output are no longer blended with the " +
+				"opposite edge when it is scaled to the screen, which the " +
+				"backbuffer's wrap=repeat did"),
+		OLD_TEXTURE_NAME("The library texture \"%1$s\" has a name that cannot be a file " +
+				"name, so its copy is %2$s"),
+		OLD_OTHER_TYPE("The old renderer bound %1$s as a %2$s from line %3$s, so " +
+				"uniform %4$s %1$s did not read the texture but whatever its " +
+				"texture unit held from earlier drawing; it now reads black"),
+		OLD_DECLARED_TWICE("%1$s is declared more than once, so this declaration inside " +
+				"#if, #ifdef or #ifndef, where #pragma se input cannot be, is " +
+				"left as written without its texture or settings; declare it " +
+				"once outside the conditional block"),
+		OLD_OVER_LINES("%1$s is declared over several lines inside #if, #ifdef or " +
+				"#ifndef, where #pragma se input cannot be, so it is left as " +
+				"written without its texture or settings; declare it on one " +
+				"line outside the conditional block"),
+		OLD_AFTER_BACKSLASH("%1$s would get #pragma se input after a line that ends in a " +
+				"backslash, which would continue into it, so it is left as " +
+				"written without its texture or settings; remove the backslash"),
+		OLD_MOVED_OUT("Moved uniform %1$s %2$s out of the conditional block on line " +
+				"%3$s, because #pragma se input cannot be inside one"),
+		OLD_DISCARD("Discarded pixels are now opaque black, where they may have " +
+				"kept older content of the output"),
 		TEXTURE_CHANGED("The library texture \"%1$s\" changed from %2$sx%3$s to " +
 				"%4$sx%5$s pixels after the shader was opened; open the shader " +
 				"again"),

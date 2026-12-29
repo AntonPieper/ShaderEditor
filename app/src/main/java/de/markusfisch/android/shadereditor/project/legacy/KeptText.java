@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project.legacy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -245,10 +246,24 @@ public final class KeptText {
 	private static String first(String text) {
 		for (int i = 0; i < text.length(); ++i) {
 			if (!kept(text.charAt(i))) {
-				return new String(Character.toChars(text.codePointAt(i)));
+				return named(text.codePointAt(i));
 			}
 		}
 		return "";
+	}
+
+	// A character as a message names it: by its code where it would show
+	// as nothing, a space or a mark on its neighbour.
+	private static String named(int c) {
+		return switch (Character.getType(c)) {
+			case Character.CONTROL, Character.FORMAT,
+					Character.SPACE_SEPARATOR, Character.LINE_SEPARATOR,
+					Character.PARAGRAPH_SEPARATOR, Character.UNASSIGNED,
+					Character.PRIVATE_USE, Character.SURROGATE,
+					Character.NON_SPACING_MARK, Character.ENCLOSING_MARK ->
+					String.format(Locale.ROOT, "U+%04X", c);
+			default -> new String(Character.toChars(c));
+		};
 	}
 
 	// The engine reads a character outside ASCII in code as a space,
@@ -283,8 +298,7 @@ public final class KeptText {
 						!blank(line.charAt(i - 1)) &&
 						!blank(line.charAt(end))) {
 					return Said.of(Said.Kind.OLD_IN_CODE, n + 1,
-							new String(Character.toChars(
-									line.codePointAt(i))));
+							named(line.codePointAt(i)));
 				}
 				i = end;
 			}
