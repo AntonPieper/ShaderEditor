@@ -489,7 +489,7 @@ final class UpdatingLibrary {
 	// Ask the site for what published names; no more than its version comes
 	// where that is not newer. One that is there in part is compared anyway.
 	private void load(@NonNull String key, @NonNull ProjectPath copy,
-			@NonNull LibraryUpdate.Published published,
+			@NonNull LibraryUpdate.Published published, @NonNull String seen,
 			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
 			@NonNull Asker asker) {
 		String name = copy.getFileName();
@@ -497,7 +497,7 @@ final class UpdatingLibrary {
 			busy &= !wanted.get();
 			asker.ended();
 			asker.abandon(copy, LibraryAdding.version(published.value), null,
-					() -> abort(key, copy, asker));
+					() -> abort(key, copy, seen, asker));
 			return;
 		} else if (published.half != null) {
 			compare(key, copy, null, published.half.source, null,
@@ -585,10 +585,12 @@ final class UpdatingLibrary {
 		// Before: a line written meanwhile is not to be written over.
 		Map<String, String> was = new HashMap<>();
 		boolean[] waits = {false};
+		String[] seen = {""};
 		host.change(key, store -> {
 			was.putAll(libraries(texts, copy));
-			waits[0] = LibraryUpdate.canAbort(store, copy);
 			try {
+				waits[0] = LibraryUpdate.canAbort(store, copy);
+				seen[0] = HalfUpdate.seen(store, copy);
 				compared[0] = compared(store, texts, copy, library, source,
 						base, asked);
 				Said no = compared[0].take().refused();
@@ -611,7 +613,8 @@ final class UpdatingLibrary {
 		}, change -> {
 			if (published[0] != null && wanted.get()) {
 				host.release(project);
-				load(key, copy, published[0], wanted, loading, asker);
+				load(key, copy, published[0], seen[0], wanted, loading,
+						asker);
 				return;
 			}
 			if (wanted.get() && !(change instanceof ProjectStore.Refused) &&
@@ -632,7 +635,7 @@ final class UpdatingLibrary {
 						if (found == null) {
 							cannot(copy, why, wanted, asker);
 						} else if (wanted.get()) {
-							show(key, project, found, source, was,
+							show(key, project, found, source, was, seen[0],
 									library != null, asker);
 						}
 						host.release(project);
@@ -646,7 +649,7 @@ final class UpdatingLibrary {
 				// Else nothing could end it.
 				asker.ended();
 				asker.abandon(copy, 0, refused.said(),
-						() -> abort(key, copy, asker));
+						() -> abort(key, copy, seen[0], asker));
 			} else if (change instanceof ProjectStore.Refused refused) {
 				cannot(copy, refused.said(), wanted, asker);
 			} else if (wanted.get() && gone[0] != null) {
@@ -822,12 +825,12 @@ final class UpdatingLibrary {
 	}
 
 	// moved: the library is where it was chosen, which the manifest says
-	// once one of the two is done.
+	// once one of the two is done. seen: what waited, see HalfUpdate.seen.
 	private void show(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryUpdate.Compared compared,
 			@Nullable LibraryAdding.Source source,
-			@NonNull Map<String, String> was, boolean moved,
-			@NonNull Asker asker) {
+			@NonNull Map<String, String> was, @NonNull String seen,
+			boolean moved, @NonNull Asker asker) {
 		// The only one of a sheet with sides that has files to decide.
 		LibraryUpdate.Compared merge = compared.merge() != null
 				? compared.merge() : compared;
@@ -840,8 +843,8 @@ final class UpdatingLibrary {
 				if (moved || compared.published() != null) {
 					names.putAll(compared.origin());
 				}
-				UpdatingLibrary.this.apply(key, compared.of(side), source, side, names,
-						was, keep, asker);
+				UpdatingLibrary.this.apply(key, compared.of(side), source,
+						side, names, was, seen, keep, asker);
 			}
 
 			@Override
@@ -853,14 +856,14 @@ final class UpdatingLibrary {
 					}
 				}
 				ProjectPath path = merge.half().merged(first);
-				begin(key, merge, null, null, asker, () ->
+				begin(key, merge, seen, null, null, asker, () ->
 						asker.edit(key, path));
 			}
 
 			@Override
 			public void choose(@NonNull HalfUpdate.Clash clash,
 					@NonNull HalfUpdate.Choice choice) {
-				begin(key, merge, clash, choice, asker, () -> {
+				begin(key, merge, seen, clash, choice, asker, () -> {
 					busy = true;
 					compare(key, compared.copy(), null, source,
 							merge.base(), merge.was(),
@@ -872,8 +875,9 @@ final class UpdatingLibrary {
 			@Override
 			public void abort() {
 				asker.abandon(compared.copy(), LibraryAdding.version(
-						compared.was()), null, () -> UpdatingLibrary.this.abort(key,
-						compared.copy(), asker));
+						compared.was()), null, () ->
+						UpdatingLibrary.this.abort(key, compared.copy(), seen,
+								asker));
 			}
 		});
 	}
@@ -891,12 +895,12 @@ final class UpdatingLibrary {
 	// Write what is decided so far, and choice of clash, if any; then done,
 	// once open files read as they are now.
 	private void begin(@NonNull String key,
-			@NonNull LibraryUpdate.Compared compared,
+			@NonNull LibraryUpdate.Compared compared, @NonNull String seen,
 			@Nullable HalfUpdate.Clash clash,
 			@Nullable HalfUpdate.Choice choice, @NonNull Asker asker,
 			@NonNull Runnable done) {
 		List<ProjectPath> written = new ArrayList<>();
-		change(key, compared.copy(), store -> {
+		change(key, compared.copy(), seen, store -> {
 			written.addAll(compared.half().write(store,
 					compared.take().clashes()));
 			if (clash != null) {
@@ -912,15 +916,17 @@ final class UpdatingLibrary {
 
 	// What is typed in the files that go is of no use, but for its Undo.
 	private void abort(@NonNull String key, @NonNull ProjectPath copy,
-			@NonNull Asker asker) {
+			@NonNull String seen, @NonNull Asker asker) {
 		asker.ended();
-		asker.leave(key, copy);
-		change(key, copy, store -> HalfUpdate.abort(store, copy), asker,
-				project -> project.refresh(read -> {
-					project.forgetUpdate(copy);
-					host.changed(key);
-					host.release(project);
-				}));
+		change(key, copy, seen, store -> LibraryUpdate.abort(store, copy),
+				asker, project -> {
+			asker.leave(key, copy);
+			project.refresh(read -> {
+				project.forgetUpdate(copy);
+				host.changed(key);
+				host.release(project);
+			});
+		});
 	}
 
 	private interface Work {
@@ -931,9 +937,30 @@ final class UpdatingLibrary {
 		void done(@NonNull OpenProject project);
 	}
 
-	// work in what waits for copy, on the queue; done releases the project.
+	// Whether seen is what waits still. Another window may have begun,
+	// decided or given up since: then nothing is done, and it compares again.
+	private static boolean isSeen(@NonNull ProjectStore store,
+			@NonNull ProjectPath copy, @NonNull String seen,
+			@NonNull boolean[] again) throws LibraryAdding.Refused {
+		again[0] = !HalfUpdate.seen(store, copy).equals(seen);
+		return !again[0];
+	}
+
+	private void refused(@NonNull String key, @NonNull ProjectPath copy,
+			@NonNull Said why, boolean again, @NonNull Asker asker) {
+		host.tell(R.string.library_not_updated, null, copy.getFileName(),
+				why);
+		if (again) {
+			asker.ended();
+			compare(key, copy, asker);
+		}
+	}
+
+	// work in what waits for copy, on the queue, if it is what was seen; done
+	// releases the project.
 	private void change(@NonNull String key, @NonNull ProjectPath copy,
-			@NonNull Work work, @NonNull Asker asker, @NonNull Worked done) {
+			@NonNull String seen, @NonNull Work work, @NonNull Asker asker,
+			@NonNull Worked done) {
 		if (busy) {
 			return;
 		}
@@ -946,8 +973,13 @@ final class UpdatingLibrary {
 						copy.getFileName(), problem);
 				return;
 			}
+			boolean[] again = {false};
 			save(project, copy, unsaved -> host.change(key, store -> {
 				try {
+					if (!isSeen(store, copy, seen, again)) {
+						return refused(Said.of(Said.Kind.CHANGED_SINCE,
+								copy.toString()));
+					}
 					work.run(store);
 					return new ProjectStore.Done(null);
 				} catch (LibraryAdding.Refused e) {
@@ -960,9 +992,8 @@ final class UpdatingLibrary {
 				busy = false;
 				if (change instanceof ProjectStore.Refused refused) {
 					asker.ended();
-					host.tell(R.string.library_not_updated, null,
-							copy.getFileName(), refused.said());
 					host.release(project);
+					refused(key, copy, refused.said(), again[0], asker);
 					return;
 				}
 				done.done(project);
@@ -979,8 +1010,8 @@ final class UpdatingLibrary {
 			@Nullable LibraryAdding.Source source,
 			@NonNull LibraryUpdate.Side side,
 			@NonNull Map<String, String> names,
-			@NonNull Map<String, String> was, boolean keep,
-			@NonNull Asker asker) {
+			@NonNull Map<String, String> was, @NonNull String seen,
+			boolean keep, @NonNull Asker asker) {
 		if (busy) {
 			return;
 		}
@@ -998,7 +1029,7 @@ final class UpdatingLibrary {
 					(texts, changed) -> {
 				if (changed == null) {
 					apply(key, project, texts, compared, source, side, names,
-							was, keep, asker);
+							was, seen, keep, asker);
 					return;
 				}
 				busy = false;
@@ -1014,11 +1045,12 @@ final class UpdatingLibrary {
 			@Nullable LibraryAdding.Source source,
 			@NonNull LibraryUpdate.Side shown,
 			@NonNull Map<String, String> names,
-			@NonNull Map<String, String> was, boolean keep,
-			@NonNull Asker asker) {
+			@NonNull Map<String, String> was, @NonNull String seen,
+			boolean keep, @NonNull Asker asker) {
 		LibraryUpdate.Applied[] applied = {null};
 		LibraryUpdate.Side[] side = {null};
 		boolean[] half = {false};
+		boolean[] again = {false};
 		host.change(key, store -> {
 			// A line written while the sheet was open was not shown there.
 			if (LibraryAdding.saysElse(libraries(texts, compared.copy()),
@@ -1027,6 +1059,10 @@ final class UpdatingLibrary {
 						compared.manifest().toString()));
 			}
 			try {
+				if (!isSeen(store, compared.copy(), seen, again)) {
+					return refused(Said.of(Said.Kind.CHANGED_SINCE,
+							compared.copy().toString()));
+				}
 				side[0] = compared.again(shown, compared(store, texts,
 						compared.copy(), compared.library(), source,
 						compared.base(), compared.was()));
@@ -1050,12 +1086,17 @@ final class UpdatingLibrary {
 		}, change -> {
 			busy = false;
 			if (change instanceof ProjectStore.Refused refused) {
-				host.tell(half[0] ? R.string.library_half
-						: R.string.library_not_updated, null,
-						compared.copy().getFileName(), refused.said());
+				if (half[0]) {
+					host.tell(R.string.library_half, null,
+							compared.copy().getFileName(), refused.said());
+				}
 				project.refresh(read -> {
 					host.changed(key);
 					host.release(project);
+					if (!half[0]) {
+						refused(key, compared.copy(), refused.said(), again[0],
+								asker);
+					}
 				});
 				return;
 			}

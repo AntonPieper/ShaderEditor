@@ -353,7 +353,8 @@ public final class LibraryUpdateSheet {
 		for (Map.Entry<String, LibraryUpdate.State> file :
 				side.files().entrySet()) {
 			LibraryUpdate.State state = file.getValue();
-			boolean cut = state == LibraryUpdate.State.CUT;
+			boolean cut = state == LibraryUpdate.State.CUT ||
+					state == LibraryUpdate.State.PART;
 			// What the user wrote into a copy is told before it goes.
 			// Without a merge, side.lost() is null: any change goes.
 			boolean lost = (side.lost() != null ? side.lost()
@@ -377,6 +378,7 @@ public final class LibraryUpdateSheet {
 								case MERGED -> R.string.library_file_merged;
 								case CUT -> R.string.library_file_cut;
 								case ONLY -> R.string.library_file_only;
+								case PART -> R.string.library_file_part;
 							})));
 		}
 		if (!side.needed().isEmpty()) {

@@ -76,6 +76,9 @@ public class UpdatingLibraryTest {
 	private LibraryUpdate.Compared compared;
 	private LibraryUpdateSheet.Chosen chosen;
 	private UpdatingLibrary updating;
+	// Whether a question to give up stays open, and its yes.
+	private boolean hold;
+	private Runnable confirm;
 	// What the site was asked for, what it answers, and when.
 	private final List<String> asked = new ArrayList<>();
 	private PublishedLibrary site;
@@ -116,7 +119,11 @@ public class UpdatingLibraryTest {
 				Runnable yes) {
 			told.add("abandon " + of + " " + (because != null
 					? because.english() : version));
-			yes.run();
+			if (hold) {
+				confirm = yes;
+			} else {
+				yes.run();
+			}
 		}
 
 		@Override
@@ -324,6 +331,147 @@ public class UpdatingLibraryTest {
 		compare();
 		assertEquals("also before it is opened again",
 				List.of("cannot compare glow", "cannot compare glow"), told);
+	}
+
+	private void mergeWithStorage(ProjectPath path) throws Exception {
+		disk.write(path.toString(), "float a;\n");
+		load(path).replace(0, 0, Text.of("float mine;\n"));
+		disk.settle();
+		disk.write(path.toString(), "float other;\nfloat a;\n");
+		disk.project.refresh(read -> {
+		});
+		disk.settle();
+		disk.project.resolve(path, OpenProject.Choice.MERGE,
+				disk.project.seen(path));
+		disk.settle();
+		assertNotNull(disk.project.openMerge(path));
+	}
+
+	@Test
+	public void theMarksOfAMergeWithStorageReachNoShader() throws Exception {
+		assertTrue(new File(root, "glow/lib/noise").mkdirs());
+		mergeWithStorage(ProjectPath.of("glow/lib/noise/noise.glsl"));
+		disk.write("glow/glow.glsl", "#include <noise/noise.glsl>\n" + NEW);
+		compare();
+		assertEquals(Said.Kind.CHANGED_ELSEWHERE,
+				compared.merge().take().refused().kind());
+		assertEquals(Said.Kind.CHANGED_ELSEWHERE,
+				compared.take().refused().kind());
+	}
+
+	// Only the mark tells of it, and the library goes on as it is.
+	@Test
+	public void norDoTheyWhereAMergeGoesOnAfterAKill() throws Exception {
+		disk.write("glow/glow.glsl", OLD);
+		disk.write("glow/more.glsl", "float a;\n");
+		disk.write(copy + "/mine.glsl", "float m;\n");
+		compare();
+		disk.write(copy + "/.updating", compared.merge().take().note());
+		mergeWithStorage(ProjectPath.of("glow/more.glsl"));
+		compare();
+		assertEquals("cannot compare glow", told.get(told.size() - 1));
+		assertFalse(new File(root, copy + "/more.glsl").exists());
+	}
+
+	private void merging(String decided) throws Exception {
+		compare();
+		assertNotNull(compared.merge());
+		chosen.decide(null);
+		run();
+		draft(HIDDEN, decided);
+		compare();
+		assertTrue(compared.merges());
+	}
+
+	@Test
+	public void anOldQuestionGivesUpNoLaterMerge() throws Exception {
+		hold = true;
+		merging("float first;\n");
+		chosen.abort();
+		Runnable old = confirm;
+		chosen.abort();
+		confirm.run();
+		run();
+		assertFalse(HalfUpdate.waits(store(), copy));
+		merging("float later;\n");
+		int before = told.size();
+		old.run();
+		run();
+		assertEquals("float later;\n", draft(HIDDEN));
+		assertEquals("said, and shown anew", List.of("not updated glow",
+				"show Sunset"), told.subList(before, told.size()));
+	}
+
+	@Test
+	public void anOldSheetChangesNoLaterChoice() throws Exception {
+		Files.write(new File(root, copy + "/pic.png").toPath(),
+				new byte[]{0, 1});
+		Files.write(new File(root, "glow/pic.png").toPath(),
+				new byte[]{0, 2});
+		merging("float both;\n");
+		LibraryUpdateSheet.Chosen old = chosen;
+		HalfUpdate.Clash picture = compared.take().clashes().get(1);
+		chosen.choose(picture, HalfUpdate.Choice.YOURS);
+		run();
+		old.choose(picture, HalfUpdate.Choice.THEIRS);
+		run();
+		assertEquals(HalfUpdate.Choice.YOURS,
+				compared.take().clashes().get(1).choice());
+	}
+
+	// The manifest named a published one meanwhile, and names mine again.
+	@Test
+	public void anOldMergeTakesNoUpdateThatWaits() throws Exception {
+		disk.write("glow/glow.glsl", OLD);
+		disk.write("glow/theirs.glsl", "float t;\n");
+		disk.write(copy + "/mine.glsl", "float m;\n");
+		compare();
+		LibraryUpdateSheet.Chosen old = chosen;
+		LibraryUpdate.Side side = compared.merge().take();
+		assertFalse(side.isOpen());
+		updateWithConflicts();
+		chosen.decide(null);
+		run();
+		draft(HIDDEN, "float published;\n");
+		disk.write(manifest.toString(), MANIFEST);
+		hold = true;
+		old.apply(side, true);
+		run();
+		assertEquals("float published;\n", draft(HIDDEN));
+		assertFalse(new File(root, copy + "/theirs.glsl").exists());
+		assertEquals("abandon " + copy + " a later update of glow waits",
+				told.get(told.size() - 1));
+	}
+
+	@Test
+	public void aCutMergeThatIsGivenUpPutsTheFilesBack() throws Exception {
+		merging("float resolved;\n");
+		LibraryUpdate.apply(store(), compared.take(), false);
+		disk.write(file.toString(), "float res");
+		disk.write(manifest.toString(), MANIFEST.replace("../glow",
+				"mira/glow@3"));
+		compare();
+		assertEquals("abandon " + copy + " 3", told.get(told.size() - 1));
+		assertEquals(OLD, disk.stored(file.toString()));
+		assertFalse(HalfUpdate.waits(store(), copy));
+		assertFalse(new File(root, copy + "/.updating").exists());
+	}
+
+	@Test
+	public void theFolderChosenForAMergeIsWrittenWithIt() throws Exception {
+		assertTrue(new File(root, "glow").renameTo(new File(root, "light")));
+		compare();
+		updating.compare("key", copy, "key", "light", asker);
+		run();
+		chosen.decide(null);
+		run();
+		draft(HIDDEN, "float both;\n");
+		compare();
+		chosen.apply(compared.take(), true);
+		run();
+		assertEquals("float both;\n", disk.stored(file.toString()));
+		assertEquals("../light", LibraryUpdate.origin(
+				load(manifest).text().toString(), "glow"));
 	}
 
 	// The folder was chosen anew, and then another window says a third one.
@@ -882,9 +1030,10 @@ public class UpdatingLibraryTest {
 		updateWithConflicts();
 		chosen.decide("glow.glsl");
 		run();
+		compare();
 		chosen.abort();
 		run();
-		assertEquals("abandon " + copy + " 3", told.get(2));
+		assertEquals("abandon " + copy + " 3", told.get(told.size() - 1));
 		assertFalse(HalfUpdate.waits(store(), copy));
 		assertEquals("float mine;\n", disk.stored(file.toString()));
 		update();

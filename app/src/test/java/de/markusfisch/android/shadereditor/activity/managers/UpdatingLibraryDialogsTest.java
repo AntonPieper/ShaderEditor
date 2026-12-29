@@ -268,7 +268,7 @@ public class UpdatingLibraryDialogsTest {
 		byte[] text = "a\n".getBytes(StandardCharsets.UTF_8);
 		for (List<HalfUpdate.Clash> clashes : List.of(
 				List.<HalfUpdate.Clash>of(), List.of(new HalfUpdate.Clash(
-						"glow.glsl", text, text, text, 1, null, null)))) {
+						"glow.glsl", text, text, text, 1, null)))) {
 			dialogs.ended();
 			dialogs.show(new LibraryUpdate.Compared(COPY,
 					ProjectPath.of("mira/glow@3"), compared.manifest(),

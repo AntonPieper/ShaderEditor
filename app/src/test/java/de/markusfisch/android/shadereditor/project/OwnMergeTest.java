@@ -490,6 +490,10 @@ public class OwnMergeTest {
 			delete(new File(root, COPY + "/" + two[0].split("/")[0]));
 			delete(new File(root, "glow/" + two[1].split("/")[0]));
 		}
+		assertTrue(new File(root, COPY + "/its.glsl").mkdir());
+		assertEquals("also an empty one", Said.Kind.NAME_TAKEN_ALIKE,
+				sheet().merge().take().refused().kind());
+		delete(new File(root, COPY + "/its.glsl"));
 		write(COPY + "/shapes/a.glsl", "mine\n");
 		write("glow/shapes/ab.glsl", "its\n");
 		write("glow/shapes.glsl", "its\n");
@@ -540,31 +544,170 @@ public class OwnMergeTest {
 		return "";
 	}
 
-	// Not every storage writes a file as a whole.
+	// Not every storage writes a file as a whole: the first time, in a retry
+	// that finds a file in part, and in an Undo.
 	@Test
-	public void aMarkCutOffItselfHidesNoMerge() throws Exception {
+	public void aMarkCutOffItselfHidesNothing() throws Exception {
 		alike = true;
 		begun();
-		LibraryUpdate.Compared merge = merge();
-		String note = merge.take().note();
 		Map<String, String> before = read(COPY.toString());
-		for (int length = 0; length < note.length(); ++length) {
+		String note = merge().take().note();
+		Map<String, String> end = null;
+		for (int length = 0; length < note.length(); length += 7) {
+			begun();
+			kill(1, () -> LibraryUpdate.apply(files(), merge().take(),
+					false));
 			write(COPY + "/.updating", note.substring(0, length));
-			LibraryUpdate.Compared again = merge();
-			assertNotNull("at " + length, again);
-			assertEquals("at " + length, Set.of(), open(again));
+			write(COPY + "/its.glsl", "it");
+			LibraryUpdate.Compared again = sheet();
+			assertTrue("at " + length, again.merges() && again.cut());
+			assertEquals("at " + length, LibraryUpdate.State.PART,
+					again.take().files().get("its.glsl"));
+			apply();
+			end = read(COPY.toString());
+			assertEquals("at " + length, "its\n", end.get("its.glsl"));
+			assertFalse(end.containsKey(".updating"));
 		}
-		apply();
-		Map<String, String> end = read(COPY.toString());
 		assertFalse(before.equals(end));
-		// Of an Undo: nothing was put back yet.
-		String undo = note.substring(note.indexOf('\n'));
-		for (int length = 1; length < undo.length(); ++length) {
-			write(COPY + "/.updating", undo.substring(0, length));
+		begun();
+		LibraryUpdate.Applied applied = apply();
+		kill(2, () -> applied.takeBack(files()));
+		String undo = read(COPY.toString()).get(".updating");
+		write(COPY + "/.updating", undo.substring(0, undo.length() / 2));
+		assertTrue("nothing was put back yet", sheet().same());
+	}
+
+	// Another app, or an app of before, wrote it: nobody knows what is there.
+	@Test
+	public void aMarkNobodyCanReadIsACutAndStays() throws Exception {
+		String note = merge().take().note();
+		int rows = note.indexOf('\n', note.indexOf('\n') + 1) + 1;
+		for (String mark : new String[]{note.substring(0, 6),
+				note.substring(0, rows) + "<<<<<<< HEAD\n" +
+						note.substring(rows, note.lastIndexOf('\n')) +
+						"\n=======\n>>>>>>> topic\nend"}) {
+			write(COPY + "/.updating", mark);
 			LibraryUpdate.Compared sheet = sheet();
-			assertFalse("at " + length, sheet.cut());
-			assertNull("at " + length, sheet.merge());
-			assertFalse("at " + length, sheet.merges());
+			assertTrue(sheet.cut());
+			assertNull(sheet.merge());
+			assertNull(sheet.later());
+			assertEquals(mark, read(COPY.toString()).get(".updating"));
+		}
+	}
+
+	private interface Step {
+		void run() throws Exception;
+	}
+
+	private void kill(int after, Step step) throws Exception {
+		left = after;
+		try {
+			step.run();
+			throw new AssertionError("not killed");
+		} catch (Killed e) {
+			left = Integer.MAX_VALUE;
+		}
+	}
+
+	@Test
+	public void aDecisionMadeAfterAKillAtTheEndIsNotDroppedInSilence()
+			throws Exception {
+		for (int n = 0; n < 12; ++n) {
+			begun();
+			decide("$1$2");
+			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+					merge().take(), false);
+			left = n;
+			try {
+				LibraryUpdate.named(files(), COPY, null, applied);
+			} catch (Killed e) {
+				// It goes on below.
+			}
+			left = Integer.MAX_VALUE;
+			if (HalfUpdate.waits(files(), COPY)) {
+				draft("glow.glsl", "decided later\n");
+				assertEquals("after " + n, Set.of("glow.glsl"),
+						sheet().take().dropped());
+				assertEquals("decided later\n", draft("glow.glsl"));
+			} else {
+				merge();
+				assertEquals("after " + n, END.get("glow.glsl"),
+						read(COPY.toString()).get("glow.glsl"));
+			}
+		}
+	}
+
+	@Test
+	public void aFileShortenedAfterAKillIsNotMadeWholeInSilence()
+			throws Exception {
+		decide("$1$2");
+		LibraryUpdate.apply(files(), merge().take(), false);
+		write(COPY + "/glow.glsl", "top\nmine\n");
+		assertEquals(LibraryUpdate.State.PART,
+				sheet().take().files().get("glow.glsl"));
+	}
+
+	@Test
+	public void aPathDecidedInAManifestBelowIsWritten() throws Exception {
+		String path = "below/shader-project.json";
+		String decided = "{\"libraries\": {\"noise\": \"../decided\"}}\n";
+		write(COPY + "/" + path, decided.replace("decided", "noise"));
+		write("glow/" + path, decided.replace("decided", "other"));
+		decide("$1");
+		draft(path, decided);
+		apply();
+		assertEquals(decided, read(COPY.toString()).get(path));
+	}
+
+	// Else nothing could read it again after a kill.
+	@Test
+	public void bothTogetherAreNotLargerThanALibraryMayBe()
+			throws Exception {
+		write(COPY + "/mine.bin", new byte[9 << 20]);
+		write("glow/new.bin", new byte[8 << 20]);
+		assertEquals(Said.Kind.NAMED, merge().take().refused().kind());
+	}
+
+	@Test
+	public void aFileThatCameAfterTheSheetIsLeftForTheNext()
+			throws Exception {
+		LibraryUpdate.Compared shown = merge();
+		write("glow/late.glsl", "late\n");
+		begin(shown);
+		decide("$1$2");
+		apply();
+		assertEquals(END, read(COPY.toString()));
+		assertEquals(LibraryUpdate.State.NEW,
+				merge().take().files().get("late.glsl"));
+	}
+
+	// The manifest names another version by then, so nothing can finish it.
+	@Test
+	public void givenUpAfterAKillEachFileIsWhatItWas() throws Exception {
+		boolean killed = true;
+		for (int n = 3; killed; ++n) {
+			begun();
+			decide("$2");
+			Map<String, String> before = read(COPY.toString());
+			LibraryUpdate.Side side = merge().take();
+			left = n;
+			try {
+				LibraryUpdate.apply(files(), side, false);
+				killed = false;
+			} catch (Killed e) {
+				// Of what was written last only the start is there.
+			}
+			left = Integer.MAX_VALUE;
+			if (read(COPY.toString()).get("glow.glsl").startsWith("top\nits")) {
+				write(COPY + "/glow.glsl", "top\ni");
+			}
+			write("Sunset/shader-project.json",
+					"{\"libraries\": {\"glow\": \"mira/glow@2\"}}\n");
+			assertTrue(assertThrows(LibraryUpdate.Published.class,
+					this::sheet).stale);
+			LibraryUpdate.abort(files(), COPY);
+			assertEquals("after " + n, before, read(COPY.toString()));
+			assertFalse(HalfUpdate.waits(files(), COPY));
 		}
 	}
 

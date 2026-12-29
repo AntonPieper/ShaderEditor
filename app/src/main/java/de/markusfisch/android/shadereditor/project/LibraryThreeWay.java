@@ -100,6 +100,8 @@ final class LibraryThreeWay {
 				if (comes == null || !LibraryUpdate.begins(comes, is) ||
 						!done.result().equals(hash(file, comes))) {
 					plan.lost.add(file);
+				} else {
+					plan.told.put(file, LibraryUpdate.State.PART);
 				}
 			} else if (is != null && comes != null &&
 					half.isDecided(stored, file)) {

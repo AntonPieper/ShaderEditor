@@ -53,11 +53,10 @@ public final class HalfUpdate {
 	/**
 	 * A file that both changed. merged is its text, with marks where open, or
 	 * null for one that is taken whole; open is how many conflicts are left.
-	 * yours and theirs are null where there is no such file. of is the text
-	 * that waited when this was looked at, or null.
+	 * yours and theirs are null where there is no such file.
 	 */
 	public record Clash(String file, byte[] yours, byte[] theirs,
-			byte[] merged, int open, Choice choice, byte[] of) {
+			byte[] merged, int open, Choice choice) {
 		public boolean isText() {
 			return merged != null;
 		}
@@ -322,20 +321,19 @@ public final class HalfUpdate {
 				}
 			}
 			return new Clash(file, yours, theirs, null, choice != null ? 0 : 1,
-					choice, null);
+					choice);
 		}
 		WaitingUpdates.Draft draft = draft(files, file);
-		byte[] of = draft != null ? draft.merged() : null;
 		if (isDecided(draft, file)) {
-			merged = Arrays.equals(draft.yours(), is) ? of
+			merged = Arrays.equals(draft.yours(), is) ? draft.merged()
 					: rebased(file, draft, is);
 		}
-		return counted(file, yours, theirs, merged, of);
+		return counted(file, yours, theirs, merged);
 	}
 
 	// How many conflicts merged, a text of file, has left.
 	private Clash counted(String file, byte[] yours, byte[] theirs,
-			byte[] merged, byte[] of) {
+			byte[] merged) {
 		byte[] is = LineMerge.plain(yours);
 		boolean settled = isSettled(file, merged);
 		String mine = text(is);
@@ -344,7 +342,7 @@ public final class HalfUpdate {
 				settled || hasMarks(mine) || hasMarks(its) ? name() : "",
 				settled ? null : marks(mine, its));
 		return new Clash(file, yours, theirs, merged,
-				left.count() + (left.left() < 0 ? 0 : 1), null, of);
+				left.count() + (left.left() < 0 ? 0 : 1), null);
 	}
 
 	/**
@@ -357,7 +355,7 @@ public final class HalfUpdate {
 				: LineMerge.rebased(was, marked(clash.file(), was,
 						clash.theirs()), typed, is, name());
 		return result(counted(clash.file(), clash.yours(), clash.theirs(),
-				merged, null));
+				merged));
 	}
 
 	/** The user's file the text of file was made of, or null. */
@@ -488,8 +486,7 @@ public final class HalfUpdate {
 
 	/**
 	 * Write what is not there yet, or not as clashes say; return the files
-	 * that are others now. One made of the same file of the user stays:
-	 * clashes may be older than what was decided in it.
+	 * that are others now. One made of the same file of the user stays.
 	 */
 	public List<ProjectPath> write(ProjectStore files, List<Clash> clashes)
 			throws LibraryAdding.Refused {
@@ -508,10 +505,6 @@ public final class HalfUpdate {
 			byte[] yours = LineMerge.plain(clash.yours());
 			if (is != null && Arrays.equals(yours, is.yours())) {
 				continue;
-			} else if (is != null && !Arrays.equals(is.merged(),
-					clash.of())) {
-				throw new LibraryAdding.Refused(Said.of(
-						Said.Kind.CHANGED_SINCE, clash.file()));
 			}
 			drafts.put(clash.file(), new WaitingUpdates.Draft(yours,
 					clash.merged()));
@@ -520,7 +513,7 @@ public final class HalfUpdate {
 		byte[] zip = begun ? null : zip();
 		ask(files, copy, updates -> {
 			if (zip != null) {
-				updates.delete(copy);
+				updates.end(copy);
 			}
 			for (Map.Entry<String, WaitingUpdates.Draft> one :
 					drafts.entrySet()) {
@@ -579,19 +572,24 @@ public final class HalfUpdate {
 				updates.all(copy)) : Map.of();
 	}
 
-	/** Whether that is all that waits for copy, as it is now. */
-	static boolean is(ProjectStore files, ProjectPath copy,
-			Map<String, byte[]> all) throws LibraryAdding.Refused {
-		Map<String, byte[]> now = all(files, copy);
-		if (!now.keySet().equals(all.keySet())) {
-			return false;
+	/**
+	 * What tells all that waits for copy, the new version and every decision,
+	 * from any other; empty where nothing does. Who acts on what a sheet or a
+	 * dialog showed names it, as another window may have begun, decided or
+	 * given up since.
+	 */
+	public static String seen(ProjectStore files, ProjectPath copy)
+			throws LibraryAdding.Refused {
+		return seen(all(files, copy));
+	}
+
+	static String seen(Map<String, byte[]> all) {
+		StringBuilder seen = new StringBuilder();
+		for (Map.Entry<String, byte[]> one : all.entrySet()) {
+			seen.append(one.getKey()).append(" ").append(
+					ProjectFiles.revision(one.getValue())).append("\n");
 		}
-		for (Map.Entry<String, byte[]> one : now.entrySet()) {
-			if (!Arrays.equals(one.getValue(), all.get(one.getKey()))) {
-				return false;
-			}
-		}
-		return true;
+		return seen.toString();
 	}
 
 	static void restore(ProjectStore files, ProjectPath copy,
@@ -600,6 +598,31 @@ public final class HalfUpdate {
 			updates.restore(copy, all);
 			return null;
 		});
+	}
+
+	/** What the mark in folder says, whole, or null: nobody wrote one here. */
+	static byte[] mark(ProjectStore files, ProjectPath folder) {
+		try {
+			return files.updates() == null ? null
+					: files.updates().read(folder, WaitingUpdates.MARK);
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	/** Before the mark itself is written; null: after it went. */
+	static void mark(ProjectStore files, ProjectPath folder, byte[] says)
+			throws LibraryAdding.Refused {
+		if (files.updates() != null) {
+			ask(files, folder, updates -> {
+				if (says != null) {
+					updates.write(folder, WaitingUpdates.MARK, says);
+				} else {
+					updates.forget(folder, WaitingUpdates.MARK);
+				}
+				return null;
+			});
+		}
 	}
 
 	/** What is to be written of copy, before the first file is. */
@@ -647,7 +670,7 @@ public final class HalfUpdate {
 
 	/**
 	 * Whether that was done with library, the files of mine, and the copy,
-	 * which has the files is, was not put back since; null: whatever it has.
+	 * which has the files is, was not put back since.
 	 */
 	static boolean isMerged(ProjectStore files, ProjectPath copy,
 			Map<String, byte[]> library, Map<String, byte[]> is)
@@ -656,13 +679,8 @@ public final class HalfUpdate {
 				updates -> updates.read(copy, WaitingUpdates.MERGED));
 		String all = merged != null ? text(merged) : "";
 		String with = hash(library) + "\n";
-		return all.startsWith(with) && (is == null ||
-				!all.substring(with.length()).equals(hash(is)));
-	}
-
-	/** Whether this was, but for the end of taking it away. */
-	boolean isMerged(ProjectStore files) throws LibraryAdding.Refused {
-		return isMerged(files, copy, theirs(), null);
+		return all.startsWith(with) &&
+				!all.substring(with.length()).equals(hash(is));
 	}
 
 	private static String hash(Map<String, byte[]> files) {
@@ -686,7 +704,7 @@ public final class HalfUpdate {
 	static void undo(ProjectStore files, ProjectPath copy)
 			throws LibraryAdding.Refused {
 		ask(files, copy, updates -> {
-			updates.forget(copy);
+			updates.forget(copy, WaitingUpdates.MERGED);
 			return null;
 		});
 	}
@@ -713,16 +731,22 @@ public final class HalfUpdate {
 				Integer.MAX_VALUE, null);
 		String folder = source.folder() + "/";
 		for (String path : whole.keySet()) {
+			String file = path.substring(folder.length());
+			if (!file.startsWith("lib/") &&
+					!file.equals(ProjectManifest.FILE.toString())) {
+				// As it was looked at, below: another may have come since.
+				continue;
+			}
 			byte[] bytes = bytes(source.files(), ProjectPath.of(path));
 			if (bytes == null) {
 				throw new LibraryAdding.Refused(Said.of(
 						Said.Kind.NAMED, path,
 						Said.of(Said.Kind.CANNOT_BE_READ)));
 			}
-			all.put(to + "/" + path.substring(folder.length()), bytes);
+			all.put(to + "/" + file, bytes);
 		}
 		for (Map.Entry<String, byte[]> file : theirs().entrySet()) {
-			// Also a licence from above it, as it was looked at.
+			// Also a licence from above it.
 			all.put(to + "/" + file.getKey(), file.getValue());
 		}
 		for (Map.Entry<String, byte[]> file : base.entrySet()) {

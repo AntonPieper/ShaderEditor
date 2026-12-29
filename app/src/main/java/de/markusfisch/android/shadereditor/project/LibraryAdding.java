@@ -1201,6 +1201,8 @@ public final class LibraryAdding {
 		ProjectFiles.Read read = files.read(at, left[0]);
 		if (!(read instanceof ProjectFiles.Content content)) {
 			throw new Refused(CapturedFiles.said(at, read));
+		} else if (StoredMerge.isOpen(content)) {
+			throw new Refused(Said.of(Said.Kind.CHANGED_ELSEWHERE, path));
 		}
 		left[0] -= content.bytes().length;
 		return content.bytes();

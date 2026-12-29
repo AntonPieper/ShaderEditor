@@ -1245,6 +1245,7 @@
 	<string name="library_file_merged">изменится, ваши изменения останутся</string>
 	<string name="library_file_yours">изменён вами, ваши изменения исчезнут</string>
 	<string name="library_file_cut">записан не до конца, потом изменён вами: конец может отсутствовать</string>
+	<string name="library_file_part">есть только начало: будет записан целиком</string>
 	<string name="library_keep">Сохранить и старые файлы</string>
 	<string name="library_keep_in">в %1$s</string>
 	<string name="library_old_name">%s (старая версия)</string>

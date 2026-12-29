@@ -31,6 +31,9 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	// Stays when the rest goes: what a library of one's own was as a merge
 	// with it was done, and the copy before.
 	static final String MERGED = "merged";
+	// Stays too: what the mark in the copy says, see LibraryUpdate.UPDATING,
+	// whole also where a storage cuts that one off.
+	static final String MARK = "mark";
 	private static final String TEXT = "text-";
 
 	/** A text with the user's file it was made of. */
@@ -211,7 +214,7 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	/** None waits until its ZIP is written: what a kill left goes. */
 	void restore(ProjectPath copy, Map<String, byte[]> all)
 			throws IOException {
-		delete(copy);
+		end(copy);
 		for (Map.Entry<String, byte[]> file : all.entrySet()) {
 			if (!file.getKey().equals(ZIP)) {
 				write(copy, file.getKey(), file.getValue());
@@ -225,7 +228,7 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		deleteAll(folder(copy));
 	}
 
-	/** It is done: all but MERGED goes. */
+	/** It is done: all but MERGED and MARK goes. */
 	void end(ProjectPath copy) throws IOException {
 		if (!disk.delete(new File(folder(copy), ZIP))) {
 			throw new IOException("the app's storage cannot be written");
@@ -233,15 +236,16 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		// What stays is nothing without it.
 		File[] files = disk.list(folder(copy));
 		for (File file : files != null ? files : new File[0]) {
-			if (!file.getName().equals(MERGED)) {
+			if (!file.getName().equals(MERGED) &&
+					!file.getName().equals(MARK)) {
 				disk.delete(file);
 			}
 		}
 	}
 
-	/** What it was done with. */
-	void forget(ProjectPath copy) {
-		disk.delete(new File(folder(copy), MERGED));
+	/** One of those that stay. */
+	void forget(ProjectPath copy, String name) {
+		disk.delete(new File(folder(copy), name));
 	}
 
 	void deleteAll() {

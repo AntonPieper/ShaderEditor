@@ -1052,7 +1052,7 @@ public class HalfUpdateTest {
 		decide(2, new TreeSet<>());
 		LibraryUpdate.Compared compared = compare(2);
 		assertTrue(compared.canAbort());
-		left = 2;
+		left = 3;
 		try {
 			LibraryUpdate.apply(files(), compared.take(), false);
 			fail("not cut");

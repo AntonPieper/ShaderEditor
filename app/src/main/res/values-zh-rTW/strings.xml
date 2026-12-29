@@ -1127,6 +1127,7 @@
 	<string name="library_file_merged">將變更，你的改動會保留</string>
 	<string name="library_file_yours">你改過它，你的改動會移除</string>
 	<string name="library_file_cut">寫入中斷後你又改過它：結尾可能遺失</string>
+	<string name="library_file_part">只有開頭部分：將補全</string>
 	<string name="library_keep">同時保留舊檔案</string>
 	<string name="library_keep_in">在 %1$s 中</string>
 	<string name="library_old_name">%s 舊版</string>
