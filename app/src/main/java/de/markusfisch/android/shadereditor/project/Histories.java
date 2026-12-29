@@ -89,11 +89,6 @@ final class Histories {
 	}
 
 	// Returns whether it was written.
-	boolean write(ProjectPath path, String hash, History history,
-			String merged) {
-		return write(path, hash, new Kept(history, merged));
-	}
-
 	boolean write(ProjectPath path, String hash, Kept kept) {
 		History history = kept.history();
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -329,12 +324,9 @@ final class Histories {
 		// One written before merges ends here.
 		String merged = in.available() > 0 ? Journal.readRevision(in) : null;
 		// One written before a merge could be undone ends here.
-		if (in.available() == 0) {
-			return new Kept(new History(undo, redo, revision, state,
-					selection), merged);
-		}
-		boolean behind = in.readBoolean();
-		int parts = in.readInt();
+		boolean more = in.available() > 0;
+		boolean behind = more && in.readBoolean();
+		int parts = more ? in.readInt() : -1;
 		if (parts > -1) {
 			List<History.Step> of = parts < undo.size() ? undo : redo;
 			int at = parts < undo.size() ? parts : parts - undo.size();
@@ -344,7 +336,8 @@ final class Histories {
 					step.stateBefore(), step.stateAfter(), step.grown(), true));
 		}
 		Kept kept = new Kept(new History(undo, redo, revision, state,
-				selection, behind), merged, readSide(in), readSide(in));
+				selection, behind), merged, more ? readSide(in) : null,
+				more ? readSide(in) : null);
 		return in.available() == 0 ? kept : null;
 	}
 

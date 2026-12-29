@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -152,7 +153,8 @@ public class MergeWithStoredTest {
 		write("// theirs\n" + code + "// more\n");
 		look();
 		merge();
-		assertEquals("1 place taken from the file", message());
+		// A message would lie over the bar.
+		assertNull(view(com.google.android.material.R.id.snackbar_text));
 		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
 		click(R.id.merge_bar_yours);
 		assertEquals("No conflicts left · 1 place taken from the file",
@@ -208,7 +210,10 @@ public class MergeWithStoredTest {
 							: "Kept your edits to ") + file().getTitle() + "]",
 					heard.get(last));
 			assertEquals(heard.toString(), "focus", heard.get(last - 1));
-			assertTrue(code().isAccessibilityFocused());
+			// On 23 the flag of a view with rendered comments does not tell.
+			assertSame(code(), ReflectionHelpers.callInstanceMethod(
+					screen.get().getWindow().getDecorView().getParent(),
+					"getAccessibilityFocusedHost"));
 			if (id == R.id.conflict_reload) {
 				ask();
 			}
@@ -410,10 +415,11 @@ public class MergeWithStoredTest {
 		settle();
 		assertTrue(shown(R.id.conflict_bar));
 		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
-		write("// newer\n" + code);
-		look();
+		// Undo led over the newer merge to the marks of the first: its side
+		// of the file is the first one's.
 		click(R.id.merge_bar_theirs);
-		assertEquals("// newer\n" + code, document().text().toString());
+		assertEquals("// theirs\n" + code, document().text().toString());
+		assertEquals("// third\n" + code, read());
 	}
 
 	@Test
@@ -500,6 +506,14 @@ public class MergeWithStoredTest {
 	}
 
 	private void touch() {
+		View root = screen.get().getWindow().getDecorView();
+		if (root.getWindowVisibility() != View.VISIBLE) {
+			// Robolectric has the window of 23 as gone, and Android takes a
+			// screen reader's focus from such a one with every layout.
+			ReflectionHelpers.setField(ReflectionHelpers.<Object>getField(root,
+					"mAttachInfo"), "mWindowVisibility", View.VISIBLE);
+			assertEquals(View.VISIBLE, root.getWindowVisibility());
+		}
 		shadowOf(manager()).setEnabled(true);
 		shadowOf(manager()).setTouchExplorationEnabled(true);
 		screen.windowFocusChanged(true);

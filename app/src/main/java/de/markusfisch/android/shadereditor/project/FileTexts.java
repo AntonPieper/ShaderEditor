@@ -941,8 +941,8 @@ public final class FileTexts {
 	// Only where the text came from tells whether it is saved. What reloads
 	// replaced stays within reach of undo: by the kept history when it leads
 	// to each, else by one step for each, the newest first. All of it is of
-	// the last merge: Undo ends there, so what is kept from before is out of
-	// reach, and what tells of no merge or another one is not taken.
+	// the last merge: no Undo leads further than over that, so what tells of
+	// no merge or another one is not taken.
 	private Opening withHistory(ProjectPath path, Opening opening,
 			boolean behind) {
 		if (!(opening instanceof Opened opened)) {

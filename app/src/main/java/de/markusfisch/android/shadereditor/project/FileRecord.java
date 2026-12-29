@@ -181,14 +181,6 @@ final class FileRecord {
 		return merged;
 	}
 
-	String read() {
-		return read;
-	}
-
-	Text readText() {
-		return readText;
-	}
-
 	Side other() {
 		return other;
 	}
@@ -230,8 +222,10 @@ final class FileRecord {
 		}
 		List<Histories.Read> reads = new ArrayList<>();
 		boolean unsaved = document.isModified();
-		if (!unsaved && readText == null && Objects.equals(base, read)) {
-			// Undone after a restart: the file is no longer needed for it.
+		if (!unsaved && readText == null) {
+			// Undone after a restart to what is stored: the file with it is no
+			// longer needed. A version Keep consented to is read by that too.
+			read = base;
 			readText = document.text();
 		}
 		for (Side side : new Side[]{unsaved ? side() : null, other}) {
@@ -522,11 +516,9 @@ final class FileRecord {
 		lineage = id;
 		another = journal >= 0 && noted;
 		this.document = document;
-		merged = side.merged();
-		read = side.read();
-		readText = side.text();
-		taken = side.taken();
-		again = side.again();
+		boolean consented = kept;
+		take(side);
+		kept = consented;
 		this.other = other;
 		behind = document.isBehind();
 		looked = false;
@@ -600,9 +592,10 @@ final class FileRecord {
 	/**
 	 * Merge the document with stored, the text stored at revision, by merge,
 	 * as the first step of a new history: Undo leads to the text as typed,
-	 * with all that held of it, and no further. Only while the document is still asked at revision at,
-	 * and in no batch, whose step would lead there. The text is unsaved, on
-	 * revision; until its journal is written, that has the text before.
+	 * with all that held of it, and no further. Only while the document is
+	 * still asked at revision at, and in no batch, whose step would lead
+	 * there. The text is unsaved, on revision; until its journal is written,
+	 * that has the text before.
 	 */
 	boolean adoptMerge(Request request, Document asked, int at,
 			StoredMerge.Merged merge, Text stored, String revision) {

@@ -39,7 +39,8 @@ public class HistoriesTest {
 		document.replace(0, 0, Text.of("// "));
 		document.undo();
 		hash = Histories.hash(document.text());
-		assertTrue(new Histories(dir).write(A, hash, document.history(), null));
+		assertTrue(new Histories(dir).write(A, hash,
+				new Histories.Kept(document.history(), null)));
 	}
 
 	@Test
@@ -91,7 +92,8 @@ public class HistoriesTest {
 				Histories.hash(Text.of("a\n\nb")));
 		assertEquals(high, Histories.hash(Text.of("\uD800")));
 		Histories histories = new Histories(dir);
-		assertTrue(histories.write(A, high, document.history(), null));
+		assertTrue(histories.write(A, high,
+				new Histories.Kept(document.history(), null)));
 		assertNull(histories.read(A, low));
 	}
 
@@ -121,7 +123,8 @@ public class HistoriesTest {
 		}
 		assertTrue(files[0].setLastModified(1_000_000L));
 		ProjectPath b = ProjectPath.parse("b.glsl").value();
-		assertTrue(new Histories(dir).write(b, hash, document.history(), null));
+		assertTrue(new Histories(dir).write(b, hash,
+				new Histories.Kept(document.history(), null)));
 		assertFalse(files[0].exists());
 		assertTrue(files[1].exists() && files[2].exists() &&
 				files[3].exists());

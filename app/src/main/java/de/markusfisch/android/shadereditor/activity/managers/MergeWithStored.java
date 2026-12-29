@@ -88,15 +88,15 @@ final class MergeWithStored implements FileMerge {
 	}
 
 	/**
-	 * Say what a merge just made took from the file, and go to its first
-	 * conflict, whoever asked for it.
+	 * Go to the first conflict of a merge just made, whoever asked for it, or
+	 * say that there is none and what it took from the file.
 	 */
 	void showNew() {
 		if (file == null || !file.getProject().showsMerge(file.getPath())) {
 			return;
 		}
-		String taken = taken();
 		if (name == null) {
+			String taken = taken();
 			// The bar with the button is gone.
 			MenuFocus.point(activity.findViewById(R.id.code_view));
 			String merged = activity.getString(R.string.merge_done);
@@ -104,9 +104,6 @@ final class MergeWithStored implements FileMerge {
 					? merged
 					: merged + ". " + taken);
 			return;
-		}
-		if (!taken.isEmpty()) {
-			Message.show(activity, taken);
 		}
 		deciding.showFirst();
 	}

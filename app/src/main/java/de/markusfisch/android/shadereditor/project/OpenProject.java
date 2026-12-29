@@ -1597,7 +1597,8 @@ public final class OpenProject {
 	 * Resolve the conflict of path as the user saw it at revision seen:
 	 * reload the stored text, keep the unsaved text so the next save
 	 * overwrites that revision, or merge both, see {@link StoredMerge}, which
-	 * begins a new history, as a pull with conflicts does: Undo ends there.
+	 * is the first step of a new history: Undo leads to the text as it was,
+	 * with the conflict, and no further.
 	 * What is typed meanwhile, or a batch that is open, leaves the text as
 	 * it is and in conflict. Nothing happens when the file is not in
 	 * conflict at seen anymore, or when what storage holds in its place is

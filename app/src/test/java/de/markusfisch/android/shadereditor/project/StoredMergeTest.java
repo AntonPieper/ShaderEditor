@@ -229,6 +229,67 @@ public class StoredMergeTest {
 		assertEquals(BASE.replace("1", "typed") + "file\n", text());
 	}
 
+	// The same text in other bytes was consented to while not in memory.
+	@Test
+	public void undoneToAVersionThatWasKeptTheMergeKnowsIt()
+			throws IOException {
+		conflict();
+		write(BASE.replace("\n", "\r\n"));
+		refresh();
+		document().replace(0, 0, Text.of("0"));
+		flush();
+		kill(false);
+		refresh();
+		choose(Choice.KEEP);
+		load();
+		document().replace(0, 0, Text.of("1"));
+		flush();
+		while (document().canUndo()) {
+			document().undo();
+		}
+		steps.settle();
+		assertEquals(BASE, text());
+		assertFalse(document().isModified());
+		flush();
+		document().replace(0, 1, Text.of("typed"));
+		flush();
+		write(BASE + "file\n");
+		refresh();
+		assertNull(choose(Choice.MERGE));
+		assertNull(project.openMerge(A));
+	}
+
+	// That of the merge before fits the same text, but leads over that one.
+	@Test
+	public void aHistoryFromBeforeTheSecondMergeIsNotTakenBehindIt()
+			throws IOException {
+		conflict();
+		merge();
+		flush();
+		File history = new File(new File(sessions, id), "history")
+				.listFiles((dir, name) -> name.endsWith(".history"))[0];
+		byte[] first = Files.readAllBytes(history.toPath());
+		String merged = text();
+		write(THEIRS.replace("theirs", "newer"));
+		refresh();
+		merge();
+		document().undo();
+		assertEquals(merged, text());
+		flush();
+		Files.write(history.toPath(), first);
+		kill(false);
+		load();
+		assertEquals(merged, text());
+		while (document().canUndo()) {
+			document().undo();
+		}
+		steps.settle();
+		// Else the text as typed would be written over what it never saw.
+		choose(Choice.KEEP);
+		save(false);
+		assertTrue(read(), !read().equals(MINE));
+	}
+
 	// Its history then is of the texts put aside alone.
 	@Test
 	public void behindTheMergeItStaysSoAlsoAfterAReload()
@@ -466,7 +527,7 @@ public class StoredMergeTest {
 			decide(0, Side.OURS);
 			flush();
 			assertTrue(new Histories(kept).write(A, hash,
-					before.history(), merged));
+					new Histories.Kept(before.history(), merged)));
 			kill(false);
 			load();
 			assertEquals("mine", text());
