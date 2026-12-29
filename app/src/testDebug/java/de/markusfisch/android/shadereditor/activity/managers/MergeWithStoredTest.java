@@ -139,7 +139,7 @@ public class MergeWithStoredTest {
 		settle();
 		assertEquals(mine + "// theirs\n", document().text().toString());
 		assertFalse(view(R.id.merge_bar) != null && shown(R.id.merge_bar));
-		assertEquals("Merged, not saved yet. 1 place taken from the file",
+		assertEquals("Merged. 1 place taken from the file",
 				message());
 		assertEquals(code + "// theirs\n", read());
 		document().undo();
@@ -332,7 +332,8 @@ public class MergeWithStoredTest {
 				document().replace(0, document().text().length(),
 						Text.of(code));
 				file().save(true);
-				settle();
+				// Else it takes along what is typed next.
+				Screens.until("it is saved", () -> !file().isModified());
 				ask();
 			}
 		}

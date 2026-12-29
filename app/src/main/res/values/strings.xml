@@ -2000,7 +2000,7 @@
 		<item quantity="other">%d more conflicts</item>
 	</plurals>
 	<string name="merge_no_conflicts">No conflicts left</string>
-	<string name="merge_done">Merged, not saved yet</string>
+	<string name="merge_done">Merged</string>
 	<plurals name="merge_taken">
 		<item quantity="one">%d place taken from the file</item>
 		<item quantity="other">%d places taken from the file</item>

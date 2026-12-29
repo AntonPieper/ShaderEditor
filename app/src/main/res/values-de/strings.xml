@@ -2000,7 +2000,7 @@
 		<item quantity="other">Noch %d Konflikte</item>
 	</plurals>
 	<string name="merge_no_conflicts">Keine Konflikte mehr</string>
-	<string name="merge_done">Zusammengeführt, noch nicht gespeichert</string>
+	<string name="merge_done">Zusammengeführt</string>
 	<plurals name="merge_taken">
 		<item quantity="one">%d Stelle aus der Datei übernommen</item>
 		<item quantity="other">%d Stellen aus der Datei übernommen</item>

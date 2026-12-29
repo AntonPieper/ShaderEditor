@@ -1943,7 +1943,7 @@
 		<item quantity="other">還有 %d 處衝突</item>
 	</plurals>
 	<string name="merge_no_conflicts">沒有衝突了</string>
-	<string name="merge_done">已合併，尚未儲存</string>
+	<string name="merge_done">已合併</string>
 	<plurals name="merge_taken">
 		<item quantity="other">已從檔案採用 %d 處</item>
 	</plurals>

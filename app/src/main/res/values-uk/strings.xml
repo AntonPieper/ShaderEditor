@@ -2076,7 +2076,7 @@
 		<item quantity="other">Ще %d конфлікту</item>
 	</plurals>
 	<string name="merge_no_conflicts">Конфліктів більше немає</string>
-	<string name="merge_done">Об’єднано, ще не збережено</string>
+	<string name="merge_done">Об’єднано</string>
 	<plurals name="merge_taken">
 		<item quantity="one">З файлу взято %d місце</item>
 		<item quantity="few">З файлу взято %d місця</item>
