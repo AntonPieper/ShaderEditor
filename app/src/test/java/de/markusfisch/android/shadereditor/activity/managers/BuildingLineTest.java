@@ -10,6 +10,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -50,6 +51,7 @@ public class BuildingLineTest {
 	private ActivityController<MainActivity> screen;
 	private int announced;
 	private long tapped;
+	private CountDownLatch held;
 
 	@Before
 	public void start() throws IOException {
@@ -262,8 +264,30 @@ public class BuildingLineTest {
 		Screens.until("none.frag fails", () -> !line().equals(building()));
 	}
 
+	@Test
+	public void noPictureBehindTheCodeIsNotSaidToBeBuilt() {
+		((ShaderViewManager) ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager")).setVisibility(false);
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(1000));
+		assertNotEquals(building(), line());
+		read.countDown();
+	}
+
+	// Also after a failed assertion, or the next to use the thread waits.
+	@After
+	public void letRead() {
+		if (held != null) {
+			held.countDown();
+		}
+	}
+
 	// The storage thread reads nothing until then.
-	private static void hold(CountDownLatch until) {
+	private void hold(CountDownLatch until) {
+		held = until;
 		ReflectionHelpers.<ExecutorService>getStaticField(Projects.class,
 				"QUEUE").execute(() -> {
 			try {

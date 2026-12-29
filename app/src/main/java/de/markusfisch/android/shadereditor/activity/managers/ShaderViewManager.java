@@ -543,7 +543,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 	private void sayBuilding() {
 		sayPosted = false;
-		if (resumed && (opening || showsPicture() && !engineIdle())) {
+		if (resumed && (opening && visible ||
+				showsPicture() && !engineIdle())) {
 			if (!building) {
 				saidAt = SystemClock.uptimeMillis();
 			}
