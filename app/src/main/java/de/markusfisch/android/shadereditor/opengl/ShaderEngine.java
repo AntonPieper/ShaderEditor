@@ -329,7 +329,10 @@ public final class ShaderEngine {
 	// GL thread, for a host that draws only when asked (stands): the time of
 	// the first frame since something changed after which the picture did
 	// not rest, 0 for none, and whether it was found to move by itself.
+	// That time stands while the view is hidden: away is how long it was.
 	private volatile long unsettled;
+	private long hiddenAt;
+	private long away;
 	private volatile boolean moves;
 	// What the host was told last.
 	private boolean toldRests;
@@ -1292,7 +1295,7 @@ public final class ShaderEngine {
 				lookView);
 		// The touch of this very frame, or one posted since, may have
 		// come before the host was told that it rests: one more frame.
-		boolean cameToRest = settle(build, now);
+		boolean cameToRest = settle(build, now - away);
 		// What is kept is looked at once more: no frame comes for it.
 		stirred |= cameToRest;
 		rests = rests();
@@ -1637,6 +1640,9 @@ public final class ShaderEngine {
 	// meanwhile, which onContextCreated() or onDetached() tells.
 	public void onHidden() {
 		keepTaken();
+		if (!hidden) {
+			hiddenAt = host.nanoTime();
+		}
 		hidden = true;
 		sound.setHidden(true);
 		sources.hide();
@@ -1659,7 +1665,7 @@ public final class ShaderEngine {
 		sound.setHidden(false);
 		settled = 0;
 		// Nor is the time away one in which it moved.
-		unsettled = 0;
+		away += host.nanoTime() - hiddenAt;
 		var last = reported;
 		var build = shaders.current();
 		boolean tuned = tunedHidden;
@@ -1789,7 +1795,9 @@ public final class ShaderEngine {
 	// Any thread. Paused, the next frame played has the new value.
 	private void changed(@NonNull Change change) {
 		stirred = true;
-		unsettled = 0;
+		if (reads.contains(change)) {
+			unsettled = 0;
+		}
 		var keep = keeping;
 		if (keep != null && change.fromHand() && reads.contains(change)) {
 			keep.hand();

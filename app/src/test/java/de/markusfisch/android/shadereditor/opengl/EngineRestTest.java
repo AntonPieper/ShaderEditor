@@ -327,6 +327,33 @@ public class EngineRestTest {
 		}
 	}
 
+	// A home screen is seen for seconds at a time, and touched: that begins
+	// nothing anew in a file that reads no touch.
+	@Test
+	public void onALowBatteryWhatMovesStandsAfterManyShortVisits() {
+		device.samples = 1;
+		engine.setStands(true);
+		engine.setPlan(prepare("main.frag", lines("#version 300 es",
+				"#pragma se input self frame=previous",
+				"uniform highp sampler2D own;",
+				"out highp vec4 color;", "void main() {}")), 1f,
+				"main.frag", null);
+		int frames = 0;
+		do {
+			if (frames % 300 == 299) {
+				engine.onHidden();
+				now += 3600000000000L;
+			} else if (frames % 300 == 100) {
+				touch();
+				engine.offset(frames, 0f);
+			}
+			frame();
+			assertTrue("stops", ++frames < 4000);
+		} while (!due.isEmpty() && due.get(0) != Change.NEVER);
+		assertEquals("the time away is none of it",
+				ShaderEngine.SETTLE_NS / 16000000L, frames, 20);
+	}
+
 	@Test
 	public void onALowBatteryWhatMovesByItselfStands() {
 		device.samples = 1;
