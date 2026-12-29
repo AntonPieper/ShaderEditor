@@ -864,4 +864,51 @@ public class WorldTest {
 					engine.draws("held.frag").size());
 		}
 	}
+
+	// #1633: all rests, until the picture they read is another part of the
+	// world, which no uniform of theirs says.
+	@Test
+	public void aMoveWakesWhatReadsAMovedPicture() {
+		var cells = input("\"cells.frag\"", "cells", Format.RGBA8);
+		var device = new FakeGlDevice();
+		var engine = new FakeEngine(device, TestProjects.prepare(
+				"eye.frag", TestProjects.lines("#version 300 es",
+						"#pragma se pass size=1x1", "uniform vec2 touch;",
+						"out uvec2 corner;",
+						"void main() { corner = uvec2(touch); }"),
+				"cells.frag", TestProjects.lines("#version 300 es",
+						"#pragma se pass size=16x16 world=64x64 " +
+								"window=\"eye.frag\"",
+						input("self frame=previous", "before", Format.RGBA8),
+						"out vec4 color;", "void main() { color = vec4(0); }"),
+				"beside.frag", TestProjects.lines("#version 300 es",
+						"#pragma se pass size=8x8", cells,
+						"out vec4 color;", "void main() { color = vec4(0); }"),
+				"main.frag", TestProjects.lines("#version 300 es", cells,
+						input("\"beside.frag\" frame=previous", "beside",
+								Format.RGBA8),
+						"out vec4 color;", "void main() { color = vec4(0); }")),
+				ALL);
+		engine.resize(16, 16);
+		device.samples = 0;
+		engine.draw(0);
+		int eye = engine.draws("eye.frag").get(0).target();
+		for (int i = 1; i < 9; ++i) {
+			device.draws.clear();
+			engine.draw(i);
+		}
+		var files = new String[]{"cells.frag", "beside.frag"};
+		for (var file : files) {
+			assertEquals(file, 0, engine.draws(file).size());
+		}
+		device.texels.put(eye, new float[]{Float.intBitsToFloat(8), 0, 0, 0});
+		engine.frame.touchX = 3;
+		engine.draw(9);
+		assertEquals(1, engine.draws("eye.frag").size());
+		device.draws.clear();
+		engine.draw(10);
+		for (var file : files) {
+			assertEquals(file, 1, engine.draws(file).size());
+		}
+	}
 }

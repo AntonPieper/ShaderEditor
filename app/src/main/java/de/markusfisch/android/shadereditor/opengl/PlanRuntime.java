@@ -1639,6 +1639,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 				outputs += Integer.bitCount(schedule.locations(pass));
 				targets[pass].move(window.pixelsX(pass),
 						window.pixelsY(pass), isHeldByFps(pass));
+				if (rest != null) {
+					// And who reads it.
+					rest.changed(pass);
+				}
 			} else if (targets[pass] != null) {
 				targets[pass].drawAll();
 				if (window.has(pass) && clocks[pass] != null) {
