@@ -626,17 +626,6 @@ public final class LibraryAdding {
 	 */
 	static boolean unfinished(ProjectStore files, Found library,
 			Into into) {
-		return unfinished(files, library, into, false, false);
-	}
-
-	/**
-	 * cut: an update of what needs the library was cut off, begun: while it
-	 * wrote this one. A line of an older version is then left from before, and
-	 * waits for the new one. Where it was not begun, what is there in part may
-	 * be the older version, and the user's.
-	 */
-	static boolean unfinished(ProjectStore files, Found library,
-			Into into, boolean cut, boolean begun) {
 		String there = into.there(library.name());
 		if (there == null) {
 			return false;
@@ -644,14 +633,11 @@ public final class LibraryAdding {
 			return true;
 		}
 		String named = into.entry(there);
-		boolean lags = cut && version(named) > 0 &&
-				version(named) < version(library.value()) &&
-				unversioned(named).equals(unversioned(library.value()));
-		if (named != null && !lags && (!named.equals(library.value()) ||
+		if (named != null && (!named.equals(library.value()) ||
 				named.startsWith("../"))) {
 			return false;
 		}
-		boolean waits = lags || begun || named == null && library.value() != null;
+		boolean waits = named == null && library.value() != null;
 		ProjectPath folder = ProjectPath.of(into.lib() + "/" + there);
 		if (!only(files, folder, "", library.files().keySet())) {
 			return false;
@@ -675,7 +661,7 @@ public final class LibraryAdding {
 				part = true;
 			}
 		}
-		return lags ? begun || !part : part;
+		return part;
 	}
 
 	// Whether there, a folder in lib/, holds no file: as good as none.
@@ -775,14 +761,17 @@ public final class LibraryAdding {
 	}
 
 	/**
-	 * The text of the manifest at, which is manifest now, with entries.
+	 * The text of the manifest at, which is manifest now, with entries, and
+	 * without those that are null.
 	 */
 	public static String named(String manifest, ProjectPath at,
 			Map<String, String> entries) throws Refused {
 		parse(manifest, at);
 		for (Map.Entry<String, String> entry : entries.entrySet()) {
-			manifest = ProjectManifest.add(manifest, entry.getKey(),
-					entry.getValue());
+			manifest = entry.getValue() == null
+					? ProjectManifest.without(manifest, entry.getKey())
+					: ProjectManifest.add(manifest, entry.getKey(),
+							entry.getValue());
 		}
 		return manifest;
 	}
@@ -810,7 +799,7 @@ public final class LibraryAdding {
 		return false;
 	}
 
-	private static String entry(Map<String, String> named, String folder) {
+	static String entry(Map<String, String> named, String folder) {
 		for (Map.Entry<String, String> entry : named.entrySet()) {
 			if (entry.getKey().equalsIgnoreCase(folder)) {
 				return entry.getValue();

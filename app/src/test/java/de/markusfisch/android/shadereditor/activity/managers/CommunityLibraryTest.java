@@ -173,8 +173,8 @@ public class CommunityLibraryTest {
 		CommunityLibraries.Fetcher real = CommunityLibraries.of(screen.get(),
 				new Projects(screen.get()));
 		ReflectionHelpers.setField(picking(), "community",
-				(CommunityLibraries.Fetcher) (id, above, base, to, done) -> {
-					answer[0] = () -> real.fetch(id, above, base, to, done);
+				(CommunityLibraries.Fetcher) (id, above, base, done) -> {
+					answer[0] = () -> real.fetch(id, above, base, done);
 					return () -> answer[0] = null;
 				});
 		return answer;

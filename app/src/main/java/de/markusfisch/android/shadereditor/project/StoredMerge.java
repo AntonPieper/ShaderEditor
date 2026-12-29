@@ -58,7 +58,9 @@ public final class StoredMerge {
 	static boolean isOpen(ProjectFiles.Content content) {
 		for (String line : content.text() != null
 				? content.text().toString().split("\n") : new String[0]) {
-			if (line.equals(BEGIN) || line.startsWith(END + Conflicts.STORED)) {
+			// A place may follow, which says nothing here.
+			if (line.equals(BEGIN) || line.startsWith(BEGIN + " ") ||
+					line.startsWith(END + Conflicts.STORED)) {
 				return true;
 			}
 		}

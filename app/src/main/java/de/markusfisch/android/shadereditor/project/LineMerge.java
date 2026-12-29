@@ -25,7 +25,6 @@ final class LineMerge {
 	static final int MOST_CHANGES = 4_000;
 	// In the lines and marks of rebased alone: a byte is less.
 	private static final String OWN = "\uffff";
-	private static final byte[] BOM = {(byte) 0xef, (byte) 0xbb, (byte) 0xbf};
 	private static final Pattern PLACE = Pattern.compile(
 			"<<<<<<< -(\\d{1,9}),(\\d{1,9})\n");
 
@@ -441,18 +440,6 @@ final class LineMerge {
 	static boolean same(byte[] one, byte[] other) {
 		return Arrays.equals(one, other) ||
 				Arrays.equals(plain(one), plain(other));
-	}
-
-	/**
-	 * The length of file whatever its line ends and byte order mark are, also
-	 * of a text that ends within a character.
-	 */
-	static int length(byte[] file) {
-		int length = file.length;
-		for (byte one : file) {
-			length -= one == '\r' ? 1 : 0;
-		}
-		return LibraryUpdate.begins(file, BOM) ? length - BOM.length : length;
 	}
 
 	/** The plain text with line ends as the first of as is. */

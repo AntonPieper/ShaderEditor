@@ -1183,8 +1183,6 @@
 	<string name="library_file_kept">stays, with your changes</string>
 	<string name="library_file_merged">changes, your changes stay in</string>
 	<string name="library_file_yours">you changed it, your changes go</string>
-	<string name="library_file_cut">cut off, then changed by you: its end may be missing</string>
-	<string name="library_file_part">only its start is there: it is made whole</string>
 	<string name="library_keep">Keep the old files too</string>
 	<string name="library_keep_in">in %1$s</string>
 	<string name="library_old_name">%s old</string>
@@ -1199,6 +1197,7 @@
 	<string name="library_call_twice">You have %1$s too, and it is new in %2$s</string>
 	<string name="library_comparing">Comparing %1$s…</string>
 	<string name="library_half">%1$s was changed in part: %2$s</string>
+	<string name="library_kept">%1$s is done. What was changed in between is in %2$s</string>
 	<string name="library_demo">What %1$s does</string>
 	<string name="library_demo_live">Running</string>
 	<string name="library_demo_touch">Running · touch it</string>

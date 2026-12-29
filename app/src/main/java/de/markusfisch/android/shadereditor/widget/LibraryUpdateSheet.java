@@ -353,20 +353,18 @@ public final class LibraryUpdateSheet {
 		for (Map.Entry<String, LibraryUpdate.State> file :
 				side.files().entrySet()) {
 			LibraryUpdate.State state = file.getValue();
-			boolean cut = state == LibraryUpdate.State.CUT ||
-					state == LibraryUpdate.State.PART;
 			// What the user wrote into a copy is told before it goes.
 			// Without a merge, side.lost() is null: any change goes.
 			boolean lost = (side.lost() != null ? side.lost()
 					: compared.yours()).contains(file.getKey()) &&
 					state != LibraryUpdate.State.NEW;
-			if (decided.contains(file.getKey()) && !cut && !lost) {
+			if (decided.contains(file.getKey()) && !lost) {
 				continue;
 			}
 			boolean stays = state == LibraryUpdate.State.KEPT ||
 					state == LibraryUpdate.State.ONLY ||
 					state == LibraryUpdate.State.MERGED;
-			row(files, lost || cut ? R.drawable.ic_warning : stays
+			row(files, lost ? R.drawable.ic_warning : stays
 							? R.drawable.ic_check : R.drawable.ic_code,
 					lines(file.getKey(), context.getString(lost
 							? R.string.library_file_yours
@@ -376,9 +374,7 @@ public final class LibraryUpdateSheet {
 								case GOES -> R.string.library_file_goes;
 								case KEPT -> R.string.library_file_kept;
 								case MERGED -> R.string.library_file_merged;
-								case CUT -> R.string.library_file_cut;
 								case ONLY -> R.string.library_file_only;
-								case PART -> R.string.library_file_part;
 							})));
 		}
 		if (!side.needed().isEmpty()) {

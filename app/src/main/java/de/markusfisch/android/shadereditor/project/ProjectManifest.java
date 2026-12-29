@@ -212,6 +212,11 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 	 * own, all else as it is. A text that is no JSON object stays.
 	 */
 	static String sent(String text) {
+		return without(text, null);
+	}
+
+	/** text without the line of library name; null: see {@link #sent}. */
+	static String without(String text, String name) {
 		Value root;
 		try {
 			root = new Reader(text).readManifest();
@@ -224,12 +229,16 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		}
 		List<Member> members = new ArrayList<>(
 				libraries.value.members.values());
+		List<String> names = new ArrayList<>(
+				libraries.value.members.keySet());
 		StringBuilder copy = new StringBuilder(text);
 		// From the last on, so that what stands before is where it was.
 		boolean kept = false;
 		for (int i = members.size(); i-- > 0; ) {
 			Value value = members.get(i).value;
-			if (value.type != Type.STRING || !value.text.startsWith("../")) {
+			if (name != null ? !nfc(names.get(i)).equalsIgnoreCase(nfc(name))
+					: value.type != Type.STRING ||
+							!value.text.startsWith("../")) {
 				kept = true;
 				continue;
 			}

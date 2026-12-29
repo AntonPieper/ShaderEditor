@@ -1126,8 +1126,6 @@
 	<string name="library_file_kept">保留，含你的改動</string>
 	<string name="library_file_merged">將變更，你的改動會保留</string>
 	<string name="library_file_yours">你改過它，你的改動會移除</string>
-	<string name="library_file_cut">寫入中斷後你又改過它：結尾可能遺失</string>
-	<string name="library_file_part">只有開頭部分：將補全</string>
 	<string name="library_keep">同時保留舊檔案</string>
 	<string name="library_keep_in">在 %1$s 中</string>
 	<string name="library_old_name">%s 舊版</string>
@@ -1142,6 +1140,7 @@
 	<string name="library_call_twice">你已有 %1$s，而它在 %2$s 中是新增的</string>
 	<string name="library_comparing">正在比較 %1$s…</string>
 	<string name="library_half">%1$s 只變更了一部分：%2$s</string>
+	<string name="library_kept">%1$s 已完成。期間更改的內容在 %2$s</string>
 	<string name="library_demo">%1$s 的效果</string>
 	<string name="library_demo_live">執行中</string>
 	<string name="library_demo_touch">執行中 · 觸控試試</string>

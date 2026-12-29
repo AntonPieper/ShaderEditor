@@ -94,9 +94,16 @@ public final class HalfUpdate {
 	// What the manifest said of the copy, and the files of that version.
 	final String was;
 	final Map<String, byte[]> base;
+	/**
+	 * Of one's own, what the manifest said of the copy when this began: it
+	 * says the folder of source once this is done, unless another came since.
+	 */
+	String line;
 	private final ProjectPath copy;
 	private final Map<String, String> choices = new LinkedHashMap<>();
 	private Map<String, byte[]> theirs;
+	// All of it, as it is written; null: it is made then.
+	private byte[] zip;
 	private boolean begun;
 
 	// theirs: the files of source as they were looked at, as one's own may
@@ -110,12 +117,30 @@ public final class HalfUpdate {
 		this.theirs = theirs;
 	}
 
+	/**
+	 * One with library, my own, which theirs are the files of: with what that
+	 * is now, also what it needs, whatever it becomes.
+	 */
+	static HalfUpdate ofOwn(ProjectPath copy, LibraryAdding.Source library,
+			String line, Map<String, byte[]> theirs)
+			throws LibraryAdding.Refused {
+		HalfUpdate live = new HalfUpdate(copy, COPY, library, Map.of(),
+				theirs);
+		live.line = line;
+		return of(copy, live.zip());
+	}
+
 	/** Whether an update of the library in the folder copy waits. */
 	public static boolean waits(ProjectStore files, ProjectPath copy) {
 		return files.updates() != null && files.updates().waits(copy);
 	}
 
-	/** Whether one of a library in folder waits, or of folder. */
+	/** Whether one waits for copy, or was cut off while it was written. */
+	public static boolean isIn(ProjectStore files, ProjectPath copy) {
+		return files.updates() != null && files.updates().isIn(copy);
+	}
+
+	/** Whether that is so of a library in folder, or of folder. */
 	static boolean waitsIn(ProjectStore files, ProjectPath folder) {
 		return files.updates() != null && files.updates().waitsIn(folder);
 	}
@@ -163,12 +188,12 @@ public final class HalfUpdate {
 		return source.value();
 	}
 
-	private interface Storage<T> {
+	interface Storage<T> {
 		T ask(WaitingUpdates updates) throws IOException;
 	}
 
 	// updates may be null for files that nothing can wait for.
-	private static <T> T ask(ProjectStore files, ProjectPath copy,
+	static <T> T ask(ProjectStore files, ProjectPath copy,
 			Storage<T> storage) throws LibraryAdding.Refused {
 		try {
 			if (files.updates() == null) {
@@ -188,26 +213,15 @@ public final class HalfUpdate {
 		if (!waits(files, copy)) {
 			return null;
 		}
-		ZipProjectFiles all;
+		HalfUpdate half;
 		try {
-			all = ZipProjectFiles.of(ask(files, copy, updates ->
-					updates.read(copy, WaitingUpdates.ZIP)), LIMITS);
-		} catch (ZipProjectFiles.Unusable e) {
-			throw new LibraryAdding.Refused(
-					Said.of(Said.Kind.UPDATE_DAMAGED));
+			half = of(copy, ask(files, copy, updates ->
+					updates.read(copy, WaitingUpdates.ZIP)));
+		} catch (LibraryAdding.Refused e) {
+			throw e.said().kind() == Said.Kind.NAMED ? e
+					: new LibraryAdding.Refused(
+							Said.of(Said.Kind.UPDATE_DAMAGED));
 		}
-		String[] says = text(bytes(all, ProjectPath.of(FIRST))).split("\n");
-		Map<String, byte[]> base = new TreeMap<>();
-		for (ProjectPath path : all.paths()) {
-			if (says.length < 4 && path.toString().startsWith("base/")) {
-				base.put(path.toString().substring(5), bytes(all, path));
-			}
-		}
-		HalfUpdate half = new HalfUpdate(copy, says[0],
-				// One of one's own lies where it was: its paths lead from there.
-				new LibraryAdding.Source(all, ProjectPath.of(says.length > 3
-						? says[3] : "new/" + says[2]), says[2], says[1],
-						says.length > 3, Set.of()), base, null);
 		half.begun = true;
 		byte[] choices = ask(files, copy, updates ->
 				updates.read(copy, WaitingUpdates.CHOICES));
@@ -221,47 +235,47 @@ public final class HalfUpdate {
 		return half;
 	}
 
-	/**
-	 * Whether all that was decided is in the copy, of which the manifest says
-	 * now, null for a merge that no manifest tells of, and only the end of
-	 * taking it away was cut off.
-	 */
-	boolean isDone(ProjectStore files, String now)
+	private static HalfUpdate of(ProjectPath copy, byte[] zip)
 			throws LibraryAdding.Refused {
-		if (!source.value().equals(now != null ? now : LIBRARY)) {
-			return false;
+		ZipProjectFiles all;
+		try {
+			// A folder of one's own may hold what no ZIP is read with.
+			all = ZipProjectFiles.of(zip, LIMITS);
+		} catch (ZipProjectFiles.Unusable e) {
+			throw new LibraryAdding.Refused(e.said());
 		}
-		for (String file : texts(files)) {
-			if (isDecided(files, file) && !isIn(files, file,
-					bytes(files, below(copy, file)))) {
-				return false;
+		String[] says = text(bytes(all, ProjectPath.of(FIRST))).split("\n");
+		Map<String, byte[]> base = new TreeMap<>();
+		for (ProjectPath path : all.paths()) {
+			if (says.length < 4 && path.toString().startsWith("base/")) {
+				base.put(path.toString().substring(5), bytes(all, path));
 			}
 		}
-		for (Map.Entry<String, String> one : choices.entrySet()) {
-			byte[] is = bytes(files, below(copy, one.getKey()));
-			if (one.getValue().startsWith(Choice.YOURS + ":")
-					? !one.getValue().equals(said(Choice.YOURS, is))
-					: one.getValue().startsWith(Choice.THEIRS + ":") &&
-							!LineMerge.same(theirs().get(one.getKey()), is)) {
-				return false;
-			}
-		}
-		return true;
+		HalfUpdate half = new HalfUpdate(copy, says[0],
+				// One of one's own lies where it was: its paths lead from there.
+				new LibraryAdding.Source(all, ProjectPath.of(says.length > 3
+						? says[3] : "new/" + says[2]), says[2], says[1],
+						says.length > 3, Set.of()), base, null);
+		half.line = says.length > 4 ? says[4] : null;
+		half.zip = zip;
+		return half;
 	}
 
-	// Whether is has what was decided of file, with what the user had changed
-	// in the copy when it was written.
-	private boolean isIn(ProjectStore files, String file, byte[] is)
+	/**
+	 * What is decided of the texts that is not in waited, all of one that
+	 * waited: the texts by their files.
+	 */
+	Map<String, byte[]> since(ProjectStore files, Map<String, byte[]> waited)
 			throws LibraryAdding.Refused {
-		WaitingUpdates.Draft draft = draft(files, file);
-		if (LineMerge.same(draft.merged(), is)) {
-			return true;
+		Map<String, byte[]> since = new TreeMap<>();
+		for (String file : texts(files)) {
+			WaitingUpdates.Draft draft = draft(files, file);
+			if (isDecided(draft, file) && !Arrays.equals(draft.bytes(),
+					waited.get(WaitingUpdates.name(file)))) {
+				since.put(file, draft.merged());
+			}
 		}
-		WaitingUpdates.Writing written = writing(files, copy).get(file);
-		return written != null && written.before() != null &&
-				LineMerge.isText(written.before()) &&
-				LineMerge.same(rebased(file, draft,
-						LineMerge.plain(written.before())), is);
+		return since;
 	}
 
 	// draft for is, the user's file as it is now.
@@ -416,7 +430,8 @@ public final class HalfUpdate {
 		}
 		for (String file : texts(files)) {
 			if (!asked.contains(file) && isDecided(files, file) &&
-					!isIn(files, file, plan.files().get(file))) {
+					!LineMerge.same(draft(files, file).merged(),
+							plan.files().get(file))) {
 				dropped.add(file);
 			}
 		}
@@ -490,8 +505,8 @@ public final class HalfUpdate {
 	 */
 	public List<ProjectPath> write(ProjectStore files, List<Clash> clashes)
 			throws LibraryAdding.Refused {
-		if (!begun && waits(files, copy)) {
-			// Another window began it.
+		if (begun ? UpdateLog.lies(files, copy) : isIn(files, copy)) {
+			// Another window began it, or writes it.
 			throw new LibraryAdding.Refused(Said.of(
 					Said.Kind.CHANGED_SINCE, copy.toString()));
 		}
@@ -510,7 +525,7 @@ public final class HalfUpdate {
 					clash.merged()));
 			written.add(merged(clash.file()));
 		}
-		byte[] zip = begun ? null : zip();
+		byte[] zip = begun ? null : this.zip != null ? this.zip : zip();
 		ask(files, copy, updates -> {
 			if (zip != null) {
 				updates.end(copy);
@@ -533,7 +548,7 @@ public final class HalfUpdate {
 			String file, byte[] yours, Choice choice)
 			throws LibraryAdding.Refused {
 		HalfUpdate half = read(files, copy);
-		if (half == null) {
+		if (half == null || UpdateLog.lies(files, copy)) {
 			throw new LibraryAdding.Refused(Said.of(
 					Said.Kind.CHANGED_SINCE, copy.toString()));
 		}
@@ -600,72 +615,15 @@ public final class HalfUpdate {
 		});
 	}
 
-	/** What the mark in folder says, whole, or null: nobody wrote one here. */
-	static byte[] mark(ProjectStore files, ProjectPath folder) {
-		try {
-			return files.updates() == null ? null
-					: files.updates().read(folder, WaitingUpdates.MARK);
-		} catch (IOException e) {
-			return null;
-		}
-	}
-
-	/** Before the mark itself is written; null: after it went. */
-	static void mark(ProjectStore files, ProjectPath folder, byte[] says)
-			throws LibraryAdding.Refused {
-		if (files.updates() != null) {
-			ask(files, folder, updates -> {
-				if (says != null) {
-					updates.write(folder, WaitingUpdates.MARK, says);
-				} else {
-					updates.forget(folder, WaitingUpdates.MARK);
-				}
-				return null;
-			});
-		}
-	}
-
-	/** What is to be written of copy, before the first file is. */
-	static void writing(ProjectStore files, ProjectPath copy,
-			Map<String, WaitingUpdates.Writing> writing)
-			throws LibraryAdding.Refused {
-		ask(files, copy, updates -> {
-			updates.writing(copy, writing);
-			return null;
-		});
-	}
-
-	/** The files of copy that the last Update or Undo was to write. */
-	static Map<String, WaitingUpdates.Writing> writing(ProjectStore files,
-			ProjectPath copy) throws LibraryAdding.Refused {
-		return ask(files, copy, updates -> updates.writing(copy));
-	}
-
 	/**
-	 * Keep of my library what it was as this was done, and what the copy was
+	 * What is kept of a merge that is done: what my library was, and the copy
 	 * before, or nothing of that where it is the same still.
 	 */
-	void remember(ProjectStore files) throws LibraryAdding.Refused {
-		Map<String, byte[]> is = LibraryAdding.files(new LibraryAdding.Source(
-				files, copy, copy.getFileName(), null, true, Set.of()), copy,
-				false, new long[]{ZipProjectFiles.LIMITS.bytes()});
-		Map<String, byte[]> was = new TreeMap<>(is);
-		for (Map.Entry<String, WaitingUpdates.Writing> file :
-				writing(files, copy).entrySet()) {
-			if (file.getValue().before() != null) {
-				was.put(file.getKey(), file.getValue().before());
-			} else {
-				was.remove(file.getKey());
-			}
-		}
+	byte[] merged(Map<String, byte[]> was, Map<String, byte[]> now)
+			throws LibraryAdding.Refused {
 		String before = hash(was);
-		String all = hash(theirs()) + "\n" +
-				(before.equals(hash(is)) ? "" : before);
-		ask(files, copy, updates -> {
-			updates.write(copy, WaitingUpdates.MERGED,
-					all.getBytes(StandardCharsets.UTF_8));
-			return null;
-		});
+		return (hash(theirs()) + "\n" + (before.equals(hash(now)) ? ""
+				: before)).getBytes(StandardCharsets.UTF_8);
 	}
 
 	/**
@@ -692,23 +650,6 @@ public final class HalfUpdate {
 		return all.toString();
 	}
 
-	/** It is in the copy: what waits goes, but for what it was done with. */
-	void end(ProjectStore files) throws LibraryAdding.Refused {
-		ask(files, copy, updates -> {
-			updates.end(copy);
-			return null;
-		});
-	}
-
-	/** Its Undo begins: it is not done any more. */
-	static void undo(ProjectStore files, ProjectPath copy)
-			throws LibraryAdding.Refused {
-		ask(files, copy, updates -> {
-			updates.forget(copy, WaitingUpdates.MERGED);
-			return null;
-		});
-	}
-
 	/** Give up what waits for copy, whatever it is. */
 	public static void abort(ProjectStore files, ProjectPath copy)
 			throws LibraryAdding.Refused {
@@ -723,7 +664,7 @@ public final class HalfUpdate {
 		String to = isOwn() ? source.folder().toString()
 				: "new/" + source.name();
 		all.put(FIRST, (was + "\n" + source.value() + "\n" + source.name() +
-				"\n" + (isOwn() ? to + "\n" : "")).getBytes(
+				"\n" + (isOwn() ? to + "\n" + line + "\n" : "")).getBytes(
 				StandardCharsets.UTF_8));
 		Map<String, byte[]> whole = new TreeMap<>();
 		List<String> missing = new ArrayList<>();
@@ -731,7 +672,10 @@ public final class HalfUpdate {
 				Integer.MAX_VALUE, null);
 		String folder = source.folder() + "/";
 		for (String path : whole.keySet()) {
-			String file = path.substring(folder.length());
+			String file = path.startsWith(folder)
+					? path.substring(folder.length())
+					// It went.
+					: ProjectManifest.FILE.toString();
 			if (!file.startsWith("lib/") &&
 					!file.equals(ProjectManifest.FILE.toString())) {
 				// As it was looked at, below: another may have come since.
@@ -761,12 +705,6 @@ public final class HalfUpdate {
 			}
 		} catch (IOException e) {
 			throw new LibraryAdding.Refused(StoreProblem.said(e));
-		}
-		try {
-			// A folder of one's own may hold what no ZIP is read with.
-			ZipProjectFiles.of(out.toByteArray(), LIMITS);
-		} catch (ZipProjectFiles.Unusable e) {
-			throw new LibraryAdding.Refused(e.said());
 		}
 		return out.toByteArray();
 	}

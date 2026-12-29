@@ -128,6 +128,9 @@ public class OwnMergeTest {
 	}
 
 	private LibraryUpdate.Compared sheet() throws Exception {
+		if (UpdateLog.lies(files(), COPY)) {
+			Applying.goOn(files(), COPY);
+		}
 		return LibraryUpdate.compare(files(), texts(), COPY, null,
 				9_000_000_000_000L, "%s old");
 	}
@@ -167,12 +170,8 @@ public class OwnMergeTest {
 		merge.half().write(files(), merge.take().clashes());
 	}
 
-	// As the app does it: what the sheet showed, compared again.
-	private LibraryUpdate.Applied apply() throws Exception {
-		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-				merge().take(), false);
-		LibraryUpdate.named(files(), COPY, null, applied);
-		return applied;
+	private UpdateLog apply() throws Exception {
+		return Applying.take(files(), merge(), false);
 	}
 
 	private void decide(String with) throws Exception {
@@ -207,12 +206,11 @@ public class OwnMergeTest {
 		assertTrue(HalfUpdate.shown(files(), text("glow.glsl")).isOwn());
 		decide("$1$2");
 		Map<String, String> before = read(COPY.toString());
-		LibraryUpdate.Applied applied = apply();
+		UpdateLog applied = apply();
 		assertEquals(END, read(COPY.toString()));
 		assertEquals(library, read("glow"));
 		assertFalse(HalfUpdate.waits(files(), COPY));
-		assertNull(applied.takeBack(files()));
-		applied.named(files());
+		assertNull(Applying.undo(files(), applied, COPY));
 		assertEquals(before, read(COPY.toString()));
 		assertEquals("decided still", Set.of(), open(merge()));
 		apply();
@@ -289,7 +287,7 @@ public class OwnMergeTest {
 			throws Exception {
 		decide("$2$1");
 		apply();
-		LibraryUpdate.apply(files(), sheet().put(), false);
+		Applying.put(files(), sheet(), false);
 		assertTrue(sheet().same());
 		assertEquals("void main() { glow(); }\n", read("glow").get(
 				"main.frag"));
@@ -311,32 +309,6 @@ public class OwnMergeTest {
 		Map<String, String> end = new TreeMap<>(END);
 		end.put("late.glsl", "late\n");
 		assertEquals(end, read(COPY.toString()));
-	}
-
-	@Test
-	public void withAnUndoOnTheWayNothingIsTakenForDone() throws Exception {
-		decide("$1$2");
-		Map<String, String> before = read(COPY.toString());
-		LibraryUpdate.Applied applied = apply();
-		for (int n = 0; ; ++n) {
-			left = n;
-			try {
-				assertNull(applied.takeBack(files()));
-				applied.named(files());
-				break;
-			} catch (Killed e) {
-				left = Integer.MAX_VALUE;
-				LibraryUpdate.Compared merge = merge();
-				if (merge != null) {
-					assertEquals("after " + n, Set.of(), open(merge));
-				} else {
-					assertEquals("after " + n, END, read(COPY.toString()));
-				}
-			}
-		}
-		left = Integer.MAX_VALUE;
-		assertEquals(before, read(COPY.toString()));
-		assertTrue(HalfUpdate.waits(files(), COPY));
 	}
 
 	private void killAnywhere(Map<String, String> end) throws Exception {
@@ -375,6 +347,19 @@ public class OwnMergeTest {
 				assertFalse(HalfUpdate.waits(files(), COPY));
 			}
 		}
+	}
+
+	// An app of before, or another one, left it.
+	@Test
+	public void aMarkSaysThatNobodyKnowsWhatIsThere() throws Exception {
+		write(COPY + "/.updating", "../glow\n");
+		LibraryUpdate.Compared sheet = sheet();
+		assertTrue(sheet.cut());
+		assertNull(sheet.merge());
+		assertNull(sheet.later());
+		Applying.take(files(), sheet, false);
+		assertTrue(sheet().same());
+		assertFalse(sheet().cut());
 	}
 
 	private boolean alike;
@@ -509,15 +494,13 @@ public class OwnMergeTest {
 	}
 
 	@Test
-	public void whatCouldNotBeReadAgainIsNotBegun() throws Exception {
+	public void whatCouldNotBeReadAgainIsRefusedAtOnce() throws Exception {
 		Map<String, String> before = read(COPY.toString());
 		assertTrue(new File(root, "glow").renameTo(
 				new File(root, "shadereditor-update")));
 		write("Sunset/shader-project.json", "{\"libraries\": " +
 				"{\"glow\": \"../shadereditor-update\"}}\n");
-		LibraryUpdate.Compared merge = merge();
-		assertThrows(LibraryAdding.Refused.class, () -> begin(merge));
-		assertFalse(HalfUpdate.waits(files(), COPY));
+		assertNotNull(merge().take().refused());
 		assertEquals(before, read(COPY.toString()));
 	}
 
@@ -542,109 +525,6 @@ public class OwnMergeTest {
 			}
 		}
 		return "";
-	}
-
-	// Not every storage writes a file as a whole: the first time, in a retry
-	// that finds a file in part, and in an Undo.
-	@Test
-	public void aMarkCutOffItselfHidesNothing() throws Exception {
-		alike = true;
-		begun();
-		Map<String, String> before = read(COPY.toString());
-		String note = merge().take().note();
-		Map<String, String> end = null;
-		for (int length = 0; length < note.length(); length += 7) {
-			begun();
-			kill(1, () -> LibraryUpdate.apply(files(), merge().take(),
-					false));
-			write(COPY + "/.updating", note.substring(0, length));
-			write(COPY + "/its.glsl", "it");
-			LibraryUpdate.Compared again = sheet();
-			assertTrue("at " + length, again.merges() && again.cut());
-			assertEquals("at " + length, LibraryUpdate.State.PART,
-					again.take().files().get("its.glsl"));
-			apply();
-			end = read(COPY.toString());
-			assertEquals("at " + length, "its\n", end.get("its.glsl"));
-			assertFalse(end.containsKey(".updating"));
-		}
-		assertFalse(before.equals(end));
-		begun();
-		LibraryUpdate.Applied applied = apply();
-		kill(2, () -> applied.takeBack(files()));
-		String undo = read(COPY.toString()).get(".updating");
-		write(COPY + "/.updating", undo.substring(0, undo.length() / 2));
-		assertTrue("nothing was put back yet", sheet().same());
-	}
-
-	// Another app, or an app of before, wrote it: nobody knows what is there.
-	@Test
-	public void aMarkNobodyCanReadIsACutAndStays() throws Exception {
-		String note = merge().take().note();
-		int rows = note.indexOf('\n', note.indexOf('\n') + 1) + 1;
-		for (String mark : new String[]{note.substring(0, 6),
-				note.substring(0, rows) + "<<<<<<< HEAD\n" +
-						note.substring(rows, note.lastIndexOf('\n')) +
-						"\n=======\n>>>>>>> topic\nend"}) {
-			write(COPY + "/.updating", mark);
-			LibraryUpdate.Compared sheet = sheet();
-			assertTrue(sheet.cut());
-			assertNull(sheet.merge());
-			assertNull(sheet.later());
-			assertEquals(mark, read(COPY.toString()).get(".updating"));
-		}
-	}
-
-	private interface Step {
-		void run() throws Exception;
-	}
-
-	private void kill(int after, Step step) throws Exception {
-		left = after;
-		try {
-			step.run();
-			throw new AssertionError("not killed");
-		} catch (Killed e) {
-			left = Integer.MAX_VALUE;
-		}
-	}
-
-	@Test
-	public void aDecisionMadeAfterAKillAtTheEndIsNotDroppedInSilence()
-			throws Exception {
-		for (int n = 0; n < 12; ++n) {
-			begun();
-			decide("$1$2");
-			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-					merge().take(), false);
-			left = n;
-			try {
-				LibraryUpdate.named(files(), COPY, null, applied);
-			} catch (Killed e) {
-				// It goes on below.
-			}
-			left = Integer.MAX_VALUE;
-			if (HalfUpdate.waits(files(), COPY)) {
-				draft("glow.glsl", "decided later\n");
-				assertEquals("after " + n, Set.of("glow.glsl"),
-						sheet().take().dropped());
-				assertEquals("decided later\n", draft("glow.glsl"));
-			} else {
-				merge();
-				assertEquals("after " + n, END.get("glow.glsl"),
-						read(COPY.toString()).get("glow.glsl"));
-			}
-		}
-	}
-
-	@Test
-	public void aFileShortenedAfterAKillIsNotMadeWholeInSilence()
-			throws Exception {
-		decide("$1$2");
-		LibraryUpdate.apply(files(), merge().take(), false);
-		write(COPY + "/glow.glsl", "top\nmine\n");
-		assertEquals(LibraryUpdate.State.PART,
-				sheet().take().files().get("glow.glsl"));
 	}
 
 	@Test
@@ -681,36 +561,6 @@ public class OwnMergeTest {
 				merge().take().files().get("late.glsl"));
 	}
 
-	// The manifest names another version by then, so nothing can finish it.
-	@Test
-	public void givenUpAfterAKillEachFileIsWhatItWas() throws Exception {
-		boolean killed = true;
-		for (int n = 3; killed; ++n) {
-			begun();
-			decide("$2");
-			Map<String, String> before = read(COPY.toString());
-			LibraryUpdate.Side side = merge().take();
-			left = n;
-			try {
-				LibraryUpdate.apply(files(), side, false);
-				killed = false;
-			} catch (Killed e) {
-				// Of what was written last only the start is there.
-			}
-			left = Integer.MAX_VALUE;
-			if (read(COPY.toString()).get("glow.glsl").startsWith("top\nits")) {
-				write(COPY + "/glow.glsl", "top\ni");
-			}
-			write("Sunset/shader-project.json",
-					"{\"libraries\": {\"glow\": \"mira/glow@2\"}}\n");
-			assertTrue(assertThrows(LibraryUpdate.Published.class,
-					this::sheet).stale);
-			LibraryUpdate.abort(files(), COPY);
-			assertEquals("after " + n, before, read(COPY.toString()));
-			assertFalse(HalfUpdate.waits(files(), COPY));
-		}
-	}
-
 	@Test
 	public void ofManyFilesEachIsAskedForOnce() throws Exception {
 		for (int i = 0; i < 150; ++i) {
@@ -729,12 +579,12 @@ public class OwnMergeTest {
 		write("glow/shader-project.json",
 				"{\"libraries\": {\"noise\": \"../noise\"}}\n");
 		write("glow/lib/noise/noise.glsl", "noise\n");
-		assertEquals(Map.of("noise", "../noise"), merge().take().names());
+		assertEquals("../noise", merge().take().names().get("noise").now());
 		decide("$1");
 		assertTrue(new File(root, "glow").renameTo(new File(root, "gone")));
 		LibraryUpdate.Compared merge = merge();
-		assertEquals("as it began", Map.of("noise", "../noise"),
-				merge.take().names());
+		assertEquals("as it began", "../noise",
+				merge.take().names().get("noise").now());
 		assertEquals(List.of("noise"), merge.take().needed());
 	}
 

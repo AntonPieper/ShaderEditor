@@ -1,9 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -19,21 +17,20 @@ import java.util.TreeMap;
  * folder that has the path of the copy, and follows that as the journals do.
  * An update is there once its ZIP is, which is written last and goes first.
  * The rest are its choices and a file for each text, which has the user's
- * file it was made of and the text itself, so the two are always a pair, and
- * what the last Update or Undo of it was to write.
+ * file it was made of and the text itself, so the two are always a pair.
+ * Beside it lies what is being written, see UpdateLog.
  */
 public final class WaitingUpdates implements FileTexts.Kept {
 	/** Where the editor finds the texts, in the copy: no storage has it. */
 	static final String FOLDER = ".shadereditor-update";
 	static final String ZIP = "zip";
 	static final String CHOICES = "choices";
-	private static final String WRITING = "writing";
+	// What an app of before was writing, see writing.
+	static final String WRITING = "writing";
+	static final String LOG = "log";
 	// Stays when the rest goes: what a library of one's own was as a merge
 	// with it was done, and the copy before.
 	static final String MERGED = "merged";
-	// Stays too: what the mark in the copy says, see LibraryUpdate.UPDATING,
-	// whole also where a storage cuts that one off.
-	static final String MARK = "mark";
 	private static final String TEXT = "text-";
 
 	/** A text with the user's file it was made of. */
@@ -41,48 +38,6 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		byte[] bytes() {
 			return ByteBuffer.allocate(4 + yours.length + merged.length)
 					.putInt(yours.length).put(yours).put(merged).array();
-		}
-	}
-
-	/**
-	 * A file that is written over another: the two, whole, and what was there
-	 * in truth, which a kill may have cut off. Null where there is none.
-	 */
-	record Writing(byte[] before, byte[] after, byte[] there) {
-		/**
-		 * Whether is was left by a kill, and is neither of the two. No write
-		 * leaves none: the user deleted that. One the user cut short is not
-		 * told from it.
-		 */
-		boolean isCut(byte[] is) {
-			return is != null && !Arrays.equals(is, before) &&
-					!Arrays.equals(is, after) && (Arrays.equals(is, there) ||
-							begins(before, is) || begins(after, is));
-		}
-
-		/**
-		 * Whether text, which the user changed, may be of what a kill left.
-		 * Its end does not say it, as any lines may stand there twice: it is
-		 * told of each that does not begin with the whole of one of the two.
-		 */
-		boolean lacksEnd(byte[] text) {
-			byte[] is = LineMerge.plain(text);
-			byte[] old = LineMerge.plain(before);
-			byte[] now = LineMerge.plain(after);
-			return LineMerge.isText(text) && !Arrays.equals(is, old) &&
-					!Arrays.equals(is, now) && !isWhole(old, now, is) &&
-					!isWhole(now, old, is);
-		}
-
-		// Whether is begins with one, and is no part of the longer other.
-		private static boolean isWhole(byte[] one, byte[] other, byte[] is) {
-			return one != null && LibraryUpdate.begins(is, one) &&
-					(other == null || one.length >= other.length ||
-							!LibraryUpdate.begins(other, one));
-		}
-
-		private static boolean begins(byte[] whole, byte[] is) {
-			return whole != null && LibraryUpdate.begins(whole, is);
 		}
 	}
 
@@ -102,7 +57,17 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		return disk.isFile(new File(folder(copy), ZIP));
 	}
 
-	/** Whether one waits for path or for what is in it. */
+	private boolean isIn(File folder) {
+		return disk.isFile(new File(folder, ZIP)) ||
+				disk.isFile(new File(folder, LOG));
+	}
+
+	/** Whether one waits for copy or is being written. */
+	boolean isIn(ProjectPath copy) {
+		return isIn(folder(copy));
+	}
+
+	/** As {@link #isIn}, for path or for what is in it. */
 	boolean waitsIn(ProjectPath path) {
 		return waitsIn(path != null ? new File(root, path.toString()) : root);
 	}
@@ -111,7 +76,7 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		File[] files = disk.list(folder);
 		for (File file : files != null ? files : new File[0]) {
 			if (file.getName().equals(FOLDER)
-					? disk.isFile(new File(file, ZIP)) : waitsIn(file)) {
+					? isIn(file) : waitsIn(file)) {
 				return true;
 			}
 		}
@@ -128,8 +93,12 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	/** In one rename. */
 	void write(ProjectPath copy, String name, byte[] bytes)
 			throws IOException {
-		if (!Journal.replace(disk, folder(copy), name,
-				out -> out.write(bytes), null)) {
+		write(copy, name, (ProjectStore.Source) out -> out.write(bytes));
+	}
+
+	void write(ProjectPath copy, String name, ProjectStore.Source source)
+			throws IOException {
+		if (!Journal.replace(disk, folder(copy), name, source, null)) {
 			throw new IOException("the app's storage cannot be written");
 		}
 	}
@@ -150,38 +119,26 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		write(copy, name(file), draft.bytes());
 	}
 
-	/** Before the first of them is written; by their paths in the copy. */
-	void writing(ProjectPath copy, Map<String, Writing> files)
-			throws IOException {
-		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-		DataOutputStream out = new DataOutputStream(bytes);
-		out.writeInt(files.size());
-		for (Map.Entry<String, Writing> file : files.entrySet()) {
-			out.writeUTF(file.getKey());
-			for (byte[] one : new byte[][]{file.getValue().before(),
-					file.getValue().after(), file.getValue().there()}) {
-				out.writeInt(one != null ? one.length : -1);
-				out.write(one != null ? one : new byte[0]);
-			}
-		}
-		write(copy, WRITING, bytes.toByteArray());
-	}
-
-	Map<String, Writing> writing(ProjectPath copy) throws IOException {
-		Map<String, Writing> files = new TreeMap<>();
+	/**
+	 * What an app of before was writing when it was cut off, by the paths in
+	 * the copy: each file before and after.
+	 */
+	Map<String, byte[][]> writing(ProjectPath copy) throws IOException {
+		Map<String, byte[][]> files = new TreeMap<>();
 		byte[] bytes = read(copy, WRITING);
 		if (bytes != null) {
 			DataInputStream in = new DataInputStream(
 					new ByteArrayInputStream(bytes));
 			for (int i = in.readInt(); i-- > 0; ) {
-				files.put(in.readUTF(), new Writing(one(in), one(in),
-						one(in)));
+				files.put(in.readUTF(), new byte[][]{one(in), one(in)});
+				// What was there in truth.
+				one(in);
 			}
 		}
 		return files;
 	}
 
-	private static byte[] one(DataInputStream in) throws IOException {
+	static byte[] one(DataInputStream in) throws IOException {
 		int length = in.readInt();
 		if (length < 0) {
 			return null;
@@ -192,7 +149,7 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	}
 
 	// Any path is a name, whatever the storage takes for one.
-	private static String name(String file) {
+	static String name(String file) {
 		return TEXT + ProjectFiles.revision(file.getBytes(
 				StandardCharsets.UTF_8)).substring("sha256:".length());
 	}
@@ -228,7 +185,7 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		deleteAll(folder(copy));
 	}
 
-	/** It is done: all but MERGED and MARK goes. */
+	/** It is done: all but MERGED and LOG goes. */
 	void end(ProjectPath copy) throws IOException {
 		if (!disk.delete(new File(folder(copy), ZIP))) {
 			throw new IOException("the app's storage cannot be written");
@@ -237,15 +194,17 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		File[] files = disk.list(folder(copy));
 		for (File file : files != null ? files : new File[0]) {
 			if (!file.getName().equals(MERGED) &&
-					!file.getName().equals(MARK)) {
+					!file.getName().equals(LOG)) {
 				disk.delete(file);
 			}
 		}
 	}
 
 	/** One of those that stay. */
-	void forget(ProjectPath copy, String name) {
-		disk.delete(new File(folder(copy), name));
+	void forget(ProjectPath copy, String name) throws IOException {
+		if (!disk.delete(new File(folder(copy), name))) {
+			throw new IOException("the app's storage cannot be written");
+		}
 	}
 
 	void deleteAll() {

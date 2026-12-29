@@ -1244,8 +1244,6 @@
 	<string name="library_file_kept">останется с вашими изменениями</string>
 	<string name="library_file_merged">изменится, ваши изменения останутся</string>
 	<string name="library_file_yours">изменён вами, ваши изменения исчезнут</string>
-	<string name="library_file_cut">записан не до конца, потом изменён вами: конец может отсутствовать</string>
-	<string name="library_file_part">есть только начало: будет записан целиком</string>
 	<string name="library_keep">Сохранить и старые файлы</string>
 	<string name="library_keep_in">в %1$s</string>
 	<string name="library_old_name">%s (старая версия)</string>
@@ -1260,6 +1258,7 @@
 	<string name="library_call_twice">%1$s есть и у вас, а в %2$s это имя новое</string>
 	<string name="library_comparing">Сравнение: %1$s…</string>
 	<string name="library_half">%1$s: изменено частично: %2$s</string>
+	<string name="library_kept">%1$s: готово. Изменённое за это время лежит в %2$s</string>
 	<string name="library_demo">Что делает %1$s</string>
 	<string name="library_demo_live">Работает</string>
 	<string name="library_demo_touch">Работает · коснитесь</string>
