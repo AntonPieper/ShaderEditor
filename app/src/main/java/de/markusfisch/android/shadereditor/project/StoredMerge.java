@@ -51,6 +51,16 @@ public final class StoredMerge {
 		return own;
 	}
 
+	/** Whether text, unsaved or null for none, has a mark of any such merge. */
+	static boolean isOpen(String text) {
+		for (String line : text != null ? text.split("\n") : new String[0]) {
+			if (line.equals(BEGIN) || line.startsWith(END + Conflicts.STORED)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** name while text has a mark of the merge it is of, else null. */
 	static String open(Text text, String name) {
 		return open(text, name, 0, text.lineCount() - 1);

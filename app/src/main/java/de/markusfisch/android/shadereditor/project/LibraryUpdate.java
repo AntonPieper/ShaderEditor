@@ -893,8 +893,15 @@ public final class LibraryUpdate {
 			ProjectPath path = below(source.folder(), file.getKey());
 			if (!Arrays.equals(bytes(walk, path), file.getValue())) {
 				// Not saved yet.
+				if (StoredMerge.isOpen(SourceText.decode(file.getValue()))) {
+					// Its marks are for nobody else to write.
+					throw new LibraryAdding.Refused(Said.of(
+							Said.Kind.CHANGED_ELSEWHERE, path.toString()));
+				}
 				changed = now;
-				break;
+			}
+			if (changed == now) {
+				continue;
 			}
 			ProjectPath in = ProjectPath.of(path.getFolder());
 			if (looked.add(in.toString()) &&

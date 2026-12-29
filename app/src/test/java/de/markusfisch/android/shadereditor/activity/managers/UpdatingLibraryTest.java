@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -301,6 +302,28 @@ public class UpdatingLibraryTest {
 		assertTrue(told.toString(), told.contains("half glow"));
 		assertTrue(names.text().toString(),
 				names.text().toString().contains("zoe/noise@9"));
+	}
+
+	// Its marks are in no file until all is decided, whoever writes.
+	@Test
+	public void aFileBeingMergedWithStorageIsNotCompared() throws Exception {
+		Document text = load(file);
+		text.replace(0, 0, Text.of("float mine;\n"));
+		disk.settle();
+		disk.write(file.toString(), "float other;\n" + OLD);
+		disk.project.refresh(read -> {
+		});
+		disk.settle();
+		disk.project.resolve(file, OpenProject.Choice.MERGE,
+				disk.project.seen(file));
+		disk.settle();
+		assertNotNull(disk.project.openMerge(file));
+		compare();
+		assertEquals(List.of("cannot compare glow"), told);
+		disk.restart();
+		compare();
+		assertEquals("also before it is opened again",
+				List.of("cannot compare glow", "cannot compare glow"), told);
 	}
 
 	// The folder was chosen anew, and then another window says a third one.
