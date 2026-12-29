@@ -159,6 +159,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	static final long BUILDING_MS = 300;
 	private final Runnable sayBuilding = this::sayBuilding;
 	private boolean building;
+	// A shader tapped is still read, so the engine has nothing of it yet;
+	// whether it was said meanwhile, and whether sayBuilding is posted.
+	private boolean opening;
+	private boolean saidOpening;
+	private boolean sayPosted;
 	// Between onResume() and onPause().
 	private boolean resumed;
 	private final Opened opened;
@@ -286,12 +291,17 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@NonNull Object picture, @Nullable ShaderEngine.Drawn earlier) {
 		setQuality(quality);
 		shaderSource = null;
+		boolean tapped = opening;
+		opening = false;
 		tellPlan(picture);
 		++given;
 		listener.onShaderLoading(null);
 		shaderView.setPlan(preparation, quality, picture, earlier);
 		showPicture(true);
-		awaitBuild();
+		// A tapped one counts from the tap.
+		if (!tapped || !sayPosted && !building) {
+			awaitBuild();
+		}
 	}
 
 	/**
@@ -306,6 +316,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
+		opening = false;
 		++given;
 		shaderView.continuePlan(preparation, quality, picture, tunings,
 				heard);
@@ -488,25 +499,48 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		soundListener = listener;
 	}
 
+	/** A shader tapped is read: it is said to be built from now on. */
+	void awaitOpening() {
+		opening = true;
+		saidOpening = false;
+		awaitBuild();
+	}
+
+	/** What was tapped is not given to the engine after all. */
+	void endOpening() {
+		if (opening) {
+			opening = false;
+			if (engineIdle()) {
+				endBuild();
+			}
+		}
+	}
+
+	private boolean engineIdle() {
+		return shaderView.getEngine().requested() == 0 || hasShaderSettled();
+	}
+
 	// Counts from the newest request; once said, it stays until it ends.
 	private void awaitBuild() {
 		mainHandler.removeCallbacks(sayBuilding);
 		if (!building || opened.untold) {
+			sayPosted = true;
 			mainHandler.postDelayed(sayBuilding, BUILDING_MS);
 		}
 	}
 
 	private void sayBuilding() {
-		if (resumed && showsPicture() &&
-				shaderView.getEngine().requested() > 0 &&
-				!hasShaderSettled()) {
+		sayPosted = false;
+		if (resumed && (opening || showsPicture() && !engineIdle())) {
 			building = true;
-			listener.onBuilding(true, opened.untold);
+			listener.onBuilding(true, opening ? !saidOpening : opened.untold);
+			saidOpening |= opening;
 			opened.untold = false;
 		}
 	}
 
 	private void endBuild() {
+		sayPosted = false;
 		mainHandler.removeCallbacks(sayBuilding);
 		if (building) {
 			building = false;
@@ -519,7 +553,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		// may leave nothing to run for a while.
 		if (picture != null && !picture.equals(opened.picture)) {
 			opened.picture = picture;
-			opened.untold = true;
+			opened.untold = !saidOpening;
+		}
+		if (picture != null) {
+			saidOpening = false;
 		}
 		SoundListener told = soundListener;
 		if (told != null) {
@@ -570,6 +607,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderSource = null;
 		tellPlan(null);
 		showPicture(false);
+		opening = false;
 		opened.untold = false;
 		endBuild();
 		listener.onLastPicture(false);
@@ -911,8 +949,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				mainHandler.post(() -> {
 					settledRequest = request;
 					if (hasShaderSettled()) {
-						opened.untold = false;
-						endBuild();
+						// Not of the one being read.
+						if (!opening) {
+							opened.untold = false;
+							endBuild();
+						}
 						listener.onShaderSettled(drew);
 					}
 				});

@@ -2594,6 +2594,15 @@ public final class LibraryScreen implements ShaderScreen {
 				tuningEnded(errors);
 			}
 
+			@Override
+			public void onOpening(boolean opening) {
+				if (opening) {
+					shaderViewManager.awaitOpening();
+				} else {
+					shaderViewManager.endOpening();
+				}
+			}
+
 			// The shader is saved from the text the editor has.
 			@Override
 			public void onShowing() {

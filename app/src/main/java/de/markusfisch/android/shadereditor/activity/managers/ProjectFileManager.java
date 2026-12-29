@@ -109,6 +109,10 @@ public final class ProjectFileManager {
 		default void onStands() {
 		}
 
+		// A file asked for is being read, or no longer is without a build.
+		default void onOpening(boolean opening) {
+		}
+
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
 
@@ -339,6 +343,9 @@ public final class ProjectFileManager {
 	// As a tap on it does.
 	public void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
+		if (!isShown(key, path)) {
+			listener.onOpening(true);
+		}
 		open(key, path, single, true, null);
 	}
 
@@ -353,6 +360,7 @@ public final class ProjectFileManager {
 			// A file asked for before no longer comes.
 			++asked;
 			arrived();
+			listener.onOpening(false);
 			return;
 		}
 		OpenProject project = shown.getProject();
@@ -476,6 +484,7 @@ public final class ProjectFileManager {
 			// A file asked for before no longer comes.
 			++asked;
 			arrived();
+			listener.onOpening(false);
 			editor.navigateTo(line, column);
 			return;
 		}
@@ -574,6 +583,7 @@ public final class ProjectFileManager {
 			@Nullable Said problem, @Nullable Runnable then) {
 		if (ask == asked) {
 			arrived();
+			listener.onOpening(false);
 		}
 		if (ask != asked || destroyed || problem == null) {
 			return;
@@ -882,6 +892,7 @@ public final class ProjectFileManager {
 		editor.setBuilt(lines != null ? lines.off(at, language) : null,
 				prepared.texts().get(at), language, located);
 		if (stands) {
+			listener.onOpening(false);
 			listener.onStands();
 			return;
 		}

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.EditorInfo;
@@ -25,6 +26,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
@@ -47,6 +49,7 @@ public class BuildingLineTest {
 
 	private ActivityController<MainActivity> screen;
 	private int announced;
+	private long tapped;
 
 	@Before
 	public void start() throws IOException {
@@ -74,7 +77,7 @@ public class BuildingLineTest {
 	@Test
 	public void aQuickBuildShowsNothing() {
 		open("two.frag");
-		after(299);
+		afterTap(299);
 		assertLine("58 fps");
 		settled(true);
 		after(2000);
@@ -85,7 +88,7 @@ public class BuildingLineTest {
 	@Test
 	public void aSlowBuildSaysSoUntilItDrewAndIsSpokenOnceOfAnOpening() {
 		open("two.frag");
-		after(299);
+		afterTap(299);
 		assertLine("58 fps");
 		after(1);
 		assertLine(building());
@@ -224,6 +227,59 @@ public class BuildingLineTest {
 		assertEquals(1, announced());
 	}
 
+	// A shader of many files is read for seconds before the engine has it.
+	@Test
+	public void theReadingOfAShaderSaysItFromTheTapOnAndOnlyOnce() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		int before = engine().requested();
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(299));
+		assertLine("58 fps");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(1));
+		assertLine(building());
+		assertEquals(1, announced());
+		read.countDown();
+		Screens.until("two.frag runs", () -> engine().requested() != before);
+		after(300);
+		assertLine(building());
+		assertEquals(0, announced());
+		settled(true);
+		assertLine("58 fps");
+	}
+
+	@Test
+	public void aShaderThatCannotBeReadStopsSayingIt() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("none.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(300));
+		assertLine(building());
+		read.countDown();
+		Screens.until("none.frag fails", () -> !line().equals(building()));
+	}
+
+	// The storage thread reads nothing until then.
+	private static void hold(CountDownLatch until) {
+		ReflectionHelpers.<ExecutorService>getStaticField(Projects.class,
+				"QUEUE").execute(() -> {
+			try {
+				until.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	private void tap(String name) {
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		files.open(files.key(), ProjectPath.parse(name).value(), false);
+	}
+
 	private String building() {
 		return screen.get().getString(R.string.tuning_building);
 	}
@@ -244,6 +300,11 @@ public class BuildingLineTest {
 	private void rate(String rate) {
 		frame().setFrameRate(rate);
 		round();
+	}
+
+	// Lets time pass until millis after the tap of open().
+	private void afterTap(int millis) {
+		after((int) (tapped + millis - SystemClock.uptimeMillis()));
 	}
 
 	// Runs what is due, then lets millis pass.
@@ -269,13 +330,13 @@ public class BuildingLineTest {
 		round();
 	}
 
-	// Opens name and returns once it is given to the engine, with no time
-	// passed.
+	// Opens name and returns once it is given to the engine.
 	private void open(String name) {
 		ProjectFileManager files = ReflectionHelpers.getField(
 				ReflectionHelpers.getField(screen.get(), "screen"), "files");
 		ProjectPath path = ProjectPath.parse(name).value();
 		int before = engine().requested();
+		tapped = SystemClock.uptimeMillis();
 		files.open(files.key(), path, false);
 		Screens.until(name + " runs", () -> path.equals(
 				files.file().getPath()) && engine().requested() != before);
