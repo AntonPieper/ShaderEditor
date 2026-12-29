@@ -108,7 +108,7 @@ public final class TuningSession {
 		@NonNull
 		final TunedPlace place;
 		@NonNull
-		final String start;
+		String start;
 		final int id;
 		int from;
 		int to;
@@ -122,6 +122,9 @@ public final class TuningSession {
 		boolean constant;
 		// No program compiles it: a uniform nothing reads.
 		boolean off;
+		// Restored inside parentheses the session before wrote round it:
+		// start had none.
+		boolean wrapped;
 
 		Number(@NonNull TunedPlace place, @NonNull String start, int id) {
 			this.place = place;
@@ -251,6 +254,40 @@ public final class TuningSession {
 				? now
 				: n.place.movedBy(n.from - n.place.signStart),
 				n.start, text(n), n.id);
+	}
+
+	/**
+	 * A number that is another than when the bar opened: its text now at
+	 * from, and then.
+	 */
+	public record Changed(int from, @NonNull String text,
+			@NonNull String start) {
+	}
+
+	/** What a screen made again restores, also after the end. */
+	@NonNull
+	public List<Changed> changedNumbers() {
+		List<Changed> changed = new ArrayList<>();
+		for (Number n : numbers) {
+			if (n.wrapped) {
+				changed.add(new Changed(n.from - 1, "(" + n.seen + ")",
+						n.start));
+			} else if (!n.start.equals(n.seen)) {
+				changed.add(new Changed(n.from, n.seen, n.start));
+			}
+		}
+		return changed;
+	}
+
+	/** Before and Revert take place back to start, as the bar had it. */
+	public void restore(@NonNull TunedPlace place, @NonNull String text,
+			@NonNull String start) {
+		Number n = numberAt(place.signStart);
+		if (n == null) {
+			n = join(place);
+		}
+		n.start = start;
+		n.wrapped = text.startsWith("(") && !start.startsWith("(");
 	}
 
 	/** value, kept in the range of the control the tuned number is in. */
@@ -688,7 +725,8 @@ public final class TuningSession {
 	private void revert() {
 		List<Number> back = new ArrayList<>();
 		for (Number n : numbers) {
-			if (!n.start.equals(written(n)) && written(n).equals(n.seen)) {
+			if ((n.wrapped || !n.start.equals(written(n))) &&
+					written(n).equals(n.seen)) {
 				back.add(n);
 			}
 		}
@@ -699,7 +737,10 @@ public final class TuningSession {
 				(b.start.length() - b.seen.length()));
 		edit(() -> {
 			for (Number n : back) {
-				if (!document.replace(n.from, n.to, Text.of(n.start))) {
+				// The parentheses go with the value that needed them.
+				int paren = n.wrapped ? 1 : 0;
+				if (!document.replace(n.from - paren, n.to + paren,
+						Text.of(n.start))) {
 					return;
 				}
 			}

@@ -128,6 +128,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private static final String TUNED_TEXT = "tuned_text";
 	private static final String TUNED_STEP = "tuned_step";
 	private static final String TUNED_KEYBOARD = "tuned_keyboard";
+	private static final String CHANGED_FROM = "changed_from";
+	private static final String CHANGED_TEXT = "changed_text";
+	private static final String CHANGED_START = "changed_start";
 	private static final String WAITS = "waits";
 	private static final String ADJUSTS = "adjusts";
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
@@ -1106,6 +1109,18 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		tunedOver = new Bundle();
 		tunedOver.putString(TUNED_FILE, files.key() + "/" + file.getPath());
+		ArrayList<String> texts = new ArrayList<>();
+		ArrayList<String> starts = new ArrayList<>();
+		List<TuningSession.Changed> changed = turned.changedNumbers();
+		int[] froms = new int[changed.size()];
+		for (int i = 0; i < froms.length; ++i) {
+			froms[i] = changed.get(i).from();
+			texts.add(changed.get(i).text());
+			starts.add(changed.get(i).start());
+		}
+		tunedOver.putIntArray(CHANGED_FROM, froms);
+		tunedOver.putStringArrayList(CHANGED_TEXT, texts);
+		tunedOver.putStringArrayList(CHANGED_START, starts);
 		tunedOver.putInt(TUNED_FROM, spot.from());
 		tunedOver.putString(TUNED_TEXT, spot.text());
 		tunedOver.putString(TUNED_STEP, step.toString());
@@ -1130,9 +1145,27 @@ public final class LibraryScreen implements ShaderScreen {
 			tuningBar.dismissStepField();
 			return;
 		}
+		restoreStarts(over);
 		keyboardBeforeTuning = over.getBoolean(TUNED_KEYBOARD);
 		tuningBar.setStep(new BigDecimal(over.getString(TUNED_STEP)));
 		tuningBar.listenForStep();
+	}
+
+	// Before and Revert reach what stood when the bar first opened.
+	private void restoreStarts(@NonNull Bundle over) {
+		int[] froms = over.getIntArray(CHANGED_FROM);
+		List<String> texts = over.getStringArrayList(CHANGED_TEXT);
+		List<String> starts = over.getStringArrayList(CHANGED_START);
+		if (froms == null || texts == null || starts == null) {
+			return;
+		}
+		for (int i = 0; i < froms.length; ++i) {
+			TunedPlace place = files.numberAt(froms[i], texts.get(i));
+			if (place != null) {
+				tuning.restore(place, texts.get(i), starts.get(i));
+			}
+		}
+		tuningBar.retarget(tuning.tuned(), false);
 	}
 
 	@Override

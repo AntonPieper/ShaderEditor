@@ -28,6 +28,7 @@ import java.math.BigDecimal;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 // A turn keeps the tuning bar and its step field (EDITOR 16).
@@ -153,6 +154,35 @@ public class TuningOverTurnTest {
 		document.undo();
 		document.undo();
 		assertEquals(TEXT, document.text().toString());
+	}
+
+	// Over a turn too, they reach the values from when the bar opened, also
+	// of a number tuned before it; a negative one byte for byte.
+	@Test
+	public void beforeAndRevertReachTheStartsOverTurns() throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		String text = TEXT.replace("0.5", "1.0 - 0.5");
+		tune(text);
+		type("-0.25");
+		ReflectionHelpers.callInstanceMethod(bar(), "step",
+				ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		type("0.75");
+		turn();
+		turn();
+		String tried = text.replace("0.5, 0.0", "(-0.25), 0.75");
+		assertEquals(tried, code().getDocument().text().toString());
+		TuningSession session = ReflectionHelpers.getField(library(),
+				"tuning");
+		assertEquals("0.0", session.tuned().start());
+		ReflectionHelpers.callInstanceMethod(bar(), "revert");
+		idle();
+		assertEquals(text, code().getDocument().text().toString());
+	}
+
+	private void type(String typed) {
+		((TextView) bar().findViewById(R.id.tuning_value)).setText(typed);
+		ReflectionHelpers.callInstanceMethod(bar(), "settle");
+		idle();
 	}
 
 	// The first screen goes before its bar stood again.
