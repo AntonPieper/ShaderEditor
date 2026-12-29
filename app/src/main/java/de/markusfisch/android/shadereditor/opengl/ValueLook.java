@@ -62,6 +62,8 @@ final class ValueLook {
 	private ValueFacts facts;
 	private boolean held;
 	private boolean unread;
+	// Whether the pass was drawn since the last capture.
+	private boolean behind;
 	// Of the frame being drawn and of the last captured, on the host's clock.
 	private long now;
 	private long capturedAt;
@@ -253,6 +255,11 @@ final class ValueLook {
 		return held || program == null;
 	}
 
+	// Whether the pass drew a picture whose value was not taken.
+	boolean isBehind() {
+		return behind;
+	}
+
 	// As VertexLook.capture(), of the pass's finest level with its width
 	// and height. fresh: whatever the time of the last.
 	void capture(@NonNull ActiveBuiltins builtins, @NonNull FrameInputs frame,
@@ -262,7 +269,9 @@ final class ValueLook {
 			@NonNull PlanPass.Outputs outputs,
 			@NonNull FullScreenQuad quad, int width, int height,
 			boolean fresh) {
-		if (program == null || held && !fresh && now - capturedAt < PERIOD_NS) {
+		behind = program != null && held && !fresh &&
+				now - capturedAt < PERIOD_NS;
+		if (program == null || behind) {
 			return;
 		}
 		capturedAt = now;

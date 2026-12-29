@@ -93,7 +93,8 @@ final class PlanPass {
 			@NonNull List<ProjectDiagnostic> warnings,
 			@NonNull PlanSource source,
 			@NonNull RenderPlan.Program compiled,
-			boolean tuned) {
+			boolean tuned,
+			int glesVersion) {
 		this.device = device;
 		this.compiled = compiled;
 		this.tuned = tuned;
@@ -108,7 +109,8 @@ final class PlanPass {
 		this.warnings = warnings;
 		this.source = source;
 		fTimeMax = source.fTimeMax();
-		changes = changes(table, uniforms, bindings, code(source));
+		changes = changes(table, uniforms, bindings, code(source),
+				glesVersion);
 	}
 
 	@Nullable
@@ -130,7 +132,8 @@ final class PlanPass {
 			@NonNull List<UniformDef> table,
 			@NonNull Map<String, GlUniform> uniforms,
 			@NonNull PlanBindings bindings,
-			@NonNull String code) {
+			@NonNull String code,
+			int glesVersion) {
 		var changes = EnumSet.of(Change.BUILD);
 		for (var builtin : table) {
 			var uniform = uniforms.get(builtin.getName());
@@ -139,7 +142,9 @@ final class PlanPass {
 			}
 		}
 		for (var binding : bindings.passes) {
-			if (binding.frame() == Frame.PREVIOUS) {
+			// From OpenGL ES 3.0 on the engine sees when such a picture
+			// stands (Rest).
+			if (binding.frame() == Frame.PREVIOUS && glesVersion < 3) {
 				changes.add(Change.ALWAYS);
 			}
 		}
@@ -176,7 +181,7 @@ final class PlanPass {
 				: device.startProgram(source.vertex(),
 						source.vertexSourceMap(), source.fragment(),
 						source.sourceMap());
-		return new Making(device, plan, index, source, tuned, same, started,
+		return new Making(device, plan, index, glesVersion, source, tuned, same, started,
 				errors);
 	}
 
@@ -185,6 +190,7 @@ final class PlanPass {
 			@NonNull GlDevice device,
 			@NonNull RenderPlan plan,
 			int index,
+			int glesVersion,
 			// Null when it cannot be compiled, as errors say.
 			@Nullable PlanSource source,
 			boolean tuned,
@@ -263,7 +269,8 @@ final class PlanPass {
 		warnings.addAll(UniformWarnings.check(vertex, table, inputs,
 				textureFix, source.vertexCode(), source.vertexSourceMap()));
 		return new PlanPass(device, pass, program, bindings, uniforms,
-				table, warnings, source, compiled, making.tuned());
+				table, warnings, source, compiled, making.tuned(),
+				making.glesVersion());
 	}
 
 	// The pass with program, the look's own link of its vertex shader, which
@@ -282,7 +289,7 @@ final class PlanPass {
 		return new PlanPass(device, pass, program, bindings,
 				bindings.declared(program.getUniforms()), table,
 				new ArrayList<>(),
-				source, plan.programs().get(pass.program()), false);
+				source, plan.programs().get(pass.program()), false, 3);
 	}
 
 	// Returns null and adds why when it does not compile or link.

@@ -44,6 +44,14 @@ final class Readings {
 		float[] rows = new float[4];
 		int count;
 
+		// Is as far as other, with rows of its own.
+		void follow(@NonNull Reader other) {
+			of = other.of;
+			epoch = other.epoch;
+			seen = other.seen;
+			last = other.last;
+		}
+
 		// The next rows are the first ones.
 		void forget() {
 			of = null;

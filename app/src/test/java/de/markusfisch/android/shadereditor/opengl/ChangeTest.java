@@ -19,7 +19,7 @@ public class ChangeTest {
 	// A new builtin is missing here until somebody thought about it.
 	private static final Map<Change, Set<String>> TABLE = Map.of(
 			Change.ALWAYS, Set.of("runtime",
-					"frame", "frameRate", "backbuffer",
+					"frame", "frameRate",
 					"cameraBack", "cameraFront", "cameraBackCount",
 					"cameraFrontCount", "cameraOrientation",
 					"cameraAddent", "micAmplitude", "soundSample", "gravity", "linear",
@@ -42,7 +42,9 @@ public class ChangeTest {
 			Change.TOLD, Set.of("nightMode", "notificationCount", "screenTurn", "battery",
 					"powerConnected", "locked", "covered"),
 			Change.BUILD, Set.of("resolution", "level", "soundRate",
-					"startRandom", "screen", "wallpaper"));
+					"startRandom", "screen", "wallpaper",
+					// Its binding says that it is a past.
+					"backbuffer"));
 
 	@Test
 	public void everyBuiltinSaysWhenItChanges() {

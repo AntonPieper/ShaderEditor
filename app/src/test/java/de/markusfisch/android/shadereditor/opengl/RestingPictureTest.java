@@ -39,15 +39,22 @@ public class RestingPictureTest {
 						.changes());
 	}
 
+	// OpenGL ES 2.0 cannot say whether it stands; from 3.0 on the engine
+	// asks (RestTest).
 	@Test
-	public void aPreviousPictureIsAnotherInEveryFrame() {
-		assertTrue(engine("main.frag", reads(DAYTIME, " frame=previous"),
-				"back.frag", SIZE).runtime.changes().contains(Change.ALWAYS));
-		assertTrue(engine("main.frag", lines(
+	public void aPreviousPictureIsAnotherInEveryFrameOnES2() {
+		String backbuffer = lines(
 				"uniform sampler2D backbuffer;",
 				"void main() {",
 				"	gl_FragColor = texture2D(backbuffer, vec2(0.0));",
-				"}")).runtime.changes().contains(Change.ALWAYS));
+				"}");
+		assertTrue(new FakeEngine(prepare("main.frag", backbuffer), 2)
+				.runtime.changes().contains(Change.ALWAYS));
+		assertEquals(EnumSet.of(Change.BUILD), engine("main.frag",
+				backbuffer).runtime.changes());
+		assertEquals(EnumSet.of(Change.BUILD, Change.CLOCK_SECOND),
+				engine("main.frag", reads(DAYTIME, " frame=previous"),
+						"back.frag", SIZE).runtime.changes());
 	}
 
 	// A shader that draws only what a pass starts as runs once.
