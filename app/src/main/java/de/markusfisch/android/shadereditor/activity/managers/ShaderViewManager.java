@@ -162,17 +162,20 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// tells its rate within RATE_MS, until then there is nothing to say.
 	static final long SAID_MS = 600;
 	static final long RATE_MS = 1000;
-	private final Runnable sayBuilding = this::sayBuilding;
+	private final Runnable say = this::say;
 	private final Runnable ended = this::endBuild;
+
+	// The word "Building": NONE; AWAITED until BUILDING_MS are over and it
+	// can be said; SAID; ENDING, still said of a build that is over.
+	private enum Word {
+		NONE, AWAITED, SAID, ENDING
+	}
+
+	private Word word = Word.NONE;
+	// Whether it is for a shader tapped, which the engine does not have
+	// yet, else for the engine's newest request.
+	private boolean read;
 	private long saidAt;
-	// It drew, and the word still stands.
-	private boolean ending;
-	private boolean building;
-	// A shader tapped is still read, so the engine has nothing of it yet;
-	// whether it was said meanwhile, and whether sayBuilding is posted.
-	private boolean opening;
-	private boolean saidOpening;
-	private boolean sayPosted;
 	// Between onResume() and onPause().
 	private boolean resumed;
 	private final Opened opened;
@@ -259,7 +262,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		if (visible) {
 			listener.onShaderLoading(shaderSource);
 			shaderView.onResume();
-			awaitBuild();
+			await();
 		}
 	}
 
@@ -271,7 +274,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		listener.onShaderLoading(text);
 		shaderView.setShader(text, quality);
 		showPicture(true);
-		awaitBuild();
+		await();
 	}
 
 	/** Return the source the engine was given last, null for a plan. */
@@ -300,16 +303,16 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@NonNull Object picture, @Nullable ShaderEngine.Drawn earlier) {
 		setQuality(quality);
 		shaderSource = null;
-		boolean tapped = opening;
-		opening = false;
 		tellPlan(picture);
+		boolean tapped = read;
+		read = false;
 		++given;
 		listener.onShaderLoading(null);
 		shaderView.setPlan(preparation, quality, picture, earlier);
 		showPicture(true);
 		// A tapped one counts from the tap.
-		if (!tapped || !sayPosted && !building) {
-			awaitBuild();
+		if (!tapped || word == Word.NONE) {
+			await();
 		}
 	}
 
@@ -325,11 +328,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
-		opening = false;
+		read = false;
 		++given;
 		shaderView.continuePlan(preparation, quality, picture, tunings,
 				heard);
-		awaitBuild();
+		await();
 	}
 
 	/**
@@ -510,76 +513,80 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 	/** A shader tapped is read: it is said to be built from now on. */
 	void awaitOpening() {
-		opening = true;
-		saidOpening = false;
-		awaitBuild();
+		read = true;
+		opened.untold = true;
+		await();
 	}
 
 	/** What was tapped is not given to the engine after all. */
 	void endOpening() {
-		if (opening) {
-			opening = false;
-			if (engineIdle()) {
-				endBuild();
+		if (read) {
+			read = false;
+			opened.untold = false;
+			if (shaderView.getEngine().requested() == 0 ||
+					hasShaderSettled()) {
+				end(false);
 			}
 		}
 	}
 
-	private boolean engineIdle() {
-		return shaderView.getEngine().requested() == 0 || hasShaderSettled();
-	}
-
-	// Counts from the newest request; once said, it stays until it ends.
-	private void awaitBuild() {
-		boolean drew = ending;
-		ending = false;
+	// A newer tap or request: BUILDING_MS count from it, and one said
+	// stays, with the newer one's opening said at once.
+	private void await() {
 		mainHandler.removeCallbacks(ended);
-		mainHandler.removeCallbacks(sayBuilding);
-		if (!building || opened.untold || drew && opening) {
-			sayPosted = true;
-			mainHandler.postDelayed(sayBuilding, BUILDING_MS);
+		if (word == Word.NONE || word == Word.AWAITED) {
+			word = Word.AWAITED;
+			mainHandler.removeCallbacks(say);
+			mainHandler.postDelayed(say, BUILDING_MS);
+		} else {
+			word = Word.SAID;
+			if (opened.untold) {
+				say();
+			}
 		}
 	}
 
-	private void sayBuilding() {
-		sayPosted = false;
-		if (resumed && (opening && visible ||
-				showsPicture() && !engineIdle())) {
-			if (!building) {
+	private void say() {
+		if (resumed && (read ? visible : showsPicture() &&
+				shaderView.getEngine().requested() > 0 &&
+				!hasShaderSettled())) {
+			if (word == Word.AWAITED) {
 				saidAt = SystemClock.uptimeMillis();
 			}
-			building = true;
-			listener.onBuilding(true, opening ? !saidOpening : opened.untold);
-			saidOpening |= opening;
+			word = Word.SAID;
+			listener.onBuilding(true, opened.untold);
 			opened.untold = false;
 		}
 	}
 
-	private void awaitRate() {
-		ending = true;
-		mainHandler.removeCallbacks(ended);
-		mainHandler.postDelayed(ended, Math.max(RATE_MS, unread()));
-	}
-
-	private void rateTold() {
-		if (ending) {
+	// The one way out: a word that was said stands SAID_MS, and after a
+	// picture that drew until its rate is told.
+	private void end(boolean drew) {
+		long hold = word == Word.SAID || word == Word.ENDING
+				? Math.max(drew ? RATE_MS : 0,
+				saidAt + SAID_MS - SystemClock.uptimeMillis()) : 0;
+		if (hold > 0) {
+			word = Word.ENDING;
 			mainHandler.removeCallbacks(ended);
-			mainHandler.postDelayed(ended, unread());
+			mainHandler.postDelayed(ended, hold);
+		} else {
+			endBuild();
 		}
 	}
 
-	// How long the word has yet to stand.
-	private long unread() {
-		return Math.max(0, saidAt + SAID_MS - SystemClock.uptimeMillis());
+	private void rateTold() {
+		if (word == Word.ENDING) {
+			end(false);
+		}
 	}
 
+	// The word goes at once, as where nobody can see it.
 	private void endBuild() {
-		ending = false;
+		mainHandler.removeCallbacks(say);
 		mainHandler.removeCallbacks(ended);
-		sayPosted = false;
-		mainHandler.removeCallbacks(sayBuilding);
-		if (building) {
-			building = false;
+		boolean said = word == Word.SAID || word == Word.ENDING;
+		word = Word.NONE;
+		if (said) {
 			listener.onBuilding(false, false);
 		}
 	}
@@ -589,10 +596,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		// may leave nothing to run for a while.
 		if (picture != null && !picture.equals(opened.picture)) {
 			opened.picture = picture;
-			opened.untold = !saidOpening;
-		}
-		if (picture != null) {
-			saidOpening = false;
+			// Of one tapped, that was settled at the tap.
+			if (!read) {
+				opened.untold = true;
+			}
 		}
 		SoundListener told = soundListener;
 		if (told != null) {
@@ -643,7 +650,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderSource = null;
 		tellPlan(null);
 		showPicture(false);
-		opening = false;
+		read = false;
 		opened.untold = false;
 		endBuild();
 		listener.onLastPicture(false);
@@ -656,6 +663,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		apply();
 		if (!visible) {
 			endBuild();
+		} else if (read) {
+			await();
 		}
 	}
 
@@ -806,7 +815,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		listener.onShaderLoading(shaderSource);
 		listener.onQualityChanged(quality);
 		shaderView.setQuality(quality);
-		awaitBuild();
+		await();
 	}
 
 	// The entry of quality in the chip, made or changed for one that is
@@ -989,13 +998,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 					settledRequest = request;
 					if (hasShaderSettled()) {
 						// Not of the one being read.
-						if (!opening) {
+						if (!read) {
 							opened.untold = false;
-							if (drew && building) {
-								awaitRate();
-							} else {
-								endBuild();
-							}
+							end(drew);
 						}
 						listener.onShaderSettled(drew);
 					}

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 
 import android.os.Looper;
@@ -34,6 +35,7 @@ import java.util.concurrent.ExecutorService;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -123,6 +125,10 @@ public class BuildingLineTest {
 		open("two.frag");
 		after(300);
 		settled(false);
+		// Long enough to be read, also where it failed.
+		after(400);
+		assertLine(building());
+		after(300);
 		assertLine("58 fps");
 	}
 
@@ -261,7 +267,8 @@ public class BuildingLineTest {
 				.idleFor(Duration.ofMillis(300));
 		assertLine(building());
 		read.countDown();
-		Screens.until("none.frag fails", () -> !line().equals(building()));
+		Screens.untilOnClock("none.frag fails",
+				() -> !line().equals(building()));
 	}
 
 	@Test
@@ -275,6 +282,76 @@ public class BuildingLineTest {
 				.idleFor(Duration.ofMillis(1000));
 		assertNotEquals(building(), line());
 		read.countDown();
+	}
+
+	// Nothing of a text is built: it stands.
+	@Test
+	public void aNoteBesideTheShaderIsNotSaidToBeBuilt() throws Exception {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		File sub = new File(folder, "proj");
+		sub.mkdirs();
+		Files.write(new File(sub, "main.frag").toPath(),
+				"void main() {}\n".getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(sub, "notes.md").toPath(),
+				"# Notes\n".getBytes(StandardCharsets.UTF_8));
+		open("proj/main.frag");
+		drawn(58);
+		rate("58 fps");
+		assertLine("58 fps");
+		announced();
+		int before = engine().requested();
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("proj/notes.md");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(310));
+		String said = line();
+		int spoken = announced();
+		read.countDown();
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		Screens.until("notes shown", () -> files.file().getPath().toString()
+				.equals("proj/notes.md"));
+		round();
+		assertEquals("no build | 58 fps | 0 | after 58 fps",
+				(engine().requested() == before ? "no build | " : "built | ") +
+				said + " | " + spoken + " | after " + line());
+	}
+
+	@Test
+	public void theSecondOpenedWhileTheFirstBuildsIsSpokenToo() {
+		open("two.frag");
+		after(300);
+		assertEquals(1, announced());
+		open("three.frag");
+		after(300);
+		assertLine(building());
+		assertEquals(1, announced());
+	}
+
+	// Run by hand: a key typed while what was opened is prepared drops that
+	// build, and no other follows until Run.
+	@Test
+	public void aKeyTypedBeforeTheEngineHasItDoesNotLeaveTheWord() {
+		ReflectionHelpers.setField(ShaderEditorApp.preferences, "runMode", 2);
+		assertFalse(ShaderEditorApp.preferences.doesRunOnChange());
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		int before = engine().requested();
+		tap("two.frag");
+		Screens.untilJust("shown", () -> files.file().getPath().toString()
+				.equals("two.frag") && "two.frag".equals(String.valueOf(
+				files.file().getProject().running())));
+		assertEquals("typed too late", before, engine().requested());
+		var code = (CodeView) screen.get().findViewById(R.id.code_view);
+		code.onCreateInputConnection(new EditorInfo())
+				.commitText("float a;\n", 1);
+		round();
+		after(60_000);
+		round();
+		assertEquals("no plan came", before, engine().requested());
+		assertNotEquals(building(), line());
 	}
 
 	// Also after a failed assertion, or the next to use the thread waits.

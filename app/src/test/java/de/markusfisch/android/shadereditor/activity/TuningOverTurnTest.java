@@ -179,6 +179,25 @@ public class TuningOverTurnTest {
 		assertEquals(text, code().getDocument().text().toString());
 	}
 
+	// Written after a word, a positive value gets a space: not left behind.
+	@Test
+	public void revertTakesTheSpaceAfterAWordWithIt() throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		String text = "float f() {\n\treturn-0.5;\n}\n" +
+				TEXT.replace("0.5", "f()");
+		tune(text);
+		type("0.25");
+		turn();
+		assertEquals(text.replace("return-0.5", "return 0.25"), text());
+		ReflectionHelpers.callInstanceMethod(bar(), "revert");
+		idle();
+		assertEquals(text, text());
+	}
+
+	private String text() {
+		return code().getDocument().text().toString();
+	}
+
 	private void type(String typed) {
 		((TextView) bar().findViewById(R.id.tuning_value)).setText(typed);
 		ReflectionHelpers.callInstanceMethod(bar(), "settle");

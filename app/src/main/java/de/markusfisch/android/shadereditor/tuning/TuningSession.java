@@ -122,9 +122,10 @@ public final class TuningSession {
 		boolean constant;
 		// No program compiles it: a uniform nothing reads.
 		boolean off;
-		// Restored inside parentheses the session before wrote round it:
-		// start had none.
-		boolean wrapped;
+		// Restored inside what the session before wrote round it and start
+		// had not: parentheses, or the space after a word.
+		String head = "";
+		String tail = "";
 
 		Number(@NonNull TunedPlace place, @NonNull String start, int id) {
 			this.place = place;
@@ -269,11 +270,9 @@ public final class TuningSession {
 	public List<Changed> changedNumbers() {
 		List<Changed> changed = new ArrayList<>();
 		for (Number n : numbers) {
-			if (n.wrapped) {
-				changed.add(new Changed(n.from - 1, "(" + n.seen + ")",
-						n.start));
-			} else if (!n.start.equals(n.seen)) {
-				changed.add(new Changed(n.from, n.seen, n.start));
+			if (!n.head.isEmpty() || !n.start.equals(n.seen)) {
+				changed.add(new Changed(n.from - n.head.length(),
+						n.head + n.seen + n.tail, n.start));
 			}
 		}
 		return changed;
@@ -287,7 +286,12 @@ public final class TuningSession {
 			n = join(place);
 		}
 		n.start = start;
-		n.wrapped = text.startsWith("(") && !start.startsWith("(");
+		if (text.startsWith("(") && !start.startsWith("(")) {
+			n.head = "(";
+			n.tail = ")";
+		} else if (text.startsWith(" ")) {
+			n.head = " ";
+		}
 	}
 
 	/** value, kept in the range of the control the tuned number is in. */
@@ -725,7 +729,7 @@ public final class TuningSession {
 	private void revert() {
 		List<Number> back = new ArrayList<>();
 		for (Number n : numbers) {
-			if ((n.wrapped || !n.start.equals(written(n))) &&
+			if ((!n.head.isEmpty() || !n.start.equals(written(n))) &&
 					written(n).equals(n.seen)) {
 				back.add(n);
 			}
@@ -737,9 +741,9 @@ public final class TuningSession {
 				(b.start.length() - b.seen.length()));
 		edit(() -> {
 			for (Number n : back) {
-				// The parentheses go with the value that needed them.
-				int paren = n.wrapped ? 1 : 0;
-				if (!document.replace(n.from - paren, n.to + paren,
+				// What the value needed round it goes with it.
+				if (!document.replace(n.from - n.head.length(),
+						n.to + n.tail.length(),
 						Text.of(n.start))) {
 					return;
 				}

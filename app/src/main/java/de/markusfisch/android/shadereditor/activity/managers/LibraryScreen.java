@@ -1620,6 +1620,9 @@ public final class LibraryScreen implements ShaderScreen {
 		firstPicture = false;
 		changedSinceRun = true;
 		showWaits();
+		if (!ShaderEditorApp.preferences.doesRunOnChange()) {
+			files.buildDropped();
+		}
 		// Changed by something else than the session.
 		if (files.isTuning()) {
 			files.endTuning(true);
