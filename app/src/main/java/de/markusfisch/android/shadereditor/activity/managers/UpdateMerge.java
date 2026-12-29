@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.UpdatePicture;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -29,6 +30,9 @@ final class UpdateMerge implements FileMerge {
 	interface Host {
 		/** Show the file at path of key in the editor; what runs stays. */
 		void show(@NonNull String key, @NonNull ProjectPath path);
+
+		/** The picture reads other files than before. */
+		void picture();
 
 		/** Show the sheet of the update of copy, a folder of key. */
 		void compare(@NonNull String key, @NonNull ProjectPath copy);
@@ -87,12 +91,12 @@ final class UpdateMerge implements FileMerge {
 	}
 
 	/** The editor shows the file at path of key, or none of an update. */
-	void setShown(@Nullable String key, @Nullable ProjectPath path) {
-		// It is no part of the picture until it is in the library.
-		if (deciding.setShown(path, false)) {
+	void setShown(@Nullable String key, @Nullable ProjectPath path,
+			boolean inPicture) {
+		if (deciding.setShown(path, inPicture)) {
 			this.key = key;
 			shown = null;
-			look(null);
+			look();
 		}
 	}
 
@@ -107,7 +111,7 @@ final class UpdateMerge implements FileMerge {
 		this.key = key;
 		deciding.edit(path);
 		// The one in the editor may have been merged again.
-		look(null);
+		look();
 	}
 
 	private void withProject(@NonNull Consumer<OpenProject> work) {
@@ -120,9 +124,47 @@ final class UpdateMerge implements FileMerge {
 		});
 	}
 
+	/** Look at the update of the file in the editor again, if it has one. */
+	void look() {
+		look(null);
+	}
+
 	private void look(@Nullable Runnable then) {
 		change(store -> {
 		}, then);
+	}
+
+	// Read what Update would do now, for the picture to run it.
+	private void picture() {
+		String of = key;
+		ProjectPath path = deciding.path();
+		holds.look(of, opened -> {
+			OpenProject project = opened.project();
+			if (project == null) {
+				return;
+			}
+			project.folderTexts(() -> true, texts -> {
+						UpdatePicture[] found = {null};
+						holds.projects().change(of, store -> {
+							try {
+								found[0] = UpdatePicture.of(store, texts,
+										path);
+							} catch (LibraryAdding.Refused |
+									OutOfMemoryError e) {
+								// The picture stays as it is without it.
+							}
+							return new ProjectStore.Done(null);
+						}, change -> {
+							if (of.equals(key) && path.equals(deciding.path())) {
+								project.tryUpdate(found[0]);
+								host.picture();
+								// What runs may read the same files as before.
+								deciding.setShown(path, project.inPicture(path));
+							}
+							holds.release(project);
+						});
+					});
+		});
 	}
 
 	// Do work, look at the update again, and run then in one.
@@ -158,6 +200,8 @@ final class UpdateMerge implements FileMerge {
 			}
 			shown = found[0];
 			deciding.show(shown != null ? this : null);
+			// Also where none waits any more, as another window ended it.
+			picture();
 			if (then != null && shown != null) {
 				then.run();
 			}

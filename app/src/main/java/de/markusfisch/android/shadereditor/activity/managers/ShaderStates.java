@@ -210,7 +210,9 @@ public final class ShaderStates {
 		count = 0;
 		int look = ++looks;
 		ProjectFile file = open.get();
-		if (file == null || file.getProject().running() == null) {
+		// Of an update that is being decided nothing is kept.
+		if (file == null || file.getProject().running() == null ||
+				file.getProject().tries(file.getPath())) {
 			return;
 		}
 		OpenProject project = file.getProject();
@@ -381,6 +383,11 @@ public final class ShaderStates {
 	// from right after.
 	private void shoot(@NonNull Keep keep, @NonNull KeptStore store,
 			@NonNull KeptStore.Open open) {
+		ProjectFile file = this.open.get();
+		if (file != null && file.getProject().tries(file.getPath())) {
+			// What is drawn is no state of it.
+			return;
+		}
 		int turn = keep.turn();
 		view.requestThumbnail(picture -> {
 			if (picture == null || destroyed) {

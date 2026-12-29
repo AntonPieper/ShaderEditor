@@ -68,6 +68,20 @@ public final class OpenProject {
 		private final BuiltLines lines;
 		private final Map<ProjectPath, Text> texts;
 
+		// The update of a library that changed what it read, or null.
+		private UpdatePicture tried;
+
+		/** Whether it is what an update that waits would make of it. */
+		public boolean isTried() {
+			return tried != null;
+		}
+
+		/** diagnostics where the editor has the lines they are of. */
+		public List<ProjectDiagnostic> placed(
+				List<ProjectDiagnostic> diagnostics) {
+			return tried != null ? tried.placed(diagnostics) : diagnostics;
+		}
+
 		private Build(Preparation preparation,
 				List<ProjectDiagnostic> nothingRuns, int generation,
 				BuiltLines lines, Map<ProjectPath, Text> texts) {
@@ -2782,6 +2796,40 @@ public final class OpenProject {
 		prepare(builtins, Map.of(), false, done);
 	}
 
+	// Of the update whose text was last in the editor, or null.
+	private UpdatePicture trying;
+
+	/** What {@link #preparePicture} reads while a text of its is shown. */
+	public void tryUpdate(UpdatePicture update) {
+		trying = update;
+	}
+
+	private UpdatePicture tryingAt(ProjectPath shown) {
+		return trying != null && shown != null &&
+				trying.copy().equals(HalfUpdate.copyOf(shown))
+				? trying : null;
+	}
+
+	/** Whether the picture with shown in the editor is of an update. */
+	public boolean tries(ProjectPath shown) {
+		return tryingAt(shown) != null;
+	}
+
+	/** Whether what runs reads shown, a text of an update. */
+	public boolean inPicture(ProjectPath shown) {
+		return tries(shown) && reads(shown);
+	}
+
+	/**
+	 * As prepare, for the picture: with a text of an update in the editor,
+	 * at shown, its library is read as Update would leave it now, and
+	 * where that changes what runs the preparation is temporary.
+	 */
+	public void preparePicture(Builtins builtins, ProjectPath shown,
+			Callback<Build> done) {
+		prepare(builtins, Map.of(), false, tryingAt(shown), done);
+	}
+
 	/**
 	 * With texts in place of their documents' texts for this build only;
 	 * then the preparation is temporary and never kept, as the wallpaper's.
@@ -2791,6 +2839,11 @@ public final class OpenProject {
 	 */
 	public void prepare(Builtins builtins, Map<ProjectPath, Text> texts,
 			boolean always, Callback<Build> done) {
+		prepare(builtins, texts, always, null, done);
+	}
+
+	private void prepare(Builtins builtins, Map<ProjectPath, Text> texts,
+			boolean always, UpdatePicture update, Callback<Build> done) {
 		// The session's own builds change no text.
 		if (texts.isEmpty()) {
 			beforeReading();
@@ -2812,13 +2865,16 @@ public final class OpenProject {
 		persist();
 		ProjectPath entry = running;
 		Edited edited = new Edited(snapshot, journaled()).running();
-		boolean temporary = !texts.isEmpty();
 		worker.execute(() -> {
 			forgetOthers(entry);
 			Preparation prepared = entry != null
-					? Preparation.prepare(edited, entry,
-							ProjectLimits.DEFAULT, builtins)
+					? Preparation.prepare(update != null ? update.over(edited)
+							: edited, entry, ProjectLimits.DEFAULT, builtins)
 					: null;
+			UpdatePicture tried = update != null && prepared != null &&
+					(prepared.isNoMemory() ||
+							update.changes(prepared.uses())) ? update : null;
+			boolean temporary = !texts.isEmpty() || tried != null;
 			Preparation preparation = prepared != null && temporary
 					? prepared.asTemporary()
 					: prepared;
@@ -2868,8 +2924,10 @@ public final class OpenProject {
 						? preparation.diagnostics() : List.of();
 				usedFor = entry;
 				changed();
-				done.done(new Build(preparation, nothingRuns, generation,
-						told, snapshot));
+				Build build = new Build(preparation, nothingRuns, generation,
+						told, snapshot);
+				build.tried = tried;
+				done.done(build);
 			});
 		});
 	}
@@ -3839,6 +3897,10 @@ public final class OpenProject {
 	// about it. False while what runs changed and was not built yet, as the
 	// last build is of what ran before.
 	public boolean reads(ProjectPath path) {
+		if (HalfUpdate.copyOf(path) != null) {
+			// The text of an update stands for its file.
+			path = HalfUpdate.target(path);
+		}
 		return running != null && running.equals(usedFor) &&
 				(usesWithin(path) || foundIn(path));
 	}
@@ -3945,7 +4007,7 @@ public final class OpenProject {
 		this.diagnostics = List.copyOf(diagnostics);
 		diagnosed = generation;
 		ProjectPath ran = running();
-		if (ran != null) {
+		if (ran != null && build.tried == null) {
 			// What the engine said of the build of what runs.
 			if (errors() > 0) {
 				failed.put(ran, build);

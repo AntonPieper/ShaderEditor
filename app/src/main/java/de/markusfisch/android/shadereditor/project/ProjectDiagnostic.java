@@ -168,7 +168,11 @@ public record ProjectDiagnostic(
 		if (file == null) {
 			return lineNumber == null ? "" : lineNumber;
 		}
-		return lineNumber == null ? file.toString() : file + ":" + lineNumber;
+		// A text of an update is called by its place in the library.
+		ProjectPath named = HalfUpdate.copyOf(file) != null
+				? HalfUpdate.target(file) : file;
+		return lineNumber == null ? named.toString()
+				: named + ":" + lineNumber;
 	}
 
 	// said is how message is worded, not what the problem is.

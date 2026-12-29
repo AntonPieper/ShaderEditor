@@ -526,6 +526,27 @@ public final class LibraryUpdate {
 		return compared;
 	}
 
+	/**
+	 * What Update would do now with the one that waits for copy, or null
+	 * where none does, or none that goes on with the copy as it is.
+	 */
+	static Compared waiting(ProjectStore stored,
+			OpenProject.FolderTexts folder, ProjectPath copy, long now)
+			throws LibraryAdding.Refused {
+		HalfUpdate half = HalfUpdate.read(stored, copy);
+		ProjectPath manifest = manifestOf(copy);
+		String was = manifest == null ? null
+				: published(text(folder.files(), manifest),
+						copy.getFileName());
+		if (half == null || was == null) {
+			return null;
+		}
+		Compared compared = comparePublished(stored, folder, copy, was,
+				half.source, null, null, now, "%s");
+		return compared.take().refused() == null && compared.half() != null &&
+				compared.half().was.equals(half.was) ? compared : null;
+	}
+
 	// Puts the whole files of before in the place of those that a kill cut off
 	// while an Update or an Undo wrote them.
 	private static void mend(ProjectStore stored, ProjectPath copy,

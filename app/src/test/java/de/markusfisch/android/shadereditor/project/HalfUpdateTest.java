@@ -374,6 +374,55 @@ public class HalfUpdateTest {
 		assertFalse(waits());
 	}
 
+	// What the picture reads of the copy while a text of its is shown.
+	private Map<String, String> pictured() throws Exception {
+		UpdatePicture picture = UpdatePicture.of(files(), texts(), ProjectPath
+				.of(HalfUpdate.folder(COPY) + "/glow.glsl"));
+		ProjectFiles over = picture.over(files());
+		Map<String, String> all = new TreeMap<>();
+		for (String file : FILES) {
+			if (over.read(ProjectPath.of(COPY + "/" + file))
+					instanceof ProjectFiles.Content content) {
+				all.put(file, new String(content.bytes(),
+						StandardCharsets.UTF_8));
+			}
+		}
+		return all;
+	}
+
+	@Test
+	public void thePictureHasYoursWhereOpenAndWhatIsDecided()
+			throws Exception {
+		Map<String, String> before = copy();
+		LibraryUpdate.Compared compared = compare(2);
+		compared.half().write(files(), compared.take().clashes());
+		// Open: the user's side, and what only the update changed.
+		Map<String, String> open = pictured();
+		assertEquals("\na mine\n\n\n\nsame\nsame\n\nb mine\n\n\n\nend\n",
+				open.get("glow.glsl"));
+		assertEquals("calm of2\n", open.get("calm.glsl"));
+		assertEquals("a file taken whole is the user's until chosen",
+				"gone mine\n", open.get("gone.glsl"));
+		// What is typed in the text, decided or not.
+		draft("glow.glsl", waiting().get("glow.glsl").replace("same\nsame",
+				"typed\nsame").replaceFirst(BOTH, "$2"));
+		assertEquals("a of2\ntyped\nsame\n\nb mine\n\n\n\nend\n",
+				pictured().get("glow.glsl"));
+		HalfUpdate.choose(files(), COPY, "gone.glsl",
+				copy().get("gone.glsl").getBytes(StandardCharsets.UTF_8),
+				HalfUpdate.Choice.THEIRS);
+		assertNull(pictured().get("gone.glsl"));
+		assertEquals("nothing is written", before, copy());
+	}
+
+	@Test
+	public void thePictureDecidedIsWhatUpdateWrites() throws Exception {
+		decide(2, new TreeSet<>());
+		Map<String, String> picture = pictured();
+		finish(2);
+		assertEquals(copy(), picture);
+	}
+
 	@Test
 	public void theMarksSayWhereInTheBaseTheirLinesWere() throws Exception {
 		LibraryUpdate.Compared compared = compare(2);
