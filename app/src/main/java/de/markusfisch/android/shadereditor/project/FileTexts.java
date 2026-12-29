@@ -1039,8 +1039,9 @@ public final class FileTexts {
 				: null;
 	}
 
-	// The oldest state at which undo or redo find exactly stored; -1 when
-	// none does. Texts of another length are told apart without reading.
+	// The oldest state at which undo or redo find exactly stored, on the side
+	// of the merge the text is on, as only that is of its base; -1 when none
+	// does. Texts of another length are told apart without reading.
 	private static int savedAt(Text text, Document.History history,
 			Text stored) {
 		Document walked = new Document(text);
@@ -1050,7 +1051,8 @@ public final class FileTexts {
 		while (walked.canUndo()) {
 			walked.undo();
 		}
-		for (; !same(walked.text(), stored); walked.redo()) {
+		for (; walked.isBehind() != history.behind() ||
+				!same(walked.text(), stored); walked.redo()) {
 			if (!walked.canRedo()) {
 				return -1;
 			}

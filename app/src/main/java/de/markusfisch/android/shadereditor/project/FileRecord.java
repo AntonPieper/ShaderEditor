@@ -90,6 +90,7 @@ final class FileRecord {
 	// Where its history was kept.
 	int historyAt;
 	Document.Selection historySelection;
+	Side historyOther;
 
 	private final List<Runnable> waiting = new ArrayList<>();
 	private Document document;
@@ -185,6 +186,19 @@ final class FileRecord {
 		return other;
 	}
 
+	/**
+	 * As the history is to keep it: while a save of that side is on its way,
+	 * nobody can tell what storage has, so its base is no revision at all.
+	 * Whoever is led there then is asked, unless storage has that text.
+	 */
+	Side keptOther() {
+		return other != null && op != null && op.kind() == Kind.SAVE &&
+				op.behind() != behind
+				? new Side("", other.merged(), false, other.read(),
+				other.text(), other.taken(), other.again())
+				: other;
+	}
+
 	Side side() {
 		return new Side(base, merged, kept, read, readText, taken, again);
 	}
@@ -219,6 +233,11 @@ final class FileRecord {
 	List<Histories.Read> reads() {
 		if (document == null) {
 			return null;
+		}
+		if (other != null && op == null && !document.isCrossable() &&
+				(behind || marks() == null)) {
+			// Nothing leads there any more, and no conflict asks for its text.
+			other = null;
 		}
 		List<Histories.Read> reads = new ArrayList<>();
 		boolean unsaved = document.isModified();

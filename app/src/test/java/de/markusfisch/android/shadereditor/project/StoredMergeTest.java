@@ -770,6 +770,157 @@ public class StoredMergeTest {
 		assertEquals(0, reads().length);
 	}
 
+	// Each fits into a file, and what both changed does not.
+	@Test
+	public void whatDoesNotFitIsNotMergedByHalf() throws IOException {
+		String base = "a\n" + "x".repeat((int) Document.MAX_BYTES - 5) +
+				"\nb";
+		conflict(base, "m" + base, base + "z");
+		assertEquals(Said.Kind.CANNOT_MERGE, choose(Choice.MERGE).kind());
+		assertEquals(0, project.takenByMerge(A));
+		assertNotNull(project.conflict(A));
+		assertTrue(text().equals("m" + base));
+		save(false);
+		assertTrue(read().equals(base + "z"));
+	}
+
+	// Yours, saved, is the text behind the merge as well, which another
+	// base belongs to.
+	@Test
+	public void theSavedTextBehindTheMergeIsNotTheOneSaved()
+			throws IOException {
+		conflict("a\n2\nb", "mine\n2\nb", "theirs\n2\nb");
+		merge();
+		decideAll(Side.OURS);
+		save(false);
+		document().replace(0, 0, Text.of("!"));
+		flush();
+		kill(false);
+		load();
+		while (document().canUndo()) {
+			document().undo();
+		}
+		assertTrue(document().isBehind());
+		assertTrue(document().isModified());
+		flush();
+		document().replace(text().length(), text().length(), Text.of("!"));
+		write("new\n2\nb");
+		refresh();
+		merge();
+		assertEquals("<<<<<<< yours\nmine\n=======\nnew\n>>>>>>> " +
+				project.openMerge(A) + "\n2\nb!", plain());
+	}
+
+	// A save that comes back after Undo changes what Redo leads to, though
+	// nothing else moved; and ended before, nobody knows of it.
+	@Test
+	public void redoneAfterASaveOfTheOtherSideItAsks() throws IOException {
+		String file = "a\n2\nfile";
+		for (boolean ended : new boolean[]{false, true}) {
+			conflict("a\n2\nb", "mine\n2\nb", file);
+			assertNull(choose(Choice.MERGE));
+			String merged = text();
+			project.save(false, done -> {
+			});
+			steps.worker.run();
+			assertEquals(merged, read());
+			document().undo();
+			project.persist();
+			if (ended) {
+				while (steps.worker.size() > 0) {
+					steps.worker.run();
+				}
+			} else {
+				steps.settle();
+				flush();
+			}
+			// Another app puts back what was there.
+			write(file);
+			kill(false);
+			load();
+			assertTrue(document().isBehind());
+			document().redo();
+			steps.settle();
+			assertEquals(merged, text());
+			save(false);
+			assertEquals(file, read());
+			assertNotNull(project.conflict(A));
+			// Where storage has it after all, nothing is asked.
+			write(merged);
+			refresh();
+			assertNull(project.conflict(A));
+			assertFalse(document().isModified());
+		}
+	}
+
+	// Nothing says where in the file what it deleted was.
+	@Test
+	public void anOpenConflictWithADeletionStaysOpen() {
+		String file = "1\n\t\n}\n\n{\n\t\n";
+		String mine = "1\n\t\n}\nu\nm\n\n<<<<<<< yours 4,0\nn\n\n" +
+				"=======\n>>>>>>> " + StoredMerge.name("1") + "\n{\n";
+		Document merged = new Document(Text.of(mine));
+		for (Document.Change change : StoredMerge.merge(merged.text(), "1",
+				true, Text.of(file), Text.of(file), "2").changes()) {
+			merged.replace(change.start(), change.start() +
+					change.removed().length(), change.inserted());
+		}
+		assertNotNull(StoredMerge.open(merged.text(),
+				StoredMerge.name("2")));
+	}
+
+	// The save came back, so the file is what Redo leads to.
+	@Test
+	public void redoneAfterASaveThatCameBackItGoesOn() throws IOException {
+		conflict("a\n2\nb", "mine\n2\nb", "a\n2\nfile");
+		assertNull(choose(Choice.MERGE));
+		project.save(false, done -> {
+		});
+		steps.worker.run();
+		document().undo();
+		project.persist();
+		steps.settle();
+		kill(false);
+		load();
+		document().redo();
+		document().replace(0, 0, Text.of("0"));
+		assertNull(project.conflict(A));
+		save(false);
+		assertEquals("0mine\n2\nfile", read());
+	}
+
+	// Typed behind the merge, Redo leads there no more.
+	@Test
+	public void whatNothingLeadsToIsLetGo() throws IOException {
+		conflict();
+		merge();
+		assertEquals(2, reads().length);
+		document().undo();
+		flush();
+		assertEquals(2, reads().length);
+		document().replace(0, 0, Text.of("0"));
+		flush();
+		assertEquals(1, reads().length);
+		assertNotNull(project.conflict(A));
+		merge();
+
+		// Not while a save of it is on its way.
+		conflict("a\n2\nb", "mine\n2\nb", "a\n2\nfile");
+		assertNull(choose(Choice.MERGE));
+		project.save(false, done -> {
+		});
+		steps.worker.run();
+		document().undo();
+		document().replace(0, 0, Text.of("0"));
+		project.persist();
+		steps.settle();
+		refresh();
+		assertNotNull(project.conflict(A));
+		save(false);
+		assertEquals("mine\n2\nfile", read());
+		assertEquals(1, reads().length);
+	}
+
 	private File[] reads() {
 		File[] reads = new File(new File(sessions, id), "history").listFiles(
 				(dir, name) -> name.endsWith(".read"));
@@ -802,6 +953,24 @@ public class StoredMergeTest {
 					.reckon(new ConflictWords.Sides(List.of("float b = 1.0;"),
 							List.of("float a = 3.0;"))).combined());
 		}
+	}
+
+	// Though Undo no longer leads over the merge.
+	@Test
+	public void theWordsStayWhileAConflictIsOpen() throws IOException {
+		conflict("float a = 1.0;\n2\n3\n", "float b = 1.0;\n2\n3\n",
+				"float a = 2.0;\n2\n3\n");
+		merge();
+		document().replace(text().length(), text().length(), Text.of("0"));
+		flush();
+		shorten(1);
+		kill(false);
+		load();
+		flush();
+		assertFalse(document().isCrossable());
+		assertEquals("float b = 2.0;\n", project.mergeWords(A).read()
+				.reckon(new ConflictWords.Sides(List.of("float b = 1.0;"),
+						List.of("float a = 2.0;"))).combined());
 	}
 
 	// The step the keyboard has begun would lead back over the merge.
@@ -1904,10 +2073,13 @@ public class StoredMergeTest {
 
 	private void load() {
 		Said[] problem = {null};
-		project.load(A, ProjectStore.UNKNOWN, said -> problem[0] = said);
+		project.load(A, ProjectStore.UNKNOWN, said -> {
+			problem[0] = said;
+			// Later a large one would have left memory again.
+			project.show(A);
+		});
 		steps.settle();
 		assertNull(problem[0]);
-		project.show(A);
 	}
 
 	private void merge() {

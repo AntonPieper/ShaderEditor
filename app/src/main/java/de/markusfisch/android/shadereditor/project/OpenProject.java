@@ -1610,7 +1610,8 @@ public final class OpenProject {
 		});
 	}
 
-	// done gets why a reload changed nothing, else null.
+	// done gets why nothing changed, also where the file changed again before
+	// the bar showed that, else null.
 	public void resolve(ProjectPath path, Choice choice, String seen,
 			Callback<Said> done) {
 		FileRecord record = records.get(path);
@@ -1619,7 +1620,9 @@ public final class OpenProject {
 		// which nothing showed them.
 		if (record == null || !record.decides() ||
 				!Objects.equals(seen, record.seen)) {
-			done.done(null);
+			done.done(record != null && record.decides()
+					? Said.of(Said.Kind.CHANGED_AGAIN)
+					: null);
 			return;
 		} else if (choice != Choice.KEEP) {
 			reload(path, true, seen, choice == Choice.MERGE, done);
@@ -4178,6 +4181,7 @@ public final class OpenProject {
 		}
 		record.historyAt = document.revision();
 		record.historySelection = document.selection();
+		record.historyOther = opened.other();
 		record.listener = new Document.Listener() {
 			private int revision = document.revision();
 
@@ -4459,24 +4463,27 @@ public final class OpenProject {
 		}
 	}
 
-	// With what it selects, when either changed since it was kept, so it is
-	// there when the file is opened again, also by another process.
+	// With what it selects and what it leads to over a merge, when any of
+	// them changed since it was kept, so it is there when the file is opened again, also by another process.
 	private void keepHistory(FileRecord record) {
 		Document document = record.document();
+		FileRecord.Side other = record.keptOther();
 		if (document == null ||
 				document.revision() == record.historyAt &&
 						document.selection().equals(
-								record.historySelection)) {
+								record.historySelection) &&
+						Objects.equals(other, record.historyOther)) {
 			return;
 		}
 		record.historyAt = document.revision();
 		record.historySelection = document.selection();
+		record.historyOther = other;
 		if (document.historyChars() > Histories.MAX_CHARS) {
 			texts.forgetHistory(record.path);
 		} else {
 			texts.keepHistory(record.path, document.text(),
 					new Histories.Kept(document.history(), record.merged(),
-							record.side(), record.other()));
+							record.side(), other));
 		}
 	}
 

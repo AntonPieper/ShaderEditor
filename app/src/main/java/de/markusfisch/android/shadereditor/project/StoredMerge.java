@@ -99,9 +99,10 @@ public final class StoredMerge {
 	 * one stored at before: the revision mine was merged with already, or
 	 * null. What is decided in that merge stays, and what is open is asked
 	 * again, with the file's lines on our side where somebody typed in them
-	 * or nobody can tell. Null where they are not merged: a mark stands
-	 * where they differ or is left alone, so that nobody could tell the
-	 * sides, or too much does.
+	 * or nobody can tell, as where the file has none there. Null where they
+	 * are not merged: a mark stands where they differ or is left alone, so
+	 * that nobody could tell the sides, too much does, or there is no room
+	 * for all of it.
 	 */
 	static Merged merge(Text mine, String before, boolean placed, Text was,
 			Text stored, String revision) {
@@ -122,7 +123,9 @@ public final class StoredMerge {
 				boolean said = placed && base != null && place.matches();
 				int from = said ? Integer.parseInt(place.group(1)) : 0;
 				int to = said ? from + Integer.parseInt(place.group(2)) : 0;
-				boolean known = said && to <= Math.min(below, base.size());
+				// A deletion leaves no line that would hold its place.
+				boolean known = said && from < to &&
+						to <= Math.min(below, base.size());
 				open.decide(merged, i, i + 1, known && base.subList(from, to)
 						.equals(Conflicts.side(mine, one.middle() + 1,
 								one.end()))
@@ -177,7 +180,9 @@ public final class StoredMerge {
 					open(Text.ofLines(side), name) != null) {
 				return null;
 			}
-			put(merged, start, hunk.end(), lines);
+			if (!put(merged, start, hunk.end(), lines)) {
+				return null;
+			}
 		}
 		int size = 0;
 		for (Document.Change change : changes) {
@@ -263,8 +268,8 @@ public final class StoredMerge {
 		return lines;
 	}
 
-	// In place of the lines from start to end.
-	private static void put(Document merged, int start, int end,
+	// In place of the lines from start to end; false where they do not fit.
+	private static boolean put(Document merged, int start, int end,
 			List<String> lines) {
 		Text text = merged.text();
 		// Never put in between: at a caret in folded lines the document
@@ -279,7 +284,8 @@ public final class StoredMerge {
 		if (end < text.lineCount()) {
 			lines.add("");
 		}
-		merged.replace(at(text, start), at(text, end), Text.ofLines(lines));
+		return merged.replace(at(text, start), at(text, end),
+				Text.ofLines(lines));
 	}
 
 	private static int at(Text text, int line) {

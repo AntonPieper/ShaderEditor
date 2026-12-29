@@ -3615,9 +3615,13 @@ public class OpenProjectTest {
 
 		assertNotEquals(theirs, newer);
 		assertEquals(List.of(newer), heard);
-		// A dialog drawn for the revision before does nothing.
-		project.resolve(a, OpenProject.Choice.RELOAD, theirs);
-		settle();
+		// A bar drawn for the revision before does nothing, and says why.
+		for (OpenProject.Choice choice : OpenProject.Choice.values()) {
+			Said[] why = {null};
+			project.resolve(a, choice, theirs, said -> why[0] = said);
+			settle();
+			assertEquals(Said.Kind.CHANGED_AGAIN, why[0].kind());
+		}
 		assertEquals("mine", project.document(a).text().toString());
 
 		// A reload that finds yet another revision shows that one.

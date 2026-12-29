@@ -318,6 +318,16 @@ public final class Document {
 		endBatch();
 	}
 
+	/** Whether Undo, or Redo behind it, leads over a step that parts. */
+	public boolean isCrossable() {
+		for (Step step : behind ? redo : undo) {
+			if (step.parts) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public int historyChars() {
 		return historyChars;
 	}

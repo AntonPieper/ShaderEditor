@@ -206,42 +206,57 @@ final class Histories {
 	}
 
 	// Each one at or under the source is kept for the new path, or deleted.
-	// One that cannot be followed is deleted too; that loses undo.
+	// One that cannot be followed is deleted too, also for want of memory;
+	// that loses undo. Of the others no more than their path is read.
 	void follow(Journal.Move move) {
 		for (File file : list()) {
-			byte[] body = disk.length(file) <= Document.MAX_BYTES
-					? body(file)
-					: null;
-			ProjectPath path = null;
-			int rest = 0;
-			if (body != null) {
-				try (DataInputStream in = new DataInputStream(
-						new ByteArrayInputStream(body))) {
-					ProjectParseResult<ProjectPath> parsed =
-							ProjectPath.parse(in.readUTF());
-					path = parsed.isSuccess() ? parsed.value() : null;
-					rest = body.length - in.available();
-				} catch (IOException e) {
-					path = null;
-				}
-			}
+			ProjectPath path = path(file);
 			if (path == null || !move.touches(path)) {
 				continue;
 			}
 			ProjectPath moved = move.moved(path);
 			if (moved != null) {
-				ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-				try (DataOutputStream out = new DataOutputStream(bytes)) {
-					out.writeUTF(moved.toString());
-					out.write(body, rest, body.length - rest);
-					String name = file.getName();
-					write(Journal.digest(moved) + name.substring(
-							name.indexOf('.')), bytes.toByteArray());
-				} catch (IOException e) {
+				try {
+					follow(file, moved);
+				} catch (IOException | OutOfMemoryError e) {
 					// Undo of that file is lost.
 				}
 			}
 			disk.delete(file);
+		}
+	}
+
+	private void follow(File file, ProjectPath moved) throws IOException {
+		byte[] body = disk.length(file) <= Document.MAX_BYTES
+				? body(file)
+				: null;
+		if (body == null) {
+			return;
+		}
+		DataInputStream in = new DataInputStream(
+				new ByteArrayInputStream(body));
+		in.readUTF();
+		int rest = body.length - in.available();
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		DataOutputStream out = new DataOutputStream(bytes);
+		out.writeUTF(moved.toString());
+		out.write(body, rest, body.length - rest);
+		String name = file.getName();
+		write(Journal.digest(moved) + name.substring(name.indexOf('.')),
+				bytes.toByteArray());
+	}
+
+	// The one it is of, or null: before anything else of it is read.
+	private ProjectPath path(File file) {
+		try (DataInputStream in = new DataInputStream(disk.open(file))) {
+			boolean ours = in.readInt() == MAGIC;
+			in.readInt();
+			ProjectParseResult<ProjectPath> path = ours
+					? ProjectPath.parse(in.readUTF())
+					: null;
+			return path != null && path.isSuccess() ? path.value() : null;
+		} catch (IOException e) {
+			return null;
 		}
 	}
 

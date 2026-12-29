@@ -355,7 +355,7 @@ public class LifecycleSequencesTest {
 		}
 		assertEquals(told(), 0, broken.size());
 		assertEquals(expected, counted);
-		assertEquals(22928, injected);
+		assertEquals(23488, injected);
 	}
 
 	// Return what did not hold, each kind with how often and where first.
