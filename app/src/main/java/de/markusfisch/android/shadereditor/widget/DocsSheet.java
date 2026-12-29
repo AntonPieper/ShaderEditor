@@ -90,7 +90,13 @@ public final class DocsSheet {
 		word.setText(content.word());
 		ViewCompat.setAccessibilityHeading(word, true);
 		((TextView) view.findViewById(R.id.docs_kind)).setText(content.kind());
-		setText(view.findViewById(R.id.docs_text), content.text());
+		// Code in the comment a file starts with stands in boxes.
+		boolean boxed = content.text() != null &&
+				("\n" + content.text()).contains("\n```\n");
+		setText(view.findViewById(R.id.docs_text),
+				boxed ? null : content.text());
+		LibrarySheet.comment(view.findViewById(R.id.docs_boxed),
+				boxed ? content.text() : null);
 		TextView code = view.findViewById(R.id.docs_code);
 		setCode(code, content.code());
 		code.setContentDescription(content.spoken() != null

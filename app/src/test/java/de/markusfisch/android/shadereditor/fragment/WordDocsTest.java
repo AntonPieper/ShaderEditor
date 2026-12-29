@@ -288,6 +288,35 @@ public class WordDocsTest {
 	}
 
 	@Test
+	public void aHeaderWithCodeIsNotSaidAgainByTheFunctionBelow() {
+		DocsSheet.Content content = WordDocs.file(ProjectPath.of("a.glsl"),
+				"Call it so:\n```\nfloat n = a();\n```", List.of(
+						function("float a()",
+								"Call it so: float n = a();")));
+		assertEquals(List.of(new DocsSheet.Function(null, "float a()")),
+				content.functions());
+	}
+
+	@Test
+	public void aHeaderWithCodeHidesOnlyItsOwnComment() {
+		// Another comment, though it begins with the same words.
+		assertEquals(List.of(new DocsSheet.Function("Noise in the plane.",
+				"float a()")), functions("// Noise\n//   x = a();\n\n" +
+				"// Noise in the plane.\nfloat a() { return 1.0; }\n"));
+		// The function's comment is the header, however its code is read.
+		for (String comment : List.of(
+				"// Call it so:\n//   x = a();\n",
+				"// ```glsl\n// x = a();\n// ```\n",
+				"// ```\n// x = a();\n// ```\n// More of it.\n",
+				"/** Call it so:\n *   x = a() * b * c;\n */\n",
+				"/**\n * ```glsl\n * x = a() * b * c;\n * ```\n */\n")) {
+			assertEquals(comment, List.of(new DocsSheet.Function(null,
+					"float a()")), functions(comment +
+					"float a() { return 1.0; }\n"));
+		}
+	}
+
+	@Test
 	public void aCommentThatBeginsAsTheHeaderIsShown() {
 		assertEquals(List.of(new DocsSheet.Function(null, "float a()"),
 				new DocsSheet.Function("Noise in two dimensions.",

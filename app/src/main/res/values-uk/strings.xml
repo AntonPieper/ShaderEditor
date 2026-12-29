@@ -1602,9 +1602,9 @@
 	<string name="said_not_zip_says">не вдається прочитати як ZIP-файл%1$s</string>
 	<string name="said_not_a_zip">це не ZIP-файл, або він порожній</string>
 	<string name="said_cut_off">файл обрізаний або пошкоджений: у його кінці не перелічено прочитані записи (%1$s)</string>
-	<string name="said_holds_no_files">у ньому немає файлів</string>
-	<string name="said_holds_more_files">у ньому понад %1$s файлів</string>
-	<string name="said_holds_more_bytes">його вміст займає понад %1$s</string>
+	<string name="said_holds_no_files">немає жодного файлу</string>
+	<string name="said_holds_more_files">файлів понад %1$s</string>
+	<string name="said_holds_more_bytes">вміст займає понад %1$s</string>
 	<string name="said_name_twice">%1$s трапляється в ZIP-файлі двічі</string>
 	<string name="said_name_file_and_folder">%1$s — водночас файл і папка</string>
 	<string name="said_name_path_too_long">%1$s довший, ніж може бути шлях</string>
@@ -1622,6 +1622,21 @@
 	<string name="said_old_comment">у рядку %1$s є символ %2$s у коментарі, який перетворення прибирає; вилучіть символ</string>
 	<string name="said_old_backslash">рядок %1$s закінчує коментар зворотною скісною рискою та символом %2$s, який старий рендерер відкидав, тож коментар тривав у наступному рядку; вилучіть обидва</string>
 	<string name="said_old_in_code">у рядку %1$s є символ %2$s усередині коду: старий рендерер його відкидав, а у файлі на його місці пробіл. Вилучіть його</string>
+	<string name="said_old_camera_name">%1$s — ім’я камери, тому воно не може читати текстуру бібліотеки %1$s; перейменуйте uniform і текстуру, щоб зв’язати їх</string>
+	<string name="said_old_macro_texture">%1$s оголошується макросом, який #pragma se input не може анотувати, тому оголошення залишено як є і воно не читає текстуру бібліотеки %1$s</string>
+	<string name="said_old_undeclared_texture">%1$s читав текстуру бібліотеки %1$s, але немає оголошення на зразок uniform %2$s %1$s; до якого можна додати #pragma se input, тому текстуру не зв’язано</string>
+	<string name="said_old_macro_settings">%1$s оголошується макросом, який #pragma se input не може анотувати, тому оголошення залишено як є і воно не отримує своїх налаштувань</string>
+	<string name="said_old_undeclared_settings">backbuffer має налаштування, але немає оголошення на зразок uniform sampler2D backbuffer; до якого можна додати #pragma se input, тому налаштування не застосовуються</string>
+	<string name="said_old_camera_twice">Старий рендерер не показував зображення камери для %1$s, бо знаходив це ім’я кілька разів, разом із коментарями; тепер камеру показано</string>
+	<string name="said_old_scale_filter">Результат масштабується на екран із фільтрацією %1$s і за якості понад 1, де старий рендерер використовував min=%2$s backbuffer</string>
+	<string name="said_old_edge_pixels">Під час масштабування на екран крайні пікселі результату більше не змішуються з протилежним краєм, як це робив wrap=repeat backbuffer</string>
+	<string name="said_old_texture_name">Ім’я текстури бібліотеки «%1$s» не може бути іменем файлу, тому її копія називається %2$s</string>
+	<string name="said_old_other_type">Старий рендерер зв’язував %1$s як %2$s за рядком %3$s, тому uniform %4$s %1$s читав не текстуру, а те, що лишилося в текстурному блоці від попереднього малювання; тепер він читає чорний</string>
+	<string name="said_old_declared_twice">%1$s оголошено кілька разів, тому це оголошення всередині #if, #ifdef чи #ifndef, де не може стояти #pragma se input, залишено як є без текстури й налаштувань; оголосіть його один раз поза умовним блоком</string>
+	<string name="said_old_over_lines">%1$s оголошено в кілька рядків усередині #if, #ifdef чи #ifndef, де не може стояти #pragma se input, тому оголошення залишено як є без текстури й налаштувань; оголосіть його одним рядком поза умовним блоком</string>
+	<string name="said_old_after_backslash">%1$s отримало б #pragma se input після рядка зі зворотною скісною рискою в кінці, який продовжився б у нього, тому оголошення залишено як є без текстури й налаштувань; приберіть зворотну скісну риску</string>
+	<string name="said_old_moved_out">uniform %1$s %2$s винесено з умовного блока в рядку %3$s, бо #pragma se input не може стояти всередині нього</string>
+	<string name="said_old_discard">Відкинуті пікселі тепер непрозоро чорні, а раніше в них міг лишатися попередній вміст результату</string>
 	<string name="said_texture_changed">Текстура бібліотеки \"%1$s\" після відкриття шейдера змінилася з %2$sx%3$s на %4$sx%5$s пікселів; відкрийте шейдер знову</string>
 	<string name="said_texture_empty">У текстурі бібліотеки \"%1$s\" немає пікселів; імпортуйте її знову</string>
 	<string name="said_texture_too_big">У текстурі бібліотеки \"%1$s\" %2$s пікселів, більше за межу %3$s на зображення; візьміть меншу текстуру</string>

@@ -38,6 +38,7 @@ public class ShaderEditorApp extends Application {
 							.build());
 		}
 
+		DebugTools.set();
 		preferences.init(this);
 		// Before anything reads the markers.
 		CrashMarks.judge(this, preferences);

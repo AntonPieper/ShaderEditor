@@ -617,6 +617,11 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void onBuilding(boolean building, boolean opened) {
+				frame.setBuilding(building, opened);
+			}
+
+			@Override
 			public void onDrawnOnChange() {
 				frame.setFrameRate(getString(R.string.passes_on_change));
 			}

@@ -24,6 +24,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceText;
 
 /**
@@ -394,20 +395,16 @@ public final class LegacyShaderConverter {
 		List<Declaration> declarations = or(declared.get(name));
 		if (camera) {
 			if (!declarations.isEmpty()) {
-				warn(declarations.get(0).line, name + " is the camera's " +
-						"name, so it cannot read the library texture " +
-						name + "; rename the uniform and the texture to " +
-						"bind it");
+				warn(declarations.get(0).line,
+						Said.of(Said.Kind.OLD_CAMERA_NAME, name));
 			}
 			return;
 		}
 		boolean cube = match.type.equals("samplerCube");
 		List<Declaration> targets = targets(match);
-		warnUndeclared(match, "does not read the library texture " + name,
-				"read the library texture " + name +
-				", but it has no declaration like uniform " + match.type +
-				" " + name + "; to attach #pragma se input to, so it is " +
-				"not bound");
+		warnUndeclared(match,
+				Said.of(Said.Kind.OLD_MACRO_TEXTURE, name),
+				Said.of(Said.Kind.OLD_UNDECLARED_TEXTURE, name, match.type));
 		List<Declaration> placed = placeable(targets);
 		if (!placed.isEmpty()) {
 			ProjectPath path = texture(name, texture, cube, match.line);
@@ -477,9 +474,8 @@ public final class LegacyShaderConverter {
 			}
 		}
 		if (matches > 1 && !targets.isEmpty()) {
-			warn(match.line, "The old renderer showed no camera image for " +
-					match.name + ", because it found the name more than " +
-					"once, comments included; it now shows the camera");
+			warn(match.line,
+					Said.of(Said.Kind.OLD_CAMERA_TWICE, match.name));
 		}
 	}
 
@@ -494,17 +490,13 @@ public final class LegacyShaderConverter {
 		}
 		int at = first != null ? first.line : 0;
 		if (settings.min() != settings.mag()) {
-			warn(at, "The output is scaled to the screen with " +
-					name(settings.mag()) + " filtering also when the " +
-					"quality is above 1, where the old renderer used the " +
-					"backbuffer's min=" + name(settings.min()));
+			warn(at, Said.of(Said.Kind.OLD_SCALE_FILTER,
+					name(settings.mag()), name(settings.min())));
 		}
 		if (settings.mag() == Filter.LINEAR &&
 				(settings.wrapS() == Wrap.REPEAT ||
 						settings.wrapT() == Wrap.REPEAT)) {
-			warn(at, "The edge pixels of the output are no longer " +
-					"blended with the opposite edge when it is scaled to " +
-					"the screen, which the backbuffer's wrap=repeat did");
+			warn(at, Said.of(Said.Kind.OLD_EDGE_PIXELS));
 		}
 		LibraryTexture preset = settings.preset() != null
 				? findPreset(settings.preset())
@@ -513,11 +505,9 @@ public final class LegacyShaderConverter {
 		List<Declaration> declarations = or(declared.get(BACKBUFFER));
 		String options = settings.options(Sampling.PASS, true);
 		if (first != null && (!options.isEmpty() || preset != null)) {
-			warnUndeclared(first, "does not get its settings",
-					"has settings, but " +
-					"it has no declaration like uniform sampler2D " +
-					"backbuffer; to attach #pragma se input to, so they " +
-					"are not applied");
+			warnUndeclared(first,
+					Said.of(Said.Kind.OLD_MACRO_SETTINGS, BACKBUFFER),
+					Said.of(Said.Kind.OLD_UNDECLARED_SETTINGS));
 		}
 		// Only a sampler2D read the previous frame, and only it takes the
 		// engine's backbuffer input.
@@ -590,8 +580,8 @@ public final class LegacyShaderConverter {
 			for (int i = 2; path == null; ++i) {
 				path = textureFile(safe + "_" + i, name, cube);
 			}
-			warn(line, "The library texture \"" + name + "\" has a name " +
-					"that cannot be a file name, so its copy is " + path);
+			warn(line, Said.of(Said.Kind.OLD_TEXTURE_NAME, name,
+					path.toString()));
 		}
 		textures.put(path, new TextureFile(name, path, cube));
 		return path;
@@ -619,12 +609,9 @@ public final class LegacyShaderConverter {
 			if (declaration.type.equals(match.type)) {
 				targets.add(declaration);
 			} else {
-				warn(declaration.line, "The old renderer bound " +
-						match.name + " as a " + match.type + " from line " +
-						match.line + ", so uniform " + declaration.type +
-						" " + match.name + " did not read the texture but " +
-						"whatever its texture unit held from earlier " +
-						"drawing; it now reads black");
+				warn(declaration.line, Said.of(Said.Kind.OLD_OTHER_TYPE,
+						match.name, match.type, match.line,
+						declaration.type));
 			}
 		}
 		return targets;
@@ -633,21 +620,19 @@ public final class LegacyShaderConverter {
 	// A name that is used but declared in a shape the old pattern found
 	// only in a comment, like a list of uniforms, keeps what it had
 	// nowhere.
-	private void warnUndeclared(Declaration match, String lost,
-			String message) {
+	private void warnUndeclared(Declaration match, Said macro,
+			Said undeclared) {
 		if (declared.containsKey(match.name)) {
 			return;
 		} else if (macros.contains(match.name)) {
-			warn(match.line, match.name + " is declared by a macro, which " +
-					"#pragma se input cannot annotate, so it is left as " +
-					"written and " + lost);
+			warn(match.line, macro);
 			return;
 		}
 		Pattern use = Pattern.compile("(?<![a-zA-Z0-9_])" + match.name +
 				"(?![a-zA-Z0-9_])");
 		for (String code : scan.code()) {
 			if (use.matcher(code).find()) {
-				warn(match.line, match.name + " " + message);
+				warn(match.line, undeclared);
 				return;
 			}
 		}
@@ -681,27 +666,16 @@ public final class LegacyShaderConverter {
 		List<Declaration> placeable = new ArrayList<>();
 		for (Declaration declaration : declarations) {
 			if (!hoist && !top.contains(declaration)) {
-				warn(declaration.line, declaration.name + " is declared " +
-						"more than once, so this declaration inside #if, " +
-						"#ifdef or #ifndef, where #pragma se input cannot " +
-						"be, is left as written without its texture or " +
-						"settings; declare it once outside the " +
-						"conditional block");
+				warn(declaration.line, Said.of(
+						Said.Kind.OLD_DECLARED_TWICE, declaration.name));
 			} else if (hoist && declaration.multiline) {
-				warn(declaration.line, declaration.name + " is declared " +
-						"over several lines inside #if, #ifdef or #ifndef, " +
-						"where #pragma se input cannot be, so it is left " +
-						"as written without its texture or settings; " +
-						"declare it on one line outside the conditional " +
-						"block");
+				warn(declaration.line, Said.of(
+						Said.Kind.OLD_OVER_LINES, declaration.name));
 			} else if (hoist
 					? continues(opening(declaration.line), 0)
 					: continues(declaration.line, declaration.start)) {
-				warn(declaration.line, declaration.name + " would get " +
-						"#pragma se input after a line that ends in a " +
-						"backslash, which would continue into it, so it " +
-						"is left as written without its texture or " +
-						"settings; remove the backslash");
+				warn(declaration.line, Said.of(
+						Said.Kind.OLD_AFTER_BACKSLASH, declaration.name));
 			} else {
 				placeable.add(declaration);
 			}
@@ -750,9 +724,8 @@ public final class LegacyShaderConverter {
 		insert(open, new Line(raw.get(line - 1).substring(declaration.start,
 				declaration.end), line));
 		edit(new Edit(declaration, null, true));
-		warn(line, "Moved uniform " + declaration.type + " " +
-				declaration.name + " out of the conditional block on line " +
-				open + ", because #pragma se input cannot be inside one");
+		warn(line, Said.of(Said.Kind.OLD_MOVED_OUT, declaration.type,
+				declaration.name, open));
 	}
 
 	// Where a block comment that is open at the start of a line ends on
@@ -879,17 +852,15 @@ public final class LegacyShaderConverter {
 	private void warnDiscard() {
 		for (int i = 0; i < raw.size(); ++i) {
 			if (DISCARD.matcher(scan.code().get(i)).find()) {
-				warn(i + 1, "Discarded pixels are now opaque black, " +
-						"where they may have kept older content of the " +
-						"output");
+				warn(i + 1, Said.of(Said.Kind.OLD_DISCARD));
 				return;
 			}
 		}
 	}
 
-	private void warn(int line, String message) {
+	private void warn(int line, Said said) {
 		diagnostics.add(new ProjectDiagnostic(
-				ProjectDiagnostic.Severity.WARNING, message, null, line));
+				ProjectDiagnostic.Severity.WARNING, said, null, line));
 	}
 
 	private static LegacySamplerSettings settings(Declaration declaration) {

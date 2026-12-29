@@ -1492,6 +1492,21 @@
 	<string name="said_old_comment">第 %1$s 行在轉換會去掉的註解中含有字元 %2$s，請刪除</string>
 	<string name="said_old_backslash">第 %1$s 行的註解以反斜線和字元 %2$s 結尾；舊算繪器丟掉該字元，註解因此延續到下一行。請刪除兩者</string>
 	<string name="said_old_in_code">第 %1$s 行的程式碼中含有字元 %2$s：舊算繪器會丟掉它，檔案中則讀作空格。請刪除</string>
+	<string name="said_old_camera_name">%1$s 是相機的名稱，因此無法讀取著色器庫紋理 %1$s；請重新命名 uniform 和紋理以繫結它</string>
+	<string name="said_old_macro_texture">%1$s 由巨集宣告，#pragma se input 無法為其加上註解，因此維持原樣，不讀取著色器庫紋理 %1$s</string>
+	<string name="said_old_undeclared_texture">%1$s 讀取過著色器庫紋理 %1$s，但沒有可附加 #pragma se input 的宣告（如 uniform %2$s %1$s;），因此未繫結</string>
+	<string name="said_old_macro_settings">%1$s 由巨集宣告，#pragma se input 無法為其加上註解，因此維持原樣，其設定不會生效</string>
+	<string name="said_old_undeclared_settings">backbuffer 帶有設定，但沒有可附加 #pragma se input 的宣告（如 uniform sampler2D backbuffer;），因此設定不會生效</string>
+	<string name="said_old_camera_twice">舊版算繪器沒有為 %1$s 顯示相機畫面，因為它多次找到該名稱（包括註解中）；現在會顯示相機畫面</string>
+	<string name="said_old_scale_filter">即使品質高於 1，輸出也以 %1$s 過濾縮放到螢幕；舊版算繪器在此使用 backbuffer 的 min=%2$s</string>
+	<string name="said_old_edge_pixels">縮放到螢幕時，輸出的邊緣像素不再與對側邊緣混合；先前 backbuffer 的 wrap=repeat 會混合</string>
+	<string name="said_old_texture_name">著色器庫紋理「%1$s」的名稱不能用作檔案名稱，因此其副本為 %2$s</string>
+	<string name="said_old_other_type">舊版算繪器依第 %3$s 行將 %1$s 繫結為 %2$s，因此 uniform %4$s %1$s 讀取的不是紋理，而是紋理單元中先前繪製殘留的內容；現在讀取黑色</string>
+	<string name="said_old_declared_twice">%1$s 宣告了多次，因此 #if、#ifdef 或 #ifndef 內的這條宣告（其中不能放 #pragma se input）維持原樣，不帶紋理或設定；請在條件區塊外宣告一次</string>
+	<string name="said_old_over_lines">%1$s 在 #if、#ifdef 或 #ifndef 內分多行宣告，其中不能放 #pragma se input，因此維持原樣，不帶紋理或設定；請在條件區塊外用一行宣告</string>
+	<string name="said_old_after_backslash">%1$s 的 #pragma se input 會排在以反斜線結尾的行之後，該行會接續到它上面，因此維持原樣，不帶紋理或設定；請刪除反斜線</string>
+	<string name="said_old_moved_out">已將 uniform %1$s %2$s 移出第 %3$s 行的條件區塊，因為 #pragma se input 不能放在條件區塊內</string>
+	<string name="said_old_discard">被捨棄的像素現在是不透明的黑色，先前它們可能保留輸出的舊內容</string>
 	<string name="said_texture_changed">開啟著色器後，著色器庫紋理 \"%1$s\" 從 %2$sx%3$s 變為 %4$sx%5$s 像素；請重新開啟著色器</string>
 	<string name="said_texture_empty">著色器庫紋理 \"%1$s\" 沒有像素；請重新匯入</string>
 	<string name="said_texture_too_big">著色器庫紋理 \"%1$s\" 有 %2$s 像素，超過每張圖片 %3$s 的上限；請使用較小的紋理</string>
