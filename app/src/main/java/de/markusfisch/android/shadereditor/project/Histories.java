@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Document.Change;
 import de.markusfisch.android.shadereditor.editor.Document.History;
@@ -27,7 +28,9 @@ import de.markusfisch.android.shadereditor.editor.Text;
  * selection, never text or whether it is saved. A document's history
  * keeps at most a thousand steps and four million characters; a
  * session's together at most {@link #MAX_BYTES}, the oldest going
- * first. Worker only.
+ * first. Beside them, in the same room, stands the stored text that unsaved
+ * text was made of, see {@link #base}: without it a merge with what another
+ * app stored asks about every difference. Worker only, but for that.
  */
 final class Histories {
 	// As many as a document keeps beyond its newest step; the history of a
@@ -39,9 +42,19 @@ final class Histories {
 	// "SEH2"
 	private static final int MAGIC = 0x53454832;
 	private static final String SUFFIX = ".history";
+	private static final String READ = ".read";
 
-	// merged: what its texts were merged with, see Journal.Header.
-	record Kept(History history, String merged) {
+	// merged: what its texts were merged with, see Journal.Header; now, of
+	// which only what the merge did counts, and other: see FileRecord.Side.
+	record Kept(History history, String merged, FileRecord.Side now,
+			FileRecord.Side other) {
+		Kept(History history, String merged) {
+			this(history, merged, null, null);
+		}
+	}
+
+	// A text as storage had it at revision; null for one that is kept.
+	record Read(String revision, Text text) {
 	}
 
 	private final File dir;
@@ -78,6 +91,11 @@ final class Histories {
 	// Returns whether it was written.
 	boolean write(ProjectPath path, String hash, History history,
 			String merged) {
+		return write(path, hash, new Kept(history, merged));
+	}
+
+	boolean write(ProjectPath path, String hash, Kept kept) {
+		History history = kept.history();
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
 			out.writeUTF(path.toString());
@@ -87,7 +105,19 @@ final class Histories {
 			writeSelection(out, history.selection());
 			writeSteps(out, history.undo());
 			writeSteps(out, history.redo());
-			Journal.writeRevision(out, merged);
+			Journal.writeRevision(out, kept.merged());
+			out.writeBoolean(history.behind());
+			// The newest step that parts it, from the oldest undo on; that of an
+			// earlier merge is gone.
+			int parts = -1;
+			List<History.Step> all = new ArrayList<>(history.undo());
+			all.addAll(history.redo());
+			for (int i = 0; i < all.size(); ++i) {
+				parts = all.get(i).parts() ? i : parts;
+			}
+			out.writeInt(parts);
+			writeSide(out, kept.now());
+			writeSide(out, kept.other());
 		} catch (IOException e) {
 			return false;
 		}
@@ -125,6 +155,61 @@ final class Histories {
 		disk.delete(file(path));
 	}
 
+	/**
+	 * Keep texts, each as storage had path at its revision, and no other of
+	 * path. One is written once: it never changes.
+	 */
+	void keep(ProjectPath path, List<Read> texts) {
+		List<String> names = new ArrayList<>();
+		for (Read read : texts) {
+			String name = name(path, read.revision());
+			names.add(name);
+			if (read.text() == null || disk.isFile(new File(dir, name))) {
+				continue;
+			}
+			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+			try (DataOutputStream out = new DataOutputStream(bytes)) {
+				out.writeUTF(path.toString());
+				out.writeUTF(read.revision());
+				writeText(out, read.text());
+			} catch (IOException e) {
+				continue;
+			}
+			write(name, bytes.toByteArray());
+		}
+		for (File file : list()) {
+			if (file.getName().startsWith(Journal.digest(path)) &&
+					file.getName().endsWith(READ) &&
+					!names.contains(file.getName())) {
+				disk.delete(file);
+			}
+		}
+		trim();
+	}
+
+	/**
+	 * The text path had in storage at revision; null where it is not kept,
+	 * damaged, or of another revision. On any thread: a file is written
+	 * whole or not at all.
+	 */
+	Text base(ProjectPath path, String revision) {
+		if (revision == null) {
+			return null;
+		}
+		byte[] body = body(new File(dir, name(path, revision)));
+		try (DataInputStream in = new DataInputStream(
+				new ByteArrayInputStream(body != null ? body : new byte[0]))) {
+			if (!path.toString().equals(in.readUTF()) ||
+					!revision.equals(in.readUTF())) {
+				return null;
+			}
+			Text text = readText(in);
+			return in.available() == 0 ? text : null;
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
 	// Each one at or under the source is kept for the new path, or deleted.
 	// One that cannot be followed is deleted too; that loses undo.
 	void follow(Journal.Move move) {
@@ -154,7 +239,9 @@ final class Histories {
 				try (DataOutputStream out = new DataOutputStream(bytes)) {
 					out.writeUTF(moved.toString());
 					out.write(body, rest, body.length - rest);
-					write(name(moved), bytes.toByteArray());
+					String name = file.getName();
+					write(Journal.digest(moved) + name.substring(
+							name.indexOf('.')), bytes.toByteArray());
 				} catch (IOException e) {
 					// Undo of that file is lost.
 				}
@@ -169,7 +256,8 @@ final class Histories {
 		File[] files = disk.list(dir);
 		List<File> listed = new ArrayList<>();
 		for (File file : files != null ? files : new File[0]) {
-			if (file.getName().endsWith(SUFFIX)) {
+			if (file.getName().endsWith(SUFFIX) ||
+					file.getName().endsWith(READ)) {
 				listed.add(file);
 			} else if (file.getName().startsWith(Journal.TEMP_PREFIX) &&
 					file.getName().endsWith(Journal.TEMP)) {
@@ -240,8 +328,45 @@ final class Histories {
 		List<History.Step> redo = readSteps(in);
 		// One written before merges ends here.
 		String merged = in.available() > 0 ? Journal.readRevision(in) : null;
-		return in.available() == 0 ? new Kept(new History(undo, redo,
-				revision, state, selection), merged) : null;
+		// One written before a merge could be undone ends here.
+		if (in.available() == 0) {
+			return new Kept(new History(undo, redo, revision, state,
+					selection), merged);
+		}
+		boolean behind = in.readBoolean();
+		int parts = in.readInt();
+		if (parts > -1) {
+			List<History.Step> of = parts < undo.size() ? undo : redo;
+			int at = parts < undo.size() ? parts : parts - undo.size();
+			History.Step step = of.get(at);
+			of.set(at, new History.Step(step.changes(),
+					step.selectionBefore(), step.selectionAfter(),
+					step.stateBefore(), step.stateAfter(), step.grown(), true));
+		}
+		Kept kept = new Kept(new History(undo, redo, revision, state,
+				selection, behind), merged, readSide(in), readSide(in));
+		return in.available() == 0 ? kept : null;
+	}
+
+	private static void writeSide(DataOutputStream out,
+			FileRecord.Side side) throws IOException {
+		out.writeBoolean(side != null);
+		if (side != null) {
+			Journal.writeRevision(out, side.base());
+			Journal.writeRevision(out, side.merged());
+			out.writeBoolean(side.kept());
+			Journal.writeRevision(out, side.read());
+			out.writeInt(side.taken());
+			out.writeBoolean(side.again());
+		}
+	}
+
+	private static FileRecord.Side readSide(DataInputStream in)
+			throws IOException {
+		return in.readBoolean() ? new FileRecord.Side(
+				Journal.readRevision(in), Journal.readRevision(in),
+				in.readBoolean(), Journal.readRevision(in), null, in.readInt(),
+				in.readBoolean()) : null;
 	}
 
 	private static void writeSteps(DataOutputStream out,
@@ -314,6 +439,11 @@ final class Histories {
 		byte[] bytes = new byte[length];
 		in.readFully(bytes);
 		return Text.of(Journal.decode(bytes));
+	}
+
+	private static String name(ProjectPath path, String revision) {
+		return Journal.digest(path) + "." + StoredMerge.name(revision)
+				.substring(Conflicts.STORED.length()) + READ;
 	}
 
 	private static String name(ProjectPath path) {

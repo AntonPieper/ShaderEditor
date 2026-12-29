@@ -62,6 +62,12 @@ public interface FileMerge {
 		return null;
 	}
 
+	/** What more is said once no conflict is left, or nothing. */
+	@NonNull
+	default String took() {
+		return "";
+	}
+
 	/** What is behind the last conflict: the next file, or the end. */
 	@NonNull
 	String onwards();

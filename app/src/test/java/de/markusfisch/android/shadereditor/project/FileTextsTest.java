@@ -386,15 +386,15 @@ public class FileTextsTest {
 
 		// Not the write the journal holds; then a file that changed
 		// again; then as asked.
-		texts.reload(MAIN, 2, false, null, null, null, null,
+		texts.reload(MAIN, 2, false, null, null, null,
 				reloaded -> aside.add(reloaded.aside()));
-		texts.reload(MAIN, 1, true, "another", null, null, null,
+		texts.reload(MAIN, 1, true, "another", null, null,
 				reloaded -> aside.add(reloaded.aside()));
 		worker.run();
 		main.run();
 		assertEquals(List.of(-1, -1), aside);
 		assertEquals("mine", journal.read(MAIN).text().toString());
-		texts.reload(MAIN, 1, true, base, null, null, null,
+		texts.reload(MAIN, 1, true, base, null, null,
 				reloaded -> aside.add(reloaded.aside()));
 		worker.run();
 		main.run();

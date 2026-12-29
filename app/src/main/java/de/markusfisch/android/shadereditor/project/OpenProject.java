@@ -1702,6 +1702,36 @@ public final class OpenProject {
 	}
 
 	/**
+	 * How many places the merge the text of path has behind it took from
+	 * the stored file by itself, as that alone had changed them.
+	 */
+	public int takenByMerge(ProjectPath path) {
+		FileRecord record = records.get(path);
+		return record != null && record.document() != null
+				? record.side().taken()
+				: 0;
+	}
+
+	/**
+	 * The words of the conflicts open in the document of path, of which
+	 * nothing is said where the text before both is not known.
+	 */
+	public StoredMerge.Words mergeWords(ProjectPath path) {
+		FileRecord record = records.get(path);
+		String name = record.marks();
+		Text text = record.document().text();
+		FileRecord.Side now = record.side();
+		FileRecord.Side before = record.document().isBehind() || now.again()
+				? null
+				: record.other();
+		return () -> StoredMerge.words(before == null ? null
+						: before.text() != null ? before.text()
+						: texts.base(path, before.read()), text, name,
+				now.text() != null ? now.text() : texts.base(path,
+						now.read()));
+	}
+
+	/**
 	 * Whether another merge has path: one of Git, as last seen, or the update
 	 * of a library.
 	 */
@@ -4079,7 +4109,8 @@ public final class OpenProject {
 		if (records.get(record.path) != record ||
 				!record.adoptOpened(request, document, opened.revision(),
 						opened.journal(), opened.id(), opened.noted(),
-						opened.merged(), opened.replaced())) {
+						opened.side(), opened.other(),
+						opened.replaced())) {
 			return false;
 		}
 		record.historyAt = document.revision();
@@ -4247,7 +4278,7 @@ public final class OpenProject {
 		int held = typed ? record.holding() : -1;
 		texts.reload(path, held, expect, seen, merge && typed
 				? document.text()
-				: null, record.merged(), record.made(), reloaded -> {
+				: null, record.side(), reloaded -> {
 			FileTexts.Opening opening = reloaded.opening();
 			boolean took = false;
 			Said problem = null;
@@ -4266,7 +4297,7 @@ public final class OpenProject {
 				// Typed on meanwhile, it is only asked again.
 				took = reloaded.merged() != null && record.adoptMerge(
 						request, asked, at, reloaded.merged(),
-						opened.revision());
+						opened.text(), opened.revision());
 				problem = typed && reloaded.merged() == null
 						? Said.of(Said.Kind.CANNOT_MERGE)
 						: null;
@@ -4381,7 +4412,8 @@ public final class OpenProject {
 			texts.forgetHistory(record.path);
 		} else {
 			texts.keepHistory(record.path, document.text(),
-					document.history(), record.merged());
+					new Histories.Kept(document.history(), record.merged(),
+							record.side(), record.other()));
 		}
 	}
 
@@ -4448,6 +4480,10 @@ public final class OpenProject {
 				trim();
 				changed();
 			});
+		}
+		List<Histories.Read> reads = record.reads();
+		if (reads != null) {
+			texts.keep(record.path, reads);
 		}
 		// What a reload replaced is kept while undo or redo lead to it.
 		for (int number : record.unreachable()) {

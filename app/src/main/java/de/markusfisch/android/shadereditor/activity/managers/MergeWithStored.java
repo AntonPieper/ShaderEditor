@@ -10,10 +10,10 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
-import de.markusfisch.android.shadereditor.project.ConflictWords;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.StoredMerge;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
  * The file in the editor, merged with what another app stored: its
@@ -21,9 +21,6 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
  * that there is such a merge, see {@link StoredMerge}.
  */
 final class MergeWithStored implements FileMerge {
-	// There is no text before both: nothing is known of their words.
-	private static final Texts NONE = () -> new ConflictWords(null, "", "");
-
 	private final Activity activity;
 	private final ProjectFileManager.Listener listener;
 	private final Deciding deciding;
@@ -33,6 +30,8 @@ final class MergeWithStored implements FileMerge {
 	// or left. Null without a merge.
 	@Nullable
 	private String name;
+	// Of the merge of that name.
+	private Texts texts;
 
 	MergeWithStored(@NonNull Activity activity,
 			@NonNull ProjectFileManager.Listener listener) {
@@ -80,15 +79,48 @@ final class MergeWithStored implements FileMerge {
 			name = null;
 		}
 		if (name == null ? before != null : !name.equals(before)) {
+			texts = open != null
+					? file.getProject().mergeWords(file.getPath())::read
+					: null;
 			deciding.show(name != null ? this : null);
 		}
 	}
 
-	/** Go to the first conflict of a merge just made, whoever asked for it. */
+	/**
+	 * Say what a merge just made took from the file, and go to its first
+	 * conflict, whoever asked for it.
+	 */
 	void showNew() {
-		if (name != null && file.getProject().showsMerge(file.getPath())) {
-			deciding.showFirst();
+		if (file == null || !file.getProject().showsMerge(file.getPath())) {
+			return;
 		}
+		String taken = taken();
+		if (name == null) {
+			String merged = activity.getString(R.string.merge_done);
+			Message.show(activity, taken.isEmpty()
+					? merged
+					: merged + ". " + taken);
+			return;
+		}
+		if (!taken.isEmpty()) {
+			Message.show(activity, taken);
+		}
+		deciding.showFirst();
+	}
+
+	private String taken() {
+		int taken = file.getProject().takenByMerge(file.getPath());
+		return taken > 0
+				? activity.getResources().getQuantityString(
+						R.plurals.merge_taken, taken, taken)
+				: "";
+	}
+
+	@NonNull
+	@Override
+	public String took() {
+		String taken = taken();
+		return taken.isEmpty() ? taken : " · " + taken;
 	}
 
 	@NonNull
@@ -108,7 +140,7 @@ final class MergeWithStored implements FileMerge {
 	@NonNull
 	@Override
 	public Texts texts() {
-		return NONE;
+		return texts;
 	}
 
 	@NonNull

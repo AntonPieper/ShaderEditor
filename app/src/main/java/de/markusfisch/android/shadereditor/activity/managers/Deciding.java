@@ -398,7 +398,8 @@ public final class Deciding {
 						R.plurals.merge_more_conflicts, count, count)
 				: left > -1
 				? activity.getString(R.string.merge_mark_left, left + 1)
-				: activity.getString(R.string.merge_no_conflicts));
+				: activity.getString(R.string.merge_no_conflicts) +
+						merge.took());
 		// With a width by weight it would keep that of the text before, by
 		// which the bar decides whether one row is enough.
 		view(R.id.merge_bar_state).requestLayout();
