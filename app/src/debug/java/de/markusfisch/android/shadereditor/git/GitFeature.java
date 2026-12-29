@@ -87,4 +87,15 @@ public final class GitFeature {
 						path.toString().substring(repository.length() + 1))
 				: null;
 	}
+
+	/** As {@code ProjectStore.isMerging}, of path below root. */
+	public static boolean isMerging(@NonNull File root,
+			@NonNull ProjectPath path) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+			return false;
+		}
+		String repository = Repo.of(root, path.getFolder());
+		return repository != null && Merge.lists(new File(root, repository),
+				path.toString().substring(repository.length() + 1));
+	}
 }

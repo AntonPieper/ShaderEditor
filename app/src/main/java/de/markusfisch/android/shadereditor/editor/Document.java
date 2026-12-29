@@ -580,6 +580,10 @@ public final class Document {
 		}
 	}
 
+	public boolean isInBatch() {
+		return batches > 0;
+	}
+
 	public boolean canUndo() {
 		return !undo.isEmpty() || batchStep != null;
 	}

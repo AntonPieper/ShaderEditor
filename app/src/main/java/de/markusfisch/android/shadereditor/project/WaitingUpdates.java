@@ -402,6 +402,11 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		}
 
 		@Override
+		public boolean isMerging(ProjectPath path) {
+			return !isText(path) && stored.isMerging(path);
+		}
+
+		@Override
 		public void forgetListings() {
 			stored.forgetListings();
 		}

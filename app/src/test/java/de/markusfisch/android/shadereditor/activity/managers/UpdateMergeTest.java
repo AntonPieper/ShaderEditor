@@ -44,6 +44,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -234,6 +235,28 @@ public class UpdateMergeTest {
 		merge().bringBack();
 		Screens.until("the marks", () -> marked.equals(
 				code().getDocument().text().toString()));
+	}
+
+	// It would have two bars, and be merged by two at once.
+	@Test
+	public void whatWaitsIsMergedByTheUpdateAlone() {
+		decide();
+		code().getDocument().replace(0, 0, Text.of("// mine\n"));
+		String stored = draft();
+		ask(store -> store.write(ProjectPath.of(HIDDEN),
+				("// theirs\n" + stored).getBytes(StandardCharsets.UTF_8),
+				ProjectFiles.revision(stored.getBytes(
+						StandardCharsets.UTF_8))));
+		files().file().getProject().refresh(read -> {
+		});
+		Screens.until("it is told", () -> {
+			View bar = screen.get().findViewById(R.id.conflict_bar);
+			return bar != null && bar.getVisibility() == View.VISIBLE;
+		});
+		assertEquals(View.VISIBLE, screen.get().findViewById(
+				R.id.conflict_reload).getVisibility());
+		assertEquals(View.GONE, screen.get().findViewById(
+				R.id.conflict_merge).getVisibility());
 	}
 
 	@Test

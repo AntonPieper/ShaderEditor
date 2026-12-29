@@ -40,6 +40,10 @@ final class Histories {
 	private static final int MAGIC = 0x53454832;
 	private static final String SUFFIX = ".history";
 
+	// merged: what its texts were merged with, see Journal.Header.
+	record Kept(History history, String merged) {
+	}
+
 	private final File dir;
 	private final Disk disk;
 
@@ -72,7 +76,8 @@ final class Histories {
 	}
 
 	// Returns whether it was written.
-	boolean write(ProjectPath path, String hash, History history) {
+	boolean write(ProjectPath path, String hash, History history,
+			String merged) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
 			out.writeUTF(path.toString());
@@ -82,6 +87,7 @@ final class Histories {
 			writeSelection(out, history.selection());
 			writeSteps(out, history.undo());
 			writeSteps(out, history.redo());
+			Journal.writeRevision(out, merged);
 		} catch (IOException e) {
 			return false;
 		}
@@ -94,8 +100,8 @@ final class Histories {
 
 	// Null unless kept for the text of hash; one that is not, or cannot be
 	// read, is deleted.
-	History read(ProjectPath path, String hash) {
-		History kept = find(path, hash);
+	Kept read(ProjectPath path, String hash) {
+		Kept kept = find(path, hash);
 		if (kept == null) {
 			remove(path);
 		}
@@ -103,7 +109,7 @@ final class Histories {
 	}
 
 	// As read, but deletes nothing.
-	History find(ProjectPath path, String hash) {
+	Kept find(ProjectPath path, String hash) {
 		File file = file(path);
 		if (!disk.isFile(file) || disk.length(file) > Document.MAX_BYTES) {
 			return null;
@@ -215,7 +221,7 @@ final class Histories {
 		return new File(dir, name(path));
 	}
 
-	private History parse(ProjectPath path, String hash, File file)
+	private Kept parse(ProjectPath path, String hash, File file)
 			throws IOException {
 		byte[] body = body(file);
 		if (body == null) {
@@ -232,9 +238,10 @@ final class Histories {
 		Selection selection = readSelection(in);
 		List<History.Step> undo = readSteps(in);
 		List<History.Step> redo = readSteps(in);
-		return in.available() == 0
-				? new History(undo, redo, revision, state, selection)
-				: null;
+		// One written before merges ends here.
+		String merged = in.available() > 0 ? Journal.readRevision(in) : null;
+		return in.available() == 0 ? new Kept(new History(undo, redo,
+				revision, state, selection), merged) : null;
 	}
 
 	private static void writeSteps(DataOutputStream out,

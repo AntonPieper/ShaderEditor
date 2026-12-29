@@ -1342,6 +1342,13 @@ public class CodeView extends View {
 		bandsChanged();
 	}
 
+	/** Where they are set. */
+	public void removeBands(@NonNull Bands bands) {
+		if (this.bands == bands) {
+			setBands(null);
+		}
+	}
+
 	/** Other lines have a meaning now. */
 	public void bandsChanged() {
 		gutterLast = -1;
