@@ -48,6 +48,8 @@ public final class ProjectInMemory {
 
 	private static final List<String> WRITES = List.of("write", "delete",
 			"rename", "createFolder");
+	private static final ProjectStore.Change REFUSED =
+			new ProjectStore.Refused(ProjectStore.Refusal.FAILED, "no room");
 	private static final File SESSIONS = new File("/sessions");
 
 	public OpenProject project;
@@ -60,6 +62,11 @@ public final class ProjectInMemory {
 	private boolean part;
 	private int count;
 	private boolean dead;
+	/** The paths that cannot be read, and that cannot be written, for now. */
+	public final Set<String> unreadable = new TreeSet<>();
+	public final Set<String> refused = new TreeSet<>();
+	/** What another app does right before a file is changed, or null. */
+	public Runnable before;
 
 	/** files: paths and texts. */
 	public ProjectInMemory(Map<String, String> files) {
@@ -95,9 +102,19 @@ public final class ProjectInMemory {
 		dead = false;
 	}
 
+	/** Whether an update lies there that is not finished. */
+	public boolean lies() {
+		return disk.all().keySet().stream().anyMatch(file ->
+				file.getName().equals(WaitingUpdates.LOG) &&
+						file.getPath().contains(WaitingUpdates.FOLDER));
+	}
+
 	/** The process died at once, and the app starts again. */
 	public void kill() {
 		endAt(0, false);
+		unreadable.clear();
+		refused.clear();
+		before = null;
 		steps.worker.clear();
 		steps.main.clear();
 		steps.later.clear();
@@ -199,6 +216,9 @@ public final class ProjectInMemory {
 	private final class Folder implements ProjectStore {
 		@Override
 		public Read read(ProjectPath path) {
+			if (unreadable.contains(path.toString())) {
+				return new Failed(Said.of(Said.Kind.CANNOT_BE_READ));
+			}
 			byte[] bytes = files.get(path.toString());
 			return bytes != null ? new Content(bytes,
 					ProjectFiles.revision(bytes)) : exists(path)
@@ -218,6 +238,9 @@ public final class ProjectInMemory {
 		@Override
 		public Change write(ProjectPath path, byte[] bytes,
 				String expected) {
+			if (isRefused(path)) {
+				return REFUSED;
+			}
 			Read is = read(path);
 			if (expected == null ? exists(path)
 					: !(is instanceof Content content &&
@@ -241,8 +264,31 @@ public final class ProjectInMemory {
 			return write(path, bytes.toByteArray(), expected);
 		}
 
+		private boolean isRefused(ProjectPath path) {
+			if (before != null) {
+				before.run();
+			}
+			return refused.contains(path.toString());
+		}
+
+		// As write does, it looks once the others are done.
+		@Override
+		public Change delete(ProjectPath path, String expected) {
+			if (isRefused(path)) {
+				return REFUSED;
+			}
+			Runnable then = before;
+			before = null;
+			Change change = ProjectStore.super.delete(path, expected);
+			before = then;
+			return change;
+		}
+
 		@Override
 		public Change delete(ProjectPath path) {
+			if (isRefused(path)) {
+				return REFUSED;
+			}
 			files.keySet().removeIf(file ->
 					(file + "/").startsWith(path + "/"));
 			return new Done(null);
@@ -251,9 +297,11 @@ public final class ProjectInMemory {
 		@Override
 		public Listing list(ProjectPath folder) {
 			String in = folder == null ? "" : folder + "/";
-			if (folder != null && (!exists(folder) ||
-					files.get(folder.toString()) != null)) {
-				return ProjectStore.super.list(folder);
+			if (folder != null && !exists(folder)) {
+				return null;
+			} else if (folder != null &&
+					files.get(folder.toString()) != null) {
+				return new Unlisted(Said.of(Said.Kind.NOT_A_FOLDER));
 			}
 			List<Entry> entries = new ArrayList<>();
 			files.forEach((path, bytes) -> {

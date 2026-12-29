@@ -591,8 +591,8 @@ final class UpdatingLibrary {
 		boolean[] lies = {false};
 		String[] seen = {""};
 		host.change(key, store -> {
-			waits[0] = LibraryUpdate.canAbort(store, copy);
 			try {
+				waits[0] = LibraryUpdate.canAbort(store, copy);
 				seen[0] = HalfUpdate.seen(store, copy);
 				lies[0] = UpdateLog.lies(store, copy);
 				if (lies[0]) {
@@ -645,7 +645,14 @@ final class UpdatingLibrary {
 							busy = false;
 							asker.ended();
 						}
-						host.tell(R.string.library_half, null,
+						if (waits[0] && wanted.get()) {
+							// What waits is damaged: else nothing ended it.
+							asker.abandon(copy, 0, why,
+									() -> abort(key, copy, seen[0], asker));
+							return;
+						}
+						host.tell(half ? R.string.library_half
+								: R.string.library_not_updated, null,
 								copy.getFileName(), why);
 					}
 				}, asker);
@@ -759,8 +766,9 @@ final class UpdatingLibrary {
 			try {
 				begins.run(store);
 				log[0] = UpdateLog.finish(store, copy);
-				// Where none is any more, it names nothing.
-				names[0] = store.exists(manifest);
+				// Where none is any more, or it is in no lib/, nothing does.
+				names[0] = manifest != null &&
+						store.read(manifest) != null;
 				return new ProjectStore.Done(null);
 			} catch (LibraryUpdate.Half e) {
 				half[0] = true;
@@ -808,7 +816,7 @@ final class UpdatingLibrary {
 
 	// The manifest says what log, if any, has for it, and is saved.
 	private static void name(@NonNull OpenProject project,
-			@NonNull ProjectPath manifest, @Nullable UpdateLog log,
+			@Nullable ProjectPath manifest, @Nullable UpdateLog log,
 			@NonNull NamedThen then) {
 		if (log == null) {
 			then.done(null, false);
@@ -824,7 +832,7 @@ final class UpdatingLibrary {
 			}
 			String there = document.text().toString();
 			try {
-				Map<String, String> says = LibraryAdding.libraries(there,
+				Map<String, String> says = LibraryAdding.entries(there,
 						manifest);
 				String text = LibraryAdding.named(there, manifest,
 						log.names(says));
@@ -854,11 +862,11 @@ final class UpdatingLibrary {
 			kept += (kept.isEmpty() ? "" : ", ") +
 					LibraryUpdateSheet.shown(folder);
 		}
-		if (!kept.isEmpty()) {
-			host.tell(R.string.library_kept, undo, name, kept);
-		} else if (why != null) {
+		if (why != null) {
 			// The files are there, the manifest's lines are not.
-			host.tell(R.string.library_half, undo, name, why);
+			host.tell(R.string.library_half, undo, name, log.withKept(why));
+		} else if (!kept.isEmpty()) {
+			host.tell(R.string.library_kept, undo, name, kept);
 		} else if (!log.isUndo()) {
 			host.tell(log.version() > 0 ? R.string.library_is_version
 					: R.string.library_updated, undo, name, log.version());

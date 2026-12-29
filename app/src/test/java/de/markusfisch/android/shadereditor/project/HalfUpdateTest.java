@@ -293,8 +293,7 @@ public class HalfUpdateTest {
 	}
 
 	private void save(ProjectPath path, String text) throws Exception {
-		LibraryUpdate.write(files(), path, text.getBytes(
-				StandardCharsets.UTF_8), ProjectPath.of("Sunset"), Set.of());
+		Applying.save(files(), path, text);
 	}
 
 	// Decide all that is open, both sides of each conflict, and each once.

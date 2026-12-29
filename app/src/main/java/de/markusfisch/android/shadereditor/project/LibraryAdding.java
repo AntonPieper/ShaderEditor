@@ -782,6 +782,13 @@ public final class LibraryAdding {
 		return parse(manifest, at).libraries();
 	}
 
+	/** As {@link #libraries}, and what it says that nobody understands. */
+	public static Map<String, String> entries(String manifest,
+			ProjectPath at) throws Refused {
+		parse(manifest, at);
+		return ProjectManifest.entries(manifest);
+	}
+
 	/**
 	 * Whether a manifest that says now of the libraries says something else
 	 * of one of entries than it did when they were planned, which was is, or

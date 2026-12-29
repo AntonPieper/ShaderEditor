@@ -161,8 +161,7 @@ public class OwnMergeTest {
 	}
 
 	private void draft(String file, String text) throws Exception {
-		LibraryUpdate.write(files(), text(file), text.getBytes(
-				StandardCharsets.UTF_8), COPY, Set.of());
+		Applying.save(files(), text(file), text);
 	}
 
 	private void begin(LibraryUpdate.Compared merge) throws Exception {

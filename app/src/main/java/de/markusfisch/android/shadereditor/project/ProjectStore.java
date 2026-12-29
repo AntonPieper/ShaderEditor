@@ -252,6 +252,20 @@ public interface ProjectStore extends ProjectFiles {
 		return unsupported();
 	}
 
+	/**
+	 * The file at path if it is at expectedRevision, or, for null, the folder
+	 * there if it is empty; else it is refused as {@link Refusal#CONFLICT}.
+	 */
+	default Change delete(ProjectPath path, String expectedRevision) {
+		boolean is = expectedRevision != null
+				? read(path) instanceof Content content &&
+						content.revision().equals(expectedRevision)
+				: list(path) instanceof Entries entries &&
+						entries.entries().isEmpty();
+		return is ? delete(path) : new Refused(Refusal.CONFLICT, Said.of(
+						Said.Kind.CHANGED_SINCE, path.toString()));
+	}
+
 	private static Change unsupported() {
 		return new Refused(Refusal.UNSUPPORTED,
 				Said.of(Said.Kind.READ_ONLY_STORAGE));

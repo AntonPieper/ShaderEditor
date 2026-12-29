@@ -714,14 +714,15 @@ public final class LibraryUpdate {
 	 * names that are not free, too.
 	 */
 	static ProjectPath beside(ProjectStore files, ProjectPath folder,
-			Collection<String> taken, String pattern) {
+			Collection<String> taken, String pattern)
+			throws LibraryAdding.Refused {
 		String parent = folder.getFolder();
 		List<String> names = new ArrayList<>(taken);
-		if (files.list(parent.isEmpty() ? null : ProjectPath.of(parent))
-				instanceof ProjectStore.Entries entries) {
-			for (ProjectStore.Entry entry : entries.entries()) {
-				names.add(entry.name());
-			}
+		List<ProjectStore.Entry> there = list(files, parent.isEmpty() ? null
+				: ProjectPath.of(parent));
+		for (ProjectStore.Entry entry : there != null ? there
+				: List.<ProjectStore.Entry>of()) {
+			names.add(entry.name());
 		}
 		return ProjectPath.of((parent.isEmpty() ? "" : parent + "/") +
 				new Naming(names).copyOf(folder.getFileName(), true, pattern));
@@ -975,6 +976,20 @@ public final class LibraryUpdate {
 		return (ProjectFiles.Content) read;
 	}
 
+	// Null where no folder is, which one that cannot be listed is not; folder
+	// is null for the root.
+	static List<ProjectStore.Entry> list(ProjectStore files,
+			ProjectPath folder) throws LibraryAdding.Refused {
+		ProjectStore.Listing listing = files.list(folder);
+		if (listing instanceof ProjectStore.Unlisted unlisted) {
+			throw new LibraryAdding.Refused(folder == null ? unlisted.said()
+					: Said.of(Said.Kind.NAMED, folder.toString(),
+							unlisted.said()));
+		}
+		return listing instanceof ProjectStore.Entries entries
+				? entries.entries() : null;
+	}
+
 	/** Why nothing is done: path is another since it was looked at. */
 	public static LibraryAdding.Refused changed(ProjectPath path) {
 		return new LibraryAdding.Refused(Said.of(Said.Kind.CHANGED_SINCE,
@@ -984,37 +999,5 @@ public final class LibraryUpdate {
 	static boolean begins(byte[] whole, byte[] part) {
 		return part.length <= whole.length && Arrays.equals(part,
 				Arrays.copyOf(whole, part.length));
-	}
-
-	// Null for bytes: no file there, nor the folders that leaves empty, but
-	// for stays and kept. They go with it: a kill leaves no empty one, which a
-	// storage may take for that of a new file in other case.
-	static void write(ProjectStore files, ProjectPath path,
-			byte[] bytes, ProjectPath stays, Set<String> kept)
-			throws LibraryAdding.Refused {
-		ProjectStore.Change change = null;
-		if (bytes != null) {
-			ProjectFiles.Content is = content(files, path);
-			change = files.write(path, bytes, is != null ? is.revision()
-					: null);
-		} else {
-			ProjectPath goes = files.exists(path) ? path : null;
-			String folder = path.getFolder();
-			while (!folder.isEmpty() && !folder.equals(stays.toString()) &&
-					!folder.equals(stays.getFolder()) &&
-					!kept.contains(folder) &&
-					files.list(ProjectPath.of(folder))
-							instanceof ProjectStore.Entries entries &&
-					entries.entries().size() == (goes != null ? 1 : 0) &&
-					files.offers(ProjectPath.of(folder)).delete()) {
-				goes = ProjectPath.of(folder);
-				folder = goes.getFolder();
-			}
-			change = goes != null ? files.delete(goes) : null;
-		}
-		if (change instanceof ProjectStore.Refused refused) {
-			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_WRITTEN,
-					path.toString(), refused.said()));
-		}
 	}
 }

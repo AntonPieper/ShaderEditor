@@ -699,7 +699,10 @@ public final class HalfUpdate {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		try (ZipOutputStream zip = new ZipOutputStream(out)) {
 			for (Map.Entry<String, byte[]> file : all.entrySet()) {
-				zip.putNextEntry(new ZipEntry(file.getKey()));
+				ZipEntry entry = new ZipEntry(file.getKey());
+				// The same files are the same bytes.
+				entry.setTime(0);
+				zip.putNextEntry(entry);
 				zip.write(file.getValue());
 				zip.closeEntry();
 			}

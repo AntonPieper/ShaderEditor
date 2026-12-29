@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import static org.junit.Assert.assertTrue;
+
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -30,7 +32,7 @@ final class Applying {
 		if (files.read(manifest) instanceof ProjectFiles.Content content) {
 			String there = SourceText.decode(content.bytes());
 			String text = LibraryAdding.named(there, manifest, log.names(
-					LibraryAdding.libraries(there, manifest)));
+					LibraryAdding.entries(there, manifest)));
 			if (!text.equals(there)) {
 				files.write(manifest, text.getBytes(StandardCharsets.UTF_8),
 						content.revision());
@@ -38,6 +40,14 @@ final class Applying {
 		}
 		log.end(files);
 		return log;
+	}
+
+	/** As the editor saves it. */
+	static void save(ProjectStore files, ProjectPath path, String text) {
+		assertTrue(files.write(path, text.getBytes(StandardCharsets.UTF_8),
+				files.read(path) instanceof ProjectFiles.Content content
+						? content.revision() : null)
+				instanceof ProjectStore.Done);
 	}
 
 	/** Why it could not be undone, or null. */

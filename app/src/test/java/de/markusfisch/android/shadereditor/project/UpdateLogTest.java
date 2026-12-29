@@ -1,0 +1,208 @@
+package de.markusfisch.android.shadereditor.project;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
+
+// An update is begun and not finished, and what is there is something else
+// by then, or cannot be seen. UpdateWorldsTest has the plain cases.
+public class UpdateLogTest {
+	private static final ProjectPath COPY = ProjectPath.of("Sunset/lib/glow");
+	private static final String MAIN = COPY + "/glow.glsl";
+	private static final String NEW = COPY + "/extra.glsl";
+	private static final String OLD = COPY + " old/glow.glsl";
+	private static final String MANIFEST = "Sunset/shader-project.json";
+	private static final String TYPED = "float typed;\r\n";
+
+	private interface Instead {
+		Object of(String method, String path) throws IOException;
+	}
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	private File root;
+	private WaitingUpdates updates;
+	private ProjectStore files;
+
+	@Before
+	public void open() throws IOException {
+		root = folder.newFolder();
+		updates = new WaitingUpdates(folder.newFolder(), Disk.REAL);
+		files = WaitingUpdates.in(new DirectoryProjectFiles(root), updates);
+		write("Sunset/main.frag", "void main() {}\n");
+		write(MANIFEST, "{\"libraries\": {\"glow\": \"../glow\"}}\n");
+		write(MAIN, "float mine;\n");
+		write("glow/glow.glsl", "float its;\n");
+		write("glow/extra.glsl", "float more;\n");
+	}
+
+	private void write(String path, String text) throws IOException {
+		File file = new File(root, path);
+		assertTrue(file.getParentFile().isDirectory() ||
+				file.getParentFile().mkdirs());
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private String text(String path) throws IOException {
+		File file = new File(root, path);
+		return file.isFile() ? new String(Files.readAllBytes(file.toPath()),
+				StandardCharsets.UTF_8) : null;
+	}
+
+	private void begin() throws Exception {
+		LibraryUpdate.Compared compared = LibraryUpdate.compare(files,
+				new OpenProject.FolderTexts(Map.of(), Map.of(), List.of(),
+						null, files), COPY, null, 123, "%s old");
+		UpdateLog.begin(files, compared, compared.take(), false);
+	}
+
+	private ProjectStore but(Instead instead) {
+		return (ProjectStore) Proxy.newProxyInstance(
+				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
+				(proxy, method, arguments) -> {
+					Object is = arguments == null ? null : instead.of(
+							method.getName(), String.valueOf(arguments[0]));
+					try {
+						return is != null ? is : method.invoke(files, arguments);
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+				});
+	}
+
+	// It stops, says why, and goes on once that is over.
+	private void stops(ProjectStore store, String why) throws Exception {
+		LibraryUpdate.Half half = assertThrows(LibraryUpdate.Half.class,
+				() -> UpdateLog.finish(store, COPY));
+		assertTrue(half.getMessage(), half.getMessage().contains(why));
+		assertTrue(UpdateLog.lies(files, COPY));
+	}
+
+	@Test
+	public void aFolderWhereAFileIsDueStops() throws Exception {
+		begin();
+		write(NEW + "/work.glsl", TYPED);
+		stops(files, NEW);
+		assertEquals(TYPED, text(NEW + "/work.glsl"));
+		assertTrue(new File(root, NEW).renameTo(new File(root, "work")));
+		Applying.goOn(files, COPY);
+		assertEquals("float more;\n", text(NEW));
+	}
+
+	@Test
+	public void withoutAListingThereIsNoNewName() throws Exception {
+		write(OLD, TYPED);
+		begin();
+		write(MAIN, "float later;\n");
+		stops(but((method, path) -> method.equals("list") &&
+				path.equals(COPY.getFolder()) ? new ProjectStore.Unlisted(
+				"offline") : null), "offline");
+		Applying.goOn(files, COPY);
+		assertEquals(TYPED, text(OLD));
+		assertEquals("float later;\n", text(COPY + " old 2/glow.glsl"));
+	}
+
+	@Test
+	public void aLibraryThatIsNotListedIsNotGone() throws Exception {
+		LibraryUpdate.Compared compared = LibraryUpdate.compare(files,
+				new OpenProject.FolderTexts(Map.of(), Map.of(), List.of(),
+						null, files), COPY, null, 123, "%s old");
+		UpdateLog.begin(files, compared, compared.put(), false);
+		stops(but((method, path) -> method.equals("list") &&
+				path.equals("glow") ? new ProjectStore.Unlisted("offline")
+				: null), "offline");
+		Applying.goOn(files, COPY);
+		assertEquals("float mine;\n", text("glow/glow.glsl"));
+	}
+
+	@Test
+	public void whatIsNoSourceIsAnEntryToo() throws Exception {
+		write("glow/shader-project.json",
+				"{\"libraries\": {\"noise\": \"a/noise@2\"}}\n");
+		write("glow/lib/noise/noise.glsl", "float noise;\n");
+		begin();
+		String theirs = "{\"libraries\": {\"glow\": \"../glow\", " +
+				"\"Noise\": {\"author\": \"me\"}}}\n";
+		write(MANIFEST, theirs);
+		UpdateLog log = Applying.goOn(files, COPY);
+		assertEquals(theirs, text(MANIFEST));
+		assertTrue(log.saysElse(LibraryAdding.entries(theirs,
+				ProjectPath.of(MANIFEST))));
+	}
+
+	@Test
+	public void aFolderOfOldFilesIsNeverWrittenOver() throws Exception {
+		begin();
+		write(MAIN, TYPED);
+		UpdateLog.finish(files, COPY);
+		assertEquals(TYPED, text(OLD));
+		// The only one there is by then of a file that this wrote.
+		write(NEW, "float another;\n");
+		write(OLD, "float more;\n");
+		UpdateLog log = Applying.goOn(files, COPY);
+		assertEquals("float more;\n", text(OLD));
+		assertEquals("float another;\n", text(NEW));
+		boolean kept = false;
+		for (ProjectPath one : log.kept()) {
+			kept |= TYPED.equals(text(one + "/glow.glsl"));
+		}
+		assertTrue(log.kept().toString(), kept);
+	}
+
+	@Test
+	public void whatIsPutBackSaysAlsoWhatIsKept() throws Exception {
+		begin();
+		write(MAIN, TYPED);
+		LibraryAdding.Refused refused = assertThrows(
+				LibraryAdding.Refused.class, () -> UpdateLog.finish(
+						but((method, path) -> method.equals("write") &&
+								path.equals(NEW) ? new ProjectStore.Refused(
+								ProjectStore.Refusal.FAILED, "no room")
+								: null), COPY));
+		assertTrue(refused.getMessage(), refused.getMessage().contains(
+				"no room") && refused.getMessage().contains("glow old"));
+		assertFalse(UpdateLog.lies(files, COPY));
+		// What somebody else wrote stays where it is, too.
+		assertEquals(TYPED, text(MAIN));
+		assertEquals(TYPED, text(OLD));
+		assertNull(text(NEW));
+	}
+
+	@Test
+	public void aDamagedOneCanBeGivenUp() throws Exception {
+		begin();
+		byte[] whole = updates.read(COPY, WaitingUpdates.LOG);
+		int damaged = 0;
+		for (int i = 0; i < whole.length; ++i) {
+			for (int to : new int[]{0, 1, 0x7f, 0xff}) {
+				byte[] log = whole.clone();
+				log[i] = (byte) to;
+				updates.write(COPY, WaitingUpdates.LOG, log);
+				// It throws nothing, whatever is said of it.
+				damaged += LibraryUpdate.canAbort(files, COPY) ? 1 : 0;
+			}
+		}
+		assertTrue("" + damaged, damaged > 0);
+		updates.write(COPY, WaitingUpdates.LOG, new byte[]{0, 0, 'c'});
+		LibraryUpdate.abort(files, COPY);
+		assertFalse(UpdateLog.lies(files, COPY));
+		assertEquals("float mine;\n", text(MAIN));
+	}
+}

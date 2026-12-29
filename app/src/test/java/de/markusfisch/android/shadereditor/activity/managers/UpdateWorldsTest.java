@@ -172,8 +172,9 @@ public class UpdateWorldsTest {
 		private final Set<String> made;
 		// What the person deleted, agreed to lose, or was told.
 		private final Set<String> agreed;
-		// What they made of a file while an update was half done.
+		// What they made of a file, and what they decided, by its files.
 		private String whole;
+		private final Map<String, String> decided = new TreeMap<>();
 		private boolean gaveUp;
 		private boolean working;
 		private Runnable undo;
@@ -431,6 +432,7 @@ public class UpdateWorldsTest {
 				return false;
 			}
 			tokens(text, made);
+			decided.put(file, now);
 			return true;
 		}
 
@@ -578,8 +580,10 @@ public class UpdateWorldsTest {
 					run();
 				}
 			}
-			if (isCut() && (act == Act.TYPE || act == Act.SHORTEN)) {
+			if (act == Act.TYPE || act == Act.SHORTEN) {
 				whole = disk.text(file);
+			} else if (act == Act.EDITOR) {
+				whole = load(ProjectPath.of(file)).text().toString();
 			}
 			if (act == Act.TYPE || act == Act.EDITOR) {
 				made.add(act == Act.TYPE ? "p80" : "p81");
@@ -593,7 +597,17 @@ public class UpdateWorldsTest {
 					return true;
 				}
 			}
+			for (ProjectPath path : disk.project.unsaved()) {
+				if (whole.equals(load(path).text().toString())) {
+					return true;
+				}
+			}
 			return false;
+		}
+
+		boolean lies(Cut cut) {
+			cut.back(this);
+			return disk.lies();
 		}
 
 		boolean isCut() {
@@ -667,9 +681,7 @@ public class UpdateWorldsTest {
 				int old = path.indexOf(" old");
 				int end = old < 0 ? -1 : path.indexOf('/', old);
 				String folder = end < 0 ? null : path.substring(0, end);
-				named |= folder == null || (app.told + "" + app.agreed)
-						.contains(folder.substring(
-								folder.lastIndexOf('/') + 1));
+				named |= folder == null || isTold(app, folder);
 			}
 			if (!named) {
 				wrong.add(where + ": nobody said where " + token + " is, " +
@@ -678,27 +690,86 @@ public class UpdateWorldsTest {
 		}
 	}
 
+	private static boolean isTold(App app, String folder) {
+		return java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(
+				folder.substring(folder.lastIndexOf('/') + 1)) +
+				"(?! \\d| old)").matcher(app.told + "" + app.agreed).find();
+	}
+
+	// All files are as before the update or as after it, but for the one that
+	// the person changed, and those aside, which are named; what they decided
+	// is in the copy or waits, to the letter; nothing is half done.
+	private static void exact(App app, Act act, String changed,
+			Map<String, byte[]> before, Map<String, byte[]> done,
+			String where, List<String> wrong) {
+		if (app.disk.lies()) {
+			wrong.add(where + ": not finished " + app.told);
+		}
+		if (app.whole != null && !app.whole.isEmpty() &&
+				!app.isThere(app.whole)) {
+			wrong.add(where + ": it is not whole, " + app.told);
+		}
+		if (act == Act.VERSION || act == Act.LIBRARY) {
+			changed = MANIFEST;
+		} else if (changed != null && changed.contains("/lib/noise/") &&
+				act == Act.DELETE) {
+			// The library is named still, and holds nothing.
+			before = new TreeMap<>(before);
+			before.remove(changed);
+			done = new TreeMap<>(done);
+			done.put(MANIFEST, app.disk.files.get(MANIFEST));
+		} else if (act == Act.RENAME) {
+			return;
+		}
+		Set<String> old = differs(app, before, changed);
+		Set<String> made = differs(app, done, changed);
+		if (!old.isEmpty() && !made.isEmpty()) {
+			wrong.add(where + ": neither as before " + old + " nor as after " +
+					made + " " + app.told);
+		}
+		for (Map.Entry<String, String> one : app.decided.entrySet()) {
+			String file = app.copy + "/" + one.getKey();
+			if (act != Act.NOTHING || one.getValue().equals(
+					app.disk.text(file)) || one.getValue().equals(
+					app.waiting(one.getKey()))) {
+				continue;
+			}
+			wrong.add(where + ": decided is " + one + ", there is " +
+					app.disk.text(file) + " and " +
+					app.waiting(one.getKey()));
+		}
+	}
+
+	private static Set<String> differs(App app, Map<String, byte[]> all,
+			String but) {
+		Set<String> paths = new TreeSet<>(app.disk.files.keySet());
+		paths.addAll(all.keySet());
+		paths.removeIf(path -> path.equals(but) || Arrays.equals(
+				app.disk.files.get(path), all.get(path)) && all.containsKey(
+				path) == app.disk.files.containsKey(path) ||
+				!all.containsKey(path) && path.contains(" old") &&
+						isTold(app, path.replaceAll("( old[^/]*)/.*", "$1")));
+		return paths;
+	}
+
 	private static int through(World world, List<String> wrong) {
 		App app = new App(world);
-		ProjectInMemory.Moment start = app.disk.moment();
-		Set<String> seen = new HashSet<>();
-		int states = 0;
 		for (String text : world.files().values()) {
 			App.tokens(text, app.made);
 		}
-		Set<String> first = new TreeSet<>(app.made);
+		Cut start = new Cut(app);
+		Set<String> seen = new HashSet<>();
+		int states = 0;
 		ProjectInMemory.Moment before = app.update();
+		Map<String, byte[]> done = app.disk.moment().files();
+		exact(app, Act.NOTHING, null, done, done, world.name(), wrong);
 		undo(app, before, world.name(), wrong);
 		for (boolean back : new boolean[]{false, true}) {
+			boolean first = true;
 			for (int step = 1; ; ++step) {
 				boolean ended = false;
 				for (boolean part : new boolean[]{false, true}) {
-					app.disk.restore(start);
-					app.kill();
-					app.made.clear();
-					app.made.addAll(first);
-					app.gaveUp = false;
-					app.agreed.clear();
+					start.back(app);
 					if (back) {
 						app.update();
 					}
@@ -718,11 +789,18 @@ public class UpdateWorldsTest {
 							", " + (ended ? "whole" : (part ? "in " : "at ") +
 							step);
 					app.kill();
-					ProjectInMemory.Moment is = app.disk.moment();
-					Set<String> made = new TreeSet<>(app.made);
-					Set<String> agreed = new TreeSet<>(app.agreed);
-					if (seen.add(is.tells() + "" + made)) {
-						states += after(app, is, made, agreed, before, where, wrong);
+					Cut cut = new Cut(app);
+					if (seen.add(cut.is().tells() + "" + cut.made())) {
+						states += after(app, cut, before, done, where, wrong);
+						if (app.lies(cut) && !part || ended) {
+							states += faults(app, cut, before.files(), done,
+									where, wrong);
+						}
+						if (app.lies(cut) && first) {
+							first = false;
+							states += again(app, cut, before.files(), done,
+									where, wrong);
+						}
 					}
 				}
 				if (ended) {
@@ -730,7 +808,7 @@ public class UpdateWorldsTest {
 				}
 			}
 		}
-		return states;
+		return states + meanwhile(app, start, before.files(), done, wrong);
 	}
 
 	private static void undo(App app, ProjectInMemory.Moment before,
@@ -749,41 +827,193 @@ public class UpdateWorldsTest {
 		Set<String> more = new TreeSet<>(is);
 		more.removeAll(was);
 		was.removeAll(is);
-		// A ZIP says when it was made.
-		more.removeIf(one -> one.contains("/zip "));
-		was.removeIf(one -> one.contains("/zip "));
 		if (!more.isEmpty() || !was.isEmpty()) {
 			wrong.add(where + ": undone, there is " + more + ", but was " +
 					was + " " + app.told);
 		}
 	}
 
-	private static int after(App app, ProjectInMemory.Moment is,
-			Set<String> made, Set<String> agreed,
-			ProjectInMemory.Moment before, String where,
-			List<String> wrong) {
-		int states = 0;
+	/** Where an app was killed, and what it knew by then. */
+	private record Cut(ProjectInMemory.Moment is, Set<String> made,
+			Set<String> agreed, Map<String, String> decided) {
+		Cut(App app) {
+			this(app.disk.moment(), new TreeSet<>(app.made),
+					new TreeSet<>(app.agreed), new TreeMap<>(app.decided));
+		}
+
+		void back(App app) {
+			app.disk.restore(is);
+			app.kill();
+			app.made.clear();
+			app.made.addAll(made);
+			app.agreed.clear();
+			app.agreed.addAll(agreed);
+			app.decided.clear();
+			app.decided.putAll(decided);
+			app.gaveUp = false;
+			app.whole = null;
+		}
+	}
+
+	private static List<String> files(App app, Map<String, byte[]> all) {
 		List<String> files = new ArrayList<>();
-		for (Map.Entry<String, byte[]> file : is.files().entrySet()) {
+		for (Map.Entry<String, byte[]> file : all.entrySet()) {
 			if (file.getValue() != null && file.getKey().endsWith(".glsl") &&
 					file.getKey().startsWith(app.world.side().equals("put")
 							? "glow/" : app.copy + "/")) {
 				files.add(file.getKey());
 			}
 		}
+		return files;
+	}
+
+	// It goes on, and all is as it is to be.
+	private static void ends(App app, Act act, String file,
+			Map<String, byte[]> before, Map<String, byte[]> done, String at,
+			List<String> wrong) {
+		String ever = app.goOn();
+		if (ever != null) {
+			wrong.add(at + ": " + ever);
+		}
+		exact(app, act, file, before, done, at, wrong);
+		check(app, at, wrong);
+	}
+
+	// The storage fails at each file, once: it cannot be read, or written.
+	private static int faults(App app, Cut cut, Map<String, byte[]> before,
+			Map<String, byte[]> done, String where, List<String> wrong) {
+		int states = 0;
+		List<String> files = files(app, cut.is().files());
+		List<String> all = new ArrayList<>(files);
+		all.add(MANIFEST);
+		for (int i = 0; i < all.size(); ++i) {
+			for (boolean reads : new boolean[]{true, false}) {
+				cut.back(app);
+				String typed = files.get((i + 1) % files.size());
+				app.act(Act.TYPE, typed);
+				(reads ? app.disk.unreadable : app.disk.refused).add(
+						all.get(i));
+				String at = where + ", typed " + typed + ", no " + (reads
+						? "read of " : "write of ") + all.get(i);
+				app.compare();
+				LibraryUpdate.Side side = app.side();
+				// Of one put into the library, those it needs do not matter.
+				if (reads && side != null && side.refused() == null &&
+						!all.get(i).startsWith("glow/lib/")) {
+					wrong.add(at + ": it is compared");
+				}
+				app.disk.unreadable.clear();
+				app.disk.refused.clear();
+				ends(app, Act.TYPE, typed, before, done, at, wrong);
+				++states;
+			}
+		}
+		return states;
+	}
+
+	// It ends again, wherever it goes on, and the person types before and
+	// after that.
+	private static int again(App app, Cut cut, Map<String, byte[]> before,
+			Map<String, byte[]> done, String where, List<String> wrong) {
+		int states = 0;
+		List<String> files = files(app, cut.is().files());
+		for (int step = 1, ways = 1; ways > 0; ++step) {
+			ways = 0;
+			for (int way = 0; way < 4; ++way) {
+				cut.back(app);
+				String typed = way < 2 ? null : files.get(0);
+				String first = null;
+				if (typed != null) {
+					app.act(Act.TYPE, typed);
+					first = app.whole;
+				}
+				app.disk.endAt(step, way % 2 > 0);
+				try {
+					app.compare();
+					continue;
+				} catch (ProjectInMemory.Death e) {
+					++ways;
+				}
+				app.kill();
+				String at = where + ", again " + step + " " + way;
+				String there = typed != null ? app.disk.text(typed) : null;
+				if (there != null) {
+					first = there.equals(first) ? null : first;
+					app.whole = there + "float p84;\n";
+					app.disk.write(typed, app.whole);
+					app.made.add("p84");
+				}
+				ends(app, typed == null ? Act.NOTHING : Act.TYPE, typed,
+						before, done, at, wrong);
+				if (first != null && !app.isThere(first)) {
+					wrong.add(at + ": the first is not whole " + app.told);
+				}
+				++states;
+			}
+		}
+		return states;
+	}
+
+	// While it writes another app does, at each write; or the storage refuses
+	// the last file, and the app ends as it turns round.
+	private static int meanwhile(App app, Cut start,
+			Map<String, byte[]> before, Map<String, byte[]> done,
+			List<String> wrong) {
+		int states = 0;
+		List<String> files = files(app, start.is().files());
+		for (String file : files) {
+			boolean[] ran = {true};
+			for (int step = 1; ran[0]; ++step) {
+				start.back(app);
+				ran[0] = false;
+				int[] left = {step};
+				app.disk.before = () -> {
+					if (--left[0] == 0 && app.disk.text(file) != null) {
+						app.act(Act.TYPE, file);
+						ran[0] = true;
+					}
+				};
+				app.update();
+				app.disk.before = null;
+				ends(app, Act.TYPE, file, before, done, app.world.name() +
+						", typed at " + step + " " + file, wrong);
+				++states;
+			}
+		}
+		String last = null;
+		for (String file : files(app, done)) {
+			last = Arrays.equals(before.get(file), done.get(file)) ? last
+					: file;
+		}
+		boolean ended = last == null;
+		for (int step = 1; !ended; ++step) {
+			start.back(app);
+			app.disk.refused.add(last);
+			app.disk.endAt(step, step % 2 == 0);
+			try {
+				app.update();
+				ended = true;
+			} catch (ProjectInMemory.Death e) {
+				app.kill();
+			}
+			app.disk.refused.clear();
+			ends(app, Act.NOTHING, null, before, done, app.world.name() +
+					", refused " + last + " at " + step, wrong);
+			++states;
+		}
+		return states;
+	}
+
+	private static int after(App app, Cut cut, ProjectInMemory.Moment before,
+			Map<String, byte[]> done, String where, List<String> wrong) {
+		int states = 0;
+		List<String> files = files(app, cut.is().files());
 		for (Act act : Act.values()) {
 			boolean each = act == Act.TYPE || act == Act.SHORTEN ||
 					act == Act.DELETE || act == Act.EDITOR;
 			for (String file : each ? files
 					: Collections.singletonList((String) null)) {
-				app.disk.restore(is);
-				app.kill();
-				app.made.clear();
-				app.made.addAll(made);
-				app.gaveUp = false;
-				app.whole = null;
-				app.agreed.clear();
-				app.agreed.addAll(agreed);
+				cut.back(app);
 				String at = where + ", " + act + (file != null ? " " + file
 						: "");
 				try {
@@ -791,15 +1021,22 @@ public class UpdateWorldsTest {
 						continue;
 					}
 					++states;
-					String ever = app.goOn();
-					if (ever != null) {
-						wrong.add(at + ": " + ever);
+					if (app.disk.lies() && (act == Act.VERSION ||
+							act == Act.LIBRARY)) {
+						String line = app.disk.text(MANIFEST);
+						app.compare();
+						// Their line stays, and they are told where the update
+						// has one for it.
+						if (!app.disk.text(MANIFEST).startsWith(line.substring(
+								0, line.indexOf("}"))) ||
+								app.world.site() != null && !app.told.get(
+										app.told.size() - 1).matches(
+										"(?s)(half|cannot).*")) {
+							wrong.add(at + ": the line is not theirs, " +
+									app.disk.text(MANIFEST) + app.told);
+						}
 					}
-					if (app.whole != null && !app.whole.isEmpty() &&
-							!app.isThere(app.whole)) {
-						wrong.add(at + ": it is not whole, " + app.told);
-					}
-					check(app, at, wrong);
+					ends(app, act, file, before.files(), done, at, wrong);
 					if (act == Act.NOTHING && app.undo != null) {
 						undo(app, before, at, wrong);
 						continue;
@@ -812,7 +1049,7 @@ public class UpdateWorldsTest {
 					if (app.compared != null && app.compared.merges() ||
 							app.world.site() != null) {
 						app.apply();
-						ever = app.goOn();
+						String ever = app.goOn();
 						if (ever != null || HalfUpdate.waits(app.disk.store(),
 								app.copy)) {
 							wrong.add(at + ": it still waits, " + ever + " " +

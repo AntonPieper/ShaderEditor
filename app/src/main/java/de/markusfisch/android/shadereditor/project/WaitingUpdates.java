@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
+import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -142,6 +143,8 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		int length = in.readInt();
 		if (length < 0) {
 			return null;
+		} else if (length > in.available()) {
+			throw new EOFException();
 		}
 		byte[] bytes = new byte[length];
 		in.readFully(bytes);
@@ -371,6 +374,13 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		public Change delete(ProjectPath path) {
 			return isText(path) ? ProjectStore.super.delete(path)
 					: stored.delete(path);
+		}
+
+		@Override
+		public Change delete(ProjectPath path, String expectedRevision) {
+			return isText(path)
+					? ProjectStore.super.delete(path, expectedRevision)
+					: stored.delete(path, expectedRevision);
 		}
 
 		@Override

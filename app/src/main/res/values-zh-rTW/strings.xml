@@ -1413,6 +1413,7 @@
 	<string name="said_was_closed">%1$s 已關閉</string>
 	<string name="said_too_many_files">其中的檔案將超過 %1$s 個；請把你自己的檔案移出 lib/%2$s</string>
 	<string name="said_not_named">%1$s 不再是此專案的函式庫</string>
+	<string name="said_kept_in">期間更改的內容在 %1$s</string>
 	<string name="said_changed_since">%1$s 在此期間被修改過；請重新比較</string>
 	<string name="said_changed_elsewhere">%1$s 在別處也被修改了；請開啟它並選擇保留哪一份</string>
 	<string name="said_move_by_hand">此儲存空間無法移動檔案：請把著色器以 %1$s 的名稱放進單獨的資料夾</string>

@@ -120,6 +120,30 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 				Collections.unmodifiableMap(libraries), problem));
 	}
 
+	/**
+	 * What the text says of each folder in lib/, also what is no source: that
+	 * as it stands there.
+	 */
+	static Map<String, String> entries(String text) {
+		Map<String, String> entries = new LinkedHashMap<>();
+		try {
+			Member libraries = new Reader(text).readManifest().members.get(
+					LIBRARIES_KEY);
+			for (Map.Entry<String, Member> one : (libraries != null &&
+					libraries.value.type == Type.OBJECT
+					? libraries.value.members
+					: Map.<String, Member>of()).entrySet()) {
+				Value value = one.getValue().value;
+				entries.put(nfc(one.getKey()), value.type == Type.STRING
+						? value.text
+						: text.substring(value.start, value.end));
+			}
+		} catch (SyntaxException e) {
+			// It says nothing.
+		}
+		return entries;
+	}
+
 	/** What goes in place of the characters from start to end. */
 	public record Edit(int start, int end, String text) {
 	}

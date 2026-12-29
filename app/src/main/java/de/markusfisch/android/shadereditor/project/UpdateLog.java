@@ -24,8 +24,9 @@ import java.util.TreeMap;
  * and goes last. So there is one way on, whoever was cut off where: write what
  * is not yet as it is to be. What is there and is neither of the two is
  * nobody's to judge: it goes into a folder of its own first, see
- * {@link #kept}. While it lies there nothing else is done to the copy. On the
- * projects' queue.
+ * {@link #kept}. No file is changed but as it was just seen, and what cannot
+ * be seen stops it. While it lies there nothing else is done to the copy. On
+ * the projects' queue.
  */
 public final class UpdateLog {
 	/** What the manifest says of a folder in lib/; null for nothing. */
@@ -140,8 +141,7 @@ public final class UpdateLog {
 			for (String folder = one.path.getFolder(); !folder.isEmpty() &&
 					!log.stood.contains(folder); folder = ProjectPath.of(
 					folder).getFolder()) {
-				if (files.list(ProjectPath.of(folder))
-						instanceof ProjectStore.Entries) {
+				if (LibraryUpdate.list(files, ProjectPath.of(folder)) != null) {
 					log.stood.add(folder);
 				}
 			}
@@ -157,7 +157,8 @@ public final class UpdateLog {
 	/**
 	 * Write the files of what lies for copy; the manifest's lines are next,
 	 * then {@link #end}. Where the storage refuses one the first time, all is
-	 * put back, by the same way, and it throws why.
+	 * put back, by the same way, and it throws why. Where something cannot be
+	 * seen it stops, and goes on with the next look.
 	 */
 	public static UpdateLog finish(ProjectStore files, ProjectPath copy)
 			throws LibraryAdding.Refused, LibraryUpdate.Half {
@@ -167,31 +168,46 @@ public final class UpdateLog {
 		}
 		Said problem;
 		try {
-			log.write(files, true);
+			log.write(files);
 			return log;
 		} catch (LibraryAdding.Refused e) {
 			problem = e.said();
 		} catch (OutOfMemoryError e) {
 			problem = ProjectFiles.NO_MEMORY;
 		}
+		if (log.undo || log.written ||
+				problem.kind() != Said.Kind.NOT_WRITTEN &&
+						problem != ProjectFiles.NO_MEMORY) {
+			throw new LibraryUpdate.Half(problem);
+		}
 		try {
-			if (!log.undo && !log.written) {
-				log = log.turned();
-				log.save(files);
-				// A part that is there now is of this.
-				log.write(files, false);
-				log.end(files);
-				throw new LibraryAdding.Refused(problem);
-			}
+			log = log.back(files);
+			log.save(files);
+			log.write(files);
+			log.end(files);
 		} catch (LibraryAdding.Refused e) {
-			if (e.said() == problem) {
-				throw e;
-			}
-			problem = Said.of(Said.Kind.ALSO, problem, e.said());
+			throw new LibraryUpdate.Half(Said.of(Said.Kind.ALSO, problem,
+					e.said()));
 		} catch (OutOfMemoryError e) {
 			// It lies there still.
+			throw new LibraryUpdate.Half(problem);
 		}
-		throw new LibraryUpdate.Half(problem);
+		throw new LibraryAdding.Refused(log.withKept(problem));
+	}
+
+	// This turned round before all was written. What somebody else wrote stays
+	// where it is, but for what may be a part of what this wrote.
+	private UpdateLog back(ProjectStore files) throws LibraryAdding.Refused {
+		UpdateLog log = turned();
+		for (One one : log.own()) {
+			byte[] is = bytes(files, one.path);
+			if (is != null && !Arrays.equals(is, one.was) &&
+					!Arrays.equals(is, one.now) && (one.was == null ||
+					!LibraryUpdate.begins(one.was, is))) {
+				log.files.remove(one);
+			}
+		}
+		return log;
 	}
 
 	/**
@@ -255,6 +271,15 @@ public final class UpdateLog {
 		return kept;
 	}
 
+	/** why, with where the rest is that it did not know. */
+	public Said withKept(Said why) {
+		for (ProjectPath folder : kept()) {
+			why = Said.of(Said.Kind.ALSO, why, Said.of(Said.Kind.KEPT_IN,
+					folder.toString()));
+		}
+		return why;
+	}
+
 	/** The folder whose files it replaces. */
 	public ProjectPath target() {
 		return target;
@@ -313,7 +338,7 @@ public final class UpdateLog {
 		}
 		if (!undo) {
 			// Also what was decided meanwhile.
-			write(files, true);
+			write(files);
 		}
 		HalfUpdate.ask(files, copy, updates -> {
 			if (merged.length > 0 && !undo) {
@@ -332,11 +357,9 @@ public final class UpdateLog {
 		});
 	}
 
-	// look: what is there may be of others.
-	private void write(ProjectStore files, boolean look)
-			throws LibraryAdding.Refused {
-		if (!written && !target.equals(copy) && !(files.list(target)
-				instanceof ProjectStore.Entries)) {
+	private void write(ProjectStore files) throws LibraryAdding.Refused {
+		if (!written && !target.equals(copy) &&
+				LibraryUpdate.list(files, target) == null) {
 			// My library was moved: what it had is whole here alone.
 			List<One> all = new ArrayList<>(this.files);
 			this.files.clear();
@@ -353,24 +376,12 @@ public final class UpdateLog {
 			written = true;
 			save(files);
 		}
-		if (look) {
-			keepUnknown(files);
-		}
-		boolean marks = !written && !this.files.isEmpty();
-		ProjectPath mark = LibraryUpdate.below(target,
-				LibraryUpdate.UPDATING);
-		if (marks) {
-			write(files, mark, new byte[0]);
-		}
-		for (One one : this.files) {
-			// Of one that is gone the empty folder may be left.
-			if (isDue(one) && (one.now == null || !Arrays.equals(
-					bytes(files, one.path), one.now))) {
-				write(files, one.path, one.now);
+		int looks = 0;
+		while (!write(files, look(files))) {
+			// Another app writes there, too; the next time then.
+			if (++looks > 9) {
+				throw LibraryUpdate.changed(target);
 			}
-		}
-		if (marks) {
-			write(files, mark, null);
 		}
 		if (!written) {
 			written = true;
@@ -378,72 +389,144 @@ public final class UpdateLog {
 		}
 	}
 
-	private void write(ProjectStore files, ProjectPath path, byte[] bytes)
+	// Whether all that is due was as seen says; else it is to be looked again.
+	private boolean write(ProjectStore files, Map<ProjectPath, String> seen)
 			throws LibraryAdding.Refused {
-		LibraryUpdate.write(files, path, bytes, target,
-				undo ? stood : Set.of());
+		ProjectPath mark = LibraryUpdate.below(target,
+				LibraryUpdate.UPDATING);
+		boolean marks = !written && !this.files.isEmpty();
+		if (marks && !change(files, mark, new byte[0],
+				revision(LibraryUpdate.content(files, mark)))) {
+			return false;
+		}
+		for (One one : this.files) {
+			if (seen.containsKey(one.path) && !change(files, one.path,
+					one.now, seen.get(one.path))) {
+				return false;
+			}
+		}
+		return !marks || change(files, mark, null,
+				revision(LibraryUpdate.content(files, mark)));
 	}
 
-	// Once written, a file is the user's again.
-	private boolean isDue(One one) {
-		return !written || one.kept;
+	private static String revision(ProjectFiles.Content content) {
+		return content != null ? content.revision() : null;
 	}
 
-	// What is there and in no file of this comes to its files.
-	private void keepUnknown(ProjectStore files)
+	/**
+	 * The one place that changes a file: to bytes, null for none, if it is
+	 * at the revision seen, null for none; else false. With the last file
+	 * its folder goes, but for those there were: a storage may take an empty
+	 * one for that of a new file in other case.
+	 */
+	private boolean change(ProjectStore files, ProjectPath path, byte[] bytes,
+			String seen) throws LibraryAdding.Refused {
+		ProjectStore.Change change = bytes != null
+				? files.write(path, bytes, seen)
+				: seen != null ? files.delete(path, seen) : null;
+		String folder = path.getFolder();
+		while (bytes == null && !(change instanceof ProjectStore.Refused) &&
+				!folder.isEmpty() && !folder.equals(target.toString()) &&
+				!folder.equals(target.getFolder()) &&
+				!(undo && stood.contains(folder))) {
+			ProjectPath of = ProjectPath.of(folder);
+			if (files.list(of) instanceof ProjectStore.Entries entries &&
+					entries.entries().isEmpty() && files.offers(of).delete()) {
+				change = files.delete(of, null);
+			} else if (files.list(of) != null) {
+				break;
+			}
+			// A kill may have left the one above.
+			folder = of.getFolder();
+		}
+		if (change instanceof ProjectStore.Refused refused &&
+				refused.refusal() != ProjectStore.Refusal.CONFLICT) {
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_WRITTEN,
+					path.toString(), refused.said()));
+		}
+		return !(change instanceof ProjectStore.Refused);
+	}
+
+	// What is there of all that is not yet as it is to be: the revisions, null
+	// where no file is. What nobody knows comes to the files of this first.
+	private Map<ProjectPath, String> look(ProjectStore files)
 			throws LibraryAdding.Refused {
-		int had = this.files.size();
+		Map<ProjectPath, String> seen = new HashMap<>();
+		List<One> all = new ArrayList<>(this.files);
 		Map<ProjectPath, ProjectPath> into = new HashMap<>();
-		for (One one : new ArrayList<>(this.files)) {
-			byte[] is = isDue(one) ? bytes(files, one.path) : null;
-			if (is != null && !Arrays.equals(is, one.was) && !isHere(is)) {
+		for (One one : all) {
+			if (written && !one.kept) {
+				// Once written, a file is the user's again.
+				continue;
+			}
+			ProjectFiles.Content content = LibraryUpdate.content(files,
+					one.path);
+			byte[] is = content != null ? content.bytes() : null;
+			if (is != null && Arrays.equals(is, one.now)) {
+				continue;
+			} else if (one.kept && is != null && is.length > 0) {
+				// Somebody's: never written over.
+				if (one.now.length > 0) {
+					this.files.remove(one);
+					keep(files, one.path, one.now, into);
+				}
+				continue;
+			} else if (is != null && !Arrays.equals(is, one.was)) {
 				keep(files, one.path, is, into);
 			}
+			seen.put(one.path, revision(content));
 		}
 		HalfUpdate half = undo ? null : HalfUpdate.read(files, copy);
 		if (half != null) {
 			for (Map.Entry<String, byte[]> text :
 					half.since(files, waited).entrySet()) {
-				if (!isHere(text.getValue())) {
-					keep(files, LibraryUpdate.below(copy, text.getKey()),
-							text.getValue(), into);
+				keep(files, LibraryUpdate.below(copy, text.getKey()),
+						text.getValue(), into);
+			}
+		}
+		if (!all.equals(this.files)) {
+			for (One one : this.files) {
+				if (!all.contains(one)) {
+					seen.put(one.path, null);
 				}
 			}
-		}
-		if (this.files.size() > had) {
 			save(files);
 		}
+		return seen;
 	}
 
-	// An empty file has nothing to be kept.
-	private boolean isHere(byte[] bytes) {
-		for (One one : files) {
-			if (Arrays.equals(bytes, one.now)) {
-				return true;
-			}
+	// The library that path is in: the target, one that comes along, or the
+	// folder of those kept before.
+	private ProjectPath library(ProjectPath path) {
+		ProjectPath of = path;
+		while (!of.equals(target) && !of.getFolder().equals(
+				copy.getFolder()) && !of.getFolder().equals(
+				target.getFolder())) {
+			of = ProjectPath.of(of.getFolder());
 		}
-		return bytes.length == 0;
+		return of;
 	}
 
-	// First of all, and beside the folder of the library that path is in.
+	// First of all, and beside its library, unless it is empty or there
+	// already, for this path.
 	private void keep(ProjectStore files, ProjectPath path, byte[] bytes,
-			Map<ProjectPath, ProjectPath> into) {
-		ProjectPath of = target;
-		if (!path.toString().startsWith(target + "/")) {
-			// Of one that comes along, or of those kept before.
-			of = path;
-			while (!of.getFolder().equals(copy.getFolder()) &&
-					!of.getFolder().equals(target.getFolder())) {
-				of = ProjectPath.of(of.getFolder());
-			}
-		}
+			Map<ProjectPath, ProjectPath> into)
+			throws LibraryAdding.Refused {
+		ProjectPath of = library(path);
 		String file = path.toString().substring(of.toString().length() + 1);
-		ProjectPath to = into.get(of);
 		Set<String> taken = new HashSet<>();
+		boolean there = bytes.length == 0;
 		for (One one : this.files) {
+			there |= (one.path.equals(path) || one.kept &&
+					one.path.toString().endsWith("/" + file)) &&
+					Arrays.equals(bytes, one.now);
 			taken.add(one.path.toString());
 			taken.addAll(Arrays.asList(one.path.toString().split("/")));
 		}
+		if (there) {
+			return;
+		}
+		ProjectPath to = into.get(of);
 		if (to == null || taken.contains(to + "/" + file)) {
 			to = LibraryUpdate.beside(files, of, taken, old);
 			into.put(of, to);
@@ -607,7 +690,8 @@ public final class UpdateLog {
 			}
 			log.merged = WaitingUpdates.one(in);
 			return log;
-		} catch (IOException e) {
+		} catch (IOException | RuntimeException e) {
+			// Also a path that is none.
 			throw new LibraryAdding.Refused(
 					Said.of(Said.Kind.UPDATE_DAMAGED));
 		}

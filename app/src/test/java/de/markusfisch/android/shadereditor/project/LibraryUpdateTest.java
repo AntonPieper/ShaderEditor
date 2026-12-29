@@ -573,6 +573,10 @@ public class LibraryUpdateTest {
 				failed = left[0] < 0;
 			} catch (LibraryAdding.Refused e) {
 				assertTrue(e.getMessage(), e.getMessage().contains("I/O error"));
+			} catch (LibraryUpdate.Half e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("I/O error"));
+				assertNull(Applying.undo(files(), Applying.goOn(files(), COPY),
+						COPY));
 			}
 			assertEquals("read " + n, before, all());
 			assertTrue("ends", n < 40);

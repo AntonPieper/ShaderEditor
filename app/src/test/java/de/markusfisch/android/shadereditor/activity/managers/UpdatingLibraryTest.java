@@ -206,6 +206,8 @@ public class UpdatingLibraryTest {
 				if (message == R.string.library_not_updated &&
 						args[1] instanceof Said said) {
 					why = said.kind().name();
+				} else if (message == R.string.library_half) {
+					why = ((Said) args[1]).english();
 				}
 				undo = action != null ? action : undo;
 			}
@@ -1128,6 +1130,65 @@ public class UpdatingLibraryTest {
 			update();
 			assertTrue(compared.cut());
 		}
+	}
+
+	@Test
+	public void oneThatWasWrittenCanBeGivenUpWhereWhatWaitedIsDamaged()
+			throws Exception {
+		updateWithConflicts();
+		chosen.decide(null);
+		run();
+		draft(HIDDEN, "float both;\n");
+		compare();
+		chosen.choose(compared.take().clashes().get(1),
+				HalfUpdate.Choice.YOURS);
+		run();
+		UpdateLog.begin(store(), compared, compared.take(), false);
+		UpdateLog.finish(store(), copy);
+		try (Stream<Path> all = Files.walk(root.getParentFile().toPath())) {
+			for (Path zip : all.filter(path -> path.endsWith(
+					".shadereditor-update/zip")).toList()) {
+				Files.write(zip, new byte[]{'P', 'K'});
+			}
+		}
+		compare();
+		assertEquals("abandon " + copy + " the update that waits is damaged",
+				told.get(told.size() - 1));
+		assertFalse(UpdateLog.lies(store(), copy));
+		assertEquals("float both;\n", disk.stored(file.toString()));
+	}
+
+	@Test
+	public void whereTheManifestIsBrokenBothAreSaid() throws Exception {
+		publish("mira/glow", 5, "glow.glsl", "float its;\n");
+		update();
+		UpdateLog.begin(store(), compared, compared.take(), false);
+		disk.write(file.toString(), "float typed;\n");
+		disk.write(manifest.toString(), "{");
+		compare();
+		String last = told.get(told.size() - 1);
+		assertTrue(last, last.startsWith("half glow"));
+		assertTrue(why, why.contains("glow old"));
+		assertTrue(UpdateLog.lies(store(), copy));
+		disk.write(manifest.toString(),
+				"{\"libraries\": {\"glow\": \"mira/glow@3\"}}\n");
+		compare();
+		assertFalse(UpdateLog.lies(store(), copy));
+		assertTrue(disk.stored(manifest.toString()).contains("mira/glow@5"));
+	}
+
+	@Test
+	public void aCopyThatLeftLibIsFinished() throws Exception {
+		compare();
+		UpdateLog.begin(store(), compared, compared.take(), false);
+		ProjectPath to = ProjectPath.of("glow2");
+		disk.project.rename(copy, to, done -> {
+		});
+		run();
+		assertTrue(UpdateLog.lies(store(), to));
+		compare(to);
+		assertFalse(UpdateLog.lies(store(), to));
+		assertEquals(NEW, disk.stored("glow2/glow.glsl"));
 	}
 
 	@Test
