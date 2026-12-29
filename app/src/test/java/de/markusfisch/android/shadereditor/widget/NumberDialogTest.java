@@ -56,18 +56,29 @@ public class NumberDialogTest {
 	@Implements(SoftKeyboard.class)
 	public static class Keyboard {
 		static boolean open;
+		// Beside a hardware keyboard: what takes no height does not count,
+		// and a window that floats above the keyboard gets none.
+		static boolean hardware;
+
+		@Implementation
+		protected static boolean isVisible(View view) {
+			return open;
+		}
 
 		@Implementation
 		protected static boolean isOpen(View view) {
 			// Before Android 11 a window that floats above it hears nothing.
-			return open && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ||
-					view.getRootView().findViewById(R.id.number) == null);
+			boolean floats = view.getRootView()
+					.findViewById(R.id.number) != null;
+			return open && !(floats && (hardware ||
+					Build.VERSION.SDK_INT < Build.VERSION_CODES.R));
 		}
 	}
 
 	@Before
 	public void closed() {
 		Keyboard.open = false;
+		Keyboard.hardware = false;
 	}
 
 	private static final String KEY = "test";
@@ -163,6 +174,18 @@ public class NumberDialogTest {
 	@Test
 	@Config(sdk = {23, 35})
 	public void aTurnLeavesAClosedKeyboardClosed() {
+		see(ask(new WholeNumberRule(1, 240, 0, "", 60), "30"));
+		Keyboard.open = false;
+		controller.recreate();
+		int mode = dialog().getWindow().getAttributes().softInputMode;
+		assertEquals(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN,
+				mode & WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE);
+	}
+
+	@Test
+	@Config(sdk = {23, 35})
+	public void closedByHandBesideAHardwareKeyboardItStaysClosed() {
+		Keyboard.hardware = true;
 		see(ask(new WholeNumberRule(1, 240, 0, "", 60), "30"));
 		Keyboard.open = false;
 		controller.recreate();

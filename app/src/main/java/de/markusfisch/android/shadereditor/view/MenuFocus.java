@@ -7,6 +7,8 @@ import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.NonNull;
 
+import java.lang.ref.WeakReference;
+
 /**
  * Where a screen reader is after one of our menus closed: every popup menu
  * of project mode passes here. Left to itself TalkBack goes to what has the
@@ -15,6 +17,9 @@ import androidx.annotation.NonNull;
 public final class MenuFocus {
 	// Only one menu is open at a time.
 	private static boolean kept;
+	// Where a screen reader is being sent, until it is there.
+	private static WeakReference<View> towards =
+			new WeakReference<>(null);
 
 	private MenuFocus() {
 	}
@@ -49,12 +54,29 @@ public final class MenuFocus {
 		if (manager == null || !manager.isTouchExplorationEnabled()) {
 			return;
 		}
+		towards = new WeakReference<>(view);
 		Runnable go = () -> {
+			if (towards.get() == view) {
+				towards.clear();
+			}
 			if (view.isShown()) {
 				view.performAccessibilityAction(
 						AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 			}
 		};
-		SoftKeyboard.whenWindowFocused(view, () -> view.post(go));
+		// The root's focus: by then view may be hidden.
+		View root = view.getRootView();
+		SoftKeyboard.whenWindowFocused(root, () -> root.post(go));
+	}
+
+	/**
+	 * Whether a screen reader is about to be sent to another view of
+	 * focused's window: what Android says of the focused one as the window
+	 * has its focus back would be read before that.
+	 */
+	public static boolean leads(@NonNull View focused) {
+		View to = towards.get();
+		return to != null && to != focused && to.isAttachedToWindow() &&
+				to.getRootView() == focused.getRootView();
 	}
 }

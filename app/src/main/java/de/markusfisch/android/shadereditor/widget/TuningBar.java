@@ -160,6 +160,7 @@ public class TuningBar extends LinearLayout {
 	private final Map<Integer, BigDecimal> stepsById = new HashMap<>();
 	@Nullable
 	private String stepsFor;
+	private boolean turns;
 	private TuningLine lineView;
 	private android.widget.ImageButton previous;
 	private android.widget.ImageButton next;
@@ -1070,10 +1071,10 @@ public class TuningBar extends LinearLayout {
 	/** Close the bar without telling the session: it ended. */
 	public void close() {
 		// A step typed for this number is no other's.
-		if (isAttachedToWindow()) {
-			NumberDialog.dismiss(activity().getSupportFragmentManager(),
-					STEP_FIELD);
+		if (isAttachedToWindow() && !turns) {
+			dismissStepField();
 		}
+		turns = false;
 		tuned = null;
 		focusing = false;
 		session = null;
@@ -1102,6 +1103,26 @@ public class TuningBar extends LinearLayout {
 		} else {
 			setVisibility(GONE);
 		}
+	}
+
+	/**
+	 * The screen is about to be made again: the field of a step of one's
+	 * own stays through the close that follows.
+	 */
+	public void keepStepField() {
+		turns = true;
+	}
+
+	/** Close the field of a step of one's own, if it is there. */
+	public void dismissStepField() {
+		NumberDialog.dismiss(activity().getSupportFragmentManager(),
+				STEP_FIELD);
+	}
+
+	/** The step of the number tuned, or null where none is. */
+	@Nullable
+	public BigDecimal step() {
+		return tuned != null ? tuned.step() : null;
 	}
 
 	/**
@@ -1323,16 +1344,20 @@ public class TuningBar extends LinearLayout {
 		if (now == null) {
 			return;
 		}
-		var activity = activity();
-		var fragments = activity.getSupportFragmentManager();
-		fragments.setFragmentResultListener(STEP_FIELD, activity,
-				(key, result) -> setStep(new BigDecimal(
-						result.getString(NumberDialog.VALUE))));
-		NumberDialog.show(fragments, STEP_FIELD, R.string.tuning_step_title,
+		listenForStep();
+		NumberDialog.show(activity().getSupportFragmentManager(), STEP_FIELD, R.string.tuning_step_title,
 				R.string.tuning_step_title, TuningStep.label(now.step()),
 				InputType.TYPE_CLASS_NUMBER |
 						InputType.TYPE_NUMBER_FLAG_DECIMAL,
 				new StepRule(now.place().type));
+	}
+
+	/** What the step field sets arrives here, also after a turn. */
+	public void listenForStep() {
+		var activity = activity();
+		activity.getSupportFragmentManager().setFragmentResultListener(
+				STEP_FIELD, activity, (key, result) -> setStep(new BigDecimal(
+						result.getString(NumberDialog.VALUE))));
 	}
 
 	// The activity the bar is in, whatever wraps its context.
@@ -1344,7 +1369,7 @@ public class TuningBar extends LinearLayout {
 		return (FragmentActivity) context;
 	}
 
-	private void setStep(@NonNull BigDecimal step) {
+	public void setStep(@NonNull BigDecimal step) {
 		Tuned now = tuned;
 		if (now == null) {
 			return;

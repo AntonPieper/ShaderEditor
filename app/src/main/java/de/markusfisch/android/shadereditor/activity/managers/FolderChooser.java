@@ -149,16 +149,16 @@ final class FolderChooser {
 											? View.VISIBLE
 											: View.GONE);
 						}
-						adapter.setItems(FolderChoice.items(listing, level,
+						List<Item> items = FolderChoice.items(listing, level,
 								storageRoot::find, moving == null &&
 										browser.isTop()
 										? context.getString(
 												R.string.nav_another_folder)
 										: null, moving,
 								library && adds ? context.getString(
-										R.string.library_stays) : null), false,
-								FolderChoice.notice(listing.notice(),
-										moving));
+										R.string.library_stays) : null);
+						adapter.setItems(items, false, FolderChoice.notice(
+								listing.notice(), moving, items));
 					}
 
 					@Override
