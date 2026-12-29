@@ -84,12 +84,13 @@
 			android:textColor="?attr/colorOnSurfaceVariant"
 			android:visibility="gone" />
 
-		<LinearLayout
+		<!-- One under another where "Add <folder>" does not fit beside
+		     Cancel without its words breaking -->
+		<de.markusfisch.android.shadereditor.widget.ButtonRow
+			android:id="@+id/chooser_buttons"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:gravity="end|center_vertical"
-			android:minHeight="@dimen/navigation_bar_height"
-			android:orientation="horizontal">
+			android:minHeight="@dimen/navigation_bar_height">
 
 			<Button
 				android:id="@+id/chooser_cancel"
@@ -104,6 +105,6 @@
 				android:layout_height="wrap_content"
 				android:layout_marginStart="8dp"
 				android:text="@string/nav_use_folder" />
-		</LinearLayout>
+		</de.markusfisch.android.shadereditor.widget.ButtonRow>
 	</LinearLayout>
 </LinearLayout>
