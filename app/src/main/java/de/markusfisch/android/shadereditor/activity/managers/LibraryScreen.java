@@ -27,6 +27,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 import java.util.Arrays;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -121,6 +122,12 @@ public final class LibraryScreen implements ShaderScreen {
 	private static final String PAGE_PATH = "page_path";
 	private static final String PAGE_SINGLE = "page_single";
 	private static final String PAGE_STATE = "page_state";
+	private static final String TUNED = "tuned";
+	private static final String TUNED_FILE = "tuned_file";
+	private static final String TUNED_FROM = "tuned_from";
+	private static final String TUNED_TEXT = "tuned_text";
+	private static final String TUNED_STEP = "tuned_step";
+	private static final String TUNED_KEYBOARD = "tuned_keyboard";
 	private static final String WAITS = "waits";
 	private static final String ADJUSTS = "adjusts";
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
@@ -259,6 +266,9 @@ public final class LibraryScreen implements ShaderScreen {
 	// What showed before tuning.
 	private boolean codeBeforeTuning;
 	private boolean keyboardBeforeTuning;
+	// The number tuned as the screen was turned, until the bar stands again.
+	@Nullable
+	private Bundle tunedOver;
 	// The pause left its save to the stop, as a number was tuned.
 	private boolean pausedTuning;
 	// The code it shows on request (EDITOR 16).
@@ -668,10 +678,6 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				}, shaderViewManager);
 		tuningBar = activity.findViewById(R.id.tuning_bar);
-		// Tuning does not come back with a screen made again, nor does the
-		// field of its step.
-		NumberDialog.dismiss(activity.getSupportFragmentManager(),
-				TuningBar.STEP_FIELD);
 		// Over the code, never over the toolbar or Find above it.
 		tuningBar.setCeiling(activity.findViewById(R.id.content_frame));
 		tuningBar.addOnLayoutChangeListener((v, left, top, right, bottom,
@@ -910,6 +916,11 @@ public final class LibraryScreen implements ShaderScreen {
 				waits.remove(PICTURE_PAUSED);
 				waits.remove(ADJUSTS);
 			}
+			tunedOver = waits != null ? waits.getBundle(TUNED) : null;
+		}
+		if (tunedOver == null) {
+			// The field of a step is no other number's.
+			tuningBar.dismissStepField();
 		}
 		// A screen that had a file, a shader or nothing open comes back to
 		// that; one that had not come that far shows what the library shows, as
@@ -1027,6 +1038,7 @@ public final class LibraryScreen implements ShaderScreen {
 	@NonNull
 	private Bundle overFile() {
 		Bundle over = new Bundle();
+		over.putBundle(TUNED, tunedOver);
 		over.putBoolean(ASKS_IMPORT, importQuestion != null);
 		over.putBoolean(ADJUSTS, adjusts);
 		over.putBoolean(PASSES_OPEN, passes.wasOpen());
@@ -1071,9 +1083,56 @@ public final class LibraryScreen implements ShaderScreen {
 	private void leaveTuning() {
 		if (files.isTuning() || pausedTuning) {
 			pausedTuning = false;
+			TuningSession turned = files.isTuning() &&
+					activity.isChangingConfigurations() ? tuning : null;
+			if (turned != null) {
+				tuningBar.keepStepField();
+			}
+			BigDecimal step = tuningBar.step();
+			boolean keyboard = keyboardBeforeTuning;
 			files.endTuning(true);
+			keepTuned(turned, step, keyboard);
 			open.save(false);
 		}
+	}
+
+	// Written as Done writes it; where it stands now is what comes back.
+	private void keepTuned(@Nullable TuningSession turned,
+			@Nullable BigDecimal step, boolean keyboard) {
+		TuningSession.Spot spot = turned != null ? turned.spot() : null;
+		ProjectFile file = files.file();
+		if (spot == null || step == null || file == null) {
+			return;
+		}
+		tunedOver = new Bundle();
+		tunedOver.putString(TUNED_FILE, files.key() + "/" + file.getPath());
+		tunedOver.putInt(TUNED_FROM, spot.from());
+		tunedOver.putString(TUNED_TEXT, spot.text());
+		tunedOver.putString(TUNED_STEP, step.toString());
+		tunedOver.putBoolean(TUNED_KEYBOARD, keyboard);
+	}
+
+	// The bar again on the number it had, or none where that is gone.
+	private void tuneAgain() {
+		Bundle over = tunedOver;
+		if (over == null) {
+			return;
+		}
+		tunedOver = null;
+		ProjectFile file = files.file();
+		TunedPlace place = file != null && file == open &&
+				(files.key() + "/" + file.getPath())
+						.equals(over.getString(TUNED_FILE))
+				? files.numberAt(over.getInt(TUNED_FROM),
+						Objects.toString(over.getString(TUNED_TEXT), ""))
+				: null;
+		if (place == null || !tune(place)) {
+			tuningBar.dismissStepField();
+			return;
+		}
+		keyboardBeforeTuning = over.getBoolean(TUNED_KEYBOARD);
+		tuningBar.setStep(new BigDecimal(over.getString(TUNED_STEP)));
+		tuningBar.listenForStep();
 	}
 
 	@Override
@@ -1369,12 +1428,19 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		closeAdjust();
 		TunedPlace place = files.numberAtCaret();
-		if (place == null) {
-			return;
+		if (place != null) {
+			tune(place);
+		}
+	}
+
+	// False where it cannot start.
+	private boolean tune(@NonNull TunedPlace place) {
+		if (!(open instanceof ProjectFile file) || files.isTuning()) {
+			return false;
 		}
 		TuningSession session = files.tune(place, tunedListener());
 		if (session == null) {
-			return;
+			return false;
 		}
 		tuning = session;
 		frame.setTuning(true);
@@ -1417,6 +1483,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (codeBeforeTuning) {
 			frame.toggleCodeVisibility();
 		}
+		return true;
 	}
 
 	@NonNull
@@ -3128,6 +3195,13 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 		}
 		editorFragment.forgetTypedAside();
+		tunedOver = over != null && same ? over.getBundle(TUNED) : null;
+		if (tunedOver != null) {
+			// Once the file is shown in full.
+			tuningBar.post(this::tuneAgain);
+		} else {
+			tuningBar.dismissStepField();
+		}
 	}
 
 	// If the start showed nothing, the screen says that nothing is open.

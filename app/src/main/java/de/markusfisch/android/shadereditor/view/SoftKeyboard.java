@@ -284,6 +284,17 @@ public class SoftKeyboard {
 	}
 
 	/**
+	 * Return whether the keyboard is shown as view's window has it told,
+	 * whatever height it takes there: a window that floats above it gets
+	 * none.
+	 */
+	public static boolean isVisible(View view) {
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
+		return insets != null &&
+				insets.isVisible(WindowInsetsCompat.Type.ime());
+	}
+
+	/**
 	 * Return whether a hardware keyboard is attached and not hidden, by the
 	 * device's configuration; a cover or a dock may report one too.
 	 */

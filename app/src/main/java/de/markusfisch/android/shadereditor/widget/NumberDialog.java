@@ -246,13 +246,14 @@ public final class NumberDialog extends DialogFragment {
 		}
 	}
 
-	// Before Android 11 a window hears only of a keyboard that covers it,
-	// and this one floats above; the screen behind it is told.
+	// This window floats above the keyboard and is given no height of it, so
+	// only whether it is shown is asked. Before Android 11 it is not told at
+	// all; the screen behind it is.
 	private boolean isKeyboardOpen() {
-		return SoftKeyboard.isOpen(
-				Build.VERSION.SDK_INT < Build.VERSION_CODES.R
-						? requireActivity().getWindow().getDecorView()
-						: field);
+		return Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+				? SoftKeyboard.isOpen(
+						requireActivity().getWindow().getDecorView())
+				: SoftKeyboard.isVisible(field);
 	}
 
 	@Override

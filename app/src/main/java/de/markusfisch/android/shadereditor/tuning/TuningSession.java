@@ -224,6 +224,19 @@ public final class TuningSession {
 		return open;
 	}
 
+	/**
+	 * Where the tuned number's text stands and what it is, also after the
+	 * end: what a screen made again looks for.
+	 */
+	public record Spot(int from, @NonNull String text) {
+	}
+
+	@Nullable
+	public Spot spot() {
+		Number n = tuned;
+		return n != null ? new Spot(n.from, n.seen) : null;
+	}
+
 	@Nullable
 	public Tuned tuned() {
 		Number n = tuned;
