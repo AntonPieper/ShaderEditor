@@ -162,6 +162,12 @@ final class PassClock implements Cloneable {
 		return caught.length > 0;
 	}
 
+	// Whether the draw last was told of a touch of a frame before it, so that
+	// the next one reads something else without another value in the frame.
+	boolean isLate() {
+		return caughtUp() || fps > 0 && touchBegan;
+	}
+
 	// Keeps the fingers that left in a frame the pass is not drawn in, the
 	// newest where there are too many.
 	private void miss(@NonNull FrameInputs in) {

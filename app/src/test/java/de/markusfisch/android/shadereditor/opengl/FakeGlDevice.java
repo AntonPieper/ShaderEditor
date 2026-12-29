@@ -39,6 +39,13 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	static final int EMPTY = -1;
+
+	// Whether draw is Rest looking at two pictures, and no pass.
+	boolean compares(@NonNull Draw draw) {
+		var program = programs.get(draw.program());
+		return program != null &&
+				program.getUniforms().containsKey("se_now");
+	}
 	private static final Pattern UNIFORM = Pattern.compile(
 			"\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?(\\w+)\\s+(\\w+)" +
 					"\\s*(?:\\[\\s*(\\d+)\\s*\\])?\\s*;");
