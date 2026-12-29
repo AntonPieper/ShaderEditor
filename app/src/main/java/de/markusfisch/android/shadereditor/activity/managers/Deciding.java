@@ -309,15 +309,13 @@ public final class Deciding {
 		on(R.id.merge_bar_up, () -> step(-1));
 		on(R.id.merge_bar_down, () -> step(1));
 		on(R.id.merge_bar_next, this::next);
-		on(R.id.merge_bar_undo, () -> {
-			code.tell(R.string.a11y_undone, document::undo);
-			code.bringCaretIntoView();
-		});
+		on(R.id.merge_bar_undo, this::undo);
 		on(R.id.merge_bar_more, this::showMenu);
 		// What a button was made to say is heard once. That the focus left
 		// comes only this way on all versions: newer ones skip
 		// sendAccessibilityEvent.
-		for (int id : new int[]{R.id.merge_bar_next, R.id.merge_bar_more}) {
+		for (int id : new int[]{R.id.merge_bar_next, R.id.merge_bar_more,
+				R.id.merge_bar_yours}) {
 			bar.findViewById(id).setAccessibilityDelegate(
 					new View.AccessibilityDelegate() {
 						@Override
@@ -388,7 +386,9 @@ public final class Deciding {
 			return;
 		}
 		shown = now;
-		if (!now.equals(saidAt)) {
+		// The third button's word may come later, and is not said.
+		if (saidAt != null && !now.subList(0, 4).equals(
+				saidAt.subList(0, 4))) {
 			unsay();
 		}
 		this.<TextView>view(R.id.merge_bar_state).setText(at > -1
@@ -447,9 +447,7 @@ public final class Deciding {
 			first.requestFocus();
 		}
 		if (changes && heard) {
-			// Once it has its place.
-			first.post(() -> first.performAccessibilityAction(
-					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+			hear(first);
 		}
 	}
 
@@ -651,6 +649,32 @@ public final class Deciding {
 				(saidBefore != null
 						? saidBefore
 						: ((TextView) saying).getText()));
+	}
+
+	// Its button goes as a conflict is back: the one in its place says what
+	// came back, as one that is told beside that is cut short.
+	private void undo() {
+		boolean heard = view(R.id.merge_bar_undo).isAccessibilityFocused();
+		String back = code.hear(document::undo);
+		if (back == null) {
+			return;
+		}
+		String said = activity.getString(R.string.a11y_undone, back);
+		if (conflicts.at(caretLine()) < 0) {
+			code.bringCaretIntoView();
+			code.announceForAccessibility(said);
+			return;
+		}
+		kept(said, R.id.merge_bar_yours);
+		if (heard) {
+			hear(view(R.id.merge_bar_yours));
+		}
+	}
+
+	// Once it has its place.
+	private static void hear(View button) {
+		button.post(() -> button.performAccessibilityAction(
+				AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
 	}
 
 	private void unsay() {
