@@ -49,6 +49,7 @@ import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.TuningStep;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
@@ -159,6 +160,7 @@ public class TuningBar extends LinearLayout {
 	private final Map<Integer, BigDecimal> stepsById = new HashMap<>();
 	@Nullable
 	private String stepsFor;
+	private boolean turns;
 	private TuningLine lineView;
 	private android.widget.ImageButton previous;
 	private android.widget.ImageButton next;
@@ -191,6 +193,8 @@ public class TuningBar extends LinearLayout {
 	// The ruler takes a screen reader's focus once the bar shows and no
 	// keyboard covers it: a service moves its focus off a view under one.
 	private boolean focusing;
+	// The id of the number the pane was last about.
+	private int named;
 	private boolean keyboardMoves;
 	// The view the bar stays below, so the bars above it can be read.
 	@Nullable
@@ -681,6 +685,11 @@ public class TuningBar extends LinearLayout {
 		typing = false;
 		showParts();
 		show();
+		// Before it shows: Android says it as the pane appears. An
+		// announcement was cut off by the focus, which moves here.
+		TuningSession.Tuned opened = session.tuned();
+		named = opened != null ? opened.id() : -1;
+		namePane(place.literalWithSign());
 		// Fades in and rises 16 dp, emphasized decelerate, 200 ms.
 		setVisibility(VISIBLE);
 		animate().cancel();
@@ -697,8 +706,18 @@ public class TuningBar extends LinearLayout {
 			post(this::focusRuler);
 		}
 		ruler.requestFocus();
-		announceForAccessibility(getContext().getString(
-				R.string.a11y_tuning_open, place.literalWithSign()));
+	}
+
+	// Whether that is another title than the pane had.
+	private boolean namePane(@NonNull String number) {
+		String title = getContext().getString(R.string.a11y_tuning_open,
+				number);
+		if (title.contentEquals(String.valueOf(
+				ViewCompat.getAccessibilityPaneTitle(this)))) {
+			return false;
+		}
+		ViewCompat.setAccessibilityPaneTitle(this, title);
+		return true;
 	}
 
 	// A screen reader's focus was on the code the bar replaces. A service
@@ -743,7 +762,14 @@ public class TuningBar extends LinearLayout {
 		flipped = false;
 		showParts();
 		show();
-		if (announce) {
+		// The title follows to another number, and Android says a title
+		// that changes: not said a second time here.
+		boolean said = number.id() != named &&
+				namePane(shownValue(tuned));
+		named = number.id();
+		if (announce && !said) {
+			// The focus stays, and a pane title says only what is new: not
+			// the value Undo brings back.
 			announceForAccessibility(getContext().getString(
 					R.string.a11y_tuning_open, shownValue(tuned)));
 		}
@@ -1045,10 +1071,10 @@ public class TuningBar extends LinearLayout {
 	/** Close the bar without telling the session: it ended. */
 	public void close() {
 		// A step typed for this number is no other's.
-		if (isAttachedToWindow()) {
-			NumberDialog.dismiss(activity().getSupportFragmentManager(),
-					STEP_FIELD);
+		if (isAttachedToWindow() && !turns) {
+			dismissStepField();
 		}
+		turns = false;
 		tuned = null;
 		focusing = false;
 		session = null;
@@ -1077,6 +1103,26 @@ public class TuningBar extends LinearLayout {
 		} else {
 			setVisibility(GONE);
 		}
+	}
+
+	/**
+	 * The screen is about to be made again: the field of a step of one's
+	 * own stays through the close that follows.
+	 */
+	public void keepStepField() {
+		turns = true;
+	}
+
+	/** Close the field of a step of one's own, if it is there. */
+	public void dismissStepField() {
+		NumberDialog.dismiss(activity().getSupportFragmentManager(),
+				STEP_FIELD);
+	}
+
+	/** The step of the number tuned, or null where none is. */
+	@Nullable
+	public BigDecimal step() {
+		return tuned != null ? tuned.step() : null;
 	}
 
 	/**
@@ -1283,10 +1329,13 @@ public class TuningBar extends LinearLayout {
 			if (item.getItemId() < steps.size()) {
 				setStep(steps.get(item.getItemId()));
 			} else {
+				MenuFocus.keep();
 				typeStep();
 			}
 			return true;
 		});
+		Runnable back = MenuFocus.opened(stepView);
+		menu.setOnDismissListener(closed -> back.run());
 		menu.show();
 	}
 
@@ -1295,16 +1344,20 @@ public class TuningBar extends LinearLayout {
 		if (now == null) {
 			return;
 		}
-		var activity = activity();
-		var fragments = activity.getSupportFragmentManager();
-		fragments.setFragmentResultListener(STEP_FIELD, activity,
-				(key, result) -> setStep(new BigDecimal(
-						result.getString(NumberDialog.VALUE))));
-		NumberDialog.show(fragments, STEP_FIELD, R.string.tuning_step_title,
+		listenForStep();
+		NumberDialog.show(activity().getSupportFragmentManager(), STEP_FIELD, R.string.tuning_step_title,
 				R.string.tuning_step_title, TuningStep.label(now.step()),
 				InputType.TYPE_CLASS_NUMBER |
 						InputType.TYPE_NUMBER_FLAG_DECIMAL,
 				new StepRule(now.place().type));
+	}
+
+	/** What the step field sets arrives here, also after a turn. */
+	public void listenForStep() {
+		var activity = activity();
+		activity.getSupportFragmentManager().setFragmentResultListener(
+				STEP_FIELD, activity, (key, result) -> setStep(new BigDecimal(
+						result.getString(NumberDialog.VALUE))));
 	}
 
 	// The activity the bar is in, whatever wraps its context.
@@ -1316,7 +1369,7 @@ public class TuningBar extends LinearLayout {
 		return (FragmentActivity) context;
 	}
 
-	private void setStep(@NonNull BigDecimal step) {
+	public void setStep(@NonNull BigDecimal step) {
 		Tuned now = tuned;
 		if (now == null) {
 			return;

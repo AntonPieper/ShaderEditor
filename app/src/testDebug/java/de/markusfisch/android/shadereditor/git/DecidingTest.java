@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
@@ -15,6 +16,7 @@ import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.TextView;
 
 import androidx.appcompat.view.menu.MenuItemImpl;
@@ -37,6 +39,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -50,6 +53,8 @@ import java.util.concurrent.Executor;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.activity.managers.FileMerge;
+import de.markusfisch.android.shadereditor.activity.managers.Deciding;
 import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -137,7 +142,7 @@ public class DecidingTest {
 
 	@After
 	public void close() {
-		Deciding.reckoner = reckoner;
+		setReckoner(reckoner);
 		if (git() != null && git().merge.dialog != null) {
 			git().merge.dialog.cancel();
 			Screens.until("it is closed", () -> git().merge.dialog == null);
@@ -155,43 +160,43 @@ public class DecidingTest {
 	@Test
 	public void fromTheSheetThroughEachFileToTheCommit() throws Exception {
 		merge();
-		assertEquals("2 conflicts", row(0, R.id.git_state));
-		assertEquals("1 conflict", row(1, R.id.git_state));
+		assertEquals("2 conflicts", row(0, R.id.conflict_state));
+		assertEquals("1 conflict", row(1, R.id.conflict_state));
 		View dialog = git().merge.dialog.findViewById(R.id.git_commit);
 		assertEquals("nothing is committed with marks left", View.GONE,
 				dialog.getVisibility());
 		start();
 		assertEquals("Conflict 1 of 2", state());
 		// The picture runs with what this phone has, and says so.
-		assertEquals("Conflict 1 of 2, This phone · in the picture",
+		assertEquals("Conflict 1 of 2, Yours · in the picture",
 				describe(1));
 		assertEquals("Conflict 1 of 2, GitHub", describe(3));
-		press(R.id.git_bar_there);
+		press(R.id.merge_bar_theirs);
 		assertEquals("1 more conflict", state());
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_next);
 		assertEquals("Conflict 1 of 1", state());
-		press(R.id.git_bar_phone);
+		press(R.id.merge_bar_yours);
 		assertEquals("No conflicts left", state());
-		assertEquals("Save, next file", text(R.id.git_bar_next));
+		assertEquals("Next file", text(R.id.merge_bar_next));
 		layout();
 		assertEquals("not beside the button, where it is cut", 1,
-				this.<TextView>view(R.id.git_bar_state).getLineCount());
+				this.<TextView>view(R.id.merge_bar_state).getLineCount());
 		assertEquals(SUN.replace("a = 1.", "a = 2.").replace("b = 1.",
 				"b = 3."), document().text().toString());
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_next);
 		Screens.until("the next file", () ->
 				"Conflict 1 of 1".equals(state()));
 		assertNull(git().merge.dialog);
-		press(R.id.git_bar_both);
-		assertEquals("Save, commit…", text(R.id.git_bar_next));
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_both);
+		assertEquals("On to the commit", text(R.id.merge_bar_next));
+		press(R.id.merge_bar_next);
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		assertEquals("one\r\ntwo here\r\ntwo there\r\nthree\r\n",
 				read("notes.md"));
-		assertEquals("merged", row(0, R.id.git_state));
+		assertEquals("merged", row(0, R.id.conflict_state));
 		git().merge.dialog.findViewById(R.id.git_commit).performClick();
 		Screens.until("it is committed", () -> git().merge.dialog == null);
-		Screens.until("the bar goes", () -> !shown(R.id.git_bar));
+		Screens.until("the bar goes", () -> !shown(R.id.merge_bar));
 		try (Git repository = Git.open(here)) {
 			RevCommit commit = repository.log().call().iterator().next();
 			assertEquals(2, commit.getParentCount());
@@ -203,23 +208,23 @@ public class DecidingTest {
 	public void undoBringsMarksAndBandsBack() throws Exception {
 		merge();
 		start();
-		press(R.id.git_bar_there);
-		press(R.id.git_bar_undo);
+		press(R.id.merge_bar_theirs);
+		press(R.id.merge_bar_undo);
 		assertEquals(merged, document().text().toString());
 		assertNotNull(describe(1));
 		assertEquals("Conflict 1 of 2", state());
-		press(R.id.git_bar_up);
+		press(R.id.merge_bar_up);
 		assertEquals("Conflict 2 of 2", state());
-		press(R.id.git_bar_down);
+		press(R.id.merge_bar_down);
 		assertEquals("Conflict 1 of 2", state());
 		// Right under the code, its buttons side by side.
 		int[] code = new int[2];
 		int[] bar = new int[2];
 		code().getLocationInWindow(code);
-		view(R.id.git_bar).getLocationInWindow(bar);
+		view(R.id.merge_bar).getLocationInWindow(bar);
 		assertEquals(code[1] + code().getHeight(), bar[1]);
-		assertEquals(view(R.id.git_bar_phone).getTop(),
-				view(R.id.git_bar_both).getTop());
+		assertEquals(view(R.id.merge_bar_yours).getTop(),
+				view(R.id.merge_bar_both).getTop());
 	}
 
 	// Until it is decided, and again once Undo brings it back.
@@ -232,7 +237,7 @@ public class DecidingTest {
 		int below = document().text().lineCount() - 3;
 		Screens.until("the one below is a page", () -> isPage(below));
 		assertFalse(isPage(1) || isPage(3));
-		press(R.id.git_bar_there);
+		press(R.id.merge_bar_theirs);
 		// The caret is at it, and leaves it.
 		document().select(document().text().lineStart(3),
 				document().text().lineStart(3));
@@ -246,7 +251,7 @@ public class DecidingTest {
 		}
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		assertTrue(isPage(0));
-		press(R.id.git_bar_undo);
+		press(R.id.merge_bar_undo);
 		assertFalse(isPage(1) || isPage(3));
 		assertTrue(isPage(below));
 	}
@@ -260,12 +265,12 @@ public class DecidingTest {
 	public void fromTheSheetToTheFileThatIsOpen() throws Exception {
 		merge();
 		start();
-		press(R.id.git_bar_down);
+		press(R.id.merge_bar_down);
 		menu("All files…");
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		assertEquals("Conflict 2 of 2", state());
 		((ViewGroup) git().merge.dialog.findViewById(R.id.git_conflicts))
-				.getChildAt(0).findViewById(R.id.git_file_row).performClick();
+				.getChildAt(0).findViewById(R.id.conflict_file_row).performClick();
 		Screens.until("the first conflict", () ->
 				git().merge.dialog == null &&
 						"Conflict 1 of 2".equals(state()));
@@ -275,8 +280,8 @@ public class DecidingTest {
 	public void theRestAtOnceAndTheConflictsBack() throws Exception {
 		merge();
 		start();
-		press(R.id.git_bar_phone);
-		menu("Rest of the file: This phone");
+		press(R.id.merge_bar_yours);
+		menu("Rest of the file: Yours");
 		assertEquals(SUN.replace("1.", "3."), document().text().toString());
 		document().replace(0, 0, Text.of("// typed\n"));
 		menu("Bring back the file’s conflicts");
@@ -316,20 +321,20 @@ public class DecidingTest {
 		start();
 		Screens.until("nothing to undo", () -> !document().canUndo());
 		document().replace(0, 0, Text.of("// more\n"));
-		press(R.id.git_bar_there);
+		press(R.id.merge_bar_theirs);
 		while (document().canUndo()) {
 			document().undo();
 		}
 		assertEquals(merged, document().text().toString());
 		assertEquals("Conflict 1 of 2", state());
-		assertFalse(shown(R.id.git_bar_next));
+		assertFalse(shown(R.id.merge_bar_next));
 
 		// Nor from the commit back into the merge.
-		menu("Rest of the file: This phone");
-		press(R.id.git_bar_next);
+		menu("Rest of the file: Yours");
+		press(R.id.merge_bar_next);
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		git().merge.dialog.findViewById(R.id.git_commit).performClick();
-		Screens.until("it is committed", () -> !shown(R.id.git_bar));
+		Screens.until("it is committed", () -> !shown(R.id.merge_bar));
 		Screens.until("nothing to undo", () -> !document().canUndo());
 		assertFalse(document().text().toString().contains("<<<"));
 	}
@@ -338,7 +343,7 @@ public class DecidingTest {
 	public void undoDoesNotLeadBackIntoAMergeAborted() throws Exception {
 		mergeWhatWasTyped();
 		start();
-		press(R.id.git_bar_there);
+		press(R.id.merge_bar_theirs);
 		menu("All files…");
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		git().merge.dialog.findViewById(R.id.git_abort).performClick();
@@ -361,7 +366,7 @@ public class DecidingTest {
 		start();
 		assertEquals("\nhere\n\n\n\na\nb\nc\n\nx\n\n\n\n" +
 				"void main() {}\n", built());
-		press(R.id.git_bar_phone);
+		press(R.id.merge_bar_yours);
 		menu("These marks belong to the text");
 		Screens.until("it is settled", () ->
 				"No conflicts left".equals(state()));
@@ -372,10 +377,10 @@ public class DecidingTest {
 
 		// Git alone keeps it: another screen, and one more edit.
 		screen.recreate();
-		Screens.until("the bar is back", () -> shown(R.id.git_bar));
+		Screens.until("the bar is back", () -> shown(R.id.merge_bar));
 		assertEquals("No conflicts left", state());
 		document().replace(0, 0, Text.of("// "));
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_next);
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		git().merge.dialog.findViewById(R.id.git_commit).performClick();
 		Screens.until("it is committed", () -> git().merge.dialog == null);
@@ -403,7 +408,7 @@ public class DecidingTest {
 	@Test
 	public void whatIsSettledCanBeBroughtBack() throws Exception {
 		example();
-		press(R.id.git_bar_phone);
+		press(R.id.merge_bar_yours);
 		settle();
 		try (Git repository = Git.open(here)) {
 			assertEquals(Set.of(),
@@ -426,9 +431,9 @@ public class DecidingTest {
 	@Test
 	public void aRealConflictThatComesBackIsOpen() throws Exception {
 		example();
-		press(R.id.git_bar_phone);
+		press(R.id.merge_bar_yours);
 		settle();
-		press(R.id.git_bar_undo);
+		press(R.id.merge_bar_undo);
 		assertEquals(merged, document().text().toString());
 		assertEquals("Conflict 1 of 1", state());
 		assertNotNull(describe(1));
@@ -436,14 +441,14 @@ public class DecidingTest {
 		assertEquals("\nhere\n\n\n\n" + SHOWN, built());
 		menu("All files…");
 		Screens.until("the sheet", () -> git().merge.dialog != null);
-		assertEquals("1 conflict", row(0, R.id.git_state));
+		assertEquals("1 conflict", row(0, R.id.conflict_state));
 		assertEquals(View.GONE, git().merge.dialog.findViewById(
 				R.id.git_commit).getVisibility());
 		assertEquals("\nhere\n\n\n\n" + SHOWN, savedBuild());
 		git().merge.dialog.cancel();
 		Screens.until("it is closed", () -> git().merge.dialog == null);
-		press(R.id.git_bar_there);
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_theirs);
+		press(R.id.merge_bar_next);
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		git().merge.dialog.findViewById(R.id.git_commit).performClick();
 		Screens.until("it is committed", () -> git().merge.dialog == null);
@@ -458,14 +463,14 @@ public class DecidingTest {
 		document().replace(0, "<<<<<<< HEAD\n".length(), Text.of(""));
 		assertFalse(offers("These marks belong to the text"));
 		document().undo();
-		press(R.id.git_bar_phone);
+		press(R.id.merge_bar_yours);
 		assertTrue(offers("These marks belong to the text"));
 	}
 
 	@Test
 	public void theRestLeavesTheMarksOfTheText() throws Exception {
 		example();
-		menu("Rest of the file: This phone");
+		menu("Rest of the file: Yours");
 		assertEquals("here\n" + SHOWN, document().text().toString());
 	}
 
@@ -498,8 +503,8 @@ public class DecidingTest {
 		merge(new String[]{"Sun.frag", "\uFEFFone\ntwo\n",
 				"\uFEFFthere\ntwo\n", "\uFEFFhere\ntwo\n"});
 		start();
-		press(R.id.git_bar_phone);
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		assertEquals("here\ntwo\n", read("Sun.frag"));
 	}
@@ -520,8 +525,8 @@ public class DecidingTest {
 			throws Exception {
 		merge(new String[]{"Sun.frag", base, there, mine});
 		start();
-		press(R.id.git_bar_phone);
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		assertEquals(mine, read("Sun.frag"));
 	}
@@ -554,19 +559,19 @@ public class DecidingTest {
 	public void aHalfDeletedMarkIsSaidAndHoldsTheCommit() throws Exception {
 		merge();
 		start();
-		press(R.id.git_bar_phone);
+		press(R.id.merge_bar_yours);
 		String text = document().text().toString();
 		int from = text.indexOf("=======\n");
 		document().replace(from, from + 8, Text.of(""));
 		int line = document().text().lineOf(text.indexOf("<<<<<<<")) + 1;
-		assertEquals("A mark of Git is left in line " + line, state());
-		press(R.id.git_bar_next);
+		assertEquals("A conflict mark is left in line " + line, state());
+		press(R.id.merge_bar_next);
 		assertEquals(line - 1, document().text().lineOf(
 				document().selection().head()));
 		menu("All files…");
 		Screens.until("the sheet", () -> git().merge.dialog != null);
-		assertEquals("Sun.frag", row(0, R.id.git_file));
-		assertEquals("1 conflict", row(0, R.id.git_state));
+		assertEquals("Sun.frag", row(0, R.id.conflict_file));
+		assertEquals("1 conflict", row(0, R.id.conflict_state));
 		assertEquals(View.VISIBLE, git().merge.dialog.findViewById(
 				R.id.git_next).getVisibility());
 	}
@@ -576,11 +581,11 @@ public class DecidingTest {
 	public void aNewScreenGoesOnWhereTheTextIs() throws Exception {
 		merge();
 		start();
-		press(R.id.git_bar_there);
+		press(R.id.merge_bar_theirs);
 		screen.recreate();
-		Screens.until("the bar is back", () -> shown(R.id.git_bar) &&
+		Screens.until("the bar is back", () -> shown(R.id.merge_bar) &&
 				"1 more conflict".equals(state()));
-		press(R.id.git_bar_undo);
+		press(R.id.merge_bar_undo);
 		assertEquals("Conflict 1 of 2", state());
 	}
 
@@ -593,7 +598,7 @@ public class DecidingTest {
 		git().merge.dialog.findViewById(R.id.git_abort).performClick();
 		git().merge.asks.getButton(DialogInterface.BUTTON_POSITIVE)
 				.performClick();
-		Screens.until("the bar goes", () -> !shown(R.id.git_bar));
+		Screens.until("the bar goes", () -> !shown(R.id.merge_bar));
 		// The file is read again in its own time.
 		Screens.until("the text is back", () ->
 				!document().text().toString().contains("<<<<<<<"));
@@ -602,16 +607,99 @@ public class DecidingTest {
 
 	@Test
 	public void eachDecisionIsSpoken() throws Exception {
+		explore();
 		merge();
 		start();
-		assertEquals("Keep: This phone", said(R.id.git_bar_phone));
-		assertEquals("Keep: GitHub", said(R.id.git_bar_there));
-		assertEquals("Keep: Both", said(R.id.git_bar_both));
-		view(R.id.git_bar_next).setFocusableInTouchMode(true);
-		view(R.id.git_bar_phone).setFocusableInTouchMode(true);
-		view(R.id.git_bar_phone).requestFocus();
-		press(R.id.git_bar_phone);
-		assertTrue(view(R.id.git_bar_next).isFocused());
+		assertEquals("Keep: Yours", said(R.id.merge_bar_yours));
+		assertEquals("Keep: GitHub", said(R.id.merge_bar_theirs));
+		assertEquals("Keep: Both", said(R.id.merge_bar_both));
+		view(R.id.merge_bar_next).setFocusableInTouchMode(true);
+		view(R.id.merge_bar_yours).setFocusableInTouchMode(true);
+		view(R.id.merge_bar_yours).requestFocus();
+		press(R.id.merge_bar_yours);
+		assertTrue(view(R.id.merge_bar_next).isFocused());
+		// What the focus says next: an announcement would be dropped for it.
+		assertEquals("Kept: Yours. 1 more conflict. Next conflict",
+				said(R.id.merge_bar_next));
+		press(R.id.merge_bar_next);
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
+		press(R.id.merge_bar_both);
+		assertEquals("Kept: Both. No conflicts left. Next file",
+				said(R.id.merge_bar_next));
+		press(R.id.merge_bar_next);
+		Screens.until("the next file", () ->
+				"Conflict 1 of 1".equals(state()));
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
+	}
+
+	// From the menu the focus comes back to its button, which says it.
+	@Test
+	public void theRestIsSpokenByTheMenusButton() throws Exception {
+		explore();
+		merge();
+		start();
+		menu("Rest of the file: Yours");
+		assertEquals("Kept: Yours. No conflicts left. More options",
+				said(R.id.merge_bar_more));
+		press(R.id.merge_bar_next);
+		Screens.until("the next file", () ->
+				"Conflict 1 of 1".equals(state()));
+		assertEquals("More options", said(R.id.merge_bar_more));
+	}
+
+	// Voice Access knows a button by its name, and no focus takes back what
+	// it was made to say.
+	@Test
+	public void withoutTouchExplorationTheButtonsKeepTheirNames()
+			throws Exception {
+		merge();
+		start();
+		press(R.id.merge_bar_yours);
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
+		menu("Rest of the file: Yours");
+		assertEquals("More options", said(R.id.merge_bar_more));
+	}
+
+	// Nothing is left of the first, and the second begins in its place: the
+	// focus stays on the button pressed, whose name is its own.
+	@Test
+	public void aConflictRightBehindLeavesTheButtonsTheirNames()
+			throws Exception {
+		explore();
+		merge();
+		start();
+		String second = "<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> " +
+				merged.split(">>>>>>> ")[1].split("\n")[0] + "\n";
+		git().deciding.put(second.replace("x\n", "") + second + SUN);
+		press(R.id.merge_bar_down);
+		assertEquals("Conflict 1 of 2", state());
+		press(R.id.merge_bar_yours);
+		assertEquals("Conflict 1 of 1", state());
+		assertEquals("Keep: Yours", said(R.id.merge_bar_yours));
+	}
+
+	// The last other file is decided elsewhere before the focus came.
+	@Test
+	public void aButtonThatLeadsElsewhereNowSaysSo() throws Exception {
+		explore();
+		merge();
+		start();
+		menu("Rest of the file: Yours");
+		press(R.id.merge_bar_undo);
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
+		press(R.id.merge_bar_yours);
+		assertEquals("Kept: Yours. No conflicts left. Next file",
+				said(R.id.merge_bar_next));
+		FileMerge merge = ReflectionHelpers.getField(git().deciding, "merge");
+		git().deciding.show((FileMerge) Proxy.newProxyInstance(
+				FileMerge.class.getClassLoader(),
+				new Class<?>[]{FileMerge.class}, (proxy, method, with) ->
+						method.getName().equals("onwards")
+								? "On to the commit"
+								: method.invoke(merge, with)));
+		assertEquals("On to the commit", text(R.id.merge_bar_next));
+		assertNull(view(R.id.merge_bar_next).getContentDescription());
 	}
 
 	@Test
@@ -622,8 +710,8 @@ public class DecidingTest {
 		Screens.until("the sheet is back", () -> git() != null &&
 				git().merge.dialog != null);
 		start();
-		for (int id : new int[]{R.id.git_bar_phone, R.id.git_bar_there,
-				R.id.git_bar_both, R.id.git_bar_up, R.id.git_bar_more}) {
+		for (int id : new int[]{R.id.merge_bar_yours, R.id.merge_bar_theirs,
+				R.id.merge_bar_both, R.id.merge_bar_up, R.id.merge_bar_more}) {
 			assertWhole(id);
 		}
 		assertTrue("code is left", code().getHeight() > 200);
@@ -634,26 +722,26 @@ public class DecidingTest {
 	public void sidewaysOneRowAndNothingOverAKeyboard() throws Exception {
 		merge();
 		start();
-		assertEquals(view(R.id.git_bar_line).getTop() +
-						view(R.id.git_bar_line).getHeight() / 2f,
-				view(R.id.git_bar_buttons).getTop() +
-						view(R.id.git_bar_buttons).getHeight() / 2f, 6);
-		assertWhole(R.id.git_bar_both);
+		assertEquals(view(R.id.merge_bar_line).getTop() +
+						view(R.id.merge_bar_line).getHeight() / 2f,
+				view(R.id.merge_bar_buttons).getTop() +
+						view(R.id.merge_bar_buttons).getHeight() / 2f, 6);
+		assertWhole(R.id.merge_bar_both);
 		keyboard(true);
-		assertEquals(0, view(R.id.git_bar).getHeight());
+		assertEquals(0, view(R.id.merge_bar).getHeight());
 		keyboard(false);
-		assertWhole(R.id.git_bar_both);
+		assertWhole(R.id.merge_bar_both);
 	}
 
 	@Test
 	public void overAKeyboardOneLineIsLeft() throws Exception {
 		merge();
 		start();
-		int whole = view(R.id.git_bar).getHeight();
+		int whole = view(R.id.merge_bar).getHeight();
 		keyboard(true);
-		assertEquals(view(R.id.git_bar_line).getHeight(),
-				view(R.id.git_bar).getHeight());
-		assertTrue(view(R.id.git_bar).getHeight() < whole);
+		assertEquals(view(R.id.merge_bar_line).getHeight(),
+				view(R.id.merge_bar).getHeight());
+		assertTrue(view(R.id.merge_bar).getHeight() < whole);
 		keyboard(false);
 	}
 
@@ -661,13 +749,13 @@ public class DecidingTest {
 	public void whileTypingTheToolsHaveTheOneUndo() throws Exception {
 		merge();
 		start();
-		press(R.id.git_bar_there);
-		assertTrue(shown(R.id.git_bar_undo));
+		press(R.id.merge_bar_theirs);
+		assertTrue(shown(R.id.merge_bar_undo));
 		keyboard(true);
 		Screens.until("the tools", () -> shown(R.id.tool_undo));
-		Screens.until("one is left", () -> !shown(R.id.git_bar_undo));
+		Screens.until("one is left", () -> !shown(R.id.merge_bar_undo));
 		keyboard(false);
-		Screens.until("it is back", () -> shown(R.id.git_bar_undo));
+		Screens.until("it is back", () -> shown(R.id.merge_bar_undo));
 		keyboard(true);
 		Screens.until("the tools", () -> shown(R.id.tool_undo));
 		press(R.id.tool_undo);
@@ -686,13 +774,13 @@ public class DecidingTest {
 						.contains("Sun"));
 		Frame frame = ReflectionHelpers.getField(screen.get(), "frame");
 		frame.setTuning(true);
-		Screens.until("it is covered", () -> !shown(R.id.git_bar));
+		Screens.until("it is covered", () -> !shown(R.id.merge_bar));
 		frame.setTuning(false);
-		Screens.until("it is back", () -> shown(R.id.git_bar));
+		Screens.until("it is back", () -> shown(R.id.merge_bar));
 		frame.setAdjust(true, true, false);
-		Screens.until("it is covered", () -> !shown(R.id.git_bar));
+		Screens.until("it is covered", () -> !shown(R.id.merge_bar));
 		frame.setAdjust(false, false, false);
-		Screens.until("it is back", () -> shown(R.id.git_bar));
+		Screens.until("it is back", () -> shown(R.id.merge_bar));
 	}
 
 	private static final String GLOW = "float a;\nfloat g = x * 4.0;\nfloat b;\n";
@@ -710,17 +798,17 @@ public class DecidingTest {
 		mergeLine("g = x * 4.0;", "g = x * beat();", "g = y * 4.0;");
 		start();
 		combines(true);
-		assertEquals("Combine", said(R.id.git_bar_both));
+		assertEquals("Combine", said(R.id.merge_bar_both));
 		// What each side changed, by line, from and to.
 		assertEquals("[y]", marked(2));
 		assertEquals("[beat()]", marked(4));
 		assertEquals("[]", marked(1));
 		String marks = document().text().toString();
-		press(R.id.git_bar_both);
+		press(R.id.merge_bar_both);
 		assertEquals("No conflicts left", state());
 		assertEquals("float a;\ng = y * beat();\nfloat b;\n",
 				document().text().toString());
-		press(R.id.git_bar_undo);
+		press(R.id.merge_bar_undo);
 		assertEquals(marks, document().text().toString());
 		combines(true);
 	}
@@ -742,11 +830,11 @@ public class DecidingTest {
 				7 * code().getLineHeight());
 		String marks = document().text().toString();
 		assertUnderlined();
-		press(R.id.git_bar_both);
+		press(R.id.merge_bar_both);
 		assertTrue(isPage(0));
 		assertEquals(docs + "float a;\ng = y * beat();\nfloat b;\n",
 				document().text().toString());
-		press(R.id.git_bar_undo);
+		press(R.id.merge_bar_undo);
 		assertEquals(marks, document().text().toString());
 		assertTrue(isPage(0));
 		combines(true);
@@ -757,8 +845,8 @@ public class DecidingTest {
 	private void assertUnderlined() {
 		assertEquals("[y]", marked(9));
 		assertEquals("[beat()]", marked(11));
-		Rect y = underline(R.color.git_phone_word, 9);
-		Rect beat = underline(R.color.git_there_end, 11);
+		Rect y = underline(R.color.merge_yours_word, 9);
+		Rect beat = underline(R.color.merge_theirs_end, 11);
 		assertEquals(6f, beat.width() / (float) y.width(), .4f);
 		assertEquals(4f, (beat.left - y.left) / (float) y.width(), .4f);
 	}
@@ -799,8 +887,8 @@ public class DecidingTest {
 		start();
 		marksArrive();
 		combines(false);
-		assertEquals("Keep: Both", said(R.id.git_bar_both));
-		press(R.id.git_bar_both);
+		assertEquals("Keep: Both", said(R.id.merge_bar_both));
+		press(R.id.merge_bar_both);
 		assertEquals("float a;\ng = 3;\ng = 2;\nfloat b;\n",
 				document().text().toString());
 	}
@@ -824,8 +912,8 @@ public class DecidingTest {
 		merge(new String[]{"Sun.frag", base, there, mine});
 		start();
 		combines(true);
-		press(R.id.git_bar_both);
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_both);
+		press(R.id.merge_bar_next);
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		assertEquals(combined, read("Sun.frag"));
 	}
@@ -838,7 +926,7 @@ public class DecidingTest {
 				"p = 1; q = 2;\n" + shown, "p = 2; q = 1;\n" + shown});
 		start();
 		combines(true);
-		press(R.id.git_bar_both);
+		press(R.id.merge_bar_both);
 		assertEquals("p = 2; q = 2;\n" + shown,
 				document().text().toString());
 	}
@@ -861,9 +949,9 @@ public class DecidingTest {
 		combines(false);
 		later.remove(0).run();
 		Screens.until("reckoned", () -> "Combine".equals(
-				text(R.id.git_bar_both)));
+				text(R.id.merge_bar_both)));
 		assertEquals("[fg, y]", marked(2));
-		press(R.id.git_bar_both);
+		press(R.id.merge_bar_both);
 		assertEquals("float a;\nfg = y * beat();\nfloat b;\n",
 				document().text().toString());
 	}
@@ -874,11 +962,11 @@ public class DecidingTest {
 		mergeLine("g = x * 4.0;", "g = x * beat();", "g = y * 4.0;");
 		start();
 		Screens.until("asked for", () -> !later.isEmpty());
-		View both = view(R.id.git_bar_both);
+		View both = view(R.id.merge_bar_both);
 		touch(both, MotionEvent.ACTION_DOWN);
 		later.remove(0).run();
 		Screens.until("the words are there", () -> "[y]".equals(marked(2)));
-		assertEquals("Both", text(R.id.git_bar_both));
+		assertEquals("Both", text(R.id.merge_bar_both));
 		touch(both, MotionEvent.ACTION_UP);
 		// What the button said is what it did.
 		Screens.until("tapped", () -> "No conflicts left".equals(state()));
@@ -892,7 +980,7 @@ public class DecidingTest {
 		mergeLine("g = x * 4.0;", "g = x * beat();", "g = y * 4.0;");
 		start();
 		Screens.until("asked for", () -> !later.isEmpty());
-		View both = view(R.id.git_bar_both);
+		View both = view(R.id.merge_bar_both);
 		touch(both, MotionEvent.ACTION_DOWN);
 		later.remove(0).run();
 		Screens.until("the words are there", () -> "[y]".equals(marked(2)));
@@ -900,18 +988,24 @@ public class DecidingTest {
 		combines(true);
 	}
 
-	private final Executor reckoner = Deciding.reckoner;
+	private final Executor reckoner = ReflectionHelpers.getStaticField(
+			Deciding.class, "reckoner");
+
+	private static void setReckoner(Executor reckoner) {
+		ReflectionHelpers.setStaticField(Deciding.class, "reckoner",
+				reckoner);
+	}
 
 	// Nothing is reckoned until the test runs it.
 	private List<Runnable> hold() {
 		List<Runnable> later = new CopyOnWriteArrayList<>();
-		Deciding.reckoner = later::add;
+		setReckoner(later::add);
 		return later;
 	}
 
 	// Of the bar, where the finger is put on button.
 	private void touch(View button, int action) {
-		View bar = view(R.id.git_bar);
+		View bar = view(R.id.merge_bar);
 		int[] at = new int[2];
 		int[] of = new int[2];
 		button.getLocationInWindow(at);
@@ -926,9 +1020,9 @@ public class DecidingTest {
 	private void combines(boolean combine) {
 		if (combine) {
 			Screens.until("Combine", () -> "Combine".equals(
-					text(R.id.git_bar_both)));
+					text(R.id.merge_bar_both)));
 		} else {
-			assertEquals("Both", text(R.id.git_bar_both));
+			assertEquals("Both", text(R.id.merge_bar_both));
 		}
 	}
 
@@ -938,7 +1032,7 @@ public class DecidingTest {
 
 	private String marked(int line) {
 		String text = document().text().line(line);
-		int[] words = git().deciding.words(line);
+		int[] words = words(line);
 		List<String> marked = new ArrayList<>();
 		for (int i = 0; words != null && i < words.length; i += 2) {
 			marked.add(text.substring(words[i], words[i + 1]));
@@ -946,15 +1040,25 @@ public class DecidingTest {
 		return marked.toString();
 	}
 
+	private static int[] words(int line) {
+		return ReflectionHelpers.callInstanceMethod(git().deciding, "words",
+				ReflectionHelpers.ClassParameter.from(int.class, line));
+	}
+
+	private static void fill(Menu menu) {
+		ReflectionHelpers.callInstanceMethod(git().deciding, "fill",
+				ReflectionHelpers.ClassParameter.from(Menu.class, menu));
+	}
+
 	private void layout() {
-		view(R.id.git_bar).requestLayout();
+		view(R.id.merge_bar).requestLayout();
 		Screens.until("it is laid out", () ->
-				!view(R.id.git_bar).isLayoutRequested());
+				!view(R.id.merge_bar).isLayoutRequested());
 	}
 
 	// As SoftKeyboard keeps the room of one.
 	private void keyboard(boolean open) {
-		view(R.id.git_bar).getRootView().setTag(R.id.keyboard_room,
+		view(R.id.merge_bar).getRootView().setTag(R.id.keyboard_room,
 				open ? "open" : null);
 		layout();
 	}
@@ -979,10 +1083,10 @@ public class DecidingTest {
 	private void start() {
 		RepoLines.put("dusk", "https://github.com/anna/dusk");
 		git().merge.dialog.findViewById(R.id.git_next).performClick();
-		Screens.until("the first conflict", () -> shown(R.id.git_bar) &&
+		Screens.until("the first conflict", () -> shown(R.id.merge_bar) &&
 				state().startsWith("Conflict 1"));
 		// Without a GPU nothing says that it is drawn.
-		git().deciding.setShown(ProjectPath.of("dusk/Sun.frag"), true);
+		git().open.setShown(ProjectPath.of("dusk/Sun.frag"), true);
 		layout();
 	}
 
@@ -992,7 +1096,7 @@ public class DecidingTest {
 
 	private boolean offers(String title) {
 		Menu menu = new PopupMenu(screen.get(), code()).getMenu();
-		git().deciding.fill(menu);
+		fill(menu);
 		for (int i = 0; i < menu.size(); ++i) {
 			if (title.contentEquals(menu.getItem(i).getTitle())) {
 				return true;
@@ -1003,7 +1107,7 @@ public class DecidingTest {
 
 	private void menu(String title) {
 		Menu menu = new PopupMenu(screen.get(), code()).getMenu();
-		git().deciding.fill(menu);
+		fill(menu);
 		for (int i = 0; i < menu.size(); ++i) {
 			if (title.contentEquals(menu.getItem(i).getTitle())) {
 				((MenuItemImpl) menu.getItem(i)).invoke();
@@ -1021,6 +1125,12 @@ public class DecidingTest {
 		return view(id) != null && view(id).isShown();
 	}
 
+	// As with TalkBack.
+	private void explore() {
+		shadowOf(screen.get().getSystemService(AccessibilityManager.class))
+				.setTouchExplorationEnabled(true);
+	}
+
 	private void press(int id) {
 		assertTrue(shown(id));
 		assertTrue(view(id).performClick());
@@ -1035,11 +1145,13 @@ public class DecidingTest {
 	}
 
 	private String describe(int line) {
-		return git().deciding.bands.describe(line);
+		CodeView.Bands bands = ReflectionHelpers.getField(git().deciding,
+				"bands");
+		return bands.describe(line);
 	}
 
 	private String state() {
-		return text(R.id.git_bar_state);
+		return text(R.id.merge_bar_state);
 	}
 
 	private CodeView code() {
@@ -1094,7 +1206,7 @@ public class DecidingTest {
 		Screens.until("asked again", () -> !later.isEmpty());
 		later.remove(0).run();
 		combines(false);
-		press(R.id.git_bar_both);
+		press(R.id.merge_bar_both);
 		assertEquals("x += 0.1;\nfloat m;\nfloat n;\nx += 0.1;\nfloat b;\n",
 				document().text().toString());
 	}
@@ -1110,11 +1222,11 @@ public class DecidingTest {
 		combines(true);
 		int at = document().text().lineStart(1);
 		document().replace(at, at, Text.of("\uFEFF"));
-		Screens.until("reckoned", () -> git().deciding.words(1) != null);
+		Screens.until("reckoned", () -> words(1) != null);
 		assertEquals("[77]", marked(1));
 		assertEquals("[55]", marked(3));
-		press(R.id.git_bar_both);
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_both);
+		press(R.id.merge_bar_next);
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		assertEquals("one = 77; two = 55;\nx\n",
 				read("Sun.frag").replace("\uFEFF", ""));
@@ -1136,12 +1248,12 @@ public class DecidingTest {
 		int end = text.indexOf('\n', text.indexOf(">>>>>>>")) + 1;
 		document().replace(0, end, Text.of("p = 9; q = 9;\n"));
 		run(later);
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_next);
 		combines(true);
-		press(R.id.git_bar_both);
+		press(R.id.merge_bar_both);
 		assertEquals("p = 9; q = 9;\nmid\nmid2\nmid3\nr = 3; s = 2;\n",
 				document().text().toString());
-		press(R.id.git_bar_next);
+		press(R.id.merge_bar_next);
 		Screens.until("the next file", () ->
 				"Conflict 1 of 1".equals(state()) && document().text()
 						.toString().contains("k = "));
@@ -1149,12 +1261,12 @@ public class DecidingTest {
 		combines(false);
 		// The screen is made anew while it is out.
 		screen.recreate();
-		Screens.until("the bar", () -> git() != null && shown(R.id.git_bar));
+		Screens.until("the bar", () -> git() != null && shown(R.id.merge_bar));
 		later.remove(0).run();
 		Screens.until("the new one asks", () -> !later.isEmpty());
 		run(later);
 		combines(true);
-		press(R.id.git_bar_both);
+		press(R.id.merge_bar_both);
 		assertEquals("k = 3; l = 2;\n", document().text().toString());
 	}
 
@@ -1162,5 +1274,23 @@ public class DecidingTest {
 		while (!later.isEmpty()) {
 			later.remove(0).run();
 		}
+	}
+
+	// What Git has settled is Git's as long as its merge is open.
+	@Test
+	public void aSettledFileChangedOutsideHasGitsBarAlone()
+			throws Exception {
+		String marks = SHOWN.replace("<<<<<<< yours", "<<<<<<< sample");
+		merge(new String[]{"Sun.frag", "first\n" + marks,
+				"there\n" + marks, "here\n" + marks});
+		start();
+		press(R.id.merge_bar_yours);
+		settle();
+		document().replace(0, 0, Text.of("mine\n"));
+		write(here, "Sun.frag", "other\n" + read("Sun.frag"));
+		git().lookAgain(null);
+		Screens.until("outside", () -> shown(R.id.conflict_bar));
+		assertTrue(shown(R.id.merge_bar));
+		assertFalse(shown(R.id.conflict_merge));
 	}
 }

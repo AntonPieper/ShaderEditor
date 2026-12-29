@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,6 +22,7 @@ import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -338,7 +340,7 @@ final class AddingLibrary {
 					made.own.takeBack();
 				}
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-						e.getMessage());
+						e.said());
 			}
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
@@ -388,7 +390,8 @@ final class AddingLibrary {
 	// that reads now.
 	private void name(@NonNull Link link, @NonNull String name) {
 		ProjectPath manifest = link.added().manifest();
-		name(link.project(), manifest, link.added().names(), link,
+		name(link.project(), manifest, link.added().names(), link.added().was(),
+				link,
 				(named, why) -> {
 					if (named != null) {
 						link.changed().put(manifest, named.document());
@@ -413,10 +416,13 @@ final class AddingLibrary {
 	}
 
 	// The manifest names entries, in its document as that reads now, with
-	// link if not null; or why it cannot.
+	// link if not null; or why it cannot. was: what it said of the libraries
+	// when the change that leads here began: where another app or window has
+	// written one of those lines since, nothing is written over it.
 	static void name(@NonNull OpenProject project,
 			@NonNull ProjectPath manifest,
-			@NonNull Map<String, String> entries, @Nullable Document.Link link,
+			@NonNull Map<String, String> entries,
+			@NonNull Map<String, String> was, @Nullable Document.Link link,
 			@NonNull NamedThen then) {
 		project.load(manifest, ProjectStore.UNKNOWN, problem -> {
 			Document document = project.document(manifest);
@@ -426,10 +432,20 @@ final class AddingLibrary {
 			}
 			String there = document.text().toString();
 			String text;
+			if (project.conflict(manifest) != null) {
+				then.done(null, Said.of(Said.Kind.CHANGED_ELSEWHERE,
+						manifest.toString()));
+				return;
+			}
 			try {
+				if (LibraryAdding.saysElse(LibraryAdding.libraries(there,
+						manifest), entries, was)) {
+					then.done(null, changedSince(manifest));
+					return;
+				}
 				text = LibraryAdding.named(there, manifest, entries);
 			} catch (LibraryAdding.Refused e) {
-				then.done(null, Said.reason(e.getMessage()));
+				then.done(null, e.said());
 				return;
 			}
 			if (link != null || !text.equals(there)) {
@@ -480,6 +496,8 @@ final class AddingLibrary {
 			String line = null;
 			List<ProjectPath> passes = new ArrayList<>();
 			boolean wrote = false;
+			// A line, or a pass that is read, that the file did not have.
+			boolean put = false;
 			for (String include : link.added().includes()) {
 				if (LibraryAdding.isPass(include)) {
 					passes.add(pass(link, include));
@@ -495,6 +513,10 @@ final class AddingLibrary {
 					AddUniform.apply(document, line);
 					wrote = true;
 				}
+				if (!there) {
+					put = true;
+					owe(link, document, include, line);
+				}
 			}
 			if (typed != null) {
 				// Only passes were chosen.
@@ -505,14 +527,16 @@ final class AddingLibrary {
 			int read = -1;
 			for (ProjectPath pass : passes) {
 				String text = document.text().toString();
-				if (InsertTexture.reads(text, link.file(), pass)) {
+				ProjectPath place = HalfUpdate.place(link.file());
+				if (InsertTexture.reads(text, place, pass)) {
 					continue;
 				}
 				InsertTexture.Lines lines = InsertTexture.of(text,
-						link.file().toString(), pass.toString());
+						place.toString(), pass.toString());
 				int at = AddUniform.apply(document, lines.statement());
 				read = at + lines.statement().length();
 				wrote = true;
+				put = true;
 			}
 			if (wrote && link.added().copied()) {
 				document.link(link);
@@ -538,11 +562,38 @@ final class AddingLibrary {
 				host.tell(R.string.library_added, () -> undo(link), name);
 			} else {
 				String include = link.added().includes().get(0);
-				host.tell(R.string.library_was_there, null,
-						"lib/" + include.substring(0, include.indexOf('/')));
+				String there = "lib/" + include.substring(0,
+						include.indexOf('/'));
+				if (put) {
+					host.tell(R.string.library_there_used, null, there,
+							link.file().getFileName());
+				} else {
+					host.tell(R.string.library_was_there, null, there);
+				}
 			}
 			host.release(project);
 		});
+	}
+
+	// Below line the functions that include leaves to write and the file does
+	// not have. An include gets none: its shader may have them.
+	private static void owe(@NonNull Link link, @NonNull Document document,
+			@NonNull String include, @NonNull String line) {
+		if (link.file().toString().endsWith(ShaderLanguage.INCLUDE)) {
+			return;
+		}
+		for (LibraryAdding.Owed owed : link.added().owed()) {
+			Text text = document.text();
+			int at = find(text, line);
+			if (at < 0 || !owed.include().equals(include) ||
+					Pattern.compile("\\b" + owed.name() + "\\s*\\(").matcher(
+							String.join("\n", code(text))).find()) {
+				continue;
+			}
+			int row = text.lineOf(at);
+			int end = text.lineStart(row) + text.line(row).length();
+			document.replace(end, end, Text.of("\n\n" + owed.text()));
+		}
 	}
 
 	// The pass chosen, "noise/pass.frag", in the lib/ beside the manifest.
@@ -607,11 +658,39 @@ final class AddingLibrary {
 		return -1;
 	}
 
+	// The files of look that the file at path, its text document, reads
+	// already: an include line, or for a pass an input.
+	@NonNull
+	static Set<String> included(@NonNull Document document,
+			@NonNull ProjectPath path, @NonNull LibraryAdding.Look look) {
+		Set<String> included = new HashSet<>();
+		ProjectPath there = look.there();
+		if (there == null) {
+			return included;
+		}
+		String text = null;
+		for (LibraryAdding.Include include : look.files()) {
+			boolean is;
+			if (LibraryAdding.isPass(include.file())) {
+				text = text != null ? text : document.text().toString();
+				is = InsertTexture.reads(text, HalfUpdate.place(path),
+						ProjectPath.of(there + "/" + include.file()));
+			} else {
+				is = find(document.text(), "#include <" + there.getFileName() +
+						"/" + include.file() + ">") > -1;
+			}
+			if (is) {
+				included.add(include.file());
+			}
+		}
+		return included;
+	}
+
 	// The include being typed in the line of the caret, from its # to
 	// the end of the path, a comment behind it left out; null where the
 	// line is none.
 	@Nullable
-	private static Matcher typed(@NonNull Document document) {
+	static Matcher typed(@NonNull Document document) {
 		Text text = document.text();
 		int row = text.lineOf(document.selection().head());
 		if (!UNFINISHED.matcher(text.line(row)).lookingAt()) {
@@ -679,18 +758,23 @@ final class AddingLibrary {
 			if (link.project().document(path) != step.getKey() ||
 					!step.getKey().endsWith(step.getValue())) {
 				host.tell(R.string.library_not_undone, null, link.name(),
-						path.toString());
+						changedSince(path));
 				return;
 			}
 		}
 		for (ProjectPath unsaved : link.project().unsaved()) {
 			if (link.added().wrote(unsaved)) {
 				host.tell(R.string.library_not_undone, null, link.name(),
-						unsaved.toString());
+						changedSince(unsaved));
 				return;
 			}
 		}
 		takeBack(link);
+	}
+
+	@NonNull
+	private static Said changedSince(@NonNull ProjectPath path) {
+		return Said.of(Said.Kind.CHANGED_AFTER, path.toString());
 	}
 
 	// First the lines, then the files: only once the text without the lines
@@ -704,21 +788,21 @@ final class AddingLibrary {
 			for (RenameReferences.Rename move : link.moves()) {
 				if (store.exists(move.from)) {
 					return new ProjectStore.Refused(
-							ProjectStore.Refusal.FAILED,
-							move.from.toString());
+							ProjectStore.Refusal.FAILED, Said.of(
+							Said.Kind.NAME_EXISTS, move.from.toString()));
 				}
 			}
-			String changed = link.added().changed(store);
+			Said changed = link.added().changed(store);
 			return changed == null ? new ProjectStore.Done(null)
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 							changed);
 		}, change -> {
-			Object why = change instanceof ProjectStore.Refused refused
+			Said why = change instanceof ProjectStore.Refused refused
 					? refused.said() : null;
 			for (Map.Entry<ProjectPath, Document> changed :
 					link.changed().entrySet()) {
 				if (why == null && !changed.getValue().endsWith(link)) {
-					why = changed.getKey().toString();
+					why = changedSince(changed.getKey());
 				}
 			}
 			if (why != null) {
@@ -758,7 +842,7 @@ final class AddingLibrary {
 	}
 
 	private void removeCopy(@NonNull Link link) {
-		String[] changed = {null};
+		Said[] changed = {null};
 		host.change(link.key(), store -> {
 			changed[0] = link.added().takeBack(store);
 			return new ProjectStore.Done(null);

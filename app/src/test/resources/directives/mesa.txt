@@ -1,10 +1,10 @@
 # Written by tools/directives/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/3D/Planet/main.frag#0 1aeddb61fbd40e2c
+case examples/3D/Planet/main.frag#0 df0a32b9c59e6b7a
 clean
-active 1-31,33-51,55-73,75-105,107-130,132-140,142-145,147-148
-inactive 53
+active 1-31,33-44,48-66,68-98,100-123,125-133,135-138,140-141
+inactive 46
 off 0 0 0
-on 139 0
+on 132 0
 end
 case examples/3D/Planet/main.frag#1 d2047be7dfc347e3
 clean
@@ -13,12 +13,12 @@ inactive -
 off 0 0 0
 on 54 0
 end
-case examples/3D/Planet/main.frag#2 0c8c493e5459f068
+case examples/3D/Planet/main.frag#2 dfe529458febca31
 clean
-active 1-41,45-63,65-91,94-108,110-197
-inactive 43
+active 1-34,38-56,58-84,87-101,103-190
+inactive 36
 off 0 0 0
-on 190 0
+on 183 0
 end
 case examples/3D/Shadow_box/main.frag#0 95d99a88d6646e0e
 clean
@@ -34,19 +34,19 @@ inactive 4
 off 0 0 0
 on 45 1
 end
-case examples/3D/Still_life/main.frag#0 ace23e937b6ad600
+case examples/3D/Still_life/main.frag#0 bc2d6af854d07281
 clean
-active 0-2,6-33,35-52,55,57-75,77-107,109-132,134-142,144-146,148-149
-inactive 4,53
+active 0-2,6-33,35-45,48,50-68,70-100,102-125,127-135,137-139,141-142
+inactive 4,46
 off 0 0 0
-on 139 1
+on 132 1
 end
-case examples/3D/Still_life/main.frag#1 6f212dea44a252b8
+case examples/3D/Still_life/main.frag#1 c619f9860dd281f9
 clean
-active 0-2,6-33,36,38-56,58-89,91-101,103-147,149-181,183-209,212-226,228-302
-inactive 4,34
+active 0-2,6-26,29,31-49,51-82,84-94,96-140,142-174,176-202,205-219,221-295
+inactive 4,27
 off 0 0 0
-on 290 1
+on 283 1
 end
 case examples/First_steps/GLES_3/main.frag#0 0cc8d29dde473608
 clean
@@ -62,19 +62,19 @@ inactive 4
 off 0 0 0
 on 57 1
 end
-case examples/First_steps/Menu/main.frag#0 4c989c039cca27b6
+case examples/First_steps/Menu/main.frag#0 84a0357d1409c2b6
 clean
-active 1-39,41-60,62-80,82-83
+active 1-46,49-68,71-89,91-92
 inactive -
 off 0 0 0
-on 80 0
+on 87 0
 end
-case examples/First_steps/Plot/main.frag#0 ae03f33e1408eb86
+case examples/First_steps/Plot/main.frag#0 9f406405ac0514d7
 clean
-active 0-2,6-61,63,66,68,71,74,76,78,80,82-85,89-92,95,97,99-138,140-244,246-256
+active 0-2,6-61,63,66,68,71,74,76,78,80,82-85,89-92,95,97,99-138,140-240,242-246,248-258
 inactive 4
 off 0 0 0
-on 234 1
+on 235 1
 end
 case examples/First_steps/Shapes/main.frag#0 bd302f720edc92aa
 clean
@@ -90,12 +90,19 @@ inactive 4
 off 0 0 0
 on 45 1
 end
-case examples/First_steps/Touch/main.frag#0 9a53091e637abf72
+case examples/First_steps/Touch/main.frag#0 e53bc4d6c2082b25
 clean
-active 0-2,6-60
+active 0-2,6-90
 inactive 4
 off 0 0 0
-on 59 1
+on 89 1
+end
+case examples/First_steps/Touch/main.frag#1 ded21fa5eb7983b9
+clean
+active 0-2,6-38,41,43-59,62,64-100
+inactive 4,39
+off 0 0 0
+on 93 1
 end
 case examples/Patterns/Blobs/main.frag#0 4547dede95e461c7
 clean
@@ -237,19 +244,19 @@ inactive 4
 off 0 0 0
 on 143 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#1 4de21909912c1302
+case examples/Touch_&_tilt/Bloom/main.frag#1 57e45b4991c0e665
 clean
-active 0-2,6-38,40-56,59,61-67,69-77,79-108,110-114
-inactive 4,57
+active 0-2,6-38,40-57,60,62-68,70-78,80-109,111-115
+inactive 4,58
 off 0 0 0
-on 106 1
+on 107 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#2 a1aa674e210d61b1
+case examples/Touch_&_tilt/Bloom/main.frag#2 bc9532d1c7045a30
 clean
-active 0-2,6-39,42-56,58-73,76,78-84,86-103
-inactive 4,74
+active 0-2,6-39,42-56,58-74,77,79-85,87-104
+inactive 4,75
 off 0 0 0
-on 95 1
+on 96 1
 end
 case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52
 clean
@@ -258,33 +265,40 @@ inactive 4
 off 0 0 0
 on 62 1
 end
-case examples/Touch_&_tilt/Compass/main.frag#0 7e760c7b794c4aeb
+case examples/Touch_&_tilt/Compass/main.frag#0 311b9963ed025566
 clean
-active 0-2,6-57,59-63
+active 0-2,6-104,106-107
 inactive 4
 off 0 0 0
-on 61 1
+on 105 1
 end
-case examples/Touch_&_tilt/Harp/main.frag#0 3384b5fa71ecd605
+case examples/Touch_&_tilt/Compass/main.frag#1 987865ef2db3edec
 clean
-active 1-44
+active 0-2,6-37,40,42-56,58-86,88-137,139-143
+inactive 4,38
+off 0 0 0
+on 136 1
+end
+case examples/Touch_&_tilt/Harp/main.frag#0 e6bd3f3c8cf62778
+clean
+active 1-47
 inactive -
 off 0 0 0
-on 44 0
+on 47 0
 end
-case examples/Touch_&_tilt/Harp/main.frag#1 61c7ffdf2d264dab
+case examples/Touch_&_tilt/Harp/main.frag#1 81b540afc408564a
 clean
-active 1-43,46-60,62-128
+active 1-43,46-60,62-132
 inactive -
 off 0 0 0
-on 125 0
+on 129 0
 end
-case examples/Touch_&_tilt/Harp/main.frag#2 5378e50a2ba4e794
+case examples/Touch_&_tilt/Harp/main.frag#2 c9865b17de58b236
 clean
-active 1-40,43-57,59-155
+active 1-40,43-57,59-164
 inactive -
 off 0 0 0
-on 152 0
+on 161 0
 end
 case examples/Touch_&_tilt/Meters/main.frag#0 244f83c207adc88c
 clean
@@ -293,12 +307,12 @@ inactive 4
 off 0 0 0
 on 53 1
 end
-case examples/Touch_&_tilt/Mirror/main.frag#0 40d339cf6c59d533
+case examples/Touch_&_tilt/Mirror/main.frag#0 e7e282a5c91143b0
 clean
-active 0-3,7-48
+active 0-3,7-45
 inactive 5
 off 0 0 0
-on 47 1
+on 44 1
 end
 case examples/Touch_&_tilt/Notifications/main.frag#0 6ba97ca58a71b398
 clean
@@ -314,54 +328,61 @@ inactive 4
 off 0 0 0
 on 59 1
 end
-case examples/Touch_&_tilt/Spectrogram/main.frag#0 4f5f53006fa3de4f
+case examples/Touch_&_tilt/Spectrogram/main.frag#0 3d841b3138f402e2
 clean
-active 1-109,111-169,171-172,174-213,215,218,220,223,226,228,230,232,234-237,241-244,247,249,251-290,292-355
-inactive -
-off 0 0 0
-on 332 0
-end
-case examples/Touch_&_tilt/Spectrogram/main.frag#1 446bd999ffce6b07
-clean
-active 1-108,110-212,214-272,274-275,277-288
-inactive -
-off 0 0 0
-on 284 0
-end
-case examples/Touch_&_tilt/Spectrogram/main.frag#2 3e3f35d722854f48
-clean
-active 1-116,118-176,178-179,181-189
-inactive -
-off 0 0 0
-on 186 0
-end
-case examples/Touch_&_tilt/Spectrogram/main.frag#3 1e2a716729ce0abf
-clean
-active 1-116,118-176,178-179,181-188
-inactive -
-off 0 0 0
-on 185 0
-end
-case examples/Touch_&_tilt/Spectrogram/main.frag#4 529f4e7c505a1072
-clean
-active 1-118,120-178,180-181,183-208
-inactive -
-off 0 0 0
-on 205 0
-end
-case examples/Touch_&_tilt/Spectrogram/main.frag#5 06de118c63fa9896
-clean
-active 1-129,131-189,191-192,194-226,228-247,249-295,297-319
+active 1-90,92-150,152-153,156-195,197,200,202,205,208,210,212,214,216-219,223-226,229,231,233-272,274-337
 inactive -
 off 0 0 0
 on 313 0
 end
-case examples/Touch_&_tilt/Tilt/main.frag#0 e34c581e7aee6a99
+case examples/Touch_&_tilt/Spectrogram/main.frag#1 8935619ecebc2b7f
 clean
-active 0-2,6-44,46-62
+active 1-109,112-195,197-255,257-258,261-272
+inactive -
+off 0 0 0
+on 266 0
+end
+case examples/Touch_&_tilt/Spectrogram/main.frag#2 9bca95dc8fac783f
+clean
+active 1-97,99-157,159-160,163-171
+inactive -
+off 0 0 0
+on 167 0
+end
+case examples/Touch_&_tilt/Spectrogram/main.frag#3 7baaf01a7520b445
+clean
+active 1-97,99-157,159-160,163-170
+inactive -
+off 0 0 0
+on 166 0
+end
+case examples/Touch_&_tilt/Spectrogram/main.frag#4 50db9018fc482f59
+clean
+active 1-99,101-159,161-162,165-190
+inactive -
+off 0 0 0
+on 186 0
+end
+case examples/Touch_&_tilt/Spectrogram/main.frag#5 7edb208a2c39fb76
+clean
+active 1-129,131-189,191-192,195-202,206-218,220-259,262-281,284-330,332-354
+inactive 204
+off 0 0 0
+on 341 0
+end
+case examples/Touch_&_tilt/Tilt/main.frag#0 311b9963ed025566
+clean
+active 0-2,6-104,106-107
 inactive 4
 off 0 0 0
-on 60 1
+on 105 1
+end
+case examples/Touch_&_tilt/Tilt/main.frag#1 d0a17b599eb8eff7
+clean
+active 0-2,6-25,28,30-44,46-80,82-98
+inactive 4,26
+off 0 0 0
+on 92 1
 end
 case examples/Touch_&_tilt/Trails/main.frag#0 4867a02bb1fad194
 clean
@@ -370,75 +391,68 @@ inactive 4
 off 0 0 0
 on 50 1
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#0 9d8e49932252d89f
+case examples/Touch_&_tilt/Tunnel/main.frag#0 11f06a8e1a89d6f4
 clean
-active 1-108,110-212,214-272,274-275,277-288
+active 1-109,112-195,197-255,257-258,261-272
 inactive -
 off 0 0 0
-on 284 0
+on 266 0
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#1 3e3f35d722854f48
+case examples/Touch_&_tilt/Tunnel/main.frag#1 9bca95dc8fac783f
 clean
-active 1-116,118-176,178-179,181-189
+active 1-97,99-157,159-160,163-171
+inactive -
+off 0 0 0
+on 167 0
+end
+case examples/Touch_&_tilt/Tunnel/main.frag#2 7baaf01a7520b445
+clean
+active 1-97,99-157,159-160,163-170
+inactive -
+off 0 0 0
+on 166 0
+end
+case examples/Touch_&_tilt/Tunnel/main.frag#3 50db9018fc482f59
+clean
+active 1-99,101-159,161-162,165-190
 inactive -
 off 0 0 0
 on 186 0
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#2 1e2a716729ce0abf
+case examples/Touch_&_tilt/Tunnel/main.frag#4 1d48341941b3cced
 clean
-active 1-116,118-176,178-179,181-188
+active 1-109,111-169,171-172,175-214,217-236,239-264,266-301
 inactive -
 off 0 0 0
-on 185 0
+on 292 0
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#3 529f4e7c505a1072
+case examples/Touch_&_tilt/Zen_garden/main.frag#0 920726877a917d6b
 clean
-active 1-118,120-178,180-181,183-208
+active 1-39,41-50,53-118
 inactive -
 off 0 0 0
-on 205 0
+on 115 0
 end
-case examples/Touch_&_tilt/Tunnel/main.frag#4 56c98a3dce559f54
+case examples/Touch_&_tilt/Zen_garden/main.frag#1 14c918a2b7624773
 clean
-active 1-128,130-188,190-191,193-225,227-246,248-273,275-310
+active 1-40,42-51,54-118
 inactive -
 off 0 0 0
-on 304 0
+on 115 0
 end
-case examples/Touch_&_tilt/Zen_garden/main.frag#0 9ded995374c0a6e4
+case examples/Touch_&_tilt/Zen_garden/main.frag#2 08ca9127b5efae5e
 clean
-active 1-41,43-51,54-122
+active 1-43,45-71,74-88,90-99,102-187
 inactive -
 off 0 0 0
-on 119 0
+on 181 0
 end
-case examples/Touch_&_tilt/Zen_garden/main.frag#1 9aa266f91f2a7ff7
+case examples/Touch_&_tilt/Zen_garden/main.frag#3 ef6007076af7da52
 clean
-active 1-38,40-48,51-117
+active 1-16,19-62
 inactive -
 off 0 0 0
-on 114 0
-end
-case examples/Touch_&_tilt/Zen_garden/main.frag#2 da71febc8eef74ca
-clean
-active 1-19,22-56
-inactive -
-off 0 0 0
-on 54 0
-end
-case examples/Touch_&_tilt/Zen_garden/main.frag#3 f586461568540e91
-clean
-active 1-43,45-71,74-88,90-98,101-151,153-156,158-214
-inactive -
-off 0 0 0
-on 206 0
-end
-case examples/Touch_&_tilt/Zen_garden/main.frag#4 3c9b3f7f6c86bab0
-clean
-active 1-15,18-63
-inactive -
-off 0 0 0
-on 61 0
+on 60 0
 end
 case examples/Wallpapers/Contours/main.frag#0 bd9c68a5c3f85e69
 clean

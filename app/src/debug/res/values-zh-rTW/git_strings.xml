@@ -6,7 +6,7 @@
 	<string name="git_clone">複製</string>
 	<string name="git_address">網址</string>
 	<string name="git_folder">資料夾</string>
-	<string name="git_cloning">正在複製 %s</string>
+	<string name="git_cloning">正在複製</string>
 	<string name="git_connecting">正在連線至 %s…</string>
 	<string name="git_receiving">接收物件：%1$d/%2$d</string>
 	<string name="git_resolving">處理差異：%1$d/%2$d</string>
@@ -23,8 +23,8 @@
 	<string name="git_not_cloned">複製失敗：%s</string>
 	<string name="git_no_repository_key">%s 在此網址上沒有此金鑰可用的存放區</string>
 	<string name="git_use_key">使用金鑰</string>
-	<string name="git_key_title">%s 的金鑰</string>
-	<string name="git_key_add">請在 %s 上將此金鑰新增為該存放區的部署金鑰。它無法開啟其他存放區。</string>
+	<string name="git_key_title">SSH 金鑰</string>
+	<string name="git_key_add">請在 %2$s 上將此金鑰新增為 %1$s 的部署金鑰。它無法開啟其他存放區。</string>
 	<string name="git_key_write">如需推送，請在那裡允許寫入權限。</string>
 	<string name="git_key_write_now">如果之後要推送，請現在就勾選寫入權限：之後 GitHub 無法變更。</string>
 	<string name="git_key_spoken">本機用於存放區 %s 的金鑰</string>
@@ -32,16 +32,17 @@
 	<string name="git_key_copy">複製金鑰</string>
 	<string name="git_key_copied">已複製</string>
 	<string name="git_key_open">開啟 %s 上的頁面</string>
-	<string name="git_host_unknown">首次連線到 %s</string>
+	<string name="git_host_unknown">首次連線</string>
 	<string name="git_host_compare">請將其 %3$s 金鑰的指紋與 %1$s 公布的指紋比較：\n\n%2$s\n\n如果不同，就是另一部電腦在回應。</string>
 	<string name="git_host_same">兩者相同</string>
-	<string name="git_host_changed">%s 顯示了另一個金鑰</string>
+	<string name="git_host_changed">金鑰不同</string>
 	<string name="git_host_stop">本機所知的 %1$s 金鑰與此金鑰不同：\n\n%2$s\n\n可能是另一部電腦在回應，因此連線已停止。請詢問 %1$s 的管理者。</string>
 	<string name="git_repository">Git 存放區</string>
 	<string name="git_repository_spoken">存放區，%s</string>
 	<string name="git_pull">提取</string>
 	<string name="git_pulling">正在提取 %s…</string>
 	<string name="git_up_to_date">已是最新</string>
+	<string name="git_local_network">Android 不允許 Shader Editor 存取區域網路：請在應用程式設定中允許「鄰近裝置」</string>
 	<string name="git_not_pulled_offline">提取失敗：沒有網路連線</string>
 	<string name="git_not_pulled">提取失敗：%s</string>
 	<string name="git_storage_full">儲存空間不足</string>
@@ -51,9 +52,12 @@
 	<plurals name="git_pulled">
 		<item quantity="other">已提取：%d 個檔案有變更</item>
 	</plurals>
-	<plurals name="git_changed_here_more">
-		<item quantity="other">提取失敗：%1$s 和另外 %2$d 個檔案在本機也有變更</item>
+	<string name="git_changed_here_two">提取失敗：%1$s 和 %2$s 在本機也有變更</string>
+	<plurals name="git_changed_here_count">
+		<item quantity="other">提取失敗：%d 個檔案在本機也有變更</item>
 	</plurals>
+	<string name="git_show_files">查看</string>
+	<string name="git_in_the_way">本機也有變更</string>
 	<string name="git_commit_more">提交…</string>
 	<string name="git_commit">提交</string>
 	<string name="git_commit_to">%1$s，到 %2$s</string>
@@ -105,12 +109,7 @@
 	<string name="git_abort_ask">中止合併？</string>
 	<string name="git_abort_what">此次合併涉及的檔案將恢復到你最近一次提交的狀態。你已做的選擇會遺失。你的提交和其他變更會保留。</string>
 	<string name="git_merge_aborted">合併已中止</string>
-	<string name="git_this_phone">這支手機</string>
-	<string name="git_decide">待選擇</string>
-	<string name="git_decided">已選擇</string>
 	<string name="git_merged">已合併</string>
-	<string name="git_keep_it">保留</string>
-	<string name="git_delete_it">刪除</string>
 	<string name="git_changed_phone">在這支手機上有變更</string>
 	<string name="git_changed_at">在 %s 上有變更</string>
 	<string name="git_deleted_phone">在這支手機上已刪除</string>
@@ -123,8 +122,8 @@
 	<string name="git_not_merged">合併失敗：%s</string>
 	<string name="git_has_unsaved">%s 有未儲存的文字</string>
 	<string name="git_unrelated">那裡的歷史與這裡的沒有共同的提交</string>
-	<string name="git_overwrite_ask">%s 與兩邊的版本都不同</string>
-	<string name="git_overwrite_what">檔案中現在的內容將會遺失。</string>
+	<string name="git_overwrite_ask">已手動修改</string>
+	<string name="git_overwrite_what">%s 與兩邊的版本都不同。檔案中現在的內容將會遺失。</string>
 	<string name="git_overwrite">覆寫</string>
 	<string name="git_leave_it">保持原樣</string>
 	<string name="git_file_and_folder">%s 在一邊是檔案，在另一邊是資料夾。請重新命名你這邊的，提交後再次提取</string>
@@ -139,37 +138,12 @@
 	<plurals name="git_merged_waiting">
 		<item quantity="other">已合併：%d 個提交待推送</item>
 	</plurals>
-	<string name="git_next_conflict">下一處衝突</string>
-	<string name="git_previous_conflict">上一處衝突</string>
-	<string name="git_conflict_of">衝突 %1$d / %2$d</string>
-	<string name="git_no_conflicts">沒有衝突了</string>
-	<string name="git_mark_left">第 %d 行還留有 Git 的標記</string>
-	<string name="git_go_there">前往該行</string>
-	<string name="git_save_next">儲存，下一個檔案</string>
-	<string name="git_save_commit">儲存，提交…</string>
-	<string name="git_both">兩者</string>
-	<string name="git_combine">組合</string>
-	<string name="git_combined">已組合</string>
-	<string name="git_keep">保留：%s</string>
-	<string name="git_kept">已保留：%s</string>
-	<string name="git_band_drawn">畫面所用</string>
-	<string name="git_band_before">雙方變更之前</string>
-	<string name="git_end_of_conflict">衝突結束</string>
-	<string name="git_rest">檔案其餘部分：%s</string>
-	<string name="git_bring_back">恢復此檔案的衝突</string>
-	<string name="git_all_files_more">所有檔案…</string>
-	<plurals name="git_conflicts">
-		<item quantity="other">%d 處衝突</item>
-	</plurals>
-	<plurals name="git_more_conflicts">
-		<item quantity="other">還有 %d 處衝突</item>
-	</plurals>
-	<string name="git_marks_are_text">這些標記屬於內文</string>
+	<string name="git_to_commit">前往提交</string>
 	<string name="git_community_new">在 GitHub 上新增 Community 項目</string>
 	<string name="git_community_mine">我在 GitHub 上的 Community 項目</string>
 	<string name="git_community_never_pushed">尚未推送任何內容，其他人什麼也看不到。</string>
 	<string name="git_community_not_pushed">還有內容未推送，其他人看到的是舊版本。</string>
-	<string name="git_sign_in_title">登入 %s</string>
+	<string name="git_sign_in_title">登入</string>
 	<string name="git_sign_in_private">%s 是私人儲存庫或不存在。</string>
 	<string name="git_sign_in_make">在 %1$s 上建立權杖，在那裡選取 %2$s，然後貼到此處。</string>
 	<string name="git_sign_in_push">推送需要登入 %s。</string>
@@ -189,8 +163,8 @@
 	<string name="git_password_refused">%s 不接受此密碼或權杖</string>
 	<string name="git_token_expired">%s 不再接受你的權杖。它已過期或被刪除。</string>
 	<string name="git_password_expired">%s 不再接受你的密碼或權杖。它已過期或被刪除。</string>
-	<string name="git_no_push_title">無法推送到 %s</string>
-	<string name="git_no_access_title">無法存取 %s</string>
+	<string name="git_no_push_title">無法推送</string>
+	<string name="git_no_access_title">無法存取</string>
 	<string name="git_token_no_write">你的權杖無權寫入 %s，或未獲授予該儲存庫。</string>
 	<string name="git_token_no_write_github">請在 %s 上將該儲存庫加到權杖，並為「Contents」授予「Read and write」權限。之後無需在此輸入任何內容。</string>
 	<string name="git_token_no_write_how">請在 %s 上將該儲存庫加到權杖並允許寫入。之後無需在此輸入任何內容。</string>
@@ -246,8 +220,8 @@
 	<string name="git_where_title">推送到哪裡？</string>
 	<string name="git_where_how">打開代碼託管網站的頁面，在那裡建立一個不含 README 的空版本庫：</string>
 	<string name="git_where_address">版本庫網址</string>
-	<string name="git_held_title">%s 不是空的</string>
-	<string name="git_held">%1$s 上的這個版本庫裡已有 %2$s。\n\nPull 會先把它取到你的資料夾，然後推送。</string>
+	<string name="git_held_title">版本庫非空</string>
+	<string name="git_held">%1$s 不是空的：%2$s 上的它已有 %3$s。\n\nPull 會先把它取到你的資料夾，然後推送。</string>
 	<plurals name="git_held_more">
 		<item quantity="other">%1$s 等另外 %2$d 項</item>
 	</plurals>
@@ -260,11 +234,11 @@
 	<string name="git_password_of">%s，密碼或權杖</string>
 	<string name="git_sign_out">登出</string>
 	<string name="git_forget">忘記</string>
-	<string name="git_sign_out_title">要登出 %s 嗎？</string>
+	<string name="git_sign_out_title">登出？</string>
 	<string name="git_sign_out_token">權杖將從本裝置刪除。在 %s 上它仍然有效，直到你也在那裡刪除它。\n\n你的儲存庫仍保留在這裡。</string>
 	<string name="git_sign_out_password">密碼或權杖將從本裝置刪除。在 %s 上它仍然有效，直到你在那裡變更或刪除它。\n\n你的儲存庫仍保留在這裡。</string>
-	<string name="git_delete_key_title">要刪除 %s 的金鑰嗎？</string>
-	<string name="git_delete_key_message">在 %s 上它仍然保留，直到你在那裡移除。之後拉取和推送需要新金鑰。\n\n你的儲存庫仍保留在這裡。</string>
+	<string name="git_delete_key_title">刪除金鑰？</string>
+	<string name="git_delete_key_message">%1$s 的金鑰將從本裝置刪除。在 %2$s 上它仍然保留，直到你在那裡移除。之後拉取和推送需要新金鑰。\n\n你的儲存庫仍保留在這裡。</string>
 	<string name="git_sign_ins_none">尚未儲存任何內容。</string>
 	<string name="git_branches">分支</string>
 	<string name="git_branch_new_more">新增分支…</string>
@@ -281,17 +255,29 @@
 	</plurals>
 	<string name="git_not_changed">未切換分支：%s</string>
 	<string name="git_something_runs">正在進行 pull 或推送</string>
-	<string name="git_no_change_to">未切換到 %s</string>
+	<string name="git_no_change_to">未切換分支</string>
 	<string name="git_branch_would_lose">目前取出的提交不在任何分支上，會被丟下。請先新增分支。</string>
-	<string name="git_branch_unsaved">%s 有無法儲存的文字，而且那邊內容不同。</string>
-	<string name="git_branch_in_way">切換會覆寫你對 %s 的變更。\n\n請先提交或捨棄它。</string>
-	<string name="git_no_change_merge">未切換分支：有未完成的合併</string>
+	<string name="git_branch_unsaved">%1$s 有無法儲存的文字，而且在 %2$s 上內容不同。</string>
+	<string name="git_branch_in_way">切換到 %1$s 會覆寫你對 %2$s 的變更。\n\n請先提交或捨棄它。</string>
 	<string name="git_commit_change">提交並切換</string>
 	<string name="git_not_on">%2$s 上沒有 %1$s</string>
 	<string name="git_change_to">切換到 %s</string>
 	<string name="git_not_on_host">%1$s 還不在 %2$s 上</string>
 	<string name="git_branch_spoken">分支 %1$s，%2$s</string>
 	<string name="git_show_branches">顯示分支</string>
-	<string name="git_branch_move">切換會覆寫 %s。\n\n請先移動或重新命名它。</string>
+	<string name="git_branch_move">切換到 %1$s 會覆寫 %2$s。\n\n請先移動或重新命名它。</string>
 	<string name="git_switch_cut">切換到 %2$s 時中斷了。請移動或重新命名 %1$s，然後提交。</string>
+	<string name="git_merge_into">合併到 %1$s</string>
+	<string name="git_branch_delete">刪除</string>
+	<string name="git_branch_delete_title">刪除分支？</string>
+	<plurals name="git_only_this_branch">
+		<item quantity="other">有 %1$d 個提交只在 %2$s 上，會隨分支一起遺失。</item>
+	</plurals>
+	<string name="git_branch_deleted">已刪除 %1$s</string>
+	<string name="git_merged_into">已將 %1$s 合併到 %2$s</string>
+	<string name="git_no_merge_of">未合併</string>
+	<string name="git_merge_in_way">合併 %1$s 會覆寫你對 %2$s 的變更。\n\n請先提交或捨棄。</string>
+	<string name="git_merge_move">合併 %1$s 會覆寫 %2$s。\n\n請先移動或重新命名它。</string>
+	<string name="git_branch_options">%1$s 的選項</string>
+	<string name="git_not_deleted">未刪除：%1$s</string>
 </resources>

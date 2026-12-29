@@ -110,6 +110,7 @@ final class TestServer implements AutoCloseable {
 	}
 
 	private final ServerSocket socket;
+	private final Thread acceptor;
 	private final ExecutorService pool = Executors.newCachedThreadPool();
 	private final Map<String, Answer> answers = new HashMap<>();
 	private final List<Seen> seen = Collections.synchronizedList(new ArrayList<>());
@@ -119,7 +120,7 @@ final class TestServer implements AutoCloseable {
 
 	TestServer() throws IOException {
 		socket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
-		pool.execute(() -> {
+		acceptor = new Thread(() -> {
 			while (!socket.isClosed()) {
 				try {
 					Socket client = socket.accept();
@@ -129,6 +130,7 @@ final class TestServer implements AutoCloseable {
 				}
 			}
 		});
+		acceptor.start();
 	}
 
 	private void serve(Socket client) {
@@ -244,12 +246,20 @@ final class TestServer implements AutoCloseable {
 		};
 	}
 
+	// Returns once the port refuses. Closing alone does not: while a thread
+	// still sits in accept(), Linux may hand it one more connection, which
+	// nobody then serves or closes, so whoever made it waits out its limit.
 	@Override
 	public void close() {
 		try {
 			socket.close();
 		} catch (IOException e) {
 			// Closing is all there is to do.
+		}
+		try {
+			acceptor.join();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
 		}
 		pool.shutdownNow();
 	}

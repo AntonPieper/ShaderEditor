@@ -2,9 +2,12 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.drawable.Drawable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.RelativeSizeSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,15 +18,19 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.view.ViewCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
@@ -49,19 +56,23 @@ public final class LibrarySheet {
 	}
 
 	// remove: asked for where the project has the library already.
-	// from: where it is from; target: the file the lines go into. The
-	// sheet gives its content a parent only once it is set.
+	// from: where it is from; target: the file the lines go into; included:
+	// the files of look that target reads already, which get a tick in
+	// place of a box; typing: the caret's line holds an unfinished include,
+	// which adding takes away. The sheet gives its content a parent only
+	// once it is set.
 	@SuppressLint("InflateParams")
 	@NonNull
 	public static BottomSheetDialog show(@NonNull Context context,
 			@NonNull String name, @NonNull String from,
 			@NonNull String target, @NonNull LibraryAdding.Look look,
+			@NonNull Set<String> included, boolean typing,
 			@NonNull Chosen chosen, @NonNull Runnable remove) {
 		View view = LayoutInflater.from(context).inflate(
 				R.layout.sheet_library, null);
 		((TextView) view.findViewById(R.id.library_name)).setText(name);
 		((TextView) view.findViewById(R.id.library_from)).setText(from);
-		set(view.findViewById(R.id.library_comment), look.comment());
+		comment(view.findViewById(R.id.library_comment), look.comment());
 		LibraryAdding.Home home = look.home();
 		moves(view, home, target);
 		if (home != null) {
@@ -89,13 +100,13 @@ public final class LibrarySheet {
 		}
 		// A taken name says why nothing can be added.
 		set(view.findViewById(R.id.library_needed), look.taken() != null
-				? look.taken()
+				? SaidWords.of(context, look.taken())
 				: notes.isEmpty() ? null : String.join("\n", notes));
 		LinearLayout files = view.findViewById(R.id.library_files);
 		View add = view.findViewById(R.id.library_add);
 		List<MaterialCheckBox> boxes = new ArrayList<>();
-		for (LibraryAdding.Include include : look.files()) {
-			MaterialCheckBox box = new MaterialCheckBox(context);
+		for (int i = 0; i < look.files().size(); ++i) {
+			LibraryAdding.Include include = look.files().get(i);
 			StringBuilder functions = new StringBuilder();
 			for (String function : include.functions()) {
 				functions.append(functions.length() > 0 ? " " : "\n")
@@ -105,22 +116,37 @@ public final class LibrarySheet {
 				functions.append("\nuniform sampler2D ")
 						.append(InsertTexture.name("", include.file()));
 			}
+			if (included.contains(include.file())) {
+				files.addView(ticked(context, include.file() + functions),
+						LinearLayout.LayoutParams.MATCH_PARENT,
+						LinearLayout.LayoutParams.WRAP_CONTENT);
+				continue;
+			}
+			MaterialCheckBox box = new MaterialCheckBox(context);
 			box.setText(include.file() + functions);
+			box.setTag(include.file());
 			box.setChecked(include.file().equals(look.entry()));
-			box.setOnCheckedChangeListener((button, checked) -> {
-				boolean any = false;
-				for (MaterialCheckBox one : boxes) {
-					any |= one.isChecked();
-				}
-				add.setEnabled(any && look.taken() == null);
-			});
+			box.setOnCheckedChangeListener((button, checked) -> add.setEnabled(
+					anyChecked(boxes) && look.taken() == null));
 			boxes.add(box);
 			// Its tick comes back with the sheet after a turn.
-			box.setId(boxes.size());
+			box.setId(i + 1);
 			files.addView(box, LinearLayout.LayoutParams.MATCH_PARENT,
 					LinearLayout.LayoutParams.WRAP_CONTENT);
 		}
-		add.setEnabled(look.taken() == null);
+		add.setEnabled(look.taken() == null &&
+				(boxes.isEmpty() || anyChecked(boxes)));
+		if (look.there() != null && look.needed().isEmpty()) {
+			// Nothing to add: the file has all, and no line waits to be
+			// taken away.
+			if (boxes.isEmpty() && !typing) {
+				add.setVisibility(View.GONE);
+				((TextView) view.findViewById(R.id.library_cancel)).setText(
+						R.string.look_close);
+			} else {
+				((TextView) add).setText(R.string.library_include);
+			}
+		}
 		BottomSheetDialog dialog = dialog(context, view, name);
 		add.setOnClickListener(v -> {
 			// A second tap comes after the sheet was answered.
@@ -128,9 +154,16 @@ public final class LibrarySheet {
 				return;
 			}
 			List<String> checked = new ArrayList<>();
-			for (int i = 0; i < boxes.size(); ++i) {
-				if (boxes.get(i).isChecked()) {
-					checked.add(look.files().get(i).file());
+			for (MaterialCheckBox box : boxes) {
+				if (box.isChecked()) {
+					checked.add((String) box.getTag());
+				}
+			}
+			// The file has them all: named, so that what is left of the
+			// include typed goes, and what they need comes.
+			if (boxes.isEmpty()) {
+				for (LibraryAdding.Include include : look.files()) {
+					checked.add(include.file());
 				}
 			}
 			dialog.dismiss();
@@ -147,6 +180,64 @@ public final class LibrarySheet {
 		});
 		dialog.show();
 		return dialog;
+	}
+
+	private static boolean anyChecked(@NonNull List<MaterialCheckBox> boxes) {
+		for (MaterialCheckBox box : boxes) {
+			if (box.isChecked()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The row of a file that is included already: a tick where the box is,
+	// its words where those of a box are.
+	@NonNull
+	private static TextView ticked(@NonNull Context context,
+			@NonNull String text) {
+		MaterialCheckBox box = new MaterialCheckBox(context);
+		Drawable tick = AppCompatResources.getDrawable(context,
+				R.drawable.ic_check).mutate();
+		DrawableCompat.setTint(tick, MaterialColors.getColor(box,
+				androidx.appcompat.R.attr.colorPrimary));
+		int in = (int) (4 * context.getResources().getDisplayMetrics().density);
+		TextView row = new TextView(context);
+		row.setText(text);
+		// TalkBack hears no tick.
+		row.setContentDescription(text + "\n" +
+				context.getString(R.string.library_file_included));
+		row.setTextSize(TypedValue.COMPLEX_UNIT_PX, box.getTextSize());
+		row.setTextColor(box.getTextColors());
+		row.setTypeface(box.getTypeface());
+		row.setLetterSpacing(box.getLetterSpacing());
+		row.setMinimumHeight(box.getMinimumHeight());
+		row.setMinHeight(box.getMinHeight());
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setCompoundDrawablesRelativeWithIntrinsicBounds(tick, null, null,
+				null);
+		row.setCompoundDrawablePadding(Math.max(0,
+				box.getCompoundPaddingStart() - in - tick.getIntrinsicWidth()));
+		row.setPaddingRelative(in, box.getPaddingTop(), 0,
+				box.getPaddingBottom());
+		return row;
+	}
+
+	/** Puts demo into the sheet of show(), under who it is from. */
+	public static void demo(@NonNull BottomSheetDialog dialog,
+			@NonNull View demo) {
+		LinearLayout content = dialog.findViewById(R.id.library_content);
+		int at = content.indexOfChild(content.findViewById(
+				R.id.library_from)) + 1;
+		LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+				LinearLayout.LayoutParams.MATCH_PARENT,
+				LinearLayout.LayoutParams.WRAP_CONTENT);
+		params.topMargin = content.getResources().getDimensionPixelSize(
+				R.dimen.se_margin_screen);
+		params.setMarginStart(content.getResources().getDimensionPixelSize(
+				R.dimen.se_margin_sheet));
+		params.setMarginEnd(params.getMarginStart());
+		content.addView(demo, at, params);
 	}
 
 	/**
@@ -293,6 +384,43 @@ public final class LibrarySheet {
 		text.setSpan(new RelativeSizeSpan(.85f), from, text.length(),
 				Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		return text;
+	}
+
+	// The words of comment, and between them its code, each in a box as a
+	// README's is; comment as IncludedNames.commentWithCode says it.
+	private static void comment(@NonNull LinearLayout into,
+			@Nullable String comment) {
+		into.setVisibility(comment != null ? View.VISIBLE : View.GONE);
+		if (comment == null) {
+			return;
+		}
+		StringBuilder part = new StringBuilder();
+		boolean code = false;
+		for (String line : (comment + "\n```").split("\n")) {
+			if (!line.equals("```")) {
+				part.append(part.length() > 0 ? "\n" : "").append(line);
+				continue;
+			}
+			if (part.length() > 0) {
+				TextView view = new TextView(into.getContext());
+				if (code) {
+					MarkdownView.showCode(view, part.toString());
+				} else {
+					view.setTextAppearance(com.google.android.material.R.style
+							.TextAppearance_Material3_BodyLarge);
+					// Words show no code in other letters, so no marks of it.
+					view.setText(part.toString().replace("`", ""));
+				}
+				LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(
+						LinearLayout.LayoutParams.MATCH_PARENT,
+						LinearLayout.LayoutParams.WRAP_CONTENT);
+				at.topMargin = into.getChildCount() > 0 ? Math.round(8 * into
+						.getResources().getDisplayMetrics().density) : 0;
+				into.addView(view, at);
+				part.setLength(0);
+			}
+			code = !code;
+		}
 	}
 
 	private static void set(@NonNull View view, CharSequence text) {

@@ -85,8 +85,8 @@ final class WholeFileFixes implements CodeView.RowFix {
 		Document document = host.document();
 		FileLinks links = host.links();
 		ProjectPath common = links != null ? ProjectPath.resolve(
-				links.file(), ShaderToyProject.COMMON).value() : null;
-		if (common == null || common.equals(links.file())) {
+				links.place(), ShaderToyProject.COMMON).value() : null;
+		if (common == null || common.equals(links.place())) {
 			write(document, messages, null);
 			return;
 		}

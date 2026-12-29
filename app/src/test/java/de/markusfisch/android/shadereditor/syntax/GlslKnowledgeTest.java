@@ -15,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * {@link GlslKnowledge} tells what the syntax tree reads: the outline,
@@ -27,14 +28,18 @@ public class GlslKnowledgeTest {
 	private static final Pattern CONSTANT = Pattern.compile(
 			"^const\\s+\\w+\\s+(\\w+)", Pattern.MULTILINE);
 	private static final Pattern FUNCTION = Pattern.compile(
-			"^\\w+\\s+(\\w+)\\s*\\(", Pattern.MULTILINE);
+			"^(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+(\\w+)\\s*\\(",
+			Pattern.MULTILINE);
 
 	@Test
 	public void bundledShaders() throws IOException {
 		for (Map.Entry<String, String> shader :
 				BundledShaders.read().entrySet()) {
 			String text = shader.getValue();
-			List<String> outline = outline(text);
+			// A library's file may have its code for 3.00 alone.
+			Knowledge known = GlslKnowledge.of(ShaderTree.readIn(text,
+					shader.getKey().endsWith(".glsl") ? 300 : 100), text);
+			List<String> outline = outline(known.symbols());
 			int found = 0;
 			for (Matcher m = UNIFORM.matcher(text); m.find(); ++found) {
 				assertTrue(shader.getKey() + ": " + m.group(1),
@@ -49,7 +54,7 @@ public class GlslKnowledgeTest {
 						outline.contains("FUNCTION " + m.group(1)));
 			}
 			assertTrue(shader.getKey(), found > 0);
-			assertRanges(text, GlslKnowledge.of(text));
+			assertRanges(text, known);
 		}
 	}
 

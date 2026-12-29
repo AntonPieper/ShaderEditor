@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import android.content.Context;
+import android.media.AudioManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -43,6 +44,21 @@ public interface EngineHost {
 	// False on a host that has no such source, as a web page.
 	default boolean hasPlayback() {
 		return true;
+	}
+
+	// Whether the media volume is 0, where playback() gives silence.
+	default boolean isMediaSilent() {
+		var audio = (AudioManager) context().getSystemService(
+				Context.AUDIO_SERVICE);
+		return audio != null &&
+				audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0;
+	}
+
+	// Whether an app plays music, heard or not.
+	default boolean isMusicActive() {
+		var audio = (AudioManager) context().getSystemService(
+				Context.AUDIO_SERVICE);
+		return audio != null && audio.isMusicActive();
 	}
 
 	// As onPermissionNeeded for RECORD_AUDIO, which Android asks for to
@@ -92,6 +108,26 @@ public interface EngineHost {
 	// How the screen is turned, a Surface.ROTATION_*.
 	default int screenTurn() {
 		return 0;
+	}
+
+	// What lies over the picture, in pixels of its surface from the left,
+	// bottom, right and top edge; all 0 where a host tells nothing.
+	@NonNull
+	default int[] covered() {
+		return new int[4];
+	}
+
+	// Calls changed on the main thread when covered() is other than it was,
+	// until what returns runs. Any thread.
+	@NonNull
+	default Runnable watchCovered(@NonNull Runnable changed) {
+		return () -> {
+		};
+	}
+
+	// Whether the lock screen shows; false where a host has none.
+	default boolean isLocked() {
+		return false;
 	}
 
 	// Whether the picture is drawn as a live wallpaper.

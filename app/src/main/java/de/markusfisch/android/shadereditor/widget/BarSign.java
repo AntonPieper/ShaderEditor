@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
@@ -36,10 +38,14 @@ import de.markusfisch.android.shadereditor.R;
 public class BarSign extends LinearLayout {
 	private final GradientDrawable tile = new GradientDrawable();
 	private final ImageView sign;
+	private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final int lit;
 	private final int onLit;
 	private final int onBar;
 	private float part = -1;
+	@Nullable
+	private TextView word;
+	private boolean marked;
 
 	public BarSign(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
@@ -51,6 +57,7 @@ public class BarSign extends LinearLayout {
 		onLit = color(com.google.android.material.R.attr
 				.colorOnPrimaryContainer);
 		onBar = color(com.google.android.material.R.attr.colorOnSurface);
+		dot.setColor(color(androidx.appcompat.R.attr.colorPrimary));
 		setBackgroundResource(R.drawable.ripple_button_wide);
 		TypedArray set = context.obtainStyledAttributes(attrs,
 				R.styleable.BarSign);
@@ -77,6 +84,26 @@ public class BarSign extends LinearLayout {
 		setLit(0);
 	}
 
+	/** Take whether a dot says that something is changed there, and said. */
+	public void setMarked(boolean marked, @NonNull CharSequence said) {
+		setContentDescription(said);
+		if (marked != this.marked) {
+			this.marked = marked;
+			invalidate();
+		}
+	}
+
+	@Override
+	protected void dispatchDraw(@NonNull Canvas canvas) {
+		super.dispatchDraw(canvas);
+		float dp = getResources().getDisplayMetrics().density;
+		if (marked) {
+			// Clear of the sign, or the two run into each other.
+			canvas.drawCircle(sign.getLeft() + sign.getWidth() / 2f + 15 * dp,
+					sign.getTop() + 5 * dp, 4 * dp, dot);
+		}
+	}
+
 	/** Take another sign for the same place. */
 	void setSign(@DrawableRes int picture) {
 		sign.setImageResource(picture);
@@ -84,10 +111,9 @@ public class BarSign extends LinearLayout {
 
 	private void addWord(@NonNull Context context,
 			@NonNull CharSequence text, float dp) {
-		TextView word = new TextView(context);
+		word = new TextView(context);
 		word.setText(text);
-		word.setTextSize(TypedValue.COMPLEX_UNIT_PX,
-				wordSize(getResources()));
+		setWordGrows(true);
 		word.setTextColor(color(com.google.android.material.R.attr
 				.colorOnSurfaceVariant));
 		word.setMaxLines(1);
@@ -96,6 +122,24 @@ public class BarSign extends LinearLayout {
 				LayoutParams.WRAP_CONTENT);
 		under.topMargin = Math.round(3 * dp);
 		addView(word, under);
+	}
+
+	/**
+	 * Take whether the word grows with the font, or the name needs that;
+	 * returns whether that changed its size.
+	 */
+	public boolean setWordGrows(boolean grows) {
+		if (word == null) {
+			return false;
+		}
+		float size = grows ? wordSize(getResources())
+				: Math.min(wordSize(getResources()),
+						11 * getResources().getDisplayMetrics().density);
+		if (word.getTextSize() == size) {
+			return false;
+		}
+		word.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+		return true;
 	}
 
 	/**

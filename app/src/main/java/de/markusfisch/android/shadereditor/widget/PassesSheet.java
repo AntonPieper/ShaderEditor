@@ -23,6 +23,7 @@ import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.animation.Interpolator;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -87,6 +88,7 @@ import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
 /**
@@ -217,6 +219,13 @@ public final class PassesSheet {
 		 */
 		@NonNull
 		List<OpenProject.Used> reads();
+
+		/**
+		 * What the drawer calls file, a main shader as its folder is, or
+		 * null while no project is open.
+		 */
+		@Nullable
+		String called(@NonNull ProjectPath file);
 
 		/** Show the picture at file of what runs in its sheet. */
 		void showImage(@NonNull ProjectPath file);
@@ -497,6 +506,10 @@ public final class PassesSheet {
 	private final Host files;
 	private final PassFactLine.Words words;
 	private final Handler handler = new Handler(Looper.getMainLooper());
+	private final ViewTreeObserver.OnGlobalFocusChangeListener onFocus =
+			(before, now) -> showFocused(now);
+	private final ViewTreeObserver.OnPreDrawListener onPreDraw =
+			this::freeVertexView;
 	private final View sheet;
 	// A bottom sheet, or in landscape a side sheet under the toolbar.
 	@Nullable
@@ -679,6 +692,10 @@ public final class PassesSheet {
 			behavior.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback() {
 				@Override
 				public void onStateChanged(@NonNull View bottomSheet, int newState) {
+					ShaderView picture = activity.findViewById(R.id.preview);
+					picture.holdCover(
+							newState == BottomSheetBehavior.STATE_DRAGGING ||
+									newState == BottomSheetBehavior.STATE_SETTLING);
 					// Dragged away.
 					if (newState == BottomSheetBehavior.STATE_HIDDEN && state.open) {
 						close();
@@ -756,6 +773,9 @@ public final class PassesSheet {
 		qualities = sheet.findViewById(R.id.passes_qualities);
 		qualities.setOnStep(this::chooseStep, this::typeQuality);
 		outputs = sheet.findViewById(R.id.passes_outputs);
+		if (side != null) {
+			outputs.keepSwipes();
+		}
 		outputs.setOnOutput((file, location) -> {
 			show(file, location, false);
 			fromStrip = true;
@@ -810,7 +830,7 @@ public final class PassesSheet {
 					oldLeft, oldTop, oldRight, oldBottom) -> placeLow());
 			// The keys may go on to what lies below the screen's edge.
 			sheet.getViewTreeObserver().addOnGlobalFocusChangeListener(
-					(before, now) -> showFocused(now));
+					onFocus);
 		}
 		addInput = sheet.findViewById(R.id.passes_add_input);
 		addPass = sheet.findViewById(R.id.passes_add_pass);
@@ -907,13 +927,15 @@ public final class PassesSheet {
 		parent.addView(over, 0, new CoordinatorLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT,
 				ViewGroup.LayoutParams.MATCH_PARENT));
-		over.getViewTreeObserver().addOnPreDrawListener(() -> {
-			if (over.getVisibility() == View.VISIBLE) {
-				over.setFree(freeOf(over));
-			}
-			return true;
-		});
+		over.getViewTreeObserver().addOnPreDrawListener(onPreDraw);
 		return over;
+	}
+
+	private boolean freeVertexView() {
+		if (vertexView.getVisibility() == View.VISIBLE) {
+			vertexView.setFree(freeOf(vertexView));
+		}
+		return true;
 	}
 
 	// Where of over neither the sheet nor what stands over the code lies.
@@ -1153,6 +1175,9 @@ public final class PassesSheet {
 		view.setPassesListener(null);
 		handler.removeCallbacksAndMessages(null);
 		view.setChipOpener(null);
+		// The window keeps its observer for a screen made again.
+		sheet.getViewTreeObserver().removeOnGlobalFocusChangeListener(onFocus);
+		vertexView.getViewTreeObserver().removeOnPreDrawListener(onPreDraw);
 	}
 
 	private int openState() {
@@ -1730,7 +1755,7 @@ public final class PassesSheet {
 				state.location != was.location ||
 				state.passes != was.passes) {
 			ui.setShown(shownOutput());
-			outputs.setPasses(state.passes);
+			outputs.setPasses(state.passes, files);
 			outputs.choose(state.shown, state.location);
 		}
 		renderVertex();
@@ -2655,6 +2680,7 @@ public final class PassesSheet {
 		menu.setOnMenuItemClickListener(item -> {
 			int chosen = item.getItemId();
 			if (chosen == scales.size()) {
+				MenuFocus.keep();
 				typeSize(line);
 			} else if (chosen != was) {
 				resize(row.file(),
@@ -2662,6 +2688,8 @@ public final class PassesSheet {
 			}
 			return true;
 		});
+		Runnable back = MenuFocus.opened(anchor);
+		menu.setOnDismissListener(closed -> back.run());
 		menu.show();
 	}
 

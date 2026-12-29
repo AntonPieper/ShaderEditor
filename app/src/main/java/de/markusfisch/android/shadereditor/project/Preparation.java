@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -291,17 +292,31 @@ public record Preparation(
 				line);
 	}
 
-	// For a folder in which nothing runs; none when valid or absent.
-	public static List<ProjectDiagnostic> checkManifest(ProjectFiles files) {
+	// For a folder in which nothing runs: of its manifest and of those among
+	// open, the files in the editor; none when valid or absent.
+	public static List<ProjectDiagnostic> checkManifests(ProjectFiles files,
+			Collection<ProjectPath> open) {
 		ProjectParseResult<ProjectManifest> manifest = Room.orElse(
 				() -> readManifest(files), ProjectParseResult.error(
 						CapturedFiles.said(ProjectManifest.FILE,
 								new ProjectFiles.Failed(
 										ProjectFiles.NO_MEMORY)),
 						ProjectManifest.FILE, 0));
-		return manifest != null && !manifest.isSuccess()
-				? List.of(manifest.diagnostic())
-				: List.of();
+		List<ProjectDiagnostic> found = new ArrayList<>();
+		if (manifest != null && !manifest.isSuccess()) {
+			found.add(manifest.diagnostic());
+		}
+		for (ProjectPath path : open) {
+			if (!path.equals(ProjectManifest.FILE) &&
+					path.equals(ProjectManifest.beside(path))) {
+				ProjectDiagnostic problem = Room.orElse(() -> problem(path,
+						readManifest(files, path)), null);
+				if (problem != null) {
+					found.add(problem);
+				}
+			}
+		}
+		return found;
 	}
 
 	// Of the manifest of entry's project, which below the top, as in the
@@ -314,9 +329,13 @@ public record Preparation(
 		ProjectPath path = marker != null
 				? ProjectManifest.beside(marker)
 				: ProjectManifest.FILE;
-		ProjectParseResult<ProjectManifest> own =
-				path.equals(ProjectManifest.FILE)
-						? top : readManifest(files, path);
+		return problem(path, path.equals(ProjectManifest.FILE)
+				? top : readManifest(files, path));
+	}
+
+	// What is wrong with own, the manifest at path, or null.
+	private static ProjectDiagnostic problem(ProjectPath path,
+			ProjectParseResult<ProjectManifest> own) {
 		// The top's manifest that is not valid stops the build, and is told
 		// there; one below only goes unread, which is told as a warning.
 		ProjectDiagnostic problem = own == null ? null
@@ -415,7 +434,7 @@ public record Preparation(
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
 						reset, graph.controls, orientation(graph.entry),
-						sound, graph.ask != null ? index.get(graph.ask) : -1);
+						sound);
 	}
 
 	private static RenderPlan.Target target(PassGraph.Node node) {

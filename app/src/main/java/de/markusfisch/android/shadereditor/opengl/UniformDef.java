@@ -6,7 +6,7 @@ import androidx.annotation.StringRes;
 
 import de.markusfisch.android.shadereditor.project.Word;
 
-public final class UniformDef {
+public class UniformDef {
 	interface Writer {
 		void write(@NonNull FrameInputs in, @NonNull UniformOutput out);
 	}
@@ -78,6 +78,30 @@ public final class UniformDef {
 				(Body) (in, s, out) -> writer.write(
 						source != null ? source.cast(s) : null, in, out))
 				.on(change);
+	}
+
+	// How a name of the engine's that the program declares otherwise is to be
+	// declared: it fits nothing, so it is warned about and reads zero.
+	static UniformDef unmet(@NonNull String name, @NonNull GlslType type,
+			int arrayLength) {
+		return new UniformDef(name, type, arrayLength, 0, null, (Body) null) {
+			@Nullable
+			@Override
+			UniformDef fitting(@NonNull GlUniform uniform) {
+				return null;
+			}
+		};
+	}
+
+	// A builtin of a source whose value depends on the pass that reads it.
+	static <S extends UniformSource> UniformDef scaled(
+			@NonNull String name,
+			@NonNull GlslType type,
+			@StringRes int description,
+			@NonNull UniformSource.Key<S> source,
+			@NonNull AskedWriter<? super S> writer) {
+		return new UniformDef(name, type, 0, description, source,
+				(Body) (in, s, out) -> writer.write(source.cast(s), in, out));
 	}
 
 	interface AskedWriter<S extends UniformSource> {

@@ -19,7 +19,7 @@ import de.markusfisch.android.shadereditor.syntax.ShaderStage;
  */
 public final class HostCompletion {
 	public enum Kind {
-		INPUT, INCLUDE, INITIAL, SOUND, ASK, LOOP, SIZE, WHERE;
+		INPUT, INCLUDE, INITIAL, SOUND, LOOP, SIZE, WHERE;
 
 		// Whether what it names is a picture, or draws one.
 		public boolean isPicture() {
@@ -41,10 +41,6 @@ public final class HostCompletion {
 			return List.of();
 		}
 
-		// The types of the sensors this device has, for se input.
-		default List<String> sensors() {
-			return List.of();
-		}
 
 		// Why the root is no project folder, or null.
 		default String noProject() {
@@ -111,7 +107,7 @@ public final class HostCompletion {
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "pass",
-			"output", "loop", "control", "draw", "sound", "ask");
+			"output", "loop", "control", "draw", "sound");
 	// What a pass reads of itself, in most of them.
 	private static final String BEFORE = HostDirective.SELF +
 			" frame=previous";
@@ -151,7 +147,6 @@ public final class HostCompletion {
 				commands.remove("output");
 				commands.remove("loop");
 				commands.remove("sound");
-				commands.remove("ask");
 			}
 			if (stage != ShaderStage.VERTEX) {
 				commands.remove("draw");
@@ -587,7 +582,7 @@ public final class HostCompletion {
 					? -1
 					: name.toLowerCase(Locale.ROOT).endsWith(
 					ShaderLanguage.INCLUDE) ? 0 : 1;
-		} else if (picture && (kind == Kind.SOUND || kind == Kind.ASK ||
+		} else if (picture && (kind == Kind.SOUND ||
 				kind == Kind.LOOP ||
 				kind == Kind.SIZE || kind == Kind.WHERE)) {
 			return -1;
@@ -599,7 +594,7 @@ public final class HostCompletion {
 
 	private static Offer options(String line, int column, Token at,
 			Tokens tokens, Listing listing) {
-		if (tokens.command.equals("sound") || tokens.command.equals("ask")) {
+		if (tokens.command.equals("sound")) {
 			return new Offer(List.of(), 0);
 		}
 		if (tokens.command.equals("loop")) {
@@ -613,9 +608,8 @@ public final class HostCompletion {
 		}
 		boolean input = tokens.command.equals("input");
 		List<String> keys = new ArrayList<>();
-		if (input && at.index > 2 && tokens.asks()) {
-			if (tokens.reads(HostDirective.Ask.TOUCHES) &&
-					!tokens.has("axes")) {
+		if (input && at.index > 2 && tokens.reads(ListWords.TOUCHES)) {
+			if (!tokens.has("axes")) {
 				keys.add("axes=");
 			}
 			return words(keys, at, line, column,
@@ -637,8 +631,7 @@ public final class HostCompletion {
 		if (input && at.index == 2 && tokens.source == null) {
 			keys.addAll(0, HostDirective.WORDS);
 			keys.add(0, BEFORE);
-			keys.add(HostDirective.Ask.TOUCHES);
-			keys.addAll(listing.sensors());
+			keys.add(ListWords.TOUCHES);
 		}
 		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
 	}
@@ -717,7 +710,7 @@ public final class HostCompletion {
 			case "steps" -> List.of("32", "16", "8", "4", "2");
 			case "levels" -> List.of("10", "8", "6", "4", "2");
 			case "order" -> names(HostDirective.Order.values());
-			case "keep" -> List.of("yes");
+			case "keep" -> List.of("yes", "shared");
 			// A pen's, and the touch's own.
 			case "axes" -> List.of("pressure,tilt", "x,y");
 			case "output" -> outputsOf(line, tokens, file, listing);
@@ -727,7 +720,7 @@ public final class HostCompletion {
 					drawn.toArray(new HostDirective.Format[0]));
 			default -> null;
 		};
-		boolean known = key.equals("axes") && tokens.asks() || (switch (tokens.command) {
+		boolean known = key.equals("axes") && tokens.reads(ListWords.TOUCHES) || (switch (tokens.command) {
 			case "input" -> HostDirective.INPUT_KEYS;
 			case "control" -> HostDirective.CONTROL_KEYS;
 			case "draw" -> HostDirective.DRAW_KEYS;
@@ -903,9 +896,6 @@ public final class HostCompletion {
 			} else if (index == 2 && quote == start &&
 					"sound".equals(word(1))) {
 				path = new Path(Kind.SOUND, quote + 1, end, close >= 0);
-			} else if (index == 2 && quote == start &&
-					"ask".equals(word(1))) {
-				path = new Path(Kind.ASK, quote + 1, end, close >= 0);
 			} else if (index > 2 && quote == start &&
 					"loop".equals(word(1))) {
 				path = new Path(Kind.LOOP, quote + 1, end, close >= 0);
@@ -931,13 +921,6 @@ public final class HostCompletion {
 		// Whether input reads this word, not a file.
 		private boolean reads(String word) {
 			return words.size() > 2 && word(2).equals(word);
-		}
-
-		// Whether input asks for the touches or a sensor.
-		private boolean asks() {
-			return words.size() > 2 && (word(2).equals(
-					HostDirective.Ask.TOUCHES) ||
-					word(2).indexOf('.') > 0 && !word(2).startsWith("\""));
 		}
 
 		// A word other than the caret's.

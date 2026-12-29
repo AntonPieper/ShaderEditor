@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -34,8 +35,10 @@ import de.markusfisch.android.shadereditor.widget.ButtonRow;
 /**
  * The saved states of a shader in a sheet, by their pictures: a tap opens
  * one, and holding one offers what can be done with it. Above them can
- * stand what is done with the one that runs. Pictures are read as their
- * tiles come into view, so that hundreds open as fast as three.
+ * stand what is done with the one that runs; that and the title scroll away
+ * with the tiles, as with large text they would leave them no room. Pictures
+ * are read as their tiles come into view, so that hundreds open as fast as
+ * three.
  */
 final class StatesSheet {
 	/** when is null where it is not known; picture is read off the main
@@ -78,22 +81,6 @@ final class StatesSheet {
 			@NonNull List<Tile> tiles) {
 		var dialog = new BottomSheetDialog(context);
 		dialog.setContentView(R.layout.sheet_states);
-		((TextView) dialog.findViewById(R.id.states_title)).setText(title);
-		ViewGroup row = dialog.findViewById(R.id.states_buttons);
-		// ButtonRow stacks them where their words do not fit side by side.
-		((ButtonRow) row).setGravity(Gravity.CENTER);
-		row.setVisibility(buttons.isEmpty() ? View.GONE : View.VISIBLE);
-		for (Act act : buttons) {
-			var button = (MaterialButton) LayoutInflater.from(row.getContext())
-					.inflate(R.layout.sheet_states_button, row, false);
-			button.setText(act.title());
-			button.setIconResource(act.icon());
-			button.setOnClickListener(v -> {
-				dialog.dismiss();
-				act.run().run();
-			});
-			row.addView(button);
-		}
 		RecyclerView list = dialog.findViewById(R.id.states);
 		ExecutorService reader = Executors.newSingleThreadExecutor();
 		var metrics = context.getResources().getDisplayMetrics();
@@ -105,12 +92,20 @@ final class StatesSheet {
 						? dialog.getBehavior().getMaxWidth()
 						: Integer.MAX_VALUE) - 2 * context.getResources()
 				.getDimensionPixelSize(R.dimen.se_margin_sheet);
-		list.setLayoutManager(new GridLayoutManager(context,
-				Math.max(1, (int) (width / cell))));
-		list.setAdapter(adapter(tiles, reader, tile -> {
-			dialog.dismiss();
-			tile.open().run();
-		}, dialog));
+		var grid = new GridLayoutManager(context,
+				Math.max(1, (int) (width / cell)));
+		grid.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+			@Override
+			public int getSpanSize(int at) {
+				return at == 0 ? grid.getSpanCount() : 1;
+			}
+		});
+		list.setLayoutManager(grid);
+		list.setAdapter(new ConcatAdapter(head(dialog, title, buttons),
+				adapter(tiles, reader, tile -> {
+					dialog.dismiss();
+					tile.open().run();
+				}, dialog)));
 		dialog.setOnDismissListener(d -> reader.shutdownNow());
 		// As every sheet of ours: all of it at once, not the part that a low
 		// screen would give it at first.
@@ -118,6 +113,53 @@ final class StatesSheet {
 		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
 		dialog.show();
 		return dialog;
+	}
+
+	// The title and, under it, what is done with the one that runs.
+	@NonNull
+	private static RecyclerView.Adapter<RecyclerView.ViewHolder> head(
+			@NonNull BottomSheetDialog dialog, @NonNull CharSequence title,
+			@NonNull List<Act> buttons) {
+		return new RecyclerView.Adapter<>() {
+			@NonNull
+			@Override
+			public RecyclerView.ViewHolder onCreateViewHolder(
+					@NonNull ViewGroup parent, int type) {
+				View head = LayoutInflater.from(parent.getContext())
+						.inflate(R.layout.sheet_states_head, parent, false);
+				((TextView) head.findViewById(R.id.states_title))
+						.setText(title);
+				ViewGroup row = head.findViewById(R.id.states_buttons);
+				// ButtonRow stacks them where their words do not fit side by
+				// side.
+				((ButtonRow) row).setGravity(Gravity.CENTER);
+				row.setVisibility(buttons.isEmpty() ? View.GONE : View.VISIBLE);
+				for (Act act : buttons) {
+					var button = (MaterialButton) LayoutInflater
+							.from(row.getContext()).inflate(
+									R.layout.sheet_states_button, row, false);
+					button.setText(act.title());
+					button.setIconResource(act.icon());
+					button.setOnClickListener(v -> {
+						dialog.dismiss();
+						act.run().run();
+					});
+					row.addView(button);
+				}
+				return new RecyclerView.ViewHolder(head) {
+				};
+			}
+
+			@Override
+			public void onBindViewHolder(
+					@NonNull RecyclerView.ViewHolder holder, int at) {
+			}
+
+			@Override
+			public int getItemCount() {
+				return 1;
+			}
+		};
 	}
 
 	// The tiles read their pictures again: one came after the sheet.
@@ -176,7 +218,9 @@ final class StatesSheet {
 				holder.itemView.setSelected(tile.marked());
 				holder.itemView.setOnLongClickListener(tile.held().isEmpty()
 						? null : v -> {
-							ActMenu.show(v, closing(dialog, tile.held()));
+							ActMenu.show(v, closing(dialog, tile.held()),
+									() -> {
+									});
 							return true;
 						});
 				holder.itemView.setLongClickable(!tile.held().isEmpty());

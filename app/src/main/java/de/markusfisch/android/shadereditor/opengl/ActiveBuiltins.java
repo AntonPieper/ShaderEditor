@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
 
 // The builtins the programs of a build read, with the sources they need
@@ -272,8 +273,9 @@ final class ActiveBuiltins {
 
 	// Into a program of no pass, whose uniforms these are. It may read what
 	// the driver dropped from the pass; a source nobody else started is not
-	// started for it.
-	void write(@NonNull FrameInputs inputs, @NonNull GlDevice device,
+	// started for it, and a list no pass reads has no rows: false then, as
+	// what reads them is not what the pass would have.
+	boolean write(@NonNull FrameInputs inputs, @NonNull GlDevice device,
 			@NonNull PlanPass other) {
 		var output = new GlOutput(device, other.program) {
 			// What the pass drew with.
@@ -284,10 +286,13 @@ final class ActiveBuiltins {
 		};
 		output.begin();
 		inputs.write = WRITES.incrementAndGet();
+		boolean whole = hasLists(other);
 		for (var builtin : other.table) {
 			var uniform = other.uniforms.get(builtin.getName());
 			var fitting = uniform != null ? builtin.fitting(uniform) : null;
 			if (fitting == null || fitting.isDeclarationOnly()) {
+				// A camera's count the pass itself does not read.
+				whole &= fitting == null || uniform.isSampler();
 				continue;
 			}
 			var key = fitting.getSource();
@@ -295,8 +300,35 @@ final class ActiveBuiltins {
 			if (key == null || source != null) {
 				output.setLocation(uniform.location());
 				fitting.write(inputs, source, output);
+			} else {
+				whole = false;
 			}
 		}
+		return whole;
+	}
+
+	// Whether the lists and counts that other reads are in its table.
+	private static boolean hasLists(@NonNull PlanPass other) {
+		var names = new ArrayList<String>();
+		for (var uniform : other.table) {
+			names.add(uniform.getName());
+		}
+		for (var ask : other.asks) {
+			if (!names.contains(ask.uniform()) &&
+					(other.uniforms.containsKey(ask.uniform()) ||
+							other.uniforms.containsKey(ask.count()))) {
+				return false;
+			}
+		}
+		for (var input : other.pass.inputs()) {
+			String count = input.uniform() + "Count";
+			if (input.source().kind() == RenderPlan.Source.Kind.WORD &&
+					!names.contains(count) &&
+					other.uniforms.containsKey(count)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	@NonNull

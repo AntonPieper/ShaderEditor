@@ -8,6 +8,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.DialogInterface;
+import android.os.Bundle;
 import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -27,6 +28,7 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPausedLooper;
 
@@ -63,6 +65,7 @@ public class MergeSheetTest {
 	@Rule
 	public final TemporaryFolder temporary = new TemporaryFolder();
 
+	private ActivityController<AppCompatActivity> controller;
 	private AppCompatActivity activity;
 	private DrawerGit git;
 	private ProjectHolds holds;
@@ -109,9 +112,14 @@ public class MergeSheetTest {
 	}
 
 	private void open() {
-		var controller = screens.build(AppCompatActivity.class);
+		open(null);
+	}
+
+	private void open(Bundle state) {
+		controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
-		activity = controller.setup().get();
+		activity = (state == null ? controller.setup() : controller.setup(state))
+				.get();
 		Projects projects = new Projects(activity);
 		shared = new ProjectHolds.Shared(projects, 0);
 		holds = new ProjectHolds(shared);
@@ -194,7 +202,7 @@ public class MergeSheetTest {
 				!index.exists() && shadowOf(Looper.getMainLooper()).isIdle());
 		comeBack();
 		until(() -> git.merge.dialog != null);
-		assertEquals("decide", text(row(0), R.id.git_state));
+		assertEquals("open", text(row(0), R.id.conflict_state));
 	}
 
 	@Test
@@ -203,28 +211,28 @@ public class MergeSheetTest {
 		until(() -> git.merge.dialog != null);
 		// The sheet has not seen it yet.
 		write(here, "Rain.frag", "an hour of work\n");
-		button(0, R.id.git_phone).performClick();
-		until(() -> button(0, R.id.git_phone).isEnabled());
+		button(0, R.id.conflict_yours).performClick();
+		until(() -> button(0, R.id.conflict_yours).isEnabled());
 		assertEquals("Not merged: files changed meanwhile. Look at the list " +
 				"again", text(R.id.git_merge_problem));
-		assertEquals("decide", text(row(0), R.id.git_state));
+		assertEquals("open", text(row(0), R.id.conflict_state));
 		assertEquals("an hour of work\n", read("Rain.frag"));
 
-		button(0, R.id.git_phone).performClick();
+		button(0, R.id.conflict_yours).performClick();
 		assertTrue(git.merge.asks.isShowing());
 		git.merge.asks.getButton(DialogInterface.BUTTON_NEGATIVE)
 				.performClick();
 		shadowOf(Looper.getMainLooper()).idle();
 		assertEquals("an hour of work\n", read("Rain.frag"));
-		button(0, R.id.git_phone).performClick();
+		button(0, R.id.conflict_yours).performClick();
 		git.merge.asks.getButton(DialogInterface.BUTTON_NEUTRAL)
 				.performClick();
-		until(() -> "merged".equals(text(row(0), R.id.git_state)));
+		until(() -> "merged".equals(text(row(0), R.id.conflict_state)));
 		assertEquals("an hour of work\n", read("Rain.frag"));
-		button(0, R.id.git_phone).performClick();
+		button(0, R.id.conflict_yours).performClick();
 		git.merge.asks.getButton(DialogInterface.BUTTON_POSITIVE)
 				.performClick();
-		until(() -> "decided".equals(text(row(0), R.id.git_state)));
+		until(() -> "decided".equals(text(row(0), R.id.conflict_state)));
 		assertEquals("rain here\n", read("Rain.frag"));
 	}
 
@@ -233,8 +241,8 @@ public class MergeSheetTest {
 			throws Exception {
 		git.pull.start("sky");
 		until(() -> git.merge.dialog != null);
-		choose(0, R.id.git_phone);
-		choose(1, R.id.git_phone);
+		choose(0, R.id.conflict_yours);
+		choose(1, R.id.conflict_yours);
 		assertTrue(new File(here, "Star.frag").renameTo(
 				new File(here, "Moon.frag")));
 		RevCommit mine = last(here);
@@ -242,9 +250,9 @@ public class MergeSheetTest {
 		until(() -> ((ViewGroup) view(R.id.git_conflicts))
 				.getChildCount() == 3 && view(R.id.git_abort).isEnabled());
 		assertEquals(mine, last(here));
-		assertEquals("Star.frag", text(row(2), R.id.git_file));
-		assertEquals("deleted", text(row(2), R.id.git_state));
-		assertFalse(button(2, R.id.git_phone).isShown());
+		assertEquals("Star.frag", text(row(2), R.id.conflict_file));
+		assertEquals("deleted", text(row(2), R.id.conflict_state));
+		assertFalse(button(2, R.id.conflict_yours).isShown());
 		assertEquals(View.VISIBLE,
 				view(R.id.git_merge_problem).getVisibility());
 		view(R.id.git_commit).performClick();
@@ -261,8 +269,8 @@ public class MergeSheetTest {
 		Changes.keep(new Changes.Author("", ""));
 		git.merge.start("sky");
 		until(() -> git.merge.dialog != null);
-		choose(0, R.id.git_phone);
-		choose(1, R.id.git_phone);
+		choose(0, R.id.conflict_yours);
+		choose(1, R.id.conflict_yours);
 		assertEquals(View.VISIBLE, view(R.id.git_who).getVisibility());
 		assertFalse(view(R.id.git_commit).isEnabled());
 		((TextView) view(R.id.git_name)).setText("ben");
@@ -272,6 +280,25 @@ public class MergeSheetTest {
 		said("Merged: 2 commits to push", null);
 		assertEquals("ben", last(here).getAuthorIdent().getName());
 		assertEquals("ben", Changes.author().name());
+	}
+
+	@Test
+	public void whoWasTypedOutlastsTheProcess() throws Exception {
+		Changes.keep(new Changes.Author("", ""));
+		git.pull.start("sky");
+		until(() -> git.merge.dialog != null);
+		((TextView) view(R.id.git_name)).setText("ben");
+		((TextView) view(R.id.git_mail)).setText("ben@");
+
+		Bundle state = new Bundle();
+		controller.saveInstanceState(state);
+		leave();
+		EndedProcess.end();
+		open(state);
+
+		until(() -> git.merge.dialog != null);
+		assertEquals("ben", text(R.id.git_name));
+		assertEquals("ben@", text(R.id.git_mail));
 	}
 
 	// Closed while it commits, only the message is left to say why not.
@@ -302,29 +329,29 @@ public class MergeSheetTest {
 		until(() -> git.merge.dialog != null);
 
 		assertTrue(text(R.id.git_tip_phone).startsWith(
-				"This phone\nWarmer sky · "));
+				"Yours\nWarmer sky · "));
 		assertTrue(text(R.id.git_tip_there).contains("\nPulsing sun · "));
 		assertEquals("1 more file, merged by Git",
 				text(R.id.git_merged_files));
 		view(R.id.git_merged_files).performClick();
 		assertEquals("Star.frag", text(R.id.git_merged_names));
-		assertEquals("Rain.frag", text(row(0), R.id.git_file));
-		assertEquals("decide", text(row(0), R.id.git_state));
+		assertEquals("Rain.frag", text(row(0), R.id.conflict_file));
+		assertEquals("open", text(row(0), R.id.conflict_state));
 		assertEquals("Keep it\nchanged on this phone",
-				text(row(0), R.id.git_phone));
-		assertTrue(text(row(0), R.id.git_there).startsWith(
+				text(row(0), R.id.conflict_yours));
+		assertTrue(text(row(0), R.id.conflict_theirs).startsWith(
 				"Delete it\ndeleted at "));
-		assertTrue(text(row(1), R.id.git_phone).startsWith("This phone\n"));
+		assertTrue(text(row(1), R.id.conflict_yours).startsWith("Yours\n"));
 		assertFalse(view(R.id.git_commit).isEnabled());
 		assertFalse(view(R.id.git_commit_push).isEnabled());
 		assertEquals(View.GONE, view(R.id.git_message_box).getVisibility());
 
-		choose(0, R.id.git_phone);
-		assertEquals("decided", text(row(0), R.id.git_state));
+		choose(0, R.id.conflict_yours);
+		assertEquals("decided", text(row(0), R.id.conflict_state));
 		assertFalse(view(R.id.git_commit_push).isEnabled());
-		choose(1, R.id.git_there);
-		choose(1, R.id.git_phone);
-		assertFalse(button(1, R.id.git_there).isChecked());
+		choose(1, R.id.conflict_theirs);
+		choose(1, R.id.conflict_yours);
+		assertFalse(button(1, R.id.conflict_theirs).isChecked());
 		assertTrue(text(R.id.git_message).startsWith("Merge branch '"));
 		view(R.id.git_commit_push).performClick();
 		said("Merged and pushed", null);
@@ -340,7 +367,7 @@ public class MergeSheetTest {
 	public void whatIsOpenIsFoundAgainAndCanBeAborted() throws Exception {
 		git.pull.start("sky");
 		until(() -> git.merge.dialog != null);
-		choose(0, R.id.git_there);
+		choose(0, R.id.conflict_theirs);
 		((TextView) view(R.id.git_message)).setText("Half");
 		git.merge.dialog.cancel();
 		until(() -> git.merge.dialog == null);
@@ -350,7 +377,7 @@ public class MergeSheetTest {
 		until(() -> "Continue merge".contentEquals(line(action).getText()));
 		action.performClick();
 		until(() -> git.merge.dialog != null);
-		assertTrue(button(0, R.id.git_there).isChecked());
+		assertTrue(button(0, R.id.conflict_theirs).isChecked());
 		assertEquals("Half", text(R.id.git_message));
 		git.merge.dialog.cancel();
 		until(() -> git.merge.dialog == null);
@@ -426,8 +453,8 @@ public class MergeSheetTest {
 		content.layout(0, 0, 720, content.getMeasuredHeight());
 		assertTrue(buttons.getBottom() <= 1000);
 		assertTrue(view(R.id.git_next).getHeight() >= 96);
-		View phone = (View) row(0).findViewById(R.id.git_phone_card);
-		View other = (View) row(0).findViewById(R.id.git_there_card);
+		View phone = (View) row(0).findViewById(R.id.conflict_yours_card);
+		View other = (View) row(0).findViewById(R.id.conflict_theirs_card);
 		assertTrue("one under another", other.getTop() >= phone.getBottom());
 		assertEquals(phone.getWidth(), other.getWidth());
 		View scroll = ((ViewGroup) content).getChildAt(0);

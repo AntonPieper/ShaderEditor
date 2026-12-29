@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -21,6 +22,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.OwnNumbers;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -38,9 +40,10 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  * What the app keeps of files besides their text, as the database
  * kept it of its shaders: the picture of a shader of any folder, and
  * for the library's files the quality each runs at and whether the
- * wallpaper shows it. A picture is kept with the revision of the text
- * it shows. A file that runs without a picture of the text it has in
- * storage gets one of its first frame, as do the pass files it runs
+ * wallpaper shows it. A picture is kept with the revision of what it
+ * was made of: the text it shows and the files that text was built
+ * with. A file that runs without a picture of what storage holds of
+ * these gets one of its first frame, as do the pass files it runs
  * through, and a file written one of what
  * it draws, while that is made of the texts written. Call it on the
  * main thread; nothing it hears after it was destroyed does anything.
@@ -71,6 +74,7 @@ public final class LibraryLooks {
 	private ProjectPath ranPath;
 	@Nullable
 	private OpenProject.Build ranBuild;
+	private OpenProject ranProject;
 	private int ranGiven;
 	// Asks for the picture of what runs, while storage has not said yet
 	// whether there is one.
@@ -219,15 +223,18 @@ public final class LibraryLooks {
 		}
 		ranKey = key;
 		ranPath = path;
+		ranProject = project;
 		ranBuild = build;
 		int given = ranGiven = view.given();
 		String stored = build.isCurrent(project, path)
-				? project.stored(path) : null;
+				? made(path, project.stored(path), project, build)
+				: null;
 		// The pass files it runs through have no other time to get one.
 		Map<ProjectPath, String> passes = passes(path, project, build);
+		boolean stays = stays(key, build);
 		Runnable ask = undecided = () -> {
 			// Not of what took over meanwhile.
-			if (!destroyed && view.given() == given) {
+			if (!stays && !destroyed && view.given() == given) {
 				capture(key, path, null, stored);
 			}
 		};
@@ -261,11 +268,92 @@ public final class LibraryLooks {
 		});
 	}
 
+	/**
+	 * The picture of what runs once more, where it goes on from the one
+	 * before: its first was taken before there was a past, such as what
+	 * is painted later.
+	 */
+	public void retake() {
+		if (destroyed || ranBuild == null || view.given() != ranGiven ||
+				!ranBuild.isCurrent(ranProject, ranPath) ||
+				stays(ranKey, ranBuild)) {
+			return;
+		}
+		Preparation preparation = ranBuild.preparation();
+		String stored = made(ranPath, ranProject.stored(ranPath),
+				ranProject, ranBuild);
+		if (stored == null || preparation == null ||
+				preparation.plan() == null) {
+			return;
+		}
+		for (RenderPlan.Pass pass : preparation.plan().passes()) {
+			if (pass.history() || pass.loop() != null) {
+				capture(ranKey, ranPath, null, stored);
+				return;
+			}
+		}
+	}
+
+	// The picture that came with an example of sound shows it with music; a
+	// run here likely hears none, and its picture is dark.
+	private boolean stays(@NonNull String key,
+			@NonNull OpenProject.Build build) {
+		return projects.isExamples(key) && hears(build);
+	}
+
+	private static boolean hears(@NonNull OpenProject.Build build) {
+		Preparation preparation = build.preparation();
+		if (preparation == null || preparation.plan() == null) {
+			return false;
+		}
+		for (RenderPlan.Pass pass : preparation.plan().passes()) {
+			for (RenderPlan.Input input : pass.inputs()) {
+				String word = input.source().word();
+				if (HostDirective.MICROPHONE.equals(word) ||
+						HostDirective.PLAYBACK.equals(word)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	// One that came with the app is replaced by what it draws here.
 	private static boolean missing(@NonNull Previews previews,
 			@NonNull ProjectPath path, @Nullable String stored) {
 		Previews.Picture picture = previews.get(path);
 		return picture == null || !picture.shows(stored);
+	}
+
+	// What a picture of path made of build is of: own, the revision of its
+	// text in storage, and behind it one of the other files read, so that a
+	// changed include makes the picture an old one. Null while one of them
+	// is not written.
+	@Nullable
+	private static String made(@NonNull ProjectPath path,
+			@Nullable String own, @NonNull OpenProject project,
+			@NonNull OpenProject.Build build) {
+		Preparation preparation = build.preparation();
+		if (own == null || preparation == null) {
+			return own;
+		}
+		Map<String, String> others = new TreeMap<>();
+		for (SourceAssembly.Dependency used : preparation.uses()) {
+			ProjectPath file = used.path();
+			if (file.equals(path)) {
+				continue;
+			}
+			String revision = used.revision();
+			if (project.document(file) != null) {
+				revision = project.stored(file);
+				if (revision == null) {
+					return null;
+				}
+			}
+			others.put(file.toString(), String.valueOf(revision));
+		}
+		return others.isEmpty() ? own
+				: own + " " + Integer.toHexString(others.toString().hashCode());
 	}
 
 	// The pass files of build beside path, each with the revision of its
@@ -289,8 +377,9 @@ public final class LibraryLooks {
 			String revision = document == null ? read.get(file)
 					: document.text() == build.texts().get(file)
 					? project.stored(file) : null;
-			if (!file.equals(path) && revision != null) {
-				passes.put(file, revision);
+			String made = made(file, revision, project, build);
+			if (!file.equals(path) && made != null) {
+				passes.put(file, made);
 			}
 		}
 		return passes;
@@ -308,12 +397,13 @@ public final class LibraryLooks {
 				view.given() != ranGiven) {
 			return;
 		}
-		String stored = project.stored(ranPath);
+		String stored = made(ranPath, project.stored(ranPath),
+				project, ranBuild);
 		if (stored != null) {
 			capture(key, ranPath, null, stored);
 		}
 		for (ProjectPath path : saved) {
-			stored = project.stored(path);
+			stored = made(path, project.stored(path), project, ranBuild);
 			if (stored != null && !path.equals(ranPath)) {
 				capture(key, path, path, stored);
 			}

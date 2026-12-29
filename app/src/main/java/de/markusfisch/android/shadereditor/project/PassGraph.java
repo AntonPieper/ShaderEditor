@@ -78,20 +78,22 @@ final class PassGraph {
 			return source != null ? source.target() : null;
 		}
 
-		// What its lines say of keep=yes, or null.
+		// What its lines say of keep=, or null.
 		RenderPlan.Keep keep() {
 			int locations = 0;
+			int shared = 0;
 			HostDirective.Output first = null;
 			for (Map.Entry<Integer, HostDirective.Output> of : source != null
 					? source.said().entrySet()
 					: Map.<Integer, HostDirective.Output>of().entrySet()) {
 				if (of.getValue().keep()) {
 					locations |= 1 << of.getKey();
+					shared |= of.getValue().shared() ? 1 << of.getKey() : 0;
 					first = first == null ? of.getValue() : first;
 				}
 			}
 			return first != null ? new RenderPlan.Keep(locations,
-					first.file(), first.line()) : null;
+					shared, first.file(), first.line()) : null;
 		}
 
 		boolean hasInitial() {
@@ -135,8 +137,6 @@ final class PassGraph {
 	final Node entry;
 	/** What makes its sound, which is no pass of the picture, or null. */
 	Node sound;
-	/** The pass of one pixel that se ask names, or null: none that fits. */
-	Node ask;
 
 	private final Map<ProjectPath, Node> byPath = new HashMap<>();
 	// The files inputs name that are pictures, by their bytes.
@@ -170,11 +170,9 @@ final class PassGraph {
 					: Said.of(Said.Kind.NO_ENTRY_POINT,
 							graph.entry.language.entryPoint()));
 		}
-		graph.findAsk();
 		graph.findSound();
 		Set<Node> seen = new HashSet<>();
 		graph.collectControls(graph.entry, seen);
-		graph.collectControls(graph.ask, seen);
 		graph.collectControls(graph.sound, seen);
 		graph.findSizes();
 		graph.validate();
@@ -463,7 +461,15 @@ final class PassGraph {
 								other.input.line() == input.line())
 						? other : same;
 			}
-			if (same != null) {
+			if (same != null && input.word() != null &&
+					input.word().equals(same.input.word()) &&
+					(input.byName() || same.input.byName())) {
+				// The line says more than the name in the other file.
+				if (same.input.byName()) {
+					node.inputs.set(node.inputs.indexOf(same), edge);
+				}
+				continue;
+			} else if (same != null) {
 				if (resolved(same) && resolved(edge) &&
 						!sameRead(same, edge)) {
 					HostDirective.Input first = same.input;
@@ -647,11 +653,6 @@ final class PassGraph {
 					Said.of(Said.Kind.SOUND_IN_FRAGMENT,
 					node.file.getFileName()));
 		}
-		HostDirectives.Reference ask = vertex.ask();
-		if (ask != null) {
-			error(ask.file(), ask.line(), Said.of(Said.Kind.ASK_IN_FRAGMENT,
-					node.file.getFileName()));
-		}
 		HostDirective.Loop loop = vertex.loop();
 		if (loop != null) {
 			error(loop.file(), loop.line(), Said.of(Said.Kind.LOOP_IN_FRAGMENT,
@@ -676,70 +677,6 @@ final class PassGraph {
 			}
 			source(path, reference.file(), reference.line(), null);
 		}
-	}
-
-	// The pass se ask names in the file that runs: one more pass of the
-	// picture, which nothing has to read. A pass that another reads keeps
-	// its own line for when it runs itself.
-	// Looked at before it joins the passes: what cannot be asked and
-	// nothing else reads is not drawn, and lists no controls.
-	private void findAsk() {
-		HostDirectives.Reference from = entry.source != null
-				? entry.source.ask()
-				: null;
-		if (from == null) {
-			return;
-		}
-		// The vertex shader of a pass stands for it.
-		ProjectPath file = there(ShaderLanguage.passOf(
-				from.path().toString()));
-		file = file != null ? file : from.path();
-		PassSource pass = shader(file);
-		boolean broken = pass != null && hasError(pass.diagnostics());
-		if (pass == null || !broken && !pass.entryPoint()) {
-			warn(Said.of(Said.Kind.ASK_NO_PASS, from.path().toString()),
-					from);
-		} else if (!broken && (file.equals(entry.file) ||
-				!ofOnePixel(pass))) {
-			warn(Said.of(Said.Kind.ASK_SIZE, file.toString()), from);
-		} else {
-			// The errors of a shader stay errors.
-			ask = source(from.path(), from.file(), from.line(), null);
-		}
-	}
-
-	// The text of file as a pass, or null: missing, a picture, a model.
-	private PassSource shader(ProjectPath file) {
-		Node node = byPath.get(file);
-		if (node != null) {
-			return node.source;
-		}
-		ProjectFiles.Read read = files.read(file);
-		if (CapturedFiles.problem(file, read) != null ||
-				file.toString().toLowerCase(Locale.ROOT).endsWith(".obj") ||
-				FileKind.of(((ProjectFiles.Content) read).bytes()) !=
-						FileKind.TEXT) {
-			return null;
-		}
-		return ShaderLanguage.of(file.toString()).pass(files, file, limits,
-				builtins, false);
-	}
-
-	// A tap reads the first pixel of what it drew in the frame before the
-	// finger left: one that draws more, another format or not in every
-	// frame is not asked.
-	private static boolean ofOnePixel(PassSource pass) {
-		HostDirective.Target said = pass.target();
-		return said != null && Integer.valueOf(1).equals(said.width()) &&
-				Integer.valueOf(1).equals(said.height()) &&
-				said.fps() == null && said.levels() == null &&
-				pass.format(0) == HostDirective.Format.RGBA8;
-	}
-
-	private void warn(Said said, HostDirectives.Reference at) {
-		diagnostics.add(new ProjectDiagnostic(
-				ProjectDiagnostic.Severity.WARNING, said, at.file(),
-				at.line()));
 	}
 
 	// The shader se sound names in the file that runs: its inputs
@@ -794,10 +731,6 @@ final class PassGraph {
 		// Whatever else the file is, as the sound it has none.
 		if (own != null) {
 			error(own.file(), own.line(), Said.of(Said.Kind.SOUND_HAS_SOUND));
-		}
-		HostDirectives.Reference asked = node.source.ask();
-		if (asked != null) {
-			error(asked.file(), asked.line(), Said.of(Said.Kind.SOUND_HAS_ASK));
 		}
 		HostDirective.Target target = node.source.target();
 		if (target != null) {
@@ -1292,10 +1225,6 @@ final class PassGraph {
 		Deque<Node> queue = new ArrayDeque<>();
 		entry.perFrame = true;
 		queue.add(entry);
-		if (ask != null && ask != entry) {
-			ask.perFrame = true;
-			queue.add(ask);
-		}
 		while (!queue.isEmpty()) {
 			for (Edge edge : queue.remove().inputs) {
 				if (edge.producer != null && !edge.producer.perFrame) {

@@ -301,6 +301,11 @@ public class MainActivity extends AppCompatActivity {
 			public void showPicture() {
 				files.showPicture();
 			}
+
+			@Override
+			public void onSheetOpens() {
+				files.onSheetOpens();
+			}
 		}, edits, files::addUniform, files.subject(
 				new OpenShader.Actions() {
 			@Override
@@ -629,13 +634,13 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
-			public void onAsk(boolean save) {
-				screen.onAsk(save);
+			public void onRestarted(boolean undoable) {
+				screen.onRestarted(undoable);
 			}
 
 			@Override
-			public void onRestarted(boolean undoable) {
-				screen.onRestarted(undoable);
+			public void onRestartHeld() {
+				screen.onRestartHeld();
 			}
 
 			@Override

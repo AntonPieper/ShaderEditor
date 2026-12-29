@@ -69,18 +69,62 @@ public final class KeptStorage implements Keep.Storage {
 	@Override
 	public Map<String, KeptStore.Value> write(
 			@NonNull Map<String, KeptStore.Value> values,
-			@NonNull KeptStore.Bytes bytes) throws IOException {
-		return store().write(shader, values, bytes);
+			@NonNull KeptStore.Bytes bytes,
+			@NonNull KeptStore.Since since) throws IOException {
+		return store().write(shader, values, bytes, since);
 	}
 
 	@Override
-	public void setAside(boolean again) throws IOException {
-		store().setAside(shader, again);
+	public void leave(boolean again) throws IOException {
+		store().leave(shader, again);
 	}
 
 	@Override
-	public void back() throws IOException {
-		store().back(shader);
+	public void undo() throws IOException {
+		store().undo(shader);
+	}
+
+	@Override
+	public List<byte[]> seconds() throws IOException {
+		return store().seconds(shader);
+	}
+
+	@Override
+	public void saveSeconds(@NonNull List<Integer> ids,
+			@NonNull Map<Integer, byte[]> fresh) throws IOException {
+		store().saveSeconds(shader, ids, fresh);
+	}
+
+	@Override
+	public void setThumb(@NonNull byte[] picture) throws IOException {
+		store().setThumb(shader, picture);
+	}
+
+	@Override
+	public boolean hasThumb() throws IOException {
+		return store().hasThumb(shader);
+	}
+
+	@Override
+	public byte[] thumb(@NonNull Map<String, KeptStore.Value> values)
+			throws IOException {
+		return store().thumb(shader, values);
+	}
+
+	@Override
+	public List<KeptStore.Picture> earlier() throws IOException {
+		return store().earlier(shader);
+	}
+
+	@Override
+	public void goBack(int id) throws IOException {
+		store().goBack(shader, id);
+	}
+
+	@Override
+	public void goBack(@NonNull Map<String, KeptStore.Value> values,
+			@NonNull KeptStore.Bytes bytes, long when) throws IOException {
+		store().goBack(shader, values, bytes, when);
 	}
 
 	@Override

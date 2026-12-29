@@ -97,19 +97,43 @@ public final class Index {
 
 	/**
 	 * library/&lt;author&gt;/&lt;name&gt;.json; needs: the id of each library it
-	 * needs, by the folder it has in lib/.
+	 * needs, by the folder it has in lib/; demo: whether its main.frag
+	 * passed the site's checks, and picture is the square one of it, or null.
+	 * versions: the ZIPs of older versions the site still has, by number;
+	 * was: the ids it had before.
 	 */
 	public record Library(String id, String name, String author,
-			String licence, int version, Zip zip, Map<String, String> needs) {
+			String licence, int version, Zip zip, Map<String, String> needs,
+			boolean demo, String picture, Map<Integer, Zip> versions,
+			List<String> was) {
+		/** The same as it was in version, of which zip is the ZIP. */
+		Library at(int version, Zip zip) {
+			return new Library(id, name, author, licence, version, zip, needs,
+					demo, picture, versions, was);
+		}
+
+		/** Whether its folder was name before it was renamed. */
+		boolean hadName(String name) {
+			for (String id : was) {
+				if (id.endsWith("/" + name)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 		/** What a manifest says of it. */
 		public String value() {
 			return id + "@" + version;
 		}
 	}
 
-	/** A library in all.json; was holds the old ids that lead to it. */
+	/**
+	 * A library in all.json; was holds the old ids that lead to it, square
+	 * the address of its picture, or null.
+	 */
 	public record ListedLibrary(String id, String line, String author,
-			List<String> was) {
+			List<String> was, String square) {
 		public String name() {
 			return id.substring(id.indexOf('/') + 1);
 		}
@@ -161,10 +185,11 @@ public final class Index {
 			entries.add(entry);
 		}
 		return new Listed(shaders(entries, site),
-				libraries(root.get("libraries")));
+				libraries(root.get("libraries"), site));
 	}
 
-	private static List<ListedLibrary> libraries(Object given) {
+	private static List<ListedLibrary> libraries(Object given,
+			URI site) {
 		List<ListedLibrary> libraries = new ArrayList<>();
 		for (Object o : list(given)) {
 			String id = o instanceof Map<?, ?> entry
@@ -174,7 +199,8 @@ public final class Index {
 				libraries.add(new ListedLibrary(id,
 						clean(text(entry.get("line")), LINE),
 						clean(text(entry.get("author")), NAME),
-						was(entry)));
+						was(entry),
+						inside(site, address(entry.get("square")))));
 			}
 		}
 		return libraries;
@@ -205,9 +231,25 @@ public final class Index {
 				needs.put(key, from.group(1));
 			}
 		}
-		return new Library(id, id.substring(id.indexOf('/') + 1),
+		Map<Integer, Zip> versions = new LinkedHashMap<>();
+		if (entry.get("versions") instanceof Map<?, ?> given) {
+			for (Map.Entry<?, ?> older : given.entrySet()) {
+				// One that cannot be read is one the site does not have.
+				String number = String.valueOf(older.getKey());
+				Zip had = older.getValue() instanceof Map<?, ?> one
+						? zip(Map.of("zip", one), site) : null;
+				if (had != null && number.matches("[1-9][0-9]{0,8}")) {
+					versions.put(Integer.parseInt(number), had);
+				}
+			}
+		}
+		String name = id.substring(id.indexOf('/') + 1);
+		return new Library(id, name,
 				clean(text(entry.get("author")), NAME),
-				clean(text(entry.get("licence")), NAME), version, zip, needs);
+				clean(text(entry.get("licence")), NAME), version, zip, needs,
+				(name + "/main.frag").equals(text(entry.get("demo"))),
+				inside(site, address(entry.get("square"))), versions,
+				was(entry));
 	}
 
 	// An id whose two parts can be names of folders, or null.

@@ -1,31 +1,33 @@
 # Written by tools/tree/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/3D/Planet/main.frag#0 1aeddb61fbd40e2c 7bbd1a4fe39f41ac agrees
+case examples/3D/Planet/main.frag#0 df0a32b9c59e6b7a 71f7e0b7e5203a8a agrees
 rename agrees
 case examples/3D/Planet/main.frag#1 d2047be7dfc347e3 49f58246c98786e6 agrees
 rename agrees
-case examples/3D/Planet/main.frag#2 0c8c493e5459f068 affeba006112a442 agrees
+case examples/3D/Planet/main.frag#2 dfe529458febca31 511e71b0ed8490dc agrees
 rename agrees
 case examples/3D/Shadow_box/main.frag#0 95d99a88d6646e0e 22aebd4ed6e0165a agrees
 rename agrees
 case examples/3D/Skybox/main.frag#0 33f2ba10f9a78fdc 2da9267a3c3c28b3 agrees
 rename agrees
-case examples/3D/Still_life/main.frag#0 ace23e937b6ad600 82f28dddcbbdad5b agrees
+case examples/3D/Still_life/main.frag#0 bc2d6af854d07281 5f3a44c3b1b3a144 agrees
 rename agrees
-case examples/3D/Still_life/main.frag#1 6f212dea44a252b8 6935fcf5ef8b7a13 agrees
+case examples/3D/Still_life/main.frag#1 c619f9860dd281f9 f15f1c78ec3e6391 agrees
 rename agrees
 case examples/First_steps/GLES_3/main.frag#0 0cc8d29dde473608 2d481d18cb513fb4 agrees
 rename agrees
 case examples/First_steps/Loop/main.frag#0 44b99ba48ea7796f 035fdc673197332e agrees
 rename agrees
-case examples/First_steps/Menu/main.frag#0 4c989c039cca27b6 99f18f2ccf505f63 agrees
+case examples/First_steps/Menu/main.frag#0 84a0357d1409c2b6 c57fc782e09f88a1 agrees
 rename agrees
-case examples/First_steps/Plot/main.frag#0 ae03f33e1408eb86 6ebd6f10d3f9cd3f agrees
+case examples/First_steps/Plot/main.frag#0 9f406405ac0514d7 7cdde1ac4cdc3e8f agrees
 rename agrees
 case examples/First_steps/Shapes/main.frag#0 bd302f720edc92aa a35250f56106d0a4 agrees
 rename agrees
 case examples/First_steps/Texture/main.frag#0 7cd37761018e21e5 4cd4163694417c92 agrees
 rename agrees
-case examples/First_steps/Touch/main.frag#0 9a53091e637abf72 9f9df0978d10aef0 agrees
+case examples/First_steps/Touch/main.frag#0 e53bc4d6c2082b25 b4255181c07aba69 agrees
+rename agrees
+case examples/First_steps/Touch/main.frag#1 ded21fa5eb7983b9 7f7cbc2e6b53a65b agrees
 rename agrees
 case examples/Patterns/Blobs/main.frag#0 4547dede95e461c7 5919357fd2aad5b5 agrees
 rename agrees
@@ -67,63 +69,65 @@ case examples/Touch_&_tilt/Battery/main.frag#0 621355b9ef9b3b14 a4d38a008bf2d8d8
 rename agrees
 case examples/Touch_&_tilt/Bloom/main.frag#0 3c644d6b037a15be 6ffa53a64f4c21e8 agrees
 rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#1 4de21909912c1302 f3672c6c1c4b32be agrees
+case examples/Touch_&_tilt/Bloom/main.frag#1 57e45b4991c0e665 5897c6088647df59 agrees
 rename agrees
-case examples/Touch_&_tilt/Bloom/main.frag#2 a1aa674e210d61b1 9d899923f5389238 agrees
+case examples/Touch_&_tilt/Bloom/main.frag#2 bc9532d1c7045a30 8472a2c9d263e7ac agrees
 rename agrees
 case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52 73164dce0de0cf71 agrees
 rename agrees
-case examples/Touch_&_tilt/Compass/main.frag#0 7e760c7b794c4aeb 56c7f32af9a16982 agrees
+case examples/Touch_&_tilt/Compass/main.frag#0 311b9963ed025566 90d508ebf9a3a8d7 agrees
 rename agrees
-case examples/Touch_&_tilt/Harp/main.frag#0 3384b5fa71ecd605 89091f8529bb2c99 agrees
+case examples/Touch_&_tilt/Compass/main.frag#1 987865ef2db3edec d11bdad05c9597a1 agrees
 rename agrees
-case examples/Touch_&_tilt/Harp/main.frag#1 61c7ffdf2d264dab 99fc7b73cce0370d agrees
+case examples/Touch_&_tilt/Harp/main.frag#0 e6bd3f3c8cf62778 9c15841485c1dcca agrees
 rename agrees
-case examples/Touch_&_tilt/Harp/main.frag#2 5378e50a2ba4e794 93e8abc4756939e5 agrees
+case examples/Touch_&_tilt/Harp/main.frag#1 81b540afc408564a fa6933f081665505 agrees
+rename agrees
+case examples/Touch_&_tilt/Harp/main.frag#2 c9865b17de58b236 88f0041351af713c agrees
 rename agrees
 case examples/Touch_&_tilt/Meters/main.frag#0 244f83c207adc88c ca94957f72a96eb4 agrees
 rename agrees
-case examples/Touch_&_tilt/Mirror/main.frag#0 40d339cf6c59d533 138ec23d7f36b8b5 agrees
+case examples/Touch_&_tilt/Mirror/main.frag#0 e7e282a5c91143b0 de80560286267d29 agrees
 rename agrees
 case examples/Touch_&_tilt/Notifications/main.frag#0 6ba97ca58a71b398 15c74ed4ddd8c013 agrees
 rename agrees
 case examples/Touch_&_tilt/Sound/main.frag#0 d5183932ab8d7753 6e39ef9186baa7a5 agrees
 rename agrees
-case examples/Touch_&_tilt/Spectrogram/main.frag#0 4f5f53006fa3de4f 50bf8f681dfeee31 agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#0 3d841b3138f402e2 1b0ee9d4f0dafcd2 agrees
 rename agrees
-case examples/Touch_&_tilt/Spectrogram/main.frag#1 446bd999ffce6b07 2e3be7bf239abc4a agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#1 8935619ecebc2b7f 7ad8e922ece38b6a agrees
 rename agrees
-case examples/Touch_&_tilt/Spectrogram/main.frag#2 3e3f35d722854f48 9cbbf8a18bace7c8 agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#2 9bca95dc8fac783f ca929b50592e68b2 agrees
 rename agrees
-case examples/Touch_&_tilt/Spectrogram/main.frag#3 1e2a716729ce0abf 04bfa5450aa65bbf agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#3 7baaf01a7520b445 9cd2448cafcbcfe6 agrees
 rename agrees
-case examples/Touch_&_tilt/Spectrogram/main.frag#4 529f4e7c505a1072 d50c9ae0ad01a65f agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#4 50db9018fc482f59 598112cb5c7fdb45 agrees
 rename agrees
-case examples/Touch_&_tilt/Spectrogram/main.frag#5 06de118c63fa9896 8a99e8b7942cd43d agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#5 7edb208a2c39fb76 bcac6c292fbd9b12 agrees
 rename agrees
-case examples/Touch_&_tilt/Tilt/main.frag#0 e34c581e7aee6a99 323d3a78ecd004df agrees
+case examples/Touch_&_tilt/Tilt/main.frag#0 311b9963ed025566 90d508ebf9a3a8d7 agrees
+rename agrees
+case examples/Touch_&_tilt/Tilt/main.frag#1 d0a17b599eb8eff7 fad9c51737a2ceae agrees
 rename agrees
 case examples/Touch_&_tilt/Trails/main.frag#0 4867a02bb1fad194 7679b039814affb3 agrees
 rename agrees
-case examples/Touch_&_tilt/Tunnel/main.frag#0 9d8e49932252d89f 2e3be7bf239abc4a agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#0 11f06a8e1a89d6f4 7ad8e922ece38b6a agrees
 rename agrees
-case examples/Touch_&_tilt/Tunnel/main.frag#1 3e3f35d722854f48 9cbbf8a18bace7c8 agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#1 9bca95dc8fac783f ca929b50592e68b2 agrees
 rename agrees
-case examples/Touch_&_tilt/Tunnel/main.frag#2 1e2a716729ce0abf 04bfa5450aa65bbf agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#2 7baaf01a7520b445 9cd2448cafcbcfe6 agrees
 rename agrees
-case examples/Touch_&_tilt/Tunnel/main.frag#3 529f4e7c505a1072 d50c9ae0ad01a65f agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#3 50db9018fc482f59 598112cb5c7fdb45 agrees
 rename agrees
-case examples/Touch_&_tilt/Tunnel/main.frag#4 56c98a3dce559f54 ea80dd23b08ebfe4 agrees
+case examples/Touch_&_tilt/Tunnel/main.frag#4 1d48341941b3cced c56cb5e1aee31761 agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#0 9ded995374c0a6e4 e15ad2ce68df2cbf agrees
+case examples/Touch_&_tilt/Zen_garden/main.frag#0 920726877a917d6b 80ab7b655c2069b0 agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#1 9aa266f91f2a7ff7 0be42a6990d9cf94 agrees
+case examples/Touch_&_tilt/Zen_garden/main.frag#1 14c918a2b7624773 216213397dc3c566 agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#2 da71febc8eef74ca 5ad511abc8206797 agrees
+case examples/Touch_&_tilt/Zen_garden/main.frag#2 08ca9127b5efae5e 57a4d47fc1cfe745 agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#3 f586461568540e91 71a91badd28f6d67 agrees
-rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#4 3c9b3f7f6c86bab0 5c4161916c27b39b agrees
+case examples/Touch_&_tilt/Zen_garden/main.frag#3 ef6007076af7da52 d6a508a3075b7382 agrees
 rename agrees
 case examples/Wallpapers/Contours/main.frag#0 bd9c68a5c3f85e69 def7342a9689e649 agrees
 rename agrees

@@ -1014,7 +1014,7 @@ public class OpenProjectTest {
 		assertEquals("float a;\n", stored("swirl/lib/a.glsl"));
 		assertFalse(new File(root, "swirl copy/.git").exists());
 		assertEquals(Set.of("swirl", "swirl copy"), listed());
-		assertFalse(note.exists());
+		assertEquals(List.of(), Unzip.Unfinished.notes(note));
 	}
 
 	@Test
@@ -1106,7 +1106,9 @@ public class OpenProjectTest {
 					@Override
 					public Change undo() {
 						try {
-							noted[0] = Files.readAllBytes(note.toPath());
+							noted[0] = Files.readAllBytes(
+									Unzip.Unfinished.notes(note).get(0)
+											.toPath());
 						} catch (IOException e) {
 							noted[0] = null;
 						}
@@ -1122,9 +1124,12 @@ public class OpenProjectTest {
 
 		// And the next start removes what it left, by the note as it was.
 		if (noted[0] != null) {
-			Files.write(note.toPath(), noted[0]);
+			assertTrue(note.isDirectory() || note.mkdirs());
+			Files.write(new File(note, "left").toPath(), noted[0]);
 		}
-		Unzip.Unfinished.sweep(note, key -> files);
+		for (File each : Unzip.Unfinished.notes(note)) {
+			Unzip.Unfinished.sweep(each, key -> files);
+		}
 		assertEquals(Set.of("swirl"),
 				new HashSet<>(Arrays.asList(root.list())));
 	}
@@ -1183,6 +1188,7 @@ public class OpenProjectTest {
 		assertFalse(new File(root, "swirl copy").exists());
 		assertNotNull("told as copied", told);
 		assertTrue(told, told.contains("memory"));
+		assertTrue(told, told.endsWith("could not be removed: stays"));
 	}
 
 	private File note;
@@ -1829,6 +1835,23 @@ public class OpenProjectTest {
 		assertEquals(List.of(new ProjectDiagnostic(
 				ProjectDiagnostic.Severity.ERROR, "Unknown key \"entri\"",
 				path("shader-project.json"), 1)), build.nothingRuns());
+	}
+
+	// Of a folder below it is told only while it is open: no other is read.
+	@Test
+	public void anOpenManifestBelowTheTopShowsWhenNothingRuns()
+			throws IOException {
+		write("a/shader-project.json", "{\n\"entri\": \"a.frag\"}");
+		write("b/shader-project.json", "{");
+		OpenProject project = open();
+		assertEquals(List.of(), build(project).nothingRuns());
+		load(project, "a/shader-project.json");
+		OpenProject.Build build = build(project);
+
+		assertNull(build.preparation());
+		assertEquals(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.WARNING, "Unknown key \"entri\"",
+				path("a/shader-project.json"), 2)), build.nothingRuns());
 	}
 
 	@Test
@@ -6998,6 +7021,19 @@ public class OpenProjectTest {
 
 		RoomKept.none(() -> assertNotNull(
 				project.manifest("").problem()));
+	}
+
+	// The list words it in the reader's language, also where a clone or a
+	// ZIP brought the manifest.
+	@Test
+	public void whatIsWrongInAManifestKeepsItsKind() throws IOException {
+		write("shader-project.json", "[]");
+		write("in/shader-project.json", "{\"entri\": \"a.frag\"}");
+		OpenProject project = open();
+		assertEquals(Said.of(Said.Kind.MANIFEST_NOT_OBJECT),
+				project.manifest("").problem());
+		assertEquals(Said.of(Said.Kind.MANIFEST_KEY, "entri"),
+				project.manifest("in").problem());
 	}
 
 	@Test

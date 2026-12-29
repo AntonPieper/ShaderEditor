@@ -61,10 +61,6 @@ public final class LibraryAdd {
 
 		/** Tell message: it was not made, or what to know of it. */
 		void onFailed(@NonNull String message);
-
-		/** No copy was made; {@link #onFailed} says why. */
-		default void onNotCopied() {
-		}
 	}
 
 	private final Context context;
@@ -179,7 +175,6 @@ public final class LibraryAdd {
 	}
 
 	void notCopied(@NonNull Said problem) {
-		listener.onNotCopied();
 		tell(context.getString(R.string.copy_not_saved,
 				SaidWords.of(context, problem)));
 	}
@@ -312,8 +307,9 @@ public final class LibraryAdd {
 					added(made.path());
 					if (!made.warnings().isEmpty()) {
 						StringBuilder list = new StringBuilder();
-						for (String warning : made.warnings()) {
-							list.append("\n\n\u2022 ").append(warning);
+						for (Said warning : made.warnings()) {
+							list.append("\n\n\u2022 ")
+									.append(SaidWords.of(context, warning));
 						}
 						notice(new Notice(context.getString(
 								R.string.shadertoy_imported),
@@ -499,7 +495,7 @@ public final class LibraryAdd {
 	 * its title, and what the import did not carry over.
 	 */
 	private record Imported(ProjectPath path, String name,
-			List<String> warnings, Said problem) {
+			List<Said> warnings, Said problem) {
 	}
 
 	/**
@@ -518,7 +514,7 @@ public final class LibraryAdd {
 					ShaderToyProject.ofJson(text);
 			if (converted.refusal() != null) {
 				return new Imported(null, converted.name(), List.of(),
-						Said.reason(converted.refusal()));
+						converted.refusal());
 			}
 			Library.Created there = linked
 					? library.sameFolder(converted.name(), untitled,

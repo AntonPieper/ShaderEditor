@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.git;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -48,8 +49,7 @@ final class CommitSheet {
 	}
 
 	// A commit being prepared or made.
-	private static final class Committing {
-		final String path;
+	private static final class Committing extends WhoCommits {
 		// The branch to change to once it is committed, or null.
 		String then;
 		final AtomicBoolean keeping = new AtomicBoolean();
@@ -66,19 +66,18 @@ final class CommitSheet {
 		// Read again after a discard, which says itself what went.
 		boolean quiet;
 		volatile String message = "";
-		String name = "";
-		String mail = "";
-		boolean asksWho;
 		String problem;
 		// Something is read or written: nothing can be changed.
 		boolean busy = true;
 		// It is the commit that is written.
 		boolean commits;
-		// The sheet was closed meanwhile.
-		boolean closed;
-
 		Committing(String path) {
-			this.path = path;
+			super(path);
+		}
+
+		@Override
+		void save(Bundle into) {
+			into.putString(THEN, then);
 		}
 
 		String folder() {
@@ -104,9 +103,13 @@ final class CommitSheet {
 	// So many files are listed at first; more on demand.
 	private static final int PAGE = 20;
 	private static final int MORE = 100;
+	private static final String STATE = "git-commit";
+	private static final String THEN = "then";
 
 	// It belongs to the process, so it goes on over a new screen.
 	private static Committing committing;
+	// What an ended process kept, until its sheet stands again.
+	private static Bundle ended;
 
 	private final DrawerGit git;
 	BottomSheetDialog dialog;
@@ -115,13 +118,14 @@ final class CommitSheet {
 
 	CommitSheet(DrawerGit git) {
 		this.git = git;
+		WhoCommits.keep(git, STATE, () -> committing, kept -> ended = kept);
 	}
 
 	private static CommitSheet shownBy() {
 		return DrawerGit.screen != null ? DrawerGit.screen.commit : null;
 	}
 
-	/** The screen goes; what was typed is kept in the repository. */
+	/** The screen goes; the message is kept in the repository. */
 	void destroy() {
 		dismissBar();
 		if (dialog != null) {
@@ -188,15 +192,9 @@ final class CommitSheet {
 				git.projects.<Object>onLibrary(files -> {
 					try {
 						boolean finished = Repo.finish(folder);
-						String to = Branches.pending(folder);
-						Branches.Changed cut = Branches.finish(folder);
-						if (!cut.done()) {
-							return failure(cut.inTheWay().isEmpty()
-									? git.activity.getString(
-											R.string.git_branch_would_lose)
-									: git.activity.getString(
-											R.string.git_switch_cut,
-											cut.inTheWay().get(0), to));
+						Repo.Failure cut = finish(git.activity, folder);
+						if (cut != null) {
+							return cut;
 						}
 						return new Read(Changes.look(folder, unsaved),
 								Changes.author(), Changes.draft(folder),
@@ -206,6 +204,17 @@ final class CommitSheet {
 					}
 				}, CommitSheet::failure, result -> wasRead(commit, problem,
 						result)));
+	}
+
+	/** Finish a change of branches cut short; why it cannot be, or null. */
+	static Repo.Failure finish(Activity activity, File folder)
+			throws Repo.Failure {
+		String to = Branches.pending(folder);
+		Branches.Changed cut = Branches.finish(folder);
+		return cut.done() ? null : failure(cut.inTheWay().isEmpty()
+				? activity.getString(R.string.git_branch_would_lose)
+				: activity.getString(R.string.git_switch_cut,
+						cut.inTheWay().get(0), to));
 	}
 
 	static Repo.Failure failure(String problem) {
@@ -241,9 +250,7 @@ final class CommitSheet {
 			commit.message = read.draft().isEmpty() && read.look().first()
 					? git.activity.getString(R.string.git_first_commit)
 					: read.draft();
-			commit.name = read.author().name();
-			commit.mail = read.author().mail();
-			commit.asksWho = !read.author().known();
+			commit.found(read.author());
 		}
 		commit.rows = rows(read.look());
 		Set<String> open = new HashSet<>();
@@ -376,6 +383,13 @@ final class CommitSheet {
 
 	/** Show the commit being prepared or made, where there is one. */
 	void show() {
+		if (ended != null) {
+			Bundle kept = ended;
+			ended = null;
+			start(WhoCommits.path(kept), kept.getString(THEN));
+			committing.typed(kept);
+			return;
+		}
 		Committing commit = committing;
 		dismissBar();
 		if (commit == null) {

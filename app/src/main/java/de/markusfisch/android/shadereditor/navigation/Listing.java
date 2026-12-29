@@ -15,12 +15,12 @@ public record Listing(String title, String subtitle, boolean readOnly,
 	/**
 	 * The first words of the README whose row has key; or, with library,
 	 * where the library in the folder key was copied from: published, from
-	 * Community.
+	 * Community, or waits, its update having begun.
 	 */
 	public record Intro(String text, String key, boolean library,
-			boolean published) {
+			boolean published, boolean waits) {
 		public Intro(String text, String key) {
-			this(text, key, false, false);
+			this(text, key, false, false, false);
 		}
 	}
 
@@ -59,9 +59,16 @@ public record Listing(String title, String subtitle, boolean readOnly,
 	 * @param listed  whether its rows stay rows where others are tiles
 	 * @param link    what stands at the end of its heading, to go on
 	 *                from there, or null
+	 * @param batch   in which batch its rows came: those of a later one
+	 *                stay below the ones before, also where they are tiles
 	 */
 	public record Section(String heading, int count, boolean ordered,
-			boolean listed, List<Row> rows, String link) {
+			boolean listed, List<Row> rows, String link, int batch) {
+		public Section(String heading, int count, boolean ordered,
+				boolean listed, List<Row> rows, String link) {
+			this(heading, count, ordered, listed, rows, link, 0);
+		}
+
 		public Section(String heading, int count, boolean ordered,
 				boolean listed, List<Row> rows) {
 			this(heading, count, ordered, listed, rows, null);
@@ -77,6 +84,12 @@ public record Listing(String title, String subtitle, boolean readOnly,
 		 */
 		public boolean leadsToAll() {
 			return link != null;
+		}
+
+		/** The same rows under heading. */
+		public Section with(String heading) {
+			return new Section(heading, count, ordered, listed, rows, link,
+					batch);
 		}
 
 		/** Rows that stay rows. */

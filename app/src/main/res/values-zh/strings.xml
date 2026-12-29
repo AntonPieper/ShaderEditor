@@ -164,6 +164,8 @@
 	<string name="power_connected">电源连接状态（充电为 1，否则为 0）</string>
 	<string name="wallpaper_offset">壁纸偏移量 (0.0 到 1.0)</string>
 	<string name="previous_frame">此着色器的上一帧，用于反馈</string>
+	<string name="camera_back_count">上次绘制以来后置摄像头的新画面数，无法使用时为 -1</string>
+	<string name="camera_front_count">上次绘制以来前置摄像头的新画面数，无法使用时为 -1</string>
 	<string name="camera_back">后置摄像头</string>
 	<string name="camera_front">前置摄像头</string>
 	<string name="camera_addent">摄像头纹理坐标增量</string>
@@ -171,10 +173,12 @@
 	<string name="date_time">年、月、日和当前秒数</string>
 	<string name="daytime">时、分、秒</string>
 	<string name="start_random">加载时生成的 0.0 到 1.0 之间的随机值</string>
-	<string name="can_save">此处能否保存和打开状态：1 或 0</string>
 	<string name="screen_in_pixels">整个画面的像素尺寸，在较小的通道中也一样</string>
 	<string name="screen_turn">屏幕旋转了几个直角：0 到 3</string>
 	<string name="is_wallpaper">着色器是否作为动态壁纸运行：1 或 0</string>
+	<string name="utc_offset">本地时间比 UTC 快的秒数，包含夏令时</string>
+	<string name="lock_screen">锁屏界面显示时为 1，否则为 0</string>
+	<string name="covered">画面中被遮挡的像素：左、下、右、上</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>
 	<string name="sound_sample">在声音着色器中是所绘块的第一个采样，在画面中是此刻听到的采样</string>
@@ -585,6 +589,7 @@
 	<string name="file_read_only_add">%s 为只读。保存副本后即可添加。</string>
 	<string name="copy_not_saved">副本未保存：%s</string>
 	<string name="copy_saved">副本已保存</string>
+	<string name="copy_name">%s 副本</string>
 	<string name="copy_kept">库中已有这些文件，保持原样。副本使用它们，而不是示例自带的：%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>
 	<string name="shadertoy_not_imported">未从 ShaderToy 导入：%s</string>
@@ -642,7 +647,8 @@
 	<string name="docs_microphone_kind">输入的来源</string>
 	<string name="docs_microphone">麦克风最新的 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。只有通道读取时才会录音。</string>
 	<string name="docs_playback">手机正在播放的声音（来自所有应用）的最新 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
-	<string name="docs_touches">本文件上次绘制以来的触摸，最新的在最后：x、y 为像素，z 为 4 × 手指 + 动作（0 被取消，1 按下，2 移动中，3 抬起），w 为距上一行的秒数。Android 传感器类型（如 android.sensor.gyroscope）给出的则是 x、y、z。计数为 -1 表示设备没有该传感器。</string>
+	<string name="docs_touches">自上次绘制本文件以来的触摸，最早的在前：x、y 为像素，z 为 4 × 手指 + 动作（0 取消，1 按下，2 停留，3 抬起），w 为距上一行的秒数。最后一行之后那一行的 w = -1。rawTouchesCount 表示行数。</string>
+	<string name="docs_list">自上次绘制本文件以来传感器的全部读数，最早的在前：x、y、z，w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数（名称加 Count）在设备没有该传感器时为 -1。</string>
 	<string name="docs_sound_kind">着色器的声音</string>
 	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundSample + int(gl_FragCoord.x)。在你打开之前保持静音。作为输入时：最近听到的 2048 个采样，最新的在最右边，静音时也有。</string>
 	<string name="docs_previous_kind">输入读取哪一幅画面</string>
@@ -720,6 +726,8 @@
 	<string name="passes_step">前进一帧</string>
 	<string name="passes_restart">重新开始</string>
 	<string name="restarted">已重新开始</string>
+	<string name="restart_held">未重新开始：无法读取画面，重新开始会丢失它</string>
+	<string name="restart_anyway">仍然重新开始</string>
 	<string name="passes_chip">通道，%1$s，画质 %2$s</string>
 	<string name="passes_chip_quality">通道，画质 %1$s</string>
 	<string name="a11y_quality">画质 %1$s</string>
@@ -866,11 +874,16 @@
 	<string name="sound_turn_off">关闭声音</string>
 	<string name="state_on">开启</string>
 	<string name="state_off">关闭</string>
+	<string name="sound_on">声音开</string>
+	<string name="sound_off">声音关</string>
+	<string name="sound_no_volume">音量 0</string>
+	<string name="sound_offer_hide">隐藏</string>
 	<string name="sound_off_app">声音已关闭：其他应用正在播放</string>
 	<string name="sound_off_headphones">声音已关闭：耳机已拔出</string>
 	<string name="sound_off_failed">声音已关闭：手机目前无法播放</string>
 	<string name="sound_volume_zero">媒体音量为 0</string>
 	<string name="turn_on">打开</string>
+	<string name="turn_off">关闭</string>
 	<string name="tuning_building">正在编译</string>
 	<string name="fix_add_uniform_name">添加 uniform %1$s</string>
 	<string name="fix_add_uniform_short">添加 uniform</string>
@@ -890,6 +903,9 @@
 	<string name="conflict_gone">%s 已删除</string>
 	<string name="conflict_unreadable">ShaderEditor 无法再读取 %s</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor 无法再读取 %s；未保存的文本保留在此</string>
+	<string name="conflict_not_saved">未保存：%s</string>
+	<string name="conflict_merge">合并</string>
+	<string name="conflict_merging">正在合并 %s…</string>
 	<string name="conflict_reload">从文件重新加载</string>
 	<string name="a11y_reloaded">已重新加载 %1$s</string>
 	<string name="conflict_keep">保留我的修改</string>
@@ -1055,7 +1071,7 @@
 	<string name="libraries">库</string>
 	<string name="library_added">已添加 %1$s</string>
 	<string name="library_cannot_add">无法添加 %1$s：%2$s</string>
-	<string name="library_not_undone">%1$s 仍在着色器中：%2$s 之后被更改过</string>
+	<string name="library_not_undone">%1$s 仍在着色器中：%2$s</string>
 	<string name="to_library">移到库…</string>
 	<string name="to_library_title">移到库</string>
 	<string name="to_library_name">库的名称</string>
@@ -1075,12 +1091,15 @@
 	<string name="library_needed">因 %1$s 需要而一并添加</string>
 	<string name="library_add_mine">添加我的库</string>
 	<string name="library_was_there">%1$s 已经存在，保持原样</string>
+	<string name="library_there_used">%1$s 原本就在；%2$s 现在用上了它</string>
 	<string name="library_moves">%1$s 将移入单独的文件夹</string>
 	<string name="library_until_now">原为 %1$s</string>
 	<string name="library_move_add">移动并添加</string>
 	<string name="library_added_moved">已添加 %1$s。%2$s 现在是文件夹 %3$s 中的 main.frag</string>
 	<string name="library_already">已在此着色器中：%1$s</string>
 	<string name="library_remove">移除</string>
+	<string name="library_include">引入</string>
+	<string name="library_file_included">已引入</string>
 	<string name="library_included">引用处：%1$s</string>
 	<string name="library_stays">用来试用它的小着色器。留在这里</string>
 	<string name="library_copied_from">复制自我的库 %1$s</string>
@@ -1104,20 +1123,27 @@
 	<string name="library_file_changes">将更改</string>
 	<string name="library_file_new">新增</string>
 	<string name="library_file_goes">将移除</string>
+	<string name="library_file_kept">保留，含你的改动</string>
+	<string name="library_file_merged">将更改，你的改动会保留</string>
 	<string name="library_file_yours">你改过它，你的改动会移除</string>
+	<string name="library_file_cut">写入中断后你又改过它：结尾可能缺失</string>
 	<string name="library_keep">同时保留旧文件</string>
 	<string name="library_keep_in">在 %1$s 中</string>
+	<string name="library_old_name">%s 旧版</string>
 	<string name="library_where">%1$s 现在在哪里？</string>
 	<string name="library_moved_away">它复制自 %1$s。该文件夹已不存在。\n\n%2$s 的副本保留并可继续使用。</string>
 	<string name="library_choose_folder">选择文件夹</string>
 	<string name="library_cannot_compare">无法比较 %1$s：%2$s</string>
 	<string name="library_not_updated">%1$s 保持原样：%2$s</string>
 	<string name="library_updated">已更新 %1$s</string>
-	<string name="library_not_put_back">未撤消，之后已更改：%1$s</string>
+	<string name="library_not_put_back">未撤消：%1$s</string>
 	<string name="library_cut_off">更新或撤消中途中断，部分文件是旧的，部分是新的。</string>
 	<string name="library_call_twice">你已有 %1$s，而它在 %2$s 中是新增的</string>
 	<string name="library_comparing">正在比较 %1$s…</string>
 	<string name="library_half">%1$s 只更改了一部分：%2$s</string>
+	<string name="library_demo">%1$s 的效果</string>
+	<string name="library_demo_live">运行中</string>
+	<string name="library_demo_touch">运行中 · 触摸试试</string>
 	<string name="library_community">社区 · 在线</string>
 	<string name="library_community_look">到社区看看</string>
 	<string name="library_community_none">社区中还没有库</string>
@@ -1125,14 +1151,35 @@
 	<string name="library_by_version">作者 %1$s · 版本 %2$d</string>
 	<string name="library_by_licence">作者 %1$s · 版本 %2$d · %3$s 许可证</string>
 	<string name="library_versions">作者 %1$s · 版本 %2$d → 版本 %3$d</string>
+	<string name="library_base_unknown">无法判断你在版本 %1$d 之后改动了什么：这些改动不会带入新版本</string>
+	<string name="library_news_drag">drag 现在自带通道：只需 include 和 dragged()。你原有的 input 行仍然有效。自己编写的通道请 include drag/read.glsl。</string>
 	<string name="library_look_update">检查更新</string>
 	<string name="library_update">更新 %1$s</string>
+	<string name="library_update_now">更新</string>
+	<string name="library_to_update">继续更新</string>
+	<string name="library_go_on">继续更新</string>
+	<string name="library_abort">中止更新</string>
+	<string name="library_abort_ask">中止更新？</string>
+	<string name="library_abort_what">%1$s 仍为版本 %2$d。你已做的选择会丢失。</string>
+	<string name="library_abort_lost">你所做的选择将会丢失。</string>
+	<string name="library_abort_not">保留</string>
+	<string name="library_waits">它的一个更新在等待</string>
+	<string name="library_keep_deciding">继续选择</string>
+	<string name="library_decided_goes">你之后又改过它，已做的选择会移除</string>
+	<string name="library_delete_update">已开始的更新和你做的选择也会一并删除。</string>
+	<string name="library_both_changed">你和版本 %1$d 都改过</string>
+	<string name="library_version">版本 %1$d</string>
+	<string name="library_changed_by_you">你改过</string>
+	<string name="library_not_in_version">版本 %1$d 中没有</string>
+	<string name="library_looks">之后，你的着色器画面可能会有变化。</string>
 	<string name="library_up_to_date">%1$s 已是最新</string>
 	<string name="library_is_version">%1$s 现在是版本 %2$d</string>
 	<string name="library_older">%1$s 保持版本 %2$d，已有版本 %3$d</string>
 	<string name="library_offline">%1$s 未更改：无法连接社区。联网后请重试</string>
 	<string name="library_gone">%1$s 已不在社区中。着色器中的副本会保留并可继续使用</string>
 	<string name="library_renamed">%1$s 在社区中现名为 %2$s。未做任何更改。要使用新库，请添加 %2$s</string>
+	<string name="library_half_gone">%1$s 只更新了一部分，且已不在社区中。请把旧文件放回 lib/%1$s，或将其删除</string>
+	<string name="library_half_renamed">%1$s 只更新了一部分，现在在社区中名为 %2$s。请保存你在 lib/%1$s 中的改动，删除该文件夹，添加 %2$s 并修改 include 行</string>
 	<string name="library_newer_app">%1$s 需要更新版本的本应用</string>
 	<string name="library_damaged">%1$s 下载后已损坏。未做任何更改，请重试</string>
 	<string name="nav_update">有更新</string>
@@ -1193,6 +1240,7 @@
 	<string name="states_title">已保存的状态</string>
 	<string name="states_title_size">%1$s · %2$s</string>
 	<string name="states_new">新建</string>
+	<string name="just_now">刚刚</string>
 	<string name="states_duplicate">复制一份</string>
 	<string name="states_running">运行中</string>
 	<string name="states_failed">现在无法更改状态。手机空间可能已满。</string>
@@ -1203,40 +1251,6 @@
 	<string name="states_not_taken">未接收状态：%1$s</string>
 	<string name="said_state_damaged">其中的状态已损坏</string>
 	<string name="said_no_state_to_send">着色器未运行，或此状态中没有与其匹配的画面</string>
-	<string name="state_save">保存状态</string>
-	<string name="state_open">打开状态…</string>
-	<string name="state_saved">已保存 %s</string>
-	<string name="state_in_example">示例无法更改</string>
-	<string name="state_no_place">无法在 %s 旁保存内容</string>
-	<string name="state_phone_full">未保存：手机存储空间已满</string>
-	<string name="state_not_saved">未保存：%s</string>
-	<string name="state_not_running">未保存：%s 没有在运行</string>
-	<string name="state_before">之前</string>
-	<string name="state_unsaved">未保存 · %s</string>
-	<string name="state_opened">已打开 %s</string>
-	<string name="state_saved_from">%1$s，保存自 %2$s</string>
-	<string name="state_nothing_saved">还没有已保存的状态</string>
-	<string name="state_not_from_title">不属于此着色器</string>
-	<string name="state_not_from">“%1$s”保存自 %2$s，无法在此运行。</string>
-	<string name="state_no_fit_title">%s 不匹配</string>
-	<string name="state_unreadable_title">无法读取 %s</string>
-	<string name="state_newer_title">由更新的版本保存</string>
-	<string name="state_not_opened_title">无法打开 %s</string>
-	<string name="state_not_kept">无法保留当前运行的内容，因此没有打开任何状态。</string>
-	<string name="state_not_kept_full">手机存储空间已满，无法保留当前运行的内容。没有打开任何状态。</string>
-	<string name="state_not_read">无法读取该文件。它可能已被移动或删除。</string>
-	<string name="state_none">此文件中没有已保存的着色器状态。</string>
-	<string name="state_damaged">此状态已损坏或不完整，无法打开。</string>
-	<string name="state_newer">此状态由更新版本的 Shader Editor 保存。请更新应用后再打开。</string>
-	<string name="state_too_large">此状态对本设备的内存来说太大。</string>
-	<string name="state_device">本设备无法复制此着色器所记住的纹理。</string>
-	<string name="state_other_shader">此状态来自另一个着色器，或此着色器的另一个版本：两者在 %1$s 上不同。</string>
-	<string name="state_other_target">此状态不匹配：%1$s 保存时为 %2$s，现在为 %3$s。</string>
-	<string name="state_saved_upright">%s 是竖屏时保存的。将手机竖过来即可打开。</string>
-	<string name="state_saved_sideways">%s 是横屏时保存的。将手机横过来即可打开。</string>
-	<string name="state_overtaken">在此状态打开之前，已打开了其他内容。</string>
-	<string name="state_no_shader">此着色器无法运行，因此无法打开该状态。</string>
-	<string name="state_started_anew">本设备无法恢复该状态。着色器已重新开始。</string>
 	<!-- SaidWords: what the app finds in a shader or cannot give it -->
 	<string name="said_unset_type">%1$s 的类型不对，所以没有赋值；内置的是 %2$s</string>
 	<string name="said_reads_zero">没有任何东西给 %1$s 赋值，所以它是 0</string>
@@ -1262,7 +1276,7 @@
 	<string name="said_playback_not_here">%1$s 读到静音：这里无法读取设备正在播放的声音</string>
 	<string name="said_keep_size">要保留的内容在每个屏幕上必须一样大：请给它的通道写上 size=宽x高</string>
 	<string name="said_keep_large">这个通道要保留 %1$s MB，最多只能保留 %2$s MB；请把它改小</string>
-	<string name="said_keep_no_history">keep=yes 不起作用，因为没有代码读取 %1$s 的上一帧；请用 frame=previous 读取它，或删除 keep=yes</string>
+	<string name="said_keep_no_history">keep= 不起作用，因为没有代码读取 %1$s 的上一帧；请用 frame=previous 读取它，或删除 keep=</string>
 	<string name="said_keep_damaged">这个着色器保留的内容有一部分已损坏，这部分会重新开始</string>
 	<string name="said_keep_not_read">现在读不出这个着色器保留的内容，所以它重新开始，这次不保留任何内容</string>
 	<string name="said_keep_not_written">这个着色器要保留的内容写不进去，手机可能已满；应用结束后这些内容就会丢失</string>
@@ -1286,8 +1300,6 @@
 	<string name="said_text_has_no">文本没有 %1$s=；请删除它；如果 %2$s 是着色器，请写 as=glsl</string>
 	<string name="said_text_needs_300">%1$s 按文本读取，这需要 #version 300 es</string>
 	<string name="said_text_past_device">%1$s 有 %2$s 行，最长的一行有 %3$s 个字符：本设备能读取的文本最多为 %4$s × %4$s，共 %5$s 个位置</string>
-	<string name="said_ask_no_pass">%1$s 不是可读取的着色器，因此在此点按不会保存或打开任何内容</string>
-	<string name="said_ask_size">%1$s 必须在每一帧只绘制一个像素，因此在此点按不会保存或打开任何内容；请在其中只写 #pragma se pass size=1x1</string>
 	<string name="said_no_listing">此存储无法列出文件夹内容</string>
 	<string name="said_read_only_storage">此存储为只读</string>
 	<string name="said_read_only_folder">此文件夹为只读</string>
@@ -1353,6 +1365,8 @@
 	<string name="said_not_read_says">无法读取 %1$s：%2$s</string>
 	<string name="said_cannot_be_read">无法读取它</string>
 	<string name="said_changed_again">文件又发生了更改</string>
+	<string name="said_conflicts_open">其中有尚未解决的冲突</string>
+	<string name="said_cannot_merge">这两份文本无法在此合并</string>
 	<string name="said_not_kept_first">无法先保留其未保存的文本</string>
 	<string name="said_not_recovered">无法恢复 %1$s 的未保存文本：%2$s</string>
 	<string name="said_too_large_for_device">内容对此设备来说过大</string>
@@ -1386,6 +1400,30 @@
 	<string name="said_not_open_folder">文件夹未打开</string>
 	<string name="said_no_files_to_send">文件夹中没有可发送的文件</string>
 	<string name="said_was_closed">%1$s 已关闭</string>
+	<string name="said_too_many_files">其中的文件将超过 %1$s 个；请把你自己的文件移出 lib/%2$s</string>
+	<string name="said_not_named">%1$s 不再是此项目的库</string>
+	<string name="said_changed_since">%1$s 在此期间被修改过；请重新比较</string>
+	<string name="said_changed_elsewhere">%1$s 在别处也被修改了；请打开它并选择保留哪一份</string>
+	<string name="said_move_by_hand">此存储无法移动文件：请把着色器以 %1$s 的名字放进单独的文件夹</string>
+	<string name="said_add_to_shader">请把 %1$s 添加到使用此文件的着色器</string>
+	<string name="said_library_own_file">%1$s 是该库自己的文件；请把它添加到另一个着色器</string>
+	<string name="said_copy_lacks">%1$s 不存在；lib/%2$s 保持原样；请重命名 lib/%2$s，然后重新添加库</string>
+	<string name="said_include_cannot_say">include 无法写出“%1$s”；请重命名</string>
+	<string name="said_needs_added">%1$s 需要 %2$s。请打开 %1$s，在其中添加 %2$s，然后添加 %1$s</string>
+	<string name="said_needs_first">%1$s 需要 %2$s。请打开 %3$s，先在其中添加 %2$s</string>
+	<string name="said_line_wrong">%1$s 第 %2$s 行：%3$s；请更正该行</string>
+	<string name="said_save_first">%1$s 有未保存的更改；请先保存</string>
+	<string name="said_outside_library">%1$s 第 %2$s 行指向库以外的文件；请修改该行</string>
+	<string name="said_other_source">lib/%1$s 是 %2$s，因此未添加 %3$s；请先重命名 lib/%1$s</string>
+	<string name="said_other_source_own">lib/%1$s 是 %2$s，因此未添加你的 %3$s；请先重命名 lib/%1$s</string>
+	<string name="said_library_kept">lib/%1$s 已存在，保持原样；要添加此库请先将它重命名</string>
+	<string name="said_no_glsl">%1$s 中没有 .glsl 文件；请放入一个</string>
+	<string name="said_not_copied">无法以此名称复制 %1$s；请重命名</string>
+	<string name="said_holds_too_many">%1$s 中的文件超过 %2$s 个；请移出一些</string>
+	<string name="said_not_beside">所选文件夹不在项目旁；请选择项目旁的一个</string>
+	<string name="said_changed_after">%1$s 之后已更改</string>
+	<string name="said_later_update">%1$s 有一个较新的更新在等待</string>
+	<string name="said_update_damaged">等待中的更新已损坏</string>
 	<string name="said_too_large">它太大了</string>
 	<string name="said_pictures_not_followed">此文件夹的图片尚未跟上重命名，请重试</string>
 	<string name="said_library_not_followed">库中文件的记录尚未跟上重命名，请重试</string>
@@ -1435,6 +1473,70 @@
 	<string name="said_not_a_zip">它不是 ZIP 文件，或者是空的</string>
 	<string name="said_cut_off">文件被截断或已损坏：末尾没有列出已读取的 %1$s 个条目</string>
 	<string name="said_holds_no_files">其中没有文件</string>
+	<string name="said_holds_more_files">其中的文件超过 %1$s 个</string>
+	<string name="said_holds_more_bytes">其中的内容超过了 %1$s</string>
+	<string name="said_name_twice">其中有两个 %1$s</string>
+	<string name="said_name_file_and_folder">%1$s 既是文件又是文件夹</string>
+	<string name="said_name_path_too_long">%1$s 超过了路径的长度上限</string>
+	<string name="said_name_outside">%1$s 不是库内的名称</string>
+	<string name="said_name_bad_character">%1$s 的名称含有文件夹不允许的字符</string>
+	<string name="said_name_too_long">%1$s 超过了名称的长度上限</string>
+	<string name="said_names_by_case">%1$s 和 %2$s 仅大小写不同，手机无法区分</string>
+	<string name="said_folder_names_too_long">其中文件夹的名称太长</string>
+	<string name="said_made_newer">ZIP 由更新版本的 ShaderEditor 制作（格式 %1$s），请更新应用</string>
+	<string name="said_library_empty">库里没有文件</string>
+	<string name="said_no_room_for_more">%1$s，而且手机没有更多空间</string>
+	<string name="said_old_lines_apart">转换后无法区分它的各行</string>
+	<string name="said_old_rewritten">第 %1$s 行在转换要改写的文本中含有字符 %2$s，请删除</string>
+	<string name="said_old_outside">第 %1$s 行含有字符 %2$s，且不在转换后的着色器中，请删除</string>
+	<string name="said_old_comment">第 %1$s 行在转换会去掉的注释中含有字符 %2$s，请删除</string>
+	<string name="said_old_backslash">第 %1$s 行的注释以反斜杠和字符 %2$s 结尾；旧渲染器丢掉该字符，注释因此延续到下一行。请删除这两者</string>
+	<string name="said_old_in_code">第 %1$s 行的代码中含有字符 %2$s：旧渲染器会丢掉它，文件中则读作空格。请删除</string>
+	<string name="said_texture_changed">打开着色器后，库纹理 \"%1$s\" 从 %2$sx%3$s 变为 %4$sx%5$s 像素；请重新打开着色器</string>
+	<string name="said_texture_empty">库纹理 \"%1$s\" 没有像素；请重新导入</string>
+	<string name="said_texture_too_big">库纹理 \"%1$s\" 有 %2$s 像素，超过每张图片 %3$s 的上限；请使用更小的纹理</string>
+	<string name="said_texture_unreadable">库纹理 \"%1$s\" 已不存在或无法解码；请重新导入</string>
+	<string name="said_texture_removed">打开着色器后，库纹理 \"%1$s\" 已被删除；请重新打开着色器</string>
+	<string name="said_texture_not_cubemap">库纹理 \"%1$s\" 无法切成立方体贴图的六个面；请作为立方体贴图重新导入</string>
+	<string name="said_texture_not_encoded">库纹理 \"%1$s\" 无法编码为 PNG</string>
+	<string name="said_texture_no_memory">库纹理 \"%1$s\" 放不进内存；请关闭其他应用或使用更小的纹理</string>
+	<string name="said_texture_database">无法从数据库读取库纹理 \"%1$s\"；请重试</string>
+	<string name="said_needs_unknown">它需要 %1$s，但社区中没有</string>
+	<string name="said_needs_two">它同时需要 %1$s 和 %2$s，而 lib/ 里只能放一个 %3$s</string>
+	<string name="said_needs_many">它需要的其他库超过 %1$s 个</string>
+	<string name="said_needs_unreadable">它的清单无法读取</string>
+	<string name="said_zip_not_folder">ZIP 中没有文件夹 %1$s</string>
+	<string name="said_zip_too_large">ZIP 太大</string>
+	<string name="said_file_too_large">文件太大</string>
+	<string name="said_toy_broken">JSON 在第 %1$s 行被截断或已损坏，请重新复制</string>
+	<string name="said_toy_too_large">JSON 太大，无法读取</string>
+	<string name="said_toy_not_a_shader">这不是 ShaderToy 的着色器</string>
+	<string name="said_toy_error">ShaderToy 返回了错误：%1$s</string>
+	<string name="said_toy_no_passes">着色器没有任何通道 (pass)</string>
+	<string name="said_toy_no_code">%1$s（第 %2$s 个 pass）没有代码</string>
+	<string name="said_toy_two_images">着色器有两个 Image pass</string>
+	<string name="said_toy_too_many_buffers">缓冲区比字母还多</string>
+	<string name="said_toy_same_buffer">两个 pass 写入 Buffer %1$s</string>
+	<string name="said_toy_no_image">着色器没有 Image pass</string>
+	<string name="said_toy_several">文本中有 %1$s 个着色器，只导入了第一个。</string>
+	<string name="said_toy_no_channel">%1$s 的一个输入没有指定 0 到 3 的通道，已略去。</string>
+	<string name="said_toy_cubemap_tab">%1$s 标签页绘制立方体贴图，应用无法做到。代码保存在 %2$s 中，不会运行。</string>
+	<string name="said_toy_volume_tab">%1$s 标签页绘制三维纹理，应用无法做到。代码保存在 %2$s 中，不会运行。</string>
+	<string name="said_toy_sound_tab">%1$s 标签页生成声音，应用不支持。代码保存在 %2$s 中，不会运行。</string>
+	<string name="said_toy_other_tab">导入功能不认识标签页 %1$s 的类型。代码保存在 %2$s 中，不会运行。</string>
+	<string name="said_toy_own_main">%1$s 自己定义了 main，因此保持原样，没有 ShaderToy 的输入。</string>
+	<string name="said_toy_texture">%1$s 原本读取 ShaderToy 的纹理%2$s，它不属于着色器。在你附加图片之前读到黑色；方法见文件。</string>
+	<string name="said_toy_cube_a">%1$s 原本读取 Cube A，即绘制立方体贴图的 pass，应用无法做到。读到黑色。</string>
+	<string name="said_toy_cubemap">%1$s 原本读取 ShaderToy 的立方体贴图%2$s，它不属于着色器。在你附加图片之前读到黑色；方法见文件。</string>
+	<string name="said_toy_volume">%1$s 原本读取 ShaderToy 的三维纹理%2$s，应用无法加载。读到黑色。</string>
+	<string name="said_toy_keyboard">%1$s 原本读取键盘，应用中没有。读到黑色：没有任何键按下。</string>
+	<string name="said_toy_webcam">%1$s 原本读取网络摄像头，导入时不会接上应用的相机。读到黑色。</string>
+	<string name="said_toy_mic">%1$s 原本读取麦克风，应用不会把它转成图像。读到黑色。</string>
+	<string name="said_toy_music">%1$s 原本读取音乐%2$s，应用不会把它转成图像。读到黑色。</string>
+	<string name="said_toy_video">%1$s 原本读取视频%2$s，应用不播放它。读到黑色。</string>
+	<string name="said_toy_buffer">%1$s 原本读取一个缓冲区，这个着色器没有它。读到黑色。</string>
+	<string name="said_toy_kind">%1$s 原本读取类型为 \"%2$s\" 的内容，导入功能不认识。读到黑色。</string>
+	<string name="said_toy_unknown">%1$s 没有附加输入，因为代码没有说明通道读取什么。读到黑色；文件中列出了可选的行。</string>
 	<string name="said_state_not_kept">已保存的状态。手机空间可能已满。</string>
 	<string name="said_part_too_large">%1$s 太大</string>
 	<string name="said_not_removed_now">无法删除 %1$s：%2$s</string>
@@ -1526,12 +1628,17 @@
 	<string name="said_no_command">#pragma se 需要命令：请写 #pragma se input、pass、output、loop、control、draw、sound 或 ask</string>
 	<string name="said_unknown_command">未知命令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw、sound 和 ask</string>
 	<string name="said_path_unclosed">路径缺少右引号</string>
-	<string name="said_unknown_source">#pragma se input 中的来源 %1$s 未知，可用的词是 %2$s、%3$s、%4$s、%5$s 和 %6$s，或传感器类型，例如 android.sensor.gyroscope；文件请加引号，\"%1$s\"</string>
+	<string name="said_unknown_source">#pragma se input 中的来源 %1$s 未知，可用的词有 %2$s、%3$s、%4$s、%5$s 和 %6$s；文件请用引号括起，\"%1$s\"</string>
 	<string name="said_axes">axes=%1$s：请从 %2$s 中写两个</string>
 	<string name="said_write_as_vec4">请写成：uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s 是内置 uniform 的名称，请给它换个名字</string>
 	<string name="said_no_sensor">这里没有传感器 %1$s：%2$s 为 -1</string>
+	<string name="said_list_sizes">此处是 %1$s[%2$s]，%4$s:%5$s 处是 %1$s[%3$s]：一个着色器只有一个 %1$s，请删掉其中一个</string>
+	<string name="said_old_word">%1$s 现在叫 %2$s：请写 %3$s; 只有带选项时才需要一行 #pragma se input %2$s</string>
+	<string name="said_samples_line">%1$s 不需要这一行：写 uniform highp sampler2D %1$s; 即可；带 filter= 或 wrap= 的行保留</string>
+	<string name="said_sensor_line">#pragma se input %1$s 已取消，传感器不需要这一行：写 uniform vec4 rawGyroscope[32]; 名称为 %2$s 之一</string>
+	<string name="said_touches_line">触摸不需要这一行：写 uniform vec4 rawTouches[32]; 即可；带 axes= 的行保留</string>
 	<string name="said_one_row">%1$s= 不适用于 %2$s，它的采样在本帧只有一行；请移除</string>
 	<string name="said_filter_both">filter 同时设置 min 和 mag，请写 filter=... 或 min=... mag=... 其中之一</string>
 	<string name="said_input_needs">#pragma se input 需要路径或选项，例如 #pragma se input \"assets/noise.png\"</string>
@@ -1554,8 +1661,6 @@
 	<string name="said_loop_twice">%1$s 列出了两次，但每轮只轮到一次；若要每轮运行 2 次，请在其中写 #pragma se pass steps=2</string>
 	<string name="said_sound_needs">#pragma se sound 需要生成声音的着色器，例如 #pragma se sound \"Song.frag\"</string>
 	<string name="said_sound_only_path">#pragma se sound 只接受路径，请移除 %1$s</string>
-	<string name="said_ask_needs">#pragma se ask 需要一个单像素通道来说明手指下是什么，例如 #pragma se ask \"ask.frag\"</string>
-	<string name="said_ask_only_path">#pragma se ask 只接受路径，请移除 %1$s</string>
 	<string name="said_draw_later_key">%1$s= 将在以后的版本提供，当前版本绘制 vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw 需要先写绘制内容，取 %1$s 之一，例如 #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw 需要顶点数，例如 #pragma se draw %1$s vertices=1000 blend=add</string>
@@ -1581,6 +1686,8 @@
 	<string name="said_unknown_key">#pragma se %2$s 不认识键 \'%1$s\'，可用：%3$s</string>
 	<string name="said_repeated_key">键 %1$s 重复，只需写一次</string>
 	<string name="said_bad_choice">%1$s=%2$s 无效，请用 %1$s=%3$s</string>
+	<string name="said_bad_keep">keep=%1$s 无效，请使用 keep=yes 或 keep=shared</string>
+	<string name="said_ask_gone">se ask 已取消：请删除该行。keep=yes 标记的内容会自动保留</string>
 	<string name="said_bad_wrap">wrap=%1$s 无效，请用 wrap=MODE 或 wrap=MODE,MODE，MODE 为 %2$s</string>
 	<string name="said_write_path">路径 %1$s 无效，请用双引号书写，例如 \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se 不能用 \\ 续行，请写在一行内</string>
@@ -1618,7 +1725,6 @@
 	<string name="said_one_pass_line">每个文件只能有一个 #pragma se pass，请合并到第 %1$s 行的那个</string>
 	<string name="said_one_draw_line">每个文件只能有一个 #pragma se draw，请合并到第 %1$s 行的那个</string>
 	<string name="said_one_sound_line">只能有一个 #pragma se sound，请移除这一个或第 %1$s 行的那个</string>
-	<string name="said_one_ask_line">只能有一个 #pragma se ask，请移除这一个或第 %1$s 行的那个</string>
 	<string name="said_one_loop_line">每个文件只能有一个 #pragma se loop，一个文件只属于一个循环；请合并到第 %1$s 行的那个</string>
 	<string name="said_format_tried_half">format=%1$s 需要能绘制到半精度浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s 需要能绘制到 32 位浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
@@ -1652,7 +1758,6 @@
 	<string name="said_tiles_fps">通道与其图块一起绘制，请在 %2$s 中也写 fps=%1$s</string>
 	<string name="said_target_in_fragment">通道的目标在其片段着色器中设置，请将此行移到 %1$s</string>
 	<string name="said_sound_in_fragment">着色器的声音在其片段着色器中指定，请将此行移到 %1$s</string>
-	<string name="said_ask_in_fragment">着色器的 se ask 通道在其片段着色器中指定，请将此行移到 %1$s</string>
 	<string name="said_loop_in_fragment">通道的循环在其片段着色器中声明，请将此行移到 %1$s</string>
 	<string name="said_not_vertex">没有定义 %1$s，因此不能作为 %2$s 的顶点着色器</string>
 	<string name="said_says_no_draw">%1$s 未说明绘制什么：请添加 %2$s points vertices=1000 blend=add</string>
@@ -1662,7 +1767,6 @@
 	<string name="said_not_sound_shader">%1$s 不是着色器；请指定一个向每个像素写入采样的着色器</string>
 	<string name="said_makes_no_sound">%1$s 没有定义 %2$s，因此不发声</string>
 	<string name="said_sound_has_sound">声音本身没有声音，请移除该行</string>
-	<string name="said_sound_has_ask">声音没有按钮，请移除 se ask</string>
 	<string name="said_sound_has_pass">声音总是每次绘制 256 个采样，请移除 se pass</string>
 	<string name="said_sound_has_output">声音的数值格式固定且从零开始，请移除 se output</string>
 	<string name="said_sound_whole">%1$s 绘制整数，不发声，请在其中写 out vec4</string>
@@ -1764,6 +1868,16 @@
 	<string name="said_colour_form">颜色值应是由普通数字构成的 vec3(r, g, b) 或 vec3(v)，如 vec3(0.5, 0.6, 0.8)，而不是 \'%1$s\'</string>
 	<string name="said_no_number">\'%1$s\' 不是数字，请写普通数字，如 0.5</string>
 	<string name="said_colour_part">颜色分量为 0 到 1，而不是 %1$s</string>
+	<string name="said_manifest_colon">键后应有 \':\'</string>
+	<string name="said_manifest_comma">应有 \',\' 或 \'}\'</string>
+	<string name="said_manifest_quoted">应有双引号括起的字符串</string>
+	<string name="said_manifest_open_string">字符串未结束</string>
+	<string name="said_manifest_not_object">清单必须是一个 JSON 对象</string>
+	<string name="said_manifest_value">值必须是字符串或数字</string>
+	<string name="said_manifest_after">JSON 对象之后还有多余的文本</string>
+	<string name="said_manifest_key">未知的键 \"%1$s\"</string>
+	<string name="said_manifest_entry">\"entry\" 必须是字符串，实际是 %1$s</string>
+	<string name="said_manifest_library">库 \"%1$s\"：请写成 作者/名称@版本，或写成以 ../ 开头的路径</string>
 	<string name="describe">添加说明</string>
 	<string name="description_change">修改说明</string>
 	<string name="description_hint">这个着色器做什么？</string>
@@ -1779,4 +1893,62 @@
 	<string name="write_code">代码</string>
 	<string name="description_beside">说明在此期间已被修改。你写的内容已添加在它上方。</string>
 	<string name="readme_beside">README 在此期间已被修改。你写的内容已添加到末尾。</string>
+	<string name="value">值</string>
+	<string name="value_none">%1$s 在此处没有值</string>
+	<string name="value_not_reached">%1$s：此顶点未执行到这里</string>
+	<string name="value_not_reached_pixel">%1$s：此像素未执行到这里，或已被丢弃</string>
+	<string name="value_last">共执行 %1$s 次，此为最后一次</string>
+	<string name="value_pixel">像素 %1$s, %2$s（从左下角起）</string>
+	<string name="value_old">查看值需要 #version 300 es</string>
+	<string name="value_all">所有顶点：%1$s</string>
+	<string name="value_range">%1$s 至 %2$s</string>
+	<string name="a11y_value_of">%1$s 的值</string>
+	<string name="go_back">返回</string>
+	<string name="go_back_knob">显示的时间</string>
+	<string name="go_back_knob_rests">未选择</string>
+	<string name="go_back_every_second">每秒一个</string>
+	<string name="go_back_now">现在</string>
+	<string name="go_back_earlier">更早：单张画面</string>
+	<string name="go_back_nothing">暂时没有可返回的内容。</string>
+	<string name="go_back_confirm">从这里继续</string>
+	<string name="go_back_went">已返回到 %1$s</string>
+	<string name="go_back_left">离开于\n%1$s</string>
+	<string name="go_back_stood_minutes">停留 %1$d 分钟</string>
+	<string name="go_back_stood_hours">停留 %1$d 小时</string>
+	<string name="go_back_seconds_ago">%1$d 秒前</string>
+	<string name="go_back_minutes_seconds_ago">%1$d 分 %2$d 秒前</string>
+	<string name="go_back_minutes_ago">%1$d 分钟前</string>
+	<string name="go_back_yesterday">昨天 %1$s</string>
+	<string name="merge_yours">你的</string>
+	<string name="merge_file">文件</string>
+	<string name="merge_next_conflict">下一处冲突</string>
+	<string name="merge_previous_conflict">上一处冲突</string>
+	<string name="merge_conflict_of">冲突 %1$d / %2$d</string>
+	<plurals name="merge_more_conflicts">
+		<item quantity="other">还有 %d 处冲突</item>
+	</plurals>
+	<string name="merge_no_conflicts">没有冲突了</string>
+	<string name="merge_mark_left">第 %d 行还留有冲突标记</string>
+	<string name="merge_go_there">转到该行</string>
+	<string name="merge_next_file">下一个文件</string>
+	<string name="merge_both">两者</string>
+	<string name="merge_combine">组合</string>
+	<string name="merge_combined">已组合</string>
+	<string name="merge_keep">保留：%s</string>
+	<string name="merge_kept">已保留：%s</string>
+	<string name="merge_band_drawn">画面所用</string>
+	<string name="merge_band_before">双方更改之前</string>
+	<string name="merge_end_of_conflict">冲突结束</string>
+	<string name="merge_rest">文件其余部分：%s</string>
+	<string name="merge_marks_are_text">这些标记属于正文</string>
+	<string name="merge_bring_back">恢复此文件的冲突</string>
+	<string name="merge_all_files_more">所有文件…</string>
+	<string name="merge_decide">解决冲突</string>
+	<string name="merge_open">待选择</string>
+	<string name="merge_decided">已选择</string>
+	<string name="merge_keep_it">保留</string>
+	<string name="merge_delete_it">删除</string>
+	<plurals name="merge_conflicts">
+		<item quantity="other">%d 处冲突</item>
+	</plurals>
 </resources>

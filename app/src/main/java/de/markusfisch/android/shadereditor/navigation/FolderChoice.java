@@ -83,6 +83,7 @@ public final class FolderChoice {
 			// Nothing can be moved into Explore, nor made there.
 			if (item.tap() == Tap.READ_README ||
 					item.tap() == Tap.COMPARE || item.tap() == Tap.UPDATE ||
+					item.tap() == Tap.GO_ON ||
 					item.row() != null && Explore.isLine(item.row())) {
 				continue;
 			}
@@ -141,9 +142,20 @@ public final class FolderChoice {
 	 * What stands under the rows for notice: nothing is made or removed
 	 * here, only read or, unless a file moves, chosen again.
 	 */
-	public static Notice notice(Notice notice, Moving moving) {
+	public static Notice notice(Notice notice, Moving moving,
+			List<Item> items) {
 		if (notice == null) {
 			return null;
+		}
+		// That there is no shader is said to who browses the library; here
+		// it is only true of a folder that lists nothing at all.
+		if (notice.kind() == Notice.Kind.NO_SHADERS) {
+			for (Item item : items) {
+				if (item.row() != null && item.tap() != Tap.ELSEWHERE) {
+					return null;
+				}
+			}
+			notice = new Notice(Notice.Kind.EMPTY, notice.reason());
 		}
 		List<Notice.Action> actions = new ArrayList<>(notice.actions());
 		actions.retainAll(EnumSet.of(Notice.Action.STOP,

@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.opengl.SensorSources.Rotation;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.RotationVector;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Battery;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Clock;
+import de.markusfisch.android.shadereditor.opengl.SystemSources.LockScreen;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.MediaVolume;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Microphone;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.NightMode;
@@ -38,6 +39,8 @@ public final class UniformTable {
 	public static final String BACKBUFFER = "backbuffer";
 	static final String CAMERA_BACK = "cameraBack";
 	static final String CAMERA_FRONT = "cameraFront";
+	static final String CAMERA_BACK_COUNT = "cameraBackCount";
+	static final String CAMERA_FRONT_COUNT = "cameraFrontCount";
 
 	public static final List<UniformDef> BUILTINS = List.of(
 			uniform("time", FLOAT, R.string.time_in_seconds_since_load,
@@ -105,9 +108,6 @@ public final class UniformTable {
 			uniform("offset", VEC2, R.string.wallpaper_offset,
 					(in, out) -> out.setVec2(in.offsetX, in.offsetY))
 					.on(Change.OFFSET),
-			uniform("canSave", INT, R.string.can_save,
-					(in, out) -> out.setInt(in.canSave ? 1 : 0))
-					.on(Change.BUILD),
 			uniform("startRandom", FLOAT, R.string.start_random,
 					(in, out) -> out.setFloat(in.startRandom))
 					.on(Change.BUILD),
@@ -121,13 +121,13 @@ public final class UniformTable {
 					(magnetic, out) -> setVec3(out, magnetic.values)),
 			uniform("light", FLOAT, R.string.light, SensorSources.LIGHT,
 					(light, out) -> setFloat(out, light.values))
-					.on(Change.TOLD),
+					.on(Change.SENSED),
 			uniform("pressure", FLOAT, R.string.pressure, SensorSources.PRESSURE,
 					(pressure, out) -> setFloat(out, pressure.values))
-					.on(Change.TOLD),
+					.on(Change.SENSED),
 			uniform("proximity", FLOAT, R.string.proximity, SensorSources.PROXIMITY,
 					(proximity, out) -> setFloat(out, proximity.values))
-					.on(Change.TOLD),
+					.on(Change.SENSED),
 			uniform("rotationVector", VEC3, R.string.device_rotation_vector,
 					RotationVector.KEY,
 					(vector, out) -> setVec3(out, vector.values)),
@@ -179,6 +179,23 @@ public final class UniformTable {
 			uniform("daytime", VEC3, R.string.daytime, Clock.KEY,
 					(clock, out) -> out.setVec3(clock.hour, clock.minute, clock.second))
 					.on(Change.CLOCK_SECOND),
+			// With date, so that date.w - utcOffset is UTC.
+			uniform("utcOffset", INT, R.string.utc_offset, Clock.KEY,
+					(clock, out) -> out.setInt(clock.utcOffset))
+					.on(Change.CLOCK_SECOND),
+			// In the pixels of the pass that reads it, as touch.
+			UniformDef.scaled("covered", VEC4, R.string.covered,
+					SystemSources.Cover.KEY, (cover, in, out) -> {
+						int[] c = cover.covered;
+						float x = in.surfaceWidth > 0
+								? in.width / in.surfaceWidth : 0;
+						float y = in.surfaceHeight > 0
+								? in.height / in.surfaceHeight : 0;
+						out.setVec4(c[0] * x, c[1] * y, c[2] * x, c[3] * y);
+					}).on(Change.TOLD),
+			uniform("locked", INT, R.string.lock_screen, LockScreen.KEY,
+					(lock, out) -> out.setInt(lock.locked ? 1 : 0))
+					.on(Change.TOLD),
 			uniform("mediaVolume", FLOAT, R.string.media_volume_level, MediaVolume.KEY,
 					(volume, out) -> out.setFloat(volume.level))
 					.on(Change.CLOCK_SECOND),
@@ -205,6 +222,11 @@ public final class UniformTable {
 							out.setVec2(camera.addent[0], camera.addent[1]);
 						}
 					}),
+			// Each program that reads one gets its own, see AskedUniforms.
+			declaration(CAMERA_BACK_COUNT, INT,
+					R.string.camera_back_count, CameraSource.KEY),
+			declaration(CAMERA_FRONT_COUNT, INT,
+					R.string.camera_front_count, CameraSource.KEY),
 			// What it shows is the pass's previous picture, which its
 			// binding answers for.
 			declaration(BACKBUFFER, SAMPLER_2D,

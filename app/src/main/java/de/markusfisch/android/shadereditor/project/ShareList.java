@@ -165,17 +165,13 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 
 	// The shader of the project in, null where it is none or names none.
 	private static ProjectPath entry(ProjectStore files, String in) {
-		ProjectPath entry = ProjectManifest.MAIN;
-		if (files.read(ProjectPath.of(in + ProjectManifest.FILE))
-				instanceof ProjectFiles.Content content) {
-			String text = SourceText.decode(content.bytes());
-			ProjectManifest own = text != null
-					? ProjectManifest.parse(text).value() : null;
-			entry = own != null ? own.entry() : entry;
-		}
-		ProjectPath path = ProjectPath.of(in + entry);
-		return entry.equals(ProjectManifest.MAIN) && !files.exists(path)
-				? null : path;
+		String folder = ProjectPath.of(in + ProjectManifest.FILE).getFolder();
+		OpenProject.Manifest manifest = OpenProject.manifest(folder, files);
+		ProjectPath named = manifest != null ? manifest.entry() : null;
+		ProjectPath main = ProjectManifest.mainShader(folder, named,
+				files::isFile);
+		return main != null || named == null || named.toString().equals(
+				in + ProjectManifest.MAIN) ? main : named;
 	}
 
 	// from: the folder listed, with its slash.
@@ -184,6 +180,9 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 			Map<String, Line> lines) {
 		// Adds the line of entry, right in the folder in.
 		void line(String in, ProjectStore.Entry entry) {
+			if (entry.name().equals(LibraryUpdate.ASIDE)) {
+				return;
+			}
 			List<String> paths = new ArrayList<>();
 			long bytes = collect(in, entry, ProjectPath.isHidden(entry.name()),
 					paths);
@@ -286,9 +285,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 					ProjectManifest.FILE.toString());
 		}
 		ProjectDiagnostic problem = ProjectManifest.parse(text).diagnostic();
-		return problem == null ? null
-				: problem.said() != null ? problem.said()
-				: Said.reason(problem.message());
+		return problem == null ? null : problem.words();
 	}
 
 	/**

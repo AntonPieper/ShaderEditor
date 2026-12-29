@@ -1,13 +1,17 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import android.content.Context;
-import android.graphics.drawable.Drawable;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -17,13 +21,18 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.lifecycle.ViewModelProvider;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.net.URI;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
@@ -31,32 +40,57 @@ import de.markusfisch.android.shadereditor.activity.managers.CommunityHold;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Site;
-import de.markusfisch.android.shadereditor.project.IncludedNames;
+import de.markusfisch.android.shadereditor.navigation.Readme;
+import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.LibraryDemo;
 
 /**
- * The libraries that can be added, each with what its comment says: one's
- * own, those of the app, and those of Community that the list on the phone
+ * The libraries that can be added: one's own, those of the app with the
+ * lines of their READMEs, and those of Community that the list on the phone
  * has. The site is asked for that list on a tap only.
  */
 public class UniformLibraryPageFragment extends AddUniformPageFragment {
 	// The row that asks Community; no library has such a name.
 	private static final String LOOK = "?";
 
-	// answer: what a tap on it chooses, null for a heading.
+	// answer: what a tap on it chooses, null for a heading. square: the
+	// address of its picture, or null.
 	private record Row(@Nullable String answer, @NonNull String title,
-			@Nullable String line, int icon) {
-		boolean has(@NonNull String query) {
-			return title.toLowerCase(Locale.getDefault()).contains(query) ||
-					line != null && line.toLowerCase(Locale.getDefault())
-							.contains(query);
+			@Nullable String line, int icon, @Nullable String square) {
+		Row(@Nullable String answer, @NonNull String title,
+				@Nullable String line, int icon) {
+			this(answer, title, line, icon, null);
+		}
+
+		// english: searched beside the line, or null.
+		boolean has(@NonNull String query, @Nullable String english) {
+			return holds(title, query) || holds(line, query) ||
+					holds(english, query);
+		}
+
+		private static boolean holds(@Nullable String text,
+				@NonNull String query) {
+			return text != null && text.toLowerCase(Locale.getDefault())
+					.contains(query);
 		}
 	}
 
 	private final List<Row> bundled = new ArrayList<>();
+	// The English lines of the app's libraries, by name.
+	private Map<String, String> english = Map.of();
 	private final List<Row> rows = new ArrayList<>();
 	private final BaseAdapter adapter = new Rows();
+	// The pictures there are: of the app's libraries by name, of those of
+	// Community by address, null for one that is asked for.
+	private final Map<String, Bitmap> pictures = new HashMap<>();
+	private final Handler main = new Handler(Looper.getMainLooper());
+	private final List<Site.Request> loading = new ArrayList<>();
+	@Nullable
+	private ExecutorService loader;
 	private TextView none;
 	@Nullable
 	private String query;
@@ -76,8 +110,13 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		Context context = view.getContext();
 		none = view.findViewById(R.id.no_uniforms);
 		bundled.clear();
-		for (String name : bundled(context)) {
-			bundled.add(new Row(name, name, comment(context, name),
+		// No README is in Locale.ROOT: the one without a language.
+		english = bundled(context, Locale.ROOT);
+		for (Map.Entry<String, String> library : bundled(context,
+				Locale.getDefault()).entrySet()) {
+			String name = library.getKey();
+			pictures.put(name, LibraryDemo.picture(context.getAssets(), name));
+			bundled.add(new Row(name, name, library.getValue(),
 					R.drawable.ic_package));
 		}
 		if (CommunityHold.isOffered(context)) {
@@ -123,6 +162,15 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		none = null;
 		if (catalog != null) {
 			catalog.setListener(null);
+		}
+		for (Site.Request request : loading) {
+			request.cancel();
+		}
+		loading.clear();
+		pictures.clear();
+		if (loader != null) {
+			loader.shutdown();
+			loader = null;
 		}
 		super.onDestroyView();
 	}
@@ -177,7 +225,7 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 								? getString(R.string.nav_by, library.author())
 								: getString(R.string.library_by,
 										library.author(), library.line()),
-						R.drawable.ic_package));
+						R.drawable.ic_package, library.square()));
 			}
 			section(R.string.library_community, published);
 		}
@@ -193,11 +241,33 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		adapter.notifyDataSetChanged();
 	}
 
+	// Asks for a picture of Community once; a row without it has its sign.
+	private void want(@NonNull String url) {
+		if (catalog == null || pictures.containsKey(url)) {
+			return;
+		}
+		pictures.put(url, null);
+		if (loader == null) {
+			loader = Executors.newSingleThreadExecutor();
+		}
+		loading.add(catalog.site().on(loader).get(URI.create(url),
+				Site.Kind.PICTURE, (got, failure) -> {
+			Bitmap bitmap = got == null ? null : BitmapFactory
+					.decodeByteArray(got.bytes(), 0, got.bytes().length);
+			main.post(() -> {
+				if (bitmap != null && none != null) {
+					pictures.put(url, bitmap);
+					adapter.notifyDataSetChanged();
+				}
+			});
+		}));
+	}
+
 	private void section(int heading, @NonNull List<Row> all) {
 		boolean first = true;
 		for (Row row : all) {
 			if (query != null && !row.has(query.toLowerCase(
-					Locale.getDefault()))) {
+					Locale.getDefault()), english.get(row.answer()))) {
 				continue;
 			}
 			if (first) {
@@ -257,23 +327,26 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 				return heading;
 			}
 			if (view == null) {
-				view = inflate(R.layout.row_preset, parent);
+				view = inflate(R.layout.row_library_pick, parent);
 			}
-			TextView title = view.findViewById(R.id.name);
-			title.setText(row.title());
-			title.setCompoundDrawablesRelativeWithIntrinsicBounds(row.icon(),
-					0, 0, 0);
-			title.setCompoundDrawablePadding(getResources()
-					.getDimensionPixelSize(R.dimen.se_margin_screen));
+			((TextView) view.findViewById(R.id.name)).setText(row.title());
+			ImageView picture = view.findViewById(R.id.picture);
+			if (row.square() != null) {
+				want(row.square());
+			}
+			Bitmap bitmap = pictures.get(row.square() != null
+					? row.square() : row.answer());
+			if (bitmap != null) {
+				picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				picture.setImageBitmap(bitmap);
+			} else {
+				picture.setScaleType(ImageView.ScaleType.CENTER);
+				picture.setImageResource(row.icon());
+			}
 			TextView rationale = view.findViewById(R.id.rationale);
 			rationale.setText(row.line());
 			rationale.setVisibility(row.line() == null ? View.GONE
 					: View.VISIBLE);
-			// Under the name, not under the sign before it.
-			Drawable sign = title.getCompoundDrawablesRelative()[0];
-			rationale.setPaddingRelative(sign == null ? 0
-					: sign.getIntrinsicWidth() +
-					title.getCompoundDrawablePadding(), 0, 0, 0);
 			return view;
 		}
 
@@ -285,34 +358,49 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		}
 	}
 
-	// Those the app brings, which a release build has none of: a few.
+	// Those the app brings, which a release build has none of, by name,
+	// with the line its README says of each for reader.
 	@NonNull
-	private static String[] bundled(@NonNull Context context) {
-		try {
-			String[] names = context.getAssets().list(LibraryAdding.BUNDLED);
-			return names != null ? names : new String[0];
-		} catch (IOException e) {
-			return new String[0];
+	static Map<String, String> bundled(@NonNull Context context,
+			@NonNull Locale reader) {
+		AssetProjectFiles files = AssetProjectFiles.of(context.getAssets(),
+				LibraryAdding.BUNDLED);
+		// The READMEs lie beside the libraries' folders.
+		Set<String> folders = new LinkedHashSet<>();
+		Set<String> beside = new HashSet<>();
+		if (files.list(null) instanceof ProjectStore.Entries entries) {
+			for (ProjectStore.Entry entry : entries.entries()) {
+				(entry.folder() ? folders : beside).add(entry.name());
+			}
 		}
+		Map<String, String> bundled = new LinkedHashMap<>();
+		for (String folder : folders) {
+			bundled.put(folder, null);
+		}
+		Readme.Page page = Readme.page(Readme.of(beside, reader), folders,
+				name -> files.head(ProjectPath.of(name), Readme.HEAD));
+		if (page != null) {
+			for (Readme.Linked linked : page.linked()) {
+				bundled.put(linked.name(), linked.line());
+			}
+		}
+		return bundled;
 	}
 
+	/**
+	 * What the sheet of the library name of the app says for comment, its
+	 * first: the list's line for reader, then what the comment says after
+	 * its first sentence.
+	 */
 	@Nullable
-	private static String comment(@NonNull Context context,
-			@NonNull String name) {
-		try (BufferedReader in = new BufferedReader(new InputStreamReader(
-				context.getAssets().open(LibraryAdding.BUNDLED + "/" + name +
-						"/" + name + ".glsl"), StandardCharsets.UTF_8))) {
-			List<String> lines = new ArrayList<>();
-			// The head of the file is enough.
-			for (String line; lines.size() < 20 &&
-					(line = in.readLine()) != null; ) {
-				lines.add(line);
-			}
-			// The list says one sentence, the library's sheet all of it.
-			String comment = IncludedNames.comment(lines);
-			return comment != null ? WordDocs.sentence(comment) : null;
-		} catch (IOException e) {
-			return null;
+	public static String said(@NonNull Context context, @NonNull String name,
+			@Nullable String comment, @NonNull Locale reader) {
+		String line = bundled(context, reader).get(name);
+		if (line == null) {
+			return comment;
 		}
+		return comment == null ? line
+				: line + comment.substring(
+						WordDocs.sentence(comment).length());
 	}
 }

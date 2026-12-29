@@ -44,12 +44,13 @@ public final class FileTexts {
 	 * noted: a note of a rename or a deletion names that journal, so it is
 	 * the text of the file that left the name. A document of unsaved text
 	 * starts modified, whatever its history; replaced are the texts reloads
-	 * replaced, each with the state undo or redo find it at. Made on the
+	 * replaced, each with the state undo or redo find it at; merged: the
+	 * revision it and its history were merged with, or null. Made on the
 	 * worker, so a device without the memory for it is told there.
 	 */
 	public record Opened(Document document, boolean unsaved,
 			String revision, int journal, long id, boolean noted,
-			Said unreadable, boolean damaged,
+			Said unreadable, boolean damaged, String merged,
 			List<FileRecord.Replaced> replaced)
 			implements Opening {
 		public Text text() {
@@ -75,8 +76,12 @@ public final class FileTexts {
 
 	// revision is null when none is known; text only when it changed and
 	// was asked for; equal: storage holds exactly the unsaved text.
+	// merging: Git has a merge of it open.
 	public record Checked(Found found, Text text, String revision,
-			boolean equal) {
+			boolean equal, boolean merging) {
+		Checked(Found found, Text text, String revision, boolean equal) {
+			this(found, text, revision, equal, false);
+		}
 	}
 
 	private final ProjectStore store;
@@ -152,8 +157,10 @@ public final class FileTexts {
 		});
 	}
 
-	// aside: the number the journal was put aside under, else -1.
-	public record Reloaded(Opening opening, int aside) {
+	// aside: the number the journal was put aside under, else -1; merged:
+	// what merges the text with the one stored, null where nothing does.
+	public record Reloaded(Opening opening, int aside,
+			List<Document.Change> merged) {
 	}
 
 	/**
@@ -161,22 +168,38 @@ public final class FileTexts {
 	 * With held at 0 or more, the stored text is to replace unsaved text
 	 * the journal holds at that write: before main is told, that journal is
 	 * put aside, durable, and only if it holds exactly that write. From then
-	 * on the file has no journal, whatever happens to main.
+	 * on the file has no journal, whatever happens to main. mine, or null,
+	 * is that text where the stored one is to be merged with it: its journal
+	 * stays, as main has the merged text written in its place. before is the
+	 * revision it was merged with already, or null, and made what that gave.
 	 */
-	public void reload(ProjectPath path, int held, boolean expect,
-			String seen, Callback<Reloaded> done) {
+	void reload(ProjectPath path, int held, boolean expect,
+			String seen, Text mine, String before, Text made,
+			Callback<Reloaded> done) {
 		run(() -> {
 			Opening opening;
+			List<Document.Change> merged = null;
 			try {
 				opening = read(path, ProjectStore.UNKNOWN, null);
 			} catch (OutOfMemoryError e) {
 				opening = tooLargeHere(path, null);
 			}
+			try {
+				if (mine != null && opening instanceof Opened opened &&
+						!store.isMerging(path)) {
+					merged = StoredMerge.changes(mine, before, made,
+							opened.text(), opened.revision());
+				}
+			} catch (OutOfMemoryError e) {
+				// The file itself could be read: the other ways stay.
+				merged = null;
+			}
 			Reloaded reloaded = new Reloaded(opening, held >= 0 &&
+					mine == null &&
 					opening instanceof Opened opened && (!expect ||
 					Objects.equals(seen, opened.revision()))
 					? journal.putAside(path, held)
-					: -1);
+					: -1, merged);
 			main.execute(() -> done.done(reloaded));
 		});
 	}
@@ -200,8 +223,20 @@ public final class FileTexts {
 	 */
 	public void save(ProjectPath path, Text text, int state, String base,
 			Callback<Save> done) {
+		save(path, text, null, state, base, done);
+	}
+
+	/**
+	 * The same of text that was merged with the one stored at merged, null
+	 * for none: while a mark of that is in it, it is not written. The journal
+	 * tells it of its text.
+	 */
+	void save(ProjectPath path, Text text, String merged, int state,
+			String base, Callback<Save> done) {
 		run(() -> {
-			Save save = save(path, text, base, state);
+			Save save = save(path, text, merged != null
+					? StoredMerge.name(merged)
+					: null, base, state);
 			main.execute(() -> done.done(save));
 		});
 	}
@@ -225,12 +260,12 @@ public final class FileTexts {
 
 	// Nothing but undo depends on it being written.
 	void keepHistory(ProjectPath path, Text text,
-			Document.History history) {
+			Document.History history, String merged) {
 		run(() -> {
 			try {
 				String hash = Histories.hash(text);
 				if (hash != null) {
-					histories.write(path, hash, history);
+					histories.write(path, hash, history, merged);
 				}
 			} catch (OutOfMemoryError e) {
 				// The text is kept elsewhere.
@@ -570,7 +605,7 @@ public final class FileTexts {
 
 	// noted: a note of a rename or a deletion names its journal.
 	record Unsaved(Journal.Header header, Found found, String revision,
-			boolean noted) {
+			boolean noted, boolean merging) {
 	}
 
 	// damaged: journals without a readable header; complete: the folder and
@@ -608,7 +643,8 @@ public final class FileTexts {
 				// file opens as stored, as the user asked, and undo leads to the text.
 			} else {
 				unsaved.add(new Unsaved(header, checked.found(),
-						checked.revision(), noted(path, header.id())));
+						checked.revision(), noted(path, header.id()),
+						checked.merging()));
 			}
 		}
 		// Text a reload replaced, of a file that is gone and has no journal:
@@ -629,7 +665,7 @@ public final class FileTexts {
 				Journal.Header header = journal.header(path);
 				if (header != null) {
 					unsaved.add(new Unsaved(header, Found.MISSING, null,
-							false));
+							false, false));
 				}
 			}
 		}
@@ -729,7 +765,8 @@ public final class FileTexts {
 		if (revision.equals(base)) {
 			// Text typed back to what is stored is saved too.
 			return new Checked(Found.SAME, null, base, unsaved &&
-					holds(content.bytes(), path, mine));
+					holds(content.bytes(), path, mine),
+					store.isMerging(path));
 		} else if (content.bytes().length > Document.MAX_BYTES) {
 			return new Checked(Found.TOO_LARGE, null, revision, false);
 		} else if (unsaved) {
@@ -738,11 +775,13 @@ public final class FileTexts {
 			return decode(content.bytes()) == null
 					? new Checked(Found.NOT_TEXT, null, revision, false)
 					: new Checked(Found.CHANGED, null, revision,
-							holds(content.bytes(), path, mine));
+							holds(content.bytes(), path, mine),
+							store.isMerging(path));
 		}
 		Text text = decode(content.bytes());
 		return text != null
-				? new Checked(Found.CHANGED, text, revision, false)
+				? new Checked(Found.CHANGED, text, revision, false,
+						store.isMerging(path))
 				: new Checked(Found.NOT_TEXT, null, revision, false);
 	}
 
@@ -788,7 +827,9 @@ public final class FileTexts {
 		return null;
 	}
 
-	private Save save(ProjectPath path, Text text, String base, int state) {
+	// open: what ends the marks of a merge that may be open in text, or null.
+	private Save save(ProjectPath path, Text text, String open, String base,
+			int state) {
 		Text written = text;
 		if (written == null) {
 			Journal.Recovered recovered = journal.read(path);
@@ -800,9 +841,16 @@ public final class FileTexts {
 						false), null);
 			}
 			written = recovered != null ? recovered.text() : null;
+			if (recovered != null && recovered.header().merged() != null) {
+				open = StoredMerge.name(recovered.header().merged());
+			}
 		}
 		if (written == null) {
 			return new Save(state, null, null);
+		}
+		if (open != null && StoredMerge.open(written, open) != null) {
+			return new Save(state, new OpenProject.Conflict(
+					Said.of(Said.Kind.CONFLICTS_OPEN)), null);
 		}
 		// Not written as another text and then called saved.
 		Said problem = unstorable(written);
@@ -858,7 +906,9 @@ public final class FileTexts {
 
 	// Only where the text came from tells whether it is saved. What reloads
 	// replaced stays within reach of undo: by the kept history when it leads
-	// to each, else by one step for each, the newest first.
+	// to each, else by one step for each, the newest first. All of it is of
+	// the last merge: Undo ends there, so what is kept from before is out of
+	// reach, and what tells of no merge or another one is not taken.
 	private Opening withHistory(ProjectPath path, Opening opening) {
 		if (!(opening instanceof Opened opened)) {
 			return opening;
@@ -867,7 +917,7 @@ public final class FileTexts {
 		String hash = histories.has(path)
 				? Histories.hash(document.text())
 				: null;
-		Document.History kept = hash != null
+		Histories.Kept kept = hash != null
 				? histories.find(path, hash)
 				: null;
 		// What storage holds of the base of unsaved text, read once.
@@ -879,38 +929,52 @@ public final class FileTexts {
 		if (kept == null && stored != null) {
 			kept = typedOnStored(path, stored, document.text());
 		}
+		if (kept != null && opened.unsaved() &&
+				!Objects.equals(kept.merged(), opened.merged())) {
+			kept = null;
+		}
 		if (kept == null && hash != null) {
 			histories.remove(path);
 		}
-		List<Journal.Replaced> replaced;
+		Document.History history = kept != null ? kept.history() : null;
+		List<Journal.Replaced> all;
 		try {
-			replaced = journal.replaced(path);
+			all = journal.replaced(path);
 		} catch (OutOfMemoryError e) {
-			replaced = List.of();
+			all = List.of();
 		}
-		List<FileRecord.Replaced> reached = kept != null
-				? reached(document.text(), kept, replaced)
+		String merged = opened.unsaved() ? opened.merged()
+				: kept != null ? kept.merged()
+				: all.isEmpty() ? null : all.get(all.size() - 1).merged();
+		List<Journal.Replaced> replaced = new ArrayList<>();
+		for (Journal.Replaced one : all) {
+			if (Objects.equals(one.merged(), merged)) {
+				replaced.add(one);
+			}
+		}
+		List<FileRecord.Replaced> reached = history != null
+				? reached(document.text(), history, replaced)
 				: null;
 		if (reached == null && !replaced.isEmpty()) {
 			reached = new ArrayList<>();
-			kept = leadingTo(document.text(), replaced, reached);
+			history = leadingTo(document.text(), replaced, reached);
 		}
-		if (kept != null && opened.unsaved() && stored == null) {
+		if (history != null && opened.unsaved() && stored == null) {
 			stored = stored(path, opened.revision());
 		}
-		if (kept != null) {
-			document.restore(kept);
+		if (history != null) {
+			document.restore(history);
 		}
 		// Unsaved text is saved again where undo or redo find the base.
 		document.markSaved(!opened.unsaved()
 				? document.state()
-				: kept != null && stored != null
-						? savedAt(document.text(), kept, stored)
+				: history != null && stored != null
+						? savedAt(document.text(), history, stored)
 						: -1);
-		return reached == null || reached.isEmpty() ? opened : new Opened(
-				document, opened.unsaved(), opened.revision(),
+		return new Opened(document, opened.unsaved(), opened.revision(),
 				opened.journal(), opened.id(), opened.noted(),
-				opened.unreadable(), opened.damaged(), reached);
+				opened.unreadable(), opened.damaged(), merged,
+				reached != null ? reached : List.of());
 	}
 
 	// Null unless storage is at revision.
@@ -945,17 +1009,17 @@ public final class FileTexts {
 	}
 
 	// The history kept for stored with typed as one more step; else null.
-	private Document.History typedOnStored(ProjectPath path, Text stored,
+	private Histories.Kept typedOnStored(ProjectPath path, Text stored,
 			Text typed) {
-		Document.History history = histories.find(path,
+		Histories.Kept kept = histories.find(path,
 				Histories.hash(stored));
-		if (history == null) {
+		if (kept == null) {
 			return null;
 		}
 		Document document = new Document(stored, Document.bytes(stored));
-		return document.restore(history) &&
+		return document.restore(kept.history()) &&
 				document.replace(0, stored.length(), typed)
-				? document.history()
+				? new Histories.Kept(document.history(), kept.merged())
 				: null;
 	}
 
@@ -1037,7 +1101,8 @@ public final class FileTexts {
 		Text text = recovered.text();
 		return new Opened(new Document(text, Document.bytes(text)), true,
 				recovered.header().base(), recovered.revision(),
-				recovered.header().id(), noted, null, false, List.of());
+				recovered.header().id(), noted, null, false,
+				recovered.header().merged(), List.of());
 	}
 
 	private record Unread(Said reason, boolean damaged) {
@@ -1086,7 +1151,7 @@ public final class FileTexts {
 		return new Opened(new Document(text, Document.bytes(text)), false,
 				content.revision(), -1, 0, false,
 				unread != null ? unread.reason() : null,
-				unread != null && unread.damaged(), List.of());
+				unread != null && unread.damaged(), null, List.of());
 	}
 
 	// Null when they are not text the editor opens.

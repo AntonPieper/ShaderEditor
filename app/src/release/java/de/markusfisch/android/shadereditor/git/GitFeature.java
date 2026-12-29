@@ -37,4 +37,9 @@ public final class GitFeature {
 			@NonNull ProjectPath path) {
 		return null;
 	}
+
+	public static boolean isMerging(@NonNull File root,
+			@NonNull ProjectPath path) {
+		return false;
+	}
 }

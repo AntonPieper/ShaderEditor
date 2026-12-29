@@ -15,7 +15,7 @@ concurrency:
   # for the same branch then go one after another.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Assembling with lint, and the tests in two parts, each on a runner of its
+# Assembling with lint, and the tests in three parts, each on a runner of its
 # own. A part runs one test JVM per physical core of its runner.
 jobs:
   assemble:
@@ -87,7 +87,7 @@ jobs:
       fail-fast: false
       matrix:
         # See testShard in app/build.gradle.kts.
-        shard: [1/2, 2/2]
+        shard: [1/5, 2/5, 3/5, 4/5, 5/5]
     steps:
       - name: Checkout
         uses: actions/checkout@v5

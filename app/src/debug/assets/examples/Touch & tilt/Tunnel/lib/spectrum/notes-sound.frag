@@ -11,7 +11,7 @@ precision highp int;
 uniform highp sampler2D fft;
 #pragma se input self frame=previous
 uniform highp sampler2D before;
-#include "spectrum.glsl"
+#include "tones.glsl"
 
 uniform int soundRate;
 uniform float timeDelta;

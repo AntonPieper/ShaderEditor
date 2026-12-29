@@ -340,39 +340,45 @@ public class PassGraphTest {
 				messages(graph));
 	}
 
-	// A build draws at most 256 runs a frame; the pass that goes over
+	// A build draws at most 512 runs a frame; the pass that goes over
 	// it is told, at its own line, with the number.
 	@Test
 	public void rejectsMoreRunsThanTheLimit() {
 		String steps = "#pragma se pass steps=64\n";
-		MemoryProjectFiles files = new MemoryProjectFiles()
-				.put("main.frag", lines(steps, input("a.glsl", "a"),
-						input("b.glsl", "b"), input("c.glsl", "c"), MAIN))
-				.put("a.glsl", lines(steps, MAIN))
-				.put("b.glsl", lines(steps, MAIN))
-				.put("c.glsl", lines(steps, MAIN));
+		String over = "ERROR h.glsl:%d The passes of this build would run " +
+				"more than 512 times a frame; lower steps=, levels= or the " +
+				"turns of a loop, here or in another pass";
+		// Eight passes of 64 runs: 512.
+		String[] names = {"a", "b", "c", "d", "e", "f", "g"};
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		StringBuilder main = new StringBuilder(steps);
+		for (String name : names) {
+			main.append(input(name + ".glsl", name)).append('\n');
+			files.put(name + ".glsl", lines(steps, MAIN));
+		}
+		files.put("main.frag", lines(main.toString(), MAIN));
 		assertEquals(List.of(), messages(discover(files)));
-		files.put("d.glsl", lines(steps, MAIN));
-		files.put("c.glsl", lines(steps, input("d.glsl", "d"), MAIN));
-		assertEquals(List.of("ERROR d.glsl:1 The passes of this build would " +
-				"run more than 256 times a frame; lower steps=, levels= " +
-				"or the turns of a loop, here or in another pass"), messages(discover(files)));
-		// Also one without a line of its own that says steps=.
-		files.put("d.glsl", MAIN);
-		assertEquals(List.of("ERROR d.glsl:0 The passes of this build would " +
-				"run more than 256 times a frame; lower steps=, levels= " +
-				"or the turns of a loop, here or in another pass"), messages(discover(files)));
+		// One more, with a line of its own that says steps=.
+		files.put("main.frag", lines(main.toString(), input("h.glsl", "h"),
+				MAIN));
+		files.put("h.glsl", lines("#pragma se pass steps=1", MAIN));
+		assertEquals(List.of(String.format(over, 1)),
+				messages(discover(files)));
+		// And without one.
+		files.put("h.glsl", MAIN);
+		assertEquals(List.of(String.format(over, 0)),
+				messages(discover(files)));
 	}
 
 	@Test
 	public void everyLevelIsARun() {
-		String levels = "#pragma se pass levels=8 steps=16\n";
+		String levels = "#pragma se pass levels=8 steps=32\n";
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(levels, input("a.glsl", "a"), MAIN))
-				.put("a.glsl", lines("#pragma se pass levels=8 steps=16",
+				.put("a.glsl", lines("#pragma se pass levels=8 steps=32",
 						MAIN));
 		assertEquals(List.of(), messages(discover(files)));
-		files.put("a.glsl", lines("#pragma se pass levels=9 steps=16",
+		files.put("a.glsl", lines("#pragma se pass levels=9 steps=32",
 				MAIN));
 		assertEquals(1, discover(files).diagnostics.size());
 	}

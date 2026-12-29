@@ -75,6 +75,21 @@
 			android:orientation="vertical">
 
 			<TextView
+				android:id="@+id/library_clashes_heading"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:accessibilityHeading="true"
+				android:layout_marginTop="@dimen/se_margin_screen"
+				android:textAppearance="?attr/textAppearanceTitleSmall"
+				android:textColor="?attr/colorPrimary" />
+
+			<LinearLayout
+				android:id="@+id/library_clashes"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical" />
+
+			<TextView
 				android:id="@+id/library_calls_heading"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
@@ -105,6 +120,16 @@
 				android:layout_height="wrap_content"
 				android:orientation="vertical" />
 
+			<!-- Code that draws: what the calls say does not tell how it looks. -->
+			<TextView
+				android:id="@+id/library_looks"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="8dp"
+				android:text="@string/library_looks"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:textColor="?attr/colorOnSurfaceVariant" />
+
 			<View
 				android:layout_width="match_parent"
 				android:layout_height="@dimen/se_hairline"
@@ -115,7 +140,6 @@
 				android:id="@+id/library_keep"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:checked="true"
 				android:minHeight="56dp" />
 		</LinearLayout>
 

@@ -7,10 +7,13 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -80,16 +83,24 @@ public final class ShaderEngine {
 		default void onSound(boolean has) {
 		}
 
-		// Called on the GL thread when a finger left a place for which the
-		// se ask pass says Save (save) or Open. The app does it; the shader
-		// learns nothing of it.
-		default void onAsk(boolean save) {
-		}
-
 		// Called on the GL thread once a Restart was made: whether what the
-		// shader kept (keep=yes) is aside, and undoRestart() brings it back.
+		// shader kept (keep=yes) is an earlier picture, and undoRestart() brings
+		// it back.
 		default void onRestarted(boolean undoable) {
 		}
+
+		// On the GL thread: a Restart was not made, as what was painted
+		// could not be read and would be lost.
+		default void onRestartHeld() {
+		}
+	}
+
+	private static final float[] MIDDLE = {.5f, .5f};
+
+	public interface ValueListener {
+		// Called on the GL thread once a second at most, and at once for a
+		// new ask, vertex or pixel: the value of the name asked.
+		void onValue(@NonNull ValueFacts facts);
 	}
 
 	public interface PassWatcher {
@@ -131,40 +142,6 @@ public final class ShaderEngine {
 		// shader will not draw. After the view was detached, null comes on
 		// the detaching or asking thread.
 		void onThumbnail(@Nullable byte[] png);
-	}
-
-	public interface Started {
-		// Called exactly once: null when the shader goes on from the state,
-		// else why not. What ran runs on then, unless the device failed at
-		// the textures: that is found out with the past half written, so the
-		// shader starts anew, as the refusal says. On the GL thread; on the
-		// asking or detaching thread when nothing is set to run, another
-		// state is asked for or the view goes.
-		void onStarted(@Nullable StateRefused refused);
-	}
-
-	// A state for the plan set last, which has world, as has what goes on
-	// from it or has another quality.
-	private static final class Start {
-		final ShaderState state;
-		final Object world;
-		final Started started;
-		// Of the shader it is for, where that keeps, and its Keep.turn() when
-		// this was asked for.
-		@Nullable
-		final Keep keep;
-		final int turn;
-		// Until when another size may still come, 0 before one was asked for.
-		long until;
-
-		Start(@NonNull ShaderState state, @NonNull Object world,
-				@NonNull Started started, @Nullable Keep keep) {
-			this.state = state;
-			this.world = world;
-			this.started = started;
-			this.keep = keep;
-			turn = keep != null ? keep.turn() : -1;
-		}
 	}
 
 	// How a host shows what the engine reports about a plan it set.
@@ -310,8 +287,6 @@ public final class ShaderEngine {
 	static final int SETTLE_FRAMES = 600;
 	private static final long PICTURE_INTERVAL_NS = 250000000L;
 	private static final long FACT_INTERVAL_NS = 1000000000L;
-	// How long a state waits for a size that comes in two steps.
-	private static final long SIZE_NS = 1000000000L;
 
 	private final GlDevice device;
 	// Of the newest context; any size before there is one.
@@ -373,6 +348,15 @@ public final class ShaderEngine {
 	private volatile ProjectPath shown;
 	private volatile int shownLocation;
 	private final AtomicInteger chosenVertex = new AtomicInteger(-1);
+	// For askValue(): the last vertex chosen and place touched, in the
+	// surface's pixels from the top left, or null.
+	private volatile int lastVertex;
+	@Nullable
+	private volatile float[] lastTouch;
+	@Nullable
+	private volatile ValueAsk valueAsk;
+	@Nullable
+	private volatile ValueListener valueListener;
 	private final AtomicReference<float[]> pickAsked = new AtomicReference<>();
 	private volatile float[] lookView = {1f, 0f, 0f};
 	private volatile boolean paused;
@@ -406,7 +390,23 @@ public final class ShaderEngine {
 	private final KeepLook look;
 	// Of the builds made since one drew.
 	private final Set<Keep> asked = new HashSet<>();
+	// A Keep outlives the screen: it hears of this engine until it is
+	// detached. redraw is one object, so that it can be taken back.
+	private final Set<Keep> heard =
+			Collections.newSetFromMap(new WeakHashMap<>());
+	private final Runnable redraw = this::requestRender;
 	private long looked;
+	// When a look that writes began last (Keep.writePause()).
+	private long wrote = Long.MIN_VALUE;
+	// GL thread. While the way back is looked at (preview()): of which build,
+	// what ran, null while that is what shows, and who hears that the engine
+	// ended it.
+	@Nullable
+	private Preview preview;
+
+	private record Preview(@NonNull PlanRuntime build,
+			@Nullable ShaderState ran, @NonNull Runnable ended) {
+	}
 	// GL thread. What was told of it last.
 	@Nullable
 	private ProjectDiagnostic keepTold;
@@ -418,6 +418,11 @@ public final class ShaderEngine {
 	private final AtomicInteger steps = new AtomicInteger();
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
+	private volatile boolean restartsAnyway;
+	// GL thread: of what the last held Restart was said, its state by turn.
+	@Nullable
+	private Keep heldOf;
+	private int heldTurn;
 	// The Keep of what draws, for any thread; and its turn when the Restart
 	// was asked, -1 for any: one asked in a state that was left empties no
 	// other.
@@ -451,8 +456,6 @@ public final class ShaderEngine {
 	private PassTarget standing;
 	// GL thread. The camera was waited for, so a frame is to be drawn.
 	private boolean awaited;
-	// The state the host asked to start from.
-	private final AtomicReference<Start> start = new AtomicReference<>();
 	// The formats that formats says are drawn into, for any thread.
 	private volatile Set<HostDirective.Format> drawn =
 			Set.of(HostDirective.Format.RGBA8);
@@ -469,11 +472,6 @@ public final class ShaderEngine {
 	private boolean tunedHidden;
 	// The request drawn last in this context, and the one told settled.
 	private volatile int framed;
-	// How far the finger of a tap may move, in pixels; 0 where the app
-	// cannot save and open.
-	private volatile float tapSlop;
-	// Whether the build that draws has an se ask pass to read.
-	private volatile boolean asking;
 	private int settled;
 	@NonNull
 	private volatile Limit limit = new Limit(1f, false);
@@ -507,7 +505,7 @@ public final class ShaderEngine {
 		timer = new PassTimer(device);
 		look = new KeepLook(device);
 		sources = new UniformSources(host);
-		sources.setOnChange(() -> changed(Change.TOLD));
+		sources.setOnChange(this::changed);
 		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
 				this::requestRender, why -> {
@@ -622,91 +620,58 @@ public final class ShaderEngine {
 	// the state of a shader with a past, or of any while paused, for a build
 	// in the next context.
 	public void keepState() {
+		dropPreview();
 		var build = shaders.current();
 		// Hidden, it was taken already.
 		if (hidden || build == null) {
 			return;
 		} else if (build.needsFrame()) {
 			lookNow(build, null, true);
+			saveSeconds(build);
 			return;
 		}
 		ShaderState state = null;
 		try {
-			state = state(Long.MAX_VALUE, paused);
-		} catch (StateRefused e) {
+			state = state(paused);
+		} catch (OutOfMemoryError e) {
 			// It starts anew.
 		}
 		lookNow(build, state != null ? state.pasts() : null, true);
+		saveSeconds(build);
 		captured = state;
 		took = true;
 	}
 
-	// GL thread, between two frames. The state of what draws, for a file
-	// (ShaderStateFile, on another thread), which holds this frame while it
-	// is read back; null for a shader without a past or without a frame.
-	// Paused or not, it holds the same: what a playing one goes on from.
-	@Nullable
-	public ShaderState state() throws StateRefused {
-		return state(ShaderStateFile.most());
+	// The app is left.
+	private static void saveSeconds(@NonNull PlanRuntime build) {
+		var keep = build.keep();
+		if (keep != null && !keep.isReadOnly()) {
+			keep.saveSeconds();
+		}
 	}
 
+	// The state of what draws, paused or not; null for a shader without a
+	// past or without a frame, or where this device cannot read one back.
 	@Nullable
-	ShaderState state(long most) throws StateRefused {
-		return state(most, false);
-	}
-
-	@Nullable
-	private ShaderState state(long most, boolean paused)
-			throws StateRefused {
+	ShaderState state(boolean paused) {
 		var build = shaders.current();
 		var revision = shaders.currentRevision();
 		if (hidden || build == null || revision == null ||
 				build.needsFrame()) {
 			return null;
 		}
-		try {
-			var pasts = build.capturePasts(paused);
-			var offer = revision.shader();
-			// Paused, also the clock of a picture that is drawn again.
-			if (pasts.isEmpty() && !paused) {
-				return null;
-			}
-			var state = new ShaderState(offer.world(),
-					offer.shader().unheard(), pasts, build.copyClocks(),
-					inputs.keep(), sound.position(), null);
-			state.ofCamera = ofCamera();
-			state.drawnIn(build.keep(), build.stateTurn());
-			if (state.bytes() > most) {
-				throw StateRefused.tooLarge();
-			}
-			return state;
-		} catch (OutOfMemoryError e) {
-			throw StateRefused.tooLarge();
+		var pasts = build.capturePasts(paused);
+		var offer = revision.shader();
+		// Paused, also the clock of a picture that is drawn again.
+		if (pasts == null || pasts.isEmpty() && !paused) {
+			return null;
 		}
-	}
-
-	// Any thread, after the plan it is for was set. That plan goes on from
-	// state, at once or with its first frame, if it fits; a new quality on
-	// its way is waited for. started is told, and the state let go.
-	public void startFrom(@NonNull ShaderState state,
-			@NonNull Started started) {
-		var last = shaders.latest();
-		overtake(last != null ? new Start(state, last.world(), started,
-				last.picture() instanceof Keep.Holder holder
-						? holder.keep() : null)
-				: null);
-		if (last == null) {
-			started.onStarted(StateRefused.noShader());
-		} else {
-			requestRender();
-		}
-	}
-
-	private void overtake(@Nullable Start next) {
-		var before = start.getAndSet(next);
-		if (before != null) {
-			before.started.onStarted(StateRefused.overtaken());
-		}
+		var state = new ShaderState(offer.world(),
+				offer.shader().unheard(), pasts, build.copyClocks(),
+				inputs.keep(), sound.position());
+		state.ofCamera = ofCamera();
+		state.drawnIn(build.keep(), build.stateTurn());
+		return state;
 	}
 
 	// Any thread, before the host prepares the plan. From then on,
@@ -792,6 +757,9 @@ public final class ShaderEngine {
 	// vertex shader: the net of what it hands on is drawn over the screen.
 	public void lookAtVertex(int index) {
 		chosenVertex.set(index);
+		if (index >= 0) {
+			lastVertex = index;
+		}
 		pickAsked.set(null);
 		requestRender();
 	}
@@ -808,6 +776,17 @@ public final class ShaderEngine {
 	// clip space times scale, moved by x and y.
 	public void setLookView(float scale, float x, float y) {
 		lookView = new float[]{scale, x, y};
+		requestRender();
+	}
+
+	// Any thread. The name whose value listener is told while the shader
+	// runs, with null none: of a vertex shader that of the vertex last
+	// chosen (lookAtVertex), else the first; of a fragment shader that of
+	// the pixel last touched, else the middle one.
+	public void askValue(@Nullable ValueAsk ask,
+			@Nullable ValueListener listener) {
+		valueListener = listener;
+		valueAsk = ask;
 		requestRender();
 	}
 
@@ -873,15 +852,17 @@ public final class ShaderEngine {
 	// Any thread. Clears the histories and the clock, without a build;
 	// under a pause of a camera's picture, with Play.
 	public void restart() {
-		restart(false);
+		restart(false, false);
 	}
 
 	// The same; again: while the one before can still be undone, and is to
-	// stay the one that undoRestart() takes back.
-	public void restart(boolean again) {
+	// stay the one that undoRestart() takes back; anyway: also where what was
+	// painted cannot be read, which is lost then.
+	public void restart(boolean again, boolean anyway) {
 		// Of two before a frame, the first one's.
 		if (!restartAsked.get()) {
 			restartsAgain = again;
+			restartsAnyway = anyway;
 			undoFirst = undoAsked.get();
 			restartTurn = turnAsked();
 		}
@@ -889,7 +870,7 @@ public final class ShaderEngine {
 		requestRender();
 	}
 
-	// Any thread. What the last Restart put aside is kept again, and the
+	// Any thread. What the last Restart left is kept again, and the
 	// shader starts with it, as when it is opened; see onKeptAside().
 	public void undoRestart() {
 		undoAsked.set(true);
@@ -1022,8 +1003,7 @@ public final class ShaderEngine {
 		}
 		// Time and frame number start again with the histories.
 		if (renderSizeChanged) {
-			// What the finger went down on is elsewhere now.
-			inputs.cancelTap();
+			dropPreview();
 			if (!goesOn) {
 				// Nor is a lifted finger where it was.
 				inputs.release();
@@ -1101,7 +1081,6 @@ public final class ShaderEngine {
 		}
 		answerThumbnails(thumbnails.drop(drawable), null);
 		settle();
-		refuseStart();
 		var build = shaders.current();
 		var revision = shaders.currentRevision();
 		var builtins = activeBuiltins;
@@ -1110,7 +1089,6 @@ public final class ShaderEngine {
 				builtins == null ||
 				!renderPipeline.hasSurfaceProgram() ||
 				!build.hasTargets()) {
-			asking = false;
 			inputs.release();
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			if (watching.get() == null) {
@@ -1130,7 +1108,6 @@ public final class ShaderEngine {
 		boolean rests = rests();
 		boolean paused = this.paused;
 		inputs.setPaused(paused, now);
-		asking = canSave() && build.asks();
 		if (paused) {
 			inputs.release();
 		}
@@ -1141,7 +1118,9 @@ public final class ShaderEngine {
 			rate.start();
 		} else if (pauseChanged) {
 			timer.pause();
-			lookNow(build, null, false);
+			if (preview == null) {
+				lookNow(build, null, false);
+			}
 		}
 		if (paceChanged.getAndSet(false)) {
 			// A new limit: no sample is of the pace before.
@@ -1162,24 +1141,30 @@ public final class ShaderEngine {
 			undoRestart(build, now);
 		}
 		keeping = build.keep();
+		// "Restart anyway" is of the shader and state it was said of.
 		if (canRestart && restartAsked.getAndSet(false) &&
-				!isOfStateLeft(restartTurn)) {
+				!isOfStateLeft(restartTurn) && (!restartsAnyway ||
+				heldOf == build.keep() && heldOf != null &&
+						heldTurn == heldOf.turn())) {
 			// Back to how it was the first time.
-			boolean undoable = false;
-			if (build.keep() != null) {
-				lookNow(build, null, false);
-				undoable = build.keep().restart(restartsAgain,
-						restartTurn >= 0 ? restartTurn : build.keep().turn());
+			if (lookNow(build, null, false) || restartsAnyway) {
+				boolean undoable = build.keep() != null &&
+						build.keep().restart(restartsAgain, restartTurn >= 0
+								? restartTurn : build.keep().turn());
+				if (listener != null) {
+					listener.onRestarted(undoable);
+				}
+				startAnew(build, now);
+			} else if (listener != null) {
+				heldOf = Objects.requireNonNull(build.keep());
+				heldTurn = heldOf.turn();
+				listener.onRestartHeld();
 			}
-			if (listener != null) {
-				listener.onRestarted(undoable);
-			}
-			startAnew(build, now);
 		}
 		if (canRestart) {
 			undoRestart(build, now);
 		}
-		if (sound.takeOpened()) {
+		if (sound.takeKnown()) {
 			tellSound();
 		}
 		if (sound.takeFresh() ||
@@ -1202,17 +1187,6 @@ public final class ShaderEngine {
 		var state = kept;
 		if (state != null && goOn(state, build, revision, builtins, now)) {
 			swap = state.shader.goOnTo(revision.shader().shader());
-		}
-		var start = this.start.get();
-		if (start != null && start.keep != null &&
-				start.turn != start.keep.turn()) {
-			// It is of the state that was left.
-			overtake(null);
-			start = null;
-		}
-		if (start != null && startFrom(start, build, revision, builtins, now)) {
-			// Paused, it is shown as it was.
-			swap = Playback.Swap.NONE;
 		}
 		// Nor does a Step draw while Restart waits.
 		if (paused && restartAsked.get()) {
@@ -1243,6 +1217,9 @@ public final class ShaderEngine {
 		// A look that begins is at what is drawn from here on: paused, the
 		// frame drawn last is drawn again for it.
 		if (build.lookAt(shown)) {
+			againAsked.set(true);
+		}
+		if (askValue(build, now)) {
 			againAsked.set(true);
 		}
 		// The picture that was waited for is drawn like a tuned value.
@@ -1279,6 +1256,7 @@ public final class ShaderEngine {
 					inputs.getSurfaceHeight(), shownPass);
 			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 					lookView);
+			tellValue(build);
 			thumbnails.onFrame(revision.number());
 			encodeThumbnails(host.thumbnailEncoder());
 			if (framed != revision.number()) {
@@ -1292,7 +1270,6 @@ public final class ShaderEngine {
 		}
 		var frame = inputs.capture(draw, now, fTimeMax);
 		frame.soundSample = sound.heard(draw, soundSeconds(frame));
-		frame.canSave = canSave();
 		// Once for every program the frame draws.
 		sources.update(now);
 		// Watched, the pictures are read from the textures: drawing to the
@@ -1315,10 +1292,10 @@ public final class ShaderEngine {
 		// The touch of this very frame, or one posted since, may have
 		// come before the host was told that it rests: one more frame.
 		boolean cameToRest = settle(build);
+		// What is kept is looked at once more: no frame comes for it.
+		stirred |= cameToRest;
 		rests = rests();
-		if (frame.tap >= 0) {
-			answerTap(build, revision.number(), frame);
-		}
+		tellValue(build);
 		if (timed) {
 			timer.finish();
 		}
@@ -1381,7 +1358,7 @@ public final class ShaderEngine {
 	// frame waits for it; the pause between two looks is Keep's.
 	private void look(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
-		if (keep == null || keep.isReadOnly()) {
+		if (keep == null || keep.isReadOnly() || preview != null) {
 			return;
 		} else if (look.isBusy()) {
 			if (!look.step()) {
@@ -1391,9 +1368,81 @@ public final class ShaderEngine {
 				canLook()) {
 			looked = now;
 			stirred = false;
-			if (!look.begin(build.looksAt(), keep, build.stateTurn())) {
+			boolean write = wrote == Long.MIN_VALUE ||
+					now - wrote >= keep.writePause();
+			if (write) {
+				wrote = now;
+			}
+			if (!look.begin(build.looksAt(), keep, build.stateTurn(), write,
+					write ? build.shootSmall(renderPipeline,
+							inputs.getSurfaceWidth(),
+							inputs.getSurfaceHeight()) : null)) {
 				build.missedKept();
 			}
+		}
+	}
+
+	// GL thread. Shows picture, by the names of the store, in place of what
+	// keep's shader keeps, and draws it; null for what runs, as endPreview().
+	// ended runs where the engine ends it, as for a new size or build. False
+	// where that shader does not draw or what runs could not be put back.
+	public boolean preview(@NonNull Keep keep,
+			@Nullable Map<String, byte[]> picture, @NonNull Runnable ended) {
+		var build = shaders.current();
+		if (build == null || build.keep() != keep || !build.hasTargets() ||
+				build.isOfAnotherState()) {
+			return false;
+		}
+		if (picture == null) {
+			endPreview();
+			look.drop();
+			preview = new Preview(build, null, ended);
+			return true;
+		}
+		var ran = preview != null ? preview.ran() : null;
+		if (ran == null) {
+			try {
+				ran = state(true);
+			} catch (OutOfMemoryError e) {
+				// Nothing is shown that could not be taken back.
+			}
+			if (ran == null) {
+				return false;
+			}
+			look.drop();
+		}
+		preview = new Preview(build, ran, ended);
+		build.showKept(picture);
+		steps.set(1);
+		requestRender();
+		return true;
+	}
+
+	// GL thread. What ran is put back whole, as after a lost context: also
+	// the clocks and the passes that are not kept.
+	public void endPreview() {
+		var was = preview;
+		preview = null;
+		var revision = shaders.currentRevision();
+		if (was == null || was.ran() == null || revision == null ||
+				was.build() != shaders.current() ||
+				!was.build().hasTargets() || was.ran().isOfAnotherState()) {
+			return;
+		}
+		steps.set(0);
+		was.build().restart();
+		resume(was.ran(), was.build(), revision,
+				Objects.requireNonNull(activeBuiltins), host.nanoTime(),
+				true);
+		requestRender();
+	}
+
+	// The same, told to who showed it.
+	private void dropPreview() {
+		var was = preview;
+		if (was != null) {
+			endPreview();
+			was.ended().run();
 		}
 	}
 
@@ -1415,12 +1464,16 @@ public final class ShaderEngine {
 	// read of that frame already; needed: a build may ask for it soon.
 	private boolean lookNow(@Nullable PlanRuntime build,
 			@Nullable List<ShaderState.Past> pasts, boolean needed) {
+		dropPreview();
 		var keep = build != null ? build.keep() : null;
 		if (keep != null && !keep.isReadOnly() &&
-				(build.drewKept() || look.isBusy()) &&
+				(build.drewKept() || look.isBusy() || keep.isChanging()) &&
 				build.hasTargets()) {
 			look.drop();
-			if (!look.now(build.looksAt(), keep, build.stateTurn(), pasts, needed)) {
+			var parts = build.looksAt();
+			if (!look.now(parts, keep, build.stateTurn(), pasts, needed,
+					build.needsFrame() ? null
+							: renderPipeline.shoot(build.picture()))) {
 				build.missedKept();
 				keep.missed();
 				return false;
@@ -1442,6 +1495,35 @@ public final class ShaderEngine {
 		}
 	}
 
+	// Where askValue() asks a fragment shader, from the bottom left, 0 to 1.
+	@NonNull
+	private float[] askedPixel() {
+		var at = lastTouch;
+		int width = inputs.getSurfaceWidth();
+		int height = inputs.getSurfaceHeight();
+		if (at == null || width <= 0 || height <= 0) {
+			return MIDDLE.clone();
+		}
+		return new float[]{Math.max(0f, Math.min(1f, at[0] / width)),
+				Math.max(0f, Math.min(1f, 1f - at[1] / height))};
+	}
+
+	// GL thread. Costs nothing while none is asked.
+	private boolean askValue(@NonNull PlanRuntime build, long now) {
+		var ask = valueAsk;
+		return build.askValue(ask, ask != null ? askedPixel() : MIDDLE,
+				lastVertex, now);
+	}
+
+	// GL thread.
+	private void tellValue(@NonNull PlanRuntime build) {
+		var facts = build.valueFacts();
+		var listener = valueListener;
+		if (facts != null && listener != null) {
+			listener.onValue(facts);
+		}
+	}
+
 	private void releaseStanding() {
 		if (standing != null) {
 			standing.release();
@@ -1453,13 +1535,20 @@ public final class ShaderEngine {
 	// it in a Drawn.
 	private void undoRestart(@NonNull PlanRuntime build, long now) {
 		if (undoAsked.getAndSet(false) && build.keep() != null &&
-				build.keep().back()) {
+				build.keep().undo()) {
 			startAnew(build, now);
 		}
 	}
 
 	private void startAnew(@NonNull PlanRuntime build, long now) {
 		drop();
+		wrote = Long.MIN_VALUE;
+		var shown = preview;
+		if (shown != null) {
+			// Its textures start anew from what is kept.
+			preview = null;
+			shown.ended().run();
+		}
 		// Taken before, it is of what ran then.
 		took = false;
 		captured = null;
@@ -1496,8 +1585,8 @@ public final class ShaderEngine {
 			return false;
 		}
 		var pasts = state.pasts();
-		if (pasts == null || build.refuses(pasts, paused) != null ||
-				!resume(state, build, revision, builtins, now)) {
+		if (pasts == null || !build.fits(pasts, paused) ||
+				!resume(state, build, revision, builtins, now, paused)) {
 			return false;
 		}
 		if (!waits) {
@@ -1506,90 +1595,25 @@ public final class ShaderEngine {
 		return true;
 	}
 
-	// Answers a start whose plan another replaced, or that will not draw.
-	private void refuseStart() {
-		var start = this.start.get();
-		if (start == null) {
-			return;
-		}
-		var last = shaders.latest();
-		if (last == null || last.world() != start.world) {
-			answer(start, StateRefused.overtaken());
-		} else if (!shaders.canDraw(shaders.requested()) ||
-				!renderPipeline.hasSurfaceProgram()) {
-			answer(start, StateRefused.noShader());
-		}
-	}
-
-	// Once: not when another took its place, which told it.
-	private void answer(@NonNull Start start, @Nullable StateRefused refused) {
-		if (this.start.compareAndSet(start, null)) {
-			start.started.onStarted(refused);
-		}
-	}
-
-	// Whether the build that draws now goes on from the state of start.
-	private boolean startFrom(@NonNull Start start,
-			@NonNull PlanRuntime build,
-			@NonNull ShaderSwap.Revision<Offer> revision,
-			@NonNull ActiveBuiltins builtins, long now) {
-		if (revision.shader() != shaders.latest()) {
-			// The one set last is still being built.
-			return false;
-		}
-		// A saved state is never stretched: false also under a pause.
-		var refused = build.refuses(
-				Objects.requireNonNull(start.state.pasts()), false);
-		if (refused != null) {
-			if (start.until == 0 && build.needsFrame()) {
-				start.until = now + SIZE_NS;
-			}
-			if (refused.bySize && now < start.until) {
-				requestRender();
-			} else {
-				answer(start, refused);
-			}
-			return false;
-		}
-		drop();
-		// Opened after a Restart that still waits, it is what is wanted.
-		restartAsked.set(false);
-		// The state holds no camera picture: paused after a turn, the passes
-		// that read it keep what they show.
-		var state = paused && sources.cameraUnseen()
-				? start.state.with(build.cameraPictures(), ofCamera())
-				: start.state;
-		build.restart();
-		thumbnails.onFramesLost();
-		boolean goesOn = resume(state, build, revision, builtins, now);
-		if (goesOn && start.keep != null) {
-			// It holds a picture somebody wanted.
-			start.keep.touched();
-		}
-		answer(start, goesOn ? null : StateRefused.startedAnew());
-		return goesOn;
-	}
-
 	// Puts a state that fits into the build; it starts anew when the
-	// device cannot.
+	// device cannot. all: every picture, as nothing may draw it again.
 	private boolean resume(@NonNull ShaderState state,
 			@NonNull PlanRuntime build,
 			@NonNull ShaderSwap.Revision<Offer> revision,
-			@NonNull ActiveBuiltins builtins, long now) {
+			@NonNull ActiveBuiltins builtins, long now, boolean all) {
 		inputs.goOn(state.clock, revision.shader().origin(), now);
 		// The state may remember fingers: the files that ask begin again.
 		skipLists();
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
 		frame.soundSample = state.sample;
-		frame.canSave = canSave();
 		sources.update(now);
-		if (!build.resume(renderPipeline, builtins, frame, state, paused)) {
+		if (!build.resume(renderPipeline, builtins, frame, state, all)) {
 			drop();
 			inputs.restart(now);
 			return false;
 		}
 		sound.goOnAt(state.sample);
-		waits = paused && sources.cameraUnseen();
+		waits = all && sources.cameraUnseen();
 		putBack = waits && state.ofCamera;
 		return true;
 	}
@@ -1617,7 +1641,6 @@ public final class ShaderEngine {
 		sources.hide();
 		inputs.setPaused(true, host.nanoTime());
 		wasPaused = true;
-		asking = false;
 		inputs.release();
 	}
 
@@ -1678,9 +1701,12 @@ public final class ShaderEngine {
 		keepTaken();
 		sound.lost();
 		discardContextResources();
-		overtake(null);
 		shaders.cancel();
 		answerThumbnails(thumbnails.close(), null);
+		for (var keep : heard) {
+			keep.dropOnProblem(redraw);
+		}
+		heard.clear();
 	}
 
 	// A shader with nothing to keep drops what an earlier one left.
@@ -1701,12 +1727,16 @@ public final class ShaderEngine {
 		if (keep != null) {
 			keep.touched();
 		}
-		// A picture that stands does not see a touch, so it asks nothing.
-		boolean waits = inputs.post(touch, asking && !paused ? tapSlop : 0,
-				framed);
+		if (touch.count() > 0) {
+			lastTouch = new float[]{touch.pointers()[0], touch.pointers()[1]};
+			if (valueAsk != null) {
+				requestRender();
+			}
+		}
+		inputs.post(touch);
 		// Also a wallpaper that stands draws none, unless it rests.
 		if (paused || hidden || stands && !rests() ||
-				!asking && !reads.contains(Change.TOUCH)) {
+				!reads.contains(Change.TOUCH)) {
 			// No frame comes for it: what another shader, or this one
 			// played again, draws later has no tap of long ago.
 			inputs.release();
@@ -1715,39 +1745,6 @@ public final class ShaderEngine {
 			inputs.skipPlaces();
 		}
 		changed(Change.TOUCH);
-		if (waits) {
-			// Also where nothing else would draw the frame.
-			requestRender();
-		}
-	}
-
-	// Any thread, for a host that can save and open the state of what
-	// runs: canSave is 1 for a shader with a past, and a tap asks its
-	// se ask pass. slop: how far the finger of a tap may move, in pixels.
-	public void setTapSlop(float slop) {
-		tapSlop = slop;
-		requestRender();
-	}
-
-	private boolean canSave() {
-		return tapSlop > 0 && passes.remembers();
-	}
-
-	// GL thread, after the frame that has the finger of a tap where it
-	// left: reads what se ask says of that place, once.
-	private void answerTap(@NonNull PlanRuntime build, int revision,
-			@NonNull FrameInputs frame) {
-		// The frame without it.
-		requestRender();
-		var listener = this.listener;
-		if (frame.tap != revision || !canSave() || listener == null) {
-			return;
-		}
-		int pixel = build.readAsk();
-		boolean save = (pixel & 0xff) > 127;
-		if (save || (pixel >> 8 & 0xff) > 127) {
-			listener.onAsk(save);
-		}
 	}
 
 	public void offset(float x, float y) {
@@ -1787,6 +1784,10 @@ public final class ShaderEngine {
 	private void changed(@NonNull Change change) {
 		stirred = true;
 		unsettled = 0;
+		var keep = keeping;
+		if (keep != null && change.fromHand() && reads.contains(change)) {
+			keep.hand();
+		}
 		var pacer = this.pacer;
 		if (pacer != null && !paused && rests() && reads.contains(change)) {
 			forTimes = false;
@@ -1827,8 +1828,8 @@ public final class ShaderEngine {
 		}
 	}
 
-	// GL thread; the driver calls it before the GL thread pauses, and gets
-	// the frame as it is then. No picture runs on that could stutter, so
+	// GL thread; called before it pauses and before another state runs, and
+	// gets the frame as it is then. No picture runs on that could stutter, so
 	// it is encoded right here, before the screen goes on.
 	public void answerThumbnails() {
 		if (hidden) {
@@ -1912,6 +1913,7 @@ public final class ShaderEngine {
 		if (next == null) {
 			return Playback.Swap.NONE;
 		}
+		dropPreview();
 		var errors = new ArrayList<ProjectDiagnostic>();
 		next.upload(errors);
 		var drawing = shaders.current();
@@ -2080,6 +2082,9 @@ public final class ShaderEngine {
 		making = new Making(revision, link);
 		if (link.compiles()) {
 			builder.build(link, glesVersion, this::requestRender);
+			if (link.next()) {
+				requestRender();
+			}
 		} else {
 			// Not behind a build of another engine.
 			link.run(false);
@@ -2112,7 +2117,8 @@ public final class ShaderEngine {
 			build.setKeep(holder.keep(), shaders.current());
 		}
 		if (build.keep() != null) {
-			build.keep().setOnProblem(this::requestRender);
+			build.keep().setOnProblem(redraw);
+			heard.add(build.keep());
 			asked.add(build.keep());
 		}
 		shaders.built(revision, build);
@@ -2247,6 +2253,9 @@ public final class ShaderEngine {
 			// Unless another was asked for meanwhile.
 			chosenVertex.compareAndSet(asked,
 					chosen != null ? chosen.number() : -1);
+			if (chosen != null) {
+				lastVertex = chosen.number();
+			}
 		}
 		if (vertices != null && !watching.vertices(watcher, vertices, paused)) {
 			return Change.NEVER;
@@ -2378,7 +2387,6 @@ public final class ShaderEngine {
 			making.link().drop();
 			making = null;
 		}
-		asking = false;
 		inputs.release();
 		shaders.contextLost();
 		took = false;

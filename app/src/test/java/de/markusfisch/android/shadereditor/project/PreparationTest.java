@@ -152,14 +152,14 @@ public class PreparationTest {
 	public void plansTheMicrophoneAsAWordWithItsOwnSampling() {
 		RenderPlan plan = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se input microphone",
+						"#pragma se input rawMicrophone filter=nearest",
 						"uniform highp sampler2D heard;",
-						"#pragma se input microphone filter=linear wrap=repeat",
+						"#pragma se input rawMicrophone filter=linear wrap=repeat",
 						"uniform highp sampler2D room;",
 						MAIN))).plan();
 		assertNotNull(plan);
 		var inputs = plan.passes().get(0).inputs();
-		assertEquals(Source.word("microphone"), inputs.get(0).source());
+		assertEquals(Source.word("rawMicrophone"), inputs.get(0).source());
 		assertEquals(Sampling.PASS, inputs.get(0).sampling());
 		assertEquals(new Sampling(Filter.LINEAR, Filter.LINEAR, Mipmap.NONE,
 				Wrap.REPEAT, Wrap.REPEAT), inputs.get(1).sampling());
@@ -170,12 +170,12 @@ public class PreparationTest {
 	public void theMicrophoneInQuotesIsAFile() {
 		var quoted = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se input \"microphone\"",
+						"#pragma se input \"rawMicrophone\"",
 						"uniform sampler2D heard;",
 						MAIN)));
 		assertNull(quoted.plan());
-		assertEquals(List.of("ERROR main.frag:1 File not found: microphone " +
-				"(the microphone is read without quotes)"), messages(quoted));
+		assertEquals(List.of("ERROR main.frag:1 File not found: rawMicrophone " +
+				"(the rawMicrophone is read without quotes)"), messages(quoted));
 	}
 
 	// An #include or a sound cannot be written without them.
@@ -766,6 +766,35 @@ public class PreparationTest {
 	}
 
 	@Test
+	public void aBuildReads512Files() {
+		// The manifest, main.frag and 510 more.
+		Preparation preparation = includes(510);
+		assertEquals(List.of(), messages(preparation));
+		assertNotNull(preparation.plan());
+	}
+
+	@Test
+	public void aBuildDoesNotReadThe513thFile() {
+		Preparation preparation = includes(511);
+		assertNull(preparation.plan());
+		assertEquals(List.of("ERROR main.frag:511 Could not read " +
+				"f510.glsl: the build reads more than the limit of 512 " +
+				"files"), messages(preparation));
+	}
+
+	// Of a main.frag that includes so many files.
+	private static Preparation includes(int count) {
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		StringBuilder main = new StringBuilder();
+		for (int i = 0; i < count; ++i) {
+			main.append("#include \"f").append(i).append(".glsl\"\n");
+			files.put("f" + i + ".glsl", "float f" + i + ";\n");
+		}
+		files.put("main.frag", main + MAIN);
+		return prepare(files);
+	}
+
+	@Test
 	public void fileLimitIsCheckedBeforeReading() {
 		StringBuilder main = new StringBuilder();
 		for (int i = 0; i < 6; ++i) {
@@ -972,9 +1001,9 @@ public class PreparationTest {
 	@Test
 	public void aSoundRefusesWhatItCannotReadAndNamesTheFix() {
 		assertSoundError("Song.frag", 1, "read it in a pass of the picture",
-				"#pragma se input microphone", "uniform sampler2D heard;");
+				"#pragma se input rawMicrophone filter=nearest", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "self frame=previous",
-				"#pragma se input sound", "uniform sampler2D heard;");
+				"#pragma se input rawSound filter=nearest", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "remove se pass",
 				"#pragma se pass scale=0.5");
 		// Not drawn per frame, it has no runs a frame either.
@@ -1045,7 +1074,7 @@ public class PreparationTest {
 
 	@Test
 	public void theSoundOfAShaderWithoutOneIsSilenceAndAWarning() {
-		String reads = lines("#pragma se input sound",
+		String reads = lines("#pragma se input rawSound filter=nearest",
 				"uniform sampler2D heard;", MAIN);
 		Preparation preparation = prepare(new MemoryProjectFiles()
 				.put("main.frag", reads));
@@ -1096,115 +1125,20 @@ public class PreparationTest {
 				plan.passes().get(1).inputs().get(1).sampling().mipmap());
 	}
 
-	private static final String ONE_PIXEL = "#pragma se pass size=1x1";
-
+	// The app asks no pass any more: an old line is told, and its shader
+	// runs, without the file it named.
 	@Test
-	public void thePassSeAskNamesRunsThoughNothingReadsIt() {
+	public void anAskLineIsAWarningAndNothingElse() {
 		Preparation preparation = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines("#pragma se ask \"ask.frag\"", MAIN))
-				.put("ask.frag", lines(ONE_PIXEL, MAIN)));
-		assertEquals(List.of(), preparation.diagnostics());
-		assertEquals(2, preparation.plan().passes().size());
-		assertEquals(path("ask.frag"), preparation.plan().programs()
-				.get(preparation.plan().passes()
-						.get(preparation.plan().ask()).program()).file());
-	}
-
-	@Test
-	public void anAskFileThatIsMissingIsAWarning() {
-		Preparation preparation = prepare(new MemoryProjectFiles()
-				.put("main.frag", lines("#pragma se ask \"ask.frag\"", MAIN)));
-		assertAskWarning(Said.Kind.ASK_NO_PASS, preparation);
-	}
-
-	@Test
-	public void anAskPassThatDoesNotDrawOnePixelIsAWarning() {
-		for (String said : new String[]{"", "#pragma se pass size=2x1",
-				"#pragma se pass scale=0.5",
-				"#pragma se pass size=1x1 fps=5",
-				"#pragma se output format=rgba16f\n" + ONE_PIXEL}) {
-			assertAskWarning(Said.Kind.ASK_SIZE, prepare(
-					new MemoryProjectFiles()
-							.put("main.frag", lines(
-									"#pragma se ask \"ask.frag\"", MAIN))
-							.put("ask.frag", lines(said,
-									"#ifdef GL_ES", "#endif", MAIN))));
-		}
-	}
-
-	@Test
-	public void anAskFileThatIsNoShaderIsAWarning() {
-		for (String[] file : new String[][]{
-				{"ask.frag", lines(ONE_PIXEL, "float half_ = 0.5;")},
-				{"notes.txt", "Buttons, to do"},
-				{"ship.obj", "v 0 0 0"}}) {
-			assertAskWarning(Said.Kind.ASK_NO_PASS, prepare(
-					new MemoryProjectFiles()
-							.put("main.frag", lines("#pragma se ask \"" +
-									file[0] + "\"", MAIN))
-							.put(file[0], file[1])));
-		}
-	}
-
-	@Test
-	public void anAskPassThatIsNotAskedIsNotDrawnNorTurned() {
-		Preparation preparation = prepare(new MemoryProjectFiles()
-				.put("main.frag", lines("#pragma se ask \"ask.frag\"", MAIN))
-				.put("ask.frag", lines("#pragma se control min=0 max=1",
-						"const float size = 0.5;", MAIN)));
-		assertAskWarning(Said.Kind.ASK_SIZE, preparation);
-		assertEquals(1, preparation.plan().passes().size());
-		assertEquals(List.of(), preparation.plan().controls());
-	}
-
-	@Test
-	public void anAskLineInAVertexShaderOrASoundIsAnError() {
-		String ask = "#pragma se ask \"ask.frag\"";
-		assertAskError(new MemoryProjectFiles()
-				.put("main.frag", MAIN)
-				.put("main.vert", lines(ask,
-						"#pragma se draw points vertices=10 blend=add",
-						"void main() { gl_Position = vec4(0.0); }"))
-				.put("ask.frag", lines(ONE_PIXEL, MAIN)), "main.vert");
-		assertAskError(new MemoryProjectFiles()
-				.put("main.frag", lines("#pragma se sound \"song.frag\"", MAIN))
-				.put("song.frag", lines(ask, MAIN))
-				.put("ask.frag", lines(ONE_PIXEL, MAIN)), "song.frag");
-	}
-
-	private static void assertAskError(MemoryProjectFiles files,
-			String in) {
-		Preparation preparation = prepare(files);
-		assertNull(preparation.plan());
-		assertEquals(preparation.diagnostics().toString(), 1,
-				preparation.diagnostics().size());
-		ProjectDiagnostic error = preparation.diagnostics().get(0);
-		assertEquals(path(in), error.file());
-		assertEquals(1, error.line());
-	}
-
-	@Test
-	public void twoAskLinesAreAnError() {
-		Preparation preparation = prepare(new MemoryProjectFiles()
-				.put("main.frag", lines("#pragma se ask \"ask.frag\"",
-						"#pragma se ask \"ask.frag\"", MAIN))
-				.put("ask.frag", lines(ONE_PIXEL, MAIN)));
-		assertNull(preparation.plan());
-		assertTrue(preparation.diagnostics().toString(), preparation
-				.diagnostics().get(0).message()
-				.startsWith("Only one #pragma se ask"));
-	}
-
-	private static void assertAskWarning(Said.Kind kind,
-			Preparation preparation) {
+				.put("ask.frag", lines(MAIN)));
 		assertEquals(preparation.diagnostics().toString(), 1,
 				preparation.diagnostics().size());
 		ProjectDiagnostic warning = preparation.diagnostics().get(0);
 		assertEquals(ProjectDiagnostic.Severity.WARNING, warning.severity());
-		assertEquals(kind, warning.said().kind());
-		assertEquals(path("main.frag"), warning.file());
+		assertEquals(Said.Kind.ASK_GONE, warning.said().kind());
 		assertEquals(1, warning.line());
-		assertEquals(-1, preparation.plan().ask());
+		assertEquals(1, preparation.plan().passes().size());
 	}
 
 	private static Preparation prepare(ProjectFiles files, String entry) {

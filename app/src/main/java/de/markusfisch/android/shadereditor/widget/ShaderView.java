@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.Pace;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.opengl.Touch;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -68,7 +69,7 @@ public class ShaderView extends GLSurfaceView {
 
 	/** Hears that a touch held back from the shader goes on to it. */
 	public interface HandedOn {
-		void heard(boolean sideways, boolean lifted);
+		void heard(boolean sideways);
 	}
 
 	// What shaders set as text, and plans set without a picture, are
@@ -84,6 +85,7 @@ public class ShaderView extends GLSurfaceView {
 	// The newest shader request that waits to be prepared.
 	private final AtomicReference<Runnable> waiting = new AtomicReference<>();
 	private ShaderEngine engine;
+	private PictureCover cover;
 	// What the runtime of the shader set last belongs to.
 	@Nullable
 	private volatile Object runtimeOwner;
@@ -93,6 +95,8 @@ public class ShaderView extends GLSurfaceView {
 	private boolean paused;
 	// Nothing of the picture is in sight, so it stands as if paused.
 	private boolean unseen;
+	// While an earlier picture is looked at.
+	private boolean held;
 	// What moves over it gets the time its frames take.
 	private boolean yields;
 	// Frames a second, 0 for as fast as the screen: what the user chose,
@@ -115,7 +119,7 @@ public class ShaderView extends GLSurfaceView {
 	private final Runnable frameDue = this::drawOnChange;
 	private final EdgeHold edge = new EdgeHold();
 	private final Runnable edgeTimeUp =
-			() -> handOn(edge.timeUp(), false);
+			() -> handOn(edge.timeUp());
 	// Only where the host asks for it, see holdAtSides().
 	private boolean holdsSides;
 	@Nullable
@@ -149,6 +153,19 @@ public class ShaderView extends GLSurfaceView {
 	public ShaderView(Context context, AttributeSet attrs) {
 		super(context, attrs);
 		init(context, GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+	}
+
+	/** As yieldTo, for a sheet the picture goes on under. */
+	public void holdCover(boolean moving) {
+		cover.hold(moving);
+	}
+
+	/**
+	 * What lies over a picture that is in no window, as a wallpaper, in
+	 * pixels from its edges; a view in a window finds out by itself.
+	 */
+	public void setCovered(int left, int bottom, int right, int top) {
+		cover.tell(left, bottom, right, top);
 	}
 
 	@Override
@@ -260,6 +277,7 @@ public class ShaderView extends GLSurfaceView {
 	@Override
 	protected void onAttachedToWindow() {
 		super.onAttachedToWindow();
+		getViewTreeObserver().addOnPreDrawListener(cover);
 		engine.onAttached();
 		attached = true;
 		applyRenderMode();
@@ -267,6 +285,7 @@ public class ShaderView extends GLSurfaceView {
 
 	@Override
 	protected void onDetachedFromWindow() {
+		getViewTreeObserver().removeOnPreDrawListener(cover);
 		super.onDetachedFromWindow();
 		waiting.set(null);
 		main.removeCallbacks(edgeTimeUp);
@@ -288,7 +307,7 @@ public class ShaderView extends GLSurfaceView {
 
 	/**
 	 * Say when a touch held back from the shader goes on to it; sideways
-	 * where it moved as Android's Back does, lifted where the finger is up.
+	 * where it moved as Android's Back does.
 	 */
 	public void setOnHandedOn(@Nullable HandedOn heard) {
 		handedOn = heard;
@@ -341,7 +360,7 @@ public class ShaderView extends GLSurfaceView {
 		if (edge.isHolding()) {
 			awaitAndroid(event.getDownTime(), timeout);
 		} else {
-			handOn(touches, touch.action() == Touch.UP);
+			handOn(touches);
 		}
 	}
 
@@ -350,7 +369,7 @@ public class ShaderView extends GLSurfaceView {
 		main.postAtTime(edgeTimeUp, downTime + edge.until(timeout) + 1);
 	}
 
-	private void handOn(@NonNull List<Touch> touches, boolean lifted) {
+	private void handOn(@NonNull List<Touch> touches) {
 		if (touches.isEmpty()) {
 			return;
 		}
@@ -358,7 +377,7 @@ public class ShaderView extends GLSurfaceView {
 			engine.pointer(touch);
 		}
 		if (handedOn != null) {
-			handedOn.heard(edge.isSideways(), lifted);
+			handedOn.heard(edge.isSideways());
 		}
 	}
 
@@ -457,13 +476,6 @@ public class ShaderView extends GLSurfaceView {
 				millis * 1000000L, values);
 	}
 
-	// The screen can save and open the state of what runs: canSave is 1,
-	// and a tap asks its se ask pass (SPEC 3.4).
-	public void offerStates() {
-		engine.setTapSlop(ViewConfiguration.get(getContext())
-				.getScaledTouchSlop());
-	}
-
 	public void setShader(@NonNull String text, float quality) {
 		setShader(text, quality, 0);
 	}
@@ -530,9 +542,11 @@ public class ShaderView extends GLSurfaceView {
 	/**
 	 * While something moves over a picture that draws at fps, one that is
 	 * too slow to share the GPU with it stands, and goes on from there. Its
-	 * sound costs next to nothing and goes on.
+	 * sound costs next to nothing and goes on. What lies over it is told once
+	 * that rests.
 	 */
 	public void yieldTo(boolean moves, int fps) {
+		cover.hold(moves);
 		boolean yields = moves && (this.yields ||
 				isSlow(fps, limit(frameRateLimit, fileLimit)));
 		if (this.yields != yields) {
@@ -549,11 +563,17 @@ public class ShaderView extends GLSurfaceView {
 
 	private void applyStop() {
 		applyRenderMode();
-		engine.setPaused(stopped(), paused || unseen);
+		engine.setPaused(stopped(), paused || unseen || held);
 	}
 
 	private boolean stopped() {
-		return paused || unseen || yields;
+		return paused || unseen || yields || held;
+	}
+
+	/** Let the picture stand, as while the way back is looked at. */
+	public void setHeld(boolean held) {
+		this.held = held;
+		applyStop();
 	}
 
 	// While paused: see ShaderEngine.step().
@@ -561,9 +581,9 @@ public class ShaderView extends GLSurfaceView {
 		engine.step();
 	}
 
-	// See ShaderEngine.restart(boolean) and undoRestart().
-	public void restart(boolean again) {
-		engine.restart(again);
+	// See ShaderEngine.restart(boolean, boolean) and undoRestart().
+	public void restart(boolean again, boolean anyway) {
+		engine.restart(again, anyway);
 	}
 
 	public void undoRestart() {
@@ -650,6 +670,12 @@ public class ShaderView extends GLSurfaceView {
 		engine.showPass(file, location);
 	}
 
+	// ShaderEngine.askValue().
+	public void askValue(@Nullable ValueAsk ask,
+			@Nullable ShaderEngine.ValueListener listener) {
+		engine.askValue(ask, listener);
+	}
+
 	public void lookAtVertex(int index) {
 		engine.lookAtVertex(index);
 	}
@@ -717,7 +743,8 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	private void init(Context context, int renderMode) {
-		engine = new ShaderEngine(new ContextEngineHost(context));
+		cover = new PictureCover(this);
+		engine = new ShaderEngine(new ContextEngineHost(context, cover));
 		engine.setRenderRequester(this::requestRender);
 		engine.setPacer(new ShaderEngine.Pacer() {
 			@Override

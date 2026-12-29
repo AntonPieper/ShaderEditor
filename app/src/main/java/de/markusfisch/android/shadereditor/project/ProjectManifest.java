@@ -62,9 +62,8 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					break;
 				case ENTRY_KEY:
 					if (value.type != Type.STRING) {
-						return ProjectParseResult.error(
-								"\"entry\" must be a string, found " +
-										value.display(),
+						return ProjectParseResult.error(Said.of(
+								Said.Kind.MANIFEST_ENTRY, value.display()),
 								FILE, value.line);
 					}
 					ProjectParseResult<ProjectPath> path =
@@ -90,18 +89,17 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 						String folder = folderName(key);
 						Value source = library.getValue().value;
 						int line = library.getValue().keyLine;
-						String why = null;
+						Said why = null;
 						if (folder == null) {
-							why = "\"" + key +
-									"\" is not the name of a folder in lib/";
+							why = Said.reason("\"" + key +
+									"\" is not the name of a folder in lib/");
 						} else if (!folded.add(
 								folder.toLowerCase(Locale.ROOT))) {
-							why = "Duplicate library \"" + key + "\"";
+							why = Said.reason("Duplicate library \"" + key +
+									"\"");
 						} else if (source.type != Type.STRING ||
 								!SOURCE.matcher(source.text).matches()) {
-							why = "Library \"" + key + "\": name it " +
-									"author/name@version or by a path that " +
-									"begins with ../";
+							why = Said.of(Said.Kind.MANIFEST_LIBRARY, key);
 							line = source.line;
 						} else {
 							libraries.put(folder, source.text);
@@ -113,8 +111,8 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					}
 					break;
 				default:
-					return ProjectParseResult.error(
-							"Unknown key \"" + field.getKey() + "\"",
+					return ProjectParseResult.error(Said.of(
+							Said.Kind.MANIFEST_KEY, field.getKey()),
 							FILE, value.line);
 			}
 		}
@@ -319,14 +317,15 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 
 	/**
 	 * The main shader of folder, "" for the root, by the rule of SPEC 1:
-	 * entry, which a valid manifest in it names, else its main.frag; null
-	 * where that file is not there.
+	 * entry, which a valid manifest in it names, else its main.frag, of
+	 * those that are there; or null.
 	 */
 	public static ProjectPath mainShader(String folder, ProjectPath entry,
 			There there) {
-		ProjectPath main = entry != null ? entry
-				: folder.isEmpty() ? MAIN : ProjectPath.of(folder + "/" + MAIN);
-		return there.at(main) ? main : null;
+		ProjectPath main = folder.isEmpty() ? MAIN
+				: ProjectPath.of(folder + "/" + MAIN);
+		return entry != null && !entry.equals(main) && there.at(entry) ? entry
+				: there.at(main) ? main : null;
 	}
 
 	/** The manifest of the folder that marker marks. */

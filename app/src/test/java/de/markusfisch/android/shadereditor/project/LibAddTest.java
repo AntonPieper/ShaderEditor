@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -118,6 +119,38 @@ public class LibAddTest {
 			}
 		}
 		return all;
+	}
+
+	// What a person meets has words in their language, not only English.
+	@Test
+	public void whyNothingIsAddedIsWordedForTheReader() throws Exception {
+		project("Sunset/main.frag", "void main() {}\n",
+				"Sunset/util.glsl", "float u;\n", "loose.glsl", "float l;\n",
+				"bad/bad.glsl", "#include \"../x.glsl\"\n",
+				"needs/needs.glsl", "#include <rain/rain.glsl>\n",
+				"empty/readme.txt", "x", "typo/typo.glsl", "float t;\n",
+				"typo/shader-project.json", "{",
+				"Sunset/lib/noise/noise.glsl", "float mine;\n");
+		libraries("noise/noise.glsl", "float n;\n");
+		List<LibraryAdding.Source> sources = List.of(own("bad"), own("needs"),
+				own("empty"), own("typo"),
+				own("needs", "needs/needs.glsl"), source("noise"));
+		for (LibraryAdding.Source source : sources) {
+			try {
+				add("Sunset/main.frag", source);
+				fail("added " + source.name());
+			} catch (LibraryAdding.Refused e) {
+				assertNotEquals(e.getMessage(), Said.Kind.REASON,
+						e.said().kind());
+			}
+		}
+		try {
+			add("loose.glsl", "noise");
+			fail("added to an include");
+		} catch (LibraryAdding.Refused e) {
+			assertNotEquals(e.getMessage(), Said.Kind.REASON,
+					e.said().kind());
+		}
 	}
 
 	@Test
@@ -292,6 +325,8 @@ public class LibAddTest {
 		project("main.frag", "", "lib/noise/noise.glsl", "other");
 		why = refusal("main.frag", "noise");
 		assertTrue(why, why.contains("lib/noise was there already"));
+		// It may be the user's own work.
+		assertTrue(why, why.endsWith("rename it to add this one"));
 	}
 
 	@Test
@@ -361,17 +396,21 @@ public class LibAddTest {
 		libraries("noise/noise.glsl", "", "noise/more.glsl", "");
 		LibraryAdding.Added added = add("main.frag", "noise");
 		put(project, "lib/noise/more.glsl", "typed");
-		assertEquals("lib/noise/more.glsl",
-				added.takeBack(files()));
+		assertEquals("lib/noise/more.glsl was changed since",
+				added.takeBack(files()).english());
 		assertTrue(new File(project, "lib/noise/noise.glsl").isFile());
 	}
 
 	@Test
 	public void everyBundledLibraryCanBeAdded() throws Exception {
 		libraries = new File("src/debug/assets/libraries");
-		for (String name : libraries.list()) {
+		for (String name : libraries.list((folder, file) ->
+				new File(folder, file).isDirectory())) {
 			project("main.frag", "");
-			assertEquals(List.of(name + "/" + name + ".glsl"),
+			// Two have no file of their own name: the first is written.
+			String entry = name.equals("sense") ? "attitude"
+					: name.equals("was") ? "touch" : name;
+			assertEquals(List.of(name + "/" + entry + ".glsl"),
 					add("main.frag", name).includes());
 		}
 	}
@@ -451,13 +490,13 @@ public class LibAddTest {
 	@Test
 	public void aNameAnIncludeCannotSayIsRefused() throws Exception {
 		project("main.frag", "", "a>b/x.glsl", "", "c/c>d.glsl", "");
-		assertEquals("an include cannot say \"a>b\"; rename the folder",
+		assertEquals("an include cannot say \"a>b\"; rename it",
 				why("main.frag", own("a>b")));
-		assertEquals("an include cannot say \"c>d.glsl\"; rename the file",
+		assertEquals("an include cannot say \"c>d.glsl\"; rename it",
 				why("main.frag", own("c")));
 	}
 
-	// Its own lib/ is what comes along, not part of its 200 files.
+	// Its own lib/ is what comes along, not part of its 512 files.
 	@Test
 	public void theFilesOfItsLibDoNotCount() throws Exception {
 		project("Sunset/main.frag", "", "glow/glow.glsl", "");
@@ -517,6 +556,64 @@ public class LibAddTest {
 	}
 
 	@Test
+	public void theCodeExampleOfALibrarysCommentStaysLinesOfCode()
+			throws Exception {
+		libraries();
+		project("Sunset.frag", "", "mine/noiselib/noise.glsl",
+				"// Noise for pictures.\n// Use it like this:\n" +
+						"//   float n = noise(uv * 8.0);\n" +
+						"//   color = vec4(vec3(n), 1.0);\n" +
+						"float noise(vec2 p) { return 0.0; }\n");
+		String comment = look("Sunset.frag", own("mine/noiselib")).comment();
+		assertTrue(comment, comment.contains("\nfloat n = noise(uv * 8.0);\n" +
+				"color = vec4(vec3(n), 1.0);\n"));
+	}
+
+	private static String said(String... lines) {
+		return IncludedNames.commentWithCode(List.of(lines));
+	}
+
+	// What is indented and no code: as LYGIA, licences and tables have it.
+	@Test
+	public void indentedWordsOfACommentAreNoCode() {
+		for (String[] words : new String[][]{
+				{"/*", "contributors: Ann", "description: |",
+						"    Gamma, as in Photoshop.",
+						"    From Bo (http://b.org/?p=94)",
+						"use: gamma(<vec3> color)", "*/"},
+				{"/** Noise.", " * @param p the place, in units, that",
+						" *          is asked for", " */"},
+				{"// MIT License", "//   Copyright (c) 2020 Ann; all rights",
+						"//   reserved"},
+				{"// Kinds:", "//   0  sky, far (never near)",
+						"//   1  sea"},
+				{"// - one;", "//   goes on", "//   1. two;"},
+				{"// +----+", "//   |  |", "//   +--+"}}) {
+			assertEquals(IncludedNames.comment(List.of(words)), said(words));
+		}
+	}
+
+	@Test
+	public void codeOfACommentKeepsItsLinesAndTheWordsTheirs() {
+		assertEquals("Use:\n```\nif (a) {\n    b = 1.0;\n}\n```\nThat is all.",
+				said("/* Use:", "     if (a) {", "         b = 1.0;",
+						"     }", "   That is all. */"));
+		assertEquals("Use:\n```\nx = f(p,\n  q)\n```", said("/** Use:",
+				" *   x = f(p,", " *     q)", " */"));
+		assertEquals("Use:\n```\nany words\n\nmore\n```\nEnd.", said("// Use:",
+				"// ```glsl", "// any words", "//", "// more", "// ```",
+				"// End."));
+		// The tags of a doc comment read as they do without code.
+		assertEquals("Noise.\n```\nn = noise(p);\n```\np: the place",
+				said("/**", " * Noise.", " *   n = noise(p);",
+						" * @param p the place", " */"));
+		assertEquals("```\nx\n```", said("// ```", "// x", "// ```", "",
+				"// Another."));
+		// One that never ends.
+		assertEquals("Use:\n```\nx\n```", said("// Use:", "// ```", "// x"));
+	}
+
+	@Test
 	public void aNeededNameTakenIsSaidBeforeAdding() throws Exception {
 		libraries("noise/noise.glsl", "");
 		project("Sunset/main.frag", "", "Sunset/lib/far/far.glsl", "",
@@ -526,7 +623,8 @@ public class LibAddTest {
 				"a/shader-project.json",
 				"{\"libraries\": {\"far\": \"anna/far@1\"}}");
 		LibraryAdding.Look look = look("Sunset/main.frag", own("a"));
-		assertTrue(look.taken(), look.taken().contains("bob/far@7"));
+		assertTrue(look.taken().english(),
+				look.taken().english().contains("bob/far@7"));
 		assertTrue(look.needed().isEmpty());
 		assertTrue(why("Sunset/main.frag", own("a")).contains("bob/far@7"));
 		// The very library that is needed is neither taken nor comes along.
@@ -636,7 +734,9 @@ public class LibAddTest {
 			fail("included");
 		} catch (LibraryAdding.Refused e) {
 			assertEquals("Sunset/lib/glow/soft.glsl is not there; lib/glow " +
-					"stayed as it is", e.getMessage());
+					"stayed as it is; rename lib/glow, then add the library " +
+					"again",
+					e.getMessage());
 		}
 	}
 
@@ -675,10 +775,10 @@ public class LibAddTest {
 		assertEquals("a needs far. Open a, add far to it, then add a",
 				why("main.frag", own("a")));
 		// Gone while the page was open.
-		assertEquals("gone cannot be read", why("main.frag", own("gone")));
-		assertEquals("a/shader-project.json has unsaved changes",
+		assertEquals("Could not read gone", why("main.frag", own("gone")));
+		assertEquals("a/shader-project.json has unsaved changes; save it first",
 				why("main.frag", own("a", "a/shader-project.json")));
-		assertEquals("a/a.glsl has unsaved changes",
+		assertEquals("a/a.glsl has unsaved changes; save it first",
 				why("main.frag", own("a", "a/a.glsl")));
 		put(project, "a/shader-project.json", "{broken");
 		assertTrue(why("main.frag", own("a"))
@@ -720,7 +820,9 @@ public class LibAddTest {
 		} catch (LibraryAdding.Refused e) {
 			assertTrue(e.getMessage(), e.getMessage().contains("more than"));
 		}
-		assertTrue("listed " + lists[0], lists[0] < 30);
+		// Ten files a folder, and the folders above them.
+		assertTrue("listed " + lists[0],
+				lists[0] < ZipProjectFiles.LIMITS.entries() / 10 + 5);
 	}
 
 	@Test

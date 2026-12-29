@@ -65,6 +65,8 @@ final class FakeEngine {
 			runtime.upload(diagnostics);
 			runtime.begin();
 			builtins = new ActiveBuiltins(device, runtime, sources);
+			frame.places = new Readings(Touch.AXES.size(), true);
+			frame.places.snapshot(frame.placed);
 		}
 	}
 

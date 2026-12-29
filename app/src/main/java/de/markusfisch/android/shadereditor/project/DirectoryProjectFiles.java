@@ -17,7 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.UUID;
 
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.git.GitFeature;
@@ -36,10 +36,9 @@ import de.markusfisch.android.shadereditor.git.GitFeature;
 public final class DirectoryProjectFiles implements ProjectStore {
 	private static final String TEMP_PREFIX = ".shadereditor-";
 	private static final String TEMP_SUFFIX = ".tmp";
-	// Where a new folder is filled before it appears, each in one of its own:
-	// one that was cancelled may still have to remove its.
+	// Where a new folder is filled before it appears. The name of each is its
+	// own, so that whoever knows it made it, and may delete it.
 	private static final String UNPACKING = ".shadereditor-unpacking-";
-	private static final AtomicInteger UNPACKED = new AtomicInteger();
 	// The names of the temporary files being written now. Every writer is
 	// in this process, as the folders are in the app's own storage, so any
 	// other such file is left by a write cut short.
@@ -234,6 +233,11 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	}
 
 	@Override
+	public boolean isMerging(ProjectPath path) {
+		return GitFeature.isMerging(root, path);
+	}
+
+	@Override
 	public boolean endsWithCr(ProjectPath path) throws IOException {
 		LineEnds ends = new LineEnds();
 		File file = find(path);
@@ -270,10 +274,13 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	 */
 	@Override
 	public NewFolder newFolder(ProjectPath folder) {
-		ProjectPath at = ProjectPath.of(UNPACKING +
-				UNPACKED.getAndIncrement());
+		ProjectPath at = ProjectPath.of(UNPACKING + UUID.randomUUID());
 		return new NewFolder() {
 			private File work;
+			// When it got its name, 0 before, or a later time that a file
+			// was given.
+			private long ended;
+			private long latest;
 
 			@Override
 			public Change begin() {
@@ -282,17 +289,6 @@ public final class DirectoryProjectFiles implements ProjectStore {
 					if (find(folder) != null) {
 						throw new StoreProblem(Refusal.EXISTS,
 								Said.Kind.NAME_EXISTS, folder.toString());
-					}
-					// Left by a process that ended, or cancelled: only one
-					// is filled at a time.
-					String[] names = root().list();
-					for (String name : names != null ? names
-							: new String[0]) {
-						if (name.startsWith(UNPACKING) && delete(
-								ProjectPath.of(name)) instanceof
-								Refused refused) {
-							return refused;
-						}
 					}
 					work = new File(root(), at.toString());
 					if (!work.mkdir()) {
@@ -321,6 +317,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 					if (modified >= 0) {
 						//noinspection ResultOfMethodCallIgnored
 						file.setLastModified(modified);
+						latest = Math.max(latest, modified);
 					}
 					return new Done(null);
 				} catch (IOException e) {
@@ -347,15 +344,47 @@ public final class DirectoryProjectFiles implements ProjectStore {
 
 			@Override
 			public Change end() {
-				return rename(at, folder);
+				Change change = rename(at, folder);
+				if (change instanceof Done) {
+					ended = Math.max(latest, System.currentTimeMillis());
+				}
+				return change;
 			}
 
 			@Override
 			public Change undo() {
-				// The next one may have removed it.
-				return work.exists() ? delete(at) : new Done(null);
+				if (ended == 0) {
+					return work.exists() ? delete(at) : new Done(null);
+				}
+				try {
+					// It can be seen since, and be somebody else's.
+					File file = find(folder);
+					List<File> tree = new ArrayList<>();
+					if (file != null) {
+						tree(file, tree);
+					}
+					for (File each : tree) {
+						if (each.lastModified() > ended) {
+							throw new StoreProblem(Refusal.FAILED,
+									Said.Kind.FILE_CHANGED);
+						}
+					}
+					return file != null ? delete(folder) : new Done(null);
+				} catch (IOException e) {
+					return refused(e);
+				}
 			}
 		};
+	}
+
+	@Override
+	public Change deleteUnfinished(ProjectPath at, String mark,
+			Map<String, String> made) {
+		try {
+			return find(at) != null ? delete(at) : new Done(null);
+		} catch (IOException e) {
+			return refused(e);
+		}
 	}
 
 	@Override
@@ -637,12 +666,16 @@ public final class DirectoryProjectFiles implements ProjectStore {
 
 	// A buffer at a time.
 	private static String revision(File file) throws IOException {
-		MessageDigest digest = ProjectFiles.sha256();
 		try (InputStream in = new FileInputStream(file)) {
-			byte[] buffer = new byte[8192];
-			for (int n; (n = in.read(buffer)) > -1; ) {
-				digest.update(buffer, 0, n);
-			}
+			return revision(in);
+		}
+	}
+
+	static String revision(InputStream in) throws IOException {
+		MessageDigest digest = ProjectFiles.sha256();
+		byte[] buffer = new byte[8192];
+		for (int n; (n = in.read(buffer)) > -1; ) {
+			digest.update(buffer, 0, n);
 		}
 		return ProjectFiles.revision(digest);
 	}

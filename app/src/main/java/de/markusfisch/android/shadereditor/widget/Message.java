@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -62,6 +63,30 @@ public final class Message {
 
 	public static boolean isHeld() {
 		return !letGo && stands();
+	}
+
+	/**
+	 * Whether a held message other than own is there, touched or not: what
+	 * comes by itself does not take its place.
+	 */
+	public static boolean holdsAnother(@Nullable Snackbar own) {
+		return held.get() != own && stands();
+	}
+
+	/** Run then once no held message is there, at once where none is. */
+	public static void whenFree(@NonNull Runnable then) {
+		Snackbar bar = held.get();
+		if (bar == null || !stands()) {
+			then.run();
+			return;
+		}
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar dismissed, int event) {
+				// Another may have taken its place.
+				MAIN.post(() -> whenFree(then));
+			}
+		});
 	}
 
 	private static boolean stands() {
@@ -198,19 +223,28 @@ public final class Message {
 			@NonNull CharSequence text, int duration) {
 		Snackbar snackbar = whole(Snackbar.make(root(activity), text,
 				duration));
-		snackbar.setAnchorView(anchor(activity));
+		follow(snackbar, activity);
 		stand(snackbar, activity);
-		// The keyboard, coming or going while it shows, moves the strip
-		// and shows or hides the extra keys: it moves with them.
-		snackbar.setAnchorViewLayoutListenerEnabled(true);
+		return snackbar;
+	}
+
+	/**
+	 * Put bar above what stands at the foot of the screen, and keep it
+	 * there: the keyboard, coming or going while it shows, moves the strip
+	 * and swaps the row of the files for that of the keys.
+	 */
+	public static void follow(@NonNull Snackbar bar,
+			@NonNull Activity activity) {
+		bar.setAnchorView(anchor(activity));
+		bar.setAnchorViewLayoutListenerEnabled(true);
 		ViewTreeObserver.OnGlobalLayoutListener follow = () -> {
 			View anchor = anchor(activity);
-			if (anchor != snackbar.getAnchorView()) {
-				snackbar.setAnchorView(anchor);
-				snackbar.getView().requestLayout();
+			if (anchor != bar.getAnchorView()) {
+				bar.setAnchorView(anchor);
+				bar.getView().requestLayout();
 			}
 		};
-		snackbar.getView().addOnAttachStateChangeListener(
+		bar.getView().addOnAttachStateChangeListener(
 				new View.OnAttachStateChangeListener() {
 					@Override
 					public void onViewAttachedToWindow(@NonNull View v) {
@@ -222,7 +256,6 @@ public final class Message {
 						v.getViewTreeObserver().removeOnGlobalLayoutListener(follow);
 					}
 				});
-		return snackbar;
 	}
 
 	/**
@@ -305,7 +338,21 @@ public final class Message {
 			params.leftMargin += page.getWidth() - page.getWide() -
 					page.getInsetLeft();
 			bar.getView().setLayoutParams(params);
+			return;
 		}
+		// Sideways the controls stand at the end, as high as the screen.
+		View controls = activity.findViewById(R.id.control_panel);
+		if (controls != null && controls.isShown() && isLandscape(activity)) {
+			var params = (ViewGroup.MarginLayoutParams)
+					bar.getView().getLayoutParams();
+			params.rightMargin += controls.getWidth();
+			bar.getView().setLayoutParams(params);
+		}
+	}
+
+	private static boolean isLandscape(@NonNull Activity activity) {
+		return activity.getResources().getConfiguration().orientation ==
+				Configuration.ORIENTATION_LANDSCAPE;
 	}
 
 	// What stands at the foot of the list of all shaders while that is in
@@ -337,10 +384,18 @@ public final class Message {
 		if (list != null) {
 			return list;
 		}
-		// The uppermost at the foot: tuning, Find, the row of the keys, the
-		// bar.
-		for (int id : new int[]{R.id.tuning_bar, R.id.find_bar,
-				R.id.extra_keys, R.id.bar_room, R.id.navbar}) {
+		// In Full screen the controls lie over the screen and its messages.
+		View controls = activity.findViewById(R.id.control_panel);
+		if (controls != null && controls.isShown() &&
+				!isLandscape(activity)) {
+			return controls;
+		}
+		// The uppermost at the foot: the sound, tuning, Find, the sound's
+		// strip, the files, the row of the keys, the bar.
+		for (int id : new int[]{R.id.sound_over, R.id.tuning_bar,
+				R.id.find_bar, R.id.sound_strip, R.id.file_row,
+				R.id.extra_keys,
+				R.id.bar_room, R.id.navbar}) {
 			View foot = activity.findViewById(id);
 			if (foot != null && foot.getVisibility() == View.VISIBLE) {
 				return foot;

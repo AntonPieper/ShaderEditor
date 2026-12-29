@@ -100,6 +100,64 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", first, shown());
 	}
 
+	// Each state has its own last seconds, which wait for it; each picture
+	// written has its small one, also where only leaving is looked at.
+	@Test
+	public void theLastSecondsWaitForTheirState() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		int before = run.keep.way().walk().count();
+		assertTrue(before > 0);
+		assertNotNull(run.keep.way().earlier().get(0).thumb());
+		int second = begin();
+		assertNull(run.keep.way().walk());
+		goTo(1);
+		assertEquals(before, run.keep.way().walk().count());
+		goTo(second);
+	}
+
+	// Gone back to a second, the picture stands, and no write of it comes:
+	// what Undo leaves is it, with its small picture.
+	@Test
+	public void whatIsLeftByUndoHasItsSmallPicture() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		var way = run.keep.way();
+		assertTrue(engine.keepNow(run.keep));
+		run.keep.goBackTo(way, 0);
+		frames(4 * 60);
+		settle();
+		engine.undoRestart();
+		frames(2);
+		settle();
+		var left = run.keep.way().earlier().get(0);
+		assertTrue(left.left());
+		assertNotNull(left.thumb());
+	}
+
+	@Test
+	public void whatIsSharedStaysWhicheverStateRuns() throws Exception {
+		start(sim(KEEP.replace("keep=yes", "keep=shared")));
+		float[] first = paint();
+		int second = begin();
+		assertTexels("rgba8", first, shown());
+		goTo(1);
+		assertTexels("rgba8", first, shown());
+		leave();
+		start(sim(KEEP.replace("keep=yes", "keep=shared")));
+		assertTexels("rgba8", first, shown());
+		goTo(second);
+		assertTexels("rgba8", first, shown());
+	}
+
 	// A twin stays as it was while the one that runs goes on, and a state
 	// that was deleted comes back, also the one that ran.
 	@Test
@@ -126,8 +184,7 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", later, shown());
 	}
 
-	// Deleting the only one begins one, which stays after Undo: it may hold
-	// a picture that came without a finger.
+	// Deleting the only one begins one, which Undo takes away again.
 	@Test
 	public void theOnlyStateCanBeDeleted() throws Exception {
 		start(sim(KEEP));
@@ -139,6 +196,67 @@ public class StatesGoneToTest extends StateFixture {
 		run.keep.restore(gone);
 		redraw();
 		assertTexels("rgba8", first, shown());
+		assertEquals(1, run.keep.states().size());
+	}
+
+	// The earlier pictures go and come back with their states.
+	@Test
+	public void thePastOfTheOneBegunGoesAndTheOtherComesBack()
+			throws Exception {
+		start(sim(KEEP));
+		for (int i = 0; i < 3; ++i) {
+			paint();
+			assertTrue(engine.keepNow(run.keep));
+			settle();
+		}
+		var store = shader().store();
+		var before = pastOf(store);
+		assertFalse(before.isEmpty());
+		var gone = run.keep.delete(1);
+		redraw();
+		for (int i = 0; i < 2; ++i) {
+			paint();
+			assertTrue(engine.keepNow(run.keep));
+			settle();
+		}
+		assertFalse(pastOf(store).isEmpty());
+		run.keep.restore(gone);
+		assertEquals(before, pastOf(store));
+		// Neither its list nor its past is left: its number is free.
+		assertEquals(gone.instead(), store.next(store.open(MAIN)));
+	}
+
+	private static List<Object> pastOf(KeptStore store) throws IOException {
+		List<Object> past = new ArrayList<>();
+		for (var picture : store.earlier(store.open(MAIN))) {
+			past.add(List.of(picture.id(), picture.when(), picture.values()));
+		}
+		return past;
+	}
+
+	// The name of the one deleted is not one of the one begun.
+	@Test
+	public void theOneBegunGoesBesideANamedOne() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		var store = shader().store();
+		store.name(store.open(MAIN), 1, "Pond at night");
+		var gone = run.keep.delete(1);
+		run.keep.restore(gone);
+		assertEquals(1, run.keep.states().size());
+	}
+
+	// One that was touched since holds what somebody did.
+	@Test
+	public void theOneBegunStaysOnceItWasTouched() throws Exception {
+		start(sim(KEEP));
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		var gone = run.keep.delete(1);
+		run.keep.touched();
+		run.keep.restore(gone);
 		assertEquals(2, run.keep.states().size());
 	}
 
@@ -270,6 +388,46 @@ public class StatesGoneToTest extends StateFixture {
 		start(sim(KEEP));
 		goTo(1);
 		assertTexels("rgba8", painted, shown());
+	}
+
+	// The phone is full and what the other state kept cannot be read for a
+	// while: nothing is written over it.
+	@Test
+	public void whatCannotBeReadIsNotWrittenOver() throws Exception {
+		start(sim(KEEP));
+		float[] first = paint();
+		int second = begin();
+		paint();
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		paint();
+		var full = block("list-2.tmp");
+		var list = new File(full.getParentFile(), "list");
+		var away = new File(folder.getRoot(), "away");
+		assertTrue(list.renameTo(away));
+		var broken = block("list");
+		goTo(1);
+		for (var block : List.of(full, broken)) {
+			assertTrue(new File(block, "x").delete());
+			assertTrue(block.delete());
+		}
+		assertTrue(away.renameTo(list));
+		paint();
+		leave();
+		start(sim(KEEP));
+		assertTexels("rgba8", first, shown());
+		assertEquals(2, second);
+	}
+
+	// New where nobody touched the state starts it over with Restart, which
+	// would empty what all states share.
+	@Test
+	public void newTwiceLeavesWhatIsShared() throws Exception {
+		start(sim(KEEP.replace("keep=yes", "keep=shared")));
+		float[] first = paint();
+		int second = begin();
+		assertTrue(second != begin());
+		assertTexels("rgba8", first, shown());
 	}
 
 	// A look, a Restart or a saved frame of the state left goes into no
@@ -405,46 +563,6 @@ public class StatesGoneToTest extends StateFixture {
 		leave();
 		start(sim(KEEP));
 		assertTexels("rgba8", first, shown());
-	}
-
-	// A saved state opened in one state, and left before the frame that
-	// would take it, goes into no other.
-	@Test
-	public void aSavedStateOfTheStateLeftIsNotOpened() throws Exception {
-		start(sim(KEEP));
-		paint();
-		int second = begin();
-		float[] other = paint();
-		goTo(1);
-		paint();
-		var saved = engine.state();
-		assertNotNull(saved);
-		var refused = new ArrayList<Object>();
-		assertTrue(engine.keepNow(run.keep));
-		engine.startFrom(saved, refused::add);
-		run.keep.goTo(second);
-		redraw();
-		assertNotNull(refused.get(0));
-		assertTexels("rgba8", other, shown());
-	}
-
-	// Another shader's states say nothing of one just set.
-	@Test
-	public void aSavedStateOpensInTheNextShaderAfterStates()
-			throws Exception {
-		start(sim(KEEP));
-		paint();
-		begin();
-		paint();
-		var saved = engine.state();
-		assertNotNull(saved);
-		var next = new Run(new Keep(storage()));
-		engine.setPlan(sim(KEEP), 1f, next, null);
-		var refused = new ArrayList<Object>();
-		engine.startFrom(saved, refused::add);
-		run = next;
-		awaitBuild();
-		assertNull(refused.get(0));
 	}
 
 	// A tuned build that swaps in first after New goes on from nothing.

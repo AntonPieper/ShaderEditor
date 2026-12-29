@@ -5,8 +5,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -15,11 +13,10 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.google.android.material.button.MaterialButton;
-
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.BarSign;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 
@@ -28,7 +25,7 @@ import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
  * one types, and neither while Find, a tuned number, the passes or the
  * controls have it. The code keeps the room of the bar under those that lie
  * over it, so that it is laid out for the keyboard alone. In Full screen the
- * bar stands over the picture, with the way to the controls above it.
+ * bar stands over the picture.
  */
 final class BarFoot implements FullScreenBar {
 	private final AppCompatActivity activity;
@@ -36,18 +33,24 @@ final class BarFoot implements FullScreenBar {
 	private final ShaderSheet sheet;
 	private final FittingLinearLayout layout;
 	private final View topBars;
+	// Says in one line what the conflict bar does, while that is aside.
+	private final View conflictLine;
 	private final ExtraKeysManager keys;
 	private final View room;
 	private final View navbar;
+	// Over the picture alone, with the hint in it.
 	private final View over;
 	private final View hint;
-	private final MaterialButton adjust;
+	private final SoundOffer sound;
+	private final BarSign adjust;
 	private final StateButtons states;
 	private final CodeRoom codeRoom;
 	private final CodeLayer codeLayer;
 	private FullScreen fullScreen;
 	private boolean tuning;
 	private boolean adjusting;
+	private boolean adjusts;
+	private boolean pictureCovered;
 	private boolean passes;
 	private boolean shownAlone;
 	private boolean hinted;
@@ -66,6 +69,7 @@ final class BarFoot implements FullScreenBar {
 		this.codeLayer = codeLayer;
 		layout = activity.findViewById(R.id.main_layout);
 		topBars = activity.findViewById(R.id.top_bars);
+		conflictLine = activity.findViewById(R.id.conflict_line);
 		this.keys = keys;
 		room = activity.findViewById(R.id.bar_room);
 		navbar = activity.findViewById(R.id.navbar);
@@ -76,10 +80,16 @@ final class BarFoot implements FullScreenBar {
 		over = activity.getLayoutInflater().inflate(R.layout.full_screen_foot,
 				screen, false);
 		screen.addView(over);
-		((FittingLinearLayout) over).setFits(BarFoot::fitHint);
 		hint = over.findViewById(R.id.full_screen_foot_hint);
-		adjust = over.findViewById(R.id.full_screen_foot_adjust);
-		adjust.setOnClickListener(v -> tapAdjust.run());
+		sound = new SoundOffer(activity, layout, over);
+		adjust = sheet.bar().findViewById(R.id.bar_adjust);
+		adjust.setOnClickListener(v -> {
+			// The panel stands where the list does beside the shader.
+			if (sheet.isOpen()) {
+				sheet.close();
+			}
+			tapAdjust.run();
+		});
 		codeRoom = new CodeRoom(activity.findViewById(R.id.extra_keys),
 				editorFragment);
 		layout.setFits(l -> fit() | codeRoom.fitFind(l),
@@ -118,8 +128,15 @@ final class BarFoot implements FullScreenBar {
 
 	void setAdjust(boolean wanted, boolean open, boolean changed) {
 		adjusting = open;
-		adjust.setText(changed ? R.string.adjust_changed : R.string.adjust);
-		adjust.setVisibility(wanted ? View.VISIBLE : View.GONE);
+		adjust.setMarked(changed, activity.getText(changed
+				? R.string.adjust_changed : R.string.adjust));
+		adjusts = wanted;
+		update();
+	}
+
+	/** Take whether the list hides the shader: nothing to adjust then. */
+	void setPictureCovered(boolean covered) {
+		pictureCovered = covered;
 		update();
 	}
 
@@ -153,10 +170,13 @@ final class BarFoot implements FullScreenBar {
 		sheet.setShown(alone
 				? shownAlone && !adjusting
 				: !keyboard && !finds() && !covered());
-		boolean belongs = alone && shownAlone && !adjusting &&
-				(says() || adjust.getVisibility() == View.VISIBLE);
-		over.setVisibility(!belongs ? View.GONE
-				: over.getAlpha() == 0 ? View.INVISIBLE : View.VISIBLE);
+		states.setAdjusts(adjusts && !pictureCovered);
+		sound.place(!alone && !keyboard && !finds() && !covered(),
+				alone && !adjusting);
+		hint.setVisibility(alone && shownAlone && !adjusting && says()
+				? View.VISIBLE : View.GONE);
+		over.setVisibility(over.getAlpha() == 0 ? View.INVISIBLE
+				: View.VISIBLE);
 	}
 
 	// The strip behind the keyboard goes with it, and leaves that behind
@@ -167,6 +187,12 @@ final class BarFoot implements FullScreenBar {
 				WindowInsetsCompat.Type.navigationBars()).bottom;
 		navbar.setTranslationY(passes && keyboard
 				? Math.max(0, navbar.getLayoutParams().height - bar) : 0);
+	}
+
+	/** What offers the sound, to be placed by {@link #update()}. */
+	@NonNull
+	SoundOffer sound() {
+		return sound;
 	}
 
 	/** Take how far the sheet is open: what stands on the shader goes. */
@@ -188,7 +214,7 @@ final class BarFoot implements FullScreenBar {
 	// Returns whether anything changed.
 	private boolean fit() {
 		int before = shape();
-		int left = codeRoom.beside(layout, topBars) -
+		int left = codeRoom.beside(layout, topBars, conflictLine) -
 				CodeRoom.heightOf(topBars, layout);
 		// Too little room for the code: what hangs over it goes.
 		// The passes keep the room of the keyboard, and all as it was in it.
@@ -197,14 +223,21 @@ final class BarFoot implements FullScreenBar {
 						SoftKeyboard.takesRoom(layout) && !finds(),
 				left, editorFragment.getLineHeight());
 		set(topBars, !aside);
+		View conflict = topBars.findViewById(R.id.conflict_bar);
+		set(conflictLine, aside && conflict != null &&
+				conflict.getVisibility() == View.VISIBLE);
 		update();
 		int bar = barHeight();
+		// The insets come later than the height of the bar.
+		var params = (ViewGroup.MarginLayoutParams) over.getLayoutParams();
+		int margin = bar + layout.getPaddingBottom();
+		if (params.bottomMargin != margin) {
+			params.bottomMargin = margin;
+			over.post(over::requestLayout);
+		}
 		if (room.getLayoutParams().height != bar) {
 			room.getLayoutParams().height = bar;
 			sheet.setBarHeight(bar);
-			var params = (ViewGroup.MarginLayoutParams)
-					over.getLayoutParams();
-			params.bottomMargin = bar + layout.getPaddingBottom();
 			return true;
 		}
 		return before != shape();
@@ -213,7 +246,9 @@ final class BarFoot implements FullScreenBar {
 	private int shape() {
 		return (topBars.getVisibility() == View.VISIBLE ? 1 : 0) |
 				(keys.isShown() ? 2 : 0) |
-				(room.getVisibility() == View.VISIBLE ? 4 : 0);
+				(room.getVisibility() == View.VISIBLE ? 4 : 0) |
+				(sound.hasStrip() ? 8 : 0) |
+				(conflictLine.getVisibility() == View.VISIBLE ? 16 : 0);
 	}
 
 	// Asked of the bar itself, whose words grow with the font: its room is
@@ -233,45 +268,13 @@ final class BarFoot implements FullScreenBar {
 		keys.tools().setHasState(state.kind() != BarState.Kind.NONE);
 		if (undrawn != this.undrawn) {
 			this.undrawn = undrawn;
-			showHint();
+			update();
 		}
 	}
 
 	// Nothing to touch where nothing was drawn.
 	private boolean says() {
 		return hinted && !undrawn;
-	}
-
-	private void showHint() {
-		hint.setVisibility(says() ? View.VISIBLE : View.INVISIBLE);
-		update();
-	}
-
-	// The words stand over the button where a word would not fit beside it.
-	private static boolean fitHint(@NonNull FittingLinearLayout foot) {
-		TextView hint = (TextView) foot.getChildAt(0);
-		View adjust = foot.getChildAt(1);
-		float widest = 0;
-		for (String word : hint.getText().toString().split(" ")) {
-			widest = Math.max(widest, hint.getPaint().measureText(word));
-		}
-		boolean over = adjust.getVisibility() == View.VISIBLE &&
-				hint.getVisibility() == View.VISIBLE &&
-				widest + hint.getPaddingLeft() + hint.getPaddingRight() >
-						foot.getMeasuredWidth() - foot.getPaddingLeft() -
-								foot.getPaddingRight() -
-								adjust.getMeasuredWidth();
-		int orientation = over ? LinearLayout.VERTICAL
-				: LinearLayout.HORIZONTAL;
-		if (foot.getOrientation() == orientation) {
-			return false;
-		}
-		foot.setOrientation(orientation);
-		foot.setGravity(over ? Gravity.END : Gravity.CENTER_VERTICAL);
-		var params = (LinearLayout.LayoutParams) hint.getLayoutParams();
-		params.width = over ? ViewGroup.LayoutParams.MATCH_PARENT : 0;
-		params.weight = over ? 0 : 1;
-		return true;
 	}
 
 	@NonNull
@@ -301,7 +304,7 @@ final class BarFoot implements FullScreenBar {
 	public void show(boolean shown, boolean hint) {
 		shownAlone = shown;
 		hinted = hint;
-		showHint();
+		update();
 	}
 
 	@Override

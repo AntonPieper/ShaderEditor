@@ -8,6 +8,7 @@
 	<item name="describe" type="id" />
 	<item name="description_change" type="id" />
 	<item name="name_definition" type="id" />
+	<item name="name_value" type="id" />
 	<item name="name_uses" type="id" />
 	<item name="name_rename" type="id" />
 	<item name="way_back" type="id" />
@@ -29,4 +30,5 @@
 	<item name="keyboard_room" type="id" />
 	<!-- On a window's decor view: the message Message keeps until it goes. -->
 	<item name="message_kept" type="id" />
+	<item name="sound_strip" type="id" />
 </resources>

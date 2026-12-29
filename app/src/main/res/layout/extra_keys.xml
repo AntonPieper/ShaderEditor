@@ -8,6 +8,7 @@
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	xmlns:tools="http://schemas.android.com/tools"
 	android:id="@+id/extra_keys"
+	android:tag="covers"
 	android:layout_width="match_parent"
 	android:layout_height="@dimen/se_key_height"
 	android:background="@drawable/extra_keys_background"

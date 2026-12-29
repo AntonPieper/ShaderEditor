@@ -14,10 +14,6 @@ precision highp float;
 
 #pragma se input "History.frag" filter=linear
 uniform sampler2D history;
-#pragma se input "lib/spectrum/notes.frag" filter=linear
-uniform highp sampler2D notes;
-#pragma se input "lib/spectrum/beat.frag"
-uniform highp sampler2D beat;
 #pragma se input "Scale.frag"
 uniform sampler2D printed;
 #pragma se input "hint.txt" as=text
@@ -60,7 +56,7 @@ void main() {
 	float place = placeAt(p.y), ago = (1.0 - p.x / keys) * SECONDS;
 	if (p.y > foot && p.x > keys) { // the key that sounds lights up
 		float key = floor(place * OCTAVES * 12.0 + 0.5) / 12.0 / OCTAVES;
-		float loud = shown(texture(notes, vec2(key, 0.5)).g, texelFetch(beat, ivec2(0), 0), 45.0);
+		float loud = shown(noteAt(key).g, beatNow(), 45.0);
 		color = vec4(mix(sheet.rgb, vec3(1.0, 0.5, 0.15) * (0.3 + sheet.rgb), loud * loud), 1.0);
 	} else {
 		float loud = texture(history, vec2(fract((time - ago) * 60.0 / 512.0), place)).r;

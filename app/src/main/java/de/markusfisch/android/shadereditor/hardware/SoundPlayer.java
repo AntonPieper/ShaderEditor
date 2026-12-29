@@ -106,6 +106,8 @@ public final class SoundPlayer {
 		// The samples made and not written are from taken to next.
 		private long taken;
 		private long next;
+		// What is new fades in over the block before this one.
+		private long faded;
 		private double heard;
 		// An empty queue after a jump is no gap.
 		private boolean jumped = true;
@@ -184,10 +186,14 @@ public final class SoundPlayer {
 	}
 
 	// Whether the sound is the same whenever it is made: then up to a
-	// second is made at once, and made again when this is told.
+	// second is made at once, and made again when this is told. Not the
+	// block in which what was told before fades in: the one before that has
+	// the older sound still, and would be followed by a step.
 	public synchronized void setAhead(boolean ahead) {
 		if (this.ahead) {
-			run.next = Math.min(run.next, run.taken + lead * BLOCK);
+			run.next = Math.min(run.next,
+					Math.max(run.taken + lead * BLOCK, run.faded));
+			run.faded = run.next + BLOCK;
 		}
 		this.ahead = ahead;
 		changed();

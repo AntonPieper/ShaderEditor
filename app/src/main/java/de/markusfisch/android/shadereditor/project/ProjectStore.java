@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Storage of one opened project root that lists and may change its
@@ -153,6 +154,24 @@ public interface ProjectStore extends ProjectFiles {
 		return null;
 	}
 
+	/**
+	 * Whether a merge that is open there has the file at path in conflict, or
+	 * had it and it is settled: that merge decides it.
+	 */
+	default boolean isMerging(ProjectPath path) {
+		return false;
+	}
+
+	/** The storage itself, where this adds something to it. */
+	default ProjectStore stored() {
+		return this;
+	}
+
+	/** Where updates of its libraries wait, or null: it has none. */
+	default WaitingUpdates updates() {
+		return null;
+	}
+
 	/** Whether the file at path is one of "\r\n", as {@link LineEnds} says. */
 	default boolean endsWithCr(ProjectPath path) throws IOException {
 		LineEnds ends = new LineEnds();
@@ -185,15 +204,24 @@ public interface ProjectStore extends ProjectFiles {
 		 */
 		ProjectPath at();
 
+		/**
+		 * The name of a file no other folder has, which is in it until
+		 * {@link #end}, or "" where {@link #at} alone tells it from all else.
+		 */
+		default String mark() {
+			return "";
+		}
+
 		// inside is its path in the folder; the folders above it are made.
-		// modified is milliseconds since the epoch, or UNKNOWN.
+		// modified is milliseconds since the epoch, or UNKNOWN. Done has what
+		// proves later that the file is still as it was written, or null.
 		Change write(ProjectPath inside, Source source, long modified);
 
 		Change createFolder(ProjectPath inside);
 
 		Change end();
 
-		// Remove it with what was written.
+		// Remove it with what was written, also after end.
 		Change undo();
 	}
 
@@ -204,10 +232,14 @@ public interface ProjectStore extends ProjectFiles {
 
 	/**
 	 * Remove what a process that ended left at {@link NewFolder#at}, and
-	 * nothing else that is there by now.
+	 * nothing else that is there by now. made are the paths in it with what
+	 * {@link NewFolder#write} gave for each, "" where the process ended
+	 * within it; a folder has a slash at the end. Refused where something
+	 * stays.
 	 */
-	default Change deleteUnfinished(ProjectPath at) {
-		return delete(at);
+	default Change deleteUnfinished(ProjectPath at, String mark,
+			Map<String, String> made) {
+		return unsupported();
 	}
 
 	// To a path that is not taken.

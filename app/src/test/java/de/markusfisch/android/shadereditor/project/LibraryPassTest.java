@@ -7,6 +7,9 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -199,7 +202,7 @@ public class LibraryPassTest {
 				.put("main.frag", "#include \"pen.glsl\"\n" +
 						"#include \"pen.glsl\"\n" + MAIN)
 				.put("pen.glsl", "#ifndef PEN\n#define PEN\n" +
-						"#pragma se input touches\n" +
+						"#pragma se input rawTouches axes=x,y\n" +
 						"uniform vec4 pen[8];\n#endif"));
 		assertEquals(List.of(), graph.diagnostics);
 		assertEquals(1, graph.entry.source.asks().size());
@@ -233,6 +236,35 @@ public class LibraryPassTest {
 		assertNotNull(touch.keep());
 		for (int i = 1; i < 3; ++i) {
 			assertSame(touch, graph.nodes.get(i).inputs.get(0).producer());
+		}
+	}
+
+	// What the app brings, as Add to shader copies it.
+	@Test
+	public void theBundledTouchAndSenseLibrariesBuild() throws IOException {
+		for (String[] use : new String[][]{
+				{"", "touch/touch", "finger(0).at"},
+				{"#version 300 es\n", "touch/touch", "finger(0).at"},
+				{"", "was/touch", "wasTouch(vec2(1.0))"},
+				{"#version 300 es\n", "was/touch", "wasTouch(vec2(1.0))"},
+				{"", "sense/attitude", "attitude().xy"},
+				{"", "sense/turn", "anglesOf(turnOf(attitude(), 0)).xy"}}) {
+			MemoryProjectFiles files = files().put("shader-project.json", "{}")
+					.put("main.frag", use[0] + "#ifdef GL_ES\n" +
+							"precision mediump float;\n#endif\n" +
+							"#include <" + use[1] + ".glsl>\n" +
+							"void main() { vec2 v = " + use[2] + "; }");
+			String library = use[1].substring(0, use[1].indexOf('/'));
+			File folder = new File(ExamplesTest.folder().getParentFile(),
+					"libraries/" + library);
+			for (File file : folder.listFiles()) {
+				files.put("lib/" + library + "/" + file.getName(),
+						Files.readAllBytes(file.toPath()));
+			}
+			Preparation preparation = Preparation.prepare(files,
+					ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+					BuiltinNames.ALL);
+			assertEquals(use[1], List.of(), preparation.diagnostics());
 		}
 	}
 

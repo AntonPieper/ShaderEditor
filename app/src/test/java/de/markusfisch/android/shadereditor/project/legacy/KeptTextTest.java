@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.AbstractList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -138,12 +140,37 @@ public class KeptTextTest {
 						"*/ void main() {}\n").shader());
 	}
 
+	// A large shader is moved in the time it takes to read it a few times:
+	// searching all of it for each line took minutes.
+	@Test
+	public void eachLineIsLookedUpAFewTimesNotOncePerLine() {
+		String text = "// é\n".repeat(1000);
+		LegacyShaderConverter.Result conversion = convert(text);
+		int[] reads = new int[1];
+		List<Integer> origins = new AbstractList<>() {
+			@Override
+			public Integer get(int index) {
+				++reads[0];
+				return conversion.lines().get(index);
+			}
+
+			@Override
+			public int size() {
+				return conversion.lines().size();
+			}
+		};
+		assertNull(KeptText.of(text, conversion.shader(), origins).loss());
+		assertTrue(reads[0] + " reads", reads[0] <= 3 * origins.size());
+	}
+
 	private record Kept(String shader, String loss) {
 	}
 
 	private static Kept keep(String text) {
 		KeptText.Kept kept = KeptText.of(text, convert(text));
-		return new Kept(kept.shader(), kept.loss());
+		return new Kept(kept.shader(), kept.loss() != null
+				? kept.loss().english()
+				: null);
 	}
 
 	private static LegacyShaderConverter.Result convert(String text) {

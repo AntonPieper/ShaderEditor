@@ -55,7 +55,8 @@ public class BundledLibrariesTest {
 		Path folder = new File("src/debug/assets/" + LibraryAdding.BUNDLED)
 				.toPath();
 		// Those of the sources: Robolectric lists assets unlike a device.
-		String[] names = folder.toFile().list();
+		String[] names = folder.toFile()
+				.list((in, name) -> new File(in, name).isDirectory());
 		assertTrue(names.length > 0);
 		for (String name : names) {
 			assertTrue(name, files().list(ProjectPath.of(name))
@@ -139,5 +140,12 @@ public class BundledLibrariesTest {
 							.text().toString()
 							.startsWith("#include <noise/noise.glsl>");
 		});
+
+		// Chosen again, the sheet says that the shader reads it.
+		ShadowDialog.reset();
+		picking.pick(projects.libraryKey(), "noise");
+		until("the sheet", () -> ShadowDialog.getLatestDialog() != null);
+		assertEquals(View.GONE, ShadowDialog.getLatestDialog()
+				.findViewById(R.id.library_add).getVisibility());
 	}
 }

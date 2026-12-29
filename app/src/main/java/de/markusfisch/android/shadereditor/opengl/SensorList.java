@@ -6,35 +6,44 @@ import androidx.annotation.Nullable;
 import de.markusfisch.android.shadereditor.hardware.AnySensorListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 
-// Whatever sensor the device has, by the type Android gives it: its
-// readings, for the files that ask (SPEC 3.2.1).
+// A sensor of ListWords.SENSORS, as the host has it: its readings, for the
+// files that list them (SPEC 3.2.1).
 final class SensorList implements UniformSource {
-	record Key(@NonNull String type) implements UniformSource.Key<SensorList> {
+	record Key(@NonNull String word) implements UniformSource.Key<SensorList> {
 		@NonNull
 		@Override
 		public SensorList create() {
-			return new SensorList(type);
+			return new SensorList(word);
 		}
 	}
 
 	final Readings readings = new Readings(3, false);
 	final Readings.Snapshot snapshot = new Readings.Snapshot();
-	private final String type;
+	private final String word;
 	@Nullable
 	private AnySensorListener listener;
 
-	private SensorList(@NonNull String type) {
-		this.type = type;
+	// As the uniforms light, proximity and pressure.
+	@NonNull
+	static Change change(@NonNull String word) {
+		return switch (word) {
+			case "rawLight", "rawProximity", "rawPressure" -> Change.SENSED;
+			default -> Change.TOLD;
+		};
+	}
+
+	private SensorList(@NonNull String word) {
+		this.word = word;
 	}
 
 	@Override
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-		var found = sources.sensors().find(type);
+		var found = sources.sensors().find(word);
 		if (found != null) {
 			listener = new AnySensorListener(sources.sensors(),
 					found.type(), (values, nanos) -> {
 						readings.add(values, nanos);
-						sources.changed();
+						sources.changed(change(word));
 					});
 		}
 		if (found == null || !listener.register(found)) {

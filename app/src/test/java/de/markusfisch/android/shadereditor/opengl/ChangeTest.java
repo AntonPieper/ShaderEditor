@@ -20,7 +20,8 @@ public class ChangeTest {
 	private static final Map<Change, Set<String>> TABLE = Map.of(
 			Change.ALWAYS, Set.of("runtime",
 					"frame", "frameRate",
-					"cameraBack", "cameraFront", "cameraOrientation",
+					"cameraBack", "cameraFront", "cameraBackCount",
+					"cameraFrontCount", "cameraOrientation",
 					"cameraAddent", "micAmplitude", "soundSample", "gravity", "linear",
 					"gyroscope", "magnetic", "rotationVector",
 					"rotationMatrix", "orientation", "inclinationMatrix",
@@ -32,15 +33,16 @@ public class ChangeTest {
 			// Of the clock, which stands at speed 0.
 			Change.CLOCK, Set.of("time", "subsecond", "ftime", "timeDelta"),
 			Change.PICTURE_SECOND, Set.of("second"),
-			Change.CLOCK_SECOND, Set.of("daytime", "mediaVolume"),
+			Change.CLOCK_SECOND, Set.of("daytime", "mediaVolume",
+					"utcOffset"),
 			Change.TOUCH, Set.of("touch", "touchStart", "mouse",
 					"pointerCount", "pointers"),
 			Change.OFFSET, Set.of("offset"),
-			Change.TOLD, Set.of("light", "pressure", "proximity",
-					"nightMode", "notificationCount", "screenTurn", "battery",
-					"powerConnected"),
+			Change.SENSED, Set.of("light", "pressure", "proximity"),
+			Change.TOLD, Set.of("nightMode", "notificationCount", "screenTurn", "battery",
+					"powerConnected", "locked", "covered"),
 			Change.BUILD, Set.of("resolution", "level", "soundRate",
-					"startRandom", "canSave", "screen", "wallpaper",
+					"startRandom", "screen", "wallpaper",
 					// Its binding says that it is a past.
 					"backbuffer"));
 
@@ -139,5 +141,18 @@ public class ChangeTest {
 	private static void assertNext(long expected, Change... read) {
 		assertEquals(expected, Change.next(Set.of(read), NOW, 7.25f,
 				1_800_000_000_400L, 1));
+	}
+
+	// Asked for as a list, a sensor counts as from a hand as its uniform.
+	@Test
+	public void anAskedSensorIsFromAHandAsItsUniformIs() {
+		for (String word : new String[]{"rawLight", "rawProximity",
+				"rawPressure"}) {
+			assertEquals(word, Change.SENSED, SensorList.change(word));
+		}
+		assertEquals(Change.TOLD, SensorList.change("rawGyroscope"));
+		assertFalse(Change.TOLD.fromHand());
+		assertTrue(Change.SENSED.fromHand());
+		assertTrue(Change.TOUCH.fromHand());
 	}
 }

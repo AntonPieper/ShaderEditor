@@ -4,7 +4,7 @@ precision highp float;
 /// What is printed over the picture: hertz, seconds and the piano. It reads
 /// no time, so it is drawn once and then costs nothing. a: how much it covers.
 
-#include <spectrum/spectrum.glsl>
+#include <spectrum/tones.glsl>
 #include <digits/digits.glsl>
 #include "scale.glsl"
 

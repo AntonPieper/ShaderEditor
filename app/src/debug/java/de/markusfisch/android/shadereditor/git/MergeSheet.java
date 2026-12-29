@@ -1,20 +1,19 @@
 package de.markusfisch.android.shadereditor.git;
 
+import android.content.Context;
 import android.app.Activity;
+import android.os.Bundle;
 import android.text.format.Formatter;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CompoundButton;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.util.Consumer;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -25,33 +24,28 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.ChangeTimes;
+import de.markusfisch.android.shadereditor.widget.ConflictRow;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
  * The sheet Merge: whose file it shall be where both sides changed it, and
- * the commit. It keeps nothing: what is decided stands in the repository.
+ * the commit. What is decided stands in the repository; only who commits, as
+ * far as typed, is kept over the end of the process.
  */
 @RequiresApi(26)
 final class MergeSheet {
-	private static final class Merging {
-		final String path;
+	private static final class Merging extends WhoCommits {
 		final AtomicBoolean keeping = new AtomicBoolean();
 		// Null until it is read first.
 		Merge.Look look;
 		volatile String message = "";
-		String name = "";
-		String mail = "";
-		boolean asksWho;
 		int shown = PAGE;
 		boolean names;
 		String problem;
 		// Something is read or written: nothing can be changed.
 		boolean busy;
-		// The sheet was closed meanwhile.
-		boolean closed;
-
 		Merging(String path) {
-			this.path = path;
+			super(path);
 		}
 	}
 
@@ -63,9 +57,12 @@ final class MergeSheet {
 	// So many files are listed at first; more on demand.
 	private static final int PAGE = 20;
 	private static final int MORE = 100;
+	private static final String STATE = "git-merge";
 
 	// It belongs to the process, so it goes on over a new screen.
 	private static Merging merging;
+	// What an ended process kept, until its sheet stands again.
+	private static Bundle ended;
 
 	private final DrawerGit git;
 	BottomSheetDialog dialog;
@@ -73,6 +70,7 @@ final class MergeSheet {
 
 	MergeSheet(DrawerGit git) {
 		this.git = git;
+		WhoCommits.keep(git, STATE, () -> merging, kept -> ended = kept);
 	}
 
 	private static MergeSheet shownBy() {
@@ -114,9 +112,7 @@ final class MergeSheet {
 		merging = merge;
 		run(merge, null, folder -> Merge.look(folder), look -> {
 			merge.message = merge.look.message();
-			merge.name = merge.look.author().name();
-			merge.mail = merge.look.author().mail();
-			merge.asksWho = !merge.look.author().known();
+			merge.found(merge.look.author());
 			// What an ended process left was made whole.
 			lookAgain(begun ? merge : null);
 		});
@@ -151,7 +147,7 @@ final class MergeSheet {
 			if (result instanceof Merge.Look look) {
 				merge.look = look;
 				if (DrawerGit.screen != null) {
-					DrawerGit.screen.deciding.looked(merge.path, look);
+					DrawerGit.screen.open.looked(merge.path, look);
 				}
 			}
 			done.accept(result);
@@ -196,6 +192,8 @@ final class MergeSheet {
 			case FILE_AND_FOLDER -> activity.getString(
 					R.string.git_file_and_folder, of);
 			case SUBMODULE -> activity.getString(R.string.git_submodule, of);
+			case UNRELATED -> activity.getString(R.string.git_unrelated);
+			case MERGE_OPEN -> activity.getString(R.string.git_merge_open);
 			case IN_PLACE_OF_FOLDER -> activity.getString(
 					R.string.git_in_place_of_folder, of);
 			default -> of;
@@ -215,7 +213,7 @@ final class MergeSheet {
 			on.dialog.dismiss();
 			on.dialog = null;
 		}
-		on.git.deciding.look(null);
+		on.git.open.look(null);
 		if (message != null) {
 			Message.letGo();
 			Message.make(on.git.activity, message, Snackbar.LENGTH_LONG)
@@ -226,6 +224,13 @@ final class MergeSheet {
 
 	/** Show the merge that is open, where the sheet is. */
 	void show() {
+		if (ended != null) {
+			Bundle kept = ended;
+			ended = null;
+			start(WhoCommits.path(kept));
+			merging.typed(kept);
+			return;
+		}
 		Merging merge = merging;
 		if (merge == null || merge.look == null || merge.closed) {
 			return;
@@ -296,7 +301,7 @@ final class MergeSheet {
 	// Its conflicts are decided in its text.
 	private void edit(Merging merge, Merge.Conflict conflict) {
 		dialog.cancel();
-		git.deciding.edit(merge.path, conflict.path());
+		git.open.edit(merge.path, conflict.path());
 	}
 
 	private void abort(Merging merge) {
@@ -328,15 +333,15 @@ final class MergeSheet {
 		// Somebody's work, which nothing else has.
 		MaterialAlertDialogBuilder ask =
 				new MaterialAlertDialogBuilder(git.activity)
-						.setTitle(git.activity.getString(
-								R.string.git_overwrite_ask, conflict.path()))
-						.setMessage(R.string.git_overwrite_what)
+						.setTitle(R.string.git_overwrite_ask)
+						.setMessage(git.activity.getString(
+								R.string.git_overwrite_what, conflict.path()))
 						.setNegativeButton(android.R.string.cancel, null)
 						.setPositiveButton((there
 								? conflict.there()
 								: conflict.phone()) != null
 								? R.string.git_overwrite
-								: R.string.git_delete_it, (d, which) -> run(
+								: R.string.merge_delete_it, (d, which) -> run(
 								merge, null, choose, look -> lookAgain(null)));
 		if (conflict.keepable()) {
 			ask.setNeutralButton(R.string.git_leave_it, (d, which) -> run(
@@ -378,27 +383,36 @@ final class MergeSheet {
 				}));
 	}
 
+	/** What the side of the files here is called in the merge of look. */
+	static String mine(Context context, @Nullable Merge.Look look) {
+		return look != null && look.into() != null
+				? look.into()
+				: context.getString(R.string.merge_yours);
+	}
+
 	// What follows from what is decided.
 	private void update(Merging merge) {
 		Merge.Look look = merge.look;
 		if (dialog == null || look == null) {
 			return;
 		}
-		String there = git.lines.forge(merge.path);
-		tip(R.id.git_tip_phone, git.activity.getString(
-				R.string.git_this_phone), look.phone());
+		String there = look.branch() != null
+				? look.branch()
+				: git.lines.forge(merge.path);
+		tip(R.id.git_tip_phone, mine(git.activity, look), look.phone());
 		tip(R.id.git_tip_there, there, look.there());
+		if (look.branch() != null) {
+			// Neither side is the host's.
+			for (int id : new int[]{R.id.git_tip_phone, R.id.git_tip_there}) {
+				((TextView) dialog.findViewById(id))
+						.setCompoundDrawablesRelativeWithIntrinsicBounds(
+								R.drawable.ic_git_branch, 0, 0, 0);
+			}
+		}
 		ViewGroup list = dialog.findViewById(R.id.git_conflicts);
 		int shown = Math.min(merge.shown, look.conflicts().size());
-		// Rows stay, or TalkBack would lose its place.
-		while (list.getChildCount() > shown) {
-			list.removeViewAt(shown);
-		}
+		ConflictRow.count(list, shown);
 		for (int i = 0; i < shown; ++i) {
-			if (i == list.getChildCount()) {
-				LayoutInflater.from(git.activity).inflate(
-						R.layout.row_git_conflict, list);
-			}
 			bind(merge, look.conflicts().get(i), there, list.getChildAt(i));
 		}
 		more(R.id.git_more, R.plurals.git_more_files,
@@ -459,88 +473,63 @@ final class MergeSheet {
 
 	private void bind(Merging merge, Merge.Conflict conflict, String host,
 			View row) {
-		((TextView) row.findViewById(R.id.git_file)).setText(conflict.path());
 		boolean open = conflict.choice() == Merge.Choice.OPEN;
 		// Git merged it, and somebody changed it since: nothing to choose.
 		boolean sides = conflict.phone() != null || conflict.there() != null;
 		// Neither side deleted it, or that would be the choice.
 		boolean gone = conflict.choice() == Merge.Choice.BY_HAND &&
 				conflict.is() == null;
-		TextView state = row.findViewById(R.id.git_state);
 		// Decided in the editor, also once more; else a file is taken whole.
 		boolean edits = conflict.text() &&
 				(conflict.marks() > 0 || !open);
-		state.setText(conflict.inEditor()
+		ConflictRow.bind(row, conflict.path(), conflict.inEditor()
 				? git.activity.getResources().getQuantityString(
-						R.plurals.git_conflicts, conflict.marks(),
+						R.plurals.merge_conflicts, conflict.marks(),
 						conflict.marks())
 				: git.activity.getString(switch (conflict.choice()) {
-					case OPEN -> R.string.git_decide;
+					case OPEN -> R.string.merge_open;
 					case BY_HAND -> gone
 							? R.string.git_deleted
 							: sides
 							? R.string.git_merged
 							: R.string.git_changed;
-					default -> R.string.git_decided;
-				}));
-		View file = row.findViewById(R.id.git_file_row);
-		file.setOnClickListener(edits ? v -> edit(merge, conflict) : null);
-		file.setClickable(edits);
-		file.setFocusable(edits);
-		state.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
-				edits ? R.drawable.ic_chevron_right : 0, 0);
-		state.setTextColor(git.activity.getColor(open || gone
-				? R.color.se_warning
-				: R.color.se_shared));
-		((View) row.findViewById(R.id.git_phone_card).getParent())
-				.setVisibility(sides && !edits ? View.VISIBLE : View.GONE);
+					default -> R.string.merge_decided;
+				}), open || gone, edits ? () -> edit(merge, conflict) : null,
+				sides);
 		if (!sides) {
 			return;
 		}
 		boolean there = conflict.phone() == null;
 		// The file that is still there stands first.
-		bind(merge, conflict, there, host, row.findViewById(R.id.git_phone),
-				row.findViewById(R.id.git_phone_card));
-		bind(merge, conflict, !there, host, row.findViewById(R.id.git_there),
-				row.findViewById(R.id.git_there_card));
+		bind(merge, conflict, there, host, row, true);
+		bind(merge, conflict, !there, host, row, false);
 	}
 
 	private void bind(Merging merge, Merge.Conflict conflict, boolean there,
-			String host, CompoundButton button, MaterialCardView card) {
+			String host, View row, boolean first) {
 		Merge.Side side = there ? conflict.there() : conflict.phone();
 		String what;
 		if (conflict.phone() != null && conflict.there() != null) {
-			what = (there ? host : git.activity.getString(
-					R.string.git_this_phone)) + "\n" +
+			what = (there ? host : mine(git.activity, merge.look)) + "\n" +
 					Formatter.formatShortFileSize(git.activity, side.size()) +
 					", " + time(side.time());
 		} else {
 			what = git.activity.getString(side != null
-					? R.string.git_keep_it
-					: R.string.git_delete_it) + "\n" + (there
+					? R.string.merge_keep_it
+					: R.string.merge_delete_it) + "\n" + (there ||
+					merge.look.into() != null
 					? git.activity.getString(side != null
 							? R.string.git_changed_at
-							: R.string.git_deleted_at, host)
+							: R.string.git_deleted_at,
+							there ? host : merge.look.into())
 					: git.activity.getString(side != null
 							? R.string.git_changed_phone
 							: R.string.git_deleted_phone));
 		}
-		boolean chosen = conflict.choice() == (there
-				? Merge.Choice.THERE
-				: Merge.Choice.PHONE);
-		button.setText(what);
-		button.setContentDescription(conflict.path() + ", " +
-				what.replace("\n", ", "));
-		button.setChecked(chosen);
-		button.setEnabled(!merge.busy);
-		button.setOnClickListener(v -> {
-			// Shown once it is so.
-			button.setChecked(chosen);
-			choose(merge, conflict, there);
-		});
-		card.setOnClickListener(v -> button.performClick());
-		card.setStrokeColor(MaterialColors.getColor(card, chosen
-				? androidx.appcompat.R.attr.colorPrimary
-				: com.google.android.material.R.attr.colorOutline));
+		ConflictRow.side(row, first, conflict.path(), what,
+				conflict.choice() == (there
+						? Merge.Choice.THERE
+						: Merge.Choice.PHONE), !merge.busy,
+				() -> choose(merge, conflict, there));
 	}
 }

@@ -75,6 +75,25 @@ public class FindingTest {
 		assertEquals(List.of(), names(finding, "rain boat"));
 	}
 
+	// The English sentence finds too; the row says the reader's, and marks
+	// nothing the word is not in.
+	@Test
+	public void theEnglishSentenceFindsAndTheReadersIsShown() {
+		Finding finding = explore("Wallpapers/Rain/main.frag");
+		finding.say(root(true, false), Map.of("Wallpapers/Rain",
+				"Regen an Lichtern vorbei"));
+		finding.also(root(true, false), Map.of("Wallpapers/Rain",
+				"Drops run past the lights"));
+
+		assertEquals(List.of("Rain"), names(finding, "regen"));
+		assertEquals(List.of("Rain"), names(finding, "rain drops"));
+		assertEquals("Regen an Lichtern vorbei",
+				rows(finding, "drops").get(0).detail());
+		assertEquals(List.of(), Finding.marks(
+				rows(finding, "drops").get(0).detail(), "drops"));
+		assertEquals(List.of(), names(finding, "drops boat"));
+	}
+
 	// By its own name, by what its folder is called and by that folder's name.
 	@Test
 	public void anExampleIsFoundByWhatItsFolderIsCalled() {
@@ -278,6 +297,52 @@ public class FindingTest {
 		// Other words rank anew.
 		assertEquals(List.of("noise.glsl", "a_noise.glsl", "b_noise.glsl"),
 				names(finding.find("noise.", 10, Map.of())));
+	}
+
+	// Neither mine found after the examples, nor a tile found after a row,
+	// comes above what is seen; and it is seen again as it stood.
+	@Test
+	public void whatComesLaterIsSeenBelowInPicturesToo() {
+		Finding finding = new Finding(words());
+		finding.add(root(false, false), items("a.frag", "b.frag",
+				"water.glsl", "c.frag"), Map.of());
+		finding.tag(root(false, false), Map.of("a.frag", Set.of("water")));
+		finding.add(root(true, false), items("Wallpapers/Water/main.frag"),
+				Map.of());
+		finding.hold(true);
+		assertEquals(List.of("[My shaders]", "<a.frag>", "water.glsl"),
+				seen(finding));
+		finding.tag(root(false, false), Map.of("b.frag", Set.of("water")));
+		List<String> mine = List.of("[My shaders]", "<a.frag>", "water.glsl",
+				"<b.frag>");
+		assertEquals(mine, seen(finding));
+
+		finding.hold(false);
+		List<String> all = new ArrayList<>(mine);
+		all.addAll(List.of("[Examples]", "<Water>"));
+		assertEquals(all, seen(finding));
+		finding.tag(root(false, false), Map.of("c.frag", Set.of("water")));
+		all.addAll(List.of("[My shaders]", "<c.frag>"));
+		assertEquals(all, seen(finding));
+		assertEquals(all, seen(finding));
+
+		// Other words rank anew.
+		names(finding, "a");
+		assertEquals(List.of("[My shaders]", "<a.frag>", "<b.frag>",
+				"<c.frag>", "water.glsl", "[Examples]", "<Water>"),
+				seen(finding));
+	}
+
+	private static List<String> seen(Finding finding) {
+		List<String> seen = new ArrayList<>();
+		for (Item item : Tiles.arrange(Item.of(new Listing("", null, false,
+				false, null, finding.find("water", 30, Map.of()).sections(),
+				null), Level.TOP, null, null, Set.of()))) {
+			seen.add(item.row() == null ? "[" + item.heading() + "]"
+					: item.tile() ? "<" + item.row().name() + ">"
+					: item.row().name());
+		}
+		return seen;
 	}
 
 	// What Enter goes to: only what is there by exactly that path.
@@ -849,7 +914,8 @@ public class FindingTest {
 	}
 
 	// As in the list: what the manifest names is the folder's picture,
-	// also in a folder below, and where that is gone nothing is.
+	// also in a folder below, and where that is gone, which is not told,
+	// its main.frag.
 	@Test
 	public void aProjectNamedByItsManifestIsOneShader() {
 		Finding finding = new Finding(words());
@@ -860,8 +926,7 @@ public class FindingTest {
 				Map.of("Pond", ProjectPath.of("Pond/wide.frag")));
 		finding.add(root(false, false), items("Pool/main.frag"), Map.of());
 		finding.add(root(false, false), items("Gone/shader-project.json",
-				"Gone/main.frag"),
-				Map.of("Gone", ProjectPath.of("Gone/lost.frag")));
+				"Gone/main.frag"), Map.of());
 		finding.add(root(false, false), items("Deep/shader-project.json",
 				"Deep/in/"),
 				Map.of("Deep", ProjectPath.of("Deep/in/main.frag")));
@@ -874,7 +939,7 @@ public class FindingTest {
 				rows(finding, "pond").get(0).key());
 		assertEquals(Row.Kind.SHADER, rows(finding, "pond").get(0).kind());
 		assertEquals(List.of("Pool"), names(finding, "pool"));
-		assertEquals(Row.Kind.FOLDER, rows(finding, "gone").get(0).kind());
+		assertEquals(Row.Kind.SHADER, rows(finding, "gone").get(0).kind());
 		assertEquals("Deep", names(finding, "deep").get(0));
 		assertEquals(Row.Kind.SHADER, rows(finding, "deep").get(0).kind());
 	}

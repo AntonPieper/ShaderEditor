@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslDocs;
@@ -68,6 +69,10 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 		// As the syntax trees of what runs say it.
 		void definition(@NonNull String word, int offset);
+
+		/** Show the value of the name at offset, or null for none. */
+		@Nullable
+		Runnable value(int offset);
 
 		// What waited for the docs can be asked again.
 		void onDocsRead();
@@ -227,7 +232,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				HostDirective.MICROPHONE.equals(word) ||
 				HostDirective.SOUND.equals(word) ||
 				HostDirective.PLAYBACK.equals(word) ||
-				HostDirective.Ask.TOUCHES.equals(word) ||
+				ListWords.LISTS.contains(word) ||
 				PREVIOUS.equals(word) ||
 				GlslWords.style(word, 0, word.length()) != Style.IDENTIFIER ||
 				!declared(word).isEmpty();
@@ -266,25 +271,25 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		} else if (HostDirective.MICROPHONE.equals(word) &&
 				host.field(word) == null) {
 			showSource(word, R.string.docs_microphone_kind,
-					R.string.docs_microphone, "#pragma se input " +
-							"microphone\nuniform highp sampler2D samples;");
+					R.string.docs_microphone,
+					"uniform highp sampler2D " + word + ";");
 		} else if (HostDirective.PLAYBACK.equals(word) &&
 				host.field(word) == null) {
 			showSource(word, R.string.docs_microphone_kind,
-					R.string.docs_playback, "#pragma se input " +
-							"playback\nuniform highp sampler2D samples;");
-		} else if (HostDirective.Ask.TOUCHES.equals(word) &&
+					R.string.docs_playback,
+					"uniform highp sampler2D " + word + ";");
+		} else if (ListWords.LISTS.contains(word) &&
 				host.field(word) == null) {
 			showSource(word, R.string.docs_microphone_kind,
-					R.string.docs_touches, "#pragma se input touches\n" +
-							"uniform vec4 fingers[32];\n" +
-							"uniform int fingersCount;");
+					ListWords.TOUCHES.equals(word) ? R.string.docs_touches
+							: R.string.docs_list,
+					"uniform vec4 " + word + "[32];\n" +
+							"uniform int " + word + "Count;");
 		} else if (HostDirective.SOUND.equals(word) &&
 				host.field(word) == null) {
 			showSource(word, R.string.docs_sound_kind, R.string.docs_sound,
 					"#pragma se sound \"Song.frag\"\n" +
-							"#pragma se input sound\n" +
-							"uniform highp sampler2D samples;");
+							"uniform highp sampler2D rawSound;");
 		} else if (PREVIOUS.equals(word) && host.field(word) == null) {
 			showSource(word, R.string.docs_previous_kind,
 					R.string.docs_previous, "#pragma se input self " +
@@ -478,7 +483,8 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// of what runs know it, and Definition asks them there.
 		sheet.setActions(name != null && from >= 0 && definable(name)
 				? view.getContext().getString(R.string.definition) : null,
-				() -> host.definition(name, from), uses, rename);
+				() -> host.definition(name, from), uses, rename,
+				from >= 0 ? host.value(from) : null);
 		sheet.setOnDismiss(() -> {
 			if (handedOn[0]) {
 				SoftKeyboard.releaseRoom(view);

@@ -146,6 +146,15 @@ public class CodeView extends View {
 		@Nullable
 		String name();
 
+		/** Whether the value of the name can be asked. */
+		boolean offersValue();
+
+		/** Whether a value is shown, of this name or another. */
+		boolean showsValue();
+
+		/** Show it under its line, or take away the one shown. */
+		void value();
+
 		/** Go where it is declared (F12, a click with Ctrl). */
 		void definition();
 
@@ -255,6 +264,8 @@ public class CodeView extends View {
 	}
 
 	public static final int MAX_FIXES = 2;
+	// The most lines of what setSaid() shows.
+	private static final int SAID_LINES = 16;
 
 	private static final int[] NO_LINES = new int[0];
 
@@ -588,6 +599,18 @@ public class CodeView extends View {
 	// An offset in that line, which follows the edits.
 	private int sidewaysAt;
 	private int[] scrollWhenLaidOut;
+	// Where restoreScroll put the view, until somebody scrolls, selects or
+	// types: the sizes the view has in between, as after a turn and back,
+	// do not move the place it is left at.
+	@Nullable
+	private int[] restored;
+	private long restoredRevision;
+	private Document.Selection restoredSelection;
+	// The lines the last jump showed as one, until somebody touches the code,
+	// selects or types, and where it put the view for them.
+	@Nullable
+	private Block block;
+	private int blockScroll;
 	// With it, a place is shown as a jump shows it, not just in view.
 	private boolean showWhenLaidOut;
 	// The axis a drag is locked to.
@@ -842,6 +865,7 @@ public class CodeView extends View {
 				: null);
 		docs.setDocument(document, styles.syntax(), marks);
 		row = Row.NONE;
+		said = null;
 		fixPressed = -1;
 		// A mark of the last document's lines is not one of these.
 		markedLines = NO_LINES;
@@ -851,6 +875,7 @@ public class CodeView extends View {
 		gutterLast = -1;
 		wrapAnew(getHeight());
 		if (!again) {
+			block = null;
 			scrollTo(0, 0);
 		}
 		if (isAttachedToWindow()) {
@@ -1317,6 +1342,13 @@ public class CodeView extends View {
 		bandsChanged();
 	}
 
+	/** Where they are set. */
+	public void removeBands(@NonNull Bands bands) {
+		if (this.bands == bands) {
+			setBands(null);
+		}
+	}
+
 	/** Other lines have a meaning now. */
 	public void bandsChanged() {
 		gutterLast = -1;
@@ -1355,6 +1387,68 @@ public class CodeView extends View {
 	// tells services of it, with what changed.
 	public void tell(int done, @NonNull Runnable edit) {
 		accessibility.tell(done, edit);
+	}
+
+	// What stands in the row under a line in place of what is said of the
+	// open line, with one button.
+	private record Below(int line, @NonNull List<String> lines,
+			@NonNull Fix close, @NonNull Runnable onClose) {
+	}
+
+	@Nullable
+	private Below said;
+	// The most lines of text its row had: it keeps that height, as what is
+	// said may change by itself and the code below is to stay.
+	private int saidLines;
+
+	/**
+	 * Show lines under line, with a button labelled close that runs
+	 * onClose; with null lines take them away.
+	 */
+	public void setSaid(int line, @Nullable List<String> lines,
+			@NonNull String close, @NonNull Runnable onClose) {
+		Rect before = saidButton();
+		if (lines == null || said == null || said.line() != line) {
+			saidLines = 0;
+		}
+		said = lines != null
+				? new Below(line, List.copyOf(lines), Fix.of(close), onClose)
+				: null;
+		// The old row stays until the new one is laid: that moves rendered
+		// comments, whereupon a screen reader reads the button, and keeps
+		// a place without bounds for its frame.
+		placeRow();
+		invalidate();
+		// Its button is a node of its own.
+		if (!Objects.equals(before, saidButton())) {
+			accessibility.pagesChanged();
+		}
+	}
+
+	// Where the button of what setSaid() shows takes a touch, in the
+	// content; null while nothing is said.
+	@Nullable
+	Rect saidButton() {
+		if (said == null || document == null || lines.rowLine() < 0 ||
+				row.line() != said.line() || row.fixes().isEmpty()) {
+			return null;
+		}
+		RectF target = fixTarget(row.fixes().get(0));
+		Rect bounds = new Rect();
+		target.roundOut(bounds);
+		return bounds;
+	}
+
+	// The label of that button, and what it does.
+	@Nullable
+	String saidButtonLabel() {
+		return said == null ? null : said.close().spoken();
+	}
+
+	void pressSaidButton() {
+		if (said != null) {
+			said.onClose().run();
+		}
 	}
 
 	public void fixesChanged() {
@@ -1501,6 +1595,35 @@ public class CodeView extends View {
 		accessibility.jumped();
 	}
 
+	// As jumped, with all lines from first to last, the caret's among them,
+	// where they fit.
+	public void jumped(int first, int last) {
+		block = new Block(first, last, document.revision(),
+				document.selection());
+		jumped();
+	}
+
+	private record Block(int first, int last, long revision,
+			Document.Selection selection) {
+	}
+
+	private boolean hasBlock() {
+		return block != null && document != null &&
+				block.revision == document.revision() &&
+				block.selection.equals(document.selection());
+	}
+
+	// Where lines wrap no more of it is measured than space has room for.
+	private int blockHeight(float space) {
+		float top = lines.top(block.first);
+		for (int i = block.first; lines.wrapped() != null &&
+				i <= block.last && lines.top(i) - top <= space; ++i) {
+			know(i);
+		}
+		return Math.round(lines.top(block.last) +
+				lines.heightOf(block.last) - top);
+	}
+
 	// A jump is about to move the caret: a service hears its landing only.
 	public void jumping() {
 		accessibility.jumping();
@@ -1610,13 +1733,19 @@ public class CodeView extends View {
 		int found = document.selection().start();
 		int n = document.text().lineOf(found);
 		float textTop = textTop();
-		int scrollY = lines.landing(getScrollY(), n, rowTop(found),
-				rowBottom(found), insets.top - textTop,
-				getHeight() - insets.bottom - textTop);
+		float visibleTop = insets.top - textTop;
+		float visibleBottom = getHeight() - insets.bottom - textTop;
+		int scrollY = hasBlock()
+				? lines.landing(getScrollY(), block.first, 0,
+						blockHeight(visibleBottom - visibleTop),
+						visibleTop, visibleBottom)
+				: lines.landing(getScrollY(), n, rowTop(found),
+						rowBottom(found), visibleTop, visibleBottom);
 		scroller.forceFinished(true);
 		scrollInside(fitsFromTheLineStart(n) ? 0 : getScrollX(), scrollY,
 				false, n);
 		bringCaretIntoView();
+		blockScroll = getScrollY();
 		if (hides(n)) {
 			return;
 		}
@@ -1676,6 +1805,9 @@ public class CodeView extends View {
 		int[] to = {Math.round(scroll[0] * scale),
 				Math.round(scroll[1] * scale),
 				scroll[2] & 1 | appearance.lineHeight << 1};
+		restored = to.clone();
+		restoredRevision = document.revision();
+		restoredSelection = document.selection();
 		scrollWhenLaidOut = null;
 		sidewaysBefore = -1;
 		scrollToPlain(to[0], to[1]);
@@ -1696,6 +1828,10 @@ public class CodeView extends View {
 		if (scrollWhenLaidOut != null) {
 			return scrollWhenLaidOut.clone();
 		}
+		if (restored != null && restoredRevision == document.revision() &&
+				restoredSelection.equals(document.selection())) {
+			return restored.clone();
+		}
 		boolean seen = caretIntoViewWhenLaidOut || document != null &&
 				caretInSight(getHeight());
 		// Opened again, a comment that shows its lines now is set.
@@ -1711,6 +1847,7 @@ public class CodeView extends View {
 	// Kept inside the range of the text.
 	@Override
 	public void scrollTo(int x, int y) {
+		restored = null;
 		scrollWhenLaidOut = null;
 		caretIntoViewWhenLaidOut = false;
 		sidewaysBefore = -1;
@@ -1734,6 +1871,9 @@ public class CodeView extends View {
 		} else if (h < oldh && !isFocused() && !found.isEmpty()) {
 			// The keyboard came up for Find's field after the jump: the
 			// match goes where Find puts one.
+			showFound();
+		} else if (h < oldh && hasBlock() && getScrollY() == blockScroll) {
+			// As the bar that decides a conflict comes with the jump to it.
 			showFound();
 		} else if (caretIntoViewWhenLaidOut &&
 				(oldw == 0 || oldh == 0 || h < oldh)) {
@@ -1965,6 +2105,10 @@ public class CodeView extends View {
 		int action = event.getActionMasked();
 		held = action != MotionEvent.ACTION_UP &&
 				action != MotionEvent.ACTION_CANCEL;
+		if (action == MotionEvent.ACTION_DOWN) {
+			restored = null;
+			block = null;
+		}
 		if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
 			return mouse(event) || super.onTouchEvent(event);
 		}
@@ -2073,6 +2217,7 @@ public class CodeView extends View {
 				v = 0;
 			}
 			if (v != 0 || h != 0) {
+				restored = null;
 				ViewConfiguration config = ViewConfiguration.get(getContext());
 				scroller.forceFinished(true);
 				caretIntoViewWhenLaidOut = false;
@@ -4557,19 +4702,23 @@ public class CodeView extends View {
 		if (document == null) {
 			return;
 		}
-		int line = marks != null ? marks.open() : -1;
-		if (line != row.line()) {
+		boolean says = said != null &&
+				said.line() < document.text().lineCount();
+		int line = says ? said.line() : marks != null ? marks.open() : -1;
+		if (line != row.line() || line < 0 && lines.rowLine() >= 0) {
 			// A rendered comment may hide it, or no longer show it.
 			refused += docs.marksChanged();
 		}
-		List<String> messages = line >= 0 ? marks.messages(line) : null;
+		List<String> messages = says ? said.lines()
+				: line >= 0 ? marks.messages(line) : null;
 		// The text wraps short of the edge, or of the widest a row is.
 		int width = Math.round(Math.min(getWidth() - insets.right -
 						textLeft(document.text().lineCount()),
 				appearance.rowMaxWidth) - appearance.rowPadding);
+		// A forgotten row may still have its room under a line.
 		if (line == row.line() && messages == row.messages() &&
-				(line < 0 || (width == row.width() &&
-						marks.hintFor(line) == row.hint()))) {
+				(line < 0 ? lines.rowLine() < 0 : width == row.width() &&
+						hintFor(line) == row.hint())) {
 			return;
 		}
 		int anchor = anchorLine();
@@ -4655,10 +4804,11 @@ public class CodeView extends View {
 		float x = getScrollX() + textLeft;
 		float y = top + a.rowPaddingVertical + a.rowBaseline;
 		String[] text = row.text();
-		boolean warns = marks.severity(line) ==
+		boolean warns = said == null && marks.severity(line) ==
 				ProjectDiagnostic.Severity.WARNING;
 		for (int i = 0; i < text.length; ++i) {
-			a.rowPaint.setColor(!warns && i < row.hintFrom() ? a.markColor
+			a.rowPaint.setColor(said != null ? a.textColor
+					: !warns && i < row.hintFrom() ? a.markColor
 					: a.hintColor);
 			canvas.drawText(text[i], x, y, a.rowPaint);
 			y += a.rowLineHeight;
@@ -4679,26 +4829,39 @@ public class CodeView extends View {
 		}
 	}
 
+	private int hintFor(int line) {
+		return said != null || marks == null ? -1 : marks.hintFor(line);
+	}
+
 	// Lays out the row of line with messages for text width wide: its
 	// lines of text, and its fixes end-aligned short of its edge.
 	@NonNull
 	private Row layRow(int line, @NonNull List<String> messages,
 			int width) {
 		CodeAppearance a = appearance;
-		List<String> shown = rowFix != null
+		boolean says = said != null && messages == said.lines();
+		List<String> shown = rowFix != null && !says
 				? rowFix.shown(line, messages)
 				: messages;
 		shown = worded(shown);
-		String[] text = MessageRow.lines(shown, Math.max(1, width), rowStyle);
-		int hint = marks.hintFor(line);
+		String[] text = MessageRow.lines(shown, Math.max(1, width), rowStyle,
+				says ? SAID_LINES : MessageRow.MAX_LINES);
+		if (says) {
+			int count = text.length;
+			saidLines = Math.max(saidLines, count);
+			text = Arrays.copyOf(text, saidLines);
+			Arrays.fill(text, count, saidLines, "");
+		}
+		int hint = hintFor(line);
 		int hintFrom = text.length;
 		if (hint >= 0) {
 			List<String> both = new ArrayList<>(shown);
 			both.add(errorOnLine(hint, worded(marks.hintMessage())));
 			text = MessageRow.lines(both, Math.max(1, width), rowStyle);
 		}
-		List<MessageRow.Placed> placed = MessageRow.place(fixes(line,
-						messages), width + a.rowPadding - a.fixInset,
+		List<MessageRow.Placed> placed = MessageRow.place(says
+						? Collections.singletonList(said.close())
+						: fixes(line, messages), width + a.rowPadding - a.fixInset,
 				new MessageRow.FixMetrics(a.fixPadding, a.fixGap,
 						a.fixPaint::measureText, "\u2026"));
 		int fixLines = 0;
@@ -4717,27 +4880,34 @@ public class CodeView extends View {
 		if (line < 0 || row.fixes().isEmpty() || document == null) {
 			return -1;
 		}
-		CodeAppearance a = appearance;
-		float top = lineTop(line) + lines.heightOf(line);
-		float left = getScrollX() + textLeft(document.text().lineCount());
 		x += getScrollX();
 		y += getScrollY();
 		for (MessageRow.Placed fix : row.fixes()) {
-			float fixTop = top + row.fixTop(fix.line(), a);
-			float targetTop = fix.line() == 0
-					? fixTop - a.fixInset - a.rowLineHeight
-					: fixTop - a.fixLineGap / 2f;
-			float targetBottom = fix.line() == row.fixLines() - 1
-					? Math.max(top + row.height(a), targetTop + a.tapTarget)
-					: fixTop + a.fixHeight + a.fixLineGap / 2f;
-			targetTop = Math.min(targetTop, targetBottom - a.tapTarget);
-			if (y >= targetTop && y <= targetBottom &&
-					x >= left + fix.start() - a.fixInset &&
-					x <= left + fix.end() + a.fixInset) {
+			if (fixTarget(fix).contains(x, y)) {
 				return fix.index();
 			}
 		}
 		return -1;
+	}
+
+	// Where fix of the row takes a touch, in the content.
+	@NonNull
+	private RectF fixTarget(@NonNull MessageRow.Placed fix) {
+		CodeAppearance a = appearance;
+		int line = lines.rowLine();
+		float top = lineTop(line) + lines.heightOf(line);
+		float left = getScrollX() + textLeft(document.text().lineCount());
+		float fixTop = top + row.fixTop(fix.line(), a);
+		float targetTop = fix.line() == 0
+				? fixTop - a.fixInset - a.rowLineHeight
+				: fixTop - a.fixLineGap / 2f;
+		float targetBottom = fix.line() == row.fixLines() - 1
+				? Math.max(top + row.height(a), targetTop + a.tapTarget)
+				: fixTop + a.fixHeight + a.fixLineGap / 2f;
+		targetTop = Math.min(targetTop, targetBottom - a.tapTarget);
+		// A touch on its right or lower edge is in it too.
+		return new RectF(left + fix.start() - a.fixInset, targetTop,
+				left + fix.end() + a.fixInset + 1, targetBottom + 1);
 	}
 
 	// Whether line n was just put in by a fix.
@@ -4767,7 +4937,9 @@ public class CodeView extends View {
 	}
 
 	private void applyRowFix(int index) {
-		if (rowFix != null && row.messages() != null) {
+		if (said != null) {
+			said.onClose().run();
+		} else if (rowFix != null && row.messages() != null) {
 			applyFix(row.line(), row.messages(), index);
 		}
 	}

@@ -59,19 +59,28 @@ final class ImageSheets {
 				@NonNull ImageSheet sheet);
 	}
 
+	/** Deletes a file as its menu does, which a turn does not drop. */
+	interface Deletes {
+		void delete(@NonNull String key, @NonNull OpenProject project,
+				@NonNull ProjectPath path);
+	}
+
 	private final AppCompatActivity activity;
 	private final Editor editor;
 	private final FolderActions actions;
+	private final Deletes deletes;
 	private final Runnable inserted;
 	@Nullable
 	private ImageSheet sheet;
 
 	/** @param inserted called after the lines were added: closes. */
 	ImageSheets(@NonNull AppCompatActivity activity, @NonNull Editor editor,
-			@NonNull FolderActions actions, @NonNull Runnable inserted) {
+			@NonNull FolderActions actions, @NonNull Deletes deletes,
+			@NonNull Runnable inserted) {
 		this.activity = activity;
 		this.editor = editor;
 		this.actions = actions;
+		this.deletes = deletes;
 		this.inserted = inserted;
 	}
 
@@ -103,7 +112,7 @@ final class ImageSheets {
 					runs.substring(runs.lastIndexOf('/') + 1));
 		}
 		InsertTexture.Lines lines = offer == InsertTexture.Offer.OFFERED
-				? InsertTexture.of(edited.text().toString(), edited.path().toString(),
+				? InsertTexture.of(edited.text().toString(), edited.place().toString(),
 						path.toString())
 				: null;
 		String sampler = offer == InsertTexture.Offer.READS_ALREADY
@@ -156,7 +165,7 @@ final class ImageSheets {
 
 					@Override
 					public void onDelete() {
-						actions.act(source, level, row, Row.Action.DELETE);
+						deletes.delete(key, project, path);
 					}
 				});
 		sheet = shown;
@@ -171,7 +180,7 @@ final class ImageSheets {
 			@NonNull InsertTexture.Target edited, @NonNull ProjectPath path) {
 		ShaderInputs inputs = ShaderInputs.of(project);
 		FolderSource.LOOKS.execute(() -> {
-			Boolean previous = inputs.reads(path, edited.path());
+			Boolean previous = inputs.reads(path, edited.place());
 			activity.runOnUiThread(() -> {
 				if (activity.isDestroyed()) {
 					return;
@@ -194,7 +203,7 @@ final class ImageSheets {
 					return;
 				}
 				InsertTexture.Lines added = InsertTexture.of(now.text().toString(),
-						now.path().toString(), path.toString(), previous);
+						now.place().toString(), path.toString(), previous);
 				editor.insertTexture(added.statement(), added.name());
 				inserted.run();
 			});
@@ -214,7 +223,7 @@ final class ImageSheets {
 				place.equals(running)) &&
 				!(offer == InsertTexture.Offer.READS_ALREADY &&
 						edited != null &&
-						edited.path().toString().equals(running.key()));
+						edited.place().toString().equals(running.key()));
 	}
 
 	/** The image's info line, as the sheet shows it. */

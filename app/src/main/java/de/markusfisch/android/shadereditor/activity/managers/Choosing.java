@@ -28,7 +28,6 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.navigation.Chosen;
-import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Kept;
@@ -40,6 +39,7 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.ChoosingFoot;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
@@ -87,6 +87,15 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		boolean on;
 		// Where it began: another level ends it.
 		Level level;
+		// Until each asks or its file goes: the X takes them back, and after
+		// a turn the next screen goes on with them.
+		private final List<Deletion> going = new ArrayList<>();
+	}
+
+	/** A Delete of what is at paths of the folder key, one shown as name. */
+	private record Deletion(@NonNull String key,
+			@NonNull List<ProjectPath> paths, @NonNull String name,
+			boolean folders) {
 	}
 
 	/** What storage says of one of them. */
@@ -130,6 +139,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	private int asked;
 	// What was asked for is fetched.
 	private boolean fetching;
+	// A Delete has not reached the folder yet.
+	private boolean deleting;
 
 	Choosing(@NonNull AppCompatActivity activity, @NonNull PagePanel panel,
 			@NonNull FolderBrowser browser, @NonNull ProjectHolds holds,
@@ -151,7 +162,12 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		title = page.findViewById(R.id.choosing_title);
 		rename = page.findViewById(R.id.choosing_rename);
 		foot = page.findViewById(R.id.choosing_foot);
-		page.findViewById(R.id.choosing_end).setOnClickListener(v -> end());
+		page.findViewById(R.id.choosing_end).setOnClickListener(v -> {
+			// Only this says that a Delete is not wanted any more.
+			actions.cancelDeletion();
+			state.going.clear();
+			end();
+		});
 		rename.setOnClickListener(v -> rename());
 		for (int i = 0; i < foot.getChildCount(); ++i) {
 			int button = i;
@@ -162,6 +178,9 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		panel.strip().setChoice(this);
 		if (state.on) {
 			show();
+		}
+		for (Deletion deletion : new ArrayList<>(state.going)) {
+			reach(deletion);
 		}
 	}
 
@@ -189,6 +208,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		known.clear();
 		asking.clear();
 		++asked;
+		deleting = false;
 		setFetching(false);
 		if (project != null) {
 			holds.release(project);
@@ -255,19 +275,14 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	private Chosen.Entry entry(@NonNull Row row) {
 		Item.Place place = browser.placeOf(row);
 		String key = place.level().key();
-		return Chosen.of(row, place, contents(key), projects.isExamples(key));
+		return Chosen.of(row, place, projects.isExamples(key));
 	}
 
 	@NonNull
 	private Chosen.Entry entry(@NonNull Projects.Seen seen) {
 		return Chosen.seen(seen.id(), seen.path().toString(),
-				SheetContent.nameOf(seen), seen.site(), contents(seen.id()),
+				SheetContent.nameOf(seen), seen.site(),
 				projects.isExamples(seen.id()));
-	}
-
-	@Nullable
-	private static Contents contents(@Nullable String key) {
-		return key != null ? Kept.of(key).known : null;
 	}
 
 	private void toggle(@NonNull Chosen.Entry entry) {
@@ -474,7 +489,16 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		}
 	}
 
+	// A Delete goes on: until it asks or what it deletes goes, what else is
+	// tapped does nothing, as that would drop it.
+	private boolean waits() {
+		return deleting || actions.deletionWaits();
+	}
+
 	private void act(int button) {
+		if (waits()) {
+			return;
+		}
 		Chosen.Entry one = chosen.one();
 		List<Chosen.Entry> all = chosen.all();
 		switch (button) {
@@ -542,6 +566,9 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			case GIT_HUB -> {
 				PopupMenu menu = gitMenu();
 				if (menu != null) {
+					Runnable back = MenuFocus.opened(
+							foot.getChildAt(GIT_HUB));
+					menu.setOnDismissListener(closed -> back.run());
 					menu.show();
 				}
 			}
@@ -617,14 +644,88 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		for (Chosen.Entry entry : all) {
 			folders |= entry.folder();
 		}
-		boolean holds = folders;
-		with((key, project) -> actions.delete(key, project, chosen.paths(),
-				one != null ? called(one) : "", holds));
+		var deletion = new Deletion(chosen.key(), chosen.paths(),
+				one != null ? called(one) : "", folders);
+		if (goes(deletion)) {
+			reach(deletion);
+		}
+	}
+
+	/** Delete the file at path of project, as its row says. */
+	void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		var deletion = new Deletion(key, List.of(path), path.getFileName(),
+				false);
+		if (goes(deletion)) {
+			delete(project, deletion);
+		}
+	}
+
+	// Whether deletion begins: the second tap of one does nothing.
+	private boolean goes(@NonNull Deletion deletion) {
+		return !state.going.contains(deletion) && state.going.add(deletion);
+	}
+
+	private void delete(@NonNull OpenProject project,
+			@NonNull Deletion deletion) {
+		actions.delete(deletion.key, project, deletion.paths, deletion.name,
+				deletion.folders, () -> state.going.remove(deletion));
+	}
+
+	// Delete once the folder is there. Back and closing the list end the
+	// marking, not this; only the X does.
+	private void reach(@NonNull Deletion deletion) {
+		// What was asked for before is not wanted any more.
+		int choice = ++asked;
+		if (project != null && deletion.key.equals(project.id())) {
+			delete(project, deletion);
+			return;
+		}
+		if (state.on) {
+			// Seen while the folder is opened, and none is marked meanwhile.
+			deleting = true;
+			setFetching(true);
+		}
+		holds.look(deletion.key, opened -> {
+			OpenProject found = opened.project();
+			boolean same = choice == asked;
+			if (same) {
+				deleted();
+			}
+			boolean wanted = state.going.contains(deletion) &&
+					!activity.isDestroyed();
+			if (found != null) {
+				if (wanted) {
+					delete(found, deletion);
+				}
+				if (same && state.on) {
+					if (project != null) {
+						holds.release(project);
+					}
+					project = found;
+				} else {
+					holds.release(found);
+				}
+			} else if (wanted) {
+				state.going.remove(deletion);
+				if (opened.problem() != null) {
+					host.tell(SaidWords.of(activity, opened.problem()), null);
+				}
+			}
+		});
+	}
+
+	// The Delete has reached the folder, or never will.
+	private void deleted() {
+		if (deleting) {
+			deleting = false;
+			setFetching(false);
+		}
 	}
 
 	private void rename() {
 		Chosen.Entry one = chosen.one();
-		if (one == null) {
+		if (one == null || waits()) {
 			return;
 		}
 		with((key, project) -> actions.namesBeside(key, one.at(), names -> {

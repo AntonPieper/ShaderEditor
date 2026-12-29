@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
@@ -172,8 +173,8 @@ public class CommunityLibraryTest {
 		CommunityLibraries.Fetcher real = CommunityLibraries.of(screen.get(),
 				new Projects(screen.get()));
 		ReflectionHelpers.setField(picking(), "community",
-				(CommunityLibraries.Fetcher) (id, above, done) -> {
-					answer[0] = () -> real.fetch(id, above, done);
+				(CommunityLibraries.Fetcher) (id, above, base, to, done) -> {
+					answer[0] = () -> real.fetch(id, above, base, to, done);
 					return () -> answer[0] = null;
 				});
 		return answer;
@@ -224,13 +225,9 @@ public class CommunityLibraryTest {
 				rows.get(rows.size() - 1));
 		View row = list[0].getAdapter().getView(at, null, list[0]);
 		TextView name = row.findViewById(R.id.name);
-		// The sign takes its side once the row is measured.
-		row.measure(View.MeasureSpec.makeMeasureSpec(1000,
-				View.MeasureSpec.EXACTLY), 0);
-		// The description starts under the name, not under the sign.
-		assertTrue(name.getCompoundPaddingStart() > 0);
-		assertEquals(name.getCompoundPaddingStart(),
-				row.findViewById(R.id.rationale).getPaddingStart());
+		// The description starts under the name, beside the picture.
+		assertSame(name.getParent(),
+				row.findViewById(R.id.rationale).getParent());
 		list[0].performItemClick(list[0], at, at);
 		assertEquals(Activity.RESULT_OK,
 				Shadows.shadowOf(page.get()).getResultCode());
@@ -339,6 +336,33 @@ public class CommunityLibraryTest {
 	}
 
 	@Test
+	@Config(sdk = 35, qualifiers = "de")
+	public void whyOneCannotBeAddedIsSaidInGerman() throws IOException {
+		Shelf shelf = new Projects(RuntimeEnvironment.getApplication())
+				.shelf();
+		for (SiteLibrary library : List.of(new SiteLibrary("tim/mist", 1,
+				Map.of("mist", "ada/mist@1"), "mist.glsl", MIST, "LICENSE",
+				"MIT\n"), new SiteLibrary("ada/mist", 1, Map.of(),
+				"mist.glsl", MIST, "LICENSE", "MIT\n"))) {
+			for (Map.Entry<String, byte[]> file : library.files.entrySet()) {
+				shelf.write(CommunityHold.HOME.resolve(file.getKey())
+						.toString(), file.getValue(), null);
+			}
+		}
+		open();
+		picking().pick(files().key(), "mira/clouds");
+		until("the message", () -> message() != null);
+		assertEquals("clouds lässt sich nicht hinzufügen: dafür braucht es " +
+				"tim/mist und ada/mist, aber in lib/ ist nur Platz für ein " +
+				"mist", message().getText().toString());
+	}
+
+	private TextView message() {
+		return screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_text);
+	}
+
+	@Test
 	public void aTurnWhileItLoadsAsksAgain() {
 		open();
 		hold();
@@ -427,7 +451,25 @@ public class CommunityLibraryTest {
 		until("the files", () ->
 				new File(folder, "Sun/lib/clouds/clouds.glsl").isFile() &&
 						new File(folder, "Sun/lib/mist/mist.glsl").isFile());
-		assertEquals("mine\n", read("Sun/lib/clouds 2/LICENSE"));
+		assertEquals("mine\n", read("Sun/lib/clouds old/LICENSE"));
+	}
+
+	// Also of one the app brings.
+	@Test
+	public void ofAHalfOneOfTheAppTheSheetComesToo() throws IOException {
+		write("Sun/main.frag", "#include <drag/drag.glsl>\n" + CODE);
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"drag\": \"shadereditor/drag@2\"}}\n");
+		write("Sun/lib/drag/drag.frag", "// mine\n");
+		ProjectPath path = ProjectPath.of("Sun/lib/drag/drag.glsl");
+		missing(path).bringLibrary(path);
+		until("the sheet", () -> from() != null);
+		ShadowDialog.getLatestDialog().findViewById(R.id.library_apply)
+				.performClick();
+		until("the files", () ->
+				new File(folder, "Sun/lib/drag/read.glsl").isFile() &&
+						new File(folder, "Sun/lib/drag/drag.glsl").isFile());
+		assertEquals("// mine\n", read("Sun/lib/drag/drag.frag"));
 	}
 
 	@Test

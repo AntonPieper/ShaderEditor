@@ -23,6 +23,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
@@ -33,6 +35,9 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 		@NonNull
 		String get(@StringRes int id);
 	}
+
+	// How many rows the lists added here have.
+	private static final int ROWS = 32;
 
 	public static final class Uniform {
 		public final String type;
@@ -68,15 +73,26 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 
 	@NonNull
 	static List<Uniform> createUniforms(@NonNull Strings strings) {
-		var builtins = new ArrayList<>(UniformTable.BUILTINS);
-		Collections.sort(builtins, (a, b) -> a.getName().compareTo(b.getName()));
-		var uniforms = new ArrayList<Uniform>(builtins.size());
-		for (UniformDef uniform : builtins) {
+		var uniforms = new ArrayList<Uniform>();
+		for (UniformDef uniform : UniformTable.BUILTINS) {
 			uniforms.add(new Uniform(
 					uniform.getType().getKeyword(),
 					uniform.getDeclarator(),
 					strings.get(uniform.getDescription())));
 		}
+		// What the engine knows by name, but lists and samples.
+		for (String word : ListWords.LISTS) {
+			uniforms.add(new Uniform("vec4", word + "[" + ROWS + "]",
+					strings.get(word.equals(ListWords.TOUCHES)
+							? R.string.docs_touches : R.string.docs_list)));
+		}
+		uniforms.add(new Uniform("sampler2D", HostDirective.MICROPHONE,
+				strings.get(R.string.docs_microphone)));
+		uniforms.add(new Uniform("sampler2D", HostDirective.PLAYBACK,
+				strings.get(R.string.docs_playback)));
+		uniforms.add(new Uniform("sampler2D", HostDirective.SOUND,
+				strings.get(R.string.docs_sound)));
+		Collections.sort(uniforms, (a, b) -> a.name.compareTo(b.name));
 		return Collections.unmodifiableList(uniforms);
 	}
 

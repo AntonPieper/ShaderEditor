@@ -99,6 +99,9 @@ final class ZipOpening {
 	// Ended, but what it left could not be removed: still to be said.
 	@Nullable
 	private static Job left;
+	// What the process before left and could not be removed: likewise.
+	@Nullable
+	private static Said stays;
 	// The one of the screen in front.
 	@Nullable
 	private static ZipOpening front;
@@ -125,7 +128,7 @@ final class ZipOpening {
 		this.projects = projects;
 		this.host = host;
 		front = this;
-		projects.sweepUnzips();
+		projects.sweepUnzips(ZipOpening::stays);
 	}
 
 	/** Go on with what the screen before had, saved in state, if any. */
@@ -285,8 +288,7 @@ final class ZipOpening {
 						// Cancelled: before its last step, or between that
 						// and this.
 						if (folder != null) {
-							projects.change(key, files ->
-									files.delete(folder), gone -> {
+							projects.takeBack(of.zip, gone -> {
 								if (gone instanceof
 										ProjectStore.Refused refused) {
 									leave(of, Said.of(
@@ -318,6 +320,11 @@ final class ZipOpening {
 		shown();
 	}
 
+	private static void stays(@NonNull Said why) {
+		stays = stays != null ? Said.of(Said.Kind.ALSO, stays, why) : why;
+		shown();
+	}
+
 	// Ends it; what it made goes.
 	private void drop() {
 		projects.discard(job.zip);
@@ -346,6 +353,10 @@ final class ZipOpening {
 		if (left != null && left.refused != null) {
 			say(refusal(left, left.refused));
 			left = null;
+		}
+		if (stays != null) {
+			say(SaidWords.of(activity, stays));
+			stays = null;
 		}
 		Job of = job;
 		if (of == null) {

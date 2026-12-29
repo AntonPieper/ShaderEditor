@@ -69,6 +69,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	private CodeViewSourceEditor editor;
+	@Nullable
+	private ValueSource valueSource;
 	// What runs once Find can find in the code, or null.
 	@Nullable
 	private FindableCode whenFindable;
@@ -144,6 +146,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	// whether the screen before this one left it so, until the sheet is back.
 	private boolean typedAside;
 	private boolean typedAsideLeft;
+	// Whether the code was set aside with the focus, as the screen paused:
+	// code that is set aside has none when the state is saved.
+	private boolean focusedAside;
 	private boolean placed;
 	// The diagnostics of every file while the editor shows a file of a
 	// folder, else null: then all are of the text shown.
@@ -192,6 +197,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			}
 		});
 		editor = new CodeViewSourceEditor(code);
+		editor.setValueSource(valueSource);
 		pageView = view.findViewById(R.id.markdown_page);
 		int side = pageView.getPaddingLeft();
 		ViewCompat.setOnApplyWindowInsetsListener(pageView,
@@ -322,7 +328,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			return;
 		}
 		DraftHolder holder = getDraftHolder();
-		outState.putBoolean(CODE_FOCUSED, refocusCode ||
+		outState.putBoolean(CODE_FOCUSED, refocusCode || focusedAside ||
 				editor.getView().isFocused());
 		outState.putBoolean(TYPED_ASIDE, typedAside);
 		if (editor.isLargeFile()) {
@@ -581,6 +587,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		void onShaderToyShader(@NonNull String json);
 	}
 
+	/** Where the editor asks for the value of a name; kept across views. */
+	public void setValueSource(@Nullable ValueSource source) {
+		valueSource = source;
+		if (editor != null) {
+			editor.setValueSource(source);
+		}
+	}
+
 	public void setOnShaderToyShaderListener(
 			@Nullable OnShaderToyShaderListener listener) {
 		shaderToyShaderListener = listener;
@@ -625,6 +639,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		super.onPause();
 		typedAside = typedAsideLeft ||
 				codeShown.aside() && keyboardBeforeAside;
+		focusedAside = codeShown.aside() && typedBeforeAside;
 	}
 
 	/**

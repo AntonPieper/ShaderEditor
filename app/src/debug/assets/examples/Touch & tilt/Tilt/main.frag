@@ -7,8 +7,11 @@ precision mediump float;
 /// #ball
 
 uniform vec2 resolution; // size of the surface in pixels
-uniform vec3 gravity; // m/s^2, about 9.81 long, points up; 0 without a sensor
 uniform vec3 linear; // m/s^2, acceleration without gravity; near 0 at rest
+
+// senseGravity(): where up is for the phone, m/s^2, about 9.81 long. The library
+// sense works it out of the sensors in a pass of its own.
+#include <sense/attitude.glsl>
 
 // Tilt 0..1 (flat..on edge) to a distance from the centre, 0..0.33:
 // steep at first so small tilts show, then easing towards the rim.
@@ -21,13 +24,15 @@ void main(void) {
 	vec2 p = (gl_FragCoord.xy - 0.5 * resolution) / unit;
 	float px = 1.0 / unit;
 
-	// Read. Both sensors use the phone's own axes (x to the right edge,
+	vec3 up = senseGravity();
+
+	// Read. Both readings use the phone's own axes (x to the right edge,
 	// y to the top edge in portrait), which do not turn with the screen.
 	// In landscape, the edge gravity points to says which way it turned.
-	vec2 g = gravity.xy;
+	vec2 g = up.xy;
 	vec2 a = linear.xy;
 	if (resolution.x > resolution.y) {
-		float turn = gravity.x < 0.0 ? -1.0 : 1.0;
+		float turn = up.x < 0.0 ? -1.0 : 1.0;
 		g = turn * vec2(-g.y, g.x);
 		a = turn * vec2(-a.y, a.x);
 	}

@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -99,6 +100,82 @@ final class SystemSources {
 		@Override
 		public void stop() {
 			unwatch.run();
+		}
+	}
+
+	// What lies over the picture, in pixels of the surface, asked of the
+	// host.
+	static final class Cover implements UniformSource {
+		static final Key<Cover> KEY = Cover::new;
+
+		// Set on the main thread when it changes; left, bottom, right, top.
+		volatile int[] covered = new int[4];
+		private Runnable unwatch;
+
+		@Override
+		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			unwatch = host.watchCovered(() -> {
+				int[] now = host.covered();
+				if (!Arrays.equals(now, covered)) {
+					covered = now;
+					sources.changed();
+				}
+			});
+			covered = host.covered();
+		}
+
+		@Override
+		public void stop() {
+			unwatch.run();
+		}
+	}
+
+	// Whether the lock screen shows. Told on unlock; asked again when the
+	// screen turns on or off, as where the picture stays in sight, and
+	// when the host comes into sight.
+	static final class LockScreen implements UniformSource {
+		static final Key<LockScreen> KEY = LockScreen::new;
+
+		volatile boolean locked;
+		private EngineHost host;
+		private UniformSources sources;
+		private BroadcastReceiver receiver;
+
+		@Override
+		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			this.host = host;
+			this.sources = sources;
+			receiver = new BroadcastReceiver() {
+				@Override
+				public void onReceive(Context context, Intent intent) {
+					// Who unlocked is present, whatever the keyguard
+					// still says.
+					set(!Intent.ACTION_USER_PRESENT.equals(intent.getAction()) &&
+							host.isLocked());
+				}
+			};
+			var filter = new IntentFilter(Intent.ACTION_USER_PRESENT);
+			filter.addAction(Intent.ACTION_SCREEN_ON);
+			filter.addAction(Intent.ACTION_SCREEN_OFF);
+			host.context().registerReceiver(receiver, filter);
+			locked = host.isLocked();
+		}
+
+		@Override
+		public void stop() {
+			host.context().unregisterReceiver(receiver);
+		}
+
+		@Override
+		public void retry() {
+			set(host.isLocked());
+		}
+
+		private void set(boolean now) {
+			if (locked != now) {
+				locked = now;
+				sources.changed();
+			}
 		}
 	}
 
@@ -198,6 +275,8 @@ final class SystemSources {
 		float hour;
 		float minute;
 		float second;
+		// Seconds ahead of UTC, of the same moment as the calendar.
+		int utcOffset;
 		// The host's, or a test's.
 		@Nullable
 		private WallClock wall;
@@ -233,6 +312,7 @@ final class SystemSources {
 				hour = date.hour();
 				minute = date.minute();
 				second = date.second();
+				utcOffset = wall.utcOffset(millis);
 			}
 			// With the part of a second, in every frame, as ShaderToy's
 			// iDate has it.
@@ -295,8 +375,7 @@ final class SystemSources {
 		}
 	}
 
-	static final class Microphone implements UniformSource,
-			SoundTexture.Samples {
+	static final class Microphone implements Counted, SoundTexture.Samples {
 		static final Key<Microphone> KEY = () -> new Microphone(false);
 		// What the phone plays, the same samples from elsewhere.
 		static final Key<Microphone> PLAYBACK = () -> new Microphone(true);
@@ -304,6 +383,8 @@ final class SystemSources {
 		private final boolean playback;
 		boolean recording;
 		float amplitude;
+		// Samples appended, those of the texture where one was made.
+		private long total;
 		private final float[] sample = new float[1];
 		@Nullable
 		private MicInputListener listener;
@@ -313,6 +394,10 @@ final class SystemSources {
 		private UniformSources sources;
 		// Set on the main thread when the user did not allow recording.
 		private volatile boolean denied;
+		private EngineHost host;
+		private long lastVolume;
+		// Whether it was said that the volume is 0, once each time it is.
+		private boolean toldVolume;
 
 		Microphone(boolean playback) {
 			this.playback = playback;
@@ -325,6 +410,7 @@ final class SystemSources {
 		// starts again.
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			this.host = host;
 			this.sources = sources;
 			if (playback && !host.hasPlayback()) {
 				return;
@@ -412,12 +498,25 @@ final class SystemSources {
 		public long newest(@NonNull float[] left, @NonNull float[] right) {
 			long taken = 0;
 			if (listener == null) {
-				java.util.Arrays.fill(left, 0f);
+				Arrays.fill(left, 0f);
 			} else {
 				taken = listener.ring().newest(left);
+				total = taken;
 			}
 			System.arraycopy(left, 0, right, 0, left.length);
 			return taken;
+		}
+
+		@Override
+		public long total() {
+			return total;
+		}
+
+		// Not while it rests: then it is there and brings nothing new.
+		@Override
+		public boolean lacks(@NonNull String name) {
+			return !recording && (listener == null ||
+					listener.failedToOpen() || !listener.isAllowed());
 		}
 
 		@Override
@@ -430,9 +529,35 @@ final class SystemSources {
 				sources.warn(Said.Kind.PLAYBACK_UNAVAILABLE);
 			}
 			recording = listener != null && listener.isRecording();
+			if (listener != null) {
+				total = listener.ring().written();
+			}
 			if (recording) {
 				listener.sample.read(sample);
 				amplitude = sample[0];
+				if (playback && !host.isWallpaper()) {
+					tellVolume(now);
+				}
+			}
+		}
+
+		// That music plays at volume 0, until sound arrives or the volume is
+		// another. Music that ends does not take it back: between two songs
+		// it would come and go.
+		private void tellVolume(long now) {
+			if (amplitude > 0) {
+				sources.takeBack(Said.Kind.PLAYBACK_VOLUME_ZERO);
+			}
+			if (now - lastVolume <= MEDIA_VOLUME_UPDATE_INTERVAL) {
+				return;
+			}
+			lastVolume = now;
+			if (!host.isMediaSilent()) {
+				toldVolume = false;
+				sources.takeBack(Said.Kind.PLAYBACK_VOLUME_ZERO);
+			} else if (!toldVolume && amplitude == 0 && host.isMusicActive()) {
+				toldVolume = true;
+				sources.warn(Said.Kind.PLAYBACK_VOLUME_ZERO);
 			}
 		}
 	}

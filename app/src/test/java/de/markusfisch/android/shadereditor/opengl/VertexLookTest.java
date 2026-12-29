@@ -308,7 +308,7 @@ public class VertexLookTest {
 						"void main() { color = vec4(colour, 1.0); }"),
 				"main.vert", lines("#version 300 es",
 						"#pragma se draw points vertices=4 copies=1 blend=mix",
-						"#pragma se input touches",
+						"#pragma se input rawTouches axes=x,y",
 						"uniform vec4 fingers[4];",
 						"uniform int fingersCount;", "out vec3 colour;",
 						"void main() {", "	colour = fingers[0].xyz;",

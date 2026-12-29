@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -29,6 +30,7 @@ import java.io.Serializable;
 import java.text.Normalizer;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 /**
  * Other…: the one field in which a number of one's own is typed. The line
@@ -47,6 +49,8 @@ public final class NumberDialog extends DialogFragment {
 	private static final String LABEL = "label";
 	private static final String TEXT = "text";
 	private static final String INPUT = "input";
+	// Whether the keyboard was open before a turn.
+	private static final String KEYBOARD = "keyboard";
 
 	/** What the field accepts. */
 	public interface Rule extends Serializable {
@@ -89,6 +93,9 @@ public final class NumberDialog extends DialogFragment {
 	}
 
 	private EditText field;
+	// The keyboard was asked for and not seen yet: a quick turn is not to
+	// take it for closed.
+	private boolean coming;
 	private TextInputLayout layout;
 	// Set, and the line under the row of the layout for landscape, null in
 	// portrait.
@@ -201,14 +208,52 @@ public final class NumberDialog extends DialogFragment {
 			return true;
 		});
 		field.requestFocus();
+		// After a turn the keyboard is as it was; a window that asked for it
+		// each time would bring back one closed by hand.
+		boolean open = state == null || state.getBoolean(KEYBOARD);
 		var window = dialog.getWindow();
 		if (window != null) {
-			window.setSoftInputMode(
-					WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE |
-							WindowManager.LayoutParams
-									.SOFT_INPUT_ADJUST_RESIZE);
+			window.setSoftInputMode(WindowManager.LayoutParams
+					.SOFT_INPUT_ADJUST_RESIZE | (state == null
+					? WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+					: WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED));
+			if (!open) {
+				SoftKeyboard.keepClosed(window, field);
+			}
+		}
+		coming = open;
+		// Drawn as the keyboard moves it, and at each blink of the caret.
+		field.getViewTreeObserver().addOnPreDrawListener(() -> {
+			// Without the focus it may still be that of the window before.
+			if (coming && field.hasWindowFocus() && isKeyboardOpen()) {
+				coming = false;
+			}
+			return true;
+		});
+		if (open) {
+			// What the window asks for Android refuses in landscape, where a
+			// keyboard may take the whole screen.
+			SoftKeyboard.restore(field, true);
 		}
 		return dialog;
+	}
+
+	@Override
+	public void onSaveInstanceState(@NonNull Bundle state) {
+		super.onSaveInstanceState(state);
+		if (field != null) {
+			state.putBoolean(KEYBOARD, coming || isKeyboardOpen());
+		}
+	}
+
+	// This window floats above the keyboard and is given no height of it, so
+	// only whether it is shown is asked. Before Android 11 it is not told at
+	// all; the screen behind it is.
+	private boolean isKeyboardOpen() {
+		return Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+				? SoftKeyboard.isOpen(
+						requireActivity().getWindow().getDecorView())
+				: SoftKeyboard.isVisible(field);
 	}
 
 	@Override

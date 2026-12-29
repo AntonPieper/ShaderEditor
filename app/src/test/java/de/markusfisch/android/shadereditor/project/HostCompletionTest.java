@@ -8,7 +8,6 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -89,13 +88,13 @@ public class HostCompletionTest {
 
 	@Test
 	public void theMicrophoneIsOfferedRightAfterInputAndTakesNoMipmapOrFrame() {
-		assertEquals(List.of("microphone"),
-				words("#pragma se input mic|"));
-		assertTrue(words("#pragma se input |").contains("microphone"));
+		assertEquals(List.of("rawMicrophone"),
+				words("#pragma se input rawMic|"));
+		assertTrue(words("#pragma se input |").contains("rawMicrophone"));
 		// Not after a path, nor as a second word.
-		assertFalse(words("#pragma se input \"a.png\" |").contains("microphone"));
-		assertFalse(words("#pragma se input microphone |").contains("microphone"));
-		var after = words("#pragma se input microphone |");
+		assertFalse(words("#pragma se input \"a.png\" |").contains("rawMicrophone"));
+		assertFalse(words("#pragma se input rawMicrophone |").contains("rawMicrophone"));
+		var after = words("#pragma se input rawMicrophone |");
 		assertTrue(after.contains("filter="));
 		assertTrue(after.contains("wrap="));
 		assertFalse(after.contains("mipmap="));
@@ -104,8 +103,8 @@ public class HostCompletionTest {
 
 	@Test
 	public void theSoundIsOfferedAsTheMicrophoneIs() {
-		assertEquals(List.of("sound"), words("#pragma se input so|"));
-		assertFalse(words("#pragma se input sound |").contains("mipmap="));
+		assertEquals(List.of("rawSound"), words("#pragma se input rawSo|"));
+		assertFalse(words("#pragma se input rawSound |").contains("mipmap="));
 	}
 
 	@Test
@@ -119,16 +118,6 @@ public class HostCompletionTest {
 		assertEquals("#pragma se sound \"song.frag\"", retargeted(
 				"#pragma se sound \"seed.frag\"", INK, path("fx/seed.frag"),
 				path("fx/song.frag")));
-	}
-
-	@Test
-	public void theAskPassIsAShaderAndHasNoOptions() {
-		assertEquals(List.of("Blur.frag", "bright.frag", "ink.frag",
-				"seed.frag", "textures/", "../"), words("#pragma se ask \"|"));
-		assertEquals(List.of(), words("#pragma se ask \"seed.frag\" |"));
-		assertEquals(path("fx/seed.frag"), HostCompletion.namedOn(
-				"#pragma se ask \"seed.frag\"", INK,
-				HostCompletionTest::list).path());
 	}
 
 	@Test
@@ -233,7 +222,8 @@ public class HostCompletionTest {
 	@Test
 	public void offersToKeepWhatAnOutputDrew() {
 		assertTrue(words("#pragma se output |").contains("keep="));
-		assertEquals(List.of("yes"), words("#pragma se output keep=|"));
+		assertEquals(List.of("yes", "shared"),
+				words("#pragma se output keep=|"));
 	}
 
 	@Test
@@ -376,7 +366,7 @@ public class HostCompletionTest {
 	@Test
 	public void offersTheCommands() {
 		assertEquals(List.of("input", "pass", "output", "loop",
-						"control", "sound", "ask"),
+						"control", "sound"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));

@@ -15,10 +15,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 import de.markusfisch.android.shadereditor.project.LibraryArchive.Refused;
 import de.markusfisch.android.shadereditor.project.LibraryImport.Staged;
@@ -55,6 +57,7 @@ public final class Unzip {
 	// The one folder everything is in, with its slash, or "".
 	private String top;
 	private String name;
+	private Writing last;
 
 	/** @param staging a folder of its own, which need not be there */
 	Unzip(File staging) {
@@ -266,8 +269,16 @@ public final class Unzip {
 	Writing into(ProjectStore store, ProjectPath in,
 			Collection<String> reserved, Supplier<Said> barrier,
 			Qualities qualities, Unfinished unfinished) {
-		return new Writing(store, in, reserved, barrier, qualities,
+		return last = new Writing(store, in, reserved, barrier, qualities,
 				unfinished);
+	}
+
+	/**
+	 * Remove the folder it was written into last, with what was made in it,
+	 * when nobody wants it any more after the last step.
+	 */
+	ProjectStore.Change undo() {
+		return last.made.undo();
 	}
 
 	/**
@@ -285,6 +296,9 @@ public final class Unzip {
 		private ProjectPath folder;
 		private ProjectStore.NewFolder made;
 		private int next;
+		// It ended without the folder, why is null when it was cancelled.
+		private boolean failed;
+		private Said why;
 
 		private Writing(ProjectStore store, ProjectPath in,
 				Collection<String> reserved, Supplier<Said> barrier,
@@ -302,11 +316,14 @@ public final class Unzip {
 			return next;
 		}
 
-		/** Do the next step; return null while there are more. */
+		/**
+		 * Do the next step; return null while there are more, or while
+		 * {@link #undone} is due.
+		 */
 		Result step() {
 			try {
 				if (cancelled) {
-					return failed(null);
+					return fail(null);
 				} else if (made == null) {
 					begin();
 					return null;
@@ -321,9 +338,9 @@ public final class Unzip {
 				}
 				return end();
 			} catch (Refused e) {
-				return failed(cancelled ? null : e.said());
+				return fail(cancelled ? null : e.said());
 			} catch (RuntimeException | OutOfMemoryError e) {
-				return failed(cancelled ? null
+				return fail(cancelled ? null
 						: e instanceof OutOfMemoryError
 						? Said.of(Said.Kind.OUT_OF_MEMORY)
 						: Said.reason(e.getMessage()));
@@ -345,11 +362,15 @@ public final class Unzip {
 			if (begun == null) {
 				throw new Refused(Said.of(Said.Kind.NOTHING_CREATED));
 			}
-			check(begun.begin(), null, null);
-			made = begun;
-			if (!unfinished.note(begun.at())) {
-				throw new Refused(Said.of(Said.Kind.NO_ROOM_TO_UNPACK));
+			begun = unfinished.noting(begun, Said.Kind.NO_ROOM_TO_UNPACK);
+			ProjectStore.Change change = begun.begin();
+			if (change instanceof ProjectStore.Refused refused &&
+					refused.refusal() == ProjectStore.Refusal.PARTIAL) {
+				// Something stays: told also when it is cancelled.
+				why = refused.said();
 			}
+			check(change, null, null);
+			made = begun;
 		}
 
 		private Result end() throws Refused {
@@ -359,7 +380,6 @@ public final class Unzip {
 			}
 			mayChange();
 			check(made.end(), null, null);
-			unfinished.forget();
 			Map<ProjectPath, Float> kept = new LinkedHashMap<>();
 			for (Staged staged : archive.files()) {
 				Float quality = archive.facts().qualities().get(
@@ -372,15 +392,31 @@ public final class Unzip {
 					qualities != null && !qualities.keep(kept));
 		}
 
-		private Result failed(Said problem) {
-			if (made != null) {
-				if (made.undo() instanceof ProjectStore.Refused refused) {
-					Said left = Said.of(Said.Kind.NOT_REMOVED_SAYS,
-							made.at().toString(), refused.said());
-					problem = problem != null
-							? Said.of(Said.Kind.ALSO, problem, left) : left;
-				}
-				unfinished.forget();
+		private Result fail(Said problem) {
+			failed = true;
+			if (why == null) {
+				why = problem;
+			}
+			return null;
+		}
+
+		/** Whether the next is {@link #undone} instead of a step. */
+		boolean isFailed() {
+			return failed;
+		}
+
+		/**
+		 * Remove what it made. Nothing else has to do with that, so
+		 * nothing need wait for it.
+		 */
+		Result undone() {
+			Said problem = why;
+			if (made != null &&
+					made.undo() instanceof ProjectStore.Refused refused) {
+				Said left = Said.of(Said.Kind.NOT_REMOVED_SAYS,
+						made.at().toString(), refused.said());
+				problem = problem != null
+						? Said.of(Said.Kind.ALSO, problem, left) : left;
 			}
 			return new Result(null, problem, false);
 		}
@@ -407,59 +443,168 @@ public final class Unzip {
 	}
 
 	/**
-	 * What is being unpacked, in a small file, so that the next process
-	 * removes what this one leaves when it ends in between.
+	 * What is being made, in a small file of its own in a folder of them,
+	 * so that the next process removes what this one leaves. It is there
+	 * before the new folder is, and goes only once that is whole or known to
+	 * be gone. A line is added before and after each file, so it tells
+	 * the app's from what others put there. NUL ends each field, as no name
+	 * has one: the session, where it is, its mark, and then pairs of a path
+	 * and its proof, see {@link ProjectStore#deleteUnfinished}.
 	 */
 	static final class Unfinished {
-		private final File file;
-		private final String key;
-		// What this one wrote into it.
-		private byte[] own;
+		private static final String TOLD = "";
 
-		/** @param key the session of the folder it is unpacked into */
-		Unfinished(File file, String key) {
-			this.file = file;
+		private final File folder;
+		private final String key;
+
+		/** @param key the session of the folder it is made in */
+		Unfinished(File folder, String key) {
+			this.folder = folder;
 			this.key = key;
 		}
 
-		boolean note(ProjectPath at) {
-			own = (key + "\n" + at).getBytes(StandardCharsets.UTF_8);
-			return StateFile.replace(file, own);
+		/** made, noted; noRoom is why it is refused where that fails. */
+		ProjectStore.NewFolder noting(ProjectStore.NewFolder made,
+				Said.Kind noRoom) {
+			File note = new File(folder, UUID.randomUUID().toString());
+			return new ProjectStore.NewFolder() {
+				@Override
+				public ProjectStore.Change begin() {
+					if (!StateFile.replace(note, fields(key,
+							made.at().toString(), made.mark()))) {
+						return full();
+					}
+					ProjectStore.Change change = made.begin();
+					if (change instanceof ProjectStore.Refused) {
+						StateFile.remove(note);
+					}
+					return change;
+				}
+
+				@Override
+				public ProjectPath at() {
+					return made.at();
+				}
+
+				@Override
+				public ProjectStore.Change write(ProjectPath inside,
+						ProjectStore.Source source, long modified) {
+					if (!add(note, inside.toString(), "")) {
+						return full();
+					}
+					ProjectStore.Change change = made.write(inside, source,
+							modified);
+					if (change instanceof ProjectStore.Done done &&
+							done.revision() != null &&
+							!add(note, inside.toString(), done.revision())) {
+						return full();
+					}
+					return change;
+				}
+
+				@Override
+				public ProjectStore.Change createFolder(ProjectPath inside) {
+					return add(note, inside + "/", "")
+							? made.createFolder(inside) : full();
+				}
+
+				@Override
+				public ProjectStore.Change end() {
+					return forget(made.end());
+				}
+
+				@Override
+				public ProjectStore.Change undo() {
+					ProjectStore.Change change = forget(made.undo());
+					if (change instanceof ProjectStore.Refused &&
+							note.exists()) {
+						// By who asked for it.
+						add(note, TOLD, "");
+					}
+					return change;
+				}
+
+				private ProjectStore.Change forget(
+						ProjectStore.Change change) {
+					if (change instanceof ProjectStore.Done) {
+						StateFile.remove(note);
+					}
+					return change;
+				}
+
+				private ProjectStore.Change full() {
+					return new ProjectStore.Refused(
+							ProjectStore.Refusal.FAILED, Said.of(noRoom));
+				}
+			};
 		}
 
-		// Only its own: the next one may have begun.
-		void forget() {
+		private static byte[] fields(String... fields) {
+			return (String.join("\0", fields) + "\0").getBytes(
+					StandardCharsets.UTF_8);
+		}
+
+		// Not forced to the disk: it is for a process that ends.
+		private static boolean add(File note, String path, String proof) {
 			try {
-				if (Arrays.equals(StateFile.read(file), own)) {
-					StateFile.remove(file);
-				}
+				Disk.REAL.write(note, out -> out.write(fields(path, proof)),
+						true);
+				return true;
 			} catch (IOException e) {
-				// The next process sees what it names.
+				return false;
 			}
 		}
 
 		interface Stores {
+			/** Null where there is no such session any more. */
 			ProjectStore of(String key);
 		}
 
-		/** Remove what file says was left, from the store it is in. */
-		static void sweep(File file, Stores stores) {
-			byte[] note;
+		/** The notes in folder, which the caller sweeps one by one. */
+		static List<File> notes(File folder) {
+			File[] there = folder.listFiles();
+			return there != null ? Arrays.asList(there) : new ArrayList<>();
+		}
+
+		/**
+		 * Remove what note says was left, from the store it is in; the note
+		 * stays for the next time while that is refused. Returns why, for
+		 * the user, unless that was told before; else null.
+		 */
+		static Said sweep(File note, Stores stores) {
+			byte[] bytes;
 			try {
-				note = StateFile.read(file);
+				bytes = StateFile.read(note);
 			} catch (IOException e) {
-				return;
+				return null;
 			}
-			if (note == null) {
-				return;
+			if (bytes == null) {
+				return null;
 			}
-			String[] left = new String(note, StandardCharsets.UTF_8)
-					.split("\n", 2);
-			if (left.length == 2) {
-				stores.of(left[0]).deleteUnfinished(ProjectPath.of(left[1]));
+			String[] fields = new String(bytes, StandardCharsets.UTF_8)
+					.split("\0", -1);
+			// Else it was cut short before the folder was made.
+			ProjectStore store = fields.length > 3 ? stores.of(fields[0])
+					: null;
+			if (store == null) {
+				StateFile.remove(note);
+				return null;
 			}
-			// Once: later it may be somebody's folder.
-			StateFile.remove(file);
+			Map<String, String> made = new HashMap<>();
+			for (int i = 3; i + 2 < fields.length; i += 2) {
+				made.put(fields[i], fields[i + 1]);
+			}
+			boolean told = made.remove(TOLD) != null;
+			if (!(store.deleteUnfinished(ProjectPath.of(fields[1]), fields[2],
+					made) instanceof ProjectStore.Refused refused)) {
+				StateFile.remove(note);
+				return null;
+			} else if (told) {
+				return null;
+			}
+			add(note, TOLD, "");
+			return Said.of(Said.Kind.NOT_REMOVED_SAYS, fields[1],
+					refused.said());
 		}
 	}
 }

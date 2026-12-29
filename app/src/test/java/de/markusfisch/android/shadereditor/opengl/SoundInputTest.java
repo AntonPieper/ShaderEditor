@@ -46,6 +46,24 @@ public class SoundInputTest {
 		Runnable granted;
 		// What playback() gives; null on a host that has none.
 		Microphone played;
+		boolean silent;
+		boolean music;
+		boolean wallpaper;
+
+		@Override
+		public boolean isMediaSilent() {
+			return silent;
+		}
+
+		@Override
+		public boolean isMusicActive() {
+			return music;
+		}
+
+		@Override
+		public boolean isWallpaper() {
+			return wallpaper;
+		}
 
 		@NonNull
 		@Override
@@ -162,7 +180,8 @@ public class SoundInputTest {
 	}
 
 	private static String shader(String options) {
-		return lines("#pragma se input microphone" + options,
+		return lines("#pragma se input rawMicrophone" +
+						(options.isEmpty() ? " filter=nearest" : options),
 				"uniform highp sampler2D samples;", MAIN);
 	}
 
@@ -229,12 +248,12 @@ public class SoundInputTest {
 		var mic = new Microphone();
 		var device = new FakeGlDevice();
 		var two = new FakeEngine(device, prepare("main.frag", lines(
-						"#pragma se input microphone filter=linear",
+						"#pragma se input rawMicrophone filter=linear",
 						"uniform highp sampler2D samples;",
 						"#pragma se input \"other.frag\"",
 						"uniform sampler2D other;", MAIN),
 				"other.frag", lines(
-						"#pragma se input microphone",
+						"#pragma se input rawMicrophone filter=nearest",
 						"uniform highp sampler2D heard;", MAIN)),
 				HALF_FLOATS, List.of(), mic);
 		two.resize(8, 4);
@@ -283,7 +302,7 @@ public class SoundInputTest {
 		var mic = new Microphone();
 		mic.played = new Microphone();
 		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS,
-				lines("#pragma se input playback",
+				lines("#pragma se input rawPlayback filter=nearest",
 						"uniform highp sampler2D samples;", MAIN));
 		engine.draw(0);
 		mic.played.reading.acquire();
@@ -299,9 +318,9 @@ public class SoundInputTest {
 		mic.played = new Microphone();
 		var device = new FakeGlDevice();
 		var engine = engine(mic, device, HALF_FLOATS, lines(
-				"#pragma se input microphone",
+				"#pragma se input rawMicrophone filter=nearest",
 				"uniform highp sampler2D room;",
-				"#pragma se input playback",
+				"#pragma se input rawPlayback filter=nearest",
 				"uniform highp sampler2D music;", MAIN));
 		mic.reading.acquire();
 		mic.played.reading.acquire();
@@ -323,9 +342,9 @@ public class SoundInputTest {
 				"#version 300 es",
 				"precision highp float;",
 				"const bool ROOM = true;",
-				"#pragma se input microphone",
+				"#pragma se input rawMicrophone filter=nearest",
 				"uniform highp sampler2D room;",
-				"#pragma se input playback",
+				"#pragma se input rawPlayback filter=nearest",
 				"uniform highp sampler2D music;",
 				"out vec4 c;",
 				"void main() { c = ROOM ? texture(room, vec2(0.0)) " +
@@ -345,7 +364,7 @@ public class SoundInputTest {
 		mic.played = new Microphone();
 		mic.allowed = mic.played.allowed = false;
 		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS, lines(
-				"#pragma se input playback",
+				"#pragma se input rawPlayback filter=nearest",
 				"uniform highp sampler2D music;",
 				"uniform float micAmplitude;", MAIN));
 		assertEquals(List.of("microphone", "playback"), mic.asked);
@@ -358,10 +377,81 @@ public class SoundInputTest {
 		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
 	}
 
+	// What the sources say a second later.
+	private static List<String> saidAt(FakeEngine engine, int second) {
+		engine.sources.update(second * 1_000_000_000L);
+		var said = new ArrayList<String>();
+		for (var warning : engine.sources.withWarnings(List.of())) {
+			said.add(warning.message());
+		}
+		return said;
+	}
+
+	private static FakeEngine playing(Microphone mic) throws Exception {
+		mic.played = new Microphone();
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS,
+				lines("#pragma se input rawPlayback filter=nearest",
+						"uniform highp sampler2D music;", MAIN));
+		mic.played.reading.acquire();
+		return engine;
+	}
+
+	private static final List<String> VOLUME = List.of("Media volume is 0");
+
+	@Test
+	public void musicAtVolumeZeroIsSaidUntilTheVolumeIsAnother()
+			throws Exception {
+		var mic = new Microphone();
+		var engine = playing(mic);
+		mic.silent = true;
+		assertEquals(List.of(), saidAt(engine, 1));
+		mic.music = true;
+		assertEquals(VOLUME, saidAt(engine, 2));
+		// Between two songs.
+		mic.music = false;
+		assertEquals(VOLUME, saidAt(engine, 3));
+		mic.music = true;
+		mic.silent = false;
+		assertEquals(List.of(), saidAt(engine, 4));
+		mic.silent = true;
+		assertEquals(VOLUME, saidAt(engine, 5));
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	// As a notification, which has a volume of its own.
+	@Test
+	public void soundThatArrivesTakesItBackForThisTime() throws Exception {
+		var mic = new Microphone();
+		var engine = playing(mic);
+		mic.silent = mic.music = true;
+		assertEquals(VOLUME, saidAt(engine, 1));
+		mic.played.give(1, MicInputListener.BLOCK);
+		engine.sources.update(1_000_000_001L);
+		assertEquals(List.of(), engine.sources.withWarnings(List.of()));
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+		mic.played.reading.acquire();
+		assertEquals(List.of(), saidAt(engine, 2));
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	@Test
+	public void theVolumeIsNotSaidWhereItIsNotRead() throws Exception {
+		var mic = new Microphone();
+		mic.silent = mic.music = true;
+		var room = engine(mic, new FakeGlDevice(), HALF_FLOATS, shader(""));
+		mic.reading.acquire();
+		assertEquals(List.of(), saidAt(room, 1));
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+		var wallpaper = new Microphone();
+		wallpaper.silent = wallpaper.music = wallpaper.wallpaper = true;
+		assertEquals(List.of(), saidAt(playing(wallpaper), 1));
+		wallpaper.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
 	@Test
 	public void aHostWithoutPlaybackWarnsOnTheLine() {
 		var engine = engine(new Microphone(), new FakeGlDevice(), HALF_FLOATS,
-				lines("#pragma se input playback",
+				lines("#pragma se input rawPlayback filter=nearest",
 						"uniform highp sampler2D music;", MAIN));
 		var warnings = engine.runtime.withoutPlayback();
 		assertEquals(1, warnings.size());
@@ -384,7 +474,7 @@ public class SoundInputTest {
 						"main.frag", lines(
 								"#pragma se output initial=\"seed.frag\"",
 								MAIN),
-						"seed.frag", lines("#pragma se input sound",
+						"seed.frag", lines("#pragma se input rawSound filter=nearest",
 								"uniform highp sampler2D heard;", MAIN)),
 				HALF_FLOATS, List.of(), new Microphone());
 		assertFalse(engine.runtime.readsOwnSound());
@@ -404,9 +494,9 @@ public class SoundInputTest {
 	public void twoInputsOfOnePassReadTheMicrophoneEachWithItsOwnSettings()
 			throws Exception {
 		var both = lines(
-				"#pragma se input microphone wrap=clamp",
+				"#pragma se input rawMicrophone wrap=clamp",
 				"uniform highp sampler2D samples;",
-				"#pragma se input microphone wrap=repeat",
+				"#pragma se input rawMicrophone wrap=repeat",
 				"uniform highp sampler2D heard;", MAIN);
 		var mic = new Microphone();
 		var device = new FakeGlDevice();
@@ -566,7 +656,7 @@ public class SoundInputTest {
 		var device = new FakeGlDevice();
 		var mic = new Microphone();
 		var engine = engine(mic, device, HALF_FLOATS, lines(
-				"#pragma se input sound",
+				"#pragma se input rawSound filter=nearest",
 				"uniform highp sampler2D heard;", MAIN));
 		assertTrue(engine.runtime.readsOwnSound());
 		engine.runtime.setOwnSound((left, right) -> {

@@ -378,8 +378,8 @@ public class LoopTest {
 		assertErrors(E, "#pragma se loop 2 \"n.frag\"", "File not found: " +
 				"n.frag");
 		assertErrors(E, "#pragma se loop 64 \"m.frag\"\n" +
-				"#pragma se pass steps=4", "The passes of this build would " +
-				"run more than 256 times a frame; lower steps=, levels= or " +
+				"#pragma se pass steps=8", "The passes of this build would " +
+				"run more than 512 times a frame; lower steps=, levels= or " +
 				"the turns of a loop, here or in another pass");
 		assertErrors(E, "#pragma se loop 2 \"m.frag\"\n" +
 				"#pragma se pass fps=30", "The files of a loop are drawn " +

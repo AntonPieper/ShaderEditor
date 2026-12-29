@@ -9,7 +9,9 @@ import androidx.annotation.Nullable;
 import java.util.Calendar;
 import java.util.TimeZone;
 
-/** How a list says when a shader was last changed. */
+import de.markusfisch.android.shadereditor.R;
+
+/** How the app says when something was changed or written. */
 public final class ChangeTimes {
 	private static final long MINUTE = 60_000L;
 	private static final long DAY = 86_400_000L;
@@ -18,7 +20,20 @@ public final class ChangeTimes {
 	}
 
 	/**
-	 * Today how long ago, at least a minute; yesterday; or the date,
+	 * How long ago then was: "just now" within a minute, and for a time
+	 * that a clock set back puts ahead.
+	 */
+	@NonNull
+	public static CharSequence ago(@NonNull Context context, long then,
+			long now) {
+		return now - then < MINUTE
+				? context.getString(R.string.just_now)
+				: DateUtils.getRelativeTimeSpanString(then, now,
+						DateUtils.MINUTE_IN_MILLIS);
+	}
+
+	/**
+	 * Today how long ago; yesterday; or the date,
 	 * with the year only when it is not this one; null when not known.
 	 */
 	@Nullable
@@ -29,9 +44,7 @@ public final class ChangeTimes {
 		TimeZone zone = TimeZone.getDefault();
 		long days = daysBetween(changed, now, zone);
 		if (days == 0) {
-			return DateUtils.getRelativeTimeSpanString(
-					Math.min(changed, now - MINUTE), now,
-					DateUtils.MINUTE_IN_MILLIS).toString();
+			return ago(context, changed, now).toString();
 		}
 		if (days == 1) {
 			return DateUtils.getRelativeTimeSpanString(

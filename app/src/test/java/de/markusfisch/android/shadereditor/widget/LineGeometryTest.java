@@ -125,6 +125,9 @@ public class LineGeometryTest {
 		// Cut by the inset: the line goes down.
 		assertEquals(400 - 8 - 51, lines.landing(400, 20, 0, 20, 8, 160));
 		assertEquals(400, lines.landing(400, 21, 0, 20, 8, 160));
+		// A high part is whole where it fits, else from its top.
+		assertEquals(1000 - 40, lines.landing(400, 50, 0, 160, 0, 200));
+		assertEquals(1000, lines.landing(400, 50, 0, 240, 0, 200));
 	}
 
 	@Test

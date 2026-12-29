@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
@@ -48,6 +49,23 @@ public final class Kept {
 	}
 
 	private Kept() {
+	}
+
+	/** The folder whose main shader the file at path is, or null. */
+	public String folder(String path) {
+		return Contents.folder(known, holdings.mains, path);
+	}
+
+	/**
+	 * What the file at path is called alone: a main shader as its folder
+	 * is. A main.frag that lies in no folder is that of project, null for
+	 * none that has a name of its own, as the library.
+	 */
+	public String called(String path, String project) {
+		String folder = folder(path);
+		String shown = folder != null ? folder : path;
+		return project != null && path.equals(ProjectManifest.MAIN.toString())
+				? project : shown.substring(shown.lastIndexOf('/') + 1);
 	}
 
 	/** What is kept of the place with key, made when there is none. */

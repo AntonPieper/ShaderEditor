@@ -14,6 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -152,7 +153,7 @@ public final class OpenShader implements SheetContent.Subject {
 		if (file == null || file.isSingle()) {
 			return null;
 		}
-		String folder = file.getPath().getFolder();
+		String folder = HalfUpdate.place(file.getPath()).getFolder();
 		if (!folder.isEmpty()) {
 			return folder.substring(folder.lastIndexOf('/') + 1);
 		}
@@ -368,30 +369,24 @@ public final class OpenShader implements SheetContent.Subject {
 		List<Act> acts = new ArrayList<>();
 		if (screen.open().hasText()) {
 			acts.add(new Act(activity.getString(R.string.resolution),
-					R.drawable.ic_tune, shaderViewManager.passesOrQuality(),
+					R.drawable.ic_resolution,
+					shaderViewManager.passesOrQuality(),
 					false, () -> actions.overCode(showPasses)));
 		}
 		ShaderStates kept = screen.keptStates();
 		if (kept.count() > 0) {
+			acts.add(new Act(activity.getString(R.string.go_back),
+					R.drawable.ic_undo,
+					kept::showGoBack));
 			acts.add(new Act(activity.getString(R.string.states_title),
 					R.drawable.ic_history, String.valueOf(kept.count()),
 					false, kept::show));
-		}
-		StateActions states = screen.states();
-		if (states.canSave()) {
-			acts.add(new Act(activity.getString(R.string.state_save),
-					R.drawable.ic_bookmark, states::save));
-		}
-		if (states.canOpen()) {
-			acts.add(new Act(activity.getString(R.string.state_open),
-					R.drawable.ic_history, states::open));
 		}
 		return acts;
 	}
 
 	@Override
 	public void opens(@NonNull Runnable changed) {
-		screen.states().look(changed);
 		screen.keptStates().look(changed);
 		String id = screen.aboutOpen();
 		if (id != null) {

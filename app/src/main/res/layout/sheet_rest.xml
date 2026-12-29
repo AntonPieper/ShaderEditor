@@ -11,12 +11,15 @@
 	android:paddingTop="8dp"
 	android:paddingBottom="16dp">
 
-	<TextView
+	<!-- Two lines, so that what the sheet offers stays above the fold. -->
+	<de.markusfisch.android.shadereditor.widget.FileNameView
 		android:id="@+id/sheet_name"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="16dp"
 		android:accessibilityHeading="true"
+		android:ellipsize="end"
+		android:maxLines="2"
 		android:textAppearance="?attr/textAppearanceHeadlineMedium"
 		android:textColor="?attr/colorOnSurface"
 		android:textFontWeight="500"
@@ -59,6 +62,20 @@
 		app:icon="@drawable/ic_edit"
 		app:iconSize="18dp"
 		app:iconTint="?attr/colorOnSurfaceVariant" />
+
+	<!-- Whether the shader is heard, for one with a sound. -->
+	<com.google.android.material.materialswitch.MaterialSwitch
+		android:id="@+id/sheet_sound"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="4dp"
+		android:minHeight="52dp"
+		android:paddingHorizontal="16dp"
+		android:saveEnabled="false"
+		android:text="@string/passes_sound"
+		android:textAppearance="?attr/textAppearanceBodyLarge"
+		android:textColor="?attr/colorOnSurface"
+		android:visibility="gone" />
 
 	<de.markusfisch.android.shadereditor.widget.FittingLinearLayout
 		android:id="@+id/sheet_large"

@@ -87,6 +87,15 @@ public class LibraryRefusalTest {
 				"mit anderer Groß- und Kleinschreibung"));
 	}
 
+	@Test
+	public void namesTheZipItselfCannotHoldAreSaidInGerman()
+			throws IOException {
+		assertEquals("Nichts importiert: \"Ink.frag\" und \"ink.frag\" " +
+				"unterscheiden sich nur in Groß- und Kleinschreibung, " +
+				"das kann ein Handy nicht auseinanderhalten", told(new Zips()
+				.add("Ink.frag", "1").add("ink.frag", "2").end(), null));
+	}
+
 	// A provider of documents may say nothing of why it fails.
 	@Test
 	public void anImportThatFailsWithoutWordsIsSaidInGerman()

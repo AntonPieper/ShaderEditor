@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -41,10 +42,10 @@ public class KeepTest extends StateFixture {
 			"#pragma se output keep=yes";
 
 	// A storage in memory, which a new app finds as the old one left it.
-	private static final class Storage implements Keep.Storage {
-		private Map<String, KeptStore.Value> stored = Map.of();
-		private final Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
-		private Map<String, KeptStore.Value> aside = Map.of();
+	private static class Storage implements Keep.Storage {
+		Map<String, KeptStore.Value> stored = Map.of();
+		final Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
+		private Map<String, KeptStore.Value> left = Map.of();
 		private boolean damaged;
 		private boolean unreadable;
 		private boolean bytesFail;
@@ -54,7 +55,29 @@ public class KeepTest extends StateFixture {
 		// Nothing can be written, but a rename needs no room.
 		private boolean full;
 		private int writes;
+		private KeptStore.Since since;
 		private int reads;
+		private List<KeptStore.Picture> past = List.of();
+		private final Map<Integer, byte[]> steps = new LinkedHashMap<>();
+		private int stepsSaved;
+
+		@Override
+		public synchronized List<KeptStore.Picture> earlier() {
+			return past;
+		}
+
+		@Override
+		public synchronized List<byte[]> seconds() {
+			return new ArrayList<>(steps.values());
+		}
+
+		@Override
+		public synchronized void saveSeconds(@NonNull List<Integer> ids,
+				@NonNull Map<Integer, byte[]> fresh) {
+			steps.keySet().retainAll(ids);
+			steps.putAll(fresh);
+			stepsSaved += fresh.size();
+		}
 
 		@NonNull
 		@Override
@@ -78,8 +101,10 @@ public class KeepTest extends StateFixture {
 		@Override
 		public synchronized Map<String, KeptStore.Value> write(
 				@NonNull Map<String, KeptStore.Value> values,
-				@NonNull KeptStore.Bytes of) throws IOException {
+				@NonNull KeptStore.Bytes of,
+				@NonNull KeptStore.Since since) throws IOException {
 			++writes;
+			this.since = since;
 			onWrite.run();
 			if (fails || full) {
 				throw new IOException("full");
@@ -96,24 +121,24 @@ public class KeepTest extends StateFixture {
 		}
 
 		@Override
-		public synchronized void setAside(boolean again)
+		public synchronized void leave(boolean again)
 				throws IOException {
 			if (fails) {
 				throw new IOException("full");
 			}
 			if (!again) {
-				aside = stored;
+				left = stored;
 			}
 			stored = Map.of();
 		}
 
 		@Override
-		public synchronized void back() throws IOException {
+		public synchronized void undo() throws IOException {
 			if (fails) {
 				throw new IOException("full");
 			}
-			stored = aside;
-			aside = Map.of();
+			stored = left;
+			left = Map.of();
 		}
 	}
 
@@ -122,9 +147,30 @@ public class KeepTest extends StateFixture {
 	}
 
 	private final Storage storage = new Storage();
+	// What the code layer limits the screen to.
+	private int ceiling = 255;
 	private final List<String> said = new ArrayList<>();
 	private Run run = new Run(new Keep(storage));
 	private int keptAside;
+	private int restarts;
+	private int held;
+
+	// Gone back to, a picture keeps its time: the row is by that, not by
+	// the order they were put aside in, and the one left is before all.
+	@Test
+	public void theEarlierOnesStandByAgeAfterTheOneLeft() throws Exception {
+		storage.past = List.of(picture(3, 200, false), picture(2, 300, false),
+				picture(4, 100, true), picture(1, 250, false));
+		var ids = new ArrayList<Integer>();
+		for (var one : run.keep.way().earlier()) {
+			ids.add(one.id());
+		}
+		assertEquals(List.of(4, 2, 1, 3), ids);
+	}
+
+	private static KeptStore.Picture picture(int id, long when, boolean left) {
+		return new KeptStore.Picture(id, when, 0, left, Map.of());
+	}
 
 	@Test
 	public void aPictureIsThereAgainAfterTheAppWasLeft() throws Exception {
@@ -141,6 +187,37 @@ public class KeepTest extends StateFixture {
 		}
 	}
 
+	// Behind the code the screen is darkened. The picture of an earlier
+	// state is taken from what the shader drew, not from the screen.
+	@Test
+	public void theSmallPictureIsNotDarkenedAsTheScreenBehindTheCode()
+			throws Exception {
+		ceiling = PictureLimit.BALANCED;
+		startApp(kept("rgba8"), 40);
+		settle();
+		assertEquals(1, storage.writes);
+		assertFalse(device.calls.contains("blitScreen"));
+		assertTrue(device.draws.stream().anyMatch(draw ->
+				"204x255".equals(draw.viewport()) &&
+						draw.uniforms().get("limit")[0] == 0f));
+	}
+
+	// The Keep outlives the screen, and must not hold on to it.
+	@Test
+	public void aDetachedEngineIsNotToldOfProblems() throws Exception {
+		startApp(kept("rgba8"), 1);
+		settle();
+		engine.onDetached();
+		var asked = new int[1];
+		engine.setRenderRequester(() -> ++asked[0]);
+		storage.fails = true;
+		run.keep.take(run.keep.nextLook(), 0, Map.of("a\n", new byte[]{1}),
+				false);
+		settle();
+		assertNotNull(run.keep.problem());
+		assertEquals(0, asked[0]);
+	}
+
 	// Nobody leaves: it is killed. No frame waited for the GPU.
 	@Test
 	public void itIsLookedAtWhileItRunsWithoutAWait() throws Exception {
@@ -150,7 +227,8 @@ public class KeepTest extends StateFixture {
 		frames(40);
 		settle();
 		assertEquals(0, storage.writes);
-		assertEquals(reads + 1, device.reads);
+		// The picture, and the small one of the screen.
+		assertEquals(reads + 2, device.reads);
 		device.fencesPass = true;
 		frame();
 		settle();
@@ -201,6 +279,89 @@ public class KeepTest extends StateFixture {
 		}
 	}
 
+	// Else what was painted since the last read would be gone.
+	@Test
+	public void restartWaitsForAPictureThatCanBeRead() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 3);
+		var painted = write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.restart();
+		frames(3);
+		settle();
+		assertEquals(Map.of(), storage.left);
+		assertEquals(0, keptAside);
+		assertEquals(1, held);
+		device.readsBack = true;
+		engine.restart();
+		beginAnew(3);
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
+	}
+
+	// On a device that never reads it, nothing else would start it again;
+	// what was read before is still for Undo.
+	@Test
+	public void restartAnywayLeavesWhatCouldNotBeRead() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		var read = write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 3);
+		device.texels.put(completed(), read.clone());
+		read = read.clone();
+		write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.restart();
+		frames(3);
+		settle();
+		assertEquals(1, held);
+		engine.restart(false, true);
+		beginAnew(3);
+		settle();
+		assertEquals(1, held);
+		assertEquals(1, keptAside);
+		engine.restart();
+		frame();
+		assertEquals(2, held);
+		engine.undoRestart();
+		frame();
+		assertPainted(read);
+	}
+
+	// "Restart anyway" was said of the shader that was held, not of the one
+	// that runs by the time it is tapped.
+	@Test
+	public void restartAnywayOfOneShaderLeavesAnotherAlone() throws Exception {
+		device.copiesTexels = false;
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.restart();
+		frames(3);
+		settle();
+		assertEquals(1, held);
+		// Another shader, with a painting that cannot be read either.
+		device.readsBack = true;
+		engine.setPlan(kept("rgba8"), 1f, new Run(new Keep(new Storage())),
+				null);
+		awaitBuild();
+		write("rgba8", 4 * 2, completed());
+		device.readsBack = false;
+		engine.restart(false, true);
+		frames(3);
+		settle();
+		assertEquals(0, restarts);
+		assertEquals(1, held);
+	}
+
 	@Test
 	public void restartGoesBackToTheFirstStart() throws Exception {
 		startApp(kept("rgba8"), 3);
@@ -213,7 +374,7 @@ public class KeepTest extends StateFixture {
 		settle();
 		assertEquals(Map.of(), storage.stored);
 		// All of it, as it was at the tap.
-		assertEquals(1, storage.aside.size());
+		assertEquals(1, storage.left.size());
 	}
 
 	@Test
@@ -224,12 +385,12 @@ public class KeepTest extends StateFixture {
 		beginAnew(3);
 		assertEquals(1, keptAside);
 		settle();
-		var before = storage.aside;
+		var before = storage.left;
 		engine.undoRestart();
 		frame();
 		assertPainted(painted);
 		assertEquals(before, storage.stored);
-		assertEquals(Map.of(), storage.aside);
+		assertEquals(Map.of(), storage.left);
 	}
 
 	// Two quick taps, the second on what has hardly begun.
@@ -239,7 +400,7 @@ public class KeepTest extends StateFixture {
 		var painted = write("rgba8", 4 * 2, completed());
 		engine.restart();
 		beginAnew(3);
-		engine.restart(true);
+		engine.restart(true, false);
 		beginAnew(3);
 		assertEquals(2, keptAside);
 		engine.undoRestart();
@@ -247,7 +408,7 @@ public class KeepTest extends StateFixture {
 		assertPainted(painted);
 	}
 
-	// What could not go aside is not written over once it can be written.
+	// What could not be left is not written over once it can be written.
 	@Test
 	public void aFullPhoneLosesNothingToARestart() throws Exception {
 		startApp(kept("rgba8"), 3);
@@ -271,7 +432,7 @@ public class KeepTest extends StateFixture {
 		storage.fails = false;
 		frames(3 * 64);
 		settle();
-		assertEquals(1, storage.aside.size());
+		assertEquals(1, storage.left.size());
 		engine.undoRestart();
 		frame();
 		assertPainted(painted);
@@ -284,7 +445,7 @@ public class KeepTest extends StateFixture {
 		for (boolean older : new boolean[]{false, true}) {
 			storage.full = false;
 			storage.stored = Map.of();
-			storage.aside = Map.of();
+			storage.left = Map.of();
 			startApp(kept("rgba8"), 1);
 			if (older) {
 				write("rgba8", 4 * 2, completed());
@@ -297,7 +458,7 @@ public class KeepTest extends StateFixture {
 			engine.restart();
 			beginAnew(3);
 			// The second one leaves it to the first.
-			engine.restart(true);
+			engine.restart(true, false);
 			beginAnew(3);
 			engine.undoRestart();
 			frame();
@@ -311,6 +472,251 @@ public class KeepTest extends StateFixture {
 		}
 	}
 
+	// What the earlier pictures are told: the seconds it changed, how long
+	// the picture before stood, and when a hand came.
+	@Test
+	public void aWriteTellsWhatHappenedSinceTheOneBefore() throws Exception {
+		var now = new long[]{1000};
+		var keep = new Keep(storage, () -> now[0]);
+		keep.load(List.of());
+		look(keep, 1);
+		assertEquals(1000, storage.since.run());
+		assertEquals(1000, storage.since.stoodUntil());
+		assertEquals(0, storage.since.handAt());
+		// Changing all the time, the picture before stood for no time.
+		now[0] += 3000;
+		look(keep, 2);
+		assertEquals(3000, storage.since.run());
+		assertEquals(0, storage.since.stoodUntil());
+		// Found the same for an hour, and then a hand came.
+		now[0] += 1000;
+		look(keep, 2);
+		now[0] += 3_600_000;
+		keep.hand();
+		now[0] += 1000;
+		keep.hand();
+		look(keep, 3);
+		assertEquals(1000, storage.since.run());
+		assertEquals(now[0], storage.since.stoodUntil());
+		assertEquals(now[0] - 1000, storage.since.handAt());
+		// A clock set back adds nothing.
+		now[0] -= 10_000_000;
+		look(keep, 4);
+		assertEquals(0, storage.since.run());
+		assertEquals(0, storage.since.handAt());
+	}
+
+	// The looks between two writes add to the last seconds only, and these
+	// reach the storage as the app is left, what is new alone.
+	@Test
+	public void theLastSecondsAreLookedAtAndSavedAsTheAppIsLeft()
+			throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		for (int i = 1; i <= 4; ++i) {
+			keep.take(keep.nextLook(), 0,
+					Map.of("a\n", new byte[]{(byte) i}), false, i == 1,
+					null);
+		}
+		keep.settle();
+		assertEquals(1, storage.writes);
+		assertTrue(storage.steps.isEmpty());
+		keep.take(keep.nextLook(), 0, Map.of("a\n", new byte[]{5}), true);
+		keep.saveSeconds();
+		keep.settle();
+		assertEquals(4, storage.steps.size());
+		keep.saveSeconds();
+		keep.settle();
+		assertEquals(4, storage.stepsSaved);
+		// A process that starts finds them beside what it reads.
+		var again = new Keep(storage);
+		again.load(List.of("a\n"));
+		again.take(again.nextLook(), 0, Map.of("a\n", new byte[]{6}), true);
+		again.saveSeconds();
+		again.settle();
+		assertEquals(5, storage.steps.size());
+	}
+
+	@Test
+	public void aLargeStepPutsTheNextLookLaterAndNoneIsTooLarge()
+			throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		var random = new java.util.Random(1);
+		byte[] picture = new byte[200_000];
+		take(keep, picture.clone());
+		assertEquals(1_000_000_000L, keep.pause());
+		random.nextBytes(picture);
+		take(keep, picture.clone());
+		assertEquals(4_000_000_000L, keep.pause());
+		keep.saveSeconds();
+		keep.settle();
+		assertEquals(1, storage.steps.size());
+		take(keep, new byte[(1 << 24) + 1]);
+		assertEquals(keep.writePause(), keep.pause());
+		Keep.trimMemory();
+		keep.settle();
+	}
+
+	@Test
+	public void memoryThatRunsShortWritesTheSecondsAndReadsThemBack()
+			throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		take(keep, new byte[]{1});
+		take(keep, new byte[]{2});
+		Keep.trimMemory();
+		keep.settle();
+		assertEquals(1, storage.steps.size());
+		take(keep, new byte[]{3});
+		keep.saveSeconds();
+		keep.settle();
+		assertEquals(2, storage.steps.size());
+	}
+
+	@Test
+	public void theWayBackGoesBackAndCanBeUndone() throws Exception {
+		var back = new ArrayList<Map<String, KeptStore.Value>>();
+		var store = new Storage() {
+			@Override
+			public synchronized void goBack(
+					@NonNull Map<String, KeptStore.Value> values,
+					@NonNull KeptStore.Bytes of, long when) {
+				back.add(values);
+				stored = values;
+				for (var one : values.values()) {
+					bytes.put(one, of.of(one));
+				}
+			}
+		};
+		var keep = new Keep(store);
+		keep.load(List.of());
+		take(keep, new byte[]{1});
+		take(keep, new byte[]{2});
+		take(keep, new byte[]{3});
+		var way = keep.way();
+		assertEquals(2, way.walk().count());
+		assertArrayEquals(new byte[]{3}, way.present().get("a\n"));
+		int turn = keep.turn();
+		keep.goBackTo(way, 0);
+		assertEquals(1, back.size());
+		assertArrayEquals(new byte[]{1}, keep.get("a\n"));
+		assertTrue(keep.turn() != turn);
+		// What was left is one step back, and all before it still there.
+		take(keep, new byte[]{4});
+		var after = keep.way();
+		assertEquals(3, after.walk().count());
+		assertArrayEquals(new byte[]{3}, after.walk().to(2).get("a\n"));
+		assertArrayEquals(new byte[]{1}, after.walk().to(0).get("a\n"));
+		assertTrue(keep.undo());
+		// The sheet of before is of a picture that runs no more.
+		assertThrows(IOException.class, () -> keep.goBackTo(way, 1));
+	}
+
+	// Full: what runs would be nowhere once it is gone back from.
+	@Test
+	public void nothingIsGoneBackToWhileWhatRunsCannotBeWritten()
+			throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		take(keep, new byte[]{1});
+		storage.full = true;
+		take(keep, new byte[]{2});
+		var way = keep.way();
+		int turn = keep.turn();
+		assertThrows(IOException.class, () -> keep.goBackTo(way, 0));
+		assertThrows(IOException.class, () -> keep.goBack(way, 1));
+		assertEquals(turn, keep.turn());
+		assertArrayEquals(new byte[]{2}, keep.get("a\n"));
+	}
+
+	@Test
+	public void theSecondsOutliveARestartAndItsUndo() throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		take(keep, new byte[]{1});
+		take(keep, new byte[]{2});
+		assertTrue(keep.restart(false));
+		take(keep, new byte[]{9});
+		assertTrue(keep.undo());
+		take(keep, new byte[]{2});
+		var walk = keep.way().walk();
+		assertEquals(3, walk.count());
+		assertArrayEquals(new byte[]{9}, walk.to(2).get("a\n"));
+		assertArrayEquals(new byte[]{1}, walk.to(0).get("a\n"));
+	}
+
+	// What is looked at is in the textures alone, and goes as it came.
+	@Test
+	public void aPreviewIsPutBackAndWrittenNowhere() throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		assertTrue(engine.keepNow(run.keep));
+		settle();
+		var way = run.keep.way();
+		var name = way.present().keySet().iterator().next();
+		var other = new LinkedHashMap<>(way.present());
+		other.put(name, new byte[way.present().get(name).length]);
+		var ended = new boolean[1];
+		assertTrue(engine.preview(run.keep, other, () -> ended[0] = true));
+		assertTexels("shown", new float[pixels.length],
+				device.texels.get(completed()));
+		int writes = storage.writes;
+		engine.endPreview();
+		assertTexels("put back", pixels, device.texels.get(completed()));
+		assertFalse(ended[0]);
+		// The engine ends it where it has to look, as on leaving.
+		engine.preview(run.keep, other, () -> ended[0] = true);
+		leave();
+		assertTrue(ended[0]);
+		assertEquals(writes, storage.writes);
+		startApp(kept("rgba8"), 1);
+		assertTexels("opened again", pixels,
+				device.texels.get(readBySim()));
+	}
+
+	// A shader somebody paused: Cancel shows the frame it stood at, with its
+	// clock and the passes that are not kept as they were.
+	@Test
+	public void cancelStepsNothing() throws Exception {
+		startApp(kept("rgba8"), 3);
+		engine.setPaused(true);
+		frame();
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		float[] clock = last("sim.frag");
+		var way = run.keep.way();
+		var other = new LinkedHashMap<>(way.present());
+		other.replaceAll((name, bytes) -> new byte[bytes.length]);
+		for (int i = 0; i < 3; ++i) {
+			assertTrue(engine.preview(run.keep, other, () -> {
+			}));
+			frame();
+		}
+		assertTrue(engine.preview(run.keep, null, () -> {
+		}));
+		engine.endPreview();
+		int draws = device.draws.size();
+		frame();
+		assertEquals(0, drawsOf("self", draws));
+		engine.step();
+		frame();
+		assertTexels("stepped from what stood", pixels,
+				device.texels.get(readBySim()));
+		assertEquals(clock[0], last("sim.frag")[0], 0f);
+		assertEquals(clock[2] + 1, last("sim.frag")[2], 0f);
+	}
+
+	private static void take(@NonNull Keep keep, byte[] bytes) {
+		keep.take(keep.nextLook(), 0, Map.of("a\n", bytes), false);
+		keep.settle();
+	}
+
+	private static void look(@NonNull Keep keep, int pixel) {
+		keep.take(keep.nextLook(), 0,
+				Map.of("a\n", new byte[]{(byte) pixel}), false);
+		keep.settle();
+	}
+
 	@Test
 	public void undoOfWhatWasNotWrittenHasTheNamesOfNow() throws Exception {
 		var bytes = new byte[]{1};
@@ -321,7 +727,7 @@ public class KeepTest extends StateFixture {
 		keep.take(keep.nextLook(), 0, Map.of("a.frag\nc", bytes), false);
 		assertTrue(keep.restart(false));
 		keep.renamed(ProjectPath.of("a.frag"), ProjectPath.of("b.frag"));
-		assertTrue(keep.back());
+		assertTrue(keep.undo());
 		assertArrayEquals(bytes, keep.get("b.frag\nc"));
 		assertNull(keep.get("a.frag\nc"));
 	}
@@ -356,10 +762,10 @@ public class KeepTest extends StateFixture {
 			throws Exception {
 		startApp(kept("rgba8"), 3);
 		var painted = write("rgba8", 4 * 2, completed());
-		engine.restart(false);
+		engine.restart(false, false);
 		beginAnew(3);
 		engine.undoRestart();
-		engine.restart(false);
+		engine.restart(false, false);
 		beginAnew(3);
 		settle();
 		engine.undoRestart();
@@ -371,12 +777,12 @@ public class KeepTest extends StateFixture {
 	public void againWithoutAnUndoPutsThePaintingAside() throws Exception {
 		startApp(kept("rgba8"), 3);
 		var painted = write("rgba8", 4 * 2, completed());
-		engine.restart(true);
+		engine.restart(true, false);
 		beginAnew(3);
 		engine.undoRestart();
 		frame();
 		painted = write("rgba8", 4 * 2, completed());
-		engine.restart(true);
+		engine.restart(true, false);
 		beginAnew(3);
 		engine.undoRestart();
 		frame();
@@ -775,9 +1181,9 @@ public class KeepTest extends StateFixture {
 			Thread.setDefaultUncaughtExceptionHandler(before);
 		}
 		assertNull(crash.get());
-		// It never went aside: Undo reads it again.
+		// It was never left: Undo reads it again.
 		storage.bytesFail = false;
-		assertTrue(keep.back());
+		assertTrue(keep.undo());
 		assertArrayEquals(new byte[]{1}, keep.get("a\n"));
 	}
 
@@ -850,7 +1256,7 @@ public class KeepTest extends StateFixture {
 		var look = new KeepLook(device);
 		assertFalse(look.begin(List.of(new KeepLook.Part("a",
 				ProjectPath.of("sim.frag"), 0, HostDirective.Format.R16F, null,
-				0, 2048, 4096)), keep, 0));
+				0, 2048, 4096)), keep, 0, true, null));
 		assertFalse(look.isBusy());
 	}
 
@@ -882,11 +1288,18 @@ public class KeepTest extends StateFixture {
 
 			@Override
 			public void onRestarted(boolean undoable) {
+				++restarts;
 				keptAside += undoable ? 1 : 0;
+			}
+
+			@Override
+			public void onRestartHeld() {
+				++held;
 			}
 		});
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(8, 4);
+		engine.limitPicture(ceiling, false);
 		engine.setPlan(preparation, 1f, run, null);
 		boolean keeps = false;
 		for (var pass : preparation.plan().passes()) {

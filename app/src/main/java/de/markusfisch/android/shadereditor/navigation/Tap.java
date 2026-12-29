@@ -23,6 +23,8 @@ public enum Tap {
 	COMPARE,
 	/** Asks Community whether the folder, a copy of its library, is old. */
 	UPDATE,
+	/** Go on with the update of that library, which waits. */
+	GO_ON,
 	/** Shows more rows of the level. */
 	MORE,
 	/** Says why the editor cannot open the file, or what it waits for. */

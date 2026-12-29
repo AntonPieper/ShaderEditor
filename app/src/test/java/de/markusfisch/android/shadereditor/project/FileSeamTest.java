@@ -84,8 +84,6 @@ public class FileSeamTest {
 					" shaders"),
 			Map.entry("Previews", "the pictures of shaders, made again from" +
 					" them"),
-			Map.entry("BeforeStates", "what ran before a saved state was" +
-					" opened, beside the pictures"),
 			Map.entry("KeptStore", "what shaders keep, beside the pictures"),
 			Map.entry("ShaderPlaces", "the folders of the two before, one" +
 					" for each shader"),

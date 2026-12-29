@@ -39,7 +39,7 @@ public class FolderPicturesTest {
 		List<OpenProject.Item> items = List.of(
 				new OpenProject.Item(path("Waves"), true, 0, 0));
 		Map<String, Shot> read = FolderSource.pictures(LOOKS, items,
-				path("Waves/main.frag"));
+				path("Waves/main.frag"), Map.of());
 		assertEquals(PNG, read.get("Waves/main.frag"));
 		assertEquals(PNG, read.get("Waves"));
 	}
@@ -48,11 +48,13 @@ public class FolderPicturesTest {
 	public void aFileWithoutAPictureAndAFileOfTheLevelAddNothing() {
 		List<OpenProject.Item> items = List.of(
 				new OpenProject.Item(path("Waves"), true, 0, 0));
-		assertNull(FolderSource.pictures(LOOKS, items, path("Other/x.frag"))
+		assertNull(FolderSource.pictures(LOOKS, items, path("Other/x.frag"),
+				Map.of())
 				.get("Other/x.frag"));
-		assertFalse(FolderSource.pictures(LOOKS, items, path("a.frag"))
+		assertFalse(FolderSource.pictures(LOOKS, items, path("a.frag"),
+				Map.of())
 				.containsKey("a.frag"));
-		assertFalse(FolderSource.pictures(LOOKS, items, null)
+		assertFalse(FolderSource.pictures(LOOKS, items, null, Map.of())
 				.containsKey("Waves/main.frag"));
 	}
 }

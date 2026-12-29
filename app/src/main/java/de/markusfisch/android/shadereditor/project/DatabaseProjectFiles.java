@@ -143,7 +143,7 @@ public final class DatabaseProjectFiles implements ProjectFiles {
 		if (id == null) {
 			return failed(Problem.UNREADABLE, file);
 		}
-		String problem = StoredFiles.check(file.name(), stored.width(),
+		Said problem = StoredFiles.check(file.name(), stored.width(),
 				stored.height(), file.cubemap(), limits.imagePixels());
 		if (problem != null) {
 			return new Failed(problem);

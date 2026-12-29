@@ -10,7 +10,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.FileRole;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -62,6 +64,11 @@ public final class InsertTexture {
 							? null
 							: runs == OpenProject.Runs.YES,
 					included);
+		}
+
+		/** Where the paths in its text start. */
+		public ProjectPath place() {
+			return HalfUpdate.place(path);
 		}
 
 		/**
@@ -157,7 +164,7 @@ public final class InsertTexture {
 		} else if (!target.isShader()) {
 			return Offer.NOT_A_SHADER;
 		} else if (inputs(
-				target.text(), target.path()).contains(image)) {
+				target.text(), target.place()).contains(image)) {
 			return Offer.READS_ALREADY;
 		}
 		return Offer.OFFERED;
@@ -205,6 +212,10 @@ public final class InsertTexture {
 		return 0;
 	}
 
+	private static final Pattern NAMED = Pattern.compile(
+			"\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?sampler2D\\s+(" +
+					String.join("|", ListWords.SAMPLES) + ")\\s*;");
+
 	// A #pragma se input outside comments: its line and what it reads.
 	private record Read(int line, ProjectPath path, String word) {
 		boolean sameSource(Read other) {
@@ -220,8 +231,9 @@ public final class InsertTexture {
 
 	private static List<Read> reads(String text, ProjectPath edited) {
 		List<Read> reads = new ArrayList<>();
-		for (PreprocessorScan.Directive pragma : PreprocessorScan.scan(
-				SourceText.lines(text), edited).directives()) {
+		PreprocessorScan scan = PreprocessorScan.scan(
+				SourceText.lines(text), edited);
+		for (PreprocessorScan.Directive pragma : scan.directives()) {
 			String argument = pragma.argument();
 			if (pragma.kind() != PreprocessorScan.Kind.PRAGMA ||
 					!HostDirective.isHostPragma(argument)) {
@@ -233,6 +245,13 @@ public final class InsertTexture {
 					input.word() != null)) {
 				reads.add(new Read(pragma.line(), input.source(),
 						input.word()));
+			}
+		}
+		// A uniform of a raw name reads it without a line.
+		for (int i = 0; i < scan.code().size(); ++i) {
+			Matcher named = NAMED.matcher(scan.code().get(i));
+			if (named.find()) {
+				reads.add(new Read(i + 1, null, named.group(1)));
 			}
 		}
 		return reads;

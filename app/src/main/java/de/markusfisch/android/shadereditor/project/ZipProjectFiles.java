@@ -23,10 +23,16 @@ public final class ZipProjectFiles implements ProjectStore {
 	/** Why there is no project in it, for the user. */
 	public static final class Unusable extends Exception {
 		private final boolean tooLarge;
+		private final Said said;
 
-		private Unusable(String reason, boolean tooLarge) {
-			super(reason);
+		private Unusable(Said said, boolean tooLarge) {
+			super(said.english());
+			this.said = said;
 			this.tooLarge = tooLarge;
+		}
+
+		public Said said() {
+			return said;
 		}
 
 		/** It holds more files or bytes than the limits allow. */
@@ -35,8 +41,10 @@ public final class ZipProjectFiles implements ProjectStore {
 		}
 	}
 
-	// Of one shader, far above what one needs.
-	static final Limits LIMITS = new Limits(200, 16L << 20);
+	// Of one shader: the files a build reads (ProjectLimits) and 128
+	// that it does not, such as texts and pictures.
+	static final Limits LIMITS = new Limits(
+			ProjectLimits.DEFAULT.filesRead() + 128, 16L << 20);
 
 	private final Map<ProjectPath, byte[]> files;
 
@@ -50,16 +58,19 @@ public final class ZipProjectFiles implements ProjectStore {
 
 	/** As above, where its files may have most bytes together. */
 	public static ZipProjectFiles of(byte[] zip, long most) throws Unusable {
+		return of(zip, new Limits(LIMITS.entries(), most));
+	}
+
+	static ZipProjectFiles of(byte[] zip, Limits limits) throws Unusable {
 		try {
 			return new ZipProjectFiles(LibraryImport.contents(
-					new ByteArrayInputStream(zip),
-					new Limits(LIMITS.entries(), most)));
+					new ByteArrayInputStream(zip), limits));
 		} catch (LibraryArchive.TooLarge | LibraryArchive.TooMany e) {
-			throw new Unusable(e.getMessage(), true);
+			throw new Unusable(e.said(), true);
 		} catch (LibraryArchive.Refused e) {
-			throw new Unusable(e.getMessage(), false);
+			throw new Unusable(e.said(), false);
 		} catch (OutOfMemoryError e) {
-			throw new Unusable("it does not fit into memory", true);
+			throw new Unusable(Said.of(Said.Kind.OUT_OF_MEMORY), true);
 		}
 	}
 
@@ -114,6 +125,17 @@ public final class ZipProjectFiles implements ProjectStore {
 			}
 		}
 		return !files.isEmpty();
+	}
+
+	/** The one folder all its files are in, or null. */
+	public String folder() {
+		for (ProjectPath path : files.keySet()) {
+			String text = path.toString();
+			int slash = text.indexOf('/');
+			return slash > 0 && isFolder(text.substring(0, slash))
+					? text.substring(0, slash) : null;
+		}
+		return null;
 	}
 
 	/** The paths of its files. */

@@ -43,11 +43,11 @@ public final class WordLine {
 	private static final int RANKED = 512;
 	/**
 	 * The libraries of the app, which the code includes: names that say
-	 * nothing of what a shader shows. Glow does.
+	 * nothing of what a shader shows. Glow and touch do.
 	 */
 	static final Set<String> NEVER = new HashSet<>(Arrays.asList(
 			"noise", "color", "pack", "sdf", "digits", "text", "march",
-			"drag", "fft", "spectrum"));
+			"drag", "fft", "spectrum", "sense", "was"));
 
 	private final Map<String, Word> bySpelling = new HashMap<>();
 	private final Map<String, Word> byPlain = new HashMap<>();

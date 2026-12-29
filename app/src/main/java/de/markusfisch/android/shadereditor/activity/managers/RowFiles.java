@@ -18,9 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Tap;
-import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.OpenProject;
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 
@@ -39,9 +37,6 @@ final class RowFiles {
 		}
 
 		void showImage(@NonNull ProjectPath path);
-
-		/** Opens a saved state in its shader. */
-		void openState(@NonNull ProjectPath path);
 
 		/** Asks for a new file in the folder at path, "" for the root. */
 		void add(@NonNull String path);
@@ -204,17 +199,13 @@ final class RowFiles {
 	}
 
 	/**
-	 * A saved state opens in its shader, a picture shows as one, whatever
-	 * its name; any other file opens.
+	 * A picture shows as one, whatever its name; any other file opens.
 	 */
 	void open(@NonNull ProjectPath path) {
 		stay();
 		int tap = tapped;
 		OpenProject in = project;
 		if (in == null) {
-			return;
-		} else if (path.getFileName().endsWith(FileKind.STATE)) {
-			host.openState(path);
 			return;
 		}
 		if (opener != null) {
@@ -370,11 +361,8 @@ final class RowFiles {
 				return;
 			}
 			Set<ProjectPath> there = new HashSet<>(found);
-			OpenProject.Manifest manifest = project.manifest(folder);
 			List<ProjectPath> ordered = ProjectRow.order(found,
-					ProjectManifest.mainShader(folder, manifest != null
-							? manifest.entry()
-							: null, there::contains));
+					project.mainShader(folder, there::contains));
 			boolean creates = project.offers(at).create();
 			Set<ProjectPath> all = new LinkedHashSet<>(ordered);
 			all.addAll(opened);

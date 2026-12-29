@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
@@ -24,7 +25,6 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -71,6 +71,7 @@ public final class OutputStrip extends HorizontalScrollView {
 	private OnOutput onOutput = (file, location) -> {
 	};
 	private boolean reveals;
+	private boolean keepsSwipe;
 
 	public OutputStrip(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
@@ -91,13 +92,31 @@ public final class OutputStrip extends HorizontalScrollView {
 		addView(tiles);
 	}
 
+	// For a sheet that a swipe to its side closes: the swipe is the row's
+	// while it can scroll back that way.
+	void keepSwipes() {
+		keepsSwipe = true;
+	}
+
+	@Override
+	public boolean dispatchTouchEvent(MotionEvent event) {
+		// Before the sheet sees the finger move.
+		if (keepsSwipe && event.getActionMasked() == MotionEvent.ACTION_DOWN &&
+				canScrollHorizontally(
+						getLayoutDirection() == LAYOUT_DIRECTION_RTL ? 1 : -1)) {
+			getParent().requestDisallowInterceptTouchEvent(true);
+		}
+		return super.dispatchTouchEvent(event);
+	}
+
 	public void setOnOutput(@NonNull OnOutput onOutput) {
 		this.onOutput = onOutput;
 	}
 
 	/** The outputs of passes that can be shown, the result first. */
 	@NonNull
-	static List<Output> of(@NonNull RunningPasses passes) {
+	static List<Output> of(@NonNull RunningPasses passes,
+			@NonNull PassesSheet.Host host) {
 		var result = new ArrayList<Output>();
 		var others = new ArrayList<Output>();
 		for (var row : passes.rows()) {
@@ -106,7 +125,10 @@ public final class OutputStrip extends HorizontalScrollView {
 			}
 			var to = row.output() ? result : others;
 			var outs = row.outputs();
-			String name = called(row.file());
+			String called = host.called(row.file());
+			String file = row.file().getFileName();
+			String name = called == null || called.equals(file)
+					? withoutEnding(file) : called;
 			int before = to.size();
 			if (outs.size() < 2) {
 				to.add(new Output(row.file(), outs.isEmpty() ? 0
@@ -126,13 +148,6 @@ public final class OutputStrip extends HorizontalScrollView {
 		}
 		result.addAll(others);
 		return told(result);
-	}
-
-	// A main.frag is called as its folder is, as everywhere.
-	@NonNull
-	private static String called(@NonNull ProjectPath file) {
-		String name = PathName.called(file.toString(), null);
-		return name.equals(file.getFileName()) ? withoutEnding(name) : name;
 	}
 
 	// Two of one name have the path or the file in front.
@@ -169,8 +184,9 @@ public final class OutputStrip extends HorizontalScrollView {
 	}
 
 	/** Take the outputs of passes. */
-	void setPasses(@NonNull RunningPasses passes) {
-		var next = of(passes);
+	void setPasses(@NonNull RunningPasses passes,
+			@NonNull PassesSheet.Host host) {
+		var next = of(passes, host);
 		if (next.equals(outputs)) {
 			return;
 		}

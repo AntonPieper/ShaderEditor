@@ -38,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
@@ -232,6 +233,79 @@ public class DeleteWaitsTest {
 				.anyMatch(d -> d instanceof AlertDialog && d.isShowing());
 		assertTrue("one.glsl stays and nothing was said",
 				read("Sun/one.glsl") == null || asked);
+	}
+
+	// The marking that asked for it was all that held the folder, and ends.
+	private void deleteOfAMarkingThatEnds(String... files) {
+		List<ProjectPath> paths = new ArrayList<>();
+		for (String file : files) {
+			write(file, "float a;\n");
+			paths.add(path(file));
+		}
+		Object held = ReflectionHelpers.<Map<?, ?>>getField(
+				ReflectionHelpers.getField(holds(), "shared"), "held")
+				.get(project);
+		int others = ReflectionHelpers.getField(held, "count");
+		actions.delete(key, project, paths, "", false);
+		for (int i = 0; i < others; ++i) {
+			holds().release(project);
+		}
+	}
+
+	@Test(timeout = 60000)
+	public void aFolderNobodyElseHasOpenStaysForItsQuestion() {
+		File sun = new File(root(), "Sun");
+		deleteOfAMarkingThatEnds("Sun/a.glsl", "Sun/b.glsl");
+		assertFalse("dropped", project.closed());
+		View delete = latest().getButton(DialogInterface.BUTTON_POSITIVE);
+		until("who uses them", delete::isEnabled);
+		delete.performClick();
+		until("both go", () -> !new File(sun, "a.glsl").exists() &&
+				!new File(sun, "b.glsl").exists());
+	}
+
+	@Test(timeout = 60000)
+	public void aCancelledDeleteLetsItsFolderClose() {
+		deleteOfAMarkingThatEnds("Sun/one.glsl");
+		assertFalse(project.closed());
+		actions.cancelDeletion();
+		assertTrue(project.closed());
+		assertTrue(new File(root(), "Sun/one.glsl").exists());
+	}
+
+	// The sheet of a picture began it: the second one leaves nothing behind
+	// that would drop the next.
+	@Test(timeout = 60000)
+	public void theSecondDeleteOfAFileDoesNotStopALaterOne() {
+		write("Sun/one.glsl", "float a;\n");
+		hold();
+		actions.delete(key, project, List.of(path("Sun/one.glsl")),
+				"one.glsl", false);
+		drawer.delete(key, project, path("Sun/one.glsl"));
+		held.countDown();
+		until("it goes", () -> read("Sun/one.glsl") == null);
+		drain();
+		write("Sun/one.glsl", "float a;\n");
+		drawer.delete(key, project, path("Sun/one.glsl"));
+		until("it goes again", () -> read("Sun/one.glsl") == null);
+	}
+
+	// Rename and Move of the very file, asked within the wait.
+	@Test(timeout = 60000)
+	public void nothingElseOfTheFileWithinTheWait() {
+		write("Sun/one.glsl", "float a;\n");
+		hold();
+		drawer.delete(key, project, path("Sun/one.glsl"));
+		drawer.rename(key, project, path("Sun/one.glsl"));
+		drawer.move(key, project, path("Sun/one.glsl"));
+		assertFalse("a dialog for a file that goes",
+				ShadowDialog.getShownDialogs().stream()
+						.anyMatch(Dialog::isShowing));
+		held.countDown();
+		drain();
+		waited();
+		drain();
+		assertNull(read("Sun/one.glsl"));
 	}
 
 	@Test(timeout = 60000)

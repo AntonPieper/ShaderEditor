@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
@@ -137,11 +138,19 @@ final class CodeViewSourceEditor {
 		for (UniformDef uniform : UniformTable.BUILTINS) {
 			BUILTIN_UNIFORMS.add(uniform.getName());
 		}
+		var named = new ArrayList<>(ListWords.LISTS);
+		named.addAll(ListWords.SAMPLES);
+		for (String name : named) {
+			if (!BUILTIN_UNIFORMS.contains(name)) {
+				BUILTIN_UNIFORMS.add(name);
+			}
+		}
 		Collections.sort(BUILTIN_UNIFORMS);
 	}
 
 	@NonNull
 	private final CodeView view;
+	private final ValueRow values;
 	private final Runnable editPaused = this::editPaused;
 	// What the edits put in since the last analysis.
 	private final ArrayList<Text> inserted = new ArrayList<>();
@@ -280,6 +289,7 @@ final class CodeViewSourceEditor {
 					.build().toWindowInsets());
 			return insets;
 		});
+		values = new ValueRow(view);
 		view.setAnalysisListener(this::analysed);
 		projectMode = view.getResources().getBoolean(R.bool.project_mode);
 		docs = new WordDocs(view, new WordDocs.Host() {
@@ -328,6 +338,14 @@ final class CodeViewSourceEditor {
 			public void definition(@NonNull String word, int offset) {
 				again = null;
 				definition.go(word, offset);
+			}
+
+			@Nullable
+			@Override
+			public Runnable value(int offset) {
+				return offersValue(offset)
+						? () -> askValue(offset)
+						: null;
 			}
 
 			// The call the caret is in can be shown now.
@@ -1119,7 +1137,29 @@ final class CodeViewSourceEditor {
 		toldJson = beginsAsJson();
 	}
 
+	void setValueSource(@Nullable ValueSource source) {
+		values.setSource(source);
+	}
+
+	// Of the text that runs alone: its lines are the build's.
+	private boolean offersValue(int offset) {
+		return values.offered(document, offset) && builtText != null &&
+				document.text() == builtText;
+	}
+
+	private void askValue(int offset) {
+		if (offersValue(offset)) {
+			// The handles of a long press would lie over the value.
+			var selection = document.selection();
+			if (!selection.isEmpty()) {
+				document.select(selection.head(), selection.head());
+			}
+			values.ask(document, offset);
+		}
+	}
+
 	private void release() {
+		values.close();
 		// An analysis may still end after this: it asks nobody.
 		scope.close();
 		scope = Knowledge.Scope.NONE;
@@ -1130,6 +1170,7 @@ final class CodeViewSourceEditor {
 	}
 
 	private void updated() {
+		values.updated(document);
 		if (staleLines) {
 			askOff();
 		}
@@ -1434,6 +1475,26 @@ final class CodeViewSourceEditor {
 		}
 
 		@Override
+		public boolean offersValue() {
+			return name() != null && CodeViewSourceEditor.this.offersValue(
+					document.selection().head());
+		}
+
+		@Override
+		public boolean showsValue() {
+			return values.isOpen();
+		}
+
+		@Override
+		public void value() {
+			if (values.isOpen()) {
+				values.close();
+			} else {
+				askValue(document.selection().head());
+			}
+		}
+
+		@Override
 		public void uses(boolean rename) {
 			String word = name();
 			if (word != null && !tooLarge(true)) {
@@ -1593,17 +1654,17 @@ final class CodeViewSourceEditor {
 				text.charAt(path.start() - 1) == '<');
 		HostCompletion.Named named = typing
 				? null
-				: HostCompletion.named(text, column, links.file(), links);
+				: HostCompletion.named(text, column, links.place(), links);
 		point(named);
 		if (named != null) {
 			return true;
 		}
 		HostCompletion.Offer offer = HostCompletion.offer(text, column,
-				links.file(), links, links.drawnFormats(), scope.stage());
+				links.place(), links, links.drawnFormats(), scope.stage());
 		if (offer.choices().isEmpty()) {
 			// A name typed whole is shown as if the caret rested in it.
 			HostCompletion.Named whole = HostCompletion.named(text, column,
-					links.file(), links);
+					links.place(), links);
 			if (whole != null) {
 				point(whole);
 				return true;
@@ -1644,7 +1705,7 @@ final class CodeViewSourceEditor {
 			return null;
 		}
 		HostCompletion.Named named = HostCompletion.namedOn(
-				document.text().line(line), links.file(), links);
+				document.text().line(line), links.place(), links);
 		return named != null && (named.kind() == HostCompletion.Kind.INCLUDE ||
 				FileKind.hint(named.path().getFileName(), null) !=
 						FileKind.PICTURE)

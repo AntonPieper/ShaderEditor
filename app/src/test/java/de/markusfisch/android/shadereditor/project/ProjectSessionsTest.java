@@ -221,6 +221,22 @@ public class ProjectSessionsTest {
 	}
 
 	@Test
+	public void removingARecentProjectKeepsAnUpdateThatWaits()
+			throws IOException {
+		Locator locator = new Locator(Kind.DIRECTORY, project.getPath());
+		String id = sessions.open(locator);
+		assertTrue(sessions.remember(id, "project", "Shaders", 10));
+		sessions.updates(id).write(path("Sun/lib/glow"), WaitingUpdates.ZIP,
+				new byte[]{1});
+		assertTrue(sessions.remove(id));
+		assertEquals(List.of(), sessions.recent());
+		assertEquals(id, sessions.open(locator));
+		assertTrue(sessions.updates(id).waits(path("Sun/lib/glow")));
+		assertTrue(sessions.forget(id));
+		assertNull(sessions.locator(id));
+	}
+
+	@Test
 	public void removingARecentProjectKeepsItsDrafts() {
 		Locator locator = new Locator(Kind.DIRECTORY, project.getPath());
 		String id = sessions.open(locator);

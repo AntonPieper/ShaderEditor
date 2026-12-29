@@ -136,10 +136,11 @@ final class Rest {
 			var mask = plan.masks[pass];
 			// No sample is drawn in a busy tile that discards all of it, nor
 			// says one turn of a loop what is busy in the next. And a list
-			// tells what came since the last draw, be a tile busy or not.
+			// or a count tells what came since the last draw, be a tile busy
+			// or not: a file that reads one has a table of its own.
 			byTiles[pass] = mask != null && !mayRest(pass) &&
 					!plan.passes.get(pass).discards &&
-					plan.passes.get(pass).asks.isEmpty() &&
+					plan.passes.get(pass).table == UniformTable.BUILTINS &&
 					plan.passes.get(pass).pass.loop() == null;
 			var bindings = plan.passes.get(pass).bindings.passes;
 			if (byTiles[pass]) {

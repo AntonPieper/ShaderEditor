@@ -8,6 +8,8 @@ import androidx.annotation.NonNull;
 import org.junit.Test;
 
 import java.nio.ByteBuffer;
+import java.util.List;
+import java.util.Map;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
@@ -76,6 +78,30 @@ public class NeverRestsTest {
 				"tiles.frag", tiled("#pragma se loop 2 \"mask.frag\"", BODY));
 		drawn("tiles.frag", FRAMES, false);
 		assertEquals(20, drawn("tiles.frag", 10, false));
+	}
+
+	// A list or a count tells what came since the last draw, tile or no
+	// tile. That a uniform is one its name alone may say.
+	@Test
+	public void tilesThatReadAListOrACountAreDrawn() {
+		for (var word : List.of("vec4 rawTouches[4]", "int rawTouchesCount",
+				"int cameraBackCount")) {
+			show("main.frag", main("tiles.frag", ""), "mask.frag", MASK,
+					"tiles.frag", tiled("uniform highp " + word + ";", BODY));
+			drawn("tiles.frag", FRAMES, false);
+			assertEquals(word, 10, drawn("tiles.frag", 10, false));
+		}
+	}
+
+	// As the sheet of the way back does it.
+	@Test
+	public void anEarlierPictureThatIsPutInIsGoneOnFrom() {
+		show("main.frag", main("past.frag", ""),
+				"past.frag", lines("#version 300 es", OWN, BODY));
+		drawn("past.frag", FRAMES, false);
+		assertEquals(0, drawn("past.frag", 10, false));
+		engine.runtime.showKept(Map.of());
+		assertEquals(1, drawn("past.frag", 1, false));
 	}
 
 	// Its picture before becomes another when it is drawn, however equal.

@@ -49,11 +49,6 @@ public class RowFilesTest {
 		}
 
 		@Override
-		public void openState(@NonNull ProjectPath path) {
-			did.add("state " + path);
-		}
-
-		@Override
 		public void add(@NonNull String path) {
 			did.add("add " + path);
 		}
@@ -135,7 +130,26 @@ public class RowFilesTest {
 			settle();
 		}
 		assertEquals(List.of("add Pond", "open Pond/README.md",
-				"image Pond/leaf.png", "state Pond/Halo.state"), did);
+				"image Pond/leaf.png", "open Pond/Halo.state"), did);
+	}
+
+	// The listing says whether the entry is there: storage may be slow.
+	@Test
+	public void theEntryIsNotLookedForAgain() throws IOException {
+		disk("Pond/wide.frag", TEXT, "Pond/a.frag", TEXT,
+				"Pond/shader-project.json", "{\"entry\": \"wide.frag\"}",
+				"Glow/wide.frag", TEXT, "Glow/a.frag", TEXT,
+				"Glow/shader-project.json", "{\"entry\": \"gone.frag\"}");
+		run("Pond/wide.frag");
+		disk.asked.clear();
+		assertEquals("*wide.frag", names("Pond/wide.frag").get(0));
+		int reads = disk.asked.getOrDefault("read", 0);
+		int exists = disk.asked.getOrDefault("exists", 0);
+		run("Glow/wide.frag");
+		disk.asked.clear();
+		assertEquals("a.frag", names("Glow/wide.frag").get(0));
+		assertEquals(reads, (int) disk.asked.getOrDefault("read", 0));
+		assertEquals(exists, (int) disk.asked.getOrDefault("exists", 0));
 	}
 
 	// A shader alone in a folder of many keeps the row it had.

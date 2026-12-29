@@ -6,8 +6,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Dialog;
 import android.content.DialogInterface;
+import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -28,15 +31,20 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -201,6 +209,223 @@ public class ChoosingTest extends DrawerOnScreen {
 		assertEquals(14, names().size());
 	}
 
+	// The pencil once dropped a Delete that had not reached the folder.
+	@Test
+	public void whatIsTappedAfterDeleteWaitsForIt() throws IOException {
+		int[] later = {R.id.choosing_rename, R.id.choosing_move,
+				R.id.choosing_copy, R.id.choosing_share};
+		in(later.length);
+		for (int i = 0; i < later.length; ++i) {
+			String name = "s" + i + ".frag";
+			int before = names().size();
+			hold(name);
+			Screens.until("the button",
+					() -> view(later[0]).isEnabled() &&
+							view(R.id.choosing_delete).isEnabled());
+			view(R.id.choosing_delete).performClick();
+			view(later[i]).performClick();
+			work();
+			String path = "Box/" + name;
+			Screens.until("Delete went on after " + i, () -> !there(path) &&
+					!view(R.id.choosing_foot).isShown());
+			work();
+			Dialog dialog = ShadowDialog.getLatestDialog();
+			assertFalse("a dialog after " + i,
+					dialog != null && dialog.isShowing());
+			assertEquals(before - 1, names().size());
+		}
+	}
+
+	// What goes is what was marked at the tap.
+	@Test
+	public void whatIsMarkedAfterDeleteStays() throws IOException {
+		in(3);
+		hold("s0.frag");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		View one = shown("s0.frag");
+		View other = shown("s1.frag");
+		view(R.id.choosing_delete).performClick();
+		other.performClick();
+		one.performClick();
+		work();
+		Screens.until("Delete went on", () -> !there("Box/s0.frag"));
+		work();
+		assertTrue(there("Box/s1.frag"));
+	}
+
+	// The answer to a Delete that was cancelled says nothing of the next.
+	@Test
+	public void theNextDeleteWaitsAsWell() throws IOException {
+		in(3);
+		hold("s0.frag");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		View other = shown("s1.frag");
+		view(R.id.choosing_delete).performClick();
+		view(R.id.choosing_end).performClick();
+		assertTrue(other.performLongClick());
+		view(R.id.choosing_delete).performClick();
+		Object choosing = ReflectionHelpers.getField(ReflectionHelpers
+				.getField(ReflectionHelpers.getField(screen, "screen"),
+						"drawer"), "choosing");
+		ShadowPausedLooper main = (ShadowPausedLooper) Shadows.shadowOf(
+				Looper.getMainLooper());
+		// The pencil after each thing that is answered.
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+		while (ReflectionHelpers.getField(choosing, "project") == null) {
+			assertTrue("dropped", System.nanoTime() < end);
+			main.runOneTask();
+			view(R.id.choosing_rename).performClick();
+		}
+		Screens.until("the second went", () -> !there("Box/s1.frag"));
+		work();
+		assertTrue(there("Box/s0.frag"));
+	}
+
+	// While it looks for who uses the file.
+	private void deleteThatWaits(String name) {
+		hold(name);
+		FolderActions actions = ReflectionHelpers.getField(ReflectionHelpers
+				.getField(ReflectionHelpers.getField(screen, "screen"),
+						"drawer"), "folderActions");
+		ShadowPausedLooper main = (ShadowPausedLooper) Shadows.shadowOf(
+				Looper.getMainLooper());
+		view(R.id.choosing_delete).performClick();
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+		while (!actions.deletionWaits()) {
+			assertTrue("never waits", System.nanoTime() < end);
+			main.runOneTask();
+		}
+	}
+
+	@Test
+	public void onlyTheCrossEndsADeleteThatWaits() throws IOException {
+		in(2);
+		View row = shown("s0.frag");
+		deleteThatWaits("s0.frag");
+		row.performClick();
+		Screens.until("it goes", () -> !there("Box/s0.frag"));
+		work();
+		deleteThatWaits("s1.frag");
+		view(R.id.choosing_end).performClick();
+		work();
+		assertFalse(isChoosing());
+		assertTrue(there("Box/s1.frag"));
+	}
+
+	// Back ends the marking, not a Delete, as a row tapped does not.
+	@Test
+	public void backKeepsADeleteThatIsOnItsWay() throws IOException {
+		in(2);
+		hold("s0.frag");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		view(R.id.choosing_delete).performClick();
+		back();
+		assertFalse(isChoosing());
+		Screens.until("it goes", () -> !there("Box/s0.frag"));
+		work();
+		deleteThatWaits("s1.frag");
+		back();
+		assertFalse(isChoosing());
+		Screens.until("it goes too", () -> !there("Box/s1.frag"));
+	}
+
+	// The folder is still looked at as the screen turns.
+	@Test
+	public void aTurnKeepsADeleteThatIsOnItsWay()
+			throws IOException, InterruptedException {
+		in(2);
+		hold("s0.frag");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		CountDownLatch turned = new CountDownLatch(1);
+		ExecutorService storage = ReflectionHelpers.getStaticField(
+				Projects.class, "QUEUE");
+		storage.execute(() -> {
+			try {
+				turned.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		view(R.id.choosing_delete).performClick();
+		RuntimeEnvironment.setQualifiers("+land");
+		on(controller.recreate());
+		turned.countDown();
+		Screens.until("it goes", () -> !there("Box/s0.frag"));
+	}
+
+	// Holds the storage until what is returned is counted down.
+	private static CountDownLatch slowStorage() {
+		CountDownLatch goesOn = new CountDownLatch(1);
+		ExecutorService storage = ReflectionHelpers.getStaticField(
+				Projects.class, "QUEUE");
+		storage.execute(() -> {
+			try {
+				goesOn.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		return goesOn;
+	}
+
+	private void turn(String to) {
+		RuntimeEnvironment.setQualifiers(to);
+		on(controller.recreate());
+	}
+
+	// Turned twice, and tapped again on the new screen: a folder is asked
+	// about once.
+	@Test
+	public void aDeleteThatTurnedIsAskedAboutOnce() throws IOException {
+		in(2);
+		hold("Reef");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		CountDownLatch goesOn = slowStorage();
+		view(R.id.choosing_delete).performClick();
+		turn("+land");
+		view(R.id.choosing_delete).performClick();
+		turn("+port");
+		view(R.id.choosing_delete).performClick();
+		int before = ShadowDialog.getShownDialogs().size();
+		goesOn.countDown();
+		Screens.until("it asks", () ->
+				ShadowDialog.getShownDialogs().size() > before);
+		work();
+		assertEquals(before + 1, ShadowDialog.getShownDialogs().size());
+		assertTrue(there("Box/Reef"));
+	}
+
+	@Test
+	public void theCrossAfterATurnEndsADelete() throws IOException {
+		in(2);
+		hold("s0.frag");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		CountDownLatch goesOn = slowStorage();
+		view(R.id.choosing_delete).performClick();
+		turn("+land");
+		view(R.id.choosing_end).performClick();
+		goesOn.countDown();
+		work();
+		assertTrue(there("Box/s0.frag"));
+	}
+
+	// While it looks for who uses the file.
+	@Test
+	public void aTurnKeepsADeleteThatWaits() throws IOException {
+		in(2);
+		deleteThatWaits("s0.frag");
+		turn("+land");
+		Screens.until("it goes", () -> !there("Box/s0.frag"));
+		work();
+		assertTrue(there("Box/s1.frag"));
+	}
+
 	@Test
 	public void threeHundredAreChosenAndCopied() throws IOException {
 		in(300);
@@ -272,6 +497,44 @@ public class ChoosingTest extends DrawerOnScreen {
 		assertTrue(there("Box/s0.frag") && there("Box/s1.frag"));
 		assertFalse(there("Target/s0.frag"));
 		assertTrue(isChoosing());
+	}
+
+	// Delete in the sheet of a picture, turned while it looks for who uses
+	// the file.
+	@Test
+	public void aTurnKeepsADeleteBegunInTheSheetOfAPicture()
+			throws IOException {
+		start();
+		file("Box/p.png", TEXT, 1);
+		try (var out = new FileOutputStream(new File(library, "Box/p.png"))) {
+			Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+					.compress(Bitmap.CompressFormat.PNG, 100, out);
+		}
+		file("Box/s0.frag", TEXT, 2);
+		openDrawer();
+		enter("Box");
+		tap("p.png");
+		Screens.until("its sheet", () -> {
+			Dialog sheet = ShadowDialog.getLatestDialog();
+			return sheet != null &&
+					sheet.findViewById(R.id.image_delete) != null;
+		});
+		FolderActions actions = ReflectionHelpers.getField(ReflectionHelpers
+				.getField(ReflectionHelpers.getField(screen, "screen"),
+						"drawer"), "folderActions");
+		ShadowPausedLooper main = (ShadowPausedLooper) Shadows.shadowOf(
+				Looper.getMainLooper());
+		ShadowDialog.getLatestDialog().findViewById(R.id.image_delete)
+				.performClick();
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+		while (!actions.deletionWaits()) {
+			assertTrue("never waits", System.nanoTime() < end);
+			main.runOneTask();
+		}
+		turn("+land");
+		Screens.until("it goes", () -> !there("Box/p.png"));
+		work();
+		assertTrue(there("Box/s0.frag"));
 	}
 
 	private void moveTo(String folder) {

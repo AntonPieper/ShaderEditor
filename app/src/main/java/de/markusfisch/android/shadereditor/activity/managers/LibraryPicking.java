@@ -10,13 +10,18 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Supplier;
 
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Site;
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.fragment.UniformLibraryPageFragment;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
@@ -24,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.LibraryDemo;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -88,7 +94,7 @@ final class LibraryPicking {
 		String[] parts = name.split("/");
 		look(key, file, bundled(parts[1]),
 				activity.getString(R.string.library_official),
-				asked(key, file, parts[1]), parts[2]);
+				asked(key, file, parts[1]), () -> null, parts[2]);
 	}
 
 	// The manifest says value of folder, which is not in lib/: it comes
@@ -138,7 +144,8 @@ final class LibraryPicking {
 		} else if (!name.isEmpty()) {
 			look(key, file, bundled(name),
 					activity.getString(R.string.library_official),
-					asked(key, file, name));
+					asked(key, file, name),
+					() -> LibraryDemo.bundled(activity, name));
 			return;
 		}
 		drawer.chooseLibrary((level, folder) ->
@@ -176,7 +183,7 @@ final class LibraryPicking {
 				Message.show(activity, activity.getString(failure.why() ==
 						Site.Failure.Why.OFFLINE ? R.string.nav_no_connection
 						: CommunityLibraries.why(failure), name,
-						failure.getMessage()));
+						SaidWords.of(activity, failure.said())));
 				sheet.forget();
 			} else if (missing != null) {
 				loaded();
@@ -193,7 +200,8 @@ final class LibraryPicking {
 				look(key, file, library.source(), activity.getString(
 						is.licence().isEmpty() ? R.string.library_by_version
 								: R.string.library_by_licence, is.author(),
-						is.version(), is.licence()), asked);
+						is.version(), is.licence()), asked,
+						() -> LibraryDemo.published(activity, library));
 			}
 		});
 		handler.postDelayed(() -> waits = WaitDialog.show(activity,
@@ -241,7 +249,8 @@ final class LibraryPicking {
 				return new ProjectStore.Done(null);
 			}, done -> look(key, file, new LibraryAdding.Source(files[0],
 					folder, name, null, beside, unsaved),
-					folder != null ? folder.toString() : name, asked));
+					folder != null ? folder.toString() : name, asked,
+					() -> null));
 		});
 	}
 
@@ -249,14 +258,16 @@ final class LibraryPicking {
 	// one's own with nothing to choose or to know is added at once.
 	private void look(@NonNull String key, @NonNull ProjectFile file,
 			@NonNull LibraryAdding.Source source, @NonNull String from,
-			@NonNull Bundle asked) {
-		look(key, file, source, from, asked, null);
+			@NonNull Bundle asked,
+			@NonNull Supplier<LibraryDemo> demo) {
+		look(key, file, source, from, asked, demo, null);
 	}
 
 	// pass: the one chosen already, or null.
 	private void look(@NonNull String key, @NonNull ProjectFile file,
 			@NonNull LibraryAdding.Source source, @NonNull String from,
-			@NonNull Bundle asked, @Nullable String pass) {
+			@NonNull Bundle asked, @NonNull Supplier<LibraryDemo> demo,
+			@Nullable String pass) {
 		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
 		LibraryAdding.Look[] look = {null};
 		holds.projects().change(key, store -> {
@@ -266,7 +277,7 @@ final class LibraryPicking {
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-						e.getMessage());
+						e.said());
 			}
 		}, change -> {
 			if (isPublished(asked.getString(NAME))) {
@@ -284,7 +295,7 @@ final class LibraryPicking {
 			if (activity.isFinishing() || activity.isDestroyed()) {
 				return;
 			}
-			LibraryAdding.Look found = look[0];
+			LibraryAdding.Look found = worded(source, look[0]);
 			// No sheet over another file than the one it is about.
 			if (!shows(file)) {
 				fail(source.name(), SaidWords.of(activity, Said.of(
@@ -304,12 +315,31 @@ final class LibraryPicking {
 				add(key, file, source, List.of(found.entry()), null);
 				return;
 			}
-			sheet.show(LibrarySheet.show(activity, source.name(), from,
-					file.getPath().getFileName(), found,
+			Document document = file.getProject().document(file.getPath());
+			BottomSheetDialog dialog = LibrarySheet.show(activity,
+					source.name(), from, file.getPath().getFileName(), found,
+					document == null ? Set.of() : AddingLibrary.included(
+							document, file.getPath(), found),
+					document != null && AddingLibrary.typed(document) != null,
 					chosen -> add(key, file, source, chosen, found.home()),
-					() -> drawer.remove(key, file.getProject(), found.there())),
-					asked);
+					() -> drawer.remove(key, file.getProject(), found.there()));
+			LibraryDemo runs = demo.get();
+			if (runs != null) {
+				LibrarySheet.demo(dialog, runs);
+			}
+			sheet.show(dialog, asked);
 		});
+	}
+
+	// One the app brings begins with the line its list says.
+	@NonNull
+	private LibraryAdding.Look worded(@NonNull LibraryAdding.Source source,
+			@NonNull LibraryAdding.Look look) {
+		return source.value() == null ||
+				!LibraryAdding.isBundled(source.value())
+				? look
+				: look.saying(UniformLibraryPageFragment.said(activity,
+						source.name(), look.comment(), Locale.getDefault()));
 	}
 
 	// What is asked of a sheet about file, kept over a turn.

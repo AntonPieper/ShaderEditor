@@ -14,9 +14,10 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.FileLine;
-import de.markusfisch.android.shadereditor.navigation.PathName;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -167,7 +168,7 @@ public final class ProjectFile implements OpenItem {
 	/** What a file of its project is called, as the drawer calls it. */
 	@NonNull
 	String called(@NonNull ProjectPath file) {
-		return PathName.called(file.toString(),
+		return Kept.of(project.id()).called(file.toString(),
 				library.is() ? null : project.name());
 	}
 
@@ -179,7 +180,7 @@ public final class ProjectFile implements OpenItem {
 			return there.get(0);
 		}
 		ProjectPath running = running();
-		return FileLine.of(folder, path.toString(),
+		return FileLine.of(folder, HalfUpdate.place(path).toString(),
 				running != null ? running.toString() : null,
 				library.is());
 	}
@@ -264,14 +265,16 @@ public final class ProjectFile implements OpenItem {
 	}
 
 	// As the user saw it in outside. Nothing happens when storage was seen
-	// to change again since.
+	// to change again since. done runs once it is, of a merge in any case.
 	public void resolve(@NonNull Outside outside,
 			@NonNull OpenProject.Choice choice, @Nullable Runnable done) {
 		Callback<Said> told = problem -> {
 			if (problem != null) {
 				listener.onFailed(context.getString(R.string.file_problem,
 						path.toString(), SaidWords.of(context, problem)));
-				return;
+				if (choice != OpenProject.Choice.MERGE) {
+					return;
+				}
 			}
 			if (choice == OpenProject.Choice.KEEP) {
 				// Kept is written: nothing else asks for it.
@@ -305,6 +308,11 @@ public final class ProjectFile implements OpenItem {
 	@Override
 	public boolean can(@NonNull Action action) {
 		boolean readOnly = isReadOnly();
+		if (HalfUpdate.copyOf(path) != null) {
+			// It is no file until its library is updated.
+			return action == Action.SAVE ||
+					action == Action.WALLPAPER && project.running() != null;
+		}
 		return action == Action.SHARE ||
 				action == Action.SAVE && !readOnly ||
 				action == Action.SAVE_COPY && (readOnly || atRisk()) ||

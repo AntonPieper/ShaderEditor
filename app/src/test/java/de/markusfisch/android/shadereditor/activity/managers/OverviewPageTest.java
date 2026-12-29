@@ -208,6 +208,30 @@ public class OverviewPageTest {
 		assertFalse(path.isLayoutRequested());
 	}
 
+	// Another file, as after "Save a copy", takes the list up a level while
+	// the sheet is closed: it goes to the folder it left, which only peeks
+	// out there. Scrolled for it the page took the bar away.
+	@Test
+	public void theClosedPageStaysAtTheShaderAsItsListGoesUp()
+			throws IOException {
+		File inner = new File(library, "Nest/inner");
+		assertTrue(inner.isDirectory() || inner.mkdirs());
+		shader(new File(inner, "deep.frag"));
+		start(3);
+		FolderBrowser browser = ReflectionHelpers.<NavigationDrawer>getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "drawer")
+				.browser();
+		browser.go(Level.folder(new Projects(RuntimeEnvironment
+				.getApplication()).libraryKey(), "Nest/inner"));
+		settle();
+		browser.goUp();
+		settle();
+		assertEquals("inner", browser.rows().get(0).name());
+		assertClosed();
+		assertEquals(0, page().scrolled());
+		assertTrue(view(R.id.shader_bar).isShown());
+	}
+
 	// Scrolled away the first row is in no window, and the page measures
 	// it: it hears every change there, not only the first.
 	@Test
@@ -2383,6 +2407,24 @@ public class OverviewPageTest {
 		assertTrue(at(R.id.sheet_close)[0] >= dp(28));
 	}
 
+	// The menu scrolls beside the shader no further up than the button of
+	// the folder reaches.
+	@Test
+	@Config(qualifiers = BESIDE)
+	public void besideTheShaderTheMenuStaysUnderTheFolder()
+			throws IOException {
+		start(60);
+		insets(28, 24, 48, 0);
+		openShader();
+		view(R.id.sheet_more).performClick();
+		settle();
+		ViewGroup scroll = (ViewGroup) view(R.id.sheet_scroll);
+		assertTrue(scroll.getClipToPadding());
+		int top = at(R.id.sheet_scroll)[1] + scroll.getPaddingTop();
+		assertTrue(top + " under " + bottom(R.id.sheet_folder),
+				top >= bottom(R.id.sheet_folder));
+	}
+
 	@Test
 	public void theWindowSaysWhereThePageStands() throws IOException {
 		start(60);
@@ -2701,8 +2743,10 @@ public class OverviewPageTest {
 		across = 500;
 		swipe(dp(300), dp(60), 12, true);
 		assertAtList("pulled");
-		// That can go on into the list, and then ends where it begins.
-		listTop();
+		// That can go on into the list, and then ends where it begins: a
+		// tap on Shaders would close it here.
+		frame().openShaders();
+		settle();
 		swipe(dp(150), dp(340), 6, true);
 		assertAtShader();
 		swipe(dp(150), dp(340), 6, true);
@@ -3078,7 +3122,7 @@ public class OverviewPageTest {
 		content.dispatchApplyWindowInsets(made);
 	}
 
-	private static WindowInsets bars(int left, int top, int right,
+	static WindowInsets bars(int left, int top, int right,
 			int bottom, int keyboard) {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
 			var bars = new android.graphics.Rect(left, top, right, bottom);

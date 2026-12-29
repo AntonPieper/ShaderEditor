@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -1258,6 +1259,77 @@ public class RenderedDocsTest {
 		return node(id).getText().toString();
 	}
 
+	@Test
+	public void theRowsButtonIsOneAScreenReaderTouches() {
+		for (String text : new String[]{PART, "float a = 1.;\n".repeat(8)}) {
+			show(text);
+			AccessibilityManager manager = activity.getSystemService(
+					AccessibilityManager.class);
+			Shadows.shadowOf(manager).setEnabled(true);
+			Shadows.shadowOf(manager).setTouchExplorationEnabled(true);
+			boolean[] closed = {false};
+			int line = document.text().lineCount() - 3;
+			view.setSaid(line, List.of("a = 1"), "Close",
+					() -> closed[0] = true);
+			frame();
+			Rect button = view.saidButton();
+			assertNotNull(button);
+			float x = button.exactCenterX() - view.getScrollX();
+			float y = button.exactCenterY() - view.getScrollY();
+			CodeAccessibility code = ReflectionHelpers.getField(view,
+					"accessibility");
+			assertTrue(code.hovers(hover(MotionEvent.ACTION_HOVER_ENTER,
+					x, y)));
+
+			int id = 1 << 30;
+			AccessibilityNodeInfo node = node(id);
+			assertEquals("Close", node.getText().toString());
+			assertEquals("android.widget.Button",
+					node.getClassName().toString());
+			assertTrue(view.getAccessibilityNodeProvider().performAction(id,
+					AccessibilityNodeInfo.ACTION_CLICK, null));
+			assertTrue(closed[0]);
+		}
+	}
+
+	// The frame is drawn where Android last read the focused node, also
+	// while the box's values change. Android 6 takes the focus away here at
+	// the next layout, as its window is not visible in this test.
+	@Test
+	@Config(sdk = 35)
+	public void theRowsButtonKeepsItsFrameWhileWhatIsSaidChanges() {
+		explore();
+		show(PART);
+		// Under the first line of code, in view however long it grows.
+		int line = 7;
+		view.setSaid(line, List.of("a = 1"), "Close", () -> {
+		});
+		frame();
+		settle();
+		view.getAccessibilityNodeProvider().performAction(1 << 30, FOCUS,
+				null);
+		assertFrame();
+		for (List<String> lines : List.of(List.of("a = 2"),
+				List.of("a = 3", "of 3", "at 1, 1"), List.of("a = 4"))) {
+			view.setSaid(line, lines, "Close", () -> {
+			});
+			frame();
+			settle();
+			assertFrame();
+		}
+	}
+
+	private void assertFrame() {
+		Rect drawn = new Rect();
+		assertTrue("no frame", ReflectionHelpers.callInstanceMethod(
+				view.getRootView().getParent(),
+				"getAccessibilityFocusedRect",
+				ReflectionHelpers.ClassParameter.from(Rect.class, drawn)));
+		Rect button = new Rect();
+		node(1 << 30).getBoundsInScreen(button);
+		assertEquals(button, drawn);
+	}
+
 	// Swipes on from id until nothing is left, and returns all it heard.
 	private List<String> swipe(int id, int step) {
 		List<String> heard = new ArrayList<>();
@@ -1410,7 +1482,11 @@ public class RenderedDocsTest {
 	}
 
 	private static MotionEvent hover(int action) {
-		return MotionEvent.obtain(0, 0, action, 100, 790, 0);
+		return hover(action, 100, 790);
+	}
+
+	private static MotionEvent hover(int action, float x, float y) {
+		return MotionEvent.obtain(0, 0, action, x, y, 0);
 	}
 
 	@Test

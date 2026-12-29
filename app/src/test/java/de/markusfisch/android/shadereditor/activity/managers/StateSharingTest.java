@@ -12,10 +12,13 @@ import android.widget.TextView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
+import androidx.preference.PreferenceManager;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
@@ -28,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -72,6 +76,16 @@ public class StateSharingTest {
 		assertEquals(1, kept().running(open()));
 		assertEquals(Map.of(NAME, KeptStore.Value.of(new byte[]{2})),
 				kept().values(open(), 1));
+	}
+
+	@Test
+	public void theOneThatRanHasItsPictureOfThen() throws Exception {
+		File zip = shared();
+		keep(new byte[]{2});
+		world.view.thumbnail = png(8);
+		takeIn(zip);
+		assertEquals(2, kept().running(open()));
+		assertArrayEquals(png(8), kept().picture(open(), 1));
 	}
 
 	@Test
@@ -144,7 +158,7 @@ public class StateSharingTest {
 		zip[at + list.length() - 1] = 'x';
 		File file = File.createTempFile("state", ".zip");
 		Files.write(file.toPath(), zip);
-		takeIn(file);
+		send(file);
 		ZipOpening opening = StateWorld.field(StateWorld.field(
 				world.library(), "drawer"), "zips");
 		until(opening::isChoosing);
@@ -229,11 +243,25 @@ public class StateSharingTest {
 	}
 
 	private void takeIn(File zip) {
+		String before = takenIn();
+		send(zip);
+		// The ZIP is read on threads no round waits for: the app notes it
+		// once its state is in.
+		world.until(() -> !Objects.equals(takenIn(), before));
+		settle();
+	}
+
+	private static String takenIn() {
+		return PreferenceManager.getDefaultSharedPreferences(
+				RuntimeEnvironment.getApplication())
+				.getString("unpacked_zip", null);
+	}
+
+	private void send(File zip) {
 		Intent intent = new Intent(Intent.ACTION_SEND)
 				.setType("application/zip")
 				.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(zip));
 		world.library().onNewIntent(intent);
-		settle();
 	}
 
 	private KeptStore kept() {

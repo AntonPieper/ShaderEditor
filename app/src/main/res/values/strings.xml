@@ -172,6 +172,8 @@
 	<string name="power_connected">1 when power cable is connected, 0 otherwise</string>
 	<string name="wallpaper_offset">Wallpaper offset from 0.0 to 1.0</string>
 	<string name="previous_frame">This shader\'s last frame, for feedback</string>
+	<string name="camera_back_count">New pictures of the back camera since the last draw, -1 without it</string>
+	<string name="camera_front_count">New pictures of the front camera since the last draw, -1 without it</string>
 	<string name="camera_back">Back camera</string>
 	<string name="camera_front">Front camera</string>
 	<string name="camera_addent">Addent to camera texture coordinate, see also cameraOrientation</string>
@@ -179,10 +181,12 @@
 	<string name="date_time">Year, month, day and time in seconds</string>
 	<string name="daytime">Hour, minute and seconds</string>
 	<string name="start_random">Random value from 0.0 to 1.0, initialized at load</string>
-	<string name="can_save">Whether this screen saves and opens states: 1 or 0</string>
 	<string name="screen_in_pixels">Size of the whole picture in pixels, also in a smaller pass</string>
 	<string name="screen_turn">How the screen is turned: 0 to 3 quarter turns</string>
 	<string name="is_wallpaper">Whether the shader runs as a live wallpaper: 1 or 0</string>
+	<string name="utc_offset">Seconds local time is ahead of UTC, summer time included</string>
+	<string name="lock_screen">1 while the lock screen shows, else 0</string>
+	<string name="covered">Pixels of the picture that something lies over: left, bottom, right, top</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>
 	<string name="sound_sample">In a sound the first sample of the block drawn, in a picture the one heard now</string>
@@ -623,6 +627,7 @@
 	<string name="file_read_only_add">%s is read-only. Save a copy to add this.</string>
 	<string name="copy_not_saved">The copy was not saved: %s</string>
 	<string name="copy_saved">Copy saved</string>
+	<string name="copy_name">%s copy</string>
 	<string name="copy_kept">These files were in your library already and are kept as they are. The copy uses them, not the example\'s own:%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>
 	<string name="shadertoy_not_imported">Not imported from ShaderToy: %s</string>
@@ -680,7 +685,8 @@
 	<string name="docs_microphone_kind">Source of an input</string>
 	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
 	<string name="docs_playback">The newest 2048 samples of what the phone plays, from all apps, as one row, the newest at the right, from -1 to 1, in red and green alike. Android asks for the microphone permission; the microphone is not used and nothing is recorded.</string>
-	<string name="docs_touches">The touches since this file was drawn last, the newest last: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. A sensor\'s Android type, such as android.sensor.gyroscope, gives x, y, z instead. A count of -1 means the device has none.</string>
+	<string name="docs_touches">The touches since this file was drawn last, the oldest first: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. The row after the last has w = -1. rawTouchesCount says how many rows there are.</string>
+	<string name="docs_list">Every reading of the sensor since this file was drawn last, the oldest first: x, y, z and in w the seconds since the row before. The row after the last has w = -1. The count, its name with Count, is -1 where the device has no such sensor.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>
 	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
 	<string name="docs_previous_kind">Which picture an input reads</string>
@@ -760,6 +766,8 @@
 	<string name="passes_step">Step one frame</string>
 	<string name="passes_restart">Restart</string>
 	<string name="restarted">Started again</string>
+	<string name="restart_held">Not started again: the picture cannot be read and would be lost</string>
+	<string name="restart_anyway">Restart anyway</string>
 	<string name="passes_chip">Passes, %1$s, quality %2$s</string>
 	<string name="passes_chip_quality">Passes, quality %1$s</string>
 	<string name="a11y_quality">Quality %1$s</string>
@@ -912,11 +920,16 @@
 	<string name="sound_turn_off">Turn sound off</string>
 	<string name="state_on">On</string>
 	<string name="state_off">Off</string>
+	<string name="sound_on">Sound on</string>
+	<string name="sound_off">Sound off</string>
+	<string name="sound_no_volume">Volume 0</string>
+	<string name="sound_offer_hide">Hide</string>
 	<string name="sound_off_app">Sound off: another app is playing</string>
 	<string name="sound_off_headphones">Sound off: headphones unplugged</string>
 	<string name="sound_off_failed">Sound off: the phone cannot play it now</string>
 	<string name="sound_volume_zero">Media volume is 0</string>
 	<string name="turn_on">Turn on</string>
+	<string name="turn_off">Turn off</string>
 	<string name="tuning_building">Building</string>
 	<string name="fix_add_uniform_name">Add uniform %1$s</string>
 	<string name="fix_add_uniform_short">Add uniform</string>
@@ -937,6 +950,9 @@
 	<string name="conflict_gone">%s was deleted</string>
 	<string name="conflict_unreadable">ShaderEditor cannot read %s anymore</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor cannot read %s anymore; its unsaved text is kept here</string>
+	<string name="conflict_not_saved">Not saved: %s</string>
+	<string name="conflict_merge">Merge</string>
+	<string name="conflict_merging">%s is being merged…</string>
 	<string name="conflict_reload">Reload from file</string>
 	<string name="a11y_reloaded">Reloaded %1$s</string>
 	<string name="conflict_keep">Keep my edits</string>
@@ -1112,7 +1128,7 @@
 	<string name="libraries">Libraries</string>
 	<string name="library_added">Added %1$s</string>
 	<string name="library_cannot_add">Cannot add %1$s: %2$s</string>
-	<string name="library_not_undone">%1$s stays in the shader: %2$s was changed since</string>
+	<string name="library_not_undone">%1$s stays in the shader: %2$s</string>
 	<string name="to_library">To library…</string>
 	<string name="to_library_title">To library</string>
 	<string name="to_library_name">Name of the library</string>
@@ -1132,12 +1148,15 @@
 	<string name="library_needed">Added with it, because %1$s needs it</string>
 	<string name="library_add_mine">Add a library of mine</string>
 	<string name="library_was_there">%1$s was there already and stayed as it is</string>
+	<string name="library_there_used">%1$s was there already; %2$s uses it now</string>
 	<string name="library_moves">%1$s moves into a folder of its own</string>
 	<string name="library_until_now">until now %1$s</string>
 	<string name="library_move_add">Move and add</string>
 	<string name="library_added_moved">Added %1$s. %2$s is now main.frag in the folder %3$s</string>
 	<string name="library_already">Already in this shader, in %1$s</string>
 	<string name="library_remove">Remove</string>
+	<string name="library_include">Include</string>
+	<string name="library_file_included">already included</string>
 	<string name="library_included">Included by %1$s</string>
 	<string name="library_stays">The small shader to try it. Stays here</string>
 	<string name="library_copied_from">Copied from my library %1$s</string>
@@ -1161,20 +1180,27 @@
 	<string name="library_file_changes">changes</string>
 	<string name="library_file_new">new</string>
 	<string name="library_file_goes">goes</string>
+	<string name="library_file_kept">stays, with your changes</string>
+	<string name="library_file_merged">changes, your changes stay in</string>
 	<string name="library_file_yours">you changed it, your changes go</string>
+	<string name="library_file_cut">cut off, then changed by you: its end may be missing</string>
 	<string name="library_keep">Keep the old files too</string>
 	<string name="library_keep_in">in %1$s</string>
+	<string name="library_old_name">%s old</string>
 	<string name="library_where">Where is %1$s now?</string>
 	<string name="library_moved_away">It was copied from %1$s. That folder is not there any more.\n\nThe copy of %2$s stays and works.</string>
 	<string name="library_choose_folder">Choose folder</string>
 	<string name="library_cannot_compare">Cannot compare %1$s: %2$s</string>
 	<string name="library_not_updated">%1$s stays as it was: %2$s</string>
 	<string name="library_updated">Updated %1$s</string>
-	<string name="library_not_put_back">Not undone, changed since: %1$s</string>
+	<string name="library_not_put_back">Not undone: %1$s</string>
 	<string name="library_cut_off">An update or its undo was cut off halfway, so some files are old and some new.</string>
 	<string name="library_call_twice">You have %1$s too, and it is new in %2$s</string>
 	<string name="library_comparing">Comparing %1$s…</string>
 	<string name="library_half">%1$s was changed in part: %2$s</string>
+	<string name="library_demo">What %1$s does</string>
+	<string name="library_demo_live">Running</string>
+	<string name="library_demo_touch">Running · touch it</string>
 	<string name="library_community">Community · online</string>
 	<string name="library_community_look">Look in Community</string>
 	<string name="library_community_none">There are no libraries in Community yet</string>
@@ -1182,14 +1208,35 @@
 	<string name="library_by_version">by %1$s · version %2$d</string>
 	<string name="library_by_licence">by %1$s · version %2$d · %3$s licence</string>
 	<string name="library_versions">by %1$s · version %2$d → version %3$d</string>
+	<string name="library_base_unknown">What you changed since version %1$d cannot be told: it is not carried over</string>
+	<string name="library_news_drag">drag now brings its own pass: the include and dragged() are enough. Your own input line still works. A pass of your own includes drag/read.glsl.</string>
 	<string name="library_look_update">Look for an update</string>
 	<string name="library_update">Update %1$s</string>
+	<string name="library_update_now">Update</string>
+	<string name="library_to_update">On to the update</string>
+	<string name="library_go_on">Continue update</string>
+	<string name="library_abort">Abort update</string>
+	<string name="library_abort_ask">Abort update?</string>
+	<string name="library_abort_what">%1$s stays version %2$d. What you decided is lost.</string>
+	<string name="library_abort_lost">What you decided is lost.</string>
+	<string name="library_abort_not">Leave it</string>
+	<string name="library_waits">An update of it waits</string>
+	<string name="library_keep_deciding">Keep deciding</string>
+	<string name="library_decided_goes">you changed it since, what you decided goes</string>
+	<string name="library_delete_update">The update you began goes too, with what you decided.</string>
+	<string name="library_both_changed">Changed by you and by version %1$d</string>
+	<string name="library_version">Version %1$d</string>
+	<string name="library_changed_by_you">changed by you</string>
+	<string name="library_not_in_version">not in version %1$d</string>
+	<string name="library_looks">Your shader may look different afterwards.</string>
 	<string name="library_up_to_date">%1$s is up to date</string>
 	<string name="library_is_version">%1$s is version %2$d now</string>
 	<string name="library_older">%1$s stays in version %2$d. There is a version %3$d</string>
 	<string name="library_offline">%1$s stays as it is: Community cannot be reached. Try again with a connection</string>
 	<string name="library_gone">%1$s is not in Community any more. A copy in your shader stays and works</string>
 	<string name="library_renamed">%1$s is called %2$s in Community now. Nothing was changed. To use the new one, add %2$s</string>
+	<string name="library_half_gone">%1$s was updated only in part and is not in Community any more. Put your old files back into lib/%1$s, or remove it</string>
+	<string name="library_half_renamed">%1$s was updated only in part and is called %2$s in Community now. Save what you changed in lib/%1$s, delete it, add %2$s and change the include lines</string>
 	<string name="library_newer_app">%1$s needs a newer version of this app</string>
 	<string name="library_damaged">%1$s arrived damaged. Nothing was changed, try again</string>
 	<string name="nav_update">Update</string>
@@ -1243,6 +1290,7 @@
 	<string name="states_title">Saved states</string>
 	<string name="states_title_size">%1$s · %2$s</string>
 	<string name="states_new">New</string>
+	<string name="just_now">Just now</string>
 	<string name="states_duplicate">Duplicate</string>
 	<string name="states_running">running</string>
 	<string name="states_failed">The states cannot be changed now. The phone may be full.</string>
@@ -1253,40 +1301,6 @@
 	<string name="states_not_taken">State not taken in: %1$s</string>
 	<string name="said_state_damaged">the state in it is damaged</string>
 	<string name="said_no_state_to_send">the shader does not run, or this state has no picture that fits it</string>
-	<string name="state_save">Save state</string>
-	<string name="state_open">Open state…</string>
-	<string name="state_saved">%s saved</string>
-	<string name="state_in_example">Examples cannot be changed</string>
-	<string name="state_no_place">Nothing can be saved beside %s</string>
-	<string name="state_phone_full">Not saved: the phone is full</string>
-	<string name="state_not_saved">Not saved: %s</string>
-	<string name="state_not_running">Not saved: %s is not running</string>
-	<string name="state_before">Before</string>
-	<string name="state_unsaved">Not saved · %s</string>
-	<string name="state_opened">%s opened</string>
-	<string name="state_saved_from">%1$s, saved from %2$s</string>
-	<string name="state_nothing_saved">No saved states yet</string>
-	<string name="state_not_from_title">Not from this shader</string>
-	<string name="state_not_from">“%1$s” was saved from %2$s and cannot run here.</string>
-	<string name="state_no_fit_title">%s does not fit</string>
-	<string name="state_unreadable_title">Cannot read %s</string>
-	<string name="state_newer_title">Saved by a newer version</string>
-	<string name="state_not_opened_title">Cannot open %s</string>
-	<string name="state_not_kept">What runs could not be kept, so nothing was opened.</string>
-	<string name="state_not_kept_full">What runs could not be kept, as the phone is full. Nothing was opened.</string>
-	<string name="state_not_read">The file could not be read. It may have been moved or deleted.</string>
-	<string name="state_none">This file holds no saved state of a shader.</string>
-	<string name="state_damaged">This state is damaged or was cut short. It cannot be opened.</string>
-	<string name="state_newer">This state was saved by a newer Shader Editor. Update the app to open it.</string>
-	<string name="state_too_large">This state is too large for the memory of this device.</string>
-	<string name="state_device">This device cannot copy the textures this shader remembers.</string>
-	<string name="state_other_shader">This state is from another shader, or from another version of this one: they differ in %1$s.</string>
-	<string name="state_other_target">This state does not fit: %1$s was %2$s when it was saved and is %3$s now.</string>
-	<string name="state_saved_upright">%s was saved upright. Turn the phone upright to open it.</string>
-	<string name="state_saved_sideways">%s was saved sideways. Turn the phone sideways to open it.</string>
-	<string name="state_overtaken">Something else was opened before this state.</string>
-	<string name="state_no_shader">This shader does not run, so the state cannot be opened.</string>
-	<string name="state_started_anew">This device could not restore the state. The shader started anew.</string>
 	<!-- SaidWords: what the app finds in a shader or cannot give it -->
 	<string name="said_unset_type">%1$s is not set because its type does not fit; the builtin is %2$s</string>
 	<string name="said_reads_zero">Nothing provides %1$s, so it reads zero</string>
@@ -1312,7 +1326,7 @@
 	<string name="said_playback_not_here">%1$s reads silence: what the device plays cannot be read here</string>
 	<string name="said_keep_size">What is kept has to have the same size on every screen: give its pass size=WIDTHxHEIGHT</string>
 	<string name="said_keep_large">This pass would keep %1$s MB, and one keeps at most %2$s; make it smaller</string>
-	<string name="said_keep_no_history">keep=yes has no effect because nothing reads the previous frame of %1$s; read it with frame=previous or remove keep=yes</string>
+	<string name="said_keep_no_history">keep= has no effect because nothing reads the previous frame of %1$s; read it with frame=previous or remove keep=</string>
 	<string name="said_keep_damaged">Some of what this shader kept is damaged, so that starts anew</string>
 	<string name="said_keep_not_read">What this shader kept cannot be read now, so it starts anew and keeps nothing this time</string>
 	<string name="said_keep_not_written">What this shader keeps cannot be written, as the phone may be full; it is lost once the app ends</string>
@@ -1336,8 +1350,6 @@
 	<string name="said_text_has_no">A text has no %1$s=; remove it, or write as=glsl if %2$s is a shader</string>
 	<string name="said_text_needs_300">%1$s is read as text, which needs #version 300 es</string>
 	<string name="said_text_past_device">%1$s has %2$s lines, the longest of %3$s characters: this device reads a text of at most %4$s by %4$s and %5$s places</string>
-	<string name="said_ask_no_pass">%1$s is not a shader that can be read, so a tap here saves and opens nothing</string>
-	<string name="said_ask_size">%1$s must draw one pixel in every frame, so a tap here saves and opens nothing; write only #pragma se pass size=1x1 in it</string>
 	<string name="said_no_listing">this storage cannot list folders</string>
 	<string name="said_read_only_storage">this storage is read-only</string>
 	<string name="said_read_only_folder">this folder is read-only</string>
@@ -1403,6 +1415,8 @@
 	<string name="said_not_read_says">Could not read %1$s: %2$s</string>
 	<string name="said_cannot_be_read">it cannot be read</string>
 	<string name="said_changed_again">the file changed again</string>
+	<string name="said_conflicts_open">it has conflicts that are not decided</string>
+	<string name="said_cannot_merge">the two texts cannot be merged here</string>
 	<string name="said_not_kept_first">its unsaved text cannot be kept first</string>
 	<string name="said_not_recovered">the unsaved text of %1$s cannot be recovered: %2$s</string>
 	<string name="said_too_large_for_device">it is too large for this device</string>
@@ -1436,6 +1450,30 @@
 	<string name="said_not_open_folder">the folder is not open</string>
 	<string name="said_no_files_to_send">the folder holds no files to send</string>
 	<string name="said_was_closed">%1$s was closed</string>
+	<string name="said_too_many_files">it would hold more than %1$s files; move files of your own out of lib/%2$s</string>
+	<string name="said_not_named">%1$s is not one of the libraries of this project any more</string>
+	<string name="said_changed_since">%1$s was changed since; compare again</string>
+	<string name="said_changed_elsewhere">%1$s was changed elsewhere too; open it and choose which stays</string>
+	<string name="said_move_by_hand">this storage cannot move files: put the shader into a folder of its own as %1$s</string>
+	<string name="said_add_to_shader">add %1$s to the shader that uses this file</string>
+	<string name="said_library_own_file">%1$s is that library\'s own file; add it to another shader</string>
+	<string name="said_copy_lacks">%1$s is not there; lib/%2$s stayed as it is; rename lib/%2$s, then add the library again</string>
+	<string name="said_include_cannot_say">an include cannot say \"%1$s\"; rename it</string>
+	<string name="said_needs_added">%1$s needs %2$s. Open %1$s, add %2$s to it, then add %1$s</string>
+	<string name="said_needs_first">%1$s needs %2$s. Open %3$s and add %2$s to it first</string>
+	<string name="said_line_wrong">%1$s line %2$s: %3$s; correct that line</string>
+	<string name="said_save_first">%1$s has unsaved changes; save it first</string>
+	<string name="said_outside_library">%1$s line %2$s names a file that is not part of the library; change that line</string>
+	<string name="said_other_source">lib/%1$s is %2$s, so %3$s was not added; rename lib/%1$s first</string>
+	<string name="said_other_source_own">lib/%1$s is %2$s, so your %3$s was not added; rename lib/%1$s first</string>
+	<string name="said_library_kept">lib/%1$s was there already and stayed as it is; rename it to add this one</string>
+	<string name="said_no_glsl">%1$s holds no .glsl file; put one into it</string>
+	<string name="said_not_copied">%1$s cannot be copied under this name; rename it</string>
+	<string name="said_holds_too_many">%1$s holds more than %2$s files; move some out of it</string>
+	<string name="said_not_beside">the chosen folder is not beside the project; choose one beside it</string>
+	<string name="said_changed_after">%1$s was changed since</string>
+	<string name="said_later_update">a later update of %1$s waits</string>
+	<string name="said_update_damaged">the update that waits is damaged</string>
 	<string name="said_named" translatable="false">%1$s: %2$s</string>
 	<string name="said_also" translatable="false">%1$s; %2$s</string>
 	<string name="said_too_large">it is too large</string>
@@ -1487,6 +1525,70 @@
 	<string name="said_not_a_zip">it is not a zip file, or it is empty</string>
 	<string name="said_cut_off">it is cut off or damaged: its end does not list the %1$s entries that were read</string>
 	<string name="said_holds_no_files">it holds no files</string>
+	<string name="said_holds_more_files">it holds more than %1$s files</string>
+	<string name="said_holds_more_bytes">it holds more than %1$s</string>
+	<string name="said_name_twice">%1$s is in it twice</string>
+	<string name="said_name_file_and_folder">%1$s is a file and a folder</string>
+	<string name="said_name_path_too_long">%1$s is longer than a path may be</string>
+	<string name="said_name_outside">%1$s is not a name inside a library</string>
+	<string name="said_name_bad_character">%1$s has a character no folder holds in a name</string>
+	<string name="said_name_too_long">%1$s is longer than a name may be</string>
+	<string name="said_names_by_case">%1$s and %2$s differ only by case, which a phone cannot keep apart</string>
+	<string name="said_folder_names_too_long">the names of its folders are too long</string>
+	<string name="said_made_newer">it was made by a newer version of ShaderEditor (format %1$s)</string>
+	<string name="said_library_empty">the library holds no files</string>
+	<string name="said_no_room_for_more">%1$s, and this phone has no room for more</string>
+	<string name="said_old_lines_apart">its lines cannot be told apart after conversion</string>
+	<string name="said_old_rewritten">line %1$s has the character %2$s in text the conversion rewrites</string>
+	<string name="said_old_outside">line %1$s has the character %2$s and is not part of the converted shader</string>
+	<string name="said_old_comment">line %1$s has the character %2$s in a comment the conversion takes away</string>
+	<string name="said_old_backslash">line %1$s ends a comment in a backslash and the character %2$s, which the old renderer dropped, so that the comment went on in the next line</string>
+	<string name="said_old_in_code">line %1$s has the character %2$s inside code, where the old renderer dropped it and a file reads a space</string>
+	<string name="said_texture_changed">The library texture \"%1$s\" changed from %2$sx%3$s to %4$sx%5$s pixels after the shader was opened; open the shader again</string>
+	<string name="said_texture_empty">The library texture \"%1$s\" has no pixels</string>
+	<string name="said_texture_too_big">The library texture \"%1$s\" needs %2$s decoded pixels, more than the limit of %3$s pixels per image; use a smaller texture</string>
+	<string name="said_texture_unreadable">The library texture \"%1$s\" is gone from the library or could not be decoded; import it again</string>
+	<string name="said_texture_removed">The library texture \"%1$s\" was removed from the library after the shader was opened; open the shader again</string>
+	<string name="said_texture_not_cubemap">The library texture \"%1$s\" cannot be cut into the six faces of a cubemap; import it again as a cubemap</string>
+	<string name="said_texture_not_encoded">The library texture \"%1$s\" could not be encoded as PNG</string>
+	<string name="said_texture_no_memory">The library texture \"%1$s\" does not fit into memory; close other apps or use a smaller texture</string>
+	<string name="said_texture_database">The library texture \"%1$s\" could not be read from the database; try again</string>
+	<string name="said_needs_unknown">it needs %1$s, which is not in Community</string>
+	<string name="said_needs_two">it needs %1$s and %2$s, and lib/ has room for one %3$s</string>
+	<string name="said_needs_many">it needs more than %1$s other libraries</string>
+	<string name="said_needs_unreadable">its manifest cannot be read</string>
+	<string name="said_zip_not_folder">the ZIP has no folder %1$s</string>
+	<string name="said_zip_too_large">the ZIP is too large</string>
+	<string name="said_file_too_large">the file is too large</string>
+	<string name="said_toy_broken">the JSON is cut off or broken in line %1$s</string>
+	<string name="said_toy_too_large">the JSON is too large to read</string>
+	<string name="said_toy_not_a_shader">it is not a shader of ShaderToy</string>
+	<string name="said_toy_error">ShaderToy answered with an error: %1$s</string>
+	<string name="said_toy_no_passes">it has no passes</string>
+	<string name="said_toy_no_code">%1$s (pass %2$s) has no code</string>
+	<string name="said_toy_two_images">it has two Image passes</string>
+	<string name="said_toy_too_many_buffers">it has more buffers than there are letters</string>
+	<string name="said_toy_same_buffer">two passes write Buffer %1$s</string>
+	<string name="said_toy_no_image">it has no Image pass</string>
+	<string name="said_toy_several">The text holds %1$s shaders; the first was imported.</string>
+	<string name="said_toy_no_channel">An input of %1$s names no channel from 0 to 3 and was left out.</string>
+	<string name="said_toy_cubemap_tab">The %1$s tab draws a cubemap, which the app cannot do. Its code is kept in %2$s and is not run.</string>
+	<string name="said_toy_volume_tab">The %1$s tab draws a volume texture, which the app cannot do. Its code is kept in %2$s and is not run.</string>
+	<string name="said_toy_sound_tab">The %1$s tab makes sound, which the app does not do. Its code is kept in %2$s and is not run.</string>
+	<string name="said_toy_other_tab">The tab %1$s is of a kind the import does not know. Its code is kept in %2$s and is not run.</string>
+	<string name="said_toy_own_main">%1$s defines main itself, so it was kept as it is, without ShaderToy\'s inputs.</string>
+	<string name="said_toy_texture">%1$s read a texture of ShaderToy%2$s, which is not part of the shader. It reads black until you attach a picture; the file says how.</string>
+	<string name="said_toy_cube_a">%1$s read Cube A, a pass that draws a cubemap, which the app cannot do. It reads black.</string>
+	<string name="said_toy_cubemap">%1$s read a cubemap of ShaderToy%2$s, which is not part of the shader. It reads black until you attach a picture; the file says how.</string>
+	<string name="said_toy_volume">%1$s read a volume texture of ShaderToy%2$s, which the app cannot load. It reads black.</string>
+	<string name="said_toy_keyboard">%1$s read the keyboard, which the app does not have. It reads black: no key is down.</string>
+	<string name="said_toy_webcam">%1$s read the webcam, which the import does not attach the app\'s camera to. It reads black.</string>
+	<string name="said_toy_mic">%1$s read the microphone, which the app does not turn into a picture. It reads black.</string>
+	<string name="said_toy_music">%1$s read music%2$s, which the app does not turn into a picture. It reads black.</string>
+	<string name="said_toy_video">%1$s read a video%2$s, which the app does not play. It reads black.</string>
+	<string name="said_toy_buffer">%1$s read a buffer, which this shader does not have. It reads black.</string>
+	<string name="said_toy_kind">%1$s read something of the kind \"%2$s\", which the import does not know. It reads black.</string>
+	<string name="said_toy_unknown">%1$s is not attached, because the code does not say what a channel reads. It reads black; the file lists the lines to choose from.</string>
 	<string name="said_state_not_kept">the saved state. The phone may be full.</string>
 	<string name="said_part_too_large">%1$s is too large</string>
 	<string name="said_not_removed_now">%1$s cannot be removed: %2$s</string>
@@ -1579,12 +1681,17 @@
 	<string name="said_no_command">#pragma se needs a command, write #pragma se input, pass, output, loop, control, draw, sound or ask</string>
 	<string name="said_unknown_command">Unknown command se %1$s, only #pragma se input, pass, output, loop, control, draw, sound and ask exist</string>
 	<string name="said_path_unclosed">Path has no closing quote</string>
-	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s, %5$s and %6$s, or a sensor\'s type such as android.sensor.gyroscope; write a file in quotes, \"%1$s\"</string>
+	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s, %5$s and %6$s; write a file in quotes, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: write two of %2$s</string>
 	<string name="said_write_as_vec4">write it as: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s needs a uniform vec4 on the next line, not \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s is the name of a built-in uniform, give this one another name</string>
 	<string name="said_no_sensor">No sensor %1$s here: %2$s is -1</string>
+	<string name="said_list_sizes">%1$s[%2$s] here and %1$s[%3$s] at %4$s:%5$s: one shader has one %1$s, remove one of them</string>
+	<string name="said_old_word">%1$s is %2$s now: write %3$s; a line is only for an option, #pragma se input %2$s</string>
+	<string name="said_samples_line">%1$s needs no line: write uniform highp sampler2D %1$s; a line with filter= or wrap= stays</string>
+	<string name="said_sensor_line">#pragma se input %1$s is gone, a sensor needs no line: write uniform vec4 rawGyroscope[32]; with the name of one of %2$s</string>
+	<string name="said_touches_line">The touches need no line: write uniform vec4 rawTouches[32]; a line with axes= stays</string>
 	<string name="said_one_row">%1$s= does not apply to the %2$s, whose samples are one row in this frame; remove it</string>
 	<string name="said_filter_both">filter sets min and mag together, write either filter=... or min=... mag=...</string>
 	<string name="said_input_needs">#pragma se input needs a path or an option, for example #pragma se input \"assets/noise.png\"</string>
@@ -1607,8 +1714,6 @@
 	<string name="said_loop_twice">%1$s is named twice, but has one turn after the other; to run it 2 times in each write #pragma se pass steps=2 there</string>
 	<string name="said_sound_needs">#pragma se sound needs the shader that makes the sound, for example #pragma se sound \"Song.frag\"</string>
 	<string name="said_sound_only_path">#pragma se sound takes only a path, remove %1$s</string>
-	<string name="said_ask_needs">#pragma se ask needs the pass of one pixel that says what is under the finger, for example #pragma se ask \"ask.frag\"</string>
-	<string name="said_ask_only_path">#pragma se ask takes only a path, remove %1$s</string>
 	<string name="said_draw_later_key">%1$s= comes in a later version, this one draws vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw needs what it draws first, one of %1$s, for example #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw needs how many vertices it draws, for example #pragma se draw %1$s vertices=1000 blend=add</string>
@@ -1634,6 +1739,8 @@
 	<string name="said_unknown_key">Unknown key \'%1$s\' for #pragma se %2$s, use one of %3$s</string>
 	<string name="said_repeated_key">Repeated key %1$s, write it once</string>
 	<string name="said_bad_choice">Invalid %1$s=%2$s, use %1$s=%3$s</string>
+	<string name="said_bad_keep">Invalid keep=%1$s, use keep=yes or keep=shared</string>
+	<string name="said_ask_gone">se ask is gone: remove the line. The app keeps what keep=yes marks</string>
 	<string name="said_bad_wrap">Invalid wrap=%1$s, use wrap=MODE or wrap=MODE,MODE with MODE %2$s</string>
 	<string name="said_write_path">Invalid path %1$s, write it in double quotes such as \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se cannot be continued with \\, write the host directive on one line</string>
@@ -1671,7 +1778,6 @@
 	<string name="said_one_pass_line">Only one #pragma se pass per file, merge it into the one on line %1$s</string>
 	<string name="said_one_draw_line">Only one #pragma se draw per file, merge it into the one on line %1$s</string>
 	<string name="said_one_sound_line">Only one #pragma se sound, remove this one or the one on line %1$s</string>
-	<string name="said_one_ask_line">Only one #pragma se ask, remove this one or the one on line %1$s</string>
 	<string name="said_one_loop_line">Only one #pragma se loop per file, a file is in one loop; merge it into the one on line %1$s</string>
 	<string name="said_format_tried_half">format=%1$s needs a device that draws into half-float textures, which this device cannot do: it names %2$s, but drawing into a half-float texture failed; use format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s needs a device that draws into 32-bit float textures, which this device cannot do: it names %2$s, but drawing into a 32-bit float texture failed; use format=%3$s</string>
@@ -1706,7 +1812,6 @@
 	<string name="said_tiles_fps">A pass and its tiles are drawn together, write fps=%1$s in %2$s too</string>
 	<string name="said_target_in_fragment">The target of a pass is set in its fragment shader, move this line to %1$s</string>
 	<string name="said_sound_in_fragment">The sound of a shader is named in its fragment shader, move this line to %1$s</string>
-	<string name="said_ask_in_fragment">The se ask pass of a shader is named in its fragment shader, move this line to %1$s</string>
 	<string name="said_loop_in_fragment">The loop of a pass is said in its fragment shader, move this line to %1$s</string>
 	<string name="said_not_vertex">defines no %1$s, so it cannot be the vertex shader of %2$s</string>
 	<string name="said_says_no_draw">%1$s does not say what it draws: add %2$s points vertices=1000 blend=add</string>
@@ -1716,7 +1821,6 @@
 	<string name="said_not_sound_shader">%1$s is not a shader; name one that writes a sample into each pixel</string>
 	<string name="said_makes_no_sound">%1$s defines no %2$s, so it makes no sound</string>
 	<string name="said_sound_has_sound">A sound has no sound itself, remove the line</string>
-	<string name="said_sound_has_ask">A sound has no buttons, remove se ask</string>
 	<string name="said_sound_has_pass">A sound is always drawn 256 samples at a time, remove se pass</string>
 	<string name="said_sound_has_output">A sound is always made of the same numbers and starts with none, remove se output</string>
 	<string name="said_sound_whole">%1$s draws whole numbers and makes no sound, write out vec4 there</string>
@@ -1819,6 +1923,16 @@
 	<string name="said_colour_form">The value of a colour is vec3(r, g, b) or vec3(v) of plain numbers, such as vec3(0.5, 0.6, 0.8), not \'%1$s\'</string>
 	<string name="said_no_number">\'%1$s\' is no number, write a plain number such as 0.5</string>
 	<string name="said_colour_part">A part of a colour is 0 to 1, not %1$s</string>
+	<string name="said_manifest_colon">Expected \':\' after key</string>
+	<string name="said_manifest_comma">Expected \',\' or \'}\'</string>
+	<string name="said_manifest_quoted">Expected a string in double quotes</string>
+	<string name="said_manifest_open_string">Unterminated string</string>
+	<string name="said_manifest_not_object">The manifest must be a JSON object</string>
+	<string name="said_manifest_value">Values must be strings or numbers</string>
+	<string name="said_manifest_after">Unexpected text after the JSON object</string>
+	<string name="said_manifest_key">Unknown key \"%1$s\"</string>
+	<string name="said_manifest_entry">\"entry\" must be a string, found %1$s</string>
+	<string name="said_manifest_library">Library \"%1$s\": name it author/name@version or by a path that begins with ../</string>
 	<string name="said_reason" translatable="false">%1$s</string>
 	<string name="describe">Describe</string>
 	<string name="description_change">Change the description</string>
@@ -1835,4 +1949,64 @@
 	<string name="write_code">Code</string>
 	<string name="description_beside">The description was changed meanwhile. Yours was added above it.</string>
 	<string name="readme_beside">The README was changed meanwhile. Your text was added at its end.</string>
+	<string name="value">Value</string>
+	<string name="value_none">%1$s has no value here</string>
+	<string name="value_not_reached">%1$s: not reached for this vertex</string>
+	<string name="value_not_reached_pixel">%1$s: not reached for this pixel, or the pixel is discarded</string>
+	<string name="value_last">The last of %1$s times</string>
+	<string name="value_pixel">Pixel %1$s, %2$s from the bottom left</string>
+	<string name="value_old">Values need #version 300 es</string>
+	<string name="value_all">All vertices: %1$s</string>
+	<string name="value_range">%1$s to %2$s</string>
+	<string name="a11y_value_of">Value of %1$s</string>
+	<string name="go_back">Go back</string>
+	<string name="go_back_knob">Time shown</string>
+	<string name="go_back_knob_rests">not chosen</string>
+	<string name="go_back_every_second">every second</string>
+	<string name="go_back_now">now</string>
+	<string name="go_back_earlier">Before: single pictures</string>
+	<string name="go_back_nothing">Nothing to go back to yet.</string>
+	<string name="go_back_confirm">Go on from here</string>
+	<string name="go_back_went">Back to %1$s</string>
+	<string name="go_back_left">left\n%1$s</string>
+	<string name="go_back_stood_minutes">stood %1$d min</string>
+	<string name="go_back_stood_hours">stood %1$d h</string>
+	<string name="go_back_seconds_ago">%1$d s ago</string>
+	<string name="go_back_minutes_seconds_ago">%1$d\u00a0min %2$d\u00a0s ago</string>
+	<string name="go_back_minutes_ago">%1$d\u00a0min ago</string>
+	<string name="go_back_yesterday">yesterday %1$s</string>
+	<string name="merge_yours">Yours</string>
+	<string name="merge_file">File</string>
+	<string name="merge_next_conflict">Next conflict</string>
+	<string name="merge_previous_conflict">Previous conflict</string>
+	<string name="merge_conflict_of">Conflict %1$d of %2$d</string>
+	<plurals name="merge_more_conflicts">
+		<item quantity="one">%d more conflict</item>
+		<item quantity="other">%d more conflicts</item>
+	</plurals>
+	<string name="merge_no_conflicts">No conflicts left</string>
+	<string name="merge_mark_left">A conflict mark is left in line %d</string>
+	<string name="merge_go_there">Go there</string>
+	<string name="merge_next_file">Next file</string>
+	<string name="merge_both">Both</string>
+	<string name="merge_combine">Combine</string>
+	<string name="merge_combined">Combined</string>
+	<string name="merge_keep">Keep: %s</string>
+	<string name="merge_kept">Kept: %s</string>
+	<string name="merge_band_drawn">in the picture</string>
+	<string name="merge_band_before">Before both changes</string>
+	<string name="merge_end_of_conflict">End of conflict</string>
+	<string name="merge_rest">Rest of the file: %s</string>
+	<string name="merge_marks_are_text">These marks belong to the text</string>
+	<string name="merge_bring_back">Bring back the file’s conflicts</string>
+	<string name="merge_all_files_more">All files…</string>
+	<string name="merge_decide">Decide</string>
+	<string name="merge_open">open</string>
+	<string name="merge_decided">decided</string>
+	<string name="merge_keep_it">Keep it</string>
+	<string name="merge_delete_it">Delete it</string>
+	<plurals name="merge_conflicts">
+		<item quantity="one">%d conflict</item>
+		<item quantity="other">%d conflicts</item>
+	</plurals>
 </resources>

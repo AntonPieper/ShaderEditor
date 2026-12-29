@@ -19,6 +19,7 @@ import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -61,6 +62,8 @@ final class FolderInputs {
 	private final Context context;
 	private final Projects projects;
 	private final String key;
+	private final ProjectPath file;
+	// Where the paths in its text start.
 	private final ProjectPath edited;
 	// The sampler that gets the input, null for a new one.
 	@Nullable
@@ -81,8 +84,9 @@ final class FolderInputs {
 	FolderInputs(@NonNull Context context, @NonNull Intent intent) {
 		this.context = context;
 		key = intent.getStringExtra(AddUniformActivity.PROJECT);
-		edited = ProjectPath.parse(intent.getStringExtra(
-				AddUniformActivity.FILE)).value();
+		file = ProjectPath.of(intent.getStringExtra(
+				AddUniformActivity.FILE));
+		edited = HalfUpdate.place(file);
 		sampler = intent.getStringExtra(AddUniformActivity.INPUT_FOR);
 		projects = new Projects(context);
 	}
@@ -100,7 +104,7 @@ final class FolderInputs {
 		projects.look(key, opened -> {
 			OpenProject found = opened.project();
 			if (found != null && !walk.isShutdown()) {
-				found.load(edited, ProjectStore.UNKNOWN, problem -> {
+				found.load(file, ProjectStore.UNKNOWN, problem -> {
 					if (!walk.isShutdown()) {
 						list(found, choose, listener);
 					}
@@ -114,14 +118,14 @@ final class FolderInputs {
 	private void list(@NonNull OpenProject project,
 			@NonNull Choose choose,
 			@NonNull Listener listener) {
-		Document document = project.document(edited);
+		Document document = project.document(file);
 		if (document == null) {
 			listener.onNone(context.getString(R.string.inputs_unread));
 			return;
 		}
 		text = document.text().toString();
 		String name = edited.getFileName();
-		if (!InsertTexture.Target.of(project, edited, text).isShader()) {
+		if (!InsertTexture.Target.of(project, file, text).isShader()) {
 			listener.onNone(context.getString(R.string.inputs_not_shader,
 					name));
 			return;

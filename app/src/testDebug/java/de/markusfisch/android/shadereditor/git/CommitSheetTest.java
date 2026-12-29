@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.graphics.Rect;
+import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
@@ -25,6 +26,7 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -55,6 +57,7 @@ public class CommitSheetTest {
 	@Rule
 	public final TemporaryFolder temporary = new TemporaryFolder();
 
+	private ActivityController<AppCompatActivity> controller;
 	private AppCompatActivity activity;
 	private ProjectHolds holds;
 	private DrawerGit git;
@@ -81,9 +84,14 @@ public class CommitSheetTest {
 	}
 
 	private void open() {
-		var controller = screens.build(AppCompatActivity.class);
+		open(null);
+	}
+
+	private void open(Bundle state) {
+		controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
-		activity = controller.setup().get();
+		activity = (state == null ? controller.setup() : controller.setup(state))
+				.get();
 		Projects projects = new Projects(activity);
 		holds = new ProjectHolds(new ProjectHolds.Shared(projects, 0));
 		project = null;
@@ -157,6 +165,26 @@ public class CommitSheetTest {
 		assertEquals(View.GONE, view(R.id.git_who).getVisibility());
 		assertEquals("Author: anna, anna@example.org",
 				((TextView) view(R.id.git_author)).getText().toString());
+		cancel();
+	}
+
+	@Test
+	public void whoWasTypedOutlastsTheProcess() throws Exception {
+		write("Waves.frag", "waves");
+		start();
+		type(R.id.git_name, "anna");
+		type(R.id.git_mail, "anna@");
+
+		Bundle state = new Bundle();
+		controller.saveInstanceState(state);
+		git.destroy();
+		EndedProcess.end();
+		open(state);
+
+		until("the sheet again", () -> git.commit.dialog != null);
+		assertEquals("anna", text(R.id.git_name));
+		assertEquals("anna@", text(R.id.git_mail));
+		assertEquals(View.VISIBLE, view(R.id.git_who).getVisibility());
 		cancel();
 	}
 

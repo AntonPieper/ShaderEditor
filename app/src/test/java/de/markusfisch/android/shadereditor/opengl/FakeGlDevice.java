@@ -482,6 +482,12 @@ class FakeGlDevice extends GlDevice {
 		calls.add("drawVertices " + target());
 	}
 
+	@Override
+	void blitScreen(@NonNull GlFramebuffer framebuffer, int x, int y,
+			int width, int height) {
+		calls.add("blitScreen");
+	}
+
 	// drawn says what it was told, of the engine's own vertices.
 	@Override
 	void drawArrays(int mode, int count, int copies) {
@@ -855,6 +861,54 @@ class FakeGlDevice extends GlDevice {
 				: GLES20.GL_FRAMEBUFFER_COMPLETE;
 	}
 
+	// Whether the driver says when a program is made; it is once the test
+	// takes it out of here.
+	boolean tellsWhenMade;
+	final List<Started> beingMade = new ArrayList<>();
+
+	@Override
+	boolean tellsWhenMade() {
+		return tellsWhenMade;
+	}
+
+	@NonNull
+	@Override
+	Started startProgram(@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
+			@NonNull String fragmentSource,
+			@Nullable SourceMap fragmentSourceMap) {
+		var started = new Started(vertexSource, vertexSourceMap,
+				fragmentSource, fragmentSourceMap, 0, 0,
+				tellsWhenMade ? liveName("startProgram") : 0, null);
+		if (tellsWhenMade) {
+			beingMade.add(started);
+		}
+		return started;
+	}
+
+	@Override
+	boolean isMade(@NonNull Started started) {
+		return !beingMade.contains(started);
+	}
+
+	@NonNull
+	@Override
+	GlProgramBuildResult finishProgram(@NonNull Started started) {
+		if (beingMade.contains(started)) {
+			throw new AssertionError("The picture waits for the compiler");
+		}
+		live.remove(started.program());
+		return createProgram(started.vertexSource(),
+				started.vertexSourceMap(), started.fragmentSource(),
+				started.fragmentSourceMap());
+	}
+
+	@Override
+	void dropProgram(@NonNull Started started) {
+		beingMade.remove(started);
+		live.remove(started.program());
+	}
+
 	@NonNull
 	@Override
 	GlProgramBuildResult createProgram(
@@ -890,7 +944,7 @@ class FakeGlDevice extends GlDevice {
 			int size = matcher.group(3) != null
 					? Integer.parseInt(matcher.group(3))
 					: 1;
-			uniforms.add(new GlUniform(size > 1
+			uniforms.add(new GlUniform(matcher.group(3) != null
 					? matcher.group(2) + "[0]"
 					: matcher.group(2), type(matcher.group(1)), size,
 					location));

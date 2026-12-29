@@ -6,10 +6,14 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.os.Bundle;
+import android.os.Looper;
+import android.os.Parcel;
 import android.view.Menu;
 import android.view.View;
 import android.widget.EditText;
@@ -28,15 +32,18 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -44,6 +51,7 @@ import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -65,6 +73,7 @@ public class PublishScreenTest {
 	@Rule
 	public final FakeKeyStore keys = new FakeKeyStore();
 
+	private ActivityController<AppCompatActivity> controller;
 	private AppCompatActivity activity;
 	private Projects projects;
 	private DrawerGit git;
@@ -74,13 +83,14 @@ public class PublishScreenTest {
 	private String key;
 	private TextView line;
 	private TextView action;
+	private Listing listed;
 
 	@Before
 	public void open() throws Exception {
 		ReflectionHelpers.setStaticField(CommitSheet.class, "committing", null);
 		ReflectionHelpers.setStaticField(PublishScreen.class, "last", null);
 		FS.DETECTED.setUserHome(temporary.getRoot());
-		var controller = screens.build(AppCompatActivity.class);
+		controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.setup().get();
 		projects = new Projects(activity);
@@ -118,9 +128,60 @@ public class PublishScreenTest {
 				"main", List.of("README.md")));
 		git = attach();
 		until("asked", () -> git.publish.dialog != null);
-		assertEquals("a/sky is not empty", title().toString());
+		assertEquals("Not empty", title().toString());
+		assertTrue(((TextView) git.publish.dialog.findViewById(
+				android.R.id.message)).getText().toString()
+				.startsWith("a/sky "));
 		git.publish.dialog.cancel();
 		until("answered", () -> !git.publish.dialog.isShowing());
+	}
+
+	// Its pages of the hosts lead into the browser, too.
+	@Test
+	public void whereToPushOutlivesTheProcessWithoutAToken()
+			throws Exception {
+		Git.init().setDirectory(sky).call().close();
+		git.publish.ask("sky");
+		until("where", () -> git.publish.dialog != null);
+		EditText address = find(R.id.git_where_address);
+		address.setText("https://anna:hunter2");
+		assertFalse(endTheProcess().contains("hunter2"));
+		until("asked again", () -> git.publish.dialog != null);
+		assertEquals("https://anna:", ((EditText)
+				find(R.id.git_where_address)).getText().toString());
+
+		address = find(R.id.git_where_address);
+		address.setText("https://anna:hunter2@git.example.org/anna/sky");
+		assertFalse(endTheProcess().contains("hunter2"));
+		until("asked again", () -> git.publish.dialog != null);
+		assertEquals("https://git.example.org/anna/sky", ((EditText)
+				find(R.id.git_where_address)).getText().toString());
+
+		// Answered, it does not come again.
+		git.publish.dialog.cancel();
+		until("answered", () -> !git.publish.dialog.isShowing());
+		endTheProcess();
+		shadowOf(Looper.getMainLooper()).idle();
+		assertNull(git.publish.dialog);
+	}
+
+	// What Android saves then, and the screen of the next process.
+	private String endTheProcess() {
+		Bundle state = new Bundle();
+		controller.saveInstanceState(state);
+		git.destroy();
+		EndedProcess.end();
+		controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		activity = controller.setup(state).get();
+		git = attach();
+		Parcel parcel = Parcel.obtain();
+		parcel.writeBundle(state);
+		String saved = new String(parcel.marshall(),
+				StandardCharsets.UTF_16LE) + new String(parcel.marshall(),
+				StandardCharsets.UTF_8);
+		parcel.recycle();
+		return saved;
 	}
 
 	private DrawerGit attach() {
@@ -203,6 +264,21 @@ public class PublishScreenTest {
 		assertTrue(new File(sky, "sky.glsl").isFile());
 	}
 
+	// What is read ahead of the folders in it comes back first.
+	@Test
+	public void theLineComesAfterInitInAFolderThatHoldsFolders()
+			throws Exception {
+		new File(sky, "lib").mkdirs();
+		List<Row> rows = List.of(new Row("lib", Row.Kind.FOLDER,
+				Row.Picture.of(Row.Picture.Icon.FOLDER), "lib", null, 0,
+				Level.folder(key, "sky/lib"), Set.of(), Set.of()));
+		listed = new Listing("sky", null, false, false, Listing.Bar.NEW,
+				null, List.of(new Listing.Section(null, rows)), null);
+		until("the folder read", () -> menu().contains("Initialize repository"));
+		git.publish.init("sky");
+		until("the line", () -> action.getVisibility() == View.VISIBLE);
+	}
+
 	@Test
 	public void theFirstCommitThenWhereAndAHostThatIsNotEmpty()
 			throws Exception {
@@ -261,9 +337,10 @@ public class PublishScreenTest {
 
 		positive().performClick();
 		until("not empty", () -> git.publish.dialog != null &&
-				"sky is not empty".contentEquals(title()));
-		assertEquals("On 127.0.0.1 there is already README.md.\n\nPull brings " +
-				"that into your folder, then pushes.", ((TextView) git.publish
+				"Not empty".contentEquals(title()));
+		assertEquals("sky is not empty: on 127.0.0.1 it already has " +
+				"README.md.\n\nPull brings that into your folder, " +
+				"then pushes.", ((TextView) git.publish
 				.dialog.findViewById(android.R.id.message)).getText()
 				.toString());
 		assertNull("nothing kept before the answer", Repo.remote(sky));
@@ -288,8 +365,9 @@ public class PublishScreenTest {
 	}
 
 	private void decorate() {
-		git.decorate(Level.folder(key, "sky"), new Listing("sky", null, false,
-				false, Listing.Bar.NEW, null, List.of(), null), line, action);
+		git.decorate(Level.folder(key, "sky"), listed != null ? listed
+				: new Listing("sky", null, false, false, Listing.Bar.NEW,
+				null, List.of(), null), line, action);
 	}
 
 	// The titles of the entries for the level that shows sky.

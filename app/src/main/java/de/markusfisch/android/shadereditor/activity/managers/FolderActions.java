@@ -232,9 +232,8 @@ final class FolderActions {
 			}
 			boolean folder = Boolean.TRUE.equals(there.get(name));
 			Naming naming = new Naming(new ArrayList<>(there.keySet()));
-			ProjectPath copy = sibling(path, folder
-					? naming.unused(name + " copy", "")
-					: naming.copyOf(name));
+			ProjectPath copy = sibling(path, naming.copyOf(name, folder,
+					activity.getString(R.string.copy_name)));
 			there.put(copy.getFileName(), folder);
 			projects.copyBeside(project.moment(), key, path, copy, folder,
 					UniformTable.builtins(), copied -> {
@@ -295,6 +294,9 @@ final class FolderActions {
 	void rename(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull List<String> names,
 			@Nullable String shownAs) {
+		if (deletionAsked(key, List.of(path))) {
+			return;
+		}
 		Reading asked = read(project, List.of(path));
 		// Its own name, also where a row names it by its path.
 		String old = path.getFileName();
@@ -450,6 +452,9 @@ final class FolderActions {
 	/** Ask where to move paths to. */
 	void move(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull Level from) {
+		if (deletionAsked(key, paths)) {
+			return;
+		}
 		moving.move(key, project, paths, from);
 	}
 
@@ -518,12 +523,17 @@ final class FolderActions {
 		volatile boolean wanted = true;
 		// Nothing more is done with an answer.
 		private boolean ended;
+		// Held for a Delete until it ends: what asked for it may let it go.
+		private OpenProject held;
 		// Of each path, in their order.
 		List<OpenProject.Readers> told;
 		// More than is looked through before a deletion goes ahead.
 		boolean beyond;
 		// Null until it is known.
 		Boolean undoable;
+		// Whether an update of a library waits in one and goes too: known by
+		// then.
+		boolean waiting;
 		// Asked for one file that may go without a question.
 		Boolean there;
 		// Only asked while the app is the wallpaper.
@@ -548,6 +558,7 @@ final class FolderActions {
 							news();
 						});
 			}
+			project.waiting(paths, waiting -> this.waiting = waiting);
 			boolean[] all = {true};
 			int[] waiting = {paths.size()};
 			for (ProjectPath path : paths) {
@@ -581,6 +592,11 @@ final class FolderActions {
 		void end() {
 			ended = true;
 			wanted = false;
+			OpenProject project = held;
+			held = null;
+			if (project != null) {
+				holds.release(project);
+			}
 		}
 
 		// Whether all is told that says whether one file has to be asked
@@ -638,6 +654,32 @@ final class FolderActions {
 	private final List<Reading> forced = new ArrayList<>();
 	private boolean destroyed;
 
+	/** Whether a Delete neither asks nor has deleted yet. */
+	boolean deletionWaits() {
+		return settle != null;
+	}
+
+	/** A Delete that waits is not wanted any more. */
+	void cancelDeletion() {
+		if (settle != null) {
+			settle = null;
+			last(null);
+		}
+	}
+
+	// Whether one of paths is what a Delete waits for. Until it asks or the
+	// file goes, nothing else is begun with that file: its name would change
+	// under the question, or be gone when confirmed.
+	private boolean deletionAsked(@NonNull String key,
+			@NonNull List<ProjectPath> paths) {
+		for (ProjectPath path : paths) {
+			if (settle != null && (key + "/" + path).equals(settles)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// Only what was asked last is acted on.
 	void last(@Nullable Reading next) {
 		// A Delete that still waits is not lost to what is asked next.
@@ -668,6 +710,15 @@ final class FolderActions {
 		return asked;
 	}
 
+	@NonNull
+	private Reading readToDelete(@NonNull OpenProject project,
+			@NonNull List<ProjectPath> paths) {
+		Reading asked = read(project, paths);
+		holds.hold(project);
+		asked.held = project;
+		return asked;
+	}
+
 	/**
 	 * Delete the files and folders at paths, one shown as name. One file
 	 * that Undo brings back, that nothing reads and that is not the
@@ -676,23 +727,37 @@ final class FolderActions {
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
 			boolean folders) {
+		delete(key, project, paths, name, folders, () -> {
+		});
+	}
+
+	/**
+	 * The same; settled runs once it asks or the file goes, but not where
+	 * that is cancelled or the screen goes before.
+	 */
+	void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull List<ProjectPath> paths, @NonNull String name,
+			boolean folders, @NonNull Runnable settled) {
 		if (folders || paths.size() > 1) {
+			settled.run();
 			question(key, project, paths, paths.size() == 1 ? name
 					: name(paths), folders, this::readers,
-					read(project, paths));
+					readToDelete(project, paths));
 			return;
 		}
 		ProjectPath path = paths.get(0);
 		String id = key + "/" + path;
 		if (settle != null && id.equals(settles)) {
 			// The second tap of one.
+			settled.run();
 			return;
 		}
-		Reading asked = read(project, paths);
+		Reading asked = readToDelete(project, paths);
 		settles = id;
 		// By the question, or the file goes.
 		Runnable now = () -> {
 			settle = null;
+			settled.run();
 			if (asked.ended) {
 				return;
 			} else if (project.closed()) {
@@ -713,9 +778,9 @@ final class FolderActions {
 					readers(asked.told) == null &&
 					uses(project, path) == null &&
 					!isWallpaper(key, asked, paths)) {
-				asked.end();
 				Deleting.delete(activity, holds, project, paths, name, false,
 						results -> deleted(key, project, results));
+				asked.end();
 			} else {
 				// The dialog follows its answers, whatever is asked next.
 				if (chosen == asked) {
@@ -855,6 +920,10 @@ final class FolderActions {
 			if (Boolean.FALSE.equals(asked.undoable)) {
 				told = join(activity.getString(
 						R.string.nav_delete_no_undo), told);
+			}
+			if (asked.waiting) {
+				told = join(activity.getString(
+						R.string.library_delete_update), told);
 			}
 			if (folders) {
 				told = join(say(count, R.string.nav_delete_folder,

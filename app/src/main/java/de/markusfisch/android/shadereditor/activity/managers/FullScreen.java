@@ -5,7 +5,6 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -82,10 +81,6 @@ public final class FullScreen {
 	private final Runnable toggleAdjust;
 	private Runnable showError = () -> {
 	};
-	private Runnable onTouched = () -> {
-	};
-	private Runnable onDown = () -> {
-	};
 	// Over everything else, which cannot be open while the picture is
 	// alone but for a page to go back to: registered last, see registerBack.
 	private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
@@ -95,6 +90,9 @@ public final class FullScreen {
 		}
 	};
 	private int endAction;
+	private int adjustAction;
+	private boolean adjusts;
+	private boolean offered;
 	@Nullable
 	private Runnable afterFirst;
 	@Nullable
@@ -150,50 +148,23 @@ public final class FullScreen {
 	// The shader's view gets every touch whole; this only looks on.
 	@SuppressLint("ClickableViewAccessibility")
 	private void watchTouches() {
-		// What the touch there is does beside: it takes the bar away, or it
-		// may become a stroke of Android's.
-		boolean[] took = {false};
-		boolean[] atEdge = {false};
 		picture.setOnTouchListener((v, event) -> {
-			int action = event.getActionMasked();
-			if (action == MotionEvent.ACTION_DOWN) {
-				took[0] = false;
-				atEdge[0] = isAtEdge(event);
-				onDown.run();
-			}
-			took[0] |= state.active && touchBar(event);
-			// A tap for the bar, or a stroke for Back, was not meant for the
-			// shader, though it gets them. Of a touch held back from it, only
-			// a second finger says so before it goes on.
-			if (action != MotionEvent.ACTION_CANCEL &&
-					(action == MotionEvent.ACTION_POINTER_DOWN ||
-							!picture.holdsTouch() &&
-							(event.getEventTime() - event.getDownTime() >=
-									ViewConfiguration.getLongPressTimeout() ||
-									!took[0] && (!atEdge[0] || action ==
-											MotionEvent.ACTION_UP)))) {
-				onTouched.run();
+			if (state.active) {
+				touchBar(event);
 			}
 			return false;
 		});
 		// A touch held at a side counts as it goes on to the shader, but not
 		// one that went the way of Back: Android, when busy, may send Back
 		// after it, which then finds the bar and leaves.
-		picture.setOnHandedOn((sideways, lifted) -> {
-			if (sideways) {
-				return;
-			}
-			if (state.active && state.bar.touchUp()) {
-				took[0] = true;
+		picture.setOnHandedOn(sideways -> {
+			if (!sideways && state.active && state.bar.touchUp()) {
 				showBar();
-			} else if (lifted) {
-				onTouched.run();
 			}
 		});
 	}
 
-	// Returns whether that changed the bar.
-	private boolean touchBar(@NonNull MotionEvent event) {
+	private void touchBar(@NonNull MotionEvent event) {
 		int action = event.getActionMasked();
 		boolean changed = false;
 		if (action == MotionEvent.ACTION_DOWN) {
@@ -210,7 +181,6 @@ public final class FullScreen {
 		if (changed) {
 			showBar();
 		}
-		return changed;
 	}
 
 	private boolean isAtEdge(@NonNull MotionEvent event) {
@@ -226,15 +196,6 @@ public final class FullScreen {
 		return x < edges.left || y < edges.top ||
 				x >= picture.getWidth() - edges.right ||
 				y >= picture.getHeight() - edges.bottom;
-	}
-
-	/**
-	 * Take what hears that a finger came down on the shader, and that it
-	 * did something there.
-	 */
-	void setOnTouched(@NonNull Runnable down, @NonNull Runnable touched) {
-		onDown = down;
-		onTouched = touched;
 	}
 
 	/** Take what leads to the first error in the code. */
@@ -266,11 +227,11 @@ public final class FullScreen {
 
 	// Keys and a screen reader go to it, once it is laid out: a screen
 	// reader is taken only to what it asked for. Not to a button that is
-	// gone by then, as Full screen or the bar may be: Android would.
-	@SuppressLint("AccessibilityFocus")
+	// gone by then, as the bar may be: Android would. Nor once Full screen
+	// ended: the code has its focus back, and the bar's button stands there.
 	private void focus(@NonNull View button, boolean byKey) {
 		picture.post(() -> {
-			if (!button.isShown()) {
+			if (!state.active || !button.isShown()) {
 				return;
 			}
 			// Escape, unlike Tab, leaves the window in touch mode, which
@@ -280,9 +241,16 @@ public final class FullScreen {
 			} else {
 				button.requestFocus();
 			}
+			tell(button);
+		});
+	}
+
+	@SuppressLint("AccessibilityFocus")
+	private static void tell(@NonNull View button) {
+		if (button.isShown()) {
 			button.performAccessibilityAction(
 					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
-		});
+		}
 	}
 
 	/**
@@ -299,6 +267,36 @@ public final class FullScreen {
 			if (!open) {
 				focus(bar.adjust(), false);
 			}
+		} else if (!open) {
+			// The code has the keys again; a screen reader goes on where
+			// it opened the panel.
+			picture.post(() -> tell(bar.adjust()));
+		}
+	}
+
+	/** Take whether what runs has controls: an action of the picture. */
+	public void setAdjusts(boolean adjusts) {
+		this.adjusts = adjusts;
+		offerAdjust();
+	}
+
+	// A screen reader reaches the bar only once it is called.
+	private void offerAdjust() {
+		boolean offers = state.active && adjusts;
+		if (offers == offered) {
+			return;
+		}
+		offered = offers;
+		if (offers) {
+			adjustAction = ViewCompat.addAccessibilityAction(picture,
+					activity.getText(R.string.adjust), (v, args) -> {
+						if (!state.bar.isAside()) {
+							toggleAdjust.run();
+						}
+						return true;
+					});
+		} else {
+			ViewCompat.removeAccessibilityAction(picture, adjustAction);
 		}
 	}
 
@@ -389,6 +387,7 @@ public final class FullScreen {
 		barsGround.setVisibility(View.INVISIBLE);
 		bar.showScreen(true);
 		ViewCompat.removeAccessibilityAction(picture, endAction);
+		offerAdjust();
 		picture.setContentDescription(null);
 		ViewCompat.setImportantForAccessibility(picture,
 				ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -460,6 +459,7 @@ public final class FullScreen {
 					end();
 					return true;
 				});
+		offerAdjust();
 		limitPicture.run();
 		holdOrientation();
 	}

@@ -31,6 +31,7 @@ import org.robolectric.shadows.ShadowDialog;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,11 +41,14 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.LibraryCalls;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
 
 // The dialogs as the screen has them; what they compare is given.
 @RunWith(RobolectricTestRunner.class)
@@ -68,7 +72,7 @@ public class UpdatingLibraryDialogsTest {
 		activity = screen();
 		// Nothing answers: a comparison runs until it is cancelled.
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null, null);
+				null, null, null, null, "%s old");
 		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key",
 				true);
 		File at = folder.newFolder();
@@ -84,8 +88,23 @@ public class UpdatingLibraryDialogsTest {
 		disk.project.folderTexts(() -> true, read -> texts[0] = read);
 		disk.settle();
 		compared = LibraryUpdate.compare(new DirectoryProjectFiles(root),
-				texts[0], COPY, null, 1).looked(texts[0], texts[0].files(),
+				texts[0], COPY, null, 1, "%s old").looked(texts[0], texts[0].files(),
 				UniformTable.builtins(), () -> true);
+	}
+
+	// The rest is of an update with conflicts.
+	private interface OnApply extends LibraryUpdateSheet.Chosen {
+		@Override
+		default void decide(String file) {
+		}
+
+		@Override
+		default void choose(HalfUpdate.Clash clash, HalfUpdate.Choice choice) {
+		}
+
+		@Override
+		default void abort() {
+		}
 	}
 
 	private AppCompatActivity screen() {
@@ -108,27 +127,26 @@ public class UpdatingLibraryDialogsTest {
 		assertTrue(shown == null || !shown.isShowing());
 		activity = screen();
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null, null, null);
+				null, null, null, null, "%s old");
 		dialogs = UpdatingLibrary.Dialogs.restore(activity, null, updating,
 				state);
 	}
 
 	@Test
 	public void aTurnComparesAgainAndKeepsTheChoice() {
-		dialogs.show(compared, "Sunset", (side, keep) -> {
+		dialogs.show(compared, "Sunset", (OnApply) (side, keep) -> {
 		});
 		CompoundButton take = dialog().findViewById(R.id.library_take);
 		assertFalse(take.isChecked());
 		take.setChecked(true);
-		((CompoundButton) dialog().findViewById(R.id.library_keep))
-				.setChecked(false);
+		dialog().findViewById(R.id.library_keep).performClick();
 		turn();
 		assertEquals(List.of("key"), asked);
 		assertTrue(dialogs.isHalf());
 		// Turned once more before that is done.
 		turn();
 		List<LibraryUpdate.Side> chosen = new ArrayList<>();
-		dialogs.show(compared, "Sunset", (side, keep) -> {
+		dialogs.show(compared, "Sunset", (OnApply) (side, keep) -> {
 			assertFalse(keep);
 			chosen.add(side);
 		});
@@ -166,7 +184,7 @@ public class UpdatingLibraryDialogsTest {
 
 	@Test
 	public void theWarningIsAmberAndTheTickIsNot() {
-		dialogs.show(compared, "Sunset", (side, keep) -> {
+		dialogs.show(compared, "Sunset", (OnApply) (side, keep) -> {
 		});
 		((CompoundButton) dialog().findViewById(R.id.library_take))
 				.setChecked(true);
@@ -179,6 +197,28 @@ public class UpdatingLibraryDialogsTest {
 				.getVisibility());
 	}
 
+	// A list of paths is a wall: the first and how many more.
+	@Test
+	public void manyFilesThatCannotBeCheckedAreToldShortly() {
+		LibraryUpdate.Side take = compared.take();
+		var calls = new LibraryCalls.Calls(List.of(),
+				List.of("a.glsl", "b.glsl", "c.glsl", "d.glsl"));
+		dialogs.show(new LibraryUpdate.Compared(COPY,
+				ProjectPath.of("glow"), compared.manifest(),
+				new LibraryUpdate.Side(take.target(), take.from(), null,
+						take.changed(), take.files(), take.lost(),
+						take.keep(), take.mark(), take.note(), take.needed(),
+						take.older(), calls, take.names(), take.written(),
+						take.old(), take.clashes(), take.dropped()), compared.put(), compared.was(), null,
+				Set.of(), null, false, null), "Sunset", (OnApply) (side, keep) -> {
+		});
+		((CompoundButton) dialog().findViewById(R.id.library_take))
+				.setChecked(true);
+		ViewGroup rows = dialog().findViewById(R.id.library_calls);
+		assertEquals("Could not be checked: a.glsl and 3 more",
+				((TextView) rows.getChildAt(0)).getText().toString());
+	}
+
 	// Only the copy may change, so there is nothing to choose.
 	@Test
 	public void ofAPublishedOneOnlyTheCopyTakes() {
@@ -186,16 +226,21 @@ public class UpdatingLibraryDialogsTest {
 		dialogs.show(new LibraryUpdate.Compared(COPY,
 				ProjectPath.of("mira/glow@3"), compared.manifest(),
 				new LibraryUpdate.Side(take.target(), take.from(), null,
-						take.changed(), take.files(), take.keep(), null,
+						take.changed(), take.files(), Set.of(),
+						take.keep(), null, "",
 						take.needed(), List.of(
 								new LibraryAdding.Older("mist", 1, 2)),
 						take.calls(), take.names(), take.written(),
-						take.old()), new LibraryUpdate.Side(take.target(),
+						take.old(),
+						List.of(), Set.of("mine.glsl")), new LibraryUpdate.Side(take.target(),
 						take.from(), null, take.changed(), Map.of(),
-						take.keep(), null, List.of(), List.of(),
-						take.calls(), Map.of(), Map.of(), Map.of()),
-				"mira/glow@2", "mira/glow@3", Set.of()), "Sunset",
-				(side, keep) -> asked.add(side.target() + " " + keep));
+						Set.of(), take.keep(), null, "", List.of(), List.of(),
+						take.calls(), Map.of(), Map.of(), Map.of(),
+						List.of(), Set.of()),
+				"mira/glow@2", "mira/glow@3", Set.of("glow.glsl"),
+				null, false, null),
+				"Sunset",
+				(OnApply) (side, keep) -> asked.add(side.target() + " " + keep));
 		Dialog sheet = dialog();
 		assertEquals("Update glow", ((TextView) sheet.findViewById(
 				R.id.library_name)).getText().toString());
@@ -205,11 +250,136 @@ public class UpdatingLibraryDialogsTest {
 		assertEquals(View.GONE, sheet.findViewById(R.id.library_sides)
 				.getVisibility());
 		ViewGroup files = sheet.findViewById(R.id.library_files);
+		assertEquals("mine.glsl\nyou changed it since, what you decided goes",
+				((TextView) files.getChildAt(0)).getText().toString());
 		assertEquals("mist stays in version 1. There is a version 2",
 				((TextView) files.getChildAt(files.getChildCount() - 1))
 						.getText().toString());
+		assertEquals(View.VISIBLE, sheet.findViewById(R.id.library_looks)
+				.getVisibility());
 		sheet.findViewById(R.id.library_apply).performClick();
 		assertEquals(List.of("Sunset/lib/glow true"), asked);
+	}
+
+	// Also where the same file has a conflict, which says nothing of that.
+	@Test
+	public void aFileCutOffAndTypedInIsNamedOnce() {
+		LibraryUpdate.Side take = compared.take();
+		byte[] text = "a\n".getBytes(StandardCharsets.UTF_8);
+		for (List<HalfUpdate.Clash> clashes : List.of(
+				List.<HalfUpdate.Clash>of(), List.of(new HalfUpdate.Clash(
+						"glow.glsl", text, text, text, 1, null, null)))) {
+			dialogs.ended();
+			dialogs.show(new LibraryUpdate.Compared(COPY,
+					ProjectPath.of("mira/glow@3"), compared.manifest(),
+					new LibraryUpdate.Side(take.target(), take.from(), null,
+							take.changed(), Map.of("glow.glsl",
+							LibraryUpdate.State.CUT), Set.of(), take.keep(),
+							"mira/glow@3", "", List.of(), List.of(),
+							take.calls(), Map.of(), take.written(), take.old(),
+							clashes, Set.of()), compared.put(), "mira/glow@2",
+					"mira/glow@3", Set.of("glow.glsl"), null, false, null),
+					"Sunset", (OnApply) (side, keep) -> {
+			});
+			ViewGroup files = dialog().findViewById(R.id.library_files);
+			assertEquals(1, files.getChildCount());
+			assertEquals("glow.glsl\ncut off, then changed by you: " +
+							"its end may be missing",
+					((TextView) files.getChildAt(0)).getText().toString());
+			assertEquals(activity.getColor(R.color.se_warning),
+					tint(files.getChildAt(0)));
+		}
+	}
+
+	// Both go: what was decided of it, and what was typed in it since.
+	@Test
+	public void allThatGoesOfAFileIsNamed() {
+		LibraryUpdate.Side take = compared.take();
+		dialogs.ended();
+		dialogs.show(new LibraryUpdate.Compared(COPY,
+				ProjectPath.of("mira/glow@3"), compared.manifest(),
+				new LibraryUpdate.Side(take.target(), take.from(), null,
+						take.changed(), Map.of("glow.glsl",
+						LibraryUpdate.State.CHANGES), Set.of("glow.glsl"),
+						take.keep(), "mira/glow@3", "", List.of(), List.of(),
+						take.calls(), Map.of(), take.written(), take.old(),
+						List.of(), Set.of("glow.glsl")), compared.put(),
+				"mira/glow@2", "mira/glow@3", Set.of("glow.glsl"), null,
+				false, null), "Sunset", (OnApply) (side, keep) -> {
+		});
+		ViewGroup files = dialog().findViewById(R.id.library_files);
+		assertEquals(2, files.getChildCount());
+		assertEquals("glow.glsl\nyou changed it since, what you decided goes",
+				((TextView) files.getChildAt(0)).getText().toString());
+		assertEquals("glow.glsl\nyou changed it, your changes go",
+				((TextView) files.getChildAt(1)).getText().toString());
+	}
+
+	// Old files of what the app brings are kept only where the user wrote
+	// into one; those of another library always.
+	@Test
+	public void theOldFilesAreKeptWhereOnlyTheUserMayHaveThem() {
+		assertTrue(ticked(published("mira/glow@2", Set.of())));
+		assertTrue(((TextView) dialog().findViewById(R.id.library_from))
+				.getText().toString().contains(
+						"What you changed since version 2"));
+		// With what the site kept of it, the copy is known to be untouched.
+		LibraryUpdate.Compared known = published("mira/glow@2", Set.of());
+		assertFalse(ticked(new LibraryUpdate.Compared(known.copy(),
+				known.library(), known.manifest(), known.take(), known.put(),
+				known.was(), known.published(), Set.of(), null, false, null)));
+		assertFalse(ticked(published("shadereditor/glow@1", Set.of())));
+		assertTrue(ticked(published("shadereditor/glow@1",
+				Set.of("glow.glsl"))));
+		// One's own.
+		assertTrue(ticked(compared));
+	}
+
+	@Test
+	public void whatThePersonSetsStaysOverATurn() {
+		for (Set<String> yours : List.of(Set.<String>of(),
+				Set.of("glow.glsl"))) {
+			LibraryUpdate.Compared found = published("shadereditor/glow@1",
+					yours);
+			boolean set = yours.isEmpty();
+			// An answered one leaves none after a turn.
+			dialogs = new UpdatingLibrary.Dialogs(activity, null, updating,
+					"key", true);
+			dialogs.show(found, "Sunset", (OnApply) (side, keep) -> {
+			});
+			dialog().findViewById(R.id.library_keep).performClick();
+			turn();
+			List<Boolean> kept = new ArrayList<>();
+			dialogs.show(found, "Sunset", (OnApply) (side, keep) -> kept.add(keep));
+			dialog().findViewById(R.id.library_apply).performClick();
+			assertEquals(List.of(set), kept);
+		}
+	}
+
+	// A file of the copy may change from outside while the screen turns.
+	@Test
+	public void aTickNobodySetIsWorkedOutAnew() {
+		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key",
+				true);
+		assertFalse(ticked(published("shadereditor/glow@1", Set.of())));
+		turn();
+		assertTrue(ticked(published("shadereditor/glow@1",
+				Set.of("glow.glsl"))));
+	}
+
+	private boolean ticked(LibraryUpdate.Compared found) {
+		dialogs.ended();
+		dialogs.show(found, "Sunset", (OnApply) (side, keep) -> {
+		});
+		return ((CompoundButton) dialog().findViewById(R.id.library_keep))
+				.isChecked();
+	}
+
+	private LibraryUpdate.Compared published(String was, Set<String> yours) {
+		return new LibraryUpdate.Compared(COPY, ProjectPath.of("mira/glow@3"),
+				compared.manifest(), compared.take(), compared.put(), was,
+				was.substring(0, was.indexOf('@')) + "@3", yours, null,
+				!was.startsWith("shadereditor/"), null);
 	}
 
 	private static int tint(View row) {

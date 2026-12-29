@@ -8,18 +8,18 @@ import androidx.annotation.Nullable;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.CompiledSource;
+import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
@@ -81,7 +81,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// The samples each word that a pass reads names.
 	@NonNull
 	private final Map<String, SoundTexture> sounds = new HashMap<>();
-	// What #pragma se input sound reads, the shader's own.
+	// What rawSound reads, the shader's own.
 	@Nullable
 	private SoundTexture.Samples own;
 	// By pass; null where the schedule needs none or before they are made.
@@ -163,6 +163,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private int lookPass = -1;
 	// Whether the run being drawn is the one the look captures.
 	private boolean capturing;
+	// The value of a name while one is asked, or what there is to tell where
+	// no pass has it.
+	@Nullable
+	private ValueLook value;
+	@Nullable
+	private ValueFacts unasked;
+	@Nullable
+	private ValueAsk valueAsked;
+	private boolean probing;
+	// Whether the frame drawn is one that no other follows.
+	private boolean probeFresh;
 	// The pass shown() found for shownFile last.
 	@Nullable
 	private ProjectPath shownFile;
@@ -489,6 +500,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				.outputs();
 		var names = new ArrayList<String>();
 		var file = keep != null ? keep.now(fileOf(pass), era) : fileOf(pass);
+		var kept = plan.passes().get(pass).keep();
+		int shared = kept != null ? kept.shared() : 0;
 		for (int at = 0; at < Integer.SIZE; ++at) {
 			if ((keeps(pass) & 1 << at) == 0) {
 				continue;
@@ -503,7 +516,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			for (int level = 0; level < target.levels(size); ++level) {
 				names.add(file + "\n" + name + " " + size.width() +
 						"x" + size.height() + " " + plan.format(pass, at) +
-						(level > 0 ? " " + level : ""));
+						(level > 0 ? " " + level : "") +
+						((shared & 1 << at) != 0 ? KeptStore.SHARED : ""));
 			}
 		}
 		return names;
@@ -589,14 +603,39 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return shared;
 	}
 
+	// GL thread. Puts picture, by the names of the store, into what is
+	// kept, as the next frame is to go on from it.
+	void showKept(@NonNull Map<String, byte[]> picture) {
+		for (int pass : schedule.frame) {
+			if (keeps(pass) != 0 && holdsKept(pass)) {
+				put(pass, picture::get);
+			}
+		}
+		if (rest != null) {
+			rest.wake();
+		}
+	}
+
+	private interface Texels {
+		@Nullable
+		byte[] of(@NonNull String name);
+	}
+
 	// Of pass, in place of what it starts as.
 	private void putKept(int pass) {
 		if (keep == null || keeps(pass) == 0) {
 			return;
+		} else if (goesOn[pass]) {
+			targets[pass].goOnFromKept();
+		} else {
+			put(pass, keep::get);
 		}
-		boolean put = goesOn[pass];
-		for (var part : put ? List.<KeepLook.Part>of() : partsOf(pass)) {
-			var texels = keep.get(part.name());
+	}
+
+	private void put(int pass, @NonNull Texels kept) {
+		boolean put = false;
+		for (var part : partsOf(pass)) {
+			var texels = kept.of(part.name());
 			put |= texels != null && ShaderState.write(device, part.texture(),
 					part.level(), texels, part.format(),
 					formats.layout(part.format()),
@@ -635,6 +674,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		if (look != null) {
 			look.applyTuning(tunings);
+		}
+		if (value != null) {
+			value.applyTuning(tunings);
 		}
 	}
 
@@ -1298,6 +1340,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int shown,
 			@NonNull Playback.Draw how,
 			boolean watched) {
+		// A step or the frame drawn again is the one looked at: its value
+		// is taken whatever the time of the last.
+		probeFresh = how != Playback.Draw.FRAME;
 		boolean looked = watched || until[shown] != null;
 		if (looked || how == Playback.Draw.FRAME) {
 			arrange(looked);
@@ -1338,24 +1383,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 		drawn = true;
 		stillDrawn = true;
 		swapFrame();
-	}
-
-	boolean asks() {
-		return plan.ask() >= 0;
-	}
-
-	// GL thread, after a frame. The pixel the se ask pass drew in it, red
-	// in the lowest byte, or 0 where there is none.
-	int readAsk() {
-		var target = plan.ask() >= 0 ? targets[plan.ask()] : null;
-		if (target == null) {
-			return 0;
-		}
-		var pixel = IntBuffer.allocate(1);
-		device.bindFramebuffer(target.completedFramebuffer());
-		device.readPixels(0, 0, 1, 1, pixel);
-		device.bindFramebuffer(null);
-		return pixel.get(0);
 	}
 
 	// GL thread. The next frames are timed by timer, by none with null.
@@ -1399,6 +1426,23 @@ final class PlanRuntime implements ShaderSwap.Build {
 		// As present() samples it: a thumbnail shrinks it so.
 		device.applySampling(targets[plan.output()].completed(0),
 				presentSampling);
+	}
+
+	// GL thread, GLES3. The small picture of an earlier state. Only a frame
+	// drawn straight to the screen is read there: the screen has also what
+	// is not the shader's, the limit behind the code and a fit.
+	@Nullable
+	GlTexture2D shootSmall(@NonNull ShaderRenderPipeline pipeline,
+			int width, int height) {
+		return onScreen ? pipeline.shootScreen(width, height)
+				: pipeline.shoot(picture());
+	}
+
+	// GL thread. What the running pass drew last.
+	@Nullable
+	GlTexture2D picture() {
+		keepPicture();
+		return last(plan.output());
 	}
 
 	// GL thread of a sound, whose plan is one pass without initial content.
@@ -1495,6 +1539,23 @@ final class PlanRuntime implements ShaderSwap.Build {
 			drawing = -1;
 			initializing = false;
 		}
+		if (value != null && !value.isHeld() &&
+				!plan.passes().get(value.pass).perFrame()) {
+			// As the look above.
+			initializing = true;
+			drawing = value.pass;
+			var size = targets[value.pass].size();
+			passFrame.scale(frame, size.width(), size.height());
+			passFrame.level = 0;
+			passFrame.fTimeMax = passes.get(value.pass).fTimeMax;
+			passFrame.time = 0;
+			passFrame.frame = 0;
+			device.bindFramebuffer(null);
+			value.capture(builtins, passFrame, textures, camera, sounds,
+					outputs, quad, size.width(), size.height(), false);
+			drawing = -1;
+			initializing = false;
+		}
 	}
 
 	// The passes of a loop one after the other, turns times, or one pass
@@ -1573,14 +1634,23 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// shares its textures, or draws into the screen, is drawn all the same.
 	private boolean rests(int pass) {
 		return rest != null && rest.isStill(pass) && !takesTurns(pass) &&
-				!(direct && pass == plan.output());
+				!(direct && pass == plan.output()) && !lacksValue(pass);
+	}
+
+	// Whether the value asked of pass is not yet of its newest picture, so
+	// that it is drawn until it is.
+	private boolean lacksValue(int pass) {
+		return value != null && value.pass == pass && value.isBehind() &&
+				!still[pass] && plan.passes().get(pass).perFrame();
 	}
 
 	// GL thread, after a frame. Whether every picture that goes on from the
 	// one before stands, so that the next frame draws what is there, but
 	// for what the frame's inputs change.
 	boolean isStill() {
-		if (glesVersion < 3) {
+		if (value != null && lacksValue(value.pass)) {
+			return false;
+		} else if (glesVersion < 3) {
 			// Its past counts as what changes in every frame (PlanPass).
 			return true;
 		} else if (rest != null) {
@@ -1687,29 +1757,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread. The pasts of the frame drawn last, none for a shader
-	// without; refused when this device cannot read one back. Paused, the
+	// without; null when this device cannot read one back. Paused, the
 	// pictures of the passes that cannot be drawn again the same too: what
 	// they were drawn from may be gone when they are shown again, as a
 	// camera's frame is.
-	@NonNull
-	List<ShaderState.Past> capturePasts(boolean paused)
-			throws StateRefused {
-		return capturePasts(paused, null);
-	}
-
-	// As above, with only not null of the passes without a past in it, and
-	// nothing else read.
-	@NonNull
-	private List<ShaderState.Past> capturePasts(boolean paused,
-			@Nullable Set<ProjectPath> only) throws StateRefused {
+	@Nullable
+	List<ShaderState.Past> capturePasts(boolean paused) {
 		if (paused) {
 			keepPicture();
 		}
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
 			boolean carried = schedule.carries(pass);
-			if (!carried && !(paused && !redraws(pass)) || only != null &&
-					(carried || !only.contains(fileOf(pass)))) {
+			if (!carried && !(paused && !redraws(pass))) {
 				continue;
 			}
 			var target = targets[pass];
@@ -1722,7 +1782,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 						target.formats(), target.read(), completed, older,
 						carried));
 			} else if (carried) {
-				throw StateRefused.device();
+				return null;
 			}
 		}
 		return pasts;
@@ -1741,27 +1801,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 				Change.PICTURE_SECOND).containsAll(passes.get(pass).changes);
 	}
 
-	// What the passes that read the camera and have no past show, for a
-	// state put in while the camera gave nothing; none that cannot be read.
-	@NonNull
-	List<ShaderState.Past> cameraPictures() {
-		if (camera == null || needsFrame()) {
-			return new ArrayList<>();
-		}
-		var readers = new HashSet<ProjectPath>();
-		for (int pass : schedule.frame) {
-			if (passes.get(pass).uniforms.containsKey(camera.sampler())) {
-				readers.add(fileOf(pass));
-			}
-		}
-		try {
-			return capturePasts(true, readers);
-		} catch (StateRefused | OutOfMemoryError e) {
-			// They are drawn black until Play.
-			return new ArrayList<>();
-		}
-	}
-
 	// The clocks as they are.
 	@NonNull
 	Map<ProjectPath, PassClock> copyClocks() {
@@ -1774,13 +1813,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return copies;
 	}
 
-	// Null when every pass with a past is one of pasts, as large and in the
+	// Whether every pass with a past is one of pasts, as large and in the
 	// same format as it was: all of them, or none goes on. Of a camera's
 	// shader under a pause the size may differ: what it was drawn from is
 	// gone, so its pictures are stretched into the new ones.
-	@Nullable
-	StateRefused refuses(@NonNull List<ShaderState.Past> pasts,
-			boolean paused) {
+	boolean fits(@NonNull List<ShaderState.Past> pasts, boolean paused) {
 		var left = new HashMap<ProjectPath, ShaderState.Past>();
 		for (var past : pasts) {
 			if (past.carried()) {
@@ -1788,28 +1825,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		for (int pass : schedule.frame) {
-			if (!schedule.carries(pass)) {
-				continue;
-			}
-			var target = targets[pass];
-			var past = left.remove(fileOf(pass));
-			if (past == null || target == null) {
-				return StateRefused.otherShader(fileOf(pass));
-			}
-			if (!isOf(past, target, paused && camera != null)) {
-				return StateRefused.otherTarget(past, target,
-						!plan.passes().get(pass).target().isFixed());
+			if (schedule.carries(pass) && !isOf(left.remove(fileOf(pass)),
+					targets[pass], paused && camera != null)) {
+				return false;
 			}
 		}
-		return left.isEmpty() ? null
-				: StateRefused.otherShader(left.keySet().iterator().next());
+		return left.isEmpty();
 	}
 
 	// Whether past is in the format of target and as large, unless its
 	// picture is to be stretched.
-	private static boolean isOf(@NonNull ShaderState.Past past,
+	private static boolean isOf(@Nullable ShaderState.Past past,
 			@Nullable PassTarget target, boolean anySize) {
-		return target != null &&
+		return past != null && target != null &&
 				past.formats().equals(target.formats()) &&
 				past.locations() == target.read() &&
 				(anySize || past.size().equals(target.size()) &&
@@ -2034,6 +2062,66 @@ final class PlanRuntime implements ShaderSwap.Build {
 				: null;
 	}
 
+	// GL thread, before a frame: takes the value ask names from the pass
+	// that compiles it, with null none. at is the pixel a fragment shader is
+	// asked about, 0 to 1 from the bottom left, chosen the vertex of one.
+	// now is the frame's. True when a probe began or moved: what a pass drew
+	// before was not captured.
+	boolean askValue(@Nullable ValueAsk ask, @NonNull float[] at,
+			int chosen, long now) {
+		if (Objects.equals(ask, valueAsked)) {
+			if (value == null) {
+				return false;
+			}
+			value.begin(now);
+			value.choose(chosen);
+			if (!value.move(at)) {
+				return false;
+			}
+			stillDrawn = false;
+			drawAll();
+			return true;
+		}
+		releaseValue();
+		valueAsked = ask;
+		if (ask == null) {
+			return false;
+		}
+		var spot = glesVersion >= 3 ? ValueLook.find(plan,
+				CompiledSource.language(glesVersion, device.minorVersion()),
+				tunings, ask, schedule) : null;
+		if (spot == null) {
+			unasked = ValueFacts.none(ask);
+			return false;
+		}
+		value = new ValueLook(device, plan, spot,
+				passes.get(spot.pass()).table, ask, tunings, at, chosen);
+		value.begin(now);
+		stillDrawn = false;
+		drawAll();
+		return true;
+	}
+
+	// GL thread, after a frame. What there is to tell of the value, or null.
+	@Nullable
+	ValueFacts valueFacts() {
+		if (value != null) {
+			return value.facts();
+		}
+		var none = unasked;
+		unasked = null;
+		return none;
+	}
+
+	private void releaseValue() {
+		if (value != null) {
+			value.release();
+			value = null;
+		}
+		valueAsked = null;
+		unasked = null;
+	}
+
 	private void releaseLook() {
 		if (look != null) {
 			look.release();
@@ -2073,6 +2161,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	public void release() {
 		decoded.cancel();
 		releaseLook();
+		releaseValue();
 		for (var linked : passes) {
 			linked.release();
 		}
@@ -2104,6 +2193,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			look = null;
 			lookPass = -1;
 		}
+		if (value != null) {
+			value.discard();
+			value = null;
+		}
+		valueAsked = null;
 		for (var linked : passes) {
 			linked.discard();
 		}
@@ -2218,6 +2312,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				capturing = pass == lookPass && target.level() == 0 &&
 						run == runs - 1 &&
 						turn == plan.passes().get(pass).turns() - 1;
+				probing = value != null && pass == value.pass &&
+						target.level() == 0 && run == runs - 1 &&
+						turn == plan.passes().get(pass).turns() - 1;
 				firstRun = turn == 0 && at == 0 && run == 0;
 				drawRun(pass, builtins, frame, turn * runs + run);
 			}
@@ -2267,6 +2364,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			// First, as it binds units the pass binds anew.
 			look.capture(builtins, passFrame, textures, camera, sounds,
 					outputs);
+		}
+		if (probing) {
+			value.capture(builtins, passFrame, textures, camera, sounds,
+					outputs, quad, target.width(), target.height(), probeFresh);
 		}
 		linked.bind(textures, camera, sounds, outputs);
 		var draw = linked.pass.draw();

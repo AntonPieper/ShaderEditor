@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -28,15 +30,22 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
+import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceAssembly;
 
 public class AddingLibraryTest {
@@ -136,10 +145,13 @@ public class AddingLibraryTest {
 				told.add(message == R.string.library_added ? "added"
 						: message == R.string.library_was_there
 								? "was there " + args[0]
+						: message == R.string.library_there_used
+								? "used " + args[0] + " in " + args[1]
 						: message == R.string.library_added_moved
 								? "added and moved " + args[1] + " to " + args[2]
 						: message == R.string.library_not_undone
-								? "not undone " + args[0] + " " + args[1]
+								? "not undone " + args[0] + " " +
+							((Said) args[1]).english()
 						: message == R.string.to_library_done
 								? "moved " + args[0] + " to " + args[1]
 						: message == R.string.to_library_kept
@@ -182,6 +194,38 @@ public class AddingLibraryTest {
 		document.replace(end, end, Text.of("x"));
 	}
 
+	// The line was deleted and the library is chosen again.
+	@Test
+	public void aLineThatIsPutBackIsNotCalledUnchanged() {
+		add();
+		run();
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(SHADER));
+		add();
+		run();
+		assertTrue(document.text().toString()
+				.startsWith("#include <noise/noise.glsl>\n"));
+		assertEquals("used lib/noise in main.frag",
+				told.get(told.size() - 1));
+	}
+
+	// Another app named something else meanwhile: not written over.
+	@Test
+	public void aManifestChangedMeanwhileIsNotWrittenOver()
+			throws IOException {
+		meanwhile = () -> {
+			meanwhile = () -> {
+			};
+			disk.write("shader-project.json",
+					"{\"libraries\": {\"noise\": \"zoe/noise@9\"}}\n");
+		};
+		add();
+		run();
+		assertTrue(told.toString(), told.contains("cannot add noise"));
+		assertTrue(disk.stored("shader-project.json").contains("zoe/noise@9"));
+		assertFalse(copied());
+	}
+
 	@Test
 	public void theLineGoesInAndOneUndoTakesAllBack() {
 		add();
@@ -207,6 +251,54 @@ public class AddingLibraryTest {
 		run();
 	}
 
+	// Its paths start at the file it becomes, not where the app keeps it.
+	@Test
+	public void aPassForATextOfAnUpdateIsReadFromTheLibrarysFolder()
+			throws Exception {
+		ProjectPath copy = ProjectPath.of("lib/glow");
+		ProjectPath waits = ProjectPath.of(HalfUpdate.folder(copy) +
+				"/bright.frag");
+		assertTrue(new File(root, copy.toString()).mkdirs());
+		disk.write(copy + "/bright.frag", "// mine\n" + SHADER);
+		disk.write("shader-project.json",
+				"{\"libraries\": {\"glow\": \"mira/glow@1\"}}");
+		disk.restart();
+		OpenProject.FolderTexts[] texts = {null};
+		disk.project.folderTexts(() -> true, read -> texts[0] = read);
+		disk.settle();
+		LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(
+				disk.project.files(), texts[0], copy, "mira/glow@1",
+				glow(2), glow(1), null, 0, "%s old");
+		compared.half().write(disk.project.files(),
+				compared.take().clashes());
+		disk.project.load(waits, ProjectStore.UNKNOWN,
+				problem -> disk.project.show(waits));
+		disk.settle();
+		Files.write(new File(libraries, "noise/soft.frag").toPath(),
+				SHADER.getBytes(StandardCharsets.UTF_8));
+		adding.add("key", disk.project, waits, null,
+				LibraryAdding.Source.bundled(
+						new DirectoryProjectFiles(libraries), "noise"),
+				List.of("soft.frag"), null);
+		run();
+		assertTrue(document(waits).text().toString().contains(
+				"#pragma se input \"../noise/soft.frag\"\n"));
+		assertEquals("// mine\n" + SHADER, disk.stored(
+				copy + "/bright.frag"));
+	}
+
+	private LibraryAdding.Source glow(int version) throws IOException {
+		File site = folder.newFolder();
+		assertTrue(new File(site, "glow").mkdir());
+		Files.write(new File(site, "glow/glow.glsl").toPath(),
+				"float glow;\n".getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(site, "glow/bright.frag").toPath(), ("// " +
+				version + "\n" + SHADER).getBytes(StandardCharsets.UTF_8));
+		return new LibraryAdding.Source(new DirectoryProjectFiles(site),
+				ProjectPath.of("glow"), "glow", "mira/glow@" + version, false,
+				Set.of());
+	}
+
 	private static final String READ = "#pragma se input " +
 			"\"lib/noise/soft.frag\"\nuniform sampler2D soft;";
 
@@ -222,10 +314,22 @@ public class AddingLibraryTest {
 		// Chosen again, it is there.
 		addPass("noise.glsl", "soft.frag");
 		assertEquals(text, document(main).text().toString());
+		assertEquals("was there lib/noise", told.get(told.size() - 1));
 		undo.run();
 		run();
 		assertEquals(SHADER, document(main).text().toString());
 		assertFalse(copied());
+	}
+
+	@Test
+	public void aPassThatIsReadAgainIsNotCalledUnchanged() throws IOException {
+		addPass("soft.frag");
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(SHADER));
+		addPass("soft.frag");
+		assertTrue(document.text().toString().contains(READ));
+		assertEquals("used lib/noise in main.frag",
+				told.get(told.size() - 1));
 	}
 
 	@Test
@@ -265,7 +369,8 @@ public class AddingLibraryTest {
 			type(document(edited));
 			undo.run();
 			run();
-			assertEquals("not undone noise " + edited, told.get(told.size() - 1));
+			assertEquals("not undone noise " + edited + " was changed since",
+					told.get(told.size() - 1));
 			assertTrue(copied());
 			assertTrue(document(main).text().toString().contains("noise"));
 			assertTrue(document(manifest).text().toString()
@@ -316,14 +421,25 @@ public class AddingLibraryTest {
 				List.of(pass), null);
 	}
 
+	// The files as the app builds them: what the editor holds, else the disk.
+	private ProjectFiles edited() {
+		ProjectFiles there = new DirectoryProjectFiles(root);
+		return path -> {
+			Document document = document(path);
+			if (document == null) {
+				return there.read(path);
+			}
+			byte[] bytes = document.text().toString()
+					.getBytes(StandardCharsets.UTF_8);
+			return new ProjectFiles.Content(bytes,
+					ProjectFiles.revision(bytes));
+		};
+	}
+
 	// The project with its lines builds, without a word of warning.
 	private void builds(ProjectPath entry) {
-		disk.project.flush(() -> {
-		});
-		run();
-		Preparation preparation = Preparation.prepare(
-				new DirectoryProjectFiles(root), entry, ProjectLimits.DEFAULT,
-				BuiltinNames.ALL);
+		Preparation preparation = Preparation.prepare(edited(), entry,
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
 		assertEquals(List.of(), preparation.diagnostics());
 		assertNotNull(preparation.plan());
 	}
@@ -341,7 +457,7 @@ public class AddingLibraryTest {
 		assertTrue(new File(root, "lib/fft/fft.glsl").isFile());
 		assertFalse(new File(root, "lib/spectrum/main.frag").exists());
 		assertTrue(document(manifest).text().toString()
-				.contains("shadereditor/fft@1"));
+				.contains("shadereditor/fft@2"));
 		builds(main);
 		undo.run();
 		run();
@@ -382,7 +498,7 @@ public class AddingLibraryTest {
 	public void theNotesOfBeforeStayBesideTheNewOnes() throws IOException {
 		put("MicrophoneNotes.frag", "precision highp float;\n" +
 				"#pragma se pass size=512x1\n" +
-				"#pragma se input microphone\n" +
+				"#pragma se input rawMicrophone filter=nearest\n" +
 				"uniform highp sampler2D samples;\n" +
 				"#include \"lib/spectrum.glsl\"\n" +
 				"void main() {\ngl_FragColor = old(samples);\n}\n");
@@ -427,6 +543,145 @@ public class AddingLibraryTest {
 			builds(main);
 			assertTrue(document.text().toString().startsWith(version));
 		}
+	}
+
+	// What GLSL ES 1.00 has not, of what a library may say.
+	private static final Pattern NEW = Pattern.compile("%|<<|>>|[^&]&[^&]|" +
+			"[^|]\\|[^|]|\\d+u\\b|\\b(u?int\\s+\\w+\\[\\]|uint|uvec[234]|" +
+			"[iu]sampler\\w+|texture|texelFetch|textureLod|textureSize|" +
+			"fwidth|round|trunc|switch|isnan|isinf|(un)?pack[SUH]\\w+|" +
+			"floatBitsTo\\w+|u?intBitsToFloat|out vec4 \\w+;)\\b");
+	private static final Pattern DECLARED = Pattern.compile(
+			"(?m)^\\w+ (\\w+)\\([^(){};]*\\);");
+
+	private static List<String> program(Preparation preparation,
+			ProjectPath entry) {
+		for (RenderPlan.Program program : preparation.plan().programs()) {
+			if (entry.equals(program.file())) {
+				return program.lines();
+			}
+		}
+		throw new AssertionError(entry + " is not built");
+	}
+
+	// What a program of files hands to the compiler, without what it skips.
+	private static String compiled(ProjectFiles files, ProjectPath entry) {
+		Preparation preparation = Preparation.prepare(files, entry,
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertEquals(List.of(), preparation.diagnostics());
+		// In one file, whose skipped lines are told.
+		String whole = String.join("\n", program(preparation, entry));
+		Preparation flat = Preparation.prepare(path -> path.equals(entry)
+				? new ProjectFiles.Content(
+						whole.getBytes(StandardCharsets.UTF_8), "")
+				: files.read(path), entry, ProjectLimits.DEFAULT,
+				BuiltinNames.ALL);
+		assertNotNull(whole, flat.plan());
+		List<Integer> off = BuiltTrees.of(flat.plan(), null)
+				.off(entry, 300);
+		String[] lines = PreprocessorScan.code(whole).split("\n", -1);
+		StringBuilder on = new StringBuilder();
+		for (int i = 0; i < lines.length; ++i) {
+			on.append(off.contains(i) || lines[i].startsWith("#") ? ""
+					: lines[i]).append('\n');
+		}
+		return on.toString();
+	}
+
+	// What one gets who only taps Add, in the shader New makes: it builds,
+	// also in a driver, as march's did not without a map().
+	@Test
+	public void theTickedFilesOfEveryBundledLibraryBuildInANewShader()
+			throws IOException {
+		String fresh = new String(Files.readAllBytes(new File(bundled(),
+				"../../../main/res/raw/new_shader.glsl").toPath()),
+				StandardCharsets.UTF_8);
+		String fresh3 = "#version 300 es\nprecision highp float;\n" +
+				"uniform vec2 resolution;\nout vec4 color;\n\n" +
+				"void main() {\n\tcolor = vec4(1.0);\n}\n";
+		for (String name : bundled().list((folder, file) ->
+				new File(folder, file).isDirectory())) {
+			for (String text : List.of(fresh, fresh3)) {
+				open();
+				Document document = document(main);
+				document.replace(0, document.text().length(), Text.of(text));
+				LibraryAdding.Source source = LibraryAdding.Source.bundled(
+						new DirectoryProjectFiles(bundled()), name);
+				List<String> ticked = new ArrayList<>();
+				try {
+					LibraryAdding.Look look = LibraryAdding.look(
+							new DirectoryProjectFiles(root), main,
+							path -> null, source);
+					ticked.add(look.entry());
+					for (LibraryAdding.Include one : look.files()) {
+						// The sheet names what it has.
+						assertTrue(name + "/" + one.file(),
+								LibraryAdding.isPass(one.file()) ||
+										!one.functions().isEmpty());
+					}
+				} catch (LibraryAdding.Refused e) {
+					throw new AssertionError(name, e);
+				}
+				Runnable add = () -> {
+					adding.add("key", disk.project, main, null, source, ticked,
+							null);
+					run();
+				};
+				add.run();
+				builds(main);
+				String code = compiled(edited(), main);
+				assertTrue(code, code.contains("resolution"));
+				Matcher declared = DECLARED.matcher(code);
+				while (declared.find()) {
+					assertTrue(name + " leaves " + declared.group(),
+							Pattern.compile("\\b" + declared.group(1) +
+									"\\([^(){};]*\\)\\s*\\{").matcher(code)
+									.find());
+				}
+				Matcher unknown = NEW.matcher(code);
+				assertFalse(name + " needs #version 300 es", text == fresh &&
+						unknown.find());
+				// Added again, nothing comes twice.
+				String added = document.text().toString();
+				add.run();
+				assertEquals(added, document.text().toString());
+				undo.run();
+				run();
+				assertEquals(text, document.text().toString());
+			}
+		}
+	}
+
+	private void leaves(String text) throws IOException {
+		Files.write(new File(libraries, "noise/noise.glsl").toPath(),
+				text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void whatALibraryLeavesToWriteComesWithItsComment()
+			throws IOException {
+		leaves("float n;\n\n/// How far `p` is.\n// In metres.\n" +
+				"highp float map(vec3 p,\n\tfloat t);\nvoid done();\n" +
+				"float here(float x);\n// float no();\n" +
+				"float here(float x) {\n\treturn map(vec3(x), x);\n}\n");
+		add();
+		run();
+		assertEquals("#include <noise/noise.glsl>\n\nvoid done() {\n}\n\n" +
+				"/// How far `p` is.\n// In metres.\n" +
+				"highp float map(vec3 p,\n\tfloat t) {\n\treturn float(0);\n" +
+				"}\n" + SHADER, document(main).text().toString());
+	}
+
+	@Test
+	public void whatTheShaderHasIsNotWrittenAgain() throws IOException {
+		leaves("float map(vec3 p);\n");
+		Document document = document(main);
+		String has = "float map(vec3 p) {\n\treturn p.x;\n}\n" + SHADER;
+		document.replace(0, document.text().length(), Text.of(has));
+		add();
+		run();
+		assertEquals("#include <noise/noise.glsl>\n" + has,
+				document.text().toString());
 	}
 
 	private void put(String path, String text) throws IOException {
@@ -495,7 +750,7 @@ public class AddingLibraryTest {
 		assertNull("left memory", document(manifest));
 		undo.run();
 		run();
-		assertEquals("not undone noise shader-project.json",
+		assertEquals("not undone noise shader-project.json was changed since",
 				told.get(told.size() - 1));
 		assertTrue(copied());
 		assertTrue(document(main).text().toString().contains("noise"));
@@ -810,7 +1065,8 @@ public class AddingLibraryTest {
 				boolean back = isKept(where);
 				undone.add(back);
 				assertEquals(where, !back,
-						told.contains("not undone glow main.frag"));
+						told.contains(
+						"not undone glow main.frag was changed since"));
 				disk.restart();
 				disk.load(main);
 				assertEquals(where, back, isKept(where));

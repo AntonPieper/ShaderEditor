@@ -1,0 +1,16 @@
+# Bibliotheken
+
+- [color](color/) Farben aus einer Zahl, für Verläufe und Paletten.
+- [digits](digits/) Zahlen ins Bild schreiben, dünn oder fett, in jeder Größe.
+- [drag](drag/) Ein Wert zum Ziehen mit dem Finger; er bleibt, wo du ihn lässt.
+- [fft](fft/) Zerlegt ein Bild oder Zahlen in Wellen, etwa zum starken Weichzeichnen.
+- [glow](glow/) Lässt Helles in die Umgebung leuchten.
+- [march](march/) Beleuchtet Körper im Raum; du schreibst map, den Abstand zu ihnen.
+- [noise](noise/) Zufallszahlen und weiches Rauschen, für Wolken und Körnung.
+- [pack](pack/) Eine Zahl in zwei Farbkanälen, viel feiner als in einem.
+- [sdf](sdf/) Kreise, Kästen und andere Formen zeichnen und verbinden.
+- [sense](sense/) Wie das Handy liegt, attitude(), und wo oben ist, senseGravity().
+- [spectrum](spectrum/) Wie laut jeder Ton ist und wann der Takt schlägt (Mikrofon).
+- [text](text/) Wörter aus einer Textdatei ins Bild schreiben.
+- [touch](touch/) Bis zu zehn Finger, mit Tempo, Tippen und Wischen.
+- [was](was/) touch, mouse und pointers wie früher in der App, für alte Shader.

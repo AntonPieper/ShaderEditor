@@ -64,12 +64,6 @@ public final class FolderListing {
 		/** The heading over the places of Explore. */
 		String explore();
 
-		/** "7 files", of one shader, or where there is no shader. */
-		String holdsFiles(int count);
-
-		/** The line of a folder that is a library, whatever it holds. */
-		String library();
-
 		/** Of one without a file. */
 		String holdsNothing();
 
@@ -212,8 +206,9 @@ public final class FolderListing {
 		}
 		if (main != null && main.indexOf('/') >= 0) {
 			// As a manifest's "passes/main.frag", named by its path.
-			rows.add(0, withDetail(fileRow(facts, facts.main(), main,
-					Row.Kind.TEXT), words.mainShader()));
+			Row row = withDetail(fileRow(facts, facts.main(), main,
+					Row.Kind.TEXT), words.mainShader());
+			rows.add(0, marked(List.of(row), facts).get(0));
 		}
 		return rows;
 	}
@@ -261,10 +256,10 @@ public final class FolderListing {
 				Shot shot = pictures.get(one.path());
 				rows.addAll(dress(facts, List.of(Latest.row(entry,
 						shot != null ? shot : one.shot(),
-						Latest.line(entry, null, words)))));
+						latest.line(entry, null, words)))));
 			} else {
 				Contents.Entry entry = new Contents.Entry(one.path(), false,
-						0);
+						0, Kept.of(one.key()).folder(one.path()));
 				Row row = Latest.row(entry, one.shot(),
 						words.in(one.from()));
 				// What was opened ran: a shader, however it is named.
@@ -448,11 +443,9 @@ public final class FolderListing {
 				facts.movableFolders().contains(folder)).get(0);
 	}
 
-	// A tile says it under its name, if it says anything there.
+	// The tile says it under its name.
 	private static Row withDetail(Row row, String detail) {
 		Row.Picture face = row.picture();
-		return row.with(face.under() != null || Contents.isMain(row.name())
-				? face.with(detail, face.inside())
-				: face, detail);
+		return row.with(face.with(detail, face.inside()), detail);
 	}
 }

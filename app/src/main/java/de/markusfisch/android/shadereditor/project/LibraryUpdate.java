@@ -3,10 +3,12 @@ package de.markusfisch.android.shadereditor.project;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -17,21 +19,40 @@ import java.util.TreeMap;
  * queue, but for {@link Compared#looked}.
  */
 public final class LibraryUpdate {
+	/**
+	 * KEPT and MERGED: what the user changed stays in the file. CUT: so does
+	 * what they typed after a kill cut it off, but its end may be missing.
+	 */
 	public enum State {
 		CHANGES,
 		NEW,
-		GOES
+		GOES,
+		KEPT,
+		MERGED,
+		CUT
 	}
 
 	// In a folder while its files are replaced, hidden: what a kill left has
 	// the date of today, so it would pass for the later one. It goes where
-	// the folder goes, and names the folder the files are from; no text is
-	// an Undo.
+	// the folder goes, and names the folder the files are from; nothing there
+	// is an Undo, or a merge of which the manifest says the version already.
+	// Of a merge a line more has the version it is from and the one it goes
+	// to, then each file has one, see LibraryThreeWay.Made; an empty copy has
+	// none of these. END is the last; it stays until the manifest is stored.
+	// A library that comes along has one that ends in NEEDED where the manifest
+	// names an older version of it, until its files are there.
+	// Where a published one is replaced, as its base is unknown, a line end is
+	// all that follows.
 	private static final String UPDATING = ".updating";
+	/** Hidden in a folder of old files kept: the app laid it aside. */
+	static final String ASIDE = ".aside";
+	private static final String END = "end";
+	private static final String NEEDED = "needed";
 
 	// A file that will be another or go: what it reads as, unsaved text
-	// included, and what is stored.
-	private record Old(byte[] text, byte[] stored) {
+	// included, and what is stored; there is what is in its place, which is
+	// another where a kill cut it off.
+	private record Old(byte[] text, byte[] stored, byte[] there) {
 	}
 
 	/**
@@ -40,32 +61,107 @@ public final class LibraryUpdate {
 	 * changed last, or {@link ProjectStore#UNKNOWN}. keep is a free folder
 	 * for the old files, mark what a kill left in target, or null; needed are
 	 * the libraries that come along, names what the manifest has to say of
-	 * them, older those that stay in an older version. calls is null until
-	 * they are looked at.
+	 * them, older those that stay in an older version. lost are the files whose
+	 * changes by the user go. note is what the mark in target says while it
+	 * is written, one line where nothing is merged. calls is null until they
+	 * are looked at. clashes are the files that both changed, which the user
+	 * decides; dropped those of which something decided goes.
 	 */
-	public record Side(ProjectPath target, ProjectPath from, String refused,
-			long changed, Map<String, State> files, ProjectPath keep, String mark,
-			List<String> needed, List<LibraryAdding.Older> older,
+	public record Side(ProjectPath target, ProjectPath from, Said refused,
+			long changed, Map<String, State> files, Set<String> lost,
+			ProjectPath keep, String mark, String note, List<String> needed,
+			List<LibraryAdding.Older> older,
 			LibraryCalls.Calls calls, Map<String, String> names,
 			Map<ProjectPath, byte[]> written,
-			Map<ProjectPath, Old> old) {
-		private Side(ProjectPath target, String refused) {
-			this(target, target, refused, ProjectStore.UNKNOWN, Map.of(), target,
-					null, List.of(), List.of(), LibraryCalls.NONE, Map.of(),
-					Map.of(), Map.of());
+			Map<ProjectPath, Old> old, List<HalfUpdate.Clash> clashes,
+			Set<String> dropped) {
+		private Side(ProjectPath target, Said refused) {
+			this(target, target, refused, ProjectStore.UNKNOWN, Map.of(),
+					Set.of(), target, null, "", List.of(), List.of(),
+					LibraryCalls.NONE, Map.of(), Map.of(), Map.of(),
+					List.of(), Set.of());
 		}
 
 		private Side looked(OpenProject.FolderTexts folder,
 				ProjectFiles files, Builtins builtins,
-				OpenProject.Wanted wanted) {
-			return new Side(target, from, refused, changed, this.files, keep,
-					mark, needed, older, !changes() ? LibraryCalls.NONE
-							: LibraryCalls.of(folder, files, target, old.keySet(), written,
-							builtins, wanted), names, written, old);
+				OpenProject.Wanted wanted, Set<String> yours) {
+			// What the user wrote and stays calls the library as a shader does.
+			Set<ProjectPath> library = new HashSet<>(old.keySet());
+			Set<ProjectPath> merged = new HashSet<>();
+			Set<String> open = new HashSet<>();
+			for (HalfUpdate.Clash clash : clashes) {
+				if (clash.open() > 0) {
+					open.add(clash.file());
+				}
+			}
+			for (String file : yours) {
+				ProjectPath path = below(target, file);
+				if (open.contains(file)) {
+					// What it calls is not decided yet.
+					continue;
+				} else if (!written.containsKey(path)) {
+					library.remove(path);
+				} else if (this.files.get(file) == State.MERGED ||
+						this.files.get(file) == State.CUT) {
+					merged.add(path);
+				}
+			}
+			return new Side(target, from, refused, changed, this.files, lost,
+					keep, mark, note, needed, older, !changes()
+							? LibraryCalls.NONE
+							: LibraryCalls.of(folder, files, target, library,
+							merged, written, builtins, wanted), names, written,
+					old, clashes, dropped);
 		}
 
 		public boolean changes() {
-			return !written.isEmpty();
+			// What is only told is told before the mark goes too.
+			return !written.isEmpty() || !clashes.isEmpty() ||
+					!dropped.isEmpty() || files.containsValue(State.CUT);
+		}
+
+		/** Whether one of its files is not decided yet. */
+		public boolean isOpen() {
+			for (HalfUpdate.Clash clash : clashes) {
+				if (clash.open() > 0) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		// The mark of a merge stays until the manifest is stored.
+		private boolean merges() {
+			return note.indexOf('\n') >= 0;
+		}
+
+		// What the mark says while it is undone: no folder.
+		private String undoing() {
+			return merges() ? note.substring(note.indexOf('\n')) : "";
+		}
+
+		// Whether both do the same to the same files.
+		private boolean is(Side other) {
+			if (!files.equals(other.files) ||
+					!Objects.equals(lost, other.lost) ||
+					!dropped.equals(other.dropped) || !names.equals(other.names) ||
+					!written.keySet().equals(other.written.keySet()) ||
+					!old.keySet().equals(other.old.keySet())) {
+				return false;
+			}
+			for (Map.Entry<ProjectPath, byte[]> file : written.entrySet()) {
+				if (!Arrays.equals(file.getValue(),
+						other.written.get(file.getKey()))) {
+					return false;
+				}
+			}
+			for (Map.Entry<ProjectPath, Old> file : old.entrySet()) {
+				if (!Arrays.equals(file.getValue().text(),
+						other.old.get(file.getKey()).text())) {
+					return false;
+				}
+			}
+			return true;
 		}
 	}
 
@@ -73,10 +169,15 @@ public final class LibraryUpdate {
 	 * take puts the library's files into the copy, put the copy's there. Of
 	 * a published library, published is what the manifest says of it once
 	 * it is taken, else null, was what it says now, and nothing is put.
+	 * base is what the site has of the version the copy is of, else null;
+	 * unknown: what the user changed cannot be told, as the site has that no
+	 * more, or the files are of several versions. half is where the files
+	 * that both changed are decided, or null: there is no base.
 	 */
 	public record Compared(ProjectPath copy, ProjectPath library,
 			ProjectPath manifest, Side take, Side put, String was,
-			String published, Set<String> yours) {
+			String published, Set<String> yours, LibraryAdding.Source base,
+			boolean unknown, HalfUpdate half) {
 		public boolean same() {
 			return take.refused() == null && put.refused() == null &&
 					!take.changes() && !put.changes();
@@ -88,18 +189,40 @@ public final class LibraryUpdate {
 		}
 
 		/**
+		 * Whether an update waits that can be given up: not once files are
+		 * written, as only the update makes the copy whole again.
+		 */
+		public boolean canAbort() {
+			return half != null && half.begun() && !cut();
+		}
+
+		/**
 		 * With the calls of both sides, or null once they are not wanted;
 		 * files reads what is no text of folder. On any one thread.
 		 */
 		public Compared looked(OpenProject.FolderTexts folder,
 				ProjectFiles files, Builtins builtins,
 				OpenProject.Wanted wanted) {
-			Side taken = take.looked(folder, files, builtins, wanted);
+			Side taken = take.looked(folder, files, builtins, wanted, yours);
 			Side given = taken.calls() == null ? null
-					: put.looked(folder, files, builtins, wanted);
+					: put.looked(folder, files, builtins, wanted, Set.of());
 			return given == null || given.calls() == null ? null
 					: new Compared(copy, library, manifest, taken, given, was,
-							published, yours);
+							published, yours, base, unknown, half);
+		}
+
+		/**
+		 * The side of now, compared later, that does what side of this one
+		 * was shown to do; refused where the files are others since.
+		 */
+		public Side again(Side side, Compared now)
+				throws LibraryAdding.Refused {
+			Side again = side.target().equals(copy) ? now.take : now.put;
+			if (!Objects.equals(was, now.was) || again.refused() != null ||
+					!side.is(again)) {
+				throw changed(copy);
+			}
+			return again;
 		}
 
 		/** What the manifest has to say of the copy. */
@@ -143,11 +266,24 @@ public final class LibraryUpdate {
 		public final String value;
 		/** Whether an update of it, or its undo, was cut off halfway. */
 		public final boolean cut;
+		/** The version the copy is of, the base of a merge, or 0 for none. */
+		public final int base;
+		/** The version an update that was cut off was going to, or 0. */
+		public final int to;
+		/** The update of it that waits, or null. */
+		public final HalfUpdate half;
+		/** Whether that is of another version than the copy is by now. */
+		public final boolean stale;
 
-		Published(String value, boolean cut) {
+		Published(String value, boolean cut, int base, int to,
+				HalfUpdate half, boolean stale) {
 			super(value);
 			this.value = value;
 			this.cut = cut;
+			this.base = base;
+			this.to = to;
+			this.half = half;
+			this.stale = stale;
 		}
 
 		public String id() {
@@ -157,14 +293,23 @@ public final class LibraryUpdate {
 
 	/** Not done, and not all could be put back. */
 	public static final class Half extends Exception {
-		Half(String message) {
-			super(message);
+		private final Said said;
+
+		Half(Said said) {
+			super(said.english());
+			this.said = said;
+		}
+
+		public Said said() {
+			return said;
 		}
 	}
 
-	// A folder with its files, and when they were changed last.
+	// A folder with its files, and when they were changed last; cut are those
+	// that a kill cut off, of which files has the whole ones of before, typed
+	// those that the user may have typed in then: their ends may be missing.
 	private record Folder(ProjectPath at, Map<String, byte[]> files,
-			long changed) {
+			long changed, Set<String> cut, Set<String> typed) {
 	}
 
 	private LibraryUpdate() {
@@ -203,19 +348,45 @@ public final class LibraryUpdate {
 	/**
 	 * Compare the copy with library, or, for null, with the folder its
 	 * manifest names. stored are the files as stored, folder their texts as
-	 * the editor has them, now the time.
+	 * the editor has them, now the time, old the name of the folder that
+	 * keeps the old files, %s the name of the folder they are from.
 	 */
 	public static Compared compare(ProjectStore stored,
 			OpenProject.FolderTexts folder, ProjectPath copy,
-			ProjectPath library, long now)
+			ProjectPath library, long now, String old)
 			throws LibraryAdding.Refused, Gone, Published {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
 		if (library == null) {
-			String text = text(files, manifest);
+			String text = manifest != null ? text(files, manifest) : null;
 			String published = published(text, copy.getFileName());
+			if (published == null && HalfUpdate.waits(stored, copy)) {
+				// Moved, or its line went: nothing says what it goes on with.
+				throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_NAMED,
+						copy.getFileName()));
+			}
 			if (published != null) {
-				throw new Published(published, stored.exists(mark(copy)));
+				String mark = marked(stored, copy);
+				Merging merging = Merging.read(mark, published);
+				if (merging.done()) {
+					// All was done, but for the mark.
+					unmark(stored, copy);
+					mark = null;
+				}
+				HalfUpdate half = HalfUpdate.read(stored, copy);
+				merging = merging.of(half, mark, published);
+				boolean stale = half != null &&
+						!half.was.equals(merging.of());
+				if (stale && half.isDone(stored, published)) {
+					HalfUpdate.abort(stored, copy);
+					half = null;
+				}
+				throw new Published(published, mark != null,
+						merging.all() || merging.mixed() ? 0
+								: LibraryAdding.version(merging.of()),
+						merging.to() != null
+								? LibraryAdding.version(merging.to()) : 0,
+						half, half != null && stale);
 			}
 			String value = origin(text, copy.getFileName());
 			if (value == null) {
@@ -230,8 +401,7 @@ public final class LibraryUpdate {
 		}
 		if (library.equals(copy) ||
 				LibraryAdding.path(manifest, library) == null) {
-			throw new LibraryAdding.Refused(library +
-					" is not a folder beside the project");
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_BESIDE));
 		}
 		String name = copy.getFileName();
 		LibraryAdding.Source source = source(files, library, name);
@@ -242,9 +412,10 @@ public final class LibraryUpdate {
 				limit());
 		LibraryAdding.entry(name, whole.keySet());
 		Compared compared = new Compared(copy, library, manifest,
-				take(stored, files, source, manifest, whole, mine, its),
-				put(stored, source, whole, mine, its), null, null,
-				Set.of());
+				take(stored, folder, source, manifest, whole, mine, its, 0,
+						null, Map.of(), null, old, false, null),
+				put(stored, source, whole, mine, its, old), null, null,
+				Set.of(), null, false, null);
 		if (compared.same()) {
 			unmark(stored, copy);
 			unmark(stored, library);
@@ -254,44 +425,183 @@ public final class LibraryUpdate {
 
 	/**
 	 * Compare the copy with library, the published one it is a copy of, as
-	 * the site has it now. What is put into its place is that alone.
+	 * the site has it now. What is put into its place is that alone. came is
+	 * the version the copy is of as the site has it, of one the app does not
+	 * bring, or null where it has it no more. asked is what the manifest said
+	 * of the copy when the two were asked for. Where the update waits,
+	 * library is its source, and its base is that of the merge.
 	 */
 	public static Compared comparePublished(ProjectStore stored,
-			OpenProject.FolderTexts folder, ProjectPath copy,
-			LibraryAdding.Source library, long now)
+			OpenProject.FolderTexts folder, ProjectPath copy, String asked,
+			LibraryAdding.Source library, LibraryAdding.Source came,
+			ProjectStore earlier, long now, String old)
 			throws LibraryAdding.Refused {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
 		String was = published(text(files, manifest), copy.getFileName());
-		if (was == null) {
+		if (was == null || !was.equals(asked)) {
 			throw changed(manifest);
 		}
 		Map<String, byte[]> whole = LibraryAdding.files(library,
 				library.folder(), true, limit());
 		// What an update that is cut off says it was doing.
 		ProjectPath from = ProjectPath.of(library.value());
-		Side take = take(stored, files, library, manifest, whole,
-				new Folder(from, whole, ProjectStore.UNKNOWN),
-				folder(stored, source(files, copy, copy.getFileName()), now));
+		// One that is cut off holds what goes beside what came.
+		Folder mine = folder(stored, source(files, copy, copy.getFileName()),
+				now, 2 * ZipProjectFiles.LIMITS.entries());
+		// The version the copy is of is the base of a merge. An empty copy
+		// takes all.
+		boolean bundled = LibraryAdding.isBundled(was);
+		Map<String, byte[]> base = null;
+		Map<String, LibraryThreeWay.Made> made = Map.of();
+		String of = was;
+		// Whether what the user changed cannot be told.
+		boolean unknown = false;
+		HalfUpdate half = HalfUpdate.read(stored, copy);
+		if (!mine.files().isEmpty()) {
+			String mark = marked(stored, copy);
+			Merging merging = Merging.read(mark, was).of(half, mark, was);
+			// Cut off on the way to a version that does not come now.
+			boolean elsewhere = merging.to() != null && LibraryAdding.version(
+					merging.to()) != LibraryAdding.version(library.value());
+			if (!elsewhere) {
+				of = merging.of();
+				made = merging.made();
+			}
+			if (merging.done()) {
+				// All was done, but for the mark.
+				unmark(stored, copy);
+				mark = null;
+			}
+			if (merging.all()) {
+				// An empty copy that was cut off is still one that takes all.
+				of = library.value();
+			} else if (half != null && half.was.equals(of) &&
+					half.source.value().equals(library.value())) {
+				base = half.base;
+				if (mark != null) {
+					// Also where the mark was cut off itself.
+					mend(stored, copy, mine);
+				}
+			} else if (bundled) {
+				base = BundledVersions.base(library.name(),
+						LibraryAdding.version(of), whole, earlier);
+			} else {
+				// Of such a cut, what the files are of is not known.
+				if (!elsewhere && !merging.mixed() && came != null && LibraryAdding.version(
+						came.value()) == LibraryAdding.version(of)) {
+					base = LibraryAdding.files(came, came.folder(), true,
+							limit());
+				}
+				unknown = base == null;
+			}
+		}
+		// Of an empty copy nothing is merged: all that was decided goes.
+		boolean goes = mine.files().isEmpty() && half != null &&
+				half.was.equals(of) &&
+				half.source.value().equals(library.value());
+		half = goes || half != null && base != null && base == half.base
+				? half : base == null ? null
+				: new HalfUpdate(copy, of, library, base);
+		int version = LibraryAdding.version(of);
+		// No version of a published library has the hashes of the app's.
+		Side take = take(stored, folder, library, manifest, whole,
+				new Folder(from, whole, ProjectStore.UNKNOWN, Set.of(),
+						Set.of()),
+				mine,
+				bundled ? version : 0, base, made, base != null
+						? of + " " + library.value() : unknown ? "" : END, old,
+				was.equals(library.value()), half);
+		room(files, copy, mine.files().keySet(), take);
 		Compared compared = new Compared(copy, from, manifest, take,
 				new Side(copy, null), was, library.value(),
-				LibraryAdding.isBundled(was)
-						? yours(take, copy, library.name()) : Set.of());
-		if (compared.same()) {
+				bundled ? yours(take, copy, library.name(), version)
+						: unknown ? Set.of()
+						: yours(take, copy, base != null ? base : whole),
+				came, unknown, half);
+		if (compared.same() && was.equals(library.value()) &&
+				take.names().isEmpty()) {
 			unmark(stored, copy);
 		}
 		return compared;
 	}
 
-	// The files of copy that go or become others and are none that the
-	// library name has had: what its user wrote.
+	// Puts the whole files of before in the place of those that a kill cut off
+	// while an Update or an Undo wrote them.
+	private static void mend(ProjectStore stored, ProjectPath copy,
+			Folder mine) throws LibraryAdding.Refused {
+		for (Map.Entry<String, WaitingUpdates.Writing> file :
+				HalfUpdate.writing(stored, copy).entrySet()) {
+			byte[] text = mine.files().get(file.getKey());
+			byte[] is = bytes(stored, below(copy, file.getKey()));
+			// Unsaved text is not of the kill.
+			if (file.getValue().before() != null && file.getValue().isCut(is) &&
+					LineMerge.same(text, is)) {
+				mine.files().put(file.getKey(), file.getValue().before());
+				mine.cut().add(file.getKey());
+			} else if (file.getValue().before() != null && text != null &&
+					file.getValue().lacksEnd(text)) {
+				mine.typed().add(file.getKey());
+			}
+		}
+	}
+
+	// A merge keeps the user's files beside the new ones: nothing is written
+	// where the next look could not read them all.
+	private static void room(ProjectStore files, ProjectPath copy,
+			Set<String> there, Side take) throws LibraryAdding.Refused {
+		Set<ProjectPath> then = new HashSet<>();
+		for (String file : there) {
+			then.add(below(copy, file));
+		}
+		for (ProjectPath own : List.of(below(copy, "main.frag"), below(copy,
+				ProjectManifest.FILE.toString()))) {
+			if (files.exists(own)) {
+				then.add(own);
+			}
+		}
+		for (Map.Entry<ProjectPath, byte[]> file : take.written().entrySet()) {
+			if (file.getValue() == null) {
+				then.remove(file.getKey());
+			} else if (file.getKey().toString().startsWith(copy + "/")) {
+				then.add(file.getKey());
+			}
+		}
+		if (then.size() > ZipProjectFiles.LIMITS.entries()) {
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.TOO_MANY_FILES,
+					String.valueOf(ZipProjectFiles.LIMITS.entries()),
+					copy.getFileName()));
+		}
+	}
+
+	// The files of copy that are not those of base: what its user wrote.
 	private static Set<String> yours(Side take, ProjectPath copy,
-			String name) {
+			Map<String, byte[]> base) {
 		Set<String> yours = new HashSet<>();
 		for (Map.Entry<ProjectPath, Old> file : take.old().entrySet()) {
-			if (!BundledVersions.shipped(name, file.getValue().text())) {
-				yours.add(file.getKey().toString()
-						.substring(copy.toString().length() + 1));
+			String path = file.getKey().toString()
+					.substring(copy.toString().length() + 1);
+			byte[] was = base.get(path);
+			byte[] is = file.getValue().text();
+			if (was == null || !LineMerge.same(sent(file.getKey(), was),
+					sent(file.getKey(), is))) {
+				yours.add(path);
+			}
+		}
+		return yours;
+	}
+
+	// The files of copy that are none that version of the library name has had:
+	// what its user wrote.
+	private static Set<String> yours(Side take, ProjectPath copy,
+			String name, int version) {
+		Set<String> yours = new HashSet<>();
+		for (Map.Entry<ProjectPath, Old> file : take.old().entrySet()) {
+			String path = file.getKey().toString()
+					.substring(copy.toString().length() + 1);
+			if (!BundledVersions.shipped(name, version, path,
+					file.getValue().text())) {
+				yours.add(path);
 			}
 		}
 		return yours;
@@ -306,9 +616,104 @@ public final class LibraryUpdate {
 		return below(folder, UPDATING);
 	}
 
+	// What the mark in folder says, or null: none, or no file of the app.
+	private static String marked(ProjectStore files, ProjectPath folder) {
+		return files.read(mark(folder)) instanceof ProjectFiles.Content content
+				? String.valueOf(SourceText.decode(content.bytes())) : null;
+	}
+
+	// What the mark of a merge says of the copy, of which the manifest says
+	// was: of is the version the files are of, to where they were going, or
+	// null; all: an empty copy that takes all; done: nothing is left to do;
+	// mixed: it was being replaced, so its files are of several versions.
+	private record Merging(String of, String to, boolean all, boolean done,
+			boolean mixed, Map<String, LibraryThreeWay.Made> made) {
+		static Merging read(String mark, String was) {
+			String[] lines = (mark != null ? mark : "").split("\n", -1);
+			boolean ended = lines.length > 1 &&
+					lines[lines.length - 1].equals(END);
+			// An app of before there was a merge wrote no line end.
+			boolean replaced = mark != null && (lines.length == 1 ||
+					lines.length == 2 && (lines[1].isEmpty() ||
+							lines[1].equals(NEEDED)));
+			if ((ended || replaced && lines.length == 2) &&
+					lines[0].equals(was)) {
+				return new Merging(was, null, false, true, false, Map.of());
+			} else if (replaced) {
+				return new Merging(was, null, false, false, true, Map.of());
+			} else if (ended && lines.length == 2) {
+				return new Merging(was, null, true, false, false, Map.of());
+			}
+			String[] line = ended ? lines[1].split(" ") : new String[0];
+			// The manifest may say the new version where an Undo was cut off.
+			if (line.length != 2 || !(line[0].equals(was) ||
+					line[1].equals(was))) {
+				return new Merging(was, null, false, false, false, Map.of());
+			}
+			Map<String, LibraryThreeWay.Made> made = new HashMap<>();
+			for (int i = 2; i < lines.length - 1; ++i) {
+				String[] parts = lines[i].split(" ", 4);
+				made.put(parts[3], new LibraryThreeWay.Made(parts[0],
+						Integer.parseInt(parts[1]), parts[2]));
+			}
+			return new Merging(line[0], line[1], false, false, false, made);
+		}
+
+		// A mark that was cut off itself is of half, the one that waits: only
+		// that makes the copy whole again.
+		Merging of(HalfUpdate half, String mark, String was) {
+			return half == null || mark == null || to != null || all || done ||
+					!was.equals(half.was) &&
+							!was.equals(half.source.value()) ? this
+					: new Merging(half.was, half.source.value(), false, false,
+							false, Map.of());
+		}
+	}
+
+	/**
+	 * Whether an update of copy waits that can be given up where it cannot be
+	 * compared: see {@link Compared#canAbort}.
+	 */
+	public static boolean canAbort(ProjectStore files, ProjectPath copy) {
+		return HalfUpdate.waits(files, copy) && marked(files, copy) == null;
+	}
+
 	private static void unmark(ProjectStore files, ProjectPath folder) {
-		if (files.exists(mark(folder))) {
+		if (marked(files, folder) != null) {
 			files.delete(mark(folder));
+		}
+	}
+
+	// Whether folder was being written as one that comes along; a mark of its
+	// own update says something else, and stays.
+	private static boolean comes(ProjectStore files, ProjectPath folder) {
+		String mark = marked(files, folder);
+		return mark != null && mark.endsWith("\n" + NEEDED);
+	}
+
+	private static void arrived(ProjectStore files, ProjectPath folder) {
+		if (comes(files, folder)) {
+			unmark(files, folder);
+		}
+	}
+
+	/**
+	 * The manifest says now that the files of copy are of version, by
+	 * applied, or null: no file was another. What waited for that is over,
+	 * but for what was decided since and is in no file.
+	 */
+	public static void named(ProjectStore files, ProjectPath copy,
+			String version, Applied applied) {
+		unmark(files, copy);
+		try {
+			HalfUpdate half = HalfUpdate.read(files, copy);
+			if (half != null && (applied != null
+					? HalfUpdate.is(files, copy, applied.half)
+					: half.isDone(files, version))) {
+				HalfUpdate.abort(files, copy);
+			}
+		} catch (LibraryAdding.Refused | OutOfMemoryError e) {
+			// The next compare takes it away.
 		}
 	}
 
@@ -330,10 +735,17 @@ public final class LibraryUpdate {
 	private static Folder folder(ProjectStore stored,
 			LibraryAdding.Source source, long now)
 			throws LibraryAdding.Refused {
+		return folder(stored, source, now, ZipProjectFiles.LIMITS.entries());
+	}
+
+	private static Folder folder(ProjectStore stored,
+			LibraryAdding.Source source, long now, int most)
+			throws LibraryAdding.Refused {
 		Map<String, byte[]> files = LibraryAdding.files(source,
-				source.folder(), false, limit());
+				source.folder(), false, limit(), most);
 		long changed = ProjectStore.UNKNOWN;
 		ProjectStore walk = stored.walk();
+		Set<String> looked = new HashSet<>();
 		for (Map.Entry<String, byte[]> file : files.entrySet()) {
 			ProjectPath path = below(source.folder(), file.getKey());
 			if (!Arrays.equals(bytes(walk, path), file.getValue())) {
@@ -342,25 +754,50 @@ public final class LibraryUpdate {
 				break;
 			}
 			ProjectPath in = ProjectPath.of(path.getFolder());
-			if (walk.list(in) instanceof ProjectStore.Entries entries) {
+			if (looked.add(in.toString()) &&
+					walk.list(in) instanceof ProjectStore.Entries entries) {
+				String prefix = in.toString().substring(Math.min(
+						in.toString().length(),
+						source.folder().toString().length() + 1));
 				for (ProjectStore.Entry entry : entries.entries()) {
-					if (entry.name().equals(path.getFileName()) &&
+					if (files.containsKey(prefix.isEmpty() ? entry.name()
+							: prefix + "/" + entry.name()) &&
 							entry.modified() > 0) {
 						changed = Math.max(changed, entry.modified());
 					}
 				}
 			}
 		}
-		return new Folder(source.folder(), files, changed);
+		return new Folder(source.folder(), files, changed, new HashSet<>(),
+				new HashSet<>());
 	}
 
-	private static Side take(ProjectStore stored, ProjectStore files,
-			LibraryAdding.Source source, ProjectPath manifest,
-			Map<String, byte[]> whole, Folder mine, Folder its) {
+	// mine is the library, its the copy; base: what both come from, of
+	// version, or null; made: see LibraryThreeWay, note: the second line of the
+	// mark, or null; says: the manifest names the version that comes already.
+	private static Side take(ProjectStore stored,
+			OpenProject.FolderTexts folder, LibraryAdding.Source source,
+			ProjectPath manifest, Map<String, byte[]> whole, Folder mine,
+			Folder its, int version, Map<String, byte[]> base,
+			Map<String, LibraryThreeWay.Made> made, String note,
+			String old, boolean says, HalfUpdate half) {
 		try {
+			ProjectStore files = folder.files();
 			LibraryAdding.Into into = LibraryAdding.into(files,
 					manifest);
-			Map<ProjectPath, byte[]> written = changes(its, whole);
+			LibraryThreeWay.Plan plan = base != null
+					? LibraryThreeWay.of(source.name(), version, its.files(),
+							base, whole, made, half, stored) : null;
+			Map<ProjectPath, byte[]> written = changes(its,
+					plan != null ? plan.files() : whole);
+			for (String file : its.cut()) {
+				ProjectPath path = below(its.at(), file);
+				if (plan != null && plan.files().containsKey(file) &&
+						!written.containsKey(path)) {
+					// As it was, but that is not there.
+					written.put(path, sent(path, plan.files().get(file)));
+				}
+			}
 			List<String> needed = new ArrayList<>();
 			List<LibraryAdding.Older> older = new ArrayList<>();
 			Map<String, String> names = new LinkedHashMap<>();
@@ -368,31 +805,118 @@ public final class LibraryUpdate {
 					manifest);
 			for (LibraryAdding.Found one : found.subList(1, found.size())) {
 				String there = into.there(one.name());
-				if (there != null &&
-						!LibraryAdding.isEmpty(files, into, there)) {
+				// One that is named was only cut off where the mark says so.
+				boolean cut = marked(stored, its.at()) != null;
+				if (there != null && !(into.entry(there) == null || cut
+						? LibraryAdding.unfinished(files, one, into, cut,
+						comes(stored, ProjectPath.of(into.lib() + "/" +
+								there)))
+						: LibraryAdding.isEmpty(files, into, there))) {
 					LibraryAdding.requireSame(files, one, into);
 					LibraryAdding.older(one, into, older);
+					if (one.value() != null &&
+							one.value().equals(into.entry(there))) {
+						// Its line says it.
+						arrived(stored, ProjectPath.of(into.lib() + "/" +
+								there));
+					}
+					// A kill came between the files and their line.
+					if (one.value() != null && into.entry(there) == null) {
+						names.put(there, one.value());
+					}
 					continue;
 				}
 				needed.add(one.name());
 				if (one.value() != null) {
 					names.put(one.name(), one.value());
 				}
+				ProjectPath at = ProjectPath.of(into.lib() + "/" + one.name());
+				Map<ProjectPath, byte[]> missing = new LinkedHashMap<>();
 				for (Map.Entry<String, byte[]> file : one.files().entrySet()) {
-					ProjectPath path = below(ProjectPath.of(into.lib() + "/" +
-							one.name()), file.getKey());
-					written.put(path, sent(path, file.getValue()));
+					ProjectPath path = below(at, file.getKey());
+					// What was cut off may have left some.
+					if (!(files.read(path)
+							instanceof ProjectFiles.Content content &&
+							Arrays.equals(content.bytes(), file.getValue()))) {
+						missing.put(path, sent(path, file.getValue()));
+					}
+				}
+				String line = into.entry(there != null ? there : one.name());
+				if (missing.isEmpty()) {
+					arrived(stored, at);
+				} else if (line != null && (!line.equals(one.value()) ||
+						comes(stored, at))) {
+					// Else what a kill leaves passes for the version named.
+					written.put(mark(at), (one.value() + "\n" + NEEDED)
+							.getBytes(StandardCharsets.UTF_8));
+				}
+				written.putAll(missing);
+			}
+			Map<String, State> told = Map.of();
+			Set<String> lost;
+			StringBuilder noted = new StringBuilder();
+			if (plan != null) {
+				// Deleted by the user and not changed since: it stays so,
+				// unless a file that stays includes it.
+				Map<ProjectPath, byte[]> deleted = new LinkedHashMap<>();
+				for (Map.Entry<String, byte[]> file : whole.entrySet()) {
+					ProjectPath path = below(its.at(), file.getKey());
+					if (!plan.files().containsKey(file.getKey())) {
+						deleted.put(path, sent(path, file.getValue()));
+					}
+				}
+				LibraryThreeWay.include(folder, written, deleted);
+				told = plan.told();
+				lost = plan.lost();
+				noted.append("\n").append(note);
+				Map<String, byte[]> all = new TreeMap<>(plan.files());
+				for (Map.Entry<String, byte[]> file : whole.entrySet()) {
+					// A file that comes back.
+					if (written.get(below(its.at(), file.getKey())) != null &&
+							!all.containsKey(file.getKey())) {
+						all.put(file.getKey(), file.getValue());
+					}
+				}
+				for (Map.Entry<String, byte[]> file : all.entrySet()) {
+					byte[] is = its.files().get(file.getKey());
+					String before = is != null ? LibraryThreeWay.hash(
+							file.getKey(), is) : "-";
+					LibraryThreeWay.Made one = made.get(file.getKey());
+					if (one != null && is != null && one.isPart(is, before)) {
+						before = one.before();
+					}
+					noted.append("\n").append(LibraryThreeWay.hash(
+							file.getKey(), file.getValue())).append(" ")
+							.append(LineMerge.length(file.getValue()))
+							.append(" ")
+							.append(before).append(" ").append(file.getKey());
+				}
+				noted.append("\n").append(END);
+			} else {
+				lost = null;
+				if (note != null) {
+					noted.append("\n").append(note);
 				}
 			}
-			return side(stored, its, mine, written, needed, older, names);
+			Set<String> dropped = half != null ? half.dropped(stored,
+					plan != null ? plan : new LibraryThreeWay.Plan(whole,
+							Map.of(), Set.of(), List.of())) : Set.of();
+			for (String file : its.typed()) {
+				if (!lost.contains(file)) {
+					told.put(file, State.CUT);
+				}
+			}
+			return side(stored, its, mine, written, needed, older, names,
+					told, lost, noted.toString(), says, old,
+					plan != null ? plan.clashes() : List.of(), dropped);
 		} catch (LibraryAdding.Refused e) {
-			return new Side(its.at(), e.getMessage());
+			return new Side(its.at(), e.said());
 		}
 	}
 
 	private static Side put(ProjectStore stored,
 			LibraryAdding.Source source, Map<String, byte[]> whole,
-			Folder mine, Folder its) {
+			Folder mine, Folder its, String old) {
 		try {
 			String name = source.name();
 			LibraryAdding.entry(name, its.files().keySet());
@@ -408,29 +932,36 @@ public final class LibraryUpdate {
 				if (!need.equalsIgnoreCase(name) && !(source.files().list(
 						below(mine.at(), "lib/" + need))
 						instanceof ProjectStore.Entries)) {
-					throw new LibraryAdding.Refused(name + " needs " + need +
-							". Open " + mine.at() + " and add " + need +
-							" to it first");
+					throw new LibraryAdding.Refused(Said.of(
+							Said.Kind.NEEDS_FIRST, name, need,
+							mine.at().toString()));
 				}
 			}
 			return side(stored, mine, its, changes(mine, files),
-					List.of(), List.of(), Map.of());
+					List.of(), List.of(), Map.of(), Map.of(), Set.of(), "",
+					false, old, List.of(), Set.of());
 		} catch (LibraryAdding.Refused e) {
-			return new Side(mine.at(), e.getMessage());
+			return new Side(mine.at(), e.said());
 		}
 	}
 
 	private static Side side(ProjectStore stored, Folder target,
 			Folder from, Map<ProjectPath, byte[]> written, List<String> needed,
-			List<LibraryAdding.Older> older, Map<String, String> names)
+			List<LibraryAdding.Older> older, Map<String, String> names,
+			Map<String, State> told, Set<String> lost, String note,
+			boolean says, String pattern, List<HalfUpdate.Clash> clashes,
+			Set<String> dropped)
 			throws LibraryAdding.Refused {
 		if (!stored.offers(target.at()).create()) {
-			throw new LibraryAdding.Refused("this folder cannot be changed");
+			throw new LibraryAdding.Refused(
+					Said.of(Said.Kind.READ_ONLY_FOLDER));
 		}
 		Map<ProjectPath, Old> old = new LinkedHashMap<>();
 		for (Map.Entry<String, byte[]> file : target.files().entrySet()) {
 			ProjectPath path = below(target.at(), file.getKey());
-			old.put(path, new Old(file.getValue(), bytes(stored, path)));
+			byte[] there = bytes(stored, path);
+			old.put(path, new Old(file.getValue(), target.cut().contains(
+					file.getKey()) ? file.getValue() : there, there));
 		}
 		Map<String, State> files = new LinkedHashMap<>();
 		int top = target.at().toString().length() + 1;
@@ -442,6 +973,12 @@ public final class LibraryUpdate {
 						? State.CHANGES : State.NEW);
 			}
 		}
+		if (!told.isEmpty()) {
+			// What stays is named too, in the order of the folder.
+			Map<String, State> all = new TreeMap<>(files);
+			all.putAll(told);
+			files = new LinkedHashMap<>(all);
+		}
 		String parent = target.at().getFolder();
 		List<String> taken = new ArrayList<>();
 		if (stored.list(parent.isEmpty() ? null : ProjectPath.of(parent))
@@ -450,16 +987,15 @@ public final class LibraryUpdate {
 				taken.add(entry.name());
 			}
 		}
-		String mark = null;
-		if (stored.exists(mark(target.at()))) {
-			mark = stored.read(mark(target.at()))
-					instanceof ProjectFiles.Content content
-					? String.valueOf(SourceText.decode(content.bytes())) : "";
-		}
+		// Those that come along lie beside it too.
+		taken.addAll(needed);
+		String mark = marked(stored, target.at());
+		mark = mark != null ? mark.split("\n", -1)[0] : null;
 		return new Side(target.at(), from.at(), null, from.changed(), files,
-				beside(target.at(), new Naming(taken).unused(
-						target.at().getFileName(), "")), mark, needed, older, null,
-				names, written, old);
+				lost, beside(target.at(), new Naming(taken).copyOf(
+						target.at().getFileName(), true, pattern)), mark,
+				(says ? "" : from.at()) + note,
+				needed, older, null, names, written, old, clashes, dropped);
 	}
 
 	// What has to be written so that target holds files; null for one that
@@ -493,7 +1029,7 @@ public final class LibraryUpdate {
 		return ProjectPath.of(folder + "/" + file);
 	}
 
-	private static byte[] bytes(ProjectFiles files, ProjectPath path)
+	static byte[] bytes(ProjectFiles files, ProjectPath path)
 			throws LibraryAdding.Refused {
 		ProjectFiles.Content content = content(files, path);
 		return content != null ? content.bytes() : null;
@@ -504,8 +1040,7 @@ public final class LibraryUpdate {
 			ProjectPath path) throws LibraryAdding.Refused {
 		ProjectFiles.Read read = files.read(path);
 		if (read instanceof ProjectFiles.Failed failed) {
-			throw new LibraryAdding.Refused(path + " cannot be read: " +
-					failed.reason());
+			throw new LibraryAdding.Refused(CapturedFiles.said(path, failed));
 		}
 		return (ProjectFiles.Content) read;
 	}
@@ -515,6 +1050,12 @@ public final class LibraryUpdate {
 		private final Side side;
 		private final Map<ProjectPath, byte[]> before = new LinkedHashMap<>();
 		private final Map<ProjectPath, byte[]> after = new LinkedHashMap<>();
+		// Where it was decided, which goes on once it is undone.
+		private Map<String, byte[]> half = Map.of();
+		// What one that was cut off before wrote of it.
+		private Map<String, WaitingUpdates.Writing> earlier = Map.of();
+		// The folders that were there: putting back leaves them.
+		private final Set<String> stood = new HashSet<>();
 
 		private Applied(Side side) {
 			this.side = side;
@@ -537,39 +1078,94 @@ public final class LibraryUpdate {
 		}
 
 		/**
-		 * Puts all back, or returns the file that was changed since, or
-		 * cannot be read or written, and why; then it may be asked again.
+		 * Puts all back, or returns why not: a file was changed since, or
+		 * cannot be read or written; then it may be asked again.
 		 */
-		public String takeBack(ProjectStore files) {
+		public Said takeBack(ProjectStore files) {
 			try {
 				for (Map.Entry<ProjectPath, byte[]> file : after.entrySet()) {
 					ProjectPath path = file.getKey();
 					if (!is(files, path, file.getValue()) &&
 							!is(files, path, before.get(path))) {
-						return path.toString();
+						return Said.of(Said.Kind.CHANGED_AFTER,
+								path.toString());
 					}
 				}
-				write(files, mark(side.target()), new byte[0], side.target());
+				boolean waits = HalfUpdate.waits(files, side.target());
+				// Its own is there where this failed before, or a change of it
+				// kept it.
+				if (waits && !half.isEmpty() && !HalfUpdate.is(files,
+						side.target(), half)) {
+					return Said.of(Said.Kind.LATER_UPDATE,
+							side.target().toString());
+				}
+				write(files, mark(side.target()), side.undoing().getBytes(
+						StandardCharsets.UTF_8), side.target(), stood);
+				for (ProjectPath mark : marks()) {
+					write(files, mark, side.written().get(mark),
+							side.target(), stood);
+				}
+				if (!waits && !half.isEmpty()) {
+					HalfUpdate.restore(files, side.target(), half);
+				}
+				if (!half.isEmpty()) {
+					writing(files);
+				}
 			} catch (LibraryAdding.Refused e) {
-				return e.getMessage();
+				return e.said();
 			} catch (OutOfMemoryError e) {
-				return ProjectFiles.NO_MEMORY.english();
+				return ProjectFiles.NO_MEMORY;
 			}
-			return restore(files);
+			return restore(files, side.merges(), true);
 		}
 
-		private String restore(ProjectStore files) {
-			String problem = null;
+		/** After takeBack, once the manifest says what it said. */
+		public void named(ProjectStore files) {
+			ProjectPath mark = mark(side.target());
+			try {
+				write(files, mark, before.get(mark), side.target(), stood);
+			} catch (LibraryAdding.Refused e) {
+				// It tells of an Undo that was cut off, which merges as well.
+			}
+		}
+
+		// Those of the libraries that come along.
+		private List<ProjectPath> marks() {
+			List<ProjectPath> marks = new ArrayList<>();
+			for (ProjectPath path : side.written().keySet()) {
+				if (path.getFileName().equals(UPDATING)) {
+					marks.add(path);
+				}
+			}
+			return marks;
+		}
+
+		// marked: the mark stays, as it does with a mix. later: what is there
+		// without a file that came was made since.
+		private Said restore(ProjectStore files, boolean marked,
+				boolean later) {
+			Said problem = null;
 			List<ProjectPath> paths = new ArrayList<>(before.keySet());
-			// The first is the mark, which stays with a mix.
-			for (int i = paths.size(); i-- > (problem == null ? 0 : 1); ) {
+			// The first is the mark.
+			for (int i = paths.size(); i-- >
+					(problem == null && !marked ? 0 : 1); ) {
 				try {
-					write(files, paths.get(i), before.get(paths.get(i)),
-							side.target());
+					ProjectPath path = paths.get(i);
+					if (problem != null &&
+							path.getFileName().equals(UPDATING)) {
+						// Its folder is not as it was.
+						continue;
+					}
+					if (!later || before.get(path) != null ||
+							files.exists(path)) {
+						write(files, path, before.get(path), side.target(),
+								stood);
+					}
 				} catch (LibraryAdding.Refused e) {
-					problem = e.getMessage();
+					problem = e.said();
 				} catch (OutOfMemoryError e) {
-					problem = paths.get(i) + ": " + ProjectFiles.NO_MEMORY;
+					problem = Said.of(Said.Kind.NAMED,
+							paths.get(i).toString(), ProjectFiles.NO_MEMORY);
 				}
 			}
 			return problem;
@@ -577,17 +1173,63 @@ public final class LibraryUpdate {
 
 		private void put(ProjectStore files, ProjectPath path, byte[] bytes)
 				throws LibraryAdding.Refused {
-			before.put(path, bytes(files, path));
+			before.put(path, was(files, path));
 			after.put(path, bytes);
-			write(files, path, bytes, side.target());
+			write(files, path, bytes, side.target(), Set.of());
+		}
+
+		// What a kill cut off is whole again once this is undone.
+		private byte[] was(ProjectStore files, ProjectPath path)
+				throws LibraryAdding.Refused {
+			byte[] is = bytes(files, path);
+			Old old = side.old().get(path);
+			return old != null && Arrays.equals(is, old.there())
+					? old.stored() : is;
+		}
+
+		// Says what is to be written, as after a kill nothing else tells a
+		// file that was cut off from one the user changed.
+		private void writing(ProjectStore files)
+				throws LibraryAdding.Refused {
+			Map<String, WaitingUpdates.Writing> writing =
+					new TreeMap<>(earlier);
+			String in = side.target() + "/";
+			for (Map.Entry<ProjectPath, byte[]> file :
+					side.written().entrySet()) {
+				ProjectPath path = file.getKey();
+				if (path.toString().startsWith(in)) {
+					writing.put(path.toString().substring(in.length()),
+							new WaitingUpdates.Writing(before.containsKey(path)
+									? before.get(path) : was(files, path),
+									file.getValue(), bytes(files, path)));
+				}
+			}
+			HalfUpdate.writing(files, side.target(), writing);
 		}
 
 		private void run(ProjectStore files, boolean keep)
 				throws LibraryAdding.Refused {
 			ProjectPath mark = mark(side.target());
+			Set<String> looked = new HashSet<>();
+			for (ProjectPath path : side.written().keySet()) {
+				for (String folder = path.getFolder(); !folder.isEmpty() &&
+						looked.add(folder);
+						folder = ProjectPath.of(folder).getFolder()) {
+					if (files.list(ProjectPath.of(folder))
+							instanceof ProjectStore.Entries) {
+						stood.add(folder);
+					}
+				}
+			}
+			if (!half.isEmpty()) {
+				writing(files);
+			}
 			before.put(mark, bytes(files, mark));
-			write(files, mark, side.from().toString().getBytes(
-					StandardCharsets.UTF_8), side.target());
+			write(files, mark, side.note().getBytes(
+					StandardCharsets.UTF_8), side.target(), Set.of());
+			if (keep) {
+				put(files, below(side.keep(), ASIDE), new byte[0]);
+			}
 			for (Map.Entry<ProjectPath, Old> old : keep
 					? side.old().entrySet()
 					: Set.<Map.Entry<ProjectPath, Old>>of()) {
@@ -608,11 +1250,17 @@ public final class LibraryUpdate {
 					}
 				}
 			}
+			for (ProjectPath path : marks()) {
+				write(files, path, null, side.target(), Set.of());
+				after.remove(path);
+			}
 			// Both are the same now, whatever was cut off before.
-			if (files.exists(mark(side.from()))) {
+			if (marked(files, side.from()) != null) {
 				put(files, mark(side.from()), null);
 			}
-			write(files, mark, null, side.target());
+			if (!side.merges()) {
+				write(files, mark, null, side.target(), Set.of());
+			}
 		}
 	}
 
@@ -623,15 +1271,25 @@ public final class LibraryUpdate {
 	 */
 	public static Applied apply(ProjectStore files, Side side, boolean keep)
 			throws LibraryAdding.Refused, Half {
+		if (side.isOpen()) {
+			// Another window gave up what was decided.
+			throw changed(side.target());
+		}
 		for (Map.Entry<ProjectPath, Old> old : side.old().entrySet()) {
 			// Saved meanwhile is not changed.
-			if (!is(files, old.getKey(), old.getValue().stored()) &&
+			if (!is(files, old.getKey(), old.getValue().there()) &&
 					!is(files, old.getKey(), old.getValue().text())) {
 				throw changed(old.getKey());
 			}
 		}
-		for (ProjectPath path : side.written().keySet()) {
-			if (!side.old().containsKey(path) && files.exists(path)) {
+		for (Map.Entry<ProjectPath, byte[]> file : side.written().entrySet()) {
+			ProjectPath path = file.getKey();
+			// Of a needed library that was cut off, part of a file may be there.
+			// What a mark says is the app's own.
+			if (!path.getFileName().equals(UPDATING) &&
+					!side.old().containsKey(path) && files.exists(path) &&
+					(path.toString().startsWith(side.target() + "/") ||
+							!begins(file.getValue(), bytes(files, path)))) {
 				throw changed(path);
 			}
 		}
@@ -639,18 +1297,22 @@ public final class LibraryUpdate {
 			throw changed(side.keep());
 		}
 		Applied applied = new Applied(side);
-		String problem;
+		applied.half = HalfUpdate.all(files, side.target());
+		if (side.mark() != null && !applied.half.isEmpty()) {
+			applied.earlier = HalfUpdate.writing(files, side.target());
+		}
+		Said problem;
 		try {
 			applied.run(files, keep);
 			return applied;
 		} catch (LibraryAdding.Refused e) {
-			problem = e.getMessage();
+			problem = e.said();
 		} catch (OutOfMemoryError e) {
-			problem = ProjectFiles.NO_MEMORY.english();
+			problem = ProjectFiles.NO_MEMORY;
 		}
-		String left = applied.restore(files);
+		Said left = applied.restore(files, false, false);
 		if (left != null) {
-			throw new Half(problem + "; " + left);
+			throw new Half(Said.of(Said.Kind.ALSO, problem, left));
 		}
 		throw new LibraryAdding.Refused(problem);
 	}
@@ -671,8 +1333,13 @@ public final class LibraryUpdate {
 	}
 
 	private static LibraryAdding.Refused changed(ProjectPath path) {
-		return new LibraryAdding.Refused(path +
-				" was changed since; compare again");
+		return new LibraryAdding.Refused(Said.of(Said.Kind.CHANGED_SINCE,
+				path.toString()));
+	}
+
+	static boolean begins(byte[] whole, byte[] part) {
+		return part.length <= whole.length && Arrays.equals(part,
+				Arrays.copyOf(whole, part.length));
 	}
 
 	private static boolean is(ProjectStore files, ProjectPath path,
@@ -682,10 +1349,11 @@ public final class LibraryUpdate {
 	}
 
 	// Null for bytes: no file there, nor the folders that leaves empty, but
-	// for stays. They go with it: a kill leaves no empty one, which a storage
-	// may take for that of a new file in other case.
-	private static void write(ProjectStore files, ProjectPath path,
-			byte[] bytes, ProjectPath stays) throws LibraryAdding.Refused {
+	// for stays and kept. They go with it: a kill leaves no empty one, which a
+	// storage may take for that of a new file in other case.
+	static void write(ProjectStore files, ProjectPath path,
+			byte[] bytes, ProjectPath stays, Set<String> kept)
+			throws LibraryAdding.Refused {
 		ProjectStore.Change change = null;
 		if (bytes != null) {
 			ProjectFiles.Content is = content(files, path);
@@ -696,6 +1364,7 @@ public final class LibraryUpdate {
 			String folder = path.getFolder();
 			while (!folder.isEmpty() && !folder.equals(stays.toString()) &&
 					!folder.equals(stays.getFolder()) &&
+					!kept.contains(folder) &&
 					files.list(ProjectPath.of(folder))
 							instanceof ProjectStore.Entries entries &&
 					entries.entries().size() == (goes != null ? 1 : 0) &&
@@ -706,8 +1375,8 @@ public final class LibraryUpdate {
 			change = goes != null ? files.delete(goes) : null;
 		}
 		if (change instanceof ProjectStore.Refused refused) {
-			throw new LibraryAdding.Refused(path + " cannot be written: " +
-					refused.reason());
+			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_WRITTEN,
+					path.toString(), refused.said()));
 		}
 	}
 }

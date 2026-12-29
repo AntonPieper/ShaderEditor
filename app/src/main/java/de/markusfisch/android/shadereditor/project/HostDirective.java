@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One #pragma se input, se pass, se sound or se ask line parsed into values.
+ * One #pragma se input, se pass or se sound line parsed into values.
  * Only the directive's own text is checked here; a null option was not written.
  *
  * @param command null when it could not be read
@@ -37,9 +37,9 @@ public record HostDirective(
 		Ask ask,
 		List<ProjectPath> paths,
 		List<ProjectDiagnostic> diagnostics) {
-	public static final String MICROPHONE = "microphone";
-	public static final String SOUND = "sound";
-	public static final String PLAYBACK = "playback";
+	public static final String MICROPHONE = "rawMicrophone";
+	public static final String SOUND = "rawSound";
+	public static final String PLAYBACK = "rawPlayback";
 	static final String WHERE_KEY = "where";
 	/** The uniform in which a pass reads what where= names. */
 	public static final String TILES = "se_tiles";
@@ -52,7 +52,7 @@ public record HostDirective(
 	public static final List<String> AXES = List.of("x", "y", "pressure",
 			"size", "touch_major", "touch_minor", "tool_major",
 			"tool_minor", "orientation", "tilt", "distance");
-	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND, ASK}
+	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	/** What an input says its file is, where its ending does not do. */
 	public enum As {GLSL, TEXT}
@@ -185,6 +185,15 @@ public record HostDirective(
 					ShaderLanguage.textByDefault(source.toString());
 		}
 
+		/**
+		 * Whether only the uniform's name says it: no line, and line is its
+		 * declaration's.
+		 */
+		public boolean byName() {
+			return uniform != null && uniform.equals(word) && min == null &&
+					mag == null && wrapS == null;
+		}
+
 		/** Whether it reads the pass it is in. */
 		boolean isSelf() {
 			return SELF.equals(word) || (source == null && word == null &&
@@ -202,9 +211,11 @@ public record HostDirective(
 			int line,
 			Format format,
 			ProjectPath initial,
-			boolean keep) {
+			boolean keep,
+			boolean shared) {
 		boolean says(Output other) {
 			return format == other.format && keep == other.keep &&
+					shared == other.shared &&
 					Objects.equals(initial, other.initial);
 		}
 	}
@@ -266,24 +277,19 @@ public record HostDirective(
 	}
 
 	/**
-	 * What a uniform of any name asks the app for as a list: the touches or
-	 * a sensor by Android's type of it. a and b are the values of a touch
-	 * that stand in x and y, as indices of AXES.
+	 * A list of the touches or of a sensor, which a uniform vec4 asks for:
+	 * by its name alone, or, for two values of a touch, by a line. a and b
+	 * are the values of a touch that stand in x and y, as indices of AXES.
 	 *
+	 * @param what    a word of ListWords.LISTS
 	 * @param uniform the name in the declaration, null until it is read
-	 * @param rows    0 for the newest one, else of its array: how many, or -1
-	 *                where that is no plain number
+	 * @param rows    of its array: how many, or -1 where that is no plain
+	 *                number
 	 */
 	public record Ask(ProjectPath file, int line, String what, int a, int b,
 			String uniform, int rows) {
-		public static final String TOUCHES = "touches";
-
 		public boolean isTouches() {
-			return what.equals(TOUCHES);
-		}
-
-		public boolean isList() {
-			return rows != 0;
+			return what.equals(ListWords.TOUCHES);
 		}
 
 		/** The uniform that says how many rows there are. */
@@ -320,20 +326,24 @@ public record HostDirective(
 	public static final int MAX_FPS = 240;
 	/** Most runs of one pass in a frame, and of all passes of a build. */
 	public static final int MAX_STEPS = 64;
-	public static final int MAX_RUNS = 256;
+	public static final int MAX_RUNS = 512;
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b.*",
+			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b.*",
 			Pattern.DOTALL);
-	// se input, pass, output, loop, control, draw, sound or ask behind other
+	// se input, pass, output, loop, control, draw or sound behind other
 	// text: the compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound|ask)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
-	private static final Pattern SENSOR = Pattern.compile(
-			"[A-Za-z]\\w*(\\.\\w+)+");
+	// What lines named before these words.
+	private static final Map<String, String> OLD_WORDS = Map.of(
+			"touches", ListWords.TOUCHES, "microphone", MICROPHONE,
+			"playback", PLAYBACK, "sound", SOUND);
+	// How sensors were named before, by the type Android gives them.
+	private static final String ANDROID_SENSOR = "android.sensor.";
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
 	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 	private static final Pattern SIZE = Pattern.compile(
@@ -448,7 +458,6 @@ public record HostDirective(
 				case "control" -> Command.CONTROL;
 				case "draw" -> Command.DRAW;
 				case "sound" -> Command.SOUND;
-				case "ask" -> Command.ASK;
 				default -> null;
 			};
 			if (command == Command.INPUT) {
@@ -465,8 +474,11 @@ public record HostDirective(
 				draw(tokens);
 			} else if (command == Command.SOUND) {
 				sound(tokens);
-			} else if (command == Command.ASK) {
-				ask(tokens);
+			} else if (tokens.get(1).equals("ask")) {
+				// The app asks no pass any more: the line is left alone.
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING,
+						Said.of(Said.Kind.ASK_GONE), at.file(), at.line()));
 			} else if (tokens.get(1).equals("target")) {
 				formerPass(tokens);
 			} else {
@@ -510,8 +522,19 @@ public record HostDirective(
 			int first = 2;
 			ProjectPath source = null;
 			String word = null;
-			if (tokens.size() > 2 && (tokens.get(2).equals(Ask.TOUCHES) ||
-					SENSOR.matcher(tokens.get(2)).matches())) {
+			String written = tokens.size() > 2 ? tokens.get(2) : "";
+			String now = OLD_WORDS.get(written);
+			if (now != null) {
+				error(Said.Kind.OLD_WORD, written, now, now.equals(
+						ListWords.TOUCHES) ? "uniform vec4 " + now + "[32]"
+						: "uniform highp sampler2D " + now);
+				return;
+			} else if (ListWords.SENSORS.contains(written) ||
+					written.startsWith(ANDROID_SENSOR)) {
+				error(Said.Kind.SENSOR_LINE, written,
+						String.join(", ", ListWords.SENSORS));
+				return;
+			} else if (written.equals(ListWords.TOUCHES)) {
 				list(tokens);
 				return;
 			} else if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
@@ -523,7 +546,10 @@ public record HostDirective(
 				++first;
 				if (!WORDS.contains(word)) {
 					error(Said.Kind.UNKNOWN_SOURCE, word, SELF,
-							MICROPHONE, SOUND, PLAYBACK, Ask.TOUCHES);
+							MICROPHONE, SOUND, PLAYBACK, ListWords.TOUCHES);
+					return;
+				} else if (tokens.size() == 3 && !word.equals(SELF)) {
+					error(Said.Kind.SAMPLES_LINE, word);
 					return;
 				}
 			}
@@ -588,22 +614,24 @@ public record HostDirective(
 		// The touches or a sensor, which no file or texture stands for.
 		private void list(List<String> tokens) {
 			int errors = diagnostics.size();
-			String what = tokens.get(2);
-			Map<String, String> options = options(tokens, 3,
-					what.equals(Ask.TOUCHES) ? List.of("axes") : List.of(),
+			Map<String, String> options = options(tokens, 3, List.of("axes"),
 					"input");
-			String said = options.containsKey("axes")
-				? options.get("axes") : "x,y";
+			if (diagnostics.size() > errors) {
+				return;
+			} else if (options.isEmpty()) {
+				error(Said.Kind.TOUCHES_LINE);
+				return;
+			}
+			String said = options.get("axes");
 			String[] axes = said.split(",", -1);
 			int a = axes.length == 2 ? AXES.indexOf(axes[0]) : -1;
 			int b = axes.length == 2 ? AXES.indexOf(axes[1]) : -1;
-			if (diagnostics.size() > errors) {
-				return;
-			} else if (a < 0 || b < 0) {
+			if (a < 0 || b < 0) {
 				error(Said.Kind.AXES, said, String.join(", ", AXES));
 				return;
 			}
-			ask = new Ask(at.file(), at.line(), what, a, b, null, 0);
+			ask = new Ask(at.file(), at.line(), ListWords.TOUCHES, a, b, null,
+					0);
 		}
 
 		private void pass(List<String> tokens) {
@@ -691,12 +719,12 @@ public record HostDirective(
 			String initial = options.get("initial");
 			ProjectPath path = initial != null ? path(initial) : null;
 			String keep = options.get("keep");
-			if (keep != null && !keep.equals("yes")) {
-				error(Said.Kind.BAD_CHOICE, "keep", keep, "yes");
+			if (keep != null && !keep.equals("yes") && !keep.equals("shared")) {
+				error(Said.Kind.BAD_KEEP, keep);
 			}
 			if (diagnostics.size() == errors) {
 				output = new Output(at.file(), at.line(), format, path,
-						keep != null);
+						keep != null, "shared".equals(keep));
 			}
 		}
 
@@ -755,18 +783,6 @@ public record HostDirective(
 			name(path(tokens.get(2)));
 			if (tokens.size() > 3) {
 				error(Said.Kind.SOUND_ONLY_PATH,
-					tokens.get(3));
-			}
-		}
-
-		private void ask(List<String> tokens) {
-			if (tokens.size() < 3) {
-				error(Said.Kind.ASK_NEEDS);
-				return;
-			}
-			name(path(tokens.get(2)));
-			if (tokens.size() > 3) {
-				error(Said.Kind.ASK_ONLY_PATH,
 					tokens.get(3));
 			}
 		}

@@ -1,0 +1,161 @@
+<!-- The way back: the knob of the last seconds, the earlier pictures and
+	what is done with the one chosen. Where the window is low, as in
+	landscape, all but the buttons scrolls. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical"
+	android:paddingBottom="@dimen/se_margin_sheet">
+
+<androidx.core.widget.NestedScrollView
+	android:id="@+id/go_back_scroll"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_weight="1">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical">
+
+		<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:baselineAligned="true"
+			android:paddingHorizontal="@dimen/se_margin_sheet">
+
+			<TextView
+				android:id="@+id/go_back_title"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginEnd="16dp"
+				android:accessibilityHeading="true"
+				android:text="@string/go_back"
+				android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+			<TextView
+				android:id="@+id/go_back_shown"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:gravity="end"
+				android:textAppearance="?attr/textAppearanceTitleMedium"
+				android:textColor="?attr/colorPrimary" />
+		</LinearLayout>
+
+		<LinearLayout
+			android:id="@+id/go_back_seconds"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical"
+			android:paddingHorizontal="@dimen/se_margin_sheet">
+
+			<com.google.android.material.slider.Slider
+				android:id="@+id/go_back_knob"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:contentDescription="@string/go_back_knob"
+				android:valueFrom="0"
+				android:valueTo="1"
+				app:tickVisible="false" />
+
+			<LinearLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content">
+
+				<de.markusfisch.android.shadereditor.widget.WholeWordsTextView
+					android:id="@+id/go_back_oldest"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:gravity="start"
+					android:textAppearance="?attr/textAppearanceBodySmall"
+					android:textColor="?attr/colorOnSurfaceVariant" />
+
+				<de.markusfisch.android.shadereditor.widget.WholeWordsTextView
+					android:importantForAccessibility="no"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:gravity="center"
+					android:text="@string/go_back_every_second"
+					android:textAppearance="?attr/textAppearanceBodySmall"
+					android:textColor="?attr/colorOnSurfaceVariant" />
+
+				<de.markusfisch.android.shadereditor.widget.WholeWordsTextView
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:gravity="end"
+					android:text="@string/go_back_now"
+					android:textAppearance="?attr/textAppearanceBodySmall"
+					android:textColor="?attr/colorOnSurfaceVariant" />
+			</LinearLayout>
+		</LinearLayout>
+
+		<TextView
+			android:id="@+id/go_back_before"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="12dp"
+			android:paddingHorizontal="@dimen/se_margin_sheet"
+			android:text="@string/go_back_earlier"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<HorizontalScrollView
+			android:id="@+id/go_back_row"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:clipToPadding="false"
+			android:scrollbars="none"
+			android:paddingHorizontal="@dimen/se_margin_sheet">
+
+			<LinearLayout
+				android:id="@+id/go_back_pictures"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:orientation="horizontal" />
+		</HorizontalScrollView>
+
+		<TextView
+			android:id="@+id/go_back_none"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:paddingHorizontal="@dimen/se_margin_sheet"
+			android:text="@string/go_back_nothing"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:visibility="gone" />
+	</LinearLayout>
+</androidx.core.widget.NestedScrollView>
+
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="@dimen/se_margin_sheet"
+		android:layout_marginTop="@dimen/se_margin_screen"
+		android:gravity="end">
+
+		<Button
+			android:id="@+id/go_back_cancel"
+			style="@style/Widget.Material3.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:minWidth="64dp"
+			android:text="@android:string/cancel" />
+
+		<Button
+			android:id="@+id/go_back_confirm"
+			style="@style/Widget.Material3.Button"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:text="@string/go_back_confirm" />
+	</de.markusfisch.android.shadereditor.widget.ButtonRow>
+</LinearLayout>

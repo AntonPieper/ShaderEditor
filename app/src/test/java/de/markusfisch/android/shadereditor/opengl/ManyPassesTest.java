@@ -61,27 +61,27 @@ public class ManyPassesTest {
 	// The deepest graph the files of a build allow.
 	@Test
 	public void aChainAsLongAsTheFilesAllowBuilds() {
-		assertEquals(255, chain(254, "").plan().passes().size());
+		assertEquals(511, chain(510, "").plan().passes().size());
 	}
 
 	@Test
 	public void moreRunsThanAFrameDrawsSaysSo() {
-		var preparation = chain(59, "#pragma se pass steps=5");
+		var preparation = chain(59, "#pragma se pass steps=9");
 
 		assertNull(preparation.plan());
 		assertTrue(preparation.diagnostics().toString(), preparation
 				.diagnostics().get(0).message().contains(
-						"would run more than 256 times a frame"));
+						"would run more than 512 times a frame"));
 	}
 
 	@Test
 	public void moreFilesThanABuildReadsSaysSo() {
-		var preparation = chain(256, "");
+		var preparation = chain(512, "");
 
 		assertNull(preparation.plan());
 		var first = preparation.diagnostics().get(0);
-		assertEquals(path("p254.frag"), first.file());
+		assertEquals(path("p510.frag"), first.file());
 		assertTrue(first.message(), first.message().contains(
-				"reads more than the limit of 256 files"));
+				"reads more than the limit of 512 files"));
 	}
 }

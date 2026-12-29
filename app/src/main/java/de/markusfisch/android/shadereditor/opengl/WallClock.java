@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 
 import java.util.Calendar;
+import java.util.TimeZone;
 
 // The clock on the wall, and the calendar beside it. Any thread.
 public interface WallClock {
@@ -13,6 +14,11 @@ public interface WallClock {
 
 	// UTC, since 1970.
 	long millis();
+
+	// Seconds local time is ahead of UTC then, summer time included.
+	default int utcOffset(long millis) {
+		return TimeZone.getDefault().getOffset(millis) / 1000;
+	}
 
 	@NonNull
 	default Date date(long millis) {

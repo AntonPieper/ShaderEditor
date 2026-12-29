@@ -21,6 +21,7 @@ import de.markusfisch.android.shadereditor.hardware.SensorEvents;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 
 // What a host that draws when asked is told of a picture with a past: when
@@ -120,6 +121,32 @@ public class EngineRestTest {
 		untilItRests();
 	}
 
+	// A value is taken once a second: that of the picture that stands too.
+	@Test
+	public void itRestsOnceTheValueAskedIsOfItsLastPicture() {
+		var values = new ArrayList<ValueFacts>();
+		device.captured = new float[]{2f, 0f, 0f, 0f,
+				Float.intBitsToFloat(256 + 1)};
+		engine.setPlan(prepare("main.frag", PAST, "main.vert", lines(
+				"#version 300 es",
+				"#pragma se draw points vertices=1 copies=1 blend=mix",
+				"void main() {", "	float a = 1.0;",
+				"	gl_Position = vec4(a);", "}")), 1f, "main.frag", null);
+		frame();
+		engine.askValue(new ValueAsk(path("main.vert"), 3, "	float ", "a"),
+				values::add);
+		frame();
+		assertEquals(1, values.size());
+		int frames = untilItRests();
+		assertEquals(2, values.size());
+		assertTrue(frames + " frames", frames >= 60);
+		// Without one it waits for nothing.
+		engine.askValue(null, null);
+		touch();
+		frame();
+		assertTrue(untilItRests() < 60);
+	}
+
 	private void finger(int action, int what, float x) {
 		var values = new float[Touch.AXES.size()];
 		values[0] = x;
@@ -131,7 +158,7 @@ public class EngineRestTest {
 	@Test
 	public void aFingerThatOnlyMovesIsListedInOneFrame() {
 		engine.setPlan(prepare("main.frag", lines("#version 300 es",
-				"#pragma se input touches", "uniform highp vec4 rows[4];",
+				"#pragma se input rawTouches axes=x,y", "uniform highp vec4 rows[4];",
 				"uniform highp int rowsCount;", "out highp vec4 color;",
 				"void main() {}")), 1f, "main.frag", null);
 		frame();

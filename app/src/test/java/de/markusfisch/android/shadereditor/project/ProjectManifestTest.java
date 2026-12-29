@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -8,6 +9,19 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class ProjectManifestTest {
+	@Test
+	public void theMainShaderIsTheEntryElseMainFrag() {
+		ProjectPath wide = ProjectPath.of("Pond/src/wide.frag");
+		ProjectPath main = ProjectPath.of("Pond/main.frag");
+		assertEquals(wide, ProjectManifest.mainShader("Pond", wide,
+				at -> true));
+		assertEquals(main, ProjectManifest.mainShader("Pond", wide,
+				main::equals));
+		assertEquals(main, ProjectManifest.mainShader("Pond", null,
+				main::equals));
+		assertNull(ProjectManifest.mainShader("Pond", wide, at -> false));
+	}
+
 	@Test
 	public void absentManifestIsVersionOneWithMainEntry() {
 		assertEquals(1, ProjectManifest.DEFAULT.projectVersion());
@@ -244,5 +258,30 @@ public class ProjectManifestTest {
 		assertFalse(text, result.isSuccess());
 		assertEquals(message, result.diagnostic().message());
 		assertEquals(line, result.diagnostic().line());
+	}
+
+	// What one meets while typing a manifest has words in every language
+	// (SaidWordsTest), not only the English of this parser.
+	@Test
+	public void whatOneMeetsWhileTypingAManifestHasAKind() {
+		for (String manifest : new String[]{
+				"{\"entry\" \"a.frag\"}",
+				"{\"entry\": \"a.frag\" \"libraries\": {}}",
+				"{entry: 1}",
+				"{\"entry\": \"a.frag",
+				"[]",
+				"{\"entry\": true}",
+				"{} }",
+				"{\"entri\": \"a.frag\"}",
+				"{\"entry\": 1}",
+				"{\"libraries\": {\"noise\": \"noise\"}}"}) {
+			ProjectParseResult<ProjectManifest> read =
+					ProjectManifest.parse(manifest);
+			ProjectDiagnostic problem = read.isSuccess()
+					? read.value().problem()
+					: read.diagnostic();
+			assertNotNull(manifest, problem);
+			assertNotNull(manifest + ": " + problem.message(), problem.said());
+		}
 	}
 }

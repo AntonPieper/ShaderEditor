@@ -1,1 +1,1 @@
-{"libraries": {"digits": "shadereditor/digits@1", "fft": "shadereditor/fft@1", "spectrum": "shadereditor/spectrum@1", "text": "shadereditor/text@1"}}
+{"libraries": {"digits": "shadereditor/digits@1", "fft": "shadereditor/fft@2", "spectrum": "shadereditor/spectrum@4", "text": "shadereditor/text@2"}}

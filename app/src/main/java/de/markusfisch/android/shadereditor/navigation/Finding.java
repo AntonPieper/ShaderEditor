@@ -26,7 +26,8 @@ import de.markusfisch.android.shadereditor.project.Shot;
  * of it the words of a query find: each word by itself, in any order,
  * ignoring case, in the path of a file or folder (its name, and the
  * folders above it), in the tags of a shader ({@link Tags}) and, for an
- * example of Explore, in the sentence its subject's README says of it. A
+ * example of Explore, in the sentence its subject's README says of it, in
+ * the reader's language and in English. A
  * word that starts with # is looked for in the tags only. Nothing is read
  * here but the pictures of the rows shown. Used by one thread at a
  * time.
@@ -145,6 +146,8 @@ public final class Finding {
 	private final Set<String> holders = new HashSet<>();
 	// What the README of a subject says of an entry, by root and path.
 	private final Map<String, String> says = new HashMap<>();
+	// The same in English, searched and never shown.
+	private final Map<String, String> also = new HashMap<>();
 	// What a folder is called other than it is named, by root and path.
 	private final Map<String, String> called = new HashMap<>();
 	// The tags of the files, and by root and path those of each shader:
@@ -169,6 +172,9 @@ public final class Finding {
 	// its place, and what is new comes below it.
 	private List<Found> order = List.of();
 	private String ordered = "";
+	// In which batch under its heading each row shown last came, by key().
+	private Map<String, Integer> batches = Map.of();
+	private boolean held;
 	// And of each library the copy that showed, and where its files stood,
 	// and the shaders of somebody else, which can be taken anew.
 	private Map<String, Copy> nearest = new HashMap<>();
@@ -277,6 +283,14 @@ public final class Finding {
 	}
 
 	/**
+	 * Takes whether what is of Explore is not found yet, as more of mine is
+	 * to come above it.
+	 */
+	public void hold(boolean held) {
+		this.held = held;
+	}
+
+	/**
 	 * The words of all that was found, for the empty search. Those of
 	 * stood, shown before, keep their place, as more is still read.
 	 */
@@ -308,12 +322,20 @@ public final class Finding {
 		}
 	}
 
+	/** Takes what finds entries of root as well, by their paths. */
+	public void also(Root root, Map<String, String> sentences) {
+		for (Map.Entry<String, String> sentence : sentences.entrySet()) {
+			also.put(root.key() + sentence.getKey(), sentence.getValue());
+		}
+	}
+
 	/**
 	 * The shaders, files and folders the words of query find, under the
 	 * headings My shaders and Explore, those of the place shown first,
 	 * then a name that begins with a word, one that holds it, a folder,
 	 * a sentence; then the nearest, then by path. For the words asked
-	 * before, what stood stays where it stood and what is new comes below.
+	 * before, what stood stays where it stood and what is new comes below,
+	 * under its heading once more where another one stands between.
 	 * Of a library that several shaders have a copy of, the nearest copy
 	 * stands there, and one line under it for all the others.
 	 *
@@ -332,7 +354,7 @@ public final class Finding {
 				: query;
 		List<Found> exact = new ArrayList<>();
 		List<Match> mine = new ArrayList<>();
-		List<Match> explore = new ArrayList<>();
+		List<Match> all = new ArrayList<>();
 		Map<String, Example> examples = new HashMap<>();
 		// The examples' folder can be read as the place shown too, before
 		// it is known to be theirs: it is theirs alone.
@@ -375,7 +397,7 @@ public final class Finding {
 					? null
 					: match(entry, typed);
 			if (match != null) {
-				(entry.root.explore() ? explore : mine).add(match);
+				(entry.root.explore() ? all : mine).add(match);
 			}
 		}
 		for (Example one : examples.values()) {
@@ -386,8 +408,11 @@ public final class Finding {
 				worst = Math.max(worst, best);
 			}
 			if (one.main != null && worst != NONE) {
-				explore.add(new Match(one.main, tier, depth(one.main.shown())));
+				all.add(new Match(one.main, tier, depth(one.main.shown())));
 			}
+		}
+		if (held) {
+			all.clear();
 		}
 		Map<Found, Integer> was = new IdentityHashMap<>();
 		if (query.equals(ordered)) {
@@ -398,71 +423,107 @@ public final class Finding {
 		if (was.isEmpty()) {
 			nearest = new HashMap<>();
 			stood = new HashMap<>();
+			batches = Map.of();
 		}
 		Map<Found, Copy> copies = new IdentityHashMap<>();
 		Map<String, Copied> copied = copied(mine, copies);
-		sort(mine, was, copies);
-		sort(explore, was, copies);
+		all.addAll(mine);
+		sort(all, was, copies);
 		order = new ArrayList<>();
 		stood = new HashMap<>();
-		for (List<Match> matches : List.of(mine, explore)) {
-			for (Match match : matches) {
-				Copy copy = copies.get(match.found);
-				if (copy != null && isNearest(copy)) {
-					stood.put(copy.library + copy.rest, order.size());
-				} else if (match.found.other != null) {
-					stood.put(match.found.key(), order.size());
-				}
-				order.add(match.found);
+		for (Match match : all) {
+			Copy copy = copies.get(match.found);
+			if (copy != null && isNearest(copy)) {
+				stood.put(copy.library + copy.rest, order.size());
+			} else if (match.found.other != null) {
+				stood.put(match.found.key(), order.size());
 			}
+			order.add(match.found);
 		}
 		ordered = query;
-		int count = mine.size() + explore.size();
-		mine = folded(mine, copies, copied, open.keySet());
+		int count = all.size();
+		all = folded(all, copies, copied, open.keySet());
 		Map<String, Shot> before = pictures;
 		pictures = new HashMap<>();
-		List<Listing.Section> sections = new ArrayList<>();
-		int left = shown;
-		List<Match> shipped = new ArrayList<>();
-		List<Match> community = new ArrayList<>();
-		for (Match match : explore) {
-			(match.found.other != null ? community : shipped).add(match);
-		}
-		List<List<Match>> places = List.of(mine, shipped, community);
-		List<String> headings = List.of(words.mine(), words.examples(),
-				words.community());
-		for (int i = 0; i < places.size(); ++i) {
-			List<Row> rows = new ArrayList<>();
-			String heading = headings.get(i);
-			List<Match> first = places.get(i).subList(0,
-					Math.min(left, places.get(i).size()));
-			for (Match match : first) {
-				rows.add(row(match.found, before));
-				Integer under = open.get(match.found.path);
-				if (under != null) {
-					// Rows in pictures too, or its shaders would leave it.
-					sections.add(new Listing.Section(heading, rows));
-					sections.add(Listing.Section.listed(null, under(
-							copied.get(match.found.path.substring(
-									LINE.length())),
-							match.found.path, under, before)));
-					heading = null;
-					rows = new ArrayList<>();
-				}
-			}
-			left -= first.size();
-			if (!rows.isEmpty()) {
-				sections.add(new Listing.Section(heading, rows));
-			}
-		}
-		int all = mine.size() + explore.size();
-		if (all > shown) {
+		List<Listing.Section> sections = sections(all.subList(0,
+				Math.min(shown, all.size())), copied, open, before);
+		if (all.size() > shown) {
 			sections.get(sections.size() - 1).rows().add(Reading.more("",
-					words.more(), words.shownOf(), shown, all));
+					words.more(), words.shownOf(), shown, all.size()));
 		}
 		return new Result(query, count, sections, exact.size() == 1
 				? row(exact.get(0), before)
 				: null);
+	}
+
+	// The rows of matches, a heading over each run of one place. A tile that
+	// comes when a row stands is of another batch, as it would go before it.
+	private List<Listing.Section> sections(List<Match> matches,
+			Map<String, Copied> copied, Map<String, Integer> open,
+			Map<String, Shot> before) {
+		int stands = matches.size();
+		while (stands > 0 && !batches.containsKey(
+				matches.get(stands - 1).found.key())) {
+			--stands;
+		}
+		Map<String, Integer> now = new HashMap<>();
+		List<Listing.Section> sections = new ArrayList<>();
+		List<Row> rows = null;
+		int place = -1;
+		int batch = 0;
+		boolean rowStands = false;
+		for (int i = 0; i < matches.size(); ++i) {
+			Found entry = matches.get(i).found;
+			Row row = row(entry, before);
+			String heading = null;
+			if (place(entry) != place) {
+				place = place(entry);
+				heading = List.of(words.mine(), words.examples(),
+						words.community()).get(place);
+				rows = null;
+				batch = 0;
+				rowStands = false;
+			}
+			Integer had = batches.get(entry.key());
+			int in = had != null
+					? had
+					: i >= stands && rowStands && Tiles.is(row)
+					? batch + 1
+					: batch;
+			if (in != batch) {
+				batch = in;
+				rows = null;
+				rowStands = false;
+			}
+			rowStands |= had != null && !Tiles.is(row);
+			now.put(entry.key(), batch);
+			if (rows == null) {
+				rows = new ArrayList<>();
+				sections.add(section(heading, rows, false, batch));
+			}
+			rows.add(row);
+			Integer under = open.get(entry.path);
+			if (under != null) {
+				// Rows in pictures too, or its shaders would leave it.
+				sections.add(section(null, under(copied.get(
+						entry.path.substring(LINE.length())), entry.path,
+						under, before), true, batch));
+				rows = null;
+			}
+		}
+		batches = now;
+		return sections;
+	}
+
+	private static Listing.Section section(String heading, List<Row> rows,
+			boolean listed, int batch) {
+		return new Listing.Section(heading, -1, false, listed, rows, null,
+				batch);
+	}
+
+	// Mine, the examples or Community, in the order they stand in.
+	private static int place(Found entry) {
+		return !entry.root.explore() ? 0 : entry.other == null ? 1 : 2;
 	}
 
 	/** The line that the row with key shows more under, or null. */
@@ -557,7 +618,9 @@ public final class Finding {
 				return Math.min(at, 1);
 			} else if (indexOf(path, word, 0) > -1) {
 				return 2;
-			} else if (said != null && indexOf(said, word, 0) > -1) {
+			} else if (said != null && indexOf(said, word, 0) > -1 ||
+					also.containsKey(key) &&
+							indexOf(also.get(key), word, 0) > -1) {
 				return 3;
 			}
 		}
@@ -939,6 +1002,8 @@ public final class Finding {
 	private void sort(List<Match> matches, Map<Found, Integer> was,
 			Map<Found, Copy> copies) {
 		Collections.sort(matches, BY_RANK);
+		Collections.sort(matches, (a, b) -> Integer.compare(place(a.found),
+				place(b.found)));
 		if (!was.isEmpty()) {
 			Collections.sort(matches, (a, b) -> Integer.compare(
 					rank(was, a, copies), rank(was, b, copies)));

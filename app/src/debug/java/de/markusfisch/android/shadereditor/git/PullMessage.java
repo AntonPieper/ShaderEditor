@@ -4,6 +4,10 @@ import java.io.File;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import android.os.Bundle;
+import android.view.View;
+import android.widget.TextView;
+
 import androidx.annotation.RequiresApi;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -17,6 +21,44 @@ final class PullMessage {
 	// What was asked for; MERGED pushes a merge just made.
 	private enum Task { PULL, PUSH, PULL_AND_PUSH, MERGED, FETCH }
 
+	/** A pull or push to go on with once a question is answered. */
+	record Again(String path, Task task, boolean key, String first)
+			implements AccessScreen.Then {
+		private static final String PATH = "path";
+		private static final String TASK = "task";
+		private static final String KEY = "key";
+		private static final String FIRST = "first";
+
+		@Override
+		public void go(DrawerGit git, Login typed, boolean key) {
+			git.pull.start(path, task, typed, key || this.key, first);
+			git.clone.showClone();
+		}
+
+		@Override
+		public void save(Bundle into) {
+			into.putString(PATH, path);
+			into.putString(TASK, task.name());
+			into.putBoolean(KEY, key);
+			into.putString(FIRST, first);
+		}
+
+		/** As saved, or null where what was asked for is no pull or push. */
+		static Again of(Bundle saved) {
+			String path = saved.getString(PATH);
+			return path == null ? null : new Again(path,
+					Task.valueOf(saved.getString(TASK)),
+					saved.getBoolean(KEY), saved.getString(FIRST));
+		}
+
+		// What the button of the question says.
+		int go() {
+			return task == Task.PUSH || task == Task.MERGED
+					? R.string.git_push
+					: R.string.git_pull;
+		}
+	}
+
 	private static final class Pulling {
 		final String path;
 		final Task task;
@@ -24,6 +66,8 @@ final class PullMessage {
 		final AtomicBoolean cancelled = new AtomicBoolean();
 		// The files are being changed: there is no Cancel any more.
 		boolean merging;
+		// What it changed was looked at; only the message may be left.
+		boolean looked;
 		Login given;
 		// The key was chosen instead of https, and is not yet kept.
 		boolean key;
@@ -121,10 +165,20 @@ final class PullMessage {
 		start(repository, task, null, false, null);
 	}
 
-	// given signs in over https; with key, the key does from now on.
 	private void start(String repository, Task task, Login given,
 			boolean key, String first) {
+		start(repository, task, given, key, first, true);
+	}
+
+	// given signs in over https; with key, the key does from now on. asked:
+	// the user did, else it goes on from what ran before.
+	private void start(String repository, Task task, Login given,
+			boolean key, String first, boolean asked) {
 		if (pulling != null && pulling.runs()) {
+			// One at a time: say which, also where its bar was replaced.
+			if (bar == null || !bar.isShownOrQueued()) {
+				show(true);
+			}
 			return;
 		}
 		Pulling pull = new Pulling(repository, task);
@@ -132,7 +186,7 @@ final class PullMessage {
 		pull.key = key;
 		pull.first = first;
 		pulling = pull;
-		show();
+		show(asked);
 		File folder = new File(git.library, repository);
 		Repo.Progress progress = new Repo.Progress() {
 			@Override
@@ -234,23 +288,45 @@ final class PullMessage {
 		if (failure != null &&
 				(failure.ssh != null || failure.https != null)) {
 			pulling = null;
-			AccessScreen.ask(failure, pull.push
-					? R.string.git_push
-					: R.string.git_pull, pull.given, (git, typed, key) -> {
-				git.pull.start(pull.path, pull.task, typed, key || pull.key,
-						pull.first);
-				git.clone.showClone();
-			});
+			Again again = new Again(pull.path, pull.task, pull.key, pull.first);
+			AccessScreen.ask(failure, again.go(), pull.given, again);
 			return;
 		}
 		if (on == null) {
+			return;
+		}
+		if (failure != null &&
+				failure.problem == Repo.Problem.LOCAL_NETWORK) {
+			LocalNetwork.ask(on.git, granted -> {
+				PullMessage now = shownBy();
+				if (now == null) {
+					return;
+				}
+				if (granted) {
+					// What was told meanwhile is over.
+					if (pulling == pull) {
+						pulling = null;
+					}
+					now.start(pull.path, pull.task, pull.given, pull.key,
+							pull.first);
+				} else {
+					now.show();
+				}
+			});
 			return;
 		}
 		on.show();
 	}
 
 	void show() {
+		show(false);
+	}
+
+	// What comes by itself takes no other message's place; asked, the user
+	// just did something.
+	private void show(boolean asked) {
 		Pulling pull = pulling;
+		boolean another = !asked && Message.holdsAnother(bar);
 		if (bar != null) {
 			Message.dismiss(bar);
 			bar = null;
@@ -258,8 +334,11 @@ final class PullMessage {
 		if (pull == null) {
 			return;
 		}
-		Message.letGo();
 		if (pull.runs()) {
+			if (another) {
+				return;
+			}
+			Message.letGo();
 			bar = Message.make(git.activity, git.activity.getString(
 					pull.push ? R.string.git_pushing : R.string.git_pulling,
 					pull.name()),
@@ -273,33 +352,65 @@ final class PullMessage {
 			Message.hold(bar);
 			return;
 		}
-		// Told once, by the screen there is, which may have come since.
-		pulling = null;
-		if (pull.task == Task.FETCH) {
-			git.branches.refresh();
-			if (pull.failure == null) {
+		if (!pull.looked) {
+			pull.looked = true;
+			if (pull.task == Task.FETCH) {
+				git.branches.refresh();
+			}
+			// A merge that failed half way changed files too. The picture
+			// is built again: it may only read one of them.
+			if (pull.merging) {
+				git.lookAgain(() -> {
+					if (DrawerGit.screen != null) {
+						DrawerGit.screen.host.buildAgain();
+					}
+				});
+			}
+			Repo.Pulled pulled = pull.pulled;
+			if (pulled != null && pulled.open()) {
+				pulling = null;
+				git.merge.start(pull.path, true);
+				return;
+			} else if (pulled != null && pulled.changed().isEmpty() &&
+					pull.task == Task.PULL_AND_PUSH) {
+				pulling = null;
+				start(pull.path, pulled.merged() ? Task.MERGED : Task.PUSH,
+						null, false, null, false);
 				return;
 			}
 		}
-		// A merge that failed half way changed files too.
-		if (pull.merging) {
-			git.lookAgain(null);
+		if (pull.task == Task.FETCH && pull.failure == null) {
+			pulling = null;
+			return;
 		}
+		if (LocalNetwork.asks() && pull.failure != null &&
+				pull.failure.problem == Repo.Problem.LOCAL_NETWORK) {
+			// It is not refused yet: a turn of the screen comes here.
+			return;
+		}
+		if (another) {
+			// Another action's Undo goes first.
+			Message.whenFree(() -> {
+				PullMessage on = shownBy();
+				if (on != null && pulling == pull) {
+					on.show();
+				}
+			});
+			return;
+		}
+		// Told once, by the screen there is, which may have come since.
+		pulling = null;
+		Message.letGo();
 		Repo.Pulled pulled = pull.pulled;
-		if (pulled != null && pulled.open()) {
-			git.merge.start(pull.path, true);
-			return;
-		} else if (pulled != null && pulled.changed().isEmpty() &&
-				pull.task == Task.PULL_AND_PUSH) {
-			start(pull.path, pulled.merged() ? Task.MERGED : Task.PUSH);
-			return;
-		}
 		Snackbar told = Message.make(git.activity, outcome(pull),
 				Snackbar.LENGTH_LONG);
 		Repo.Problem problem = pull.failure != null
 				? pull.failure.problem
 				: null;
-		if (offline(problem)) {
+		if (problem == Repo.Problem.LOCAL_NETWORK) {
+			told.setAction(R.string.settings,
+					v -> LocalNetwork.settings(git.activity));
+		} else if (offline(problem)) {
 			told.setAction(pull.task == Task.MERGED
 							? R.string.git_push
 							: R.string.nav_try_again,
@@ -327,11 +438,46 @@ final class PullMessage {
 		} else if (problem == Repo.Problem.UNSAVED) {
 			told.setAction(R.string.git_commit_more,
 					v -> git.commit.start(pull.path));
-		} else if (pull.pulled != null && !pull.pulled.changed().isEmpty()) {
-			told.setAction(R.string.git_commit_more,
-					v -> git.commit.start(pull.path));
+		} else if (pulled != null && !pulled.changed().isEmpty()) {
+			inTheWay(told, pull.path, pulled.changed());
+			return;
 		}
-		told.show();
+		if (problem == Repo.Problem.LOCAL_NETWORK) {
+			// Four lines and a button take longer to read than one.
+			Message.hold(told);
+		} else {
+			told.show();
+		}
+	}
+
+	// Up to two files are named, more are counted and listed by a tap. So
+	// are names too long for three lines, which is known once laid out.
+	private void inTheWay(Snackbar told, String repository,
+			List<String> changed) {
+		View.OnClickListener list =
+				v -> git.inTheWay.open(repository, changed);
+		if (changed.size() > 2) {
+			told.setAction(R.string.git_show_files, list);
+		} else {
+			told.setAction(R.string.git_commit_more,
+					v -> git.commit.start(repository));
+			TextView text = told.getView().findViewById(
+					com.google.android.material.R.id.snackbar_text);
+			String counted = counted(changed.size());
+			text.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+				if (text.getLineCount() > 3 &&
+						!counted.contentEquals(text.getText())) {
+					v.post(() -> told.setText(counted)
+							.setAction(R.string.git_show_files, list));
+				}
+			});
+		}
+		Message.hold(told);
+	}
+
+	private String counted(int files) {
+		return git.activity.getResources().getQuantityString(
+				R.plurals.git_changed_here_count, files, files);
 	}
 
 	private static boolean offline(Repo.Problem problem) {
@@ -376,6 +522,8 @@ final class PullMessage {
 								R.string.git_not_on_host,
 								git.lines.branch(pull.path),
 								failure.getMessage());
+						case LOCAL_NETWORK -> git.activity.getString(
+								R.string.git_local_network);
 						default -> MergeSheet.reason(git.activity, failure);
 					});
 		}
@@ -396,10 +544,11 @@ final class PullMessage {
 		if (changed.size() == 1) {
 			return git.activity.getString(R.string.git_changed_here,
 					changed.get(0));
+		} else if (changed.size() == 2) {
+			return git.activity.getString(R.string.git_changed_here_two,
+					changed.get(0), changed.get(1));
 		} else if (!changed.isEmpty()) {
-			return git.activity.getResources().getQuantityString(
-					R.plurals.git_changed_here_more, changed.size() - 1,
-					changed.get(0), changed.size() - 1);
+			return counted(changed.size());
 		}
 		int files = pull.pulled.files();
 		return files == 0

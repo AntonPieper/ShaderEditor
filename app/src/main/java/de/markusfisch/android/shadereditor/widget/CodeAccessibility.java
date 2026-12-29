@@ -25,6 +25,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Motion;
 import de.markusfisch.android.shadereditor.editor.Rows;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 
 // What a CodeView tells accessibility services, as the platform's EditText
 // does, besides the pages of DocReader: one editable multi-line node whose text is the lines AccessibleText
@@ -90,11 +91,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		pages = new DocReader(view);
 	}
 
-	// The node of a code without rendered comments has no children.
+	// The node of a code without rendered comments or a button has no
+	// children.
 	@Override
 	public AccessibilityNodeProvider getAccessibilityNodeProvider(
 			@NonNull View host) {
-		return view.docs().isEmpty() ? null : pages.provider();
+		return view.docs().isEmpty() && view.saidButton() == null ? null
+				: pages.provider();
 	}
 
 	boolean hovers(MotionEvent event) {
@@ -164,6 +167,11 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 							? R.string.describe
 							: R.string.description_change)));
 		}
+		if (names != null && names.showsValue()) {
+			info.addAction(new AccessibilityAction(R.id.name_value,
+					host.getContext().getString(R.string.value) + ": " +
+							host.getContext().getString(R.string.look_close)));
+		}
 		// The name at the caret, without a selection: what its strip
 		// and the keys offer.
 		if (name != null) {
@@ -172,6 +180,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			if (names.definable() && !names.onDeclaration()) {
 				info.addAction(new AccessibilityAction(R.id.name_definition,
 						context.getString(R.string.a11y_definition_of, name)));
+			}
+			if (names.offersValue() && !names.showsValue()) {
+				info.addAction(new AccessibilityAction(R.id.name_value,
+						context.getString(R.string.a11y_value_of, name)));
 			}
 			if (names.listsUses()) {
 				info.addAction(new AccessibilityAction(R.id.name_uses,
@@ -322,9 +334,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				landed = null;
 			}
 		} else if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED &&
-				(arriving || landing)) {
-			// A service would read the lines of the file left, or the
-			// landing before land() says it again.
+				(arriving || landing || MenuFocus.leads(host))) {
+			// A service would read the lines of the file left, the
+			// landing before land() says it again, or the code on its way
+			// back to the button of a menu.
 			return;
 		}
 		super.sendAccessibilityEvent(host, eventType);
@@ -475,6 +488,14 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			} else {
 				names.uses(action == R.id.name_rename);
 			}
+			return true;
+		} else if (action == R.id.name_value) {
+			CodeView.Names names = view.names();
+			if (names == null ||
+					!names.offersValue() && !names.showsValue()) {
+				return false;
+			}
+			names.value();
 			return true;
 		} else if (action == R.id.way_back) {
 			CodeView.Names names = view.names();

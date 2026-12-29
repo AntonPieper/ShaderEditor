@@ -12,7 +12,9 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
+import android.os.SystemClock;
 import android.provider.Settings;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -28,6 +30,7 @@ import androidx.core.util.Consumer;
 import androidx.fragment.app.DialogFragment;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.sidesheet.SideSheetBehavior;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -48,6 +51,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.RateEvents;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.opengl.PassPicture;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -389,6 +393,36 @@ public class PassesSheetLowTest {
 		assertTrue(content.getHeight() > scroll().getHeight());
 		assertTrue(bottomOf(activity.findViewById(R.id.passes_qualities)) <=
 				bottomSheet().getHeight());
+	}
+
+	// Its swipe to the right is the side sheet's way out.
+	@Test
+	@Config(qualifiers = "w740dp-h360dp-land", sdk = 35)
+	public void sidewaysASwipeBackScrollsTheOutputs() {
+		open(rows(0, List.of(), EIGHT));
+		var strip = strip();
+		strip.scrollTo(200, 0);
+		int[] at = new int[2];
+		strip.getLocationInWindow(at);
+		float x = at[0] + strip.getWidth() / 4f;
+		float y = at[1] + strip.getHeight() / 2f;
+		long down = SystemClock.uptimeMillis();
+		touch(down, MotionEvent.ACTION_DOWN, x, y);
+		for (int i = 1; i <= 10; ++i) {
+			touch(down, MotionEvent.ACTION_MOVE, x + i * 30, y);
+		}
+		touch(down, MotionEvent.ACTION_UP, x + 300, y);
+		settle();
+		assertTrue(strip.getScrollX() < 200);
+		assertEquals(SideSheetBehavior.STATE_EXPANDED,
+				SideSheetBehavior.from(bottomSheet()).getState());
+	}
+
+	private void touch(long down, int action, float x, float y) {
+		var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(),
+				action, x, y, 0);
+		activity.getWindow().getDecorView().dispatchTouchEvent(event);
+		event.recycle();
 	}
 
 	// As in a window of half the screen: nothing is left to pull up, so the
@@ -748,6 +782,8 @@ public class PassesSheetLowTest {
 			case "getFrameRateLimit" -> limit;
 			case "getQuality" -> quality;
 			case "reads" -> List.of();
+			case "called" -> Kept.of("place").called(args[0].toString(),
+					null);
 			default -> result == boolean.class ? (Object) false
 					: result == int.class ? (Object) 4096
 					: result == float.class ? (Object) 1f : null;

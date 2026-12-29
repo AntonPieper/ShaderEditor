@@ -6,6 +6,7 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.CompoundButton;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,6 +24,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
 /**
@@ -50,6 +52,9 @@ public final class BarFrame implements Frame {
 
 		/** The sheet with the picture's rate, resolution and passes. */
 		void showPicture();
+
+		/** The sheet of the bar, with the list, opens. */
+		void onSheetOpens();
 	}
 
 	private final AppCompatActivity activity;
@@ -100,7 +105,11 @@ public final class BarFrame implements Frame {
 		sheet = new ShaderSheet(activity, new ShaderSheet.Host() {
 			@Override
 			public void onOpen(boolean open) {
+				sound.update();
 				if (open) {
+					if (actions != null) {
+						actions.onSheetOpens();
+					}
 					sheet.atRest(() -> sheet.content().readSeen(
 							sheet::atRest));
 					sheet.content().opens(BarFrame.this::changed);
@@ -156,13 +165,44 @@ public final class BarFrame implements Frame {
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, () -> toggleAdjust.run());
 		foot.setFullScreen(fullScreen);
-		sound = new SoundSwitch(activity, shaderViewManager, fullScreen);
+		View inSheet = sheet.page().find(R.id.sheet_sound);
+		sound = new SoundSwitch(activity, shaderViewManager, fullScreen,
+				(CompoundButton) inSheet, new SoundSwitch.Host() {
+			@Override
+			public boolean isRunning() {
+				return !paused && !waits &&
+						ProjectDiagnostic.errorCount(problems) == 0;
+			}
+
+			@Override
+			public void setThere(boolean there) {
+				sheet.atRest(() -> inSheet.setVisibility(
+						there ? View.VISIBLE : View.GONE));
+			}
+
+			@NonNull
+			@Override
+			public SoundOffer offer() {
+				return foot.sound();
+			}
+
+			@Override
+			public void offerChanged() {
+				foot.update();
+			}
+		});
 		extraKeysManager.setName(sheet.bar().findViewById(R.id.bar_names));
 		codeSwitch.setOnClickListener(v -> tapCode());
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
 		keysSwitch.setOnClickListener(v -> tapCode());
 		sheet.bar().findViewById(R.id.bar_shaders).setOnClickListener(
-				v -> openShaders());
+				v -> {
+					if (sheet.isListBeside()) {
+						sheet.close();
+					} else {
+						openShaders();
+					}
+				});
 		screen.setTouchThru(() -> editorFragment.isPictureBare() ||
 				fullScreen.isActive());
 		shaderViewManager.setOnPictureListener(this::showSwitch);
@@ -233,6 +273,12 @@ public final class BarFrame implements Frame {
 	}
 
 	@Override
+	public void namesRead() {
+		sheet.atRest(() -> sheet.content().nameSeen());
+		describe();
+	}
+
+	@Override
 	public void drawn() {
 		if (sheet.isOpen()) {
 			sheet.content().opens(this::changed);
@@ -266,6 +312,7 @@ public final class BarFrame implements Frame {
 	private void pictureCovered(boolean covered) {
 		line.setUnseen(covered);
 		sound.setCovered(covered);
+		foot.setPictureCovered(covered);
 	}
 
 	/** The screen goes out of sight, or is made again where it turns. */
@@ -423,7 +470,7 @@ public final class BarFrame implements Frame {
 		if (sheet.isOpen() || !foot.hasBar()) {
 			return false;
 		}
-		problem.setAnchorView(R.id.bar_room);
+		Message.follow(problem, activity);
 		return true;
 	}
 
@@ -437,11 +484,13 @@ public final class BarFrame implements Frame {
 		extraKeysManager.setAdjusting(open);
 		foot.setAdjust(wanted, open, changed);
 		fullScreen.setAdjusting(open);
+		fullScreen.setAdjusts(wanted);
 	}
 
 	@Override
 	public void setTuning(boolean on) {
 		foot.setTuning(on);
+		sound.update();
 	}
 
 	@Override
@@ -461,6 +510,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void setSheet(boolean open) {
 		foot.setPasses(open);
+		sound.update();
 	}
 
 	@Override

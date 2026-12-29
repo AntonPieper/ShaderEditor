@@ -12,20 +12,18 @@ const bool MICROPHONE = LISTEN_TO == 0;
 
 #pragma se pass size=2048x1 steps=3
 #pragma se output format=rgba16f
-#pragma se input microphone
-uniform highp sampler2D microphone;
-#pragma se input playback
-uniform highp sampler2D playback;
+uniform highp sampler2D rawMicrophone;
+uniform highp sampler2D rawPlayback;
 #pragma se input self
 uniform highp sampler2D before;
 #include <fft/fft.glsl>
-#include "spectrum.glsl"
+#include "tones.glsl"
 
 uniform int frame;
 out vec4 color;
 
 vec4 fftInput(ivec2 at) {
-	return MICROPHONE ? windowed(microphone, at.x) : windowed(playback, at.x);
+	return MICROPHONE ? windowed(rawMicrophone, at.x) : windowed(rawPlayback, at.x);
 }
 
 void main() {

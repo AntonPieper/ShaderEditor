@@ -16,10 +16,18 @@ import java.util.Set;
  * @param link    what stands at the end of a heading to go on, or null;
  *                a row has that of the section it stands in, so that it
  *                is known to be one of Recent whatever its picture is
+ * @param batch   see {@link Listing.Section}
  */
 public record Item(String heading, int count, boolean ordered, Row row,
 		boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap,
-		String link) {
+		String link, int batch) {
+	public Item(String heading, int count, boolean ordered, Row row,
+			boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap,
+			String link) {
+		this(heading, count, ordered, row, tile, selected, marks, tap, link,
+				0);
+	}
+
 	public Item(String heading, int count, boolean ordered, Row row,
 			boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap) {
 		this(heading, count, ordered, row, tile, selected, marks, tap, null);
@@ -33,7 +41,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 	/** The same line for row, which is the same file. */
 	Item with(Row row) {
 		return new Item(heading, count, ordered, row, tile, selected, marks,
-				tap, link);
+				tap, link, batch);
 	}
 
 	/** The same without its pictures: whether two differ in more. */
@@ -126,7 +134,9 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		List<Item> items = new ArrayList<>();
 		if (listing.intro() != null) {
 			items.add(new Item(listing.intro().text(), null, false,
-					EnumSet.noneOf(Row.Mark.class), listing.intro().published() ? Tap.UPDATE
+					EnumSet.noneOf(Row.Mark.class),
+					listing.intro().waits() ? Tap.GO_ON
+							: listing.intro().published() ? Tap.UPDATE
 							: listing.intro().library() ? Tap.COMPARE
 							: Tap.READ_README));
 		}
@@ -136,7 +146,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 						// One has no order.
 						section.ordered() && section.count() != 1, null,
 						false, false, EnumSet.noneOf(Row.Mark.class),
-						Tap.NOTHING, section.link()));
+						Tap.NOTHING, section.link(), section.batch()));
 			}
 			for (Row row : section.rows()) {
 				// A row of a folder opened before is its file, wherever
@@ -167,7 +177,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 										? Row.Kind.SHADER
 										: row.kind(),
 										runs || used.contains(place)),
-						section.link()));
+						section.link(), section.batch()));
 			}
 		}
 		return items;
