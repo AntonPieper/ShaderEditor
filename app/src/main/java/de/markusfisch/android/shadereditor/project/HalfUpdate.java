@@ -618,35 +618,60 @@ public final class HalfUpdate {
 		return ask(files, copy, updates -> updates.writing(copy));
 	}
 
-	/** Keep of my library what it was as this was done. */
+	/**
+	 * Keep of my library what it was as this was done, and what the copy was
+	 * before, or nothing of that where it is the same still.
+	 */
 	void remember(ProjectStore files) throws LibraryAdding.Refused {
-		byte[] library = hash(theirs());
+		Map<String, byte[]> is = LibraryAdding.files(new LibraryAdding.Source(
+				files, copy, copy.getFileName(), null, true, Set.of()), copy,
+				false, new long[]{ZipProjectFiles.LIMITS.bytes()});
+		Map<String, byte[]> was = new TreeMap<>(is);
+		for (Map.Entry<String, WaitingUpdates.Writing> file :
+				writing(files, copy).entrySet()) {
+			if (file.getValue().before() != null) {
+				was.put(file.getKey(), file.getValue().before());
+			} else {
+				was.remove(file.getKey());
+			}
+		}
+		String before = hash(was);
+		String all = hash(theirs()) + "\n" +
+				(before.equals(hash(is)) ? "" : before);
 		ask(files, copy, updates -> {
-			updates.write(copy, WaitingUpdates.MERGED, library);
+			updates.write(copy, WaitingUpdates.MERGED,
+					all.getBytes(StandardCharsets.UTF_8));
 			return null;
 		});
 	}
 
-	/** Whether that was done with library, the files of mine. */
+	/**
+	 * Whether that was done with library, the files of mine, and the copy,
+	 * which has the files is, was not put back since; null: whatever it has.
+	 */
 	static boolean isMerged(ProjectStore files, ProjectPath copy,
-			Map<String, byte[]> library) throws LibraryAdding.Refused {
-		return files.updates() != null && Arrays.equals(hash(library),
-				ask(files, copy, updates ->
-						updates.read(copy, WaitingUpdates.MERGED)));
+			Map<String, byte[]> library, Map<String, byte[]> is)
+			throws LibraryAdding.Refused {
+		byte[] merged = files.updates() == null ? null : ask(files, copy,
+				updates -> updates.read(copy, WaitingUpdates.MERGED));
+		String all = merged != null ? text(merged) : "";
+		String with = hash(library) + "\n";
+		return all.startsWith(with) && (is == null ||
+				!all.substring(with.length()).equals(hash(is)));
 	}
 
 	/** Whether this was, but for the end of taking it away. */
 	boolean isMerged(ProjectStore files) throws LibraryAdding.Refused {
-		return isMerged(files, copy, theirs());
+		return isMerged(files, copy, theirs(), null);
 	}
 
-	private static byte[] hash(Map<String, byte[]> files) {
+	private static String hash(Map<String, byte[]> files) {
 		StringBuilder all = new StringBuilder();
 		for (Map.Entry<String, byte[]> file : files.entrySet()) {
 			all.append(LibraryThreeWay.hash("", file.getValue())).append(" ")
 					.append(file.getKey()).append("\n");
 		}
-		return all.toString().getBytes(StandardCharsets.UTF_8);
+		return all.toString();
 	}
 
 	/** It is in the copy: what waits goes, but for what it was done with. */

@@ -251,6 +251,39 @@ public class OwnMergeTest {
 		assertEquals(Set.of("glow.glsl", "its.glsl"), open(merge()));
 	}
 
+	// As by Git, which knows nothing of the merge.
+	@Test
+	public void theCopyOfBeforePutBackIsMergedAgain() throws Exception {
+		Map<String, String> before = read(COPY.toString());
+		decide("$1$2");
+		apply();
+		assertNull("nothing changed", merge());
+		for (String file : read(COPY.toString()).keySet()) {
+			assertTrue(new File(root, COPY + "/" + file).delete());
+		}
+		for (Map.Entry<String, String> file : before.entrySet()) {
+			write(COPY + "/" + file.getKey(), file.getValue());
+		}
+		assertEquals(Set.of("glow.glsl"), open(merge()));
+		decide("$1$2");
+		apply();
+		assertEquals(END, read(COPY.toString()));
+		assertNull(merge());
+	}
+
+	// The merge changed nothing, so the copy is as before it.
+	@Test
+	public void aMergeThatTookOnlyTheCopyIsNotAskedForEver()
+			throws Exception {
+		assertTrue(new File(root, "glow/its.glsl").delete());
+		assertTrue(new File(root, "LICENSE").delete());
+		Map<String, String> before = read(COPY.toString());
+		decide("$1");
+		apply();
+		assertEquals(before, read(COPY.toString()));
+		assertNull(merge());
+	}
+
 	@Test
 	public void theMergedCopyPutIntoTheLibraryMakesBothAlike()
 			throws Exception {

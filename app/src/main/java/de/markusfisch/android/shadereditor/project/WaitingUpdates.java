@@ -29,7 +29,7 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	static final String CHOICES = "choices";
 	private static final String WRITING = "writing";
 	// Stays when the rest goes: what a library of one's own was as a merge
-	// with it was done.
+	// with it was done, and the copy before.
 	static final String MERGED = "merged";
 	private static final String TEXT = "text-";
 

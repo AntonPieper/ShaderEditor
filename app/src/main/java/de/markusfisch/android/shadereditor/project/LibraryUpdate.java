@@ -466,7 +466,7 @@ public final class LibraryUpdate {
 				Set.of(), null, false, null,
 				(mark == null || mark.isEmpty()) && marked(stored, library) == null && add(whole, its.files()) &&
 				add(its.files(), whole) &&
-				!HalfUpdate.isMerged(stored, copy, whole)
+				!HalfUpdate.isMerged(stored, copy, whole, its.files())
 						? offered(stored, folder, copy, library, now, old)
 						: null);
 		if (compared.same()) {
