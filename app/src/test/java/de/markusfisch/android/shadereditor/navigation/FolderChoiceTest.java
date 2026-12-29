@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -216,16 +217,31 @@ public class FolderChoiceTest {
 
 	@Test
 	public void aNoticeOffersOnlyToReadOrChooseAgain() {
-		assertNull(FolderChoice.notice(null, null));
+		assertNull(FolderChoice.notice(null, null, List.of()));
 		assertEquals(List.of(Notice.Action.CHOOSE_AGAIN), FolderChoice.notice(
-				new Notice(Notice.Kind.LOST_FOLDER, "gone"), null).actions());
+				new Notice(Notice.Kind.LOST_FOLDER, "gone"), null, List.of()).actions());
 		assertEquals(List.of(), FolderChoice.notice(
-				new Notice(Notice.Kind.NO_SHADERS, null), null).actions());
+				new Notice(Notice.Kind.NO_SHADERS, null), null, List.of()).actions());
 		assertEquals(new Notice(Notice.Kind.READING, null), FolderChoice.notice(
-				new Notice(Notice.Kind.READING, null), null));
+				new Notice(Notice.Kind.READING, null), null, List.of()));
 		// A moving file has no other folder to choose.
 		assertEquals(List.of(), FolderChoice.notice(new Notice(
-				Notice.Kind.LOST_FOLDER, "gone"), moving(TOP)).actions());
+				Notice.Kind.LOST_FOLDER, "gone"), moving(TOP), List.of()).actions());
+	}
+
+	// NAVIGATION 6.7 says the library has no shader to one who browses it;
+	// a chooser that lists its folders has nothing to say under them.
+	@Test
+	public void noSentenceOfNoShadersInAChooser() {
+		Notice none = new Notice(Notice.Kind.NO_SHADERS, null);
+		assertNull(FolderChoice.notice(none, null, choose(listing(false,
+				null, rows(TOP, "lib/")))));
+		assertEquals(Notice.Kind.EMPTY, FolderChoice.notice(none, null,
+				List.of()).kind());
+		assertEquals(Notice.Kind.EMPTY, FolderChoice.notice(none, null,
+				FolderChoice.items(listing(false, null, List.of()), TOP,
+						FolderChoiceTest::find, "Another folder", null,
+						null)).kind());
 	}
 
 	private static List<Item> choose(Listing listing) {

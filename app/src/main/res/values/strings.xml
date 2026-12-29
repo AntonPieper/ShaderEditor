@@ -1145,6 +1145,7 @@
 	<string name="library_needed">Added with it, because %1$s needs it</string>
 	<string name="library_add_mine">Add a library of mine</string>
 	<string name="library_was_there">%1$s was there already and stayed as it is</string>
+	<string name="library_there_used">%1$s was there already; %2$s uses it now</string>
 	<string name="library_moves">%1$s moves into a folder of its own</string>
 	<string name="library_until_now">until now %1$s</string>
 	<string name="library_move_add">Move and add</string>

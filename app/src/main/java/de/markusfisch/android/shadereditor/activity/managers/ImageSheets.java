@@ -59,19 +59,28 @@ final class ImageSheets {
 				@NonNull ImageSheet sheet);
 	}
 
+	/** Deletes a file as its menu does, which a turn does not drop. */
+	interface Deletes {
+		void delete(@NonNull String key, @NonNull OpenProject project,
+				@NonNull ProjectPath path);
+	}
+
 	private final AppCompatActivity activity;
 	private final Editor editor;
 	private final FolderActions actions;
+	private final Deletes deletes;
 	private final Runnable inserted;
 	@Nullable
 	private ImageSheet sheet;
 
 	/** @param inserted called after the lines were added: closes. */
 	ImageSheets(@NonNull AppCompatActivity activity, @NonNull Editor editor,
-			@NonNull FolderActions actions, @NonNull Runnable inserted) {
+			@NonNull FolderActions actions, @NonNull Deletes deletes,
+			@NonNull Runnable inserted) {
 		this.activity = activity;
 		this.editor = editor;
 		this.actions = actions;
+		this.deletes = deletes;
 		this.inserted = inserted;
 	}
 
@@ -156,7 +165,7 @@ final class ImageSheets {
 
 					@Override
 					public void onDelete() {
-						actions.act(source, level, row, Row.Action.DELETE);
+						deletes.delete(key, project, path);
 					}
 				});
 		sheet = shown;

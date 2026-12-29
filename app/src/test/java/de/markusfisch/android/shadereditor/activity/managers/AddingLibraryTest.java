@@ -145,6 +145,8 @@ public class AddingLibraryTest {
 				told.add(message == R.string.library_added ? "added"
 						: message == R.string.library_was_there
 								? "was there " + args[0]
+						: message == R.string.library_there_used
+								? "used " + args[0] + " in " + args[1]
 						: message == R.string.library_added_moved
 								? "added and moved " + args[1] + " to " + args[2]
 						: message == R.string.library_not_undone
@@ -190,6 +192,21 @@ public class AddingLibraryTest {
 	private static void type(Document document) {
 		int end = document.text().length();
 		document.replace(end, end, Text.of("x"));
+	}
+
+	// The line was deleted and the library is chosen again.
+	@Test
+	public void aLineThatIsPutBackIsNotCalledUnchanged() {
+		add();
+		run();
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(SHADER));
+		add();
+		run();
+		assertTrue(document.text().toString()
+				.startsWith("#include <noise/noise.glsl>\n"));
+		assertEquals("used lib/noise in main.frag",
+				told.get(told.size() - 1));
 	}
 
 	// Another app named something else meanwhile: not written over.
@@ -297,10 +314,22 @@ public class AddingLibraryTest {
 		// Chosen again, it is there.
 		addPass("noise.glsl", "soft.frag");
 		assertEquals(text, document(main).text().toString());
+		assertEquals("was there lib/noise", told.get(told.size() - 1));
 		undo.run();
 		run();
 		assertEquals(SHADER, document(main).text().toString());
 		assertFalse(copied());
+	}
+
+	@Test
+	public void aPassThatIsReadAgainIsNotCalledUnchanged() throws IOException {
+		addPass("soft.frag");
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(SHADER));
+		addPass("soft.frag");
+		assertTrue(document.text().toString().contains(READ));
+		assertEquals("used lib/noise in main.frag",
+				told.get(told.size() - 1));
 	}
 
 	@Test

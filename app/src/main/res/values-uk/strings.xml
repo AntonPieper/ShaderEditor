@@ -1206,6 +1206,7 @@
 	<string name="library_needed">Додаються разом, бо потрібні %1$s</string>
 	<string name="library_add_mine">Додати мою бібліотеку</string>
 	<string name="library_was_there">%1$s уже був і залишився як є</string>
+	<string name="library_there_used">%1$s уже є; %2$s тепер використовує її</string>
 	<string name="library_moves">%1$s переїжджає у власну папку</string>
 	<string name="library_until_now">раніше %1$s</string>
 	<string name="library_move_add">Перемістити й додати</string>

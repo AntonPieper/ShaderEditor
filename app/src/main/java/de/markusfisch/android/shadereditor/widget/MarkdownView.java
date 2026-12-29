@@ -302,6 +302,38 @@ public final class MarkdownView extends RecyclerView {
 		return spans;
 	}
 
+	// The box a fence stands in, open where another piece of it goes on.
+	private static void box(@NonNull TextView view, boolean before,
+			boolean after) {
+		float dp = view.getResources().getDisplayMetrics().density;
+		float corner = 8 * dp;
+		MaterialShapeDrawable box = new MaterialShapeDrawable(
+				ShapeAppearanceModel.builder()
+						.setTopLeftCornerSize(before ? 0 : corner)
+						.setTopRightCornerSize(before ? 0 : corner)
+						.setBottomLeftCornerSize(after ? 0 : corner)
+						.setBottomRightCornerSize(after ? 0 : corner).build());
+		box.setFillColor(ColorStateList.valueOf(MaterialColors.getColor(view,
+				com.google.android.material.R.attr.colorSurface)));
+		view.setBackground(box);
+		int pad = Math.round(12 * dp);
+		view.setPadding(pad, before ? 0 : pad, pad, after ? 0 : pad);
+		// The text appearance gives every other row its face back.
+		view.setTypeface(ShaderEditorApp.preferences.getFont());
+	}
+
+	/** Show code in view as a page shows the code of a fence. */
+	static void showCode(@NonNull TextView view, @NonNull String code) {
+		TypedValue appearance = new TypedValue();
+		view.getContext().getTheme().resolveAttribute(com.google.android
+				.material.R.attr.textAppearanceBodyMedium, appearance, true);
+		TextViewCompat.setTextAppearance(view, appearance.resourceId);
+		view.setTextColor(MaterialColors.getColor(view,
+				com.google.android.material.R.attr.colorOnSurface));
+		box(view, false, false);
+		view.setText(code(view, code));
+	}
+
 	// The block as text: its role, its spans, and how it stands.
 	private void bindText(@NonNull TextView view, @NonNull Block block) {
 		Kind kind = block.kind();
@@ -319,23 +351,11 @@ public final class MarkdownView extends RecyclerView {
 				? com.google.android.material.R.attr.colorOnSurfaceVariant
 				: com.google.android.material.R.attr.colorOnSurface));
 		// The pieces of a long fence stand as one box.
-		boolean before = code && (level & 1) != 0;
-		boolean after = code && (level & 2) != 0;
-		float corner = 8 * dp;
-		MaterialShapeDrawable box = new MaterialShapeDrawable(
-				ShapeAppearanceModel.builder()
-						.setTopLeftCornerSize(before ? 0 : corner)
-						.setTopRightCornerSize(before ? 0 : corner)
-						.setBottomLeftCornerSize(after ? 0 : corner)
-						.setBottomRightCornerSize(after ? 0 : corner).build());
-		box.setFillColor(ColorStateList.valueOf(color(
-				com.google.android.material.R.attr.colorSurface)));
-		view.setBackground(code ? box : null);
-		int pad = code ? Math.round(12 * dp) : 0;
-		view.setPadding(pad, before ? 0 : pad, pad, after ? 0 : pad);
 		if (code) {
-			// The text appearance gives every other row its face back.
-			view.setTypeface(ShaderEditorApp.preferences.getFont());
+			box(view, (level & 1) != 0, (level & 2) != 0);
+		} else {
+			view.setBackground(null);
+			view.setPadding(0, 0, 0, 0);
 		}
 		ViewCompat.setAccessibilityHeading(view, kind == Kind.HEADING);
 		CharSequence text = code ? code(view, block.text().text())
@@ -396,7 +416,8 @@ public final class MarkdownView extends RecyclerView {
 	// Code with tabs at the editor's width, each line wrapped two
 	// characters further in than it starts.
 	@NonNull
-	private CharSequence code(@NonNull TextView view, @NonNull String code) {
+	private static CharSequence code(@NonNull TextView view,
+			@NonNull String code) {
 		StringBuilder tab = new StringBuilder();
 		for (int i = ShaderEditorApp.preferences.getTabWidth(); i > 0; --i) {
 			tab.append(' ');
