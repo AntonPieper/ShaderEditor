@@ -2,6 +2,9 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Dialog;
@@ -22,6 +25,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
@@ -31,7 +35,9 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -48,10 +54,12 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 // The conflicts of a library's update, on the screen: its sheet, the editor,
@@ -347,6 +355,284 @@ public class UpdateMergeTest {
 				new File(folder, FILE).exists() && waits(store));
 		assertEquals(MINE, read(FILE));
 		assertEquals(marked, draft());
+	}
+
+	private static final ProjectPath NOISE = ProjectPath.of(FILE);
+
+	// main.frag runs and uses the library.
+	private void runsTheLibrary() throws IOException {
+		write("Sun/main.frag", "precision mediump float;\n" +
+				"#include \"lib/noise/noise.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(hash21(vec2(0.0))); }\n");
+		Screens.until("the library", () -> files().key() != null);
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		untilPicture("the old library", text -> text.equals(MINE), false);
+	}
+
+	private String pictured() {
+		OpenProject.Build build = files().build();
+		ProjectFiles.Content content = build == null ||
+				build.preparation() == null ? null
+				: build.preparation().files().get(NOISE);
+		return content == null ? ""
+				: new String(content.bytes(), StandardCharsets.UTF_8);
+	}
+
+	private void untilPicture(String what, Predicate<String> library,
+			boolean temporary) {
+		try {
+			// The editor runs after a pause in the typing.
+			Screens.untilOnClock(what, () -> library.test(pictured()) &&
+					files().build().preparation().temporary() == temporary);
+		} catch (AssertionError e) {
+			throw new AssertionError(what + ": [" + pictured() + "] text [" +
+					code().getDocument().text() + "]", e);
+		}
+	}
+
+	private boolean drawn() {
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(merge(),
+				"deciding"), "drawn");
+	}
+
+	// What the wallpaper is made of.
+	private String prepared() {
+		OpenProject.Build[] made = {null};
+		files().file().getProject().prepare(UniformTable.builtins(),
+				build -> made[0] = build);
+		Screens.until("the build", () -> made[0] != null);
+		assertFalse(made[0].preparation().temporary());
+		return new String(made[0].preparation().files().get(NOISE).bytes(),
+				StandardCharsets.UTF_8);
+	}
+
+	private void type(String line) {
+		code().getDocument().replace(0, 0, Text.ofLines(
+				Arrays.asList(line, "")));
+	}
+
+	@Test
+	public void thePictureRunsWhatIsDecidedWhileTheTextIsShown()
+			throws IOException {
+		runsTheLibrary();
+		decide();
+		untilPicture("the update", text -> !text.equals(MINE) &&
+				text.contains("return 0.5;"), true);
+		Screens.until("the band says it", this::drawn);
+		type("// typed");
+		untilPicture("what is typed", text -> text.startsWith("// typed\n"),
+				true);
+		press(R.id.merge_bar_theirs);
+		untilPicture("their side", text -> !text.contains("return 0.5;") &&
+				text.startsWith("// typed\n"), true);
+		assertEquals("the wallpaper has the old one", MINE, prepared());
+		assertEquals("nothing is written", MINE, read(FILE));
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		untilPicture("the old one again", text -> text.equals(MINE), false);
+	}
+
+	@Test
+	public void abortBringsTheOldPictureBack() throws IOException {
+		runsTheLibrary();
+		decide();
+		untilPicture("the update", text -> !text.equals(MINE), true);
+		compare();
+		untilSheet("Decide");
+		button(R.id.library_cancel).performClick();
+		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+				DialogInterface.BUTTON_POSITIVE).performClick();
+		shows(FILE);
+		untilPicture("the old one", text -> text.equals(MINE), false);
+	}
+
+	@Test
+	public void afterUpdateThePictureIsTheNewOne() throws IOException {
+		runsTheLibrary();
+		decide();
+		untilPicture("the update", text -> !text.equals(MINE), true);
+		press(R.id.merge_bar_theirs);
+		press(R.id.merge_bar_next);
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+		shows(FILE);
+		until("it is over", store -> !waits(store));
+		untilPicture("the new one", text -> !text.equals(MINE), false);
+	}
+
+	@Test
+	public void anErrorIsOfTheLineOfTheTextInTheEditor() throws IOException {
+		runsTheLibrary();
+		decide();
+		untilPicture("the update", text -> !text.equals(MINE), true);
+		type("#include \"nothing.glsl\"");
+		untilPicture("what is typed", text -> text.startsWith("#include"),
+				true);
+		ProjectDiagnostic error = files().build().placed(files().build()
+				.preparation().diagnostics()).get(0);
+		assertEquals(ProjectPath.of(HIDDEN), error.file());
+		assertEquals(1, error.line());
+		assertEquals(FILE + ":1", error.location());
+		// As the engine reports it, which draws nothing here.
+		tellErrors();
+		assertFalse(files().file().getProject()
+				.diagnostics(ProjectPath.of(HIDDEN)).isEmpty());
+		// "Line 1" in the bar leads there, not to the library's file.
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		BarState state = ReflectionHelpers.getField(frame, "state");
+		assertTrue(state.goesToLine());
+		assertEquals(ProjectPath.of(HIDDEN), state.first().file());
+	}
+
+	private void tellErrors() {
+		ShaderViewManager pictures = ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager");
+		ReflectionHelpers.<ShaderViewManager.Listener>getField(pictures,
+				"listener").onInfoLog(files().build().preparation()
+				.diagnostics());
+		ShadowLooper.idleMainLooper();
+	}
+
+	@Test
+	public void theKeptStateIsReadAndNothingOfThePictureIsWritten()
+			throws Exception {
+		write("Sun/main.frag", "#version 300 es\n" +
+				"#pragma se pass size=4x2\n" +
+				"precision mediump float;\n" +
+				"#include \"lib/noise/noise.glsl\"\n" +
+				"#pragma se output keep=yes\n" +
+				"out vec4 color;\n" +
+				"void main() { color = vec4(hash21(vec2(0.0))); }\n");
+		Screens.until("the library", () -> files().key() != null);
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		untilPicture("the old library", text -> text.equals(MINE), false);
+		OpenProject project = files().file().getProject();
+		assertEquals(1, states(project));
+		ProjectHolds.Picture own = files().picture();
+		decide();
+		untilPicture("the update", text -> !text.equals(MINE), true);
+		ProjectHolds.Picture tried = files().picture();
+		assertNotSame(own, tried);
+		assertTrue(writesNothing(tried));
+		assertFalse(writesNothing(own));
+		LibraryLooks looks = ReflectionHelpers.getField(library(), "looks");
+		looks.ran(files().key(), project.running(), project,
+				files().build());
+		assertNull("no picture is taken",
+				ReflectionHelpers.getField(looks, "ranBuild"));
+		assertEquals("no state is offered, whose tile it would become", 0,
+				states(project));
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		untilPicture("the old one", text -> text.equals(MINE), false);
+		assertSame(own, files().picture());
+		decide();
+		untilPicture("the update", text -> !text.equals(MINE), true);
+		assertNotSame("it reads what is kept by then", tried,
+				files().picture());
+	}
+
+	// As ⋮ counts them: a build, the storage, and back.
+	private int states(OpenProject project) throws Exception {
+		ShaderStates states = ReflectionHelpers.getField(library(),
+				"keptStates");
+		states.look(() -> {
+		});
+		boolean[] built = {false};
+		project.prepare(UniformTable.builtins(), build -> built[0] = true);
+		Screens.until("the build", () -> built[0]);
+		ExecutorService disk = ReflectionHelpers.getField(states, "disk");
+		disk.submit(() -> {
+		}).get();
+		ShadowLooper.idleMainLooper();
+		return states.count();
+	}
+
+	private static boolean writesNothing(ProjectHolds.Picture picture) {
+		return ReflectionHelpers.callInstanceMethod(picture.keep(),
+				"isReadOnly");
+	}
+
+	@Test
+	public void aShaderWithoutTheLibraryRunsOn() {
+		Screens.until("the library", () -> files().key() != null);
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		Screens.untilOnClock("it runs", () -> files().build() != null &&
+				files().build().preparation() != null);
+		ProjectHolds.Picture own = files().picture();
+		decide();
+		OpenProject project = files().file().getProject();
+		Screens.until("the update is read", () ->
+				project.tries(ProjectPath.of(HIDDEN)));
+		type("// typed");
+		Screens.untilOnClock("a build of it", () -> files().build().texts()
+				.get(ProjectPath.of(HIDDEN)) == code().getDocument().text());
+		assertFalse(files().build().preparation().temporary());
+		assertSame(own, files().picture());
+		assertFalse(drawn());
+	}
+
+	@Test
+	public void itsPictureStartsAgainOnlyForAChange() throws IOException {
+		runsTheLibrary();
+		decide();
+		untilPicture("the update", text -> !text.equals(MINE), true);
+		Screens.until("the band says it", this::drawn);
+		Screens.until("the engine has it", () -> handed("got") ==
+				handed("handed"));
+		int before = handed("handed");
+		OpenProject.Build[] last = {files().build()};
+		for (int i = 0; i < 3; ++i) {
+			merge().look();
+			Screens.until("it was read again", () ->
+					files().build() != last[0]);
+			last[0] = files().build();
+			assertTrue(last[0].preparation().temporary());
+		}
+		// Each look ends in one build, and none asks for another look.
+		until("the queue is empty", store -> true);
+		assertSame(last[0], files().build());
+		assertEquals(before, handed("handed"));
+	}
+
+	@Test
+	public void anErrorInAnotherTextOfTheUpdateIsListed()
+			throws IOException {
+		runsTheLibrary();
+		decide();
+		untilPicture("the update", text -> !text.equals(MINE), true);
+		OpenProject project = files().file().getProject();
+		ProjectPath text = ProjectPath.of(HIDDEN);
+		assertTrue(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				"wrong", text, 1).isAbout(ProjectPath.of("Sun/lib/noise/" +
+				".shadereditor-update/other.glsl"), project.running(),
+				project::reads));
+	}
+
+	private int handed(String number) {
+		return ReflectionHelpers.getField(files(), number);
+	}
+
+	// As an error in a file that only the new version has: the copy has none.
+	@Test
+	public void anErrorInAFileThatIsNotThereYetLeavesTheTextOpen()
+			throws IOException {
+		runsTheLibrary();
+		decide();
+		String path = "Sun/lib/noise/fresh.glsl";
+		ReflectionHelpers.callInstanceMethod(library(), "goToError",
+				ClassParameter.from(ProjectPath.class, ProjectPath.of(path)),
+				ClassParameter.from(int.class, 1));
+		Screens.until("why", () -> screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_text)
+				instanceof TextView message &&
+				message.getText().toString().contains(path));
+		until("the queue is empty", store -> true);
+		shows(HIDDEN);
+		assertTrue(bar());
 	}
 
 	private UpdateMerge merge() {

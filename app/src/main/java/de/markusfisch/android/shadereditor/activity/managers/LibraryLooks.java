@@ -221,6 +221,14 @@ public final class LibraryLooks {
 		if (path == null || key == null || project == null || build == null) {
 			return;
 		}
+		Preparation preparation = build.preparation();
+		if (preparation != null && preparation.temporary()) {
+			// Of an update that is being decided: no picture is taken.
+			ranKey = null;
+			ranBuild = null;
+			undecided = null;
+			return;
+		}
 		ranKey = key;
 		ranPath = path;
 		ranProject = project;
