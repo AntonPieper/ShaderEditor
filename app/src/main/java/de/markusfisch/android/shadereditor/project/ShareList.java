@@ -285,9 +285,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 					ProjectManifest.FILE.toString());
 		}
 		ProjectDiagnostic problem = ProjectManifest.parse(text).diagnostic();
-		return problem == null ? null
-				: problem.said() != null ? problem.said()
-				: Said.reason(problem.message());
+		return problem == null ? null : problem.words();
 	}
 
 	/**

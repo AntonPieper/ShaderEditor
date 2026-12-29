@@ -242,7 +242,7 @@ public final class SheetContent {
 	}
 
 	private String name() {
-		return ((TextView) find(R.id.sheet_name)).getText().toString();
+		return ((FileNameView) find(R.id.sheet_name)).getName();
 	}
 
 	/** Ask what was opened last; told says when it may be shown. */

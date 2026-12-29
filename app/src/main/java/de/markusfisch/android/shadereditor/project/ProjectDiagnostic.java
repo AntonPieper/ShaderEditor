@@ -58,6 +58,11 @@ public record ProjectDiagnostic(
 		this(severity, said.english(), file, line, said.english(), said);
 	}
 
+	/** What it says without its place: its kind, else its message as it is. */
+	Said words() {
+		return said != null ? said : Said.reason(message);
+	}
+
 	/** The same problem, told of another place. */
 	public ProjectDiagnostic at(ProjectPath file, int line) {
 		return new ProjectDiagnostic(severity, message, file, line, raw,

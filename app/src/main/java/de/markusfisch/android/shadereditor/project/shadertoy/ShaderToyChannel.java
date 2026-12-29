@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project.shadertoy;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Input;
 
 /**
@@ -12,10 +13,11 @@ import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Inp
  * @param number  0 to 3
  * @param sampler the type of its sampler
  * @param lines   comments, an input when there is one, the declaration
- * @param warning what was not carried over, or null
+ * @param warning what was not carried over, or null; its English is also
+ *                the comment above the declaration
  */
 record ShaderToyChannel(int number, String sampler, String lines,
-		String warning) {
+		Said warning) {
 	/** A channel that reads a buffer, as source names it in the line. */
 	static ShaderToyChannel buffer(int number, Input input, String source,
 			String label, boolean previous) {
@@ -42,14 +44,13 @@ record ShaderToyChannel(int number, String sampler, String lines,
 				? ""
 				: " (" + ShaderToyHeader.line(input.source()) + ")";
 		String sampler = "sampler2D";
-		String what;
-		String why;
+		Said.Kind kind;
+		// What the sentence names besides the channel.
+		String named = source;
 		String attach = null;
 		switch (input.kind()) {
 			case "texture":
-				what = "a texture of ShaderToy" + source;
-				why = "which is not part of the shader. It reads black " +
-						"until you attach a picture; the file says how.";
+				kind = Said.Kind.TOY_TEXTURE;
 				attach = (input.filter().equals("mipmap")
 						? " mipmap=linear"
 						: smooth(input) ? "" : " filter=nearest") +
@@ -58,57 +59,53 @@ record ShaderToyChannel(int number, String sampler, String lines,
 			case "cubemap":
 				sampler = "samplerCube";
 				if (input.source().contains("/previz/cubemap")) {
-					what = "Cube A";
-					why = "a pass that draws a cubemap, which the app " +
-							"cannot do. It reads black.";
+					kind = Said.Kind.TOY_CUBE_A;
+					named = "";
 				} else {
-					what = "a cubemap of ShaderToy" + source;
-					why = "which is not part of the shader. It reads " +
-							"black until you attach a picture; the file " +
-							"says how.";
+					kind = Said.Kind.TOY_CUBEMAP;
 					attach = "";
 				}
 				break;
 			case "volume":
 				sampler = "sampler3D";
-				what = "a volume texture of ShaderToy" + source;
-				why = "which the app cannot load. It reads black.";
+				kind = Said.Kind.TOY_VOLUME;
 				break;
 			case "keyboard":
-				what = "the keyboard";
-				why = "which the app does not have. It reads black: no " +
-						"key is down.";
+				kind = Said.Kind.TOY_KEYBOARD;
+				named = "";
 				break;
 			case "webcam":
-				what = "the webcam";
-				why = "which the import does not attach the app's camera " +
-						"to. It reads black.";
+				kind = Said.Kind.TOY_WEBCAM;
+				named = "";
 				break;
 			case "mic":
+				kind = Said.Kind.TOY_MIC;
+				named = "";
+				break;
 			case "music":
 			case "musicstream":
-				what = input.kind().equals("mic")
-						? "the microphone"
-						: "music" + source;
-				why = "which the app does not turn into a picture. It " +
-						"reads black.";
+				kind = Said.Kind.TOY_MUSIC;
 				break;
 			case "video":
-				what = "a video" + source;
-				why = "which the app does not play. It reads black.";
+				kind = Said.Kind.TOY_VIDEO;
 				break;
 			case "buffer":
-				what = "a buffer";
-				why = "which this shader does not have. It reads black.";
+				kind = Said.Kind.TOY_BUFFER;
+				named = "";
 				break;
 			default:
-				what = "something of the kind \"" +
-						ShaderToyHeader.line(input.kind()) + "\"";
-				why = "which the import does not know. It reads black.";
+				kind = Said.Kind.TOY_KIND;
+				named = ShaderToyHeader.line(input.kind());
 				break;
 		}
-		StringBuilder sb = new StringBuilder("// " + name + " read " +
-				what + ",\n// " + why + "\n");
+		Said said = Said.of(kind, name, named);
+		String english = said.english();
+		// The comment breaks after what the channel read.
+		int end = english.indexOf(", ", english.indexOf(named) +
+				named.length());
+		StringBuilder sb = new StringBuilder("// " +
+				english.substring(0, end + 1) + "\n// " +
+				english.substring(end + 2) + "\n");
 		if (attach != null) {
 			sb.append(sampler.equals("samplerCube")
 					? "// A cubemap is one picture of six squares side " +
@@ -126,7 +123,7 @@ record ShaderToyChannel(int number, String sampler, String lines,
 		return new ShaderToyChannel(number, sampler,
 				sb.append("uniform ").append(sampler).append(' ')
 						.append(name).append(";\n").toString(),
-				name + " read " + what + ", " + why);
+				said);
 	}
 
 	/** A channel the code names and ShaderToy had nothing on. */
@@ -162,9 +159,7 @@ record ShaderToyChannel(int number, String sampler, String lines,
 		return new ShaderToyChannel(number, "sampler2D",
 				sb.append("uniform sampler2D ").append(name).append(";\n")
 						.toString(),
-				name + " is not attached, because the code does not say " +
-						"what a channel reads. It reads black; the file " +
-						"lists the lines to choose from.");
+				Said.of(Said.Kind.TOY_UNKNOWN, name));
 	}
 
 	// As ShaderToy reads the settings: linear and mipmap are smooth,

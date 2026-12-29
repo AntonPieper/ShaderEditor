@@ -1,11 +1,14 @@
 package de.markusfisch.android.shadereditor.project.shadertoy;
 
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+
+import de.markusfisch.android.shadereditor.project.Said;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,7 +31,7 @@ public class ShaderToyProjectTest {
 				Fixtures.text("rings.json"));
 		assertNull(converted.refusal());
 		assertEquals("Rings", converted.name());
-		assertEquals(List.of(), converted.warnings());
+		assertEquals(List.of(), english(converted.warnings()));
 		assertEquals(List.of("README.md", "main.frag"),
 				new ArrayList<>(converted.files().keySet()));
 		String main = converted.files().get("main.frag");
@@ -79,7 +82,7 @@ public class ShaderToyProjectTest {
 	public void aBufferThatReadsItselfAndCommon() {
 		Converted converted = ShaderToyProject.ofJson(
 				Fixtures.text("trail.json"));
-		assertEquals(List.of(), converted.warnings());
+		assertEquals(List.of(), english(converted.warnings()));
 		assertEquals(List.of("README.md", "common.glsl", "empty.frag",
 						"bufferA.frag", "main.frag"),
 				new ArrayList<>(converted.files().keySet()));
@@ -137,7 +140,7 @@ public class ShaderToyProjectTest {
 		assertTrue(readme, readme.contains(
 				"- [cubeA.glsl](cubeA.glsl) Kept from ShaderToy, not run\n"));
 		assertTrue(readme, readme.endsWith("\n## Not carried over\n- " +
-				String.join("\n- ", media.warnings()) + "\n"));
+				String.join("\n- ", english(media.warnings())) + "\n"));
 	}
 
 	// The licence an author put at the top of the code is what the
@@ -241,7 +244,7 @@ public class ShaderToyProjectTest {
 				"main.frag: iChannel2 read a volume texture of ShaderToy " +
 						"(/media/a/noise.bin), which the app cannot load. " +
 						"It reads black."),
-				converted.warnings());
+				english(converted.warnings()));
 		assertEquals(List.of("README.md", "empty.frag", "bufferA.frag",
 						"bufferB.frag", "bufferC.frag", "cubeA.glsl",
 						"sound.glsl", "main.frag"),
@@ -329,7 +332,7 @@ public class ShaderToyProjectTest {
 						List.of(buffer(0, "idA", "linear", "clamp"),
 								buffer(2, "idA", "linear", "clamp")), ""),
 				new Pass(Kind.BUFFER, "Buf A", CODE, List.of(), "idA")));
-		assertEquals(List.of(), converted.warnings());
+		assertEquals(List.of(), english(converted.warnings()));
 		String main = converted.files().get("main.frag");
 		assertEquals(List.of(), inputs(converted, "main.frag"));
 		assertFalse(main, main.contains("uniform sampler2D iChannel0;"));
@@ -365,7 +368,7 @@ public class ShaderToyProjectTest {
 				"main.frag: iChannel0 is not attached, because the code " +
 						"does not say what a channel reads. It reads " +
 						"black; the file lists the lines to choose from."),
-				converted.warnings());
+				english(converted.warnings()));
 		String b = converted.files().get("bufferB.frag");
 		assertTrue(b, b.contains(
 				"// iChannel0: the code does not say what this channel " +
@@ -386,7 +389,7 @@ public class ShaderToyProjectTest {
 				image(CODE),
 				new Pass(Kind.BUFFER, "Buffer A", CODE, List.of(), "257"),
 				new Pass(Kind.BUFFER, "Buf A", CODE, List.of(), "x")))
-				.refusal());
+				.refusal().english());
 		// A letter comes from the id, then the name, then what is free.
 		Converted lettered = ShaderToyProject.of(shader(image(CODE),
 				new Pass(Kind.BUFFER, "Buffer A", CODE, List.of(),
@@ -414,10 +417,10 @@ public class ShaderToyProjectTest {
 		assertEquals("seven\n", kept.files().get("volumeA.glsl"));
 		assertEquals("The Volume A tab draws a volume texture, which the " +
 				"app cannot do. Its code is kept in volumeA.glsl and is " +
-				"not run.", kept.warnings().get(3));
+				"not run.", kept.warnings().get(3).english());
 		assertEquals("The tab a/b is of a kind the import does not know. " +
 				"Its code is kept in a_b.glsl and is not run.",
-				kept.warnings().get(0));
+				kept.warnings().get(0).english());
 	}
 
 	@Test
@@ -428,7 +431,7 @@ public class ShaderToyProjectTest {
 		assertEquals(code + "\n", converted.files().get("main.frag"));
 		assertEquals(List.of("main.frag defines main itself, so it was " +
 				"kept as it is, without ShaderToy's inputs."),
-				converted.warnings());
+				english(converted.warnings()));
 		// In a comment it is no definition.
 		String commented = "// void main() of old\n" + CODE;
 		assertEquals(List.of(), ShaderToyProject.of(shader(
@@ -439,12 +442,12 @@ public class ShaderToyProjectTest {
 	public void whatIsNoShaderToShowIsRefused() {
 		assertEquals("it has no Image pass", ShaderToyProject.of(shader(
 				new Pass(Kind.BUFFER, "Buffer A", CODE, List.of(), "257")))
-				.refusal());
+				.refusal().english());
 		assertEquals("it has two Image passes", ShaderToyProject.of(shader(
-				image(CODE), image(CODE))).refusal());
+				image(CODE), image(CODE))).refusal().english());
 		Converted broken = ShaderToyProject.ofJson("{\"renderpass\": [");
-		assertEquals("the JSON is cut off or broken (line 1: the text " +
-				"ends in the middle)", broken.refusal());
+		assertEquals("the JSON is cut off or broken in line 1",
+				broken.refusal().english());
 		assertTrue(broken.files().isEmpty());
 	}
 
@@ -482,5 +485,13 @@ public class ShaderToyProjectTest {
 			}
 		}
 		return inputs;
+	}
+
+	private static List<String> english(List<Said> said) {
+		List<String> words = new ArrayList<>();
+		for (Said one : said) {
+			words.add(one.english());
+		}
+		return words;
 	}
 }

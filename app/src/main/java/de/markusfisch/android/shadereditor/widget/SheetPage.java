@@ -758,6 +758,10 @@ public final class SheetPage extends FrameLayout {
 						view.getMeasuredHeight());
 			}
 		}
+		// The page clips no child, and the rows scrolled up would stand over
+		// the shader, under the signs.
+		scroll.setClipBounds(new Rect(0, 0, scroll.getMeasuredWidth(),
+				scroll.getMeasuredHeight()));
 		int height = getMeasuredHeight();
 		// Where they stand at the list, not only moved there: the keys and a
 		// screen reader find what is next to what by the layout.

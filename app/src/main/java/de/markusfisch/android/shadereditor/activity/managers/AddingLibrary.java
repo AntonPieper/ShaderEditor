@@ -496,6 +496,8 @@ final class AddingLibrary {
 			String line = null;
 			List<ProjectPath> passes = new ArrayList<>();
 			boolean wrote = false;
+			// A line, or a pass that is read, that the file did not have.
+			boolean put = false;
 			for (String include : link.added().includes()) {
 				if (LibraryAdding.isPass(include)) {
 					passes.add(pass(link, include));
@@ -512,6 +514,7 @@ final class AddingLibrary {
 					wrote = true;
 				}
 				if (!there) {
+					put = true;
 					owe(link, document, include, line);
 				}
 			}
@@ -533,6 +536,7 @@ final class AddingLibrary {
 				int at = AddUniform.apply(document, lines.statement());
 				read = at + lines.statement().length();
 				wrote = true;
+				put = true;
 			}
 			if (wrote && link.added().copied()) {
 				document.link(link);
@@ -558,8 +562,14 @@ final class AddingLibrary {
 				host.tell(R.string.library_added, () -> undo(link), name);
 			} else {
 				String include = link.added().includes().get(0);
-				host.tell(R.string.library_was_there, null,
-						"lib/" + include.substring(0, include.indexOf('/')));
+				String there = "lib/" + include.substring(0,
+						include.indexOf('/'));
+				if (put) {
+					host.tell(R.string.library_there_used, null, there,
+							link.file().getFileName());
+				} else {
+					host.tell(R.string.library_was_there, null, there);
+				}
 			}
 			host.release(project);
 		});
