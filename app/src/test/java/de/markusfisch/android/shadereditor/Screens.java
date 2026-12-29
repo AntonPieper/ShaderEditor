@@ -43,7 +43,9 @@ import de.markusfisch.android.shadereditor.activity.managers.NothingOpen;
 import de.markusfisch.android.shadereditor.activity.managers.OpenItem;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 // The screens of a test, ended with it. All tests of an Android version run
 // in one process: a screen left alive stays in memory until the last of them,
@@ -91,6 +93,22 @@ public final class Screens extends ExternalResource {
 		until(() -> "the first file is open; " + answer(library(screen)),
 				() -> ReflectionHelpers.getField(library(screen), "open")
 						instanceof ProjectFile);
+	}
+
+	/**
+	 * Take "Building" off the bar, as once the picture is built: no GL runs
+	 * here, so no build ends by itself. Nothing else follows, as the first
+	 * picture's Full screen would.
+	 */
+	public static void built(ActivityController<?> screen) {
+		ShaderEngine engine = ((ShaderView) screen.get()
+				.findViewById(R.id.preview)).getEngine();
+		// The plan of what just opened may still be on its way.
+		until("a build was asked for", () -> engine.requested() > 0);
+		ReflectionHelpers.callInstanceMethod(ReflectionHelpers
+				.<Object>getField(screen.get(), "shaderViewManager"),
+				"endBuild");
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	private static Object library(ActivityController<?> screen) {

@@ -1504,6 +1504,21 @@
 	<string name="said_old_comment">第 %1$s 行在转换会去掉的注释中含有字符 %2$s，请删除</string>
 	<string name="said_old_backslash">第 %1$s 行的注释以反斜杠和字符 %2$s 结尾；旧渲染器丢掉该字符，注释因此延续到下一行。请删除这两者</string>
 	<string name="said_old_in_code">第 %1$s 行的代码中含有字符 %2$s：旧渲染器会丢掉它，文件中则读作空格。请删除</string>
+	<string name="said_old_camera_name">%1$s 是相机的名称，因此无法读取库纹理 %1$s；请重命名 uniform 和纹理以绑定它</string>
+	<string name="said_old_macro_texture">%1$s 由宏声明，#pragma se input 无法为其添加注解，因此保持原样，不读取库纹理 %1$s</string>
+	<string name="said_old_undeclared_texture">%1$s 读取过库纹理 %1$s，但没有可附加 #pragma se input 的声明（如 uniform %2$s %1$s;），因此未绑定</string>
+	<string name="said_old_macro_settings">%1$s 由宏声明，#pragma se input 无法为其添加注解，因此保持原样，其设置不会生效</string>
+	<string name="said_old_undeclared_settings">backbuffer 带有设置，但没有可附加 #pragma se input 的声明（如 uniform sampler2D backbuffer;），因此设置不会生效</string>
+	<string name="said_old_camera_twice">旧渲染器没有为 %1$s 显示相机画面，因为它多次找到该名称（包括注释中）；现在会显示相机画面</string>
+	<string name="said_old_scale_filter">即使质量高于 1，输出也以 %1$s 过滤缩放到屏幕；旧渲染器在此使用 backbuffer 的 min=%2$s</string>
+	<string name="said_old_edge_pixels">缩放到屏幕时，输出的边缘像素不再与对侧边缘混合；此前 backbuffer 的 wrap=repeat 会混合</string>
+	<string name="said_old_texture_name">库纹理“%1$s”的名称不能用作文件名，因此其副本为 %2$s</string>
+	<string name="said_old_other_type">旧渲染器按第 %3$s 行将 %1$s 绑定为 %2$s，因此 uniform %4$s %1$s 读取的不是纹理，而是纹理单元中先前绘制残留的内容；现在读取黑色</string>
+	<string name="said_old_declared_twice">%1$s 声明了多次，因此 #if、#ifdef 或 #ifndef 内的这条声明（其中不能放 #pragma se input）保持原样，不带纹理或设置；请在条件块外声明一次</string>
+	<string name="said_old_over_lines">%1$s 在 #if、#ifdef 或 #ifndef 内分多行声明，其中不能放 #pragma se input，因此保持原样，不带纹理或设置；请在条件块外用一行声明</string>
+	<string name="said_old_after_backslash">%1$s 的 #pragma se input 会排在以反斜杠结尾的行之后，该行会续接到它上面，因此保持原样，不带纹理或设置；请删除反斜杠</string>
+	<string name="said_old_moved_out">已将 uniform %1$s %2$s 移出第 %3$s 行的条件块，因为 #pragma se input 不能放在条件块内</string>
+	<string name="said_old_discard">被丢弃的像素现在是不透明的黑色，此前它们可能保留输出的旧内容</string>
 	<string name="said_texture_changed">打开着色器后，库纹理 \"%1$s\" 从 %2$sx%3$s 变为 %4$sx%5$s 像素；请重新打开着色器</string>
 	<string name="said_texture_empty">库纹理 \"%1$s\" 没有像素；请重新导入</string>
 	<string name="said_texture_too_big">库纹理 \"%1$s\" 有 %2$s 像素，超过每张图片 %3$s 的上限；请使用更小的纹理</string>

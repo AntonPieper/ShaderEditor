@@ -7,6 +7,7 @@ import android.app.Application;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -19,6 +20,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowDialog;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -62,6 +64,37 @@ public class DocsSheetCardTest {
 		// Side by side as far as they fit, not all under each other.
 		assertEquals(top(content, content.findViewById(R.id.docs_go_to)),
 				top(content, content.findViewById(R.id.docs_uses)));
+	}
+
+	// Code in the comment a file starts with is no part of its sentences.
+	@Test
+	public void codeInAFilesCommentStandsOnItsOwn() {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		AppCompatActivity activity = controller.setup().get();
+		ShaderEditorApp.preferences.init(activity);
+		new DocsSheet(activity, new DocsSheet.Content("noise.glsl",
+				"noise.glsl", "Call it so:\n```\nfloat n = noise(p);\n```",
+				null, null, null, null, null), null, null).show();
+		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+		ViewGroup content = ShadowDialog.getLatestDialog()
+				.findViewById(R.id.docs_content);
+		List<String> texts = new ArrayList<>();
+		collect(content, texts);
+		assertTrue(texts.toString(), texts.contains("Call it so:") &&
+				texts.contains("float n = noise(p);"));
+	}
+
+	private static void collect(View view, List<String> texts) {
+		if (view.getVisibility() != View.VISIBLE) {
+			return;
+		} else if (view instanceof TextView text) {
+			texts.add(text.getText().toString().trim());
+		} else if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				collect(group.getChildAt(i), texts);
+			}
+		}
 	}
 
 	private static int top(ViewGroup content, View view) {

@@ -1560,6 +1560,21 @@
 	<string name="said_old_comment">Zeile %1$s hat das Zeichen %2$s in einem Kommentar, den die Umwandlung entfernt; entferne das Zeichen</string>
 	<string name="said_old_backslash">Zeile %1$s endet im Kommentar mit einem Backslash und dem Zeichen %2$s, das der alte Renderer wegließ, sodass der Kommentar in der nächsten Zeile weiterging; entferne beides</string>
 	<string name="said_old_in_code">Zeile %1$s hat das Zeichen %2$s mitten im Code; der alte Renderer ließ es weg, eine Datei liest dort ein Leerzeichen. Entferne es</string>
+	<string name="said_old_camera_name">%1$s ist der Name der Kamera, deshalb kann es die Bibliothekstextur %1$s nicht lesen; benenne Uniform und Textur um, um sie zu binden</string>
+	<string name="said_old_macro_texture">%1$s wird durch ein Makro deklariert, das #pragma se input nicht versehen kann; es bleibt wie geschrieben und liest die Bibliothekstextur %1$s nicht</string>
+	<string name="said_old_undeclared_texture">%1$s las die Bibliothekstextur %1$s, hat aber keine Deklaration wie uniform %2$s %1$s; an die #pragma se input angehängt werden könnte, deshalb wird sie nicht gebunden</string>
+	<string name="said_old_macro_settings">%1$s wird durch ein Makro deklariert, das #pragma se input nicht versehen kann; es bleibt wie geschrieben und bekommt seine Einstellungen nicht</string>
+	<string name="said_old_undeclared_settings">backbuffer hat Einstellungen, aber keine Deklaration wie uniform sampler2D backbuffer; an die #pragma se input angehängt werden könnte, deshalb werden sie nicht angewendet</string>
+	<string name="said_old_camera_twice">Der alte Renderer zeigte für %1$s kein Kamerabild, weil er den Namen mehr als einmal fand, Kommentare eingeschlossen; jetzt wird die Kamera gezeigt</string>
+	<string name="said_old_scale_filter">Die Ausgabe wird auch bei einer Qualität über 1 mit %1$s-Filterung auf den Bildschirm skaliert; dort verwendete der alte Renderer min=%2$s des Backbuffers</string>
+	<string name="said_old_edge_pixels">Beim Skalieren auf den Bildschirm werden die Randpixel der Ausgabe nicht mehr mit dem gegenüberliegenden Rand gemischt, wie es wrap=repeat des Backbuffers tat</string>
+	<string name="said_old_texture_name">Der Name der Bibliothekstextur „%1$s“ kann kein Dateiname sein, deshalb heißt ihre Kopie %2$s</string>
+	<string name="said_old_other_type">Der alte Renderer band %1$s nach Zeile %3$s als %2$s, deshalb las uniform %4$s %1$s nicht die Textur, sondern was die Textureinheit noch vom früheren Zeichnen enthielt; jetzt liest es Schwarz</string>
+	<string name="said_old_declared_twice">%1$s ist mehr als einmal deklariert, deshalb bleibt diese Deklaration in #if, #ifdef oder #ifndef, wo #pragma se input nicht stehen kann, ohne Textur und Einstellungen wie geschrieben; deklariere es einmal außerhalb des bedingten Blocks</string>
+	<string name="said_old_over_lines">%1$s ist in #if, #ifdef oder #ifndef über mehrere Zeilen deklariert, wo #pragma se input nicht stehen kann; es bleibt ohne Textur und Einstellungen wie geschrieben; deklariere es in einer Zeile außerhalb des bedingten Blocks</string>
+	<string name="said_old_after_backslash">%1$s bekäme #pragma se input hinter einer Zeile, die auf einen Backslash endet und darin weiterliefe; es bleibt ohne Textur und Einstellungen wie geschrieben; entferne den Backslash</string>
+	<string name="said_old_moved_out">uniform %1$s %2$s wurde aus dem bedingten Block in Zeile %3$s herausgeschoben, weil #pragma se input nicht darin stehen kann</string>
+	<string name="said_old_discard">Verworfene Pixel sind jetzt deckend schwarz, wo sie früher älteren Inhalt der Ausgabe behalten haben können</string>
 	<string name="said_texture_changed">Die Bibliothekstextur \"%1$s\" hat seit dem Öffnen des Shaders von %2$sx%3$s auf %4$sx%5$s Pixel gewechselt; öffne den Shader erneut</string>
 	<string name="said_texture_empty">Die Bibliothekstextur \"%1$s\" hat keine Pixel; importiere sie neu</string>
 	<string name="said_texture_too_big">Die Bibliothekstextur \"%1$s\" hat %2$s Pixel, mehr als die %3$s je Bild; nimm eine kleinere Textur</string>

@@ -401,6 +401,14 @@ public class IncludedNamesTest {
 	}
 
 	@Test
+	public void codeInTheCommentAFileStartsWithStaysCode() {
+		assertEquals("Call it so:\n```\nfloat n = noise(p);\n```",
+				read("main.frag", "main.frag", "// Call it so:\n" +
+						"//     float n = noise(p);\n\n" + NOISE)
+						.header(path("main.frag")));
+	}
+
+	@Test
 	public void theCommentAFileStartsWithIsCutToo() {
 		String header = read("main.frag", "main.frag",
 				"// " + "word ".repeat(900) + "\n\n" + NOISE)

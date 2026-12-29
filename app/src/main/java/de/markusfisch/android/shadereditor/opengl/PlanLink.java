@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
@@ -216,8 +217,7 @@ final class PlanLink {
 			making = null;
 		}
 		if (making == null) {
-			reasons.add(ProjectDiagnostic.error(
-					"too large to run on this device"));
+			reasons.add(ProjectDiagnostic.error(Preparation.NO_MEMORY));
 		}
 		var wrong = pass != null ? pass.wrongBackbuffer(
 				plan.format(index, 0).whole) : null;

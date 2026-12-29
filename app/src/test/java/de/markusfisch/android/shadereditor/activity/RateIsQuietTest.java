@@ -42,6 +42,7 @@ public class RateIsQuietTest {
 		var frame = (Frame) field.get(screen.get());
 		View names = screen.get().findViewById(R.id.bar_names);
 		TextView line = screen.get().findViewById(R.id.bar_line);
+		Screens.built(screen);
 		rate(frame, "58 fps");
 		assertEquals("58 fps", line.getText().toString());
 		var events = RateEvents.of(line);

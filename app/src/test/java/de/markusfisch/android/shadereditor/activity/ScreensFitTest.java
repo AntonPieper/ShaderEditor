@@ -506,6 +506,9 @@ public class ScreensFitTest {
 		awaitRunning("Sunset/main.frag");
 		state.way.go(this);
 		settle();
+		// The screens as they stand once the picture is built.
+		Screens.built(screen);
+		settle();
 		insets();
 		Set<String> faults = new LinkedHashSet<>();
 		checkEverything(faults);
