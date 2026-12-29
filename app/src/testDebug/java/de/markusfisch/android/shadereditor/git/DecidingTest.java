@@ -1275,4 +1275,22 @@ public class DecidingTest {
 			later.remove(0).run();
 		}
 	}
+
+	// What Git has settled is Git's as long as its merge is open.
+	@Test
+	public void aSettledFileChangedOutsideHasGitsBarAlone()
+			throws Exception {
+		String marks = SHOWN.replace("<<<<<<< yours", "<<<<<<< sample");
+		merge(new String[]{"Sun.frag", "first\n" + marks,
+				"there\n" + marks, "here\n" + marks});
+		start();
+		press(R.id.merge_bar_yours);
+		settle();
+		document().replace(0, 0, Text.of("mine\n"));
+		write(here, "Sun.frag", "other\n" + read("Sun.frag"));
+		git().lookAgain(null);
+		Screens.until("outside", () -> shown(R.id.conflict_bar));
+		assertTrue(shown(R.id.merge_bar));
+		assertFalse(shown(R.id.conflict_merge));
+	}
 }

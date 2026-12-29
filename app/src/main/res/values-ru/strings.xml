@@ -994,6 +994,9 @@
 	<string name="conflict_gone">%s удалён</string>
 	<string name="conflict_unreadable">ShaderEditor больше не может прочитать %s</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor больше не может прочитать %s; несохранённый текст остаётся здесь</string>
+	<string name="conflict_not_saved">Не сохранено: %s</string>
+	<string name="conflict_merge">Объединить</string>
+	<string name="conflict_merging">%s: объединение…</string>
 	<string name="conflict_reload">Загрузить из файла</string>
 	<string name="a11y_reloaded">%1$s перечитан</string>
 	<string name="conflict_keep">Оставить мои</string>
@@ -1492,6 +1495,8 @@
 	<string name="said_not_read_says">Не удалось прочитать %1$s: %2$s</string>
 	<string name="said_cannot_be_read">его не прочитать</string>
 	<string name="said_changed_again">файл снова изменился</string>
+	<string name="said_conflicts_open">в нём есть нерешённые конфликты</string>
+	<string name="said_cannot_merge">эти два текста нельзя объединить здесь</string>
 	<string name="said_not_kept_first">сначала не удаётся отложить несохранённый текст</string>
 	<string name="said_not_recovered">несохранённый текст %1$s не восстановить: %2$s</string>
 	<string name="said_too_large_for_device">он слишком велик для этого устройства</string>
@@ -2045,6 +2050,7 @@
 	<string name="go_back_minutes_ago">%1$d\u00a0мин назад</string>
 	<string name="go_back_yesterday">вчера %1$s</string>
 	<string name="merge_yours">Ваша</string>
+	<string name="merge_file">Файл</string>
 	<string name="merge_next_conflict">Следующий конфликт</string>
 	<string name="merge_previous_conflict">Предыдущий конфликт</string>
 	<string name="merge_conflict_of">Конфликт %1$d из %2$d</string>

@@ -58,10 +58,17 @@ final class Journal {
 	 * that held text a reload replaced in the journal's place. id, see
 	 * {@link #identity}: every write that continues the same unsaved text
 	 * keeps it, also after a rename, and unsaved text that starts anew gets
-	 * another. 0 is a journal written before there was one.
+	 * another. 0 is a journal written before there was one. merged: the
+	 * stored revision the text was last merged with, whose marks it may
+	 * have, null for none.
 	 */
 	record Header(ProjectPath path, String base, boolean kept,
-			String keptOver, boolean replaced, long id) {
+			String keptOver, boolean replaced, long id, String merged) {
+		Header(ProjectPath path, String base, boolean kept,
+				String keptOver, boolean replaced, long id) {
+			this(path, base, kept, keptOver, replaced, id, null);
+		}
+
 		Header(ProjectPath path, String base, boolean kept,
 				String keptOver) {
 			this(path, base, kept, keptOver, false, 0);
@@ -146,9 +153,10 @@ final class Journal {
 	 * Text a reload replaced, kept beside the journal of its file under
 	 * number; a later one has a higher number. The number is unique in the
 	 * folder and stays with the text through renames: it is part of the
-	 * file name, so what is kept is told from the files alone.
+	 * file name, so what is kept is told from the files alone. merged: as
+	 * in its header.
 	 */
-	record Replaced(int number, Text text) {
+	record Replaced(int number, Text text, String merged) {
 	}
 
 	// Why a file of the folder may go; there is no other reason.
@@ -412,7 +420,10 @@ final class Journal {
 	boolean setHeader(Header header) {
 		Recovered recovered = read(header.path());
 		return recovered != null && recovered.text() != null &&
-				snapshot(header, recovered.revision(), recovered.text());
+				snapshot(new Header(header.path(), header.base(),
+						header.kept(), header.keptOver(), header.replaced(),
+						header.id(), recovered.header().merged()),
+						recovered.revision(), recovered.text());
 	}
 
 	/**
@@ -530,7 +541,8 @@ final class Journal {
 				continue;
 			}
 			if (recovered.text() != null) {
-				replaced.add(new Replaced(number(file), recovered.text()));
+				replaced.add(new Replaced(number(file), recovered.text(),
+						recovered.header().merged()));
 			}
 		}
 		return replaced;
@@ -891,7 +903,8 @@ final class Journal {
 			return move(file, target) ? Followed.DONE : Followed.LEFT;
 		} else if (write(target.getName(), new Header(to, header.base(),
 				header.kept(), header.keptOver(), header.replaced(),
-				header.id()), mine.revision(), mine.text()) == null) {
+				header.id(), header.merged()), mine.revision(),
+				mine.text()) == null) {
 			return Followed.LEFT;
 		} else if (journal) {
 			ids.put(to, header.id());
@@ -1216,6 +1229,7 @@ final class Journal {
 			out.writeInt(revision);
 			out.writeBoolean(header.replaced());
 			out.writeLong(header.id());
+			writeRevision(out, header.merged());
 		} catch (IOException e) {
 			throw new IllegalStateException(e);
 		}
@@ -1223,7 +1237,8 @@ final class Journal {
 	}
 
 	// One written before the mark of a reload was kept ends after the
-	// revision, one written before journals had an identity after the mark.
+	// revision, one written before journals had an identity after the mark,
+	// and one from before merges after the identity.
 	private static Header header(DataInputStream in) throws IOException {
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(
 				in.readUTF());
@@ -1236,7 +1251,8 @@ final class Journal {
 		in.readInt();
 		boolean replaced = in.available() > 0 && in.readBoolean();
 		return new Header(path.value(), base, kept, keptOver, replaced,
-				in.available() >= 8 ? in.readLong() : 0);
+				in.available() >= 8 ? in.readLong() : 0,
+				in.available() > 0 ? readRevision(in) : null);
 	}
 
 	private static int revision(DataInputStream in) throws IOException {
@@ -1266,13 +1282,13 @@ final class Journal {
 		return bytes.toByteArray();
 	}
 
-	private static void writeRevision(DataOutputStream out, String revision)
+	static void writeRevision(DataOutputStream out, String revision)
 			throws IOException {
 		out.writeBoolean(revision != null);
 		out.writeUTF(revision != null ? revision : "");
 	}
 
-	private static String readRevision(DataInputStream in)
+	static String readRevision(DataInputStream in)
 			throws IOException {
 		boolean present = in.readBoolean();
 		String revision = in.readUTF();

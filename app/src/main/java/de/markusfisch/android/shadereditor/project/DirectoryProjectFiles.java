@@ -233,6 +233,11 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	}
 
 	@Override
+	public boolean isMerging(ProjectPath path) {
+		return GitFeature.isMerging(root, path);
+	}
+
+	@Override
 	public boolean endsWithCr(ProjectPath path) throws IOException {
 		LineEnds ends = new LineEnds();
 		File file = find(path);

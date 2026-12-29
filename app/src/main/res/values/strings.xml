@@ -950,6 +950,9 @@
 	<string name="conflict_gone">%s was deleted</string>
 	<string name="conflict_unreadable">ShaderEditor cannot read %s anymore</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor cannot read %s anymore; its unsaved text is kept here</string>
+	<string name="conflict_not_saved">Not saved: %s</string>
+	<string name="conflict_merge">Merge</string>
+	<string name="conflict_merging">%s is being merged…</string>
 	<string name="conflict_reload">Reload from file</string>
 	<string name="a11y_reloaded">Reloaded %1$s</string>
 	<string name="conflict_keep">Keep my edits</string>
@@ -1412,6 +1415,8 @@
 	<string name="said_not_read_says">Could not read %1$s: %2$s</string>
 	<string name="said_cannot_be_read">it cannot be read</string>
 	<string name="said_changed_again">the file changed again</string>
+	<string name="said_conflicts_open">it has conflicts that are not decided</string>
+	<string name="said_cannot_merge">the two texts cannot be merged here</string>
 	<string name="said_not_kept_first">its unsaved text cannot be kept first</string>
 	<string name="said_not_recovered">the unsaved text of %1$s cannot be recovered: %2$s</string>
 	<string name="said_too_large_for_device">it is too large for this device</string>
@@ -1971,6 +1976,7 @@
 	<string name="go_back_minutes_ago">%1$d\u00a0min ago</string>
 	<string name="go_back_yesterday">yesterday %1$s</string>
 	<string name="merge_yours">Yours</string>
+	<string name="merge_file">File</string>
 	<string name="merge_next_conflict">Next conflict</string>
 	<string name="merge_previous_conflict">Previous conflict</string>
 	<string name="merge_conflict_of">Conflict %1$d of %2$d</string>

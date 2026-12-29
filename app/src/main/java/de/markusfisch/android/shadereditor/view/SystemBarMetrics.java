@@ -111,6 +111,7 @@ public class SystemBarMetrics {
 			for (View view : new View[]{content,
 					mainLayout.findViewById(R.id.find_bar),
 					mainLayout.findViewById(R.id.conflict_bar),
+					mainLayout.findViewById(R.id.conflict_line),
 					mainLayout.findViewById(R.id.shown_line)}) {
 				if (view != null) {
 					view.setPadding(cutout.left, 0, cutout.right, 0);

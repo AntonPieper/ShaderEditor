@@ -57,6 +57,7 @@ import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.Window;
 import de.markusfisch.android.shadereditor.view.MenuFocus;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
@@ -113,6 +114,11 @@ public final class ProjectFileManager {
 
 		/** What runs is about to be built. */
 		default void onBuilds() {
+		}
+
+		// Whether something lies over the code and what is at its foot.
+		default boolean isCodeCovered() {
+			return false;
 		}
 
 		// The file in the editor was deleted, or the one open before the screen
@@ -222,6 +228,11 @@ public final class ProjectFileManager {
 	// What changed outside the app, once made.
 	@Nullable
 	private View bar;
+	private final MergeWithStored merge;
+	// The file being merged, and whether that takes long enough to be told.
+	@Nullable
+	private ProjectFile merging;
+	private boolean mergesLong;
 	// The sentence of the bar a screen reader was sent to last.
 	@Nullable
 	private String pointed;
@@ -300,6 +311,7 @@ public final class ProjectFileManager {
 		this.editor = editor;
 		this.holds = holds;
 		this.listener = listener;
+		merge = new MergeWithStored(activity, listener);
 	}
 
 	@Nullable
@@ -606,6 +618,7 @@ public final class ProjectFileManager {
 		listener.onShown(shown);
 		listener.onOpened();
 		showOutside();
+		merge.showNew();
 		if (line > 0) {
 			editor.navigateTo(line, column);
 			line = 0;
@@ -1349,6 +1362,10 @@ public final class ProjectFileManager {
 		}
 		listener.onChanged();
 		showOutside();
+		// One the screen before a turn asked for.
+		if (merging == null) {
+			merge.showNew();
+		}
 	}
 
 	// The last build's lines hold while every other document has the text
@@ -1366,6 +1383,7 @@ public final class ProjectFileManager {
 	// done; made the first time there is something to say.
 	private void showOutside() {
 		ProjectFile shown = file;
+		merge.look(shown);
 		ProjectFile.Outside outside = shown != null ? shown.outside() : null;
 		if (bar == null) {
 			if (outside == null) {
@@ -1401,7 +1419,16 @@ public final class ProjectFileManager {
 		if (away != null) {
 			sentence = away.sentence;
 		}
+		if (merging == shown && mergesLong) {
+			sentence = activity.getString(R.string.conflict_merging,
+					shown.getTitle());
+		}
 		text.setText(sentence);
+		TextView line = activity.findViewById(R.id.conflict_line_text);
+		line.setText(unsaved
+				? activity.getString(R.string.conflict_not_saved, sentence)
+				: sentence);
+		line.setOnClickListener(v -> SoftKeyboard.hide(activity, v));
 		if (away != null) {
 			((TextView) bar.findViewById(R.id.conflict_branch))
 					.setText(away.action);
@@ -1419,6 +1446,9 @@ public final class ProjectFileManager {
 			MenuFocus.point(text);
 		}
 		boolean decides = kind == ProjectFile.Outside.Kind.CHANGED;
+		boolean merges = decides && !shown.getProject().isMerging(
+				shown.getPath());
+		offer(R.id.conflict_merge, merges, () -> mergeStored(shown, outside));
 		// The bar goes with its button: a screen reader hears that the file's
 		// text is shown now, or that the edits stay.
 		View said = bar;
@@ -1445,13 +1475,39 @@ public final class ProjectFileManager {
 		offer(R.id.conflict_retry,
 				kind == ProjectFile.Outside.Kind.JOURNAL_UNREAD,
 				() -> reread(shown));
-		offer(R.id.conflict_copy, away == null && unsaved &&
+		offer(R.id.conflict_copy, away == null && unsaved && !merges &&
 						shown.can(OpenItem.Action.SAVE_COPY),
 				shown::saveCopy);
 		offer(R.id.conflict_save, away == null &&
 						kind == ProjectFile.Outside.Kind.GONE &&
 						shown.can(OpenItem.Action.SAVE),
 				() -> shown.save(true));
+	}
+
+	// Large texts are compared for a while, off the main thread.
+	private void mergeStored(@NonNull ProjectFile shown,
+			@NonNull ProjectFile.Outside outside) {
+		Runnable back = focusBack();
+		merging = shown;
+		showOutside();
+		Runnable tell = () -> {
+			mergesLong = true;
+			showOutside();
+		};
+		bar.postDelayed(tell, 300);
+		shown.resolve(outside, OpenProject.Choice.MERGE, () -> {
+			bar.removeCallbacks(tell);
+			merging = null;
+			mergesLong = false;
+			if (file != shown || destroyed) {
+				return;
+			}
+			showOutside();
+			if (shown.outside() == null) {
+				back.run();
+				merge.showNew();
+			}
+		});
 	}
 
 	// A button of the bar with the input focus, as TalkBack 17 gives it the
@@ -1496,6 +1552,7 @@ public final class ProjectFileManager {
 	private void offer(int id, boolean offered, @NonNull Runnable action) {
 		View button = bar.findViewById(id);
 		button.setVisibility(offered ? View.VISIBLE : View.GONE);
+		button.setEnabled(merging == null || merging != file);
 		button.setOnClickListener(v -> {
 			endTuning(true);
 			action.run();

@@ -265,14 +265,16 @@ public final class ProjectFile implements OpenItem {
 	}
 
 	// As the user saw it in outside. Nothing happens when storage was seen
-	// to change again since.
+	// to change again since. done runs once it is, of a merge in any case.
 	public void resolve(@NonNull Outside outside,
 			@NonNull OpenProject.Choice choice, @Nullable Runnable done) {
 		Callback<Said> told = problem -> {
 			if (problem != null) {
 				listener.onFailed(context.getString(R.string.file_problem,
 						path.toString(), SaidWords.of(context, problem)));
-				return;
+				if (choice != OpenProject.Choice.MERGE) {
+					return;
+				}
 			}
 			if (choice == OpenProject.Choice.KEEP) {
 				// Kept is written: nothing else asks for it.
