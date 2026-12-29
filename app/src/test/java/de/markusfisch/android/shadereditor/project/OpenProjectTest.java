@@ -7023,6 +7023,19 @@ public class OpenProjectTest {
 				project.manifest("").problem()));
 	}
 
+	// The list words it in the reader's language, also where a clone or a
+	// ZIP brought the manifest.
+	@Test
+	public void whatIsWrongInAManifestKeepsItsKind() throws IOException {
+		write("shader-project.json", "[]");
+		write("in/shader-project.json", "{\"entri\": \"a.frag\"}");
+		OpenProject project = open();
+		assertEquals(Said.of(Said.Kind.MANIFEST_NOT_OBJECT),
+				project.manifest("").problem());
+		assertEquals(Said.of(Said.Kind.MANIFEST_KEY, "entri"),
+				project.manifest("in").problem());
+	}
+
 	@Test
 	public void keepsTheProjectFilesWhenOpening() throws IOException {
 		write("main.frag", SHADER);

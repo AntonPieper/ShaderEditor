@@ -10,6 +10,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import java.nio.charset.StandardCharsets;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -54,5 +55,15 @@ public class UniformShaderSearchTest {
 		page.onSearch("zebra");
 		until("found", () -> !list.isLayoutRequested());
 		assertEquals(1, list.getAdapter().getItemCount());
+	}
+
+	// Of an update that waits, the paths start where the library's file is.
+	@Test
+	public void aTextOfAnUpdateNamesFilesFromItsLibrary() {
+		assertEquals(ProjectPath.of("rv/lib/glow/a.frag"), new FolderInputs(
+				RuntimeEnvironment.getApplication(), new Intent()
+				.putExtra(AddUniformActivity.PROJECT, "key")
+				.putExtra(AddUniformActivity.FILE,
+						"rv/lib/glow/.shadereditor-update/a.frag")).edited());
 	}
 }

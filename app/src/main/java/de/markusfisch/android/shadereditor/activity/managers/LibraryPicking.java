@@ -183,7 +183,7 @@ final class LibraryPicking {
 				Message.show(activity, activity.getString(failure.why() ==
 						Site.Failure.Why.OFFLINE ? R.string.nav_no_connection
 						: CommunityLibraries.why(failure), name,
-						failure.getMessage()));
+						SaidWords.of(activity, failure.said())));
 				sheet.forget();
 			} else if (missing != null) {
 				loaded();

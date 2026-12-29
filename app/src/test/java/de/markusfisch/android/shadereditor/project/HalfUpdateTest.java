@@ -52,8 +52,9 @@ public class HalfUpdateTest {
 	// How many changes are left until the app is killed, or no space.
 	private int left = Integer.MAX_VALUE;
 	private boolean full;
-	// How much of glow.glsl a picked folder has when the app is killed.
+	// How much of torn a picked folder has when the app is killed.
 	private int part = -1;
+	private String torn = "glow.glsl";
 	// Of a folder picked, which is no folder of files.
 	private FakeDocuments documents;
 
@@ -195,7 +196,7 @@ public class HalfUpdateTest {
 				(proxy, method, arguments) -> {
 					boolean writes = method.getName().equals("write");
 					if (writes && part >= 0 && arguments[0].equals(
-							ProjectPath.of(COPY + "/glow.glsl"))) {
+							ProjectPath.of(COPY + "/" + torn))) {
 						files.write((ProjectPath) arguments[0], Arrays.copyOf(
 								(byte[]) arguments[1], part),
 								(String) arguments[2]);
@@ -257,7 +258,10 @@ public class HalfUpdateTest {
 		OpenProject.FolderTexts[] texts = {null};
 		disk.project.folderTexts(() -> true, read -> texts[0] = read);
 		disk.settle();
-		return texts[0];
+		// What is no text is as it was.
+		return documents == null ? texts[0] : new OpenProject.FolderTexts(
+				texts[0].texts(), texts[0].names(), texts[0].unread(),
+				texts[0].tooLarge(), files());
 	}
 
 	private LibraryUpdate.Published published() throws Exception {
@@ -766,7 +770,7 @@ public class HalfUpdateTest {
 		write(COPY + "/glow.glsl", "other\nsame\nsame\nb mine\nend\n");
 		assertEquals(Set.of("glow.glsl"), open(compare(2)));
 		begin();
-		assertEquals("<<<<<<< -\nother\n=======\nchoice\n" +
+		assertEquals("<<<<<<< -0,1\nother\n=======\nchoice\n" +
 				">>>>>>> mira/glow@2\nsame\nsame\nb chosen\nmy note\n",
 				waiting().get("glow.glsl"));
 		assertEquals(Set.of(), compare(2).take().dropped());
@@ -781,7 +785,7 @@ public class HalfUpdateTest {
 				.replaceFirst(BOTH, "$1$2"));
 		write(COPY + "/glow.glsl", "a mine\nsame\nsame\nb other\nend\n");
 		begin();
-		assertEquals("a mine\na of2\nsame\nsame\n<<<<<<< -\nb other\n" +
+		assertEquals("a mine\na of2\nsame\nsame\n<<<<<<< -3,1\nb other\n" +
 				"=======\nb of2\n>>>>>>> mira/glow@2\nend\n",
 				waiting().get("glow.glsl"));
 		// Beside it, it stays as it was.
@@ -908,14 +912,15 @@ public class HalfUpdateTest {
 		void run() throws Exception;
 	}
 
-	// Killed when so much of glow.glsl is written.
+	// Killed when so many bytes of torn are written.
 	private void cut(Change change, int at) throws Exception {
 		part = at;
 		try {
 			change.run();
 			fail("not cut");
 		} catch (Killed e) {
-			assertEquals(at, copy().get("glow.glsl").length());
+			assertEquals(at, LibraryUpdate.bytes(files(), ProjectPath.of(
+					COPY + "/" + torn)).length);
 		} finally {
 			part = -1;
 		}
@@ -1113,5 +1118,372 @@ public class HalfUpdateTest {
 		assertTrue(store.waitsIn(null));
 		assertTrue(store.follow(new Journal.Move(aside, null)));
 		assertFalse(store.waitsIn(null));
+	}
+
+	private static final String BINARY = "\0binary";
+
+	// The text of more.glsl is decided, then the copy has a picture there.
+	private void decidedTextThenNone(HalfUpdate.Choice choice)
+			throws Exception {
+		decide(2, new TreeSet<>());
+		draft("more.glsl", "KEEP MY TEXT\n");
+		write(COPY + "/more.glsl", BINARY);
+		assertEquals(Set.of("more.glsl"), open(compare(2)));
+		HalfUpdate.choose(files(), COPY, "more.glsl",
+				BINARY.getBytes(StandardCharsets.UTF_8), choice);
+	}
+
+	@Test
+	public void aDecidedTextOfAFileNowTakenWholeIsNamed() throws Exception {
+		for (HalfUpdate.Choice choice : new HalfUpdate.Choice[]{
+				HalfUpdate.Choice.YOURS, HalfUpdate.Choice.THEIRS}) {
+			open();
+			decidedTextThenNone(choice);
+			assertEquals(Set.of("more.glsl"),
+					compare(2).take().dropped());
+		}
+	}
+
+	// The manifest says the new version, but the update's end was cut off.
+	@Test
+	public void anUpdateOverAFileThatIsNoTextCanBeLookedAtWhereverItIsCut()
+			throws Exception {
+		decidedTextThenNone(HalfUpdate.Choice.THEIRS);
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		assertEquals(Set.of("more.glsl"), compare(2).take().dropped());
+		manifest(2);
+		assertTrue(published().stale);
+		HalfUpdate.abort(files(), COPY);
+		assertFalse(waits());
+	}
+
+	// What is lost of a file cut off cannot be told from what the user
+	// deleted, once they typed there.
+	@Test
+	public void whatIsTypedInAFileCutOffIsNamed() throws Exception {
+		onPickedFolder();
+		decide(2, new TreeSet<>());
+		write(COPY + "/glow.glsl", LONG);
+		LibraryUpdate.Compared compared = compare(2);
+		String whole = result(compared);
+		cut(() -> LibraryUpdate.apply(files(), compared.take(), false), 41);
+		write(COPY + "/glow.glsl", whole.substring(0, 41) + "typed\n}\n");
+		assertTrue(isCut("glow.glsl"));
+		// All of one is there. Of any other nothing says so.
+		for (String text : new String[]{whole + "typed\n",
+				LONG + "typed\n"}) {
+			write(COPY + "/glow.glsl", text);
+			assertFalse(text, isCut("glow.glsl"));
+		}
+		write(COPY + "/glow.glsl", "typed\n" + whole);
+		assertTrue(isCut("glow.glsl"));
+	}
+
+	private boolean isCut(String file) throws Exception {
+		return compare(2).take().files().get(file) ==
+				LibraryUpdate.State.CUT;
+	}
+
+	// What a compiler asks for in a file cut off is how it ended, and the
+	// same lines may stand above the cut.
+	@Test
+	public void theLastLinesInAFileCutOffAreNotItsEnd() throws Exception {
+		onPickedFolder();
+		decide(2, new TreeSet<>());
+		write(COPY + "/glow.glsl", LONG + "return x;\n}\n\n#endif\n");
+		LibraryUpdate.Compared compared = compare(2);
+		String whole = result(compared);
+		cut(() -> LibraryUpdate.apply(files(), compared.take(), false), 41);
+		for (String typed : new String[]{"#endif\n",
+				"return x;\n}\n\n#endif\n"}) {
+			write(COPY + "/glow.glsl", whole.substring(0, 41) + typed);
+			assertTrue(isCut("glow.glsl"));
+		}
+		onPickedFolder();
+		decide(2, new TreeSet<>());
+		String block = "#ifdef SRGB\nreturn x;\n#endif\n";
+		write(COPY + "/glow.glsl", LONG + block + "special\n" + block);
+		LibraryUpdate.Compared twice = compare(2);
+		cut(() -> LibraryUpdate.apply(files(), twice.take(), false),
+				result(twice).indexOf("special"));
+		write(COPY + "/glow.glsl", copy().get("glow.glsl")
+				.replace("l1\n", "l1 typed\n"));
+		assertTrue(isCut("glow.glsl"));
+	}
+
+	// The old file is a beginning of the new one, so it says nothing.
+	@Test
+	public void aFileThatOnlyGrowsIsNotWholeWithTheOldOneInIt()
+			throws Exception {
+		onPickedFolder();
+		decide(2, new TreeSet<>());
+		draft("glow.glsl", "a mine\nsame\nsame\nb mine\nend\nl1\nl2\n");
+		LibraryUpdate.Compared compared = compare(2);
+		String old = copy().get("glow.glsl");
+		assertTrue(result(compared).startsWith(old));
+		cut(() -> LibraryUpdate.apply(files(), compared.take(), false),
+				old.length() + 3);
+		write(COPY + "/glow.glsl", copy().get("glow.glsl") + "typed\n");
+		assertTrue(isCut("glow.glsl"));
+		// Not reached at all is not changed.
+		write(COPY + "/glow.glsl", old);
+		assertFalse(isCut("glow.glsl"));
+	}
+
+	// Else the mark, and what was there before, goes without a word.
+	@Test
+	public void aFileCutOffIsNamedWhereNothingElseIsToDo()
+			throws Exception {
+		String base = "part\nl2\nl3\nl4\n";
+		onPickedFolder();
+		write(site, "1/glow/zzz.glsl", base);
+		write(site, "2/glow/zzz.glsl", base.replace("part", "part of2"));
+		write(COPY + "/zzz.glsl", base + "mine\n");
+		write("Sunset/lib/deep/deep.glsl", "deep\n");
+		decide(2, new TreeSet<>());
+		torn = "zzz.glsl";
+		LibraryUpdate.Compared compared = compare(2);
+		cut(() -> LibraryUpdate.apply(files(), compared.take(), false), 13);
+		write(COPY + "/zzz.glsl", copy().get("zzz.glsl") +
+				"enough that it is no part\n");
+		assertTrue(isCut("zzz.glsl"));
+		assertTrue(compare(2).take().written().isEmpty());
+		assertFalse(compare(2).same());
+		// Once: it is said, and the update ends.
+		finish(2);
+		assertFalse(waits());
+		assertTrue(compare(2).same());
+	}
+
+	// The rest of it decides what it is, not its line ends.
+	@Test
+	public void aFileCutOffWithinACharacterIsNotAskedFor()
+			throws Exception {
+		for (String mine : new String[]{"a\nsame\nsame\nb\nend\n",
+				"a\nsame\nsame\nb\nend\n// \u00c4"}) {
+			onPickedFolder();
+			write(COPY + "/more.glsl", "more\n");
+			write(COPY + "/gone.glsl", "gone\n");
+			write(COPY + "/glow.glsl", mine);
+			write(site, "2/glow/glow.glsl", "next\r\nsame\r\nsame\r\nb" +
+					"\r\nend\r\n" + (mine.endsWith("\n") ? "// \u00c4" : ""));
+			LibraryUpdate.Compared compared = compare(2);
+			String whole = result(compared);
+			assertTrue(whole, whole.endsWith("\u00c4"));
+			cut(() -> LibraryUpdate.apply(files(), compared.take(), false),
+					whole.getBytes(StandardCharsets.UTF_8).length - 1);
+			assertFalse(compare(2).take().isOpen());
+		}
+	}
+
+	// One the user had deleted, which the update brought back, too.
+	@Test
+	public void whatIsDeletedAfterACutStaysSo() throws Exception {
+		ProjectPath calm = ProjectPath.of(COPY + "/calm.glsl");
+		for (String next : new String[]{"calm\n", "calm\r\n"}) {
+			open();
+			write(site, "2/glow/calm.glsl", next);
+			if (next.equals("calm\n")) {
+				files().delete(calm);
+				write("Sunset/main.frag", "#include <glow/calm.glsl>\n" +
+						"void main() {}\n");
+			}
+			decide(2, new TreeSet<>());
+			LibraryUpdate.apply(files(), compare(2).take(), false);
+			assertTrue(files().exists(calm));
+			write("Sunset/main.frag", "void main() {}\n");
+			files().delete(calm);
+			assertFalse(compare(2).take().written().containsKey(calm));
+		}
+	}
+
+	// It stands elsewhere in the file, which says nothing of this place.
+	@Test
+	public void aLineTypedInAConflictOpenAgainStaysOnceMore()
+			throws Exception {
+		begin();
+		write(COPY + "/glow.glsl", "a mine\nsame\nsame\nb second\nend\n");
+		draft("glow.glsl", waiting().get("glow.glsl")
+				.replace("b mine\n", "my note\n"));
+		begin();
+		draft("glow.glsl", waiting().get("glow.glsl")
+				.replace("b second\n", "a mine\n"));
+		write(COPY + "/glow.glsl", "a mine\nsame\nsame\nb third\nend\n");
+		begin();
+		assertEquals("<<<<<<< 0,1\na mine\n=======\na of2\n" +
+				">>>>>>> mira/glow@2\nsame\nsame\n<<<<<<< -3,1\nb third\n" +
+				"=======\na mine\nmy note\nb of2\n>>>>>>> mira/glow@2\nend\n",
+				waiting().get("glow.glsl"));
+	}
+
+	// Shorter by them alone, it is no part of what was written.
+	@Test
+	public void aFileSavedWithOtherLineEndsKeepsItsChanges()
+			throws Exception {
+		String base = "calm\nc1\nc2\nc3\nc4\n";
+		write(site, "1/glow/calm.glsl", base);
+		write(site, "2/glow/calm.glsl", base.replace("calm", "calm of2")
+				.replace("\n", "\r\n"));
+		write(COPY + "/calm.glsl", base + "my last\n");
+		decide(2, new TreeSet<>());
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		write(COPY + "/calm.glsl", copy().get("calm.glsl")
+				.replace("\r", "").replace("c3", "c3 y"));
+		assertEquals(Set.of(), compare(2).take().lost());
+		finish(2);
+		assertTrue(copy().get("calm.glsl").contains("my last"));
+	}
+
+	// The editor saves without the line ends a file had.
+	@Test
+	public void aFileWithOtherLineEndsIsWhole() throws Exception {
+		write(site, "2/glow/glow.glsl",
+				"a of2\r\nsame\r\nsame\r\nb of2\r\nend\r\n");
+		decide(2, new TreeSet<>());
+		write(COPY + "/glow.glsl", LONG.replace("\n", "\r\n"));
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		write(COPY + "/glow.glsl", LONG + "typed\n");
+		assertFalse(isCut("glow.glsl"));
+	}
+
+	// It is asked for, which says nothing of an end that is missing.
+	@Test
+	public void aFileCutOffAndInConflictIsNamedAsCutToo() throws Exception {
+		String base = "calm\nc1\nc2\nc3\nc4\n";
+		write(site, "1/glow/calm.glsl", base);
+		write(site, "2/glow/calm.glsl", base.replace("calm", "calm of2"));
+		write(COPY + "/calm.glsl", base + "my last\n");
+		decide(2, new TreeSet<>());
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		write(COPY + "/calm.glsl",
+				"calm typed\nc1\nc2\ntyped a lot, so it is longer\n");
+		assertTrue(open(compare(2)).contains("calm.glsl"));
+		assertTrue(isCut("calm.glsl"));
+	}
+
+	@Test
+	public void aLineWithASignNoTextHasEndsNoLook() throws Exception {
+		begin();
+		draft("glow.glsl", waiting().get("glow.glsl") + "\0" + "1\n\0x\n");
+		write(COPY + "/glow.glsl", "a other\nsame\nsame\nb mine\nend\n");
+		begin();
+		assertTrue(waiting().get("glow.glsl").endsWith("end\n\0" +
+				"1\n\0x\n"));
+	}
+
+	// Decided nothing in it: the change of the copy alone is merged.
+	@Test
+	public void whatIsTypedInAMergedFileCutOffIsNamedToo() throws Exception {
+		String base = "calm\nc1\nc2\nc3\nc4\n";
+		write(site, "1/glow/calm.glsl", base);
+		write(site, "2/glow/calm.glsl", base.replace("calm", "calm of2"));
+		onPickedFolder();
+		write(site, "1/glow/calm.glsl", base);
+		write(site, "2/glow/calm.glsl", base.replace("calm", "calm of2"));
+		write(COPY + "/calm.glsl", base + "my last\n");
+		decide(2, new TreeSet<>());
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		write(COPY + "/calm.glsl",
+				"calm of2\nc1\ntyped a lot, so it is longer\n");
+		assertTrue(isCut("calm.glsl"));
+	}
+
+	// The manifest says the new version until an Undo has ended.
+	@Test
+	public void anUpdateCutInItsMarkAfterACutUndoIsGoneOnWith()
+			throws Exception {
+		for (int at : new int[]{0, 1, 4, 20}) {
+			onPickedFolder();
+			write(COPY + "/glow.glsl", LONG);
+			decide(2, new TreeSet<>());
+			LibraryUpdate.Applied applied = finish(2);
+			String whole = copy().get("glow.glsl");
+			cut(() -> applied.takeBack(files()), 4);
+			LibraryUpdate.Compared compared = compare(2);
+			cut(() -> LibraryUpdate.apply(files(), compared.take(), false),
+					4);
+			write(COPY + "/.updating",
+					compared.take().note().substring(0, at));
+			assertFalse("cut at " + at, published().stale);
+			assertFalse(compare(2).canAbort());
+			finish(2);
+			assertEquals(whole, copy().get("glow.glsl"));
+		}
+	}
+
+	@Test
+	public void anUndoAfterACutUpdateNamesNothingThatIsInTheFile()
+			throws Exception {
+		decide(2, new TreeSet<>());
+		write(COPY + "/glow.glsl", LONG);
+		LibraryUpdate.Compared compared = compare(2);
+		// Cut off somewhere behind that file.
+		for (left = 1; !copy().get("glow.glsl").equals(result(compared)); ) {
+			int most = left;
+			try {
+				LibraryUpdate.apply(files(), compare(2).take(), false);
+			} catch (Killed e) {
+				left = most + 1;
+			}
+		}
+		left = Integer.MAX_VALUE;
+		LibraryUpdate.Applied applied = finish(2);
+		assertNull(applied.takeBack(files()));
+		manifest(1);
+		applied.named(files());
+		assertEquals(Set.of(), compare(2).take().dropped());
+	}
+
+	// No write leaves none.
+	@Test
+	public void aFileDeletedAfterACutUpdateIsNotPutBackAsItWas()
+			throws Exception {
+		write(site, "1/glow/more.glsl", "more\nm1\nm2\nm3\n");
+		write(site, "2/glow/more.glsl", "more\nm1\nm2\nm3\n");
+		decide(2, new TreeSet<>());
+		LibraryUpdate.apply(files(), compare(2).take(), false);
+		assertTrue(new File(root, COPY + "/glow.glsl").delete());
+		assertTrue(new File(root, COPY + "/more.glsl").delete());
+		LibraryUpdate.Compared compared = compare(2);
+		assertEquals(Set.of("glow.glsl"), compared.take().dropped());
+		assertEquals(LibraryUpdate.State.NEW,
+				compared.take().files().get("glow.glsl"));
+		finish(2);
+		assertNull(copy().get("more.glsl"));
+	}
+
+	// "a mine" is also the first line of the file.
+	@Test
+	public void aLineTypedInAnOpenConflictIsLookedForThereAlone()
+			throws Exception {
+		begin();
+		draft("glow.glsl", waiting().get("glow.glsl").replace("b mine\n",
+				"a mine\n"));
+		write(COPY + "/glow.glsl", "a mine\nsame\nsame\nb newer\nend\n");
+		begin();
+		String text = waiting().get("glow.glsl");
+		assertTrue(text, text.contains("b newer\n=======\na mine\nb of2\n"));
+		assertEquals(text, 3, text.split("a mine\n", -1).length);
+	}
+
+	// Only whole files are chosen, then another app says the new version.
+	@Test
+	public void aChoiceThatIsNotInTheCopyIsNotDroppedWithoutAQuestion()
+			throws Exception {
+		for (boolean theirs : new boolean[]{true, false}) {
+			open();
+			write(COPY + "/glow.glsl", "a\nsame\nsame\nb\nend\n");
+			write(COPY + "/more.glsl", "more\n");
+			begin();
+			HalfUpdate.choose(files(), COPY, "gone.glsl", "gone mine\n"
+							.getBytes(StandardCharsets.UTF_8),
+					theirs ? HalfUpdate.Choice.THEIRS
+							: HalfUpdate.Choice.YOURS);
+			assertEquals(Set.of(), open(compare(2)));
+			manifest(2);
+			// Yours is what the copy has.
+			assertEquals(theirs, published().stale);
+			assertEquals(theirs, waits());
+		}
 	}
 }

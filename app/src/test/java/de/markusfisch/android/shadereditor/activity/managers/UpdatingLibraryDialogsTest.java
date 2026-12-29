@@ -31,6 +31,7 @@ import org.robolectric.shadows.ShadowDialog;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -258,6 +259,60 @@ public class UpdatingLibraryDialogsTest {
 				.getVisibility());
 		sheet.findViewById(R.id.library_apply).performClick();
 		assertEquals(List.of("Sunset/lib/glow true"), asked);
+	}
+
+	// Also where the same file has a conflict, which says nothing of that.
+	@Test
+	public void aFileCutOffAndTypedInIsNamedOnce() {
+		LibraryUpdate.Side take = compared.take();
+		byte[] text = "a\n".getBytes(StandardCharsets.UTF_8);
+		for (List<HalfUpdate.Clash> clashes : List.of(
+				List.<HalfUpdate.Clash>of(), List.of(new HalfUpdate.Clash(
+						"glow.glsl", text, text, text, 1, null, null)))) {
+			dialogs.ended();
+			dialogs.show(new LibraryUpdate.Compared(COPY,
+					ProjectPath.of("mira/glow@3"), compared.manifest(),
+					new LibraryUpdate.Side(take.target(), take.from(), null,
+							take.changed(), Map.of("glow.glsl",
+							LibraryUpdate.State.CUT), Set.of(), take.keep(),
+							"mira/glow@3", "", List.of(), List.of(),
+							take.calls(), Map.of(), take.written(), take.old(),
+							clashes, Set.of()), compared.put(), "mira/glow@2",
+					"mira/glow@3", Set.of("glow.glsl"), null, false, null),
+					"Sunset", (OnApply) (side, keep) -> {
+			});
+			ViewGroup files = dialog().findViewById(R.id.library_files);
+			assertEquals(1, files.getChildCount());
+			assertEquals("glow.glsl\ncut off, then changed by you: " +
+							"its end may be missing",
+					((TextView) files.getChildAt(0)).getText().toString());
+			assertEquals(activity.getColor(R.color.se_warning),
+					tint(files.getChildAt(0)));
+		}
+	}
+
+	// Both go: what was decided of it, and what was typed in it since.
+	@Test
+	public void allThatGoesOfAFileIsNamed() {
+		LibraryUpdate.Side take = compared.take();
+		dialogs.ended();
+		dialogs.show(new LibraryUpdate.Compared(COPY,
+				ProjectPath.of("mira/glow@3"), compared.manifest(),
+				new LibraryUpdate.Side(take.target(), take.from(), null,
+						take.changed(), Map.of("glow.glsl",
+						LibraryUpdate.State.CHANGES), Set.of("glow.glsl"),
+						take.keep(), "mira/glow@3", "", List.of(), List.of(),
+						take.calls(), Map.of(), take.written(), take.old(),
+						List.of(), Set.of("glow.glsl")), compared.put(),
+				"mira/glow@2", "mira/glow@3", Set.of("glow.glsl"), null,
+				false, null), "Sunset", (OnApply) (side, keep) -> {
+		});
+		ViewGroup files = dialog().findViewById(R.id.library_files);
+		assertEquals(2, files.getChildCount());
+		assertEquals("glow.glsl\nyou changed it since, what you decided goes",
+				((TextView) files.getChildAt(0)).getText().toString());
+		assertEquals("glow.glsl\nyou changed it, your changes go",
+				((TextView) files.getChildAt(1)).getText().toString());
 	}
 
 	// Old files of what the app brings are kept only where the user wrote

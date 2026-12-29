@@ -43,11 +43,36 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	 * in truth, which a kill may have cut off. Null where there is none.
 	 */
 	record Writing(byte[] before, byte[] after, byte[] there) {
-		/** Whether is was left by a kill, and is neither of the two. */
+		/**
+		 * Whether is was left by a kill, and is neither of the two. No write
+		 * leaves none: the user deleted that. One the user cut short is not
+		 * told from it.
+		 */
 		boolean isCut(byte[] is) {
-			return !Arrays.equals(is, before) && !Arrays.equals(is, after) &&
-					(is == null || Arrays.equals(is, there) ||
+			return is != null && !Arrays.equals(is, before) &&
+					!Arrays.equals(is, after) && (Arrays.equals(is, there) ||
 							begins(before, is) || begins(after, is));
+		}
+
+		/**
+		 * Whether text, which the user changed, may be of what a kill left.
+		 * Its end does not say it, as any lines may stand there twice: it is
+		 * told of each that does not begin with the whole of one of the two.
+		 */
+		boolean lacksEnd(byte[] text) {
+			byte[] is = LineMerge.plain(text);
+			byte[] old = LineMerge.plain(before);
+			byte[] now = LineMerge.plain(after);
+			return LineMerge.isText(text) && !Arrays.equals(is, old) &&
+					!Arrays.equals(is, now) && !isWhole(old, now, is) &&
+					!isWhole(now, old, is);
+		}
+
+		// Whether is begins with one, and is no part of the longer other.
+		private static boolean isWhole(byte[] one, byte[] other, byte[] is) {
+			return one != null && LibraryUpdate.begins(is, one) &&
+					(other == null || one.length >= other.length ||
+							!LibraryUpdate.begins(other, one));
 		}
 
 		private static boolean begins(byte[] whole, byte[] is) {

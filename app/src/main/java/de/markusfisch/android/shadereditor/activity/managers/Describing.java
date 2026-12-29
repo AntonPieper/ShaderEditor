@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Readme;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
@@ -312,7 +313,7 @@ final class Describing {
 				readme && description.readme() == null) {
 			return;
 		}
-		ProjectPath file = of.file().getPath();
+		ProjectPath file = HalfUpdate.place(of.file().getPath());
 		ProjectPath beside = readme ? beside(file, description.readme())
 				: file;
 		boolean toCode = !readme && !description.comments().isEmpty();
@@ -516,7 +517,7 @@ final class Describing {
 			return;
 		}
 		ProjectStore files = writing.project.files();
-		String folder = writing.path.getFolder();
+		String folder = HalfUpdate.place(writing.path).getFolder();
 		String self = writing.path.getFileName();
 		READING.execute(() -> {
 			List<String> names = new ArrayList<>();
@@ -689,7 +690,7 @@ final class Describing {
 			sheet.dismiss();
 			return;
 		}
-		ProjectPath file = of.file().getPath();
+		ProjectPath file = HalfUpdate.place(of.file().getPath());
 		if (onReadme) {
 			file = beside(file, description.readme());
 		}

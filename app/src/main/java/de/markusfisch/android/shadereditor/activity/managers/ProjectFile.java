@@ -180,7 +180,7 @@ public final class ProjectFile implements OpenItem {
 			return there.get(0);
 		}
 		ProjectPath running = running();
-		return FileLine.of(folder, path.toString(),
+		return FileLine.of(folder, HalfUpdate.place(path).toString(),
 				running != null ? running.toString() : null,
 				library.is());
 	}

@@ -50,6 +50,7 @@ import de.markusfisch.android.shadereditor.fragment.ValueSource;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
@@ -1613,7 +1614,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// text is placed; what fails says why and places nothing.
 	private void bring(@NonNull String key, @NonNull String file,
 			@NonNull String statement, @NonNull Consumer<String> done) {
-		ProjectPath edited = ProjectPath.parse(file).value();
+		ProjectPath edited = HalfUpdate.place(ProjectPath.of(file));
 		if (InsertTexture.readsAWord(statement)) {
 			done.accept(statement);
 			return;

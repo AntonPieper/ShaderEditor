@@ -168,7 +168,9 @@ public class KeptTextTest {
 
 	private static Kept keep(String text) {
 		KeptText.Kept kept = KeptText.of(text, convert(text));
-		return new Kept(kept.shader(), kept.loss());
+		return new Kept(kept.shader(), kept.loss() != null
+				? kept.loss().english()
+				: null);
 	}
 
 	private static LegacyShaderConverter.Result convert(String text) {

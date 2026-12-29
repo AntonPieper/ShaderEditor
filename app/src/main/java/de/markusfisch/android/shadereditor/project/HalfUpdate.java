@@ -130,6 +130,11 @@ public final class HalfUpdate {
 		return below(copyOf(path), file(path));
 	}
 
+	/** Where the file at path lies for the user: that, or itself. */
+	public static ProjectPath place(ProjectPath path) {
+		return copyOf(path) != null ? target(path) : path;
+	}
+
 	/** Whether it is written, so that Abort has something to lose. */
 	public boolean begun() {
 		return begun;
@@ -211,6 +216,15 @@ public final class HalfUpdate {
 				return false;
 			}
 		}
+		for (Map.Entry<String, String> one : choices.entrySet()) {
+			byte[] is = bytes(files, below(copy, one.getKey()));
+			if (one.getValue().startsWith(Choice.YOURS + ":")
+					? !one.getValue().equals(said(Choice.YOURS, is))
+					: one.getValue().startsWith(Choice.THEIRS + ":") &&
+							!LineMerge.same(theirs().get(one.getKey()), is)) {
+				return false;
+			}
+		}
 		return true;
 	}
 
@@ -224,9 +238,16 @@ public final class HalfUpdate {
 		}
 		WaitingUpdates.Writing written = writing(files, copy).get(file);
 		return written != null && written.before() != null &&
-				LineMerge.same(LineMerge.rebased(draft.yours(),
-						draft.merged(), LineMerge.plain(written.before()),
-						name()), is);
+				LineMerge.isText(written.before()) &&
+				LineMerge.same(rebased(file, draft,
+						LineMerge.plain(written.before())), is);
+	}
+
+	// draft for is, the user's file as it is now.
+	private byte[] rebased(String file, WaitingUpdates.Draft draft, byte[] is)
+			throws LibraryAdding.Refused {
+		return LineMerge.rebased(draft.yours(), marked(file, draft.yours(),
+				theirs().get(file)), draft.merged(), is, name());
 	}
 
 	// The files decided in their text.
@@ -285,7 +306,7 @@ public final class HalfUpdate {
 		byte[] of = draft != null ? draft.merged() : null;
 		if (isDecided(draft, file)) {
 			merged = Arrays.equals(draft.yours(), is) ? of
-					: LineMerge.rebased(draft.yours(), of, is, name());
+					: rebased(file, draft, is);
 		}
 		boolean settled = isSettled(file, merged);
 		String mine = text(is);
@@ -329,8 +350,9 @@ public final class HalfUpdate {
 		Set<String> dropped = new TreeSet<>();
 		Set<String> asked = new HashSet<>();
 		for (Clash clash : plan.clashes()) {
-			asked.add(clash.file());
-			if (!clash.isText() && clash.choice() == null &&
+			if (clash.isText()) {
+				asked.add(clash.file());
+			} else if (clash.choice() == null &&
 					choices.containsKey(clash.file())) {
 				dropped.add(clash.file());
 			}

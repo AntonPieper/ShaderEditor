@@ -41,7 +41,7 @@ public final class Conflicts {
 
 	// See LineMerge.
 	private static final Pattern APP = Pattern.compile(
-			"<<<<<<< (\\d{1,9},\\d{1,9}|-)");
+			"<<<<<<< (-?\\d{1,9},\\d{1,9}|-)");
 
 	/** How the name of a merge with what another app stored begins. */
 	public static final String STORED = "storage ";

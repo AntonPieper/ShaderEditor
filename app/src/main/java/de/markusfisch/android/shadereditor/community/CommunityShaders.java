@@ -351,8 +351,7 @@ public final class CommunityShaders {
 		try {
 			return new SafProjects.Opened(ZipProjectFiles.of(zip), null, null);
 		} catch (ZipProjectFiles.Unusable e) {
-			return new SafProjects.Opened(null, null,
-					Said.reason(e.getMessage()));
+			return new SafProjects.Opened(null, null, e.said());
 		}
 	}
 
@@ -384,8 +383,7 @@ public final class CommunityShaders {
 		try {
 			return ZipProjectFiles.of(fetched.zip());
 		} catch (ZipProjectFiles.Unusable e) {
-			throw new Site.Failure(Site.Failure.Why.UNUSABLE, e.getMessage(),
-					e);
+			throw new Site.Failure(Site.Failure.Why.UNUSABLE, e.said(), e);
 		}
 	}
 

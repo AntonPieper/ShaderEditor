@@ -103,7 +103,7 @@ final class ImageSheets {
 					runs.substring(runs.lastIndexOf('/') + 1));
 		}
 		InsertTexture.Lines lines = offer == InsertTexture.Offer.OFFERED
-				? InsertTexture.of(edited.text().toString(), edited.path().toString(),
+				? InsertTexture.of(edited.text().toString(), edited.place().toString(),
 						path.toString())
 				: null;
 		String sampler = offer == InsertTexture.Offer.READS_ALREADY
@@ -171,7 +171,7 @@ final class ImageSheets {
 			@NonNull InsertTexture.Target edited, @NonNull ProjectPath path) {
 		ShaderInputs inputs = ShaderInputs.of(project);
 		FolderSource.LOOKS.execute(() -> {
-			Boolean previous = inputs.reads(path, edited.path());
+			Boolean previous = inputs.reads(path, edited.place());
 			activity.runOnUiThread(() -> {
 				if (activity.isDestroyed()) {
 					return;
@@ -194,7 +194,7 @@ final class ImageSheets {
 					return;
 				}
 				InsertTexture.Lines added = InsertTexture.of(now.text().toString(),
-						now.path().toString(), path.toString(), previous);
+						now.place().toString(), path.toString(), previous);
 				editor.insertTexture(added.statement(), added.name());
 				inserted.run();
 			});
@@ -214,7 +214,7 @@ final class ImageSheets {
 				place.equals(running)) &&
 				!(offer == InsertTexture.Offer.READS_ALREADY &&
 						edited != null &&
-						edited.path().toString().equals(running.key()));
+						edited.place().toString().equals(running.key()));
 	}
 
 	/** The image's info line, as the sheet shows it. */

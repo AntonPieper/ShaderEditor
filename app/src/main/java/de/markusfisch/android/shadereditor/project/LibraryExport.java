@@ -56,7 +56,7 @@ final class LibraryExport {
 		LibraryExport export = new LibraryExport(files);
 		export.list(null, new LibraryArchive.Names(), limits);
 		if (export.paths.isEmpty()) {
-			throw new Refused("the library holds no files");
+			throw new Refused(Said.of(Said.Kind.LIBRARY_EMPTY));
 		}
 		Collections.sort(export.paths);
 		return new Written(zip(export.paths, export.facts(settings), app,
@@ -116,6 +116,11 @@ final class LibraryExport {
 		return written;
 	}
 
+	private static Said unread(String path) {
+		return Said.of(Said.Kind.NAMED, path,
+				Said.of(Said.Kind.CANNOT_BE_READ));
+	}
+
 	// What cannot be read is told apart from an archive that cannot be
 	// written.
 	private static InputStream open(Source files, String path)
@@ -123,7 +128,7 @@ final class LibraryExport {
 		try {
 			return files.open(path);
 		} catch (IOException e) {
-			throw new Refused(path + " cannot be read");
+			throw new Refused(unread(path));
 		}
 	}
 
@@ -132,7 +137,7 @@ final class LibraryExport {
 		try {
 			return in.read(buffer);
 		} catch (IOException e) {
-			throw new Refused(path + " cannot be read");
+			throw new Refused(unread(path));
 		}
 	}
 
@@ -162,8 +167,9 @@ final class LibraryExport {
 	private void list(ProjectPath folder, LibraryArchive.Names names,
 			Limits limits) throws Refused {
 		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
-			throw new Refused((folder != null ? folder : "the library") +
-					" cannot be listed");
+			throw new Refused(folder != null
+					? Said.of(Said.Kind.NOT_LISTED_NAME, folder.toString())
+					: Said.of(Said.Kind.NO_LIBRARY_LISTING));
 		}
 		String prefix = folder != null ? folder + "/" : "";
 		boolean empty = true;
@@ -190,8 +196,8 @@ final class LibraryExport {
 
 	private void add(String path, Limits limits) throws Refused {
 		if (paths.size() >= limits.entries() - 1) {
-			throw new Refused("it holds more than " + limits.entries() +
-					" files");
+			throw new Refused(Said.of(Said.Kind.HOLDS_MORE_FILES,
+					limits.entries()));
 		}
 		paths.add(path);
 	}
@@ -204,7 +210,7 @@ final class LibraryExport {
 			file = null;
 		}
 		if (file == null) {
-			throw new Refused(path + " cannot be read");
+			throw new Refused(unread(path));
 		}
 		return file;
 	}
