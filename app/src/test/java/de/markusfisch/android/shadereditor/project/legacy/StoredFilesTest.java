@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.database.DataRecords.TextureInfo;
 
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
@@ -29,7 +30,7 @@ public class StoredFilesTest {
 
 	@Test
 	public void oversizedAtlasFailsBeforeItIsDecoded() {
-		String reason = StoredFiles.check("sky", 8192, 12288, true,
+		Said reason = StoredFiles.check("sky", 8192, 12288, true,
 				ProjectLimits.DEFAULT.imagePixels());
 		assertReason(reason, "sky", "16777216");
 	}
@@ -67,10 +68,10 @@ public class StoredFilesTest {
 	@Test
 	public void everyProblemHasAReasonNamingTheTexture() {
 		for (Problem problem : Problem.values()) {
-			String reason = StoredFiles.reason(problem, "noise");
+			String reason = StoredFiles.reason(problem, "noise").english();
 			assertTrue(reason, reason.contains("\"noise\""));
 		}
-		assertTrue(StoredFiles.reason(Problem.NO_MEMORY, "noise")
+		assertTrue(StoredFiles.reason(Problem.NO_MEMORY, "noise").english()
 				.contains("memory"));
 	}
 
@@ -103,7 +104,7 @@ public class StoredFilesTest {
 
 	@Test
 	public void removedTextureSaysToOpenTheShaderAgain() {
-		assertTrue(StoredFiles.reason(Problem.REMOVED, "seed")
+		assertTrue(StoredFiles.reason(Problem.REMOVED, "seed").english()
 				.contains("open the shader again"));
 	}
 
@@ -143,10 +144,10 @@ public class StoredFilesTest {
 		return new TextureInfo(id, name, width, height, null);
 	}
 
-	private static void assertReason(String reason, String... parts) {
+	private static void assertReason(Said reason, String... parts) {
 		assertNotNull(reason);
 		for (String part : parts) {
-			assertTrue(reason, reason.contains(part));
+			assertTrue(reason.english(), reason.english().contains(part));
 		}
 	}
 }

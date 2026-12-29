@@ -23,10 +23,16 @@ public final class ZipProjectFiles implements ProjectStore {
 	/** Why there is no project in it, for the user. */
 	public static final class Unusable extends Exception {
 		private final boolean tooLarge;
+		private final Said said;
 
-		private Unusable(String reason, boolean tooLarge) {
-			super(reason);
+		private Unusable(Said said, boolean tooLarge) {
+			super(said.english());
+			this.said = said;
 			this.tooLarge = tooLarge;
+		}
+
+		public Said said() {
+			return said;
 		}
 
 		/** It holds more files or bytes than the limits allow. */
@@ -60,11 +66,11 @@ public final class ZipProjectFiles implements ProjectStore {
 			return new ZipProjectFiles(LibraryImport.contents(
 					new ByteArrayInputStream(zip), limits));
 		} catch (LibraryArchive.TooLarge | LibraryArchive.TooMany e) {
-			throw new Unusable(e.getMessage(), true);
+			throw new Unusable(e.said(), true);
 		} catch (LibraryArchive.Refused e) {
-			throw new Unusable(e.getMessage(), false);
+			throw new Unusable(e.said(), false);
 		} catch (OutOfMemoryError e) {
-			throw new Unusable("it does not fit into memory", true);
+			throw new Unusable(Said.of(Said.Kind.OUT_OF_MEMORY), true);
 		}
 	}
 

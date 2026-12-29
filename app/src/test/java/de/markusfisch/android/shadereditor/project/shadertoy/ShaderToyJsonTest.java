@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project.shadertoy;
 
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -8,6 +9,9 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import de.markusfisch.android.shadereditor.project.Said;
+
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Input;
@@ -23,7 +27,7 @@ public class ShaderToyJsonTest {
 		ShaderToyJson.Read read = ShaderToyJson.read(
 				Fixtures.text("ripples.json"));
 		assertNull(read.refusal());
-		assertEquals(List.of(), read.notes());
+		assertEquals(List.of(), english(read.notes()));
 		ShaderToyShader shader = read.shader();
 		assertEquals("Ripples", shader.name());
 		assertEquals("the tests", shader.author());
@@ -83,7 +87,7 @@ public class ShaderToyJsonTest {
 		assertEquals(1, read.shader().passes().size());
 		// The line named is that of the whole text.
 		assertTrue(ShaderToyJson.read("// Ripples\n{\"renderpass\": }")
-				.refusal().contains("line 2"));
+				.refusal().english().contains("line 2"));
 		assertFalse(ShaderToyJson.recognizes("// " + json));
 		assertFalse(ShaderToyJson.recognizes("/* never closed\n" + json));
 	}
@@ -113,7 +117,7 @@ public class ShaderToyJsonTest {
 		assertNotNull(read.shader());
 		assertEquals(List.of(
 				"The text holds 2 shaders; the first was imported."),
-				read.notes());
+				english(read.notes()));
 	}
 
 	@Test
@@ -126,7 +130,7 @@ public class ShaderToyJsonTest {
 				"clamp", true)), read.shader().passes().get(0).inputs());
 		assertEquals(3, read.notes().size());
 		assertEquals("An input of Image names no channel from 0 to 3 and " +
-				"was left out.", read.notes().get(0));
+				"was left out.", read.notes().get(0).english());
 	}
 
 	@Test
@@ -153,31 +157,29 @@ public class ShaderToyJsonTest {
 				{"{\"Error\": \"Shader not found\"}",
 						"ShaderToy answered with an error: Shader not found"},
 				{"{\"renderpass\": [{\"co",
-						"the JSON is cut off or broken (line 1: the text " +
-								"ends in the middle of a string)"},
-				{"[]", "the list holds no shader"},
+						"the JSON is cut off or broken in line 1"},
+				{"[]", "it is not a shader of ShaderToy"},
 				{"[\"renderpass\"]", "it is not a shader of ShaderToy"},
 				{"{\"Shader\": {\"info\": {}}, \"x\": \"renderpass\"}",
-						"it has no list of passes (\"renderpass\")"},
-				{"{\"renderpass\": {}}",
-						"it has no list of passes (\"renderpass\")"},
+						"it has no passes"},
+				{"{\"renderpass\": {}}", "it has no passes"},
 				{"{\"renderpass\": []}", "it has no passes"},
-				{"{\"renderpass\": [1]}", "pass 1 is not an object"},
+				{"{\"renderpass\": [1]}", "it is not a shader of ShaderToy"},
 				{"{\"renderpass\": [{\"name\": \"Image\"}]}",
 						"Image (pass 1) has no code"},
 				{"{\"renderpass\": [" + PASS + ", {\"type\": \"buffer\", " +
 						"\"code\": 3}]}", "buffer (pass 2) has no code"},
 				{"{\"renderpass\": [{\"name\": \"Image\", \"code\": \"\", " +
 						"\"inputs\": {}}]}",
-						"the inputs of Image are not a list"},
+						"it is not a shader of ShaderToy"},
 				{"{\"renderpass\": [{\"name\": \"Image\", \"code\": \"\", " +
 						"\"inputs\": [3]}]}",
-						"an input of Image is not an object"},
+						"it is not a shader of ShaderToy"},
 		};
 		for (String[] wrong : cases) {
 			ShaderToyJson.Read read = ShaderToyJson.read(wrong[0]);
 			assertNull(wrong[0], read.shader());
-			assertEquals(wrong[0], wrong[1], read.refusal());
+			assertEquals(wrong[0], wrong[1], read.refusal().english());
 		}
 	}
 
@@ -205,5 +207,13 @@ public class ShaderToyJsonTest {
 		ShaderToyJson.Read read = ShaderToyJson.read(text);
 		assertNull(read.refusal());
 		assertTrue(read.shader().passes().get(0).code().length() > 2000000);
+	}
+
+	private static List<String> english(List<Said> said) {
+		List<String> words = new ArrayList<>();
+		for (Said one : said) {
+			words.add(one.english());
+		}
+		return words;
 	}
 }

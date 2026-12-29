@@ -43,6 +43,9 @@ public final class Conflicts {
 	private static final Pattern APP = Pattern.compile(
 			"<<<<<<< (-?\\d{1,9},\\d{1,9}|-)");
 
+	/** How the name of a merge with what another app stored begins. */
+	public static final String STORED = "storage ";
+
 	public static final Conflicts NONE = new Conflicts(List.of(), -1);
 
 	// In the order of the text.
@@ -234,7 +237,7 @@ public final class Conflicts {
 		List<String> lines = new ArrayList<>(Math.max(0, to - from));
 		for (int i = from; i < to; ++i) {
 			String line = text.line(i);
-			lines.add(i == from && line.startsWith("\uFEFF")
+			lines.add(i == from && hasBom(text, i)
 					? line.substring(1)
 					: line);
 		}
@@ -318,12 +321,30 @@ public final class Conflicts {
 				: text.lineStart(c.end() + 1), kept);
 	}
 
+	/**
+	 * Whether line, the first of a side, begins with the byte order mark of
+	 * the file: only in a conflict of Git's that begins the text. Elsewhere it
+	 * is a character like any; what another app stored was read without it.
+	 */
+	public static boolean hasBom(Text text, int line) {
+		if (!text.line(line).startsWith("\uFEFF") ||
+				mark(text.line(0)) != '<') {
+			return false;
+		}
+		for (int i = 1; i < text.lineCount(); ++i) {
+			if (mark(text.line(i)) == '>') {
+				return i > line && !text.line(i).startsWith(STORED, 8);
+			}
+		}
+		return false;
+	}
+
 	// With the line break of the last one; there is always a line behind.
 	// Git's mark stands before the byte order mark of a file. That would
 	// begin the text now, which no file can hold.
 	private static Text lines(Text text, int from, int to) {
 		int start = text.lineStart(from);
-		return text.slice(from < to && text.line(from).startsWith("\uFEFF")
+		return text.slice(from < to && hasBom(text, from)
 				? start + 1
 				: start, text.lineStart(to));
 	}

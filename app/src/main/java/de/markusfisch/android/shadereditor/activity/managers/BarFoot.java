@@ -33,6 +33,8 @@ final class BarFoot implements FullScreenBar {
 	private final ShaderSheet sheet;
 	private final FittingLinearLayout layout;
 	private final View topBars;
+	// Says in one line what the conflict bar does, while that is aside.
+	private final View conflictLine;
 	private final ExtraKeysManager keys;
 	private final View room;
 	private final View navbar;
@@ -67,6 +69,7 @@ final class BarFoot implements FullScreenBar {
 		this.codeLayer = codeLayer;
 		layout = activity.findViewById(R.id.main_layout);
 		topBars = activity.findViewById(R.id.top_bars);
+		conflictLine = activity.findViewById(R.id.conflict_line);
 		this.keys = keys;
 		room = activity.findViewById(R.id.bar_room);
 		navbar = activity.findViewById(R.id.navbar);
@@ -211,7 +214,7 @@ final class BarFoot implements FullScreenBar {
 	// Returns whether anything changed.
 	private boolean fit() {
 		int before = shape();
-		int left = codeRoom.beside(layout, topBars) -
+		int left = codeRoom.beside(layout, topBars, conflictLine) -
 				CodeRoom.heightOf(topBars, layout);
 		// Too little room for the code: what hangs over it goes.
 		// The passes keep the room of the keyboard, and all as it was in it.
@@ -220,6 +223,9 @@ final class BarFoot implements FullScreenBar {
 						SoftKeyboard.takesRoom(layout) && !finds(),
 				left, editorFragment.getLineHeight());
 		set(topBars, !aside);
+		View conflict = topBars.findViewById(R.id.conflict_bar);
+		set(conflictLine, aside && conflict != null &&
+				conflict.getVisibility() == View.VISIBLE);
 		update();
 		int bar = barHeight();
 		// The insets come later than the height of the bar.
@@ -241,7 +247,8 @@ final class BarFoot implements FullScreenBar {
 		return (topBars.getVisibility() == View.VISIBLE ? 1 : 0) |
 				(keys.isShown() ? 2 : 0) |
 				(room.getVisibility() == View.VISIBLE ? 4 : 0) |
-				(sound.hasStrip() ? 8 : 0);
+				(sound.hasStrip() ? 8 : 0) |
+				(conflictLine.getVisibility() == View.VISIBLE ? 16 : 0);
 	}
 
 	// Asked of the bar itself, whose words grow with the font: its room is

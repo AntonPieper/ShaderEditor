@@ -16,8 +16,11 @@ public final class Json {
 
 	/** Why a text is not JSON, with the line it stops being it. */
 	public static final class Malformed extends Exception {
+		public final int line;
+
 		private Malformed(String message, int line) {
 			super("line " + line + ": " + message);
+			this.line = line;
 		}
 	}
 

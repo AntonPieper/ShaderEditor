@@ -410,6 +410,7 @@ public class NavigationDrawer implements ShaderList {
 					}
 				});
 		imageSheets = new ImageSheets(activity, host, folderActions,
+				this::delete,
 				this::close);
 		newFile = new NewFile(activity, holds, listings, handler,
 				new NewFile.Created() {

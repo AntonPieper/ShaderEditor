@@ -58,7 +58,7 @@ public class ShaderToyChannelTest {
 		assertEquals("iChannel1 read a texture of ShaderToy " +
 				"(/media/a/stone.jpg), which is not part of the shader. " +
 				"It reads black until you attach a picture; the file " +
-				"says how.", texture.warning());
+				"says how.", texture.warning().english());
 		// What is neither linear nor mipmap is nearest.
 		ShaderToyChannel flipped = ShaderToyChannel.missing(0, input(
 				"texture", "", "none", "clamp", false));
@@ -83,6 +83,26 @@ public class ShaderToyChannelTest {
 				"the next line:\n" +
 				"// #pragma se input \"channel2.png\"\n" +
 				"uniform samplerCube iChannel2;\n", cubemap.lines());
+	}
+
+	// The comment breaks after what was read, whatever that is called.
+	@Test
+	public void aNameLikeTheSentenceDoesNotMoveTheBreak() {
+		for (String odd : List.of("a, b", ", ", ",", "a", "e, which",
+				"\", which", "\"", "%s %1$s %", "$1", "iChannel1", "")) {
+			String kind = ShaderToyHeader.line(odd);
+			assertEquals("// iChannel1 read something of the kind \"" + kind +
+							"\",\n// which the import does not know. It reads " +
+							"black.\nuniform sampler2D iChannel1;\n",
+					ShaderToyChannel.missing(1, input(odd, "",
+							"linear", "repeat", true)).lines());
+			String source = odd.isEmpty() ? "" : " (" + kind + ")";
+			assertEquals("// iChannel1 read a video" + source +
+							",\n// which the app does not play. It reads " +
+							"black.\nuniform sampler2D iChannel1;\n",
+					ShaderToyChannel.missing(1, input("video", odd,
+							"linear", "repeat", true)).lines());
+		}
 	}
 
 	@Test
@@ -123,7 +143,7 @@ public class ShaderToyChannelTest {
 			ShaderToyChannel channel = ShaderToyChannel.missing(3,
 					input(kind[0], kind[1], "linear", "clamp", true));
 			assertEquals(kind[0], kind[2], channel.sampler());
-			assertEquals("iChannel3 read " + kind[3], channel.warning());
+			assertEquals("iChannel3 read " + kind[3], channel.warning().english());
 			String[] lines = channel.lines().split("\n");
 			assertEquals(kind[0], 3, lines.length);
 			assertEquals("uniform " + kind[2] + " iChannel3;", lines[2]);
@@ -147,7 +167,7 @@ public class ShaderToyChannelTest {
 				"uniform sampler2D iChannel0;\n", unknown.lines());
 		assertEquals("iChannel0 is not attached, because the code does " +
 				"not say what a channel reads. It reads black; the file " +
-				"lists the lines to choose from.", unknown.warning());
+				"lists the lines to choose from.", unknown.warning().english());
 	}
 
 	private static Input input(String kind, String source, String filter,

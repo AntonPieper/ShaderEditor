@@ -72,9 +72,7 @@ public final class LibrarySheet {
 				R.layout.sheet_library, null);
 		((TextView) view.findViewById(R.id.library_name)).setText(name);
 		((TextView) view.findViewById(R.id.library_from)).setText(from);
-		// A sheet shows no code in other letters, so no marks of it.
-		set(view.findViewById(R.id.library_comment), look.comment() == null
-				? null : look.comment().replace("`", ""));
+		comment(view.findViewById(R.id.library_comment), look.comment());
 		LibraryAdding.Home home = look.home();
 		moves(view, home, target);
 		if (home != null) {
@@ -386,6 +384,43 @@ public final class LibrarySheet {
 		text.setSpan(new RelativeSizeSpan(.85f), from, text.length(),
 				Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		return text;
+	}
+
+	// The words of comment, and between them its code, each in a box as a
+	// README's is; comment as IncludedNames.commentWithCode says it.
+	private static void comment(@NonNull LinearLayout into,
+			@Nullable String comment) {
+		into.setVisibility(comment != null ? View.VISIBLE : View.GONE);
+		if (comment == null) {
+			return;
+		}
+		StringBuilder part = new StringBuilder();
+		boolean code = false;
+		for (String line : (comment + "\n```").split("\n")) {
+			if (!line.equals("```")) {
+				part.append(part.length() > 0 ? "\n" : "").append(line);
+				continue;
+			}
+			if (part.length() > 0) {
+				TextView view = new TextView(into.getContext());
+				if (code) {
+					MarkdownView.showCode(view, part.toString());
+				} else {
+					view.setTextAppearance(com.google.android.material.R.style
+							.TextAppearance_Material3_BodyLarge);
+					// Words show no code in other letters, so no marks of it.
+					view.setText(part.toString().replace("`", ""));
+				}
+				LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(
+						LinearLayout.LayoutParams.MATCH_PARENT,
+						LinearLayout.LayoutParams.WRAP_CONTENT);
+				at.topMargin = into.getChildCount() > 0 ? Math.round(8 * into
+						.getResources().getDisplayMetrics().density) : 0;
+				into.addView(view, at);
+				part.setLength(0);
+			}
+			code = !code;
+		}
 	}
 
 	private static void set(@NonNull View view, CharSequence text) {

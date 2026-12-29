@@ -5,6 +5,8 @@ import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
+import de.markusfisch.android.shadereditor.project.Said;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +41,7 @@ public class ShaderToyReadmeTest {
 				"- one\n" +
 				"- two\n",
 				ShaderToyReadme.text(shader(" Ink\nDrop ", "someone",
-						"4cVSRw"), files, true, null, List.of("one", "two")));
+						"4cVSRw"), files, true, null, List.of(Said.reason("one"), Said.reason("two"))));
 	}
 
 	// Nothing is made up: no name, no author, and no link from an id
