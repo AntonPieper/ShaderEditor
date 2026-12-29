@@ -10,6 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.FileRole;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -63,6 +64,11 @@ public final class InsertTexture {
 							? null
 							: runs == OpenProject.Runs.YES,
 					included);
+		}
+
+		/** Where the paths in its text start. */
+		public ProjectPath place() {
+			return HalfUpdate.place(path);
 		}
 
 		/**
@@ -158,7 +164,7 @@ public final class InsertTexture {
 		} else if (!target.isShader()) {
 			return Offer.NOT_A_SHADER;
 		} else if (inputs(
-				target.text(), target.path()).contains(image)) {
+				target.text(), target.place()).contains(image)) {
 			return Offer.READS_ALREADY;
 		}
 		return Offer.OFFERED;

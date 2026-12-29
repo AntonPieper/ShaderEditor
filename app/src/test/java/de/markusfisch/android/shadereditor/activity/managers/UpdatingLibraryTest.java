@@ -817,6 +817,42 @@ public class UpdatingLibraryTest {
 		assertFalse(compared.take().isOpen());
 	}
 
+	// All is written but the manifest, and one file was typed in since.
+	@Test
+	public void aFileThatMayLackItsEndIsShownWhereNothingElseIsToDo()
+			throws Exception {
+		String wave = "Sunset/lib/glow/wave.glsl";
+		String old = "float w;\n\n\nfloat x;\nfloat y;\n";
+		disk.write(file.toString(), "float mine;\n");
+		disk.write(wave, old + "float my;\n");
+		publish("mira/glow", 5, "glow.glsl", "float its;\n", "wave.glsl",
+				old.replace("float w", "float v"));
+		half = true;
+		LibraryAdding.Source base = published("mira/glow", 3, "glow.glsl",
+				"float a;\n", "wave.glsl", old).source();
+		half = false;
+		site = new PublishedLibrary(site.library(), site.source(), null, base);
+		update();
+		chosen.decide(null);
+		run();
+		draft(HIDDEN, "float both;\n");
+		compare();
+		LibraryUpdate.apply(store(), compared.take(), false);
+		disk.write(wave, "float v;\n\n\nfloat typed; // longer than it was\n");
+		disk.restart();
+		compare();
+		assertEquals("show Sunset", told.get(told.size() - 1));
+		assertEquals(LibraryUpdate.State.CUT,
+				compared.take().files().get("wave.glsl"));
+		assertTrue(compared.take().written().isEmpty());
+		assertFalse(compared.take().isOpen());
+		chosen.apply(compared.take(), false);
+		run();
+		assertEquals("version 5 glow", told.get(told.size() - 1));
+		assertFalse(HalfUpdate.waits(store(), copy));
+		assertFalse(new File(root, copy + "/.updating").exists());
+	}
+
 	@Test
 	public void anUpdateIsGivenUpAndOneOfAnotherVersionIsAskedAbout()
 			throws Exception {

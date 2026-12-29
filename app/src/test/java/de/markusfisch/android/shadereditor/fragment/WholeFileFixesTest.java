@@ -66,7 +66,9 @@ public class WholeFileFixesTest {
 		FileLinks links = (FileLinks) Proxy.newProxyInstance(
 				FileLinks.class.getClassLoader(), new Class<?>[]{FileLinks.class},
 				(proxy, method, args) -> switch (method.getName()) {
-					case "file" -> ProjectPath.parse("Trail/a.frag").value();
+					case "file" -> ProjectPath.of(
+							"Trail/.shadereditor-update/a.frag");
+					case "place" -> ProjectPath.of("Trail/a.frag");
 					case "document" -> "Trail/common.glsl".equals(
 							args[0].toString()) ? new Document(
 							Text.of("float f;\n")) : null;

@@ -156,7 +156,7 @@ final class FileFixes implements CodeView.RowFix {
 		String text = host.document().text().line(line);
 		for (String message : messages) {
 			// The line above names the file, the toolbar the folder.
-			shown.add(HostCompletion.missing(text, links.file(), message,
+			shown.add(HostCompletion.missing(text, links.place(), message,
 					links) != null
 					? context.getString(R.string.file_not_in_folder)
 					: message);
@@ -238,12 +238,12 @@ final class FileFixes implements CodeView.RowFix {
 		String text = host.document().text().line(line);
 		for (String message : messages) {
 			HostCompletion.Missing missing = HostCompletion.missing(text,
-					links.file(), message, links);
+					links.place(), message, links);
 			ProjectPath to = missing != null
 					? links.renamed(missing.path())
 					: null;
 			HostCompletion.Choice use = to != null
-					? HostCompletion.retarget(text, links.file(),
+					? HostCompletion.retarget(text, links.place(),
 					missing.path(), to, missing.path())
 					: null;
 			// The file renamed or moved is what the line meant.

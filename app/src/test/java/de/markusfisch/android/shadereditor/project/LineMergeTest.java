@@ -3,10 +3,21 @@ package de.markusfisch.android.shadereditor.project;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+import de.markusfisch.android.shadereditor.editor.Conflicts;
+import de.markusfisch.android.shadereditor.editor.Text;
 
 public class LineMergeTest {
 	// null: a clash.
@@ -112,8 +123,159 @@ public class LineMergeTest {
 				marked("a\nb\nc\n", "one\nb\nc\n", "a\nb\ntwo\n"));
 	}
 
+	// The line of the first side stands above it as well.
+	@Test
+	public void aClashNobodyTypedInHasOnlyTheLinesOfTheOtherAsDecided() {
+		String merged = marked("a\n", "a\n}\n", "}\na\nt\n");
+		assertEquals("}\na\n<<<<<<< 1,0\n}\n=======\nt\n>>>>>>> n\n",
+				merged);
+		assertEquals("<<<<<<< -0,1\nnew\n=======\n}\na\nt\n>>>>>>> n\n",
+				rebased(merged, merged));
+		assertEquals("<<<<<<< -0,1\nnew\n=======\n}\na\na\nt\n>>>>>>> n\n",
+				rebased(merged, merged.replace("1,0\n}\n", "1,0\na\n")));
+	}
+
+	private static String rebased(String merged, String decided) {
+		return new String(LineMerge.rebased(bytes("a\n}\n"), bytes(merged),
+				bytes(decided), bytes("new\n"), "n"), StandardCharsets.UTF_8);
+	}
+
 	private static String marked(String base, String ours, String theirs) {
 		return new String(LineMerge.marked(bytes(base), bytes(ours),
 				bytes(theirs), "n"), StandardCharsets.UTF_8);
+	}
+
+	// The user decides, types and changes the copy again and again: each line
+	// typed or decided stands there once, whatever else has such a line.
+	@Test
+	public void noLineTypedIsLostHoweverOftenAConflictOpensAgain() {
+		Random random = new Random(27);
+		int typed = 0;
+		int again = 0;
+		for (int run = 0; run < 3_000; ++run) {
+			int places = 1 + random.nextInt(5);
+			String[] mine = new String[places];
+			String[] base = new String[places];
+			String[] its = new String[places];
+			for (int i = 0; i < places; ++i) {
+				base[i] = "base " + i + "\n";
+				mine[i] = random.nextInt(4) == 0 ? "" : "mine " + i + "\n";
+				its[i] = "its " + i + "\n" + (random.nextBoolean() ? "}\n" : "");
+			}
+			// Lines the copy has too, above all conflicts or below them.
+			List<String> above = new ArrayList<>();
+			List<String> below = new ArrayList<>();
+			String of = text(above, mine, below);
+			String draft = marked(text(List.of(), base, List.of()), of,
+					text(List.of(), its, List.of()));
+			Map<String, Integer> wanted = new HashMap<>();
+			for (int round = 0; round < 6; ++round) {
+				List<String> lines = new ArrayList<>(Arrays.asList(
+						draft.split("\n")));
+				Conflicts open = Conflicts.of(Text.of(draft), "n");
+				for (int i = open.count(); i-- > 0; ) {
+					Conflicts.Conflict one = open.get(i);
+					String line = "typed " + run + " " + typed++;
+					int what = random.nextInt(4);
+					if (what == 0) {
+						// Decided: all of both sides, without the marks.
+						lines.remove(one.end());
+						lines.set(one.middle(), line);
+						lines.remove(one.start());
+					} else if (what < 3) {
+						lines.add(1 + (what == 1 ? one.start() + random.nextInt(
+								one.middle() - one.start()) : one.middle()),
+								line);
+					} else {
+						continue;
+					}
+					wanted.put(line, 1);
+					if (random.nextInt(3) == 0) {
+						// The same in the copy, in a place of its own.
+						(random.nextBoolean() ? above : below).add(line + "\n");
+						wanted.put(line, 2);
+					}
+				}
+				for (int i = 0; i < places; ++i) {
+					if (random.nextInt(3) == 0) {
+						mine[i] = random.nextInt(5) == 0 ? "" : "mine " + i +
+								" " + round + "\n" + (random.nextBoolean()
+								? "}\n" : "");
+					}
+				}
+				String is = text(above, mine, below);
+				draft = new String(LineMerge.rebased(bytes(of),
+						bytes(marked(text(List.of(), base, List.of()), of,
+								text(List.of(), its, List.of()))),
+						bytes(String.join("\n", lines) + "\n"), bytes(is),
+						"n"), StandardCharsets.UTF_8);
+				of = is;
+				again += draft.split("<<<<<<< -", -1).length - 1;
+				List<String> now = Arrays.asList(draft.split("\n"));
+				for (Map.Entry<String, Integer> line : wanted.entrySet()) {
+					assertEquals(run + "." + round + " " + line.getKey() +
+							" in\n" + draft, (int) line.getValue(),
+							Collections.frequency(now, line.getKey()));
+				}
+			}
+		}
+		assertTrue(typed + " " + again, typed > 20_000 && again > 20_000);
+	}
+
+	// Nor does a line of the copy stay once the user changed it there, where
+	// nobody typed: the first side is the copy as it is.
+	@Test
+	public void noOldLineStaysHoweverOftenAConflictOpensAgain() {
+		Random random = new Random(28);
+		for (int run = 0; run < 3_000; ++run) {
+			int places = 1 + random.nextInt(5);
+			String[] mine = new String[places];
+			String[] base = new String[places];
+			String[] its = new String[places];
+			for (int i = 0; i < places; ++i) {
+				base[i] = "base " + i + "\n";
+				mine[i] = "mine " + i + "\n";
+				its[i] = "its " + i + "\n";
+			}
+			List<String> above = new ArrayList<>();
+			String was = text(List.of(), base, List.of());
+			String theirs = text(List.of(), its, List.of());
+			String of = text(above, mine, List.of());
+			String draft = marked(was, of, theirs);
+			for (int round = 0; round < 6; ++round) {
+				if (random.nextBoolean()) {
+					above.add("mine " + round + "\n");
+				}
+				for (int i = 0; i < places; ++i) {
+					if (random.nextInt(3) == 0) {
+						mine[i] = "mine " + i + " " + round + "\n";
+					}
+				}
+				String is = text(above, mine, List.of());
+				draft = new String(LineMerge.rebased(bytes(of),
+						bytes(marked(was, of, theirs)), bytes(draft),
+						bytes(is), "n"), StandardCharsets.UTF_8);
+				of = is;
+				String sides = "(?s)<<<<<<< [^\n]*\n(.*?)=======\n" +
+						"(.*?)>>>>>>> n\n";
+				assertEquals(run + "." + round, is,
+						draft.replaceAll(sides, "$1"));
+				assertEquals(run + "." + round, theirs.replace("first\n",
+						String.join("", above) + "first\n"),
+						draft.replaceAll(sides, "$2"));
+			}
+		}
+	}
+
+	// Two lines of its own round each place, and one that is everywhere.
+	private static String text(List<String> above, String[] places,
+			List<String> below) {
+		StringBuilder text = new StringBuilder("top\n");
+		text.append(String.join("", above)).append("first\n");
+		for (int i = 0; i < places.length; ++i) {
+			text.append("{ ").append(i).append("\nsame\n").append(places[i])
+					.append("same\n} ").append(i).append("\n");
+		}
+		return text + "last\n" + String.join("", below) + "bottom\n";
 	}
 }

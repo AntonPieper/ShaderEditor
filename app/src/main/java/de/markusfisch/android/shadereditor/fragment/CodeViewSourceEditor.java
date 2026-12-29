@@ -1654,17 +1654,17 @@ final class CodeViewSourceEditor {
 				text.charAt(path.start() - 1) == '<');
 		HostCompletion.Named named = typing
 				? null
-				: HostCompletion.named(text, column, links.file(), links);
+				: HostCompletion.named(text, column, links.place(), links);
 		point(named);
 		if (named != null) {
 			return true;
 		}
 		HostCompletion.Offer offer = HostCompletion.offer(text, column,
-				links.file(), links, links.drawnFormats(), scope.stage());
+				links.place(), links, links.drawnFormats(), scope.stage());
 		if (offer.choices().isEmpty()) {
 			// A name typed whole is shown as if the caret rested in it.
 			HostCompletion.Named whole = HostCompletion.named(text, column,
-					links.file(), links);
+					links.place(), links);
 			if (whole != null) {
 				point(whole);
 				return true;
@@ -1705,7 +1705,7 @@ final class CodeViewSourceEditor {
 			return null;
 		}
 		HostCompletion.Named named = HostCompletion.namedOn(
-				document.text().line(line), links.file(), links);
+				document.text().line(line), links.place(), links);
 		return named != null && (named.kind() == HostCompletion.Kind.INCLUDE ||
 				FileKind.hint(named.path().getFileName(), null) !=
 						FileKind.PICTURE)
