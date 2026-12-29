@@ -113,7 +113,7 @@ public final class ShaderState {
 
 	long bytes() {
 		var pasts = this.pasts;
-		long bytes = 0;
+		long bytes = window != null ? window.bytes() : 0;
 		for (int i = 0; pasts != null && i < pasts.size(); ++i) {
 			for (var frame : pasts.get(i).frames()) {
 				for (var texels : frame) {
@@ -147,7 +147,7 @@ public final class ShaderState {
 		for (int y = 0; read && y < height; y += rows) {
 			int count = Math.min(rows, height - y);
 			strip.clear();
-			read = device.readTexels(width, y, count, layout(format),
+			read = device.readTexels(0, y, width, count, layout(format),
 					type(format), strip) == null;
 			if (read) {
 				pack(strip, width * count, format, out);
@@ -221,8 +221,8 @@ public final class ShaderState {
 			strip.clear();
 			strip.put(texels, y * row, count * row);
 			strip.flip();
-			if (device.writeTexels(texture, level, y, width, count, layout,
-					type, strip) != null) {
+			if (device.writeTexels(texture, level, 0, y, width, count,
+					layout, type, strip) != null) {
 				return false;
 			}
 		}

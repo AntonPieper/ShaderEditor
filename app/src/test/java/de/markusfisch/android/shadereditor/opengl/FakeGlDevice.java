@@ -648,8 +648,9 @@ class FakeGlDevice extends GlDevice {
 
 	@Nullable
 	@Override
-	String readTexels(int width, int y, int rows, int layout, int type,
+	String readTexels(int x, int y, int width, int rows, int layout, int type,
 			@NonNull Buffer buffer) {
+		assert x == 0;
 		++reads;
 		if (!readsBack) {
 			return "glReadPixels failed";
@@ -670,7 +671,7 @@ class FakeGlDevice extends GlDevice {
 
 	@Nullable
 	@Override
-	String writeTexels(@NonNull GlTexture2D texture, int level, int y,
+	String writeTexels(@NonNull GlTexture2D texture, int level, int x, int y,
 			int width, int rows, int layout, int type, @NonNull Buffer pixels) {
 		var in = (java.nio.ByteBuffer) pixels;
 		int channels = layout == GLES20.GL_RGBA ||
@@ -818,13 +819,13 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
-	void copyTexels(@NonNull GlTexture2D texture, int level, int width,
-			int height, int layout, int type, int buffer, int offset) {
+	void copyTexels(@NonNull GlTexture2D texture, int level, int x, int y,
+			int width, int height, int layout, int type, int buffer, int offset) {
 		var into = java.nio.ByteBuffer.wrap(readBuffers.get(buffer));
 		into.position(offset);
 		var framebuffer = createFramebuffer();
 		attachColor(framebuffer, texture, 0, level);
-		readTexels(width, 0, height, layout, type, into.slice()
+		readTexels(x, y, width, height, layout, type, into.slice()
 				.order(java.nio.ByteOrder.nativeOrder()));
 		bindFramebuffer(null);
 		deleteFramebuffer(framebuffer);

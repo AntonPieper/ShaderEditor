@@ -11,15 +11,22 @@ import android.opengl.GLES30;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 
@@ -45,6 +52,7 @@ public class WorldTest {
 		private final int part;
 		private int[] last;
 		private int[] before;
+		private boolean kept;
 
 		private Large(int part, @NonNull Format format, int seed) {
 			this.part = part;
@@ -58,6 +66,12 @@ public class WorldTest {
 						seed, format);
 			}
 			before = last.clone();
+		}
+
+		@NonNull
+		private Large keep() {
+			kept = true;
+			return this;
 		}
 	}
 
@@ -96,8 +110,12 @@ public class WorldTest {
 		private int cornerY;
 		private int drawn;
 		private int compared;
-		// In how many calls a fence passes at most.
+		// In how many calls a fence passes, and the pages do a task, on
+		// average; and what is on its way there.
 		private int slow = 1;
+		// Whether the GPU gives none of it.
+		private boolean loses;
+		private final Set<Integer> flying = new HashSet<>();
 
 		private Screen(@NonNull Large cells, @NonNull Large small) {
 			this.cells = cells;
@@ -107,6 +125,27 @@ public class WorldTest {
 		@Override
 		boolean hasPassed(long fence) {
 			return random.nextInt(slow) == 0;
+		}
+
+		@Override
+		int createReadBuffer(int size) {
+			int buffer = super.createReadBuffer(size);
+			// Not a look at the eye.
+			if (size > 16) {
+				flying.add(buffer);
+			}
+			return buffer;
+		}
+
+		@Override
+		ByteBuffer mapBuffer(int buffer, int size) {
+			return loses && size > 16 ? null : super.mapBuffer(buffer, size);
+		}
+
+		@Override
+		void deleteReadBuffer(int buffer) {
+			flying.remove(buffer);
+			super.deleteReadBuffer(buffer);
 		}
 
 		@Override
@@ -201,7 +240,7 @@ public class WorldTest {
 
 		@Nullable
 		@Override
-		String readTexels(int width, int y, int rows, int layout, int type,
+		String readTexels(int x, int y, int width, int rows, int layout, int type,
 				@NonNull Buffer buffer) {
 			var from = Objects.requireNonNull(target(0));
 			var source = pixels.get(from.getId());
@@ -209,7 +248,7 @@ public class WorldTest {
 			var out = (ByteBuffer) buffer;
 			for (int i = 0; i < width * rows * 4; ++i) {
 				int value = source[(y * from.getWidth() + i / 4 / width *
-						from.getWidth() + i / 4 % width) * 4 + i % 4];
+						from.getWidth() + x + i / 4 % width) * 4 + i % 4];
 				if (type == GLES20.GL_UNSIGNED_BYTE) {
 					out.put(i, (byte) value);
 				} else {
@@ -222,7 +261,7 @@ public class WorldTest {
 
 		@Nullable
 		@Override
-		String writeTexels(@NonNull GlTexture2D texture, int level, int y,
+		String writeTexels(@NonNull GlTexture2D texture, int level, int x, int y,
 				int width, int rows, int layout, int type,
 				@NonNull Buffer data) {
 			var in = (ByteBuffer) data;
@@ -232,9 +271,9 @@ public class WorldTest {
 					layout == GLES30.GL_RED_INTEGER ? 1 : 2;
 			int size = type == GLES20.GL_UNSIGNED_BYTE ? 1
 					: type == GLES30.GL_HALF_FLOAT ? 2 : 4;
-			beginPart(0, y, width, rows);
+			beginPart(x, y, width, rows);
 			paint(texture, (u, v, c) -> {
-				int at = (((v - y) * width + u) * channels + c) * size;
+				int at = (((v - y) * width + u - x) * channels + c) * size;
 				return c >= channels ? 0 : size == 1 ? in.get(at) & 0xff
 						: size == 2 ? in.getShort(at) & 0xffff : in.getInt(at);
 			});
@@ -326,8 +365,8 @@ public class WorldTest {
 			move((int) origin[0] * of.part, (int) origin[1] * of.part);
 		}
 
-		// What leaves the window is as it started once it comes back; what
-		// comes has no frame before.
+		// What leaves the window stays as it is, or if it is not kept is as it
+		// started once it comes back; what comes has no frame before.
 		private void move(int x, int y) {
 			if (x == cornerX && y == cornerY) {
 				return;
@@ -336,19 +375,38 @@ public class WorldTest {
 				for (int i = 0; i < of.last.length; ++i) {
 					int u = i / 4 % of.width * of.part;
 					int v = i / 4 / of.width * of.part;
-					boolean was = u >= cornerX && u < cornerX + WIDTH &&
-							v >= cornerY && v < cornerY + HEIGHT;
+					boolean was = isInWindow(u, v);
 					boolean is = u >= x && u < x + WIDTH && v >= y &&
 							v < y + HEIGHT;
 					if (!was || !is) {
-						of.last[i] = WorldTest.land(u / of.part, v / of.part,
-								i % 4, of.seed, of.format);
+						of.last[i] = of.kept ? of.last[i] : WorldTest.land(
+								u / of.part, v / of.part, i % 4, of.seed,
+								of.format);
 						of.before[i] = of.last[i];
 					}
 				}
 			}
 			cornerX = x;
 			cornerY = y;
+		}
+
+		// All is as it started, or only what the window does not show.
+		private void sow(boolean outside) {
+			for (var of : new Large[]{cells, small}) {
+				for (int i = 0; i < of.last.length; ++i) {
+					int u = i / 4 % of.width;
+					int v = i / 4 / of.width;
+					if (!outside || !isInWindow(u * of.part, v * of.part)) {
+						of.before[i] = of.last[i] = WorldTest.land(u, v, i % 4,
+								of.seed, of.format);
+					}
+				}
+			}
+		}
+
+		private boolean isInWindow(int x, int y) {
+			return x >= cornerX && x < cornerX + WIDTH && y >= cornerY &&
+					y < cornerY + HEIGHT;
 		}
 
 		interface Cell {
@@ -411,7 +469,7 @@ public class WorldTest {
 			@NonNull Format format, @NonNull String output,
 			@NonNull String... body) {
 		var said = (format.whole ? "" : " format=" +
-				format.name().toLowerCase(java.util.Locale.ROOT)) + output;
+				format.name().toLowerCase(Locale.ROOT)) + output;
 		return TestProjects.lines("#version 300 es",
 				"#pragma se pass " + options,
 				said.isEmpty() ? "" : "#pragma se output" + said,
@@ -428,6 +486,20 @@ public class WorldTest {
 	}
 
 	private final Random random = new Random(3);
+	private final Executor worker = WorldPages.worker;
+	// What the pages were told to do and did not yet.
+	private static final ArrayDeque<Runnable> TASKS = new ArrayDeque<>();
+
+	@Before
+	public void setUp() {
+		TASKS.clear();
+		WorldPages.worker = TASKS::add;
+	}
+
+	@After
+	public void tearDown() {
+		WorldPages.worker = worker;
+	}
 
 	@NonNull
 	private static FakeEngine engine(@NonNull Screen device,
@@ -463,10 +535,11 @@ public class WorldTest {
 				"cells.frag", pass("size=" + WIDTH + "x" + HEIGHT + " world=" +
 								WORLD_WIDTH + "x" + WORLD_HEIGHT +
 								" window=\"eye.frag\"" + cells, one,
-						" initial=\"land.frag\"",
+						" initial=\"land.frag\"" + keep(device.cells),
 						input("self frame=previous", "before", one)),
 				"small.frag", pass(share + small, two,
-						device.small.seed == 0 ? "" : " initial=\"sown.frag\"",
+						(device.small.seed == 0 ? "" : " initial=\"sown.frag\"") +
+								keep(device.small),
 						input("self frame=previous", "before", two),
 						input("\"cells.frag\"", "cells", one)),
 				"main.frag", TestProjects.lines("#version 300 es",
@@ -484,14 +557,24 @@ public class WorldTest {
 	}
 
 	@NonNull
-	private Screen screen(int part, @NonNull Format cells,
+	private static String keep(@NonNull Large of) {
+		return of.kept ? " keep=yes" : "";
+	}
+
+	@NonNull
+	private static Screen screen(int part, @NonNull Format cells,
 			@NonNull Format small) {
-		return new Screen(new Large(1, cells, 1), new Large(part, small, 2));
+		return new Screen(new Large(1, cells, 1).keep(),
+				new Large(part, small, 2).keep());
 	}
 
 	private static void draw(@NonNull Screen device, int frames) {
 		int compared = device.compared;
 		for (int i = 0; i < frames; ++i) {
+			while (!TASKS.isEmpty() && (device.slow == 1 ||
+					device.random.nextInt(device.slow) > 0)) {
+				TASKS.remove().run();
+			}
 			device.engine.frame.timeDelta = 1 / 64f;
 			device.engine.draw(device.engine.frame.frame / 64f);
 			assertEquals(device.engine.diagnostics.toString(), 0,
@@ -508,7 +591,7 @@ public class WorldTest {
 	private static void go(@NonNull Screen device, int x, int y) {
 		device.wishX = x;
 		device.wishY = y;
-		draw(device, 3);
+		draw(device, 5);
 		assertAt(device, x, y);
 	}
 
@@ -556,25 +639,30 @@ public class WorldTest {
 		go(device, 0, 0);
 		device.wishX = WORLD_WIDTH * 9;
 		device.wishY = Integer.MAX_VALUE;
-		draw(device, 3);
+		draw(device, 5);
 		assertAt(device, right, top);
 		// uvec2 of a place below 0.
 		device.wishX = -1;
 		device.wishY = Integer.MIN_VALUE;
-		draw(device, 3);
+		draw(device, 5);
 		assertAt(device, 0, 0);
 		// Down to a whole step.
 		device.wishX = 11;
 		device.wishY = 7;
-		draw(device, 3);
+		draw(device, 5);
 		assertAt(device, 8, 4);
 	}
 
+	// Kept are both, one, the other or none.
 	@Test
-	public void movesInAnyFrameHoweverLateTheGpuIs() {
-		for (var held : new String[][]{{"", ""}, {"", " fps=16"},
-				{" fps=20", ""}, {" fps=16", " fps=20"}}) {
+	public void movesInAnyFrameHoweverLateTheGpuAndThePagesAre() {
+		var all = new String[][]{{"", ""}, {"", " fps=16"},
+				{" fps=20", ""}, {" fps=16", " fps=20"}};
+		for (int n = 0; n < 16; ++n) {
+			var held = all[n / 4];
 			var device = screen(2, Format.RG8, Format.R16F);
+			device.cells.kept = (n & 1) == 0;
+			device.small.kept = (n & 2) == 0;
 			device.slow = 3;
 			engine(device, held[0], held[1]);
 			for (int i = 0; i < 120; ++i) {
@@ -587,7 +675,9 @@ public class WorldTest {
 				}
 				draw(device, 1);
 			}
-			assertTrue(device.live.size() < 60);
+			device.slow = 1;
+			draw(device, 9);
+			assertTrue(device.flying.isEmpty());
 		}
 	}
 
@@ -596,10 +686,12 @@ public class WorldTest {
 		var device = screen(2, Format.RGBA16F, Format.R8);
 		device.slow = 3;
 		engine(device, "", " fps=20");
+		int lost = 0;
 		for (int i = 0; i < 40; ++i) {
 			device.wishX = random.nextInt(WORLD_WIDTH - WIDTH);
 			device.wishY = random.nextInt(WORLD_HEIGHT - HEIGHT);
 			draw(device, 1 + random.nextInt(4));
+			lost += device.flying.isEmpty() ? 0 : 1;
 			var was = device.engine;
 			var state = new ShaderState(this, new PlanShader(
 					TestProjects.prepare("main.frag", "void main() {}"), 1f, "",
@@ -609,6 +701,7 @@ public class WorldTest {
 					was.frame.time, was.frame.frame, was.frame.frame, 0, 1, 0,
 					0, 0), 0);
 			state.window = was.runtime.keepWindow();
+			assertTrue("waited for", device.flying.isEmpty());
 			was.runtime.discard();
 			device.wishX = random.nextInt(WORLD_WIDTH - WIDTH);
 			device.engine = null;
@@ -618,12 +711,13 @@ public class WorldTest {
 					device.engine.builtins(), device.engine.frame, state,
 					false));
 		}
+		assertTrue("none on its way " + lost, lost > 3);
 	}
 
 	@Test
 	public void goesOnAtItsPlaceAfterAnEdit() {
-		var device = new Screen(new Large(1, Format.RG32UI, 1),
-				new Large(4, Format.RG32F, 0));
+		var device = new Screen(new Large(1, Format.RG32UI, 1).keep(),
+				new Large(4, Format.RG32F, 0).keep());
 		device.slow = 3;
 		engine(device, "", " fps=20");
 		for (int i = 0; i < 40; ++i) {
@@ -631,6 +725,78 @@ public class WorldTest {
 			device.wishY = random.nextInt(WORLD_HEIGHT - HEIGHT);
 			draw(device, 1 + random.nextInt(4));
 			engine(device, "", " fps=20");
+		}
+	}
+
+	// What is kept from then on, or no longer, starts at the same place.
+	@Test
+	public void anEditOfWhatIsKeptKeepsThePlace() {
+		var device = screen(2, Format.RGBA8, Format.R8);
+		device.small.kept = false;
+		engine(device, "", "");
+		go(device, 24, 32);
+		go(device, 0, 0);
+		go(device, 24, 32);
+		// What it knew of cells.frag is gone with that.
+		device.small.kept = true;
+		device.sow(true);
+		engine(device, "", "");
+		draw(device, 1);
+		assertAt(device, 24, 32);
+		go(device, 0, 0);
+		go(device, 24, 32);
+	}
+
+	@Test
+	public void aRestartForgetsTheWorld() {
+		var device = screen(2, Format.RGBA8, Format.R8);
+		device.slow = 2;
+		engine(device, "", "");
+		for (int i = 0; i < 20; ++i) {
+			device.wishX = random.nextInt(WORLD_WIDTH - WIDTH) / 2 * 2;
+			device.wishY = random.nextInt(WORLD_HEIGHT - HEIGHT) / 2 * 2;
+			draw(device, 1 + random.nextInt(6));
+			device.engine.runtime.restart();
+			device.sow(false);
+			device.x = -1;
+			draw(device, 1);
+			assertAt(device, device.wishX, device.wishY);
+		}
+	}
+
+	@Test
+	public void whatIsForgottenIsSaidOnce() {
+		var device = new Screen(new Large(1, Format.RGBA8, 1).keep(),
+				new Large(2, Format.R8, 2).keep());
+		device.loses = true;
+		var engine = engine(device, "", "");
+		// None of it comes back.
+		device.cells.kept = device.small.kept = false;
+		for (int i = 0; i < 12; ++i) {
+			device.wishX = i / 4 % 2 * 24;
+			engine.draw(i);
+			TASKS.forEach(Runnable::run);
+			TASKS.clear();
+		}
+		assertEquals(engine.diagnostics.toString(), 1,
+				engine.diagnostics.size());
+		var said = engine.diagnostics.get(0);
+		assertEquals("cells.frag", said.file().toString());
+		assertEquals(2, said.line());
+		assertTrue(said.message(), said.message().contains(
+				"MB in memory: what was left longest ago is forgotten"));
+	}
+
+	// Android 6 cannot copy behind the frame.
+	@Test
+	public void movesTheSameWhereItHasToWait() {
+		var device = screen(4, Format.RGBA16F, Format.RG32UI);
+		device.copiesTexels = false;
+		engine(device, "", " fps=20");
+		for (int i = 0; i < 30; ++i) {
+			device.wishX = random.nextInt(WORLD_WIDTH);
+			device.wishY = random.nextInt(WORLD_HEIGHT);
+			draw(device, 1);
 		}
 	}
 
@@ -644,6 +810,9 @@ public class WorldTest {
 		draw(device, 1);
 		assertTrue("on its way", device.engine.runtime.holds());
 		device.slow = 1;
+		draw(device, 1);
+		assertTrue("not there yet", device.engine.runtime.holds());
+		assertAt(device, 0, 0);
 		draw(device, 1);
 		assertAt(device, 8, 0);
 		assertTrue("moved is to be 0 again", device.engine.runtime.holds());
