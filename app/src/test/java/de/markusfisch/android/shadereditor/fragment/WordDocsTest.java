@@ -288,6 +288,16 @@ public class WordDocsTest {
 	}
 
 	@Test
+	public void aHeaderWithCodeIsNotSaidAgainByTheFunctionBelow() {
+		DocsSheet.Content content = WordDocs.file(ProjectPath.of("a.glsl"),
+				"Call it so:\n```\nfloat n = a();\n```", List.of(
+						function("float a()",
+								"Call it so: float n = a();")));
+		assertEquals(List.of(new DocsSheet.Function(null, "float a()")),
+				content.functions());
+	}
+
+	@Test
 	public void aCommentThatBeginsAsTheHeaderIsShown() {
 		assertEquals(List.of(new DocsSheet.Function(null, "float a()"),
 				new DocsSheet.Function("Noise in two dimensions.",

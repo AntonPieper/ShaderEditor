@@ -46,6 +46,15 @@
 			android:layout_marginTop="12dp"
 			android:textAppearance="?attr/textAppearanceBodyLarge" />
 
+		<LinearLayout
+			android:id="@+id/docs_boxed"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="12dp"
+			android:orientation="vertical"
+			android:visibility="gone" />
+
 		<TextView
 			android:id="@+id/docs_detail"
 			style="@style/DocsNote" />

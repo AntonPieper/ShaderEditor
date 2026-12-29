@@ -635,13 +635,15 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// not also that of a function right below it.
 		Map<String, String> forms = new LinkedHashMap<>();
 		boolean first = true;
+		// The words of the header before its first code.
+		String begins = header != null ? header.split("\n?```", 2)[0] : "";
 		for (Knowledge.Symbol symbol : declared) {
 			if (symbol.kind() != Knowledge.Kind.FUNCTION) {
 				continue;
 			}
 			String comment = symbol.documentation();
-			if (first && header != null && comment != null &&
-					comment.startsWith(header)) {
+			if (first && !begins.isEmpty() && comment != null &&
+					comment.startsWith(begins)) {
 				comment = null;
 			}
 			first = false;

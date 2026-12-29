@@ -388,7 +388,7 @@ public final class LibrarySheet {
 
 	// The words of comment, and between them its code, each in a box as a
 	// README's is; comment as IncludedNames.commentWithCode says it.
-	private static void comment(@NonNull LinearLayout into,
+	static void comment(@NonNull LinearLayout into,
 			@Nullable String comment) {
 		into.setVisibility(comment != null ? View.VISIBLE : View.GONE);
 		if (comment == null) {
