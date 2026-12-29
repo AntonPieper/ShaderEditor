@@ -1030,6 +1030,11 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
+	void uniform2i(int location, int x, int y) {
+		write(location, x, y);
+	}
+
+	@Override
 	void uniform2fv(int location, int count, @NonNull float[] values) {
 		write(location, values[0], values[1]);
 	}

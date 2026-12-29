@@ -1,0 +1,200 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.RenderPlan.Size;
+
+/** What world= and window= make of a shader, and what they refuse. */
+public class WorldPlanTest {
+	private static final String EYE = TestProjects.lines(
+			"#version 300 es",
+			"#pragma se pass size=1x1",
+			"out uvec2 corner;",
+			"void main() { corner = uvec2(0u); }");
+	private static final String MAIN = TestProjects.lines(
+			"#version 300 es",
+			"#pragma se input \"cells.frag\"",
+			"uniform sampler2D cells;",
+			"#pragma se input \"small.frag\"",
+			"uniform sampler2D small;",
+			"out vec4 color;",
+			"void main() { color = texelFetch(cells, ivec2(0), 0) +",
+			"texelFetch(small, ivec2(0), 0); }");
+
+	private static String cells(String options, String... more) {
+		return "#version 300 es\n#pragma se pass " + options + "\n" +
+				TestProjects.lines(more) + TestProjects.lines(
+				"#pragma se input self frame=previous",
+				"uniform sampler2D before;",
+				"out vec4 color;",
+				"void main() { color = texelFetch(before, ivec2(0), 0); }");
+	}
+
+	private static String small(String options) {
+		return "#version 300 es\n#pragma se pass " + options + "\n" +
+				"out vec4 color;\nvoid main() { color = vec4(1.0); }\n";
+	}
+
+	private static Preparation prepare(String cells, String small,
+			String... more) {
+		var files = new String[more.length + 8];
+		System.arraycopy(new String[]{"main.frag", MAIN, "cells.frag", cells,
+				"small.frag", small, "eye.frag", EYE}, 0, files, 0, 8);
+		System.arraycopy(more, 0, files, 8, more.length);
+		return TestProjects.prepare(files);
+	}
+
+	private static void assertError(String said, String file, int line,
+			Preparation preparation) {
+		assertNull(preparation.plan());
+		List<ProjectDiagnostic> errors = preparation.diagnostics();
+		assertEquals(errors.toString(), 1, errors.size());
+		assertTrue(errors.toString(),
+				errors.get(0).message().contains(said));
+		assertEquals(file, errors.get(0).file().toString());
+		assertEquals(line, errors.get(0).line());
+	}
+
+	private static void assertError(String said, String pass, String small) {
+		assertError(said, "cells.frag", 2, prepare(cells(pass),
+				small(small)));
+	}
+
+	private static int find(RenderPlan plan, String file) {
+		for (int i = 0; i < plan.passes().size(); ++i) {
+			if (plan.programs().get(plan.passes().get(i).program()).file()
+					.toString().equals(file)) {
+				return i;
+			}
+		}
+		throw new AssertionError(file);
+	}
+
+	@Test
+	public void aPlanKnowsItsWorldAndWhatIsOfItsSize() {
+		var plan = prepare(cells(
+						"size=64x32 world=1024x512 window=\"eye.frag\""),
+				small("scale=0.125 size=\"cells.frag\"")).plan();
+		var world = plan.world();
+		assertEquals(find(plan, "cells.frag"), world.pass());
+		assertEquals(find(plan, "eye.frag"), world.window());
+		assertEquals(new Size(1024, 512), world.size());
+		assertEquals(0, world.output());
+		assertEquals(8, world.step());
+		assertEquals(8, (int) world.units().get(world.pass()));
+		assertEquals(1, (int) world.units().get(find(plan, "small.frag")));
+		assertEquals(0, (int) world.units().get(plan.output()));
+		assertEquals(0, (int) world.units().get(world.window()));
+		assertTrue(plan.passes().get(world.window()).perFrame());
+		var schedule = PassSchedule.of(plan);
+		assertEquals(1, schedule.locations(world.window()));
+		assertNull(schedule.until(world.window()));
+	}
+
+	@Test
+	public void theStepIsWhatEverySizeMovesByWholePixelsWith() {
+		// 3/4 of 1/2 is 3/8.
+		var plan = prepare(cells("size=64x32 world=64x64 window=\"eye.frag\"",
+						"#pragma se input \"half.frag\"",
+						"uniform sampler2D half_;"),
+				small("scale=0.75 size=\"half.frag\""),
+				"half.frag", small("scale=0.5 size=\"cells.frag\"")).plan();
+		assertEquals(8, plan.world().step());
+		assertEquals(4, (int) plan.world().units().get(
+				find(plan, "half.frag")));
+		assertEquals(3, (int) plan.world().units().get(
+				find(plan, "small.frag")));
+	}
+
+	@Test
+	public void aShaderWithoutAWorldHasNone() {
+		assertNull(prepare(cells("size=64x32"),
+				small("scale=0.5 size=\"cells.frag\"")).plan().world());
+	}
+
+	@Test
+	public void theWindowMayReadTheWorldAndTheWorldTheWindow() {
+		var plan = TestProjects.plan("main.frag", TestProjects.lines(
+						"#version 300 es",
+						"#pragma se input \"cells.frag\"",
+						"uniform sampler2D cells;",
+						"out vec4 color;",
+						"void main() { color = texelFetch(cells, ivec2(0), 0);}"),
+				"cells.frag", cells(
+						"size=64x32 world=128x64 window=\"eye.frag\""),
+				"eye.frag", TestProjects.lines(
+						"#version 300 es",
+						"#pragma se pass size=1x1",
+						"#pragma se input \"cells.frag\"",
+						"uniform sampler2D cells;",
+						"out uvec2 corner;",
+						"void main() { corner = uvec2(texelFetch(cells,",
+						"ivec2(0), 0).xy); }"));
+		assertTrue(plan.world().window() > plan.world().pass());
+		assertEquals(Frame.CURRENT, plan.passes().get(plan.world().window())
+				.inputs().get(0).frame());
+	}
+
+	@Test
+	public void eachMistakeIsSaidAtItsLine() {
+		var none = "size=8x8";
+		assertError("go together", "size=64x32 world=128x64", none);
+		assertError("go together", "size=64x32 window=\"eye.frag\"", none);
+		assertError("levels= cannot", "size=64x32 world=128x64 " +
+				"window=\"eye.frag\" levels=2", none);
+		assertError("Invalid world=big", "size=64x32 world=big " +
+				"window=\"eye.frag\"", none);
+		assertError("world=0x64 must be positive", "size=64x32 world=0x64 " +
+				"window=\"eye.frag\"", none);
+		assertError("world=99999999999x1 is too large", "size=64x32 " +
+				"world=99999999999x1 window=\"eye.frag\"", none);
+		assertError("same on every screen", "world=128x64 " +
+				"window=\"eye.frag\"", none);
+		assertError("same on every screen", "scale=0.5 world=128x64 " +
+				"window=\"eye.frag\"", none);
+		assertError("world=32x64 is smaller", "size=64x32 world=32x64 " +
+				"window=\"eye.frag\"", none);
+		assertError("moves by 8 pixels", "size=64x32 world=130x64 " +
+				"window=\"eye.frag\"", "scale=0.125 size=\"cells.frag\"");
+		assertError("moves by 8 pixels", "size=60x32 world=128x64 " +
+				"window=\"eye.frag\"", "scale=0.125 size=\"cells.frag\"");
+		assertError("of one pixel", "size=64x32 world=128x64 " +
+				"window=\"small.frag\"", none);
+		assertError("of one pixel", "size=64x32 world=128x64 " +
+				"window=\"small.frag\"", "size=1x1");
+		assertError("of one pixel", "size=64x32 world=128x64 " +
+				"window=\"cells.frag\"", none);
+	}
+
+	@Test
+	public void aMistakeOfAnotherPassIsSaidThere() {
+		var world = "size=64x32 world=128x64 window=\"eye.frag\"";
+		assertError("by 100 pixels at once", "small.frag", 2, prepare(
+				cells(world), small("scale=0.01 size=\"cells.frag\"")));
+		assertError("on line 2 already", "small.frag", 2, prepare(
+				cells(world), small(world)));
+		assertError("starts as a shader of its size", "cells.frag", 3,
+				prepare(cells(world, "#pragma se output initial=\"land.frag\""),
+						small("size=8x8"),
+						"land.frag", small("size=64x32")));
+		assertError("starts as a shader of its size", "cells.frag", 3,
+				prepare(cells(world, "#pragma se output initial=\"land.png\""),
+						small("size=8x8"), "land.png", ""));
+	}
+
+	@Test
+	public void aWindowThatIsNoFileIsSaidLikeAnyInput() {
+		assertNull(prepare(cells("size=64x32 world=128x64 " +
+				"window=\"gone.frag\""), small("size=8x8")).plan());
+	}
+}

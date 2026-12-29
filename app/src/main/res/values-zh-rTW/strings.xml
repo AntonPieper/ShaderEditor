@@ -175,6 +175,8 @@
 	<string name="start_random">載入時生成的 0.0 到 1.0 之間的隨機值</string>
 	<string name="screen_in_pixels">整個畫面的像素尺寸，在較小的通道中也一樣</string>
 	<string name="screen_turn">螢幕旋轉了幾個直角：0 到 3</string>
+	<string name="world_origin">視窗左下角在 world= 世界中的位置，以讀取它的通道的像素計</string>
+	<string name="world_moved">該視窗自上一幀以來移動了多少，通常為 0</string>
 	<string name="is_wallpaper">著色器是否作為動態桌布執行：1 或 0</string>
 	<string name="utc_offset">本地時間比 UTC 快的秒數，包含日光節約時間</string>
 	<string name="lock_screen">鎖定畫面顯示時為 1，否則為 0</string>
@@ -1665,6 +1667,8 @@
 	<string name="said_scale_and_size">scale 和 size=WIDTHxHEIGHT 不能同時使用，請寫其中一個；scale= 是螢幕或 size=\"matter.frag\" 所指通道的比例</string>
 	<string name="said_order_needs_levels">order= 說明 levels= 如何繪製，兩者都要寫，例如 levels=7 order=up</string>
 	<string name="said_where_or_levels">where= 繪製一個畫面的若干部分，levels= 繪製多個畫面，請只寫一個</string>
+	<string name="said_world_and_window">world= 與 window= 須一起寫：world= 是整體的尺寸，window= 指定說明顯示哪一部分的通道</string>
+	<string name="said_world_levels">levels= 不能與 world= 同寫，也不能寫在沿用其尺寸且上一幀被讀取的通道中</string>
 	<string name="said_target_gone">#pragma se target 已移除，請寫 %1$s</string>
 	<string name="said_target_gone_output">#pragma se target 已移除，請在輸出上方寫 #pragma se output%1$s</string>
 	<string name="said_target_gone_both">#pragma se target 已移除，請寫 #pragma se pass%1$s，並在輸出上方寫 #pragma se output%2$s</string>
@@ -1693,8 +1697,9 @@
 	<string name="said_scale_digits">scale=%1$s 的小數位超過六位</string>
 	<string name="said_scale_range">scale=%1$s 須大於 0 且不超過 1，其他尺寸請用 size=WIDTHxHEIGHT</string>
 	<string name="said_write_size">size=%1$s 無效，請寫 size=WIDTHxHEIGHT（如 size=256x256），或寫沿用其尺寸的通道 size=\"matter.frag\"</string>
-	<string name="said_size_positive">size=%1$s 的兩個方向都須為正數</string>
-	<string name="said_size_too_large">size=%1$s 過大</string>
+	<string name="said_write_world">world=%1$s 無效，請寫整個世界的尺寸，如 world=16384x16384</string>
+	<string name="said_size_positive">%1$s=%2$s 的兩個方向都須為正數</string>
+	<string name="said_size_too_large">%1$s=%2$s 過大</string>
 	<string name="said_name_first">名稱必須緊接 #pragma se %1$s，位於所有選項之前</string>
 	<string name="said_path_first">路徑必須緊接 #pragma se %1$s，位於所有選項之前</string>
 	<string name="said_unexpected_token">#pragma se %2$s 中出現意外的 \'%1$s\'，選項請寫成 key=value</string>
@@ -1767,6 +1772,14 @@
 	<string name="said_reads_itself_previous">%1$s 依名稱讀取自身：請寫 se input self frame=previous</string>
 	<string name="said_input_twice">%1$s 已在 %2$s:%3$s 是輸入，且讀取方式不同；只寫一次</string>
 	<string name="said_own_tiles">%1$s 不能指定自己的圖塊：請指定一個用 frame=previous 讀取它的小通道</string>
+	<string name="said_world_follows_screen">world= 需要在每個螢幕上都相同的尺寸，如 size=768x1408</string>
+	<string name="said_world_small">world=%1$s 小於本通道的尺寸 %2$s</string>
+	<string name="said_world_twice">%1$s 第 %2$s 行已寫了 world=，一個著色器只有一個世界</string>
+	<string name="said_world_step">要讓本通道按整像素移動，視窗須一次移動 %1$s 像素，而上限為 32：請寫 0.5、0.25 或 0.125 之類的 scale</string>
+	<string name="said_world_whole">視窗每次移動 %1$s 像素，使沿用其尺寸的較小通道按整像素移動：size= 與 world= 須為 %1$s 的倍數</string>
+	<string name="said_window_pass">window= 需要另一個單像素通道，即 size=1x1 且只有一個輸出 out uvec2（左下角）。%1$s 不是</string>
+	<string name="said_world_start">在世界中，輸出須以與其尺寸相同的著色器開始，由它按 origin 繪製新區域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
+	<string name="said_world_full">世界在記憶體中保留 %1$s MB：最早離開的部分會被遺忘</string>
 	<string name="said_tiles_picture">%1$s 是圖片；where= 指向一個通道，其紅色分量說明本通道在哪裡繪製</string>
 	<string name="said_tiles_outputs">where= 需要只有一個輸出的通道，而 %1$s 有 %2$s</string>
 	<string name="said_tiles_vertex">where= 用於覆蓋整個目標的通道，而 %1$s 指定了本通道畫什麼；請移除 where=</string>

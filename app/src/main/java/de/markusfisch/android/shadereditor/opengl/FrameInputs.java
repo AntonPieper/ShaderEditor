@@ -45,6 +45,12 @@ final class FrameInputs {
 	int soundSample;
 	// The mip level of its target a pass draws.
 	int level;
+	// Where the window of a world is, and how far it went since the frame
+	// before, in pixels of the pass.
+	int originX;
+	int originY;
+	int movedX;
+	int movedY;
 	// What fingers did, up to placed; see Readings.
 	Readings places;
 	final Readings.Snapshot placed = new Readings.Snapshot();

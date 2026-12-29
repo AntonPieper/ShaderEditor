@@ -601,6 +601,12 @@ final class Rest {
 		}
 
 		@Override
+		public void setIvec2(int x, int y) {
+			setInt(x);
+			setInt(y);
+		}
+
+		@Override
 		public void setFloat(float value) {
 			setInt(Float.floatToRawIntBits(value));
 		}

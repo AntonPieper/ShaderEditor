@@ -1221,6 +1221,7 @@ class GlDevice {
 			var zeros = new float[9 * size];
 			switch (uniform.type()) {
 				case GLES20.GL_INT, GLES20.GL_BOOL -> uniform1i(location, 0);
+				case GLES20.GL_INT_VEC2 -> uniform2i(location, 0, 0);
 				case GLES20.GL_FLOAT -> uniform1f(location, 0f);
 				case GLES20.GL_FLOAT_VEC2, GLES20.GL_BOOL_VEC2 ->
 						uniform2fv(location, size, zeros);
@@ -1252,6 +1253,12 @@ class GlDevice {
 	void uniform1ui(int location, int value) {
 		if (location > -1) {
 			GLES30.glUniform1ui(location, value);
+		}
+	}
+
+	void uniform2i(int location, int x, int y) {
+		if (location > -1) {
+			GLES20.glUniform2i(location, x, y);
 		}
 	}
 

@@ -182,6 +182,8 @@
 	<string name="start_random">Zufallswert von 0.0 bis 1.0, beim Laden gesetzt</string>
 	<string name="screen_in_pixels">Größe des ganzen Bildes in Pixeln, auch in einem kleineren Pass</string>
 	<string name="screen_turn">Wie der Bildschirm gedreht ist: 0 bis 3 Vierteldrehungen</string>
+	<string name="world_origin">Linke untere Ecke des Fensters in der Welt von world=, in Pixeln des Passes, der sie liest</string>
+	<string name="world_moved">Wie weit dieses Fenster seit dem Bild davor gerückt ist, meist 0</string>
 	<string name="is_wallpaper">Ob der Shader als Live-Hintergrund läuft: 1 oder 0</string>
 	<string name="utc_offset">Sekunden, die die Ortszeit vor UTC liegt, Sommerzeit eingerechnet</string>
 	<string name="lock_screen">1, solange der Sperrbildschirm angezeigt wird, sonst 0</string>
@@ -1721,6 +1723,8 @@
 	<string name="said_scale_and_size">scale und size=WIDTHxHEIGHT gehen nicht zusammen, schreib eines; scale= ist ein Anteil am Bildschirm oder an einem mit size=\"matter.frag\" genannten Pass</string>
 	<string name="said_order_needs_levels">order= sagt, wie levels= gezeichnet werden, schreib beides, zum Beispiel levels=7 order=up</string>
 	<string name="said_where_or_levels">where= zeichnet Teile eines Bildes und levels= mehrere Bilder, schreib nur eines</string>
+	<string name="said_world_and_window">world= und window= gehören zusammen: world= ist die Größe des Ganzen, window= nennt den Pass, der sagt, welcher Teil zu sehen ist</string>
+	<string name="said_world_levels">levels= geht nicht neben world= und auch nicht in einem Pass dieser Größe, dessen voriges Bild gelesen wird</string>
 	<string name="said_target_gone">#pragma se target gibt es nicht mehr, schreib %1$s</string>
 	<string name="said_target_gone_output">#pragma se target gibt es nicht mehr, schreib #pragma se output%1$s über die Ausgabe</string>
 	<string name="said_target_gone_both">#pragma se target gibt es nicht mehr, schreib #pragma se pass%1$s und über die Ausgabe #pragma se output%2$s</string>
@@ -1749,8 +1753,9 @@
 	<string name="said_scale_digits">scale=%1$s hat mehr als sechs Nachkommastellen</string>
 	<string name="said_scale_range">scale=%1$s muss größer als 0 und höchstens 1 sein, für andere Größen nimm size=WIDTHxHEIGHT</string>
 	<string name="said_write_size">Ungültig: size=%1$s; schreib size=WIDTHxHEIGHT, etwa size=256x256, oder den Pass, dessen Größe es übernimmt, size=\"matter.frag\"</string>
-	<string name="said_size_positive">size=%1$s muss in beiden Richtungen positiv sein</string>
-	<string name="said_size_too_large">size=%1$s ist zu groß</string>
+	<string name="said_write_world">Ungültig: world=%1$s; schreib die Größe der ganzen Welt, etwa world=16384x16384</string>
+	<string name="said_size_positive">%1$s=%2$s muss in beiden Richtungen positiv sein</string>
+	<string name="said_size_too_large">%1$s=%2$s ist zu groß</string>
 	<string name="said_name_first">Der Name muss direkt hinter #pragma se %1$s stehen, vor jeder Option</string>
 	<string name="said_path_first">Der Pfad muss direkt hinter #pragma se %1$s stehen, vor jeder Option</string>
 	<string name="said_unexpected_token">Unerwartetes \'%1$s\' in #pragma se %2$s, schreib Optionen als key=value</string>
@@ -1823,6 +1828,14 @@
 	<string name="said_reads_itself_previous">%1$s liest sich selbst über den Namen: schreib se input self frame=previous</string>
 	<string name="said_input_twice">%1$s ist schon in %2$s:%3$s ein Eingang, der es anders liest; schreib ihn einmal</string>
 	<string name="said_own_tiles">%1$s kann seine eigenen Kacheln nicht angeben: nenne einen kleinen Pass, der es mit frame=previous liest</string>
+	<string name="said_world_follows_screen">world= braucht eine Größe, die auf jedem Bildschirm gleich ist, etwa size=768x1408</string>
+	<string name="said_world_small">world=%1$s ist kleiner als dieser Pass mit %2$s</string>
+	<string name="said_world_twice">%1$s sagt schon in Zeile %2$s world=, und ein Shader hat nur eine Welt</string>
+	<string name="said_world_step">Das Fenster würde um %1$s Pixel auf einmal rücken, damit dieser Pass um ganze rückt, und 32 ist das Höchste: schreib einen Maßstab wie 0.5, 0.25 oder 0.125</string>
+	<string name="said_world_whole">Das Fenster rückt um %1$s Pixel, damit die kleineren Pässe seiner Größe um ganze rücken: size= und world= brauchen Vielfache von %1$s</string>
+	<string name="said_window_pass">window= braucht einen anderen Pass mit einem Pixel, size=1x1, und einer Ausgabe, out uvec2: der linken unteren Ecke. %1$s ist keiner</string>
+	<string name="said_world_start">In einer Welt beginnt eine Ausgabe als Shader ihrer Größe, der neues Land nach origin zeichnet, und %1$s ist keiner: der braucht size=\"%2$s\"</string>
+	<string name="said_world_full">Die Welt behält %1$s MB im Speicher: was am längsten verlassen ist, wird vergessen</string>
 	<string name="said_tiles_picture">%1$s ist ein Bild; where= nennt einen Pass, dessen Rot sagt, wo dieser gezeichnet wird</string>
 	<string name="said_tiles_outputs">where= braucht einen Pass mit einer Ausgabe, %1$s hat aber %2$s</string>
 	<string name="said_tiles_vertex">where= gilt für einen Pass, der sein Ziel ganz bedeckt, und %1$s sagt, was dieser zeichnet; entferne where=</string>

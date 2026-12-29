@@ -40,6 +40,11 @@ public class UniformTableTest {
 		final List<float[]> values = new ArrayList<>();
 
 		@Override
+		public void setIvec2(int x, int y) {
+			record("ivec2", new float[]{x, y});
+		}
+
+		@Override
 		public void setInt(int value) {
 			record("int", new float[]{value});
 		}
@@ -235,7 +240,7 @@ public class UniformTableTest {
 
 	@Test
 	public void describesDeclarations() {
-		assertEquals(53, UniformTable.BUILTINS.size());
+		assertEquals(55, UniformTable.BUILTINS.size());
 		assertEquals(R.string.time_delta,
 				UniformTable.get("timeDelta").getDescription());
 		assertEquals(R.string.frame_rate,

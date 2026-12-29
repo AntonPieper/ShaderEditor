@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.GlslType.FLOAT;
 import static de.markusfisch.android.shadereditor.opengl.GlslType.INT;
+import static de.markusfisch.android.shadereditor.opengl.GlslType.IVEC2;
 import static de.markusfisch.android.shadereditor.opengl.GlslType.MAT2;
 import static de.markusfisch.android.shadereditor.opengl.GlslType.MAT3;
 import static de.markusfisch.android.shadereditor.opengl.GlslType.SAMPLER_2D;
@@ -79,6 +80,13 @@ public final class UniformTable {
 			uniform("level", INT, R.string.level_drawn,
 					(in, out) -> out.setInt(in.level))
 					.on(Change.BUILD),
+			// While the window moves, frames come by themselves.
+			uniform("origin", IVEC2, R.string.world_origin,
+					(in, out) -> out.setIvec2(in.originX, in.originY))
+					.on(Change.TOLD),
+			uniform("moved", IVEC2, R.string.world_moved,
+					(in, out) -> out.setIvec2(in.movedX, in.movedY))
+					.on(Change.TOLD),
 			uniform("touch", VEC2, R.string.touch_position_in_pixels,
 					(in, out) -> out.setVec2(in.touchX, in.touchY))
 					.on(Change.TOUCH),
