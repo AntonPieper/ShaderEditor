@@ -188,6 +188,10 @@ public class WorldPlanTest {
 						small("size=8x8"),
 						"land.frag", small("size=64x32")));
 		assertError("starts as a shader of its size", "cells.frag", 3,
+				prepare(cells(world, "#pragma se output initial=\"land.frag\""),
+						small("size=8x8"), "land.frag",
+						small("size=\"cells.frag\" levels=2")));
+		assertError("starts as a shader of its size", "cells.frag", 3,
 				prepare(cells(world, "#pragma se output initial=\"land.png\""),
 						small("size=8x8"), "land.png", ""));
 	}

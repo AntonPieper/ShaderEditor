@@ -1,0 +1,698 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.opengl.GLES20;
+import android.opengl.GLES30;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.junit.Test;
+
+import java.nio.Buffer;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Random;
+
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+
+/**
+ * A window that moves in its world shows, pixel for pixel, what one large
+ * picture of the world would show there, of which only the window goes on.
+ */
+public class WorldTest {
+	private static final int WIDTH = 16;
+	private static final int HEIGHT = 24;
+	private static final int WORLD_WIDTH = 72;
+	private static final int WORLD_HEIGHT = 88;
+	private static final TargetFormats ALL = TargetFormats.of(3,
+			"GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float");
+
+	// The large picture of one pass, last and in the frame before.
+	private static final class Large {
+		private final int width;
+		private final int height;
+		private final Format format;
+		private final int seed;
+		// Of cells.frag, how many of its pixels one of these is.
+		private final int part;
+		private int[] last;
+		private int[] before;
+
+		private Large(int part, @NonNull Format format, int seed) {
+			this.part = part;
+			this.format = format;
+			this.seed = seed;
+			width = WORLD_WIDTH / part;
+			height = WORLD_HEIGHT / part;
+			last = new int[width * height * 4];
+			for (int i = 0; i < last.length; ++i) {
+				last[i] = land(i % (width * 4) / 4, i / (width * 4), i % 4,
+						seed, format);
+			}
+			before = last.clone();
+		}
+	}
+
+	private static int mix(int a, int b, int c, int d) {
+		return Arrays.hashCode(new int[]{a, b, c, d}) * 0x9e3779b1;
+	}
+
+	// The bits of a number that the format holds and that is one.
+	private static int bits(int any, @NonNull Format format) {
+		return format.whole ? any : format.bits == 8 ? any >>> 24
+				: format.bits == 16 ? any >>> 16 & 0xbbff : any & 0xbfffffff;
+	}
+
+	private static int land(int x, int y, int channel, int seed,
+			@NonNull Format format) {
+		// Without initial= it is black.
+		return seed == 0 ? 0 : bits(mix(x, y, channel, seed), format);
+	}
+
+	// Holds the numbers of every texture as the bits its format has, draws
+	// the passes below, and with each the same in the large picture.
+	private static final class Screen extends FakeGlDevice {
+		private final Map<Integer, int[]> pixels = new HashMap<>();
+		private final Map<Integer, GlTexture2D> textures = new HashMap<>();
+		private final Large cells;
+		private final Large small;
+		private final Random random = new Random(5);
+		private FakeEngine engine;
+		private int[] part;
+		// The corner the eye asks for, and where the passes last were.
+		private int wishX;
+		private int wishY;
+		private int x = -1;
+		private int y;
+		private int cornerX;
+		private int cornerY;
+		private int drawn;
+		private int compared;
+		// In how many calls a fence passes at most.
+		private int slow = 1;
+
+		private Screen(@NonNull Large cells, @NonNull Large small) {
+			this.cells = cells;
+			this.small = small;
+		}
+
+		@Override
+		boolean hasPassed(long fence) {
+			return random.nextInt(slow) == 0;
+		}
+
+		@Override
+		public String allocate(@NonNull GlTexture2D texture, int width,
+				int height) {
+			// What was in the memory before.
+			var all = new int[width * height * 4];
+			Arrays.fill(all, 77);
+			pixels.put(texture.getId(), all);
+			textures.put(texture.getId(), texture);
+			return super.allocate(texture, width, height);
+		}
+
+		@Override
+		void beginPart(int x, int y, int width, int height) {
+			part = new int[]{x, y, width, height};
+		}
+
+		@Override
+		void endPart() {
+			part = null;
+		}
+
+		private boolean isIn(int x, int y) {
+			return part == null || x >= part[0] && x < part[0] + part[2] &&
+					y >= part[1] && y < part[1] + part[3];
+		}
+
+		interface Shader {
+			int of(int x, int y, int channel);
+		}
+
+		private void paint(@NonNull GlTexture2D into, @NonNull Shader shader) {
+			var all = pixels.get(into.getId());
+			var now = all.clone();
+			int width = into.getWidth();
+			for (int i = 0; i < all.length; ++i) {
+				if (isIn(i / 4 % width, i / 4 / width)) {
+					now[i] = shader.of(i / 4 % width, i / 4 / width, i % 4);
+				}
+			}
+			pixels.put(into.getId(), now);
+		}
+
+		@Nullable
+		private GlTexture2D target(int location) {
+			var ids = framebuffer == null ? null
+					: attachments.get(framebuffer.getId());
+			return ids == null ? null : textures.get(ids.get(location));
+		}
+
+		@Override
+		void clear(int mask) {
+			var into = target(0);
+			if (into != null) {
+				paint(into, (x, y, c) -> 0);
+			}
+		}
+
+		@Override
+		void clearWhole(int location) {
+			clear(0);
+		}
+
+		@Override
+		void copyPart(@NonNull GlTexture2D from, int x, int y,
+				@NonNull GlTexture2D into, int intoX, int intoY,
+				int width, int height) {
+			assertNull("a blit is cut too", part);
+			assertFalse("onto itself", from == into);
+			var source = pixels.get(from.getId());
+			beginPart(intoX, intoY, width, height);
+			paint(into, (u, v, c) -> source[((v - intoY + y) *
+					from.getWidth() + u - intoX + x) * 4 + c]);
+			endPart();
+		}
+
+		@Override
+		void stretchWhole(@NonNull GlTexture2D from,
+				@NonNull GlFramebuffer framebuffer) {
+			bindFramebuffer(framebuffer);
+			copy(from);
+		}
+
+		private void copy(@NonNull GlTexture2D from) {
+			var into = Objects.requireNonNull(target(0));
+			assertEquals(from.getWidth(), into.getWidth());
+			assertEquals(from.getHeight(), into.getHeight());
+			var source = pixels.get(from.getId());
+			paint(into, (x, y, c) -> source[(y * from.getWidth() + x) * 4 + c]);
+		}
+
+		@Nullable
+		@Override
+		String readTexels(int width, int y, int rows, int layout, int type,
+				@NonNull Buffer buffer) {
+			var from = Objects.requireNonNull(target(0));
+			var source = pixels.get(from.getId());
+			boolean half = types.get(from.getId()) == GLES30.GL_HALF_FLOAT;
+			var out = (ByteBuffer) buffer;
+			for (int i = 0; i < width * rows * 4; ++i) {
+				int value = source[(y * from.getWidth() + i / 4 / width *
+						from.getWidth() + i / 4 % width) * 4 + i % 4];
+				if (type == GLES20.GL_UNSIGNED_BYTE) {
+					out.put(i, (byte) value);
+				} else {
+					out.putInt(i * 4, half ? Float.floatToRawIntBits(
+							fromHalf((short) value)) : value);
+				}
+			}
+			return null;
+		}
+
+		@Nullable
+		@Override
+		String writeTexels(@NonNull GlTexture2D texture, int level, int y,
+				int width, int rows, int layout, int type,
+				@NonNull Buffer data) {
+			var in = (ByteBuffer) data;
+			int channels = layout == GLES20.GL_RGBA ||
+					layout == GLES30.GL_RGBA_INTEGER ? 4
+					: layout == GLES30.GL_RED ||
+					layout == GLES30.GL_RED_INTEGER ? 1 : 2;
+			int size = type == GLES20.GL_UNSIGNED_BYTE ? 1
+					: type == GLES30.GL_HALF_FLOAT ? 2 : 4;
+			beginPart(0, y, width, rows);
+			paint(texture, (u, v, c) -> {
+				int at = (((v - y) * width + u) * channels + c) * size;
+				return c >= channels ? 0 : size == 1 ? in.get(at) & 0xff
+						: size == 2 ? in.getShort(at) & 0xffff : in.getInt(at);
+			});
+			endPart();
+			return null;
+		}
+
+		private int[] read(@NonNull Draw draw, @NonNull String sampler) {
+			return pixels.get(draw.units().get(programs.get(draw.program())
+					.getTextureUnit(sampler)));
+		}
+
+		@Override
+		void draw(@NonNull FullScreenQuad quad) {
+			super.draw(quad);
+			var draw = draws.get(draws.size() - 1);
+			draws.clear();
+			String file = "";
+			for (var pass : engine.runtime.passes()) {
+				file = pass.program.getId() == draw.program()
+						? pass.pass.target().file().toString() : file;
+			}
+			var into = target(0);
+			int frame = drawn;
+			switch (file) {
+				case "eye.frag" -> paint(Objects.requireNonNull(into),
+						(x, y, c) -> c == 0 ? wishX : c == 1 ? wishY : 0);
+				case "land.frag" -> land(into, draw, cells);
+				case "sown.frag" -> land(into, draw, small);
+				case "cells.frag" -> {
+					step(draw, cells);
+					var before = read(draw, "before");
+					paint(into, (x, y, c) -> cell(before, WIDTH, WIDTH, x, y,
+							c, frame));
+					goOn(cells, i -> cell(cells.last, cells.width, WIDTH,
+							i[0], i[1], i[2], frame));
+					++drawn;
+				}
+				case "small.frag" -> {
+					step(draw, small);
+					int part = small.part;
+					var before = read(draw, "before");
+					var now = read(draw, "cells");
+					paint(into, (x, y, c) -> bits(mix(before[(y * WIDTH /
+							part + x) * 4 + c], now[(y * part * WIDTH + x *
+							part) * 4], c, 3), small.format));
+					goOn(small, i -> bits(mix(small.last[at(small, i)],
+							cells.last[at(cells, new int[]{i[0] * part,
+									i[1] * part, 0})], i[2], 3),
+							small.format));
+				}
+				case "main.frag" -> {
+					step(draw, cells);
+					var origin = draw.uniforms().get("origin");
+					var moved = draw.uniforms().get("moved");
+					if (x >= 0) {
+						assertEquals(origin[0] - x, moved[0], 0);
+						assertEquals(origin[1] - y, moved[1], 0);
+					}
+					x = (int) origin[0];
+					y = (int) origin[1];
+					compare("cells", cells, cells.last, read(draw, "cells"));
+					compare("cells before", cells, cells.before,
+							read(draw, "cells2"));
+					compare("small", small, small.last, read(draw, "small"));
+					compare("small before", small, small.before,
+							read(draw, "small2"));
+					++compared;
+				}
+				default -> {
+					if (into != null && !compares(draw)) {
+						copy(textures.get(draw.units().get(
+								engine.stretchUnit(draw))));
+					}
+				}
+			}
+		}
+
+		// New land, by its place in the world alone.
+		private void land(@NonNull GlTexture2D into, @NonNull Draw draw,
+				@NonNull Large of) {
+			var origin = draw.uniforms().get("origin");
+			paint(into, (x, y, c) -> WorldTest.land(x + (int) origin[0],
+					y + (int) origin[1], c, of.seed, of.format));
+		}
+
+		private void step(@NonNull Draw draw, @NonNull Large of) {
+			var origin = draw.uniforms().get("origin");
+			move((int) origin[0] * of.part, (int) origin[1] * of.part);
+		}
+
+		// What leaves the window is as it started once it comes back; what
+		// comes has no frame before.
+		private void move(int x, int y) {
+			if (x == cornerX && y == cornerY) {
+				return;
+			}
+			for (var of : new Large[]{cells, small}) {
+				for (int i = 0; i < of.last.length; ++i) {
+					int u = i / 4 % of.width * of.part;
+					int v = i / 4 / of.width * of.part;
+					boolean was = u >= cornerX && u < cornerX + WIDTH &&
+							v >= cornerY && v < cornerY + HEIGHT;
+					boolean is = u >= x && u < x + WIDTH && v >= y &&
+							v < y + HEIGHT;
+					if (!was || !is) {
+						of.last[i] = WorldTest.land(u / of.part, v / of.part,
+								i % 4, of.seed, of.format);
+						of.before[i] = of.last[i];
+					}
+				}
+			}
+			cornerX = x;
+			cornerY = y;
+		}
+
+		interface Cell {
+			int of(int[] at);
+		}
+
+		private void goOn(@NonNull Large of, @NonNull Cell cell) {
+			var next = of.last.clone();
+			for (int y = 0; y < HEIGHT / of.part; ++y) {
+				for (int x = 0; x < WIDTH / of.part; ++x) {
+					for (int c = 0; c < 4; ++c) {
+						var at = new int[]{x + cornerX / of.part,
+								y + cornerY / of.part, c};
+						next[at(of, at)] = cell.of(at);
+					}
+				}
+			}
+			of.before = of.last;
+			of.last = next;
+		}
+
+		private static int at(@NonNull Large of, @NonNull int[] at) {
+			return (at[1] * of.width + at[0]) * 4 + at[2];
+		}
+
+		// Goes on by itself and its left neighbour, none at the edge of the
+		// window.
+		private int cell(@NonNull int[] from, int stride, int width, int x,
+				int y, int c, int frame) {
+			boolean edge = (x - (stride > width ? cornerX : 0)) == 0;
+			int at = (y * stride + x) * 4 + c;
+			return bits(mix(from[at], edge ? 0 : from[at - 4], frame, c),
+					cells.format);
+		}
+
+		private void compare(@NonNull String what, @NonNull Large of,
+				@NonNull int[] large, @NonNull int[] window) {
+			int width = WIDTH / of.part;
+			for (int i = 0; i < window.length; ++i) {
+				if (i % 4 < of.format.channels) {
+					int u = i / 4 % width;
+					int v = i / 4 / width;
+					assertEquals(what + " at " + u + "," + v + " of " +
+							cornerX + "," + cornerY + " after " + drawn,
+							large[at(of, new int[]{u + cornerX / of.part,
+									v + cornerY / of.part, i % 4})], window[i]);
+				}
+			}
+		}
+	}
+
+	private static String type(@NonNull Format format) {
+		return format.whole ? new String[]{"uint", "uvec2", "", "uvec4"}[
+				format.channels - 1]
+				: new String[]{"float", "vec2", "", "vec4"}[
+				format.channels - 1];
+	}
+
+	private static String pass(@NonNull String options,
+			@NonNull Format format, @NonNull String output,
+			@NonNull String... body) {
+		var said = (format.whole ? "" : " format=" +
+				format.name().toLowerCase(java.util.Locale.ROOT)) + output;
+		return TestProjects.lines("#version 300 es",
+				"#pragma se pass " + options,
+				said.isEmpty() ? "" : "#pragma se output" + said,
+				"out highp " + type(format) + " color;",
+				"uniform highp ivec2 origin;",
+				TestProjects.lines(body),
+				"void main() { color = " + type(format) + "(0); }");
+	}
+
+	private static String input(@NonNull String source, @NonNull String name,
+			@NonNull Format format) {
+		return "#pragma se input " + source + "\nuniform highp " +
+				(format.whole ? "u" : "") + "sampler2D " + name + ";";
+	}
+
+	private final Random random = new Random(3);
+
+	@NonNull
+	private static FakeEngine engine(@NonNull Screen device,
+			@NonNull String cells, @NonNull String small) {
+		var before = device.engine;
+		var engine = link(device, cells, small);
+		if (before == null) {
+			engine.resize(WIDTH, HEIGHT);
+			return engine;
+		}
+		// An edit: it draws into the targets of the build before.
+		engine.frame.scale(before.frame, WIDTH, HEIGHT);
+		engine.runtime.createTargets(WIDTH, HEIGHT, before.runtime,
+				engine.diagnostics);
+		before.runtime.release();
+		return engine;
+	}
+
+	@NonNull
+	private static FakeEngine link(@NonNull Screen device,
+			@NonNull String cells, @NonNull String small) {
+		int part = device.small.part;
+		var one = device.cells.format;
+		var two = device.small.format;
+		String share = "size=\"cells.frag\" scale=" + 1.0 / part;
+		var engine = new FakeEngine(device, TestProjects.prepare(
+				"eye.frag", TestProjects.lines("#version 300 es",
+						"#pragma se pass size=1x1", "uniform float time;",
+						"out uvec2 corner;",
+						"void main() { corner = uvec2(time); }"),
+				"land.frag", pass("size=\"cells.frag\"", one, ""),
+				"sown.frag", pass(share, two, ""),
+				"cells.frag", pass("size=" + WIDTH + "x" + HEIGHT + " world=" +
+								WORLD_WIDTH + "x" + WORLD_HEIGHT +
+								" window=\"eye.frag\"" + cells, one,
+						" initial=\"land.frag\"",
+						input("self frame=previous", "before", one)),
+				"small.frag", pass(share + small, two,
+						device.small.seed == 0 ? "" : " initial=\"sown.frag\"",
+						input("self frame=previous", "before", two),
+						input("\"cells.frag\"", "cells", one)),
+				"main.frag", TestProjects.lines("#version 300 es",
+						"uniform ivec2 origin;", "uniform ivec2 moved;",
+						input("\"cells.frag\"", "cells", one),
+						input("\"cells.frag\" frame=previous", "cells2", one),
+						input("\"small.frag\"", "small", two),
+						input("\"small.frag\" frame=previous", "small2", two),
+						"out vec4 color;", "void main() { color = vec4(0); }")),
+				ALL);
+		assertEquals(engine.diagnostics.toString(), 0,
+				engine.diagnostics.size());
+		device.engine = engine;
+		return engine;
+	}
+
+	@NonNull
+	private Screen screen(int part, @NonNull Format cells,
+			@NonNull Format small) {
+		return new Screen(new Large(1, cells, 1), new Large(part, small, 2));
+	}
+
+	private static void draw(@NonNull Screen device, int frames) {
+		int compared = device.compared;
+		for (int i = 0; i < frames; ++i) {
+			device.engine.frame.timeDelta = 1 / 64f;
+			device.engine.draw(device.engine.frame.frame / 64f);
+			assertEquals(device.engine.diagnostics.toString(), 0,
+					device.engine.diagnostics.size());
+		}
+		assertEquals(compared + frames, device.compared);
+	}
+
+	private static void assertAt(@NonNull Screen device, int x, int y) {
+		assertEquals(x + "," + y, device.x + "," + device.y);
+	}
+
+	// Goes to x and y, which are whole steps.
+	private static void go(@NonNull Screen device, int x, int y) {
+		device.wishX = x;
+		device.wishY = y;
+		draw(device, 3);
+		assertAt(device, x, y);
+	}
+
+	@Test
+	public void movesInEveryDirectionAtEveryScale() {
+		for (int part = 1; part <= 8; part *= 2) {
+			var device = screen(part, Format.RGBA8, Format.R32F);
+			device.wishX = 24;
+			device.wishY = 32;
+			engine(device, "", "");
+			draw(device, 1);
+			assertAt(device, 24, 32);
+			for (int i = 0; i < 18; ++i) {
+				int way = i % 9;
+				// Both parities of the pair.
+				draw(device, i / 9);
+				go(device, device.x + (way % 3 - 1) * 8,
+						device.y + (way / 3 - 1) * 8);
+				go(device, 24, 32);
+			}
+		}
+	}
+
+	@Test
+	public void movesInEveryFormat() {
+		for (var format : Format.values()) {
+			var device = screen(2, format,
+					Format.values()[11 - format.ordinal()]);
+			engine(device, "", "");
+			go(device, 8, 8);
+			go(device, 6, 14);
+			go(device, 0, 0);
+		}
+	}
+
+	@Test
+	public void jumpsFartherThanTheWindowAndStopsAtTheCorners() {
+		var device = screen(4, Format.RG16F, Format.RGBA32UI);
+		engine(device, "", "");
+		int right = WORLD_WIDTH - WIDTH;
+		int top = WORLD_HEIGHT - HEIGHT;
+		go(device, right, top);
+		go(device, 0, top);
+		go(device, right, 0);
+		go(device, 0, 0);
+		device.wishX = WORLD_WIDTH * 9;
+		device.wishY = Integer.MAX_VALUE;
+		draw(device, 3);
+		assertAt(device, right, top);
+		// uvec2 of a place below 0.
+		device.wishX = -1;
+		device.wishY = Integer.MIN_VALUE;
+		draw(device, 3);
+		assertAt(device, 0, 0);
+		// Down to a whole step.
+		device.wishX = 11;
+		device.wishY = 7;
+		draw(device, 3);
+		assertAt(device, 8, 4);
+	}
+
+	@Test
+	public void movesInAnyFrameHoweverLateTheGpuIs() {
+		for (var held : new String[][]{{"", ""}, {"", " fps=16"},
+				{" fps=20", ""}, {" fps=16", " fps=20"}}) {
+			var device = screen(2, Format.RG8, Format.R16F);
+			device.slow = 3;
+			engine(device, held[0], held[1]);
+			for (int i = 0; i < 120; ++i) {
+				if (random.nextInt(3) == 0) {
+					device.wishX = random.nextInt(WORLD_WIDTH);
+					device.wishY = random.nextInt(WORLD_HEIGHT);
+				} else {
+					device.wishX += random.nextInt(9) - 4;
+					device.wishY += random.nextInt(9) - 4;
+				}
+				draw(device, 1);
+			}
+			assertTrue(device.live.size() < 60);
+		}
+	}
+
+	@Test
+	public void goesOnAtItsPlaceAfterALostContext() {
+		var device = screen(2, Format.RGBA16F, Format.R8);
+		device.slow = 3;
+		engine(device, "", " fps=20");
+		for (int i = 0; i < 40; ++i) {
+			device.wishX = random.nextInt(WORLD_WIDTH - WIDTH);
+			device.wishY = random.nextInt(WORLD_HEIGHT - HEIGHT);
+			draw(device, 1 + random.nextInt(4));
+			var was = device.engine;
+			var state = new ShaderState(this, new PlanShader(
+					TestProjects.prepare("main.frag", "void main() {}"), 1f, "",
+					java.util.List.of(), null),
+					Objects.requireNonNull(was.runtime.capturePasts(false)),
+					was.runtime.copyClocks(), new EngineInputs.Clock(
+					was.frame.time, was.frame.frame, was.frame.frame, 0, 1, 0,
+					0, 0), 0);
+			state.window = was.runtime.keepWindow();
+			was.runtime.discard();
+			device.wishX = random.nextInt(WORLD_WIDTH - WIDTH);
+			device.engine = null;
+			engine(device, "", " fps=20");
+			device.engine.frame.frame = was.frame.frame;
+			assertTrue(device.engine.runtime.resume(device.engine.pipeline,
+					device.engine.builtins(), device.engine.frame, state,
+					false));
+		}
+	}
+
+	@Test
+	public void goesOnAtItsPlaceAfterAnEdit() {
+		var device = new Screen(new Large(1, Format.RG32UI, 1),
+				new Large(4, Format.RG32F, 0));
+		device.slow = 3;
+		engine(device, "", " fps=20");
+		for (int i = 0; i < 40; ++i) {
+			device.wishX = random.nextInt(WORLD_WIDTH - WIDTH);
+			device.wishY = random.nextInt(WORLD_HEIGHT - HEIGHT);
+			draw(device, 1 + random.nextInt(4));
+			engine(device, "", " fps=20");
+		}
+	}
+
+	@Test
+	public void restsOnlyOnceItIsWhereItIsToBe() {
+		var device = screen(1, Format.RGBA8, Format.RGBA8);
+		engine(device, "", "");
+		draw(device, 2);
+		device.slow = 1 << 30;
+		device.wishX = 8;
+		draw(device, 1);
+		assertTrue("on its way", device.engine.runtime.holds());
+		device.slow = 1;
+		draw(device, 1);
+		assertAt(device, 8, 0);
+		assertTrue("moved is to be 0 again", device.engine.runtime.holds());
+	}
+
+	// What a pass with where= or fps= drew it must draw anew once the window
+	// went on: in the world, as nothing of it is moved, and with where= also
+	// outside, as what it shows went on.
+	@Test
+	public void aMoveDrawsAllOfAPassWithoutAPast() {
+		var cells = pass("size=16x16 world=64x64 window=\"eye.frag\"",
+				Format.RGBA8, "", input("self frame=previous", "before",
+						Format.RGBA8));
+		var busy = pass("size=\"cells.frag\" scale=0.25", Format.RGBA8, "",
+				input("\"cells.frag\"", "cells", Format.RGBA8));
+		var device = new FakeGlDevice();
+		var engine = new FakeEngine(device, TestProjects.prepare(
+				"eye.frag", TestProjects.lines("#version 300 es",
+						"#pragma se pass size=1x1", "uniform float time;",
+						"out uvec2 corner;",
+						"void main() { corner = uvec2(time); }"),
+				"cells.frag", cells, "busy.frag", busy,
+				"inside.frag", pass("size=\"cells.frag\" where=\"busy.frag\"",
+						Format.RGBA8, "", input("\"cells.frag\"", "cells",
+								Format.RGBA8)),
+				"held.frag", pass("size=\"cells.frag\" fps=1",
+						Format.RGBA8, "", input("\"cells.frag\"", "cells",
+								Format.RGBA8)),
+				"main.frag", TestProjects.lines("#version 300 es",
+						"#pragma se pass where=\"busy.frag\"",
+						input("\"inside.frag\"", "inside", Format.RGBA8),
+						input("\"held.frag\"", "held", Format.RGBA8),
+						"out vec4 color;", "void main() { color = vec4(0); }")),
+				ALL);
+		engine.resize(16, 16);
+		for (int i = 0; i < 4; ++i) {
+			device.draws.clear();
+			engine.draw(i);
+			var drawn = engine.draws("eye.frag");
+			device.texels.put(drawn.get(drawn.size() - 1).target(),
+					new float[]{Float.intBitsToFloat(8), 0, 0, 0});
+			// It is told in frame 1, and frame 2 is there.
+			for (var file : new String[]{"inside.frag", "main.frag"}) {
+				assertEquals(file + i, i == 0 || i == 2 ? 0f : 1f,
+						engine.draws(file).get(0).uniforms().get(
+								Tiles.AREA)[2], 0);
+			}
+			assertEquals("held" + i, i == 0 || i == 2 ? 1 : 0,
+					engine.draws("held.frag").size());
+		}
+	}
+}

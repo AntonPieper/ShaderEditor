@@ -105,6 +105,12 @@ final class Tiles {
 	// tiles of its mask over it.
 	void goOn(int previous) {
 		allNext = false;
+		moved(previous);
+	}
+
+	// The picture drawn last is now in previous, at another place of the
+	// target, and the others hold none.
+	void moved(int previous) {
 		Arrays.fill(lacks, Mask.LOST);
 		lacks[previous] = null;
 		last = previous;
@@ -120,9 +126,7 @@ final class Tiles {
 	// it, which previous holds.
 	void again(int previous) {
 		allNext |= all;
-		Arrays.fill(lacks, Mask.LOST);
-		lacks[previous] = null;
-		last = previous;
+		moved(previous);
 	}
 
 	boolean all() {

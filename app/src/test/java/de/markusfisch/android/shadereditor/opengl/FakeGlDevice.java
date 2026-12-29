@@ -483,6 +483,22 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
+	void copyPart(@NonNull GlTexture2D from, int x, int y,
+			@NonNull GlTexture2D into, int intoX, int intoY,
+			int width, int height) {
+		calls.add("copyPart " + from.getId() + " " + into.getId());
+	}
+
+	@Override
+	void beginPart(int x, int y, int width, int height) {
+		calls.add("beginPart");
+	}
+
+	@Override
+	void endPart() {
+	}
+
+	@Override
 	void blitScreen(@NonNull GlFramebuffer framebuffer, int x, int y,
 			int width, int height) {
 		calls.add("blitScreen");
@@ -1129,6 +1145,7 @@ class FakeGlDevice extends GlDevice {
 		return switch (type) {
 			case "int" -> GLES20.GL_INT;
 			case "uint" -> GLES30.GL_UNSIGNED_INT;
+			case "ivec2" -> GLES20.GL_INT_VEC2;
 			case "vec2" -> GLES20.GL_FLOAT_VEC2;
 			case "vec3" -> GLES20.GL_FLOAT_VEC3;
 			case "vec4" -> GLES20.GL_FLOAT_VEC4;

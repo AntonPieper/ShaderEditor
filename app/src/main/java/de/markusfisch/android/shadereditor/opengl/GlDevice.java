@@ -6,6 +6,7 @@ import android.opengl.GLES20;
 import android.opengl.GLES30;
 import android.os.Build;
 
+import androidx.annotation.ChecksSdkIntAtLeast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
@@ -213,6 +214,36 @@ class GlDevice {
 		}
 		bindFramebuffer(framebuffer);
 		deleteFramebuffer(source);
+	}
+
+	// GLES3. Copies a part of from, as it is, into another texture of its
+	// format.
+	void copyPart(@NonNull GlTexture2D from, int x, int y,
+			@NonNull GlTexture2D into, int intoX, int intoY,
+			int width, int height) {
+		var target = createFramebuffer();
+		var source = createFramebuffer();
+		if (attachColor(target, into) == null &&
+				attachColor(source, from) == null) {
+			GLES20.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER,
+					target.getId());
+			GLES30.glBlitFramebuffer(x, y, x + width, y + height,
+					intoX, intoY, intoX + width, intoY + height,
+					GLES20.GL_COLOR_BUFFER_BIT, GLES20.GL_NEAREST);
+		}
+		bindFramebuffer(null);
+		deleteFramebuffer(source);
+		deleteFramebuffer(target);
+	}
+
+	// Until endPart() only this part of any target is cleared and drawn.
+	void beginPart(int x, int y, int width, int height) {
+		GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
+		GLES20.glScissor(x, y, width, height);
+	}
+
+	void endPart() {
+		GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
 	}
 
 	// GLES3. Stretches a part of the screen over framebuffer, which is then
@@ -725,6 +756,7 @@ class GlDevice {
 	}
 
 	// Whether copyTexels() is there: Android 6 lacks the call.
+	@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.N)
 	boolean copiesTexels() {
 		return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N;
 	}

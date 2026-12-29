@@ -624,7 +624,7 @@ final class PassGraph {
 			}
 			for (Start start : node.starts) {
 				long[] other = start.pass != null ? share(start.pass) : null;
-				if (!Arrays.equals(other, share)) {
+				if (!Arrays.equals(other, share) || start.pass.levels() > 1) {
 					error(start.said.file(), start.said.line(), Said.of(
 							Said.Kind.WORLD_START, start.said.initial()
 									.toString(), node.file.toString()));

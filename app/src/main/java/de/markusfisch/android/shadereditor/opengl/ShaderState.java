@@ -65,6 +65,9 @@ public final class ShaderState {
 	final Map<ProjectPath, PassClock> clocks;
 	@Nullable
 	private volatile List<Past> pasts;
+	// Where in its world the pasts are, null without one.
+	@Nullable
+	WorldWindow.Kept window;
 
 	// Of one taken of a shader that keeps: its Keep and which state of it
 	// this was drawn in (Keep.turn()).

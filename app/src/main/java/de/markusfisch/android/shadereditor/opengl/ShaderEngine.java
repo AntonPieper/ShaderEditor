@@ -673,6 +673,7 @@ public final class ShaderEngine {
 		var state = new ShaderState(offer.world(),
 				offer.shader().unheard(), pasts, build.copyClocks(),
 				inputs.keep(), sound.position());
+		state.window = build.keepWindow();
 		state.ofCamera = ofCamera();
 		state.drawnIn(build.keep(), build.stateTurn());
 		return state;

@@ -214,7 +214,9 @@ final class PassSchedule {
 			// A pass drawn on reset must not draw over what it starts as
 			// while another reads that.
 			boolean startsApart = drawnOnReset[i] && readOnReset[i];
-			history[i] = read[i] || startsApart;
+			boolean moves = plan.world() != null &&
+					plan.world().units().get(i) > 0;
+			history[i] = read[i] || startsApart || moves && initialized[i];
 			past[i] |= startsApart;
 			// Runs that read one another take turns in two textures, and
 			// the frame before is not lost to them. Nor is the turn before,
@@ -231,6 +233,12 @@ final class PassSchedule {
 					(alternates[i] && (later[i] || turns[i] && itself[i] &&
 							before[i] && passes.get(i).target()
 							.levels() > 1) ? 1 : 0);
+			// One that fps= holds shows two pictures meanwhile, and both
+			// move into another texture (PassTarget.move).
+			if (moves && history[i] && textures[i] == 2 && i != plan.output() &&
+					passes.get(i).target().fps() > 0) {
+				textures[i] = 3;
+			}
 		}
 		locations[plan.output()] |= 1;
 		if (plan.world() != null) {
