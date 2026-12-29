@@ -283,8 +283,9 @@ public final class ShaderEngine {
 	private static final Set<Change> NOTHING_DRAWS = Set.of(Change.ALWAYS);
 	private static final float DEFAULT_FTIME_MAX = 3f;
 	// What a wallpaper that stands to save power may take to come to rest
-	// after something changed it, before it counts as one that moves.
-	static final int SETTLE_FRAMES = 600;
+	// after something changed it, before it counts as one that moves: of
+	// time, as screens draw 30 to 120 frames a second.
+	static final long SETTLE_NS = 30000000000L;
 	private static final long PICTURE_INTERVAL_NS = 250000000L;
 	private static final long FACT_INTERVAL_NS = 1000000000L;
 
@@ -325,10 +326,10 @@ public final class ShaderEngine {
 	private volatile Set<Change> reads = NOTHING_DRAWS;
 	// Whether the pictures that go on from the one before stand (Rest).
 	private volatile boolean still = true;
-	// GL thread, for a host that draws only when asked (stands): the frames
-	// drawn since something changed that the picture did not come to rest
-	// in, and whether it was found to move by itself.
-	private volatile int unsettled;
+	// GL thread, for a host that draws only when asked (stands): the time of
+	// the first frame since something changed after which the picture did
+	// not rest, 0 for none, and whether it was found to move by itself.
+	private volatile long unsettled;
 	private volatile boolean moves;
 	// What the host was told last.
 	private boolean toldRests;
@@ -1291,7 +1292,7 @@ public final class ShaderEngine {
 				lookView);
 		// The touch of this very frame, or one posted since, may have
 		// come before the host was told that it rests: one more frame.
-		boolean cameToRest = settle(build);
+		boolean cameToRest = settle(build, now);
 		// What is kept is looked at once more: no frame comes for it.
 		stirred |= cameToRest;
 		rests = rests();
@@ -1657,6 +1658,8 @@ public final class ShaderEngine {
 		sound.rest(stands, paused);
 		sound.setHidden(false);
 		settled = 0;
+		// Nor is the time away one in which it moved.
+		unsettled = 0;
 		var last = reported;
 		var build = shaders.current();
 		boolean tuned = tunedHidden;
@@ -1760,13 +1763,16 @@ public final class ShaderEngine {
 	}
 
 	// GL thread, after a frame of build. True when it came to rest.
-	private boolean settle(@NonNull PlanRuntime build) {
+	private boolean settle(@NonNull PlanRuntime build, long time) {
 		boolean was = still;
 		boolean now = build.isStill();
-		if (!stands || now) {
+		long since = unsettled;
+		if (!stands || now || paused) {
 			unsettled = 0;
 			moves &= stands;
-		} else if (!paused && ++unsettled > SETTLE_FRAMES) {
+		} else if (since == 0) {
+			unsettled = time;
+		} else if (time - since > SETTLE_NS) {
 			moves = true;
 		}
 		still = now;

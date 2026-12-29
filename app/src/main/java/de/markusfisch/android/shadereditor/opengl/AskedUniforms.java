@@ -266,9 +266,9 @@ final class AskedUniforms {
 			}
 			readings.read(told, upTo, size, a, b, sx, sy,
 					in.begins || in.frame == 0, !looks);
+			in.listed |= told.count > 0;
 			if (!looks) {
 				given = reader.count;
-				in.listed |= given > 0;
 			}
 			if (in.begins) {
 				reader.forget();

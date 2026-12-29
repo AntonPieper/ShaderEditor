@@ -148,8 +148,13 @@ public class EngineRestTest {
 	}
 
 	private void finger(int action, int what, float x) {
+		finger(action, what, x, 1f);
+	}
+
+	private void finger(int action, int what, float x, float pressure) {
 		var values = new float[Touch.AXES.size()];
 		values[0] = x;
+		values[Touch.AXES.indexOf("pressure")] = pressure;
 		engine.pointer(new Touch(action, new float[]{x, 1f, 1f}, 1, null,
 				List.of(new Touch.Place(0, what, now, values))));
 	}
@@ -173,6 +178,68 @@ public class EngineRestTest {
 		assertEquals(0, device.draws.get(device.draws.size() - 1).uniforms()
 				.get("rowsCount")[0], 0f);
 		assertEquals(List.of(Change.NEVER), due);
+	}
+
+	// Moves in which only what the file does not ask for is another, as far
+	// apart as the frames: their rows are the same, and still new.
+	@Test
+	public void rowsLikeThoseOfTheFrameBeforeAreNewOnes() {
+		engine.setPlan(prepare("main.frag", lines("#version 300 es",
+				"#pragma se input \"list.frag\"", "uniform highp sampler2D list;",
+				"out highp vec4 color;", "void main() {}"),
+				"list.frag", lines("#version 300 es",
+				"#pragma se input self frame=previous",
+				"uniform highp sampler2D own;",
+				"#pragma se input rawTouches axes=x,y",
+				"uniform highp vec4 rows[4];", "uniform highp int rowsCount;",
+				"out highp vec4 color;", "void main() {}")), 1f,
+				"main.frag", null);
+		frame();
+		finger(Touch.DOWN, Touch.COMES, 2f);
+		frame();
+		for (int i = 1; i < 20; ++i) {
+			finger(2, Touch.THERE, 2f, i / 20f);
+			int from = device.draws.size();
+			frame();
+			assertTrue("move " + i, device.draws.subList(from,
+					device.draws.size()).stream().anyMatch(d -> d.uniforms()
+					.containsKey("rowsCount")));
+			assertEquals(1f, rowsDrawnLast(), 0f);
+		}
+		untilItRests();
+		assertEquals(0f, rowsDrawnLast(), 0f);
+	}
+
+	private float rowsDrawnLast() {
+		return device.draws.stream().filter(d -> d.uniforms()
+						.containsKey("rowsCount"))
+				.reduce((a, b) -> b).orElseThrow().uniforms()
+				.get("rowsCount")[0];
+	}
+
+	// It is told late that a touch began, and then that none did.
+	@Test
+	public void aSeldomDrawnFileIsDrawnOnceMoreAfterALateTouch() {
+		engine.setPlan(prepare("main.frag", lines("#version 300 es",
+				"#pragma se input \"slow.frag\"",
+				"uniform highp sampler2D slow;",
+				"out highp vec4 color;", "void main() {}"),
+				"slow.frag", lines("#version 300 es", "#pragma se pass fps=5",
+				"uniform highp vec4 mouse;",
+				"out highp vec4 color;", "void main() { color = mouse; }")),
+				1f, "main.frag", null);
+		frame();
+		frame();
+		frame();
+		touch();
+		int drawn = 0;
+		do {
+			int from = device.draws.size();
+			frame();
+			drawn += device.draws.subList(from, device.draws.size()).stream()
+					.anyMatch(d -> d.uniforms().containsKey("mouse")) ? 1 : 0;
+		} while (due.get(0) != Change.NEVER);
+		assertEquals("with it and without it", 2, drawn);
 	}
 
 	@Test
@@ -235,6 +302,31 @@ public class EngineRestTest {
 		assertFalse(due.isEmpty());
 	}
 
+	// However often the screen is drawn.
+	@Test
+	public void onALowBatteryALongFadeEndsAndAnswersATouch() {
+		for (int fps : new int[]{30, 60, 120}) {
+			device.samples = 1;
+			engine.setStands(true);
+			engine.setPlan(prepare("main.frag", PAST + "\n// " + fps), 1f,
+					"main.frag", null);
+			for (int i = 0; i < 20 * fps; ++i) {
+				now += 1000000000L / fps;
+				due.clear();
+				engine.drawFrame();
+				assertEquals(fps + " a second, frame " + i, List.of(now), due);
+			}
+			device.samples = 0;
+			for (int i = 0; i < 100 && due.get(0) != Change.NEVER; ++i) {
+				frame();
+			}
+			assertEquals(List.of(Change.NEVER), due);
+			due.clear();
+			touch();
+			assertEquals(1, due.size());
+		}
+	}
+
 	@Test
 	public void onALowBatteryWhatMovesByItselfStands() {
 		device.samples = 1;
@@ -243,9 +335,9 @@ public class EngineRestTest {
 		int frames = 0;
 		while (!due.isEmpty() && due.get(0) != Change.NEVER) {
 			frame();
-			assertTrue("stops", ++frames < 1000);
+			assertTrue("stops", ++frames < 2000);
 		}
-		assertTrue(frames + " frames", frames >= ShaderEngine.SETTLE_FRAMES - 2);
+		assertEquals(ShaderEngine.SETTLE_NS / 16000000L, frames, 3);
 		assertFalse(rests());
 		due.clear();
 		touch();

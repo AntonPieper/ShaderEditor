@@ -46,7 +46,7 @@ final class Rest {
 			""";
 
 	// A query on its way: of a pass.
-	private record Asked(int pass, int query, long frame) {
+	private record Asked(int pass, int query) {
 	}
 
 	@NonNull
@@ -89,9 +89,6 @@ final class Rest {
 	private int wait = 1;
 	private long quiet;
 	private long frame;
-	// The frame of the last change of pass values or pictures.
-	@NonNull
-	private final long[] moved;
 	private final ArrayDeque<Asked> flying = new ArrayDeque<>();
 	private final ArrayDeque<Integer> free = new ArrayDeque<>();
 	// What the pictures are compared into, without a write.
@@ -131,7 +128,6 @@ final class Rest {
 		asked = new boolean[count];
 		equal = new boolean[count];
 		answered = new boolean[count];
-		moved = new long[count];
 		for (int pass = 0; pass < count; ++pass) {
 			var mask = plan.masks[pass];
 			// No sample is drawn in a busy tile that discards all of it, nor
@@ -247,7 +243,6 @@ final class Rest {
 		for (int pass : plan.schedule.frame) {
 			still[pass] = false;
 		}
-		Arrays.fill(moved, frame + 1);
 		drop();
 		wait = 1;
 		quiet = frame + 1;
@@ -275,10 +270,6 @@ final class Rest {
 			if (open && member[answer.pass]) {
 				answered[answer.pass] = true;
 				equal[answer.pass] = drew == 0;
-				if (drew > 0) {
-					moved[answer.pass] = Math.max(moved[answer.pass],
-							answer.frame);
-				}
 			}
 		}
 		if (open) {
@@ -305,7 +296,6 @@ final class Rest {
 
 	// What reads pass is not what it was.
 	void changed(int pass) {
-		moved[pass] = frame;
 		quiet = frame;
 		wait = 1;
 		boolean dropped = false;
@@ -420,7 +410,7 @@ final class Rest {
 			answered[pass] = true;
 			return false;
 		}
-		flying.add(new Asked(pass, query, frame));
+		flying.add(new Asked(pass, query));
 		device.beginQuery(query);
 		return true;
 	}
@@ -480,7 +470,7 @@ final class Rest {
 		}
 		device.endQuery();
 		device.bindFramebuffer(null);
-		flying.add(new Asked(pass, query, frame));
+		flying.add(new Asked(pass, query));
 	}
 
 	@Nullable

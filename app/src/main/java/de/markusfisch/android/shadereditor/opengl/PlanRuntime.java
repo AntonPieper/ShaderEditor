@@ -1504,9 +1504,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 					passFrame.first = true;
 					passFrame.begins = false;
 					passFrame.fTimeMax = passes.get(pass).fTimeMax;
+					passFrame.listed = false;
 					builtins.write(pass, passFrame, rest.values(pass));
+					if (passFrame.listed) {
+						// New ones, also where they say the same as the last.
+						rest.changed(pass);
+					}
 				}
 			}
+			passFrame.listed = false;
 			rest.decide();
 		}
 		var order = schedule.frame;
@@ -1587,7 +1593,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			} else if (clock != null && !(redraws && clock.hasDrawn())) {
 				clock.advance(frame);
 				// Once more without it, also where the picture rests.
-				holds |= !rests && clock.caughtUp();
+				holds |= !rests && clock.isLate();
 				if (rest != null && clock.isLate()) {
 					rest.changed(pass);
 				}
