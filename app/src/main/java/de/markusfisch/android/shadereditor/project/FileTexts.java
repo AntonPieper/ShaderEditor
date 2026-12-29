@@ -995,7 +995,8 @@ public final class FileTexts {
 			reached = new ArrayList<>();
 			history = leadingTo(document.text(), replaced, reached);
 		}
-		if (kept == null && opened.unsaved() && behind) {
+		if (opened.unsaved() && behind &&
+				(history == null || !history.behind())) {
 			// It stays so, also where nothing can be undone.
 			history = history != null ? history : new Document.History(
 					List.of(), List.of(), 0, 0, new Document.Selection(0, 0));

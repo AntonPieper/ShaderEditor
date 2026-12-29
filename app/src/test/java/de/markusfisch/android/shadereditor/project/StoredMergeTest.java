@@ -179,6 +179,87 @@ public class StoredMergeTest {
 	}
 
 
+	// Typed after the history was kept for the saved text, and killed.
+	@Test
+	public void typedOnTheSavedMergeUndoStillAsksBehindIt()
+			throws IOException {
+		conflict();
+		merge();
+		decideAll(Side.THEIRS);
+		save(false);
+		flush();
+		File history = new File(new File(sessions, id), "history")
+				.listFiles((dir, name) -> name.endsWith(".history"))[0];
+		byte[] kept = Files.readAllBytes(history.toPath());
+		document().replace(0, 0, Text.of("0"));
+		flush();
+		Files.write(history.toPath(), kept);
+		kill(false);
+		load();
+		assertEquals("0" + THEIRS, text());
+		while (document().canUndo()) {
+			document().undo();
+		}
+		steps.settle();
+		assertEquals(MINE, text());
+		assertNotNull(project.conflict(A));
+		save(false);
+		assertEquals(THEIRS, read());
+	}
+
+	@Test
+	public void undoneToTheStoredTextAfterTheEndTheMergeStillKnowsIt()
+			throws IOException {
+		conflict();
+		kill(false);
+		write(BASE);
+		load();
+		document().replace(0, 0, Text.of("0"));
+		flush();
+		document().undo();
+		document().undo();
+		assertEquals(BASE, text());
+		flush();
+		document().replace(0, 1, Text.of("typed"));
+		flush();
+		write(BASE + "file\n");
+		refresh();
+		assertNull(choose(Choice.MERGE));
+		assertNull(project.openMerge(A));
+		assertEquals(BASE.replace("1", "typed") + "file\n", text());
+	}
+
+	// Its history then is of the texts put aside alone.
+	@Test
+	public void behindTheMergeItStaysSoAlsoAfterAReload()
+			throws IOException {
+		conflict();
+		merge();
+		document().undo();
+		document().replace(0, 0, Text.of("x"));
+		steps.settle();
+		choose(Choice.RELOAD);
+		flush();
+		File aside = new ProjectSessions(sessions).journal(id).file(A)
+				.getParentFile().listFiles((dir, name) ->
+						name.endsWith(".replaced"))[0];
+		byte[] bytes = Files.readAllBytes(aside.toPath());
+		document().undo();
+		document().undo();
+		document().replace(0, 0, Text.of("0"));
+		flush();
+		assertTrue(document().isBehind());
+		// Nothing leads to it anymore; the end came before it was deleted.
+		Files.write(aside.toPath(), bytes);
+		kill(false);
+		load();
+		assertEquals("0" + MINE, text());
+		assertTrue(document().isBehind());
+		kill(true);
+		load();
+		assertTrue(document().isBehind());
+	}
+
 	@Test
 	public void undoneOnceSavedOrWhileItIsTheMarksAreNotWritten()
 			throws IOException {

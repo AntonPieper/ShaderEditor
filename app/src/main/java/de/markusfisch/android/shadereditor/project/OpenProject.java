@@ -297,7 +297,7 @@ public final class OpenProject {
 			Map<ProjectPath, FileTexts.Found> found,
 			Map<ProjectPath, Runs> runs, Map<ProjectPath, Said> unreadable,
 			int moves, Map<ProjectPath, ShaderLanguage> languages,
-			Set<ProjectPath> merging) {
+			Map<ProjectPath, String> merging) {
 	}
 
 	// The files opened, being opened or worked on in storage.
@@ -4608,11 +4608,12 @@ public final class OpenProject {
 		}
 		Map<ProjectPath, Runs> runs = new HashMap<>();
 		Map<ProjectPath, Said> unreadable = new HashMap<>();
-		Set<ProjectPath> merging = new HashSet<>();
+		Map<ProjectPath, String> merging = new HashMap<>();
 		for (FileRecord record : records.values()) {
-			// Also one with what is stored: Undo may bring its marks back.
+			// Also one with what is stored: Undo may bring its marks back, or
+			// those of the merge before.
 			if (record.merging || record.marks() != null) {
-				merging.add(record.path);
+				merging.put(record.path, record.marks());
 			}
 			// A key does not change what is known until it is known.
 			if (record.document() != null && record.runs != Runs.UNKNOWN) {

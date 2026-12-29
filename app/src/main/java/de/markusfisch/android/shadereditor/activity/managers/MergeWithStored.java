@@ -12,6 +12,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.StoredMerge;
+import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
 
@@ -96,6 +97,8 @@ final class MergeWithStored implements FileMerge {
 		}
 		String taken = taken();
 		if (name == null) {
+			// The bar with the button is gone.
+			MenuFocus.point(activity.findViewById(R.id.code_view));
 			String merged = activity.getString(R.string.merge_done);
 			Message.show(activity, taken.isEmpty()
 					? merged
