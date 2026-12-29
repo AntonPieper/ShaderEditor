@@ -63,7 +63,7 @@ public class KeptTextTest {
 	public void aCharacterBetweenTwoOfCodeCannotBeKept() {
 		Kept kept = keep("float a​b;\nvoid main() {}\n");
 		assertNull(kept.shader());
-		assertEquals("line 1 has the character ​ inside code, where " +
+		assertEquals("line 1 has the character U+200B inside code, where " +
 				"the old renderer dropped it and a file reads a space",
 				kept.loss());
 		// Beside a space, or at the end of a line, both read the same.

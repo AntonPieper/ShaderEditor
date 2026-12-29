@@ -1595,9 +1595,9 @@
 	<string name="said_not_zip_says">не удаётся прочитать как ZIP-файл%1$s</string>
 	<string name="said_not_a_zip">это не ZIP-файл, или он пуст</string>
 	<string name="said_cut_off">файл обрезан или повреждён: в его конце не перечислены прочитанные записи (%1$s)</string>
-	<string name="said_holds_no_files">в нём нет файлов</string>
-	<string name="said_holds_more_files">в нём больше %1$s файлов</string>
-	<string name="said_holds_more_bytes">его содержимое занимает больше %1$s</string>
+	<string name="said_holds_no_files">нет ни одного файла</string>
+	<string name="said_holds_more_files">файлов больше %1$s</string>
+	<string name="said_holds_more_bytes">содержимое занимает больше %1$s</string>
 	<string name="said_name_twice">%1$s встречается в ZIP-файле дважды</string>
 	<string name="said_name_file_and_folder">%1$s — одновременно файл и папка</string>
 	<string name="said_name_path_too_long">%1$s длиннее, чем может быть путь</string>
@@ -1615,6 +1615,21 @@
 	<string name="said_old_comment">в строке %1$s есть символ %2$s в комментарии, который преобразование убирает; удалите символ</string>
 	<string name="said_old_backslash">строка %1$s кончает комментарий обратной косой чертой и символом %2$s, который старый рендерер отбрасывал, так что комментарий продолжался на следующей строке; удалите оба</string>
 	<string name="said_old_in_code">в строке %1$s есть символ %2$s внутри кода: старый рендерер его отбрасывал, а в файле на его месте пробел. Удалите его</string>
+	<string name="said_old_camera_name">%1$s — имя камеры, поэтому оно не может читать текстуру библиотеки %1$s; переименуйте uniform и текстуру, чтобы связать их</string>
+	<string name="said_old_macro_texture">%1$s объявляется макросом, который #pragma se input не может аннотировать, поэтому объявление оставлено как есть и не читает текстуру библиотеки %1$s</string>
+	<string name="said_old_undeclared_texture">%1$s читал текстуру библиотеки %1$s, но нет объявления вида uniform %2$s %1$s; к которому можно добавить #pragma se input, поэтому текстура не связана</string>
+	<string name="said_old_macro_settings">%1$s объявляется макросом, который #pragma se input не может аннотировать, поэтому объявление оставлено как есть и не получает своих настроек</string>
+	<string name="said_old_undeclared_settings">у backbuffer есть настройки, но нет объявления вида uniform sampler2D backbuffer; к которому можно добавить #pragma se input, поэтому настройки не применяются</string>
+	<string name="said_old_camera_twice">Старый рендерер не показывал изображение камеры для %1$s, потому что находил это имя несколько раз, включая комментарии; теперь камера показывается</string>
+	<string name="said_old_scale_filter">Результат масштабируется на экран с фильтрацией %1$s и при качестве выше 1, где старый рендерер использовал min=%2$s backbuffer</string>
+	<string name="said_old_edge_pixels">При масштабировании на экран краевые пиксели результата больше не смешиваются с противоположным краем, как это делал wrap=repeat backbuffer</string>
+	<string name="said_old_texture_name">Имя текстуры библиотеки «%1$s» не может быть именем файла, поэтому её копия называется %2$s</string>
+	<string name="said_old_other_type">Старый рендерер связывал %1$s как %2$s по строке %3$s, поэтому uniform %4$s %1$s читал не текстуру, а то, что осталось в текстурном блоке от прежней отрисовки; теперь он читает чёрный</string>
+	<string name="said_old_declared_twice">%1$s объявлено несколько раз, поэтому это объявление внутри #if, #ifdef или #ifndef, где не может стоять #pragma se input, оставлено как есть без текстуры и настроек; объявите его один раз вне условного блока</string>
+	<string name="said_old_over_lines">%1$s объявлено в несколько строк внутри #if, #ifdef или #ifndef, где не может стоять #pragma se input, поэтому объявление оставлено как есть без текстуры и настроек; объявите его одной строкой вне условного блока</string>
+	<string name="said_old_after_backslash">%1$s получило бы #pragma se input после строки с обратной косой чертой в конце, которая продолжилась бы в неё, поэтому объявление оставлено как есть без текстуры и настроек; уберите обратную косую черту</string>
+	<string name="said_old_moved_out">uniform %1$s %2$s вынесен из условного блока в строке %3$s, потому что #pragma se input не может стоять внутри него</string>
+	<string name="said_old_discard">Отброшенные пиксели теперь непрозрачно чёрные, а раньше в них могло оставаться прежнее содержимое результата</string>
 	<string name="said_texture_changed">Текстура библиотеки \"%1$s\" после открытия шейдера изменилась с %2$sx%3$s на %4$sx%5$s пикселей; откройте шейдер снова</string>
 	<string name="said_texture_empty">В текстуре библиотеки \"%1$s\" нет пикселей; импортируйте её заново</string>
 	<string name="said_texture_too_big">В текстуре библиотеки \"%1$s\" %2$s пикселей, больше предела %3$s на изображение; возьмите текстуру меньше</string>
@@ -1738,7 +1753,6 @@
 	<string name="said_not_an_image">Не удаётся декодировать %1$s: это не PNG и не JPEG</string>
 	<string name="said_too_many_pixels">Пикселей в %1$s: %2$s, это больше предела %3$s</string>
 	<string name="said_decode_failed">Не удаётся декодировать %1$s</string>
-	<string name="said_too_large_to_run">слишком велико для запуска на этом устройстве</string>
 	<string name="said_initial_unused">initial ничего не даёт, потому что никто не читает предыдущий кадр %1$s; читайте его с frame=previous или уберите initial</string>
 	<string name="said_entry_missing">Точка входа %1$s в %2$s не существует</string>
 	<string name="said_included_from">%1$s (подключено из %2$s)</string>

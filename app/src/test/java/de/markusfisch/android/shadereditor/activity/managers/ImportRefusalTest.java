@@ -24,6 +24,7 @@ import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -31,6 +32,8 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 // What an import did not do is said in the reader's language.
 @RunWith(RobolectricTestRunner.class)
@@ -99,8 +102,34 @@ public class ImportRefusalTest {
 	public void whyAnOldShaderWasNotAddedIsSaidInGerman() {
 		add.add(null, "float a\u200bb;\nvoid main() {}\n", 1f, null);
 		until("what is told", () -> failed != null);
-		assertTrue(failed, failed.contains("Zeile 1 hat das Zeichen \u200b " +
+		assertTrue(failed, failed.contains("Zeile 1 hat das Zeichen U+200B " +
 				"mitten im Code"));
+	}
+
+	// One that would show as nothing is named by its code.
+	@Test
+	public void anInvisibleCharacterOfAnOldShaderIsNamedByItsCode() {
+		for (String[] character : new String[][]{{"\ufeff", "U+FEFF"},
+				{"\u00a0", "U+00A0"}}) {
+			failed = null;
+			add.add(null, "uniform sampler2D noise; ///min:l;mag:l; " +
+					character[0] + "\nvoid main() {}\n", 1f, null);
+			until("what is told", () -> failed != null);
+			assertTrue(failed, failed.contains("das Zeichen " +
+					character[1] + " in einem Kommentar"));
+		}
+	}
+
+	// What the conversion changes in an old shader.
+	@Test
+	public void whatTheConversionChangesIsSaidInGerman() {
+		var found = LegacyShaderConverter.convert(
+				"void main() {\n\tdiscard;\n}\n", name -> null, Set.of())
+				.diagnostics().get(0);
+		assertEquals("2: Verworfene Pixel sind jetzt deckend schwarz, wo " +
+				"sie fr\u00fcher \u00e4lteren Inhalt der Ausgabe behalten " +
+				"haben k\u00f6nnen", SaidWords.line(
+				RuntimeEnvironment.getApplication(), found));
 	}
 
 	@Test
