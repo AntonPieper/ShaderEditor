@@ -76,8 +76,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// The turn of its loop it is drawn in, 0 in none.
 	private int turn;
 	private boolean initializing;
-	// Whether a query is round a run of the pass that is drawn.
-	private boolean asked;
 	@Nullable
 	private final CameraSource.Binding camera;
 	// The samples each word that a pass reads names.
@@ -122,9 +120,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	private final RenderPlan.Input[] masks;
 	private final Map<List<Object>, GlProgram> copiers = new HashMap<>();
-	// Which of them are not drawn at all; null when none can rest so.
+	// Which passes would draw what is there; null when none can rest so.
 	@Nullable
-	private final Sleep sleep;
+	private final Rest rest;
 	// Whether each has its own after all, as somebody looks at them.
 	private boolean apart;
 	// Times the passes of the frames drawn, while somebody watches them.
@@ -283,10 +281,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int i = 0; i < masks.length; ++i) {
 			masks[i] = Tiles.of(plan.passes().get(i));
 		}
-		sleep = Sleep.of(device, plan.passes(), passes, clocks);
+		rest = Rest.of(device, new Rest.Graph(passes, schedule, masks,
+				clocks), quad, glesVersion);
 		until = new int[passes.size()][];
 		for (int i = 0; i < until.length; ++i) {
-			until[i] = still[i] || sleep != null && sleep.watches(i) ? null
+			until[i] = still[i] || rest != null && rest.keeps(i) ? null
 					: schedule.until(i);
 		}
 		int output = plan.output();
@@ -612,6 +611,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				put(pass, picture::get);
 			}
 		}
+		if (rest != null) {
+			rest.wake();
+		}
 	}
 
 	private interface Texels {
@@ -679,10 +681,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// What is quiet in a pass drawn in tiles was drawn by other numbers, by
-	// another build or before a reset.
-	private void drawAll() {
-		if (sleep != null) {
-			sleep.wake();
+	// another build or before a reset; nothing rests. A test calls it
+	// before every frame, for a picture that never does.
+	void drawAll() {
+		if (rest != null) {
+			rest.wake();
 		}
 		for (var target : targets) {
 			if (target != null) {
@@ -750,8 +753,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return changes;
 	}
 
-	// Whether a pass with fps= was not due in the frame drawn last, so it
-	// may not have seen what that frame came for.
+	// Whether the frame drawn last is not the whole answer to what it came
+	// for: a pass with fps= was not due, or drew rows that are in no other.
 	boolean holds() {
 		return holds;
 	}
@@ -1160,6 +1163,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				releaseTurns();
 				return false;
 			}
+			if (until[pass] != null && rest != null) {
+				rest.lost(pass);
+			}
 		}
 		return true;
 	}
@@ -1397,9 +1403,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var costs = new HashMap<ProjectPath, Long>();
 		long sum = 0;
 		for (int pass : schedule.frame) {
-			// One that stands or sleeps is not drawn again.
-			long cost = still[pass] || sleep != null &&
-					sleep.sleeps(pass) ? 0 : found[pass];
+			// One that stands or rests is not drawn again.
+			long cost = still[pass] || rests(pass) ? 0 : found[pass];
 			if (cost == PassTimer.PENDING) {
 				return PassTimes.NONE;
 			}
@@ -1449,6 +1454,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull Buffer pixels) {
 		// Also one that is always the same: its target is bound to be read.
 		stillDrawn = false;
+		if (rest != null) {
+			rest.wake();
+		}
 		drawPasses(null, builtins, frame, again);
 		drawn = true;
 		swapFrame();
@@ -1480,15 +1488,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			initialize(pipeline, builtins, frame);
 		}
-		holds = false;
+		holds = passFrame.listed = false;
 		Arrays.fill(held, false);
-		if (sleep != null) {
+		if (rest != null) {
 			if (again) {
-				sleep.wake();
+				rest.wake();
 			}
-			sleep.begin();
+			rest.begin();
 			for (int pass : schedule.frame) {
-				if (sleep.watches(pass)) {
+				if (rest.watches(pass)) {
 					passFrame.scale(frame, targets[pass].width(),
 							targets[pass].height());
 					passFrame.level = 0;
@@ -1496,10 +1504,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 					passFrame.first = true;
 					passFrame.begins = false;
 					passFrame.fTimeMax = passes.get(pass).fTimeMax;
-					builtins.write(pass, passFrame, sleep.values(pass));
+					passFrame.listed = false;
+					builtins.write(pass, passFrame, rest.values(pass));
+					if (passFrame.listed) {
+						// New ones, also where they say the same as the last.
+						rest.changed(pass);
+					}
 				}
 			}
-			sleep.decide();
+			passFrame.listed = false;
+			rest.decide();
 		}
 		var order = schedule.frame;
 		for (int from = 0, to; from < order.length; from = to) {
@@ -1512,6 +1526,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			drawTurns(Arrays.copyOfRange(order, from, to), first.turns(),
 					builtins, frame, again, redraws);
 		}
+		holds |= passFrame.listed;
 		if (look != null && !look.isHeld() &&
 				!plan.passes().get(lookPass).perFrame()) {
 			// Drawn on reset only, before the look: captured as there, and
@@ -1559,28 +1574,36 @@ final class PlanRuntime implements ShaderSwap.Build {
 			boolean again,
 			boolean redraws) {
 		boolean due = false;
+		// A loop rests as a whole.
+		boolean rests = !again;
 		for (int pass : members) {
 			var clock = clocks[pass];
 			due |= !stands(pass, again) && (clock == null ||
 					redraws && clock.hasDrawn() || clock.isDue(frame));
+			rests &= stands(pass, again) || rests(pass);
 		}
+		due &= !rests;
 		for (int pass : members) {
 			var clock = clocks[pass];
 			if (stands(pass, again)) {
+				if (rest != null) {
+					rest.stood(pass);
+				}
 				continue;
 			} else if (clock != null && !(redraws && clock.hasDrawn())) {
 				clock.advance(frame);
 				// Once more without it, also where the picture rests.
-				holds |= clock.caughtUp();
+				holds |= !rests && clock.isLate();
+				if (rest != null && clock.isLate()) {
+					rest.changed(pass);
+				}
 			}
 			if (redraws) {
 				targets[pass].again();
 			}
-			// A pass that sleeps is alone here, in no loop.
-			boolean sleeps = due && sleep != null && sleep.isAsleep(pass);
-			due &= !sleeps;
 			targets[pass].begin(due);
-			if (sleeps) {
+			if (rests) {
+				// The picture it would draw is there; its clock went on.
 				targets[pass].swap();
 				held[pass] = true;
 			} else if (!due) {
@@ -1606,6 +1629,45 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
+		for (int i = 0; due && rest != null && i < members.length; ++i) {
+			if (!stands(members[i], again)) {
+				rest.drawn(members[i], targets[members[i]]);
+			}
+		}
+	}
+
+	// Whether pass is not drawn, as it would draw what is there. One that
+	// shares its textures, or draws into the screen, is drawn all the same.
+	private boolean rests(int pass) {
+		return rest != null && rest.isStill(pass) && !takesTurns(pass) &&
+				!(direct && pass == plan.output()) && !lacksValue(pass);
+	}
+
+	// Whether the value asked of pass is not yet of its newest picture, so
+	// that it is drawn until it is.
+	private boolean lacksValue(int pass) {
+		return value != null && value.pass == pass && value.isBehind() &&
+				!still[pass] && plan.passes().get(pass).perFrame();
+	}
+
+	// GL thread, after a frame. Whether every picture that goes on from the
+	// one before stands, so that the next frame draws what is there, but
+	// for what the frame's inputs change.
+	boolean isStill() {
+		if (value != null && lacksValue(value.pass)) {
+			return false;
+		} else if (glesVersion < 3) {
+			// Its past counts as what changes in every frame (PlanPass).
+			return true;
+		} else if (rest != null) {
+			return rest.isStill();
+		}
+		for (int pass : schedule.frame) {
+			if (schedule.keepsHistory(pass) && schedule.carries(pass)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	// Whether its picture is there and stays the same.
@@ -1735,6 +1797,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Whether the pass, drawn again with the clock put back, is the same
 	// picture: it reads nothing else that moves on, and holds no older frame.
 	private boolean redraws(int pass) {
+		for (var binding : passes.get(pass).bindings.passes) {
+			// Also from OpenGL ES 3.0 on, where changes does not say it.
+			if (binding.frame() == Frame.PREVIOUS) {
+				return false;
+			}
+		}
 		return clocks[pass] == null && EnumSet.of(Change.BUILD, Change.CLOCK,
 				Change.PICTURE_SECOND).containsAll(passes.get(pass).changes);
 	}
@@ -2111,8 +2179,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			device.deleteProgram(copier);
 		}
 		copiers.clear();
-		if (sleep != null) {
-			sleep.release();
+		if (rest != null) {
+			rest.release();
 		}
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
@@ -2144,8 +2212,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		textures.clear();
 		copiers.clear();
-		if (sleep != null) {
-			sleep.discard();
+		if (rest != null) {
+			rest.discard();
 		}
 		if (camera != null) {
 			camera.texture().invalidate();
@@ -2239,7 +2307,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 				? 1 : plan.passes().get(pass).target().steps();
 		drewKept |= keep != null && !initializing && keeps(pass) != 0;
 		drawing = pass;
-		asked = false;
 		this.turn = turn;
 		target.turn(turn, schedule.keepsTurn(pass),
 				schedule.alternates(pass) && !initializing);
@@ -2312,17 +2379,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var draw = linked.pass.draw();
 		if (masks[pass] != null) {
 			// All runs of a frame draw the same tiles.
-			boolean asks = mask != null && sleep != null && !asked &&
-					sleep.ask(pass);
-			asked = true;
-			if (mask == null && sleep != null) {
-				sleep.moved(pass);
-			}
+			boolean asks = mask != null && rest != null &&
+					rest.askTiles(pass);
 			Tiles.draw(device, linked.program, target.width(),
 					target.height(), mask != null ? 1 : 0,
 					mask != null ? mask.texture() : null);
 			if (asks) {
-				sleep.end();
+				rest.endTiles();
 			}
 		} else if (draw != null) {
 			device.drawVertices(draw);

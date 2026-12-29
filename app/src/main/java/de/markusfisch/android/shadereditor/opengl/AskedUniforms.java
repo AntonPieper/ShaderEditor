@@ -205,6 +205,10 @@ final class AskedUniforms {
 		private final HostDirective.Ask ask;
 		private final int size;
 		private final Readings.Reader reader = new Readings.Reader();
+		// What a frame would draw, apart from what the last one drew: a
+		// paused frame drawn again has those rows.
+		private final Readings.Reader looked = new Readings.Reader();
+		private Readings.Reader told = reader;
 		// The rows of the first run of the frame.
 		private int given;
 		private long done;
@@ -218,10 +222,11 @@ final class AskedUniforms {
 		private Readings.Reader read(@Nullable SensorList source,
 				@NonNull FrameInputs in, @NonNull UniformOutput out) {
 			if (done == in.write) {
-				return reader;
+				return told;
 			}
 			done = in.write;
 			var mode = out.lists();
+			told = reader;
 			boolean again = in.again && !in.begins;
 			if (mode == UniformOutput.Lists.LAST) {
 				return reader;
@@ -254,14 +259,21 @@ final class AskedUniforms {
 				sx = scale(a, in);
 				sy = scale(b, in);
 			}
-			readings.read(reader, upTo, size, a, b, sx, sy,
-					in.begins || in.frame == 0,
-					mode == UniformOutput.Lists.TAKE);
-			given = reader.count;
+			boolean looks = mode == UniformOutput.Lists.LOOK;
+			if (looks) {
+				looked.follow(reader);
+				told = looked;
+			}
+			readings.read(told, upTo, size, a, b, sx, sy,
+					in.begins || in.frame == 0, !looks);
+			in.listed |= told.count > 0;
+			if (!looks) {
+				given = reader.count;
+			}
 			if (in.begins) {
 				reader.forget();
 			}
-			return reader;
+			return told;
 		}
 
 		// Only x and y are shares of the picture.

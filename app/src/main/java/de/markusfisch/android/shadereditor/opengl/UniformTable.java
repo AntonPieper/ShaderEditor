@@ -227,8 +227,11 @@ public final class UniformTable {
 					R.string.camera_back_count, CameraSource.KEY),
 			declaration(CAMERA_FRONT_COUNT, INT,
 					R.string.camera_front_count, CameraSource.KEY),
+			// What it shows is the pass's previous picture, which its
+			// binding answers for.
 			declaration(BACKBUFFER, SAMPLER_2D,
-					R.string.previous_frame, null),
+					R.string.previous_frame, null)
+					.on(Change.BUILD),
 			declaration(CAMERA_BACK, SAMPLER_EXTERNAL_OES,
 					R.string.camera_back, CameraSource.KEY),
 			declaration(CAMERA_FRONT, SAMPLER_EXTERNAL_OES,
