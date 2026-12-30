@@ -24,6 +24,8 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.io.File;
 import java.io.FileOutputStream;
 
@@ -225,16 +227,23 @@ public class LineRowTest {
 		code.getDocument().replace(0, code.getDocument().text().length(),
 				Text.of(text));
 		select(0, text.length());
-		long best = Long.MAX_VALUE;
-		for (int i = 0; i < 6; ++i) {
-			long begun = System.nanoTime();
-			assertTrue(code.editLines(LineTools.Act.COMMENT));
-			best = Math.min(best, System.nanoTime() - begun);
-			idle();
-		}
-		System.out.println("comment 20000 lines on screen ms " + best / 1e6);
+		// One change for all of them: one a line would take seconds, as
+		// each is drawn and coloured anew. No time is measured here, which
+		// a busy machine stretches.
+		List<Document.Change> changes = new ArrayList<>();
+		code.getDocument().addListener(new Document.Listener() {
+			@Override
+			public void onChange(Document.Change change, Text before) {
+				changes.add(change);
+			}
+		});
+		assertTrue(code.editLines(LineTools.Act.COMMENT));
+		idle();
+		assertEquals(1, changes.size());
+		assertTrue(code.editLines(LineTools.Act.COMMENT));
+		idle();
+		assertEquals(2, changes.size());
 		assertEquals(text, text());
-		assertTrue(best < 100_000_000);
 	}
 
 	private boolean offered(int id) {
