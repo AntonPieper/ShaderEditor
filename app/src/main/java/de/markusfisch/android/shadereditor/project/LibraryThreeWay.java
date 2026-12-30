@@ -30,37 +30,20 @@ final class LibraryThreeWay {
 			List<HalfUpdate.Clash> clashes) {
 	}
 
-	/**
-	 * What an update that was cut off had for a file: the hashes of what it
-	 * was to write, of that {@link LineMerge#length}, and of what was there
-	 * before.
-	 */
-	record Made(String result, int length, String before) {
-		/**
-		 * Whether is, of that hash, was written in part: not every storage
-		 * writes a file as a whole.
-		 */
-		boolean isPart(byte[] is, String hash) {
-			return LineMerge.length(is) < length && !hash.equals(result) &&
-					!hash.equals(before);
-		}
-	}
-
 	private LibraryThreeWay() {
 	}
 
 	/**
 	 * mine is the copy, base the version it is of, theirs the one that comes,
-	 * of the library name. made is what an update that was cut off made of the
-	 * files: what it wrote is not merged again, what was not there before is
-	 * not one the user deleted, and what it wrote in part is not theirs: of a
-	 * file with something decided mine has the whole one already. half has what
-	 * was decided, in stored: a file with that is asked for again where the
-	 * user changed the copy there, whatever it is now.
+	 * of the library name. half has what was decided, in stored: a file with
+	 * that is asked for again where the user changed the copy there, whatever
+	 * it is now. Of a library of one's own nothing is known of before both,
+	 * and base is empty: each stays that only one has, and what differs is the
+	 * user's to decide.
 	 */
 	static Plan of(String name, int version, Map<String, byte[]> mine,
 			Map<String, byte[]> base, Map<String, byte[]> theirs,
-			Map<String, Made> made, HalfUpdate half, ProjectStore stored)
+			HalfUpdate half, ProjectStore stored)
 			throws LibraryAdding.Refused {
 		Plan plan = new Plan(new LinkedHashMap<>(), new HashMap<>(),
 				new HashSet<>(), new ArrayList<>());
@@ -71,28 +54,19 @@ final class LibraryThreeWay {
 			byte[] is = mine.get(file);
 			byte[] was = base.get(file);
 			byte[] comes = theirs.get(file);
+			boolean own = half.isOwn();
+			if (own && (is == null || comes == null) &&
+					isInTheWay(file, is == null ? mine : theirs)) {
+				// Not every storage has room for both, and none may go.
+				throw new LibraryAdding.Refused(Said.of(
+						Said.Kind.NAME_TAKEN_ALIKE, file));
+			}
 			// A text the version has had is not the user's, nor is an empty one.
 			byte[] held = is != null && was != null && (is.length == 0 ||
 					LineMerge.same(is, was) ||
 					BundledVersions.shipped(name, version, file, is)) ? was : is;
 			byte[] result;
-			Made done = made.get(file);
-			String hash = done != null && is != null
-					? hash(file, is) : "";
-			if (done != null && hash.equals(done.result())) {
-				result = is;
-				if (!LineMerge.same(is, comes)) {
-					plan.told.put(file, LibraryUpdate.State.KEPT);
-				}
-			} else if (done != null && is != null &&
-					done.isPart(is, hash) &&
-					!half.isDecided(stored, file)) {
-				result = comes;
-				if (comes == null || !LibraryUpdate.begins(comes, is) ||
-						!done.result().equals(hash(file, comes))) {
-					plan.lost.add(file);
-				}
-			} else if (is != null && comes != null &&
+			if (is != null && comes != null &&
 					half.isDecided(stored, file)) {
 				HalfUpdate.Clash clash = half.clash(stored, file, is, comes);
 				plan.clashes.add(clash);
@@ -105,8 +79,7 @@ final class LibraryThreeWay {
 				// Not every storage has room for both names.
 				result = null;
 				plan.lost.add(file);
-			} else if (is == null && (done != null && was == null &&
-					done.before().equals("-") || hasTwin(file, mine))) {
+			} else if (is == null && hasTwin(file, mine)) {
 				result = comes;
 			} else if (LineMerge.same(is, comes)) {
 				result = is;
@@ -114,13 +87,17 @@ final class LibraryThreeWay {
 				result = comes;
 			} else if (LineMerge.same(comes, was)) {
 				result = is;
-				if (is != null && was != null) {
-					plan.told.put(file, LibraryUpdate.State.KEPT);
+				if (is != null && (was != null || own)) {
+					plan.told.put(file, own ? LibraryUpdate.State.ONLY
+							: LibraryUpdate.State.KEPT);
 				}
 			} else {
 				byte[] merged = is != null && was != null && comes != null
 						? LineMerge.merge(LineMerge.plain(was),
 								LineMerge.plain(is), LineMerge.plain(comes))
+						: own && is != null && comes != null
+						? LineMerge.apart(LineMerge.plain(is),
+								LineMerge.plain(comes), null)
 						: null;
 				if (merged != null) {
 					merged = LineMerge.same(merged, is) ? is
@@ -149,9 +126,37 @@ final class LibraryThreeWay {
 		return plan;
 	}
 
-	/** What a mark says of a file: the same whatever its line ends are. */
+	/** The same whatever its line ends are. */
 	static String hash(String file, byte[] content) {
 		return BundledVersions.hash(file, LineMerge.plain(content));
+	}
+
+	// Whether one of files has a folder that file has in other case, or is
+	// one of its folders, or the other way round: one cannot be beside it.
+	private static boolean isInTheWay(String file, Map<String, byte[]> files) {
+		String path = file + "/";
+		for (String one : files.keySet()) {
+			String other = one + "/";
+			int same = 0;
+			while (same < path.length() && same < other.length() &&
+					path.charAt(same) == other.charAt(same)) {
+				++same;
+			}
+			if (same == path.length() || same == other.length()) {
+				if (!one.equals(file)) {
+					return true;
+				}
+				continue;
+			}
+			// The first name that is another.
+			int from = path.lastIndexOf('/', same - 1) + 1;
+			if (path.substring(from, path.indexOf('/', same))
+					.equalsIgnoreCase(other.substring(from,
+							other.indexOf('/', same)))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether the name of one of files is file but for its case.

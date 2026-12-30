@@ -65,6 +65,12 @@
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:minHeight="56dp" />
+
+			<com.google.android.material.radiobutton.MaterialRadioButton
+				android:id="@+id/library_both"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:minHeight="56dp" />
 		</RadioGroup>
 
 		<LinearLayout

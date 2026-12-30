@@ -15,7 +15,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -38,7 +37,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
-import de.markusfisch.android.shadereditor.project.SourceText;
+import de.markusfisch.android.shadereditor.project.UpdateLog;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.WaitDialog;
@@ -267,9 +266,14 @@ final class UpdatingLibrary {
 		public void abandon(@NonNull ProjectPath copy, int version,
 				@Nullable Said why, @NonNull Runnable yes) {
 			String name = copy.getFileName();
+			// Of one's own there is no version.
+			boolean own = why == null && version == 0;
 			asks = new MaterialAlertDialogBuilder(activity)
-					.setTitle(R.string.library_abort_ask)
-					.setMessage(why == null ? activity.getString(
+					.setTitle(own ? R.string.library_merge_abort_ask
+							: R.string.library_abort_ask)
+					.setMessage(own ? activity.getString(
+							R.string.library_merge_abort_what, name)
+							: why == null ? activity.getString(
 							R.string.library_abort_what, name, version)
 							: activity.getString(R.string.library_cannot_compare,
 									name, SaidWords.of(activity, why)) +
@@ -278,7 +282,8 @@ final class UpdatingLibrary {
 					.setNegativeButton(why == null
 							? R.string.library_keep_deciding
 							: R.string.library_abort_not, null)
-					.setPositiveButton(R.string.library_abort,
+					.setPositiveButton(own ? R.string.library_merge_abort
+							: R.string.library_abort,
 							(d, which) -> yes.run())
 					.show();
 		}
@@ -410,59 +415,65 @@ final class UpdatingLibrary {
 				@Nullable Said changed);
 	}
 
-	// The texts of project as they are now; what is decided is saved first, so
-	// its Undo has it. changed: unsaved text of either, of that, or of the
-	// manifest that names the copy, lies over a file that somebody else
-	// changed since, so that one would go without a word.
+	// The texts of project as they are now. What is typed in either, in the
+	// manifest that names the copy or in what is decided is saved first: what
+	// is compared is what is stored, and an Undo has it. changed: some of it
+	// is not saved, or lies over a file that somebody else changed since.
 	private static void read(@NonNull OpenProject project,
 			@NonNull ProjectPath copy, @NonNull ProjectPath library,
 			@NonNull Read read) {
-		save(project, copy, unsaved -> project.refresh(reread -> {
-			if (unsaved != null) {
-				read.done(null, unsaved);
-				return;
-			}
-			for (ProjectPath path : project.conflicts().keySet()) {
-				if (path.equals(LibraryUpdate.manifestOf(copy)) ||
-						path.toString().startsWith(copy + "/") ||
-						path.toString().startsWith(library + "/")) {
-					read.done(null, Said.of(Said.Kind.CHANGED_ELSEWHERE,
-							path.toString()));
-					return;
-				}
-			}
-			project.folderTexts(() -> true, texts -> read.done(texts, null));
-		}));
-	}
-
-	private interface Kept {
-		void done(@Nullable Said problem);
-	}
-
-	// What is typed in the update that waits for copy; done gets why some of
-	// it is not saved.
-	private static void save(@NonNull OpenProject project,
-			@NonNull ProjectPath copy, @NonNull Kept done) {
 		int[] left = {1};
 		Said[] problem = {null};
 		Runnable saved = () -> {
-			if (--left[0] == 0) {
-				done.done(problem[0]);
+			if (--left[0] > 0) {
+				return;
 			}
+			project.refresh(reread -> {
+				for (ProjectPath path : project.conflicts().keySet()) {
+					if (problem[0] == null && isOf(path, copy, library)) {
+						problem[0] = Said.of(Said.Kind.CHANGED_ELSEWHERE,
+								path.toString());
+					}
+				}
+				if (problem[0] != null) {
+					read.done(null, problem[0]);
+				} else {
+					project.folderTexts(() -> true,
+							texts -> read.done(texts, null));
+				}
+			});
 		};
 		for (ProjectPath path : project.unsaved()) {
-			if (copy.equals(HalfUpdate.copyOf(path))) {
+			if (isOf(path, copy, library)) {
 				++left[0];
 				project.save(path, outcome -> {
-					problem[0] = outcome instanceof OpenProject.Failed failed
-							? failed.said()
-							: outcome instanceof OpenProject.Conflict changed
-							? changed.said() : problem[0];
+					Said why = why(path, outcome);
+					// Its update is over, so nothing asks for it.
+					if (why != null && (why.kind() != Said.Kind.IS_GONE ||
+							HalfUpdate.copyOf(path) == null)) {
+						problem[0] = why;
+					}
 					saved.run();
 				});
 			}
 		}
 		saved.run();
+	}
+
+	private static boolean isOf(@NonNull ProjectPath path,
+			@NonNull ProjectPath copy, @NonNull ProjectPath library) {
+		return path.equals(LibraryUpdate.manifestOf(copy)) ||
+				path.toString().startsWith(copy + "/") ||
+				path.toString().startsWith(library + "/");
+	}
+
+	// Why path is not saved, or null.
+	@Nullable
+	private static Said why(@NonNull ProjectPath path,
+			@Nullable OpenProject.Outcome outcome) {
+		return outcome instanceof OpenProject.Failed failed ? failed.said()
+				: outcome instanceof OpenProject.Conflict ? Said.of(
+				Said.Kind.CHANGED_ELSEWHERE, path.toString()) : null;
 	}
 
 	private LibraryUpdate.Compared compared(@NonNull ProjectStore store,
@@ -473,7 +484,9 @@ final class UpdatingLibrary {
 			throws LibraryAdding.Refused, LibraryUpdate.Gone,
 			LibraryUpdate.Published {
 		long now = System.currentTimeMillis();
-		return source != null ? LibraryUpdate.comparePublished(store, texts,
+		return LibraryUpdate.isMerge(asked)
+				? LibraryUpdate.merging(store, texts, copy, library, now, old)
+				: source != null ? LibraryUpdate.comparePublished(store, texts,
 				copy, asked, source, base, earlier, now, old)
 				: LibraryUpdate.compare(store, texts, copy, library, now, old);
 	}
@@ -481,7 +494,7 @@ final class UpdatingLibrary {
 	// Ask the site for what published names; no more than its version comes
 	// where that is not newer. One that is there in part is compared anyway.
 	private void load(@NonNull String key, @NonNull ProjectPath copy,
-			@NonNull LibraryUpdate.Published published,
+			@NonNull LibraryUpdate.Published published, @NonNull String seen,
 			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
 			@NonNull Asker asker) {
 		String name = copy.getFileName();
@@ -489,7 +502,7 @@ final class UpdatingLibrary {
 			busy &= !wanted.get();
 			asker.ended();
 			asker.abandon(copy, LibraryAdding.version(published.value), null,
-					() -> abort(key, copy, asker));
+					() -> abort(key, copy, seen, asker));
 			return;
 		} else if (published.half != null) {
 			compare(key, copy, null, published.half.source, null,
@@ -518,8 +531,9 @@ final class UpdatingLibrary {
 		}
 		int version = LibraryAdding.version(published.value);
 		loading[0] = community.fetch(published.id(),
-				published.cut || asker.isHalf() ? 0 : version, published.base,
-				published.to, (found, failure) -> {
+				published.cut || published.unsaid || asker.isHalf() ? 0
+						: version, published.base,
+				(found, failure) -> {
 			if (!wanted.get()) {
 				return;
 			}
@@ -574,17 +588,21 @@ final class UpdatingLibrary {
 		LibraryUpdate.Compared[] compared = {null};
 		String[] gone = {null};
 		LibraryUpdate.Published[] published = {null};
-		// Before: a line written meanwhile is not to be written over.
-		Map<String, String> was = new HashMap<>();
 		boolean[] waits = {false};
+		boolean[] lies = {false};
+		String[] seen = {""};
 		host.change(key, store -> {
-			was.putAll(libraries(texts, copy));
-			waits[0] = LibraryUpdate.canAbort(store, copy);
 			try {
+				waits[0] = LibraryUpdate.canAbort(store, copy);
+				seen[0] = HalfUpdate.seen(store, copy);
+				lies[0] = UpdateLog.lies(store, copy);
+				if (lies[0]) {
+					return new ProjectStore.Done(null);
+				}
 				compared[0] = compared(store, texts, copy, library, source,
 						base, asked);
 				Said no = compared[0].take().refused();
-				return source != null && no != null
+				return (source != null || compared[0].merges()) && no != null
 						? new ProjectStore.Refused(
 								ProjectStore.Refusal.FAILED, no)
 						: new ProjectStore.Done(null);
@@ -601,9 +619,50 @@ final class UpdatingLibrary {
 				return refused(ProjectFiles.NO_MEMORY);
 			}
 		}, change -> {
+			if (lies[0] && wanted.get()) {
+				// Before anything else: what was cut off.
+				finish(key, project, copy, store -> {
+				}, new Finished() {
+					@Override
+					public void done(@NonNull UpdateLog log,
+							@Nullable Said why) {
+						boolean quiet = why == null && log.kept().isEmpty() &&
+								(log.isUndo() || !log.changes());
+						if (quiet && wanted.get()) {
+							compare(key, copy, library, source, base, asked,
+									wanted, loading, asker);
+						} else if (!quiet) {
+							if (wanted.get()) {
+								busy = false;
+								asker.ended();
+							}
+							told(key, copy, log, why);
+						}
+					}
+
+					@Override
+					public void failed(@NonNull Said why, boolean half) {
+						if (wanted.get()) {
+							busy = false;
+							asker.ended();
+						}
+						if (waits[0] && wanted.get()) {
+							// What waits is damaged: else nothing ended it.
+							asker.abandon(copy, 0, why,
+									() -> abort(key, copy, seen[0], asker));
+							return;
+						}
+						host.tell(half ? R.string.library_half
+								: R.string.library_not_updated, null,
+								copy.getFileName(), why);
+					}
+				}, asker);
+				return;
+			}
 			if (published[0] != null && wanted.get()) {
 				host.release(project);
-				load(key, copy, published[0], wanted, loading, asker);
+				load(key, copy, published[0], seen[0], wanted, loading,
+						asker);
 				return;
 			}
 			if (wanted.get() && !(change instanceof ProjectStore.Refused) &&
@@ -624,8 +683,7 @@ final class UpdatingLibrary {
 						if (found == null) {
 							cannot(copy, why, wanted, asker);
 						} else if (wanted.get()) {
-							show(key, project, found, source, was,
-									library != null, asker);
+							show(key, project, found, source, seen[0], asker);
 						}
 						host.release(project);
 					});
@@ -638,13 +696,13 @@ final class UpdatingLibrary {
 				// Else nothing could end it.
 				asker.ended();
 				asker.abandon(copy, 0, refused.said(),
-						() -> abort(key, copy, asker));
+						() -> abort(key, copy, seen[0], asker));
 			} else if (change instanceof ProjectStore.Refused refused) {
 				cannot(copy, refused.said(), wanted, asker);
 			} else if (wanted.get() && gone[0] != null) {
 				asker.whereIs(copy, shown(copy, gone[0]));
 			} else if (wanted.get()) {
-				same(key, project, compared[0], was, library != null, asker);
+				same(key, project, compared[0], asker);
 				return;
 			}
 			host.release(project);
@@ -652,100 +710,174 @@ final class UpdatingLibrary {
 	}
 
 	private void same(@NonNull String key, @NonNull OpenProject project,
-			@NonNull LibraryUpdate.Compared compared,
-			@NonNull Map<String, String> was, boolean moved,
-			@NonNull Asker asker) {
+			@NonNull LibraryUpdate.Compared compared, @NonNull Asker asker) {
 		asker.ended();
-		String name = compared.copy().getFileName();
-		if (compared.published() == null) {
+		ProjectPath copy = compared.copy();
+		String name = copy.getFileName();
+		if (compared.merges()) {
+			// All that waited is there already.
+			host.tell(R.string.library_updated, null, name);
+		} else if (compared.published() == null) {
 			host.tell(R.string.library_same, null, name);
 		} else if (compared.published().equals(compared.was())) {
 			host.tell(R.string.library_up_to_date, null, name);
-			// A library that came along may lack its line.
-			moved = !compared.take().names().isEmpty();
 		} else {
 			// No file differs: only the manifest says another version.
 			host.tell(R.string.library_is_version, null, name,
 					LibraryAdding.version(compared.published()));
-			moved = true;
 		}
-		if (!moved) {
+		if (!compared.take().says() && !compared.canAbort()) {
 			host.release(project);
 			return;
 		}
-		// Asked for once: the manifest says it from now on.
-		Map<String, String> names = new LinkedHashMap<>(
-				compared.take().names());
-		names.putAll(compared.origin());
-		AddingLibrary.name(project, compared.manifest(), names, was, null,
-				(named, why) -> {
-					if (why != null) {
-						host.tell(R.string.library_not_updated, null, name,
-								why);
-					}
-					saved(key, project, named != null
-							? compared.manifest() : null, store ->
-							LibraryUpdate.named(store, compared.copy(),
-									compared.published(), null), () -> {
-						host.changed(key);
-						host.release(project);
-					});
-				});
-	}
-
-	// What the manifest of copy says of the libraries, as texts has it; none
-	// where that cannot be read.
-	@NonNull
-	private static Map<String, String> libraries(
-			@NonNull OpenProject.FolderTexts texts, @NonNull ProjectPath copy) {
-		ProjectPath manifest = LibraryUpdate.manifestOf(copy);
-		if (manifest == null) {
-			return Map.of();
-		}
-		Text open = texts.texts().get(manifest);
-		String text = open != null ? open.toString() : null;
-		if (text == null && texts.files().read(manifest)
-				instanceof ProjectFiles.Content content) {
-			text = SourceText.decode(content.bytes());
-		}
-		if (text != null) {
-			try {
-				return LibraryAdding.libraries(text, manifest);
-			} catch (LibraryAdding.Refused e) {
-				// It is told as what it is, where it is read for the update.
+		finish(key, project, copy, store -> UpdateLog.begin(store, compared,
+				compared.take(), false), new Finished() {
+			@Override
+			public void done(@NonNull UpdateLog log, @Nullable Said why) {
+				if (why != null) {
+					failed(why, false);
+				}
 			}
-		}
-		return Map.of();
+
+			@Override
+			public void failed(@NonNull Said why, boolean half) {
+				host.tell(R.string.library_not_updated, null, name, why);
+			}
+		}, asker);
 	}
 
-	private interface Marking {
-		void done(@NonNull ProjectStore store);
+	private interface Finished {
+		// why: the manifest does not say it, or somebody else changed that.
+		void done(@NonNull UpdateLog log, @Nullable Said why);
+
+		// half: it goes on with the next look at the copy.
+		void failed(@NonNull Said why, boolean half);
 	}
 
-	// The mark of a merge goes once the manifest, which says what the files
-	// are, is stored; null: it could not be written.
-	private void saved(@NonNull String key, @NonNull OpenProject project,
-			@Nullable ProjectPath manifest, @NonNull Marking marking,
-			@NonNull Runnable done) {
-		if (manifest == null) {
-			done.run();
-			return;
-		}
-		project.save(manifest, outcome -> {
-			if (outcome != null && !(outcome instanceof OpenProject.Saved)) {
-				done.run();
+	// Do what UpdateLog has for copy, once begins has run: its files, then
+	// the manifest's lines, then what waited goes. Releases project.
+	private void finish(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath copy, @NonNull Work begins,
+			@NonNull Finished then, @Nullable Asker asker) {
+		ProjectPath manifest = LibraryUpdate.manifestOf(copy);
+		UpdateLog[] log = {null};
+		boolean[] half = {false};
+		boolean[] names = {false};
+		host.change(key, store -> {
+			try {
+				begins.run(store);
+				log[0] = UpdateLog.finish(store, copy);
+				// Where none is any more, or it is in no lib/, nothing does.
+				names[0] = manifest != null &&
+						store.read(manifest) != null;
+				return new ProjectStore.Done(null);
+			} catch (LibraryUpdate.Half e) {
+				half[0] = true;
+				return refused(e.said());
+			} catch (LibraryAdding.Refused e) {
+				return refused(e.said());
+			} catch (OutOfMemoryError e) {
+				return refused(ProjectFiles.NO_MEMORY);
+			}
+		}, change -> project.refresh(read -> {
+			if (change instanceof ProjectStore.Refused refused) {
+				host.changed(key);
+				host.release(project);
+				then.failed(refused.said(), half[0]);
 				return;
 			}
-			mark(key, marking, done);
+			if (!log[0].isUndo() && asker != null) {
+				asker.leave(key, copy);
+				project.forgetUpdate(copy);
+			}
+			name(project, manifest, names[0] ? log[0] : null, (why, waits) ->
+					host.change(key, store -> {
+						try {
+							if (!waits) {
+								log[0].end(store);
+							}
+							return new ProjectStore.Done(null);
+						} catch (LibraryAdding.Refused e) {
+							return refused(e.said());
+						}
+					}, ended -> {
+						host.changed(key);
+						host.release(project);
+						then.done(log[0], ended instanceof
+								ProjectStore.Refused refused
+								? refused.said() : why);
+					}));
+		}));
+	}
+
+	private interface NamedThen {
+		// waits: it cannot be said now, and may be later.
+		void done(@Nullable Said why, boolean waits);
+	}
+
+	// The manifest says what log, if any, has for it, and is saved.
+	private static void name(@NonNull OpenProject project,
+			@Nullable ProjectPath manifest, @Nullable UpdateLog log,
+			@NonNull NamedThen then) {
+		if (log == null) {
+			then.done(null, false);
+			return;
+		}
+		project.load(manifest, ProjectStore.UNKNOWN, problem -> {
+			Document document = project.document(manifest);
+			if (document == null || project.conflict(manifest) != null) {
+				then.done(document == null ? problem : Said.of(
+						Said.Kind.CHANGED_ELSEWHERE, manifest.toString()),
+						true);
+				return;
+			}
+			String there = document.text().toString();
+			try {
+				Map<String, String> says = LibraryAdding.entries(there,
+						manifest);
+				String text = LibraryAdding.named(there, manifest,
+						log.names(says));
+				if (!text.equals(there)) {
+					document.replace(0, there.length(), Text.of(text));
+				}
+				Said other = log.saysElse(says) ? Said.of(
+						Said.Kind.CHANGED_SINCE, manifest.toString()) : null;
+				project.save(manifest, outcome -> {
+					Said why = why(manifest, outcome);
+					then.done(why != null ? why : other, why != null);
+				});
+			} catch (LibraryAdding.Refused e) {
+				then.done(e.said(), true);
+			}
 		});
 	}
 
-	private void mark(@NonNull String key, @NonNull Marking marking,
-			@NonNull Runnable done) {
-		host.change(key, store -> {
-			marking.done(store);
-			return new ProjectStore.Done(null);
-		}, change -> done.run());
+	// What log did, with its Undo.
+	private void told(@NonNull String key, @NonNull ProjectPath copy,
+			@NonNull UpdateLog log, @Nullable Said why) {
+		String name = copy.getFileName();
+		Runnable undo = log.isUndo() || !log.changes() ? null
+				: undo(key, copy, log);
+		String kept = "";
+		for (ProjectPath folder : log.kept()) {
+			kept += (kept.isEmpty() ? "" : ", ") +
+					LibraryUpdateSheet.shown(folder);
+		}
+		ProjectPath old = log.replaced();
+		if (why != null) {
+			// The files are there, the manifest's lines are not.
+			host.tell(R.string.library_half, undo, name, log.withKept(why));
+		} else if (!kept.isEmpty()) {
+			host.tell(R.string.library_kept, undo, name, old == null ? kept
+					: Said.of(Said.Kind.ALSO, Said.reason(kept), Said.of(
+							Said.Kind.OLD_IN, LibraryUpdateSheet.shown(old))));
+		} else if (old != null && log.version() > 0) {
+			host.tell(R.string.library_replaced, undo, name,
+					log.version(), LibraryUpdateSheet.shown(old));
+		} else if (!log.isUndo()) {
+			host.tell(log.version() > 0 ? R.string.library_is_version
+					: R.string.library_updated, undo, name, log.version());
+		}
 	}
 
 	// What is no text of the folder, for a thread that is not the queue's:
@@ -807,48 +939,43 @@ final class UpdatingLibrary {
 		return folder != null ? LibraryUpdateSheet.shown(folder) : path;
 	}
 
-	// moved: the library is where it was chosen, which the manifest says
-	// once one of the two is done.
+	// seen: what waited, see HalfUpdate.seen.
 	private void show(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryUpdate.Compared compared,
 			@Nullable LibraryAdding.Source source,
-			@NonNull Map<String, String> was, boolean moved,
-			@NonNull Asker asker) {
-		String in = compared.manifest().getFolder();
-		asker.show(compared, in.isEmpty() ? project.name()
-				: in.substring(in.lastIndexOf('/') + 1),
+			@NonNull String seen, @NonNull Asker asker) {
+		// The only one of a sheet with sides that has files to decide.
+		LibraryUpdate.Compared merge = compared.merge() != null
+				? compared.merge() : compared;
+		asker.show(compared, shader(compared.copy(), project),
 				new LibraryUpdateSheet.Chosen() {
 			@Override
 			public void apply(@NonNull LibraryUpdate.Side side,
 					boolean keep) {
-				Map<String, String> names = new LinkedHashMap<>(side.names());
-				if (moved || compared.published() != null) {
-					names.putAll(compared.origin());
-				}
-				UpdatingLibrary.this.apply(key, compared, source, side, names,
-						was, keep, asker);
+				UpdatingLibrary.this.apply(key, compared.of(side), source,
+						side, seen, keep, asker);
 			}
 
 			@Override
 			public void decide(@Nullable String file) {
 				String first = file;
-				for (HalfUpdate.Clash clash : compared.take().clashes()) {
+				for (HalfUpdate.Clash clash : merge.take().clashes()) {
 					if (first == null && clash.isText() && clash.open() > 0) {
 						first = clash.file();
 					}
 				}
-				ProjectPath path = compared.half().merged(first);
-				begin(key, compared, null, null, asker, () ->
+				ProjectPath path = merge.half().merged(first);
+				begin(key, merge, seen, null, null, asker, () ->
 						asker.edit(key, path));
 			}
 
 			@Override
 			public void choose(@NonNull HalfUpdate.Clash clash,
 					@NonNull HalfUpdate.Choice choice) {
-				begin(key, compared, clash, choice, asker, () -> {
+				begin(key, merge, seen, clash, choice, asker, () -> {
 					busy = true;
 					compare(key, compared.copy(), null, source,
-							compared.base(), compared.was(),
+							merge.base(), merge.was(),
 							new AtomicBoolean(true), new Runnable[]{null},
 							asker);
 				});
@@ -857,21 +984,32 @@ final class UpdatingLibrary {
 			@Override
 			public void abort() {
 				asker.abandon(compared.copy(), LibraryAdding.version(
-						compared.was()), null, () -> UpdatingLibrary.this.abort(key,
-						compared.copy(), asker));
+						compared.was()), null, () ->
+						UpdatingLibrary.this.abort(key, compared.copy(), seen,
+								asker));
 			}
 		});
+	}
+
+	// What the shader that has copy in its lib/ is called; null for a folder
+	// that has no name.
+	@Nullable
+	static String shader(@NonNull ProjectPath copy,
+			@NonNull OpenProject project) {
+		String in = LibraryUpdate.manifestOf(copy).getFolder();
+		return in.isEmpty() ? project.name()
+				: in.substring(in.lastIndexOf('/') + 1);
 	}
 
 	// Write what is decided so far, and choice of clash, if any; then done,
 	// once open files read as they are now.
 	private void begin(@NonNull String key,
-			@NonNull LibraryUpdate.Compared compared,
+			@NonNull LibraryUpdate.Compared compared, @NonNull String seen,
 			@Nullable HalfUpdate.Clash clash,
 			@Nullable HalfUpdate.Choice choice, @NonNull Asker asker,
 			@NonNull Runnable done) {
 		List<ProjectPath> written = new ArrayList<>();
-		change(key, compared.copy(), store -> {
+		change(key, compared.copy(), seen, store -> {
 			written.addAll(compared.half().write(store,
 					compared.take().clashes()));
 			if (clash != null) {
@@ -887,15 +1025,17 @@ final class UpdatingLibrary {
 
 	// What is typed in the files that go is of no use, but for its Undo.
 	private void abort(@NonNull String key, @NonNull ProjectPath copy,
-			@NonNull Asker asker) {
+			@NonNull String seen, @NonNull Asker asker) {
 		asker.ended();
-		asker.leave(key, copy);
-		change(key, copy, store -> HalfUpdate.abort(store, copy), asker,
-				project -> project.refresh(read -> {
-					project.forgetUpdate(copy);
-					host.changed(key);
-					host.release(project);
-				}));
+		change(key, copy, seen, store -> LibraryUpdate.abort(store, copy),
+				asker, project -> {
+			asker.leave(key, copy);
+			project.refresh(read -> {
+				project.forgetUpdate(copy);
+				host.changed(key);
+				host.release(project);
+			});
+		});
 	}
 
 	private interface Work {
@@ -906,9 +1046,30 @@ final class UpdatingLibrary {
 		void done(@NonNull OpenProject project);
 	}
 
-	// work in what waits for copy, on the queue; done releases the project.
+	// Whether seen is what waits still. Another window may have begun,
+	// decided or given up since: then nothing is done, and it compares again.
+	private static boolean isSeen(@NonNull ProjectStore store,
+			@NonNull ProjectPath copy, @NonNull String seen,
+			@NonNull boolean[] again) throws LibraryAdding.Refused {
+		again[0] = !HalfUpdate.seen(store, copy).equals(seen);
+		return !again[0];
+	}
+
+	private void refused(@NonNull String key, @NonNull ProjectPath copy,
+			@NonNull Said why, boolean again, @NonNull Asker asker) {
+		host.tell(R.string.library_not_updated, null, copy.getFileName(),
+				why);
+		if (again) {
+			asker.ended();
+			compare(key, copy, asker);
+		}
+	}
+
+	// work in what waits for copy, on the queue, if it is what was seen; done
+	// releases the project.
 	private void change(@NonNull String key, @NonNull ProjectPath copy,
-			@NonNull Work work, @NonNull Asker asker, @NonNull Worked done) {
+			@NonNull String seen, @NonNull Work work, @NonNull Asker asker,
+			@NonNull Worked done) {
 		if (busy) {
 			return;
 		}
@@ -921,13 +1082,17 @@ final class UpdatingLibrary {
 						copy.getFileName(), problem);
 				return;
 			}
-			save(project, copy, unsaved -> host.change(key, store -> {
+			boolean[] again = {false};
+			read(project, copy, copy, (texts, unsaved) -> host.change(key,
+					store -> {
 				try {
+					if (!isSeen(store, copy, seen, again)) {
+						throw LibraryUpdate.changed(copy);
+					}
 					work.run(store);
 					return new ProjectStore.Done(null);
 				} catch (LibraryAdding.Refused e) {
-					return new ProjectStore.Refused(
-							ProjectStore.Refusal.FAILED, e.said());
+					return refused(e.said());
 				} catch (OutOfMemoryError e) {
 					return refused(ProjectFiles.NO_MEMORY);
 				}
@@ -935,9 +1100,8 @@ final class UpdatingLibrary {
 				busy = false;
 				if (change instanceof ProjectStore.Refused refused) {
 					asker.ended();
-					host.tell(R.string.library_not_updated, null,
-							copy.getFileName(), refused.said());
 					host.release(project);
+					refused(key, copy, refused.said(), again[0], asker);
 					return;
 				}
 				done.done(project);
@@ -952,102 +1116,63 @@ final class UpdatingLibrary {
 	private void apply(@NonNull String key,
 			@NonNull LibraryUpdate.Compared compared,
 			@Nullable LibraryAdding.Source source,
-			@NonNull LibraryUpdate.Side side,
-			@NonNull Map<String, String> names,
-			@NonNull Map<String, String> was, boolean keep,
-			@NonNull Asker asker) {
+			@NonNull LibraryUpdate.Side shown, @NonNull String seen,
+			boolean keep, @NonNull Asker asker) {
 		if (busy) {
 			return;
 		}
 		busy = true;
-		String name = compared.copy().getFileName();
+		ProjectPath copy = compared.copy();
 		projects.look(key, (project, problem) -> {
 			if (project == null) {
 				busy = false;
-				host.tell(R.string.library_not_updated, null, name,
-						problem);
+				refused(key, copy, problem, false, asker);
 				return;
 			}
 			// What was typed or written since the sheet came up was not shown.
-			read(project, compared.copy(), compared.library(),
-					(texts, changed) -> {
-				if (changed == null) {
-					apply(key, project, texts, compared, source, side, names,
-							was, keep, asker);
+			read(project, copy, compared.library(), (texts, changed) -> {
+				if (changed != null) {
+					busy = false;
+					refused(key, copy, changed, false, asker);
+					host.release(project);
 					return;
 				}
-				busy = false;
-				host.tell(R.string.library_not_updated, null, name, changed);
-				host.release(project);
-			});
-		});
-	}
+				boolean[] again = {false};
+				finish(key, project, copy, store -> {
+					if (!isSeen(store, copy, seen, again)) {
+						throw LibraryUpdate.changed(copy);
+					}
+					try {
+						UpdateLog.begin(store, compared, compared.again(shown,
+								compared(store, texts, copy, compared.library(),
+										source, compared.base(),
+										compared.was())), keep);
+					} catch (LibraryUpdate.Gone e) {
+						// Moved or deleted since the sheet.
+						throw LibraryUpdate.changed(compared.library());
+					} catch (LibraryUpdate.Published e) {
+						throw LibraryUpdate.changed(compared.manifest());
+					}
+				}, new Finished() {
+					@Override
+					public void done(@NonNull UpdateLog log,
+							@Nullable Said why) {
+						busy = false;
+						told(key, copy, log, why);
+					}
 
-	private void apply(@NonNull String key, @NonNull OpenProject project,
-			@NonNull OpenProject.FolderTexts texts,
-			@NonNull LibraryUpdate.Compared compared,
-			@Nullable LibraryAdding.Source source,
-			@NonNull LibraryUpdate.Side shown,
-			@NonNull Map<String, String> names,
-			@NonNull Map<String, String> was, boolean keep,
-			@NonNull Asker asker) {
-		LibraryUpdate.Applied[] applied = {null};
-		LibraryUpdate.Side[] side = {null};
-		boolean[] half = {false};
-		host.change(key, store -> {
-			// A line written while the sheet was open was not shown there.
-			if (LibraryAdding.saysElse(libraries(texts, compared.copy()),
-					names, was)) {
-				return refused(Said.of(Said.Kind.CHANGED_SINCE,
-						compared.manifest().toString()));
-			}
-			try {
-				side[0] = compared.again(shown, compared(store, texts,
-						compared.copy(), compared.library(), source,
-						compared.base(), compared.was()));
-				applied[0] = LibraryUpdate.apply(store, side[0], keep);
-				return new ProjectStore.Done(null);
-			} catch (LibraryUpdate.Half e) {
-				half[0] = true;
-				return refused(e.said());
-			} catch (LibraryAdding.Refused e) {
-				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-						e.said());
-			} catch (LibraryUpdate.Gone e) {
-				// Moved or deleted, or the manifest changed, since the sheet.
-				return refused(Said.of(Said.Kind.CHANGED_SINCE, e.path));
-			} catch (LibraryUpdate.Published e) {
-				return refused(Said.of(Said.Kind.CHANGED_SINCE,
-						compared.manifest().toString()));
-			} catch (OutOfMemoryError e) {
-				return refused(ProjectFiles.NO_MEMORY);
-			}
-		}, change -> {
-			busy = false;
-			if (change instanceof ProjectStore.Refused refused) {
-				host.tell(half[0] ? R.string.library_half
-						: R.string.library_not_updated, null,
-						compared.copy().getFileName(), refused.said());
-				project.refresh(read -> {
-					host.changed(key);
-					host.release(project);
-				});
-				return;
-			}
-			asker.leave(key, compared.copy());
-			project.forgetUpdate(compared.copy());
-			LibraryUpdate.Applied done = applied[0];
-			// The new files show in the editor; Undo there leads back to
-			// what was not saved.
-			List<ProjectPath> paths = new ArrayList<>();
-			for (ProjectPath path : done.unsaved().keySet()) {
-				// Of a file that goes, the text stays open, as after any delete.
-				if (side[0].written().get(path) != null) {
-					paths.add(path);
-				}
-			}
-			reload(project, paths, () -> named(key, project, compared, names,
-					was, done));
+					@Override
+					public void failed(@NonNull Said why, boolean half) {
+						busy = false;
+						if (half) {
+							host.tell(R.string.library_half, null,
+									copy.getFileName(), why);
+						} else {
+							refused(key, copy, why, again[0], asker);
+						}
+					}
+				}, asker);
+			});
 		});
 	}
 
@@ -1061,59 +1186,10 @@ final class UpdatingLibrary {
 		project.reload(path, problem -> reload(project, paths, done));
 	}
 
-	private void named(@NonNull String key, @NonNull OpenProject project,
-			@NonNull LibraryUpdate.Compared compared,
-			@NonNull Map<String, String> names,
-			@NonNull Map<String, String> was,
-			@NonNull LibraryUpdate.Applied applied) {
-		if (names.isEmpty()) {
-			told(key, project, compared, applied, null, null, null);
-			return;
-		}
-		// The library runs without its line, so a manifest that cannot be
-		// read now undoes nothing.
-		ProjectPath manifest = compared.manifest();
-		AddingLibrary.name(project, manifest, names, was, null,
-				(named, why) -> saved(key, project, named != null &&
-								compared.published() != null ? manifest : null,
-						store -> LibraryUpdate.named(store, compared.copy(),
-								compared.published(), applied),
-						() -> told(key, project, compared, applied, manifest,
-								named, why)));
-	}
-
-	private void told(@NonNull String key, @NonNull OpenProject project,
-			@NonNull LibraryUpdate.Compared compared,
-			@NonNull LibraryUpdate.Applied applied,
-			@Nullable ProjectPath manifest, @Nullable AddingLibrary.Named named,
-			@Nullable Said why) {
-		host.changed(key);
-		String published = compared.published();
-		Runnable undo = undo(key, applied, manifest, named);
-		String name = compared.copy().getFileName();
-		if (why != null) {
-			// The files are there, the manifest's lines are not.
-			host.tell(R.string.library_half, undo, name, why);
-		} else {
-			host.tell(published != null ? R.string.library_is_version
-					: R.string.library_updated, undo, name,
-					LibraryAdding.version(published));
-		}
-		host.release(project);
-	}
-
-	private static void write(@NonNull Document document,
-			@NonNull String text) {
-		if (!document.text().toString().equals(text)) {
-			document.replace(0, document.text().length(), Text.of(text));
-		}
-	}
-
 	// All of it, or nothing and why; done once, and offered again where it
 	// fails.
-	private Runnable undo(@NonNull String key,
-			@NonNull LibraryUpdate.Applied applied,
-			@Nullable ProjectPath manifest, @Nullable AddingLibrary.Named named) {
+	private Runnable undo(@NonNull String key, @NonNull ProjectPath copy,
+			@NonNull UpdateLog log) {
 		boolean[] undone = {false};
 		return () -> {
 			if (undone[0]) {
@@ -1122,87 +1198,34 @@ final class UpdatingLibrary {
 			undone[0] = true;
 			projects.look(key, (project, problem) -> {
 				if (project == null) {
-					host.tell(R.string.library_not_put_back, undo(key, applied,
-							manifest, named), problem);
-				} else if (named == null) {
-					undo(key, project, applied, null, null);
-				} else {
-					project.load(manifest, ProjectStore.UNKNOWN, unread ->
-							undo(key, project, applied, manifest, named));
+					notPutBack(key, copy, log, problem);
+					return;
 				}
+				read(project, copy, log.target(), (texts, changed) -> {
+					if (changed != null) {
+						notPutBack(key, copy, log, changed);
+						host.release(project);
+						return;
+					}
+					finish(key, project, copy, log::undo, new Finished() {
+						@Override
+						public void done(@NonNull UpdateLog back,
+								@Nullable Said why) {
+							told(key, copy, back, why);
+						}
+
+						@Override
+						public void failed(@NonNull Said why, boolean half) {
+							notPutBack(key, copy, log, why);
+						}
+					}, null);
+				});
 			});
 		};
 	}
 
-	private void undo(@NonNull String key, @NonNull OpenProject project,
-			@NonNull LibraryUpdate.Applied applied,
-			@Nullable ProjectPath manifest, @Nullable AddingLibrary.Named named) {
-		Map<ProjectPath, String> texts = applied.unsaved();
-		String changed = null;
-		Document names = manifest != null ? project.document(manifest) : null;
-		if (named != null && (names == null ||
-				!names.text().toString().equals(named.after()))) {
-			changed = manifest.toString();
-		}
-		for (ProjectPath path : project.unsaved()) {
-			Document document = project.document(path);
-			// The text of a file that went is still the one it had.
-			if (applied.wrote(path) && !(document != null &&
-					document.text().toString().equals(texts.get(path)))) {
-				changed = path.toString();
-			}
-		}
-		if (changed != null) {
-			host.tell(R.string.library_not_put_back, undo(key, applied,
-					manifest, named), Said.of(Said.Kind.CHANGED_AFTER,
-					changed));
-			host.release(project);
-			return;
-		}
-		Said[] left = {null};
-		host.change(key, store -> {
-			left[0] = applied.takeBack(store);
-			return new ProjectStore.Done(null);
-		}, change -> {
-			if (left[0] != null) {
-				host.tell(R.string.library_not_put_back, undo(key, applied,
-						manifest, named), left[0]);
-			} else if (names != null) {
-				write(names, named.before());
-			}
-			project.refresh(read -> write(project,
-					left[0] != null ? new ArrayList<>()
-							: new ArrayList<>(texts.entrySet()), () -> {
-						Runnable done = () -> {
-							host.changed(key);
-							host.release(project);
-						};
-						if (left[0] == null && named == null) {
-							// The manifest still says what it said.
-							mark(key, applied::named, done);
-							return;
-						}
-						saved(key, project, left[0] == null ? manifest : null,
-								applied::named, done);
-					}));
-		});
-	}
-
-	// What was not saved is unsaved text again.
-	private static void write(@NonNull OpenProject project,
-			@NonNull List<Map.Entry<ProjectPath, String>> texts,
-			@NonNull Runnable done) {
-		if (texts.isEmpty()) {
-			done.run();
-			return;
-		}
-		Map.Entry<ProjectPath, String> text = texts.remove(0);
-		project.load(text.getKey(), ProjectStore.UNKNOWN, problem -> {
-			Document document = project.document(text.getKey());
-			if (document != null) {
-				write(document, text.getValue());
-			}
-			write(project, texts, done);
-		});
+	private void notPutBack(@NonNull String key, @NonNull ProjectPath copy,
+			@NonNull UpdateLog log, @NonNull Said why) {
+		host.tell(R.string.library_not_put_back, undo(key, copy, log), why);
 	}
 }

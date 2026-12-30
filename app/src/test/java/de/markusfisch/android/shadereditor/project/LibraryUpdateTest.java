@@ -6,6 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -20,6 +21,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -41,11 +43,13 @@ public class LibraryUpdateTest {
 
 	private ProjectOnDisk disk;
 	private File root;
+	private WaitingUpdates updates;
 
 	private void open(String... files) throws IOException {
 		File at = folder.newFolder();
 		disk = new ProjectOnDisk(at, Long.MAX_VALUE, files);
 		root = new File(at, "project");
+		updates = new WaitingUpdates(new File("/updates"), new MemoryDisk());
 	}
 
 	// Sunset, which has copy, and the library glow, with a main.frag.
@@ -66,8 +70,8 @@ public class LibraryUpdateTest {
 				String.join("\n", lines) + "\n}\n";
 	}
 
-	private DirectoryProjectFiles files() {
-		return new DirectoryProjectFiles(root);
+	private ProjectStore files() {
+		return WaitingUpdates.in(new DirectoryProjectFiles(root), updates);
 	}
 
 	private LibraryUpdate.Compared compare(ProjectPath library)
@@ -296,8 +300,7 @@ public class LibraryUpdateTest {
 				"new/b.glsl", LibraryUpdate.State.NEW,
 				"old/a.glsl", LibraryUpdate.State.GOES),
 				compared.take().files());
-		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-				compared.take(), true);
+		UpdateLog applied = Applying.take(files(), compared, true);
 		Map<String, String> after = new TreeMap<>(before);
 		after.put("Sunset/lib/glow/glow.glsl", GLOW + FOG);
 		after.put("Sunset/lib/glow/LICENSE", "free\n");
@@ -312,7 +315,7 @@ public class LibraryUpdateTest {
 		after.put("Sunset/lib/glow old/old/a.glsl", "float a;\n");
 		assertEquals(after, all());
 		assertTrue(compare().same());
-		assertNull(applied.takeBack(files()));
+		assertNull(Applying.undo(files(), applied, COPY));
 		assertEquals(before, all());
 	}
 
@@ -321,7 +324,7 @@ public class LibraryUpdateTest {
 	public void theOldCopyKeptAsideIsNoWarning() throws Exception {
 		open(shader("gl_FragColor = vec4(glow(vec2(1.0), 1.0));"), GLOW,
 				GLOW + FOG);
-		LibraryUpdate.apply(files(), compare().take(), true);
+		Applying.take(files(), compare(), true);
 		put("glow/glow.glsl", GLOW + FOG + "float more;\n");
 		assertEquals(List.of(), compare().take().calls().unread());
 	}
@@ -364,9 +367,9 @@ public class LibraryUpdateTest {
 		put("Sunset/lib/glow/LICENSE", "older\n");
 		put("glow old/a.txt", "taken\n");
 		Map<String, String> after = all();
-		LibraryUpdate.Side side = compare().put();
-		assertEquals(ProjectPath.of("glow old 2"), side.keep());
-		LibraryUpdate.apply(files(), side, true);
+		LibraryUpdate.Compared compared = compare();
+		assertEquals(ProjectPath.of("glow old 2"), compared.put().keep());
+		Applying.put(files(), compared, true);
 		after.put("glow/glow.glsl", GLOW + FOG);
 		after.put("glow old 2/", "");
 		after.put("glow old 2/.aside", "");
@@ -375,7 +378,7 @@ public class LibraryUpdateTest {
 	}
 
 	@Test
-	public void unsavedTextCountsAndIsKept() throws Exception {
+	public void unsavedTextCountsAndIsNotReplaced() throws Exception {
 		open(shader(""), GLOW, GLOW);
 		ProjectPath file = ProjectPath.of("Sunset/lib/glow/glow.glsl");
 		disk.project.load(file, ProjectStore.UNKNOWN,
@@ -387,24 +390,43 @@ public class LibraryUpdateTest {
 		LibraryUpdate.Compared compared = compare();
 		assertEquals(NOW, compared.put().changed());
 		assertSame(compared.put(), compared.later());
-		LibraryUpdate.Applied taken = LibraryUpdate.apply(files(),
-				compared.take(), true);
-		assertEquals(Map.of(file, FOG + GLOW), taken.unsaved());
-		assertEquals(FOG + GLOW, all().get("Sunset/lib/glow old/glow.glsl"));
-		assertNull(taken.takeBack(files()));
-		LibraryUpdate.apply(files(), compared.put(), false);
-		assertEquals(FOG + GLOW, all().get("glow/glow.glsl"));
-		assertEquals(FOG + GLOW, document.text().toString());
+		// Nor is it written over before it is saved.
+		assertThrows(LibraryAdding.Refused.class, () ->
+				Applying.take(files(), compared, true));
+		assertEquals(GLOW, all().get("Sunset/lib/glow/glow.glsl"));
+	}
+
+	// It has neither its line ends nor its byte order mark.
+	@Test
+	public void aFileOpenInTheEditorIsReplacedAsItIsStored()
+			throws Exception {
+		for (ProjectPath file : List.of(ProjectPath.of(COPY + "/glow.glsl"),
+				ProjectPath.of("glow/glow.glsl"))) {
+			String old = "\ufeff" + GLOW.replace("\n", "\r\n");
+			open(shader(""), old, old + FOG);
+			disk.project.load(file, ProjectStore.UNKNOWN, problem -> {
+			});
+			disk.settle();
+			Map<String, String> before = all();
+			UpdateLog log = Applying.take(files(), compare(), false);
+			assertEquals(old + FOG, all().get(COPY + "/glow.glsl"));
+			disk.project.refresh(read -> {
+			});
+			disk.settle();
+			assertTrue(compare().same());
+			assertNull(Applying.undo(files(), log, COPY));
+			assertEquals(before, all());
+		}
 	}
 
 	@Test
 	public void whatWasChangedSinceIsNotReplaced() throws Exception {
 		open(shader(""), GLOW, GLOW + FOG);
-		LibraryUpdate.Side take = compare().take();
+		LibraryUpdate.Compared compared = compare();
 		put("Sunset/lib/glow/glow.glsl", "float mine;\n");
 		Map<String, String> before = all();
 		try {
-			LibraryUpdate.apply(files(), take, true);
+			Applying.take(files(), compared, true);
 			fail("replaced");
 		} catch (LibraryAdding.Refused e) {
 			assertTrue(e.getMessage(), e.getMessage()
@@ -412,12 +434,11 @@ public class LibraryUpdateTest {
 		}
 		assertEquals(before, all());
 		// Nor is it taken back.
-		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-				compare().take(), false);
+		UpdateLog applied = Applying.take(files(), compare(), false);
 		put("Sunset/lib/glow/glow.glsl", "float later;\n");
 		before = all();
 		assertEquals("Sunset/lib/glow/glow.glsl was changed since",
-				applied.takeBack(files()).english());
+				Applying.undo(files(), applied, COPY).english());
 		assertEquals(before, all());
 	}
 
@@ -428,13 +449,13 @@ public class LibraryUpdateTest {
 		put("Sunset/lib/glow/old.glsl", "float a;\n");
 		put("glow/new/b.glsl", "float b;\n");
 		Map<String, String> before = all();
-		LibraryUpdate.Side take = compare().take();
+		LibraryUpdate.Compared compared = compare();
 		int changes = 0;
 		for (boolean failed = true; failed; ++changes) {
 			int[] left = {changes};
 			ProjectStore failing = failing(left);
 			try {
-				LibraryUpdate.apply(failing, take, true);
+				Applying.take(failing, compared, true);
 				failed = false;
 			} catch (LibraryAdding.Refused e) {
 				assertEquals(before, all());
@@ -447,7 +468,7 @@ public class LibraryUpdateTest {
 	}
 
 	private ProjectStore failing(int[] left) {
-		DirectoryProjectFiles files = files();
+		ProjectStore files = files();
 		return (ProjectStore) java.lang.reflect.Proxy.newProxyInstance(
 				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
 				(proxy, method, arguments) ->
@@ -473,8 +494,8 @@ public class LibraryUpdateTest {
 		LibraryUpdate.Compared compared = compare(ProjectPath.of("light"));
 		assertTrue(compared.take().changes());
 		assertEquals("{\"libraries\": {\"glow\": \"../light\"}}\n",
-				LibraryAdding.named(MANIFEST, compared.manifest(),
-						compared.origin()));
+				LibraryAdding.named(MANIFEST, compared.manifest(), Map.of(
+						"glow", compared.take().names().get("").now())));
 	}
 
 	@Test
@@ -496,14 +517,13 @@ public class LibraryUpdateTest {
 	@Test
 	public void whatItNeedsNowComesAlong() throws Exception {
 		open(shader(""), GLOW, "#include <hash/hash.glsl>\n" + GLOW);
-		LibraryUpdate.Side take = compare().take();
-		assertEquals(List.of("hash"), take.needed());
+		LibraryUpdate.Compared compared = compare();
+		assertEquals(List.of("hash"), compared.take().needed());
 		Map<String, String> before = all();
-		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(), take,
-				false);
+		UpdateLog applied = Applying.take(files(), compared, false);
 		assertEquals("float hash;\n",
 				all().get("Sunset/lib/hash/hash.glsl"));
-		assertNull(applied.takeBack(files()));
+		assertNull(Applying.undo(files(), applied, COPY));
 		assertEquals(before, all());
 	}
 
@@ -529,7 +549,7 @@ public class LibraryUpdateTest {
 		open(shader(""), GLOW, GLOW);
 		byte[] bytes = {0, (byte) 0xff, 13, 10, (byte) 0x89};
 		Files.write(new File(root, "glow/ramp.png").toPath(), bytes);
-		LibraryUpdate.apply(files(), compare().take(), true);
+		Applying.take(files(), compare(), true);
 		assertArrayEquals(bytes, Files.readAllBytes(
 				new File(root, "Sunset/lib/glow/ramp.png").toPath()));
 	}
@@ -543,17 +563,21 @@ public class LibraryUpdateTest {
 			open(shader(""), GLOW, GLOW + FOG);
 			put("Sunset/lib/glow/old.glsl", "float mine;\n");
 			Map<String, String> before = all();
-			LibraryUpdate.Side take = compare().take();
+			LibraryUpdate.Compared compared = compare();
 			int[] left = {n};
 			ProjectStore store = store((name, call) ->
 					name.equals("read") && left[0]-- == 0
 							? new ProjectFiles.Failed("I/O error") : call.run());
 			try {
-				assertNull(LibraryUpdate.apply(store, take, false)
-						.takeBack(files()));
+				assertNull(Applying.undo(files(), Applying.take(store,
+						compared, false), COPY));
 				failed = left[0] < 0;
 			} catch (LibraryAdding.Refused e) {
 				assertTrue(e.getMessage(), e.getMessage().contains("I/O error"));
+			} catch (LibraryUpdate.Half e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("I/O error"));
+				assertNull(Applying.undo(files(), Applying.goOn(files(), COPY),
+						COPY));
 			}
 			assertEquals("read " + n, before, all());
 			assertTrue("ends", n < 40);
@@ -569,7 +593,7 @@ public class LibraryUpdateTest {
 	}
 
 	private ProjectStore store(Instead instead) {
-		DirectoryProjectFiles files = files();
+		ProjectStore files = files();
 		return (ProjectStore) java.lang.reflect.Proxy.newProxyInstance(
 				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
 				(proxy, method, arguments) -> instead.of(method.getName(),
@@ -577,79 +601,6 @@ public class LibraryUpdateTest {
 	}
 
 	private static final class Killed extends Error {
-	}
-
-	// A store that ends the app at the change after left more of them.
-	private ProjectStore dying(int left) {
-		int[] changes = {left};
-		return store((name, call) -> {
-			if ((name.equals("write") || name.equals("delete")) &&
-					changes[0]-- <= 0) {
-				throw new Killed();
-			}
-			return call.run();
-		});
-	}
-
-	// Whatever was written, the way that was cut off is chosen again, the
-	// old files are kept, and nothing tells of it afterwards.
-	@Test
-	public void whatWasCutOffIsFinishedTheSameWay() throws Exception {
-		for (boolean keep : new boolean[]{true, false}) {
-			for (boolean put : new boolean[]{false, true}) {
-				boolean killed = true;
-				for (int n = 0; killed; ++n) {
-					open(shader(""), GLOW + "// one\n", GLOW + FOG);
-					put("Sunset/lib/glow/a.glsl", "float a;\n");
-					put("glow/a.glsl", "float b;\n");
-					date("Sunset/lib/glow/a.glsl", put ? 1000 : 2_000_000);
-					date("Sunset/lib/glow/glow.glsl", put ? 1000 : 2_000_000);
-					String old = put ? GLOW + FOG : GLOW + "// one\n";
-					LibraryUpdate.Compared compared = compare();
-					assertFalse(compared.cut());
-					try {
-						LibraryUpdate.apply(dying(n), put ? compared.put()
-								: compared.take(), keep);
-						killed = false;
-					} catch (Killed e) {
-						compared = compare();
-						if (n > 0) {
-							String at = "keep " + keep + " put " + put + " " + n;
-							assertEquals(at, !compared.same(), compared.cut());
-							if (!compared.same()) {
-								LibraryUpdate.Side side = put ? compared.put()
-										: compared.take();
-								assertSame(at, side, compared.later());
-								LibraryUpdate.apply(files(), side, keep);
-							}
-							assertTrue(at, compare().same());
-							assertFalse(at, compare().cut());
-						}
-					}
-					if (keep && (n > 0 || !killed)) {
-						assertTrue(all().containsValue(old));
-						assertTrue(all().containsValue(put ? "float b;\n"
-								: "float a;\n"));
-					}
-				}
-			}
-		}
-	}
-
-	// Half taken back, neither way is the right one.
-	@Test
-	public void anUndoThatWasCutOffChoosesNone() throws Exception {
-		open(shader(""), GLOW, GLOW + FOG);
-		put("glow/a.glsl", "float b;\n");
-		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-				compare().take(), false);
-		try {
-			applied.takeBack(dying(2));
-			fail("not killed");
-		} catch (Killed e) {
-			assertTrue(compare().cut());
-			assertNull(compare().later());
-		}
 	}
 
 	private void assertTake(String shader, String was, String is,
@@ -807,11 +758,10 @@ public class LibraryUpdateTest {
 		put("Sunset/lib/glow/Noise/gone.glsl", "float gone;\n");
 		put("glow/noise/a.glsl", "float n;\n");
 		Map<String, String> before = all();
-		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-				compare().take(), false);
+		UpdateLog applied = Applying.take(files(), compare(), false);
 		assertTrue(compare().same());
 		assertTrue(all().containsKey("Sunset/lib/glow/noise/a.glsl"));
-		assertNull(applied.takeBack(files()));
+		assertNull(Applying.undo(files(), applied, COPY));
 		assertEquals(before, all());
 	}
 
@@ -819,7 +769,7 @@ public class LibraryUpdateTest {
 	public void whatCannotBePutBackIsNotSaidToBeAsItWas() throws Exception {
 		open(shader(""), GLOW, GLOW + FOG);
 		put("glow/a.glsl", "float b;\n");
-		LibraryUpdate.Side take = compare().take();
+		LibraryUpdate.Compared compared = compare();
 		int[] changes = {2};
 		ProjectStore full = store((name, call) ->
 				(name.equals("write") || name.equals("delete")) &&
@@ -827,12 +777,12 @@ public class LibraryUpdateTest {
 						? new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 								"full") : call.run());
 		try {
-			LibraryUpdate.apply(full, take, false);
+			Applying.take(full, compared, false);
 			fail("done");
 		} catch (LibraryUpdate.Half e) {
 			assertTrue(e.getMessage(), e.getMessage().contains("full"));
 		}
-		assertTrue(compare().cut());
+		assertTrue(UpdateLog.lies(files(), COPY));
 	}
 
 	@Test
@@ -840,15 +790,15 @@ public class LibraryUpdateTest {
 		open(shader(""), GLOW, GLOW + FOG);
 		put("glow/a.glsl", "float b;\n");
 		Map<String, String> before = all();
-		LibraryUpdate.Side take = compare().take();
+		LibraryUpdate.Compared compared = compare();
 		int[] writes = {2};
 		try {
-			LibraryUpdate.apply(store((name, call) -> {
+			Applying.take(store((name, call) -> {
 				if (name.equals("write") && writes[0]-- == 0) {
 					throw new OutOfMemoryError();
 				}
 				return call.run();
-			}), take, false);
+			}), compared, false);
 			fail("done");
 		} catch (LibraryAdding.Refused e) {
 			assertTrue(e.getMessage(), e.getMessage().contains(
@@ -867,77 +817,6 @@ public class LibraryUpdateTest {
 		assertEquals(2, asked[0]);
 	}
 
-	// The copy was being replaced, old files kept, when the app ended.
-	private void cutOff(int changes) throws Exception {
-		open(shader(""), "float mine1;\n", "float lib1;\n");
-		put("Sunset/lib/glow/b.glsl", "float mine2;\n");
-		put("glow/b.glsl", "float lib2;\n");
-		try {
-			LibraryUpdate.apply(dying(changes), compare().take(), true);
-			fail("not killed");
-		} catch (Killed e) {
-			assertTrue(compare().cut());
-		}
-	}
-
-	private boolean isKept(String text) throws IOException {
-		return all().containsValue(text);
-	}
-
-	@Test
-	public void whatIsWrittenAfterACutIsKeptToo() throws Exception {
-		String work = "float work;\n";
-		for (int n = 1; n < 5; ++n) {
-			cutOff(n);
-			put("Sunset/lib/glow/glow.glsl", work);
-			LibraryUpdate.apply(files(), compare().take(), true);
-			assertTrue("after " + n, isKept(work));
-			assertTrue(isKept("float mine1;\n") || n < 4);
-			assertTrue(isKept("float mine2;\n"));
-		}
-	}
-
-	@Test
-	public void aCutChoosesOnlyTheUpdateItCutOff() throws Exception {
-		// Deleted and added again, it is another copy.
-		cutOff(4);
-		files().delete(COPY);
-		put("Sunset/lib/glow/glow.glsl", "float work;\n");
-		assertFalse(compare().cut());
-		// The other way was chosen, so both were the same since.
-		cutOff(4);
-		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-				compare().put(), true);
-		put("Sunset/lib/glow/glow.glsl", "float work;\n");
-		assertFalse(compare().cut());
-		// Undone, the copy is a mix again.
-		put("Sunset/lib/glow/glow.glsl", all().get("glow/glow.glsl"));
-		assertNull(applied.takeBack(files()));
-		assertTrue(compare().cut());
-		assertSame(LibraryUpdate.State.CHANGES,
-				compare().take().files().values().iterator().next());
-		// With another library it says nothing of which is the right one.
-		put("light/glow.glsl", "float light;\n");
-		LibraryUpdate.Compared other = compare(ProjectPath.of("light"));
-		assertTrue(other.cut());
-		assertNull(other.later());
-	}
-
-	@Test
-	public void aFolderThatIsRenamedOrMovedIsStillKnownAsCutOff()
-			throws Exception {
-		cutOff(4);
-		ProjectPath away = ProjectPath.of("Sunset/lib/glare");
-		files().rename(COPY, away);
-		put("Sunset/lib/glow/glow.glsl", "float work;\n");
-		assertFalse(compare().cut());
-		files().delete(COPY);
-		files().rename(away, COPY);
-		LibraryUpdate.Compared compared = compare();
-		assertTrue(compared.cut());
-		assertSame(compared.take(), compared.later());
-	}
-
 	// Each change of an Undo in turn fails, once: asked again, all is back.
 	@Test
 	public void anUndoThatFailedCanBeAskedAgain() throws Exception {
@@ -948,18 +827,19 @@ public class LibraryUpdateTest {
 				put("Sunset/lib/glow/old.glsl", "float mine;\n");
 				put("glow/new.glsl", "float b;\n");
 				Map<String, String> before = all();
-				LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-						compare().take(), true);
+				UpdateLog applied = Applying.take(files(), compare(), true);
 				int[] left = {n};
-				Said problem = applied.takeBack(store((name, call) ->
+				Said problem = Applying.undo(store((name, call) ->
 						!name.equals(what) || left[0]-- != 0 ? call.run()
 								: what.equals("read")
 								? new ProjectFiles.Failed("I/O error")
 								: new ProjectStore.Refused(
-										ProjectStore.Refusal.FAILED, "I/O error")));
+										ProjectStore.Refusal.FAILED, "I/O error")),
+						applied, COPY);
 				failed = left[0] < 0;
 				if (problem != null) {
-					assertNull(what + " " + n, applied.takeBack(files()));
+					assertNull(what + " " + n,
+							Applying.undo(files(), applied, COPY));
 				}
 				// A folder that could not be deleted is empty.
 				Map<String, String> after = all();
@@ -971,50 +851,182 @@ public class LibraryUpdateTest {
 		}
 	}
 
-	// The storage takes both names for one folder, and a kill or a write
-	// that fails may leave one without a file.
-	@Test
-	public void anEmptyFolderInOtherCaseIsNotInTheWay() throws Exception {
-		boolean ended = true;
-		for (int n = 0; ended; ++n) {
-			FakeDocuments documents = new FakeDocuments() {
-				@Override
-				public void delete(String id) throws IOException {
-					if (changes-- == 0) {
-						throw new Killed();
-					}
-					super.delete(id);
-				}
+	// A picked folder, whose storage takes n for N and deletes no folder. The
+	// calls from the first on that fail, or the one that ends the app.
+	private static class Picked extends FakeDocuments {
+		int from = -1;
+		int count = 1;
+		boolean kills;
+		boolean failed;
 
-				@Override
-				public void write(String id, byte[] bytes) throws IOException {
-					if (changes-- == 0) {
-						throw new IOException("full");
-					}
-					super.write(id, bytes);
-				}
-			};
-			documents.foldsCase = true;
-			documents.put("Sunset/shader-project.json", MANIFEST);
-			documents.put("Sunset/lib/glow/glow.glsl", GLOW);
-			documents.put("Sunset/lib/glow/n/O/a.glsl", "float n;\n");
-			documents.put("glow/glow.glsl", GLOW);
-			documents.put("glow/N/o/a.glsl", "float n;\n");
-			changes = n;
-			SafProjectFiles store = new SafProjectFiles(documents,
-					documents.root.id, true);
-			try {
-				LibraryUpdate.apply(store, compareIn(store).take(), false);
-				ended = false;
-			} catch (Killed | LibraryAdding.Refused e) {
-				changes = -1;
-				LibraryUpdate.apply(store, compareIn(store).take(), false);
+		private void step() throws IOException {
+			if (from < 0 || from-- > 0) {
+				return;
 			}
-			assertTrue("after " + n, compareIn(store).same());
+			from = --count > 0 ? 0 : -1;
+			failed = true;
+			if (kills) {
+				from = -1;
+				throw new Killed();
+			}
+			throw new IOException("away");
+		}
+
+		@Override
+		public String create(String in, String name, boolean folder)
+				throws IOException {
+			step();
+			return super.create(in, name, folder);
+		}
+
+		@Override
+		public String rename(String id, String name) throws IOException {
+			step();
+			return super.rename(id, name);
+		}
+
+		@Override
+		public void delete(String id) throws IOException {
+			step();
+			super.delete(id);
+		}
+
+		@Override
+		public void write(String id, byte[] bytes) throws IOException {
+			step();
+			super.write(id, bytes);
+		}
+
+		ProjectStore open(String mine, String its) throws IOException {
+			put("Sunset/shader-project.json", MANIFEST);
+			put("Sunset/lib/glow/glow.glsl", GLOW);
+			put("Sunset/lib/glow/" + mine, "float mine;\n");
+			put("glow/glow.glsl", GLOW);
+			put("glow/" + its, "float n;\n");
+			return WaitingUpdates.in(new SafProjectFiles(this, root.id, true),
+					new WaitingUpdates(new File("/updates"), new MemoryDisk()));
 		}
 	}
 
-	private int changes;
+	private static void inTheWay(ProjectStore store, String folder, String to)
+			throws Exception {
+		LibraryAdding.Refused refused = assertThrows(
+				LibraryAdding.Refused.class,
+				() -> Applying.take(store, compareIn(store), false));
+		assertTrue(refused.getMessage(), refused.getMessage().contains(
+				"the folder " + folder + " is in the way; give it any other " +
+						"name first, then rename it to " + to));
+		assertFalse(UpdateLog.lies(store, COPY));
+	}
+
+	// As the message says: Android's own provider refuses the short way.
+	private static void rename(ProjectStore store, String from, String to) {
+		ProjectPath other = ProjectPath.of(COPY + "/other");
+		assertTrue(store.rename(ProjectPath.of(from), ProjectPath.of(to))
+				instanceof ProjectStore.Refused);
+		assertTrue(store.rename(ProjectPath.of(from), other)
+				instanceof ProjectStore.Done);
+		assertTrue(store.rename(other, ProjectPath.of(to))
+				instanceof ProjectStore.Done);
+	}
+
+	// Whatever fails or ends it, and for however long: the files are back.
+	@Test
+	public void aFolderInOtherCaseIsThePersonsToRename() throws Exception {
+		for (String[] way : new String[][]{{"n/a.glsl", "N/a.glsl"},
+				{"n/O/a.glsl", "N/o/a.glsl"}}) {
+			for (int count : new int[]{0, 1, 2, 3, 100}) {
+				boolean failed = true;
+				for (int n = 0; failed; ++n) {
+					Picked documents = new Picked();
+					documents.foldsCase = true;
+					ProjectStore store = documents.open(way[0], way[1]);
+					documents.from = n;
+					documents.count = count;
+					documents.kills = count == 0;
+					try {
+						Applying.take(store, compareIn(store), false);
+						fail("done");
+					} catch (Killed | LibraryAdding.Refused |
+							LibraryUpdate.Half e) {
+						failed = documents.failed;
+					}
+					documents.from = -1;
+					String how = way[0] + " " + count + " from " + n;
+					if (UpdateLog.lies(store, COPY)) {
+						try {
+							Applying.goOn(store, COPY);
+						} catch (LibraryAdding.Refused e) {
+							// It is put back.
+						}
+					}
+					assertFalse(how, UpdateLog.lies(store, COPY));
+					assertEquals(how, "float mine;\n", SourceText.decode(
+							LibraryUpdate.bytes(store, ProjectPath.of(
+									COPY + "/" + way[0]))));
+					inTheWay(store, COPY + "/n", "N");
+					rename(store, COPY + "/n", COPY + "/N");
+					if (way[0].contains("O")) {
+						inTheWay(store, COPY + "/N/O", "o");
+						rename(store, COPY + "/N/O", COPY + "/N/o");
+					}
+					Applying.take(store, compareIn(store), false);
+					assertTrue(how, compareIn(store).same());
+				}
+			}
+		}
+	}
+
+	@Test
+	public void bothFoldersStandWhereTheStorageKeepsCase() throws Exception {
+		Picked documents = new Picked();
+		ProjectStore store = documents.open("n/a.glsl", "N/a.glsl");
+		Applying.take(store, compareIn(store), false);
+		assertTrue(compareIn(store).same());
+		assertEquals(List.of(), ((ProjectStore.Entries) store.list(
+				ProjectPath.of(COPY + "/n"))).entries());
+	}
+
+	// It lies hidden in the folder, or in one below.
+	@Test
+	public void aDeletionIsTakenBackAfterAFolderInOtherCase()
+			throws Exception {
+		for (String own : new String[]{"n/diary.glsl", "n/sub/diary.glsl"}) {
+			for (int where = 0; where < 3; ++where) {
+				open(shader(""), GLOW, GLOW);
+				put("Sunset/lib/glow/n/a.glsl", "float n;\n");
+				put("Sunset/lib/glow/" + own, FOG);
+				put("glow/N/a.glsl", "float n;\n");
+				ProjectStore store = files();
+				if (where > 0) {
+					Picked documents = new Picked();
+					documents.foldsCase = where == 1;
+					store = documents.open("n/a.glsl", "N/a.glsl");
+					documents.put("Sunset/lib/glow/" + own, FOG);
+				}
+				FileTexts texts = new FileTexts(store, new Journal(
+						folder.newFolder()).own(), new Histories(
+						folder.newFolder(), Disk.REAL), Runnable::run,
+						Runnable::run);
+				FileTexts.Deletion[] deletion = {null};
+				texts.delete(ProjectPath.of(COPY + "/" + own), false,
+						done -> deletion[0] = done);
+				try {
+					Applying.take(store, compareIn(store), false);
+				} catch (LibraryAdding.Refused e) {
+					assertTrue(e.getMessage(), e.getMessage().contains(
+							"is in the way"));
+				}
+				FileTexts.PutBack[] back = {null};
+				texts.putBack(deletion[0].aside(), Set.of(),
+						done -> back[0] = done);
+				assertTrue(own + " " + where, back[0].change()
+						instanceof ProjectStore.Done);
+				assertEquals(FOG, SourceText.decode(LibraryUpdate.bytes(store,
+						ProjectPath.of(COPY + "/" + own))));
+			}
+		}
+	}
 
 	private static LibraryUpdate.Compared compareIn(ProjectStore store)
 			throws Exception {
