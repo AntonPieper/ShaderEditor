@@ -80,7 +80,8 @@ public class RenderPlanTest {
 	public void targetDirectiveKeepsWhatItWrote() {
 		assertEquals(new Target(0.5, 0, 0, Format.RGBA8, 0, Filter.LINEAR, 0, 1,
 						1, Order.DOWN, MAIN, 7),
-				Target.of(new HostDirective.Target(MAIN, 7, 0.5, null, null,
+				Target.of(new HostDirective.Target(MAIN, 7,
+						new RenderPlan.Scale(0.5), null, null,
 						Filter.LINEAR, null, null, null, null, null),
 						Format.RGBA8, 0, MAIN));
 		Target fixed = Target.of(new HostDirective.Target(MAIN, 2, null, 64,
@@ -245,7 +246,8 @@ public class RenderPlanTest {
 	}
 
 	private static Target scaled(double scale) {
-		return Target.of(new HostDirective.Target(MAIN, 1, scale, null, null,
+		return Target.of(new HostDirective.Target(MAIN, 1,
+				new RenderPlan.Scale(scale), null, null,
 				null, null, null, null, null, null), Format.RGBA8, 0, MAIN);
 	}
 

@@ -26,6 +26,12 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 final class WorldWindow {
 	// A part of the window, from its lower left corner.
 	record Part(int x, int y, int width, int height) {
+		// The same in pixels, of which a step has unit.
+		@NonNull
+		Part in(@NonNull RenderPlan.Size unit) {
+			return new Part(x * unit.width(), y * unit.height(),
+					width * unit.width(), height * unit.height());
+		}
 	}
 
 	// What a state holds of it.
@@ -140,44 +146,45 @@ final class WorldWindow {
 
 	// Whether pass moves with the window.
 	boolean has(int pass) {
-		return world.units().get(pass) > 0;
+		return world.has(pass);
 	}
 
 	// Pixels a step of pass has; of one outside, those of the pass that
 	// says world=.
-	private int unit(int pass) {
+	@NonNull
+	private RenderPlan.Size unit(int pass) {
 		return world.units().get(has(pass) ? pass : world.pass());
 	}
 
 	// Tells the frame of pass where it is; starts: it draws new land.
 	void place(@NonNull FrameInputs frame, int pass, boolean starts) {
-		int unit = unit(pass);
-		frame.originX = x * unit;
-		frame.originY = y * unit;
-		frame.movedX = starts ? 0 : movedX * unit;
-		frame.movedY = starts ? 0 : movedY * unit;
+		var unit = unit(pass);
+		frame.originX = x * unit.width();
+		frame.originY = y * unit.height();
+		frame.movedX = starts ? 0 : movedX * unit.width();
+		frame.movedY = starts ? 0 : movedY * unit.height();
 	}
 
 	@NonNull
 	Part inPixels(@NonNull Part part, int pass) {
-		int unit = unit(pass);
-		return new Part(part.x * unit, part.y * unit, part.width * unit,
-				part.height * unit);
+		return part.in(unit(pass));
 	}
 
 	// How long the world is in pixels of pass.
 	long length(int pass) {
-		return (long) Math.max(world.size().width(), world.size().height()) /
-				world.step() * unit(pass);
+		var unit = unit(pass);
+		return Math.max((long) world.size().width() / world.step() *
+				unit.width(), (long) world.size().height() / world.step() *
+				unit.height());
 	}
 
 	// How far pass went in the last move, in its pixels.
 	int pixelsX(int pass) {
-		return movedX * unit(pass);
+		return movedX * unit(pass).width();
 	}
 
 	int pixelsY(int pass) {
-		return movedY * unit(pass);
+		return movedY * unit(pass).height();
 	}
 
 	// A reset: at what the pass that says it starts with, for which this
@@ -336,9 +343,9 @@ final class WorldWindow {
 		strip.buffer = device.createReadBuffer(strip.size);
 		int offset = 0;
 		for (var layer : layers) {
-			int unit = layer.unit();
-			device.copyTexels(pictures.of(layer), 0, part.x * unit,
-					part.y * unit, part.width * unit, part.height * unit,
+			var from = part.in(layer.unit());
+			device.copyTexels(pictures.of(layer), 0, from.x, from.y,
+					from.width, from.height,
 					ShaderState.layout(layer.format()),
 					ShaderState.type(layer.format()), strip.buffer, offset);
 			offset += (int) size(part, layer);
@@ -347,8 +354,8 @@ final class WorldWindow {
 	}
 
 	private static long size(@NonNull Part part, @NonNull Layer layer) {
-		return (long) part.width * part.height * layer.unit() * layer.unit() *
-				layer.raw();
+		return (long) part.width * part.height * layer.unit().width() *
+				layer.unit().height() * layer.raw();
 	}
 
 	// The same at once, where nothing else is there.
@@ -357,15 +364,15 @@ final class WorldWindow {
 		var raw = new byte[strip.size];
 		int offset = 0;
 		for (var layer : layers) {
-			int unit = layer.unit();
+			var from = part.in(layer.unit());
 			int size = (int) size(part, layer);
 			var texels = ByteBuffer.allocateDirect(size)
 					.order(ByteOrder.nativeOrder());
 			var framebuffer = device.createFramebuffer();
 			boolean read = device.attachColor(framebuffer,
 					pictures.of(layer)) == null &&
-					device.readTexels(part.x * unit, part.y * unit,
-							part.width * unit, part.height * unit,
+					device.readTexels(from.x, from.y, from.width,
+							from.height,
 							ShaderState.layout(layer.format()),
 							ShaderState.type(layer.format()), texels) == null;
 			device.bindFramebuffer(null);

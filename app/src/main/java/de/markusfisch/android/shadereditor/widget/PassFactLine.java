@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.widget;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -168,32 +167,32 @@ final class PassFactLine {
 		return creates && passes > 1 && output;
 	}
 
-	static boolean offers(double scale) {
+	static boolean offers(@NonNull RenderPlan.Scale scale) {
 		for (double offered : SCALES) {
-			if (scale == offered) {
+			if (scale.x() == offered && scale.y() == offered) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	/** A scale as it is read: 1/4 for one the menu offers, else its decimal. */
+	/** A scale as it is read: 1/4 for one the menu offers, else as written. */
 	@NonNull
-	static String scale(double scale) {
-		if (offers(scale)) {
-			return "1/" + Math.round(1 / scale);
-		}
-		return BigDecimal.valueOf(scale).stripTrailingZeros().toPlainString();
+	static String scale(@NonNull RenderPlan.Scale scale) {
+		return offers(scale) ? "1/" + Math.round(1 / scale.x())
+				: scale.toString();
 	}
 
 	/** The same of the pass whose size it is a share of, null for the screen. */
 	@NonNull
-	static String scale(double scale, @Nullable RenderPlan.Target of) {
+	static String scale(@NonNull RenderPlan.Scale scale,
+			@Nullable RenderPlan.Target of) {
 		if (of == null) {
 			return scale(scale);
 		}
 		String name = of.file().getFileName();
-		return scale == 1 ? name : scale(scale) + " × " + name;
+		return scale.equals(new RenderPlan.Scale(1)) ? name
+				: scale(scale) + " × " + name;
 	}
 
 	/** The pixels of the pass's picture, null before it is known. */

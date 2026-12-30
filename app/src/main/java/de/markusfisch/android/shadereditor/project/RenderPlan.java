@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -107,13 +109,18 @@ public record RenderPlan(
 	 *               two whole numbers, is the lower left corner
 	 * @param step   the corner is a multiple of it, as both sizes are, so
 	 *               that every pass moves by whole pixels
-	 * @param units  by pass, how many of its pixels a step is, 0 for one
+	 * @param units  by pass, how many of its pixels a step is, 0x0 for one
 	 *               that is no part of it
 	 */
 	public record World(int pass, Size size, int window, int output, int step,
-			List<Integer> units) {
+			List<Size> units) {
 		public World {
 			units = List.copyOf(units);
+		}
+
+		/** Whether pass is a part of it. */
+		public boolean has(int pass) {
+			return units.get(pass).width > 0;
 		}
 	}
 
@@ -443,7 +450,7 @@ public record RenderPlan(
 	 * width and height are 0, else that fixed size. With of, scaled from
 	 * the size of that one.
 	 *
-	 * @param scale   a decimal with at most six digits after the point
+	 * @param scale   its share of that size
 	 * @param format  of the output where no out variable has one: of
 	 *                gl_FragColor, said on formatLine of the pass file
 	 * @param present how the running shader's output is scaled to the
@@ -459,7 +466,7 @@ public record RenderPlan(
 	 * @param of      the target of the pass whose size it takes, or null
 	 */
 	public record Target(
-			double scale,
+			Scale scale,
 			int width,
 			int height,
 			Format format,
@@ -475,8 +482,8 @@ public record RenderPlan(
 		public Target(double scale, int width, int height, Format format,
 				int formatLine, Filter present, int fps, int steps, int levels,
 				HostDirective.Order order, ProjectPath file, int line) {
-			this(scale, width, height, format, formatLine, present, fps, steps,
-					levels, order, file, line, null);
+			this(new Scale(scale), width, height, format, formatLine, present,
+					fps, steps, levels, order, file, line, null);
 		}
 
 		public static Target of(HostDirective.Target target, Format format,
@@ -485,7 +492,7 @@ public record RenderPlan(
 		}
 
 		/** A share of the project size, or of the size of of. */
-		public static Target share(double scale, Target of) {
+		public static Target share(Scale scale, Target of) {
 			return new Target(scale, 0, 0, null, 0, null, 0, 1, 1, null, null,
 					0, of);
 		}
@@ -499,7 +506,7 @@ public record RenderPlan(
 			}
 			boolean fixed = target.width() != null;
 			return new Target(
-					target.scale() != null ? target.scale() : 1,
+					target.scale() != null ? target.scale() : new Scale(1),
 					fixed ? target.width() : 0,
 					fixed ? target.height() : 0,
 					format, formatLine,
@@ -523,7 +530,8 @@ public record RenderPlan(
 				return new Size(width, height);
 			}
 			Size whole = of != null ? of.size(project) : project;
-			return new Size(scaled(whole.width), scaled(whole.height));
+			return new Size(scaled(scale.x, whole.width),
+					scaled(scale.y, whole.height));
 		}
 
 		// Its size for a project size, or why textures of at most maxSize
@@ -554,9 +562,30 @@ public record RenderPlan(
 
 		// A written scale has at most six digits after the point, so in
 		// millionths it is a whole number and this is exactly that decimal.
-		private int scaled(int dimension) {
+		private static int scaled(double scale, int dimension) {
 			return (int) Math.max(1,
 					Math.round(scale * 1000000) * dimension / 1000000);
+		}
+	}
+
+	/**
+	 * A share of a width and of a height, each a decimal with at most six
+	 * digits after the point.
+	 */
+	public record Scale(double x, double y) implements Serializable {
+		public Scale(double both) {
+			this(both, both);
+		}
+
+		/** As it is written: 0.5 for both, or 0.5x0.25. */
+		@Override
+		public String toString() {
+			return x == y ? decimal(x) : decimal(x) + "x" + decimal(y);
+		}
+
+		private static String decimal(double share) {
+			return new BigDecimal(share).setScale(6, RoundingMode.HALF_UP)
+					.stripTrailingZeros().toPlainString();
 		}
 	}
 
