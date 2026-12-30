@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import android.os.Process;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -33,6 +35,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		List<String> missing, Map<String, byte[]> naming) {
 	// A mail app may read what it was given only when the mail is sent.
 	private static final long KEPT_MILLIS = 24 * 60 * 60 * 1000L;
+	// What the name of a ZIP ends with while it is written.
+	private static final String MAKING = ".part";
 	private static final String PUT_AWAY = "it was put away";
 
 	Sharing(ProjectPath entry, Map<String, byte[]> files,
@@ -378,8 +382,9 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		Map<String, Float> qualities = new TreeMap<>();
 		File folder = new File(shared, String.valueOf(time));
 		File zip = new File(folder, name + ".zip");
+		File making = new File(folder, Process.myPid() + MAKING);
 		folder.mkdirs();
-		try (OutputStream out = new FileOutputStream(zip)) {
+		try (OutputStream out = new FileOutputStream(making)) {
 			LibraryArchive.Names names = new LibraryArchive.Names();
 			List<String> all = new ArrayList<>(files.keySet());
 			all.addAll(more);
@@ -453,16 +458,21 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 					}, out);
 			if (!wanted.still()) {
 				throw new LibraryArchive.Refused(Said.reason(PUT_AWAY));
+			} else if (!making.renameTo(zip)) {
+				throw new IOException();
 			}
 			return zip;
 		} catch (LibraryArchive.Refused e) {
-			remove(folder);
 			throw refused(e.said(), e);
 		} catch (IOException e) {
-			remove(folder);
 			throw refused(e.getMessage() != null
 					? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS, Said.words(e))
 					: Said.of(Said.Kind.FILE_NOT_WRITTEN), e);
+		} finally {
+			// Whatever ended the writing.
+			if (!zip.isFile()) {
+				remove(folder);
+			}
 		}
 	}
 
@@ -537,17 +547,28 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		throw new LibraryArchive.Refused(CapturedFiles.said(file, read));
 	}
 
-	/** Remove what {@link #write} returned; nobody gets it. */
-	// Older than a day, and at once what builds before put aside for a ZIP.
+	// Older than a day, and at once what a process that ended left half made.
 	static void sweep(File shared, long time) {
 		for (File old : list(shared)) {
-			if (time - old.lastModified() > KEPT_MILLIS ||
-					old.getName().startsWith("state-")) {
+			if (time - old.lastModified() > KEPT_MILLIS || leftHalf(old)) {
 				remove(old);
 			}
 		}
 	}
 
+	// Whether it holds a ZIP in the making that nobody writes any more.
+	private static boolean leftHalf(File folder) {
+		for (File file : list(folder)) {
+			String name = file.getName();
+			if (name.endsWith(MAKING) &&
+					!name.equals(Process.myPid() + MAKING)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Remove what {@link #write} returned; nobody gets it. */
 	public static void discard(File zip) {
 		remove(zip.getParentFile());
 	}

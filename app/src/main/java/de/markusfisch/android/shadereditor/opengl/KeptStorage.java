@@ -91,6 +91,11 @@ public final class KeptStorage implements Keep.Storage {
 	}
 
 	@Override
+	public boolean lacks(long bytes) throws IOException {
+		return store().lacks(bytes);
+	}
+
+	@Override
 	public void undo() throws IOException {
 		store().undo(shader);
 	}
