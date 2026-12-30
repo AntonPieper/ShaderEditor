@@ -83,6 +83,7 @@ import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Shot;
+import de.markusfisch.android.shadereditor.view.Mouse;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FixedPicture;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
@@ -1192,6 +1193,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			boolean heading = row.kind() == Row.Kind.OTHER;
 			chevron.setVisibility(heading ? View.GONE : View.VISIBLE);
 			ViewCompat.setAccessibilityHeading(itemView, heading);
+			if (heading) {
+				ViewCompat.setPointerIcon(itemView, null);
+			} else {
+				Mouse.onTile(itemView);
+			}
 			itemView.setOnClickListener(heading ? null : v -> {
 				// Where it is not known yet, the first tap waits for it.
 				if (place != null) {
@@ -1572,6 +1578,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 			});
 			view.setOnLongClickListener(v -> choose());
+			Mouse.onTile(view);
 			// Return opens it as a tap does; Space chooses, as in any list
 			// of files.
 			view.setOnKeyListener((v, code, event) -> {

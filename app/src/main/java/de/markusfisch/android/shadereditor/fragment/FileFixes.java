@@ -16,6 +16,7 @@ import de.markusfisch.android.shadereditor.editor.UseBuiltin;
 import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -110,7 +111,7 @@ final class FileFixes implements CodeView.RowFix {
 	public void apply(int line, @NonNull List<String> messages, int index) {
 		String warning = mendable(messages);
 		if (warning != null) {
-			applyToWarning(warning);
+			applyToWarning(warning, index);
 			return;
 		}
 		HostCompletion.Missing missing = missing(line, messages);
@@ -178,20 +179,47 @@ final class FileFixes implements CodeView.RowFix {
 	// What the row and the list of errors offer for a warning.
 	@NonNull
 	List<CodeView.Fix> ofWarning(@NonNull String message) {
-		return attachable(message) != null
-				? List.of(CodeView.Fix.of(
-				context.getString(R.string.add_uniform)))
+		String sampler = attachable(message);
+		return sampler != null
+				? ofSampler(sampler)
 				: renaming(message) != null
 				? List.of(CodeView.Fix.of(context.getString(R.string.fix_use,
 				UniformWarnings.misnamed(message)[1])))
 				: List.of();
 	}
 
+	// A channel says what it can read; any other sampler is asked.
+	@NonNull
+	private List<CodeView.Fix> ofSampler(@NonNull String sampler) {
+		if (!UniformWarnings.channel(sampler)) {
+			return List.of(CodeView.Fix.of(
+					context.getString(R.string.add_uniform)));
+		}
+		CodeView.Fix picture = CodeView.Fix.of(
+				context.getString(R.string.fix_picture));
+		return !readsMore(sampler) ? List.of(picture) : List.of(
+				CodeView.Fix.of(context.getString(R.string.fix_own_picture)),
+				picture,
+				CodeView.Fix.of(context.getString(R.string.fix_shader)));
+	}
+
+	// Whether sampler is a channel that can read a picture or a shader: a
+	// cube map is a picture only.
+	private boolean readsMore(@NonNull String sampler) {
+		return UniformWarnings.channel(sampler) &&
+				!"samplerCube".equals(AttachInput.type(
+						host.document().text().toString(), sampler));
+	}
+
 	// Returns whether the text was changed; Add to shader opens a screen.
-	boolean applyToWarning(@NonNull String message) {
+	boolean applyToWarning(@NonNull String message, int index) {
 		String sampler = attachable(message);
 		if (sampler != null) {
-			host.links().attachInput(sampler);
+			boolean channel = readsMore(sampler);
+			if (channel && index == 0) {
+				return readOwnPicture(sampler);
+			}
+			host.links().attachInput(sampler, channel && index == 2);
 			return false;
 		}
 		// By the text as it is now: nothing if the rule no longer holds.
@@ -201,6 +229,47 @@ final class FileFixes implements CodeView.RowFix {
 					Text.of(use.text()));
 		}
 		return use != null;
+	}
+
+	// The frame before of the file itself, as one undo step. On Shadertoy
+	// only a buffer can read that, so a tab as the conversion wrote it
+	// becomes what the import writes for a buffer.
+	private boolean readOwnPicture(@NonNull String sampler) {
+		AttachInput.Edit edit = AttachInput.edit(
+				host.document().text().toString(), sampler,
+				"#pragma se input self frame=previous filter=linear\n" +
+						"uniform sampler2D " +
+						sampler + ";");
+		if (edit == null) {
+			return false;
+		}
+		Document document = host.document();
+		document.beginBatch();
+		document.replace(edit.start(), edit.end(), Text.of(edit.text()));
+		// Not where the device is known not to draw half floats.
+		if (host.links().drawnFormats().contains(
+				HostDirective.Format.RGBA16F)) {
+			keepState(document);
+		}
+		document.endBatch();
+		return true;
+	}
+
+	// Numbers that are negative or above 1 and the alpha stay as drawn.
+	private static void keepState(@NonNull Document document) {
+		String text = document.text().toString();
+		String out = "out vec4 shaderToyColor;";
+		String opaque = "shaderToyColor = vec4(color.rgb, 1.0);";
+		int at = text.indexOf(out);
+		int drawn = text.indexOf(opaque);
+		if (at < 0 || drawn < at || text.contains("#pragma se output")) {
+			return;
+		}
+		// The later one first, which leaves the earlier place.
+		document.replace(drawn, drawn + opaque.length(),
+				Text.of("shaderToyColor = color;"));
+		document.replace(at, at,
+				Text.of("#pragma se output format=rgba16f\n"));
 	}
 
 	// The rename for a likely typo, where the file is a shader of a folder

@@ -31,6 +31,11 @@ public final class UniformWarnings {
 			"attach an image to it with #pragma se input \"path\"";
 	private static final String PROVIDES = "Nothing provides ";
 	private static final String BLACK = ", so it reads black";
+	// Shadertoy's channels, which its shaders declare and nothing here
+	// fills until somebody says what they read.
+	private static final Pattern CHANNEL = Pattern.compile("iChannel[0-3]");
+	private static final Pattern UNWIRED = Pattern.compile(
+			"(" + CHANNEL + ") is not connected");
 
 	// An active uniform by the name it is declared with; builtin is the
 	// table entry its type does not fit, or null when nothing provides it.
@@ -60,6 +65,10 @@ public final class UniformWarnings {
 					!textureFix.equals(ADD_INPUT));
 			if (said.kind() == Said.Kind.ATTACH_INPUT) {
 				said = inputFix(said, line, sourceMap);
+			}
+			if (said.kind() == Said.Kind.ATTACH_INPUT &&
+					channel(finding.name())) {
+				said = Said.of(Said.Kind.CHANNEL_UNWIRED, finding.name());
 			}
 			warnings.add(locate(said, line, sourceMap));
 		}
@@ -288,11 +297,20 @@ public final class UniformWarnings {
 				: named ? Said.Kind.ADD_TEXTURE : Said.Kind.ATTACH_INPUT, name);
 	}
 
+	/** Whether name is one of Shadertoy's four channels. */
+	public static boolean channel(@NonNull String name) {
+		return CHANNEL.matcher(name).matches();
+	}
+
 	// The sampler a message of a project file says reads black with
 	// the fix of ADD_INPUT, or null: the list of errors offers Add to shader
 	// for such a message, and shows withoutFix.
 	@Nullable
 	public static String unattached(@NonNull String message) {
+		Matcher unwired = UNWIRED.matcher(message);
+		if (unwired.matches()) {
+			return unwired.group(1);
+		}
 		String tail = BLACK + "; " + ADD_INPUT;
 		if (!message.startsWith(PROVIDES) || !message.endsWith(tail)) {
 			return null;

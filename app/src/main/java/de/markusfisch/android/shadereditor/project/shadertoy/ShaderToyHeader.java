@@ -97,6 +97,13 @@ final class ShaderToyHeader {
 			sb.append("// ShaderToy's mark of a slow device.\n" +
 					"#define HW_PERFORMANCE 0\n");
 		}
+		// Older tabs name the functions as GLSL ES 1.00 did.
+		for (String old : new String[]{"texture2D", "textureCube"}) {
+			if (ShaderToyInputs.names(code, old) && !macro(code, old) &&
+					!declares(declared, old)) {
+				sb.append("#define ").append(old).append(" texture\n");
+			}
+		}
 		Set<String> uniforms = new LinkedHashSet<>();
 		for (ShaderToyInputs.Input input : ShaderToyInputs.ALL) {
 			if (ShaderToyInputs.names(code, input.name())) {
@@ -104,9 +111,7 @@ final class ShaderToyHeader {
 			}
 		}
 		for (String uniform : uniforms) {
-			if (declares(declared, uniform) && !Pattern.compile(
-					"(?m)^\\s*#\\s*define\\s+" + uniform + "\\b")
-					.matcher(code).find()) {
+			if (declares(declared, uniform) && !macro(code, uniform)) {
 				sb.append("// The shader has a \"").append(uniform)
 						.append("\" of its own, which is also the name " +
 								"of the app's uniform read above.\n")
@@ -116,6 +121,11 @@ final class ShaderToyHeader {
 			}
 		}
 		return sb.length() > 0 ? sb.append('\n').toString() : "";
+	}
+
+	private static boolean macro(String code, String name) {
+		return Pattern.compile("(?m)^\\s*#\\s*define\\s+" + name + "\\b")
+				.matcher(code).find();
 	}
 
 	/**

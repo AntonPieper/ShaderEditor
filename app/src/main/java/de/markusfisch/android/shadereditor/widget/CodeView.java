@@ -264,7 +264,7 @@ public class CodeView extends View {
 		}
 	}
 
-	public static final int MAX_FIXES = 2;
+	public static final int MAX_FIXES = 3;
 	// The most lines of what setSaid() shows.
 	private static final int SAID_LINES = 16;
 
@@ -594,6 +594,11 @@ public class CodeView extends View {
 	// The selection the last touch made, while it is the document's.
 	private Document.Selection touched;
 	private boolean selecting;
+	// The selection, and whether it had handles, from before a drag of text
+	// came over the view, while it is over it or may come back.
+	private Document.Selection beforeDrag;
+	private boolean handlesBeforeDrag;
+	private int revisionBeforeDrag;
 	// A request before the window has the focus is dropped.
 	private boolean keyboardOnFocus;
 	// At the first size; once there is one, when the view next gets lower: a
@@ -862,6 +867,7 @@ public class CodeView extends View {
 		dropped = false;
 		composingStart = composingEnd = -1;
 		touched = null;
+		beforeDrag = null;
 		dragging = 0;
 		forgetLines();
 		lines.setRow(-1, 0);
@@ -2334,8 +2340,12 @@ public class CodeView extends View {
 	@RequiresApi(Build.VERSION_CODES.N)
 	@Override
 	public PointerIcon onResolvePointerIcon(MotionEvent event, int index) {
+		// Android asks what lies beneath where what lies over has no sign
+		// of its own: over a sheet or a bar this is none of the text.
 		if (document != null && event.isFromSource(InputDevice.SOURCE_MOUSE) &&
-				event.getX(index) >= textLeft(document.text().lineCount())) {
+				event.getX(index) >= textLeft(document.text().lineCount()) &&
+				PictureCover.isBare(this, event.getX(index),
+						event.getY(index))) {
 			return PointerIcon.getSystemIcon(getContext(),
 					PointerIcon.TYPE_TEXT);
 		}
@@ -2366,7 +2376,8 @@ public class CodeView extends View {
 
 	// Takes text dragged over the view, as TextView does: the caret
 	// follows it, the text scrolls near an edge, and a drop moves text
-	// dragged from here and inserts text from elsewhere, as one step.
+	// dragged from here and inserts text from elsewhere, as one step. A
+	// drag that ends with the text unchanged leaves the selection as it was.
 	@Override
 	public boolean onDragEvent(DragEvent event) {
 		if (document == null) {
@@ -2374,6 +2385,8 @@ public class CodeView extends View {
 		}
 		switch (event.getAction()) {
 			case DragEvent.ACTION_DRAG_STARTED:
+				// Of a drag whose end never came.
+				beforeDrag = null;
 				return onTap == null && !isReadOnly() &&
 						event.getClipDescription() != null &&
 						event.getClipDescription().hasMimeType("text/*");
@@ -2383,6 +2396,11 @@ public class CodeView extends View {
 				handler.removeCallbacks(hideCaretHandle);
 				caretHandle = false;
 				int offset = offsetAt(event.getX(), event.getY());
+				if (beforeDrag == null) {
+					beforeDrag = document.selection();
+					handlesBeforeDrag = touched == document.selection();
+					revisionBeforeDrag = document.revision();
+				}
 				touch.dragHandle(offset, offset);
 				startDrag(DRAG_DROP, event.getX(), event.getY());
 				return true;
@@ -2402,8 +2420,22 @@ public class CodeView extends View {
 					dragging = 0;
 					tellLines();
 				}
+				if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) {
+					putBackSelection();
+				}
 				return true;
 		}
+	}
+
+	private void putBackSelection() {
+		Document.Selection before = beforeDrag;
+		beforeDrag = null;
+		if (before == null || revisionBeforeDrag != document.revision()) {
+			return;
+		}
+		select(before.anchor(), before.head());
+		touched = handlesBeforeDrag ? document.selection() : null;
+		invalidate();
 	}
 
 	@Override

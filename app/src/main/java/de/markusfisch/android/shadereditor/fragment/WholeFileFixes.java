@@ -11,7 +11,6 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.Document;
-import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
@@ -109,10 +108,7 @@ final class WholeFileFixes implements CodeView.RowFix {
 		ShaderToyProject.Tab tab = ShaderToyProject.tab(
 				document.text().toString(),
 				messages.contains(ProjectDiagnostic.SHADERTOY_PASS), common);
-		document.beginBatch();
-		document.replace(0, document.text().length(), Text.of(tab.text()));
-		document.select(tab.code(), tab.code());
-		document.endBatch();
+		ShaderToySource.replace(document, tab.text(), tab.code());
 	}
 
 	// Likewise: a second tap adds no second block.

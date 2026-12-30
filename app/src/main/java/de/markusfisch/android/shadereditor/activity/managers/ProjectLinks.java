@@ -318,12 +318,7 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public void attachInput(@NonNull String sampler) {
-		attachInput(sampler, false);
-	}
-
-	// Add to shader for sampler, on the page of what it reads now.
-	private void attachInput(@NonNull String sampler, boolean shaders) {
+	public void attachInput(@NonNull String sampler, boolean shaders) {
 		Document document = project != null && file != null
 				? project.document(file)
 				: null;

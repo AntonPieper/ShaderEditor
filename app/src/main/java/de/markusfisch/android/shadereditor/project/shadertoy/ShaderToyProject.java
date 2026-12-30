@@ -60,8 +60,14 @@ public final class ShaderToyProject {
 			"precision highp samplerCube;\n";
 	private static final Pattern MAIN = Pattern.compile(
 			"\\bvoid\\s+main\\s*\\(");
-	private static final Pattern VERSION_LINE = Pattern.compile(
-			"\\A\\s*#\\s*version[^\\n]*\\n?");
+	// A #version line, also below a comment, and the output a tab
+	// declares itself: both are stated above the tab's code.
+	private static final Pattern STATED_ABOVE = Pattern.compile(
+			"(?m)^[ \\t]*(?:#[ \\t]*version[^\\r\\n]*" +
+					"|(?:layout\\s*\\([^)\\r\\n]*\\)\\s*)?out[ \\t]+" +
+					"(?:(?:highp|mediump)[ \\t]+)?vec4[ \\t]+" +
+					"shaderToyColor[ \\t]*;[ \\t]*(?://[^\\r\\n]*)?)" +
+					"(?:\\r?\\n|\\r|\\z)");
 	private static final Pattern BUFFER_NAME = Pattern.compile(
 			"(?i)\\bbuf(?:fer)?\\s*([a-z])\\b");
 	private static final Pattern BUFFER_SOURCE = Pattern.compile(
@@ -106,8 +112,8 @@ public final class ShaderToyProject {
 	 * code must not define main.
 	 */
 	public static Tab tab(String code, boolean pass, String common) {
-		// The text states its version above; a second line is an error.
-		code = VERSION_LINE.matcher(code).replaceFirst("");
+		// A second line of either is an error.
+		code = STATED_ABOVE.matcher(code).replaceAll("");
 		ShaderToyShader one = ShaderToyShader.ofTabs(null,
 				Map.of(pass ? "Buffer A" : "Image", code));
 		ShaderToyProject project = new ShaderToyProject(one);
@@ -305,7 +311,10 @@ public final class ShaderToyProject {
 		}
 		String all = common + "\n" + code;
 		StringBuilder sb = new StringBuilder(VERSION);
-		List<ShaderToyChannel> channels = channels(drawn, all);
+		// A channel the code declares itself is not declared a second time.
+		String declared = common + "\n" +
+				ShaderToyHeader.code(drawn.pass().code(), true);
+		List<ShaderToyChannel> channels = channels(drawn, all, declared);
 		sb.append(pasted && !channels.isEmpty() ? "\n" : "");
 		if (!pasted) {
 			sb.append("\n// ").append(drawn.label());
@@ -372,7 +381,8 @@ public final class ShaderToyProject {
 	}
 
 	// The channels the code of a tab names, by their numbers.
-	private List<ShaderToyChannel> channels(Drawn drawn, String all) {
+	private List<ShaderToyChannel> channels(Drawn drawn, String all,
+			String declared) {
 		Map<Integer, Input> inputs = new TreeMap<>();
 		for (Input input : drawn.pass().inputs()) {
 			if (!inputs.containsKey(input.channel())) {
@@ -383,8 +393,9 @@ public final class ShaderToyProject {
 		List<ShaderToyChannel> channels = new ArrayList<>();
 		for (int n = 0; n < 4; ++n) {
 			Input input = inputs.get(n);
-			if (!ShaderToyInputs.names(all, "iChannel" + n) &&
-					!(sizes && input != null)) {
+			if (ShaderToyHeader.declares(declared, "iChannel" + n) ||
+					!ShaderToyInputs.names(all, "iChannel" + n) &&
+							!(sizes && input != null)) {
 				continue;
 			}
 			Drawn buffer = input != null && input.kind().equals("buffer")
@@ -398,10 +409,27 @@ public final class ShaderToyProject {
 					: shader.wired()
 					? ShaderToyChannel.unattached(n)
 					: pasted
-					? ShaderToyChannel.declared(n)
+					? ShaderToyChannel.declared(n, cube(all, n))
 					: ShaderToyChannel.unknown(n, choices(drawn)));
 		}
 		return channels;
+	}
+
+	// Whether textureCube is all that reads channel n: nothing else says
+	// that it is a cube map.
+	private static boolean cube(String code, int n) {
+		String name = "\\biChannel" + n + "\\b";
+		return count(code, name) == count(code,
+				"\\btextureCube\\s*\\(\\s*" + name);
+	}
+
+	private static int count(String code, String regex) {
+		int count = 0;
+		for (Matcher found = Pattern.compile(regex).matcher(code);
+				found.find(); ) {
+			++count;
+		}
+		return count;
 	}
 
 	// The buffer an input reads, or null: by the id of its output, else

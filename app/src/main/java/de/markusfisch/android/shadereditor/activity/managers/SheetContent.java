@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.view.Mouse;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
@@ -300,6 +301,7 @@ public final class SheetContent {
 				choose(shown.get(index));
 				return true;
 			});
+			Mouse.onTile(tile);
 			tile.setOnKeyListener((v, code, event) -> {
 				if (code == KeyEvent.KEYCODE_SPACE && event.getAction() ==
 						KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {

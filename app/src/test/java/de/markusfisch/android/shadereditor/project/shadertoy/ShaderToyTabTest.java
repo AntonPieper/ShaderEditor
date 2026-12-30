@@ -36,6 +36,53 @@ public class ShaderToyTabTest {
 	}
 
 	@Test
+	public void aChannelTheTabDeclaresItselfIsNotDeclaredAgain() {
+		assertEquals(1, declarations(ShaderToyProject.tab(
+				"uniform sampler2D iChannel0;\n" + TOY, false, null)));
+	}
+
+	@Test
+	public void aWiredChannelTheTabDeclaresItselfKeepsItsLine() {
+		String own = "#pragma se input \"noise.png\" wrap=repeat\n" +
+				"uniform sampler2D iChannel0;\n" + TOY;
+		Tab tab = ShaderToyProject.tab(own, false, null);
+
+		assertEquals(1, declarations(tab));
+		assertEquals(own, code(tab));
+	}
+
+	@Test
+	public void aChannelOnlyTextureCubeReadsIsACubeMap() {
+		String main = "void mainImage(out vec4 c, in vec2 p) {\n\tc = ";
+		assertTrue(ShaderToyProject.tab(main +
+				"textureCube(iChannel0, vec3(p, 1.0));\n}\n", false, null)
+				.text().contains("uniform samplerCube iChannel0;"));
+		assertTrue(ShaderToyProject.tab(main +
+				"texture(iChannel0, vec3(p, 1.0));\n}\n", false, null)
+				.text().contains("uniform sampler2D iChannel0;"));
+		assertTrue(ShaderToyProject.tab(main +
+				"textureCube(iChannel0, vec3(p, 1.0)) + " +
+				"texture(iChannel0, p);\n}\n", false, null)
+				.text().contains("uniform sampler2D iChannel0;"));
+	}
+
+	private static int declarations(Tab tab) {
+		return tab.text().split("uniform sampler2D iChannel0;", -1).length - 1;
+	}
+
+	@Test
+	public void theFunctionsOfOlderTabsAreNamedAsTheyAreNow() {
+		Tab old = ShaderToyProject.tab("void mainImage(out vec4 c, " +
+				"in vec2 p) {\n\tc = texture2D(iChannel0, p);\n}\n",
+				false, null);
+
+		assertTrue(old.text().contains("#define texture2D texture\n"));
+		assertFalse(old.text().contains("textureCube"));
+		assertFalse(ShaderToyProject.tab(TOY, false, null).text()
+				.contains("texture2D texture"));
+	}
+
+	@Test
 	public void anImageDrawsOpaqueAndAPassKeepsItsAlpha() {
 		assertTrue(ShaderToyProject.tab(TOY, false, null).text()
 				.contains("shaderToyColor = vec4(color.rgb, 1.0);"));
@@ -71,6 +118,39 @@ public class ShaderToyTabTest {
 
 		assertEquals(1, tab.text().split("#version", -1).length - 1);
 		assertTrue(code(tab).startsWith("precision mediump float;\n"));
+	}
+
+	@Test
+	public void aVersionBelowACommentAndAnOutputOfItsOwnAreNotRepeated() {
+		Tab tab = ShaderToyProject.tab("// by me\r\n#version 300 es\r\n" +
+				"out vec4 shaderToyColor;\r\n" + TOY, false, null);
+
+		assertEquals(1, tab.text().split("#version", -1).length - 1);
+		assertEquals(1, tab.text().split("out vec4 shaderToyColor", -1)
+				.length - 1);
+		assertTrue(code(tab).startsWith("// by me"));
+	}
+
+	@Test
+	public void aVersionLineGoesWhateverItSays() {
+		for (String line : new String[]{"#version 330 core",
+				"#version 450 compatibility", "#version 300 es /* x */",
+				"# version 100"}) {
+			Tab tab = ShaderToyProject.tab("// by me\n" + line + "\n" + TOY,
+					false, null);
+
+			assertEquals(line, 1,
+					tab.text().split("#\\s*version", -1).length - 1);
+		}
+	}
+
+	@Test
+	public void anOutputWithALocationIsNotDeclaredAgain() {
+		Tab tab = ShaderToyProject.tab(
+				"layout(location = 0) out vec4 shaderToyColor;\n" + TOY,
+				false, null);
+
+		assertEquals(TOY, code(tab));
 	}
 
 	@Test

@@ -86,6 +86,12 @@ public class LineToolsTest {
 	}
 
 	@Test
+	public void aLineThatStartsWithOneSlashComesBack() {
+		toggles("^/ 2.0|", "^// / 2.0|");
+		toggles("^  /2.0\n\t/ 3.0|", "^  // /2.0\n// \t/ 3.0|");
+	}
+
+	@Test
 	public void blankLinesStay() {
 		toggles("^a\n   \n\nb|", "^//a\n   \n\n//b|");
 		LineTools tools = tools("^ \n\n|x");
