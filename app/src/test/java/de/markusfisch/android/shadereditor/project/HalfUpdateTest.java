@@ -363,7 +363,18 @@ public class HalfUpdateTest {
 	private Map<String, String> pictured() throws Exception {
 		UpdatePicture picture = UpdatePicture.of(files(), texts(), ProjectPath
 				.of(HalfUpdate.folder(COPY) + "/glow.glsl"));
-		ProjectFiles over = picture.over(files());
+		// As a build reads it: in a walk of the files.
+		ProjectFiles over = picture.over(new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				throw new AssertionError(path + " read in no walk");
+			}
+
+			@Override
+			public ProjectFiles walk() {
+				return files().walk();
+			}
+		}).walk();
 		Map<String, String> all = new TreeMap<>();
 		for (String file : FILES) {
 			if (over.read(ProjectPath.of(COPY + "/" + file))

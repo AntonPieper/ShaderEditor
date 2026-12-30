@@ -78,6 +78,11 @@ public final class UpdatePicture {
 	ProjectFiles over(ProjectFiles files) {
 		return new ProjectFiles() {
 			@Override
+			public ProjectFiles walk() {
+				return over(files.walk());
+			}
+
+			@Override
 			public Read read(ProjectPath path) {
 				Text text = texts.get(path);
 				if (text != null &&

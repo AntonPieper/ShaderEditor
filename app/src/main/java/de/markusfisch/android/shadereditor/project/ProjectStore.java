@@ -113,12 +113,7 @@ public interface ProjectStore extends ProjectFiles {
 	default void forgetListings() {
 	}
 
-	/**
-	 * This store to read many files with, by one thread, in time linear in
-	 * them where each read would list its folder again. It may not see a
-	 * change made to a folder after it read in it, so it is made anew for
-	 * each walk, and it changes nothing.
-	 */
+	@Override
 	default ProjectStore walk() {
 		return this;
 	}

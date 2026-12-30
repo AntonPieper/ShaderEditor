@@ -1516,9 +1516,10 @@ final class PassGraph {
 		}
 		List<Node> sorted = new ArrayList<>(nodes);
 		Collections.sort(sorted, BY_PATH);
-		// Passes are few, so scan for the first ready one by path; a loop
-		// that was begun is finished first.
-		List<Node> order = new ArrayList<>();
+		// Scan for the first ready one by path; a loop that was begun is
+		// finished first. A set, as it is asked for every link of every node
+		// at every place: a list took most of the time of 500 passes.
+		Set<Node> order = new LinkedHashSet<>();
 		RenderPlan.Loop begun = null;
 		while (order.size() < sorted.size()) {
 			Node next = null;
@@ -1532,11 +1533,11 @@ final class PassGraph {
 			order.add(next);
 			begun = next.loop;
 		}
-		return order;
+		return new ArrayList<>(order);
 	}
 
 	private static boolean ready(Node node, Map<Node, Set<Link>> links,
-			List<Node> placed) {
+			Set<Node> placed) {
 		for (Link link : out(links, node)) {
 			if (!placed.contains(link.to)) {
 				return false;

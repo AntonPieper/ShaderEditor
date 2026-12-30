@@ -23,6 +23,11 @@ final class FilesOver implements ProjectFiles {
 	}
 
 	@Override
+	public ProjectFiles walk() {
+		return new FilesOver(paths, gone, own, below.walk());
+	}
+
+	@Override
 	public Read read(ProjectPath path) {
 		return gone.contains(path) ? null : paths.contains(path)
 				? own.read(path) : below.read(path);
