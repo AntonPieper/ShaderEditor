@@ -183,13 +183,25 @@ public class EnglishLeftTest {
 				words(assertThrows(IOException.class,
 						() -> resolver.create("root", "a.frag", false)),
 						Said.Kind.LOST_FOLDER));
-		assertEquals("der Speicher hat nicht in b.frag umbenannt",
-				words(assertThrows(IOException.class,
-						() -> resolver.rename("a", "b.frag")),
-						Said.Kind.LOST_FOLDER));
 		assertEquals("der Speicher hat es nicht verschoben",
 				words(assertThrows(IOException.class,
 						() -> resolver.move("a", "root", "b")),
+						Said.Kind.LOST_FOLDER));
+	}
+
+	// Android 6 gives no document where the storage failed; later ones
+	// throw what it threw.
+	@Test
+	@Config(sdk = 23)
+	public void aRenameTheStorageDoesNotMakeIsSaidInGerman() {
+		Robolectric.buildContentProvider(
+				ContentDocumentResolverTest.Loading.class).create("loading");
+		ContentDocumentResolver resolver = ContentDocumentResolver.forTree(
+				RuntimeEnvironment.getApplication().getContentResolver(),
+				TREE);
+		assertEquals("der Speicher hat nicht in b.frag umbenannt",
+				words(assertThrows(IOException.class,
+						() -> resolver.rename("a", "b.frag")),
 						Said.Kind.LOST_FOLDER));
 	}
 
