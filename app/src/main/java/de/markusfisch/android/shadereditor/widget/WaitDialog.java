@@ -23,6 +23,7 @@ public final class WaitDialog {
 			@NonNull String title, @NonNull Runnable cancel) {
 		LinearProgressIndicator progress =
 				new LinearProgressIndicator(context);
+		progress.setId(android.R.id.progress);
 		progress.setIndeterminate(true);
 		int margin = context.getResources().getDimensionPixelSize(
 				R.dimen.se_margin_sheet);
@@ -34,5 +35,14 @@ public final class WaitDialog {
 						(d, which) -> d.cancel())
 				.setOnCancelListener(d -> cancel.run())
 				.show();
+	}
+
+	/** So much of it is done, of 100. */
+	public static void setDone(@NonNull AlertDialog dialog, int percent) {
+		LinearProgressIndicator progress = dialog.findViewById(
+				android.R.id.progress);
+		if (progress != null) {
+			progress.setProgressCompat(percent, true);
+		}
 	}
 }

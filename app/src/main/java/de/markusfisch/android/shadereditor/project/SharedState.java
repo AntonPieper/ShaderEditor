@@ -42,11 +42,11 @@ public record SharedState(ProjectPath entry,
 
 	// The most one pass keeps, all its outputs and levels (SPEC 5).
 	static final int MOST_PASS = 1 << 24;
-	// And all passes of a state together: it is packed again when taken in.
-	private static final long MOST_STATE = 8L * MOST_PASS;
-	private static final int MOST_PICTURES = 256;
-	// The pages of a world, and how many: one takes some kilobytes.
-	static final long MOST_WORLD = 1 << 26;
+	// And all of a state together, the pages of its worlds included: with the
+	// shader it fits the 1 GiB a ZIP may hold.
+	static final long MOST_STATE = 1_000_000_000;
+	static final int MOST_PICTURES = 256;
+	// How many pages a world has: one takes some kilobytes.
 	static final int MOST_PAGES = 1 << 14;
 	private static final int MOST_LIST = 1 << 17;
 	private static final int MOST_SHOT = 1 << 20;
@@ -54,20 +54,11 @@ public record SharedState(ProjectPath entry,
 	private static final int LONGEST_NAME = 80;
 
 	/**
-	 * What is to be sent: the values with the paths of the project, each
-	 * picture packed in folder under the name of its content.
+	 * What is to be sent: the values with the paths of the project, their
+	 * pictures in the store, until pinned is released.
 	 */
-	public record Outgoing(Map<String, KeptStore.Value> values, File folder,
-			String name, byte[] shot) {
-		// Null where the picture is not what its name says.
-		byte[] picture(KeptStore.Value value) throws IOException {
-			return KeptStore.unpack(new File(folder, value.content()), value);
-		}
-
-		/** Remove what was put aside for it. */
-		public void discard() {
-			Library.remove(folder);
-		}
+	public record Outgoing(Map<String, KeptStore.Value> values,
+			KeptStore.Pinned pinned, String name, byte[] shot) {
 	}
 
 	/** A value as it is in the list, by the name it has in the store. */
@@ -229,11 +220,8 @@ public record SharedState(ProjectPath entry,
 					if (world == null || world.pages().size() > MOST_PAGES) {
 						throw damaged();
 					}
-					long pages = 0;
 					for (KeptStore.Value page : world.pages().values()) {
-						pages += page.length();
-						if (pages > MOST_WORLD || !page.equals(
-								pictures.get(page.content()))) {
+						if (!page.equals(pictures.get(page.content()))) {
 							throw damaged();
 						}
 						taken.put(page, parts.get(FOLDER + page.content()));

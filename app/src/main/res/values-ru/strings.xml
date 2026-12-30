@@ -1393,6 +1393,12 @@
 	<string name="states_shader_added">Шейдер добавлен вместе с состоянием: %1$s</string>
 	<string name="states_only_shader">Шейдер добавлен без состояния. Возможно, в телефоне нет места.</string>
 	<string name="share_with_state">Шейдер с состоянием «%1$s»</string>
+	<string name="share_without_state">Поделиться без состояния</string>
+	<string name="share_state_too_many_parts">В мире слишком много частей</string>
+	<string name="share_state_too_much">%1$s — слишком много для одного файла</string>
+	<string name="states_writing">Запись состояния…</string>
+	<string name="states_taking_in">Добавление состояния…</string>
+	<string name="states_cancelled_shader">Шейдер добавлен без состояния.</string>
 	<string name="states_not_taken">Состояние не принято: %1$s</string>
 	<string name="said_state_damaged">состояние в нём повреждено</string>
 	<string name="said_no_state_to_send">шейдер не работает, или в этом состоянии нет подходящей к нему картинки</string>
@@ -1674,6 +1680,7 @@
 	<string name="said_made_newer">ZIP-файл создан более новой версией ShaderEditor (формат %1$s), обновите приложение</string>
 	<string name="said_library_empty">библиотека пуста</string>
 	<string name="said_no_room_for_more">%1$s, а на этом телефоне больше нет места</string>
+	<string name="said_needs_room">нужно %1$s МБ свободного места</string>
 	<string name="said_old_lines_apart">после преобразования его строки не различить</string>
 	<string name="said_old_rewritten">в строке %1$s есть символ %2$s в тексте, который преобразование переписывает; удалите символ</string>
 	<string name="said_old_outside">в строке %1$s есть символ %2$s, а в преобразованный шейдер она не входит; удалите символ</string>

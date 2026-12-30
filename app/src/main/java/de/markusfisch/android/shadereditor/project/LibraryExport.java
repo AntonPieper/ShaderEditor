@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -101,6 +102,9 @@ final class LibraryExport {
 						path.length() - 1)));
 				continue;
 			}
+			// What is kept is that of somebody who waits.
+			zip.setLevel(path.startsWith(SharedState.FOLDER)
+					? Deflater.BEST_SPEED : Deflater.DEFAULT_COMPRESSION);
 			put(zip, path, files.modified(path));
 			try (InputStream in = open(files, path)) {
 				for (int n; (n = read(in, buffer, path)) > -1; ) {

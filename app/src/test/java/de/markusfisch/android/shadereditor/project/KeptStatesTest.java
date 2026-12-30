@@ -229,9 +229,8 @@ public class KeptStatesTest {
 		int twin = kept.copy(open(POND), 1);
 		kept.delete(open(POND), twin);
 		assertSlot(8);
-		File out = new File(folder.getRoot(), "out");
-		assertEquals(List.of(SAND), List.copyOf(kept.export(open(POND), 1,
-				Set.of(SAND, SLOT), "Pond", out).values().keySet()));
+		assertEquals(List.of(SAND), List.copyOf(kept.pin(open(POND), 1,
+				Set.of(SAND, SLOT), "Pond").values().keySet()));
 
 		kept.leave(open(POND), false);
 		assertTrue(kept.read(open(POND)).values().isEmpty());

@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -112,6 +113,8 @@ public final class KeptStore implements PictureStore.Follower {
 	private static final int VERSION = 1;
 
 	private static final int BUFFER = 1 << 14;
+	// So many files are deleted before the lock is let go.
+	private static final int SOME = 256;
 	// More than the largest picture takes.
 	private static final long ROOM = 1 << 25;
 	// What a world that grows leaves to the phone.
@@ -122,13 +125,17 @@ public final class KeptStore implements PictureStore.Follower {
 		boolean is(File place, long bytes);
 	}
 
-	/** A world takes more than a file to be sent may have. */
+	/** A state takes more than a file to be sent may have. */
 	public static final class TooLarge extends IOException {
-		/** In MiB. */
-		public static final long MOST = SharedState.MOST_WORLD >> 20;
+		/** Of all that would be sent of the state, each piece once. */
+		public final long bytes;
+		/** Whether it is the number of its pages rather than its size. */
+		public final boolean parts;
 
-		private TooLarge() {
-			super("the world is too large to be sent");
+		private TooLarge(long bytes) {
+			super("the state is too large to be sent");
+			this.bytes = bytes;
+			parts = bytes <= SharedState.MOST_STATE;
 		}
 	}
 
@@ -328,30 +335,74 @@ public final class KeptStore implements PictureStore.Follower {
 	public record Arrived(int number, int ran, boolean added, String name) {
 	}
 
+	// One arrives at a time: a screen made again starts over what the one
+	// before still does, and is to find it there.
+	private static final Object ARRIVING = new Object();
+
 	/**
 	 * A state from elsewhere: the one that holds the same already, of
 	 * several the one that runs, else a new one. The one that runs stays. fresh: the shader is new, so that
-	 * what arrives is its first state.
+	 * what arrives is its first state. What runs is written meanwhile: the
+	 * lock is let go after each piece, and the pieces stay until the list,
+	 * which comes last, names them.
 	 */
 	public Arrived arrive(Open shader, Map<String, Value> values, Bytes bytes,
 			String name, byte[] shot, boolean fresh) throws IOException {
-		synchronized (store.lock()) {
-			int ran = running(shader);
-			State same = null;
-			for (State state : states(shader)) {
-				// What waits under other names beside it says nothing.
-				if ((same == null || state.number() == ran) &&
-						values(shader, state.number()).entrySet()
-								.containsAll(values.entrySet())) {
-					same = state;
+		synchronized (ARRIVING) {
+			int ran;
+			ShaderPlaces.Pin pin;
+			synchronized (store.lock()) {
+				ran = running(shader);
+				State same = null;
+				for (State state : states(shader)) {
+					// What waits under other names beside it says nothing.
+					if ((same == null || state.number() == ran) &&
+							values(shader, state.number()).entrySet()
+									.containsAll(values.entrySet())) {
+						same = state;
+					}
 				}
+				if (same != null) {
+					return new Arrived(same.number(), ran, false, same.name());
+				}
+				File place = make(shader);
+				if (place == null) {
+					throw unwritable();
+				}
+				pin = ShaderPlaces.pin(place);
 			}
-			if (same != null) {
-				return new Arrived(same.number(), ran, false, same.name());
+			try {
+				Set<Value> pieces = new LinkedHashSet<>();
+				for (var one : values.entrySet()) {
+					var world = KeptWorld.isWorld(one.getKey())
+							? KeptWorld.parse(bytes.of(one.getValue())) : null;
+					if (world != null) {
+						pieces.addAll(world.pages().values());
+					}
+					pieces.add(one.getValue());
+				}
+				for (Value piece : pieces) {
+					byte[] all = bytes.of(piece);
+					if (all == null) {
+						throw unwritable();
+					}
+					synchronized (store.lock()) {
+						if (make(shader) == null) {
+							throw unwritable();
+						}
+						pin.hold(piece.content);
+						put(pin.place, piece, value -> all, values);
+					}
+				}
+				synchronized (store.lock()) {
+					ran = running(shader);
+					int number = fresh && isEmpty(shader) ? ran : next(shader);
+					add(shader, number, values, bytes, name, shot);
+					return new Arrived(number, ran, true, name);
+				}
+			} finally {
+				letGo(pin);
 			}
-			int number = fresh && isEmpty(shader) ? ran : next(shader);
-			add(shader, number, values, bytes, name, shot);
-			return new Arrived(number, ran, true, name);
 		}
 	}
 
@@ -376,81 +427,124 @@ public final class KeptStore implements PictureStore.Follower {
 	}
 
 	/**
-	 * Puts what the state number keeps under one of names into folder, as
-	 * it is now, with its name (called where it has none of its own) and
-	 * picture.
+	 * What the state number keeps under one of names, as it is now, with its
+	 * name (called where it has none of its own) and picture. Its files stay
+	 * until it is discarded. Counted as SharedState does when it arrives, by
+	 * the pictures as they are, not as the storage packs them.
 	 */
-	public SharedState.Outgoing export(Open shader, int number,
-			Set<String> names, String called, File folder) throws IOException {
+	public SharedState.Outgoing pin(Open shader, int number,
+			Set<String> names, String called) throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
-			if (place == null || !folder.isDirectory() && !folder.mkdirs()) {
+			if (place == null) {
 				throw unwritable();
 			}
-			boolean whole = false;
-			try {
-				var state = export(place, number, names, called, folder);
-				whole = true;
-				return state;
-			} finally {
-				// A part copy would hold the room that was lacking.
-				if (!whole) {
-					Library.remove(folder);
+			Map<String, Value> values = new LinkedHashMap<>();
+			Set<Value> sent = new HashSet<>();
+			boolean parts = false;
+			for (var value : read(place, file(LIST, number)).values()
+					.entrySet()) {
+				if (!names.contains(KeptWorld.among(names, value.getKey()))) {
+					continue;
+				}
+				values.put(value.getKey(), value.getValue());
+				sent.add(value.getValue());
+				var world = KeptWorld.isWorld(value.getKey())
+						? world(place, value.getValue()) : null;
+				if (world != null) {
+					sent.addAll(world.pages().values());
+					parts |= world.pages().size() > SharedState.MOST_PAGES;
 				}
 			}
+			long all = 0;
+			for (Value value : sent) {
+				all += value.length();
+			}
+			if (parts || all > SharedState.MOST_STATE || sent.size() >
+					SharedState.MOST_PICTURES + SharedState.MOST_PAGES) {
+				throw new TooLarge(all);
+			}
+			byte[] name = StateFile.read(new File(place, file(NAME, number)));
+			byte[] shot = StateFile.read(new File(place, file(SHOT, number)));
+			return new SharedState.Outgoing(values,
+					new Pinned(place, sent, all), name != null
+					? new String(name, StandardCharsets.UTF_8) : called, shot);
 		}
 	}
 
-	private static SharedState.Outgoing export(File place, int number,
-			Set<String> names, String called, File folder) throws IOException {
-		Map<String, Value> values = new LinkedHashMap<>();
-		for (var value : read(place, file(LIST, number)).values()
-				.entrySet()) {
-			if (!names.contains(KeptWorld.among(names, value.getKey()))) {
-				continue;
+	/** Files that stay until release(), whatever becomes of their shader. */
+	public final class Pinned {
+		// What an entry of a ZIP takes beside its bytes, twice its name.
+		private static final int ENTRY = 512;
+		private final ShaderPlaces.Pin pin;
+		private final long all;
+		private volatile long read;
+
+		private Pinned(File place, Set<Value> values, long all) {
+			pin = ShaderPlaces.pin(place);
+			for (Value value : values) {
+				pin.hold(value.content);
 			}
-			if (KeptWorld.isWorld(value.getKey())) {
-				var world = world(place, value.getValue());
+			this.all = all;
+		}
+
+		/** Null where they are gone or damaged. */
+		byte[] bytes(Value value) throws IOException {
+			synchronized (store.lock()) {
+				read += value.length;
+				return unpack(new File(pin.place, value.content), value);
+			}
+		}
+
+		/** How much of it was read, of 100. */
+		public int percent() {
+			// The list of a world's pages is read twice.
+			return (int) Math.min(100, 100 * read / Math.max(1, all));
+		}
+
+		/** The bytes a ZIP of it takes where there is no room, else 0. */
+		public long lacks() {
+			synchronized (store.lock()) {
 				long bytes = 0;
-				for (Value page : world != null ? world.pages().values()
-						: List.<Value>of()) {
-					bytes += new File(place, page.content).length();
+				for (String file : pin.files) {
+					bytes += new File(pin.place, file).length() + ENTRY;
 				}
-				if (bytes > SharedState.MOST_WORLD || world != null &&
-						world.pages().size() > SharedState.MOST_PAGES) {
-					throw new TooLarge();
-				} else if (world != null) {
-					for (Value page : world.pages().values()) {
-						export(place, page, folder);
-					}
-				}
+				return full.is(pin.place, bytes) ? bytes : 0;
 			}
-			export(place, value.getValue(), folder);
-			values.put(value.getKey(), value.getValue());
 		}
-		byte[] name = StateFile.read(new File(place, file(NAME, number)));
-		return new SharedState.Outgoing(values, folder, name != null
-				? new String(name, StandardCharsets.UTF_8) : called,
-				StateFile.read(new File(place, file(SHOT, number))));
+
+		/** Deletes what nothing names by now: not on the main thread. */
+		public void release() {
+			letGo(pin);
+		}
 	}
 
-	private static void export(File place, Value value, File folder)
-			throws IOException {
-		var from = new File(place, value.content);
-		if (!from.isFile()) {
-			throw new IOException("what is kept is damaged");
+	private void letGo(ShaderPlaces.Pin pin) {
+		synchronized (store.lock()) {
+			ShaderPlaces.release(pin);
 		}
-		var to = new File(folder, value.content);
-		if (!to.isFile() && !StateFile.replace(to, out -> {
-			try (var in = new FileInputStream(from)) {
-				byte[] buffer = new byte[BUFFER];
-				for (int n; (n = in.read(buffer)) > -1; ) {
-					out.write(buffer, 0, n);
-				}
+		// A place that went goes whole.
+		places.sweep();
+		sweep(pin.place);
+	}
+
+	// A world can leave thousands of files: the lock is let go between some
+	// of them, for what runs.
+	private void sweep(File place) {
+		for (boolean more = true; more; ) {
+			File[] files = files(place);
+			synchronized (store.lock()) {
+				more = clean(place, files, SOME);
 			}
-		})) {
-			throw unwritable();
 		}
+	}
+
+	/** Deletes what an ended process left: files that no list names. */
+	void sweep() {
+		for (File place : places.all()) {
+			sweep(place);
+		}
+		places.sweep();
 	}
 
 	/**
@@ -653,6 +747,7 @@ public final class KeptStore implements PictureStore.Follower {
 					Set<String> contents = new HashSet<>();
 					name(contents, gone);
 					contents.removeAll(named);
+					contents.removeAll(ShaderPlaces.pinned(each));
 					for (var shot : earlier.shots) {
 						Set<String> others = new HashSet<>();
 						name(others, shot);
@@ -1573,22 +1668,32 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	// Deletes what no list names; nothing while one of them cannot be read.
+	// Deletes what no list names and no pin holds; nothing while one of them
+	// cannot be read.
 	// Never fails: what was to be said is said by then.
 	private static void clean(File place) {
+		clean(place, files(place), Integer.MAX_VALUE);
+	}
+
+	// Of files, most at a time; returns whether there may be more.
+	private static boolean clean(File place, File[] files, int most) {
 		Set<String> named;
 		try {
 			cleanThumbs(place);
 			named = named(place, null);
+			named.addAll(ShaderPlaces.pinned(place));
 		} catch (IOException e) {
-			return;
+			return false;
 		}
-		for (File file : files(place)) {
+		int gone = 0;
+		for (File file : files) {
 			if (file.getName().startsWith(LARGE) &&
-					!named.contains(file.getName())) {
-				StateFile.remove(file);
+					!named.contains(file.getName()) &&
+					StateFile.remove(file) && ++gone == most) {
+				return true;
 			}
 		}
+		return false;
 	}
 
 	// The contents all lists in place name, but for the file besides.

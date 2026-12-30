@@ -61,6 +61,18 @@ public final class Message {
 		endWait();
 	}
 
+	/** Show text until it is read: OK takes it away, and no other does. */
+	public static void stay(@NonNull Activity activity,
+			@NonNull CharSequence text) {
+		Snackbar bar = make(activity, text, Snackbar.LENGTH_INDEFINITE)
+				.setAction(android.R.string.ok, v -> {
+				});
+		held = new WeakReference<>(bar);
+		letGo = false;
+		bar.show();
+		endWait();
+	}
+
 	public static boolean isHeld() {
 		return !letGo && stands();
 	}

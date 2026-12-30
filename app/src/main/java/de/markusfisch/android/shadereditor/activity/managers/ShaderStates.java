@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.app.Dialog;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,7 +18,6 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.snackbar.Snackbar;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,6 +67,13 @@ public final class ShaderStates {
 		private ShaderStates screen;
 		@Nullable
 		private Sought sought;
+		// The sheet of a state too large to be sent, until it is put away.
+		@Nullable
+		private Large large;
+	}
+
+	private record Large(@NonNull Keep keep, @NonNull String name,
+			@NonNull KeptStore.TooLarge why) {
 	}
 
 	// The way back that is to stand again: of which shader, with the texts it
@@ -116,6 +123,8 @@ public final class ShaderStates {
 	private int count;
 	// Which look the count is of.
 	private int looks;
+	@Nullable
+	private Dialog largeSheet;
 	// Whether the way back is being read for its sheet.
 	private boolean opening;
 	private volatile boolean destroyed;
@@ -134,8 +143,13 @@ public final class ShaderStates {
 		// back as it was.
 		void setAside(boolean aside);
 
-		// Send what runs with this state.
-		void share(@NonNull SharedState.Outgoing state);
+		// Share what runs without a state. False where something else is
+		// being shared: then nothing is done.
+		boolean share();
+
+		// Begin to share it with a state, which is to be told; null as above.
+		@Nullable
+		StateSending.Job send();
 
 		// Open the file at entry of the folder key, which a state arrived
 		// for, and have the drawer read its folder anew.
@@ -154,6 +168,7 @@ public final class ShaderStates {
 		model = new ViewModelProvider(activity).get(Model.class);
 		model.screen = this;
 		main.post(this::tell);
+		main.post(this::showLarge);
 		activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
 			@Override
 			public void onPause(@NonNull LifecycleOwner owner) {
@@ -192,6 +207,12 @@ public final class ShaderStates {
 		destroyed = true;
 		if (model.screen == this) {
 			model.screen = null;
+		}
+		// The screen made again shows it anew.
+		if (largeSheet != null) {
+			largeSheet.setOnDismissListener(null);
+			largeSheet.dismiss();
+			largeSheet = null;
 		}
 		// A turn tells it again, as its Undo is not to be lost.
 		if (said != null && said.isShownOrQueued()) {
@@ -572,31 +593,55 @@ public final class ShaderStates {
 	// What keep=yes marks in what runs goes along, of the state number.
 	private void share(@NonNull Shader shader, int number,
 			@NonNull String name) {
-		// Where what is shared is put, which is emptied after a day: a send
-		// that never ends leaves no copy for good.
-		var folder = new File(activity.getCacheDir(),
-				"share/state-" + System.nanoTime());
+		StateSending.Job job = another(shader.keep) ? null : states.send();
+		if (job == null) {
+			return;
+		}
 		SharedState.Outgoing[] out = {null};
-		view.onKept(shader.keep, () -> out[0] = shader.keep.share(number,
-				view.keptNames(shader.keep), name, folder), problem -> {
-			if (problem instanceof KeptStore.TooLarge && !destroyed) {
-				Message.show(activity, activity.getString(
-						R.string.said_larger_than, name,
-						String.valueOf(KeptStore.TooLarge.MOST)));
-			} else if (problem != null) {
-				failed();
-			} else if (destroyed || another(shader.keep)) {
-				out[0].discard();
-			} else {
-				states.share(out[0]);
+		view.onKept(shader.keep, () -> out[0] = shader.keep.pin(number,
+				view.keptNames(shader.keep), name), problem -> {
+			if (!(problem instanceof KeptStore.TooLarge large)) {
+				job.pinned(out[0]);
+			} else if (!job.isCancelled()) {
+				job.cancel();
+				// A turn may have come while it was measured.
+				model.large = new Large(shader.keep, name, large);
+				if (model.screen != null) {
+					model.screen.showLarge();
+				}
 			}
 		});
+	}
+
+	/** What runs may be another shader now: nothing stands over that one. */
+	void ran() {
+		if (largeSheet != null && model.large != null &&
+				another(model.large.keep)) {
+			largeSheet.dismiss();
+		}
+	}
+
+	// Says how large the state is, and offers the shader without it.
+	private void showLarge() {
+		Large large = model.large;
+		if (destroyed || largeSheet != null || large == null) {
+			return;
+		} else if (another(large.keep)) {
+			model.large = null;
+			return;
+		}
+		largeSheet = ShareSheet.tooLarge(activity, large.name, large.why,
+				states::share, () -> {
+					largeSheet = null;
+					model.large = null;
+				});
 	}
 
 	/**
 	 * Take in the state zip carries: it joins the shader of the same files
 	 * and runs, else the shader is added with it. done runs in the end, and
-	 * discards zip.
+	 * discards zip. Cancelling zip gives it up: no state comes of it then,
+	 * but a shader that was added by then stays.
 	 */
 	void takeIn(@NonNull Unzip zip, @NonNull Runnable done) {
 		String library = holds.projects().libraryKey();
@@ -610,6 +655,15 @@ public final class ShaderStates {
 		}
 		holds.projects().arrive(zip, library, arrival -> {
 			if (destroyed) {
+				if (zip.isCancelled()) {
+					done.run();
+				}
+				return;
+			} else if (zip.isCancelled()) {
+				done.run();
+				if (arrival.added() && arrival.problem() == null) {
+					onlyShader(arrival);
+				}
 				return;
 			} else if (arrival.problem() != null) {
 				done.run();
@@ -629,10 +683,17 @@ public final class ShaderStates {
 					done.run();
 					failed();
 				} else {
-					join(project, arrival, state, done);
+					join(project, arrival, state, zip, done);
 				}
 			});
 		});
+	}
+
+	// The shader is there, and its state was given up.
+	private void onlyShader(@NonNull Projects.Arrival arrival) {
+		states.show(arrival.key(), arrival.entry());
+		Message.stay(activity,
+				activity.getString(R.string.states_cancelled_shader));
 	}
 
 	// What runs is written, so that it is known whether it holds the same;
@@ -640,7 +701,7 @@ public final class ShaderStates {
 	// a tap.
 	private void join(@NonNull OpenProject project,
 			@NonNull Projects.Arrival arrival, @NonNull SharedState state,
-			@NonNull Runnable done) {
+			@NonNull Unzip zip, @NonNull Runnable done) {
 		Keep keep = holds.picture(project, arrival.entry()).keep();
 		KeptStore store = holds.projects().kept(arrival.key());
 		if (store == null) {
@@ -662,6 +723,14 @@ public final class ShaderStates {
 			shoot(keep, store, open);
 		}
 		view.onKept(keep, keep::settle, unwritten -> {
+			if (zip.isCancelled()) {
+				holds.release(project);
+				done.run();
+				if (!destroyed && arrival.added()) {
+					onlyShader(arrival);
+				}
+				return;
+			}
 			if (destroyed || unwritten != null) {
 				holds.release(project);
 				if (!destroyed) {
@@ -672,10 +741,27 @@ public final class ShaderStates {
 			}
 			disk.execute(() -> {
 				KeptStore.Arrived arrived = null;
+				long all = 1;
+				for (var value : state.pictures().keySet()) {
+					all += value.length();
+				}
+				long whole = all;
+				long[] kept = {0};
 				try {
-					arrived = store.arrive(open, arrival.values(),
-							state::bytes, own, tile(state.shot()),
-							arrival.added());
+					arrived = store.arrive(open, arrival.values(), value -> {
+						// Without its bytes it is not added at all.
+						if (zip.isCancelled()) {
+							return null;
+						}
+						kept[0] += value.length();
+						zip.kept(kept[0], whole);
+						return state.bytes(value);
+					},
+							own, tile(state.shot()), arrival.added());
+					// Given up as the last of it was written.
+					if (zip.isCancelled() && arrived.added()) {
+						store.remove(open, arrived.number());
+					}
 					if (arrived.added() && arrived.number() == arrived.ran()) {
 						keep.forget();
 					}
@@ -686,13 +772,22 @@ public final class ShaderStates {
 				main.post(() -> {
 					if (destroyed) {
 						holds.release(project);
+						if (zip.isCancelled()) {
+							done.run();
+						}
+					} else if (zip.isCancelled()) {
+						holds.release(project);
+						done.run();
+						if (arrival.added()) {
+							onlyShader(arrival);
+						}
 					} else if (result == null) {
 						holds.release(project);
 						done.run();
 						if (arrival.added()) {
 							states.show(arrival.key(), arrival.entry());
-							Message.show(activity,
-									R.string.states_only_shader);
+							Message.stay(activity, activity.getString(
+									R.string.states_only_shader));
 						} else {
 							failed();
 						}
@@ -700,7 +795,8 @@ public final class ShaderStates {
 						goToArrived(project, arrival, keep, store, open,
 								result, result.name() != null ? result.name()
 										: result.number() == 1 ? stem
-										: stem + " " + result.number(), stem, done);
+										: stem + " " + result.number(), stem, zip,
+								done);
 					}
 				});
 			});
@@ -711,7 +807,8 @@ public final class ShaderStates {
 			@NonNull Projects.Arrival arrival, @NonNull Keep keep,
 			@NonNull KeptStore store, @NonNull KeptStore.Open open,
 			@NonNull KeptStore.Arrived arrived, @NonNull String name,
-			@NonNull String stem, @NonNull Runnable done) {
+			@NonNull String stem, @NonNull Unzip zip,
+			@NonNull Runnable done) {
 		view.onKept(keep, () -> {
 			try {
 				keep.goTo(arrived.number());
@@ -723,14 +820,26 @@ public final class ShaderStates {
 				throw e;
 			}
 		}, problem -> {
+			ShaderStates screen = model.screen;
+			if (problem == null && zip.isCancelled() && screen != null) {
+				// In its last step.
+				screen.view.onKept(keep, () -> takeBack(keep, arrived), left -> {
+					done.run();
+					holds.release(project);
+					if (left != null) {
+						failed();
+					} else if (arrival.added() && !destroyed) {
+						onlyShader(arrival);
+					}
+				});
+				return;
+			}
 			done.run();
 			holds.release(project);
 			if (problem != null) {
 				failed();
 				return;
-			}
-			ShaderStates screen = model.screen;
-			if (screen == null) {
+			} else if (screen == null) {
 				return;
 			}
 			screen.states.show(arrival.key(), arrival.entry());
@@ -747,6 +856,19 @@ public final class ShaderStates {
 		});
 	}
 
+	private static void takeBack(@NonNull Keep keep,
+			@NonNull KeptStore.Arrived arrived) throws IOException {
+		if (!arrived.added()) {
+			keep.goTo(arrived.ran());
+			return;
+		}
+		keep.drop(arrived.number(), arrived.ran());
+		if (arrived.number() == arrived.ran()) {
+			// It was the first.
+			keep.forget();
+		}
+	}
+
 	// The message with Undo of a state that joined a shader, or of going
 	// back to one it had.
 	private void offerArrived(@NonNull Keep keep,
@@ -755,23 +877,16 @@ public final class ShaderStates {
 				arrived.added() ? R.string.states_added
 						: R.string.go_back_went, name), Snackbar.LENGTH_LONG);
 		Message.hold(said.setAction(R.string.undo, v -> {
-			view.onKept(keep, () -> {
-				if (arrived.added()) {
-					keep.drop(arrived.number(), arrived.ran());
-				} else {
-					keep.goTo(arrived.ran());
+			view.onKept(keep, () -> takeBack(keep, arrived), problem -> {
+				ShaderStates screen = model.screen;
+				if (screen == null) {
+					return;
+				} else if (problem != null) {
+					screen.failed();
+				} else if (!screen.another(keep)) {
+					screen.states.wentElsewhere();
 				}
-			},
-					problem -> {
-						ShaderStates screen = model.screen;
-						if (screen == null) {
-							return;
-						} else if (problem != null) {
-							screen.failed();
-						} else if (!screen.another(keep)) {
-							screen.states.wentElsewhere();
-						}
-					});
+			});
 		}));
 	}
 
