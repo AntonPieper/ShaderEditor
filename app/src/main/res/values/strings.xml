@@ -2013,6 +2013,11 @@
 		<item quantity="other">%d more conflicts</item>
 	</plurals>
 	<string name="merge_no_conflicts">No conflicts left</string>
+	<string name="merge_done">Merged</string>
+	<plurals name="merge_taken">
+		<item quantity="one">%d place taken from the file</item>
+		<item quantity="other">%d places taken from the file</item>
+	</plurals>
 	<string name="merge_mark_left">A conflict mark is left in line %d</string>
 	<string name="merge_go_there">Go there</string>
 	<string name="merge_next_file">Next file</string>

@@ -43,6 +43,12 @@ final class LineMerge {
 	/** The clashes of three texts by their lines, or null: too much. */
 	static List<Clash> clashes(List<String> base, List<String> ours,
 			List<String> theirs) {
+		return clashes(base, ours, theirs, new ArrayList<>());
+	}
+
+	/** The same; only gets what theirs alone changed, by lines of ours. */
+	static List<Clash> clashes(List<String> base, List<String> ours,
+			List<String> theirs, List<Hunk> only) {
 		Map<String, Integer> ids = new HashMap<>();
 		int[] b = ids(base, ids);
 		List<Hunk> a = hunks(b, ids(ours, ids));
@@ -51,8 +57,10 @@ final class LineMerge {
 			return null;
 		}
 		List<Clash> found = new ArrayList<>();
-		for (int i = 0, j = 0; i < a.size() && j < c.size(); ) {
-			int start = Math.min(a.get(i).start, c.get(j).start);
+		for (int i = 0, j = 0; j < c.size(); ) {
+			int start = i < a.size()
+					? Math.min(a.get(i).start, c.get(j).start)
+					: c.get(j).start;
 			int end = start;
 			int i0 = i;
 			int j0 = j;
@@ -64,6 +72,12 @@ final class LineMerge {
 				} else {
 					break;
 				}
+			}
+			if (i == i0) {
+				Hunk one = c.get(j0);
+				int by = i > 0 ? a.get(i - 1).to - a.get(i - 1).end : 0;
+				only.add(new Hunk(one.start + by, one.end + by, one.from,
+						one.to));
 			}
 			if (i == i0 || j == j0) {
 				continue;

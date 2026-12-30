@@ -26,7 +26,18 @@ final class FileRecord {
 	// ticket tells requests apart; document is null when not in memory,
 	// with its revision and state then; base is what it expects.
 	record Request(Kind kind, int ticket, Document document, int revision,
-			int state, String base) {
+			int state, String base, Text text, boolean behind) {
+	}
+
+	/**
+	 * What holds of the text on one side of the last merge; Undo of that
+	 * leads to the other. read: the revision whose text it was made of, and
+	 * text that, null while only {@link Histories#base} has it; taken: how
+	 * many places that merge took from the file; again: whether it met
+	 * conflicts still open, so that nobody can tell what was before both.
+	 */
+	record Side(String base, String merged, boolean kept, String read,
+			Text text, int taken, boolean again) {
 	}
 
 	// One worker task: hold text at revision to, by appending changes when
@@ -79,6 +90,7 @@ final class FileRecord {
 	// Where its history was kept.
 	int historyAt;
 	Document.Selection historySelection;
+	Side historyOther;
 
 	private final List<Runnable> waiting = new ArrayList<>();
 	private Document document;
@@ -87,8 +99,15 @@ final class FileRecord {
 	// belongs to the text and all its history has: marks of that merge are
 	// open conflicts, wherever Undo and Redo lead.
 	private String merged;
-	// What that merge gave; null once the document left memory.
-	private Text made;
+	// The rest of its side, and the other one, null where Undo and Redo do
+	// not lead over a merge; which one the document was on when last heard.
+	private String read;
+	private Text readText;
+	private int taken;
+	private boolean again;
+	private Side other;
+	private boolean behind;
+	private List<String> sent = List.of();
 	// What ends its marks while there are any in the text, or null; it holds
 	// once looked.
 	private String marks;
@@ -163,8 +182,84 @@ final class FileRecord {
 		return merged;
 	}
 
-	Text made() {
-		return made;
+	Side other() {
+		return other;
+	}
+
+	/**
+	 * As the history is to keep it: while a save of that side is on its way,
+	 * nobody can tell what storage has, so its base is no revision at all.
+	 * Whoever is led there then is asked, unless storage has that text.
+	 */
+	Side keptOther() {
+		return other != null && op != null && op.kind() == Kind.SAVE &&
+				op.behind() != behind
+				? new Side("", other.merged(), false, other.read(),
+				other.text(), other.taken(), other.again())
+				: other;
+	}
+
+	Side side() {
+		return new Side(base, merged, kept, read, readText, taken, again);
+	}
+
+	// Undo or Redo went over the merge: the text is of the other base, and
+	// what is stored was seen against that one.
+	private void cross() {
+		if (document.isBehind() != behind && other != null) {
+			Side now = side();
+			take(other);
+			other = now;
+			looked = false;
+			at = -1;
+			see(found, seen);
+		}
+		behind = document.isBehind();
+	}
+
+	private void take(Side side) {
+		base = side.base();
+		merged = side.merged();
+		kept = side.kept();
+		read = side.read();
+		readText = side.text();
+		taken = side.taken();
+		again = side.again();
+	}
+
+	// The stored texts a merge may still need, null when they are those last
+	// asked for. One the history would not keep either is too much to be
+	// written once more for each save.
+	List<Histories.Read> reads() {
+		if (document == null) {
+			return null;
+		}
+		if (other != null && op == null && !document.isCrossable() &&
+				(behind || marks() == null)) {
+			// Nothing leads there any more, and no conflict asks for its text.
+			other = null;
+		}
+		List<Histories.Read> reads = new ArrayList<>();
+		boolean unsaved = document.isModified();
+		if (!unsaved && readText == null) {
+			// Undone after a restart to what is stored: the file with it is no
+			// longer needed. A version Keep consented to is read by that too.
+			read = base;
+			readText = document.text();
+		}
+		for (Side side : new Side[]{unsaved ? side() : null, other}) {
+			if (side != null && side.read() != null && (side.text() == null ||
+					side.text().length() <= Histories.MAX_CHARS)) {
+				reads.add(new Histories.Read(side.read(), side.text()));
+			}
+		}
+		List<String> revisions = new ArrayList<>();
+		for (Histories.Read one : reads) {
+			revisions.add(one.revision());
+		}
+		boolean same = revisions.equals(sent);
+		sent = revisions;
+		return same ? null : reads;
 	}
 
 	// Names the text the file has now for a deletion.
@@ -391,7 +486,8 @@ final class FileRecord {
 		}
 		op = new Request(kind, ++tickets, document,
 				document != null ? document.revision() : -1,
-				document != null ? document.state() : -1, base);
+				document != null ? document.state() : -1, base,
+				document != null ? document.text() : null, behind);
 		return op;
 	}
 
@@ -423,21 +519,27 @@ final class FileRecord {
 			String revision, int journal, long id,
 			List<Replaced> replaced) {
 		return adoptOpened(request, document, revision, journal, id, false,
-				null, replaced);
+				new Side(revision, null, false, null, null, 0, false), null,
+				replaced);
 	}
 
 	// noted: a note names the journal, so its identity is not continued;
-	// merged: what the text and its history were merged with, or null.
+	// side: what the text and its history were merged with, other: where
+	// they lead over that merge, or null.
 	boolean adoptOpened(Request request, Document document,
 			String revision, int journal, long id, boolean noted,
-			String merged, List<Replaced> replaced) {
+			Side side, Side other, List<Replaced> replaced) {
 		if (request != op || this.document != null) {
 			return false;
 		}
 		lineage = id;
 		another = journal >= 0 && noted;
 		this.document = document;
-		this.merged = merged;
+		boolean consented = kept;
+		take(side);
+		kept = consented;
+		this.other = other;
+		behind = document.isBehind();
 		looked = false;
 		base = revision;
 		if (journal < 0) {
@@ -498,7 +600,8 @@ final class FileRecord {
 		document.select(sameLine(before, selection.anchor(), text),
 				sameLine(before, selection.head(), text));
 		document.markSaved(document.state());
-		base = revision;
+		base = read = revision;
+		readText = text;
 		see(FileTexts.Found.SAME, revision);
 		kept = false;
 		document.endBatch();
@@ -506,33 +609,36 @@ final class FileRecord {
 	}
 
 	/**
-	 * Merge the document with the text stored at revision by changes, which
-	 * begins a new history: no text before knows that version, so Undo never
-	 * leads there. Only while the document is still asked at revision at,
-	 * and in no batch, whose step would lead there. The text is unsaved, on
-	 * revision; until its journal is written, that has the text before.
+	 * Merge the document with stored, the text stored at revision, by merge,
+	 * as the first step of a new history: Undo leads to the text as typed,
+	 * with all that held of it, and no further. Only while the document is
+	 * still asked at revision at, and in no batch, whose step would lead
+	 * there. The text is unsaved, on revision; until its journal is written,
+	 * that has the text before.
 	 */
 	boolean adoptMerge(Request request, Document asked, int at,
-			List<Document.Change> changes, String revision) {
+			StoredMerge.Merged merge, Text stored, String revision) {
 		if (request != op || document == null || document != asked ||
 				document.revision() != at || document.isInBatch()) {
 			return false;
 		}
-		base = merged = revision;
-		kept = false;
+		boolean open = marks() != null;
+		document.forgetHistory();
+		other = merge.changes().isEmpty() ? null : side();
+		take(new Side(revision, revision, false, revision, stored,
+				merge.taken(), open));
 		looked = false;
 		see(FileTexts.Found.SAME, revision);
 		this.at = -1;
 		document.beginBatch();
-		for (Document.Change change : changes) {
+		for (Document.Change change : merge.changes()) {
 			document.replace(change.start(), change.start() +
 					change.removed().length(), change.inserted());
 		}
+		document.part();
+		behind = document.isBehind();
 		document.markSaved(-1);
 		document.endBatch();
-		document.forgetHistory();
-		// Folded lines may have added to it.
-		made = document.text();
 		unshown = true;
 		return true;
 	}
@@ -594,9 +700,17 @@ final class FileRecord {
 		if (request != op || document != request.document()) {
 			return false;
 		}
-		base = revision;
+		if (request.behind() != behind && other != null) {
+			// Undo or Redo went over the merge meanwhile: what was written is
+			// the base of the side it was taken from, and seen from this one.
+			other = new Side(revision, other.merged(), false, revision,
+					request.text(), other.taken(), other.again());
+		} else {
+			base = read = revision;
+			readText = request.text();
+			kept = false;
+		}
 		see(FileTexts.Found.SAME, revision);
-		kept = false;
 		// The journal header names the new base.
 		at = -1;
 		if (document != null) {
@@ -609,6 +723,7 @@ final class FileRecord {
 	}
 
 	void collect(Document.Change change) {
+		cross();
 		changes.add(change);
 		if (looked && marks == null && merged != null) {
 			// Only the lines it touches can have become a mark.
@@ -693,7 +808,7 @@ final class FileRecord {
 		int from = unsure ? -1 : at;
 		at = ++writes;
 		return new Flush(new Journal.Header(path, base, kept,
-				kept ? base : null, false, lineage, merged),
+				kept ? base : null, false, lineage, merged, read, behind),
 				document.text(), from, writes, changed);
 	}
 
@@ -756,7 +871,8 @@ final class FileRecord {
 	Document drop() {
 		Document dropped = document;
 		document = null;
-		made = null;
+		readText = null;
+		other = historyOther = null;
 		replaced.clear();
 		return dropped;
 	}

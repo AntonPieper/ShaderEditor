@@ -1956,6 +1956,10 @@
 		<item quantity="other">還有 %d 處衝突</item>
 	</plurals>
 	<string name="merge_no_conflicts">沒有衝突了</string>
+	<string name="merge_done">已合併</string>
+	<plurals name="merge_taken">
+		<item quantity="other">已從檔案採用 %d 處</item>
+	</plurals>
 	<string name="merge_mark_left">第 %d 行還留有衝突標記</string>
 	<string name="merge_go_there">前往該行</string>
 	<string name="merge_next_file">下一個檔案</string>
