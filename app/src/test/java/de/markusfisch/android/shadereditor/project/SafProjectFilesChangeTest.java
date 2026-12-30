@@ -261,6 +261,49 @@ public class SafProjectFilesChangeTest {
 		assertRefused(Refusal.UNSUPPORTED, files.delete(path("kept.glsl")));
 	}
 
+	// Another app keeps the old text under another name, as some editors do.
+	@Test
+	public void whatWasSavedAnewElsewhereIsNeitherDeletedNorWrittenOver() {
+		for (boolean writes : new boolean[]{true, false}) {
+			FakeDocuments.Node old = documents.put("lib/a.glsl", "old");
+			String seen = revision("lib/a.glsl");
+			old.name = "a.glsl~";
+			FakeDocuments.Node now = documents.put("lib/a.glsl", "new");
+			Change change = writes
+					? files.write(path("lib/a.glsl"), bytes("mine"), seen)
+					: files.delete(path("lib/a.glsl"), seen);
+			assertEquals(Refusal.CONFLICT, ((Refused) change).refusal());
+			assertEquals("new", documents.text(now));
+			// The next look sees it, and then it may go.
+			assertEquals("new", read("lib/a.glsl"));
+			seen = revision("lib/a.glsl");
+			assertTrue(files.delete(path("lib/a.glsl"), seen) instanceof Done);
+			assertEquals("old", documents.text(old));
+			documents.nodes.remove(old.id);
+		}
+	}
+
+	@Test
+	public void deletesOnlyWhatIsAsItWasSeen() {
+		documents.put("lib/a.glsl", "a");
+		String seen = revision("lib/a.glsl");
+		// It is gone, or a folder is there by now: to be looked at again.
+		for (Change change : List.of(files.delete(path("b.glsl"), seen),
+				files.delete(path("b"), null), files.delete(path("lib"), seen),
+				files.delete(path("lib"), null),
+				files.delete(path("lib/a.glsl"), null))) {
+			assertEquals(Refusal.CONFLICT, ((Refused) change).refusal());
+		}
+		assertEquals("a", read("lib/a.glsl"));
+		assertTrue(files.delete(path("lib/a.glsl"), seen) instanceof Done);
+		assertTrue(files.list(path("lib")) instanceof ProjectStore.Entries);
+		documents.put("lib/.shadereditor-deleted-1", "undo");
+		assertTrue(files.delete(path("lib"), null) instanceof Refused);
+		documents.nodes.remove(documents.children(documents.folder("lib"))
+				.get(0).id);
+		assertTrue(files.delete(path("lib"), null) instanceof Done);
+	}
+
 	@Test
 	public void readOnlyFileInAWritableFolder() {
 		FakeDocuments.Node main = documents.put("main.frag", "old");

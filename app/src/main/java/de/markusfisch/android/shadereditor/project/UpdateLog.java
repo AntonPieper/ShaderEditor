@@ -441,7 +441,13 @@ public final class UpdateLog {
 			ProjectPath of = ProjectPath.of(folder);
 			if (files.list(of) instanceof ProjectStore.Entries entries &&
 					entries.entries().isEmpty() && files.offers(of).delete()) {
-				change = files.delete(of, null);
+				ProjectStore.Change gone = files.delete(of, null);
+				if (gone instanceof ProjectStore.Refused refused &&
+						refused.refusal() == ProjectStore.Refusal.CONFLICT) {
+					// Something is in it, listed or not.
+					break;
+				}
+				change = gone;
 			} else if (files.list(of) != null) {
 				break;
 			}
@@ -516,11 +522,15 @@ public final class UpdateLog {
 		return of;
 	}
 
-	// First of all, and beside its library, unless it is empty or there
-	// already, for this path.
+	// First of all, and beside its library, unless it is empty, there already
+	// for this path, or what an app wrote into its mark.
 	private void keep(ProjectStore files, ProjectPath path, byte[] bytes,
 			Map<ProjectPath, ProjectPath> into)
 			throws LibraryAdding.Refused {
+		if (path.getFileName().equals(LibraryUpdate.UPDATING)) {
+			// That in my library is in none that library() knows.
+			return;
+		}
 		ProjectPath of = library(path);
 		String file = path.toString().substring(of.toString().length() + 1);
 		Set<String> taken = new HashSet<>();

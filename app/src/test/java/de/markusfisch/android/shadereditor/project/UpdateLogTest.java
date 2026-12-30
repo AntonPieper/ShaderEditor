@@ -95,6 +95,81 @@ public class UpdateLogTest {
 		assertTrue(UpdateLog.lies(files, COPY));
 	}
 
+	// Of a picked folder: extra.glsl goes, its folder too, and another app
+	// saves it anew, with the old text under another name, or only saves it.
+	@Test
+	public void whatAnotherAppSavesMeanwhileOnSafIsKept() throws Exception {
+		String goes = COPY + "/sub/extra.glsl";
+		for (boolean renames : new boolean[]{false, true}) {
+			for (boolean stays : new boolean[]{false, true}) {
+				FakeDocuments documents = new FakeDocuments();
+				documents.put(MANIFEST, text(MANIFEST));
+				documents.put(MAIN, "float mine;\n");
+				FakeDocuments.Node old = documents.put(goes, "float old;\n");
+				documents.put("glow/glow.glsl", "float its;\n");
+				if (stays) {
+					documents.put("glow/sub/extra.glsl", "float more;\n");
+				}
+				files = WaitingUpdates.in(new SafProjectFiles(documents,
+						documents.root.id, true), updates);
+				begin();
+				boolean[] saved = {false};
+				UpdateLog log = Applying.goOn(but((method, path) -> {
+					if (method.equals("write") && path.equals(MAIN) &&
+							!saved[0]) {
+						saved[0] = true;
+						if (renames) {
+							old.name = "extra.glsl~";
+							documents.put(goes, TYPED);
+						} else {
+							old.bytes = TYPED.getBytes(StandardCharsets.UTF_8);
+						}
+					}
+					return null;
+				}), COPY);
+				assertEquals(List.of(ProjectPath.of(COPY + " old")), log.kept());
+				assertEquals(TYPED, new String(LibraryUpdate.bytes(files,
+						ProjectPath.of(COPY + " old/sub/extra.glsl")),
+						StandardCharsets.UTF_8));
+				assertEquals(stays, files.exists(ProjectPath.of(goes)));
+				assertEquals("float its;\n", SourceText.decode(
+						LibraryUpdate.bytes(files, ProjectPath.of(MAIN))));
+			}
+		}
+	}
+
+	// What the person just deleted, and may take back, is in no list.
+	@Test
+	public void aFolderWithWhatIsSetAsideStaysOnSaf() throws Exception {
+		FakeDocuments documents = new FakeDocuments();
+		documents.put(MANIFEST, text(MANIFEST));
+		documents.put(MAIN, "float mine;\n");
+		documents.put(COPY + "/sub/extra.glsl", "float old;\n");
+		FakeDocuments.Node aside = documents.put(COPY +
+				"/sub/.shadereditor-deleted-1", TYPED);
+		documents.put("glow/glow.glsl", "float its;\n");
+		files = WaitingUpdates.in(new SafProjectFiles(documents,
+				documents.root.id, true), updates);
+		begin();
+		Applying.goOn(files, COPY);
+		assertFalse(files.exists(ProjectPath.of(COPY + "/sub/extra.glsl")));
+		assertTrue(documents.nodes.containsValue(aside));
+	}
+
+	// An app of before left it there, and it is another by then.
+	@Test(timeout = 60_000)
+	public void theMarkInMyLibraryIsNotKept() throws Exception {
+		for (String by : new String[]{"", "Sunset/lib/glow"}) {
+			write(MAIN, "float mine;\n");
+			write("glow/.updating", "mira/glow@2\n");
+			begin();
+			write("glow/.updating", by);
+			assertEquals(List.of(), Applying.goOn(files, COPY).kept());
+			assertFalse(new File(root, "glow/.updating").exists());
+			assertEquals("float its;\n", text(MAIN));
+		}
+	}
+
 	@Test
 	public void aFolderWhereAFileIsDueStops() throws Exception {
 		begin();
