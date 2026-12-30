@@ -22,6 +22,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
@@ -491,19 +493,22 @@ final class FolderBrowser {
 		}
 		CodeSearch.Place found = CodeSearch.place(row.key());
 		String word = found != null ? search.query() : null;
-		List<Row> listed = rows();
 		if (found != null) {
 			row = row.keyed(found.key());
 		}
-		for (int i = 0; i < listed.size(); ++i) {
-			CodeSearch.Place other = CodeSearch.place(listed.get(i).key());
-			if (other != null) {
-				listed.set(i, listed.get(i).keyed(other.key()));
+		// The list it is found in has each file once, found by name or code.
+		Map<String, Row> listed = new LinkedHashMap<>();
+		for (Row each : rows()) {
+			CodeSearch.Place line = CodeSearch.place(each.key());
+			Row file = line != null ? each.keyed(line.key()) : each;
+			if (!listed.containsKey(file.key())) {
+				listed.put(file.key(), file);
 			}
 		}
 		Item.Place at = placeOf(row);
 		foundIn = finding ? OpenedFrom.of(OpenedFrom.Kind.SEARCH,
-				search.query(), listed, level, mounts(), at) : null;
+				search.query(), new ArrayList<>(listed.values()), level,
+				mounts(), at) : null;
 		if (Others.id(row.key()) != null) {
 			Level root = storageRoot.mounts().get(0).enters().up();
 			go(others != null ? others.levelOf(root) : root);
