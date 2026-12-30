@@ -1074,6 +1074,46 @@ public class HalfUpdateTest {
 		assertTrue(compare(2).unknown());
 	}
 
+	// Else what the version before brought counts as the user's.
+	@Test
+	public void whereAllWasWrittenItIsOfTheNewVersion() throws Exception {
+		for (boolean goes : new boolean[]{true, false}) {
+			open();
+			for (Map.Entry<String, String> file : read(
+					new File(site, "2/glow")).entrySet()) {
+				if (!file.getKey().startsWith("lib/")) {
+					write(COPY + "/" + file.getKey(), file.getValue());
+				}
+			}
+			assertTrue(!goes || new File(root, COPY + "/gone.glsl").delete());
+			StringBuilder says = new StringBuilder(
+					"mira/glow@2\nmira/glow@1 mira/glow@2\n");
+			for (String file : List.of("calm.glsl", "glow.glsl",
+					"more.glsl")) {
+				says.append(hash("2/glow/" + file)).append(" 1 ").append(
+						hash("1/glow/" + file)).append(" ").append(file)
+						.append("\n");
+			}
+			mark(says + "end");
+			assertEquals(goes ? "mira/glow@2" : "mira/glow@1",
+					published().value);
+			assertEquals(goes, published().unsaid);
+			if (goes) {
+				LibraryUpdate.Compared compared = compare(3);
+				assertEquals(Set.of(), open(compared));
+				assertEquals(Set.of(), compared.yours());
+				Applying.take(files(), compared, false);
+				assertEquals("calm of3\n", copy().get("calm.glsl"));
+				assertEquals("mira/glow@3", published().value);
+			}
+		}
+	}
+
+	private String hash(String file) throws IOException {
+		return LibraryThreeWay.hash(file.substring(file.lastIndexOf('/') + 1),
+				Files.readAllBytes(new File(site, file).toPath()));
+	}
+
 	@Test
 	public void aDamagedUpdateIsNotTakenForNone() throws Exception {
 		decide(2, new TreeSet<>());

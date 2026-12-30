@@ -531,7 +531,8 @@ final class UpdatingLibrary {
 		}
 		int version = LibraryAdding.version(published.value);
 		loading[0] = community.fetch(published.id(),
-				published.cut || asker.isHalf() ? 0 : version, published.base,
+				published.cut || published.unsaid || asker.isHalf() ? 0
+						: version, published.base,
 				(found, failure) -> {
 			if (!wanted.get()) {
 				return;
@@ -867,7 +868,9 @@ final class UpdatingLibrary {
 			// The files are there, the manifest's lines are not.
 			host.tell(R.string.library_half, undo, name, log.withKept(why));
 		} else if (!kept.isEmpty()) {
-			host.tell(R.string.library_kept, undo, name, kept);
+			host.tell(R.string.library_kept, undo, name, old == null ? kept
+					: Said.of(Said.Kind.ALSO, Said.reason(kept), Said.of(
+							Said.Kind.OLD_IN, LibraryUpdateSheet.shown(old))));
 		} else if (old != null && log.version() > 0) {
 			host.tell(R.string.library_replaced, undo, name,
 					log.version(), LibraryUpdateSheet.shown(old));

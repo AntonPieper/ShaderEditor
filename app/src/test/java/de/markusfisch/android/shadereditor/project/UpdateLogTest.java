@@ -156,6 +156,44 @@ public class UpdateLogTest {
 		assertTrue(documents.nodes.containsValue(aside));
 	}
 
+	@Test
+	public void aFolderWithWhatIsSetAsideStaysInFiles() throws Exception {
+		String aside = COPY + "/sub/.shadereditor-deleted-1";
+		write(COPY + "/sub/extra.glsl", "float old;\n");
+		write(aside, TYPED);
+		begin();
+		Applying.goOn(files, COPY);
+		assertNull(text(COPY + "/sub/extra.glsl"));
+		assertEquals(TYPED, text(aside));
+	}
+
+	@Test
+	public void onlyAnEmptyFolderGoesWithoutARevision() throws Exception {
+		assertTrue(new File(root, "empty").mkdir());
+		for (String path : new String[]{"none", "glow", MAIN}) {
+			assertEquals(path, ProjectStore.Refusal.CONFLICT,
+					((ProjectStore.Refused) files.delete(
+							ProjectPath.of(path), null)).refusal());
+		}
+		assertTrue(files.delete(ProjectPath.of("empty"), null)
+				instanceof ProjectStore.Done);
+		assertFalse(new File(root, "empty").exists());
+	}
+
+	// As a header pasted into both, each is found at its own place.
+	@Test
+	public void theSameTextInTwoFilesIsKeptForBoth() throws Exception {
+		String below = COPY + "/a/glow.glsl";
+		write(below, "float mine;\n");
+		write("glow/a/glow.glsl", "float its;\n");
+		begin();
+		write(MAIN, TYPED);
+		write(below, TYPED);
+		assertEquals(1, Applying.goOn(files, COPY).kept().size());
+		assertEquals(TYPED, text(OLD));
+		assertEquals(TYPED, text(COPY + " old/a/glow.glsl"));
+	}
+
 	// An app of before left it there, and it is another by then.
 	@Test(timeout = 60_000)
 	public void theMarkInMyLibraryIsNotKept() throws Exception {

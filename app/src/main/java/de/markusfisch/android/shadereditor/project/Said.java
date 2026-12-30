@@ -225,6 +225,7 @@ public record Said(Kind kind, List<Object> values) {
 				"your own out of lib/%2$s"),
 		NOT_NAMED("%1$s is not one of the libraries of this project any more"),
 		KEPT_IN("what was changed in between is in %1$s"),
+		OLD_IN("the old files are in %1$s"),
 		CHANGED_SINCE("%1$s was changed since; compare again"),
 		CHANGED_ELSEWHERE("%1$s was changed elsewhere too; open it and " +
 				"choose which stays"),

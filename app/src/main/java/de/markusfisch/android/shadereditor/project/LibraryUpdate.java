@@ -248,10 +248,12 @@ public final class LibraryUpdate {
 
 	/** What the manifest names was published: only the site knows more. */
 	public static final class Published extends Exception {
-		/** As the manifest says it: the id and the version. */
+		/** The id and the version that the files are of. */
 		public final String value;
 		/** Whether its files are of two versions, see {@link #UPDATING}. */
 		public final boolean cut;
+		/** Whether the manifest does not say value yet. */
+		public final boolean unsaid;
 		/** The version the copy is of, the base of a merge, or 0 for none. */
 		public final int base;
 		/** The update of it that waits, or null. */
@@ -259,9 +261,11 @@ public final class LibraryUpdate {
 		/** Whether that is of another version than the copy is by now. */
 		public final boolean stale;
 
-		Published(String value, boolean cut, HalfUpdate half) {
+		Published(String value, boolean unsaid, boolean cut,
+				HalfUpdate half) {
 			super(value);
 			this.value = value;
+			this.unsaid = unsaid;
 			this.cut = cut;
 			base = cut ? 0 : LibraryAdding.version(value);
 			this.half = half;
@@ -356,7 +360,8 @@ public final class LibraryUpdate {
 						copy.getFileName()));
 			}
 			if (published != null) {
-				throw new Published(version(stored, copy, published),
+				String is = version(stored, copy, published);
+				throw new Published(is, !is.equals(published),
 						isCut(stored, copy), HalfUpdate.read(stored, copy));
 			}
 			String value = origin(text, copy.getFileName());
@@ -694,7 +699,8 @@ public final class LibraryUpdate {
 	// from which version to which, and what each file was, by its hash, and
 	// was to be. Where each is one of the two, they are of the version this
 	// returns, and what is new in them is as if the user had written it; else
-	// null.
+	// null. Where all are as they were to be, that is the new one, whatever
+	// the manifest says yet.
 	private static String made(ProjectStore files, ProjectPath folder) {
 		try {
 			ProjectPath manifest = manifestOf(folder);
@@ -712,12 +718,14 @@ public final class LibraryUpdate {
 			String says = named(text(files, manifest), folder.getFileName());
 			String[] lines = mark.split("\n");
 			String[] versions = lines[1].split(" ");
-			boolean done = versions[1].equals(says);
-			if (!done && !versions[0].equals(says)) {
+			boolean named = versions[1].equals(says);
+			if (!named && !versions[0].equals(says)) {
 				return null;
 			}
 			// It names no folder where it was undone, so what waits is back.
-			done &= !lines[0].isEmpty() || !HalfUpdate.waits(files, folder);
+			boolean done = named && !lines[0].isEmpty() ||
+					!HalfUpdate.waits(files, folder);
+			Set<String> stay = new HashSet<>();
 			for (int i = 2; i < lines.length - 1; ++i) {
 				String[] file = lines[i].split(" ", 4);
 				byte[] is = bytes(files, below(folder, file[3]));
@@ -727,7 +735,12 @@ public final class LibraryUpdate {
 					return null;
 				}
 				done &= hash.equals(file[0]);
+				stay.add(file[3]);
 			}
+			// It does not name those that were still to go.
+			done &= named || stay.containsAll(LibraryAdding.files(source(files,
+					folder, folder.getFileName()), folder, false, limit())
+					.keySet());
 			return versions[done ? 1 : 0];
 		} catch (LibraryAdding.Refused | IndexOutOfBoundsException e) {
 			return null;
@@ -753,9 +766,11 @@ public final class LibraryUpdate {
 	 */
 	public static boolean canAbort(ProjectStore files, ProjectPath copy) {
 		try {
+			if (UpdateLog.lies(files, copy)) {
+				return false;
+			}
 			HalfUpdate.read(files, copy);
-			return HalfUpdate.isIn(files, copy) &&
-					!UpdateLog.lies(files, copy);
+			return HalfUpdate.isIn(files, copy);
 		} catch (LibraryAdding.Refused e) {
 			return true;
 		}

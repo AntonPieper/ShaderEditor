@@ -1545,6 +1545,7 @@
 	<string name="said_too_many_files">у ній було б понад %1$s файлів; перенесіть власні файли з lib/%2$s</string>
 	<string name="said_not_named">%1$s більше не належить до бібліотек цього проєкту</string>
 	<string name="said_kept_in">змінене за цей час лежить у %1$s</string>
+	<string name="said_old_in">старі файли лежать у %1$s</string>
 	<string name="said_changed_since">%1$s відтоді змінено; порівняйте ще раз</string>
 	<string name="said_changed_elsewhere">%1$s змінено і в іншому місці; відкрийте файл і виберіть, що залишиться</string>
 	<string name="said_move_by_hand">це сховище не вміє переміщувати файли: покладіть шейдер в окрему теку під назвою %1$s</string>

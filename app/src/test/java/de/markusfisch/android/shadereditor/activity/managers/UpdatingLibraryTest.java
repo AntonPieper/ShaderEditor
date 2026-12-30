@@ -197,7 +197,8 @@ public class UpdatingLibraryTest {
 						: message == R.string.library_gone ? "gone "
 						: message == R.string.library_half ? "half "
 						: message == R.string.library_kept
-								? "kept " + args[1] + " "
+								? "kept " + (args[1] instanceof Said said
+										? said.english() : args[1]) + " "
 						: message == R.string.library_replaced
 								? "version " + args[1] + ", old in " +
 										args[2] + " "
@@ -592,6 +593,28 @@ public class UpdatingLibraryTest {
 		undo.run();
 		run();
 		assertFalse(new File(root, "Sunset/lib/noise old").exists());
+	}
+
+	// Kept on purpose, cut off, and a line typed before the next look.
+	@Test
+	public void theOldFilesAreNamedBesideWhatIsKept() throws Exception {
+		unchangedNoise();
+		String noise = "Sunset/lib/noise/noise.glsl";
+		UpdateLog.begin(store(), compared, compared.take(), true);
+		disk.write(noise, "float typed;\n");
+		String says = disk.stored(manifest.toString());
+		disk.write(manifest.toString(), "{");
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertTrue(why, why.contains(
+				"the old files are in Sunset/lib/noise old;"));
+		disk.write(manifest.toString(), says);
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertEquals("kept Sunset / lib / noise old 2; the old files are in " +
+				"Sunset / lib / noise old noise", told.get(told.size() - 1));
+		assertEquals("float typed;\n",
+				disk.stored("Sunset/lib/noise old 2/noise.glsl"));
 	}
 
 	private Document noise() throws Exception {
@@ -1149,7 +1172,7 @@ public class UpdatingLibraryTest {
 	}
 
 	@Test
-	public void oneThatWasWrittenCanBeGivenUpWhereWhatWaitedIsDamaged()
+	public void whatWasBegunIsFinishedWhereWhatWaitedIsDamaged()
 			throws Exception {
 		updateWithConflicts();
 		chosen.decide(null);
@@ -1160,18 +1183,25 @@ public class UpdatingLibraryTest {
 				HalfUpdate.Choice.YOURS);
 		run();
 		UpdateLog.begin(store(), compared, compared.take(), false);
-		UpdateLog.finish(store(), copy);
+		// The app was killed there: only the app's storage has the rest.
+		disk.write(file.toString(), "float b");
+		assertFalse(LibraryUpdate.canAbort(store(), copy));
 		try (Stream<Path> all = Files.walk(root.getParentFile().toPath())) {
 			for (Path zip : all.filter(path -> path.endsWith(
 					".shadereditor-update/zip")).toList()) {
 				Files.write(zip, new byte[]{'P', 'K'});
 			}
 		}
+		assertFalse(LibraryUpdate.canAbort(store(), copy));
 		compare();
-		assertEquals("abandon " + copy + " the update that waits is damaged",
+		assertEquals("kept Sunset / lib / glow old glow",
 				told.get(told.size() - 1));
 		assertFalse(UpdateLog.lies(store(), copy));
 		assertEquals("float both;\n", disk.stored(file.toString()));
+		undo.run();
+		run();
+		assertEquals("float mine;\n", disk.stored(file.toString()));
+		assertTrue(HalfUpdate.waits(store(), copy));
 	}
 
 	@Test
@@ -1292,6 +1322,23 @@ public class UpdatingLibraryTest {
 		assertEquals(List.of("version 5 glow"), told);
 		assertTrue(load(manifest).text().toString()
 				.contains("\"mira/glow@5\""));
+	}
+
+	// An app of before wrote all of version 5 but the manifest's line.
+	@Test
+	public void whatWasWrittenButNotNamedIsAskedForAndNamed()
+			throws Exception {
+		publish("mira/glow", 5, "glow.glsl", NEW);
+		disk.write(file.toString(), NEW);
+		disk.write(copy + "/.updating",
+				"mira/glow@5\nmira/glow@3 mira/glow@5\n" +
+				"505667ebd46812f5 1 66cbfba9e0b1898e glow.glsl\nend");
+		update();
+		assertEquals(List.of("mira/glow above 0"), asked);
+		assertEquals(List.of("current glow"), told);
+		assertTrue(load(manifest).text().toString()
+				.contains("\"mira/glow@5\""));
+		assertFalse(new File(root, copy + "/.updating").exists());
 	}
 
 	@Test

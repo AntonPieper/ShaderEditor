@@ -1471,6 +1471,7 @@
 	<string name="said_too_many_files">es hätte mehr als %1$s Dateien; verschiebe eigene Dateien aus lib/%2$s</string>
 	<string name="said_not_named">%1$s ist keine der Bibliotheken dieses Projekts mehr</string>
 	<string name="said_kept_in">zwischendurch Geändertes liegt in %1$s</string>
+	<string name="said_old_in">die alten Dateien liegen in %1$s</string>
 	<string name="said_changed_since">%1$s wurde inzwischen geändert; vergleiche erneut</string>
 	<string name="said_changed_elsewhere">%1$s wurde auch anderswo geändert; öffne die Datei und wähle, was bleibt</string>
 	<string name="said_move_by_hand">dieser Speicher kann keine Dateien verschieben: lege den Shader als %1$s in einen eigenen Ordner</string>

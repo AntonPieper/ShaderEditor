@@ -279,8 +279,12 @@ public final class UpdateLog {
 				: null;
 	}
 
-	/** why, with where the rest is that it did not know. */
+	/** why, with where the old files are and what it did not know. */
 	public Said withKept(Said why) {
+		if (replaced() != null) {
+			why = Said.of(Said.Kind.ALSO, why, Said.of(Said.Kind.OLD_IN,
+					replaced().toString()));
+		}
 		for (ProjectPath folder : kept()) {
 			why = Said.of(Said.Kind.ALSO, why, Said.of(Said.Kind.KEPT_IN,
 					folder.toString()));
@@ -365,7 +369,30 @@ public final class UpdateLog {
 		});
 	}
 
+	// What waits may be damaged by now. This has it whole, and else nothing
+	// says what was decided: neither may stop what lies here, which may be
+	// the only whole copy of a file.
+	private void mend(ProjectStore files) throws LibraryAdding.Refused {
+		try {
+			HalfUpdate.read(files, copy);
+		} catch (LibraryAdding.Refused e) {
+			if (e.said().kind() != Said.Kind.UPDATE_DAMAGED) {
+				throw e;
+			}
+			byte[] zip = waited.get(WaitingUpdates.ZIP);
+			HalfUpdate.ask(files, copy, updates -> {
+				if (zip != null) {
+					updates.write(copy, WaitingUpdates.ZIP, zip);
+				} else {
+					updates.end(copy);
+				}
+				return null;
+			});
+		}
+	}
+
 	private void write(ProjectStore files) throws LibraryAdding.Refused {
+		mend(files);
 		if (!written && !target.equals(copy) &&
 				LibraryUpdate.list(files, target) == null) {
 			// My library was moved: what it had is whole here alone.
@@ -537,7 +564,8 @@ public final class UpdateLog {
 		boolean there = bytes.length == 0;
 		for (One one : this.files) {
 			there |= (one.path.equals(path) || one.kept &&
-					one.path.toString().endsWith("/" + file)) &&
+					one.path.toString().equals(library(one.path) + "/" +
+							file)) &&
 					Arrays.equals(bytes, one.now);
 			taken.add(one.path.toString());
 			taken.addAll(Arrays.asList(one.path.toString().split("/")));

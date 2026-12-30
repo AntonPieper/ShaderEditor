@@ -550,11 +550,17 @@ public class OwnMergeTest {
 	@Test
 	public void aFileThatCameAfterTheSheetIsLeftForTheNext()
 			throws Exception {
+		write("glow/lib/noise/noise.glsl", "noise\n");
+		write("glow/shader-project.json",
+				"{\"libraries\": {\"noise\": \"../noise\"}}\n");
 		LibraryUpdate.Compared shown = merge();
 		write("glow/late.glsl", "late\n");
+		write("glow/lib/noise/late.glsl", "late\n");
 		begin(shown);
 		decide("$1$2");
 		apply();
+		assertEquals(Map.of("noise.glsl", "noise\n"),
+				read("Sunset/lib/noise"));
 		assertEquals(END, read(COPY.toString()));
 		assertEquals(LibraryUpdate.State.NEW,
 				merge().take().files().get("late.glsl"));

@@ -206,6 +206,7 @@ public final class SaidWords {
 			case TOO_MANY_FILES -> R.string.said_too_many_files;
 			case NOT_NAMED -> R.string.said_not_named;
 			case KEPT_IN -> R.string.said_kept_in;
+			case OLD_IN -> R.string.said_old_in;
 			case CHANGED_SINCE -> R.string.said_changed_since;
 			case CHANGED_ELSEWHERE -> R.string.said_changed_elsewhere;
 			case MOVE_BY_HAND -> R.string.said_move_by_hand;

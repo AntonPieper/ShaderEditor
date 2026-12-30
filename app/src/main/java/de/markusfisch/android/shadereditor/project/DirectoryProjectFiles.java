@@ -466,6 +466,31 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
+	// The file system looks and deletes in one step: what comes into a folder
+	// meanwhile, or is in no list, keeps it there.
+	@Override
+	public Change delete(ProjectPath path, String expectedRevision) {
+		if (expectedRevision != null) {
+			return ProjectStore.super.delete(path, expectedRevision);
+		}
+		try {
+			changes();
+			File folder = find(path);
+			if (folder != null && folder.isDirectory()) {
+				if (folder.delete()) {
+					return new Done(null);
+				} else if (names(folder).length == 0) {
+					throw new StoreProblem(Refusal.FAILED,
+							Said.Kind.CANNOT_DELETE, folder.getName());
+				}
+			}
+			throw new StoreProblem(Refusal.CONFLICT,
+					Said.Kind.CHANGED_SINCE, path.toString());
+		} catch (IOException e) {
+			return refused(e);
+		}
+	}
+
 	// As the file system resolves it.
 	File root() throws IOException {
 		File dir = root.getCanonicalFile();
