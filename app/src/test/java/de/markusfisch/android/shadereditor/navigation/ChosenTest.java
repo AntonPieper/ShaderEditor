@@ -15,7 +15,9 @@ public class ChosenTest {
 	}
 
 	private static String where(String path, Chosen.Entry... shown) {
-		return Chosen.where(List.of(shown), "lib", path, entry -> "Top");
+		return Chosen.where(List.of(shown), "lib", path,
+				path.substring(path.lastIndexOf('/') + 1),
+				entry -> List.of("Top"));
 	}
 
 	@Test
@@ -38,11 +40,23 @@ public class ChosenTest {
 	public void theFileAFolderRunsIsAskedAboutWithItsFolder() {
 		assertEquals("Top/Pond", where("Pond/main.frag", folder("Pond"),
 				folder("Box/Pond")));
+		assertEquals("Box/Pond", where("Box/Pond/main.frag", folder("Pond"),
+				folder("Box/Pond")));
+	}
+
+	@Test
+	public void foldersFromElsewhereCalledAlikeSayTheirLocation() {
+		List<Chosen.Entry> shown = List.of(
+				new Chosen.Entry("card", "Reef", "Reef", true, null, false),
+				new Chosen.Entry("phone", "Reef", "Reef", true, null, false));
+		assertEquals("SD card/Sketches", Chosen.where(shown, "card", "Reef",
+				"Reef", entry -> List.of(entry.key().equals("card")
+						? "SD card" : "Downloads", "Sketches")));
 	}
 
 	@Test
 	public void whatHasNoPlaceIsToldNone() {
 		assertNull(Chosen.where(List.of(folder("Pond"), folder("Box/Pond")),
-				"lib", "Pond", entry -> null));
+				"lib", "Pond", "Pond", entry -> List.of()));
 	}
 }

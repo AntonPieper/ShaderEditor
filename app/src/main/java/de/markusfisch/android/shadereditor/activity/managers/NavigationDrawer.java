@@ -414,8 +414,8 @@ public class NavigationDrawer implements ShaderList {
 					@Override
 					@Nullable
 					public String where(@NonNull String key,
-							@NonNull ProjectPath path) {
-						return NavigationDrawer.this.where(key, path);
+							@NonNull ProjectPath path, @NonNull String name) {
+						return NavigationDrawer.this.where(key, path, name);
 					}
 				});
 		imageSheets = new ImageSheets(activity, host, folderActions,
@@ -523,7 +523,7 @@ public class NavigationDrawer implements ShaderList {
 		});
 
 		panel.hold(this);
-		panel.strip().setPlaces(this::placeName);
+		panel.strip().setPlaces(this::placeOf);
 		browser = new FolderBrowser(panel.view(), holds, listings, handler,
 				storageRoot, libraryRoot, opener(), browserHost());
 		others = OtherShaders.of(activity, projects, this::tell, this::offer, () -> {
@@ -1512,9 +1512,11 @@ public class NavigationDrawer implements ShaderList {
 		};
 	}
 
-	// Where the file at path lies, if the sheet shows another of its name.
+	// Where the file at path, called name in the question, lies, if the
+	// sheet shows another of its name.
 	@Nullable
-	private String where(@NonNull String key, @NonNull ProjectPath path) {
+	private String where(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull String name) {
 		List<Chosen.Entry> shown = new ArrayList<>();
 		for (Row row : browser.rows()) {
 			Item.Place place = browser.placeOf(row);
@@ -1528,34 +1530,31 @@ public class NavigationDrawer implements ShaderList {
 		for (Projects.Seen seen : panel.strip().shown()) {
 			shown.add(SheetContent.entry(seen));
 		}
-		String in = Chosen.where(shown, key, path.toString(),
-				this::placeName);
+		String in = Chosen.where(shown, key, path.toString(), name,
+				this::placeOf);
 		return in != null
 				? activity.getString(R.string.nav_in_folder, in)
 				: null;
 	}
 
-	// What the folder opened before that entry lies in is called; a single
-	// document is in none.
-	@Nullable
-	private String placeName(@NonNull Chosen.Entry entry) {
+	// What holds the folder opened before that entry lies in, and what
+	// that is called; a single document is in none.
+	@NonNull
+	private List<String> placeOf(@NonNull Chosen.Entry entry) {
 		if (entry.isOther()) {
-			return activity.getString(R.string.nav_community);
+			return List.of(activity.getString(R.string.nav_community));
 		} else if (projects.isLibrary(entry.key())) {
-			return UserFilesProvider.TITLE;
+			return List.of(UserFilesProvider.TITLE);
 		} else if (projects.isExamples(entry.key())) {
-			return activity.getString(R.string.nav_examples);
+			return List.of(activity.getString(R.string.nav_examples));
 		}
 		Recent place = storageRoot.find(entry.key());
 		if (place == null || place.file()) {
-			return null;
+			return List.of();
 		}
-		// "Pond in Pond" would tell nothing: then where the folder is.
-		return entry.path().indexOf('/') < 0 &&
-				place.name().equals(entry.name()) &&
-				!TextUtils.isEmpty(place.location())
-				? place.location()
-				: place.name();
+		return TextUtils.isEmpty(place.location())
+				? List.of(place.name())
+				: List.of(place.location(), place.name());
 	}
 
 	// Also once what was opened changed, so that it is there before the

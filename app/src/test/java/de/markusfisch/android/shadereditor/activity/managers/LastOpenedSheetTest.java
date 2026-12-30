@@ -20,6 +20,8 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -27,6 +29,7 @@ import java.util.concurrent.ExecutorService;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -193,11 +196,127 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 						seen("tree", "main.frag", ProjectSessions.Kind.TREE,
 								"Pond")),
 				"Pond, in ShaderEditor", "Pond, in Downloads");
+		// The inner one lies in that folder, not where the folder is.
+		assertTilesSay(List.of(
+						seen("tree", "main.frag", ProjectSessions.Kind.TREE,
+								"Pond"),
+						seen("tree", "Pond/main.frag",
+								ProjectSessions.Kind.TREE, "Pond")),
+				"Pond, in Downloads", "Pond, in Pond");
 		assertTilesSay(List.of(
 						seen(key, "Lake.frag", null, null),
 						seen("one", "Lake.frag",
 								ProjectSessions.Kind.DOCUMENT, "Lake.frag")),
 				"Lake.frag, in ShaderEditor", "Lake.frag");
+	}
+
+	// The list calls the main.frag of a picked folder by its file, the tile
+	// by its folder: the question asks by the file and says where it lies.
+	@Test
+	public void theQuestionOfAPickedMainSaysWhereItLies() throws IOException {
+		start();
+		file("Pond/main.frag", CODE, 1);
+		File picked = new File(screen.getCacheDir(), "picked/Pond");
+		assertTrue(picked.mkdirs());
+		Files.write(new File(picked, "main.frag").toPath(),
+				CODE.getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(picked, "other.frag").toPath(),
+				"#include \"main.frag\"\n".getBytes(StandardCharsets.UTF_8));
+		openDrawer();
+		String mine = browser.folder().key();
+		ProjectSessions sessions = ReflectionHelpers.getField(
+				new Projects(screen), "sessions");
+		String key = sessions.open(new ProjectSessions.Locator(
+				ProjectSessions.Kind.DIRECTORY, picked.getPath()));
+		sessions.remember(key, "Pond", "Downloads", 1);
+		open(mine, "Pond/main.frag");
+		open(key, "main.frag");
+		file("Box/last.frag", CODE, 1);
+		open(mine, "Box/last.frag");
+		openDrawer();
+		ViewGroup seen = screen.<SheetPage>findViewById(R.id.shader_sheet)
+				.find(R.id.sheet_seen);
+		untilByFrames("two tiles", () -> seen.getChildCount() == 2);
+		untilByFrames("its row", () -> rows().stream().anyMatch(
+				row -> row.name().equals("main.frag")));
+		drawer.choosing().toggle(new Projects.Seen(key,
+				ProjectPath.of("main.frag"), 1, 1,
+				ProjectSessions.Kind.DIRECTORY, "Pond", null, null));
+		work();
+		// A folder of the app's own storage is no place by itself: as one
+		// picked through the system is.
+		ReflectionHelpers.<StorageRoot>getField(drawer, "storageRoot")
+				.setPlaces(List.of(place(key, ProjectSessions.Kind.TREE,
+						"Pond")));
+		untilByFrames("may delete", () -> screen
+				.findViewById(R.id.choosing_delete).isEnabled());
+		screen.findViewById(R.id.choosing_delete).performClick();
+		untilByFrames("a question", () -> ShadowDialog
+				.getLatestDialog() != null);
+		AlertDialog asked = (AlertDialog) ShadowDialog.getLatestDialog();
+		untilByFrames("all read", () -> asked.getButton(
+				DialogInterface.BUTTON_POSITIVE).isEnabled());
+		String message = String.valueOf(((TextView) asked.findViewById(
+				android.R.id.message)).getText());
+		assertEquals(in("Downloads/Pond"), message.split("\n\n")[0]);
+	}
+
+	private void open(String key, String name) {
+		ProjectPath path = ProjectPath.of(name);
+		drawer.openFile(key, path, null);
+		Screens.until(name + " noted", () -> {
+			settle();
+			return opened().contains(path);
+		});
+	}
+
+	@Test
+	public void aFileAndAFolderDeletedSayOneFolder() throws IOException {
+		start();
+		file("Box/a.frag", CODE, 1);
+		file("Box/Reef/b.frag", CODE, 1);
+		openDrawer();
+		enter("Box");
+		assertEquals(screen.getString(R.string.nav_delete_folder),
+				asked("Reef", "a.frag")[1]);
+	}
+
+	@Test
+	public void aFolderMarkedWithWhatIsInItIsNamed() throws IOException {
+		start();
+		file("Box/Reef/b.frag", CODE, 1);
+		openDrawer();
+		enter("Box");
+		drawer.choosing().toggle(new Projects.Seen(browser.folder().key(),
+				ProjectPath.of("Box/Reef/b.frag"), 1, 1, null, "x", null,
+				null));
+		assertEquals(screen.getString(R.string.delete_shader_title, "Reef"),
+				asked("Reef")[0]);
+	}
+
+	// The title and message of the question for what is marked.
+	private String[] asked(String... names) {
+		for (String name : names) {
+			for (Row row : rows()) {
+				if (row.name().equals(name)) {
+					drawer.choosing().toggle(row);
+				}
+			}
+		}
+		work();
+		untilByFrames("may delete", () -> screen
+				.findViewById(R.id.choosing_delete).isEnabled());
+		screen.findViewById(R.id.choosing_delete).performClick();
+		untilByFrames("a question", () -> ShadowDialog
+				.getLatestDialog() != null);
+		AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+		untilByFrames("all read", () -> dialog.getButton(
+				DialogInterface.BUTTON_POSITIVE).isEnabled());
+		String message = String.valueOf(((TextView) dialog.findViewById(
+				android.R.id.message)).getText());
+		return new String[]{String.valueOf(((TextView) dialog.findViewById(
+				androidx.appcompat.R.id.alertTitle)).getText()),
+				message.split("\n\n")[0]};
 	}
 
 	private static ProjectSessions.Recent place(String id,

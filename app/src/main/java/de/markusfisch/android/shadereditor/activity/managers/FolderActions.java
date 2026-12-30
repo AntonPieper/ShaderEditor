@@ -100,11 +100,12 @@ final class FolderActions {
 		}
 
 		/**
-		 * The line a question about the file at path of key begins with,
-		 * where its name alone does not say which is meant, or null.
+		 * The line a question about the file at path of key, called name,
+		 * begins with where the name does not say which is meant, or null.
 		 */
 		@Nullable
-		default String where(@NonNull String key, @NonNull ProjectPath path) {
+		default String where(@NonNull String key, @NonNull ProjectPath path,
+				@NonNull String name) {
 			return null;
 		}
 	}
@@ -737,7 +738,7 @@ final class FolderActions {
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
 			boolean folders) {
-		delete(key, project, paths, name, folders, () -> {
+		delete(key, project, paths, name, folders ? paths.size() : 0, () -> {
 		});
 	}
 
@@ -747,10 +748,10 @@ final class FolderActions {
 	 */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
-			boolean folders, @NonNull Runnable settled) {
+			int folders, @NonNull Runnable settled) {
 		String where = paths.size() == 1
-				? host.where(key, paths.get(0)) : null;
-		if (folders || paths.size() > 1) {
+				? host.where(key, paths.get(0), name) : null;
+		if (folders > 0 || paths.size() > 1) {
 			settled.run();
 			question(key, project, paths, paths.size() == 1 ? name
 					: name(paths), where, folders, this::readers,
@@ -800,8 +801,8 @@ final class FolderActions {
 					chosen = null;
 					forced.add(asked);
 				}
-				question(key, project, paths, name, where, false,
-						this::readers, asked);
+				question(key, project, paths, name, where, 0, this::readers,
+						asked);
 			}
 		};
 		settle = now;
@@ -862,7 +863,7 @@ final class FolderActions {
 			return;
 		}
 		question(key, project, List.of(path), path.getFileName(),
-				host.where(key, path), true, all -> {
+				host.where(key, path, path.getFileName()), 1, all -> {
 			OpenProject.Readers told = all.get(0);
 			List<HostDirectives.Reference> lines = new ArrayList<>();
 			for (HostDirectives.Reference line : told.lines()) {
@@ -886,7 +887,7 @@ final class FolderActions {
 	// only once all that was told, or that who uses it is not known.
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
-			@Nullable String where, boolean folders, @NonNull Uses uses,
+			@Nullable String where, int folders, @NonNull Uses uses,
 			@NonNull Reading asked) {
 		int count = paths.size();
 		AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
@@ -946,8 +947,8 @@ final class FolderActions {
 				told = join(activity.getString(
 						R.string.library_delete_update), told);
 			}
-			if (folders) {
-				told = join(say(count, R.string.nav_delete_folder,
+			if (folders > 0) {
+				told = join(say(folders, R.string.nav_delete_folder,
 						R.string.nav_delete_folders), told);
 			}
 			told = after(where, told);

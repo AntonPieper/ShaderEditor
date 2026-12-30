@@ -129,7 +129,7 @@ public final class SheetContent {
 	};
 	// What the places the tiles lie in are called.
 	@NonNull
-	private Chosen.Places places = entry -> null;
+	private Chosen.Places places = entry -> List.of();
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
 	@Nullable
@@ -380,7 +380,8 @@ public final class SheetContent {
 			entries.add(entry(seen));
 		}
 		Chosen.Entry entry = entry(one);
-		String in = Chosen.where(entries, entry.key(), entry.path(), places);
+		String in = Chosen.where(entries, entry.key(), entry.path(), called,
+				places);
 		return in != null
 				? called + ", " + activity.getString(R.string.nav_in_folder, in)
 				: called;

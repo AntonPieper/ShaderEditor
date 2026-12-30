@@ -113,41 +113,66 @@ public final class Chosen {
 				: path + row.main().substring(row.key().length());
 	}
 
-	/** What the place of an entry is called, or null for one without. */
+	/**
+	 * What holds the place of an entry, the outermost first and the place
+	 * itself last; nothing for an entry without a place.
+	 */
 	public interface Places {
-		String of(Entry entry);
+		List<String> of(Entry entry);
 	}
 
 	/**
 	 * Where the thing at path of key lies, as far as it takes to tell it
 	 * from the others of shown that are called as it is; null if none is,
-	 * or it has no place. path may be that of the file a folder runs.
+	 * or it has no place. path may be that of the file a folder runs, and
+	 * said is what the person is told it is called.
 	 */
 	public static String where(List<Entry> shown, String key, String path,
-			Places places) {
-		Entry one = null;
+			String said, Places places) {
+		// Listed more than once, it may be called by its file in one list
+		// and by its folder in another.
+		List<Entry> listed = new ArrayList<>();
 		boolean file = false;
 		for (Entry entry : shown) {
 			if (entry.key.equals(key) && entry.path.equals(path)) {
-				one = entry;
-				file = false;
-				break;
-			} else if (entry.key.equals(key) && path.equals(entry.runs)) {
-				one = entry;
-				file = true;
+				listed.add(entry);
 			}
 		}
-		if (one == null) {
+		if (listed.isEmpty()) {
+			file = true;
+			for (Entry entry : shown) {
+				if (entry.key.equals(key) && path.equals(entry.runs)) {
+					listed.add(entry);
+				}
+			}
+		}
+		if (listed.isEmpty()) {
 			return null;
 		}
-		List<String> mine = holders(one, file, places);
+		Entry one = listed.get(0);
+		List<String> names = new ArrayList<>();
+		for (Entry entry : listed) {
+			names.add(entry.name);
+			if (said.startsWith(entry.name)) {
+				one = entry;
+			}
+		}
+		// Asked about a file, the others are told apart by theirs.
+		file |= !one.folder;
+		// A place called as what it holds itself would tell nothing.
+		String needless = said.startsWith(one.name) ? one.name : null;
+		List<String> mine = holders(one, file, places, needless);
 		if (mine.isEmpty()) {
 			return null;
 		}
 		List<List<String>> others = new ArrayList<>();
 		for (Entry other : shown) {
-			if (other.name.equals(one.name) && !id(other).equals(id(one))) {
-				others.add(holders(other, file, places));
+			// The row of a place is what lies right in it, listed again.
+			boolean itself = other.isPlace() && other.key.equals(key) &&
+					!one.folder && path.indexOf('/') < 0;
+			if (names.contains(other.name) && !itself &&
+					!id(other).equals(id(one))) {
+				others.add(holders(other, file, places, needless));
 			}
 		}
 		if (others.isEmpty()) {
@@ -163,11 +188,15 @@ public final class Chosen {
 	// The place of entry and the folders down to the one it lies in; of
 	// the file it runs where that is what is asked about.
 	private static List<String> holders(Entry entry, boolean file,
-			Places places) {
-		List<String> holders = new ArrayList<>();
-		String place = places.of(entry);
-		if (place != null) {
-			holders.add(place);
+			Places places, String needless) {
+		List<String> holders = new ArrayList<>(places.of(entry));
+		if (!holders.isEmpty()) {
+			int last = holders.size() - 1;
+			if (last > 0 && (!entry.folder || entry.isPlace()) &&
+					entry.path.indexOf('/') < 0 &&
+					holders.get(last).equals(needless)) {
+				holders.remove(last);
+			}
 			String[] parts = (file && entry.runs != null ? entry.runs
 					: entry.path).split("/");
 			holders.addAll(Arrays.asList(parts).subList(0, parts.length - 1));
